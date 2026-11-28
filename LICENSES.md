@@ -19,6 +19,7 @@ scripts named, and released under the same terms as this repository.
 | `public/assets/scenery/tier-b/` | Water-edge structures | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-c/` | Crossings | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-d/` | Regional architecture | `scripts/build_scenery.py` |
+| `public/assets/scenery/tier-d-osm/` | Generic OSM-building kit (6 profiles × 3 size bands, #890 FR3) | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-e/` | Vegetation | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-f/` | Generic biome kit | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-g/` | Additional archetypes | `scripts/build_scenery.py` |
