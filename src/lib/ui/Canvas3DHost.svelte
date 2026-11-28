@@ -73,6 +73,8 @@
      * reattach. Omitted = the engine default.
      */
     conditions?: string;
+    /** #893 FR3 — towards the real sun for this row; passed at attach. Omitted = each preset's own sun. */
+    sun?: readonly [number, number, number];
     /** #542 AC11: notify the ride view when the backend state changes so it
      *  can swap in the "needs WebGPU" screen on 'unavailable'. */
     onBackend?: (backend: CanvasBackend) => void;
@@ -106,6 +108,7 @@
     appearancePatch,
     viewportInsets,
     conditions,
+    sun,
     onBackend,
     onLoadPhase,
     loadingOverlayShown,
@@ -201,6 +204,7 @@
           crew,
           appearance,
           conditions,
+          sun,
           viewportInsets,
           onGhostMarker: (m: RideGhostMarker | null) => {
             if (mine === generation) ghostMarker = m;

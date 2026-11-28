@@ -5,6 +5,7 @@ import skyWgsl from './sky.wgsl?raw';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 import { SKY_COLOUR_WGSL } from '../engine/shaderSnippets';
+import { SKY_MODEL_FLOATS, SKY_MODEL_WGSL, packSkyModel, type SkyModelState } from '../plan/skyModel';
 
 export interface SkyPassOptions {
   device: GPUDevice;
@@ -12,10 +13,34 @@ export interface SkyPassOptions {
   frameUniforms: GPUBuffer;
   /** #730 VP-12 — the conditions lighting block (`packFrameLighting`). */
   lightingUniforms: GPUBuffer;
+  /** #893 — the sky model block (`packSkyUniform`). */
+  skyUniforms: GPUBuffer;
 }
 
-export const createSkyPass = async ({ device, format, frameUniforms, lightingUniforms }: SkyPassOptions): Promise<Pass> => {
-  const module = device.createShaderModule({ label: 'sky', code: SKY_COLOUR_WGSL + skyWgsl });
+/** #893 — `SkyModel` in `sky.wgsl`: the model's state, then on / exposure / clear share. */
+export const SKY_UNIFORM_FLOATS = SKY_MODEL_FLOATS + 4;
+
+export const createSkyUniformBuffer = (device: GPUDevice): GPUBuffer =>
+  device.createBuffer({ label: 'sky-model', size: SKY_UNIFORM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+
+/** Packs the sky model for the shader; `state` null draws the pre-#893 gradient. */
+export const packSkyUniform = (
+  out: Float32Array,
+  state: SkyModelState | null,
+  scale: number,
+  clearSky: number,
+): Float32Array => {
+  if (state) packSkyModel(state, out);
+  else out.fill(0, 0, SKY_MODEL_FLOATS);
+  out[SKY_MODEL_FLOATS] = state ? 1 : 0;
+  out[SKY_MODEL_FLOATS + 1] = scale;
+  out[SKY_MODEL_FLOATS + 2] = clearSky;
+  out[SKY_MODEL_FLOATS + 3] = 0;
+  return out;
+};
+
+export const createSkyPass = async ({ device, format, frameUniforms, lightingUniforms, skyUniforms }: SkyPassOptions): Promise<Pass> => {
+  const module = device.createShaderModule({ label: 'sky', code: SKY_COLOUR_WGSL + SKY_MODEL_WGSL + skyWgsl });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
     label: 'sky',
@@ -35,6 +60,7 @@ export const createSkyPass = async ({ device, format, frameUniforms, lightingUni
     entries: [
       { binding: 0, resource: { buffer: frameUniforms } },
       { binding: 1, resource: { buffer: lightingUniforms } },
+      { binding: 2, resource: { buffer: skyUniforms } },
     ],
   });
 

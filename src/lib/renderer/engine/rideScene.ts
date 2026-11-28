@@ -18,6 +18,8 @@
 /// <reference types="@webgpu/types" />
 
 import { WAKE_TRAIL_SPACING_M, createWakeTrail, pushWakeSample } from '../plan/waterEffects';
+import { skyModelStateFor } from '../plan/skyModel';
+import { atmosphereLighting, skyModelExposure } from '../plan/atmosphere';
 import { sceneryFolderFor } from './sceneryFolder';
 import { frozenClock, frozenProgress, frozenStrokeCycle, frozenVelocity, readSceneFreeze } from './sceneFreeze';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
@@ -49,9 +51,9 @@ import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarSplash } from './oarSplashParticles';
-import { createSkyPass } from '../passes/sky';
 import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass } from '../passes/water';
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
+import { SKY_UNIFORM_FLOATS, createSkyPass, createSkyUniformBuffer, packSkyUniform } from '../passes/sky';
 import { createWaterPolygonPass } from '../passes/waterPolygon';
 import { simplifyPolygons } from '../plan/polygonSimplify';
 import { bridgeParallelLegs, islandLand } from '../plan/parallelLegs';
@@ -206,6 +208,7 @@ import type { LandCoverMask } from '../../scenery/landCoverMask';
 import { createPostFx, type PostFxCaps } from './postFx';
 import {
   conditionsToFrameLighting,
+  withRealSun,
   isLightingConditions,
   type FrameLighting,
   type LightingConditions,
@@ -372,6 +375,8 @@ export interface RideSceneOpts {
    * is today's Midday frame. Live changes come through `setConditions`.
    */
   conditions?: LightingConditions;
+  /** #893 FR3 — towards the real sun for this row; omitted = each preset's own sun. */
+  sun?: readonly [number, number, number];
   /**
    * #733 VP-15 — CSS px the HUD covers along each canvas edge. The camera
    * frames the boat in the clear part. Omitted = none (today's framing).
@@ -638,6 +643,9 @@ export const createRideScene = async (
 
   const frameUniforms = createFrameUniformBuffer(device);
   const lightingUniforms = createLightingUniformBuffer(device);
+  // #893 — the sky model for the current sun (medium and up).
+  const skyUniforms = createSkyUniformBuffer(device);
+  const skyScratch = new Float32Array(SKY_UNIFORM_FLOATS);
   // #894 — the water's wake trail and the tier's water effects, each frame.
   const waterFxUniforms = createWaterFxBuffer(device);
   const waterFxScratch = new Float32Array(WATER_FX_FLOATS);
@@ -1379,7 +1387,7 @@ export const createRideScene = async (
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
-    createSkyPass({ device, format, frameUniforms, lightingUniforms }),
+    createSkyPass({ device, format, frameUniforms, lightingUniforms, skyUniforms }),
     bankPassPending,
     waterDebugPassPending,
     waterPassPending,
@@ -1483,7 +1491,21 @@ export const createRideScene = async (
   // density, the lighting block the sky / clouds / water / bank read, the
   // post-fx exposure, and the `__ROWER3D_CONDITIONS` telemetry (FR5).
   const lightingScratch = new Float32Array(32);
-  const applyLighting = (l: FrameLighting): void => {
+  const applyLighting = (chosen: FrameLighting): void => {
+    // #893 FR3 — the preset under the real sun, when the shell knows it.
+    const preset = opts.sun ? withRealSun(chosen, opts.sun) : chosen;
+    // #893 — at medium and up the sky colours come from the Hosek-Wilkie
+    // model for the preset's sun, and the fog scatters by wavelength.
+    const l = tierCaps.drawSkyModel ? atmosphereLighting(preset) : preset;
+    if (tierCaps.drawSkyModel) {
+      const { scale, clearSky } = skyModelExposure(preset);
+      const elevation = Math.asin(Math.max(-1, Math.min(1, l.sunDir[1] / (Math.hypot(l.sunDir[0], l.sunDir[1], l.sunDir[2]) || 1))));
+      packSkyUniform(skyScratch, skyModelStateFor(elevation), scale, clearSky);
+    } else {
+      packSkyUniform(skyScratch, null, 0, 0);
+    }
+    device.queue.writeBuffer(skyUniforms, 0, skyScratch as BufferSource);
+    frame.fog[3] = tierCaps.drawSkyModel ? 1 : 0;
     frame.sunDir[0] = l.sunDir[0];
     frame.sunDir[1] = l.sunDir[1];
     frame.sunDir[2] = l.sunDir[2];

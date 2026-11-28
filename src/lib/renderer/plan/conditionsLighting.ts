@@ -190,5 +190,30 @@ const TABLE: Record<Conditions, FrameLighting> = Object.fromEntries(
 /** What the engine draws when the shell passes no conditions (FR6). */
 export const DEFAULT_FRAME_LIGHTING: FrameLighting = { ...TABLE.midday, name: 'default' };
 
+/** #893 FR3 — the lowest a real sun is drawn, degrees: below it the scene would go dark. */
+export const REAL_SUN_MIN_ELEVATION_DEG = 4;
+
+/**
+ * #893 FR3 — the preset in the real sky: the sun where the row's timestamp
+ * and place put it (`solarPosition.sunDirFor`), kept just above the horizon
+ * at its real bearing when it has set. Only the sun moves; the preset's
+ * colours, cloud and exposure stay.
+ */
+export const withRealSun = (l: FrameLighting, sun: Vec3): FrameLighting => {
+  const len = Math.hypot(sun[0], sun[1], sun[2]) || 1;
+  const elevationDeg = Math.max(REAL_SUN_MIN_ELEVATION_DEG, deg(Math.asin(Math.max(-1, Math.min(1, sun[1] / len)))));
+  const azimuthDeg = deg(Math.atan2(sun[0], sun[2]));
+  return {
+    ...l,
+    sunElevationDeg: elevationDeg,
+    sunAzimuthDeg: azimuthDeg,
+    sunDir: [
+      Math.cos(rad(elevationDeg)) * Math.sin(rad(azimuthDeg)),
+      Math.sin(rad(elevationDeg)),
+      Math.cos(rad(elevationDeg)) * Math.cos(rad(azimuthDeg)),
+    ],
+  };
+};
+
 export const conditionsToFrameLighting = (conditions: Conditions | undefined): FrameLighting =>
   isLightingConditions(conditions) ? TABLE[conditions] : DEFAULT_FRAME_LIGHTING;

@@ -81,6 +81,8 @@ export interface BuildingTierCaps {
   drawWaterGlitter: boolean;
   /** #894 FR4 — partial screen-space reflections of the bank and buildings (extra-high). */
   drawWaterSsr: boolean;
+  /** #893 FR1, FR2, FR4 — the Hosek-Wilkie sky and spectral aerial perspective. Medium and up. */
+  drawSkyModel: boolean;
   /** #493 Phase 5 / FR9 / AC7 — per-tier polygon-water vertex cap.
    *  OSM lake rings can carry tens of thousands of vertices; this is
    *  the budget `simplifyRing` (polygonSimplify.ts) decimates each
@@ -148,6 +150,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterWake: false,
     drawWaterGlitter: false,
     drawWaterSsr: false,
+    drawSkyModel: false,
     polygonWaterMaxVertices: 256,
     maxBuildingsPerSegment: 0,
     maxBuildingsPerKm: 0,
@@ -180,6 +183,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterWake: false,
     drawWaterGlitter: false,
     drawWaterSsr: false,
+    drawSkyModel: false,
     polygonWaterMaxVertices: 512,
     maxBuildingsPerSegment: 8,
     maxBuildingsPerKm: 160,
@@ -212,6 +216,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterWake: true,
     drawWaterGlitter: true,
     drawWaterSsr: false,
+    drawSkyModel: true,
     polygonWaterMaxVertices: 1024,
     maxBuildingsPerSegment: 16,
     maxBuildingsPerKm: 320,
@@ -244,6 +249,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterWake: true,
     drawWaterGlitter: true,
     drawWaterSsr: false,
+    drawSkyModel: true,
     polygonWaterMaxVertices: 2048,
     maxBuildingsPerSegment: 32,
     maxBuildingsPerKm: 640,
@@ -276,6 +282,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawWaterWake: true,
     drawWaterGlitter: true,
     drawWaterSsr: true,
+    drawSkyModel: true,
     polygonWaterMaxVertices: 4096,
     maxBuildingsPerSegment: 64,
     maxBuildingsPerKm: 1280,
