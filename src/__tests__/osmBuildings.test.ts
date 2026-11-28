@@ -88,7 +88,7 @@ describe('buildingsFromElements', () => {
   });
 });
 
-describe('toEngineRoute surfaces OSM buildings as BuildingSpecs', () => {
+describe('toEngineRoute surfaces OSM buildings as d-osm kit instances (#890 FR3)', () => {
   const makeRoute = (): WaterRoute =>
     ({
       id: 'r', name: 'r', description: '', distance: 1, difficulty: 'easy',
@@ -96,7 +96,10 @@ describe('toEngineRoute surfaces OSM buildings as BuildingSpecs', () => {
       elevationGain: 0, estimatedTime: 10, tags: [], createdAt: new Date(),
     }) as WaterRoute;
 
-  it('appends a BuildingSpec per OSM building near the route', () => {
+  const dosmGroups = (route: ReturnType<typeof toEngineRoute>) =>
+    (route?.sceneryGlbs ?? []).filter((g) => g.id.startsWith('d-osm-'));
+
+  it('emits a d-osm sceneryGlbs group for an OSM building near the route', () => {
     const route = makeRoute();
     const enrichment = {
       source: 'overpass' as const,
@@ -108,7 +111,7 @@ describe('toEngineRoute surfaces OSM buildings as BuildingSpecs', () => {
       buildings: [
         {
           footprint: [
-            { lat: 51.00005, lng: 0.00005 }, // ~5 m from origin
+            { lat: 51.00005, lng: 0.00005 },
             { lat: 51.0001,  lng: 0.00005 },
             { lat: 51.0001,  lng: 0.0001 },
             { lat: 51.00005, lng: 0.0001 },
@@ -120,11 +123,15 @@ describe('toEngineRoute surfaces OSM buildings as BuildingSpecs', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any;
     const result = toEngineRoute(route, enrichment);
-    const osm = (result?.buildings ?? []).filter((b) => b.height === 8);
-    expect(osm.length).toBeGreaterThan(0);
-    expect(osm[0].halfWidth).toBeGreaterThan(0);
-    expect(osm[0].halfDepth).toBeGreaterThan(0);
-    expect(osm[0].profile).toBe('residential');
+    const dosm = dosmGroups(result);
+    expect(dosm.length).toBeGreaterThan(0);
+    // 8 m clamps to the medium band, house profile.
+    const houseMedium = dosm.find((g) => g.id === 'd-osm-house-medium');
+    expect(houseMedium, 'house 8 m → medium kit').toBeDefined();
+    expect(houseMedium!.instances.length).toBeGreaterThan(0);
+    const inst = houseMedium!.instances[0];
+    expect(inst.scaleXZ ?? [1, 1]).toHaveLength(2);
+    expect(inst.scaleY ?? 1).toBeGreaterThan(0);
   });
 
   it('drops a building whose footprint is below the min area', () => {
@@ -134,7 +141,6 @@ describe('toEngineRoute surfaces OSM buildings as BuildingSpecs', () => {
       elevations: [], segmentProfiles: [],
       waterBodyType: 'river' as const, waterWidthMeters: 20,
       buildings: [{
-        // 3 points < 1 cm each: well below the 4 m² floor.
         footprint: [
           { lat: 51, lng: 0 },
           { lat: 51.000001, lng: 0 },
@@ -144,12 +150,11 @@ describe('toEngineRoute surfaces OSM buildings as BuildingSpecs', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any;
     const result = toEngineRoute(route, enrichment);
-    const generated = (result?.buildings ?? []).length;
-    // The procedural facade pipeline may still emit buildings on a straight
-    // route; just assert the toy OSM building didn't make it in.
-    for (const b of result?.buildings ?? []) {
-      expect(b.height).not.toBe(6); // default OSM height
-    }
-    expect(generated).toBeGreaterThanOrEqual(0);
+    // The 6 m-default OSM building would have landed in the small band;
+    // a sub-threshold footprint doesn't emit a kit instance at all.
+    const smallHouses = dosmGroups(result)
+      .filter((g) => g.id === 'd-osm-house-small')
+      .flatMap((g) => g.instances);
+    expect(smallHouses).toEqual([]);
   });
 });

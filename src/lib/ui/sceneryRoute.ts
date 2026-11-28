@@ -81,7 +81,14 @@ import {
 } from '../../components/rower3d/sceneryTrack';
 import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
 import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
-import type { BuildingSpec } from '../renderer/plan/buildings';
+import {
+  applyMaxBuildingsPerSegment,
+  buildingSpecsToSceneryGlbs,
+  longAxisYaw,
+  rankBuildingsByVisibility,
+  type BuildingSpec,
+} from '../scenery/buildingKit';
+import { ROUTE_SEGMENT_LENGTH_METERS } from '../services/routeEnrichmentService';
 import {
   budgetFor,
   stationSpacingFor,
@@ -163,7 +170,19 @@ const KIT_TREE_IDS: ReadonlySet<SceneryModelId> = new Set(
 export interface SceneryInstance {
   position: [number, number, number];
   rotationY: number;
+  /** Uniform scale. Overridden per-axis by `scaleXZ`/`scaleY` when either is set. */
   scale: number;
+  /**
+   * #890 FR3 — non-uniform XZ scale, applied on top of `rotationY` so the
+   * kit's authored footprint stretches to a real building's half-width
+   * and half-depth without rotating it twice. Omitted keeps `scale`.
+   */
+  scaleXZ?: [number, number];
+  /**
+   * #890 FR3 — vertical scale, applied independently of `scale`/`scaleXZ`.
+   * Used to clamp a building's authored height to the size band's range.
+   */
+  scaleY?: number;
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -176,8 +195,12 @@ export interface SceneryGlbGroup {
 export interface EngineRoute {
   /** Foliage instance pools, one per (species, chunk). */
   pools: PoolInput[];
-  /** Procedural facade buildings along the banks (`landscapeLayout` → `BuildingSpec[]`). */
-  buildings?: BuildingSpec[];
+  /**
+   * #890 FR3 — reserved: no longer surfaced. Every building ships through
+   * `sceneryGlbs` as a `d-osm-*` kit entry. Kept as `never` so a caller
+   * trying to read it fails at type-check rather than silently.
+   */
+  buildings?: never;
   /** GLB scenery (bank-edge, scatter, buildings, trees, landform, backdrop,
    * course furniture, bridges, landmarks) — one group per model id. */
   sceneryGlbs?: SceneryGlbGroup[];
@@ -272,6 +295,9 @@ const osmBuildingToSpec = (
   origin: { lat: number; lng: number },
 ): BuildingSpec | null => {
   if (!osm.footprint || osm.footprint.length < 3) return null;
+  // Project every vertex to scene XZ first so both the oriented size + yaw
+  // and the AABB-based keep-clear maths read from the same list (#890 FR3).
+  const points: Array<[number, number]> = [];
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
@@ -281,21 +307,41 @@ const osmBuildingToSpec = (
     const { x, y } = latLngToMeters(p.lat, p.lng, origin.lat, origin.lng);
     // Scene +Z = south, so project y (north) onto −Z.
     const sceneZ = -y;
+    points.push([x, sceneZ]);
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (sceneZ < minZ) minZ = sceneZ;
     if (sceneZ > maxZ) maxZ = sceneZ;
   }
-  if (!Number.isFinite(minX)) return null;
-  const halfWidth = (maxX - minX) / 2;
-  const halfDepth = (maxZ - minZ) / 2;
+  if (!Number.isFinite(minX) || points.length < 3) return null;
+  const centreX = (minX + maxX) / 2;
+  const centreZ = (minZ + maxZ) / 2;
+  // Oriented half-size: rotate the polygon by -yaw and read the extent on
+  // each axis. For a rectangular footprint this recovers the authored
+  // half-width and half-depth rather than the AABB's, so the kit's rectangle
+  // is stretched to the real one even on a tilted street grid.
+  const yaw = longAxisYaw(points);
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  let halfWidth = 0;
+  let halfDepth = 0;
+  for (const [x, z] of points) {
+    const dx = x - centreX;
+    const dz = z - centreZ;
+    const u = cos * dx + sin * dz;
+    const v = -sin * dx + cos * dz;
+    if (Math.abs(u) > halfWidth) halfWidth = Math.abs(u);
+    if (Math.abs(v) > halfDepth) halfDepth = Math.abs(v);
+  }
   if (halfWidth * halfDepth * 4 < MIN_OSM_BUILDING_FOOTPRINT_M2) return null;
   return {
-    x: (minX + maxX) / 2,
-    z: (minZ + maxZ) / 2,
+    x: centreX,
+    z: centreZ,
     halfWidth,
     halfDepth,
+    yaw,
     height: osm.heightMeters ?? DEFAULT_OSM_BUILDING_HEIGHT_M,
+    tagKind: osm.kind,
     profile: osm.kind === 'commercial' || osm.kind === 'retail'
       ? 'commercial'
       : osm.kind === 'house' || osm.kind === 'residential' || osm.kind === 'apartments'
@@ -795,6 +841,27 @@ export const toEngineRoute = (
     for (const s of built.skylines) addKit(SKYLINE_MODEL_ID, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale });
     for (const l of built.landmarks) addKit(l.id, { position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale });
   }
+  // #890 FR3 — the engine draws every building from the generic OSM-building
+  // kit (`tier-d-osm/*.glb`) through `sceneryMeshPass`, not from a GPU prism.
+  // The tier gate (`drawBuildings`), segment cap and visibility rank still
+  // decide what makes it on-screen; they run here (rather than in rideScene)
+  // so the engine route just carries the resolved `sceneryGlbs` entries and
+  // the streaming / cull / 800 m window / #908 fetch-limit path applies to
+  // them exactly as it does for every other kit model.
+  if (caps.drawBuildings && buildings.length > 0) {
+    const course = curvePoints.length >= 2
+      ? curvePoints.map(([x, , z]) => [x, z] as [number, number])
+      : null;
+    const kept = course
+      ? rankBuildingsByVisibility(buildings, course, caps.maxBuildingsPerKm)
+      : applyMaxBuildingsPerSegment(buildings, caps.maxBuildingsPerSegment, ROUTE_SEGMENT_LENGTH_METERS);
+    const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP);
+    for (const group of kitGroups) {
+      const existing = sceneryGlbsResult.find((g) => g.id === group.id);
+      if (existing) existing.instances.push(...group.instances);
+      else sceneryGlbsResult.push(group);
+    }
+  }
   // #886 FR4 — any kit tree placed (bank-strip or woodland) that falls over
   // the dome of a planned kit landform stands on it, so bank-edge trees
   // under a hill don't poke through its mesh. Woodland trees already pick
@@ -838,7 +905,8 @@ export const toEngineRoute = (
     ...(groundingSummary ? { groundingSummary } : {}),
     ...(built && landscape ? { builtSummary: { ...built.summary, source: landscape.built.source } } : {}),
     pools,
-    ...(buildings.length > 0 ? { buildings } : {}),
+    // #890 FR3 — `buildings` is no longer surfaced on the engine route;
+    // every building ships through `sceneryGlbs` as a `d-osm-*` kit entry.
     ...(sceneryGlbsResult.length > 0 ? { sceneryGlbs: sceneryGlbsResult } : {}),
     ...(floorReport.left.trees.length + floorReport.right.trees.length > 0 ? { densityFloor: floorReport } : {}),
     ...(curvePoints.length >= 2 ? { curvePoints } : {}),

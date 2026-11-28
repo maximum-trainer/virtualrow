@@ -17,7 +17,7 @@
  * lit pass and the tests agree. A part that the style does not use
  * collapses to zero area and is never rasterised.
  */
-import type { BuildingProfile } from '../renderer/plan/buildings';
+import type { BuildingProfile } from './buildingKit';
 
 /** Eave overhang past the walls of a pitched roof, metres. */
 export const EAVE_M = 0.45;
