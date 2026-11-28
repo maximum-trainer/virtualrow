@@ -13,7 +13,7 @@ const models = (manifest as unknown as { models: Record<string, Entry> }).models
 const scenery = Object.entries(models).filter(([, m]) => m.path.startsWith('assets/scenery/'));
 
 /** Models the simplifier could not take to 35% inside a 2% bounds drift. */
-const NO_LOD1 = new Set(['g11-water-tower-masonry']);
+const NO_LOD1 = new Set(['g11-water-tower-masonry', 'd-osm-church-large']);
 
 describe('scenery LOD1 (#727 FR4)', () => {
   it('lists an LOD1 for every scenery model above 1,500 triangles', () => {

@@ -3807,6 +3807,312 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "d-osm-apartments-large": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-apartments-large.glb",
+      "bytesBefore": 438200,
+      "bytesAfter": 104536,
+      "trianglesBefore": 1728,
+      "trianglesAfter": 1728,
+      "bounds": [
+        -15200,
+        -1.687538997430238e-12,
+        -7899.999999999998,
+        15200,
+        29299.999999999993,
+        7700.000000000005
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-apartments-medium": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-apartments-medium.glb",
+      "bytesBefore": 139424,
+      "bytesAfter": 45456,
+      "trianglesBefore": 552,
+      "trianglesAfter": 552,
+      "bounds": [
+        -11200,
+        -1.354472090042691e-12,
+        -6399.999999999998,
+        11200,
+        14049.999999999998,
+        6200.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-apartments-small": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-apartments-small.glb",
+      "bytesBefore": 54896,
+      "bytesAfter": 29436,
+      "trianglesBefore": 216,
+      "trianglesAfter": 216,
+      "bounds": [
+        -7100,
+        -9.992007221626409e-13,
+        -6499.999999999997,
+        7100,
+        6899.999999999999,
+        4600.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-church-large": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-church-large.glb",
+      "bytesBefore": 158164,
+      "bytesAfter": 65288,
+      "trianglesBefore": 3388,
+      "trianglesAfter": 2344,
+      "bounds": [
+        -11100,
+        -1.7763568394002505e-12,
+        -7999.999999999998,
+        13000,
+        32399.999999999993,
+        8000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-church-medium": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-church-medium.glb",
+      "bytesBefore": 34096,
+      "bytesAfter": 36296,
+      "trianglesBefore": 136,
+      "trianglesAfter": 128,
+      "bounds": [
+        -7850,
+        -7.771561172376096e-13,
+        -3799.999999999999,
+        8000,
+        21649.999999999996,
+        3500.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-church-small": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-church-small.glb",
+      "bytesBefore": 24788,
+      "bytesAfter": 29152,
+      "trianglesBefore": 100,
+      "trianglesAfter": 92,
+      "bounds": [
+        -4000,
+        -5.551115123125783e-13,
+        -2649.9999999999995,
+        4000,
+        9099.999999999998,
+        2500.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-commercial-large": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-commercial-large.glb",
+      "bytesBefore": 76224,
+      "bytesAfter": 36024,
+      "trianglesBefore": 300,
+      "trianglesAfter": 300,
+      "bounds": [
+        -12700,
+        -2.0317081350640365e-12,
+        -11299.999999999998,
+        12700,
+        29899.999999999993,
+        9200.000000000004
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-commercial-medium": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-commercial-medium.glb",
+      "bytesBefore": 58008,
+      "bytesAfter": 29972,
+      "trianglesBefore": 228,
+      "trianglesAfter": 228,
+      "bounds": [
+        -10200,
+        -1.5876189252139739e-12,
+        -8899.999999999998,
+        10200,
+        14299.999999999998,
+        7200.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-commercial-small": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-commercial-small.glb",
+      "bytesBefore": 24912,
+      "bytesAfter": 23624,
+      "trianglesBefore": 96,
+      "trianglesAfter": 96,
+      "bounds": [
+        -6100,
+        -8.881784197001252e-13,
+        -4189.999999999998,
+        6100,
+        6100,
+        4100
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-house-large": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-large.glb",
+      "bytesBefore": 76500,
+      "bytesAfter": 45824,
+      "trianglesBefore": 832,
+      "trianglesAfter": 636,
+      "bounds": [
+        -8346.767578125,
+        -1.8318679906315083e-12,
+        -7739.999999999998,
+        8000,
+        22999.999999999996,
+        8599.191406250002
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-house-medium": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-medium.glb",
+      "bytesBefore": 23944,
+      "bytesAfter": 27780,
+      "trianglesBefore": 88,
+      "trianglesAfter": 88,
+      "bounds": [
+        -6000,
+        -9.992007221626409e-13,
+        -4649.999999999999,
+        6000,
+        10299.999999999998,
+        4500.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-house-small": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-house-small.glb",
+      "bytesBefore": 18520,
+      "bytesAfter": 21300,
+      "trianglesBefore": 68,
+      "trianglesAfter": 68,
+      "bounds": [
+        -3500,
+        -6.661338147750939e-13,
+        -3149.999999999999,
+        3500,
+        5899.999999999999,
+        3000.0000000000005
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-industrial-large": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-industrial-large.glb",
+      "bytesBefore": 69816,
+      "bytesAfter": 38820,
+      "trianglesBefore": 484,
+      "trianglesAfter": 484,
+      "bounds": [
+        -25000,
+        -2.9976021664879227e-12,
+        -12659.999999999996,
+        25000,
+        28499.99999999999,
+        13500.000000000002
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-industrial-medium": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-industrial-medium.glb",
+      "bytesBefore": 48376,
+      "bytesAfter": 29632,
+      "trianglesBefore": 400,
+      "trianglesAfter": 400,
+      "bounds": [
+        -15000,
+        -1.687538997430238e-12,
+        -7659.999999999998,
+        15000,
+        17999.999999999996,
+        7600
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-industrial-small": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-industrial-small.glb",
+      "bytesBefore": 24324,
+      "bytesAfter": 22248,
+      "trianglesBefore": 92,
+      "trianglesAfter": 92,
+      "bounds": [
+        -7500,
+        -1.1213252548714081e-12,
+        -5159.999999999999,
+        7500,
+        5000,
+        5050
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-large": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-large.glb",
+      "bytesBefore": 331496,
+      "bytesAfter": 81904,
+      "trianglesBefore": 1308,
+      "trianglesAfter": 1308,
+      "bounds": [
+        -9200,
+        -1.5543122344752192e-12,
+        -7299.999999999998,
+        9200,
+        24599.999999999993,
+        7200.000000000004
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-medium": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-medium.glb",
+      "bytesBefore": 49468,
+      "bytesAfter": 27736,
+      "trianglesBefore": 216,
+      "trianglesAfter": 200,
+      "bounds": [
+        -7000,
+        -1.1102230246251565e-12,
+        -5249.999999999999,
+        7000,
+        12999.999999999996,
+        5000.000000000001
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "d-osm-residential-small": {
+      "path": "public/assets/scenery/tier-d-osm/d-osm-residential-small.glb",
+      "bytesBefore": 18520,
+      "bytesAfter": 21304,
+      "trianglesBefore": 68,
+      "trianglesAfter": 68,
+      "bounds": [
+        -4000,
+        -7.771561172376096e-13,
+        -3649.999999999999,
+        4000,
+        6999.999999999998,
+        3500.0000000000005
+      ],
+      "simplified": true,
+      "boundsDrift": 0
     }
   }
 }

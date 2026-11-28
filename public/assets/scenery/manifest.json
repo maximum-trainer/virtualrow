@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8168868,
+  "totalBytes": 8885200,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -630,6 +630,317 @@
         "path": "assets/scenery/tier-c/c08-bridge-cantilever.lod1.glb",
         "bytes": 28768,
         "triangles": 874
+      }
+    },
+    "d-osm-apartments-large": {
+      "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.glb",
+      "bytes": 104536,
+      "triangles": 1728,
+      "compressed": true,
+      "footprint": {
+        "minX": -15.2,
+        "maxX": 15.2,
+        "minZ": -7.9003,
+        "maxZ": 7.6995,
+        "extentX": 30.4,
+        "extentZ": 15.5998,
+        "radius": 15.2,
+        "centreX": 0,
+        "centreZ": -0.1004
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.lod1.glb",
+        "bytes": 52728,
+        "triangles": 592
+      }
+    },
+    "d-osm-apartments-medium": {
+      "path": "assets/scenery/tier-d-osm/d-osm-apartments-medium.glb",
+      "bytes": 45456,
+      "triangles": 552,
+      "compressed": true,
+      "footprint": {
+        "minX": -11.2,
+        "maxX": 11.2,
+        "minZ": -6.3994,
+        "maxZ": 6.1997,
+        "extentX": 22.4,
+        "extentZ": 12.5991,
+        "radius": 11.2,
+        "centreX": 0,
+        "centreZ": -0.0999
+      }
+    },
+    "d-osm-apartments-small": {
+      "path": "assets/scenery/tier-d-osm/d-osm-apartments-small.glb",
+      "bytes": 29436,
+      "triangles": 216,
+      "compressed": true,
+      "footprint": {
+        "minX": -7.1,
+        "maxX": 7.1,
+        "minZ": -6.5,
+        "maxZ": 4.6001,
+        "extentX": 14.2,
+        "extentZ": 11.1001,
+        "radius": 7.1,
+        "centreX": 0,
+        "centreZ": -0.9499
+      }
+    },
+    "d-osm-church-large": {
+      "path": "assets/scenery/tier-d-osm/d-osm-church-large.glb",
+      "bytes": 65288,
+      "triangles": 2344,
+      "compressed": true,
+      "footprint": {
+        "minX": -11.1001,
+        "maxX": 13,
+        "minZ": -8.0003,
+        "maxZ": 8.0003,
+        "extentX": 24.1001,
+        "extentZ": 16.0006,
+        "radius": 12.05,
+        "centreX": 0.95,
+        "centreZ": 0
+      }
+    },
+    "d-osm-church-medium": {
+      "path": "assets/scenery/tier-d-osm/d-osm-church-medium.glb",
+      "bytes": 36296,
+      "triangles": 128,
+      "compressed": true,
+      "footprint": {
+        "minX": -7.85,
+        "maxX": 8,
+        "minZ": -3.8,
+        "maxZ": 3.5,
+        "extentX": 15.85,
+        "extentZ": 7.3,
+        "radius": 7.925,
+        "centreX": 0.075,
+        "centreZ": -0.15
+      }
+    },
+    "d-osm-church-small": {
+      "path": "assets/scenery/tier-d-osm/d-osm-church-small.glb",
+      "bytes": 29152,
+      "triangles": 92,
+      "compressed": true,
+      "footprint": {
+        "minX": -4,
+        "maxX": 4,
+        "minZ": -2.65,
+        "maxZ": 2.4998,
+        "extentX": 8,
+        "extentZ": 5.1499,
+        "radius": 4,
+        "centreX": 0,
+        "centreZ": -0.0751
+      }
+    },
+    "d-osm-commercial-large": {
+      "path": "assets/scenery/tier-d-osm/d-osm-commercial-large.glb",
+      "bytes": 36024,
+      "triangles": 300,
+      "compressed": true,
+      "footprint": {
+        "minX": -12.7,
+        "maxX": 12.7,
+        "minZ": -11.3,
+        "maxZ": 9.2005,
+        "extentX": 25.4,
+        "extentZ": 20.5005,
+        "radius": 12.7,
+        "centreX": 0,
+        "centreZ": -1.0497
+      }
+    },
+    "d-osm-commercial-medium": {
+      "path": "assets/scenery/tier-d-osm/d-osm-commercial-medium.glb",
+      "bytes": 29972,
+      "triangles": 228,
+      "compressed": true,
+      "footprint": {
+        "minX": -10.2,
+        "maxX": 10.2,
+        "minZ": -8.9,
+        "maxZ": 7.2001,
+        "extentX": 20.4,
+        "extentZ": 16.1001,
+        "radius": 10.2,
+        "centreX": 0,
+        "centreZ": -0.8499
+      }
+    },
+    "d-osm-commercial-small": {
+      "path": "assets/scenery/tier-d-osm/d-osm-commercial-small.glb",
+      "bytes": 23624,
+      "triangles": 96,
+      "compressed": true,
+      "footprint": {
+        "minX": -6.1,
+        "maxX": 6.1,
+        "minZ": -4.1899,
+        "maxZ": 4.0997,
+        "extentX": 12.2,
+        "extentZ": 8.2896,
+        "radius": 6.1,
+        "centreX": 0,
+        "centreZ": -0.0451
+      }
+    },
+    "d-osm-house-large": {
+      "path": "assets/scenery/tier-d-osm/d-osm-house-large.glb",
+      "bytes": 45824,
+      "triangles": 636,
+      "compressed": true,
+      "footprint": {
+        "minX": -8.3466,
+        "maxX": 8,
+        "minZ": -7.74,
+        "maxZ": 8.5992,
+        "extentX": 16.3466,
+        "extentZ": 16.3392,
+        "radius": 8.1733,
+        "centreX": -0.1733,
+        "centreZ": 0.4296
+      }
+    },
+    "d-osm-house-medium": {
+      "path": "assets/scenery/tier-d-osm/d-osm-house-medium.glb",
+      "bytes": 27780,
+      "triangles": 88,
+      "compressed": true,
+      "footprint": {
+        "minX": -6,
+        "maxX": 6,
+        "minZ": -4.65,
+        "maxZ": 4.4998,
+        "extentX": 12,
+        "extentZ": 9.1498,
+        "radius": 6,
+        "centreX": 0,
+        "centreZ": -0.0751
+      }
+    },
+    "d-osm-house-small": {
+      "path": "assets/scenery/tier-d-osm/d-osm-house-small.glb",
+      "bytes": 21300,
+      "triangles": 68,
+      "compressed": true,
+      "footprint": {
+        "minX": -3.5,
+        "maxX": 3.5,
+        "minZ": -3.15,
+        "maxZ": 3.0001,
+        "extentX": 7,
+        "extentZ": 6.1501,
+        "radius": 3.5,
+        "centreX": 0,
+        "centreZ": -0.0749
+      }
+    },
+    "d-osm-industrial-large": {
+      "path": "assets/scenery/tier-d-osm/d-osm-industrial-large.glb",
+      "bytes": 38820,
+      "triangles": 484,
+      "compressed": true,
+      "footprint": {
+        "minX": -25,
+        "maxX": 25,
+        "minZ": -12.66,
+        "maxZ": 13.5003,
+        "extentX": 50,
+        "extentZ": 26.1603,
+        "radius": 25,
+        "centreX": 0,
+        "centreZ": 0.4202
+      }
+    },
+    "d-osm-industrial-medium": {
+      "path": "assets/scenery/tier-d-osm/d-osm-industrial-medium.glb",
+      "bytes": 29632,
+      "triangles": 400,
+      "compressed": true,
+      "footprint": {
+        "minX": -15,
+        "maxX": 15,
+        "minZ": -7.6599,
+        "maxZ": 7.6,
+        "extentX": 30,
+        "extentZ": 15.2599,
+        "radius": 15,
+        "centreX": 0,
+        "centreZ": -0.03
+      }
+    },
+    "d-osm-industrial-small": {
+      "path": "assets/scenery/tier-d-osm/d-osm-industrial-small.glb",
+      "bytes": 22248,
+      "triangles": 92,
+      "compressed": true,
+      "footprint": {
+        "minX": -7.5,
+        "maxX": 7.5,
+        "minZ": -5.16,
+        "maxZ": 5.05,
+        "extentX": 15,
+        "extentZ": 10.21,
+        "radius": 7.5,
+        "centreX": 0,
+        "centreZ": -0.055
+      }
+    },
+    "d-osm-residential-large": {
+      "path": "assets/scenery/tier-d-osm/d-osm-residential-large.glb",
+      "bytes": 81904,
+      "triangles": 1308,
+      "compressed": true,
+      "footprint": {
+        "minX": -9.2,
+        "maxX": 9.2,
+        "minZ": -7.3,
+        "maxZ": 7.1998,
+        "extentX": 18.4,
+        "extentZ": 14.4998,
+        "radius": 9.2,
+        "centreX": 0,
+        "centreZ": -0.0501
+      }
+    },
+    "d-osm-residential-medium": {
+      "path": "assets/scenery/tier-d-osm/d-osm-residential-medium.glb",
+      "bytes": 27736,
+      "triangles": 200,
+      "compressed": true,
+      "footprint": {
+        "minX": -7,
+        "maxX": 7,
+        "minZ": -5.25,
+        "maxZ": 5.0002,
+        "extentX": 14,
+        "extentZ": 10.2502,
+        "radius": 7,
+        "centreX": 0,
+        "centreZ": -0.1249
+      }
+    },
+    "d-osm-residential-small": {
+      "path": "assets/scenery/tier-d-osm/d-osm-residential-small.glb",
+      "bytes": 21304,
+      "triangles": 68,
+      "compressed": true,
+      "footprint": {
+        "minX": -4,
+        "maxX": 4,
+        "minZ": -3.65,
+        "maxZ": 3.5,
+        "extentX": 8,
+        "extentZ": 7.15,
+        "radius": 4,
+        "centreX": 0,
+        "centreZ": -0.075
       }
     },
     "d-ce-01-baroque-church-onion": {

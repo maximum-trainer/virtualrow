@@ -35,7 +35,7 @@ const declaredByModel = (): Map<string, string> => {
   const dimsByFunction = new Map<string, string>();
   for (const chunk of source.split(/^def /m).slice(1)) {
     const name = chunk.match(/^(\w+)\(\):/);
-    const declared = chunk.match(/return\s+"[a-z]"\s*,\s*"([^"]*)"/);
+    const declared = chunk.match(/return\s+"[a-z][a-z0-9-]*"\s*,\s*"([^"]*)"/);
     if (name && declared) dimsByFunction.set(name[1], declared[1]);
   }
 
