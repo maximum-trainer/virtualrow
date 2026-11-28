@@ -129,6 +129,11 @@ export type RideAttachOpts = {
    * = the engine default (today's Midday frame).
    */
   conditions?: string;
+  /**
+   * #893 FR3 — towards the real sun for this row (`solarPosition.sunDirFor`
+   * of the row's start and the route's place). Omitted = each preset's own sun.
+   */
+  sun?: readonly [number, number, number];
   /** #733 VP-15 — CSS px the HUD covers along each canvas edge. */
   viewportInsets?: { top: number; right: number; bottom: number; left: number };
   /**

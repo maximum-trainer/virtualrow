@@ -29,6 +29,7 @@
   import { resolveCrew } from '../../components/rower3d/crewModel';
   import { RowerAppearanceStore } from '$lib/ui/useRowerAppearance.svelte';
   import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
+  import { sunDirFor } from '$lib/renderer/plan/solarPosition';
   import { observeHudInsets } from '$lib/ui/hudInsets';
   import { isCompactHud, type HudInsets } from '$lib/ui/rowHudPlan';
   import { paletteFromPreference } from '$lib/renderer/plan/crewPalette';
@@ -70,6 +71,15 @@
   const conditions = sharedConditionsStore();
 
   const testMode = typeof window !== 'undefined' && !!window.__PLAYWRIGHT_TESTING;
+  // #893 FR3 — with conditions on `auto`, the sun stands where this row's
+  // start and the route's place put it. Never under test: baselines must not
+  // depend on when CI ran.
+  const rowStartedAt = new Date();
+  const realSun = $derived.by(() => {
+    if (testMode || conditions.choice !== 'auto') return undefined;
+    const at = routes.selectedRoute?.coordinates?.[0];
+    return at ? sunDirFor(rowStartedAt, at.lat, at.lng) : undefined;
+  });
   // #753 FR5: a spec can switch the late-route rebuild back on in test mode.
   const rebuildOnRouteChange =
     !testMode || (typeof window !== 'undefined' && !!window.__ROWER3D_REBUILD_ON_ROUTE_CHANGE);
@@ -236,6 +246,7 @@
             appearance={initialPalette}
             {appearancePatch}
             conditions={conditions.conditions}
+            sun={realSun}
             viewportInsets={hudInsets}
             {rebuildOnRouteChange}
             onBackend={(b) => (canvasBackend = b)}

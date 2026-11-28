@@ -37,6 +37,23 @@ struct Lighting {
 };
 @group(0) @binding(1) var<uniform> lighting: Lighting;
 
+// #893 FR1, FR4 — the Hosek-Wilkie sky for the current sun (`packSkyUniform`
+// in `passes/sky.ts`). `params.x` 1 draws it (medium and up), `params.y`
+// exposes the model to the preset's zenith, `params.z` the clear-sky share.
+struct SkyModel {
+  model: array<vec4<f32>, 8>,
+  params: vec4<f32>,
+};
+@group(0) @binding(2) var<uniform> sky: SkyModel;
+
+// The world ray through this pixel, from the camera's basis and lens.
+fn viewRay(ndc: vec2<f32>) -> vec3<f32> {
+  let right = vec3<f32>(frame.view[0][0], frame.view[1][0], frame.view[2][0]);
+  let up = vec3<f32>(frame.view[0][1], frame.view[1][1], frame.view[2][1]);
+  let back = vec3<f32>(frame.view[0][2], frame.view[1][2], frame.view[2][2]);
+  return normalize(right * (ndc.x / frame.proj[0][0]) + up * (ndc.y / frame.proj[1][1]) - back);
+}
+
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) ndc: vec2<f32>,
@@ -81,12 +98,30 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
 
   var col = mix(horizon, zenith, t);
 
-  // Cheap sun disc as before: scale the sun's XY by a soft radius.
-  let sun2 = normalize(vec2<f32>(sunDir.x, sunDir.y));
-  let d = length(in.ndc - sun2 * 0.6);
-  let sun = smoothstep(0.18, 0.08, d);
-  // Overcast (#730 FR4) packs sunDisc = 0: no disc behind the cloud deck.
-  col = col + lighting.sunDisc.rgb * sun * 0.6 * lighting.ambient.w;
+  if (sky.params.x > 0.5) {
+    // #893 — the model's radiance along this pixel's ray, exposed to the
+    // preset, and a disc where the ray meets the sun (0.53° across).
+    // The model gives the hue and how it falls off across the dome; the
+    // tuned gradient keeps the brightness (its haze is several times the
+    // zenith's, which would wash the frame out), with a little of the
+    // model's own shading toward the sun.
+    let ray = viewRay(in.ndc);
+    let model = hosekRadiance(ray, sunDir);
+    let modelLum = max(dot(model, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-5);
+    let colLum = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let shaded = mix(colLum, modelLum * sky.params.y, 0.25);
+    col = mix(col, model * (min(shaded, colLum * 1.6) / modelLum), sky.params.z);
+    let disc = smoothstep(0.99996, 0.99999, dot(ray, sunDir)) * step(0.0, ray.y);
+    let halo = pow(max(dot(ray, sunDir), 0.0), 600.0) * 0.35;
+    col = col + lighting.sunDisc.rgb * (disc * 4.0 + halo) * lighting.ambient.w;
+  } else {
+    // Cheap sun disc as before: scale the sun's XY by a soft radius.
+    let sun2 = normalize(vec2<f32>(sunDir.x, sunDir.y));
+    let d = length(in.ndc - sun2 * 0.6);
+    let sun = smoothstep(0.18, 0.08, d);
+    // Overcast (#730 FR4) packs sunDisc = 0: no disc behind the cloud deck.
+    col = col + lighting.sunDisc.rgb * sun * 0.6 * lighting.ambient.w;
+  }
 
   return vec4<f32>(col, 1.0);
 }

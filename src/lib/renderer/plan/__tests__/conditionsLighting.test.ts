@@ -7,6 +7,8 @@ import {
   DEFAULT_FRAME_LIGHTING,
   ENGINE_DEFAULT_SUN_DIR,
   conditionsToFrameLighting,
+  withRealSun,
+  REAL_SUN_MIN_ELEVATION_DEG,
   isLightingConditions,
 } from '../conditionsLighting';
 import { CONDITIONS, type Conditions } from '../../../../components/rower3d/conditions';
@@ -154,5 +156,32 @@ describe('Overcast (#730 FR4)', () => {
       expect(l.shadowStrength).toBe(1);
       expect(l.cloudCover).toBeLessThan(0.8);
     }
+  });
+});
+
+describe('withRealSun (#893 FR3)', () => {
+  it('puts the preset in the real sky: the sun where the timestamp and place put it', () => {
+    const golden = conditionsToFrameLighting('golden');
+    // Low in the west-south-west.
+    const el = (10 * Math.PI) / 180;
+    const az = (250 * Math.PI) / 180;
+    const sun = [Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)] as const;
+    const l = withRealSun(golden, sun);
+    expect(l.sunElevationDeg).toBeCloseTo(10, 6);
+    // The engine's azimuth: atan2(x, z) (see FrameLighting).
+    expect(l.sunAzimuthDeg).toBeCloseTo((Math.atan2(sun[0], sun[2]) * 180) / Math.PI, 6);
+    expect(l.sunDir[0]).toBeCloseTo(sun[0], 6);
+    expect(l.sunDir[1]).toBeCloseTo(sun[1], 6);
+    // Only the sun moves: the preset's colours stay.
+    expect({ ...l, sunDir: 0, sunElevationDeg: 0, sunAzimuthDeg: 0 }).toEqual({ ...golden, sunDir: 0, sunElevationDeg: 0, sunAzimuthDeg: 0 });
+  });
+
+  it('keeps a sun below the horizon just above it, at its real bearing', () => {
+    const el = (-12 * Math.PI) / 180;
+    const sun = [0, Math.sin(el), -Math.cos(el)] as const;
+    const l = withRealSun(conditionsToFrameLighting('dusk'), sun);
+    expect(l.sunElevationDeg).toBeCloseTo(REAL_SUN_MIN_ELEVATION_DEG, 6);
+    expect(Math.abs(l.sunAzimuthDeg)).toBeCloseTo(180, 6);
+    expect(Math.hypot(...l.sunDir)).toBeCloseTo(1, 6);
   });
 });

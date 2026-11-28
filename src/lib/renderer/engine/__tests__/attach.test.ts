@@ -500,6 +500,21 @@ describe('conditions (#730 VP-12)', () => {
     renderer.dispose();
   });
 
+  it('puts the conditions under the real sun when the shell passes one (#893 FR3)', async () => {
+    const el = (20 * Math.PI) / 180;
+    const sun: [number, number, number] = [Math.cos(el), Math.sin(el), 0];
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, conditions: 'golden', sun })) as unknown as WithTest & {
+      setConditions(c: unknown): void;
+    };
+    expect(published()?.name).toBe('golden');
+    expect(published()?.sunElevationDeg).toBeCloseTo(20, 6);
+    // A live switch keeps the real sun.
+    renderer.setConditions('dusk');
+    expect(published()?.name).toBe('dusk');
+    expect(published()?.sunElevationDeg).toBeCloseTo(20, 6);
+    renderer.dispose();
+  });
+
   it('switches live without a new device or scene (FR1, "switching mid-row")', async () => {
     let devices = 0;
     const gpu = makeMockGPU(makeMockAdapter());
