@@ -21,6 +21,7 @@ import type { ShadowResources } from './bank';
 import type { BuildingPool } from '../plan/buildings';
 import { BUILDING_PALETTE_WGSL } from '../../scenery/buildingPalette';
 import { BUILDING_MATERIAL_WGSL } from '../../scenery/buildingMaterials';
+import { BUILDING_GEOMETRY_WGSL, BUILDING_VERTEX_COUNT } from '../../scenery/buildingGeometry';
 import {
   createPlaceholderBuildingMaterials,
   loadBuildingMaterials,
@@ -34,11 +35,10 @@ import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 
 /**
- * 48 vertices per instance: 36 for the box prism (six faces × two tris ×
- * three verts) + 12 for the pyramid roof (four triangle slopes × three verts).
- * Changed in #591-fu P0a; was 36 pre-pitched-roof.
+ * Vertices per instance (#846 FR10): walls, a hipped roof with eaves and a
+ * soffit, or a flat roof with a parapet and coping (`buildingGeometry.ts`).
  */
-export const BUILDINGS_VERTEX_COUNT = 48;
+export const BUILDINGS_VERTEX_COUNT = BUILDING_VERTEX_COUNT;
 
 export interface BuildingsPassOptions {
   device: GPUDevice;
@@ -84,7 +84,7 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
     loadMaterials = true,
   } = opts;
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + BUILDING_PALETTE_WGSL + BUILDING_SURFACE_WGSL + BUILDING_MATERIAL_WGSL + buildingsWgsl;
+  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + BUILDING_PALETTE_WGSL + BUILDING_SURFACE_WGSL + BUILDING_MATERIAL_WGSL + BUILDING_GEOMETRY_WGSL + buildingsWgsl;
   const module = device.createShaderModule({ label: 'buildings', code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),

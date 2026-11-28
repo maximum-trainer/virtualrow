@@ -52,116 +52,50 @@ struct VSOut {
   @location(6) @interpolate(flat) tintSeed: f32,
   // #846 FR6 — wall height, for the stain under the eaves.
   @location(7) @interpolate(flat) wallHeight: f32,
+  // #846 FR10 — wall, roof, soffit, coping or parapet (`buildingGeometry.ts`).
+  @location(8) @interpolate(flat) part: u32,
 };
 
-// 48 vertices total: 36 box (6 faces × 2 tris × 3 verts) + 12 pyramid roof
-// (4 triangle faces, 3 verts each). `corner.y` of `2.0` is a sentinel the
-// vertex shader reads as "roof apex" — see vs_main.
-const CORNERS = array<vec3<f32>, 48>(
-  // -X face
-  vec3<f32>(-1.0, 0.0, -1.0), vec3<f32>(-1.0, 0.0,  1.0), vec3<f32>(-1.0, 1.0,  1.0),
-  vec3<f32>(-1.0, 0.0, -1.0), vec3<f32>(-1.0, 1.0,  1.0), vec3<f32>(-1.0, 1.0, -1.0),
-  // +X face
-  vec3<f32>( 1.0, 0.0,  1.0), vec3<f32>( 1.0, 0.0, -1.0), vec3<f32>( 1.0, 1.0, -1.0),
-  vec3<f32>( 1.0, 0.0,  1.0), vec3<f32>( 1.0, 1.0, -1.0), vec3<f32>( 1.0, 1.0,  1.0),
-  // -Z face
-  vec3<f32>( 1.0, 0.0, -1.0), vec3<f32>(-1.0, 0.0, -1.0), vec3<f32>(-1.0, 1.0, -1.0),
-  vec3<f32>( 1.0, 0.0, -1.0), vec3<f32>(-1.0, 1.0, -1.0), vec3<f32>( 1.0, 1.0, -1.0),
-  // +Z face
-  vec3<f32>(-1.0, 0.0,  1.0), vec3<f32>( 1.0, 0.0,  1.0), vec3<f32>( 1.0, 1.0,  1.0),
-  vec3<f32>(-1.0, 0.0,  1.0), vec3<f32>( 1.0, 1.0,  1.0), vec3<f32>(-1.0, 1.0,  1.0),
-  // Ceiling at building top (+Y) — kept so a camera looking down from above
-  // sees a filled interior under the pyramid roof.
-  vec3<f32>(-1.0, 1.0,  1.0), vec3<f32>( 1.0, 1.0,  1.0), vec3<f32>( 1.0, 1.0, -1.0),
-  vec3<f32>(-1.0, 1.0,  1.0), vec3<f32>( 1.0, 1.0, -1.0), vec3<f32>(-1.0, 1.0, -1.0),
-  // Floor (-Y) — rarely visible but closes the volume for depth casts.
-  vec3<f32>(-1.0, 0.0, -1.0), vec3<f32>( 1.0, 0.0, -1.0), vec3<f32>( 1.0, 0.0,  1.0),
-  vec3<f32>(-1.0, 0.0, -1.0), vec3<f32>( 1.0, 0.0,  1.0), vec3<f32>(-1.0, 0.0,  1.0),
-  // Pyramid roof (4 triangles). The apex uses the sentinel y = 2.0 so the
-  // vertex shader can lift it to `height + roofHeight` instead of
-  // `height * 2`. Winding is CCW seen from outside each slope.
-  //   -X slope
-  vec3<f32>(-1.0, 1.0, -1.0), vec3<f32>(-1.0, 1.0,  1.0), vec3<f32>( 0.0, 2.0,  0.0),
-  //   +X slope
-  vec3<f32>( 1.0, 1.0,  1.0), vec3<f32>( 1.0, 1.0, -1.0), vec3<f32>( 0.0, 2.0,  0.0),
-  //   -Z slope
-  vec3<f32>( 1.0, 1.0, -1.0), vec3<f32>(-1.0, 1.0, -1.0), vec3<f32>( 0.0, 2.0,  0.0),
-  //   +Z slope
-  vec3<f32>(-1.0, 1.0,  1.0), vec3<f32>( 1.0, 1.0,  1.0), vec3<f32>( 0.0, 2.0,  0.0),
-);
-
-// One normal per triangle — six box faces, then one per pyramid slope.
-const NORMALS = array<vec3<f32>, 10>(
-  vec3<f32>(-1.0, 0.0, 0.0),       // -X wall
-  vec3<f32>( 1.0, 0.0, 0.0),       // +X wall
-  vec3<f32>( 0.0, 0.0,-1.0),       // -Z wall
-  vec3<f32>( 0.0, 0.0, 1.0),       // +Z wall
-  vec3<f32>( 0.0, 1.0, 0.0),       // ceiling (under the roof)
-  vec3<f32>( 0.0,-1.0, 0.0),       // floor
-  vec3<f32>(-0.7071, 0.7071, 0.0), // -X pyramid slope
-  vec3<f32>( 0.7071, 0.7071, 0.0), // +X pyramid slope
-  vec3<f32>( 0.0, 0.7071,-0.7071), // -Z pyramid slope
-  vec3<f32>( 0.0, 0.7071, 0.7071), // +Z pyramid slope
-);
+// #846 FR10 — the building's vertices come from `BUILDING_GEOMETRY_WGSL`
+// (`scenery/buildingGeometry.ts`): walls, a hipped roof with eaves and a
+// soffit on houses, a flat roof behind a parapet on commercial and
+// industrial blocks. The depth pass draws the same table.
 
 @vertex
 fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VSOut {
   let instance = centres[ii];
-  let origin = vec2<f32>(instance.x, instance.y);
+  let origin = vec3<f32>(instance.x, 0.0, instance.y);
   let height = max(0.1, instance.z);
   let half = sizes[ii];
-  let corner = CORNERS[vi];
-
-  // The pyramid-roof apex is encoded as corner.y = 2.0: lift it to
-  // `height + roofHeight` instead of the box's `height * 2`. Roof height
-  // scales with footprint so a tall slender tower doesn't get a tiny
-  // pointed hat, with a floor so very small cottages keep a visible pitch.
-  let isApex = corner.y > 1.5;
-  let roofHeight = clamp(min(half.x, half.y) * 0.9, 1.0, 4.0);
-  var worldY: f32;
-  if (isApex) {
-    worldY = height + roofHeight;
-  } else {
-    worldY = corner.y * height;
-  }
-  let world = vec3<f32>(origin.x + corner.x * half.x, worldY, origin.y + corner.z * half.y);
+  let packed = bitcast<u32>(instance.w);
+  let flat = buildingFlatRoof(min(packed & 0xffu, PALETTE_SLOTS - 1u) / PALETTE_VARIANTS);
+  let world = origin + buildingCorner(vi, half, height, flat);
+  // Face normal from the triangle this vertex belongs to.
+  let t0 = vi - vi % 3u;
+  let a = buildingCorner(t0, half, height, flat);
+  let e = cross(buildingCorner(t0 + 1u, half, height, flat) - a, buildingCorner(t0 + 2u, half, height, flat) - a);
+  let part = buildingPart(vi);
 
   var out: VSOut;
   out.pos = frame.viewProj * vec4<f32>(world, 1.0);
   out.worldPos = world;
-  // The CORNERS array is: 6 box faces × 6 verts = 36, then 4 pyramid slopes
-  // × 3 verts = 12. Normals follow the same order.
-  var faceIndex: u32;
-  if (vi < 36u) {
-    faceIndex = vi / 6u;
-  } else {
-    faceIndex = 6u + (vi - 36u) / 3u;
-  }
-  out.normal = NORMALS[faceIndex];
+  out.normal = select(vec3<f32>(0.0, 1.0, 0.0), normalize(e), dot(e, e) > 1e-12);
   let viewPos = frame.view * vec4<f32>(world, 1.0);
   out.viewZ = -viewPos.z;
-  let packed = bitcast<u32>(instance.w);
   out.paletteIndex = packed;
+  out.part = part;
 
   // #846 FR1 — tile UV, unwrapped: walls run U round the perimeter (z on
-  // the X-facing walls, x on the Z-facing) and V down from the eaves; the
-  // roof projects world (x, z). The fragment picks the tile in the atlas.
+  // the X-facing walls, x on the Z-facing) and V down from the eaves; roof,
+  // soffit and coping project world (x, z). The fragment picks the tile.
   var uv: vec2<f32>;
   var isRoof: u32 = 0u;
-  if (faceIndex >= 6u) {
-    isRoof = 1u;
-    uv = vec2<f32>(world.x, world.z) / MATERIAL_TILE_M;
-  } else if (faceIndex == 4u || faceIndex == 5u) {
-    // Interior ceiling / floor — hidden in normal play.
-    uv = vec2<f32>(world.x, world.z) / MATERIAL_TILE_M;
-  } else {
-    var perim: f32;
-    if (faceIndex == 0u || faceIndex == 1u) {
-      perim = world.z;
-    } else {
-      perim = world.x;
-    }
+  if (part == 0u || part == 4u) {
+    let perim = select(world.z, world.x, abs(out.normal.z) > 0.5);
     uv = vec2<f32>(perim, -world.y) / MATERIAL_TILE_M;
+  } else {
+    uv = vec2<f32>(world.x, world.z) / MATERIAL_TILE_M;
+    isRoof = select(0u, 1u, part == 1u);
   }
   out.uv = uv;
   out.isRoof = isRoof;
@@ -211,8 +145,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
 
   // Pick the palette tint by surface: roof slopes land on `roof`, the base
   // course (lower 0.5 m of the walls) on `base`, everything else on `wall`.
-  // `in.isRoof` is set per-vertex for the pyramid slopes so interior ceiling
-  // triangles don't accidentally pick up the roof tint.
+  // `in.isRoof` is set for the roof slopes only (#846 FR10: not the soffit,
+  // coping or parapet).
   var surface: vec3<f32>;
   if (in.isRoof == 1u) {
     surface = roof;
@@ -256,8 +190,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (buildingParams.normals > 0.5) {
     // Tangent frame of the tile UV: U along the wall (or world x on the
     // roof), the map's up the wall (or world -z on the roof).
-    let along = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(geomN.z) > 0.5 || roofSurface);
-    let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, -1.0), roofSurface);
+    // Roof, soffit and coping are mapped in plan, so their frame is world x
+    // and -z; walls and the parapet's inner face run along and up.
+    let planMapped = in.part != 0u && in.part != 4u;
+    let along = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(geomN.z) > 0.5 || planMapped);
+    let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, -1.0), planMapped);
     let t = normalize(along - geomN * dot(geomN, along));
     let b = normalize(up - geomN * dot(geomN, up) - t * dot(t, up));
     let m = textureSampleGrad(normalTex, materialSampler, auv, idx, gx, gy).xyz * 2.0 - 1.0;
@@ -272,7 +209,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // #567 follow-up: wall faces (not roof, not the base course) get a
   // per-profile window grid overlay. The classifier mirrors
   // `classifyWindowCell` in `buildingWindowProfile.ts`.
-  if (in.isRoof == 0u && in.worldPos.y >= 0.5) {
+  if (in.part == 0u && in.worldPos.y >= 0.5 && in.worldPos.y < in.wallHeight - 0.3) {
     let band = WINDOW_BAND[idx];
     if (in.worldPos.y >= band.x && in.worldPos.y <= band.y) {
       // Walls perpendicular to X use `worldPos.z` as the perimeter axis,
