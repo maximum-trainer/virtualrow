@@ -167,6 +167,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // cut out against it. Opaque, so it blends to the sky's colour rather than
   // through alpha; the share follows `fx.w` like the fog.
   let toSky = skyColourToward(normalize(in.worldPos - frame.camPos));
+  // #725 FR9 — a distant silhouette (`haze` < 0): the sky's own colour,
+  // darker and a touch cooler by its strength, the sunlit side a little
+  // lighter, so a ridge 4 km off reads as land in the air, not cut out.
+  if (inst.fx.w < 0.0) {
+    let strength = -inst.fx.w;
+    let land = toSky * vec3<f32>(0.62, 0.68, 0.78) * (0.85 + 0.3 * halfLambert);
+    return vec4<f32>(mix(toSky, land, strength), in.color.a * inst.fx.x);
+  }
   let hazed = mix(toSky, fogged, horizonAlpha(in.worldDist));
   return vec4<f32>(mix(col, hazed, inst.fx.w), in.color.a * inst.fx.x);
 }
