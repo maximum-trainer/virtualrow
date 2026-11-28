@@ -24,8 +24,12 @@ import {
 import { createSceneryCuller, type PoolCullResources, type SceneryCuller } from '../passes/sceneryCull';
 import type { InstancePool } from '../plan/instancePools';
 
-/** Must match the layer count in `src/lib/scenery/foliageTexture.ts`. */
-const FOLIAGE_SHAPES_COUNT = 3;
+/**
+ * Must match the layer count in `src/lib/scenery/foliageTexture.ts`.
+ * #917 FR1 — one layer per species (8 species); variants pack as a 2×2
+ * tile grid inside each layer.
+ */
+const FOLIAGE_SHAPES_COUNT = 8;
 
 export interface SceneryTelemetryEntry {
   kind: string;

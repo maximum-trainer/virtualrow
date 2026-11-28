@@ -16,7 +16,10 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..',
 const atlasDir = join(repoRoot, 'public', 'assets', 'flora');
 const PNG = join(atlasDir, 'atlas.png');
 const KTX2 = join(atlasDir, 'atlas.ktx2');
-const ATLAS_SIZE = 512;
+// #917 FR1 — 8 slices × (2×2 variant tiles) at 256² each; 4 species per
+// row × 2 rows → 2048×1024.
+const ATLAS_WIDTH = 2048;
+const ATLAS_HEIGHT = 1024;
 
 describe('flora atlas bytes (#562 AC8)', () => {
   it('both artefacts are committed under public/assets/flora', () => {
@@ -25,8 +28,13 @@ describe('flora atlas bytes (#562 AC8)', () => {
   });
 
   it('GPU memory for BC7 is ≤ 50% of RGBA8', () => {
-    const { ktx2, uncompressed } = expectedAtlasBytes(ATLAS_SIZE, ATLAS_SIZE);
+    const { ktx2, uncompressed } = expectedAtlasBytes(ATLAS_WIDTH, ATLAS_HEIGHT);
     expect(ktx2).toBeLessThanOrEqual(uncompressed / 2);
+  });
+
+  it('BC7 memory for the 8-slice × 2×2 variant atlas stays under #847 NFR2 3 MB (#917 FR1)', () => {
+    const { ktx2 } = expectedAtlasBytes(ATLAS_WIDTH, ATLAS_HEIGHT);
+    expect(ktx2).toBeLessThanOrEqual(3 * 1024 * 1024);
   });
 
   it('on-disk KTX2 bytes are smaller than the sibling PNG', () => {

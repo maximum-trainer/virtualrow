@@ -36,9 +36,16 @@ import { seededRandom } from './seededRandom';
 import { SCENERY_WATER_MARGIN_METRES } from './foliagePlan';
 import { DEFAULT_WATER_WIDTH_METERS } from './waterHalfWidth';
 
-/** Species indices the solid flora stage recognises for the new layers. */
-export const REED_SPECIES = 3;
-export const ROCK_SPECIES = 4;
+/**
+ * Species indices the solid flora stage recognises for the new layers.
+ * #917 FR2 — the sprite flora now owns indices 0..7 (eight tree shapes),
+ * so reeds move to 8 and rocks to 9. `scenery.wgsl`'s SPECIES_HEIGHTS /
+ * SPECIES_WIDTHS tables still collapse them to zero so the sprite quad
+ * never shows at a reed or rock centre; the solid flora pass is what
+ * actually draws them.
+ */
+export const REED_SPECIES = 8;
+export const ROCK_SPECIES = 9;
 
 /** React caps from `vegetationComponents.tsx`. Density scales each one. */
 export const REED_MAX = 120;
