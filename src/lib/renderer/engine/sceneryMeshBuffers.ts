@@ -11,7 +11,7 @@
  * buildings/landform read as one pale block).
  */
 
-import type { GlbPrimitive } from '../../scenery/glbLoader';
+import type { GlbPrimitive, GlbTextureRef } from '../../scenery/glbLoader';
 
 export interface MergedSceneryMesh {
   /** Interleaved vec3, all primitives concatenated. */
@@ -22,6 +22,14 @@ export interface MergedSceneryMesh {
   indices: Uint16Array | Uint32Array;
   /** vec4 per vertex: the owning primitive's `baseColor`. */
   colors: Float32Array;
+  /**
+   * #846 FR5 — vec3 per vertex: TEXCOORD_0 and 1 where the primitive samples
+   * the model's albedo texture, (0, 0, 0) where it keeps its flat colour.
+   */
+  uvs: Float32Array;
+  /** #846 FR5, D4-a — the model's albedo (and normal) image, from its first textured primitive. */
+  albedo?: GlbTextureRef;
+  normalMap?: GlbTextureRef;
 }
 
 /**
@@ -77,6 +85,8 @@ export const mergeSceneryPrimitives = (
   const positions = new Float32Array(posTotal);
   const normals = new Float32Array(nrmTotal);
   const colors = new Float32Array(vertexCount * 4);
+  const uvs = new Float32Array(vertexCount * 3);
+  const textured = primitives.find((p) => p.baseColorTexture && p.uvs);
   // 16-bit indices overflow once the merged model passes 65 536 vertices, so
   // widen if any primitive already needs 32-bit or the merged count demands it.
   const needs32 =
@@ -93,6 +103,15 @@ export const mergeSceneryPrimitives = (
     normals.set(p.normals, nOff);
     for (let i = 0; i < p.indices.length; i += 1) indices[iOff + i] = p.indices[i] + vertBase;
     const primVerts = p.positions.length / 3;
+    // A primitive samples the texture when it points at the model's one
+    // albedo image (D4-a: one albedo slot a kit entry).
+    if (p.uvs && p.baseColorTexture && textured && sameImage(p.baseColorTexture, textured.baseColorTexture!)) {
+      for (let v = 0; v < primVerts; v += 1) {
+        uvs[(vertBase + v) * 3] = p.uvs[v * 2];
+        uvs[(vertBase + v) * 3 + 1] = p.uvs[v * 2 + 1];
+        uvs[(vertBase + v) * 3 + 2] = 1;
+      }
+    }
     const [r, g, b, a] = p.baseColor;
     for (let v = 0; v < primVerts; v += 1) {
       colors[cOff] = r;
@@ -107,5 +126,13 @@ export const mergeSceneryPrimitives = (
     vertBase += primVerts;
   }
 
-  return { positions, normals, indices, colors };
+  const merged: MergedSceneryMesh = { positions, normals, indices, colors, uvs };
+  if (textured) {
+    merged.albedo = textured.baseColorTexture;
+    if (textured.normalTexture) merged.normalMap = textured.normalTexture;
+  }
+  return merged;
 };
+
+const sameImage = (a: GlbTextureRef, b: GlbTextureRef): boolean =>
+  a === b || (a.uri !== undefined && a.uri === b.uri) || (a.bytes !== undefined && a.bytes === b.bytes);

@@ -7,6 +7,8 @@
 /// <reference types="@webgpu/types" />
 
 import buildingsDepthWgsl from './buildingsDepth.wgsl?raw';
+import { BUILDING_GEOMETRY_WGSL } from '../../scenery/buildingGeometry';
+import { BUILDING_PALETTE_WGSL } from '../../scenery/buildingPalette';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 
 export interface BuildingsDepthPipeline {
@@ -21,7 +23,7 @@ export const createBuildingsDepthPipeline = async (
 ): Promise<BuildingsDepthPipeline> => {
   const module = device.createShaderModule({
     label: 'buildingsDepth',
-    code: buildingsDepthWgsl,
+    code: BUILDING_PALETTE_WGSL + BUILDING_GEOMETRY_WGSL + buildingsDepthWgsl,
   });
   const cascadeLayout = device.createBindGroupLayout({
     label: 'buildingsDepth:cascade',

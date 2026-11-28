@@ -20,8 +20,10 @@ describe('classifyWindowCell per palette profile', () => {
   });
 
   it('clamps paletteIndex into [0, 3] rather than reading past the table', () => {
-    // Index 42 behaves like the fallback (idx 3) and returns wall everywhere.
-    expect(classifyWindowCell(42, 0, 3)).toBe('wall');
+    // Index 42 behaves like the fallback (idx 3).
+    for (const [p, y] of [[0, 2.5], [1.1, 2.5], [0, 0.5], [5, 9]]) {
+      expect(classifyWindowCell(42, p, y)).toBe(classifyWindowCell(3, p, y));
+    }
   });
 
   it('residential (0): a window centred near every (1.8 m, 3 m) cell above 1 m', () => {
@@ -58,12 +60,13 @@ describe('classifyWindowCell per palette profile', () => {
     expect(classifyWindowCell(2, 1.3, 7.5)).toBe('wall'); // past the frame
   });
 
-  it('fallback (3): never returns a window — the brick atlas alone paints the wall', () => {
-    for (const perim of [-5, 0, 1.5, 3.7, 100]) {
-      for (const worldY of [0.1, 1, 2, 5, 10, 50]) {
-        expect(classifyWindowCell(3, perim, worldY)).toBe('wall');
-      }
-    }
+  it('fallback (3): plain sash windows on a (2.2 m, 3 m) grid up to 40 m (#846: the photographic walls carry no stamped windows)', () => {
+    expect(classifyWindowCell(3, 0, 2.5)).toBe('glass');
+    expect(classifyWindowCell(3, 0.6, 2.5)).toBe('frame');
+    expect(classifyWindowCell(3, 1.1, 2.5)).toBe('wall');
+    expect(classifyWindowCell(3, 2.2, 5.5)).toBe('glass');
+    expect(classifyWindowCell(3, 0, 0.5)).toBe('wall');
+    expect(classifyWindowCell(3, 0, 41)).toBe('wall');
   });
 
   it('is deterministic — the same (idx, perim, worldY) always returns the same cell', () => {

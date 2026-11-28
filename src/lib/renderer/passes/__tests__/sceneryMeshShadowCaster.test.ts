@@ -11,6 +11,9 @@ beforeAll(() => {
   (globalThis as unknown as { GPUBufferUsage: Record<string, number> }).GPUBufferUsage = {
     VERTEX: 32, INDEX: 16, STORAGE: 128, UNIFORM: 64, COPY_DST: 8,
   };
+  (globalThis as unknown as { GPUTextureUsage: Record<string, number> }).GPUTextureUsage ??= {
+    COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, STORAGE_BINDING: 8, RENDER_ATTACHMENT: 16,
+  };
 });
 
 // A minimal fake GPUDevice that satisfies the pass's init path. Only
@@ -23,7 +26,10 @@ const makeFakeDevice = (): GPUDevice => {
     createRenderPipeline: vi.fn(() => ({
       getBindGroupLayout: vi.fn(() => ({})),
     })),
-    createBuffer: vi.fn((desc?: { label?: string }) => bufferStub(desc?.label)),
+    createBuffer: vi.fn((desc?: { label?: string }) => ({ ...bufferStub(desc?.label), destroy: vi.fn() })),
+    // #846 FR5 — the shared white albedo and its sampler.
+    createTexture: vi.fn(() => ({ createView: vi.fn(() => ({})), destroy: vi.fn() })),
+    createSampler: vi.fn(() => ({})),
     createBindGroup: vi.fn(() => ({})),
     queue: {
       writeBuffer: vi.fn(),

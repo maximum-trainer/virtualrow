@@ -21,15 +21,17 @@
  * objects that have an authored kit entry" rule in CLAUDE.md.
  *
  * The fourth lane carries a packed index into a palette of base/wall/roof
- * colour trios (D3-a). Four trios are enough to carry the three mapped OSM
- * profiles (`residential`, `commercial`, `industrial`) plus a `fallback`
- * grey — the palette is small, so growing it later is a one-line change
- * both here and in the shader. A `BuildingSpec`'s coordinates are world
+ * colour trios (D3-a): three variants for each of the three mapped OSM
+ * profiles (`residential`, `commercial`, `industrial`) and a `fallback`
+ * grey, chosen per building by `buildingPaletteFor` (#846 FR3, FR8). A `BuildingSpec`'s coordinates are world
  * metres and are left to the caller to compute from OSM footprints or a
  * procedural generator.
  */
 
 /// <reference types="@webgpu/types" />
+
+import { buildingIdFor, buildingPaletteFor } from '../../scenery/buildingPalette';
+import { packBuildingLook } from '../../scenery/buildingMaterials';
 
 export const BUILDINGS_FLOATS_PER_INSTANCE = 4;
 
@@ -60,6 +62,11 @@ export interface BuildingSpec {
   height: number;
   /** Palette index — defaults to `fallback` if omitted or out of range. */
   profile?: BuildingProfile;
+  /**
+   * #846 FR8 — a stable id (an OSM `@id` where the source has one) choosing
+   * the building's palette variant. Absent, the footprint centre keys it.
+   */
+  id?: number;
 }
 
 export interface BuildingPlan {
@@ -89,11 +96,13 @@ export const packBuildings = (specs: readonly BuildingSpec[]): BuildingPlan => {
     // position-only means the shadow pass can read the same binding.
     instances[i * 4 + 1] = s.z;
     instances[i * 4 + 2] = Math.max(0, s.height);
-    const paletteIndex =
-      s.profile !== undefined && s.profile in BUILDING_PROFILE_INDEX
-        ? BUILDING_PROFILE_INDEX[s.profile]
-        : BUILDING_PROFILE_INDEX.fallback;
-    meta32[i * 4 + 3] = paletteIndex >>> 0;
+    // #846 FR3/FR8 — the palette slot, `profile * 3 + variant` (the shader
+    // reads the window profile back as `slot / 3`), with the facade and roof
+    // tile bits above it.
+    const profile: BuildingProfile =
+      s.profile !== undefined && s.profile in BUILDING_PROFILE_INDEX ? s.profile : 'fallback';
+    const id = buildingIdFor(s);
+    meta32[i * 4 + 3] = packBuildingLook(buildingPaletteFor(id, profile), id);
     footprintM2 += Math.max(0, s.halfWidth * 2) * Math.max(0, s.halfDepth * 2);
   }
   return { instances, instanceCount: n, footprintM2 };

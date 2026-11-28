@@ -73,6 +73,12 @@ export interface SceneryMeshInput {
    * primitive); the pass then fills every vertex with `baseColor`.
    */
   colors?: Float32Array;
+  /**
+   * #846 FR5 — vec3 per vertex: TEXCOORD_0 and 1 where the vertex samples the
+   * mesh's albedo texture (`setAlbedo`), 0 where it keeps its flat colour.
+   * Omit for a flat-colour mesh.
+   */
+  uvs?: Float32Array;
   /** Upper bound on the per-mesh instance count, so the buffer is allocated once. */
   maxInstances: number;
   /**
@@ -133,6 +139,9 @@ interface MeshGeometry {
   positionBuffer: GPUBuffer;
   normalBuffer: GPUBuffer;
   colorBuffer: GPUBuffer;
+  /** #846 FR5 — per-vertex (u, v, textured); null draws from the shared zero buffer. */
+  uvBuffer: GPUBuffer | null;
+  vertexCount: number;
   colorByteLength: number;
   indexBuffer: GPUBuffer;
   indexFormat: 'uint16' | 'uint32';
@@ -172,6 +181,12 @@ interface RegisteredMesh {
   positionBuffer: GPUBuffer;
   normalBuffer: GPUBuffer;
   colorBuffer: GPUBuffer;
+  uvBuffer: GPUBuffer | null;
+  vertexCount: number;
+  /** #846 FR5 — the albedo texture bound, or null for the shared white one. */
+  albedo: GPUTexture | null;
+  /** The bind-group entries other than the albedo, kept to rebuild on `setAlbedo`. */
+  meshEntries: GPUBindGroupEntry[];
   colorByteLength: number;
   indexBuffer: GPUBuffer;
   indexFormat: 'uint16' | 'uint32';
@@ -262,6 +277,12 @@ export interface SceneryMeshPass extends Pass {
    * primitive without reallocating or re-registering.
    */
   writeColors(id: string, colors: Float32Array): void;
+  /**
+   * #846 FR5 — bind `texture` as the mesh's albedo (the vertices flagged in
+   * its `uvs` multiply their colour by it); null goes back to flat colour.
+   * The pass does not own the texture.
+   */
+  setAlbedo(id: string, texture: GPUTexture | null): void;
   readonly meshCount: number;
   /**
    * Iterate every registered mesh with a non-zero instance count. The
@@ -363,6 +384,8 @@ export const createSceneryMeshPass = async ({
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
     { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
     { arrayStride: 16, attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x4' }] },
+    // #846 FR5 — (u, v, textured).
+    { arrayStride: 12, attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x3' }] },
   ];
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
@@ -419,6 +442,47 @@ export const createSceneryMeshPass = async ({
     ],
   });
   const translucentMeshLayout = translucentPipeline.getBindGroupLayout(1);
+  // #846 FR5 — what a flat-colour mesh binds: a 1×1 white albedo, and a
+  // zero (u, v, textured) buffer grown to the largest such mesh.
+  const whiteTexture = device.createTexture({
+    label: 'sceneryMesh-white',
+    size: { width: 1, height: 1 },
+    format: 'rgba8unorm-srgb',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture?.({ texture: whiteTexture }, new Uint8Array([255, 255, 255, 255]), { bytesPerRow: 4 }, { width: 1, height: 1 });
+  const whiteView = whiteTexture.createView();
+  const albedoSampler = device.createSampler({
+    label: 'sceneryMesh-albedo',
+    magFilter: 'linear',
+    minFilter: 'linear',
+    mipmapFilter: 'linear',
+    addressModeU: 'repeat',
+    addressModeV: 'repeat',
+  });
+  let zeroUv: { buffer: GPUBuffer; vertices: number } | null = null;
+  const zeroUvFor = (vertices: number): GPUBuffer => {
+    if (!zeroUv || zeroUv.vertices < vertices) {
+      zeroUv?.buffer.destroy();
+      const size = Math.max(16, vertices * 12);
+      zeroUv = {
+        buffer: device.createBuffer({ label: 'sceneryMesh-uv-zero', size, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }),
+        vertices,
+      };
+    }
+    return zeroUv.buffer;
+  };
+  const meshBindGroups = (
+    id: string,
+    entries: GPUBindGroupEntry[],
+    albedo: GPUTexture | null,
+  ): { bindGroup: GPUBindGroup; translucentBindGroup: GPUBindGroup } => {
+    const all = [...entries, { binding: 3, resource: albedo ? albedo.createView() : whiteView }];
+    return {
+      bindGroup: device.createBindGroup({ label: `sceneryMesh:${id}-bg`, layout: meshLayout, entries: all }),
+      translucentBindGroup: device.createBindGroup({ label: `sceneryMesh:${id}-translucent-bg`, layout: translucentMeshLayout, entries: all }),
+    };
+  };
 
   const registry = new Map<string, RegisteredMesh>();
   const groups = new Map<string, InstanceGroup>();
@@ -460,6 +524,7 @@ export const createSceneryMeshPass = async ({
     indices: Uint16Array | Uint32Array,
     baseColor: [number, number, number, number],
     suppliedColors: Float32Array | undefined,
+    uvs?: Float32Array,
   ): MeshGeometry => {
     const positionBuffer = device.createBuffer({
       label: `${label}-pos`,
@@ -512,15 +577,25 @@ export const createSceneryMeshPass = async ({
       usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
     device.queue.writeBuffer(indexBuffer, 0, indexData as BufferSource);
+    // #846 FR5 — a textured mesh carries its own UVs; the rest share zeros.
+    let uvBuffer: GPUBuffer | null = null;
+    if (uvs && uvs.length === vertexCount * 3) {
+      uvBuffer = device.createBuffer({ label: `${label}-uv`, size: Math.max(16, uvs.byteLength), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(uvBuffer, 0, uvs as BufferSource);
+    } else {
+      zeroUvFor(vertexCount);
+    }
     return {
       positionBuffer,
       normalBuffer,
       colorBuffer,
+      uvBuffer,
+      vertexCount,
       colorByteLength: colors.byteLength,
       indexBuffer,
       indexFormat: indices instanceof Uint32Array ? 'uint32' : 'uint16',
       indexCount: indices.length,
-      bytes: positions.byteLength + normals.byteLength + colors.byteLength + indexData.byteLength,
+      bytes: positions.byteLength + normals.byteLength + colors.byteLength + indexData.byteLength + (uvBuffer ? uvs!.byteLength : 0),
     };
   };
 
@@ -533,9 +608,11 @@ export const createSceneryMeshPass = async ({
       input.indices,
       input.baseColor,
       input.colors,
+      input.uvs,
     );
     const { positionBuffer, normalBuffer, colorBuffer, indexBuffer } = lod0;
-    const lod1 = input.lod1 && input.cullCellMetres
+    // #846 FR5 — a textured model keeps its LOD0 (and texture) at range.
+    const lod1 = input.lod1 && input.cullCellMetres && !lod0.uvBuffer
       ? createGeometry(
           `sceneryMesh:${input.id}-lod1`,
           input.lod1.positions,
@@ -569,22 +646,18 @@ export const createSceneryMeshPass = async ({
     const meshEntries: GPUBindGroupEntry[] = [
       { binding: 1, resource: { buffer: instanceBuffer, offset: instanceOffset, size: instanceSize } },
       { binding: 2, resource: { buffer: revealBuffer } },
+      { binding: 4, resource: albedoSampler },
     ];
-    const bindGroup = device.createBindGroup({
-      label: `sceneryMesh:${input.id}-bg`,
-      layout: meshLayout,
-      entries: meshEntries,
-    });
-    const translucentBindGroup = device.createBindGroup({
-      label: `sceneryMesh:${input.id}-translucent-bg`,
-      layout: translucentMeshLayout,
-      entries: meshEntries,
-    });
+    const { bindGroup, translucentBindGroup } = meshBindGroups(input.id, meshEntries, null);
     registry.set(input.id, {
       id: input.id,
       positionBuffer,
       normalBuffer,
       colorBuffer,
+      uvBuffer: lod0.uvBuffer,
+      vertexCount: lod0.vertexCount,
+      albedo: null,
+      meshEntries,
       colorByteLength: lod0.colorByteLength,
       indexBuffer,
       indexFormat: lod0.indexFormat,
@@ -612,6 +685,15 @@ export const createSceneryMeshPass = async ({
       bytes: lod0.bytes + (lod1?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_REVEAL_UNIFORM_BYTES,
     });
     residentBytes += registry.get(input.id)!.bytes;
+  };
+
+  const setAlbedo = (id: string, texture: GPUTexture | null): void => {
+    const mesh = registry.get(id);
+    if (!mesh || mesh.albedo === texture) return;
+    mesh.albedo = texture;
+    const groups = meshBindGroups(id, mesh.meshEntries, texture);
+    mesh.bindGroup = groups.bindGroup;
+    mesh.translucentBindGroup = groups.translucentBindGroup;
   };
 
   const writeColors = (id: string, colors: Float32Array): void => {
@@ -752,6 +834,7 @@ export const createSceneryMeshPass = async ({
     mesh.positionBuffer.destroy();
     mesh.normalBuffer.destroy();
     mesh.colorBuffer.destroy();
+    mesh.uvBuffer?.destroy();
     mesh.indexBuffer.destroy();
     if (!mesh.group) mesh.instanceBuffer.destroy();
     mesh.revealBuffer.destroy();
@@ -852,6 +935,7 @@ export const createSceneryMeshPass = async ({
     reserveInstanceGroup,
     flushInstanceGroups,
     writeColors,
+    setAlbedo,
     get meshCount() { return registry.size; },
     forEachActiveMesh(cb) {
       for (const mesh of registry.values()) {
@@ -920,6 +1004,7 @@ export const createSceneryMeshPass = async ({
         pass.setVertexBuffer(0, mesh.positionBuffer);
         pass.setVertexBuffer(1, mesh.normalBuffer);
         pass.setVertexBuffer(2, mesh.colorBuffer);
+        pass.setVertexBuffer(3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
         pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
       };
       for (const mesh of registry.values()) {
@@ -973,6 +1058,9 @@ export const createSceneryMeshPass = async ({
       residentBytes = 0;
       for (const group of groups.values()) group.buffer.destroy();
       groups.clear();
+      whiteTexture.destroy();
+      zeroUv?.buffer.destroy();
+      zeroUv = null;
       if (!liveLighting) lightingUniforms.destroy();
     },
   };

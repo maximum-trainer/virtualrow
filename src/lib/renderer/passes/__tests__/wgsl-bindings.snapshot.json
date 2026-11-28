@@ -139,14 +139,26 @@
     {
       "group": 2,
       "binding": 2,
-      "name": "atlasTex",
+      "name": "albedoTex",
       "resourceType": 3
     },
     {
       "group": 2,
       "binding": 3,
-      "name": "atlasSampler",
+      "name": "materialSampler",
       "resourceType": 4
+    },
+    {
+      "group": 2,
+      "binding": 4,
+      "name": "buildingParams",
+      "resourceType": 0
+    },
+    {
+      "group": 2,
+      "binding": 5,
+      "name": "normalTex",
+      "resourceType": 3
     }
   ],
   "buildingsDepth.wgsl": [
@@ -431,6 +443,18 @@
       "binding": 2,
       "name": "reveal",
       "resourceType": 0
+    },
+    {
+      "group": 1,
+      "binding": 3,
+      "name": "albedoTex",
+      "resourceType": 3
+    },
+    {
+      "group": 1,
+      "binding": 4,
+      "name": "albedoSampler",
+      "resourceType": 4
     }
   ],
   "sceneryMeshDepth.wgsl": [
