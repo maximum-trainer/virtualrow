@@ -52,6 +52,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/passes/water.ts', role: 'exception', reason: 'Draws the geographic water strip (#623 exception).' },
   { file: 'src/lib/renderer/passes/waterDebug.ts', role: 'effect', reason: 'Debug lines over the water footprint.' },
   { file: 'src/lib/renderer/passes/waterPolygon.ts', role: 'exception', reason: 'Draws mapped lake and river polygons (#623 exception).' },
+  { file: 'src/lib/renderer/passes/waterSsrCapture.ts', role: 'infrastructure', reason: 'Copies the frame so far for the water reflections with a full-screen triangle (#894 FR4).' },
   { file: 'src/lib/renderer/plan/bankStrip.ts', role: 'exception', reason: 'Geographic bank strip along the course (#890 FR10).' },
   { file: 'src/lib/renderer/plan/boatMesh.ts', role: 'exception', reason: 'SSR / test-only boat fallback, never user-facing (#623, #890 FR10).' },
   { file: 'src/lib/renderer/plan/boatMeshLoader.ts', role: 'kit', reason: 'Reads the boat GLB into vertex and index arrays.' },

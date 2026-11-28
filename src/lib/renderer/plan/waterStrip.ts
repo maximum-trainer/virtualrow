@@ -24,6 +24,8 @@ export const WATER_SURFACE_Y = -0.1;
 
 export interface WaterStripGeometry {
   positions: Float32Array; // interleaved x,y,z
+  /** #894 FR2 — per vertex, metres to the left bank and to the right bank. */
+  shore: Float32Array;
   indices: Uint16Array;
 }
 
@@ -78,6 +80,11 @@ export const buildWaterStrip = (
 
   const vertexCount = divisions + 1;
   const positions = new Float32Array(vertexCount * 2 * 3);
+  const shore = new Float32Array(vertexCount * 2 * 2);
+  const setShore = (row: number, width: number): void => {
+    shore[row * 4 + 1] = width;
+    shore[row * 4 + 2] = width;
+  };
 
   if (curve && curve.length >= 2) {
     const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
@@ -98,6 +105,7 @@ export const buildWaterStrip = (
       positions[o + 3] = sample.position[0] + perp[0] * right;
       positions[o + 4] = WATER_SURFACE_Y;
       positions[o + 5] = sample.position[2] + perp[2] * right;
+      setShore(i, left + right);
     }
   } else {
     // Straight-line fallback for smoke pages without a route.
@@ -112,6 +120,7 @@ export const buildWaterStrip = (
       positions[o + 3] = right;
       positions[o + 4] = WATER_SURFACE_Y;
       positions[o + 5] = z;
+      setShore(i, left + right);
     }
   }
 
@@ -131,5 +140,5 @@ export const buildWaterStrip = (
     indices[o + 5] = base + 2;
   }
 
-  return { positions, indices };
+  return { positions, shore, indices };
 };

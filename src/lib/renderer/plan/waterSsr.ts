@@ -1,0 +1,110 @@
+/**
+ * #894 FR4 — partial screen-space reflections on the water, extra-high only.
+ *
+ * Before the water draws, `waterSsrCapture` copies what is already on
+ * screen (sky, bank, OSM buildings, sprite flora) and its depth. The water
+ * fragment then walks its reflected ray through the scene in a handful of
+ * growing steps; the first step that lands behind what the depth buffer
+ * holds, within a thickness, is the reflected point, and its colour stands
+ * in for the sky's along that ray. One depth-comparison bounce, no
+ * refinement: a bank or a building appears upside down in the water,
+ * fading where the ray leaves the screen or runs far. Kit models and the
+ * boat draw after the water and are not reflected (the "partial").
+ *
+ * `ssrMarch` is the CPU twin of `WATER_SSR_WGSL`'s `ssrHit`, for tests.
+ */
+import type { Mat4 } from '../math/mat4';
+
+type Vec3 = readonly [number, number, number];
+
+/** Steps along the reflected ray. */
+export const SSR_STEPS = 20;
+/** Metres the first step reaches; each step is {@link SSR_GROWTH} times the last. */
+export const SSR_FIRST_STEP_M = 0.6;
+export const SSR_GROWTH = 1.22;
+/** How far behind the depth buffer a step may land and still count as a hit, metres. */
+export const SSR_THICKNESS_M = 6;
+/** Share of the screen at each edge over which a hit fades out. */
+export const SSR_EDGE_FADE = 0.08;
+
+/** Distance along the ray of step `i` (0-based). */
+export const ssrStepDistance = (i: number): number =>
+  (SSR_FIRST_STEP_M * (Math.pow(SSR_GROWTH, i + 1) - 1)) / (SSR_GROWTH - 1);
+
+const mulPoint = (m: Mat4, p: Vec3): [number, number, number, number] => [
+  m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+  m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+  m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+  m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15],
+];
+
+/** Distance in front of the camera for an NDC depth, with WebGPU's 0..1 depth and `proj` (column-major). */
+export const linearDepth = (proj: Mat4, ndcDepth: number): number => proj[14] / (ndcDepth + proj[10]);
+
+/**
+ * March from `origin` along unit `dir`. `sceneDepth(u, v)` is the NDC depth
+ * the capture holds at screen (u, v) (0..1, v down). Returns the screen
+ * point hit and its weight (edge and distance fade), or null.
+ */
+export const ssrMarch = (
+  origin: Vec3,
+  dir: Vec3,
+  viewProj: Mat4,
+  proj: Mat4,
+  sceneDepth: (u: number, v: number) => number,
+): { u: number; v: number; weight: number } | null => {
+  for (let i = 0; i < SSR_STEPS; i += 1) {
+    const t = ssrStepDistance(i);
+    const q: Vec3 = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
+    const c = mulPoint(viewProj, q);
+    if (c[3] <= 1e-4) return null;
+    const ndc = [c[0] / c[3], c[1] / c[3], c[2] / c[3]];
+    if (Math.abs(ndc[0]) > 1 || Math.abs(ndc[1]) > 1 || ndc[2] > 1) return null;
+    const u = ndc[0] * 0.5 + 0.5;
+    const v = 0.5 - ndc[1] * 0.5;
+    const behind = linearDepth(proj, ndc[2]) - linearDepth(proj, sceneDepth(u, v));
+    if (behind > 0 && behind < SSR_THICKNESS_M) {
+      const edge = Math.min(u, 1 - u, v, 1 - v) / SSR_EDGE_FADE;
+      const weight = Math.max(0, Math.min(1, edge)) * (1 - i / SSR_STEPS);
+      return { u, v, weight };
+    }
+  }
+  return null;
+};
+
+/**
+ * The shader twin. Needs `frame` (viewProj, proj) and the capture bound at
+ * `ssrColour` / `ssrDepth`; `ssrHit(p, r)` returns (rgb, weight).
+ */
+export const WATER_SSR_WGSL = /* wgsl */ `
+const SSR_STEPS: u32 = ${SSR_STEPS}u;
+const SSR_FIRST_STEP_M: f32 = ${SSR_FIRST_STEP_M.toFixed(3)};
+const SSR_GROWTH: f32 = ${SSR_GROWTH.toFixed(3)};
+const SSR_THICKNESS_M: f32 = ${SSR_THICKNESS_M.toFixed(3)};
+const SSR_EDGE_FADE: f32 = ${SSR_EDGE_FADE.toFixed(3)};
+fn ssrLinearDepth(ndcDepth: f32) -> f32 {
+  return frame.proj[3][2] / (ndcDepth + frame.proj[2][2]);
+}
+fn ssrHit(p: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
+  let size = vec2<f32>(textureDimensions(ssrDepth));
+  var t = 0.0;
+  var step = SSR_FIRST_STEP_M;
+  for (var i = 0u; i < SSR_STEPS; i = i + 1u) {
+    t = t + step;
+    step = step * SSR_GROWTH;
+    let c = frame.viewProj * vec4<f32>(p + r * t, 1.0);
+    if (c.w <= 1e-4) { break; }
+    let ndc = c.xyz / c.w;
+    if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0 || ndc.z > 1.0) { break; }
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    let px = vec2<i32>(clamp(uv * size, vec2<f32>(0.0), size - 1.0));
+    let behind = ssrLinearDepth(ndc.z) - ssrLinearDepth(textureLoad(ssrDepth, px, 0).r);
+    if (behind > 0.0 && behind < SSR_THICKNESS_M) {
+      let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) / SSR_EDGE_FADE;
+      let w = clamp(edge, 0.0, 1.0) * (1.0 - f32(i) / f32(SSR_STEPS));
+      return vec4<f32>(textureLoad(ssrColour, px, 0).rgb, w);
+    }
+  }
+  return vec4<f32>(0.0);
+}
+`;

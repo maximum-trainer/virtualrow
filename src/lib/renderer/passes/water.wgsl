@@ -36,15 +36,47 @@ struct Lighting {
 };
 @group(0) @binding(1) var<uniform> lighting: Lighting;
 
+// #894 — what the boat and the tier add to the surface. Mirrors
+// `packWaterFx` in `passes/water.ts`. `flags.x` wake on (FR1), `flags.y`
+// glitter on (FR3), `flags.z` reflections on (FR4); `trail` is the boat's
+// last positions, newest first:
+// x, z, age (s), live (0 or 1).
+struct WaterFx {
+  flags: vec4<f32>,
+  trail: array<vec4<f32>, 8>,
+};
+@group(0) @binding(2) var<uniform> fx: WaterFx;
+// #894 FR4 — the frame so far, for the reflections (`waterSsrCapture`); a
+// 1×1 stand-in where the tier draws none.
+@group(2) @binding(0) var ssrColour: texture_2d<f32>;
+@group(2) @binding(1) var ssrDepth: texture_2d<f32>;
+
+// #894 FR1 — the summed height of the live wake rings at `p`.
+fn wakeField(p: vec2<f32>) -> f32 {
+  var h = 0.0;
+  for (var i = 0u; i < 8u; i = i + 1u) {
+    let s = fx.trail[i];
+    if (s.w > 0.5) { h = h + wakeHeight(p - s.xy, s.z); }
+  }
+  return h;
+}
+
+// #894 FR3 — a repeatable 0..1 per glitter cell.
+fn glitterHash(c: vec2<f32>) -> f32 {
+  return fract(sin(dot(c, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) worldXZ: vec2<f32>,
   @location(1) worldPos: vec3<f32>,
   @location(2) viewZ: f32,
+  // #894 FR2 — metres to the left and to the right bank.
+  @location(3) shore: vec2<f32>,
 };
 
 @vertex
-fn vs_main(@location(0) position: vec3<f32>) -> VSOut {
+fn vs_main(@location(0) position: vec3<f32>, @location(1) shore: vec2<f32>) -> VSOut {
   // Larger wave amplitude so the river visibly rolls under the chase
   // camera; the previous 8/4 cm reads as still water from a 2.6 m cam.
   let k = vec2<f32>(0.9, 0.2);
@@ -58,6 +90,7 @@ fn vs_main(@location(0) position: vec3<f32>) -> VSOut {
   out.worldPos = p;
   let viewPos = frame.view * vec4<f32>(p, 1.0);
   out.viewZ = -viewPos.z;
+  out.shore = shore;
   return out;
 }
 
@@ -72,7 +105,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let toCam = frame.camPos - in.worldPos;
   let camDist = length(toCam.xz);
   let v = normalize(toCam);
-  let g = waterSlope(in.worldXZ, frame.time, camDist);
+  var g = waterSlope(in.worldXZ, frame.time, camDist);
+  // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
+  if (fx.flags.x > 0.5 && camDist < 120.0) {
+    let e = 0.15;
+    let gx = (wakeField(in.worldXZ + vec2<f32>(e, 0.0)) - wakeField(in.worldXZ - vec2<f32>(e, 0.0))) / (2.0 * e);
+    let gz = (wakeField(in.worldXZ + vec2<f32>(0.0, e)) - wakeField(in.worldXZ - vec2<f32>(0.0, e))) / (2.0 * e);
+    g = g + vec2<f32>(gx, gz);
+  }
   let n = normalize(vec3<f32>(-g.x, 1.0, -g.y));
   // #730 FR4: Overcast softens the shadow (strength < 1); 1 is today's.
   var lit = sampleShadow(in.worldPos, in.viewZ);
@@ -85,13 +125,37 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let r = reflect(-v, n);
   let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));
   let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - nv, 5.0);
-  var col = mix(body, sky, fresnel);
+  // #894 FR4 — at extra-high, the bank and the buildings the reflected ray
+  // meets stand in for the sky along it.
+  var reflected = sky;
+  if (fx.flags.z > 0.5 && camDist < 400.0) {
+    let hit = ssrHit(in.worldPos, normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
+    reflected = mix(sky, hit.rgb, hit.a);
+  }
+  var col = mix(body, reflected, fresnel);
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.
   let hv = normalize(v + normalize(frame.sunDir));
   let lobe = pow(max(dot(n, hv), 0.0), WATER_SPECULAR_POWER)
     * lighting.ambient.w * (0.6 + lighting.horizonWarm.w) * lit;
   col = col + vec3<f32>(1.0, 0.96, 0.88) * lighting.sun.rgb * lobe;
+  // #894 FR3 — glitter: each 15 cm cell holds one small facet at a random
+  // spot, tilted a little; the facets that catch the sun flash, so the
+  // glint breaks into a field of points. Faded out close to the camera
+  // (where a cell is many pixels) and far away (where it would shimmer).
+  if (fx.flags.y > 0.5) {
+    let q = in.worldXZ / 0.15 + vec2<f32>(frame.time * 0.7, frame.time * 0.4);
+    let cell = floor(q);
+    let jitter = vec2<f32>(glitterHash(cell), glitterHash(cell + vec2<f32>(17.0, 3.0))) - vec2<f32>(0.5);
+    let ng = normalize(n + vec3<f32>(jitter.x, 0.0, jitter.y) * 0.35);
+    let point = 1.0 - smoothstep(0.04, 0.16, length(fract(q) - (vec2<f32>(0.5) + jitter * 0.6)));
+    let spark = pow(max(dot(ng, hv), 0.0), 128.0) * lighting.ambient.w * lit * point
+      * smoothstep(6.0, 16.0, camDist) * (1.0 - smoothstep(60.0, 220.0, camDist));
+    col = col + vec3<f32>(1.0, 0.97, 0.9) * lighting.sun.rgb * spark * 2.0;
+  }
+  // #894 FR2 — foam along the bank, broken up so it is not a ruled line.
+  let foam = shoreFoam(min(in.shore.x, in.shore.y)) * (0.55 + 0.45 * glitterHash(floor(in.worldXZ / 0.2)));
+  col = mix(col, vec3<f32>(0.86, 0.9, 0.92) * (0.6 + 0.4 * lit) * lighting.ambient.rgb, foam);
   // FR3: dissolve into the sky at the horizon in step with the land
   // (HORIZON_HAZE_WGSL), so the far waterline is soft.
   return vec4<f32>(applyFog(col, in.worldPos - frame.camPos), horizonAlpha(camDist));
