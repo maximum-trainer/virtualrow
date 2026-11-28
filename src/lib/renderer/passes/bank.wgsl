@@ -87,6 +87,8 @@ struct VSOut {
   // meadow is what is left over.
   @location(4) biome: vec4<f32>,
   @location(5) wood: f32,
+  // #725 FR10 — shoreline weights (sand, reed, gravel, rock); grass is the rest.
+  @location(6) shore: vec4<f32>,
 };
 
 @vertex
@@ -95,6 +97,7 @@ fn vs_main(
   @location(1) side: vec2<f32>,
   @location(2) biome: vec4<f32>,
   @location(3) wood: f32,
+  @location(4) shore: vec4<f32>,
 ) -> VSOut {
   var out: VSOut;
   out.pos = frame.viewProj * vec4<f32>(position, 1.0);
@@ -102,6 +105,7 @@ fn vs_main(
   out.side = side;
   out.biome = biome;
   out.wood = wood;
+  out.shore = shore;
   out.worldPos = position;
   let viewPos = frame.view * vec4<f32>(position, 1.0);
   out.viewZ = -viewPos.z;
@@ -126,6 +130,7 @@ fn vs_ground(@location(0) position: vec3<f32>) -> VSOut {
   out.side = vec2<f32>(0.0, GROUND_SHORE_DIST_M);
   out.biome = grass.groundBiome;
   out.wood = grass.groundWood;
+  out.shore = vec4<f32>(0.0);
   out.worldPos = world;
   let viewPos = frame.view * vec4<f32>(world, 1.0);
   out.viewZ = -viewPos.z;
@@ -411,6 +416,25 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // sandstone tone and a wetland reads cool/green, same way the
   // triplanar tile is multiplied by `diffuseColor.rgb` on the React side.
   albedo = albedo * paletteTint * 1.6;
+
+  // #725 FR10 — the shoreline material along the water's edge: sand, reed,
+  // gravel or rock (grass keeps the riverside earth-to-grass above), each
+  // with its own texture of noise, fading out a few metres up the bank.
+  let shoreW = in.shore * shoreBandWeight(shoreDist);
+  let shoreSum = min(1.0, shoreW.x + shoreW.y + shoreW.z + shoreW.w);
+  if (shoreSum > 0.001) {
+    let near = 1.0 - farTex;
+    let grain = mix(0.5, hash12(floor(in.worldXZ * 7.0)), near);
+    let ripple = mix(0.5, hash12(floor(in.worldXZ * vec2<f32>(0.6, 1.8))), near);
+    let stalks = mix(0.5, hash12(floor(in.worldXZ * vec2<f32>(9.0, 2.0))), near);
+    let blotch = mix(0.5, hash12(floor(in.worldXZ * 0.7)), near);
+    let sand = SHORE_SAND * (0.88 + 0.12 * ripple + 0.08 * grain);
+    let reed = SHORE_REED * (0.7 + 0.6 * stalks);
+    let gravel = SHORE_GRAVEL * (0.65 + 0.7 * grain);
+    let rock = SHORE_ROCK * (0.7 + 0.5 * blotch + 0.15 * grain);
+    let material = (sand * shoreW.x + reed * shoreW.y + gravel * shoreW.z + rock * shoreW.w) / max(shoreSum, 1e-4);
+    albedo = mix(albedo, material, shoreSum);
+  }
 
   // Macro-scale lushness noise (React's `bankMacroNoise`): a 64 m-grid
   // light/dark modulation so a long bank doesn't read as a repeating

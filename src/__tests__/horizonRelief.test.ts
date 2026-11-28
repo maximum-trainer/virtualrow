@@ -253,7 +253,9 @@ describe('landformSurfaceAt (#765 FR5)', () => {
  * #763 ACs on real terrain: Copernicus GLO-90 heights through Open-Meteo,
  * recorded 2026-11-24 with scripts/record-landscape-fixtures.ts.
  */
-describe('planHorizonRelief on recorded real terrain (#763 ACs)', () => {
+// Each case plans a whole recorded course (about 2 s alone); under the
+// pre-push run's full parallel load it has taken 7.5 s, past the 5 s default.
+describe('planHorizonRelief on recorded real terrain (#763 ACs)', { timeout: 30_000 }, () => {
   type Recorded = { route: Coordinate[]; elevation: Omit<ElevationGrid, 'heights'> & { heights: (number | null)[] } };
   const load = (fixture: unknown) => {
     const { route, elevation } = fixture as Recorded;

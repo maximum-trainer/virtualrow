@@ -59,6 +59,7 @@ const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v5:`;
 
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
+import { shoreBiomesAlong, type ShoreBiomeStrip } from '../utils/shoreBiomes';
 
 export type WaterBodyType =
   | 'river'
@@ -137,6 +138,13 @@ export interface RouteEnrichmentData {
    * build axis-aligned prisms through the `BuildingsPass`.
    */
   buildings?: OsmBuilding[];
+  /**
+   * #725 FR10 — the shoreline biome on each bank every 25 m (grass, reed,
+   * gravel, sand, rock; `utils/shoreBiomes.ts`), from the OSM land beside the
+   * measured shore. Absent on fallback data and on entries cached before it
+   * existed, which draw grass.
+   */
+  shoreBiomes?: ShoreBiomeStrip;
   /**
    * Where `elevations` came from. `'unavailable'` means the elevation lookup
    * failed and the profile is flat zeros while everything else (water shape,
@@ -1693,12 +1701,18 @@ export class RouteEnrichmentService {
           segmentProfiles[0]?.waterWidthMeters ?? getFallback().waterWidthMeters;
 
         const buildings = buildingsFromElements(nearElements);
+        // #725 FR10 — the shoreline biomes every 25 m, from the land beside the measured shores.
+        const shoreBiomes = shoreBiomesAlong(route.coordinates, elements, detection.samples, {
+          routeId: route.id,
+          halfWidthMeters: (segmentProfiles[0]?.waterWidthMeters ?? getFallback().waterWidthMeters) / 2,
+        });
         const enrichment: RouteEnrichmentData = {
           routeId: route.id,
           elevations,
           segmentProfiles,
           crossings: findCrossings(route.coordinates, nearElements),
           ...(buildings.length > 0 ? { buildings } : {}),
+          shoreBiomes,
           waterBodyType: resolvedWaterBodyType,
           waterWidthMeters,
           ...getWaterAppearance(resolvedWaterBodyType),

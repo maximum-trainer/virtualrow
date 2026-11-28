@@ -99,6 +99,8 @@ export interface Placement {
   scale: number;
   progress: number;
   footing: Footing;
+  /** The band it was placed in (#725 FR8 counts trees and bank objects by it). */
+  category?: Category;
 }
 
 export const MAX_INSTANCES_PER_SIDE = 900;
@@ -292,7 +294,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
       ? baseRot + faceWater + (seededRandom(seed + 2) - 0.5) * 0.4
       : seededRandom(seed + 2) * Math.PI * 2;
     const scale = ASSET_SCALE * (0.8 + seededRandom(seed + 3) * 0.5);
-    out.push({ id, position: [x, y, z], rotationY, scale, progress: t, footing: footingOf(cat) });
+    out.push({ id, position: [x, y, z], rotationY, scale, progress: t, footing: footingOf(cat), category: cat });
   };
 
   if (curve) {
@@ -428,4 +430,61 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     }
   }
   return thinToCeiling(out, ceiling);
+};
+
+/**
+ * #725 FR8 — one placement of `cat` on `side` at progress `t`, by the same
+ * rules a station uses (band, keep-clear corridor, bank relief, facing).
+ * `ids` overrides the profile's own list for the category. Null when the
+ * profile has nothing for it or the river is too narrow there.
+ */
+export const placeAtProgress = (args: {
+  curve: RouteCurve;
+  enrichment?: RouteEnrichmentData | null;
+  track?: SceneryTrack | null;
+  resolvedByProfile: Map<SceneryProfile, ResolvedScenery>;
+  side: 'left' | 'right';
+  cat: Category;
+  t: number;
+  seed: number;
+  ids?: readonly SceneryModelId[];
+  terrain?: ReturnType<typeof buildTerrainProfile>;
+  footprintLookup?: FootprintLookup | null;
+  /** Keep at least this far out from the route's centreline (metres), within the band. */
+  minOffset?: number;
+}): Placement | null => {
+  const { curve, enrichment = null, track = null, side, cat, t, seed } = args;
+  const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  curve.sample(Math.min(0.999, Math.max(0, t)), sample);
+  const perpX = -sample.tangent[2];
+  const perpZ = sample.tangent[0];
+  const perpLen = Math.hypot(perpX, perpZ) || 1;
+  const sign = side === 'left' ? -1 : 1;
+  const profile = getSegmentSceneryProfile(enrichment, t, track, side);
+  const resolved = args.resolvedByProfile.get(profile) ?? args.resolvedByProfile.get('fallback') ?? args.resolvedByProfile.values().next().value;
+  const list = args.ids && args.ids.length > 0 ? args.ids : ((resolved?.[cat] as SceneryModelId[] | undefined) ?? []);
+  const id = pick([...list], seed);
+  if (!id) return null;
+  const halfWidth = waterHalfWidthAt(enrichment, t, side);
+  const radius = footprintRadiusFor(id, args.footprintLookup ?? BUILT_IN_FOOTPRINT_LOOKUP);
+  const band = placementOffsetRange(cat, halfWidth, radius, bandsClearOf(halfWidth)[cat][1]);
+  if (!band) return null;
+  const range = { inner: Math.min(band.outer, Math.max(band.inner, args.minOffset ?? 0)), outer: band.outer };
+  const offset = sign * (range.inner + seededRandom(seed + 1) * (range.outer - range.inner));
+  const relief = getTerrainReliefForProgress(args.terrain ?? buildTerrainProfile(enrichment?.elevations), t);
+  const baseRot = Math.atan2(sample.tangent[0], sample.tangent[2]);
+  const faceWater = sign < 0 ? Math.PI / 2 : -Math.PI / 2;
+  return {
+    id,
+    position: [
+      sample.position[0] + (perpX / perpLen) * offset,
+      relief * bankReliefRamp(Math.abs(offset) - halfWidth),
+      sample.position[2] + (perpZ / perpLen) * offset,
+    ],
+    rotationY: CATEGORY_FACE[cat] ? baseRot + faceWater + (seededRandom(seed + 2) - 0.5) * 0.4 : seededRandom(seed + 2) * Math.PI * 2,
+    scale: ASSET_SCALE * (0.8 + seededRandom(seed + 3) * 0.5),
+    progress: t,
+    footing: footingOf(cat),
+    category: cat,
+  };
 };

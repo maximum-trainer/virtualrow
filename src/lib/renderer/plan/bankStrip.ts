@@ -18,6 +18,8 @@ import { routeWaterFootprint, type WaterFootprint } from './waterFootprint';
 import { bankReliefAt } from './bankRelief';
 import { BANK_BIOME_WEIGHTS, BIOME_BLEND_METRES, writeBiomeWeights } from './bankBiome';
 import type { SceneryProfile } from '../../services/routeEnrichmentService';
+import type { ShoreBiome } from '../../scenery/biomeMap';
+import { SHORE_WEIGHTS, writeShoreWeights } from './bankShore';
 
 /**
  * #742 VP-22 FR1 — columns across each bank, as fractions of its width, so
@@ -48,6 +50,11 @@ export interface BankStripGeometry {
    * `BANK_BIOME_SLOTS` order) when `profileForProgress` was given.
    */
   biomes?: Float32Array;
+  /**
+   * #725 FR10 — per-vertex shoreline weights (sand, reed, gravel, rock; grass
+   * is what is left) when `shoreForProgress` was given.
+   */
+  shores?: Float32Array;
   /** #742 — bank vertices sunk because they lie on the route's water. */
   sunkVertices: number;
   /** #742 — bank triangles left out of `indices` because their centre is on the route's water. */
@@ -86,6 +93,8 @@ export interface BuildBankStripsOptions {
    * ±`BIOME_BLEND_METRES` of bank.
    */
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
+  /** #725 FR10 — the shoreline biome at a progress on a side (grass when omitted). */
+  shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
   /**
    * #745 FR1 — the route's land relief (scene units above the flat bank) at a
    * progress. The bank climbs to it over its first metres ({@link bankReliefAt}).
@@ -131,6 +140,8 @@ export const buildBankStrips = (
   let sunkVertices = 0;
   const profileForProgress = options.profileForProgress;
   const biomes = profileForProgress ? new Float32Array(totalVerts * BANK_BIOME_WEIGHTS) : undefined;
+  const shoreForProgress = options.shoreForProgress;
+  const shores = shoreForProgress ? new Float32Array(totalVerts * SHORE_WEIGHTS) : undefined;
   const routeMetres = curve && curve.length >= 2 ? curve.approximateLength(64) : length;
   const blendWindow = BIOME_BLEND_METRES / Math.max(1, routeMetres);
 
@@ -184,12 +195,14 @@ export const buildBankStrips = (
     const sideName = sign < 0 ? 'left' : 'right';
     const profileAt = profileForProgress ? (t: number) => profileForProgress(t, sideName) : null;
     const row = new Float32Array(BANK_BIOME_WEIGHTS);
+    const shoreRow = new Float32Array(SHORE_WEIGHTS);
     for (let i = 0; i <= divisions; i += 1) {
       sampleCurve(i, sample);
       const t = rowT(i);
       const { left, right } = edgesForProgress(t);
       const shore = sign < 0 ? left : right;
       if (profileAt) writeBiomeWeights(profileAt, t, blendWindow, row);
+      if (shoreForProgress) writeShoreWeights(shoreForProgress(t, sideName), shoreRow);
       const relief = options.reliefForProgress ? options.reliefForProgress(t) : 0;
       for (let c = 0; c < columns; c += 1) {
         const out = shore + bankWidth * BANK_COLUMNS[c];
@@ -209,6 +222,7 @@ export const buildBankStrips = (
         sides[v * 2] = sign;
         sides[v * 2 + 1] = bankWidth * BANK_COLUMNS[c];
         if (biomes) biomes.set(row, v * BANK_BIOME_WEIGHTS);
+        if (shores) shores.set(shoreRow, v * SHORE_WEIGHTS);
       }
     }
     for (let i = 0; i < divisions; i += 1) {
@@ -238,6 +252,7 @@ export const buildBankStrips = (
     positions,
     sides,
     ...(biomes ? { biomes } : {}),
+    ...(shores ? { shores } : {}),
     indices: indices.slice(0, written),
     indexFormat,
     sunkVertices,

@@ -1,0 +1,14 @@
+{
+ "courseId": 175,
+ "name": "Stonehaven Return - Stonehaven Return",
+ "kind": "rock",
+ "sources": [
+  "osm/175.json",
+  "osm/land/175.json"
+ ],
+ "expected": {
+  "stepMeters": 25,
+  "left": "gkggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggkkkkkkkkkkkkkggk",
+  "right": "gkkkkkkkkkkkkkggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggkggg"
+ }
+}

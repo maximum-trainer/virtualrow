@@ -46,7 +46,9 @@ import { createBoatPass } from '../passes/boat';
 import { createBuildingsPass } from '../passes/buildings';
 import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
 import { loadKitAlbedo } from './kitTextureLoader';
+import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
+import type { ShoreBiome } from '../../scenery/biomeMap';
 import { createCloudsPass } from '../passes/clouds';
 import { boatTintFromAthlete } from './boatPaint';
 import { createRainOverlayPass } from '../passes/rainOverlay';
@@ -334,6 +336,8 @@ export interface SceneryRoute {
    * pass shades its ground cover from it. Omitted → the fallback look.
    */
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
+  /** #725 FR10 — each bank's shoreline biome along the route; grass when omitted. */
+  shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
   /**
    * #745 FR1 — the route's land relief (scene units above the flat bank) at a
    * progress, from its elevation profile. Omitted → flat.
@@ -1284,6 +1288,9 @@ export const createRideScene = async (
       : {}),
     ...(isSceneryRoute(opts.route) && opts.route.profileForProgress
       ? { profileForProgress: opts.route.profileForProgress }
+      : {}),
+    ...(isSceneryRoute(opts.route) && opts.route.shoreForProgress
+      ? { shoreForProgress: opts.route.shoreForProgress }
       : {}),
   });
   // #493 Phase 3b — if the enrichment carried lake polygons AND the kill
@@ -2840,9 +2847,15 @@ export const createRideScene = async (
   // #726 FR7 — the start waits only for what is near, not the far silhouettes.
   const nearStartIds = sceneryModelsToLoad(sceneryPlan, new Set(), 0, streamLookaheadMeters(0), Infinity, { kindFloors: false });
   telemetry.scenery.nearStartIds = nearStartIds;
-  const nearStart = Promise.all(
-    nearStartIds.map(async (id) => {
-      sceneryLoading.add(id);
+  // #287 / #870 FR5 — a static host answers 503 past ~20 GLB fetches at
+  // once, so the start loads its models a dozen at a time however many it
+  // holds (the #725 FR8 floor added more of them).
+  // Every start model is spoken for at once, so the stream never fetches one twice.
+  for (const id of nearStartIds) sceneryLoading.add(id);
+  const nearStart = mapWithLimit(
+    nearStartIds,
+    START_FETCH_CONCURRENCY,
+    async (id) => {
       try {
         const decoded = await loadSceneryModel(id);
         if (disposed) return;
@@ -2861,7 +2874,7 @@ export const createRideScene = async (
         if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
         telemetry.scenery.failed = telemetry.scenery.failedIds.length;
       }
-    }),
+    },
   ).then(() => 'done' as const);
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   const nearStatus = await Promise.race([
