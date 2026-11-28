@@ -86,6 +86,7 @@ import {
   budgetFor,
   stationSpacingFor,
   computePlacements,
+  placeAtProgress,
   distinctProfiles,
   keepsKitTrees,
   RING_RIDGE_ID,
@@ -108,6 +109,9 @@ import type { SceneryProfile } from '../services/routeEnrichmentService';
 import { buildTerrainProfile, getTerrainReliefForProgress } from '../services/routeEnrichmentService';
 import type { ShoreBiome } from '../scenery/biomeMap';
 import { shoreBiomeAt } from '../utils/shoreBiomes';
+import { seededRandom } from '../scenery/seededRandom';
+import { DENSITY_FLOOR, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, SHORE_FILL_IDS, fillProgress, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
+import type { FoliageTree } from '../scenery/foliagePlan';
 import {
   waterDetectionSummaryOf,
   type WaterDetectionSummary,
@@ -227,6 +231,11 @@ export interface EngineRoute {
   dominantProfile?: SceneryProfile;
   /** #725 FR5 — each bank's scenery profile along the route, for the bank's ground cover. */
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
+  /**
+   * #725 FR8 — trees and bank objects on each bank per 100 m window once the
+   * density floor is met (diagnostics: tests and the debug panel read it).
+   */
+  densityFloor?: { left: FloorSide; right: FloorSide };
   /** #725 FR10 — each bank's shoreline biome along the route, for the water-edge band. */
   shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
   /** #745 FR1 — land relief (scene units) along the route, from the enrichment's elevations. */
@@ -394,6 +403,7 @@ export const toEngineRoute = (
   // built form, when the landscape has it, stands in for them.
   let enrichmentBuildingsFrom = 0;
   let sceneryGlbsResult: SceneryGlbGroup[] = [];
+  const floorReport: { left: FloorSide; right: FloorSide } = { left: { trees: [], bank: [], blocked: [] }, right: { trees: [], bank: [], blocked: [] } };
   // Dan, 11-24: real world data wherever the map has it. With real terrain the
   // #725 ring's invented ridges and the profile's landforms give way to the
   // #763 hills; with real built form the ring's invented skylines give way to
@@ -440,7 +450,8 @@ export const toEngineRoute = (
     );
     const speciesCount = Math.max(FOLIAGE_SHAPES.length, ROCK_SPECIES + 1);
     const routeLength = (totalDistanceMeters ?? curve.approximateLength(32)) || 1;
-    pools.push(...batchFoliagePools(groundProps, speciesCount, routeLength, FOLIAGE_CHUNK_METRES));
+    // Batched once the #725 FR8 floor has added any billboard trees (below).
+    const spriteProps: FoliageTree[] = [...groundProps];
 
     const laidOut = layoutLandscape({ curve, enrichment: layoutEnrichment, track });
     const landscape = seaSide
@@ -481,6 +492,24 @@ export const toEngineRoute = (
       resolvedByProfile.set(profile, resolveSceneryModels(profile, waterType, treeSpecies, region));
     }
     const kitTrees = keepsKitTrees(mode);
+    // #725 FR8 — the sprite trees and the reed and rock sprites on each bank
+    // count toward its density floor; whatever the floor still owes on a
+    // billboard tier comes back as sprite trees to plant.
+    const floorLength = curve.lengthMeters;
+    const spriteCounts = (side: 'left' | 'right') => {
+      const trees: number[] = [];
+      const bankObjects: number[] = [];
+      for (const t of groundProps) {
+        curve.sample(Math.max(0, Math.min(0.999, t.progress)), sideSample);
+        const s = (t.position[0] - sideSample.position[0]) * -sideSample.tangent[2] + (t.position[2] - sideSample.position[2]) * sideSample.tangent[0];
+        if ((s < 0 ? 'left' : 'right') !== side) continue;
+        const w = windowOf(t.progress, floorLength);
+        if (t.species < FOLIAGE_SHAPES.length) trees[w] = (trees[w] ?? 0) + 1;
+        else bankObjects[w] = (bankObjects[w] ?? 0) + 1;
+      }
+      return { trees, bankObjects };
+    };
+    const shoreStrip = layoutEnrichment?.shoreBiomes;
     const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', track, kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
     const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', track, kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
     const requests = routeStructures({
@@ -512,6 +541,84 @@ export const toEngineRoute = (
       (p) => [p.position[0], p.position[2]],
       (p) => footprintRadiusFor(p.id, BUILT_IN_FOOTPRINT_LOOKUP),
     );
+    // #725 FR8 — hold each bank to the tier's density floor. What a 100 m
+    // window already has (kit trees and bank objects that survived the
+    // keep-clear filters, and the sprite trees, reeds and rocks) counts;
+    // fill makes up the rest, from a hash of the route, side, window and
+    // item, through the same filters. A few rounds give a pinch point
+    // (another leg, a building) a second place to try.
+    const floor = DENSITY_FLOOR[mode];
+    const fillSprites: FoliageTree[] = [];
+    const counted = new Set<Placement>(bank);
+    for (const side of ['left', 'right'] as const) {
+      if (seaSide === side) continue;
+      const counts = spriteCounts(side);
+      const trees = Array.from({ length: floorWindows(floorLength) }, (_, w) => counts.trees[w] ?? 0);
+      const bankObjects = Array.from({ length: floorWindows(floorLength) }, (_, w) => counts.bankObjects[w] ?? 0);
+      const ownSide = new Set<Placement>(side === 'left' ? left : right);
+      for (const p of bank) {
+        if (!ownSide.has(p)) continue;
+        const w = windowOf(p.progress, floorLength);
+        if (p.category === 'trees') trees[w] += 1;
+        else if (p.category === 'bankEdge' || p.category === 'scatter') bankObjects[w] += 1;
+      }
+      const shoreAt = shoreStrip && shoreStrip.left.length > 0
+        ? (t: number) => shoreBiomeAt(shoreStrip, side, t * shoreStrip.left.length * shoreStrip.stepMeters)
+        : null;
+      const keep = (p: Placement): boolean =>
+        clearOfEveryLeg([p], everyLeg).length === 1
+        && onShore([p], (q) => [q.position[0], q.position[2]], (q) => footprintRadiusFor(q.id, BUILT_IN_FOOTPRINT_LOOKUP)).length === 1
+        && onLandSide(p.progress, p.position[0], p.position[2]);
+      // Fill a keep-clear rule turned away, per window: where nearly every
+      // spot is another leg's lane or past the shore, the window is blocked.
+      const tried: number[] = [];
+      const refused: number[] = [];
+      const attempt = (w: number, p: Placement | null): boolean => {
+        tried[w] = (tried[w] ?? 0) + 1;
+        if (p && keep(p)) return true;
+        refused[w] = (refused[w] ?? 0) + 1;
+        return false;
+      };
+      for (let round = 0; round < FLOOR_ROUNDS; round += 1) {
+        const treeNeed = floorDeficits(trees, floorLength, floor.treeEveryM);
+        const bankNeed = floor.bankEveryM === null ? [] : floorDeficits(bankObjects, floorLength, floor.bankEveryM);
+        if (treeNeed.every((n) => n === 0) && bankNeed.every((n) => n === 0)) break;
+        treeNeed.forEach((need, w) => {
+          for (let k = 0; k < need; k += 1) {
+            const t = fillProgress(route.id, side, `tree${round}`, w, k, floorLength);
+            const seed = Math.floor(floorHash(`${route.id}|${side}|tree-seed${round}|${w}|${k}`) * 1e6);
+            const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat: 'trees', t, seed, terrain });
+            if (!attempt(w, p) || !p) continue;
+            if (floor.billboardTrees) {
+              // Low and basic plant the floor as broadleaf, conifer or willow cards.
+              const species = Math.floor(floorHash(`${route.id}|${side}|species|${round}|${w}|${k}`) * FOLIAGE_SHAPES.length);
+              fillSprites.push({ position: [p.position[0], 0, p.position[2]], progress: t, species, height: [14, 17, 12][species] * (0.8 + floorHash(`${route.id}|${side}|h|${round}|${w}|${k}`) * 0.4), yaw: p.rotationY });
+            } else {
+              bank.push(p);
+              counted.add(p);
+            }
+            trees[w] += 1;
+          }
+        });
+        bankNeed.forEach((need, w) => {
+          for (let k = 0; k < need; k += 1) {
+            const t = fillProgress(route.id, side, `bank${round}`, w, k, floorLength);
+            const seed = Math.floor(floorHash(`${route.id}|${side}|bank-seed${round}|${w}|${k}`) * 1e6);
+            const cat = seededRandom(seed + 7) < 0.5 ? 'bankEdge' as const : 'scatter' as const;
+            // The shoreline's own objects where it is known (#725 FR10).
+            const shore = shoreAt?.(t) ?? 'grass';
+            const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat, t, seed, terrain, ids: SHORE_FILL_IDS[shore] });
+            if (!attempt(w, p) || !p) continue;
+            bank.push(p);
+            bankObjects[w] += 1;
+          }
+        });
+      }
+      const blocked = tried.map((n, w) => (n > 0 && (refused[w] ?? 0) / n >= FLOOR_BLOCKED_SHARE ? w : -1)).filter((w) => w >= 0);
+      floorReport[side] = { trees, bank: bankObjects, blocked };
+    }
+    spriteProps.push(...fillSprites);
+    pools.push(...batchFoliagePools(spriteProps, speciesCount, routeLength, FOLIAGE_CHUNK_METRES));
     for (const p of [...bank, ...structures]) {
       const list = grouped.get(p.id) ?? [];
       list.push({ position: p.position, rotationY: p.rotationY, scale: p.scale });
@@ -689,6 +796,7 @@ export const toEngineRoute = (
     pools,
     ...(buildings.length > 0 ? { buildings } : {}),
     ...(sceneryGlbsResult.length > 0 ? { sceneryGlbs: sceneryGlbsResult } : {}),
+    ...(floorReport.left.trees.length + floorReport.right.trees.length > 0 ? { densityFloor: floorReport } : {}),
     ...(curvePoints.length >= 2 ? { curvePoints } : {}),
     ...(totalDistanceMeters !== undefined ? { totalDistanceMeters } : {}),
     ...(isClosedLoop ? { isClosedLoop } : {}),

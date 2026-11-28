@@ -80,9 +80,10 @@ describe('toEngineRoute (#570 AC2)', () => {
     // Even on `basic`/`low` the kit-tree species now contribute at least one
     // instance where the route carries any trees at all.
     expect(count(low)).toBeGreaterThan(0);
-    // Foliage pools (sprite tree layout) come from `foliagePlan`
-    // which is deterministic regardless of tier, so pool counts match.
-    expect((high?.pools ?? []).length).toBe((low?.pools ?? []).length);
+    // Foliage pools (sprite tree layout) come from `foliagePlan`, the same on
+    // every tier; on low and basic the #725 FR8 floor may add billboard
+    // trees on top, never fewer.
+    expect((low?.pools ?? []).length).toBeGreaterThanOrEqual((high?.pools ?? []).length);
   });
 
   it('places more foliage on a longer route (deterministic density scales with length)', () => {
