@@ -533,6 +533,18 @@
       "binding": 2,
       "name": "fx",
       "resourceType": 0
+    },
+    {
+      "group": 2,
+      "binding": 0,
+      "name": "ssrColour",
+      "resourceType": 3
+    },
+    {
+      "group": 2,
+      "binding": 1,
+      "name": "ssrDepth",
+      "resourceType": 3
     }
   ],
   "waterDebug.wgsl": [

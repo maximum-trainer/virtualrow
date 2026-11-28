@@ -27,7 +27,7 @@ describe('shared water surface (#734)', () => {
   });
 
   it('water.ts adds the wake and shore-foam snippet (#894)', () => {
-    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + waterWgsl');
+    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl');
   });
 
   it('the sky pass draws its gradient from the same snippet the water reflects (FR2)', () => {

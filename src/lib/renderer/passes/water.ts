@@ -18,6 +18,7 @@ import waterWgsl from './water.wgsl?raw';
 import type { ShadowResources } from './bank';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
+import { WATER_SSR_WGSL } from '../plan/waterSsr';
 
 export interface WaterPassOptions {
   device: GPUDevice;
@@ -39,6 +40,12 @@ export interface WaterPassOptions {
   edgesForProgress?: (progress: number) => WaterEdges;
 }
 
+/** #894 FR4 — the river water pass, which can sample a capture of the frame for reflections. */
+export interface WaterPass extends Pass {
+  /** Bind the reflection capture (`waterSsrCapture`); the 1×1 stand-in until then. */
+  setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
+}
+
 /** #894 — `WaterFx` in `water.wgsl`: flags, then the wake trail. */
 export const WATER_FX_FLOATS = 4 + WAKE_TRAIL_POINTS * 4;
 
@@ -52,10 +59,11 @@ export const packWaterFx = (
   glitter: boolean,
   trail: WakeTrail,
   now: number,
+  reflections = false,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
-  out[2] = 0;
+  out[2] = reflections ? 1 : 0;
   out[3] = 0;
   packWakeTrail(trail, now, out, 4);
   return out;
@@ -70,8 +78,8 @@ export const createWaterPass = async ({
   shadow,
   curve = null,
   edgesForProgress,
-}: WaterPassOptions): Promise<Pass> => {
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + waterWgsl;
+}: WaterPassOptions): Promise<WaterPass> => {
+  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + WATER_SSR_WGSL + waterWgsl;
   const module = device.createShaderModule({ label: 'water', code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
@@ -117,6 +125,22 @@ export const createWaterPass = async ({
     ],
   });
 
+  // #894 FR4 — the reflection inputs: 1×1 stand-ins until a capture binds.
+  const standIn = (label: string, f: GPUTextureFormat): GPUTexture =>
+    device.createTexture({ label, size: { width: 1, height: 1 }, format: f, usage: GPUTextureUsage.TEXTURE_BINDING });
+  const standInColour = standIn('water-ssr-colour-standin', 'rgba8unorm');
+  const standInDepth = standIn('water-ssr-depth-standin', 'r32float');
+  const reflectionGroup = (colour: GPUTextureView, depth: GPUTextureView): GPUBindGroup =>
+    device.createBindGroup({
+      label: 'water-ssr',
+      layout: pipeline.getBindGroupLayout(2),
+      entries: [
+        { binding: 0, resource: colour },
+        { binding: 1, resource: depth },
+      ],
+    });
+  let reflectionBindGroup = reflectionGroup(standInColour.createView(), standInDepth.createView());
+
   const geom = buildWaterStrip(curve, { edgesForProgress });
   const positionBuffer = device.createBuffer({
     label: 'water-pos',
@@ -139,6 +163,9 @@ export const createWaterPass = async ({
 
   let disposed = false;
   return {
+    setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView) {
+      reflectionBindGroup = reflectionGroup(colour, depth);
+    },
     name: 'water',
     encode(ctx: FrameContext) {
       if (disposed) return;
@@ -160,6 +187,7 @@ export const createWaterPass = async ({
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
       pass.setBindGroup(1, shadowBindGroup);
+      pass.setBindGroup(2, reflectionBindGroup);
       pass.setVertexBuffer(0, positionBuffer);
       pass.setVertexBuffer(1, shoreBuffer);
       pass.setIndexBuffer(indexBuffer, 'uint16');
@@ -169,6 +197,8 @@ export const createWaterPass = async ({
     dispose() {
       if (disposed) return;
       disposed = true;
+      standInColour.destroy();
+      standInDepth.destroy();
       positionBuffer.destroy();
       shoreBuffer.destroy();
       indexBuffer.destroy();

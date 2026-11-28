@@ -50,7 +50,8 @@ import { createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarSplash } from './oarSplashParticles';
 import { createSkyPass } from '../passes/sky';
-import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx } from '../passes/water';
+import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass } from '../passes/water';
+import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
 import { createWaterPolygonPass } from '../passes/waterPolygon';
 import { simplifyPolygons } from '../plan/polygonSimplify';
 import { bridgeParallelLegs, islandLand } from '../plan/parallelLegs';
@@ -621,7 +622,8 @@ export const createRideScene = async (
             size: { width: w, height: h },
             format,
             sampleCount: sceneSampleCount,
-            usage: GPUTextureUsage.RENDER_ATTACHMENT,
+            // #894 FR4 — the water's reflection capture reads it at extra-high.
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | (surfaceCaps.drawWaterSsr ? GPUTextureUsage.TEXTURE_BINDING : 0),
           }),
           depth: device.createTexture({
             label: 'depth-msaa',
@@ -1409,6 +1411,23 @@ export const createRideScene = async (
   telemetry.surface.height = pixelHeight;
   telemetry.surface.antialias = surfaceCaps.antialias;
 
+  // #894 FR4 — at extra-high the river water reflects what is drawn before
+  // it (bank, buildings, sprite flora): a capture of the frame so far runs
+  // just ahead of it. Lake polygons keep the sky reflection.
+  const reflectingWater = 'setReflectionInputs' in waterPass ? (waterPass as WaterPass) : null;
+  const ssrTargets = (w: number, h: number) => ({
+    colour: msaaTargets?.colour ?? sceneTexture,
+    depth: msaaTargets?.depth ?? depthTexture,
+    width: w,
+    height: h,
+  });
+  const waterSsrCapture =
+    tierCaps.drawWaterSsr && reflectingWater
+      ? await createWaterSsrCapturePass(device, format, !!msaaTargets, ssrTargets(pixelWidth, pixelHeight), (c, d) =>
+          reflectingWater.setReflectionInputs(c, d),
+        )
+      : null;
+
   const passes: Pass[] = [
     shadowStage,
     skyPass,
@@ -1416,6 +1435,7 @@ export const createRideScene = async (
     bankPass,
     buildingsPass,
     sceneryPass,
+    ...(waterSsrCapture ? [waterSsrCapture] : []),
     waterPass,
     ...(waterDebugPass ? [waterDebugPass] : []),
     boatPass,
@@ -1902,6 +1922,7 @@ export const createRideScene = async (
         depthView: depthTexture.createView(),
       });
     }
+    waterSsrCapture?.setTargets(ssrTargets(w, h));
   };
 
   let lastDistanceMeters = 0;
@@ -2072,7 +2093,7 @@ export const createRideScene = async (
     device.queue.writeBuffer(
       waterFxUniforms,
       0,
-      packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, frame.time) as BufferSource,
+      packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, frame.time, !!waterSsrCapture) as BufferSource,
     );
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.

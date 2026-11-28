@@ -38,13 +38,18 @@ struct Lighting {
 
 // #894 — what the boat and the tier add to the surface. Mirrors
 // `packWaterFx` in `passes/water.ts`. `flags.x` wake on (FR1), `flags.y`
-// glitter on (FR3); `trail` is the boat's last positions, newest first:
+// glitter on (FR3), `flags.z` reflections on (FR4); `trail` is the boat's
+// last positions, newest first:
 // x, z, age (s), live (0 or 1).
 struct WaterFx {
   flags: vec4<f32>,
   trail: array<vec4<f32>, 8>,
 };
 @group(0) @binding(2) var<uniform> fx: WaterFx;
+// #894 FR4 — the frame so far, for the reflections (`waterSsrCapture`); a
+// 1×1 stand-in where the tier draws none.
+@group(2) @binding(0) var ssrColour: texture_2d<f32>;
+@group(2) @binding(1) var ssrDepth: texture_2d<f32>;
 
 // #894 FR1 — the summed height of the live wake rings at `p`.
 fn wakeField(p: vec2<f32>) -> f32 {
@@ -120,7 +125,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let r = reflect(-v, n);
   let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));
   let fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - nv, 5.0);
-  var col = mix(body, sky, fresnel);
+  // #894 FR4 — at extra-high, the bank and the buildings the reflected ray
+  // meets stand in for the sky along it.
+  var reflected = sky;
+  if (fx.flags.z > 0.5 && camDist < 400.0) {
+    let hit = ssrHit(in.worldPos, normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
+    reflected = mix(sky, hit.rgb, hit.a);
+  }
+  var col = mix(body, reflected, fresnel);
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.
   let hv = normalize(v + normalize(frame.sunDir));
