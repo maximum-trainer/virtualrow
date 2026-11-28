@@ -9,6 +9,7 @@ import {
   type CurveDistanceSample,
   STREAM_RECHECK_METERS,
   streamNeedsRecheck,
+  streamLookaheadFloorFor,
 } from '../sceneryStreamPlan';
 
 // A straight 1000 m route sampled every 100 m along +Z... actually -Z, but the
@@ -233,5 +234,39 @@ describe('unloading scenery the boat has left behind (#727 FR3)', () => {
 
   it('still loads a model whose next instance is ahead, though its first is behind', () => {
     expect(sceneryModelsToLoad(plan, new Set(), 5500, 600, 10)).toEqual(['willow', 'finish-tower']);
+  });
+});
+
+describe('per-kind look-ahead (#726 FR7)', () => {
+  // A straight 4 km route sampled every 100 m.
+  const long: CurveDistanceSample[] = Array.from({ length: 41 }, (_, i) => ({
+    position: [0, 0, -i * 100] as [number, number, number],
+    distanceMeters: i * 100,
+  }));
+  const at = (id: string, metres: number) => ({ id, instancePositions: [[20, 0, -metres] as [number, number, number]] });
+
+  it('looks 600 m ahead for trees and furniture, 800 m for buildings, 3 km for far silhouettes', () => {
+    expect(streamLookaheadFloorFor('e04-english-oak')).toBe(600);
+    expect(streamLookaheadFloorFor('a01-buoy-lane-sphere')).toBe(600);
+    expect(streamLookaheadFloorFor('b01-boathouse-new-england')).toBe(800);
+    expect(streamLookaheadFloorFor('d-gb-02-church-square-tower')).toBe(800);
+    for (const id of ['f45-treeline-strip', 'f46-hill-ridge-far', 'f47-skyline-strip', 'f10-ridge-rolling-meadow', 'f11-hillside-wooded', 'f12-bluff-steep', 'g03-islet']) {
+      expect(streamLookaheadFloorFor(id), id).toBe(3000);
+    }
+  });
+
+  it('requests each model once its nearest instance is inside the window for its kind', () => {
+    const plan = planSceneryStream(
+      [at('e04-english-oak', 700), at('b01-boathouse-new-england', 750), at('d-gb-01-terrace', 900), at('f46-hill-ridge-far', 2800), at('f10-ridge-rolling-meadow', 3200)],
+      long,
+    );
+    expect(sceneryModelsToLoad(plan, new Set(), 0, 600, Infinity).sort()).toEqual(['b01-boathouse-new-england', 'f46-hill-ridge-far']);
+    // The start window (FR1) keeps to the plain look-ahead.
+    expect(sceneryModelsToLoad(plan, new Set(), 0, 600, Infinity, { kindFloors: false })).toEqual([]);
+  });
+
+  it('keeps a far silhouette loaded while it is inside its window', () => {
+    const plan = planSceneryStream([at('f46-hill-ridge-far', 2800)], long);
+    expect(sceneryModelsToUnload(plan, ['f46-hill-ridge-far'], 0, 600, 0, 0)).toEqual([]);
   });
 });

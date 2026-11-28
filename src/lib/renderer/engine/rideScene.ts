@@ -2729,7 +2729,8 @@ export const createRideScene = async (
     opts.onLoadPhase?.('frame', 'done');
   };
   opts.onLoadPhase?.('scene', 'done');
-  const nearStartIds = sceneryModelsToLoad(sceneryPlan, new Set(), 0, streamLookaheadMeters(0), Infinity);
+  // #726 FR7 — the start waits only for what is near, not the far silhouettes.
+  const nearStartIds = sceneryModelsToLoad(sceneryPlan, new Set(), 0, streamLookaheadMeters(0), Infinity, { kindFloors: false });
   telemetry.scenery.nearStartIds = nearStartIds;
   const nearStart = Promise.all(
     nearStartIds.map(async (id) => {
