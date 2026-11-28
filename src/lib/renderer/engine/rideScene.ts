@@ -803,14 +803,18 @@ export const createRideScene = async (
   telemetry.buildings.skylineInstances = builtSummary?.skylineInstances ?? 0;
   telemetry.buildings.landmarks = builtSummary?.landmarks ?? 0;
   telemetry.buildings.source = builtSummary?.source ?? 'unavailable';
-  // Per-species leaf atlas (#549 slice 3; #686 D1c grew it to
-  // `species × variantCount` layers). Each layer is a 256×256 RGBA
-  // billboard. Layout: layer `s * FOLIAGE_VARIANT_COUNT + v` carries
-  // species `s`, variant `v`. The fragment shader picks the variant
-  // from the per-instance seed so two neighbouring broadleaves read as
-  // "the same species, different tree" instead of the same card.
-  const foliageAtlasSize = 256;
-  const foliageAtlasLayers = FOLIAGE_SHAPES.length * FOLIAGE_VARIANT_COUNT;
+  // Per-species leaf atlas (#549 slice 3). #917 FR1 lays each species
+  // out as one 512×512 RGBA layer that holds the four variants as a
+  // 2×2 grid of 256×256 tiles — the shader picks a layer from the
+  // species and a quadrant from the per-instance seed so two
+  // neighbouring broadleaves read as "the same species, different
+  // tree". One species per layer shrinks the array from 18 layers at
+  // 256² to 8 layers at 512² for the same per-silhouette budget.
+  const foliageAtlasSize = 512;
+  // FOLIAGE_VARIANT_COUNT is encoded in the 2×2 tile grid inside each
+  // layer; see `src/lib/scenery/foliageAtlasPaint.ts`.
+  void FOLIAGE_VARIANT_COUNT;
+  const foliageAtlasLayers = FOLIAGE_SHAPES.length;
   // #719 VP-01 FR3 — full mip chain so the sprite sampler's linear
   // mipmapFilter doesn't fall back to the top level at distance and
   // alias against the painted leaf-texture grain.
@@ -2724,8 +2728,10 @@ export const createRideScene = async (
   let atlasHandle: AtlasHandle | null = null;
   void loadFloraAtlas(device, opts.tier, {
     url: assetUrl('/assets/flora/atlas'),
-    pngWidth: 512,
-    pngHeight: 512,
+    // #917 FR1 — 8 species slices × 2×2 variant tiles of 256²; the atlas
+    // is a 4×2 grid of 512² slices.
+    pngWidth: 2048,
+    pngHeight: 1024,
   })
     .then((handle) => {
       if (disposed) {

@@ -45,15 +45,45 @@ export const FOLIAGE_BUILDING_CLEARANCE_METRES = 10;
 const FRONT_BIAS = 1.8;
 export const SCENERY_WATER_MARGIN_METRES = 2;
 
-/** Species shapes the renderer knows about, in a fixed order so pool indices are stable. */
-export type FoliageShape = 'broadleaf' | 'conifer' | 'willow';
-export const FOLIAGE_SHAPES: readonly FoliageShape[] = ['broadleaf', 'conifer', 'willow'];
+/**
+ * Species shapes the renderer knows about, re-exported from
+ * `foliageTexture.ts` so callers (`sceneryRoute.ts`, parity tests) can keep
+ * depending on the shape type and canonical order from one place. #917 FR1
+ * grew the list from three to eight so the sprite flora reads as a richer
+ * biome.
+ */
+export { FOLIAGE_SHAPES, type FoliageShape } from './foliageTexture';
+import type { FoliageShape } from './foliageTexture';
 
-/** Mirror of `src/components/rower3d/foliageTexture.ts`'s `foliageShapeFor`. */
+/**
+ * Map a scenery-profile species NAME (`oak`, `willow`, `pine`, …) to its
+ * `FoliageShape`. The three legacy mappings (`pine`/`cypress` →
+ * `conifer`, `willow` → `willow`, everything else → `broadleaf`) keep
+ * their historical behaviour; the five new shapes receive names #917
+ * FR2 adds to the profile biomeMix in `sceneryConfig.ts`. Names that
+ * aren't known still fall back to the round broadleaf so a new profile
+ * can be added without breaking placement.
+ */
 export const foliageShapeFor = (type: string): FoliageShape => {
-  if (type === 'pine' || type === 'cypress') return 'conifer';
-  if (type === 'willow') return 'willow';
-  return 'broadleaf';
+  switch (type) {
+    case 'pine':
+      return 'conifer';
+    case 'cypress':
+      return 'conifer-sparse';
+    case 'willow':
+      return 'willow';
+    case 'palm':
+      return 'palm';
+    case 'ornamental':
+      return 'poplar';
+    case 'bare':
+      return 'autumn-broadleaf';
+    case 'birch':
+      return 'broadleaf-pointed';
+    case 'oak':
+    default:
+      return 'broadleaf';
+  }
 };
 
 export interface FoliageTree {
@@ -153,9 +183,14 @@ export const pickWeightedSpecies = (
 };
 
 const SHAPE_HEIGHT: Record<FoliageShape, number> = {
-  broadleaf: 14,
-  conifer: 17,
-  willow: 12,
+  'broadleaf': 14,
+  'broadleaf-pointed': 15,
+  'conifer': 17,
+  'conifer-sparse': 13,
+  'willow': 12,
+  'palm': 18,
+  'poplar': 20,
+  'autumn-broadleaf': 14,
 };
 
 /**

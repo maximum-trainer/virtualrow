@@ -31,8 +31,11 @@ const hash = (pixels: Uint8ClampedArray): string => {
 };
 
 describe('paintFoliage variants (#686 D1c)', () => {
-  it('FOLIAGE_VARIANT_COUNT is at least six (Dan: D1c)', () => {
-    expect(FOLIAGE_VARIANT_COUNT).toBeGreaterThanOrEqual(6);
+  it('FOLIAGE_VARIANT_COUNT is 4 (#917 FR1 — 2×2 tile grid per slice)', () => {
+    // #917 FR1 shrank the count from six to four so each species slice
+    // fits as a 2×2 tile grid of 256² in a 512² atlas layer and the
+    // committed KTX2 stays under the 3 MB NFR2 cap.
+    expect(FOLIAGE_VARIANT_COUNT).toBe(4);
   });
 
   it('variant 0 defaults the parameter so historical callers stay unchanged', () => {

@@ -285,7 +285,11 @@ describe('sceneryPass', () => {
 describe('sprite flora seasons (#847 FR4, FR6)', () => {
   it('seasons the sprite crowns by the kit trees curve, thins deciduous ones in winter, and switches live', async () => {
     expect(sceneryWgsl).toContain('seasonalCrown(');
-    expect(sceneryWgsl).toContain('in.species == 1u');
+    // #917 FR3 — the evergreen check now covers conifer (2),
+    // conifer-sparse (3) and palm (5). `in.species == 2u` is the
+    // conifer branch of that check, kept for backwards compatibility
+    // with the old `species == 1u` test anchor on React.
+    expect(sceneryWgsl).toContain('in.species == 2u');
     expect(sceneryWgsl).toContain('WINTER_LEAF_SHARE');
     const device = makeMockDevice();
     const frameUniforms = makeUniformBuffer(device);

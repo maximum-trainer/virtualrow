@@ -1,34 +1,56 @@
 /**
- * Three-free port of `src/components/rower3d/foliageTexture.ts`'s
- * `paintFoliage`. The React file imports three for its `CanvasTexture`
- * wrapper; the pixel-painting half is pure math and is copied here so the
- * WebGPU engine can create a `GPUTexture` from the same output.
+ * Per-species sprite silhouette painter. One `size × size` RGBA buffer per
+ * `(FoliageShape, variant)` pair; the alpha channel carries the leaf
+ * silhouette and the RGB a leaf-grey tone that the scenery pass multiplies
+ * by the per-species palette.
  *
- * Returns, for each `FoliageShape`, a `size × size` RGBA buffer whose alpha
- * channel is the leaf silhouette and whose RGB is a leaf-grey tone shaded
- * lighter toward the top of each clump. The engine's foliage pass samples
- * these as a 3-layer `texture_2d_array<f32>` keyed on the metadata species
- * index, discards transparent pixels, and multiplies the leaf-grey by the
- * species palette so each tree reads as its own shape and colour.
+ * #917 FR1 grows the shape set from 3 to 8 (the original broadleaf/
+ * conifer/willow, plus broadleaf-pointed, conifer-sparse, palm, poplar and
+ * autumn-broadleaf) and brings the per-species variant count down from 6
+ * to 4 so each slice in the on-disk atlas fits as a 2×2 grid of 256² tiles.
+ *
+ * The three legacy shapes keep their historical blob plans (so the
+ * existing variant-0 silhouettes are byte-stable for the engine tests that
+ * fingerprint them). The five new shapes are drawn from the same
+ * `ShapePlan` primitives so they share the shader's grey-tone assumption.
  */
 
 import { seededRandom } from './seededRandom';
 
-export type FoliageShape = 'broadleaf' | 'conifer' | 'willow';
-export const FOLIAGE_SHAPES: readonly FoliageShape[] = ['broadleaf', 'conifer', 'willow'];
+export type FoliageShape =
+  | 'broadleaf'
+  | 'broadleaf-pointed'
+  | 'conifer'
+  | 'conifer-sparse'
+  | 'willow'
+  | 'palm'
+  | 'poplar'
+  | 'autumn-broadleaf';
 
 /**
- * #686 D1c — per-species variant count. The sprite pass samples a
- * `texture_2d_array` whose layers are laid out as
- * `[species * FOLIAGE_VARIANT_COUNT + variantIdx]`, and the fragment
- * picks `variantIdx = floor(tintSeed * FOLIAGE_VARIANT_COUNT)` so
- * neighbouring instances read different crown silhouettes without a
- * per-instance texture array lookup.
- *
- * 6 variants per species × 3 species = 18 layers at 256² RGBA ≈ 4.7 MB.
- * Lands with the shader-side layer-picker change in the same PR.
+ * Species order is fixed and mirrored by the engine's atlas layer index
+ * and the `BASE_PAL` / `CROWN_PAL` palettes in `scenery.wgsl`. Do not
+ * reorder — the atlas layer formula is `species`, and the palettes are
+ * read as `BASE_PAL[species]`.
  */
-export const FOLIAGE_VARIANT_COUNT = 6;
+export const FOLIAGE_SHAPES: readonly FoliageShape[] = [
+  'broadleaf',
+  'broadleaf-pointed',
+  'conifer',
+  'conifer-sparse',
+  'willow',
+  'palm',
+  'poplar',
+  'autumn-broadleaf',
+];
+
+/**
+ * #917 FR1 — four variants per species, packed as a 2×2 grid inside each
+ * atlas slice. The shader picks the quadrant from
+ * `floor(tintSeed * FOLIAGE_VARIANT_COUNT)` so the four variants read as
+ * "same species, different tree" at ride-view.
+ */
+export const FOLIAGE_VARIANT_COUNT = 4;
 
 interface Blob {
   x: number; y: number; rx: number; ry: number; tone: number;
@@ -38,14 +60,21 @@ interface Trunk { top: number; halfWidth: number }
 interface ShapePlan { blobs: Blob[]; trunk: Trunk }
 
 const drawFor = (shape: FoliageShape, variant = 0) => {
-  const base = { broadleaf: 1, conifer: 5003, willow: 9011 }[shape];
-  // Each variant walks the seeded-random stream from a distinct offset
-  // so blob positions don't share hot-spots across variants. 100003 is
-  // a prime large enough to keep the offsets non-overlapping across the
-  // ~150-blob conifer plan, small enough to stay well inside the
-  // seededRandom uint range.
+  // Seed each shape from a prime so its silhouette doesn't share
+  // hot-spots with its neighbour, and offset each variant by another
+  // prime so (shape, variant) pairs don't collide either.
+  const base: Record<FoliageShape, number> = {
+    'broadleaf': 1,
+    'broadleaf-pointed': 2003,
+    'conifer': 5003,
+    'conifer-sparse': 7013,
+    'willow': 9011,
+    'palm': 11027,
+    'poplar': 13037,
+    'autumn-broadleaf': 15043,
+  };
   const variantOffset = variant * 100003;
-  return (i: number, k: number) => seededRandom(base + variantOffset + i * 7 + k);
+  return (i: number, k: number) => seededRandom(base[shape] + variantOffset + i * 7 + k);
 };
 
 const toneAt = (y: number, jitter: number): number => (0.8 + 0.2 * jitter) * (1.12 - 0.25 * y);
@@ -62,6 +91,20 @@ const broadleafPlan = (variant = 0): ShapePlan => {
   return { blobs, trunk: { top: 0.55, halfWidth: 0.03 } };
 };
 
+/** Taller, narrower crown shading gradient (birch / aspen). */
+const broadleafPointedPlan = (variant = 0): ShapePlan => {
+  const draw = drawFor('broadleaf-pointed', variant);
+  const blobs = Array.from({ length: 80 }, (_, i): Blob => {
+    const angle = draw(i, 1) * Math.PI * 2;
+    const reach = Math.sqrt(draw(i, 2)) * 0.85;
+    // Egg-shaped: taller than wide, peak biased upward.
+    const y = 0.32 + Math.sin(angle) * 0.36 * reach;
+    const radius = 0.05 + 0.055 * draw(i, 3);
+    return { x: 0.5 + Math.cos(angle) * 0.28 * reach, y, rx: radius, ry: radius, tone: toneAt(y, draw(i, 4)) };
+  });
+  return { blobs, trunk: { top: 0.5, halfWidth: 0.025 } };
+};
+
 const coniferPlan = (variant = 0): ShapePlan => {
   const draw = drawFor('conifer', variant);
   const tip = 0.04;
@@ -74,6 +117,21 @@ const coniferPlan = (variant = 0): ShapePlan => {
     return { x: 0.5 + (draw(i, 2) - 0.5) * 2 * halfWidth, y, rx: radius * 1.4, ry: radius * 0.75, tone: toneAt(y, draw(i, 4)) };
   });
   return { blobs, trunk: { top: 0.7, halfWidth: 0.025 } };
+};
+
+/** Scrubby, less dense conifer (shore pine, juniper). */
+const coniferSparsePlan = (variant = 0): ShapePlan => {
+  const draw = drawFor('conifer-sparse', variant);
+  const tip = 0.1;
+  const depth = 0.65;
+  const blobs = Array.from({ length: 70 }, (_, i): Blob => {
+    const down = Math.pow(draw(i, 1), 0.6);
+    const y = tip + depth * down;
+    const halfWidth = 0.32 * down;
+    const radius = (0.04 + 0.04 * draw(i, 3)) * (0.5 + 0.5 * down);
+    return { x: 0.5 + (draw(i, 2) - 0.5) * 2 * halfWidth, y, rx: radius * 1.2, ry: radius * 0.8, tone: toneAt(y, draw(i, 4)) };
+  });
+  return { blobs, trunk: { top: 0.55, halfWidth: 0.03 } };
 };
 
 const willowPlan = (variant = 0): ShapePlan => {
@@ -96,10 +154,76 @@ const willowPlan = (variant = 0): ShapePlan => {
   return { blobs: [...dome, ...curtains], trunk: { top: 0.45, halfWidth: 0.035 } };
 };
 
+/** Tall slim trunk, small fan canopy at the top. */
+const palmPlan = (variant = 0): ShapePlan => {
+  const draw = drawFor('palm', variant);
+  const fronds = Array.from({ length: 36 }, (_, i): Blob => {
+    const angle = draw(i, 1) * Math.PI * 2;
+    // Fronds radiate from a point near the top of the trunk.
+    const reach = 0.08 + Math.pow(draw(i, 2), 0.7) * 0.42;
+    const x = 0.5 + Math.cos(angle) * reach;
+    const y = 0.18 + Math.sin(angle) * reach * 0.6;
+    const radius = 0.03 + 0.03 * draw(i, 3);
+    // Elongate the fronds along their angle: longer axis in angle direction.
+    const rx = radius * (1.0 + Math.abs(Math.cos(angle)) * 2.5);
+    const ry = radius * (1.0 + Math.abs(Math.sin(angle)) * 2.5);
+    return { x, y, rx, ry, tone: toneAt(y, draw(i, 4)) };
+  });
+  return { blobs: fronds, trunk: { top: 0.3, halfWidth: 0.018 } };
+};
+
+/** Very tall, narrow spindle (lombardy poplar). */
+const poplarPlan = (variant = 0): ShapePlan => {
+  const draw = drawFor('poplar', variant);
+  const blobs = Array.from({ length: 90 }, (_, i): Blob => {
+    const t = draw(i, 1);
+    // Flame-shaped: taper up from fat bottom to narrow top.
+    const y = 0.1 + t * 0.78;
+    const taper = 0.18 * (1.0 - t * 0.85);
+    const x = 0.5 + (draw(i, 2) - 0.5) * 2 * taper;
+    const radius = 0.03 + 0.035 * draw(i, 3);
+    return { x, y, rx: radius * 0.9, ry: radius * 1.4, tone: toneAt(y, draw(i, 4)) };
+  });
+  return { blobs, trunk: { top: 0.65, halfWidth: 0.022 } };
+};
+
+/**
+ * Same silhouette as a round broadleaf, but with its own seed stream so
+ * the per-pixel grain differs. The scenery pass pairs this species with
+ * an autumn palette (see scenery.wgsl `CROWN_PAL[7]`).
+ */
+const autumnBroadleafPlan = (variant = 0): ShapePlan => {
+  const draw = drawFor('autumn-broadleaf', variant);
+  const blobs = Array.from({ length: 70 }, (_, i): Blob => {
+    const angle = draw(i, 1) * Math.PI * 2;
+    const reach = Math.sqrt(draw(i, 2)) * 0.82;
+    const y = 0.4 + Math.sin(angle) * 0.32 * reach;
+    const radius = 0.06 + 0.06 * draw(i, 3);
+    return { x: 0.5 + Math.cos(angle) * 0.38 * reach, y, rx: radius, ry: radius, tone: toneAt(y, draw(i, 4)) };
+  });
+  return { blobs, trunk: { top: 0.55, halfWidth: 0.03 } };
+};
+
 const PLANS: Record<FoliageShape, (variant?: number) => ShapePlan> = {
-  broadleaf: broadleafPlan,
-  conifer: coniferPlan,
-  willow: willowPlan,
+  'broadleaf': broadleafPlan,
+  'broadleaf-pointed': broadleafPointedPlan,
+  'conifer': coniferPlan,
+  'conifer-sparse': coniferSparsePlan,
+  'willow': willowPlan,
+  'palm': palmPlan,
+  'poplar': poplarPlan,
+  'autumn-broadleaf': autumnBroadleafPlan,
+};
+
+const GRAIN_SEED: Record<FoliageShape, number> = {
+  'broadleaf': 17,
+  'broadleaf-pointed': 23,
+  'conifer': 29,
+  'conifer-sparse': 31,
+  'willow': 41,
+  'palm': 47,
+  'poplar': 53,
+  'autumn-broadleaf': 59,
 };
 
 const TRUNK_LUMA = 70;
@@ -108,12 +232,13 @@ const PAINT_OVER = 0.25;
 /**
  * The RGBA pixels of a `shape`'s billboard, `size` square, top row first.
  * Alpha is the silhouette; RGB is a leaf-grey tone shaded lighter to the
- * top of each clump. Mirrors `src/components/rower3d/foliageTexture.ts`.
+ * top of each clump. The scenery fragment multiplies the grey by the
+ * per-species palette (`BASE_PAL`/`CROWN_PAL`) — no colour is baked in.
  *
  * `variant` (default 0) picks one of `FOLIAGE_VARIANT_COUNT` seeded
- * crown silhouettes per species (#686 D1c). Variant 0 is the historical
- * texture; variants 1..N-1 shift the blob-plan seed so the silhouette
- * differs while the species identity (broadleaf vs conifer vs willow)
+ * crown silhouettes per species (#917 FR1). Variant 0 is the historical
+ * texture for the three legacy shapes; variants 1..N-1 shift the
+ * blob-plan seed so the silhouette differs while the species identity
  * stays recognisable.
  */
 export const paintFoliage = (
@@ -135,8 +260,7 @@ export const paintFoliage = (
   // Variant perturbs the per-pixel grain seed as well so two variants
   // of the same species don't share the same leaf mottling even where
   // their blob layouts happen to overlap.
-  const grainSeed =
-    { broadleaf: 17, conifer: 29, willow: 41 }[shape] + variant * 103;
+  const grainSeed = GRAIN_SEED[shape] + variant * 103;
   for (const blob of blobs) {
     const cx = blob.x * size;
     const cy = blob.y * size;
