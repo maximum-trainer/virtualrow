@@ -18,6 +18,8 @@ struct Frame {
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;
+// #847 FR4 — x: the season (0 spring, 1 summer, 2 autumn, 3 winter).
+@group(0) @binding(2) var<uniform> vegetation: vec4<f32>;
 // One record per instance (96 B, `SCENERY_INSTANCE_BYTES`). `tint.rgb` is
 // the colour, `tint.a` how far the authored colour moves to it; `fx.x` is
 // the opacity, `fx.y` a lime fresnel rim, `fx.z` how flat (unshaded) the
@@ -55,6 +57,8 @@ struct VsOut {
   @location(5) worldPos: vec3<f32>,
   @location(6) viewZ: f32,
   @location(7) uv: vec3<f32>,
+  // #847 FR3 — the tree's seed from where it stands (−1..1).
+  @location(8) @interpolate(flat) treeSeed: f32,
 };
 
 @vertex
@@ -74,6 +78,7 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   out.worldPos = world.xyz;
   out.viewZ = -(frame.view * world).z;
   out.uv = in.uv;
+  out.treeSeed = treeSeed(model[3].x, model[3].z);
   return out;
 }
 
@@ -82,7 +87,23 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #846 FR5 — sampled before any discard (uniform control flow); a
   // flat-colour vertex (uv.z 0) keeps its colour.
   let texel = textureSample(albedoTex, albedoSampler, in.uv.xy).rgb;
-  let albedo = in.color.rgb * mix(vec3<f32>(1.0), texel, clamp(in.uv.z, 0.0, 1.0));
+  let textured = in.uv.z > 0.5 && in.uv.z < 1.5;
+  var albedo = in.color.rgb * select(vec3<f32>(1.0), texel, textured);
+  // #847 FR3/FR4 — a kit tree's leaves (uv.z 2 deciduous, 3 evergreen):
+  // the species crown, nudged per tree, in the season.
+  let leaf = in.uv.z > 1.5;
+  let evergreen = in.uv.z > 2.5;
+  let season = u32(vegetation.x + 0.5);
+  if (leaf) {
+    albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);
+    // Winter thins a deciduous crown to a few clinging leaves.
+    if (season == 3u && !evergreen) {
+      let px = floor(in.clip.xy);
+      if (fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y)) > WINTER_LEAF_SHARE) {
+        discard;
+      }
+    }
+  }
   // #726 FR3 — a model streamed in mid-ride dithers in over `reveal.y`
   // seconds instead of popping in at full opacity. Interleaved gradient
   // noise on the pixel picks which fragments survive, so the opaque pass
@@ -116,7 +137,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);
   let shade = ambient + halfLambert * halfLambert * 0.75 * sunLit;
   let inst = instances[in.instance];
-  let lit = albedo * shade;
+  var lit = albedo * shade;
+  if (leaf) {
+    // #847 FR5 — the crown's shaded side turns cooler, not only darker;
+    // FR10 — a soft rim where the crown meets the sky.
+    lit = shadeCrown(lit, 1.0 - halfLambert * sunLit);
+    let nDotV = dot(n, normalize(in.toCamera));
+    lit = lit + albedo * vec3<f32>(1.15, 1.2, 0.85) * rimLight(abs(nDotV)) * shade;
+  }
   // #728 FR2 / #713 D3a — per-instance tint. `flat` holds the tint's
   // brightness whatever the light, so the ghost reads the same at dusk
   // as at midday.

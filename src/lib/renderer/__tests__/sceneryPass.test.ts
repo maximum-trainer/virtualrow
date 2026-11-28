@@ -281,3 +281,22 @@ describe('sceneryPass', () => {
     for (const p of pools) p.dispose();
   });
 });
+
+describe('sprite flora seasons (#847 FR4, FR6)', () => {
+  it('seasons the sprite crowns by the kit trees curve, thins deciduous ones in winter, and switches live', async () => {
+    expect(sceneryWgsl).toContain('seasonalCrown(');
+    expect(sceneryWgsl).toContain('in.species == 1u');
+    expect(sceneryWgsl).toContain('WINTER_LEAF_SHARE');
+    const device = makeMockDevice();
+    const frameUniforms = makeUniformBuffer(device);
+    const pass = await createSceneryPass({ device, format: 'bgra8unorm', frameUniforms, sproutUniforms: frameUniforms, pools: [], season: 0 });
+    const code = device.__log.shaderModules.map((m) => m.code).join(' ');
+    expect(code).toContain('fn seasonalCrown(');
+    pass.setSeason(2);
+    pass.setSeason(2);
+    const before = device.__log.destroyedBuffers;
+    pass.dispose();
+    // The season buffer goes with the pass.
+    expect(device.__log.destroyedBuffers - before).toBeGreaterThanOrEqual(1);
+  });
+});

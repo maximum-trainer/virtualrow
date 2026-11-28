@@ -35,6 +35,8 @@ struct Sprout {
 @group(0) @binding(1) var<uniform> sprout: Sprout;
 @group(0) @binding(2) var foliageAtlas: texture_2d_array<f32>;
 @group(0) @binding(3) var foliageSampler: sampler;
+// #847 FR4 — x: the season, shared with the kit trees (`VEGETATION_WGSL`).
+@group(0) @binding(5) var<uniform> season: vec4<f32>;
 @group(1) @binding(0) var<storage, read> centres: array<vec4<f32>>;
 @group(1) @binding(1) var<storage, read> indices: array<u32>;
 
@@ -190,6 +192,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // Discard pixels that are mostly transparent so the depth test still carves
   // the tree silhouette (otherwise distant foliage occludes the water behind).
   if (tex.a < 0.05) { discard; }
+  // #847 FR4 — winter thins a deciduous crown (conifers keep theirs).
+  if (u32(season.x + 0.5) == 3u && in.species != 1u) {
+    let px = floor(in.pos.xy);
+    if (fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y)) > WINTER_LEAF_SHARE) { discard; }
+  }
   let sun = normalize(frame.sunDir);
   let shade = clamp(dot(in.normal, sun) * 0.5 + 0.6, 0.3, 1.0);
   // #686 D2b: per-instance ±5 % luminance + ±4° hue jitter. Dan asked
@@ -210,7 +217,15 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   ), vec3<f32>(0.9), vec3<f32>(1.1));
   // ±5 % luminance.
   let lightMul = 1.0 + tj * 0.05;
-  let paletteCol = mix(in.baseCol, in.crownCol, clamp(in.worldY, 0.0, 1.0)) * tintMul * lightMul;
+  // #847 FR4/FR6 — the season's palette, by the same curve as the kit
+  // trees so a crown keeps its colour across the LOD seam. Conifers
+  // (species 1) are evergreen.
+  let paletteCol = seasonalCrown(
+    mix(in.baseCol, in.crownCol, clamp(in.worldY, 0.0, 1.0)) * tintMul * lightMul,
+    u32(season.x + 0.5),
+    tj,
+    in.species == 1u,
+  );
   // Leaf texture's RGB is a grey leaf tone; multiply by the species palette.
   let col = paletteCol * tex.rgb * shade;
   // #725 FR6 — the shared aerial fog. The old exponential fog bleached

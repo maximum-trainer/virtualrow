@@ -46,6 +46,7 @@ import { createBoatPass } from '../passes/boat';
 import { createBuildingsPass } from '../passes/buildings';
 import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
 import { loadKitAlbedo } from './kitTextureLoader';
+import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
 import { createCloudsPass } from '../passes/clouds';
 import { boatTintFromAthlete } from './boatPaint';
 import { createRainOverlayPass } from '../passes/rainOverlay';
@@ -379,6 +380,12 @@ export interface RideSceneOpts {
   conditions?: LightingConditions;
   /** #893 FR3 — towards the real sun for this row; omitted = each preset's own sun. */
   sun?: readonly [number, number, number];
+  /**
+   * #847 FR4, D4-a — the season the trees are drawn in; summer (today's
+   * look) when omitted. A route's own `scenery.season` wins, and in tests
+   * `window.__ROWER3D_SEASON`.
+   */
+  season?: Season;
   /**
    * #733 VP-15 — CSS px the HUD covers along each canvas edge. The camera
    * frames the boat in the clear part. Omitted = none (today's framing).
@@ -893,6 +900,10 @@ export const createRideScene = async (
   // and the ride only reports ready once they are all compiled. The
   // passes are therefore created together and awaited as one batch.
   await foliageAtlasReady;
+  // #847 FR4 — the season: a test override, the route's own, the caller's, else summer.
+  const seasonOverride = (globalThis as unknown as { window?: { __ROWER3D_SEASON?: Season } }).window?.__ROWER3D_SEASON;
+  const routeSeason = (opts.route as { scenery?: { season?: Season } } | undefined)?.scenery?.season;
+  const season = seasonIndex(seasonOverride ?? routeSeason ?? opts.season);
   const [sceneryPass, boatPass, sceneryMeshPass] = await measureAttachAsync('pipelines', () => Promise.all([
     createSceneryPass({
       device,
@@ -904,11 +915,12 @@ export const createRideScene = async (
       telemetry: telemetry.scenery,
       foliageAtlasView,
       foliageSampler,
+      season,
     }),
     createBoatPass({ device, format, frameUniforms, lightingUniforms, mesh: boatMesh }),
     // #734 FR4 — kit scenery and the scull receive shadows wherever the
     // kit casts them (medium and up); basic/low draw as before.
-    createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows }),
+    createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season }),
   ]));
   const BOAT_SCULL_PREFIX = 'boat-scull';
   /**
@@ -1173,7 +1185,9 @@ export const createRideScene = async (
       normals: decoded.normals,
       indices: decoded.indices,
       colors: decoded.colors,
-      ...(decoded.albedo ? { uvs: decoded.uvs } : {}),
+      // #846 FR5 / #847 FR3 — UVs for a textured model, leaf codes for a tree.
+      ...(decoded.albedo || sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.uvs } : {}),
+      ...(decoded.albedo ? { textured: true } : {}),
       baseColor: decoded.baseColor,
       maxInstances: COURSE_FURNITURE_MAX_INSTANCES,
       castsShadow: !SHADOW_NEUTRAL_MODEL_IDS.has(id) && sceneryCastsShadowFor(id),
@@ -1191,6 +1205,7 @@ export const createRideScene = async (
               normals: decoded.lod1.normals,
               indices: decoded.lod1.indices,
               colors: decoded.lod1.colors,
+              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod1.uvs } : {}),
             },
           }
         : {}),

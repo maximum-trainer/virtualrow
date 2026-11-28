@@ -12,11 +12,8 @@
  */
 
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
-import {
-  mergeSceneryPrimitives,
-  scaleMeshColors,
-  VEGETATION_ALBEDO_GAIN,
-} from '../renderer/engine/sceneryMeshBuffers';
+import { mergeSceneryPrimitives, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { EVERGREEN_KIT_IDS } from './vegetationPalette';
 
 export interface GlbDecodeRequest {
   type: 'decode';
@@ -91,6 +88,8 @@ export const modelTransferables = (model: GlbModel): ArrayBuffer[] => {
 export const decodeSceneryGlb = async (
   bytes: Uint8Array,
   applyVegetationGain: boolean,
+  /** The kit id (its `.lod1` suffix ignored): picks evergreen crowns (#847 FR4). */
+  id = '',
 ): Promise<{
   positions: Float32Array;
   normals: Float32Array;
@@ -103,9 +102,12 @@ export const decodeSceneryGlb = async (
 }> => {
   const model = await loadGlb(bytes);
   const merged = mergeSceneryPrimitives(model.primitives);
-  const colors = applyVegetationGain
-    ? scaleMeshColors(merged.colors, VEGETATION_ALBEDO_GAIN)
-    : merged.colors;
+  // #847 FR3/FR5 — tier-e trees: species crowns flagged for the shader,
+  // trunks lifted by the old gain (replacing the blanket 3.5x on leaves).
+  const look = applyVegetationGain
+    ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(id.replace(/\.lod1$/, '')))
+    : { colors: merged.colors, uvs: merged.uvs };
+  const colors = look.colors;
   const baseColor = (model.primitives[0]?.baseColor ?? [1, 1, 1, 1]) as [
     number,
     number,
@@ -118,7 +120,7 @@ export const decodeSceneryGlb = async (
     indices: merged.indices,
     colors,
     baseColor,
-    uvs: merged.uvs,
+    uvs: look.uvs,
     ...(merged.albedo ? { albedo: merged.albedo } : {}),
     ...(merged.normalMap ? { normalMap: merged.normalMap } : {}),
   };
@@ -172,7 +174,7 @@ if (isWorkerScope && workerScope) {
         const res = await fetch(req.url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const bytes = new Uint8Array(await res.arrayBuffer());
-        const decoded = await decodeSceneryGlb(bytes, req.applyVegetationGain);
+        const decoded = await decodeSceneryGlb(bytes, req.applyVegetationGain, req.id);
         const transfers: ArrayBuffer[] = [
           decoded.positions.buffer as ArrayBuffer,
           decoded.normals.buffer as ArrayBuffer,

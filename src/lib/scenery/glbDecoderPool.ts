@@ -151,7 +151,7 @@ const createInlinePool = (fetchImpl?: typeof fetch): GlbDecoderPool => {
       const res = await doFetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const bytes = new Uint8Array(await res.arrayBuffer());
-      return decodeSceneryGlb(bytes, applyVegetationGain);
+      return decodeSceneryGlb(bytes, applyVegetationGain, _id);
     },
     async decodeModel(url, { preserveNodeTransforms }) {
       if (!doFetch) throw new Error('fetch is not available for inline GLB decode');

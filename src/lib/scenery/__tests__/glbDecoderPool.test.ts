@@ -252,3 +252,15 @@ describe('glbDecoderPool / glbDecodeWorker carry kit textures (#846 FR5)', () =>
     expect(decoded.albedo?.uri).toBe('wall_brick.ktx2');
   });
 });
+
+describe('glbDecodeWorker trees (#847 FR3, FR4)', () => {
+  it('flags an evergreen kit tree by its id and a deciduous one otherwise', async () => {
+    const pool = createGlbDecoderPool({ fetchImpl: fetchFromDisk });
+    const pine = await pool.decode('e08-scots-pine', '/assets/scenery/tier-e/e08-scots-pine.glb', true);
+    const oak = await pool.decode('e04-english-oak', '/assets/scenery/tier-e/e04-english-oak.glb', true);
+    const codes = (uvs: Float32Array) => new Set(Array.from({ length: uvs.length / 3 }, (_, v) => uvs[v * 3 + 2]));
+    expect(codes(pine.uvs).has(3)).toBe(true);
+    expect(codes(oak.uvs).has(2)).toBe(true);
+    expect(codes(oak.uvs).has(3)).toBe(false);
+  });
+});

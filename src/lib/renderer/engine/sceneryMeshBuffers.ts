@@ -12,6 +12,12 @@
  */
 
 import type { GlbPrimitive, GlbTextureRef } from '../../scenery/glbLoader';
+import {
+  LEAF_CODE_DECIDUOUS,
+  LEAF_CODE_EVERGREEN,
+  crownColour,
+  isLeafColour,
+} from '../../scenery/vegetationPalette';
 
 export interface MergedSceneryMesh {
   /** Interleaved vec3, all primitives concatenated. */
@@ -67,6 +73,31 @@ export const scaleMeshColors = (colors: Float32Array, gain: number): Float32Arra
     out[i + 3] = colors[i + 3];
   }
   return out;
+};
+
+/**
+ * #847 FR3, FR5 — a kit tree's colours: each leaf vertex takes its species'
+ * crown colour at a display-referred brightness and is flagged in the third
+ * UV lane (2 deciduous, 3 evergreen) so the shader jitters and seasons it;
+ * the trunk keeps the old {@link VEGETATION_ALBEDO_GAIN}. Pure.
+ */
+export const vegetationLook = (
+  colors: Float32Array,
+  uvs: Float32Array,
+  evergreen: boolean,
+): { colors: Float32Array; uvs: Float32Array } => {
+  const outColors = new Float32Array(colors.length);
+  const outUvs = new Float32Array(uvs);
+  const code = evergreen ? LEAF_CODE_EVERGREEN : LEAF_CODE_DECIDUOUS;
+  for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
+    const c: [number, number, number] = [colors[v * 4], colors[v * 4 + 1], colors[v * 4 + 2]];
+    const leaf = isLeafColour(c);
+    const out = leaf ? crownColour(c) : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
+    outColors.set(out, v * 4);
+    outColors[v * 4 + 3] = colors[v * 4 + 3];
+    if (leaf) outUvs[v * 3 + 2] = code;
+  }
+  return { colors: outColors, uvs: outUvs };
 };
 
 export const mergeSceneryPrimitives = (

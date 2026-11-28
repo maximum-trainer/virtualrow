@@ -11,6 +11,7 @@
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { Mat4 } from '../math/mat4';
 import sceneryMeshWgsl from './sceneryMesh.wgsl?raw';
+import { VEGETATION_WGSL } from '../../scenery/vegetationPalette';
 import type { ShadowResources } from './bank';
 import {
   AERIAL_FOG_WGSL,
@@ -79,6 +80,8 @@ export interface SceneryMeshInput {
    * Omit for a flat-colour mesh.
    */
   uvs?: Float32Array;
+  /** #846 FR5 — the mesh samples an albedo texture: it keeps LOD0 (and the texture) at range. */
+  textured?: boolean;
   /** Upper bound on the per-mesh instance count, so the buffer is allocated once. */
   maxInstances: number;
   /**
@@ -128,6 +131,8 @@ export interface SceneryMeshInput {
     normals: Float32Array;
     indices: Uint16Array | Uint32Array;
     colors?: Float32Array;
+    /** #847 FR3 — the LOD1's leaf codes, as `uvs`. */
+    uvs?: Float32Array;
   };
 }
 
@@ -283,6 +288,8 @@ export interface SceneryMeshPass extends Pass {
    * The pass does not own the texture.
    */
   setAlbedo(id: string, texture: GPUTexture | null): void;
+  /** #847 FR4 — switch the season the kit trees' crowns are drawn in. */
+  setSeason(season: number): void;
   readonly meshCount: number;
   /**
    * Iterate every registered mesh with a non-zero instance count. The
@@ -340,6 +347,8 @@ export interface CreateSceneryMeshPassOptions {
    * comes later, through `setShadow`; until then the pass draws nothing.
    */
   receiveShadows?: boolean;
+  /** #847 FR4 — the season index (`seasonIndex`): 0 spring, 1 summer (default), 2 autumn, 3 winter. */
+  season?: number;
 }
 
 /** The scenery pass's bind group for the shadow atlas; 0 and 1 are frame and mesh. */
@@ -373,12 +382,21 @@ export const createSceneryMeshPass = async ({
   frameUniforms,
   lightingUniforms: liveLighting,
   receiveShadows = false,
+  season = 1,
 }: CreateSceneryMeshPassOptions): Promise<SceneryMeshPass> => {
   const lightingUniforms = liveLighting ?? defaultLightingUniformBuffer(device);
+  // #847 FR4 — (season, 0, 0, 0) for the kit trees' crowns.
+  const vegetationUniform = new Float32Array([season, 0, 0, 0]);
+  const vegetationBuffer = device.createBuffer({
+    label: 'sceneryMesh-vegetation',
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + sceneryMeshWgsl,
+    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + sceneryMeshWgsl,
   });
   const vertexBuffers: GPUVertexBufferLayout[] = [
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
@@ -429,6 +447,7 @@ export const createSceneryMeshPass = async ({
     entries: [
       { binding: 0, resource: { buffer: frameUniforms } },
       { binding: 1, resource: { buffer: lightingUniforms } },
+      { binding: 2, resource: { buffer: vegetationBuffer } },
     ],
   });
   // `layout: 'auto'` gives each pipeline its own (equal) layouts, so the
@@ -439,6 +458,7 @@ export const createSceneryMeshPass = async ({
     entries: [
       { binding: 0, resource: { buffer: frameUniforms } },
       { binding: 1, resource: { buffer: lightingUniforms } },
+      { binding: 2, resource: { buffer: vegetationBuffer } },
     ],
   });
   const translucentMeshLayout = translucentPipeline.getBindGroupLayout(1);
@@ -612,7 +632,7 @@ export const createSceneryMeshPass = async ({
     );
     const { positionBuffer, normalBuffer, colorBuffer, indexBuffer } = lod0;
     // #846 FR5 — a textured model keeps its LOD0 (and texture) at range.
-    const lod1 = input.lod1 && input.cullCellMetres && !lod0.uvBuffer
+    const lod1 = input.lod1 && input.cullCellMetres && !input.textured
       ? createGeometry(
           `sceneryMesh:${input.id}-lod1`,
           input.lod1.positions,
@@ -620,6 +640,7 @@ export const createSceneryMeshPass = async ({
           input.lod1.indices,
           input.baseColor,
           input.lod1.colors,
+          input.lod1.uvs,
         )
       : null;
     const group = input.instanceGroup ? groups.get(input.instanceGroup.name) ?? null : null;
@@ -936,6 +957,11 @@ export const createSceneryMeshPass = async ({
     flushInstanceGroups,
     writeColors,
     setAlbedo,
+    setSeason(next: number) {
+      if (vegetationUniform[0] === next) return;
+      vegetationUniform[0] = next;
+      device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
+    },
     get meshCount() { return registry.size; },
     forEachActiveMesh(cb) {
       for (const mesh of registry.values()) {
@@ -1059,6 +1085,7 @@ export const createSceneryMeshPass = async ({
       for (const group of groups.values()) group.buffer.destroy();
       groups.clear();
       whiteTexture.destroy();
+      vegetationBuffer.destroy();
       zeroUv?.buffer.destroy();
       zeroUv = null;
       if (!liveLighting) lightingUniforms.destroy();

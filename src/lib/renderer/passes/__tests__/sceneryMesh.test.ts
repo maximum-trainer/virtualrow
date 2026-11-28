@@ -351,7 +351,10 @@ describe('createSceneryMeshPass', () => {
       const { device, bindGroups } = makeDevice();
       const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
       p.register(makeInput({ id: 'boathouse' }));
-      const meshGroups = (bindGroups as Desc[]).filter((d) => d.entries.some((e) => e.binding === 2));
+      // The mesh's own groups (the frame groups carry the #847 season at binding 2).
+      const meshGroups = (bindGroups as (Desc & { label?: string })[]).filter(
+        (d) => d.label?.startsWith('sceneryMesh:') && d.entries.some((e) => e.binding === 2),
+      );
       expect(meshGroups).toHaveLength(2);
       const reveal = meshGroups.map((d) => d.entries.find((e) => e.binding === 2)?.resource.buffer);
       expect(reveal[0]).toBeDefined();
@@ -824,6 +827,28 @@ describe('kit textures (#846 FR5)', () => {
 
   it('samples the albedo where the vertex asks and keeps the flat colour elsewhere', () => {
     expect(sceneryMeshWgsl).toContain('@group(1) @binding(3) var albedoTex: texture_2d<f32>;');
-    expect(sceneryMeshWgsl).toContain('mix(vec3<f32>(1.0), texel, clamp(in.uv.z, 0.0, 1.0))');
+    expect(sceneryMeshWgsl).toContain('select(vec3<f32>(1.0), texel, textured)');
+  });
+});
+
+describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
+  it('draws the season it was made with and switches it live', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 2 });
+    const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    // The pass rewrites one (season, 0, 0, 0) array in place.
+    const first = writes.find((c) => Array.from(c[2] as Float32Array).join() === '2,0,0,0')![2];
+    const count = () => writes.filter((c) => c[2] === first).length;
+    expect(count()).toBe(1);
+    p.setSeason(3);
+    p.setSeason(3);
+    expect(count()).toBe(2);
+    expect(Array.from(first as Float32Array)).toEqual([3, 0, 0, 0]);
+  });
+
+  it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {
+    expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen)');
+    expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * sunLit)');
+    expect(sceneryMeshWgsl).toContain('rimLight(abs(nDotV))');
   });
 });

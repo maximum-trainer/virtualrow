@@ -373,6 +373,12 @@
       "resourceType": 4
     },
     {
+      "group": 0,
+      "binding": 5,
+      "name": "season",
+      "resourceType": 0
+    },
+    {
       "group": 1,
       "binding": 0,
       "name": "centres",
@@ -430,6 +436,12 @@
       "group": 0,
       "binding": 0,
       "name": "frame",
+      "resourceType": 0
+    },
+    {
+      "group": 0,
+      "binding": 2,
+      "name": "vegetation",
       "resourceType": 0
     },
     {
