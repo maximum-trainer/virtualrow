@@ -1,0 +1,47 @@
+{
+ "licence": "CC0 1.0",
+ "origin": "Procedural, authored for virtualrow (#916).",
+ "families": [
+  {
+   "family": "deciduous",
+   "size": 256,
+   "ktx2": "deciduous.ktx2",
+   "png": "deciduous.png",
+   "ktx2_bytes": 74890,
+   "png_bytes": 56054,
+   "generator": "scripts/build_bark_textures.py",
+   "seed": 1421
+  },
+  {
+   "family": "coniferous",
+   "size": 256,
+   "ktx2": "coniferous.ktx2",
+   "png": "coniferous.png",
+   "ktx2_bytes": 76717,
+   "png_bytes": 65506,
+   "generator": "scripts/build_bark_textures.py",
+   "seed": 1698
+  },
+  {
+   "family": "birch",
+   "size": 256,
+   "ktx2": "birch.ktx2",
+   "png": "birch.png",
+   "ktx2_bytes": 74436,
+   "png_bytes": 67317,
+   "generator": "scripts/build_bark_textures.py",
+   "seed": 1103
+  },
+  {
+   "family": "palm",
+   "size": 256,
+   "ktx2": "palm.ktx2",
+   "png": "palm.png",
+   "ktx2_bytes": 68332,
+   "png_bytes": 53583,
+   "generator": "scripts/build_bark_textures.py",
+   "seed": 1546
+  }
+ ],
+ "total_ktx2_bytes": 294375
+}
