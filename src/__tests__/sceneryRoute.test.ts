@@ -591,3 +591,19 @@ describe('woodland kit trees grounded on terrain (#886 FR3)', () => {
     }
   });
 });
+
+describe('toEngineRoute shoreline biomes (#725 FR10)', () => {
+  it('hands the bank the measured shoreline biome along each side, and none without it', () => {
+    const base = makeRoute();
+    const enrichment = {
+      waterWidthMeters: 40, segmentProfiles: [], elevations: [], buildings: null, crossings: null, waterBodyType: 'river',
+      shoreBiomes: { stepMeters: 25, left: 'ssgg', right: 'rrkk' },
+    } as unknown as Parameters<typeof toEngineRoute>[1];
+    const route = toEngineRoute(base, enrichment);
+    expect(route?.shoreForProgress?.(0.1, 'left')).toBe('sand');
+    expect(route?.shoreForProgress?.(0.9, 'left')).toBe('grass');
+    expect(route?.shoreForProgress?.(0.1, 'right')).toBe('reed');
+    expect(route?.shoreForProgress?.(0.9, 'right')).toBe('rock');
+    expect(toEngineRoute(base)?.shoreForProgress).toBeUndefined();
+  });
+});

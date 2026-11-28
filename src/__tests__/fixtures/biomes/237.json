@@ -1,0 +1,14 @@
+{
+ "courseId": 237,
+ "name": "Tiber Upstream - Head of the Lake",
+ "kind": "reed",
+ "sources": [
+  "osm/237.json",
+  "osm/land/237.json"
+ ],
+ "expected": {
+  "stepMeters": 25,
+  "left": "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggrrggrrrggrrrrggggggggggggggggggggggggggggggggggggggggggggggggggggggrgrrrrrgggggggggggg",
+  "right": "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggrrrrrrrrrrrrrggggrrrrrrrggggrrrrgrgggggrggrggggggggggggggggggggggggggggggggggggggggggg"
+ }
+}

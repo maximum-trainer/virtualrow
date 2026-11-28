@@ -47,6 +47,7 @@ import { createBuildingsPass } from '../passes/buildings';
 import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
 import { loadKitAlbedo } from './kitTextureLoader';
 import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
+import type { ShoreBiome } from '../../scenery/biomeMap';
 import { createCloudsPass } from '../passes/clouds';
 import { boatTintFromAthlete } from './boatPaint';
 import { createRainOverlayPass } from '../passes/rainOverlay';
@@ -334,6 +335,8 @@ export interface SceneryRoute {
    * pass shades its ground cover from it. Omitted → the fallback look.
    */
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
+  /** #725 FR10 — each bank's shoreline biome along the route; grass when omitted. */
+  shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
   /**
    * #745 FR1 — the route's land relief (scene units above the flat bank) at a
    * progress, from its elevation profile. Omitted → flat.
@@ -1284,6 +1287,9 @@ export const createRideScene = async (
       : {}),
     ...(isSceneryRoute(opts.route) && opts.route.profileForProgress
       ? { profileForProgress: opts.route.profileForProgress }
+      : {}),
+    ...(isSceneryRoute(opts.route) && opts.route.shoreForProgress
+      ? { shoreForProgress: opts.route.shoreForProgress }
       : {}),
   });
   // #493 Phase 3b — if the enrichment carried lake polygons AND the kill

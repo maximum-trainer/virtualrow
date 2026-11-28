@@ -106,6 +106,8 @@ import {
 import { resolveRegion } from '../../components/rower3d/sceneryRegion';
 import type { SceneryProfile } from '../services/routeEnrichmentService';
 import { buildTerrainProfile, getTerrainReliefForProgress } from '../services/routeEnrichmentService';
+import type { ShoreBiome } from '../scenery/biomeMap';
+import { shoreBiomeAt } from '../utils/shoreBiomes';
 import {
   waterDetectionSummaryOf,
   type WaterDetectionSummary,
@@ -225,6 +227,8 @@ export interface EngineRoute {
   dominantProfile?: SceneryProfile;
   /** #725 FR5 — each bank's scenery profile along the route, for the bank's ground cover. */
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
+  /** #725 FR10 — each bank's shoreline biome along the route, for the water-edge band. */
+  shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
   /** #745 FR1 — land relief (scene units) along the route, from the enrichment's elevations. */
   reliefForProgress?: (progress: number) => number;
   /**
@@ -699,6 +703,15 @@ export const toEngineRoute = (
     dominantProfile,
     profileForProgress: (progress: number, side: 'left' | 'right'): SceneryProfile =>
       getSegmentSceneryProfile(layoutEnrichment, progress, routeTrack, side),
+    // #725 FR10 — the measured shoreline biomes, over the strip's own length.
+    ...(layoutEnrichment?.shoreBiomes && layoutEnrichment.shoreBiomes.left.length > 0
+      ? {
+          shoreForProgress: ((strip) => (progress: number, side: 'left' | 'right'): ShoreBiome =>
+            shoreBiomeAt(strip, side, Math.max(0, Math.min(1, progress)) * strip.left.length * strip.stepMeters))(
+            layoutEnrichment.shoreBiomes,
+          ),
+        }
+      : {}),
     ...(routeTerrain.relief.length > 0
       ? { reliefForProgress: (progress: number): number => getTerrainReliefForProgress(routeTerrain, progress) }
       : {}),
