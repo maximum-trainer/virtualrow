@@ -88,6 +88,8 @@ export interface SceneryPassOptions {
   foliageAtlasView?: GPUTextureView;
   /** Shared sampler for the foliage atlas. */
   foliageSampler?: GPUSampler;
+  /** #847 FR4 — the season index (`seasonIndex`), summer when absent. */
+  season?: number;
 }
 
 export interface SceneryPass extends Pass {
@@ -95,6 +97,8 @@ export interface SceneryPass extends Pass {
   readonly culler: SceneryCuller;
   readonly signature: ScenerySignature;
   readonly telemetry: SceneryTelemetry;
+  /** #847 FR4 — switch the season the sprite crowns are drawn in. */
+  setSeason(season: number): void;
 }
 
 export const DEFAULT_MAX_DISTANCE = 320;
@@ -159,6 +163,14 @@ export const createSceneryPass = async (opts: SceneryPassOptions): Promise<Scene
     return { pool, cull, bindGroup };
   });
 
+  // #847 FR4 — (season, 0, 0, 0).
+  const seasonUniform = new Float32Array([opts.season ?? 1, 0, 0, 0]);
+  const seasonBuffer = device.createBuffer({
+    label: 'scenery-season',
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(seasonBuffer, 0, seasonUniform as BufferSource);
   const frameBindGroup = device.createBindGroup({
     label: 'scenery-frame',
     layout: signature.frameLayout,
@@ -168,6 +180,7 @@ export const createSceneryPass = async (opts: SceneryPassOptions): Promise<Scene
       { binding: 2, resource: foliageAtlasView },
       { binding: 3, resource: foliageSampler },
       { binding: 4, resource: { buffer: lightingUniforms } },
+      { binding: 5, resource: { buffer: seasonBuffer } },
     ],
   });
 
@@ -191,6 +204,11 @@ export const createSceneryPass = async (opts: SceneryPassOptions): Promise<Scene
   let disposed = false;
 
   return {
+    setSeason(next: number) {
+      if (seasonUniform[0] === next) return;
+      seasonUniform[0] = next;
+      device.queue.writeBuffer(seasonBuffer, 0, seasonUniform as BufferSource);
+    },
     name: 'scenery',
     pools,
     culler,
@@ -301,6 +319,7 @@ export const createSceneryPass = async (opts: SceneryPassOptions): Promise<Scene
       if (disposed) return;
       disposed = true;
       drawnRead?.destroy();
+      seasonBuffer.destroy();
       if (!opts.lightingUniforms) lightingUniforms.destroy();
       for (const r of resources) {
         r.cull.dispose();

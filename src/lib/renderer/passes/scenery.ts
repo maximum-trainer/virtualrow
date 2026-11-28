@@ -14,6 +14,7 @@ import sceneryWgsl from './scenery.wgsl?raw';
 import { AERIAL_FOG_WGSL, lightingBindingWgsl, SKY_COLOUR_WGSL } from '../engine/shaderSnippets';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
+import { VEGETATION_WGSL } from '../../scenery/vegetationPalette';
 
 export interface ScenerySignature {
   module: GPUShaderModule;
@@ -32,7 +33,7 @@ export const createScenerySignature = async (
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
   const module = device.createShaderModule({
     label: 'scenery',
-    code: lightingBindingWgsl(4) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + sceneryWgsl,
+    code: lightingBindingWgsl(4) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + VEGETATION_WGSL + sceneryWgsl,
   });
   const frameLayout = device.createBindGroupLayout({
     label: 'scenery-frame',
@@ -45,6 +46,8 @@ export const createScenerySignature = async (
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
       // #725 FR6 — the conditions block, for the fog's horizon colour.
       { binding: 4, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+      // #847 FR4 — the season, shared with the kit trees.
+      { binding: 5, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
     ],
   });
   const poolLayout = device.createBindGroupLayout({
