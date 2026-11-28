@@ -1,5 +1,6 @@
 // #734 VP-16 FR1/FR2/FR5 — the river strip and the lake polygons shade
 // from one snippet, and the sky they reflect is the sky pass's own.
+import { WATER_EFFECTS_WGSL } from '../../plan/waterEffects';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,8 +22,12 @@ const read = (f: string) => readFileSync(join(passesDir, f), 'utf8');
 describe('shared water surface (#734)', () => {
   it.each(['water.ts', 'waterPolygon.ts'])('%s builds its shader from the shared sky and water snippets (FR5)', (f) => {
     expect(read(f)).toContain(
-      'SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + waterWgsl',
+      'SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL',
     );
+  });
+
+  it('water.ts adds the wake and shore-foam snippet (#894)', () => {
+    expect(read('water.ts')).toContain('WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + waterWgsl');
   });
 
   it('the sky pass draws its gradient from the same snippet the water reflects (FR2)', () => {
@@ -33,9 +38,9 @@ describe('shared water surface (#734)', () => {
   });
 
   it('composes into WGSL that parses', () => {
-    const water = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + read('water.wgsl');
+    const water = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + WATER_SURFACE_WGSL + WATER_EFFECTS_WGSL + read('water.wgsl');
     expect(() => new WgslReflect(water)).not.toThrow();
-    for (const fn of ['fn waterSlope(', 'fn skyColourToward(', 'fn fs_main(']) expect(water).toContain(fn);
+    for (const fn of ['fn waterSlope(', 'fn skyColourToward(', 'fn wakeHeight(', 'fn shoreFoam(', 'fn fs_main(']) expect(water).toContain(fn);
     expect(() => new WgslReflect(SKY_COLOUR_WGSL + read('sky.wgsl'))).not.toThrow();
   });
 

@@ -17,6 +17,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import { WAKE_TRAIL_SPACING_M, createWakeTrail, pushWakeSample } from '../plan/waterEffects';
 import { sceneryFolderFor } from './sceneryFolder';
 import { frozenClock, frozenProgress, frozenStrokeCycle, frozenVelocity, readSceneFreeze } from './sceneFreeze';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
@@ -49,7 +50,7 @@ import { createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarSplash } from './oarSplashParticles';
 import { createSkyPass } from '../passes/sky';
-import { createWaterPass } from '../passes/water';
+import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx } from '../passes/water';
 import { createWaterPolygonPass } from '../passes/waterPolygon';
 import { simplifyPolygons } from '../plan/polygonSimplify';
 import { bridgeParallelLegs, islandLand } from '../plan/parallelLegs';
@@ -635,6 +636,12 @@ export const createRideScene = async (
 
   const frameUniforms = createFrameUniformBuffer(device);
   const lightingUniforms = createLightingUniformBuffer(device);
+  // #894 — the water's wake trail and the tier's water effects, each frame.
+  const waterFxUniforms = createWaterFxBuffer(device);
+  const waterFxScratch = new Float32Array(WATER_FX_FLOATS);
+  const waterWakeTrail = createWakeTrail();
+  let waterWakeLastX = Number.NaN;
+  let waterWakeLastZ = Number.NaN;
   const uniformScratch = new Float32Array(FRAME_UNIFORMS_FLOATS);
 
   // #559 P4: shadow atlas + per-tier cascade config. Default tier is medium
@@ -1298,6 +1305,7 @@ export const createRideScene = async (
         format,
         frameUniforms,
         lightingUniforms,
+        fxUniforms: waterFxUniforms,
         shadow: shadowResources,
         curve: waterCurve,
         edgesForProgress: stripEdgesForProgress,
@@ -2051,6 +2059,21 @@ export const createRideScene = async (
       wakeDt,
     );
     lastWakeTime = frame.time;
+    // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
+    if (tierCaps.drawWaterWake) {
+      const bx = boatPlacement.world[0];
+      const bz = boatPlacement.world[2];
+      if (wakeMoving && !(Math.hypot(bx - waterWakeLastX, bz - waterWakeLastZ) < WAKE_TRAIL_SPACING_M)) {
+        pushWakeSample(waterWakeTrail, bx, bz, frame.time);
+        waterWakeLastX = bx;
+        waterWakeLastZ = bz;
+      }
+    }
+    device.queue.writeBuffer(
+      waterFxUniforms,
+      0,
+      packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, frame.time) as BufferSource,
+    );
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by
