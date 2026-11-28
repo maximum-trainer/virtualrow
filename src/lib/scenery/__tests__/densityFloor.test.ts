@@ -48,3 +48,21 @@ describe('DENSITY_FLOOR (#725 FR8)', () => {
     for (const b of SHORE_BIOMES) expect(SHORE_FILL_IDS[b].length).toBeGreaterThan(0);
   });
 });
+
+describe('placeAtProgress (#725 FR8)', () => {
+  it('places one tree by the station rules, and keeps it past minOffset', async () => {
+    const { placeAtProgress } = await import('../sceneryPlacement');
+    const { RouteCurve } = await import('../../renderer/math/curve');
+    const { vec3 } = await import('../../renderer/math/vec3');
+    const { FILL_TREE_MIN_OFFSET_M } = await import('../densityFloor');
+    const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -1000)], false);
+    const resolvedByProfile = new Map([['fallback', { trees: ['e04-english-oak'], bankEdge: [], scatter: [] }]]) as never;
+    for (let seed = 1; seed < 30; seed += 1) {
+      const p = placeAtProgress({ curve, resolvedByProfile, side: 'left', cat: 'trees', t: 0.5, seed, minOffset: FILL_TREE_MIN_OFFSET_M })!;
+      expect(p.id).toBe('e04-english-oak');
+      expect(p.category).toBe('trees');
+      expect(Math.abs(p.position[0])).toBeGreaterThanOrEqual(FILL_TREE_MIN_OFFSET_M - 1e-6);
+    }
+    expect(placeAtProgress({ curve, resolvedByProfile, side: 'left', cat: 'scatter', t: 0.5, seed: 1 })).toBeNull();
+  });
+});
