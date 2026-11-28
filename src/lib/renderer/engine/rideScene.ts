@@ -44,6 +44,7 @@ import {
 import { createBankPass } from '../passes/bank';
 import { createBoatPass } from '../passes/boat';
 import { createBuildingsPass } from '../passes/buildings';
+import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
 import { createCloudsPass } from '../passes/clouds';
 import { boatTintFromAthlete } from './boatPaint';
 import { createRainOverlayPass } from '../passes/rainOverlay';
@@ -1329,6 +1330,7 @@ export const createRideScene = async (
     shadow: shadowResources,
     pool: buildingsPool,
     telemetry: telemetry.buildings,
+    grime: tierCaps.drawBuildingGrime,
   });
   const cloudsPassPending = tierCaps.drawClouds
     ? createCloudsPass({ device, format, frameUniforms, lightingUniforms })
@@ -1514,6 +1516,8 @@ export const createRideScene = async (
     packFrameLighting(l, lightingScratch);
     device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
     postFx.setExposureBias(l.exposureBias);
+    // #846 FR9 — windows light up toward evening.
+    buildingsPass.setWindowGlow(windowGlowForHour(l.name === 'default' ? CONDITIONS_HOUR.midday : CONDITIONS_HOUR[l.name]));
     const t = telemetry.conditions;
     t.name = l.name;
     t.sunElevationDeg = l.sunElevationDeg;

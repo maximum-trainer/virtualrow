@@ -147,6 +147,12 @@
       "binding": 3,
       "name": "atlasSampler",
       "resourceType": 4
+    },
+    {
+      "group": 2,
+      "binding": 4,
+      "name": "buildingParams",
+      "resourceType": 0
     }
   ],
   "buildingsDepth.wgsl": [

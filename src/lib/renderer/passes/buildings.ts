@@ -20,6 +20,8 @@ import {
 import type { ShadowResources } from './bank';
 import type { BuildingPool } from '../plan/buildings';
 import { BUILDING_ATLAS_SIZE, paintBuildingAtlas } from '../../scenery/buildingAtlas';
+import { BUILDING_PALETTE_WGSL } from '../../scenery/buildingPalette';
+import { BUILDING_PARAMS_FLOATS, BUILDING_SURFACE_WGSL, packBuildingParams } from '../../scenery/buildingSurface';
 import buildingsWgsl from './buildings.wgsl?raw';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
@@ -44,16 +46,20 @@ export interface BuildingsPassOptions {
    * same mutable bag the other passes use.
    */
   telemetry: { drawn: number; pool: number; triangles: number };
+  /** #846 FR6 — draw the grime layer (tier `medium`+). */
+  grime?: boolean;
 }
 
 export interface BuildingsPass extends Pass {
   readonly pool: BuildingPool | null;
+  /** #846 FR9 — how lit the windows are (0 by day, 1 at the evening peak). */
+  setWindowGlow(glow: number): void;
 }
 
 export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<BuildingsPass> => {
-  const { device, format, frameUniforms, lightingUniforms, shadow, pool, telemetry } = opts;
+  const { device, format, frameUniforms, lightingUniforms, shadow, pool, telemetry, grime = false } = opts;
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + buildingsWgsl;
+  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + BUILDING_PALETTE_WGSL + BUILDING_SURFACE_WGSL + buildingsWgsl;
   const module = device.createShaderModule({ label: 'buildings', code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
@@ -110,6 +116,15 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
     addressModeV: 'repeat',
   });
 
+  // #846 FR6/FR9 — (window glow, grime switch); the glow follows the hour.
+  const params = packBuildingParams(0, grime);
+  const paramsBuffer = device.createBuffer({
+    label: 'buildings-params',
+    size: BUILDING_PARAMS_FLOATS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(paramsBuffer, 0, params as BufferSource);
+
   const poolBindGroup = pool
     ? device.createBindGroup({
         label: 'buildings-pool',
@@ -119,6 +134,7 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
           { binding: 1, resource: { buffer: pool.sizesBuffer } },
           { binding: 2, resource: atlasTexture.createView() },
           { binding: 3, resource: atlasSampler },
+          { binding: 4, resource: { buffer: paramsBuffer } },
         ],
       })
     : null;
@@ -127,6 +143,13 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
   return {
     name: 'buildings',
     pool,
+    setWindowGlow(glow: number) {
+      if (disposed) return;
+      const next = Math.max(0, Math.min(1, glow));
+      if (next === params[0]) return;
+      packBuildingParams(next, grime, params);
+      device.queue.writeBuffer(paramsBuffer, 0, params as BufferSource);
+    },
     encode(ctx: FrameContext) {
       if (disposed) return;
       if (!pool || !poolBindGroup || pool.instanceCount === 0) return;
@@ -153,6 +176,7 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
       if (disposed) return;
       disposed = true;
       atlasTexture.destroy();
+      paramsBuffer.destroy();
     },
   };
 };

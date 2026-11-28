@@ -24,6 +24,14 @@ struct Frame {
 @group(2) @binding(1) var<storage, read> sizes: array<vec2<f32>>;
 @group(2) @binding(2) var atlasTex: texture_2d<f32>;
 @group(2) @binding(3) var atlasSampler: sampler;
+// #846 FR6/FR9 — the window glow for the hour and the tier's grime switch
+// (`packBuildingParams` in `scenery/buildingSurface.ts`).
+struct BuildingParams {
+  glow: f32,
+  grime: f32,
+  _pad: vec2<f32>,
+};
+@group(2) @binding(4) var<uniform> buildingParams: BuildingParams;
 
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
@@ -37,6 +45,8 @@ struct VSOut {
   // [0, 1); fragment jitters wall + roof hue + lightness so a row of
   // residential buildings doesn't collapse into one repeated colour.
   @location(6) @interpolate(flat) tintSeed: f32,
+  // #846 FR6 — wall height, for the stain under the eaves.
+  @location(7) @interpolate(flat) wallHeight: f32,
 };
 
 // 48 vertices total: 36 box (6 faces × 2 tris × 3 verts) + 12 pyramid roof
@@ -163,30 +173,13 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   // two low bytes of `ii`, enough variety for a ~1k-instance pool.
   let seed = (f32((ii * 2654435769u) & 0xffffu) / 65536.0);
   out.tintSeed = seed;
+  out.wallHeight = height;
   return out;
 }
 
-// Palette: (base, wall, roof) per profile. Luminance-sorted so the
-// higher-contrast colour (roof) sits last; mirrors the Biketerra
-// luminance ordering (#566 D3-a).
-const PALETTE_BASE = array<vec3<f32>, 4>(
-  vec3<f32>(0.74, 0.68, 0.60), // residential sandstone
-  vec3<f32>(0.65, 0.68, 0.72), // commercial pale concrete
-  vec3<f32>(0.55, 0.52, 0.50), // industrial grey
-  vec3<f32>(0.70, 0.70, 0.70), // fallback neutral
-);
-const PALETTE_WALL = array<vec3<f32>, 4>(
-  vec3<f32>(0.84, 0.76, 0.68),
-  vec3<f32>(0.80, 0.82, 0.84),
-  vec3<f32>(0.62, 0.60, 0.58),
-  vec3<f32>(0.78, 0.78, 0.78),
-);
-const PALETTE_ROOF = array<vec3<f32>, 4>(
-  vec3<f32>(0.42, 0.30, 0.24), // residential tile
-  vec3<f32>(0.32, 0.34, 0.38), // commercial dark grey
-  vec3<f32>(0.22, 0.22, 0.22), // industrial asphalt
-  vec3<f32>(0.45, 0.45, 0.45), // fallback mid grey
-);
+// Palette (#846 FR3): twelve (base, wall, roof, accent) slots, three
+// variants per profile, prepended from `BUILDING_PALETTE_WGSL` in
+// `scenery/buildingPalette.ts`. Slot = profile * 3 + variant.
 
 // #567 follow-up: per-palette window stripe profile. MUST stay in lockstep
 // with `src/lib/scenery/buildingWindowProfile.ts` — a drift there means
@@ -212,18 +205,13 @@ const WINDOW_BAND = array<vec2<f32>, 4>(
   vec2<f32>(6.0, 9.0),    // 2 ind: clerestory band
   vec2<f32>(1e9, -1e9),   // 3 fallback: band empty → always wall
 );
-// Glass + frame colour, applied before the atlas texel so a window pixel
-// doesn't inherit the brick stamp. Glass is cool and dark (reads as a
-// mirror on an overcast river); frame is a warm cream.
-const GLASS_COLOUR: vec3<f32> = vec3<f32>(0.14, 0.17, 0.22);
-const FRAME_COLOUR: vec3<f32> = vec3<f32>(0.86, 0.84, 0.78);
-
 @fragment
 fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
-  let idx = min(in.paletteIndex, 3u);
-  let base = PALETTE_BASE[idx];
-  let wall = PALETTE_WALL[idx];
-  let roof = PALETTE_ROOF[idx];
+  let slot = min(in.paletteIndex, PALETTE_SLOTS - 1u);
+  let idx = slot / PALETTE_VARIANTS;
+  let base = PALETTE_BASE[slot];
+  let wall = PALETTE_WALL[slot];
+  let roof = PALETTE_ROOF[slot];
 
   // Pick the palette tint by surface: roof slopes land on `roof`, the base
   // course (lower 0.5 m of the walls) on `base`, everything else on `wall`.
@@ -252,6 +240,17 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // on the RIGHT). The texture is neutral grey so `tint * texel` reads as a
   // palette-tinted brick/tile rather than a wholly new colour.
   var shaded = surface * textureSample(atlasTex, atlasSampler, in.uv).rgb * 1.1;
+  // #846 FR6 — at tier medium+ a low-frequency grime layer darkens the
+  // splash zone near the ground and the run-off under the eaves.
+  if (buildingParams.grime > 0.5 && in.isRoof == 0u) {
+    shaded = shaded * grimeFactor(in.worldPos.y, in.wallHeight, grimeNoise(in.worldPos));
+  }
+  let n = normalize(in.normal);
+  let toFrag = in.worldPos - frame.camPos;
+  let viewDir = normalize(toFrag);
+  // Glass is lit by what it reflects, not by the wall's diffuse term.
+  var glass = false;
+  var glow = vec3<f32>(0.0);
 
   // #567 follow-up: wall faces (not roof, not the base course) get a
   // per-profile window grid overlay. The classifier mirrors
@@ -274,22 +273,31 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
       let inPane = absU < halfPaneU && absV < halfPaneV;
       let inFrame = (absU <= halfPaneU + pane.z) && (absV <= halfPaneV + pane.z);
       if (inPane) {
-        shaded = GLASS_COLOUR;
+        // #846 FR4 — the pane reflects the sky (and the sun's highlight)
+        // over a dark interior; after dark some rooms are lit (FR9).
+        let r = reflect(viewDir, n);
+        shaded = glazingColour(skyColourToward(r), -dot(viewDir, n), dot(r, normalize(frame.sunDir)), lighting.sun.rgb);
+        glass = true;
+        let cell = vec3<f32>(round(perim / spacing.x), round(vRel / spacing.y), in.tintSeed * 97.0);
+        let lit = step(1.0 - WINDOW_LIT_SHARE, buildingHash(cell));
+        glow = WINDOW_LIGHT * buildingParams.glow * lit;
       } else if (inFrame) {
-        shaded = FRAME_COLOUR;
+        // #846 FR3 — trim in the palette's accent colour.
+        shaded = PALETTE_ACCENT[slot];
       }
     }
   }
 
   // Half-lambert against the global sun direction, scaled by the shadow map,
   // with a soft hemisphere ambient so a face in shadow still carries hue.
-  let n = normalize(in.normal);
   let ndotl = max(dot(n, normalize(frame.sunDir)), 0.0);
   let lit = sampleShadow(in.worldPos, in.viewZ);
-  let diffuse = shaded * (0.28 + 0.72 * ndotl * lit);
+  var diffuse = shaded * (0.28 + 0.72 * ndotl * lit);
+  if (glass) {
+    diffuse = shaded + glow;
+  }
   // #765 FR6 — past the ground's haze start a building fades into the sky
   // behind it over the same range as the ground and the kit models.
-  let toFrag = in.worldPos - frame.camPos;
   let hazed = mix(skyColourToward(normalize(toFrag)), applyFog(diffuse, toFrag), horizonAlpha(length(toFrag.xz)));
   return vec4<f32>(hazed, 1.0);
 }

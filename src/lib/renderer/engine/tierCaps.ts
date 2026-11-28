@@ -17,6 +17,8 @@ export interface BuildingTierCaps {
   drawBuildings: boolean;
   drawClouds: boolean;
   castBuildingShadows: boolean;
+  /** #846 FR6, D5-a — the low-frequency grime layer on building walls (medium+). */
+  drawBuildingGrime: boolean;
   /** #570 D9: `basic` draws an empty cockpit (hull only, no crew). */
   drawCrew: boolean;
   /** #570 D7-c: crew only casts a shadow on medium+. */
@@ -133,6 +135,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawBuildings: false,
     drawClouds: false,
     castBuildingShadows: false,
+    drawBuildingGrime: false,
     drawCrew: false,
     castCharacterShadows: false,
     castFloraShadows: false,
@@ -166,6 +169,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawBuildings: true,
     drawClouds: false,
     castBuildingShadows: false,
+    drawBuildingGrime: false,
     drawCrew: true,
     castCharacterShadows: false,
     castFloraShadows: false,
@@ -199,6 +203,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawBuildings: true,
     drawClouds: true,
     castBuildingShadows: true,
+    drawBuildingGrime: true,
     drawCrew: true,
     castCharacterShadows: true,
     castFloraShadows: true,
@@ -232,6 +237,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawBuildings: true,
     drawClouds: true,
     castBuildingShadows: true,
+    drawBuildingGrime: true,
     drawCrew: true,
     castCharacterShadows: true,
     castFloraShadows: true,
@@ -265,6 +271,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawBuildings: true,
     drawClouds: true,
     castBuildingShadows: true,
+    drawBuildingGrime: true,
     drawCrew: true,
     castCharacterShadows: true,
     castFloraShadows: true,
