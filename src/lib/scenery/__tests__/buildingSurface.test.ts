@@ -10,31 +10,17 @@ import {
   windowGlowForHour,
 } from '../buildingSurface';
 import { BUILDING_PALETTE } from '../buildingPalette';
-import { BUILDING_ATLAS_SIZE, paintBuildingAtlas } from '../buildingAtlas';
+import { BUILDING_DETAIL_GAIN, BUILDING_DETAIL_MEAN } from '../buildingMaterials';
 import { conditionsToFrameLighting } from '../../renderer/plan/conditionsLighting';
 import { conditionsForHour, CONDITIONS } from '../../../components/rower3d/conditions';
 
 const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const unit = (v: readonly number[]) => {
   const l = Math.hypot(...v);
   return v.map((x) => x / l);
 };
 const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-/** Mean linear colour of the atlas's wall half, as the shader samples it (rgba8unorm-srgb). */
-const atlasWallMean = (): number[] => {
-  const px = paintBuildingAtlas();
-  const sum = [0, 0, 0];
-  let n = 0;
-  for (let y = 0; y < BUILDING_ATLAS_SIZE; y += 1)
-    for (let x = 0; x < BUILDING_ATLAS_SIZE / 2; x += 1) {
-      const i = (y * BUILDING_ATLAS_SIZE + x) * 4;
-      for (let c = 0; c < 3; c += 1) sum[c] += srgbToLinear(px[i + c] / 255);
-      n += 1;
-    }
-  return sum.map((s) => s / n);
-};
 
 describe('glazingColour (#846 FR4)', () => {
   it('reads a pane on a south wall at midday at least 20% brighter than the wall beside it (AC)', () => {
@@ -52,10 +38,11 @@ describe('glazingColour (#846 FR4)', () => {
     const sky = horizon.map((c, i) => c + (zenith[i] - c) * s) as [number, number, number];
     const pane = glazingColour(sky, -dot(view, normal), dot(reflected, sun));
 
-    const atlas = atlasWallMean();
+    // The wall's mean: palette × detail (mean 0.5 by construction) × gain.
+    const detail = BUILDING_DETAIL_MEAN * BUILDING_DETAIL_GAIN;
     const ndotl = Math.max(dot(normal, sun), 0);
     for (const e of BUILDING_PALETTE.slice(0, 9)) {
-      const wall = e.wall.map((c, i) => c * atlas[i] * 1.1 * (0.28 + 0.72 * ndotl));
+      const wall = e.wall.map((c) => c * detail * (0.28 + 0.72 * ndotl));
       expect(lum(pane)).toBeGreaterThanOrEqual(lum(wall) * 1.2);
     }
   });
@@ -126,11 +113,11 @@ describe('windowGlowForHour (#846 FR9, AC-R3)', () => {
 });
 
 describe('packBuildingParams (#846 FR6, FR9)', () => {
-  it('packs the glow (clamped) and the grime switch', () => {
+  it('packs the glow (clamped), the grime switch and the normal-map switch', () => {
     const out = packBuildingParams(1.4, true);
     expect(out).toHaveLength(BUILDING_PARAMS_FLOATS);
     expect(Array.from(out)).toEqual([1, 1, 0, 0]);
-    expect(Array.from(packBuildingParams(0.25, false))).toEqual([0.25, 0, 0, 0]);
+    expect(Array.from(packBuildingParams(0.25, false, true))).toEqual([0.25, 0, 1, 0]);
   });
 
   it('declares the shader twins', () => {

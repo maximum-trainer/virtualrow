@@ -1331,6 +1331,10 @@ export const createRideScene = async (
     pool: buildingsPool,
     telemetry: telemetry.buildings,
     grime: tierCaps.drawBuildingGrime,
+    normals: tierCaps.drawBuildingNormals,
+    onMaterials: (kind) => {
+      telemetry.buildings.materials = kind;
+    },
   });
   const cloudsPassPending = tierCaps.drawClouds
     ? createCloudsPass({ device, format, frameUniforms, lightingUniforms })

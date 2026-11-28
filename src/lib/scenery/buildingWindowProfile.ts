@@ -75,8 +75,9 @@ export interface WindowProfile {
  * shed. Pitch 3.0 m horizontal × 10 m vertical (so only one row fires
  * within the band). Panes 2.0 × 1.0 m — the clerestory look.
  *
- * **Fallback** — no overlay; the P1 brick-atlas pattern alone carries the
- * wall. `minHeight > maxHeight` short-circuits the classifier.
+ * **Fallback** — plain sash windows, a little sparser than residential
+ * (#846: the photographic wall materials carry no window course of their
+ * own, so a blank fallback wall would read as a windowless block).
  */
 export const WINDOW_PROFILES: readonly WindowProfile[] = [
   // 0 residential
@@ -112,16 +113,18 @@ export const WINDOW_PROFILES: readonly WindowProfile[] = [
     minHeight: 6.0,
     maxHeight: 9.0,
   },
-  // 3 fallback — windows disabled (minHeight > maxHeight)
+  // 3 fallback — plain sash windows (#846: the photographic wall
+  // materials carry no stamped window course, so a building of unknown use
+  // gets a modest grid rather than a blank wall)
   {
-    spacingU: 1.0,
-    spacingV: 1.0,
-    baseOffsetV: 0,
-    paneU: 0,
-    paneV: 0,
-    frameThickness: 0,
-    minHeight: Infinity,
-    maxHeight: -Infinity,
+    spacingU: 2.2,
+    spacingV: 3.0,
+    baseOffsetV: 1.5,
+    paneU: 1.1,
+    paneV: 1.5,
+    frameThickness: 0.12,
+    minHeight: 1.0,
+    maxHeight: 40.0,
   },
 ];
 

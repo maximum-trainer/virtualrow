@@ -22,14 +22,18 @@ struct Frame {
 
 @group(2) @binding(0) var<storage, read> centres: array<vec4<f32>>;
 @group(2) @binding(1) var<storage, read> sizes: array<vec2<f32>>;
-@group(2) @binding(2) var atlasTex: texture_2d<f32>;
-@group(2) @binding(3) var atlasSampler: sampler;
+// #846 FR1/FR2 — one slice per profile: albedo detail (roughness in alpha)
+// and a tangent-space normal map, laid out by `scenery/buildingMaterials.ts`.
+@group(2) @binding(2) var albedoTex: texture_2d_array<f32>;
+@group(2) @binding(3) var materialSampler: sampler;
+@group(2) @binding(5) var normalTex: texture_2d_array<f32>;
 // #846 FR6/FR9 — the window glow for the hour and the tier's grime switch
 // (`packBuildingParams` in `scenery/buildingSurface.ts`).
 struct BuildingParams {
   glow: f32,
   grime: f32,
-  _pad: vec2<f32>,
+  normals: f32,
+  _pad: f32,
 };
 @group(2) @binding(4) var<uniform> buildingParams: BuildingParams;
 
@@ -39,6 +43,7 @@ struct VSOut {
   @location(1) normal: vec3<f32>,
   @location(2) viewZ: f32,
   @location(3) @interpolate(flat) paletteIndex: u32,
+  // #846 FR1 — the surface's own tile UV, unwrapped (metres / tile size).
   @location(4) uv: vec2<f32>,
   @location(5) @interpolate(flat) isRoof: u32,
   // #591-fu P1 (buildings colour variety): per-instance tint seed in
@@ -138,34 +143,25 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let packed = bitcast<u32>(instance.w);
   out.paletteIndex = packed;
 
-  // Atlas UV: walls land on the LEFT half (u in [0, 0.5]) and the roof
-  // slopes on the RIGHT (u in [0.5, 1.0]). The upload-time atlas constants
-  // in `buildingAtlas.ts` have to match these offsets. We tile the UV so
-  // bricks are 2 m tall and roof tiles ~1 m wide at ride-view scale.
-  const WALL_U_OFFSET: f32 = 0.0;
-  const ROOF_U_OFFSET: f32 = 0.5;
-  const HALF: f32 = 0.5;
+  // #846 FR1 — tile UV, unwrapped: walls run U round the perimeter (z on
+  // the X-facing walls, x on the Z-facing) and V down from the eaves; the
+  // roof projects world (x, z). The fragment picks the tile in the atlas.
   var uv: vec2<f32>;
   var isRoof: u32 = 0u;
   if (faceIndex >= 6u) {
-    // Pyramid roof — project world (x, z) through atlas-right tiling.
     isRoof = 1u;
-    uv = vec2<f32>(ROOF_U_OFFSET + fract(world.x * 0.5) * HALF, fract(world.z * 0.5));
+    uv = vec2<f32>(world.x, world.z) / MATERIAL_TILE_M;
   } else if (faceIndex == 4u || faceIndex == 5u) {
-    // Interior ceiling / floor — hidden in normal play; cheap wall UV so
-    // the depth cast at least ships a value.
-    uv = vec2<f32>(WALL_U_OFFSET + fract(world.x * 0.5) * HALF, fract(world.z * 0.5));
+    // Interior ceiling / floor — hidden in normal play.
+    uv = vec2<f32>(world.x, world.z) / MATERIAL_TILE_M;
   } else {
-    // Side walls — U wraps around the perimeter (x on -Z/+Z walls, z on
-    // -X/+X walls), V goes up the building. 0.3 m per brick vertically
-    // keeps bricks reading at camera-close distance without jarring tiling.
     var perim: f32;
     if (faceIndex == 0u || faceIndex == 1u) {
       perim = world.z;
     } else {
       perim = world.x;
     }
-    uv = vec2<f32>(WALL_U_OFFSET + fract(perim * 0.5) * HALF, fract(world.y * 0.33));
+    uv = vec2<f32>(perim, -world.y) / MATERIAL_TILE_M;
   }
   out.uv = uv;
   out.isRoof = isRoof;
@@ -185,29 +181,29 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
 // with `src/lib/scenery/buildingWindowProfile.ts` — a drift there means
 // the shader and the unit tests disagree on where windows land. The four
 // vec4s pack (spacingU, spacingV, baseOffsetV, _pad); the paneUV + frame +
-// band arrays pack the remaining fields. Index 3 (fallback) sets
-// minHeight > maxHeight to disable windows.
+// band arrays pack the remaining fields.
 const WINDOW_SPACING = array<vec4<f32>, 4>(
   vec4<f32>(1.8, 3.0, 1.5, 0.0),  // 0 residential
   vec4<f32>(1.8, 3.0, 1.5, 0.0),  // 1 commercial
   vec4<f32>(3.0, 10.0, 1.5, 0.0), // 2 industrial
-  vec4<f32>(1.0, 1.0, 0.0, 0.0),  // 3 fallback (unused)
+  vec4<f32>(2.2, 3.0, 1.5, 0.0),  // 3 fallback
 );
 const WINDOW_PANE = array<vec4<f32>, 4>(
   vec4<f32>(1.0, 1.6, 0.15, 0.0), // 0 res: paneU, paneV, frameThickness
   vec4<f32>(1.4, 2.0, 0.15, 0.0), // 1 com
   vec4<f32>(2.0, 1.0, 0.20, 0.0), // 2 ind
-  vec4<f32>(0.0, 0.0, 0.0, 0.0),  // 3 fallback
+  vec4<f32>(1.1, 1.5, 0.12, 0.0), // 3 fallback
 );
 const WINDOW_BAND = array<vec2<f32>, 4>(
   vec2<f32>(1.0, 60.0),   // 0 res: minHeight, maxHeight
   vec2<f32>(1.0, 120.0),  // 1 com
   vec2<f32>(6.0, 9.0),    // 2 ind: clerestory band
-  vec2<f32>(1e9, -1e9),   // 3 fallback: band empty → always wall
+  vec2<f32>(1.0, 40.0),   // 3 fallback
 );
 @fragment
 fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
-  let slot = min(in.paletteIndex, PALETTE_SLOTS - 1u);
+  let packed = in.paletteIndex;
+  let slot = min(packed & 0xffu, PALETTE_SLOTS - 1u);
   let idx = slot / PALETTE_VARIANTS;
   let base = PALETTE_BASE[slot];
   let wall = PALETTE_WALL[slot];
@@ -239,13 +235,34 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // Sample the shared albedo atlas (brick/stone wall on the LEFT half, tile
   // on the RIGHT). The texture is neutral grey so `tint * texel` reads as a
   // palette-tinted brick/tile rather than a wholly new colour.
-  var shaded = surface * textureSample(atlasTex, atlasSampler, in.uv).rgb * 1.1;
+  // #846 FR1/FR2/FR8 — this building's facade or roof tile of its profile's
+  // slice. Explicit gradients from the unwrapped UV keep the tile seams out
+  // of the mip selection.
+  let roofSurface = in.isRoof == 1u;
+  let tile = select(select(0u, 1u, (packed & FACADE_BIT) != 0u), select(0u, 1u, (packed & ROOF_BIT) != 0u), roofSurface);
+  let auv = materialAtlasUv(roofSurface, tile, in.uv);
+  let gx = dpdx(in.uv) * 0.5;
+  let gy = dpdy(in.uv) * 0.5;
+  let detail = textureSampleGrad(albedoTex, materialSampler, auv, idx, gx, gy);
+  let roughness = detail.a;
+  var shaded = surface * detail.rgb * DETAIL_GAIN;
   // #846 FR6 — at tier medium+ a low-frequency grime layer darkens the
   // splash zone near the ground and the run-off under the eaves.
   if (buildingParams.grime > 0.5 && in.isRoof == 0u) {
     shaded = shaded * grimeFactor(in.worldPos.y, in.wallHeight, grimeNoise(in.worldPos));
   }
-  let n = normalize(in.normal);
+  let geomN = normalize(in.normal);
+  var n = geomN;
+  if (buildingParams.normals > 0.5) {
+    // Tangent frame of the tile UV: U along the wall (or world x on the
+    // roof), the map's up the wall (or world -z on the roof).
+    let along = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(geomN.z) > 0.5 || roofSurface);
+    let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, -1.0), roofSurface);
+    let t = normalize(along - geomN * dot(geomN, along));
+    let b = normalize(up - geomN * dot(geomN, up) - t * dot(t, up));
+    let m = textureSampleGrad(normalTex, materialSampler, auv, idx, gx, gy).xyz * 2.0 - 1.0;
+    n = normalize(t * m.x + b * m.y + geomN * max(m.z, 0.05));
+  }
   let toFrag = in.worldPos - frame.camPos;
   let viewDir = normalize(toFrag);
   // Glass is lit by what it reflects, not by the wall's diffuse term.
@@ -275,8 +292,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
       if (inPane) {
         // #846 FR4 — the pane reflects the sky (and the sun's highlight)
         // over a dark interior; after dark some rooms are lit (FR9).
-        let r = reflect(viewDir, n);
-        shaded = glazingColour(skyColourToward(r), -dot(viewDir, n), dot(r, normalize(frame.sunDir)), lighting.sun.rgb);
+        let r = reflect(viewDir, geomN);
+        shaded = glazingColour(skyColourToward(r), -dot(viewDir, geomN), dot(r, normalize(frame.sunDir)), lighting.sun.rgb);
         glass = true;
         let cell = vec3<f32>(round(perim / spacing.x), round(vRel / spacing.y), in.tintSeed * 97.0);
         let lit = step(1.0 - WINDOW_LIT_SHARE, buildingHash(cell));
@@ -293,6 +310,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let ndotl = max(dot(n, normalize(frame.sunDir)), 0.0);
   let lit = sampleShadow(in.worldPos, in.viewZ);
   var diffuse = shaded * (0.28 + 0.72 * ndotl * lit);
+  // #846 FR2 — a broad sheen from the roughness map: wet slate and metal
+  // catch the sun, render and brick barely do.
+  let h = normalize(normalize(frame.sunDir) - viewDir);
+  let gloss = 1.0 - roughness;
+  diffuse = diffuse + lighting.sun.rgb * (gloss * gloss * 0.3 * pow(max(dot(n, h), 0.0), mix(8.0, 96.0, gloss)) * ndotl * lit);
   if (glass) {
     diffuse = shaded + glow;
   }

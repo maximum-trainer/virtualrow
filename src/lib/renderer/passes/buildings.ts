@@ -19,8 +19,15 @@ import {
 } from '../engine/shaderSnippets';
 import type { ShadowResources } from './bank';
 import type { BuildingPool } from '../plan/buildings';
-import { BUILDING_ATLAS_SIZE, paintBuildingAtlas } from '../../scenery/buildingAtlas';
 import { BUILDING_PALETTE_WGSL } from '../../scenery/buildingPalette';
+import { BUILDING_MATERIAL_WGSL } from '../../scenery/buildingMaterials';
+import {
+  createPlaceholderBuildingMaterials,
+  loadBuildingMaterials,
+  type BuildingMaterialKind,
+  type BuildingMaterialLoaderDeps,
+  type BuildingMaterialTextures,
+} from '../engine/buildingMaterialLoader';
 import { BUILDING_PARAMS_FLOATS, BUILDING_SURFACE_WGSL, packBuildingParams } from '../../scenery/buildingSurface';
 import buildingsWgsl from './buildings.wgsl?raw';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
@@ -48,6 +55,13 @@ export interface BuildingsPassOptions {
   telemetry: { drawn: number; pool: number; triangles: number };
   /** #846 FR6 — draw the grime layer (tier `medium`+). */
   grime?: boolean;
+  /** #846 FR2, D3-a — light with the normal maps (tier `medium`+). */
+  normals?: boolean;
+  /** #846 FR1 — fetch the material slices; off in tests that only need the pass shape. */
+  loadMaterials?: boolean;
+  materialDeps?: BuildingMaterialLoaderDeps;
+  /** #846 FR1 — which material set is bound, once it has loaded. */
+  onMaterials?: (kind: BuildingMaterialKind) => void;
 }
 
 export interface BuildingsPass extends Pass {
@@ -57,9 +71,20 @@ export interface BuildingsPass extends Pass {
 }
 
 export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<BuildingsPass> => {
-  const { device, format, frameUniforms, lightingUniforms, shadow, pool, telemetry, grime = false } = opts;
+  const {
+    device,
+    format,
+    frameUniforms,
+    lightingUniforms,
+    shadow,
+    pool,
+    telemetry,
+    grime = false,
+    normals = false,
+    loadMaterials = true,
+  } = opts;
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + BUILDING_PALETTE_WGSL + BUILDING_SURFACE_WGSL + buildingsWgsl;
+  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + BUILDING_PALETTE_WGSL + BUILDING_SURFACE_WGSL + BUILDING_MATERIAL_WGSL + buildingsWgsl;
   const module = device.createShaderModule({ label: 'buildings', code });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
@@ -91,33 +116,19 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
       { binding: 2, resource: shadow.cmpSampler },
     ],
   });
-  // #591-fu P0a: shared albedo atlas (brick wall + roof tile) uploaded once
-  // per pass. The texture is tiny (`BUILDING_ATLAS_SIZE` square, rgba8unorm-
-  // srgb, under 64 KB) and the shader samples with `addressModeU/V = repeat`
-  // so one atlas covers every building.
-  const atlasPixels = paintBuildingAtlas();
-  const atlasTexture = device.createTexture({
-    label: 'buildings-atlas',
-    size: { width: BUILDING_ATLAS_SIZE, height: BUILDING_ATLAS_SIZE },
-    format: 'rgba8unorm-srgb',
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  device.queue.writeTexture(
-    { texture: atlasTexture },
-    atlasPixels as BufferSource,
-    { bytesPerRow: BUILDING_ATLAS_SIZE * 4, rowsPerImage: BUILDING_ATLAS_SIZE },
-    { width: BUILDING_ATLAS_SIZE, height: BUILDING_ATLAS_SIZE },
-  );
-  const atlasSampler = device.createSampler({
-    label: 'buildings-atlas-sampler',
+  // #846 FR1/FR2 — the material slices, as two texture arrays. A flat
+  // placeholder is bound until the KTX2 (or PNG) set has uploaded.
+  let materials: BuildingMaterialTextures = createPlaceholderBuildingMaterials(device);
+  const materialSampler = device.createSampler({
+    label: 'buildings-material-sampler',
     magFilter: 'linear',
     minFilter: 'linear',
-    addressModeU: 'repeat',
-    addressModeV: 'repeat',
+    mipmapFilter: 'linear',
+    maxAnisotropy: 8,
   });
 
   // #846 FR6/FR9 — (window glow, grime switch); the glow follows the hour.
-  const params = packBuildingParams(0, grime);
+  const params = packBuildingParams(0, grime, normals);
   const paramsBuffer = device.createBuffer({
     label: 'buildings-params',
     size: BUILDING_PARAMS_FLOATS * 4,
@@ -125,21 +136,39 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
   });
   device.queue.writeBuffer(paramsBuffer, 0, params as BufferSource);
 
-  const poolBindGroup = pool
-    ? device.createBindGroup({
-        label: 'buildings-pool',
-        layout: pipeline.getBindGroupLayout(2),
-        entries: [
-          { binding: 0, resource: { buffer: pool.centresBuffer } },
-          { binding: 1, resource: { buffer: pool.sizesBuffer } },
-          { binding: 2, resource: atlasTexture.createView() },
-          { binding: 3, resource: atlasSampler },
-          { binding: 4, resource: { buffer: paramsBuffer } },
-        ],
-      })
-    : null;
+  const makePoolBindGroup = (): GPUBindGroup | null =>
+    pool
+      ? device.createBindGroup({
+          label: 'buildings-pool',
+          layout: pipeline.getBindGroupLayout(2),
+          entries: [
+            { binding: 0, resource: { buffer: pool.centresBuffer } },
+            { binding: 1, resource: { buffer: pool.sizesBuffer } },
+            { binding: 2, resource: materials.albedo.createView({ dimension: '2d-array' }) },
+            { binding: 3, resource: materialSampler },
+            { binding: 4, resource: { buffer: paramsBuffer } },
+            { binding: 5, resource: materials.normal.createView({ dimension: '2d-array' }) },
+          ],
+        })
+      : null;
+  let poolBindGroup = makePoolBindGroup();
 
   let disposed = false;
+  if (pool && loadMaterials) {
+    void loadBuildingMaterials(device, opts.materialDeps).then((loaded) => {
+      if (!loaded) return;
+      if (disposed) {
+        loaded.albedo.destroy();
+        loaded.normal.destroy();
+        return;
+      }
+      materials.albedo.destroy();
+      materials.normal.destroy();
+      materials = loaded;
+      poolBindGroup = makePoolBindGroup();
+      opts.onMaterials?.(loaded.kind);
+    });
+  }
   return {
     name: 'buildings',
     pool,
@@ -147,7 +176,7 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
       if (disposed) return;
       const next = Math.max(0, Math.min(1, glow));
       if (next === params[0]) return;
-      packBuildingParams(next, grime, params);
+      packBuildingParams(next, grime, normals, params);
       device.queue.writeBuffer(paramsBuffer, 0, params as BufferSource);
     },
     encode(ctx: FrameContext) {
@@ -175,7 +204,8 @@ export const createBuildingsPass = async (opts: BuildingsPassOptions): Promise<B
     dispose() {
       if (disposed) return;
       disposed = true;
-      atlasTexture.destroy();
+      materials.albedo.destroy();
+      materials.normal.destroy();
       paramsBuffer.destroy();
     },
   };

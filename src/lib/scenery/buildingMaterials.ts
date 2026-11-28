@@ -1,0 +1,111 @@
+/**
+ * #846 FR1, FR2, FR7, FR8 — the photographic wall and roof materials an
+ * OSM-extruded building is drawn with.
+ *
+ * One 512×512 slice per building profile (FR1), as a texture array: an
+ * albedo-detail map with roughness in alpha, and a tangent-space normal map
+ * (FR2). Each slice holds four 256×256 tiles: two facades down the left half
+ * and two roofs down the right, so the four slices carry the six facade
+ * materials and three roofs of the realism pass (FR7) within NFR2's budget of
+ * 4 profiles × 2 maps × 512² (the realism pass's 1024² per material would be
+ * eight times that; the issue's own budget wins).
+ *
+ * The albedo is stored as *detail*: each material's colour divided by its
+ * own mean, so it averages a neutral grey and the building's palette
+ * (`buildingPalette.ts`) supplies the hue. A white-render palette on a brick
+ * facade reads as painted brick; the twelve palettes keep their variety.
+ *
+ * Sources are CC0 photographs from Poly Haven, built by
+ * `scripts/build_building_materials.py` (see LICENSES.md).
+ */
+import { hashBuildingId } from './buildingPalette';
+import { assetUrl } from '../utils/assetUrl';
+
+export type FacadeMaterial = 'brick' | 'stone' | 'render' | 'timber' | 'concrete' | 'glass-office' | 'corrugated';
+export type RoofMaterial = 'tile' | 'slate' | 'flat-membrane' | 'metal-sheet';
+
+/** Poly Haven asset each material is built from. */
+export const MATERIAL_SOURCES: Record<FacadeMaterial | RoofMaterial, string> = {
+  brick: 'brick_wall_02',
+  stone: 'concrete_brick_wall_001',
+  render: 'painted_plaster_wall',
+  timber: 'brown_planks_05',
+  concrete: 'concrete_wall_008',
+  'glass-office': 'concrete_tile_facade',
+  corrugated: 'corrugated_iron',
+  tile: 'clay_roof_tiles_02',
+  slate: 'roof_slates_02',
+  'flat-membrane': 'bitumen',
+  'metal-sheet': 'box_profile_metal_sheet',
+};
+
+export interface BuildingMaterialSlice {
+  /** Top-left, bottom-left tiles. */
+  readonly facades: readonly [FacadeMaterial, FacadeMaterial];
+  /** Top-right, bottom-right tiles. */
+  readonly roofs: readonly [RoofMaterial, RoofMaterial];
+}
+
+/** One slice per profile, in `BUILDING_PALETTE_PROFILES` order. */
+export const BUILDING_MATERIAL_SLICES: readonly BuildingMaterialSlice[] = [
+  { facades: ['brick', 'render'], roofs: ['tile', 'slate'] }, // residential
+  { facades: ['stone', 'glass-office'], roofs: ['slate', 'flat-membrane'] }, // commercial
+  { facades: ['concrete', 'corrugated'], roofs: ['flat-membrane', 'metal-sheet'] }, // industrial
+  { facades: ['timber', 'render'], roofs: ['tile', 'slate'] }, // fallback
+];
+
+/** Edge of a slice in texels (FR1: at least 512). */
+export const BUILDING_MATERIAL_SIZE = 512;
+/** Metres of wall or roof one tile covers. */
+export const BUILDING_MATERIAL_TILE_M = 2.5;
+/** The linear mean the build script normalises each detail tile to. */
+export const BUILDING_DETAIL_MEAN = 0.5;
+/**
+ * Albedo = palette × detail × gain. 0.82 keeps a wall as bright as the
+ * procedural atlas drew it (its wall half averaged 0.37 linear, × 1.1).
+ */
+export const BUILDING_DETAIL_GAIN = 0.82;
+
+/** FR8 — which facade and roof tile of its profile's slice a building wears (0 top, 1 bottom). */
+export const buildingMaterialFor = (id: number): { facade: 0 | 1; roof: 0 | 1 } => {
+  const h = hashBuildingId(id);
+  return { facade: ((h >>> 8) & 1) as 0 | 1, roof: ((h >>> 9) & 1) as 0 | 1 };
+};
+
+/** Bits above the palette slot in the instance's fourth lane. */
+export const FACADE_BIT = 1 << 8;
+export const ROOF_BIT = 1 << 9;
+
+/** The instance's packed fourth lane: palette slot, facade bit, roof bit. */
+export const packBuildingLook = (slot: number, id: number): number => {
+  const m = buildingMaterialFor(id);
+  return ((slot & 0xff) | (m.facade ? FACADE_BIT : 0) | (m.roof ? ROOF_BIT : 0)) >>> 0;
+};
+
+/** Atlas UV for a tile's own wrapped UV `(u, v)`: facades left, roofs right, tile 0 top. */
+export const materialAtlasUv = (roof: boolean, tile: 0 | 1, u: number, v: number): [number, number] => {
+  const fu = u - Math.floor(u);
+  const fv = v - Math.floor(v);
+  return [(roof ? 0.5 : 0) + fu * 0.5, tile * 0.5 + fv * 0.5];
+};
+
+/** Asset URLs of a profile's slice, without extension (the loader adds `.ktx2` or `.png`). */
+export const buildingMaterialUrls = (profile: number): { albedo: string; normal: string } => ({
+  albedo: assetUrl(`/assets/buildings/albedo-${profile}`),
+  normal: assetUrl(`/assets/buildings/normal-${profile}`),
+});
+
+/** NFR2 — GPU bytes at BC7 (one byte a texel) for every slice and both maps, mip 0. */
+export const buildingMaterialBytes = (slices = BUILDING_MATERIAL_SLICES.length): number =>
+  slices * 2 * BUILDING_MATERIAL_SIZE * BUILDING_MATERIAL_SIZE;
+
+/** The shader's side of the layout. */
+export const BUILDING_MATERIAL_WGSL = /* wgsl */ `
+const MATERIAL_TILE_M: f32 = ${BUILDING_MATERIAL_TILE_M.toFixed(3)};
+const DETAIL_GAIN: f32 = ${BUILDING_DETAIL_GAIN.toFixed(3)};
+const FACADE_BIT: u32 = ${FACADE_BIT}u;
+const ROOF_BIT: u32 = ${ROOF_BIT}u;
+fn materialAtlasUv(roof: bool, tile: u32, uv: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(select(0.0, 0.5, roof), f32(tile) * 0.5) + fract(uv) * 0.5;
+}
+`;

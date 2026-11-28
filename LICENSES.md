@@ -33,6 +33,7 @@ scripts named, and released under the same terms as this repository.
 |---|---|---|---|
 | `public/assets/basis/` | Basis Universal transcoder | Apache-2.0 | Binomial LLC |
 | `public/assets/basemap/` | Natural Earth land outlines | Public domain | Natural Earth |
+| `public/assets/buildings/` | Poly Haven wall and roof textures, resampled and re-encoded by `scripts/build_building_materials.py` (assets listed in `sources.json`) | CC0 1.0 | Poly Haven (polyhaven.com) |
 | `src/lib/renderer/plan/skyModelTable.json` | Hosek-Wilkie sky model RGB coefficients, baked by `scripts/bake_sky_model.py` from the authors' sample implementation 1.4a (#893) | BSD-3-Clause (below) | Lukas Hosek and Alexander Wilkie, Charles University in Prague |
 
 ### Hosek-Wilkie sky model

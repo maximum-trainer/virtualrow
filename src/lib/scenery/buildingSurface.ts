@@ -89,18 +89,19 @@ export const WINDOW_LIGHT: Rgb = [1.0, 0.78, 0.48];
 /** Share of window cells with a light on. */
 export const WINDOW_LIT_SHARE = 0.6;
 
-/** Floats in the buildings pass's own uniform: (glow, grime, 0, 0). */
+/** Floats in the buildings pass's own uniform: (glow, grime, normals, 0). */
 export const BUILDING_PARAMS_FLOATS = 4;
 
-/** Packs the pass uniform: the window glow now and whether this tier draws grime. */
+/** Packs the pass uniform: the window glow now, and whether this tier draws grime and normal maps. */
 export const packBuildingParams = (
   glow: number,
   grime: boolean,
+  normals = false,
   out: Float32Array<ArrayBuffer> = new Float32Array(BUILDING_PARAMS_FLOATS),
 ): Float32Array<ArrayBuffer> => {
   out[0] = Math.max(0, Math.min(1, glow));
   out[1] = grime ? 1 : 0;
-  out[2] = 0;
+  out[2] = normals ? 1 : 0;
   out[3] = 0;
   return out;
 };

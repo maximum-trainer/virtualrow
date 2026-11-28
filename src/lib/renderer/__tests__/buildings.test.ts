@@ -11,6 +11,7 @@ import {
   type BuildingSpec,
 } from '../plan/buildings';
 import { buildingIdFor, buildingPaletteFor } from '../../scenery/buildingPalette';
+import { packBuildingLook } from '../../scenery/buildingMaterials';
 
 describe('buildings plan (P6 FR1 / D1-b / D3-a)', () => {
   const specs: BuildingSpec[] = [
@@ -28,17 +29,19 @@ describe('buildings plan (P6 FR1 / D1-b / D3-a)', () => {
     expect(plan.instances[2]).toBe(12);
     // Fourth lane carries the u32 palette slot, `profile * 3 + variant` (#846 FR3).
     const meta32 = new Uint32Array(plan.instances.buffer);
-    expect(Math.floor(meta32[3] / 3)).toBe(BUILDING_PROFILE_INDEX.residential);
-    expect(Math.floor(meta32[7] / 3)).toBe(BUILDING_PROFILE_INDEX.commercial);
-    expect(Math.floor(meta32[11] / 3)).toBe(BUILDING_PROFILE_INDEX.fallback);
-    expect(meta32[3]).toBe(buildingPaletteFor(buildingIdFor(specs[0]), 'residential'));
+    expect(Math.floor((meta32[3] & 0xff) / 3)).toBe(BUILDING_PROFILE_INDEX.residential);
+    expect(Math.floor((meta32[7] & 0xff) / 3)).toBe(BUILDING_PROFILE_INDEX.commercial);
+    expect(Math.floor((meta32[11] & 0xff) / 3)).toBe(BUILDING_PROFILE_INDEX.fallback);
+    const id = buildingIdFor(specs[0]);
+    // #846 FR8 — the facade and roof tile bits ride above the slot.
+    expect(meta32[3]).toBe(packBuildingLook(buildingPaletteFor(id, 'residential'), id));
   });
 
   it('picks the palette variant from the building id when it has one (#846 FR8)', () => {
     const at = (id: number) =>
       new Uint32Array(packBuildings([{ ...specs[0], id }]).instances.buffer)[3];
-    expect(at(1234)).toBe(buildingPaletteFor(1234, 'residential'));
-    const variants = new Set(Array.from({ length: 30 }, (_, i) => at(i) % 3));
+    expect(at(1234) & 0xff).toBe(buildingPaletteFor(1234, 'residential'));
+    const variants = new Set(Array.from({ length: 30 }, (_, i) => (at(i) & 0xff) % 3));
     expect(variants.size).toBe(3);
   });
 

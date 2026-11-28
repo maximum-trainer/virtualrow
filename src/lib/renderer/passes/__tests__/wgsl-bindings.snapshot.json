@@ -139,13 +139,13 @@
     {
       "group": 2,
       "binding": 2,
-      "name": "atlasTex",
+      "name": "albedoTex",
       "resourceType": 3
     },
     {
       "group": 2,
       "binding": 3,
-      "name": "atlasSampler",
+      "name": "materialSampler",
       "resourceType": 4
     },
     {
@@ -153,6 +153,12 @@
       "binding": 4,
       "name": "buildingParams",
       "resourceType": 0
+    },
+    {
+      "group": 2,
+      "binding": 5,
+      "name": "normalTex",
+      "resourceType": 3
     }
   ],
   "buildingsDepth.wgsl": [

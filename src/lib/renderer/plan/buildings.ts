@@ -31,6 +31,7 @@
 /// <reference types="@webgpu/types" />
 
 import { buildingIdFor, buildingPaletteFor } from '../../scenery/buildingPalette';
+import { packBuildingLook } from '../../scenery/buildingMaterials';
 
 export const BUILDINGS_FLOATS_PER_INSTANCE = 4;
 
@@ -95,11 +96,13 @@ export const packBuildings = (specs: readonly BuildingSpec[]): BuildingPlan => {
     // position-only means the shadow pass can read the same binding.
     instances[i * 4 + 1] = s.z;
     instances[i * 4 + 2] = Math.max(0, s.height);
-    // #846 FR3/FR8 — the palette slot, `profile * 3 + variant`; the shader
-    // reads the window profile back as `slot / 3`.
+    // #846 FR3/FR8 — the palette slot, `profile * 3 + variant` (the shader
+    // reads the window profile back as `slot / 3`), with the facade and roof
+    // tile bits above it.
     const profile: BuildingProfile =
       s.profile !== undefined && s.profile in BUILDING_PROFILE_INDEX ? s.profile : 'fallback';
-    meta32[i * 4 + 3] = buildingPaletteFor(buildingIdFor(s), profile) >>> 0;
+    const id = buildingIdFor(s);
+    meta32[i * 4 + 3] = packBuildingLook(buildingPaletteFor(id, profile), id);
     footprintM2 += Math.max(0, s.halfWidth * 2) * Math.max(0, s.halfDepth * 2);
   }
   return { instances, instanceCount: n, footprintM2 };
