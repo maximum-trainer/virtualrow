@@ -548,6 +548,7 @@ export const toEngineRoute = (
     // item, through the same filters. A few rounds give a pinch point
     // (another leg, a building) a second place to try.
     const floor = DENSITY_FLOOR[mode];
+    const drawnIds = new Set<string>([...bank, ...structures].map((p) => p.id));
     const fillSprites: FoliageTree[] = [];
     const counted = new Set<Placement>(bank);
     for (const side of ['left', 'right'] as const) {
@@ -556,10 +557,18 @@ export const toEngineRoute = (
       const trees = Array.from({ length: floorWindows(floorLength) }, (_, w) => counts.trees[w] ?? 0);
       const bankObjects = Array.from({ length: floorWindows(floorLength) }, (_, w) => counts.bankObjects[w] ?? 0);
       const ownSide = new Set<Placement>(side === 'left' ? left : right);
+      // Kit trees cast shadows; filling only the windows short of sprites
+      // with them would bunch the shadow cost there (#727). A window takes
+      // kit fill up to the route's 75th-percentile kit density, and cards
+      // for the rest.
+      const kitTreesIn = Array.from({ length: floorWindows(floorLength) }, () => 0);
       for (const p of bank) {
         if (!ownSide.has(p)) continue;
         const w = windowOf(p.progress, floorLength);
-        if (p.category === 'trees') trees[w] += 1;
+        if (p.category === 'trees') {
+          trees[w] += 1;
+          kitTreesIn[w] += 1;
+        }
         else if (p.category === 'bankEdge' || p.category === 'scatter') bankObjects[w] += 1;
       }
       const shoreAt = shoreStrip && shoreStrip.left.length > 0
@@ -579,6 +588,8 @@ export const toEngineRoute = (
         refused[w] = (refused[w] ?? 0) + 1;
         return false;
       };
+      const sortedKit = [...kitTreesIn].sort((a, b) => a - b);
+      const kitCap = Math.max(1, sortedKit[Math.floor(sortedKit.length * 0.75)] ?? 1);
       for (let round = 0; round < FLOOR_ROUNDS; round += 1) {
         const treeNeed = floorDeficits(trees, floorLength, floor.treeEveryM);
         const bankNeed = floor.bankEveryM === null ? [] : floorDeficits(bankObjects, floorLength, floor.bankEveryM);
@@ -589,13 +600,14 @@ export const toEngineRoute = (
             const seed = Math.floor(floorHash(`${route.id}|${side}|tree-seed${round}|${w}|${k}`) * 1e6);
             const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat: 'trees', t, seed, terrain });
             if (!attempt(w, p) || !p) continue;
-            if (floor.billboardTrees) {
+            if (floor.billboardTrees || kitTreesIn[w] >= kitCap) {
               // Low and basic plant the floor as broadleaf, conifer or willow cards.
               const species = Math.floor(floorHash(`${route.id}|${side}|species|${round}|${w}|${k}`) * FOLIAGE_SHAPES.length);
               fillSprites.push({ position: [p.position[0], 0, p.position[2]], progress: t, species, height: [14, 17, 12][species] * (0.8 + floorHash(`${route.id}|${side}|h|${round}|${w}|${k}`) * 0.4), yaw: p.rotationY });
             } else {
               bank.push(p);
               counted.add(p);
+              kitTreesIn[w] += 1;
             }
             trees[w] += 1;
           }
@@ -607,7 +619,9 @@ export const toEngineRoute = (
             const cat = seededRandom(seed + 7) < 0.5 ? 'bankEdge' as const : 'scatter' as const;
             // The shoreline's own objects where it is known (#725 FR10).
             const shore = shoreAt?.(t) ?? 'grass';
-            const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat, t, seed, terrain, ids: SHORE_FILL_IDS[shore] });
+            // Only models the route already draws, so the floor fetches nothing new (#870 FR5).
+            const ids = SHORE_FILL_IDS[shore].filter((id) => drawnIds.has(id));
+            const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat, t, seed, terrain, ...(ids.length > 0 ? { ids } : {}) });
             if (!attempt(w, p) || !p) continue;
             bank.push(p);
             bankObjects[w] += 1;
