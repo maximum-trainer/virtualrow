@@ -5,7 +5,11 @@
  *   - glTF 2.0 binary, exactly one JSON + one BIN chunk.
  *   - Static meshes only (0 skins, 0 animations in every file).
  *   - Attributes POSITION + NORMAL. Draw mode 4 (TRIANGLES).
- *   - Materials are flat-colour PBR (0 textures, 0 images).
+ *   - Materials are flat-colour PBR (0 textures, 0 images). #846 FR5: a
+ *     model may also carry TEXCOORD_0 and a base-colour (and normal)
+ *     texture, external (`uri`, e.g. a `.ktx2` beside the GLB, through
+ *     `KHR_texture_basisu` or plain) or embedded in the BIN chunk; the
+ *     loader hands back the UVs and where each image lives.
  *   - Every file requires `EXT_meshopt_compression` AND
  *     `KHR_mesh_quantization`, so a plain accessor walk returns zeros
  *     until the bufferView bytes are decoded through meshopt and the
@@ -29,10 +33,25 @@ const GL_UNSIGNED_INT = 5125;
 const GL_FLOAT = 5126;
 const GL_BYTE = 5120;
 
+/** #846 FR5 — where a material's image lives: beside the GLB, or inside it. */
+export interface GlbTextureRef {
+  /** Relative to the GLB's own URL. */
+  uri?: string;
+  mimeType?: string;
+  /** Embedded image bytes (a `bufferView` image). */
+  bytes?: Uint8Array;
+}
+
 export interface GlbPrimitive {
   positions: Float32Array;
   normals: Float32Array;
   indices: Uint16Array | Uint32Array;
+  /** #846 FR5 — TEXCOORD_0, two floats a vertex, when the primitive has one. */
+  uvs?: Float32Array;
+  /** #846 FR5 — the material's base-colour texture, when it has one. */
+  baseColorTexture?: GlbTextureRef;
+  /** #846 FR5 — the material's normal texture, when it has one. */
+  normalTexture?: GlbTextureRef;
   /** Linear-space RGBA base colour, taken from the PBR material, default white. */
   baseColor: [number, number, number, number];
   /**
@@ -115,10 +134,27 @@ interface GltfPrimitive {
   mode?: number;
 }
 
+interface GltfTextureInfo {
+  index: number;
+}
+
 interface GltfMaterial {
   pbrMetallicRoughness?: {
     baseColorFactor?: readonly number[];
+    baseColorTexture?: GltfTextureInfo;
   };
+  normalTexture?: GltfTextureInfo;
+}
+
+interface GltfTexture {
+  source?: number;
+  extensions?: { KHR_texture_basisu?: { source?: number } };
+}
+
+interface GltfImage {
+  uri?: string;
+  mimeType?: string;
+  bufferView?: number;
 }
 
 interface GltfNode {
@@ -152,6 +188,8 @@ interface GltfJson {
   accessors: GltfAccessor[];
   meshes: Array<{ primitives: GltfPrimitive[] }>;
   materials?: GltfMaterial[];
+  textures?: GltfTexture[];
+  images?: GltfImage[];
   nodes?: GltfNode[];
   scene?: number;
   scenes?: Array<{ nodes?: number[] }>;
@@ -399,7 +437,7 @@ export const loadGlb = async (
   const { json, bin } = parseGlbContainer(file);
   const required = new Set(json.extensionsRequired ?? []);
   const unknown = [...required].filter(
-    (ext) => ext !== 'EXT_meshopt_compression' && ext !== 'KHR_mesh_quantization',
+    (ext) => ext !== 'EXT_meshopt_compression' && ext !== 'KHR_mesh_quantization' && ext !== 'KHR_texture_basisu',
   );
   if (unknown.length > 0) {
     throw new Error(`unsupported required extensions: ${unknown.join(', ')}`);
@@ -410,6 +448,24 @@ export const loadGlb = async (
   const getBv = (i: number): Promise<Uint8Array> => {
     if (!bvCache.has(i)) bvCache.set(i, bufferViewBytes(json.bufferViews[i], bin));
     return bvCache.get(i)!;
+  };
+
+  /** #846 FR5 — resolve a material's texture to its image: `KHR_texture_basisu` first. */
+  // One ref per image, so primitives sharing an image share the object.
+  const imageRefs = new Map<number, GlbTextureRef | undefined>();
+  const textureRef = async (info: GltfTextureInfo | undefined): Promise<GlbTextureRef | undefined> => {
+    if (!info) return undefined;
+    const texture = json.textures?.[info.index];
+    const source = texture?.extensions?.KHR_texture_basisu?.source ?? texture?.source;
+    if (source === undefined) return undefined;
+    if (!imageRefs.has(source)) {
+      const image = json.images?.[source];
+      let ref: GlbTextureRef | undefined;
+      if (image?.uri !== undefined) ref = { uri: image.uri, mimeType: image.mimeType };
+      else if (image?.bufferView !== undefined) ref = { bytes: new Uint8Array(await getBv(image.bufferView)), mimeType: image.mimeType };
+      imageRefs.set(source, ref);
+    }
+    return imageRefs.get(source);
   };
 
   const primitives: GlbPrimitive[] = [];
@@ -494,6 +550,17 @@ export const loadGlb = async (
         : [1, 1, 1, 1];
 
       const primitive: GlbPrimitive = { positions, normals, indices, baseColor };
+      // #846 FR5 — UVs and the material's images.
+      const uvIdx = prim.attributes.TEXCOORD_0;
+      if (uvIdx !== undefined) {
+        const uvAcc = json.accessors[uvIdx];
+        primitive.uvs = readFloatVecs(await getBv(uvAcc.bufferView!), uvAcc, json.bufferViews[uvAcc.bufferView!], 2);
+      }
+      const material = materialIndex !== undefined ? json.materials?.[materialIndex] : undefined;
+      const base = await textureRef(material?.pbrMetallicRoughness?.baseColorTexture);
+      if (base) primitive.baseColorTexture = base;
+      const normal = await textureRef(material?.normalTexture);
+      if (normal) primitive.normalTexture = normal;
       if (preserve) {
         primitive.nodeName = nodeName;
         // Convert the walked Float64 matrix to Float32 for upload.

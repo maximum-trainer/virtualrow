@@ -45,6 +45,7 @@ import { createBankPass } from '../passes/bank';
 import { createBoatPass } from '../passes/boat';
 import { createBuildingsPass } from '../passes/buildings';
 import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
+import { loadKitAlbedo } from './kitTextureLoader';
 import { createCloudsPass } from '../passes/clouds';
 import { boatTintFromAthlete } from './boatPaint';
 import { createRainOverlayPass } from '../passes/rainOverlay';
@@ -1148,13 +1149,31 @@ export const createRideScene = async (
     ]);
     return lod1 ? { ...decoded, lod1 } : decoded;
   };
+  /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
+  const kitTextures: GPUTexture[] = [];
+  let kitTexturesReleased = false;
   const registerSceneryModel = (id: string, decoded: DecodedScenery & { lod1?: DecodedScenery }, revealAt?: number): void => {
+    // #846 FR5 — a model whose material points at a texture draws with it
+    // once it has loaded; until then (and if it never does) its flat colour.
+    if (decoded.albedo) {
+      const glbUrl = assetUrl(`/assets/scenery/${sceneryFolderFor(id)}/${id}.glb`);
+      void loadKitAlbedo(device, glbUrl, decoded.albedo).then((texture) => {
+        if (!texture) return;
+        if (kitTexturesReleased) {
+          texture.destroy();
+          return;
+        }
+        kitTextures.push(texture);
+        sceneryMeshPass.setAlbedo(id, texture);
+      });
+    }
     sceneryMeshPass.register({
       id,
       positions: decoded.positions,
       normals: decoded.normals,
       indices: decoded.indices,
       colors: decoded.colors,
+      ...(decoded.albedo ? { uvs: decoded.uvs } : {}),
       baseColor: decoded.baseColor,
       maxInstances: COURSE_FURNITURE_MAX_INSTANCES,
       castsShadow: !SHADOW_NEUTRAL_MODEL_IDS.has(id) && sceneryCastsShadowFor(id),
@@ -2855,6 +2874,8 @@ export const createRideScene = async (
       graph.dispose();
       gpuTimer?.dispose();
       decoderPool.dispose();
+      kitTexturesReleased = true;
+      for (const texture of kitTextures) texture.destroy();
       for (const pool of scenePools) pool.dispose();
       buildingsPool?.dispose();
       postFx.dispose();

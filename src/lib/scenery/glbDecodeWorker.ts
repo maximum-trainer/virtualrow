@@ -11,7 +11,7 @@
  * main thread only pays for `createBuffer` / `writeBuffer`.
  */
 
-import { loadGlb, type GlbModel } from './glbLoader';
+import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
 import {
   mergeSceneryPrimitives,
   scaleMeshColors,
@@ -36,6 +36,10 @@ export interface GlbDecodeOk {
   indicesIs32: boolean;
   colors: ArrayBufferLike;
   baseColor: [number, number, number, number];
+  /** #846 FR5 — vec3 per vertex (u, v, textured). */
+  uvs: ArrayBufferLike;
+  albedo?: GlbTextureRef;
+  normalMap?: GlbTextureRef;
 }
 
 export interface GlbDecodeErr {
@@ -93,6 +97,9 @@ export const decodeSceneryGlb = async (
   indices: Uint16Array | Uint32Array;
   colors: Float32Array;
   baseColor: [number, number, number, number];
+  uvs: Float32Array;
+  albedo?: GlbTextureRef;
+  normalMap?: GlbTextureRef;
 }> => {
   const model = await loadGlb(bytes);
   const merged = mergeSceneryPrimitives(model.primitives);
@@ -111,6 +118,9 @@ export const decodeSceneryGlb = async (
     indices: merged.indices,
     colors,
     baseColor,
+    uvs: merged.uvs,
+    ...(merged.albedo ? { albedo: merged.albedo } : {}),
+    ...(merged.normalMap ? { normalMap: merged.normalMap } : {}),
   };
 };
 
@@ -170,6 +180,8 @@ if (isWorkerScope && workerScope) {
         ];
         const colorBuf = decoded.colors.buffer as ArrayBuffer;
         if (!transfers.includes(colorBuf)) transfers.push(colorBuf);
+        const uvBuf = decoded.uvs.buffer as ArrayBuffer;
+        if (!transfers.includes(uvBuf)) transfers.push(uvBuf);
         const payload: GlbDecodeOk = {
           type: 'ok',
           requestId: req.requestId,
@@ -180,6 +192,9 @@ if (isWorkerScope && workerScope) {
           indicesIs32: decoded.indices instanceof Uint32Array,
           colors: decoded.colors.buffer,
           baseColor: decoded.baseColor,
+          uvs: decoded.uvs.buffer,
+          ...(decoded.albedo ? { albedo: decoded.albedo } : {}),
+          ...(decoded.normalMap ? { normalMap: decoded.normalMap } : {}),
         };
         workerScope.postMessage(payload, transfers);
       } catch (err) {

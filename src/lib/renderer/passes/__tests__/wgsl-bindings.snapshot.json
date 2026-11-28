@@ -443,6 +443,18 @@
       "binding": 2,
       "name": "reveal",
       "resourceType": 0
+    },
+    {
+      "group": 1,
+      "binding": 3,
+      "name": "albedoTex",
+      "resourceType": 3
+    },
+    {
+      "group": 1,
+      "binding": 4,
+      "name": "albedoSampler",
+      "resourceType": 4
     }
   ],
   "sceneryMeshDepth.wgsl": [

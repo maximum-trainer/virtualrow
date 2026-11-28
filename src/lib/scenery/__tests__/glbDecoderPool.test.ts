@@ -211,3 +211,44 @@ class ThrowingWorker implements Worker {
     }, 0);
   }
 }
+
+describe('glbDecoderPool / glbDecodeWorker carry kit textures (#846 FR5)', () => {
+  it('hands back the UVs and the albedo a textured GLB names, on the inline path', async () => {
+    const { texturedWallGlb } = await import('./_texturedGlb');
+    const bytes = texturedWallGlb();
+    const fetchImpl = (async () => new Response(new Uint8Array(bytes))) as unknown as typeof fetch;
+    const pool = createGlbDecoderPool({ fetchImpl });
+    const decoded = await pool.decode('house', '/kit/house.glb', false);
+    expect(decoded.uvs).toHaveLength(8 * 3);
+    expect(decoded.uvs[2]).toBe(1);
+    expect(decoded.albedo?.uri).toBe('wall_brick.ktx2');
+  });
+
+  it('posts the UVs and the albedo across from the worker', async () => {
+    const { texturedWallGlb } = await import('./_texturedGlb');
+    const { decodeSceneryGlb } = await import('../glbDecodeWorker');
+    let handler: ((e: MessageEvent) => void) | null = null;
+    const bytes = texturedWallGlb();
+    const fakeWorker = {
+      addEventListener: (type: string, h: (e: MessageEvent) => void) => {
+        if (type === 'message') handler = h;
+      },
+      postMessage: async (req: { requestId: number; id: string }) => {
+        const d = await decodeSceneryGlb(bytes, false);
+        handler!({
+          data: {
+            type: 'ok', requestId: req.requestId, id: req.id,
+            positions: d.positions.buffer, normals: d.normals.buffer, indices: d.indices.buffer,
+            indicesIs32: false, colors: d.colors.buffer, baseColor: d.baseColor, uvs: d.uvs.buffer, albedo: d.albedo,
+          },
+        } as MessageEvent);
+      },
+      terminate: () => undefined,
+    } as unknown as Worker;
+    const pool = createGlbDecoderPool({ workerFactory: () => fakeWorker });
+    const decoded = await pool.decode('house', '/kit/house.glb', false);
+    expect(decoded.uvs[0]).toBe(0);
+    expect(decoded.uvs[2]).toBe(1);
+    expect(decoded.albedo?.uri).toBe('wall_brick.ktx2');
+  });
+});
