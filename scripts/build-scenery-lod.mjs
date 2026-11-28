@@ -22,6 +22,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { externaliseTierEBark } from './externalize-bark-textures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCENERY = path.join(ROOT, 'public', 'assets', 'scenery');
@@ -116,6 +117,12 @@ async function main() {
     );
   }
   console.log(`\n${kept.length} LOD1 models written.${declined.length ? ` No LOD1 for: ${declined.join(', ')}` : ''}`);
+
+  // #916 FR1 — LOD1s go through NodeIO too, which re-inlines the bark bytes.
+  if (!dryRun) {
+    console.log('\nExternalising tier-E bark textures:');
+    externaliseTierEBark();
+  }
 }
 
 main().catch((error) => {
