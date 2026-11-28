@@ -102,17 +102,16 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let species = packed & 0xffffu;
   let swaySeed = f32((packed >> 16u) & 0xffffu) / 65535.0;
 
-  // Species sizes (metres). 0-2 are trees — React's `FOLIAGE_SHAPE_SIZE`
-  // scaled down to a cleaner silhouette at chase-camera height (unscaled
-  // 14-17 m quads form a visible wall at the horizon because the camera
-  // is only 2.6 m off the water). 3 is reed and 4 is rock: the solid pass
-  // owns their visual (ported #591-fu); the sprite billboard would read
-  // as a tree-shaped card at reed/rock positions so we collapse the quad
-  // to zero and let the fragment discard. Keeping the pool in the sprite
-  // iterator is cheaper than filtering it out on the CPU.
-  const SPECIES_HEIGHTS = array<f32, 5>(4.0, 5.0, 3.5, 0.0, 0.0);
-  const SPECIES_WIDTHS  = array<f32, 5>(0.9, 0.55, 1.15, 0.0, 0.0);
-  let sIdx = min(species, 4u);
+  // Species sizes (metres). 0-7 are trees (#917 FR1 grew the sprite
+  // species set from 3 to 8). 8 is reed and 9 is rock: the sprite
+  // billboard would read as a tree-shaped card at reed/rock positions,
+  // so we collapse the quad to zero and let the fragment discard. The
+  // solid-flora pass was retired in #623 so reeds and rocks render only
+  // if their own mesh pool kind exists — this pass just makes sure the
+  // sprite card doesn't show.
+  const SPECIES_HEIGHTS = array<f32, 10>(4.0, 4.6, 5.0, 3.8, 3.5, 7.0, 6.5, 4.0, 0.0, 0.0);
+  const SPECIES_WIDTHS  = array<f32, 10>(0.9, 0.6, 0.55, 0.5, 1.15, 0.4, 0.4, 0.9, 0.0, 0.0);
+  let sIdx = min(species, 9u);
   let heightM = SPECIES_HEIGHTS[sIdx];
   let widthFactor = SPECIES_WIDTHS[sIdx];
 
@@ -133,24 +132,38 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   out.normal = n;
   out.worldY = p.y / max(heightM, 0.001); // 0..1 along the crown.
 
-  // Per-species foliage palettes. Broadleaf = oak-green, conifer = pine,
-  // willow = pale lime. Trunk darker than crown so the mix on worldY reads
-  // from bottom to top.
-  const BASE_PAL = array<vec3<f32>, 3>(
-    vec3<f32>(0.20, 0.34, 0.18),
-    vec3<f32>(0.18, 0.26, 0.16),
-    vec3<f32>(0.32, 0.45, 0.22),
+  // Per-species foliage palettes (#917 FR3). Each entry is one species
+  // from `FOLIAGE_SHAPES` — broadleaf, broadleaf-pointed (birch), conifer
+  // (pine), conifer-sparse (cypress / shore pine), willow, palm, poplar
+  // (lombardy / ornamental), autumn-broadleaf. Trunk darker than crown
+  // so the mix on worldY reads from bottom to top. The eight hues are
+  // picked so oak-like (index 0) and willow (index 4) sit ≥ 15° apart
+  // in HSV — the #847 FR3 distinctness criterion extended to sprites.
+  const BASE_PAL = array<vec3<f32>, 8>(
+    vec3<f32>(0.20, 0.34, 0.18),  // broadleaf — oak-green
+    vec3<f32>(0.22, 0.32, 0.20),  // broadleaf-pointed — birch-green (cooler)
+    vec3<f32>(0.18, 0.26, 0.16),  // conifer — pine
+    vec3<f32>(0.14, 0.22, 0.14),  // conifer-sparse — scrub-pine
+    vec3<f32>(0.32, 0.45, 0.22),  // willow — pale lime
+    vec3<f32>(0.22, 0.30, 0.14),  // palm — tropical dark
+    vec3<f32>(0.26, 0.36, 0.18),  // poplar — ornamental yellow-green
+    vec3<f32>(0.36, 0.20, 0.08),  // autumn-broadleaf — burnt umber
   );
-  const CROWN_PAL = array<vec3<f32>, 3>(
-    vec3<f32>(0.42, 0.60, 0.30),
-    vec3<f32>(0.30, 0.52, 0.28),
-    vec3<f32>(0.60, 0.74, 0.38),
+  const CROWN_PAL = array<vec3<f32>, 8>(
+    vec3<f32>(0.42, 0.60, 0.30),  // broadleaf — oak-crown
+    vec3<f32>(0.48, 0.62, 0.34),  // broadleaf-pointed — birch-crown
+    vec3<f32>(0.30, 0.52, 0.28),  // conifer — pine-crown
+    vec3<f32>(0.26, 0.42, 0.22),  // conifer-sparse
+    vec3<f32>(0.60, 0.74, 0.38),  // willow
+    vec3<f32>(0.34, 0.56, 0.22),  // palm — tropical crown
+    vec3<f32>(0.52, 0.66, 0.26),  // poplar — bright yellow-green
+    vec3<f32>(0.80, 0.42, 0.14),  // autumn-broadleaf — orange
   );
-  // Palettes are tree-only (3 entries): species 3/4 (reeds/rocks) ride the
-  // last tree palette, which never shows because `heightM = 0` collapses
-  // the billboard above and `species` is also clamped before the
-  // fragment reads the atlas layer.
-  let paletteIdx = min(species, 2u);
+  // Palettes cover the 8 tree species. Species 8/9 (reeds/rocks) ride the
+  // last tree palette — they never show because `heightM = 0` collapses
+  // the billboard and `species` is clamped before the fragment reads the
+  // atlas layer.
+  let paletteIdx = min(species, 7u);
   out.baseCol = BASE_PAL[paletteIdx];
   out.crownCol = CROWN_PAL[paletteIdx];
   // Billboard UV (#719 VP-01): each crossed quad maps its own varying
@@ -180,20 +193,30 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // use it to mask the quad into a tree shape via alpha blending (the pass's
   // blend state is premult-friendly src-alpha / one-minus-src-alpha).
   //
-  // #686 D1c — the atlas now carries FOLIAGE_VARIANT_COUNT (= 6) crown
-  // silhouettes per species, laid out as
-  // `layer = species * FOLIAGE_VARIANT_COUNT + variantIdx`. Pick the
-  // variant from the per-instance seed so two broadleaves next to each
-  // other read as "the same species, different tree" — Biketerra's
-  // trick for breaking a monoculture bank.
-  let variantIdx = u32(floor(in.tintSeed * 6.0));
-  let layer = i32(in.species * 6u + min(variantIdx, 5u));
-  let tex = textureSample(foliageAtlas, foliageSampler, in.uv, layer);
+  // #917 FR1 — each layer is one species, holding FOLIAGE_VARIANT_COUNT
+  // (= 4) crown silhouettes packed as a 2×2 tile grid. The quadrant is
+  // picked from the per-instance seed so two broadleaves next to each
+  // other read as "the same species, different tree" without a per-
+  // instance texture-array lookup. Clamping the sampled UV a half-texel
+  // inside the quadrant stops filtering from bleeding the neighbour's
+  // crown over the tile edge.
+  let variantIdx = u32(floor(in.tintSeed * 4.0));
+  let v = min(variantIdx, 3u);
+  let quadX = f32(v & 1u);
+  let quadY = f32((v >> 1u) & 1u);
+  // Each layer is one 2×2 tile grid: a half-wide tile times (quadX, quadY).
+  // `in.uv` is [0, 1] in tile-local coords; `tileUv` is the same point in
+  // layer-local coords.
+  let tileUv = vec2<f32>(quadX, quadY) * 0.5 + in.uv * 0.5;
+  let layer = i32(min(in.species, 7u));
+  let tex = textureSample(foliageAtlas, foliageSampler, tileUv, layer);
   // Discard pixels that are mostly transparent so the depth test still carves
   // the tree silhouette (otherwise distant foliage occludes the water behind).
   if (tex.a < 0.05) { discard; }
-  // #847 FR4 — winter thins a deciduous crown (conifers keep theirs).
-  if (u32(season.x + 0.5) == 3u && in.species != 1u) {
+  // #847 FR4 — winter thins a deciduous crown. Conifers (species 2),
+  // conifer-sparse (3) and palm (5) keep theirs year-round.
+  let evergreen = in.species == 2u || in.species == 3u || in.species == 5u;
+  if (u32(season.x + 0.5) == 3u && !evergreen) {
     let px = floor(in.pos.xy);
     if (fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y)) > WINTER_LEAF_SHARE) { discard; }
   }
@@ -219,12 +242,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let lightMul = 1.0 + tj * 0.05;
   // #847 FR4/FR6 — the season's palette, by the same curve as the kit
   // trees so a crown keeps its colour across the LOD seam. Conifers
-  // (species 1) are evergreen.
+  // (species 2/3) and palm (5) are evergreen; `autumn-broadleaf`
+  // (species 7) carries its own baked autumn palette and bypasses the
+  // seasonal shift so it stays warm year-round.
   let paletteCol = seasonalCrown(
     mix(in.baseCol, in.crownCol, clamp(in.worldY, 0.0, 1.0)) * tintMul * lightMul,
     u32(season.x + 0.5),
     tj,
-    in.species == 1u,
+    evergreen || in.species == 7u,
   );
   // Leaf texture's RGB is a grey leaf tone; multiply by the species palette.
   let col = paletteCol * tex.rgb * shade;

@@ -29,12 +29,20 @@ describe('layoutReeds / layoutRocks (#591-fu)', () => {
     expect(layoutRocks({ curve: null })).toEqual([]);
   });
 
-  it('every reed carries species 3 and every rock carries species 4', () => {
+  it('every reed carries REED_SPECIES and every rock carries ROCK_SPECIES', () => {
     const curve = straightCurve(200);
     const reeds = layoutReeds({ curve });
     const rocks = layoutRocks({ curve });
     for (const r of reeds) expect(r.species).toBe(REED_SPECIES);
     for (const r of rocks) expect(r.species).toBe(ROCK_SPECIES);
+  });
+
+  it('reed and rock species indices sit past the sprite species slots (#917 FR2)', () => {
+    // #917 FR2 moved reeds/rocks to indices 8/9 to make room for the
+    // eight sprite tree species in 0..7. This guards against a
+    // regression that re-uses one of the tree indices.
+    expect(REED_SPECIES).toBe(8);
+    expect(ROCK_SPECIES).toBe(9);
   });
 
   it('stays under the React per-profile caps (REED_MAX, ROCK_MAX)', () => {
