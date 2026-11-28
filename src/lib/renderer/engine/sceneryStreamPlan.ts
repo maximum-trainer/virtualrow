@@ -34,7 +34,29 @@ export interface SceneryStreamEntry {
   instanceDistances?: Float64Array;
   /** #727 FR3 — every instance's x, z, for the "still close by" check. */
   instanceXZ?: Float32Array;
+  /** #726 FR7 — the shortest look-ahead this model's kind is requested at, metres. */
+  lookaheadFloorMeters?: number;
 }
+
+/** #726 FR7 — the far silhouettes: horizon strips, landforms and distant islets. */
+const SILHOUETTE = /^(f1[0-2]-|f4[5-7]-|g\d\d-)/;
+/** #726 FR7 — buildings: the boathouse/clubhouse tier and the regional kits. */
+const BUILDING = /^(b\d\d-|d-)/;
+/** #726 FR7 — how far ahead each kind is pre-streamed. */
+export const SILHOUETTE_LOOKAHEAD_METRES = 3000;
+export const BUILDING_LOOKAHEAD_METRES = 800;
+
+/**
+ * #726 FR7 — the look-ahead a model's kind needs: a silhouette is seen
+ * kilometres out and a building some way past the trees, so each is asked
+ * for before it can be seen; anything else at the plain floor.
+ */
+export const streamLookaheadFloorFor = (id: string): number =>
+  SILHOUETTE.test(id)
+    ? SILHOUETTE_LOOKAHEAD_METRES
+    : BUILDING.test(id)
+      ? BUILDING_LOOKAHEAD_METRES
+      : SCENERY_LOOKAHEAD_FLOOR_METRES;
 
 /** #727 FR3 — how far behind the boat (route metres) a model stays wanted. */
 export const SCENERY_KEEP_BEHIND_METRES = 150;
@@ -101,7 +123,13 @@ export const planSceneryStream = (
       if (d < trigger) trigger = d;
     });
     distances.sort();
-    return { id: g.id, triggerDistanceMeters: trigger, instanceDistances: distances, instanceXZ: xz };
+    return {
+      id: g.id,
+      triggerDistanceMeters: trigger,
+      instanceDistances: distances,
+      instanceXZ: xz,
+      lookaheadFloorMeters: streamLookaheadFloorFor(g.id),
+    };
   });
   entries.sort((a, b) => a.triggerDistanceMeters - b.triggerDistanceMeters);
   return entries;
@@ -116,6 +144,12 @@ export interface SceneryModelsToLoadOptions {
    * non-looped row — then the planner uses its original linear horizon.
    */
   loopRouteMeters?: number;
+  /**
+   * #726 FR7 — widen each model's window to its kind's look-ahead (default).
+   * The start window (FR1) passes false, so the first frame waits only for
+   * what is near.
+   */
+  kindFloors?: boolean;
 }
 
 /**
@@ -139,11 +173,12 @@ export const sceneryModelsToLoad = (
   maxCount: number,
   options: SceneryModelsToLoadOptions = {},
 ): string[] => {
-  const { loopRouteMeters } = options;
+  const { loopRouteMeters, kindFloors = true } = options;
+  const windowFor = (entry: SceneryStreamEntry): number =>
+    kindFloors ? Math.max(lookaheadMeters, entry.lookaheadFloorMeters ?? 0) : lookaheadMeters;
   if (loopRouteMeters !== undefined && loopRouteMeters > 0) {
     const L = loopRouteMeters;
     const position = ((boatDistanceMeters % L) + L) % L;
-    const horizon = Math.min(lookaheadMeters, L);
     const forward = (triggerDistanceMeters: number): number => {
       const offset = (((triggerDistanceMeters - position) % L) + L) % L;
       return offset;
@@ -152,7 +187,7 @@ export const sceneryModelsToLoad = (
     const candidates = plan
       .filter((entry) => !loaded.has(entry.id))
       .map((entry) => ({ entry, offset: forward(entry.triggerDistanceMeters) }))
-      .filter(({ offset }) => offset <= horizon)
+      .filter(({ entry, offset }) => offset <= Math.min(windowFor(entry), L))
       .sort((a, b) => a.offset - b.offset);
     for (const { entry } of candidates) {
       if (out.length >= maxCount) break;
@@ -161,12 +196,14 @@ export const sceneryModelsToLoad = (
     return out;
   }
 
-  const horizon = boatDistanceMeters + lookaheadMeters;
+  const farthest = boatDistanceMeters + (kindFloors ? Math.max(lookaheadMeters, SILHOUETTE_LOOKAHEAD_METRES) : lookaheadMeters);
   const out: string[] = [];
   for (const entry of plan) {
     if (out.length >= maxCount) break;
     if (loaded.has(entry.id)) continue;
-    if (entry.triggerDistanceMeters > horizon) break; // ascending → nothing further qualifies
+    if (entry.triggerDistanceMeters > farthest) break; // ascending → nothing further qualifies
+    const horizon = boatDistanceMeters + windowFor(entry);
+    if (entry.triggerDistanceMeters > horizon) continue;
     // #727 FR3 — skip a model whose instances are all behind the boat.
     if (!hasInstanceWithin(entry, boatDistanceMeters - SCENERY_KEEP_BEHIND_METRES, horizon)) continue;
     out.push(entry.id);
@@ -197,7 +234,7 @@ export const sceneryModelsToUnload = (
     const entry = byId.get(id);
     if (!entry?.instanceDistances || !entry.instanceXZ) continue;
     const from = boatDistanceMeters - SCENERY_KEEP_BEHIND_METRES;
-    const to = boatDistanceMeters + lookaheadMeters + SCENERY_KEEP_AHEAD_EXTRA_METRES;
+    const to = boatDistanceMeters + Math.max(lookaheadMeters, entry.lookaheadFloorMeters ?? 0) + SCENERY_KEEP_AHEAD_EXTRA_METRES;
     if (hasInstanceWithin(entry, from, to)) continue;
     let close = false;
     const xz = entry.instanceXZ;
