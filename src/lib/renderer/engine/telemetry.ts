@@ -321,6 +321,8 @@ export interface Rower3DBuildings {
   landmarks: number;
   /** #765 FR10 — where the built form came from: network, cache or unavailable. */
   source: 'network' | 'cache' | 'unavailable';
+  /** #846 FR1 — the wall and roof materials bound: KTX2, PNG, or the flat placeholder until one loads. */
+  materials: 'ktx2' | 'png' | 'placeholder';
 }
 
 /**
@@ -547,6 +549,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       skylineInstances: 0,
       landmarks: 0,
       source: 'unavailable',
+      materials: 'placeholder',
     },
     boat: {
       x: 0,

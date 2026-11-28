@@ -103,3 +103,25 @@ describe('mergeSceneryPrimitives', () => {
     expect(Array.from(merged.colors.slice(0, 4))).toEqual(Array.from(new Float32Array([0.2, 0.2, 0.9, 1])));
   });
 });
+
+describe('mergeSceneryPrimitives textures (#846 FR5, D4-a)', () => {
+  it('keeps TEXCOORD_0 for the textured primitive, flags it, and names the model albedo', async () => {
+    const { loadGlb } = await import('../../../scenery/glbLoader');
+    const { texturedWallGlb } = await import('../../../scenery/__tests__/_texturedGlb');
+    const merged = mergeSceneryPrimitives((await loadGlb(texturedWallGlb())).primitives);
+    expect(merged.uvs).toHaveLength(8 * 3);
+    // The wall's four vertices sample the texture...
+    expect(Array.from(merged.uvs.slice(0, 12))).toEqual([0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 1]);
+    // ...the flat-colour roof keeps its colour.
+    expect(Array.from(merged.uvs.slice(12))).toEqual(new Array(12).fill(0));
+    expect(merged.albedo?.uri).toBe('wall_brick.ktx2');
+  });
+
+  it('leaves a flat-colour model untextured (the kit fallback)', () => {
+    const merged = mergeSceneryPrimitives([
+      { positions: new Float32Array(9), normals: new Float32Array(9), indices: new Uint16Array([0, 1, 2]), baseColor: [1, 0, 0, 1] },
+    ]);
+    expect(Array.from(merged.uvs)).toEqual(new Array(9).fill(0));
+    expect(merged.albedo).toBeUndefined();
+  });
+});

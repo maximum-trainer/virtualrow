@@ -317,3 +317,23 @@ function encodeGlb(json: any, bin: Uint8Array): Uint8Array {
   out.set(bin, binHeaderOff + 8);
   return out;
 }
+
+describe('loadGlb textures (#846 FR5)', () => {
+  it('reads TEXCOORD_0 and the base-colour texture a material points at through KHR_texture_basisu', async () => {
+    const { texturedWallGlb } = await import('./_texturedGlb');
+    const model = await loadGlb(texturedWallGlb());
+    const [wall, roof] = model.primitives;
+    expect(Array.from(wall.uvs!)).toEqual([0, 1, 1, 1, 1, 0, 0, 0]);
+    expect(wall.baseColorTexture).toEqual({ uri: 'wall_brick.ktx2', mimeType: 'image/ktx2' });
+    expect(roof.uvs).toBeUndefined();
+    expect(roof.baseColorTexture).toBeUndefined();
+  });
+
+  it('hands back an embedded image as bytes', async () => {
+    const { texturedWallGlb } = await import('./_texturedGlb');
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    const model = await loadGlb(texturedWallGlb({ embedded: png }));
+    expect(Array.from(model.primitives[0].baseColorTexture!.bytes!)).toEqual(Array.from(png));
+    expect(model.primitives[0].baseColorTexture!.mimeType).toBe('image/png');
+  });
+});

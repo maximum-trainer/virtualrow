@@ -33,11 +33,16 @@ struct SceneryInstance {
 // length in seconds, z the visibility distance beyond which there is no
 // fade (`sceneryReveal.ts` holds the same curve on the CPU).
 @group(1) @binding(2) var<uniform> reveal: vec4<f32>;
+// #846 FR5 — the mesh's albedo texture (1×1 white for a flat-colour mesh);
+// a vertex samples it where its `uv.z` is 1.
+@group(1) @binding(3) var albedoTex: texture_2d<f32>;
+@group(1) @binding(4) var albedoSampler: sampler;
 
 struct VsIn {
   @location(0) position: vec3<f32>,
   @location(1) normal: vec3<f32>,
   @location(2) color: vec4<f32>,
+  @location(3) uv: vec3<f32>,
 };
 
 struct VsOut {
@@ -49,6 +54,7 @@ struct VsOut {
   @location(4) @interpolate(flat) instance: u32,
   @location(5) worldPos: vec3<f32>,
   @location(6) viewZ: f32,
+  @location(7) uv: vec3<f32>,
 };
 
 @vertex
@@ -67,11 +73,16 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   out.instance = ii;
   out.worldPos = world.xyz;
   out.viewZ = -(frame.view * world).z;
+  out.uv = in.uv;
   return out;
 }
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+  // #846 FR5 — sampled before any discard (uniform control flow); a
+  // flat-colour vertex (uv.z 0) keeps its colour.
+  let texel = textureSample(albedoTex, albedoSampler, in.uv.xy).rgb;
+  let albedo = in.color.rgb * mix(vec3<f32>(1.0), texel, clamp(in.uv.z, 0.0, 1.0));
   // #726 FR3 — a model streamed in mid-ride dithers in over `reveal.y`
   // seconds instead of popping in at full opacity. Interleaved gradient
   // noise on the pixel picks which fragments survive, so the opaque pass
@@ -105,7 +116,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);
   let shade = ambient + halfLambert * halfLambert * 0.75 * sunLit;
   let inst = instances[in.instance];
-  let lit = in.color.rgb * shade;
+  let lit = albedo * shade;
   // #728 FR2 / #713 D3a — per-instance tint. `flat` holds the tint's
   // brightness whatever the light, so the ghost reads the same at dusk
   // as at midday.

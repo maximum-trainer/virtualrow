@@ -13,6 +13,9 @@ beforeAll(() => {
   (globalThis as unknown as { GPUBufferUsage: Record<string, number> }).GPUBufferUsage = {
     VERTEX: 32, INDEX: 16, STORAGE: 128, UNIFORM: 64, COPY_DST: 8,
   };
+  (globalThis as unknown as { GPUTextureUsage: Record<string, number> }).GPUTextureUsage ??= {
+    COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, STORAGE_BINDING: 8, RENDER_ATTACHMENT: 16,
+  };
 });
 
 /**
@@ -50,6 +53,8 @@ const makeDevice = () => {
       getBindGroupLayout: vi.fn(() => ({})),
     })),
     createBuffer: vi.fn((_desc?: GPUBufferDescriptor) => makeBuffer()),
+    createTexture: vi.fn(() => ({ createView: vi.fn(() => ({})), destroy: vi.fn() })),
+    createSampler: vi.fn(() => ({})),
     createBindGroup: vi.fn((desc: GPUBindGroupDescriptor) => {
       bindGroups.push(desc);
       return {} as GPUBindGroup;
@@ -66,6 +71,7 @@ const makeInput = (over: Partial<SceneryMeshInput> = {}): SceneryMeshInput => ({
   indices: over.indices ?? new Uint16Array([0, 1, 2]),
   baseColor: over.baseColor ?? [0.3, 0.5, 0.4, 1],
   ...(over.colors ? { colors: over.colors } : {}),
+  ...(over.uvs ? { uvs: over.uvs } : {}),
   maxInstances: over.maxInstances ?? 4,
   ...(over.revealAt !== undefined ? { revealAt: over.revealAt } : {}),
 });
@@ -780,5 +786,44 @@ describe('culling by cell (#727)', () => {
     p.register({ ...makeInput({ id: 'hull' }), instanceGroup: { name: 'scull', index: 0 } });
     expect(p.unregister('hull')).toBe(false);
     expect(p.meshCount).toBe(1);
+  });
+});
+
+describe('kit textures (#846 FR5)', () => {
+  it('binds a shared white albedo and a zero UV stream for a flat-colour mesh', async () => {
+    const { device, bindGroups } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(makeInput({ id: 'shed' }));
+    const entries = (bindGroups.at(-1) as GPUBindGroupDescriptor).entries as GPUBindGroupEntry[];
+    expect(entries.map((e) => e.binding).sort()).toEqual([1, 2, 3, 4]);
+    p.setInstances('shed', [mat4Identity(mat4())]);
+    const { pass, setVertexBuffer } = makePass();
+    const encoder = { beginRenderPass: vi.fn(() => pass) } as unknown as GPUCommandEncoder;
+    p.encode({ encoder, swapView: {} as GPUTextureView, depthView: {} as GPUTextureView } as never);
+    expect(setVertexBuffer.mock.calls.some((c) => c[0] === 3)).toBe(true);
+  });
+
+  it('uploads the UVs of a textured mesh and rebinds when its albedo arrives', async () => {
+    const { device, bindGroups } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    const uvs = new Float32Array([0, 0, 1, 1, 0, 1, 0, 1, 1]);
+    p.register(makeInput({ id: 'house', uvs }));
+    const uvBuffer = (device.createBuffer as unknown as { mock: { calls: [GPUBufferDescriptor][] } }).mock.calls.find((c) => c[0].label === 'sceneryMesh:house-uv');
+    expect(uvBuffer).toBeDefined();
+    const before = bindGroups.length;
+    const createView = vi.fn(() => ({ label: 'brick' }));
+    const brick = { createView } as unknown as GPUTexture;
+    p.setAlbedo('house', brick);
+    expect(bindGroups.length - before).toBe(2); // opaque + translucent
+    const entries = (bindGroups.at(-1) as GPUBindGroupDescriptor).entries as GPUBindGroupEntry[];
+    expect(entries.find((e) => e.binding === 3)?.resource).toEqual({ label: 'brick' });
+    // The same texture again changes nothing.
+    p.setAlbedo('house', brick);
+    expect(createView).toHaveBeenCalledTimes(1);
+  });
+
+  it('samples the albedo where the vertex asks and keeps the flat colour elsewhere', () => {
+    expect(sceneryMeshWgsl).toContain('@group(1) @binding(3) var albedoTex: texture_2d<f32>;');
+    expect(sceneryMeshWgsl).toContain('mix(vec3<f32>(1.0), texel, clamp(in.uv.z, 0.0, 1.0))');
   });
 });

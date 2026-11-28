@@ -17,7 +17,7 @@ import {
   type GlbDecodeResponse,
   type GlbModelRequest,
 } from './glbDecodeWorker';
-import type { GlbModel } from './glbLoader';
+import type { GlbModel, GlbTextureRef } from './glbLoader';
 
 export interface DecodedScenery {
   positions: Float32Array;
@@ -25,6 +25,11 @@ export interface DecodedScenery {
   indices: Uint16Array | Uint32Array;
   colors: Float32Array;
   baseColor: [number, number, number, number];
+  /** #846 FR5 — vec3 per vertex (u, v, textured). */
+  uvs: Float32Array;
+  /** #846 FR5 — the model's albedo (and normal) image, relative to its URL or embedded. */
+  albedo?: GlbTextureRef;
+  normalMap?: GlbTextureRef;
 }
 
 export interface GlbDecoderPool {
@@ -117,6 +122,9 @@ const createWorkerPool = (factory: () => Worker): GlbDecoderPool => {
         indices: msg.indicesIs32 ? new Uint32Array(msg.indices) : new Uint16Array(msg.indices),
         colors: new Float32Array(msg.colors),
         baseColor: msg.baseColor,
+        uvs: new Float32Array(msg.uvs),
+        ...(msg.albedo ? { albedo: msg.albedo } : {}),
+        ...(msg.normalMap ? { normalMap: msg.normalMap } : {}),
       };
     },
     async decodeModel(url, { preserveNodeTransforms }) {

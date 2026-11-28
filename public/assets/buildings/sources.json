@@ -1,0 +1,150 @@
+{
+ "licence": "CC0 1.0",
+ "source": "https://polyhaven.com",
+ "tiles": [
+  {
+   "profile": 0,
+   "tile": [
+    0,
+    0
+   ],
+   "material": "brick",
+   "polyhaven": "brick_wall_02"
+  },
+  {
+   "profile": 0,
+   "tile": [
+    0,
+    1
+   ],
+   "material": "render",
+   "polyhaven": "painted_plaster_wall"
+  },
+  {
+   "profile": 0,
+   "tile": [
+    1,
+    0
+   ],
+   "material": "tile",
+   "polyhaven": "clay_roof_tiles_02"
+  },
+  {
+   "profile": 0,
+   "tile": [
+    1,
+    1
+   ],
+   "material": "slate",
+   "polyhaven": "roof_slates_02"
+  },
+  {
+   "profile": 1,
+   "tile": [
+    0,
+    0
+   ],
+   "material": "stone",
+   "polyhaven": "concrete_brick_wall_001"
+  },
+  {
+   "profile": 1,
+   "tile": [
+    0,
+    1
+   ],
+   "material": "glass-office",
+   "polyhaven": "concrete_tile_facade"
+  },
+  {
+   "profile": 1,
+   "tile": [
+    1,
+    0
+   ],
+   "material": "slate",
+   "polyhaven": "roof_slates_02"
+  },
+  {
+   "profile": 1,
+   "tile": [
+    1,
+    1
+   ],
+   "material": "flat-membrane",
+   "polyhaven": "bitumen"
+  },
+  {
+   "profile": 2,
+   "tile": [
+    0,
+    0
+   ],
+   "material": "concrete",
+   "polyhaven": "concrete_wall_008"
+  },
+  {
+   "profile": 2,
+   "tile": [
+    0,
+    1
+   ],
+   "material": "corrugated",
+   "polyhaven": "corrugated_iron"
+  },
+  {
+   "profile": 2,
+   "tile": [
+    1,
+    0
+   ],
+   "material": "flat-membrane",
+   "polyhaven": "bitumen"
+  },
+  {
+   "profile": 2,
+   "tile": [
+    1,
+    1
+   ],
+   "material": "metal-sheet",
+   "polyhaven": "box_profile_metal_sheet"
+  },
+  {
+   "profile": 3,
+   "tile": [
+    0,
+    0
+   ],
+   "material": "timber",
+   "polyhaven": "brown_planks_05"
+  },
+  {
+   "profile": 3,
+   "tile": [
+    0,
+    1
+   ],
+   "material": "render",
+   "polyhaven": "painted_plaster_wall"
+  },
+  {
+   "profile": 3,
+   "tile": [
+    1,
+    0
+   ],
+   "material": "tile",
+   "polyhaven": "clay_roof_tiles_02"
+  },
+  {
+   "profile": 3,
+   "tile": [
+    1,
+    1
+   ],
+   "material": "slate",
+   "polyhaven": "roof_slates_02"
+  }
+ ]
+}

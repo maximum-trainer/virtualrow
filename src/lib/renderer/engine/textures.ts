@@ -193,6 +193,8 @@ export const generateMips = (
   height: number,
   mipLevelCount: number,
   format: GPUTextureFormat,
+  /** #846 — the layer of a 2D-array texture to fill; omit for a plain 2D texture. */
+  layer?: number,
 ): void => {
   if (mipLevelCount <= 1) return;
   const module = device.createShaderModule({
@@ -232,8 +234,10 @@ export const generateMips = (
   for (let i = 1; i < mipLevelCount; i += 1) {
     w = Math.max(1, Math.floor(w / 2));
     h = Math.max(1, Math.floor(h / 2));
-    const srcView = texture.createView({ baseMipLevel: i - 1, mipLevelCount: 1 });
-    const dstView = texture.createView({ baseMipLevel: i, mipLevelCount: 1 });
+    const layerView: GPUTextureViewDescriptor =
+      layer === undefined ? {} : { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 };
+    const srcView = texture.createView({ ...layerView, baseMipLevel: i - 1, mipLevelCount: 1 });
+    const dstView = texture.createView({ ...layerView, baseMipLevel: i, mipLevelCount: 1 });
     const bind = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
