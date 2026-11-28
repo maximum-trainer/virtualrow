@@ -14,7 +14,7 @@ import type { Coordinate } from '../types/index';
 import type { SceneryProfile } from '../services/routeEnrichmentService';
 import { classifyPoint, type MaskFeature, type WaterMask } from './osmWaterMask';
 
-interface Metres {
+export interface Metres {
   x: number;
   y: number;
 }
@@ -225,11 +225,11 @@ class SegmentGrid<T> {
   }
 }
 
-const routeLength = (points: Metres[]) =>
+export const routeLength = (points: Metres[]) =>
   points.slice(1).reduce((total, point, index) => total + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0);
 
 /** Position and unit heading at a distance along the route. */
-const pointAlong = (points: Metres[], distance: number): { position: Metres; heading: Metres } => {
+export const pointAlong = (points: Metres[], distance: number): { position: Metres; heading: Metres } => {
   let travelled = 0;
   for (let index = 1; index < points.length; index++) {
     const a = points[index - 1];

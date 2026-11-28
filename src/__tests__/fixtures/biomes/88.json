@@ -1,0 +1,13 @@
+{
+ "courseId": 88,
+ "name": "Mission Bay GPS Speed Order",
+ "kind": "sand",
+ "sources": [
+  "biomes/88.osm.json"
+ ],
+ "expected": {
+  "stepMeters": 25,
+  "left": "ggggggggggggggggggggggggggggggggggggssssssgsssssgssssggggggggggggggggggggggggggssssgsssssssssggggggsgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggsssssssssggggsgsssssssssssssssgggggggggggggsgggg",
+  "right": "gggggggggggggggggggggggggggggggggggggggggvggggvvggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggssssssssssssssssggggggggggggggggggggssssssssssssssssssssggggggggsssssssssssssssssgggggggsggssssssssssgggggggggg"
+ }
+}

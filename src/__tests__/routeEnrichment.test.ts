@@ -653,6 +653,17 @@ describe('RouteEnrichmentService', () => {
       expect(enrichment.waterWidthMeters).toBe(14);
     });
 
+    it('records the shoreline biome on each bank every 25 m (#725 FR10)', async () => {
+      const stub = createFetchStub();
+      const service = new RouteEnrichmentService(stub.fetch, localStorage);
+      const enrichment = await service.enrichRoute(routeFixture);
+      const strip = enrichment.shoreBiomes!;
+      expect(strip.stepMeters).toBe(25);
+      expect(strip.left.length).toBeGreaterThan(0);
+      expect(strip.right).toHaveLength(strip.left.length);
+      expect(strip.left + strip.right).toMatch(/^[grvsk]+$/);
+    });
+
     it('retries a failed query once on the mirror', async () => {
       const stub = createFetchStub({ primaryStatus: 504 });
       const service = new RouteEnrichmentService(stub.fetch, localStorage);

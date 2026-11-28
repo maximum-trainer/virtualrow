@@ -80,9 +80,10 @@ describe('toEngineRoute (#570 AC2)', () => {
     // Even on `basic`/`low` the kit-tree species now contribute at least one
     // instance where the route carries any trees at all.
     expect(count(low)).toBeGreaterThan(0);
-    // Foliage pools (sprite tree layout) come from `foliagePlan`
-    // which is deterministic regardless of tier, so pool counts match.
-    expect((high?.pools ?? []).length).toBe((low?.pools ?? []).length);
+    // Foliage pools (sprite tree layout) come from `foliagePlan`, the same on
+    // every tier, plus whatever billboard trees the #725 FR8 floor plants.
+    expect((low?.pools ?? []).length).toBeGreaterThan(0);
+    expect((high?.pools ?? []).length).toBeGreaterThan(0);
   });
 
   it('places more foliage on a longer route (deterministic density scales with length)', () => {
@@ -589,5 +590,21 @@ describe('woodland kit trees grounded on terrain (#886 FR3)', () => {
     for (const t of wooded) {
       expect(t.position[1]).toBe(0);
     }
+  });
+});
+
+describe('toEngineRoute shoreline biomes (#725 FR10)', () => {
+  it('hands the bank the measured shoreline biome along each side, and none without it', () => {
+    const base = makeRoute();
+    const enrichment = {
+      waterWidthMeters: 40, segmentProfiles: [], elevations: [], buildings: null, crossings: null, waterBodyType: 'river',
+      shoreBiomes: { stepMeters: 25, left: 'ssgg', right: 'rrkk' },
+    } as unknown as Parameters<typeof toEngineRoute>[1];
+    const route = toEngineRoute(base, enrichment);
+    expect(route?.shoreForProgress?.(0.1, 'left')).toBe('sand');
+    expect(route?.shoreForProgress?.(0.9, 'left')).toBe('grass');
+    expect(route?.shoreForProgress?.(0.1, 'right')).toBe('reed');
+    expect(route?.shoreForProgress?.(0.9, 'right')).toBe('rock');
+    expect(toEngineRoute(base)?.shoreForProgress).toBeUndefined();
   });
 });
