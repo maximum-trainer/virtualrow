@@ -12,6 +12,7 @@ import {
   SHADOW_UNIFORMS_WGSL,
 } from '../engine/shaderSnippets';
 import { buildWaterStrip, type WaterEdges } from '../plan/waterStrip';
+import { appendBasinDiscsToStrip } from '../plan/basinFootprint';
 import { WATER_EFFECTS_WGSL, WAKE_TRAIL_POINTS, packWakeTrail, type WakeTrail } from '../plan/waterEffects';
 import waterWgsl from './water.wgsl?raw';
 
@@ -141,7 +142,10 @@ export const createWaterPass = async ({
     });
   let reflectionBindGroup = reflectionGroup(standInColour.createView(), standInDepth.createView());
 
-  const geom = buildWaterStrip(curve, { edgesForProgress });
+  // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
+  // water-strip buffers. One `drawIndexed` covers strip + both basins.
+  const stripOnly = buildWaterStrip(curve, { edgesForProgress });
+  const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null);
   const positionBuffer = device.createBuffer({
     label: 'water-pos',
     size: geom.positions.byteLength,
