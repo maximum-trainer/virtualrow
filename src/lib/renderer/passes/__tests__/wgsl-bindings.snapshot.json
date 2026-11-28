@@ -459,6 +459,12 @@
       "binding": 1,
       "name": "lighting",
       "resourceType": 0
+    },
+    {
+      "group": 0,
+      "binding": 2,
+      "name": "sky",
+      "resourceType": 0
     }
   ],
   "ssao.wgsl": [

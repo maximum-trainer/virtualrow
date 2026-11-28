@@ -215,8 +215,22 @@ fn applyFog(col: vec3<f32>, toFrag: vec3<f32>) -> vec3<f32> {
   if (f <= 0.0) {
     return col;
   }
-  let horizon = skyColourToward(normalize(vec3<f32>(toFrag.x, 0.0, toFrag.z) + vec3<f32>(1e-5, 0.0, 0.0)));
-  return mix(col, horizon, f);
+  let dir = normalize(vec3<f32>(toFrag.x, 0.0, toFrag.z) + vec3<f32>(1e-5, 0.0, 0.0));
+  let horizon = skyColourToward(dir);
+  if (frame.fog.w < 0.5) {
+    return mix(col, horizon, f);
+  }
+  // #893 FR2 (medium and up) — scattering by wavelength: blue is scattered
+  // out of the line of sight sooner than red (Rayleigh), so distance takes
+  // the blue first and a far bank goes warm-grey into blue haze; toward the
+  // sun, forward (Mie) scattering adds a warm glow that a low sun makes
+  // golden.
+  let fc = clamp(vec3<f32>(f * 0.8, f, f * 1.2), vec3<f32>(0.0), vec3<f32>(AERIAL_FOG_MAX));
+  let s = normalize(frame.sunDir);
+  let toward = max(dot(dir, normalize(vec3<f32>(s.x, 0.0, s.z) + vec3<f32>(1e-5, 0.0, 0.0))), 0.0);
+  let mie = pow(toward, 8.0) * (1.0 - clamp(s.y * 2.0, 0.0, 1.0)) * 0.35;
+  let inscatter = horizon + lighting.horizonWarm.rgb * mie;
+  return mix(col, inscatter, fc);
 }
 `;
 
