@@ -75,6 +75,12 @@ export interface BuildingTierCaps {
    *  stroke. Pairs with the hull wake pass. Off on `basic`, on from
    *  `low` upward — the sim is tiny (~16 particles per second). */
   drawOarSplash: boolean;
+  /** #894 FR1 — the boat's wake rings tilt the water. Medium and up. */
+  drawWaterWake: boolean;
+  /** #894 FR3 — sun glitter: a tight specular sparkle on the water. Medium and up. */
+  drawWaterGlitter: boolean;
+  /** #894 FR4 — partial screen-space reflections of the bank and buildings (extra-high). */
+  drawWaterSsr: boolean;
   /** #493 Phase 5 / FR9 / AC7 — per-tier polygon-water vertex cap.
    *  OSM lake rings can carry tens of thousands of vertices; this is
    *  the budget `simplifyRing` (polygonSimplify.ts) decimates each
@@ -139,6 +145,9 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: false,
     drawWakeParticles: false,
     drawOarSplash: false,
+    drawWaterWake: false,
+    drawWaterGlitter: false,
+    drawWaterSsr: false,
     polygonWaterMaxVertices: 256,
     maxBuildingsPerSegment: 0,
     maxBuildingsPerKm: 0,
@@ -168,6 +177,9 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawWaterWake: false,
+    drawWaterGlitter: false,
+    drawWaterSsr: false,
     polygonWaterMaxVertices: 512,
     maxBuildingsPerSegment: 8,
     maxBuildingsPerKm: 160,
@@ -197,6 +209,9 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawWaterWake: true,
+    drawWaterGlitter: true,
+    drawWaterSsr: false,
     polygonWaterMaxVertices: 1024,
     maxBuildingsPerSegment: 16,
     maxBuildingsPerKm: 320,
@@ -226,6 +241,9 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawWaterWake: true,
+    drawWaterGlitter: true,
+    drawWaterSsr: false,
     polygonWaterMaxVertices: 2048,
     maxBuildingsPerSegment: 32,
     maxBuildingsPerKm: 640,
@@ -255,6 +273,9 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawWaterWake: true,
+    drawWaterGlitter: true,
+    drawWaterSsr: true,
     polygonWaterMaxVertices: 4096,
     maxBuildingsPerSegment: 64,
     maxBuildingsPerKm: 1280,

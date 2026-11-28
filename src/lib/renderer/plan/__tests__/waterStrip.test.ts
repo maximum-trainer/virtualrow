@@ -103,6 +103,18 @@ describe('buildWaterStrip', () => {
     });
   });
 
+  it('gives each vertex its distance to either bank, for the shore foam (#894 FR2)', () => {
+    const edges = (t: number) => ({ left: 10 + t * 10, right: 5 });
+    const { positions, shore } = buildWaterStrip(null, { length: 100, divisions: 4, edgesForProgress: edges });
+    expect(shore.length).toBe((positions.length / 3) * 2);
+    for (let row = 0; row <= 4; row += 1) {
+      const width = 10 + (row / 4) * 10 + 5;
+      // Left vertex: on the left bank, the whole width from the right.
+      expect(Array.from(shore.slice(row * 4, row * 4 + 2))).toEqual([0, width]);
+      expect(Array.from(shore.slice(row * 4 + 2, row * 4 + 4))).toEqual([width, 0]);
+    }
+  });
+
   it('defaults divisions along the curve to one column per ~10 m of route', () => {
     // Curve ≈ 1000 m chord → ≥100 divisions picked by the length-scaled default.
     const curve = new RouteCurve(
