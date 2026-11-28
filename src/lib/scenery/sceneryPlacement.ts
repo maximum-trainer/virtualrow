@@ -450,6 +450,8 @@ export const placeAtProgress = (args: {
   ids?: readonly SceneryModelId[];
   terrain?: ReturnType<typeof buildTerrainProfile>;
   footprintLookup?: FootprintLookup | null;
+  /** Keep at least this far out from the route's centreline (metres), within the band. */
+  minOffset?: number;
 }): Placement | null => {
   const { curve, enrichment = null, track = null, side, cat, t, seed } = args;
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
@@ -465,8 +467,9 @@ export const placeAtProgress = (args: {
   if (!id) return null;
   const halfWidth = waterHalfWidthAt(enrichment, t, side);
   const radius = footprintRadiusFor(id, args.footprintLookup ?? BUILT_IN_FOOTPRINT_LOOKUP);
-  const range = placementOffsetRange(cat, halfWidth, radius, bandsClearOf(halfWidth)[cat][1]);
-  if (!range) return null;
+  const band = placementOffsetRange(cat, halfWidth, radius, bandsClearOf(halfWidth)[cat][1]);
+  if (!band) return null;
+  const range = { inner: Math.min(band.outer, Math.max(band.inner, args.minOffset ?? 0)), outer: band.outer };
   const offset = sign * (range.inner + seededRandom(seed + 1) * (range.outer - range.inner));
   const relief = getTerrainReliefForProgress(args.terrain ?? buildTerrainProfile(enrichment?.elevations), t);
   const baseRot = Math.atan2(sample.tangent[0], sample.tangent[2]);

@@ -49,6 +49,13 @@ export interface FloorSide {
   blocked: number[];
 }
 
+/**
+ * Metres from the route's centreline the floor's fill trees keep beyond:
+ * the back of the kit-tree band, where a tree seen from the water is past
+ * the 90 m its shadow is drawn to, so the fill does not add shadow cost.
+ */
+export const FILL_TREE_MIN_OFFSET_M = 70;
+
 /** Metres of bank the floor is held over. */
 export const FLOOR_WINDOW_M = 100;
 
