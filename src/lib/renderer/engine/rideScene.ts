@@ -1571,10 +1571,10 @@ export const createRideScene = async (
     packFrameLighting(l, lightingScratch);
     device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
     postFx.setExposureBias(l.exposureBias);
-    // #846 FR9 window glow is rewired to the kit-mesh pass in the follow-up
-    // material-port commit (#890 FR3 second half). Until then the constant
-    // hour reading is still computed so the telemetry stays honest.
-    void windowGlowForHour(l.name === 'default' ? CONDITIONS_HOUR.midday : CONDITIONS_HOUR[l.name]);
+    // #846 FR9 — windows light up toward evening. Routed through the kit
+    // mesh pass (#890 FR3) so the dusk glow applies to d-osm-* instances
+    // whose vertices carry the kit's sentinel glass colour.
+    sceneryMeshPass.setWindowGlow(windowGlowForHour(l.name === 'default' ? CONDITIONS_HOUR.midday : CONDITIONS_HOUR[l.name]));
     const t = telemetry.conditions;
     t.name = l.name;
     t.sunElevationDeg = l.sunElevationDeg;
