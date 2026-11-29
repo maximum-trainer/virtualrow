@@ -4266,6 +4266,261 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "r-163-kief-finish-tower": {
+      "path": "public/assets/scenery/tier-r/163/r-163-kief-finish-tower.glb",
+      "bytesBefore": 28868,
+      "bytesAfter": 12628,
+      "trianglesBefore": 704,
+      "trianglesAfter": 704,
+      "bounds": [
+        -2400,
+        -5440,
+        0,
+        2850,
+        1900,
+        9550
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-163-kief-gravel-reed-shore": {
+      "path": "public/assets/scenery/tier-r/163/r-163-kief-gravel-reed-shore.glb",
+      "bytesBefore": 319260,
+      "bytesAfter": 71580,
+      "trianglesBefore": 9008,
+      "trianglesAfter": 9008,
+      "bounds": [
+        -5000,
+        -2000,
+        -200,
+        5000,
+        2500,
+        1900
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-163-rhine-floodplain-poplars": {
+      "path": "public/assets/scenery/tier-r/163/r-163-rhine-floodplain-poplars.glb",
+      "bytesBefore": 98568,
+      "bytesAfter": 21116,
+      "trianglesBefore": 2188,
+      "trianglesAfter": 1552,
+      "bounds": [
+        -17300,
+        -2283.23046875,
+        0,
+        17300,
+        2283.23046875,
+        24000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-164-grosskraftwerk-mannheim": {
+      "path": "public/assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.glb",
+      "bytesBefore": 51516,
+      "bytesAfter": 18944,
+      "trianglesBefore": 1032,
+      "trianglesAfter": 866,
+      "bounds": [
+        -33000,
+        -22919.796875,
+        0,
+        24750,
+        13300,
+        58000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-164-rhein-riprap-bank": {
+      "path": "public/assets/scenery/tier-r/164/r-164-rhein-riprap-bank.glb",
+      "bytesBefore": 22084,
+      "bytesAfter": 10784,
+      "trianglesBefore": 380,
+      "trianglesAfter": 380,
+      "bounds": [
+        -10000,
+        -10000,
+        -500,
+        10000,
+        3407.3076171875,
+        3600
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-164-rheinauen-poplar-stand": {
+      "path": "public/assets/scenery/tier-r/164/r-164-rheinauen-poplar-stand.glb",
+      "bytesBefore": 151020,
+      "bytesAfter": 34560,
+      "trianglesBefore": 3522,
+      "trianglesAfter": 2712,
+      "bounds": [
+        -20599.994140625,
+        -4585.24169921875,
+        0,
+        20600,
+        6478.12646484375,
+        31900
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-166-charles-granite-seawall": {
+      "path": "public/assets/scenery/tier-r/166/r-166-charles-granite-seawall.glb",
+      "bytesBefore": 12416,
+      "bytesAfter": 5284,
+      "trianglesBefore": 264,
+      "trianglesAfter": 264,
+      "bounds": [
+        -10000,
+        -6750,
+        -300,
+        10000,
+        850,
+        1700
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-166-harvard-house-tower": {
+      "path": "public/assets/scenery/tier-r/166/r-166-harvard-house-tower.glb",
+      "bytesBefore": 27568,
+      "bytesAfter": 11672,
+      "trianglesBefore": 580,
+      "trianglesAfter": 580,
+      "bounds": [
+        -12700,
+        -7300,
+        0,
+        12700,
+        7300,
+        40000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-166-weeks-footbridge": {
+      "path": "public/assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
+      "bytesBefore": 19852,
+      "bytesAfter": 7524,
+      "trianglesBefore": 504,
+      "trianglesAfter": 504,
+      "bounds": [
+        -27600,
+        -4150,
+        -1500,
+        27600,
+        4150,
+        9600
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-168-fish-creek-hardwood-treeline": {
+      "path": "public/assets/scenery/tier-r/168/r-168-fish-creek-hardwood-treeline.glb",
+      "bytesBefore": 264992,
+      "bytesAfter": 94032,
+      "trianglesBefore": 5168,
+      "trianglesAfter": 5168,
+      "bounds": [
+        -25136.193359375,
+        -6742.26953125,
+        0,
+        25963.544921875,
+        8924.0390625,
+        20000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-168-fish-creek-reed-bank": {
+      "path": "public/assets/scenery/tier-r/168/r-168-fish-creek-reed-bank.glb",
+      "bytesBefore": 17636,
+      "bytesAfter": 8864,
+      "trianglesBefore": 360,
+      "trianglesAfter": 360,
+      "bounds": [
+        -15000,
+        -4000,
+        -50,
+        15000,
+        4000,
+        2200
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-168-sra-fish-creek-boathouse": {
+      "path": "public/assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
+      "bytesBefore": 49424,
+      "bytesAfter": 18340,
+      "trianglesBefore": 1224,
+      "trianglesAfter": 1224,
+      "bounds": [
+        -12600,
+        -7500,
+        -700,
+        12600,
+        11500,
+        10800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-17-piestany-colonnade-bridge": {
+      "path": "public/assets/scenery/tier-r/17/r-17-piestany-colonnade-bridge.glb",
+      "bytesBefore": 50308,
+      "bytesAfter": 14252,
+      "trianglesBefore": 1128,
+      "trianglesAfter": 1128,
+      "bounds": [
+        -5500,
+        -29200,
+        0,
+        5500,
+        29200,
+        10900
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-17-thermia-palace-spa-hotel": {
+      "path": "public/assets/scenery/tier-r/17/r-17-thermia-palace-spa-hotel.glb",
+      "bytesBefore": 39404,
+      "bytesAfter": 16940,
+      "trianglesBefore": 783,
+      "trianglesAfter": 783,
+      "bounds": [
+        -25200,
+        -7200,
+        0,
+        25200,
+        7200,
+        30500
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-17-vah-stone-revetment": {
+      "path": "public/assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
+      "bytesBefore": 3620,
+      "bytesAfter": 4244,
+      "trianglesBefore": 36,
+      "trianglesAfter": 36,
+      "bounds": [
+        -15000,
+        -9800,
+        -800,
+        15000,
+        2000,
+        2800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
     }
   }
 }

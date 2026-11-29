@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8997388,
+  "totalBytes": 9348152,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3372,11 +3372,6 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 1.2747
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/102/r-102-fish-creek-cattail-margin.lod1.glb",
-        "bytes": 20196,
-        "triangles": 916
       }
     },
     "r-102-fish-creek-rowing-boathouse": {
@@ -3411,11 +3406,6 @@
         "radius": 26.8,
         "centreX": 0,
         "centreZ": 6.4996
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/102/r-102-saratoga-mixed-treeline.lod1.glb",
-        "bytes": 17476,
-        "triangles": 650
       }
     },
     "r-104-seekonk-boat-club-boathouse": {
@@ -3467,11 +3457,6 @@
         "radius": 18.5983,
         "centreX": 0.1667,
         "centreZ": 10.2003
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/104/r-104-seekonk-park-woods.lod1.glb",
-        "bytes": 16724,
-        "triangles": 610
       }
     },
     "r-106-crook-point-bascule-bridge": {
@@ -3501,11 +3486,6 @@
             "underside": 4.73
           }
         ]
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/106/r-106-crook-point-bascule-bridge.lod1.glb",
-        "bytes": 19000,
-        "triangles": 836
       }
     },
     "r-106-narragansett-boat-club": {
@@ -3557,11 +3537,6 @@
         "radius": 25.5499,
         "centreX": 0.4137,
         "centreZ": 8.4994
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/107/r-107-fairmount-park-woods.lod1.glb",
-        "bytes": 23428,
-        "triangles": 866
       }
     },
     "r-107-kelly-drive-stone-wall": {
@@ -3653,11 +3628,6 @@
         "radius": 28.0066,
         "centreX": 0.5598,
         "centreZ": 8.6897
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/109/r-109-swan-point-wooded-bluff.lod1.glb",
-        "bytes": 21580,
-        "triangles": 878
       }
     },
     "r-11-brno-dam-wall": {
@@ -3692,11 +3662,6 @@
         "radius": 28,
         "centreX": 0,
         "centreZ": 11.4995
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/11/r-11-bystrc-forested-ridge.lod1.glb",
-        "bytes": 22488,
-        "triangles": 836
       }
     },
     "r-11-prygl-rocky-wooded-shore": {
@@ -3737,11 +3702,6 @@
         "start": -32,
         "length": 64,
         "openings": []
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/114/r-114-cuyahoga-vertical-lift-bridge.lod1.glb",
-        "bytes": 14260,
-        "triangles": 740
       }
     },
     "r-114-flats-cement-silos": {
@@ -3810,11 +3770,6 @@
         "radius": 16.248,
         "centreX": 0.248,
         "centreZ": 0.7
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/115/r-115-quinsigamond-granite-riprap.lod1.glb",
-        "bytes": 15852,
-        "triangles": 596
       }
     },
     "r-115-wooded-turning-island": {
@@ -3832,11 +3787,6 @@
         "radius": 20.9991,
         "centreX": 0.0009,
         "centreZ": 7.9999
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/115/r-115-wooded-turning-island.lod1.glb",
-        "bytes": 26052,
-        "triangles": 1008
       }
     },
     "r-116-i290-lake-bridge": {
@@ -3979,11 +3929,6 @@
         "radius": 30.3,
         "centreX": -0.3,
         "centreZ": 11.3053
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/12/r-12-bystrc-wooded-ridge.lod1.glb",
-        "bytes": 29944,
-        "triangles": 1308
       }
     },
     "r-12-prygl-granite-rocky-shore": {
@@ -4223,11 +4168,6 @@
         "radius": 17.7099,
         "centreX": -1.2099,
         "centreZ": 7.9995
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/126/r-126-pitch-pine-treeline.lod1.glb",
-        "bytes": 14888,
-        "triangles": 626
       }
     },
     "r-13-prygl-granite-outcrops": {
@@ -4279,11 +4219,6 @@
         "radius": 28,
         "centreX": 0,
         "centreZ": 12.9992
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/13/r-13-prygl-wooded-ridge.lod1.glb",
-        "bytes": 23024,
-        "triangles": 930
       }
     },
     "r-14-vltava-granite-quay": {
@@ -4512,11 +4447,6 @@
         "start": -29,
         "length": 58,
         "openings": []
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/143/r-143-route-29-schuylerville-bridge.lod1.glb",
-        "bytes": 17164,
-        "triangles": 866
       }
     },
     "r-143-saratoga-monument": {
@@ -4619,11 +4549,6 @@
         "radius": 26.5,
         "centreX": 0,
         "centreZ": 11.9496
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/147/r-147-twente-poplar-row.lod1.glb",
-        "bytes": 13024,
-        "triangles": 566
       }
     },
     "r-147-twentekanaal-bowstring-bridge": {
@@ -4698,11 +4623,6 @@
         "radius": 19.3,
         "centreX": 0,
         "centreZ": 9.5002
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/149/r-149-twente-poplar-row.lod1.glb",
-        "bytes": 13448,
-        "triangles": 574
       }
     },
     "r-15-canal-towpath-stone-wall": {
@@ -4913,11 +4833,6 @@
         "radius": 17,
         "centreX": 0,
         "centreZ": 15.9997
-      },
-      "lod1": {
-        "path": "assets/scenery/tier-r/154/r-154-redwood-city-cement-silos.lod1.glb",
-        "bytes": 18424,
-        "triangles": 700
       }
     },
     "r-156-bay-levee-riprap": {
@@ -4969,6 +4884,273 @@
         "radius": 20,
         "centreX": 0,
         "centreZ": 1.6999
+      }
+    },
+    "r-163-kief-finish-tower": {
+      "path": "assets/scenery/tier-r/163/r-163-kief-finish-tower.glb",
+      "bytes": 12628,
+      "triangles": 704,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.4,
+        "maxX": 2.85,
+        "minZ": 0,
+        "maxZ": 9.5499,
+        "extentX": 5.25,
+        "extentZ": 9.5499,
+        "radius": 4.7749,
+        "centreX": 0.225,
+        "centreZ": 4.7749
+      }
+    },
+    "r-163-kief-gravel-reed-shore": {
+      "path": "assets/scenery/tier-r/163/r-163-kief-gravel-reed-shore.glb",
+      "bytes": 71580,
+      "triangles": 9008,
+      "compressed": true,
+      "footprint": {
+        "minX": -5,
+        "maxX": 5,
+        "minZ": -0.2,
+        "maxZ": 1.9,
+        "extentX": 10,
+        "extentZ": 2.0999,
+        "radius": 5,
+        "centreX": 0,
+        "centreZ": 0.85
+      }
+    },
+    "r-163-rhine-floodplain-poplars": {
+      "path": "assets/scenery/tier-r/163/r-163-rhine-floodplain-poplars.glb",
+      "bytes": 21116,
+      "triangles": 1552,
+      "compressed": true,
+      "footprint": {
+        "minX": -17.3,
+        "maxX": 17.3,
+        "minZ": -0.0003,
+        "maxZ": 23.9992,
+        "extentX": 34.6,
+        "extentZ": 23.9996,
+        "radius": 17.3,
+        "centreX": 0,
+        "centreZ": 11.9994
+      }
+    },
+    "r-164-grosskraftwerk-mannheim": {
+      "path": "assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.glb",
+      "bytes": 18944,
+      "triangles": 866,
+      "compressed": true,
+      "footprint": {
+        "minX": -32.9994,
+        "maxX": 24.75,
+        "minZ": 0,
+        "maxZ": 58,
+        "extentX": 57.7494,
+        "extentZ": 58,
+        "radius": 29,
+        "centreX": -4.1247,
+        "centreZ": 29
+      }
+    },
+    "r-164-rhein-riprap-bank": {
+      "path": "assets/scenery/tier-r/164/r-164-rhein-riprap-bank.glb",
+      "bytes": 10784,
+      "triangles": 380,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -0.4996,
+        "maxZ": 3.5996,
+        "extentX": 20,
+        "extentZ": 4.0992,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 1.55
+      }
+    },
+    "r-164-rheinauen-poplar-stand": {
+      "path": "assets/scenery/tier-r/164/r-164-rheinauen-poplar-stand.glb",
+      "bytes": 34560,
+      "triangles": 2712,
+      "compressed": true,
+      "footprint": {
+        "minX": -20.6,
+        "maxX": 20.6,
+        "minZ": 0,
+        "maxZ": 31.8991,
+        "extentX": 41.2,
+        "extentZ": 31.8992,
+        "radius": 20.6,
+        "centreX": 0,
+        "centreZ": 15.9496
+      }
+    },
+    "r-166-charles-granite-seawall": {
+      "path": "assets/scenery/tier-r/166/r-166-charles-granite-seawall.glb",
+      "bytes": 5284,
+      "triangles": 264,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -0.2998,
+        "maxZ": 1.6998,
+        "extentX": 20,
+        "extentZ": 1.9996,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.7
+      }
+    },
+    "r-166-harvard-house-tower": {
+      "path": "assets/scenery/tier-r/166/r-166-harvard-house-tower.glb",
+      "bytes": 11672,
+      "triangles": 580,
+      "compressed": true,
+      "footprint": {
+        "minX": -12.7,
+        "maxX": 12.7,
+        "minZ": 0,
+        "maxZ": 40,
+        "extentX": 25.4,
+        "extentZ": 40,
+        "radius": 20,
+        "centreX": 0,
+        "centreZ": 20
+      }
+    },
+    "r-166-weeks-footbridge": {
+      "path": "assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
+      "bytes": 7524,
+      "triangles": 504,
+      "compressed": true,
+      "footprint": {
+        "minX": -27.6,
+        "maxX": 27.6,
+        "minZ": -1.4991,
+        "maxZ": 9.5991,
+        "extentX": 55.2,
+        "extentZ": 11.0983,
+        "radius": 27.6,
+        "centreX": 0,
+        "centreZ": 4.05
+      },
+      "span": {
+        "axis": "x",
+        "start": -27.6,
+        "length": 55.2,
+        "openings": []
+      }
+    },
+    "r-168-fish-creek-hardwood-treeline": {
+      "path": "assets/scenery/tier-r/168/r-168-fish-creek-hardwood-treeline.glb",
+      "bytes": 94032,
+      "triangles": 5168,
+      "compressed": true,
+      "footprint": {
+        "minX": -25.1362,
+        "maxX": 25.9635,
+        "minZ": -0.0009,
+        "maxZ": 19.9995,
+        "extentX": 51.0997,
+        "extentZ": 20.0004,
+        "radius": 25.5499,
+        "centreX": 0.4137,
+        "centreZ": 9.9993
+      }
+    },
+    "r-168-fish-creek-reed-bank": {
+      "path": "assets/scenery/tier-r/168/r-168-fish-creek-reed-bank.glb",
+      "bytes": 8864,
+      "triangles": 360,
+      "compressed": true,
+      "footprint": {
+        "minX": -15,
+        "maxX": 15,
+        "minZ": -0.0507,
+        "maxZ": 2.1997,
+        "extentX": 30,
+        "extentZ": 2.2504,
+        "radius": 15,
+        "centreX": 0,
+        "centreZ": 1.0745
+      }
+    },
+    "r-168-sra-fish-creek-boathouse": {
+      "path": "assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
+      "bytes": 18340,
+      "triangles": 1224,
+      "compressed": true,
+      "footprint": {
+        "minX": -12.6,
+        "maxX": 12.6,
+        "minZ": -0.7006,
+        "maxZ": 10.7996,
+        "extentX": 25.2,
+        "extentZ": 11.5002,
+        "radius": 12.6,
+        "centreX": 0,
+        "centreZ": 5.0495
+      }
+    },
+    "r-17-piestany-colonnade-bridge": {
+      "path": "assets/scenery/tier-r/17/r-17-piestany-colonnade-bridge.glb",
+      "bytes": 14252,
+      "triangles": 1128,
+      "compressed": true,
+      "footprint": {
+        "minX": -5.4978,
+        "maxX": 5.4978,
+        "minZ": 0.0015,
+        "maxZ": 10.8995,
+        "extentX": 10.9957,
+        "extentZ": 10.8981,
+        "radius": 5.4978,
+        "centreX": 0,
+        "centreZ": 5.4505
+      },
+      "span": {
+        "axis": "x",
+        "start": -5.4978,
+        "length": 10.9957,
+        "openings": []
+      }
+    },
+    "r-17-thermia-palace-spa-hotel": {
+      "path": "assets/scenery/tier-r/17/r-17-thermia-palace-spa-hotel.glb",
+      "bytes": 16940,
+      "triangles": 783,
+      "compressed": true,
+      "footprint": {
+        "minX": -25.2,
+        "maxX": 25.2,
+        "minZ": 0,
+        "maxZ": 30.4999,
+        "extentX": 50.4,
+        "extentZ": 30.4999,
+        "radius": 25.2,
+        "centreX": 0,
+        "centreZ": 15.2499
+      }
+    },
+    "r-17-vah-stone-revetment": {
+      "path": "assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
+      "bytes": 4244,
+      "triangles": 36,
+      "compressed": true,
+      "footprint": {
+        "minX": -15,
+        "maxX": 15,
+        "minZ": -0.7998,
+        "maxZ": 2.8002,
+        "extentX": 30,
+        "extentZ": 3.6,
+        "radius": 15,
+        "centreX": 0,
+        "centreZ": 1.0002
       }
     },
     "scull-female": {
