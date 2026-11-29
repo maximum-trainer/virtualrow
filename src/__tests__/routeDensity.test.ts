@@ -44,12 +44,21 @@ const routeFor = (c: (typeof COURSES)[number]): WaterRoute =>
     createdAt: new Date(0),
   }) as unknown as WaterRoute;
 
+// Each scene is laid out once per course and tier: a long course at
+// extra-high is the costliest layout in the suite.
+const scenes = new Map<string, ReturnType<typeof toEngineRoute>>();
+const sceneOf = (route: WaterRoute, tier: PerformanceMode) => {
+  const key = `${route.id}|${tier}`;
+  if (!scenes.has(key)) scenes.set(key, toEngineRoute(route, null, tier));
+  return scenes.get(key)!;
+};
+
 describe.each(COURSES)('density floor on $name (#725 AC-R1)', (course) => {
   const route = routeFor(course);
   const length = lengthOf(course.coordinates);
 
   it.each(TIERS)('meets the %s floor on every 100 m of each bank it plants', (tier) => {
-    const scene = toEngineRoute(route, null, tier)!;
+    const scene = sceneOf(route, tier)!;
     const floor = DENSITY_FLOOR[tier];
     const report = scene.densityFloor!;
     expect(report).toBeDefined();
@@ -72,7 +81,7 @@ describe.each(COURSES)('density floor on $name (#725 AC-R1)', (course) => {
   });
 
   it('stays inside the kit budget at extra-high: instance data well under the 80 MB resident ceiling', () => {
-    const scene = toEngineRoute(route, null, 'extra-high')!;
+    const scene = sceneOf(route, 'extra-high')!;
     const instances = (scene.sceneryGlbs ?? []).reduce((n, g) => n + g.instances.length, 0);
     const perKm = instances / (length / 1000);
     expect(perKm).toBeLessThan(1500);
@@ -80,7 +89,7 @@ describe.each(COURSES)('density floor on $name (#725 AC-R1)', (course) => {
   });
 
   it('is deterministic', () => {
-    const a = toEngineRoute(route, null, 'medium')!;
+    const a = sceneOf(route, 'medium')!;
     const b = toEngineRoute({ ...route }, null, 'medium')!;
     expect(a.densityFloor).toEqual(b.densityFloor);
   });

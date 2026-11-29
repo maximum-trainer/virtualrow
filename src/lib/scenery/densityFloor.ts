@@ -56,6 +56,13 @@ export interface FloorSide {
  */
 export const FILL_TREE_MIN_OFFSET_M = 70;
 
+/**
+ * Fill attempts in a row a window may have turned away before the round
+ * moves on: past that the window is all but blocked, and the remaining
+ * attempts only cost layout time (seconds on a lap of a lake).
+ */
+export const FLOOR_PROBE_MISSES = 4;
+
 /** Metres of bank the floor is held over. */
 export const FLOOR_WINDOW_M = 100;
 
