@@ -197,7 +197,7 @@ jobs:
         # route curve draws. On a runner without a hardware adapter the engine
         # declines and each spec asserts the well-formed fallback instead of a
         # silent SwiftShader pass (#542 NFR5).
-        run: npx playwright test --config=playwright/playwright.config.ts --project=default playwright/tests/webgpu-ride-boat-moves.spec.ts playwright/tests/webgpu-ride-ghost.spec.ts playwright/tests/webgpu-ride-world-scale.spec.ts playwright/tests/webgpu-ride-route-loading.spec.ts playwright/tests/webgpu-ride-wake-foam.spec.ts playwright/tests/webgpu-ride-conditions.spec.ts playwright/tests/webgpu-ride-hud-safe-area.spec.ts playwright/tests/webgpu-ride-ghost-visibility.spec.ts
+        run: npx playwright test --config=playwright/playwright.config.ts --project=default playwright/tests/webgpu-ride-boat-moves.spec.ts playwright/tests/webgpu-ride-ghost.spec.ts playwright/tests/webgpu-ride-world-scale.spec.ts playwright/tests/webgpu-ride-route-loading.spec.ts playwright/tests/webgpu-ride-wake-foam.spec.ts playwright/tests/webgpu-ride-conditions.spec.ts playwright/tests/webgpu-ride-hud-safe-area.spec.ts playwright/tests/webgpu-ride-ghost-visibility.spec.ts playwright/tests/webgpu-bark-variance.spec.ts
       - name: Frame pacing per tier (#737 FR7)
         # 90 s demo rows at each tier, held to RENDER_BUDGET[tier].p95Ms, no
         # frame over 50 ms after 5 s and no in-row stall of 100 ms or more.
