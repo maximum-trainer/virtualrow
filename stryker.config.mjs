@@ -39,7 +39,7 @@ export default {
     '!src/lib/renderer/plan/**/__tests__/**',
     '!src/lib/renderer/plan/**/*.test.ts',
     'src/lib/renderer/engine/distanceSmoother.ts',
-    'src/lib/services/fitEncoderService.ts',
+    'src/lib/adapters/fitEncoderService.ts',
   ],
   // #588 AC4 — baseline survived-mutant count stays in CLAUDE.md.
   // Thresholds here mirror it: the gate flips red when the ratio drops

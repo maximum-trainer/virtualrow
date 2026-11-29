@@ -19,8 +19,8 @@ import type {
   LandmarkKind,
   PlaceKind,
   ScenePoint,
-} from '../services/landscapeService';
-import { LANDSCAPE_REACH_M } from '../services/landscapeArea';
+} from '../adapters/landscapeService';
+import { LANDSCAPE_REACH_M } from '../adapters/landscapeArea';
 import { LandCoverClass, classAt, type LandCoverMask } from './landCoverMask';
 import { heightAt, landformSurfaceAt, type ReliefPlacement } from './horizonRelief';
 import { nearestOnCourse, signedArea, stripsOnFacingEdges } from './treelinePlan';

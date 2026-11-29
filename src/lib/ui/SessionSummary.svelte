@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import type { ActivitySample, GeometrySource, WorkoutSession } from '../types/index';
-  import type { ActivityUploadResult } from '../services/intervalsIcuActivityService';
+  import type { ActivityUploadResult } from '../adapters/intervalsIcuActivityService';
   import { getAuth } from './authContext';
   import { getServices } from './servicesContext';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
@@ -104,7 +104,7 @@
 
   /** The FIT bytes for this row. Encoder is dynamically imported so it stays out of the main chunk. */
   async function encode(s: WorkoutSession): Promise<Uint8Array> {
-    const { encodeSession } = await import('../services/fitEncoderService');
+    const { encodeSession } = await import('../adapters/fitEncoderService');
     return encodeSession(s);
   }
 

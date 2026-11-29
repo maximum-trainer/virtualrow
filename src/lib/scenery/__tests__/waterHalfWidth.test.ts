@@ -3,7 +3,7 @@ import {
   waterHalfWidthAt,
   DEFAULT_WATER_WIDTH_METERS,
 } from '../waterHalfWidth';
-import type { RouteEnrichmentData } from '../../services/routeEnrichmentService';
+import type { RouteEnrichmentData } from '../../adapters/routeEnrichmentService';
 
 describe('waterHalfWidthAt (#723 FR4)', () => {
   it('falls back to DEFAULT_WATER_WIDTH_METERS / 2 with no enrichment', () => {

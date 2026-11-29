@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { paintBiomeDensityR8, paintBiomeDensityTile, meanDensity } from '../biomeDensity';
 import { SCENERY_PROFILES } from '../../../components/rower3d/sceneryConfig';
-import type { SceneryProfile } from '../../services/routeEnrichmentService';
+import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 
 const PROFILES: SceneryProfile[] = [
   'forest', 'residential', 'commercial', 'farmland', 'beach', 'wetland', 'fallback',

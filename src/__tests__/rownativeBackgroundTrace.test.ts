@@ -3,10 +3,10 @@
  * waterway lookup refines the same route in the background.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { RownativeService, type RownativeGeometryEvent } from '../lib/services/rownativeService';
-import { RouteService } from '../lib/services/routeService';
-import { WaterwayPathCache } from '../lib/services/waterwayPathCache';
-import type { WaterwayPathProvider } from '../lib/services/rownativeGeometry';
+import { RownativeService, type RownativeGeometryEvent } from '../lib/adapters/rownativeService';
+import { RouteService } from '../lib/adapters/routeService';
+import { WaterwayPathCache } from '../lib/adapters/waterwayPathCache';
+import type { WaterwayPathProvider } from '../lib/adapters/rownativeGeometry';
 import type { Coordinate } from '../lib/types/index';
 
 const gatePolygon = (order: number, lat: number, lon: number) => ({

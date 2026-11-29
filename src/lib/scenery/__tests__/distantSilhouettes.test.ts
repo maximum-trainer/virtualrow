@@ -12,7 +12,7 @@ import {
   silhouetteRowOf,
 } from '../distantSilhouettes';
 import { CAMERA_FAR_M } from '../../renderer/engine/cameraRange';
-import { LANDSCAPE_REACH_M } from '../../services/landscapeArea';
+import { LANDSCAPE_REACH_M } from '../../adapters/landscapeArea';
 import { sceneryCastsShadowFor, sceneryDrawDistanceFor } from '../../renderer/plan/sceneryDrawDistance';
 import { streamLookaheadFloorFor } from '../../renderer/engine/sceneryStreamPlan';
 import sceneryMeshWgsl from '../../renderer/passes/sceneryMesh.wgsl?raw';

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { RouteService } from '../lib/services/routeService';
+import { RouteService } from '../lib/adapters/routeService';
 import { polylineLengthMeters } from '../lib/utils/coordinateUtils';
 
 // Willowbrook River bounding box

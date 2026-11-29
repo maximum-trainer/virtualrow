@@ -13,7 +13,7 @@
  * default (grass, `fallback`). An unknown value is logged once per route id,
  * so a gap in the table shows up without flooding the console.
  */
-import type { SceneryProfile } from '../services/routeEnrichmentService';
+import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 
 export type ShoreBiome = 'grass' | 'reed' | 'gravel' | 'sand' | 'rock';
 export const SHORE_BIOMES: readonly ShoreBiome[] = ['grass', 'reed', 'gravel', 'sand', 'rock'];

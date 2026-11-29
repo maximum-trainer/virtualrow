@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PersistenceService } from '../lib/services/persistenceService';
+import { PersistenceService } from '../lib/adapters/persistenceService';
 
 /**
  * #670 FR7 — PersistenceService is a shape today, not a real adapter.

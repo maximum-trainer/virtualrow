@@ -15,7 +15,7 @@
 // ============================================================================
 
 import type { Coordinate } from '../types/index';
-import type { OverpassElement, WaterBodyType } from '../services/routeEnrichmentService';
+import type { OverpassElement, WaterBodyType } from '../adapters/routeEnrichmentService';
 import type { MaskFeature, WaterMask } from './osmWaterMask';
 import type { DetectedSample } from './shoreDetection';
 

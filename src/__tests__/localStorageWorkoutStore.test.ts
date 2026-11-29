@@ -5,7 +5,7 @@ import {
   markSessionUploaded,
   saveCompletedSession,
   saveSession,
-} from '../lib/services/localStorageWorkoutStore';
+} from '../lib/adapters/localStorageWorkoutStore';
 import type { WorkoutSession } from '../lib/types/index';
 
 /**

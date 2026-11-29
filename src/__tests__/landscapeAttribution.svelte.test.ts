@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 
 import LandscapeAttribution from '../lib/ui/LandscapeAttribution.svelte';
-import type { Landscape, LandscapeSource } from '../lib/services/landscapeService';
+import type { Landscape, LandscapeSource } from '../lib/adapters/landscapeService';
 
 const landscape = (elevation: LandscapeSource, landCover: LandscapeSource, built: LandscapeSource): Landscape => ({
   origin: { lat: 0, lng: 0 },

@@ -18,7 +18,7 @@ import type { WaterEdges } from '../plan/waterStrip';
 import { paintBiomeDensityR8 } from '../../scenery/biomeDensity';
 import { BANK_ATLAS_SIZE, paintBankAtlas } from '../../scenery/bankAtlas';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
-import type { SceneryProfile } from '../../services/routeEnrichmentService';
+import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import bankWgsl from './bank.wgsl?raw';
 import { BANK_BIOME_WEIGHTS, bankBiomeWgsl, writeBiomeWeights } from '../plan/bankBiome';
 import { renderPipelineAsync } from '../engine/pipelineAsync';

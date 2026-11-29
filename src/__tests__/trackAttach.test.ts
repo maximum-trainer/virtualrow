@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { TrackAttachmentStore, trackAttachmentStore } from '../lib/services/trackAttachmentStore';
+import { TrackAttachmentStore, trackAttachmentStore } from '../lib/adapters/trackAttachmentStore';
 import {
   TrackParseError,
   detectTrackFormat,

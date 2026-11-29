@@ -15,7 +15,7 @@ import {
   ROWER_APPEARANCE_STORAGE_KEY,
   ROWER_APPEARANCE_V1_STORAGE_KEY,
   sanitizeAppearance,
-} from '../lib/services/rowerAppearanceService';
+} from '../lib/adapters/rowerAppearanceService';
 import {
   boatHexToRgba,
   classifyPaintSlot,

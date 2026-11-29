@@ -28,7 +28,7 @@ import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
   type SceneryProfile,
-} from '../services/routeEnrichmentService';
+} from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
 import { bandsClearOf } from './sceneryPlacement';
 import { DEFAULT_WATER_WIDTH_METERS } from './waterHalfWidth';

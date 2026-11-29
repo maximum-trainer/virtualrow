@@ -5,11 +5,11 @@ import {
   CrashReporterService,
   buildSignature,
   DAILY_CAP,
-} from '../lib/services/crashReporterService';
+} from '../lib/adapters/crashReporterService';
 import {
   CrashReportsPreferenceStore,
   CRASH_REPORTS_ENABLED_KEY,
-} from '../lib/services/crashReportsPreferenceStore';
+} from '../lib/adapters/crashReportsPreferenceStore';
 import type { CrashPayload } from '../lib/types/crashPayload';
 
 /**

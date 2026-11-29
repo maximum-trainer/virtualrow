@@ -73,7 +73,7 @@ see [agents.md](agents.md) §1 and §6 for the rules and the escape hatches
 
 ```
 src/ports/        Port interfaces (Pick<Service, ...> structural types)
-src/services/     Service implementations (business logic, BLE, API clients)
+src/lib/adapters/ Adapters: BLE, HTTP clients, storage, FIT (services/ before #892 Phase 2)
 src/hooks/        Custom React hooks (physics, BLE subscriptions)
 src/components/   React components and Three.js scene (rower3d/)
 src/context/      React context providers (Auth, Services DI)
@@ -92,7 +92,7 @@ playwright/       E2E tests, mock BLE, simulators
 - **Coverage ratchets up**: raise thresholds in `vitest.config.ts` when your change improves coverage. Never lower them.
   Removing a file from `coverage.exclude` is the one case where the global ratio may fall while tested-ness rises —
   pin the newly measured file with a per-file threshold and say so in the config comment (#343).
-- **BLE frames match parsers**: test frames in mock-bluetooth.js and Playwright specs must match the wire format in `src/vendor/pm5-base.js` and `src/services/ftmsBluetoothService.ts`.
+- **BLE frames match parsers**: test frames in mock-bluetooth.js and Playwright specs must match the wire format in `src/vendor/pm5-base.js` and `src/lib/adapters/ftmsBluetoothService.ts`.
 - **The FIT encoder is ours**: `fitEncoderService` is hand-written and lazy-loaded. `@garmin/fitsdk` is a **devDependency** used only by the round-trip decode test — never import it from `src/`.
 - **FIT / intervals.icu upload verification**: when a PR touches `fitEncoderService.ts`, `intervalsIcuActivityService.ts`, `authService.ts` or `SessionSummary.tsx`'s upload button, walk [docs/fit-upload-verification.md](docs/fit-upload-verification.md) end-to-end against a real intervals.icu account and attach the activity URL + a screenshot + the `external_id` to the PR. #446.
 - **Typing and behaviour testing (#892)**: new code lands under the full strict-flag set in `tsconfig.strict.json` (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`) and is covered by property-based tests (`fast-check`) where it states a law. Existing non-compliant files are tracked in `ratchet/strict-typing.json`; `scripts/strict-ratchet.mjs` (run by `verify` + pre-push) fails if the list grows, and a listed file that now passes must be dropped in the same PR. The pure domain lives under `src/lib/domain/` and stays framework-free; Effect-TS is adopted at the adapter boundary over Phases 2–4 (see [agents.md](agents.md) §3 / §4 and issue #892).

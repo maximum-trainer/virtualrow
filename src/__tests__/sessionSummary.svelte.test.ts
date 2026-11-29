@@ -23,7 +23,7 @@ vi.mock('chart.js', () => {
 
 import * as exporters from '../lib/utils/exporters';
 import Harness from './fixtures/SessionSummaryHarness.svelte';
-import type { ActivityUploadResult } from '../lib/services/intervalsIcuActivityService';
+import type { ActivityUploadResult } from '../lib/adapters/intervalsIcuActivityService';
 import type { ActivitySample, AuthUser, GeometrySource, WorkoutSession } from '../lib/types/index';
 
 /**

@@ -16,7 +16,7 @@ import type {
   RouteEnrichmentData,
   RouteSegmentEnrichment,
   SceneryProfile,
-} from '../../services/routeEnrichmentService';
+} from '../../adapters/routeEnrichmentService';
 
 export const DEFAULT_GRASS_PROFILE: SceneryProfile = 'fallback';
 

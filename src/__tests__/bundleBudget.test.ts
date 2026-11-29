@@ -64,7 +64,7 @@ const chunks = builtChunks();
  */
 const DEMO_WORKOUT_MODULES = [
   'src/lib/data/demoWorkout.ts',
-  'src/lib/services/demoWorkoutService.ts',
+  'src/lib/adapters/demoWorkoutService.ts',
   'src/lib/ui/demoWorkoutAutoSeed.svelte.ts',
 ] as const;
 
@@ -111,7 +111,7 @@ describe('#472 AC9 — what the signed-out demo workout costs to download', () =
  * the baseline, bump both numbers together, in the same commit, so the
  * delta reviewers see is exactly the width of the change.
  */
-const FIT_ENCODER_MODULE = 'src/lib/services/fitEncoderService.ts';
+const FIT_ENCODER_MODULE = 'src/lib/adapters/fitEncoderService.ts';
 
 /** Measured at ~1.7 kB (1722 B) when this gate landed on #466 Phase 1. */
 const FIT_ENCODER_BASELINE_BYTES = 1722;

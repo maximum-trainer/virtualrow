@@ -7,10 +7,10 @@
 <script lang="ts">
   import { setServices } from '../../lib/ui/servicesContext';
   import type { Services } from '../../lib/ports';
-  import type { Challenge } from '../../lib/services/challengesService';
+  import type { Challenge } from '../../lib/adapters/challengesService';
   import ChallengesList from '../../lib/ui/ChallengesList.svelte';
 
-  import type { ChallengeResult } from '../../lib/services/challengesService';
+  import type { ChallengeResult } from '../../lib/adapters/challengesService';
 
   const props: {
     overrides: Partial<Services>;

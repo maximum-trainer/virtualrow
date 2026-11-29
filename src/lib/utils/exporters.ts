@@ -11,7 +11,7 @@
  * in `App.tsx` (see {@link triggerBlobDownload}).
  */
 import type { Coordinate, WorkoutSession, WaterRoute } from '../types/index';
-import type { AttachedTrack } from '../services/trackAttachmentStore';
+import type { AttachedTrack } from '../adapters/trackAttachmentStore';
 
 /**
  * Build a GPX 1.1 document representing the route polyline travelled during

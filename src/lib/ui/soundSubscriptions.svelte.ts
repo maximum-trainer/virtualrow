@@ -21,7 +21,7 @@
  * the countdown and finish cues still play, because a countdown you cannot
  * hear is a countdown you have to watch for.
  */
-import { audioService } from '../services/audioService';
+import { audioService } from '../adapters/audioService';
 import type { AudioPort } from '../ports';
 import {
   createStrokeClock,

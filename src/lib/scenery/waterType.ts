@@ -10,7 +10,7 @@
  * (`waterBodyFromName`, #413). No network is involved.
  */
 
-import type { RouteEnrichmentData, WaterBodyType } from '../services/routeEnrichmentService';
+import type { RouteEnrichmentData, WaterBodyType } from '../adapters/routeEnrichmentService';
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import { DEFAULT_WATER_WIDTH_METERS } from './waterHalfWidth';
 

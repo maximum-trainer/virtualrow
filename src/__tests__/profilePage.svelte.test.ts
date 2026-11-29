@@ -6,7 +6,7 @@ import AuthButtonProfileHarness from './fixtures/AuthButtonProfileHarness.svelte
 import { AuthStore } from '../lib/ui/auth.svelte';
 import { CrewPreferenceStore, CREW_PREFERENCE_STORAGE_KEY } from '../lib/ui/useCrewPreference.svelte';
 import { RowerAppearanceStore } from '../lib/ui/useRowerAppearance.svelte';
-import { ROWER_APPEARANCE_STORAGE_KEY } from '../lib/services/rowerAppearanceService';
+import { ROWER_APPEARANCE_STORAGE_KEY } from '../lib/adapters/rowerAppearanceService';
 import type { AuthPort } from '../lib/ports';
 import type { AuthUser } from '../lib/types/index';
 

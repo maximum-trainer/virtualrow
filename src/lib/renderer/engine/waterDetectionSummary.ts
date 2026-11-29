@@ -17,7 +17,7 @@ import {
   type EnrichmentSource,
   type RouteEnrichmentData,
   type WaterBodyType,
-} from '../../services/routeEnrichmentService';
+} from '../../adapters/routeEnrichmentService';
 import type { WaterTypeSource } from '../../scenery/waterType';
 
 export type WaterWidthSource = 'measured' | 'tag' | 'default' | 'none';

@@ -12,7 +12,7 @@
     },
     "placements": {
       "type": "object",
-      "description": "Keyed by rownative course id (matches ROWNATIVE_ROUTE_ID_PATTERN in src/lib/services/rownativeService.ts).",
+      "description": "Keyed by rownative course id (matches ROWNATIVE_ROUTE_ID_PATTERN in src/lib/adapters/rownativeService.ts).",
       "patternProperties": {
         "^[A-Za-z0-9_-]{1,128}$": {
           "type": "array",

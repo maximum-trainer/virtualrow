@@ -9,7 +9,7 @@
 // and sizing buildings.
 // ============================================================================
 
-import type { SceneryProfile } from '../../lib/services/routeEnrichmentService';
+import type { SceneryProfile } from '../../lib/adapters/routeEnrichmentService';
 
 export interface SceneryProfileConfig {
   trees: {

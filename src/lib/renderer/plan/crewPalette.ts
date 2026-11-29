@@ -31,7 +31,7 @@ import {
   type HairstyleId,
   type HatId,
 } from '../../../components/rower3d/rowerAppearance';
-import type { RowerAppearancePreference } from '../../services/rowerAppearanceService';
+import type { RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
 
 /** The five slots the picker UI exposes (`rowerAppearance.AppearanceSlot`). */
 export type CrewSlot = AppearanceSlot;

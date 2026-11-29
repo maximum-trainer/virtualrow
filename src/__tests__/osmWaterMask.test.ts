@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OverpassElement } from '../lib/services/routeEnrichmentService';
+import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 import {
   ISLAND_NODE_RADIUS_METERS,
   ISLET_NODE_RADIUS_METERS,

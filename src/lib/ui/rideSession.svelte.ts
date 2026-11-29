@@ -18,12 +18,12 @@
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutSession } from '../types/index';
-import { bluetoothService } from '../services/bluetoothService';
-import { ftmsBluetoothService } from '../services/ftmsBluetoothService';
-import { heartRateBluetoothService } from '../services/heartRateBluetoothService';
-import { workoutService } from '../services/workoutService';
-import { pm5Simulator } from '../services/pm5SimulatorService';
-import { heartRateSimulator } from '../services/heartRateSimulatorService';
+import { bluetoothService } from '../adapters/bluetoothService';
+import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
+import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
+import { workoutService } from '../adapters/workoutService';
+import { pm5Simulator } from '../adapters/pm5SimulatorService';
+import { heartRateSimulator } from '../adapters/heartRateSimulatorService';
 import { formatSplit } from '../utils/formatters';
 import {
   paceGhost,
@@ -37,11 +37,11 @@ import {
   saveCompletedSession,
   markSessionUploaded,
   loadSessions,
-} from '../services/localStorageWorkoutStore';
+} from '../adapters/localStorageWorkoutStore';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
 import type { SessionState, RowerType } from './sessionStore.svelte';
 import type { GhostChoice } from './ghostChoice';
-import type { ChallengeResult } from '../services/challengesService';
+import type { ChallengeResult } from '../adapters/challengesService';
 import type { RideFrame } from './rideCanvas';
 import {
   defaultRideLoop,

@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { layoutLandscape } from '../landscapeLayout';
-import type { RouteEnrichmentData, RouteSegmentEnrichment } from '../../services/routeEnrichmentService';
+import type { RouteEnrichmentData, RouteSegmentEnrichment } from '../../adapters/routeEnrichmentService';
 import { vec3 } from '../../renderer/math/vec3';
 import type { RouteCurve } from '../../renderer/math/curve';
 

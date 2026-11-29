@@ -5,7 +5,7 @@ import {
   DEFAULT_ROWER_APPEARANCE,
   type RowerAppearancePreference,
   type RowerAppearanceService,
-} from '../lib/services/rowerAppearanceService';
+} from '../lib/adapters/rowerAppearanceService';
 
 function stubService(initial: RowerAppearancePreference = DEFAULT_ROWER_APPEARANCE) {
   let stored: RowerAppearancePreference = { ...initial };

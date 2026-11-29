@@ -10,7 +10,7 @@
   import {
     RownativeCourseNotFoundError,
     type RownativeCourseSummary,
-  } from '../services/rownativeService';
+  } from '../adapters/rownativeService';
   import type { WaterRoute } from '../types/index';
   import './RownativeRouteImport.css';
 

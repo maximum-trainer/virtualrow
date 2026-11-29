@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { IntervalsIcuActivityService } from '../lib/services/intervalsIcuActivityService';
-import { PROXY_BASE } from '../lib/services/authService';
+import { IntervalsIcuActivityService } from '../lib/adapters/intervalsIcuActivityService';
+import { PROXY_BASE } from '../lib/adapters/authService';
 import type { WorkoutSession } from '../lib/types/index';
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Coordinate } from '../lib/types/index';
 import { polylineLengthMeters } from '../lib/utils/coordinateUtils';
 import { projectPointOntoPolyline } from '../lib/utils/polylineGeometry';
-import { OsmWaterwayPathProvider, STAKE_RUN_IN_M } from '../lib/services/osmWaterwayPathProvider';
+import { OsmWaterwayPathProvider, STAKE_RUN_IN_M } from '../lib/adapters/osmWaterwayPathProvider';
 import { roundCourseCorners } from '../lib/utils/courseCorners';
 
 // #743. The first cut of this provider (issue #194 R-12) was shelved after a

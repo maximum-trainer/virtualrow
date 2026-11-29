@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { RownativeService } from '../lib/services/rownativeService';
-import { TrackAttachmentStore } from '../lib/services/trackAttachmentStore';
+import { RownativeService } from '../lib/adapters/rownativeService';
+import { TrackAttachmentStore } from '../lib/adapters/trackAttachmentStore';
 import type { Coordinate, WaterRoute } from '../lib/types/index';
 
 /**

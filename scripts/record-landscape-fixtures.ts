@@ -13,9 +13,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Coordinate } from '../src/lib/types/index';
-import { LandscapeService } from '../src/lib/services/landscapeService';
-import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../src/lib/services/rownativeGeometry';
-import { OsmWaterwayPathProvider } from '../src/lib/services/osmWaterwayPathProvider';
+import { LandscapeService } from '../src/lib/adapters/landscapeService';
+import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../src/lib/adapters/rownativeGeometry';
+import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProvider';
 
 const FIXTURES = join(process.cwd(), 'src/__tests__/fixtures');
 const OUT = join(FIXTURES, 'landscape');

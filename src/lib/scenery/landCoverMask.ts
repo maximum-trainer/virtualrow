@@ -11,7 +11,7 @@
  * the sea, then water, then built-up, then woodland, then hedge lines, then
  * the rest. The sea is whatever lies seaward of the map's coastline (FR6).
  */
-import type { LandCoverFeature, LandCoverKind, ScenePoint } from '../services/landscapeService';
+import type { LandCoverFeature, LandCoverKind, ScenePoint } from '../adapters/landscapeService';
 
 export const LandCoverClass = {
   unknown: 0,

@@ -10,7 +10,7 @@ import {
   grassDensityForProfile,
   grassDensityPerSegment,
 } from '../grassDensityPlan';
-import type { RouteEnrichmentData, RouteSegmentEnrichment } from '../../../services/routeEnrichmentService';
+import type { RouteEnrichmentData, RouteSegmentEnrichment } from '../../../adapters/routeEnrichmentService';
 
 const segment = (
   index: number,

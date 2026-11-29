@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { routeService } from '../lib/services/routeService';
+import { routeService } from '../lib/adapters/routeService';
 import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
 
 /**

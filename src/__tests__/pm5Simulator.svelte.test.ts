@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => {
   };
 });
 const { listeners, pm5Simulator } = mocks;
-vi.mock('../lib/services/pm5SimulatorService', () => ({ pm5Simulator: mocks.pm5Simulator }));
+vi.mock('../lib/adapters/pm5SimulatorService', () => ({ pm5Simulator: mocks.pm5Simulator }));
 
 import PM5Simulator from '../lib/ui/PM5Simulator.svelte';
 

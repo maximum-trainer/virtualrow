@@ -8,7 +8,7 @@ const localStore = vi.hoisted(() => ({
   markSessionUploaded: vi.fn(),
   loadSessions: vi.fn(() => [] as unknown[]),
 }));
-vi.mock('../lib/services/localStorageWorkoutStore', () => localStore);
+vi.mock('../lib/adapters/localStorageWorkoutStore', () => localStore);
 
 import { RideSessionStore, FINISH_BANNER_MS } from '../lib/ui/rideSession.svelte';
 import type {

@@ -10,7 +10,7 @@ import {
   type BankBiome,
 } from '../bankBiome';
 import { WILLOWBROOK_SCENERY_TRACK } from '../../../../components/rower3d/sceneryTrack';
-import type { SceneryProfile } from '../../../services/routeEnrichmentService';
+import type { SceneryProfile } from '../../../adapters/routeEnrichmentService';
 
 /** Chromaticity (r, g, b over their sum): hue and saturation, not brightness. */
 const chroma = ([r, g, b]: readonly [number, number, number]) => {
