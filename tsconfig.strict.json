@@ -1,0 +1,29 @@
+{
+  // #892 Phase 1: the forward edge of the strict typing migration.
+  //
+  // This config extends tsconfig.app.json and turns on the three strict flags
+  // that would produce a flood of errors if enabled across the whole tree
+  // today:
+  //
+  //   - noUncheckedIndexedAccess
+  //   - exactOptionalPropertyTypes
+  //   - noPropertyAccessFromIndexSignature
+  //
+  // (The fourth, `noImplicitOverride`, has zero fallout and lives in
+  // tsconfig.app.json directly.)
+  //
+  // What CI checks: `tsc --noEmit -p tsconfig.strict.json` MUST stay green.
+  // The ratchet in ratchet/strict-typing.json names every file that is not yet
+  // strict; `scripts/strict-ratchet.mjs` fails CI if a non-listed file has new
+  // errors under these flags, and if a listed file no longer has errors it
+  // must be dropped from the list. New files land under the full flag set from
+  // day one — see §4 of agents.md.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.strict.tsbuildinfo",
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true
+  },
+  "include": ["src"]
+}

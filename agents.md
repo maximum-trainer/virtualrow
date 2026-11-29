@@ -14,15 +14,16 @@ Stack: React 19, TypeScript (strict), Vite, Three.js via React Three Fiber, Vite
 
 ```
 src/
-  ports/          ← port interfaces (Pick<ConcreteService, ...>)
-  services/       ← service implementations (business logic, BLE adapters, API clients)
-  hooks/          ← React hooks (state, subscriptions, physics)
-  components/     ← React components (UI, 3D scene)
-    rower3d/      ← Three.js scene graph components and helpers
-  context/        ← React context providers (Auth, Services DI)
-  types/          ← shared type definitions
-  utils/          ← pure functions (parsers, coordinate math, exporters)
-  vendor/         ← vendored third-party code (pm5-base.js)
+  lib/
+    domain/       ← pure layer (#892 Phase 1): total, framework-free TS;
+                    no Effect, no async; property-tested
+    ports/        ← port interfaces (Pick<ConcreteService, ...>)
+    services/     ← service implementations (renamed to adapters/ in #892 Phase 2)
+    utils/        ← pure functions (parsers, coordinate math, exporters)
+    types/        ← shared type definitions
+    renderer/     ← WebGPU engine (framework-free, per-frame hot path)
+    ui/           ← Svelte UI
+    vendor/       ← vendored third-party code (pm5-base.js)
 ```
 
 Dependencies flow inward: components depend on hooks and ports, hooks depend on ports, ports are structural types satisfied by services. Services depend on nothing inside the app except types and utils.
@@ -248,6 +249,12 @@ See §6 for the full gate and its escape hatches.
 - **A completed row is recorded once per second, and its position comes from the route.** `ActivitySample` is the unit the FIT encoder writes records from. Positions are `distance` interpolated along the selected route's polyline (`interpolateAlong`), so an exported track covers the water actually rowed rather than the whole course. Do not reintroduce a sample cap: truncating the series silently falsifies the averages computed at `endSession()`.
 
 - **Simulated rows never leave the browser.** A guest row and a demo row are both excluded from the upload *and* from local persistence. The rule lives in `intervalsIcuActivityService.uploadActivity` and `saveCompletedSession`, not at the call-sites.
+
+- **Strict TypeScript, ratcheted (#892 Phase 1).** `tsconfig.app.json` requires `strict: true` + `noImplicitOverride` for everything. `tsconfig.strict.json` layers on `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `noPropertyAccessFromIndexSignature`, and new code MUST compile under it. Files that are not yet compliant are listed in `ratchet/strict-typing.json`; `scripts/strict-ratchet.mjs` (run by `npm run verify` and pre-push) fails the build if a non-listed file produces new errors, and if a listed file no longer has errors it has to be dropped from the list in the same PR. The ratchet only tightens. `any`, `@ts-ignore` and `@ts-nocheck` are banned by ESLint; `@ts-expect-error` is allowed with a ≥5-char reason.
+
+- **Pure domain, effectful adapters (#892 Phase 1 → Phase 4).** `src/lib/domain/` is reserved for total, referentially transparent TypeScript. No `effect` import, no `async`, no I/O. Ports in `src/lib/ports/` state the shape of the world; adapters in `src/lib/services/` (to be renamed `src/lib/adapters/` in Phase 2) implement them against the real world. From Phase 2 on, adapters return `Effect<A, TaggedError, R>` rather than `Promise<T>` and never throw across a port boundary; `async/await` survives only in a thin interop shim at UI entry points. The engine render loop, WGSL and per-frame hot paths under `src/lib/renderer/` are out of scope — Effect is not for per-frame work.
+
+- **Property-based tests per domain law.** Every module in `src/lib/domain/` names the laws its callers depend on and tests them with `fast-check` under a fixed seed, so a regression gives a reproducible shrunken counter-example. The exemplar is `src/__tests__/domain/parsedCoordinateList.property.test.ts`, which checks the `coordinates.length + dropped === total` law against `parseKMLCoordinateList`. Consumer-driven contract tests for each port × adapter pair follow in Phase 2 under `src/__tests__/contracts/`.
 
 ### 5. Commit discipline
 

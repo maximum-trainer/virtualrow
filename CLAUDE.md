@@ -38,7 +38,8 @@ npm run test:visual      # Visual baselines (#340). Compares one frozen frame pe
                          #   GPU — put the `visual-baseline` label on the PR and
                          #   commit the artifact the `visual` job uploads.
 npm run test:visual:update # Re-record those baselines (CI only, see above)
-npm run verify           # Lint + type-check + full unit suite (what pre-push runs)
+npm run verify           # Lint + type-check + strict-typing ratchet + full unit suite (what pre-push runs)
+npm run verify:strict    # #892 strict-typing ratchet only (tsconfig.strict.json)
 npm run test:contract    # Live check against the rownative mirror (network, opt-in)
 npm run test:contract:upload # Live check that intervals.icu accepts our FIT bytes
                          #   (network, opt-in behind INTERVALS_ICU_CONTRACT_CHECK=1
@@ -94,6 +95,7 @@ playwright/       E2E tests, mock BLE, simulators
 - **BLE frames match parsers**: test frames in mock-bluetooth.js and Playwright specs must match the wire format in `src/vendor/pm5-base.js` and `src/services/ftmsBluetoothService.ts`.
 - **The FIT encoder is ours**: `fitEncoderService` is hand-written and lazy-loaded. `@garmin/fitsdk` is a **devDependency** used only by the round-trip decode test — never import it from `src/`.
 - **FIT / intervals.icu upload verification**: when a PR touches `fitEncoderService.ts`, `intervalsIcuActivityService.ts`, `authService.ts` or `SessionSummary.tsx`'s upload button, walk [docs/fit-upload-verification.md](docs/fit-upload-verification.md) end-to-end against a real intervals.icu account and attach the activity URL + a screenshot + the `external_id` to the PR. #446.
+- **Typing and behaviour testing (#892)**: new code lands under the full strict-flag set in `tsconfig.strict.json` (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`) and is covered by property-based tests (`fast-check`) where it states a law. Existing non-compliant files are tracked in `ratchet/strict-typing.json`; `scripts/strict-ratchet.mjs` (run by `verify` + pre-push) fails if the list grows, and a listed file that now passes must be dropped in the same PR. The pure domain lives under `src/lib/domain/` and stays framework-free; Effect-TS is adopted at the adapter boundary over Phases 2–4 (see [agents.md](agents.md) §3 / §4 and issue #892).
 - **Scenery models come from the llm-cad kit, not from runtime geometry (#623)**: every scene object with an authored counterpart in `public/assets/scenery/tier-*/*.glb` or `public/assets/boat/*.glb` is drawn from that GLB via `sceneryMeshPass`. New engine code under `src/lib/renderer/plan` and `src/lib/renderer/passes` must not synthesise triangles at runtime for a model that has, or could have, a kit entry — add one through `scripts/build_scenery.py` (#449) instead. The retained exceptions are geographic strips (`bankStrip`, `waterStrip`, `skyDome`, and the per-terminus turning-basin disc in `basinFootprint.ts`, #748 D2-a) and the SSR/test-only boat fallback in `boatMesh.ts` (never a user-facing fallback — surface `renderer-unavailable` instead). OSM buildings are no longer extruded: they draw from the `tier-d-osm/` kit (#890 FR3).
   Enforced by `src/__tests__/sceneObjectRule.test.ts` (#890): a renderer file that draws or builds an index buffer must be on `GEOMETRY_ALLOWLIST` in `src/lib/renderer/sceneObjectRule.ts` with its role and reason.
 
