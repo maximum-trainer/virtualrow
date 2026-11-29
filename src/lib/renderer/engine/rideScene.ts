@@ -147,7 +147,8 @@ import {
   fleetWaterHalfWidth,
 } from './fleet';
 import { DEFAULT_WATER_HALF_WIDTH_M, buildWaterStrip } from '../plan/waterStrip';
-import { GLB_WATER_MARGIN_METRES, lakeWater, poolsOffWater, routeWaterFootprint, surfaceAt, withLakes } from '../plan/waterFootprint';
+import { GLB_WATER_MARGIN_METRES, lakeWater, poolsOffWater, routeWaterFootprint, surfaceAt, withBasins, withLakes } from '../plan/waterFootprint';
+import { basinsForRoute } from '../plan/basinFootprint';
 import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
 import { assetUrl } from '../../utils/assetUrl';
 import { loadSceneryManifest } from '../../utils/sceneryManifest';
@@ -743,10 +744,24 @@ export const createRideScene = async (
   // ribbon: nothing is taken out there.
   const hasRouteCurve = waterCurveSource !== fallbackCurveSource;
   const routeWater = routeWaterFootprint(buildWaterStrip(waterCurve, { edgesForProgress: stripEdgesForProgress }));
-  const rejectOnWater = hasRouteCurve ? routeWater : { contains: () => false };
+  // #748 FR2 — the two turning-basin discs are water too: scenery and bank
+  // triangles over them give way to the water pass that draws the discs
+  // (#929). On the fallback smoke-page curve we still add them so smoke
+  // scenes show a consistent basin footprint.
+  const basinOutlines = (() => {
+    const { start, finish } = basinsForRoute(waterCurveSource.map(([x, y, z]) => vec3(x, y, z)), {
+      closed: isSceneryRoute(opts.route) ? !!opts.route.isClosedLoop : false,
+    });
+    return [
+      { centerX: start.center[0], centerZ: start.center[2], radius: start.radius },
+      { centerX: finish.center[0], centerZ: finish.center[2], radius: finish.radius },
+    ];
+  })();
+  const routeWaterWithBasins = withBasins(routeWater, basinOutlines);
+  const rejectOnWater = hasRouteCurve ? routeWaterWithBasins : { contains: () => false };
   // #742 FR5 — where the lake polygons are drawn, the banks laid along the
   // racing line give way to them: the lake's own shore is the bank.
-  const bankFootprint = useLakePolygonWater ? withLakes(routeWater, polygonLakes) : routeWater;
+  const bankFootprint = useLakePolygonWater ? withLakes(routeWaterWithBasins, polygonLakes) : routeWaterWithBasins;
   const drawnLakeWater = useLakePolygonWater ? lakeWater(polygonLakes) : undefined;
   const surfaceLakes = lakeWater(isSceneryRoute(opts.route) ? opts.route.lakePolygons ?? [] : []);
   let rejectedOnWater = 0;

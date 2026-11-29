@@ -231,6 +231,35 @@ export const surfaceAt = (
 };
 
 /**
+ * #748 FR2 — the route's water with its two turning-basin discs added.
+ * A bank triangle whose centre lies on a basin is dropped or sunk by the
+ * same logic that handles the ribbon itself, so the shoreline curves
+ * around the disc rather than draping over it.
+ */
+export interface BasinOutline {
+  centerX: number;
+  centerZ: number;
+  radius: number;
+}
+
+export const withBasins = (footprint: WaterFootprint, basins: ReadonlyArray<BasinOutline>): WaterFootprint => {
+  if (basins.length === 0) return footprint;
+  const inBasin = (x: number, z: number, margin = 0): boolean => {
+    for (const b of basins) {
+      const dx = x - b.centerX;
+      const dz = z - b.centerZ;
+      if (dx * dx + dz * dz < (b.radius - margin) * (b.radius - margin)) return true;
+    }
+    return false;
+  };
+  return {
+    quads: footprint.quads,
+    contains: (x, z, margin) => footprint.contains(x, z, margin) || inBasin(x, z, margin),
+    shoreDistance: (x, z) => footprint.shoreDistance(x, z),
+  };
+};
+
+/**
  * #742 FR5 — the route's water with its lake polygons added, for the bank
  * strips to give way to: where a lake is drawn, the lake's own shore is the
  * bank, not a strip laid along the racing line. A point on an island is
