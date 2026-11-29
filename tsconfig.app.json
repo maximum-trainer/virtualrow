@@ -21,7 +21,11 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+
+    /* #892 Phase 1: zero-fallout strict flag; the other three live in
+       tsconfig.strict.json behind the ratchet in ratchet/strict-typing.json. */
+    "noImplicitOverride": true
   },
   "include": ["src"]
 }

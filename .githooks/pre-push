@@ -42,6 +42,10 @@ echo "── lint"
 npm run lint
 
 echo ""
+echo "── strict-typing ratchet (#892)"
+node scripts/strict-ratchet.mjs
+
+echo ""
 echo "── build"
 npm run build
 
