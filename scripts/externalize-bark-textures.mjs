@@ -36,6 +36,16 @@ const KIT_TREE_BARK = {
   'e10-italian-cypress': 'coniferous',
   'e12-pollarded-willow': 'deciduous',
   'e15-palm': 'palm',
+  // #891 Wave 1 — six more deciduous and three evergreen species (D1-b).
+  'e16-european-beech': 'deciduous',
+  'e17-horse-chestnut': 'deciduous',
+  'e18-lime-linden': 'deciduous',
+  'e19-silver-birch': 'birch',
+  'e20-field-maple': 'deciduous',
+  'e24-american-sycamore': 'deciduous',
+  'e27-live-oak': 'deciduous',
+  'e28-mediterranean-stone-pine': 'coniferous',
+  'e29-olive': 'deciduous',
 };
 
 const GLB_MAGIC = 0x46546c67;

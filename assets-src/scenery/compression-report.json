@@ -4113,6 +4113,159 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "e16-european-beech": {
+      "path": "public/assets/scenery/tier-e/e16-european-beech.glb",
+      "bytesBefore": 100804,
+      "bytesAfter": 96992,
+      "trianglesBefore": 3738,
+      "trianglesAfter": 2964,
+      "bounds": [
+        -6500,
+        0,
+        -6195.41259765625,
+        6598.42578125,
+        20500,
+        6195.41259765625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e17-horse-chestnut": {
+      "path": "public/assets/scenery/tier-e/e17-horse-chestnut.glb",
+      "bytesBefore": 78228,
+      "bytesAfter": 92232,
+      "trianglesBefore": 2860,
+      "trianglesAfter": 2168,
+      "bounds": [
+        -6800,
+        0,
+        -6794.96875,
+        7199.517578125,
+        18300,
+        6794.96875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e18-lime-linden": {
+      "path": "public/assets/scenery/tier-e/e18-lime-linden.glb",
+      "bytesBefore": 103312,
+      "bytesAfter": 97376,
+      "trianglesBefore": 3832,
+      "trianglesAfter": 3038,
+      "bounds": [
+        -5900,
+        0,
+        -5795.70849609375,
+        5999.10693359375,
+        20700,
+        5795.70849609375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e19-silver-birch": {
+      "path": "public/assets/scenery/tier-e/e19-silver-birch.glb",
+      "bytesBefore": 313852,
+      "bytesAfter": 125192,
+      "trianglesBefore": 11416,
+      "trianglesAfter": 7628,
+      "bounds": [
+        -3400,
+        0,
+        -3098.076171875,
+        2599.641845703125,
+        17400,
+        2598.076171875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e20-field-maple": {
+      "path": "public/assets/scenery/tier-e/e20-field-maple.glb",
+      "bytesBefore": 69120,
+      "bytesAfter": 89372,
+      "trianglesBefore": 2476,
+      "trianglesAfter": 1748,
+      "bounds": [
+        -3800,
+        0,
+        -3797.188232421875,
+        3799.609619140625,
+        13900,
+        3797.188232421875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e24-american-sycamore": {
+      "path": "public/assets/scenery/tier-e/e24-american-sycamore.glb",
+      "bytesBefore": 96452,
+      "bytesAfter": 96616,
+      "trianglesBefore": 3578,
+      "trianglesAfter": 2842,
+      "bounds": [
+        -8000,
+        0,
+        -7194.67236328125,
+        8098.7919921875,
+        21700,
+        7194.67236328125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e27-live-oak": {
+      "path": "public/assets/scenery/tier-e/e27-live-oak.glb",
+      "bytesBefore": 80220,
+      "bytesAfter": 94332,
+      "trianglesBefore": 3030,
+      "trianglesAfter": 2552,
+      "bounds": [
+        -8400,
+        0,
+        -7794.228515625,
+        8599.6298828125,
+        12100,
+        7794.228515625
+      ],
+      "simplified": true,
+      "boundsDrift": 0.00047
+    },
+    "e28-mediterranean-stone-pine": {
+      "path": "public/assets/scenery/tier-e/e28-mediterranean-stone-pine.glb",
+      "bytesBefore": 94168,
+      "bytesAfter": 95988,
+      "trianglesBefore": 3448,
+      "trianglesAfter": 2482,
+      "bounds": [
+        -6200,
+        0,
+        -6195.41259765625,
+        6199.86328125,
+        16200,
+        6195.41259765625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e29-olive": {
+      "path": "public/assets/scenery/tier-e/e29-olive.glb",
+      "bytesBefore": 167892,
+      "bytesAfter": 105644,
+      "trianglesBefore": 6058,
+      "trianglesAfter": 4104,
+      "bounds": [
+        -2800,
+        0,
+        -2797.92822265625,
+        2999.372802734375,
+        7000,
+        2797.92822265625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
     }
   }
 }
