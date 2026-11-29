@@ -99,7 +99,7 @@ describe('RouteDetailsPane.svelte', () => {
     const { container } = render(RouteDetailsPane, defaultProps({ onGhostChange }));
     const radios = container.querySelectorAll<HTMLInputElement>('.ghost-picker input[name="ghost"]');
     // "Row alone" (index 0) — "Race my best" is disabled with hasBest=false.
-    await fireEvent.change(radios[0]);
+    await fireEvent.change(radios[0]!);
     expect(onGhostChange).toHaveBeenCalledWith({ kind: 'none' });
   });
 

@@ -121,7 +121,8 @@ export interface OsmBuildingTint {
  */
 export const osmBuildingTintFor = (id: number): OsmBuildingTint => {
   const h = hashBuildingId(id);
-  const mult = OSM_BUILDING_TINT_MULTS[h % OSM_BUILDING_TINT_VARIANTS];
+  // The modulo keeps the index inside the table.
+  const mult = OSM_BUILDING_TINT_MULTS[h % OSM_BUILDING_TINT_VARIANTS]!;
   // A second lane of the hash drives a ±10 % lightness jitter so two
   // instances that share a variant still read apart.
   const jitter = 0.9 + ((h >>> 8) & 0xff) / 0xff * 0.2;
