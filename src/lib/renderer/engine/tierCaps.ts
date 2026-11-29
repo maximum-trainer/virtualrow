@@ -47,12 +47,14 @@ export interface BuildingTierCaps {
    * #731 VP-13 FR1 — the canvas backing store is its CSS size times
    * min(devicePixelRatio, maxPixelRatio), lowered (never cropped) to stay
    * under maxBackingPixels, and never below the CSS size for that reason.
+   * Caps 1 / 1.25 / 1.5 / 2 / 2 from basic up (FR7).
    */
   maxPixelRatio: number;
   maxBackingPixels: number;
   /**
    * #731 FR3 — edge anti-aliasing: 4x MSAA on the scene colour and depth at
-   * medium and up, FXAA after the composite on basic and low.
+   * medium and up, FXAA after the composite on basic and low, and both on
+   * extra-high (FR6: WebGPU has no 8x).
    */
   antialias: AntialiasMode;
   drawDof: boolean;
@@ -199,7 +201,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxLandmarks: 6,
     fleetCount: 2,
     castFleetShadows: false,
-    maxPixelRatio: 1.0,
+    maxPixelRatio: 1.25,
     maxBackingPixels: 2_100_000,
     antialias: 'fxaa',
   },
@@ -306,7 +308,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     castFleetShadows: true,
     maxPixelRatio: 2.0,
     maxBackingPixels: 8_300_000,
-    antialias: 'msaa',
+    antialias: 'msaa+fxaa',
   },
 };
 

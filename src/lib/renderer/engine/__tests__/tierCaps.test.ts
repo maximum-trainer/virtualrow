@@ -69,7 +69,7 @@ const low = {
   maxLandmarks: 6,
   fleetCount: 2,
   castFleetShadows: false,
-  maxPixelRatio: 1.0,
+  maxPixelRatio: 1.25,
   maxBackingPixels: 2_100_000,
   antialias: 'fxaa',
 };
@@ -176,7 +176,7 @@ const extraHigh = {
   castFleetShadows: true,
   maxPixelRatio: 2.0,
   maxBackingPixels: 8_300_000,
-  antialias: 'msaa',
+  antialias: 'msaa+fxaa',
 };
 
 describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
