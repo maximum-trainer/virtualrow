@@ -169,8 +169,18 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #728 FR2 / #713 D3a — per-instance tint. `flat` holds the tint's
   // brightness whatever the light, so the ghost reads the same at dusk
   // as at midday.
+  //
+  // #942 — a negative `tint.a` reads as a per-instance palette multiplier
+  // instead: the shaded wall/roof colour is blended toward
+  // `lit * tint.rgb` with strength `-tint.a` (0..1). Windows are left
+  // alone so the #846 FR9 dusk-glow sentinel keeps working and the
+  // kit's glazing stays the authored blue.
   let tinted = mix(inst.tint.rgb * shade, inst.tint.rgb, inst.fx.z);
-  var col = mix(lit, tinted, inst.tint.a);
+  var col = select(
+    mix(lit, lit * inst.tint.rgb, select(-inst.tint.a, 0.0, isWindow)),
+    mix(lit, tinted, inst.tint.a),
+    inst.tint.a >= 0.0,
+  );
   if (inst.fx.y > 0.0) {
     let v = normalize(in.toCamera);
     let fresnel = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 4.0);
