@@ -23,7 +23,13 @@ vi.mock('chart.js', () => {
 
 import * as exporters from '../lib/utils/exporters';
 import Harness from './fixtures/SessionSummaryHarness.svelte';
-import type { ActivityUploadResult } from '../lib/adapters/intervalsIcuActivityService';
+import { Effect } from 'effect';
+import {
+  UploadAuthExpired,
+  UploadRejected,
+  type ActivityUploadError,
+  type ActivityUploaded,
+} from '../lib/adapters/intervalsIcuActivityService';
 import type { ActivitySample, AuthUser, GeometrySource, WorkoutSession } from '../lib/types/index';
 
 /**
@@ -70,15 +76,18 @@ const ATHLETE: AuthUser = { id: 'i123', name: 'Alex', email: 'alex@example.com' 
 
 type UploadArgs = [WorkoutSession, Uint8Array, unknown];
 
-/** A stubbed uploadActivity, defaulting to a clean success. */
+type UploadEffect = Effect.Effect<ActivityUploaded, ActivityUploadError>;
+
+/** A stubbed uploadActivity (#892 Phase 2: it returns an Effect), defaulting to a clean success. */
 function uploadMock(
-  impl: (...args: UploadArgs) => Promise<ActivityUploadResult> = async () => ({
-    status: 'uploaded',
-    activityId: 'i9090',
-    activityUrl: 'https://intervals.icu/activities/i9090',
-  }),
+  impl: (...args: UploadArgs) => UploadEffect = () =>
+    Effect.succeed({
+      status: 'uploaded',
+      activityId: 'i9090',
+      activityUrl: 'https://intervals.icu/activities/i9090',
+    }),
 ) {
-  return vi.fn(impl as (...args: unknown[]) => Promise<ActivityUploadResult>);
+  return vi.fn(impl as (...args: unknown[]) => UploadEffect);
 }
 
 function renderSummary(
@@ -150,9 +159,9 @@ describe('SessionSummary (issue #221, R4)', () => {
   });
 
   it('cannot be double-submitted, and becomes a link on success (AC4.3)', async () => {
-    let release: (result: ActivityUploadResult) => void = () => {};
-    const uploadActivity = uploadMock(
-      () => new Promise<ActivityUploadResult>((resolve) => { release = resolve; }),
+    let release: (result: ActivityUploaded) => void = () => {};
+    const uploadActivity = uploadMock(() =>
+      Effect.promise(() => new Promise<ActivityUploaded>((resolve) => { release = resolve; })),
     );
     renderSummary({}, { uploadActivity });
 
@@ -216,10 +225,14 @@ describe('SessionSummary (issue #221, R4)', () => {
   });
 
   it('surfaces an upload failure and stays retryable (AC3.5, AC3.6)', async () => {
-    const uploadActivity = uploadMock(async () => ({
-      status: 'failed',
-      message: 'intervals.icu rejected the upload (502): Bad Gateway',
-    }));
+    const uploadActivity = uploadMock(() =>
+      Effect.fail(
+        new UploadRejected({
+          httpStatus: 502,
+          message: 'intervals.icu rejected the upload (502): Bad Gateway',
+        }),
+      ),
+    );
     renderSummary({}, { uploadActivity });
 
     await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
@@ -230,11 +243,13 @@ describe('SessionSummary (issue #221, R4)', () => {
   });
 
   it('reports a session that was already saved (AC3.3)', async () => {
-    const uploadActivity = uploadMock(async () => ({
-      status: 'already-uploaded',
-      activityId: 'i5',
-      activityUrl: 'https://intervals.icu/activities/i5',
-    }));
+    const uploadActivity = uploadMock(() =>
+      Effect.succeed({
+        status: 'already-uploaded',
+        activityId: 'i5',
+        activityUrl: 'https://intervals.icu/activities/i5',
+      }),
+    );
     renderSummary({}, { uploadActivity });
 
     await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
@@ -244,10 +259,11 @@ describe('SessionSummary (issue #221, R4)', () => {
   });
 
   it('tells the athlete to sign in again when the session expired (AC3.4)', async () => {
-    const uploadActivity = uploadMock(async () => ({
-      status: 'auth-expired',
-      message: 'Your intervals.icu session expired — sign in again.',
-    }));
+    const uploadActivity = uploadMock(() =>
+      Effect.fail(
+        new UploadAuthExpired({ message: 'Your intervals.icu session expired — sign in again.' }),
+      ),
+    );
     renderSummary({}, { uploadActivity });
 
     await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));

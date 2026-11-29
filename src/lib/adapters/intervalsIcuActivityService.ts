@@ -16,6 +16,7 @@
  * this shipped; see MaximumTrainer/MaximumTrainer_Redux#359 for what the
  * worker does and does not do.
  */
+import { Data, Effect } from 'effect';
 import type { WorkoutSession } from '../types/index';
 import { PROXY_BASE } from './authService';
 import { activityFileName } from '../utils/exporters';
@@ -23,16 +24,45 @@ import { activityFileName } from '../utils/exporters';
 const ACTIVITIES_PATH = '/api/v1/athlete/0/activities';
 const ACTIVITY_BASE_URL = 'https://intervals.icu/activities';
 
-/** The outcome of an upload attempt. */
-export type ActivityUploadResult =
-  | { status: 'uploaded'; activityId: string; activityUrl: string }
-  | { status: 'already-uploaded'; activityId: string; activityUrl: string }
-  | { status: 'auth-expired'; message: string }
-  | { status: 'failed'; message: string };
+/** A row intervals.icu now holds, whether this attempt created it or an earlier one did. */
+export interface ActivityUploaded {
+  readonly status: 'uploaded' | 'already-uploaded';
+  readonly activityId: string;
+  readonly activityUrl: string;
+}
+
+/** Guest and demo rows never leave the browser (agents.md §4). */
+export class GuestRowNotUploaded extends Data.TaggedError('GuestRowNotUploaded')<{
+  readonly message: string;
+}> {}
+
+/** No usable token, or intervals.icu still said 401 after one refresh. */
+export class UploadAuthExpired extends Data.TaggedError('UploadAuthExpired')<{
+  readonly message: string;
+}> {}
+
+/** The request never got an answer: offline, DNS, CORS, proxy down. Retryable. */
+export class UploadUnreachable extends Data.TaggedError('UploadUnreachable')<{
+  readonly message: string;
+}> {}
+
+/** intervals.icu answered and refused the file. */
+export class UploadRejected extends Data.TaggedError('UploadRejected')<{
+  readonly message: string;
+  readonly httpStatus: number;
+}> {}
+
+/** Every way an upload can fail. None of them is thrown (#892 FR3). */
+export type ActivityUploadError =
+  | GuestRowNotUploaded
+  | UploadAuthExpired
+  | UploadUnreachable
+  | UploadRejected;
 
 /**
  * The auth surface an upload needs. `AuthService` satisfies it structurally,
  * so the composition root passes the real service and a test passes a stub.
+ * Still Promise-shaped: `authService` moves to Effect in its own phase.
  */
 export interface ActivityUploadAuth {
   getAccessToken(): string | null;
@@ -40,6 +70,7 @@ export interface ActivityUploadAuth {
 }
 
 const EXPIRED_MESSAGE = 'Your intervals.icu session expired — sign in again.';
+const authExpired = () => new UploadAuthExpired({ message: EXPIRED_MESSAGE });
 
 /** intervals.icu returns the created activity, sometimes wrapped in an array. */
 interface RawActivityResponse {
@@ -65,11 +96,14 @@ function uploadUrl(session: WorkoutSession): string {
   return `${PROXY_BASE}${ACTIVITIES_PATH}?${params.toString()}`;
 }
 
+function describeCause(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
 /** Read the activity id and any message out of a response body, whatever its shape. */
-async function readBody(response: Response): Promise<{ id: string; message: string }> {
-  const text = await response.text().catch(() => '');
+function parseBody(text: string): { id: string; message: string } {
   try {
-    const parsed = JSON.parse(text) as RawActivityResponse | RawActivityResponse[];
+    const parsed: RawActivityResponse | RawActivityResponse[] = JSON.parse(text);
     const activity = Array.isArray(parsed) ? parsed[0] : parsed;
     return {
       id: activity?.id === undefined ? '' : String(activity.id),
@@ -80,6 +114,16 @@ async function readBody(response: Response): Promise<{ id: string; message: stri
   }
 }
 
+/** An unreadable body reads as empty, as before: the status still tells the story. */
+const readText = (response: Response): Effect.Effect<string> =>
+  Effect.tryPromise(() => response.text()).pipe(Effect.orElseSucceed(() => ''));
+
+/** One round-trip to the endpoint, before the caller decides what it means. */
+type UploadAttempt =
+  | { kind: 'uploaded'; activityId: string }
+  | { kind: 'duplicate'; activityId: string }
+  | { kind: 'unauthorized' };
+
 export class IntervalsIcuActivityService {
   /**
    * Activity ids for sessions already uploaded in this browser session, so a
@@ -89,101 +133,116 @@ export class IntervalsIcuActivityService {
   private uploadedActivityIds = new Map<string, string>();
 
   /**
-   * Upload `fileBytes` as the activity for `session`.
+   * Upload `fileBytes` as the activity for `session` (#892 Phase 2 reference
+   * adapter).
    *
-   * Never throws: every failure is reported as a result the summary can show.
+   * Returns a description of the upload; nothing is sent until it is run.
+   * Every failure is a tagged value in the error channel, never a throw.
    * Nothing is recorded as uploaded unless intervals.icu accepted it, so a
    * failed attempt stays retryable and the retry rebuilds the file from the
    * session rather than resending a partial body (AC3.6).
    */
-  async uploadActivity(
+  uploadActivity(
     session: WorkoutSession,
     fileBytes: Uint8Array,
     auth: ActivityUploadAuth,
-  ): Promise<ActivityUploadResult> {
-    if (session.isGuest) {
-      return { status: 'failed', message: 'Guest rows are not uploaded to intervals.icu.' };
-    }
+  ): Effect.Effect<ActivityUploaded, ActivityUploadError> {
+    return Effect.suspend(() => {
+      if (session.isGuest) {
+        return Effect.fail(
+          new GuestRowNotUploaded({ message: 'Guest rows are not uploaded to intervals.icu.' }),
+        );
+      }
 
-    const alreadyUploaded = this.uploadedActivityIds.get(session.id);
-    if (alreadyUploaded !== undefined) {
-      return { status: 'already-uploaded', activityId: alreadyUploaded, activityUrl: activityUrl(alreadyUploaded) };
-    }
+      const alreadyUploaded = this.uploadedActivityIds.get(session.id);
+      if (alreadyUploaded !== undefined) {
+        return Effect.succeed(uploaded('already-uploaded', alreadyUploaded));
+      }
 
-    const token = auth.getAccessToken();
-    if (!token) return { status: 'auth-expired', message: EXPIRED_MESSAGE };
-
-    const first = await this.post(session, fileBytes, token);
-    if (first.kind === 'unauthorized') {
-      const refreshed = await auth.refreshAccessToken();
-      const retryToken = refreshed ? auth.getAccessToken() : null;
-      if (!retryToken) return { status: 'auth-expired', message: EXPIRED_MESSAGE };
-
-      const second = await this.post(session, fileBytes, retryToken);
-      if (second.kind === 'unauthorized') return { status: 'auth-expired', message: EXPIRED_MESSAGE };
-      return this.settle(session, second);
-    }
-
-    return this.settle(session, first);
+      return this.postWithOneRefresh(session, fileBytes, auth).pipe(
+        Effect.map((attempt) => this.record(session, attempt)),
+      );
+    });
   }
 
-  private settle(
+  private postWithOneRefresh(
+    session: WorkoutSession,
+    fileBytes: Uint8Array,
+    auth: ActivityUploadAuth,
+  ): Effect.Effect<Exclude<UploadAttempt, { kind: 'unauthorized' }>, ActivityUploadError> {
+    const withToken = (
+      token: string | null,
+    ): Effect.Effect<UploadAttempt, ActivityUploadError> =>
+      token ? this.post(session, fileBytes, token) : Effect.fail(authExpired());
+
+    return withToken(auth.getAccessToken()).pipe(
+      Effect.flatMap((first) => {
+        if (first.kind !== 'unauthorized') return Effect.succeed(first);
+        return Effect.promise(() => auth.refreshAccessToken()).pipe(
+          Effect.flatMap((refreshed) => withToken(refreshed ? auth.getAccessToken() : null)),
+          Effect.flatMap((second) =>
+            second.kind === 'unauthorized' ? Effect.fail(authExpired()) : Effect.succeed(second),
+          ),
+        );
+      }),
+    );
+  }
+
+  private record(
     session: WorkoutSession,
     attempt: Exclude<UploadAttempt, { kind: 'unauthorized' }>,
-  ): ActivityUploadResult {
-    if (attempt.kind === 'failed') return { status: 'failed', message: attempt.message };
-
+  ): ActivityUploaded {
     this.uploadedActivityIds.set(session.id, attempt.activityId);
-    return {
-      status: attempt.kind === 'duplicate' ? 'already-uploaded' : 'uploaded',
-      activityId: attempt.activityId,
-      activityUrl: activityUrl(attempt.activityId),
-    };
+    return uploaded(attempt.kind === 'duplicate' ? 'already-uploaded' : 'uploaded', attempt.activityId);
   }
 
-  private async post(
+  private post(
     session: WorkoutSession,
     fileBytes: Uint8Array,
     token: string,
-  ): Promise<UploadAttempt> {
-    const filename = activityFileName(session);
-    const form = new FormData();
-    const blob = new Blob([fileBytes as BlobPart], { type: 'application/octet-stream' });
-    form.append('file', blob, filename);
-
-    let response: Response;
-    try {
-      response = await fetch(uploadUrl(session), {
-        method: 'POST',
-        // No Content-Type: the browser must set it so the multipart boundary
-        // matches the body it generated.
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      });
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      return { kind: 'failed', message: `Could not reach intervals.icu: ${reason}` };
-    }
-
-    if (response.status === 401) return { kind: 'unauthorized' };
-
-    const { id, message } = await readBody(response);
-    if (response.ok) return { kind: 'uploaded', activityId: id };
-    // intervals.icu rejects a repeat external_id rather than duplicating the row.
-    if (/duplicate|already exists/i.test(message)) return { kind: 'duplicate', activityId: id };
-
-    return {
-      kind: 'failed',
-      message: `intervals.icu rejected the upload (${response.status})${message ? `: ${message}` : ''}`,
-    };
+  ): Effect.Effect<UploadAttempt, UploadUnreachable | UploadRejected> {
+    return Effect.tryPromise({
+      try: () => {
+        const form = new FormData();
+        const blob = new Blob([fileBytes as BlobPart], { type: 'application/octet-stream' });
+        form.append('file', blob, activityFileName(session));
+        return fetch(uploadUrl(session), {
+          method: 'POST',
+          // No Content-Type: the browser must set it so the multipart boundary
+          // matches the body it generated.
+          headers: { Authorization: `Bearer ${token}` },
+          body: form,
+        });
+      },
+      catch: (cause) =>
+        new UploadUnreachable({ message: `Could not reach intervals.icu: ${describeCause(cause)}` }),
+    }).pipe(Effect.flatMap(interpret));
   }
 }
 
-/** One round-trip to the endpoint, before the caller decides what it means. */
-type UploadAttempt =
-  | { kind: 'uploaded'; activityId: string }
-  | { kind: 'duplicate'; activityId: string }
-  | { kind: 'unauthorized' }
-  | { kind: 'failed'; message: string };
+function uploaded(status: ActivityUploaded['status'], activityId: string): ActivityUploaded {
+  return { status, activityId, activityUrl: activityUrl(activityId) };
+}
+
+function interpret(response: Response): Effect.Effect<UploadAttempt, UploadRejected> {
+  if (response.status === 401) return Effect.succeed({ kind: 'unauthorized' });
+
+  return readText(response).pipe(
+    Effect.flatMap((text) => {
+      const { id, message } = parseBody(text);
+      if (response.ok) return Effect.succeed<UploadAttempt>({ kind: 'uploaded', activityId: id });
+      // intervals.icu rejects a repeat external_id rather than duplicating the row.
+      if (/duplicate|already exists/i.test(message)) {
+        return Effect.succeed<UploadAttempt>({ kind: 'duplicate', activityId: id });
+      }
+      return Effect.fail(
+        new UploadRejected({
+          httpStatus: response.status,
+          message: `intervals.icu rejected the upload (${response.status})${message ? `: ${message}` : ''}`,
+        }),
+      );
+    }),
+  );
+}
 
 export const intervalsIcuActivityService = new IntervalsIcuActivityService();
