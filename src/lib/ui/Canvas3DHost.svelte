@@ -83,6 +83,12 @@
     /** #803 — true while the page's loading screen covers the canvas. */
     loadingOverlayShown?: () => boolean;
     /**
+     * #748 FR3 — the user's opt-in for turn-around rows. Passed at attach.
+     * Flipping it mid-row does not take effect until the next attach; a
+     * row commits to one direction mode.
+     */
+    reversible?: boolean;
+    /**
      * Rebuild the scene when `route` becomes a different object after the
      * first attach. The React scene took enrichment as a prop, so OSM water
      * shape, shore widths and buildings re-dressed the course whenever they
@@ -113,6 +119,7 @@
     onLoadPhase,
     loadingOverlayShown,
     rebuildOnRouteChange = false,
+    reversible = false,
   }: Props = $props();
 
   let liveHandle = $state<RideRenderer | null>(null);
@@ -206,6 +213,7 @@
           conditions,
           sun,
           viewportInsets,
+          reversible,
           onGhostMarker: (m: RideGhostMarker | null) => {
             if (mine === generation) ghostMarker = m;
           },
