@@ -69,6 +69,10 @@ async function waitForPM5Connected(page: Page, timeout = 10_000): Promise<void> 
   }, undefined, { timeout });
 }
 
+async function waitForRowScreen(page: Page, timeout = 10_000): Promise<void> {
+  await page.waitForSelector('.route-info-overlay h2', { timeout });
+}
+
 async function waitForHRConnected(page: Page, timeout = 10_000): Promise<void> {
   await page.waitForFunction(() => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
@@ -118,8 +122,14 @@ async function startRow(page: Page): Promise<void> {
   });
   await waitForHRConnected(page);
 
-  // The loop toggle must be visible and reflect the seeded state.
+  // #821 moved the loop panel to /search's inline details pane: open the
+  // pane briefly to verify the seeded state applied, then return to row.
+  await page.getByRole('button', { name: 'Routes', exact: true }).click();
+  const anyRoute = page.locator('.route-item').first();
+  await anyRoute.click({ force: true });
   await expect(page.getByTestId('loop-config-toggle')).toBeChecked();
+  await page.getByTestId('route-detail-row').click();
+  await waitForRowScreen(page);
 
   // Keep the harness from short-circuiting the finish test (same gate the
   // base finish spec uses).

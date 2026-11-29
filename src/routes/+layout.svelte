@@ -32,6 +32,7 @@
   import { SessionStore } from '$lib/ui/sessionStore.svelte';
   import { setRideSession } from '$lib/ui/rideSessionContext';
   import { RideSessionStore } from '$lib/ui/rideSession.svelte';
+  import { rehydrateRideLoop } from '$lib/ui/rideLoopHydrate';
   import { SoundSubscriptions } from '$lib/ui/soundSubscriptions.svelte';
   import { setDeepLink } from '$lib/ui/deepLinkContext';
   import { RownativeDeepLinkRunner } from '$lib/ui/deepLink.svelte';
@@ -100,6 +101,12 @@
     // Complete an OAuth callback (?code=&state=) or restore a session.
     auth.init();
     routes.load();
+
+    // #821: the loop panel used to own the localStorage read, but it now lives
+    // only on /search. Rehydrate here so a rower who starts a row without ever
+    // visiting /search (deep link, demo seed, test harness) still gets the
+    // last loop choice.
+    rehydrateRideLoop(ride);
 
     // Keep the device connection listeners alive for the lifetime of the app.
     const stopSession = session.init();

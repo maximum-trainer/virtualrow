@@ -22,8 +22,6 @@
     geometryProvenanceBadge,
     geometryWarningNote,
   } from '$lib/utils/geometryProvenance';
-  import { loadSessions } from '$lib/services/localStorageWorkoutStore';
-  import { bestRowOnRoute } from '../components/rower3d/ghost';
   import { getAuth } from '$lib/ui/authContext';
   import { getServices } from '$lib/ui/servicesContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
@@ -38,12 +36,9 @@
   import HeartRateMonitor from '$lib/ui/HeartRateMonitor.svelte';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import LandCrossingNotice from '$lib/ui/LandCrossingNotice.svelte';
-  import GhostPicker from '$lib/ui/GhostPicker.svelte';
   import ConditionsPicker from '$lib/ui/ConditionsPicker.svelte';
   import SoundPicker from '$lib/ui/SoundPicker.svelte';
   import LoadTodaysWorkoutButton from '$lib/ui/LoadTodaysWorkoutButton.svelte';
-  import LoopConfigPanel from '$lib/ui/LoopConfigPanel.svelte';
-  import { getRideSession } from '$lib/ui/rideSessionContext';
   import { decideAutoSeedAction } from '$lib/ui/demoWorkoutAutoSeed.svelte';
 
   const auth = getAuth();
@@ -62,7 +57,6 @@
     return () => startGate.cancel();
   });
   const session = getSessionStore();
-  const ride = getRideSession();
   const deepLink = getDeepLink();
 
   // #472 FR3 + FR6: a guest on the demo route gets the bundled placeholder
@@ -101,14 +95,6 @@
   const demoCtaVisible = $derived(
     !auth.isAuthenticated || !auth.user || testMode || showDemoCtaOverride,
   );
-
-  /** The quickest row this browser kept on the selected route, if any (#338). */
-  const bestRowHere = $derived.by(() => {
-    const user = auth.user;
-    const route = routes.selectedRoute;
-    if (!user || !route) return null;
-    return bestRowOnRoute(loadSessions(user.id), route.id);
-  });
 </script>
 
 <aside class="app-sidebar">
@@ -244,13 +230,11 @@
             {/if}
           {/if}
 
-          <!-- Decided before the row, not during it (#338). -->
-          <GhostPicker
-            value={session.ghostChoice}
-            onChange={(choice) => (session.ghostChoice = choice)}
-            hasBest={bestRowHere !== null}
-            bestPace={bestRowHere?.averagePace ?? null}
-          />
+          <!-- #821 FR6 — the ghost and loop pickers moved to /search's
+               inline details pane. The pane commits the choices through the
+               ride session and the shared SessionStore before the rower lands
+               here, so the main screen no longer offers pre-row configuration.
+          -->
 
           <!-- Signed-in athletes can load today's planned session from
                intervals.icu, or search a nearby day (#445). Guests get neither. -->
@@ -268,11 +252,6 @@
               Loaded: {session.currentWorkout.current.name}
             </p>
           {/if}
-
-          <!-- #647 FR1/FR2 — pre-row loop configuration. Hidden on a challenge
-               row where looping is force-off (FR9); the leaderboard is defined
-               on the route's own distance. -->
-          <LoopConfigPanel {ride} />
 
           <button
             class="btn btn-start-workout"
