@@ -86,10 +86,17 @@ export const cameraTarget = (
     const ceiling = ceilingAt(out.position[0], out.position[2]) - CEILING_CLEARANCE_METRES;
     if (ceiling < out.position[1]) out.position[1] = ceiling;
   }
+  // #937 — look at the hull waterline, not the deck-top. `BOAT_FOOTPRINT`'s
+  // lowest boat-local y is 0 (hull/blade tips); aligning the lookAt there
+  // projects the boat's lowest screen point to the clear-rect centre
+  // (`projectionWithInsets`), so the boat sits on or above centre and the
+  // lower half of the clear rect is HUD-clearance. The previous `+0.3`
+  // bias pushed the boat's bottom-bound a few CSS px below centre, which
+  // on a 844x390-style short landscape stage crossed into the HUD band.
   vec3Set(
     out.lookAt,
     boat[0] + tangent[0] * offset.ahead,
-    boat[1] + 0.3,
+    boat[1],
     boat[2] + tangent[2] * offset.ahead,
   );
   out.fov = reducedMotion
