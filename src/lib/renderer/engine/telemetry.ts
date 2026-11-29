@@ -396,8 +396,12 @@ export interface Rower3DFleet {
     crew: 'male' | 'female';
     /** The member's hull colour, linear rgb (D3a). */
     hullColor: number[];
-    /** Its share of a stroke ahead of the player's phase (D4a). */
+    /** Its share of a stroke ahead of the player's phase: frac(index × φ) (#577 FR3). */
     strokeOffset: number;
+    /** The member's index in the fleet. */
+    index: number;
+    /** #713 D5a — what the member wears: top colour (linear rgb), hairstyle, hat. */
+    kit: { top: number[]; hairstyle: string; hat: string };
     lane: number;
     distanceMeters: number;
     fade: number;

@@ -9,6 +9,8 @@ import {
 } from '../../__tests__/_mockWebGPU';
 import { releaseTelemetry } from '../telemetry';
 import { buildSmokeFoliagePools } from '../../plan/instancePools';
+import { fleetStrokeOffsetFor } from '../../plan/fleetKit';
+import { DEFAULT_CREW_PALETTE } from '../../plan/crewPalette';
 
 type WithTest = {
   _frameOnce: () => void;
@@ -888,7 +890,13 @@ describe('the fleet rows the scull GLB (#713)', () => {
       expect(new Set(fetched)).toEqual(new Set(['scull-male.glb', 'scull-female.glb']));
       const fleet = (globalThis as unknown as { window: Record<string, unknown> }).window['__ROWER3D_FLEET'] as {
         model: string;
-        members: { crew: string; hullColor: number[]; strokeOffset: number }[];
+        members: {
+          crew: string;
+          hullColor: number[];
+          strokeOffset: number;
+          index: number;
+          kit: { top: number[]; hairstyle: string; hat: string };
+        }[];
       };
       expect(fleet.model).toBe('scull');
       expect(fleet.members.length).toBeGreaterThan(0);
@@ -901,6 +909,15 @@ describe('the fleet rows the scull GLB (#713)', () => {
       }
       if (fleet.members.length > 1) {
         expect(new Set(fleet.members.map((m) => m.strokeOffset)).size, 'not in lockstep').toBeGreaterThan(1);
+      }
+      // #577 FR3 — golden-ratio steps by member index.
+      for (const m of fleet.members) expect(m.strokeOffset).toBeCloseTo(fleetStrokeOffsetFor(m.index), 9);
+      // #713 D5a — each member wears its own kit, never the player's (default navy) top.
+      const navy = DEFAULT_CREW_PALETTE.top;
+      for (const m of fleet.members) {
+        expect(Math.hypot(m.kit.top[0] - navy[0], m.kit.top[1] - navy[1], m.kit.top[2] - navy[2])).toBeGreaterThan(0.05);
+        expect(['short', 'long', 'buzz', 'bun']).toContain(m.kit.hairstyle);
+        expect(['none', 'cap', 'visor', 'beanie']).toContain(m.kit.hat);
       }
       renderer.dispose();
       expect((globalThis as unknown as Record<string, unknown>)['__ROWER3D_FLEET']).toBeUndefined();

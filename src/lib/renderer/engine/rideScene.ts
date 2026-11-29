@@ -109,6 +109,7 @@ import {
 import { loadBoatMesh } from '../plan/boatMeshLoader';
 import { crewStrokePose, oarSweep } from '../plan/crewStroke';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
+import { fleetKitFor, fleetStrokeOffsetFor } from '../plan/fleetKit';
 import {
   classifyCrewSlot,
   DEFAULT_CREW_PALETTE,
@@ -138,7 +139,6 @@ import {
   fleetFadeFor,
   fleetHullTintFor,
   fleetMemberOnCourse,
-  fleetStrokeOffset,
   fleetPaletteIndexForColor,
   fleetWaterHalfWidth,
 } from './fleet';
@@ -979,8 +979,6 @@ export const createRideScene = async (
     authoredColors?: Float32Array;
     /** #736 FR4 — drawn for the player's palette; recomputed when it changes. */
     visible: boolean;
-    /** #736 FR4 — drawn for the fleet, which always wears the default palette. */
-    fleetVisible: boolean;
     /** #736 — this frame's instances, and the records they are built from, kept across frames. */
     instances: SceneryInstance[];
     player: Mat4;
@@ -1125,7 +1123,6 @@ export const createRideScene = async (
           nodeName: slotKey,
           authoredColors,
           visible: isCrewNodeVisible(slotKey, currentAppearance),
-          fleetVisible: isCrewNodeVisible(slotKey, DEFAULT_CREW_PALETTE),
           instances: [],
           player: mat4(),
           ghost: scullInstance(),
@@ -1936,24 +1933,30 @@ export const createRideScene = async (
   const scullGhostTrs = mat4();
   const fleetScullTrs = Array.from({ length: FLEET_INSTANCE_CAPACITY }, () => mat4());
   /**
-   * #713 D3a — a fleet member's style per primitive. The hull takes the
-   * member's palette colour, sun-shaded. On the player's own scull the
-   * crew's vertex colours carry the player's palette, so a member rowing
-   * it wears the authored kit instead (D5 per-member kit is phase 2).
+   * #713 D3a / D5a — a fleet member's style per primitive. The hull takes
+   * the member's palette colour, sun-shaded; each crew slot (top, shorts,
+   * shoes, hair, hat) takes the member's own kit colour, so a member never
+   * wears the player's picks, whichever crew's scull it rows.
    */
   const fleetPrimitiveTint = (
     prim: BoatScullPrimitive,
     hull: Float32Array,
-    sharesPlayerColors: boolean,
+    kit: CrewPalette,
     current: ScullInstance['tint'],
   ): ScullInstance['tint'] => {
     if (isFleetTintable(prim.nodeName ?? prim.group)) return writeTint(current, hull[0], hull[1], hull[2]);
-    if (sharesPlayerColors && prim.slot && prim.authoredColors) {
-      const c = prim.authoredColors;
+    if (prim.slot) {
+      const c = kit[prim.slot];
       return writeTint(current, c[0], c[1], c[2]);
     }
     return undefined;
   };
+  /**
+   * #713 D5a — each member's kit, rebuilt only when the fleet or the
+   * player's top changes (the member's top steps past the player's).
+   */
+  const fleetKits: CrewPalette[] = [];
+  let fleetKitsFor: { members: readonly unknown[]; top: CrewPalette['top'] } | null = null;
   // #577 D9a — placeholder fleet uses a desaturated solid hull tint so
   // they read as a pack of other boats rather than semi-transparent
   // race ghosts. Slight variation per member via a seed-driven hue
@@ -2395,6 +2398,11 @@ export const createRideScene = async (
     advanceFleetInPlace(fleetState.current, boatPlacement.distanceMeters, fleetDt);
     lastFleetTime = frame.time;
     const fleetMembers = fleetState.current.members;
+    if (!fleetKitsFor || fleetKitsFor.members !== fleetMembers || fleetKitsFor.top !== currentAppearance.top) {
+      fleetKits.length = 0;
+      for (const m of fleetMembers) fleetKits.push(fleetKitFor(m.seed, currentAppearance.top));
+      fleetKitsFor = { members: fleetMembers, top: currentAppearance.top };
+    }
     // #577 D6b — compute the "avoid this palette entry" index once per
     // frame from the player's current unisuit top, so no fleet member
     // wears the same top colour as the player.
@@ -2433,11 +2441,16 @@ export const createRideScene = async (
       );
       const tint = fleetTints[slot];
       tint.set(fleetHullTintFor(member.seed, fleetExcludeIndex));
-      const strokeOffset = fleetStrokeOffset(member.seed);
+      // #577 FR3 — golden-ratio steps by the member's index, so no two
+      // boats in the pack share a beat.
+      const strokeOffset = fleetStrokeOffsetFor(i);
+      const kit = fleetKits[i];
       const row = fleetTelemetry[slot] ?? (fleetTelemetry[slot] = {
         crew: member.crew,
         hullColor: [0, 0, 0],
         strokeOffset: 0,
+        index: 0,
+        kit: { top: [0, 0, 0], hairstyle: 'short', hat: 'none' },
         lane: 0,
         distanceMeters: 0,
         fade: 0,
@@ -2447,6 +2460,12 @@ export const createRideScene = async (
       row.hullColor[1] = tint[1];
       row.hullColor[2] = tint[2];
       row.strokeOffset = strokeOffset;
+      row.index = i;
+      row.kit.top[0] = kit.top[0];
+      row.kit.top[1] = kit.top[1];
+      row.kit.top[2] = kit.top[2];
+      row.kit.hairstyle = kit.hairstyle ?? 'short';
+      row.kit.hat = kit.hatStyle ?? 'none';
       row.lane = member.laneOffsetMeters;
       row.distanceMeters = member.distanceMeters;
       row.fade = fade;
@@ -2464,13 +2483,12 @@ export const createRideScene = async (
         memberPose.boatTrs = trs;
         memberPose.sweep = memberSweep;
         memberPose.stroke = crewStrokePose(memberCrew, memberSweep);
-        const sharesPlayerColors = prims === boatScullPrimitives;
         for (const prim of prims) {
-          if (!prim.fleetVisible) continue;
+          if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
           const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, memberPose);
           inst.alpha = fade;
-          inst.tint = fleetPrimitiveTint(prim, tint, sharesPlayerColors, inst.tint);
+          inst.tint = fleetPrimitiveTint(prim, tint, kit, inst.tint);
           prim.instances.push(inst);
         }
       }
