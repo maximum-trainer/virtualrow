@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { COURSE_ID_PATTERN, ROWNATIVE_COURSE_BASE_URL } from './plan.mjs';
@@ -45,6 +45,9 @@ export const RAW_CAP_BYTES = 450 * 1024;
 /** Pinned so a re-run of a course reproduces it (FR12): Claude via the Messages API with an Anthropic key (llm-cad#44). The workflow can override it. */
 export const DEFAULT_MODEL = 'claude-opus-5-5';
 export const MAX_MODELS_PER_COURSE = 3;
+/** #919 FR2 — facade PNGs cap out at 512x512, bark set across every course at 1 MB total. */
+export const FACADE_MAX_SIZE = 512;
+export const BARK_SET_MAX_BYTES = 1024 * 1024;
 
 const REGISTRY_PATH = ['public', 'assets', 'scenery', 'route-placements.json'];
 const SNAPSHOT_PATH = ['scripts', 'scenery-generation', 'processed-courses.json'];
@@ -54,6 +57,134 @@ const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
 /** FR12: seed = a hash of the route id, so the same course always gets the same seed. */
 export const seedFor = (courseId) => Number.parseInt(sha256(courseId).slice(0, 8), 16) & 0x7fffffff;
+
+const GLB_MAGIC = 0x46546c67;
+
+/**
+ * #919 FR2 — parse a GLB's JSON chunk. Returns every image's URI (relative
+ * path, as llm-cad wrote it) and the mesh/primitive pairs whose material binds
+ * a texture but miss TEXCOORD_0. Throws when `bytes` is not a GLB.
+ */
+export const inspectTextures = (bytes) => {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.byteLength < 20 || view.getUint32(0, true) !== GLB_MAGIC) throw new Error('not a GLB');
+  const jsonLen = view.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen)));
+  const uris = [];
+  for (const image of json.images ?? []) {
+    if (typeof image.uri === 'string' && image.uri.length > 0) uris.push(image.uri);
+  }
+  const texturedMaterials = new Set();
+  (json.materials ?? []).forEach((m, i) => {
+    const pbr = m.pbrMetallicRoughness ?? {};
+    if (
+      pbr.baseColorTexture || pbr.metallicRoughnessTexture ||
+      m.normalTexture || m.emissiveTexture || m.occlusionTexture
+    ) texturedMaterials.add(i);
+  });
+  const missingTexcoord0 = [];
+  (json.meshes ?? []).forEach((mesh, mi) => {
+    (mesh.primitives ?? []).forEach((p, pi) => {
+      if (texturedMaterials.has(p.material) && !('TEXCOORD_0' in (p.attributes ?? {}))) {
+        missingTexcoord0.push(`mesh ${mi}/primitive ${pi}`);
+      }
+    });
+  });
+  return { uris, missingTexcoord0 };
+};
+
+/** PNG → {width, height} read from the IHDR chunk; null when the bytes are not a PNG. */
+export const pngDimensions = (bytes) => {
+  if (bytes.byteLength < 24) return null;
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  for (let i = 0; i < 8; i += 1) if (bytes[i] !== sig[i]) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return { width: view.getUint32(16, false), height: view.getUint32(20, false) };
+};
+
+/** Accepts CC0 and any numbered CC-BY; rejects CC-BY-SA, CC-BY-NC, CC-BY-ND. (#890 D6.) */
+export const isAcceptedLicence = (s) => {
+  if (typeof s !== 'string') return false;
+  if (/\bCC-?BY-(SA|NC|ND)\b/i.test(s)) return false;
+  return /\bCC0\b/i.test(s) || /\bCC-?BY(\b|[-\s])/i.test(s);
+};
+
+/**
+ * The texture's role, picked from the parent directory. Leading `../`,
+ * `./` and marker directories (`textures/`, `_textures/`) are skipped so a
+ * URI like `../_textures/bark/oak.ktx2` and a URI like `bark/oak.ktx2`
+ * both read as role `bark`.
+ */
+export const roleFromUri = (uri) => {
+  const parts = uri.split('/').filter((p) => p !== '' && p !== '.' && p !== '..');
+  const parent = parts.slice(0, -1).filter((p) => !/^_?textures$/i.test(p));
+  return (parent[parent.length - 1] ?? '').toLowerCase();
+};
+
+/**
+ * FR2 per-texture and set budgets for a list of {uri, bytes} already collected
+ * from one or more GLBs. Returns an array of human-readable problems.
+ */
+export const textureBudgetProblems = (textures) => {
+  const problems = [];
+  let barkBytes = 0;
+  const seenBark = new Set();
+  for (const t of textures) {
+    const role = roleFromUri(t.uri);
+    if ((role === 'bark' || role === 'barks') && !seenBark.has(t.uri)) {
+      seenBark.add(t.uri);
+      barkBytes += t.bytes.byteLength;
+    }
+    if (
+      (role === 'walls' || role === 'facade' || role === 'facades') &&
+      /\.png$/i.test(t.uri)
+    ) {
+      const dim = pngDimensions(t.bytes);
+      if (dim && Math.max(dim.width, dim.height) > FACADE_MAX_SIZE) {
+        problems.push(`${t.uri} is ${dim.width}x${dim.height}, over the ${FACADE_MAX_SIZE} px facade cap`);
+      }
+    }
+  }
+  if (barkBytes > BARK_SET_MAX_BYTES) {
+    problems.push(`bark texture set is ${barkBytes} B, over the ${BARK_SET_MAX_BYTES} B cap`);
+  }
+  return problems;
+};
+
+/**
+ * FR2 licence check. `sources` is the merged `sources.json` llm-cad writes,
+ * shaped as `{ textures: { "<relative/uri>": { license, attribution?, url? } } }`.
+ * Every texture in `textures` must have an entry with an accepted licence,
+ * and its disk path must be covered by a LICENSES.md row.
+ */
+export const textureLicenceProblems = (textures, sources, licensesMd) => {
+  const problems = [];
+  const entries = sources?.textures ?? {};
+  // Match the `| \`public/…\`` rows the kit gate already parses. (LICENSES.md style.)
+  const licensedPaths = [];
+  for (const m of licensesMd.matchAll(/^\|\s*`(public\/[^`]+)`/gm)) licensedPaths.push(m[1]);
+  for (const t of textures) {
+    const key = t.uri.replace(/^\.\.\//, '').replace(/^\.\//, '');
+    const base = key.replace(/\.(ktx2|png)$/i, '');
+    const entry =
+      entries[t.uri] ??
+      entries[key] ??
+      entries[`${base}.png`] ??
+      entries[`${base}.ktx2`];
+    if (!entry) {
+      problems.push(`${t.uri}: no entry in sources.json`);
+      continue;
+    }
+    if (!isAcceptedLicence(entry.license)) {
+      problems.push(`${t.uri}: licence ${JSON.stringify(entry.license)} is not CC0 or CC-BY`);
+    }
+    const publicPath = t.diskPath.replace(/\\/g, '/');
+    if (!licensedPaths.some((p) => publicPath.startsWith(p))) {
+      problems.push(`${t.uri}: no LICENSES.md row covers ${publicPath}`);
+    }
+  }
+  return problems;
+};
 
 /** Rejects a GLB that breaks either cap; `null` when it fits. */
 export const sizeProblem = (bytes) => {
@@ -150,8 +281,20 @@ const readJsonIfPresent = async (path) => (existsSync(path) ? JSON.parse(await r
  * Fetch, generate and size-check one course. Writes nothing into the repo;
  * `applyOutcome` does that.
  */
+/** #919 — a texture URI that stays inside the GLB's folder (no absolute paths, no `..` escape). */
+export const resolveTextureUri = (uri) => {
+  if (typeof uri !== 'string' || uri.length === 0) return null;
+  if (/^[a-z]+:|^\//i.test(uri)) return null;
+  const normalized = posix.normalize(uri);
+  if (normalized === '..' || normalized.startsWith('../') || normalized.includes('/../')) return null;
+  return normalized;
+};
+
 export const processCourse = async ({ courseId, generate, fetchFn = fetch, workRoot }) => {
-  const outcome = { courseId, courseSha: null, admitted: [], rejected: [], placements: [], failures: [], error: null };
+  const outcome = {
+    courseId, courseSha: null, admitted: [], rejected: [], placements: [],
+    failures: [], textureIssues: [], textures: [], sources: null, error: null,
+  };
   if (!COURSE_ID_PATTERN.test(courseId)) {
     outcome.error = 'invalid course id';
     return outcome;
@@ -194,10 +337,53 @@ export const processCourse = async ({ courseId, generate, fetchFn = fetch, workR
       outcome.rejected.push({ filename: p.filename, reason: problem });
       continue;
     }
-    outcome.admitted.push({ filename: p.filename, bytes, gzipBytes: gzipSync(bytes, { level: 9 }).byteLength });
+    outcome.admitted.push({ filename: p.filename, bytes, gzipBytes: gzipSync(bytes, { level: 9 }).byteLength, textureUris: [] });
     outcome.placements.push(p);
   }
   if (outcome.admitted.length === 0 && !outcome.error) outcome.error = 'no GLB within the caps';
+
+  // #919 FR1 — ingest the textures each admitted GLB names, deduped across this course.
+  const textureIndex = new Map(); // safe path -> { uri, bytes }
+  const ingestUri = async (admittedName, uri, safe) => {
+    if (textureIndex.has(safe)) return;
+    try {
+      const bytes = new Uint8Array(await readFile(join(outDir, safe)));
+      textureIndex.set(safe, { uri, bytes });
+    } catch (err) {
+      outcome.textureIssues.push(`${admittedName}: texture ${uri}: ${err.code ?? err.message}`);
+    }
+  };
+  for (const admitted of outcome.admitted) {
+    let info;
+    try {
+      info = inspectTextures(admitted.bytes);
+    } catch (err) {
+      outcome.textureIssues.push(`${admitted.filename}: ${err.message}`);
+      continue;
+    }
+    for (const bad of info.missingTexcoord0) {
+      outcome.textureIssues.push(`${admitted.filename}/${bad}: textured material missing TEXCOORD_0`);
+    }
+    for (const uri of info.uris) {
+      const safe = resolveTextureUri(uri);
+      if (safe === null) {
+        outcome.textureIssues.push(`${admitted.filename}: texture URI ${JSON.stringify(uri)} escapes the GLB folder`);
+        continue;
+      }
+      admitted.textureUris.push({ uri, safe });
+      await ingestUri(admitted.filename, uri, safe);
+      if (/\.ktx2$/i.test(safe)) {
+        // #919 FR2 — a KTX2 always ships with its decoded PNG sibling for the fallback path.
+        const pngSafe = safe.replace(/\.ktx2$/i, '.png');
+        const pngUri = uri.replace(/\.ktx2$/i, '.png');
+        await ingestUri(admitted.filename, pngUri, pngSafe);
+      }
+    }
+  }
+  outcome.textures = Array.from(textureIndex, ([safe, v]) => ({ uri: v.uri, safe, bytes: v.bytes }));
+
+  // #919 FR2 — llm-cad writes a sources.json beside the output; it carries the licence per texture.
+  outcome.sources = await readJsonIfPresent(join(outDir, 'sources.json'));
   return outcome;
 };
 
@@ -224,6 +410,20 @@ export const applyOutcome = async ({ outcome, root, registry, snapshot, now, run
     }
     await writeFile(target, glb.bytes);
   }
+  // #919 FR1 — write each of this course's textures beside its GLBs.
+  for (const tex of outcome.textures ?? []) {
+    const target = join(dir, tex.safe);
+    await mkdir(dirname(target), { recursive: true });
+    if (existsSync(target)) {
+      const current = await readFile(target);
+      if (sha256(current) !== sha256(tex.bytes)) {
+        kept.push(posix.join(outcome.courseId, tex.safe));
+        continue;
+      }
+    }
+    await writeFile(target, tex.bytes);
+    tex.diskPath = posix.join('public/assets/scenery/tier-r', outcome.courseId, tex.safe);
+  }
   const entries = outcome.placements.map((p) => toRegistryEntry(outcome.courseId, p, runUrl));
   const nextRegistry = {
     ...registry,
@@ -243,7 +443,7 @@ const sortKeys = (obj) => Object.fromEntries(Object.keys(obj).sort().map((k) => 
 const sortRegistry = (r) => ({ ...r, placements: sortKeys(r.placements) });
 const sortSnapshot = (s) => ({ ...s, courses: sortKeys(s.courses) });
 
-/** The PR body's per-course table and failures (FR8). */
+/** The PR body's per-course table and failures (FR8, #919 FR3). */
 export const formatSummary = (outcomes, { model, runUrl } = {}) => {
   const landed = outcomes.filter((o) => o.admitted.length > 0);
   const lines = [
@@ -258,13 +458,31 @@ export const formatSummary = (outcomes, { model, runUrl } = {}) => {
     const sizes = o.admitted.map((g) => `${g.filename} ${(g.gzipBytes / 1024).toFixed(1)} KB`).join(', ');
     lines.push(`| ${o.courseId} | ${o.admitted.length} | ${sizes} |`);
   }
-  const failed = outcomes.filter((o) => o.error || o.rejected.length > 0 || o.failures.length > 0);
+  // #919 FR3 — list each textured model and the textures it binds, with sizes.
+  const textured = landed.filter((o) => (o.textures ?? []).length > 0);
+  if (textured.length > 0) {
+    lines.push('', '### Textures (#919 FR3)', '', '| Course | Model | Texture | Size |', '|---|---|---|---|');
+    for (const o of textured) {
+      const byUri = new Map(o.textures.map((t) => [t.safe, t]));
+      for (const admitted of o.admitted) {
+        for (const { uri, safe } of admitted.textureUris ?? []) {
+          const t = byUri.get(safe);
+          if (!t) continue;
+          lines.push(`| ${o.courseId} | ${admitted.filename} | ${uri} | ${(t.bytes.byteLength / 1024).toFixed(1)} KB |`);
+        }
+      }
+    }
+  }
+  const failed = outcomes.filter(
+    (o) => o.error || o.rejected.length > 0 || o.failures.length > 0 || (o.textureIssues ?? []).length > 0,
+  );
   if (failed.length > 0) {
     lines.push('', '### Failed', '');
     for (const o of failed) {
       if (o.error) lines.push(`- ${o.courseId}: ${o.error}`);
       for (const r of o.rejected) lines.push(`- ${o.courseId}/${r.filename}: ${r.reason}`);
       for (const f of o.failures) lines.push(`- ${o.courseId}/${f.modelId}: ${f.error}`);
+      for (const t of o.textureIssues ?? []) lines.push(`- ${o.courseId}/${t}`);
     }
   }
   lines.push(
@@ -326,32 +544,68 @@ const main = async () => {
       const outcome = await processCourse({ courseId, generate, workRoot });
       outcomes.push(outcome);
       console.log(`[scenery-generation] ${courseId}: admitted ${outcome.admitted.length}, rejected ${outcome.rejected.length}${outcome.error ? `, ${outcome.error}` : ''}`);
-      if (args.dryRun) continue;
-      const applied = await applyOutcome({ outcome, root, registry, snapshot, now: new Date().toISOString(), runId: args.runId, runUrl: args.runUrl });
-      registry = applied.registry;
-      snapshot = applied.snapshot;
-      for (const f of applied.kept) console.warn(`[scenery-generation] ${courseId}/${f}: kept the existing file (differs from the new one; D11)`);
+    }
+
+    // #919 FR2 — validate textures across every outcome BEFORE any file lands
+    // in the tree, so a broken URI or an unlicensed source fails the run with
+    // no PR opened (AC2).
+    for (const o of outcomes) {
+      for (const t of o.textures ?? []) {
+        t.diskPath = posix.join('public/assets/scenery/tier-r', o.courseId, t.safe);
+      }
+    }
+    const allTextures = outcomes.flatMap((o) => o.textures ?? []);
+    const textureProblems = [];
+    for (const o of outcomes) {
+      for (const t of o.textureIssues ?? []) textureProblems.push(`${o.courseId}: ${t}`);
+    }
+    for (const p of textureBudgetProblems(allTextures)) textureProblems.push(p);
+    if (allTextures.length > 0) {
+      const merged = { textures: {} };
+      for (const o of outcomes) {
+        for (const [k, v] of Object.entries(o.sources?.textures ?? {})) merged.textures[k] = v;
+      }
+      const licensesPath = join(root, 'LICENSES.md');
+      const licences = existsSync(licensesPath) ? await readFile(licensesPath, 'utf8') : '';
+      for (const p of textureLicenceProblems(allTextures, merged, licences)) textureProblems.push(p);
+    }
+    const summary = formatSummary(outcomes, { model, runUrl: args.runUrl });
+    if (args.summary) await writeFile(args.summary, summary);
+    console.log(summary);
+    if (textureProblems.length > 0) {
+      console.error('[scenery-generation] #919 FR2 — texture checks failed:');
+      for (const p of textureProblems) console.error(`  - ${p}`);
+      if (process.env.GITHUB_OUTPUT) {
+        const { appendFile } = await import('node:fs/promises');
+        await appendFile(process.env.GITHUB_OUTPUT, `landed=0\n`);
+      }
+      process.exit(1);
+    }
+
+    // Texture checks passed — write placements, snapshot and GLBs to the tree.
+    if (!args.dryRun) {
+      for (const outcome of outcomes) {
+        const applied = await applyOutcome({ outcome, root, registry, snapshot, now: new Date().toISOString(), runId: args.runId, runUrl: args.runUrl });
+        registry = applied.registry;
+        snapshot = applied.snapshot;
+        for (const f of applied.kept) console.warn(`[scenery-generation] ${outcome.courseId}/${f}: kept the existing file (differs from the new one; D11)`);
+      }
+      await writeFile(registryPath, `${JSON.stringify(registry, null, 2)}\n`);
+      await writeFile(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`);
+      if (outcomes.some((o) => o.admitted.length > 0)) {
+        const licencesPath = join(root, 'LICENSES.md');
+        const licences = await readFile(licencesPath, 'utf8');
+        const next = ensureLicenceRow(licences);
+        if (next !== licences) await writeFile(licencesPath, next);
+      }
+    }
+    const landed = outcomes.filter((o) => o.admitted.length > 0).length;
+    if (process.env.GITHUB_OUTPUT) {
+      const { appendFile } = await import('node:fs/promises');
+      await appendFile(process.env.GITHUB_OUTPUT, `landed=${landed}\n`);
     }
   } finally {
     await rm(workRoot, { recursive: true, force: true });
-  }
-  if (!args.dryRun) {
-    await writeFile(registryPath, `${JSON.stringify(registry, null, 2)}\n`);
-    await writeFile(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`);
-    if (outcomes.some((o) => o.admitted.length > 0)) {
-      const licencesPath = join(root, 'LICENSES.md');
-      const licences = await readFile(licencesPath, 'utf8');
-      const next = ensureLicenceRow(licences);
-      if (next !== licences) await writeFile(licencesPath, next);
-    }
-  }
-  const summary = formatSummary(outcomes, { model, runUrl: args.runUrl });
-  if (args.summary) await writeFile(args.summary, summary);
-  console.log(summary);
-  const landed = outcomes.filter((o) => o.admitted.length > 0).length;
-  if (process.env.GITHUB_OUTPUT) {
-    const { appendFile } = await import('node:fs/promises');
-    await appendFile(process.env.GITHUB_OUTPUT, `landed=${landed}\n`);
   }
 };
 

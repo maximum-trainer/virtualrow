@@ -108,8 +108,12 @@ jobs:
 
       # One path for CI and a local run (FR10 / AC11): run.mjs fetches each
       # course, calls `llm-cad generate-course`, enforces the size caps and
-      # merges placements and the snapshot. A failed course is reported, not fatal.
-      - name: Generate and ingest scenery
+      # merges placements and the snapshot. A failed course is reported, not
+      # fatal. #919 FR2 adds texture ingest and checks (budgets, TEXCOORD_0,
+      # licences from sources.json); a broken texture URI or an over-budget
+      # facade/bark set fails this step before anything else runs, so no PR
+      # is opened (AC2).
+      - name: Generate, ingest and check scenery (incl. #919 texture gates)
         id: generate
         if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && steps.diff.outputs.courses != ''
         env:

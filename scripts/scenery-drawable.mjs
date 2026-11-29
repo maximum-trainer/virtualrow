@@ -35,9 +35,28 @@ const sceneryIo = async () => {
 const isGlb = (bytes) =>
   bytes.byteLength >= 20 && new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true) === GLB_MAGIC;
 
+/** Fast JSON-chunk check: every primitive already carries indices and NORMAL. Avoids resolving external resources (#919). */
+const alreadyDrawable = (bytes) => {
+  try {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.byteLength < 20) return false;
+    const jsonLen = view.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen)));
+    return (json.meshes ?? []).every((mesh) =>
+      (mesh.primitives ?? []).every((p) => p.indices !== undefined && 'NORMAL' in (p.attributes ?? {})),
+    );
+  } catch {
+    return false;
+  }
+};
+
 /** `bytes` with every primitive indexed and normalled; the same bytes when nothing was missing or it is not a GLB. */
 export const ensureDrawable = async (bytes) => {
   if (!isGlb(bytes)) return bytes;
+  // Short-circuit for GLBs whose JSON chunk already declares indices and
+  // normals on every primitive; this skips binary resource resolution, which
+  // throws on external image URIs we have not yet staged next to the file.
+  if (alreadyDrawable(bytes)) return bytes;
   const glbIo = await sceneryIo();
   const doc = await glbIo.readBinary(bytes);
   const missing = doc

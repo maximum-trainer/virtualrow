@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  BARK_SET_MAX_BYTES,
+  FACADE_MAX_SIZE,
   GZIP_CAP_BYTES,
   RAW_CAP_BYTES,
   TIER_R_LICENCE_ROW,
@@ -18,11 +20,18 @@ import {
   diskName,
   ensureLicenceRow,
   formatSummary,
+  inspectTextures,
   invokeLlmCad,
+  isAcceptedLicence,
+  pngDimensions,
   processCourse,
+  resolveTextureUri,
+  roleFromUri,
   seedFor,
   sizeProblem,
   stubLlmCad,
+  textureBudgetProblems,
+  textureLicenceProblems,
   toRegistryEntry,
 } from '../scenery-generation/run.mjs';
 
@@ -241,5 +250,194 @@ describe('scenery-generation run (#449)', () => {
     expect(o.admitted).toHaveLength(1);
     expect(o.placements[0].filename).toBe('landmark.glb');
     expect(await readdir(root)).not.toContain('public');
+  });
+});
+
+/** Build a minimal GLB with one textured primitive. JSON chunk only — no BIN. */
+const texturedGlb = ({ uri = '../_textures/walls/brick.ktx2', withTexcoord0 = true, mimeType = 'image/ktx2' } = {}) => {
+  const attributes = { POSITION: 0, NORMAL: 1 };
+  if (withTexcoord0) attributes.TEXCOORD_0 = 2;
+  const json = {
+    asset: { version: '2.0' },
+    meshes: [{ primitives: [{ attributes, indices: 3, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    textures: [{ source: 0 }],
+    images: [{ uri, mimeType }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC2' },
+      { bufferView: 0, componentType: 5123, count: 3, type: 'SCALAR' },
+    ],
+    bufferViews: [{ buffer: 0, byteLength: 4 }],
+    buffers: [{ byteLength: 4 }],
+  };
+  const jsonText = JSON.stringify(json);
+  const padding = (4 - (jsonText.length % 4)) % 4;
+  const jsonBytes = Buffer.from(jsonText + ' '.repeat(padding), 'utf8');
+  const binBytes = Buffer.alloc(4);
+  const total = 12 + 8 + jsonBytes.length + 8 + binBytes.length;
+  const out = Buffer.alloc(total);
+  out.writeUInt32LE(0x46546c67, 0);
+  out.writeUInt32LE(2, 4);
+  out.writeUInt32LE(total, 8);
+  out.writeUInt32LE(jsonBytes.length, 12);
+  out.writeUInt32LE(0x4e4f534a, 16); // JSON
+  jsonBytes.copy(out, 20);
+  const binOffset = 20 + jsonBytes.length;
+  out.writeUInt32LE(binBytes.length, binOffset);
+  out.writeUInt32LE(0x004e4942, binOffset + 4); // BIN\0
+  binBytes.copy(out, binOffset + 8);
+  return new Uint8Array(out);
+};
+
+describe('texture helpers (#919)', () => {
+  it('reads every image URI and flags textured primitives without TEXCOORD_0', () => {
+    const good = texturedGlb({ uri: 'textures/walls/brick.ktx2' });
+    expect(inspectTextures(good)).toEqual({ uris: ['textures/walls/brick.ktx2'], missingTexcoord0: [] });
+    const bad = texturedGlb({ uri: 'textures/walls/brick.ktx2', withTexcoord0: false });
+    expect(inspectTextures(bad).missingTexcoord0.length).toBeGreaterThan(0);
+  });
+
+  it('refuses a texture URI that escapes the GLB folder or is absolute', () => {
+    expect(resolveTextureUri('walls/brick.ktx2')).toBe('walls/brick.ktx2');
+    expect(resolveTextureUri('../../etc/passwd')).toBeNull();
+    expect(resolveTextureUri('/absolute')).toBeNull();
+    expect(resolveTextureUri('http://evil/')).toBeNull();
+    expect(resolveTextureUri('a/../b.png')).toBe('b.png');
+    expect(resolveTextureUri('a/../../b.png')).toBeNull();
+  });
+
+  it('reads a PNG\'s width and height from the IHDR (facade cap check)', () => {
+    const png = new Uint8Array(24);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    new DataView(png.buffer).setUint32(16, 1024, false);
+    new DataView(png.buffer).setUint32(20, 768, false);
+    expect(pngDimensions(png)).toEqual({ width: 1024, height: 768 });
+    expect(pngDimensions(new Uint8Array(24))).toBeNull();
+  });
+
+  it('role picks the subfolder under textures/ (bark vs walls)', () => {
+    expect(roleFromUri('textures/walls/brick.ktx2')).toBe('walls');
+    expect(roleFromUri('../_textures/bark/oak.ktx2')).toBe('bark');
+    expect(roleFromUri('walls/brick.png')).toBe('walls');
+  });
+
+  it('accepts CC0 and CC-BY, rejects CC-BY-SA / NC / ND', () => {
+    expect(isAcceptedLicence('CC0 1.0')).toBe(true);
+    expect(isAcceptedLicence('CC-BY-4.0')).toBe(true);
+    expect(isAcceptedLicence('CC-BY 4.0')).toBe(true);
+    expect(isAcceptedLicence('CC-BY-SA-4.0')).toBe(false);
+    expect(isAcceptedLicence('CC-BY-NC-4.0')).toBe(false);
+    expect(isAcceptedLicence(undefined)).toBe(false);
+  });
+
+  it('flags a facade PNG over 512px and a bark set over 1 MB', () => {
+    const png = (w, h) => {
+      const b = new Uint8Array(24);
+      b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+      new DataView(b.buffer).setUint32(16, w, false);
+      new DataView(b.buffer).setUint32(20, h, false);
+      return b;
+    };
+    const biggerFacade = { uri: 'textures/walls/brick.png', bytes: png(FACADE_MAX_SIZE + 1, 512) };
+    expect(textureBudgetProblems([biggerFacade])[0]).toMatch(/facade cap/);
+    const okFacade = { uri: 'textures/walls/brick.png', bytes: png(FACADE_MAX_SIZE, FACADE_MAX_SIZE) };
+    expect(textureBudgetProblems([okFacade])).toEqual([]);
+    const bark = (n) => ({ uri: `textures/bark/${n}.ktx2`, bytes: new Uint8Array(400 * 1024) });
+    expect(textureBudgetProblems([bark('oak'), bark('ash'), bark('elm')])[0]).toMatch(/bark texture set/);
+    expect(BARK_SET_MAX_BYTES).toBeGreaterThan(0);
+  });
+
+  it('flags a texture with no sources.json entry, a disallowed licence, or no LICENSES.md row', () => {
+    const t = (uri) => ({ uri, safe: uri, bytes: new Uint8Array(1), diskPath: `public/assets/scenery/tier-r/7/${uri}` });
+    const licences = '| `public/assets/scenery/tier-r/` | x |\n';
+    expect(textureLicenceProblems([t('a.png')], { textures: {} }, licences)[0]).toMatch(/no entry in sources.json/);
+    const sources = { textures: { 'a.png': { license: 'CC-BY-SA-4.0' } } };
+    expect(textureLicenceProblems([t('a.png')], sources, licences)[0]).toMatch(/CC0 or CC-BY/);
+    const good = { textures: { 'a.png': { license: 'CC0 1.0' } } };
+    expect(textureLicenceProblems([t('a.png')], good, licences)).toEqual([]);
+    expect(textureLicenceProblems([t('a.png')], good, '')[0]).toMatch(/no LICENSES.md row/);
+  });
+
+  it('ingests the textures each GLB names, with the PNG fallback for a KTX2 (FR1)', async () => {
+    const glb = texturedGlb({ uri: 'walls/brick.ktx2' });
+    const generate = async ({ outDir }) => {
+      await mkdir(outDir, { recursive: true });
+      await writeFile(join(outDir, 'house.glb'), glb);
+      await mkdir(join(outDir, 'walls'), { recursive: true });
+      await writeFile(join(outDir, 'walls', 'brick.ktx2'), new Uint8Array([1, 2, 3]));
+      await writeFile(join(outDir, 'walls', 'brick.png'), new Uint8Array([4, 5, 6]));
+      await writeFile(join(outDir, 'placements.json'), JSON.stringify([placement('house.glb')]));
+      await writeFile(join(outDir, 'sources.json'), JSON.stringify({ textures: { 'walls/brick.png': { license: 'CC0 1.0' } } }));
+      await writeFile(join(outDir, 'report.json'), JSON.stringify({ failures: [], planError: null }));
+      return { exitCode: 0 };
+    };
+    const o = await processCourse({ courseId: '7', generate, fetchFn: okFetch(), workRoot: root });
+    expect(o.textureIssues).toEqual([]);
+    expect(o.textures.map((t) => t.safe).sort()).toEqual(['walls/brick.ktx2', 'walls/brick.png']);
+    expect(o.sources.textures['walls/brick.png'].license).toBe('CC0 1.0');
+    expect(o.admitted[0].textureUris).toEqual([{ uri: 'walls/brick.ktx2', safe: 'walls/brick.ktx2' }]);
+  });
+
+  it('flags a KTX2 whose PNG fallback is missing, so the engine\'s fallback path cannot render it', async () => {
+    const glb = texturedGlb({ uri: 'walls/brick.ktx2' });
+    const generate = async ({ outDir }) => {
+      await mkdir(join(outDir, 'walls'), { recursive: true });
+      await writeFile(join(outDir, 'house.glb'), glb);
+      await writeFile(join(outDir, 'walls', 'brick.ktx2'), new Uint8Array([1, 2, 3]));
+      await writeFile(join(outDir, 'placements.json'), JSON.stringify([placement('house.glb')]));
+      await writeFile(join(outDir, 'report.json'), JSON.stringify({ failures: [], planError: null }));
+      return { exitCode: 0 };
+    };
+    const o = await processCourse({ courseId: '7', generate, fetchFn: okFetch(), workRoot: root });
+    expect(o.textureIssues.join('\n')).toMatch(/brick\.png/);
+  });
+
+  it('flags a GLB whose texture URI escapes its folder, before any write (AC2)', async () => {
+    const glb = texturedGlb({ uri: '../../etc/passwd' });
+    const generate = async ({ outDir }) => {
+      await mkdir(outDir, { recursive: true });
+      await writeFile(join(outDir, 'house.glb'), glb);
+      await writeFile(join(outDir, 'placements.json'), JSON.stringify([placement('house.glb')]));
+      await writeFile(join(outDir, 'report.json'), JSON.stringify({ failures: [], planError: null }));
+      return { exitCode: 0 };
+    };
+    const o = await processCourse({ courseId: '7', generate, fetchFn: okFetch(), workRoot: root });
+    expect(o.textureIssues.join('\n')).toMatch(/escapes the GLB folder/);
+  });
+
+  it('writes each course\'s textures beside its GLBs (FR1)', async () => {
+    const glb = texturedGlb({ uri: 'walls/brick.ktx2' });
+    const o = {
+      courseId: '7', courseSha: 's', failures: [], rejected: [], textureIssues: [], sources: null,
+      admitted: [{ filename: 'house.glb', bytes: glb, gzipBytes: glb.length, textureUris: [{ uri: 'walls/brick.ktx2', safe: 'walls/brick.ktx2' }] }],
+      placements: [placement('house.glb')],
+      textures: [
+        { uri: 'walls/brick.ktx2', safe: 'walls/brick.ktx2', bytes: new Uint8Array([1, 2, 3]) },
+        { uri: 'walls/brick.png', safe: 'walls/brick.png', bytes: new Uint8Array([4, 5, 6]) },
+      ],
+    };
+    await applyOutcome({ outcome: o, root, registry: { placements: {} }, snapshot: { courses: {} }, now: 'n' });
+    expect(await readFile(join(root, 'public/assets/scenery/tier-r/7/walls/brick.ktx2'))).toEqual(Buffer.from([1, 2, 3]));
+    expect(await readFile(join(root, 'public/assets/scenery/tier-r/7/walls/brick.png'))).toEqual(Buffer.from([4, 5, 6]));
+  });
+
+  it('lists textured models and their textures in the PR summary (FR3)', () => {
+    const md = formatSummary(
+      [
+        {
+          courseId: '7',
+          admitted: [{ filename: 'house.glb', gzipBytes: 2048, textureUris: [{ uri: 'walls/brick.ktx2', safe: 'walls/brick.ktx2' }] }],
+          rejected: [], failures: [], textureIssues: [], error: null,
+          textures: [{ uri: 'walls/brick.ktx2', safe: 'walls/brick.ktx2', bytes: new Uint8Array(1024 * 12) }],
+        },
+      ],
+      { model: 'm/x' },
+    );
+    expect(md).toContain('Textures (#919 FR3)');
+    expect(md).toContain('house.glb');
+    expect(md).toContain('walls/brick.ktx2');
+    expect(md).toContain('12.0 KB');
   });
 });
