@@ -40,7 +40,8 @@
     "prepare": "node scripts/install-hooks.mjs",
     "hooks:install": "node scripts/install-hooks.mjs",
     "hooks:uninstall": "git config --unset core.hooksPath",
-    "verify": "npm run lint && npx tsc --noEmit -p tsconfig.app.json && npx vitest run",
+    "verify": "npm run lint && npx tsc --noEmit -p tsconfig.app.json && node scripts/strict-ratchet.mjs && npx vitest run",
+    "verify:strict": "node scripts/strict-ratchet.mjs",
     "verify:staged": "node scripts/tdd-guard.mjs",
     "db:migrate": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --local",
     "db:migrate:remote": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --remote",
@@ -48,6 +49,7 @@
   },
   "dependencies": {
     "chart.js": "^4.5.1",
+    "effect": "^4.1.7",
     "maplibre-gl": "^6.15.0",
     "meshoptimizer": "^1.2.0",
     "supercluster": "^9.1.0"
@@ -75,6 +77,7 @@
     "baseline-browser-mapping": "^2.11.20",
     "basis_universal": "^1.16.4-1",
     "eslint": "^9.39.1",
+    "fast-check": "^4.11.0",
     "globals": "^16.5.0",
     "jsdom": "^24.0.0",
     "svelte": "^5.57.2",

@@ -12,7 +12,8 @@
     "moduleDetection": "force",
     "composite": true,
     "noEmit": true,
-    "strict": true
+    "strict": true,
+    "noImplicitOverride": true
   },
   "include": [
     "playwright",
