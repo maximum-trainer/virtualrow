@@ -111,13 +111,14 @@ import { crewStrokePose, oarSweep } from '../plan/crewStroke';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { fleetKitFor, fleetStrokeOffsetFor } from '../plan/fleetKit';
 import {
-  classifyCrewSlot,
+  classifyPaintSlot,
+  paintFor,
   DEFAULT_CREW_PALETTE,
   flatPrimitiveColors,
   tintPrimitiveColors,
   isCrewNodeVisible,
   type CrewPalette,
-  type CrewSlot,
+  type PaintSlot,
 } from '../plan/crewPalette';
 import { dominantGrassProfile } from '../plan/grassDensityPlan';
 import { publishBoatSource, publishFallback } from './health';
@@ -967,7 +968,7 @@ export const createRideScene = async (
      * for primitives outside the picker (hull, oar) — those keep their
      * authored colours regardless of palette.
      */
-    slot?: CrewSlot;
+    slot?: PaintSlot;
     /** GLB node name; decides hairstyle / hat sibling visibility (#672). */
     nodeName?: string;
     /**
@@ -1070,7 +1071,7 @@ export const createRideScene = async (
         // to the articulated group (`LeftOar`) when the loader only kept
         // the latter.
         const slotKey = prim.nodeName ?? prim.groupName;
-        const slot = slotKey ? classifyCrewSlot(slotKey) : undefined;
+        const slot = slotKey ? classifyPaintSlot(slotKey) : undefined;
         // GLB primitives today ship one scalar baseColor per primitive; the
         // engine fans that out to one flat per-vertex buffer below so a
         // palette change can rewrite the same bytes. Cached so a reset to
@@ -1946,8 +1947,10 @@ export const createRideScene = async (
   ): ScullInstance['tint'] => {
     if (isFleetTintable(prim.nodeName ?? prim.group)) return writeTint(current, hull[0], hull[1], hull[2]);
     if (prim.slot) {
-      const c = kit[prim.slot];
-      return writeTint(current, c[0], c[1], c[2]);
+      // A boat slot the kit leaves out keeps the scull's authored colour,
+      // not the player's pick that the shared vertex colours carry (#650).
+      const c = paintFor(kit, prim.slot) ?? prim.authoredColors;
+      if (c) return writeTint(current, c[0], c[1], c[2]);
     }
     return undefined;
   };

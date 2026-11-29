@@ -5,11 +5,13 @@ import {
   createDefaultRowerAppearanceService,
   createSyncedRowerAppearanceService,
   ROWER_APPEARANCE_UPDATED_AT_KEY,
+  ROWER_APPEARANCE_V1_UPDATED_AT_KEY,
 } from '../lib/services/profileSync';
 import {
   createLocalStorageRowerAppearanceService,
   DEFAULT_ROWER_APPEARANCE,
   ROWER_APPEARANCE_STORAGE_KEY,
+  ROWER_APPEARANCE_V1_STORAGE_KEY,
 } from '../lib/services/rowerAppearanceService';
 
 const RED = { ...DEFAULT_ROWER_APPEARANCE, top: 'red' };
@@ -65,6 +67,22 @@ describe('profileSync: rower appearance (#477)', () => {
   it('takes the server copy on a device with no local choice', async () => {
     const { service } = synced({ value: FOREST, updatedAt: 5 });
     await expect(service.sync?.()).resolves.toEqual(FOREST);
+  });
+
+  it("keeps a v1 choice's stamp, so a newer v1 pick still beats an older server copy (#650 D7-a)", async () => {
+    const v1 = { top: 'red', shorts: 'navy', shoes: 'black', hair: 'black', hairstyle: 'short', hat: 'none', hatColor: 'black' };
+    localStorage.setItem(ROWER_APPEARANCE_V1_STORAGE_KEY, JSON.stringify(v1));
+    localStorage.setItem(ROWER_APPEARANCE_V1_UPDATED_AT_KEY, '300');
+    const { client, service } = synced({ value: FOREST, updatedAt: 200 });
+    await expect(service.sync?.()).resolves.toBeNull();
+    expect(client.put).toHaveBeenCalledWith('appearance', RED, 300);
+  });
+
+  it('carries the boat slots through the server round-trip (#650 FR4, AC5)', async () => {
+    const boat = { ...DEFAULT_ROWER_APPEARANCE, hull: 'club-red', oarBlade: 'purple' };
+    const { service } = synced({ value: boat, updatedAt: 5 });
+    await expect(service.sync?.()).resolves.toEqual(boat);
+    expect(service.read()).toEqual(boat);
   });
 
   it('pushes the local copy when it is newer', async () => {
