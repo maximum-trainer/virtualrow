@@ -18,7 +18,11 @@ struct Frame {
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;
-// #847 FR4 — x: the season (0 spring, 1 summer, 2 autumn, 3 winter).
+// #847 FR4 + #846 FR9 / #890 FR3 — x: the season (0 spring, 1 summer,
+// 2 autumn, 3 winter). y: window glow intensity for d-osm kit buildings
+// (0 at midday, up to ~1.3 at dusk); fragments whose authored colour is
+// the kit's sentinel blue emit against the ambient light so dusk windows
+// read like windows, not flat tiles.
 @group(0) @binding(2) var<uniform> vegetation: vec4<f32>;
 // One record per instance (96 B, `SCENERY_INSTANCE_BYTES`). `tint.rgb` is
 // the colour, `tint.a` how far the authored colour moves to it; `fx.x` is
@@ -138,6 +142,23 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let shade = ambient + halfLambert * halfLambert * 0.75 * sunLit;
   let inst = instances[in.instance];
   var lit = albedo * shade;
+  // #890 FR3 / #846 FR9 — a d-osm kit building's windows carry the sentinel
+  // blue `OSM_COM_GLAZE` (r≈0.125, g≈0.282, b≈0.659) baked into the GLB.
+  // `vegetation.y` is the hour's dusk-window glow (0 at midday, higher at
+  // dusk); a window fragment emits a warm interior wash against that so
+  // the glow reads through the shade. No palette tint, glazing-band
+  // overlay or per-building hue jitter: those were a procedural answer to
+  // the extrusion-pass's abstract geometry; the authored kit ships them
+  // in the GLB's materials.
+  let isWindow = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+  if (isWindow) {
+    let dusk = vegetation.y;
+    // A warm candle-cream against the cool sentinel glass, scaled by the
+    // hour's glow. Mixed over the shaded colour so a bright-moon afternoon
+    // leaves the pane cool and only dusk lights it up.
+    let warm = vec3<f32>(1.0, 0.85, 0.55);
+    lit = lit + warm * dusk * 0.55;
+  }
   if (leaf) {
     // #847 FR5 — the crown's shaded side turns cooler, not only darker;
     // FR10 — a soft rim where the crown meets the sky.

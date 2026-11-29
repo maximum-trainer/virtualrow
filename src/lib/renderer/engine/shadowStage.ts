@@ -25,11 +25,8 @@ import {
   createSceneryDepthPoolBindGroup,
   type SceneryDepthPipeline,
 } from '../passes/sceneryDepth';
-import {
-  createBuildingsDepthPipeline,
-  createBuildingsDepthPoolBindGroup,
-  type BuildingsDepthPipeline,
-} from '../passes/buildingsDepth';
+// #890 FR3 — the buildings depth path is retired; the kit-mesh depth path
+// casts shadows for every building through `sceneryMeshDepth`.
 import { createCharactersDepthPipeline, type CharactersDepthPipeline } from '../passes/charactersDepth';
 import {
   createSceneryMeshDepthPipeline,
@@ -40,12 +37,12 @@ import {
 import type { SceneryMeshPass } from '../passes/sceneryMesh';
 import type { BoatPass } from '../passes/boat';
 import type { InstancePool } from '../plan/instancePools';
-import type { BuildingPool } from '../plan/buildings';
+// #890 FR3 — no separate buildings pool; the kit-mesh depth path covers
+// every building the shadow stage used to cast.
 import type { RouteCurve } from '../math/curve';
 import type { WaterEdges } from '../plan/waterStrip';
 import type { BoatMeshBuffers } from '../plan/boatMesh';
 import type { Mat4 } from '../math/mat4';
-import { BUILDINGS_VERTEX_COUNT } from '../passes/buildings';
 import { renderPipelineAsync } from './pipelineAsync';
 
 export interface ShadowFramePayload {
@@ -76,7 +73,6 @@ export interface ShadowStage extends Pass {
   readonly atlas: ShadowAtlas;
   readonly bank: BankDepthPipeline;
   readonly scenery: SceneryDepthPipeline;
-  readonly buildings: BuildingsDepthPipeline;
   readonly characters: CharactersDepthPipeline | null;
   readonly sceneryMesh: SceneryMeshDepthPipeline | null;
   readonly payload: ShadowFramePayload;
@@ -88,11 +84,10 @@ export interface ShadowStageOptions {
   atlas: ShadowAtlas;
   scenePools: readonly InstancePool[];
   /**
-   * Building pool to cast shadows into the atlas. `null` turns the
-   * buildings depth path off (#566 D4-c: `basic` / `low` tiers skip the
-   * cast). Lit `buildings` pass still receives shadows via `sampleShadow`.
+   * #890 FR3 — reserved: buildings no longer have a dedicated pool; their
+   * depth comes from the kit-mesh pass (`sceneryMeshDepth`).
    */
-  buildingsPool: BuildingPool | null;
+  buildingsPool?: null;
   /**
    * Characters depth cast (#570 D7). `null` skips the pass entirely
    * (`basic` / `low` tiers per D7-c). When present the pass pulls the
@@ -162,11 +157,11 @@ const createCascadeClearPipeline = (device: GPUDevice): Promise<GPURenderPipelin
 export const createShadowStage = async (
   opts: ShadowStageOptions,
 ): Promise<ShadowStage> => {
-  const { device, atlas, scenePools, buildingsPool, charactersMesh, boatPass, telemetry } = opts;
+  const { device, atlas, scenePools, charactersMesh, boatPass, telemetry } = opts;
   const castFleetShadows = opts.castFleetShadows === true;
   // #803 — the depth pipelines compile in parallel.
   const sceneryMeshPass = opts.sceneryMeshPass ?? null;
-  const [bank, scenery, buildings, characters, sceneryMesh, cascadeClear] = await Promise.all([
+  const [bank, scenery, characters, sceneryMesh, cascadeClear] = await Promise.all([
     createBankDepthPipeline(device, {
       curve: opts.bankCurve ?? null,
       edgesForProgress: opts.bankEdgesForProgress,
@@ -175,7 +170,6 @@ export const createShadowStage = async (
       reliefForProgress: opts.bankReliefForProgress,
     }),
     createSceneryDepthPipeline(device),
-    createBuildingsDepthPipeline(device),
     charactersMesh ? createCharactersDepthPipeline(device, charactersMesh) : null,
     sceneryMeshPass ? createSceneryMeshDepthPipeline(device) : null,
     createCascadeClearPipeline(device),
@@ -188,8 +182,6 @@ export const createShadowStage = async (
   const bankCascadeBindGroups: GPUBindGroup[] = [];
   const sceneryCascadeBuffers: GPUBuffer[] = [];
   const sceneryCascadeBindGroups: GPUBindGroup[] = [];
-  const buildingsCascadeBuffers: GPUBuffer[] = [];
-  const buildingsCascadeBindGroups: GPUBindGroup[] = [];
   const charactersCascadeBuffers: GPUBuffer[] = [];
   const charactersCascadeBindGroups: GPUBindGroup[] = [];
   // #591-fu P1c: cascade uniforms for the GLB depth path (the procedural
@@ -221,19 +213,6 @@ export const createShadowStage = async (
         label: `sceneryDepth-cascade:${i}:bg`,
         layout: scenery.cascadeLayout,
         entries: [{ binding: 0, resource: { buffer: sceneBuf } }],
-      }),
-    );
-    const buildBuf = device.createBuffer({
-      label: `buildingsDepth-cascade:${i}`,
-      size: CASCADE_UNIFORM_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    buildingsCascadeBuffers.push(buildBuf);
-    buildingsCascadeBindGroups.push(
-      device.createBindGroup({
-        label: `buildingsDepth-cascade:${i}:bg`,
-        layout: buildings.cascadeLayout,
-        entries: [{ binding: 0, resource: { buffer: buildBuf } }],
       }),
     );
     if (characters) {
@@ -318,13 +297,6 @@ export const createShadowStage = async (
       speciesIndex: pool.speciesIndex,
     }),
   );
-  const buildingsPoolBindGroup = buildingsPool
-    ? createBuildingsDepthPoolBindGroup(device, buildings.poolLayout, {
-        centresBuffer: buildingsPool.centresBuffer,
-        sizesBuffer: buildingsPool.sizesBuffer,
-      })
-    : null;
-
   const atlasView = atlas.view;
   const uniformScratch = new Float32Array(16);
   let disposed = false;
@@ -339,7 +311,6 @@ export const createShadowStage = async (
     atlas,
     bank,
     scenery,
-    buildings,
     characters,
     sceneryMesh,
     payload,
@@ -373,13 +344,6 @@ export const createShadowStage = async (
           0,
           uniformScratch as BufferSource,
         );
-        if (buildingsPoolBindGroup) {
-          ctx.device.queue.writeBuffer(
-            buildingsCascadeBuffers[i],
-            0,
-            uniformScratch as BufferSource,
-          );
-        }
         if (characters && charactersCascadeBuffers[i]) {
           ctx.device.queue.writeBuffer(
             charactersCascadeBuffers[i],
@@ -445,15 +409,8 @@ export const createShadowStage = async (
           instanceCount += pool.instanceCount;
         }
 
-        if (buildingsPoolBindGroup && buildingsPool && buildingsPool.instanceCount > 0) {
-          pass.setPipeline(buildings.pipeline);
-          pass.setBindGroup(0, buildingsCascadeBindGroups[i]);
-          pass.setBindGroup(1, buildingsPoolBindGroup);
-          pass.draw(BUILDINGS_VERTEX_COUNT, buildingsPool.instanceCount);
-          drawCount += 1;
-          triangleCount += (BUILDINGS_VERTEX_COUNT / 3) * buildingsPool.instanceCount;
-          instanceCount += buildingsPool.instanceCount;
-        }
+        // #890 FR3 — buildings depth is handled by the kit-mesh depth path
+        // below (`sceneryMeshDepth`), not a separate prism pass.
 
         // #591-fu P1c (updated for #623 Phase 1): GLB-kit scenery depth.
         // The procedural flora depth path is retired; near trees now
@@ -552,12 +509,10 @@ export const createShadowStage = async (
       disposed = true;
       for (const b of bankCascadeBuffers) b.destroy();
       for (const b of sceneryCascadeBuffers) b.destroy();
-      for (const b of buildingsCascadeBuffers) b.destroy();
       for (const b of charactersCascadeBuffers) b.destroy();
       for (const b of sceneryMeshCascadeBuffers) b.destroy();
       bank.dispose();
       scenery.dispose();
-      buildings.dispose();
       characters?.dispose();
       sceneryMesh?.dispose();
     },

@@ -120,7 +120,6 @@ describe('a lake course looks like a lake before any map data arrives (#755 FR3/
     for (const pool of route.pools) {
       for (let i = 0; i < pool.positions.length; i += 3) check(`${pool.kind}:${pool.speciesIndex}`, pool.positions[i], pool.positions[i + 2]);
     }
-    for (const b of route.buildings ?? []) check('building', b.x, b.z);
     let furniture = 0;
     for (const g of route.sceneryGlbs ?? []) {
       if (onWaterByDesign(g.id)) {
@@ -187,7 +186,6 @@ describe('a coastal course has land on one side (#755 FR4)', () => {
     for (const pool of route.pools) {
       for (let i = 0; i < pool.positions.length; i += 3) check(pool.kind, pool.positions[i], pool.positions[i + 2]);
     }
-    for (const b of route.buildings ?? []) check('building', b.x, b.z);
     for (const g of route.sceneryGlbs ?? []) {
       if (onWaterByDesign(g.id)) continue;
       for (const inst of g.instances) check(g.id, inst.position[0], inst.position[2]);

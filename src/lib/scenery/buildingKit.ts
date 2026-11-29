@@ -1,0 +1,259 @@
+/**
+ * #890 FR3 — buildings drawn from the generic OSM-building kit (`tier-d-osm/`)
+ * through `sceneryMeshPass`, replacing the runtime prism extrusion in
+ * `renderer/plan/buildings.ts` + `passes/buildings.ts` + `buildings.wgsl`.
+ *
+ * `BuildingSpec` is kept as the intermediate shape (one per building, in
+ * scene metres) so the segment cap (#712 FR6, `applyMaxBuildingsPerSegment`)
+ * and the visibility rank (#765 FR2, `rankBuildingsByVisibility`) stay
+ * exactly as they were — this module hosts both filters alongside the new
+ * kit resolver, so nothing on the route-planning side has to know a
+ * building is now a kit GLB rather than a GPU prism.
+ *
+ * Classifier: `buildingKitKeyForSpec` resolves a spec into one of the 18
+ * `d-osm-<profile>-<band>` asset ids. It prefers the raw OSM tag kind
+ * (`spec.tagKind`) when present and the four-palette `spec.profile`
+ * otherwise, so the procedural ring-skyline facades (`layoutToBuildingSpecs`)
+ * also route through the kit.
+ *
+ * Converter: `buildingSpecsToSceneryGlbs` groups specs by asset id and emits
+ * `SceneryGlbGroup[]` with per-instance yaw (long-axis rotation for OSM
+ * footprints; 0 for procedural facades) and non-uniform XZ scale from
+ * `halfWidth`/`halfDepth` against the kit's authored footprint. The
+ * vertical scale is clamped to `[HEIGHT_RATIO_MIN, HEIGHT_RATIO_MAX]` so an
+ * anomalous 50 m tower doesn't stretch a size-band kit into a shard.
+ */
+
+import {
+  BUILDING_SIZE_BANDS,
+  buildingSizeBandFor,
+  osmBuildingKitKey,
+  osmBuildingProfileFor,
+  type OsmBuildingKitKey,
+  type OsmBuildingProfile,
+} from './osmBuildingKit';
+import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
+import type { SceneryModelFootprint } from '../utils/sceneryManifest';
+import type { FootprintLookup } from './sceneryFootprints';
+
+/** Legacy four-palette profile kept so `BuildingSpec.profile` stays stable. */
+export type BuildingProfile = 'residential' | 'commercial' | 'industrial' | 'fallback';
+
+/**
+ * One building, in scene metres. Produced both by the procedural facade
+ * layout (`layoutToBuildingSpecs`) and by the OSM footprint classifier
+ * (`osmBuildingToSpec`); consumed by `buildingSpecsToSceneryGlbs` to pick a
+ * kit entry and compose an instance.
+ */
+export interface BuildingSpec {
+  /** World X of the footprint centre. */
+  x: number;
+  /** World Z of the footprint centre. */
+  z: number;
+  /** Half-width along X in metres. */
+  halfWidth: number;
+  /** Half-depth along Z. */
+  halfDepth: number;
+  /** Height in metres from `y = 0` upward. */
+  height: number;
+  /** Four-palette profile — kit falls back to it when no tag kind is given. */
+  profile?: BuildingProfile;
+  /** OSM `building=*` tag value, when the spec was built from an OSM footprint. */
+  tagKind?: string;
+  /** Yaw of the footprint's long axis (radians against +X). 0 for AABB facades. */
+  yaw?: number;
+  /** Stable id for #846's palette variant pick; absent → centre-keyed. */
+  id?: number;
+}
+
+/** Height ratio (instance / authored) `scaleY` is clamped to. */
+export const HEIGHT_RATIO_MIN = 0.6;
+export const HEIGHT_RATIO_MAX = 1.6;
+
+/** The four-palette `BuildingSpec.profile` maps onto the six kit profiles. */
+const PROFILE_TO_KIT: Record<BuildingProfile, OsmBuildingProfile> = {
+  residential: 'residential',
+  commercial: 'commercial',
+  industrial: 'industrial',
+  fallback: 'residential',
+};
+
+/**
+ * Resolve a `BuildingSpec` to its kit entry. Prefers `tagKind` (the raw OSM
+ * `building=*` tag) when the spec carries one; falls back to mapping the
+ * four-palette `profile` onto a kit profile for procedural facades.
+ */
+export const buildingKitKeyForSpec = (spec: BuildingSpec): OsmBuildingKitKey => {
+  if (spec.tagKind) return osmBuildingKitKey({ building: spec.tagKind }, spec.height);
+  const profile = PROFILE_TO_KIT[spec.profile ?? 'fallback'];
+  const resolved = osmBuildingProfileFor({ building: profile });
+  const sizeBand = buildingSizeBandFor(spec.height);
+  return { profile: resolved, sizeBand, assetId: `d-osm-${resolved}-${sizeBand}` };
+};
+
+/**
+ * One kit-resolved instance, derived from a BuildingSpec.
+ */
+export interface BuildingKitInstance extends SceneryInstance {
+  position: [number, number, number];
+  rotationY: number;
+  scale: 1;
+  scaleXZ: [number, number];
+  scaleY: number;
+}
+
+const AUTHORED_HALF_X = (fp: SceneryModelFootprint): number => Math.max(1e-3, fp.extentX / 2);
+const AUTHORED_HALF_Z = (fp: SceneryModelFootprint): number => Math.max(1e-3, fp.extentZ / 2);
+
+/**
+ * Canonical centre height per size band. Our kit's GLBs don't carry a Y
+ * extent on the manifest footprint — the manifest reports XZ only — so we
+ * use the band's canonical centre height and let `scaleY` clamp around it.
+ */
+const AUTHORED_HEIGHT_FOR_BAND: Record<(typeof BUILDING_SIZE_BANDS)[number], number> = {
+  small: 5.5,
+  medium: 13,
+  large: 26,
+};
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+export const buildingSpecToKitInstance = (
+  spec: BuildingSpec,
+  lookup: FootprintLookup,
+): { assetId: string; instance: BuildingKitInstance } => {
+  const key = buildingKitKeyForSpec(spec);
+  const fp = lookup(key.assetId);
+  const scaleX = fp ? clamp(spec.halfWidth / AUTHORED_HALF_X(fp), 0.25, 4) : 1;
+  const scaleZ = fp ? clamp(spec.halfDepth / AUTHORED_HALF_Z(fp), 0.25, 4) : 1;
+  const authoredH = AUTHORED_HEIGHT_FOR_BAND[key.sizeBand];
+  const scaleY = clamp(Math.max(0.1, spec.height) / authoredH, HEIGHT_RATIO_MIN, HEIGHT_RATIO_MAX);
+  return {
+    assetId: key.assetId,
+    instance: {
+      position: [spec.x, 0, spec.z],
+      rotationY: spec.yaw ?? 0,
+      scale: 1,
+      scaleXZ: [scaleX, scaleZ],
+      scaleY,
+    },
+  };
+};
+
+/**
+ * Group `specs` by kit asset id, producing `SceneryGlbGroup[]` ready to
+ * merge into the engine route's `sceneryGlbs`. Input order within a group
+ * is preserved; empty groups are omitted.
+ */
+export const buildingSpecsToSceneryGlbs = (
+  specs: readonly BuildingSpec[],
+  lookup: FootprintLookup,
+): SceneryGlbGroup[] => {
+  const byId = new Map<string, SceneryInstance[]>();
+  for (const spec of specs) {
+    const { assetId, instance } = buildingSpecToKitInstance(spec, lookup);
+    const list = byId.get(assetId);
+    if (list) list.push(instance);
+    else byId.set(assetId, [instance]);
+  }
+  return [...byId.entries()].map(([id, instances]) => ({ id: id as SceneryGlbGroup['id'], instances }));
+};
+
+/**
+ * Yaw (radians) of a footprint's long axis against +X, computed as the
+ * principal eigenvector angle of the 2D covariance of the polygon's
+ * projected (x, z) vertices. Falls back to 0 when the covariance is
+ * degenerate (a near-square or near-point footprint).
+ */
+export const longAxisYaw = (points: ReadonlyArray<readonly [number, number]>): number => {
+  if (points.length < 2) return 0;
+  let sumX = 0;
+  let sumZ = 0;
+  for (const [x, z] of points) {
+    sumX += x;
+    sumZ += z;
+  }
+  const n = points.length;
+  const meanX = sumX / n;
+  const meanZ = sumZ / n;
+  let cxx = 0;
+  let czz = 0;
+  let cxz = 0;
+  for (const [x, z] of points) {
+    const dx = x - meanX;
+    const dz = z - meanZ;
+    cxx += dx * dx;
+    czz += dz * dz;
+    cxz += dx * dz;
+  }
+  if (Math.abs(cxz) < 1e-6 && Math.abs(cxx - czz) < 1e-6) return 0;
+  return 0.5 * Math.atan2(2 * cxz, cxx - czz);
+};
+
+/**
+ * #712 FR6 — trim a flat `BuildingSpec[]` down to at most
+ * `maxBuildingsPerSegment` entries per `segmentLengthMetres` segment of the
+ * route. Order preserved for the kept entries; the first N per segment win.
+ * A segment is `Math.floor(|z| / segmentLengthMetres)` wide in Z. A
+ * `maxBuildingsPerSegment <= 0` returns an empty list (basic tier primary
+ * gate); a negative segment length is clamped to 1 so the divide is safe.
+ */
+export const applyMaxBuildingsPerSegment = (
+  specs: readonly BuildingSpec[],
+  maxBuildingsPerSegment: number,
+  segmentLengthMetres: number,
+): BuildingSpec[] => {
+  if (maxBuildingsPerSegment <= 0) return [];
+  if (!Number.isFinite(maxBuildingsPerSegment)) return [...specs];
+  const bucket = Math.max(1, segmentLengthMetres);
+  const perSegment = new Map<number, number>();
+  const kept: BuildingSpec[] = [];
+  for (const spec of specs) {
+    const seg = Math.floor(Math.abs(spec.z) / bucket);
+    const count = perSegment.get(seg) ?? 0;
+    if (count >= maxBuildingsPerSegment) continue;
+    perSegment.set(seg, count + 1);
+    kept.push(spec);
+  }
+  return kept;
+};
+
+/**
+ * #765 FR2 — keep the buildings a rower would notice: rank every spec by its
+ * apparent size from the nearest course point (height × width / distance)
+ * and keep the top `perKm` for each kilometre of course, over the whole
+ * route. Kept specs keep their input order. `perKm <= 0` keeps none.
+ */
+export const rankBuildingsByVisibility = (
+  specs: readonly BuildingSpec[],
+  course: ReadonlyArray<readonly [number, number]>,
+  perKm: number,
+): BuildingSpec[] => {
+  if (perKm <= 0 || specs.length === 0) return [];
+  let lengthM = 0;
+  for (let k = 1; k < course.length; k += 1) {
+    lengthM += Math.hypot(course[k][0] - course[k - 1][0], course[k][1] - course[k - 1][1]);
+  }
+  const budget = Math.max(1, Math.round((perKm * Math.max(lengthM, 1000)) / 1000));
+  if (specs.length <= budget) return [...specs];
+  const distanceTo = (x: number, z: number): number => {
+    let best = Infinity;
+    for (let k = 0; k < course.length; k += 1) {
+      const [x0, z0] = course[k];
+      const [x1, z1] = course[Math.min(k + 1, course.length - 1)];
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const len2 = dx * dx + dz * dz;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / len2)) : 0;
+      best = Math.min(best, Math.hypot(x - x0 - t * dx, z - z0 - t * dz));
+    }
+    return best;
+  };
+  const ranked = specs.map((spec, index) => ({
+    index,
+    apparent: (spec.height * 2 * Math.max(spec.halfWidth, spec.halfDepth)) / Math.max(1, distanceTo(spec.x, spec.z)),
+  }));
+  ranked.sort((a, b) => b.apparent - a.apparent || a.index - b.index);
+  const keep = new Set(ranked.slice(0, budget).map((r) => r.index));
+  return specs.filter((_, index) => keep.has(index));
+};

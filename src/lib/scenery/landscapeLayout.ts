@@ -17,7 +17,7 @@
 
 import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
-import type { BuildingSpec } from '../renderer/plan/buildings';
+import type { BuildingSpec } from './buildingKit';
 import { seededRandom } from './seededRandom';
 import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
 import type { SceneryTrack } from '../../components/rower3d/sceneryTrack';

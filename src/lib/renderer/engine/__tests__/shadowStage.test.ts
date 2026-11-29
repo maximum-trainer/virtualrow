@@ -3,7 +3,8 @@ import { makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { createShadowStage } from '../shadowStage';
 import { createShadowAtlas } from '../shadowAtlas';
 import { createInstancePool } from '../../plan/instancePools';
-import { createBuildingPool, buildSmokeBuildings } from '../../plan/buildings';
+// #890 FR3 — buildings no longer have a dedicated pool; the kit-mesh depth
+// path casts their shadows alongside every other scene object.
 import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 
@@ -21,20 +22,18 @@ const emptyTelemetry = () => ({
   atlasBytes: 0,
 });
 
-describe('shadowStage (#566 P6 — buildings cast through the same atlas)', () => {
-  it('builds all three depth pipelines regardless of pool content', async () => {
+describe('shadowStage (#566 P6, updated #890 FR3)', () => {
+  it('builds the retained depth pipelines regardless of pool content', async () => {
     const device = makeMockDevice();
     const atlas = makeAtlasOnMock(device);
     const stage = await createShadowStage({
       device,
       atlas,
       scenePools: [],
-      buildingsPool: null,
       telemetry: emptyTelemetry(),
     });
     expect(stage.bank).toBeDefined();
     expect(stage.scenery).toBeDefined();
-    expect(stage.buildings).toBeDefined();
     stage.dispose();
   });
 
@@ -45,7 +44,6 @@ describe('shadowStage (#566 P6 — buildings cast through the same atlas)', () =
       device,
       atlas,
       scenePools: [],
-      buildingsPool: null,
       telemetry: emptyTelemetry(),
     });
     // payload.cascadeCount defaults to 0.
@@ -89,7 +87,6 @@ describe('shadowStage (#566 P6 — buildings cast through the same atlas)', () =
       device,
       atlas,
       scenePools: [],
-      buildingsPool: null,
       charactersMesh: mesh,
       boatPass,
       telemetry: emptyTelemetry(),
@@ -106,7 +103,6 @@ describe('shadowStage (#566 P6 — buildings cast through the same atlas)', () =
       device,
       atlas,
       scenePools: [],
-      buildingsPool: null,
       charactersMesh: null,
       boatPass: null,
       telemetry: emptyTelemetry(),
@@ -126,39 +122,12 @@ describe('shadowStage (#566 P6 — buildings cast through the same atlas)', () =
       device,
       atlas,
       scenePools: [],
-      buildingsPool: null,
       telemetry: emptyTelemetry(),
       bankCurve: curve,
       bankEdgesForProgress: () => ({ left: 10, right: 10 }),
     });
-    // The bank depth pipeline's index count grows with the curve's length
-    // (one quad per ~10 m); without the curve it falls back to 40 divisions.
     expect(stage.bank.indexCount).toBeGreaterThan(40 * 6 * 2);
     stage.dispose();
-  });
-
-  it('accepts a buildings pool and includes it in the cast when armed', async () => {
-    const device = makeMockDevice();
-    const atlas = makeAtlasOnMock(device);
-    const pool = createInstancePool(device, {
-      kind: 'foliage',
-      speciesIndex: 0,
-      chunkIndex: 0,
-      positions: new Float32Array([0, 0, 0]),
-      bounds: { cx: 0, cy: 0, cz: 0, radius: 1 },
-    });
-    const buildings = createBuildingPool(device, buildSmokeBuildings({ count: 3 }));
-    const stage = await createShadowStage({
-      device,
-      atlas,
-      scenePools: [pool],
-      buildingsPool: buildings,
-      telemetry: emptyTelemetry(),
-    });
-    expect(stage.buildings).toBeDefined();
-    stage.dispose();
-    pool.dispose();
-    buildings.dispose();
   });
 
   it('counts this frame\'s shadow draws, triangles and instances, and zeroes them when unarmed (#737 FR2)', async () => {
@@ -171,12 +140,10 @@ describe('shadowStage (#566 P6 — buildings cast through the same atlas)', () =
       positions: new Float32Array([0, 0, 0, 1, 0, 1]),
       bounds: { cx: 0, cy: 0, cz: 0, radius: 1 },
     });
-    const buildings = createBuildingPool(device, buildSmokeBuildings({ count: 3 }));
     const stage = await createShadowStage({
       device,
       atlas,
       scenePools: [pool],
-      buildingsPool: buildings,
       telemetry: emptyTelemetry(),
     });
     const ctx = {
@@ -195,9 +162,12 @@ describe('shadowStage (#566 P6 — buildings cast through the same atlas)', () =
     stage.payload.cascades[0] = { viewProj: new Float32Array(16) };
     stage.payload.cascades[1] = { viewProj: new Float32Array(16) };
     stage.encode(ctx);
-    // Per cascade: the bank (1) + one scenery-pool draw (2 instances) + one buildings draw (3).
-    expect(stage.telemetry.draws).toBe(6);
-    expect(stage.telemetry.instances).toBe(12);
+    // #890 FR3 — per cascade: the bank (1 draw, 1 instance) + one scenery-pool
+    // draw (2 instances). The retired buildings pass accounted for one draw
+    // and three instances per cascade; those are handled by the kit-mesh
+    // depth path now.
+    expect(stage.telemetry.draws).toBe(4);
+    expect(stage.telemetry.instances).toBe(6);
     expect(stage.telemetry.triangles).toBeGreaterThan(0);
     stage.payload.cascadeCount = 0;
     stage.encode(ctx);
@@ -206,14 +176,13 @@ describe('shadowStage (#566 P6 — buildings cast through the same atlas)', () =
     expect(stage.telemetry.instances).toBe(0);
     stage.dispose();
     pool.dispose();
-    buildings.dispose();
   });
 
   it('redraws only the cascades due this frame, clearing just their tiles (#727 FR2)', async () => {
     const device = makeMockDevice();
     const atlas = createShadowAtlas(device, 512, 4);
     const telemetry: import('../shadowStage').ShadowTelemetry = emptyTelemetry();
-    const stage = await createShadowStage({ device, atlas, scenePools: [], buildingsPool: null, telemetry });
+    const stage = await createShadowStage({ device, atlas, scenePools: [], telemetry });
     expect(device.__log.createdPipelines).toContain('shadowCascadeClear');
     const ctx = {
       device,

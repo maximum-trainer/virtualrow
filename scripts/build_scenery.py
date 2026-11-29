@@ -2409,7 +2409,11 @@ MODELS.update({
 # Tier-D-OSM palette: generic blocks that sit beside the regional heroes
 # without competing with them.
 OSM_RES_WALL = "#C8B498"; OSM_RES_ROOF = "#4A3F35"; OSM_RES_TRIM = "#F2ECDC"
-OSM_COM_WALL = BLOCK_MOD;  OSM_COM_GLAZE = GLAZE_MOD;  OSM_COM_FASCIA = FASCIA_MOD
+OSM_COM_WALL = BLOCK_MOD;  OSM_COM_GLAZE = "#2048A8";  OSM_COM_FASCIA = FASCIA_MOD
+# #890 FR3 — OSM_COM_GLAZE sits at R≈0.125, G≈0.282, B≈0.659: a distinctive
+# blue no other kit material uses, so `sceneryMesh.wgsl` can detect a
+# window fragment from the vertex colour alone and apply the #846 FR9
+# dusk window glow without re-tagging the GLBs with sentinel UVs.
 OSM_IND_WALL = "#9A8A7A"; OSM_IND_ROOF = "#4A4A48"; OSM_IND_ROOF_RIB = "#3A3A38"
 OSM_HOUSE_WALL = "#E6DAC0"; OSM_HOUSE_ROOF = "#6E4A34"; OSM_HOUSE_DOOR = "#3E2E22"
 OSM_APT_WALL = "#DED8C8"; OSM_APT_BALC = "#A8ADAB"; OSM_APT_JOINT = "#B4AC9E"

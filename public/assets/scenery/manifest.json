@@ -1,5 +1,5 @@
 {
-  "totalBytes": 8779252,
+  "totalBytes": 8779276,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -650,13 +650,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.lod1.glb",
-        "bytes": 52728,
+        "bytes": 52732,
         "triangles": 592
       }
     },
     "d-osm-apartments-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-apartments-medium.glb",
-      "bytes": 45456,
+      "bytes": 45460,
       "triangles": 552,
       "compressed": true,
       "footprint": {
@@ -673,7 +673,7 @@
     },
     "d-osm-apartments-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-apartments-small.glb",
-      "bytes": 29436,
+      "bytes": 29440,
       "triangles": 216,
       "compressed": true,
       "footprint": {
@@ -690,7 +690,7 @@
     },
     "d-osm-church-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-church-large.glb",
-      "bytes": 65288,
+      "bytes": 65292,
       "triangles": 2344,
       "compressed": true,
       "footprint": {
@@ -707,7 +707,7 @@
     },
     "d-osm-church-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-church-medium.glb",
-      "bytes": 36296,
+      "bytes": 36300,
       "triangles": 128,
       "compressed": true,
       "footprint": {
@@ -792,7 +792,7 @@
     },
     "d-osm-house-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-house-large.glb",
-      "bytes": 45824,
+      "bytes": 45828,
       "triangles": 636,
       "compressed": true,
       "footprint": {
@@ -809,7 +809,7 @@
     },
     "d-osm-house-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-house-medium.glb",
-      "bytes": 27780,
+      "bytes": 27784,
       "triangles": 88,
       "compressed": true,
       "footprint": {

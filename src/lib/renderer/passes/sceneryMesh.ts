@@ -290,6 +290,14 @@ export interface SceneryMeshPass extends Pass {
   setAlbedo(id: string, texture: GPUTexture | null): void;
   /** #847 FR4 — switch the season the kit trees' crowns are drawn in. */
   setSeason(season: number): void;
+  /**
+   * #846 FR9 / #890 FR3 — brightness the d-osm kit's window fragments
+   * emit on top of their shaded colour. The frame conditions pick it
+   * (`windowGlowForHour`): 0 at midday, up to ~1.3 at dusk. A pass
+   * detects a window fragment by the kit's sentinel blue (`b > 0.5`
+   * and `b > r * 2`) baked into the GLB material.
+   */
+  setWindowGlow(glow: number): void;
   readonly meshCount: number;
   /**
    * Iterate every registered mesh with a non-zero instance count. The
@@ -385,7 +393,8 @@ export const createSceneryMeshPass = async ({
   season = 1,
 }: CreateSceneryMeshPassOptions): Promise<SceneryMeshPass> => {
   const lightingUniforms = liveLighting ?? defaultLightingUniformBuffer(device);
-  // #847 FR4 — (season, 0, 0, 0) for the kit trees' crowns.
+  // #847 FR4 + #846 FR9 / #890 FR3 — (season, windowGlow, 0, 0).
+  // `windowGlow` drives the dusk window emission on d-osm kit buildings.
   const vegetationUniform = new Float32Array([season, 0, 0, 0]);
   const vegetationBuffer = device.createBuffer({
     label: 'sceneryMesh-vegetation',
@@ -960,6 +969,12 @@ export const createSceneryMeshPass = async ({
     setSeason(next: number) {
       if (vegetationUniform[0] === next) return;
       vegetationUniform[0] = next;
+      device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
+    },
+    setWindowGlow(glow: number) {
+      const clamped = Math.max(0, glow);
+      if (vegetationUniform[1] === clamped) return;
+      vegetationUniform[1] = clamped;
       device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
     },
     get meshCount() { return registry.size; },

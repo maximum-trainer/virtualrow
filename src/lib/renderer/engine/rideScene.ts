@@ -43,7 +43,7 @@ import {
 } from '../math/projectionWithInsets';
 import { createBankPass } from '../passes/bank';
 import { createBoatPass } from '../passes/boat';
-import { createBuildingsPass } from '../passes/buildings';
+// #890 FR3 — buildings pass retired: the kit-mesh pass draws every building.
 import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
 import { loadKitAlbedo } from './kitTextureLoader';
 import { SILHOUETTE_STRENGTH, silhouetteBaseId, silhouetteRowOf } from '../../scenery/distantSilhouettes';
@@ -95,14 +95,10 @@ import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements'
 import type { BridgeKind } from '../../utils/bridgeCrossings';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { createInstancePool, type InstancePool, type PoolInput } from '../plan/instancePools';
-import {
-  applyMaxBuildingsPerSegment,
-  createBuildingPool,
-  rankBuildingsByVisibility,
-  type BuildingPool,
-  type BuildingSpec,
-} from '../plan/buildings';
-import { ROUTE_SEGMENT_LENGTH_METERS } from '../../services/routeEnrichmentService';
+// #890 FR3 — the buildings pool/pass has been retired; the kit-mesh pass
+// draws every building. The segment cap and visibility rank run in
+// `sceneryRoute.ts` and the resolved kit entries arrive on the engine
+// route's `sceneryGlbs`.
 import {
   BOAT_BONE_COUNT,
   BOAT_BONE_ARMS,
@@ -259,14 +255,12 @@ export interface SceneryRoute {
   /** #886 FR5, FR6 — how the landforms and kit trees sit against the hills, for `__ROWER3D_SCENERY.grounding`. */
   groundingSummary?: Rower3DScenery['grounding'];
   /**
-   * Extruded OSM building footprints to draw as prisms (#566 FR1). Absent
-   * on a route with no mapped buildings — the engine then skips the
-   * `BuildingsPass` and leaves the sky + clouds + scenery as the only
-   * horizon. The engine does not call back into enrichment itself; the
-   * UI shell is expected to extrude footprints before passing the route
-   * (D1-b).
+   * #890 FR3 — reserved: buildings no longer flow through a dedicated pool.
+   * Every building ships as a `d-osm-*` kit entry in `sceneryGlbs`; the
+   * legacy field here is kept as `never` so a caller setting it fails at
+   * type-check rather than silently.
    */
-  buildings?: BuildingSpec[];
+  buildings?: never;
   /**
    * Points of the route curve in world space (#570 D6). Absent on the
    * smoke pages — the engine falls back to a short straight-line curve so
@@ -289,7 +283,15 @@ export interface SceneryRoute {
    */
   sceneryGlbs?: Array<{
     id: string;
-    instances: Array<{ position: [number, number, number]; rotationY: number; scale: number }>;
+    instances: Array<{
+      position: [number, number, number];
+      rotationY: number;
+      scale: number;
+      /** #890 FR3 — optional non-uniform XZ scale (overrides `scale` on X/Z). */
+      scaleXZ?: [number, number];
+      /** #890 FR3 — optional vertical scale (overrides `scale` on Y). */
+      scaleY?: number;
+    }>;
   }>;
   /**
    * Lake/open-water polygons in scene XZ (#493 Phase 3b). Omitted on
@@ -800,33 +802,21 @@ export const createRideScene = async (
   // #566 P6 — buildings pool. Per D5-b we skip the pool entirely when the
   // route carries no `buildings`, which is what happens for a fallback
   // enrichment. Tier gates then decide whether to build the pass + cast
-  // shadows (D8).
-  const rawBuildingSpecs: BuildingSpec[] =
-    tierCaps.drawBuildings && isSceneryRoute(opts.route) && opts.route.buildings
-      ? opts.route.buildings
-      : [];
-  // #712 FR6 — cap building count per route segment so a dense `small-city`
-  // profile can't blow FR10 gpuMs on a lower tier. The cap is a soft budget,
-  // not a geographic rule: LOD distance work (#497) still clips far-field
-  // count on top. `maxBuildingsPerSegment <= 0` yields an empty list, matching
-  // the basic tier's `drawBuildings: false` primary gate.
-  // #765 FR2 — with a course line, the budget goes to the buildings that
-  // look biggest from it, not to the first ones in each segment.
-  const buildingCourse = isSceneryRoute(opts.route) && opts.route.curvePoints && opts.route.curvePoints.length >= 2
-    ? opts.route.curvePoints.map(([x, , z]) => [x, z] as [number, number])
-    : null;
-  const buildingSpecs = buildingCourse
-    ? rankBuildingsByVisibility(rawBuildingSpecs, buildingCourse, tierCaps.maxBuildingsPerKm)
-    : applyMaxBuildingsPerSegment(rawBuildingSpecs, tierCaps.maxBuildingsPerSegment, ROUTE_SEGMENT_LENGTH_METERS);
-  const buildingsPool: BuildingPool | null = buildingSpecs.length > 0
-    ? createBuildingPool(device, buildingSpecs)
-    : null;
-  const buildingsCastingPool = tierCaps.castBuildingShadows ? buildingsPool : null;
-  telemetry.buildings.routes = buildingsPool ? 1 : 0;
-  telemetry.buildings.pool = buildingsPool?.instanceCount ?? 0;
-  telemetry.buildings.footprintM2 = buildingsPool?.footprintM2 ?? 0;
-  telemetry.buildings.resident = !!buildingsPool;
-  telemetry.buildings.cast = !!buildingsCastingPool;
+  // #890 FR3 — buildings arrive on the route's `sceneryGlbs` as resolved
+  // `d-osm-*` kit entries; the tier gate / segment cap / visibility rank
+  // already ran in `sceneryRoute.ts`. The telemetry below counts the kit
+  // instances that stand in for the old pool so `__RENDER_STATS.buildings`
+  // keeps its shape; the GPU prism pool and its casting shadow pool are gone.
+  const buildingsKitInstanceCount = isSceneryRoute(opts.route)
+    ? (opts.route.sceneryGlbs ?? [])
+        .filter((g) => g.id.startsWith('d-osm-'))
+        .reduce((n, g) => n + g.instances.length, 0)
+    : 0;
+  telemetry.buildings.routes = buildingsKitInstanceCount > 0 ? 1 : 0;
+  telemetry.buildings.pool = buildingsKitInstanceCount;
+  telemetry.buildings.footprintM2 = 0;
+  telemetry.buildings.resident = buildingsKitInstanceCount > 0;
+  telemetry.buildings.cast = buildingsKitInstanceCount > 0 && tierCaps.castBuildingShadows;
   // #765 FR10 — what the map's built form put in the scene.
   const builtSummary = isSceneryRoute(opts.route) ? opts.route.builtSummary : undefined;
   telemetry.buildings.near = builtSummary?.near ?? 0;
@@ -1255,7 +1245,8 @@ export const createRideScene = async (
     device,
     atlas,
     scenePools,
-    buildingsPool: buildingsCastingPool,
+    // #890 FR3 — buildings pool retired; their shadow caster is the
+    // kit-mesh pass, handled by the sceneryMeshPass depth path below.
     charactersMesh,
     boatPass,
     telemetry: shadowTelemetry,
@@ -1396,20 +1387,8 @@ export const createRideScene = async (
         edgesForProgress: stripEdgesForProgress,
       }),
   );
-  const buildingsPassPending = createBuildingsPass({
-    device,
-    format,
-    frameUniforms,
-    lightingUniforms,
-    shadow: shadowResources,
-    pool: buildingsPool,
-    telemetry: telemetry.buildings,
-    grime: tierCaps.drawBuildingGrime,
-    normals: tierCaps.drawBuildingNormals,
-    onMaterials: (kind) => {
-      telemetry.buildings.materials = kind;
-    },
-  });
+  // #890 FR3 — the buildings pass has been retired; its draw is now one
+  // of the kit-mesh instanced draws in `sceneryMeshPass`.
   const cloudsPassPending = tierCaps.drawClouds
     ? createCloudsPass({ device, format, frameUniforms, lightingUniforms })
     : Promise.resolve(null);
@@ -1460,7 +1439,6 @@ export const createRideScene = async (
     bankPass,
     waterDebugPass,
     waterPass,
-    buildingsPass,
     cloudsPass,
     rainPass,
     wakePass,
@@ -1472,7 +1450,6 @@ export const createRideScene = async (
     bankPassPending,
     waterDebugPassPending,
     waterPassPending,
-    buildingsPassPending,
     cloudsPassPending,
     rainPassPending,
     wakePassPending,
@@ -1522,7 +1499,6 @@ export const createRideScene = async (
     skyPass,
     ...(cloudsPass ? [cloudsPass] : []),
     bankPass,
-    buildingsPass,
     sceneryPass,
     ...(waterSsrCapture ? [waterSsrCapture] : []),
     waterPass,
@@ -1595,8 +1571,10 @@ export const createRideScene = async (
     packFrameLighting(l, lightingScratch);
     device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
     postFx.setExposureBias(l.exposureBias);
-    // #846 FR9 — windows light up toward evening.
-    buildingsPass.setWindowGlow(windowGlowForHour(l.name === 'default' ? CONDITIONS_HOUR.midday : CONDITIONS_HOUR[l.name]));
+    // #846 FR9 — windows light up toward evening. Routed through the kit
+    // mesh pass (#890 FR3) so the dusk glow applies to d-osm-* instances
+    // whose vertices carry the kit's sentinel glass colour.
+    sceneryMeshPass.setWindowGlow(windowGlowForHour(l.name === 'default' ? CONDITIONS_HOUR.midday : CONDITIONS_HOUR[l.name]));
     const t = telemetry.conditions;
     t.name = l.name;
     t.sunElevationDeg = l.sunElevationDeg;
@@ -1742,9 +1720,17 @@ export const createRideScene = async (
       const rot = mat4();
       const t = mat4();
       mat4FromRotationY(rot, inst.rotationY);
-      rot[0] *= inst.scale; rot[1] *= inst.scale; rot[2] *= inst.scale;
-      rot[4] *= inst.scale; rot[5] *= inst.scale; rot[6] *= inst.scale;
-      rot[8] *= inst.scale; rot[9] *= inst.scale; rot[10] *= inst.scale;
+      // #890 FR3 — a kit building scales its XZ to the real footprint
+      // (`scaleXZ`) and its height within the band's authored range
+      // (`scaleY`), both applied on top of the rotation so a tilted
+      // footprint stretches along its own axes. When either is absent the
+      // uniform `scale` wins, matching every other scenery group.
+      const sx = inst.scaleXZ ? inst.scaleXZ[0] : inst.scale;
+      const sy = inst.scaleY ?? inst.scale;
+      const sz = inst.scaleXZ ? inst.scaleXZ[1] : inst.scale;
+      rot[0] *= sx; rot[1] *= sx; rot[2] *= sx;
+      rot[4] *= sy; rot[5] *= sy; rot[6] *= sy;
+      rot[8] *= sz; rot[9] *= sz; rot[10] *= sz;
       mat4Identity(t);
       t[12] = inst.position[0];
       t[13] = inst.position[1];
@@ -2964,7 +2950,7 @@ export const createRideScene = async (
       kitTexturesReleased = true;
       for (const texture of kitTextures) texture.destroy();
       for (const pool of scenePools) pool.dispose();
-      buildingsPool?.dispose();
+      // #890 FR3 — no separate buildings pool to dispose.
       postFx.dispose();
       sceneTexture.destroy();
       depthTexture.destroy();

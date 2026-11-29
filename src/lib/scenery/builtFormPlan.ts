@@ -10,7 +10,7 @@
  * FR7 nothing on the water. The building budget and its ranking by apparent
  * size (FR2) are the engine's, over every building it is handed.
  */
-import type { BuildingProfile, BuildingSpec } from '../renderer/plan/buildings';
+import type { BuildingProfile, BuildingSpec } from './buildingKit';
 import type {
   BuiltForm,
   BuiltFootprint,
