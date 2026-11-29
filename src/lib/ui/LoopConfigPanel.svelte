@@ -17,13 +17,16 @@
     clampTargetTimeSeconds,
     type RideLoopTargetKind,
   } from './rideLoop';
+  import {
+    RIDE_LOOP_STORAGE_KEY,
+    readPersistedRideLoop,
+    rehydrateRideLoop,
+  } from './rideLoopHydrate';
 
   interface Props {
     ride: RideSessionStore;
   }
   let { ride }: Props = $props();
-
-  const STORAGE_KEY = 'virtualrow:ride-loop';
 
   // Local picker state mirrors the store but keeps the unit the user types in
   // (minutes for time; metres for distance). The store normalises on save.
@@ -31,38 +34,24 @@
   let timeMinutes = $state(20);
 
   onMount(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as {
-        enabled?: boolean;
-        kind?: RideLoopTargetKind;
-        distanceMeters?: number;
-        timeSeconds?: number;
-      };
-      if (typeof parsed.distanceMeters === 'number') {
-        distanceMeters = clampTargetDistanceMeters(parsed.distanceMeters);
-      }
-      if (typeof parsed.timeSeconds === 'number') {
-        timeMinutes = Math.round(clampTargetTimeSeconds(parsed.timeSeconds) / 60);
-      }
-      if (parsed.enabled && parsed.kind) {
-        ride.setLoop({
-          enabled: true,
-          target: pickTarget(parsed.kind),
-        });
-      }
-    } catch {
-      // Malformed storage entry: ignore and let the defaults stand.
+    const parsed = readPersistedRideLoop();
+    if (!parsed) return;
+    if (typeof parsed.distanceMeters === 'number') {
+      distanceMeters = clampTargetDistanceMeters(parsed.distanceMeters);
     }
+    if (typeof parsed.timeSeconds === 'number') {
+      timeMinutes = Math.round(clampTargetTimeSeconds(parsed.timeSeconds) / 60);
+    }
+    // Idempotent with the layout's own call: applies the enabled state if the
+    // panel mounts in isolation (unit tests, Storybook).
+    rehydrateRideLoop(ride);
   });
 
   const persist = (): void => {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(
-        STORAGE_KEY,
+        RIDE_LOOP_STORAGE_KEY,
         JSON.stringify({
           enabled: ride.loop.enabled,
           kind: ride.loop.target.kind,
@@ -119,7 +108,8 @@
   };
 </script>
 
-<section class="loop-config" data-testid="loop-config">
+<fieldset class="loop-config" data-testid="loop-config">
+  <legend class="loop-config-legend">Row target</legend>
   <label class="loop-config-toggle">
     <input
       type="checkbox"
@@ -202,24 +192,36 @@
       {/if}
     {/if}
   {/if}
-</section>
+</fieldset>
 
 <style>
+  /* D6: restyled as a sibling of GhostPicker — same border/legend/padding
+     treatment and the same option-chip row. */
   .loop-config {
-    margin: 0.75rem 0;
-    padding: 0.75rem;
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.6);
-    color: #e2e8f0;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-control);
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    color: var(--text-primary);
+  }
+
+  .loop-config-legend {
+    padding: 0 0.4rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
   }
 
   .loop-config-toggle {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    /* 44px touch floor (issue #195, Phase 4). */
+    min-height: 44px;
     cursor: pointer;
     font-weight: 600;
   }
@@ -232,19 +234,20 @@
 
   .loop-config-target {
     appearance: none;
-    border: 1px solid rgba(148, 163, 184, 0.4);
-    background: rgba(30, 41, 59, 0.6);
-    color: #e2e8f0;
+    border: 1px solid var(--border-color);
+    background: var(--color-bg-card);
+    color: var(--text-primary);
     padding: 0.3rem 0.8rem;
     border-radius: 999px;
     cursor: pointer;
     font-size: 0.85rem;
+    min-height: 36px;
   }
 
   .loop-config-target.selected {
-    background: #38bdf8;
+    background: var(--color-accent, #38bdf8);
     color: #0f172a;
-    border-color: #38bdf8;
+    border-color: var(--color-accent, #38bdf8);
     font-weight: 600;
   }
 
@@ -252,29 +255,31 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    min-height: 44px;
     font-size: 0.9rem;
   }
 
   .loop-config-input input {
     width: 7rem;
+    min-height: 36px;
     padding: 0.25rem 0.5rem;
-    border-radius: 6px;
-    border: 1px solid rgba(148, 163, 184, 0.4);
-    background: rgba(15, 23, 42, 0.8);
-    color: #e2e8f0;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-color);
+    background: var(--color-bg-card);
+    color: var(--text-primary);
     font-variant-numeric: tabular-nums;
   }
 
   .loop-config-free-note {
     margin: 0;
     font-size: 0.85rem;
-    color: #cbd5e1;
+    color: var(--text-secondary);
   }
 
   .loop-config-locked-note {
     margin: 0;
     font-size: 0.8rem;
-    color: #94a3b8;
+    color: var(--text-secondary);
     font-style: italic;
   }
 </style>

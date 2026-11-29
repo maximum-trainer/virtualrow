@@ -219,8 +219,9 @@ async function dismissSessionSummary(page: Page): Promise<void> {
 }
 
 /**
- * Pick a route by name: open the Routes screen, click its card, and land back
- * on the Row screen with it selected (issue #219, AC3.4).
+ * Pick a route by name: open the Routes screen, click its card to populate the
+ * inline details pane (#821 FR2), then press "Row this route" to land on the
+ * Row screen with it selected.
  *
  * Returns false when the catalogue has no such route, leaving the caller on
  * the Row screen either way.
@@ -236,7 +237,11 @@ async function selectRoute(page: Page, name: string, timeout = 10_000): Promise<
     return false;
   }
 
+  // #821: drawer click populates the details pane instead of navigating; the
+  // "Row this route" button inside the pane commits and navigates to the Row
+  // screen.
   await card.first().click({ force: true });
+  await page.getByTestId('route-detail-row').click();
   await waitForRowScreen(page, timeout);
   return true;
 }
