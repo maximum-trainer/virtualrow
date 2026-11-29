@@ -53,6 +53,19 @@ function route(distanceKm: number): WaterRoute {
   } as unknown as WaterRoute;
 }
 
+/** A lap course: four points, the last on top of the first. */
+function closedRoute(distanceKm: number): WaterRoute {
+  return {
+    ...route(distanceKm),
+    coordinates: [
+      { lat: 51.5, lng: -0.1 },
+      { lat: 51.505, lng: -0.1 },
+      { lat: 51.505, lng: -0.09 },
+      { lat: 51.5, lng: -0.1 },
+    ],
+  } as unknown as WaterRoute;
+}
+
 /** A listener registry standing in for a BLE service's on/off. */
 function evented() {
   const map = new Map<string, Set<(d: unknown) => void>>();
@@ -418,7 +431,7 @@ describe('RideSessionStore', () => {
   });
 
   it('frame() passes loop:true through the canvas seam when effectiveLoop is on', () => {
-    const { ride, session, pm5 } = setup({ route: route(2) });
+    const { ride, session, pm5 } = setup({ route: closedRoute(2) });
     const teardown = ride.init();
     session.sessionActive = true;
     ride.setLoop({ enabled: true, target: { kind: 'free' } });
@@ -429,6 +442,33 @@ describe('RideSessionStore', () => {
     });
     stop();
     teardown();
+  });
+
+  it('turns around instead of lapping when the target outruns an open route (#748)', () => {
+    const { ride } = setup({ route: route(2) });
+    ride.setLoop({ enabled: true, target: { kind: 'distance', value: 5000 } });
+    expect(ride.turnAround).toBe(true);
+    expect(ride.frame().loop).toBe(false);
+  });
+
+  it('does not turn around when the target fits the route (#748)', () => {
+    const { ride } = setup({ route: route(2) });
+    ride.setLoop({ enabled: true, target: { kind: 'distance', value: 1500 } });
+    expect(ride.turnAround).toBe(false);
+  });
+
+  it('keeps lapping a closed course (#748)', () => {
+    const { ride } = setup({ route: closedRoute(2) });
+    ride.setLoop({ enabled: true, target: { kind: 'free' } });
+    expect(ride.turnAround).toBe(false);
+    expect(ride.frame().loop).toBe(true);
+  });
+
+  it('never turns around while looping is locked (#748)', () => {
+    const { ride } = setup({ route: route(2) });
+    ride.setLoop({ enabled: true, target: { kind: 'free' } });
+    ride.challengeInProgress = { challengeName: 'x', courseDistanceMeters: 2000, results: [] };
+    expect(ride.turnAround).toBe(false);
   });
 
   it('pause, resume and reset drive the service and the session state', () => {

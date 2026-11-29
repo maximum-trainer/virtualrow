@@ -32,6 +32,7 @@
 import { beyondEveryLegShore, centrelineIndex, clearOfEveryLeg, sampledCentreline } from '../scenery/everyLegClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../scenery/sceneryFootprints';
 import type { WaterRoute } from '../types/index';
+import { isClosedRoute } from './rideLoop';
 import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
@@ -45,7 +46,7 @@ import {
   waterWidthForType,
 } from '../scenery/waterType';
 import { DEFAULT_WATER_WIDTH_METERS } from '../scenery/waterHalfWidth';
-import { distanceBetweenLatLng, latLngToMeters } from '../utils/geoUtils';
+import { latLngToMeters } from '../utils/geoUtils';
 import type { Landscape } from '../services/landscapeService';
 import { LAND_COVER_MAX_TEXELS, type LandCoverMask } from '../scenery/landCoverMask';
 import { TREELINE_BUDGET, coastLandSide, landscapeScenery, type LandCoverSummary } from '../scenery/landscapeScenery';
@@ -139,8 +140,7 @@ const waterOnlyEnrichment = (routeId: string, waterType: WaterBodyType): RouteEn
   source: 'fallback',
 });
 
-/** Mirrors `LOOP_CLOSURE_TOLERANCE_METERS` in the React curve builder. */
-export const LOOP_CLOSURE_TOLERANCE_METERS = 5;
+export { LOOP_CLOSURE_TOLERANCE_METERS } from './rideLoop';
 
 export interface WaterEdges {
   left: number;
@@ -304,15 +304,7 @@ const osmBuildingToSpec = (
   };
 };
 
-const detectClosedLoop = (route: WaterRoute): boolean => {
-  const coords = route.coordinates ?? [];
-  if (coords.length < 4) return false;
-  const first = coords[0];
-  const last = coords[coords.length - 1];
-  return (
-    distanceBetweenLatLng(first.lat, first.lng, last.lat, last.lng) <= LOOP_CLOSURE_TOLERANCE_METERS
-  );
-};
+const detectClosedLoop = (route: WaterRoute): boolean => isClosedRoute(route);
 
 /**
  * Build the engine route from the selected {@link WaterRoute}, or `null` when

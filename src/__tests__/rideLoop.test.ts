@@ -8,6 +8,7 @@ import {
   lapsCompleted,
   currentLap,
   progressAlongRoute,
+  turnsAround,
 } from '../lib/ui/rideLoop';
 
 describe('rideLoop (#647)', () => {
@@ -81,5 +82,40 @@ describe('rideLoop (#647)', () => {
     expect(progressAlongRoute(2001, 2000)).toBeCloseTo(0.0005);
     expect(progressAlongRoute(5000, 2000)).toBe(0.5);
     expect(progressAlongRoute(500, 0)).toBe(0);
+  });
+});
+
+describe('turnsAround (#748)', () => {
+  const on = (kind: 'route' | 'distance' | 'time' | 'free', value?: number) => ({
+    enabled: true,
+    target: { kind, ...(value === undefined ? {} : { value }) },
+  });
+
+  it('turns around when the target distance is longer than the route', () => {
+    expect(turnsAround(on('distance', 5000), 2000, false)).toBe(true);
+  });
+
+  it('does not turn around when the target fits inside the route', () => {
+    expect(turnsAround(on('distance', 1500), 2000, false)).toBe(false);
+    expect(turnsAround(on('distance', 2000), 2000, false)).toBe(false);
+  });
+
+  it('turns around on open-ended targets (time, free)', () => {
+    expect(turnsAround(on('time', 1800), 2000, false)).toBe(true);
+    expect(turnsAround(on('free'), 2000, false)).toBe(true);
+  });
+
+  it('never turns around on a route-length target or with looping off', () => {
+    expect(turnsAround(on('route'), 2000, false)).toBe(false);
+    expect(turnsAround(defaultRideLoop(), 2000, false)).toBe(false);
+  });
+
+  it('laps a closed course instead of turning around', () => {
+    expect(turnsAround(on('distance', 5000), 2000, true)).toBe(false);
+    expect(turnsAround(on('free'), 2000, true)).toBe(false);
+  });
+
+  it('does not turn around without a route length', () => {
+    expect(turnsAround(on('free'), 0, false)).toBe(false);
   });
 });

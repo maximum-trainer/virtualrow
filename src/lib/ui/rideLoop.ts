@@ -10,6 +10,21 @@
  * defined on the route's own distance.
  */
 
+import type { WaterRoute } from '../types/index';
+import { distanceBetweenLatLng } from '../utils/geoUtils';
+
+/** How near a route's last point must sit to its first for it to be a closed course. */
+export const LOOP_CLOSURE_TOLERANCE_METERS = 5;
+
+/** A lap course: at least four points, the finish on top of the start. */
+export const isClosedRoute = (route: Pick<WaterRoute, 'coordinates'>): boolean => {
+  const coords = route.coordinates ?? [];
+  if (coords.length < 4) return false;
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  return distanceBetweenLatLng(first.lat, first.lng, last.lat, last.lng) <= LOOP_CLOSURE_TOLERANCE_METERS;
+};
+
 export type RideLoopTargetKind = 'route' | 'distance' | 'time' | 'free';
 
 export interface RideLoopTarget {
@@ -69,6 +84,29 @@ export const finishTimeSeconds = (loop: RideLoop): number | null => {
   return typeof loop.target.value === 'number' && loop.target.value > 0
     ? loop.target.value
     : null;
+};
+
+/**
+ * #748 — whether the boat turns around through the basin at the finish
+ * instead of jumping back to the start. Automatic whenever the row is meant
+ * to go further than the route: a distance target longer than the route, or
+ * an open-ended (time / free) target. A closed course keeps lapping.
+ */
+export const turnsAround = (
+  loop: RideLoop,
+  routeDistanceMeters: number,
+  closedRoute: boolean,
+): boolean => {
+  if (!loop.enabled || closedRoute || !(routeDistanceMeters > 0)) return false;
+  switch (loop.target.kind) {
+    case 'route':
+      return false;
+    case 'distance':
+      return typeof loop.target.value === 'number' && loop.target.value > routeDistanceMeters;
+    case 'time':
+    case 'free':
+      return true;
+  }
 };
 
 /**
