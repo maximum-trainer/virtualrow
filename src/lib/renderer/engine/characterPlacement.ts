@@ -16,6 +16,9 @@ import type { RouteCurve } from '../math/curve';
 import type { RideFrame } from './rideFrame';
 import { ghostDistanceAt, type GhostSource } from '../../../components/rower3d/ghost';
 import { boatRollRadians, routeCurvatureAt } from './boatRoll';
+import { BASIN_RADIUS_M } from '../plan/basinFootprint';
+import { basinTraversalAt, type BasinTraversal } from '../plan/basinTraversal';
+import { WATER_SURFACE_Y } from '../plan/waterStrip';
 
 // 20 cm above the water line (water surface sits at WATER_SURFACE_Y = −0.1).
 // The GLB scull's local origin is authored at hull-waterline, so lifting
@@ -30,6 +33,9 @@ export interface PlacementState {
   progress: number;
   distanceMeters: number;
   heading: number;
+  /** #748 FR4 — +1 forward, −1 reverse. Always +1 unless `reversible` was
+   *  on when placeBoat ran. */
+  direction: 1 | -1;
 }
 
 const makeTranslation = (out: Mat4, x: number, y: number, z: number): Mat4 => {
@@ -50,6 +56,7 @@ export const createPlacement = (): PlacementState => ({
   progress: 0,
   distanceMeters: 0,
   heading: 0,
+  direction: 1,
 });
 
 // #736 — scratch for `placeBoat`, which runs for the player, the ghost and
@@ -65,6 +72,12 @@ const placeScratch = {
 /**
  * Boat placement: `holdBoat` pins progress to 0 (countdown), `finished`
  * pins it to 1. Otherwise `distanceMeters / totalLength`, clamped.
+ *
+ * With `options.reversible` on, `distanceMeters` is read through
+ * `basinTraversalAt` instead: continued rowing past the finish arcs the
+ * boat through the finish basin and down the route backwards, and the
+ * returned `direction` sign flips yaw, lateral offset and curvature roll
+ * (#748 FR3 / FR4 / D4-a).
  */
 export const placeBoat = (
   out: PlacementState,
@@ -75,11 +88,13 @@ export const placeBoat = (
   // included on the signature so callers that know it don't recompute.
   _curveLengthMetres: number,
   lateralOffsetX = 0,
+  options: { reversible?: boolean; basinRadiusM?: number } = {},
 ): PlacementState => {
   if (!curve || !frame) {
     out.progress = 0;
     out.distanceMeters = 0;
     out.heading = 0;
+    out.direction = 1;
     makeTranslation(out.modelMatrix, lateralOffsetX, BOAT_HEIGHT_Y, 0);
     out.world[0] = lateralOffsetX;
     out.world[1] = BOAT_HEIGHT_Y;
@@ -87,7 +102,19 @@ export const placeBoat = (
     return out;
   }
   const total = totalLengthMeters > 0 ? totalLengthMeters : 1;
-  let progress = frame.distanceMeters / total;
+  const basinRadius = options.basinRadiusM ?? BASIN_RADIUS_M;
+
+  // #748 FR3 — reverse-traversal state machine. Only active past the
+  // terminus when `reversible` is on and no holdBoat/finished/loop pin
+  // overrides it. The basin phases place the boat on the disc's rim; the
+  // route phases use the signed direction for yaw and lateral sign.
+  const reversible = options.reversible === true
+    && !frame.holdBoat && !frame.finished && !frame.loop;
+  const traversal: BasinTraversal | null = reversible
+    ? basinTraversalAt(frame.distanceMeters, total, basinRadius)
+    : null;
+
+  let progress: number;
   if (frame.holdBoat) progress = 0;
   else if (frame.finished) progress = 1;
   else if (frame.loop) {
@@ -95,37 +122,91 @@ export const placeBoat = (
     // reaches the finish, so the rower can keep going. The seam is a single
     // `progress 1 → 0` boundary; `routeCurve.sample(0)` and `.sample(1)`
     // agree for a closed route and are within a hair of each other otherwise.
-    const wrapped = progress - Math.floor(progress);
+    const raw = frame.distanceMeters / total;
+    const wrapped = raw - Math.floor(raw);
     progress = wrapped < 0 ? wrapped + 1 : wrapped;
+  } else if (traversal) {
+    progress = traversal.routeProgress;
   } else {
-    progress = Math.max(0, Math.min(1, progress));
+    const raw = frame.distanceMeters / total;
+    progress = Math.max(0, Math.min(1, raw));
   }
 
+  const direction: 1 | -1 = traversal ? traversal.direction : 1;
+  const onBasinArc = traversal
+    && (traversal.phase === 'finish-basin' || traversal.phase === 'start-basin');
+
   const point = curve.sample(progress, placeScratch.point);
-  // Lateral offset in local-+X along the curve tangent (ghost sits to port).
   const tangentLen = Math.hypot(point.tangent[0], point.tangent[2]) || 1;
-  const px = (-point.tangent[2] / tangentLen) * lateralOffsetX;
-  const pz = (point.tangent[0] / tangentLen) * lateralOffsetX;
+  const tx = point.tangent[0] / tangentLen;
+  const tz = point.tangent[2] / tangentLen;
+  // Perpendicular to tangent in XZ ('left-hand': tangent × up for +Y).
+  // Lateral offset flips under direction = −1 so the ghost that sat port
+  // of the forward boat stays port of the reverse boat (AC5 mirror).
+  const perpX = -tz;
+  const perpZ = tx;
+  const lateralSigned = lateralOffsetX * direction;
+  let px = perpX * lateralSigned;
+  let pz = perpZ * lateralSigned;
+
+  // Position vector starts at the route sample; the basin arc overrides
+  // X/Z with the rim position.
+  let worldX = point.position[0];
+  let worldZ = point.position[2];
+  if (onBasinArc && traversal) {
+    // Basin centre sits one radius beyond the terminus along the tangent.
+    const sign = traversal.phase === 'finish-basin' ? 1 : -1;
+    const centreX = point.position[0] + tx * basinRadius * sign;
+    const centreZ = point.position[2] + tz * basinRadius * sign;
+    // Angle 0 enters the basin at the terminus; π exits on the opposite
+    // side. Rotate the inbound-tangent vector around the centre by
+    // `basinAngle` radians. The swing side (left/right of the route) is
+    // immaterial for a 180° turn — pick left so curves stay consistent
+    // with the perpendicular convention above.
+    const entryX = point.position[0] - centreX;
+    const entryZ = point.position[2] - centreZ;
+    const cos = Math.cos(traversal.basinAngle);
+    const sin = Math.sin(traversal.basinAngle);
+    // Rotate (entryX, entryZ) by -basinAngle around Y to sweep CCW from +Y.
+    const rimX = cos * entryX - sin * entryZ;
+    const rimZ = sin * entryX + cos * entryZ;
+    worldX = centreX + rimX;
+    worldZ = centreZ + rimZ;
+    // Lateral offset is suppressed on the arc — the ghost would otherwise
+    // slide outside the basin disc.
+    px = 0;
+    pz = 0;
+  }
 
   const { rotY, rotZ, rot, trans } = placeScratch;
-  mat4FromRotationY(rotY, point.angle ?? 0);
-  // #571 boat lean: sample curvature at the current progress and heel the
-  // boat into the turn. `rot_Z` applied on the right of `rot_Y` is a
-  // rotation around the boat's local forward +Z, which is the longitudinal
-  // axis after the yaw. The combined rotation is `rot_Y * rot_Z`.
-  const curvature = routeCurvatureAt(curve, progress, total);
+  // Yaw: tangent heading, flipped by `direction` so the boat points down
+  // the route the way it is moving. In the basin, the hull faces
+  // tangentially to the swing, which is π/2 ahead of the rim normal.
+  let yaw = point.angle ?? 0;
+  if (onBasinArc && traversal) {
+    const sign = traversal.phase === 'finish-basin' ? 1 : -1;
+    yaw = (point.angle ?? 0) + sign * traversal.basinAngle;
+  } else if (direction === -1) {
+    yaw += Math.PI;
+  }
+  mat4FromRotationY(rotY, yaw);
+  // #571 boat lean: curvature roll flips with the direction so a right-
+  // handed bend read forward reads the same mirror-way back (AC5).
+  const curvature = onBasinArc ? 0 : routeCurvatureAt(curve, progress, total) * direction;
   const roll = boatRollRadians(curvature);
   mat4FromRotationZ(rotZ, roll);
   mat4Multiply(rot, rotY, rotZ);
-  makeTranslation(trans, point.position[0] + px, point.position[1] + BOAT_HEIGHT_Y, point.position[2] + pz);
+  const translateY = onBasinArc ? WATER_SURFACE_Y + BOAT_HEIGHT_Y : point.position[1] + BOAT_HEIGHT_Y;
+  makeTranslation(trans, worldX + px, translateY, worldZ + pz);
   mat4Multiply(out.modelMatrix, trans, rot);
 
   out.progress = progress;
   out.distanceMeters = Math.max(0, frame.distanceMeters);
-  out.heading = point.angle ?? 0;
-  out.world[0] = point.position[0] + px;
-  out.world[1] = point.position[1] + BOAT_HEIGHT_Y;
-  out.world[2] = point.position[2] + pz;
+  out.heading = yaw;
+  out.direction = direction;
+  out.world[0] = worldX + px;
+  out.world[1] = translateY;
+  out.world[2] = worldZ + pz;
   return out;
 };
 

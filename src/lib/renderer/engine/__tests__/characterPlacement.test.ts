@@ -163,6 +163,106 @@ describe('characterPlacement', () => {
   // strokePhase was replaced by the stateful `strokeClock` module in
   // #720 VP-02. See strokeClock.test.ts for integrated-phase coverage.
 
+  describe('reversible traversal (#748 FR3 / FR4)', () => {
+    it('defaults direction to +1 and progress still clamps without the flag', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(out, curve, makeFrame({ distanceMeters: 1500 }), 1000, 200);
+      expect(out.progress).toBe(1);
+      expect(out.direction).toBe(1);
+    });
+
+    it('with reversible=on, rowing past the finish arcs the boat (FR3)', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      // Route length = 200 m. Entering the finish basin just past 200.
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 200 + Math.PI * 25 * 0.25 }),
+        200,
+        200,
+        0,
+        { reversible: true },
+      );
+      // Direction stays +1 while swinging; the boat has moved past the
+      // finish point into the basin.
+      expect(out.direction).toBe(1);
+      expect(out.world[2]).toBeLessThan(-200);
+    });
+
+    it('flips the heading by π after the full finish arc (AC5)', () => {
+      const curve = straightCurve();
+      const forward = createPlacement();
+      placeBoat(forward, curve, makeFrame({ distanceMeters: 50 }), 200, 200, 0, { reversible: true });
+      const reverse = createPlacement();
+      // One route + one basin arc past the finish takes us back onto the
+      // route in reverse at the same progress 0.75 (200 - 150) / 200.
+      placeBoat(
+        reverse,
+        curve,
+        makeFrame({ distanceMeters: 200 + Math.PI * 25 + 150 }),
+        200,
+        200,
+        0,
+        { reversible: true },
+      );
+      expect(reverse.direction).toBe(-1);
+      // Opposite yaw: forward is 0 (looking down −Z), reverse is π.
+      expect(Math.abs(reverse.heading - (forward.heading + Math.PI))).toBeLessThan(1e-3);
+    });
+
+    it('mirrors the lateral-offset sign under reverse (AC5)', () => {
+      const curve = straightCurve();
+      const forward = createPlacement();
+      placeBoat(forward, curve, makeFrame({ distanceMeters: 100 }), 200, 200, -2.5, { reversible: true });
+      const reverse = createPlacement();
+      // Same route progress, reverse direction.
+      placeBoat(
+        reverse,
+        curve,
+        makeFrame({ distanceMeters: 200 + Math.PI * 25 + 100 }),
+        200,
+        200,
+        -2.5,
+        { reversible: true },
+      );
+      expect(forward.direction).toBe(1);
+      expect(reverse.direction).toBe(-1);
+      // Lateral offset sign flips in world X so the ghost that sat to port
+      // forward stays to port reverse.
+      expect(Math.sign(forward.world[0])).not.toBe(Math.sign(reverse.world[0]));
+    });
+
+    it('holdBoat / finished / loop still override reversible (NFR2)', () => {
+      const curve = straightCurve();
+      const held = createPlacement();
+      placeBoat(
+        held,
+        curve,
+        makeFrame({ holdBoat: true, distanceMeters: 1000 }),
+        200,
+        200,
+        0,
+        { reversible: true },
+      );
+      expect(held.progress).toBe(0);
+      expect(held.direction).toBe(1);
+      const finished = createPlacement();
+      placeBoat(
+        finished,
+        curve,
+        makeFrame({ finished: true, distanceMeters: 1000 }),
+        200,
+        200,
+        0,
+        { reversible: true },
+      );
+      expect(finished.progress).toBe(1);
+      expect(finished.direction).toBe(1);
+    });
+  });
+
   it('strokeAmplitude clamps intensityFactor into [0, 1]', () => {
     expect(strokeAmplitude(null)).toBe(0);
     expect(strokeAmplitude(makeFrame({ isPlaying: false }))).toBe(0);
