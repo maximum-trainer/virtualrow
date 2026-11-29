@@ -1,0 +1,112 @@
+name: Mountain kit generation (one-shot)
+
+# One-shot llm-cad run that produces the m01..m09 distant mountain silhouettes
+# (#959, companion llm-cad#46). Dispatch-only — once the kit lands and PR B
+# swaps the procedural `horizonRidge()` for it, the workflow can be re-dispatched
+# only to regenerate the kit under a new model or seed.
+#
+# Secrets gate: without `LLM_CAD_MODEL_API_KEY` the workflow skips with
+# a step-summary note and succeeds (the project convention for optional jobs).
+
+on:
+  workflow_dispatch:
+    inputs:
+      llm_cad_ref:
+        description: SHA / tag of MaximumTrainer/llm-cad to clone
+        type: string
+        default: main
+      model:
+        description: Model id llm-cad generates with (pinned so a re-run reproduces)
+        type: string
+        default: claude-opus-5-5
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate the mountain silhouette kit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: "Guard: skip generation when LLM_CAD_MODEL_API_KEY is absent"
+        id: guard
+        env:
+          LLM_CAD_MODEL_API_KEY: ${{ secrets.LLM_CAD_MODEL_API_KEY }}
+        run: |
+          if [ -z "${LLM_CAD_MODEL_API_KEY}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Generation skipped"
+              echo ""
+              echo "LLM_CAD_MODEL_API_KEY is not set, so no models are generated."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Python for llm-cad
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies and llm-cad
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          LLM_CAD_REF: ${{ inputs.llm_cad_ref || 'main' }}
+        run: |
+          npm ci
+          python3 -m pip install uv
+          git clone https://github.com/MaximumTrainer/llm-cad "${RUNNER_TEMP}/llm-cad"
+          git -C "${RUNNER_TEMP}/llm-cad" checkout "${LLM_CAD_REF}"
+          echo "llm-cad at $(git -C "${RUNNER_TEMP}/llm-cad" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          uv sync --directory "${RUNNER_TEMP}/llm-cad"
+
+      - name: Generate and ingest the mountain kit
+        id: generate
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          LLM_CAD_MODEL_API_KEY: ${{ secrets.LLM_CAD_MODEL_API_KEY }}
+          MODEL: ${{ inputs.model || 'claude-opus-5-5' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node scripts/scenery-generation/run-mountain-kit.mjs \
+            --llm-cad-dir "${RUNNER_TEMP}/llm-cad" --model "${MODEL}" \
+            --run-url "${RUN_URL}" --run-id "${{ github.run_id }}" \
+            --summary "${RUNNER_TEMP}/mountain-kit-summary.md"
+          cat "${RUNNER_TEMP}/mountain-kit-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build the kit assets
+        if: steps.generate.outputs.landed != '' && steps.generate.outputs.landed != '0'
+        run: npm run build:assets
+
+      - name: Open PR with the mountain kit
+        if: steps.generate.outputs.landed != '' && steps.generate.outputs.landed != '0'
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676
+        env:
+          SKIP_HOOKS: '1'
+        with:
+          token: ${{ secrets.SCENERY_GEN_GITHUB_TOKEN || github.token }}
+          commit-message: "chore(scenery): llm-cad mountain-kit run"
+          title: "Mountain kit (m01..m09) — llm-cad run (#959)"
+          branch: scenery/mountain-kit-${{ github.run_id }}
+          delete-branch: true
+          labels: scenery-generation,automated
+          add-paths: |
+            public/assets/scenery/tier-m/**
+            public/assets/scenery/manifest.json
+            assets-src/scenery/compression-report.json
+            src/lib/scenery/sceneryFootprints.generated.ts
+            LICENSES.md
+          body-path: ${{ runner.temp }}/mountain-kit-summary.md
