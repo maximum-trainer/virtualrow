@@ -110,6 +110,7 @@ import { buildTerrainProfile, getTerrainReliefForProgress } from '../services/ro
 import type { ShoreBiome } from '../scenery/biomeMap';
 import { shoreBiomeAt } from '../utils/shoreBiomes';
 import { seededRandom } from '../scenery/seededRandom';
+import { FLOOR_PROBE_MISSES } from '../scenery/densityFloor';
 import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, SHORE_FILL_IDS, fillProgress, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
 import type { FoliageTree } from '../scenery/foliagePlan';
 import {
@@ -585,15 +586,25 @@ export const toEngineRoute = (
         const treeNeed = floorDeficits(trees, floorLength, floor.treeEveryM);
         const bankNeed = floor.bankEveryM === null ? [] : floorDeficits(bankObjects, floorLength, floor.bankEveryM);
         if (treeNeed.every((n) => n === 0) && bankNeed.every((n) => n === 0)) break;
+        // A window the rules have turned away from in earlier rounds is not
+        // tried again: on a lap of a lake that is most of a bank, and
+        // retrying it cost several seconds of layout.
+        const givenUp = (w: number) => round >= 1 && (tried[w] ?? 0) > 0 && (refused[w] ?? 0) / tried[w] >= FLOOR_BLOCKED_SHARE;
         treeNeed.forEach((need, w) => {
-          for (let k = 0; k < need; k += 1) {
+          if (givenUp(w)) return;
+          let misses = 0;
+          for (let k = 0; k < need && misses < FLOOR_PROBE_MISSES; k += 1) {
             const t = fillProgress(route.id, side, `tree${round}`, w, k, floorLength);
             const seed = Math.floor(floorHash(`${route.id}|${side}|tree-seed${round}|${w}|${k}`) * 1e6);
             // Fill trees stand in the back of the tree band, past where kit
             // trees cast shadows from the water (90 m), so the floor fills the
             // view of the bank without bunching the shadow cost (#727).
             const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat: 'trees', t, seed, terrain, minOffset: FILL_TREE_MIN_OFFSET_M });
-            if (!attempt(w, p) || !p) continue;
+            if (!attempt(w, p) || !p) {
+              misses += 1;
+              continue;
+            }
+            misses = 0;
             if (floor.billboardTrees) {
               // Low and basic plant the floor as broadleaf, conifer or willow cards.
               const species = Math.floor(floorHash(`${route.id}|${side}|species|${round}|${w}|${k}`) * FOLIAGE_SHAPES.length);
@@ -606,7 +617,9 @@ export const toEngineRoute = (
           }
         });
         bankNeed.forEach((need, w) => {
-          for (let k = 0; k < need; k += 1) {
+          if (givenUp(w)) return;
+          let misses = 0;
+          for (let k = 0; k < need && misses < FLOOR_PROBE_MISSES; k += 1) {
             const t = fillProgress(route.id, side, `bank${round}`, w, k, floorLength);
             const seed = Math.floor(floorHash(`${route.id}|${side}|bank-seed${round}|${w}|${k}`) * 1e6);
             const cat = seededRandom(seed + 7) < 0.5 ? 'bankEdge' as const : 'scatter' as const;
@@ -615,7 +628,11 @@ export const toEngineRoute = (
             // Only models the route already draws, so the floor fetches nothing new (#870 FR5).
             const ids = SHORE_FILL_IDS[shore].filter((id) => drawnIds.has(id));
             const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat, t, seed, terrain, ...(ids.length > 0 ? { ids } : {}) });
-            if (!attempt(w, p) || !p) continue;
+            if (!attempt(w, p) || !p) {
+              misses += 1;
+              continue;
+            }
+            misses = 0;
             bank.push(p);
             bankObjects[w] += 1;
           }

@@ -115,6 +115,17 @@ describe('placement clearance property (#723 FR1/FR2/FR3, #760)', () => {
         const legs = bridgeParallelLegs(curve, engineRoute.waterEdgesForProgress, {
           isLand: islandLand(engineRoute.lakePolygons),
         });
+        // The coarse nearest-sample scan below runs once per instance; sample
+        // the curve once here rather than 1025 times per instance (the floor
+        // fill puts thousands of instances on a lake at extra-high, #725 FR8).
+        const SAMPLES = 1024;
+        const scanX = new Float64Array(SAMPLES + 1);
+        const scanZ = new Float64Array(SAMPLES + 1);
+        for (let i = 0; i <= SAMPLES; i += 1) {
+          const s = sampleAt(i / SAMPLES);
+          scanX[i] = s.position[0];
+          scanZ[i] = s.position[2];
+        }
         const routeWater = routeWaterFootprint(buildWaterStrip(curve, { edgesForProgress: legs.edgesForProgress }));
         for (const group of engineRoute.sceneryGlbs ?? []) {
           const radius = footprintRadiusFor(group.id, BUILT_IN_FOOTPRINT_LOOKUP);
@@ -129,16 +140,11 @@ describe('placement clearance property (#723 FR1/FR2/FR3, #760)', () => {
             // point isn't the perpendicular at the placement progress.
             let bestT = 0;
             let bestDist = Infinity;
-            const SAMPLES = 1024;
             for (let i = 0; i <= SAMPLES; i += 1) {
-              const t = i / SAMPLES;
-              const s = sampleAt(t);
-              const dx = inst.position[0] - s.position[0];
-              const dz = inst.position[2] - s.position[2];
-              const d = Math.hypot(dx, dz);
+              const d = Math.hypot(inst.position[0] - scanX[i], inst.position[2] - scanZ[i]);
               if (d < bestDist) {
                 bestDist = d;
-                bestT = t;
+                bestT = i / SAMPLES;
               }
             }
             const sNearest = sampleAt(bestT);
