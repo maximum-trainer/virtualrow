@@ -26,6 +26,7 @@ import type { RouteEnrichmentService } from '../adapters/routeEnrichmentService'
 import type { LandscapeService } from '../adapters/landscapeService';
 import type { DefaultRoutePreferenceStore } from '../adapters/defaultRoutePreferenceStore';
 import type { IntervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
+import type * as FitEncoderModule from '../adapters/fitEncoderService';
 import type { IntervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
 import type { SimulatorRowerTargetService } from '../adapters/simulatorRowerTargetService';
 import type { AudioService } from '../adapters/audioService';
@@ -197,6 +198,14 @@ export type DefaultRoutePreferencePort = Pick<
  * Port for uploading a completed row to intervals.icu (issue #221, R3).
  */
 export type ActivityUploadPort = Pick<IntervalsIcuActivityService, 'uploadActivity'>;
+
+/**
+ * Port for the FIT Activity encoder (#892 Phase 2). The adapter is a module,
+ * reached by dynamic import so it stays out of the main chunk, so the port
+ * picks from the module's type. Its contract lives in
+ * src/__tests__/contracts/FitEncoderPort.contract.ts.
+ */
+export type FitEncoderPort = Pick<typeof FitEncoderModule, 'encodeSession'>;
 
 /**
  * Port for driving prescribed workout targets into whatever the current rower

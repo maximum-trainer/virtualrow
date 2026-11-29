@@ -40,6 +40,11 @@ export default {
     '!src/lib/renderer/plan/**/*.test.ts',
     'src/lib/renderer/engine/distanceSmoother.ts',
     'src/lib/adapters/fitEncoderService.ts',
+    // #892 D7-a: modules with property-based tests, and every adapter
+    // migrated to Effect.
+    'src/lib/domain/**/*.ts',
+    'src/lib/utils/coordinateUtils.ts',
+    'src/lib/adapters/intervalsIcuActivityService.ts',
   ],
   // #588 AC4 — baseline survived-mutant count stays in CLAUDE.md.
   // Thresholds here mirror it: the gate flips red when the ratio drops
