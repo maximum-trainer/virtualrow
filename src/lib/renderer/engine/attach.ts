@@ -154,6 +154,12 @@ export type RideAttachOpts = {
    * Present) lands on the loading screen, not in the first strokes.
    */
   loadingOverlayShown?: () => boolean;
+  /**
+   * #748 FR3 / NFR2 — opt into turn-around rows: continued rowing past
+   * the finish arcs the boat through a basin and back down the route in
+   * reverse. Default off. The shell persists the user's choice.
+   */
+  reversible?: boolean;
 };
 
 export type RideAttach = (

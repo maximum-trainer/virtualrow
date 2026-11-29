@@ -391,6 +391,13 @@ export interface RideSceneOpts {
    */
   season?: Season;
   /**
+   * #748 FR3 / NFR2 — turn-around rows. When on, continued rowing past the
+   * finish arcs the player boat through a basin and back down the route in
+   * reverse (see `placeBoat`'s `reversible` option). Default off so the
+   * existing one-way flow is unchanged until the shell opts in.
+   */
+  reversible?: boolean;
+  /**
    * #733 VP-15 — CSS px the HUD covers along each canvas edge. The camera
    * frames the boat in the clear part. Omitted = none (today's framing).
    * Live changes come through `setViewportInsets`.
@@ -2140,7 +2147,15 @@ export const createRideScene = async (
       heldFrame.smoothed = smoothedFrame && copyRideFrame(emptyRideFrame(), smoothedFrame);
     }
 
-    placeBoat(boatPlacement, routeCurve, smoothedFrame, totalDistanceMeters, curveLength, 0);
+    placeBoat(
+      boatPlacement,
+      routeCurve,
+      smoothedFrame,
+      totalDistanceMeters,
+      curveLength,
+      0,
+      { reversible: !!opts.reversible },
+    );
     // #571 wake foam: run the CPU particle sim before the pass encodes.
     // `isMoving` gates on both `isPlaying` AND the holdBoat/finished state
     // so no spawns happen during countdown or post-finish review.
