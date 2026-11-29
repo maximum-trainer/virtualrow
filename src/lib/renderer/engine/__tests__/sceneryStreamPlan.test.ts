@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   createRegistrationQueue,
+  FIRST_FRAME_LOOKAHEAD_METERS,
   planSceneryStream,
   streamLookaheadMeters,
   sceneryModelsToLoad,
   sceneryModelsToUnload,
   SCENERY_KEEP_NEAR_METRES,
+  SCENERY_LOOKAHEAD_FLOOR_METRES,
   type CurveDistanceSample,
   STREAM_RECHECK_METERS,
   streamNeedsRecheck,
@@ -268,5 +270,12 @@ describe('per-kind look-ahead (#726 FR7)', () => {
   it('keeps a far silhouette loaded while it is inside its window', () => {
     const plan = planSceneryStream([at('f46-hill-ridge-far', 2800)], long);
     expect(sceneryModelsToUnload(plan, ['f46-hill-ridge-far'], 0, 600, 0, 0)).toEqual([]);
+  });
+});
+
+describe('FIRST_FRAME_LOOKAHEAD_METERS (#957 FR5)', () => {
+  it('is smaller than the full stream look-ahead floor', () => {
+    expect(FIRST_FRAME_LOOKAHEAD_METERS).toBeLessThan(SCENERY_LOOKAHEAD_FLOOR_METRES);
+    expect(FIRST_FRAME_LOOKAHEAD_METERS).toBeGreaterThan(0);
   });
 });

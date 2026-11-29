@@ -145,7 +145,7 @@ export type RideAttachOpts = {
    * #726 VP-08 FR1 — each load phase (`scene`, `boat`, `crew`, `atlas`,
    * `scenery-near`, `frame`) as it settles, for the host's loading bar.
    */
-  onLoadPhase?: (phase: string, status: 'done' | 'failed') => void;
+  onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
   /**
    * #803 — true while the host's loading screen still covers the canvas.
    * The engine keeps drawing behind it, and reports ready only once it has
