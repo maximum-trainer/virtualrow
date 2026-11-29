@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { WaterwayPathCache, cachedWaterwayProvider } from '../lib/services/waterwayPathCache';
-import { ROUTE_ENRICHMENT_CACHE_TTL_MS } from '../lib/services/routeEnrichmentService';
+import { WaterwayPathCache, cachedWaterwayProvider } from '../lib/adapters/waterwayPathCache';
+import { ROUTE_ENRICHMENT_CACHE_TTL_MS } from '../lib/adapters/routeEnrichmentService';
 
 const memoryStorage = () => {
   const map = new Map<string, string>();

@@ -9,7 +9,7 @@
 // ============================================================================
 
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../services/routeEnrichmentService';
+import type { OverpassElement } from '../adapters/routeEnrichmentService';
 import { distanceBetweenLatLng } from './geoUtils';
 
 export type BridgeKind =

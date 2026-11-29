@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TREELINE_STRIP_M, planTreelines, signedArea } from '../lib/scenery/treelinePlan';
-import type { LandCoverFeature, ScenePoint } from '../lib/services/landscapeService';
+import type { LandCoverFeature, ScenePoint } from '../lib/adapters/landscapeService';
 
 const square = (cx: number, cz: number, half: number, clockwise = false): ScenePoint[] => {
   const ring: ScenePoint[] = [

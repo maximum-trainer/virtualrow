@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { CrashReporterService, RETRY_DELAYS_MS } from '../lib/services/crashReporterService';
-import { CrashReportsPreferenceStore } from '../lib/services/crashReportsPreferenceStore';
+import { CrashReporterService, RETRY_DELAYS_MS } from '../lib/adapters/crashReporterService';
+import { CrashReportsPreferenceStore } from '../lib/adapters/crashReportsPreferenceStore';
 import type { CrashPayload } from '../lib/types/crashPayload';
 
 /**

@@ -19,7 +19,7 @@
  * with no draw-distance limit, no shadow, and as a silhouette in the sky's
  * colour (`SILHOUETTE_STRENGTH`) instead of the haze that would hide it.
  */
-import type { SceneryProfile } from '../services/routeEnrichmentService';
+import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
 import { floorHash } from './densityFloor';

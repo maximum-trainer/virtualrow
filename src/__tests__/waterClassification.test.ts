@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Coordinate } from '../lib/types/index';
-import type { OverpassElement } from '../lib/services/routeEnrichmentService';
+import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 import { buildWaterMask, type MaskBounds, type MaskFeature } from '../lib/utils/osmWaterMask';
 import { detectRoute, type DetectedSample } from '../lib/utils/shoreDetection';
 import { classifyDetectedRoute, waterTypeOfArea } from '../lib/utils/waterClassification';

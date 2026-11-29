@@ -16,7 +16,7 @@
  */
 
 import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
-import type { SceneryProfile } from '../services/routeEnrichmentService';
+import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
 
 /** Per-profile phase seed; identical to React `DENSITY_SEEDS`. */

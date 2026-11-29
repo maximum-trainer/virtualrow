@@ -6,7 +6,7 @@ import {
   crewModelUrl,
   CREW_URL,
 } from '../components/rower3d/crewModel';
-import { genderFromSex } from '../lib/services/authService';
+import { genderFromSex } from '../lib/adapters/authService';
 
 /** Map a public URL ("/assets/…") to its file on disk under public/. */
 const publicPath = (url: string) => resolve(process.cwd(), 'public', url.replace(/^\//, ''));

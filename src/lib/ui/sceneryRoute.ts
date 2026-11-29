@@ -37,7 +37,7 @@ import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
   type WaterBodyType,
-} from '../services/routeEnrichmentService';
+} from '../adapters/routeEnrichmentService';
 import {
   COASTAL_LAND_SIDE,
   COASTAL_SEA_HALF_WIDTH_METERS,
@@ -47,7 +47,7 @@ import {
 } from '../scenery/waterType';
 import { DEFAULT_WATER_WIDTH_METERS } from '../scenery/waterHalfWidth';
 import { latLngToMeters } from '../utils/geoUtils';
-import type { Landscape } from '../services/landscapeService';
+import type { Landscape } from '../adapters/landscapeService';
 import { LAND_COVER_MAX_TEXELS, type LandCoverMask } from '../scenery/landCoverMask';
 import { TREELINE_BUDGET, coastLandSide, landscapeScenery, type LandCoverSummary } from '../scenery/landscapeScenery';
 import {
@@ -63,7 +63,7 @@ import { liftTreesOverLandforms } from '../scenery/groundTrees';
 import { WOODLAND_TREE_BUDGET, planWoodlandTrees } from '../scenery/woodlandTreePlan';
 import { SKYLINE_MODEL_ID, planBuiltForm, type BuiltFormPlan } from '../scenery/builtFormPlan';
 import { tierCapsFor } from '../renderer/engine/tierCaps';
-import type { OsmBuilding } from '../services/routeEnrichmentService';
+import type { OsmBuilding } from '../adapters/routeEnrichmentService';
 import { SCENE_SCALE } from '../utils/worldScale';
 import { routeCurvePoints, ringToSceneXZ } from '../utils/routeWorldCurve';
 import { RouteCurve } from '../renderer/math/curve';
@@ -89,7 +89,7 @@ import {
   rankBuildingsByVisibility,
   type BuildingSpec,
 } from '../scenery/buildingKit';
-import { ROUTE_SEGMENT_LENGTH_METERS } from '../services/routeEnrichmentService';
+import { ROUTE_SEGMENT_LENGTH_METERS } from '../adapters/routeEnrichmentService';
 import {
   budgetFor,
   stationSpacingFor,
@@ -114,8 +114,8 @@ import {
   TREE_SPECIES_MODELS,
 } from '../../components/rower3d/sceneryAssets';
 import { resolveRegion } from '../../components/rower3d/sceneryRegion';
-import type { SceneryProfile } from '../services/routeEnrichmentService';
-import { buildTerrainProfile, getTerrainReliefForProgress } from '../services/routeEnrichmentService';
+import type { SceneryProfile } from '../adapters/routeEnrichmentService';
+import { buildTerrainProfile, getTerrainReliefForProgress } from '../adapters/routeEnrichmentService';
 import type { ShoreBiome } from '../scenery/biomeMap';
 import { shoreBiomeAt } from '../utils/shoreBiomes';
 import { seededRandom } from '../scenery/seededRandom';

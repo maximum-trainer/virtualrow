@@ -8,7 +8,7 @@
  *
  * The function takes `now` so a test can pin a time without faking `Date`.
  */
-import type { Challenge } from '../services/challengesService';
+import type { Challenge } from '../adapters/challengesService';
 
 export type ChallengeLabel = 'Upcoming' | 'Open' | 'Submissions closed';
 

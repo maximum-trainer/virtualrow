@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
-import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../src/lib/services/rownativeGeometry';
+import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../src/lib/adapters/rownativeGeometry';
 import {
   OVERPASS_API_URL,
   SHORE_QUERY_MARGIN_METERS,
@@ -21,7 +21,7 @@ import {
   buildOverpassSceneryQuery,
   buildOverpassWaterQuery,
   type OverpassElement,
-} from '../src/lib/services/routeEnrichmentService';
+} from '../src/lib/adapters/routeEnrichmentService';
 import { buildWaterMask, isLandInWaterArea, isWaterArea, pointInPolygon } from '../src/lib/utils/osmWaterMask';
 import { LAND_PROBE_METERS, detectRoute, localProjection, pointAlong, routeLength } from '../src/lib/utils/shoreDetection';
 import { buildShoreAreas } from '../src/lib/utils/shoreBiomes';

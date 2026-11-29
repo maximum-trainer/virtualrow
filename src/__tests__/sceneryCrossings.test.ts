@@ -7,7 +7,7 @@ import {
   findCrossings,
   type BridgeKind,
 } from '../lib/utils/bridgeCrossings';
-import type { OverpassElement } from '../lib/services/routeEnrichmentService';
+import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 
 /** A straight 1 km reach, north-south. */
 const route = Array.from({ length: 21 }, (_, i) => ({ lat: 51.5 + i * 0.0001, lng: -0.9 }));

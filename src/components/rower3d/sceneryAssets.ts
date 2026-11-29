@@ -20,7 +20,7 @@ import { assetUrl } from '../../lib/utils/assetUrl';
 import type {
   SceneryProfile,
   WaterBodyType,
-} from '../../lib/services/routeEnrichmentService';
+} from '../../lib/adapters/routeEnrichmentService';
 import type { SceneryRegion } from './sceneryRegion';
 
 /** A scenery model id, e.g. `f01-bank-earth-cut` or `e04-english-oak`. */

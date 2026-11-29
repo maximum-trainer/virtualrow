@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import type { BluetoothDeviceState, PM5Data } from '../types/index';
-  import { ftmsBluetoothService } from '../services/ftmsBluetoothService';
+  import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
   import './BluetoothDevice.css';
 
   let deviceState = $state<BluetoothDeviceState>({ isConnected: false });

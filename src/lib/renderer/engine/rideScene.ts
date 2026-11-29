@@ -203,7 +203,7 @@ import { createShadowAtlas } from './shadowAtlas';
 import { shadowConfigFor } from './shadowConfig';
 import { shaderGrassStrengthFor } from './shaderGrass';
 import type { PerformanceMode } from '../../scenery/sceneryPlacement';
-import type { SceneryProfile } from '../../services/routeEnrichmentService';
+import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { createMsaaResolvePass, postFxaaFor, sceneSampleCountFor, setSceneSampleCount } from './msaa';
 import { measureAttachAsync } from './attachMeasure';

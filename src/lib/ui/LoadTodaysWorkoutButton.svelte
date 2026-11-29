@@ -12,7 +12,7 @@
 <script lang="ts">
   import type { StructuredWorkout, WorkoutPlan } from '../types/index';
   import type { AuthPort, IntervalsIcuWorkoutPort } from '../ports';
-  import { IntervalsWorkoutFetchError } from '../services/intervalsIcuWorkoutService';
+  import { IntervalsWorkoutFetchError } from '../adapters/intervalsIcuWorkoutService';
 
   interface Props {
     authService: AuthPort;

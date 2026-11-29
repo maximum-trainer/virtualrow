@@ -10,7 +10,11 @@
   import { AuthStore } from '../../lib/ui/auth.svelte';
   import SessionSummary from '../../lib/ui/SessionSummary.svelte';
   import type { AuthUser, GeometrySource, WorkoutSession } from '../../lib/types/index';
-  import type { ActivityUploadResult } from '../../lib/services/intervalsIcuActivityService';
+  import type { Effect } from 'effect';
+  import type {
+    ActivityUploadError,
+    ActivityUploaded,
+  } from '../../lib/adapters/intervalsIcuActivityService';
 
   interface Props {
     session: WorkoutSession;
@@ -24,7 +28,7 @@
     /** The signed-in athlete, or null for a signed-out tree. */
     authUser?: AuthUser | null;
     /** Stubbed uploadActivity the summary's Save button funnels through. */
-    uploadActivity?: (...args: unknown[]) => Promise<ActivityUploadResult>;
+    uploadActivity?: (...args: unknown[]) => Effect.Effect<ActivityUploaded, ActivityUploadError>;
   }
 
   let {

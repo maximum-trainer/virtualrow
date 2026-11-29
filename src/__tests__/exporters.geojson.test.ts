@@ -4,7 +4,7 @@ import {
   slugify,
 } from '../lib/utils/exporters';
 import { parseGeoJsonTrack } from '../lib/utils/trackParsers';
-import type { AttachedTrack } from '../lib/services/trackAttachmentStore';
+import type { AttachedTrack } from '../lib/adapters/trackAttachmentStore';
 
 function makeTrack(overrides: Partial<AttachedTrack> = {}): AttachedTrack {
   return {

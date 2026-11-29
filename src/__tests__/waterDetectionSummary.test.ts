@@ -10,7 +10,7 @@ import {
 import {
   createFallbackRouteEnrichment,
   type RouteEnrichmentData,
-} from '../lib/services/routeEnrichmentService';
+} from '../lib/adapters/routeEnrichmentService';
 import type { WaterRoute } from '../lib/types/index';
 
 type WithFlag = Window & {

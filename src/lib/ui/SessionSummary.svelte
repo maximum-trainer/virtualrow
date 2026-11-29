@@ -15,7 +15,8 @@
 -->
 <script lang="ts">
   import type { ActivitySample, GeometrySource, WorkoutSession } from '../types/index';
-  import type { ActivityUploadResult } from '../services/intervalsIcuActivityService';
+  import { Either } from 'effect';
+  import { runEither } from '../entry/runEffect';
   import { getAuth } from './authContext';
   import { getServices } from './servicesContext';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
@@ -104,7 +105,7 @@
 
   /** The FIT bytes for this row. Encoder is dynamically imported so it stays out of the main chunk. */
   async function encode(s: WorkoutSession): Promise<Uint8Array> {
-    const { encodeSession } = await import('../services/fitEncoderService');
+    const { encodeSession } = await import('../adapters/fitEncoderService');
     return encodeSession(s);
   }
 
@@ -120,22 +121,21 @@
     // Rebuilt from the session on every attempt, so a retry after a network
     // failure can never resend a partial body (AC3.6).
     const bytes = await encode(session);
-    const result: ActivityUploadResult = await intervalsIcuActivityService.uploadActivity(
-      session,
-      bytes,
-      authService,
+    const outcome = await runEither(
+      intervalsIcuActivityService.uploadActivity(session, bytes, authService),
     );
 
-    if (result.status === 'uploaded' || result.status === 'already-uploaded') {
-      save = {
-        phase: 'saved',
-        activityUrl: result.activityUrl,
-        wasAlreadySaved: result.status === 'already-uploaded',
-      };
-      onSaved?.(result.activityId);
+    if (Either.isLeft(outcome)) {
+      save = { phase: 'error', message: outcome.left.message };
       return;
     }
-    save = { phase: 'error', message: result.message };
+    const uploaded = outcome.right;
+    save = {
+      phase: 'saved',
+      activityUrl: uploaded.activityUrl,
+      wasAlreadySaved: uploaded.status === 'already-uploaded',
+    };
+    onSaved?.(uploaded.activityId);
   }
 
   async function handleDownload() {

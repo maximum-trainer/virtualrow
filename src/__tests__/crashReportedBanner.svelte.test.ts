@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 
 import CrashReportedBanner from '../lib/ui/CrashReportedBanner.svelte';
-import { crashBannerStore, CRASH_BANNER_KEY } from '../lib/services/crashBannerStore';
+import { crashBannerStore, CRASH_BANNER_KEY } from '../lib/adapters/crashBannerStore';
 import {
   crashReportsPreferenceStore,
   CRASH_REPORTS_ENABLED_KEY,
-} from '../lib/services/crashReportsPreferenceStore';
+} from '../lib/adapters/crashReportsPreferenceStore';
 
 /**
  * Component tests for the FR9 banner (#473 Phase 3), ported to Svelte for #542

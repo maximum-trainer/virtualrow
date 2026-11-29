@@ -18,7 +18,7 @@ import {
   getTerrainReliefForProgress,
   type RouteEnrichmentData,
   type TerrainProfile,
-} from '../services/routeEnrichmentService';
+} from '../adapters/routeEnrichmentService';
 import type { SceneryModelId } from '../../components/rower3d/sceneryAssets';
 import { bridgeModelFor } from '../../components/rower3d/sceneryCrossings';
 import { ASSET_SCALE, type Placement } from './sceneryPlacement';

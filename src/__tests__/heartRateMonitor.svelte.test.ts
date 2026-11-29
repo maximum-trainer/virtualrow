@@ -28,7 +28,7 @@ const { fake } = vi.hoisted(() => {
   };
 });
 
-vi.mock('../lib/services/heartRateBluetoothService', () => ({
+vi.mock('../lib/adapters/heartRateBluetoothService', () => ({
   heartRateBluetoothService: fake,
 }));
 

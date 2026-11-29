@@ -31,7 +31,7 @@ import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
   type SceneryProfile,
-} from '../services/routeEnrichmentService';
+} from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
 import { SCENERY_WATER_MARGIN_METRES } from './foliagePlan';
 import { DEFAULT_WATER_WIDTH_METERS } from './waterHalfWidth';

@@ -7,7 +7,7 @@ import {
   memoryLandscapeStore,
   recordBytes,
   type LandscapeRecord,
-} from '../lib/services/landscapeCache';
+} from '../lib/adapters/landscapeCache';
 
 const record = (key: string, heights = 10): LandscapeRecord => ({
   key,

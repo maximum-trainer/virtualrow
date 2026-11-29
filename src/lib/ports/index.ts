@@ -15,26 +15,27 @@
  */
 import type {
   Concept2BluetoothService,
-} from '../services/bluetoothService';
-import type { FTMSBluetoothService } from '../services/ftmsBluetoothService';
-import type { HeartRateBluetoothService } from '../services/heartRateBluetoothService';
-import type { RouteService } from '../services/routeService';
-import type { WorkoutService } from '../services/workoutService';
-import type { AuthService } from '../services/authService';
-import type { RownativeService } from '../services/rownativeService';
-import type { RouteEnrichmentService } from '../services/routeEnrichmentService';
-import type { LandscapeService } from '../services/landscapeService';
-import type { DefaultRoutePreferenceStore } from '../services/defaultRoutePreferenceStore';
-import type { IntervalsIcuActivityService } from '../services/intervalsIcuActivityService';
-import type { IntervalsIcuWorkoutService } from '../services/intervalsIcuWorkoutService';
-import type { SimulatorRowerTargetService } from '../services/simulatorRowerTargetService';
-import type { AudioService } from '../services/audioService';
-import type { CrashReporterService } from '../services/crashReporterService';
-import type { CrashReportsPreferenceStore } from '../services/crashReportsPreferenceStore';
-import type { RowerAppearanceService } from '../services/rowerAppearanceService';
-import type { DemoWorkoutService } from '../services/demoWorkoutService';
-import type { ChallengesService } from '../services/challengesService';
-import type { PersistenceService } from '../services/persistenceService';
+} from '../adapters/bluetoothService';
+import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
+import type { HeartRateBluetoothService } from '../adapters/heartRateBluetoothService';
+import type { RouteService } from '../adapters/routeService';
+import type { WorkoutService } from '../adapters/workoutService';
+import type { AuthService } from '../adapters/authService';
+import type { RownativeService } from '../adapters/rownativeService';
+import type { RouteEnrichmentService } from '../adapters/routeEnrichmentService';
+import type { LandscapeService } from '../adapters/landscapeService';
+import type { DefaultRoutePreferenceStore } from '../adapters/defaultRoutePreferenceStore';
+import type { IntervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
+import type * as FitEncoderModule from '../adapters/fitEncoderService';
+import type { IntervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
+import type { SimulatorRowerTargetService } from '../adapters/simulatorRowerTargetService';
+import type { AudioService } from '../adapters/audioService';
+import type { CrashReporterService } from '../adapters/crashReporterService';
+import type { CrashReportsPreferenceStore } from '../adapters/crashReportsPreferenceStore';
+import type { RowerAppearanceService } from '../adapters/rowerAppearanceService';
+import type { DemoWorkoutService } from '../adapters/demoWorkoutService';
+import type { ChallengesService } from '../adapters/challengesService';
+import type { PersistenceService } from '../adapters/persistenceService';
 
 /**
  * Server-side persistence port (#670 FR7).
@@ -197,6 +198,14 @@ export type DefaultRoutePreferencePort = Pick<
  * Port for uploading a completed row to intervals.icu (issue #221, R3).
  */
 export type ActivityUploadPort = Pick<IntervalsIcuActivityService, 'uploadActivity'>;
+
+/**
+ * Port for the FIT Activity encoder (#892 Phase 2). The adapter is a module,
+ * reached by dynamic import so it stays out of the main chunk, so the port
+ * picks from the module's type. Its contract lives in
+ * src/__tests__/contracts/FitEncoderPort.contract.ts.
+ */
+export type FitEncoderPort = Pick<typeof FitEncoderModule, 'encodeSession'>;
 
 /**
  * Port for driving prescribed workout targets into whatever the current rower

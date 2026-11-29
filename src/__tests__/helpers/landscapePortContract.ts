@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import type { Coordinate } from '../../lib/types/index';
-import { BUILT_FOOTPRINT_REACH_M, type Landscape, type LandscapeLayer } from '../../lib/services/landscapeService';
-import { LANDSCAPE_GRID_MIN_SPACING_M, distanceToCourse, routeFrame } from '../../lib/services/landscapeArea';
+import { BUILT_FOOTPRINT_REACH_M, type Landscape, type LandscapeLayer } from '../../lib/adapters/landscapeService';
+import { LANDSCAPE_GRID_MIN_SPACING_M, distanceToCourse, routeFrame } from '../../lib/adapters/landscapeArea';
 
 /**
  * #762 AC-R1 — what every `LandscapePort` backend promises, whatever its

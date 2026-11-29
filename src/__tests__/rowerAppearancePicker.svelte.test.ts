@@ -5,7 +5,7 @@ import RowerAppearancePicker from '../lib/ui/RowerAppearancePicker.svelte';
 import {
   DEFAULT_ROWER_APPEARANCE,
   type RowerAppearancePreference,
-} from '../lib/services/rowerAppearanceService';
+} from '../lib/adapters/rowerAppearanceService';
 import { TOP_PALETTE } from '../components/rower3d/rowerAppearance';
 
 // #542 P1 Row screen: RowerAppearancePicker ported to Svelte, same DOM/testid.

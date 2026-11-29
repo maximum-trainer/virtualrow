@@ -15,7 +15,7 @@
 <script lang="ts">
   import type { PM5Data, HeartRateSample } from '../types/index';
   import type { PerformanceMode } from '../../components/rower3d/constants';
-  import { debugPreferencesStore } from '../services/debugPreferencesStore';
+  import { debugPreferencesStore } from '../adapters/debugPreferencesStore';
   import { readTelemetry, telemetryAsText, clearTelemetry } from '../utils/sceneTelemetryLog';
   import { RENDER_BUDGET, overBudget } from '../renderer/renderBudget';
   import { RenderStatsReadingStore } from './renderStatsReading.svelte';

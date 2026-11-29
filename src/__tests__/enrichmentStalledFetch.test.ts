@@ -7,7 +7,7 @@
  * tasks (setTimeout) continue to fire at their nominal cadence.
  */
 import { describe, expect, it } from 'vitest';
-import { RouteEnrichmentService } from '../lib/services/routeEnrichmentService';
+import { RouteEnrichmentService } from '../lib/adapters/routeEnrichmentService';
 import type { WaterRoute } from '../lib/types/index';
 
 const route = {

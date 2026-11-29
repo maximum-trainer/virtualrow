@@ -3,13 +3,13 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 
 // The simulators reach real singletons at mount; stub them so the panel test
 // stays about the panel.
-vi.mock('../lib/services/pm5SimulatorService', () => ({
+vi.mock('../lib/adapters/pm5SimulatorService', () => ({
   pm5Simulator: { addListener: vi.fn(), removeListener: vi.fn(), start: vi.fn(), stop: vi.fn(), reset: vi.fn(), updateSettings: vi.fn() },
 }));
-vi.mock('../lib/services/heartRateSimulatorService', () => ({
+vi.mock('../lib/adapters/heartRateSimulatorService', () => ({
   heartRateSimulator: { isRunning: () => false, getBpm: () => 130, setBpm: vi.fn(), start: vi.fn(), stop: vi.fn() },
 }));
-vi.mock('../lib/services/heartRateBluetoothService', () => ({
+vi.mock('../lib/adapters/heartRateBluetoothService', () => ({
   heartRateBluetoothService: { on: vi.fn(), off: vi.fn() },
 }));
 
@@ -35,7 +35,7 @@ import {
   recordContextLost,
   recordContextRestored,
 } from '../lib/renderer/renderStats';
-import { debugPreferencesStore } from '../lib/services/debugPreferencesStore';
+import { debugPreferencesStore } from '../lib/adapters/debugPreferencesStore';
 
 const baseProps = () => ({
   isOpen: true,

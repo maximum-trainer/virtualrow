@@ -2,8 +2,8 @@
 // Node, not jsdom: jsdom's AbortSignal is not one undici's fetch accepts, so
 // under jsdom every live request throws before it leaves the machine.
 import { describe, expect, it } from 'vitest';
-import { LandscapeService } from '../lib/services/landscapeService';
-import { LANDSCAPE_GRID_MIN_SPACING_M } from '../lib/services/landscapeArea';
+import { LandscapeService } from '../lib/adapters/landscapeService';
+import { LANDSCAPE_GRID_MIN_SPACING_M } from '../lib/adapters/landscapeArea';
 import heerenveen from './fixtures/landscape/277.json';
 import { expectLandscapePortContract } from './helpers/landscapePortContract';
 

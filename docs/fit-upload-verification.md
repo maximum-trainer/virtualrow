@@ -14,8 +14,8 @@ touches the FIT / upload path.
 
 Before merging any PR whose diff touches:
 
-- `src/lib/services/fitEncoderService.ts` or anything it imports.
-- `src/lib/services/intervalsIcuActivityService.ts`, `src/lib/services/authService.ts`,
+- `src/lib/adapters/fitEncoderService.ts` or anything it imports.
+- `src/lib/adapters/intervalsIcuActivityService.ts`, `src/lib/adapters/authService.ts`,
   the `PROXY_BASE` constant, or the token-refresh path.
 - `src/lib/utils/exporters.ts::activityFileName`.
 - The `SessionSummary` upload button flow in `src/lib/ui/SessionSummary.svelte`.
@@ -46,7 +46,7 @@ Open DevTools → Network before clicking **Save to intervals.icu**. You
 should see one request:
 
 - **URL**: `${PROXY_BASE}/api/v1/athlete/0/activities?name=...&description=...&external_id=virtualrow-<session id>`
-  — see the `uploadUrl` helper at `src/lib/services/intervalsIcuActivityService.ts:59`.
+  — see the `uploadUrl` helper at `src/lib/adapters/intervalsIcuActivityService.ts:59`.
 - **Method**: `POST`.
 - **Request headers**: `Authorization: Bearer <access token>` (the token is
   never logged elsewhere). No explicit `Content-Type` — the browser sets it
@@ -57,7 +57,7 @@ should see one request:
 - **Response**: `200` (or `201`) with a JSON body whose top-level `id`
   parses as a numeric activity id.
 - **Repeat click**: a second click should show no new request — the service
-  short-circuits duplicates (`src/lib/services/intervalsIcuActivityService.ts:108`).
+  short-circuits duplicates (`src/lib/adapters/intervalsIcuActivityService.ts:108`).
 
 If the token is expired the client retries once through
 `authService.refreshAccessToken()`; you'll see a `401` followed by a fresh
@@ -69,7 +69,7 @@ Open the URL the summary card links to. On the activity page, verify:
 
 - **Title**: the route name (Willowbrook River, in this checklist).
 - **Description**: `Rowed in VirtualRow on Willowbrook River.` — see
-  `src/lib/services/intervalsIcuActivityService.ts:62`.
+  `src/lib/adapters/intervalsIcuActivityService.ts:62`.
 - **External id**: `virtualrow-<session id>` under the row's metadata.
   This is what dedupes a re-upload of the same session.
 - **Sport / sub-sport**: Rowing / Indoor Rowing.
@@ -87,8 +87,8 @@ Open the URL the summary card links to. On the activity page, verify:
 ## GPS polyline check (issue #466, AC8)
 
 The FIT encoder writes `positionLat` / `positionLong` as sint32 semicircles
-on every record (`src/lib/services/fitEncoderService.ts` — `buildRecords`,
-`toSemicircles`), fed by `src/lib/services/activitySampler.ts` interpolating
+on every record (`src/lib/adapters/fitEncoderService.ts` — `buildRecords`,
+`toSemicircles`), fed by `src/lib/adapters/activitySampler.ts` interpolating
 lat/lng along the route polyline via `interpolateAlong` in
 `src/lib/utils/polylineGeometry.ts`.
 On the intervals.icu activity page, that chain renders as a map polyline.

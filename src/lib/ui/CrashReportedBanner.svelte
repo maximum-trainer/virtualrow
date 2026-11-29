@@ -7,8 +7,8 @@
   verbatim vs the React component.
 -->
 <script lang="ts">
-  import { crashBannerStore } from '../services/crashBannerStore';
-  import { crashReportsPreferenceStore } from '../services/crashReportsPreferenceStore';
+  import { crashBannerStore } from '../adapters/crashBannerStore';
+  import { crashReportsPreferenceStore } from '../adapters/crashReportsPreferenceStore';
 
   interface Props {
     /** Fires when the viewer taps the opt-out link. The shell opens Settings. */

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RownativeCourseNotFoundError, RownativeService } from '../lib/services/rownativeService';
-import { RouteService } from '../lib/services/routeService';
-import { WaterwayPathCache } from '../lib/services/waterwayPathCache';
+import { RownativeCourseNotFoundError, RownativeService } from '../lib/adapters/rownativeService';
+import { RouteService } from '../lib/adapters/routeService';
+import { WaterwayPathCache } from '../lib/adapters/waterwayPathCache';
 import { polylineLengthMeters } from '../lib/utils/coordinateUtils';
 
 /** Response double exposing both json() and text(), as the service uses each. */

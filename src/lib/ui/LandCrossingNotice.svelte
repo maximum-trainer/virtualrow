@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { getServices } from './servicesContext';
-  import { landCrossingNote } from '../services/landCrossings';
+  import { landCrossingNote } from '../adapters/landCrossings';
   import type { WaterRoute } from '../types/index';
 
   /** What the file picker offers, and what parseTrackFile can actually read. */

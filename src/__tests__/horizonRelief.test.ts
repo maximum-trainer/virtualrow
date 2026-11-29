@@ -12,7 +12,7 @@ import {
   type HorizonSample,
 } from '../lib/scenery/horizonRelief';
 import { buildLandCoverMask } from '../lib/scenery/landCoverMask';
-import type { ElevationGrid, ScenePoint } from '../lib/services/landscapeService';
+import type { ElevationGrid, ScenePoint } from '../lib/adapters/landscapeService';
 import type { Coordinate } from '../lib/types/index';
 import { routeCurvePoints } from '../lib/utils/routeWorldCurve';
 import lochNess from './fixtures/landscape/180.json';

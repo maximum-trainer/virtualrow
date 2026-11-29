@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AuthStore } from '../lib/ui/auth.svelte';
 import type { AuthPort } from '../lib/ports';
 import type { AuthUser } from '../lib/types/index';
-import type { AuthErrorClass } from '../lib/services/authService';
+import type { AuthErrorClass } from '../lib/adapters/authService';
 
 const USER: AuthUser = { id: 'u1', name: 'Dana Rower', email: 'dana@example.com' };
 

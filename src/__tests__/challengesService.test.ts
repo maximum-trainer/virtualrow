@@ -5,7 +5,7 @@ import {
   isRaceable,
   paceOf,
   type ChallengeResult,
-} from '../lib/services/challengesService';
+} from '../lib/adapters/challengesService';
 import type { ChallengesPort } from '../lib/ports';
 
 /**

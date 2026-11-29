@@ -15,7 +15,7 @@ vi.mock('../lib/utils/geoUtils', async (importOriginal) => {
 });
 
 const { findCrossings } = await import('../lib/utils/bridgeCrossings');
-import type { OverpassElement } from '../lib/services/routeEnrichmentService';
+import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 
 describe('findCrossings cost', () => {
   it('rejects distant bridges without measuring every route point', () => {

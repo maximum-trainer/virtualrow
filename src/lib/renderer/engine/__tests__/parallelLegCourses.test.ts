@@ -5,7 +5,7 @@ import lap115 from '../../../../__tests__/fixtures/rownative/115.json';
 import seekonk104 from '../../../../__tests__/fixtures/rownative/104.json';
 import hots109 from '../../../../__tests__/fixtures/rownative/109.json';
 import wormtown99 from '../../../../__tests__/fixtures/rownative/99.json';
-import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../../../services/rownativeGeometry';
+import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../../../adapters/rownativeGeometry';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
 import { routeTotalDistanceMeters } from '../../../utils/geoUtils';
 import { willowbrookRiverCoordinates } from '../../../../data/seedRouteCoordinates';

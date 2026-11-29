@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Coordinate } from '../lib/types/index';
-import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../lib/services/rownativeGeometry';
-import { OsmWaterwayPathProvider } from '../lib/services/osmWaterwayPathProvider';
+import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../lib/adapters/rownativeGeometry';
+import { OsmWaterwayPathProvider } from '../lib/adapters/osmWaterwayPathProvider';
 import { distanceBetweenMeters, polylineLengthMeters } from '../lib/utils/coordinateUtils';
 import { cumulativeLengths, interpolateAlong, projectPointOntoPolyline } from '../lib/utils/polylineGeometry';
 import { stakeTurns } from '../lib/utils/courseCorners';
-import { parseWaterAreas, localFrame, straightOnWater } from '../lib/services/waterAreaCentreline';
+import { parseWaterAreas, localFrame, straightOnWater } from '../lib/adapters/waterAreaCentreline';
 import course171 from './fixtures/overpass/course-171.json';
 import course233 from './fixtures/overpass/course-233.json';
 import course104 from './fixtures/overpass/course-104.json';

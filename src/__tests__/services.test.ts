@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 
 import { defaultServices, pickRowerTargets } from '../lib/ui/services';
-import { simulatorRowerTargetService } from '../lib/services/simulatorRowerTargetService';
-import { ftmsRowerTargetService } from '../lib/services/ftmsRowerTargetService';
-import { pm5RowerTargetService } from '../lib/services/pm5RowerTargetService';
+import { simulatorRowerTargetService } from '../lib/adapters/simulatorRowerTargetService';
+import { ftmsRowerTargetService } from '../lib/adapters/ftmsRowerTargetService';
+import { pm5RowerTargetService } from '../lib/adapters/pm5RowerTargetService';
 
 // #542 P1 (F2): the production services bundle and the rower-target picker,
 // lifted framework-free out of the old React `useServices.ts`. The Svelte

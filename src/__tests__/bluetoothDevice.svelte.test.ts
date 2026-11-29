@@ -25,7 +25,7 @@ const { fake } = vi.hoisted(() => {
   };
 });
 
-vi.mock('../lib/services/bluetoothService', () => ({ bluetoothService: fake }));
+vi.mock('../lib/adapters/bluetoothService', () => ({ bluetoothService: fake }));
 
 import BluetoothDevice from '../lib/ui/BluetoothDevice.svelte';
 

@@ -12,7 +12,7 @@
  * ships off-by-default.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createFallbackRouteEnrichment, fallbackProfileForSegment } from '../lib/services/routeEnrichmentService';
+import { createFallbackRouteEnrichment, fallbackProfileForSegment } from '../lib/adapters/routeEnrichmentService';
 import type { WaterRoute } from '../lib/types/index';
 
 const RICH_BIOMES_KEY = '__VIRTUALROW_RICH_BIOMES';
@@ -139,7 +139,7 @@ describe('#712 AC4 — the default demo route shows a mix of biomes', () => {
   // route, including one wooded, one open/meadow, one settlement, and one
   // water-adjacent (`beach`/`wetland`) or `onLake: true` segment.
   it('Willowbrook (id=1) hits ≥4 distinct profile families across its length', async () => {
-    const { RouteService } = await import('../lib/services/routeService');
+    const { RouteService } = await import('../lib/adapters/routeService');
     const route = new RouteService().getRouteById('1');
     if (!route) throw new Error('Demo route id=1 not in the seeded catalogue');
     const enrichment = createFallbackRouteEnrichment(route);

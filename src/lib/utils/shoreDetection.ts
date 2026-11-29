@@ -11,7 +11,7 @@
 // ============================================================================
 
 import type { Coordinate } from '../types/index';
-import type { SceneryProfile } from '../services/routeEnrichmentService';
+import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import { classifyPoint, type MaskFeature, type WaterMask } from './osmWaterMask';
 
 export interface Metres {

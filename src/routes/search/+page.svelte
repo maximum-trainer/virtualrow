@@ -17,7 +17,7 @@
     formatSnapshotDistance,
     geometryProvenanceBadge,
   } from '$lib/utils/geometryProvenance';
-  import { loadSessions } from '$lib/services/localStorageWorkoutStore';
+  import { loadSessions } from '$lib/adapters/localStorageWorkoutStore';
   import { bestRowOnRoute } from '../../components/rower3d/ghost';
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
@@ -29,7 +29,7 @@
   import RouteDetailsPane from '$lib/ui/RouteDetailsPane.svelte';
   import RownativeRouteImport from '$lib/ui/RownativeRouteImport.svelte';
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
-  import type { RownativeBundledCourse } from '$lib/services/rownativeService';
+  import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
   import type { RownativePreviewInput } from '$lib/utils/routePinClusters';
   import { routesInView, type MapView } from '$lib/utils/routesInView';
 
