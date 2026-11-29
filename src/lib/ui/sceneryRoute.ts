@@ -85,6 +85,7 @@ import type { BuildingSpec } from '../renderer/plan/buildings';
 import {
   budgetFor,
   stationSpacingFor,
+  ASSET_SCALE,
   computePlacements,
   placeAtProgress,
   distinctProfiles,
@@ -111,6 +112,7 @@ import type { ShoreBiome } from '../scenery/biomeMap';
 import { shoreBiomeAt } from '../utils/shoreBiomes';
 import { seededRandom } from '../scenery/seededRandom';
 import { FLOOR_PROBE_MISSES } from '../scenery/densityFloor';
+import { planDistantSilhouettes } from '../scenery/distantSilhouettes';
 import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, SHORE_FILL_IDS, fillProgress, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
 import type { FoliageTree } from '../scenery/foliagePlan';
 import {
@@ -643,6 +645,24 @@ export const toEngineRoute = (
     }
     spriteProps.push(...fillSprites);
     pools.push(...batchFoliagePools(spriteProps, speciesCount, routeLength, FOLIAGE_CHUNK_METRES));
+    // #725 FR9 — the distant silhouettes, 2 and 4 km out, on medium and up.
+    // A route with real terrain has its own hills on the horizon (#763).
+    // Kept off every leg's water like the bank (a lap of a lake bends back).
+    const silhouettes = realTerrain
+      ? []
+      : onShore(planDistantSilhouettes({
+          routeId: route.id,
+          curve,
+          mode,
+          dominantProfile: profiles[0] ?? 'fallback',
+          landSide: landSide ?? null,
+          assetScale: ASSET_SCALE,
+        }), (p) => [p.position[0], p.position[2]]);
+    for (const p of silhouettes) {
+      const list = grouped.get(p.id as SceneryModelId) ?? [];
+      list.push({ position: p.position, rotationY: p.rotationY, scale: p.scale });
+      grouped.set(p.id as SceneryModelId, list);
+    }
     for (const p of [...bank, ...structures]) {
       const list = grouped.get(p.id) ?? [];
       list.push({ position: p.position, rotationY: p.rotationY, scale: p.scale });

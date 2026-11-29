@@ -398,9 +398,10 @@ describe('hills from the real terrain in the engine route (#763)', () => {
     const plain = toEngineRoute(makeRoute(), null, 'medium')!;
     const count = (r: typeof route) => (r.sceneryGlbs ?? []).reduce((n, g) => n + g.instances.length, 0);
     const ridgeCount = (r: typeof route) => (r.sceneryGlbs ?? []).find((g) => g.id === RING_RIDGE_ID)?.instances.length ?? 0;
-    // The invented ring ridges and landforms give way to the real ones.
+    // The invented ring ridges, landforms and distant silhouettes (#725 FR9)
+    // give way to the real ones.
     const invented = (plain.sceneryGlbs ?? [])
-      .filter((g) => g.id === RING_RIDGE_ID || LANDFORM_IDS.has(g.id))
+      .filter((g) => g.id === RING_RIDGE_ID || LANDFORM_IDS.has(g.id) || /@(far|mid)$/.test(g.id))
       .reduce((n, g) => n + g.instances.length, 0);
     expect(count(route)).toBe(count(plain) - invented + route.reliefSummary!.placed);
     expect(ridgeCount(route)).toBeLessThanOrEqual(route.reliefSummary!.placed);

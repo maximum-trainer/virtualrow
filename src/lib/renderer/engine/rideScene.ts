@@ -46,6 +46,7 @@ import { createBoatPass } from '../passes/boat';
 import { createBuildingsPass } from '../passes/buildings';
 import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
 import { loadKitAlbedo } from './kitTextureLoader';
+import { SILHOUETTE_STRENGTH, silhouetteBaseId, silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
 import type { ShoreBiome } from '../../scenery/biomeMap';
@@ -1151,19 +1152,21 @@ export const createRideScene = async (
    * buffers) happens later, one model per frame (#726 FR5).
    */
   const loadSceneryModel = async (id: string): Promise<DecodedScenery & { lod1?: DecodedScenery }> => {
-    const url = assetUrl(`/assets/scenery/${sceneryFolderFor(id)}/${id}.glb`);
-    const applyVegetationGain = sceneryFolderFor(id) === 'tier-e';
+    // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
+    const base = silhouetteBaseId(id);
+    const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
+    const applyVegetationGain = sceneryFolderFor(base) === 'tier-e';
     // Decode + merge off-thread. Tier-E vegetation is lifted inside the
     // worker via `VEGETATION_ALBEDO_GAIN` so the main thread never touches
     // the raw colour buffer; buildings (tier-D) pass through unchanged.
     // #727 FR4 — and its LOD1 alongside, when the manifest lists one. An
     // LOD1 that fails to load only costs the distant cells their saving.
-    const hasLod = !!(await loadSceneryManifest())?.models[id]?.lod1;
+    const hasLod = !!(await loadSceneryManifest())?.models[base]?.lod1;
     const [decoded, lod1] = await Promise.all([
       decoderPool.decode(id, url, applyVegetationGain),
       hasLod
         ? decoderPool
-            .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${sceneryFolderFor(id)}/${id}.lod1.glb`), applyVegetationGain)
+            .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod1.glb`), applyVegetationGain)
             .catch(() => undefined)
         : undefined,
     ]);
@@ -1176,7 +1179,7 @@ export const createRideScene = async (
     // #846 FR5 — a model whose material points at a texture draws with it
     // once it has loaded; until then (and if it never does) its flat colour.
     if (decoded.albedo) {
-      const glbUrl = assetUrl(`/assets/scenery/${sceneryFolderFor(id)}/${id}.glb`);
+      const glbUrl = assetUrl(`/assets/scenery/${sceneryFolderFor(silhouetteBaseId(id))}/${silhouetteBaseId(id)}.glb`);
       void loadKitAlbedo(device, glbUrl, decoded.albedo).then((texture) => {
         if (!texture) return;
         if (kitTexturesReleased) {
@@ -1757,6 +1760,15 @@ export const createRideScene = async (
     ceiling: span.ceiling ?? null,
   }));
   const ceilingAt = (x: number, z: number): number => spanCeilingAt(bridgeSpans, x, z);
+  /**
+   * #725 FR9 — a distant silhouette is drawn in the sky's colour, darker by
+   * its row's strength, instead of hazed away (`haze` < 0 in the mesh pass).
+   */
+  const sceneryInstancesFor = (id: string): SceneryInstance[] => {
+    const mats = sceneryInstanceMats.get(id) ?? [];
+    const row = silhouetteRowOf(id);
+    return row ? mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] })) : mats;
+  };
   const sceneryInstanceMats = mergeSceneryInstances([
     courseFurnitureInstanceMats,
     routeGlbInstanceMats,
@@ -1862,7 +1874,7 @@ export const createRideScene = async (
         registeredAt: frame.time,
         revealAlpha: 0,
       });
-      sceneryMeshPass.setInstances(id, sceneryInstanceMats.get(id) ?? []);
+      sceneryMeshPass.setInstances(id, sceneryInstancesFor(id));
       sceneryLoading.delete(id);
       sceneryLoaded.add(id);
       telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
@@ -2870,7 +2882,7 @@ export const createRideScene = async (
           return;
         }
         registerSceneryModel(id, decoded);
-        sceneryMeshPass.setInstances(id, sceneryInstanceMats.get(id) ?? []);
+        sceneryMeshPass.setInstances(id, sceneryInstancesFor(id));
         sceneryLoading.delete(id);
         sceneryLoaded.add(id);
         telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;

@@ -31,7 +31,7 @@ describe('shared water surface (#734)', () => {
   });
 
   it('the sky pass draws its gradient from the same snippet the water reflects (FR2)', () => {
-    expect(read('sky.ts')).toContain('SKY_COLOUR_WGSL + SKY_MODEL_WGSL + skyWgsl');
+    expect(read('sky.ts')).toContain('SKY_COLOUR_WGSL + SKY_MODEL_WGSL + HORIZON_RIDGE_WGSL + skyWgsl');
     const sky = read('sky.wgsl');
     expect(sky).toContain('skyHorizonColour(warmShare)');
     expect(sky).toContain('skyZenithColour()');
