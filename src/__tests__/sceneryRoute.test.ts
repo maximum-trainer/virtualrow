@@ -499,7 +499,14 @@ describe('the map built form in the engine route (#765)', () => {
 
   it('draws the real footprints, a town skyline and a landmark, and reports them (FR1, FR3, FR4, FR10)', () => {
     const route = toEngineRoute(makeRoute(), null, 'medium', withBuilt('network'))!;
-    expect(route.buildings!.some((b) => b.x === 50 && b.z === -100)).toBe(true);
+    // #890 FR3 — buildings land in sceneryGlbs now, not on `route.buildings`.
+    // The kit resolver places each spec at its (x, z), so the real building at
+    // (50, -100) shows up as an instance in some d-osm-* group.
+    const dosmInstancesNear = (route.sceneryGlbs ?? [])
+      .filter((g) => g.id.startsWith('d-osm-'))
+      .flatMap((g) => g.instances)
+      .some((inst) => inst.position[0] === 50 && inst.position[2] === -100);
+    expect(dosmInstancesNear).toBe(true);
     const ids = (route.sceneryGlbs ?? []).map((g) => g.id);
     expect(ids).toContain('f47-skyline-strip');
     expect(ids).toContain('d-gb-02-church-square-tower');

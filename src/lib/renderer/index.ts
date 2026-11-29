@@ -9,11 +9,8 @@ export {
 } from './engine/camera';
 export type { WebGPUFallbackReason, WebGPUHealth } from './engine/health';
 export { buildSmokeFoliagePools, type PoolInput } from './plan/instancePools';
-export {
-  buildSmokeBuildings,
-  BUILDING_PROFILE_INDEX,
-  BUILDINGS_FLOATS_PER_INSTANCE,
-  type BuildingProfile,
-  type BuildingSpec,
-} from './plan/buildings';
+// #890 FR3 — the extrusion-pool API (BuildingSpec/BuildingProfile/etc.) is
+// retired; buildings ship through the kit's `sceneryMeshPass`. Callers that
+// still produced specs for a smoke page can import from
+// `src/lib/scenery/buildingKit` directly.
 export { tierCapsFor, type BuildingTierCaps } from './engine/tierCaps';

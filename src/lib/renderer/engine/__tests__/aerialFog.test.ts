@@ -60,7 +60,10 @@ describe('every lit pass applies the shared fog (#725 FR6)', () => {
     renderer._frameOnce();
     const modules = renderer._liveDevice.__log.shaderModules;
     renderer.dispose();
-    for (const label of ['bank', 'water', 'buildings', 'sceneryMesh', 'scenery', 'boat']) {
+    // #890 FR3 — buildings removed from the shader list: the kit-mesh
+    // pass is now the one that draws every building and already applies
+    // the shared fog.
+    for (const label of ['bank', 'water', 'sceneryMesh', 'scenery', 'boat']) {
       const mod = modules.find((m) => m.label === label);
       expect(mod, label).toBeDefined();
       const fs = mod!.code.slice(mod!.code.indexOf('fn fs_main'));

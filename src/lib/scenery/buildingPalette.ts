@@ -15,7 +15,7 @@
  * This file is the single source of truth: `BUILDING_PALETTE_WGSL` writes the
  * shader's arrays from the same table, so the two cannot drift.
  */
-import type { BuildingProfile } from '../renderer/plan/buildings';
+import type { BuildingProfile } from './buildingKit';
 
 type Rgb = readonly [number, number, number];
 
