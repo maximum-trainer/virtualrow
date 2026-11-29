@@ -3,9 +3,12 @@ import {
   BUILDING_PALETTE,
   BUILDING_PALETTE_VARIANTS,
   BUILDING_PALETTE_WGSL,
+  OSM_BUILDING_TINT_STRENGTH,
+  OSM_BUILDING_TINT_VARIANTS,
   buildingIdFor,
   buildingPaletteFor,
   hashBuildingId,
+  osmBuildingTintFor,
 } from '../buildingPalette';
 
 const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -79,6 +82,51 @@ describe('buildingPaletteFor (#846 FR8, AC-R1)', () => {
       expect(h).toBeGreaterThanOrEqual(0);
       expect(h).toBeLessThan(2 ** 32);
     }
+  });
+});
+
+describe('osmBuildingTintFor (#942)', () => {
+  it('is deterministic for a given id', () => {
+    for (const id of [1, 42, 161803398, 2 ** 31, 4294967295]) {
+      const a = osmBuildingTintFor(id);
+      const b = osmBuildingTintFor(id);
+      expect(a.rgb).toEqual(b.rgb);
+      expect(a.strength).toBe(b.strength);
+    }
+  });
+
+  it('keeps the multiplier within a readable band so the GLB colour survives', () => {
+    for (const id of [1, 2, 3, 42, 99, 1000, 65535, 161803398, 2 ** 31 - 1, 4294967295]) {
+      const { rgb, strength } = osmBuildingTintFor(id);
+      expect(strength).toBe(OSM_BUILDING_TINT_STRENGTH);
+      for (const c of rgb) {
+        expect(c).toBeGreaterThan(0.75);
+        expect(c).toBeLessThan(1.25);
+      }
+    }
+  });
+
+  it('spreads a row of 10 neighbouring houses over several tints (AC: two adjacent differ)', () => {
+    // Same kit entry's instances, laid out 15 m apart along a terrace.
+    const row = Array.from({ length: 10 }, (_, i) =>
+      osmBuildingTintFor(buildingIdFor({ x: 40, z: -15 * i })),
+    );
+    // Two adjacent instances of one kit id get different tints.
+    for (let i = 1; i < row.length; i += 1) {
+      const diff = Math.hypot(
+        row[i].rgb[0] - row[i - 1].rgb[0],
+        row[i].rgb[1] - row[i - 1].rgb[1],
+        row[i].rgb[2] - row[i - 1].rgb[2],
+      );
+      expect(diff).toBeGreaterThan(0.01);
+    }
+    // And across the row the hash uses more than one variant.
+    const variants = new Set(row.map((t) => t.rgb.map((v) => v.toFixed(1)).join(',')));
+    expect(variants.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('exposes the variant count the module ships', () => {
+    expect(OSM_BUILDING_TINT_VARIANTS).toBeGreaterThan(1);
   });
 });
 
