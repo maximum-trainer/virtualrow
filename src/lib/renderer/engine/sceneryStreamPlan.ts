@@ -44,6 +44,8 @@ const SILHOUETTE = /^(f1[0-2]-|f4[5-7]-|g\d\d-)/;
 const BUILDING = /^(b\d\d-|d-)/;
 /** #726 FR7 — how far ahead each kind is pre-streamed. */
 export const SILHOUETTE_LOOKAHEAD_METRES = 3000;
+/** #725 FR9 — the distant silhouettes (`…@far`, `…@mid`) stand 2-4 km out. */
+export const DISTANT_SILHOUETTE_LOOKAHEAD_METRES = 4500;
 export const BUILDING_LOOKAHEAD_METRES = 800;
 
 /**
@@ -52,7 +54,9 @@ export const BUILDING_LOOKAHEAD_METRES = 800;
  * for before it can be seen; anything else at the plain floor.
  */
 export const streamLookaheadFloorFor = (id: string): number =>
-  SILHOUETTE.test(id)
+  /@(far|mid)$/.test(id)
+    ? DISTANT_SILHOUETTE_LOOKAHEAD_METRES
+    : SILHOUETTE.test(id)
     ? SILHOUETTE_LOOKAHEAD_METRES
     : BUILDING.test(id)
       ? BUILDING_LOOKAHEAD_METRES
@@ -196,7 +200,7 @@ export const sceneryModelsToLoad = (
     return out;
   }
 
-  const farthest = boatDistanceMeters + (kindFloors ? Math.max(lookaheadMeters, SILHOUETTE_LOOKAHEAD_METRES) : lookaheadMeters);
+  const farthest = boatDistanceMeters + (kindFloors ? Math.max(lookaheadMeters, DISTANT_SILHOUETTE_LOOKAHEAD_METRES) : lookaheadMeters);
   const out: string[] = [];
   for (const entry of plan) {
     if (out.length >= maxCount) break;

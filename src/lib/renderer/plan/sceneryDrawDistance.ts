@@ -11,6 +11,7 @@
  */
 
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
+import { silhouetteRowOf } from '../../scenery/distantSilhouettes';
 
 /** Draw distance of small ground detail, metres. */
 export const DETAIL_DRAW_METRES = 250;
@@ -27,6 +28,8 @@ export const BACKDROP_DRAW_METRES = 1200;
 
 /** Metres from the camera beyond which `id` is not drawn; 0 draws it at any distance. */
 export const sceneryDrawDistanceFor = (id: string): number => {
+  // #725 FR9 — a distant silhouette is drawn wherever the camera can see.
+  if (silhouetteRowOf(id)) return 0;
   if (BACKDROP_STRIP_IDS.has(id)) return BACKDROP_DRAW_METRES;
   const tier = id[0];
   if (tier !== 'e' && tier !== 'f') return 0;
@@ -79,6 +82,7 @@ export const BACKDROP_STRIP_IDS: ReadonlySet<string> = new Set([
 
 /** Whether `id` casts a shadow; tiny ground detail (flower patches, boulder clusters) and backdrop strips do not. */
 export const sceneryCastsShadowFor = (id: string): boolean =>
+  !silhouetteRowOf(id) &&
   !BACKDROP_STRIP_IDS.has(id) &&
   !(sceneryDrawDistanceFor(id) === DETAIL_DRAW_METRES &&
     footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP) < NO_SHADOW_RADIUS_METRES);

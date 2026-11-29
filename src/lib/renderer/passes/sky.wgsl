@@ -123,5 +123,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     col = col + lighting.sunDisc.rgb * sun * 0.6 * lighting.ambient.w;
   }
 
+  // #725 FR9 (D b) — a far ridge line on the horizon, every tier.
+  col = horizonRidge(viewRay(in.ndc), col);
+
   return vec4<f32>(col, 1.0);
 }

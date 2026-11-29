@@ -6,6 +6,7 @@ import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 import { SKY_COLOUR_WGSL } from '../engine/shaderSnippets';
 import { SKY_MODEL_FLOATS, SKY_MODEL_WGSL, packSkyModel, type SkyModelState } from '../plan/skyModel';
+import { HORIZON_RIDGE_WGSL } from '../../scenery/distantSilhouettes';
 
 export interface SkyPassOptions {
   device: GPUDevice;
@@ -40,7 +41,7 @@ export const packSkyUniform = (
 };
 
 export const createSkyPass = async ({ device, format, frameUniforms, lightingUniforms, skyUniforms }: SkyPassOptions): Promise<Pass> => {
-  const module = device.createShaderModule({ label: 'sky', code: SKY_COLOUR_WGSL + SKY_MODEL_WGSL + skyWgsl });
+  const module = device.createShaderModule({ label: 'sky', code: SKY_COLOUR_WGSL + SKY_MODEL_WGSL + HORIZON_RIDGE_WGSL + skyWgsl });
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
     label: 'sky',
