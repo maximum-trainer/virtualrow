@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VirtualRow scenery manifest",
+  "description": "The shape of `public/assets/scenery/manifest.json` (#332 / #891 FR6). `scripts/generate-scenery-manifest.mjs` writes it from the GLBs on disk; the engine reads it before loading any scenery model so it can decide which few to fetch first (#232). Alongside `src/__tests__/sceneryKitGates.test.ts`, this file is the canonical description of the manifest's shape - the SceneryManifest interface in `src/lib/utils/sceneryManifest.ts` is its TypeScript mirror.",
+  "type": "object",
+  "required": ["totalBytes", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "totalBytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Sum of the LOD0 `bytes` field over every entry in `models`. The kit-gates spec asserts this reconciles."
+    },
+    "models": {
+      "type": "object",
+      "description": "Keyed by model id, which must be the GLB file's basename without `.glb`.",
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9-]*$": { "$ref": "#/definitions/entry" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "definitions": {
+    "entry": {
+      "type": "object",
+      "required": ["path", "bytes", "triangles", "compressed"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^assets/(scenery|boat)/[a-z0-9/-]+\\.glb$"
+        },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "triangles": { "type": "integer", "minimum": 1 },
+        "compressed": { "type": "boolean" },
+        "footprint": { "$ref": "#/definitions/footprint" },
+        "lod1": { "$ref": "#/definitions/lod1" },
+        "span": { "$ref": "#/definitions/span" }
+      }
+    },
+    "span": {
+      "description": "Bridge-span profile (#724 VP-06). Present on bridge GLBs so `scripts/generate-scenery-manifest.mjs` can emit `src/lib/scenery/bridgeSpans.generated.ts`.",
+      "type": "object",
+      "required": ["axis", "start", "length", "openings"],
+      "additionalProperties": false,
+      "properties": {
+        "axis": { "type": "string", "pattern": "^[xz]$" },
+        "start": { "type": "number" },
+        "length": { "type": "number", "minimum": 0 },
+        "openings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["centre", "width", "underside"],
+            "additionalProperties": false,
+            "properties": {
+              "centre": { "type": "number" },
+              "width": { "type": "number", "minimum": 0 },
+              "underside": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "footprint": {
+      "description": "The model's XZ AABB in scene metres (#723 FR3). Absent on entries that pre-date footprint capture or that have no renderable primitives.",
+      "type": "object",
+      "required": ["minX", "maxX", "minZ", "maxZ", "extentX", "extentZ", "radius", "centreX", "centreZ"],
+      "additionalProperties": false,
+      "properties": {
+        "minX": { "type": "number" },
+        "maxX": { "type": "number" },
+        "minZ": { "type": "number" },
+        "maxZ": { "type": "number" },
+        "extentX": { "type": "number", "minimum": 0 },
+        "extentZ": { "type": "number", "minimum": 0 },
+        "radius": { "type": "number", "minimum": 0 },
+        "centreX": { "type": "number" },
+        "centreZ": { "type": "number" }
+      }
+    },
+    "lod1": {
+      "description": "The LOD1 model (#727 FR4). Present on entries above 1,500 triangles.",
+      "type": "object",
+      "required": ["path", "bytes", "triangles"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^assets/(scenery|boat)/[a-z0-9/-]+\\.lod1\\.glb$"
+        },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "triangles": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}
