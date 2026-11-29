@@ -7,6 +7,9 @@ import {
   sceneMultisample,
   sceneSampleCountFor,
   setSceneSampleCount,
+  postFxaaFor,
+  WEBGPU_MAX_SAMPLE_COUNT,
+  type AntialiasMode,
 } from '../msaa';
 import { tierCapsFor } from '../tierCaps';
 import { attach } from '../attach';
@@ -26,10 +29,17 @@ describe('tier anti-aliasing (#731 FR3)', () => {
   it('MSAA at medium and up, FXAA on basic and low', () => {
     expect(tierCapsFor('basic').antialias).toBe('fxaa');
     expect(tierCapsFor('low').antialias).toBe('fxaa');
-    for (const tier of ['medium', 'high', 'extra-high'] as const) expect(tierCapsFor(tier).antialias).toBe('msaa');
+    for (const tier of ['medium', 'high'] as const) expect(tierCapsFor(tier).antialias).toBe('msaa');
     expect(sceneSampleCountFor('msaa')).toBe(4);
     expect(sceneSampleCountFor('fxaa')).toBe(1);
     expect(sceneSampleCountFor('none')).toBe(1);
+  });
+
+  it('extra-high: 4x MSAA with FXAA after it, since WebGPU has no 8x (FR6)', () => {
+    expect(tierCapsFor('extra-high').antialias).toBe('msaa+fxaa');
+    expect(sceneSampleCountFor('msaa+fxaa')).toBe(WEBGPU_MAX_SAMPLE_COUNT);
+    expect(WEBGPU_MAX_SAMPLE_COUNT).toBe(4);
+    expect(['none', 'fxaa', 'msaa', 'msaa+fxaa'].map((m) => postFxaaFor(m as AntialiasMode))).toEqual([false, true, false, true]);
   });
 
   it('records the scene sample count per device', () => {

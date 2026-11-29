@@ -1,6 +1,6 @@
 // #731 VP-13 — the canvas backing store follows the device pixel ratio.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { backingSizeFor, backingSizeForObserved, observeCanvasSize } from '../surface';
+import { backingSizeFor, backingSizeForObserved, observeCanvasSize, withDprCap } from '../surface';
 import { tierCapsFor } from '../tierCaps';
 import { attach } from '../attach';
 import { resetWebGPUHealth } from '../health';
@@ -18,9 +18,9 @@ describe('backingSizeFor (FR1)', () => {
     expect([size.width, size.height]).toEqual([w, h]);
   });
 
-  it('caps the ratio per tier: 1 / 1 / 1.5 / 2 / 2', () => {
+  it('caps the ratio per tier: 1 / 1.25 / 1.5 / 2 / 2 (FR7)', () => {
     const ratios = (['basic', 'low', 'medium', 'high', 'extra-high'] as const).map((t) => tierCapsFor(t).maxPixelRatio);
-    expect(ratios).toEqual([1, 1, 1.5, 2, 2]);
+    expect(ratios).toEqual([1, 1.25, 1.5, 2, 2]);
   });
 
   it('lowers the scale to the pixel ceiling, never below the CSS size', () => {
@@ -40,6 +40,19 @@ describe('backingSizeFor (FR1)', () => {
   });
 });
 
+describe('withDprCap (FR8)', () => {
+  it('replaces the tier cap with a positive override, and ignores anything else', () => {
+    const high = tierCapsFor('high');
+    expect(withDprCap(high, 1).maxPixelRatio).toBe(1);
+    expect(withDprCap(high, 3).maxPixelRatio).toBe(3);
+    expect(withDprCap(high, undefined)).toBe(high);
+    expect(withDprCap(high, 0)).toBe(high);
+    expect(withDprCap(high, Number.NaN)).toBe(high);
+    expect(withDprCap(high, '2' as unknown)).toBe(high);
+    expect(backingSizeFor(800, 450, 2, withDprCap(high, 1))).toMatchObject({ width: 800, height: 450, scale: 1 });
+  });
+});
+
 describe('backingSizeForObserved (FR2)', () => {
   it('takes the exact device-pixel box when the scale is the full dpr', () => {
     const size = backingSizeForObserved(
@@ -48,6 +61,15 @@ describe('backingSizeForObserved (FR2)', () => {
       tierCapsFor('medium'),
     );
     expect([size.width, size.height]).toEqual([1001, 563]);
+  });
+
+  it('ignores a device-pixel box that does not match the dpr (device emulation)', () => {
+    const size = backingSizeForObserved(
+      { cssWidth: 900, cssHeight: 339, devicePixels: { width: 900, height: 339 } },
+      2,
+      tierCapsFor('high'),
+    );
+    expect(size).toEqual({ scale: 2, width: 1800, height: 678 });
   });
 
   it('scales the CSS box when the tier caps the ratio', () => {

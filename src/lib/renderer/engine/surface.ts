@@ -46,6 +46,13 @@ export const backingSizeFor = (
   };
 };
 
+/**
+ * #731 FR8 — a test's `__VIRTUALROW_DPR_CAP` in place of the tier's ratio
+ * cap. Anything but a positive finite number leaves the caps as they are.
+ */
+export const withDprCap = <C extends SurfaceCaps>(caps: C, override: unknown): C =>
+  typeof override === 'number' && Number.isFinite(override) && override > 0 ? { ...caps, maxPixelRatio: override } : caps;
+
 /** What `__ROWER3D_SURFACE` publishes (FR4). */
 export interface Rower3DSurface {
   cssWidth: number;
@@ -101,8 +108,16 @@ export const backingSizeForObserved = (
   caps: SurfaceCaps,
 ): BackingSize => {
   const size = backingSizeFor(observed.cssWidth, observed.cssHeight, dpr, caps);
-  if (observed.devicePixels && Math.abs(size.scale - dpr) < 1e-6) {
-    return { scale: size.scale, width: Math.max(1, observed.devicePixels.width), height: Math.max(1, observed.devicePixels.height) };
+  // The device-pixel box is only taken where it agrees with the CSS box times
+  // the dpr: under device emulation Chrome reports the CSS size there, and a
+  // backing store at 1x would claim a scale it does not have.
+  const dev = observed.devicePixels;
+  const agrees =
+    !!dev &&
+    Math.abs(dev.width - size.width) <= Math.ceil(dpr) &&
+    Math.abs(dev.height - size.height) <= Math.ceil(dpr);
+  if (dev && agrees && Math.abs(size.scale - dpr) < 1e-6) {
+    return { scale: size.scale, width: Math.max(1, dev.width), height: Math.max(1, dev.height) };
   }
   return size;
 };

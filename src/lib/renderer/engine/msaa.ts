@@ -21,10 +21,22 @@
 import type { FrameContext, Pass } from './frameGraph';
 import { renderPipelineAsync } from './pipelineAsync';
 
-export type AntialiasMode = 'msaa' | 'fxaa' | 'none';
+/**
+ * `msaa+fxaa` (extra-high, #731 FR6): the realism pass asked for 8x MSAA
+ * there, but WebGPU render attachments take a sample count of 1 or 4 only,
+ * so extra-high keeps 4x MSAA and adds the FXAA pass after the resolve.
+ */
+export type AntialiasMode = 'msaa' | 'fxaa' | 'msaa+fxaa' | 'none';
+
+/** The largest sample count a WebGPU render attachment may have. */
+export const WEBGPU_MAX_SAMPLE_COUNT = 4;
 
 /** The scene's sample count for an anti-aliasing mode. */
-export const sceneSampleCountFor = (mode: AntialiasMode): 1 | 4 => (mode === 'msaa' ? 4 : 1);
+export const sceneSampleCountFor = (mode: AntialiasMode): 1 | 4 =>
+  mode === 'msaa' || mode === 'msaa+fxaa' ? WEBGPU_MAX_SAMPLE_COUNT : 1;
+
+/** Whether post-FX runs FXAA for an anti-aliasing mode. */
+export const postFxaaFor = (mode: AntialiasMode): boolean => mode === 'fxaa' || mode === 'msaa+fxaa';
 
 const sampleCounts = new WeakMap<GPUDevice, number>();
 

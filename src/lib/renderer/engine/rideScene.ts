@@ -196,7 +196,7 @@ import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import { emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
-import { backingSizeFor, backingSizeForObserved, observeCanvasSize, type ObservedCanvasSize } from './surface';
+import { backingSizeFor, backingSizeForObserved, observeCanvasSize, withDprCap, type ObservedCanvasSize } from './surface';
 import { loadFloraAtlas } from './textureLoader';
 import { mipLevelCountFor, textureBytes } from './textures';
 import { createFrameGraph, type FrameGraph, type FrameUniforms, type Pass } from './frameGraph';
@@ -207,7 +207,7 @@ import { shaderGrassStrengthFor } from './shaderGrass';
 import type { PerformanceMode } from '../../scenery/sceneryPlacement';
 import type { SceneryProfile } from '../../services/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
-import { createMsaaResolvePass, sceneSampleCountFor, setSceneSampleCount } from './msaa';
+import { createMsaaResolvePass, postFxaaFor, sceneSampleCountFor, setSceneSampleCount } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
 import { chromaticAberrationEnabled, tierCapsFor } from './tierCaps';
 import { publishSpeedMps, type Rower3DBuildings, type Rower3DScenery, type TelemetryHandles } from './telemetry';
@@ -601,7 +601,11 @@ export const createRideScene = async (
   // HUD insets, screen-space telemetry); `pixelWidth`/`pixelHeight` are its
   // backing store, CSS size x the tier-capped device pixel ratio, which the
   // render targets and the frame graph use.
-  const surfaceCaps = tierCapsFor(opts.tier);
+  // FR8 — `__VIRTUALROW_DPR_CAP` replaces the tier's ratio cap, for tests.
+  const surfaceCaps = withDprCap(
+    tierCapsFor(opts.tier),
+    (globalThis as { __VIRTUALROW_DPR_CAP?: unknown }).__VIRTUALROW_DPR_CAP,
+  );
   let observedSize: ObservedCanvasSize | null = null;
   const stopObserving = observeCanvasSize(canvas, (size) => {
     observedSize = size;
@@ -1446,8 +1450,9 @@ export const createRideScene = async (
         ?.__VIRTUALROW_POSTFX_DOF,
     autoExposure: tierCaps.drawAutoExposure,
     chromaticAberration: chromaticAberrationEnabled(tierCaps),
-    // #731 FR3 — FXAA on basic and low; medium and up use MSAA instead.
-    fxaa: tierCaps.antialias === 'fxaa',
+    // #731 FR3 / FR6 — FXAA on basic and low; MSAA on medium and high;
+    // both on extra-high.
+    fxaa: postFxaaFor(tierCaps.antialias),
   };
   const [
     shadowStage,
