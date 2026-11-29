@@ -59,6 +59,25 @@ describe('camera rig', () => {
     expect(target.fov).toBe(BASE_FOV);
   });
 
+  // #937 — the chase look-at sits on the hull waterline (boat[1]), not on
+  // the deck-top, so `BOAT_FOOTPRINT`'s lowest point projects to the
+  // clear-rect centre and the lower half of the clear rect is HUD-clearance.
+  // The 844x390 chase-view spec was failing by ~4 CSS px before this.
+  it('looks at the hull waterline, not above it', () => {
+    const target = createRigTarget();
+    cameraTarget(
+      {
+        boat: vec3(0, 0.42, 0),
+        tangent: vec3(0, 0, -1),
+        velocityMps: 0,
+        view: 'chase',
+        bendSign: 0,
+      },
+      target,
+    );
+    expect(target.lookAt[1]).toBeCloseTo(0.42);
+  });
+
   it('respects bendSign for the side view', () => {
     const target = createRigTarget();
     cameraTarget(
