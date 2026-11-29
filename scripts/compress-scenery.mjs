@@ -29,6 +29,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { externaliseTierEBark } from './externalize-bark-textures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPORT = path.join(ROOT, 'assets-src', 'scenery', 'compression-report.json');
@@ -177,6 +178,14 @@ async function main() {
   console.log(
     `\n${files.length} models, ${skipped} already compressed. ${mb(before)} MB -> ${mb(after)} MB.`,
   );
+
+  // #916 FR1 — NodeIO resolves tier-E trees' external bark KTX2 and inlines
+  // the bytes into each GLB when it writes it back out. Point them back at
+  // the shared files so one copy serves every tree.
+  if (!dryRun) {
+    console.log('\nExternalising tier-E bark textures:');
+    externaliseTierEBark();
+  }
 }
 
 main().catch((error) => {
