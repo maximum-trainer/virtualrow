@@ -79,7 +79,7 @@
      *  can swap in the "needs WebGPU" screen on 'unavailable'. */
     onBackend?: (backend: CanvasBackend) => void;
     /** #726 VP-08 FR1 — the current scene's load phases, as they settle. */
-    onLoadPhase?: (phase: string, status: 'done' | 'failed') => void;
+    onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
     /** #803 — true while the page's loading screen covers the canvas. */
     loadingOverlayShown?: () => boolean;
     /**
@@ -217,7 +217,7 @@
           onGhostMarker: (m: RideGhostMarker | null) => {
             if (mine === generation) ghostMarker = m;
           },
-          onLoadPhase: (phase: string, status: 'done' | 'failed') => {
+          onLoadPhase: (phase: string, status: 'done' | 'failed' | 'streaming') => {
             if (mine === generation) onLoadPhase?.(phase, status);
           },
           ...(loadingOverlayShown ? { loadingOverlayShown } : {}),

@@ -177,6 +177,7 @@ const defaultSceneryDecoderOptions = (): GlbDecoderPoolOptions => {
 };
 import {
   createRegistrationQueue,
+  FIRST_FRAME_LOOKAHEAD_METERS,
   planSceneryStream,
   sceneryModelsToLoad,
   sceneryModelsToUnload,
@@ -420,7 +421,7 @@ export interface RideSceneOpts {
    * host's loading bar shows real progress. `frame` comes last: the first
    * frame is drawn only after the scenery near the start is in.
    */
-  onLoadPhase?: (phase: EngineLoadPhase, status: 'done' | 'failed') => void;
+  onLoadPhase?: (phase: EngineLoadPhase, status: 'done' | 'failed' | 'streaming') => void;
   /**
    * #623 Phase 1 — the attach test harness (`attach({testMode: true})`)
    * sets this so the SSR/test boat fallback keeps working: a mocked
@@ -2928,15 +2929,46 @@ export const createRideScene = async (
   };
   opts.onLoadPhase?.('scene', 'done');
   // #726 FR7 — the start waits only for what is near, not the far silhouettes.
-  const nearStartIds = sceneryModelsToLoad(sceneryPlan, new Set(), 0, streamLookaheadMeters(0), Infinity, { kindFloors: false });
-  telemetry.scenery.nearStartIds = nearStartIds;
+  // #957 FR5 — "near" is now the small first-frame window
+  // (`FIRST_FRAME_LOOKAHEAD_METERS`); everything else inside the normal
+  // look-ahead streams in through the same path as `streamScenery`, so a
+  // kit-dense start never holds the row up and the host cap (#287) is kept.
+  const firstFrameIds = sceneryModelsToLoad(
+    sceneryPlan,
+    new Set(),
+    0,
+    FIRST_FRAME_LOOKAHEAD_METERS,
+    Infinity,
+    { kindFloors: false },
+  );
+  const streamedNearIds = sceneryModelsToLoad(
+    sceneryPlan,
+    new Set(firstFrameIds),
+    0,
+    streamLookaheadMeters(0),
+    Infinity,
+    { kindFloors: false },
+  );
+  telemetry.scenery.nearStartIds = firstFrameIds;
   // #287 / #870 FR5 — a static host answers 503 past ~20 GLB fetches at
-  // once, so the start loads its models a dozen at a time however many it
-  // holds (the #725 FR8 floor added more of them).
-  // Every start model is spoken for at once, so the stream never fetches one twice.
-  for (const id of nearStartIds) sceneryLoading.add(id);
+  // once; firstFrameIds is small enough to stay well inside the cap, and
+  // streamedNearIds trickles through `streamScenery`'s own loop below.
+  for (const id of firstFrameIds) sceneryLoading.add(id);
+  for (const id of streamedNearIds) {
+    sceneryLoading.add(id);
+    void loadSceneryModel(id)
+      .then((decoded) => {
+        if (!disposed) sceneryRegistrations.push({ id, decoded });
+      })
+      .catch(() => {
+        sceneryLoading.delete(id);
+        sceneryLoaded.add(id);
+        if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
+        telemetry.scenery.failed = telemetry.scenery.failedIds.length;
+      });
+  }
   const nearStart = mapWithLimit(
-    nearStartIds,
+    firstFrameIds,
     START_FETCH_CONCURRENCY,
     async (id) => {
       try {
@@ -2958,7 +2990,7 @@ export const createRideScene = async (
         telemetry.scenery.failed = telemetry.scenery.failedIds.length;
       }
     },
-  ).then(() => 'done' as const);
+  ).then(() => (streamedNearIds.length > 0 ? 'streaming' : 'done') as 'streaming' | 'done');
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   const nearStatus = await Promise.race([
     nearStart,
