@@ -79,6 +79,58 @@ export const buildingPaletteFor = (id: number, profile: BuildingProfile = 'fallb
   return p * BUILDING_PALETTE_VARIANTS + (hashBuildingId(id) % BUILDING_PALETTE_VARIANTS);
 };
 
+/**
+ * #942 — per-instance **multiplicative** wall/roof tint for a d-osm kit
+ * building. Every instance of `d-osm-house-small` (say) shares the GLB's
+ * authored vertex colours; a row of them along a terrace would otherwise
+ * read as one repeated block. The tint nudges each instance toward its
+ * own hue so neighbours differ, while the authored material and the kit
+ * window sentinel are preserved: the shader applies this only to the
+ * non-window fragments (`sceneryMesh.wgsl`, negative `tint.a`).
+ *
+ * The six multipliers are centred on 1.0 so the mean of a crowd stays at
+ * the authored colour; a hash-driven ±10 % lightness jitter then spreads
+ * neighbouring instances of the same variant apart. The eight-bit
+ * strength keeps the GLB readable — the tint adds variety, it doesn't
+ * repaint the building.
+ */
+const OSM_BUILDING_TINT_MULTS: readonly Rgb[] = [
+  [1.0, 1.0, 1.0],
+  [1.08, 1.02, 0.95],
+  [0.95, 0.99, 1.08],
+  [1.04, 1.06, 0.96],
+  [0.98, 0.94, 0.92],
+  [0.94, 0.97, 0.98],
+];
+
+export const OSM_BUILDING_TINT_VARIANTS = OSM_BUILDING_TINT_MULTS.length;
+
+/** How far (0..1) the shader blends toward {@link osmBuildingTintFor}'s multiplier. */
+export const OSM_BUILDING_TINT_STRENGTH = 0.5;
+
+export interface OsmBuildingTint {
+  /** Per-component multiplier (centred on 1.0). */
+  readonly rgb: Rgb;
+  /** How far toward `rgb` the shader blends (0..1). */
+  readonly strength: number;
+}
+
+/**
+ * Pick an {@link OsmBuildingTint} for a building keyed by `id`. Deterministic:
+ * the same id always lands on the same tint. Pure.
+ */
+export const osmBuildingTintFor = (id: number): OsmBuildingTint => {
+  const h = hashBuildingId(id);
+  const mult = OSM_BUILDING_TINT_MULTS[h % OSM_BUILDING_TINT_VARIANTS];
+  // A second lane of the hash drives a ±10 % lightness jitter so two
+  // instances that share a variant still read apart.
+  const jitter = 0.9 + ((h >>> 8) & 0xff) / 0xff * 0.2;
+  return {
+    rgb: [mult[0] * jitter, mult[1] * jitter, mult[2] * jitter],
+    strength: OSM_BUILDING_TINT_STRENGTH,
+  };
+};
+
 const vec3 = (c: Rgb): string => `vec3<f32>(${c.map((v) => v.toFixed(3)).join(', ')})`;
 const array = (name: string, pick: (e: BuildingPaletteEntry) => Rgb): string =>
   `const ${name} = array<vec3<f32>, ${BUILDING_PALETTE.length}>(\n${BUILDING_PALETTE.map((e) => `  ${vec3(pick(e))},`).join('\n')}\n);`;

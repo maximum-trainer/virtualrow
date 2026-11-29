@@ -47,6 +47,7 @@ import { createBoatPass } from '../passes/boat';
 import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
 import { loadKitAlbedo } from './kitTextureLoader';
 import { SILHOUETTE_STRENGTH, silhouetteBaseId, silhouetteRowOf } from '../../scenery/distantSilhouettes';
+import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
 import type { ShoreBiome } from '../../scenery/biomeMap';
@@ -1778,7 +1779,22 @@ export const createRideScene = async (
   const sceneryInstancesFor = (id: string): SceneryInstance[] => {
     const mats = sceneryInstanceMats.get(id) ?? [];
     const row = silhouetteRowOf(id);
-    return row ? mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] })) : mats;
+    if (row) return mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] }));
+    // #942 — d-osm kit buildings carry a per-instance multiplicative tint so
+    // neighbouring instances of one kit entry don't all share a GLB's
+    // authored colour. Keyed off the instance's footprint centre so the
+    // same building wears the same colour on every ride (NFR3-stable).
+    // Negative `tint.a` is the shader's signal (sceneryMesh.wgsl).
+    if (id.startsWith('d-osm-')) {
+      return mats.map((model) => {
+        const tint = osmBuildingTintFor(buildingIdFor({ x: model[12], z: model[14] }));
+        return {
+          model,
+          tint: [tint.rgb[0], tint.rgb[1], tint.rgb[2], -tint.strength] as const,
+        };
+      });
+    }
+    return mats;
   };
   const sceneryInstanceMats = mergeSceneryInstances([
     courseFurnitureInstanceMats,
