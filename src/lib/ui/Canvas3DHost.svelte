@@ -83,9 +83,9 @@
     /** #803 — true while the page's loading screen covers the canvas. */
     loadingOverlayShown?: () => boolean;
     /**
-     * #748 FR3 — the user's opt-in for turn-around rows. Passed at attach.
-     * Flipping it mid-row does not take effect until the next attach; a
-     * row commits to one direction mode.
+     * #748 FR3 — turn around through the finish basin instead of jumping
+     * to the start. The ride session derives it from the loop target
+     * (`RideSessionStore.turnAround`); passed at attach.
      */
     reversible?: boolean;
     /**

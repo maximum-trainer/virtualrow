@@ -35,7 +35,6 @@
   import { paletteFromPreference } from '$lib/renderer/plan/crewPalette';
   import { FullscreenStore } from '$lib/ui/fullscreen.svelte';
   import { CameraViewStore } from '$lib/ui/cameraView.svelte';
-  import { TurnAroundStore } from '$lib/ui/turnAround.svelte';
   import Canvas3DHost, { type CanvasBackend } from '$lib/ui/Canvas3DHost.svelte';
   import RouteLoadingBar from '$lib/ui/RouteLoadingBar.svelte';
   import LandscapeAttribution from '$lib/ui/LandscapeAttribution.svelte';
@@ -117,9 +116,6 @@
   // the window listener so it leaves with the ride view.
   const cameraView = new CameraViewStore();
   $effect(() => cameraView.bindKeyboard());
-  // #748 FR3 — persisted turn-around opt-in. Pass-through only; the
-  // engine reads it at attach, so flipping mid-row commits on next attach.
-  const turnAround = new TurnAroundStore();
 
   const workout = $derived(session.currentWorkout);
 
@@ -252,7 +248,7 @@
             conditions={conditions.conditions}
             sun={realSun}
             viewportInsets={hudInsets}
-            reversible={turnAround.enabled}
+            reversible={ride.turnAround}
             {rebuildOnRouteChange}
             onBackend={(b) => (canvasBackend = b)}
             onLoadPhase={(phase, status) => (loadReports = new Map(loadReports).set(phase, status))}
