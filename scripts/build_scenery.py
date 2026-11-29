@@ -192,6 +192,16 @@ BARK_HEX_TO_FAMILY = {
     "#4E453C": "deciduous",  # ALD_BARK (e09)
     "#2E4A38": "coniferous", # CYP (e10) — the dark column IS the trunk
     "#9A8464": "palm",       # PALM_TR (e15)
+    # #891 Wave 1 — six more deciduous and three evergreen species (D1-b).
+    "#5A4428": "deciduous",  # BEECH_BARK (e16)
+    "#523820": "deciduous",  # HC_BARK (e17)
+    "#564028": "deciduous",  # LIME_BARK (e18)
+    "#EFE8DC": "birch",      # SILB_BARK (e19)
+    "#5A3C24": "deciduous",  # FMAP_BARK (e20)
+    "#E2D6C0": "deciduous",  # SYCA_BARK (e24)
+    "#3E2C1A": "deciduous",  # LOAK_BARK (e27)
+    "#5A3E22": "coniferous", # STPINE_BARK (e28)
+    "#7A6A56": "deciduous",  # OLIVE_BARK (e29)
 }
 
 # Kit-tree ids that carry a bark family; mirrors KIT_TREE_BARK in
@@ -213,6 +223,15 @@ KIT_TREE_BARK = {
     "e13-mown-bank-grass": None,
     "e14-autumn-leaf-litter": None,
     "e15-palm": "palm",
+    "e16-european-beech": "deciduous",
+    "e17-horse-chestnut": "deciduous",
+    "e18-lime-linden": "deciduous",
+    "e19-silver-birch": "birch",
+    "e20-field-maple": "deciduous",
+    "e24-american-sycamore": "deciduous",
+    "e27-live-oak": "deciduous",
+    "e28-mediterranean-stone-pine": "coniferous",
+    "e29-olive": "deciduous",
 }
 
 
@@ -1026,6 +1045,16 @@ ALD_BARK="#4E453C"; ALD_FOL="#41663A"
 CYP="#2E4A38"
 POLL_TR="#6E5F4A"; POLL_WH="#8A9A56"
 LEAF1="#B8722E"; LEAF2="#8B4A20"
+# #891 Wave 1 — six more deciduous and three evergreen species (D1-b, 24 total).
+BEECH_BARK="#5A4428"; BEECH_FOL="#5C863A"
+HC_BARK="#523820"; HC_FOL="#5E883C"
+LIME_BARK="#564028"; LIME_FOL="#6A8E40"
+SILB_BARK="#EFE8DC"; SILB_FOL="#A4C45A"
+FMAP_BARK="#5A3C24"; FMAP_FOL="#6A903E"
+SYCA_BARK="#E2D6C0"; SYCA_FOL="#6A9040"
+LOAK_BARK="#3E2C1A"; LOAK_FOL="#4E7A32"
+STPINE_BARK="#5A3E22"; STPINE_FOL="#4A6E2E"
+OLIVE_BARK="#7A6A56"; OLIVE_FOL="#9AAA80"
 
 # D-US
 CLAP_US="#E4E0D4"; ROOF_US="#4A4038"; TRIM_US="#F5F3ED"; CHIM="#8C4A38"
@@ -2327,6 +2356,84 @@ MODELS.update({
     "g09-power-station-stack": g09, "g10-observation-tower": g10,
     "g11-water-tower-masonry": g11, "g12-islet-sandy-scrub": g12,
     "e15-palm": e15,
+})
+
+
+# #891 Wave 1 — six more deciduous and three evergreen species (D1-b).
+# Same (trunk + ellipsoid crown) recipe the e01..e10 builders use.
+def e16():  # European beech 22m — rounded dense
+    p=[_trunk(10000,520,340,BEECH_BARK)]
+    p.append((ellipsoid(6200,6200,5000,(0,0,15500)), BEECH_FOL))
+    p.append((ellipsoid(4000,4000,3200,(2600,1500,13000)), BEECH_FOL))
+    p.append((ellipsoid(4000,4000,3200,(-2500,-1300,13200)), BEECH_FOL))
+    return "e","H 22000mm (European beech)",p
+
+def e17():  # horse chestnut 20m — domed crown
+    p=[_trunk(9000,560,400,HC_BARK)]
+    p.append((ellipsoid(6800,6800,4800,(0,0,13500)), HC_FOL))
+    p.append((ellipsoid(4200,4200,3000,(3000,1800,11500)), HC_FOL))
+    return "e","H 20000mm (horse chestnut)",p
+
+def e18():  # lime / linden 22m — heart crown
+    p=[_trunk(10000,480,320,LIME_BARK)]
+    p.append((ellipsoid(5800,5800,5200,(0,0,15500)), LIME_FOL))
+    p.append((ellipsoid(3400,3400,2600,(2600,1500,12500)), LIME_FOL))
+    p.append((ellipsoid(3400,3400,2600,(-2500,-1500,12800)), LIME_FOL))
+    return "e","H 22000mm (lime / linden)",p
+
+def e19():  # silver birch 18m — airy pendulous clump of 2
+    p=[]
+    for cx,cy,r in [(0,0,260),(-800,500,200)]:
+        p.append(_trunk(17000,r,140,SILB_BARK,cx,cy))
+        p.append((ellipsoid(2600,2600,3400,(cx,cy,14000)), SILB_FOL))
+    return "e","H 18000mm (silver birch)",p
+
+def e20():  # field maple 14m — compact rounded
+    p=[_trunk(7000,360,240,FMAP_BARK)]
+    p.append((ellipsoid(3800,3800,3400,(0,0,10500)), FMAP_FOL))
+    return "e","H 14000mm (field maple)",p
+
+def e24():  # American sycamore 24m — broad spreading, peeling bark
+    p=[_trunk(11000,620,420,SYCA_BARK)]
+    p.append((ellipsoid(7200,7200,5200,(0,0,16500)), SYCA_FOL))
+    p.append((ellipsoid(4600,4600,3400,(3500,2000,13500)), SYCA_FOL))
+    p.append((ellipsoid(4600,4600,3400,(-3400,-2200,14000)), SYCA_FOL))
+    return "e","H 24000mm (American sycamore)",p
+
+def e27():  # live oak 14m — broad low spread (evergreen)
+    p=[_trunk(5000,900,620,LOAK_BARK)]
+    p.append((ellipsoid(7800,7800,3600,(0,0,8500)), LOAK_FOL))
+    p.append((ellipsoid(5000,5000,2600,(3600,1800,7500)), LOAK_FOL))
+    p.append((ellipsoid(5000,5000,2600,(-3400,-2000,7800)), LOAK_FOL))
+    return "e","H 14000mm (live oak)",p
+
+def e28():  # Mediterranean stone pine 16m — umbrella parasol (evergreen)
+    p=[_trunk(12000,500,320,STPINE_BARK)]
+    p.append((ellipsoid(6200,6200,1800,(0,0,13800)), STPINE_FOL))
+    p.append((ellipsoid(3800,3800,1200,(1600,900,15000)), STPINE_FOL))
+    return "e","H 16000mm (Mediterranean stone pine)",p
+
+def e29():  # olive 7m — silvered rounded (evergreen)
+    p=[]; random.seed(23)
+    # Gnarled multi-stem base (3 trunks leaning out).
+    for i in range(3):
+        a=math.radians(i*120); x=250*math.cos(a); y=250*math.sin(a)
+        p.append(_trunk(3500,220,150,OLIVE_BARK,x,y))
+    p.append((ellipsoid(2800,2800,2000,(0,0,5000)), OLIVE_FOL))
+    p.append((ellipsoid(1800,1800,1400,(1200,700,4200)), OLIVE_FOL))
+    return "e","H 7000mm (olive)",p
+
+
+MODELS.update({
+    "e16-european-beech": e16,
+    "e17-horse-chestnut": e17,
+    "e18-lime-linden": e18,
+    "e19-silver-birch": e19,
+    "e20-field-maple": e20,
+    "e24-american-sycamore": e24,
+    "e27-live-oak": e27,
+    "e28-mediterranean-stone-pine": e28,
+    "e29-olive": e29,
 })
 
 # ============================================================

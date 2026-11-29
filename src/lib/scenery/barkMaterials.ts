@@ -45,6 +45,16 @@ export const KIT_TREE_BARK: Readonly<Record<string, BarkFamily | null>> = Object
   'e13-mown-bank-grass': null,
   'e14-autumn-leaf-litter': null,
   'e15-palm': 'palm',
+  // #891 Wave 1 — six more deciduous and three evergreen species (D1-b).
+  'e16-european-beech': 'deciduous',
+  'e17-horse-chestnut': 'deciduous',
+  'e18-lime-linden': 'deciduous',
+  'e19-silver-birch': 'birch',
+  'e20-field-maple': 'deciduous',
+  'e24-american-sycamore': 'deciduous',
+  'e27-live-oak': 'deciduous',
+  'e28-mediterranean-stone-pine': 'coniferous',
+  'e29-olive': 'deciduous',
 });
 
 /** Return the bark family for a kit tree id, or `null` when it has no trunk. */
