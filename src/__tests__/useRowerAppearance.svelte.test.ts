@@ -67,3 +67,29 @@ describe('RowerAppearanceStore sync (#477)', () => {
     expect(store.appearance.top).toBe('crimson');
   });
 });
+
+// #650 FR10 / AC10 — the test-only read-back of the merged preference.
+describe('__VIRTUALROW_APPEARANCE', () => {
+  type G = { __PLAYWRIGHT_TESTING?: boolean; __VIRTUALROW_APPEARANCE?: RowerAppearancePreference };
+  const g = globalThis as G;
+
+  it('is published under Playwright and follows every pick', () => {
+    g.__PLAYWRIGHT_TESTING = true;
+    try {
+      const store = new RowerAppearanceStore(stubService());
+      expect(g.__VIRTUALROW_APPEARANCE?.hull).toBe(DEFAULT_ROWER_APPEARANCE.hull);
+      store.setSlot('hull', 'club-red');
+      expect(g.__VIRTUALROW_APPEARANCE?.hull).toBe('club-red');
+      store.reset();
+      expect(g.__VIRTUALROW_APPEARANCE?.hull).toBe(DEFAULT_ROWER_APPEARANCE.hull);
+    } finally {
+      delete g.__PLAYWRIGHT_TESTING;
+      delete g.__VIRTUALROW_APPEARANCE;
+    }
+  });
+
+  it('is not published outside test mode', () => {
+    new RowerAppearanceStore(stubService()).setSlot('hull', 'club-red');
+    expect(g.__VIRTUALROW_APPEARANCE).toBeUndefined();
+  });
+});

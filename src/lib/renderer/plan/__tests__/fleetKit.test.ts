@@ -9,6 +9,7 @@ import {
 } from '../fleetKit';
 import { hexToRgba } from '../crewPalette';
 import { TOP_PALETTE } from '../../../../components/rower3d/rowerAppearance';
+import { DEFAULT_SCULL_APPEARANCE } from '../../../services/rowerAppearanceService';
 
 const seeds = Array.from({ length: 64 }, (_, i) => ((i + 1) * 2654435761) >>> 0);
 
@@ -64,6 +65,10 @@ describe('fleetKitPreference (#713 D5a)', () => {
         expect(fleetKitPreference(seed, playerTop).top).not.toBe(option.id);
       }
     }
+  });
+
+  it('keeps the authored riggers and oars whatever the player paints (#650)', () => {
+    for (const seed of seeds.slice(0, 8)) expect(fleetKitPreference(seed)).toMatchObject(DEFAULT_SCULL_APPEARANCE);
   });
 
   it('turns into the engine palette the picker would give', () => {

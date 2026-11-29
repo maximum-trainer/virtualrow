@@ -13,12 +13,15 @@ import { createProfileApiClient, type ProfileApiClient } from './profileApiClien
 import {
   createLocalStorageRowerAppearanceService,
   ROWER_APPEARANCE_STORAGE_KEY,
+  ROWER_APPEARANCE_V1_STORAGE_KEY,
   sanitizeAppearance,
   type RowerAppearancePreference,
   type RowerAppearanceService,
 } from './rowerAppearanceService';
 
 export const ROWER_APPEARANCE_UPDATED_AT_KEY = `${ROWER_APPEARANCE_STORAGE_KEY}:updatedAt`;
+/** The v1 stamp, read once when a v1 choice has not been lifted onto v2 yet (#650). */
+export const ROWER_APPEARANCE_V1_UPDATED_AT_KEY = `${ROWER_APPEARANCE_V1_STORAGE_KEY}:updatedAt`;
 
 export interface SyncedAppearanceOptions {
   local: RowerAppearanceService;
@@ -34,9 +37,12 @@ export function createSyncedRowerAppearanceService(options: SyncedAppearanceOpti
 
   /** Local write time; 0 for a choice saved before sync existed; null when none. */
   const localUpdatedAt = (): number | null => {
-    const stamped = Number(storage?.getItem(ROWER_APPEARANCE_UPDATED_AT_KEY));
+    // #650 D7-a — a v1 stamp carries over to the v2 key with its choice.
+    const stamped = Number(
+      storage?.getItem(ROWER_APPEARANCE_UPDATED_AT_KEY) ?? storage?.getItem(ROWER_APPEARANCE_V1_UPDATED_AT_KEY),
+    );
     if (Number.isFinite(stamped) && stamped > 0) return stamped;
-    return storage?.getItem(ROWER_APPEARANCE_STORAGE_KEY) ? 0 : null;
+    return storage?.getItem(ROWER_APPEARANCE_STORAGE_KEY) || storage?.getItem(ROWER_APPEARANCE_V1_STORAGE_KEY) ? 0 : null;
   };
   const stamp = (at: number) => {
     try {

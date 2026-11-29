@@ -24,6 +24,9 @@
 
 import {
   resolveAppearanceColors,
+  resolveBoatColors,
+  classifyBoatSlot,
+  type BoatSlot,
   type AppearanceSlot,
   type HairstyleId,
   type HatId,
@@ -44,7 +47,16 @@ export interface CrewPalette {
   readonly hairstyle?: HairstyleId;
   /** Which `Hat_<Style>` sibling is drawn; `'none'` or absent draws none (#672). */
   readonly hatStyle?: HatId;
+  /** #650 FR5 — the scull's colours; a slot left out keeps the authored colour. */
+  readonly hull?: readonly [number, number, number, number];
+  readonly hullUnderside?: readonly [number, number, number, number];
+  readonly riggers?: readonly [number, number, number, number];
+  readonly oarShaft?: readonly [number, number, number, number];
+  readonly oarBlade?: readonly [number, number, number, number];
 }
+
+/** A primitive the palette recolours: a crew slot (#578) or a boat slot (#650). */
+export type PaintSlot = CrewSlot | BoatSlot;
 
 /**
  * The pre-#578 baked look — matches `scripts/build_crew.py`'s palette
@@ -86,6 +98,28 @@ export const classifyCrewSlot = (nodeName: string): CrewSlot | undefined => {
   return undefined;
 };
 
+/** #650 FR5 — the crew or boat slot a scull GLB node paints into. */
+export const classifyPaintSlot = (nodeName: string): PaintSlot | undefined =>
+  classifyCrewSlot(nodeName) ?? classifyBoatSlot(nodeName);
+
+/** sRGB-encoded channel (0..1) to linear, the space the scull GLB's colours are in. */
+export const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+
+/**
+ * A boat colour for the engine: the palette's hex decoded to linear, so the
+ * authored default lands on the GLB's own value (#650 FR8).
+ */
+export const boatHexToRgba = (hex: string): [number, number, number, number] => {
+  const [r, g, b] = hexToRgba(hex);
+  return [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b), 1];
+};
+
+/** The colour `palette` paints `slot`, or undefined to keep the authored colour. */
+export const paintFor = (
+  palette: CrewPalette,
+  slot: PaintSlot,
+): readonly [number, number, number, number] | undefined => palette[slot];
+
 /** Clamp a float to `[0, 1]`. */
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -126,10 +160,11 @@ export const hexToRgba = (hex: string): [number, number, number, number] => {
  */
 export const tintPrimitiveColors = (
   authoredColors: Float32Array,
-  slot: CrewSlot,
+  slot: PaintSlot,
   palette: CrewPalette,
 ): Float32Array => {
-  const tint = palette[slot];
+  const tint = paintFor(palette, slot);
+  if (!tint) return authoredColors;
   const out = new Float32Array(authoredColors.length);
   for (let i = 0; i < authoredColors.length; i += 4) {
     out[i] = tint[0];
@@ -159,7 +194,13 @@ export const paletteFromPreference = (
   preference: RowerAppearancePreference,
 ): CrewPalette => {
   const colors = resolveAppearanceColors(preference);
+  const boat = resolveBoatColors(preference);
   return {
+    hull: boatHexToRgba(boat.hull),
+    hullUnderside: boatHexToRgba(boat.hullUnderside),
+    riggers: boatHexToRgba(boat.riggers),
+    oarShaft: boatHexToRgba(boat.oarShaft),
+    oarBlade: boatHexToRgba(boat.oarBlade),
     top: hexToRgba(colors.top),
     shorts: hexToRgba(colors.shorts),
     shoes: hexToRgba(colors.shoes),

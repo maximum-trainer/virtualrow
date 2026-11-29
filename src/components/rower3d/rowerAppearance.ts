@@ -100,6 +100,103 @@ export const HAT_PALETTE: readonly PaletteOption[] = [
   { id: 'match-top', label: 'Match top', hex: '#1E3A5F' },
 ];
 
+// ============================================================================
+// BOAT PALETTE (#650 FR1 / FR7 / D9-a)
+//
+// Five slots on the scull, eight club-livery options each. The first entry of
+// every slot is the colour `scripts/build_crew.py` authors (DECK, UNDER, RAIL,
+// OAR_SHAFT, OAR_BLADE), so a never-touched picker draws the shipped look
+// (FR8). The engine decodes these hex values from sRGB to linear, the space
+// the GLB's own colours are in.
+// ============================================================================
+
+/** The scull's recolourable parts. */
+export type BoatSlot = 'hull' | 'hullUnderside' | 'riggers' | 'oarShaft' | 'oarBlade';
+export const BOAT_SLOTS: readonly BoatSlot[] = ['hull', 'hullUnderside', 'riggers', 'oarShaft', 'oarBlade'];
+
+/** Where in the scull GLB each boat slot lives (the shaft and blade are separate nodes). */
+export const BOAT_SLOT_NODE_PATTERNS: Record<BoatSlot, RegExp> = {
+  hull: /^Hull(_part)?$/,
+  hullUnderside: /^Hull_Underside(_part)?$/,
+  riggers: /^(Left|Right)Rig_Stay\d+(_part)?$/,
+  oarShaft: /^(Left|Right)Oar_Shaft(_part)?$/,
+  oarBlade: /^(Left|Right)Oar_Blade(_part)?$/,
+};
+
+export const HULL_PALETTE: readonly PaletteOption[] = [
+  { id: 'ivory', label: 'Ivory', hex: '#E8E4D8' },
+  { id: 'white', label: 'White', hex: '#F2F2F0' },
+  { id: 'club-red', label: 'Club red', hex: '#B5212F' },
+  { id: 'oxford-blue', label: 'Oxford blue', hex: '#1C2A4A' },
+  { id: 'cambridge-blue', label: 'Cambridge blue', hex: '#8FC1B5' },
+  { id: 'racing-green', label: 'Racing green', hex: '#1F4D35' },
+  { id: 'sunburst', label: 'Sunburst', hex: '#F0B429' },
+  { id: 'carbon', label: 'Carbon', hex: '#2B2D30' },
+];
+
+export const HULL_UNDERSIDE_PALETTE: readonly PaletteOption[] = [
+  { id: 'carbon', label: 'Carbon', hex: '#1E2A33' },
+  { id: 'white', label: 'White', hex: '#F2F2F0' },
+  { id: 'club-red', label: 'Club red', hex: '#B5212F' },
+  { id: 'oxford-blue', label: 'Oxford blue', hex: '#1C2A4A' },
+  { id: 'cambridge-blue', label: 'Cambridge blue', hex: '#8FC1B5' },
+  { id: 'racing-green', label: 'Racing green', hex: '#1F4D35' },
+  { id: 'sunburst', label: 'Sunburst', hex: '#F0B429' },
+  { id: 'black', label: 'Black', hex: '#141414' },
+];
+
+export const RIGGER_PALETTE: readonly PaletteOption[] = [
+  { id: 'chrome', label: 'Chrome', hex: '#C8CCD0' },
+  { id: 'carbon', label: 'Carbon', hex: '#2B2D30' },
+  { id: 'white', label: 'White', hex: '#F2F2F0' },
+  { id: 'gold', label: 'Gold', hex: '#C9A13B' },
+  { id: 'club-red', label: 'Club red', hex: '#B5212F' },
+  { id: 'oxford-blue', label: 'Oxford blue', hex: '#1C2A4A' },
+  { id: 'racing-green', label: 'Racing green', hex: '#1F4D35' },
+  { id: 'bronze', label: 'Bronze', hex: '#8C5A2B' },
+];
+
+export const OAR_SHAFT_PALETTE: readonly PaletteOption[] = [
+  { id: 'white', label: 'White', hex: '#F2F2F0' },
+  { id: 'carbon', label: 'Carbon', hex: '#2B2D30' },
+  { id: 'chrome', label: 'Chrome', hex: '#C8CCD0' },
+  { id: 'club-red', label: 'Club red', hex: '#B5212F' },
+  { id: 'oxford-blue', label: 'Oxford blue', hex: '#1C2A4A' },
+  { id: 'cambridge-blue', label: 'Cambridge blue', hex: '#8FC1B5' },
+  { id: 'racing-green', label: 'Racing green', hex: '#1F4D35' },
+  { id: 'sunburst', label: 'Sunburst', hex: '#F0B429' },
+];
+
+export const OAR_BLADE_PALETTE: readonly PaletteOption[] = [
+  { id: 'club-red', label: 'Club red', hex: '#C8102E' },
+  { id: 'white', label: 'White', hex: '#F2F2F0' },
+  { id: 'oxford-blue', label: 'Oxford blue', hex: '#1C2A4A' },
+  { id: 'cambridge-blue', label: 'Cambridge blue', hex: '#8FC1B5' },
+  { id: 'racing-green', label: 'Racing green', hex: '#1F4D35' },
+  { id: 'sunburst', label: 'Sunburst', hex: '#F0B429' },
+  { id: 'black', label: 'Black', hex: '#141414' },
+  { id: 'purple', label: 'Purple', hex: '#5B2C83' },
+];
+
+export const BOAT_SLOT_PALETTE: Record<BoatSlot, readonly PaletteOption[]> = {
+  hull: HULL_PALETTE,
+  hullUnderside: HULL_UNDERSIDE_PALETTE,
+  riggers: RIGGER_PALETTE,
+  oarShaft: OAR_SHAFT_PALETTE,
+  oarBlade: OAR_BLADE_PALETTE,
+};
+
+/** The boat slot a scull GLB node paints into, or undefined (gates, seat, crew). */
+export const classifyBoatSlot = (nodeName: string): BoatSlot | undefined =>
+  BOAT_SLOTS.find((slot) => BOAT_SLOT_NODE_PATTERNS[slot].test(nodeName));
+
+/** Hex colour of each boat slot for a stored choice; an unknown id is the slot's first (authored) entry. */
+export const resolveBoatColors = (preference: Record<BoatSlot, string>): Record<BoatSlot, string> => {
+  const out = {} as Record<BoatSlot, string>;
+  for (const slot of BOAT_SLOTS) out[slot] = hexById(BOAT_SLOT_PALETTE[slot], preference[slot]);
+  return out;
+};
+
 export interface HairstyleOption {
   readonly id: HairstyleId;
   readonly label: string;

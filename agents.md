@@ -80,6 +80,12 @@ Concretely:
 
 If a PR introduces runtime-synthesised triangles for anything that is not on the exceptions list above, the review will ask for a committed model instead. Mirror this rule where it already appears in `CLAUDE.md` ("ENGINE SCENE-OBJECT RULE") so both documents stay in step.
 
+#### Rower and boat appearance (#474, #578, #650)
+
+The Profile page's picker (`src/lib/ui/RowerAppearancePicker.svelte`) has two groups. **Rower**: top, shorts, shoes, hair, hairstyle, hat, hat colour. **Boat**: `hull` (deck), `hullUnderside`, `riggers` (the rigger stays, not the gates), `oarShaft` and `oarBlade`. Each colour slot is a curated palette in `src/components/rower3d/rowerAppearance.ts`, not a free hex picker. The first option of every boat palette is the colour `scripts/build_crew.py` authors, so an untouched picker draws the shipped scull.
+
+The engine recolours authored GLB primitives only (`plan/crewPalette.ts`: `classifyPaintSlot`, `tintPrimitiveColors`); boat colours are decoded from sRGB to linear to match the GLB. A boat option that would need new geometry (a stripe, a two-tone hull) goes into `scripts/build_crew.py` first. The fleet keeps the authored riggers and oars and its own hull colours. The preference is stored under `virtualrow:appearance:v2` (a v1 choice is lifted on first read) and syncs across devices through the Worker for signed-in athletes ([docs/d1.md](docs/d1.md)).
+
 #### Direction convention (#748)
 
 `characterPlacement.ts` carries a signed `direction: +1 | −1` on each `PlacementState`. `+1` is the route's own forward direction (progress 0 → 1); `−1` is a reverse leg after the boat has swung through a turning basin at either terminus. Yaw, lateral offset side (where the ghost sits), and the curvature-driven roll all flip under `direction = −1`. The flag is driven by `basinTraversalAt(distance, routeLength, basinRadius)` — a pure state machine over the four phases: forward route → finish basin half-arc → reverse route → start basin half-arc → repeat — and reads only when `placeBoat`'s `reversible` option is on. `holdBoat`, `finished` and `loop` still override it. Fleet members stay forward-only.

@@ -14,6 +14,15 @@ import {
   type RowerAppearanceService,
 } from '../services/rowerAppearanceService';
 
+/**
+ * #650 FR10 / AC10 — under Playwright, `__VIRTUALROW_APPEARANCE` reads back
+ * the merged preference the picker last applied.
+ */
+const publishForTests = (appearance: RowerAppearancePreference): void => {
+  const w = globalThis as { __PLAYWRIGHT_TESTING?: boolean; __VIRTUALROW_APPEARANCE?: RowerAppearancePreference };
+  if (w.__PLAYWRIGHT_TESTING) w.__VIRTUALROW_APPEARANCE = { ...appearance };
+};
+
 export class RowerAppearanceStore {
   readonly #service: RowerAppearanceService;
 
@@ -22,6 +31,7 @@ export class RowerAppearanceStore {
   constructor(service: RowerAppearanceService = createDefaultRowerAppearanceService()) {
     this.#service = service;
     this.appearance = service.read();
+    publishForTests(this.appearance);
     void this.sync();
   }
 
@@ -31,7 +41,10 @@ export class RowerAppearanceStore {
    */
   async sync(): Promise<void> {
     const next = await this.#service.sync?.();
-    if (next) this.appearance = next;
+    if (next) {
+      this.appearance = next;
+      publishForTests(next);
+    }
   }
 
   setSlot<K extends keyof RowerAppearancePreference>(
@@ -41,10 +54,12 @@ export class RowerAppearanceStore {
     const next = { ...this.appearance, [slot]: value };
     this.#service.write(next);
     this.appearance = next;
+    publishForTests(next);
   }
 
   reset(): void {
     this.#service.write(DEFAULT_ROWER_APPEARANCE);
     this.appearance = { ...DEFAULT_ROWER_APPEARANCE };
+    publishForTests(this.appearance);
   }
 }

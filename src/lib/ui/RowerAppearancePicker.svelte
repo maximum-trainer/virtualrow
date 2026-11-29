@@ -15,6 +15,7 @@
     HAT_PALETTE,
     HAIRSTYLE_OPTIONS,
     HAT_OPTIONS,
+    BOAT_SLOT_PALETTE,
     type PaletteOption,
     type HairstyleId,
     type HatId,
@@ -117,5 +118,22 @@
         (id) => onChange('hatColor', id),
       )}
     {/if}
+  </div>
+</details>
+
+<!-- #650 FR2 — the scull's colours, beside the rower's (D4-a). -->
+<details class="rower-appearance" data-testid="boat-appearance">
+  <summary class="rower-appearance-summary">Boat appearance</summary>
+  <div class="rower-appearance-rows">
+    {@render swatchRow('Hull', BOAT_SLOT_PALETTE.hull, appearance.hull, (id) => onChange('hull', id))}
+    {@render swatchRow(
+      'Hull underside',
+      BOAT_SLOT_PALETTE.hullUnderside,
+      appearance.hullUnderside,
+      (id) => onChange('hullUnderside', id),
+    )}
+    {@render swatchRow('Riggers', BOAT_SLOT_PALETTE.riggers, appearance.riggers, (id) => onChange('riggers', id))}
+    {@render swatchRow('Oar shafts', BOAT_SLOT_PALETTE.oarShaft, appearance.oarShaft, (id) => onChange('oarShaft', id))}
+    {@render swatchRow('Oar blades', BOAT_SLOT_PALETTE.oarBlade, appearance.oarBlade, (id) => onChange('oarBlade', id))}
   </div>
 </details>
