@@ -167,6 +167,291 @@ def export_all(parts, name, tier):
     print(f"  STEP: {step}")
 
 
+# ----- #916 FR1: tier-e trees get UVs on their trunks + a bark texture -----
+# CadQuery's Assembly.export() writes flat-colour primitives without UVs, so
+# a separate GLB writer here re-tessellates each part, computes cylindrical
+# UVs for the bark parts, and emits a glTF 2.0 container that references the
+# bark KTX2 set via KHR_texture_basisu.  Mirrors the family contract in
+# src/lib/scenery/barkMaterials.ts.
+
+import json as _json  # noqa: E402
+import struct as _struct  # noqa: E402
+
+# Mapping of the per-species trunk hex (as used by the tier-E recipes above)
+# to its bark family (see src/lib/scenery/barkMaterials.ts). Trunks of trees
+# whose colour isn't listed here fall through to the flat-colour path.
+BARK_HEX_TO_FAMILY = {
+    "#9A8E70": "deciduous",  # BARK_PLANE (e01)
+    "#6E5F4A": "deciduous",  # WIL_BARK (e02) / POLL_TR (e12)
+    "#8A8578": "deciduous",  # POP_BARK (e03)
+    "#5A4A3A": "deciduous",  # OAK_BARK (e04)
+    "#6E6258": "deciduous",  # MAP_BARK (e05)
+    "#EDEAE0": "birch",      # BIR_BARK (e06)
+    "#4A423A": "coniferous", # EWP_BARK (e07)
+    "#B06A3E": "coniferous", # SCP_BARK (e08)
+    "#4E453C": "deciduous",  # ALD_BARK (e09)
+    "#2E4A38": "coniferous", # CYP (e10) — the dark column IS the trunk
+    "#9A8464": "palm",       # PALM_TR (e15)
+}
+
+# Kit-tree ids that carry a bark family; mirrors KIT_TREE_BARK in
+# src/lib/scenery/barkMaterials.ts. None → the tree has no trunk at all
+# (reeds / mown grass tile / leaf-litter scatter), so no texture is written.
+KIT_TREE_BARK = {
+    "e01-london-plane": "deciduous",
+    "e02-weeping-willow": "deciduous",
+    "e03-lombardy-poplar": "deciduous",
+    "e04-english-oak": "deciduous",
+    "e05-red-maple": "deciduous",
+    "e06-white-birch": "birch",
+    "e07-eastern-white-pine": "coniferous",
+    "e08-scots-pine": "coniferous",
+    "e09-alder-scrub": "deciduous",
+    "e10-italian-cypress": "coniferous",
+    "e11-reed-bed-clump": None,
+    "e12-pollarded-willow": "deciduous",
+    "e13-mown-bank-grass": None,
+    "e14-autumn-leaf-litter": None,
+    "e15-palm": "palm",
+}
+
+
+def _cylindrical_uvs(verts):
+    """Cylindrical projection around the part's own z-axis (CadQuery up-axis).
+
+    Returns float32 (N, 2). u wraps once around the trunk from atan2(y, x);
+    v repeats once every 2 m of height, which gives the bark a dense look
+    on tall trunks without needing many vertices.  The verts come straight
+    from STL tessellation in CadQuery's frame (mm, +Z up) — this function
+    runs BEFORE the Y/Z axis swap, so x/y are the ground plane and z is
+    the trunk axis as the part was authored.
+    """
+    cx = (verts[:, 0].min() + verts[:, 0].max()) * 0.5
+    cy = (verts[:, 1].min() + verts[:, 1].max()) * 0.5
+    zmin = verts[:, 2].min()
+    dx = verts[:, 0] - cx
+    dy = verts[:, 1] - cy
+    u = np.arctan2(dy, dx) / (2.0 * np.pi) + 0.5
+    v = (verts[:, 2] - zmin) / 2000.0  # 2 m per tile
+    return np.stack([u, v], axis=1).astype(np.float32)
+
+
+def _to_gltf_axes(verts):
+    """CadQuery is +Z up; glTF is +Y up.  Map (x, y, z) → (x, z, -y) so the
+    tree stands upright in the engine.  This is a 90° rotation about +X and
+    preserves triangle winding, so indices do not need to change.
+    """
+    out = np.empty_like(verts)
+    out[:, 0] = verts[:, 0]
+    out[:, 1] = verts[:, 2]
+    out[:, 2] = -verts[:, 1]
+    return out
+
+
+def _glb_pack_accessor(blob, arr, kind, comp_type, target):
+    """Append `arr` (numpy array) to `blob` padded to 4 bytes; return
+    (bufferView dict, accessor dict).
+
+    kind: VEC3 / VEC2 / SCALAR. comp_type: 5126 (float32) / 5125 (uint32).
+    target: 34962 (array buffer) / 34963 (element array buffer).
+    """
+    # 4-byte align the buffer view's start.
+    while len(blob) % 4 != 0:
+        blob.append(0)
+    offset = len(blob)
+    raw = arr.tobytes()
+    blob.extend(raw)
+    bv = {"buffer": 0, "byteOffset": offset, "byteLength": len(raw), "target": target}
+    if kind in ("VEC3", "VEC2"):
+        accessor = {
+            "bufferView": -1,  # patched in caller
+            "componentType": comp_type,
+            "count": arr.shape[0],
+            "type": kind,
+        }
+    else:
+        accessor = {
+            "bufferView": -1,
+            "componentType": comp_type,
+            "count": arr.size,
+            "type": kind,
+        }
+    # Positions need min/max.
+    if kind == "VEC3":
+        accessor["min"] = [float(arr[:, 0].min()), float(arr[:, 1].min()), float(arr[:, 2].min())]
+        accessor["max"] = [float(arr[:, 0].max()), float(arr[:, 1].max()), float(arr[:, 2].max())]
+    return bv, accessor
+
+
+def export_textured_tree(parts, name, tier, bark_family):
+    """Write a glTF 2.0 GLB for a tier-E tree with:
+      - one textured primitive per bark part (or merged across parts) carrying
+        cylindrical TEXCOORD_0 and a baseColorTexture → bark KTX2 via
+        KHR_texture_basisu,
+      - one flat primitive per non-bark part (positions + normals only).
+    Also writes the matching STEP file via CadQuery for CAD provenance.
+    """
+    tier_dir = OUTPUT_DIR / f"tier-{tier}"
+    tier_dir.mkdir(parents=True, exist_ok=True)
+    cad_dir = CAD_OUTPUT_DIR / f"tier-{tier}"
+    cad_dir.mkdir(parents=True, exist_ok=True)
+    # STEP provenance via CadQuery (same as export_all).
+    a = build_assembly(parts)
+    step = cad_dir / f"{name}.step"
+    a.export(str(step))
+
+    import trimesh
+    blob = bytearray()
+    buffer_views = []
+    accessors = []
+    materials = []
+    primitives = []
+
+    # One material per unique part colour, including the (sole) textured one.
+    # Textured material has baseColorTexture → image 0.
+    material_cache: dict[tuple[tuple[float, float, float], bool], int] = {}
+
+    def material_for(color_hex, textured):
+        r, g, b = hx(color_hex)
+        key = ((r, g, b), textured)
+        if key in material_cache:
+            return material_cache[key]
+        mat = {
+            "pbrMetallicRoughness": {
+                "baseColorFactor": [r, g, b, 1.0],
+                "metallicFactor": 0.0,
+                "roughnessFactor": 1.0,
+            },
+            "name": f"{'bark' if textured else 'flat'}:{color_hex}",
+        }
+        if textured:
+            # Texture index 0 holds the bark image for this tree.
+            mat["pbrMetallicRoughness"]["baseColorTexture"] = {"index": 0}
+        idx = len(materials)
+        materials.append(mat)
+        material_cache[key] = idx
+        return idx
+
+    def add_primitive(positions, normals, indices, uvs, color_hex, textured):
+        pos_bv, pos_acc = _glb_pack_accessor(blob, positions, "VEC3", 5126, 34962)
+        nrm_bv, nrm_acc = _glb_pack_accessor(blob, normals, "VEC3", 5126, 34962)
+        idx_bv, idx_acc = _glb_pack_accessor(blob, indices, "SCALAR", 5125, 34963)
+        pos_acc["bufferView"] = len(buffer_views); buffer_views.append(pos_bv)
+        nrm_acc["bufferView"] = len(buffer_views); buffer_views.append(nrm_bv)
+        idx_acc["bufferView"] = len(buffer_views); buffer_views.append(idx_bv)
+        attrs = {"POSITION": len(accessors)}
+        accessors.append(pos_acc)
+        attrs["NORMAL"] = len(accessors)
+        accessors.append(nrm_acc)
+        indices_acc_idx = len(accessors)
+        accessors.append(idx_acc)
+        if uvs is not None:
+            uv_bv, uv_acc = _glb_pack_accessor(blob, uvs, "VEC2", 5126, 34962)
+            uv_acc["bufferView"] = len(buffer_views); buffer_views.append(uv_bv)
+            attrs["TEXCOORD_0"] = len(accessors)
+            accessors.append(uv_acc)
+        primitives.append({
+            "attributes": attrs,
+            "indices": indices_acc_idx,
+            "material": material_for(color_hex, textured),
+            "mode": 4,
+        })
+
+    # Merge all bark parts of this tree into one textured primitive, so the
+    # engine's mergeSceneryPrimitives path finds a single textured source.
+    bark_parts = []
+    flat_parts = []
+    for obj, color_hex in parts:
+        verts, faces = tessellate_part(obj)
+        if len(verts) == 0 or len(faces) == 0:
+            continue
+        # Smooth per-vertex normals from the face normals (no scipy needed).
+        m = trimesh.Trimesh(vertices=verts, faces=faces, process=False)
+        normals = np.asarray(m.vertex_normals, dtype=np.float32)
+        positions = verts.astype(np.float32)
+        indices = faces.astype(np.uint32).reshape(-1)
+        is_bark = BARK_HEX_TO_FAMILY.get(color_hex.upper()) == bark_family
+        if is_bark:
+            bark_parts.append((positions, normals, indices, color_hex))
+        else:
+            flat_parts.append((positions, normals, indices, color_hex))
+
+    if bark_parts:
+        # Concatenate into one primitive; compute cylindrical UVs per-part
+        # (each trunk has its own axis center) before concat.  UVs run in
+        # the CadQuery frame (z = trunk axis), so compute them before the
+        # final axis swap.
+        all_pos = []; all_nrm = []; all_idx = []; all_uv = []
+        base = 0
+        trunk_color = bark_parts[0][3]
+        for positions, normals, indices, _color in bark_parts:
+            uvs = _cylindrical_uvs(positions)
+            all_pos.append(positions)
+            all_nrm.append(normals)
+            all_uv.append(uvs)
+            all_idx.append(indices + base)
+            base += positions.shape[0]
+        merged_pos = np.concatenate(all_pos, axis=0)
+        merged_nrm = np.concatenate(all_nrm, axis=0)
+        add_primitive(
+            _to_gltf_axes(merged_pos).astype(np.float32),
+            _to_gltf_axes(merged_nrm).astype(np.float32),
+            np.concatenate(all_idx, axis=0),
+            np.concatenate(all_uv, axis=0),
+            trunk_color,
+            textured=True,
+        )
+
+    for positions, normals, indices, color_hex in flat_parts:
+        add_primitive(
+            _to_gltf_axes(positions).astype(np.float32),
+            _to_gltf_axes(normals).astype(np.float32),
+            indices,
+            None,
+            color_hex,
+            textured=False,
+        )
+
+    # Build the glTF JSON. One scene, one node, one mesh with all primitives.
+    gltf = {
+        "asset": {"version": "2.0", "generator": "virtualrow build_scenery.py (#916 FR1)"},
+        "extensionsUsed": ["KHR_texture_basisu"],
+        "extensionsRequired": ["KHR_texture_basisu"],
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": primitives}],
+        "accessors": accessors,
+        "bufferViews": buffer_views,
+        "buffers": [{"byteLength": 0}],
+        "materials": materials,
+        "images": [{"uri": f"../../flora/bark/{bark_family}.ktx2", "mimeType": "image/ktx2"}],
+        "textures": [{"extensions": {"KHR_texture_basisu": {"source": 0}}}],
+        "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}],
+    }
+    gltf["textures"][0]["sampler"] = 0
+
+    # Pad the bin blob to 4 bytes.
+    while len(blob) % 4 != 0:
+        blob.append(0)
+    gltf["buffers"][0]["byteLength"] = len(blob)
+
+    j = _json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    pad_j = (4 - (len(j) % 4)) % 4
+    j = j + b" " * pad_j
+    total_len = 12 + 8 + len(j) + 8 + len(blob)
+
+    glb = tier_dir / f"{name}.glb"
+    with open(glb, "wb") as f:
+        f.write(_struct.pack("<III", 0x46546C67, 2, total_len))
+        f.write(_struct.pack("<II", len(j), 0x4E4F534A))  # 'JSON'
+        f.write(j)
+        f.write(_struct.pack("<II", len(blob), 0x004E4942))  # 'BIN\0'
+        f.write(bytes(blob))
+    print(f"  GLB:  {glb}  (textured, bark={bark_family}, prims={len(primitives)})")
+    print(f"  STEP: {step}")
+
+
 def build(name, tier, dims_label, parts):
     print(f"\n{'='*64}\n{name}\n{'='*64}")
     try:
@@ -175,7 +460,15 @@ def build(name, tier, dims_label, parts):
         bb = comp.BoundingBox()
         print(f"  BBox: {bb.xlen:.0f} x {bb.ylen:.0f} x {bb.zlen:.0f} mm")
         render_png(parts, name, dims_label)
-        export_all(parts, name, tier)
+        # Tier-E trees with a bark family get UVs + a KTX2 reference (#916 FR1).
+        bark_family = KIT_TREE_BARK.get(name) if tier == "e" else None
+        has_bark_part = bark_family is not None and any(
+            BARK_HEX_TO_FAMILY.get(c.upper()) == bark_family for _, c in parts
+        )
+        if has_bark_part:
+            export_textured_tree(parts, name, tier, bark_family)
+        else:
+            export_all(parts, name, tier)
         return True
     except Exception as e:
         print(f"  FAILED: {e}")
