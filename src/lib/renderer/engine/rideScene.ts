@@ -2300,7 +2300,11 @@ export const createRideScene = async (
     boatPass.boatVisible.value = !scullLoaded;
     // #728 FR1: with the scull GLB loaded the ghost is drawn from it; the
     // simplified mesh stays the fallback, as it is for the player.
-    boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostHidden;
+    // #748 D7-a: once the player has turned around at a basin the ghost
+    // hides — it rowed the route forwards, and running it backwards against
+    // the river reads wrong. The ghost is forgotten until a new row starts.
+    const ghostSuppressed = ghostHidden || boatPlacement.direction !== 1;
+    boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostSuppressed;
 
     if (scullLoaded) {
       const { boatTrs, scullRot, scullTrans } = frameScratch;
@@ -2328,7 +2332,7 @@ export const createRideScene = async (
       let ghostTrs: Mat4 | null = null;
       let ghostSweep = 0;
       let ghostPose = stroke;
-      if (ghostInfo && !ghostHidden) {
+      if (ghostInfo && !ghostSuppressed) {
         ghostTrs = scullBoatTrs(scullGhostTrs, ghostPlacement.world, ghostPlacement.heading);
         ghostSweep = oarSweep(crew, ghostPhase, ghostRowing ? 1 : 0);
         ghostPose = crewStrokePose(crew, ghostSweep);
@@ -2604,8 +2608,10 @@ export const createRideScene = async (
       telemetry.boat.clearRect = clearRect(width, height, viewportInsets);
     }
     // #728 FR2 — the ghost's marker past 30 m, for the host to draw.
+    // #748 D7-a — on reverse traversal the ghost is hidden, so the marker
+    // goes away with it.
     {
-      const marker: GhostMarker | null = ghostInfo
+      const marker: GhostMarker | null = ghostInfo && !ghostSuppressed
         ? ghostMarker({
             ghostWorld: [ghostPlacement.world[0], ghostPlacement.world[1], ghostPlacement.world[2]],
             gapMeters: gapMeters(boatPlacement.distanceMeters, ghostInfo.metres),
