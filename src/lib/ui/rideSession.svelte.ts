@@ -47,7 +47,9 @@ import {
   defaultRideLoop,
   finishDistanceMeters,
   finishTimeSeconds,
+  isClosedRoute,
   lapsCompleted,
+  turnsAround,
   type RideLoop,
   type RideLoopTarget,
 } from './rideLoop';
@@ -264,6 +266,18 @@ export class RideSessionStore {
   readonly effectiveLoop = $derived.by<RideLoop>(() =>
     this.loopLocked ? defaultRideLoop() : this.loop,
   );
+
+  /**
+   * #748 — the boat turns around through the finish basin and rows the route
+   * back, rather than jumping to the start, whenever the row is meant to go
+   * further than an open (point-to-point) route. A closed course keeps
+   * lapping. Read at attach as the engine's `reversible` option.
+   */
+  readonly turnAround = $derived.by(() => {
+    const route = this.#routes.selectedRoute;
+    if (!route) return false;
+    return turnsAround(this.effectiveLoop, route.distance * 1000, isClosedRoute(route));
+  });
 
   /** The ghost to race, resolved from the chosen option (App `ghostSource`). */
   readonly ghostSource = $derived.by<GhostSource | null>(() =>
@@ -536,7 +550,9 @@ export class RideSessionStore {
       intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
       elapsedSeconds: this.workoutElapsedTimeMs / 1000,
       ghost: this.ghostSource,
-      loop: this.effectiveLoop.enabled,
+      // A turn-around row is not a wrap: the engine's basin traversal moves
+      // the boat, so the seam teleport stays off (#748).
+      loop: this.effectiveLoop.enabled && !this.turnAround,
     };
   }
 
