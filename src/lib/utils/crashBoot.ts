@@ -15,7 +15,7 @@ import { describeCrashEvidence } from './crashEvidence';
 import { readTelemetry, formatTelemetry } from './sceneTelemetryLog';
 import type { CrashPayload } from '../types/crashPayload';
 import type { PerformanceMode } from '../../components/rower3d/constants';
-import { crashBannerStore, type CrashBannerStore } from '../services/crashBannerStore';
+import { crashBannerStore, type CrashBannerStore } from '../adapters/crashBannerStore';
 
 interface BootCrashOptions {
   /** The scheduler to defer the report onto. Tests pass a synchronous shim. */

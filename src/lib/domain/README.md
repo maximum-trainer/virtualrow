@@ -16,6 +16,6 @@ Everything in this directory is:
   examples.
 
 Effectful code — I/O, BLE, HTTP, FIT upload, persistence — belongs in
-`src/lib/adapters/` (renamed from `src/lib/services/` in Phase 2) and talks
+`src/lib/adapters/` (named `src/lib/services/` before #892 Phase 2) and talks
 to the domain through port types in `src/lib/ports/`. See `agents.md` §3
 and §4.

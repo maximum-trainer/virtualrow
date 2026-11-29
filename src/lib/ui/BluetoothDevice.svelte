@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import type { BluetoothDeviceState, PM5Data } from '../types/index';
-  import { bluetoothService } from '../services/bluetoothService';
+  import { bluetoothService } from '../adapters/bluetoothService';
   import './BluetoothDevice.css';
 
   let deviceState = $state<BluetoothDeviceState>({ isConnected: false });

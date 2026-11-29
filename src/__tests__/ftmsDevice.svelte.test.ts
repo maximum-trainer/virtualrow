@@ -23,7 +23,7 @@ const { fake } = vi.hoisted(() => {
   };
 });
 
-vi.mock('../lib/services/ftmsBluetoothService', () => ({ ftmsBluetoothService: fake }));
+vi.mock('../lib/adapters/ftmsBluetoothService', () => ({ ftmsBluetoothService: fake }));
 
 import FTMSDevice from '../lib/ui/FTMSDevice.svelte';
 

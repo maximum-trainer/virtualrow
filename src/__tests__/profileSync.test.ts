@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ProfileApiClient, StoredProfileValue } from '../lib/services/profileApiClient';
+import type { ProfileApiClient, StoredProfileValue } from '../lib/adapters/profileApiClient';
 import {
   awaitAccessToken,
   createDefaultRowerAppearanceService,
   createSyncedRowerAppearanceService,
   ROWER_APPEARANCE_UPDATED_AT_KEY,
   ROWER_APPEARANCE_V1_UPDATED_AT_KEY,
-} from '../lib/services/profileSync';
+} from '../lib/adapters/profileSync';
 import {
   createLocalStorageRowerAppearanceService,
   DEFAULT_ROWER_APPEARANCE,
   ROWER_APPEARANCE_STORAGE_KEY,
   ROWER_APPEARANCE_V1_STORAGE_KEY,
-} from '../lib/services/rowerAppearanceService';
+} from '../lib/adapters/rowerAppearanceService';
 
 const RED = { ...DEFAULT_ROWER_APPEARANCE, top: 'red' };
 const FOREST = { ...DEFAULT_ROWER_APPEARANCE, shorts: 'forest' };

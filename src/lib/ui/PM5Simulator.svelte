@@ -6,8 +6,8 @@
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { pm5Simulator } from '../services/pm5SimulatorService';
-  import type { SimulatorSettings } from '../services/pm5SimulatorService';
+  import { pm5Simulator } from '../adapters/pm5SimulatorService';
+  import type { SimulatorSettings } from '../adapters/pm5SimulatorService';
   import type { PM5Data } from '../types/index';
   import './PM5Simulator.css';
 

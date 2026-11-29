@@ -10,8 +10,8 @@
  * FR4 placed once per route in world space, neighbours merged; FR6 never on
  * the water; FR7 a resident budget per tier; FR8 nothing without data.
  */
-import type { ElevationGrid, ScenePoint } from '../services/landscapeService';
-import { LANDSCAPE_REACH_M } from '../services/landscapeArea';
+import type { ElevationGrid, ScenePoint } from '../adapters/landscapeService';
+import { LANDSCAPE_REACH_M } from '../adapters/landscapeArea';
 import type { PerformanceMode } from './sceneryPlacement';
 import { LandCoverClass, classAt, type LandCoverMask } from './landCoverMask';
 

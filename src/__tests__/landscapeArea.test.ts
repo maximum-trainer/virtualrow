@@ -11,7 +11,7 @@ import {
   latticeSpacingForRung,
   planElevationLattice,
   routeFrame,
-} from '../lib/services/landscapeArea';
+} from '../lib/adapters/landscapeArea';
 import { latLngToMeters } from '../lib/utils/geoUtils';
 
 const line = (from: { lat: number; lng: number }, to: { lat: number; lng: number }, n = 20) =>

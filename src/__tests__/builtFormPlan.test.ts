@@ -7,7 +7,7 @@ import {
   planBuiltForm,
 } from '../lib/scenery/builtFormPlan';
 import { buildLandCoverMask } from '../lib/scenery/landCoverMask';
-import type { BuiltForm, BuiltFootprint, ElevationGrid, LandCoverFeature, ScenePoint } from '../lib/services/landscapeService';
+import type { BuiltForm, BuiltFootprint, ElevationGrid, LandCoverFeature, ScenePoint } from '../lib/adapters/landscapeService';
 
 /** A straight north-south course along x = 0, 4 km: z from 2000 (south) to -2000 (north). */
 const COURSE: ScenePoint[] = [[0, 2000], [0, -2000]];

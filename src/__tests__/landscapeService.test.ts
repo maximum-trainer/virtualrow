@@ -10,10 +10,10 @@ import {
   landmarkKindOf,
   landscapeKey,
   waterSamplesFor,
-} from '../lib/services/landscapeService';
-import { LandscapeCache, memoryLandscapeStore } from '../lib/services/landscapeCache';
-import { distanceToCourse, routeFrame } from '../lib/services/landscapeArea';
-import type { OverpassElement } from '../lib/services/routeEnrichmentService';
+} from '../lib/adapters/landscapeService';
+import { LandscapeCache, memoryLandscapeStore } from '../lib/adapters/landscapeCache';
+import { distanceToCourse, routeFrame } from '../lib/adapters/landscapeArea';
+import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 
 // A 2 km east-west course on a reservoir 280 m above sea level.
 const COURSE = Array.from({ length: 21 }, (_, i) => ({ lat: 51.5, lng: -0.1 + (0.0288 * i) / 20 }));
@@ -466,7 +466,7 @@ describe('keys and water samples', () => {
 describe('the test-mode port (FR10)', () => {
   it('answers under test with every layer unavailable and no request, and publishes that', async () => {
     const { offlineLandscapeService, pickLandscapeService, landscapeService } = await import(
-      '../lib/services/landscapeService'
+      '../lib/adapters/landscapeService'
     );
     expect(pickLandscapeService(true)).toBe(offlineLandscapeService);
     expect(pickLandscapeService(false)).toBe(landscapeService);
@@ -488,7 +488,7 @@ describe('the test-mode port (FR10)', () => {
   });
 
   it('serves the dense budget fixture when a spec asks for it, still with no request (#885 FR1)', async () => {
-    const { offlineLandscapeService } = await import('../lib/services/landscapeService');
+    const { offlineLandscapeService } = await import('../lib/adapters/landscapeService');
     const flag = window as unknown as {
       __E2E_LANDSCAPE_FIXTURE?: string;
       __ROWER3D_LANDSCAPE?: { landCover: { source: string; count: number } };
@@ -513,7 +513,7 @@ describe('the test-mode port (FR10)', () => {
   });
 
   it('serves a recorded landscape a spec hands it, still with no request (#885 FR7)', async () => {
-    const { offlineLandscapeService } = await import('../lib/services/landscapeService');
+    const { offlineLandscapeService } = await import('../lib/adapters/landscapeService');
     const flag = window as unknown as { __E2E_LANDSCAPE_FIXTURE?: unknown };
     const elevation = { originX: -100, originZ: 100, stepX: 100, stepZ: -100, spacingM: 100, cols: 2, rows: 2, heights: [0, 12.5, null, 3], complete: true };
     flag.__E2E_LANDSCAPE_FIXTURE = { courseId: '277', route: COURSE, elevation };

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoutesStore, canRefreshGeometry } from '../lib/ui/routesStore.svelte';
 import type { Services } from '../lib/ports';
 import type { WaterRoute } from '../lib/types/index';
-import type { RownativeGeometryEvent } from '../lib/services/rownativeService';
+import type { RownativeGeometryEvent } from '../lib/adapters/rownativeService';
 
 const route = (id: string, over: Partial<WaterRoute> = {}): WaterRoute =>
   ({

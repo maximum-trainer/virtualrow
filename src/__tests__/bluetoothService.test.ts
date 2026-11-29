@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Concept2BluetoothService } from '../lib/services/bluetoothService';
+import { Concept2BluetoothService } from '../lib/adapters/bluetoothService';
 
 // Mock the PM5 class from pm5-base
 vi.mock('../lib/vendor/pm5-base.js', () => {

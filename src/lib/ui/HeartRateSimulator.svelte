@@ -7,8 +7,8 @@
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { heartRateSimulator } from '../services/heartRateSimulatorService';
-  import { heartRateBluetoothService } from '../services/heartRateBluetoothService';
+  import { heartRateSimulator } from '../adapters/heartRateSimulatorService';
+  import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
   import './PM5Simulator.css';
 
   interface Props {

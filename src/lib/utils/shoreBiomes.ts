@@ -11,7 +11,7 @@
  * enrichment carries a 10 km route in 800 bytes.
  */
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../services/routeEnrichmentService';
+import type { OverpassElement } from '../adapters/routeEnrichmentService';
 import { SHORE_CODE, SHORE_FROM_CODE, biomeForTags, type ShoreBiome } from '../scenery/biomeMap';
 import { pointInPolygon, polygonsFromElement, type Polygon } from './osmWaterMask';
 import { LAND_PROBE_METERS, localProjection, pointAlong, routeLength, type DetectedSample } from './shoreDetection';

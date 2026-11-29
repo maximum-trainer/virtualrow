@@ -4,7 +4,7 @@
   every layer is unavailable.
 -->
 <script lang="ts">
-  import { landscapeAttribution, type Landscape } from '../services/landscapeService';
+  import { landscapeAttribution, type Landscape } from '../adapters/landscapeService';
 
   let { landscape }: { landscape: Landscape | null | undefined } = $props();
   const credits = $derived(landscapeAttribution(landscape));

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { workoutService } from '../lib/services/workoutService';
+import { workoutService } from '../lib/adapters/workoutService';
 
 /**
  * A short row still has an average pace.

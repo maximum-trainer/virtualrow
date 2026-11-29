@@ -4,7 +4,7 @@ import {
   computeChallengeStanding,
   challengeStandingLine,
 } from '../lib/ui/challengeStanding';
-import type { ChallengeResult } from '../lib/services/challengesService';
+import type { ChallengeResult } from '../lib/adapters/challengesService';
 
 /**
  * #415 Phase 4 — would-have-placed on a challenge's leaderboard

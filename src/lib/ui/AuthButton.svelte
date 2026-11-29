@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { getAuth } from './authContext';
-  import { RETRYABLE_AUTH_ERROR_CLASSES } from '../services/authService';
+  import { RETRYABLE_AUTH_ERROR_CLASSES } from '../adapters/authService';
   import './AuthButton.css';
 
   interface Props {

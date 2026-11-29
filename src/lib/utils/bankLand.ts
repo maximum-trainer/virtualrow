@@ -5,7 +5,7 @@
  * both banks).
  */
 import type { Coordinate } from '../types/index';
-import type { OverpassElement, SceneryProfile } from '../services/routeEnrichmentService';
+import type { OverpassElement, SceneryProfile } from '../adapters/routeEnrichmentService';
 import { pointInPolygon, polygonsFromElement, type MaskBounds, type Polygon } from './osmWaterMask';
 import { mapOsmTagsToSceneryProfile } from './sceneryFromTags';
 

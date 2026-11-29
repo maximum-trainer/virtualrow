@@ -20,13 +20,13 @@
  */
 import type { Services } from '../ports';
 import type { WaterRoute } from '../types/index';
-import type { RouteEnrichmentData } from '../services/routeEnrichmentService';
-import type { Landscape } from '../services/landscapeService';
-import type { RownativeGeometryEvent } from '../services/rownativeService';
-import { OUTLINE_ONLY_TAG } from '../services/routeService';
+import type { RouteEnrichmentData } from '../adapters/routeEnrichmentService';
+import type { Landscape } from '../adapters/landscapeService';
+import type { RownativeGeometryEvent } from '../adapters/rownativeService';
+import { OUTLINE_ONLY_TAG } from '../adapters/routeService';
 import { TrackParseError, detectTrackFormat } from '../utils/trackParsers';
 import { defaultServices } from './services';
-import { trackAttachmentStore } from '../services/trackAttachmentStore';
+import { trackAttachmentStore } from '../adapters/trackAttachmentStore';
 import { normalizeGeometrySource } from '../utils/geometryProvenance';
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 

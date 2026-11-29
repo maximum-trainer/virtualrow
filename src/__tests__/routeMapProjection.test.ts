@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { RouteService } from '../lib/services/routeService';
+import { RouteService } from '../lib/adapters/routeService';
 import { latLngToMeters } from '../lib/utils/geoUtils';
 import {
   computeRouteMapPadding,

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { RownativeService } from '../lib/services/rownativeService';
-import { RouteService } from '../lib/services/routeService';
-import { OsmWaterwayPathProvider } from '../lib/services/osmWaterwayPathProvider';
-import type { WaterwayPathProvider } from '../lib/services/rownativeGeometry';
+import { RownativeService } from '../lib/adapters/rownativeService';
+import { RouteService } from '../lib/adapters/routeService';
+import { OsmWaterwayPathProvider } from '../lib/adapters/osmWaterwayPathProvider';
+import type { WaterwayPathProvider } from '../lib/adapters/rownativeGeometry';
 
 /**
  * #756 — sea and regatta courses no longer wait for a river lookup, and a

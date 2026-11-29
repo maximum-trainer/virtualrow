@@ -5,10 +5,10 @@ import {
   boxContains,
   buildWaterQueryForBox,
   type WaterBox,
-} from '../lib/services/overpassWaterCache';
-import { OsmWaterwayPathProvider } from '../lib/services/osmWaterwayPathProvider';
-import { RouteEnrichmentService } from '../lib/services/routeEnrichmentService';
-import { runDetectionInline } from '../lib/services/routeDetectionRunner';
+} from '../lib/adapters/overpassWaterCache';
+import { OsmWaterwayPathProvider } from '../lib/adapters/osmWaterwayPathProvider';
+import { RouteEnrichmentService } from '../lib/adapters/routeEnrichmentService';
+import { runDetectionInline } from '../lib/adapters/routeDetectionRunner';
 import type { Coordinate, WaterRoute } from '../lib/types/index';
 
 const box = (minLat: number, minLng: number, maxLat: number, maxLng: number): WaterBox => ({

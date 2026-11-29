@@ -10,7 +10,7 @@ import {
   getTerrainReliefForProgress,
   MAX_TERRAIN_RELIEF_SCENE_UNITS,
   TERRAIN_RELIEF_SCALE,
-} from '../../../services/routeEnrichmentService';
+} from '../../../adapters/routeEnrichmentService';
 
 const curve = new RouteCurve(Array.from({ length: 21 }, (_, i) => vec3(0, 0, -i * 100)));
 

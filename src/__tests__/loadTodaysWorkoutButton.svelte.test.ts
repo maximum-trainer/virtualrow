@@ -2,7 +2,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, it, expect, vi } from 'vitest';
 
 import LoadTodaysWorkoutButton from '../lib/ui/LoadTodaysWorkoutButton.svelte';
-import { IntervalsWorkoutFetchError } from '../lib/services/intervalsIcuWorkoutService';
+import { IntervalsWorkoutFetchError } from '../lib/adapters/intervalsIcuWorkoutService';
 import type { AuthPort, IntervalsIcuWorkoutPort } from '../lib/ports';
 import type { StructuredWorkout, WorkoutPlan } from '../lib/types/index';
 

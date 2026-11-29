@@ -5,8 +5,8 @@
  * it was without it (FR9).
  */
 import type { PerformanceMode } from './sceneryPlacement';
-import type { Landscape, ScenePoint } from '../services/landscapeService';
-import { LANDSCAPE_REACH_M } from '../services/landscapeArea';
+import type { Landscape, ScenePoint } from '../adapters/landscapeService';
+import { LANDSCAPE_REACH_M } from '../adapters/landscapeArea';
 import { buildLandCoverMask, seawardOfCoast, type LandCoverClassId, type LandCoverMask } from './landCoverMask';
 import { TREELINE_BUDGET_MEDIUM, TREELINE_MODEL_ID, planTreelines, type TreelineInstance } from './treelinePlan';
 

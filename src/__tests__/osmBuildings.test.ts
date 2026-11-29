@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildingsFromElements, type OsmBuilding } from '../lib/services/routeEnrichmentService';
+import { buildingsFromElements, type OsmBuilding } from '../lib/adapters/routeEnrichmentService';
 import { toEngineRoute } from '../lib/ui/sceneryRoute';
 import type { WaterRoute } from '../lib/types/index';
 

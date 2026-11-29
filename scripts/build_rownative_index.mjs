@@ -27,7 +27,7 @@ import { dirname, resolve } from 'node:path';
 import {
   buildBundledIndex,
   isUsableMirrorEntry,
-} from '../src/lib/services/rownativeBundledIndex.ts';
+} from '../src/lib/adapters/rownativeBundledIndex.ts';
 
 const MIRROR_INDEX_URL = 'https://raw.githubusercontent.com/rownative/courses/main/courses/index.json';
 

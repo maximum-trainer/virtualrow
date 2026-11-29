@@ -7,7 +7,7 @@ import {
   resolveCourseGeometry,
   type RownativeCourseGeometryInput,
   type WaterwayPathProvider,
-} from '../lib/services/rownativeGeometry';
+} from '../lib/adapters/rownativeGeometry';
 
 // #743: what a gates-only course resolves to once the corners are rounded and
 // the waterway provider is given what it needs.
@@ -145,7 +145,7 @@ describe('the waterway provider seam', () => {
 // #751 acceptance: a stake race on a river.
 describe('a stake race on a river (#751 FR3/FR4/FR5)', () => {
   it('resolves osm-derived, with the legs apart except at the stake', async () => {
-    const { OsmWaterwayPathProvider } = await import('../lib/services/osmWaterwayPathProvider');
+    const { OsmWaterwayPathProvider } = await import('../lib/adapters/osmWaterwayPathProvider');
     const river = { type: 'way', tags: { waterway: 'river' }, geometry: [at(0, -300), at(0, 2600)].map((c) => ({ lat: c.lat, lon: c.lng })) };
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ elements: [river] }) }));
     const osmProvider = new OsmWaterwayPathProvider(fetchMock as unknown as typeof fetch);

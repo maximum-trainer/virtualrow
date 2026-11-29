@@ -10,7 +10,7 @@
  * class leave it.
  */
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../services/routeEnrichmentService';
+import type { OverpassElement } from '../adapters/routeEnrichmentService';
 import { buildLandAreas, landAt } from './bankLand';
 import { buildWaterMask, type MaskBounds } from './osmWaterMask';
 import { detectRoute, type DetectedSample, type RouteDetection } from './shoreDetection';

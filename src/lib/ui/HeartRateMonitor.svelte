@@ -9,7 +9,7 @@
   renders off the WS/CDP notification stack.
 -->
 <script lang="ts">
-  import { heartRateBluetoothService } from '../services/heartRateBluetoothService';
+  import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
   import './BluetoothDevice.css';
 
   interface Props {

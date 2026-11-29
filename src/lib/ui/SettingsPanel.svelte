@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import type { CrashReportsPreferencePort } from '../ports';
-  import { crashReportsPreferenceStore as defaultStore } from '../services/crashReportsPreferenceStore';
+  import { crashReportsPreferenceStore as defaultStore } from '../adapters/crashReportsPreferenceStore';
   import './SettingsPanel.css';
 
   interface Props {

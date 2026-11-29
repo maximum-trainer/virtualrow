@@ -9,7 +9,7 @@ import {
 } from '../fleetKit';
 import { hexToRgba } from '../crewPalette';
 import { TOP_PALETTE } from '../../../../components/rower3d/rowerAppearance';
-import { DEFAULT_SCULL_APPEARANCE } from '../../../services/rowerAppearanceService';
+import { DEFAULT_SCULL_APPEARANCE } from '../../../adapters/rowerAppearanceService';
 
 const seeds = Array.from({ length: 64 }, (_, i) => ((i + 1) * 2654435761) >>> 0);
 

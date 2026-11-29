@@ -18,7 +18,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import type { RideAttach, RideRenderer, RideFrame, RideGhostMarker, RideViewportInsets } from './rideCanvas';
   import { CROSSFADE_MS } from './rideCanvas';
-  import { crashReporterService } from '../services/crashReporterService';
+  import { crashReporterService } from '../adapters/crashReporterService';
 
   export type CanvasBackend = 'stub' | 'live' | 'unavailable';
 

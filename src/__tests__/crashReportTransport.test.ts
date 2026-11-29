@@ -3,7 +3,7 @@ import {
   CRASH_DISPATCH_EVENT_TYPE,
   CrashTransportError,
   makeRepositoryDispatchTransport,
-} from '../lib/services/crashReportTransport';
+} from '../lib/adapters/crashReportTransport';
 import type { CrashPayload } from '../lib/types/crashPayload';
 
 const payload: CrashPayload = {

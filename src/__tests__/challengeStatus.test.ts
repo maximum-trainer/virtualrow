@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { challengeStatusLabel, formatChallengeWindow } from '../lib/ui/challengeStatus';
-import type { Challenge } from '../lib/services/challengesService';
+import type { Challenge } from '../lib/adapters/challengesService';
 
 /**
  * #415 FR2.3 / AC2.3 — status label derived from the clock. Three windows

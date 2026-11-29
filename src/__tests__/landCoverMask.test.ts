@@ -8,7 +8,7 @@ import {
   classForKind,
   seawardOfCoast,
 } from '../lib/scenery/landCoverMask';
-import type { LandCoverFeature, ScenePoint } from '../lib/services/landscapeService';
+import type { LandCoverFeature, ScenePoint } from '../lib/adapters/landscapeService';
 
 const square = (cx: number, cz: number, half: number): ScenePoint[] => [
   [cx - half, cz - half],

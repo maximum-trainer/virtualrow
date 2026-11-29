@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { WorkoutService, SPLIT_DISTANCE_METERS } from '../lib/services/workoutService';
+import { WorkoutService, SPLIT_DISTANCE_METERS } from '../lib/adapters/workoutService';
 import type { PM5Data } from '../lib/types/index';
 
 /**

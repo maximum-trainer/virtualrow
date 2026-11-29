@@ -8,7 +8,7 @@
  * route's own tree species (the region default). Nearest trees first, within
  * the tier's budget.
  */
-import type { LandCoverFeature, LeafType, ScenePoint } from '../services/landscapeService';
+import type { LandCoverFeature, LeafType, ScenePoint } from '../adapters/landscapeService';
 import type { PerformanceMode } from './sceneryPlacement';
 import { nearestOnCourse } from './treelinePlan';
 

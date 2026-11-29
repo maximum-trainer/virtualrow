@@ -12,7 +12,7 @@ import {
   waterDetectionTelemetry,
   type RouteEnrichmentData,
   type RouteSegmentEnrichment,
-} from '../lib/services/routeEnrichmentService';
+} from '../lib/adapters/routeEnrichmentService';
 import type { Coordinate } from '../lib/types/index';
 import type { LakePolygon } from '../lib/utils/lakePolygons';
 

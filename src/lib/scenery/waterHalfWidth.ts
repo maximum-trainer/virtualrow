@@ -13,7 +13,7 @@
  * absent or carry zero for the side.
  */
 
-import type { RouteEnrichmentData } from '../services/routeEnrichmentService';
+import type { RouteEnrichmentData } from '../adapters/routeEnrichmentService';
 
 export const DEFAULT_WATER_WIDTH_METERS = 20;
 

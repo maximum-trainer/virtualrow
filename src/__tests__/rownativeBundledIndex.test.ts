@@ -5,7 +5,7 @@ import {
   projectToBundled,
   readBundledIndex,
   type RownativeMirrorIndexEntry,
-} from '../lib/services/rownativeBundledIndex';
+} from '../lib/adapters/rownativeBundledIndex';
 
 const ok: RownativeMirrorIndexEntry = {
   id: '1',

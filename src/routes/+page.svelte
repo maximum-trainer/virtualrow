@@ -30,7 +30,7 @@
   import { enrichmentStatusCopy, routeGeometrySource } from '$lib/ui/routesStore.svelte';
   import { StartGate } from '$lib/ui/startGate.svelte';
   import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
-  import { debugPreferencesStore } from '$lib/services/debugPreferencesStore';
+  import { debugPreferencesStore } from '$lib/adapters/debugPreferencesStore';
   import BluetoothDevice from '$lib/ui/BluetoothDevice.svelte';
   import FTMSDevice from '$lib/ui/FTMSDevice.svelte';
   import HeartRateMonitor from '$lib/ui/HeartRateMonitor.svelte';

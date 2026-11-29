@@ -8,7 +8,7 @@
  */
 
 import type { GeometrySource, WaterRoute } from '../types/index';
-import { DISTANCE_DISCREPANCY_THRESHOLD } from '../services/routeService';
+import { DISTANCE_DISCREPANCY_THRESHOLD } from '../adapters/routeService';
 
 export interface GeometryProvenanceBadge {
   /** Text shown in the chip. */

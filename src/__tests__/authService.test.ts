@@ -7,8 +7,8 @@ import {
   classifyExchangeFailure,
   messageForClass,
   RETRYABLE_AUTH_ERROR_CLASSES,
-} from '../lib/services/authService';
-import { crashReporterService } from '../lib/services/crashReporterService';
+} from '../lib/adapters/authService';
+import { crashReporterService } from '../lib/adapters/crashReporterService';
 import type { CrashPayload } from '../lib/types/crashPayload';
 
 const AUTH_COOKIE_NAME = 'vr_auth_session';

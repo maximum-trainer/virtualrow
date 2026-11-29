@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Decoder, Stream } from '@garmin/fitsdk';
-import { encodeSession, FIT_EPOCH_OFFSET_SECONDS } from '../lib/services/fitEncoderService';
+import { encodeSession, FIT_EPOCH_OFFSET_SECONDS } from '../lib/adapters/fitEncoderService';
 import { FIXTURE_START as START, makeSample, makeSession } from './__helpers__/fitFixture';
 import { cumulativeLengths, interpolateAlong } from '../lib/utils/polylineGeometry';
 import type { ActivitySample, Coordinate } from '../lib/types/index';

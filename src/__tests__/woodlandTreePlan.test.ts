@@ -6,7 +6,7 @@ import {
   WOODLAND_TREE_REACH_M,
   planWoodlandTrees,
 } from '../lib/scenery/woodlandTreePlan';
-import type { LandCoverFeature, ScenePoint } from '../lib/services/landscapeService';
+import type { LandCoverFeature, ScenePoint } from '../lib/adapters/landscapeService';
 
 const COURSE: ScenePoint[] = [[0, 2000], [0, -2000]];
 const rect = (x0: number, x1: number, z0: number, z1: number): ScenePoint[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]];

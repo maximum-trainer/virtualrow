@@ -1,7 +1,7 @@
 // #755 VP-31 — the water type and width come from the route itself, with no map data.
 import { describe, expect, it } from 'vitest';
 import lap115 from './fixtures/rownative/115.json';
-import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../lib/services/rownativeGeometry';
+import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../lib/adapters/rownativeGeometry';
 import {
   COASTAL_SEA_HALF_WIDTH_METERS,
   LAKE_OPEN_WATER_HALF_WIDTH_METERS,
@@ -14,7 +14,7 @@ import { nearestOnPolyline, onWaterByDesign } from '../lib/renderer/engine/scene
 import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
 import { willowbrookRiverCoordinates } from '../data/seedRouteCoordinates';
 import { WILLOWBROOK_ROUTE_ID } from '../components/rower3d/sceneryTrack';
-import { createFallbackRouteEnrichment } from '../lib/services/routeEnrichmentService';
+import { createFallbackRouteEnrichment } from '../lib/adapters/routeEnrichmentService';
 import type { Coordinate, WaterRoute } from '../lib/types';
 import { GROUND_HAZE_END_M } from '../lib/renderer/plan/groundPlane';
 import { buildBankStrips } from '../lib/renderer/plan/bankStrip';

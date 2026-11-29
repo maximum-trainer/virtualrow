@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OverpassElement } from '../lib/services/routeEnrichmentService';
+import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 import type { Coordinate } from '../lib/types/index';
 import { buildWaterMask } from '../lib/utils/osmWaterMask';
 import { detectRoute, localProjection } from '../lib/utils/shoreDetection';

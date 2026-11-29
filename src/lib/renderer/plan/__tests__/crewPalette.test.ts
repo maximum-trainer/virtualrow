@@ -17,7 +17,7 @@ import {
   tintPrimitiveColors,
   type CrewPalette,
 } from '../crewPalette';
-import { DEFAULT_ROWER_APPEARANCE } from '../../../services/rowerAppearanceService';
+import { DEFAULT_ROWER_APPEARANCE } from '../../../adapters/rowerAppearanceService';
 
 describe('crewPalette classifyCrewSlot', () => {
   it('matches top and shorts on the authored node names', () => {

@@ -20,7 +20,7 @@
     type HairstyleId,
     type HatId,
   } from '../../components/rower3d/rowerAppearance';
-  import type { RowerAppearancePreference } from '../services/rowerAppearanceService';
+  import type { RowerAppearancePreference } from '../adapters/rowerAppearanceService';
   import CrewPicker from './CrewPicker.svelte';
   import type { CrewPreference } from './useCrewPreference.svelte';
   import './RowerAppearancePicker.css';

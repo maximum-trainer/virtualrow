@@ -21,7 +21,7 @@ import {
   type HairstyleId,
   type HatId,
 } from '../../../components/rower3d/rowerAppearance';
-import { DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../services/rowerAppearanceService';
+import { DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
 import { hexToRgba, paletteFromPreference, type CrewPalette } from './crewPalette';
 
 /** The golden ratio, φ. */

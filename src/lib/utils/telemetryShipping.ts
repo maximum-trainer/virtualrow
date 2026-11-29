@@ -1,11 +1,11 @@
-import { crashReportsPreferenceStore } from '../services/crashReportsPreferenceStore';
-import { readApiBaseUrl } from '../services/apiBaseUrl';
+import { crashReportsPreferenceStore } from '../adapters/crashReportsPreferenceStore';
+import { readApiBaseUrl } from '../adapters/apiBaseUrl';
 import {
   browserSend,
   createTelemetryShipper,
   TELEMETRY_FLUSH_MS,
   type TelemetryShipperOptions,
-} from '../services/telemetryShipper';
+} from '../adapters/telemetryShipper';
 import { readTelemetry, subscribeTelemetry } from './sceneTelemetryLog';
 
 let stop: (() => void) | null = null;

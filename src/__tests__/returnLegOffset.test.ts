@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Coordinate } from '../lib/types/index';
-import { localFrame } from '../lib/services/waterAreaCentreline';
+import { localFrame } from '../lib/adapters/waterAreaCentreline';
 import {
   MAX_RETURN_OFFSET_M,
   gateSide,
   offsetLeg,
   retracesLeg,
   returnLegOffsetMeters,
-} from '../lib/services/returnLegOffset';
+} from '../lib/adapters/returnLegOffset';
 import { projectPointOntoPolyline } from '../lib/utils/polylineGeometry';
 
 const { toCoordinate, toLocal } = localFrame({ lat: 52.2, lng: 0.12 });

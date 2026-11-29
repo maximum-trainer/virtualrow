@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { WaterRoute, Coordinate } from '../lib/types/index';
 import type { PerformanceMode } from '../lib/scenery/sceneryPlacement';
 import { toEngineRoute } from '../lib/ui/sceneryRoute';
-import { denseLandscapeFixture } from '../lib/services/denseLandscapeFixture';
+import { denseLandscapeFixture } from '../lib/adapters/denseLandscapeFixture';
 import { TREELINE_BUDGET } from '../lib/scenery/landscapeScenery';
 import { WOODLAND_TREE_BUDGET } from '../lib/scenery/woodlandTreePlan';
 import { RELIEF_BUDGET } from '../lib/scenery/horizonRelief';

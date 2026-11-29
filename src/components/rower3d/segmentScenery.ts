@@ -5,7 +5,7 @@
 import type {
   RouteEnrichmentData,
   SceneryProfile,
-} from '../../lib/services/routeEnrichmentService';
+} from '../../lib/adapters/routeEnrichmentService';
 import type { BankSide } from './sceneryClearance';
 import { trackProfileAt, type SceneryTrack } from './sceneryTrack';
 

@@ -10,7 +10,7 @@
  * ({@link tierDensityFactor}).
  */
 import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
-import type { SceneryProfile } from '../services/routeEnrichmentService';
+import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 
 export interface PlacementRecipe {
   /** Kit trees per 100 m of one bank. */

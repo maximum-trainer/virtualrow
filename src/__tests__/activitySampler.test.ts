@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { WorkoutService } from '../lib/services/workoutService';
-import { LOOP_CLOSURE_EPSILON_METRES } from '../lib/services/activitySampler';
+import { WorkoutService } from '../lib/adapters/workoutService';
+import { LOOP_CLOSURE_EPSILON_METRES } from '../lib/adapters/activitySampler';
 import type { Coordinate, PM5Data } from '../lib/types/index';
 
 /** A straight 2 km run of coastline, so distance along it is easy to reason about. */

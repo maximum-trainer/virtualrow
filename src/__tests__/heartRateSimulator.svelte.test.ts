@@ -29,10 +29,10 @@ const mocks = vi.hoisted(() => {
   };
 });
 const { state, hrListeners, heartRateSimulator } = mocks;
-vi.mock('../lib/services/heartRateSimulatorService', () => ({
+vi.mock('../lib/adapters/heartRateSimulatorService', () => ({
   heartRateSimulator: mocks.heartRateSimulator,
 }));
-vi.mock('../lib/services/heartRateBluetoothService', () => ({
+vi.mock('../lib/adapters/heartRateBluetoothService', () => ({
   heartRateBluetoothService: mocks.heartRateBluetoothService,
 }));
 

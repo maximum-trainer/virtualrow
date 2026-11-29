@@ -19,7 +19,7 @@
     formatRouteDistanceKm,
     geometryProvenanceBadge,
   } from '../utils/geometryProvenance';
-  import { OUTLINE_ONLY_TAG } from '../services/routeService';
+  import { OUTLINE_ONLY_TAG } from '../adapters/routeService';
   import GhostPicker from './GhostPicker.svelte';
   import LoopConfigPanel from './LoopConfigPanel.svelte';
   import RouteThumbnail from './RouteThumbnail.svelte';

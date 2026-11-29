@@ -4,7 +4,7 @@ import {
   SHOW_DEMO_CTA_KEY,
   LAKE_OUTLINES_KEY,
   WATER_DEBUG_KEY,
-} from '../lib/services/debugPreferencesStore';
+} from '../lib/adapters/debugPreferencesStore';
 
 /**
  * Static gate on `debugPreferencesStore` (#453, AC3).

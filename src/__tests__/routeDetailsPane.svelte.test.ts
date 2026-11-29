@@ -2,7 +2,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import RouteDetailsPane from '../lib/ui/RouteDetailsPane.svelte';
-import { OUTLINE_ONLY_TAG } from '../lib/services/routeService';
+import { OUTLINE_ONLY_TAG } from '../lib/adapters/routeService';
 import type { WaterRoute } from '../lib/types/index';
 import type { GhostChoice } from '../lib/ui/ghostChoice';
 import type { RideSessionStore } from '../lib/ui/rideSession.svelte';

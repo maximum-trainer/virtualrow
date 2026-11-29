@@ -10,7 +10,7 @@
  * {@link AuthStore.init} in `onMount` to complete an OAuth callback.
  */
 import type { AuthUser } from '../types/index';
-import { authService, type AuthErrorClass } from '../services/authService';
+import { authService, type AuthErrorClass } from '../adapters/authService';
 import type { AuthPort } from '../ports';
 
 export class AuthStore {

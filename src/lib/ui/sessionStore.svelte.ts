@@ -19,13 +19,13 @@
  * test can supply stubs, mirroring {@link RoutesStore} / {@link AuthStore}.
  */
 import type { WaterRoute } from '../types/index';
-import { bluetoothService } from '../services/bluetoothService';
-import { ftmsBluetoothService } from '../services/ftmsBluetoothService';
-import { heartRateBluetoothService } from '../services/heartRateBluetoothService';
-import { workoutService } from '../services/workoutService';
-import { audioService } from '../services/audioService';
-import { pm5Simulator } from '../services/pm5SimulatorService';
-import { heartRateSimulator } from '../services/heartRateSimulatorService';
+import { bluetoothService } from '../adapters/bluetoothService';
+import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
+import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
+import { workoutService } from '../adapters/workoutService';
+import { audioService } from '../adapters/audioService';
+import { pm5Simulator } from '../adapters/pm5SimulatorService';
+import { heartRateSimulator } from '../adapters/heartRateSimulatorService';
 import { CurrentWorkoutStore } from './currentWorkout.svelte';
 import type { GhostChoice } from './ghostChoice';
 

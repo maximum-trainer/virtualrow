@@ -11,7 +11,7 @@
   import { getRoutesStore } from '$lib/ui/routesContext';
   import { getRideSession } from '$lib/ui/rideSessionContext';
   import { getServices } from '$lib/ui/servicesContext';
-  import { paceOf, type Challenge, type ChallengeResult } from '$lib/services/challengesService';
+  import { paceOf, type Challenge, type ChallengeResult } from '$lib/adapters/challengesService';
 
   const services = getServices();
   const routes = getRoutesStore();

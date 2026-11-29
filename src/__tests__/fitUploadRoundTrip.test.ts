@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Decoder, Stream } from '@garmin/fitsdk';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { encodeSession } from '../lib/services/fitEncoderService';
+import { encodeSession } from '../lib/adapters/fitEncoderService';
 import {
   buildGateChainSession,
   buildLoopRouteSession,

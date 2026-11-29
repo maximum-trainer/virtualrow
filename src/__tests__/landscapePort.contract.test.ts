@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LANDSCAPE_GRID_MIN_SPACING_M, distanceToCourse, routeFrame } from '../lib/services/landscapeArea';
-import { LandscapeService, WATER_FLAT_M, offlineLandscapeService } from '../lib/services/landscapeService';
-import { LandscapeCache, memoryLandscapeStore } from '../lib/services/landscapeCache';
+import { LANDSCAPE_GRID_MIN_SPACING_M, distanceToCourse, routeFrame } from '../lib/adapters/landscapeArea';
+import { LandscapeService, WATER_FLAT_M, offlineLandscapeService } from '../lib/adapters/landscapeService';
+import { LandscapeCache, memoryLandscapeStore } from '../lib/adapters/landscapeCache';
 import { expectLandscapePortContract } from './helpers/landscapePortContract';
 import heerenveen from './fixtures/landscape/277.json';
 

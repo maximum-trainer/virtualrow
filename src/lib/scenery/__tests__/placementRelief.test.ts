@@ -7,8 +7,8 @@ import { SCENERY_PROFILES } from '../../../components/rower3d/sceneryConfig';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
 import { bankReliefAt } from '../../renderer/plan/bankRelief';
-import { buildTerrainProfile, getTerrainReliefForProgress } from '../../services/routeEnrichmentService';
-import type { RouteEnrichmentData } from '../../services/routeEnrichmentService';
+import { buildTerrainProfile, getTerrainReliefForProgress } from '../../adapters/routeEnrichmentService';
+import type { RouteEnrichmentData } from '../../adapters/routeEnrichmentService';
 
 const elevations = Array.from({ length: 51 }, (_, i) => i * 4); // 200 m climb: 4 m of relief
 const enrichment = {

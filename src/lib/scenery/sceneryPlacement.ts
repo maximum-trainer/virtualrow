@@ -25,7 +25,7 @@ import {
   getTerrainReliefForProgress,
   type RouteEnrichmentData,
   type SceneryProfile,
-} from '../services/routeEnrichmentService';
+} from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
 import { placementRecipeFor } from './placementRecipes';
 import { waterHalfWidthAt } from './waterHalfWidth';

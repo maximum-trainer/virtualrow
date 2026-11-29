@@ -10,7 +10,7 @@ import { WILLOWBROOK_SCENERY_TRACK, trackProfiles } from '../../../components/ro
 import { sceneryDrawDistanceFor, TREE_DRAW_METRES } from '../../renderer/plan/sceneryDrawDistance';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
-import type { RouteEnrichmentData } from '../../services/routeEnrichmentService';
+import type { RouteEnrichmentData } from '../../adapters/routeEnrichmentService';
 
 const enrichment = {
   waterWidthMeters: 45,

@@ -18,7 +18,7 @@ src/
     domain/       ← pure layer (#892 Phase 1): total, framework-free TS;
                     no Effect, no async; property-tested
     ports/        ← port interfaces (Pick<ConcreteService, ...>)
-    services/     ← service implementations (renamed to adapters/ in #892 Phase 2)
+    adapters/     ← adapters: BLE, HTTP, storage, FIT (was services/, renamed in #892 Phase 2)
     utils/        ← pure functions (parsers, coordinate math, exporters)
     types/        ← shared type definitions
     renderer/     ← WebGPU engine (framework-free, per-frame hot path)
@@ -34,7 +34,7 @@ The app uses hexagonal-style ports (`src/ports/index.ts`). Each port is a `Pick<
 
 A `Services` aggregate interface gathers all nine ports. The `ServicesProvider` context injects real service instances at the composition root; tests supply plain object stubs that satisfy the same structural types without casts.
 
-**Services** (under `src/services/`):
+**Adapters** (under `src/lib/adapters/`; called services before #892 Phase 2):
 
 | Concern | Service | What it owns |
 |---|---|---|
@@ -235,7 +235,7 @@ See §6 for the full gate and its escape hatches.
 
 - **New React state belongs in hooks**, not in App.tsx, unless it coordinates multiple views. App.tsx is already large; extract new feature state into custom hooks.
 
-- **BLE frame layouts must match the parser.** When constructing test frames for PM5 or FTMS characteristics, verify the byte layout against the parser in `src/vendor/pm5-base.js` or `src/services/ftmsBluetoothService.ts`. The mock-bluetooth and Playwright helpers both build wire-format frames — if they disagree with the parser, the tests pass for the wrong reasons.
+- **BLE frame layouts must match the parser.** When constructing test frames for PM5 or FTMS characteristics, verify the byte layout against the parser in `src/vendor/pm5-base.js` or `src/lib/adapters/ftmsBluetoothService.ts`. The mock-bluetooth and Playwright helpers both build wire-format frames — if they disagree with the parser, the tests pass for the wrong reasons.
 
 - **Coordinate order is [lng, lat] in GeoJSON** (RFC 7946) and `{ lat, lng }` in internal `Coordinate` types. Never mix them. Exporters must flip; importers must flip back.
 
@@ -252,9 +252,9 @@ See §6 for the full gate and its escape hatches.
 
 - **Strict TypeScript, ratcheted (#892 Phase 1).** `tsconfig.app.json` requires `strict: true` + `noImplicitOverride` for everything. `tsconfig.strict.json` layers on `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `noPropertyAccessFromIndexSignature`, and new code MUST compile under it. Files that are not yet compliant are listed in `ratchet/strict-typing.json`; `scripts/strict-ratchet.mjs` (run by `npm run verify` and pre-push) fails the build if a non-listed file produces new errors, and if a listed file no longer has errors it has to be dropped from the list in the same PR. The ratchet only tightens. `any`, `@ts-ignore` and `@ts-nocheck` are banned by ESLint; `@ts-expect-error` is allowed with a ≥5-char reason.
 
-- **Pure domain, effectful adapters (#892 Phase 1 → Phase 4).** `src/lib/domain/` is reserved for total, referentially transparent TypeScript. No `effect` import, no `async`, no I/O. Ports in `src/lib/ports/` state the shape of the world; adapters in `src/lib/services/` (to be renamed `src/lib/adapters/` in Phase 2) implement them against the real world. From Phase 2 on, adapters return `Effect<A, TaggedError, R>` rather than `Promise<T>` and never throw across a port boundary; `async/await` survives only in a thin interop shim at UI entry points. The engine render loop, WGSL and per-frame hot paths under `src/lib/renderer/` are out of scope — Effect is not for per-frame work.
+- **Pure domain, effectful adapters (#892 Phase 1 → Phase 4).** `src/lib/domain/` is reserved for total, referentially transparent TypeScript. No `effect` import, no `async`, no I/O. Ports in `src/lib/ports/` state the shape of the world; adapters in `src/lib/adapters/` (named `services/` before Phase 2) implement them against the real world. From Phase 2 on, adapters return `Effect<A, TaggedError, R>` rather than `Promise<T>` and never throw across a port boundary; `async/await` survives only in a thin interop shim at UI entry points. The reference adapter is `intervalsIcuActivityService.uploadActivity`: copy its shape (one `Data.TaggedError` per failure the caller handles differently, `Effect.tryPromise` around the I/O, nothing runs until the Effect is run). UI code runs an Effect through `runEither` in `src/lib/entry/runEffect.ts` and branches on the `Either`; it never `await`s an adapter directly. The engine render loop, WGSL and per-frame hot paths under `src/lib/renderer/` are out of scope — Effect is not for per-frame work.
 
-- **Property-based tests per domain law.** Every module in `src/lib/domain/` names the laws its callers depend on and tests them with `fast-check` under a fixed seed, so a regression gives a reproducible shrunken counter-example. The exemplar is `src/__tests__/domain/parsedCoordinateList.property.test.ts`, which checks the `coordinates.length + dropped === total` law against `parseKMLCoordinateList`. Consumer-driven contract tests for each port × adapter pair follow in Phase 2 under `src/__tests__/contracts/`.
+- **Property-based tests per domain law.** Every module in `src/lib/domain/` names the laws its callers depend on and tests them with `fast-check` under a fixed seed, so a regression gives a reproducible shrunken counter-example. The exemplar is `src/__tests__/domain/parsedCoordinateList.property.test.ts`, which checks the `coordinates.length + dropped === total` law against `parseKMLCoordinateList`. Each port with a contract has `src/__tests__/contracts/<Port>.contract.ts`, a `describe…Contract(name, adapter)` function holding the laws every adapter of that port must meet, and a `.test.ts` beside it that runs the contract against each adapter. A new adapter for the port is registered there, not given its own copy of the tests. `FitEncoderPort.contract.ts` is the first: fast-check sessions, read back by Garmin's own decoder.
 
 ### 5. Commit discipline
 

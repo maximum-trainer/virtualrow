@@ -4,7 +4,7 @@ import {
   MAX_BATCH_BYTES,
   MAX_EVENTS_PER_BATCH,
   type TelemetryShipperOptions,
-} from '../lib/services/telemetryShipper';
+} from '../lib/adapters/telemetryShipper';
 
 type SendMock = ReturnType<typeof vi.fn<TelemetryShipperOptions['send']>>;
 

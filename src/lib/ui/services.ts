@@ -9,26 +9,26 @@
  * rule `agents.md` sets for the React tree.
  */
 import type { Services, RowerTargetPort } from '../ports';
-import { workoutService } from '../services/workoutService';
-import { routeService } from '../services/routeService';
-import { bluetoothService } from '../services/bluetoothService';
-import { ftmsBluetoothService } from '../services/ftmsBluetoothService';
-import { heartRateBluetoothService } from '../services/heartRateBluetoothService';
-import { authService } from '../services/authService';
-import { rownativeService } from '../services/rownativeService';
-import { routeEnrichmentService } from '../services/routeEnrichmentService';
-import { pickLandscapeService } from '../services/landscapeService';
-import { defaultRoutePreferenceStore } from '../services/defaultRoutePreferenceStore';
-import { intervalsIcuActivityService } from '../services/intervalsIcuActivityService';
-import { intervalsIcuWorkoutService } from '../services/intervalsIcuWorkoutService';
-import { simulatorRowerTargetService } from '../services/simulatorRowerTargetService';
-import { ftmsRowerTargetService } from '../services/ftmsRowerTargetService';
-import { pm5RowerTargetService } from '../services/pm5RowerTargetService';
-import { audioService } from '../services/audioService';
-import { crashReporterService } from '../services/crashReporterService';
-import { crashReportsPreferenceStore } from '../services/crashReportsPreferenceStore';
-import { demoWorkoutService } from '../services/demoWorkoutService';
-import { challengesService } from '../services/challengesService';
+import { workoutService } from '../adapters/workoutService';
+import { routeService } from '../adapters/routeService';
+import { bluetoothService } from '../adapters/bluetoothService';
+import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
+import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
+import { authService } from '../adapters/authService';
+import { rownativeService } from '../adapters/rownativeService';
+import { routeEnrichmentService } from '../adapters/routeEnrichmentService';
+import { pickLandscapeService } from '../adapters/landscapeService';
+import { defaultRoutePreferenceStore } from '../adapters/defaultRoutePreferenceStore';
+import { intervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
+import { intervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
+import { simulatorRowerTargetService } from '../adapters/simulatorRowerTargetService';
+import { ftmsRowerTargetService } from '../adapters/ftmsRowerTargetService';
+import { pm5RowerTargetService } from '../adapters/pm5RowerTargetService';
+import { audioService } from '../adapters/audioService';
+import { crashReporterService } from '../adapters/crashReporterService';
+import { crashReportsPreferenceStore } from '../adapters/crashReportsPreferenceStore';
+import { demoWorkoutService } from '../adapters/demoWorkoutService';
+import { challengesService } from '../adapters/challengesService';
 
 /**
  * Pick the {@link RowerTargetPort} implementation for a given rower source

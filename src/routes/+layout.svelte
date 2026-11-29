@@ -23,7 +23,7 @@
   import { startTelemetry } from '$lib/utils/telemetryBoot';
   import { startTelemetryShipping } from '$lib/utils/telemetryShipping';
   import { checkBootCrash, reportFromErrorBoundary } from '$lib/utils/crashBoot';
-  import { crashReporterService } from '$lib/services/crashReporterService';
+  import { crashReporterService } from '$lib/adapters/crashReporterService';
   import { setServices } from '$lib/ui/servicesContext';
   import { setAuth } from '$lib/ui/authContext';
   import { AuthStore } from '$lib/ui/auth.svelte';
@@ -48,7 +48,7 @@
   import DebugPanel from '$lib/ui/DebugPanel.svelte';
   import { GraphicsQualityStore } from '$lib/ui/graphicsQuality.svelte';
   import { provideGraphicsStore } from '$lib/ui/graphicsContext';
-  import { crashReportsPreferenceStore } from '$lib/services/crashReportsPreferenceStore';
+  import { crashReportsPreferenceStore } from '$lib/adapters/crashReportsPreferenceStore';
 
   let { children } = $props();
 

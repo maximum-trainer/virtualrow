@@ -5,7 +5,7 @@ import {
   localFrame,
   parseWaterAreas,
   type WaterRing,
-} from '../lib/services/waterAreaCentreline';
+} from '../lib/adapters/waterAreaCentreline';
 import type { Coordinate } from '../lib/types/index';
 
 const origin: Coordinate = { lat: 52.2, lng: 0.12 };

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import Canvas3DHost from '../lib/ui/Canvas3DHost.svelte';
 import type { RideAttach } from '../lib/ui/rideCanvas';
-import { crashReporterService } from '../lib/services/crashReporterService';
+import { crashReporterService } from '../lib/adapters/crashReporterService';
 import type { CrashPayload } from '../lib/types/crashPayload';
 
 // #542 AC11 / FR11: when the WebGPU engine declines (software adapter, no

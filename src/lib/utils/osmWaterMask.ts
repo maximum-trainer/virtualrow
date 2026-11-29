@@ -11,7 +11,7 @@
 // ============================================================================
 
 import type { Coordinate } from '../types/index';
-import type { OverpassElement } from '../services/routeEnrichmentService';
+import type { OverpassElement } from '../adapters/routeEnrichmentService';
 
 export interface Polygon {
   outer: Coordinate[];

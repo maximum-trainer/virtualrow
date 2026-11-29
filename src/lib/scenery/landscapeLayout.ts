@@ -28,7 +28,7 @@ import {
   type RouteEnrichmentData,
   type RouteSegmentEnrichment,
   type SceneryProfile,
-} from '../services/routeEnrichmentService';
+} from '../adapters/routeEnrichmentService';
 import { waterHalfWidthAt } from './waterHalfWidth';
 
 export const LANDSCAPE_OFFSET = 50;

@@ -49,7 +49,7 @@
   },
   "dependencies": {
     "chart.js": "^4.5.1",
-    "effect": "^4.1.7",
+    "effect": "^3.22.5",
     "maplibre-gl": "^6.15.0",
     "meshoptimizer": "^1.2.0",
     "supercluster": "^9.1.0"

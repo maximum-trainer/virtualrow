@@ -12,7 +12,7 @@ import {
 import type {
   SceneryProfile,
   WaterBodyType,
-} from '../lib/services/routeEnrichmentService';
+} from '../lib/adapters/routeEnrichmentService';
 
 const PROFILES: SceneryProfile[] = [
   'forest', 'residential', 'commercial', 'farmland', 'beach', 'wetland', 'fallback',

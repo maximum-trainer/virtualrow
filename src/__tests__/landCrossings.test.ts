@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { LAND_CROSSING_MIN_M, findLandCrossings, landCrossingNote } from '../lib/services/landCrossings';
+import { LAND_CROSSING_MIN_M, findLandCrossings, landCrossingNote } from '../lib/adapters/landCrossings';
 import type { Coordinate } from '../lib/types/index';
 
 // #752 FR1: a gate-chain leg tested against the water around it.

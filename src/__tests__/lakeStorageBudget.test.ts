@@ -12,8 +12,8 @@ import {
   OVERPASS_API_URL,
   RouteEnrichmentService,
   type OverpassElement,
-} from '../lib/services/routeEnrichmentService';
-import { runDetectionInline } from '../lib/services/routeDetectionRunner';
+} from '../lib/adapters/routeEnrichmentService';
+import { runDetectionInline } from '../lib/adapters/routeDetectionRunner';
 
 /** #493 NFR3 / AC10: a route's cache entry stays within 128 KB. */
 interface OsmFixture {

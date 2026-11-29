@@ -6,7 +6,7 @@ import SettingsPanel from '../lib/ui/SettingsPanel.svelte';
 import {
   CrashReportsPreferenceStore,
   CRASH_REPORTS_ENABLED_KEY,
-} from '../lib/services/crashReportsPreferenceStore';
+} from '../lib/adapters/crashReportsPreferenceStore';
 
 /**
  * SettingsPanel renders the Diagnostics opt-out (#473, FR8 / AC8 / AC9).

@@ -7,12 +7,12 @@
  * is deliberately NOT pulled in here — it is three.js code that lands with the
  * workout/scene slice.
  */
-import { createDefaultRowerAppearanceService } from '../services/profileSync';
+import { createDefaultRowerAppearanceService } from '../adapters/profileSync';
 import {
   DEFAULT_ROWER_APPEARANCE,
   type RowerAppearancePreference,
   type RowerAppearanceService,
-} from '../services/rowerAppearanceService';
+} from '../adapters/rowerAppearanceService';
 
 /**
  * #650 FR10 / AC10 — under Playwright, `__VIRTUALROW_APPEARANCE` reads back

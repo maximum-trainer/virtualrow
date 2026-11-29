@@ -29,7 +29,7 @@
     type Challenge,
     type ChallengeResult,
     type ChallengeStatus,
-  } from '../services/challengesService';
+  } from '../adapters/challengesService';
   import { formatSplit } from '../utils/formatters';
   import { challengeStatusLabel, formatChallengeWindow } from './challengeStatus';
 

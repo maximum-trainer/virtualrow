@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TREELINE_BUDGET, coastLandSide, landscapeScenery } from '../lib/scenery/landscapeScenery';
 import { LandCoverClass, classAt } from '../lib/scenery/landCoverMask';
-import type { LandCoverFeature, Landscape, ScenePoint } from '../lib/services/landscapeService';
+import type { LandCoverFeature, Landscape, ScenePoint } from '../lib/adapters/landscapeService';
 
 const square = (cx: number, cz: number, half: number): ScenePoint[] => [
   [cx - half, cz - half],

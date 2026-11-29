@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { DemoWorkoutPort } from '../lib/ports';
-import { demoWorkoutService } from '../lib/services/demoWorkoutService';
+import { demoWorkoutService } from '../lib/adapters/demoWorkoutService';
 import { demoIntervalWorkout } from '../lib/data/demoWorkout';
 
 describe('DemoWorkoutPort (#472 FR2, AC2)', () => {

@@ -10,7 +10,7 @@
  * draws each look; the base tints live here so a test can hold adjacent bands
  * apart and the shader reads the same numbers ({@link bankBiomeWgsl}).
  */
-import type { SceneryProfile } from '../../services/routeEnrichmentService';
+import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 
 export type BankBiome = 'meadow' | 'fields' | 'scrub' | 'green' | 'marsh' | 'woodland';
 

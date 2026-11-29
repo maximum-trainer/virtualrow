@@ -11,7 +11,7 @@
  * where the comparison would be dishonest, and the summary then renders
  * nothing (AC5.4 covers that path too — no challenge in flight, no line).
  */
-import { isRaceable, type ChallengeResult } from '../services/challengesService';
+import { isRaceable, type ChallengeResult } from '../adapters/challengesService';
 
 export interface ChallengeStanding {
   /** 1-based rank the row would have taken in the raceable field. */

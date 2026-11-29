@@ -9,9 +9,9 @@ import {
   resolveCourseGeometry,
   type RownativeCourseGeometryInput,
   type RownativeCoursePolygonPoint,
-} from '../lib/services/rownativeGeometry';
-import { RownativeService } from '../lib/services/rownativeService';
-import { RouteService } from '../lib/services/routeService';
+} from '../lib/adapters/rownativeGeometry';
+import { RownativeService } from '../lib/adapters/rownativeService';
+import { RouteService } from '../lib/adapters/routeService';
 import {
   geometryProvenanceBadge,
   geometryWarningNote,

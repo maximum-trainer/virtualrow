@@ -12,7 +12,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { attach, type RideRenderer } from '../../../lib/renderer';
-  import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../../../lib/services/rownativeGeometry';
+  import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../../../lib/adapters/rownativeGeometry';
   import { toEngineRoute } from '../../../lib/ui/sceneryRoute';
   import { routeTotalDistanceMeters } from '../../../lib/utils/geoUtils';
   import lap from '../../../__tests__/fixtures/rownative/115.json';

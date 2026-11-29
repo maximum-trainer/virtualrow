@@ -1,4 +1,4 @@
-import { runDetectionInline } from '../lib/services/routeDetectionRunner';
+import { runDetectionInline } from '../lib/adapters/routeDetectionRunner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WaterRoute } from '../lib/types/index';
 import {
@@ -34,7 +34,7 @@ import {
   splitCoordinatesIntoElevationBatches,
   type OverpassElement,
   type RouteEnrichmentData,
-} from '../lib/services/routeEnrichmentService';
+} from '../lib/adapters/routeEnrichmentService';
 
 const routeFixture: WaterRoute = {
   id: 'route-1',

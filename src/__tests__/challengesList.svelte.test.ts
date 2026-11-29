@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 import ChallengesListHarness from './fixtures/ChallengesListHarness.svelte';
 import type { Services } from '../lib/ports';
-import type { Challenge } from '../lib/services/challengesService';
+import type { Challenge } from '../lib/adapters/challengesService';
 
 /**
  * #415 Phase 2 — ChallengesList DOM contract. The three filters, the

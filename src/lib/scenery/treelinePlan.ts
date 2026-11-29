@@ -7,7 +7,7 @@
  * speck; nothing is placed past the landscape's reach. The nearest strips are
  * kept when the tier's budget (FR8) is smaller than the woods ask for.
  */
-import type { LandCoverFeature, ScenePoint } from '../services/landscapeService';
+import type { LandCoverFeature, ScenePoint } from '../adapters/landscapeService';
 
 export const TREELINE_MODEL_ID = 'f45-treeline-strip';
 /** The strip's authored length along its local X, metres. */
