@@ -193,6 +193,38 @@
         "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
       }
     ],
+    "17": [
+      {
+        "modelId": "r-17-piestany-colonnade-bridge",
+        "assetPath": "/assets/scenery/tier-r/17/r-17-piestany-colonnade-bridge.glb",
+        "distanceAlongRouteMeters": 700,
+        "bankSide": "centre",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-17-vah-stone-revetment",
+        "assetPath": "/assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
+        "distanceAlongRouteMeters": 300,
+        "bankSide": "left",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-17-thermia-palace-spa-hotel",
+        "assetPath": "/assets/scenery/tier-r/17/r-17-thermia-palace-spa-hotel.glb",
+        "distanceAlongRouteMeters": 480,
+        "bankSide": "right",
+        "lateralOffsetMeters": 90,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      }
+    ],
     "102": [
       {
         "modelId": "r-102-fish-creek-rowing-boathouse",
@@ -939,6 +971,134 @@
         "orientationDegrees": 0,
         "scale": 1,
         "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+      }
+    ],
+    "163": [
+      {
+        "modelId": "r-163-kief-finish-tower",
+        "assetPath": "/assets/scenery/tier-r/163/r-163-kief-finish-tower.glb",
+        "distanceAlongRouteMeters": 994,
+        "bankSide": "right",
+        "lateralOffsetMeters": 15,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-163-kief-gravel-reed-shore",
+        "assetPath": "/assets/scenery/tier-r/163/r-163-kief-gravel-reed-shore.glb",
+        "distanceAlongRouteMeters": 150,
+        "bankSide": "left",
+        "lateralOffsetMeters": 4,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-163-rhine-floodplain-poplars",
+        "assetPath": "/assets/scenery/tier-r/163/r-163-rhine-floodplain-poplars.glb",
+        "distanceAlongRouteMeters": 500,
+        "bankSide": "left",
+        "lateralOffsetMeters": 40,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      }
+    ],
+    "164": [
+      {
+        "modelId": "r-164-grosskraftwerk-mannheim",
+        "assetPath": "/assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.glb",
+        "distanceAlongRouteMeters": 5600,
+        "bankSide": "left",
+        "lateralOffsetMeters": 120,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-164-rhein-riprap-bank",
+        "assetPath": "/assets/scenery/tier-r/164/r-164-rhein-riprap-bank.glb",
+        "distanceAlongRouteMeters": 1500,
+        "bankSide": "right",
+        "lateralOffsetMeters": 10,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-164-rheinauen-poplar-stand",
+        "assetPath": "/assets/scenery/tier-r/164/r-164-rheinauen-poplar-stand.glb",
+        "distanceAlongRouteMeters": 3200,
+        "bankSide": "right",
+        "lateralOffsetMeters": 50,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      }
+    ],
+    "166": [
+      {
+        "modelId": "r-166-weeks-footbridge",
+        "assetPath": "/assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
+        "distanceAlongRouteMeters": 1950,
+        "bankSide": "centre",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 0,
+        "scale": 1.6,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-166-charles-granite-seawall",
+        "assetPath": "/assets/scenery/tier-r/166/r-166-charles-granite-seawall.glb",
+        "distanceAlongRouteMeters": 1200,
+        "bankSide": "right",
+        "lateralOffsetMeters": 45,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-166-harvard-house-tower",
+        "assetPath": "/assets/scenery/tier-r/166/r-166-harvard-house-tower.glb",
+        "distanceAlongRouteMeters": 2100,
+        "bankSide": "right",
+        "lateralOffsetMeters": 150,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      }
+    ],
+    "168": [
+      {
+        "modelId": "r-168-sra-fish-creek-boathouse",
+        "assetPath": "/assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
+        "distanceAlongRouteMeters": 3120,
+        "bankSide": "right",
+        "lateralOffsetMeters": 22,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-168-fish-creek-reed-bank",
+        "assetPath": "/assets/scenery/tier-r/168/r-168-fish-creek-reed-bank.glb",
+        "distanceAlongRouteMeters": 1400,
+        "bankSide": "left",
+        "lateralOffsetMeters": 6,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+      },
+      {
+        "modelId": "r-168-fish-creek-hardwood-treeline",
+        "assetPath": "/assets/scenery/tier-r/168/r-168-fish-creek-hardwood-treeline.glb",
+        "distanceAlongRouteMeters": 2000,
+        "bankSide": "right",
+        "lateralOffsetMeters": 35,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
       }
     ]
   }

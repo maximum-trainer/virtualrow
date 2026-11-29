@@ -36,4 +36,6 @@ export const BRIDGE_SPANS: Readonly<Record<string, BridgeSpanProfile>> = {
   'r-143-route-29-schuylerville-bridge': {axis: 'x', start: -29, length: 58, openings: []},
   'r-147-twentekanaal-bowstring-bridge': {axis: 'x', start: -27.5, length: 55, openings: []},
   'r-15-new-hope-lambertville-truss-bridge': {axis: 'x', start: -30.3, length: 60.6, openings: []},
+  'r-166-weeks-footbridge': {axis: 'x', start: -27.6, length: 55.2, openings: []},
+  'r-17-piestany-colonnade-bridge': {axis: 'x', start: -5.4978, length: 10.9957, openings: []},
 };
