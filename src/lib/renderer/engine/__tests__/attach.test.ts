@@ -349,6 +349,49 @@ describe('attach', () => {
       }
     });
 
+    // #908 — the loader fetches a model's LOD1 only after its LOD0 settles,
+    // so one model takes one of the start loader's in-flight slots, not two.
+    // Before the fix the parallel Promise.all pushed a short row's peak past
+    // the #287 host cap (26 vs 20 on main @ 70eadc8).
+    it('fetches a model LOD1 only after its LOD0 settles (#908)', async () => {
+      const original = globalThis.fetch;
+      const { readFileSync } = await import('node:fs');
+      const { resolve } = await import('node:path');
+      const { resetSceneryManifest } = await import('../../../utils/sceneryManifest');
+      resetSceneryManifest();
+      const bytes = readFileSync(resolve(process.cwd(), 'public/assets/scenery/tier-a/a01-buoy-lane-sphere.glb'));
+      const manifestBytes = readFileSync(resolve(process.cwd(), 'public/assets/scenery/manifest.json'));
+      const inFlight = new Set<string>();
+      const lod1Overlaps = new Set<string>();
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+        if (url.endsWith('/manifest.json')) return new Response(manifestBytes);
+        if (!url.includes('/assets/scenery/')) return new Response(null, { status: 404 });
+        const match = url.match(/\/([^/]+?)(\.lod1)?\.glb(?:\?|$)/);
+        const base = match?.[1] ?? '';
+        const isLod1 = !!match?.[2];
+        if (isLod1 && inFlight.has(base)) lod1Overlaps.add(base);
+        const key = isLod1 ? `${base}.lod1` : base;
+        inFlight.add(key);
+        await new Promise((r) => setTimeout(r, 1));
+        inFlight.delete(key);
+        return new Response(bytes);
+      }) as typeof fetch;
+      try {
+        const renderer = (await attach(makeMockCanvas(), { testMode: true, route })) as unknown as WithTest & {
+          _telemetry: { scenery: Scenery };
+        };
+        // b04-boat-rack-outdoor has a LOD1 in the manifest; its LOD0 must
+        // be done before the LOD1 is requested.
+        expect(renderer._telemetry.scenery.nearStartIds).toContain('b04-boat-rack-outdoor');
+        expect([...lod1Overlaps], 'a model LOD1 fetched while its LOD0 was still in flight').toEqual([]);
+        renderer.dispose();
+      } finally {
+        globalThis.fetch = original;
+        resetSceneryManifest();
+      }
+    });
+
     // #753 FR1 — a stake's turn buoy is engine course furniture like the lane buoys.
     it('places a turn buoy at a stake and loads it with the start', async () => {
       const original = globalThis.fetch;

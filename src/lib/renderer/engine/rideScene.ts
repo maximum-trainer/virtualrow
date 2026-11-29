@@ -1174,17 +1174,18 @@ export const createRideScene = async (
     // Decode + merge off-thread. Tier-E vegetation is lifted inside the
     // worker via `VEGETATION_ALBEDO_GAIN` so the main thread never touches
     // the raw colour buffer; buildings (tier-D) pass through unchanged.
-    // #727 FR4 — and its LOD1 alongside, when the manifest lists one. An
+    // #727 FR4 — and its LOD1 after, when the manifest lists one. An
     // LOD1 that fails to load only costs the distant cells their saving.
+    // #908 — LOD1 is fetched AFTER LOD0, not alongside: each model took
+    // two of the start loader's in-flight slots, pushing a short row past
+    // the #287 host cap of ~20 to 503s and failed ids.
     const hasLod = !!(await loadSceneryManifest())?.models[base]?.lod1;
-    const [decoded, lod1] = await Promise.all([
-      decoderPool.decode(id, url, applyVegetationGain),
-      hasLod
-        ? decoderPool
-            .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod1.glb`), applyVegetationGain)
-            .catch(() => undefined)
-        : undefined,
-    ]);
+    const decoded = await decoderPool.decode(id, url, applyVegetationGain);
+    const lod1 = hasLod
+      ? await decoderPool
+          .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod1.glb`), applyVegetationGain)
+          .catch(() => undefined)
+      : undefined;
     return lod1 ? { ...decoded, lod1 } : decoded;
   };
   /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
