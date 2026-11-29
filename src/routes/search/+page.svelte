@@ -17,12 +17,16 @@
     formatSnapshotDistance,
     geometryProvenanceBadge,
   } from '$lib/utils/geometryProvenance';
+  import { loadSessions } from '$lib/services/localStorageWorkoutStore';
+  import { bestRowOnRoute } from '../../components/rower3d/ghost';
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
   import { canRefreshGeometry, extractRouteStatus, routeGeometrySource } from '$lib/ui/routesStore.svelte';
   import { getServices } from '$lib/ui/servicesContext';
+  import { getSessionStore } from '$lib/ui/sessionContext';
+  import { getRideSession } from '$lib/ui/rideSessionContext';
   import RouteOverviewMap from '$lib/ui/RouteOverviewMap.svelte';
-  import RouteDetailOverlay from '$lib/ui/RouteDetailOverlay.svelte';
+  import RouteDetailsPane from '$lib/ui/RouteDetailsPane.svelte';
   import RownativeRouteImport from '$lib/ui/RownativeRouteImport.svelte';
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
   import type { RownativeBundledCourse } from '$lib/services/rownativeService';
@@ -32,6 +36,16 @@
   const auth = getAuth();
   const routes = getRoutesStore();
   const services = getServices();
+  const session = getSessionStore();
+  const ride = getRideSession();
+
+  // #821 FR5 — "best on this route" tracks the pane's currently-shown route.
+  const bestRowHere = $derived.by(() => {
+    const user = auth.user;
+    const route = routes.routeDetailOpen;
+    if (!user || !route) return null;
+    return bestRowOnRoute(loadSessions(user.id), route.id);
+  });
 
   // #822 phase 1: every established rownative course renders as a pin on
   // the world map, read from the bundled snapshot (ships with the app, so
@@ -72,9 +86,17 @@
 
   const DIFFICULTIES = ['all', 'easy', 'moderate', 'hard'] as const;
 
-  /** Select a route and go to the Row screen, as App.tsx switched currentView. */
+  /** Populate the inline details pane. #821 FR2: map pin or drawer row click. */
   function selectRoute(route: WaterRoute) {
+    routes.routeDetailOpen = route;
+  }
+
+  /** Commit the pane's selection and go to the Row screen (#821 FR2). */
+  function startRowFromPane() {
+    const route = routes.routeDetailOpen;
+    if (!route) return;
     routes.selectRoute(route);
+    routes.routeDetailOpen = null;
     void goto(`${base}/`);
   }
 
@@ -166,16 +188,15 @@
         </div>
       </section>
 
-      <RouteDetailOverlay
+      <RouteDetailsPane
         route={routes.routeDetailOpen}
-        onClose={() => (routes.routeDetailOpen = null)}
+        {ride}
+        ghostChoice={session.ghostChoice}
+        onGhostChange={(choice) => (session.ghostChoice = choice)}
+        hasBest={bestRowHere !== null}
+        bestPace={bestRowHere?.averagePace ?? null}
         showBackdrop={showAuthFeatures}
-        onStartRow={() => {
-          if (routes.routeDetailOpen) {
-            selectRoute(routes.routeDetailOpen);
-            routes.routeDetailOpen = null;
-          }
-        }}
+        onStartRow={startRowFromPane}
       />
 
       <div class="route-search-drawer" id="route-search-drawer">
