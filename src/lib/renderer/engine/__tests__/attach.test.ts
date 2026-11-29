@@ -316,8 +316,11 @@ describe('attach', () => {
       curvePoints: [[0, 0, 0], [0, 0, -3000]] as [number, number, number][],
       totalDistanceMeters: 3000,
       sceneryGlbs: [
-        // Nearest instance 300 m in: inside the start window.
-        { id: 'b04-boat-rack-outdoor', instances: [{ position: [30, 0, -2000], rotationY: 0, scale: 1 }, { position: [30, 0, -300], rotationY: 0, scale: 1 }] },
+        // Nearest instance 150 m in: inside the first-frame window
+        // (#957 FR5, `FIRST_FRAME_LOOKAHEAD_METERS`).
+        { id: 'b04-boat-rack-outdoor', instances: [{ position: [30, 0, -2000], rotationY: 0, scale: 1 }, { position: [30, 0, -150], rotationY: 0, scale: 1 }] },
+        // 580 m in: inside the stream look-ahead but outside the first-frame
+        // window — streams in during the first frames rather than blocking.
         { id: 'b05-quay-wall-stone', instances: [{ position: [-30, 0, -580], rotationY: 0, scale: 1 }] },
         // 1.5 km in: streams in later.
         { id: 'b02-boathouse-uk-victorian', instances: [{ position: [-30, 0, -1500], rotationY: 0, scale: 1 }] },
@@ -329,7 +332,7 @@ describe('attach', () => {
       reveals: { id: string }[];
     };
 
-    it('registers every model near the start before the first frame, without a fade', async () => {
+    it('registers every first-frame model before the first frame, without a fade (#726 FR1, #957 FR5)', async () => {
       const original = globalThis.fetch;
       globalThis.fetch = await serve();
       try {
@@ -337,12 +340,44 @@ describe('attach', () => {
           _telemetry: { scenery: Scenery };
         };
         const scenery = renderer._telemetry.scenery;
-        // The engine's own course furniture at the start is in the window too.
+        // The engine's own course furniture at the start is in the first-frame
+        // window too. b04's nearest instance is 150 m in; b05 at 580 m streams.
         expect(scenery.nearStartIds).toContain('b04-boat-rack-outdoor');
-        expect(scenery.nearStartIds).toContain('b05-quay-wall-stone');
+        expect(scenery.nearStartIds, 'b05 at 580 m streams, it is not first-frame').not.toContain('b05-quay-wall-stone');
         expect(scenery.nearStartIds).not.toContain('b02-boathouse-uk-victorian');
-        expect([...(scenery.registeredAtFirstFrame ?? [])].sort()).toEqual([...scenery.nearStartIds].sort());
-        expect(scenery.reveals, 'models placed before the start do not fade').toEqual([]);
+        // #957 FR5 — the first-frame set must be resident; streamed near
+        // models may also arrive in time, so this is a superset check.
+        for (const id of scenery.nearStartIds) expect(scenery.registeredAtFirstFrame ?? []).toContain(id);
+        expect(
+          scenery.reveals.filter((r) => scenery.nearStartIds.includes(r.id)),
+          'first-frame models do not fade',
+        ).toEqual([]);
+        renderer.dispose();
+      } finally {
+        globalThis.fetch = original;
+      }
+    });
+
+    // #957 FR5 — a model inside the stream look-ahead but outside the
+    // first-frame window streams in during the first frames rather than
+    // holding up attach().
+    it('streams a near-start model past the first-frame window (#957 FR5)', async () => {
+      const original = globalThis.fetch;
+      globalThis.fetch = await serve();
+      try {
+        const renderer = (await attach(makeMockCanvas(), { testMode: true, route })) as unknown as WithTest & {
+          _telemetry: { scenery: Scenery };
+        };
+        const scenery = renderer._telemetry.scenery;
+        // Give the streamed fetches a few frames to land.
+        for (let i = 0; i < 20 && !scenery.reveals.some((r) => r.id === 'b05-quay-wall-stone'); i += 1) {
+          renderer._frameOnce();
+          await new Promise((r) => setTimeout(r, 5));
+        }
+        expect(
+          scenery.reveals.map((r) => r.id),
+          'b05 at 580 m fades in once streamed',
+        ).toContain('b05-quay-wall-stone');
         renderer.dispose();
       } finally {
         globalThis.fetch = original;
@@ -399,7 +434,9 @@ describe('attach', () => {
       try {
         const withStake = (await attach(makeMockCanvas(), {
           testMode: true,
-          route: { ...route, turnBuoys: [{ x: 15, z: -400 }] },
+          // #957 FR5 — the stake must be inside the first-frame window to
+          // still ship with the start (previous distance 400 m now streams).
+          route: { ...route, turnBuoys: [{ x: 15, z: -150 }] },
         })) as unknown as WithTest & { _telemetry: { scenery: Scenery } };
         expect(withStake._telemetry.scenery.nearStartIds).toContain('a02-buoy-turn-cylinder');
         withStake.dispose();
@@ -430,7 +467,9 @@ describe('attach', () => {
         expect([...phases].sort()).toEqual(['atlas', 'boat', 'crew', 'frame', 'scene', 'scenery-near']);
         expect(phases.indexOf('frame')).toBeGreaterThan(phases.indexOf('scenery-near'));
         expect(phases.indexOf('scenery-near')).toBeGreaterThan(phases.indexOf('scene'));
-        expect(reported.find(([p]) => p === 'scenery-near')?.[1]).toBe('done');
+        // #957 FR5 — "streaming" when models are still arriving past the
+        // first-frame window; "done" only when the whole look-ahead fit in it.
+        expect(reported.find(([p]) => p === 'scenery-near')?.[1]).toMatch(/^(done|streaming)$/);
         renderer._frameOnce();
         expect(reported.filter(([p]) => p === 'frame')).toHaveLength(1);
         renderer.dispose();

@@ -257,6 +257,15 @@ export const sceneryModelsToUnload = (
 
 /** #726 FR2 — the shortest look-ahead, however slow the boat. */
 export const SCENERY_LOOKAHEAD_FLOOR_METRES = 600;
+/**
+ * #957 FR5 — the start-loader's blocking window. Only models with an
+ * instance inside this many metres of the start are awaited before the
+ * first frame draws; everything else between here and
+ * {@link SCENERY_LOOKAHEAD_FLOOR_METRES} streams in during the first
+ * frames via the normal `streamScenery` path, so a kit-dense start never
+ * holds the row up.
+ */
+export const FIRST_FRAME_LOOKAHEAD_METERS = 200;
 /** #726 FR2 — seconds of travel the look-ahead covers at the current speed. */
 export const SCENERY_LOOKAHEAD_SECONDS = 60;
 

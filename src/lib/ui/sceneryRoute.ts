@@ -684,18 +684,19 @@ export const toEngineRoute = (
     spriteProps.push(...fillSprites);
     pools.push(...batchFoliagePools(spriteProps, speciesCount, routeLength, FOLIAGE_CHUNK_METRES));
     // #725 FR9 — the distant silhouettes, 2 and 4 km out, on medium and up.
-    // A route with real terrain has its own hills on the horizon (#763).
-    // Kept off every leg's water like the bank (a lap of a lake bends back).
-    const silhouettes = realTerrain
-      ? []
-      : onShore(planDistantSilhouettes({
-          routeId: route.id,
-          curve,
-          mode,
-          dominantProfile: profiles[0] ?? 'fallback',
-          landSide: landSide ?? null,
-          assetScale: ASSET_SCALE,
-        }), (p) => [p.position[0], p.position[2]]);
+    // #957 FR3 — the silhouettes run on every route, whether or not the real
+    // terrain gives it its own hills; the `#763` horizon-relief landforms
+    // stand in front of them and merging is on identity of position, not
+    // either source's origin. Kept off every leg's water like the bank (a
+    // lap of a lake bends back).
+    const silhouettes = onShore(planDistantSilhouettes({
+      routeId: route.id,
+      curve,
+      mode,
+      dominantProfile: profiles[0] ?? 'fallback',
+      landSide: landSide ?? null,
+      assetScale: ASSET_SCALE,
+    }), (p) => [p.position[0], p.position[2]]);
     for (const p of silhouettes) {
       const list = grouped.get(p.id as SceneryModelId) ?? [];
       list.push({ position: p.position, rotationY: p.rotationY, scale: p.scale });

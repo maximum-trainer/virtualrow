@@ -118,7 +118,7 @@ export interface RideRendererOptions {
    * #726 VP-08 FR1 — each engine load phase as it settles, for the
    * loading bar.
    */
-  readonly onLoadPhase?: (phase: string, status: 'done' | 'failed') => void;
+  readonly onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
   /**
    * #803 — true while the host's loading screen still covers the canvas.
    * The engine keeps drawing behind it, and reports ready only once it has
