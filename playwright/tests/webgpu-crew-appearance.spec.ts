@@ -113,3 +113,49 @@ test('webgpu crew appearance seam re-tints the rower on the next frame', async (
   // only land here on a real GPU.
   expect(hasLoudRed).toBe(true);
 });
+
+/**
+ * #650 AC4 — the same seam reaches the scull: a loud-green hull, with the
+ * crew left at the default navy, shows green on the next frame.
+ */
+test('webgpu crew appearance seam re-tints the scull hull on the next frame (#650)', async ({ page }) => {
+  await page.goto('./smoke/boat');
+  const main = page.getByTestId('webgpu-boat-smoke');
+  await expect(main).toBeVisible();
+  if ((await main.getAttribute('data-status')) !== 'ready') return;
+  await page.waitForTimeout(600);
+  const called = await page.evaluate(() => {
+    const w = window as unknown as {
+      __ROWER3D_SET_APPEARANCE?: (p: unknown) => void;
+      __ROWER3D_FORCE_RENDER?: () => void;
+    };
+    if (!w.__ROWER3D_SET_APPEARANCE) return false;
+    const navy = [0.118, 0.227, 0.373, 1];
+    w.__ROWER3D_SET_APPEARANCE({
+      top: navy, shorts: navy, shoes: navy, hair: navy, hat: navy,
+      hull: [0, 1, 0, 1],
+      hullUnderside: [0, 1, 0, 1],
+    });
+    w.__ROWER3D_FORCE_RENDER?.();
+    return true;
+  });
+  expect(called).toBe(true);
+  const hasLoudGreen = await page.evaluate(() => {
+    const c = document.querySelector('[data-testid="webgpu-boat-smoke"] canvas') as HTMLCanvasElement | null;
+    if (!c) return false;
+    const copy = document.createElement('canvas');
+    copy.width = c.width;
+    copy.height = c.height;
+    const ctx = copy.getContext('2d');
+    if (!ctx) return false;
+    try {
+      ctx.drawImage(c, 0, 0);
+    } catch { return false; }
+    const data = ctx.getImageData(0, 0, copy.width, copy.height).data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 1] > 150 && data[i + 1] - data[i] > 60 && data[i + 1] - data[i + 2] > 60) return true;
+    }
+    return false;
+  });
+  expect(hasLoudGreen).toBe(true);
+});

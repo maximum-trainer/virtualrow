@@ -19,11 +19,36 @@ describe('RowerAppearancePicker.svelte', () => {
     expect(container.querySelector('.rower-appearance-summary')?.textContent).toBe(
       'Rower appearance',
     );
-    const labels = Array.from(container.querySelectorAll('.rower-appearance-label')).map((n) =>
-      n.textContent,
-    );
+    const rower = container.querySelector('details[data-testid="rower-appearance"]')!;
+    const labels = Array.from(rower.querySelectorAll('.rower-appearance-label')).map((n) => n.textContent);
     // Default hat is 'none', so the hat-colour row is hidden.
     expect(labels).toEqual(['Top', 'Shorts', 'Shoes', 'Hair', 'Hairstyle', 'Hat']);
+  });
+
+  it('has a Boat group with the five scull slots (#650 FR2, AC1)', () => {
+    const { container } = render(RowerAppearancePicker, {
+      appearance: DEFAULT_ROWER_APPEARANCE,
+      onChange: vi.fn(),
+    });
+    const boat = container.querySelector('details[data-testid="boat-appearance"]');
+    expect(boat).not.toBeNull();
+    expect(boat!.querySelector('.rower-appearance-summary')?.textContent).toBe('Boat appearance');
+    const labels = Array.from(boat!.querySelectorAll('.rower-appearance-label')).map((n) => n.textContent);
+    expect(labels).toEqual(['Hull', 'Hull underside', 'Riggers', 'Oar shafts', 'Oar blades']);
+    // FR9 — every swatch is named, and the authored default is the checked one.
+    const hull = boat!.querySelector('[role="radiogroup"][aria-label="Hull"]')!;
+    const swatches = Array.from(hull.querySelectorAll('[role="radio"]'));
+    expect(swatches).toHaveLength(8);
+    for (const s of swatches) expect(s.getAttribute('aria-label')).toBeTruthy();
+    expect(hull.querySelector('[aria-checked="true"]')?.getAttribute('aria-label')).toBe('Ivory');
+  });
+
+  it('reports a boat swatch pick through onChange (#650 AC1)', async () => {
+    const onChange = vi.fn();
+    const { container } = render(RowerAppearancePicker, { appearance: DEFAULT_ROWER_APPEARANCE, onChange });
+    const blade = container.querySelector('[role="radiogroup"][aria-label="Oar blades"] [aria-label="Oxford blue"]')!;
+    await fireEvent.click(blade);
+    expect(onChange).toHaveBeenCalledWith('oarBlade', 'oxford-blue');
   });
 
   it('shows the hat-colour row only when a hat is worn', () => {

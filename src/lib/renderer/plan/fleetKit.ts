@@ -21,7 +21,7 @@ import {
   type HairstyleId,
   type HatId,
 } from '../../../components/rower3d/rowerAppearance';
-import type { RowerAppearancePreference } from '../../services/rowerAppearanceService';
+import { DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../services/rowerAppearanceService';
 import { hexToRgba, paletteFromPreference, type CrewPalette } from './crewPalette';
 
 /** The golden ratio, φ. */
@@ -95,6 +95,9 @@ export const fleetKitPreference = (
     hairstyle: pick(HAIRSTYLE_OPTIONS, seed, 0x85ebca6b).id as HairstyleId,
     hat,
     hatColor: pick(HAT_PALETTE, seed, 0xc2b2ae35).id,
+    // The fleet's riggers and oars stay as authored; its hull takes the
+    // member's FLEET_HULL_PALETTE colour per instance (#713 D3a).
+    ...DEFAULT_SCULL_APPEARANCE,
   };
 };
 
