@@ -46,11 +46,6 @@ const setup = (routes: WaterRoute[]) => {
   const services = {
     routeService: { getAllRoutes: vi.fn(() => [...routes]), getRouteById: vi.fn() },
     routeEnrichmentService: enrichment,
-    defaultRoutePreferenceStore: {
-      resolveDefaultRouteId: vi.fn(() => null),
-      setDefaultRouteId: vi.fn(),
-      clearDefaultRouteId: vi.fn(),
-    },
     rownativeService: rownative,
   } as unknown as Services;
   const store = new RoutesStore(services);

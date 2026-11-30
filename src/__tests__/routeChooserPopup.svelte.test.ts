@@ -40,7 +40,6 @@ function renderMap(props: Record<string, unknown> = {}) {
   const onRownativeSelect = vi.fn();
   const utils = render(RouteOverviewMap, {
     routes: [],
-    defaultRouteId: null,
     selectedRouteId: null,
     rownativePreviews: STONEHAVEN,
     onSelect,
@@ -96,15 +95,17 @@ describe('route chooser pop-up (#822 FR2-FR6)', () => {
     expect(popup(container)).toBeNull();
   });
 
-  it('puts the default route first and opens its detail on pick', async () => {
+  it('opens the picked route alphabetically — no default-route star (#955)', async () => {
     const mine = route('mine', 'Zeta loop', 56.9606, -2.2014);
-    const { container, onSelect } = renderMap({ routes: [mine], defaultRouteId: 'mine' });
+    const { container, onSelect } = renderMap({ routes: [mine] });
     await fireEvent.click(container.querySelector('[data-testid="route-cluster"]')!);
 
-    const first = items(container)[0];
-    expect(first.textContent).toContain('★');
-    expect(first.textContent).toContain('moderate');
-    await fireEvent.click(first);
+    const texts = items(container).map((b) => b.textContent ?? '');
+    expect(texts.some((t) => t.includes('★'))).toBe(false);
+    // "Zeta loop" sorts last alphabetically among the three members.
+    const zeta = items(container).find((b) => b.textContent?.includes('Zeta loop'))!;
+    expect(zeta).not.toBeUndefined();
+    await fireEvent.click(zeta);
     expect(onSelect).toHaveBeenCalledWith(mine);
   });
 
