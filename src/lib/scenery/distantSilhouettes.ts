@@ -4,20 +4,26 @@
  * receding into the haze rather than a hard edge.
  *
  * Two rows of kit models (no runtime geometry, #623):
- *  - the far row (D a): nine per route at about 4 km, on `medium` and up,
- *    drawn now that the camera reaches 5 km (`CAMERA_FAR_M`);
- *  - the middle row (D c): nine at about 2 km, scaled to half the far row.
- * Past both, the sky pass draws a ridge line on the horizon itself (D b,
- * `HORIZON_RIDGE_WGSL` in `passes/sky.wgsl`) on every tier.
+ *  - the far row (#957 FR1/FR2): nine authored mountain silhouettes
+ *    (`MOUNTAIN_CATALOGUE`, `m-01`…`m-09` from `tier-m`) per route at about
+ *    4 km, on `medium` and up, drawn now that the camera reaches 5 km
+ *    (`CAMERA_FAR_M`);
+ *  - the middle row (D c): nine kit hills at about 2 km, scaled to half the
+ *    far row, drawn from the route's biome.
  *
  * Which models: the route's own silhouettes from `route-placements.json`
  * (#449) where it lists any (`lateralOffsetMeters` of a kilometre or more),
- * else a catalogue keyed by the route's dominant biome. Positions come from
- * a hash of the route id, so a route looks the same on every ride.
+ * else the mountain kit (far row) and the biome-keyed hills catalogue (mid
+ * row). Positions come from a hash of the route id, so a route looks the
+ * same on every ride.
  *
  * Each placement's id carries an `@far` / `@mid` suffix: the same GLB, drawn
  * with no draw-distance limit, no shadow, and as a silhouette in the sky's
  * colour (`SILHOUETTE_STRENGTH`) instead of the haze that would hide it.
+ *
+ * #957 FR2 — the sky-shader `horizonRidge()` is gone now that the mountain
+ * kit is resident; the authored `m-*` meshes are the only backdrop past the
+ * mid row.
  */
 import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import type { RouteCurve } from '../renderer/math/curve';
@@ -45,13 +51,30 @@ export const silhouetteRowOf = (id: string): SilhouetteRow | null =>
 /** The kit model a (possibly suffixed) id draws. */
 export const silhouetteBaseId = (id: string): string => id.replace(/@(far|mid)$/, '');
 
-/** Kit backdrop models per biome family. */
+/** Kit backdrop models per biome family — mid row only (#957 FR2). */
 export const SILHOUETTE_CATALOGUE: Readonly<Record<'wooded' | 'open' | 'built' | 'coast', readonly string[]>> = {
   wooded: ['f11-hillside-wooded', 'f45-treeline-strip', 'f46-hill-ridge-far'],
   open: ['f10-ridge-rolling-meadow', 'f46-hill-ridge-far', 'f12-bluff-steep'],
   built: ['f47-skyline-strip', 'f46-hill-ridge-far', 'f10-ridge-rolling-meadow'],
   coast: ['g12-islet-sandy-scrub', 'f12-bluff-steep', 'f46-hill-ridge-far'],
 };
+
+/**
+ * #957 FR1 / FR2 — the mountain kit (`m-01`…`m-09`, `tier-m/`). The far row
+ * draws from this instead of the hills catalogue, and the sky-shader ridge
+ * (`horizonRidge()`) is deleted now that the kit is resident.
+ */
+export const MOUNTAIN_CATALOGUE: readonly string[] = [
+  'm-01',
+  'm-02',
+  'm-03',
+  'm-04',
+  'm-05',
+  'm-06',
+  'm-07',
+  'm-08',
+  'm-09',
+];
 
 export const silhouetteFamilyFor = (profile: SceneryProfile): keyof typeof SILHOUETTE_CATALOGUE => {
   if (['forest', 'woodland', 'forest-medium', 'forest-high', 'orchard'].includes(profile)) return 'wooded';
@@ -89,14 +112,21 @@ export const planDistantSilhouettes = (args: {
   assetScale: number;
 }): SilhouettePlacement[] => {
   const { routeId, curve, mode, dominantProfile, assetScale } = args;
-  const models = args.routeModels && args.routeModels.length > 0
+  // #957 FR2 — the far row draws authored mountains (m-01…m-09); the mid
+  // row keeps the biome-keyed hills. A route's own `routeModels` (#449)
+  // override both.
+  const hillModels = args.routeModels && args.routeModels.length > 0
     ? args.routeModels
     : SILHOUETTE_CATALOGUE[silhouetteFamilyFor(dominantProfile)];
+  const mountainModels = args.routeModels && args.routeModels.length > 0
+    ? args.routeModels
+    : MOUNTAIN_CATALOGUE;
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   const out: SilhouettePlacement[] = [];
   for (const row of silhouetteRowsFor(mode)) {
     const distance = row === 'far' ? FAR_ROW_M : MID_ROW_M;
     const scale = (row === 'far' ? FAR_ROW_SCALE : MID_ROW_SCALE) * assetScale;
+    const models = row === 'far' ? mountainModels : hillModels;
     for (let i = 0; i < SILHOUETTES_PER_ROW; i += 1) {
       const h = (k: string) => floorHash(`${routeId}|silhouette|${row}|${i}|${k}`);
       const t = Math.min(0.999, (i + 0.2 + h('t') * 0.6) / SILHOUETTES_PER_ROW);
@@ -124,59 +154,5 @@ export const planDistantSilhouettes = (args: {
   return out;
 };
 
-/**
- * #725 FR9 (D b) — past both rows, a ridge line on the horizon itself, drawn
- * by the sky pass on every tier: a low, rolling skyline a fraction of a
- * degree to a degree and a half above the horizon, the sky's colour darkened
- * by {@link HORIZON_RIDGE_STRENGTH}. It is shading on the sky dome (a retained
- * #623 exception), not geometry.
- */
-export const HORIZON_RIDGE_MIN_DEG = 0.25;
-export const HORIZON_RIDGE_MAX_DEG = 1.4;
-export const HORIZON_RIDGE_STRENGTH = 0.2;
-
-const ridgeOctave = (x: number): number => {
-  const i = Math.floor(x);
-  const f = x - i;
-  const u = f * f * (3 - 2 * f);
-  const hash = (n: number) => {
-    const s = Math.sin(n * 127.1) * 43758.5453;
-    return s - Math.floor(s);
-  };
-  return hash(i) + (hash(i + 1) - hash(i)) * u;
-};
-
-/** The ridge's height above the horizon at world azimuth `az` (radians), degrees. */
-export const horizonRidgeDeg = (az: number): number => {
-  const x = (az / (2 * Math.PI) + 0.5) * 24;
-  const n = ridgeOctave(x) * 0.6 + ridgeOctave(x * 2.7 + 13) * 0.3 + ridgeOctave(x * 7.1 + 41) * 0.1;
-  return HORIZON_RIDGE_MIN_DEG + (HORIZON_RIDGE_MAX_DEG - HORIZON_RIDGE_MIN_DEG) * n;
-};
-
-/** The shader twin; `horizonRidge(ray, col)` darkens the sky below the ridge line. */
-export const HORIZON_RIDGE_WGSL = /* wgsl */ `
-const HORIZON_RIDGE_MIN_DEG: f32 = ${HORIZON_RIDGE_MIN_DEG.toFixed(3)};
-const HORIZON_RIDGE_MAX_DEG: f32 = ${HORIZON_RIDGE_MAX_DEG.toFixed(3)};
-const HORIZON_RIDGE_STRENGTH: f32 = ${HORIZON_RIDGE_STRENGTH.toFixed(3)};
-fn ridgeHash(n: f32) -> f32 {
-  return fract(sin(n * 127.1) * 43758.5453);
-}
-fn ridgeOctave(x: f32) -> f32 {
-  let i = floor(x);
-  let f = x - i;
-  let u = f * f * (3.0 - 2.0 * f);
-  return mix(ridgeHash(i), ridgeHash(i + 1.0), u);
-}
-fn horizonRidgeDeg(az: f32) -> f32 {
-  let x = (az / 6.2831853 + 0.5) * 24.0;
-  let n = ridgeOctave(x) * 0.6 + ridgeOctave(x * 2.7 + 13.0) * 0.3 + ridgeOctave(x * 7.1 + 41.0) * 0.1;
-  return HORIZON_RIDGE_MIN_DEG + (HORIZON_RIDGE_MAX_DEG - HORIZON_RIDGE_MIN_DEG) * n;
-}
-fn horizonRidge(ray: vec3<f32>, col: vec3<f32>) -> vec3<f32> {
-  let elev = degrees(asin(clamp(ray.y, -1.0, 1.0)));
-  let ridge = horizonRidgeDeg(atan2(ray.x, ray.z));
-  // A soft edge a hundredth of a degree wide, so the line does not shimmer.
-  let below = 1.0 - smoothstep(ridge - 0.04, ridge + 0.04, elev);
-  return mix(col, col * vec3<f32>(0.68, 0.73, 0.82), HORIZON_RIDGE_STRENGTH * below);
-}
-`;
+// #957 FR2 / FR6 — the sky-shader horizon ridge is gone. Distant mountains
+// come only from the authored `m-*` kit drawn through `sceneryMeshPass`.

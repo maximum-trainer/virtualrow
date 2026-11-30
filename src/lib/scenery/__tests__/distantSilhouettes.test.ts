@@ -4,6 +4,7 @@ import { vec3 } from '../../renderer/math/vec3';
 import {
   FAR_ROW_M,
   MID_ROW_M,
+  MOUNTAIN_CATALOGUE,
   SILHOUETTES_PER_ROW,
   SILHOUETTE_CATALOGUE,
   planDistantSilhouettes,
@@ -58,19 +59,24 @@ describe('distant silhouettes (#725 FR9, AC-R3)', () => {
     expect(plan('seeded', 'extra-high')).toHaveLength(SILHOUETTES_PER_ROW * 2);
   });
 
-  it('picks the models by the route biome', () => {
+  it('picks the mid-row hills by biome and the far-row mountains from the kit (#957 FR2)', () => {
     expect(silhouetteFamilyFor('small-city')).toBe('built');
     expect(silhouetteFamilyFor('beach')).toBe('coast');
     for (const p of plan('seeded', 'medium', 'woodland')) {
-      expect(SILHOUETTE_CATALOGUE.wooded).toContain(silhouetteBaseId(p.id));
+      const base = silhouetteBaseId(p.id);
+      if (silhouetteRowOf(p.id) === 'far') {
+        expect(MOUNTAIN_CATALOGUE).toContain(base);
+      } else {
+        expect(SILHOUETTE_CATALOGUE.wooded).toContain(base);
+      }
     }
   });
 
   it('draws a silhouette at any distance, casts no shadow, and streams it 4.5 km ahead', () => {
-    expect(sceneryDrawDistanceFor('f46-hill-ridge-far@far')).toBe(0);
+    expect(sceneryDrawDistanceFor('m-01@far')).toBe(0);
     expect(sceneryCastsShadowFor('f11-hillside-wooded@mid')).toBe(false);
-    expect(streamLookaheadFloorFor('f46-hill-ridge-far@far')).toBe(4500);
-    expect(silhouetteBaseId('f46-hill-ridge-far@far')).toBe('f46-hill-ridge-far');
+    expect(streamLookaheadFloorFor('m-01@far')).toBe(4500);
+    expect(silhouetteBaseId('m-01@far')).toBe('m-01');
   });
 
   it('sees 5 km while the landscape fetch stays at 2 km', () => {
@@ -83,15 +89,16 @@ describe('distant silhouettes (#725 FR9, AC-R3)', () => {
   });
 });
 
-describe('horizon ridge line (#725 FR9, D b)', () => {
-  it('rolls between its low and high marks around the horizon', async () => {
-    const { horizonRidgeDeg, HORIZON_RIDGE_MIN_DEG, HORIZON_RIDGE_MAX_DEG, HORIZON_RIDGE_WGSL } = await import('../distantSilhouettes');
-    const heights = Array.from({ length: 360 }, (_, i) => horizonRidgeDeg(((i - 180) * Math.PI) / 180));
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(HORIZON_RIDGE_MIN_DEG);
-    expect(Math.max(...heights)).toBeLessThanOrEqual(HORIZON_RIDGE_MAX_DEG);
-    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.4);
-    expect(HORIZON_RIDGE_WGSL).toContain('fn horizonRidge(ray: vec3<f32>, col: vec3<f32>) -> vec3<f32>');
+describe('horizon ridge retirement (#957 FR2, FR7)', () => {
+  it('exports no HORIZON_RIDGE_* symbol from distantSilhouettes', async () => {
+    const mod = (await import('../distantSilhouettes')) as Record<string, unknown>;
+    for (const key of Object.keys(mod)) {
+      expect(key).not.toMatch(/^HORIZON_RIDGE|^horizonRidge/);
+    }
+  });
+
+  it('removes every horizonRidge reference from the sky shader', async () => {
     const sky = (await import('../../renderer/passes/sky.wgsl?raw')).default;
-    expect(sky).toContain('col = horizonRidge(viewRay(in.ndc), col);');
+    expect(sky).not.toContain('horizonRidge');
   });
 });
