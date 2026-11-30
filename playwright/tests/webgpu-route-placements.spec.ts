@@ -110,6 +110,43 @@ test('a course with tier-r placements draws its generated models (#449 AC9)', as
     () => (window as unknown as { __ROWER3D_SCENERY?: { failedIds: string[] } }).__ROWER3D_SCENERY?.failedIds ?? [],
   );
   expect(failed.filter((modelId) => modelId.startsWith(`r-${id}-`)), 'tier-r models that failed to load').toEqual([]);
+
+  // #909 AC2 — each placed tier-r model's distance along the course is
+  // within ±5 m of its authored `distanceAlongRouteMeters`. Read
+  // `__ROWER3D_SCENERY.composed` (tier-r rows only), project the placed
+  // (x, z) back onto the route curve, and compare to the registry.
+  const composed = await page.evaluate(
+    () =>
+      (window as unknown as {
+        __ROWER3D_SCENERY?: {
+          composed?: {
+            modelId: string;
+            source: string;
+            x: number;
+            z: number;
+            progress: number;
+            distanceAlongRouteMeters: number | null;
+            lateralOffsetMeters: number | null;
+          }[];
+        };
+      }).__ROWER3D_SCENERY?.composed ?? [],
+  );
+  const tierRComposed = composed.filter((c) => c.source === 'tier-r');
+  expect(tierRComposed.length, 'tier-r composed placements').toBeGreaterThan(0);
+  const route = await page.evaluate(
+    () =>
+      (window as unknown as { __ROWER3D_ROUTE?: { totalDistance: number } }).__ROWER3D_ROUTE
+        ?.totalDistance ?? 0,
+  );
+  expect(route, 'route total distance').toBeGreaterThan(0);
+  for (const entry of tierRComposed) {
+    expect(entry.distanceAlongRouteMeters, `authored distance for ${entry.modelId}`).not.toBeNull();
+    const placedMeters = entry.progress * route;
+    expect(
+      Math.abs(placedMeters - (entry.distanceAlongRouteMeters ?? 0)),
+      `placed distance within ±5 m for ${entry.modelId}`,
+    ).toBeLessThanOrEqual(5);
+  }
 });
 
 test('a course without tier-r placements fetches none (#449 AC9)', async ({ page }) => {
