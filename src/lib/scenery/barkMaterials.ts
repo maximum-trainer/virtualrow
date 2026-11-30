@@ -55,6 +55,22 @@ export const KIT_TREE_BARK: Readonly<Record<string, BarkFamily | null>> = Object
   'e27-live-oak': 'deciduous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',
+  // #891 §1 — autumn-palette variants of the deciduous species. They share
+  // the summer twin's bark; only the crown palette changes.
+  'e01-london-plane-autumn': 'deciduous',
+  'e02-weeping-willow-autumn': 'deciduous',
+  'e03-lombardy-poplar-autumn': 'deciduous',
+  'e04-english-oak-autumn': 'deciduous',
+  'e05-red-maple-autumn': 'deciduous',
+  'e06-white-birch-autumn': 'birch',
+  'e09-alder-scrub-autumn': 'deciduous',
+  'e16-european-beech-autumn': 'deciduous',
+  'e17-horse-chestnut-autumn': 'deciduous',
+  'e18-lime-linden-autumn': 'deciduous',
+  'e19-silver-birch-autumn': 'birch',
+  'e20-field-maple-autumn': 'deciduous',
+  'e24-american-sycamore-autumn': 'deciduous',
+  'e22-weeping-willow-bare-winter': 'deciduous',
 });
 
 /** Return the bark family for a kit tree id, or `null` when it has no trunk. */

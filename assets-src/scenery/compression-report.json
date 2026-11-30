@@ -4674,6 +4674,244 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "e01-london-plane-autumn": {
+      "path": "public/assets/scenery/tier-e/e01-london-plane-autumn.glb",
+      "bytesBefore": 100852,
+      "bytesAfter": 97184,
+      "trianglesBefore": 3740,
+      "trianglesAfter": 2958,
+      "bounds": [
+        -6500,
+        0,
+        -6495.1904296875,
+        6498.42578125,
+        20500,
+        6495.1904296875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e02-weeping-willow-autumn": {
+      "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
+      "bytesBefore": 62992,
+      "bytesAfter": 90064,
+      "trianglesBefore": 2342,
+      "trianglesAfter": 1862,
+      "bounds": [
+        -6800,
+        0,
+        -6794.96875,
+        6799.9970703125,
+        11300,
+        6794.96875
+      ],
+      "simplified": true,
+      "boundsDrift": 0.00038
+    },
+    "e03-lombardy-poplar-autumn": {
+      "path": "public/assets/scenery/tier-e/e03-lombardy-poplar-autumn.glb",
+      "bytesBefore": 137756,
+      "bytesAfter": 94616,
+      "trianglesBefore": 5442,
+      "trianglesAfter": 3264,
+      "bounds": [
+        -2400,
+        0,
+        -2399.40185546875,
+        2379.71044921875,
+        25500,
+        2399.40185546875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e04-english-oak-autumn": {
+      "path": "public/assets/scenery/tier-e/e04-english-oak-autumn.glb",
+      "bytesBefore": 76928,
+      "bytesAfter": 93912,
+      "trianglesBefore": 2882,
+      "trianglesAfter": 2420,
+      "bounds": [
+        -7400,
+        0,
+        -6495.1904296875,
+        7698.89697265625,
+        17500,
+        6696.892578125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e05-red-maple-autumn": {
+      "path": "public/assets/scenery/tier-e/e05-red-maple-autumn.glb",
+      "bytesBefore": 62996,
+      "bytesAfter": 88708,
+      "trianglesBefore": 2328,
+      "trianglesAfter": 1766,
+      "bounds": [
+        -4200,
+        0,
+        -4196.892578125,
+        4199.35107421875,
+        17000,
+        4196.892578125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e06-white-birch-autumn": {
+      "path": "public/assets/scenery/tier-e/e06-white-birch-autumn.glb",
+      "bytesBefore": 509408,
+      "bytesAfter": 153004,
+      "trianglesBefore": 18550,
+      "trianglesAfter": 12224,
+      "bounds": [
+        -2900,
+        0,
+        -2598.3720703125,
+        2798.998046875,
+        16000,
+        2498.3720703125
+      ],
+      "simplified": true,
+      "boundsDrift": 0.00002
+    },
+    "e09-alder-scrub-autumn": {
+      "path": "public/assets/scenery/tier-e/e09-alder-scrub-autumn.glb",
+      "bytesBefore": 340488,
+      "bytesAfter": 129852,
+      "trianglesBefore": 12234,
+      "trianglesAfter": 7866,
+      "bounds": [
+        -2600,
+        0,
+        -2598.076171875,
+        2999.673095703125,
+        6600,
+        2598.076171875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e16-european-beech-autumn": {
+      "path": "public/assets/scenery/tier-e/e16-european-beech-autumn.glb",
+      "bytesBefore": 100804,
+      "bytesAfter": 96992,
+      "trianglesBefore": 3738,
+      "trianglesAfter": 2964,
+      "bounds": [
+        -6500,
+        0,
+        -6195.41259765625,
+        6598.42578125,
+        20500,
+        6195.41259765625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e17-horse-chestnut-autumn": {
+      "path": "public/assets/scenery/tier-e/e17-horse-chestnut-autumn.glb",
+      "bytesBefore": 78228,
+      "bytesAfter": 92232,
+      "trianglesBefore": 2860,
+      "trianglesAfter": 2168,
+      "bounds": [
+        -6800,
+        0,
+        -6794.96875,
+        7199.517578125,
+        18300,
+        6794.96875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e18-lime-linden-autumn": {
+      "path": "public/assets/scenery/tier-e/e18-lime-linden-autumn.glb",
+      "bytesBefore": 103312,
+      "bytesAfter": 97376,
+      "trianglesBefore": 3832,
+      "trianglesAfter": 3038,
+      "bounds": [
+        -5900,
+        0,
+        -5795.70849609375,
+        5999.10693359375,
+        20700,
+        5795.70849609375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e19-silver-birch-autumn": {
+      "path": "public/assets/scenery/tier-e/e19-silver-birch-autumn.glb",
+      "bytesBefore": 313852,
+      "bytesAfter": 125192,
+      "trianglesBefore": 11416,
+      "trianglesAfter": 7628,
+      "bounds": [
+        -3400,
+        0,
+        -3098.076171875,
+        2599.641845703125,
+        17400,
+        2598.076171875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e20-field-maple-autumn": {
+      "path": "public/assets/scenery/tier-e/e20-field-maple-autumn.glb",
+      "bytesBefore": 69120,
+      "bytesAfter": 89372,
+      "trianglesBefore": 2476,
+      "trianglesAfter": 1748,
+      "bounds": [
+        -3800,
+        0,
+        -3797.188232421875,
+        3799.609619140625,
+        13900,
+        3797.188232421875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e24-american-sycamore-autumn": {
+      "path": "public/assets/scenery/tier-e/e24-american-sycamore-autumn.glb",
+      "bytesBefore": 96452,
+      "bytesAfter": 96616,
+      "trianglesBefore": 3578,
+      "trianglesAfter": 2842,
+      "bounds": [
+        -8000,
+        0,
+        -7194.67236328125,
+        8098.7919921875,
+        21700,
+        7194.67236328125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e22-weeping-willow-bare-winter": {
+      "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
+      "bytesBefore": 62976,
+      "bytesAfter": 90048,
+      "trianglesBefore": 2342,
+      "trianglesAfter": 1862,
+      "bounds": [
+        -6800,
+        0,
+        -6794.96875,
+        6799.9970703125,
+        11300,
+        6794.96875
+      ],
+      "simplified": true,
+      "boundsDrift": 0.00038
     }
   }
 }
