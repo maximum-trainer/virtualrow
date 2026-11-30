@@ -796,6 +796,7 @@ export const createRideScene = async (
   telemetry.scenery.reveals = [];
   telemetry.scenery.nearStartIds = [];
   telemetry.scenery.registeredAtFirstFrame = null;
+  telemetry.scenery.composed = [];
   telemetry.scenery.landCover = isSceneryRoute(opts.route) ? (opts.route.landCoverSummary ?? null) : null;
   telemetry.scenery.relief = isSceneryRoute(opts.route) ? (opts.route.reliefSummary ?? null) : null;
   telemetry.scenery.layerBudgets = isSceneryRoute(opts.route) ? (opts.route.layerBudgets ?? null) : null;
@@ -1641,7 +1642,23 @@ export const createRideScene = async (
     );
     const kind = handMatch?.kind ?? (p.bankSide === 'centre' ? 'span' : 'furniture');
     const side: 'left' | 'right' = p.bankSide === 'right' ? 'right' : 'left';
-    return { id: p.modelId as SceneryModelId, progress: p.progress, side, kind };
+    // #909 — carry the tier-r registry's `lateralOffsetMeters`,
+    // `orientationDegrees` (→ `rotationY`) and `scale` through to
+    // `placeFurniture`. Spans ignore the three (a bridge is still fitted
+    // to the river by `placeSpan`); bank items honour them.
+    return {
+      id: p.modelId as SceneryModelId,
+      progress: p.progress,
+      side,
+      kind,
+      ...(kind !== 'span' && typeof p.lateralOffsetMeters === 'number'
+        ? { lateralOffsetMeters: p.lateralOffsetMeters }
+        : {}),
+      ...(kind !== 'span' && typeof p.rotationY === 'number'
+        ? { rotationY: p.rotationY }
+        : {}),
+      ...(kind !== 'span' && p.scale !== 1 ? { scale: p.scale } : {}),
+    };
   });
 
   const furniture: FurniturePlacement[] = placeFurniture({
@@ -1688,6 +1705,35 @@ export const createRideScene = async (
     }
     placed.push(trs);
   }
+  // #909 AC2 / #449 AC9 — publish the composed placements with their
+  // resolved world positions, so a spec can check a tier-r model's
+  // placed distance along the course matches the registry's authored
+  // `distanceAlongRouteMeters`. Match by (modelId, progress): the
+  // furniture list keeps the extras in order, modulo spans that could
+  // not fit, so an epsilon match is robust and side-insensitive.
+  telemetry.scenery.composed = composed
+    .map((p) => {
+      const match = furniture.find(
+        (f) => f.id === (p.modelId as SceneryModelId) && Math.abs(f.progress - p.progress) < 1e-6,
+      );
+      if (!match) return null;
+      return {
+        modelId: p.modelId,
+        source: p.source,
+        side: p.bankSide,
+        kind: match.kind,
+        progress: p.progress,
+        x: match.position[0],
+        z: match.position[2],
+        distanceAlongRouteMeters:
+          typeof p.distanceAlongRouteMeters === 'number'
+            ? p.distanceAlongRouteMeters
+            : null,
+        lateralOffsetMeters:
+          typeof p.lateralOffsetMeters === 'number' ? p.lateralOffsetMeters : null,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   // #753 FR1 — a turn buoy at each stake, at water level, the same scale as
   // the lane buoys. It sits off the racing line: the line is an arc round it.
   for (const stake of turnBuoysOf(opts.route)) {

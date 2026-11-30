@@ -56,6 +56,12 @@ export interface ComposedPlacement {
   readonly castsShadow?: boolean;
   /** Which source emitted this placement. */
   readonly source: 'tier-r' | 'hand-authored' | 'synthetic';
+  /**
+   * #909 AC2 — tier-r only: the registry's authored
+   * `distanceAlongRouteMeters`, carried through so the engine can report
+   * the placed position against the authored distance (#449 AC9).
+   */
+  readonly distanceAlongRouteMeters?: number;
 }
 
 /** Inputs to the composite. Any source can be absent. */
@@ -88,6 +94,7 @@ const tierRToComposed = (p: RoutePlacement, routeMeters: number): ComposedPlacem
   scale: p.scale,
   ...(typeof p.castsShadow === 'boolean' ? { castsShadow: p.castsShadow } : {}),
   source: 'tier-r',
+  distanceAlongRouteMeters: p.distanceAlongRouteMeters,
 });
 
 const furnitureToComposed = (f: Furniture): ComposedPlacement => ({

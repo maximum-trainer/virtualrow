@@ -107,6 +107,38 @@ describe('#692 composePlacementsForRoute — precedence', () => {
     ).toEqual([]);
   });
 
+  it('#909 AC2 — tier-r entries carry the authored distanceAlongRouteMeters through', () => {
+    const out = composePlacementsForRoute({
+      routeId: 'imported-1',
+      courseId: 'course-1',
+      routeMeters: 4_000,
+      tierR: tierR('course-1', [
+        { distanceAlongRouteMeters: 40, lateralOffsetMeters: 160 },
+        { distanceAlongRouteMeters: 2_500, lateralOffsetMeters: 20 },
+      ]),
+    });
+    expect(out).toHaveLength(2);
+    expect(out[0].distanceAlongRouteMeters).toBe(40);
+    expect(out[0].lateralOffsetMeters).toBe(160);
+    expect(out[1].distanceAlongRouteMeters).toBe(2_500);
+    expect(out[1].lateralOffsetMeters).toBe(20);
+  });
+
+  it('#909 AC2 — hand-authored and synthetic placements leave distanceAlongRouteMeters undefined', () => {
+    const synthetic: ComposedPlacement[] = [
+      { modelId: 'syn', progress: 0.5, bankSide: 'right', scale: 1, source: 'synthetic' },
+    ];
+    const handOut = composePlacementsForRoute({
+      routeId: 'r', routeMeters: 1_000,
+      handAuthored: hand([{ progress: 0.3 }]),
+    });
+    const synOut = composePlacementsForRoute({
+      routeId: 'r', routeMeters: 1_000, synthetic,
+    });
+    expect(handOut[0].distanceAlongRouteMeters).toBeUndefined();
+    expect(synOut[0].distanceAlongRouteMeters).toBeUndefined();
+  });
+
   it('respects a tier-r populated route id with no handAuthored or synthetic supplied', () => {
     const out = composePlacementsForRoute({
       routeId: 'r1',

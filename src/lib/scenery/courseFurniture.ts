@@ -58,6 +58,25 @@ export interface Furniture {
   /** `span` furniture (bridges) sits at the centreline, so the side is not meaningful; author it as 'left' and the engine still centres it. */
   side: 'left' | 'right';
   kind: FurnitureKind;
+  /**
+   * #909 — bank-furniture only: lateral distance from the centreline in
+   * metres. When set, the item stands at `max(shoreHalfWidth, lateralOffsetMeters)`
+   * on its side (the floor keeps it off the water; the authored value
+   * carries it further back). Ignored for buoys and spans.
+   */
+  lateralOffsetMeters?: number;
+  /**
+   * #909 — bank-furniture only: extra yaw (radians) added to the
+   * bank-facing orientation. Ignored for buoys (which track the tangent)
+   * and spans (which are fitted across the river).
+   */
+  rotationY?: number;
+  /**
+   * #909 — bank-furniture only: uniform scale multiplier applied on top
+   * of the authored GLB. Ignored for spans (which carry their own
+   * river-fit scale).
+   */
+  scale?: number;
 }
 
 export const DISTANCE_POST_INTERVAL_METERS = 500;
@@ -285,15 +304,23 @@ export const placeFurniture = ({
     // boathouses and clubhouses whose own footprint radius is wider than
     // the default FURNITURE_BANK_OFFSET — stands fully past the waterline
     // and clear of the racing corridor (#723 FR1/FR3).
-    const laneOffset = f.kind === 'buoy'
-      ? BUOY_LANE_HALF_WIDTH_METRES
-      : Math.max(
-          halfWidth + FURNITURE_BANK_OFFSET_METRES + radius,
-          corridor + radius,
-        );
+    const defaultBankOffset = Math.max(
+      halfWidth + FURNITURE_BANK_OFFSET_METRES + radius,
+      corridor + radius,
+    );
+    // #909 — an authored lateral offset (from the tier-r registry) carries
+    // the item further back, but never closer than the default shore floor
+    // so a tall salt pile can't end up in the water.
+    const bankOffset = typeof f.lateralOffsetMeters === 'number'
+      ? Math.max(defaultBankOffset, f.lateralOffsetMeters)
+      : defaultBankOffset;
+    const laneOffset = f.kind === 'buoy' ? BUOY_LANE_HALF_WIDTH_METRES : bankOffset;
+    const bankFacing = tangentAngle + sideSign * (Math.PI / 2);
+    // #909 — a bank item's authored orientation is applied on top of the
+    // bank-facing rotation; buoys keep tracking the tangent.
     const rotationY = f.kind === 'buoy'
       ? tangentAngle
-      : tangentAngle + sideSign * (Math.PI / 2);
+      : bankFacing + (f.rotationY ?? 0);
     out.push({
       id: f.id,
       position: [
@@ -305,6 +332,9 @@ export const placeFurniture = ({
       progress: f.progress,
       side: f.side,
       kind: f.kind,
+      // #909 — spans set their own scale above; a bank item passes the
+      // authored multiplier through unchanged (default 1 downstream).
+      ...(f.kind !== 'buoy' && typeof f.scale === 'number' ? { scale: f.scale } : {}),
     });
   }
   return out;

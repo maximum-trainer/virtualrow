@@ -230,6 +230,14 @@ export interface Rower3DScenery {
   nearStartIds: string[];
   /** #726 FR1 — models registered when the first frame was drawn; null before it. */
   registeredAtFirstFrame: string[] | null;
+  /**
+   * #909 AC2 / #449 AC9 — the composed placements the engine drew from the
+   * three sources (`composePlacementsForRoute`), with their resolved world
+   * positions. Tier-r entries carry `distanceAlongRouteMeters` as authored
+   * in `route-placements.json` so a spec can check the placed position is
+   * within tolerance of its authored distance along the course.
+   */
+  composed: Rower3DComposedPlacement[];
   /** #764 FR10 — what the map's land cover put in the scene; null without it. */
   landCover?: {
     classesPresent: number[];
@@ -247,6 +255,28 @@ export interface Rower3DScenery {
   layerBudgets?: Rower3DLayerBudgets | null;
   /** #886 FR5, FR6 — how the landforms and kit trees sit against the hills; null without elevation data. */
   grounding?: Rower3DGrounding | null;
+}
+
+/**
+ * #909 AC2 / #449 AC9 — one composed scenery placement as the engine
+ * resolved it. The spec reads `__ROWER3D_SCENERY.composed`, filters to
+ * `source: 'tier-r'`, and checks each entry's placed position matches
+ * its authored `distanceAlongRouteMeters` within ±5 m.
+ */
+export interface Rower3DComposedPlacement {
+  modelId: string;
+  source: 'tier-r' | 'hand-authored' | 'synthetic';
+  side: 'left' | 'right' | 'centre';
+  kind: 'buoy' | 'furniture' | 'span';
+  /** Fraction of the route, [0, 1]. */
+  progress: number;
+  /** World X, Z of the resolved instance. */
+  x: number;
+  z: number;
+  /** Tier-r only — the registry's authored distance. `null` for other sources. */
+  distanceAlongRouteMeters: number | null;
+  /** Tier-r only — the registry's authored lateral offset. `null` when unset. */
+  lateralOffsetMeters: number | null;
 }
 
 /** #886 FR5, FR6 — `__ROWER3D_SCENERY.grounding`. */
@@ -528,6 +558,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       reveals: [],
       nearStartIds: [],
       registeredAtFirstFrame: null,
+      composed: [],
     },
     shadows: {
       cascades: 0,
