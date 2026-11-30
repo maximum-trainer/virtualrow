@@ -590,7 +590,6 @@ export const toEngineRoute = (
     // (another leg, a building) a second place to try.
     const floor = DENSITY_FLOOR[mode];
     const drawnIds = new Set<string>([...bank, ...structures].map((p) => p.id));
-    const fillSprites: FoliageTree[] = [];
     const counted = new Set<Placement>(bank);
     for (const side of ['left', 'right'] as const) {
       if (seaSide === side) continue;
@@ -645,14 +644,10 @@ export const toEngineRoute = (
               continue;
             }
             misses = 0;
-            if (floor.billboardTrees) {
-              // Low and basic plant the floor as broadleaf, conifer or willow cards.
-              const species = Math.floor(floorHash(`${route.id}|${side}|species|${round}|${w}|${k}`) * FOLIAGE_SHAPES.length);
-              fillSprites.push({ position: [p.position[0], 0, p.position[2]], progress: t, species, height: [14, 17, 12][species] * (0.8 + floorHash(`${route.id}|${side}|h|${round}|${w}|${k}`) * 0.4), yaw: p.rotationY });
-            } else {
-              bank.push(p);
-              counted.add(p);
-            }
+            // #957 FR4 — every tier plants kit trees as the floor; the
+            // basic/low sprite-card fallback is retired.
+            bank.push(p);
+            counted.add(p);
             trees[w] += 1;
           }
         });
@@ -681,7 +676,6 @@ export const toEngineRoute = (
       const blocked = tried.map((n, w) => (n > 0 && (refused[w] ?? 0) / n >= FLOOR_BLOCKED_SHARE ? w : -1)).filter((w) => w >= 0);
       floorReport[side] = { trees, bank: bankObjects, blocked };
     }
-    spriteProps.push(...fillSprites);
     pools.push(...batchFoliagePools(spriteProps, speciesCount, routeLength, FOLIAGE_CHUNK_METRES));
     // #725 FR9 — the distant silhouettes, 2 and 4 km out, on medium and up.
     // #957 FR3 — the silhouettes run on every route, whether or not the real
