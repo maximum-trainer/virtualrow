@@ -38,7 +38,13 @@ const glbsUnder = (dir) => {
     .readdirSync(absolute, { recursive: true })
     .map((entry) => entry.toString())
     // #727 FR4 — an LOD1 is listed on its model's entry, not as a model.
-    .filter((entry) => entry.toLowerCase().endsWith('.glb') && !entry.toLowerCase().endsWith('.lod1.glb'))
+    // #973 FR3 — likewise for the HQ near-rung (`.lod0_hq.glb`).
+    .filter(
+      (entry) =>
+        entry.toLowerCase().endsWith('.glb') &&
+        !entry.toLowerCase().endsWith('.lod1.glb') &&
+        !entry.toLowerCase().endsWith('.lod0_hq.glb'),
+    )
     .map((entry) => path.join(dir, entry).split(path.sep).join('/'))
     .sort();
 };
@@ -223,6 +229,14 @@ async function main() {
     if (fs.existsSync(lodFile)) {
       const lod = await io.read(lodFile);
       models[id].lod1 = { path: lodRelative, bytes: fs.statSync(lodFile).size, triangles: trianglesIn(lod) };
+    }
+    // #973 FR3 — the HQ near-rung beside it, if `build_scenery.py --lod hq`
+    // authored one for this model (Phase 2b).
+    const hqRelative = relative.replace(/\.glb$/i, '.lod0_hq.glb');
+    const hqFile = path.join(PUBLIC, hqRelative);
+    if (fs.existsSync(hqFile)) {
+      const hq = await io.read(hqFile);
+      models[id].lod0_hq = { path: hqRelative, bytes: fs.statSync(hqFile).size, triangles: trianglesIn(hq) };
     }
   }
 
