@@ -4895,6 +4895,23 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "e22-weeping-willow-bare-winter": {
+      "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
+      "bytesBefore": 62976,
+      "bytesAfter": 90048,
+      "trianglesBefore": 2342,
+      "trianglesAfter": 1862,
+      "bounds": [
+        -6800,
+        0,
+        -6794.96875,
+        6799.9970703125,
+        11300,
+        6794.96875
+      ],
+      "simplified": true,
+      "boundsDrift": 0.00038
     }
   }
 }

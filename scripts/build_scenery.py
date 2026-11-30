@@ -246,6 +246,8 @@ KIT_TREE_BARK = {
     "e19-silver-birch-autumn":      "birch",
     "e20-field-maple-autumn":       "deciduous",
     "e24-american-sycamore-autumn": "deciduous",
+    # #891 §1 — e22 is winter-only (bare willow): bark family is willow/deciduous.
+    "e22-weeping-willow-bare-winter": "deciduous",
 }
 
 
@@ -2470,6 +2472,17 @@ SILB_AUT  = "#E4C744"   # Silver birch
 FMAP_AUT  = "#C48C30"   # Field maple
 SYCA_AUT  = "#D09032"   # American sycamore
 
+# #891 §1 — e22 is "winter only": bare pendulous twigs replace the willow's
+# crown. Twig hue from the catalogue table.
+WIL_TWIG = "#9A8A66"
+
+
+def e22():  # Weeping willow (bare winter) 14m — pendulous bare branches
+    p=[_trunk(3500,600,450,WIL_BARK)]
+    p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_TWIG))
+    p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_TWIG))
+    return "e","H 14000mm (weeping willow, bare winter)",p
+
 
 def e01_autumn():  # London plane 22m (autumn)
     p=[_trunk(9000,450,320,BARK_PLANE)]
@@ -2583,6 +2596,7 @@ MODELS.update({
     "e19-silver-birch-autumn":      e19_autumn,
     "e20-field-maple-autumn":       e20_autumn,
     "e24-american-sycamore-autumn": e24_autumn,
+    "e22-weeping-willow-bare-winter": e22,
 })
 
 # ============================================================

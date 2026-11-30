@@ -42,4 +42,10 @@ describe('sceneryFootprints.generated mirrors manifest.json', () => {
       expect(SCENERY_FOOTPRINTS, id).toHaveProperty(id);
     }
   });
+
+  it('carries the #891 §1 winter-only bare willow footprint', () => {
+    // e22 is the only winter-variant entry in §1's seasonal table; it shares
+    // the summer willow's trunk but swaps the crown for bare twigs.
+    expect(SCENERY_FOOTPRINTS).toHaveProperty('e22-weeping-willow-bare-winter');
+  });
 });

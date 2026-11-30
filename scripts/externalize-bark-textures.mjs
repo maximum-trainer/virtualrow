@@ -57,6 +57,7 @@ const KIT_TREE_BARK = {
   'e19-silver-birch-autumn': 'birch',
   'e20-field-maple-autumn': 'deciduous',
   'e24-american-sycamore-autumn': 'deciduous',
+  'e22-weeping-willow-bare-winter': 'deciduous',
   'e27-live-oak': 'deciduous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',

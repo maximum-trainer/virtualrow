@@ -70,6 +70,7 @@ export const KIT_TREE_BARK: Readonly<Record<string, BarkFamily | null>> = Object
   'e19-silver-birch-autumn': 'birch',
   'e20-field-maple-autumn': 'deciduous',
   'e24-american-sycamore-autumn': 'deciduous',
+  'e22-weeping-willow-bare-winter': 'deciduous',
 });
 
 /** Return the bark family for a kit tree id, or `null` when it has no trunk. */

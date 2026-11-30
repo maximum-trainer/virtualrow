@@ -113,6 +113,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'e19-silver-birch-autumn': { minX: -3.3997, maxX: 2.5993, minZ: -3.0976, maxZ: 2.5976, extentX: 5.999, extentZ: 5.6952, radius: 2.9995, centreX: -0.4002, centreZ: -0.25 },
   'e20-field-maple': { minX: -3.7998, maxX: 3.7994, minZ: -3.7971, maxZ: 3.7971, extentX: 7.5992, extentZ: 7.5942, radius: 3.7996, centreX: -0.0002, centreZ: 0 },
   'e20-field-maple-autumn': { minX: -3.7998, maxX: 3.7994, minZ: -3.7971, maxZ: 3.7971, extentX: 7.5992, extentZ: 7.5942, radius: 3.7996, centreX: -0.0002, centreZ: 0 },
+  'e22-weeping-willow-bare-winter': { minX: -6.8, maxX: 6.7949, minZ: -6.7949, maxZ: 6.7949, extentX: 13.5949, extentZ: 13.5899, radius: 6.7974, centreX: -0.0026, centreZ: 0 },
   'e24-american-sycamore': { minX: -8.0003, maxX: 8.0991, minZ: -7.194, maxZ: 7.194, extentX: 16.0993, extentZ: 14.3881, radius: 8.0497, centreX: 0.0494, centreZ: 0 },
   'e24-american-sycamore-autumn': { minX: -8.0003, maxX: 8.0991, minZ: -7.194, maxZ: 7.194, extentX: 16.0993, extentZ: 14.3881, radius: 8.0497, centreX: 0.0494, centreZ: 0 },
   'e27-live-oak': { minX: -8.4, maxX: 8.5917, minZ: -7.7947, maxZ: 7.7947, extentX: 16.9917, extentZ: 15.5895, radius: 8.4958, centreX: 0.0958, centreZ: 0 },
