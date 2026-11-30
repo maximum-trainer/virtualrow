@@ -33,13 +33,9 @@ function allMembers(
   return out;
 }
 
-/** Default route first (D5), then alphabetical. */
-function sortMembers(members: ChooserMember[], defaultRouteId: string | null): ChooserMember[] {
-  const isDefault = (m: ChooserMember) => m.kind === 'route' && m.route.id === defaultRouteId;
-  return members.sort((a, b) => {
-    if (isDefault(a) !== isDefault(b)) return isDefault(a) ? -1 : 1;
-    return memberName(a).localeCompare(memberName(b));
-  });
+/** Alphabetical by display name (the default-route-first rule went with #955). */
+function sortMembers(members: ChooserMember[]): ChooserMember[] {
+  return members.sort((a, b) => memberName(a).localeCompare(memberName(b)));
 }
 
 /** The pin plus every route/preview within 1 km of it, or null when it stands alone. */
@@ -47,7 +43,6 @@ export function chooserMembersForPin(
   pin: { kind: 'route' | 'preview'; id: string },
   routes: readonly WaterRoute[],
   previews: readonly RownativePreviewInput[],
-  defaultRouteId: string | null,
 ): ChooserMember[] | null {
   const members = allMembers(routes, previews);
   const self = members.find(
@@ -55,7 +50,7 @@ export function chooserMembersForPin(
   );
   if (!self) return null;
   const near = members.filter((m) => distanceBetweenMeters(self.centre, m.centre) <= RADIUS_M);
-  return near.length > 1 ? sortMembers(near, defaultRouteId) : null;
+  return near.length > 1 ? sortMembers(near) : null;
 }
 
 /** A cluster's members when every pair lies within 1 km (D3), else null so it keeps zooming in. */
@@ -63,7 +58,6 @@ export function chooserMembersForCluster(
   cluster: { routeIds: readonly string[]; rownativePreviewIds: readonly string[] },
   routes: readonly WaterRoute[],
   previews: readonly RownativePreviewInput[],
-  defaultRouteId: string | null,
 ): ChooserMember[] | null {
   const routeIds = new Set(cluster.routeIds);
   const previewIds = new Set(cluster.rownativePreviewIds);
@@ -76,5 +70,5 @@ export function chooserMembersForCluster(
       if (distanceBetweenMeters(members[i].centre, members[j].centre) > RADIUS_M) return null;
     }
   }
-  return sortMembers(members, defaultRouteId);
+  return sortMembers(members);
 }

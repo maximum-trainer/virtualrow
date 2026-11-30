@@ -4,8 +4,13 @@
   clustering and tile-backdrop cards, plus the drawer catalogue, filters, the
   rownative import and the file import. The catalogue state lives in the shared
   RoutesStore; selecting or importing a route navigates to the Row screen, as
-  App.tsx switched `currentView` to `routes`. Class names, data-testids and copy
-  are kept verbatim so the Routes Playwright specs keep passing.
+  App.tsx switched `currentView` to `routes`.
+
+  #955 — clicking a route **title** (not the whole card) opens a modal
+  `RouteConfigDialog` that gathers every play-time choice (length, direction,
+  ghost rowers) and only then starts the row. The inline details pane from
+  #821 has been removed; `GhostPicker` and `LoopConfigPanel` now live inside
+  the dialog. The default-route feature is gone too.
 -->
 <script lang="ts">
   import { base } from '$app/paths';
@@ -26,12 +31,22 @@
   import { getSessionStore } from '$lib/ui/sessionContext';
   import { getRideSession } from '$lib/ui/rideSessionContext';
   import RouteOverviewMap from '$lib/ui/RouteOverviewMap.svelte';
-  import RouteDetailsPane from '$lib/ui/RouteDetailsPane.svelte';
+  import RouteConfigDialog from '$lib/ui/RouteConfigDialog.svelte';
   import RownativeRouteImport from '$lib/ui/RownativeRouteImport.svelte';
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
   import type { RownativePreviewInput } from '$lib/utils/routePinClusters';
   import { routesInView, type MapView } from '$lib/utils/routesInView';
+  import {
+    persistDirection,
+    readPersistedDirection,
+    type RouteDirection,
+  } from '$lib/ui/routeDirectionStore';
+  import {
+    clampSlotCount,
+    MAX_GHOST_SLOTS,
+    readPersistedGhostSlots,
+  } from '$lib/ui/ghostSlotsStore';
 
   const auth = getAuth();
   const routes = getRoutesStore();
@@ -39,18 +54,20 @@
   const session = getSessionStore();
   const ride = getRideSession();
 
-  // #821 FR5 — "best on this route" tracks the pane's currently-shown route.
+  // The route whose config dialog is open (null when the dialog is closed).
+  let dialogRoute = $state<WaterRoute | null>(null);
+  let dialogDirection = $state<RouteDirection>('forward');
+  let dialogSlotCount = $state<number>(1);
+
+  // #955 FR5 — "best on this route" tracks the dialog's currently-shown route.
   const bestRowHere = $derived.by(() => {
     const user = auth.user;
-    const route = routes.routeDetailOpen;
+    const route = dialogRoute;
     if (!user || !route) return null;
     return bestRowOnRoute(loadSessions(user.id), route.id);
   });
 
-  // #822 phase 1: every established rownative course renders as a pin on
-  // the world map, read from the bundled snapshot (ships with the app, so
-  // guests see the pins too — NFR3). Importing one still requires sign-in;
-  // see rownativeImport below.
+  // #822 phase 1 — rownative previews on the world map.
   let rownativePreviews = $state<readonly RownativeBundledCourse[]>([]);
   let rownativeImporting = $state<string | null>(null);
 
@@ -64,12 +81,10 @@
     };
   });
 
-  // Once the user pans or zooms the overview map, the drawer lists what is in
-  // view (their routes and rownative courses) in place of "My routes".
   let mapView = $state<MapView | null>(null);
   const areaList = $derived.by(() => {
     if (!mapView?.userMoved) return null;
-    const inView = routesInView(routes.routes, rownativePreviews, mapView.bbox);
+    const inView = routesInView(routes.listableRoutes, rownativePreviews, mapView.bbox);
     const filter = routes.difficultyFilter;
     return {
       routes: filter === 'all' ? inView.routes : inView.routes.filter((r) => r.difficulty === filter),
@@ -78,7 +93,6 @@
   });
   const listedRoutes = $derived(areaList ? areaList.routes : routes.filteredRoutes);
 
-  // Playwright drives the signed-in flows without a live OAuth round trip.
   const showAuthFeatures = $derived(
     auth.isAuthenticated ||
       (typeof window !== 'undefined' && !!window.__PLAYWRIGHT_TESTING),
@@ -86,18 +100,34 @@
 
   const DIFFICULTIES = ['all', 'easy', 'moderate', 'hard'] as const;
 
-  /** Populate the inline details pane. #821 FR2: map pin or drawer row click. */
-  function selectRoute(route: WaterRoute) {
-    routes.routeDetailOpen = route;
+  /** Open the dialog for a route (title click, Enter/Space on title, map pin). */
+  function openConfigDialog(route: WaterRoute) {
+    dialogRoute = route;
+    dialogDirection = readPersistedDirection(route.id) ?? 'forward';
+    const persistedSlots = readPersistedGhostSlots();
+    dialogSlotCount = clampSlotCount(persistedSlots?.slots.length ?? 1);
+    if (persistedSlots?.slots.length && persistedSlots.slots[0]) {
+      session.ghostChoice = persistedSlots.slots[0];
+    }
   }
 
-  /** Commit the pane's selection and go to the Row screen (#821 FR2). */
-  function startRowFromPane() {
-    const route = routes.routeDetailOpen;
-    if (!route) return;
+  function closeDialog() {
+    dialogRoute = null;
+  }
+
+  function commitAndStart(route: WaterRoute) {
     routes.selectRoute(route);
-    routes.routeDetailOpen = null;
+    dialogRoute = null;
     void goto(`${base}/`);
+  }
+
+  function onDialogDirectionChange(d: RouteDirection) {
+    dialogDirection = d;
+    if (dialogRoute) persistDirection(dialogRoute.id, d);
+  }
+
+  function onDialogSlotCountChange(n: number) {
+    dialogSlotCount = clampSlotCount(n);
   }
 
   function importRoute(route: WaterRoute) {
@@ -105,12 +135,6 @@
     void goto(`${base}/`);
   }
 
-  /**
-   * #822 phase 1 (D15): clicking a rownative preview pin kicks off the
-   * existing import flow and opens the detail overlay on success. A
-   * signed-out guest is bounced to the sign-in prompt in the drawer so
-   * no silent network call happens on a guest session (NFR3).
-   */
   async function rownativeImport(preview: RownativePreviewInput) {
     if (!showAuthFeatures) {
       routes.routesDrawerOpen = true;
@@ -121,7 +145,7 @@
     try {
       const route = await services.rownativeService.importCourseById(preview.id);
       routes.routeImported(route);
-      routes.routeDetailOpen = route;
+      openConfigDialog(route);
     } catch (err) {
       routes.importError = err instanceof Error ? err.message : 'Import failed.';
     } finally {
@@ -167,19 +191,16 @@
         </button>
       </div>
 
-      <!-- #505: a MapLibre overview sits above the catalogue, with the modal
-           detail overlay (D8), clustering (D4) and tile-backdrop cards (D3). -->
       <section
         class="route-search-section route-overview-section"
         data-testid="route-overview-section"
       >
         <div class="route-overview-section__map">
           <RouteOverviewMap
-            routes={routes.routes}
-            defaultRouteId={routes.defaultRouteId}
+            routes={routes.listableRoutes}
             selectedRouteId={routes.selectedRoute?.id ?? null}
             dimmedRouteIds={routes.dimmedRouteIds}
-            onSelect={(route: WaterRoute) => (routes.routeDetailOpen = route)}
+            onSelect={(route: WaterRoute) => openConfigDialog(route)}
             rownativePreviews={rownativePreviews}
             onRownativeSelect={rownativeImport}
             onViewChange={(view) => (mapView = view)}
@@ -188,15 +209,20 @@
         </div>
       </section>
 
-      <RouteDetailsPane
-        route={routes.routeDetailOpen}
+      <RouteConfigDialog
+        route={dialogRoute}
         {ride}
         ghostChoice={session.ghostChoice}
         onGhostChange={(choice) => (session.ghostChoice = choice)}
         hasBest={bestRowHere !== null}
         bestPace={bestRowHere?.averagePace ?? null}
+        direction={dialogDirection}
+        onDirectionChange={onDialogDirectionChange}
+        slotCount={dialogSlotCount}
+        onSlotCountChange={onDialogSlotCountChange}
         showBackdrop={showAuthFeatures}
-        onStartRow={startRowFromPane}
+        onCommit={commitAndStart}
+        onClose={closeDialog}
       />
 
       <div class="route-search-drawer" id="route-search-drawer">
@@ -238,27 +264,27 @@
           </div>
           {#each listedRoutes as route (route.id)}
             {@const rownativeStatus = extractRouteStatus(route.tags)}
-            {@const isDefault = routes.defaultRouteId === route.id}
             {@const badge = geometryProvenanceBadge(routeGeometrySource(route))}
             {@const extNote = externalDistanceNote(route)}
             <div
               class="route-item {routes.selectedRoute?.id === route.id ? 'active' : ''}"
-              onclick={() => selectRoute(route)}
-              role="button"
-              tabindex="0"
-              onkeydown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  selectRoute(route);
-                }
-              }}
             >
               <div class="route-item-header">
-                <h4>{route.name}</h4>
+                <h4
+                  class="route-item-title"
+                  data-testid="route-item-title"
+                  data-route-id={route.id}
+                  role="button"
+                  tabindex="0"
+                  onclick={() => openConfigDialog(route)}
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openConfigDialog(route);
+                    }
+                  }}
+                >{route.name}</h4>
                 <div class="route-item-badges">
-                  {#if isDefault}
-                    <span class="badge route-default-badge">Default</span>
-                  {/if}
                   <span class="badge badge-{route.difficulty}">{route.difficulty}</span>
                   {#if route.source === 'rownative'}
                     <span class="badge badge-source">rownative.icu</span>
@@ -298,7 +324,6 @@
                 <p class="route-item-status">Loading route data…</p>
               {/if}
               {#if routes.routeTracing[route.id]}
-                <!-- #750 FR3: the import returned on the gate chain; the river follows. -->
                 <p class="route-item-status" role="status" data-testid="route-tracing">Tracing the river…</p>
               {:else if canRefreshGeometry(route)}
                 <div class="route-item-refresh" data-testid="route-refresh-geometry">
@@ -308,10 +333,7 @@
                   <button
                     type="button"
                     class="btn-refresh-geometry"
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      void routes.refreshGeometry(route);
-                    }}
+                    onclick={() => void routes.refreshGeometry(route)}
                   >
                     Refresh geometry
                   </button>
@@ -319,29 +341,12 @@
                     <button
                       type="button"
                       class="btn-refresh-geometry btn-refresh-geometry--dismiss"
-                      onclick={(e) => {
-                        e.stopPropagation();
-                        routes.dismissRefreshOffer(route);
-                      }}
+                      onclick={() => routes.dismissRefreshOffer(route)}
                     >
                       Not now
                     </button>
                   {/if}
                 </div>
-              {/if}
-              {#if auth.isAuthenticated}
-                <button
-                  type="button"
-                  class="route-default-toggle{isDefault ? ' route-default-toggle--on' : ''}"
-                  aria-pressed={isDefault}
-                  onclick={(e) => {
-                    // The card itself selects the route; the star must not.
-                    e.stopPropagation();
-                    routes.toggleDefaultRoute(auth.user?.id ?? null, route.id);
-                  }}
-                >
-                  {isDefault ? '★ Remove as default' : '☆ Set as default'}
-                </button>
               {/if}
             </div>
           {/each}
@@ -429,3 +434,21 @@
     </div>
   </div>
 </main>
+
+<style>
+  .route-item {
+    /* The card is inert except for the title and its own affordances (#955 D2). */
+    cursor: default;
+  }
+  .route-item-title {
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    transition: text-decoration-color 120ms ease;
+  }
+  .route-item-title:hover,
+  .route-item-title:focus-visible {
+    text-decoration-color: currentColor;
+    outline: none;
+  }
+</style>
