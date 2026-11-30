@@ -35,7 +35,6 @@
 
   interface Props {
     routes: readonly WaterRoute[];
-    defaultRouteId: string | null;
     selectedRouteId: string | null;
     dimmedRouteIds?: ReadonlySet<string>;
     onSelect: (route: WaterRoute) => void;
@@ -57,7 +56,6 @@
 
   let {
     routes,
-    defaultRouteId,
     selectedRouteId,
     dimmedRouteIds,
     onSelect,
@@ -140,11 +138,9 @@
   // fall through to the SVG fallback. The module is imported dynamically so the
   // Routes screen bundle stays light (NFR3 of #505).
   $effect(() => {
-    // Read the reactive deps synchronously so the effect re-runs like React's
-    // [pins, defaultRouteId] dependency list.
+    // Read the reactive deps synchronously so the effect re-runs on pin changes.
     const currentPins = pins;
     const currentPreviews = previewPins;
-    const currentDefault = defaultRouteId;
     const useBundled = bundledBasemap;
     const el = canvasEl;
 
@@ -226,7 +222,7 @@
         mapInstanceRef = map;
 
         // #738: a lone route fits to its own course; every fit is capped.
-        const fit = overviewFit(currentPins, currentDefault, currentPreviews);
+        const fit = overviewFit(currentPins, currentPreviews);
         if (fit) {
           map.fitBounds(fit.bounds, { padding: fit.padding, maxZoom: fit.maxZoom, animate: false });
         }
@@ -339,7 +335,7 @@
           style="left: {pos ? `${pos.x}px` : '50%'}; top: {pos ? `${pos.y}px` : '50%'};"
           aria-label={`${entry.count} routes near this location — zoom in to see them`}
           onclick={() => {
-            const members = chooserMembersForCluster(entry, routes, rownativePreviews, defaultRouteId);
+            const members = chooserMembersForCluster(entry, routes, rownativePreviews);
             if (members) {
               chooser = { members, lat: entry.lat, lng: entry.lng };
               return;
@@ -359,7 +355,6 @@
       {:else if entry.kind === 'pin'}
         {@const centroid = { lat: entry.lat, lng: entry.lng }}
         {@const pos = activeProjection ? activeProjection(centroid) : null}
-        {@const isDefault = entry.route.id === defaultRouteId}
         {@const isSelected = entry.route.id === selectedRouteId}
         {@const isDimmed = dimmedRouteIds?.has(entry.route.id) ?? false}
         <button
@@ -367,7 +362,6 @@
           class="route-overview-map__pin"
           data-testid="route-pin"
           data-route-id={entry.route.id}
-          data-default={isDefault ? 'true' : 'false'}
           data-selected={isSelected ? 'true' : 'false'}
           data-dimmed={isDimmed ? 'true' : 'false'}
           style="left: {pos ? `${pos.x}px` : '50%'}; top: {pos ? `${pos.y}px` : '50%'};"
@@ -377,7 +371,6 @@
               { kind: 'route', id: entry.route.id },
               routes,
               rownativePreviews,
-              defaultRouteId,
             );
             if (members) chooser = { members, lat: entry.lat, lng: entry.lng };
             else onSelect(entry.route);
@@ -386,7 +379,7 @@
           <svg width="18" height="22" viewBox="0 0 18 22">
             <path
               d="M9 0 C4 0 0 4 0 9 c0 7 9 13 9 13 s9-6 9-13 c0-5-4-9-9-9 z"
-              fill={isDefault ? '#ffc400' : isSelected ? '#00b4ff' : '#e8e8e8'}
+              fill={isSelected ? '#00b4ff' : '#e8e8e8'}
               stroke="#111"
               stroke-width="1"
             />
@@ -414,7 +407,6 @@
               { kind: 'preview', id: entry.preview.id },
               routes,
               rownativePreviews,
-              defaultRouteId,
             );
             if (members) chooser = { members, lat: entry.lat, lng: entry.lng };
             else onRownativeSelect?.(entry.preview);
@@ -432,7 +424,6 @@
         members={chooser.members}
         anchor={anchor ?? { x: containerSize.w / 2, y: containerSize.h / 2 }}
         {containerSize}
-        {defaultRouteId}
         onPick={pickFromChooser}
         onClose={() => (chooser = null)}
       />

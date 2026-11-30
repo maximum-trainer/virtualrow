@@ -237,11 +237,11 @@ async function selectRoute(page: Page, name: string, timeout = 10_000): Promise<
     return false;
   }
 
-  // #821: drawer click populates the details pane instead of navigating; the
-  // "Row this route" button inside the pane commits and navigates to the Row
-  // screen.
-  await card.first().click({ force: true });
-  await page.getByTestId('route-detail-row').click();
+  // #955: a drawer-card title click opens the route-config dialog; the
+  // "Row this route" button inside the dialog commits and navigates to the
+  // Row screen.
+  await card.first().getByTestId('route-item-title').click({ force: true });
+  await page.getByTestId('route-config-dialog-start').click();
   await waitForRowScreen(page, timeout);
   return true;
 }

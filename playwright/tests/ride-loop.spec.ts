@@ -122,13 +122,14 @@ async function startRow(page: Page): Promise<void> {
   });
   await waitForHRConnected(page);
 
-  // #821 moved the loop panel to /search's inline details pane: open the
-  // pane briefly to verify the seeded state applied, then return to row.
+  // #955 moved the loop panel into the route-config dialog: open the dialog
+  // via the route title briefly to verify the seeded state applied, then
+  // commit and return to row.
   await page.getByRole('button', { name: 'Routes', exact: true }).click();
-  const anyRoute = page.locator('.route-item').first();
-  await anyRoute.click({ force: true });
+  const anyTitle = page.getByTestId('route-item-title').first();
+  await anyTitle.click({ force: true });
   await expect(page.getByTestId('loop-config-toggle')).toBeChecked();
-  await page.getByTestId('route-detail-row').click();
+  await page.getByTestId('route-config-dialog-start').click();
   await waitForRowScreen(page);
 
   // Keep the harness from short-circuiting the finish test (same gate the

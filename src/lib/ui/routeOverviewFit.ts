@@ -10,8 +10,6 @@
 import type { Coordinate } from '../types/index';
 
 export const OVERVIEW_MAX_ZOOM = 15;
-/** Half-size, in degrees, of the box opened around the default route. */
-const DEFAULT_ROUTE_SPAN_DEG = 0.2;
 
 export interface OverviewPin {
   route: { id: string; coordinates: readonly Coordinate[] };
@@ -45,21 +43,8 @@ const boundsOf = (points: Iterable<Coordinate>): OverviewFit['bounds'] | null =>
 
 export const overviewFit = (
   pins: readonly OverviewPin[],
-  defaultRouteId: string | null,
   extraPoints: readonly Coordinate[] = [],
 ): OverviewFit | null => {
-  const defaultPin = pins.find((p) => p.route.id === defaultRouteId);
-  if (defaultPin) {
-    const { lat, lng } = defaultPin.centroid;
-    return {
-      bounds: [
-        [lng - DEFAULT_ROUTE_SPAN_DEG, lat - DEFAULT_ROUTE_SPAN_DEG],
-        [lng + DEFAULT_ROUTE_SPAN_DEG, lat + DEFAULT_ROUTE_SPAN_DEG],
-      ],
-      padding: 32,
-      maxZoom: OVERVIEW_MAX_ZOOM,
-    };
-  }
   const bounds =
     pins.length === 1 && extraPoints.length === 0
       ? boundsOf(pins[0].route.coordinates)

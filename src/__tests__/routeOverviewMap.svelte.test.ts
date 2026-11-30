@@ -36,7 +36,6 @@ describe('RouteOverviewMap.svelte', () => {
   it('renders the map surface and an OSM attribution when there are pins', () => {
     const { container } = render(RouteOverviewMap, {
       routes: ROUTES,
-      defaultRouteId: null,
       selectedRouteId: null,
       onSelect: vi.fn(),
     });
@@ -48,7 +47,6 @@ describe('RouteOverviewMap.svelte', () => {
     const onSelect = vi.fn();
     const { container } = render(RouteOverviewMap, {
       routes: ROUTES,
-      defaultRouteId: 'uk',
       selectedRouteId: null,
       onSelect,
     });
@@ -58,7 +56,6 @@ describe('RouteOverviewMap.svelte', () => {
 
     const ukPin = container.querySelector('[data-route-id="uk"]');
     expect(ukPin).not.toBeNull();
-    expect(ukPin!.getAttribute('data-default')).toBe('true');
 
     await fireEvent.click(ukPin!);
     expect(onSelect).toHaveBeenCalledTimes(1);
@@ -68,7 +65,6 @@ describe('RouteOverviewMap.svelte', () => {
   it('#505 AC3 — marks dimmed pins with data-dimmed="true", undimmed with "false"', () => {
     const { container } = render(RouteOverviewMap, {
       routes: ROUTES,
-      defaultRouteId: null,
       selectedRouteId: null,
       dimmedRouteIds: new Set(['au']),
       onSelect: vi.fn(),
@@ -81,16 +77,12 @@ describe('RouteOverviewMap.svelte', () => {
   });
 
   it('#505 AC1 — collapses overlapping routes into a route-cluster with its count', () => {
-    // Two routes at the same centroid should merge into one cluster at the
-    // overview's default zoom. The cluster carries its member count via
-    // data-cluster-count, which the Playwright cluster-zoom spec reads.
     const COLOCATED = [
       route('a', 'A', 51.5, -1.0),
       route('b', 'B', 51.5, -1.0),
     ];
     const { container } = render(RouteOverviewMap, {
       routes: COLOCATED,
-      defaultRouteId: null,
       selectedRouteId: null,
       onSelect: vi.fn(),
     });
@@ -98,22 +90,16 @@ describe('RouteOverviewMap.svelte', () => {
     const clusters = container.querySelectorAll('[data-testid="route-cluster"]');
     expect(clusters.length).toBe(1);
     expect(clusters[0].getAttribute('data-cluster-count')).toBe('2');
-    // Individual pins disappear while the cluster covers them.
     expect(container.querySelectorAll('[data-testid="route-pin"]').length).toBe(0);
   });
 
   it('#822 phase 1 — renders rownative preview pins when the user has no imported routes', () => {
-    // Guest / signed-out case: `routes` is empty, so a bug in the keyed-each
-    // expression (previously `entry.route.id` for every entry) would silently
-    // render zero pins — which is exactly what the Playwright guest spec
-    // caught (`route-pin-rownative` never visible on any platform).
     const previews = [
       { id: 'thames', name: 'Thames', country: 'GB', distanceMeters: 3000, lat: 51.5, lng: -1.0 },
       { id: 'swan', name: 'Swan', country: 'AU', distanceMeters: 2500, lat: -33.0, lng: 151.0 },
     ];
     const { container } = render(RouteOverviewMap, {
       routes: [],
-      defaultRouteId: null,
       selectedRouteId: null,
       rownativePreviews: previews,
       onSelect: vi.fn(),

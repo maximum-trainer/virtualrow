@@ -24,7 +24,6 @@ import type { AuthService } from '../adapters/authService';
 import type { RownativeService } from '../adapters/rownativeService';
 import type { RouteEnrichmentService } from '../adapters/routeEnrichmentService';
 import type { LandscapeService } from '../adapters/landscapeService';
-import type { DefaultRoutePreferenceStore } from '../adapters/defaultRoutePreferenceStore';
 import type { IntervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import type * as FitEncoderModule from '../adapters/fitEncoderService';
 import type { IntervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
@@ -181,20 +180,6 @@ export type RouteEnrichmentPort = Pick<
 export type LandscapePort = Pick<LandscapeService, 'load'>;
 
 /**
- * Port for the per-athlete default-route preference (issue #219, R6).
- *
- * Backed by localStorage today; the shape is deliberately storage-agnostic so
- * the Postgres layer (#37) can replace the adapter without touching call-sites.
- */
-export type DefaultRoutePreferencePort = Pick<
-  DefaultRoutePreferenceStore,
-  | 'getDefaultRouteId'
-  | 'setDefaultRouteId'
-  | 'clearDefaultRouteId'
-  | 'resolveDefaultRouteId'
->;
-
-/**
  * Port for uploading a completed row to intervals.icu (issue #221, R3).
  */
 export type ActivityUploadPort = Pick<IntervalsIcuActivityService, 'uploadActivity'>;
@@ -310,7 +295,6 @@ export interface Services {
   routeEnrichmentService: RouteEnrichmentPort;
   /** #762 — optional so a test bundle without it simply never loads a landscape. */
   landscapeService?: LandscapePort;
-  defaultRoutePreferenceStore: DefaultRoutePreferencePort;
   intervalsIcuActivityService: ActivityUploadPort;
   rowerTargets: RowerTargetPort;
   audioService: AudioPort;

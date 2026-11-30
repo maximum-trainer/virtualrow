@@ -8,11 +8,6 @@ import type { Services } from '../lib/ports';
 const services = {
   routeService: { getAllRoutes: () => [] },
   routeEnrichmentService: { readCached: () => ({ data: null, stale: false }), enrichRoute: async () => ({}) },
-  defaultRoutePreferenceStore: {
-    resolveDefaultRouteId: () => null,
-    setDefaultRouteId: () => {},
-    clearDefaultRouteId: () => {},
-  },
 } as unknown as Services;
 
 // #542 P1 Routes screen: the RoutesStore Svelte context provider/consumer.

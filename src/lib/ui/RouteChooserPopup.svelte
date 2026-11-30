@@ -11,12 +11,11 @@
     members: readonly ChooserMember[];
     anchor: { x: number; y: number };
     containerSize: { w: number; h: number };
-    defaultRouteId: string | null;
     onPick: (member: ChooserMember) => void;
     onClose: () => void;
   }
 
-  let { members, anchor, containerSize, defaultRouteId, onPick, onClose }: Props = $props();
+  let { members, anchor, containerSize, onPick, onClose }: Props = $props();
 
   const WIDTH = 280;
   const GAP = 14;
@@ -85,7 +84,6 @@
   <p class="route-chooser__title">{members.length} routes start here</p>
   <ul class="route-chooser__list">
     {#each members as member (itemKey(member))}
-      {@const isDefault = member.kind === 'route' && member.route.id === defaultRouteId}
       <li>
         <button
           type="button"
@@ -95,7 +93,6 @@
           onclick={() => onPick(member)}
         >
           <span class="route-chooser__name">
-            {#if isDefault}<span class="route-chooser__star" aria-label="Default route">★</span>{/if}
             {memberName(member)}
           </span>
           <span class="route-chooser__meta">

@@ -51,24 +51,24 @@ describe('chooser members (#822 FR2/FR7)', () => {
       { kind: 'preview', id: '175' },
       [],
       [STONEHAVEN_A, STONEHAVEN_B, CATTERLINE],
-      null,
     );
     expect(names(out)).toEqual(['CCRC - Stonehaven Return', 'Stonehaven Return']);
   });
 
   it('returns null for an isolated pin, so it behaves as before', () => {
-    expect(chooserMembersForPin({ kind: 'preview', id: '176' }, [], [STONEHAVEN_A, CATTERLINE], null)).toBeNull();
+    expect(chooserMembersForPin({ kind: 'preview', id: '176' }, [], [STONEHAVEN_A, CATTERLINE])).toBeNull();
   });
 
-  it('mixes the user’s routes with previews, default route first', () => {
+  // #955 — the default-route-first rule was dropped with the default-route feature.
+  it('mixes the user’s routes with previews alphabetically', () => {
     const mine = route('mine', 'Zeta harbour loop', 56.961, -2.201);
-    const out = chooserMembersForPin({ kind: 'route', id: 'mine' }, [mine], [STONEHAVEN_A, STONEHAVEN_B], 'mine');
-    expect(names(out)).toEqual(['Zeta harbour loop', 'CCRC - Stonehaven Return', 'Stonehaven Return']);
+    const out = chooserMembersForPin({ kind: 'route', id: 'mine' }, [mine], [STONEHAVEN_A, STONEHAVEN_B]);
+    expect(names(out)).toEqual(['CCRC - Stonehaven Return', 'Stonehaven Return', 'Zeta harbour loop']);
   });
 
   it('skips a preview the user already imported', () => {
     const imported = route('175', 'Stonehaven Return', 56.9605, -2.2015);
-    const out = chooserMembersForPin({ kind: 'route', id: '175' }, [imported], [STONEHAVEN_A, STONEHAVEN_B], null);
+    const out = chooserMembersForPin({ kind: 'route', id: '175' }, [imported], [STONEHAVEN_A, STONEHAVEN_B]);
     expect(out?.map((m) => `${m.kind}:${m.kind === 'route' ? m.route.id : m.preview.id}`)).toEqual([
       'preview:181',
       'route:175',
@@ -80,7 +80,6 @@ describe('chooser members (#822 FR2/FR7)', () => {
       { routeIds: [], rownativePreviewIds: ['175', '181'] },
       [],
       [STONEHAVEN_A, STONEHAVEN_B, CATTERLINE],
-      null,
     );
     expect(names(out)).toEqual(['CCRC - Stonehaven Return', 'Stonehaven Return']);
   });
@@ -91,7 +90,6 @@ describe('chooser members (#822 FR2/FR7)', () => {
         { routeIds: [], rownativePreviewIds: ['175', '181', '176'] },
         [],
         [STONEHAVEN_A, STONEHAVEN_B, CATTERLINE],
-        null,
       ),
     ).toBeNull();
   });

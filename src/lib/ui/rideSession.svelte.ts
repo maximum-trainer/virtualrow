@@ -53,6 +53,7 @@ import {
   type RideLoop,
   type RideLoopTarget,
 } from './rideLoop';
+import type { RouteDirection } from './routeDirectionStore';
 
 export type { RideFrame };
 
@@ -177,6 +178,21 @@ export class RideSessionStore {
    * route's own distance.
    */
   loop = $state<RideLoop>(defaultRideLoop());
+
+  /**
+   * #955 D8 — starting direction along the route's canonical coordinate order.
+   * Automatic turn-around (#943) still fires when the target exceeds route
+   * length; direction only sets which way the boat first sets off.
+   */
+  direction = $state<RouteDirection>('forward');
+
+  /**
+   * #955 D3 — the full ghost line-up committed by the route config dialog.
+   * Slot 0 is the engine's ghost today (mirrored from `sessionStore.ghostChoice`);
+   * extra slots are held so follow-up work can render them as additional
+   * single-scull boats.
+   */
+  ghostSlots = $state<GhostChoice[]>([]);
 
   readonly startSequence = new StartSequenceStore();
 
@@ -463,6 +479,16 @@ export class RideSessionStore {
   /** Convenience: pick a loop target (and leave `enabled` as-is). */
   setLoopTarget(target: RideLoopTarget): void {
     this.setLoop((prev) => ({ ...prev, target }));
+  }
+
+  /** #955 D8 — set the starting direction committed by the config dialog. */
+  setDirection(direction: RouteDirection): void {
+    this.direction = direction;
+  }
+
+  /** #955 D3 — commit the ghost slots from the config dialog. */
+  setGhostSlots(slots: readonly GhostChoice[]): void {
+    this.ghostSlots = slots.slice();
   }
 
   pauseWorkout(): void {

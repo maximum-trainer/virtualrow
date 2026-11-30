@@ -18,7 +18,6 @@ import { authService } from '../adapters/authService';
 import { rownativeService } from '../adapters/rownativeService';
 import { routeEnrichmentService } from '../adapters/routeEnrichmentService';
 import { pickLandscapeService } from '../adapters/landscapeService';
-import { defaultRoutePreferenceStore } from '../adapters/defaultRoutePreferenceStore';
 import { intervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import { intervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
 import { simulatorRowerTargetService } from '../adapters/simulatorRowerTargetService';
@@ -56,7 +55,6 @@ export const defaultServices: Services = {
   landscapeService: pickLandscapeService(
     typeof window !== 'undefined' && !!(window as unknown as { __PLAYWRIGHT_TESTING?: unknown }).__PLAYWRIGHT_TESTING,
   ),
-  defaultRoutePreferenceStore,
   intervalsIcuActivityService,
   intervalsIcuWorkoutService,
   rowerTargets: simulatorRowerTargetService,

@@ -1,0 +1,446 @@
+<!--
+  Route config dialog (#955). Modal overlay on `/search`: committing a route
+  for the next row happens here, not on an inline pane. Holds every pre-row
+  choice — length, direction, ghost rowers — then navigates to `/`.
+
+  Supersedes #821's inline RouteDetailsPane (D1): a dedicated commit step
+  rather than an ambient panel.
+-->
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import type { WaterRoute } from '../types/index';
+  import type { GhostChoice } from './ghostChoice';
+  import type { RideSessionStore } from './rideSession.svelte';
+  import {
+    externalDistanceNote,
+    formatRouteDistanceKm,
+    geometryProvenanceBadge,
+  } from '../utils/geometryProvenance';
+  import { OUTLINE_ONLY_TAG } from '../adapters/routeService';
+  import GhostPicker from './GhostPicker.svelte';
+  import LoopConfigPanel from './LoopConfigPanel.svelte';
+  import RouteThumbnail from './RouteThumbnail.svelte';
+  import { persistDirection, type RouteDirection } from './routeDirectionStore';
+  import { clampSlotCount, persistGhostSlots, MAX_GHOST_SLOTS } from './ghostSlotsStore';
+
+  interface Props {
+    route: WaterRoute | null;
+    ride: RideSessionStore;
+    /** Slot 0 — drives the engine's ghost today. */
+    ghostChoice: GhostChoice;
+    onGhostChange: (choice: GhostChoice) => void;
+    /** Best known row on this route (for slot 0's "Race my best"). */
+    hasBest: boolean;
+    bestPace: number | null;
+    /** The current direction for this route, read from the per-route store. */
+    direction: RouteDirection;
+    onDirectionChange: (d: RouteDirection) => void;
+    /** The current slot count (0..MAX_GHOST_SLOTS). */
+    slotCount: number;
+    onSlotCountChange: (n: number) => void;
+    /** Guest pane still pulls backdrop off for RouteThumbnail (#822 NFR3). */
+    showBackdrop?: boolean;
+    /** Commit all choices and start the row. */
+    onCommit: (route: WaterRoute) => void;
+    /** Cancel / close without mutating the ride session. */
+    onClose: () => void;
+  }
+
+  let {
+    route,
+    ride,
+    ghostChoice,
+    onGhostChange,
+    hasBest,
+    bestPace,
+    direction,
+    onDirectionChange,
+    slotCount,
+    onSlotCountChange,
+    showBackdrop = true,
+    onCommit,
+    onClose,
+  }: Props = $props();
+
+  let dialogEl = $state<HTMLDivElement | undefined>(undefined);
+  let previouslyFocused: HTMLElement | null = null;
+
+  function routeGeometrySource(r: WaterRoute): WaterRoute['geometrySource'] {
+    if (r.geometrySource) return r.geometrySource;
+    return r.tags?.includes(OUTLINE_ONLY_TAG) ? 'gate-chain' : undefined;
+  }
+
+  const provenance = $derived(route ? geometryProvenanceBadge(routeGeometrySource(route)) : null);
+  const extNote = $derived(route ? externalDistanceNote(route) : null);
+
+  onMount(() => {
+    previouslyFocused = (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
+    // Lock page scroll while open.
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = 'hidden';
+    }
+    void tick().then(() => {
+      dialogEl?.focus();
+    });
+    return () => {
+      if (typeof document !== 'undefined') document.body.style.overflow = '';
+      previouslyFocused?.focus?.();
+    };
+  });
+
+  function handleKey(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (event.key !== 'Tab' || !dialogEl) return;
+    const focusable = dialogEl.querySelectorAll<HTMLElement>(
+      'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
+    );
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function commit() {
+    if (!route) return;
+    persistDirection(route.id, direction);
+    // Slot 0 is `ghostChoice`; we persist a flat list of the active slots.
+    const slots: GhostChoice[] = [];
+    for (let i = 0; i < slotCount; i += 1) {
+      slots.push(i === 0 ? ghostChoice : { kind: 'best' });
+    }
+    persistGhostSlots(slots);
+    ride.setDirection(direction);
+    ride.setGhostSlots(slots);
+    onCommit(route);
+  }
+
+  function stepCount(delta: number) {
+    onSlotCountChange(clampSlotCount(slotCount + delta));
+  }
+</script>
+
+{#if route}
+  <!-- Backdrop: a click outside the dialog closes it (FR6). -->
+  <div
+    class="route-config-dialog-backdrop"
+    data-testid="route-config-dialog-backdrop"
+    role="presentation"
+    onclick={onClose}
+  >
+    <!-- The dialog itself. Click doesn't bubble to the backdrop. -->
+    <div
+      bind:this={dialogEl}
+      class="route-config-dialog"
+      data-testid="route-config-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="route-config-dialog-title"
+      tabindex="-1"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={handleKey}
+    >
+      <header class="route-config-dialog__header">
+        <div>
+          <h2 id="route-config-dialog-title">{route.name}</h2>
+          <p class="route-config-dialog__location">📍 {route.location}</p>
+        </div>
+        <button
+          type="button"
+          class="route-config-dialog__close"
+          data-testid="route-config-dialog-close"
+          aria-label="Close"
+          onclick={onClose}
+        >
+          ×
+        </button>
+      </header>
+
+      <div class="route-config-dialog__meta">
+        <span class="meta-badge">📏 {formatRouteDistanceKm(route.distance)}</span>
+        {#if extNote}
+          <span
+            class="meta-badge meta-badge--external-distance"
+            title="rownative measures a course as straight lines between its gates, so it reads short on a course that bends."
+          >
+            {extNote}
+          </span>
+        {/if}
+        <span class="meta-badge">⏱️ {route.estimatedTime} min</span>
+        <span class="meta-badge badge-{route.difficulty}">{route.difficulty}</span>
+        {#if provenance}
+          <span class="meta-badge meta-badge--{provenance.modifier}" title={provenance.title}>
+            {provenance.label}
+          </span>
+        {/if}
+      </div>
+
+      {#if route.coordinates.length >= 2}
+        <RouteThumbnail
+          coordinates={route.coordinates}
+          width={600}
+          height={160}
+          class="route-config-dialog__outline"
+          {showBackdrop}
+        />
+      {/if}
+
+      <section class="route-config-dialog__section">
+        <LoopConfigPanel {ride} />
+      </section>
+
+      <section class="route-config-dialog__section" data-testid="route-config-direction">
+        <fieldset class="route-config-dialog__fieldset">
+          <legend>Direction</legend>
+          <label>
+            <input
+              type="radio"
+              name="direction"
+              value="forward"
+              checked={direction === 'forward'}
+              onchange={() => onDirectionChange('forward')}
+              data-testid="route-config-direction-forward"
+            />
+            Forward
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="direction"
+              value="reverse"
+              checked={direction === 'reverse'}
+              onchange={() => onDirectionChange('reverse')}
+              data-testid="route-config-direction-reverse"
+            />
+            Reverse
+          </label>
+        </fieldset>
+      </section>
+
+      <section class="route-config-dialog__section" data-testid="route-config-ghosts">
+        <fieldset class="route-config-dialog__fieldset">
+          <legend>Ghost rowers</legend>
+          <div class="route-config-dialog__counter">
+            <button
+              type="button"
+              aria-label="Decrease ghost rowers"
+              data-testid="route-config-ghosts-decrement"
+              onclick={() => stepCount(-1)}
+              disabled={slotCount <= 0}
+            >
+              −
+            </button>
+            <span data-testid="route-config-ghosts-count" aria-live="polite">{slotCount}</span>
+            <button
+              type="button"
+              aria-label="Increase ghost rowers"
+              data-testid="route-config-ghosts-increment"
+              onclick={() => stepCount(1)}
+              disabled={slotCount >= MAX_GHOST_SLOTS}
+            >
+              +
+            </button>
+          </div>
+          {#if slotCount >= 1}
+            <GhostPicker
+              value={ghostChoice}
+              onChange={onGhostChange}
+              {hasBest}
+              {bestPace}
+            />
+          {:else}
+            <p class="route-config-dialog__note">Row alone — no ghost rowers.</p>
+          {/if}
+          {#if slotCount > 1}
+            <p class="route-config-dialog__note" data-testid="route-config-ghosts-note">
+              Each additional ghost rows your best on this route.
+            </p>
+          {/if}
+        </fieldset>
+      </section>
+
+      <footer class="route-config-dialog__footer">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          data-testid="route-config-dialog-cancel"
+          onclick={onClose}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-start-workout"
+          data-testid="route-config-dialog-start"
+          onclick={commit}
+        >
+          ▶ Row this route
+        </button>
+      </footer>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .route-config-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 1rem;
+  }
+
+  .route-config-dialog {
+    position: relative;
+    background: var(--color-bg-card, #1a1d21);
+    color: var(--text-primary, #fff);
+    border-radius: var(--radius-control, 8px);
+    max-width: 640px;
+    width: 100%;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .route-config-dialog__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 0.5rem;
+  }
+
+  .route-config-dialog__header h2 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  .route-config-dialog__location {
+    margin: 0.1rem 0 0;
+    color: var(--color-text-secondary, #a7adb3);
+    font-size: 0.9rem;
+  }
+
+  .route-config-dialog__close {
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+    padding: 0.25rem 0.5rem;
+    cursor: pointer;
+  }
+
+  .route-config-dialog__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  :global(.route-config-dialog__outline) {
+    display: block;
+    width: 100%;
+    height: 160px;
+    background: var(--surface-2, var(--color-bg-card, #0f1114));
+    border-radius: var(--radius-control, 6px);
+  }
+
+  .route-config-dialog__section {
+    margin: 0;
+  }
+
+  .route-config-dialog__fieldset {
+    border: 1px solid var(--border-color, #2a2f36);
+    border-radius: var(--radius-control, 6px);
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .route-config-dialog__fieldset legend {
+    padding: 0 0.4rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-text-secondary, #a7adb3);
+  }
+
+  .route-config-dialog__fieldset label {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    margin-right: 1rem;
+  }
+
+  .route-config-dialog__counter {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .route-config-dialog__counter button {
+    min-width: 2.5rem;
+    min-height: 2.25rem;
+    border-radius: var(--radius-control, 6px);
+    border: 1px solid var(--border-color, #2a2f36);
+    background: var(--color-bg-card, #0f1114);
+    color: inherit;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+
+  .route-config-dialog__counter button[disabled] {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .route-config-dialog__counter span {
+    min-width: 1.5rem;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  .route-config-dialog__note {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary, #a7adb3);
+  }
+
+  .route-config-dialog__footer {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+  }
+
+  @media (max-width: 540px) {
+    .route-config-dialog {
+      padding: 1rem;
+    }
+
+    .route-config-dialog__footer {
+      flex-direction: column-reverse;
+    }
+
+    .route-config-dialog__footer .btn {
+      width: 100%;
+    }
+  }
+</style>

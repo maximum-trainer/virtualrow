@@ -3,9 +3,9 @@
  *
  * A Svelte-runes port of the route-catalogue state App.tsx held at the top of
  * the component: the loaded routes, the difficulty filter and its derived
- * `filteredRoutes` / `dimmedRouteIds`, the athlete's default route (via
- * `defaultRoutePreferenceStore`), the selected route and its enrichment, the
- * map detail overlay, the drawer open/closed state, and the file-import panel.
+ * `filteredRoutes` / `dimmedRouteIds`, the selected route and its enrichment,
+ * the drawer open/closed state, and the file-import panel. The default-route
+ * feature is gone — see #955.
  *
  * It is cross-screen state — the Routes screen selects a route and the Row
  * screen rows it — so it is provided once in the app shell (`+layout.svelte`)
@@ -104,7 +104,6 @@ export const scheduleIdle: IdleSchedule = (cb) => {
 export class RoutesStore {
   #routeService: Services['routeService'];
   #enrichment: Services['routeEnrichmentService'];
-  #defaultPref: Services['defaultRoutePreferenceStore'];
   #rownative: Services['rownativeService'] | undefined;
   #landscape: Services['landscapeService'];
 
@@ -124,8 +123,6 @@ export class RoutesStore {
   routes = $state<WaterRoute[]>([]);
   selectedRoute = $state<WaterRoute | null>(null);
   difficultyFilter = $state<DifficultyFilter>('all');
-  defaultRouteId = $state<string | null>(null);
-  routeDetailOpen = $state<WaterRoute | null>(null);
   routeEnrichments = $state<Record<string, RouteEnrichmentData>>({});
   routeEnrichmentLoading = $state<Record<string, boolean>>({});
   /**
@@ -157,7 +154,6 @@ export class RoutesStore {
   constructor(services: Services = defaultServices) {
     this.#routeService = services.routeService;
     this.#enrichment = services.routeEnrichmentService;
-    this.#defaultPref = services.defaultRoutePreferenceStore;
     this.#rownative = services.rownativeService;
     this.#landscape = services.landscapeService;
     this.#rownative?.setGeometryHold?.((routeId) => this.#rowing && this.selectedRoute?.id === routeId);
@@ -212,7 +208,6 @@ export class RoutesStore {
     delete rest[route.id];
     this.routeEnrichments = rest;
     if (this.selectedRoute?.id === route.id) this.#select(route);
-    if (this.routeDetailOpen?.id === route.id) this.routeDetailOpen = route;
   }
 
   /** Load the catalogue (App.tsx's mount effect: `routeService.getAllRoutes()`). */
@@ -220,11 +215,20 @@ export class RoutesStore {
     this.routes = this.#routeService.getAllRoutes();
   }
 
+  /**
+   * #955 D6 / FR10 — Willowbrook (the bundled demo) is hidden from the
+   * signed-in catalogue; it stays visible for signed-out guests, where it
+   * is the demo route with no external map data.
+   */
+  readonly listableRoutes = $derived.by(() =>
+    this.isSignedIn ? this.routes.filter((r) => r.id !== DEMO_ROUTE_ID) : this.routes,
+  );
+
   readonly filteredRoutes = $derived.by(() => {
     const byDifficulty =
       this.difficultyFilter === 'all'
-        ? this.routes
-        : this.routes.filter((r) => r.difficulty === this.difficultyFilter);
+        ? this.listableRoutes
+        : this.listableRoutes.filter((r) => r.difficulty === this.difficultyFilter);
     // distanceMin/Max were a fixed 0..100 km window in App.tsx; kept so the set
     // matches exactly.
     return byDifficulty.filter((r) => r.distance >= 0 && r.distance <= 100);
@@ -239,27 +243,38 @@ export class RoutesStore {
   });
 
   /**
-   * Resolve the default route and, once, the opening selection
-   * (App.tsx's preselect effect, minus the deep-link branch which lands with
-   * the Row screen). Idempotent for the selection, live for the star so it
-   * follows a later sign-in or sign-out. Call when routes or the user change.
+   * Opening behaviour (#955):
+   *   - A signed-out guest lands on Willowbrook (the demo route, no external
+   *     map data).
+   *   - A signed-in athlete gets NO auto-selection (FR11); `/` shows the
+   *     "Pick a route" CTA when there is no `selectedRoute`.
+   *
+   * Idempotent for the opening selection so a late `auth.user` resolution
+   * doesn't snap it. Live for the sign-in / sign-out branch so Willowbrook
+   * is dropped the moment the athlete signs in with no other route chosen,
+   * and restored the moment they sign out.
    */
   syncDefaults(userId: string | null, authLoading: boolean): void {
-    if (this.routes.length === 0) return;
-
-    const resolved = this.#defaultPref.resolveDefaultRouteId(
-      userId,
-      this.routes.map((r) => r.id),
-    );
-    this.defaultRouteId = resolved;
+    if (this.routes.length === 0 || authLoading) return;
     this.setAthlete(userId);
 
-    if (this.#hasPreselected || authLoading) return;
-    this.#select(
-      (resolved ? this.routes.find((r) => r.id === resolved) : undefined) ??
-        this.routes.find((r) => r.id === DEMO_ROUTE_ID) ??
-        this.routes[0],
-    );
+    const signedIn = !!userId;
+    if (this.#hasPreselected) {
+      // Sign-out with no explicit selection should fall back to Willowbrook.
+      // Sign-in with Willowbrook still selected should clear the selection so
+      // the signed-in path shows the "Pick a route" CTA.
+      if (!signedIn && !this.selectedRoute) {
+        this.#select(this.routes.find((r) => r.id === DEMO_ROUTE_ID) ?? null);
+      } else if (signedIn && this.selectedRoute?.id === DEMO_ROUTE_ID) {
+        this.#select(null);
+      }
+      return;
+    }
+
+    if (!signedIn) {
+      this.#select(this.routes.find((r) => r.id === DEMO_ROUTE_ID) ?? null);
+    }
+    // Signed in: no auto-selection (FR11). The "/" screen shows the CTA.
     this.#hasPreselected = true;
   }
 
@@ -272,8 +287,12 @@ export class RoutesStore {
     const signedIn = !!userId;
     if (signedIn === this.#signedIn) return;
     this.#signedIn = signedIn;
+    this.isSignedIn = signedIn;
     if (signedIn && this.selectedRoute) this.#enrich(this.selectedRoute);
   }
+
+  /** Exposed mirror of `#signedIn` for callers that need the auth branch. */
+  isSignedIn = $state(false);
 
   /**
    * #762 — load the route's landscape once per visit, in the background. The
@@ -295,20 +314,7 @@ export class RoutesStore {
     return this.#signedIn && route.id !== DEMO_ROUTE_ID;
   }
 
-  /** Star / un-star a route as this athlete's default (App.tsx AC6.5/AC6.6). */
-  toggleDefaultRoute(userId: string | null, routeId: string): void {
-    if (!userId) return;
-    if (this.defaultRouteId === routeId) {
-      this.#defaultPref.clearDefaultRouteId(userId);
-      this.defaultRouteId = null;
-      return;
-    }
-    this.#defaultPref.setDefaultRouteId(userId, routeId);
-    this.defaultRouteId = routeId;
-  }
-
-  /** An explicit choice from the catalogue; outranks the stored default for the
-   *  visit. Navigation to the Row screen is the caller's job. */
+  /** An explicit choice from the catalogue; navigation to the Row screen is the caller's job. */
   selectRoute(route: WaterRoute): void {
     this.#hasPreselected = true;
     this.#select(route);

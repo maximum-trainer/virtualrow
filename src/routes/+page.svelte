@@ -140,7 +140,23 @@
 </aside>
 
 <main class="app-main">
-  {#if routes.selectedRoute}
+  {#if !routes.selectedRoute}
+    <!-- #955 FR11 — signed-in athletes land with no route pre-selected; the
+         "Pick a route" CTA routes to `/search`. -->
+    <div class="view-container view-container--routes">
+      <div class="route-pick-cta" data-testid="route-pick-cta">
+        <h2>Pick a route</h2>
+        <p>Choose a course to start your row.</p>
+        <button
+          type="button"
+          class="btn btn-change-route"
+          onclick={() => goto(`${base}/search`)}
+        >
+          Browse routes
+        </button>
+      </div>
+    </div>
+  {:else}
     {@const route = routes.selectedRoute}
     {@const badge = geometryProvenanceBadge(routeGeometrySource(route))}
     {@const extNote = externalDistanceNote(route)}

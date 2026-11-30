@@ -33,11 +33,6 @@ function stubServices(routes: WaterRoute[]): Services {
       readCached: vi.fn(() => ({ data: null, stale: false })),
       enrichRoute: vi.fn(async () => ({}) as never),
     },
-    defaultRoutePreferenceStore: {
-      resolveDefaultRouteId: vi.fn(() => null),
-      setDefaultRouteId: vi.fn(),
-      clearDefaultRouteId: vi.fn(),
-    },
   } as unknown as Services;
 }
 
@@ -70,22 +65,37 @@ describe('RoutesStore', () => {
     cleanup = stop;
   });
 
-  it('stars and un-stars a default route for the signed-in athlete', () => {
-    const services = stubServices([route('1'), route('2')]);
-    const store = new RoutesStore(services);
-    store.load();
+  // #955 — Willowbrook (id '1', the bundled demo route) is hidden from a
+  // signed-in athlete's listable catalogue and shown to a signed-out guest.
+  it('hides the demo route from a signed-in athlete, not from a guest', () => {
+    const data = [route('1', { difficulty: 'easy' }), route('7', { difficulty: 'easy' })];
+    const store = new RoutesStore(stubServices(data));
 
-    store.toggleDefaultRoute('user-1', '2');
-    expect(services.defaultRoutePreferenceStore.setDefaultRouteId).toHaveBeenCalledWith('user-1', '2');
-    expect(store.defaultRouteId).toBe('2');
+    const stop = $effect.root(() => {
+      store.load();
+      store.setAthlete(null);
+      flushSync();
+      expect(store.listableRoutes.map((r) => r.id)).toEqual(['1', '7']);
 
-    store.toggleDefaultRoute('user-1', '2');
-    expect(services.defaultRoutePreferenceStore.clearDefaultRouteId).toHaveBeenCalledWith('user-1');
-    expect(store.defaultRouteId).toBeNull();
+      store.setAthlete('user-1');
+      flushSync();
+      expect(store.listableRoutes.map((r) => r.id)).toEqual(['7']);
+    });
+    cleanup = stop;
+  });
 
-    // A guest (no id) cannot set a default.
-    store.toggleDefaultRoute(null, '1');
-    expect(store.defaultRouteId).toBeNull();
+  // #955 FR11 — a signed-in athlete gets no auto-selection; a guest still
+  // lands on Willowbrook.
+  it('auto-selects Willowbrook for a guest, nothing for a signed-in athlete', () => {
+    const guest = new RoutesStore(stubServices([route('1'), route('7')]));
+    guest.load();
+    guest.syncDefaults(null, false);
+    expect(guest.selectedRoute?.id).toBe('1');
+
+    const athlete = new RoutesStore(stubServices([route('1'), route('7')]));
+    athlete.load();
+    athlete.syncDefaults('user-1', false);
+    expect(athlete.selectedRoute).toBeNull();
   });
 
   it('selecting a route enriches it and marks it loading until done', async () => {

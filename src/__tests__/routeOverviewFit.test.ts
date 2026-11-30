@@ -21,7 +21,7 @@ const thames = pin('thames', [
 
 describe('overviewFit (#738)', () => {
   it('fits a lone route to its own course, not to a point', () => {
-    const fit = overviewFit([willow], null);
+    const fit = overviewFit([willow]);
     expect(fit).toEqual({
       bounds: [
         [-1.02, 51.0],
@@ -35,31 +35,23 @@ describe('overviewFit (#738)', () => {
   it('caps the zoom at 15 so a short course still shows its surroundings', () => {
     expect(OVERVIEW_MAX_ZOOM).toBe(15);
     const tiny = pin('tiny', [{ lat: 51, lng: -1 }]);
-    expect(overviewFit([tiny], null)?.maxZoom).toBe(15);
+    expect(overviewFit([tiny])?.maxZoom).toBe(15);
   });
 
   it('fits several routes to their centroids', () => {
-    const fit = overviewFit([willow, thames], null)!;
+    const fit = overviewFit([willow, thames])!;
     expect(fit.bounds[0][0]).toBeCloseTo(-1.0);
     expect(fit.bounds[1][1]).toBeCloseTo(51.49);
     expect(fit.maxZoom).toBe(OVERVIEW_MAX_ZOOM);
   });
 
-  it('opens around the default route when there is one', () => {
-    const fit = overviewFit([willow, thames], 'thames')!;
-    expect(fit.bounds[0][0]).toBeCloseTo(-0.46);
-    expect(fit.bounds[1][0]).toBeCloseTo(-0.06);
-    expect(fit.padding).toBe(32);
-    expect(fit.maxZoom).toBe(OVERVIEW_MAX_ZOOM);
-  });
-
   it('returns null with no pins', () => {
-    expect(overviewFit([], null)).toBeNull();
+    expect(overviewFit([])).toBeNull();
   });
 
   it('#822: widens a lone route to take in the rownative preview pins', () => {
     const sydney = { lat: -33.8, lng: 151.2 };
-    const fit = overviewFit([willow], null, [sydney])!;
+    const fit = overviewFit([willow], [sydney])!;
     expect(fit.bounds[0][0]).toBeCloseTo(-1.0);
     expect(fit.bounds[0][1]).toBeCloseTo(-33.8);
     expect(fit.bounds[1][0]).toBeCloseTo(151.2);
@@ -67,7 +59,7 @@ describe('overviewFit (#738)', () => {
   });
 
   it('#822: fits preview pins alone when the user has no routes', () => {
-    const fit = overviewFit([], null, [
+    const fit = overviewFit([], [
       { lat: 10, lng: 20 },
       { lat: -5, lng: -30 },
     ])!;
@@ -75,11 +67,5 @@ describe('overviewFit (#738)', () => {
       [-30, -5],
       [20, 10],
     ]);
-  });
-
-  it('#822: the default route still wins over preview pins', () => {
-    const fit = overviewFit([willow, thames], 'thames', [{ lat: -33.8, lng: 151.2 }])!;
-    expect(fit.bounds[0][0]).toBeCloseTo(-0.46);
-    expect(fit.padding).toBe(32);
   });
 });
