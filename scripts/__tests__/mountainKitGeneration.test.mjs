@@ -31,9 +31,10 @@ const GLB_HEADER = (payload = 12) => {
   return bytes;
 };
 
-const fakeGenerate = ({ ids = MOUNTAIN_IDS, exitCode = 0 } = {}) => async ({ outDir }) => {
+const fakeGenerate = ({ ids = MOUNTAIN_IDS, exitCode = 0 } = {}) => async ({ outDir, only }) => {
   await mkdir(outDir, { recursive: true });
-  for (const id of ids) await writeFile(join(outDir, `${id}.glb`), GLB_HEADER());
+  const toProduce = (only ?? MOUNTAIN_IDS).filter((id) => ids.includes(id));
+  for (const id of toProduce) await writeFile(join(outDir, `${id}.glb`), GLB_HEADER());
   return { exitCode };
 };
 
@@ -69,16 +70,38 @@ describe('mountain-kit generation (#959)', () => {
     expect(outcome.error).toBeNull();
   });
 
-  it('reports a missing id when llm-cad skips one', async () => {
+  it('retries missing ids with --only, then reports what stays missing without erroring', async () => {
+    // llm-cad never produces m05 across every pass — a partial kit is still shipped.
     const outcome = await processMountainKit({
       generate: fakeGenerate({ ids: MOUNTAIN_IDS.filter((id) => id !== 'm05') }),
       workRoot,
     });
-    expect(outcome.missing).toContain('m05');
-    expect(outcome.error).toMatch(/m05/);
+    expect(outcome.missing).toEqual(['m05']);
+    expect(outcome.admitted.length).toBe(8);
+    expect(outcome.error).toBeNull();
+    expect(outcome.retries).toBeGreaterThanOrEqual(1);
   });
 
-  it('surfaces a non-zero llm-cad exit code as an error without touching disk', async () => {
+  it('retries only the ids that are still missing', async () => {
+    // Fail m02 and m07 on the first pass, produce them on retry.
+    const seen = new Set();
+    const generate = async ({ outDir, only }) => {
+      await mkdir(outDir, { recursive: true });
+      const ids = only ?? MOUNTAIN_IDS;
+      for (const id of ids) {
+        const flake = ['m02', 'm07'].includes(id);
+        if (flake && !seen.has(id)) { seen.add(id); continue; }
+        await writeFile(join(outDir, `${id}.glb`), GLB_HEADER());
+      }
+      return { exitCode: 0 };
+    };
+    const outcome = await processMountainKit({ generate, workRoot });
+    expect(outcome.admitted.map((g) => g.id).sort()).toEqual(MOUNTAIN_IDS);
+    expect(outcome.missing).toEqual([]);
+    expect(outcome.retries).toBe(1);
+  });
+
+  it('surfaces a non-zero llm-cad exit code on the first pass as an error without touching disk', async () => {
     const outcome = await processMountainKit({
       generate: async () => ({ exitCode: 2, error: 'boom' }),
       workRoot,

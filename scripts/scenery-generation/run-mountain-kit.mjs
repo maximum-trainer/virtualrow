@@ -74,19 +74,21 @@ const runCommand = (command, args, options) =>
  * checkout of MaximumTrainer/llm-cad. Writes nine GLBs named m01.glb..m09.glb
  * into `outDir` (llm-cad#46).
  */
-export const invokeMountainKit = async ({ outDir, llmCadDir, model, seed, run = runCommand }) => {
+export const invokeMountainKit = async ({ outDir, llmCadDir, model, seed, only, run = runCommand }) => {
   const args = [
     'run', '--directory', llmCadDir, 'llm-cad', 'generate-mountain-kit',
     '--out', outDir, '--model', model, '--seed', String(seed),
   ];
+  if (only && only.length > 0) args.push('--only', only.join(','));
   const result = await run('uv', args, { env: process.env });
   return { exitCode: result.code, error: result.error };
 };
 
-/** Offline stand-in: a minimal valid GLB header per mountain id. */
-export const stubMountainKit = async ({ outDir }) => {
+/** Offline stand-in: a minimal valid GLB header per mountain id (honours `only`). */
+export const stubMountainKit = async ({ outDir, only }) => {
   await mkdir(outDir, { recursive: true });
-  for (const id of MOUNTAIN_IDS) {
+  const ids = only && only.length > 0 ? only : MOUNTAIN_IDS;
+  for (const id of ids) {
     const header = new Uint8Array(12);
     const view = new DataView(header.buffer);
     view.setUint32(0, 0x46546c67, true); // "glTF"
@@ -104,20 +106,16 @@ export const mountainDiskName = (id) => `m-${id.slice(1)}.glb`;
  * Generate, admit and check the nine mountain GLBs. Writes nothing into the
  * repo; `applyMountainOutcome` does that.
  */
-export const processMountainKit = async ({ generate, workRoot }) => {
-  const outcome = { admitted: [], rejected: [], missing: [], error: null };
-  const work = await mkdtemp(join(workRoot ?? tmpdir(), 'mountain-kit-'));
-  const outDir = join(work, 'out');
-  const run = await generate({ outDir, seed: MOUNTAIN_KIT_SEED });
-  if (run.exitCode !== 0) {
-    outcome.error = `llm-cad exited ${run.exitCode}${run.error ? ` (${run.error})` : ''}`;
-    return outcome;
-  }
+/** Max retry passes for missing ids. llm-cad is probabilistic; 2 retries cuts the drop rate sharply. */
+export const MAX_RETRIES = 2;
+
+const admitFromDir = async (outDir, ids, outcome) => {
   const produced = new Set(existsSync(outDir) ? await readdir(outDir) : []);
-  for (const id of MOUNTAIN_IDS) {
+  const stillMissing = [];
+  for (const id of ids) {
     const filename = `${id}.glb`;
     if (!produced.has(filename)) {
-      outcome.missing.push(id);
+      stillMissing.push(id);
       continue;
     }
     const bytes = await ensureDrawable(new Uint8Array(await readFile(join(outDir, filename))));
@@ -128,9 +126,27 @@ export const processMountainKit = async ({ generate, workRoot }) => {
     }
     outcome.admitted.push({ id, filename, bytes, gzipBytes: gzipSync(bytes, { level: 9 }).byteLength });
   }
-  if (outcome.missing.length > 0 && !outcome.error) {
-    outcome.error = `llm-cad did not produce: ${outcome.missing.join(', ')}`;
+  return stillMissing;
+};
+
+export const processMountainKit = async ({ generate, workRoot, maxRetries = MAX_RETRIES }) => {
+  const outcome = { admitted: [], rejected: [], missing: [], retries: 0, error: null };
+  const work = await mkdtemp(join(workRoot ?? tmpdir(), 'mountain-kit-'));
+  let targets = [...MOUNTAIN_IDS];
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const outDir = join(work, `out-${attempt}`);
+    const run = await generate({ outDir, seed: MOUNTAIN_KIT_SEED, only: attempt === 0 ? undefined : targets });
+    if (run.exitCode !== 0 && attempt === 0) {
+      outcome.error = `llm-cad exited ${run.exitCode}${run.error ? ` (${run.error})` : ''}`;
+      return outcome;
+    }
+    targets = await admitFromDir(outDir, targets, outcome);
+    if (targets.length === 0) break;
+    outcome.retries = attempt + 1;
   }
+  outcome.missing = targets;
+  // A partial kit is non-fatal: a route reads nine distinct silhouettes by hashing the
+  // route id against the catalogue, so six models still gives usable variety. #959.
   return outcome;
 };
 
@@ -158,8 +174,9 @@ export const applyMountainOutcome = async ({ outcome, root }) => {
 };
 
 export const formatMountainSummary = (outcome, { model, runUrl } = {}) => {
+  const retries = outcome.retries ?? 0;
   const lines = [
-    `Mountain kit run (#959): ${outcome.admitted.length} of ${MOUNTAIN_IDS.length} models admitted.`,
+    `Mountain kit run (#959): ${outcome.admitted.length} of ${MOUNTAIN_IDS.length} models admitted${retries > 0 ? ` (${retries} retry pass${retries === 1 ? '' : 'es'})` : ''}.`,
     '',
     `Model: \`${model ?? DEFAULT_MODEL}\`, seed ${MOUNTAIN_KIT_SEED}.${runUrl ? ` Run: ${runUrl}` : ''}`,
     '',
@@ -233,7 +250,10 @@ const main = async () => {
       const { appendFile } = await import('node:fs/promises');
       await appendFile(process.env.GITHUB_OUTPUT, `landed=${outcome.admitted.length}\n`);
     }
-    if (outcome.error || outcome.rejected.length > 0) process.exit(1);
+    // A partial kit is still useful (the catalogue hashes a route id against
+    // available ids to pick nine silhouettes), so exit non-zero only when nothing
+    // landed or a GLB was rejected outright. #959.
+    if (outcome.error || outcome.rejected.length > 0 || outcome.admitted.length === 0) process.exit(1);
   } finally {
     await rm(workRoot, { recursive: true, force: true });
   }
