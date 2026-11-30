@@ -91,6 +91,24 @@ export const TREE_SPECIES_SCALE: Readonly<Record<string, TreeSpeciesScaleEntry>>
   'e28-mediterranean-stone-pine': { modelHeightM: 16.2, targetHeightM: 20, jitterPct: 0.18 },
   // Olive — Olea europaea. Short spreading, 5–8 m. Source: RHS.
   'e29-olive': { modelHeightM: 7, targetHeightM: 6.5, jitterPct: 0.15 },
+  // #891 §1 — seasonal variants share their summer twin's geometry (same
+  // generator, swapped foliage palette), so modelHeightM / targetHeightM /
+  // jitterPct match the summer entry above. e22 is the winter-only bare
+  // willow: same willow trunk, pendulous bare twigs instead of a crown.
+  'e01-london-plane-autumn':      { modelHeightM: 20.5, targetHeightM: 25,   jitterPct: 0.18 },
+  'e02-weeping-willow-autumn':    { modelHeightM: 11.3, targetHeightM: 20,   jitterPct: 0.15 },
+  'e03-lombardy-poplar-autumn':   { modelHeightM: 25.5, targetHeightM: 25,   jitterPct: 0.1  },
+  'e04-english-oak-autumn':       { modelHeightM: 17.5, targetHeightM: 22,   jitterPct: 0.2  },
+  'e05-red-maple-autumn':         { modelHeightM: 17,   targetHeightM: 20,   jitterPct: 0.18 },
+  'e06-white-birch-autumn':       { modelHeightM: 16,   targetHeightM: 17,   jitterPct: 0.15 },
+  'e09-alder-scrub-autumn':       { modelHeightM: 6.6,  targetHeightM: 5,    jitterPct: 0.2  },
+  'e16-european-beech-autumn':    { modelHeightM: 20.5, targetHeightM: 28,   jitterPct: 0.18 },
+  'e17-horse-chestnut-autumn':    { modelHeightM: 18.3, targetHeightM: 25,   jitterPct: 0.18 },
+  'e18-lime-linden-autumn':       { modelHeightM: 20.7, targetHeightM: 25,   jitterPct: 0.18 },
+  'e19-silver-birch-autumn':      { modelHeightM: 17.4, targetHeightM: 18,   jitterPct: 0.15 },
+  'e20-field-maple-autumn':       { modelHeightM: 13.9, targetHeightM: 18,   jitterPct: 0.18 },
+  'e24-american-sycamore-autumn': { modelHeightM: 21.7, targetHeightM: 30,   jitterPct: 0.18 },
+  'e22-weeping-willow-bare-winter': { modelHeightM: 11.3, targetHeightM: 18, jitterPct: 0.15 },
 };
 
 /**

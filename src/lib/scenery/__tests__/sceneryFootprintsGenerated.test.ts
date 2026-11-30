@@ -18,4 +18,34 @@ describe('sceneryFootprints.generated mirrors manifest.json', () => {
       expect(footprint, id).toEqual(models[id].footprint);
     }
   });
+
+  it('carries the #891 §1 autumn-variant footprints', () => {
+    // Each deciduous tier-E species that ships an autumn palette must appear
+    // in the generated footprint table too, so placement code picks the same
+    // radius for the summer twin and its autumn variant.
+    const AUTUMN_IDS = [
+      'e01-london-plane-autumn',
+      'e02-weeping-willow-autumn',
+      'e03-lombardy-poplar-autumn',
+      'e04-english-oak-autumn',
+      'e05-red-maple-autumn',
+      'e06-white-birch-autumn',
+      'e09-alder-scrub-autumn',
+      'e16-european-beech-autumn',
+      'e17-horse-chestnut-autumn',
+      'e18-lime-linden-autumn',
+      'e19-silver-birch-autumn',
+      'e20-field-maple-autumn',
+      'e24-american-sycamore-autumn',
+    ] as const;
+    for (const id of AUTUMN_IDS) {
+      expect(SCENERY_FOOTPRINTS, id).toHaveProperty(id);
+    }
+  });
+
+  it('carries the #891 §1 winter-only bare willow footprint', () => {
+    // e22 is the only winter-variant entry in §1's seasonal table; it shares
+    // the summer willow's trunk but swaps the crown for bare twigs.
+    expect(SCENERY_FOOTPRINTS).toHaveProperty('e22-weeping-willow-bare-winter');
+  });
 });
