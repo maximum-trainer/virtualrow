@@ -94,20 +94,58 @@ describe('RouteConfigDialog (#955)', () => {
     expect(onDirectionChange).toHaveBeenCalledWith('reverse');
   });
 
-  it('FR4 — the ghost-rowers counter clamps between 0 and 3', async () => {
+  it('FR4 — the ghost-rowers counter clamps between 1 and 3 while ghosts are on', async () => {
     const onSlotCountChange = vi.fn();
     const { getByTestId, rerender } = render(
+      RouteConfigDialog,
+      defaultProps({ slotCount: 1, onSlotCountChange }),
+    );
+
+    // At the minimum the decrement button is disabled — the master toggle,
+    // not the counter, drops the row below one ghost.
+    expect((getByTestId('route-config-ghosts-decrement') as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(getByTestId('route-config-ghosts-increment'));
+    expect(onSlotCountChange).toHaveBeenLastCalledWith(2);
+
+    await rerender(defaultProps({ slotCount: 3, onSlotCountChange }));
+    expect((getByTestId('route-config-ghosts-increment') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('#970 — the ghosts toggle hides the counter and commits no slots when off', async () => {
+    const ride = stubRide();
+    const onSlotCountChange = vi.fn();
+    const { getByTestId, queryByTestId, rerender } = render(
+      RouteConfigDialog,
+      defaultProps({ ride, slotCount: 2, onSlotCountChange }),
+    );
+
+    // Toggle is on by default when slotCount >= 1; counter is visible.
+    expect(getByTestId('route-config-ghosts-count').textContent).toBe('2');
+
+    // Turning the toggle off pushes the count to 0; after the parent re-renders
+    // with that count, the counter is no longer in the tree.
+    await fireEvent.click(getByTestId('route-config-ghosts-toggle'));
+    expect(onSlotCountChange).toHaveBeenLastCalledWith(0);
+    await rerender(defaultProps({ ride, slotCount: 0, onSlotCountChange }));
+    expect(queryByTestId('route-config-ghosts-count')).toBeNull();
+
+    // Commit with the toggle off: no slots are written to the ride session.
+    await fireEvent.click(getByTestId('route-config-dialog-start'));
+    expect(ride.setGhostSlots).toHaveBeenCalledWith([]);
+  });
+
+  it('#970 — turning the toggle on restores one ghost when the count was 0', async () => {
+    const onSlotCountChange = vi.fn();
+    const { getByTestId } = render(
       RouteConfigDialog,
       defaultProps({ slotCount: 0, onSlotCountChange }),
     );
 
-    // At 0 the decrement button is disabled.
-    expect((getByTestId('route-config-ghosts-decrement') as HTMLButtonElement).disabled).toBe(true);
-    await fireEvent.click(getByTestId('route-config-ghosts-increment'));
+    // The toggle starts off when slotCount is 0.
+    const toggle = getByTestId('route-config-ghosts-toggle') as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    await fireEvent.click(toggle);
     expect(onSlotCountChange).toHaveBeenLastCalledWith(1);
-
-    await rerender(defaultProps({ slotCount: 3, onSlotCountChange }));
-    expect((getByTestId('route-config-ghosts-increment') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('FR5 — "▶ Row this route" commits direction + ghost slots to the ride session', async () => {

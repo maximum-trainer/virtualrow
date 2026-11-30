@@ -52,6 +52,13 @@ export interface RideFrame {
    */
   readonly ghost: unknown;
   /**
+   * #970 — ghost rowers from slots 1..N, each resolved to a `GhostSource`
+   * the engine imports from `components/rower3d/ghost`. Typed as `unknown`
+   * here so the seam stays framework-free. Optional and backward-compat:
+   * an engine that ignores it just draws slot 0.
+   */
+  readonly extraGhosts?: readonly unknown[];
+  /**
    * Which camera view the rig uses this frame (#328, restored post-React
    * cutover). Optional: the engine defaults to chase.
    */

@@ -663,4 +663,70 @@ describe('RideSessionStore', () => {
       stopDemo();
     });
   });
+
+  describe('extra ghost sources (#970)', () => {
+    it('resolves pace slots 1..N into GhostSources and feeds them through frame()', () => {
+      const { ride } = setup();
+      const stop = $effect.root(() => {
+        ride.setGhostSlots([
+          { kind: 'none' },
+          { kind: 'pace', paceSPer500: 120 },
+          { kind: 'pace', paceSPer500: 130 },
+        ]);
+        flushSync();
+        const extras = ride.extraGhostSources;
+        expect(extras).toHaveLength(2);
+        expect(extras[0]).toEqual({ kind: 'pace', paceSPer500: 120 });
+        expect(extras[1]).toEqual({ kind: 'pace', paceSPer500: 130 });
+        expect(ride.frame().extraGhosts).toBe(extras);
+      });
+      stop();
+    });
+
+    it('drops "none" extras and skips "best" without history', () => {
+      const { ride } = setup();
+      const stop = $effect.root(() => {
+        ride.setGhostSlots([
+          { kind: 'pace', paceSPer500: 120 },
+          { kind: 'none' },
+          { kind: 'best' },
+        ]);
+        flushSync();
+        // Slot 1 is 'none' (dropped); slot 2 is 'best' but no history →
+        // dropped too. The HUD ghost (slot 0) is handled by `ghostSource`.
+        expect(ride.extraGhostSources).toEqual([]);
+      });
+      stop();
+    });
+
+    it('resolves "best" to a recorded ghost from the signed-in user\'s history', () => {
+      const athlete: RideSessionAuth = {
+        user: { id: 'u1', email: 'r@x' } as unknown as RideSessionAuth['user'],
+        isAuthenticated: true,
+      };
+      const samples = [
+        { t: 0, distance: 0 },
+        { t: 60, distance: 200 },
+      ];
+      localStore.loadSessions.mockReturnValueOnce([
+        {
+          id: 'past',
+          routeId: 'r1',
+          averagePace: 150,
+          samples,
+          isActive: false,
+          isGuest: false,
+        } as unknown,
+      ]);
+      const { ride } = setup({ auth: athlete });
+      const stop = $effect.root(() => {
+        ride.setGhostSlots([{ kind: 'none' }, { kind: 'best' }]);
+        flushSync();
+        const extras = ride.extraGhostSources;
+        expect(extras).toHaveLength(1);
+        expect(extras[0]).toMatchObject({ kind: 'recorded' });
+      });
+      stop();
+    });
+  });
 });

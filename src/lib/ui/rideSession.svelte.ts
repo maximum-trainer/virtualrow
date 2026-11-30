@@ -30,6 +30,8 @@ import {
   ghostDistanceAt,
   ghostFinishSeconds,
   gapMeters,
+  recordedGhost,
+  bestRowOnRoute,
   type GhostSource,
 } from '../../components/rower3d/ghost';
 import { bestPaceOnRoute } from '../utils/sessionSummary';
@@ -301,6 +303,31 @@ export class RideSessionStore {
       ? paceGhost(this.#session.ghostChoice.paceSPer500)
       : null,
   );
+  /**
+   * #970 — ghost rowers from slots 1..N resolved to `GhostSource`s, in order.
+   * Slot 0 feeds `ghostSource` and the HUD; these only reach the engine as
+   * extra sculls. `kind: 'none'` drops out; `kind: 'pace'` maps to a pace
+   * ghost; `kind: 'best'` reads the signed-in athlete's best row on the
+   * selected route (null when there is no best row to copy, or the user is
+   * not signed in).
+   */
+  readonly extraGhostSources = $derived.by<readonly GhostSource[]>(() => {
+    const slots = this.ghostSlots;
+    if (slots.length <= 1) return [];
+    const route = this.#routes.selectedRoute;
+    const user = this.#auth.user;
+    const history = user && route ? loadSessions(user.id) : null;
+    const best = history && route ? bestRowOnRoute(history, route.id) : null;
+    const out: GhostSource[] = [];
+    for (let i = 1; i < slots.length; i += 1) {
+      const slot = slots[i];
+      if (slot.kind === 'pace') out.push(paceGhost(slot.paceSPer500));
+      else if (slot.kind === 'best' && best?.samples && best.samples.length > 1) {
+        out.push(recordedGhost(best.samples));
+      }
+    }
+    return out;
+  });
   readonly #ghostLabel = $derived.by(() => {
     const choice = this.#session.ghostChoice;
     if (choice.kind !== 'pace') return 'your best';
@@ -576,6 +603,10 @@ export class RideSessionStore {
       intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
       elapsedSeconds: this.workoutElapsedTimeMs / 1000,
       ghost: this.ghostSource,
+      // #970 — slots 1..N as resolved ghost sources, for the engine to draw
+      // alongside slot 0 as extra sculls. The HUD gap-to-ghost stays on slot
+      // 0 (`ghostSource` above) by design.
+      extraGhosts: this.extraGhostSources,
       // A turn-around row is not a wrap: the engine's basin traversal moves
       // the boat, so the seam teleport stays off (#748).
       loop: this.effectiveLoop.enabled && !this.turnAround,
