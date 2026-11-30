@@ -1,0 +1,112 @@
+/**
+ * #973 AC2 — the `pickSceneryLod` plan-layer function.
+ *
+ * Property-tested with fast-check: monotone in distance, tier-bounded,
+ * idempotent, and the two explicit threshold laws (`distanceM ≥ 120` →
+ * `'lod1'`; HQ only inside 40 m on high / extra-high).
+ */
+import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
+import type { PerformanceMode } from '../../../../components/rower3d/constants';
+import {
+  pickSceneryLod,
+  SCENERY_LOD0_HQ_METRES,
+  SCENERY_LOD1_METRES,
+  type SceneryLodRung,
+} from '../sceneryLod';
+
+const TIERS: PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
+const RUNGS: SceneryLodRung[] = ['lod0_hq', 'lod0', 'lod1'];
+
+const tierArb = fc.constantFrom(...TIERS);
+const distanceArb = fc.double({ min: 0, max: 1000, noNaN: true });
+const rungsArb = fc
+  .subarray(RUNGS)
+  .filter((xs) => xs.includes('lod0'))
+  .map((xs) => new Set<SceneryLodRung>(xs));
+const rank = (r: SceneryLodRung): number => (r === 'lod1' ? 0 : r === 'lod0' ? 1 : 2);
+
+describe('#973 pickSceneryLod', () => {
+  it('returns lod1 when distance ≥ 120 and lod1 is loaded', () => {
+    fc.assert(
+      fc.property(fc.double({ min: SCENERY_LOD1_METRES, max: 1000, noNaN: true }), tierArb, (d, t) => {
+        const rungs = new Set<SceneryLodRung>(['lod0', 'lod1']);
+        expect(pickSceneryLod(d, t, rungs)).toBe('lod1');
+      }),
+    );
+  });
+
+  it('returns lod0 past 120 m when lod1 is missing', () => {
+    fc.assert(
+      fc.property(fc.double({ min: SCENERY_LOD1_METRES, max: 1000, noNaN: true }), tierArb, (d, t) => {
+        const rungs = new Set<SceneryLodRung>(['lod0']);
+        expect(pickSceneryLod(d, t, rungs)).toBe('lod0');
+      }),
+    );
+  });
+
+  it('returns lod0_hq only when tier is high/extra-high AND distance < 40 AND HQ is loaded', () => {
+    fc.assert(
+      fc.property(distanceArb, tierArb, rungsArb, (d, t, rungs) => {
+        const result = pickSceneryLod(d, t, rungs);
+        if (result === 'lod0_hq') {
+          expect(t === 'high' || t === 'extra-high').toBe(true);
+          expect(d).toBeLessThan(SCENERY_LOD0_HQ_METRES);
+          expect(rungs.has('lod0_hq')).toBe(true);
+        }
+      }),
+    );
+  });
+
+  it('picks HQ inside 40 m on high / extra-high when it is loaded', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: SCENERY_LOD0_HQ_METRES - 0.001, noNaN: true }),
+        fc.constantFrom<PerformanceMode>('high', 'extra-high'),
+        (d, t) => {
+          const rungs = new Set<SceneryLodRung>(['lod0_hq', 'lod0', 'lod1']);
+          expect(pickSceneryLod(d, t, rungs)).toBe('lod0_hq');
+        },
+      ),
+    );
+  });
+
+  it('never picks HQ on basic / low / medium', () => {
+    fc.assert(
+      fc.property(distanceArb, fc.constantFrom<PerformanceMode>('basic', 'low', 'medium'), rungsArb, (d, t, rungs) => {
+        expect(pickSceneryLod(d, t, rungs)).not.toBe('lod0_hq');
+      }),
+    );
+  });
+
+  it('is monotone in distance at a fixed tier and rung set', () => {
+    // Nearer never picks a lower rung (hq > lod0 > lod1 by detail).
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 400, noNaN: true }), fc.double({ min: 0, max: 400, noNaN: true }), tierArb, rungsArb, (a, b, t, rungs) => {
+        const [near, far] = a <= b ? [a, b] : [b, a];
+        expect(rank(pickSceneryLod(near, t, rungs))).toBeGreaterThanOrEqual(rank(pickSceneryLod(far, t, rungs)));
+      }),
+    );
+  });
+
+  it('is idempotent in (distanceM, tier, availableRungs)', () => {
+    fc.assert(
+      fc.property(distanceArb, tierArb, rungsArb, (d, t, rungs) => {
+        expect(pickSceneryLod(d, t, rungs)).toBe(pickSceneryLod(d, t, rungs));
+      }),
+    );
+  });
+
+  it('falls back to lod0 when neither threshold triggers', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: SCENERY_LOD0_HQ_METRES, max: SCENERY_LOD1_METRES - 0.001, noNaN: true }),
+        tierArb,
+        rungsArb,
+        (d, t, rungs) => {
+          expect(pickSceneryLod(d, t, rungs)).toBe('lod0');
+        },
+      ),
+    );
+  });
+});

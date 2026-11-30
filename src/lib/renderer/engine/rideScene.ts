@@ -1183,7 +1183,7 @@ export const createRideScene = async (
    * Fetch and decode one scenery GLB off-thread. Registration (the GPU
    * buffers) happens later, one model per frame (#726 FR5).
    */
-  const loadSceneryModel = async (id: string): Promise<DecodedScenery & { lod1?: DecodedScenery }> => {
+  const loadSceneryModel = async (id: string): Promise<DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery }> => {
     // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
     const base = silhouetteBaseId(id);
     const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
@@ -1196,19 +1196,38 @@ export const createRideScene = async (
     // #908 — LOD1 is fetched AFTER LOD0, not alongside: each model took
     // two of the start loader's in-flight slots, pushing a short row past
     // the #287 host cap of ~20 to 503s and failed ids.
-    const hasLod = !!(await loadSceneryManifest())?.models[base]?.lod1;
+    const manifest = await loadSceneryManifest();
+    const entry = manifest?.models[base];
+    const hasLod = !!entry?.lod1;
+    // #973 FR4 — HQ is loaded only on tiers whose cap enables it
+    // (`drawSceneryHq`, high / extra-high), only for models the manifest
+    // lists one for. Fetched sequentially AFTER LOD0 and LOD1 so the
+    // first-frame path (`#908`) is unchanged.
+    const hasHq = !!entry?.lod0_hq && tierCaps.drawSceneryHq;
     const decoded = await decoderPool.decode(id, url, applyVegetationGain);
     const lod1 = hasLod
       ? await decoderPool
           .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod1.glb`), applyVegetationGain)
           .catch(() => undefined)
       : undefined;
-    return lod1 ? { ...decoded, lod1 } : decoded;
+    const lod0_hq = hasHq
+      ? await decoderPool
+          .decode(
+            `${id}.lod0_hq`,
+            assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod0_hq.glb`),
+            applyVegetationGain,
+          )
+          .catch(() => undefined)
+      : undefined;
+    const out: DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery } = { ...decoded };
+    if (lod1) out.lod1 = lod1;
+    if (lod0_hq) out.lod0_hq = lod0_hq;
+    return out;
   };
   /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
   const kitTextures: GPUTexture[] = [];
   let kitTexturesReleased = false;
-  const registerSceneryModel = (id: string, decoded: DecodedScenery & { lod1?: DecodedScenery }, revealAt?: number): void => {
+  const registerSceneryModel = (id: string, decoded: DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery }, revealAt?: number): void => {
     // #846 FR5 — a model whose material points at a texture draws with it
     // once it has loaded; until then (and if it never does) its flat colour.
     if (decoded.albedo) {
@@ -1250,6 +1269,18 @@ export const createRideScene = async (
               indices: decoded.lod1.indices,
               colors: decoded.lod1.colors,
               ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod1.uvs } : {}),
+            },
+          }
+        : {}),
+      // #973 FR5 — drawn for the cells inside 40 m on high / extra-high.
+      ...(decoded.lod0_hq
+        ? {
+            lod0_hq: {
+              positions: decoded.lod0_hq.positions,
+              normals: decoded.lod0_hq.normals,
+              indices: decoded.lod0_hq.indices,
+              colors: decoded.lod0_hq.colors,
+              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod0_hq.uvs } : {}),
             },
           }
         : {}),

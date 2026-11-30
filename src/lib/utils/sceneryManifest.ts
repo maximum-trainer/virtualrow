@@ -48,6 +48,12 @@ export interface SceneryManifestEntry {
    * instances beyond 120 m. Only models above 1,500 triangles have one.
    */
   lod1?: { path: string; bytes: number; triangles: number };
+  /**
+   * #973 FR1/FR3 — the model's HQ rung (tolerance 0.025 / 0.05, ≤1 200 KB),
+   * drawn for instances inside 40 m on `high` / `extra-high`. Only hero
+   * models have one; others draw the same LOD0 at every near distance.
+   */
+  lod0_hq?: { path: string; bytes: number; triangles: number };
 }
 
 export interface SceneryManifest {
