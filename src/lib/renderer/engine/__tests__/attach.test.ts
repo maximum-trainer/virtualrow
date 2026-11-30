@@ -398,15 +398,20 @@ describe('attach', () => {
       const manifestBytes = readFileSync(resolve(process.cwd(), 'public/assets/scenery/manifest.json'));
       const inFlight = new Set<string>();
       const lod1Overlaps = new Set<string>();
+      // #973 AC3 — HQ must not overlap an in-flight LOD0 or LOD1 of the same base.
+      const hqOverlaps = new Set<string>();
       globalThis.fetch = (async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
         if (url.endsWith('/manifest.json')) return new Response(manifestBytes);
         if (!url.includes('/assets/scenery/')) return new Response(null, { status: 404 });
-        const match = url.match(/\/([^/]+?)(\.lod1)?\.glb(?:\?|$)/);
+        const match = url.match(/\/([^/]+?)(\.lod1|\.lod0_hq)?\.glb(?:\?|$)/);
         const base = match?.[1] ?? '';
-        const isLod1 = !!match?.[2];
+        const suffix = match?.[2] ?? '';
+        const isLod1 = suffix === '.lod1';
+        const isHq = suffix === '.lod0_hq';
         if (isLod1 && inFlight.has(base)) lod1Overlaps.add(base);
-        const key = isLod1 ? `${base}.lod1` : base;
+        if (isHq && (inFlight.has(base) || inFlight.has(`${base}.lod1`))) hqOverlaps.add(base);
+        const key = isLod1 ? `${base}.lod1` : isHq ? `${base}.lod0_hq` : base;
         inFlight.add(key);
         await new Promise((r) => setTimeout(r, 1));
         inFlight.delete(key);
@@ -420,6 +425,8 @@ describe('attach', () => {
         // be done before the LOD1 is requested.
         expect(renderer._telemetry.scenery.nearStartIds).toContain('b04-boat-rack-outdoor');
         expect([...lod1Overlaps], 'a model LOD1 fetched while its LOD0 was still in flight').toEqual([]);
+        // #973 AC3 — HQ is only ever fetched after both LOD0 and LOD1 have settled.
+        expect([...hqOverlaps], 'a model HQ fetched while its LOD0 or LOD1 was still in flight').toEqual([]);
         renderer.dispose();
       } finally {
         globalThis.fetch = original;
