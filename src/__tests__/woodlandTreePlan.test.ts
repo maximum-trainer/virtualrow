@@ -56,6 +56,35 @@ describe('planWoodlandTrees (#764 FR5)', () => {
     expect(withOthers).toEqual(alone);
   });
 
+  it('is deterministic per routeId and differs between routes (#965 FR4/FR5)', () => {
+    const features = [wood(rect(20, 400, -200, 200))];
+    const a1 = plan(features, { routeId: 'route-a' });
+    const a2 = plan(features, { routeId: 'route-a' });
+    const b = plan(features, { routeId: 'route-b' });
+    expect(a1).toEqual(a2);
+    // Density jitter + scale jitter diverge between routes: at least one tree
+    // moves, is dropped or scales differently.
+    const sameShape =
+      a1.length === b.length &&
+      a1.every((t, i) => b[i] && t.x === b[i].x && t.z === b[i].z && t.scale === b[i].scale);
+    expect(sameShape).toBe(false);
+  });
+
+  it('scales each species towards its real-world canopy (#965 FR1)', () => {
+    const olive = plan([wood(rect(100, 300, -100, 100))], { regionTrees: ['e29-olive'], routeId: 'r' });
+    const poplar = plan([wood(rect(100, 300, -100, 100))], { regionTrees: ['e03-lombardy-poplar'], routeId: 'r' });
+    expect(olive.length).toBeGreaterThan(0);
+    expect(poplar.length).toBeGreaterThan(0);
+    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    // Olive model is authored taller than its real-world target (7m vs 6.5m)
+    // so its scale drops slightly below 1; poplar is close to 1 (25/25.5).
+    // The right invariant is that olive's effective height (modelH × scale)
+    // is well below poplar's.
+    const oliveEffectiveH = 7 * avg(olive.map((t) => t.scale));
+    const poplarEffectiveH = 25.5 * avg(poplar.map((t) => t.scale));
+    expect(poplarEffectiveH / oliveEffectiveH).toBeGreaterThan(3);
+  });
+
   it('holds the budget, nearest first, and none at basic or with no course', () => {
     const all = plan([wood(rect(50, 400, -1000, 1000))]);
     const capped = plan([wood(rect(50, 400, -1000, 1000))], { max: 20 });

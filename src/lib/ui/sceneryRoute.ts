@@ -796,6 +796,9 @@ export const toEngineRoute = (
       density: profileTrees?.density ?? 0,
       regionTrees: (profileTrees?.species ?? []).flatMap((sp) => TREE_SPECIES_MODELS[sp] ?? []),
       max: WOODLAND_TREE_BUDGET[tier],
+      // #965 FR4/FR5 — one route plants the same stand every session;
+      // two routes plant visibly different ones (seeded jitter + density).
+      routeId: route.id,
     });
     // #886 FR3 — stand each tree on the real ground: the DEM sample at (x, z),
     // raised to any kit landform the plan put over that spot so a tree on a
