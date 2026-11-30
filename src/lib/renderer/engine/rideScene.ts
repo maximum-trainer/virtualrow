@@ -1641,7 +1641,23 @@ export const createRideScene = async (
     );
     const kind = handMatch?.kind ?? (p.bankSide === 'centre' ? 'span' : 'furniture');
     const side: 'left' | 'right' = p.bankSide === 'right' ? 'right' : 'left';
-    return { id: p.modelId as SceneryModelId, progress: p.progress, side, kind };
+    // #909 — carry the tier-r registry's `lateralOffsetMeters`,
+    // `orientationDegrees` (→ `rotationY`) and `scale` through to
+    // `placeFurniture`. Spans ignore the three (a bridge is still fitted
+    // to the river by `placeSpan`); bank items honour them.
+    return {
+      id: p.modelId as SceneryModelId,
+      progress: p.progress,
+      side,
+      kind,
+      ...(kind !== 'span' && typeof p.lateralOffsetMeters === 'number'
+        ? { lateralOffsetMeters: p.lateralOffsetMeters }
+        : {}),
+      ...(kind !== 'span' && typeof p.rotationY === 'number'
+        ? { rotationY: p.rotationY }
+        : {}),
+      ...(kind !== 'span' && p.scale !== 1 ? { scale: p.scale } : {}),
+    };
   });
 
   const furniture: FurniturePlacement[] = placeFurniture({
