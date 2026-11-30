@@ -232,6 +232,20 @@ KIT_TREE_BARK = {
     "e27-live-oak": "deciduous",
     "e28-mediterranean-stone-pine": "coniferous",
     "e29-olive": "deciduous",
+    # #891 §1 — autumn-palette variants share the summer twin's bark.
+    "e01-london-plane-autumn":      "deciduous",
+    "e02-weeping-willow-autumn":    "deciduous",
+    "e03-lombardy-poplar-autumn":   "deciduous",
+    "e04-english-oak-autumn":       "deciduous",
+    "e05-red-maple-autumn":         "deciduous",
+    "e06-white-birch-autumn":       "birch",
+    "e09-alder-scrub-autumn":       "deciduous",
+    "e16-european-beech-autumn":    "deciduous",
+    "e17-horse-chestnut-autumn":    "deciduous",
+    "e18-lime-linden-autumn":       "deciduous",
+    "e19-silver-birch-autumn":      "birch",
+    "e20-field-maple-autumn":       "deciduous",
+    "e24-american-sycamore-autumn": "deciduous",
 }
 
 
@@ -2434,6 +2448,141 @@ MODELS.update({
     "e27-live-oak": e27,
     "e28-mediterranean-stone-pine": e28,
     "e29-olive": e29,
+})
+
+# ============================================================
+# #891 §1 — seasonal autumn variants of the deciduous species. Same geometry
+# as the summer twin, with the crown repainted in the autumn palette from
+# the catalogue table. Ids carry an `-autumn` suffix so the kit gates and
+# the manifest treat them as distinct models (schema unchanged).
+# ============================================================
+PLANE_AUT = "#D6A23A"   # London plane
+WIL_AUT   = "#C8B448"   # Weeping willow
+POP_AUT   = "#D49238"   # Lombardy poplar
+OAK_AUT   = "#B87830"   # English oak
+RMAP_AUT  = "#C0362A"   # Red maple (close to MAP_AUT #B83A26)
+BIR_AUT   = "#E5C84A"   # White birch
+ALD_AUT   = "#9A8A30"   # Alder scrub
+BEECH_AUT = "#B4692A"   # European beech
+HC_AUT    = "#BE7628"   # Horse chestnut
+LIME_AUT  = "#CFA23A"   # Lime / linden
+SILB_AUT  = "#E4C744"   # Silver birch
+FMAP_AUT  = "#C48C30"   # Field maple
+SYCA_AUT  = "#D09032"   # American sycamore
+
+
+def e01_autumn():  # London plane 22m (autumn)
+    p=[_trunk(9000,450,320,BARK_PLANE)]
+    p.append((ellipsoid(6500,6500,5000,(0,0,15500)), PLANE_AUT))
+    p.append((ellipsoid(4000,4000,3200,(2500,1500,12500)), PLANE_AUT))
+    p.append((ellipsoid(4000,4000,3200,(-2500,-1200,13000)), PLANE_AUT))
+    return "e","H 22000mm (London plane, autumn)",p
+
+
+def e02_autumn():  # Weeping willow 14m (autumn)
+    p=[_trunk(3500,600,450,WIL_BARK)]
+    p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_AUT))
+    p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_AUT))
+    return "e","H 14000mm (weeping willow, autumn)",p
+
+
+def e03_autumn():  # Lombardy poplar 26m (autumn)
+    p=[_trunk(4000,400,250,POP_BARK)]
+    p.append((ellipsoid(2400,2400,11500,(0,0,14000)), POP_AUT))
+    return "e","H 26000mm (Lombardy poplar, autumn)",p
+
+
+def e04_autumn():  # English oak 20m (autumn)
+    p=[_trunk(5000,800,600,OAK_BARK)]
+    p.append((ellipsoid(6500,6500,4500,(0,0,13000)), OAK_AUT))
+    p.append((ellipsoid(4200,4200,3200,(3500,2000,10500)), OAK_AUT))
+    p.append((ellipsoid(4200,4200,3200,(-3200,-2500,11000)), OAK_AUT))
+    return "e","H 20000mm (English oak, autumn)",p
+
+
+def e05_autumn():  # Red maple 18m (autumn)
+    p=[_trunk(5000,500,360,MAP_BARK)]
+    p.append((ellipsoid(4200,4200,5500,(0,0,11500)), RMAP_AUT))
+    return "e","H 18000mm (red maple, autumn)",p
+
+
+def e06_autumn():  # White birch 16m clump of 3 (autumn)
+    p=[]
+    for cx,cy,r in [(0,0,220),(-700,400,180),(600,-300,170)]:
+        p.append(_trunk(16000,r,120,BIR_BARK,cx,cy))
+        p.append((ellipsoid(2200,2200,3000,(cx,cy,12500)), BIR_AUT))
+    return "e","H 16000mm (white birch, autumn)",p
+
+
+def e09_autumn():  # Alder scrub 6m (autumn)
+    p=[]; random.seed(4)
+    for i in range(5):
+        a=math.radians(i*72); x=400*math.cos(a); y=400*math.sin(a)
+        p.append(_trunk(4000,150,90,ALD_BARK,x,y))
+    p.append((ellipsoid(2600,2600,2400,(0,0,4200)), ALD_AUT))
+    p.append((ellipsoid(1800,1800,1600,(1200,600,3000)), ALD_AUT))
+    return "e","H 6000mm (alder scrub, autumn)",p
+
+
+def e16_autumn():  # European beech 22m (autumn)
+    p=[_trunk(10000,520,340,BEECH_BARK)]
+    p.append((ellipsoid(6200,6200,5000,(0,0,15500)), BEECH_AUT))
+    p.append((ellipsoid(4000,4000,3200,(2600,1500,13000)), BEECH_AUT))
+    p.append((ellipsoid(4000,4000,3200,(-2500,-1300,13200)), BEECH_AUT))
+    return "e","H 22000mm (European beech, autumn)",p
+
+
+def e17_autumn():  # Horse chestnut 20m (autumn)
+    p=[_trunk(9000,560,400,HC_BARK)]
+    p.append((ellipsoid(6800,6800,4800,(0,0,13500)), HC_AUT))
+    p.append((ellipsoid(4200,4200,3000,(3000,1800,11500)), HC_AUT))
+    return "e","H 20000mm (horse chestnut, autumn)",p
+
+
+def e18_autumn():  # Lime / linden 22m (autumn)
+    p=[_trunk(10000,480,320,LIME_BARK)]
+    p.append((ellipsoid(5800,5800,5200,(0,0,15500)), LIME_AUT))
+    p.append((ellipsoid(3400,3400,2600,(2600,1500,12500)), LIME_AUT))
+    p.append((ellipsoid(3400,3400,2600,(-2500,-1500,12800)), LIME_AUT))
+    return "e","H 22000mm (lime / linden, autumn)",p
+
+
+def e19_autumn():  # Silver birch 18m clump of 2 (autumn)
+    p=[]
+    for cx,cy,r in [(0,0,260),(-800,500,200)]:
+        p.append(_trunk(17000,r,140,SILB_BARK,cx,cy))
+        p.append((ellipsoid(2600,2600,3400,(cx,cy,14000)), SILB_AUT))
+    return "e","H 18000mm (silver birch, autumn)",p
+
+
+def e20_autumn():  # Field maple 14m (autumn)
+    p=[_trunk(7000,360,240,FMAP_BARK)]
+    p.append((ellipsoid(3800,3800,3400,(0,0,10500)), FMAP_AUT))
+    return "e","H 14000mm (field maple, autumn)",p
+
+
+def e24_autumn():  # American sycamore 24m (autumn)
+    p=[_trunk(11000,620,420,SYCA_BARK)]
+    p.append((ellipsoid(7200,7200,5200,(0,0,16500)), SYCA_AUT))
+    p.append((ellipsoid(4600,4600,3400,(3500,2000,13500)), SYCA_AUT))
+    p.append((ellipsoid(4600,4600,3400,(-3400,-2200,14000)), SYCA_AUT))
+    return "e","H 24000mm (American sycamore, autumn)",p
+
+
+MODELS.update({
+    "e01-london-plane-autumn":      e01_autumn,
+    "e02-weeping-willow-autumn":    e02_autumn,
+    "e03-lombardy-poplar-autumn":   e03_autumn,
+    "e04-english-oak-autumn":       e04_autumn,
+    "e05-red-maple-autumn":         e05_autumn,
+    "e06-white-birch-autumn":       e06_autumn,
+    "e09-alder-scrub-autumn":       e09_autumn,
+    "e16-european-beech-autumn":    e16_autumn,
+    "e17-horse-chestnut-autumn":    e17_autumn,
+    "e18-lime-linden-autumn":       e18_autumn,
+    "e19-silver-birch-autumn":      e19_autumn,
+    "e20-field-maple-autumn":       e20_autumn,
+    "e24-american-sycamore-autumn": e24_autumn,
 })
 
 # ============================================================
