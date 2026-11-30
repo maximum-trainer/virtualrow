@@ -58,6 +58,12 @@ export interface BuildingTierCaps {
    */
   antialias: AntialiasMode;
   drawDof: boolean;
+  /**
+   * #973 D6-a — draw the HQ near-rung of scenery models that have one
+   * (silhouette-detail LOD0 inside 40 m). High and extra-high only; below
+   * that the medium gpuMs cap (12 ms) leaves no room for the extra cost.
+   */
+  drawSceneryHq: boolean;
   /** #574 — auto-exposure (1×1 luminance render + composite divisor).
    *  On at `high` + `extra-high`; off below so a weaker GPU doesn't take
    *  the extra render pass per frame. */
@@ -161,6 +167,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawLut: true,
     drawSsao: false,
     drawDof: false,
+    drawSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
     drawRainOverlay: false,
@@ -197,6 +204,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawLut: true,
     drawSsao: false,
     drawDof: false,
+    drawSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
     drawRainOverlay: true,
@@ -233,6 +241,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawLut: true,
     drawSsao: false,
     drawDof: false,
+    drawSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
     drawRainOverlay: true,
@@ -269,6 +278,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawLut: true,
     drawSsao: true,
     drawDof: false,
+    drawSceneryHq: true,
     drawAutoExposure: true,
     drawChromaticAberration: false,
     drawRainOverlay: true,
@@ -305,6 +315,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawLut: true,
     drawSsao: true,
     drawDof: true,
+    drawSceneryHq: true,
     drawAutoExposure: true,
     drawChromaticAberration: false,
     drawRainOverlay: true,

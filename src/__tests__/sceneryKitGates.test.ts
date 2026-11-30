@@ -16,6 +16,8 @@ const manifest = rawManifest as unknown as SceneryManifest;
 /** #890 D5-a, the HD rower cap (#672 D4-a). */
 const LOD0_CAP_BYTES = 450 * 1024;
 const LOD1_CAP_BYTES = 150 * 1024;
+/** #973 D4-b — the HQ near-rung sits above LOD0 but inside the near-cone budget. */
+const LOD0_HQ_CAP_BYTES = 1200 * 1024;
 
 const GLB_ROOTS = ['assets/scenery', 'assets/boat'];
 
@@ -43,6 +45,13 @@ const shapeProblems = (id: string, m: SceneryManifestEntry): string[] => {
     if (m.lod1.path !== m.path.replace(/\.glb$/, '.lod1.glb')) problems.push(`${id}: lod1 path`);
     if (!isCount(m.lod1.bytes) || !isCount(m.lod1.triangles)) problems.push(`${id}: lod1 counts`);
   }
+  if (m.lod0_hq) {
+    if (m.lod0_hq.path !== m.path.replace(/\.glb$/, '.lod0_hq.glb')) problems.push(`${id}: lod0_hq path`);
+    if (!isCount(m.lod0_hq.bytes) || !isCount(m.lod0_hq.triangles)) problems.push(`${id}: lod0_hq counts`);
+    // #973 FR3 — triangle ordering lod1 ≤ lod0 ≤ lod0_hq.
+    if (m.lod0_hq.triangles < m.triangles) problems.push(`${id}: lod0_hq triangles < lod0`);
+    if (m.lod1 && m.lod1.triangles > m.triangles) problems.push(`${id}: lod1 triangles > lod0`);
+  }
   return problems;
 };
 
@@ -56,7 +65,9 @@ describe('scenery manifest shape (#891 AC4)', () => {
   });
 
   it('lists exactly the GLBs on disk, at their size on disk', () => {
-    const listed = entries.flatMap(([, m]) => (m.lod1 ? [m.path, m.lod1.path] : [m.path])).sort();
+    const listed = entries
+      .flatMap(([, m]) => [m.path, ...(m.lod1 ? [m.lod1.path] : []), ...(m.lod0_hq ? [m.lod0_hq.path] : [])])
+      .sort();
     expect(listed).toEqual(glbsOnDisk());
     for (const [id, m] of entries) {
       expect(fs.statSync(path.join(PUBLIC, m.path)).size, id).toBe(m.bytes);
@@ -74,6 +85,14 @@ describe('scenery size caps (#890 NFR3 / AC7, #891 AC2)', () => {
     const over = scenery
       .filter(([, m]) => m.lod1 && m.lod1.bytes > LOD1_CAP_BYTES)
       .map(([id, m]) => `${id} ${m.lod1?.bytes}`);
+    expect(over).toEqual([]);
+  });
+
+  // #973 FR3 / AC1 — HQ sits above today's LOD0 but inside the near-cone budget.
+  it('keeps every scenery HQ rung within 1,200 KB', () => {
+    const over = scenery
+      .filter(([, m]) => m.lod0_hq && m.lod0_hq.bytes > LOD0_HQ_CAP_BYTES)
+      .map(([id, m]) => `${id} ${m.lod0_hq?.bytes}`);
     expect(over).toEqual([]);
   });
 });

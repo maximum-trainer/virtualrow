@@ -134,10 +134,26 @@ export interface SceneryMeshInput {
     /** #847 FR3 — the LOD1's leaf codes, as `uvs`. */
     uvs?: Float32Array;
   };
+  /**
+   * #973 FR1/FR5 — the model's HQ near-rung, drawn for cells inside
+   * {@link SCENERY_LOD0_HQ_METRES} on `high` / `extra-high`. rideScene
+   * omits it for lower tiers so it is never decoded there. Only used
+   * with `cullCellMetres` and alongside `lod1` (the three-rung ladder).
+   */
+  lod0_hq?: {
+    positions: Float32Array;
+    normals: Float32Array;
+    indices: Uint16Array | Uint32Array;
+    colors?: Float32Array;
+    uvs?: Float32Array;
+  };
 }
 
 /** #727 FR4 — horizontal metres from the eye beyond which a cell draws LOD1. */
 export const SCENERY_LOD1_METRES = 120;
+
+/** #973 FR1 — horizontal metres from the eye inside which a cell draws HQ. */
+export const SCENERY_LOD0_HQ_METRES = 40;
 
 /** One level of detail's vertex and index buffers. */
 interface MeshGeometry {
@@ -219,6 +235,10 @@ interface RegisteredMesh {
   cull: MeshCull | null;
   /** #727 FR4 — the LOD1 geometry, or null. */
   lod1: MeshGeometry | null;
+  /** #973 FR5 — the HQ near-rung geometry, or null (only `high` / `extra-high`). */
+  lod0_hq: MeshGeometry | null;
+  /** #973 — pre-sized runs buffer for the HQ near slice (0..40 m). */
+  hqRuns: Uint32Array;
   /** #727 FR5 — GPU bytes this mesh holds (not counting a shared group buffer). */
   bytes: number;
 }
@@ -652,6 +672,19 @@ export const createSceneryMeshPass = async ({
           input.lod1.uvs,
         )
       : null;
+    // #973 FR5 — the HQ near-rung is built only when rideScene provided one
+    // (gated on tier high / extra-high and manifest availability).
+    const lod0_hq = input.lod0_hq && input.cullCellMetres
+      ? createGeometry(
+          `sceneryMesh:${input.id}-lod0_hq`,
+          input.lod0_hq.positions,
+          input.lod0_hq.normals,
+          input.lod0_hq.indices,
+          input.baseColor,
+          input.lod0_hq.colors,
+          input.lod0_hq.uvs,
+        )
+      : null;
     const group = input.instanceGroup ? groups.get(input.instanceGroup.name) ?? null : null;
     const slotIndex = input.instanceGroup?.index ?? 0;
     if (input.instanceGroup && (!group || slotIndex < 0 || slotIndex >= group.slots)) {
@@ -712,7 +745,9 @@ export const createSceneryMeshPass = async ({
           ? { cellMetres: input.cullCellMetres, drawDistance: Math.max(0, input.drawDistanceMetres ?? 0), shadowDistance: Math.max(0, input.shadowDistanceMetres ?? 0), radius: meshRadius(input.positions), layout: null, runs: new Uint32Array(0), farRuns: new Uint32Array(0) }
           : null,
       lod1,
-      bytes: lod0.bytes + (lod1?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_REVEAL_UNIFORM_BYTES,
+      lod0_hq,
+      hqRuns: new Uint32Array(0),
+      bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_REVEAL_UNIFORM_BYTES,
     });
     residentBytes += registry.get(input.id)!.bytes;
   };
@@ -755,6 +790,7 @@ export const createSceneryMeshPass = async ({
       mesh.cull.layout = buildCellLayout(positions, radii, mesh.cull.cellMetres);
       mesh.cull.runs = new Uint32Array(mesh.cull.layout.cells.length * 2);
       mesh.cull.farRuns = new Uint32Array(mesh.cull.layout.cells.length * 2);
+      if (mesh.lod0_hq) mesh.hqRuns = new Uint32Array(mesh.cull.layout.cells.length * 2);
       order = mesh.cull.layout.order;
     }
     for (let i = 0; i < count; i += 1) {
@@ -807,16 +843,21 @@ export const createSceneryMeshPass = async ({
   const runResult: { runs: Uint32Array; count: number } = { runs: wholeRun, count: 0 };
   /** #727 FR4 — whether this frame splits `mesh` into LOD0 near and LOD1 far. */
   const splitsLod = (mesh: RegisteredMesh): boolean => !!mesh.lod1 && !!mesh.cull?.layout && eyeSet;
+  /** #973 FR5 — whether this frame also splits the near half into HQ (<40 m) and LOD0 (40..120 m). */
+  const splitsHq = (mesh: RegisteredMesh): boolean => !!mesh.lod0_hq && !!mesh.cull?.layout && eyeSet;
   /**
    * Runs of `mesh` to draw inside `planes`; the whole list when it is not
-   * culled. `side` picks the near (LOD0) or far (LOD1) cells of a mesh with
-   * an LOD1; 'all' ignores the split.
+   * culled. `side` picks:
+   *   - 'near-hq' → cells inside {@link SCENERY_LOD0_HQ_METRES} (HQ geometry).
+   *   - 'near'    → cells in [HQ cutoff, 120 m) when HQ is present, else [0, 120).
+   *   - 'far'     → cells beyond 120 m (LOD1 geometry).
+   *   - 'all'     → the whole in-view list.
    */
   const runsIn = (
     mesh: RegisteredMesh,
     planes: Float32Array | null,
     forShadow = false,
-    side: 'all' | 'near' | 'far' = 'all',
+    side: 'all' | 'near' | 'far' | 'near-hq' = 'all',
   ): { runs: Uint32Array; count: number } => {
     if (!mesh.cull?.layout || !planes) {
       wholeRun[0] = 0;
@@ -826,10 +867,15 @@ export const createSceneryMeshPass = async ({
       return runResult;
     }
     const limit = eyeSet ? (forShadow ? mesh.cull.shadowDistance : mesh.cull.drawDistance) : 0;
-    runResult.runs = side === 'far' ? mesh.cull.farRuns : mesh.cull.runs;
-    if (side === 'near') {
-      nearLimit.maxDistance = limit > 0 ? Math.min(limit, SCENERY_LOD1_METRES) : SCENERY_LOD1_METRES;
+    runResult.runs =
+      side === 'far' ? mesh.cull.farRuns : side === 'near-hq' ? mesh.hqRuns : mesh.cull.runs;
+    const hqSplit = splitsHq(mesh);
+    if (side === 'near-hq') {
+      nearLimit.maxDistance = limit > 0 ? Math.min(limit, SCENERY_LOD0_HQ_METRES) : SCENERY_LOD0_HQ_METRES;
       nearLimit.minDistance = undefined;
+    } else if (side === 'near') {
+      nearLimit.maxDistance = limit > 0 ? Math.min(limit, SCENERY_LOD1_METRES) : SCENERY_LOD1_METRES;
+      nearLimit.minDistance = hqSplit ? SCENERY_LOD0_HQ_METRES : undefined;
     } else if (side === 'far') {
       if (limit > 0 && limit <= SCENERY_LOD1_METRES) {
         runResult.count = 0;
@@ -873,6 +919,12 @@ export const createSceneryMeshPass = async ({
       mesh.lod1.normalBuffer.destroy();
       mesh.lod1.colorBuffer.destroy();
       mesh.lod1.indexBuffer.destroy();
+    }
+    if (mesh.lod0_hq) {
+      mesh.lod0_hq.positionBuffer.destroy();
+      mesh.lod0_hq.normalBuffer.destroy();
+      mesh.lod0_hq.colorBuffer.destroy();
+      mesh.lod0_hq.indexBuffer.destroy();
     }
   };
   const draw = (
@@ -940,6 +992,11 @@ export const createSceneryMeshPass = async ({
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0 || !mesh.castsShadow) continue;
         if (splitsLod(mesh)) {
+          // #973 FR5 — HQ casters cover the innermost 40 m when the mesh has one.
+          if (splitsHq(mesh)) {
+            const hq = runsIn(mesh, cascadePlanes, true, 'near-hq');
+            if (hq.count > 0) cb(snapshotOf(mesh, mesh.lod0_hq), hq.runs, hq.count);
+          }
           // #727 FR4 — the far cells cast from LOD1.
           const near = runsIn(mesh, cascadePlanes, true, 'near');
           if (near.count > 0) cb(snapshotOf(mesh), near.runs, near.count);
@@ -1054,6 +1111,14 @@ export const createSceneryMeshPass = async ({
         if (mesh.translucentCount === mesh.instanceCount) continue;
         if (mesh.translucentCount === 0) {
           if (viewSet && splitsLod(mesh)) {
+            // #973 FR5 — HQ for < 40 m on high / extra-high (when present).
+            if (splitsHq(mesh)) {
+              const hq = runsIn(mesh, viewPlanes, false, 'near-hq');
+              if (hq.count > 0) {
+                bindMesh(mesh.lod0_hq!, mesh.bindGroup);
+                for (let r = 0; r < hq.count; r += 1) draw(pass, mesh.lod0_hq!, hq.runs[r * 2 + 1], hq.runs[r * 2]);
+              }
+            }
             // #727 FR4 — LOD0 for the near cells, LOD1 for the far ones.
             const near = runsIn(mesh, viewPlanes, false, 'near');
             if (near.count > 0) {
