@@ -123,8 +123,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     col = col + lighting.sunDisc.rgb * sun * 0.6 * lighting.ambient.w;
   }
 
-  // #725 FR9 (D b) — a far ridge line on the horizon, every tier.
-  col = horizonRidge(viewRay(in.ndc), col);
+  // #957 FR2 — the sky-shader horizon ridge was removed now that the
+  // authored mountain kit (`m-*`) draws the far row through sceneryMeshPass.
 
   return vec4<f32>(col, 1.0);
 }
