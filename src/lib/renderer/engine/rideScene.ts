@@ -2121,6 +2121,11 @@ export const createRideScene = async (
   // (#620 replaced the earlier inline smoothedDistance/lastDistSample easing.)
   const distanceSmoother = createDistanceSmoother();
   let lastWakeTime = 0; // #571 — seconds since start, matches `frame.time` units
+  // #748 FR6 — terminus crossings since attach. The boat starts forward
+  // (direction = 1); a flip to -1 is a finish-terminus crossing, a flip back
+  // to +1 is a start-terminus crossing (a second route completion).
+  let lastBoatDirection: 1 | -1 = 1;
+  let routeCompletions = 0;
   let lastOarSplashTime = 0; // #571 — seconds since start, for the oar-splash sim
   // #720 VP-02 — one phase integrator per attach; a cadence wobble only
   // changes the rate, never jumps the pose.
@@ -2655,6 +2660,14 @@ export const createRideScene = async (
     telemetry.boat.holding = !!rideFrame?.holdBoat;
     telemetry.boat.finished = !!rideFrame?.finished;
     telemetry.boat.isPlaying = !!rideFrame?.isPlaying;
+    // #748 FR4 / FR6 — publish the signed direction, and count terminus
+    // crossings by watching it flip. Each flip is one `routeCompleted`.
+    if (boatPlacement.direction !== lastBoatDirection) {
+      routeCompletions += 1;
+      lastBoatDirection = boatPlacement.direction;
+    }
+    telemetry.boat.direction = boatPlacement.direction;
+    telemetry.boat.routeCompletions = routeCompletions;
 
     let speedMps = 0;
     if (!telemetry.boat.holding && !telemetry.boat.finished && telemetry.boat.isPlaying) {

@@ -212,6 +212,38 @@ describe('characterPlacement', () => {
       expect(Math.abs(reverse.heading - (forward.heading + Math.PI))).toBeLessThan(1e-3);
     });
 
+    it('flips direction once per terminus crossing — the #748 FR6 routeCompleted signal', () => {
+      // Walk the boat through a full forward → finish basin → reverse → start
+      // basin → forward cycle, mirroring the rideScene loop's per-frame
+      // placeBoat + direction-flip count. One forward + one reverse leg
+      // should surface two routeCompleted crossings.
+      const curve = straightCurve();
+      const out = createPlacement();
+      const L = 200;
+      const R = 25;
+      const B = Math.PI * R;
+      const samples = [
+        0, // start
+        L * 0.5, // mid forward route
+        L + B * 0.25, // part-way round finish basin (direction still +1)
+        L + B, // reverse-route begins → first flip
+        L + B + L * 0.5, // mid reverse route
+        2 * L + B + B * 0.25, // part-way round start basin (direction still -1)
+        2 * L + 2 * B, // forward route again → second flip
+      ];
+      let last: 1 | -1 = 1;
+      let crossings = 0;
+      for (const d of samples) {
+        placeBoat(out, curve, makeFrame({ distanceMeters: d }), L, L, 0, { reversible: true });
+        if (out.direction !== last) {
+          crossings += 1;
+          last = out.direction;
+        }
+      }
+      expect(crossings).toBe(2);
+      expect(out.direction).toBe(1); // cycle closed
+    });
+
     it('mirrors the lateral-offset sign under reverse (AC5)', () => {
       const curve = straightCurve();
       const forward = createPlacement();
