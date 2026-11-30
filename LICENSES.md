@@ -25,6 +25,7 @@ scripts named, and released under the same terms as this repository.
 | `public/assets/scenery/tier-g/` | Additional archetypes | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-l/` | Liveried landmark heroes | `scripts/build_scenery.py` |
 | `public/assets/scenery/tier-r/` | Route-specific models, one folder per rownative course | `scripts/scenery-generation/run.mjs` (llm-cad `generate-course`, #449) |
+| `public/assets/scenery/tier-m/` | Distant mountain silhouettes (one-shot kit, #959) | `scripts/scenery-generation/run-mountain-kit.mjs` (llm-cad `generate-mountain-kit`, #959 / llm-cad#46) |
 | `public/assets/boat/` | Sculls and crew | `scripts/build_crew.py` |
 | `public/assets/flora/` | Leaf atlas, drawn procedurally | `scripts/build-flora-atlas.mjs` |
 | `public/assets/flora/bark/` | Four procedural bark tiles (deciduous, coniferous, birch, palm) — #916 FR2 / #847 D3-a | `scripts/build_bark_textures.py` |
