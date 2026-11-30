@@ -110,8 +110,12 @@ export const placeBoat = (
   // route phases use the signed direction for yaw and lateral sign.
   const reversible = options.reversible === true
     && !frame.holdBoat && !frame.finished && !frame.loop;
-  const traversal: BasinTraversal | null = reversible
-    ? basinTraversalAt(frame.distanceMeters, total, basinRadius)
+  // #955 — a reverse starting direction offsets the traversal cycle by a
+  // half so the boat sets off from the route's end and rows back toward
+  // its start. The engine picks it up here through the RideFrame.
+  const startDir: 1 | -1 = frame.startDirection === -1 ? -1 : 1;
+  const traversal: BasinTraversal | null = reversible || startDir === -1
+    ? basinTraversalAt(frame.distanceMeters, total, basinRadius, startDir)
     : null;
 
   let progress: number;

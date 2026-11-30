@@ -33,4 +33,10 @@ export interface RideFrame {
    * finish, so the boat keeps rowing past the end into another lap.
    */
   loop?: boolean;
+  /**
+   * #955 D8 — starting direction along the route's canonical coordinate
+   * order. +1 forward, -1 reverse. Optional: the smoke pages pass no frame
+   * and the engine defaults to +1.
+   */
+  startDirection?: 1 | -1;
 }

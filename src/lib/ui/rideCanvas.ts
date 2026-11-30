@@ -62,6 +62,13 @@ export interface RideFrame {
    * optional and defaults to false so the engine's today-behaviour is kept.
    */
   readonly loop?: boolean;
+  /**
+   * #955 D8 — starting direction along the route's canonical coordinate
+   * order. +1 forward, -1 reverse. Optional and defaults to +1 so the
+   * engine's today-behaviour is kept where the shell has not committed
+   * one yet.
+   */
+  readonly startDirection?: 1 | -1;
 }
 
 /** Options the shell passes the engine when it starts a ride. */
