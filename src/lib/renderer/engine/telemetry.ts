@@ -370,6 +370,19 @@ export interface Rower3DBoat {
   holding: boolean;
   finished: boolean;
   isPlaying: boolean;
+  /**
+   * #748 FR4 — +1 forward, −1 reverse. Stays +1 on a non-reversible route;
+   * flips through the finish and start basins on a reversible row.
+   */
+  direction: 1 | -1;
+  /**
+   * #748 FR6 — terminus crossings since the row began. Increments at each
+   * direction flip (finish-basin → reverse-route, and start-basin →
+   * forward-route), so a forward-then-reverse row records
+   * `routeCompletions === 2`. Zero when `reversible` is off and the boat
+   * never leaves the route.
+   */
+  routeCompletions: number;
   /** Which boat-mesh buffer the engine is drawing (#570 D1-b, extended
    *  in #623 Phase 1 so the user-facing path can report `'failed'`
    *  instead of silently drawing the procedural stub — see D4-a). */
@@ -597,6 +610,8 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       finished: false,
       isPlaying: false,
       meshSource: 'procedural',
+      direction: 1,
+      routeCompletions: 0,
       screenBounds: null,
       clearRect: { left: 0, top: 0, right: 0, bottom: 0 },
     },
