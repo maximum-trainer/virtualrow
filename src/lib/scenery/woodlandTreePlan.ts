@@ -7,8 +7,16 @@
  * Pure. Species follow the wood's `leaf_type` when the map has it, else the
  * route's own tree species (the region default). Nearest trees first, within
  * the tier's budget.
+ *
+ * #965 — the final per-instance scale is `targetHeightM / modelHeightM` with
+ * a seeded jitter inside the narrower of the species' `jitterPct` and the
+ * global ±15 % (FR1/FR2/FR3). The jitter (and the per-route density jitter,
+ * FR5) is keyed off `routeId` so two routes plant visibly different woods
+ * but one route plants the same trees at the same sizes across sessions.
  */
 import type { LandCoverFeature, LeafType, ScenePoint } from '../adapters/landscapeService';
+import { seededByRoute, hashRouteId } from './seededRandom';
+import { scaleEntryFor, speciesScaleForModel } from './treeSpeciesScale';
 import type { PerformanceMode } from './sceneryPlacement';
 import { nearestOnCourse } from './treelinePlan';
 
@@ -35,6 +43,9 @@ export const LEAF_TYPE_MODELS: Record<LeafType, string[]> = {
 };
 /** When a wood has no leaf type and the route names no species. */
 const DEFAULT_WOOD_MODELS = LEAF_TYPE_MODELS.mixed;
+
+/** #965 FR5 — half-width of the per-route woodland density jitter. */
+export const ROUTE_DENSITY_JITTER = 0.25;
 
 export interface WoodlandTree {
   id: string;
@@ -63,6 +74,19 @@ const hash = (i: number, j: number, salt: number): number => {
   return s - Math.floor(s);
 };
 
+/**
+ * #965 FR5 — seeded density multiplier for the whole route, in
+ * `[1 - ROUTE_DENSITY_JITTER, 1 + ROUTE_DENSITY_JITTER]`. A function of the
+ * routeId alone so a residential stretch stays residential across the route;
+ * two routes with the same profile plant visibly different woods.
+ */
+export const routeDensityScale = (routeId: string | null | undefined): number => {
+  const r = hashRouteId(routeId);
+  // Stable 0..1 from the hash, then mapped into the jitter band.
+  const u = ((r * 2654435761) >>> 0) / 0x100000000;
+  return 1 - ROUTE_DENSITY_JITTER + 2 * ROUTE_DENSITY_JITTER * u;
+};
+
 export interface WoodlandTreeInput {
   features: readonly LandCoverFeature[];
   course: readonly ScenePoint[];
@@ -71,12 +95,19 @@ export interface WoodlandTreeInput {
   /** The route's own kit tree models: the region default. */
   regionTrees: readonly string[];
   max: number;
+  /** #965 FR4 — route id for the seeded species jitter and density scale. */
+  routeId?: string | null;
 }
 
-export const planWoodlandTrees = ({ features, course, density, regionTrees, max }: WoodlandTreeInput): WoodlandTree[] => {
+export const planWoodlandTrees = ({ features, course, density, regionTrees, max, routeId = null }: WoodlandTreeInput): WoodlandTree[] => {
   if (course.length < 2 || max <= 0 || density <= 0) return [];
-  const spacing = WOODLAND_TREE_SPACING_M / Math.sqrt(Math.min(1, density));
+  // #965 FR5 — a per-route density scale on top of the profile density, so
+  // two routes with the same biome plant visibly different stands.
+  const effectiveDensity = Math.min(1, density * routeDensityScale(routeId));
+  if (effectiveDensity <= 0) return [];
+  const spacing = WOODLAND_TREE_SPACING_M / Math.sqrt(effectiveDensity);
   const trees: WoodlandTree[] = [];
+  const warned = new Set<string>();
   for (const wood of features) {
     if (wood.shape !== 'polygon' || !WOODLAND.has(wood.kind)) continue;
     const ring = wood.points;
@@ -100,16 +131,30 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max 
         if (!insideRing(ring, x, z)) continue;
         const distance = nearestOnCourse([...course], x, z).distance;
         if (distance > WOODLAND_TREE_REACH_M || distance < WOODLAND_TREE_CLEAR_M) continue;
+        const id = models[Math.floor(hash(i, j, 3) * models.length) % models.length];
+        const scaleEntry = scaleEntryFor(id, warned);
+        // Centred jitter in [-1, 1], keyed by (routeId, i, j, speciesId).
+        // Salt 5 keeps compatibility with the pre-#965 jitter stream.
+        const jitterUnit = seededByRoute(routeId, i, j, 5) * 2 - 1;
         trees.push({
-          id: models[Math.floor(hash(i, j, 3) * models.length) % models.length],
+          id,
           x,
           z,
           yaw: hash(i, j, 4) * Math.PI * 2,
-          scale: 0.8 + 0.4 * hash(i, j, 5),
+          scale: speciesScaleForModel(
+            scaleEntry.modelHeightM,
+            scaleEntry.targetHeightM,
+            scaleEntry.jitterPct,
+            jitterUnit,
+          ),
           distance,
         });
       }
     }
+  }
+  if (warned.size > 0 && typeof console !== 'undefined') {
+    // FR6 — one warn per unknown id, not per instance.
+    for (const id of warned) console.warn(`[woodlandTreePlan] no tree-species scale entry for "${id}"; using default.`);
   }
   trees.sort((a, b) => a.distance - b.distance || a.x - b.x || a.z - b.z);
   return trees.slice(0, max);
