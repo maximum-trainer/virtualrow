@@ -14,11 +14,20 @@ import { SHORE_BIOMES } from '../biomeMap';
 
 describe('DENSITY_FLOOR (#725 FR8)', () => {
   it('holds the realism-pass floors per tier', () => {
-    expect(DENSITY_FLOOR['extra-high']).toEqual({ treeEveryM: 8, bankEveryM: 6, billboardTrees: false });
-    expect(DENSITY_FLOOR.high).toEqual({ treeEveryM: 12, bankEveryM: 10, billboardTrees: false });
-    expect(DENSITY_FLOOR.medium).toEqual({ treeEveryM: 20, bankEveryM: 16, billboardTrees: false });
-    expect(DENSITY_FLOOR.low).toEqual({ treeEveryM: 40, bankEveryM: null, billboardTrees: true });
-    expect(DENSITY_FLOOR.basic).toEqual({ treeEveryM: 40, bankEveryM: null, billboardTrees: true });
+    expect(DENSITY_FLOOR['extra-high']).toEqual({ treeEveryM: 8, bankEveryM: 6 });
+    expect(DENSITY_FLOOR.high).toEqual({ treeEveryM: 12, bankEveryM: 10 });
+    expect(DENSITY_FLOOR.medium).toEqual({ treeEveryM: 20, bankEveryM: 16 });
+    expect(DENSITY_FLOOR.low).toEqual({ treeEveryM: 40, bankEveryM: null });
+    expect(DENSITY_FLOOR.basic).toEqual({ treeEveryM: 40, bankEveryM: null });
+  });
+
+  it('#957 FR4 — no tier falls back to billboard trees for the floor', () => {
+    // The floor is kit trees on every tier now; the `billboardTrees` escape
+    // hatch on low/basic is deleted along with the sprite pass branch in
+    // `sceneryRoute.ts`.
+    for (const mode of ['extra-high', 'high', 'medium', 'low', 'basic'] as const) {
+      expect(DENSITY_FLOOR[mode]).not.toHaveProperty('billboardTrees');
+    }
   });
 
   it('asks each 100 m window for its share, the last window pro rata', () => {
