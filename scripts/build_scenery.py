@@ -9,8 +9,36 @@ import sys, os, math, traceback, tempfile, random
 from pathlib import Path
 import numpy as np
 
-OUTPUT_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("./output")
-ONLY = set(sys.argv[2:]) if len(sys.argv) > 2 else None
+# #973 FR1 / D3-a — the HQ near-rung is authored from the same CadQuery
+# source as LOD0, at a tighter OCCT deflection pair, and written to
+# `<name>.lod0_hq.glb` beside the LOD0 so `generate-scenery-manifest.mjs`
+# attaches it to the parent entry (see FR2 + FR3 in #973). Any other `--lod`
+# value (default `lod0`) keeps the historic tolerance and filename.
+#
+# Parsed off argv before OUTPUT_DIR / ONLY so the caller can pass it anywhere:
+#   scripts/build_scenery.py <out> [<id>...] [--lod {lod0,hq}]
+_argv = list(sys.argv[1:])
+if "--lod" in _argv:
+    _i = _argv.index("--lod")
+    LOD = _argv[_i + 1] if _i + 1 < len(_argv) else "lod0"
+    del _argv[_i : _i + 2]
+else:
+    LOD = "lod0"
+if LOD not in ("lod0", "hq"):
+    print(f"error: --lod must be lod0 or hq, got {LOD!r}", file=sys.stderr)
+    sys.exit(2)
+
+# #973 D3-a — the tier-E / tier-D-ready OCCT 7.8+ pair for HQ, and the
+# historic virtualrow pair for LOD0. Honoured by every tessellation path
+# in this script (tessellate_part, export_all, export_textured_tree).
+TESSELLATION_TOLERANCE = 0.025 if LOD == "hq" else 0.1
+TESSELLATION_ANGULAR_TOLERANCE = 0.05 if LOD == "hq" else 0.2
+
+# `.lod0_hq` suffixes the GLB filename when LOD is hq; LOD0 writes `<name>.glb`.
+GLB_SUFFIX = ".lod0_hq.glb" if LOD == "hq" else ".glb"
+
+OUTPUT_DIR = Path(_argv[0]) if len(_argv) > 0 else Path("./output")
+ONLY = set(_argv[1:]) if len(_argv) > 1 else None
 
 # STEP files are CAD provenance, not web assets: vite copies public/ into dist
 # verbatim, so a .step written beside the .glb is shipped to every browser that
@@ -82,7 +110,8 @@ def tessellate_part(obj):
         tmp = f.name
     try:
         cq.exporters.export(to_shape(obj), tmp, cq.exporters.ExportTypes.STL,
-                            tolerance=0.1, angularTolerance=0.2)
+                            tolerance=TESSELLATION_TOLERANCE,
+                            angularTolerance=TESSELLATION_ANGULAR_TOLERANCE)
         m = trimesh.load(tmp, force='mesh')
         return np.array(m.vertices), np.array(m.faces)
     finally:
@@ -159,9 +188,14 @@ def export_all(parts, name, tier):
     cad_dir = CAD_OUTPUT_DIR / f"tier-{tier}"
     cad_dir.mkdir(parents=True, exist_ok=True)
     a = build_assembly(parts)
-    glb = tier_dir / f"{name}.glb"
+    glb = tier_dir / f"{name}{GLB_SUFFIX}"
     step = cad_dir / f"{name}.step"
-    a.export(str(glb))
+    # #973 D3-a — tessellation deflection is set by the --lod flag.
+    a.export(
+        str(glb),
+        tolerance=TESSELLATION_TOLERANCE,
+        angularTolerance=TESSELLATION_ANGULAR_TOLERANCE,
+    )
     a.export(str(step))
     print(f"  GLB:  {glb}")
     print(f"  STEP: {step}")
@@ -476,7 +510,7 @@ def export_textured_tree(parts, name, tier, bark_family):
     j = j + b" " * pad_j
     total_len = 12 + 8 + len(j) + 8 + len(blob)
 
-    glb = tier_dir / f"{name}.glb"
+    glb = tier_dir / f"{name}{GLB_SUFFIX}"
     with open(glb, "wb") as f:
         f.write(_struct.pack("<III", 0x46546C67, 2, total_len))
         f.write(_struct.pack("<II", len(j), 0x4E4F534A))  # 'JSON'
