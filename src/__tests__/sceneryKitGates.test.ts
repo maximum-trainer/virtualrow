@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import rawManifest from '../../public/assets/scenery/manifest.json';
 import type { SceneryManifest, SceneryManifestEntry } from '../lib/utils/sceneryManifest';
+import { HERO_HQ_IDS } from '../lib/scenery/heroHqIds';
 
 // #890 NFR3/AC7, AC11 and #891 AC2-AC4: the kit's shape, size caps and licences
 // are enforced here rather than by review, so a regenerate or a dropped-in
@@ -94,6 +95,17 @@ describe('scenery size caps (#890 NFR3 / AC7, #891 AC2)', () => {
       .filter(([, m]) => m.lod0_hq && m.lod0_hq.bytes > LOD0_HQ_CAP_BYTES)
       .map(([id, m]) => `${id} ${m.lod0_hq?.bytes}`);
     expect(over).toEqual([]);
+  });
+});
+
+describe('scenery HQ hero subset (#973 D11-a / FR6)', () => {
+  // The hero list enumerates models the engine will draw from HQ geometry
+  // inside 40 m on high/extra-high. Each must exist in the kit so the
+  // Phase 2 authoring run has a concrete target; the HQ GLB itself may
+  // arrive later, but the LOD0 it lives beside cannot be missing.
+  it('names only ids that ship a LOD0 in the kit', () => {
+    const unknown = HERO_HQ_IDS.filter((id) => !(id in manifest.models));
+    expect(unknown, 'hero ids that have no LOD0 on disk').toEqual([]);
   });
 });
 
