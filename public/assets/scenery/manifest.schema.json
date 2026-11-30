@@ -35,6 +35,7 @@
         "compressed": { "type": "boolean" },
         "footprint": { "$ref": "#/definitions/footprint" },
         "lod1": { "$ref": "#/definitions/lod1" },
+        "lod0_hq": { "$ref": "#/definitions/lod0_hq" },
         "span": { "$ref": "#/definitions/span" }
       }
     },
@@ -88,6 +89,20 @@
         "path": {
           "type": "string",
           "pattern": "^assets/(scenery|boat)/[a-z0-9/-]+\\.lod1\\.glb$"
+        },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "triangles": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "lod0_hq": {
+      "description": "The HQ near-LOD rung (#973 FR1 / FR3). Present on the hero subset once `scripts/build_scenery.py --lod hq` emits it beside the LOD0. The engine draws it only inside 40 m on high/extra-high (#973 D5-b / D6-a).",
+      "type": "object",
+      "required": ["path", "bytes", "triangles"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^assets/(scenery|boat)/[a-z0-9/-]+\\.lod0_hq\\.glb$"
         },
         "bytes": { "type": "integer", "minimum": 1 },
         "triangles": { "type": "integer", "minimum": 1 }
