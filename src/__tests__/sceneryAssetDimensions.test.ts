@@ -47,11 +47,21 @@ const declaredByModel = (): Map<string, string> => {
   return byModel;
 };
 
+// Tiers whose GLBs are generated outside `scripts/build_scenery.py` — their
+// models carry no declared label, so this file's envelope check does not
+// apply to them. Correctness lives in the generator's own gates.
+// - tier-r: per-course models from `scripts/scenery-generation/run.mjs`
+//   (#449). Also arranged in course subdirectories, so a plain readdir
+//   skips them already — listed here for clarity.
+// - tier-m: distant mountain silhouettes authored one-shot by
+//   `scripts/scenery-generation/run-mountain-kit.mjs` (#959 / #957 FR1).
+const EXCLUDED_TIERS: ReadonlySet<string> = new Set(['tier-r', 'tier-m']);
+
 const shippedModels = (): string[] =>
   fs.existsSync(SCENERY_ROOT)
     ? fs
         .readdirSync(SCENERY_ROOT)
-        .filter((tier) => tier.startsWith('tier-'))
+        .filter((tier) => tier.startsWith('tier-') && !EXCLUDED_TIERS.has(tier))
         .flatMap((tier) =>
           fs
             .readdirSync(path.join(SCENERY_ROOT, tier))
