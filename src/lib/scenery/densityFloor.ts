@@ -9,7 +9,9 @@
  * route id, the side, the window and the item, never `Math.random`, so a
  * route looks the same on every ride.
  *
- * On `low` and `basic` the floor is trees only, met with sprite billboards.
+ * #957 FR4 — every tier plants kit trees as the floor; the billboard fallback
+ * on `low` and `basic` is retired (the scene-object rule only draws authored
+ * GLBs where the kit covers the object).
  */
 import type { PerformanceMode } from './sceneryPlacement';
 import type { ShoreBiome } from './biomeMap';
@@ -20,16 +22,14 @@ export interface DensityFloor {
   readonly treeEveryM: number;
   /** At least one bank object every this many metres; null for none. */
   readonly bankEveryM: number | null;
-  /** Fill trees with billboards (low, basic) rather than kit trees. */
-  readonly billboardTrees: boolean;
 }
 
 export const DENSITY_FLOOR: Readonly<Record<PerformanceMode, DensityFloor>> = {
-  'extra-high': { treeEveryM: 8, bankEveryM: 6, billboardTrees: false },
-  high: { treeEveryM: 12, bankEveryM: 10, billboardTrees: false },
-  medium: { treeEveryM: 20, bankEveryM: 16, billboardTrees: false },
-  low: { treeEveryM: 40, bankEveryM: null, billboardTrees: true },
-  basic: { treeEveryM: 40, bankEveryM: null, billboardTrees: true },
+  'extra-high': { treeEveryM: 8, bankEveryM: 6 },
+  high: { treeEveryM: 12, bankEveryM: 10 },
+  medium: { treeEveryM: 20, bankEveryM: 16 },
+  low: { treeEveryM: 40, bankEveryM: null },
+  basic: { treeEveryM: 40, bankEveryM: null },
 };
 
 /** Rounds of fill: each tries the windows still short at fresh hashed spots. */
