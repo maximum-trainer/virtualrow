@@ -4521,6 +4521,159 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "m-01": {
+      "path": "public/assets/scenery/tier-m/m-01.glb",
+      "bytesBefore": 41504,
+      "bytesAfter": 15140,
+      "trianglesBefore": 1068,
+      "trianglesAfter": 1068,
+      "bounds": [
+        -800000,
+        -70000,
+        0,
+        800000,
+        140000,
+        640000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "m-02": {
+      "path": "public/assets/scenery/tier-m/m-02.glb",
+      "bytesBefore": 51032,
+      "bytesAfter": 16984,
+      "trianglesBefore": 1412,
+      "trianglesAfter": 1408,
+      "bounds": [
+        -900000,
+        -140000,
+        0,
+        900000,
+        115000,
+        514800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "m-03": {
+      "path": "public/assets/scenery/tier-m/m-03.glb",
+      "bytesBefore": 54148,
+      "bytesAfter": 16372,
+      "trianglesBefore": 1548,
+      "trianglesAfter": 1432,
+      "bounds": [
+        -750000,
+        -280000,
+        0,
+        750000,
+        -38000,
+        327297.46875
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "m-04": {
+      "path": "public/assets/scenery/tier-m/m-04.glb",
+      "bytesBefore": 44200,
+      "bytesAfter": 14672,
+      "trianglesBefore": 1196,
+      "trianglesAfter": 1172,
+      "bounds": [
+        -589941.4375,
+        -292000,
+        0,
+        589313.0625,
+        0,
+        507066.3125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "m-05": {
+      "path": "public/assets/scenery/tier-m/m-05.glb",
+      "bytesBefore": 38052,
+      "bytesAfter": 12972,
+      "trianglesBefore": 1104,
+      "trianglesAfter": 1084,
+      "bounds": [
+        -900000,
+        -150000,
+        0,
+        900000,
+        150000,
+        300000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "m-06": {
+      "path": "public/assets/scenery/tier-m/m-06.glb",
+      "bytesBefore": 47336,
+      "bytesAfter": 15952,
+      "trianglesBefore": 1376,
+      "trianglesAfter": 1196,
+      "bounds": [
+        -750000,
+        -300000,
+        0,
+        750000,
+        1500,
+        379167.0625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "m-07": {
+      "path": "public/assets/scenery/tier-m/m-07.glb",
+      "bytesBefore": 22216,
+      "bytesAfter": 9092,
+      "trianglesBefore": 584,
+      "trianglesAfter": 572,
+      "bounds": [
+        -850000,
+        -196000,
+        0,
+        850000,
+        100000,
+        721500
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "m-08": {
+      "path": "public/assets/scenery/tier-m/m-08.glb",
+      "bytesBefore": 37308,
+      "bytesAfter": 13548,
+      "trianglesBefore": 1024,
+      "trianglesAfter": 996,
+      "bounds": [
+        -950000,
+        -240000,
+        0,
+        950000,
+        30000,
+        330159.125
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "m-09": {
+      "path": "public/assets/scenery/tier-m/m-09.glb",
+      "bytesBefore": 48476,
+      "bytesAfter": 15924,
+      "trianglesBefore": 1344,
+      "trianglesAfter": 1232,
+      "bounds": [
+        -900000,
+        -200000,
+        0,
+        900000,
+        48000,
+        147274.890625
+      ],
+      "simplified": true,
+      "boundsDrift": 0
     }
   }
 }
