@@ -111,13 +111,44 @@
     }
   }
 
+  // #970 — a master on/off toggle for ghost rowers. When off, the row
+  // commits no ghost slots even if a count was picked earlier in the
+  // session. Defaults to the implied state of the committed slot count
+  // (off when 0, on when ≥1) so an existing picker value isn't dropped.
+  // The initial-value warning here is intentional — the effect below
+  // keeps the toggle in sync with later prop changes.
+  // svelte-ignore state_referenced_locally
+  let ghostsEnabled = $state(slotCount > 0);
+  $effect(() => {
+    // Keep the toggle in sync with an external slotCount change (e.g. the
+    // dialog re-opening on a different route). Reading `slotCount` re-runs
+    // this effect; the write is gated on a real divergence so the user's
+    // tick isn't flipped back the next frame.
+    if (slotCount > 0 && !ghostsEnabled) ghostsEnabled = true;
+    if (slotCount === 0 && ghostsEnabled) ghostsEnabled = false;
+  });
+
+  function onGhostsToggle(next: boolean) {
+    ghostsEnabled = next;
+    if (!next) {
+      onSlotCountChange(0);
+    } else if (slotCount === 0) {
+      // Restore to one ghost when the user turns the row on from off.
+      onSlotCountChange(1);
+    }
+  }
+
   function commit() {
     if (!route) return;
     persistDirection(route.id, direction);
     // Slot 0 is `ghostChoice`; we persist a flat list of the active slots.
+    // When ghosts are toggled off the count is already 0, so no slots are
+    // committed and the engine falls back to a single boat on the water.
     const slots: GhostChoice[] = [];
-    for (let i = 0; i < slotCount; i += 1) {
-      slots.push(i === 0 ? ghostChoice : { kind: 'best' });
+    if (ghostsEnabled) {
+      for (let i = 0; i < slotCount; i += 1) {
+        slots.push(i === 0 ? ghostChoice : { kind: 'best' });
+      }
     }
     persistGhostSlots(slots);
     ride.setDirection(direction);
@@ -230,41 +261,50 @@
       <section class="route-config-dialog__section" data-testid="route-config-ghosts">
         <fieldset class="route-config-dialog__fieldset">
           <legend>Ghost rowers</legend>
-          <div class="route-config-dialog__counter">
-            <button
-              type="button"
-              aria-label="Decrease ghost rowers"
-              data-testid="route-config-ghosts-decrement"
-              onclick={() => stepCount(-1)}
-              disabled={slotCount <= 0}
-            >
-              −
-            </button>
-            <span data-testid="route-config-ghosts-count" aria-live="polite">{slotCount}</span>
-            <button
-              type="button"
-              aria-label="Increase ghost rowers"
-              data-testid="route-config-ghosts-increment"
-              onclick={() => stepCount(1)}
-              disabled={slotCount >= MAX_GHOST_SLOTS}
-            >
-              +
-            </button>
-          </div>
-          {#if slotCount >= 1}
+          <label class="route-config-dialog__toggle">
+            <input
+              type="checkbox"
+              checked={ghostsEnabled}
+              data-testid="route-config-ghosts-toggle"
+              onchange={(e) => onGhostsToggle((e.currentTarget as HTMLInputElement).checked)}
+            />
+            Race ghost rowers
+          </label>
+          {#if ghostsEnabled}
+            <div class="route-config-dialog__counter">
+              <button
+                type="button"
+                aria-label="Decrease ghost rowers"
+                data-testid="route-config-ghosts-decrement"
+                onclick={() => stepCount(-1)}
+                disabled={slotCount <= 1}
+              >
+                −
+              </button>
+              <span data-testid="route-config-ghosts-count" aria-live="polite">{slotCount}</span>
+              <button
+                type="button"
+                aria-label="Increase ghost rowers"
+                data-testid="route-config-ghosts-increment"
+                onclick={() => stepCount(1)}
+                disabled={slotCount >= MAX_GHOST_SLOTS}
+              >
+                +
+              </button>
+            </div>
             <GhostPicker
               value={ghostChoice}
               onChange={onGhostChange}
               {hasBest}
               {bestPace}
             />
+            {#if slotCount > 1}
+              <p class="route-config-dialog__note" data-testid="route-config-ghosts-note">
+                Each additional ghost rows your best on this route.
+              </p>
+            {/if}
           {:else}
             <p class="route-config-dialog__note">Row alone — no ghost rowers.</p>
-          {/if}
-          {#if slotCount > 1}
-            <p class="route-config-dialog__note" data-testid="route-config-ghosts-note">
-              Each additional ghost rows your best on this route.
-            </p>
           {/if}
         </fieldset>
       </section>
@@ -386,6 +426,13 @@
     gap: 0.4rem;
     align-items: center;
     margin-right: 1rem;
+  }
+
+  .route-config-dialog__toggle {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+    cursor: pointer;
   }
 
   .route-config-dialog__counter {

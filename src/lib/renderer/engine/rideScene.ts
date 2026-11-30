@@ -130,7 +130,12 @@ import { createDistanceSmoother } from './distanceSmoother';
 import { SIM_DT_CLAMP_MS, createFramePacing, recordFrameDt, summariseFramePacing } from './framePacing';
 import type { RideFrame } from './rideFrame';
 import { RouteCurve } from '../math/curve';
-import { GHOST_LANE_OFFSET_M, gapMeters, ghostStroke } from '../../../components/rower3d/ghost';
+import {
+  GHOST_LANE_OFFSET_M,
+  gapMeters,
+  ghostStroke,
+  type GhostSource,
+} from '../../../components/rower3d/ghost';
 import { GHOST_SCULL_STYLE, ghostMarker, type GhostMarker } from '../plan/ghostStyle';
 import type { SceneryInstance } from '../passes/sceneryMesh';
 import {
@@ -956,7 +961,14 @@ export const createRideScene = async (
    * #728 FR1 / #713 D1a — instances of each scull primitive: the player,
    * the ghost, then up to one per fleet member.
    */
-  const SCULL_INSTANCES = 2 + (tierCaps.fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0);
+  /**
+   * #970 — slot 0 (`ghostPlacement`) + up to this many extras, one per
+   * committed slot beyond 0. Scratch kept across frames so the draw loop
+   * allocates nothing. Mirrors `MAX_GHOST_SLOTS - 1` in `ghostSlotsStore`.
+   */
+  const MAX_EXTRA_GHOSTS = 2;
+  const SCULL_INSTANCES =
+    2 + MAX_EXTRA_GHOSTS + (tierCaps.fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0);
   /** #713 D2a — the other crew's scull, drawn only for fleet members. */
   const BOAT_SCULL_ALT_PREFIX = 'boat-scull-alt';
   const boatScullMeshIds: string[] = [];
@@ -987,6 +999,8 @@ export const createRideScene = async (
     instances: SceneryInstance[];
     player: Mat4;
     ghost: ScullInstance;
+    /** #970 — scratch scull instances for slot 1..N (up to `MAX_EXTRA_GHOSTS`). */
+    extraGhosts: ScullInstance[];
     fleet: ScullInstance[];
   }
   /** #736 — a styled scull instance rewritten in place each frame. */
@@ -1130,6 +1144,7 @@ export const createRideScene = async (
           instances: [],
           player: mat4(),
           ghost: scullInstance(),
+          extraGhosts: Array.from({ length: MAX_EXTRA_GHOSTS }, () => scullInstance()),
           fleet: [],
         });
       }
@@ -1968,6 +1983,8 @@ export const createRideScene = async (
       : null;
   const boatPlacement = createPlacement();
   const ghostPlacement = createPlacement();
+  const extraGhostPlacements = Array.from({ length: MAX_EXTRA_GHOSTS }, () => createPlacement());
+  const extraGhostTrsScratch = Array.from({ length: MAX_EXTRA_GHOSTS }, () => mat4());
   const boatBones = [mat4(), mat4(), mat4(), mat4()];
   const ghostBones = [mat4(), mat4(), mat4(), mat4()];
   for (let i = 0; i < BOAT_BONE_COUNT; i++) {
@@ -2298,6 +2315,26 @@ export const createRideScene = async (
       curveLength,
       -GHOST_LANE_OFFSET_M,
     );
+    // #970 — extra ghosts for slot 1..N, capped by tier. Fan port-to-starboard
+    // around slot 0's port-side lane: slot 1 opposite (starboard), slot 2
+    // further port. The HUD gap-to-ghost stays on slot 0 by design.
+    const extraGhostSources = (rideFrame?.extraGhosts ?? []) as readonly GhostSource[];
+    const extraGhostCap = Math.min(tierCaps.extraGhostCount, MAX_EXTRA_GHOSTS);
+    let extraGhostsActive = 0;
+    for (let i = 0; i < extraGhostCap && i < extraGhostSources.length; i += 1) {
+      // Alternate starboard, further port: slot 1 → +7m, slot 2 → -14m.
+      const lane = i % 2 === 0 ? GHOST_LANE_OFFSET_M : -GHOST_LANE_OFFSET_M * 2;
+      const info = placeGhost(
+        extraGhostPlacements[i],
+        routeCurve,
+        extraGhostSources[i] ?? null,
+        rideFrame?.elapsedSeconds ?? frame.time,
+        totalDistanceMeters,
+        curveLength,
+        lane,
+      );
+      if (info) extraGhostsActive = i + 1;
+    }
 
     // #720 VP-02 — integrate the stroke phase from (cadence, dt) rather
     // than recomputing elapsed × spm / 60 each frame. A cadence wobble
@@ -2410,6 +2447,15 @@ export const createRideScene = async (
         ghostPoseArgs.stroke = ghostPose;
       }
       const ghostStyle = ghostMask ? GHOST_MASK_STYLE : GHOST_SCULL_STYLE;
+      // #970 — extra ghost instances for slots 1..N. Suppressed under the
+      // same rules as slot 0 (ghostHidden, reverse-direction, non-scull
+      // fallback). Shared oar pose keeps the pack strokeable even when slot
+      // 0 is absent — falls back to the player's own sweep/pose so blades
+      // keep moving rather than freezing at catch.
+      const drawExtras = !ghostSuppressed && extraGhostsActive > 0;
+      const extraGhostPoseArgs = scullPoseScratch.ghost;
+      const extraSweep = ghostTrs ? ghostSweep : sweep;
+      const extraPose = ghostTrs ? ghostPose : stroke;
       for (const prim of boatScullPrimitives) {
         const instances = prim.instances;
         instances.length = 0;
@@ -2425,6 +2471,23 @@ export const createRideScene = async (
             ghost.flat = ghostStyle.flat;
             ghost.haze = ghostStyle.haze;
             instances.push(ghost);
+          }
+          if (drawExtras) {
+            for (let i = 0; i < extraGhostsActive; i += 1) {
+              const place = extraGhostPlacements[i];
+              const extra = prim.extraGhosts[i];
+              const trs = scullBoatTrs(extraGhostTrsScratch[i], place.world, place.heading);
+              extraGhostPoseArgs.boatTrs = trs;
+              extraGhostPoseArgs.sweep = extraSweep;
+              extraGhostPoseArgs.stroke = extraPose;
+              scullPrimitiveTransform(extra.model, prim, extraGhostPoseArgs);
+              extra.tint = ghostStyle.tint;
+              extra.alpha = ghostStyle.alpha;
+              extra.rim = ghostStyle.rim;
+              extra.flat = ghostStyle.flat;
+              extra.haze = ghostStyle.haze;
+              instances.push(extra);
+            }
           }
         }
       }

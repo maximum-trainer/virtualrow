@@ -22,6 +22,15 @@ export interface RideFrame {
   elapsedSeconds: number;
   ghost: GhostSource | null;
   /**
+   * #970 — ghost rowers from slots 1..N, each its own `GhostSource`. Slot 0
+   * is `ghost` above (the HUD ghost); these render as extra scull boats
+   * with no HUD gap. The engine caps the number drawn by `tierCaps
+   * .extraGhostCount` so a weaker GPU falls back to slot 0 only. Optional
+   * for backward-compat: an older shell passes none and the engine just
+   * draws slot 0.
+   */
+  extraGhosts?: readonly GhostSource[];
+  /**
    * Which of the four camera views the rig renders this frame (#328, restored
    * post-React cutover). Optional for backward-compat: the smoke pages pass
    * no frame and the engine falls back to the chase camera.

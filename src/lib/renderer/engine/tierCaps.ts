@@ -132,6 +132,17 @@ export interface BuildingTierCaps {
    * `fleetCount === 0` (no members to draw).
    */
   castFleetShadows: boolean;
+  /**
+   * #970 — extra ghost scull boats drawn alongside slot 0 (the HUD ghost).
+   * The route config dialog commits up to `MAX_GHOST_SLOTS` ghost choices
+   * on the ride session; slot 0 drives the HUD today, and this cap says
+   * how many of the remaining slots the engine draws at this tier.
+   *
+   * basic / low: 0 — the extra scull per slot is budget-sensitive.
+   * medium: 1.
+   * high / extra-high: 2 (the full remainder of `MAX_GHOST_SLOTS`).
+   */
+  extraGhostCount: number;
 }
 
 const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
@@ -166,6 +177,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxLandmarks: 0,
     fleetCount: 0,
     castFleetShadows: false,
+    extraGhostCount: 0,
     maxPixelRatio: 1.0,
     maxBackingPixels: 2_100_000,
     antialias: 'fxaa',
@@ -201,6 +213,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxLandmarks: 6,
     fleetCount: 2,
     castFleetShadows: false,
+    extraGhostCount: 0,
     maxPixelRatio: 1.25,
     maxBackingPixels: 2_100_000,
     antialias: 'fxaa',
@@ -236,6 +249,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxLandmarks: 12,
     fleetCount: 4,
     castFleetShadows: true,
+    extraGhostCount: 1,
     maxPixelRatio: 1.5,
     maxBackingPixels: 2_100_000,
     antialias: 'msaa',
@@ -271,6 +285,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxLandmarks: 20,
     fleetCount: 6,
     castFleetShadows: true,
+    extraGhostCount: 2,
     maxPixelRatio: 2.0,
     maxBackingPixels: 3_700_000,
     antialias: 'msaa',
@@ -306,6 +321,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     maxLandmarks: 30,
     fleetCount: 8,
     castFleetShadows: true,
+    extraGhostCount: 2,
     maxPixelRatio: 2.0,
     maxBackingPixels: 8_300_000,
     antialias: 'msaa+fxaa',
