@@ -37,6 +37,7 @@ export const basinTraversalAt = (
   distanceM: number,
   routeLengthM: number,
   basinRadiusM: number,
+  startDirection: 1 | -1 = 1,
 ): BasinTraversal => {
   const L = routeLengthM;
   const R = basinRadiusM;
@@ -45,12 +46,20 @@ export const basinTraversalAt = (
     return { phase: 'route', routeProgress: 0, direction: 1, basinAngle: 0 };
   }
   const cycle = 2 * (L + B);
-  // Clamp a negative distance to the holdBoat semantics (progress 0,
-  // forward) — reverse traversal only starts once the boat has rowed.
+  // #955 FR4 — a reverse start is equivalent to shifting the forward-start
+  // cycle forward by one half (route + finish basin). So at d=0 with
+  // startDirection=-1 we land at the beginning of the reverse-route phase,
+  // with progress=1 going back toward 0.
+  const offset = startDirection === -1 ? L + B : 0;
+  // Clamp a negative distance to the holdBoat semantics — the boat is held
+  // at its starting pose until the first stroke, regardless of direction.
   if (!(distanceM > 0)) {
-    return { phase: 'route', routeProgress: 0, direction: 1, basinAngle: 0 };
+    return startDirection === -1
+      ? { phase: 'reverse-route', routeProgress: 1, direction: -1, basinAngle: 0 }
+      : { phase: 'route', routeProgress: 0, direction: 1, basinAngle: 0 };
   }
-  const d = distanceM - Math.floor(distanceM / cycle) * cycle;
+  const shifted = distanceM + offset;
+  const d = shifted - Math.floor(shifted / cycle) * cycle;
 
   if (d < L) {
     return { phase: 'route', routeProgress: d / L, direction: 1, basinAngle: 0 };

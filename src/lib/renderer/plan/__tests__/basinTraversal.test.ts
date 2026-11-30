@@ -92,4 +92,35 @@ describe('basinTraversalAt — #748 FR3 / FR4 (direction wiring)', () => {
     expect(t.routeProgress).toBe(0);
     expect(t.direction).toBe(1);
   });
+
+  describe('#955 FR4 — reverse starting direction', () => {
+    it('holds at the route finish facing backward before the first stroke', () => {
+      const t = basinTraversalAt(0, L, R, -1);
+      expect(t.phase).toBe('reverse-route');
+      expect(t.direction).toBe(-1);
+      expect(t.routeProgress).toBe(1);
+    });
+
+    it('rows from the finish toward the start in the first leg', () => {
+      const t = basinTraversalAt(L * 0.25, L, R, -1);
+      expect(t.phase).toBe('reverse-route');
+      expect(t.direction).toBe(-1);
+      // After 250 m of reverse travel on a 1 km route, progress 1 → 0.75.
+      expect(t.routeProgress).toBeCloseTo(0.75);
+    });
+
+    it('reaches the start basin at distance L and swings through it', () => {
+      const t = basinTraversalAt(L + B * 0.5, L, R, -1);
+      expect(t.phase).toBe('start-basin');
+      expect(t.direction).toBe(-1);
+      expect(t.basinAngle).toBeCloseTo(Math.PI * 0.5);
+    });
+
+    it('comes back forward along the route after the start-basin swing', () => {
+      const t = basinTraversalAt(L + B + L * 0.1, L, R, -1);
+      expect(t.phase).toBe('route');
+      expect(t.direction).toBe(1);
+      expect(t.routeProgress).toBeCloseTo(0.1);
+    });
+  });
 });

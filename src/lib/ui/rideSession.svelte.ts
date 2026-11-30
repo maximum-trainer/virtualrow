@@ -579,6 +579,8 @@ export class RideSessionStore {
       // A turn-around row is not a wrap: the engine's basin traversal moves
       // the boat, so the seam teleport stays off (#748).
       loop: this.effectiveLoop.enabled && !this.turnAround,
+      // #955 FR4 — the route-config dialog's direction choice.
+      startDirection: this.direction === 'reverse' ? -1 : 1,
     };
   }
 
