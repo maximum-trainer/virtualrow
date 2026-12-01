@@ -51,6 +51,13 @@ const defaultProps = (over: Record<string, unknown> = {}) => ({
   onDirectionChange: vi.fn(),
   slotCount: 1,
   onSlotCountChange: vi.fn(),
+  conditionsChoice: 'auto' as const,
+  conditionsResolved: 'midday' as const,
+  onConditionsChange: vi.fn(),
+  soundEnabled: false,
+  soundVolume: 0.5,
+  onSoundToggle: vi.fn(),
+  onSoundVolume: vi.fn(),
   onCommit: vi.fn(),
   onClose: vi.fn(),
   ...over,
@@ -190,5 +197,36 @@ describe('RouteConfigDialog (#955)', () => {
     const { container } = render(RouteConfigDialog, defaultProps());
     expect(container.textContent?.toLowerCase()).not.toContain('crew');
     expect(container.textContent?.toLowerCase()).not.toContain('eight');
+  });
+
+  // #1006 item 3 — the per-row Conditions and Sound pickers moved into the
+  // dialog from the Row home's right-side panel, so every pre-row choice is
+  // committed in the same place.
+  it('#1006 item 3 — the Conditions picker fires onConditionsChange', async () => {
+    const onConditionsChange = vi.fn();
+    const { container } = render(
+      RouteConfigDialog,
+      defaultProps({ onConditionsChange }),
+    );
+    const dawn = Array.from(
+      container.querySelectorAll('.conditions-picker-option'),
+    ).find((el) => (el.textContent ?? '').toLowerCase().includes('dawn')) as HTMLElement | undefined;
+    expect(dawn).toBeDefined();
+    await fireEvent.click(dawn!);
+    expect(onConditionsChange).toHaveBeenCalled();
+  });
+
+  it('#1006 item 3 — the Sound picker fires onSoundToggle', async () => {
+    const onSoundToggle = vi.fn();
+    const { container } = render(
+      RouteConfigDialog,
+      defaultProps({ onSoundToggle }),
+    );
+    const sw = container.querySelector(
+      '.sound-picker-switch input[type="checkbox"]',
+    ) as HTMLInputElement | null;
+    expect(sw).not.toBeNull();
+    await fireEvent.click(sw!);
+    expect(onSoundToggle).toHaveBeenCalledWith(true);
   });
 });

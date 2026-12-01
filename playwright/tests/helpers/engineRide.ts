@@ -224,7 +224,10 @@ export async function startDemoRide(
   } = {},
 ): Promise<void> {
   await page.goto('./');
-  await page.waitForSelector('.route-info-overlay h2', { timeout: 15_000 });
+  // #1006 item 5 — the route name/location moved to a floating overlay
+  // on the map container; wait on that instead of the retired right-panel
+  // header that used to live in `.route-info-overlay`.
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
   await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
   await opts.beforeClick?.(page);
   // Click through evaluate so the 3D canvas never intercepts the pointer.
@@ -238,7 +241,7 @@ export async function startDemoRide(
 /**
  * Import a route file through the Routes screen and start a demo row on it.
  * Asserts the import lands back on the Row screen with the route selected
- * (`.route-info-overlay h2` names it) before starting the row. Leaves the page
+ * (`.route-map-info-overlay h2` names it) before starting the row. Leaves the page
  * on `/row` with the canvas host mounted, like {@link startDemoRide}.
  */
 export async function startImportedFileRide(
@@ -254,8 +257,8 @@ export async function startImportedFileRide(
     mimeType: route.mimeType,
     buffer: route.buffer,
   });
-  await page.waitForSelector('.route-info-overlay h2', { timeout: 30_000 });
-  const selected = await page.locator('.route-info-overlay h2').innerText();
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 30_000 });
+  const selected = await page.locator('.route-map-info-overlay h2').innerText();
   if (!selected.includes(route.name)) {
     throw new Error(`imported "${route.name}" but the Row screen shows "${selected}"`);
   }

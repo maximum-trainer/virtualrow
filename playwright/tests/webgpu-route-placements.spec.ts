@@ -58,7 +58,7 @@ async function rowRownativeCourse(page: Page, id: string, tierR: string[]): Prom
   await page.getByLabel('Rownative course import').waitFor({ state: 'visible' });
   await page.getByLabel('Rownative course ID or link').fill(id);
   await page.getByRole('button', { name: /^Import$/ }).click();
-  await expect(page.locator('.route-info-overlay h2')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.route-map-info-overlay h2')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Row', exact: true }).click();
   await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
   await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());

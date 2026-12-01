@@ -29,15 +29,12 @@
   import { getDeepLink } from '$lib/ui/deepLinkContext';
   import { enrichmentStatusCopy, routeGeometrySource } from '$lib/ui/routesStore.svelte';
   import { StartGate } from '$lib/ui/startGate.svelte';
-  import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
   import { debugPreferencesStore } from '$lib/adapters/debugPreferencesStore';
   import BluetoothDevice from '$lib/ui/BluetoothDevice.svelte';
   import FTMSDevice from '$lib/ui/FTMSDevice.svelte';
   import HeartRateMonitor from '$lib/ui/HeartRateMonitor.svelte';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import LandCrossingNotice from '$lib/ui/LandCrossingNotice.svelte';
-  import ConditionsPicker from '$lib/ui/ConditionsPicker.svelte';
-  import SoundPicker from '$lib/ui/SoundPicker.svelte';
   import LoadTodaysWorkoutButton from '$lib/ui/LoadTodaysWorkoutButton.svelte';
   import { decideAutoSeedAction } from '$lib/ui/demoWorkoutAutoSeed.svelte';
 
@@ -79,11 +76,6 @@
       demoSeeded = false;
     }
   });
-
-  // Per-row mood control (#346): persisted, so it survives a navigation
-  // without being session state. #730: shared with the ride view, which hands
-  // it to the engine.
-  const conditions = sharedConditionsStore();
 
   const testMode = typeof window !== 'undefined' && !!window.__PLAYWRIGHT_TESTING;
   // Guests are not recorded as a real workout (App.tsx line 138).
@@ -163,6 +155,33 @@
     <div class="view-container view-container--routes">
       <div class="map-container">
         <RouteMap {route} />
+        <!-- #1006 item 5 — route name/location floats over the top-left of
+             the map here, moved from the game screen's route summary. -->
+        <div class="route-map-info-overlay" data-testid="route-map-info-overlay">
+          <h2>{route.name}</h2>
+          <p class="route-location">📍 {route.location}</p>
+        </div>
+        <!-- #1006 item 4 — Start Workout floats over the top-right of the
+             map rather than sitting inside the right-side details panel. -->
+        <div class="route-map-start-overlay">
+          <button
+            class="btn btn-start-workout"
+            use:prewarmGpuOnIntent
+            onclick={() =>
+              startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
+                session.startWorkout(routes.selectedRoute, isGuestSession),
+              )}
+            disabled={!session.selectedRowerConnected || !session.hrConnected}
+          >
+            {#if session.selectedRowerConnected && session.hrConnected}
+              ▶ Start Workout
+            {:else if !session.selectedRowerConnected}
+              ⚠ Connect {session.activeRowerLabel} First
+            {:else}
+              ⚠ Connect HR Monitor First
+            {/if}
+          </button>
+        </div>
       </div>
       <div class="route-details-panel">
         {#if deepLink.status.kind !== 'idle' && deepLink.status.kind !== 'loaded'}
@@ -186,11 +205,9 @@
         {/if}
 
         <div class="route-info-overlay">
-          <div class="route-info-header">
-            <h2>{route.name}</h2>
-            <p class="route-location">📍 {route.location}</p>
-          </div>
-
+          <!-- #1006 item 5 — name + location moved to the floating overlay
+               on the map container. The details panel now opens with the
+               meta badges. -->
           <div class="route-meta-compact">
             <span class="meta-badge">
               📏 {formatRouteDistanceKm(route.distance)}
@@ -269,32 +286,10 @@
             </p>
           {/if}
 
-          <button
-            class="btn btn-start-workout"
-            use:prewarmGpuOnIntent
-            onclick={() =>
-              startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
-                session.startWorkout(routes.selectedRoute, isGuestSession),
-              )}
-            disabled={!session.selectedRowerConnected || !session.hrConnected}
-          >
-            {#if session.selectedRowerConnected && session.hrConnected}
-              ▶ Start Workout
-            {:else if !session.selectedRowerConnected}
-              ⚠ Connect {session.activeRowerLabel} First
-            {:else}
-              ⚠ Connect HR Monitor First
-            {/if}
-          </button>
-
-          <!-- The single door to route discovery (#219 AC2.2). -->
-          <button
-            class="btn btn-change-route"
-            type="button"
-            onclick={() => goto(`${base}/search`)}
-          >
-            Change route
-          </button>
+          <!-- #1006 items 1 + 4 — Start Workout now floats over the map's
+               top-right corner (above), and the in-panel Change route
+               button has been removed. The one door to route discovery
+               (#219 AC2.2) remains on the "Pick a route" CTA above. -->
 
           <!-- Offered to guests always (#219 AC7.2) and to signed-in athletes
                only via the debug-panel override (#453 FR1/FR3/FR7). -->
@@ -318,20 +313,10 @@
             </div>
           {/if}
 
-          <!-- The Graphics picker moved to the debug panel (#454 Phase 1). #346's
-               ConditionsPicker is a per-row mood control, so it stays here. -->
-          <ConditionsPicker
-            choice={conditions.choice}
-            resolved={conditions.conditions}
-            onChange={(choice) => conditions.setChoice(choice)}
-          />
-
-          <SoundPicker
-            enabled={session.soundEnabled}
-            volume={session.soundVolume}
-            onToggle={(enabled) => session.setSoundEnabled(enabled)}
-            onVolume={(volume) => session.setSoundVolume(volume)}
-          />
+          <!-- #1006 item 3 — the Conditions and Sound pickers moved to the
+               RouteConfigDialog so every per-row choice is committed at
+               selection time. The Graphics picker lives in the debug
+               panel (#454 Phase 1). -->
         </div>
       </div>
     </div>

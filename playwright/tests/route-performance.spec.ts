@@ -109,7 +109,7 @@ async function rowGeneratedCourse(
     .locator('.route-import input[type="file"]')
     .setInputFiles(geoJsonFile(routeName, coordinates));
 
-  await expect(page.locator('.route-info-overlay h2')).toContainText(routeName, {
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText(routeName, {
     timeout: 30_000,
   });
 

@@ -32,7 +32,7 @@ test.describe('signed-out test drive', () => {
     const errors = collectErrors(page);
     await page.goto('./');
 
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Willowbrook River');
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Willowbrook River');
     await expect(page.locator('.route-info-overlay .route-location')).toContainText('Willowbrook Valley');
     await expect(page.locator('.map-container canvas')).toBeVisible();
     expect(errors).toEqual([]);

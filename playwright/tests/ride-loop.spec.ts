@@ -70,7 +70,7 @@ async function waitForPM5Connected(page: Page, timeout = 10_000): Promise<void> 
 }
 
 async function waitForRowScreen(page: Page, timeout = 10_000): Promise<void> {
-  await page.waitForSelector('.route-info-overlay h2', { timeout });
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout });
 }
 
 async function waitForHRConnected(page: Page, timeout = 10_000): Promise<void> {

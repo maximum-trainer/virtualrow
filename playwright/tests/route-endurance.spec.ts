@@ -439,7 +439,7 @@ test('a long route is rowed from start to finish (#272)', async ({ page }) => {
   await page
     .locator('.route-import input[type="file"]')
     .setInputFiles(geoJsonFile(name, serpentineCourse(1_000, LONG_ROUTE_METERS, 12)));
-  await expect(page.locator('.route-info-overlay h2')).toContainText(name, { timeout: 30_000 });
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText(name, { timeout: 30_000 });
 
   await connectHardwareAndStart(page);
   await expectSceneAlive(page, 'the long route');

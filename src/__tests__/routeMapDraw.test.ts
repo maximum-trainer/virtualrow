@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   distanceTicks,
   drawRouteMap,
+  niceScaleMetres,
   polylineLength,
   ROUTE_MAP_COLOURS,
   tickStepMetres,
@@ -165,5 +166,36 @@ describe('drawRouteMap land crossings (#752 FR2)', () => {
 
   it('draws no dash on a course without any', () => {
     expect(draw(COURSE).calls.some((c) => c.op === 'setLineDash')).toBe(false);
+  });
+});
+
+// #1006 item 2 — the scale bar snaps to 1/2/5 × 10^n metres so its label
+// reads as a round number (1 km, not 757 m) rather than whatever happened
+// to fit under a fixed 100 px bar.
+describe('niceScaleMetres (#1006 item 2)', () => {
+  it('snaps a bar sized for ~757 m up to a round 1 km', () => {
+    expect(niceScaleMetres(757)).toBe(1000);
+  });
+
+  it('snaps raw metres to the nearest 1/2/5 step', () => {
+    // Below each 1-2-5 midpoint rounds down; at or above rounds up.
+    expect(niceScaleMetres(14)).toBe(10);
+    expect(niceScaleMetres(15)).toBe(20);
+    expect(niceScaleMetres(34)).toBe(20);
+    expect(niceScaleMetres(35)).toBe(50);
+    expect(niceScaleMetres(74)).toBe(50);
+    expect(niceScaleMetres(75)).toBe(100);
+    // Round values stay put.
+    expect(niceScaleMetres(100)).toBe(100);
+    expect(niceScaleMetres(500)).toBe(500);
+    expect(niceScaleMetres(1000)).toBe(1000);
+    expect(niceScaleMetres(2000)).toBe(2000);
+    expect(niceScaleMetres(5000)).toBe(5000);
+  });
+
+  it('is safe at the edges', () => {
+    expect(niceScaleMetres(0)).toBe(1);
+    expect(niceScaleMetres(-1)).toBe(1);
+    expect(niceScaleMetres(Number.NaN)).toBe(1);
   });
 });

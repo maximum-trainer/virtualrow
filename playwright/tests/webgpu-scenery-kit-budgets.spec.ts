@@ -99,7 +99,7 @@ async function rowGeneratedCourse(page: Page, name: string, coordinates: number[
       JSON.stringify({ type: 'Feature', properties: { name }, geometry: { type: 'LineString', coordinates } }),
     ),
   });
-  await expect(page.locator('.route-info-overlay h2')).toContainText(name, { timeout: 30_000 });
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText(name, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Row', exact: true }).click();
   await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
   await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());

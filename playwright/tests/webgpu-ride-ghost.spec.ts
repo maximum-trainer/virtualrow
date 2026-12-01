@@ -24,7 +24,7 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 test('the pace ghost is active and advances during a demo row', async ({ page }) => {
   await installRideHarness(page);
   await page.goto('./');
-  await page.waitForSelector('.route-info-overlay h2', { timeout: 15_000 });
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
 
   // Choose the pace boat before starting; the target-pace field only appears
   // once it's selected.

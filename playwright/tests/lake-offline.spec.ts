@@ -121,7 +121,7 @@ async function openLakeOffline(page: Page, lakeOutlines: boolean, traffic: LakeR
   });
 
   await page.goto(`./?rownativeCourseId=${LAKE_COURSE.id}`);
-  await expect(page.locator('.route-info-overlay h2')).toContainText('Quinsig', { timeout: 20_000 });
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText('Quinsig', { timeout: 20_000 });
 }
 
 async function connectDevices(page: Page) {

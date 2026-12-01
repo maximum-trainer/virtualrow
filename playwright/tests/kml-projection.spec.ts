@@ -51,7 +51,7 @@ async function importKmlRoute(page: Page) {
   await page.locator('.route-import input[type="file"]').setInputFiles(kmlFixturePath);
 
   // Importing selects the route and hands the user back to the Row screen.
-  await expect(page.locator('.route-info-overlay h2')).toContainText(ROUTE_NAME, { timeout: 10_000 });
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText(ROUTE_NAME, { timeout: 10_000 });
 
   // The card itself is on the Routes screen; go back for the thumbnail check.
   await goToRoutesScreen(page);

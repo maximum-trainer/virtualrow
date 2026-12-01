@@ -267,20 +267,22 @@
             />
           {/if}
 
-          <div class="activity-route-summary">
-            <h2>{routes.selectedRoute?.name}</h2>
-            <p>{routes.selectedRoute?.location}</p>
+          <!-- #1006 item 5 — the top-left route name/description panel
+               moved off the game screen; the name + location now float
+               over the top-left of the route map on the Row home screen.
+               The landscape attribution (required by the tile provider)
+               stays on the ride view alongside the mini-map, and the
+               demo-row badge floats centred at the top of the stage. -->
+          {#if session.isDemoMode}
+            <p class="activity-demo-badge" role="status">
+              Demo row — simulated data, not a recorded workout
+            </p>
+          {/if}
+
+          <div class="activity-map-overlay">
             <LandscapeAttribution
               landscape={routes.selectedRoute ? routes.routeLandscapes[routes.selectedRoute.id] : null}
             />
-            {#if session.isDemoMode}
-              <p class="activity-demo-badge" role="status">
-                Demo row — simulated data, not a recorded workout
-              </p>
-            {/if}
-          </div>
-
-          <div class="activity-map-overlay">
             {#if routes.selectedRoute}
               <RouteMap
                 route={routes.selectedRoute}
