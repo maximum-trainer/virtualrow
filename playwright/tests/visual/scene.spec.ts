@@ -65,8 +65,13 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
 ] as const;
 
-/** Both runnable tiers; the engine's post-FX stack is only on at `medium+`. */
-const TIERS = ['low', 'medium'] as const;
+/**
+ * The runnable tiers: `low` + `medium` for the post-FX stack baselines, and
+ * `extra-high` so the HQ near-rung (#973) shows up in a committed PNG —
+ * oarlock / rigger silhouettes on the scull and limb detail on the nearest
+ * tier-E tree inside the 40 m near cone (#973 AC6).
+ */
+const TIERS = ['low', 'medium', 'extra-high'] as const;
 
 /**
  * Milliseconds of ride to let elapse before the shutter. Matches the
