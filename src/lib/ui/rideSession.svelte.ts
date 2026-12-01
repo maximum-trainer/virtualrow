@@ -110,6 +110,7 @@ export interface RideSessionDeps {
     | 'resumeSession'
     | 'endSession'
     | 'setLoopActive'
+    | 'setReversibleActive'
   >;
   bluetoothService: RowerEventSource;
   ftmsBluetoothService: RowerEventSource;
@@ -466,6 +467,7 @@ export class RideSessionStore {
       this.startSequence.reset();
       // Reset the sampler back to linear so the next row starts fresh.
       this.#deps.workoutService.setLoopActive(false);
+      this.#deps.workoutService.setReversibleActive(false);
     }
   }
 
@@ -496,6 +498,10 @@ export class RideSessionStore {
     // lap. Reads `effectiveLoop`, not the raw store, so a lock added after
     // the toggle flipped keeps the sampler linear.
     this.#deps.workoutService.setLoopActive(this.effectiveLoop.enabled);
+    // #748 AC7 — and tell it when the row turns around, so the reverse leg's
+    // samples fold onto the forward route rather than wrap. `turnAround`
+    // reads the same effectiveLoop/route pair as the engine.
+    this.#deps.workoutService.setReversibleActive(this.turnAround);
   }
 
   /** Convenience: flip the loop toggle without touching the target. */
