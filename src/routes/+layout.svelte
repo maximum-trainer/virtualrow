@@ -89,6 +89,19 @@
   // sequence and the finish) also outlives the view switch, so it is provided
   // here and reads the session and route stores it was handed.
   const ride = setRideSession(new RideSessionStore(session, routes, {}, auth));
+
+  // #955 moved the GhostPicker from the Row screen into the RouteConfigDialog,
+  // which `webgpu-ride-ghost*.spec.ts` never passes through — the "Try a demo"
+  // flow jumps straight to /row. Under `__PLAYWRIGHT_TESTING`, expose a
+  // programmatic setter so the ghost tests can configure the pace boat
+  // without re-walking the dialog.
+  if (typeof window !== 'undefined' && window.__PLAYWRIGHT_TESTING) {
+    (window as unknown as Record<string, unknown>).__TEST_SET_GHOST_CHOICE = (
+      choice: { kind: 'none' } | { kind: 'best' } | { kind: 'pace'; paceSPer500: number },
+    ): void => {
+      session.ghostChoice = choice;
+    };
+  }
   // Sound subscribers (#884). The switch wires to `audioService.enable()`, but
   // the three things that actually made the row audible in React — the water
   // bed, the stroke splashes and the race cues — never came across in the

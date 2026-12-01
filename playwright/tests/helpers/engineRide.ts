@@ -236,21 +236,22 @@ export async function startDemoRide(
 }
 
 /**
- * Pick the "pace boat" ghost on the Row screen and set its target pace, before
- * the ride starts. The last ghost radio is the pace boat (`none`, `best`,
- * `pace`); the target-pace field only renders once it is chosen.
+ * Pick the "pace boat" ghost before the ride starts. #955 moved the
+ * GhostPicker from the Row screen into the RouteConfigDialog on /search, so
+ * the demo-button flow no longer passes a ghost picker in the DOM. The
+ * `__TEST_SET_GHOST_CHOICE` seam exposed under `__PLAYWRIGHT_TESTING` by the
+ * root layout sets `sessionStore.ghostChoice` directly — equivalent to the
+ * dialog's commit path, minus the UI step.
  */
 export async function selectPaceGhost(page: Page, pace = '2:00'): Promise<void> {
-  await page.waitForSelector('.ghost-picker input[name="ghost"]', { timeout: 10_000 });
-  await page.evaluate(() => {
-    const radios = Array.from(
-      document.querySelectorAll<HTMLInputElement>('.ghost-picker input[name="ghost"]'),
-    );
-    radios[radios.length - 1]?.click();
-  });
-  const paceField = page.locator('.ghost-picker-pace-field');
-  await paceField.waitFor({ timeout: 5_000 });
-  await paceField.fill(pace);
+  const paceSeconds = pace.split(':').reduce((n, v) => n * 60 + Number(v), 0);
+  await page.evaluate((paceSPer500) => {
+    const setter = (window as unknown as {
+      __TEST_SET_GHOST_CHOICE?: (c: { kind: 'pace'; paceSPer500: number }) => void;
+    }).__TEST_SET_GHOST_CHOICE;
+    if (!setter) throw new Error('__TEST_SET_GHOST_CHOICE missing — is __PLAYWRIGHT_TESTING set?');
+    setter({ kind: 'pace', paceSPer500 });
+  }, paceSeconds);
 }
 
 /**
