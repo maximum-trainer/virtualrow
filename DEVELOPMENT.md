@@ -2,149 +2,165 @@
 
 ## Architecture Overview
 
-VirtualRow is a React + TypeScript web application with Three.js 3D visualization that enables virtual rowing while connected to a Concept2 PM5 indoor rower via Bluetooth.
+VirtualRow is a Svelte 5 + SvelteKit + TypeScript web application with a hand-written WebGPU rendering engine that enables virtual rowing while connected to a Concept2 PM5 or FTMS ergometer via Web Bluetooth.
+
+> **Historical note.** VirtualRow was a React 19 + Three.js / React Three Fiber app until the #542 WebGPU cutover on 2026-10-31. The React/R3F scene (`Rower3D.tsx`, `App.tsx`, `main.tsx`, `src/services/` and the `src/hooks/` React hooks) has been removed. `src/lib/` is the live codebase; anything you see online that mentions `App.tsx` or React Three Fiber is pre-cutover.
 
 ### High-Level Architecture
 
 ```
 User Browser
-    
-React Components (UI Layer)
-    
-React Hooks & Context (State Management)
-    
-Service Layer (Business Logic)
- bluetoothService (PM5 Communication)
- heartRateBluetoothService (HR Monitor)
- routeService (Route Management)
- workoutService (Workout Tracking)
- workoutGeneratorService (Structured Workouts)
-    
-External APIs & Hardware
- Web Bluetooth API (PM5/HR Devices)
- Three.js (3D Visualization)
- Local Storage (Persistence)
+    ↓
+Svelte 5 routes (src/routes/)
+    ↓
+Services / ports (src/lib/ports, src/lib/adapters — Effect-TS at the boundary)
+ ├── bluetoothService       (PM5 Concept2 CSAFE)
+ ├── ftmsBluetoothService   (FTMS 0x1826 rowers)
+ ├── heartRateBluetoothService
+ ├── routeService + routeEnrichmentService + rownativeService
+ ├── workoutService + activitySampler
+ ├── fitEncoderService (hand-written; lazy-loaded)
+ ├── intervalsIcuActivityService (FIT upload, OAuth PKCE)
+ └── authService, persistenceService (Cloudflare D1 Worker)
+    ↓
+Hand-written WebGPU engine (src/lib/renderer/, WGSL)
+ └── Reads from sceneryRoute, scenery/*, adapters' live data
+    ↓
+External APIs & hardware
+ ├── Web Bluetooth API (PM5 / FTMS / HR)
+ ├── rownative.icu (course mirror on raw.githubusercontent.com)
+ ├── intervals.icu (via Cloudflare CORS proxy Worker)
+ ├── Open-Meteo + Overpass (enrichment)
+ └── Cloudflare D1 (persistence / sync) — see docs/d1.md
 ```
 
 ## Technology Stack
 
-- **React 19** + **TypeScript** - UI framework
-- **Vite 7** - Build tool and dev server
-- **Three.js** + **React Three Fiber** - 3D visualization
-- **Web Bluetooth API** - PM5/HR device communication
-- **Leaflet** - 2D map visualization
-- **Vitest** - Unit testing
-- **Playwright** - E2E testing
+- **Svelte 5** + **SvelteKit 2** (adapter-static) — UI and app shell
+- **TypeScript** (strict, with a ratcheted stricter tier in `tsconfig.strict.json`)
+- **Vite 7** — build tool and dev server
+- **Hand-written WebGPU engine** (WGSL compute + render, no third-party 3D framework) — `src/lib/renderer/`
+- **Effect-TS 3** — effectful adapters at the boundary; adapters return `Effect<A, TaggedError, R>` not `Promise<T>`
+- **Web Bluetooth API** — PM5 / FTMS / HR device communication
+- **MapLibre GL** — 2D route map
+- **Chart.js** — metrics charts
+- **Cloudflare Workers + D1** (`workers/api/`) — persistence and sync for signed-in athletes
+- **Vitest 3** (jsdom, `fast-check` property tests) — unit tests
+- **Playwright** — E2E tests (WebSocket-driven PM5/HR simulators)
 
 ## Project Structure
 
 ```
 src/
+ routes/                            # SvelteKit routes
+    +layout.svelte, +layout.ts
+    +page.svelte                    # Route selection
+    row/                            # Active rowing session
+    search/                         # Rownative course search
+    profile/                        # Profile + appearance picker
+    challenges/                     # Challenges UI
+    smoke/                          # Engine smoke routes (_-prefixed, private)
+ lib/
+    domain/                         # Pure, framework-free TS (#892 Phase 1)
+    ports/                          # Port interfaces (Pick<Service, …>)
+    adapters/                       # Effect-based adapters (BLE, HTTP, FIT, storage)
+    renderer/                       # WebGPU engine (framework-free; per-frame hot path)
+    ui/                             # Svelte components (RowerAppearancePicker.svelte, SessionSummary.svelte …)
+    scenery/                        # Scenery placement and GLB-kit resolution
+    entry/                          # Effect → UI bridges (runEffect.ts)
+    utils/                          # Pure utilities
+    data/                           # Static bundled data
+    workers/                        # Web-worker entry points
+    vendor/                         # Vendored pm5-base.js
  components/
-    Rower3D.tsx              # 3D rowing visualization (~2000 lines)
-    RouteMap.tsx             # 2D route map overlay (Leaflet)
-    RowingOverlay.tsx        # In-workout HUD (pace, power, HR, distance)
-    BluetoothDevice.tsx      # PM5 connection UI
-    HeartRateMonitor.tsx     # HR monitor connection
-    HeartRateChart.tsx       # HR visualization
-    HeartRateZonesChart.tsx  # HR zones display
-    PM5Simulator.tsx         # PM5 hardware simulator
-    WorkoutGenerator.tsx     # Structured workout UI
-    WorkoutProgressDisplay.tsx
-    MiniMetrics.tsx          # Compact metrics overlay
-    PerformanceChart.tsx     # Performance graphs
-    Canvas3DErrorBoundary.tsx
-    routeLandmarks/
-       LandmarkRenderer.tsx  # Landmark/scenery placement in 3D scene
- hooks/
-    usePhysicsEngine.ts      # Physics engine interface
- services/
-    bluetoothService.ts      # PM5 Bluetooth communication
-    heartRateBluetoothService.ts # HR monitor service
-    pm5SimulatorService.ts   # PM5 simulation
-    routeService.ts          # Route data management
-    workoutService.ts        # Workout session tracking
-    workoutGeneratorService.ts # Structured workouts
- utils/
-    geoUtils.ts              # Geographic calculations
-    gpuUtils.ts              # WebGL/GPU detection
-    routeGeometry.ts         # Route geometry helpers
- types/
-    index.ts                 # Core TypeScript interfaces
-    bluetooth.d.ts           # Web Bluetooth API types
- App.tsx                      # Root component; all application state lives here
- main.tsx                     # React entry point
+    rower3d/                        # Framework-free scene configuration modules
+ __tests__/                         # Vitest (unit, contract, property)
+ setupTests.ts
+
+workers/
+ api/                               # Cloudflare Worker + D1 (persistence / sync)
 
 playwright/
- tests/                       # E2E test specs
- simulators/                  # PM5/HR simulators (sim-server.cjs)
- fixtures/                    # Test fixtures
- utils/                       # Test utilities
+ tests/                             # E2E test specs
+ simulators/                        # WebSocket PM5 / HR sim server
+ fixtures/                          # Test fixtures
+ visual/                            # Marketing-shot definitions
+
+docs/
+ index.html                         # Landing page (no build step)
+ d1.md                              # Cloudflare D1 operations
+ fit-upload-verification.md         # intervals.icu FIT upload walkthrough
 ```
 
-## Key Components
+## Key building blocks
 
-### App.tsx — State Root
+### Where the session state lives
 
-`App.tsx` owns all application state. There is no global state library; all data flows via props and callbacks:
-
-- `currentView`: `'routes' | 'workout'`
-- `sessionState`: `'idle' | 'active' | 'paused'`
-- `selectedRoute`, `currentSession` — active session data
-- `pm5Data`, `heartRateSamples` — live device streams
-
-Completed sessions are not displayed in-app. `workoutService` retains them in memory for
-the lifetime of the page; export happens externally.
+There is no global state library. Per-page state lives in Svelte 5 runes
+(`$state`, `$derived`, `$effect`) in `+page.svelte` and co-located
+`.svelte.ts` modules. Cross-page state (auth, services DI) is set in the
+root layout with `setContext` and read with `getContext`. The engine's
+per-frame caches live in plain modules outside Svelte's reactivity so
+writes do not trigger re-renders.
 
 A session auto-ends when `pm5Data.distance ≥ 99.5% of route.distance`. This auto-end is suppressed under the `window.__PLAYWRIGHT_TESTING` flag used by E2E tests.
 
-### Rower3D Component
+### WebGPU engine (`src/lib/renderer/`)
 
-The main 3D visualization component (~2000 lines) using React Three Fiber:
+The live renderer is a hand-written WebGPU engine assembled from pass
+modules (`engine/rideScene.ts`, `passes/`, `plan/`). It is framework-free:
+no three.js, no React Three Fiber, no imperative Svelte in the per-frame
+hot path.
 
-- 3D boat with animated oars and rower
-- Dynamic river/lake scenery generation
-- Trees, vegetation, buildings with perspective scaling
-- View corridor transparency (objects don't obstruct boat view)
-- World rotation with speed limiting
-- Route curve following based on PM5 pace data
-- Gerstner GPU water shaders (4-train GLSL), Kelvin wake, blade foam
-- CubeCamera reflections, ACES tone mapping, chromatic aberration, bloom, DoF
+- Boat, crew and scenery draw from GLBs committed under
+  `public/assets/boat/` and `public/assets/scenery/tier-*/` (the llm-cad
+  kit, built by `scripts/build_scenery.py` and `scripts/build_crew.py`)
+  through `sceneryMeshPass`. Runtime triangle synthesis is forbidden
+  except for a documented list of geographic strips — see the
+  ENGINE SCENE-OBJECT RULE in [CLAUDE.md](CLAUDE.md).
+- Water uses GPU Gerstner waves; wake and blade foam are particle passes.
+- Camera modes (chase / side / bow / high) are persisted under
+  `virtualrow:camera-view`.
+- Post-processing (ACES tone mapping, SSAO, DOF, bloom) is tier-gated —
+  SSAO/DOF are extra-high only. Tier detection lives in
+  `src/components/rower3d/devicePerformanceProbe.ts`.
 
-### RowingOverlay Component
+### HUD and metrics
 
-Fullscreen HUD rendered on top of the 3D canvas during an active workout:
+The in-session HUD is a Svelte component in `src/lib/ui/`, overlaid on
+the WebGPU canvas during an active row. It shows live metrics (pace in
+s/500 m, power, distance, elapsed, SPM, HR) and structured-workout
+progress (segment type, time remaining, compliance).
 
-- Live metrics: pace (s/500m), power (W), distance (m), elapsed time, cadence (SPM), heart rate
-- Workout progress when a structured workout is active (segment type, time remaining, compliance)
-- Pause/Resume control
+### Services (adapters)
 
-### Services
+Adapters live under `src/lib/adapters/` (renamed from `src/services/` in
+#892 Phase 2) and are reached through the port types in `src/lib/ports/`.
+From #892 Phase 2 onward they return `Effect<A, TaggedError, R>` rather
+than `Promise<T>` and never throw across a port boundary.
 
-**bluetoothService.ts** - PM5 Bluetooth communication
+**bluetoothService.ts** — PM5 Bluetooth communication
 
 - Web Bluetooth API connection to PM5 (Concept2 CSAFE BLE profile; Rowing Service UUID `ce060030-43e5-11e4-916c-0800200c9a66`)
 - Real-time metric streaming (pace, distance, power, cadence)
-- Event-based data emission
+- Event-based data emission (`on` / `off` / `emit`)
 
-**heartRateBluetoothService.ts** - Heart rate monitor communication
+**ftmsBluetoothService.ts** — FTMS 0x1826 rower parser (same `PM5Data` shape)
+
+**heartRateBluetoothService.ts** — Heart rate monitor
 
 - Standard BLE Heart Rate Service connection
-- Real-time BPM streaming
+- Real-time BPM streaming; ring buffer of 1200 samples
 
-**workoutGeneratorService.ts** - Structured workout management
+**workoutGeneratorService.ts** — Structured workout templates + intervals.icu import, target-compliance calculation
 
-- Pre-built workout templates
-- intervals.icu import support
-- Workout progress tracking
-- Target compliance calculation
+**workoutService.ts** + **activitySampler** — session lifecycle, PM5 accumulation, 500 m splits, HR samples, the 1 Hz activity stream, CSV/JSON export
 
-**workoutService.ts** - Session persistence
+**fitEncoderService.ts** — hand-written binary FIT Activity encoder (lazy-loaded; `@garmin/fitsdk` is a devDependency used only in round-trip decode tests)
 
-- Session CRUD via `localStorage`
-- Personal best tracking per route (fastest average pace on completed sessions)
-- Aggregate stats (total workouts, total distance, total time)
-- GPX and FIT-JSON export generation
+**intervalsIcuActivityService.ts** — multipart FIT upload to intervals.icu via the CORS proxy; the reference Effect adapter
+
+**persistenceService / authService** — Cloudflare D1 (`workers/api/`) and intervals.icu OAuth 2.0 PKCE; see [docs/d1.md](docs/d1.md)
 
 ## Development Commands
 
@@ -176,39 +192,59 @@ npm run lint
 
 ## HD Asset Pipeline
 
-### Boat Model
+### Boat and crew GLBs
 
-Place the production `.glb` sculling model at:
-
-```
-public/assets/boat/scull.glb
-```
-
-See `public/assets/boat/README.md` for the required node hierarchy and bounding box constraints.
-
-### Environment Maps
-
-Place equirectangular HDR environment maps at:
+The sculling boats and HD rowers are authored with CadQuery / llm-cad and
+committed at:
 
 ```
-public/assets/env/<theme-name>.hdr
+public/assets/boat/scull-male.glb
+public/assets/boat/scull-female.glb
+public/assets/boat/scull-male.lod0_hq.glb
+public/assets/boat/scull-female.lod0_hq.glb
 ```
 
-Currently using `@react-three/drei`'s built-in presets (`city`, `sunset`, `dawn`, `night`).
+See `public/assets/boat/README.md` for the required node hierarchy and
+bounding-box constraints. Sources: `scripts/build-boat-mesh.mjs`,
+`scripts/build_crew.py` (HD rower body).
+
+### Scenery GLBs
+
+Scenery objects (trees, buildings, bridges, signs, docks, buoys …) ship
+as committed GLBs under `public/assets/scenery/tier-*/*.glb`, built by
+`scripts/build_scenery.py` via the llm-cad MCP server. They are drawn by
+`sceneryMeshPass`. New scene objects must come through this pipeline —
+runtime triangle synthesis is forbidden except for the geographic strips
+documented in the ENGINE SCENE-OBJECT RULE in [CLAUDE.md](CLAUDE.md).
+
+### Sky and lighting
+
+Sky, sun direction and ambient lighting are driven procedurally by
+`src/components/rower3d/conditions.ts` and the engine's sky pass
+(`src/lib/renderer/plan/skyDome.ts`). There are no HDR environment-map
+presets any more — the pre-#542 `@react-three/drei` `city`/`sunset`/
+`dawn`/`night` presets went with the React scene.
 
 
 ## Testing
 
 ### Unit Tests (Vitest)
 
-Tests are in `src/__tests__/` directory:
+Tests are in `src/__tests__/` directory. A few examples:
 
-- `rower3D.test.tsx` - 3D component logic tests
-- `bluetoothService.test.ts` - PM5 service tests
-- `heartRateBluetoothService.test.ts` - HR service tests
-- `routeService.test.ts` - Route service tests
-- `workoutGeneratorService.test.ts` - Workout service tests
-- `routeEnrichment.test.ts` - OpenTopoData / Overpass enrichment tests
+- `bluetoothService.test.ts` — PM5 service tests
+- `heartRateBluetoothService.test.ts` — HR service tests
+- `routeService.test.ts` — Route service tests
+- `workoutGeneratorService.test.ts` — Workout service tests
+- `routeEnrichment.test.ts` — Open-Meteo elevation + Overpass enrichment tests
+- `sceneObjectRule.test.ts` — enforces the ENGINE SCENE-OBJECT RULE (#890)
+- `domain/parsedCoordinateList.property.test.ts` — property-based laws under `fast-check` (#892)
+- `contracts/FitEncoderPort.contract.ts` — port contracts run against each adapter
+
+Svelte components are tested with `@testing-library/svelte` through
+harness fixtures under `src/__tests__/fixtures/*.svelte`. Engine code
+that calls `navigator.gpu` is covered in a Playwright harness instead —
+see "Engine tests" in [agents.md](agents.md) §2.
 
 #### Doubling upstream HTTP services
 
@@ -219,9 +255,10 @@ or adding a third upstream silently routes one API's body into another API's
 parser — the suite then fails, or passes for the wrong reason.
 
 `src/__tests__/routeEnrichment.test.ts` shows the pattern: `createFetchStub()`
-matches `OPEN_TOPO_DATA_URL` / `OVERPASS_API_URL`, models per-upstream status
-codes and payload shapes, and exposes `elevationCalls()` / `overpassCalls()` so
-request counts are asserted per upstream rather than against a single total.
+matches the Open-Meteo elevation URL and the Overpass URL, models per-upstream
+status codes and payload shapes, and exposes `elevationCalls()` /
+`overpassCalls()` so request counts are asserted per upstream rather than
+against a single total.
 
 Services should also stay quiet under test: gate diagnostic logging on
 `import.meta.env.DEV && import.meta.env.MODE !== 'test'` (Vitest runs with
@@ -249,18 +286,29 @@ The PM5 uses standard Bluetooth LE with Concept2-specific services:
 
 ### Adding a New Route
 
-Edit `src/services/routeService.ts` and add coordinates to the route data. Routes use GeoJSON-style coordinate arrays.
+Edit `src/lib/adapters/routeService.ts` and add coordinates to the route
+data. Routes use `{ lat, lng }` internally and `[lng, lat]` in any
+GeoJSON output, per RFC 7946 (see [agents.md](agents.md) §4).
 
 ### Adding a New Workout Template
 
-Edit `src/services/workoutGeneratorService.ts` and add a new workout definition with segments.
+Edit `src/lib/adapters/workoutGeneratorService.ts` and add a new workout
+definition with segments.
 
 ### Modifying 3D Scenery
 
-Edit `src/components/Rower3D.tsx`:
-- Tree generation: `treePositions` useMemo
-- Vegetation: `vegetationPositions` useMemo
-- Buildings: `buildingPositions` useMemo
+Scenery is driven by two layers that live together under
+`src/components/rower3d/` and `src/lib/renderer/plan/`:
+
+- **Configuration** (framework-free TypeScript): `sceneryConfig.ts`,
+  `segmentScenery.ts`, `sceneryClearance.ts`, `sceneryRegion.ts`,
+  `sceneryTrack.ts`, `sceneryAssets.ts`.
+- **GLB authoring**: `scripts/build_scenery.py` builds kit models via
+  the llm-cad MCP server; the output lands under
+  `public/assets/scenery/tier-*/`.
+
+Do not synthesise scenery triangles at runtime — see the ENGINE
+SCENE-OBJECT RULE in [CLAUDE.md](CLAUDE.md).
 
 ## Environment Setup
 
