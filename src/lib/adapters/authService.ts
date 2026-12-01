@@ -20,6 +20,8 @@ import type { AuthUser, OAuthTokens } from '../types/index';
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '../utils/pkce';
 import type { AuthFailureDetail, CrashKind } from '../types/crashPayload';
 import { crashReporterService } from './crashReporterService';
+import { readApiBaseUrl } from './apiBaseUrl';
+import { createTokensApiClient, type TokensApiClient } from './tokensApiClient';
 
 /**
  * Classified authentication-error reason the UI reads to pick its copy +
@@ -141,9 +143,32 @@ export class AuthService {
   private lastErrorClass: AuthErrorClass | null = null;
   /** Handle returned by setTimeout for the silent-refresh timer. */
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Worker-backed encrypted token store (#999 FR5). Signed-in sessions mirror
+   * the refresh token into D1 so a fresh browser or another device can recover
+   * the sign-in (AC4). Guests have no D1 row, so storage stays sessionStorage-
+   * only via `D2(c)`. Lazily created so tests can replace it.
+   */
+  private tokensClient: TokensApiClient | null = null;
 
   constructor() {
     this.restoreSession();
+  }
+
+  /** Test seam: inject a mock or alternate client. */
+  setTokensClient(client: TokensApiClient | null): void {
+    this.tokensClient = client;
+  }
+
+  private getTokensClient(): TokensApiClient | null {
+    if (this.tokensClient !== null) return this.tokensClient;
+    const base = readApiBaseUrl();
+    if (!base) return null;
+    this.tokensClient = createTokensApiClient({
+      baseUrl: base,
+      getToken: () => this.accessToken,
+    });
+    return this.tokensClient;
   }
 
   // ─── Public API ────────────────────────────────────────────────────────────
@@ -246,7 +271,20 @@ export class AuthService {
    * Returns true on success, false otherwise.
    */
   async refreshAccessToken(): Promise<boolean> {
-    const refreshToken = sessionStorage.getItem(SK_REFRESH_TOKEN);
+    let refreshToken = sessionStorage.getItem(SK_REFRESH_TOKEN);
+    if (!refreshToken) {
+      // Recover from the Worker-backed store so signing in on another
+      // device or across a new tab picks up the existing session
+      // (issue #999 FR5 / AC4). Guests resolve to null.
+      const client = this.getTokensClient();
+      if (client) {
+        const stored = await client.get('intervals').catch(() => null);
+        if (stored?.refreshToken) {
+          refreshToken = stored.refreshToken;
+          sessionStorage.setItem(SK_REFRESH_TOKEN, refreshToken);
+        }
+      }
+    }
     if (!refreshToken) return false;
 
     try {
@@ -299,6 +337,12 @@ export class AuthService {
     sessionStorage.removeItem(SK_USER);
     sessionStorage.removeItem(SK_SESSION_KEY);
     this.clearAuthCookie();
+    // Clear the Worker-backed copy too, so the stored refresh token can't
+    // silently re-authenticate after a logout (issue #999 FR5).
+    const client = this.getTokensClient();
+    if (client) {
+      void client.delete('intervals').catch(() => { /* soft-fail */ });
+    }
   }
 
   /** Returns the in-memory access token, or null if not authenticated. */
@@ -494,6 +538,14 @@ export class AuthService {
 
     if (tokens.refreshToken) {
       sessionStorage.setItem(SK_REFRESH_TOKEN, tokens.refreshToken);
+      // Mirror the refresh token into the Worker-backed encrypted store so
+      // a sign-in persists across devices (issue #999 FR5 / AC4). Guests
+      // have no D1 row and the client resolves to null — sessionStorage
+      // stays the source of truth there (D2(c)).
+      const client = this.getTokensClient();
+      if (client) {
+        void client.put('intervals', tokens.refreshToken, tokens.expiresAt).catch(() => { /* soft-fail */ });
+      }
     }
     sessionStorage.setItem(SK_USER, JSON.stringify(user));
     await this.persistCookieSession(user);
