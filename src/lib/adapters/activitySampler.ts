@@ -91,6 +91,16 @@ export class ActivitySampler {
       power: data.power,
       cadence: data.cadence,
       heartRate: data.heartRate,
+      // #999 FR2 — per-stroke PM5 fields carried through to FIT. Each is only
+      // present on the sample when the PM5 stroke-data frame has delivered it
+      // within the sampled second; FTMS rowers never populate them.
+      driveLength: data.driveLength,
+      driveTime: data.driveTime,
+      strokeRecoveryTime: data.strokeRecoveryTime,
+      peakDriveForce: data.peakDriveForce,
+      averageDriveForce: data.averageDriveForce,
+      workPerStroke: data.workPerStroke,
+      strokeCount: data.strokeCount,
       ...this.positionAt(distance),
     });
   }

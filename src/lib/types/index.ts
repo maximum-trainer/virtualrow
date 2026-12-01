@@ -154,6 +154,16 @@ export interface ActivitySample {
   /** Position on the route polyline at this distance. */
   lat?: number;
   lng?: number;
+  // #999 FR2 — per-stroke PM5 fields, forwarded into FIT developer fields on
+  // the record message. Absent on FTMS rowers and in the second between
+  // strokes, which the FIT encoder treats as a hole rather than a zero.
+  driveLength?: number;
+  driveTime?: number;
+  strokeRecoveryTime?: number;
+  peakDriveForce?: number;
+  averageDriveForce?: number;
+  workPerStroke?: number;
+  strokeCount?: number;
 }
 
 // Workout session data
@@ -204,6 +214,24 @@ export interface PM5Data {
   calories?: number;
   intervals?: number;
   averagePace?: number;
+  // Per-stroke mechanics from PM5 stroke-data (0x0035). Undefined on FTMS or
+  // before the first stroke frame arrives (issue #999 FR1).
+  /** Drive length in metres. */
+  driveLength?: number;
+  /** Drive phase duration in seconds. */
+  driveTime?: number;
+  /** Recovery phase duration in seconds. */
+  strokeRecoveryTime?: number;
+  /** Distance travelled during the stroke, metres. */
+  strokeDistance?: number;
+  /** Peak drive force in Newtons (wire is 0.1 lbf; the parser converts). */
+  peakDriveForce?: number;
+  /** Mean drive force in Newtons. */
+  averageDriveForce?: number;
+  /** Work per stroke in Joules. */
+  workPerStroke?: number;
+  /** Cumulative stroke count reported by the PM5. */
+  strokeCount?: number;
 }
 
 // Single heart rate sample captured from BLE Heart Rate Measurement characteristic
