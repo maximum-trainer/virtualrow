@@ -79,6 +79,22 @@ const HUD_SELECTORS = [
   '.race-callout',
 ] as const;
 
+/**
+ * Pin boat progress, scene clock, stroke pose and camera-rig speed via
+ * `__ROWER3D_FREEZE` (see `sceneFreeze.ts`). The React-era #340 flow used
+ * `(progress=0.31, time=12.5)` here; porting the same values on #625's
+ * engine so a settle-timing drift (different mid-ground every run) stops
+ * turning phone-viewport baselines into a nondeterministic flake.
+ */
+const FREEZE = { progress: 0.31, time: 12.5 } as const;
+
+/** Seed the engine's freeze hook before the app loads. */
+async function seedFreeze(page: Page): Promise<void> {
+  await page.addInitScript((freeze) => {
+    (window as unknown as { __ROWER3D_FREEZE?: typeof freeze }).__ROWER3D_FREEZE = freeze;
+  }, { progress: FREEZE.progress, time: FREEZE.time });
+}
+
 /** Desktop + phone — the scene is framed differently at each. */
 const VIEWPORTS = [
   { width: 1280, height: 720 },
@@ -125,6 +141,7 @@ for (const tier of TIERS) {
       await page.setViewportSize({ width, height });
       await installRideHarness(page);
       await pinTier(page, tier);
+      await seedFreeze(page);
 
       await startDemoRide(page);
       const outcome = await waitForRideOutcome(page, 45_000);
