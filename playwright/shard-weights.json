@@ -9,6 +9,7 @@
     "default:crew-model-loading.spec.ts": 69,
     "default:default-route-performance.spec.ts": 320,
     "default:webgpu-engine-smoke.spec.ts": 45,
+    "default:webgpu-ride-ghost-multi.spec.ts": 180,
     "default:webgpu-scenery-smoke.spec.ts": 45,
     "default:webgpu-shadows-smoke.spec.ts": 45,
     "default:webgpu-flora-smoke.spec.ts": 45,

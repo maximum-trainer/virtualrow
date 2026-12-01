@@ -111,6 +111,19 @@ describe('RouteConfigDialog (#955)', () => {
     expect((getByTestId('route-config-ghosts-increment') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('#986 AC3 — a soft-cap hint appears at k = 3 and names the limit', async () => {
+    const { getByTestId, queryByTestId, rerender } = render(
+      RouteConfigDialog,
+      defaultProps({ slotCount: 1 }),
+    );
+    expect(queryByTestId('route-config-ghosts-cap-hint')).toBeNull();
+
+    await rerender(defaultProps({ slotCount: 3 }));
+    const hint = getByTestId('route-config-ghosts-cap-hint');
+    expect(hint.textContent ?? '').toMatch(/up to 3/i);
+    expect((getByTestId('route-config-ghosts-increment') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('#970 — the ghosts toggle hides the counter and commits no slots when off', async () => {
     const ride = stubRide();
     const onSlotCountChange = vi.fn();
