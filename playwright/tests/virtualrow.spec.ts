@@ -199,7 +199,7 @@ async function expectSessionDistanceAdvances(page: Page, timeout = 15_000): Prom
  * the hero on the Row screen is.
  */
 async function waitForRowScreen(page: Page, timeout = 10_000): Promise<void> {
-  await page.waitForSelector('.route-info-overlay h2', { timeout });
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout });
 }
 
 /**
@@ -877,7 +877,7 @@ test.describe('Simulated e2e route playback', () => {
 
     // Select first route and start
     if (pm5Connected && await selectRoute(page, 'Lake Tahoe Circuit')) {
-      await annotateElement(page, '.route-info-overlay h2', 'First Route', 'right');
+      await annotateElement(page, '.route-map-info-overlay h2', 'First Route', 'right');
       await captureTestEvidence(page, testInfo, '03-selecting-first-route');
       await clearAnnotations(page);
     }
@@ -984,7 +984,7 @@ test.describe('Simulated e2e route playback', () => {
 
     // Select second route and start
     if (pm5Connected && await selectRoute(page, 'Venice Grand Canal')) {
-      await annotateElement(page, '.route-info-overlay h2', 'Second Route', 'right');
+      await annotateElement(page, '.route-map-info-overlay h2', 'Second Route', 'right');
       await captureTestEvidence(page, testInfo, '06-selecting-second-route');
       await clearAnnotations(page);
     }

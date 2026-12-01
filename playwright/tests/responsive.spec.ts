@@ -136,8 +136,9 @@ test.describe('responsive layout', () => {
     await expectHitTestable(page, '.btn-start-workout', 'Start Workout');
     // And the demo entry point that a visitor with no hardware needs.
     await expectHitTestable(page, '.btn-try-demo', 'Try a demo row');
-    // The one door to route discovery (issue #219, AC2.2).
-    await expectHitTestable(page, '.btn-change-route', 'Change route');
+    // #1006 item 1 — the in-panel "Change route" button was removed. Route
+    // discovery still has one door, via the "Pick a route" CTA when nothing
+    // is selected.
   });
 
   test('the routes list is reachable on the Routes screen', async ({ page }) => {
@@ -713,7 +714,7 @@ test.describe('responsive layout', () => {
     });
 
     await page.goto('./');
-    await expect(page.locator('.route-info-overlay h2')).toBeVisible();
+    await expect(page.locator('.route-map-info-overlay h2')).toBeVisible();
 
     expect(fontRequests, `webfont requests: ${fontRequests.join(', ')}`).toEqual([]);
 
@@ -787,10 +788,8 @@ const PINNED_SELECTORS = {
     '.panel-title',
     '.device-selector-tab',
     '.route-details-panel .route-info-overlay',
-    '.route-details-panel .route-info-overlay .route-info-header h2',
     '.route-info-overlay .meta-badge',
     '.btn-start-workout',
-    '.btn-change-route',
     '.btn-try-demo',
   ],
   // The route list and its controls moved to their own screen (issue #219, R3),
@@ -806,8 +805,6 @@ const PINNED_SELECTORS = {
   ],
   workout: [
     '.activity-route-stage',
-    '.activity-route-summary',
-    '.activity-route-summary h2',
     '.activity-stat-card',
     '.activity-stat-label',
     '.activity-stat-value',

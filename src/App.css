@@ -661,6 +661,48 @@ body {
   border: 1px solid var(--color-border);
 }
 
+/* #1006 item 5 — route name + location floats over the top-left of the
+   map on the Row home screen; moved out of the right-side details panel
+   (name) and off the game screen's route summary (location). */
+.route-map-info-overlay {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  z-index: 2;
+  padding: var(--space-xs) var(--space-sm);
+  background: color-mix(in srgb, var(--color-bg-card) 85%, transparent);
+  border: 1px solid var(--color-border-card);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-inset);
+  max-width: calc(100% - 2 * var(--space-sm));
+  pointer-events: none;
+}
+
+.route-map-info-overlay h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  line-height: 1.2;
+}
+
+.route-map-info-overlay .route-location {
+  margin: var(--space-2xs) 0 0 0;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+/* #1006 item 4 — Start Workout floats over the top-right of the map
+   rather than sitting in the right-side details panel. The button class
+   is unchanged so Playwright selectors keep resolving. */
+.route-map-start-overlay {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  z-index: 2;
+  max-width: calc(100% - 2 * var(--space-sm));
+}
+
 /* ============================================================================
    ROUTE HERO
    ============================================================================ */
@@ -1356,33 +1398,11 @@ body {
   z-index: 5;
 }
 
-.activity-route-summary {
-  position: absolute;
-  top: var(--space-lg);
-  left: var(--space-lg);
-  z-index: 20;
-  /* Leaves room for .activity-map-overlay opposite it: both insets plus one
-     gap, and the map's own width (issue #195, Phase 3). */
-  max-width: calc(100% - clamp(120px, 22%, 280px) - 66px);
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-inset);
-  background: var(--stage-overlay-bg);
-  color: var(--stage-text);
-}
-
-.activity-route-summary h2 {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.activity-route-summary p {
-  margin: var(--space-2xs) 0 0;
-  color: var(--stage-text-muted);
-  font-size: 0.8rem;
-}
-
+/* #1006 item 5 — .activity-route-summary (the top-left route panel on the
+   ride view) retired; the name + location moved to the floating overlay
+   on the Row home screen's map. The landscape attribution now sits with
+   the mini-map overlay, and the demo badge floats centred at the top of
+   the stage. */
 .activity-map-overlay {
   position: absolute;
   top: var(--space-lg);
@@ -1405,17 +1425,22 @@ body {
   border-radius: var(--radius-inset);
 }
 
-/* Scoped to beat `.activity-route-summary p`, which is more specific than a
-   lone class and was painting this near-white on its own cream background. */
-.activity-route-summary .activity-demo-badge {
-  margin: var(--space-sm) 0 0;
+/* #1006 item 5 — the demo-row badge now floats at the top of the stage
+   on its own (the route-summary panel that contained it is retired). */
+.activity-demo-badge {
+  position: absolute;
+  top: var(--space-md);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  margin: 0;
   padding: 0.1rem var(--space-sm);
-  display: inline-block;
   border-radius: var(--radius-control);
   background: var(--color-status-provisional-bg);
   color: var(--color-status-provisional-text);
   font-size: 0.75rem;
   font-weight: 600;
+  pointer-events: none;
 }
 
 /* The metric strip and the controls live on the stage now, and are styled with
@@ -1884,13 +1909,6 @@ body {
 
   .activity-route-stage {
     min-height: clamp(200px, 38dvh, 100vh);
-  }
-
-  .activity-route-summary {
-    top: var(--space-sm);
-    left: var(--space-sm);
-    max-width: calc(100% - clamp(120px, 22%, 280px) - 42px);
-    padding: var(--space-2xs) var(--space-sm);
   }
 
   .activity-map-overlay {

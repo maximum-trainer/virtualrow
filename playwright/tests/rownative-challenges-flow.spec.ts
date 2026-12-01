@@ -190,7 +190,7 @@ test.describe('rownative Speed Orders — browse, race, hand off to Row', () => 
     // overlay carries the challenge's course name, which proves the
     // course was imported and selected (AC3.1 / AC3.2).
     await expect(page).toHaveURL(/\/virtualrow\/app\/?(\?.*)?$/, { timeout: 15_000 });
-    await expect(page.locator('.route-info-overlay h2')).toContainText(COURSE_1.name, {
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText(COURSE_1.name, {
       timeout: 15_000,
     });
   });

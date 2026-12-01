@@ -126,20 +126,6 @@
       "letterSpacing": "normal",
       "textTransform": "none"
     },
-    ".route-details-panel .route-info-overlay .route-info-header h2": {
-      "backgroundColor": "rgba(0, 0, 0, 0)",
-      "backgroundImage": "none",
-      "color": "rgb(51, 51, 51)",
-      "borderRadius": "0px",
-      "borderColor": "rgb(51, 51, 51)",
-      "borderWidth": "0px",
-      "boxShadow": "none",
-      "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "20px",
-      "fontWeight": "700",
-      "letterSpacing": "normal",
-      "textTransform": "none"
-    },
     ".route-info-overlay .meta-badge": {
       "backgroundColor": "rgb(240, 244, 248)",
       "backgroundImage": "none",
@@ -165,20 +151,6 @@
       "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
       "fontSize": "14.4px",
       "fontWeight": "600",
-      "letterSpacing": "normal",
-      "textTransform": "none"
-    },
-    ".btn-change-route": {
-      "backgroundColor": "rgb(255, 255, 255)",
-      "backgroundImage": "none",
-      "color": "rgb(51, 51, 51)",
-      "borderRadius": "4px",
-      "borderColor": "rgb(221, 221, 221)",
-      "borderWidth": "1px",
-      "boxShadow": "none",
-      "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "14.4px",
-      "fontWeight": "500",
       "letterSpacing": "normal",
       "textTransform": "none"
     },
@@ -309,34 +281,6 @@
       "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
       "fontSize": "16px",
       "fontWeight": "400",
-      "letterSpacing": "normal",
-      "textTransform": "none"
-    },
-    ".activity-route-summary": {
-      "backgroundColor": "rgba(9, 21, 34, 0.72)",
-      "backgroundImage": "none",
-      "color": "rgb(244, 248, 252)",
-      "borderRadius": "6px",
-      "borderColor": "rgb(244, 248, 252)",
-      "borderWidth": "0px",
-      "boxShadow": "none",
-      "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "16px",
-      "fontWeight": "400",
-      "letterSpacing": "normal",
-      "textTransform": "none"
-    },
-    ".activity-route-summary h2": {
-      "backgroundColor": "rgba(0, 0, 0, 0)",
-      "backgroundImage": "none",
-      "color": "rgb(244, 248, 252)",
-      "borderRadius": "0px",
-      "borderColor": "rgb(244, 248, 252)",
-      "borderWidth": "0px",
-      "boxShadow": "none",
-      "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "17.6px",
-      "fontWeight": "700",
       "letterSpacing": "normal",
       "textTransform": "none"
     },

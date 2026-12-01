@@ -11,10 +11,12 @@ import { test, expect } from '../fixtures/crash-watch';
  * An empty graph after the row starts means the subscribers never re-attached
  * across the shell's Routes → `/row` navigation — the #884 regression.
  *
- * The Sound switch lives on the Routes screen (`+page.svelte`), not on
- * `/row`, so the flip must happen BEFORE the demo button. Doing it after
- * races the navigation that `virtualrow:sessionStarted` kicks off and the
- * click lands on a detached element.
+ * The Sound switch lives inside `RouteConfigDialog` on `/search` (#1006
+ * item 3), not on `/` or `/row`, so the flip happens inside the dialog
+ * BEFORE committing the route. `Row this route` on the dialog commits and
+ * navigates to `/row`, so the switch must be flipped first — otherwise the
+ * element detaches when the shell navigates on `virtualrow:sessionStarted`
+ * and the click lands on a detached handle (the #884 regression shape).
  *
  * No GPU and no real hardware — the demo button starts the pipeline through
  * the same path as a connected rower, so this spec runs on every CI shard.
@@ -101,13 +103,26 @@ test('a demo row with the Sound switch on produces a live audio graph', async ({
     (window as unknown as { AudioContext: unknown }).AudioContext = StubAudioContext;
   });
 
-  await page.goto('./');
+  // The RouteConfigDialog's list on /search is gated on auth OR the
+  // Playwright flag, so a guest with the flag set sees the route list and
+  // can open the dialog for Willowbrook (the signed-out demo route).
+  await page.addInitScript(() => {
+    (window as unknown as { __PLAYWRIGHT_TESTING?: boolean }).__PLAYWRIGHT_TESTING = true;
+  });
+  await page.goto('./search');
 
-  // `SoundPicker` is on the Routes screen (the home page), not on `/row`, so
-  // the switch must be flipped before the demo starts — otherwise the element
-  // detaches when the shell navigates on `virtualrow:sessionStarted` and the
-  // `.check()` lands on a stale handle (what reddened main after #884 shipped).
-  const soundSwitch = page.getByRole('switch', { name: 'Sound' });
+  // Open the RouteConfigDialog for the Willowbrook demo route.
+  const willowbrookTitle = page
+    .getByTestId('route-item-title')
+    .filter({ hasText: /Willowbrook/i })
+    .first();
+  await expect(willowbrookTitle).toBeVisible({ timeout: 15_000 });
+  await willowbrookTitle.click();
+
+  const dialog = page.getByTestId('route-config-dialog');
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+
+  const soundSwitch = dialog.getByRole('switch', { name: 'Sound' });
   await expect(soundSwitch).toBeVisible({ timeout: 15_000 });
   await soundSwitch.check();
   await expect(soundSwitch).toBeChecked();
@@ -124,9 +139,15 @@ test('a demo row with the Sound switch on produces a live audio graph', async ({
     { timeout: 500 },
   );
 
-  // Start a demo row: the shell navigates to `/row` on
-  // `virtualrow:sessionStarted`, and SessionStore's `sessionActive` goes
-  // true, which is what the water-bed subscriber waits for.
+  // Commit the route: the dialog's "Row this route" navigates back to the
+  // Row home with the choices committed. The signed-out demo flow then
+  // starts the row from that screen's "Try a demo row" CTA (which is what
+  // the shell actually fires `virtualrow:sessionStarted` on for a guest).
+  const commit = page.getByTestId('route-config-dialog-start');
+  await expect(commit).toBeVisible({ timeout: 15_000 });
+  await commit.click();
+  await page.waitForURL(/\/app\/?$/, { timeout: 15_000 });
+
   const demo = page.locator('.btn-try-demo');
   await expect(demo).toBeVisible({ timeout: 15_000 });
   await demo.click();

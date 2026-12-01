@@ -130,7 +130,7 @@ test('late enrichment rebuilds the scene once and the boat keeps its distance (#
   await page.getByLabel('Rownative course import').waitFor({ state: 'visible' });
   await page.getByLabel('Rownative course ID or link').fill('901');
   await page.getByRole('button', { name: /^Import$/ }).click();
-  await expect(page.locator('.route-info-overlay h2')).toContainText('Rebuild Reach', { timeout: 15_000 });
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText('Rebuild Reach', { timeout: 15_000 });
   await expect
     .poll(() => page.evaluate(() => window.__SELECTED_ROUTE?.geometrySource), { timeout: 30_000 })
     .toBe('osm-derived');

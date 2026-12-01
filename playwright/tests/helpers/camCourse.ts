@@ -41,5 +41,5 @@ export async function importCamCourse(page: Page): Promise<void> {
   await page.getByLabel('Rownative course import').waitFor({ state: 'visible' });
   await page.getByLabel('Rownative course ID or link').fill('171');
   await page.getByRole('button', { name: /^Import$/ }).click();
-  await expect(page.locator('.route-info-overlay h2')).toContainText('Head of the Cam', { timeout: 15_000 });
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText('Head of the Cam', { timeout: 15_000 });
 }

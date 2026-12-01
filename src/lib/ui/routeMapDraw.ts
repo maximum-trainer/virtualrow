@@ -258,9 +258,15 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
   }
 
   // Scale bar.
+  // #1006 item 2 — snap the scale bar to a nice round distance (1 m, 2 m, 5 m,
+  // 10 m, 20 m, 50 m, 100 m, …, 1 km, 2 km, 5 km, …) rather than fixing the
+  // bar at 100 px and labelling it with whatever metres that happens to be
+  // (which read as "757 m" on the Willowbrook demo). The bar width is derived
+  // from the chosen distance, so the label always falls on a round number.
   if (!highlightMode) {
-    const barWidth = 100;
-    const metres = barWidth / scale;
+    const targetBarPx = 100;
+    const metres = niceScaleMetres(targetBarPx / scale);
+    const barWidth = metres * scale;
     const x = width - padding - barWidth;
     const y = height - 20;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
@@ -278,7 +284,25 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
     ctx.fillStyle = '#374151';
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres)} m`, x + barWidth / 2, y - 8);
+    ctx.fillText(formatScaleBarMetres(metres), x + barWidth / 2, y - 8);
   }
   return labels;
 };
+
+/**
+ * Snap a raw metre value (what a fixed-width bar would represent) down to the
+ * nearest 1-2-5 step, so the scale bar always labels a round distance
+ * (1 m, 2 m, 5 m, 10 m, 20 m, 50 m, 100 m, 200 m, 500 m, 1 km, 2 km, …).
+ */
+export const niceScaleMetres = (metres: number): number => {
+  if (!Number.isFinite(metres) || metres <= 0) return 1;
+  const pow = Math.pow(10, Math.floor(Math.log10(metres)));
+  const mant = metres / pow;
+  // Snap to the nearest 1-2-5 step by midpoint between adjacent steps.
+  // Midpoints: 1 ↔ 2 at 1.5, 2 ↔ 5 at 3.5, 5 ↔ 10 at 7.5.
+  const step = mant >= 7.5 ? 10 : mant >= 3.5 ? 5 : mant >= 1.5 ? 2 : 1;
+  return step * pow;
+};
+
+const formatScaleBarMetres = (metres: number): string =>
+  metres >= 1000 ? `${metres / 1000} km` : `${metres} m`;

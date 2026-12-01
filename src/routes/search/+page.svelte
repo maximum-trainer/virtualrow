@@ -32,6 +32,7 @@
   import { getRideSession } from '$lib/ui/rideSessionContext';
   import RouteOverviewMap from '$lib/ui/RouteOverviewMap.svelte';
   import RouteConfigDialog from '$lib/ui/RouteConfigDialog.svelte';
+  import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
   import RownativeRouteImport from '$lib/ui/RownativeRouteImport.svelte';
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
@@ -53,6 +54,10 @@
   const services = getServices();
   const session = getSessionStore();
   const ride = getRideSession();
+  // #1006 item 3 — the conditions + sound pickers moved from the Row home
+  // right-side panel into RouteConfigDialog, so the dialog commits every
+  // play-time choice the row needs.
+  const conditions = sharedConditionsStore();
 
   // The route whose config dialog is open (null when the dialog is closed).
   let dialogRoute = $state<WaterRoute | null>(null);
@@ -220,6 +225,13 @@
         onDirectionChange={onDialogDirectionChange}
         slotCount={dialogSlotCount}
         onSlotCountChange={onDialogSlotCountChange}
+        conditionsChoice={conditions.choice}
+        conditionsResolved={conditions.conditions}
+        onConditionsChange={(choice) => conditions.setChoice(choice)}
+        soundEnabled={session.soundEnabled}
+        soundVolume={session.soundVolume}
+        onSoundToggle={(enabled) => session.setSoundEnabled(enabled)}
+        onSoundVolume={(volume) => session.setSoundVolume(volume)}
         showBackdrop={showAuthFeatures}
         onCommit={commitAndStart}
         onClose={closeDialog}

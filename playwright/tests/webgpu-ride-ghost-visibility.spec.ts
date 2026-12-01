@@ -54,7 +54,7 @@ const startWithGhost = async (page: Page, pace: string): Promise<'ready' | 'fall
   await installRideHarness(page);
   await pinTier(page, 'medium');
   await page.goto('./');
-  await page.waitForSelector('.route-info-overlay h2', { timeout: 15_000 });
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
   await selectPaceGhost(page, pace);
   await page.evaluate(() => {
     (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click();
