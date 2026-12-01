@@ -27,7 +27,16 @@ const SEMICIRCLES_PER_DEGREE = 2 ** 31 / 180;
 const METERS_PER_SPLIT = 500;
 
 /** Global message numbers, from the FIT profile. */
-const MESG = { fileId: 0, session: 18, lap: 19, record: 20, event: 21, activity: 34 } as const;
+const MESG = {
+  fileId: 0,
+  session: 18,
+  lap: 19,
+  record: 20,
+  event: 21,
+  activity: 34,
+  fieldDescription: 206,
+  developerDataId: 207,
+} as const;
 
 /** Enumerated field values used below, from the FIT profile's type tables. */
 const FILE_TYPE_ACTIVITY = 4;
@@ -65,6 +74,17 @@ interface FieldSpec {
   scale?: number;
 }
 
+/** A developer-defined field, keyed to a field_description message. */
+interface DevFieldSpec {
+  /** Developer field number on the data message (0-based, our own namespace). */
+  num: number;
+  /** Developer data index that ties this field to its developer_data_id. */
+  devDataIndex: number;
+  type: BaseType;
+  /** Stored value is `value * scale`, per the field_description. */
+  scale?: number;
+}
+
 /** A row of values, positionally matching a field list. */
 type Row = Array<number | undefined>;
 
@@ -73,6 +93,13 @@ interface MessageSet {
   globalNum: number;
   fields: FieldSpec[];
   rows: Row[];
+  /**
+   * Developer-defined fields on this message, if any. One value per
+   * `devFields[i]` appears after the normal row values, in order.
+   * See issue #999 FR3 — intervals.icu reads these for the drive-mechanics
+   * fields the PM5 broadcasts but FIT has no native slot for.
+   */
+  devFields?: DevFieldSpec[];
 }
 
 // ── Byte assembly ───────────────────────────────────────────────────────────
@@ -150,9 +177,15 @@ function averageOf(
  * Every set gets local message type 0, re-defined each time. A FIT file may
  * interleave up to 16 local types, but this encoder writes each kind of
  * message in one contiguous run, so one slot is all it needs.
+ *
+ * When `set.devFields` is present, the definition sets the developer-fields
+ * flag (0x20 in the record header) and appends the developer-field count +
+ * one triple per developer field (field_number, size, developer_data_index).
+ * Each row's `devValues` are written after its normal values in that order.
  */
-function writeMessageSet(writer: ByteWriter, set: MessageSet): void {
-  writer.push(0x40); // definition message, local type 0
+function writeMessageSet(writer: ByteWriter, set: MessageSet, devRows: Row[] = []): void {
+  const hasDev = (set.devFields?.length ?? 0) > 0;
+  writer.push(hasDev ? 0x60 : 0x40); // definition message, local type 0 (+ dev fields flag)
   writer.push(0x00); // reserved
   writer.push(0x00); // little-endian architecture
   writer.pushInt(set.globalNum, 2);
@@ -160,14 +193,29 @@ function writeMessageSet(writer: ByteWriter, set: MessageSet): void {
   for (const field of set.fields) {
     writer.push(field.num, field.type.size, field.type.id);
   }
+  if (hasDev) {
+    writer.push(set.devFields!.length);
+    for (const dev of set.devFields!) {
+      writer.push(dev.num, dev.type.size, dev.devDataIndex);
+    }
+  }
 
-  for (const row of set.rows) {
+  for (let i = 0; i < set.rows.length; i++) {
+    const row = set.rows[i];
     writer.push(0x00); // data message, local type 0
-    row.forEach((value, i) => {
-      const { type, scale } = set.fields[i];
+    row.forEach((value, j) => {
+      const { type, scale } = set.fields[j];
       const stored = value === undefined ? type.invalid : Math.round(value * (scale ?? 1));
       writer.pushInt(stored, type.size);
     });
+    if (hasDev) {
+      const devRow = devRows[i] ?? [];
+      set.devFields!.forEach((dev, j) => {
+        const value = devRow[j];
+        const stored = value === undefined ? dev.type.invalid : Math.round(value * (dev.scale ?? 1));
+        writer.pushInt(stored, dev.type.size);
+      });
+    }
   }
 }
 
@@ -189,7 +237,47 @@ function withoutEmptyFields(fields: FieldSpec[], rows: Row[]): { fields: FieldSp
   };
 }
 
-function buildRecords(samples: ActivitySample[], startTime: Date): MessageSet {
+/**
+ * Developer-field numbers on the record message. Stable within a FIT file
+ * (bound by field_description); readers key off the field_name string, so the
+ * actual integer doesn't matter as long as it's unique per developer_data_id.
+ * Centralised so `buildFieldDescriptions` and `buildRecords` can't drift.
+ */
+const RECORD_DEV_FIELD = {
+  driveLength: 0,       // mm (uint16)
+  driveTime: 1,         // ms (uint16)
+  strokeRecoveryTime: 2,// ms (uint16)
+  peakDriveForce: 3,    // N  (uint16)
+  averageDriveForce: 4, // N  (uint16)
+  workPerStroke: 5,     // J  (uint16)
+} as const;
+
+const RECORD_DEV_FIELDS: DevFieldSpec[] = [
+  { num: RECORD_DEV_FIELD.driveLength, devDataIndex: 0, type: BASE.uint16, scale: 1000 },
+  { num: RECORD_DEV_FIELD.driveTime, devDataIndex: 0, type: BASE.uint16, scale: 1000 },
+  { num: RECORD_DEV_FIELD.strokeRecoveryTime, devDataIndex: 0, type: BASE.uint16, scale: 1000 },
+  { num: RECORD_DEV_FIELD.peakDriveForce, devDataIndex: 0, type: BASE.uint16 },
+  { num: RECORD_DEV_FIELD.averageDriveForce, devDataIndex: 0, type: BASE.uint16 },
+  { num: RECORD_DEV_FIELD.workPerStroke, devDataIndex: 0, type: BASE.uint16 },
+];
+
+/**
+ * Keep only developer fields some row actually carries, so a session rowed on
+ * an FTMS rower (which never delivers drive-mechanics) does not describe six
+ * empty dev columns on every record. Mirrors `withoutEmptyFields` for normal
+ * fields.
+ */
+function withoutEmptyDevFields(fields: DevFieldSpec[], rows: Row[]): { fields: DevFieldSpec[]; rows: Row[] } {
+  const kept = fields
+    .map((field, i) => ({ field, i }))
+    .filter(({ i }) => rows.some((row) => row[i] !== undefined));
+  return {
+    fields: kept.map(({ field }) => field),
+    rows: rows.map((row) => kept.map(({ i }) => row[i])),
+  };
+}
+
+function buildRecords(samples: ActivitySample[], startTime: Date): { set: MessageSet; devRows: Row[] } {
   const fields: FieldSpec[] = [
     { num: 253, type: BASE.uint32 },             // timestamp
     { num: 0, type: BASE.sint32 },               // positionLat
@@ -210,7 +298,104 @@ function buildRecords(samples: ActivitySample[], startTime: Date): MessageSet {
     sample.power,
     speedFromPace(sample.pace),
   ]);
-  return { globalNum: MESG.record, ...withoutEmptyFields(fields, rows) };
+  const devRowsFull: Row[] = samples.map((sample) => [
+    sample.driveLength,
+    sample.driveTime,
+    sample.strokeRecoveryTime,
+    sample.peakDriveForce,
+    sample.averageDriveForce,
+    sample.workPerStroke,
+  ]);
+  const { fields: devFields, rows: devRows } = withoutEmptyDevFields(RECORD_DEV_FIELDS, devRowsFull);
+  const { fields: keptFields, rows: keptRows } = withoutEmptyFields(fields, rows);
+  const set: MessageSet = {
+    globalNum: MESG.record,
+    fields: keptFields,
+    rows: keptRows,
+    devFields: devFields.length > 0 ? devFields : undefined,
+  };
+  return { set, devRows };
+}
+
+/**
+ * The two header messages intervals.icu and every other FIT reader need
+ * before a developer field appears in a record definition: one
+ * developer_data_id per index, then one field_description per dev field.
+ *
+ * `application_id` is an opaque 16-byte handle the reader uses to
+ * distinguish our dev fields from another app's with the same field number.
+ * The value is arbitrary; it just has to be stable across every file we
+ * emit so a reader that caches field metadata does not re-learn it.
+ */
+const APPLICATION_ID = [
+  // "VROWVIRTUALROWR1" — static ASCII, 16 bytes.
+  0x56, 0x52, 0x4f, 0x57, 0x56, 0x49, 0x52, 0x54, 0x55, 0x41, 0x4c, 0x52, 0x4f, 0x57, 0x52, 0x31,
+] as const;
+
+function writeDeveloperDataId(writer: ByteWriter): void {
+  // Definition message for global 207 (developer_data_id).
+  writer.push(0x40, 0x00, 0x00);
+  writer.pushInt(MESG.developerDataId, 2);
+  writer.push(2);
+  // application_id: 16× uint8 (base type 0x02, size 1 per element, array wire size 16)
+  writer.push(0x03, 16, 0x02);
+  // developer_data_index: uint8
+  writer.push(3, 1, 0x02);
+  // Data message.
+  writer.push(0x00);
+  for (const b of APPLICATION_ID) writer.push(b);
+  writer.push(0); // developer_data_index 0
+}
+
+/**
+ * One field_description per record-level developer field. Field names drive
+ * how intervals.icu labels columns on the raw-data page — keep them short
+ * and specific. Units are shown next to values where the UI supports them.
+ */
+interface DevFieldDescription {
+  fieldNum: number;
+  baseType: BaseType;
+  name: string;
+  units: string;
+}
+
+const RECORD_DEV_DESCRIPTIONS: DevFieldDescription[] = [
+  { fieldNum: RECORD_DEV_FIELD.driveLength, baseType: BASE.uint16, name: 'drive_length', units: 'm' },
+  { fieldNum: RECORD_DEV_FIELD.driveTime, baseType: BASE.uint16, name: 'drive_time', units: 's' },
+  { fieldNum: RECORD_DEV_FIELD.strokeRecoveryTime, baseType: BASE.uint16, name: 'stroke_recovery_time', units: 's' },
+  { fieldNum: RECORD_DEV_FIELD.peakDriveForce, baseType: BASE.uint16, name: 'peak_drive_force', units: 'N' },
+  { fieldNum: RECORD_DEV_FIELD.averageDriveForce, baseType: BASE.uint16, name: 'average_drive_force', units: 'N' },
+  { fieldNum: RECORD_DEV_FIELD.workPerStroke, baseType: BASE.uint16, name: 'work_per_stroke', units: 'J' },
+];
+
+/** Encode a text string as a null-terminated fixed-length byte array. */
+function encodeFitString(text: string, size: number): number[] {
+  const bytes = new Array<number>(size).fill(0);
+  for (let i = 0; i < Math.min(text.length, size - 1); i++) bytes[i] = text.charCodeAt(i) & 0xff;
+  return bytes;
+}
+
+function writeFieldDescriptions(writer: ByteWriter, descriptions: DevFieldDescription[]): void {
+  if (descriptions.length === 0) return;
+  const NAME_LEN = 24;
+  const UNITS_LEN = 16;
+  // One definition, reused for every description row (same local type 0).
+  writer.push(0x40, 0x00, 0x00);
+  writer.pushInt(MESG.fieldDescription, 2);
+  writer.push(5);
+  writer.push(0, 1, 0x02);              // developer_data_index: uint8
+  writer.push(1, 1, 0x02);              // field_definition_number: uint8
+  writer.push(2, 1, 0x02);              // fit_base_type_id: uint8
+  writer.push(3, NAME_LEN, 0x07);       // field_name: string
+  writer.push(8, UNITS_LEN, 0x07);      // units: string
+  for (const description of descriptions) {
+    writer.push(0x00);
+    writer.push(0);                      // developer_data_index 0
+    writer.push(description.fieldNum);
+    writer.push(description.baseType.id);
+    writer.push(...encodeFitString(description.name, NAME_LEN));
+    writer.push(...encodeFitString(description.units, UNITS_LEN));
+  }
 }
 
 /** What one lap covers: a 500 m split, or the whole row when none was reached. */
@@ -221,6 +406,24 @@ interface Lap {
   pace?: number;
   power?: number;
   heartRate?: number;
+  /** Strokes taken on this lap (issue #999 FR3 / D4(b) — FIT native field). */
+  totalStrokes?: number;
+}
+
+/**
+ * Strokes taken between times `fromT` and `toT`, read from the sampler's
+ * cumulative stroke-count values (issue #999 FR3). The count can be absent
+ * on early samples (FTMS, PM5 pre-first-stroke) — those gaps collapse to a
+ * zero-length delta rather than a negative one.
+ */
+function strokesBetween(samples: ActivitySample[], fromT: number, toT: number): number | undefined {
+  const inWindow = samples.filter((s) => s.strokeCount !== undefined && s.t <= toT && s.t > fromT);
+  if (inWindow.length === 0) return undefined;
+  const last = inWindow[inWindow.length - 1].strokeCount!;
+  // The sample just before the window, if any, sets the floor. If none, use 0.
+  const before = samples.filter((s) => s.strokeCount !== undefined && s.t <= fromT);
+  const first = before.length > 0 ? before[before.length - 1].strokeCount! : 0;
+  return Math.max(0, last - first);
 }
 
 /**
@@ -236,12 +439,14 @@ function buildLaps(session: WorkoutSession): Lap[] {
       distance: session.distance,
       pace: session.averagePace || undefined,
       heartRate: session.heartRateAvg,
+      totalStrokes: strokesBetween(session.samples, -1, session.duration),
     }];
   }
 
   let previousTime = 0;
   return session.splits.map((split: Split) => {
     const elapsedSeconds = split.time - previousTime;
+    const totalStrokes = strokesBetween(session.samples, previousTime, split.time);
     previousTime = split.time;
     return {
       endTime: new Date(session.startTime.getTime() + split.time * 1000),
@@ -250,6 +455,7 @@ function buildLaps(session: WorkoutSession): Lap[] {
       pace: split.pace || undefined,
       power: split.power,
       heartRate: split.heartRate,
+      totalStrokes,
     };
   });
 }
@@ -267,6 +473,7 @@ function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
     { num: 13, type: BASE.uint16, scale: 1000 },  // avgSpeed
     { num: 15, type: BASE.uint8 },                // avgHeartRate
     { num: 19, type: BASE.uint16 },               // avgPower
+    { num: 10, type: BASE.uint32 },               // totalCycles — strokes on a rowing lap
     { num: 25, type: BASE.enum },                 // sport
     { num: 39, type: BASE.enum },                 // subSport
   ];
@@ -285,6 +492,7 @@ function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
       speedFromPace(lap.pace),
       lap.heartRate,
       lap.power,
+      lap.totalStrokes,
       SPORT_ROWING,
       SUB_SPORT_INDOOR_ROWING,
     ];
@@ -295,6 +503,7 @@ function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
 }
 
 function buildSessionMessage(session: WorkoutSession, start: Date, end: Date, lapCount: number): MessageSet {
+  const totalStrokes = strokesBetween(session.samples, -1, session.duration);
   return {
     globalNum: MESG.session,
     fields: [
@@ -308,6 +517,7 @@ function buildSessionMessage(session: WorkoutSession, start: Date, end: Date, la
       { num: 7, type: BASE.uint32, scale: 1000 },   // totalElapsedTime
       { num: 8, type: BASE.uint32, scale: 1000 },   // totalTimerTime
       { num: 9, type: BASE.uint32, scale: 100 },    // totalDistance
+      { num: 10, type: BASE.uint32 },               // totalStrokes
       { num: 11, type: BASE.uint16 },               // totalCalories
       { num: 14, type: BASE.uint16, scale: 1000 },  // avgSpeed
       { num: 16, type: BASE.uint8 },                // avgHeartRate
@@ -328,6 +538,7 @@ function buildSessionMessage(session: WorkoutSession, start: Date, end: Date, la
       session.duration,
       session.duration,
       session.distance,
+      totalStrokes,
       session.calories || undefined,
       speedFromPace(session.averagePace || undefined),
       session.heartRateAvg,
@@ -385,7 +596,15 @@ export function encodeSession(session: WorkoutSession): Uint8Array {
   });
 
   if (session.samples.length > 0) {
-    writeMessageSet(body, buildRecords(session.samples, start));
+    const { set, devRows } = buildRecords(session.samples, start);
+    const hasDev = (set.devFields?.length ?? 0) > 0;
+    if (hasDev) {
+      writeDeveloperDataId(body);
+      // Emit only descriptions whose fields survived `withoutEmptyDevFields`.
+      const keptNums = new Set((set.devFields ?? []).map((d) => d.num));
+      writeFieldDescriptions(body, RECORD_DEV_DESCRIPTIONS.filter((d) => keptNums.has(d.fieldNum)));
+    }
+    writeMessageSet(body, set, devRows);
   }
 
   writeMessageSet(body, {
