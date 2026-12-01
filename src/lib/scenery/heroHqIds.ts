@@ -28,9 +28,20 @@ export const TREE_HERO_HQ_IDS: readonly string[] = Object.keys(TREE_SPECIES_SCAL
 /**
  * Tier-D / tier-d-osm model ids whose placements come within 40 m of the
  * rowed centreline on the Boston (`fixture 61`) and Stonehaven (`fixture
- * 175`) fixtures (#973 D11-a). Populated when the placement audit is run
- * for Phase 2 authoring; left empty here so Phase 2 can grow it without
- * touching the surrounding plumbing.
+ * 175`) fixtures (#973 D11-a).
+ *
+ * The invariant lives in `src/__tests__/buildingHeroHqIds.test.ts`: it
+ * walks the two fixtures through `toEngineRoute(..., 'extra-high')`,
+ * enriched with each fixture's recorded Overpass elements, and asserts
+ * that this list equals the `d-*` ids whose instances actually fall
+ * inside the 40 m near-cone. The capture prints the computed list on
+ * failure so the author can re-bake it in one change.
+ *
+ * Empty today because the recorded OSM fixtures 61 / 175 carry
+ * waterway + path elements only; when they grow building geometry (a
+ * laptop-side Overpass fetch that records a building-rich fixture next
+ * to `osm/61.json`), this list grows with them and the HQ GLBs follow
+ * via `build_scenery.py --lod hq`.
  */
 export const BUILDING_HERO_HQ_IDS: readonly string[] = [];
 
