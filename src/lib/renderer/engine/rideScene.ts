@@ -964,9 +964,12 @@ export const createRideScene = async (
   /**
    * #970 — slot 0 (`ghostPlacement`) + up to this many extras, one per
    * committed slot beyond 0. Scratch kept across frames so the draw loop
-   * allocates nothing. Mirrors `MAX_GHOST_SLOTS - 1` in `ghostSlotsStore`.
+   * allocates nothing. Production tier caps (`extraGhostCount`) draw at most
+   * 2 extras; the ceiling here is 4 so #986's `__TEST_GHOST_CAP` can push to
+   * N = 5 total (slot 0 + 4 extras) in e2e, and mirrors the
+   * `extraGhostMeters` scratch in `telemetry.ts`.
    */
-  const MAX_EXTRA_GHOSTS = 2;
+  const MAX_EXTRA_GHOSTS = 4;
   const SCULL_INSTANCES =
     2 + MAX_EXTRA_GHOSTS + (tierCaps.fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0);
   /** #713 D2a — the other crew's scull, drawn only for fleet members. */
@@ -2355,11 +2358,29 @@ export const createRideScene = async (
     // around slot 0's port-side lane: slot 1 opposite (starboard), slot 2
     // further port. The HUD gap-to-ghost stays on slot 0 by design.
     const extraGhostSources = (rideFrame?.extraGhosts ?? []) as readonly GhostSource[];
-    const extraGhostCap = Math.min(tierCaps.extraGhostCount, MAX_EXTRA_GHOSTS);
+    // #986 D1 — a test-only `__TEST_GHOST_CAP` override lifts the tier cap so
+    // Playwright can commit up to `MAX_EXTRA_GHOSTS` extras; production reads
+    // only the tier value. The override never exceeds the scratch ceiling.
+    const testGhostCap = (globalThis as unknown as { window?: { __TEST_GHOST_CAP?: number } })
+      .window?.__TEST_GHOST_CAP;
+    const rawCap = typeof testGhostCap === 'number' && Number.isFinite(testGhostCap)
+      ? Math.max(tierCaps.extraGhostCount, Math.floor(testGhostCap))
+      : tierCaps.extraGhostCount;
+    const extraGhostCap = Math.min(rawCap, MAX_EXTRA_GHOSTS);
     let extraGhostsActive = 0;
+    // #986 — reset every slot's active flag; the loop below re-asserts the
+    // ones it drew. Keeps value in place for a one-frame debug read.
+    for (let i = 0; i < telemetry.extraGhostMeters.length; i += 1) {
+      const slot = telemetry.extraGhostMeters[i];
+      slot.active = false;
+    }
     for (let i = 0; i < extraGhostCap && i < extraGhostSources.length; i += 1) {
-      // Alternate starboard, further port: slot 1 → +7m, slot 2 → -14m.
-      const lane = i % 2 === 0 ? GHOST_LANE_OFFSET_M : -GHOST_LANE_OFFSET_M * 2;
+      // Alternate starboard, further port: slot 1 → +7m, slot 2 → -14m,
+      // slot 3 → +14m, slot 4 → -21m (fan widens with N, but the port/
+      // starboard alternation stays).
+      const laneSign = i % 2 === 0 ? 1 : -1;
+      const laneStep = Math.floor(i / 2) + 1;
+      const lane = laneSign * GHOST_LANE_OFFSET_M * laneStep;
       const info = placeGhost(
         extraGhostPlacements[i],
         routeCurve,
@@ -2369,7 +2390,17 @@ export const createRideScene = async (
         curveLength,
         lane,
       );
-      if (info) extraGhostsActive = i + 1;
+      if (info) {
+        extraGhostsActive = i + 1;
+        // #986 telemetry: publish this slot's cumulative metres so a spec can
+        // read a per-ghost slope. `ghostDistanceAt` is monotonic, so successive
+        // frames give a strictly non-decreasing trace.
+        const slot = telemetry.extraGhostMeters[i];
+        if (slot) {
+          slot.value = info.metres;
+          slot.active = true;
+        }
+      }
     }
 
     // #720 VP-02 — integrate the stroke phase from (cadence, dt) rather

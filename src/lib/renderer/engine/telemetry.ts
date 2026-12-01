@@ -499,6 +499,13 @@ export interface TelemetryHandles {
   boat: Rower3DBoat;
   crew: Rower3DCrew;
   ghostMeters: Rower3DGhostMetersHandle;
+  /**
+   * #986 — one cumulative-metres handle per extra ghost slot (slot 1..N).
+   * A fixed-length array sized to the engine's extra-ghost scratch so a spec
+   * can read a per-slot slope without reaching into the renderer. Slots not
+   * rendered this frame carry `active: false`.
+   */
+  extraGhostMeters: Rower3DGhostMetersHandle[];
   fleet: Rower3DFleet;
   speed: Rower3DSpeedHandle;
   banner: Rower3DBanner;
@@ -617,6 +624,11 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     },
     crew: { cadenceSpm: 0, strokePhase: 0, amplitude: 0, rowers: 1 },
     ghostMeters: { value: 0, active: false },
+    // #986 — four scratch handles so a test harness can read slot 1..4
+     // without caring whether the engine rendered them this frame. The
+     // engine's `MAX_EXTRA_GHOSTS` is the authority on the real count; this
+     // array just matches it so we can write without allocating.
+    extraGhostMeters: Array.from({ length: 4 }, () => ({ value: 0, active: false })),
     fleet: { model: 'none', members: [] },
     speed: { value: 0 },
     banner: { visible: false, message: '', variant: '' },
@@ -657,6 +669,9 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     w['__ROWER3D_BOAT'] = handles.boat;
     w['__ROWER3D_CREW'] = handles.crew;
     w['__ROWER3D_GHOST_METERS'] = handles.ghostMeters;
+    // #986 — per-slot cumulative metres for ghost slot 1..N, so a spec can
+    // read a per-ghost slope without probing the renderer directly.
+    w['__ROWER3D_EXTRA_GHOST_METERS'] = handles.extraGhostMeters;
     w['__ROWER3D_FLEET'] = handles.fleet;
     // Speed is published as a scalar so the legacy world-scale spec can
     // read it with a simple compare; the engine re-assigns the global each
@@ -722,6 +737,7 @@ export const releaseTelemetry = (handles?: TelemetryHandles): void => {
     '__ROWER3D_BOAT',
     '__ROWER3D_CREW',
     '__ROWER3D_GHOST_METERS',
+    '__ROWER3D_EXTRA_GHOST_METERS',
     '__ROWER3D_FLEET',
     '__ROWER3D_SPEED_MPS',
     '__ROWER3D_BANNER',

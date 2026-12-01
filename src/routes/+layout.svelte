@@ -96,10 +96,29 @@
   // programmatic setter so the ghost tests can configure the pace boat
   // without re-walking the dialog.
   if (typeof window !== 'undefined' && window.__PLAYWRIGHT_TESTING) {
+    type GhostChoiceSeam =
+      | { kind: 'none' }
+      | { kind: 'best' }
+      | { kind: 'pace'; paceSPer500: number; displayName?: string };
     (window as unknown as Record<string, unknown>).__TEST_SET_GHOST_CHOICE = (
-      choice: { kind: 'none' } | { kind: 'best' } | { kind: 'pace'; paceSPer500: number },
+      choice: GhostChoiceSeam,
     ): void => {
       session.ghostChoice = choice;
+    };
+    // #986 — commit a full ghost-slot list (slot 0 drives the HUD + engine
+    // ghost; slot 1..N drive the extra sculls via `extraGhostSources`).
+    // Bypasses `clampSlotCount`, which caps at 3 to match the UI; the engine
+    // then needs `__TEST_GHOST_CAP = N - 1` to render past the tier cap.
+    (window as unknown as Record<string, unknown>).__TEST_SET_GHOST_SLOTS = (
+      slots: readonly GhostChoiceSeam[],
+      opts?: { cap?: number },
+    ): void => {
+      const first = slots[0] ?? { kind: 'none' as const };
+      session.ghostChoice = first;
+      ride.setGhostSlots(slots);
+      if (typeof opts?.cap === 'number' && Number.isFinite(opts.cap)) {
+        (window as unknown as { __TEST_GHOST_CAP?: number }).__TEST_GHOST_CAP = Math.max(0, Math.floor(opts.cap));
+      }
     };
   }
   // Sound subscribers (#884). The switch wires to `audioService.enable()`, but

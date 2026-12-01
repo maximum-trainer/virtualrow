@@ -38,6 +38,14 @@ export interface MarketingShot {
    * matched inside the ride view; missing selectors are a no-op.
    */
   readonly hiddenOverlays: readonly string[];
+  /**
+   * #986 — pace ghosts to commit before the shutter via
+   * `__TEST_SET_GHOST_SLOTS`. Each entry is a target split in seconds per
+   * 500 m. `[]` leaves the lone player boat on the water (the pre-#986
+   * behaviour). Values past the tier cap are drawn under the test-only
+   * `__TEST_GHOST_CAP` so hero shots can show the race the dialog commits.
+   */
+  readonly ghostPaces?: readonly number[];
 }
 
 /**
@@ -83,6 +91,10 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     viewport: { width: 1600, height: 900 },
     settleMs: 8_000,
     hiddenOverlays: HERO_HIDDEN_OVERLAYS,
+    // #986 — show the race the dialog actually commits: two pace ghosts
+    // alongside the player, one a touch faster and one a touch slower so
+    // both are visible fanned out from the player's lane.
+    ghostPaces: [115, 130],
   },
   {
     file: 'screenshot-rower-3d-dawn.png',
@@ -93,6 +105,7 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     viewport: { width: 1600, height: 900 },
     settleMs: 8_000,
     hiddenOverlays: HERO_HIDDEN_OVERLAYS,
+    ghostPaces: [115, 130],
   },
   {
     file: 'screenshot-rower-3d-midday.png',
@@ -103,6 +116,7 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     viewport: { width: 1600, height: 900 },
     settleMs: 8_000,
     hiddenOverlays: HERO_HIDDEN_OVERLAYS,
+    ghostPaces: [115, 130],
   },
   {
     file: 'screenshot-activity.png',
@@ -113,6 +127,7 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     viewport: { width: 1440, height: 900 },
     settleMs: 8_000,
     hiddenOverlays: ACTIVITY_HIDDEN_OVERLAYS,
+    ghostPaces: [120],
   },
   {
     file: 'screenshot-route-selection.png',
