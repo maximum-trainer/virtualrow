@@ -82,6 +82,42 @@ describe('FIT developer fields (issue #999 FR3 / AC6)', () => {
     expect(msgs.fieldDescriptionMesgs ?? []).toHaveLength(0);
   });
 
+  it('writes drag_factor on the session when the PM5 end-of-workout summary delivered it', () => {
+    // #999 FR3 follow-up: PM5 end-of-workout drag factor rides along on the
+    // FIT session message as a dimensionless uint8 developer field.
+    const base = buildRealisticSession();
+    const bytes = encodeSession({ ...base, dragFactor: 134 });
+    const msgs = decodeBytes(bytes);
+    const descriptions = (msgs.fieldDescriptionMesgs ?? []) as Array<{
+      fieldName?: string | string[];
+      key?: number;
+    }>;
+    const dragDescription = descriptions.find((d) => {
+      const n = Array.isArray(d.fieldName) ? d.fieldName[0] : d.fieldName;
+      return n === 'drag_factor';
+    });
+    expect(dragDescription).toBeDefined();
+    const session = (msgs.sessionMesgs ?? [])[0] as {
+      developerFields?: Record<string, unknown>;
+    } | undefined;
+    expect(session).toBeDefined();
+    // The SDK keys developerFields by the field_description's internal `key`,
+    // which it assigns sequentially as descriptions are read.
+    const devFields = (session?.developerFields ?? {}) as Record<string, unknown>;
+    expect(devFields[String(dragDescription!.key)]).toBe(134);
+  });
+
+  it('omits drag_factor when the session has no end-of-workout value (FTMS row)', () => {
+    const base = buildRealisticSession();
+    const bytes = encodeSession(base);
+    const msgs = decodeBytes(bytes);
+    const descriptions = msgs.fieldDescriptionMesgs ?? [];
+    const names = descriptions.map((d: { fieldName?: string | string[] }) =>
+      Array.isArray(d.fieldName) ? d.fieldName[0] : d.fieldName,
+    );
+    expect(names).not.toContain('drag_factor');
+  });
+
   it('writes total_strokes on lap and session when the sampler carried a count', () => {
     const base = buildRealisticSession();
     const samples = base.samples.map((s, i) => ({ ...s, strokeCount: i + 1 }));

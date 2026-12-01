@@ -368,6 +368,24 @@ const RECORD_DEV_DESCRIPTIONS: DevFieldDescription[] = [
   { fieldNum: RECORD_DEV_FIELD.workPerStroke, baseType: BASE.uint16, name: 'work_per_stroke', units: 'J' },
 ];
 
+/**
+ * Developer fields on the session message (#999 FR3 follow-up). Drag factor
+ * is one dimensionless uint8 per row, delivered by the PM5 end-of-workout
+ * summary. It shares `developer_data_index` 0 with the record-level dev
+ * fields, so its number must not collide with any in `RECORD_DEV_FIELD`.
+ */
+const SESSION_DEV_FIELD = {
+  dragFactor: 6,
+} as const;
+
+const SESSION_DEV_FIELDS: DevFieldSpec[] = [
+  { num: SESSION_DEV_FIELD.dragFactor, devDataIndex: 0, type: BASE.uint8 },
+];
+
+const SESSION_DEV_DESCRIPTIONS: DevFieldDescription[] = [
+  { fieldNum: SESSION_DEV_FIELD.dragFactor, baseType: BASE.uint8, name: 'drag_factor', units: '' },
+];
+
 /** Encode a text string as a null-terminated fixed-length byte array. */
 function encodeFitString(text: string, size: number): number[] {
   const bytes = new Array<number>(size).fill(0);
@@ -502,9 +520,15 @@ function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
   return { globalNum: MESG.lap, ...withoutEmptyFields(fields, rows) };
 }
 
-function buildSessionMessage(session: WorkoutSession, start: Date, end: Date, lapCount: number): MessageSet {
+function buildSessionMessage(
+  session: WorkoutSession,
+  start: Date,
+  end: Date,
+  lapCount: number,
+): { set: MessageSet; devRows: Row[] } {
   const totalStrokes = strokesBetween(session.samples, -1, session.duration);
-  return {
+  const hasDragFactor = session.dragFactor !== undefined;
+  const set: MessageSet = {
     globalNum: MESG.session,
     fields: [
       { num: 254, type: BASE.uint16 },              // messageIndex
@@ -548,7 +572,10 @@ function buildSessionMessage(session: WorkoutSession, start: Date, end: Date, la
       0,
       lapCount,
     ]],
+    devFields: hasDragFactor ? SESSION_DEV_FIELDS : undefined,
   };
+  const devRows: Row[] = hasDragFactor ? [[session.dragFactor]] : [];
+  return { set, devRows };
 }
 
 /**
@@ -595,16 +622,26 @@ export function encodeSession(session: WorkoutSession): Uint8Array {
     rows: [[toFitTimestamp(start), EVENT_TIMER, EVENT_TYPE_START]],
   });
 
-  if (session.samples.length > 0) {
-    const { set, devRows } = buildRecords(session.samples, start);
-    const hasDev = (set.devFields?.length ?? 0) > 0;
-    if (hasDev) {
-      writeDeveloperDataId(body);
-      // Emit only descriptions whose fields survived `withoutEmptyDevFields`.
-      const keptNums = new Set((set.devFields ?? []).map((d) => d.num));
-      writeFieldDescriptions(body, RECORD_DEV_DESCRIPTIONS.filter((d) => keptNums.has(d.fieldNum)));
-    }
-    writeMessageSet(body, set, devRows);
+  // Build records and the session message up front so their developer-field
+  // descriptions can be declared before either is written. FIT readers reject
+  // a data message that references a developer field they have not yet seen
+  // a field_description for, so all descriptions — record-level and
+  // session-level — go in one block right after the file's first timer event.
+  const records = session.samples.length > 0 ? buildRecords(session.samples, start) : null;
+  const sessionBuilt = buildSessionMessage(session, start, end, laps.length);
+  const recordDevNums = new Set((records?.set.devFields ?? []).map((d) => d.num));
+  const sessionDevNums = new Set((sessionBuilt.set.devFields ?? []).map((d) => d.num));
+  const descriptions = [
+    ...RECORD_DEV_DESCRIPTIONS.filter((d) => recordDevNums.has(d.fieldNum)),
+    ...SESSION_DEV_DESCRIPTIONS.filter((d) => sessionDevNums.has(d.fieldNum)),
+  ];
+  if (descriptions.length > 0) {
+    writeDeveloperDataId(body);
+    writeFieldDescriptions(body, descriptions);
+  }
+
+  if (records) {
+    writeMessageSet(body, records.set, records.devRows);
   }
 
   writeMessageSet(body, {
@@ -614,7 +651,7 @@ export function encodeSession(session: WorkoutSession): Uint8Array {
   });
 
   writeMessageSet(body, buildLapMessages(laps, start));
-  writeMessageSet(body, buildSessionMessage(session, start, end, laps.length));
+  writeMessageSet(body, sessionBuilt.set, sessionBuilt.devRows);
 
   writeMessageSet(body, {
     globalNum: MESG.activity,

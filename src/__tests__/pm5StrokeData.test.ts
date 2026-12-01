@@ -72,6 +72,57 @@ describe('PM5 stroke-data (0x0035)', () => {
   });
 });
 
+describe('PM5 end-of-workout-summary (0x0039)', () => {
+  it('decodes the drag factor average at byte 15', () => {
+    // 20 bytes, matching the Concept2 BT Interface rev 1.33 layout.
+    //   bytes 0-1  log entry date      = arbitrary
+    //   bytes 2-3  log entry time      = arbitrary
+    //   bytes 4-6  elapsed time 123.45 s → 12345  = 0x39 0x30 0x00
+    //   bytes 7-9  distance 2000.0 m   → 20000    = 0x20 0x4E 0x00
+    //   byte 10    avg stroke rate     = 28
+    //   byte 11    ending HR           = 150
+    //   byte 12    avg HR              = 145
+    //   byte 13    min HR              = 110
+    //   byte 14    max HR              = 170
+    //   byte 15    drag factor average = 134    ← the field we need
+    //   byte 16    recovery HR         = 120
+    //   byte 17    workout type        = 0
+    //   bytes 18-19 average pace       = 125
+    const bytes = [
+      0x01, 0x00,
+      0x02, 0x00,
+      0x39, 0x30, 0x00,
+      0x20, 0x4e, 0x00,
+      28,
+      150,
+      145,
+      110,
+      170,
+      134,
+      120,
+      0,
+      0x7d, 0x00,
+    ];
+    const pm5 = makePm5();
+    const data = pm5._extractEndOfWorkoutSummary(makeEvent(bytes));
+    expect(data.elapsedTime).toBeCloseTo(123.45, 5);
+    expect(data.distance).toBeCloseTo(2000.0, 5);
+    expect(data['avgStrokeRate']).toBe(28);
+    expect(data['averageHeartRate']).toBe(145);
+    expect(data.dragFactor).toBe(134);
+    expect(data['recoveryHeartRate']).toBe(120);
+  });
+
+  it('decodes a zero payload without underflow', () => {
+    const bytes = new Array(20).fill(0);
+    const pm5 = makePm5();
+    const data = pm5._extractEndOfWorkoutSummary(makeEvent(bytes));
+    expect(data.dragFactor).toBe(0);
+    expect(data.elapsedTime).toBe(0);
+    expect(data.distance).toBe(0);
+  });
+});
+
 describe('PM5 additional-status2 (0x0033)', () => {
   it('decodes average power, total calories, interval count and split averages', () => {
     // elapsed = 60.00 s → 6000 = 0x70 0x17 0x00

@@ -85,6 +85,11 @@ export class Concept2BluetoothService {
       // 0x0033 — unlocks a real `avg_power` for FIT rather than our rolling
       // computation, and matches intervals.icu's rendering (issue #999 FR1).
       await this.pm5Wrapper.addEventListener('additional-status2', (e) => this.handlePM5Message({ type: 'additional-status2', data: e.data }));
+      // End-of-workout summary — characteristic 0x0039. Fires once per row
+      // and carries the drag factor average, which rides along on the FIT
+      // developer field `drag_factor` on the session message so intervals.icu
+      // shows it on the row summary (issue #999 FR3 follow-up).
+      await this.pm5Wrapper.addEventListener('end-of-workout-summary', (e) => this.handlePM5Message({ type: 'end-of-workout-summary', data: e.data }));
 
       // Listen for disconnect events from the device
       await this.pm5Wrapper.addEventListener('disconnect', () => {
@@ -175,6 +180,10 @@ export class Concept2BluetoothService {
       if (data.workPerStroke != null) parsed.workPerStroke = Number(data.workPerStroke);
       if (data.strokeCount != null) parsed.strokeCount = Number(data.strokeCount);
       if (data.totalCalories != null) parsed.calories = Number(data.totalCalories);
+      // End-of-workout drag factor (0x0039). Only arrives when the PM5
+      // finalises a row, so the field is undefined for the whole stream
+      // except for one frame at the end. See pm5-base.js (#999 FR3).
+      if (data.dragFactor != null) parsed.dragFactor = Number(data.dragFactor);
       Object.assign(this.pm5Data, parsed);
       this.emit('data', this.pm5Data);
     } catch (e) {

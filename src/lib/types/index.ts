@@ -191,6 +191,14 @@ export interface WorkoutSession {
   isGuest?: boolean; // True for anonymous/guest sessions — excluded from history
   /** intervals.icu activity id, set once the row has been uploaded (issue #221, AC6.2). */
   uploadedActivityId?: string;
+  /**
+   * Drag factor average captured from the PM5 end-of-workout summary
+   * (0x0039). Written to FIT as a developer field on the session message
+   * so intervals.icu shows it on the row summary (#999 FR3 follow-up).
+   * Absent on FTMS sessions and on PM5 sessions that disconnected before
+   * the summary frame arrived.
+   */
+  dragFactor?: number;
 }
 
 // Individual split data (500m segments typical for rowing)
@@ -232,6 +240,12 @@ export interface PM5Data {
   workPerStroke?: number;
   /** Cumulative stroke count reported by the PM5. */
   strokeCount?: number;
+  /**
+   * Drag factor average from the PM5 end-of-workout summary (0x0039), a
+   * dimensionless integer typically 90–220 on a Concept2. Set once, when
+   * the row ends; absent on FTMS rowers (#999 FR3 follow-up).
+   */
+  dragFactor?: number;
 }
 
 // Single heart rate sample captured from BLE Heart Rate Measurement characteristic

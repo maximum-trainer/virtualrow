@@ -37,6 +37,8 @@ export interface PM5MessageData {
   workPerStroke?: number;
   /** Cumulative stroke count, from stroke-data or additional-stroke-data. #999 FR1. */
   strokeCount?: number;
+  /** Drag factor average, from end-of-workout-summary (0x0039). Dimensionless uint8. #999 FR3 follow-up. */
+  dragFactor?: number;
   /** Interval count, from additional-status2 (0x0033). #999 FR1. */
   intervalCount?: number;
   /** Cumulative calories, from additional-status2. #999 FR1. */
@@ -103,6 +105,7 @@ export default class PM5 {
       | 'additional-status2'
       | 'stroke-data'
       | 'additional-stroke-data'
+      | 'end-of-workout-summary'
       | 'disconnect'
       | string,
     callback: (event: PM5Event) => void,
@@ -125,4 +128,5 @@ export default class PM5 {
   // and read the parsed values from the event payload instead.
   _extractStrokeData(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
   _extractAdditionalStatus2(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
+  _extractEndOfWorkoutSummary(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
 }
