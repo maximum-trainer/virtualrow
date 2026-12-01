@@ -21,6 +21,32 @@ export interface PM5MessageData {
   averagePower?: number;
   /** Instantaneous power in watts, from additional stroke data (#306). */
   strokePower?: number;
+  /** Drive length (metres), from stroke-data (0x0035). #999 FR1. */
+  driveLength?: number;
+  /** Drive time (seconds), from stroke-data. #999 FR1. */
+  driveTime?: number;
+  /** Stroke recovery time (seconds), from stroke-data. #999 FR1. */
+  strokeRecoveryTime?: number;
+  /** Stroke distance (metres), from stroke-data. #999 FR1. */
+  strokeDistance?: number;
+  /** Peak drive force (Newtons; wire is 0.1 lbf, converted). #999 FR1. */
+  peakDriveForce?: number;
+  /** Average drive force per stroke (Newtons). #999 FR1. */
+  averageDriveForce?: number;
+  /** Work per stroke (Joules), from stroke-data. #999 FR1. */
+  workPerStroke?: number;
+  /** Cumulative stroke count, from stroke-data or additional-stroke-data. #999 FR1. */
+  strokeCount?: number;
+  /** Interval count, from additional-status2 (0x0033). #999 FR1. */
+  intervalCount?: number;
+  /** Cumulative calories, from additional-status2. #999 FR1. */
+  totalCalories?: number;
+  /** Split/interval average pace (seconds per 500 m), from additional-status2. #999 FR1. */
+  splitIntervalAvgPace?: number;
+  /** Split/interval average power (watts), from additional-status2. #999 FR1. */
+  splitIntervalAvgPower?: number;
+  /** Split/interval average calories (cal), from additional-status2. #999 FR1. */
+  splitIntervalAvgCalories?: number;
   /** Any other PM5 field passed through verbatim by the wrapper. */
   [key: string]: unknown;
 }
@@ -93,4 +119,10 @@ export default class PM5 {
   _getCharacteristic?(
     characteristic: CharacteristicId,
   ): Promise<BluetoothRemoteGATTCharacteristic>;
+
+  // Exposed for the parser unit tests (#999 FR1). Not part of the production
+  // surface the app calls — subscribe to `stroke-data` / `additional-status2`
+  // and read the parsed values from the event payload instead.
+  _extractStrokeData(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
+  _extractAdditionalStatus2(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
 }
