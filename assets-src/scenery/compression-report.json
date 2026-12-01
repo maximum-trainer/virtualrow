@@ -4912,6 +4912,397 @@
       ],
       "simplified": true,
       "boundsDrift": 0.00038
+    },
+    "e01-london-plane.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e01-london-plane.lod0_hq.glb",
+      "bytesBefore": 1285784,
+      "bytesAfter": 301420,
+      "trianglesBefore": 50302,
+      "trianglesAfter": 50302,
+      "bounds": [
+        -6500,
+        0,
+        -6497.310546875,
+        6499.9736328125,
+        20500,
+        6497.310546875
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e02-weeping-willow.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
+      "bytesBefore": 732004,
+      "bytesAfter": 205812,
+      "trianglesBefore": 29064,
+      "trianglesAfter": 29064,
+      "bounds": [
+        -6800,
+        0,
+        -6799.498046875,
+        6799.98291015625,
+        11300,
+        6799.498046875
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e03-lombardy-poplar.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e03-lombardy-poplar.lod0_hq.glb",
+      "bytesBefore": 2133264,
+      "bytesAfter": 416320,
+      "trianglesBefore": 86890,
+      "trianglesAfter": 86890,
+      "bounds": [
+        -2400,
+        0,
+        -2399.53076171875,
+        2399.77587890625,
+        25500,
+        2399.53076171875
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e04-english-oak.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e04-english-oak.lod0_hq.glb",
+      "bytesBefore": 970996,
+      "bytesAfter": 252284,
+      "trianglesBefore": 38950,
+      "trianglesAfter": 38950,
+      "bounds": [
+        -7400,
+        0,
+        -6497.310546875,
+        7699.92626953125,
+        17500,
+        6698.26220703125
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e05-red-maple.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e05-red-maple.lod0_hq.glb",
+      "bytesBefore": 706972,
+      "bytesAfter": 209992,
+      "trianglesBefore": 27462,
+      "trianglesAfter": 27462,
+      "bounds": [
+        -4200,
+        0,
+        -4198.26220703125,
+        4199.96923828125,
+        17000,
+        4198.26220703125
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e06-white-birch.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e06-white-birch.lod0_hq.glb",
+      "bytesBefore": 6214144,
+      "bytesAfter": 1144956,
+      "trianglesBefore": 228724,
+      "trianglesAfter": 228724,
+      "bounds": [
+        -2900,
+        0,
+        -2599.08984375,
+        2799.9951171875,
+        16000,
+        2499.08984375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e07-eastern-white-pine.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e07-eastern-white-pine.lod0_hq.glb",
+      "bytesBefore": 758036,
+      "bytesAfter": 220592,
+      "trianglesBefore": 29475,
+      "trianglesAfter": 29475,
+      "bounds": [
+        -5200,
+        0,
+        -5200,
+        5200,
+        28100,
+        5200
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e08-scots-pine.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e08-scots-pine.lod0_hq.glb",
+      "bytesBefore": 1189128,
+      "bytesAfter": 302700,
+      "trianglesBefore": 45548,
+      "trianglesAfter": 45548,
+      "bounds": [
+        -5000,
+        0,
+        -4997.93115234375,
+        4999.9462890625,
+        19100,
+        4997.93115234375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e09-alder-scrub.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e09-alder-scrub.lod0_hq.glb",
+      "bytesBefore": 3828292,
+      "bytesAfter": 854476,
+      "trianglesBefore": 139838,
+      "trianglesAfter": 139838,
+      "bounds": [
+        -2600,
+        0,
+        -2598.92431640625,
+        2999.943603515625,
+        6600,
+        2598.92431640625
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e10-italian-cypress.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e10-italian-cypress.lod0_hq.glb",
+      "bytesBefore": 354348,
+      "bytesAfter": 155844,
+      "trianglesBefore": 12596,
+      "trianglesAfter": 12596,
+      "bounds": [
+        -1300,
+        0,
+        -1300,
+        1300,
+        15000,
+        1300
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e12-pollarded-willow.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e12-pollarded-willow.lod0_hq.glb",
+      "bytesBefore": 192904,
+      "bytesAfter": 132176,
+      "trianglesBefore": 6464,
+      "trianglesAfter": 6464,
+      "bounds": [
+        -600,
+        0,
+        -600,
+        600,
+        3737.203369140625,
+        600
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e15-palm.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e15-palm.lod0_hq.glb",
+      "bytesBefore": 759068,
+      "bytesAfter": 235440,
+      "trianglesBefore": 26816,
+      "trianglesAfter": 26816,
+      "bounds": [
+        -4227.5830078125,
+        0,
+        -4417.61572265625,
+        4473.421875,
+        11110.3681640625,
+        4417.61572265625
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e16-european-beech.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e16-european-beech.lod0_hq.glb",
+      "bytesBefore": 1277776,
+      "bytesAfter": 312156,
+      "trianglesBefore": 50052,
+      "trianglesAfter": 50052,
+      "bounds": [
+        -6500,
+        0,
+        -6197.4345703125,
+        6599.904296875,
+        20500,
+        6197.4345703125
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e17-horse-chestnut.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e17-horse-chestnut.lod0_hq.glb",
+      "bytesBefore": 936968,
+      "bytesAfter": 253884,
+      "trianglesBefore": 36260,
+      "trianglesAfter": 36260,
+      "bounds": [
+        -6800,
+        0,
+        -6797.1865234375,
+        7199.99365234375,
+        18300,
+        6797.1865234375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e18-lime-linden.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e18-lime-linden.lod0_hq.glb",
+      "bytesBefore": 1320544,
+      "bytesAfter": 321780,
+      "trianglesBefore": 51582,
+      "trianglesAfter": 51582,
+      "bounds": [
+        -5900,
+        0,
+        -5797.60009765625,
+        5999.91552734375,
+        20700,
+        5797.60009765625
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e19-silver-birch.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e19-silver-birch.lod0_hq.glb",
+      "bytesBefore": 3811616,
+      "bytesAfter": 780076,
+      "trianglesBefore": 140620,
+      "trianglesAfter": 140620,
+      "bounds": [
+        -3400,
+        0,
+        -3098.92431640625,
+        2599.969482421875,
+        17400,
+        2598.92431640625
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e20-field-maple.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e20-field-maple.lod0_hq.glb",
+      "bytesBefore": 784060,
+      "bytesAfter": 231180,
+      "trianglesBefore": 29498,
+      "trianglesAfter": 29498,
+      "bounds": [
+        -3800,
+        0,
+        -3798.427734375,
+        3799.960693359375,
+        13900,
+        3798.427734375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e22-weeping-willow-bare-winter.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
+      "bytesBefore": 731988,
+      "bytesAfter": 205800,
+      "trianglesBefore": 29064,
+      "trianglesAfter": 29064,
+      "bounds": [
+        -6800,
+        0,
+        -6799.498046875,
+        6799.98291015625,
+        11300,
+        6799.498046875
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e24-american-sycamore-autumn.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e24-american-sycamore-autumn.lod0_hq.glb",
+      "bytesBefore": 1225448,
+      "bytesAfter": 299060,
+      "trianglesBefore": 48040,
+      "trianglesAfter": 48040,
+      "bounds": [
+        -8000,
+        0,
+        -7197.02099609375,
+        8099.99609375,
+        21700,
+        7197.02099609375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e24-american-sycamore.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e24-american-sycamore.lod0_hq.glb",
+      "bytesBefore": 1225448,
+      "bytesAfter": 299060,
+      "trianglesBefore": 48040,
+      "trianglesAfter": 48040,
+      "bounds": [
+        -8000,
+        0,
+        -7197.02099609375,
+        8099.99609375,
+        21700,
+        7197.02099609375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e27-live-oak.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e27-live-oak.lod0_hq.glb",
+      "bytesBefore": 1020196,
+      "bytesAfter": 256408,
+      "trianglesBefore": 41084,
+      "trianglesAfter": 41084,
+      "bounds": [
+        -8400,
+        0,
+        -7797.98095703125,
+        8600,
+        12100,
+        7797.98095703125
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e28-mediterranean-stone-pine.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e28-mediterranean-stone-pine.lod0_hq.glb",
+      "bytesBefore": 1092404,
+      "bytesAfter": 287868,
+      "trianglesBefore": 41770,
+      "trianglesAfter": 41770,
+      "bounds": [
+        -6200,
+        0,
+        -6199.5419921875,
+        6199.99072265625,
+        16200,
+        6199.5419921875
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "e29-olive.lod0_hq": {
+      "path": "public/assets/scenery/tier-e/e29-olive.lod0_hq.glb",
+      "bytesBefore": 1834280,
+      "bytesAfter": 446352,
+      "trianglesBefore": 68350,
+      "trianglesAfter": 68350,
+      "bounds": [
+        -2800,
+        0,
+        -2798.841552734375,
+        2999.99072265625,
+        7000,
+        2798.841552734375
+      ],
+      "simplified": false,
+      "boundsDrift": 0
     }
   }
 }
