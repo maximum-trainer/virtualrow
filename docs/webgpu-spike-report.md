@@ -4,6 +4,12 @@ Status: **closed** (all four phases merged; spike ships default-off).
 
 ## What this spike is
 
+> **Historical.** This is the pre-cutover spike report from when the live
+> scene still ran on React + Three.js. The WebGPU engine has since been
+> adopted as the default (#542, 2026-10-31), so three.js, R3F and the
+> cull-to-R3F bridge below no longer exist in the repository. Kept for the
+> original rationale and benchmark numbers.
+
 A learning spike alongside three.js: a tiny WebGPU surface living next to
 R3F that writes directly to `navigator.gpu`, dispatches WGSL from a
 React-owned lifecycle, and does one real job — foliage frustum/distance cull

@@ -6,7 +6,7 @@ This document defines the codebase architecture and the implementation disciplin
 
 A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu (via its public GitHub mirror) or from user-imported GPX/KML/GeoJSON files.
 
-Stack: React 19, TypeScript (strict), Vite, Three.js via React Three Fiber, Vitest, Playwright.
+Stack: Svelte 5 + SvelteKit 2 (adapter-static), TypeScript (strict, ratcheted — see `tsconfig.strict.json`), Vite 7, a hand-written WebGPU engine (WGSL compute + render, no third-party 3D framework) under `src/lib/renderer/`, Effect-TS 3 at the adapter boundary, MapLibre GL, Chart.js, Cloudflare Workers + D1 for persistence (`workers/api/`, see [docs/d1.md](docs/d1.md)), intervals.icu OAuth 2.0 PKCE via a CORS proxy Worker, Vitest 3 (jsdom, + `fast-check` property tests), Playwright. The pre-#542 React + Three.js / React Three Fiber scene was retired on 2026-10-31 (§3D scene composition below) — the engine is now the live renderer.
 
 ## Architecture
 
@@ -30,9 +30,9 @@ Dependencies flow inward: components depend on hooks and ports, hooks depend on 
 
 ### Ports and services
 
-The app uses hexagonal-style ports (`src/ports/index.ts`). Each port is a `Pick<ConcreteService, ...>` — a structural type listing only the methods the app actually calls. Components and hooks depend on port types, never on concrete service classes.
+The app uses hexagonal-style ports (`src/lib/ports/index.ts`). Each port is a `Pick<ConcreteService, ...>` — a structural type listing only the methods the app actually calls. Svelte components and the engine depend on port types, never on concrete service classes.
 
-A `Services` aggregate interface gathers all nine ports. The `ServicesProvider` context injects real service instances at the composition root; tests supply plain object stubs that satisfy the same structural types without casts.
+A `Services` aggregate interface gathers all ports. Real service instances are injected at the composition root; tests supply plain object stubs that satisfy the same structural types without casts.
 
 **Adapters** (under `src/lib/adapters/`; called services before #892 Phase 2):
 
@@ -56,12 +56,12 @@ BLE services communicate via EventEmitter-style `on`/`off`/`emit`. Non-BLE servi
 
 ```
 BLE characteristic notification
-  → service parser (PM5Data)
-    → useRowerServiceEvents hook (on/off subscription via ref)
+  → adapter parser (PM5Data; src/lib/adapters/)
+    → EventEmitter on/off subscription set up in a Svelte $effect
       → workoutService.updateSessionWithPM5Data()  [sync]
-      → requestAnimationFrame → setPM5Data() / setCurrentSession()  [React state]
-        → Rower3D receives pm5Data as props
-          → distanceToProgress() → boat position on CatmullRom curve
+      → requestAnimationFrame → $state write (pm5Data, currentSession)
+        → engine reads route position from sceneryRoute.ts each frame
+          → distanceToProgress() → boat position along the route polyline
 ```
 
 ### 3D scene composition
@@ -101,10 +101,9 @@ Route coordinates → `createRouteCurve()` → Three.js CatmullRomCurve3. Enrich
 ### State management
 
 No external state library. State lives in:
-- **App.tsx `useState`**: view mode, routes, selected route, session, BLE connection status, PM5 data, HR samples, enrichments
-- **Mutable refs**: re-entrancy guards, RAF throttling, timer handles (non-rendering state that must not trigger re-renders)
-- **React contexts**: `AuthContext` (OAuth state), `ServicesContext` (port injection)
-- **Custom hooks**: `usePhysicsEngine` (boat physics via mutable ref, re-renders only on stroke phase change), `useRowerServiceEvents` (BLE subscription via ref)
+- **Svelte 5 runes** (`$state`, `$derived`, `$effect`) in `+page.svelte` / `+layout.svelte` and co-located `.svelte.ts` modules — the row page, route selection, session, BLE connection status, PM5 data, HR samples and enrichments.
+- **Context (`setContext` / `getContext`)** — auth state and the `Services` DI aggregate, set at the root layout and read by components.
+- **Plain modules with closed-over state** — the engine's per-frame caches, re-entrancy guards and timer handles live outside Svelte's reactivity so they do not trigger re-renders.
 
 ### External integrations
 
@@ -154,7 +153,7 @@ Write tests first, from the outside in. Start at the boundary the user or caller
 | A coverage threshold in `vitest.config.ts` edited downward or deleted | blocked |
 | A threshold lowered in the same change that removes a `coverage.exclude` entry | allowed — the denominator grew |
 
-"Names it" means a test file under `src/__tests__/` or `playwright/tests/` mentions the module's basename — `routeService.ts` is covered by any spec that references `routeService`. Exemptions are not a second list to maintain: the guard reads `test.coverage.exclude` from `vitest.config.ts`, so anything that counts toward the coverage gate needs a test, and anything excluded there (the R3F scene, vendored code, generated bindings, `src/data/`) does not.
+"Names it" means a test file under `src/__tests__/` or `playwright/tests/` mentions the module's basename — `routeService.ts` is covered by any spec that references `routeService`. Exemptions are not a second list to maintain: the guard reads `test.coverage.exclude` from `vitest.config.ts`, so anything that counts toward the coverage gate needs a test, and anything excluded there (per-frame WebGPU code that can only run on a real adapter, vendored code, generated bindings, `src/data/`) does not.
 
 See §6 for the full gate and its escape hatches.
 
@@ -163,7 +162,7 @@ See §6 for the full gate and its escape hatches.
 **Unit tests (Vitest):**
 - Live in `src/__tests__/`, mirroring the source structure by name.
 - Environment: jsdom. Globals enabled (no explicit `describe`/`it`/`expect` imports).
-- Use `@testing-library/react` + `@testing-library/user-event` for component tests.
+- Use `@testing-library/svelte` + `@testing-library/user-event` for component tests.
 - Fixtures in `src/__tests__/fixtures/`.
 - Coverage thresholds are enforced in `vitest.config.ts` and ratchet upward — never lower them.
 
@@ -174,19 +173,18 @@ See §6 for the full gate and its escape hatches.
 - PM5 frame helpers (`dispatchGeneralStatus`, `dispatchAdditionalStatus`) live at file scope in the spec and match the wire format parsed by `src/vendor/pm5-base.js` exactly. When writing BLE test frames, verify byte layout against the parser — the PM5 general status has elapsedTime (24-bit LE, ×0.01s) at offset 0 and distance (24-bit LE, ×0.1m) at offset 3.
 - Type-checked via `tsconfig.playwright.json`.
 
-**Scene tests (Vitest, #343):**
-- `src/__tests__/sceneTestRenderer.tsx` mounts the real `RowerScene` through
-  `@react-three/test-renderer` — no WebGL, no canvas, no downloads — and
-  `rowerScene.smoke.test.tsx` asserts on the scene graph it builds.
-- A spec that uses it must first set `window.__PLAYWRIGHT_TESTING` in a
-  `vi.hoisted` block and stub drei's `Cloud` and `useGLTF`. The reasons are in
-  the spec's header; all three are downloads or GL calls, none is scene logic.
-- This is what lets the coverage gate cover the scene at all. `boatComponents`
-  and `skyComponents` are measured now; `Rower3D.tsx` follows once #328, #329
-  and #331 move its per-frame decisions into pure modules.
-- React is pinned to `~19.2.0` because `@react-three/fiber` requires
-  `>=19 <19.3`. The lockfile happened to hold that line; the manifest now says
-  it, which is what let the test renderer install at all.
+**Engine tests (Vitest):**
+- The WebGPU engine itself is covered by three complementary tiers:
+  pure-TypeScript unit tests under `src/lib/renderer/__tests__/` for plan,
+  texture and pass-graph logic that does not touch `navigator.gpu`; WGSL
+  compile checks via `wgsl_reflect` (type-check only) and a Playwright
+  chromium harness that calls `createShaderModule` + `getCompilationInfo`
+  on SwiftShader (surfaces Dawn errors — no pixels) assembled with
+  `vite-node`; and real-GPU Playwright specs on the Linux T4 runner
+  (`next-branch-ci.yml`, see §8) for the pixel-level invariants.
+- Framework-free scene configuration under `src/components/rower3d/`
+  (`sceneryConfig`, `rowerAppearance`, `conditions`, …) is covered as
+  plain Vitest, since it imports no WebGPU and no Svelte.
 
 **Visual baselines (Playwright, #340):**
 - Live in `playwright/tests/visual/`, with their PNGs in `playwright/tests/visual/__snapshots__/`.
@@ -234,7 +232,7 @@ See §6 for the full gate and its escape hatches.
 
 - **Components depend on port types** via `useServices()`. Never import a concrete service class into a component.
 
-- **New React state belongs in hooks**, not in App.tsx, unless it coordinates multiple views. App.tsx is already large; extract new feature state into custom hooks.
+- **New view-level state belongs in a route's `+page.svelte` or a co-located `.svelte.ts` rune module.** Keep cross-view state in the `Services` DI aggregate or in context set at the root layout, not scattered through components.
 
 - **BLE frame layouts must match the parser.** When constructing test frames for PM5 or FTMS characteristics, verify the byte layout against the parser in `src/vendor/pm5-base.js` or `src/lib/adapters/ftmsBluetoothService.ts`. The mock-bluetooth and Playwright helpers both build wire-format frames — if they disagree with the parser, the tests pass for the wrong reasons.
 
@@ -272,7 +270,7 @@ Three gates run the same checks at widening scope. Each one is the previous one 
 |---|---|---|
 | `pre-commit` (`.githooks/pre-commit`) | TDD guard → ESLint on staged files → `tsc --noEmit` → `vitest related` for the staged files | seconds |
 | `pre-push` (`.githooks/pre-push`) | `npm run lint` → `npm run build` → `npm run coverage` (full suite + thresholds) | ~2 minutes |
-| CI (`.github/workflows/playwright-e2e-clean.yml`) | the preflight set, plus a shuffled-order run, then Playwright E2E on Linux, Windows and macOS | minutes |
+| CI (`.github/workflows/next-branch-ci.yml`, "CI (Svelte + WebGPU)") | preflight, scaffold smoke, Playwright E2E shards (Linux SwiftShader + Windows + macOS), plus the self-hosted GPU-runner engine smokes and the labelled visual-baseline job | minutes |
 
 **Installation is automatic.** `npm install` runs `prepare` → `scripts/install-hooks.mjs`, which sets `core.hooksPath` to `.githooks`. Wire an existing clone up by hand with `npm run hooks:install`. The hooks are version-controlled, so a change to the gate arrives with a `git pull` rather than a wiki page nobody reads.
 

@@ -1,7 +1,7 @@
 # VirtualRow — Row Anywhere on Real Water Routes
 
-[![Deploy Landing Page](https://github.com/maximum-trainer/virtualrow/actions/workflows/pages.yml/badge.svg)](https://github.com/maximum-trainer/virtualrow/actions/workflows/pages.yml)
-[![Playwright E2E Tests](https://github.com/maximum-trainer/virtualrow/actions/workflows/playwright-e2e-clean.yml/badge.svg)](https://github.com/maximum-trainer/virtualrow/actions/workflows/playwright-e2e-clean.yml)
+[![Deploy Pages](https://github.com/maximum-trainer/virtualrow/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/maximum-trainer/virtualrow/actions/workflows/deploy-pages.yml)
+[![CI (Svelte + WebGPU)](https://github.com/maximum-trainer/virtualrow/actions/workflows/next-branch-ci.yml/badge.svg)](https://github.com/maximum-trainer/virtualrow/actions/workflows/next-branch-ci.yml)
 
 **[🌐 Website](https://maximum-trainer.github.io/virtualrow/) · [📦 GitHub](https://github.com/maximum-trainer/virtualrow)**
 
@@ -21,14 +21,13 @@ To row real-world courses, search and import them directly from **rownative.icu*
 
 ### Immersive 3D Visualization
 
-- Real-time 3D rowing scene with boat, rower, and animated oars
-- Dynamic scenery: trees, vegetation, buildings along riverbanks
+- Real-time WebGPU rowing scene (hand-written engine, WGSL shaders — no third-party 3D framework)
+- Dynamic scenery: trees, vegetation, buildings along riverbanks, drawn from an authored GLB kit (`public/assets/scenery/`)
 - Perspective scaling based on distance from rower
-- View corridor management - objects become transparent to never obstruct the boat
-- Smooth camera following with limited rotation speed
-- Cinematic post-processing: ACES tone mapping, chromatic aberration, depth of field, bloom
+- View-corridor management — objects become transparent so they never obstruct the boat
+- Smooth camera following with multiple view modes (chase / side / bow / high)
+- Post-processing: ACES tone mapping, depth of field, bloom (tier-dependent)
 - Kelvin wake and blade foam particle effects
-- CubeCamera environment reflections on water surface
 
 ### Concept2 PM5 Bluetooth Integration
 
@@ -65,49 +64,56 @@ npm run dev          # → http://localhost:5173
 - Opera 43+
 - Firefox (experimental, requires flag)
 
+## Tech stack
+
+- **Svelte 5** + **SvelteKit 2** (adapter-static) — UI and app shell
+- **TypeScript** (strict, with a ratcheted stricter tier — see `tsconfig.strict.json`)
+- **Vite 7** — build tool and dev server
+- **Hand-written WebGPU engine** (WGSL compute + render) under `src/lib/renderer/` — no three.js, no React Three Fiber
+- **Effect-TS 3** at the adapter boundary (`src/lib/adapters/`)
+- **MapLibre GL** — 2D map
+- **Chart.js** — metrics charts
+- **Cloudflare Workers + D1** (`workers/api/`) — persistence and sync for signed-in athletes
+- **intervals.icu** — OAuth 2.0 PKCE sign-in, FIT activity upload (via a CORS proxy Worker in the companion `MaximumTrainer_Redux` repo)
+- **rownative.icu** — public course catalogue, fetched via its GitHub mirror
+- **Vitest 3** (jsdom) — unit + property-based tests (`fast-check`)
+- **Playwright** — E2E, with WebSocket simulators for PM5 / HR
+
+The pre-#542 React + Three.js / React Three Fiber scene was retired on 2026-10-31; see [agents.md](agents.md) for the current architecture.
+
 ## Project Structure
 
 ```
 src/
+ routes/                          # SvelteKit routes (+page.svelte, +layout.svelte …)
+ lib/
+    domain/                       # Pure, framework-free TS (totals, laws, property tests)
+    ports/                        # Port interfaces (Pick<ConcreteService, …>)
+    adapters/                     # Adapters: BLE, HTTP, storage, FIT, intervals.icu
+                                  #   Effect-based at the boundary (tagged errors)
+    renderer/                     # Hand-written WebGPU engine (framework-free, per-frame)
+    ui/                           # Svelte components (RowerAppearancePicker etc.)
+    scenery/                      # Scenery placement and kit resolution
+    entry/                        # Effect → UI bridges (runEffect.ts)
+    utils/                        # Pure utilities (parsers, coordinate math)
+    vendor/                       # Vendored third-party (pm5-base.js)
  components/
-    Rower3D.tsx                    # 3D rowing visualization (~2000 lines)
-    RouteMap.tsx                   # 2D route map (Leaflet)
-    RowingOverlay.tsx              # In-workout HUD with live metrics
-    BluetoothDevice.tsx            # PM5 connection UI
-    HeartRateMonitor.tsx           # HR monitor connection
-    PM5Simulator.tsx               # PM5 hardware simulator
-    MiniMetrics.tsx                # Compact metrics overlay
-    PerformanceChart.tsx           # Post-session performance graphs
-    HeartRateChart.tsx             # Live HR chart
-    Canvas3DErrorBoundary.tsx      # WebGL error fallback
-    routeLandmarks/
-       LandmarkRenderer.tsx        # Route landmark placement in 3D scene
- hooks/
-    usePhysicsEngine.ts            # Physics engine interface
- services/
-    bluetoothService.ts            # PM5 BLE communication
-    heartRateBluetoothService.ts   # HR monitor BLE service
-    pm5SimulatorService.ts         # PM5 simulation
-    routeService.ts                # Route data + rownative route import
-    workoutService.ts              # Session tracking
- utils/
-    geoUtils.ts                    # Geographic calculations
-    gpuUtils.ts                    # WebGL/GPU detection
-    routeGeometry.ts               # Route spline geometry helpers
- types/
-    index.ts                       # Core TypeScript interfaces
-    bluetooth.d.ts                 # Web Bluetooth API types
- App.tsx                           # Root component; all application state lives here
- main.tsx                          # React entry point
+    rower3d/                      # Scene configuration modules (pure, no framework)
+ __tests__/                       # Vitest unit + contract + property tests
+
+workers/
+ api/                             # Cloudflare Worker + D1 (persistence, sync)
 
 playwright/
- tests/                            # E2E test specs
- simulators/                       # WebSocket PM5/HR sim server (sim-server.cjs)
- fixtures/                         # Test fixtures
- utils/                            # Test utilities
+ tests/                           # E2E test specs
+ simulators/                      # WebSocket PM5/HR sim server (sim-server.cjs)
+ fixtures/                        # Test fixtures
+ visual/                          # Marketing-shot definitions
 
 docs/
- index.html                        # GitHub Pages landing page (no build step)
+ index.html                       # GitHub Pages landing page (no build step)
+ d1.md                            # Cloudflare D1 operations reference
+ fit-upload-verification.md       # intervals.icu FIT upload walkthrough
 ```
 
 ## Testing
