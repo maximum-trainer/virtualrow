@@ -28,6 +28,16 @@ export class WorkoutService {
   }
 
   /**
+   * Tell the sampler whether the current row is reversible (#748 AC7), so the
+   * reverse leg's samples trace the forward route's polyline walked
+   * backwards — the activity records as one monotonic-distance stream that
+   * intervals.icu plots as an out-and-back on the route's own water.
+   */
+  setReversibleActive(active: boolean): void {
+    this.sampler.setReversibleActive(active);
+  }
+
+  /**
    * @param routeCoordinates the selected route's polyline, so the 1 Hz activity
    *   stream can place each sample on the water actually rowed (issue #221, R1).
    *   Omitted for sessions with no route geometry — those samples carry no position.
