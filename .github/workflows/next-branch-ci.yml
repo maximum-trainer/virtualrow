@@ -243,10 +243,24 @@ jobs:
       }}
     runs-on: linux-nvidia-gpu-runner
     continue-on-error: false
+    permissions:
+      # Needed for the commit-back step below. Scoped to this one job rather
+      # than the workflow default (`contents: read`), and still gated on the
+      # PR carrying the `visual-baseline` label, so a routine PR run cannot
+      # push.
+      contents: write
     env:
       CI: true
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Commit-back pushes to the PR branch; fetch its head rather than
+          # the merge commit the default would check out, and keep the
+          # token-backed remote so `git push` works. On a push event these
+          # fall back to the branch the workflow fired on.
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          persist-credentials: true
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -311,3 +325,56 @@ jobs:
             test-results
           if-no-files-found: ignore
           retention-days: 14
+      # #973 Phase 2b-iii follow-up — commit the recorded PNGs back to the
+      # PR branch so a human doesn't have to pull the artifact and commit by
+      # hand. Mirrors the pattern in `regen-marketing-shots.yml`.
+      #
+      # Gated on:
+      #   * the PR carries the `visual-baseline` label (same gate the
+      #     `--update-snapshots` flag above uses, so this step can only fire
+      #     when the preceding step was authorised to re-record)
+      #   * `playwright/tests/visual/__snapshots__/` actually changed (a
+      #     passing run against committed PNGs shows no diff and commits
+      #     nothing)
+      #
+      # The commit carries `[skip ci]` so it doesn't retrigger this same
+      # job in a loop. The push happens over the GITHUB_TOKEN credential
+      # set up by the checkout step's `persist-credentials: true`.
+      - name: Commit recorded baselines back to the PR branch
+        if: >-
+          ${{
+            github.event_name == 'pull_request' &&
+            contains(github.event.pull_request.labels.*.name, 'visual-baseline')
+          }}
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -e
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git add playwright/tests/visual/__snapshots__
+          if git diff --cached --quiet; then
+            echo "::notice::No baseline changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore(visual): refresh baselines [skip ci]" \
+                     -m "Recorded by $RUN_URL on linux-nvidia-gpu-runner."
+
+          for attempt in 1 2 3; do
+            git fetch origin "$PR_BRANCH"
+            if git rebase "origin/$PR_BRANCH"; then
+              if git push origin "HEAD:$PR_BRANCH"; then
+                echo "::notice::Committed refreshed visual baselines to $PR_BRANCH (attempt $attempt)."
+                exit 0
+              fi
+            else
+              git rebase --abort || true
+            fi
+            echo "::warning::commit-back attempt $attempt failed; retrying."
+            sleep 5
+          done
+          echo "::error::Could not push refreshed baselines to $PR_BRANCH after 3 attempts."
+          exit 1
