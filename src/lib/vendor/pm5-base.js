@@ -102,6 +102,10 @@ class PM5 {
         return this._addMultiplexedInformationListener();
       case 'additional-status':
         return this._addAdditionalStatus();
+      case 'additional-status2':
+        return this._addAdditionalStatus2();
+      case 'stroke-data':
+        return this._addStrokeData();
       case 'additional-stroke-data':
         return this._addAdditionalStrokeData();
       default:
@@ -119,6 +123,10 @@ class PM5 {
         return this._removeMultiplexedInformationListener();
       case 'additional-status':
         return this._removeAdditionalStatus();
+      case 'additional-status2':
+        return this._removeAdditionalStatus2();
+      case 'stroke-data':
+        return this._removeStrokeData();
       case 'additional-stroke-data':
         return this._removeAdditionalStrokeData();
       default:
@@ -205,6 +213,18 @@ class PM5 {
   _removeAdditionalStrokeData() {
     return this._teardownCharacteristicValueListener(characteristics.rowingService.additionalStrokeData, this._cbAdditionalStrokeData);
   }
+  _addStrokeData() {
+    return this._setupCharacteristicValueListener(characteristics.rowingService.strokeData, this._cbStrokeData);
+  }
+  _removeStrokeData() {
+    return this._teardownCharacteristicValueListener(characteristics.rowingService.strokeData, this._cbStrokeData);
+  }
+  _addAdditionalStatus2() {
+    return this._setupCharacteristicValueListener(characteristics.rowingService.additionalStatus2, this._cbAdditionalStatus2);
+  }
+  _removeAdditionalStatus2() {
+    return this._teardownCharacteristicValueListener(characteristics.rowingService.additionalStatus2, this._cbAdditionalStatus2);
+  }
   _addMultiplexedInformationListener() {
     return this._setupCharacteristicValueListener(characteristics.rowingService.multiplexedInformation, this._cbMultiplexedInformation);
   }
@@ -281,6 +301,82 @@ class PM5 {
 
   _cbAdditionalStrokeData(monitor, e, multiplexed = false) {
     const event = { type: multiplexed ? 'multiplexed-information' : 'additional-stroke-data', source: monitor, raw: e.target.value, data: monitor._extractAdditionalStrokeData(e, multiplexed) };
+    monitor.eventTarget.dispatchEvent(event);
+  }
+
+  /**
+   * Stroke Data (Concept2 BT Interface rev 1.33, characteristic 0x0035).
+   *
+   * 20 bytes little-endian:
+   *   0-2  elapsed time       (0.01 s)
+   *   3-5  distance           (0.1 m)
+   *   6    drive length       (0.01 m)
+   *   7    drive time         (0.01 s)
+   *   8-9  stroke recovery    (0.01 s)
+   *   10-11 stroke distance   (0.01 m)
+   *   12-13 peak drive force  (0.1 lbs)
+   *   14-15 average force     (0.1 lbs)
+   *   16-17 work per stroke   (0.1 J)
+   *   18-19 stroke count      (uint16)
+   *
+   * Peak and average drive force are converted from pound-force to Newtons
+   * (×4.4482216) so FIT and UI see SI units everywhere (issue #999 FR1).
+   */
+  _extractStrokeData(e, multiplexed = false) {
+    const v = new Uint8Array(e.target.value.buffer);
+    const o = multiplexed ? 1 : 0;
+    const LBF_TO_N = 4.4482216;
+    const peakLbf = (v[o + 12] + (v[o + 13] << 8)) * 0.1;
+    const avgLbf = (v[o + 14] + (v[o + 15] << 8)) * 0.1;
+    return {
+      elapsedTime: (v[o + 0] + (v[o + 1] << 8) + (v[o + 2] << 16)) * 0.01,
+      distance: (v[o + 3] + (v[o + 4] << 8) + (v[o + 5] << 16)) * 0.1,
+      driveLength: v[o + 6] * 0.01,
+      driveTime: v[o + 7] * 0.01,
+      strokeRecoveryTime: (v[o + 8] + (v[o + 9] << 8)) * 0.01,
+      strokeDistance: (v[o + 10] + (v[o + 11] << 8)) * 0.01,
+      peakDriveForce: peakLbf * LBF_TO_N,
+      averageDriveForce: avgLbf * LBF_TO_N,
+      workPerStroke: (v[o + 16] + (v[o + 17] << 8)) * 0.1,
+      strokeCount: v[o + 18] + (v[o + 19] << 8),
+    };
+  }
+
+  _cbStrokeData(monitor, e, multiplexed = false) {
+    const event = { type: multiplexed ? 'multiplexed-information' : 'stroke-data', source: monitor, raw: e.target.value, data: monitor._extractStrokeData(e, multiplexed) };
+    monitor.eventTarget.dispatchEvent(event);
+  }
+
+  /**
+   * Additional Status 2 (Concept2 BT Interface rev 1.33, characteristic 0x0033).
+   *
+   * 17 bytes little-endian:
+   *   0-2   elapsed time         (0.01 s)
+   *   3     interval count       (uint8)
+   *   4-5   average power        (W)
+   *   6-7   total calories       (cal)
+   *   8-9   split/interval pace  (0.01 s)
+   *   10-11 split/interval power (W)
+   *   12-13 split/interval cals  (cal)
+   *   14    last split time
+   *   15-17 last split distance
+   */
+  _extractAdditionalStatus2(e, multiplexed = false) {
+    const v = new Uint8Array(e.target.value.buffer);
+    const o = multiplexed ? 1 : 0;
+    return {
+      elapsedTime: (v[o + 0] + (v[o + 1] << 8) + (v[o + 2] << 16)) * 0.01,
+      intervalCount: v[o + 3],
+      averagePower: v[o + 4] + (v[o + 5] << 8),
+      totalCalories: v[o + 6] + (v[o + 7] << 8),
+      splitIntervalAvgPace: (v[o + 8] + (v[o + 9] << 8)) * 0.01,
+      splitIntervalAvgPower: v[o + 10] + (v[o + 11] << 8),
+      splitIntervalAvgCalories: v[o + 12] + (v[o + 13] << 8),
+    };
+  }
+
+  _cbAdditionalStatus2(monitor, e, multiplexed = false) {
+    const event = { type: multiplexed ? 'multiplexed-information' : 'additional-status2', source: monitor, raw: e.target.value, data: monitor._extractAdditionalStatus2(e, multiplexed) };
     monitor.eventTarget.dispatchEvent(event);
   }
 

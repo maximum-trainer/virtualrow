@@ -76,6 +76,15 @@ export class Concept2BluetoothService {
       // reported Avg Power 0 W, and the FIT export and intervals.icu upload
       // carried no power at all (#306).
       await this.pm5Wrapper.addEventListener('additional-stroke-data', (e) => this.handlePM5Message({ type: 'additional-stroke-data', data: e.data }));
+      // Per-stroke mechanics — drive length, drive time, recovery time, peak /
+      // avg drive force, work per stroke — arrive on characteristic 0x0035 and
+      // nowhere else. Needed to light up the extra FIT developer fields and
+      // Concept2 Logbook push (issue #999 FR1).
+      await this.pm5Wrapper.addEventListener('stroke-data', (e) => this.handlePM5Message({ type: 'stroke-data', data: e.data }));
+      // Average power, total calories, interval counters — characteristic
+      // 0x0033 — unlocks a real `avg_power` for FIT rather than our rolling
+      // computation, and matches intervals.icu's rendering (issue #999 FR1).
+      await this.pm5Wrapper.addEventListener('additional-status2', (e) => this.handlePM5Message({ type: 'additional-status2', data: e.data }));
 
       // Listen for disconnect events from the device
       await this.pm5Wrapper.addEventListener('disconnect', () => {
@@ -154,6 +163,18 @@ export class Concept2BluetoothService {
       // present.
       if (data.averagePower != null) parsed.power = Number(data.averagePower);
       else if (data.strokePower != null) parsed.power = Number(data.strokePower);
+      // Per-stroke mechanics from characteristic 0x0035 (#999 FR1). Each field
+      // is only set when the frame carries it, so the FTMS path (which only
+      // delivers rolled-up metrics) never writes `undefined` into these slots.
+      if (data.driveLength != null) parsed.driveLength = Number(data.driveLength);
+      if (data.driveTime != null) parsed.driveTime = Number(data.driveTime);
+      if (data.strokeRecoveryTime != null) parsed.strokeRecoveryTime = Number(data.strokeRecoveryTime);
+      if (data.strokeDistance != null) parsed.strokeDistance = Number(data.strokeDistance);
+      if (data.peakDriveForce != null) parsed.peakDriveForce = Number(data.peakDriveForce);
+      if (data.averageDriveForce != null) parsed.averageDriveForce = Number(data.averageDriveForce);
+      if (data.workPerStroke != null) parsed.workPerStroke = Number(data.workPerStroke);
+      if (data.strokeCount != null) parsed.strokeCount = Number(data.strokeCount);
+      if (data.totalCalories != null) parsed.calories = Number(data.totalCalories);
       Object.assign(this.pm5Data, parsed);
       this.emit('data', this.pm5Data);
     } catch (e) {

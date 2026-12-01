@@ -50,6 +50,36 @@ describe('activity sampler (issue #221, R1)', () => {
     });
   });
 
+  it('carries PM5 per-stroke mechanics onto the sample (issue #999 FR2)', () => {
+    const svc = new WorkoutService();
+    svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+    svc.updateSessionWithPM5Data({
+      distance: 0,
+      elapsedTime: 0,
+      pace: 120,
+      power: 210,
+      cadence: 26,
+      heartRate: 140,
+      driveLength: 0.52,
+      driveTime: 1.1,
+      strokeRecoveryTime: 2.3,
+      peakDriveForce: 890,
+      averageDriveForce: 667,
+      workPerStroke: 490,
+      strokeCount: 12,
+    });
+
+    expect(svc.getCurrentSession()!.samples[0]).toMatchObject({
+      driveLength: 0.52,
+      driveTime: 1.1,
+      strokeRecoveryTime: 2.3,
+      peakDriveForce: 890,
+      averageDriveForce: 667,
+      workPerStroke: 490,
+      strokeCount: 12,
+    });
+  });
+
   it('records nothing while paused and keeps t monotonic across the gap (AC1.2)', () => {
     const svc = new WorkoutService();
     svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
