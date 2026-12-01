@@ -66,7 +66,14 @@ const shippedModels = (): string[] =>
           fs
             .readdirSync(path.join(SCENERY_ROOT, tier))
             // An LOD1 (#727 FR4) is derived from its model, which is the one declared and measured.
-            .filter((file) => file.endsWith('.glb') && !file.endsWith('.lod1.glb'))
+            // An LOD1 (#727 FR4) and a lod0_hq (#973 FR1) are derived from
+            // their model, which is the one declared and measured.
+            .filter(
+              (file) =>
+                file.endsWith('.glb') &&
+                !file.endsWith('.lod1.glb') &&
+                !file.endsWith('.lod0_hq.glb'),
+            )
             .map((file) => path.join(tier, file)),
         )
     : [];

@@ -1496,6 +1496,11 @@
         "path": "assets/scenery/tier-e/e01-london-plane.lod1.glb",
         "bytes": 11320,
         "triangles": 928
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e01-london-plane.lod0_hq.glb",
+        "bytes": 301420,
+        "triangles": 50302
       }
     },
     "e02-weeping-willow-autumn": {
@@ -1540,6 +1545,11 @@
         "path": "assets/scenery/tier-e/e02-weeping-willow.lod1.glb",
         "bytes": 8100,
         "triangles": 582
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
+        "bytes": 205812,
+        "triangles": 29064
       }
     },
     "e03-lombardy-poplar-autumn": {
@@ -1584,6 +1594,11 @@
         "path": "assets/scenery/tier-e/e03-lombardy-poplar.lod1.glb",
         "bytes": 9064,
         "triangles": 1028
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e03-lombardy-poplar.lod0_hq.glb",
+        "bytes": 416320,
+        "triangles": 86890
       }
     },
     "e04-english-oak-autumn": {
@@ -1628,6 +1643,11 @@
         "path": "assets/scenery/tier-e/e04-english-oak.lod1.glb",
         "bytes": 10092,
         "triangles": 758
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e04-english-oak.lod0_hq.glb",
+        "bytes": 252284,
+        "triangles": 38950
       }
     },
     "e05-red-maple-autumn": {
@@ -1672,6 +1692,11 @@
         "path": "assets/scenery/tier-e/e05-red-maple.lod1.glb",
         "bytes": 7332,
         "triangles": 604
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e05-red-maple.lod0_hq.glb",
+        "bytes": 209992,
+        "triangles": 27462
       }
     },
     "e06-white-birch-autumn": {
@@ -1716,6 +1741,11 @@
         "path": "assets/scenery/tier-e/e06-white-birch.lod1.glb",
         "bytes": 31088,
         "triangles": 3890
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e06-white-birch.lod0_hq.glb",
+        "bytes": 1144956,
+        "triangles": 228724
       }
     },
     "e07-eastern-white-pine": {
@@ -1738,6 +1768,11 @@
         "path": "assets/scenery/tier-e/e07-eastern-white-pine.lod1.glb",
         "bytes": 10824,
         "triangles": 578
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e07-eastern-white-pine.lod0_hq.glb",
+        "bytes": 220592,
+        "triangles": 29475
       }
     },
     "e08-scots-pine": {
@@ -1760,6 +1795,11 @@
         "path": "assets/scenery/tier-e/e08-scots-pine.lod1.glb",
         "bytes": 9892,
         "triangles": 834
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e08-scots-pine.lod0_hq.glb",
+        "bytes": 302700,
+        "triangles": 45548
       }
     },
     "e09-alder-scrub-autumn": {
@@ -1804,6 +1844,11 @@
         "path": "assets/scenery/tier-e/e09-alder-scrub.lod1.glb",
         "bytes": 22312,
         "triangles": 2476
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e09-alder-scrub.lod0_hq.glb",
+        "bytes": 854476,
+        "triangles": 139838
       }
     },
     "e10-italian-cypress": {
@@ -1821,6 +1866,11 @@
         "radius": 1.2992,
         "centreX": 0.0008,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e10-italian-cypress.lod0_hq.glb",
+        "bytes": 155844,
+        "triangles": 12596
       }
     },
     "e11-reed-bed-clump": {
@@ -1855,6 +1905,11 @@
         "radius": 0.5998,
         "centreX": 0.0004,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e12-pollarded-willow.lod0_hq.glb",
+        "bytes": 132176,
+        "triangles": 6464
       }
     },
     "e13-mown-bank-grass": {
@@ -1911,6 +1966,11 @@
         "path": "assets/scenery/tier-e/e15-palm.lod1.glb",
         "bytes": 14660,
         "triangles": 504
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e15-palm.lod0_hq.glb",
+        "bytes": 235440,
+        "triangles": 26816
       }
     },
     "e16-european-beech-autumn": {
@@ -1955,6 +2015,11 @@
         "path": "assets/scenery/tier-e/e16-european-beech.lod1.glb",
         "bytes": 11232,
         "triangles": 928
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e16-european-beech.lod0_hq.glb",
+        "bytes": 312156,
+        "triangles": 50052
       }
     },
     "e17-horse-chestnut-autumn": {
@@ -1999,6 +2064,11 @@
         "path": "assets/scenery/tier-e/e17-horse-chestnut.lod1.glb",
         "bytes": 8980,
         "triangles": 680
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e17-horse-chestnut.lod0_hq.glb",
+        "bytes": 253884,
+        "triangles": 36260
       }
     },
     "e18-lime-linden-autumn": {
@@ -2043,6 +2113,11 @@
         "path": "assets/scenery/tier-e/e18-lime-linden.lod1.glb",
         "bytes": 11340,
         "triangles": 952
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e18-lime-linden.lod0_hq.glb",
+        "bytes": 321780,
+        "triangles": 51582
       }
     },
     "e19-silver-birch-autumn": {
@@ -2087,6 +2162,11 @@
         "path": "assets/scenery/tier-e/e19-silver-birch.lod1.glb",
         "bytes": 21016,
         "triangles": 2544
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e19-silver-birch.lod0_hq.glb",
+        "bytes": 780076,
+        "triangles": 140620
       }
     },
     "e20-field-maple-autumn": {
@@ -2131,6 +2211,11 @@
         "path": "assets/scenery/tier-e/e20-field-maple.lod1.glb",
         "bytes": 7304,
         "triangles": 548
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e20-field-maple.lod0_hq.glb",
+        "bytes": 231180,
+        "triangles": 29498
       }
     },
     "e22-weeping-willow-bare-winter": {
@@ -2153,6 +2238,11 @@
         "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod1.glb",
         "bytes": 8072,
         "triangles": 582
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
+        "bytes": 205800,
+        "triangles": 29064
       }
     },
     "e24-american-sycamore-autumn": {
@@ -2175,6 +2265,11 @@
         "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.lod1.glb",
         "bytes": 10952,
         "triangles": 890
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.lod0_hq.glb",
+        "bytes": 299060,
+        "triangles": 48040
       }
     },
     "e24-american-sycamore": {
@@ -2197,6 +2292,11 @@
         "path": "assets/scenery/tier-e/e24-american-sycamore.lod1.glb",
         "bytes": 10956,
         "triangles": 890
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e24-american-sycamore.lod0_hq.glb",
+        "bytes": 299060,
+        "triangles": 48040
       }
     },
     "e27-live-oak": {
@@ -2219,6 +2319,11 @@
         "path": "assets/scenery/tier-e/e27-live-oak.lod1.glb",
         "bytes": 10264,
         "triangles": 798
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e27-live-oak.lod0_hq.glb",
+        "bytes": 256408,
+        "triangles": 41084
       }
     },
     "e28-mediterranean-stone-pine": {
@@ -2241,6 +2346,11 @@
         "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.lod1.glb",
         "bytes": 9876,
         "triangles": 838
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.lod0_hq.glb",
+        "bytes": 287868,
+        "triangles": 41770
       }
     },
     "e29-olive": {
@@ -2263,6 +2373,11 @@
         "path": "assets/scenery/tier-e/e29-olive.lod1.glb",
         "bytes": 13616,
         "triangles": 1292
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e29-olive.lod0_hq.glb",
+        "bytes": 446352,
+        "triangles": 68350
       }
     },
     "f01-bank-earth-cut": {
