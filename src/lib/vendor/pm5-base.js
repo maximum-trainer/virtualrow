@@ -50,6 +50,11 @@ const characteristics = {
     // Where power lives. The PM5 puts stroke power here and nowhere else the
     // app reads, which is why a Concept2 rower saw 0 W for a whole row (#306).
     additionalStrokeData: { id: 'ce060036-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+    // End of Workout Summary (0x0039). The PM5 writes one notification here at
+    // the end of each row. Carries Drag Factor Average at byte 15 (uint8,
+    // dimensionless), which FIT has no native slot for and intervals.icu
+    // shows on the row's summary (issue #999 FR3 follow-up).
+    endOfWorkoutSummary: { id: 'ce060039-43e5-11e4-916c-0800200c9a66', service: services.rowing },
   },
 };
 
@@ -108,6 +113,8 @@ class PM5 {
         return this._addStrokeData();
       case 'additional-stroke-data':
         return this._addAdditionalStrokeData();
+      case 'end-of-workout-summary':
+        return this._addEndOfWorkoutSummary();
       default:
         return Promise.resolve();
     }
@@ -129,6 +136,8 @@ class PM5 {
         return this._removeStrokeData();
       case 'additional-stroke-data':
         return this._removeAdditionalStrokeData();
+      case 'end-of-workout-summary':
+        return this._removeEndOfWorkoutSummary();
       default:
         return Promise.resolve();
     }
@@ -224,6 +233,12 @@ class PM5 {
   }
   _removeAdditionalStatus2() {
     return this._teardownCharacteristicValueListener(characteristics.rowingService.additionalStatus2, this._cbAdditionalStatus2);
+  }
+  _addEndOfWorkoutSummary() {
+    return this._setupCharacteristicValueListener(characteristics.rowingService.endOfWorkoutSummary, this._cbEndOfWorkoutSummary);
+  }
+  _removeEndOfWorkoutSummary() {
+    return this._teardownCharacteristicValueListener(characteristics.rowingService.endOfWorkoutSummary, this._cbEndOfWorkoutSummary);
   }
   _addMultiplexedInformationListener() {
     return this._setupCharacteristicValueListener(characteristics.rowingService.multiplexedInformation, this._cbMultiplexedInformation);
@@ -382,6 +397,54 @@ class PM5 {
 
   _cbMultiplexedInformation(monitor, e) {
     const event = { type: 'multiplexed-information', source: monitor, raw: e.target.value, data: null };
+    monitor.eventTarget.dispatchEvent(event);
+  }
+
+  /**
+   * End of Workout Summary (Concept2 BT Interface rev 1.33, characteristic
+   * 0x0039). The PM5 writes one notification here when a row ends. Reference:
+   * ergarcade/pm5-base `lib/pm5-ble.js` (`_extractEndOfWorkoutSummary`),
+   * transcribed from the Concept2 spec v1.25 the upstream cites.
+   *
+   * 20 bytes little-endian:
+   *   0-1   log entry date         (uint16)
+   *   2-3   log entry time         (uint16)
+   *   4-6   elapsed time           (0.01 s, uint24)
+   *   7-9   distance               (0.1 m,  uint24)
+   *   10    average stroke rate    (uint8)
+   *   11    ending heart rate      (uint8)
+   *   12    average heart rate     (uint8)
+   *   13    min heart rate         (uint8)
+   *   14    max heart rate         (uint8)
+   *   15    drag factor average    (uint8, dimensionless)   ← what we need
+   *   16    recovery heart rate    (uint8)
+   *   17    workout type           (uint8)
+   *   18-19 average pace           (0.1 s per 500 m, uint16)
+   *
+   * Only the fields the app reads are returned so the shape stays small; add
+   * more here when they are wired through `handlePM5Message`. Drag factor
+   * comes out as a raw uint8 — a typical PM5 reports values between about 90
+   * and 220, and both FIT and intervals.icu treat it as unitless.
+   */
+  _extractEndOfWorkoutSummary(e, multiplexed = false) {
+    const v = new Uint8Array(e.target.value.buffer);
+    const o = multiplexed ? 1 : 0;
+    return {
+      elapsedTime: (v[o + 4] + (v[o + 5] << 8) + (v[o + 6] << 16)) * 0.01,
+      distance: (v[o + 7] + (v[o + 8] << 8) + (v[o + 9] << 16)) * 0.1,
+      avgStrokeRate: v[o + 10],
+      endingHeartRate: v[o + 11],
+      averageHeartRate: v[o + 12],
+      minHeartRate: v[o + 13],
+      maxHeartRate: v[o + 14],
+      dragFactor: v[o + 15],
+      recoveryHeartRate: v[o + 16],
+      workoutType: v[o + 17],
+    };
+  }
+
+  _cbEndOfWorkoutSummary(monitor, e, multiplexed = false) {
+    const event = { type: multiplexed ? 'multiplexed-information' : 'end-of-workout-summary', source: monitor, raw: e.target.value, data: monitor._extractEndOfWorkoutSummary(e, multiplexed) };
     monitor.eventTarget.dispatchEvent(event);
   }
 
