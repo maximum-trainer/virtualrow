@@ -94,7 +94,7 @@ test.describe('rownative.icu course import', () => {
     await page.getByLabel('Rownative course ID or link').fill('5');
     await page.getByRole('button', { name: /^Import$/ }).click();
 
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
     // The distance shown is measured from the geometry the boat rows (#194 R-5).
     await expect(page.locator('.route-info-overlay')).toContainText('5.35 km');
     // Gate-only geometry is disclosed rather than passed off as a surveyed path.
@@ -118,7 +118,7 @@ test.describe('rownative.icu course import', () => {
     await page.getByLabel('Rownative course ID or link').fill('https://rownative.icu/course/5');
     await page.getByRole('button', { name: /^Import$/ }).click();
 
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
     expect(apiCalls).toEqual([]);
   });
 
@@ -149,7 +149,7 @@ test.describe('rownative.icu course import', () => {
     await expect(page.locator('.rownative-result-name')).toContainText('Quinsig S to N', { timeout: 15_000 });
     await page.locator('.rownative-result').first().click();
 
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
     expect(apiCalls).toEqual([]);
   });
 
@@ -173,7 +173,7 @@ test.describe('rownative.icu course import', () => {
 
     await page.goto('./?rownativeCourseId=5');
 
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
     expect(new URL(page.url()).searchParams.get('rownativeCourseId')).toBeNull();
     expect(apiCalls).toEqual([]);
   });
@@ -185,7 +185,7 @@ test.describe('rownative.icu course import', () => {
 
     await bootstrap(page, apiCalls);
     await page.goto('./?rownativeCourseId=5');
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Quinsig S to N', { timeout: 15_000 });
 
     await page.evaluate(() => {
       const svc = (window as unknown as { __workoutService?: { startSession?: (id: string, name: string) => unknown } }).__workoutService;

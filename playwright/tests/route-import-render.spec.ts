@@ -49,7 +49,7 @@ test('imports sample GeoJSON route and renders it in 3D workout view without err
   await page.locator('.route-import input[type="file"]').setInputFiles(sampleGeoJsonPath);
 
   // Importing selects the route and returns to the Row screen (AC3.3).
-  await expect(page.locator('.route-info-overlay h2')).toContainText('Rownative Fixture Course', {
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText('Rownative Fixture Course', {
     timeout: 10_000,
   });
 

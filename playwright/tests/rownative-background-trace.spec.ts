@@ -72,7 +72,7 @@ async function importCourse(page: Page) {
   await page.getByLabel('Rownative course ID or link').fill('900');
   const started = Date.now();
   await page.getByRole('button', { name: /^Import$/ }).click();
-  await expect(page.locator('.route-info-overlay h2')).toContainText('Bend Head', { timeout: 15_000 });
+  await expect(page.locator('.route-map-info-overlay h2')).toContainText('Bend Head', { timeout: 15_000 });
   return Date.now() - started;
 }
 

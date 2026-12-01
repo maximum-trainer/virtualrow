@@ -57,7 +57,7 @@ test.describe('rownative course geometry (issue #194)', () => {
     await bootstrap(page, { attachTrack: false });
     await page.goto('./?rownativeCourseId=179');
 
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Castle to Crane', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', { timeout: 15_000 });
     await expect(page.locator('.meta-badge--outline')).toContainText('gates only');
 
     const selected = await page.evaluate(() => window.__SELECTED_ROUTE);
@@ -70,7 +70,7 @@ test.describe('rownative course geometry (issue #194)', () => {
     await bootstrap(page, { attachTrack: true });
     await page.goto('./?rownativeCourseId=179');
 
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Castle to Crane', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', { timeout: 15_000 });
 
     const selected = await page.evaluate(() => window.__SELECTED_ROUTE);
     expect(selected?.geometrySource).toBe('track');
@@ -90,7 +90,7 @@ test.describe('rownative course geometry (issue #194)', () => {
 
     await bootstrap(page, { attachTrack: true });
     await page.goto('./?rownativeCourseId=179');
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Castle to Crane', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', { timeout: 15_000 });
 
     await connectDevice(page, 'Concept2 PM5');
     await connectDevice(page, 'Heart Rate Monitor');

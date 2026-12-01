@@ -82,7 +82,7 @@ test.describe('attaching a track to a rownative course', () => {
     // Attaching imports the course, which takes the rower to it — the same
     // thing the Import button does, and the reason there is no status message
     // left to read: the panel has gone.
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Castle to Crane', {
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', {
       timeout: 20_000,
     });
 
@@ -156,7 +156,7 @@ test.describe('attaching a track to a rownative course', () => {
     await showCourse(page);
 
     await page.getByLabel('Attach a track to Castle to Crane').setInputFiles(TRACK_179);
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Castle to Crane', {
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', {
       timeout: 20_000,
     });
 
@@ -169,7 +169,7 @@ test.describe('attaching a track to a rownative course', () => {
       .click();
 
     // Removing re-imports the course too, so the rower sees the result.
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Castle to Crane', {
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', {
       timeout: 20_000,
     });
     const selected = await page.evaluate(() => window.__SELECTED_ROUTE);
@@ -185,7 +185,7 @@ test.describe('attaching a track to a rownative course', () => {
     await showCourse(page);
 
     await page.getByLabel('Attach a track to Castle to Crane').setInputFiles(TRACK_179);
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Castle to Crane', {
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Castle to Crane', {
       timeout: 20_000,
     });
 

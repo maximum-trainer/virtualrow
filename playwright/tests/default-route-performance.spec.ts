@@ -275,7 +275,7 @@ for (const tier of ['basic', 'medium', 'extra-high'] as const) {
 
     // The default route, unchanged: this spec is about the route a first-time
     // visitor actually gets, not a generated fixture.
-    await expect(page.locator('.route-info-overlay h2')).toContainText('Willowbrook River');
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Willowbrook River');
 
     await connectHardwareAndStart(page);
     const software = await isSoftwareRenderer(page);

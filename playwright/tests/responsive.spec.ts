@@ -714,7 +714,7 @@ test.describe('responsive layout', () => {
     });
 
     await page.goto('./');
-    await expect(page.locator('.route-info-overlay h2')).toBeVisible();
+    await expect(page.locator('.route-map-info-overlay h2')).toBeVisible();
 
     expect(fontRequests, `webfont requests: ${fontRequests.join(', ')}`).toEqual([]);
 
