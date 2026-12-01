@@ -118,7 +118,7 @@ describe('oauth token API', () => {
       envLocal,
     );
     const row = db.raw.prepare('SELECT refresh_token_ciphertext AS ct FROM oauth_tokens').get() as { ct: Uint8Array };
-    const asString = new TextDecoder('utf-8', { fatal: false }).decode(row.ct);
+    const asString = new TextDecoder().decode(row.ct);
     expect(asString.includes('the-secret-token')).toBe(false);
   });
 
