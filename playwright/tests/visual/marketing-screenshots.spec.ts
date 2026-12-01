@@ -134,6 +134,30 @@ async function pinLightingAndView(
   );
 }
 
+/**
+ * #986 — commit the shot's configured pace ghosts through the engine's
+ * `__TEST_SET_GHOST_SLOTS` seam (exposed by the root layout under
+ * `__PLAYWRIGHT_TESTING`). The seam sets `sessionStore.ghostChoice` for slot 0
+ * and `ride.ghostSlots` for the rest; `__TEST_GHOST_CAP` lifts the engine's
+ * tier cap so extras past 2 still render. Demo path otherwise skips the
+ * route-config dialog, so no slot would be committed and the hero shots would
+ * show a lone boat.
+ */
+async function installShotGhosts(page: Page, paces: readonly number[]): Promise<void> {
+  await page.evaluate((p) => {
+    const w = window as unknown as {
+      __TEST_SET_GHOST_SLOTS?: (
+        slots: readonly { kind: 'pace'; paceSPer500: number }[],
+        opts?: { cap?: number },
+      ) => void;
+    };
+    w.__TEST_SET_GHOST_SLOTS?.(
+      p.map((s) => ({ kind: 'pace' as const, paceSPer500: s })),
+      { cap: Math.max(0, p.length - 1) },
+    );
+  }, [...paces]);
+}
+
 async function hideOverlays(page: Page, selectors: readonly string[]): Promise<void> {
   if (selectors.length === 0) return;
   await page.evaluate((sel) => {
@@ -193,6 +217,9 @@ for (const shot of MARKETING_SHOTS) {
 
     try {
       await startDemoRide(page);
+      if (shot.ghostPaces && shot.ghostPaces.length > 0) {
+        await installShotGhosts(page, shot.ghostPaces);
+      }
       const outcome = await waitForRideOutcome(page, 45_000);
 
       if (outcome !== 'ready') {

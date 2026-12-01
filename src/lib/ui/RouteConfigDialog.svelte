@@ -303,6 +303,14 @@
                 Each additional ghost rows your best on this route.
               </p>
             {/if}
+            {#if slotCount >= MAX_GHOST_SLOTS}
+              <p
+                class="route-config-dialog__note route-config-dialog__note--cap"
+                data-testid="route-config-ghosts-cap-hint"
+              >
+                Up to {MAX_GHOST_SLOTS} ghost rowers per row.
+              </p>
+            {/if}
           {:else}
             <p class="route-config-dialog__note">Row alone — no ghost rowers.</p>
           {/if}
