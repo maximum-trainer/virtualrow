@@ -38,6 +38,14 @@ export class ActivitySampler {
    * shape rather than a straight line past the final vertex.
    */
   private loopActive = false;
+  /**
+   * When the row is reversible (#748 FR3 / AC7), samples past the finish fold
+   * back toward the start and then forward again (triangle wave), so a
+   * forward-then-reverse row records as one activity whose GPS trace walks
+   * the route forward, then the same route backward, under one monotonic
+   * `distance`. Takes precedence over `loopActive` when both are set.
+   */
+  private reversibleActive = false;
 
   /** Begin a new series. A route of fewer than two points yields samples with no position. */
   start(routeCoordinates: Coordinate[] = []): void {
@@ -56,6 +64,15 @@ export class ActivitySampler {
    */
   setLoopActive(active: boolean): void {
     this.loopActive = active;
+  }
+
+  /**
+   * Turn the reversible flag on or off (#748 AC7). While on, `positionAt`
+   * folds `distance` into a triangle wave 0 → L → 0 → L …, so samples on the
+   * reverse leg sit on the forward route's polyline walked the other way.
+   */
+  setReversibleActive(active: boolean): void {
+    this.reversibleActive = active;
   }
 
   /**
@@ -89,9 +106,23 @@ export class ActivitySampler {
     // #466, FR4). An open route with the #647 loop feature on wraps the same
     // way, so FIT's GPS trace re-walks the route each lap. Non-loop open
     // routes clamp to the final coordinate via interpolateAlong.
-    const wrap = (this.routeIsLoop || this.loopActive) && this.routeTotalMetres > 0;
+    //
+    // On a reversible row (#748 AC7), samples past the finish fold back
+    // toward the start along the forward route, then forward again — a
+    // triangle wave of period 2 L. Takes precedence over the wrap case, so
+    // a row configured as `{ loop.enabled: true, kind: 'free' }` on an open
+    // route (`turnsAround === true`) records the reverse leg as the route
+    // walked backwards, not teleported.
+    const L = this.routeTotalMetres;
+    if (this.reversibleActive && L > 0) {
+      const period = 2 * L;
+      const folded = ((distance % period) + period) % period;
+      const effective = folded <= L ? folded : period - folded;
+      return interpolateAlong(this.route, effective, this.routeCumulative);
+    }
+    const wrap = (this.routeIsLoop || this.loopActive) && L > 0;
     const effective = wrap
-      ? ((distance % this.routeTotalMetres) + this.routeTotalMetres) % this.routeTotalMetres
+      ? ((distance % L) + L) % L
       : distance;
     return interpolateAlong(this.route, effective, this.routeCumulative);
   }

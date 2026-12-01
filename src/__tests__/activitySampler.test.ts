@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { WorkoutService } from '../lib/adapters/workoutService';
 import { LOOP_CLOSURE_EPSILON_METRES } from '../lib/adapters/activitySampler';
+import { cumulativeLengths, interpolateAlong } from '../lib/utils/polylineGeometry';
 import type { Coordinate, PM5Data } from '../lib/types/index';
 
 /** A straight 2 km run of coastline, so distance along it is easy to reason about. */
@@ -205,6 +206,70 @@ describe('activity sampler (issue #221, R1)', () => {
     row(svc, 600, 10);
     const last = svc.getCurrentSession()!.samples.at(-1)!;
     expect(last.lng).toBeCloseTo(ROUTE[1].lng, 6);
+  });
+
+  it('folds samples back along the route when setReversibleActive(true) is set (#748 AC7)', () => {
+    // On a reversible row, a sample past the finish is at the same forward
+    // position as `2 L − distance` — the route walked backwards. The
+    // loop-wrap mapping would put it at `distance mod L`, which for any
+    // distance in (L, 2 L) is a clearly different point.
+    const cumulative = cumulativeLengths(ROUTE);
+    const L = cumulative[cumulative.length - 1];
+    // Round to a whole second at 10 m/s so the last pm5 packet sits exactly
+    // on the distance we compute the fold for.
+    const finalSeconds = Math.round((1.25 * L) / 10); // 1.25 L: past the finish
+    const lastDistance = finalSeconds * 10;
+    const expectFold = interpolateAlong(ROUTE, 2 * L - lastDistance, cumulative);
+    const expectWrap = interpolateAlong(ROUTE, lastDistance - L, cumulative);
+
+    const svc = new WorkoutService();
+    svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+    svc.setReversibleActive(true);
+    for (let t = 0; t <= finalSeconds; t++) {
+      svc.updateSessionWithPM5Data({
+        distance: t * 10,
+        elapsedTime: t,
+        pace: 125,
+        power: 180,
+        cadence: 24,
+      });
+    }
+
+    const last = svc.getCurrentSession()!.samples.at(-1)!;
+    expect(last.lng).toBeCloseTo(expectFold.lng, 6);
+    expect(last.lat).toBeCloseTo(expectFold.lat, 6);
+    // And the sample is nowhere near where a wrap-only sampler would put it.
+    expect(Math.abs(last.lng! - expectWrap.lng)).toBeGreaterThan(1e-3);
+  });
+
+  it('reversible samples return to the start at exactly 2 L and keep distance monotonic (#748 AC7)', () => {
+    // One forward-then-reverse "lap" (2 L) lands the GPS trace back on
+    // ROUTE[0] with `distance` still counting up — the FIT file carries one
+    // activity, not two.
+    const cumulative = cumulativeLengths(ROUTE);
+    const L = cumulative[cumulative.length - 1];
+    const svc = new WorkoutService();
+    svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+    svc.setReversibleActive(true);
+    const totalDistance = 2 * L;
+    const seconds = Math.round(totalDistance / 10);
+    for (let t = 0; t <= seconds; t++) {
+      svc.updateSessionWithPM5Data({
+        distance: Math.min(t * 10, totalDistance),
+        elapsedTime: t,
+        pace: 125,
+        power: 180,
+        cadence: 24,
+      });
+    }
+
+    const samples = svc.getCurrentSession()!.samples;
+    const last = samples.at(-1)!;
+    expect(last.lng).toBeCloseTo(ROUTE[0].lng, 5);
+    expect(last.lat).toBeCloseTo(ROUTE[0].lat, 5);
+    // Distance stayed monotonic through the fold.
+    expect(samples.every((s, i) => i === 0 || s.distance >= samples[i - 1].distance)).toBe(true);
+    expect(last.distance).toBeCloseTo(totalDistance, 6);
   });
 
   it('leaves an open route open when the first and last vertices are far apart (issue #466, D1(b))', () => {

@@ -7,8 +7,10 @@ import {
   buildGateChainSession,
   buildLoopRouteSession,
   buildRealisticSession,
+  buildReversibleRouteSession,
   GATE_CHAIN_ROUTE,
   LOOP_ROUTE,
+  REVERSIBLE_ROUTE,
 } from './__helpers__/fitFixture';
 import { cumulativeLengths } from '../lib/utils/polylineGeometry';
 
@@ -212,6 +214,60 @@ describe('loop-route FIT fixture (issue #466, AC10 / FR4)', () => {
       expect(Buffer.from(bytes).equals(fixture)).toBe(true);
     });
   }
+});
+
+/**
+ * #748 AC7 — a row that goes forward-then-reverse records as ONE activity.
+ * The decoder sees one session message, one activity message, and a record
+ * stream whose distance is monotonic across the turn-around while lat/lng
+ * walks the route forward and back. intervals.icu reads sport/sub-sport from
+ * the session message, so "one session" is the shape that keeps the upload a
+ * single row on the account page rather than two.
+ */
+describe('reversible-route FIT shape (issue #748, AC7)', () => {
+  const session = buildReversibleRouteSession();
+  const bytes = encodeSession(session);
+  const decoded = decode(bytes);
+
+  it('rows one forward leg + one reverse leg of the route', () => {
+    const legMetres = cumulativeLengths(REVERSIBLE_ROUTE).at(-1)!;
+    expect(session.distance).toBeCloseTo(legMetres * 2, 0);
+  });
+
+  it('decodes as a single Activity file with one session message', () => {
+    expect(decoded.fileIds[0].type).toBe('activity');
+    expect(decoded.sessions).toHaveLength(1);
+    expect(decoded.activities).toHaveLength(1);
+    expect(decoded.sessions[0].sport).toBe('rowing');
+  });
+
+  it('writes distance monotonically through the turn-around', () => {
+    let prev = -1;
+    for (const record of decoded.records) {
+      if (record.distance === undefined) continue;
+      expect(record.distance).toBeGreaterThanOrEqual(prev);
+      prev = record.distance;
+    }
+  });
+
+  it('writes a GPS trace that walks the route forward and then back', () => {
+    // The forward leg peaks at (or near) ROUTE[1] half-way through; the
+    // reverse leg returns past ROUTE[0] by the end. Compare the sample
+    // nearest the midpoint and the final sample against the endpoints.
+    const toSemicircles = (degrees: number) => (degrees * 2 ** 31) / 180;
+    const [start, end] = REVERSIBLE_ROUTE;
+    const mid = decoded.records[Math.floor(decoded.records.length / 2)];
+    const last = decoded.records[decoded.records.length - 1];
+
+    // The midpoint sample is near the far vertex (end of the forward leg).
+    expect(Math.abs(mid.positionLong! - toSemicircles(end.lng))).toBeLessThan(
+      Math.abs(mid.positionLong! - toSemicircles(start.lng)),
+    );
+    // The last sample is near the start vertex (end of the reverse leg).
+    expect(Math.abs(last.positionLong! - toSemicircles(start.lng))).toBeLessThan(
+      Math.abs(last.positionLong! - toSemicircles(end.lng)),
+    );
+  });
 });
 
 describe('gate-chain FIT fixture (issue #466, AC10 / FR6)', () => {

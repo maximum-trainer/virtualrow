@@ -110,6 +110,7 @@ function setup(
       resumeSession: vi.fn(),
       endSession: vi.fn(() => current),
       setLoopActive: vi.fn(),
+      setReversibleActive: vi.fn(),
     },
     bluetoothService: pm5,
     ftmsBluetoothService: ftms,
@@ -409,6 +410,19 @@ describe('RideSessionStore', () => {
     ride.setLoop({ enabled: true, target: { kind: 'free' } });
     ride.setActive(false);
     expect(deps.workoutService.setLoopActive).toHaveBeenLastCalledWith(false);
+    expect(deps.workoutService.setReversibleActive).toHaveBeenLastCalledWith(false);
+  });
+
+  it('setLoop pushes the turn-around flag through for a reversible row (#748 AC7)', () => {
+    // A 2 km open route with a free loop target: the row is meant to go
+    // further than the route, so the engine turns around at the basin and
+    // the sampler should fold rather than wrap.
+    const { ride, deps } = setup({ route: route(2) });
+    ride.setLoop({ enabled: true, target: { kind: 'free' } });
+    expect(deps.workoutService.setReversibleActive).toHaveBeenLastCalledWith(true);
+    // A `route` target over the same route is one lap and never turns around.
+    ride.setLoop({ enabled: true, target: { kind: 'route' } });
+    expect(deps.workoutService.setReversibleActive).toHaveBeenLastCalledWith(false);
   });
 
   it('completedLaps reports whole laps on the row the summary shows (#647 D7)', () => {

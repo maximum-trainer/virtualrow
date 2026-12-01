@@ -159,6 +159,79 @@ export const GATE_CHAIN_ROUTE: Coordinate[] = [
 ];
 
 /**
+ * A short out-and-back polyline for the #748 AC7 reversible fixture. Chosen
+ * so one L (~1 km) sits comfortably under a test walltime, and the outbound
+ * and return samples visit clearly distinct bands of the straight line.
+ */
+export const REVERSIBLE_ROUTE: Coordinate[] = [
+  { lat: 51.5000, lng: -0.9000 },
+  { lat: 51.5000, lng: -0.8870 },
+];
+
+/**
+ * A ~8-minute session rowed forward-then-reverse over a short out-and-back
+ * route (#748 AC7). The sampler folds the sample position triangle-wave
+ * style — distance keeps counting monotonically, lat/lng walks ROUTE[0] →
+ * ROUTE[1] on the forward leg and ROUTE[1] → ROUTE[0] on the reverse leg.
+ * This is the fixture the FIT round-trip test uses to show one activity
+ * records as one session with its GPS trace covering both directions.
+ */
+export function buildReversibleRouteSession(): WorkoutSession {
+  const route = REVERSIBLE_ROUTE;
+  const cumulative = cumulativeLengths(route);
+  const legMetres = cumulative[cumulative.length - 1];
+  const totalMetres = Math.round(legMetres * 2); // one forward + one reverse
+  const speedMps = 4;
+  const totalSeconds = Math.round(totalMetres / speedMps);
+  const lapMetres = 500;
+
+  const samples: ActivitySample[] = Array.from({ length: totalSeconds }, (_, t) => {
+    const distance = t * speedMps;
+    const period = 2 * legMetres;
+    const folded = ((distance % period) + period) % period;
+    const effective = folded <= legMetres ? folded : period - folded;
+    const { lat, lng } = interpolateAlong(route, effective, cumulative);
+    return {
+      t,
+      distance,
+      pace: 125,
+      power: 185,
+      cadence: 24,
+      heartRate: 138 + Math.round(4 * Math.sin(t / 25)),
+      lat,
+      lng,
+    };
+  });
+
+  const splitCount = Math.floor(totalMetres / lapMetres);
+  const splits: Split[] = Array.from({ length: splitCount }, (_, i) => ({
+    distance: (i + 1) * lapMetres,
+    time: ((i + 1) * lapMetres) / speedMps,
+    pace: 125,
+    power: 185,
+    heartRate: 138,
+    timestamp: new Date(FIXTURE_START.getTime() + ((i + 1) * lapMetres * 1000) / speedMps),
+  }));
+
+  return {
+    id: FIXTURE_SESSION_ID,
+    routeId: 'reversible-route-fixture',
+    routeName: 'Reversible route fixture',
+    startTime: FIXTURE_START,
+    endTime: new Date(FIXTURE_START.getTime() + totalSeconds * 1000),
+    duration: totalSeconds,
+    distance: totalMetres,
+    averagePace: 125,
+    calories: 160,
+    splits,
+    isActive: false,
+    heartRateAvg: 138,
+    heartRateMax: 144,
+    samples,
+  };
+}
+
+/**
  * A ~10-minute session rowed over a short closed loop (#466, AC10 / FR4).
  * The row runs for 1.5× the loop length so lat/lng wraps modulo the loop
  * length — the trace covers each coordinate on the loop twice, which is
