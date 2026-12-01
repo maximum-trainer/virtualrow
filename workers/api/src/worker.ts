@@ -4,11 +4,18 @@ import { createAthleteVerifier, fetchIntervalsAthlete, type FetchAthlete } from 
 import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
+import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
 
 export interface Env {
   DB: D1Database;
   /** Comma-separated browser origins allowed to call /api/*. */
   ALLOWED_ORIGINS?: string;
+  /**
+   * Base64-encoded 32-byte AES-GCM key used to encrypt OAuth refresh tokens
+   * before they hit D1 (#999 FR5 / NFR4). Set via
+   * `wrangler secret put TOKEN_ENCRYPTION_KEY --env <env>`.
+   */
+  TOKEN_ENCRYPTION_KEY?: string;
 }
 
 export interface HealthResponse {
@@ -34,6 +41,7 @@ async function handleHealth(env: Env): Promise<Response> {
 }
 
 const PROFILE_ROUTE = /^\/api\/profile\/([a-z]+)$/;
+const TOKENS_ROUTE = /^\/api\/tokens\/([a-z0-9]+)$/;
 
 export function createHandler(deps: HandlerDeps) {
   const verify = createAthleteVerifier(deps.fetchAthlete, deps.now);
@@ -53,6 +61,24 @@ export function createHandler(deps: HandlerDeps) {
       return url.pathname === '/api/telemetry'
         ? ingestTelemetry(env.DB, request, deps.now())
         : ingestProblemReport(env.DB, request, deps.now());
+    }
+
+    const tokensMatch = TOKENS_ROUTE.exec(url.pathname);
+    if (tokensMatch?.[1]) {
+      if (!env.TOKEN_ENCRYPTION_KEY) {
+        return Response.json({ error: 'token-storage-disabled' }, { status: 503 });
+      }
+      if (!isTokenProvider(tokensMatch[1])) return Response.json({ error: 'unknown-provider' }, { status: 404 });
+      if (request.method !== 'GET' && request.method !== 'PUT' && request.method !== 'DELETE') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, PUT, DELETE, OPTIONS' } });
+      }
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const now = deps.now();
+      const userId = await upsertUser(env.DB, athlete, now);
+      if (request.method === 'GET') return getToken(env.DB, userId, tokensMatch[1], env.TOKEN_ENCRYPTION_KEY);
+      if (request.method === 'DELETE') return deleteToken(env.DB, userId, tokensMatch[1]);
+      return putToken(env.DB, userId, tokensMatch[1], request, env.TOKEN_ENCRYPTION_KEY, now);
     }
 
     const match = PROFILE_ROUTE.exec(url.pathname);
