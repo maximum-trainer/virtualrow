@@ -5303,6 +5303,57 @@
       ],
       "simplified": false,
       "boundsDrift": 0
+    },
+    "scull-female.lod0_hq": {
+      "path": "public/assets/boat/scull-female.lod0_hq.glb",
+      "bytesBefore": 2657488,
+      "bytesAfter": 779148,
+      "trianglesBefore": 132970,
+      "trianglesAfter": 132970,
+      "bounds": [
+        -2.7655477063589258,
+        -0.10999362170696256,
+        -4.0500001907348615,
+        2.7655477063589258,
+        0.9873001575469967,
+        4.0500001907348615
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "scull-male.lod0_hq": {
+      "path": "public/assets/boat/scull-male.lod0_hq.glb",
+      "bytesBefore": 2689920,
+      "bytesAfter": 797756,
+      "trianglesBefore": 134822,
+      "trianglesAfter": 134822,
+      "bounds": [
+        -2.7655477063589258,
+        -0.10999362170696256,
+        -4.0500001907348615,
+        2.7655477063589258,
+        1.0294739007949827,
+        4.0500001907348615
+      ],
+      "simplified": false,
+      "boundsDrift": 0
+    },
+    "scull.lod0_hq": {
+      "path": "public/assets/boat/scull.lod0_hq.glb",
+      "bytesBefore": 1655924,
+      "bytesAfter": 400752,
+      "trianglesBefore": 88246,
+      "trianglesAfter": 88246,
+      "bounds": [
+        -2.7655477063589258,
+        -0.10999362170696256,
+        -4.0500001907348615,
+        2.7655477063589258,
+        0.5104956101321425,
+        4.0500001907348615
+      ],
+      "simplified": false,
+      "boundsDrift": 0
     }
   }
 }
