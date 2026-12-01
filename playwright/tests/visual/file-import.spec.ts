@@ -21,7 +21,8 @@ import {
  * with a committed PNG, so a parser or projection change that moves the
  * course under the boat shows up as a pixel diff, and the three baselines
  * should look the same. Baselines are recorded by the GPU `visual` job on a
- * PR carrying the `visual-baseline` label.
+ * PR carrying the `visual-baseline` label; the job commits
+ * `chore(visual): refresh baselines` back to the PR branch.
  *
  * One tier (`medium`, the default most machines probe to): the point is the
  * import path, not the tier ladder, which `scene.spec.ts` already covers.
