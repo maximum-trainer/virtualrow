@@ -123,20 +123,30 @@ async function main() {
       bounds: boxOf(document),
     };
 
+    // #973 FR1 — the HQ near-rung is authored for silhouette detail, so the
+    // meshopt simplify pass is skipped on `.lod0_hq.glb`; it still earns the
+    // dedup + prune + weld + quantize + meshopt savings, just not the 40%
+    // triangle decimation the LOD0 budget relies on.
+    const isHq = file.toLowerCase().endsWith('.lod0_hq.glb');
+
     // Simplify first, then measure: a model that cannot take it is rebuilt
     // from the file rather than from a document already decimated in place.
-    await document.transform(
-      dedup(),
-      prune(),
-      weld(),
-      simplify({ simplifier: MeshoptSimplifier, ratio: 0.6, error: 0.001 }),
-    );
+    if (isHq) {
+      await document.transform(dedup(), prune(), weld());
+    } else {
+      await document.transform(
+        dedup(),
+        prune(),
+        weld(),
+        simplify({ simplifier: MeshoptSimplifier, ratio: 0.6, error: 0.001 }),
+      );
+    }
 
     let drift = boxDrift(original.bounds, boxOf(document));
-    let simplified = true;
+    let simplified = !isHq;
     let output = document;
 
-    if (drift > BOUNDS_TOLERANCE) {
+    if (!isHq && drift > BOUNDS_TOLERANCE) {
       output = await io.read(file);
       await output.transform(dedup(), prune());
       simplified = false;
