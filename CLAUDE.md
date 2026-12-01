@@ -1,6 +1,6 @@
 # VirtualRow
 
-Browser-based rowing simulator — React 19, TypeScript (strict), Vite, Three.js (React Three Fiber), Vitest, Playwright.
+Browser-based rowing simulator — Svelte 5 + SvelteKit 2, TypeScript (strict, ratcheted), Vite 7, hand-written WebGPU engine (WGSL), Effect-TS 3 at the adapter boundary, MapLibre GL, Chart.js, Cloudflare Workers + D1 for persistence, Vitest 3, Playwright. The pre-#542 React + Three.js scene was retired on 2026-10-31.
 
 ## Read first
 
@@ -72,15 +72,19 @@ see [agents.md](agents.md) §1 and §6 for the rules and the escape hatches
 ### Project structure
 
 ```
-src/ports/        Port interfaces (Pick<Service, ...> structural types)
-src/lib/adapters/ Adapters: BLE, HTTP clients, storage, FIT (services/ before #892 Phase 2)
-src/hooks/        Custom React hooks (physics, BLE subscriptions)
-src/components/   React components and Three.js scene (rower3d/)
-src/context/      React context providers (Auth, Services DI)
-src/types/        Shared TypeScript types
-src/utils/        Pure utility functions (parsers, coordinate math, exporters)
-src/vendor/       Vendored pm5-base.js (Concept2 PM5 BLE library)
-playwright/       E2E tests, mock BLE, simulators
+src/routes/        SvelteKit routes (+page.svelte, +layout.svelte, row/, search/, profile/, smoke/, challenges/)
+src/lib/domain/    Pure, framework-free TS — totals/laws/property-tested (#892 Phase 1)
+src/lib/ports/     Port interfaces (Pick<ConcreteService, ...> structural types)
+src/lib/adapters/  Adapters: BLE, HTTP, storage, FIT, intervals.icu (Effect-based at the boundary, #892 Phase 2+)
+src/lib/renderer/  Hand-written WebGPU engine (WGSL compute + render, per-frame hot path)
+src/lib/ui/        Svelte components (RowerAppearancePicker.svelte etc.)
+src/lib/scenery/   Scenery placement and GLB-kit resolution
+src/lib/entry/     Effect → UI bridges (runEffect.ts)
+src/lib/utils/     Pure utility functions (parsers, coordinate math, exporters)
+src/lib/vendor/    Vendored pm5-base.js (Concept2 PM5 BLE library)
+src/components/    Scene configuration modules (pure TS, no framework — rower3d/)
+workers/api/       Cloudflare Worker + D1 (persistence and sync; see docs/d1.md)
+playwright/        E2E tests, mock BLE, WebSocket simulators, marketing-shot definitions
 ```
 
 ### Key conventions
@@ -94,7 +98,7 @@ playwright/       E2E tests, mock BLE, simulators
   pin the newly measured file with a per-file threshold and say so in the config comment (#343).
 - **BLE frames match parsers**: test frames in mock-bluetooth.js and Playwright specs must match the wire format in `src/vendor/pm5-base.js` and `src/lib/adapters/ftmsBluetoothService.ts`.
 - **The FIT encoder is ours**: `fitEncoderService` is hand-written and lazy-loaded. `@garmin/fitsdk` is a **devDependency** used only by the round-trip decode test — never import it from `src/`.
-- **FIT / intervals.icu upload verification**: when a PR touches `fitEncoderService.ts`, `intervalsIcuActivityService.ts`, `authService.ts` or `SessionSummary.tsx`'s upload button, walk [docs/fit-upload-verification.md](docs/fit-upload-verification.md) end-to-end against a real intervals.icu account and attach the activity URL + a screenshot + the `external_id` to the PR. #446.
+- **FIT / intervals.icu upload verification**: when a PR touches `fitEncoderService.ts`, `intervalsIcuActivityService.ts`, `authService.ts` or `SessionSummary.svelte`'s upload button, walk [docs/fit-upload-verification.md](docs/fit-upload-verification.md) end-to-end against a real intervals.icu account and attach the activity URL + a screenshot + the `external_id` to the PR. #446.
 - **Typing and behaviour testing (#892)**: new code lands under the full strict-flag set in `tsconfig.strict.json` (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`) and is covered by property-based tests (`fast-check`) where it states a law. Existing non-compliant files are tracked in `ratchet/strict-typing.json`; `scripts/strict-ratchet.mjs` (run by `verify` + pre-push) fails if the list grows, and a listed file that now passes must be dropped in the same PR. The pure domain lives under `src/lib/domain/` and stays framework-free; Effect-TS (3.x) is adopted at the adapter boundary over Phases 2–4: adapters return `Effect` with tagged errors (reference: `intervalsIcuActivityService`), UI runs them through `src/lib/entry/runEffect.ts`, and port contracts live in `src/__tests__/contracts/` (see [agents.md](agents.md) §3 / §4 and issue #892).
 - **Scenery models come from the llm-cad kit, not from runtime geometry (#623, #957)**: every scene object with an authored counterpart in `public/assets/scenery/tier-*/*.glb` or `public/assets/boat/*.glb` is drawn from that GLB via `sceneryMeshPass`. New engine code under `src/lib/renderer/plan` and `src/lib/renderer/passes` must not synthesise triangles at runtime for a model that has, or could have, a kit entry — add one through `scripts/build_scenery.py` (#449) instead. **GLB-first (#957 FR6):** where an authored GLB in `public/assets/scenery/**` covers an object, the renderer draws from that GLB and must not fall back to a procedural stand-in — no sky-shader ridge for mountains, no billboard cards for trees, no shader prisms for buildings. The retained exceptions are geographic strips (`bankStrip`, `waterStrip`, `skyDome`, and the per-terminus turning-basin disc in `basinFootprint.ts`, #748 D2-a) and the SSR/test-only boat fallback in `boatMesh.ts` (never a user-facing fallback — surface `renderer-unavailable` instead). OSM buildings are no longer extruded: they draw from the `tier-d-osm/` kit (#890 FR3).
   Enforced by `src/__tests__/sceneObjectRule.test.ts` (#890): a renderer file that draws or builds an index buffer must be on `GEOMETRY_ALLOWLIST` in `src/lib/renderer/sceneObjectRule.ts` with its role and reason.
