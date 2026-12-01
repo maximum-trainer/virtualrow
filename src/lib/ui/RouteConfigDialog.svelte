@@ -20,6 +20,10 @@
   import GhostPicker from './GhostPicker.svelte';
   import LoopConfigPanel from './LoopConfigPanel.svelte';
   import RouteThumbnail from './RouteThumbnail.svelte';
+  import ConditionsPicker from './ConditionsPicker.svelte';
+  import SoundPicker from './SoundPicker.svelte';
+  import type { ConditionsChoice } from './useConditions.svelte';
+  import type { Conditions } from '../../components/rower3d/conditions';
   import { persistDirection, type RouteDirection } from './routeDirectionStore';
   import { clampSlotCount, persistGhostSlots, MAX_GHOST_SLOTS } from './ghostSlotsStore';
 
@@ -38,6 +42,15 @@
     /** The current slot count (0..MAX_GHOST_SLOTS). */
     slotCount: number;
     onSlotCountChange: (n: number) => void;
+    /** Conditions picker: the mood control the row uses (#1006 item 3). */
+    conditionsChoice: ConditionsChoice;
+    conditionsResolved: Conditions;
+    onConditionsChange: (choice: ConditionsChoice) => void;
+    /** Sound picker: on/off + volume for the row (#1006 item 3). */
+    soundEnabled: boolean;
+    soundVolume: number;
+    onSoundToggle: (enabled: boolean) => void;
+    onSoundVolume: (volume: number) => void;
     /** Guest pane still pulls backdrop off for RouteThumbnail (#822 NFR3). */
     showBackdrop?: boolean;
     /** Commit all choices and start the row. */
@@ -57,6 +70,13 @@
     onDirectionChange,
     slotCount,
     onSlotCountChange,
+    conditionsChoice,
+    conditionsResolved,
+    onConditionsChange,
+    soundEnabled,
+    soundVolume,
+    onSoundToggle,
+    onSoundVolume,
     showBackdrop = true,
     onCommit,
     onClose,
@@ -315,6 +335,23 @@
             <p class="route-config-dialog__note">Row alone — no ghost rowers.</p>
           {/if}
         </fieldset>
+      </section>
+
+      <section class="route-config-dialog__section">
+        <ConditionsPicker
+          choice={conditionsChoice}
+          resolved={conditionsResolved}
+          onChange={onConditionsChange}
+        />
+      </section>
+
+      <section class="route-config-dialog__section">
+        <SoundPicker
+          enabled={soundEnabled}
+          volume={soundVolume}
+          onToggle={onSoundToggle}
+          onVolume={onSoundVolume}
+        />
       </section>
 
       <footer class="route-config-dialog__footer">
