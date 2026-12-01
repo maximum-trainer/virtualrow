@@ -154,6 +154,14 @@ export class WorkoutService {
       this.updateSessionHeartRate(data.heartRate);
     }
 
+    // The PM5 end-of-workout summary arrives on characteristic 0x0039 after
+    // the row finishes, carrying one dimensionless drag factor average. It
+    // can land after the user hit stop and the session is paused, so capture
+    // it here before the pause-guard returns (#999 FR3 follow-up).
+    if (data.dragFactor != null) {
+      this.currentSession.dragFactor = data.dragFactor;
+    }
+
     if (this.isPaused) return;
 
     if (this.pm5DistanceOffsetMeters === null) {
