@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '../../fixtures/crash-watch';
 import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
 import {
-  GPU_RIDE_LAUNCH_OPTIONS,
   installRideHarness,
   pinTier,
   startDemoRide,
@@ -39,12 +38,33 @@ import {
  * per-tier building cap from Phase 2b (`maxBuildingsPerSegment`) and the new
  * `village` → `rural` kit wiring from Phase 2c slice 1. The committed PNGs
  * under `__snapshots__/` are re-recorded on this PR by labelling it
- * `visual-baseline`; the GPU runner uploads the recorded shots as an
- * artifact for review before they are committed back.
+ * `visual-baseline`; since #987 the GPU runner also commits the
+ * recorded PNGs back to the PR branch directly, so no artifact
+ * download is needed on the human side.
  */
 
-test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
-test.use({ viewport: null });
+// Same launch recipe `crew.spec.ts` uses, and the one the marketing shots
+// proved on the T4 runner (#671, agents.md §8 "the three traps"): Chrome
+// Stable rather than the headless shell (which has no `navigator.gpu`),
+// the Vulkan WebGPU flags including `--use-angle=vulkan`, and headful
+// under Xvfb so the swap chain lands in `page.screenshot`. Without this
+// block every scene test here `test.skip`s with a well-formed decline on
+// the GPU runner, and no baseline PNG is ever recorded.
+test.use({
+  channel: 'chrome',
+  headless: process.env.VISUAL_HEADFUL === '1' ? false : undefined,
+  launchOptions: {
+    ...(process.env.PW_LOCAL_CHROME ? { executablePath: process.env.PW_LOCAL_CHROME } : {}),
+    args: [
+      '--enable-unsafe-webgpu',
+      '--enable-features=Vulkan',
+      '--use-angle=vulkan',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+    ],
+  },
+  viewport: null,
+});
 
 /**
  * The DOM that sits over the stage, kept out of the shot. The HUD numbers
