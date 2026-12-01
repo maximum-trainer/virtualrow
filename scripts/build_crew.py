@@ -35,6 +35,12 @@ def _parse_args(argv):
                         help="Output directory for the validation PNGs (default: <out_boat>/renders).")
     parser.add_argument("--dry-run", action="store_true",
                         help="Print the authored node tree per GLB; do not export GLBs or renders.")
+    # #973 FR2 / D8-a — the HQ near-rung authored from the same CadQuery
+    # source as LOD0, at a tighter OCCT angular tolerance, written to
+    # `scull{,-male,-female}.lod0_hq.glb` beside the LOD0. Mirrors the flag
+    # on `scripts/build_scenery.py`.
+    parser.add_argument("--lod", choices=("lod0", "hq"), default="lod0",
+                        help="Which LOD rung to author (default: lod0).")
     return parser.parse_args(argv)
 
 
@@ -42,6 +48,18 @@ _ARGS = _parse_args(sys.argv[1:])
 DRY_RUN = _ARGS.dry_run
 OUT_BOAT = Path(_ARGS.out_boat)
 RENDERS = Path(_ARGS.renders) if _ARGS.renders else (OUT_BOAT / "renders")
+LOD = _ARGS.lod
+
+# #973 D3-a sets HQ at OCCT 0.025 / 0.05 for the scenery kit; the scull is
+# louder about angular at the same linear deflection because its hull is one
+# long curve. With 0.05 the male / female HQ GLBs land near 2 MB each after
+# meshopt, past the 1,200 KB HQ cap in D4-b. Settling at 0.15 angular (still
+# 2.7x finer than LOD0's 0.40) brings them to ~800 KB with hull curvature
+# visibly denser than LOD0 at the near cone (#973 Phase 2b-ii/2).
+TESSELLATION_TOLERANCE = 0.025
+TESSELLATION_ANGULAR_TOLERANCE = 0.15 if LOD == "hq" else 0.40
+# `.lod0_hq.glb` suffixes the filename when LOD is hq.
+GLB_SUFFIX = ".lod0_hq.glb" if LOD == "hq" else ".glb"
 if not DRY_RUN:
     OUT_BOAT.mkdir(parents=True, exist_ok=True)
     RENDERS.mkdir(parents=True, exist_ok=True)
@@ -232,6 +250,10 @@ def _print_node_tree(assembly, label):
 
 
 def export_and_validate(assembly, filename, name):
+    # #973 D8-a — HQ writes alongside LOD0, sharing the Phase 1 node tree
+    # and the Phase 2 appearance surface.
+    if filename.endswith(".glb"):
+        filename = filename[: -len(".glb")] + GLB_SUFFIX
     glb = OUT_BOAT / filename
     # The GLTF exporter bakes a -90deg X-rotation (CadQuery Z-up -> glTF Y-up).
     # We author in the scene's own frame (up +Y, length +Z, beam +X), so wrap the
@@ -252,7 +274,13 @@ def export_and_validate(assembly, filename, name):
     # 460 KB). 0.006 / 0.15 (the OCCT 7.7 setting) inflates the hull mesh
     # ~6x on 7.8+; 0.025 / 0.40 brings it back to ~370 KB with every
     # Hair_<Style> and Hat_<Style> variant included. #474 Phase 2.
-    root.export(str(glb), tolerance=0.025, angularTolerance=0.40)
+    # #973 D3-a — HQ (--lod hq) tightens angular to 0.05 for hull/oarlock
+    # silhouette in the near cone, inside the 1,200 KB HQ cap.
+    root.export(
+        str(glb),
+        tolerance=TESSELLATION_TOLERANCE,
+        angularTolerance=TESSELLATION_ANGULAR_TOLERANCE,
+    )
     # node names present in the GLB
     import trimesh
     scene = trimesh.load(str(glb))

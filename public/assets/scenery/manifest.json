@@ -5744,6 +5744,11 @@
         "radius": 0.004,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/boat/scull-female.lod0_hq.glb",
+        "bytes": 779148,
+        "triangles": 132970
       }
     },
     "scull-male": {
@@ -5761,6 +5766,11 @@
         "radius": 0.004,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/boat/scull-male.lod0_hq.glb",
+        "bytes": 797756,
+        "triangles": 134822
       }
     },
     "scull": {
@@ -5778,6 +5788,11 @@
         "radius": 0.004,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/boat/scull.lod0_hq.glb",
+        "bytes": 400752,
+        "triangles": 88246
       }
     }
   }
