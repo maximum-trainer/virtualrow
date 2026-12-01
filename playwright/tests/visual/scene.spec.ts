@@ -39,8 +39,9 @@ import {
  * per-tier building cap from Phase 2b (`maxBuildingsPerSegment`) and the new
  * `village` → `rural` kit wiring from Phase 2c slice 1. The committed PNGs
  * under `__snapshots__/` are re-recorded on this PR by labelling it
- * `visual-baseline`; the GPU runner uploads the recorded shots as an
- * artifact for review before they are committed back.
+ * `visual-baseline`; since #987 the GPU runner also commits the
+ * recorded PNGs back to the PR branch directly, so no artifact
+ * download is needed on the human side.
  */
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
