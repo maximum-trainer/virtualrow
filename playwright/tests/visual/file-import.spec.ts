@@ -20,7 +20,8 @@ import {
  * imported through the Routes screen, rowed, and one frozen frame is compared
  * with a committed PNG, so a parser or projection change that moves the
  * course under the boat shows up as a pixel diff, and the three baselines
- * should look the same.
+ * should look the same. Baselines are recorded by the GPU `visual` job on a
+ * PR carrying the `visual-baseline` label.
  *
  * One tier (`medium`, the default most machines probe to): the point is the
  * import path, not the tier ladder, which `scene.spec.ts` already covers.
