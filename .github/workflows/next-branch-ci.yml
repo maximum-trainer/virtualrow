@@ -28,6 +28,12 @@ on:
     branches: [ main, next/svelte-webgpu ]
   pull_request:
     branches: [ main, next/svelte-webgpu ]
+    # Default types are [opened, synchronize, reopened]; `labeled` is added so
+    # that applying the `visual-baseline` label after a PR is opened re-triggers
+    # CI with the label visible to the visual job's `if:` condition. Without
+    # this, the label only takes effect on the next push, or on a PR opened
+    # with the label already set.
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
