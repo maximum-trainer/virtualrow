@@ -139,12 +139,18 @@ test('a demo row with the Sound switch on produces a live audio graph', async ({
     { timeout: 500 },
   );
 
-  // Commit the route: the dialog's "Row this route" starts the row through
-  // the same session path a signed-in athlete would, and the shell navigates
-  // to `/row` on `virtualrow:sessionStarted`.
+  // Commit the route: the dialog's "Row this route" navigates back to the
+  // Row home with the choices committed. The signed-out demo flow then
+  // starts the row from that screen's "Try a demo row" CTA (which is what
+  // the shell actually fires `virtualrow:sessionStarted` on for a guest).
   const commit = page.getByTestId('route-config-dialog-start');
   await expect(commit).toBeVisible({ timeout: 15_000 });
   await commit.click();
+  await page.waitForURL(/\/app\/?$/, { timeout: 15_000 });
+
+  const demo = page.locator('.btn-try-demo');
+  await expect(demo).toBeVisible({ timeout: 15_000 });
+  await demo.click();
   await page.waitForURL(/\/row\/?$/, { timeout: 15_000 });
 
   // Within 500 ms of the workout starting, the water bed should have landed
