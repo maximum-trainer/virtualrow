@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="virtualrow-fixture" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Visual sample course</name>
+    <trkseg>
+      <trkpt lat="52.2" lon="0.1"></trkpt>
+      <trkpt lat="52.200449" lon="0.1"></trkpt>
+      <trkpt lat="52.200898" lon="0.1"></trkpt>
+      <trkpt lat="52.201347" lon="0.1"></trkpt>
+      <trkpt lat="52.201797" lon="0.1"></trkpt>
+      <trkpt lat="52.202246" lon="0.1"></trkpt>
+      <trkpt lat="52.202695" lon="0.1"></trkpt>
+      <trkpt lat="52.203144" lon="0.1"></trkpt>
+      <trkpt lat="52.203593" lon="0.1"></trkpt>
+      <trkpt lat="52.204042" lon="0.1"></trkpt>
+      <trkpt lat="52.204492" lon="0.1"></trkpt>
+      <trkpt lat="52.204941" lon="0.1"></trkpt>
+      <trkpt lat="52.20539" lon="0.1"></trkpt>
+      <trkpt lat="52.205839" lon="0.1"></trkpt>
+      <trkpt lat="52.206288" lon="0.1"></trkpt>
+      <trkpt lat="52.206737" lon="0.1"></trkpt>
+      <trkpt lat="52.207186" lon="0.1"></trkpt>
+      <trkpt lat="52.207636" lon="0.1"></trkpt>
+      <trkpt lat="52.208085" lon="0.1"></trkpt>
+      <trkpt lat="52.208534" lon="0.1"></trkpt>
+      <trkpt lat="52.208983" lon="0.1"></trkpt>
+      <trkpt lat="52.209432" lon="0.1"></trkpt>
+      <trkpt lat="52.209881" lon="0.1"></trkpt>
+      <trkpt lat="52.210331" lon="0.1"></trkpt>
+      <trkpt lat="52.21078" lon="0.1"></trkpt>
+      <trkpt lat="52.211097" lon="0.100518"></trkpt>
+      <trkpt lat="52.211415" lon="0.101036"></trkpt>
+      <trkpt lat="52.211733" lon="0.101555"></trkpt>
+      <trkpt lat="52.21205" lon="0.102073"></trkpt>
+      <trkpt lat="52.212368" lon="0.102591"></trkpt>
+      <trkpt lat="52.212685" lon="0.103109"></trkpt>
+      <trkpt lat="52.213003" lon="0.103627"></trkpt>
+      <trkpt lat="52.213321" lon="0.104146"></trkpt>
+      <trkpt lat="52.213638" lon="0.104664"></trkpt>
+      <trkpt lat="52.213956" lon="0.105182"></trkpt>
+      <trkpt lat="52.214273" lon="0.1057"></trkpt>
+      <trkpt lat="52.214591" lon="0.106218"></trkpt>
+      <trkpt lat="52.214909" lon="0.106736"></trkpt>
+      <trkpt lat="52.215226" lon="0.107255"></trkpt>
+      <trkpt lat="52.215544" lon="0.107773"></trkpt>
+      <trkpt lat="52.215861" lon="0.108291"></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
