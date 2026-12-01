@@ -1184,6 +1184,52 @@ describe('AuthService', () => {
     });
   });
 
+  describe('D1-backed token store (#999 FR5 / AC4)', () => {
+    it('recovers the refresh token from D1 when sessionStorage is empty', async () => {
+      const tokensClient = {
+        get: vi.fn(async () => ({ refreshToken: 'from-d1', expiresAt: null, updatedAt: 1 })),
+        put: vi.fn(async () => null),
+        delete: vi.fn(async () => true),
+      };
+      service.setTokensClient(tokensClient);
+
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({
+          access_token: 'fresh-access',
+          refresh_token: 'fresh-refresh',
+          expires_in: 3600,
+          token_type: 'Bearer',
+          athlete_id: 'i123',
+        }),
+      }));
+
+      // Seed a current user (refreshAccessToken needs one to apply tokens).
+      (service as unknown as { currentUser: { id: string; name: string; email: string } }).currentUser = {
+        id: 'i123', name: 'Tester', email: '',
+      };
+
+      const result = await service.refreshAccessToken();
+      expect(result).toBe(true);
+      expect(tokensClient.get).toHaveBeenCalledWith('intervals');
+      // The recovered token was used for the refresh.
+      const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect((init.body as string)).toContain('refresh_token=from-d1');
+    });
+
+    it('deletes the D1 copy on logout', () => {
+      const tokensClient = {
+        get: vi.fn(async () => null),
+        put: vi.fn(async () => null),
+        delete: vi.fn(async () => true),
+      };
+      service.setTokensClient(tokensClient);
+      service.logout();
+      expect(tokensClient.delete).toHaveBeenCalledWith('intervals');
+    });
+  });
+
   describe('cookie session restore', () => {
     it('refreshes encrypted cookie TTL when session is restored on reload', async () => {
       const sessionKey = 'restore-session-key';
