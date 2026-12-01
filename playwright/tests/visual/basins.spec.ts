@@ -47,6 +47,16 @@ test.use({
 });
 
 const RIDE_LOOP_STORAGE_KEY = 'virtualrow:ride-loop';
+const CAMERA_VIEW_STORAGE_KEY = 'virtualrow:camera-view';
+
+/**
+ * Pin boat progress, scene clock, stroke pose and camera-rig speed via
+ * `__ROWER3D_FREEZE` (see `sceneFreeze.ts`): the engine reads these instead
+ * of the live clock, so the shutter catches the same water every run. The
+ * React-era #340 flow used the same seam at `(0.31, 12.5)`; `progress = 0`
+ * is the start-basin pose this spec is actually interested in.
+ */
+const FREEZE = { progress: 0, time: 12.5 } as const;
 
 /** The DOM over the stage — same list the other visual specs mask. */
 const HUD_SELECTORS = [
@@ -77,6 +87,31 @@ async function seedTurnaroundLoop(page: Page): Promise<void> {
   }, RIDE_LOOP_STORAGE_KEY);
 }
 
+/**
+ * Seed the camera to the high/overhead view so the basin disc at
+ * `progress = 0` is in frame; the chase cam points down-river and a
+ * basin sitting one basin-radius behind the terminus is behind the
+ * camera (see `basinFootprint.ts`, #748 D3-a).
+ */
+async function seedOverheadCamera(page: Page): Promise<void> {
+  await page.addInitScript((key) => {
+    try {
+      localStorage.setItem(key, 'high');
+    } catch {
+      // The CameraViewStore falls back to 'chase' in private mode;
+      // the basin disc then sits behind the camera and the reviewer
+      // notices that the baseline is of the stock chase view.
+    }
+  }, CAMERA_VIEW_STORAGE_KEY);
+}
+
+/** Pin the scene via `__ROWER3D_FREEZE` before the app loads. */
+async function seedFreeze(page: Page): Promise<void> {
+  await page.addInitScript((freeze) => {
+    (window as unknown as { __ROWER3D_FREEZE?: typeof freeze }).__ROWER3D_FREEZE = freeze;
+  }, { progress: FREEZE.progress, time: FREEZE.time });
+}
+
 async function hideOverlays(page: Page): Promise<void> {
   await page.evaluate((selectors) => {
     const style = document.createElement('style');
@@ -94,6 +129,8 @@ for (const tier of TIERS) {
     await installRideHarness(page);
     await pinTier(page, tier);
     await seedTurnaroundLoop(page);
+    await seedOverheadCamera(page);
+    await seedFreeze(page);
 
     await startDemoRide(page);
     const outcome = await waitForRideOutcome(page, 45_000);
