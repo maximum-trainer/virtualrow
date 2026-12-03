@@ -29,7 +29,7 @@ on:
         description: SHA / tag of MaximumTrainer/llm-cad to clone (#1015 pins the
           mesh-detail commit so `--detail high` is available)
         type: string
-        default: 642fa5b2d68404e819b066b3488a2549024dd235
+        default: 1c9b748897854156cd007f67fe1e292bb72bbced
       model:
         description: Model id llm-cad generates with (pinned so a re-run reproduces, FR12)
         type: string
@@ -107,7 +107,7 @@ jobs:
       - name: Install dependencies and llm-cad
         if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && steps.diff.outputs.courses != ''
         env:
-          LLM_CAD_REF: ${{ inputs.llm_cad_ref || '642fa5b2d68404e819b066b3488a2549024dd235' }}
+          LLM_CAD_REF: ${{ inputs.llm_cad_ref || '1c9b748897854156cd007f67fe1e292bb72bbced' }}
         run: |
           npm ci
           python3 -m pip install uv
