@@ -38,4 +38,9 @@ export const BRIDGE_SPANS: Readonly<Record<string, BridgeSpanProfile>> = {
   'r-15-new-hope-lambertville-truss-bridge': {axis: 'x', start: -30.3, length: 60.6, openings: []},
   'r-166-weeks-footbridge': {axis: 'x', start: -27.6, length: 55.2, openings: []},
   'r-17-piestany-colonnade-bridge': {axis: 'x', start: -5.4978, length: 10.9957, openings: []},
+  'r-170-twentekanaal-girder-bridge': {axis: 'x', start: -30, length: 60, openings: []},
+  'r-171-cam-railway-girder-bridge': {axis: 'x', start: -21.2, length: 42.4, openings: []},
+  'r-172-cam-railway-girder-bridge': {axis: 'x', start: -21, length: 42, openings: []},
+  'r-173-cam-railway-girder-bridge': {axis: 'x', start: -19, length: 38, openings: []},
+  'r-174-chesterton-railway-bridge': {axis: 'x', start: -22.5, length: 45, openings: []},
 };

@@ -1,5 +1,5 @@
 {
-  "totalBytes": 9866008,
+  "totalBytes": 10172772,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -5727,6 +5727,291 @@
         "radius": 15,
         "centreX": 0,
         "centreZ": 1.0002
+      }
+    },
+    "r-170-basalt-riprap-canal-bank": {
+      "path": "assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
+      "bytes": 5280,
+      "triangles": 216,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -0.9,
+        "maxZ": 1.5,
+        "extentX": 20,
+        "extentZ": 2.4,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.3
+      }
+    },
+    "r-170-twente-poplar-row": {
+      "path": "assets/scenery/tier-r/170/r-170-twente-poplar-row.glb",
+      "bytes": 36864,
+      "triangles": 2485,
+      "compressed": true,
+      "footprint": {
+        "minX": -25.7,
+        "maxX": 25.7,
+        "minZ": 0.0006,
+        "maxZ": 20.7011,
+        "extentX": 51.4,
+        "extentZ": 20.7005,
+        "radius": 25.7,
+        "centreX": 0,
+        "centreZ": 10.3509
+      }
+    },
+    "r-170-twentekanaal-girder-bridge": {
+      "path": "assets/scenery/tier-r/170/r-170-twentekanaal-girder-bridge.glb",
+      "bytes": 17916,
+      "triangles": 1900,
+      "compressed": true,
+      "footprint": {
+        "minX": -30,
+        "maxX": 30,
+        "minZ": -1.501,
+        "maxZ": 10.8013,
+        "extentX": 60,
+        "extentZ": 12.3023,
+        "radius": 30,
+        "centreX": 0,
+        "centreZ": 4.6501
+      },
+      "span": {
+        "axis": "x",
+        "start": -30,
+        "length": 60,
+        "openings": []
+      }
+    },
+    "r-171-cam-piled-grass-bank": {
+      "path": "assets/scenery/tier-r/171/r-171-cam-piled-grass-bank.glb",
+      "bytes": 16400,
+      "triangles": 1436,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -0.5001,
+        "maxZ": 0.8001,
+        "extentX": 20,
+        "extentZ": 1.3002,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.15
+      }
+    },
+    "r-171-cam-railway-girder-bridge": {
+      "path": "assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
+      "bytes": 8688,
+      "triangles": 544,
+      "compressed": true,
+      "footprint": {
+        "minX": -21.2,
+        "maxX": 21.2,
+        "minZ": 0.001,
+        "maxZ": 6.7997,
+        "extentX": 42.4,
+        "extentZ": 6.7987,
+        "radius": 21.2,
+        "centreX": 0,
+        "centreZ": 3.4003
+      },
+      "span": {
+        "axis": "x",
+        "start": -21.2,
+        "length": 42.4,
+        "openings": []
+      }
+    },
+    "r-171-ditton-meadow-willows": {
+      "path": "assets/scenery/tier-r/171/r-171-ditton-meadow-willows.glb",
+      "bytes": 21952,
+      "triangles": 1244,
+      "compressed": true,
+      "footprint": {
+        "minX": -11.6,
+        "maxX": 10.8,
+        "minZ": -0.0001,
+        "maxZ": 9.7997,
+        "extentX": 22.4,
+        "extentZ": 9.7998,
+        "radius": 11.2,
+        "centreX": -0.4,
+        "centreZ": 4.8998
+      }
+    },
+    "r-172-cam-railway-girder-bridge": {
+      "path": "assets/scenery/tier-r/172/r-172-cam-railway-girder-bridge.glb",
+      "bytes": 10000,
+      "triangles": 860,
+      "compressed": true,
+      "footprint": {
+        "minX": -21,
+        "maxX": 21,
+        "minZ": -0.4994,
+        "maxZ": 7.2994,
+        "extentX": 42,
+        "extentZ": 7.7988,
+        "radius": 21,
+        "centreX": 0,
+        "centreZ": 3.4
+      },
+      "span": {
+        "axis": "x",
+        "start": -21,
+        "length": 42,
+        "openings": []
+      }
+    },
+    "r-172-cam-reed-fringe-bank": {
+      "path": "assets/scenery/tier-r/172/r-172-cam-reed-fringe-bank.glb",
+      "bytes": 13216,
+      "triangles": 988,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -0.0006,
+        "maxZ": 1.8505,
+        "extentX": 20,
+        "extentZ": 1.851,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.925
+      }
+    },
+    "r-172-ditton-pollard-willows": {
+      "path": "assets/scenery/tier-r/172/r-172-ditton-pollard-willows.glb",
+      "bytes": 62132,
+      "triangles": 3282,
+      "compressed": true,
+      "footprint": {
+        "minX": -11.1722,
+        "maxX": 11.1913,
+        "minZ": 0.0003,
+        "maxZ": 6.6997,
+        "extentX": 22.3635,
+        "extentZ": 6.6994,
+        "radius": 11.1817,
+        "centreX": 0.0096,
+        "centreZ": 3.35
+      }
+    },
+    "r-173-cam-meadow-willows": {
+      "path": "assets/scenery/tier-r/173/r-173-cam-meadow-willows.glb",
+      "bytes": 23576,
+      "triangles": 1196,
+      "compressed": true,
+      "footprint": {
+        "minX": -9.9392,
+        "maxX": 10.4867,
+        "minZ": 0.0003,
+        "maxZ": 9.8001,
+        "extentX": 20.4259,
+        "extentZ": 9.7997,
+        "radius": 10.213,
+        "centreX": 0.2738,
+        "centreZ": 4.9002
+      }
+    },
+    "r-173-cam-railway-girder-bridge": {
+      "path": "assets/scenery/tier-r/173/r-173-cam-railway-girder-bridge.glb",
+      "bytes": 11564,
+      "triangles": 856,
+      "compressed": true,
+      "footprint": {
+        "minX": -19,
+        "maxX": 19,
+        "minZ": 0.0009,
+        "maxZ": 6.9997,
+        "extentX": 38,
+        "extentZ": 6.9988,
+        "radius": 19,
+        "centreX": 0,
+        "centreZ": 3.5003
+      },
+      "span": {
+        "axis": "x",
+        "start": -19,
+        "length": 38,
+        "openings": []
+      }
+    },
+    "r-173-cam-timber-piled-towpath": {
+      "path": "assets/scenery/tier-r/173/r-173-cam-timber-piled-towpath.glb",
+      "bytes": 21068,
+      "triangles": 2124,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -0.1996,
+        "maxZ": 0.7996,
+        "extentX": 20,
+        "extentZ": 0.9992,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.3
+      }
+    },
+    "r-174-cam-timber-campshedding": {
+      "path": "assets/scenery/tier-r/174/r-174-cam-timber-campshedding.glb",
+      "bytes": 16812,
+      "triangles": 1448,
+      "compressed": true,
+      "footprint": {
+        "minX": -10,
+        "maxX": 10,
+        "minZ": -0.1994,
+        "maxZ": 0.8004,
+        "extentX": 20,
+        "extentZ": 0.9998,
+        "radius": 10,
+        "centreX": 0,
+        "centreZ": 0.3005
+      }
+    },
+    "r-174-chesterton-railway-bridge": {
+      "path": "assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
+      "bytes": 14044,
+      "triangles": 1476,
+      "compressed": true,
+      "footprint": {
+        "minX": -22.5,
+        "maxX": 22.5,
+        "minZ": 0,
+        "maxZ": 7.8986,
+        "extentX": 45,
+        "extentZ": 7.8986,
+        "radius": 22.5,
+        "centreX": 0,
+        "centreZ": 3.9493
+      },
+      "span": {
+        "axis": "x",
+        "start": -22.5,
+        "length": 45,
+        "openings": []
+      }
+    },
+    "r-174-ditton-meadow-willows": {
+      "path": "assets/scenery/tier-r/174/r-174-ditton-meadow-willows.glb",
+      "bytes": 27252,
+      "triangles": 1545,
+      "compressed": true,
+      "footprint": {
+        "minX": -13.41,
+        "maxX": 11.99,
+        "minZ": -0.0005,
+        "maxZ": 12.9994,
+        "extentX": 25.4,
+        "extentZ": 12.9998,
+        "radius": 12.7,
+        "centreX": -0.71,
+        "centreZ": 6.4995
       }
     },
     "scull-female": {
