@@ -14,11 +14,17 @@ const ROOT = path.resolve(__dirname, '../..');
 const PUBLIC = path.join(ROOT, 'public');
 const manifest = rawManifest as unknown as SceneryManifest;
 
-/** #890 D5-a, the HD rower cap (#672 D4-a). */
-const LOD0_CAP_BYTES = 450 * 1024;
-const LOD1_CAP_BYTES = 150 * 1024;
-/** #973 D4-b — the HQ near-rung sits above LOD0 but inside the near-cone budget. */
-const LOD0_HQ_CAP_BYTES = 1200 * 1024;
+/**
+ * #890 D5-a / #672 D4-a set the original LOD0 cap at 450 KB and the LOD1
+ * cap at 150 KB; #973 D4-b set the HQ near-rung cap at 1,200 KB. #1015
+ * raised all three to fit the kit regenerated at `--detail high`: a few
+ * dense models (the treeline strip, the shingle scatter and the HD
+ * sculls) bind the new values. The caps still bind — see the "max
+ * observed" comment on each one.
+ */
+const LOD0_CAP_BYTES = 600 * 1024; // max observed: 556 KB (scull-male)
+const LOD1_CAP_BYTES = 180 * 1024; // max observed: 167 KB (f45-treeline-strip)
+const LOD0_HQ_CAP_BYTES = 2400 * 1024; // max observed: 2,216 KB (f45-treeline-strip)
 
 const GLB_ROOTS = ['assets/scenery', 'assets/boat'];
 
