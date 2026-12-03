@@ -1,6 +1,12 @@
 // Heart Rate BLE integration leveraging standard Heart Rate Service (0x180D)
 // Characteristic: Heart Rate Measurement (0x2A37)
 import type { HeartRateSample } from '../types/index';
+import {
+  BleUnsupportedError,
+  recordBleConnectError,
+  recordBleConnectSuccess,
+  type BleStep,
+} from './bleConnectTelemetry';
 
 type EventCallback = (data: unknown) => void;
 
@@ -20,8 +26,10 @@ export class HeartRateBluetoothService {
   private readonly HR_MEASUREMENT_CHAR_UUID = '00002a37-0000-1000-8000-00805f9b34fb'; // Heart Rate Measurement characteristic
 
   async connect(): Promise<boolean> {
+    const startedAt = performance.now();
+    let step: BleStep = 'requestDevice';
     try {
-      if (!navigator.bluetooth) throw new Error('Web Bluetooth API not supported');
+      if (!navigator.bluetooth) throw new BleUnsupportedError('Web Bluetooth API not supported');
       // Guard against duplicate registration if already connected
       if (this.hrChar && this.device?.gatt?.connected) {
         this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
@@ -35,19 +43,25 @@ export class HeartRateBluetoothService {
 
       this.emit('connecting', { name: this.device.name });
       this.device.addEventListener('gattserverdisconnected', () => this.handleDisconnect());
+      step = 'gatt';
       this.server = await this.device.gatt?.connect() || null;
       if (!this.server) throw new Error('Failed to connect GATT server');
 
+      step = 'getPrimaryService';
       this.hrService = await this.server.getPrimaryService(this.HR_SERVICE_UUID);
+      step = 'getCharacteristic';
       this.hrChar = await this.hrService.getCharacteristic(this.HR_MEASUREMENT_CHAR_UUID);
+      step = 'startNotifications';
       await this.hrChar.startNotifications();
       this.hrChar.addEventListener('characteristicvaluechanged', (e) => this.handleHRNotification(e));
 
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
+      recordBleConnectSuccess({ role: 'hr', elapsedMs: performance.now() - startedAt });
       this.emit('connected', { name: this.device.name });
       return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      recordBleConnectError({ role: 'hr', step, error: err, elapsedMs: performance.now() - startedAt });
       this.emit('error', { message: msg });
       return false;
     }
