@@ -405,12 +405,18 @@ export const toEngineRoute = (
   const layoutEnrichment: RouteEnrichmentData | null =
     enrichment ??
     (routeTrack || resolvedWater.waterType === 'unknown' ? null : waterOnlyEnrichment(route.id, resolvedWater.waterType));
-  // FR3 — open water with no map data: the shore of every leg, not only the
-  // one a placement was laid out from, keeps the bank back.
-  const openShoreHalfWidth =
-    !enrichment && layoutEnrichment && OPEN_WATER_TYPES.has(resolvedWater.waterType)
-      ? layoutEnrichment.waterWidthMeters / 2
-      : null;
+  // FR3 — open water: the shore of every leg, not only the one a placement
+  // was laid out from, keeps the bank back. #1002: fires for any lake /
+  // reservoir / open-water course, whether or not the route arrived with
+  // real enrichment. On an imported rownative lake lap OSM only knows the
+  // channel's width along each perpendicular, which on a stake race or a
+  // lap is narrower than the water between the two legs — so the other
+  // leg's water polygon (if any) can't be relied on to drop scenery landed
+  // on a facing bank into the return leg's lane. The route's measured /
+  // tagged water width stands in for the open-water half-width.
+  const openShoreHalfWidth = OPEN_WATER_TYPES.has(resolvedWater.waterType)
+    ? (layoutEnrichment?.waterWidthMeters ?? waterWidthForType(resolvedWater.waterType)) / 2
+    : null;
 
   // The water-edges fn is built even without enrichment so the engine can
   // use a width that reflects a `waterWidthMeters` carried on a fallback
