@@ -1,38 +1,58 @@
 {
-  "totalBytes": 10172920,
+  "totalBytes": 13701020,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
-      "bytes": 5772,
-      "triangles": 680,
+      "bytes": 12700,
+      "triangles": 2176,
       "compressed": true,
       "footprint": {
         "minX": -0.15,
-        "maxX": 0.1499,
+        "maxX": 0.1496,
         "minZ": -0.1499,
         "maxZ": 0.1499,
-        "extentX": 0.2999,
+        "extentX": 0.2996,
         "extentZ": 0.2998,
-        "radius": 0.15,
-        "centreX": 0,
+        "radius": 0.1499,
+        "centreX": -0.0002,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.lod1.glb",
+        "bytes": 5580,
+        "triangles": 684
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.lod0_hq.glb",
+        "bytes": 47616,
+        "triangles": 10968
       }
     },
     "a02-buoy-turn-cylinder": {
       "path": "assets/scenery/tier-a/a02-buoy-turn-cylinder.glb",
-      "bytes": 33168,
-      "triangles": 1084,
+      "bytes": 36804,
+      "triangles": 1585,
       "compressed": true,
       "footprint": {
-        "minX": -0.3096,
+        "minX": -0.31,
         "maxX": 0.31,
         "minZ": -0.3099,
         "maxZ": 0.3099,
-        "extentX": 0.6196,
+        "extentX": 0.62,
         "extentZ": 0.6198,
-        "radius": 0.3099,
-        "centreX": 0.0002,
+        "radius": 0.31,
+        "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-a/a02-buoy-turn-cylinder.lod1.glb",
+        "bytes": 27916,
+        "triangles": 526
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a02-buoy-turn-cylinder.lod0_hq.glb",
+        "bytes": 47608,
+        "triangles": 4108
       }
     },
     "a03-pontoon-floating-dock": {
@@ -50,6 +70,11 @@
         "radius": 3,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a03-pontoon-floating-dock.lod0_hq.glb",
+        "bytes": 34620,
+        "triangles": 140
       }
     },
     "a04-launch-dock-fixed": {
@@ -67,12 +92,17 @@
         "radius": 6,
         "centreX": 0,
         "centreZ": -0.4349
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a04-launch-dock-fixed.lod0_hq.glb",
+        "bytes": 74228,
+        "triangles": 396
       }
     },
     "a05-stakeboat-platform": {
       "path": "assets/scenery/tier-a/a05-stakeboat-platform.glb",
-      "bytes": 17740,
-      "triangles": 245,
+      "bytes": 18252,
+      "triangles": 347,
       "compressed": true,
       "footprint": {
         "minX": -1.75,
@@ -84,6 +114,11 @@
         "radius": 1.75,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a05-stakeboat-platform.lod0_hq.glb",
+        "bytes": 21292,
+        "triangles": 1052
       }
     },
     "a06-finish-tower": {
@@ -101,6 +136,11 @@
         "radius": 1.725,
         "centreX": 0.075,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a06-finish-tower.lod0_hq.glb",
+        "bytes": 83072,
+        "triangles": 436
       }
     },
     "a07-distance-marker-post": {
@@ -118,12 +158,17 @@
         "radius": 0.45,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a07-distance-marker-post.lod0_hq.glb",
+        "bytes": 13040,
+        "triangles": 36
       }
     },
     "a08-umpire-launch": {
       "path": "assets/scenery/tier-a/a08-umpire-launch.glb",
-      "bytes": 56404,
-      "triangles": 2741,
+      "bytes": 70544,
+      "triangles": 6277,
       "compressed": true,
       "footprint": {
         "minX": -2.6,
@@ -138,14 +183,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-a/a08-umpire-launch.lod1.glb",
-        "bytes": 49476,
-        "triangles": 945
+        "bytes": 53328,
+        "triangles": 2023
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a08-umpire-launch.lod0_hq.glb",
+        "bytes": 170160,
+        "triangles": 35384
       }
     },
     "a09-gazebo-hexagonal": {
       "path": "assets/scenery/tier-a/a09-gazebo-hexagonal.glb",
-      "bytes": 55504,
-      "triangles": 1294,
+      "bytes": 60844,
+      "triangles": 1954,
       "compressed": true,
       "footprint": {
         "minX": -2.3,
@@ -157,6 +207,16 @@
         "radius": 2.3,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-a/a09-gazebo-hexagonal.lod1.glb",
+        "bytes": 54204,
+        "triangles": 670
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a09-gazebo-hexagonal.lod0_hq.glb",
+        "bytes": 70408,
+        "triangles": 6232
       }
     },
     "a10-slipway-ramp": {
@@ -174,12 +234,17 @@
         "radius": 3.975,
         "centreX": 1.975,
         "centreZ": 0.975
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a10-slipway-ramp.lod0_hq.glb",
+        "bytes": 15208,
+        "triangles": 36
       }
     },
     "a11-bank-railing": {
       "path": "assets/scenery/tier-a/a11-bank-railing.glb",
-      "bytes": 14776,
-      "triangles": 802,
+      "bytes": 17152,
+      "triangles": 1322,
       "compressed": true,
       "footprint": {
         "minX": -1.228,
@@ -191,12 +256,17 @@
         "radius": 1.228,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a11-bank-railing.lod0_hq.glb",
+        "bytes": 30136,
+        "triangles": 4364
       }
     },
     "a12-regatta-flagpole": {
       "path": "assets/scenery/tier-a/a12-regatta-flagpole.glb",
-      "bytes": 32860,
-      "triangles": 5897,
+      "bytes": 79200,
+      "triangles": 19314,
       "compressed": true,
       "footprint": {
         "minX": -0.0599,
@@ -205,20 +275,25 @@
         "maxZ": 0.0599,
         "extentX": 0.9599,
         "extentZ": 0.1199,
-        "radius": 0.4799,
-        "centreX": 0.4201,
+        "radius": 0.48,
+        "centreX": 0.42,
         "centreZ": -0.0001
       },
       "lod1": {
         "path": "assets/scenery/tier-a/a12-regatta-flagpole.lod1.glb",
-        "bytes": 15116,
-        "triangles": 1857
+        "bytes": 32268,
+        "triangles": 6083
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-a/a12-regatta-flagpole.lod0_hq.glb",
+        "bytes": 356592,
+        "triangles": 114697
       }
     },
     "b01-boathouse-new-england": {
       "path": "assets/scenery/tier-b/b01-boathouse-new-england.glb",
-      "bytes": 62696,
-      "triangles": 276,
+      "bytes": 62924,
+      "triangles": 300,
       "compressed": true,
       "footprint": {
         "minX": -15,
@@ -230,6 +305,11 @@
         "radius": 15,
         "centreX": 0,
         "centreZ": -0.7006
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-b/b01-boathouse-new-england.lod0_hq.glb",
+        "bytes": 63092,
+        "triangles": 396
       }
     },
     "b02-boathouse-uk-victorian": {
@@ -247,6 +327,11 @@
         "radius": 11.2,
         "centreX": 0,
         "centreZ": -0.075
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-b/b02-boathouse-uk-victorian.lod0_hq.glb",
+        "bytes": 38556,
+        "triangles": 128
       }
     },
     "b03-clubhouse-modern": {
@@ -264,12 +349,17 @@
         "radius": 12.2,
         "centreX": 0,
         "centreZ": -1.0244
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-b/b03-clubhouse-modern.lod0_hq.glb",
+        "bytes": 23216,
+        "triangles": 88
       }
     },
     "b04-boat-rack-outdoor": {
       "path": "assets/scenery/tier-b/b04-boat-rack-outdoor.glb",
-      "bytes": 71020,
-      "triangles": 11156,
+      "bytes": 192028,
+      "triangles": 46700,
       "compressed": true,
       "footprint": {
         "minX": -9,
@@ -284,14 +374,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-b/b04-boat-rack-outdoor.lod1.glb",
-        "bytes": 37312,
-        "triangles": 3576
+        "bytes": 86932,
+        "triangles": 14780
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-b/b04-boat-rack-outdoor.lod0_hq.glb",
+        "bytes": 473556,
+        "triangles": 350616
       }
     },
     "b05-quay-wall-stone": {
       "path": "assets/scenery/tier-b/b05-quay-wall-stone.glb",
-      "bytes": 47488,
-      "triangles": 9692,
+      "bytes": 101716,
+      "triangles": 38268,
       "compressed": true,
       "footprint": {
         "minX": -4,
@@ -306,8 +401,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-b/b05-quay-wall-stone.lod1.glb",
-        "bytes": 31396,
-        "triangles": 3148
+        "bytes": 50936,
+        "triangles": 12148
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-b/b05-quay-wall-stone.lod0_hq.glb",
+        "bytes": 489372,
+        "triangles": 254184
       }
     },
     "b06-wharf-warehouse": {
@@ -325,29 +425,44 @@
         "radius": 14,
         "centreX": 0,
         "centreZ": -1.4996
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-b/b06-wharf-warehouse.lod0_hq.glb",
+        "bytes": 34152,
+        "triangles": 284
       }
     },
     "b07-quay-crane": {
       "path": "assets/scenery/tier-b/b07-quay-crane.glb",
-      "bytes": 34632,
-      "triangles": 1478,
+      "bytes": 38668,
+      "triangles": 2141,
       "compressed": true,
       "footprint": {
         "minX": -5.5,
         "maxX": 5.5,
-        "minZ": -10.1772,
+        "minZ": -10.1775,
         "maxZ": 3.7,
         "extentX": 11,
-        "extentZ": 13.8772,
-        "radius": 6.9386,
+        "extentZ": 13.8775,
+        "radius": 6.9387,
         "centreX": 0,
-        "centreZ": -3.2386
+        "centreZ": -3.2387
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-b/b07-quay-crane.lod1.glb",
+        "bytes": 33220,
+        "triangles": 699
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-b/b07-quay-crane.lod0_hq.glb",
+        "bytes": 47660,
+        "triangles": 7076
       }
     },
     "b08-marina-pontoon-cluster": {
       "path": "assets/scenery/tier-b/b08-marina-pontoon-cluster.glb",
-      "bytes": 82596,
-      "triangles": 9434,
+      "bytes": 178120,
+      "triangles": 31635,
       "compressed": true,
       "footprint": {
         "minX": -20.25,
@@ -362,22 +477,27 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-b/b08-marina-pontoon-cluster.lod1.glb",
-        "bytes": 50196,
-        "triangles": 3025
+        "bytes": 82000,
+        "triangles": 10021
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-b/b08-marina-pontoon-cluster.lod0_hq.glb",
+        "bytes": 843092,
+        "triangles": 207268
       }
     },
     "c01-bridge-arch-masonry": {
       "path": "assets/scenery/tier-c/c01-bridge-arch-masonry.glb",
-      "bytes": 42872,
-      "triangles": 1104,
+      "bytes": 46152,
+      "triangles": 1713,
       "compressed": true,
       "footprint": {
         "minX": -30,
         "maxX": 30,
-        "minZ": -4.629,
-        "maxZ": 4.629,
+        "minZ": -4.6291,
+        "maxZ": 4.6291,
         "extentX": 60,
-        "extentZ": 9.258,
+        "extentZ": 9.2583,
         "radius": 30,
         "centreX": 0,
         "centreZ": 0
@@ -388,27 +508,37 @@
         "length": 60,
         "openings": [
           {
-            "centre": -19.75,
-            "width": 13.5,
-            "underside": 4
+            "centre": -20,
+            "width": 13,
+            "underside": 5.17
           },
           {
             "centre": 0,
             "width": 13,
-            "underside": 5.15
+            "underside": 5.17
           },
           {
-            "centre": 19.75,
-            "width": 13.5,
-            "underside": 3.8
+            "centre": 20,
+            "width": 13,
+            "underside": 5.17
           }
         ]
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-c/c01-bridge-arch-masonry.lod1.glb",
+        "bytes": 45236,
+        "triangles": 576
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c01-bridge-arch-masonry.lod0_hq.glb",
+        "bytes": 54204,
+        "triangles": 4116
       }
     },
     "c02-bridge-road-concrete": {
       "path": "assets/scenery/tier-c/c02-bridge-road-concrete.glb",
-      "bytes": 20124,
-      "triangles": 360,
+      "bytes": 20884,
+      "triangles": 668,
       "compressed": true,
       "footprint": {
         "minX": -40,
@@ -442,12 +572,17 @@
             "underside": 8.5
           }
         ]
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c02-bridge-road-concrete.lod0_hq.glb",
+        "bytes": 23688,
+        "triangles": 2076
       }
     },
     "c03-bridge-truss-steel": {
       "path": "assets/scenery/tier-c/c03-bridge-truss-steel.glb",
-      "bytes": 93812,
-      "triangles": 9468,
+      "bytes": 133256,
+      "triangles": 14364,
       "compressed": true,
       "footprint": {
         "minX": -35.25,
@@ -468,8 +603,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c03-bridge-truss-steel.lod1.glb",
-        "bytes": 85564,
-        "triangles": 2972
+        "bytes": 102324,
+        "triangles": 4472
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c03-bridge-truss-steel.lod0_hq.glb",
+        "bytes": 66528,
+        "triangles": 48204
       }
     },
     "c04-bridge-rail-girder": {
@@ -499,12 +639,17 @@
             "underside": 3.5
           }
         ]
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c04-bridge-rail-girder.lod0_hq.glb",
+        "bytes": 16932,
+        "triangles": 72
       }
     },
     "c05-bridge-bascule": {
       "path": "assets/scenery/tier-c/c05-bridge-bascule.glb",
-      "bytes": 26180,
-      "triangles": 798,
+      "bytes": 33448,
+      "triangles": 2370,
       "compressed": true,
       "footprint": {
         "minX": -15,
@@ -528,28 +673,38 @@
             "underside": 3
           }
         ]
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-c/c05-bridge-bascule.lod1.glb",
+        "bytes": 25728,
+        "triangles": 786
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c05-bridge-bascule.lod0_hq.glb",
+        "bytes": 73236,
+        "triangles": 12554
       }
     },
     "c06-bridge-foot-suspension": {
       "path": "assets/scenery/tier-c/c06-bridge-foot-suspension.glb",
-      "bytes": 68912,
-      "triangles": 5552,
+      "bytes": 81388,
+      "triangles": 8408,
       "compressed": true,
       "footprint": {
         "minX": -27.5392,
         "maxX": 27.5392,
-        "minZ": -1.6921,
-        "maxZ": 1.6917,
-        "extentX": 55.0783,
-        "extentZ": 3.3837,
+        "minZ": -1.6923,
+        "maxZ": 1.6923,
+        "extentX": 55.0784,
+        "extentZ": 3.3845,
         "radius": 27.5392,
         "centreX": 0,
-        "centreZ": -0.0002
+        "centreZ": 0
       },
       "span": {
         "axis": "x",
         "start": -27.5392,
-        "length": 55.0783,
+        "length": 55.0784,
         "openings": [
           {
             "centre": 0.2108,
@@ -560,33 +715,38 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c06-bridge-foot-suspension.lod1.glb",
-        "bytes": 59908,
-        "triangles": 1758
+        "bytes": 61836,
+        "triangles": 2628
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c06-bridge-foot-suspension.lod0_hq.glb",
+        "bytes": 115732,
+        "triangles": 28148
       }
     },
     "c07-bridge-dutch-lift": {
       "path": "assets/scenery/tier-c/c07-bridge-dutch-lift.glb",
-      "bytes": 40456,
-      "triangles": 1821,
+      "bytes": 52416,
+      "triangles": 2739,
       "compressed": true,
       "footprint": {
-        "minX": -3.2436,
+        "minX": -3.2438,
         "maxX": 7,
         "minZ": -2.3001,
         "maxZ": 2.3001,
-        "extentX": 10.2436,
+        "extentX": 10.2438,
         "extentZ": 4.6003,
-        "radius": 5.1218,
-        "centreX": 1.8782,
+        "radius": 5.1219,
+        "centreX": 1.8781,
         "centreZ": 0
       },
       "span": {
         "axis": "x",
-        "start": -3.2436,
-        "length": 10.2436,
+        "start": -3.2438,
+        "length": 10.2438,
         "openings": [
           {
-            "centre": 4.2564,
+            "centre": 4.2562,
             "width": 6,
             "underside": 3.8
           }
@@ -594,14 +754,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c07-bridge-dutch-lift.lod1.glb",
-        "bytes": 38704,
-        "triangles": 603
+        "bytes": 42316,
+        "triangles": 885
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c07-bridge-dutch-lift.lod0_hq.glb",
+        "bytes": 47236,
+        "triangles": 9084
       }
     },
     "c08-bridge-cantilever": {
       "path": "assets/scenery/tier-c/c08-bridge-cantilever.glb",
-      "bytes": 34912,
-      "triangles": 2770,
+      "bytes": 38608,
+      "triangles": 4198,
       "compressed": true,
       "footprint": {
         "minX": -60.2114,
@@ -628,8 +793,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c08-bridge-cantilever.lod1.glb",
-        "bytes": 28768,
-        "triangles": 874
+        "bytes": 29632,
+        "triangles": 1310
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c08-bridge-cantilever.lod0_hq.glb",
+        "bytes": 57896,
+        "triangles": 14068
       }
     },
     "d-osm-apartments-large": {
@@ -652,6 +822,11 @@
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.lod1.glb",
         "bytes": 52732,
         "triangles": 592
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.lod0_hq.glb",
+        "bytes": 104536,
+        "triangles": 1728
       }
     },
     "d-osm-apartments-medium": {
@@ -669,6 +844,11 @@
         "radius": 11.2,
         "centreX": 0,
         "centreZ": -0.0999
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-apartments-medium.lod0_hq.glb",
+        "bytes": 45460,
+        "triangles": 552
       }
     },
     "d-osm-apartments-small": {
@@ -686,12 +866,17 @@
         "radius": 7.1,
         "centreX": 0,
         "centreZ": -0.9499
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-apartments-small.lod0_hq.glb",
+        "bytes": 29440,
+        "triangles": 216
       }
     },
     "d-osm-church-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-church-large.glb",
-      "bytes": 65292,
-      "triangles": 2344,
+      "bytes": 73480,
+      "triangles": 5482,
       "compressed": true,
       "footprint": {
         "minX": -11.1001,
@@ -703,12 +888,22 @@
         "radius": 12.05,
         "centreX": 0.95,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-d-osm/d-osm-church-large.lod1.glb",
+        "bytes": 60516,
+        "triangles": 1870
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-church-large.lod0_hq.glb",
+        "bytes": 111940,
+        "triangles": 25636
       }
     },
     "d-osm-church-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-church-medium.glb",
-      "bytes": 36300,
-      "triangles": 128,
+      "bytes": 36860,
+      "triangles": 160,
       "compressed": true,
       "footprint": {
         "minX": -7.85,
@@ -720,12 +915,17 @@
         "radius": 7.925,
         "centreX": 0.075,
         "centreZ": -0.15
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-church-medium.lod0_hq.glb",
+        "bytes": 36948,
+        "triangles": 240
       }
     },
     "d-osm-church-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-church-small.glb",
-      "bytes": 29152,
-      "triangles": 92,
+      "bytes": 29720,
+      "triangles": 124,
       "compressed": true,
       "footprint": {
         "minX": -4,
@@ -737,6 +937,11 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": -0.0751
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-church-small.lod0_hq.glb",
+        "bytes": 29732,
+        "triangles": 192
       }
     },
     "d-osm-commercial-large": {
@@ -754,6 +959,11 @@
         "radius": 12.7,
         "centreX": 0,
         "centreZ": -1.0497
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-commercial-large.lod0_hq.glb",
+        "bytes": 36024,
+        "triangles": 300
       }
     },
     "d-osm-commercial-medium": {
@@ -771,6 +981,11 @@
         "radius": 10.2,
         "centreX": 0,
         "centreZ": -0.8499
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-commercial-medium.lod0_hq.glb",
+        "bytes": 29972,
+        "triangles": 228
       }
     },
     "d-osm-commercial-small": {
@@ -788,23 +1003,33 @@
         "radius": 6.1,
         "centreX": 0,
         "centreZ": -0.0451
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-commercial-small.lod0_hq.glb",
+        "bytes": 23624,
+        "triangles": 96
       }
     },
     "d-osm-house-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-house-large.glb",
-      "bytes": 45828,
-      "triangles": 636,
+      "bytes": 48384,
+      "triangles": 1100,
       "compressed": true,
       "footprint": {
-        "minX": -8.3466,
+        "minX": -8.35,
         "maxX": 8,
         "minZ": -7.74,
-        "maxZ": 8.5992,
-        "extentX": 16.3466,
-        "extentZ": 16.3392,
-        "radius": 8.1733,
-        "centreX": -0.1733,
-        "centreZ": 0.4296
+        "maxZ": 8.599,
+        "extentX": 16.35,
+        "extentZ": 16.339,
+        "radius": 8.175,
+        "centreX": -0.175,
+        "centreZ": 0.4295
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-house-large.lod0_hq.glb",
+        "bytes": 62420,
+        "triangles": 4396
       }
     },
     "d-osm-house-medium": {
@@ -822,6 +1047,11 @@
         "radius": 6,
         "centreX": 0,
         "centreZ": -0.0751
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-house-medium.lod0_hq.glb",
+        "bytes": 27784,
+        "triangles": 88
       }
     },
     "d-osm-house-small": {
@@ -839,12 +1069,17 @@
         "radius": 3.5,
         "centreX": 0,
         "centreZ": -0.0749
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-house-small.lod0_hq.glb",
+        "bytes": 21300,
+        "triangles": 68
       }
     },
     "d-osm-industrial-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-industrial-large.glb",
-      "bytes": 38820,
-      "triangles": 484,
+      "bytes": 39152,
+      "triangles": 535,
       "compressed": true,
       "footprint": {
         "minX": -25,
@@ -856,12 +1091,17 @@
         "radius": 25,
         "centreX": 0,
         "centreZ": 0.4202
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-industrial-large.lod0_hq.glb",
+        "bytes": 42344,
+        "triangles": 1240
       }
     },
     "d-osm-industrial-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-industrial-medium.glb",
-      "bytes": 29632,
-      "triangles": 400,
+      "bytes": 29948,
+      "triangles": 451,
       "compressed": true,
       "footprint": {
         "minX": -15,
@@ -873,6 +1113,11 @@
         "radius": 15,
         "centreX": 0,
         "centreZ": -0.03
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-industrial-medium.lod0_hq.glb",
+        "bytes": 33064,
+        "triangles": 1156
       }
     },
     "d-osm-industrial-small": {
@@ -890,6 +1135,11 @@
         "radius": 7.5,
         "centreX": 0,
         "centreZ": -0.055
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-industrial-small.lod0_hq.glb",
+        "bytes": 22248,
+        "triangles": 92
       }
     },
     "d-osm-residential-large": {
@@ -907,12 +1157,17 @@
         "radius": 9.2,
         "centreX": 0,
         "centreZ": -0.0501
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-residential-large.lod0_hq.glb",
+        "bytes": 81904,
+        "triangles": 1308
       }
     },
     "d-osm-residential-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-residential-medium.glb",
-      "bytes": 27736,
-      "triangles": 200,
+      "bytes": 27936,
+      "triangles": 220,
       "compressed": true,
       "footprint": {
         "minX": -7,
@@ -924,6 +1179,11 @@
         "radius": 7,
         "centreX": 0,
         "centreZ": -0.1249
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-residential-medium.lod0_hq.glb",
+        "bytes": 28124,
+        "triangles": 320
       }
     },
     "d-osm-residential-small": {
@@ -941,12 +1201,17 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": -0.075
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d-osm/d-osm-residential-small.lod0_hq.glb",
+        "bytes": 21304,
+        "triangles": 68
       }
     },
     "d-ce-01-baroque-church-onion": {
       "path": "assets/scenery/tier-d/d-ce-01-baroque-church-onion.glb",
-      "bytes": 32176,
-      "triangles": 1684,
+      "bytes": 43832,
+      "triangles": 4155,
       "compressed": true,
       "footprint": {
         "minX": -14,
@@ -961,8 +1226,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-ce-01-baroque-church-onion.lod1.glb",
-        "bytes": 26344,
-        "triangles": 547
+        "bytes": 30704,
+        "triangles": 1327
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-ce-01-baroque-church-onion.lod0_hq.glb",
+        "bytes": 104760,
+        "triangles": 19226
       }
     },
     "d-ce-02-panelak-block": {
@@ -980,23 +1250,33 @@
         "radius": 30.1,
         "centreX": 0,
         "centreZ": -0.0997
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-ce-02-panelak-block.lod0_hq.glb",
+        "bytes": 29356,
+        "triangles": 324
       }
     },
     "d-ce-03-riverside-villa": {
       "path": "assets/scenery/tier-d/d-ce-03-riverside-villa.glb",
-      "bytes": 23316,
-      "triangles": 406,
+      "bytes": 25616,
+      "triangles": 832,
       "compressed": true,
       "footprint": {
-        "minX": -8.8962,
+        "minX": -8.9,
         "maxX": 8.5,
         "minZ": -9.2499,
-        "maxZ": 7.8991,
-        "extentX": 17.3962,
-        "extentZ": 17.149,
-        "radius": 8.6981,
-        "centreX": -0.1981,
-        "centreZ": -0.6754
+        "maxZ": 7.8989,
+        "extentX": 17.4,
+        "extentZ": 17.1488,
+        "radius": 8.7,
+        "centreX": -0.2,
+        "centreZ": -0.6755
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-ce-03-riverside-villa.lod0_hq.glb",
+        "bytes": 38928,
+        "triangles": 3952
       }
     },
     "d-ce-04-hydro-weir-house": {
@@ -1014,6 +1294,11 @@
         "radius": 21,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-ce-04-hydro-weir-house.lod0_hq.glb",
+        "bytes": 21476,
+        "triangles": 80
       }
     },
     "d-gb-01-terrace-brick": {
@@ -1031,12 +1316,17 @@
         "radius": 12,
         "centreX": 0,
         "centreZ": -0.6002
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-gb-01-terrace-brick.lod0_hq.glb",
+        "bytes": 23944,
+        "triangles": 128
       }
     },
     "d-gb-02-church-square-tower": {
       "path": "assets/scenery/tier-d/d-gb-02-church-square-tower.glb",
-      "bytes": 37600,
-      "triangles": 1916,
+      "bytes": 53332,
+      "triangles": 4878,
       "compressed": true,
       "footprint": {
         "minX": -17.6,
@@ -1051,14 +1341,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-gb-02-church-square-tower.lod1.glb",
-        "bytes": 31996,
-        "triangles": 641
+        "bytes": 38164,
+        "triangles": 1568
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-gb-02-church-square-tower.lod0_hq.glb",
+        "bytes": 104412,
+        "triangles": 24232
       }
     },
     "d-gb-03-riverside-pub": {
       "path": "assets/scenery/tier-d/d-gb-03-riverside-pub.glb",
-      "bytes": 39784,
-      "triangles": 1312,
+      "bytes": 44900,
+      "triangles": 2330,
       "compressed": true,
       "footprint": {
         "minX": -8,
@@ -1070,6 +1365,16 @@
         "radius": 8,
         "centreX": 0,
         "centreZ": -2.25
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-d/d-gb-03-riverside-pub.lod1.glb",
+        "bytes": 37984,
+        "triangles": 782
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-gb-03-riverside-pub.lod0_hq.glb",
+        "bytes": 56052,
+        "triangles": 9636
       }
     },
     "d-gb-04-stone-cottage": {
@@ -1087,6 +1392,11 @@
         "radius": 5,
         "centreX": 0,
         "centreZ": -0.0749
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-gb-04-stone-cottage.lod0_hq.glb",
+        "bytes": 20444,
+        "triangles": 56
       }
     },
     "d-gb-05-stone-barn": {
@@ -1104,12 +1414,17 @@
         "radius": 11.5,
         "centreX": 2.5,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-gb-05-stone-barn.lod0_hq.glb",
+        "bytes": 17964,
+        "triangles": 56
       }
     },
     "d-gb-06-regatta-marquee": {
       "path": "assets/scenery/tier-d/d-gb-06-regatta-marquee.glb",
-      "bytes": 23500,
-      "triangles": 1608,
+      "bytes": 24396,
+      "triangles": 2424,
       "compressed": true,
       "footprint": {
         "minX": -10,
@@ -1124,14 +1439,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-gb-06-regatta-marquee.lod1.glb",
-        "bytes": 20124,
-        "triangles": 512
+        "bytes": 20296,
+        "triangles": 768
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-gb-06-regatta-marquee.lod0_hq.glb",
+        "bytes": 24016,
+        "triangles": 8064
       }
     },
     "d-gb-07-small-shop": {
       "path": "assets/scenery/tier-d/d-gb-07-small-shop.glb",
-      "bytes": 34092,
-      "triangles": 352,
+      "bytes": 34436,
+      "triangles": 403,
       "compressed": true,
       "footprint": {
         "minX": -4,
@@ -1143,12 +1463,17 @@
         "radius": 4.3915,
         "centreX": 0,
         "centreZ": -0.8915
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-gb-07-small-shop.lod0_hq.glb",
+        "bytes": 37696,
+        "triangles": 1108
       }
     },
     "d-it-01-po-palazzo": {
       "path": "assets/scenery/tier-d/d-it-01-po-palazzo.glb",
-      "bytes": 26244,
-      "triangles": 224,
+      "bytes": 26432,
+      "triangles": 240,
       "compressed": true,
       "footprint": {
         "minX": -15.5,
@@ -1160,12 +1485,17 @@
         "radius": 15.5,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-it-01-po-palazzo.lod0_hq.glb",
+        "bytes": 26452,
+        "triangles": 312
       }
     },
     "d-it-02-castello-valentino": {
       "path": "assets/scenery/tier-d/d-it-02-castello-valentino.glb",
-      "bytes": 26536,
-      "triangles": 171,
+      "bytes": 27496,
+      "triangles": 287,
       "compressed": true,
       "footprint": {
         "minX": -31.75,
@@ -1177,6 +1507,11 @@
         "radius": 31.75,
         "centreX": 0,
         "centreZ": -2.1255
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-it-02-castello-valentino.lod0_hq.glb",
+        "bytes": 27144,
+        "triangles": 772
       }
     },
     "d-it-03-arcaded-embankment": {
@@ -1194,28 +1529,38 @@
         "radius": 15,
         "centreX": 0,
         "centreZ": -0.4752
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-it-03-arcaded-embankment.lod0_hq.glb",
+        "bytes": 20380,
+        "triangles": 144
       }
     },
     "d-it-04-orchard-tree-row": {
       "path": "assets/scenery/tier-d/d-it-04-orchard-tree-row.glb",
-      "bytes": 76676,
-      "triangles": 10080,
+      "bytes": 166820,
+      "triangles": 30934,
       "compressed": true,
       "footprint": {
         "minX": -8.6,
-        "maxX": 8.6999,
-        "minZ": -1.5988,
-        "maxZ": 1.5988,
+        "maxX": 8.6998,
+        "minZ": -1.5989,
+        "maxZ": 1.5989,
         "extentX": 17.2999,
-        "extentZ": 3.1976,
+        "extentZ": 3.1978,
         "radius": 8.6499,
         "centreX": 0.0499,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-it-04-orchard-tree-row.lod1.glb",
-        "bytes": 44064,
-        "triangles": 3204
+        "bytes": 78204,
+        "triangles": 9774
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-it-04-orchard-tree-row.lod0_hq.glb",
+        "bytes": 559148,
+        "triangles": 159464
       }
     },
     "d-nl-01-gabled-canal-house": {
@@ -1233,29 +1578,39 @@
         "radius": 6.4502,
         "centreX": 0,
         "centreZ": -0.4498
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-nl-01-gabled-canal-house.lod0_hq.glb",
+        "bytes": 31516,
+        "triangles": 156
       }
     },
     "d-nl-02-polder-windmill": {
       "path": "assets/scenery/tier-d/d-nl-02-polder-windmill.glb",
-      "bytes": 37792,
-      "triangles": 760,
+      "bytes": 40768,
+      "triangles": 1291,
       "compressed": true,
       "footprint": {
         "minX": -6.5,
         "maxX": 6.5,
-        "minZ": -5.9981,
-        "maxZ": 5.9981,
+        "minZ": -5.9978,
+        "maxZ": 5.9978,
         "extentX": 13,
-        "extentZ": 11.9963,
+        "extentZ": 11.9956,
         "radius": 6.5,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-nl-02-polder-windmill.lod0_hq.glb",
+        "bytes": 60508,
+        "triangles": 5892
       }
     },
     "d-nl-03-polder-farmhouse": {
       "path": "assets/scenery/tier-d/d-nl-03-polder-farmhouse.glb",
-      "bytes": 19496,
-      "triangles": 92,
+      "bytes": 19928,
+      "triangles": 116,
       "compressed": true,
       "footprint": {
         "minX": -12.5,
@@ -1267,12 +1622,17 @@
         "radius": 12.5,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-nl-03-polder-farmhouse.lod0_hq.glb",
+        "bytes": 19868,
+        "triangles": 212
       }
     },
     "d-nl-04-canal-lock": {
       "path": "assets/scenery/tier-d/d-nl-04-canal-lock.glb",
-      "bytes": 23216,
-      "triangles": 1076,
+      "bytes": 23924,
+      "triangles": 1684,
       "compressed": true,
       "footprint": {
         "minX": -18.5,
@@ -1284,12 +1644,22 @@
         "radius": 16.75,
         "centreX": -1.75,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-d/d-nl-04-canal-lock.lod1.glb",
+        "bytes": 22616,
+        "triangles": 584
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-nl-04-canal-lock.lod0_hq.glb",
+        "bytes": 26952,
+        "triangles": 4100
       }
     },
     "d-nl-05-wind-turbine": {
       "path": "assets/scenery/tier-d/d-nl-05-wind-turbine.glb",
-      "bytes": 29624,
-      "triangles": 1665,
+      "bytes": 43300,
+      "triangles": 5033,
       "compressed": true,
       "footprint": {
         "minX": -23.2034,
@@ -1304,8 +1674,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-nl-05-wind-turbine.lod1.glb",
-        "bytes": 23528,
-        "triangles": 552
+        "bytes": 28080,
+        "triangles": 1612
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-nl-05-wind-turbine.lod0_hq.glb",
+        "bytes": 126348,
+        "triangles": 28520
       }
     },
     "d-nl-06-reed-bank-edge": {
@@ -1323,12 +1698,17 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-nl-06-reed-bank-edge.lod0_hq.glb",
+        "bytes": 136428,
+        "triangles": 648
       }
     },
     "d-us-01-clapboard-house": {
       "path": "assets/scenery/tier-d/d-us-01-clapboard-house.glb",
-      "bytes": 21788,
-      "triangles": 292,
+      "bytes": 22096,
+      "triangles": 343,
       "compressed": true,
       "footprint": {
         "minX": -6,
@@ -1340,6 +1720,11 @@
         "radius": 6,
         "centreX": 0,
         "centreZ": -0.0751
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-us-01-clapboard-house.lod0_hq.glb",
+        "bytes": 25288,
+        "triangles": 1048
       }
     },
     "d-us-02-brick-mill": {
@@ -1357,12 +1742,17 @@
         "radius": 35,
         "centreX": 0,
         "centreZ": -0.0255
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-us-02-brick-mill.lod0_hq.glb",
+        "bytes": 21480,
+        "triangles": 80
       }
     },
     "d-us-03-collegiate-dome": {
       "path": "assets/scenery/tier-d/d-us-03-collegiate-dome.glb",
-      "bytes": 38516,
-      "triangles": 2340,
+      "bytes": 50908,
+      "triangles": 4657,
       "compressed": true,
       "footprint": {
         "minX": -22.5,
@@ -1377,36 +1767,46 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-us-03-collegiate-dome.lod1.glb",
-        "bytes": 33860,
-        "triangles": 750
+        "bytes": 37532,
+        "triangles": 1478
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-us-03-collegiate-dome.lod0_hq.glb",
+        "bytes": 83104,
+        "triangles": 19034
       }
     },
     "d-us-04-collegiate-tower": {
       "path": "assets/scenery/tier-d/d-us-04-collegiate-tower.glb",
-      "bytes": 21024,
-      "triangles": 2220,
+      "bytes": 24376,
+      "triangles": 5172,
       "compressed": true,
       "footprint": {
-        "minX": -6.3989,
-        "maxX": 6.4001,
+        "minX": -6.4,
+        "maxX": 6.4,
         "minZ": -6.3997,
         "maxZ": 6.3997,
-        "extentX": 12.799,
+        "extentX": 12.8,
         "extentZ": 12.7995,
-        "radius": 6.3997,
-        "centreX": 0.0006,
+        "radius": 6.4,
+        "centreX": 0,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-us-04-collegiate-tower.lod1.glb",
-        "bytes": 18828,
-        "triangles": 732
+        "bytes": 20072,
+        "triangles": 1656
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-us-04-collegiate-tower.lod0_hq.glb",
+        "bytes": 47208,
+        "triangles": 27248
       }
     },
     "d-us-05-water-tower": {
       "path": "assets/scenery/tier-d/d-us-05-water-tower.glb",
-      "bytes": 21472,
-      "triangles": 880,
+      "bytes": 25292,
+      "triangles": 1447,
       "compressed": true,
       "footprint": {
         "minX": -4.8936,
@@ -1418,6 +1818,11 @@
         "radius": 4.8985,
         "centreX": 0.003,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-us-05-water-tower.lod0_hq.glb",
+        "bytes": 42780,
+        "triangles": 5352
       }
     },
     "d-us-06-highway-sign-gantry": {
@@ -1435,6 +1840,11 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 0.0875
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-us-06-highway-sign-gantry.lod0_hq.glb",
+        "bytes": 13216,
+        "triangles": 48
       }
     },
     "d-us-07-mid-rise-office": {
@@ -1452,430 +1862,475 @@
         "radius": 14.5,
         "centreX": 0,
         "centreZ": -1.1247
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-d/d-us-07-mid-rise-office.lod0_hq.glb",
+        "bytes": 34072,
+        "triangles": 312
       }
     },
     "e01-london-plane-autumn": {
       "path": "assets/scenery/tier-e/e01-london-plane-autumn.glb",
-      "bytes": 22268,
-      "triangles": 2958,
+      "bytes": 55392,
+      "triangles": 9726,
       "compressed": true,
       "footprint": {
-        "minX": -6.5005,
-        "maxX": 6.4989,
+        "minX": -6.5,
+        "maxX": 6.4993,
         "minZ": -6.4947,
         "maxZ": 6.4947,
         "extentX": 12.9993,
         "extentZ": 12.9893,
         "radius": 6.4997,
-        "centreX": -0.0008,
+        "centreX": -0.0003,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e01-london-plane-autumn.lod1.glb",
-        "bytes": 11344,
-        "triangles": 928
+        "bytes": 23060,
+        "triangles": 3060
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e01-london-plane-autumn.lod0_hq.glb",
+        "bytes": 303292,
+        "triangles": 50302
       }
     },
     "e01-london-plane": {
       "path": "assets/scenery/tier-e/e01-london-plane.glb",
-      "bytes": 22296,
-      "triangles": 2960,
+      "bytes": 55396,
+      "triangles": 9726,
       "compressed": true,
       "footprint": {
-        "minX": -6.5005,
-        "maxX": 6.4989,
+        "minX": -6.5,
+        "maxX": 6.4993,
         "minZ": -6.4947,
         "maxZ": 6.4947,
         "extentX": 12.9993,
         "extentZ": 12.9893,
         "radius": 6.4997,
-        "centreX": -0.0008,
+        "centreX": -0.0003,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e01-london-plane.lod1.glb",
-        "bytes": 11320,
-        "triangles": 928
+        "bytes": 23060,
+        "triangles": 3060
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e01-london-plane.lod0_hq.glb",
-        "bytes": 301420,
+        "bytes": 303292,
         "triangles": 50302
       }
     },
     "e02-weeping-willow-autumn": {
       "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
-      "bytes": 15148,
-      "triangles": 1862,
+      "bytes": 32696,
+      "triangles": 5296,
       "compressed": true,
       "footprint": {
-        "minX": -6.8,
-        "maxX": 6.7949,
-        "minZ": -6.7949,
-        "maxZ": 6.7949,
-        "extentX": 13.5949,
-        "extentZ": 13.5899,
-        "radius": 6.7974,
-        "centreX": -0.0026,
+        "minX": -6.7929,
+        "maxX": 6.7965,
+        "minZ": -6.7955,
+        "maxZ": 6.7955,
+        "extentX": 13.5894,
+        "extentZ": 13.591,
+        "radius": 6.7955,
+        "centreX": 0.0018,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.lod1.glb",
-        "bytes": 8088,
-        "triangles": 582
+        "bytes": 14344,
+        "triangles": 1666
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.lod0_hq.glb",
+        "bytes": 206504,
+        "triangles": 29064
       }
     },
     "e02-weeping-willow": {
       "path": "assets/scenery/tier-e/e02-weeping-willow.glb",
-      "bytes": 15016,
-      "triangles": 1862,
+      "bytes": 32696,
+      "triangles": 5296,
       "compressed": true,
       "footprint": {
-        "minX": -6.8,
-        "maxX": 6.7949,
-        "minZ": -6.7949,
-        "maxZ": 6.7949,
-        "extentX": 13.5949,
-        "extentZ": 13.5899,
-        "radius": 6.7974,
-        "centreX": -0.0026,
+        "minX": -6.7929,
+        "maxX": 6.7965,
+        "minZ": -6.7955,
+        "maxZ": 6.7955,
+        "extentX": 13.5894,
+        "extentZ": 13.591,
+        "radius": 6.7955,
+        "centreX": 0.0018,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.lod1.glb",
-        "bytes": 8100,
-        "triangles": 582
+        "bytes": 14344,
+        "triangles": 1666
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
-        "bytes": 205812,
+        "bytes": 206504,
         "triangles": 29064
       }
     },
     "e03-lombardy-poplar-autumn": {
       "path": "assets/scenery/tier-e/e03-lombardy-poplar-autumn.glb",
-      "bytes": 19700,
-      "triangles": 3264,
+      "bytes": 61692,
+      "triangles": 12940,
       "compressed": true,
       "footprint": {
-        "minX": -2.3993,
-        "maxX": 2.379,
-        "minZ": -2.3985,
-        "maxZ": 2.3985,
-        "extentX": 4.7783,
-        "extentZ": 4.797,
-        "radius": 2.3985,
-        "centreX": -0.0101,
+        "minX": -2.4005,
+        "maxX": 2.3965,
+        "minZ": -2.4,
+        "maxZ": 2.4,
+        "extentX": 4.797,
+        "extentZ": 4.8001,
+        "radius": 2.4,
+        "centreX": -0.002,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar-autumn.lod1.glb",
-        "bytes": 9096,
-        "triangles": 1028
+        "bytes": 23320,
+        "triangles": 4074
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e03-lombardy-poplar-autumn.lod0_hq.glb",
+        "bytes": 416828,
+        "triangles": 86964
       }
     },
     "e03-lombardy-poplar": {
       "path": "assets/scenery/tier-e/e03-lombardy-poplar.glb",
-      "bytes": 19784,
-      "triangles": 3266,
+      "bytes": 61692,
+      "triangles": 12940,
       "compressed": true,
       "footprint": {
-        "minX": -2.3993,
-        "maxX": 2.379,
-        "minZ": -2.3985,
-        "maxZ": 2.3985,
-        "extentX": 4.7783,
-        "extentZ": 4.797,
-        "radius": 2.3985,
-        "centreX": -0.0101,
+        "minX": -2.4005,
+        "maxX": 2.3965,
+        "minZ": -2.4,
+        "maxZ": 2.4,
+        "extentX": 4.797,
+        "extentZ": 4.8001,
+        "radius": 2.4,
+        "centreX": -0.002,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar.lod1.glb",
-        "bytes": 9064,
-        "triangles": 1028
+        "bytes": 23320,
+        "triangles": 4074
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar.lod0_hq.glb",
-        "bytes": 416320,
-        "triangles": 86890
+        "bytes": 416828,
+        "triangles": 86964
       }
     },
     "e04-english-oak-autumn": {
       "path": "assets/scenery/tier-e/e04-english-oak-autumn.glb",
-      "bytes": 18996,
-      "triangles": 2420,
+      "bytes": 43844,
+      "triangles": 7760,
       "compressed": true,
       "footprint": {
-        "minX": -7.4,
-        "maxX": 7.6989,
+        "minX": -7.4005,
+        "maxX": 7.7005,
         "minZ": -6.4958,
         "maxZ": 6.6975,
-        "extentX": 15.0988,
+        "extentX": 15.1009,
         "extentZ": 13.1932,
-        "radius": 7.5494,
-        "centreX": 0.1494,
+        "radius": 7.5505,
+        "centreX": 0.15,
         "centreZ": 0.1009
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e04-english-oak-autumn.lod1.glb",
-        "bytes": 10116,
-        "triangles": 758
+        "bytes": 19188,
+        "triangles": 2440
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e04-english-oak-autumn.lod0_hq.glb",
+        "bytes": 251628,
+        "triangles": 38950
       }
     },
     "e04-english-oak": {
       "path": "assets/scenery/tier-e/e04-english-oak.glb",
-      "bytes": 18924,
-      "triangles": 2422,
+      "bytes": 43844,
+      "triangles": 7760,
       "compressed": true,
       "footprint": {
-        "minX": -7.4,
-        "maxX": 7.6989,
+        "minX": -7.4005,
+        "maxX": 7.7005,
         "minZ": -6.4958,
         "maxZ": 6.6975,
-        "extentX": 15.0988,
+        "extentX": 15.1009,
         "extentZ": 13.1932,
-        "radius": 7.5494,
-        "centreX": 0.1494,
+        "radius": 7.5505,
+        "centreX": 0.15,
         "centreZ": 0.1009
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e04-english-oak.lod1.glb",
-        "bytes": 10092,
-        "triangles": 758
+        "bytes": 19188,
+        "triangles": 2440
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e04-english-oak.lod0_hq.glb",
-        "bytes": 252284,
+        "bytes": 251628,
         "triangles": 38950
       }
     },
     "e05-red-maple-autumn": {
       "path": "assets/scenery/tier-e/e05-red-maple-autumn.glb",
-      "bytes": 13792,
-      "triangles": 1766,
+      "bytes": 28676,
+      "triangles": 4724,
       "compressed": true,
       "footprint": {
-        "minX": -4.1999,
-        "maxX": 4.1992,
+        "minX": -4.1962,
+        "maxX": 4.1988,
         "minZ": -4.1964,
         "maxZ": 4.1964,
-        "extentX": 8.3991,
+        "extentX": 8.3949,
         "extentZ": 8.3929,
-        "radius": 4.1995,
-        "centreX": -0.0003,
+        "radius": 4.1975,
+        "centreX": 0.0013,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e05-red-maple-autumn.lod1.glb",
-        "bytes": 7308,
-        "triangles": 604
+        "bytes": 12624,
+        "triangles": 1486
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e05-red-maple-autumn.lod0_hq.glb",
+        "bytes": 210204,
+        "triangles": 27462
       }
     },
     "e05-red-maple": {
       "path": "assets/scenery/tier-e/e05-red-maple.glb",
-      "bytes": 13744,
-      "triangles": 1766,
+      "bytes": 28676,
+      "triangles": 4724,
       "compressed": true,
       "footprint": {
-        "minX": -4.1999,
-        "maxX": 4.1992,
+        "minX": -4.1962,
+        "maxX": 4.1988,
         "minZ": -4.1964,
         "maxZ": 4.1964,
-        "extentX": 8.3991,
+        "extentX": 8.3949,
         "extentZ": 8.3929,
-        "radius": 4.1995,
-        "centreX": -0.0003,
+        "radius": 4.1975,
+        "centreX": 0.0013,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e05-red-maple.lod1.glb",
-        "bytes": 7332,
-        "triangles": 604
+        "bytes": 12624,
+        "triangles": 1486
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e05-red-maple.lod0_hq.glb",
-        "bytes": 209992,
+        "bytes": 210204,
         "triangles": 27462
       }
     },
     "e06-white-birch-autumn": {
       "path": "assets/scenery/tier-e/e06-white-birch-autumn.glb",
-      "bytes": 78520,
-      "triangles": 12224,
+      "bytes": 225964,
+      "triangles": 38284,
       "compressed": true,
       "footprint": {
         "minX": -2.9004,
-        "maxX": 2.7994,
-        "minZ": -2.5982,
+        "maxX": 2.7995,
+        "minZ": -2.5962,
         "maxZ": 2.4982,
         "extentX": 5.6999,
-        "extentZ": 5.0963,
+        "extentZ": 5.0944,
         "radius": 2.8499,
         "centreX": -0.0505,
-        "centreZ": -0.05
+        "centreZ": -0.049
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e06-white-birch-autumn.lod1.glb",
-        "bytes": 30940,
-        "triangles": 3882
+        "bytes": 82672,
+        "triangles": 12056
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e06-white-birch-autumn.lod0_hq.glb",
+        "bytes": 1164104,
+        "triangles": 228732
       }
     },
     "e06-white-birch": {
       "path": "assets/scenery/tier-e/e06-white-birch.glb",
-      "bytes": 78324,
-      "triangles": 12224,
+      "bytes": 225968,
+      "triangles": 38284,
       "compressed": true,
       "footprint": {
         "minX": -2.9004,
-        "maxX": 2.7994,
-        "minZ": -2.5982,
+        "maxX": 2.7995,
+        "minZ": -2.5962,
         "maxZ": 2.4982,
         "extentX": 5.6999,
-        "extentZ": 5.0963,
+        "extentZ": 5.0944,
         "radius": 2.8499,
         "centreX": -0.0505,
-        "centreZ": -0.05
+        "centreZ": -0.049
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e06-white-birch.lod1.glb",
-        "bytes": 31088,
-        "triangles": 3890
+        "bytes": 82676,
+        "triangles": 12056
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e06-white-birch.lod0_hq.glb",
-        "bytes": 1144956,
-        "triangles": 228724
+        "bytes": 1164104,
+        "triangles": 228732
       }
     },
     "e07-eastern-white-pine": {
       "path": "assets/scenery/tier-e/e07-eastern-white-pine.glb",
-      "bytes": 17804,
-      "triangles": 1864,
+      "bytes": 36528,
+      "triangles": 5662,
       "compressed": true,
       "footprint": {
-        "minX": -5.1941,
-        "maxX": 5.2005,
+        "minX": -5.2007,
+        "maxX": 5.2007,
         "minZ": -5.199,
         "maxZ": 5.199,
-        "extentX": 10.3946,
+        "extentX": 10.4015,
         "extentZ": 10.398,
-        "radius": 5.199,
-        "centreX": 0.0032,
+        "radius": 5.2007,
+        "centreX": 0,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e07-eastern-white-pine.lod1.glb",
-        "bytes": 10824,
-        "triangles": 578
+        "bytes": 17352,
+        "triangles": 1778
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e07-eastern-white-pine.lod0_hq.glb",
-        "bytes": 220592,
+        "bytes": 220692,
         "triangles": 29475
       }
     },
     "e08-scots-pine": {
       "path": "assets/scenery/tier-e/e08-scots-pine.glb",
-      "bytes": 19940,
-      "triangles": 2658,
+      "bytes": 49596,
+      "triangles": 8432,
       "compressed": true,
       "footprint": {
-        "minX": -5.0001,
-        "maxX": 4.992,
-        "minZ": -4.9961,
-        "maxZ": 4.9961,
-        "extentX": 9.9921,
-        "extentZ": 9.9921,
-        "radius": 4.9961,
-        "centreX": -0.0041,
+        "minX": -5.0007,
+        "maxX": 4.9961,
+        "minZ": -4.9914,
+        "maxZ": 4.9914,
+        "extentX": 9.9968,
+        "extentZ": 9.9828,
+        "radius": 4.9984,
+        "centreX": -0.0023,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e08-scots-pine.lod1.glb",
-        "bytes": 9892,
-        "triangles": 834
+        "bytes": 20148,
+        "triangles": 2654
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e08-scots-pine.lod0_hq.glb",
-        "bytes": 302700,
+        "bytes": 301812,
         "triangles": 45548
       }
     },
     "e09-alder-scrub-autumn": {
       "path": "assets/scenery/tier-e/e09-alder-scrub-autumn.glb",
-      "bytes": 54924,
-      "triangles": 7866,
+      "bytes": 158232,
+      "triangles": 25218,
       "compressed": true,
       "footprint": {
         "minX": -2.6002,
-        "maxX": 2.9999,
+        "maxX": 2.9992,
         "minZ": -2.5982,
         "maxZ": 2.5982,
-        "extentX": 5.6001,
+        "extentX": 5.5993,
         "extentZ": 5.1965,
-        "radius": 2.8001,
-        "centreX": 0.1998,
+        "radius": 2.7997,
+        "centreX": 0.1995,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e09-alder-scrub-autumn.lod1.glb",
-        "bytes": 22260,
-        "triangles": 2476
+        "bytes": 58284,
+        "triangles": 7940
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e09-alder-scrub-autumn.lod0_hq.glb",
+        "bytes": 857996,
+        "triangles": 139834
       }
     },
     "e09-alder-scrub": {
       "path": "assets/scenery/tier-e/e09-alder-scrub.glb",
-      "bytes": 54868,
-      "triangles": 7866,
+      "bytes": 158216,
+      "triangles": 25218,
       "compressed": true,
       "footprint": {
         "minX": -2.6002,
-        "maxX": 2.9999,
+        "maxX": 2.9992,
         "minZ": -2.5982,
         "maxZ": 2.5982,
-        "extentX": 5.6001,
+        "extentX": 5.5993,
         "extentZ": 5.1965,
-        "radius": 2.8001,
-        "centreX": 0.1998,
+        "radius": 2.7997,
+        "centreX": 0.1995,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e09-alder-scrub.lod1.glb",
-        "bytes": 22312,
-        "triangles": 2476
+        "bytes": 58268,
+        "triangles": 7940
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e09-alder-scrub.lod0_hq.glb",
-        "bytes": 854476,
-        "triangles": 139838
+        "bytes": 857980,
+        "triangles": 139834
       }
     },
     "e10-italian-cypress": {
       "path": "assets/scenery/tier-e/e10-italian-cypress.glb",
-      "bytes": 8444,
-      "triangles": 800,
+      "bytes": 18724,
+      "triangles": 2340,
       "compressed": true,
       "footprint": {
-        "minX": -1.2984,
-        "maxX": 1.3,
+        "minX": -1.3001,
+        "maxX": 1.3001,
         "minZ": -1.2992,
         "maxZ": 1.2992,
-        "extentX": 2.5983,
+        "extentX": 2.6002,
         "extentZ": 2.5983,
-        "radius": 1.2992,
-        "centreX": 0.0008,
+        "radius": 1.3001,
+        "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-e/e10-italian-cypress.lod1.glb",
+        "bytes": 8116,
+        "triangles": 736
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e10-italian-cypress.lod0_hq.glb",
-        "bytes": 155844,
+        "bytes": 155268,
         "triangles": 12596
       }
     },
     "e11-reed-bed-clump": {
       "path": "assets/scenery/tier-e/e11-reed-bed-clump.glb",
-      "bytes": 105316,
+      "bytes": 105232,
       "triangles": 396,
       "compressed": true,
       "footprint": {
@@ -1888,33 +2343,38 @@
         "radius": 0.4219,
         "centreX": -0.0686,
         "centreZ": 0.041
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e11-reed-bed-clump.lod0_hq.glb",
+        "bytes": 105648,
+        "triangles": 520
       }
     },
     "e12-pollarded-willow": {
       "path": "assets/scenery/tier-e/e12-pollarded-willow.glb",
-      "bytes": 19948,
-      "triangles": 624,
+      "bytes": 25792,
+      "triangles": 1450,
       "compressed": true,
       "footprint": {
-        "minX": -0.5992,
-        "maxX": 0.5999,
+        "minX": -0.6,
+        "maxX": 0.6,
         "minZ": -0.5998,
         "maxZ": 0.5998,
-        "extentX": 1.199,
+        "extentX": 1.2,
         "extentZ": 1.1995,
-        "radius": 0.5998,
-        "centreX": 0.0004,
+        "radius": 0.6,
+        "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e12-pollarded-willow.lod0_hq.glb",
-        "bytes": 132176,
+        "bytes": 132040,
         "triangles": 6464
       }
     },
     "e13-mown-bank-grass": {
       "path": "assets/scenery/tier-e/e13-mown-bank-grass.glb",
-      "bytes": 9868,
+      "bytes": 9784,
       "triangles": 24,
       "compressed": true,
       "footprint": {
@@ -1927,11 +2387,16 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0.03
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e13-mown-bank-grass.lod0_hq.glb",
+        "bytes": 9784,
+        "triangles": 24
       }
     },
     "e14-autumn-leaf-litter": {
       "path": "assets/scenery/tier-e/e14-autumn-leaf-litter.glb",
-      "bytes": 94132,
+      "bytes": 92916,
       "triangles": 336,
       "compressed": true,
       "footprint": {
@@ -1944,12 +2409,17 @@
         "radius": 1.4521,
         "centreX": 0.1005,
         "centreZ": -0.0312
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e14-autumn-leaf-litter.lod0_hq.glb",
+        "bytes": 92916,
+        "triangles": 336
       }
     },
     "e15-palm": {
       "path": "assets/scenery/tier-e/e15-palm.glb",
-      "bytes": 21636,
-      "triangles": 1600,
+      "bytes": 41780,
+      "triangles": 4792,
       "compressed": true,
       "footprint": {
         "minX": -4.2279,
@@ -1964,399 +2434,424 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e15-palm.lod1.glb",
-        "bytes": 14660,
-        "triangles": 504
+        "bytes": 21792,
+        "triangles": 1582
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e15-palm.lod0_hq.glb",
-        "bytes": 235440,
+        "bytes": 234412,
         "triangles": 26816
       }
     },
     "e16-european-beech-autumn": {
       "path": "assets/scenery/tier-e/e16-european-beech-autumn.glb",
-      "bytes": 22076,
-      "triangles": 2964,
+      "bytes": 54912,
+      "triangles": 9694,
       "compressed": true,
       "footprint": {
-        "minX": -6.5005,
-        "maxX": 6.5989,
+        "minX": -6.5001,
+        "maxX": 6.5994,
         "minZ": -6.1956,
         "maxZ": 6.1956,
         "extentX": 13.0994,
         "extentZ": 12.3912,
         "radius": 6.5497,
-        "centreX": 0.0492,
+        "centreX": 0.0497,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e16-european-beech-autumn.lod1.glb",
-        "bytes": 11232,
-        "triangles": 928
+        "bytes": 22664,
+        "triangles": 3048
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e16-european-beech-autumn.lod0_hq.glb",
+        "bytes": 311696,
+        "triangles": 50050
       }
     },
     "e16-european-beech": {
       "path": "assets/scenery/tier-e/e16-european-beech.glb",
-      "bytes": 22076,
-      "triangles": 2964,
+      "bytes": 54912,
+      "triangles": 9694,
       "compressed": true,
       "footprint": {
-        "minX": -6.5005,
-        "maxX": 6.5989,
+        "minX": -6.5001,
+        "maxX": 6.5994,
         "minZ": -6.1956,
         "maxZ": 6.1956,
         "extentX": 13.0994,
         "extentZ": 12.3912,
         "radius": 6.5497,
-        "centreX": 0.0492,
+        "centreX": 0.0497,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e16-european-beech.lod1.glb",
-        "bytes": 11232,
-        "triangles": 928
+        "bytes": 22664,
+        "triangles": 3048
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e16-european-beech.lod0_hq.glb",
-        "bytes": 312156,
-        "triangles": 50052
+        "bytes": 311696,
+        "triangles": 50050
       }
     },
     "e17-horse-chestnut-autumn": {
       "path": "assets/scenery/tier-e/e17-horse-chestnut-autumn.glb",
-      "bytes": 17316,
-      "triangles": 2168,
+      "bytes": 38964,
+      "triangles": 6900,
       "compressed": true,
       "footprint": {
-        "minX": -6.8001,
-        "maxX": 7.1996,
+        "minX": -6.7999,
+        "maxX": 7.1998,
         "minZ": -6.7951,
         "maxZ": 6.7951,
         "extentX": 13.9996,
         "extentZ": 13.5903,
         "radius": 6.9998,
-        "centreX": 0.1998,
+        "centreX": 0.1999,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut-autumn.lod1.glb",
-        "bytes": 8980,
-        "triangles": 680
+        "bytes": 16816,
+        "triangles": 2168
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e17-horse-chestnut-autumn.lod0_hq.glb",
+        "bytes": 255136,
+        "triangles": 36260
       }
     },
     "e17-horse-chestnut": {
       "path": "assets/scenery/tier-e/e17-horse-chestnut.glb",
-      "bytes": 17316,
-      "triangles": 2168,
+      "bytes": 38964,
+      "triangles": 6900,
       "compressed": true,
       "footprint": {
-        "minX": -6.8001,
-        "maxX": 7.1996,
+        "minX": -6.7999,
+        "maxX": 7.1998,
         "minZ": -6.7951,
         "maxZ": 6.7951,
         "extentX": 13.9996,
         "extentZ": 13.5903,
         "radius": 6.9998,
-        "centreX": 0.1998,
+        "centreX": 0.1999,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut.lod1.glb",
-        "bytes": 8980,
-        "triangles": 680
+        "bytes": 16816,
+        "triangles": 2168
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut.lod0_hq.glb",
-        "bytes": 253884,
+        "bytes": 255136,
         "triangles": 36260
       }
     },
     "e18-lime-linden-autumn": {
       "path": "assets/scenery/tier-e/e18-lime-linden-autumn.glb",
-      "bytes": 22460,
-      "triangles": 3038,
+      "bytes": 56068,
+      "triangles": 9922,
       "compressed": true,
       "footprint": {
-        "minX": -5.8995,
-        "maxX": 5.9986,
+        "minX": -5.8999,
+        "maxX": 5.9932,
         "minZ": -5.7962,
         "maxZ": 5.7962,
-        "extentX": 11.8981,
+        "extentX": 11.893,
         "extentZ": 11.5923,
-        "radius": 5.949,
-        "centreX": 0.0496,
+        "radius": 5.9465,
+        "centreX": 0.0466,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e18-lime-linden-autumn.lod1.glb",
-        "bytes": 11340,
-        "triangles": 952
+        "bytes": 23168,
+        "triangles": 3122
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e18-lime-linden-autumn.lod0_hq.glb",
+        "bytes": 321272,
+        "triangles": 51580
       }
     },
     "e18-lime-linden": {
       "path": "assets/scenery/tier-e/e18-lime-linden.glb",
-      "bytes": 22460,
-      "triangles": 3038,
+      "bytes": 56068,
+      "triangles": 9922,
       "compressed": true,
       "footprint": {
-        "minX": -5.8995,
-        "maxX": 5.9986,
+        "minX": -5.8999,
+        "maxX": 5.9932,
         "minZ": -5.7962,
         "maxZ": 5.7962,
-        "extentX": 11.8981,
+        "extentX": 11.893,
         "extentZ": 11.5923,
-        "radius": 5.949,
-        "centreX": 0.0496,
+        "radius": 5.9465,
+        "centreX": 0.0466,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e18-lime-linden.lod1.glb",
-        "bytes": 11340,
-        "triangles": 952
+        "bytes": 23168,
+        "triangles": 3122
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e18-lime-linden.lod0_hq.glb",
-        "bytes": 321780,
-        "triangles": 51582
+        "bytes": 321272,
+        "triangles": 51580
       }
     },
     "e19-silver-birch-autumn": {
       "path": "assets/scenery/tier-e/e19-silver-birch-autumn.glb",
-      "bytes": 50716,
-      "triangles": 7628,
+      "bytes": 141076,
+      "triangles": 23658,
       "compressed": true,
       "footprint": {
-        "minX": -3.3997,
-        "maxX": 2.5993,
-        "minZ": -3.0976,
-        "maxZ": 2.5976,
-        "extentX": 5.999,
+        "minX": -3.3969,
+        "maxX": 2.5978,
+        "minZ": -3.098,
+        "maxZ": 2.5973,
+        "extentX": 5.9947,
         "extentZ": 5.6952,
-        "radius": 2.9995,
-        "centreX": -0.4002,
-        "centreZ": -0.25
+        "radius": 2.9974,
+        "centreX": -0.3996,
+        "centreZ": -0.2504
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e19-silver-birch-autumn.lod1.glb",
-        "bytes": 21016,
-        "triangles": 2544
+        "bytes": 51888,
+        "triangles": 7450
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e19-silver-birch-autumn.lod0_hq.glb",
+        "bytes": 781788,
+        "triangles": 140596
       }
     },
     "e19-silver-birch": {
       "path": "assets/scenery/tier-e/e19-silver-birch.glb",
-      "bytes": 50716,
-      "triangles": 7628,
+      "bytes": 141076,
+      "triangles": 23658,
       "compressed": true,
       "footprint": {
-        "minX": -3.3997,
-        "maxX": 2.5993,
-        "minZ": -3.0976,
-        "maxZ": 2.5976,
-        "extentX": 5.999,
+        "minX": -3.3969,
+        "maxX": 2.5978,
+        "minZ": -3.098,
+        "maxZ": 2.5973,
+        "extentX": 5.9947,
         "extentZ": 5.6952,
-        "radius": 2.9995,
-        "centreX": -0.4002,
-        "centreZ": -0.25
+        "radius": 2.9974,
+        "centreX": -0.3996,
+        "centreZ": -0.2504
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e19-silver-birch.lod1.glb",
-        "bytes": 21016,
-        "triangles": 2544
+        "bytes": 51888,
+        "triangles": 7450
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e19-silver-birch.lod0_hq.glb",
-        "bytes": 780076,
-        "triangles": 140620
+        "bytes": 781788,
+        "triangles": 140596
       }
     },
     "e20-field-maple-autumn": {
       "path": "assets/scenery/tier-e/e20-field-maple-autumn.glb",
-      "bytes": 14452,
-      "triangles": 1748,
+      "bytes": 34860,
+      "triangles": 5508,
       "compressed": true,
       "footprint": {
-        "minX": -3.7998,
-        "maxX": 3.7994,
+        "minX": -3.7997,
+        "maxX": 3.7979,
         "minZ": -3.7971,
         "maxZ": 3.7971,
-        "extentX": 7.5992,
+        "extentX": 7.5976,
         "extentZ": 7.5942,
-        "radius": 3.7996,
-        "centreX": -0.0002,
+        "radius": 3.7988,
+        "centreX": -0.0009,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e20-field-maple-autumn.lod1.glb",
-        "bytes": 7304,
-        "triangles": 548
+        "bytes": 14672,
+        "triangles": 1732
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-e/e20-field-maple-autumn.lod0_hq.glb",
+        "bytes": 230532,
+        "triangles": 29498
       }
     },
     "e20-field-maple": {
       "path": "assets/scenery/tier-e/e20-field-maple.glb",
-      "bytes": 14456,
-      "triangles": 1748,
+      "bytes": 34860,
+      "triangles": 5508,
       "compressed": true,
       "footprint": {
-        "minX": -3.7998,
-        "maxX": 3.7994,
+        "minX": -3.7997,
+        "maxX": 3.7979,
         "minZ": -3.7971,
         "maxZ": 3.7971,
-        "extentX": 7.5992,
+        "extentX": 7.5976,
         "extentZ": 7.5942,
-        "radius": 3.7996,
-        "centreX": -0.0002,
+        "radius": 3.7988,
+        "centreX": -0.0009,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e20-field-maple.lod1.glb",
-        "bytes": 7304,
-        "triangles": 548
+        "bytes": 14676,
+        "triangles": 1732
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e20-field-maple.lod0_hq.glb",
-        "bytes": 231180,
+        "bytes": 230532,
         "triangles": 29498
       }
     },
     "e22-weeping-willow-bare-winter": {
       "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
-      "bytes": 15132,
-      "triangles": 1862,
+      "bytes": 32680,
+      "triangles": 5296,
       "compressed": true,
       "footprint": {
-        "minX": -6.8,
-        "maxX": 6.7949,
-        "minZ": -6.7949,
-        "maxZ": 6.7949,
-        "extentX": 13.5949,
-        "extentZ": 13.5899,
-        "radius": 6.7974,
-        "centreX": -0.0026,
+        "minX": -6.7929,
+        "maxX": 6.7965,
+        "minZ": -6.7955,
+        "maxZ": 6.7955,
+        "extentX": 13.5894,
+        "extentZ": 13.591,
+        "radius": 6.7955,
+        "centreX": 0.0018,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod1.glb",
-        "bytes": 8072,
-        "triangles": 582
+        "bytes": 14328,
+        "triangles": 1666
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
-        "bytes": 205800,
+        "bytes": 206492,
         "triangles": 29064
       }
     },
     "e24-american-sycamore-autumn": {
       "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.glb",
-      "bytes": 21700,
-      "triangles": 2842,
+      "bytes": 52492,
+      "triangles": 9260,
       "compressed": true,
       "footprint": {
-        "minX": -8.0003,
-        "maxX": 8.0991,
+        "minX": -7.9995,
+        "maxX": 8.0919,
         "minZ": -7.194,
         "maxZ": 7.194,
-        "extentX": 16.0993,
+        "extentX": 16.0914,
         "extentZ": 14.3881,
-        "radius": 8.0497,
-        "centreX": 0.0494,
+        "radius": 8.0457,
+        "centreX": 0.0462,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.lod1.glb",
-        "bytes": 10952,
-        "triangles": 890
+        "bytes": 22320,
+        "triangles": 2912
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.lod0_hq.glb",
-        "bytes": 299060,
-        "triangles": 48040
+        "bytes": 299396,
+        "triangles": 48038
       }
     },
     "e24-american-sycamore": {
       "path": "assets/scenery/tier-e/e24-american-sycamore.glb",
-      "bytes": 21700,
-      "triangles": 2842,
+      "bytes": 52496,
+      "triangles": 9260,
       "compressed": true,
       "footprint": {
-        "minX": -8.0003,
-        "maxX": 8.0991,
+        "minX": -7.9995,
+        "maxX": 8.0919,
         "minZ": -7.194,
         "maxZ": 7.194,
-        "extentX": 16.0993,
+        "extentX": 16.0914,
         "extentZ": 14.3881,
-        "radius": 8.0497,
-        "centreX": 0.0494,
+        "radius": 8.0457,
+        "centreX": 0.0462,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e24-american-sycamore.lod1.glb",
-        "bytes": 10956,
-        "triangles": 890
+        "bytes": 22324,
+        "triangles": 2912
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e24-american-sycamore.lod0_hq.glb",
-        "bytes": 299060,
-        "triangles": 48040
+        "bytes": 299396,
+        "triangles": 48038
       }
     },
     "e27-live-oak": {
       "path": "assets/scenery/tier-e/e27-live-oak.glb",
-      "bytes": 19412,
-      "triangles": 2552,
+      "bytes": 47108,
+      "triangles": 8498,
       "compressed": true,
       "footprint": {
         "minX": -8.4,
-        "maxX": 8.5917,
-        "minZ": -7.7947,
-        "maxZ": 7.7947,
-        "extentX": 16.9917,
-        "extentZ": 15.5895,
-        "radius": 8.4958,
-        "centreX": 0.0958,
+        "maxX": 8.5978,
+        "minZ": -7.7944,
+        "maxZ": 7.7944,
+        "extentX": 16.9978,
+        "extentZ": 15.5889,
+        "radius": 8.4989,
+        "centreX": 0.0989,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e27-live-oak.lod1.glb",
-        "bytes": 10264,
-        "triangles": 798
+        "bytes": 20076,
+        "triangles": 2674
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e27-live-oak.lod0_hq.glb",
-        "bytes": 256408,
+        "bytes": 257332,
         "triangles": 41084
       }
     },
     "e28-mediterranean-stone-pine": {
       "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.glb",
-      "bytes": 19244,
-      "triangles": 2482,
+      "bytes": 40936,
+      "triangles": 7002,
       "compressed": true,
       "footprint": {
         "minX": -6.2006,
-        "maxX": 6.2004,
-        "minZ": -6.1956,
-        "maxZ": 6.1956,
-        "extentX": 12.401,
-        "extentZ": 12.3911,
-        "radius": 6.2005,
-        "centreX": -0.0001,
+        "maxX": 6.1984,
+        "minZ": -6.1966,
+        "maxZ": 6.1966,
+        "extentX": 12.3991,
+        "extentZ": 12.3931,
+        "radius": 6.1995,
+        "centreX": -0.0011,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.lod1.glb",
-        "bytes": 9876,
-        "triangles": 838
+        "bytes": 16788,
+        "triangles": 2202
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.lod0_hq.glb",
-        "bytes": 287868,
+        "bytes": 287556,
         "triangles": 41770
       }
     },
     "e29-olive": {
       "path": "assets/scenery/tier-e/e29-olive.glb",
-      "bytes": 30732,
-      "triangles": 4104,
+      "bytes": 80876,
+      "triangles": 12908,
       "compressed": true,
       "footprint": {
         "minX": -2.8,
@@ -2371,12 +2866,12 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e29-olive.lod1.glb",
-        "bytes": 13616,
-        "triangles": 1292
+        "bytes": 31272,
+        "triangles": 4062
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e29-olive.lod0_hq.glb",
-        "bytes": 446352,
+        "bytes": 444808,
         "triangles": 68350
       }
     },
@@ -2395,6 +2890,11 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f01-bank-earth-cut.lod0_hq.glb",
+        "bytes": 36664,
+        "triangles": 128
       }
     },
     "f02-bank-shingle-shelf": {
@@ -2412,6 +2912,11 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0.0751
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f02-bank-shingle-shelf.lod0_hq.glb",
+        "bytes": 10164,
+        "triangles": 24
       }
     },
     "f03-bank-reed-margin": {
@@ -2429,12 +2934,17 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f03-bank-reed-margin.lod0_hq.glb",
+        "bytes": 186712,
+        "triangles": 732
       }
     },
     "f04-bank-masonry-wall": {
       "path": "assets/scenery/tier-f/f04-bank-masonry-wall.glb",
-      "bytes": 32144,
-      "triangles": 1772,
+      "bytes": 38716,
+      "triangles": 2129,
       "compressed": true,
       "footprint": {
         "minX": -4,
@@ -2449,8 +2959,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f04-bank-masonry-wall.lod1.glb",
-        "bytes": 31452,
-        "triangles": 575
+        "bytes": 32480,
+        "triangles": 687
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f04-bank-masonry-wall.lod0_hq.glb",
+        "bytes": 49804,
+        "triangles": 7064
       }
     },
     "f05-bank-sheet-piling": {
@@ -2468,6 +2983,11 @@
         "radius": 4.2401,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f05-bank-sheet-piling.lod0_hq.glb",
+        "bytes": 24708,
+        "triangles": 228
       }
     },
     "f06-bank-sand-shelf": {
@@ -2485,28 +3005,38 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f06-bank-sand-shelf.lod0_hq.glb",
+        "bytes": 52408,
+        "triangles": 192
       }
     },
     "f07-bank-boulder-shore": {
       "path": "assets/scenery/tier-f/f07-bank-boulder-shore.glb",
-      "bytes": 53560,
-      "triangles": 6060,
+      "bytes": 114956,
+      "triangles": 19614,
       "compressed": true,
       "footprint": {
         "minX": -4,
-        "maxX": 4.0382,
+        "maxX": 4.0377,
         "minZ": -2.0001,
         "maxZ": 2.9001,
-        "extentX": 8.0382,
+        "extentX": 8.0377,
         "extentZ": 4.9002,
-        "radius": 4.0191,
-        "centreX": 0.0191,
+        "radius": 4.0189,
+        "centreX": 0.0189,
         "centreZ": 0.45
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f07-bank-boulder-shore.lod1.glb",
-        "bytes": 29372,
-        "triangles": 1912
+        "bytes": 52344,
+        "triangles": 6186
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f07-bank-boulder-shore.lod0_hq.glb",
+        "bytes": 422272,
+        "triangles": 97940
       }
     },
     "f08-bank-pile-revetment": {
@@ -2524,6 +3054,11 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f08-bank-pile-revetment.lod0_hq.glb",
+        "bytes": 20984,
+        "triangles": 204
       }
     },
     "f09-bank-concrete-step": {
@@ -2541,62 +3076,92 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f09-bank-concrete-step.lod0_hq.glb",
+        "bytes": 20016,
+        "triangles": 132
       }
     },
     "f10-ridge-rolling-meadow": {
       "path": "assets/scenery/tier-f/f10-ridge-rolling-meadow.glb",
-      "bytes": 16000,
-      "triangles": 1332,
+      "bytes": 28880,
+      "triangles": 4308,
       "compressed": true,
       "footprint": {
-        "minX": -34.0013,
-        "maxX": 33.9889,
+        "minX": -34.0008,
+        "maxX": 33.9993,
         "minZ": -21.9837,
         "maxZ": 21.9837,
-        "extentX": 67.9902,
+        "extentX": 68.0001,
         "extentZ": 43.9674,
-        "radius": 33.9951,
-        "centreX": -0.0062,
+        "radius": 34.0001,
+        "centreX": -0.0008,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f10-ridge-rolling-meadow.lod1.glb",
+        "bytes": 15836,
+        "triangles": 1364
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f10-ridge-rolling-meadow.lod0_hq.glb",
+        "bytes": 98352,
+        "triangles": 21684
       }
     },
     "f11-hillside-wooded": {
       "path": "assets/scenery/tier-f/f11-hillside-wooded.glb",
-      "bytes": 46120,
-      "triangles": 6126,
+      "bytes": 111808,
+      "triangles": 20368,
       "compressed": true,
       "footprint": {
         "minX": -45.4975,
-        "maxX": 43.8639,
-        "minZ": -25.9789,
-        "maxZ": 26.8526,
-        "extentX": 89.3614,
-        "extentZ": 52.8316,
-        "radius": 44.6807,
-        "centreX": -0.8168,
-        "centreZ": 0.4369
+        "maxX": 43.8645,
+        "minZ": -25.9733,
+        "maxZ": 26.8522,
+        "extentX": 89.362,
+        "extentZ": 52.8255,
+        "radius": 44.681,
+        "centreX": -0.8165,
+        "centreZ": 0.4395
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f11-hillside-wooded.lod1.glb",
-        "bytes": 22928,
-        "triangles": 1916
+        "bytes": 45940,
+        "triangles": 6406
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f11-hillside-wooded.lod0_hq.glb",
+        "bytes": 444888,
+        "triangles": 104718
       }
     },
     "f12-bluff-steep": {
       "path": "assets/scenery/tier-f/f12-bluff-steep.glb",
-      "bytes": 16524,
-      "triangles": 592,
+      "bytes": 24164,
+      "triangles": 2390,
       "compressed": true,
       "footprint": {
         "minX": -30,
         "maxX": 30,
-        "minZ": -13.1891,
+        "minZ": -13.9951,
         "maxZ": 12.5001,
         "extentX": 60,
-        "extentZ": 25.6892,
+        "extentZ": 26.4951,
         "radius": 30,
         "centreX": 0,
-        "centreZ": -0.3445
+        "centreZ": -0.7475
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f12-bluff-steep.lod1.glb",
+        "bytes": 16044,
+        "triangles": 776
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f12-bluff-steep.lod0_hq.glb",
+        "bytes": 74560,
+        "triangles": 16090
       }
     },
     "f13-cliff-face": {
@@ -2614,6 +3179,11 @@
         "radius": 20,
         "centreX": 0,
         "centreZ": -0.0497
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f13-cliff-face.lod0_hq.glb",
+        "bytes": 20340,
+        "triangles": 192
       }
     },
     "f14-polder-flat": {
@@ -2631,45 +3201,65 @@
         "radius": 50,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f14-polder-flat.lod0_hq.glb",
+        "bytes": 22164,
+        "triangles": 228
       }
     },
     "f15-sandbank-midchannel": {
       "path": "assets/scenery/tier-f/f15-sandbank-midchannel.glb",
-      "bytes": 9668,
-      "triangles": 1222,
+      "bytes": 24848,
+      "triangles": 4748,
       "compressed": true,
       "footprint": {
-        "minX": -14.9963,
-        "maxX": 14.9999,
-        "minZ": -3.9815,
-        "maxZ": 3.9434,
-        "extentX": 29.9962,
-        "extentZ": 7.925,
-        "radius": 14.9981,
-        "centreX": 0.0018,
-        "centreZ": -0.0191
+        "minX": -14.9991,
+        "maxX": 15,
+        "minZ": -3.9958,
+        "maxZ": 3.9995,
+        "extentX": 29.9991,
+        "extentZ": 7.9953,
+        "radius": 14.9995,
+        "centreX": 0.0005,
+        "centreZ": 0.0018
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f15-sandbank-midchannel.lod1.glb",
+        "bytes": 10624,
+        "triangles": 1492
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f15-sandbank-midchannel.lod0_hq.glb",
+        "bytes": 110816,
+        "triangles": 27516
       }
     },
     "f16-island-wooded": {
       "path": "assets/scenery/tier-f/f16-island-wooded.glb",
-      "bytes": 37792,
-      "triangles": 4561,
+      "bytes": 85216,
+      "triangles": 15007,
       "compressed": true,
       "footprint": {
-        "minX": -22,
-        "maxX": 24.1825,
-        "minZ": -9.9834,
-        "maxZ": 10.7123,
-        "extentX": 46.1825,
-        "extentZ": 20.6957,
-        "radius": 23.0913,
-        "centreX": 1.0913,
-        "centreZ": 0.3644
+        "minX": -21.9946,
+        "maxX": 24.1827,
+        "minZ": -9.9886,
+        "maxZ": 10.7117,
+        "extentX": 46.1773,
+        "extentZ": 20.7003,
+        "radius": 23.0886,
+        "centreX": 1.0941,
+        "centreZ": 0.3616
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f16-island-wooded.lod1.glb",
-        "bytes": 20136,
-        "triangles": 1429
+        "bytes": 36976,
+        "triangles": 4717
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f16-island-wooded.lod0_hq.glb",
+        "bytes": 328872,
+        "triangles": 76136
       }
     },
     "f17-mudflat-tidal": {
@@ -2687,6 +3277,11 @@
         "radius": 15,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f17-mudflat-tidal.lod0_hq.glb",
+        "bytes": 15084,
+        "triangles": 84
       }
     },
     "f18-grass-tuft-clump": {
@@ -2704,12 +3299,17 @@
         "radius": 0.1882,
         "centreX": -0.0041,
         "centreZ": -0.0286
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f18-grass-tuft-clump.lod0_hq.glb",
+        "bytes": 49168,
+        "triangles": 108
       }
     },
     "f19-flower-meadow-patch": {
       "path": "assets/scenery/tier-f/f19-flower-meadow-patch.glb",
-      "bytes": 96372,
-      "triangles": 7718,
+      "bytes": 177400,
+      "triangles": 25324,
       "compressed": true,
       "footprint": {
         "minX": -0.3084,
@@ -2724,8 +3324,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f19-flower-meadow-patch.lod1.glb",
-        "bytes": 64840,
-        "triangles": 2512
+        "bytes": 95596,
+        "triangles": 8066
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f19-flower-meadow-patch.lod0_hq.glb",
+        "bytes": 577116,
+        "triangles": 125938
       }
     },
     "f20-reed-stand": {
@@ -2743,12 +3348,17 @@
         "radius": 0.4085,
         "centreX": 0.0105,
         "centreZ": -0.0344
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f20-reed-stand.lod0_hq.glb",
+        "bytes": 78620,
+        "triangles": 384
       }
     },
     "f21-boulder-cluster": {
       "path": "assets/scenery/tier-f/f21-boulder-cluster.glb",
-      "bytes": 104492,
-      "triangles": 6993,
+      "bytes": 148332,
+      "triangles": 18660,
       "compressed": true,
       "footprint": {
         "minX": -0.7,
@@ -2763,53 +3373,73 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f21-boulder-cluster.lod1.glb",
-        "bytes": 85052,
-        "triangles": 2210
+        "bytes": 101432,
+        "triangles": 5866
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f21-boulder-cluster.lod0_hq.glb",
+        "bytes": 370072,
+        "triangles": 92516
       }
     },
     "f22-shingle-scatter": {
       "path": "assets/scenery/tier-f/f22-shingle-scatter.glb",
-      "bytes": 165408,
-      "triangles": 27967,
+      "bytes": 332220,
+      "triangles": 73270,
       "compressed": true,
       "footprint": {
-        "minX": -0.9721,
-        "maxX": 1.0312,
-        "minZ": -0.9293,
-        "maxZ": 1.0019,
-        "extentX": 2.0033,
-        "extentZ": 1.9311,
+        "minX": -0.972,
+        "maxX": 1.0311,
+        "minZ": -0.9292,
+        "maxZ": 1.0018,
+        "extentX": 2.0031,
+        "extentZ": 1.931,
         "radius": 1.0016,
         "centreX": 0.0296,
         "centreZ": 0.0363
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f22-shingle-scatter.lod1.glb",
-        "bytes": 79104,
-        "triangles": 8769
+        "bytes": 138628,
+        "triangles": 23042
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f22-shingle-scatter.lod0_hq.glb",
+        "bytes": 1630432,
+        "triangles": 448708
       }
     },
     "f23-driftwood-log": {
       "path": "assets/scenery/tier-f/f23-driftwood-log.glb",
-      "bytes": 20480,
-      "triangles": 1481,
+      "bytes": 28764,
+      "triangles": 3203,
       "compressed": true,
       "footprint": {
         "minX": -1.7536,
         "maxX": 2.01,
-        "minZ": -0.6706,
+        "minZ": -0.6707,
         "maxZ": 0.5487,
-        "extentX": 3.7636,
+        "extentX": 3.7635,
         "extentZ": 1.2194,
         "radius": 1.8818,
         "centreX": 0.1282,
         "centreZ": -0.061
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f23-driftwood-log.lod1.glb",
+        "bytes": 17304,
+        "triangles": 1005
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f23-driftwood-log.lod0_hq.glb",
+        "bytes": 81488,
+        "triangles": 15500
       }
     },
     "f24-deadfall-branch-pile": {
       "path": "assets/scenery/tier-f/f24-deadfall-branch-pile.glb",
-      "bytes": 50024,
-      "triangles": 2480,
+      "bytes": 54284,
+      "triangles": 2990,
       "compressed": true,
       "footprint": {
         "minX": -1.5356,
@@ -2817,32 +3447,47 @@
         "minZ": -0.5816,
         "maxZ": 0.9816,
         "extentX": 2.9886,
-        "extentZ": 1.5632,
+        "extentZ": 1.5633,
         "radius": 1.4943,
         "centreX": -0.0413,
         "centreZ": 0.2
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f24-deadfall-branch-pile.lod1.glb",
-        "bytes": 38680,
-        "triangles": 772
+        "bytes": 39616,
+        "triangles": 930
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f24-deadfall-branch-pile.lod0_hq.glb",
+        "bytes": 100800,
+        "triangles": 10040
       }
     },
     "f25-bramble-scrub": {
       "path": "assets/scenery/tier-f/f25-bramble-scrub.glb",
-      "bytes": 59612,
-      "triangles": 730,
+      "bytes": 66244,
+      "triangles": 2120,
       "compressed": true,
       "footprint": {
         "minX": -1,
-        "maxX": 0.9999,
+        "maxX": 0.9994,
         "minZ": -0.9992,
         "maxZ": 0.9992,
-        "extentX": 1.9999,
+        "extentX": 1.9994,
         "extentZ": 1.9984,
-        "radius": 0.9999,
-        "centreX": -0.0001,
+        "radius": 0.9997,
+        "centreX": -0.0003,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f25-bramble-scrub.lod1.glb",
+        "bytes": 27108,
+        "triangles": 670
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f25-bramble-scrub.lod0_hq.glb",
+        "bytes": 98860,
+        "triangles": 10314
       }
     },
     "f26-fern-clump": {
@@ -2860,39 +3505,49 @@
         "radius": 0.2507,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f26-fern-clump.lod0_hq.glb",
+        "bytes": 45224,
+        "triangles": 96
       }
     },
     "f27-lily-pad-raft": {
       "path": "assets/scenery/tier-f/f27-lily-pad-raft.glb",
-      "bytes": 130180,
-      "triangles": 6457,
+      "bytes": 153152,
+      "triangles": 11827,
       "compressed": true,
       "footprint": {
-        "minX": -1.6658,
+        "minX": -1.6662,
         "maxX": 1.6374,
-        "minZ": -1.5332,
-        "maxZ": 1.1142,
-        "extentX": 3.3031,
-        "extentZ": 2.6475,
-        "radius": 1.6516,
-        "centreX": -0.0142,
-        "centreZ": -0.2095
+        "minZ": -1.5333,
+        "maxZ": 1.1146,
+        "extentX": 3.3036,
+        "extentZ": 2.6478,
+        "radius": 1.6518,
+        "centreX": -0.0144,
+        "centreZ": -0.2094
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f27-lily-pad-raft.lod1.glb",
-        "bytes": 100228,
-        "triangles": 2005
+        "bytes": 109960,
+        "triangles": 3703
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f27-lily-pad-raft.lod0_hq.glb",
+        "bytes": 303220,
+        "triangles": 47304
       }
     },
     "f28-floating-weed-mat": {
       "path": "assets/scenery/tier-f/f28-floating-weed-mat.glb",
-      "bytes": 86364,
-      "triangles": 2577,
+      "bytes": 92128,
+      "triangles": 3799,
       "compressed": true,
       "footprint": {
         "minX": -2.1325,
         "maxX": 2.321,
-        "minZ": -1.8048,
+        "minZ": -1.8047,
         "maxZ": 1.8594,
         "extentX": 4.4535,
         "extentZ": 3.6641,
@@ -2902,8 +3557,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f28-floating-weed-mat.lod1.glb",
-        "bytes": 69716,
-        "triangles": 787
+        "bytes": 74636,
+        "triangles": 1179
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f28-floating-weed-mat.lod0_hq.glb",
+        "bytes": 124792,
+        "triangles": 10088
       }
     },
     "f29-weed-streamer": {
@@ -2921,29 +3581,39 @@
         "radius": 0.37,
         "centreX": 0.2817,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f29-weed-streamer.lod0_hq.glb",
+        "bytes": 6732,
+        "triangles": 12
       }
     },
     "f30-foam-line": {
       "path": "assets/scenery/tier-f/f30-foam-line.glb",
-      "bytes": 5076,
-      "triangles": 40,
+      "bytes": 5340,
+      "triangles": 80,
       "compressed": true,
       "footprint": {
         "minX": -3,
         "maxX": 3,
-        "minZ": -0.2,
-        "maxZ": 0.2,
+        "minZ": -0.1968,
+        "maxZ": 0.2002,
         "extentX": 6,
-        "extentZ": 0.3999,
+        "extentZ": 0.397,
         "radius": 3,
         "centreX": 0,
-        "centreZ": 0
+        "centreZ": 0.0017
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f30-foam-line.lod0_hq.glb",
+        "bytes": 5724,
+        "triangles": 160
       }
     },
     "f31-moored-dinghy": {
       "path": "assets/scenery/tier-f/f31-moored-dinghy.glb",
-      "bytes": 53012,
-      "triangles": 3367,
+      "bytes": 74784,
+      "triangles": 8475,
       "compressed": true,
       "footprint": {
         "minX": -1.8,
@@ -2958,14 +3628,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f31-moored-dinghy.lod1.glb",
-        "bytes": 42100,
-        "triangles": 1079
+        "bytes": 50372,
+        "triangles": 2685
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f31-moored-dinghy.lod0_hq.glb",
+        "bytes": 201104,
+        "triangles": 46534
       }
     },
     "f32-moored-cruiser": {
       "path": "assets/scenery/tier-f/f32-moored-cruiser.glb",
-      "bytes": 67524,
-      "triangles": 7560,
+      "bytes": 125104,
+      "triangles": 21411,
       "compressed": true,
       "footprint": {
         "minX": -4,
@@ -2980,8 +3655,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f32-moored-cruiser.lod1.glb",
-        "bytes": 42588,
-        "triangles": 2414
+        "bytes": 63088,
+        "triangles": 6751
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f32-moored-cruiser.lod0_hq.glb",
+        "bytes": 524520,
+        "triangles": 132154
       }
     },
     "f33-post-rail-fence": {
@@ -2999,12 +3679,17 @@
         "radius": 1.54,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f33-post-rail-fence.lod0_hq.glb",
+        "bytes": 16540,
+        "triangles": 84
       }
     },
     "f34-wire-stock-fence": {
       "path": "assets/scenery/tier-f/f34-wire-stock-fence.glb",
-      "bytes": 18148,
-      "triangles": 824,
+      "bytes": 19536,
+      "triangles": 1232,
       "compressed": true,
       "footprint": {
         "minX": -1.545,
@@ -3016,12 +3701,17 @@
         "radius": 1.545,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f34-wire-stock-fence.lod0_hq.glb",
+        "bytes": 20112,
+        "triangles": 4052
       }
     },
     "f35-hedgerow-section": {
       "path": "assets/scenery/tier-f/f35-hedgerow-section.glb",
-      "bytes": 20756,
-      "triangles": 420,
+      "bytes": 21408,
+      "triangles": 736,
       "compressed": true,
       "footprint": {
         "minX": -3,
@@ -3033,6 +3723,11 @@
         "radius": 3,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f35-hedgerow-section.lod0_hq.glb",
+        "bytes": 26476,
+        "triangles": 2040
       }
     },
     "f36-towpath-section": {
@@ -3050,6 +3745,11 @@
         "radius": 4,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f36-towpath-section.lod0_hq.glb",
+        "bytes": 10332,
+        "triangles": 36
       }
     },
     "f37-park-bench": {
@@ -3067,12 +3767,17 @@
         "radius": 0.825,
         "centreX": 0,
         "centreZ": 0.0062
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f37-park-bench.lod0_hq.glb",
+        "bytes": 42668,
+        "triangles": 156
       }
     },
     "f38-lamp-post": {
       "path": "assets/scenery/tier-f/f38-lamp-post.glb",
-      "bytes": 22376,
-      "triangles": 1955,
+      "bytes": 36820,
+      "triangles": 5599,
       "compressed": true,
       "footprint": {
         "minX": -0.2,
@@ -3087,14 +3792,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f38-lamp-post.lod1.glb",
-        "bytes": 15988,
-        "triangles": 622
+        "bytes": 20688,
+        "triangles": 1769
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f38-lamp-post.lod0_hq.glb",
+        "bytes": 129864,
+        "triangles": 31504
       }
     },
     "f39-litter-bin": {
       "path": "assets/scenery/tier-f/f39-litter-bin.glb",
-      "bytes": 13012,
-      "triangles": 1148,
+      "bytes": 21904,
+      "triangles": 3002,
       "compressed": true,
       "footprint": {
         "minX": -0.22,
@@ -3106,34 +3816,49 @@
         "radius": 0.22,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f39-litter-bin.lod1.glb",
+        "bytes": 12504,
+        "triangles": 942
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f39-litter-bin.lod0_hq.glb",
+        "bytes": 62012,
+        "triangles": 13032
       }
     },
     "f40-pylon-lattice": {
       "path": "assets/scenery/tier-f/f40-pylon-lattice.glb",
-      "bytes": 102440,
-      "triangles": 6328,
+      "bytes": 124048,
+      "triangles": 9592,
       "compressed": true,
       "footprint": {
         "minX": -7.08,
-        "maxX": 7.0799,
+        "maxX": 7.08,
         "minZ": -4.1986,
         "maxZ": 4.1986,
-        "extentX": 14.1599,
+        "extentX": 14.16,
         "extentZ": 8.3972,
-        "radius": 7.0799,
+        "radius": 7.08,
         "centreX": 0,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f40-pylon-lattice.lod1.glb",
-        "bytes": 95396,
-        "triangles": 1998
+        "bytes": 97384,
+        "triangles": 3000
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f40-pylon-lattice.lod0_hq.glb",
+        "bytes": 167656,
+        "triangles": 32152
       }
     },
     "f41-telegraph-pole": {
       "path": "assets/scenery/tier-f/f41-telegraph-pole.glb",
-      "bytes": 19764,
-      "triangles": 1697,
+      "bytes": 24404,
+      "triangles": 2711,
       "compressed": true,
       "footprint": {
         "minX": -1.2,
@@ -3148,14 +3873,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f41-telegraph-pole.lod1.glb",
-        "bytes": 18180,
-        "triangles": 535
+        "bytes": 20764,
+        "triangles": 855
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f41-telegraph-pole.lod0_hq.glb",
+        "bytes": 21992,
+        "triangles": 7040
       }
     },
     "f42-culvert-outfall": {
       "path": "assets/scenery/tier-f/f42-culvert-outfall.glb",
-      "bytes": 20988,
-      "triangles": 300,
+      "bytes": 21948,
+      "triangles": 452,
       "compressed": true,
       "footprint": {
         "minX": -1,
@@ -3163,16 +3893,21 @@
         "minZ": -0.65,
         "maxZ": 0.351,
         "extentX": 2,
-        "extentZ": 1.0009,
+        "extentZ": 1.001,
         "radius": 1,
         "centreX": 0,
         "centreZ": -0.1495
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f42-culvert-outfall.lod0_hq.glb",
+        "bytes": 25640,
+        "triangles": 1056
       }
     },
     "f43-mooring-bollard": {
       "path": "assets/scenery/tier-f/f43-mooring-bollard.glb",
-      "bytes": 9900,
-      "triangles": 900,
+      "bytes": 17520,
+      "triangles": 2611,
       "compressed": true,
       "footprint": {
         "minX": -0.22,
@@ -3184,6 +3919,16 @@
         "radius": 0.22,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-f/f43-mooring-bollard.lod1.glb",
+        "bytes": 9404,
+        "triangles": 821
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f43-mooring-bollard.lod0_hq.glb",
+        "bytes": 55560,
+        "triangles": 12020
       }
     },
     "f44-navigation-marker": {
@@ -3201,50 +3946,65 @@
         "radius": 0.3,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f44-navigation-marker.lod0_hq.glb",
+        "bytes": 13060,
+        "triangles": 36
       }
     },
     "f45-treeline-strip": {
       "path": "assets/scenery/tier-f/f45-treeline-strip.glb",
-      "bytes": 179796,
-      "triangles": 35102,
+      "bytes": 470696,
+      "triangles": 110890,
       "compressed": true,
       "footprint": {
         "minX": -51,
-        "maxX": 49.9978,
-        "minZ": -2.996,
-        "maxZ": 2.996,
-        "extentX": 100.9978,
+        "maxX": 49.998,
+        "minZ": -2.9962,
+        "maxZ": 2.9958,
+        "extentX": 100.998,
         "extentZ": 5.992,
-        "radius": 50.4989,
-        "centreX": -0.5011,
-        "centreZ": 0
+        "radius": 50.499,
+        "centreX": -0.501,
+        "centreZ": -0.0002
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f45-treeline-strip.lod1.glb",
-        "bytes": 72244,
-        "triangles": 11042
+        "bytes": 170504,
+        "triangles": 34911
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f45-treeline-strip.lod0_hq.glb",
+        "bytes": 2268800,
+        "triangles": 620452
       }
     },
     "f46-hill-ridge-far": {
       "path": "assets/scenery/tier-f/f46-hill-ridge-far.glb",
-      "bytes": 13068,
-      "triangles": 1926,
+      "bytes": 29128,
+      "triangles": 5734,
       "compressed": true,
       "footprint": {
-        "minX": -120,
-        "maxX": 139.9975,
-        "minZ": -29.9782,
-        "maxZ": 29.9782,
-        "extentX": 259.9975,
-        "extentZ": 59.9565,
-        "radius": 129.9988,
-        "centreX": 9.9988,
+        "minX": -119.9657,
+        "maxX": 139.9894,
+        "minZ": -29.9818,
+        "maxZ": 29.9818,
+        "extentX": 259.9551,
+        "extentZ": 59.9637,
+        "radius": 129.9776,
+        "centreX": 10.0119,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f46-hill-ridge-far.lod1.glb",
-        "bytes": 6392,
-        "triangles": 604
+        "bytes": 12080,
+        "triangles": 1804
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f46-hill-ridge-far.lod0_hq.glb",
+        "bytes": 155496,
+        "triangles": 38512
       }
     },
     "f47-skyline-strip": {
@@ -3262,6 +4022,11 @@
         "radius": 47.05,
         "centreX": -0.8733,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-f/f47-skyline-strip.lod0_hq.glb",
+        "bytes": 54060,
+        "triangles": 192
       }
     },
     "g01-skyscraper-tower": {
@@ -3279,12 +4044,17 @@
         "radius": 12.1989,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g01-skyscraper-tower.lod0_hq.glb",
+        "bytes": 31856,
+        "triangles": 324
       }
     },
     "g02-bridge-double-decker": {
       "path": "assets/scenery/tier-g/g02-bridge-double-decker.glb",
-      "bytes": 34204,
-      "triangles": 2979,
+      "bytes": 37156,
+      "triangles": 4509,
       "compressed": true,
       "footprint": {
         "minX": -60,
@@ -3326,14 +4096,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g02-bridge-double-decker.lod1.glb",
-        "bytes": 28444,
-        "triangles": 939
+        "bytes": 28612,
+        "triangles": 1411
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g02-bridge-double-decker.lod0_hq.glb",
+        "bytes": 38092,
+        "triangles": 15084
       }
     },
     "g03-bridge-pipeline": {
       "path": "assets/scenery/tier-g/g03-bridge-pipeline.glb",
-      "bytes": 50996,
-      "triangles": 4871,
+      "bytes": 72260,
+      "triangles": 6758,
       "compressed": true,
       "footprint": {
         "minX": -22.5,
@@ -3395,14 +4170,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g03-bridge-pipeline.lod1.glb",
-        "bytes": 47048,
-        "triangles": 1630
+        "bytes": 58592,
+        "triangles": 2222
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g03-bridge-pipeline.lod0_hq.glb",
+        "bytes": 44860,
+        "triangles": 22268
       }
     },
     "g04-bridge-tram": {
       "path": "assets/scenery/tier-g/g04-bridge-tram.glb",
-      "bytes": 26952,
-      "triangles": 1254,
+      "bytes": 28780,
+      "triangles": 1866,
       "compressed": true,
       "footprint": {
         "minX": -30,
@@ -3451,6 +4231,16 @@
             "underside": 8.3
           }
         ]
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-g/g04-bridge-tram.lod1.glb",
+        "bytes": 24188,
+        "triangles": 626
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g04-bridge-tram.lod0_hq.glb",
+        "bytes": 27016,
+        "triangles": 6096
       }
     },
     "g05-footbridge-timber": {
@@ -3485,6 +4275,11 @@
             "underside": 3.45
           }
         ]
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g05-footbridge-timber.lod0_hq.glb",
+        "bytes": 30900,
+        "triangles": 360
       }
     },
     "g06-dam-gravity-concrete": {
@@ -3502,12 +4297,17 @@
         "radius": 62,
         "centreX": 0,
         "centreZ": -12.5001
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g06-dam-gravity-concrete.lod0_hq.glb",
+        "bytes": 25876,
+        "triangles": 160
       }
     },
     "g07-lighthouse-harbour": {
       "path": "assets/scenery/tier-g/g07-lighthouse-harbour.glb",
-      "bytes": 24484,
-      "triangles": 1362,
+      "bytes": 31576,
+      "triangles": 2771,
       "compressed": true,
       "footprint": {
         "minX": -4.5,
@@ -3519,12 +4319,22 @@
         "radius": 4.5,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-g/g07-lighthouse-harbour.lod1.glb",
+        "bytes": 22520,
+        "triangles": 876
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g07-lighthouse-harbour.lod0_hq.glb",
+        "bytes": 71516,
+        "triangles": 12092
       }
     },
     "g08-windmotor-steel": {
       "path": "assets/scenery/tier-g/g08-windmotor-steel.glb",
-      "bytes": 148196,
-      "triangles": 4620,
+      "bytes": 165012,
+      "triangles": 6608,
       "compressed": true,
       "footprint": {
         "minX": -2.4776,
@@ -3539,14 +4349,19 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g08-windmotor-steel.lod1.glb",
-        "bytes": 139976,
-        "triangles": 1617
+        "bytes": 142920,
+        "triangles": 2213
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g08-windmotor-steel.lod0_hq.glb",
+        "bytes": 201564,
+        "triangles": 21312
       }
     },
     "g09-power-station-stack": {
       "path": "assets/scenery/tier-g/g09-power-station-stack.glb",
-      "bytes": 23344,
-      "triangles": 501,
+      "bytes": 24728,
+      "triangles": 755,
       "compressed": true,
       "footprint": {
         "minX": -20.1,
@@ -3558,34 +4373,44 @@
         "radius": 20.1,
         "centreX": 0,
         "centreZ": -0.0242
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g09-power-station-stack.lod0_hq.glb",
+        "bytes": 30072,
+        "triangles": 2064
       }
     },
     "g10-observation-tower": {
       "path": "assets/scenery/tier-g/g10-observation-tower.glb",
-      "bytes": 22232,
-      "triangles": 1637,
+      "bytes": 31336,
+      "triangles": 3427,
       "compressed": true,
       "footprint": {
-        "minX": -5.0934,
-        "maxX": 5.0997,
-        "minZ": -5.0984,
-        "maxZ": 5.0984,
-        "extentX": 10.1931,
-        "extentZ": 10.1968,
-        "radius": 5.0984,
-        "centreX": 0.0032,
+        "minX": -5.1,
+        "maxX": 5.1,
+        "minZ": -5.0981,
+        "maxZ": 5.0981,
+        "extentX": 10.2,
+        "extentZ": 10.1963,
+        "radius": 5.1,
+        "centreX": 0,
         "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g10-observation-tower.lod1.glb",
-        "bytes": 17328,
-        "triangles": 513
+        "bytes": 20008,
+        "triangles": 1075
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g10-observation-tower.lod0_hq.glb",
+        "bytes": 72516,
+        "triangles": 14344
       }
     },
     "g11-water-tower-masonry": {
       "path": "assets/scenery/tier-g/g11-water-tower-masonry.glb",
-      "bytes": 46916,
-      "triangles": 1524,
+      "bytes": 55892,
+      "triangles": 3216,
       "compressed": true,
       "footprint": {
         "minX": -5.25,
@@ -3597,34 +4422,49 @@
         "radius": 5.25,
         "centreX": 0,
         "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-g/g11-water-tower-masonry.lod1.glb",
+        "bytes": 45340,
+        "triangles": 1074
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g11-water-tower-masonry.lod0_hq.glb",
+        "bytes": 100108,
+        "triangles": 13940
       }
     },
     "g12-islet-sandy-scrub": {
       "path": "assets/scenery/tier-g/g12-islet-sandy-scrub.glb",
-      "bytes": 46644,
-      "triangles": 6702,
+      "bytes": 114072,
+      "triangles": 22788,
       "compressed": true,
       "footprint": {
         "minX": -15.4,
         "maxX": 15.4,
-        "minZ": -7.9,
-        "maxZ": 7.8971,
+        "minZ": -7.8948,
+        "maxZ": 7.8948,
         "extentX": 30.8,
-        "extentZ": 15.7971,
+        "extentZ": 15.7896,
         "radius": 15.4,
         "centreX": 0,
-        "centreZ": -0.0015
+        "centreZ": 0
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g12-islet-sandy-scrub.lod1.glb",
-        "bytes": 22596,
-        "triangles": 2102
+        "bytes": 47792,
+        "triangles": 7170
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-g/g12-islet-sandy-scrub.lod0_hq.glb",
+        "bytes": 539304,
+        "triangles": 137564
       }
     },
     "l-barnes-railway-bridge": {
       "path": "assets/scenery/tier-l/l-barnes-railway-bridge.glb",
-      "bytes": 39788,
-      "triangles": 3287,
+      "bytes": 47960,
+      "triangles": 5081,
       "compressed": true,
       "footprint": {
         "minX": -30,
@@ -3651,8 +4491,13 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-l/l-barnes-railway-bridge.lod1.glb",
-        "bytes": 37024,
-        "triangles": 1108
+        "bytes": 40076,
+        "triangles": 1599
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-l/l-barnes-railway-bridge.lod0_hq.glb",
+        "bytes": 35240,
+        "triangles": 16204
       }
     },
     "l-fremont-bridge": {
@@ -3682,12 +4527,17 @@
             "underside": 3.85
           }
         ]
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-l/l-fremont-bridge.lod0_hq.glb",
+        "bytes": 27348,
+        "triangles": 108
       }
     },
     "l-ponte-isabella": {
       "path": "assets/scenery/tier-l/l-ponte-isabella.glb",
-      "bytes": 38952,
-      "triangles": 1068,
+      "bytes": 43020,
+      "triangles": 1672,
       "compressed": true,
       "footprint": {
         "minX": -35,
@@ -3706,9 +4556,9 @@
         "length": 70,
         "openings": [
           {
-            "centre": -22.75,
-            "width": 15.5,
-            "underside": 4.5
+            "centre": -23,
+            "width": 15,
+            "underside": 5.1
           },
           {
             "centre": 0,
@@ -3716,11 +4566,21 @@
             "underside": 5.1
           },
           {
-            "centre": 22.75,
-            "width": 15.5,
-            "underside": 4.3
+            "centre": 23,
+            "width": 15,
+            "underside": 5.1
           }
         ]
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-l/l-ponte-isabella.lod1.glb",
+        "bytes": 42152,
+        "triangles": 567
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-l/l-ponte-isabella.lod0_hq.glb",
+        "bytes": 43856,
+        "triangles": 4008
       }
     },
     "m-01": {
@@ -6016,8 +6876,8 @@
     },
     "scull-female": {
       "path": "assets/boat/scull-female.glb",
-      "bytes": 440216,
-      "triangles": 44263,
+      "bytes": 553208,
+      "triangles": 71583,
       "compressed": true,
       "footprint": {
         "minX": -0.0028,
@@ -6025,21 +6885,21 @@
         "minZ": -0.004,
         "maxZ": 0.0041,
         "extentX": 0.0055,
-        "extentZ": 0.008,
+        "extentZ": 0.0081,
         "radius": 0.004,
         "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/boat/scull-female.lod0_hq.glb",
-        "bytes": 779148,
-        "triangles": 132970
+        "bytes": 779392,
+        "triangles": 133016
       }
     },
     "scull-male": {
       "path": "assets/boat/scull-male.glb",
-      "bytes": 443724,
-      "triangles": 44767,
+      "bytes": 556476,
+      "triangles": 72079,
       "compressed": true,
       "footprint": {
         "minX": -0.0028,
@@ -6047,21 +6907,21 @@
         "minZ": -0.004,
         "maxZ": 0.0041,
         "extentX": 0.0055,
-        "extentZ": 0.008,
+        "extentZ": 0.0081,
         "radius": 0.004,
         "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/boat/scull-male.lod0_hq.glb",
-        "bytes": 797756,
-        "triangles": 134822
+        "bytes": 792016,
+        "triangles": 134868
       }
     },
     "scull": {
       "path": "assets/boat/scull.glb",
-      "bytes": 68900,
-      "triangles": 4806,
+      "bytes": 181792,
+      "triangles": 32122,
       "compressed": true,
       "footprint": {
         "minX": -0.0028,
@@ -6069,15 +6929,15 @@
         "minZ": -0.004,
         "maxZ": 0.0041,
         "extentX": 0.0055,
-        "extentZ": 0.008,
+        "extentZ": 0.0081,
         "radius": 0.004,
         "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/boat/scull.lod0_hq.glb",
-        "bytes": 400752,
-        "triangles": 88246
+        "bytes": 400600,
+        "triangles": 88292
       }
     }
   }
