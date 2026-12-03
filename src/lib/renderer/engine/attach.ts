@@ -31,8 +31,10 @@ import {
 } from './rideScene';
 import { isLightingConditions } from '../plan/conditionsLighting';
 import {
+  clearPendingPhase,
   createTelemetry,
   publishBanner,
+  publishPendingPhase,
   releaseTelemetry,
   type TelemetryHandles,
 } from './telemetry';
@@ -288,6 +290,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
           telemetry.contextState.kind = 'ready';
           telemetry.contextState.reason = undefined;
           telemetry.contextState.backend = 'webgpu';
+          clearPendingPhase(telemetry);
           publishBanner(telemetry, '', '');
           installForceLostSeam(next.device);
           startLoop();
@@ -303,6 +306,10 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   };
 
   const buildScene = async (isRetry: boolean): Promise<RideSceneHandle | null> => {
+    // #1003 — publish which init step is in flight so a harness that finds
+    // the engine still `pending` at 90 s can see where it stalled (slow
+    // adapter vs pipeline compile vs `onSubmittedWorkDone` not draining).
+    publishPendingPhase(telemetry, 'requesting-device');
     const session: DeviceSession = await requestDevice(nav, {
       isRetry,
       onDeviceLost,
@@ -328,6 +335,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     // #730: a device-lost rebuild relights with the latest conditions, not
     // the ones the ride started with.
     const sceneOpts = { ...opts, conditions: currentConditions, viewportInsets: currentInsets } as unknown as Parameters<typeof createRideScene>[3];
+    publishPendingPhase(telemetry, 'building-scene');
     const handle = await createRideScene(canvas, session.state.device, telemetry, sceneOpts, session);
     // #803 — let the GPU process finish compiling and uploading before the
     // ride shows as ready, so the first strokes do not freeze behind it.
@@ -335,6 +343,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     // draws on until it has gone, so the first uncovered presents happen
     // before ready (#803 D-a).
     if (handle) {
+      publishPendingPhase(telemetry, 'warming-up');
       await warmUpScene(handle, {
         timeoutMs: WARM_UP_TIMEOUT_MS,
         ...(opts.loadingOverlayShown ? { overlayShown: opts.loadingOverlayShown } : {}),
@@ -352,6 +361,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
   scene = initial;
   telemetry.contextState.kind = 'ready';
   telemetry.contextState.backend = 'webgpu';
+  clearPendingPhase(telemetry);
   installForceLostSeam(initial.device);
 
   // #737 VP-19 FR6 — a hidden tab stops the loop; coming back restarts it

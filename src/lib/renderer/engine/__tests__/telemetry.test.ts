@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTelemetry, publishSpeedMps, releaseTelemetry } from '../telemetry';
+import {
+  clearPendingPhase,
+  createTelemetry,
+  publishPendingPhase,
+  publishSpeedMps,
+  releaseTelemetry,
+} from '../telemetry';
 
 type Win = typeof window & {
   __ROWER3D_RENDER_STATS?: { draws: number; drawCalls: number } | unknown;
@@ -123,6 +129,39 @@ describe('telemetry', () => {
     const published = (window as Win).__ROWER3D_RENDER_STATS as unknown as { draws: number; drawCalls: number };
     expect(published.draws).toBe(10);
     expect(published.drawCalls).toBe(366);
+  });
+
+  it('#1003 publishPendingPhase stamps the pending clock and advances the phase', () => {
+    const handles = createTelemetry(() => undefined);
+    expect(handles.contextState.phase).toBeUndefined();
+    expect(handles.contextState.pendingSinceMs).toBeUndefined();
+
+    let clock = 100;
+    const now = (): number => clock;
+    publishPendingPhase(handles, 'requesting-device', now);
+    expect(handles.contextState.phase).toBe('requesting-device');
+    expect(handles.contextState.pendingSinceMs).toBe(100);
+
+    // Phase advances but the clock stays stamped at the first phase.
+    clock = 250;
+    publishPendingPhase(handles, 'building-scene', now);
+    expect(handles.contextState.phase).toBe('building-scene');
+    expect(handles.contextState.pendingSinceMs).toBe(100);
+
+    clock = 400;
+    publishPendingPhase(handles, 'warming-up', now);
+    expect(handles.contextState.phase).toBe('warming-up');
+    expect(handles.contextState.pendingSinceMs).toBe(100);
+
+    handles.contextState.kind = 'ready';
+    clearPendingPhase(handles);
+    expect(handles.contextState.phase).toBeUndefined();
+    expect(handles.contextState.pendingSinceMs).toBeUndefined();
+
+    // A reattach from ready restamps the clock.
+    clock = 2000;
+    publishPendingPhase(handles, 'requesting-device', now);
+    expect(handles.contextState.pendingSinceMs).toBe(2000);
   });
 
   it('publishSpeedMps writes the scalar to window.__ROWER3D_SPEED_MPS', () => {
