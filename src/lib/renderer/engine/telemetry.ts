@@ -109,6 +109,18 @@ export interface Rower3DSpan {
   ceiling: number | null;
 }
 
+/**
+ * #1003 — the init step currently in flight while `kind === 'pending'`.
+ * A measurement harness that finds the engine still pending at 90 s reads
+ * this to tell a slow adapter (`requesting-device`) from pipeline/mesh
+ * compile fan-out (`building-scene`) from `onSubmittedWorkDone` not
+ * draining (`warming-up`).
+ */
+export type Rower3DPendingPhase =
+  | 'requesting-device'
+  | 'building-scene'
+  | 'warming-up';
+
 export interface Rower3DContextState {
   /**
    * `lost` is #584 FR1: the current device has signalled `device.lost` and
@@ -120,6 +132,18 @@ export interface Rower3DContextState {
   kind: 'pending' | 'ready' | 'lost' | 'unavailable';
   backend: 'webgpu' | 'webgl' | 'none';
   reason?: string;
+  /**
+   * #1003 — the init step in flight while `kind === 'pending'` or `'lost'`
+   * (during a reattach). Cleared when `kind` reaches `'ready'`. Lets a
+   * measurement harness distinguish a slow boot from a wedged init.
+   */
+  phase?: Rower3DPendingPhase;
+  /**
+   * #1003 — `performance.now()` when `kind` first became `'pending'` (or
+   * when a reattach began). Cleared when `kind` reaches `'ready'`. A spec
+   * computes elapsed pending time as `performance.now() - pendingSinceMs`.
+   */
+  pendingSinceMs?: number;
 }
 
 /**
@@ -695,6 +719,34 @@ export const publishSpeedMps = (handles: TelemetryHandles, speedMps: number): vo
   if (owner !== handles) return;
   const w = win();
   if (w) w['__ROWER3D_SPEED_MPS'] = speedMps;
+};
+
+/**
+ * #1003 — mark the engine as `pending` on the named phase and stamp
+ * `pendingSinceMs` when it first entered pending for this init. A no-op
+ * once `kind === 'ready'`; callers transition back through this on a
+ * device-lost reattach so the clock restarts at the loss.
+ */
+export const publishPendingPhase = (
+  handles: TelemetryHandles,
+  phase: Rower3DPendingPhase,
+  now: () => number = () => performance.now(),
+): void => {
+  // Stamp the clock on the first phase of this init pass, and restart it
+  // whenever we re-enter from `ready` (a device-lost reattach).
+  if (
+    handles.contextState.pendingSinceMs === undefined ||
+    handles.contextState.kind === 'ready'
+  ) {
+    handles.contextState.pendingSinceMs = now();
+  }
+  handles.contextState.phase = phase;
+};
+
+/** #1003 — clear the pending-init fields once the engine reaches ready. */
+export const clearPendingPhase = (handles: TelemetryHandles): void => {
+  delete handles.contextState.phase;
+  delete handles.contextState.pendingSinceMs;
 };
 
 /** #584 FR1 — set the user-facing banner on a device-loss transition. */
