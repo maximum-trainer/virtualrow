@@ -25,6 +25,15 @@ on:
           - exr-game
           - mywhoosh
         default: biketerra
+      detail:
+        description: Mesh detail preset for the HD crew body (#1015 / llm-cad#53)
+        type: choice
+        options:
+          - low
+          - medium
+          - high
+          - ultra
+        default: high
 
 permissions:
   contents: write
@@ -79,9 +88,17 @@ jobs:
 
       - name: Regenerate HD crew GLBs
         if: steps.guard.outputs.skip != 'true'
+        env:
+          # #1015: thread the mesh-detail preset through to `crew_body.py`
+          # (via `build_crew.py --detail`), so a scheduled or dispatched
+          # run reproduces CI byte-for-byte.
+          CAD_MCP_DETAIL: ${{ inputs.detail || 'high' }}
         run: |
           python3 -m pip install cadquery trimesh matplotlib
-          python3 scripts/build_crew.py public/assets/boat "${RUNNER_TEMP}/crew-renders"
+          # #973 / #1015 — both rungs: LOD0 rides the `--detail` preset,
+          # `.lod0_hq.glb` keeps its fixed HQ pair from build_crew.py.
+          python3 scripts/build_crew.py public/assets/boat "${RUNNER_TEMP}/crew-renders" --detail "${CAD_MCP_DETAIL}"
+          python3 scripts/build_crew.py public/assets/boat "${RUNNER_TEMP}/crew-renders" --lod hq --detail "${CAD_MCP_DETAIL}"
           node scripts/compress-scenery.mjs
 
       - name: Describe generated bins

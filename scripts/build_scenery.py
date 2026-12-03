@@ -15,8 +15,18 @@ import numpy as np
 # attaches it to the parent entry (see FR2 + FR3 in #973). Any other `--lod`
 # value (default `lod0`) keeps the historic tolerance and filename.
 #
-# Parsed off argv before OUTPUT_DIR / ONLY so the caller can pass it anywhere:
-#   scripts/build_scenery.py <out> [<id>...] [--lod {lod0,hq}]
+# #1015 — the LOD0 pair is now set by `--detail {low,medium,high,ultra}`,
+# mirroring the vocabulary llm-cad #53 adopted, with the same intent:
+# `medium` reproduces the earlier output byte-for-byte and `high` is the
+# new default (visibly rounder curved silhouettes at a modest triangle
+# cost). The HQ near-rung keeps its fixed (0.025, 0.05) pair: it is
+# already the tight-tolerance step the main draw rung aims towards, so
+# varying it with `--detail` would either blow budgets or make it
+# indistinguishable from LOD0 ultra.
+#
+# Parsed off argv before OUTPUT_DIR / ONLY so the caller can pass either
+# flag anywhere:
+#   scripts/build_scenery.py <out> [<id>...] [--lod {lod0,hq}] [--detail {low,medium,high,ultra}]
 _argv = list(sys.argv[1:])
 if "--lod" in _argv:
     _i = _argv.index("--lod")
@@ -28,11 +38,36 @@ if LOD not in ("lod0", "hq"):
     print(f"error: --lod must be lod0 or hq, got {LOD!r}", file=sys.stderr)
     sys.exit(2)
 
-# #973 D3-a — the tier-E / tier-D-ready OCCT 7.8+ pair for HQ, and the
-# historic virtualrow pair for LOD0. Honoured by every tessellation path
-# in this script (tessellate_part, export_all, export_textured_tree).
-TESSELLATION_TOLERANCE = 0.025 if LOD == "hq" else 0.1
-TESSELLATION_ANGULAR_TOLERANCE = 0.05 if LOD == "hq" else 0.2
+# `medium` stays byte-identical to the LOD0 pair build_scenery.py has used
+# since #973; `ultra` on LOD0 lands at today's HQ pair; `high` is the new
+# default. Values are OCCT linear / angular deflection, mm and radians.
+_DETAIL_LOD0 = {
+    "low":    (0.2,   0.4),
+    "medium": (0.1,   0.2),
+    "high":   (0.05,  0.1),
+    "ultra":  (0.025, 0.05),
+}
+if "--detail" in _argv:
+    _i = _argv.index("--detail")
+    DETAIL = _argv[_i + 1] if _i + 1 < len(_argv) else "high"
+    del _argv[_i : _i + 2]
+else:
+    DETAIL = os.environ.get("CAD_MCP_DETAIL", "high").strip() or "high"
+if DETAIL not in _DETAIL_LOD0:
+    print(
+        f"error: --detail must be one of {sorted(_DETAIL_LOD0)}, got {DETAIL!r}",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+# #973 D3-a — the tier-E / tier-D-ready OCCT 7.8+ pair for HQ stays fixed.
+# For LOD0 the pair comes from the --detail preset; `medium` reproduces
+# the pre-#1015 output.
+if LOD == "hq":
+    TESSELLATION_TOLERANCE = 0.025
+    TESSELLATION_ANGULAR_TOLERANCE = 0.05
+else:
+    TESSELLATION_TOLERANCE, TESSELLATION_ANGULAR_TOLERANCE = _DETAIL_LOD0[DETAIL]
 
 # `.lod0_hq` suffixes the GLB filename when LOD is hq; LOD0 writes `<name>.glb`.
 GLB_SUFFIX = ".lod0_hq.glb" if LOD == "hq" else ".glb"

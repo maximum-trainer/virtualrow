@@ -44,6 +44,10 @@ export const GZIP_CAP_BYTES = 500 * 1024;
 export const RAW_CAP_BYTES = 450 * 1024;
 /** Pinned so a re-run of a course reproduces it (FR12): Claude via the Messages API with an Anthropic key (llm-cad#44). The workflow can override it. */
 export const DEFAULT_MODEL = 'claude-opus-5-5';
+// #1015 FR1 — virtualrow pins llm-cad's mesh-detail preset to `high`
+// (visibly rounder trunks, posts and dome/arch silhouettes; llm-cad #53).
+// `$CAD_MCP_DETAIL` wins when set so a local reproduction can override.
+export const DEFAULT_DETAIL = process.env.CAD_MCP_DETAIL?.trim() || 'high';
 export const MAX_MODELS_PER_COURSE = 3;
 /** #919 FR2 — facade PNGs cap out at 512x512, bark set across every course at 1 MB total. */
 export const FACADE_MAX_SIZE = 512;
@@ -249,12 +253,15 @@ const runCommand = (command, args, options) =>
  * The one seam to llm-cad (D1): `uv run llm-cad generate-course` from a
  * checkout of MaximumTrainer/llm-cad. Returns what it wrote to `outDir`.
  */
-export const invokeLlmCad = async ({ courseJsonPath, outDir, llmCadDir, model, seed, run = runCommand }) => {
+export const invokeLlmCad = async ({ courseJsonPath, outDir, llmCadDir, model, seed, detail, run = runCommand }) => {
   const args = [
     'run', '--directory', llmCadDir, 'llm-cad', 'generate-course',
     '--course-json', courseJsonPath, '--out', outDir,
     '--model', model, '--seed', String(seed), '--max-models', String(MAX_MODELS_PER_COURSE),
   ];
+  // #1015 FR1 — forward the mesh-detail preset so the generated course
+  // GLBs land at the same density CI ran under (llm-cad #53).
+  if (detail) args.push('--detail', detail);
   const result = await run('uv', args, { env: process.env });
   return { exitCode: result.code, error: result.error };
 };
@@ -502,6 +509,7 @@ const parseArgs = (argv) => {
     else if (a === '--courses') out.courses.push(...String(argv[++i]).split(/[\s,]+/).filter(Boolean));
     else if (a === '--llm-cad-dir') out.llmCadDir = argv[++i];
     else if (a === '--model') out.model = argv[++i];
+    else if (a === '--detail') out.detail = argv[++i];
     else if (a === '--root') out.root = argv[++i];
     else if (a === '--summary') out.summary = argv[++i];
     else if (a === '--run-url') out.runUrl = argv[++i];
@@ -519,6 +527,7 @@ const main = async () => {
     process.exit(2);
   }
   const model = args.model || DEFAULT_MODEL;
+  const detail = args.detail || DEFAULT_DETAIL;
   if (!args.stub && !process.env.LLM_CAD_MODEL_API_KEY) {
     console.error('LLM_CAD_MODEL_API_KEY is not set (pass --stub for an offline run)');
     process.exit(2);
@@ -530,7 +539,7 @@ const main = async () => {
   const root = resolve(args.root ?? REPO_ROOT);
   const generate = args.stub
     ? stubLlmCad
-    : (opts) => invokeLlmCad({ ...opts, llmCadDir: resolve(args.llmCadDir), model });
+    : (opts) => invokeLlmCad({ ...opts, llmCadDir: resolve(args.llmCadDir), model, detail });
 
   const registryPath = join(root, ...REGISTRY_PATH);
   const snapshotPath = join(root, ...SNAPSHOT_PATH);
