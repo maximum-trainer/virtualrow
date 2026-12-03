@@ -14,7 +14,7 @@ import { nearestOnPolyline, onWaterByDesign } from '../lib/renderer/engine/scene
 import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
 import { willowbrookRiverCoordinates } from '../data/seedRouteCoordinates';
 import { WILLOWBROOK_ROUTE_ID } from '../components/rower3d/sceneryTrack';
-import { createFallbackRouteEnrichment } from '../lib/adapters/routeEnrichmentService';
+import { createFallbackRouteEnrichment, type RouteEnrichmentData } from '../lib/adapters/routeEnrichmentService';
 import type { Coordinate, WaterRoute } from '../lib/types';
 import { GROUND_HAZE_END_M } from '../lib/renderer/plan/groundPlane';
 import { buildBankStrips } from '../lib/renderer/plan/bankStrip';
@@ -137,6 +137,46 @@ describe('a lake course looks like a lake before any map data arrives (#755 FR3/
       .flatMap((g) => g.instances)
       .filter((inst) => nearestOnPolyline(line, inst.position[0], inst.position[2]).distance < 10);
     expect(laneBuoys.length).toBeGreaterThanOrEqual(2 * Math.floor(routeTotalDistanceMeters(resolved.coordinates) / 250));
+  });
+
+  // #1002 — on a live rownative-imported lap the route arrives enriched (OSM
+  // waterBodyType + width), so the `!enrichment` guard turned the open-water
+  // "beyond every leg's shore" filter off and scenery from one bank landed in
+  // the water of the return leg. The filter must fire for any lake / open-
+  // water course, regardless of whether enrichment is present.
+  it('Lake Quinsigamond lap with a real-shaped lake enrichment: nothing on the bank sits in the lake', async () => {
+    const input = lap115 as unknown as RownativeCourseGeometryInput;
+    const resolved = await resolveCourseGeometry(input);
+    const lakeEnrichment: RouteEnrichmentData = {
+      routeId: 'rownative-115',
+      elevations: [],
+      segmentProfiles: [],
+      waterBodyType: 'lake',
+      waterWidthMeters: 2 * LAKE_OPEN_WATER_HALF_WIDTH_METERS,
+      waterColor: '',
+      waveIntensity: 0,
+      fetchedAt: 0,
+      source: 'network',
+    };
+    const route = toEngineRoute(
+      waterRoute('rownative-115', input.name ?? '', resolved.coordinates),
+      lakeEnrichment,
+      'high',
+    )!;
+    const line = route.curvePoints!;
+    const tooClose: string[] = [];
+    const check = (what: string, x: number, z: number): void => {
+      const d = nearestOnPolyline(line, x, z).distance;
+      if (d < LAKE_OPEN_WATER_HALF_WIDTH_METERS) tooClose.push(`${what} ${d.toFixed(0)} m`);
+    };
+    for (const pool of route.pools) {
+      for (let i = 0; i < pool.positions.length; i += 3) check(`${pool.kind}:${pool.speciesIndex}`, pool.positions[i], pool.positions[i + 2]);
+    }
+    for (const g of route.sceneryGlbs ?? []) {
+      if (onWaterByDesign(g.id)) continue;
+      for (const inst of g.instances) check(g.id, inst.position[0], inst.position[2]);
+    }
+    expect(tooClose.slice(0, 20), `${tooClose.length} placements inside the lake`).toEqual([]);
   });
 });
 
