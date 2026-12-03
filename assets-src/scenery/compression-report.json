@@ -5354,6 +5354,261 @@
       ],
       "simplified": false,
       "boundsDrift": 0
+    },
+    "r-170-basalt-riprap-canal-bank": {
+      "path": "public/assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
+      "bytesBefore": 11504,
+      "bytesAfter": 5280,
+      "trianglesBefore": 216,
+      "trianglesAfter": 216,
+      "bounds": [
+        -10000,
+        -8000,
+        -900,
+        10000,
+        2500,
+        1500
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-170-twente-poplar-row": {
+      "path": "public/assets/scenery/tier-r/170/r-170-twente-poplar-row.glb",
+      "bytesBefore": 113292,
+      "bytesAfter": 36864,
+      "trianglesBefore": 2485,
+      "trianglesAfter": 2485,
+      "bounds": [
+        -25700,
+        -1687.6051025390625,
+        0,
+        25700,
+        1687.6051025390625,
+        20700
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-170-twentekanaal-girder-bridge": {
+      "path": "public/assets/scenery/tier-r/170/r-170-twentekanaal-girder-bridge.glb",
+      "bytesBefore": 76168,
+      "bytesAfter": 17916,
+      "trianglesBefore": 1900,
+      "trianglesAfter": 1900,
+      "bounds": [
+        -30000,
+        -6000,
+        -1500,
+        30000,
+        6000,
+        10800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-171-cam-piled-grass-bank": {
+      "path": "public/assets/scenery/tier-r/171/r-171-cam-piled-grass-bank.glb",
+      "bytesBefore": 51184,
+      "bytesAfter": 16400,
+      "trianglesBefore": 1436,
+      "trianglesAfter": 1436,
+      "bounds": [
+        -10000,
+        -3675,
+        -500,
+        10000,
+        229.05215454101562,
+        800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-171-cam-railway-girder-bridge": {
+      "path": "public/assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
+      "bytesBefore": 26588,
+      "bytesAfter": 8688,
+      "trianglesBefore": 544,
+      "trianglesAfter": 544,
+      "bounds": [
+        -21200,
+        -5200,
+        0,
+        21200,
+        5200,
+        6800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-171-ditton-meadow-willows": {
+      "path": "public/assets/scenery/tier-r/171/r-171-ditton-meadow-willows.glb",
+      "bytesBefore": 58324,
+      "bytesAfter": 21952,
+      "trianglesBefore": 1244,
+      "trianglesAfter": 1244,
+      "bounds": [
+        -11600,
+        -4169.37744140625,
+        0,
+        10800,
+        4169.37744140625,
+        9800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-172-cam-railway-girder-bridge": {
+      "path": "public/assets/scenery/tier-r/172/r-172-cam-railway-girder-bridge.glb",
+      "bytesBefore": 33676,
+      "bytesAfter": 10000,
+      "trianglesBefore": 860,
+      "trianglesAfter": 860,
+      "bounds": [
+        -21000,
+        -8000,
+        -500,
+        21000,
+        8000,
+        7300
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-172-cam-reed-fringe-bank": {
+      "path": "public/assets/scenery/tier-r/172/r-172-cam-reed-fringe-bank.glb",
+      "bytesBefore": 48900,
+      "bytesAfter": 13216,
+      "trianglesBefore": 988,
+      "trianglesAfter": 988,
+      "bounds": [
+        -10000,
+        -4500,
+        0,
+        10000,
+        1050,
+        1850
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-172-ditton-pollard-willows": {
+      "path": "public/assets/scenery/tier-r/172/r-172-ditton-pollard-willows.glb",
+      "bytesBefore": 172588,
+      "bytesAfter": 62132,
+      "trianglesBefore": 3282,
+      "trianglesAfter": 3282,
+      "bounds": [
+        -11172.1787109375,
+        -3384.521484375,
+        0,
+        11191.2802734375,
+        4384.521484375,
+        6700
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-173-cam-meadow-willows": {
+      "path": "public/assets/scenery/tier-r/173/r-173-cam-meadow-willows.glb",
+      "bytesBefore": 58176,
+      "bytesAfter": 23576,
+      "trianglesBefore": 1196,
+      "trianglesAfter": 1196,
+      "bounds": [
+        -9939.21484375,
+        -7999.98388671875,
+        0,
+        10486.7177734375,
+        2499.98388671875,
+        9800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-173-cam-railway-girder-bridge": {
+      "path": "public/assets/scenery/tier-r/173/r-173-cam-railway-girder-bridge.glb",
+      "bytesBefore": 38432,
+      "bytesAfter": 11564,
+      "trianglesBefore": 856,
+      "trianglesAfter": 856,
+      "bounds": [
+        -19000,
+        -8000,
+        0,
+        19000,
+        8000,
+        7000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-173-cam-timber-piled-towpath": {
+      "path": "public/assets/scenery/tier-r/173/r-173-cam-timber-piled-towpath.glb",
+      "bytesBefore": 75320,
+      "bytesAfter": 21068,
+      "trianglesBefore": 2124,
+      "trianglesAfter": 2124,
+      "bounds": [
+        -10000,
+        -4000,
+        -200,
+        10000,
+        470,
+        800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-174-cam-timber-campshedding": {
+      "path": "public/assets/scenery/tier-r/174/r-174-cam-timber-campshedding.glb",
+      "bytesBefore": 53480,
+      "bytesAfter": 16812,
+      "trianglesBefore": 1448,
+      "trianglesAfter": 1448,
+      "bounds": [
+        -10000,
+        -7200,
+        -200,
+        10000,
+        119.12506866455078,
+        800
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-174-chesterton-railway-bridge": {
+      "path": "public/assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
+      "bytesBefore": 59548,
+      "bytesAfter": 14044,
+      "trianglesBefore": 1476,
+      "trianglesAfter": 1476,
+      "bounds": [
+        -22500,
+        -5000,
+        0,
+        22500,
+        5000,
+        7900
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "r-174-ditton-meadow-willows": {
+      "path": "public/assets/scenery/tier-r/174/r-174-ditton-meadow-willows.glb",
+      "bytesBefore": 71928,
+      "bytesAfter": 27252,
+      "trianglesBefore": 1545,
+      "trianglesAfter": 1545,
+      "bounds": [
+        -13410,
+        -9221.0546875,
+        0,
+        11990,
+        2470.0888671875,
+        13000
+      ],
+      "simplified": true,
+      "boundsDrift": 0
     }
   }
 }

@@ -1100,6 +1100,166 @@
         "scale": 1,
         "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
       }
+    ],
+    "170": [
+      {
+        "modelId": "r-170-twentekanaal-girder-bridge",
+        "assetPath": "/assets/scenery/tier-r/170/r-170-twentekanaal-girder-bridge.glb",
+        "distanceAlongRouteMeters": 520,
+        "bankSide": "centre",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-170-basalt-riprap-canal-bank",
+        "assetPath": "/assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
+        "distanceAlongRouteMeters": 250,
+        "bankSide": "left",
+        "lateralOffsetMeters": 25,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-170-twente-poplar-row",
+        "assetPath": "/assets/scenery/tier-r/170/r-170-twente-poplar-row.glb",
+        "distanceAlongRouteMeters": 800,
+        "bankSide": "right",
+        "lateralOffsetMeters": 45,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      }
+    ],
+    "171": [
+      {
+        "modelId": "r-171-cam-railway-girder-bridge",
+        "assetPath": "/assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
+        "distanceAlongRouteMeters": 2150,
+        "bankSide": "centre",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-171-cam-piled-grass-bank",
+        "assetPath": "/assets/scenery/tier-r/171/r-171-cam-piled-grass-bank.glb",
+        "distanceAlongRouteMeters": 1200,
+        "bankSide": "left",
+        "lateralOffsetMeters": 14,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-171-ditton-meadow-willows",
+        "assetPath": "/assets/scenery/tier-r/171/r-171-ditton-meadow-willows.glb",
+        "distanceAlongRouteMeters": 700,
+        "bankSide": "right",
+        "lateralOffsetMeters": 25,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      }
+    ],
+    "172": [
+      {
+        "modelId": "r-172-cam-railway-girder-bridge",
+        "assetPath": "/assets/scenery/tier-r/172/r-172-cam-railway-girder-bridge.glb",
+        "distanceAlongRouteMeters": 1400,
+        "bankSide": "centre",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-172-cam-reed-fringe-bank",
+        "assetPath": "/assets/scenery/tier-r/172/r-172-cam-reed-fringe-bank.glb",
+        "distanceAlongRouteMeters": 600,
+        "bankSide": "left",
+        "lateralOffsetMeters": 18,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-172-ditton-pollard-willows",
+        "assetPath": "/assets/scenery/tier-r/172/r-172-ditton-pollard-willows.glb",
+        "distanceAlongRouteMeters": 1000,
+        "bankSide": "right",
+        "lateralOffsetMeters": 30,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      }
+    ],
+    "173": [
+      {
+        "modelId": "r-173-cam-railway-girder-bridge",
+        "assetPath": "/assets/scenery/tier-r/173/r-173-cam-railway-girder-bridge.glb",
+        "distanceAlongRouteMeters": 700,
+        "bankSide": "centre",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 90,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-173-cam-timber-piled-towpath",
+        "assetPath": "/assets/scenery/tier-r/173/r-173-cam-timber-piled-towpath.glb",
+        "distanceAlongRouteMeters": 300,
+        "bankSide": "left",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-173-cam-meadow-willows",
+        "assetPath": "/assets/scenery/tier-r/173/r-173-cam-meadow-willows.glb",
+        "distanceAlongRouteMeters": 1100,
+        "bankSide": "right",
+        "lateralOffsetMeters": 18,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      }
+    ],
+    "174": [
+      {
+        "modelId": "r-174-chesterton-railway-bridge",
+        "assetPath": "/assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
+        "distanceAlongRouteMeters": 1550,
+        "bankSide": "centre",
+        "lateralOffsetMeters": 0,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-174-cam-timber-campshedding",
+        "assetPath": "/assets/scenery/tier-r/174/r-174-cam-timber-campshedding.glb",
+        "distanceAlongRouteMeters": 800,
+        "bankSide": "left",
+        "lateralOffsetMeters": 18,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      },
+      {
+        "modelId": "r-174-ditton-meadow-willows",
+        "assetPath": "/assets/scenery/tier-r/174/r-174-ditton-meadow-willows.glb",
+        "distanceAlongRouteMeters": 400,
+        "bankSide": "right",
+        "lateralOffsetMeters": 30,
+        "orientationDegrees": 0,
+        "scale": 1,
+        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+      }
     ]
   }
 }
