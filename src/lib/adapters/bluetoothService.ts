@@ -1,6 +1,27 @@
 import type { PM5Data } from '../types/index';
 import type PM5Type from '../vendor/pm5-base.js';
 import type { PM5Message } from '../vendor/pm5-base.js';
+import {
+  BleUnsupportedError,
+  recordBleConnectError,
+  recordBleConnectSuccess,
+  type BleStep,
+} from './bleConnectTelemetry';
+
+/**
+ * Infer which BLE sub-step failed inside pm5-base, which does its own
+ * requestDevice / GATT / service / characteristic calls behind one await.
+ * Only the error name is ever shipped (#1013); this just helps bucket it.
+ */
+function inferPm5Step(message: string): BleStep {
+  const m = message.toLowerCase();
+  if (m.includes('user cancelled') || m.includes('chooser')) return 'requestDevice';
+  if (m.includes('gatt server') || m.includes('gatt operation')) return 'gatt';
+  if (m.includes('no services matching')) return 'getPrimaryService';
+  if (m.includes('no characteristic') || m.includes('characteristic')) return 'getCharacteristic';
+  if (m.includes('notifications')) return 'startNotifications';
+  return 'gatt';
+}
 
 type PM5Constructor = new (
   cb_connecting: () => void,
@@ -28,11 +49,12 @@ export class Concept2BluetoothService {
   };
 
   async connect(): Promise<boolean> {
+    const startedAt = performance.now();
     try {
       if (!navigator.bluetooth) {
-        throw new Error('Web Bluetooth API not supported in this browser');
+        throw new BleUnsupportedError('Web Bluetooth API not supported in this browser');
       }
-      
+
       // Dynamically import PM5 wrapper to avoid ES module issues in tests
       const pm5Module = await import('../vendor/pm5-base.js');
       const PM5 = (pm5Module.default ?? pm5Module) as PM5Constructor;
@@ -100,12 +122,19 @@ export class Concept2BluetoothService {
       // Emit 'connected' only after ALL characteristic listeners are registered so that
       // handlers receiving the first data frames immediately after connection are in place.
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
+      recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
       this.emit('connected', { deviceName: this.pm5Wrapper?.device?.name || 'PM5' });
-      
+
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error('Bluetooth connection error:', message);
+      recordBleConnectError({
+        role: 'pm5',
+        step: inferPm5Step(message),
+        error,
+        elapsedMs: performance.now() - startedAt,
+      });
       
       // Provide more actionable error messages
       let userMessage = message;

@@ -24,6 +24,12 @@
  */
 
 import type { PM5Data } from '../types/index';
+import {
+  BleUnsupportedError,
+  recordBleConnectError,
+  recordBleConnectSuccess,
+  type BleStep,
+} from './bleConnectTelemetry';
 
 const FTMS_SERVICE_UUID = '00001826-0000-1000-8000-00805f9b34fb';
 const ROWER_DATA_CHAR_UUID = '00002ad1-0000-1000-8000-00805f9b34fb';
@@ -63,9 +69,11 @@ export class FTMSBluetoothService {
   }
 
   async connect(): Promise<boolean> {
+    const startedAt = performance.now();
+    let step: BleStep = 'requestDevice';
     try {
       if (!navigator.bluetooth) {
-        throw new Error('Web Bluetooth API not supported in this browser');
+        throw new BleUnsupportedError('Web Bluetooth API not supported in this browser');
       }
 
       this.device = await navigator.bluetooth.requestDevice({
@@ -77,8 +85,11 @@ export class FTMSBluetoothService {
         this.handleDisconnect();
       });
 
+      step = 'gatt';
       const server = await this.device.gatt!.connect();
+      step = 'getPrimaryService';
       const service = await server.getPrimaryService(FTMS_SERVICE_UUID);
+      step = 'getCharacteristic';
       const rowerChar = await service.getCharacteristic(ROWER_DATA_CHAR_UUID);
 
       rowerChar.addEventListener('characteristicvaluechanged', (event: Event) => {
@@ -87,9 +98,11 @@ export class FTMSBluetoothService {
         this.parseRowerData(value);
       });
 
+      step = 'startNotifications';
       await rowerChar.startNotifications();
 
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
+      recordBleConnectSuccess({ role: 'ftms', elapsedMs: performance.now() - startedAt });
       this.emit('connected', { deviceName: this.device.name ?? 'FTMS Rower' });
       return true;
     } catch (error) {
@@ -100,6 +113,7 @@ export class FTMSBluetoothService {
       } else if (msg.includes('No Services matching UUID')) {
         userMessage = 'FTMS Rowing Service not found. Ensure the machine is powered on and advertising.';
       }
+      recordBleConnectError({ role: 'ftms', step, error, elapsedMs: performance.now() - startedAt });
       this.emit('error', { message: userMessage });
       return false;
     }
