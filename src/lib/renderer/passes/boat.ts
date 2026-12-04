@@ -49,6 +49,16 @@ export interface BoatPass extends Pass {
    */
   readonly fleet: readonly BoatInstance[];
   readonly fleetVisibleCount: { value: number };
+  /**
+   * #438 FR4 — remote-rower boats. Drawn through the same pipeline as
+   * the local fleet (GLB reuse, per-instance hull tint); kept in a
+   * separate slot pool so #577 / #713 crew placements stay untouched.
+   * The engine writes the first `remoteFleetVisibleCount.value` slots
+   * from `planRemoteBoatFleet`; slots beyond that are skipped so a
+   * session with no remote rowers pays zero per-frame bytes.
+   */
+  readonly remoteFleet: readonly BoatInstance[];
+  readonly remoteFleetVisibleCount: { value: number };
   readonly mesh: BoatMeshBuffers;
   readonly indexCount: number;
   readonly boatVisible: { value: boolean };
@@ -58,6 +68,13 @@ export interface BoatPass extends Pass {
 /** Matches the state module's upper bound (#577 FLEET_MAX). Kept as a
  *  local literal so this pass does not reach into the engine layer. */
 export const FLEET_INSTANCE_CAPACITY = 8;
+
+/**
+ * #438 AC11 — the synthetic-load harness drives 20 remote rowers and
+ * the top-tier frame loop must stay at ≥ 55 fps on the GPU runner.
+ * Kept here as a local literal, matching `FLEET_INSTANCE_CAPACITY`.
+ */
+export const REMOTE_FLEET_INSTANCE_CAPACITY = 20;
 
 export interface BoatPassOptions {
   device: GPUDevice;
@@ -222,6 +239,15 @@ export const createBoatPass = async (opts: BoatPassOptions): Promise<BoatPass> =
     fleet.push(makeInstance(device, perDrawLayout, `fleet-${i}`));
   }
   const fleetVisibleCount = { value: 0 };
+  // #438 FR4 — remote-rower slots. Allocated once with the same per-draw
+  // bind-group layout as the local fleet; the hot path only writes
+  // uniforms + skin for the first `remoteFleetVisibleCount` slots, so
+  // a session with no remote rowers pays zero per-frame bytes.
+  const remoteFleet: BoatInstance[] = [];
+  for (let i = 0; i < REMOTE_FLEET_INSTANCE_CAPACITY; i += 1) {
+    remoteFleet.push(makeInstance(device, perDrawLayout, `remote-fleet-${i}`));
+  }
+  const remoteFleetVisibleCount = { value: 0 };
   const boatVisible = { value: true };
   const ghostVisible = { value: false };
 
@@ -232,6 +258,8 @@ export const createBoatPass = async (opts: BoatPassOptions): Promise<BoatPass> =
     ghost,
     fleet,
     fleetVisibleCount,
+    remoteFleet,
+    remoteFleetVisibleCount,
     mesh,
     indexCount: mesh.indexCount,
     boatVisible,
@@ -264,6 +292,16 @@ export const createBoatPass = async (opts: BoatPassOptions): Promise<BoatPass> =
         pass.setBindGroup(2, fleet[i].bindGroup);
         pass.drawIndexed(mesh.indexCount);
       }
+      // #438 FR4 — remote rowers, same pipeline and mesh as the local
+      // fleet. Zero cost when `remoteFleetVisibleCount.value === 0`.
+      const remoteVisible = Math.max(
+        0,
+        Math.min(REMOTE_FLEET_INSTANCE_CAPACITY, remoteFleetVisibleCount.value | 0),
+      );
+      for (let i = 0; i < remoteVisible; i += 1) {
+        pass.setBindGroup(2, remoteFleet[i].bindGroup);
+        pass.drawIndexed(mesh.indexCount);
+      }
       pass.end();
     },
     dispose() {
@@ -272,6 +310,7 @@ export const createBoatPass = async (opts: BoatPassOptions): Promise<BoatPass> =
       boat.dispose();
       ghost.dispose();
       for (const member of fleet) member.dispose();
+      for (const member of remoteFleet) member.dispose();
       vertexBuffer.destroy();
       indexBuffer.destroy();
       if (!opts.lightingUniforms) lightingUniforms.destroy();
