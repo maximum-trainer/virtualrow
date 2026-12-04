@@ -109,6 +109,29 @@ describe('profile fields', () => {
     expect(c).toEqual({ value: { hull: '#fff' }, updatedAt: 2 });
   });
 
+  // #438 FR6 — public per-route presence counts.
+  it('returns an empty array when no rooms have snapshots yet', async () => {
+    const res = await call('/api/presence/counts');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+  });
+
+  it('returns rows written by the RouteRoom snapshot writer', async () => {
+    raw.exec("INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('r1', 3, 1500)");
+    raw.exec("INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('r2', 0, 1600)");
+    const res = await call('/api/presence/counts');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Array<{ routeId: string; count: number; updatedAtMs: number }>;
+    expect(body.map((r) => r.routeId).sort()).toEqual(['r1', 'r2']);
+    const r1 = body.find((r) => r.routeId === 'r1');
+    expect(r1).toEqual({ routeId: 'r1', count: 3, updatedAtMs: 1500 });
+  });
+
+  it('refuses non-GET on the counts endpoint', async () => {
+    const res = await call('/api/presence/counts', { method: 'POST' });
+    expect(res.status).toBe(405);
+  });
+
   // #438 FR9 — the opt-in setting rides the same per-field path.
   it('round-trips the presence opt-in through /api/profile/presence', async () => {
     const saved = await put('/api/profile/presence', 'tok-a', { value: true, updatedAt: 1 });
