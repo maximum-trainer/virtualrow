@@ -120,7 +120,8 @@ describe('RouteRoom', () => {
     const a = await connect(r, state, 'p1');
     const b = await connect(r, state, 'p2');
     const c = await connect(r, state, 'p3');
-    await r.webSocketMessage(a, JSON.stringify({ kind: 'publish', distanceM: 123, speedMps: 4, hueDeg: 10 }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketMessage(a as any, JSON.stringify({ kind: 'publish', distanceM: 123, speedMps: 4, hueDeg: 10 }));
     expect(a.sent).toEqual([]); // no echo
     expect(roster(b).some((p) => p.playerId === 'p1' && p.distanceM === 123)).toBe(true);
     expect(roster(c).some((p) => p.playerId === 'p1' && p.distanceM === 123)).toBe(true);
@@ -129,14 +130,16 @@ describe('RouteRoom', () => {
   it('closes on a malformed publish', async () => {
     const { r, state } = room();
     const a = await connect(r, state, 'p1');
-    await r.webSocketMessage(a, '{not json');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketMessage(a as any, '{not json');
     expect(a.readyState).toBe(3);
   });
 
   it('closes on a publish with out-of-range speed', async () => {
     const { r, state } = room();
     const a = await connect(r, state, 'p1');
-    await r.webSocketMessage(a, JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketMessage(a as any, JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 }));
     expect(a.readyState).toBe(3);
   });
 
@@ -145,7 +148,8 @@ describe('RouteRoom', () => {
     const a = await connect(r, state, 'p1');
     const b = await connect(r, state, 'p2');
     state.drop(a);
-    await r.webSocketClose(a, 1000, 'bye', true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketClose(a as any, 1000, 'bye', true);
     const leaves = b.sent.map((s) => JSON.parse(s) as { kind: string; playerId?: string })
       .filter((f) => f.kind === 'leave');
     expect(leaves).toEqual([{ kind: 'leave', playerId: 'p1' }]);
