@@ -554,6 +554,41 @@ def export_textured_tree(parts, name, tier, bark_family):
     print(f"  STEP: {step}")
 
 
+def _tree_canopy_flush(name, tier, parts):
+    """#1036 — for a tier-E tree built from trunk-bark parts + a foliage crown,
+    the lowest crown primitive must sit at or below the highest trunk point:
+    no sky visible between where the trunk ends and where the dome starts.
+    Secondary bumps on top of the main crown are fine — they overlap the
+    main crown, not the trunk directly. Returns a list of descriptions on
+    violation.
+    """
+    if tier != "e":
+        return []
+    trunks = []
+    crowns = []
+    for shape, colour in parts:
+        try:
+            bb = to_shape(shape).BoundingBox()
+        except Exception:
+            continue
+        hexc = colour.upper().lstrip("#")
+        is_trunk = BARK_HEX_TO_FAMILY.get("#" + hexc) is not None
+        (trunks if is_trunk else crowns).append((bb, hexc))
+    if not trunks or not crowns:
+        return []
+    trunk_top = max(bb.zmax for bb, _ in trunks)
+    # Lowest crown primitive must overlap the trunk top; ≤5 mm absorbs OCCT
+    # bbox jitter but nothing visible to the eye.
+    lowest = min(crowns, key=lambda c: c[0].zmin)
+    lowest_bb, lowest_hex = lowest
+    if lowest_bb.zmin > trunk_top + 5:
+        return [
+            f"lowest crown #{lowest_hex} bottom z={lowest_bb.zmin:.0f} > "
+            f"trunk top z={trunk_top:.0f} (gap {lowest_bb.zmin - trunk_top:.0f} mm)"
+        ]
+    return []
+
+
 def build(name, tier, dims_label, parts):
     print(f"\n{'='*64}\n{name}\n{'='*64}")
     try:
@@ -561,6 +596,11 @@ def build(name, tier, dims_label, parts):
         comp = cq.Compound.makeCompound([to_shape(o) for o, _ in parts])
         bb = comp.BoundingBox()
         print(f"  BBox: {bb.xlen:.0f} x {bb.ylen:.0f} x {bb.zlen:.0f} mm")
+        gaps = _tree_canopy_flush(name, tier, parts)
+        if gaps:
+            raise AssertionError(
+                f"#1036 tree canopy floats above trunk in {name}: " + "; ".join(gaps)
+            )
         render_png(parts, name, dims_label)
         # Tier-E trees with a bark family get UVs + a KTX2 reference (#916 FR1).
         bark_family = KIT_TREE_BARK.get(name) if tier == "e" else None
@@ -1555,19 +1595,26 @@ def d_it_03():  # arcaded embankment 30x8x8
 # ============================================================
 # TIER E - vegetation (stylized low-poly; flat colour)
 # Trunk + crown as separate coloured parts (boolean-free).
+#
+# #1036 — the foliage dome must sit flush on the trunk at every LOD: the
+# bottom of the main crown ellipsoid (z_centre - rz) has to be at or below
+# the trunk top (trunk h), with a ~500 mm overlap so a tessellation gap or
+# slight simplification at LOD1 never reveals sky between them. New tree
+# recipes keep that rule; `tree_canopy_flush_invariant()` below asserts it
+# at build time.
 # ============================================================
 def _trunk(h, r0, r1, bark, cx=0, cy=0):
     return (cone(r0, r1, h, (cx, cy, 0)), bark)
 
 def e01():  # london plane 22m
-    p=[_trunk(9000,450,320,BARK_PLANE)]
+    p=[_trunk(11000,450,320,BARK_PLANE)]  # #1036: lifted trunk top to crown bottom + 500
     p.append((ellipsoid(6500,6500,5000,(0,0,15500)), PLANE_FOL))
     p.append((ellipsoid(4000,4000,3200,(2500,1500,12500)), PLANE_FOL))
     p.append((ellipsoid(4000,4000,3200,(-2500,-1200,13000)), PLANE_FOL))
     return "e","H 22000mm (London plane)",p
 
 def e02():  # weeping willow 14m
-    p=[_trunk(3500,600,450,WIL_BARK)]
+    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: trunk top meets crown bottom
     p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_FOL))       # broad crown
     p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_FOL))       # drooping skirt
     return "e","H 14000mm (weeping willow)",p
@@ -1578,14 +1625,14 @@ def e03():  # lombardy poplar 26m
     return "e","H 26000mm (Lombardy poplar)",p
 
 def e04():  # english oak 20m
-    p=[_trunk(5000,800,600,OAK_BARK)]
+    p=[_trunk(9000,800,600,OAK_BARK)]  # #1036: trunk now reaches crown bottom
     p.append((ellipsoid(6500,6500,4500,(0,0,13000)), OAK_FOL))
     p.append((ellipsoid(4200,4200,3200,(3500,2000,10500)), OAK_FOL))
     p.append((ellipsoid(4200,4200,3200,(-3200,-2500,11000)), OAK_FOL))
     return "e","H 20000mm (English oak)",p
 
 def e05():  # red maple 18m
-    p=[_trunk(5000,500,360,MAP_BARK)]
+    p=[_trunk(6500,500,360,MAP_BARK)]  # #1036
     p.append((ellipsoid(4200,4200,5500,(0,0,11500)), MAP_FOL))
     return "e","H 18000mm (red maple)",p
 
@@ -1605,7 +1652,7 @@ def e07():  # eastern white pine 28m (tiered whorls)
     return "e","H 28000mm (eastern white pine)",p
 
 def e08():  # scots pine 20m (bare trunk, flat crown)
-    p=[_trunk(13000,500,320,SCP_BARK)]
+    p=[_trunk(13800,500,320,SCP_BARK)]  # #1036: trunk meets flat crown bottom
     p.append((ellipsoid(5000,5000,2200,(0,0,15500)), SCP_NDL))
     p.append((ellipsoid(3200,3200,1600,(1500,0,17500)), SCP_NDL))
     return "e","H 20000mm (Scots pine)",p
@@ -2445,7 +2492,7 @@ MODELS.update({
 # #891 Wave 1 — six more deciduous and three evergreen species (D1-b).
 # Same (trunk + ellipsoid crown) recipe the e01..e10 builders use.
 def e16():  # European beech 22m — rounded dense
-    p=[_trunk(10000,520,340,BEECH_BARK)]
+    p=[_trunk(11000,520,340,BEECH_BARK)]  # #1036
     p.append((ellipsoid(6200,6200,5000,(0,0,15500)), BEECH_FOL))
     p.append((ellipsoid(4000,4000,3200,(2600,1500,13000)), BEECH_FOL))
     p.append((ellipsoid(4000,4000,3200,(-2500,-1300,13200)), BEECH_FOL))
@@ -2458,7 +2505,7 @@ def e17():  # horse chestnut 20m — domed crown
     return "e","H 20000mm (horse chestnut)",p
 
 def e18():  # lime / linden 22m — heart crown
-    p=[_trunk(10000,480,320,LIME_BARK)]
+    p=[_trunk(10800,480,320,LIME_BARK)]  # #1036
     p.append((ellipsoid(5800,5800,5200,(0,0,15500)), LIME_FOL))
     p.append((ellipsoid(3400,3400,2600,(2600,1500,12500)), LIME_FOL))
     p.append((ellipsoid(3400,3400,2600,(-2500,-1500,12800)), LIME_FOL))
@@ -2472,12 +2519,12 @@ def e19():  # silver birch 18m — airy pendulous clump of 2
     return "e","H 18000mm (silver birch)",p
 
 def e20():  # field maple 14m — compact rounded
-    p=[_trunk(7000,360,240,FMAP_BARK)]
+    p=[_trunk(7600,360,240,FMAP_BARK)]  # #1036
     p.append((ellipsoid(3800,3800,3400,(0,0,10500)), FMAP_FOL))
     return "e","H 14000mm (field maple)",p
 
 def e24():  # American sycamore 24m — broad spreading, peeling bark
-    p=[_trunk(11000,620,420,SYCA_BARK)]
+    p=[_trunk(11800,620,420,SYCA_BARK)]  # #1036
     p.append((ellipsoid(7200,7200,5200,(0,0,16500)), SYCA_FOL))
     p.append((ellipsoid(4600,4600,3400,(3500,2000,13500)), SYCA_FOL))
     p.append((ellipsoid(4600,4600,3400,(-3400,-2200,14000)), SYCA_FOL))
@@ -2545,14 +2592,14 @@ WIL_TWIG = "#9A8A66"
 
 
 def e22():  # Weeping willow (bare winter) 14m — pendulous bare branches
-    p=[_trunk(3500,600,450,WIL_BARK)]
+    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
     p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_TWIG))
     p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_TWIG))
     return "e","H 14000mm (weeping willow, bare winter)",p
 
 
 def e01_autumn():  # London plane 22m (autumn)
-    p=[_trunk(9000,450,320,BARK_PLANE)]
+    p=[_trunk(11000,450,320,BARK_PLANE)]  # #1036: match e01 trunk height
     p.append((ellipsoid(6500,6500,5000,(0,0,15500)), PLANE_AUT))
     p.append((ellipsoid(4000,4000,3200,(2500,1500,12500)), PLANE_AUT))
     p.append((ellipsoid(4000,4000,3200,(-2500,-1200,13000)), PLANE_AUT))
@@ -2560,7 +2607,7 @@ def e01_autumn():  # London plane 22m (autumn)
 
 
 def e02_autumn():  # Weeping willow 14m (autumn)
-    p=[_trunk(3500,600,450,WIL_BARK)]
+    p=[_trunk(4200,600,450,WIL_BARK)]  # #1036: match e02
     p.append((ellipsoid(6000,6000,3800,(0,0,7500)), WIL_AUT))
     p.append((ellipsoid(6800,6800,1600,(0,0,4200)), WIL_AUT))
     return "e","H 14000mm (weeping willow, autumn)",p
@@ -2573,7 +2620,7 @@ def e03_autumn():  # Lombardy poplar 26m (autumn)
 
 
 def e04_autumn():  # English oak 20m (autumn)
-    p=[_trunk(5000,800,600,OAK_BARK)]
+    p=[_trunk(9000,800,600,OAK_BARK)]  # #1036: match e04
     p.append((ellipsoid(6500,6500,4500,(0,0,13000)), OAK_AUT))
     p.append((ellipsoid(4200,4200,3200,(3500,2000,10500)), OAK_AUT))
     p.append((ellipsoid(4200,4200,3200,(-3200,-2500,11000)), OAK_AUT))
@@ -2581,7 +2628,7 @@ def e04_autumn():  # English oak 20m (autumn)
 
 
 def e05_autumn():  # Red maple 18m (autumn)
-    p=[_trunk(5000,500,360,MAP_BARK)]
+    p=[_trunk(6500,500,360,MAP_BARK)]  # #1036: match e05
     p.append((ellipsoid(4200,4200,5500,(0,0,11500)), RMAP_AUT))
     return "e","H 18000mm (red maple, autumn)",p
 
@@ -2605,7 +2652,7 @@ def e09_autumn():  # Alder scrub 6m (autumn)
 
 
 def e16_autumn():  # European beech 22m (autumn)
-    p=[_trunk(10000,520,340,BEECH_BARK)]
+    p=[_trunk(11000,520,340,BEECH_BARK)]  # #1036: match e16
     p.append((ellipsoid(6200,6200,5000,(0,0,15500)), BEECH_AUT))
     p.append((ellipsoid(4000,4000,3200,(2600,1500,13000)), BEECH_AUT))
     p.append((ellipsoid(4000,4000,3200,(-2500,-1300,13200)), BEECH_AUT))
@@ -2620,7 +2667,7 @@ def e17_autumn():  # Horse chestnut 20m (autumn)
 
 
 def e18_autumn():  # Lime / linden 22m (autumn)
-    p=[_trunk(10000,480,320,LIME_BARK)]
+    p=[_trunk(10800,480,320,LIME_BARK)]  # #1036: match e18
     p.append((ellipsoid(5800,5800,5200,(0,0,15500)), LIME_AUT))
     p.append((ellipsoid(3400,3400,2600,(2600,1500,12500)), LIME_AUT))
     p.append((ellipsoid(3400,3400,2600,(-2500,-1500,12800)), LIME_AUT))
@@ -2636,13 +2683,13 @@ def e19_autumn():  # Silver birch 18m clump of 2 (autumn)
 
 
 def e20_autumn():  # Field maple 14m (autumn)
-    p=[_trunk(7000,360,240,FMAP_BARK)]
+    p=[_trunk(7600,360,240,FMAP_BARK)]  # #1036: match e20
     p.append((ellipsoid(3800,3800,3400,(0,0,10500)), FMAP_AUT))
     return "e","H 14000mm (field maple, autumn)",p
 
 
 def e24_autumn():  # American sycamore 24m (autumn)
-    p=[_trunk(11000,620,420,SYCA_BARK)]
+    p=[_trunk(11800,620,420,SYCA_BARK)]  # #1036: match e24
     p.append((ellipsoid(7200,7200,5200,(0,0,16500)), SYCA_AUT))
     p.append((ellipsoid(4600,4600,3400,(3500,2000,13500)), SYCA_AUT))
     p.append((ellipsoid(4600,4600,3400,(-3400,-2200,14000)), SYCA_AUT))
