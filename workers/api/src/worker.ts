@@ -25,8 +25,13 @@ export interface Env {
    * TOKEN_ENCRYPTION_KEY.
    */
   PRESENCE_ID_KEY?: string;
-  /** Durable Object binding for one room per route (#438 FR1). */
-  ROUTE_ROOM: DurableObjectNamespace;
+  /**
+   * Durable Object binding for one room per route (#438 FR1). Optional
+   * because the Phase 3a Worker never dereferences it — the WebSocket
+   * upgrade route lands in Phase 3b. Tests omit it; prod wrangler.toml
+   * supplies it.
+   */
+  ROUTE_ROOM?: DurableObjectNamespace;
 }
 
 export interface HealthResponse {
