@@ -40,7 +40,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/engine/textures.ts', role: 'infrastructure', reason: 'Generates mip levels with a full-screen blit.' },
   { file: 'src/lib/renderer/engine/uniforms.ts', role: 'infrastructure', reason: 'Packs uniform blocks; its integer arrays are not geometry.' },
   { file: 'src/lib/renderer/passes/bank.ts', role: 'exception', reason: 'Draws the geographic bank strip (#623 exception).' },
-  { file: 'src/lib/renderer/passes/boat.ts', role: 'kit', reason: 'Draws the scull and crew from the boat GLBs; fleet placeholder slots follow #577 / #713.' },
+  { file: 'src/lib/renderer/passes/boat.ts', role: 'kit', reason: 'Draws the scull and crew from the boat GLBs; fleet placeholder slots follow #577 / #713, remote-rower slots follow #438 FR4.' },
   { file: 'src/lib/renderer/passes/clouds.ts', role: 'effect', reason: 'Cloud layer over the sky.' },
   { file: 'src/lib/renderer/passes/oarSplashParticles.ts', role: 'effect', reason: 'Oar splash particles.' },
   { file: 'src/lib/renderer/passes/rainOverlay.ts', role: 'effect', reason: 'Full-screen rain overlay.' },
