@@ -28,7 +28,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { ensureDrawable } from '../scenery-drawable.mjs';
-import { GZIP_CAP_BYTES, RAW_CAP_BYTES, DEFAULT_MODEL, sizeProblem } from './run.mjs';
+import { GZIP_CAP_BYTES, RAW_CAP_BYTES, DEFAULT_MODEL, DEFAULT_DETAIL, sizeProblem } from './run.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..');
@@ -74,12 +74,15 @@ const runCommand = (command, args, options) =>
  * checkout of MaximumTrainer/llm-cad. Writes nine GLBs named m01.glb..m09.glb
  * into `outDir` (llm-cad#46).
  */
-export const invokeMountainKit = async ({ outDir, llmCadDir, model, seed, only, run = runCommand }) => {
+export const invokeMountainKit = async ({ outDir, llmCadDir, model, seed, only, detail, run = runCommand }) => {
   const args = [
     'run', '--directory', llmCadDir, 'llm-cad', 'generate-mountain-kit',
     '--out', outDir, '--model', model, '--seed', String(seed),
   ];
   if (only && only.length > 0) args.push('--only', only.join(','));
+  // #1015 FR1 — forward the mesh-detail preset so the mountain silhouettes
+  // land at the same density CI ran under (llm-cad #53).
+  if (detail) args.push('--detail', detail);
   const result = await run('uv', args, { env: process.env });
   return { exitCode: result.code, error: result.error };
 };
@@ -205,6 +208,7 @@ const parseArgs = (argv) => {
     const a = argv[i];
     if (a === '--llm-cad-dir') out.llmCadDir = argv[++i];
     else if (a === '--model') out.model = argv[++i];
+    else if (a === '--detail') out.detail = argv[++i];
     else if (a === '--root') out.root = argv[++i];
     else if (a === '--summary') out.summary = argv[++i];
     else if (a === '--run-url') out.runUrl = argv[++i];
@@ -217,6 +221,7 @@ const parseArgs = (argv) => {
 const main = async () => {
   const args = parseArgs(process.argv.slice(2));
   const model = args.model || DEFAULT_MODEL;
+  const detail = args.detail || DEFAULT_DETAIL;
   if (!args.stub && !process.env.LLM_CAD_MODEL_API_KEY) {
     console.error('LLM_CAD_MODEL_API_KEY is not set (pass --stub for an offline run)');
     process.exit(2);
@@ -228,7 +233,7 @@ const main = async () => {
   const root = resolve(args.root ?? REPO_ROOT);
   const generate = args.stub
     ? stubMountainKit
-    : (opts) => invokeMountainKit({ ...opts, llmCadDir: resolve(args.llmCadDir), model });
+    : (opts) => invokeMountainKit({ ...opts, llmCadDir: resolve(args.llmCadDir), model, detail });
 
   const workRoot = await mkdtemp(join(tmpdir(), 'mountain-kit-generation-'));
   try {

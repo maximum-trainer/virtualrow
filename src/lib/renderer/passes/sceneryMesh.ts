@@ -136,7 +136,7 @@ export interface SceneryMeshInput {
   };
   /**
    * #973 FR1/FR5 — the model's HQ near-rung, drawn for cells inside
-   * {@link SCENERY_LOD0_HQ_METRES} on `high` / `extra-high`. rideScene
+   * {@link SCENERY_LOD0_HQ_METRES} on `extra-high` (#1015). rideScene
    * omits it for lower tiers so it is never decoded there. Only used
    * with `cullCellMetres` and alongside `lod1` (the three-rung ladder).
    */

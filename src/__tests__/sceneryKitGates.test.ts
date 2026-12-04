@@ -17,8 +17,12 @@ const manifest = rawManifest as unknown as SceneryManifest;
 /** #890 D5-a, the HD rower cap (#672 D4-a). */
 const LOD0_CAP_BYTES = 450 * 1024;
 const LOD1_CAP_BYTES = 150 * 1024;
-/** #973 D4-b — the HQ near-rung sits above LOD0 but inside the near-cone budget. */
-const LOD0_HQ_CAP_BYTES = 1200 * 1024;
+/**
+ * #973 D4-b set the HQ near-rung at 1,200 KB. #1015 moved `--detail high`
+ * into the HQ rung (drawn on extra-high inside 40 m) and raised the cap to
+ * fit it: f45-treeline-strip binds at 2,216 KB.
+ */
+const LOD0_HQ_CAP_BYTES = 2400 * 1024;
 
 const GLB_ROOTS = ['assets/scenery', 'assets/boat'];
 
@@ -90,7 +94,7 @@ describe('scenery size caps (#890 NFR3 / AC7, #891 AC2)', () => {
   });
 
   // #973 FR3 / AC1 — HQ sits above today's LOD0 but inside the near-cone budget.
-  it('keeps every scenery HQ rung within 1,200 KB', () => {
+  it('keeps every scenery HQ rung within 2,400 KB', () => {
     const over = scenery
       .filter(([, m]) => m.lod0_hq && m.lod0_hq.bytes > LOD0_HQ_CAP_BYTES)
       .map(([id, m]) => `${id} ${m.lod0_hq?.bytes}`);

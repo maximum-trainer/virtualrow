@@ -72,7 +72,11 @@ export const RENDER_BUDGET: Record<PerformanceMode, RenderBudget> = {
   low: { drawCalls: 500, triangles: 500_000, p95Ms: 22 },
   medium: { drawCalls: 550, triangles: 600_000, p95Ms: 24 },
   high: { drawCalls: 600, triangles: 750_000, p95Ms: 28 },
-  'extra-high': { drawCalls: 650, triangles: 900_000, p95Ms: 33 },
+  // #1015 — with the kit at `--detail high`, HQ inside 40 m (extra-high
+  // only) puts Loch Ness at 1.45 M triangles. Raised from 900 K to bind
+  // that worst case with headroom; `high` stays put because HQ no longer
+  // draws there.
+  'extra-high': { drawCalls: 650, triangles: 1_600_000, p95Ms: 33 },
 };
 
 /** A frame's measured cost. Anything left out is not checked. */

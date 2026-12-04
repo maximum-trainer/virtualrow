@@ -129,7 +129,7 @@ const high = {
   drawLut: true,
   drawSsao: true,
   drawDof: false,
-  drawSceneryHq: true,
+  drawSceneryHq: false,
   drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: true,
