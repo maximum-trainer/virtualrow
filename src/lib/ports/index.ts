@@ -35,6 +35,7 @@ import type { RowerAppearanceService } from '../adapters/rowerAppearanceService'
 import type { DemoWorkoutService } from '../adapters/demoWorkoutService';
 import type { ChallengesService } from '../adapters/challengesService';
 import type { PersistenceService } from '../adapters/persistenceService';
+import type { PresenceService } from '../adapters/presenceService';
 
 /**
  * Server-side persistence port (#670 FR7).
@@ -280,6 +281,17 @@ export type DemoWorkoutPort = Pick<DemoWorkoutService, 'getDemoWorkout'>;
 export type ChallengesPort = Pick<ChallengesService, 'listChallenges' | 'challengeResults'>;
 
 /**
+ * Port for live-rower presence on the current route (issue #438, FR10).
+ *
+ * The port exists so the engine's ride scene and the Routes screen depend
+ * on the contract, not the transport: Phase 1 is a canned-feed stub, Phase 3
+ * swaps it for a WSS adapter talking to the `RouteRoom` Durable Object
+ * without a wider refactor. The `Pick` is intentional — a stub is a
+ * plain-object (no `as unknown as` cast, #204).
+ */
+export type PresencePort = Pick<PresenceService, 'connect' | 'publish' | 'remoteRowers$'>;
+
+/**
  * Aggregate of every port the app composition root needs. Consumed by the
  * React `ServicesProvider` and the `useServices()` hook.
  */
@@ -302,4 +314,9 @@ export interface Services {
   crashReportsPreferenceStore: CrashReportsPreferencePort;
   demoWorkoutService: DemoWorkoutPort;
   challengesService: ChallengesPort;
+  /**
+   * #438 — optional so a flag-off build (NFR6) can omit the adapter entirely.
+   * The ride page treats `undefined` as "multiplayer disabled".
+   */
+  presenceService?: PresencePort;
 }

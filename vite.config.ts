@@ -16,6 +16,13 @@ export default defineConfig({
   // JavaScript.
   assetsInclude: ['**/*.glsl', '**/*.wgsl'],
   plugins: [sveltekit()],
+  // #438 NFR6: the live-rower presence feature is gated at build time so a
+  // flag-off bundle tree-shakes the presence adapter, the engine
+  // `remoteBoats` pass (Phase 2) and the Routes-screen count query (Phase 4).
+  // Default off until Phase 3 lands the real transport.
+  define: {
+    __VR_PRESENCE__: JSON.stringify(process.env.VR_PRESENCE === '1'),
+  },
   worker: {
     format: 'es',
   },
