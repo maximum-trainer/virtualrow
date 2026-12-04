@@ -178,3 +178,4 @@ After running tests:
 - `tests/routePlayback.spec.ts` - Example test with screenshot evidence
 - `playwright.config.ts` - Configuration with screenshot settings
 - `playwright.config.ci.ts` - CI configuration with screenshot settings
+- `playwright.config.visual.ts` - Visual baseline config (see `test:visual` in root `package.json`)
