@@ -93,7 +93,17 @@ export function createHandler(deps: HandlerDeps) {
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(routeId)) {
         return Response.json({ error: 'unknown-route' }, { status: 404 });
       }
-      const athlete = await verify(request);
+      // Browsers can't set Authorization on a WebSocket; the client sends
+      // the bearer as a `bearer.<token>` entry in Sec-WebSocket-Protocol.
+      // We rewrite the request so the existing verifier works unchanged.
+      const protocols = (request.headers.get('Sec-WebSocket-Protocol') ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const bearerEntry = protocols.find((p) => p.startsWith('bearer.'));
+      const authHeaders = new Headers(request.headers);
+      if (bearerEntry) authHeaders.set('Authorization', `Bearer ${bearerEntry.slice('bearer.'.length)}`);
+      const athlete = await verify(new Request(request.url, { headers: authHeaders }));
       if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
       const playerId = await derivePlayerId(athlete.id, env.PRESENCE_ID_KEY);
       const roomId = env.ROUTE_ROOM.idFromName(routeId);
@@ -101,9 +111,10 @@ export function createHandler(deps: HandlerDeps) {
       const roomUrl = new URL('https://route-room.internal/connect');
       roomUrl.searchParams.set('playerId', playerId);
       roomUrl.searchParams.set('routeId', routeId);
-      return stub.fetch(roomUrl.toString(), {
-        headers: { Upgrade: 'websocket' },
-      });
+      const forwardHeaders = new Headers({ Upgrade: 'websocket' });
+      // Echo the bearer subprotocol back so the browser handshake completes.
+      if (bearerEntry) forwardHeaders.set('Sec-WebSocket-Protocol', bearerEntry);
+      return stub.fetch(roomUrl.toString(), { headers: forwardHeaders });
     }
 
     if (url.pathname === '/api/telemetry' || url.pathname === '/api/problem-reports') {
