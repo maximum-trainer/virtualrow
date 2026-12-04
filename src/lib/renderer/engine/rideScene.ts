@@ -1808,6 +1808,19 @@ export const createRideScene = async (
     trs[14] = stake.z;
     byModel.get('a02-buoy-turn-cylinder')?.push(trs);
   }
+  // #1033 — one turning buoy at each basin centre (the terminus itself),
+  // on the midpoint of the half-disc's straight edge. The scull U-turns
+  // around it (`BASIN_TURN_RADIUS_M`, characterPlacement.ts). Reuses the
+  // existing a02 turn-buoy kit model (#1033 D "Reuse a02 buoy").
+  for (const basinCenter of [basinOutlines[0], basinOutlines[1]]) {
+    if (basinCenter.radius === 0) continue;
+    const trs = mat4();
+    mat4Identity(trs);
+    trs[0] = ASSET_SCALE; trs[5] = ASSET_SCALE; trs[10] = ASSET_SCALE;
+    trs[12] = basinCenter.centerX;
+    trs[14] = basinCenter.centerZ;
+    byModel.get('a02-buoy-turn-cylinder')?.push(trs);
+  }
   // Combine course-furniture + GLB-scenery instance transforms into one map,
   // keyed by model id. #723 FR5: when a model id appears in BOTH the
   // course-furniture output (byModel) and the route's generated groups

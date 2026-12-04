@@ -9,6 +9,7 @@ import {
 } from '../characterPlacement';
 import type { RideFrame } from '../rideFrame';
 import { paceGhost, recordedGhost } from '../../../../components/rower3d/ghost';
+import { BASIN_TURN_RADIUS_M } from '../../plan/basinFootprint';
 
 // A straight 200 m route from origin heading −z. One sample per metre is
 // plenty for the assertions here.
@@ -179,7 +180,7 @@ describe('characterPlacement', () => {
       placeBoat(
         out,
         curve,
-        makeFrame({ distanceMeters: 200 + Math.PI * 25 * 0.25 }),
+        makeFrame({ distanceMeters: 200 + Math.PI * BASIN_TURN_RADIUS_M * 0.25 }),
         200,
         200,
         0,
@@ -201,7 +202,7 @@ describe('characterPlacement', () => {
       placeBoat(
         reverse,
         curve,
-        makeFrame({ distanceMeters: 200 + Math.PI * 25 + 150 }),
+        makeFrame({ distanceMeters: 200 + Math.PI * BASIN_TURN_RADIUS_M + 150 }),
         200,
         200,
         0,
@@ -220,7 +221,7 @@ describe('characterPlacement', () => {
       const curve = straightCurve();
       const out = createPlacement();
       const L = 200;
-      const R = 25;
+      const R = BASIN_TURN_RADIUS_M;
       const B = Math.PI * R;
       const samples = [
         0, // start
@@ -253,7 +254,7 @@ describe('characterPlacement', () => {
       placeBoat(
         reverse,
         curve,
-        makeFrame({ distanceMeters: 200 + Math.PI * 25 + 100 }),
+        makeFrame({ distanceMeters: 200 + Math.PI * BASIN_TURN_RADIUS_M + 100 }),
         200,
         200,
         -2.5,

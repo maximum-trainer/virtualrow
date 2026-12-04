@@ -1,39 +1,63 @@
 /**
- * #748 FR1 / FR9 — turning-basin footprint. Each route has a circular patch
- * of water at both termini, big enough for a racing eight (~17 m) to swing
- * through 180°. The basin is derived from the route polyline, not authored:
- * `basinsForRoute(controlPoints)` returns the start and finish discs tangent
- * to the first and last segments.
+ * #748 FR1 / FR9, #1033 — turning-basin footprint. Each route has a
+ * half-circle of water at both termini, big enough for a single scull to
+ * swing through 180° around a central turning buoy, the straight edge of
+ * the half-circle flush with the end of the channel so the banks meet
+ * the diameter.
  *
- * Geometry decisions (per the issue):
- *   D1-b: 50 m diameter → `BASIN_RADIUS_M = 25`.
- *   D3-a: tangent to the terminus segment, centred one radius beyond the
- *   terminus along that tangent. The boat enters the basin travelling along
- *   the route and can swing through the centre to leave in the opposite
- *   direction.
+ * Geometry (#1033 D "Reuse a02 buoy, R=20m"):
+ *   - The disc is centred on the terminus itself, straight edge
+ *     perpendicular to the route tangent. The two ends of the diameter
+ *     meet the left/right bank strips (`WATER_HALF_WIDTH_M`).
+ *   - The curved rim extends into the half-plane on the far side of the
+ *     finish line (`outwardAngle` on the basin footprint); for the finish
+ *     basin the outward direction is +tangent, for the start basin −tangent.
+ *   - The buoy (`a02-buoy-turn-cylinder`) sits on the straight-edge
+ *     midpoint — the terminus. The scull U-turns around it on a
+ *     `BASIN_TURN_RADIUS_M` arc; see `basinTraversalAt`.
  *
- * `buildBasinDisc` emits a water-plane disc as a centred fan, packed with
- * the same vertex layout as `buildWaterStrip`'s output so the water pass
- * can draw both from one pipeline (CLAUDE.md #627 water-strip exception).
+ * `buildBasinDisc` emits the half-disc as a centred fan over `[outwardAngle
+ * − π/2, outwardAngle + π/2]`, packed with the same vertex layout as
+ * `buildWaterStrip`'s output so the water pass draws both from one pipeline
+ * (CLAUDE.md #627 water-strip exception).
  */
 
 import { RouteCurve } from '../math/curve';
 import { vec3, type Vec3 } from '../math/vec3';
 import { WATER_SURFACE_Y, type WaterStripGeometry } from './waterStrip';
 
-/** D1-b: a 50 m-diameter basin, 3× an eight's hull length. */
-export const BASIN_RADIUS_M = 25;
+/**
+ * #1033 D ("R=20m") — half-disc radius chosen to match the default water
+ * channel half-width, so the two ends of the diameter meet the bank strips
+ * seamlessly. Was 25 m under #748 (full disc one radius past the terminus).
+ */
+export const BASIN_RADIUS_M = 20;
 
-/** Default rim resolution for the basin disc. 32 keeps the edge smooth at
- * 25 m radius without blowing the water pass index budget. */
+/**
+ * #1033 — the single scull U-turns on a small arc around the buoy at the
+ * basin centre; the boat does not swing through the full 40 m-wide
+ * half-disc. 3 m gives the hull room to clear the buoy on either side.
+ */
+export const BASIN_TURN_RADIUS_M = 3;
+
+/** Default rim resolution for the basin half-disc. 32 keeps the arc smooth
+ * at 20 m radius without blowing the water pass index budget. */
 export const DEFAULT_BASIN_SEGMENTS = 32;
 
 export interface BasinFootprint {
-  /** Disc centre on the water plane (Y = `WATER_SURFACE_Y`). */
+  /** Disc centre on the water plane (Y = `WATER_SURFACE_Y`). Under #1033
+   *  this is the terminus itself — the midpoint of the straight edge. */
   center: Vec3;
   radius: number;
   /** Route heading at the terminus, radians, `atan2(tangentX, tangentZ)`. */
   tangentAngle: number;
+  /**
+   * #1033 — direction the half-disc's curved rim extends from the diameter,
+   * `atan2(x, z)`. For the finish basin this is the route heading at the
+   * terminus; for the start basin it is that heading + π (the half-disc
+   * extends backwards beyond the start line).
+   */
+  outwardAngle: number;
 }
 
 export interface BasinsForRouteOptions {
@@ -60,22 +84,27 @@ export const basinsForRoute = (
   const curve = new RouteCurve(points, options.closed ?? false);
   const startSample = curve.sample(0);
   const finishSample = curve.sample(1);
-  // Start: one radius back along the tangent. The tangent points down the
-  // route (forward), so `terminus - tangent · radius` sits behind the start.
-  const startCenter = vec3(
-    startSample.position[0] - startSample.tangent[0] * radius,
-    WATER_SURFACE_Y,
-    startSample.position[2] - startSample.tangent[2] * radius,
-  );
-  // Finish: one radius forward along the tangent at progress 1.
-  const finishCenter = vec3(
-    finishSample.position[0] + finishSample.tangent[0] * radius,
-    WATER_SURFACE_Y,
-    finishSample.position[2] + finishSample.tangent[2] * radius,
-  );
+  // #1033 — each basin is centred on its terminus itself (the midpoint of
+  // the straight edge of the half-disc). The curved rim extends in the
+  // half-plane away from the route: −tangent at the start, +tangent at the
+  // finish.
+  const startAngle = startSample.angle ?? 0;
+  const finishAngle = finishSample.angle ?? 0;
+  const startCenter = vec3(startSample.position[0], WATER_SURFACE_Y, startSample.position[2]);
+  const finishCenter = vec3(finishSample.position[0], WATER_SURFACE_Y, finishSample.position[2]);
   return {
-    start: { center: startCenter, radius, tangentAngle: startSample.angle ?? 0 },
-    finish: { center: finishCenter, radius, tangentAngle: finishSample.angle ?? 0 },
+    start: {
+      center: startCenter,
+      radius,
+      tangentAngle: startAngle,
+      outwardAngle: startAngle + Math.PI,
+    },
+    finish: {
+      center: finishCenter,
+      radius,
+      tangentAngle: finishAngle,
+      outwardAngle: finishAngle,
+    },
   };
 };
 
@@ -83,6 +112,7 @@ const zeroBasin = (): BasinFootprint => ({
   center: vec3(0, WATER_SURFACE_Y, 0),
   radius: 0,
   tangentAngle: 0,
+  outwardAngle: 0,
 });
 
 export interface BuildBasinDiscOptions {
@@ -101,15 +131,18 @@ export interface BasinDiscGeometry {
 }
 
 /**
- * Centred triangle fan around the basin centre. Winding is CCW when viewed
- * from +Y so the surface faces the sky, matching `buildWaterStrip`.
+ * #1033 — centred triangle fan over the half-disc: `segments + 1` rim
+ * vertices sweeping `[outwardAngle − π/2, outwardAngle + π/2]`, plus the
+ * centre at the straight edge's midpoint. Winding is CCW when viewed from
+ * +Y so the surface faces the sky, matching `buildWaterStrip`.
  */
 export const buildBasinDisc = (
   basin: BasinFootprint,
   options: BuildBasinDiscOptions = {},
 ): BasinDiscGeometry => {
   const segments = Math.max(3, options.segments ?? DEFAULT_BASIN_SEGMENTS);
-  const vertexCount = segments + 1; // centre + rim
+  const rimVerts = segments + 1;
+  const vertexCount = rimVerts + 1; // centre + rim
   const positions = new Float32Array(vertexCount * 3);
   const shore = new Float32Array(vertexCount * 2);
 
@@ -119,12 +152,20 @@ export const buildBasinDisc = (
   shore[0] = basin.radius;
   shore[1] = basin.radius;
 
-  for (let i = 0; i < segments; i += 1) {
-    // -sin so the rim sweeps +X → −Z: triangle (centre, rim[i], rim[i+1])
-    // winds CCW from +Y, matching the water strip's sky-facing normal.
-    const theta = (i / segments) * Math.PI * 2;
-    const x = basin.center[0] + Math.cos(theta) * basin.radius;
-    const z = basin.center[2] - Math.sin(theta) * basin.radius;
+  // The "angle" convention the route curve uses is `atan2(x, z)`, so a
+  // heading `a` points toward (sin a, cos a). Sweep the rim from
+  // `outwardAngle − π/2` (one end of the diameter) to `outwardAngle + π/2`
+  // (the other end), passing through `outwardAngle` (the rim's apex). This
+  // winds the centre-rim fan CCW when viewed from +Y — same as the water
+  // strip — so the `signedArea < 0` convention in `buildBasinDisc`'s
+  // winding test still holds.
+  const start = basin.outwardAngle - Math.PI / 2;
+  const end = basin.outwardAngle + Math.PI / 2;
+  for (let i = 0; i < rimVerts; i += 1) {
+    const t = segments === 0 ? 0 : i / segments;
+    const theta = start + (end - start) * t;
+    const x = basin.center[0] + Math.sin(theta) * basin.radius;
+    const z = basin.center[2] + Math.cos(theta) * basin.radius;
     const o = (i + 1) * 3;
     positions[o] = x;
     positions[o + 1] = WATER_SURFACE_Y;
@@ -139,7 +180,7 @@ export const buildBasinDisc = (
     const o = i * 3;
     indices[o] = 0;
     indices[o + 1] = i + 1;
-    indices[o + 2] = i === segments - 1 ? 1 : i + 2;
+    indices[o + 2] = i + 2;
   }
 
   return { positions, shore, indices };
@@ -163,23 +204,22 @@ export const appendBasinDiscsToStrip = (
   const radius = options.radius ?? BASIN_RADIUS_M;
   const startSample = curve.sample(0);
   const finishSample = curve.sample(1);
+  const startAngle = startSample.angle ?? 0;
+  const finishAngle = finishSample.angle ?? 0;
+  // #1033 — half-disc centred on the terminus (midpoint of the straight
+  // edge), curved rim extending outward: back along −tangent at the start,
+  // forward along +tangent at the finish.
   const start: BasinFootprint = {
-    center: vec3(
-      startSample.position[0] - startSample.tangent[0] * radius,
-      WATER_SURFACE_Y,
-      startSample.position[2] - startSample.tangent[2] * radius,
-    ),
+    center: vec3(startSample.position[0], WATER_SURFACE_Y, startSample.position[2]),
     radius,
-    tangentAngle: startSample.angle ?? 0,
+    tangentAngle: startAngle,
+    outwardAngle: startAngle + Math.PI,
   };
   const finish: BasinFootprint = {
-    center: vec3(
-      finishSample.position[0] + finishSample.tangent[0] * radius,
-      WATER_SURFACE_Y,
-      finishSample.position[2] + finishSample.tangent[2] * radius,
-    ),
+    center: vec3(finishSample.position[0], WATER_SURFACE_Y, finishSample.position[2]),
     radius,
-    tangentAngle: finishSample.angle ?? 0,
+    tangentAngle: finishAngle,
+    outwardAngle: finishAngle,
   };
   const startDisc = buildBasinDisc(start, { segments: options.segments });
   const finishDisc = buildBasinDisc(finish, { segments: options.segments });
