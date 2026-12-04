@@ -68,4 +68,43 @@ describe('db/migrations', () => {
       db.exec("INSERT INTO users (id, intervals_icu_id, created_at, updated_at) VALUES ('u2', 'i1', 0, 0)"),
     ).toThrow(/UNIQUE/);
   });
+
+  // #438 Phase 3 — the presence migration lands the opt-in column and the
+  // per-route counts table the Routes screen reads.
+  it('accepts a JSON-encoded presence opt-in on user_profile', () => {
+    db.exec(
+      "INSERT INTO users (id, intervals_icu_id, created_at, updated_at) VALUES ('u1', 'i1', 0, 0)",
+    );
+    db.exec(
+      "INSERT INTO user_profile (user_id, presence, presence_updated_at, updated_at) VALUES ('u1', 'true', 100, 100)",
+    );
+    const row = db
+      .prepare('SELECT presence, presence_updated_at FROM user_profile WHERE user_id = ?')
+      .get('u1') as { presence: string; presence_updated_at: number };
+    expect(row.presence).toBe('true');
+    expect(row.presence_updated_at).toBe(100);
+  });
+
+  it('rejects non-JSON presence writes', () => {
+    db.exec(
+      "INSERT INTO users (id, intervals_icu_id, created_at, updated_at) VALUES ('u1', 'i1', 0, 0)",
+    );
+    expect(() =>
+      db.exec(
+        "INSERT INTO user_profile (user_id, presence, updated_at) VALUES ('u1', '{broken', 0)",
+      ),
+    ).toThrow(/CHECK/);
+  });
+
+  it('upserts route_presence_counts and rejects negative counts', () => {
+    db.exec("INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('r1', 3, 100)");
+    const row = db
+      .prepare('SELECT count, updated_at FROM route_presence_counts WHERE route_id = ?')
+      .get('r1') as { count: number; updated_at: number };
+    expect(row.count).toBe(3);
+    expect(row.updated_at).toBe(100);
+    expect(() =>
+      db.exec("INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('r2', -1, 0)"),
+    ).toThrow(/CHECK/);
+  });
 });

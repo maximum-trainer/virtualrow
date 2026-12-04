@@ -109,6 +109,17 @@ describe('profile fields', () => {
     expect(c).toEqual({ value: { hull: '#fff' }, updatedAt: 2 });
   });
 
+  // #438 FR9 — the opt-in setting rides the same per-field path.
+  it('round-trips the presence opt-in through /api/profile/presence', async () => {
+    const saved = await put('/api/profile/presence', 'tok-a', { value: true, updatedAt: 1 });
+    expect(saved.status).toBe(200);
+    const body = await (await call('/api/profile/presence', { token: 'tok-a' })).json();
+    expect(body).toEqual({ value: true, updatedAt: 1 });
+    await put('/api/profile/presence', 'tok-a', { value: false, updatedAt: 2 });
+    const body2 = await (await call('/api/profile/presence', { token: 'tok-a' })).json();
+    expect(body2).toEqual({ value: false, updatedAt: 2 });
+  });
+
   it('rejects an older write and returns the newer stored copy', async () => {
     await put('/api/profile/appearance', 'tok-a', { value: { top: 'new' }, updatedAt: 900 });
     const res = await put('/api/profile/appearance', 'tok-a', { value: { top: 'old' }, updatedAt: 100 });
