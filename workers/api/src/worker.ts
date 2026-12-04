@@ -5,6 +5,7 @@ import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
 import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
+import { getPresenceCounts } from './presence/counts';
 export { RouteRoom } from './presence/routeRoom';
 
 export interface Env {
@@ -25,8 +26,13 @@ export interface Env {
    * TOKEN_ENCRYPTION_KEY.
    */
   PRESENCE_ID_KEY?: string;
-  /** Durable Object binding for one room per route (#438 FR1). */
-  ROUTE_ROOM: DurableObjectNamespace;
+  /**
+   * Durable Object binding for one room per route (#438 FR1). Optional
+   * because the Phase 3a Worker never dereferences it — the WebSocket
+   * upgrade route lands in Phase 3b. Tests omit it; prod wrangler.toml
+   * supplies it.
+   */
+  ROUTE_ROOM?: DurableObjectNamespace;
 }
 
 export interface HealthResponse {
@@ -61,6 +67,15 @@ export function createHandler(deps: HandlerDeps) {
   async function route(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health/db') return handleHealth(env);
+
+    // #438 FR6 — public lobby counts (unauth; D4). Snapshot is written by
+    // the RouteRoom DO every 15 s; stale rows are handled client-side.
+    if (url.pathname === '/api/presence/counts') {
+      if (request.method !== 'GET') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, OPTIONS' } });
+      }
+      return getPresenceCounts(env.DB);
+    }
 
     if (url.pathname === '/api/telemetry' || url.pathname === '/api/problem-reports') {
       if (request.method !== 'POST') {
