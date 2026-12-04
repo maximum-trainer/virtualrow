@@ -10,6 +10,10 @@ declare global {
   }
 }
 
+// #438 NFR6: build-time flag injected by `vite.config.ts` `define`.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+declare const __VR_PRESENCE__: boolean;
+
 // Vite `?worker` imports — the chunk's default export is a `Worker` constructor.
 declare module '*?worker' {
   const WorkerConstructor: {
