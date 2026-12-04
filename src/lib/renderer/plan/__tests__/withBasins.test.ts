@@ -5,7 +5,7 @@ import { buildWaterStrip } from '../waterStrip';
 import { routeWaterFootprint, withBasins } from '../waterFootprint';
 import { basinsForRoute, BASIN_RADIUS_M } from '../basinFootprint';
 
-describe('withBasins (#748 FR2)', () => {
+describe('withBasins (#748 FR2, #1033 — half-disc centred on terminus)', () => {
   const pts = [vec3(0, 0, 0), vec3(0, 0, -200)];
   const curve = new RouteCurve(pts, false);
   const strip = buildWaterStrip(curve, { halfWidth: 10 });
@@ -17,23 +17,22 @@ describe('withBasins (#748 FR2)', () => {
   ]);
 
   it('passes through the base footprint unchanged on the route', () => {
-    // A point squarely on the ribbon (|x| < halfWidth, 0 ≥ z ≥ -200).
     expect(base.contains(0, -100)).toBe(true);
     expect(augmented.contains(0, -100)).toBe(true);
   });
 
   it('counts points inside a basin disc as water (so the bank sinks there)', () => {
-    // Start basin centre sits at +25 Z, radius 25.
-    expect(base.contains(0, 25)).toBe(false);
-    expect(augmented.contains(0, 25)).toBe(true);
-    // Finish basin centre at z = -225, radius 25.
-    expect(augmented.contains(0, -225)).toBe(true);
+    // Under #1033 each basin is centred on its terminus itself. Points just
+    // outside the ribbon but inside the basin radius are now water.
+    expect(base.contains(0, BASIN_RADIUS_M - 1)).toBe(false);
+    expect(augmented.contains(0, BASIN_RADIUS_M - 1)).toBe(true);
+    expect(augmented.contains(0, -200 - (BASIN_RADIUS_M - 1))).toBe(true);
   });
 
   it('leaves points outside the basin on the land side alone', () => {
-    // Just past the basin's rim.
-    expect(augmented.contains(BASIN_RADIUS_M + 5, BASIN_RADIUS_M)).toBe(false);
-    expect(augmented.contains(0, BASIN_RADIUS_M * 2 + 1)).toBe(false);
+    // Just past the basin's rim, measured from the terminus itself.
+    expect(augmented.contains(BASIN_RADIUS_M + 5, 0)).toBe(false);
+    expect(augmented.contains(0, BASIN_RADIUS_M + 1)).toBe(false);
   });
 
   it('is a no-op for an empty basin list', () => {

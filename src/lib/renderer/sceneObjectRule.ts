@@ -53,7 +53,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/passes/waterPolygon.ts', role: 'exception', reason: 'Draws mapped lake and river polygons (#623 exception).' },
   { file: 'src/lib/renderer/passes/waterSsrCapture.ts', role: 'infrastructure', reason: 'Copies the frame so far for the water reflections with a full-screen triangle (#894 FR4).' },
   { file: 'src/lib/renderer/plan/bankStrip.ts', role: 'exception', reason: 'Geographic bank strip along the course (#890 FR10).' },
-  { file: 'src/lib/renderer/plan/basinFootprint.ts', role: 'exception', reason: 'Turning-basin water disc at each route terminus (#748 D2-a, CLAUDE.md #627).' },
+  { file: 'src/lib/renderer/plan/basinFootprint.ts', role: 'exception', reason: 'Turning-basin half-disc water at each route terminus (#1033; #748 D2-a, CLAUDE.md #627).' },
   { file: 'src/lib/renderer/plan/boatMesh.ts', role: 'exception', reason: 'SSR / test-only boat fallback, never user-facing (#623, #890 FR10).' },
   { file: 'src/lib/renderer/plan/boatMeshLoader.ts', role: 'kit', reason: 'Reads the boat GLB into vertex and index arrays.' },
   { file: 'src/lib/renderer/plan/groundPlane.ts', role: 'exception', reason: 'Geographic ground plane under the banks.' },

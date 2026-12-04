@@ -16,7 +16,7 @@ import type { RouteCurve } from '../math/curve';
 import type { RideFrame } from './rideFrame';
 import { ghostDistanceAt, type GhostSource } from '../../../components/rower3d/ghost';
 import { boatRollRadians, routeCurvatureAt } from './boatRoll';
-import { BASIN_RADIUS_M } from '../plan/basinFootprint';
+import { BASIN_RADIUS_M, BASIN_TURN_RADIUS_M } from '../plan/basinFootprint';
 import { basinTraversalAt, type BasinTraversal } from '../plan/basinTraversal';
 import { WATER_SURFACE_Y } from '../plan/waterStrip';
 
@@ -88,7 +88,7 @@ export const placeBoat = (
   // included on the signature so callers that know it don't recompute.
   _curveLengthMetres: number,
   lateralOffsetX = 0,
-  options: { reversible?: boolean; basinRadiusM?: number } = {},
+  options: { reversible?: boolean; basinRadiusM?: number; basinTurnRadiusM?: number } = {},
 ): PlacementState => {
   if (!curve || !frame) {
     out.progress = 0;
@@ -103,6 +103,11 @@ export const placeBoat = (
   }
   const total = totalLengthMeters > 0 ? totalLengthMeters : 1;
   const basinRadius = options.basinRadiusM ?? BASIN_RADIUS_M;
+  // #1033 — the scull U-turns on a tight arc around the turning buoy at
+  // the basin centre (the terminus). The arc radius is much smaller than
+  // the basin footprint radius, so the hull passes to one side of the buoy
+  // rather than through it.
+  const turnRadius = options.basinTurnRadiusM ?? BASIN_TURN_RADIUS_M;
 
   // #748 FR3 — reverse-traversal state machine. Only active past the
   // terminus when `reversible` is on and no holdBoat/finished/loop pin
@@ -115,7 +120,7 @@ export const placeBoat = (
   // its start. The engine picks it up here through the RideFrame.
   const startDir: 1 | -1 = frame.startDirection === -1 ? -1 : 1;
   const traversal: BasinTraversal | null = reversible || startDir === -1
-    ? basinTraversalAt(frame.distanceMeters, total, basinRadius, startDir)
+    ? basinTraversalAt(frame.distanceMeters, total, turnRadius, startDir)
     : null;
 
   let progress: number;
@@ -158,15 +163,15 @@ export const placeBoat = (
   let worldX = point.position[0];
   let worldZ = point.position[2];
   if (onBasinArc && traversal) {
-    // Basin centre sits one radius beyond the terminus along the tangent.
+    // #1033 — the arc is a tight U-turn around the turning buoy at the
+    // terminus. The arc centre is one `turnRadius` forward of the terminus
+    // (outward along the tangent, flipped for the start basin), so the
+    // boat approaches at the terminus one beam off the buoy, swings 180°
+    // and leaves one beam off the buoy on the opposite side. Basin radius
+    // is the water footprint, not this arc.
     const sign = traversal.phase === 'finish-basin' ? 1 : -1;
-    const centreX = point.position[0] + tx * basinRadius * sign;
-    const centreZ = point.position[2] + tz * basinRadius * sign;
-    // Angle 0 enters the basin at the terminus; π exits on the opposite
-    // side. Rotate the inbound-tangent vector around the centre by
-    // `basinAngle` radians. The swing side (left/right of the route) is
-    // immaterial for a 180° turn — pick left so curves stay consistent
-    // with the perpendicular convention above.
+    const centreX = point.position[0] + tx * turnRadius * sign;
+    const centreZ = point.position[2] + tz * turnRadius * sign;
     const entryX = point.position[0] - centreX;
     const entryZ = point.position[2] - centreZ;
     const cos = Math.cos(traversal.basinAngle);
@@ -181,6 +186,10 @@ export const placeBoat = (
     px = 0;
     pz = 0;
   }
+  // Silence the unused-param lint: `basinRadius` is kept on the options so
+  // callers can still pass it, but with the turn radius split out the arc
+  // no longer reads it (#1033).
+  void basinRadius;
 
   const { rotY, rotZ, rot, trans } = placeScratch;
   // Yaw: tangent heading, flipped by `direction` so the boat points down
