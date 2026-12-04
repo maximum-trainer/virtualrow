@@ -1,0 +1,207 @@
+// #438 Phase 2d (FR3, FR7): real WebSocket presence adapter.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Effect, Exit } from 'effect';
+import {
+  WsPresenceService,
+  WS_INITIAL_BACKOFF_MS,
+  type WebSocketLike,
+} from '../lib/adapters/wsPresenceService';
+import type { PresenceAuth } from '../lib/adapters/presenceService';
+
+class FakeSocket implements WebSocketLike {
+  static instances: FakeSocket[] = [];
+  readyState = 0; // CONNECTING
+  sent: string[] = [];
+  readonly url: string;
+  readonly protocols: readonly string[];
+  readonly listeners: {
+    open: Array<() => void>;
+    message: Array<(ev: { data: unknown }) => void>;
+    close: Array<(ev: { code: number; reason: string }) => void>;
+    error: Array<() => void>;
+  } = { open: [], message: [], close: [], error: [] };
+
+  constructor(url: string, protocols?: string | string[]) {
+    this.url = url;
+    this.protocols = Array.isArray(protocols) ? protocols : protocols ? [protocols] : [];
+    FakeSocket.instances.push(this);
+  }
+
+  send(data: string): void {
+    this.sent.push(data);
+  }
+  close(code = 1000, reason = ''): void {
+    this.readyState = 3;
+    for (const l of this.listeners.close) l({ code, reason });
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  addEventListener(type: any, listener: any): void {
+    (this.listeners[type as keyof typeof this.listeners] as unknown[]).push(listener);
+  }
+
+  simulateOpen(): void {
+    this.readyState = 1;
+    for (const l of this.listeners.open) l();
+  }
+  simulateMessage(data: unknown): void {
+    for (const l of this.listeners.message) l({ data });
+  }
+  simulateClose(code = 1006): void {
+    this.readyState = 3;
+    for (const l of this.listeners.close) l({ code, reason: '' });
+  }
+}
+
+const auth: PresenceAuth = {
+  getAccessToken: () => 'tok-abc12345',
+  getDisplayName: () => 'Ada',
+};
+
+function newService(): WsPresenceService {
+  return new WsPresenceService({
+    baseUrl: 'https://api.test',
+    WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+    now: () => 1_000,
+  });
+}
+
+async function connect(svc: WsPresenceService, routeId = 'willowbrook') {
+  const session = await Effect.runPromise(svc.connect(routeId, auth));
+  return session;
+}
+
+beforeEach(() => {
+  FakeSocket.instances = [];
+  vi.useFakeTimers();
+});
+afterEach(() => vi.useRealTimers());
+
+describe('WsPresenceService', () => {
+  it('opens a WSS to the route endpoint with the bearer subprotocol', async () => {
+    const svc = newService();
+    await connect(svc);
+    expect(FakeSocket.instances).toHaveLength(1);
+    expect(FakeSocket.instances[0]!.url).toBe('https://api.test/api/presence/ws/willowbrook');
+    expect(FakeSocket.instances[0]!.protocols).toEqual(['bearer.tok-abc12345']);
+  });
+
+  it('fails connect when auth returns no token', async () => {
+    const svc = newService();
+    const result = await Effect.runPromiseExit(
+      svc.connect('r', { getAccessToken: () => null, getDisplayName: () => null }),
+    );
+    expect(Exit.isFailure(result)).toBe(true);
+  });
+
+  it('decodes a roster frame into RemoteRowers', async () => {
+    const svc = newService();
+    const session = await connect(svc);
+    FakeSocket.instances[0]!.simulateOpen();
+    FakeSocket.instances[0]!.simulateMessage(
+      JSON.stringify({
+        kind: 'roster',
+        tMs: 2_000,
+        rowers: [
+          { playerId: 'p2', distanceM: 100, speedMps: 4, hueDeg: 120 },
+          { playerId: 'p3', distanceM: 50, speedMps: 3, hueDeg: 240, strokeRate: 28 },
+        ],
+      }),
+    );
+    const snap = session.getSnapshot();
+    expect(snap).toHaveLength(2);
+    expect(snap.find((r) => r.playerId === 'p3')?.strokeRate).toBe(28);
+  });
+
+  it('drops rowers not mentioned in the next roster', async () => {
+    const svc = newService();
+    const session = await connect(svc);
+    FakeSocket.instances[0]!.simulateOpen();
+    FakeSocket.instances[0]!.simulateMessage(
+      JSON.stringify({
+        kind: 'roster',
+        tMs: 1,
+        rowers: [
+          { playerId: 'p2', distanceM: 1, speedMps: 1, hueDeg: 0 },
+          { playerId: 'p3', distanceM: 2, speedMps: 2, hueDeg: 0 },
+        ],
+      }),
+    );
+    FakeSocket.instances[0]!.simulateMessage(
+      JSON.stringify({ kind: 'roster', tMs: 2, rowers: [{ playerId: 'p2', distanceM: 5, speedMps: 1, hueDeg: 0 }] }),
+    );
+    const snap = session.getSnapshot();
+    expect(snap.map((r) => r.playerId)).toEqual(['p2']);
+  });
+
+  it('removes a rower on a leave frame', async () => {
+    const svc = newService();
+    const session = await connect(svc);
+    FakeSocket.instances[0]!.simulateOpen();
+    FakeSocket.instances[0]!.simulateMessage(
+      JSON.stringify({ kind: 'roster', tMs: 1, rowers: [{ playerId: 'p2', distanceM: 1, speedMps: 1, hueDeg: 0 }] }),
+    );
+    FakeSocket.instances[0]!.simulateMessage(JSON.stringify({ kind: 'leave', playerId: 'p2' }));
+    expect(session.getSnapshot()).toEqual([]);
+  });
+
+  it('publishes a valid publish frame when the socket is open', async () => {
+    const svc = newService();
+    const session = await connect(svc);
+    FakeSocket.instances[0]!.simulateOpen();
+    await Effect.runPromise(
+      svc.publish(session, { routeId: 'willowbrook', distanceM: 123, speedMps: 4, strokeRate: 28 }),
+    );
+    expect(FakeSocket.instances[0]!.sent).toHaveLength(1);
+    const payload = JSON.parse(FakeSocket.instances[0]!.sent[0]!) as Record<string, unknown>;
+    expect(payload['kind']).toBe('publish');
+    expect(payload['distanceM']).toBe(123);
+    expect(payload['speedMps']).toBe(4);
+    expect(payload['strokeRate']).toBe(28);
+    expect(typeof payload['hueDeg']).toBe('number');
+  });
+
+  it('drops a publish silently while the socket is reconnecting', async () => {
+    const svc = newService();
+    const session = await connect(svc);
+    // Not opened yet — readyState is CONNECTING.
+    await Effect.runPromise(svc.publish(session, { routeId: 'willowbrook', distanceM: 1, speedMps: 1 }));
+    expect(FakeSocket.instances[0]!.sent).toEqual([]);
+  });
+
+  it('reconnects after a non-auth close with backoff', async () => {
+    const svc = newService();
+    await connect(svc);
+    FakeSocket.instances[0]!.simulateOpen();
+    FakeSocket.instances[0]!.simulateClose(1006);
+    expect(FakeSocket.instances).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(WS_INITIAL_BACKOFF_MS);
+    expect(FakeSocket.instances).toHaveLength(2);
+  });
+
+  it('does not reconnect after an auth-failure close (1008)', async () => {
+    const svc = newService();
+    await connect(svc);
+    FakeSocket.instances[0]!.simulateClose(1008);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+  });
+
+  it('close() stops reconnects and clears listeners', async () => {
+    const svc = newService();
+    const session = await connect(svc);
+    FakeSocket.instances[0]!.simulateOpen();
+    session.close();
+    FakeSocket.instances[0]!.simulateClose(1006);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+  });
+
+  it('ignores a malformed frame rather than throwing', async () => {
+    const svc = newService();
+    const session = await connect(svc);
+    FakeSocket.instances[0]!.simulateOpen();
+    FakeSocket.instances[0]!.simulateMessage('not json');
+    FakeSocket.instances[0]!.simulateMessage(JSON.stringify({ kind: 'nope' }));
+    expect(session.getSnapshot()).toEqual([]);
+  });
+});
