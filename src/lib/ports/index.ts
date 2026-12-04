@@ -36,6 +36,7 @@ import type { DemoWorkoutService } from '../adapters/demoWorkoutService';
 import type { ChallengesService } from '../adapters/challengesService';
 import type { PersistenceService } from '../adapters/persistenceService';
 import type { PresenceService } from '../adapters/presenceService';
+import type { PresenceCountsService } from '../adapters/presenceCountsService';
 
 /**
  * Server-side persistence port (#670 FR7).
@@ -292,6 +293,13 @@ export type ChallengesPort = Pick<ChallengesService, 'listChallenges' | 'challen
 export type PresencePort = Pick<PresenceService, 'connect' | 'publish' | 'remoteRowers$'>;
 
 /**
+ * Port for the public per-route presence-counts endpoint (issue #438,
+ * FR6). Independent of `PresencePort` because the Routes screen never
+ * opens a WS — one HTTP request per poll serves N visible routes.
+ */
+export type PresenceCountsPort = Pick<PresenceCountsService, 'fetchCounts'>;
+
+/**
  * Aggregate of every port the app composition root needs. Consumed by the
  * React `ServicesProvider` and the `useServices()` hook.
  */
@@ -319,4 +327,6 @@ export interface Services {
    * The ride page treats `undefined` as "multiplayer disabled".
    */
   presenceService?: PresencePort;
+  /** #438 FR6 — optional for the same reason as `presenceService`. */
+  presenceCountsService?: PresenceCountsPort;
 }
