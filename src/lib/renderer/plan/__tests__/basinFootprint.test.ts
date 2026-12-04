@@ -9,21 +9,27 @@ import { WATER_SURFACE_Y, buildWaterStrip } from '../waterStrip';
 import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 
-describe('basinsForRoute', () => {
-  it('places discs one radius beyond each terminus along the tangent (D3-a)', () => {
+describe('basinsForRoute (#1033 — half-disc centred on the terminus)', () => {
+  it('centres each half-disc on its terminus and points outward (#1033)', () => {
     // Straight south-going route, length 300 m.
     const pts = [vec3(0, 0, 0), vec3(0, 0, -100), vec3(0, 0, -200), vec3(0, 0, -300)];
     const { start, finish } = basinsForRoute(pts);
-    // Start terminus sits at (0, 0, 0), tangent points south (-Z); the start
-    // basin extends backwards (north = +Z) one radius past the terminus.
+    // Start terminus sits at (0, 0, 0): the half-disc's straight edge is
+    // right on it, its curved rim extends backwards (north = +Z, −tangent).
     expect(start.center[0]).toBeCloseTo(0);
-    expect(start.center[2]).toBeCloseTo(BASIN_RADIUS_M);
-    // Finish terminus sits at (0, 0, -300), tangent still -Z; the finish
-    // basin extends forwards one radius past the terminus.
+    expect(start.center[2]).toBeCloseTo(0);
+    // Finish terminus sits at (0, 0, -300); the half-disc extends forwards
+    // along the tangent (−Z).
     expect(finish.center[0]).toBeCloseTo(0);
-    expect(finish.center[2]).toBeCloseTo(-300 - BASIN_RADIUS_M);
+    expect(finish.center[2]).toBeCloseTo(-300);
     expect(start.radius).toBeCloseTo(BASIN_RADIUS_M);
     expect(finish.radius).toBeCloseTo(BASIN_RADIUS_M);
+    // Outward angle: the finish basin extends the way the route points
+    // (`atan2(x, z)` of a (0, 0, −1) tangent is π); the start basin extends
+    // the opposite way (another π added ⇒ 2π, i.e. 0 mod 2π).
+    expect(finish.outwardAngle).toBeCloseTo(Math.PI);
+    const startNorm = ((start.outwardAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    expect(startNorm).toBeCloseTo(0);
   });
 
   it('matches the terminus tangent on a right-angle return leg', () => {
@@ -35,30 +41,31 @@ describe('basinsForRoute', () => {
       vec3(150, 0, -100),
     ];
     const { finish } = basinsForRoute(pts);
-    // Finish basin should extend east beyond x = 150.
-    expect(finish.center[0]).toBeGreaterThan(150);
+    // Half-disc centred on the terminus (150, _, −100), curved rim extending east.
+    expect(finish.center[0]).toBeCloseTo(150, 0);
     expect(finish.center[2]).toBeCloseTo(-100, 0);
+    // Outward angle is the tangent's heading (east ⇒ atan2(1, 0) = π/2).
+    expect(finish.outwardAngle).toBeCloseTo(Math.PI / 2, 1);
   });
 
   it('still returns two basins on a closed loop (AC10 loop case)', () => {
     const pts = [vec3(0, 0, 0), vec3(100, 0, 0), vec3(100, 0, -100), vec3(0, 0, -100)];
     const { start, finish } = basinsForRoute(pts, { closed: true });
-    // On a closed loop the start and finish tangents share the seam, so the
-    // two discs end up along the same line through the terminus. Both must
-    // exist with the configured radius.
     expect(start.radius).toBeCloseTo(BASIN_RADIUS_M);
     expect(finish.radius).toBeCloseTo(BASIN_RADIUS_M);
-    // Terminus sits at (0, 0, 0); start sits one radius back along the
-    // tangent, finish one radius forward — their midpoint is the terminus.
-    expect((start.center[0] + finish.center[0]) / 2).toBeCloseTo(0, 0);
-    expect((start.center[2] + finish.center[2]) / 2).toBeCloseTo(0, 0);
+    // On a closed loop both basins sit on the terminus itself (0, 0, 0).
+    expect(start.center[0]).toBeCloseTo(0, 0);
+    expect(start.center[2]).toBeCloseTo(0, 0);
+    expect(finish.center[0]).toBeCloseTo(0, 0);
+    expect(finish.center[2]).toBeCloseTo(0, 0);
   });
 
   it('honours a custom radius', () => {
     const pts = [vec3(0, 0, 0), vec3(0, 0, -200)];
     const { start } = basinsForRoute(pts, { radius: 10 });
     expect(start.radius).toBe(10);
-    expect(start.center[2]).toBeCloseTo(10);
+    // Centre stays on the terminus regardless of the half-disc's radius.
+    expect(start.center[2]).toBeCloseTo(0);
   });
 
   it('returns zeroed basins for a degenerate single-point route', () => {
@@ -68,43 +75,47 @@ describe('basinsForRoute', () => {
   });
 });
 
-describe('buildBasinDisc', () => {
-  it('lays triangles on the water surface around the centre', () => {
+describe('buildBasinDisc (#1033 — half-disc fan)', () => {
+  it('lays a half-disc fan on the water surface with diameter perpendicular to the outward axis', () => {
+    // Outward axis = +Z: straight edge runs along X, curved rim extends +Z.
     const { positions, indices, shore } = buildBasinDisc(
-      { center: vec3(10, 0, -20), radius: 25, tangentAngle: 0 },
+      { center: vec3(10, 0, -20), radius: 25, tangentAngle: 0, outwardAngle: 0 },
       { segments: 16 },
     );
-    // A disc at 16 segments has 17 vertices (centre + rim).
-    expect(positions.length).toBe(17 * 3);
+    // segments+2 vertices (centre + segments+1 rim); segments triangles.
+    expect(positions.length).toBe(18 * 3);
     expect(indices.length).toBe(16 * 3);
-    // Every vertex sits on the water plane.
-    for (let i = 1; i < 18; i += 1) {
-      expect(positions[(i - 1) * 3 + 1]).toBeCloseTo(WATER_SURFACE_Y);
+    for (let i = 0; i < 18; i += 1) {
+      expect(positions[i * 3 + 1]).toBeCloseTo(WATER_SURFACE_Y);
     }
-    // Centre vertex.
+    // Centre vertex sits on the terminus.
     expect(positions[0]).toBeCloseTo(10);
     expect(positions[2]).toBeCloseTo(-20);
-    // Rim vertex 0 — angle 0, so (centre.x + r, y, centre.z).
-    expect(positions[3]).toBeCloseTo(10 + 25);
+    // First rim vertex: angle = outwardAngle − π/2 = −π/2 ⇒ (−r, 0) relative
+    // to the centre (sin(−π/2) = −1, cos(−π/2) = 0).
+    expect(positions[3]).toBeCloseTo(10 - 25);
     expect(positions[5]).toBeCloseTo(-20);
-    // Shore buffer: length matches vertex count × 2 floats (left+right).
-    expect(shore.length).toBe(17 * 2);
+    // Rim apex (middle rim vertex) sits one radius outward along +Z (cos 0 = 1).
+    expect(positions[(1 + 8) * 3 + 2]).toBeCloseTo(-20 + 25);
+    // Last rim vertex: angle = +π/2 ⇒ (+r, 0) — the other end of the diameter.
+    expect(positions[17 * 3]).toBeCloseTo(10 + 25);
+    expect(positions[17 * 3 + 2]).toBeCloseTo(-20);
+    expect(shore.length).toBe(18 * 2);
   });
 
-  it('concatenates strip + both basins into one indexed buffer', () => {
+  it('concatenates strip + both half-basins into one indexed buffer', () => {
     const pts = [vec3(0, 0, 0), vec3(0, 0, -100), vec3(0, 0, -200)];
     const curve = new RouteCurve(pts, false);
     const strip = buildWaterStrip(curve, { divisions: 4, halfWidth: 10 });
     const merged = appendBasinDiscsToStrip(strip, curve, { segments: 8 });
-    // Strip has (4+1)*2 = 10 vertices; each disc adds 9 (centre + 8 rim).
+    // Strip has (4+1)*2 = 10 vertices; each half-disc adds 10 (centre + 9 rim).
     const stripVerts = 10;
-    const discVerts = 9;
+    const discVerts = 10;
     const expectedVerts = stripVerts + 2 * discVerts;
     expect(merged.positions.length).toBe(expectedVerts * 3);
     expect(merged.shore.length).toBe(expectedVerts * 2);
     // Indices: 4 quads × 6 + 2 discs × 8 tris × 3 = 24 + 48 = 72.
     expect(merged.indices.length).toBe(24 + 48);
-    // Basin triangles reference offsets past the strip.
     let maxIndex = 0;
     for (let i = 0; i < merged.indices.length; i += 1) {
       if (merged.indices[i] > maxIndex) maxIndex = merged.indices[i];
@@ -114,11 +125,9 @@ describe('buildBasinDisc', () => {
 
   it('winds triangles CCW from +Y (same as the water strip)', () => {
     const { positions, indices } = buildBasinDisc(
-      { center: vec3(0, 0, 0), radius: 10, tangentAngle: 0 },
+      { center: vec3(0, 0, 0), radius: 10, tangentAngle: 0, outwardAngle: 0 },
       { segments: 8 },
     );
-    // First tri: centre, rim[0], rim[1]. Signed area in XZ (y up) must be
-    // positive (CCW) so the surface faces the sky.
     const ci = indices[0];
     const r0 = indices[1];
     const r1 = indices[2];
@@ -130,5 +139,27 @@ describe('buildBasinDisc', () => {
     const bz = positions[r1 * 3 + 2];
     const signedArea = (ax - cx) * (bz - cz) - (az - cz) * (bx - cx);
     expect(signedArea).toBeLessThan(0);
+  });
+
+  it('keeps the straight edge on the diameter axis when the terminus faces south (#1033 — bank join)', () => {
+    // Finish tangent on a southbound route: outwardAngle = atan2(0, −1) = π.
+    const { positions } = buildBasinDisc(
+      { center: vec3(0, 0, -300), radius: 20, tangentAngle: Math.PI, outwardAngle: Math.PI },
+      { segments: 8 },
+    );
+    // The rim's first and last vertices form the straight edge (the diameter).
+    // With outwardAngle = π, the diameter runs along ±X at z = −300.
+    const firstRimX = positions[3];
+    const firstRimZ = positions[5];
+    const lastRimX = positions[9 * 3];
+    const lastRimZ = positions[9 * 3 + 2];
+    expect(firstRimZ).toBeCloseTo(-300, 3);
+    expect(lastRimZ).toBeCloseTo(-300, 3);
+    expect(Math.abs(firstRimX)).toBeCloseTo(20, 3);
+    expect(Math.abs(lastRimX)).toBeCloseTo(20, 3);
+    // The two ends sit on opposite sides so bank strips at ±halfWidth meet.
+    expect(Math.sign(firstRimX)).not.toBe(Math.sign(lastRimX));
+    // The rim's apex (middle vertex) sits one radius south of the terminus.
+    expect(positions[(1 + 4) * 3 + 2]).toBeCloseTo(-300 - 20, 3);
   });
 });

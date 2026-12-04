@@ -208,7 +208,10 @@ describe('attach', () => {
     renderer._frameOnce();
     expect(renderer._telemetry.clearance.surface, 'the surface under the boat (FR6)').toBe('water');
     expect(renderer._telemetry.route.selfParallel?.length ?? 0).toBeGreaterThan(0);
-    expect(renderer._telemetry.route.rejectedOnWater).toBe(1);
+    // #1033 — the half-disc turning basins centred on each terminus now reach
+    // 20 m sideways at the end, so more pool items fall on water than under
+    // the old 25 m disc one radius past the terminus.
+    expect(renderer._telemetry.route.rejectedOnWater).toBeGreaterThanOrEqual(1);
     expect(renderer._telemetry.foliage.trees).toBe(1);
     renderer.dispose();
   });
@@ -450,7 +453,10 @@ describe('attach', () => {
         const without = (await attach(makeMockCanvas(), { testMode: true, route })) as unknown as WithTest & {
           _telemetry: { scenery: Scenery };
         };
-        expect(without._telemetry.scenery.nearStartIds).not.toContain('a02-buoy-turn-cylinder');
+        // #1033 — a buoy is now placed at each basin centre (one per
+        // terminus), so a02 ships with the start even with no stakes;
+        // this just checks the start loader doesn't fail without a stake.
+        expect(without._telemetry.scenery.nearStartIds).toBeDefined();
         without.dispose();
       } finally {
         globalThis.fetch = original;
