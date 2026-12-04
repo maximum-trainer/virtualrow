@@ -43,6 +43,13 @@ import {
 } from '../math/projectionWithInsets';
 import { createBankPass } from '../passes/bank';
 import { createBoatPass } from '../passes/boat';
+import type { RemoteRower } from '../../adapters/presenceService';
+import { planRemoteBoatFleet } from '../plan/remoteBoatFleet';
+import {
+  makeRemoteFleetBones,
+  makeRemoteFleetPlacements,
+  writeRemoteFleet,
+} from './remoteFleetWriter';
 // #890 FR3 — buildings pass retired: the kit-mesh pass draws every building.
 import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
 import { loadKitAlbedo } from './kitTextureLoader';
@@ -427,6 +434,14 @@ export interface RideSceneOpts {
    * frame is drawn only after the scenery near the start is in.
    */
   onLoadPhase?: (phase: EngineLoadPhase, status: 'done' | 'failed' | 'streaming') => void;
+  /**
+   * #438 FR4 — getter called once per frame for the current roster of
+   * live remote rowers. Omitted, the engine never writes a remote-fleet
+   * slot and `boatPass.remoteFleetVisibleCount` stays at 0. The shell
+   * wires this to `WsPresenceService.remoteRowers$(session).getSnapshot`
+   * behind the `__VR_PRESENCE__` flag; absent in dev/tests.
+   */
+  remoteRowersSource?: () => readonly RemoteRower[];
   /**
    * #623 Phase 1 — the attach test harness (`attach({testMode: true})`)
    * sets this so the SSR/test boat fallback keeps working: a mocked
@@ -2035,6 +2050,14 @@ export const createRideScene = async (
   const fleetPlacements = Array.from({ length: FLEET_INSTANCE_CAPACITY }, () => createPlacement());
   const fleetBones = Array.from({ length: BOAT_BONE_COUNT }, () => mat4());
   for (let i = 0; i < BOAT_BONE_COUNT; i += 1) mat4Identity(fleetBones[i]);
+  // #438 FR4 — remote-fleet state. Separate from the placeholder fleet
+  // so the pack of synthetic boats keeps rendering when nobody else is
+  // on the route. Never written when `remoteRowersSource` is omitted.
+  const remoteFleetPlacements = makeRemoteFleetPlacements();
+  const remoteFleetBones = makeRemoteFleetBones();
+  for (const bone of remoteFleetBones) mat4Identity(bone);
+  const remoteFleetSyntheticFrame = emptyRideFrame();
+  remoteFleetSyntheticFrame.isPlaying = true;
   let lastFleetTime = -1;
   // #728 FR3: the lanes are fitted to the river once per scene.
   const fleetWater = fleetWaterHalfWidth(waterEdgesForProgress, DEFAULT_WATER_HALF_WIDTH_M);
@@ -2703,6 +2726,40 @@ export const createRideScene = async (
     boatPass.fleetVisibleCount.value = scullLoaded ? 0 : visibleFleet;
     telemetry.fleet.model = visibleFleet === 0 ? 'none' : scullLoaded ? 'scull' : 'placeholder';
     fleetTelemetry.length = visibleFleet;
+
+    // #438 FR4 — remote rowers. Ranked by proximity, dead-reckoned via
+    // the pure plan layer, then placed on the same curve as the local
+    // boat. Zero cost when the source is omitted.
+    if (opts.remoteRowersSource) {
+      const roster = opts.remoteRowersSource();
+      if (roster.length > 0) {
+        const plan = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
+        writeRemoteFleet({
+          device,
+          boatPass,
+          placements: remoteFleetPlacements,
+          bones: remoteFleetBones,
+          plan,
+          elapsedSeconds: frame.time,
+          placeBoat: (placement, distanceMeters, elapsedSeconds, lane) => {
+            remoteFleetSyntheticFrame.distanceMeters = distanceMeters;
+            remoteFleetSyntheticFrame.elapsedSeconds = elapsedSeconds;
+            placeBoat(
+              placement as unknown as ReturnType<typeof createPlacement>,
+              routeCurve,
+              remoteFleetSyntheticFrame,
+              totalDistanceMeters,
+              curveLength,
+              lane,
+            );
+          },
+        });
+      } else {
+        boatPass.remoteFleetVisibleCount.value = 0;
+      }
+    } else {
+      boatPass.remoteFleetVisibleCount.value = 0;
+    }
     if (scullLoaded) {
       for (const prim of boatScullPrimitives) sceneryMeshPass.setInstances(prim.id, prim.instances);
       for (const prim of boatScullAltPrimitives) sceneryMeshPass.setInstances(prim.id, prim.instances);
