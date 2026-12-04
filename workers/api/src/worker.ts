@@ -5,6 +5,7 @@ import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
 import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
+export { RouteRoom } from './presence/routeRoom';
 
 export interface Env {
   DB: D1Database;
@@ -16,6 +17,21 @@ export interface Env {
    * `wrangler secret put TOKEN_ENCRYPTION_KEY --env <env>`.
    */
   TOKEN_ENCRYPTION_KEY?: string;
+  /**
+   * #438 Phase 3 — 32-byte secret used to derive the opaque `playerId`
+   * from a signed-in athlete's intervals.icu id (FR8). Set via
+   * `wrangler secret put PRESENCE_ID_KEY --env <env>`. When absent, the
+   * Worker refuses presence connections with 503, same pattern as
+   * TOKEN_ENCRYPTION_KEY.
+   */
+  PRESENCE_ID_KEY?: string;
+  /**
+   * Durable Object binding for one room per route (#438 FR1). Optional
+   * because the Phase 3a Worker never dereferences it — the WebSocket
+   * upgrade route lands in Phase 3b. Tests omit it; prod wrangler.toml
+   * supplies it.
+   */
+  ROUTE_ROOM?: DurableObjectNamespace;
 }
 
 export interface HealthResponse {

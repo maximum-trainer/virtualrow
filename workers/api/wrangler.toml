@@ -17,6 +17,19 @@ database_name = "virtualrow-dev"
 database_id = "96eb755a-7d8c-4205-9d72-48cdcc9fd743"
 migrations_dir = "../../db/migrations"
 
+# #438 Phase 3 — one Durable Object per route, hibernatable WS fan-out.
+# `PRESENCE_ID_KEY` is a 32-byte secret set per-env via
+# `wrangler secret put PRESENCE_ID_KEY --env <env>` from Dan's machine.
+# Without it, the Worker refuses presence connections with 503 (same
+# pattern as `TOKEN_ENCRYPTION_KEY`).
+[[durable_objects.bindings]]
+name = "ROUTE_ROOM"
+class_name = "RouteRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RouteRoom"]
+
 # #421: daily telemetry retention (see src/telemetry.ts runRetention).
 [triggers]
 crons = ["17 3 * * *"]
@@ -36,6 +49,14 @@ database_name = "virtualrow-dev"
 database_id = "96eb755a-7d8c-4205-9d72-48cdcc9fd743"
 migrations_dir = "../../db/migrations"
 
+[[env.dev.durable_objects.bindings]]
+name = "ROUTE_ROOM"
+class_name = "RouteRoom"
+
+[[env.dev.migrations]]
+tag = "v1"
+new_sqlite_classes = ["RouteRoom"]
+
 [env.production]
 name = "virtualrow-api"
 
@@ -47,3 +68,11 @@ binding = "DB"
 database_name = "virtualrow-prod"
 database_id = "af8509b2-a7ac-4115-9cbe-347b70de611c"
 migrations_dir = "../../db/migrations"
+
+[[env.production.durable_objects.bindings]]
+name = "ROUTE_ROOM"
+class_name = "RouteRoom"
+
+[[env.production.migrations]]
+tag = "v1"
+new_sqlite_classes = ["RouteRoom"]
