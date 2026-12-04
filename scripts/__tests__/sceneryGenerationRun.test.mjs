@@ -104,6 +104,17 @@ describe('scenery-generation run (#449)', () => {
     ]);
   });
 
+  it('forwards the mesh-detail preset to llm-cad when set (#1015)', async () => {
+    const calls = [];
+    const run = async (cmd, args) => {
+      calls.push([cmd, ...args]);
+      return { code: 0 };
+    };
+    await invokeLlmCad({ courseJsonPath: '/c/7.json', outDir: '/o', llmCadDir: '/llm-cad', model: 'm/x', seed: 42, detail: 'high', run });
+    expect(calls[0]).toContain('--detail');
+    expect(calls[0][calls[0].indexOf('--detail') + 1]).toBe('high');
+  });
+
   it('hashes the course and keeps the GLBs within the caps (FR3, FR5)', async () => {
     const generate = fakeGenerate({
       glbs: { 'small.glb': new Uint8Array(1000), 'big.glb': noise(RAW_CAP_BYTES + 10) },

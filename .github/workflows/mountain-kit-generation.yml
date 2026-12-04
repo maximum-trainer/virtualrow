@@ -12,13 +12,23 @@ on:
   workflow_dispatch:
     inputs:
       llm_cad_ref:
-        description: SHA / tag of MaximumTrainer/llm-cad to clone
+        description: SHA / tag of MaximumTrainer/llm-cad to clone (#1015 pins the
+          mesh-detail commit so `--detail high` is available)
         type: string
-        default: main
+        default: 1c9b748897854156cd007f67fe1e292bb72bbced
       model:
         description: Model id llm-cad generates with (pinned so a re-run reproduces)
         type: string
         default: claude-opus-5-5
+      detail:
+        description: Mesh detail preset passed to llm-cad (#1015 / llm-cad#53)
+        type: choice
+        options:
+          - low
+          - medium
+          - high
+          - ultra
+        default: medium
 
 permissions:
   contents: read
@@ -64,7 +74,7 @@ jobs:
       - name: Install dependencies and llm-cad
         if: steps.guard.outputs.skip != 'true'
         env:
-          LLM_CAD_REF: ${{ inputs.llm_cad_ref || 'main' }}
+          LLM_CAD_REF: ${{ inputs.llm_cad_ref || '1c9b748897854156cd007f67fe1e292bb72bbced' }}
         run: |
           npm ci
           python3 -m pip install uv
@@ -79,10 +89,12 @@ jobs:
         env:
           LLM_CAD_MODEL_API_KEY: ${{ secrets.LLM_CAD_MODEL_API_KEY }}
           MODEL: ${{ inputs.model || 'claude-opus-5-5' }}
+          DETAIL: ${{ inputs.detail || 'medium' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           node scripts/scenery-generation/run-mountain-kit.mjs \
             --llm-cad-dir "${RUNNER_TEMP}/llm-cad" --model "${MODEL}" \
+            --detail "${DETAIL}" \
             --run-url "${RUN_URL}" --run-id "${{ github.run_id }}" \
             --summary "${RUNNER_TEMP}/mountain-kit-summary.md"
           cat "${RUNNER_TEMP}/mountain-kit-summary.md" >> "$GITHUB_STEP_SUMMARY"

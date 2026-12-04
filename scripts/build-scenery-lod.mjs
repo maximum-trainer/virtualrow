@@ -62,7 +62,12 @@ const modelsUnder = (dir) =>
   fs
     .readdirSync(dir, { recursive: true })
     .map((entry) => path.join(dir, entry.toString()))
-    .filter((file) => file.endsWith('.glb') && !file.endsWith(LOD_SUFFIX))
+    // #1015: the LOD builder runs on main-rung GLBs only. `.lod1.glb` is
+    // its own output; `.lod0_hq.glb` (#973) is the near-cone HQ rung,
+    // which has no LOD1 variant — including it here produced orphan
+    // `*.lod0_hq.lod1.glb` files that failed `sceneryKitGates` (see
+    // #1014 for the cleanup; this filter is the upstream fix).
+    .filter((file) => file.endsWith('.glb') && !file.endsWith(LOD_SUFFIX) && !file.endsWith('.lod0_hq.glb'))
     .sort();
 
 async function main() {

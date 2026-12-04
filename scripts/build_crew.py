@@ -41,6 +41,16 @@ def _parse_args(argv):
     # on `scripts/build_scenery.py`.
     parser.add_argument("--lod", choices=("lod0", "hq"), default="lod0",
                         help="Which LOD rung to author (default: lod0).")
+    # #1015 — `--detail` mirrors the vocabulary llm-cad #53 adopted and
+    # steers the LOD0 angular deflection only. `medium` (the default) is
+    # byte-identical to the previous output and keeps the 450 KB cap; the
+    # HQ rung keeps its fixed 0.15 rad from #973 Phase 2b-ii/2.
+    parser.add_argument(
+        "--detail",
+        choices=("low", "medium", "high", "ultra"),
+        default="medium",
+        help="LOD0 mesh detail preset (default: medium).",
+    )
     return parser.parse_args(argv)
 
 
@@ -49,15 +59,18 @@ DRY_RUN = _ARGS.dry_run
 OUT_BOAT = Path(_ARGS.out_boat)
 RENDERS = Path(_ARGS.renders) if _ARGS.renders else (OUT_BOAT / "renders")
 LOD = _ARGS.lod
+DETAIL = _ARGS.detail
 
 # #973 D3-a sets HQ at OCCT 0.025 / 0.05 for the scenery kit; the scull is
 # louder about angular at the same linear deflection because its hull is one
 # long curve. With 0.05 the male / female HQ GLBs land near 2 MB each after
 # meshopt, past the 1,200 KB HQ cap in D4-b. Settling at 0.15 angular (still
-# 2.7x finer than LOD0's 0.40) brings them to ~800 KB with hull curvature
-# visibly denser than LOD0 at the near cone (#973 Phase 2b-ii/2).
+# 2.7x finer than LOD0's 0.40 medium) brings them to ~800 KB with hull
+# curvature visibly denser than LOD0 at the near cone (#973 Phase 2b-ii/2).
+# `medium` reproduces the pre-#1015 LOD0 pair; `high` halves it.
+_LOD0_ANGULAR = {"low": 0.80, "medium": 0.40, "high": 0.20, "ultra": 0.10}
 TESSELLATION_TOLERANCE = 0.025
-TESSELLATION_ANGULAR_TOLERANCE = 0.15 if LOD == "hq" else 0.40
+TESSELLATION_ANGULAR_TOLERANCE = 0.15 if LOD == "hq" else _LOD0_ANGULAR[DETAIL]
 # `.lod0_hq.glb` suffixes the filename when LOD is hq.
 GLB_SUFFIX = ".lod0_hq.glb" if LOD == "hq" else ".glb"
 if not DRY_RUN:
