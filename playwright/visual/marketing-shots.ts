@@ -46,6 +46,20 @@ export interface MarketingShot {
    * `__TEST_GHOST_CAP` so hero shots can show the race the dialog commits.
    */
   readonly ghostPaces?: readonly number[];
+  /**
+   * #1034 — live-rower roster committed via `__TEST_SET_REMOTE_ROWERS`
+   * before the shutter, so `boatPass.remoteFleet` is populated and the
+   * hulls carry the live-presence tints (#728 green ghost vs tinted live
+   * hull). `distanceOffsetM` is added to the local boat's distance at
+   * commit time so each remote hull sits a few metres ahead of or behind
+   * the player's lane. `[]` leaves the scene without live rowers.
+   */
+  readonly remoteFleet?: readonly {
+    readonly playerId: string;
+    readonly displayName: string;
+    readonly distanceOffsetM: number;
+    readonly speedMps: number;
+  }[];
 }
 
 /**
@@ -128,6 +142,26 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     settleMs: 8_000,
     hiddenOverlays: ACTIVITY_HIDDEN_OVERLAYS,
     ghostPaces: [120],
+  },
+  {
+    // #1034 — live-rowers hero. Drives `remoteFleet` slots (not ghostPaces)
+    // so the hulls carry the live-presence tints rather than the #728 green
+    // ghost rim. Three remote hulls fanned around the player: one just
+    // ahead, one abeam, one just behind, each on a distinct playerId so
+    // `remoteBoatTint` picks three distinguishable colours.
+    file: 'screenshot-rower-3d-live-fleet.png',
+    label: 'hero · live rowers · extra-high',
+    tier: 'extra-high',
+    lighting: 'golden',
+    view: 'chase',
+    viewport: { width: 1600, height: 900 },
+    settleMs: 8_000,
+    hiddenOverlays: HERO_HIDDEN_OVERLAYS,
+    remoteFleet: [
+      { playerId: 'demo-a', displayName: 'Alex', distanceOffsetM: 18, speedMps: 4.3 },
+      { playerId: 'demo-b', displayName: 'Blair', distanceOffsetM: 4, speedMps: 4.1 },
+      { playerId: 'demo-c', displayName: 'Cam', distanceOffsetM: -12, speedMps: 3.9 },
+    ],
   },
   {
     file: 'screenshot-route-selection.png',
