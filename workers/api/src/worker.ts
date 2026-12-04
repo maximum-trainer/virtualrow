@@ -6,6 +6,7 @@ import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
 import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
 import { getPresenceCounts } from './presence/counts';
+import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
 
 export interface Env {
@@ -75,6 +76,34 @@ export function createHandler(deps: HandlerDeps) {
         return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, OPTIONS' } });
       }
       return getPresenceCounts(env.DB);
+    }
+
+    // #438 FR3 — authenticated WebSocket upgrade into a per-route room.
+    // Shape: /api/presence/ws/<routeId>. The athlete's intervals.icu id
+    // is hashed with PRESENCE_ID_KEY (D3) before entering the DO so the
+    // room — and other peers — never see the raw id.
+    if (url.pathname.startsWith('/api/presence/ws/')) {
+      if (request.headers.get('Upgrade') !== 'websocket') {
+        return new Response('Upgrade Required', { status: 426, headers: { Upgrade: 'websocket' } });
+      }
+      if (!env.PRESENCE_ID_KEY || !env.ROUTE_ROOM) {
+        return Response.json({ error: 'presence-disabled' }, { status: 503 });
+      }
+      const routeId = url.pathname.slice('/api/presence/ws/'.length);
+      if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(routeId)) {
+        return Response.json({ error: 'unknown-route' }, { status: 404 });
+      }
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const playerId = await derivePlayerId(athlete.id, env.PRESENCE_ID_KEY);
+      const roomId = env.ROUTE_ROOM.idFromName(routeId);
+      const stub = env.ROUTE_ROOM.get(roomId);
+      const roomUrl = new URL('https://route-room.internal/connect');
+      roomUrl.searchParams.set('playerId', playerId);
+      roomUrl.searchParams.set('routeId', routeId);
+      return stub.fetch(roomUrl.toString(), {
+        headers: { Upgrade: 'websocket' },
+      });
     }
 
     if (url.pathname === '/api/telemetry' || url.pathname === '/api/problem-reports') {
