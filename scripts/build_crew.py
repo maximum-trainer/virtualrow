@@ -41,17 +41,15 @@ def _parse_args(argv):
     # on `scripts/build_scenery.py`.
     parser.add_argument("--lod", choices=("lod0", "hq"), default="lod0",
                         help="Which LOD rung to author (default: lod0).")
-    # #1015 — `--detail` mirrors the vocabulary llm-cad #53 adopted. It
-    # only steers the LOD0 angular pair (the hull is one long curve, so
-    # only the angular deflection matters for silhouette smoothness);
-    # the HQ rung keeps the fixed 0.15 rad from #973 Phase 2b-ii/2 so it
-    # stays under the 1,200 KB HQ cap. `medium` is byte-identical to the
-    # previous output; `high` is the new default.
+    # #1015 — `--detail` mirrors the vocabulary llm-cad #53 adopted and
+    # steers the LOD0 angular deflection only. `medium` (the default) is
+    # byte-identical to the previous output and keeps the 450 KB cap; the
+    # HQ rung keeps its fixed 0.15 rad from #973 Phase 2b-ii/2.
     parser.add_argument(
         "--detail",
         choices=("low", "medium", "high", "ultra"),
-        default=os.environ.get("CAD_MCP_DETAIL", "high").strip() or "high",
-        help="Mesh detail preset (default: $CAD_MCP_DETAIL, else 'high').",
+        default="medium",
+        help="LOD0 mesh detail preset (default: medium).",
     )
     return parser.parse_args(argv)
 

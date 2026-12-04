@@ -44,10 +44,11 @@ export const GZIP_CAP_BYTES = 500 * 1024;
 export const RAW_CAP_BYTES = 450 * 1024;
 /** Pinned so a re-run of a course reproduces it (FR12): Claude via the Messages API with an Anthropic key (llm-cad#44). The workflow can override it. */
 export const DEFAULT_MODEL = 'claude-opus-5-5';
-// #1015 FR1 — virtualrow pins llm-cad's mesh-detail preset to `high`
-// (visibly rounder trunks, posts and dome/arch silhouettes; llm-cad #53).
-// `$CAD_MCP_DETAIL` wins when set so a local reproduction can override.
-export const DEFAULT_DETAIL = process.env.CAD_MCP_DETAIL?.trim() || 'high';
+// #1015 — virtualrow pins llm-cad's mesh-detail preset (llm-cad #53) to
+// `medium`, the pre-preset density: a `high` LOD0 blows the `high` tier's
+// triangle budget. llm-cad defaults to `high`, so it is always passed.
+// `$CAD_MCP_DETAIL` wins when set so a local run can try another preset.
+export const DEFAULT_DETAIL = process.env.CAD_MCP_DETAIL?.trim() || 'medium';
 export const MAX_MODELS_PER_COURSE = 3;
 /** #919 FR2 — facade PNGs cap out at 512x512, bark set across every course at 1 MB total. */
 export const FACADE_MAX_SIZE = 512;

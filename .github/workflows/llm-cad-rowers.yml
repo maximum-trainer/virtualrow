@@ -33,7 +33,7 @@ on:
           - medium
           - high
           - ultra
-        default: high
+        default: medium
 
 permissions:
   contents: write
@@ -92,7 +92,7 @@ jobs:
           # #1015: thread the mesh-detail preset through to `crew_body.py`
           # (via `build_crew.py --detail`), so a scheduled or dispatched
           # run reproduces CI byte-for-byte.
-          CAD_MCP_DETAIL: ${{ inputs.detail || 'high' }}
+          CAD_MCP_DETAIL: ${{ inputs.detail || 'medium' }}
         run: |
           python3 -m pip install cadquery trimesh matplotlib
           # #973 / #1015 — both rungs: LOD0 rides the `--detail` preset,

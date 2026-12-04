@@ -15,14 +15,13 @@ import numpy as np
 # attaches it to the parent entry (see FR2 + FR3 in #973). Any other `--lod`
 # value (default `lod0`) keeps the historic tolerance and filename.
 #
-# #1015 — the LOD0 pair is now set by `--detail {low,medium,high,ultra}`,
-# mirroring the vocabulary llm-cad #53 adopted, with the same intent:
-# `medium` reproduces the earlier output byte-for-byte and `high` is the
-# new default (visibly rounder curved silhouettes at a modest triangle
-# cost). The HQ near-rung keeps its fixed (0.025, 0.05) pair: it is
-# already the tight-tolerance step the main draw rung aims towards, so
-# varying it with `--detail` would either blow budgets or make it
-# indistinguishable from LOD0 ultra.
+# #1015 — the LOD0 pair is set by `--detail {low,medium,high,ultra}`,
+# mirroring the vocabulary llm-cad #53 adopted; `medium` reproduces the
+# earlier output byte-for-byte and stays the default, because a `high`
+# LOD0 put Willowbrook at 3.1 M triangles on the `high` tier (budget
+# 750 K). The smooth silhouettes live in the HQ near-rung instead, which
+# keeps its fixed (0.025, 0.05) pair and is drawn on extra-high inside
+# 40 m only.
 #
 # Parsed off argv before OUTPUT_DIR / ONLY so the caller can pass either
 # flag anywhere:
@@ -38,9 +37,8 @@ if LOD not in ("lod0", "hq"):
     print(f"error: --lod must be lod0 or hq, got {LOD!r}", file=sys.stderr)
     sys.exit(2)
 
-# `medium` stays byte-identical to the LOD0 pair build_scenery.py has used
-# since #973; `ultra` on LOD0 lands at today's HQ pair; `high` is the new
-# default. Values are OCCT linear / angular deflection, mm and radians.
+# `medium` (the default) is byte-identical to the LOD0 pair used since
+# #973; `ultra` on LOD0 lands at the HQ pair. Values are OCCT linear / angular deflection, mm and radians.
 _DETAIL_LOD0 = {
     "low":    (0.2,   0.4),
     "medium": (0.1,   0.2),
@@ -49,10 +47,10 @@ _DETAIL_LOD0 = {
 }
 if "--detail" in _argv:
     _i = _argv.index("--detail")
-    DETAIL = _argv[_i + 1] if _i + 1 < len(_argv) else "high"
+    DETAIL = _argv[_i + 1] if _i + 1 < len(_argv) else "medium"
     del _argv[_i : _i + 2]
 else:
-    DETAIL = os.environ.get("CAD_MCP_DETAIL", "high").strip() or "high"
+    DETAIL = "medium"
 if DETAIL not in _DETAIL_LOD0:
     print(
         f"error: --detail must be one of {sorted(_DETAIL_LOD0)}, got {DETAIL!r}",

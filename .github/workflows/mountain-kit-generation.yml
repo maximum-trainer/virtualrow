@@ -28,7 +28,7 @@ on:
           - medium
           - high
           - ultra
-        default: high
+        default: medium
 
 permissions:
   contents: read
@@ -89,7 +89,7 @@ jobs:
         env:
           LLM_CAD_MODEL_API_KEY: ${{ secrets.LLM_CAD_MODEL_API_KEY }}
           MODEL: ${{ inputs.model || 'claude-opus-5-5' }}
-          DETAIL: ${{ inputs.detail || 'high' }}
+          DETAIL: ${{ inputs.detail || 'medium' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           node scripts/scenery-generation/run-mountain-kit.mjs \

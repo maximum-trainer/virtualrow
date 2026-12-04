@@ -278,7 +278,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawLut: true,
     drawSsao: true,
     drawDof: false,
-    drawSceneryHq: true,
+    drawSceneryHq: false, // #1015: HQ (--detail high) draws on extra-high only
     drawAutoExposure: true,
     drawChromaticAberration: false,
     drawRainOverlay: true,

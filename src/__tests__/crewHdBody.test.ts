@@ -86,9 +86,7 @@ describe('HD rower (#672)', () => {
 
   it.each(CREWED)('%s fits the 450 KB per-gender cap (D4-a)', (file) => {
     expect(fs.statSync(path.join(process.cwd(), 'public/assets/boat', file)).size).toBeLessThanOrEqual(
-      // #1015 raised the scenery/boat LOD0 cap from 450 → 600 KB so the kit
-      // regenerated at `--detail high` fits (see `sceneryKitGates.test.ts`).
-      600 * 1024,
+      450 * 1024,
     );
   });
 });
