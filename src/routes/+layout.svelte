@@ -120,6 +120,28 @@
         (window as unknown as { __TEST_GHOST_CAP?: number }).__TEST_GHOST_CAP = Math.max(0, Math.floor(opts.cap));
       }
     };
+    // #1034 — commit a canned live-rower roster so the marketing shot
+    // renderer can populate `boatPass.remoteFleet` without the WS + auth
+    // stack. `rideScene` reads `window.__TEST_REMOTE_ROWERS` as a fallback
+    // when `opts.remoteRowersSource` is absent, treats `distanceOffsetM` as
+    // an offset from the local boat each frame, and re-stamps `tReceived`
+    // from the live clock so the smoother sees the roster as fresh across
+    // the shot's 8s settle (past `STALE_AFTER_MS`).
+    interface RemoteRowerSeed {
+      readonly playerId: string;
+      readonly displayName: string;
+      readonly routeId?: string;
+      readonly distanceOffsetM: number;
+      readonly speedMps: number;
+      readonly strokeRate?: number;
+    }
+    (window as unknown as Record<string, unknown>).__TEST_SET_REMOTE_ROWERS = (
+      rowers: readonly RemoteRowerSeed[],
+    ): void => {
+      (window as unknown as { __TEST_REMOTE_ROWERS?: unknown[] }).__TEST_REMOTE_ROWERS = rowers.map(
+        (r) => ({ ...r, routeId: r.routeId ?? '' }),
+      );
+    };
   }
   // Sound subscribers (#884). The switch wires to `audioService.enable()`, but
   // the three things that actually made the row audible in React — the water

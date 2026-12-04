@@ -2743,8 +2743,47 @@ export const createRideScene = async (
     // #438 FR4 — remote rowers. Ranked by proximity, dead-reckoned via
     // the pure plan layer, then placed on the same curve as the local
     // boat. Zero cost when the source is omitted.
-    if (opts.remoteRowersSource) {
-      const roster = opts.remoteRowersSource();
+    // #1034 — under `__PLAYWRIGHT_TESTING`, fall back to a test-only roster
+    // on `window.__TEST_REMOTE_ROWERS` so the marketing shot renderer can
+    // populate the live-fleet slots without the full WS + auth stack. Each
+    // entry carries `distanceOffsetM` relative to the local boat; the engine
+    // re-stamps `tReceived` and recomputes `distanceM` each frame so the
+    // roster stays fresh (settle is > STALE_AFTER_MS) and fanned around
+    // the player as the demo ride progresses.
+    interface TestRemoteRowerSeed {
+      readonly playerId: string;
+      readonly displayName: string;
+      readonly routeId: string;
+      readonly distanceOffsetM: number;
+      readonly speedMps: number;
+      readonly strokeRate?: number;
+    }
+    const testRemoteRowers = (globalThis as unknown as {
+      window?: {
+        __PLAYWRIGHT_TESTING?: boolean;
+        __TEST_REMOTE_ROWERS?: readonly TestRemoteRowerSeed[];
+      };
+    }).window;
+    const testRosterSource: (() => readonly RemoteRower[]) | undefined =
+      testRemoteRowers?.__PLAYWRIGHT_TESTING && Array.isArray(testRemoteRowers.__TEST_REMOTE_ROWERS)
+        ? () => {
+            const t = now();
+            const local = boatPlacement.distanceMeters;
+            return (testRemoteRowers.__TEST_REMOTE_ROWERS ?? []).map((seed) => ({
+              playerId: seed.playerId,
+              displayName: seed.displayName,
+              routeId: seed.routeId,
+              distanceM: Math.max(0, local + seed.distanceOffsetM),
+              speedMps: seed.speedMps,
+              ...(typeof seed.strokeRate === 'number' ? { strokeRate: seed.strokeRate } : {}),
+              tClient: t,
+              tReceived: t,
+            }));
+          }
+        : undefined;
+    const rowersSource = opts.remoteRowersSource ?? testRosterSource;
+    if (rowersSource) {
+      const roster = rowersSource();
       if (roster.length > 0) {
         const plan = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
         writeRemoteFleet({

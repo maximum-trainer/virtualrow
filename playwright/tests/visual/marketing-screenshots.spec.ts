@@ -158,6 +158,39 @@ async function installShotGhosts(page: Page, paces: readonly number[]): Promise<
   }, [...paces]);
 }
 
+/**
+ * #1034 — commit a canned live-rower roster through the engine's
+ * `__TEST_SET_REMOTE_ROWERS` seam (exposed by the root layout under
+ * `__PLAYWRIGHT_TESTING`). `distanceOffsetM` is applied to the local boat's
+ * distance each frame so the fleet stays fanned around the player as the
+ * demo advances, and `tReceived` is re-stamped engine-side so the roster
+ * never fades to stale across the shot's 8s settle. Only active when
+ * `shot.remoteFleet` is set — the hero shots keep the single-boat scene.
+ */
+async function installShotRemoteFleet(
+  page: Page,
+  fleet: readonly {
+    readonly playerId: string;
+    readonly displayName: string;
+    readonly distanceOffsetM: number;
+    readonly speedMps: number;
+  }[],
+): Promise<void> {
+  await page.evaluate((f) => {
+    const w = window as unknown as {
+      __TEST_SET_REMOTE_ROWERS?: (
+        rowers: readonly {
+          playerId: string;
+          displayName: string;
+          distanceOffsetM: number;
+          speedMps: number;
+        }[],
+      ) => void;
+    };
+    w.__TEST_SET_REMOTE_ROWERS?.(f);
+  }, [...fleet]);
+}
+
 async function hideOverlays(page: Page, selectors: readonly string[]): Promise<void> {
   if (selectors.length === 0) return;
   await page.evaluate((sel) => {
@@ -219,6 +252,9 @@ for (const shot of MARKETING_SHOTS) {
       await startDemoRide(page);
       if (shot.ghostPaces && shot.ghostPaces.length > 0) {
         await installShotGhosts(page, shot.ghostPaces);
+      }
+      if (shot.remoteFleet && shot.remoteFleet.length > 0) {
+        await installShotRemoteFleet(page, shot.remoteFleet);
       }
       const outcome = await waitForRideOutcome(page, 45_000);
 
