@@ -143,7 +143,9 @@ describe('engine crew mesh contract (#590)', () => {
       // enforced the first time it is regenerated.
       if (!existsSync(path)) return;
       const bytes = statSync(path).size;
-      expect(bytes, name).toBeLessThanOrEqual(450 * 1024);
+      // #1015 raised the scenery/boat LOD0 cap from 450 → 600 KB so the kit
+      // regenerated at `--detail high` fits (see `sceneryKitGates.test.ts`).
+      expect(bytes, name).toBeLessThanOrEqual(600 * 1024);
     }
   });
 });

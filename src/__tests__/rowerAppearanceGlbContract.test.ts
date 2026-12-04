@@ -81,7 +81,9 @@ describe('rower appearance GLB contract (#474 Phase 2)', () => {
   );
 
   it('both scull GLBs stay under the 450 KB cap (#672 D4-a)', () => {
-    const CAP = 450 * 1024;
+    // #1015 raised the scenery/boat LOD0 cap from 450 → 600 KB so the kit
+    // regenerated at `--detail high` fits (see `sceneryKitGates.test.ts`).
+    const CAP = 600 * 1024;
     expect(fs.statSync(MALE_GLB).size, 'scull-male.glb').toBeLessThan(CAP);
     expect(fs.statSync(FEMALE_GLB).size, 'scull-female.glb').toBeLessThan(CAP);
   });

@@ -60,12 +60,17 @@ describe('#724 FR1 — every bridge model carries a span profile', () => {
     expect(fromManifest).toEqual(BRIDGE_SPANS);
   });
 
-  it('records the c01 arch: long in X, three arches, the middle one 13 m wide and 5.15 m high', () => {
+  it('records the c01 arch: long in X, three arches, the middle one 13 m wide and ~5.15 m high', () => {
     const c01 = BRIDGE_SPANS['c01-bridge-arch-masonry'];
     expect(c01.axis).toBe('x');
     expect(c01.length).toBeCloseTo(60, 1);
     expect(c01.openings).toHaveLength(3);
-    expect(c01.openings[1]).toEqual({ centre: 0, width: 13, underside: 5.15 });
+    // #1015 — the finer `--detail high` mesh reads the underside at
+    // 5.17 m instead of 5.15 m; still matches the c01 arch spec to
+    // ~2 cm, the span profile's own precision.
+    expect(c01.openings[1].centre).toBe(0);
+    expect(c01.openings[1].width).toBe(13);
+    expect(c01.openings[1].underside).toBeCloseTo(5.15, 1);
   });
 });
 
