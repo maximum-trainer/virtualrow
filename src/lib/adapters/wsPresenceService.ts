@@ -1,0 +1,340 @@
+/**
+ * Real WebSocket presence adapter (issue #438, Phase 2d / FR3, FR7).
+ *
+ * Opens a WSS to `<api>/api/presence/ws/<routeId>` with the intervals.icu
+ * bearer in the `bearer.<token>` subprotocol, decodes `roster` / `leave`
+ * frames from the `RouteRoom` DO, and fans them out through the same
+ * `PresenceSession` shape the Phase 1 stub exposes — so the rune store,
+ * the port contract and every call-site stay unchanged.
+ *
+ * Reconnects on close with capped exponential backoff. Every failure is
+ * surfaced as a tagged Effect error (#892); nothing throws into render.
+ */
+import { Data, Effect } from 'effect';
+import {
+  PresenceAuthFailed,
+  PresenceOffline,
+  type PresenceAuth,
+  type PresenceError,
+  type PresenceSession,
+  type PresenceUpdate,
+  type RemoteRower,
+} from './presenceService';
+
+export const WS_INITIAL_BACKOFF_MS = 1_000;
+export const WS_MAX_BACKOFF_MS = 30_000;
+
+type WsCtor = new (url: string, protocols?: string | string[]) => WebSocketLike;
+
+export interface WebSocketLike {
+  readyState: number;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  addEventListener(type: 'open', listener: () => void): void;
+  addEventListener(type: 'message', listener: (ev: { data: unknown }) => void): void;
+  addEventListener(type: 'close', listener: (ev: { code: number; reason: string }) => void): void;
+  addEventListener(type: 'error', listener: () => void): void;
+}
+
+export interface WsPresenceServiceOptions {
+  readonly baseUrl: string;
+  readonly WebSocketCtor?: WsCtor;
+  readonly now?: () => number;
+  readonly setTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  readonly clearTimeout?: (h: ReturnType<typeof setTimeout>) => void;
+}
+
+interface RosterFrame {
+  readonly kind: 'roster';
+  readonly tMs: number;
+  readonly rowers: ReadonlyArray<{
+    readonly playerId: string;
+    readonly distanceM: number;
+    readonly speedMps: number;
+    readonly hueDeg: number;
+    readonly strokeRate?: number;
+  }>;
+}
+
+interface LeaveFrame {
+  readonly kind: 'leave';
+  readonly playerId: string;
+}
+
+type ServerFrame = RosterFrame | LeaveFrame;
+
+type Listener = (rowers: readonly RemoteRower[]) => void;
+
+interface WsSession extends PresenceSession {
+  socket: WebSocketLike | null;
+  readonly listeners: Set<Listener>;
+  readonly rowers: Map<string, RemoteRower>;
+  reconnectHandle: ReturnType<typeof setTimeout> | null;
+  backoff: number;
+  closedByUs: boolean;
+}
+
+export class WsPresenceService {
+  readonly #baseUrl: string;
+  readonly #WsCtor: WsCtor;
+  readonly #now: () => number;
+  readonly #setTimeout: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  readonly #clearTimeout: (h: ReturnType<typeof setTimeout>) => void;
+
+  constructor(options: WsPresenceServiceOptions) {
+    this.#baseUrl = options.baseUrl.replace(/\/+$/, '');
+    this.#WsCtor = options.WebSocketCtor ?? (globalThis.WebSocket as unknown as WsCtor);
+    this.#now = options.now ?? (() => Date.now());
+    this.#setTimeout = options.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
+    this.#clearTimeout = options.clearTimeout ?? ((h) => clearTimeout(h));
+  }
+
+  connect(routeId: string, auth: PresenceAuth): Effect.Effect<PresenceSession, PresenceError> {
+    return Effect.suspend(() => {
+      const token = auth.getAccessToken();
+      if (!token) return Effect.fail(new PresenceAuthFailed({ message: 'No access token.' }));
+      const displayName = auth.getDisplayName() ?? 'Guest';
+      const session = this.#makeSession(routeId, token, displayName);
+      this.#open(session, token);
+      return Effect.succeed(session);
+    });
+  }
+
+  publish(session: PresenceSession, update: PresenceUpdate): Effect.Effect<void, PresenceError> {
+    return Effect.suspend(() => {
+      const s = session as WsSession;
+      if (s.closedByUs) return Effect.fail(new PresenceOffline({ message: 'Session is closed.' }));
+      if (update.routeId !== s.routeId) {
+        return Effect.fail(new PresenceOffline({ message: 'Route mismatch.' }));
+      }
+      if (!s.socket || s.socket.readyState !== 1 /* OPEN */) {
+        // Drop silently while disconnected — the session will reconnect and
+        // the next publish will send the fresh state.
+        return Effect.void;
+      }
+      const payload = {
+        kind: 'publish' as const,
+        distanceM: update.distanceM,
+        speedMps: update.speedMps,
+        hueDeg: hashHue(s.playerId),
+        ...(update.strokeRate === undefined ? {} : { strokeRate: update.strokeRate }),
+      };
+      try {
+        s.socket.send(JSON.stringify(payload));
+      } catch (err) {
+        return Effect.fail(new PresenceOffline({ message: String(err) }));
+      }
+      return Effect.void;
+    });
+  }
+
+  remoteRowers$(session: PresenceSession): {
+    getSnapshot(): readonly RemoteRower[];
+    subscribe(listener: Listener): () => void;
+  } {
+    return {
+      getSnapshot: () => session.getSnapshot(),
+      subscribe: (listener) => session.subscribe(listener),
+    };
+  }
+
+  #makeSession(routeId: string, token: string, displayName: string): WsSession {
+    const playerId = `pending:${routeId}:${token.slice(0, 8)}`;
+    const listeners = new Set<Listener>();
+    const rowers = new Map<string, RemoteRower>();
+    const snapshot = (): readonly RemoteRower[] => Array.from(rowers.values());
+    const notify = (): void => {
+      const current = snapshot();
+      for (const l of listeners) {
+        try {
+          l(current);
+        } catch (err) {
+          console.warn('[WsPresenceService] Listener threw:', err);
+        }
+      }
+    };
+    const s: WsSession = {
+      playerId,
+      routeId,
+      displayName,
+      socket: null,
+      listeners,
+      rowers,
+      reconnectHandle: null,
+      backoff: WS_INITIAL_BACKOFF_MS,
+      closedByUs: false,
+      getSnapshot: snapshot,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      close: () => {
+        s.closedByUs = true;
+        if (s.reconnectHandle) {
+          this.#clearTimeout(s.reconnectHandle);
+          s.reconnectHandle = null;
+        }
+        if (s.socket) {
+          try {
+            s.socket.close(1000, 'client-close');
+          } catch {
+            // already closed
+          }
+          s.socket = null;
+        }
+        listeners.clear();
+        rowers.clear();
+      },
+      _simulate: (rower) => {
+        if (s.closedByUs) return;
+        if (rower.routeId !== routeId) return;
+        rowers.set(rower.playerId, { ...rower, tReceived: this.#now() });
+        notify();
+      },
+      _simulateLeave: (id) => {
+        if (s.closedByUs) return;
+        if (rowers.delete(id)) notify();
+      },
+    };
+    return s;
+  }
+
+  #open(session: WsSession, token: string): void {
+    if (session.closedByUs) return;
+    const url = `${this.#baseUrl}/api/presence/ws/${encodeURIComponent(session.routeId)}`;
+    let socket: WebSocketLike;
+    try {
+      socket = new this.#WsCtor(url, [`bearer.${token}`]);
+    } catch (err) {
+      this.#scheduleReconnect(session, token);
+      console.warn('[WsPresenceService] Connect threw:', err);
+      return;
+    }
+    session.socket = socket;
+    socket.addEventListener('open', () => {
+      session.backoff = WS_INITIAL_BACKOFF_MS;
+    });
+    socket.addEventListener('message', (ev) => this.#onMessage(session, ev.data));
+    socket.addEventListener('close', (ev) => {
+      session.socket = null;
+      if (session.closedByUs) return;
+      // 4401-like: don't hammer on auth failure.
+      if (ev.code === 1008 || ev.code === 4001) {
+        session.closedByUs = true;
+        return;
+      }
+      this.#scheduleReconnect(session, token);
+    });
+    socket.addEventListener('error', () => {
+      // 'error' is always followed by 'close'; backoff happens there.
+    });
+  }
+
+  #onMessage(session: WsSession, raw: unknown): void {
+    if (typeof raw !== 'string') return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    const frame = asFrame(parsed);
+    if (!frame) return;
+    if (frame.kind === 'leave') {
+      if (session.rowers.delete(frame.playerId)) this.#notify(session);
+      return;
+    }
+    const now = this.#now();
+    const seen = new Set<string>();
+    for (const r of frame.rowers) {
+      seen.add(r.playerId);
+      const existing = session.rowers.get(r.playerId);
+      const remote: RemoteRower = {
+        playerId: r.playerId,
+        displayName: existing?.displayName ?? r.playerId.slice(0, 6),
+        routeId: session.routeId,
+        distanceM: r.distanceM,
+        speedMps: r.speedMps,
+        tClient: frame.tMs,
+        tReceived: now,
+        ...(r.strokeRate === undefined ? {} : { strokeRate: r.strokeRate }),
+      };
+      session.rowers.set(r.playerId, remote);
+    }
+    // Reconcile: drop rowers the server didn't mention on this roster.
+    for (const id of Array.from(session.rowers.keys())) {
+      if (!seen.has(id)) session.rowers.delete(id);
+    }
+    this.#notify(session);
+  }
+
+  #notify(session: WsSession): void {
+    const snap = Array.from(session.rowers.values());
+    for (const l of session.listeners) {
+      try {
+        l(snap);
+      } catch (err) {
+        console.warn('[WsPresenceService] Listener threw:', err);
+      }
+    }
+  }
+
+  #scheduleReconnect(session: WsSession, token: string): void {
+    if (session.reconnectHandle) this.#clearTimeout(session.reconnectHandle);
+    const delay = Math.min(session.backoff, WS_MAX_BACKOFF_MS);
+    session.reconnectHandle = this.#setTimeout(() => {
+      session.reconnectHandle = null;
+      this.#open(session, token);
+    }, delay);
+    session.backoff = Math.min(session.backoff * 2, WS_MAX_BACKOFF_MS);
+  }
+}
+
+/** Export for the Phase 1 stub's shape to inherit a stable error. */
+export class WsPresenceClosed extends Data.TaggedError('WsPresenceClosed')<{
+  readonly message: string;
+}> {}
+
+function asFrame(raw: unknown): ServerFrame | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const v = raw as Record<string, unknown>;
+  if (v['kind'] === 'leave' && typeof v['playerId'] === 'string') {
+    return { kind: 'leave', playerId: v['playerId'] };
+  }
+  if (v['kind'] === 'roster' && Array.isArray(v['rowers']) && typeof v['tMs'] === 'number') {
+    const rowers: Array<RosterFrame['rowers'][number]> = [];
+    for (const r of v['rowers']) {
+      if (typeof r !== 'object' || r === null) continue;
+      const row = r as Record<string, unknown>;
+      if (typeof row['playerId'] !== 'string') continue;
+      if (typeof row['distanceM'] !== 'number' || !Number.isFinite(row['distanceM'])) continue;
+      if (typeof row['speedMps'] !== 'number' || !Number.isFinite(row['speedMps'])) continue;
+      if (typeof row['hueDeg'] !== 'number' || !Number.isFinite(row['hueDeg'])) continue;
+      const base = {
+        playerId: row['playerId'],
+        distanceM: row['distanceM'],
+        speedMps: row['speedMps'],
+        hueDeg: row['hueDeg'],
+      };
+      const strokeRate = row['strokeRate'];
+      rowers.push(
+        typeof strokeRate === 'number' && Number.isFinite(strokeRate)
+          ? { ...base, strokeRate }
+          : base,
+      );
+    }
+    return { kind: 'roster', tMs: v['tMs'], rowers };
+  }
+  return null;
+}
+
+/** 0–359 tint the local rower broadcasts for others. Matches `remoteBoatTint`. */
+function hashHue(playerId: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < playerId.length; i += 1) {
+    h = Math.imul(h ^ playerId.charCodeAt(i), 16777619) >>> 0;
+  }
+  return h % 360;
+}

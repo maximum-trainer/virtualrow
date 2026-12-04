@@ -61,8 +61,11 @@ export class RouteRoom {
     if (client === 'full') {
       return new Response('Room Full', { status: 503, headers: { 'Retry-After': '30' } });
     }
+    const headers = new Headers();
+    const protocol = request.headers.get('Sec-WebSocket-Protocol');
+    if (protocol) headers.set('Sec-WebSocket-Protocol', protocol);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return new Response(null, { status: 101, webSocket: client } as any);
+    return new Response(null, { status: 101, webSocket: client, headers } as any);
   }
 
   /** Test seam: the pure DO-side work of accepting a connection. */
