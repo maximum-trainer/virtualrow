@@ -104,6 +104,10 @@ jobs:
           # #37/#477: the virtualrow-api Worker's public URL (a repo
           # *variable*, not a secret). Unset keeps preferences local-only.
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          # #999 Phase 4: Concept2 Logbook OAuth client id. Public value, so
+          # it's a *variable* (not a secret); the matching secret stays on
+          # the Worker only. Unset keeps the Logbook link button disabled.
+          VITE_C2_CLIENT_ID: ${{ vars.VITE_C2_CLIENT_ID }}
 
       - name: Copy app build into docs/app/
         run: |

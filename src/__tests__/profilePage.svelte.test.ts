@@ -9,6 +9,20 @@ import { RowerAppearanceStore } from '../lib/ui/useRowerAppearance.svelte';
 import { ROWER_APPEARANCE_STORAGE_KEY } from '../lib/adapters/rowerAppearanceService';
 import type { AuthPort } from '../lib/ports';
 import type { AuthUser } from '../lib/types/index';
+import type { C2AuthService, C2User } from '../lib/adapters/c2AuthService';
+
+function stubC2(user: C2User | null = null, overrides: Partial<C2AuthService> = {}): C2AuthService {
+  return {
+    isEnabled: true,
+    isLinked: user !== null,
+    getUser: vi.fn(() => user),
+    startLogin: vi.fn(),
+    handleCallback: vi.fn(async () => null),
+    disconnect: vi.fn(async () => {}),
+    hydrateFromStore: vi.fn(async () => null),
+    ...overrides,
+  } as unknown as C2AuthService;
+}
 
 const USER: AuthUser = { id: 'i1', name: 'Dana Rower', email: 'dana@example.com' };
 
@@ -143,6 +157,45 @@ describe('ProfilePage.svelte', () => {
     const row = container.querySelector('[data-testid="linked-account-intervals-icu"]')!;
     expect(row.textContent).toContain('Signing in…');
     expect(row.querySelector('.linked-account__action')).toBeNull();
+  });
+
+  it('offers an unlinked Concept2 row that starts the OAuth flow', async () => {
+    const service = stubC2(null);
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(null)),
+      c2Service: service,
+    });
+    const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
+    expect(row.textContent).toContain('Link your Concept2');
+    const connect = row.querySelector<HTMLButtonElement>('.linked-account__action--primary')!;
+    expect(connect.textContent).toContain('Connect Concept2');
+    await fireEvent.click(connect);
+    expect(service.startLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a linked Concept2 account with a Disconnect that clears it', async () => {
+    const service = stubC2({ id: '42', username: 'danwo' });
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(null)),
+      c2Service: service,
+    });
+    const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
+    expect(row.textContent).toContain('Connected as danwo');
+    const disconnect = row.querySelector<HTMLButtonElement>('.linked-account__action')!;
+    expect(disconnect.textContent).toContain('Disconnect');
+    await fireEvent.click(disconnect);
+    expect(service.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables the Concept2 button when the Worker feature is not available', () => {
+    const service = stubC2(null, { isEnabled: false });
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(null)),
+      c2Service: service,
+    });
+    const row = container.querySelector('[data-testid="linked-account-concept2"]')!;
+    expect(row.textContent).toContain('unavailable in this build');
+    expect(row.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 
   it('shows Strava as a disabled placeholder', () => {
