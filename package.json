@@ -28,6 +28,7 @@
     "test:e2e:ci": "npx playwright test --config=playwright/playwright.config.ci.ts --retries=2",
     "test:e2e:endurance": "npx playwright test --config=playwright/playwright.config.endurance.ts",
     "test:e2e:stress": "npx playwright test --config=playwright/playwright.config.stress.ts",
+    "test:e2e:mobile": "npx playwright test --config=playwright/playwright.config.mobile.ts",
     "test:visual": "npx playwright test --config=playwright/playwright.config.visual.ts",
     "test:visual:update": "npx playwright test --config=playwright/playwright.config.visual.ts --update-snapshots",
     "test:marketing": "npx playwright test --config=playwright/playwright.config.marketing.ts",

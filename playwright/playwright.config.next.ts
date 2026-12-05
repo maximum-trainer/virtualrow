@@ -118,6 +118,9 @@ const EXTRA_IGNORE = [
   '**/webgpu-perf-budget.spec.ts',
   // The `smoke` job in next-branch-ci.yml runs this one.
   '**/svelte-scaffold-smoke.spec.ts',
+  // #1045 — mobile-parity runs under its own config (device descriptors,
+  // WebKit for iOS) in the `mobile-e2e` job; keep it out of the shard plan.
+  '**/mobile-parity.spec.ts',
 ];
 
 // Compose the usual responsive matrix's `default`-project ignore list with
