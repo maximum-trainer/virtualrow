@@ -21,10 +21,14 @@ test.describe('mobile parity — guest landing', () => {
   test('MP-1: landing shows the demo route pre-selected', async ({ page }) => {
     await page.goto('./');
 
+    // The compact overlay is always rendered on mobile; the larger
+    // `.route-info-overlay` panel that carries the location line on desktop
+    // collapses out of the layout on narrow viewports, so this test asserts
+    // the route name on the overlay that is actually shown on every form
+    // factor.
     await expect(page.locator('.route-map-info-overlay h2')).toContainText('Willowbrook River', {
       timeout: 30_000,
     });
-    await expect(page.locator('.route-info-overlay .route-location')).toContainText('Willowbrook Valley');
   });
 
   test('MP-2: the start control is reachable and clearly disabled without a PM5', async ({ page }) => {
