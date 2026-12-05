@@ -2761,11 +2761,18 @@ export const createRideScene = async (
     const testRemoteRowers = (globalThis as unknown as {
       window?: {
         __PLAYWRIGHT_TESTING?: boolean;
+        __DEBUG_REMOTE_ROWERS_ENABLED?: boolean;
         __TEST_REMOTE_ROWERS?: readonly TestRemoteRowerSeed[];
       };
     }).window;
+    // The same roster is also the vehicle for the Debug panel's Multiplayer
+    // simulator: a dev-only `__DEBUG_REMOTE_ROWERS_ENABLED` flag admits it too,
+    // so Dan can seed live rowers without the WS + auth stack, signed in or not.
+    const rosterGateOpen =
+      testRemoteRowers?.__PLAYWRIGHT_TESTING === true ||
+      testRemoteRowers?.__DEBUG_REMOTE_ROWERS_ENABLED === true;
     const testRosterSource: (() => readonly RemoteRower[]) | undefined =
-      testRemoteRowers?.__PLAYWRIGHT_TESTING && Array.isArray(testRemoteRowers.__TEST_REMOTE_ROWERS)
+      rosterGateOpen && Array.isArray(testRemoteRowers?.__TEST_REMOTE_ROWERS)
         ? () => {
             const t = now();
             const local = boatPlacement.distanceMeters;

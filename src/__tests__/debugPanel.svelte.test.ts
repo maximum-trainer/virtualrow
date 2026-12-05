@@ -12,6 +12,15 @@ vi.mock('../lib/adapters/heartRateSimulatorService', () => ({
 vi.mock('../lib/adapters/heartRateBluetoothService', () => ({
   heartRateBluetoothService: { on: vi.fn(), off: vi.fn() },
 }));
+vi.mock('../lib/adapters/ftmsSimulatorService', () => ({
+  ftmsSimulator: {
+    start: vi.fn(),
+    stop: vi.fn(),
+    reset: vi.fn(),
+    updateSettings: vi.fn(),
+    isRunning: () => false,
+  },
+}));
 
 const telemetry = vi.hoisted(() => ({
   events: [] as Array<{ at: number; kind: string; detail?: unknown }>,
@@ -73,6 +82,8 @@ describe('DebugPanel (#542 port of the App debug window)', () => {
       'View distance',
       'PM5 Simulator',
       'Heart Rate Simulator',
+      'FTMS Simulator',
+      'Multiplayer Simulator',
       'Overlays',
       'Scene',
       'Scene telemetry',

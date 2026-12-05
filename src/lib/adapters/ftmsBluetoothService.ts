@@ -290,6 +290,33 @@ export class FTMSBluetoothService {
   isConnected(): boolean {
     return this.device?.gatt?.connected ?? false;
   }
+
+  /**
+   * Debug seam — mark the service as connected to a virtual rower and fire the
+   * same `connected` event the real BLE path emits. Used by the Debug panel's
+   * FTMS simulator so the rest of the app (session store, HUD, workout pipeline)
+   * sees the simulator as an FTMS device.
+   */
+  simulateConnect(deviceName = 'FTMS Simulator'): void {
+    this.emit('connected', { deviceName });
+  }
+
+  /**
+   * Debug seam — emit a simulated Rower Data frame through the same `data`
+   * event the real notifications use. The data is stored as `latestData` so
+   * `getLatestData()` reports it, mirroring the BLE path.
+   */
+  simulateData(data: PM5Data): void {
+    this.latestData = { ...data };
+    this.emit('data', this.latestData);
+  }
+
+  /**
+   * Debug seam — emit the `disconnected` event, matching the real BLE path.
+   */
+  simulateDisconnect(): void {
+    this.emit('disconnected', undefined);
+  }
 }
 
 export const ftmsBluetoothService = new FTMSBluetoothService();

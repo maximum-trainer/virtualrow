@@ -18,7 +18,7 @@
  *   heartRate    – bpm
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { FTMSBluetoothService } from '../lib/adapters/ftmsBluetoothService';
 
 /** Helper: build a DataView with an FTMS Rower Data payload. */
@@ -244,5 +244,41 @@ describe('FTMSBluetoothService.parseRowerData – optional fields', () => {
     expect(data.heartRate).toBe(155);
     expect(data.calories).toBe(420);
     expect(data.elapsedTime).toBe(1800);
+  });
+});
+
+describe('FTMSBluetoothService debug-panel seams', () => {
+  it('simulateConnect emits the `connected` event with the device name', () => {
+    const service = new FTMSBluetoothService();
+    const handler = vi.fn();
+    service.on('connected', handler);
+    service.simulateConnect('WaterRower (sim)');
+    expect(handler).toHaveBeenCalledWith({ deviceName: 'WaterRower (sim)' });
+  });
+
+  it('simulateData emits `data` and updates `getLatestData`', () => {
+    const service = new FTMSBluetoothService();
+    const handler = vi.fn();
+    service.on('data', handler);
+    service.simulateData({
+      pace: 120,
+      distance: 50,
+      elapsedTime: 10,
+      power: 150,
+      cadence: 24,
+      heartRate: 130,
+      calories: 2,
+    });
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(service.getLatestData().pace).toBe(120);
+    expect(service.getLatestData().power).toBe(150);
+  });
+
+  it('simulateDisconnect emits the `disconnected` event', () => {
+    const service = new FTMSBluetoothService();
+    const handler = vi.fn();
+    service.on('disconnected', handler);
+    service.simulateDisconnect();
+    expect(handler).toHaveBeenCalled();
   });
 });
