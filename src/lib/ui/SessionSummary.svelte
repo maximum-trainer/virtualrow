@@ -23,6 +23,11 @@
   import { formatPace } from '../utils/formatters';
   import RowBreakdown from './RowBreakdown.svelte';
   import GhostVerdict from './GhostVerdict.svelte';
+  import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
+  import { C2PushService, type C2PushResult } from '../adapters/c2PushService';
+  import { getC2AuthService, type C2AuthService } from '../adapters/c2AuthService';
+  import { readApiBaseUrl } from '../adapters/apiBaseUrl';
+  import { authService as defaultAuthService } from '../adapters/authService';
   import './SessionSummary.css';
 
   interface Props {
@@ -61,6 +66,12 @@
      * non-looped row where the stat tile is hidden.
      */
     laps?: number | null;
+    /** Injected in tests to stub the Concept2 preference. */
+    c2Preference?: C2PushPreferenceStore;
+    /** Injected in tests to stub the Concept2 auth service. */
+    c2Auth?: C2AuthService;
+    /** Injected in tests to stub the Concept2 push. */
+    c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
   }
 
   let {
@@ -73,6 +84,9 @@
     routeGeometrySource,
     challengeStandingLine,
     laps = null,
+    c2Preference = c2PushPreferenceStore,
+    c2Auth = getC2AuthService(() => defaultAuthService.getAccessToken()),
+    c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
   }: Props = $props();
 
   /** Where the save has got to. */
@@ -85,6 +99,14 @@
   const auth = getAuth();
   const { intervalsIcuActivityService, authService } = getServices();
   let save = $state<SaveState>({ phase: 'idle' });
+  // Phase 5 push state. Remembered beside save so the saved-line can show
+  // both outcomes together: intervals.icu saved + Logbook pushed.
+  let c2Status = $state<
+    | { phase: 'off' }
+    | { phase: 'pushing' }
+    | { phase: 'pushed'; url: string; wasDuplicate: boolean }
+    | { phase: 'error'; message: string }
+  >({ phase: 'off' });
 
   function formatDuration(seconds: number): string {
     const h = Math.floor(seconds / 3600);
@@ -136,6 +158,27 @@
       wasAlreadySaved: uploaded.status === 'already-uploaded',
     };
     onSaved?.(uploaded.activityId);
+
+    // Phase 5 — chain the Logbook push onto a successful save when the
+    // athlete has opted in and the Concept2 account is linked (#999 D5(a)).
+    // Guest and demo rows are already ruled out by `canUpload` above.
+    if (c2Preference.isEnabled() && c2Auth.isLinked) {
+      await pushToC2();
+    }
+  }
+
+  async function pushToC2(): Promise<void> {
+    c2Status = { phase: 'pushing' };
+    const result = await c2Push.push(session, c2Auth.getAccessToken());
+    if (result.status === 'ok') {
+      c2Status = { phase: 'pushed', url: result.resultUrl, wasDuplicate: false };
+    } else if (result.status === 'duplicate') {
+      c2Status = { phase: 'pushed', url: result.resultUrl, wasDuplicate: true };
+    } else if (result.status === 'not-linked') {
+      c2Status = { phase: 'off' };
+    } else {
+      c2Status = { phase: 'error', message: result.message };
+    }
   }
 
   async function handleDownload() {
@@ -224,6 +267,23 @@
       <p class="session-summary-saved">
         {save.wasAlreadySaved ? 'This row was already saved to intervals.icu.' : 'Saved to intervals.icu.'}
         <a href={save.activityUrl} target="_blank" rel="noreferrer">View on intervals.icu</a>
+      </p>
+    {/if}
+
+    {#if c2Status.phase === 'pushing'}
+      <p class="session-summary-saved" data-testid="session-summary-c2-pushing">
+        Pushing to Concept2 Logbook…
+      </p>
+    {:else if c2Status.phase === 'pushed'}
+      <p class="session-summary-saved" data-testid="session-summary-c2-pushed">
+        {c2Status.wasDuplicate
+          ? 'This row was already in your Concept2 Logbook.'
+          : 'Pushed to your Concept2 Logbook.'}
+        <a href={c2Status.url} target="_blank" rel="noreferrer">View on Concept2</a>
+      </p>
+    {:else if c2Status.phase === 'error'}
+      <p class="session-summary-error" role="alert" data-testid="session-summary-c2-error">
+        Concept2 Logbook push failed: {c2Status.message}
       </p>
     {/if}
 
