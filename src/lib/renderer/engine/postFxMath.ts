@@ -204,9 +204,39 @@ export const EXPOSURE_ADAPT_TAU_S = 0.6;
 export const EXPOSURE_METER_TOP = 0.4;
 
 /**
+ * #1040 FR3 — scene-wide pre-tonemap exposure multiply. Applied to the HDR
+ * scene in `composite.wgsl` (the `sceneExposure` uniform) just before the
+ * colour grade and ACES, so authored-linear albedos (~0.05–0.15) land in
+ * the tonemap's useful range instead of its crushed toe. ACES rolls off
+ * the highlights, so already-bright surfaces (clapboard ≈ 0.8) lift without
+ * blowing out rather than being clamped.
+ *
+ * This retires the per-vertex `VEGETATION_ALBEDO_GAIN` (3.5×) band-aid from
+ * #622: a trunk's authored linear brown (~0.10) now reaches the same
+ * pre-ACES value through this scene exposure instead of a CPU multiply, and
+ * the win extends to every tier's materials rather than tier-E vegetation
+ * alone. Leaves keep their look because `CROWN_LUMINANCE` is divided by the
+ * same factor (see vegetationPalette.ts), and the auto-exposure key below
+ * tracks it so the daylight scene stays neutrally exposed.
+ *
+ * The magnitude matches the retired gain so vegetation is unchanged; it is
+ * the one value in this change that wants a GPU eyeball (buildings / water
+ * get the lift too). Mirrors `sceneExposure`'s default in postFx.ts.
+ */
+export const SCENE_EXPOSURE = 3.5;
+
+/**
  * FR2 — the metered luminance that leaves the authored exposure alone: what
  * the authored daylight scene meters at. Mirrors `EXPOSURE_KEY` in
  * `composite.wgsl`. Middle grey (0.18) left high 29% darker than medium.
+ *
+ * #1040 FR3 — left unchanged. The meter reads the *raw* HDR scene before
+ * the composite's scene-exposure multiply, and retiring the per-vertex
+ * vegetation gain barely moves the water/bank/building-dominated metered
+ * band, so auto-exposure keeps targeting the same relative point. The
+ * ×{@link SCENE_EXPOSURE} lift is a deliberate uniform brightening applied
+ * after auto-exposure — the ±0.7 EV clamp is far too tight (1.8 EV) to
+ * claw a 3.5× lift back, so re-keying here could not neutralise it anyway.
  */
 export const EXPOSURE_KEY = 0.3;
 

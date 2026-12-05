@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createGlbDecoderPool } from '../glbDecoderPool';
-import { VEGETATION_ALBEDO_GAIN } from '../../renderer/engine/sceneryMeshBuffers';
 
 const readAsset = (file: string): Uint8Array =>
   new Uint8Array(readFileSync(path.join(process.cwd(), 'public/assets/scenery', file)));
@@ -43,20 +42,19 @@ describe('createGlbDecoderPool (inline fallback)', () => {
     expect(decoded.baseColor).toHaveLength(4);
   });
 
-  it('applies the vegetation gain in-worker when requested', async () => {
+  it('#1040 FR3: the vegetation flag no longer multiplies a non-leaf asset in-worker', async () => {
     const pool = createGlbDecoderPool({ fetchImpl: fetchFromDisk });
-    // Pick any tier-a asset — the gain path is independent of the tier,
-    // scaleMeshColors just multiplies RGB. Compare un-gained vs gained.
+    // The flag now runs `vegetationLook`: leaf vertices take their species
+    // crown, everything else keeps its authored albedo (the retired
+    // VEGETATION_ALBEDO_GAIN used to lift it ×3.5 here). A buoy carries no
+    // leaf vertices, so the flag is a no-op on its colours — the scene-wide
+    // SCENE_EXPOSURE in the composite does the lifting instead.
     const url = '/assets/scenery/tier-a/a01-buoy-lane-sphere.glb';
     const plain = await pool.decode('x', url, false);
-    const gained = await pool.decode('y', url, true);
-    expect(gained.colors.length).toBe(plain.colors.length);
-    // Spot-check: RGB channels are scaled by the gain, alpha is preserved.
-    for (let i = 0; i + 3 < plain.colors.length; i += 4) {
-      expect(gained.colors[i]).toBeCloseTo(plain.colors[i] * VEGETATION_ALBEDO_GAIN, 5);
-      expect(gained.colors[i + 1]).toBeCloseTo(plain.colors[i + 1] * VEGETATION_ALBEDO_GAIN, 5);
-      expect(gained.colors[i + 2]).toBeCloseTo(plain.colors[i + 2] * VEGETATION_ALBEDO_GAIN, 5);
-      expect(gained.colors[i + 3]).toBe(plain.colors[i + 3]);
+    const flagged = await pool.decode('y', url, true);
+    expect(flagged.colors.length).toBe(plain.colors.length);
+    for (let i = 0; i < plain.colors.length; i += 1) {
+      expect(flagged.colors[i]).toBe(plain.colors[i]);
     }
   });
 
