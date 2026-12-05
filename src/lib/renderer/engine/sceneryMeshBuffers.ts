@@ -36,6 +36,14 @@ export interface MergedSceneryMesh {
   /** #846 FR5, D4-a — the model's albedo (and normal) image, from its first textured primitive. */
   albedo?: GlbTextureRef;
   normalMap?: GlbTextureRef;
+  /**
+   * #1040 FR1 — one scalar per vertex of baked ambient occlusion in [0, 1]
+   * (1.0 = fully open). Primitives that do not carry `ao` default to 1.0,
+   * so a merged mesh built from an unbaked kit rung renders identically
+   * to the pre-#1040 behaviour. The scenery mesh pass binds this to vertex
+   * slot 4; the shader applies `color *= mix(1.0, ao, aoStrength)`.
+   */
+  ao: Float32Array;
 }
 
 /**
@@ -117,6 +125,10 @@ export const mergeSceneryPrimitives = (
   const normals = new Float32Array(nrmTotal);
   const colors = new Float32Array(vertexCount * 4);
   const uvs = new Float32Array(vertexCount * 3);
+  // #1040 FR1 — default each vertex to AO = 1.0 (no occlusion); primitives
+  // that carry a baked `_AO` attribute overwrite their slice below.
+  const ao = new Float32Array(vertexCount);
+  ao.fill(1);
   const textured = primitives.find((p) => p.baseColorTexture && p.uvs);
   // 16-bit indices overflow once the merged model passes 65 536 vertices, so
   // widen if any primitive already needs 32-bit or the merged count demands it.
@@ -151,13 +163,18 @@ export const mergeSceneryPrimitives = (
       colors[cOff + 3] = a;
       cOff += 4;
     }
+    // #1040 FR1 — overwrite this primitive's AO slice when the GLB carries
+    // a baked `_AO` attribute; otherwise the pre-filled 1.0 default holds.
+    if (p.ao && p.ao.length === primVerts) {
+      ao.set(p.ao, vertBase);
+    }
     pOff += p.positions.length;
     nOff += p.normals.length;
     iOff += p.indices.length;
     vertBase += primVerts;
   }
 
-  const merged: MergedSceneryMesh = { positions, normals, indices, colors, uvs };
+  const merged: MergedSceneryMesh = { positions, normals, indices, colors, uvs, ao };
   if (textured) {
     merged.albedo = textured.baseColorTexture;
     if (textured.normalTexture) merged.normalMap = textured.normalTexture;

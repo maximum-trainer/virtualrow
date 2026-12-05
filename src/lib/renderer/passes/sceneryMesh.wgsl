@@ -18,11 +18,14 @@ struct Frame {
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;
-// #847 FR4 + #846 FR9 / #890 FR3 — x: the season (0 spring, 1 summer,
-// 2 autumn, 3 winter). y: window glow intensity for d-osm kit buildings
-// (0 at midday, up to ~1.3 at dusk); fragments whose authored colour is
-// the kit's sentinel blue emit against the ambient light so dusk windows
-// read like windows, not flat tiles.
+// #847 FR4 + #846 FR9 / #890 FR3 / #1040 FR1 — x: the season (0 spring,
+// 1 summer, 2 autumn, 3 winter). y: window glow intensity for d-osm kit
+// buildings (0 at midday, up to ~1.3 at dusk); fragments whose authored
+// colour is the kit's sentinel blue emit against the ambient light so
+// dusk windows read like windows, not flat tiles. z: AO strength, the
+// mix factor applied as `shade *= mix(1.0, ao, aoStrength)`. Vertices
+// whose source GLB does not carry a baked `_AO` read 1.0 from the
+// shared default buffer, so z has no effect on unbaked kit rungs.
 @group(0) @binding(2) var<uniform> vegetation: vec4<f32>;
 // One record per instance (96 B, `SCENERY_INSTANCE_BYTES`). `tint.rgb` is
 // the colour, `tint.a` how far the authored colour moves to it; `fx.x` is
@@ -49,6 +52,9 @@ struct VsIn {
   @location(1) normal: vec3<f32>,
   @location(2) color: vec4<f32>,
   @location(3) uv: vec3<f32>,
+  // #1040 FR1 — baked ambient occlusion in [0, 1]. The default vertex
+  // buffer is filled with 1.0 so an unbaked kit rung renders unchanged.
+  @location(4) ao: f32,
 };
 
 struct VsOut {
@@ -63,6 +69,8 @@ struct VsOut {
   @location(7) uv: vec3<f32>,
   // #847 FR3 — the tree's seed from where it stands (−1..1).
   @location(8) @interpolate(flat) treeSeed: f32,
+  // #1040 FR1 — the vertex's baked AO, interpolated across the primitive.
+  @location(9) ao: f32,
 };
 
 @vertex
@@ -83,6 +91,7 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   out.viewZ = -(frame.view * world).z;
   out.uv = in.uv;
   out.treeSeed = treeSeed(model[3].x, model[3].z);
+  out.ao = in.ao;
   return out;
 }
 
@@ -139,7 +148,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // medium and up (`sceneryShadow`, prepended by `sceneryMesh.ts`; it is
   // 1 everywhere on basic/low, which draw exactly as before).
   let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);
-  let shade = ambient + halfLambert * halfLambert * 0.75 * sunLit;
+  // #1040 FR1 — fold the baked AO in before the shading is used. An
+  // unbaked kit rung reads 1.0 from the shared default buffer and
+  // `mix(1, 1, k) == 1`, so nothing changes until the kit is re-baked.
+  let aoMul = mix(1.0, clamp(in.ao, 0.0, 1.0), clamp(vegetation.z, 0.0, 1.0));
+  let shade = (ambient + halfLambert * halfLambert * 0.75 * sunLit) * aoMul;
   let inst = instances[in.instance];
   var lit = albedo * shade;
   // #890 FR3 / #846 FR9 — a d-osm kit building's windows carry the sentinel

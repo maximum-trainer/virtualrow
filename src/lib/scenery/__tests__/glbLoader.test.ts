@@ -278,6 +278,88 @@ describe('loadGlb', () => {
     expect(blade.nodeWorldMatrix![14]).toBeCloseTo(1.5, 6);
   });
 
+  it('#1040 FR1: reads a baked `_AO` scalar attribute as a Float32Array in [0, 1]', async () => {
+    // Minimum uncompressed GLB with one triangle + the custom `_AO`
+    // attribute as UNSIGNED_BYTE, normalized=true. Mirrors what
+    // `scripts/build_scenery.py --bake-ao` emits.
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const indices = new Uint16Array([0, 1, 2, 0]); // 4 ushorts → 8 bytes (4-byte aligned)
+    // AO: 0 (occluded), 127 (half), 255 (open) → dequantized to 0, ~0.498, 1.
+    const aoBytes = new Uint8Array([0, 127, 255, 0]); // pad to 4-byte alignment
+    const bin = new Uint8Array(
+      positions.byteLength + normals.byteLength + indices.byteLength + aoBytes.byteLength,
+    );
+    let off = 0;
+    bin.set(new Uint8Array(positions.buffer), off); off += positions.byteLength;
+    bin.set(new Uint8Array(normals.buffer), off); off += normals.byteLength;
+    bin.set(new Uint8Array(indices.buffer), off); off += indices.byteLength;
+    bin.set(aoBytes, off);
+    const json = {
+      asset: { version: '2.0' },
+      buffers: [{ byteLength: bin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: positions.byteLength },
+        { buffer: 0, byteOffset: positions.byteLength, byteLength: normals.byteLength },
+        { buffer: 0, byteOffset: positions.byteLength + normals.byteLength, byteLength: indices.byteLength },
+        { buffer: 0, byteOffset: positions.byteLength + normals.byteLength + indices.byteLength, byteLength: 3 },
+      ],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+        { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' },
+        { bufferView: 2, componentType: 5123, count: 3, type: 'SCALAR' },
+        { bufferView: 3, componentType: 5121, count: 3, type: 'SCALAR', normalized: true },
+      ],
+      meshes: [
+        { primitives: [{ attributes: { POSITION: 0, NORMAL: 1, _AO: 3 }, indices: 2 }] },
+      ],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    };
+    const patched = encodeGlb(json, bin);
+    const model = await loadGlb(patched);
+    const prim = model.primitives[0];
+    expect(prim.ao).toBeInstanceOf(Float32Array);
+    expect(prim.ao!.length).toBe(3);
+    expect(prim.ao![0]).toBeCloseTo(0, 6);
+    expect(prim.ao![1]).toBeCloseTo(127 / 255, 4);
+    expect(prim.ao![2]).toBeCloseTo(1, 6);
+  });
+
+  it('#1040 FR1: a GLB without `_AO` returns no `ao` field, so the merge step applies the 1.0 default', async () => {
+    // A tiny hand-built GLB with POSITION + NORMAL only; mirrors a kit
+    // rung that has not yet been re-baked with `--bake-ao`.
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const indices = new Uint16Array([0, 1, 2, 0]);
+    const bin = new Uint8Array(positions.byteLength + normals.byteLength + indices.byteLength);
+    bin.set(new Uint8Array(positions.buffer), 0);
+    bin.set(new Uint8Array(normals.buffer), positions.byteLength);
+    bin.set(new Uint8Array(indices.buffer), positions.byteLength + normals.byteLength);
+    const json = {
+      asset: { version: '2.0' },
+      buffers: [{ byteLength: bin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: positions.byteLength },
+        { buffer: 0, byteOffset: positions.byteLength, byteLength: normals.byteLength },
+        { buffer: 0, byteOffset: positions.byteLength + normals.byteLength, byteLength: indices.byteLength },
+      ],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+        { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' },
+        { bufferView: 2, componentType: 5123, count: 3, type: 'SCALAR' },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2 }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    };
+    const patched = encodeGlb(json, bin);
+    const model = await loadGlb(patched);
+    expect(model.primitives[0].ao).toBeUndefined();
+  });
+
   it('decodes a GLB with no `scene` field by walking every node from identity', async () => {
     const bytes = read('tier-a/a01-buoy-lane-sphere.glb');
     const { json, bin } = parseGlbContainer(bytes);

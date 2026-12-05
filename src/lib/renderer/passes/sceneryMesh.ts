@@ -80,6 +80,12 @@ export interface SceneryMeshInput {
    * Omit for a flat-colour mesh.
    */
   uvs?: Float32Array;
+  /**
+   * #1040 FR1 — baked ambient occlusion, one scalar in [0, 1] per vertex.
+   * Omit for a mesh whose source GLB is not yet AO-baked; the pass fills
+   * every vertex with 1.0 (no occlusion) so lighting is unchanged.
+   */
+  ao?: Float32Array;
   /** #846 FR5 — the mesh samples an albedo texture: it keeps LOD0 (and the texture) at range. */
   textured?: boolean;
   /** Upper bound on the per-mesh instance count, so the buffer is allocated once. */
@@ -133,6 +139,8 @@ export interface SceneryMeshInput {
     colors?: Float32Array;
     /** #847 FR3 — the LOD1's leaf codes, as `uvs`. */
     uvs?: Float32Array;
+    /** #1040 FR1 — per-vertex AO; optional. */
+    ao?: Float32Array;
   };
   /**
    * #973 FR1/FR5 — the model's HQ near-rung, drawn for cells inside
@@ -146,6 +154,8 @@ export interface SceneryMeshInput {
     indices: Uint16Array | Uint32Array;
     colors?: Float32Array;
     uvs?: Float32Array;
+    /** #1040 FR1 — per-vertex AO; optional. */
+    ao?: Float32Array;
   };
 }
 
@@ -155,6 +165,15 @@ export const SCENERY_LOD1_METRES = 120;
 /** #973 FR1 — horizontal metres from the eye inside which a cell draws HQ. */
 export const SCENERY_LOD0_HQ_METRES = 40;
 
+/**
+ * #1040 FR1 — default AO strength, multiplied into the shading term as
+ * `shade *= mix(1.0, ao, AO_STRENGTH)`. 0 disables the effect (the
+ * pre-#1040 look); 1 applies the baked AO at full strength. The 0.75
+ * default lands dark cavities noticeably darker without crushing
+ * mid-tones once the kit rungs are re-baked with `--bake-ao`.
+ */
+export const AO_STRENGTH_DEFAULT = 0.75;
+
 /** One level of detail's vertex and index buffers. */
 interface MeshGeometry {
   positionBuffer: GPUBuffer;
@@ -162,6 +181,8 @@ interface MeshGeometry {
   colorBuffer: GPUBuffer;
   /** #846 FR5 — per-vertex (u, v, textured); null draws from the shared zero buffer. */
   uvBuffer: GPUBuffer | null;
+  /** #1040 FR1 — per-vertex scalar AO; null draws from the shared 1.0-fill default. */
+  aoBuffer: GPUBuffer | null;
   vertexCount: number;
   colorByteLength: number;
   indexBuffer: GPUBuffer;
@@ -203,6 +224,8 @@ interface RegisteredMesh {
   normalBuffer: GPUBuffer;
   colorBuffer: GPUBuffer;
   uvBuffer: GPUBuffer | null;
+  /** #1040 FR1 — the LOD0's AO buffer, or null when the mesh inherits the shared default. */
+  aoBuffer: GPUBuffer | null;
   vertexCount: number;
   /** #846 FR5 — the albedo texture bound, or null for the shared white one. */
   albedo: GPUTexture | null;
@@ -413,9 +436,13 @@ export const createSceneryMeshPass = async ({
   season = 1,
 }: CreateSceneryMeshPassOptions): Promise<SceneryMeshPass> => {
   const lightingUniforms = liveLighting ?? defaultLightingUniformBuffer(device);
-  // #847 FR4 + #846 FR9 / #890 FR3 — (season, windowGlow, 0, 0).
-  // `windowGlow` drives the dusk window emission on d-osm kit buildings.
-  const vegetationUniform = new Float32Array([season, 0, 0, 0]);
+  // #847 FR4 + #846 FR9 / #890 FR3 + #1040 FR1 —
+  // (season, windowGlow, aoStrength, 0). `windowGlow` drives the dusk
+  // window emission on d-osm kit buildings. `aoStrength` is the mix factor
+  // used by the shader as `shade *= mix(1.0, ao, aoStrength)`; a vertex
+  // whose source GLB lacks a baked `_AO` reads 1.0 from the shared default
+  // buffer, so this is a no-op until the kit rungs are re-baked.
+  const vegetationUniform = new Float32Array([season, 0, AO_STRENGTH_DEFAULT, 0]);
   const vegetationBuffer = device.createBuffer({
     label: 'sceneryMesh-vegetation',
     size: 16,
@@ -433,6 +460,8 @@ export const createSceneryMeshPass = async ({
     { arrayStride: 16, attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x4' }] },
     // #846 FR5 — (u, v, textured).
     { arrayStride: 12, attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x3' }] },
+    // #1040 FR1 — scalar AO, 1.0 for meshes that inherit the default buffer.
+    { arrayStride: 4, attributes: [{ shaderLocation: 4, offset: 0, format: 'float32' }] },
   ];
   const pipeline = await renderPipelineAsync(device, {
     multisample: sceneMultisample(device),
@@ -521,6 +550,24 @@ export const createSceneryMeshPass = async ({
     }
     return zeroUv.buffer;
   };
+  // #1040 FR1 — shared 1.0-filled AO buffer for meshes whose GLB does not
+  // carry a baked `_AO` attribute. The buffer must be re-uploaded whenever
+  // it grows, because `createBuffer` initial contents are zero; without the
+  // write a slot-4 read would clamp `shade` to black via `mix(1.0, 0, k)`.
+  let oneAo: { buffer: GPUBuffer; vertices: number } | null = null;
+  const oneAoFor = (vertices: number): GPUBuffer => {
+    if (!oneAo || oneAo.vertices < vertices) {
+      oneAo?.buffer.destroy();
+      const count = Math.max(4, vertices);
+      const size = count * 4;
+      const buffer = device.createBuffer({ label: 'sceneryMesh-ao-one', size, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      const data = new Float32Array(count);
+      data.fill(1);
+      device.queue.writeBuffer(buffer, 0, data as BufferSource);
+      oneAo = { buffer, vertices: count };
+    }
+    return oneAo.buffer;
+  };
   const meshBindGroups = (
     id: string,
     entries: GPUBindGroupEntry[],
@@ -574,6 +621,7 @@ export const createSceneryMeshPass = async ({
     baseColor: [number, number, number, number],
     suppliedColors: Float32Array | undefined,
     uvs?: Float32Array,
+    ao?: Float32Array,
   ): MeshGeometry => {
     const positionBuffer = device.createBuffer({
       label: `${label}-pos`,
@@ -634,17 +682,34 @@ export const createSceneryMeshPass = async ({
     } else {
       zeroUvFor(vertexCount);
     }
+    // #1040 FR1 — meshes whose source GLB carries a baked `_AO` upload
+    // their own buffer; the rest share the 1.0-filled default (no change
+    // in shading).
+    let aoBuffer: GPUBuffer | null = null;
+    if (ao && ao.length === vertexCount) {
+      aoBuffer = device.createBuffer({ label: `${label}-ao`, size: Math.max(16, ao.byteLength), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(aoBuffer, 0, ao as BufferSource);
+    } else {
+      oneAoFor(vertexCount);
+    }
     return {
       positionBuffer,
       normalBuffer,
       colorBuffer,
       uvBuffer,
+      aoBuffer,
       vertexCount,
       colorByteLength: colors.byteLength,
       indexBuffer,
       indexFormat: indices instanceof Uint32Array ? 'uint32' : 'uint16',
       indexCount: indices.length,
-      bytes: positions.byteLength + normals.byteLength + colors.byteLength + indexData.byteLength + (uvBuffer ? uvs!.byteLength : 0),
+      bytes:
+        positions.byteLength +
+        normals.byteLength +
+        colors.byteLength +
+        indexData.byteLength +
+        (uvBuffer ? uvs!.byteLength : 0) +
+        (aoBuffer ? ao!.byteLength : 0),
     };
   };
 
@@ -658,6 +723,7 @@ export const createSceneryMeshPass = async ({
       input.baseColor,
       input.colors,
       input.uvs,
+      input.ao,
     );
     const { positionBuffer, normalBuffer, colorBuffer, indexBuffer } = lod0;
     // #846 FR5 — a textured model keeps its LOD0 (and texture) at range.
@@ -670,6 +736,7 @@ export const createSceneryMeshPass = async ({
           input.baseColor,
           input.lod1.colors,
           input.lod1.uvs,
+          input.lod1.ao,
         )
       : null;
     // #973 FR5 — the HQ near-rung is built only when rideScene provided one
@@ -683,6 +750,7 @@ export const createSceneryMeshPass = async ({
           input.baseColor,
           input.lod0_hq.colors,
           input.lod0_hq.uvs,
+          input.lod0_hq.ao,
         )
       : null;
     const group = input.instanceGroup ? groups.get(input.instanceGroup.name) ?? null : null;
@@ -718,6 +786,7 @@ export const createSceneryMeshPass = async ({
       normalBuffer,
       colorBuffer,
       uvBuffer: lod0.uvBuffer,
+      aoBuffer: lod0.aoBuffer,
       vertexCount: lod0.vertexCount,
       albedo: null,
       meshEntries,
@@ -911,6 +980,7 @@ export const createSceneryMeshPass = async ({
     mesh.normalBuffer.destroy();
     mesh.colorBuffer.destroy();
     mesh.uvBuffer?.destroy();
+    mesh.aoBuffer?.destroy();
     mesh.indexBuffer.destroy();
     if (!mesh.group) mesh.instanceBuffer.destroy();
     mesh.revealBuffer.destroy();
@@ -1103,6 +1173,9 @@ export const createSceneryMeshPass = async ({
         pass.setVertexBuffer(1, mesh.normalBuffer);
         pass.setVertexBuffer(2, mesh.colorBuffer);
         pass.setVertexBuffer(3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
+        // #1040 FR1 — scalar AO; meshes without a baked `_AO` share the
+        // 1.0-filled default so lighting is unchanged for unbaked rungs.
+        pass.setVertexBuffer(4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
         pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
       };
       for (const mesh of registry.values()) {
@@ -1168,6 +1241,8 @@ export const createSceneryMeshPass = async ({
       vegetationBuffer.destroy();
       zeroUv?.buffer.destroy();
       zeroUv = null;
+      oneAo?.buffer.destroy();
+      oneAo = null;
       if (!liveLighting) lightingUniforms.destroy();
     },
   };

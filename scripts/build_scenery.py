@@ -58,6 +58,27 @@ if DETAIL not in _DETAIL_LOD0:
     )
     sys.exit(2)
 
+# #1040 FR1 — opt-in per-vertex ambient-occlusion bake. Writes the custom
+# glTF attribute `_AO` (SCALAR, UNSIGNED_BYTE, normalized) alongside the
+# existing POSITION / NORMAL / TEXCOORD_0 accessors; the engine applies
+# it as `shade *= mix(1.0, ao, aoStrength)` (loader in glbLoader.ts,
+# mix in sceneryMesh.wgsl). Kept off by default so the pre-#1040 build
+# is byte-identical: CI runs `--bake-ao` once a kit refresh lands.
+#
+# Samples per vertex balance noise vs time; 16 is the floor that keeps
+# trunk / eave / arch creases from reading as speckle. The ray origin
+# offsets the vertex slightly along its normal to dodge self-hits.
+if "--bake-ao" in _argv:
+    BAKE_AO = True
+    _argv.remove("--bake-ao")
+else:
+    BAKE_AO = False
+AO_SAMPLES = int(os.environ.get("SCENERY_AO_SAMPLES", "16"))
+# #1040 FR1 — kit-schema version written into each GLB's `asset.extras`
+# so the loader can tell baked rungs from pre-#1040 ones at a glance.
+# Bump when the baked attribute set changes.
+KIT_SCHEMA_VERSION = 2 if BAKE_AO else 1
+
 # #973 D3-a — the tier-E / tier-D-ready OCCT 7.8+ pair for HQ stays fixed.
 # For LOD0 the pair comes from the --detail preset; `medium` reproduces
 # the pre-#1015 output.
@@ -232,6 +253,25 @@ def export_all(parts, name, tier):
     a.export(str(step))
     print(f"  GLB:  {glb}")
     print(f"  STEP: {step}")
+    _maybe_bake_ao(glb)
+
+
+# #1040 FR1 — called right after each GLB is written. A no-op unless
+# `--bake-ao` was passed on the command line; the baker is a separate
+# module (`scripts/bake_ao.py`) so a GLB can also be re-baked without
+# re-running the CAD build.
+def _maybe_bake_ao(glb_path):
+    if not BAKE_AO:
+        return
+    try:
+        from bake_ao import bake  # type: ignore
+    except ImportError:
+        # The baker lives beside this script; add scripts/ to sys.path
+        # when build_scenery.py was launched from the repo root.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from bake_ao import bake  # type: ignore
+    bake(str(glb_path), samples=AO_SAMPLES)
+    print(f"  AO:   {glb_path} (kit-schema v{KIT_SCHEMA_VERSION}, {AO_SAMPLES} samples)")
 
 
 # ----- #916 FR1: tier-e trees get UVs on their trunks + a bark texture -----
@@ -552,6 +592,7 @@ def export_textured_tree(parts, name, tier, bark_family):
         f.write(bytes(blob))
     print(f"  GLB:  {glb}  (textured, bark={bark_family}, prims={len(primitives)})")
     print(f"  STEP: {step}")
+    _maybe_bake_ao(glb)
 
 
 def _tree_canopy_flush(name, tier, parts):

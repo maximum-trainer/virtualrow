@@ -79,6 +79,15 @@ export interface GlbPrimitive {
    * this pivot's translation to swing the whole group as a unit.
    */
   pivotWorldMatrix?: Float32Array;
+  /**
+   * #1040 FR1 — per-vertex ambient occlusion in [0, 1], one scalar a vertex,
+   * matching `positions` vertex count. Baked offline by
+   * `scripts/build_scenery.py --bake-ao` and stored as the custom glTF
+   * attribute `_AO` (SCALAR, UNSIGNED_BYTE, normalized). Absent when the
+   * kit rung was built before #1040 FR1 landed; the merge step then fills
+   * a default of 1.0 (no occlusion) so the mesh renders exactly as before.
+   */
+  ao?: Float32Array;
 }
 
 export interface GlbModel {
@@ -555,6 +564,20 @@ export const loadGlb = async (
       if (uvIdx !== undefined) {
         const uvAcc = json.accessors[uvIdx];
         primitive.uvs = readFloatVecs(await getBv(uvAcc.bufferView!), uvAcc, json.bufferViews[uvAcc.bufferView!], 2);
+      }
+      // #1040 FR1 — baked per-vertex ambient occlusion in the `_AO` custom
+      // attribute. Scalar unsigned byte, normalized to [0, 1]: 1.0 means
+      // fully open, 0.0 fully occluded. Older rungs omit it; the shader
+      // path defaults to 1.0 so this is purely additive.
+      const aoIdx = prim.attributes._AO;
+      if (aoIdx !== undefined) {
+        const aoAcc = json.accessors[aoIdx];
+        primitive.ao = readFloatVecs(
+          await getBv(aoAcc.bufferView!),
+          aoAcc,
+          json.bufferViews[aoAcc.bufferView!],
+          1,
+        );
       }
       const material = materialIndex !== undefined ? json.materials?.[materialIndex] : undefined;
       const base = await textureRef(material?.pbrMetallicRoughness?.baseColorTexture);
