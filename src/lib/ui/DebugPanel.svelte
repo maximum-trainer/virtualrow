@@ -23,6 +23,8 @@
   import GraphicsQualityPicker from './GraphicsQualityPicker.svelte';
   import PM5Simulator from './PM5Simulator.svelte';
   import HeartRateSimulator from './HeartRateSimulator.svelte';
+  import FTMSSimulator from './FTMSSimulator.svelte';
+  import MultiplayerSimulator from './MultiplayerSimulator.svelte';
   import './DebugPanel.css';
 
   interface Props {
@@ -168,6 +170,16 @@
     <div class="debug-section debug-simulator-section">
       <h5>Heart Rate Simulator</h5>
       <HeartRateSimulator />
+    </div>
+
+    <div class="debug-section debug-simulator-section">
+      <h5>FTMS Simulator</h5>
+      <FTMSSimulator />
+    </div>
+
+    <div class="debug-section debug-simulator-section">
+      <h5>Multiplayer Simulator</h5>
+      <MultiplayerSimulator />
     </div>
 
     <div class="debug-section">
