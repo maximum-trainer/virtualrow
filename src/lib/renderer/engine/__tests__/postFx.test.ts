@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { createPostFx, postFxBytes, DEFAULT_POSTFX_CAPS, BLOOM_MIP_LEVELS } from '../postFx';
+import { SCENE_EXPOSURE } from '../postFxMath';
 import { installGPUStub, makeMockAdapter, makeMockGPU, makeMockDevice } from '../../__tests__/_mockWebGPU';
 
 beforeEach(() => {
@@ -177,6 +178,67 @@ describe('exposure bias (#730 VP-12)', () => {
     expect(composite()?.[6]).toBeCloseTo(0.25, 6);
     // The other composite fields survive the update.
     expect(composite()?.[2]).toBe(32);
+    handle.dispose();
+  });
+});
+
+describe('scene exposure (#1040 FR3)', () => {
+  const writesFrom = (device: ReturnType<typeof makeMockDevice>): Float32Array[] => {
+    const writes: Float32Array[] = [];
+    (device.queue as unknown as { writeBuffer: (b: unknown, o: number, d: Float32Array) => void }).writeBuffer = (
+      _b,
+      _o,
+      d,
+    ) => {
+      writes.push(new Float32Array(d));
+    };
+    return writes;
+  };
+  const composite = (writes: Float32Array[]) => writes.filter((w) => w.length === 8).at(-1);
+
+  it('defaults composite uniform slot 7 to SCENE_EXPOSURE', async () => {
+    const device = makeMockDevice();
+    const writes = writesFrom(device);
+    const handle = await createPostFx({
+      device,
+      sceneFormat: 'rgba16float',
+      outputFormat: 'bgra8unorm',
+      caps: DEFAULT_POSTFX_CAPS,
+    });
+    expect(composite(writes)?.[7]).toBeCloseTo(SCENE_EXPOSURE, 6);
+    handle.dispose();
+  });
+
+  it('setSceneExposure writes slot 7 and leaves the other fields intact', async () => {
+    const device = makeMockDevice();
+    const writes = writesFrom(device);
+    const handle = await createPostFx({
+      device,
+      sceneFormat: 'rgba16float',
+      outputFormat: 'bgra8unorm',
+      caps: DEFAULT_POSTFX_CAPS,
+    });
+    handle.setSceneExposure(2);
+    expect(composite(writes)?.[7]).toBeCloseTo(2, 6);
+    expect(composite(writes)?.[2]).toBe(32); // LUT size survives
+    handle.dispose();
+  });
+
+  it('clamps a non-positive or non-finite exposure to the 1.0 no-op', async () => {
+    const device = makeMockDevice();
+    const writes = writesFrom(device);
+    const handle = await createPostFx({
+      device,
+      sceneFormat: 'rgba16float',
+      outputFormat: 'bgra8unorm',
+      caps: DEFAULT_POSTFX_CAPS,
+    });
+    handle.setSceneExposure(0);
+    expect(composite(writes)?.[7]).toBe(1);
+    handle.setSceneExposure(Number.NaN);
+    expect(composite(writes)?.[7]).toBe(1);
+    handle.setSceneExposure(-4);
+    expect(composite(writes)?.[7]).toBe(1);
     handle.dispose();
   });
 });

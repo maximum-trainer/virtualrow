@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  mergeSceneryPrimitives,
-  scaleMeshColors,
-  VEGETATION_ALBEDO_GAIN,
-} from '../sceneryMeshBuffers';
+import { mergeSceneryPrimitives } from '../sceneryMeshBuffers';
 import type { GlbPrimitive } from '../../../scenery/glbLoader';
 
 const prim = (over: Partial<GlbPrimitive>): GlbPrimitive => {
@@ -115,31 +111,6 @@ describe('mergeSceneryPrimitives', () => {
     expect(Array.from(merged.ao)).toEqual([1, 1, 1]);
   });
 
-  it('scaleMeshColors lifts RGB by the gain and leaves alpha untouched', () => {
-    // A GLB oak leaf (physically-dark linear green) and its trunk.
-    const colors = new Float32Array([
-      0.048, 0.147, 0.032, 1, // leaf
-      0.102, 0.068, 0.042, 1, // trunk
-    ]);
-    const lifted = scaleMeshColors(colors, VEGETATION_ALBEDO_GAIN);
-    // RGB scaled by the gain …
-    expect(lifted[0]).toBeCloseTo(0.048 * VEGETATION_ALBEDO_GAIN, 6);
-    expect(lifted[1]).toBeCloseTo(0.147 * VEGETATION_ALBEDO_GAIN, 6);
-    expect(lifted[2]).toBeCloseTo(0.032 * VEGETATION_ALBEDO_GAIN, 6);
-    expect(lifted[4]).toBeCloseTo(0.102 * VEGETATION_ALBEDO_GAIN, 6);
-    // … alpha preserved exactly.
-    expect(lifted[3]).toBe(1);
-    expect(lifted[7]).toBe(1);
-    // Leaf stays greenest channel; trunk stays reddest — hue is preserved.
-    expect(lifted[1]).toBeGreaterThan(lifted[0]);
-    expect(lifted[1]).toBeGreaterThan(lifted[2]);
-    expect(lifted[4]).toBeGreaterThan(lifted[5]);
-    // The gain actually brightens (so trees aren't crushed to near-black).
-    expect(VEGETATION_ALBEDO_GAIN).toBeGreaterThan(1);
-    // Original buffer is untouched (pure).
-    expect(colors[0]).toBeCloseTo(0.048, 6);
-  });
-
   it('handles a single primitive', () => {
     const merged = mergeSceneryPrimitives([prim({
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
@@ -173,14 +144,16 @@ describe('mergeSceneryPrimitives textures (#846 FR5, D4-a)', () => {
   });
 });
 
-describe('vegetationLook (#847 FR3, FR5)', () => {
-  it('brings leaf vertices to the species crown and flags them, and lifts the trunk by the old gain', async () => {
+describe('vegetationLook (#847 FR3, FR5 / #1040 FR3)', () => {
+  it('brings leaf vertices to the species crown and flags them, and leaves the trunk authored', async () => {
     const { vegetationLook } = await import('../sceneryMeshBuffers');
     const { crownColour, LEAF_CODE_DECIDUOUS, LEAF_CODE_EVERGREEN } = await import('../../../scenery/vegetationPalette');
     const colors = new Float32Array([0.102, 0.068, 0.042, 1, 0.048, 0.147, 0.032, 1]); // trunk, oak leaf
     const uvs = new Float32Array(6);
     const look = vegetationLook(colors, uvs, false);
-    expect(Array.from(look.colors.slice(0, 3))).toEqual([0.102, 0.068, 0.042].map((c) => Math.fround(c) * VEGETATION_ALBEDO_GAIN).map(Math.fround));
+    // #1040 FR3: the trunk keeps its authored linear albedo — the scene-wide
+    // SCENE_EXPOSURE lift in the composite replaces the per-vertex gain.
+    expect(Array.from(look.colors.slice(0, 4))).toEqual([0.102, 0.068, 0.042, 1].map(Math.fround));
     const crown = crownColour([colors[4], colors[5], colors[6]]);
     for (let c = 0; c < 3; c += 1) expect(look.colors[4 + c]).toBeCloseTo(crown[c], 5);
     expect(look.uvs[2]).toBe(0);

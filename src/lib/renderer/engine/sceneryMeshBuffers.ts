@@ -47,63 +47,34 @@ export interface MergedSceneryMesh {
 }
 
 /**
- * Brightness gain applied to the tier-E vegetation GLBs' albedos.
+ * #847 FR3, FR5 / #1040 FR3 — a kit tree's colours: each leaf vertex takes
+ * its species' crown colour at a display-referred brightness (see
+ * {@link crownColour}) and is flagged in the third UV lane (2 deciduous,
+ * 3 evergreen) so the shader jitters and seasons it. Trunks (and any other
+ * non-leaf vertex) keep their authored linear albedo unchanged.
  *
- * The kit's tree/ground-cover GLBs carry physically-correct LINEAR base
- * colours (leaf ≈ [0.05, 0.15, 0.03], trunk ≈ [0.10, 0.07, 0.04]). The scene
- * renders to an HDR target and the composite's ACES tone-map has a shallow
- * slope near zero, so those low linear values are crushed toward black — a
- * sunlit GLB oak leaf lands around g ≈ 0.21 and a shadowed one near g ≈ 0.06,
- * so the detailed kit trees read as dark muddy blobs next to the procedural
- * flora, whose palettes are authored ~6–10× brighter (crown ≈ [0.42, 0.60,
- * 0.30]) and tone-map to a clear green. Lifting the vegetation albedos into
- * the same effective range makes the two tree systems match: green leaves +
- * brown trunks instead of near-black.
- *
- * Scoped to tier-E (vegetation/ground-cover) only — buildings (tier-D) carry
- * a mix of already-bright surfaces (clapboard walls ≈ 0.78–0.91) that a
- * blanket gain would blow out.
- */
-export const VEGETATION_ALBEDO_GAIN = 3.5;
-
-/**
- * Scale a merged mesh's per-vertex RGB by `gain`, leaving alpha untouched.
- * Pure — returns a new buffer so callers can keep the raw colours for the
- * depth/shadow path. Values may exceed 1; the HDR target carries them and the
- * tone-map brings them back into range.
- */
-export const scaleMeshColors = (colors: Float32Array, gain: number): Float32Array => {
-  const out = new Float32Array(colors.length);
-  for (let i = 0; i + 3 < colors.length; i += 4) {
-    out[i] = colors[i] * gain;
-    out[i + 1] = colors[i + 1] * gain;
-    out[i + 2] = colors[i + 2] * gain;
-    out[i + 3] = colors[i + 3];
-  }
-  return out;
-};
-
-/**
- * #847 FR3, FR5 — a kit tree's colours: each leaf vertex takes its species'
- * crown colour at a display-referred brightness and is flagged in the third
- * UV lane (2 deciduous, 3 evergreen) so the shader jitters and seasons it;
- * the trunk keeps the old {@link VEGETATION_ALBEDO_GAIN}. Pure.
+ * #1040 FR3 retired the per-vertex `VEGETATION_ALBEDO_GAIN` (3.5×) that used
+ * to lift trunks here: the whole scene is now lifted into ACES's useful
+ * range by a single pre-tonemap `SCENE_EXPOSURE` multiply in the composite
+ * (postFxMath.ts), so a trunk's authored linear brown reaches the same
+ * pre-ACES value through the scene exposure rather than a CPU multiply, and
+ * the lift reaches every tier instead of tier-E vegetation alone. Leaves
+ * stay put because `CROWN_LUMINANCE` was divided by the same factor. Pure.
  */
 export const vegetationLook = (
   colors: Float32Array,
   uvs: Float32Array,
   evergreen: boolean,
 ): { colors: Float32Array; uvs: Float32Array } => {
-  const outColors = new Float32Array(colors.length);
+  const outColors = new Float32Array(colors);
   const outUvs = new Float32Array(uvs);
   const code = evergreen ? LEAF_CODE_EVERGREEN : LEAF_CODE_DECIDUOUS;
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
     const c: [number, number, number] = [colors[v * 4], colors[v * 4 + 1], colors[v * 4 + 2]];
-    const leaf = isLeafColour(c);
-    const out = leaf ? crownColour(c) : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
-    outColors.set(out, v * 4);
+    if (!isLeafColour(c)) continue; // trunk / non-leaf: authored albedo, lifted by the scene exposure
+    outColors.set(crownColour(c), v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3];
-    if (leaf) outUvs[v * 3 + 2] = code;
+    outUvs[v * 3 + 2] = code;
   }
   return { colors: outColors, uvs: outUvs };
 };

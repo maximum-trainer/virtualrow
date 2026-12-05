@@ -11,6 +11,9 @@ import {
   shadeCrown,
   treeSeed,
 } from '../vegetationPalette';
+// #1040 FR3 — the crown is now pre-exposure; the composite's scene-wide lift
+// is what the eye sees, so the on-screen spread proxy includes it.
+import { SCENE_EXPOSURE } from '../../renderer/engine/postFxMath';
 
 /** The kit's authored leaf colours (tier-e `mat_1`). */
 const OAK: [number, number, number] = [0.048, 0.147, 0.032];
@@ -55,7 +58,9 @@ describe('per-tree jitter (#847 FR3)', () => {
   it('breaks a row of 20 oaks out of one green: per-tree luma spread >= 0.05 (AC)', () => {
     const lumas = Array.from({ length: 20 }, (_, i) => {
       const c = jitterCrown(crownColour(OAK), treeSeed(12, -45 * i));
-      return lum(display(c));
+      // #1040 FR3 — lift by the scene-wide exposure the composite applies,
+      // so the spread is measured where the eye sees it, not pre-exposure.
+      return lum(display(c.map((v) => v * SCENE_EXPOSURE)));
     });
     const mean = lumas.reduce((a, b) => a + b, 0) / lumas.length;
     const sd = Math.sqrt(lumas.reduce((a, b) => a + (b - mean) ** 2, 0) / lumas.length);

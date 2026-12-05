@@ -26,7 +26,7 @@ import ssaoWgsl from '../passes/ssao.wgsl?raw';
 import dofWgsl from '../passes/dofBlur.wgsl?raw';
 import luminanceWgsl from '../passes/luminance.wgsl?raw';
 import ssaoBlurWgsl from '../passes/ssaoBlur.wgsl?raw';
-import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV } from './postFxMath';
+import { BILATERAL_DEPTH_SIGMA, CA_MAX_OFFSET_UV, SCENE_EXPOSURE } from './postFxMath';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
 import { buildNeutralLutPixels } from './postFxMath';
 import { renderPipelineAsync } from './pipelineAsync';
@@ -88,6 +88,13 @@ export interface PostFxHandle {
    * tone-mapping. 0 (the default) leaves the composite untouched.
    */
   setExposureBias(stops: number): void;
+  /**
+   * #1040 FR3 — scene-wide pre-tonemap exposure multiply. 1.0 is a no-op;
+   * {@link SCENE_EXPOSURE} is the authored default. Lifts authored-linear
+   * albedos into ACES's useful range in place of the retired per-vertex
+   * vegetation gain.
+   */
+  setSceneExposure(exposure: number): void;
   dispose(): void;
   /** For testing: counts of sub-passes recorded on the most recent frame. */
   readonly stats: { encoded: number; mipsEncoded: number };
@@ -182,12 +189,21 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   // centre 60% of the frame (the shader's `caScale`).
   compositeScratch[5] = caps.chromaticAberration ? CA_MAX_OFFSET_UV : 0;
   compositeScratch[6] = 0; // exposureBias (#730), see setExposureBias
-  compositeScratch[7] = 0;
+  // #1040 FR3 — scene-wide pre-tonemap exposure. Lifts authored-linear
+  // albedos into ACES's useful range; replaces the per-vertex vegetation
+  // gain (#622). See SCENE_EXPOSURE in postFxMath.ts.
+  compositeScratch[7] = SCENE_EXPOSURE;
   device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
   const setExposureBias = (stops: number): void => {
     const next = Number.isFinite(stops) ? stops : 0;
     if (compositeScratch[6] === next) return;
     compositeScratch[6] = next;
+    device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
+  };
+  const setSceneExposure = (exposure: number): void => {
+    const next = Number.isFinite(exposure) && exposure > 0 ? exposure : 1;
+    if (compositeScratch[7] === next) return;
+    compositeScratch[7] = next;
     device.queue.writeBuffer(compositeUniforms, 0, compositeScratch as BufferSource);
   };
 
@@ -667,6 +683,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     pass,
     setInputs,
     setExposureBias,
+    setSceneExposure,
     dispose: () => pass.dispose(),
     get stats() {
       return stats;
