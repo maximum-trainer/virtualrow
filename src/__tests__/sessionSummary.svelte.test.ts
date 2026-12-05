@@ -102,17 +102,28 @@ function renderSummary(
     challengeStandingLine: string | null;
     authUser: AuthUser | null;
   }> = {},
-  options: { uploadActivity?: ReturnType<typeof uploadMock> } = {},
+  options: {
+    uploadActivity?: ReturnType<typeof uploadMock>;
+    c2Preference?: { isEnabled: () => boolean; setEnabled: (v: boolean) => void; subscribe: (fn: (v: boolean) => void) => () => void };
+    c2Auth?: { isLinked: boolean; getAccessToken: () => string | null };
+    c2Push?: { push: ReturnType<typeof vi.fn> };
+  } = {},
 ) {
   const uploadActivity = options.uploadActivity ?? uploadMock();
+  const c2Preference = options.c2Preference ?? { isEnabled: () => false, setEnabled: () => {}, subscribe: () => () => {} };
+  const c2Auth = options.c2Auth ?? { isLinked: false, getAccessToken: () => null };
+  const c2Push = options.c2Push ?? { push: vi.fn(async () => ({ status: 'not-linked' as const })) };
   render(Harness, {
     session: makeSession(),
     onDone: vi.fn(),
     authUser: ATHLETE,
     uploadActivity,
+    c2Preference,
+    c2Auth,
+    c2Push,
     ...props,
   });
-  return { uploadActivity };
+  return { uploadActivity, c2Preference, c2Auth, c2Push };
 }
 
 describe('SessionSummary (issue #221, R4)', () => {
@@ -438,5 +449,66 @@ describe('SessionSummary — challenge standing (#415 Phase 4)', () => {
   it('renders nothing when the line is null (AC5.3 — short row refused upstream)', () => {
     renderSummary({ challengeStandingLine: null });
     expect(screen.queryByTestId('session-summary-challenge-standing')).toBeNull();
+  });
+});
+
+// #999 Phase 5 — Concept2 Logbook push chained onto a successful save.
+describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
+  it('skips the push when the preference is off (D5(a) default)', async () => {
+    const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 1, resultUrl: 'https://log.concept2.com/profile/me/log/1' }));
+    renderSummary({}, {
+      c2Preference: { isEnabled: () => false, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Push: { push },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
+    await screen.findByRole('link', { name: /view on intervals\.icu/i });
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('session-summary-c2-pushed')).toBeNull();
+  });
+
+  it('skips the push when the Concept2 account is not linked', async () => {
+    const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 1, resultUrl: 'u' }));
+    renderSummary({}, {
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: false, getAccessToken: () => null },
+      c2Push: { push },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
+    await screen.findByRole('link', { name: /view on intervals\.icu/i });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('pushes to the Logbook and shows the link when preference is on and the account is linked', async () => {
+    const push = vi.fn(async () => ({
+      status: 'ok' as const,
+      resultId: 42,
+      resultUrl: 'https://log.concept2.com/profile/me/log/42',
+    }));
+    renderSummary({}, {
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Push: { push },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
+    const pushed = await screen.findByTestId('session-summary-c2-pushed');
+    expect(pushed.textContent).toContain('Pushed to your Concept2 Logbook');
+    expect(push).toHaveBeenCalledOnce();
+    const link = within(pushed).getByRole('link', { name: /view on concept2/i });
+    expect(link.getAttribute('href')).toBe('https://log.concept2.com/profile/me/log/42');
+  });
+
+  it('surfaces a push failure separately from the save (which still succeeded)', async () => {
+    const push = vi.fn(async () => ({ status: 'error' as const, message: 'Logbook rejected it.' }));
+    renderSummary({}, {
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth: { isLinked: true, getAccessToken: () => 'c2-access' },
+      c2Push: { push },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
+    const err = await screen.findByTestId('session-summary-c2-error');
+    expect(err.textContent).toContain('Logbook rejected it.');
+    // intervals.icu save line still appears — this is a chained push, not a replacement.
+    expect(screen.getByText(/Saved to intervals\.icu/i)).toBeTruthy();
   });
 });

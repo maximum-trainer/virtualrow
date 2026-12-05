@@ -1,0 +1,151 @@
+/**
+ * Push a completed row to the Concept2 Logbook (#999 Phase 5).
+ *
+ * The flow is a single `POST /api/users/me/results` against Logbook, proxied
+ * through the virtualrow-api Worker so the browser only sees a same-origin
+ * endpoint. The Worker injects nothing here — the caller's Logbook access
+ * token travels through the proxy verbatim.
+ *
+ * Why not upload the FIT file: the Logbook `/results/upload` endpoint accepts
+ * multipart FIT and does its own parsing, but the one unknown it never
+ * rejects — the row date — is cleaner to send as structured JSON. One shape,
+ * one failure mode, no FIT quirks to debug on the Logbook side.
+ */
+
+import type { WorkoutSession } from '../types/index';
+
+export interface C2PushPayload {
+  type: 'rower';
+  /** `YYYY-MM-DD HH:MM:SS` — Logbook's own format, not ISO 8601. */
+  date: string;
+  /** Row distance in whole metres. */
+  distance: number;
+  /** Row duration in **deciseconds** — Logbook's unit (seconds × 10). */
+  time: number;
+  /** Logbook's workout-type tag. `other` keeps the row off C2's leaderboards. */
+  workout_type: 'fixed_distance_split' | 'other';
+  comments?: string;
+  stroke_count?: number;
+  drag_factor?: number;
+  weight_class?: 'H' | 'L';
+}
+
+export type C2PushResult =
+  | { status: 'ok'; resultId: number; resultUrl: string }
+  | { status: 'not-linked' }
+  | { status: 'duplicate'; resultId: number; resultUrl: string }
+  | { status: 'error'; message: string };
+
+export interface C2PushServiceDeps {
+  apiBaseUrl: string | null;
+  fetch?: typeof fetch;
+  /** Injection for tests. Default reads the browser's clock. */
+  now?: () => Date;
+}
+
+/**
+ * Convert a `WorkoutSession` into Logbook's row-result shape. Pure — unit-
+ * tested without a network.
+ */
+export function buildC2Payload(session: WorkoutSession, now: Date = new Date()): C2PushPayload {
+  const date = session.endTime ?? session.startTime ?? now;
+  const strokeCount = extractStrokeCount(session);
+  const payload: C2PushPayload = {
+    type: 'rower',
+    date: formatLogbookDate(date),
+    distance: Math.round(session.distance),
+    time: Math.round(session.duration * 10),
+    // The row was rowed on a simulator route, so it is `other` — Concept2
+    // leaderboards want on-the-water-or-erg rows only (NFR), and we have no
+    // mandate from the athlete to claim a leaderboard entry on their behalf.
+    workout_type: 'other',
+    comments: `VirtualRow — ${session.routeName}`,
+  };
+  if (typeof strokeCount === 'number' && strokeCount > 0) payload.stroke_count = strokeCount;
+  if (typeof session.dragFactor === 'number') payload.drag_factor = Math.round(session.dragFactor);
+  return payload;
+}
+
+/**
+ * The Concept2 Logbook responds 201 with `{data: {id, …}}`. A duplicate row
+ * comes back 409 with the same shape — pass it through as `duplicate` so the
+ * UI can still link the Logbook page.
+ */
+export class C2PushService {
+  #deps: C2PushServiceDeps;
+
+  constructor(deps: C2PushServiceDeps) {
+    this.#deps = deps;
+  }
+
+  async push(session: WorkoutSession, accessToken: string | null): Promise<C2PushResult> {
+    if (!this.#deps.apiBaseUrl) return { status: 'error', message: 'Worker not configured' };
+    if (!accessToken) return { status: 'not-linked' };
+    const payload = buildC2Payload(session, this.#deps.now?.() ?? new Date());
+    const doFetch = this.#deps.fetch ?? fetch;
+    const url = `${this.#deps.apiBaseUrl.replace(/\/+$/, '')}/proxy/c2/users/me/results`;
+    let res: Response;
+    try {
+      res = await doFetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      return { status: 'error', message: err instanceof Error ? err.message : 'Network error' };
+    }
+    if (res.status === 201 || res.status === 200) {
+      const body = (await safeJson(res)) as { data?: { id?: number } } | null;
+      const id = body?.data?.id;
+      if (typeof id === 'number') {
+        return { status: 'ok', resultId: id, resultUrl: `https://log.concept2.com/profile/me/log/${id}` };
+      }
+      return { status: 'error', message: 'Logbook accepted the row but returned no id.' };
+    }
+    if (res.status === 409) {
+      const body = (await safeJson(res)) as { data?: { id?: number } } | null;
+      const id = body?.data?.id;
+      if (typeof id === 'number') {
+        return { status: 'duplicate', resultId: id, resultUrl: `https://log.concept2.com/profile/me/log/${id}` };
+      }
+    }
+    const message = await extractErrorMessage(res);
+    return { status: 'error', message };
+  }
+}
+
+function formatLogbookDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+
+function extractStrokeCount(session: WorkoutSession): number | undefined {
+  // Prefer the PM5 cumulative stroke count from the final sample (#999 FR1);
+  // falls back to the tail of the sample stream for FTMS.
+  for (let i = session.samples.length - 1; i >= 0; i -= 1) {
+    const s = session.samples[i];
+    if (s && typeof s.strokeCount === 'number' && s.strokeCount > 0) return s.strokeCount;
+  }
+  return undefined;
+}
+
+async function safeJson(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function extractErrorMessage(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { message?: string; error?: string };
+    return body.message ?? body.error ?? `Logbook returned ${res.status}`;
+  } catch {
+    return `Logbook returned ${res.status}`;
+  }
+}

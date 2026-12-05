@@ -9,6 +9,7 @@
   import type { CrewPreferenceStore } from '../../lib/ui/useCrewPreference.svelte';
   import type { RowerAppearanceStore } from '../../lib/ui/useRowerAppearance.svelte';
   import type { C2AuthService } from '../../lib/adapters/c2AuthService';
+  import type { C2PushPreferenceStore } from '../../lib/adapters/c2PushPreferenceStore';
   import ProfilePage from '../../lib/ui/ProfilePage.svelte';
 
   const props: {
@@ -17,6 +18,7 @@
     crew?: CrewPreferenceStore;
     rowerAppearance?: RowerAppearanceStore;
     c2Service?: C2AuthService;
+    c2Pref?: C2PushPreferenceStore;
   } = $props();
   // svelte-ignore state_referenced_locally
   setAuth(props.store);
@@ -27,4 +29,5 @@
   crew={props.crew}
   rowerAppearance={props.rowerAppearance}
   c2Service={props.c2Service}
+  c2Pref={props.c2Pref}
 />
