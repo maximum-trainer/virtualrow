@@ -7,6 +7,7 @@ import {
   EXPOSURE_ADAPT_TAU_S,
   EXPOSURE_CLAMP_EV,
   EXPOSURE_KEY,
+  SCENE_EXPOSURE,
   adaptLogLuminance,
   applyAmbientOcclusion,
   autoExposureScale,
@@ -14,6 +15,7 @@ import {
   chromaticAberrationScale,
   meteringWeight,
 } from '../postFxMath';
+import { CROWN_LUMINANCE } from '../../../scenery/vegetationPalette';
 import { tierCapsFor } from '../tierCaps';
 
 // #732 VP-14: `high` must not look worse than `medium`.
@@ -51,6 +53,30 @@ describe('auto-exposure (FR2)', () => {
     const key = Number(/const EXPOSURE_KEY: f32 = ([0-9.]+);/.exec(wgsl)?.[1]);
     expect(key).toBe(EXPOSURE_KEY);
     expect(EXPOSURE_KEY).toBe(0.3);
+  });
+});
+
+describe('scene exposure (#1040 FR3)', () => {
+  it('lifts the HDR scene before the grade/ACES (a guarded multiply)', () => {
+    expect(SCENE_EXPOSURE).toBeGreaterThan(1);
+    const wgsl = readFileSync(resolve(__dirname, '../../passes/composite.wgsl'), 'utf8');
+    // The uniform carries the exposure and is applied as a guarded multiply…
+    expect(wgsl).toMatch(/sceneExposure:\s*f32/);
+    expect(wgsl).toMatch(/combined\s*=\s*combined\s*\*\s*u\.sceneExposure/);
+    // …before the colour grade (sampleLut) and tone-map, so it lands in
+    // ACES's useful range rather than being clamped after it.
+    const mulAt = wgsl.indexOf('combined * u.sceneExposure');
+    const lutAt = wgsl.indexOf('sampleLut(combined)');
+    const acesAt = wgsl.indexOf('acesFilmic(dimmed)'); // the call site, not the fn definition
+    expect(mulAt).toBeGreaterThan(0);
+    expect(mulAt).toBeLessThan(lutAt);
+    expect(mulAt).toBeLessThan(acesAt);
+  });
+
+  it('keeps leaves where they were: CROWN_LUMINANCE × SCENE_EXPOSURE ≈ the old 0.2 crown', () => {
+    // #1040 FR3 divided CROWN_LUMINANCE by SCENE_EXPOSURE so the scene-wide
+    // lift returns a summer crown to its pre-change display-referred level.
+    expect(CROWN_LUMINANCE * SCENE_EXPOSURE).toBeCloseTo(0.2, 2);
   });
 
   it('adapts over at least 1.5 s', () => {
