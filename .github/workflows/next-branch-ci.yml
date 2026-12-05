@@ -140,6 +140,49 @@ jobs:
           path: playwright-report
           retention-days: 7
 
+  mobile-e2e:
+    # #1045 — emulated mobile-browser parity. Four device profiles (Pixel 7,
+    # Galaxy Tab S4, iPhone 14, iPad Pro 11) × portrait/landscape, driven by
+    # `playwright/playwright.config.mobile.ts`. The iOS profiles run on
+    # WebKit (Playwright's embedded Safari engine); the Android profiles run
+    # on Chromium with the Pixel UA and touch surface.
+    #
+    # Live WebGPU is not reached here — the engine declines software
+    # adapters, matching Mobile Safari <= 17. The spec asserts the graceful
+    # fallback plus the guest-landing flows that need no external map data
+    # (demo route, per the demo-route convention). The parity matrix in
+    # `docs/mobile-parity-matrix.md` records which rows are owned by the
+    # follow-up real-device pass.
+    name: mobile parity (#1045)
+    needs: preflight
+    runs-on: ubuntu-24.04
+    env:
+      CI: true
+      VITE_INTERVALS_CLIENT_ID: playwright-e2e-client
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright Chromium + WebKit
+        # WebKit is needed for the iOS profiles (iPhone 14, iPad Pro 11).
+        # `--with-deps` pulls in the WebKit system libs on Linux.
+        run: npx playwright install --with-deps chromium webkit
+      - name: Run mobile parity
+        run: npm run test:e2e:mobile -- --retries=2
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-e2e-playwright-report
+          path: playwright-report
+          retention-days: 7
+
   webgpu-engine:
     # #550 D8-b: the engine's Playwright smokes, run on the self-hosted
     # `linux-nvidia-gpu-runner` (same runner as gpu-smoke). Now that a real
