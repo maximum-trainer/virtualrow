@@ -641,7 +641,9 @@ describe('shadow receive (#734 FR4)', () => {
 
   it('masks only the sun term with the shadow, never the ambient', () => {
     expect(sceneryMeshWgsl).toContain('let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);');
-    expect(sceneryMeshWgsl).toContain('let shade = ambient + halfLambert * halfLambert * 0.75 * sunLit;');
+    // #1040 FR1 — shade fold includes a per-vertex AO multiplier; the
+    // ambient + sun composition is unchanged.
+    expect(sceneryMeshWgsl).toContain('(ambient + halfLambert * halfLambert * 0.75 * sunLit)');
   });
 });
 
@@ -836,14 +838,16 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     const { device, queue } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 2 });
     const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
-    // The pass rewrites one (season, 0, 0, 0) array in place.
-    const first = writes.find((c) => Array.from(c[2] as Float32Array).join() === '2,0,0,0')![2];
+    // #1040 FR1 — the pass rewrites one (season, 0, aoStrength, 0)
+    // array in place; aoStrength is `AO_STRENGTH_DEFAULT` (0.75) at
+    // construction, and setSeason only rewrites the first slot.
+    const first = writes.find((c) => Array.from(c[2] as Float32Array).join() === '2,0,0.75,0')![2];
     const count = () => writes.filter((c) => c[2] === first).length;
     expect(count()).toBe(1);
     p.setSeason(3);
     p.setSeason(3);
     expect(count()).toBe(2);
-    expect(Array.from(first as Float32Array)).toEqual([3, 0, 0, 0]);
+    expect(Array.from(first as Float32Array)).toEqual([3, 0, 0.75, 0]);
   });
 
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {

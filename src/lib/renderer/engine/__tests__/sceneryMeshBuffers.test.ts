@@ -6,12 +6,18 @@ import {
 } from '../sceneryMeshBuffers';
 import type { GlbPrimitive } from '../../../scenery/glbLoader';
 
-const prim = (over: Partial<GlbPrimitive>): GlbPrimitive => ({
-  positions: over.positions ?? new Float32Array([0, 0, 0]),
-  normals: over.normals ?? new Float32Array([0, 1, 0]),
-  indices: over.indices ?? new Uint16Array([0]),
-  baseColor: over.baseColor ?? [1, 1, 1, 1],
-});
+const prim = (over: Partial<GlbPrimitive>): GlbPrimitive => {
+  const base: GlbPrimitive = {
+    positions: over.positions ?? new Float32Array([0, 0, 0]),
+    normals: over.normals ?? new Float32Array([0, 1, 0]),
+    indices: over.indices ?? new Uint16Array([0]),
+    baseColor: over.baseColor ?? [1, 1, 1, 1],
+  };
+  if (over.ao) base.ao = over.ao;
+  if (over.uvs) base.uvs = over.uvs;
+  if (over.baseColorTexture) base.baseColorTexture = over.baseColorTexture;
+  return base;
+};
 
 describe('mergeSceneryPrimitives', () => {
   it('keeps each primitive its own colour (per-vertex), not primitive-0 for all', () => {
@@ -66,6 +72,47 @@ describe('mergeSceneryPrimitives', () => {
     const b = prim({ indices: new Uint32Array([0]) });
     const merged = mergeSceneryPrimitives([a, b]);
     expect(merged.indices).toBeInstanceOf(Uint32Array);
+  });
+
+  it('#1040 FR1: fills a 1.0 default AO scalar per vertex for an unbaked kit rung', () => {
+    const p = prim({
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), // 3 verts
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    const merged = mergeSceneryPrimitives([p]);
+    expect(merged.ao).toBeInstanceOf(Float32Array);
+    expect(merged.ao.length).toBe(3);
+    expect(Array.from(merged.ao)).toEqual([1, 1, 1]);
+  });
+
+  it('#1040 FR1: carries a primitive\'s baked AO across the merge and defaults the rest', () => {
+    const baked = prim({
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      indices: new Uint16Array([0, 1, 2]),
+      ao: new Float32Array([0.25, 0.5, 1.0]),
+    });
+    const unbaked = prim({
+      positions: new Float32Array([5, 0, 0, 6, 0, 0, 5, 1, 0]),
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    const merged = mergeSceneryPrimitives([baked, unbaked]);
+    expect(merged.ao.length).toBe(6);
+    expect(Array.from(merged.ao.slice(0, 3))).toEqual([0.25, 0.5, 1.0]);
+    // Unbaked primitive inherits the 1.0 no-occlusion default so lighting
+    // stays unchanged where the GLB carries no `_AO` attribute.
+    expect(Array.from(merged.ao.slice(3, 6))).toEqual([1, 1, 1]);
+  });
+
+  it('#1040 FR1: ignores a baked AO whose length does not match the primitive\'s vertex count', () => {
+    // Guards against a corrupt accessor count not silently painting a
+    // neighbouring primitive's slice; the default 1.0 holds instead.
+    const p = prim({
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), // 3 verts
+      indices: new Uint16Array([0, 1, 2]),
+      ao: new Float32Array([0.1, 0.2]), // mismatch
+    });
+    const merged = mergeSceneryPrimitives([p]);
+    expect(Array.from(merged.ao)).toEqual([1, 1, 1]);
   });
 
   it('scaleMeshColors lifts RGB by the gain and leaves alpha untouched', () => {
