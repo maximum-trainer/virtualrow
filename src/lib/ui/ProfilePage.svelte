@@ -6,10 +6,13 @@
   persisted (FR9) and the engine is untouched (FR10).
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { getAuth } from './authContext';
   import { CrewPreferenceStore } from './useCrewPreference.svelte';
   import { RowerAppearanceStore } from './useRowerAppearance.svelte';
   import RowerAppearancePicker from './RowerAppearancePicker.svelte';
+  import { getC2AuthService, type C2AuthService, type C2User } from '../adapters/c2AuthService';
+  import { authService } from '../adapters/authService';
   import './ProfilePage.css';
 
   interface Props {
@@ -17,22 +20,61 @@
     backHref?: string;
     crew?: CrewPreferenceStore;
     rowerAppearance?: RowerAppearanceStore;
+    /** Test seam — tests pass a stub so no network or redirect happens. */
+    c2Service?: C2AuthService;
   }
 
   let {
     backHref = '/',
     crew = new CrewPreferenceStore(),
     rowerAppearance = new RowerAppearanceStore(),
+    c2Service = getC2AuthService(() => authService.getAccessToken()),
   }: Props = $props();
 
   const auth = getAuth();
   let loginError = $state<string | null>(null);
+  // svelte-ignore state_referenced_locally
+  let c2User = $state<C2User | null>(c2Service.getUser());
+  let c2Error = $state<string | null>(null);
+  let c2Busy = $state(false);
+
+  onMount(() => {
+    // #999 FR5 / AC4 — recover a Logbook link from D1 so a fresh browser
+    // sees the same linked account. Guest or offline → no-op.
+    if (!c2User && c2Service.isEnabled) {
+      c2Service
+        .hydrateFromStore()
+        .then((user) => {
+          if (user) c2User = user;
+        })
+        .catch(() => { /* soft-fail */ });
+    }
+  });
 
   function connect() {
     loginError = null;
     auth.login().catch((err: unknown) => {
       loginError = err instanceof Error ? err.message : 'Login failed';
     });
+  }
+
+  function connectC2() {
+    c2Error = null;
+    try {
+      c2Service.startLogin();
+    } catch (err) {
+      c2Error = err instanceof Error ? err.message : 'Could not start Concept2 sign-in';
+    }
+  }
+
+  async function disconnectC2() {
+    c2Busy = true;
+    try {
+      await c2Service.disconnect();
+      c2User = null;
+    } finally {
+      c2Busy = false;
+    }
   }
 </script>
 
@@ -81,6 +123,47 @@
         {/if}
         {#if loginError}
           <p class="linked-account__error" role="alert">{loginError}</p>
+        {/if}
+      </li>
+      <li class="linked-account" data-testid="linked-account-concept2">
+        <div class="linked-account__info">
+          <span class="linked-account__name">Concept2 Logbook</span>
+          {#if c2User}
+            <span class="linked-account__status linked-account__status--connected">
+              Connected as {c2User.username}
+            </span>
+          {:else if !c2Service.isEnabled}
+            <span class="linked-account__status">
+              Concept2 linking is unavailable in this build.
+            </span>
+          {:else}
+            <span class="linked-account__status">
+              Link your Concept2 account to push rows to your online logbook.
+            </span>
+          {/if}
+        </div>
+        {#if c2User}
+          <button
+            type="button"
+            class="linked-account__action"
+            disabled={c2Busy}
+            onclick={disconnectC2}
+          >
+            Disconnect
+          </button>
+        {:else if c2Service.isEnabled}
+          <button
+            type="button"
+            class="linked-account__action linked-account__action--primary"
+            onclick={connectC2}
+          >
+            Connect Concept2
+          </button>
+        {:else}
+          <button type="button" class="linked-account__action" disabled>Connect Concept2</button>
+        {/if}
+        {#if c2Error}
+          <p class="linked-account__error" role="alert">{c2Error}</p>
         {/if}
       </li>
       <li class="linked-account linked-account--placeholder" data-testid="linked-account-strava">

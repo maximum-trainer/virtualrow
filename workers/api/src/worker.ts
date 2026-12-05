@@ -5,6 +5,7 @@ import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
 import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
+import { handleC2Proxy } from './c2Proxy';
 import { getPresenceCounts } from './presence/counts';
 import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
@@ -34,6 +35,16 @@ export interface Env {
    * supplies it.
    */
   ROUTE_ROOM?: DurableObjectNamespace;
+  /**
+   * #999 Phase 4 — Concept2 Logbook OAuth client. `C2_CLIENT_ID` is the
+   * public id; `C2_CLIENT_SECRET` is the server-side secret the Worker
+   * injects when exchanging codes and refresh tokens so the browser never
+   * sees it (D6 fallback). Set via `wrangler secret put C2_CLIENT_ID --env
+   * <env>` and the same for `C2_CLIENT_SECRET`. Without both, `/proxy/c2/*`
+   * returns 503 and the Connect button stays disabled.
+   */
+  C2_CLIENT_ID?: string;
+  C2_CLIENT_SECRET?: string;
 }
 
 export interface HealthResponse {
@@ -115,6 +126,18 @@ export function createHandler(deps: HandlerDeps) {
       // Echo the bearer subprotocol back so the browser handshake completes.
       if (bearerEntry) forwardHeaders.set('Sec-WebSocket-Protocol', bearerEntry);
       return stub.fetch(roomUrl.toString(), { headers: forwardHeaders });
+    }
+
+    // #999 Phase 4 — Concept2 Logbook OAuth proxy. Injects client_secret
+    // server-side so the SPA bundle never carries it. Unauth proxy by design:
+    // the authorization_code and refresh_token flows carry their own proof
+    // (the code or the refresh token); results endpoints will arrive in
+    // Phase 5 and will pass the athlete's bearer through.
+    if (url.pathname.startsWith('/proxy/c2/')) {
+      return handleC2Proxy(request, url, {
+        clientId: env.C2_CLIENT_ID,
+        clientSecret: env.C2_CLIENT_SECRET,
+      });
     }
 
     if (url.pathname === '/api/telemetry' || url.pathname === '/api/problem-reports') {

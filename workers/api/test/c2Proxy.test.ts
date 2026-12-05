@@ -1,0 +1,168 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createHandler, type Env } from '../src/worker';
+import { migratedDb } from './helpers/sqliteD1';
+
+/**
+ * Concept2 Logbook OAuth proxy — the Worker injects `client_secret` at the
+ * edge so the SPA bundle never carries it (#999 Phase 4, D6 fallback). These
+ * tests pin the forwarded fields and the 503 behaviour when the secret is
+ * unset — the mt-intervals-proxy precedent (field-dropping that broke PKCE
+ * in #398) means the forwarded-field list is a load-bearing contract.
+ */
+
+const ORIGIN = 'https://maximum-trainer.github.io';
+const C2_CLIENT_ID = 'c2-test-client';
+const C2_CLIENT_SECRET = 'c2-test-secret';
+
+let env: Env;
+let handler: ReturnType<typeof createHandler>;
+let upstream: ReturnType<typeof vi.fn>;
+
+function call(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  headers.set('Origin', ORIGIN);
+  return handler.fetch(new Request(`https://api.test${path}`, { ...init, headers }), env);
+}
+
+beforeEach(() => {
+  const db = migratedDb();
+  env = {
+    DB: db.d1,
+    ALLOWED_ORIGINS: ORIGIN,
+    C2_CLIENT_ID,
+    C2_CLIENT_SECRET,
+  };
+  upstream = vi.fn(async () => new Response(JSON.stringify({ access_token: 'c2-access', refresh_token: 'c2-refresh', expires_in: 3600, token_type: 'Bearer' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+  (globalThis as unknown as { fetch: typeof fetch }).fetch = upstream as unknown as typeof fetch;
+  handler = createHandler({ fetchAthlete: async () => null, now: () => 1_000 });
+});
+
+describe('/proxy/c2/oauth/access_token', () => {
+  it('injects client_id + client_secret and forwards authorization_code', async () => {
+    const body = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: 'the-code',
+      redirect_uri: 'https://maximum-trainer.github.io/virtualrow/app/auth/c2/callback/',
+    });
+    const res = await call('/proxy/c2/oauth/access_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    expect(res.status).toBe(200);
+
+    expect(upstream).toHaveBeenCalledOnce();
+    const [targetUrl, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
+    expect(targetUrl).toBe('https://log.concept2.com/oauth/access_token');
+    const sent = new URLSearchParams((init.body as string) ?? '');
+    expect(sent.get('grant_type')).toBe('authorization_code');
+    expect(sent.get('code')).toBe('the-code');
+    expect(sent.get('redirect_uri')).toBe('https://maximum-trainer.github.io/virtualrow/app/auth/c2/callback/');
+    expect(sent.get('client_id')).toBe(C2_CLIENT_ID);
+    expect(sent.get('client_secret')).toBe(C2_CLIENT_SECRET);
+  });
+
+  it('forwards refresh_token grant and injects the secret', async () => {
+    const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: 'rt-1' });
+    await call('/proxy/c2/oauth/access_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const [, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
+    const sent = new URLSearchParams((init.body as string) ?? '');
+    expect(sent.get('grant_type')).toBe('refresh_token');
+    expect(sent.get('refresh_token')).toBe('rt-1');
+    expect(sent.get('client_secret')).toBe(C2_CLIENT_SECRET);
+  });
+
+  it('drops unknown body fields (never forwards client_secret from the client)', async () => {
+    const body = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: 'c',
+      // An attacker-shaped client passing its own secret must not be forwarded.
+      client_secret: 'attacker-chosen',
+      evil_field: 'x',
+    });
+    await call('/proxy/c2/oauth/access_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const [, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
+    const sent = new URLSearchParams((init.body as string) ?? '');
+    expect(sent.get('client_secret')).toBe(C2_CLIENT_SECRET);
+    expect(sent.get('evil_field')).toBeNull();
+  });
+
+  it('rejects an unsupported grant_type with 400', async () => {
+    const body = new URLSearchParams({ grant_type: 'password', username: 'x', password: 'y' });
+    const res = await call('/proxy/c2/oauth/access_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    expect(res.status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('returns 503 when the OAuth client is not configured', async () => {
+    env = { ...env, C2_CLIENT_SECRET: undefined };
+    const res = await call('/proxy/c2/oauth/access_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'grant_type=authorization_code&code=x',
+    });
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('c2-oauth-disabled');
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('passes the upstream status through on an error', async () => {
+    upstream.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400, headers: { 'Content-Type': 'application/json' } }),
+    );
+    const res = await call('/proxy/c2/oauth/access_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'grant_type=authorization_code&code=expired',
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('invalid_grant');
+  });
+});
+
+describe('/proxy/c2/users/me', () => {
+  it('proxies with the caller\'s bearer', async () => {
+    upstream.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: 42, username: 'rowerdan' } }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+    const res = await call('/proxy/c2/users/me', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer c2-access' },
+    });
+    expect(res.status).toBe(200);
+    const [targetUrl, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
+    expect(targetUrl).toBe('https://log.concept2.com/api/users/me');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer c2-access');
+  });
+
+  it('refuses without a bearer with 401', async () => {
+    const res = await call('/proxy/c2/users/me', { method: 'GET' });
+    expect(res.status).toBe(401);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
+describe('/proxy/c2/* surface', () => {
+  it('returns 404 for an un-mapped path', async () => {
+    const res = await call('/proxy/c2/results', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer c2-access' },
+    });
+    expect(res.status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
