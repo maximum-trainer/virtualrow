@@ -156,6 +156,68 @@ describe('/proxy/c2/users/me', () => {
   });
 });
 
+describe('/proxy/c2/users/me/results', () => {
+  it('posts the JSON row to Logbook with the caller\'s bearer', async () => {
+    upstream.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: 777 } }), { status: 201, headers: { 'Content-Type': 'application/json' } }),
+    );
+    const payload = { type: 'rower', date: '2026-12-05 09:00:00', distance: 5000, time: 12000, workout_type: 'other' };
+    const res = await call('/proxy/c2/users/me/results', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer c2-access', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    expect(res.status).toBe(201);
+    const [targetUrl, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
+    expect(targetUrl).toBe('https://log.concept2.com/api/users/me/results');
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer c2-access');
+    expect(JSON.parse(init.body as string)).toEqual(payload);
+  });
+
+  it('refuses without a bearer with 401', async () => {
+    const res = await call('/proxy/c2/users/me/results', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    expect(res.status).toBe(401);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-JSON body with 400', async () => {
+    const res = await call('/proxy/c2/users/me/results', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer c2-access', 'Content-Type': 'application/json' },
+      body: 'not-json',
+    });
+    expect(res.status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('rejects a JSON array body (must be an object)', async () => {
+    const res = await call('/proxy/c2/users/me/results', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer c2-access', 'Content-Type': 'application/json' },
+      body: '[]',
+    });
+    expect(res.status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('passes the upstream 409 duplicate through', async () => {
+    upstream.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: 777 } }), { status: 409, headers: { 'Content-Type': 'application/json' } }),
+    );
+    const res = await call('/proxy/c2/users/me/results', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer c2-access', 'Content-Type': 'application/json' },
+      body: '{"type":"rower"}',
+    });
+    expect(res.status).toBe(409);
+  });
+});
+
 describe('/proxy/c2/* surface', () => {
   it('returns 404 for an un-mapped path', async () => {
     const res = await call('/proxy/c2/results', {

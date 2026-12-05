@@ -26,6 +26,10 @@
 
 const C2_TOKEN_URL = 'https://log.concept2.com/oauth/access_token';
 const C2_USER_URL = 'https://log.concept2.com/api/users/me';
+const C2_RESULTS_URL = 'https://log.concept2.com/api/users/me/results';
+
+/** Hard cap on a single pushed-row body — Logbook rejects anything larger. */
+const MAX_RESULTS_BODY_BYTES = 32 * 1024;
 
 /** Form fields the proxy forwards verbatim. Anything else is dropped. */
 const FORWARDED_TOKEN_FIELDS: readonly string[] = [
@@ -72,7 +76,51 @@ export async function handleC2Proxy(
     }
     return passThroughBearer(request, C2_USER_URL, doFetch);
   }
+  if (path === '/users/me/results') {
+    if (request.method !== 'POST') {
+      return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST, OPTIONS' } });
+    }
+    return pushResult(request, doFetch);
+  }
   return Response.json({ error: 'not-found' }, { status: 404 });
+}
+
+async function pushResult(request: Request, doFetch: typeof fetch): Promise<Response> {
+  const auth = request.headers.get('Authorization');
+  if (!auth || !auth.startsWith('Bearer ')) {
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
+  }
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_RESULTS_BODY_BYTES) {
+    return Response.json({ error: 'too-large' }, { status: 413 });
+  }
+  // Guardrail: the body must be a JSON object. We do not interpret or rewrite
+  // the fields — Logbook is the authority on which are valid — but we reject
+  // non-JSON up front so a browser bug cannot ship binary at Logbook's API.
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return Response.json({ error: 'expected-json-object' }, { status: 400 });
+    }
+  } catch {
+    return Response.json({ error: 'invalid-json' }, { status: 400 });
+  }
+  const upstream = await doFetch(C2_RESULTS_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: auth,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: text,
+  });
+  const body = await upstream.text();
+  return new Response(body, {
+    status: upstream.status,
+    headers: {
+      'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json',
+    },
+  });
 }
 
 async function exchangeToken(

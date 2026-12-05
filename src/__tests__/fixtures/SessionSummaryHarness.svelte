@@ -15,6 +15,9 @@
     ActivityUploadError,
     ActivityUploaded,
   } from '../../lib/adapters/intervalsIcuActivityService';
+  import type { C2PushPreferenceStore } from '../../lib/adapters/c2PushPreferenceStore';
+  import type { C2AuthService } from '../../lib/adapters/c2AuthService';
+  import type { C2PushResult } from '../../lib/adapters/c2PushService';
 
   interface Props {
     session: WorkoutSession;
@@ -29,6 +32,10 @@
     authUser?: AuthUser | null;
     /** Stubbed uploadActivity the summary's Save button funnels through. */
     uploadActivity?: (...args: unknown[]) => Effect.Effect<ActivityUploaded, ActivityUploadError>;
+    /** #999 Phase 5 — stubbed Concept2 push wiring. */
+    c2Preference?: C2PushPreferenceStore;
+    c2Auth?: C2AuthService;
+    c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
   }
 
   let {
@@ -42,6 +49,9 @@
     challengeStandingLine,
     authUser = { id: 'i123', name: 'Alex', email: 'alex@example.com' },
     uploadActivity,
+    c2Preference,
+    c2Auth,
+    c2Push,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
@@ -69,4 +79,7 @@
   {ghost}
   {routeGeometrySource}
   {challengeStandingLine}
+  c2Preference={c2Preference}
+  c2Auth={c2Auth}
+  c2Push={c2Push}
 />

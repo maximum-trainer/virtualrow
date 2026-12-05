@@ -10,6 +10,7 @@ import { ROWER_APPEARANCE_STORAGE_KEY } from '../lib/adapters/rowerAppearanceSer
 import type { AuthPort } from '../lib/ports';
 import type { AuthUser } from '../lib/types/index';
 import type { C2AuthService, C2User } from '../lib/adapters/c2AuthService';
+import { C2PushPreferenceStore, C2_PUSH_ENABLED_KEY } from '../lib/adapters/c2PushPreferenceStore';
 
 function stubC2(user: C2User | null = null, overrides: Partial<C2AuthService> = {}): C2AuthService {
   return {
@@ -44,6 +45,7 @@ function stubAuth(user: AuthUser | null = null, startLogin = vi.fn(async () => {
 beforeEach(() => {
   localStorage.removeItem(CREW_PREFERENCE_STORAGE_KEY);
   localStorage.removeItem(ROWER_APPEARANCE_STORAGE_KEY);
+  localStorage.removeItem(C2_PUSH_ENABLED_KEY);
 });
 
 // #777: the profile page hosts linked accounts, the moved appearance picker and
@@ -185,6 +187,36 @@ describe('ProfilePage.svelte', () => {
     expect(disconnect.textContent).toContain('Disconnect');
     await fireEvent.click(disconnect);
     expect(service.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the Concept2-push toggle disabled while no account is linked', () => {
+    const pref = new C2PushPreferenceStore();
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(null)),
+      c2Service: stubC2(null),
+      c2Pref: pref,
+    });
+    const toggle = container.querySelector<HTMLInputElement>(
+      '[data-testid="profile-preference-c2-push"] input[type="checkbox"]',
+    )!;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.checked).toBe(false);
+  });
+
+  it('enables the Concept2-push toggle for a linked account and flips the preference on tick (D5(a))', async () => {
+    const pref = new C2PushPreferenceStore();
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(null)),
+      c2Service: stubC2({ id: '1', username: 'u' }),
+      c2Pref: pref,
+    });
+    const toggle = container.querySelector<HTMLInputElement>(
+      '[data-testid="profile-preference-c2-push"] input[type="checkbox"]',
+    )!;
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.checked).toBe(false);
+    await fireEvent.click(toggle);
+    expect(pref.isEnabled()).toBe(true);
   });
 
   it('disables the Concept2 button when the Worker feature is not available', () => {

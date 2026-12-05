@@ -13,6 +13,7 @@
   import RowerAppearancePicker from './RowerAppearancePicker.svelte';
   import { getC2AuthService, type C2AuthService, type C2User } from '../adapters/c2AuthService';
   import { authService } from '../adapters/authService';
+  import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
   import './ProfilePage.css';
 
   interface Props {
@@ -22,6 +23,8 @@
     rowerAppearance?: RowerAppearanceStore;
     /** Test seam — tests pass a stub so no network or redirect happens. */
     c2Service?: C2AuthService;
+    /** Test seam — tests pass a fresh store so localStorage doesn't bleed. */
+    c2Pref?: C2PushPreferenceStore;
   }
 
   let {
@@ -29,6 +32,7 @@
     crew = new CrewPreferenceStore(),
     rowerAppearance = new RowerAppearanceStore(),
     c2Service = getC2AuthService(() => authService.getAccessToken()),
+    c2Pref = c2PushPreferenceStore,
   }: Props = $props();
 
   const auth = getAuth();
@@ -37,6 +41,8 @@
   let c2User = $state<C2User | null>(c2Service.getUser());
   let c2Error = $state<string | null>(null);
   let c2Busy = $state(false);
+  // svelte-ignore state_referenced_locally
+  let c2PushEnabled = $state(c2Pref.isEnabled());
 
   onMount(() => {
     // #999 FR5 / AC4 — recover a Logbook link from D1 so a fresh browser
@@ -75,6 +81,12 @@
     } finally {
       c2Busy = false;
     }
+  }
+
+  function toggleC2Push(event: Event) {
+    const checked = (event.currentTarget as HTMLInputElement).checked;
+    c2Pref.setEnabled(checked);
+    c2PushEnabled = checked;
   }
 </script>
 
@@ -197,6 +209,25 @@
     aria-labelledby="profile-preferences"
   >
     <h2 id="profile-preferences" class="profile-section__title">Preferences</h2>
+    <label
+      class="profile-preference"
+      data-testid="profile-preference-c2-push"
+    >
+      <input
+        type="checkbox"
+        checked={c2PushEnabled}
+        disabled={!c2User}
+        onchange={toggleC2Push}
+      />
+      <span>
+        Also push my rows to Concept2 Logbook when I save.
+        {#if !c2User}
+          <span class="profile-preference__hint">
+            Link your Concept2 account above to enable this.
+          </span>
+        {/if}
+      </span>
+    </label>
     <p class="profile-section__hint">
       Units, default route and other preferences will land here.
     </p>
