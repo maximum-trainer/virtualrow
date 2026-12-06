@@ -18,13 +18,7 @@ struct CompositeUniforms {
   // #730 VP-12: stops added for the rower's conditions (a dim Dusk is
   // lifted a little). 0 at Midday and with no conditions.
   exposureBias: f32,
-  // #1040 FR3: scene-wide pre-tonemap exposure. A linear multiply applied
-  // to the HDR scene before ACES so authored-linear albedos (~0.05–0.15)
-  // land in the tonemap's useful range instead of its crushed toe. ACES
-  // rolls off the highlights, so already-bright surfaces lift without
-  // blowing out. 1.0 (the default until `setSceneExposure`) is a no-op.
-  // Replaces the per-vertex VEGETATION_ALBEDO_GAIN band-aid (#622).
-  sceneExposure: f32,
+  _pad1: f32,
 };
 
 @group(0) @binding(0) var scene: texture_2d<f32>;
@@ -168,13 +162,6 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // #730: after auto-exposure, so the bias survives its normalisation.
   if (u.exposureBias != 0.0) {
     combined = combined * exp2(u.exposureBias);
-  }
-  // #1040 FR3: scene-wide pre-tonemap exposure, applied last before the
-  // grade + ACES so it lifts the whole HDR scene uniformly into the
-  // tonemap's useful range. Guarded so a 0 uniform (an older pipeline
-  // that never calls setSceneExposure) is a no-op rather than black.
-  if (u.sceneExposure > 0.0) {
-    combined = combined * u.sceneExposure;
   }
   let graded = sampleLut(combined);
   let v = vignetteStrength(in.uv);

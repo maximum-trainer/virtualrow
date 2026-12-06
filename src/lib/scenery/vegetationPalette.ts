@@ -2,23 +2,19 @@
  * #847 FR3, FR4, FR5, FR6, FR10 — how a tree's leaves are coloured.
  *
  * The kit's tier-e trees carry physically linear leaf colours that ACES
- * crushes to black. Here the crown keeps its species' own hue but is brought
- * to a display-referred brightness (FR5), and each tree is then nudged in hue
- * and value by a stable seed from where it stands (FR3): neighbours in a clump
- * stay close, trees a few hundred metres apart differ. The shadowed side of a
- * crown turns cooler, not just darker (FR5), a soft rim lights its edge against
+ * crushes to black, which the blanket `VEGETATION_ALBEDO_GAIN` (3.5×) used to
+ * lift: every species to one brightness, every tree to one green. Here the
+ * crown keeps its species' own hue but is brought to a display-referred
+ * brightness (FR5), and each tree is then nudged in hue and value by a
+ * stable seed from where it stands (FR3): neighbours in a clump stay close,
+ * trees a few hundred metres apart differ. The shadowed side of a crown
+ * turns cooler, not just darker (FR5), a soft rim lights its edge against
  * the sky (FR10), and the season tints the lot (FR4). The sprite flora uses
  * the same season curve, so a tree does not change colour at the LOD seam
  * (FR6).
  *
  * The functions are the CPU twins of `VEGETATION_WGSL`; tests pin both.
- *
- * #1040 FR3 retired the per-vertex `VEGETATION_ALBEDO_GAIN` (3.5×) that used
- * to lift trunks and leaves. A single pre-tonemap `SCENE_EXPOSURE` multiply
- * in the composite now lifts the whole HDR scene (every tier, not just
- * vegetation) into ACES's useful range, so trunks reach their target through
- * the scene exposure and `CROWN_LUMINANCE` was divided by the same factor so
- * leaves land where they did before.
+ * Trunks keep the old gain (`VEGETATION_ALBEDO_GAIN`, NFR3).
  */
 
 type Rgb = readonly [number, number, number];
@@ -47,13 +43,8 @@ const lum = ([r, g, b]: Rgb): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 /** Is this authored colour foliage? Green leads both red and blue. */
 export const isLeafColour = ([r, g, b]: Rgb): boolean => g > r * 1.05 && g > b * 1.05;
 
-/**
- * Linear luminance a crown is brought to before shading. #1040 FR3: this is
- * the pre-SCENE_EXPOSURE value (0.2 / 3.5); the composite's ×3.5 pre-tonemap
- * lift brings a summer crown back to ≈0.2 going into ACES, so leaves read as
- * they did before the scene-wide exposure replaced the vegetation gain.
- */
-export const CROWN_LUMINANCE = 0.057;
+/** Linear luminance a crown is brought to before shading (display-referred after ACES). */
+export const CROWN_LUMINANCE = 0.2;
 
 /** FR5 — the crown colour: the species' authored hue at {@link CROWN_LUMINANCE}. */
 export const crownColour = (authored: Rgb): [number, number, number] => {
