@@ -25,9 +25,9 @@ name: CI (Svelte + WebGPU)
 
 on:
   push:
-    branches: [ main, next/svelte-webgpu ]
+    branches: [ main, dev, next/svelte-webgpu ]
   pull_request:
-    branches: [ main, next/svelte-webgpu ]
+    branches: [ main, dev, next/svelte-webgpu ]
     # Default types are [opened, synchronize, reopened]; `labeled` is added so
     # that applying the `visual-baseline` label after a PR is opened re-triggers
     # CI with the label visible to the visual job's `if:` condition. Without

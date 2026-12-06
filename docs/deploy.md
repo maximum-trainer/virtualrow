@@ -16,6 +16,8 @@ Local dev, unit tests and every Playwright build leave `VITE_DEPLOY_ENV` unset.
 - **Hotfix:** a PR straight to `main`. Afterwards bring `dev` up to date with `main` before the next promotion, so `dev` never lacks a fix production has.
 - Migrations are forward-only (see [d1.md](d1.md)) and reach `virtualrow-prod` only through a promotion.
 
+CI (`next-branch-ci.yml`) runs on pushes to and PRs into both `main` and `dev`.
+
 ## Frontend: `.github/workflows/deploy-pages.yml`
 
 GitHub Pages holds one site per repository and every deploy replaces all of it, so every run builds both trees:
