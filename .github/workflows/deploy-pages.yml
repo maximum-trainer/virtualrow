@@ -35,11 +35,6 @@ permissions:
   pages: write
   id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between
-# the run in-progress and latest queued. Cancel in-progress runs.
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
   # #1047: a push to `dev` hands over to a run on `main`, which rebuilds both
@@ -88,6 +83,12 @@ jobs:
     # committed fallback otherwise.
     needs: [regen-marketing-shots]
     if: ${{ always() && github.ref == 'refs/heads/main' }}
+    # One deployment at a time; a newer run cancels an in-progress one. Kept
+    # on this job, not the workflow, so a dev-branch run's redispatch job is
+    # not cancelled by the run it starts (#1047).
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_try_2.outputs.page_url || steps.deployment_try_1.outputs.page_url }}
