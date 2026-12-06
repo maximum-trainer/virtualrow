@@ -196,7 +196,7 @@ jobs:
         id: regen_download
         if: needs.regen-marketing-shots.result == 'success'
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: marketing-shots-${{ github.run_id }}
           path: regen-marketing-shots
