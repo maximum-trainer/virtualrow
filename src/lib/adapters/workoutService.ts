@@ -7,6 +7,7 @@ import type {
   WorkoutSession,
 } from '../types/index';
 import { ActivitySampler } from './activitySampler';
+import { testSeamsEnabled } from '../deployEnv';
 
 /** Minimum distance delta in meters between recorded splits. */
 export const SPLIT_DISTANCE_METERS = 500;
@@ -335,7 +336,7 @@ export const workoutService = new WorkoutService();
 
 // Expose for test harness and runtime inspection in Playwright/tests
 try {
-  if (typeof window !== 'undefined' && window.__PLAYWRIGHT_TESTING) {
+  if (testSeamsEnabled()) {
     window.__workoutService = workoutService;
   }
 } catch {

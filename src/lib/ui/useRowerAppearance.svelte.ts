@@ -13,6 +13,7 @@ import {
   type RowerAppearancePreference,
   type RowerAppearanceService,
 } from '../adapters/rowerAppearanceService';
+import { testSeamsEnabled } from '../deployEnv';
 
 /**
  * #650 FR10 / AC10 — under Playwright, `__VIRTUALROW_APPEARANCE` reads back
@@ -20,7 +21,7 @@ import {
  */
 const publishForTests = (appearance: RowerAppearancePreference): void => {
   const w = globalThis as { __PLAYWRIGHT_TESTING?: boolean; __VIRTUALROW_APPEARANCE?: RowerAppearancePreference };
-  if (w.__PLAYWRIGHT_TESTING) w.__VIRTUALROW_APPEARANCE = { ...appearance };
+  if (testSeamsEnabled(w)) w.__VIRTUALROW_APPEARANCE = { ...appearance };
 };
 
 export class RowerAppearanceStore {

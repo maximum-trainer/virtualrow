@@ -46,6 +46,7 @@
   import SettingsPanel from '$lib/ui/SettingsPanel.svelte';
   import CrashReportedBanner from '$lib/ui/CrashReportedBanner.svelte';
   import DebugPanel from '$lib/ui/DebugPanel.svelte';
+  import { DEBUG_TOOLS, testSeamsEnabled } from '$lib/deployEnv';
   import { GraphicsQualityStore } from '$lib/ui/graphicsQuality.svelte';
   import { provideGraphicsStore } from '$lib/ui/graphicsContext';
   import { crashReportsPreferenceStore } from '$lib/adapters/crashReportsPreferenceStore';
@@ -62,7 +63,7 @@
     checkBootCrash(crashReporterService, { buildSha: BUILD_SHA });
     // #473 AC2 test seam: an e2e spec forces an error-boundary trip via this
     // hook; production boundaries make the same call from their own error path.
-    if (window.__PLAYWRIGHT_TESTING) {
+    if (testSeamsEnabled()) {
       (window as unknown as Record<string, unknown>).__VIRTUALROW_SIMULATE_BOUNDARY__ = (
         message: string,
       ): void => {
@@ -95,7 +96,7 @@
   // flow jumps straight to /row. Under `__PLAYWRIGHT_TESTING`, expose a
   // programmatic setter so the ghost tests can configure the pace boat
   // without re-walking the dialog.
-  if (typeof window !== 'undefined' && window.__PLAYWRIGHT_TESTING) {
+  if (testSeamsEnabled()) {
     type GhostChoiceSeam =
       | { kind: 'none' }
       | { kind: 'best' }
@@ -344,7 +345,8 @@
   <CrashReportedBanner onOpenSettings={() => (settingsOpen = true)} />
 
   <!-- The developer debug panel + its toggle, global on every view as App
-       rendered them. -->
+       rendered them. Never in a production build (#1047). -->
+  {#if DEBUG_TOOLS}
   <div class="debug-panel-toggle">
     <button
       type="button"
@@ -368,6 +370,7 @@
     currentView={view}
     {isWorkoutActive}
   />
+  {/if}
 
   <header class="app-header">
     <div class="header-content">
