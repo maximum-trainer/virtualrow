@@ -945,15 +945,38 @@ const serializeWithinBudget = (savedAt: number, data: RouteEnrichmentData, route
   const serialize = (candidate: RouteEnrichmentData) =>
     JSON.stringify({ savedAt, data: candidate } satisfies CachedRouteEnrichment);
   let json = serialize(data);
-  const lakes = data.lakes;
-  if (json.length <= ROUTE_ENRICHMENT_STORAGE_BUDGET || !lakes) return json;
+  if (json.length <= ROUTE_ENRICHMENT_STORAGE_BUDGET) return json;
 
   const metres = (a: Coordinate, b: Coordinate) =>
     Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
-  const distanceToRoute = (lake: LakePolygon) =>
-    route.length === 0 ? 0 : Math.min(...lake.outer.map((vertex) => Math.min(...route.map((point) => metres(vertex, point)))));
+  const distanceToRoute = (vertices: Coordinate[]) =>
+    route.length === 0 || vertices.length === 0
+      ? 0
+      : Math.min(...vertices.map((vertex) => Math.min(...route.map((point) => metres(vertex, point)))));
+
+  // #1040 FR7 — on a route with hundreds of OSM buildings (`osm/61.json`
+  // after the building-rich re-record), the lake trim below leaves the
+  // entry over budget. Trim buildings the same way lakes are: farthest
+  // from the route first.
+  let buildings = data.buildings;
+  if (json.length > ROUTE_ENRICHMENT_STORAGE_BUDGET && buildings && buildings.length > 0) {
+    const nearestFirst = buildings
+      .map((b) => ({ b, distance: distanceToRoute(b.footprint) }))
+      .sort((a, c) => a.distance - c.distance)
+      .map(({ b }) => b);
+    buildings = nearestFirst;
+    while (json.length > ROUTE_ENRICHMENT_STORAGE_BUDGET && buildings.length > 0) {
+      buildings = buildings.slice(0, Math.max(0, buildings.length - Math.max(1, Math.ceil(buildings.length / 8))));
+      json = serialize({ ...data, buildings });
+    }
+  }
+
+  const lakes = data.lakes;
+  if (json.length <= ROUTE_ENRICHMENT_STORAGE_BUDGET || !lakes) return json;
+
+  const distanceLakeToRoute = (lake: LakePolygon) => distanceToRoute(lake.outer);
   const nearestFirst = lakes.polygons
-    .map((lake) => ({ lake, distance: distanceToRoute(lake) }))
+    .map((lake) => ({ lake, distance: distanceLakeToRoute(lake) }))
     .sort((a, b) => a.distance - b.distance)
     .map(({ lake }) => lake);
   let polygons = nearestFirst;
@@ -967,7 +990,7 @@ const serializeWithinBudget = (savedAt: number, data: RouteEnrichmentData, route
     } else {
       break;
     }
-    json = serialize({ ...data, lakes: { ...lakes, polygons } });
+    json = serialize({ ...data, ...(buildings ? { buildings } : {}), lakes: { ...lakes, polygons } });
   }
   return json;
 };
