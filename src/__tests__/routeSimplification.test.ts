@@ -229,9 +229,14 @@ describe('simplifyCoordinates', () => {
     expect(simplifyCoordinates(track, 0)).toBe(track);
   });
 
+  // #588 FR4 — the 20k-point run is quick normally, but under StrykerJS's
+  // per-statement instrumentation it blows vitest's default 5s testTimeout and
+  // aborts the mutation dry run. `coordinateUtils` is in the mutation scope, so
+  // give this one heavy test generous headroom (well under Stryker's 60s
+  // timeoutMS). No effect on an ordinary run.
   it('simplifies a 20,000-point track without exhausting the call stack', () => {
     const huge = serpentine(20_000, 40, 80);
     expect(() => simplifyCoordinates(huge, 3)).not.toThrow();
     expect(simplifyCoordinates(huge, 3).length).toBeLessThan(huge.length);
-  });
+  }, 30_000);
 });
