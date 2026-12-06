@@ -14,6 +14,7 @@
   finish lands with the next slice.
 -->
 <script lang="ts">
+  import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { attach } from '$lib/renderer/engine/attach';
   import { resolvePerformanceMode } from '../../components/rower3d/constants';
@@ -70,7 +71,7 @@
   // host passes it at attach and relights the scene when it changes.
   const conditions = sharedConditionsStore();
 
-  const testMode = typeof window !== 'undefined' && !!window.__PLAYWRIGHT_TESTING;
+  const testMode = testSeamsEnabled();
   // #893 FR3 — with conditions on `auto`, the sun stands where this row's
   // start and the route's place put it. Never under test: baselines must not
   // depend on when CI ran.

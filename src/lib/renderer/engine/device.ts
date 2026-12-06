@@ -14,6 +14,7 @@ import {
   publishFallback,
   type WebGPUFallbackReason,
 } from './health';
+import { DEBUG_TOOLS } from '../../deployEnv';
 
 const SOFTWARE_HINTS = [
   'swiftshader',
@@ -35,10 +36,12 @@ export const isSoftwareAdapter = (adapter: GPUAdapter): boolean => {
 /**
  * #737 VP-19 FR5 — whether this page asked to attach on a software adapter:
  * `?review=1` in the URL, or `window.__VIRTUALROW_ALLOW_SOFTWARE = true`.
- * For visual checks on CI and agents without a GPU; never the default.
+ * For visual checks on CI and agents without a GPU; never the default, and
+ * never in a production build (#1047).
  */
 export const softwareAttachRequested = (win: Window | undefined): boolean => {
-  if (!win) return false;
+  // #1047: a production bundle never attaches on a software adapter.
+  if (!DEBUG_TOOLS || !win) return false;
   if ((win as Window & { __VIRTUALROW_ALLOW_SOFTWARE?: unknown }).__VIRTUALROW_ALLOW_SOFTWARE === true) return true;
   try {
     return new URLSearchParams(win.location?.search ?? '').get('review') === '1';

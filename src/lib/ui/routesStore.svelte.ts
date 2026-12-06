@@ -29,6 +29,7 @@ import { defaultServices } from './services';
 import { trackAttachmentStore } from '../adapters/trackAttachmentStore';
 import { normalizeGeometrySource } from '../utils/geometryProvenance';
 import { waterBodyFromName } from '../utils/waterBodyFromName';
+import { testSeamsEnabled } from '../deployEnv';
 
 /** The bundled demo route, selected when nothing else resolves (App.tsx). */
 const DEMO_ROUTE_ID = '1';
@@ -345,7 +346,7 @@ export class RoutesStore {
    *  `useEffect([selectedRoute])`; the store does it from the one assignment
    *  point. Never set outside Playwright. */
   #publishSelectedRouteForTests(): void {
-    if (typeof window === 'undefined' || !window.__PLAYWRIGHT_TESTING) return;
+    if (!testSeamsEnabled()) return;
     const route = this.selectedRoute;
     window.__SELECTED_ROUTE = route
       ? {

@@ -13,6 +13,7 @@
   the dialog. The default-route feature is gone too.
 -->
 <script lang="ts">
+  import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
   import type { WaterRoute } from '$lib/types/index';
@@ -99,8 +100,7 @@
   const listedRoutes = $derived(areaList ? areaList.routes : routes.filteredRoutes);
 
   const showAuthFeatures = $derived(
-    auth.isAuthenticated ||
-      (typeof window !== 'undefined' && !!window.__PLAYWRIGHT_TESTING),
+    auth.isAuthenticated || testSeamsEnabled(),
   );
 
   const DIFFICULTIES = ['all', 'easy', 'moderate', 'hard'] as const;

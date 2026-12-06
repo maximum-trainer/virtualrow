@@ -56,6 +56,7 @@ import {
   type RideLoopTarget,
 } from './rideLoop';
 import type { RouteDirection } from './routeDirectionStore';
+import { testSeamsEnabled } from '../deployEnv';
 
 export type { RideFrame };
 
@@ -671,7 +672,7 @@ export class RideSessionStore {
   #maybeFinish(latest: PM5Data, latestSession: WorkoutSession | null): void {
     const route = this.#routes.selectedRoute;
     if (!route || typeof window === 'undefined') return;
-    if (window.__PLAYWRIGHT_TESTING && !window.__VIRTUALROW_AUTO_FINISH) return;
+    if (testSeamsEnabled() && !window.__VIRTUALROW_AUTO_FINISH) return;
     if (this.#finishing) return;
     const routeDistanceMeters = route.distance * 1000;
     const loop = this.effectiveLoop;

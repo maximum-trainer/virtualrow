@@ -1,9 +1,15 @@
 name: Deploy GitHub Pages
 
+# #1047: one Pages site carries two trees. Production (`main`) at
+# /virtualrow/app/ and dev (the `dev` branch) at /virtualrow/dev/. Pages
+# replaces the whole site on every deploy, so each run builds both. The
+# `github-pages` environment only deploys from `main`, so a push to `dev`
+# re-dispatches this workflow on `main` instead of deploying itself.
 on:
   push:
     branches:
       - main
+      - dev
     paths:
       - 'docs/**'
       - 'src/**'
@@ -18,6 +24,11 @@ on:
       - 'playwright/tests/visual/marketing-screenshots.spec.ts'
       - 'playwright/playwright.config.marketing.ts'
   workflow_dispatch:
+    inputs:
+      skip_regen:
+        description: 'Skip the marketing-screenshot regen (set by a dev-branch redeploy, #1047)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +42,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # #1047: a push to `dev` hands over to a run on `main`, which rebuilds both
+  # trees. `workflow_dispatch` is one of the events GITHUB_TOKEN may trigger.
+  redispatch-from-dev:
+    name: Redeploy both trees from main (#1047)
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch deploy-pages.yml on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-pages.yml --repo "${{ github.repository }}" --ref main -f skip_regen=true
+
   # #648 FR1/FR2/AC1/AC4/AC7 — regenerate the published marketing screenshots
   # on the real-GPU runner before every deploy. Gated by `GPU_RUNNER_DISABLED`
   # so a fleet outage skips (not fails) the regen; the deploy job overlays
@@ -44,7 +69,7 @@ jobs:
   # pre-cutover baselines (#648 follow-up to D2).
   regen-marketing-shots:
     name: Regenerate marketing screenshots (#648)
-    if: ${{ vars.GPU_RUNNER_DISABLED != 'true' }}
+    if: ${{ vars.GPU_RUNNER_DISABLED != 'true' && github.ref == 'refs/heads/main' && inputs.skip_regen != true }}
     uses: ./.github/workflows/regen-marketing-shots.yml
     with:
       ref: ${{ github.sha }}
@@ -62,7 +87,7 @@ jobs:
     # job itself decides what to publish: fresh regen PNGs if present, the
     # committed fallback otherwise.
     needs: [regen-marketing-shots]
-    if: always()
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_try_2.outputs.page_url || steps.deployment_try_1.outputs.page_url }}
@@ -90,6 +115,9 @@ jobs:
         env:
           NODE_ENV: production
           BASE_PATH: /virtualrow/app
+          # #1047: production drops the debug panel, /smoke/*, ?review=1 and
+          # the __PLAYWRIGHT_TESTING seams (src/lib/deployEnv.ts).
+          VITE_DEPLOY_ENV: production
           VITE_INTERVALS_CLIENT_ID: ${{ secrets.INTERVALS_OAUTH_CLIENT_ID }}
           # #473 FR4/FR5: bake the deploy's commit SHA into the client so a
           # crash report says which build crashed. `github.sha` is the full
@@ -109,10 +137,54 @@ jobs:
           # the Worker only. Unset keeps the Logbook link button disabled.
           VITE_C2_CLIENT_ID: ${{ vars.VITE_C2_CLIENT_ID }}
 
+      - name: Check the production bundle has no debug surfaces (#1047 AC6)
+        run: node scripts/check-prod-bundle.mjs build
+
       - name: Copy app build into docs/app/
         run: |
           mkdir -p docs/app
           cp -r build/. docs/app/
+
+      # #1047: the dev tree. Skipped (prod-only deploy) while there is no
+      # `dev` branch (AC10).
+      - name: Look for the dev branch
+        id: dev_branch
+        run: |
+          sha=$(git ls-remote --heads origin dev | cut -f1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ -n "$sha" ]; then
+            echo "dev branch at $sha: building /virtualrow/dev/"
+          else
+            echo "::notice::No dev branch: publishing production only."
+          fi
+
+      - name: Checkout dev branch
+        if: steps.dev_branch.outputs.sha != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.dev_branch.outputs.sha }}
+          path: dev-src
+
+      - name: Build the dev tree into docs/dev/
+        if: steps.dev_branch.outputs.sha != ''
+        working-directory: dev-src
+        env:
+          NODE_ENV: production
+          BASE_PATH: /virtualrow/dev
+          VITE_DEPLOY_ENV: dev
+          VITE_BUILD_SHA: ${{ steps.dev_branch.outputs.sha }}
+          VITE_INTERVALS_CLIENT_ID: ${{ secrets.INTERVALS_OAUTH_CLIENT_ID }}
+          VITE_CRASH_REPORT_ENDPOINT: ${{ secrets.CRASH_REPORT_ENDPOINT }}
+          VITE_CRASH_REPORT_TOKEN: ${{ secrets.CRASH_REPORT_TOKEN }}
+          # The dev Worker (virtualrow-api-dev → virtualrow-dev D1). Unset keeps
+          # the dev tree local-only rather than writing to production data.
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL_DEV }}
+          VITE_C2_CLIENT_ID: ${{ vars.VITE_C2_CLIENT_ID }}
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../docs/dev
+          cp -r build/. ../docs/dev/
 
       # #648 FR5 / AC1 / AC9 — overlay the freshly regenerated screenshots on
       # top of docs/ before the Pages artifact is packed. The committed PNGs

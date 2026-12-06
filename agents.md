@@ -296,6 +296,9 @@ Reaching for the last two is a judgement call you should be able to defend in re
 
 ### 7. What not to do
 
+- Don't ship a developer surface to production. Debug UI, diagnostic routes, test globals and URL switches are gated on `DEBUG_TOOLS` / `testSeamsEnabled()` from `src/lib/deployEnv.ts`; read `window.__PLAYWRIGHT_TESTING` only through `testSeamsEnabled()`. `scripts/check-prod-bundle.mjs` fails the production deploy otherwise (#1047).
+- Don't open feature or fix PRs against `main`. They target `dev`; only `dev` → `main` promotions and hotfixes target `main` ([docs/deploy.md](docs/deploy.md)).
+
 - Don't add comments that restate the code. Only comment the *why* when it's non-obvious.
 - Don't add `// TODO` without an issue number.
 - Don't add feature flags, backwards-compatibility shims, or `_unused` variable renames.

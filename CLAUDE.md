@@ -103,6 +103,19 @@ playwright/        E2E tests, mock BLE, WebSocket simulators, marketing-shot def
 - **Scenery models come from the llm-cad kit, not from runtime geometry (#623, #957)**: every scene object with an authored counterpart in `public/assets/scenery/tier-*/*.glb` or `public/assets/boat/*.glb` is drawn from that GLB via `sceneryMeshPass`. New engine code under `src/lib/renderer/plan` and `src/lib/renderer/passes` must not synthesise triangles at runtime for a model that has, or could have, a kit entry — add one through `scripts/build_scenery.py` (#449) instead. **GLB-first (#957 FR6):** where an authored GLB in `public/assets/scenery/**` covers an object, the renderer draws from that GLB and must not fall back to a procedural stand-in — no sky-shader ridge for mountains, no billboard cards for trees, no shader prisms for buildings. The retained exceptions are geographic strips (`bankStrip`, `waterStrip`, `skyDome`, and the per-terminus turning-basin disc in `basinFootprint.ts`, #748 D2-a) and the SSR/test-only boat fallback in `boatMesh.ts` (never a user-facing fallback — surface `renderer-unavailable` instead). OSM buildings are no longer extruded: they draw from the `tier-d-osm/` kit (#890 FR3).
   Enforced by `src/__tests__/sceneObjectRule.test.ts` (#890): a renderer file that draws or builds an index buffer must be on `GEOMETRY_ALLOWLIST` in `src/lib/renderer/sceneObjectRule.ts` with its role and reason.
 
+## Deploy environments (#1047)
+
+Two live versions, both free (GitHub Pages + Cloudflare free tiers). [docs/deploy.md](docs/deploy.md) is the reference.
+
+| | Branch | Frontend | Worker | D1 |
+|---|---|---|---|---|
+| Production | `main` | `https://maximum-trainer.github.io/virtualrow/app/` | `virtualrow-api` | `virtualrow-prod` |
+| Dev | `dev` | `https://maximum-trainer.github.io/virtualrow/dev/` | `virtualrow-api-dev` | `virtualrow-dev` |
+
+- **Feature and fix PRs target `dev`.** Only `dev` → `main` promotion PRs and hotfixes target `main`. After a hotfix on `main`, bring `dev` up to date with `main` before the next promotion.
+- **Never cross the streams:** a dev build talks to the dev Worker and DB, production to production. Migrations reach `virtualrow-prod` only by promotion.
+- **No debug in production.** `VITE_DEPLOY_ENV=production` (set only by the production Pages build) removes the 🐛 debug panel and its simulators, `/smoke/*`, `?review=1`, and every `__PLAYWRIGHT_TESTING` seam. Gate any new debug UI, route, global or URL switch on `DEBUG_TOOLS` or `testSeamsEnabled()` from `src/lib/deployEnv.ts`, and read `window.__PLAYWRIGHT_TESTING` only through `testSeamsEnabled()`. Unset (local, unit tests, Playwright) keeps everything on. `node scripts/check-prod-bundle.mjs build` fails the deploy if a debug marker survives.
+
 ## Shared agent skills
 
 Shared skills live in [MaximumTrainer/agent-skills](https://github.com/MaximumTrainer/agent-skills). Before writing a new

@@ -245,6 +245,7 @@ import {
   sproutWindowFor,
   type ShadowUniformsCpu,
 } from './uniforms';
+import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
 
 
 /**
@@ -2770,8 +2771,8 @@ export const createRideScene = async (
     // simulator: a dev-only `__DEBUG_REMOTE_ROWERS_ENABLED` flag admits it too,
     // so Dan can seed live rowers without the WS + auth stack, signed in or not.
     const rosterGateOpen =
-      testRemoteRowers?.__PLAYWRIGHT_TESTING === true ||
-      testRemoteRowers?.__DEBUG_REMOTE_ROWERS_ENABLED === true;
+      DEBUG_TOOLS &&
+      (testSeamsEnabled(testRemoteRowers) || testRemoteRowers?.__DEBUG_REMOTE_ROWERS_ENABLED === true);
     const testRosterSource: (() => readonly RemoteRower[]) | undefined =
       rosterGateOpen && Array.isArray(testRemoteRowers?.__TEST_REMOTE_ROWERS)
         ? () => {

@@ -13,6 +13,7 @@
   session navigates to the workout route via the shell's session bridge.
 -->
 <script lang="ts">
+  import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
   import { prewarmGpuOnIntent } from '$lib/ui/prewarmGpuOnIntent';
@@ -77,7 +78,7 @@
     }
   });
 
-  const testMode = typeof window !== 'undefined' && !!window.__PLAYWRIGHT_TESTING;
+  const testMode = testSeamsEnabled();
   // Guests are not recorded as a real workout (App.tsx line 138).
   const isGuestSession = $derived(!auth.isAuthenticated && !testMode);
 
