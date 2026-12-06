@@ -139,6 +139,80 @@ describe('writeRemoteFleet', () => {
   });
 });
 
+describe('writeRemoteFleet with the real placeBoat', () => {
+  // The slot type `makeRemoteFleetPlacements()` returns is a subset of
+  // `PlacementState`: `modelMatrix`, `distanceMeters`, `laneOffsetMeters`.
+  // `rideScene` used to cast that straight into `placeBoat`, which writes
+  // `out.world[0..2]`, `out.progress`, `out.heading`, `out.direction` every
+  // frame — the first `out.world[0] = …` threw "Cannot set properties of
+  // undefined", crashing the frame loop the moment a remote roster arrived
+  // (demo + the Multiplayer debug simulator both hit this).
+  //
+  // The fix routes the writer's placer through a scratch full-shape
+  // `PlacementState`; this test proves the real `placeBoat` works end-to-end
+  // through the writer without that scratch handling being wired here.
+  it('does not throw when the writer threads the real placeBoat into the slot', async () => {
+    const [{ placeBoat, createPlacement }, { RouteCurve }, { vec3 }] = await Promise.all([
+      import('../lib/renderer/engine/characterPlacement'),
+      import('../lib/renderer/math/curve'),
+      import('../lib/renderer/math/vec3'),
+    ]);
+    const curve = new RouteCurve([vec3(0, 0, 0), vec3(50, 0, 0), vec3(100, 0, 0), vec3(150, 0, 0)]);
+    const totalLengthM = 150;
+    const curveLength = curve.lengthMeters;
+    const syntheticFrame = {
+      paceSPer500: 0,
+      distanceMeters: 0,
+      cadence: 0,
+      isPlaying: true,
+      holdBoat: false,
+      finished: false,
+      intensityFactor: 0,
+      elapsedSeconds: 0,
+      ghost: null,
+    };
+    const scratch = createPlacement();
+
+    const boatPass = fakeTarget();
+    const placements = makeRemoteFleetPlacements();
+    const bones = makeRemoteFleetBones();
+    const plan: RemoteFleetPlan = {
+      slots: [
+        slot('a', 10),
+        slot('b', 25),
+        slot('c', 40),
+      ],
+      droppedPlayerIds: [],
+    };
+    const realPlacer: RemotePlaceBoat = (placement, distanceM, elapsedSeconds, lane) => {
+      syntheticFrame.distanceMeters = distanceM;
+      syntheticFrame.elapsedSeconds = elapsedSeconds;
+      placeBoat(scratch, curve, syntheticFrame, totalLengthM, curveLength, lane);
+      placement.modelMatrix.set(scratch.modelMatrix);
+      placement.distanceMeters = scratch.distanceMeters;
+    };
+
+    expect(() =>
+      writeRemoteFleet({
+        device,
+        boatPass,
+        placements,
+        bones,
+        plan,
+        elapsedSeconds: 0,
+        placeBoat: realPlacer,
+      }),
+    ).not.toThrow();
+
+    expect(boatPass.remoteFleetVisibleCount.value).toBe(3);
+    // Model matrix translation differs across slots (placeBoat advances along
+    // the curve for each slot's distanceM).
+    const tx0 = placements[0]!.modelMatrix[12];
+    const tx2 = placements[2]!.modelMatrix[12];
+    expect(tx0).not.toBe(tx2);
+  });
+});
+
 describe('laneOffsetForRemoteSlot', () => {
   it('centers slot 0 and alternates ± outwards', () => {
     expect(laneOffsetForRemoteSlot(0)).toBe(0);

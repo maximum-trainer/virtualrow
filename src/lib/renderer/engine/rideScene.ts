@@ -2070,6 +2070,11 @@ export const createRideScene = async (
   const remoteFleetPlacements = makeRemoteFleetPlacements();
   const remoteFleetBones = makeRemoteFleetBones();
   for (const bone of remoteFleetBones) mat4Identity(bone);
+  // Full PlacementState scratch to run the real `placeBoat` through; the
+  // RemoteFleetPlacement slot carries only the fields the writer and the
+  // `boatPass.remoteFleet[i].write` call read (modelMatrix, distanceMeters),
+  // and `placeBoat` writes world/progress/heading/direction too.
+  const remoteFleetPlaceScratch = createPlacement();
   const remoteFleetSyntheticFrame = emptyRideFrame();
   remoteFleetSyntheticFrame.isPlaying = true;
   let lastFleetTime = -1;
@@ -2805,13 +2810,15 @@ export const createRideScene = async (
             remoteFleetSyntheticFrame.distanceMeters = distanceMeters;
             remoteFleetSyntheticFrame.elapsedSeconds = elapsedSeconds;
             placeBoat(
-              placement as unknown as ReturnType<typeof createPlacement>,
+              remoteFleetPlaceScratch,
               routeCurve,
               remoteFleetSyntheticFrame,
               totalDistanceMeters,
               curveLength,
               lane,
             );
+            placement.modelMatrix.set(remoteFleetPlaceScratch.modelMatrix);
+            placement.distanceMeters = remoteFleetPlaceScratch.distanceMeters;
           },
         });
       } else {
