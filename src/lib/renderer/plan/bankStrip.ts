@@ -101,7 +101,18 @@ export interface BuildBankStripsOptions {
    * Omitted → flat.
    */
   reliefForProgress?: (progress: number) => number;
+  /**
+   * Radius of the half-disc turning basin at each terminus
+   * (`basinFootprint.ts`). Given, the land wraps round each basin in a
+   * half-ring `bankWidth` wide, so the ground carries on past the end of
+   * the course instead of stopping at the finish line. Omitted, closed
+   * loops and one-sided (coastal) courses get none.
+   */
+  basinRadius?: number;
 }
+
+/** Steps round each basin's half-ring; matches the water disc's rim. */
+const APRON_SEGMENTS = 32;
 
 const UP: Vec3 = vec3(0, 1, 0);
 
@@ -125,11 +136,21 @@ export const buildBankStrips = (
 
   const columns = BANK_COLUMNS.length;
   const vertsPerStrip = (divisions + 1) * columns;
-  const totalVerts = vertsPerStrip * 2;
+  const isLoop = (() => {
+    if (!curve || curve.length < 2) return false;
+    const a = curve.sample(0);
+    const b = curve.sample(1);
+    return Math.hypot(a.position[0] - b.position[0], a.position[2] - b.position[2]) < 1;
+  })();
+  const apronRadius = curve && curve.length >= 2 && !isLoop && options.landSide === undefined
+    ? options.basinRadius ?? 0
+    : 0;
+  const vertsPerApron = apronRadius > 0 ? (APRON_SEGMENTS + 1) * columns : 0;
+  const totalVerts = vertsPerStrip * 2 + vertsPerApron * 2;
   const positions = new Float32Array(totalVerts * 3);
   // `sides` packs TWO floats per vertex (sign, shoreDist).
   const sides = new Float32Array(totalVerts * 2);
-  const indexCount = divisions * (columns - 1) * 6 * 2;
+  const indexCount = divisions * (columns - 1) * 6 * 2 + (vertsPerApron > 0 ? APRON_SEGMENTS * (columns - 1) * 6 * 2 : 0);
   const indexFormat = totalVerts > 0xffff ? 'uint32' : 'uint16';
   const indices = indexFormat === 'uint32' ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
   const footprint = options.footprint === undefined
@@ -247,6 +268,66 @@ export const buildBankStrips = (
 
   if (options.landSide !== 'right') writeStrip(-1, 0);
   if (options.landSide !== 'left') writeStrip(1, vertsPerStrip);
+
+  // The land round each turning basin: a half-ring from the basin's rim out
+  // `bankWidth`, its two ends meeting the bank strips' last row.
+  const writeApron = (t: 0 | 1, vertOffset: number): void => {
+    const s = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+    curve!.sample(t, s);
+    const outward = (s.angle ?? 0) + (t === 0 ? Math.PI : 0);
+    const relief = options.reliefForProgress ? options.reliefForProgress(t) : 0;
+    const rowLeft = new Float32Array(BANK_BIOME_WEIGHTS);
+    const rowRight = new Float32Array(BANK_BIOME_WEIGHTS);
+    if (profileForProgress) {
+      writeBiomeWeights((p) => profileForProgress(p, 'left'), t, blendWindow, rowLeft);
+      writeBiomeWeights((p) => profileForProgress(p, 'right'), t, blendWindow, rowRight);
+    }
+    const shoreLeft = new Float32Array(SHORE_WEIGHTS);
+    const shoreRight = new Float32Array(SHORE_WEIGHTS);
+    if (shoreForProgress) {
+      writeShoreWeights(shoreForProgress(t, 'left'), shoreLeft);
+      writeShoreWeights(shoreForProgress(t, 'right'), shoreRight);
+    }
+    // Which half of the ring lies on the route's left (−perp) side.
+    const perpX = -s.tangent[2];
+    const perpZ = s.tangent[0];
+    for (let i = 0; i <= APRON_SEGMENTS; i += 1) {
+      const theta = outward - Math.PI / 2 + (Math.PI * i) / APRON_SEGMENTS;
+      const dx = Math.sin(theta);
+      const dz = Math.cos(theta);
+      const sign: 1 | -1 = dx * perpX + dz * perpZ > 0 ? -1 : 1;
+      for (let c = 0; c < columns; c += 1) {
+        const dist = bankWidth * BANK_COLUMNS[c];
+        const x = s.position[0] + dx * (apronRadius + dist);
+        const z = s.position[2] + dz * (apronRadius + dist);
+        const sunk = footprint !== null && footprint.contains(x, z);
+        if (sunk) sunkVertices += 1;
+        const v = vertOffset + i * columns + c;
+        positions[v * 3] = x;
+        positions[v * 3 + 1] = WATER_SURFACE_Y
+          + (sunk ? -BANK_SUNK_METRES : BANK_LIFT_METRES + bankReliefAt(relief, dist));
+        positions[v * 3 + 2] = z;
+        sides[v * 2] = sign;
+        sides[v * 2 + 1] = dist;
+        if (biomes) biomes.set(sign < 0 ? rowLeft : rowRight, v * BANK_BIOME_WEIGHTS);
+        if (shores) shores.set(sign < 0 ? shoreLeft : shoreRight, v * SHORE_WEIGHTS);
+      }
+    }
+    for (let i = 0; i < APRON_SEGMENTS; i += 1) {
+      for (let c = 0; c < columns - 1; c += 1) {
+        const a = vertOffset + i * columns + c;
+        const b = a + 1;
+        const d = a + columns;
+        const e = d + 1;
+        emit(a, b, d);
+        emit(b, e, d);
+      }
+    }
+  };
+  if (vertsPerApron > 0) {
+    writeApron(0, vertsPerStrip * 2);
+    writeApron(1, vertsPerStrip * 2 + vertsPerApron);
+  }
 
   return {
     positions,
