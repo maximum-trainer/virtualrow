@@ -53,11 +53,13 @@
 
   let { children } = $props();
 
+  const BUILD_SHA = (import.meta.env.VITE_BUILD_SHA as string | undefined) ?? 'dev';
+  const RELEASE_VERSION = BUILD_SHA === 'dev' ? 'dev' : BUILD_SHA.slice(0, 7);
+
   // Before any component effects run, so an error during the first mount is
   // recorded too — matches the React main.tsx boot order.
   if (typeof window !== 'undefined') {
     startTelemetry();
-    const BUILD_SHA = (import.meta.env.VITE_BUILD_SHA as string | undefined) ?? 'dev';
     // #421: ship the log to the Worker when VITE_API_BASE_URL is baked in.
     startTelemetryShipping({ build: BUILD_SHA });
     checkBootCrash(crashReporterService, { buildSha: BUILD_SHA });
@@ -438,4 +440,24 @@
   <div class="app-layout app-layout--{view}">
     {@render children()}
   </div>
+
+  <div class="release-version" aria-hidden="true" data-testid="release-version">
+    {RELEASE_VERSION}
+  </div>
 </div>
+
+<style>
+  .release-version {
+    position: fixed;
+    right: 6px;
+    bottom: 4px;
+    font-size: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: rgba(255, 255, 255, 0.45);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+    user-select: none;
+    z-index: 10;
+    letter-spacing: 0.02em;
+  }
+</style>
