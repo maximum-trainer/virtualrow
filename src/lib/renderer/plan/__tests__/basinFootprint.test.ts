@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BASIN_BUOY_OFFSET_M,
   BASIN_RADIUS_M,
   appendBasinDiscsToStrip,
+  basinBuoyPosition,
   basinsForRoute,
   buildBasinDisc,
 } from '../basinFootprint';
@@ -161,5 +163,37 @@ describe('buildBasinDisc (#1033 — half-disc fan)', () => {
     expect(Math.sign(firstRimX)).not.toBe(Math.sign(lastRimX));
     // The rim's apex (middle vertex) sits one radius south of the terminus.
     expect(positions[(1 + 4) * 3 + 2]).toBeCloseTo(-300 - 20, 3);
+  });
+});
+
+describe('basinBuoyPosition — in the half-disc, not on the terminus', () => {
+  it('places the start buoy inside the half-disc behind the terminus', () => {
+    const pts = [vec3(0, 0, 0), vec3(0, 0, -100), vec3(0, 0, -200), vec3(0, 0, -300)];
+    const { start } = basinsForRoute(pts);
+    const buoy = basinBuoyPosition(start);
+    // Tangent is south (−Z). The start basin extends north (+Z); the buoy
+    // sits in it, short of the rim.
+    expect(buoy[0]).toBeCloseTo(0, 3);
+    expect(buoy[2]).toBeCloseTo(BASIN_BUOY_OFFSET_M, 3);
+    expect(buoy[2]).toBeLessThan(BASIN_RADIUS_M);
+  });
+
+  it('places the finish buoy inside the half-disc past the terminus', () => {
+    const pts = [vec3(0, 0, 0), vec3(0, 0, -100), vec3(0, 0, -200), vec3(0, 0, -300)];
+    const { finish } = basinsForRoute(pts);
+    const buoy = basinBuoyPosition(finish);
+    expect(buoy[0]).toBeCloseTo(0, 3);
+    expect(buoy[2]).toBeCloseTo(-300 - BASIN_BUOY_OFFSET_M, 3);
+  });
+
+  it('returns a zero buoy when the basin has zero radius (degenerate route)', () => {
+    const buoy = basinBuoyPosition({
+      center: vec3(0, 0, 0),
+      radius: 0,
+      tangentAngle: 0,
+      outwardAngle: 0,
+    });
+    expect(buoy[0]).toBeCloseTo(0, 6);
+    expect(buoy[2]).toBeCloseTo(0, 6);
   });
 });
