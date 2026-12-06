@@ -22,6 +22,7 @@ import type {
   WaterBodyType,
 } from '../../lib/adapters/routeEnrichmentService';
 import type { SceneryRegion } from './sceneryRegion';
+import { testSeamsEnabled } from '../../lib/deployEnv';
 
 /** A scenery model id, e.g. `f01-bank-earth-cut` or `e04-english-oak`. */
 export type SceneryModelId = string;
@@ -363,7 +364,7 @@ export const resolveSceneryModels = (
  * holds for every spec rather than only those that load a particular fixture.
  */
 const isUnderAutomation = (w: { __PLAYWRIGHT_TESTING?: boolean }): boolean => {
-  if (w.__PLAYWRIGHT_TESTING === true) return true;
+  if (testSeamsEnabled(w)) return true;
   return typeof navigator !== 'undefined' && navigator.webdriver === true;
 };
 

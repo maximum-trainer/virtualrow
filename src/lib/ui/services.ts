@@ -28,6 +28,7 @@ import { crashReporterService } from '../adapters/crashReporterService';
 import { crashReportsPreferenceStore } from '../adapters/crashReportsPreferenceStore';
 import { demoWorkoutService } from '../adapters/demoWorkoutService';
 import { challengesService } from '../adapters/challengesService';
+import { testSeamsEnabled } from '../deployEnv';
 
 /**
  * Pick the {@link RowerTargetPort} implementation for a given rower source
@@ -52,9 +53,7 @@ export const defaultServices: Services = {
   rownativeService,
   routeEnrichmentService,
   // #762 FR10: e2e runs never ask the network for a landscape.
-  landscapeService: pickLandscapeService(
-    typeof window !== 'undefined' && !!(window as unknown as { __PLAYWRIGHT_TESTING?: unknown }).__PLAYWRIGHT_TESTING,
-  ),
+  landscapeService: pickLandscapeService(testSeamsEnabled()),
   intervalsIcuActivityService,
   intervalsIcuWorkoutService,
   rowerTargets: simulatorRowerTargetService,

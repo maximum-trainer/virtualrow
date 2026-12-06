@@ -1,4 +1,5 @@
 // Shared constants and types for the Rower3D component and its sub-modules.
+import { testSeamsEnabled } from '../../lib/deployEnv';
 
 declare global {
   interface Window {
@@ -14,7 +15,7 @@ declare global {
 }
 
 /** True when running under Playwright automation. Set before the SPA boots and never toggled. */
-export const IS_TEST_MODE = typeof window !== 'undefined' && !!window.__PLAYWRIGHT_TESTING;
+export const IS_TEST_MODE = testSeamsEnabled();
 
 /**
  * Whether to publish render and frame telemetry onto `window`.
@@ -31,7 +32,7 @@ export const IS_TEST_MODE = typeof window !== 'undefined' && !!window.__PLAYWRIG
  */
 export const isTelemetryPublished = (): boolean =>
   typeof window !== 'undefined' &&
-  (!!window.__PLAYWRIGHT_TESTING || !!window.__VIRTUALROW_TELEMETRY);
+  (testSeamsEnabled() || !!window.__VIRTUALROW_TELEMETRY);
 
 /**
  * The scene automation measures is not the scene that ships (#419).
@@ -82,7 +83,7 @@ export function resolvePerformanceMode(): PerformanceMode {
   if (typeof window === 'undefined') return 'medium';
   const override = normalizePerformanceModeOverride(window.__VIRTUALROW_PERFORMANCE_MODE);
   if (override) return override;
-  return window.__PLAYWRIGHT_TESTING ? 'basic' : 'medium';
+  return testSeamsEnabled() ? 'basic' : 'medium';
 }
 
 /**

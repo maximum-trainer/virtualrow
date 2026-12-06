@@ -38,6 +38,7 @@ import {
   releaseTelemetry,
   type TelemetryHandles,
 } from './telemetry';
+import { testSeamsEnabled } from '../../deployEnv';
 
 
 /** #803 — the longest the warm-up waits for the GPU before the ride starts anyway. */
@@ -169,7 +170,6 @@ export type RideAttach = (
   opts?: RideAttachOpts,
 ) => RideRenderer | null | Promise<RideRenderer | null>;
 
-const PLAYWRIGHT_TESTING_KEY = '__PLAYWRIGHT_TESTING' as const;
 const FORCE_LOST_KEY = '__ROWER3D_FORCE_DEVICE_LOST' as const;
 
 export const attach: RideAttach = async (canvas, opts = {}) => {
@@ -225,7 +225,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
       window?: Record<string, unknown>;
     }).window;
     if (!win) return;
-    if (!win[PLAYWRIGHT_TESTING_KEY]) return;
+    if (!testSeamsEnabled(win)) return;
     win[FORCE_LOST_KEY] = () => {
       try {
         device.destroy();
