@@ -185,3 +185,24 @@ describe('crashReporterService (#473)', () => {
     expect(sig).toBe('cannot read x|at useFrame|Mozilla/5.0');
   });
 });
+
+describe('crash session id randomness (CodeQL js/insecure-randomness)', () => {
+  it('never falls back to Math.random when randomUUID is missing', () => {
+    const random = vi.spyOn(Math, 'random');
+    const getRandomValues = vi.fn(<T extends ArrayBufferView>(arr: T): T => {
+      new Uint8Array(arr.buffer).fill(7);
+      return arr;
+    });
+    vi.stubGlobal('crypto', { getRandomValues });
+    try {
+      localStorage.removeItem(CRASH_SESSION_ID_KEY);
+      const id = new CrashReporterService().getSessionId();
+      expect(random).not.toHaveBeenCalled();
+      expect(getRandomValues).toHaveBeenCalled();
+      expect(id).toMatch(/^s-[0-9a-f]{32}$/);
+    } finally {
+      vi.unstubAllGlobals();
+      random.mockRestore();
+    }
+  });
+});
