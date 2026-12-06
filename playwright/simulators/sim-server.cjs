@@ -6,6 +6,17 @@ const { WebSocketServer } = require('ws');
 const http = require('http');
 
 const port = parseInt(process.env.PORT || '9001', 10);
+
+// A client-supplied step delay is clamped so one request cannot park a timer
+// for an arbitrarily long time (CodeQL js/resource-exhaustion).
+const MAX_STEP_DELAY_MS = 60_000;
+function stepDelay(raw) {
+  const ms = Number(raw);
+  // An explicit bounds check (not Math.min) is what CodeQL recognises as the
+  // sanitiser; the value only reaches setTimeout inside the checked range.
+  if (ms >= 0 && ms <= MAX_STEP_DELAY_MS) return ms;
+  return ms > MAX_STEP_DELAY_MS ? MAX_STEP_DELAY_MS : 0;
+}
 const wss = new WebSocketServer({ port });
 
 let sockets = new Set();
@@ -153,7 +164,7 @@ const server = http.createServer((req, res) => {
           }
           const item = sequence[idx++];
           if (item.payload) broadcast(JSON.stringify(item.payload));
-          sequences[id].timer = setTimeout(runNext, item.delay || 100);
+          sequences[id].timer = setTimeout(runNext, stepDelay(item.delay || 100));
         }
         sequences[id] = { timer: null };
         res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
@@ -199,7 +210,7 @@ const server = http.createServer((req, res) => {
           }
           const item = sequence[idx++];
           if (item.payload) broadcast(JSON.stringify(item.payload));
-          sequences[id].timer = setTimeout(runNext, item.delay || 100);
+          sequences[id].timer = setTimeout(runNext, stepDelay(item.delay || 100));
         }
         sequences[id] = { timer: null };
         runNext();
@@ -269,7 +280,7 @@ const server = http.createServer((req, res) => {
           }
           const item = sequence[idx++];
           if (item.payload) broadcast(JSON.stringify(item.payload));
-          sequences[id].timer = setTimeout(runNext, item.delay ?? 0);
+          sequences[id].timer = setTimeout(runNext, stepDelay(item.delay ?? 0));
         }
         sequences[id] = { timer: null };
         res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });

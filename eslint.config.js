@@ -34,6 +34,11 @@ export default defineConfig([
     extends: [js.configs.recommended, tseslint.configs.recommended],
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      // ESLint 10 added no-useless-assignment to `recommended`. Its 8 existing
+      // hits are dead initial stores in BLE parsers and specs, not bugs; held
+      // off here so the ESLint 10 bump stays a dependency change. Turn it on
+      // in a cleanup PR that removes them.
+      'no-useless-assignment': 'off',
       // #892 Phase 1 FR2: no `any`, and `@ts-ignore` must be
       // `@ts-expect-error <reason>` with a real reason.
       '@typescript-eslint/no-explicit-any': 'error',

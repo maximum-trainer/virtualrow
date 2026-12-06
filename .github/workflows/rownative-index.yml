@@ -40,7 +40,7 @@ jobs:
         run: npm run build:rownative-index
 
       - name: Open a PR with the refreshed snapshot
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           commit-message: 'chore(rownative): refresh bundled index (#822)'
           title: 'chore(rownative): refresh bundled index'

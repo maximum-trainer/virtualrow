@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
+import type { FetchAthlete } from '../src/auth';
 import { createHandler, type Env } from '../src/worker';
 import { __test } from '../src/tokens';
 import { migratedDb } from './helpers/sqliteD1';
@@ -19,7 +20,7 @@ const ENCRYPTION_KEY = btoa('0123456789abcdef0123456789abcdef');
 
 let env: Env;
 let handler: ReturnType<typeof createHandler>;
-let fetchAthlete: ReturnType<typeof vi.fn>;
+let fetchAthlete: Mock<FetchAthlete>;
 
 function call(path: string, init: RequestInit & { token?: string } = {}) {
   const headers = new Headers(init.headers);

@@ -156,14 +156,26 @@ const writeDedupMap = (map: DedupMap, nowMs: number): void => {
 };
 
 const uuid = (): string => {
+  const g = globalThis as unknown as {
+    crypto?: {
+      randomUUID?: () => string;
+      getRandomValues?: <T extends ArrayBufferView>(array: T) => T;
+    };
+  };
   try {
-    const g = globalThis as unknown as { crypto?: { randomUUID?: () => string } };
     if (g.crypto?.randomUUID) return g.crypto.randomUUID();
+    if (g.crypto?.getRandomValues) {
+      // Older WebViews without randomUUID still have getRandomValues. Never
+      // Math.random (CodeQL js/insecure-randomness): the id must be unguessable.
+      const bytes = g.crypto.getRandomValues(new Uint8Array(16));
+      return `s-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+    }
   } catch {
     // ignored
   }
-  // Fallback — not a cryptographic UUID, but opaque enough for a browser id.
-  return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  // No Web Crypto at all (SSR / exotic runtime): a time-based id. Crash
+  // reports need it only to group a profile's reports, not as a secret.
+  return `s-t${Date.now().toString(36)}`;
 };
 
 /** Build the FR7 signature from the fields that identify a crash cause. */
