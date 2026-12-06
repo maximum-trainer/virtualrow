@@ -1207,10 +1207,9 @@ export const createRideScene = async (
     const base = silhouetteBaseId(id);
     const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
     const applyVegetationGain = sceneryFolderFor(base) === 'tier-e';
-    // Decode + merge off-thread. For tier-E the worker runs `vegetationLook`
-    // (species crowns flagged for the shader; #1040 FR3: trunks and other
-    // non-leaf vertices keep their authored albedo, the scene-wide
-    // SCENE_EXPOSURE lifts them); buildings (tier-D) pass through unchanged.
+    // Decode + merge off-thread. Tier-E vegetation is lifted inside the
+    // worker via `VEGETATION_ALBEDO_GAIN` so the main thread never touches
+    // the raw colour buffer; buildings (tier-D) pass through unchanged.
     // #727 FR4 — and its LOD1 after, when the manifest lists one. An
     // LOD1 that fails to load only costs the distant cells their saving.
     // #908 — LOD1 is fetched AFTER LOD0, not alongside: each model took
