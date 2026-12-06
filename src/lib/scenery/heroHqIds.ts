@@ -37,11 +37,18 @@ export const TREE_HERO_HQ_IDS: readonly string[] = Object.keys(TREE_SPECIES_SCAL
  * inside the 40 m near-cone. The capture prints the computed list on
  * failure so the author can re-bake it in one change.
  *
- * Empty today because the recorded OSM fixtures 61 / 175 carry
- * waterway + path elements only; when they grow building geometry (a
- * laptop-side Overpass fetch that records a building-rich fixture next
- * to `osm/61.json`), this list grows with them and the HQ GLBs follow
- * via `build_scenery.py --lod hq`.
+ * Empty today: the recorded OSM fixtures 61 / 175 now carry full
+ * `building=*` geometry from Overpass (#1040 FR7) — 753 footprints on
+ * Boston, 59 on Stonehaven — and `toEngineRoute(..., 'extra-high')`
+ * places plenty of `d-osm-*` instances from them, but every such
+ * instance sits past the 40 m near cone (closest: `d-osm-residential-
+ * small` at 43.7 m on Boston, 61.8 m on Stonehaven). The bank-footing
+ * offset in `computePlacements` keeps buildings further from the water
+ * centreline than the hero cone reaches on these two courses. The
+ * fixtures are kept building-rich so the HQ gate stays honest the
+ * moment a tighter bank or a narrower water body lands an instance
+ * inside the cone; at that point the test flips red with the computed
+ * list and the HQ GLBs follow via `build_scenery.py --lod hq`.
  */
 export const BUILDING_HERO_HQ_IDS: readonly string[] = [];
 
