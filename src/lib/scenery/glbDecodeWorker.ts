@@ -102,10 +102,8 @@ export const decodeSceneryGlb = async (
 }> => {
   const model = await loadGlb(bytes);
   const merged = mergeSceneryPrimitives(model.primitives);
-  // #847 FR3/FR5 — tier-e trees: species crowns flagged for the shader.
-  // #1040 FR3: trunks (and non-leaf vertices) keep their authored albedo;
-  // the scene-wide SCENE_EXPOSURE in the composite now does the lift the
-  // per-vertex VEGETATION_ALBEDO_GAIN used to.
+  // #847 FR3/FR5 — tier-e trees: species crowns flagged for the shader,
+  // trunks lifted by the old gain (replacing the blanket 3.5x on leaves).
   const look = applyVegetationGain
     ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(id.replace(/\.lod1$/, '')))
     : { colors: merged.colors, uvs: merged.uvs };
