@@ -150,7 +150,7 @@ jobs:
         run: node scripts/e2e-shards.mjs ${{ matrix.shard }}/2 --retries=2
       - name: Upload Playwright report
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           # The matrix OS has to be in the name so each cell uploads to a
           # distinct artifact (actions/upload-artifact@v4 refuses two
@@ -196,7 +196,7 @@ jobs:
         run: npm run test:e2e:mobile -- --retries=2
       - name: Upload Playwright report
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile-e2e-playwright-report
           path: playwright-report
@@ -381,7 +381,7 @@ jobs:
             npx playwright test --config=playwright/playwright.config.visual.ts $UPDATE_FLAG
       - name: Upload baselines (recorded or diff)
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           # Carries the recorded PNGs on a `visual-baseline` label run
           # (download, inspect, commit back) and the actual-vs-expected diff
