@@ -707,8 +707,16 @@ test.describe('responsive layout', () => {
     // system already covers) is gone and must stay gone.
     const fontRequests: string[] = [];
     page.on('request', (r) => {
+      // Compare the parsed host, not a substring of the whole URL
+      // (CodeQL js/incomplete-url-substring-sanitization).
       const url = r.url();
-      if (url.includes('fonts.googleapis.com') || url.includes('fonts.gstatic.com')) {
+      let host = '';
+      try {
+        host = new URL(url).hostname;
+      } catch {
+        // data: / blob: URLs and the like carry no font host
+      }
+      if (host === 'fonts.googleapis.com' || host === 'fonts.gstatic.com') {
         fontRequests.push(url);
       }
     });

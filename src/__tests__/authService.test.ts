@@ -44,7 +44,7 @@ async function readAuthCookiePayload() {
     key,
     decodeBase64Url(encodedCiphertext),
   );
-  return JSON.parse(new TextDecoder().decode(plaintext)) as { athleteId: string; expiresAt: number; user: { id: string; name: string } };
+  return JSON.parse(new TextDecoder().decode(plaintext)) as { athleteId: string; expiresAt: number; user: { id: string; name: string; gender?: string } };
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -546,6 +546,23 @@ describe('AuthService', () => {
       const parsed = JSON.parse(stored!);
       expect(parsed.id).toBe('i123');
       expect(parsed.name).toBe(mockUser.name);
+    });
+
+    it('keeps the profile gender out of the clear-text sessionStorage snapshot', async () => {
+      // CodeQL js/clear-text-storage-of-sensitive-data: the athlete's sex is
+      // sensitive. It lives in memory and in the AES-GCM cookie only.
+      vi.stubGlobal('fetch', vi.fn()
+        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(mockTokenResponse) })
+        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ ...mockUser, sex: 'F' }) }),
+      );
+
+      await service.handleCallback('auth-code', 'valid-state');
+      const parsed = JSON.parse(sessionStorage.getItem('vr_auth_user')!) as Record<string, unknown>;
+      expect(parsed).not.toHaveProperty('gender');
+      expect(parsed.id).toBe('i123');
+      expect(service.getUser()?.gender).toBe('female');
+      const cookie = await readAuthCookiePayload();
+      expect(cookie?.user.gender).toBe('female');
     });
 
     it('returns null when token exchange fails', async () => {

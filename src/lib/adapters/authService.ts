@@ -124,6 +124,18 @@ interface RawAthleteProfile {
   sex?: string;
 }
 
+/**
+ * The clear-text sessionStorage copy of the signed-in user, used only for a
+ * synchronous restore on reload. The athlete's sex is sensitive personal data
+ * (CodeQL js/clear-text-storage-of-sensitive-data), so it is left out here: it
+ * stays in memory and in the AES-GCM-encrypted session cookie, which the async
+ * cookie restore reads back into `currentUser` right after construction.
+ */
+export function sessionSnapshot(user: AuthUser): Omit<AuthUser, 'gender'> {
+  const { id, name, email, avatarUrl } = user;
+  return avatarUrl === undefined ? { id, name, email } : { id, name, email, avatarUrl };
+}
+
 /** Map the intervals.icu `sex` field ("M"/"F") to the app's gender, or undefined. */
 export function genderFromSex(sex?: string | null): 'male' | 'female' | undefined {
   const s = sex?.trim().toLowerCase();
@@ -547,7 +559,7 @@ export class AuthService {
         void client.put('intervals', tokens.refreshToken, tokens.expiresAt).catch(() => { /* soft-fail */ });
       }
     }
-    sessionStorage.setItem(SK_USER, JSON.stringify(user));
+    sessionStorage.setItem(SK_USER, JSON.stringify(sessionSnapshot(user)));
     await this.persistCookieSession(user);
 
     this.scheduleRefresh(tokens.expiresAt);
@@ -607,7 +619,7 @@ export class AuthService {
     }
 
     this.currentUser = payload.user;
-    sessionStorage.setItem(SK_USER, JSON.stringify(payload.user));
+    sessionStorage.setItem(SK_USER, JSON.stringify(sessionSnapshot(payload.user)));
     await this.persistCookieSession(payload.user, payload.athleteId);
     // Access token is not persisted; silently refresh to get a new one.
     this.refreshAccessToken().catch(console.error);

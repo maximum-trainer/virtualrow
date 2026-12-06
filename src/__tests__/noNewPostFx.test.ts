@@ -50,13 +50,15 @@ const walk = (dir: string): string[] => {
   return out;
 };
 
+// Escape every RegExp metacharacter, backslash included (CodeQL
+// js/incomplete-sanitization): a module path like `./a.b` must match literally.
+const escapeRegExp = (text: string): string =>
+  text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+
 const importedNames = (contents: string, module: string): Set<string> => {
   const names = new Set<string>();
   const pattern = new RegExp(
-    String.raw`import\s*\{([^}]+)\}\s*from\s*['"]${module.replace(
-      /[/]/g,
-      '\\/',
-    )}['"]`,
+    String.raw`import\s*\{([^}]+)\}\s*from\s*['"]${escapeRegExp(module)}['"]`,
     'g',
   );
   for (const match of contents.matchAll(pattern)) {
