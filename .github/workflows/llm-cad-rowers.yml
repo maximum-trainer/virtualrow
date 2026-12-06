@@ -82,7 +82,7 @@ jobs:
       # #672: the crewed GLBs carry the HD llm-cad body from scripts/crew_body.py.
       - name: Setup Python
         if: steps.guard.outputs.skip != 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
