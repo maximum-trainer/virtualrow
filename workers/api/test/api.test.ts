@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
+import type { FetchAthlete } from '../src/auth';
 import { createHandler, type Env } from '../src/worker';
 import { migratedDb } from './helpers/sqliteD1';
 import type { DatabaseSync } from 'node:sqlite';
@@ -11,7 +12,7 @@ const TOKENS: Record<string, { id: string; name: string; email: string }> = {
 
 let env: Env;
 let raw: DatabaseSync;
-let fetchAthlete: ReturnType<typeof vi.fn>;
+let fetchAthlete: Mock<FetchAthlete>;
 let handler: ReturnType<typeof createHandler>;
 
 function call(path: string, init: RequestInit & { token?: string; origin?: string } = {}) {
