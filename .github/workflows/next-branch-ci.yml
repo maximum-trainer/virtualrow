@@ -39,6 +39,25 @@ permissions:
   contents: read
 
 jobs:
+  # #1047: `main` only takes promotions from `dev`. The main ruleset requires
+  # this check, so a PR into main from any other branch cannot merge.
+  promotion-source:
+    name: promotion-source
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Only dev may merge into main
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::PRs into main must come from this repo's dev branch (got $HEAD_REPO:$HEAD_REF). Target dev instead; see docs/deploy.md."
+            exit 1
+          fi
+          echo "Promotion from dev: OK"
+
   preflight:
     uses: ./.github/workflows/npm-preflight.yml
 
