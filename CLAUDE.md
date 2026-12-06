@@ -112,7 +112,7 @@ Two live versions, both free (GitHub Pages + Cloudflare free tiers). [docs/deplo
 | Production | `main` | `https://maximum-trainer.github.io/virtualrow/app/` | `virtualrow-api` | `virtualrow-prod` |
 | Dev | `dev` | `https://maximum-trainer.github.io/virtualrow/dev/` | `virtualrow-api-dev` | `virtualrow-dev` |
 
-- **Feature and fix PRs target `dev`.** Only `dev` → `main` promotion PRs and hotfixes target `main`. After a hotfix on `main`, bring `dev` up to date with `main` before the next promotion.
+- **Every PR targets `dev`, hotfixes included.** The only PR into `main` is a `dev` → `main` promotion, merged with a **merge commit** (not rebase or squash, which would fork `dev` from `main`). The `main` ruleset enforces this: PR required, merge commits only, and the `promotion-source` check fails any PR into `main` from another branch.
 - **Never cross the streams:** a dev build talks to the dev Worker and DB, production to production. Migrations reach `virtualrow-prod` only by promotion.
 - **No debug in production.** `VITE_DEPLOY_ENV=production` (set only by the production Pages build) removes the 🐛 debug panel and its simulators, `/smoke/*`, `?review=1`, and every `__PLAYWRIGHT_TESTING` seam. Gate any new debug UI, route, global or URL switch on `DEBUG_TOOLS` or `testSeamsEnabled()` from `src/lib/deployEnv.ts`, and read `window.__PLAYWRIGHT_TESTING` only through `testSeamsEnabled()`. Unset (local, unit tests, Playwright) keeps everything on. `node scripts/check-prod-bundle.mjs build` fails the deploy if a debug marker survives.
 
