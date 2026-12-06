@@ -100,7 +100,7 @@ jobs:
 
       - name: Setup Python for llm-cad
         if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && steps.diff.outputs.courses != ''
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
