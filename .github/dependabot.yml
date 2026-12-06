@@ -1,0 +1,18 @@
+# Dependency update PRs target `dev`: `main` only takes promotions from `dev` (#1047).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/workers/api"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"

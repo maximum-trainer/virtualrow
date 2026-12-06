@@ -13,7 +13,15 @@ Local dev, unit tests and every Playwright build leave `VITE_DEPLOY_ENV` unset.
 
 - Feature and fix PRs target **`dev`**. Merging one redeploys the dev site (and, if it touches `workers/api/**` or `db/migrations/**`, the dev Worker and DB).
 - **Promotion:** a PR from `dev` to `main`, rebase-merged. Merging it redeploys production.
-- **Hotfix:** a PR straight to `main`. Afterwards bring `dev` up to date with `main` before the next promotion, so `dev` never lacks a fix production has.
+- **Hotfix:** same path as any fix: PR into `dev`, check it on `/virtualrow/dev/`, then promote straight away.
+- **Promotion merge method:** always a **merge commit**. A rebase or squash merge gives `main` new commits that `dev` lacks, and the next promotion then replays or conflicts.
+
+### Branch rules (rulesets)
+
+- `main-branch-rulset` on `main`: no deletion, no force-push, pull request required with merge commits only, required checks `promotion-source` and CodeQL code scanning + code quality. GitHub Actions may bypass (the marketing-screenshot job commits back to `main`).
+- `dev-branch-ruleset` on `dev`: no deletion, no force-push. CodeQL default setup only analyses `main` and PRs into it, so `dev` does not require code-scanning results.
+- `promotion-source` (in `next-branch-ci.yml`) fails any PR into `main` whose head is not this repo's `dev`.
+- Dependabot PRs target `dev` (`.github/dependabot.yml`).
 - Migrations are forward-only (see [d1.md](d1.md)) and reach `virtualrow-prod` only through a promotion.
 
 CI (`next-branch-ci.yml`) runs on pushes to and PRs into both `main` and `dev`.
