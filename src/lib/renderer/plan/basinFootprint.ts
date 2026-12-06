@@ -12,9 +12,12 @@
  *   - The curved rim extends into the half-plane on the far side of the
  *     finish line (`outwardAngle` on the basin footprint); for the finish
  *     basin the outward direction is +tangent, for the start basin −tangent.
- *   - The buoy (`a02-buoy-turn-cylinder`) sits on the straight-edge
- *     midpoint — the terminus. The scull U-turns around it on a
- *     `BASIN_TURN_RADIUS_M` arc; see `basinTraversalAt`.
+ *   - The buoy (`a02-buoy-turn-cylinder`) sits in the middle of the
+ *     half-disc, `BASIN_BUOY_OFFSET_M` out from the terminus along
+ *     `outwardAngle` (`basinBuoyPosition`). The scull leaves the terminus,
+ *     loops round it at `BASIN_TURN_RADIUS_M` and comes back to the
+ *     terminus heading the other way (`basinTurn.ts`). The whole turn
+ *     stays inside the half-disc.
  *
  * `buildBasinDisc` emits the half-disc as a centred fan over `[outwardAngle
  * − π/2, outwardAngle + π/2]`, packed with the same vertex layout as
@@ -33,12 +36,12 @@ import { WATER_SURFACE_Y, type WaterStripGeometry } from './waterStrip';
  */
 export const BASIN_RADIUS_M = 20;
 
-/**
- * #1033 — the single scull U-turns on a small arc around the buoy at the
- * basin centre; the boat does not swing through the full 40 m-wide
- * half-disc. 3 m gives the hull room to clear the buoy on either side.
- */
-export const BASIN_TURN_RADIUS_M = 3;
+/** How far into the half-disc the turning buoy sits: its middle. */
+export const BASIN_BUOY_OFFSET_M = BASIN_RADIUS_M / 2;
+
+/** Radius of the scull's loop round the buoy. Buoy offset + loop radius
+ *  (15 m) and the loop's width (±5 m) stay inside the 20 m half-disc. */
+export const BASIN_TURN_RADIUS_M = 5;
 
 /** Default rim resolution for the basin half-disc. 32 keeps the arc smooth
  * at 20 m radius without blowing the water pass index budget. */
@@ -114,6 +117,16 @@ const zeroBasin = (): BasinFootprint => ({
   tangentAngle: 0,
   outwardAngle: 0,
 });
+
+/** Where the basin's turning buoy sits: `BASIN_BUOY_OFFSET_M` along the
+ *  outward direction from the terminus. Not on the terminus itself, where
+ *  it sat under the boat's start pose and was never seen. */
+export const basinBuoyPosition = (basin: BasinFootprint): Vec3 =>
+  vec3(
+    basin.center[0] + Math.sin(basin.outwardAngle) * Math.min(BASIN_BUOY_OFFSET_M, basin.radius),
+    WATER_SURFACE_Y,
+    basin.center[2] + Math.cos(basin.outwardAngle) * Math.min(BASIN_BUOY_OFFSET_M, basin.radius),
+  );
 
 export interface BuildBasinDiscOptions {
   /** Rim subdivisions; default 32. */

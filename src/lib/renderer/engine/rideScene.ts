@@ -158,7 +158,7 @@ import {
 } from './fleet';
 import { DEFAULT_WATER_HALF_WIDTH_M, buildWaterStrip } from '../plan/waterStrip';
 import { GLB_WATER_MARGIN_METRES, lakeWater, poolsOffWater, routeWaterFootprint, surfaceAt, withBasins, withLakes } from '../plan/waterFootprint';
-import { basinsForRoute } from '../plan/basinFootprint';
+import { basinBuoyPosition, basinsForRoute } from '../plan/basinFootprint';
 import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
 import { assetUrl } from '../../utils/assetUrl';
 import { loadSceneryManifest } from '../../utils/sceneryManifest';
@@ -785,15 +785,19 @@ export const createRideScene = async (
   // triangles over them give way to the water pass that draws the discs
   // (#929). On the fallback smoke-page curve we still add them so smoke
   // scenes show a consistent basin footprint.
-  const basinOutlines = (() => {
-    const { start, finish } = basinsForRoute(waterCurveSource.map(([x, y, z]) => vec3(x, y, z)), {
-      closed: isSceneryRoute(opts.route) ? !!opts.route.isClosedLoop : false,
-    });
-    return [
-      { centerX: start.center[0], centerZ: start.center[2], radius: start.radius },
-      { centerX: finish.center[0], centerZ: finish.center[2], radius: finish.radius },
-    ];
-  })();
+  const basinFootprints = basinsForRoute(
+    waterCurveSource.map(([x, y, z]) => vec3(x, y, z)),
+    { closed: isSceneryRoute(opts.route) ? !!opts.route.isClosedLoop : false },
+  );
+  const basinOutlines = [
+    { centerX: basinFootprints.start.center[0], centerZ: basinFootprints.start.center[2], radius: basinFootprints.start.radius },
+    { centerX: basinFootprints.finish.center[0], centerZ: basinFootprints.finish.center[2], radius: basinFootprints.finish.radius },
+  ];
+  // The turning buoy sits in the middle of each half-disc, not on the
+  // terminus where it hid under the boat's start pose (`basinBuoyPosition`).
+  const basinBuoyPlacements = [basinFootprints.start, basinFootprints.finish]
+    .filter((b) => b.radius > 0)
+    .map((b) => basinBuoyPosition(b));
   const routeWaterWithBasins = withBasins(routeWater, basinOutlines);
   const rejectOnWater = hasRouteCurve ? routeWaterWithBasins : { contains: () => false };
   // #742 FR5 — where the lake polygons are drawn, the banks laid along the
@@ -1809,17 +1813,14 @@ export const createRideScene = async (
     trs[14] = stake.z;
     byModel.get('a02-buoy-turn-cylinder')?.push(trs);
   }
-  // #1033 — one turning buoy at each basin centre (the terminus itself),
-  // on the midpoint of the half-disc's straight edge. The scull U-turns
-  // around it (`BASIN_TURN_RADIUS_M`, characterPlacement.ts). Reuses the
-  // existing a02 turn-buoy kit model (#1033 D "Reuse a02 buoy").
-  for (const basinCenter of [basinOutlines[0], basinOutlines[1]]) {
-    if (basinCenter.radius === 0) continue;
+  // #1033 — one turning buoy in each half-disc; the scull loops round it
+  // (`basinTurn.ts`). Reuses the a02 turn-buoy kit model.
+  for (const buoy of basinBuoyPlacements) {
     const trs = mat4();
     mat4Identity(trs);
     trs[0] = ASSET_SCALE; trs[5] = ASSET_SCALE; trs[10] = ASSET_SCALE;
-    trs[12] = basinCenter.centerX;
-    trs[14] = basinCenter.centerZ;
+    trs[12] = buoy[0];
+    trs[14] = buoy[2];
     byModel.get('a02-buoy-turn-cylinder')?.push(trs);
   }
   // Combine course-furniture + GLB-scenery instance transforms into one map,
