@@ -90,12 +90,15 @@ const trianglesAtRung = (id: string, rung: SceneryLodRung): number => {
   return entry.triangles;
 };
 
-describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (course) => {
+const HQ_TIERS = ['high', 'extra-high'] as const;
+const CASES = COURSES.flatMap((c) => HQ_TIERS.map((tier) => ({ ...c, tier })));
+
+describe.each(CASES)('#973 AC5 — $tier triangle total on $name', (course) => {
   const coordinates = routeOf(course.file);
   const route = routeFor(course.id, course.name, coordinates);
 
-  it('stays inside RENDER_BUDGET["extra-high"].triangles at a representative frame', () => {
-    const scene = toEngineRoute(route, null, 'extra-high');
+  it('stays inside RENDER_BUDGET[tier].triangles at a representative frame', () => {
+    const scene = toEngineRoute(route, null, course.tier);
     expect(scene).toBeDefined();
     const groups = scene?.sceneryGlbs ?? [];
     expect(groups.length).toBeGreaterThan(0);
@@ -114,18 +117,18 @@ describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (cours
         const [x, , z] = instance.position;
         const d = Math.hypot(x - SAMPLE_EYE[0], z - SAMPLE_EYE[1]);
         if (d > maxDrawM) continue;
-        const rung = pickSceneryLod(d, 'extra-high', rungs);
+        const rung = pickSceneryLod(d, course.tier, rungs);
         total += trianglesAtRung(group.id, rung);
       }
     }
 
-    expect(total, 'extra-high per-frame scenery triangles at route midpoint').toBeLessThanOrEqual(
-      RENDER_BUDGET['extra-high'].triangles,
+    expect(total, `${course.tier} per-frame scenery triangles at route midpoint`).toBeLessThanOrEqual(
+      RENDER_BUDGET[course.tier].triangles,
     );
   });
 
   it('draws HQ for every hero instance inside the 40 m near-cone', () => {
-    const scene = toEngineRoute(route, null, 'extra-high');
+    const scene = toEngineRoute(route, null, course.tier);
     const groups = scene?.sceneryGlbs ?? [];
     for (const group of groups) {
       const rungs = rungsFor(group.id);
@@ -136,7 +139,7 @@ describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (cours
         if (d >= SCENERY_LOD0_HQ_METRES) continue;
         if (d >= SCENERY_LOD1_METRES) continue;
         expect(
-          pickSceneryLod(d, 'extra-high', rungs),
+          pickSceneryLod(d, course.tier, rungs),
           `${group.id} at ${d.toFixed(1)} m within the HQ cone`,
         ).toBe('lod0_hq');
       }

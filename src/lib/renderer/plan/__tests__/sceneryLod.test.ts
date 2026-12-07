@@ -45,12 +45,12 @@ describe('#973 pickSceneryLod', () => {
     );
   });
 
-  it('returns lod0_hq only when tier is extra-high AND distance < 40 AND HQ is loaded (#1015)', () => {
+  it('returns lod0_hq only when tier is high or extra-high AND distance < 40 AND HQ is loaded', () => {
     fc.assert(
       fc.property(distanceArb, tierArb, rungsArb, (d, t, rungs) => {
         const result = pickSceneryLod(d, t, rungs);
         if (result === 'lod0_hq') {
-          expect(t).toBe('extra-high');
+          expect(['high', 'extra-high']).toContain(t);
           expect(d).toBeLessThan(SCENERY_LOD0_HQ_METRES);
           expect(rungs.has('lod0_hq')).toBe(true);
         }
@@ -58,11 +58,11 @@ describe('#973 pickSceneryLod', () => {
     );
   });
 
-  it('picks HQ inside 40 m on extra-high when it is loaded', () => {
+  it('picks HQ inside 40 m on high and extra-high when it is loaded', () => {
     fc.assert(
       fc.property(
         fc.double({ min: 0, max: SCENERY_LOD0_HQ_METRES - 0.001, noNaN: true }),
-        fc.constantFrom<PerformanceMode>('extra-high'),
+        fc.constantFrom<PerformanceMode>('high', 'extra-high'),
         (d, t) => {
           const rungs = new Set<SceneryLodRung>(['lod0_hq', 'lod0', 'lod1']);
           expect(pickSceneryLod(d, t, rungs)).toBe('lod0_hq');
@@ -71,9 +71,9 @@ describe('#973 pickSceneryLod', () => {
     );
   });
 
-  it('never picks HQ on basic / low / medium / high (#1015)', () => {
+  it('never picks HQ on basic / low / medium', () => {
     fc.assert(
-      fc.property(distanceArb, fc.constantFrom<PerformanceMode>('basic', 'low', 'medium', 'high'), rungsArb, (d, t, rungs) => {
+      fc.property(distanceArb, fc.constantFrom<PerformanceMode>('basic', 'low', 'medium'), rungsArb, (d, t, rungs) => {
         expect(pickSceneryLod(d, t, rungs)).not.toBe('lod0_hq');
       }),
     );
