@@ -2780,6 +2780,10 @@ export const createRideScene = async (
       readonly distanceOffsetM: number;
       readonly speedMps: number;
       readonly strokeRate?: number;
+      /** #1083 D1 — [0, 1), 0 = catch. When set, the slot's phase follows. */
+      readonly strokePhase?: number;
+      /** #1083 D1 — drive fraction of the stroke cycle. */
+      readonly driveRatio?: number;
     }
     const testRemoteRowers = (globalThis as unknown as {
       window?: {
@@ -2806,6 +2810,8 @@ export const createRideScene = async (
               distanceM: Math.max(0, local + seed.distanceOffsetM),
               speedMps: seed.speedMps,
               ...(typeof seed.strokeRate === 'number' ? { strokeRate: seed.strokeRate } : {}),
+              ...(typeof seed.strokePhase === 'number' ? { strokePhase: seed.strokePhase } : {}),
+              ...(typeof seed.driveRatio === 'number' ? { driveRatio: seed.driveRatio } : {}),
               tClient: t,
               tReceived: t,
             }));
