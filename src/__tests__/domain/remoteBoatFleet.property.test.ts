@@ -4,8 +4,12 @@ import fc from 'fast-check';
 import type { RemoteRower } from '../../lib/adapters/presenceService';
 import { EVICT_AFTER_MS } from '../../lib/renderer/plan/remoteBoats';
 import {
+  DEFAULT_DRIVE_RATIO,
+  MIN_ANIMATION_STROKE_RATE_SPM,
   REMOTE_FLEET_CAPACITY,
+  REMOTE_ROWER_BILLBOARD_M,
   planRemoteBoatFleet,
+  strokePhaseAt,
 } from '../../lib/renderer/plan/remoteBoatFleet';
 
 const SEED = 0x43800042;
@@ -96,6 +100,92 @@ describe('planRemoteBoatFleet', () => {
     for (let i = REMOTE_FLEET_CAPACITY; i < rowers.length; i += 1) {
       expect(kept.has(rowers[i]!.playerId)).toBe(false);
     }
+  });
+
+  // #1083 — stroke animation and LOD.
+  describe('#1083 stroke animation and LOD', () => {
+    const base = { displayName: '', routeId: 'route', distanceM: 0, speedMps: 3, tClient: 0, tReceived: 0 };
+
+    it('passes stroke phase, rate and drive ratio through to the slot', () => {
+      const r: RemoteRower = {
+        ...base,
+        playerId: 'with-phase',
+        strokeRate: 28,
+        strokePhase: 0.25,
+        driveRatio: 0.45,
+      };
+      const plan = planRemoteBoatFleet([r], 0, 0);
+      expect(plan.slots[0]).toMatchObject({
+        strokePhase: 0.25,
+        strokeRateSpm: 28,
+        driveRatio: 0.45,
+        hasPhaseData: true,
+      });
+    });
+
+    it('falls back to a deterministic phase seed when no phase data arrived', () => {
+      const r: RemoteRower = { ...base, playerId: 'anon-a', strokeRate: 24 };
+      const plan = planRemoteBoatFleet([r], 0, 0);
+      const plan2 = planRemoteBoatFleet([r], 0, 0);
+      const slot = plan.slots[0]!;
+      expect(slot.hasPhaseData).toBe(false);
+      expect(slot.strokePhase).toBeGreaterThanOrEqual(0);
+      expect(slot.strokePhase).toBeLessThan(1);
+      expect(plan2.slots[0]?.strokePhase).toBe(slot.strokePhase);
+    });
+
+    it('seeds different ids to different phases so they stroke out of unison', () => {
+      // Sample across ten distinct ids; mean seed spread must be above 0.1.
+      const seeds: number[] = [];
+      for (let i = 0; i < 10; i += 1) {
+        const r: RemoteRower = { ...base, playerId: `anon-${i}`, strokeRate: 24 };
+        seeds.push(planRemoteBoatFleet([r], 0, 0).slots[0]!.strokePhase);
+      }
+      const unique = new Set(seeds);
+      expect(unique.size).toBe(seeds.length);
+    });
+
+    it('floors a tiny or missing spm at the minimum animation rate', () => {
+      const r: RemoteRower = { ...base, playerId: 'crawl', strokeRate: 5 };
+      const [slot] = planRemoteBoatFleet([r], 0, 0).slots;
+      expect(slot?.strokeRateSpm).toBe(MIN_ANIMATION_STROKE_RATE_SPM);
+    });
+
+    it('defaults the drive ratio when none was published', () => {
+      const r: RemoteRower = { ...base, playerId: 'no-dr' };
+      const [slot] = planRemoteBoatFleet([r], 0, 0).slots;
+      expect(slot?.driveRatio).toBe(DEFAULT_DRIVE_RATIO);
+    });
+
+    it('flips useBillboard above REMOTE_ROWER_BILLBOARD_M, keeps it off inside', () => {
+      const near: RemoteRower = { ...base, playerId: 'near', distanceM: 10 };
+      const far: RemoteRower = { ...base, playerId: 'far', distanceM: 10 + REMOTE_ROWER_BILLBOARD_M + 5 };
+      const plan = planRemoteBoatFleet([near, far], 10, 0);
+      const byId = new Map(plan.slots.map((s) => [s.playerId, s]));
+      expect(byId.get('near')?.useBillboard).toBe(false);
+      expect(byId.get('far')?.useBillboard).toBe(true);
+    });
+
+    it('strokePhaseAt wraps back into [0, 1) across a cycle', () => {
+      // 30 spm → one stroke is 2 s. Anchor the rower at tReceived = nowMs so
+      // ageMs = 0 and slot.tAnchorMs = nowMs; advancing from there is cleaner.
+      const r: RemoteRower = {
+        ...base,
+        playerId: 'p',
+        strokeRate: 30,
+        strokePhase: 0.5,
+        tReceived: 1_000,
+      };
+      const plan = planRemoteBoatFleet([r], 0, 1_000);
+      const slot = plan.slots[0]!;
+      expect(slot.tAnchorMs).toBe(1_000);
+      // At the anchor: unchanged.
+      expect(strokePhaseAt(slot, 1_000)).toBeCloseTo(0.5, 5);
+      // +1 s: advance half a stroke; 0.5 + 0.5 = 1.0 wraps to 0.
+      expect(strokePhaseAt(slot, 2_000)).toBeCloseTo(0.0, 5);
+      // +2 s: a full cycle; back to 0.5.
+      expect(strokePhaseAt(slot, 3_000)).toBeCloseTo(0.5, 5);
+    });
   });
 
   it('attaches the deterministic hull tint to each slot', () => {

@@ -16,6 +16,13 @@ export interface RemoteRower {
   readonly distanceM: number;
   readonly speedMps: number;
   readonly strokeRate?: number;
+  /**
+   * #1083 D1 — stroke-cycle fraction at the publisher's clock `tClient`,
+   * [0, 1), where 0 = catch. Advanced by the renderer each frame.
+   */
+  readonly strokePhase?: number;
+  /** #1083 D1 — drive fraction of the stroke cycle; typical sculling range. */
+  readonly driveRatio?: number;
   /** Monotonic client clock at publish (ms). */
   readonly tClient: number;
   /** Local clock when this update was received (ms). */
@@ -28,6 +35,8 @@ export interface PresenceUpdate {
   readonly distanceM: number;
   readonly speedMps: number;
   readonly strokeRate?: number;
+  readonly strokePhase?: number;
+  readonly driveRatio?: number;
 }
 
 /**

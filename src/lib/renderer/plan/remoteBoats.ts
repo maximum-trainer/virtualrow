@@ -27,6 +27,9 @@ export interface SmoothedRemoteRower {
   readonly displayName: string;
   readonly distanceM: number;
   readonly speedMps: number;
+  readonly strokeRate?: number;
+  readonly strokePhase?: number;
+  readonly driveRatio?: number;
   readonly ageMs: number;
   readonly visibility: RemoteBoatVisibility;
   /** [0, 1]; 1 at age 0, fades linearly from `STALE_AFTER_MS` to `EVICT_AFTER_MS`. */
@@ -74,6 +77,9 @@ export const smoothRemoteRower = (
     displayName: rower.displayName,
     distanceM,
     speedMps,
+    ...(rower.strokeRate === undefined ? {} : { strokeRate: rower.strokeRate }),
+    ...(rower.strokePhase === undefined ? {} : { strokePhase: rower.strokePhase }),
+    ...(rower.driveRatio === undefined ? {} : { driveRatio: rower.driveRatio }),
     ageMs,
     visibility,
     alpha,
