@@ -106,6 +106,26 @@ describe('planRemoteBoatFleet', () => {
   describe('#1083 stroke animation and LOD', () => {
     const base = { displayName: '', routeId: 'route', distanceM: 0, speedMps: 3, tClient: 0, tReceived: 0 };
 
+    it('passes appearance through to the slot (D5)', () => {
+      const r: RemoteRower = {
+        ...base,
+        playerId: 'with-appearance',
+        appearance: {
+          crew: 'female',
+          top: [0.1, 0.2, 0.3],
+          shorts: [0.4, 0.5, 0.6],
+          shoes: [0, 0, 0],
+          hair: [0.2, 0.1, 0.05],
+          hat: [1, 1, 1],
+          hairstyle: 'short',
+          hatStyle: 'cap',
+        },
+      };
+      const [slot] = planRemoteBoatFleet([r], 0, 0).slots;
+      expect(slot?.appearance?.crew).toBe('female');
+      expect(slot?.appearance?.top).toEqual([0.1, 0.2, 0.3]);
+    });
+
     it('passes stroke phase, rate and drive ratio through to the slot', () => {
       const r: RemoteRower = {
         ...base,
