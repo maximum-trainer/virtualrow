@@ -112,9 +112,24 @@ playwright/
 
 docs/
  index.html                       # GitHub Pages landing page (no build step)
+ architecture.md                  # Application architecture map
+ rendering.md                     # WebGPU engine and scene composition
+ deploy.md                        # Deployment topology (dev + prod)
+ observability.md                 # Telemetry, crash reports, issue triage
  d1.md                            # Cloudflare D1 operations reference
  fit-upload-verification.md       # intervals.icu FIT upload walkthrough
+ mobile-parity-matrix.md          # Mobile viewport + WebKit coverage
 ```
+
+## Documentation map
+
+- [agents.md](agents.md) — architecture and implementation rules (authoritative)
+- [docs/architecture.md](docs/architecture.md) — orientation: layers, services, runtime shape
+- [docs/rendering.md](docs/rendering.md) — WebGPU engine, passes, GLB kit, tiers, visual tests
+- [docs/deploy.md](docs/deploy.md) — `dev` + `main` Pages / Worker / D1 topology, branch rules
+- [docs/observability.md](docs/observability.md) — telemetry → triage → issue workflow
+- [docs/d1.md](docs/d1.md) — Cloudflare D1 operations reference
+- [DEVELOPMENT.md](DEVELOPMENT.md) — day-to-day development details
 
 ## Testing
 
