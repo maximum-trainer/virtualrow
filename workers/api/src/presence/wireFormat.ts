@@ -13,6 +13,14 @@ export interface ClientPublish {
   readonly speedMps: number;
   readonly hueDeg: number;
   readonly strokeRate?: number;
+  /**
+   * #1083 D1 — stroke-cycle fraction at publish time, [0, 1), 0 = catch.
+   * Combined with `strokeRate` and the roster `tMs`, each client advances
+   * the remote rower's animation to the correct phase at frame time.
+   */
+  readonly strokePhase?: number;
+  /** #1083 D1 — drive fraction of the stroke cycle; typical sculling range. */
+  readonly driveRatio?: number;
 }
 
 export interface ServerRoster {
@@ -24,6 +32,8 @@ export interface ServerRoster {
     readonly speedMps: number;
     readonly hueDeg: number;
     readonly strokeRate?: number;
+    readonly strokePhase?: number;
+    readonly driveRatio?: number;
   }>;
 }
 
@@ -43,10 +53,22 @@ export function parsePublish(raw: unknown): ClientPublish | null {
   if (!isFiniteNumber(speedMps) || speedMps < -20 || speedMps > 20) return null;
   if (!isFiniteNumber(hueDeg) || hueDeg < 0 || hueDeg >= 360) return null;
   const strokeRate = v['strokeRate'];
-  const out: ClientPublish = { kind: 'publish', distanceM, speedMps, hueDeg };
-  if (strokeRate === undefined) return out;
-  if (!isFiniteNumber(strokeRate) || strokeRate < 0 || strokeRate > 60) return null;
-  return { ...out, strokeRate };
+  let out: ClientPublish = { kind: 'publish', distanceM, speedMps, hueDeg };
+  if (strokeRate !== undefined) {
+    if (!isFiniteNumber(strokeRate) || strokeRate < 0 || strokeRate > 60) return null;
+    out = { ...out, strokeRate };
+  }
+  const strokePhase = v['strokePhase'];
+  if (strokePhase !== undefined) {
+    if (!isFiniteNumber(strokePhase) || strokePhase < 0 || strokePhase >= 1) return null;
+    out = { ...out, strokePhase };
+  }
+  const driveRatio = v['driveRatio'];
+  if (driveRatio !== undefined) {
+    if (!isFiniteNumber(driveRatio) || driveRatio < 0.2 || driveRatio > 0.6) return null;
+    out = { ...out, driveRatio };
+  }
+  return out;
 }
 
 function isFiniteNumber(v: unknown): v is number {

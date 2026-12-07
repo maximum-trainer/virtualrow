@@ -28,4 +28,26 @@ describe('parsePublish', () => {
   ])('rejects %s', (_label, payload) => {
     expect(parsePublish(payload)).toBeNull();
   });
+
+  // #1083 — stroke phase so remote sculls can animate from the publisher's catch timing.
+  it('accepts an optional strokePhase and driveRatio', () => {
+    expect(
+      parsePublish({ ...base, strokeRate: 28, strokePhase: 0.25, driveRatio: 0.4 }),
+    ).toEqual({ ...base, strokeRate: 28, strokePhase: 0.25, driveRatio: 0.4 });
+  });
+
+  it('accepts a strokePhase without a driveRatio', () => {
+    expect(parsePublish({ ...base, strokePhase: 0.5 })).toEqual({ ...base, strokePhase: 0.5 });
+  });
+
+  it.each([
+    ['strokePhase 1', { ...base, strokePhase: 1 }],
+    ['strokePhase negative', { ...base, strokePhase: -0.01 }],
+    ['strokePhase NaN', { ...base, strokePhase: Number.NaN }],
+    ['driveRatio too low', { ...base, driveRatio: 0.1 }],
+    ['driveRatio too high', { ...base, driveRatio: 0.7 }],
+    ['driveRatio NaN', { ...base, driveRatio: Number.NaN }],
+  ])('rejects %s', (_label, payload) => {
+    expect(parsePublish(payload)).toBeNull();
+  });
 });

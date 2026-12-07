@@ -53,6 +53,8 @@ interface RosterFrame {
     readonly speedMps: number;
     readonly hueDeg: number;
     readonly strokeRate?: number;
+    readonly strokePhase?: number;
+    readonly driveRatio?: number;
   }>;
 }
 
@@ -118,6 +120,8 @@ export class WsPresenceService {
         speedMps: update.speedMps,
         hueDeg: hashHue(s.playerId),
         ...(update.strokeRate === undefined ? {} : { strokeRate: update.strokeRate }),
+        ...(update.strokePhase === undefined ? {} : { strokePhase: update.strokePhase }),
+        ...(update.driveRatio === undefined ? {} : { driveRatio: update.driveRatio }),
       };
       try {
         s.socket.send(JSON.stringify(payload));
@@ -260,6 +264,8 @@ export class WsPresenceService {
         tClient: frame.tMs,
         tReceived: now,
         ...(r.strokeRate === undefined ? {} : { strokeRate: r.strokeRate }),
+        ...(r.strokePhase === undefined ? {} : { strokePhase: r.strokePhase }),
+        ...(r.driveRatio === undefined ? {} : { driveRatio: r.driveRatio }),
       };
       session.rowers.set(r.playerId, remote);
     }
@@ -319,11 +325,29 @@ function asFrame(raw: unknown): ServerFrame | null {
         hueDeg: row['hueDeg'],
       };
       const strokeRate = row['strokeRate'];
-      rowers.push(
-        typeof strokeRate === 'number' && Number.isFinite(strokeRate)
-          ? { ...base, strokeRate }
-          : base,
-      );
+      const strokePhase = row['strokePhase'];
+      const driveRatio = row['driveRatio'];
+      let entry: RosterFrame['rowers'][number] = base;
+      if (typeof strokeRate === 'number' && Number.isFinite(strokeRate)) {
+        entry = { ...entry, strokeRate };
+      }
+      if (
+        typeof strokePhase === 'number' &&
+        Number.isFinite(strokePhase) &&
+        strokePhase >= 0 &&
+        strokePhase < 1
+      ) {
+        entry = { ...entry, strokePhase };
+      }
+      if (
+        typeof driveRatio === 'number' &&
+        Number.isFinite(driveRatio) &&
+        driveRatio >= 0.2 &&
+        driveRatio <= 0.6
+      ) {
+        entry = { ...entry, driveRatio };
+      }
+      rowers.push(entry);
     }
     return { kind: 'roster', tMs: v['tMs'], rowers };
   }
