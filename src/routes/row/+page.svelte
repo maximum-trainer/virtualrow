@@ -34,6 +34,10 @@
   import { observeHudInsets } from '$lib/ui/hudInsets';
   import { isCompactHud, type HudInsets } from '$lib/ui/rowHudPlan';
   import { paletteFromPreference } from '$lib/renderer/plan/crewPalette';
+  import { createPresencePublisher } from '$lib/adapters/presencePublisher';
+  import { presenceService, type RemoteRower } from '$lib/adapters/presenceService';
+  import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
+  import type { RideLocalPresenceUpdate } from '$lib/ui/rideCanvas';
   import { FullscreenStore } from '$lib/ui/fullscreen.svelte';
   import { CameraViewStore } from '$lib/ui/cameraView.svelte';
   import Canvas3DHost, { type CanvasBackend } from '$lib/ui/Canvas3DHost.svelte';
@@ -195,6 +199,41 @@
   // `auto` follows the intervals.icu profile, otherwise male. The engine stays
   // free of this policy — it just loads the GLB url the shell resolves.
   const resolvedCrew = $derived(resolveCrew(auth.user?.gender ?? null, crewPreference.preference));
+
+  // #1083 Phase 4 — wire the local presence publisher and the live-rowers
+  // roster. The publisher's lifecycle is tied to the route: it opens a
+  // session when the ride starts, swaps on route change, and closes on
+  // teardown. The opt-in gate (presenceOptInStore) is off by default so
+  // nothing fires until the rower turns it on in Settings.
+  const presenceSession = $state<{ snapshot: () => readonly RemoteRower[]; close(): void } | null>(null);
+  // Placeholder: the real WS adapter lands behind the `__VR_PRESENCE__`
+  // flag; today this falls through to the stub, which is a no-op. Keep
+  // the wire-up here so turning the flag on is a one-file change.
+  const presencePublisher = $derived.by(() => {
+    if (typeof window === 'undefined') return null;
+    return createPresencePublisher({
+      service: presenceService,
+      auth: {
+        getAccessToken: () => auth.accessToken ?? null,
+        getDisplayName: () => auth.user?.name ?? null,
+      },
+      optInGate: () => presenceOptInStore.isEnabled(),
+      minIntervalMs: 500,
+    });
+  });
+  const publishLocalPresence = $derived((update: RideLocalPresenceUpdate) => {
+    const routeId = routes.selectedRoute?.id;
+    const p = presencePublisher;
+    if (!routeId || !p) return;
+    p.tick({ routeId, ...update });
+  });
+  $effect(() => {
+    const p = presencePublisher;
+    return () => p?.close();
+  });
+  // Roster source: the stub snapshot. Replaced by the WS session's snapshot
+  // when `__VR_PRESENCE__` is turned on.
+  const remoteRowersSource = $derived(() => presenceSession?.snapshot() ?? []);
 </script>
 
 <svelte:head>
@@ -254,6 +293,8 @@
             onBackend={(b) => (canvasBackend = b)}
             onLoadPhase={(phase, status) => (loadReports = new Map(loadReports).set(phase, status))}
             loadingOverlayShown={() => stageEl?.querySelector('.route-loading-bar') != null}
+            {publishLocalPresence}
+            {remoteRowersSource}
           />
 
           {#if workout.current && workout.progress}
