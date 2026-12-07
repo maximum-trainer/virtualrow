@@ -74,6 +74,29 @@ export const DEFAULT_CREW_PALETTE: CrewPalette = {
 };
 
 /**
+ * #1083 D5 — lift the publisher's `PresenceAppearance` (wire-sized, RGB
+ * only) to a renderable `CrewPalette` (RGBA with sensible hairstyle / hat
+ * defaults). The wire validator has already clamped channels into [0, 1].
+ */
+export const crewPaletteFromPresence = (p: {
+  readonly top: readonly [number, number, number];
+  readonly shorts: readonly [number, number, number];
+  readonly shoes: readonly [number, number, number];
+  readonly hair: readonly [number, number, number];
+  readonly hat: readonly [number, number, number];
+  readonly hairstyle?: string;
+  readonly hatStyle?: string;
+}): CrewPalette => ({
+  top: [p.top[0], p.top[1], p.top[2], 1.0],
+  shorts: [p.shorts[0], p.shorts[1], p.shorts[2], 1.0],
+  shoes: [p.shoes[0], p.shoes[1], p.shoes[2], 1.0],
+  hair: [p.hair[0], p.hair[1], p.hair[2], 1.0],
+  hat: [p.hat[0], p.hat[1], p.hat[2], 1.0],
+  hairstyle: (p.hairstyle ?? DEFAULT_CREW_PALETTE.hairstyle) as HairstyleId,
+  hatStyle: (p.hatStyle ?? DEFAULT_CREW_PALETTE.hatStyle) as HatId,
+});
+
+/**
  * The engine-side mirror of `SLOT_NODE_PATTERNS` from
  * `src/components/rower3d/rowerAppearance.ts`. Kept here so the engine does
  * not reach into a React component module at render time, and so a

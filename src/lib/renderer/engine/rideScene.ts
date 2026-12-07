@@ -122,6 +122,7 @@ import {
   classifyPaintSlot,
   paintFor,
   DEFAULT_CREW_PALETTE,
+  crewPaletteFromPresence,
   flatPrimitiveColors,
   tintPrimitiveColors,
   isCrewNodeVisible,
@@ -2890,12 +2891,17 @@ export const createRideScene = async (
         // means "no rower mesh", which keeps the per-frame cost flat at
         // the 20-rower cap.
         if (slot.useBillboard) continue;
-        // #1083 D2 — crew + kit from the deterministic appearance key.
-        const crew: 'male' | 'female' = (slot.appearanceKey & 1) === 0 ? 'female' : 'male';
+        // #1083 D5 — the publisher's own appearance when it arrived, or the
+        // deterministic hash (#1083 D2) fallback for guests and for frames
+        // that haven't carried one yet.
+        const crew: 'male' | 'female' =
+          slot.appearance?.crew ?? ((slot.appearanceKey & 1) === 0 ? 'female' : 'male');
         const ownCrew = crew === playerCrew || boatScullAltPrimitives.length === 0;
         const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
         const primCrew: 'male' | 'female' = ownCrew ? playerCrew : crew;
-        const kit = fleetKitFor(slot.appearanceKey, currentAppearance.top);
+        const kit = slot.appearance
+          ? crewPaletteFromPresence(slot.appearance)
+          : fleetKitFor(slot.appearanceKey, currentAppearance.top);
         const world = remoteFleetWorlds[i]!;
         const heading = remoteFleetHeadings[i]!;
         const trs = scullBoatTrs(remoteFleetScullTrs[i]!, world, heading);
