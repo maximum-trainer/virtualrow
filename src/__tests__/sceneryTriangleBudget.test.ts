@@ -94,6 +94,9 @@ describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (cours
   const coordinates = routeOf(course.file);
   const route = routeFor(course.id, course.name, coordinates);
 
+  // 15s (default 5s): Windows laptop pre-push occasionally hits the 5s cap
+  // under full-suite contention (plan-layer walk is CPU-bound per course).
+  // Runs ~1.4s in isolation; CI unaffected.
   it('stays inside RENDER_BUDGET["extra-high"].triangles at a representative frame', () => {
     const scene = toEngineRoute(route, null, 'extra-high');
     expect(scene).toBeDefined();
@@ -122,7 +125,7 @@ describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (cours
     expect(total, 'extra-high per-frame scenery triangles at route midpoint').toBeLessThanOrEqual(
       RENDER_BUDGET['extra-high'].triangles,
     );
-  });
+  }, 15_000);
 
   it('draws HQ for every hero instance inside the 40 m near-cone', () => {
     const scene = toEngineRoute(route, null, 'extra-high');
@@ -141,5 +144,5 @@ describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (cours
         ).toBe('lod0_hq');
       }
     }
-  });
+  }, 15_000);
 });
