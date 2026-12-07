@@ -157,15 +157,21 @@ def build_assembly(parts):
     return a
 
 
+# Per-part tessellation override, keyed by id(part object): (linear, angular).
+# The HQ tree detail registers its foliage here, so a crown is a few thousand
+# triangles of leaf clumps instead of one 15 000-triangle smooth ellipsoid.
+_PART_TOL = {}
+
+
 def tessellate_part(obj):
     """Export a single part to STL and load vertices/faces via trimesh."""
     import trimesh
+    lin, ang = _PART_TOL.get(id(obj), (TESSELLATION_TOLERANCE, TESSELLATION_ANGULAR_TOLERANCE))
     with tempfile.NamedTemporaryFile(suffix='.stl', delete=False) as f:
         tmp = f.name
     try:
         cq.exporters.export(to_shape(obj), tmp, cq.exporters.ExportTypes.STL,
-                            tolerance=TESSELLATION_TOLERANCE,
-                            angularTolerance=TESSELLATION_ANGULAR_TOLERANCE)
+                            tolerance=lin, angularTolerance=ang)
         m = trimesh.load(tmp, force='mesh')
         return np.array(m.vertices), np.array(m.faces)
     finally:
@@ -633,6 +639,8 @@ def _tree_canopy_flush(name, tier, parts):
 def build(name, tier, dims_label, parts):
     print(f"\n{'='*64}\n{name}\n{'='*64}")
     try:
+        if HQ:
+            parts = _hq_auto(name, tier, parts)
         # bbox from union of all shapes
         comp = cq.Compound.makeCompound([to_shape(o) for o, _ in parts])
         bb = comp.BoundingBox()
@@ -787,13 +795,13 @@ def _verge(half, eave_z, ridge_z, depth, y_front, over=300, face=250):
                        (-half - over, eave_z - 100 + face)]).close()
             .extrude(depth).val().translate((0, y_front + depth, 0)))
 
-def _window(x_, colour_glass, colour_frame, w, h, x, y, z, normal="y", bars=True):
+def _window(x_, colour_glass, colour_frame, w, h, x, y, z, normal="y", bars=True, sign=None):
     """Glazed opening with head, sill, jambs and glazing bars, proud of a wall.
 
     (x, y, z) is the centre of the glass on the wall face; `normal` is the
     axis the wall faces along ("y" or "x"), sign taken from the coordinate.
     """
-    s = 1 if (y if normal == "y" else x) >= 0 else -1
+    s = sign if sign is not None else (1 if (y if normal == "y" else x) >= 0 else -1)
     def b(wd, dp, ht, along, out, up):
         if normal == "y":
             return _bx(wd, dp, ht, x + along, y + s * out, z + up)
@@ -983,6 +991,22 @@ def _hq_a09():
     x.add(TIMBER, _cz(520, 60, 0, 0, 740), _cz(70, 440, 0, 0, 300))  # centre table
     return x.parts()
 
+def _hq_a10():
+    x = _Extra()
+    for y0 in range(-3600, 1700, 280):                            # grip ribs
+        x.add("#A29E96", _slip_strip(y0, y0 + 70, 0, 16, 3600))
+    for xo in (-700, 700):                                        # launching-trolley rails
+        x.add(STEEL, _slip_strip(-3900, 3900, 25, 45, 70, xo))
+    x.add(WETBAND, _slip_strip(900, 1800, 0, 12, 3700))           # tide mark above the weed
+    for xo in (-1700, 1700):
+        x.add(ENGINE, _cz(110, 480, xo, -3650, _slip_z(-3650) - 40), _cz(150, 50, xo, -3650, _slip_z(-3650) + 440))
+    x.add(STEEL, _cz(60, 820, 0, -3800, _slip_z(-3800) - 30), _cx(110, 260, -130, -3800, _slip_z(-3800) + 700),
+          _rod((150, -3800, _slip_z(-3800) + 700), (330, -3800, _slip_z(-3800) + 820), 14))
+    for y0 in (-2500, 0, 2500):                                   # mooring rings on the kerbs
+        for xo in (-1925, 1925):
+            x.add(GALV, _tor(70, 12, xo, y0, _slip_z(y0) + 190, (1, 0, 0)))
+    return x.parts()
+
 def _hq_a11():
     x = _Extra()
     for xo in (-1200, 1200):
@@ -1160,6 +1184,201 @@ def _hq_c02():
     return x.parts()
 
 
+# ---- HQ detail derived from the LOD0 parts ---------------------------------
+# The regional buildings, the OSM kit and the trees are ~100 recipes. Rather
+# than a hand-written detail block each, these read the LOD0 parts and add
+# what every one of them lacks up close: windows with depth on bare walls,
+# frames on the flat glazing slabs, and on trees a root flare, limbs and leaf
+# clumps that break the smooth crown.
+_GLASS = None  # filled in below, once the palettes exist
+_NO_WINDOWS = {
+    "d-us-05-water-tower", "d-us-06-highway-sign-gantry", "d-gb-06-regatta-marquee",
+    "d-nl-02-polder-windmill", "d-nl-04-canal-lock", "d-nl-05-wind-turbine",
+    "d-nl-06-reed-bank-edge", "d-it-03-arcaded-embankment", "d-it-04-orchard-tree-row",
+}
+_FENESTRATED_EXTRA = {"b06-wharf-warehouse", "g01-skyscraper-tower", "g09-power-station-stack"}
+_STEEL_FRAMED = ("commercial", "industrial", "office", "panelak", "apartments", "skyscraper", "warehouse", "power-station", "mill")
+
+
+def _shade(hex_colour, k):
+    r, g, b = hx(hex_colour)
+    return "#%02X%02X%02X" % tuple(max(0, min(255, round(c * k * 255))) for c in (r, g, b))
+
+
+def _bb(obj):
+    b = to_shape(obj).BoundingBox()
+    return (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)
+
+
+def _hits(a, b, pad=0):
+    return all(a[i] - pad < b[i + 3] and b[i] < a[i + 3] + pad for i in range(3))
+
+
+def _is_box(obj, bb):
+    sh = to_shape(obj)
+    vol = (bb[3] - bb[0]) * (bb[4] - bb[1]) * (bb[5] - bb[2])
+    try:
+        return vol > 0 and len(sh.Faces()) == 6 and abs(sh.Volume() - vol) < 0.02 * vol
+    except Exception:
+        return False
+
+
+def _hq_fenestrate(name, parts):
+    steel = any(k in name for k in _STEEL_FRAMED)
+    frame = STEEL if steel else "#F2ECDC"
+    glass = OSM_COM_GLAZE if name.startswith("d-osm") else GLAZE
+    boxes = [_bb(o) for o, _ in parts]
+    x = _Extra()
+
+    # frames, bars and a sill on the glazing the recipe already has
+    for (o, colour), bb in zip(parts, boxes):
+        if colour.upper() not in _GLASS:
+            continue
+        dx, dy, dz = bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]
+        if dz < 500 or min(dx, dy) > 400 or max(dx, dy) < 500:
+            continue
+        along_x = dx >= dy
+        w = dx if along_x else dy
+        cx, cy, cz = (bb[0] + bb[3]) / 2, (bb[1] + bb[4]) / 2, (bb[2] + bb[5]) / 2
+        t = (dy if along_x else dx) + 90                      # proud of the glass on both faces
+        def b(wd, ht, along, up):
+            return _bb_box(wd, t, ht, cx, cy, cz, along, up, along_x)
+        x.add(frame, b(w + 160, 90, 0, dz / 2 + 45), b(w + 240, 80, 0, -dz / 2 - 40),
+              b(90, dz, -w / 2 - 45, 0), b(90, dz, w / 2 + 45, 0))
+        n = max(1, round(w / 1300)) if w > 1700 else 1
+        for i in range(1, n):
+            x.add(frame, b(50, dz, -w / 2 + i * w / n, 0))
+        if n == 1 and w <= 1700:
+            x.add(frame, b(40, dz, 0, 0))
+        for i in range(1, max(1, round(dz / 1500))):
+            x.add(frame, b(w, 40, 0, -dz / 2 + i * dz / max(1, round(dz / 1500))))
+
+    # windows on walls the recipe left bare
+    count = 0
+    for idx, ((o, colour), bb) in enumerate(zip(parts, boxes)):
+        dx, dy, dz = bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]
+        if colour.upper() in _GLASS or dz < 2600 or min(dx, dy) < 3500 or not _is_box(o, bb):
+            continue
+        storeys = max(1, round(dz / 3100)); sh = dz / storeys
+        wh = min(1600.0, 0.5 * sh)
+        for normal, sign in (("y", 1), ("y", -1), ("x", 1), ("x", -1)):
+            span = dx if normal == "y" else dy
+            bays = int(span // 2600)
+            if bays < 1:
+                continue
+            pitch = span / bays; ww = min(1300.0, 0.45 * pitch)
+            face = (bb[4] if sign > 0 else bb[1]) if normal == "y" else (bb[3] if sign > 0 else bb[0])
+            lo = bb[0] if normal == "y" else bb[1]
+            for st in range(storeys):
+                zc = bb[2] + st * sh + 0.3 * sh + wh / 2
+                for k in range(bays):
+                    u = lo + (k + 0.5) * pitch
+                    if normal == "y":
+                        probe = (u - ww / 2, face - 20 if sign > 0 else face - 260, zc - wh / 2,
+                                 u + ww / 2, face + 260 if sign > 0 else face + 20, zc + wh / 2)
+                        wx, wy = u, face
+                    else:
+                        probe = (face - 20 if sign > 0 else face - 260, u - ww / 2, zc - wh / 2,
+                                 face + 260 if sign > 0 else face + 20, u + ww / 2, zc + wh / 2)
+                        wx, wy = face, u
+                    if any(j != idx and _hits(probe, other, 200) for j, other in enumerate(boxes)):
+                        continue
+                    _window(x, glass, frame, ww, wh, wx, wy, zc, normal=normal, bars=count < 400, sign=sign)
+                    count += 1
+    return parts + x.parts()
+
+
+def _bb_box(wd, depth, ht, cx, cy, cz, along, up, along_x):
+    if along_x:
+        return _bx(wd, depth, ht, cx + along, cy, cz + up)
+    return _bx(depth, wd, ht, cx, cy + along, cz + up)
+
+
+def _hq_tree(name, parts):
+    import zlib
+    rng = random.Random(zlib.crc32(name.encode()))
+    trunks, crowns, out = [], [], []
+    for o, colour in parts:
+        bb = _bb(o)
+        if BARK_HEX_TO_FAMILY.get(colour.upper()) is not None:
+            trunks.append((o, colour, bb))
+            continue
+        dx, dy, dz = bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]
+        try:
+            fill = to_shape(o).Volume() / (dx * dy * dz)
+        except Exception:
+            fill = 0
+        if min(dx, dy, dz) >= 1200 and 0.2 <= fill <= 0.6:
+            crowns.append((o, colour, bb, fill < 0.36))
+            _PART_TOL[id(o)] = (4.0, 0.14)
+    if not crowns or not trunks:
+        return parts
+    extra_bark = {}
+    extra_leaf = {}
+    for o, colour, bb in trunks:
+        r0 = (bb[3] - bb[0]) / 2; h = bb[5] - bb[2]
+        cx, cy = (bb[0] + bb[3]) / 2, (bb[1] + bb[4]) / 2
+        if r0 < 120 or h < 2000:
+            continue
+        flare_h = min(700.0, 0.07 * h)
+        extra_bark.setdefault(colour, []).append(_frustum(1.75 * r0, 0.98 * r0, flare_h, (cx, cy, bb[2]), n=12))
+        for k in range(5):                                    # root buttresses
+            a = 2 * math.pi * (k + rng.random() * 0.6) / 5
+            extra_bark[colour].append(_frustum(0.42 * r0, 0.12 * r0, 1.9 * r0,
+                                               (cx + 0.9 * r0 * math.cos(a), cy + 0.9 * r0 * math.sin(a), bb[2] + 0.35 * flare_h),
+                                               (math.cos(a), math.sin(a), -0.28), n=6))
+    for o, colour, bb, is_cone in crowns:
+        cx, cy, cz = (bb[0] + bb[3]) / 2, (bb[1] + bb[4]) / 2, (bb[2] + bb[5]) / 2
+        rx, ry, rz = (bb[3] - bb[0]) / 2, (bb[4] - bb[1]) / 2, (bb[5] - bb[2]) / 2
+        # a limb from the nearest trunk into the crown
+        to, tc, tb = min(trunks, key=lambda t: math.hypot((t[2][0] + t[2][3]) / 2 - cx, (t[2][1] + t[2][4]) / 2 - cy))
+        tx, ty = (tb[0] + tb[3]) / 2, (tb[1] + tb[4]) / 2
+        tr = (tb[3] - tb[0]) / 2
+        if not is_cone and tr >= 120:
+            z0 = min(tb[5] - 300, max(tb[2] + 0.45 * (tb[5] - tb[2]), cz - 1.6 * rz))
+            for k in range(3):
+                a = rng.uniform(0, 2 * math.pi)
+                end = (cx + 0.45 * rx * math.cos(a), cy + 0.45 * ry * math.sin(a), cz - 0.35 * rz)
+                v = (end[0] - tx, end[1] - ty, end[2] - z0)
+                L = math.sqrt(sum(c * c for c in v))
+                if L > 600:
+                    extra_bark.setdefault(tc, []).append(_frustum(0.34 * tr, 0.12 * tr, L, (tx, ty, z0), v, n=7))
+        light, dark = _shade(colour, 1.13), _shade(colour, 0.84)
+        if is_cone:
+            R = max(rx, ry); H = 2 * rz
+            for t, n in ((0.08, 9), (0.33, 7), (0.58, 5)):
+                for k in range(n):
+                    a = 2 * math.pi * (k + rng.random() * 0.5) / n
+                    rr = R * (1 - t) * 0.97; cr = 0.2 * R * (1 - 0.5 * t)
+                    e = ellipsoid(cr * 1.5, cr * 1.5, cr * 0.55, (cx + rr * math.cos(a), cy + rr * math.sin(a), bb[2] + t * H + 0.2 * cr))
+                    extra_leaf.setdefault(dark if k % 2 else light, []).append(e)
+        else:
+            n = 14 if min(rx, ry) > 3000 else 9
+            base = 0.3 * min(rx, ry, rz * 1.4)
+            for k in range(n):
+                u = rng.uniform(-0.45, 1.0); a = 2 * math.pi * (k + rng.random() * 0.7) / n
+                c = math.sqrt(max(0.0, 1 - u * u)); cr = base * rng.uniform(0.8, 1.25)
+                e = ellipsoid(cr, cr, 0.78 * cr, (cx + 0.9 * rx * c * math.cos(a), cy + 0.9 * ry * c * math.sin(a), cz + 0.9 * rz * u))
+                extra_leaf.setdefault(light if u > 0.25 else dark, []).append(e)
+    out = list(parts)
+    for colour, shapes in extra_bark.items():
+        comp = cq.Compound.makeCompound([to_shape(sh) for sh in shapes])
+        out.append((comp, colour))
+    for colour, shapes in extra_leaf.items():
+        comp = cq.Compound.makeCompound(shapes)
+        _PART_TOL[id(comp)] = (30.0, 0.34)
+        out.append((comp, colour))
+    return out
+
+
+def _hq_auto(name, tier, parts):
+    if tier == "e" and KIT_TREE_BARK.get(name) and "bare-winter" not in name:
+        return _hq_tree(name, parts)
+    if (tier in ("d", "d-osm") and name not in _NO_WINDOWS) or name in _FENESTRATED_EXTRA:
+        return _hq_fenestrate(name, parts)
+    return parts
+
+
 # ============================================================
 # TIER A - universal rowing furniture (all 12)
 # ============================================================
@@ -1335,19 +1554,32 @@ def a09():
     if HQ: parts += _hq_a09()
     return "a", "dia 4200 x 3600mm", parts
 
+def _slip_z(y):
+    return 1000 - (y + 4000) * 0.125
+
+def _slip_strip(y0, y1, lift, thick, width, cx=0):
+    """A strip lying on the slipway slope between y0 and y1, `lift` above it."""
+    return (cq.Workplane("YZ")
+            .polyline([(y0, _slip_z(y0) + lift), (y0, _slip_z(y0) + lift + thick),
+                       (y1, _slip_z(y1) + lift + thick), (y1, _slip_z(y1) + lift)]).close()
+            .extrude(width).val().translate((cx - width / 2, 0, 0)))
+
 def a10():
+    # Concrete slipway: 4 m wide, falling 1 m over 8 m from the bank (-Y) to
+    # the waterline (+Y). It used to be an XZ wedge with a level top and a
+    # sloping underside, which sloped along the bank and never met the water.
     parts=[]
-    ramp=(cq.Workplane("XZ").polyline([(0,0),(4000,0),(4000,-1000),(0,0)]).close()
-          .extrude(4000).translate((-2000,0,1000)))
+    ramp=(cq.Workplane("YZ").polyline([(-4000,0),(-4000,1000),(4000,0)]).close()
+          .extrude(4000).translate((-2000,0,0)))
     parts.append((ramp, CONCRETE))
     kerbs=None
-    for xo in (-1950,1950):
-        k=cq.Workplane("XZ").polyline([(0,0),(4000,0),(4000,-1000),(0,0)]).close().extrude(100).translate((xo,0,1000))
-        kerbs=k if kerbs is None else kerbs.union(k)
+    for xo in (-1925,1925):
+        k=_slip_strip(-4000,4000,0,120,150,xo)
+        kerbs=k if kerbs is None else kerbs.fuse(k)
     parts.append((kerbs, "#9A968C"))
-    algband=cq.Workplane("XY").box(4000,900,120).translate((0,1600,120))
-    parts.append((algband, ALGAE))
-    return "a", "4000 x 12000 x 1000mm", parts
+    parts.append((_slip_strip(1800,4000,0,25,3700), ALGAE))
+    if HQ: parts += _hq_a10()
+    return "a", "4000 x 8000 x 1000mm", parts
 
 def a11():
     parts=[]
@@ -3329,6 +3561,7 @@ OSM_HOUSE_WALL = "#E6DAC0"; OSM_HOUSE_ROOF = "#6E4A34"; OSM_HOUSE_DOOR = "#3E2E2
 OSM_APT_WALL = "#DED8C8"; OSM_APT_BALC = "#A8ADAB"; OSM_APT_JOINT = "#B4AC9E"
 OSM_CH_WALL = "#C8BFA8"; OSM_CH_ROOF = "#3E4A52"; OSM_CH_SPIRE = "#4A5A52"
 OSM_CH_CROSS = "#D8CFA8"
+_GLASS = {GLAZE.upper(), GLAZE_MOD.upper(), OSM_COM_GLAZE.upper()}
 
 # --- residential: brick block with a hip or gable roof ---
 def d_osm_residential_small():  # 8 x 7 x 6

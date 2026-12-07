@@ -16,7 +16,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'a07-distance-marker-post': { minX: -0.45, maxX: 0.45, minZ: -0.03, maxZ: 0.03, extentX: 0.9, extentZ: 0.0601, radius: 0.45, centreX: 0, centreZ: 0 },
   'a08-umpire-launch': { minX: -2.6, maxX: 2.6, minZ: -0.8999, maxZ: 0.8999, extentX: 5.2, extentZ: 1.7998, radius: 2.6, centreX: 0, centreZ: 0 },
   'a09-gazebo-hexagonal': { minX: -2.3, maxX: 2.3, minZ: -1.992, maxZ: 1.992, extentX: 4.6, extentZ: 3.984, radius: 2.3, centreX: 0, centreZ: 0 },
-  'a10-slipway-ramp': { minX: -2, maxX: 5.95, minZ: -2.05, maxZ: 4, extentX: 7.95, extentZ: 6.05, radius: 3.975, centreX: 1.975, centreZ: 0.975 },
+  'a10-slipway-ramp': { minX: -2.0003, maxX: 2.0003, minZ: -4, maxZ: 4, extentX: 4.0006, extentZ: 8, radius: 4, centreX: 0, centreZ: 0 },
   'a11-bank-railing': { minX: -1.228, maxX: 1.228, minZ: -0.028, maxZ: 0.028, extentX: 2.456, extentZ: 0.0561, radius: 1.228, centreX: 0, centreZ: 0 },
   'a12-regatta-flagpole': { minX: -0.0599, maxX: 0.9, minZ: -0.06, maxZ: 0.0599, extentX: 0.9599, extentZ: 0.1199, radius: 0.4799, centreX: 0.4201, centreZ: -0.0001 },
   'b01-boathouse-new-england': { minX: -15, maxX: 15, minZ: -8.4002, maxZ: 6.999, extentX: 30, extentZ: 15.3992, radius: 15, centreX: 0, centreZ: -0.7006 },

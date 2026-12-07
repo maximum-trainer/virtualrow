@@ -784,6 +784,27 @@ describe('culling by cell (#727)', () => {
     expect(destroyed.length).toBeGreaterThanOrEqual(8);
   });
 
+  it("casts the HQ cells' shadows from LOD0 when the tier keeps HQ out of the shadow maps", async () => {
+    const hq = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 2, 0, 0]),
+      normals: new Float32Array(15).fill(0),
+      indices: new Uint16Array([0, 1, 2, 2, 1, 3, 1, 4, 3]),
+    };
+    const casters = async (hqCastsShadow: boolean): Promise<number[]> => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register({ ...withLod(), lod0_hq: hq, hqCastsShadow });
+      p.setInstances('tree', [at(0, -10), at(0, -600)]);
+      p.setView(lookingNorth(), [0, 0, 0]);
+      const seen: number[] = [];
+      p.forEachShadowCasterIn(lookingNorth(), (m) => seen.push(m.indexCount));
+      return seen.sort((a, b) => a - b);
+    };
+    // HQ has 9 indices, LOD0 6, LOD1 3.
+    expect(await casters(true)).toEqual([3, 9]);
+    expect(await casters(false)).toEqual([3, 6]);
+  });
+
   it('will not unregister a mesh in an instance group', async () => {
     const { device } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });

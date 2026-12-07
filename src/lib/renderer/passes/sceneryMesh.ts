@@ -157,6 +157,12 @@ export interface SceneryMeshInput {
     /** #1040 FR1 — per-vertex AO; optional. */
     ao?: Float32Array;
   };
+  /**
+   * Whether the HQ rung also casts shadows inside 40 m. Defaults to true
+   * (#973 FR5). False casts those cells from LOD0, so a tier can draw HQ
+   * without paying for it a second time in every shadow cascade.
+   */
+  hqCastsShadow?: boolean;
 }
 
 /** #727 FR4 — horizontal metres from the eye beyond which a cell draws LOD1. */
@@ -260,6 +266,8 @@ interface RegisteredMesh {
   lod1: MeshGeometry | null;
   /** #973 FR5 — the HQ near-rung geometry, or null (only `high` / `extra-high`). */
   lod0_hq: MeshGeometry | null;
+  /** False casts the HQ cells' shadows from LOD0. */
+  hqCastsShadow: boolean;
   /** #973 — pre-sized runs buffer for the HQ near slice (0..40 m). */
   hqRuns: Uint32Array;
   /** #727 FR5 — GPU bytes this mesh holds (not counting a shared group buffer). */
@@ -815,6 +823,7 @@ export const createSceneryMeshPass = async ({
           : null,
       lod1,
       lod0_hq,
+      hqCastsShadow: input.hqCastsShadow ?? true,
       hqRuns: new Uint32Array(0),
       bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_REVEAL_UNIFORM_BYTES,
     });
@@ -1065,7 +1074,7 @@ export const createSceneryMeshPass = async ({
           // #973 FR5 — HQ casters cover the innermost 40 m when the mesh has one.
           if (splitsHq(mesh)) {
             const hq = runsIn(mesh, cascadePlanes, true, 'near-hq');
-            if (hq.count > 0) cb(snapshotOf(mesh, mesh.lod0_hq), hq.runs, hq.count);
+            if (hq.count > 0) cb(snapshotOf(mesh, mesh.hqCastsShadow ? mesh.lod0_hq : null), hq.runs, hq.count);
           }
           // #727 FR4 — the far cells cast from LOD1.
           const near = runsIn(mesh, cascadePlanes, true, 'near');

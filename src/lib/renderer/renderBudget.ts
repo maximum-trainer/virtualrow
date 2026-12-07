@@ -71,12 +71,13 @@ export const RENDER_BUDGET: Record<PerformanceMode, RenderBudget> = {
   basic: { drawCalls: 450, triangles: 400_000, p95Ms: 20 },
   low: { drawCalls: 500, triangles: 500_000, p95Ms: 22 },
   medium: { drawCalls: 550, triangles: 600_000, p95Ms: 24 },
-  high: { drawCalls: 600, triangles: 750_000, p95Ms: 28 },
-  // #1015 — with the kit at `--detail high`, HQ inside 40 m (extra-high
-  // only) puts Loch Ness at 1.45 M triangles. Raised from 900 K to bind
-  // that worst case with headroom; `high` stays put because HQ no longer
-  // draws there.
-  'extra-high': { drawCalls: 650, triangles: 1_600_000, p95Ms: 33 },
+  // HQ inside 40 m draws on `high` again, so `high` is raised from 750 K to
+  // bind its measured worst case (Willowbrook, 1.02 M triangles a frame) with
+  // headroom. `extra-high` adds denser scatter on the same HQ files (Loch
+  // Ness 1.20 M) and is raised from 1.6 M to keep the same margin above
+  // `high`. Neither figure has been through the frame-pacing spec on a GPU.
+  high: { drawCalls: 600, triangles: 1_200_000, p95Ms: 28 },
+  'extra-high': { drawCalls: 650, triangles: 2_000_000, p95Ms: 33 },
 };
 
 /** A frame's measured cost. Anything left out is not checked. */
