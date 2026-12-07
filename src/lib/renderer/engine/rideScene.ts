@@ -444,6 +444,19 @@ export interface RideSceneOpts {
    */
   remoteRowersSource?: () => readonly RemoteRower[];
   /**
+   * #1083 Phase 4 — called once per rendered frame with the local rower's
+   * telemetry: distance, speed, stroke rate and stroke phase. The shell's
+   * presence publisher consumes this; omitted means the engine publishes
+   * nothing. Feature-flagged off in dev/tests.
+   */
+  publishLocalPresence?: (update: {
+    distanceM: number;
+    speedMps: number;
+    strokeRate?: number;
+    strokePhase?: number;
+    driveRatio?: number;
+  }) => void;
+  /**
    * #623 Phase 1 — the attach test harness (`attach({testMode: true})`)
    * sets this so the SSR/test boat fallback keeps working: a mocked
    * canvas cannot fetch `shell.bin`, so without this flag the user-
@@ -2956,6 +2969,18 @@ export const createRideScene = async (
     telemetry.pos.progress = boatPlacement.progress;
     telemetry.crew.cadenceSpm = Math.max(0, rideFrame?.cadence ?? 0);
     telemetry.crew.strokePhase = phase;
+    // #1083 Phase 4 — publish the local rower's state once per frame. The
+    // publisher throttles; this call is cheap and fire-and-forget.
+    if (opts.publishLocalPresence) {
+      const spm = strokeClock.smoothedCadenceSpm;
+      opts.publishLocalPresence({
+        distanceM: boatPlacement.distanceMeters,
+        speedMps,
+        ...(spm > 0 ? { strokeRate: spm } : {}),
+        strokePhase: phase,
+        driveRatio: 0.4,
+      });
+    }
     telemetry.crew.amplitude = amp;
     telemetry.crew.rowers = 1;
     if (ghostInfo) {
