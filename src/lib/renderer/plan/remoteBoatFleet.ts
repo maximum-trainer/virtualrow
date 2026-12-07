@@ -14,7 +14,7 @@
  * to the local boat so the drop order is deterministic across frames).
  */
 
-import type { RemoteRower } from '../../adapters/presenceService';
+import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
 import { remoteBoatTint, smoothRemoteRower, type SmoothedRemoteRower } from './remoteBoats';
 
 export const REMOTE_FLEET_CAPACITY = 20;
@@ -66,11 +66,15 @@ export interface RemoteBoatSlot {
   readonly useBillboard: boolean;
   /**
    * #1083 D2 — deterministic hash of `playerId`, 32-bit unsigned. The engine
-   * uses this to pick a male/female/auto fallback kit when no profile is
-   * resolved yet; the appearance-resolution service overlays its answer
-   * on top once it arrives.
+   * uses this to pick a male/female/auto fallback kit when the publisher's
+   * own appearance is not in the payload; `appearance` overrides it.
    */
   readonly appearanceKey: number;
+  /**
+   * #1083 D5 — the publisher's own kit + crew when they sent it. The engine
+   * prefers this over the deterministic fallback.
+   */
+  readonly appearance?: PresenceAppearance;
 }
 
 export interface RemoteFleetPlan {
@@ -137,6 +141,7 @@ export const planRemoteBoatFleet = (
       hasPhaseData,
       useBillboard: visible[i]!.dist > REMOTE_ROWER_BILLBOARD_M,
       appearanceKey: hashPlayerIdU32(smoothed.playerId),
+      ...(smoothed.appearance === undefined ? {} : { appearance: smoothed.appearance }),
     });
   }
   return { slots, droppedPlayerIds: dropped };

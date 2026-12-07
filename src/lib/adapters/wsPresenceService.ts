@@ -14,6 +14,7 @@ import { Data, Effect } from 'effect';
 import {
   PresenceAuthFailed,
   PresenceOffline,
+  type PresenceAppearance,
   type PresenceAuth,
   type PresenceError,
   type PresenceSession,
@@ -55,6 +56,7 @@ interface RosterFrame {
     readonly strokeRate?: number;
     readonly strokePhase?: number;
     readonly driveRatio?: number;
+    readonly appearance?: PresenceAppearance;
   }>;
 }
 
@@ -122,6 +124,7 @@ export class WsPresenceService {
         ...(update.strokeRate === undefined ? {} : { strokeRate: update.strokeRate }),
         ...(update.strokePhase === undefined ? {} : { strokePhase: update.strokePhase }),
         ...(update.driveRatio === undefined ? {} : { driveRatio: update.driveRatio }),
+        ...(update.appearance === undefined ? {} : { appearance: update.appearance }),
       };
       try {
         s.socket.send(JSON.stringify(payload));
@@ -266,6 +269,7 @@ export class WsPresenceService {
         ...(r.strokeRate === undefined ? {} : { strokeRate: r.strokeRate }),
         ...(r.strokePhase === undefined ? {} : { strokePhase: r.strokePhase }),
         ...(r.driveRatio === undefined ? {} : { driveRatio: r.driveRatio }),
+        ...(r.appearance === undefined ? {} : { appearance: r.appearance }),
       };
       session.rowers.set(r.playerId, remote);
     }
@@ -347,12 +351,46 @@ function asFrame(raw: unknown): ServerFrame | null {
       ) {
         entry = { ...entry, driveRatio };
       }
+      const appearance = asAppearance(row['appearance']);
+      if (appearance) entry = { ...entry, appearance };
       rowers.push(entry);
     }
     return { kind: 'roster', tMs: v['tMs'], rowers };
   }
   return null;
 }
+
+const APPEARANCE_ID_MAX = 32;
+const asRgb = (v: unknown): readonly [number, number, number] | null => {
+  if (!Array.isArray(v) || v.length !== 3) return null;
+  const [r, g, b] = v as unknown[];
+  const ok = (c: unknown): c is number =>
+    typeof c === 'number' && Number.isFinite(c) && c >= 0 && c <= 1;
+  if (!ok(r) || !ok(g) || !ok(b)) return null;
+  return [r, g, b];
+};
+
+const asAppearance = (raw: unknown): PresenceAppearance | null => {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const v = raw as Record<string, unknown>;
+  if (v['crew'] !== 'male' && v['crew'] !== 'female') return null;
+  const top = asRgb(v['top']);
+  const shorts = asRgb(v['shorts']);
+  const shoes = asRgb(v['shoes']);
+  const hair = asRgb(v['hair']);
+  const hat = asRgb(v['hat']);
+  if (!top || !shorts || !shoes || !hair || !hat) return null;
+  let out: PresenceAppearance = { crew: v['crew'], top, shorts, shoes, hair, hat };
+  const hairstyle = v['hairstyle'];
+  if (typeof hairstyle === 'string' && hairstyle.length > 0 && hairstyle.length <= APPEARANCE_ID_MAX) {
+    out = { ...out, hairstyle };
+  }
+  const hatStyle = v['hatStyle'];
+  if (typeof hatStyle === 'string' && hatStyle.length > 0 && hatStyle.length <= APPEARANCE_ID_MAX) {
+    out = { ...out, hatStyle };
+  }
+  return out;
+};
 
 /** 0–359 tint the local rower broadcasts for others. Matches `remoteBoatTint`. */
 function hashHue(playerId: string): number {

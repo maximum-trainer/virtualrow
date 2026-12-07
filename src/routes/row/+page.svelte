@@ -225,7 +225,23 @@
     const routeId = routes.selectedRoute?.id;
     const p = presencePublisher;
     if (!routeId || !p) return;
-    p.tick({ routeId, ...update });
+    // #1083 D5 — attach the local rower's appearance so peers render the
+    // real kit and crew instead of the deterministic hash fallback.
+    const palette = paletteFromPreference(rowerAppearance.appearance);
+    p.tick({
+      routeId,
+      ...update,
+      appearance: {
+        crew: resolvedCrew === 'female' ? 'female' : 'male',
+        top: [palette.top[0], palette.top[1], palette.top[2]],
+        shorts: [palette.shorts[0], palette.shorts[1], palette.shorts[2]],
+        shoes: [palette.shoes[0], palette.shoes[1], palette.shoes[2]],
+        hair: [palette.hair[0], palette.hair[1], palette.hair[2]],
+        hat: [palette.hat[0], palette.hat[1], palette.hat[2]],
+        ...(palette.hairstyle ? { hairstyle: palette.hairstyle } : {}),
+        ...(palette.hatStyle ? { hatStyle: palette.hatStyle } : {}),
+      },
+    });
   });
   $effect(() => {
     const p = presencePublisher;
