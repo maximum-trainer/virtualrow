@@ -19,8 +19,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.lod0_hq.glb",
-        "bytes": 47616,
-        "triangles": 10968
+        "bytes": 55608,
+        "triangles": 11316
       }
     },
     "a02-buoy-turn-cylinder": {
@@ -41,8 +41,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a02-buoy-turn-cylinder.lod0_hq.glb",
-        "bytes": 47608,
-        "triangles": 4108
+        "bytes": 42412,
+        "triangles": 5180
       }
     },
     "a03-pontoon-floating-dock": {
@@ -63,8 +63,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a03-pontoon-floating-dock.lod0_hq.glb",
-        "bytes": 34620,
-        "triangles": 140
+        "bytes": 40924,
+        "triangles": 5284
       }
     },
     "a04-launch-dock-fixed": {
@@ -85,8 +85,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a04-launch-dock-fixed.lod0_hq.glb",
-        "bytes": 74228,
-        "triangles": 396
+        "bytes": 50904,
+        "triangles": 4028
       }
     },
     "a05-stakeboat-platform": {
@@ -107,8 +107,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a05-stakeboat-platform.lod0_hq.glb",
-        "bytes": 21292,
-        "triangles": 1052
+        "bytes": 26700,
+        "triangles": 2240
       }
     },
     "a06-finish-tower": {
@@ -129,8 +129,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a06-finish-tower.lod0_hq.glb",
-        "bytes": 83072,
-        "triangles": 436
+        "bytes": 25464,
+        "triangles": 1808
       }
     },
     "a07-distance-marker-post": {
@@ -151,8 +151,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a07-distance-marker-post.lod0_hq.glb",
-        "bytes": 13040,
-        "triangles": 36
+        "bytes": 9984,
+        "triangles": 608
       }
     },
     "a08-umpire-launch": {
@@ -178,8 +178,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a08-umpire-launch.lod0_hq.glb",
-        "bytes": 170160,
-        "triangles": 35384
+        "bytes": 173004,
+        "triangles": 40002
       }
     },
     "a09-gazebo-hexagonal": {
@@ -200,8 +200,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a09-gazebo-hexagonal.lod0_hq.glb",
-        "bytes": 70408,
-        "triangles": 6232
+        "bytes": 72168,
+        "triangles": 9412
       }
     },
     "a10-slipway-ramp": {
@@ -244,8 +244,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a11-bank-railing.lod0_hq.glb",
-        "bytes": 30136,
-        "triangles": 4364
+        "bytes": 31804,
+        "triangles": 5616
       }
     },
     "a12-regatta-flagpole": {
@@ -271,8 +271,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a12-regatta-flagpole.lod0_hq.glb",
-        "bytes": 356592,
-        "triangles": 114697
+        "bytes": 361208,
+        "triangles": 115217
       }
     },
     "b01-boathouse-new-england": {
@@ -293,8 +293,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b01-boathouse-new-england.lod0_hq.glb",
-        "bytes": 63092,
-        "triangles": 396
+        "bytes": 59032,
+        "triangles": 5352
       }
     },
     "b02-boathouse-uk-victorian": {
@@ -315,8 +315,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b02-boathouse-uk-victorian.lod0_hq.glb",
-        "bytes": 38556,
-        "triangles": 128
+        "bytes": 58896,
+        "triangles": 6344
       }
     },
     "b03-clubhouse-modern": {
@@ -337,8 +337,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b03-clubhouse-modern.lod0_hq.glb",
-        "bytes": 23216,
-        "triangles": 88
+        "bytes": 21584,
+        "triangles": 1480
       }
     },
     "b04-boat-rack-outdoor": {
@@ -506,8 +506,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c01-bridge-arch-masonry.lod0_hq.glb",
-        "bytes": 54204,
-        "triangles": 4116
+        "bytes": 42164,
+        "triangles": 5800
       }
     },
     "c02-bridge-road-concrete": {
@@ -550,8 +550,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c02-bridge-road-concrete.lod0_hq.glb",
-        "bytes": 23688,
-        "triangles": 2076
+        "bytes": 38728,
+        "triangles": 3968
       }
     },
     "c03-bridge-truss-steel": {

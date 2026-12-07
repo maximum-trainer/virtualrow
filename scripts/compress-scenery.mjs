@@ -23,7 +23,7 @@
  */
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, weld, simplify, quantize, meshopt } from '@gltf-transform/functions';
+import { dedup, prune, weld, join, simplify, quantize, meshopt } from '@gltf-transform/functions';
 import { getBounds } from '@gltf-transform/core';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import fs from 'node:fs';
@@ -132,7 +132,10 @@ async function main() {
     // Simplify first, then measure: a model that cannot take it is rebuilt
     // from the file rather than from a document already decimated in place.
     if (isHq) {
-      await document.transform(dedup(), prune(), weld());
+      // CadQuery writes one primitive per face. A detailed HQ model has a
+      // few thousand, and their accessors outweigh the geometry, so faces
+      // that share a material are joined into one primitive first.
+      await document.transform(dedup(), prune(), join(), weld());
     } else {
       await document.transform(
         dedup(),

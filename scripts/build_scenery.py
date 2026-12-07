@@ -691,6 +691,476 @@ BENCH_SLAT = "#8B7355"; BENCH_END = "#3E4348"
 
 
 # ============================================================
+# HQ near-rung detail (`--lod hq`)
+# ============================================================
+# The HQ rung is drawn inside 40 m on extra-high, where a box with a flat
+# colour reads as a box. These helpers add the parts a rower that close can
+# see (planks, balusters, glazing bars, braces, fittings). They never run
+# for LOD0, so every other rung stays byte-identical, and they keep to the
+# LOD0 footprint and roofline so the swap at 40 m adds detail without
+# moving the silhouette.
+HQ = LOD == "hq"
+STEEL = "#5A6068"; GALV = "#C8CCC8"; RUBBER = "#1A1A1A"; ASPHALT = "#3E4044"
+DOOR_DK = "#3A3027"; BRASS = "#C9A227"; CONC_DK = "#9A968E"
+
+
+class _Extra:
+    """Collects detail shapes per colour; one compound (one draw) per colour."""
+
+    def __init__(self):
+        self.by = {}
+
+    def add(self, colour, *shapes):
+        self.by.setdefault(colour, []).extend(to_shape(s) for s in shapes)
+
+    def parts(self):
+        return [(cq.Compound.makeCompound(v), c) for c, v in self.by.items()]
+
+
+def _bx(w, d, h, x=0, y=0, z=0):
+    return cq.Workplane("XY").box(w, d, h).val().translate((x, y, z))
+
+def _sides(r):
+    """Facet count for a round detail part: fittings are prisms, not OCCT
+    cylinders, because the HQ deflection pair would spend ~125 segments on
+    a 15 mm rod."""
+    return 8 if r < 30 else 12 if r < 150 else 24 if r < 400 else 32
+
+def _orient(shape, origin, direction):
+    d = cq.Vector(*direction).normalized(); zax = cq.Vector(0, 0, 1)
+    axis = zax.cross(d)
+    if axis.Length > 1e-9:
+        ang = math.degrees(math.acos(max(-1.0, min(1.0, zax.dot(d)))))
+        shape = shape.rotate((0, 0, 0), axis.toTuple(), ang)
+    elif d.z < 0:
+        shape = shape.rotate((0, 0, 0), (1, 0, 0), 180)
+    return shape.translate(tuple(origin))
+
+def _frustum(r1, r2, h, origin=(0, 0, 0), direction=(0, 0, 1), n=None):
+    n = n or _sides(max(r1, r2))
+    if abs(r1 - r2) < 1e-6:
+        s = cq.Workplane("XY").polygon(n, 2 * r1).extrude(h).val()
+    else:
+        s = (cq.Workplane("XY").polygon(n, 2 * r1).workplane(offset=h)
+             .polygon(n, 2 * max(r2, 0.5)).loft(ruled=True).val())
+    return _orient(s, origin, direction)
+
+def _cz(r, h, x=0, y=0, z=0):
+    return _frustum(r, r, h, (x, y, z), (0, 0, 1))
+
+def _cx(r, length, x=0, y=0, z=0):
+    return _frustum(r, r, length, (x, y, z), (1, 0, 0))
+
+def _cyy(r, length, x=0, y=0, z=0):
+    return _frustum(r, r, length, (x, y, z), (0, 1, 0))
+
+def _rod(p1, p2, r):
+    v = cq.Vector(*p2) - cq.Vector(*p1)
+    return _frustum(r, r, v.Length, p1, v.toTuple())
+
+def _tor(R, r, x=0, y=0, z=0, axis=(0, 0, 1)):
+    n = max(10, _sides(R))
+    ring = []
+    for i in range(n):
+        a0 = 2 * math.pi * i / n; a1 = 2 * math.pi * (i + 1) / n
+        ring.append(_frustum(r, r, 2 * R * math.sin(math.pi / n) * 1.04,
+                             (R * math.cos(a0), R * math.sin(a0), 0),
+                             (math.cos(a1) - math.cos(a0), math.sin(a1) - math.sin(a0), 0), n=6))
+    return _orient(cq.Compound.makeCompound(ring), (x, y, z), axis)
+
+def _ball(r, x=0, y=0, z=0):
+    n = max(8, _sides(r)); c = 0.7071 * r
+    return cq.Compound.makeCompound([
+        _frustum(0.12 * r, c, r - c, (x, y, z - r)), _frustum(c, r, c, (x, y, z - c)),
+        _frustum(r, c, c, (x, y, z)), _frustum(c, 0.12 * r, r - c, (x, y, z + c)),
+    ] if n else [])
+
+def _hip(w, d, top, h, x=0, y=0, z=0):
+    return (cq.Workplane("XY").rect(w, d).workplane(offset=h).rect(top, top)
+            .loft().val().translate((x, y, z)))
+
+def _verge(half, eave_z, ridge_z, depth, y_front, over=300, face=250):
+    """Bargeboard following a gable whose ridge runs along Y; spans y_front..y_front+depth."""
+    return (cq.Workplane("XZ")
+            .polyline([(-half - over, eave_z - 100), (0, ridge_z - 50), (half + over, eave_z - 100),
+                       (half + over, eave_z - 100 + face), (0, ridge_z - 50 + face),
+                       (-half - over, eave_z - 100 + face)]).close()
+            .extrude(depth).val().translate((0, y_front + depth, 0)))
+
+def _window(x_, colour_glass, colour_frame, w, h, x, y, z, normal="y", bars=True):
+    """Glazed opening with head, sill, jambs and glazing bars, proud of a wall.
+
+    (x, y, z) is the centre of the glass on the wall face; `normal` is the
+    axis the wall faces along ("y" or "x"), sign taken from the coordinate.
+    """
+    s = 1 if (y if normal == "y" else x) >= 0 else -1
+    def b(wd, dp, ht, along, out, up):
+        if normal == "y":
+            return _bx(wd, dp, ht, x + along, y + s * out, z + up)
+        return _bx(dp, wd, ht, x + s * out, y + along, z + up)
+    x_.add(colour_glass, b(w, 40, h, 0, 20, 0))
+    x_.add(colour_frame,
+           b(w + 240, 90, 110, 0, 45, h / 2 + 55), b(w + 320, 150, 90, 0, 75, -h / 2 - 45),
+           b(110, 90, h, -w / 2 - 55, 45, 0), b(110, 90, h, w / 2 + 55, 45, 0))
+    if bars:
+        x_.add(colour_frame, b(45, 70, h, 0, 35, 0), b(w, 70, 45, 0, 35, 0))
+
+_SEG7 = {"0": "abcdef", "1": "bc", "2": "abged", "5": "afgcd"}
+
+def _digit(ch, w, h, t, depth, cx, y, cz):
+    half = h / 2
+    seg = {
+        "a": (w, t, 0, half - t / 2), "g": (w, t, 0, 0), "d": (w, t, 0, -half + t / 2),
+        "f": (t, half, -w / 2 + t / 2, half / 2), "b": (t, half, w / 2 - t / 2, half / 2),
+        "e": (t, half, -w / 2 + t / 2, -half / 2), "c": (t, half, w / 2 - t / 2, -half / 2),
+    }
+    return [_bx(sw, depth, sh, cx + sx, y, cz + sz) for sw, sh, sx, sz in (seg[k] for k in _SEG7[ch])]
+
+
+def _hq_a01():
+    x = _Extra()
+    x.add(WHITE, _cz(151.5, 16, 0, 0, -8))                       # moulding seam
+    x.add(POST_GREY, _cz(14, 45, 0, 0, 122), _tor(26, 7, 0, 0, 186, (1, 0, 0)))  # lifting eye
+    x.add(RUBBER, _cz(20, 50, 0, 0, -176))                       # mooring swivel
+    return x.parts()
+
+def _hq_a02():
+    x = _Extra()
+    x.add(WHITE, _cz(303, 90, 0, 0, 60))                         # reflective band
+    x.add(RUBBER, _tor(300, 22, 0, 0, -200), _frustum(250, 300, 60, (0, 0, -510)),
+          _cz(18, 110, 0, 0, -620))
+    x.add(BUOY_YEL, _frustum(296, 70, 60, (0, 0, 470)))
+    x.add(POST_GREY, _tor(30, 8, 0, 0, 568, (1, 0, 0)))
+    return x.parts()
+
+def _hq_a03():
+    x = _Extra()
+    x.add(FLOAT_DK, _bx(5940, 2340, 60, 0, 0, 30))               # deck carrier under the planks
+    for i in range(40):
+        x.add(DECK_TIMB, _bx(141, 2340, 76, -2925 + i * 150, 0, 42))
+    x.add(RUBBER, _cx(60, 5600, -2800, 1215, 20), _cx(60, 5600, -2800, -1215, 20))
+    for xo in (-2000, 0, 2000):
+        for yo in (-1000, 1000):
+            x.add(CLEAT, _cx(14, 240, xo - 120, yo, 152), _ball(18, xo - 120, yo, 152), _ball(18, xo + 120, yo, 152))
+    for xo in (-2900, 2900):
+        for yo in (-1100, 1100):
+            x.add(PILE, _cz(60, 360, xo, yo, 80))
+            x.add(GALV, _cz(72, 22, xo, yo, 440))
+    for xo in (-600, 600):
+        x.add(STEEL, _bx(300, 140, 60, xo, -1260, 60), _cx(16, 260, xo - 130, -1330, 70))
+    return x.parts()
+
+def _hq_a04():
+    x = _Extra()
+    for yo in (-1300, 0, 1300):
+        x.add(PILE, _bx(12000, 150, 140, 0, yo, 1070))            # bearers
+    for i in range(60):
+        x.add(TIMBER, _bx(190, 3000, 62, -5900 + i * 200, 0, 1171))
+    for xo in (-5000, -1600, 1600, 5000):
+        x.add(PILE, _rod((xo, -1300, 80), (xo, 1300, 940), 45), _rod((xo, 1300, 80), (xo, -1300, 940), 45))
+        for yo in (-1300, 1300):
+            x.add(ALGAE, _bx(262, 262, 320, xo, yo, 60))
+    x.add(RAIL_PALE, _bx(11000, 60, 60, 0, -1450, 1650))
+    for xo in range(-5500, 5501, 1500):
+        x.add(RAIL_PALE, _bx(112, 112, 30, xo, -1450, 2215))
+    for xo in range(-5250, 5251, 250):
+        if xo % 1500 != 500:                                      # posts stand at -5500 + 1500k
+            x.add(RAIL_PALE, _bx(36, 36, 420, xo, -1450, 1860))
+    for dx in (-200, 200):
+        x.add(GALV, _cz(25, 1650, 4000 + dx, 1530, -250))
+    for z in range(-100, 1250, 270):
+        x.add(GALV, _cx(18, 400, 3800, 1530, z))
+    for xo in (-4200, -2600, 2400):
+        x.add(RUBBER, _tor(250, 85, xo, 1560, 820, (0, 1, 0)))
+    for xo in (-5600, 5600):
+        x.add(ENGINE, _cz(90, 300, xo, 1150, 1200), _cz(125, 40, xo, 1150, 1500))
+    for xo in (-1150, 1150):                                      # step stringers
+        x.add(PILE, _rod((xo, 1450, 1050), (xo, 2350, -80), 55))
+    return x.parts()
+
+def _hq_a05():
+    x = _Extra()
+    for yo in (-400, 400):
+        for xo in (-1600, 1600):
+            x.add(FLOAT_DK, _cz(200, 300, xo, yo, -400))          # rounded float ends
+    for yo in (-680, 680):
+        x.add(TIMBER, _bx(3500, 40, 40, 0, yo, 70))               # toe rails
+    for xo in (-1730, 1730):
+        x.add(TIMBER, _bx(40, 1320, 40, xo, 0, 70))
+    for i in range(1, 12):
+        x.add(FLOAT_DK, _bx(8, 1320, 4, -1750 + i * 292, 0, 52))  # board seams
+    x.add(RUBBER, _bx(1100, 900, 12, -800, 0, 116))               # holder's mat
+    x.add(POST_PALE, _cz(80, 15, 1500, 0, 50))
+    x.add(BUOY_RED, _ball(55, 1500, 0, 830))
+    x.add(WHITE, _bx(20, 480, 380, 1500, 0, 560))
+    x.add(DIGITS, _bx(26, 480, 60, 1500, 0, 700))
+    for xo in (-1450, 1450):
+        for yo in (-560, 560):
+            x.add(CLEAT, _bx(40, 40, 30, xo, yo, 65), _cx(12, 180, xo - 90, yo, 86))
+    return x.parts()
+
+def _hq_a06():
+    x = _Extra()
+    for px in (-1300, 1300):
+        for py in (-1300, 1300):
+            x.add(CONCRETE, _bx(420, 420, 120, px, py, 60))
+    for py in (-1300, 1300):                                      # cross-bracing, water and bank faces
+        x.add(STEEL, _rod((-1300, py, 300), (1300, py, 2900), 32), _rod((1300, py, 300), (-1300, py, 2900), 32))
+    x.add(STEEL, _rod((-1300, -1300, 300), (-1300, 1300, 2900), 32), _rod((-1300, 1300, 300), (-1300, -1300, 2900), 32))
+    for xm in (-625, 0, 625):                                     # finish-line window
+        x.add(FRAME_CREAM, _bx(60, 110, 1600, xm, 1400, 4900))
+    x.add(FRAME_CREAM, _bx(2500, 110, 60, 0, 1400, 5350), _bx(2760, 200, 60, 0, 1520, 4075))
+    for sx in (-1, 1):
+        _window(x, GLAZE, FRAME_CREAM, 1400, 1100, sx * 1450, 0, 4950, normal="x")
+    x.add(ROOF_SLATE, _bx(900, 30, 2000, -600, -1462, 4400))       # door, bank side
+    x.add(BRASS, _ball(35, -280, -1490, 4350))
+    x.add(ROOF_SLATE, _hip(3300, 3300, 260, 460, 0, 0, 6058))
+    x.add(GALV, _cz(14, 900, 1200, -1200, 6100),
+          _frustum(45, 130, 240, (-1150, 1560, 5760), (0, 1, 0)),
+          _frustum(45, 130, 240, (1150, 1560, 5760), (0, 1, 0)))
+    for sy in (-330, 330):                                        # ladder stiles and hoop rail
+        x.add(FRAME_CREAM, _bx(60, 60, 3500, 1500, sy, 1750))
+        x.add(STEEL, _cz(22, 1000, 1800, sy, 3270))
+    x.add(STEEL, _cyy(22, 660, 1800, -330, 4270))
+    for px, py, w, d in ((0, 1560, 3100, 40), (-1560, 0, 40, 3100)):  # platform kick-rail
+        x.add(STEEL, _bx(w, d, 40, px, py, 3300))
+    return x.parts()
+
+def _hq_a07():
+    x = _Extra()
+    x.add(POST_GREY, _bx(100, 80, 30, 0, 0, 2415), _bx(260, 260, 20, 0, 0, 10),
+          _rod((0, -110, 10), (0, 0, 320), 14), _rod((0, 110, 10), (0, 0, 320), 14))
+    for face_y, flip in ((34, 1), (-24, -1)):                     # numerals read from both banks
+        for i, ch in enumerate("500"):
+            x.add(DIGITS, *_digit(ch, 150, 300, 40, 8, flip * (-210 + i * 210), face_y, 2050))
+        x.add(DIGITS, _bx(900, 8, 24, 0, face_y, 2288), _bx(900, 8, 24, 0, face_y, 1812),
+              _bx(24, 8, 500, -438, face_y, 2050), _bx(24, 8, 500, 438, face_y, 2050))
+    return x.parts()
+
+def _hq_a08():
+    x = _Extra()
+    x.add(HULL_WHITE, _bx(300, 800, 560, 1450, 0, 730))           # helm console
+    x.add(GLAZE, _bx(30, 1100, 380, 1610, 0, 1200))
+    x.add(STEEL, _bx(50, 1160, 40, 1610, 0, 1410), _bx(50, 40, 400, 1610, -570, 1200), _bx(50, 40, 400, 1610, 570, 1200))
+    x.add(RUBBER, _tor(160, 18, 1270, -200, 1010, (1, 0, 0.3)), _rod((1300, -200, 1010), (1420, -200, 1050), 16))
+    for yo in (-350, 350):
+        x.add(TIMBER, _bx(80, 300, 340, -880, yo, 950))           # seat backs
+    x.add(ENGINE, _bx(380, 420, 420, -2790, 0, 960), _bx(140, 120, 900, -2770, 0, 330), _bx(60, 20, 260, -2770, 0, -230))
+    x.add(GALV, _cx(110, 30, -2890, 0, -60))
+    for yo in (-500, 500):                                        # pulpit rail
+        x.add(GALV, _cz(15, 320, 2150, yo, 890), _rod((2150, yo, 1210), (2520, 0, 1210), 15),
+              _rod((2150, yo, 1210), (1750, yo * 1.5, 900), 15))
+    for xo in (-2000, 2000):
+        for yo in (-780, 780):
+            x.add(CLEAT, _bx(40, 40, 30, xo, yo, 905), _cx(11, 170, xo - 85, yo, 928))
+    x.add(FLAG_RED, _bx(420, 6, 300, -2290, 0, 1590))
+    x.add(WHITE, _ball(30, -2500, 0, 1760))
+    for xo in (-1200, 600):
+        for yo in (-940, 940):
+            x.add(WHITE, _cz(70, 380, xo, yo, 330), _ball(70, xo, yo, 330), _ball(70, xo, yo, 710))
+            x.add(RUBBER, _cz(8, 190, xo, yo, 710))
+    return x.parts()
+
+def _hq_a09():
+    x = _Extra()
+    R = 1900
+    pts = [(R * math.cos(math.radians(i * 60)), R * math.sin(math.radians(i * 60))) for i in range(6)]
+    for i, (px, py) in enumerate(pts):
+        x.add(GAZ_POST, _cz(130, 120, px, py, 300), _cz(125, 90, px, py, 2810))
+        qx, qy = pts[(i + 1) % 6]
+        x.add(GAZ_POST, _rod((px, py, 2850), (qx, qy, 2850), 55))  # ring beam
+        ex, ey = 2300 * math.cos(math.radians(i * 60)), 2300 * math.sin(math.radians(i * 60))
+        x.add(ROOF_NE, _rod((ex, ey, 2910), (0, 0, 4290), 38))     # hip ribs
+        if i == 1:
+            continue                                              # the side facing the water is the way in
+        x.add(GAZ_POST, _rod((px, py, 990), (qx, qy, 990), 40), _rod((px, py, 400), (qx, qy, 400), 32))
+        for k in range(1, 9):
+            t = k / 9
+            x.add(GAZ_POST, _cz(20, 590, px + (qx - px) * t, py + (qy - py) * t, 400))
+    x.add(ROOF_NE, _cz(40, 320, 0, 0, 4260))
+    x.add(BRASS, _ball(85, 0, 0, 4640))
+    x.add(GAZ_PLINTH, _bx(1600, 350, 200, 0, 2080, 100), _bx(1600, 350, 100, 0, 2430, 50))
+    x.add(TIMBER, _cz(520, 60, 0, 0, 740), _cz(70, 440, 0, 0, 300))  # centre table
+    return x.parts()
+
+def _hq_a11():
+    x = _Extra()
+    for xo in (-1200, 1200):
+        x.add(RAIL_DARK, _cz(70, 12, xo, 0, 0), _ball(40, xo, 0, 1100))
+    x.add(RAIL_DARK, _cz(22, 1100, 0, 0, 0), _cz(60, 12, 0, 0, 0), _cx(14, 2400, -1200, 0, 150))
+    for xo in range(-1000, 1001, 200):
+        if xo != 0:
+            x.add(RAIL_DARK, _cz(8, 450, xo, 0, 150))
+    return x.parts()
+
+def _hq_a12():
+    x = _Extra()
+    x.add(CONCRETE, _bx(600, 600, 150, 0, 0, 75))
+    x.add(GALV, _cz(110, 200, 0, 0, 150), _bx(30, 120, 30, 75, 0, 1250))
+    x.add(BRASS, _ball(70, 0, 0, 8070))
+    x.add(RUBBER, _cz(4, 6600, 78, 0, 1300))                      # halyard
+    x.add(WHITE, _bx(1100, 8, 650, 630, 56, 6900))
+    x.add(HULL_TRIM, _bx(1100, 12, 210, 630, 56, 6900))
+    return x.parts()
+
+def _hq_b01(W, D):
+    x = _Extra()
+    f = D / 2
+    for i in range(6):
+        bx_ = -12000 + i * 4800
+        _window(x, GLAZE, BALC, 1200, 1600, bx_, f, 7000)
+        x.add(BALC, _bx(160, 80, 4100, bx_ - 1580, f + 30, 2050), _bx(160, 80, 4100, bx_ + 1580, f + 30, 2050),
+              _bx(3320, 80, 200, bx_, f + 30, 4100))
+        for z in (1000, 2000, 3000):                               # boat-bay door rails
+            x.add(DOOR_DK, _bx(2900, 40, 90, bx_, f - 1340, z))
+        x.add(DOOR_DK, _bx(60, 40, 3900, bx_, f - 1340, 1950))
+    for sx in (-1, 1):
+        for yo in (-4000, 0, 4000):
+            _window(x, GLAZE, BALC, 1200, 1600, sx * W / 2, yo, 7000, normal="x")
+            _window(x, GLAZE, BALC, 1200, 1600, sx * W / 2, yo, 2800, normal="x")
+        for sy in (-1, 1):
+            x.add(BALC, _bx(260, 260, 8500, sx * (W / 2 - 100), sy * (f - 100), 4250))  # corner boards
+    x.add(GLAZE, _cyy(700, 40, 0, f - 10, 9500))                   # attic light in the gable
+    x.add(BALC, _tor(700, 60, 0, f + 30, 9500, (0, 1, 0)), _bx(60, 60, 1400, 0, f + 40, 9500), _bx(1400, 60, 60, 0, f + 40, 9500))
+    x.add(BALC, _verge(W / 2, 8500, 11000, 300, f), _verge(W / 2, 8500, 11000, 300, -f - 300))
+    # balcony: posts down to the apron, rails and balusters in place of the solid panel
+    for i in range(7):
+        x.add(BALC, _bx(200, 200, 5025, -14400 + i * 4800, f + 1250, 2512))
+    x.add(BALC, _bx(W, 130, 80, 0, f + 1350, 6100), _bx(W, 90, 60, 0, f + 1350, 5280))
+    for xo in range(-14950, 14951, 2300):
+        x.add(BALC, _bx(120, 120, 950, xo, f + 1350, 5650))
+    for xo in range(-14800, 14801, 200):
+        x.add(BALC, _bx(40, 40, 800, xo, f + 1350, 5690))
+    x.add(CONCRETE, _bx(W, 1400, 100, 0, f + 700, 50))             # apron in front of the bays
+    return x.parts()
+
+def _hq_b02(W, D):
+    x = _Extra()
+    f = D / 2
+    for i in range(4):                                             # arched boat doors on the water face
+        cx = -8000 + i * 5300
+        def arch(hw, spring, crown, depth, y0):
+            return (cq.Workplane("XZ").moveTo(cx - hw, 0).lineTo(cx - hw, spring)
+                    .threePointArc((cx, crown), (cx + hw, spring)).lineTo(cx + hw, 0).close()
+                    .extrude(depth).val().translate((0, y0 + depth, 0)))
+        x.add(RENDER_UK, arch(1700, 2600, 3750, 90, f))
+        x.add(BAY_DK, arch(1400, 2600, 3400, 130, f))
+        for dx in (-900, -450, 0, 450, 900):
+            x.add(TIMBER_UK, _bx(40, 30, 2600, cx + dx, f + 140, 1300))
+        x.add(RENDER_UK, _bx(360, 110, 520, cx, f + 60, 3560))      # keystone
+    x.add("#6E3A2E", _bx(W + 160, D + 160, 500, 0, 0, 250))         # brick plinth
+    uf = (D + 300) / 2
+    for z in (5075, 6600, 8125):
+        x.add(TIMBER_UK, _bx(W + 400, 60, 150, 0, uf + 10, z))
+    ang = math.degrees(math.atan2(1525, 3000)); L = math.hypot(3000, 1525)
+    for k, xo in enumerate(range(-7500, 7501, 3000)):
+        s = 1 if k % 2 == 0 else -1
+        brace = cq.Workplane("XY").box(L - 200, 60, 140).val().rotate((0, 0, 0), (0, 1, 0), -s * ang)
+        x.add(TIMBER_UK, brace.translate((xo, uf + 10, 5837)))
+        _window(x, GLAZE, TIMBER_UK, 1400, 1000, xo, uf, 7360)
+    # rendered gable with studs, clock and bargeboards
+    gable_panel = (cq.Workplane("XZ").polyline([(-10800, 8200), (0, 9930), (10800, 8200)]).close()
+                   .extrude(40).val().translate((0, uf + 40, 0)))
+    x.add(RENDER_UK, gable_panel)
+    for xo in (-7500, -4500, 4500, 7500):
+        h = (10800 - abs(xo)) / 10800 * 1730 - 60
+        x.add(TIMBER_UK, _bx(140, 50, h, xo, uf + 60, 8200 + h / 2))
+    x.add(TIMBER_UK, _bx(21600, 50, 140, 0, uf + 60, 8270))
+    x.add(WHITE, _cyy(560, 50, 0, uf + 40, 8950))
+    x.add(TIMBER_UK, _tor(560, 45, 0, uf + 90, 8950, (0, 1, 0)), _bx(40, 20, 420, 0, uf + 96, 9140), _bx(300, 20, 40, 130, uf + 96, 8950))
+    x.add(TIMBER_UK, _verge(W / 2 + 200, 8200, 10000, 250, uf), _verge(W / 2 + 200, 8200, 10000, 250, -uf - 250))
+    x.add(TIMBER_UK, _cz(50, 600, 0, uf + 125, 10050))
+    x.add(BRASS, _ball(90, 0, uf + 125, 10700))
+    for sx in (-1, 1):
+        for yo in (-3500, 0, 3500):
+            _window(x, GLAZE, RENDER_UK, 1200, 1800, sx * W / 2, yo, 2700, normal="x")
+            _window(x, GLAZE, TIMBER_UK, 1200, 1000, sx * (W + 400) / 2, yo, 7360, normal="x")
+    x.add(CONCRETE, _bx(W, 1500, 80, 0, f + 750, 40))
+    return x.parts()
+
+def _hq_b03(W, D, H):
+    x = _Extra()
+    f = D / 2
+    for xo in range(-10800, 10801, 1800):                          # curtain-wall mullions
+        x.add(STEEL, _bx(80, 80, H * 0.4, xo, f + 70, H * 0.75))
+    x.add(STEEL, _bx(W - 1200, 80, 80, 0, f + 70, H * 0.75 + 600))
+    # glass balustrade in place of the solid upstand
+    x.add(GLAZE_MOD, _bx(W, 16, 800, 0, f + 2150, H * 0.5 + 550))
+    x.add(GALV, _cx(30, W, -W / 2, f + 2150, H * 0.5 + 1010))
+    for xo in range(-12000, 12001, 2000):
+        x.add(STEEL, _bx(60, 60, 950, xo, f + 2150, H * 0.5 + 575))
+    for xo in (-11000, -5500, 0, 5500, 11000):
+        x.add(STEEL, _cz(110, H * 0.5 - 100, xo, f + 2000, 0))
+    for xo in (-8250, 8250, -4400, 4400):                          # roller-shutter boat bays
+        w = 3400
+        x.add("#8A9096", _bx(w, 40, 3200, xo, f + 10, 1600))
+        for z in range(300, 3200, 300):
+            x.add(STEEL, _bx(w, 20, 30, xo, f + 35, z))
+        x.add(FASCIA_MOD, _bx(w + 200, 70, 130, xo, f + 25, 3265))
+    x.add(GLAZE_MOD, _bx(1800, 40, 2500, 0, f + 10, 1250))          # entrance
+    x.add(STEEL, _bx(60, 60, 2500, 0, f + 30, 1250), _bx(1920, 60, 60, 0, f + 30, 2530))
+    x.add(FASCIA_MOD, _bx(2600, 1200, 120, 0, f + 600, 2800))
+    for sx in (-1, 1):
+        x.add(GLAZE_MOD, _bx(40, 8000, 1200, sx * (W / 2 + 10), 0, 6200), _bx(40, 3000, 1000, sx * (W / 2 + 10), -2500, 2400))
+        for yo in range(-4000, 4001, 2000):
+            x.add(STEEL, _bx(70, 70, 1200, sx * (W / 2 + 30), yo, 6200))
+    x.add(STEEL, _bx(W + 200, D + 200, 80, 0, 0, H - 110))           # shadow gap under the fascia
+    return x.parts()
+
+def _hq_c01(L, D):
+    x = _Extra()
+    f = D / 2
+    tri = [(-2400, 0), (2400, 0), (0, 1800)]
+    for px in (-10000, 10000):                                     # cutwaters on the river piers
+        for sy in (1, -1):
+            cw = cq.Workplane("XY").polyline(tri).close().extrude(4200).val()
+            cap = (cq.Workplane("XY").polyline(tri).close().workplane(offset=900)
+                   .polyline([(-200, 0), (200, 0), (0, 150)]).close().loft().val().translate((0, 0, 4200)))
+            for s in (cw, cap):
+                if sy < 0:
+                    s = s.mirror("XZ")
+                x.add(VOUSS, s.translate((px, sy * f, 0)))
+        x.add(VOUSS, _bx(6200, D + 240, 300, px, 0, 4000))          # impost band at the springing
+    for px in (-28500, 28500):
+        x.add(VOUSS, _bx(3000, D + 240, 300, px, 0, 4000))
+    for cx in (-20000, 0, 20000):
+        for sy in (1, -1):
+            x.add(PARAPET, _bx(700, 200, 1100, cx, sy * (f + 190), 10900))   # keystones
+    for x0, x1 in ((-30000, -24200), (-15800, -4200), (4200, 15800), (24200, 30000)):
+        for sy in (1, -1):
+            x.add(PARAPET, _bx(x1 - x0, 120, 250, (x0 + x1) / 2, sy * (f + 40), 10000))  # string course
+    for sy in (1, -1):
+        x.add("#C8C0B0", _bx(L, 950, 150, 0, sy * (f - 400), 11275))  # coping
+        for px in (-29000, -10000, 10000, 29000):
+            x.add(PARAPET, _bx(1200, 150, 1300, px, sy * (f + 75), 10650))
+            x.add(RAIL_DARK, _cz(60, 2400, px, sy * (f - 400), 11350), _bx(280, 280, 60, px, sy * (f - 400), 11380))
+            x.add("#F2E6B8", _bx(300, 300, 420, px, sy * (f - 400), 13960))
+            x.add(RAIL_DARK, _hip(380, 380, 40, 200, px, sy * (f - 400), 14170))
+    x.add(ASPHALT, _bx(L, D - 1600, 110, 0, 0, 10045))              # carriageway, closes the crowns
+    return x.parts()
+
+def _hq_c02():
+    x = _Extra()
+    for px in (-20000, 20000):
+        x.add(CONC_DK, _bx(3200, 14400, 700, px, 0, 8150), _bx(3400, 15200, 600, px, 0, 300))
+        x.add(ALGAE2, _bx(2260, 14060, 500, px, 0, 850))
+        x.add(POST_GREY, _bx(120, 14030, 1520, px, 0, 9250))        # expansion joints
+    for yo in (-5600, -2800, 0, 2800, 5600):
+        x.add(CONC_DK, _bx(80000, 500, 900, 0, yo, 8060))           # girders
+    for sy in (-1, 1):
+        x.add(STEEL, _cx(60, 80000, -40000, sy * 6800, 11160))
+        for xo in range(-38000, 38001, 4000):
+            x.add(BR_RAIL, _bx(300, 300, 1300, xo, sy * 6800, 10650))
+        for xo in range(-32000, 32001, 16000):
+            x.add(STEEL, _cz(90, 6000, xo, sy * 6800, 11100), _rod((xo, sy * 6800, 17000), (xo, sy * 4800, 17400), 55))
+            x.add(GALV, _bx(300, 700, 110, xo, sy * 4600, 17400))
+    x.add(ASPHALT, _bx(80000, 11000, 50, 0, 0, 10015))
+    for xo in range(-38000, 38001, 6000):
+        x.add(WHITE, _bx(3000, 150, 8, xo, 0, 10042))
+    return x.parts()
+
+
+# ============================================================
 # TIER A - universal rowing furniture (all 12)
 # ============================================================
 def a01():
@@ -701,7 +1171,7 @@ def a01():
     from OCP.BRepBuilderAPI import BRepBuilderAPI_GTransform
     gt = gp_GTrsf(); gt.SetValue(3, 3, 0.88)
     flat = cq.Shape(BRepBuilderAPI_GTransform(s.val().wrapped, gt, True).Shape())
-    return "a", "dia 300mm", [(flat, BUOY_RED)]
+    return "a", "dia 300mm", [(flat, BUOY_RED)] + (_hq_a01() if HQ else [])
 
 def a02():
     parts = []
@@ -718,12 +1188,13 @@ def a02():
     parts.append((top, BLACK))
     eye = cq.Workplane("XY").circle(28).extrude(70).translate((0,0,470))
     parts.append((eye, "#5A5A55"))
+    if HQ: parts += _hq_a02()
     return "a", "dia 600 x 900mm", parts
 
 def a03():
     parts = []
     deck = cq.Workplane("XY").box(6000, 2400, 80).translate((0,0,40))
-    parts.append((deck, DECK_TIMB))
+    if not HQ: parts.append((deck, DECK_TIMB))
     for yo in (-700, 700):
         parts.append((cq.Workplane("XY").box(5800,500,300).translate((0,yo,-150)), FLOAT_DK))
     edge = (cq.Workplane("XY").box(6000,2400,30)
@@ -735,13 +1206,14 @@ def a03():
             c = cq.Workplane("XY").box(120,60,70).translate((xo,yo,115))
             cleats = c if cleats is None else cleats.union(c)
     parts.append((cleats, CLEAT))
+    if HQ: parts += _hq_a03()
     return "a", "6000 x 2400 x 450mm", parts
 
 def a04():
     # Fixed timber landing stage on piles, 3 steps, handrail one side
     parts = []
     deck = cq.Workplane("XY").box(12000,3000,200).translate((0,0,1100))
-    parts.append((deck, TIMBER))
+    if not HQ: parts.append((deck, TIMBER))
     piles = None
     for xo in (-5000,-1600,1600,5000):
         for yo in (-1300,1300):
@@ -759,6 +1231,7 @@ def a04():
         railposts = rp if railposts is None else railposts.union(rp)
     rail = cq.Workplane("XZ").box(11000,80,80).translate((0,-1450,2100))
     parts.append((railposts.union(rail), RAIL_PALE))
+    if HQ: parts += _hq_a04()
     return "a", "12000 x 3000 x 1200mm", parts
 
 def a05():
@@ -771,6 +1244,7 @@ def a05():
     parts.append((platform, DECK_TIMB))
     post = cq.Workplane("XY").circle(35).extrude(750).translate((1500,0,50))
     parts.append((post, POST_PALE))
+    if HQ: parts += _hq_a05()
     return "a", "3500 x 1400 x 800mm", parts
 
 def a06():
@@ -798,6 +1272,7 @@ def a06():
         stair=t if stair is None else stair.union(t)
     railp=cq.Workplane("XY").box(80,700,3400).translate((1620,0,1700))
     parts.append((stair.union(railp), FRAME_CREAM))
+    if HQ: parts += _hq_a06()
     return "a", "3000 x 3000 x 6500mm", parts
 
 def a07():
@@ -805,7 +1280,8 @@ def a07():
     parts.append((cq.Workplane("XY").box(80,60,2400).translate((0,0,1200)), POST_GREY))
     parts.append((cq.Workplane("XY").box(900,50,500).translate((0,5,2050)), WHITE))
     # "500" style digit bars
-    parts.append((cq.Workplane("XY").box(600,10,60).translate((0,-20,2050)), DIGITS))
+    if not HQ: parts.append((cq.Workplane("XY").box(600,10,60).translate((0,-20,2050)), DIGITS))
+    if HQ: parts += _hq_a07()
     return "a", "900 x 60 x 2400mm", parts
 
 def a08():
@@ -822,11 +1298,12 @@ def a08():
     for yo in (-350,350):
         parts.append((cq.Workplane("XY").box(900,300,120).translate((-400,yo,760)), TIMBER))
     windscreen=cq.Workplane("XZ").box(1400,60,400).translate((1100,0,1050))
-    parts.append((windscreen, GLAZE))
+    if not HQ: parts.append((windscreen, GLAZE))
     engine=cq.Workplane("XY").box(500,500,700).translate((-2300,0,700))
     parts.append((engine, ENGINE))
     flag=cq.Workplane("XY").circle(20).extrude(900).translate((-2500,0,850))
     parts.append((flag, "#5A5A55"))
+    if HQ: parts += _hq_a08()
     return "a", "5200 x 1800 x 1500mm", parts
 
 def a09():
@@ -851,10 +1328,11 @@ def a09():
         ang=math.degrees(math.atan2(y2-y1,x2-x1))
         seg=cq.Workplane("XY").box(1700,80,700).translate((mx,my,650)).rotate((mx,my,0),(mx,my,1),ang)
         bal=seg if bal is None else bal.union(seg)
-    parts.append((bal, GAZ_POST))
+    if not HQ: parts.append((bal, GAZ_POST))
     # shingle roof cone
     roof=cq.Workplane("XY").polygon(6,4600).workplane(offset=1400).polygon(6,200).loft(ruled=True).translate((0,0,2900))
     parts.append((roof, GAZ_ROOF))
+    if HQ: parts += _hq_a09()
     return "a", "dia 4200 x 3600mm", parts
 
 def a10():
@@ -883,6 +1361,7 @@ def a11():
     top=cq.Workplane("YZ").circle(22).extrude(2400).translate((-1200,0,1100))
     mid=cq.Workplane("YZ").circle(18).extrude(2400).translate((-1200,0,600))
     parts.append((posts.union(top).union(mid), RAIL_DARK))
+    if HQ: parts += _hq_a11()
     return "a", "2400 x 60 x 1100mm", parts
 
 def a12():
@@ -893,6 +1372,7 @@ def a12():
     pennant=(cq.Workplane("XZ").moveTo(0,7900).lineTo(900,7650).lineTo(0,7400).close()
              .extrude(8).translate((0,60,0)))
     parts.append((pennant, FLAG_RED))
+    if HQ: parts += _hq_a12()
     return "a", "dia 120 x 8000mm", parts
 
 
@@ -916,7 +1396,7 @@ def b01():
     parts.append((upper, CLAP_NE))
     balcony=cq.Workplane("XY").box(W,1600,150).translate((0,D/2+600,5100))
     rail=cq.Workplane("XY").box(W,100,900).translate((0,D/2+1350,5650))
-    parts.append((balcony.union(rail), BALC))
+    parts.append((balcony if HQ else balcony.union(rail), BALC))
     roof=(cq.Workplane("XZ").moveTo(-W/2,8500).lineTo(0,11000).lineTo(W/2,8500).close()
           .extrude(D).translate((0,D/2,0)))
     parts.append((roof, ROOF_NE))
@@ -924,6 +1404,7 @@ def b01():
     cuproof=cq.Workplane("XY").polygon(4,1500).workplane(offset=900).polygon(4,120).loft().translate((0,0,10250))
     parts.append((cup, CLAP_NE))
     parts.append((cuproof, ROOF_NE))
+    if HQ: parts += _hq_b01(W, D)
     return "b", "30000 x 14000 x 11000mm", parts
 
 def b02():
@@ -952,6 +1433,7 @@ def b02():
     roof=(cq.Workplane("XZ").moveTo(-W/2-200,8200).lineTo(0,10000).lineTo(W/2+200,8200).close()
           .extrude(D+300).translate((0,(D+300)/2,0)))
     parts.append((roof, SLATE_UK))
+    if HQ: parts += _hq_b02(W, D)
     return "b", "22000 x 12000 x 10000mm", parts
 
 def b03():
@@ -968,9 +1450,10 @@ def b03():
     # cantilevered balcony
     balc=cq.Workplane("XY").box(W,2500,200).translate((0,D/2+1000,H*0.5))
     parts.append((balc, FASCIA_MOD))
-    parts.append((cq.Workplane("XY").box(W,100,900).translate((0,D/2+2150,H*0.5+550)), FASCIA_MOD))
+    if not HQ: parts.append((cq.Workplane("XY").box(W,100,900).translate((0,D/2+2150,H*0.5+550)), FASCIA_MOD))
     # flat fascia roof
     parts.append((cq.Workplane("XY").box(W+400,D+400,250).translate((0,0,H+50)), FASCIA_MOD))
+    if HQ: parts += _hq_b03(W, D, H)
     return "b", "24000 x 12000 x 8000mm", parts
 
 
@@ -996,6 +1479,7 @@ def c01():
     parts.append((rings, VOUSS))
     # parapet
     parts.append((cq.Workplane("XY").box(L,D,1200).cut(cq.Workplane("XY").box(L,D-1600,1200)).translate((0,0,10600)), PARAPET))
+    if HQ: parts += _hq_c01(L, D)
     return "c", "60000 x 9000 x 12000mm", parts
 
 def c02():
@@ -1010,6 +1494,7 @@ def c02():
     for xo in range(-38000,38001,4000):
         rp=cq.Workplane("XY").box(200,13600,250).translate((xo,0,10000))
         railposts=rp if railposts is None else railposts.union(rp)
+    if HQ: parts += _hq_c02()
     return "c", "80000 x 14000 x 10000mm", parts
 
 
