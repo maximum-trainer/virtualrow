@@ -138,6 +138,12 @@ describe('snapVenues', () => {
     expect(newell.authoredLateralMeters).toBe(Math.max(45, Math.round(distanceToChains(newell, [gateChain(course)]))));
   });
 
+  it('leaves a venue in place, and says why, when Overpass does not answer', async () => {
+    const { venues: next, rows } = await snapVenues(venues, { featuresFor: async () => null, chainsFor: async () => [] });
+    expect(next).toEqual(venues);
+    expect(rows.find((r) => r.modelId === 'r-153-newell-boathouse').skip).toMatch(/Overpass did not answer/);
+  });
+
   it('skips the Overpass query for a venue with nothing nameable', async () => {
     let asked = 0;
     await snapVenues(
