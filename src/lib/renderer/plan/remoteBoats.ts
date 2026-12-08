@@ -14,7 +14,7 @@
  *   - entries older than `EVICT_AFTER_MS` are dropped (visibility 'gone')
  */
 
-import type { RemoteRower } from '../../adapters/presenceService';
+import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
 import { srgbToLinear } from './crewPalette';
 
 export const STALE_AFTER_MS = 10_000;
@@ -30,6 +30,7 @@ export interface SmoothedRemoteRower {
   readonly strokeRate?: number;
   readonly strokePhase?: number;
   readonly driveRatio?: number;
+  readonly appearance?: PresenceAppearance;
   readonly ageMs: number;
   readonly visibility: RemoteBoatVisibility;
   /** [0, 1]; 1 at age 0, fades linearly from `STALE_AFTER_MS` to `EVICT_AFTER_MS`. */
@@ -80,6 +81,7 @@ export const smoothRemoteRower = (
     ...(rower.strokeRate === undefined ? {} : { strokeRate: rower.strokeRate }),
     ...(rower.strokePhase === undefined ? {} : { strokePhase: rower.strokePhase }),
     ...(rower.driveRatio === undefined ? {} : { driveRatio: rower.driveRatio }),
+    ...(rower.appearance === undefined ? {} : { appearance: rower.appearance }),
     ageMs,
     visibility,
     alpha,

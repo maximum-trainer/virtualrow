@@ -21,6 +21,24 @@ export interface ClientPublish {
   readonly strokePhase?: number;
   /** #1083 D1 — drive fraction of the stroke cycle; typical sculling range. */
   readonly driveRatio?: number;
+  /** #1083 D5 — rower appearance so peers render the right kit + crew. */
+  readonly appearance?: PresenceAppearance;
+}
+
+/**
+ * #1083 D5 — minimum appearance the remote renderer needs. A strict subset
+ * of `CrewPalette` kept small and validated on the wire. Hairstyle / hat
+ * strings are opaque to the DO — the client picks a known one or ignores it.
+ */
+export interface PresenceAppearance {
+  readonly crew: 'male' | 'female';
+  readonly top: readonly [number, number, number];
+  readonly shorts: readonly [number, number, number];
+  readonly shoes: readonly [number, number, number];
+  readonly hair: readonly [number, number, number];
+  readonly hat: readonly [number, number, number];
+  readonly hairstyle?: string;
+  readonly hatStyle?: string;
 }
 
 export interface ServerRoster {
@@ -34,6 +52,7 @@ export interface ServerRoster {
     readonly strokeRate?: number;
     readonly strokePhase?: number;
     readonly driveRatio?: number;
+    readonly appearance?: PresenceAppearance;
   }>;
 }
 
@@ -68,8 +87,50 @@ export function parsePublish(raw: unknown): ClientPublish | null {
     if (!isFiniteNumber(driveRatio) || driveRatio < 0.2 || driveRatio > 0.6) return null;
     out = { ...out, driveRatio };
   }
+  const appearance = v['appearance'];
+  if (appearance !== undefined) {
+    const parsed = parseAppearance(appearance);
+    if (parsed === null) return null;
+    out = { ...out, appearance: parsed };
+  }
   return out;
 }
+
+const MAX_ID_LENGTH = 32;
+const parseAppearance = (raw: unknown): PresenceAppearance | null => {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const v = raw as Record<string, unknown>;
+  const crew = v['crew'];
+  if (crew !== 'male' && crew !== 'female') return null;
+  const top = parseRgb(v['top']);
+  const shorts = parseRgb(v['shorts']);
+  const shoes = parseRgb(v['shoes']);
+  const hair = parseRgb(v['hair']);
+  const hat = parseRgb(v['hat']);
+  if (!top || !shorts || !shoes || !hair || !hat) return null;
+  let out: PresenceAppearance = { crew, top, shorts, shoes, hair, hat };
+  const hairstyle = v['hairstyle'];
+  if (hairstyle !== undefined) {
+    if (typeof hairstyle !== 'string' || hairstyle.length === 0 || hairstyle.length > MAX_ID_LENGTH) return null;
+    out = { ...out, hairstyle };
+  }
+  const hatStyle = v['hatStyle'];
+  if (hatStyle !== undefined) {
+    if (typeof hatStyle !== 'string' || hatStyle.length === 0 || hatStyle.length > MAX_ID_LENGTH) return null;
+    out = { ...out, hatStyle };
+  }
+  return out;
+};
+
+const parseRgb = (raw: unknown): readonly [number, number, number] | null => {
+  if (!Array.isArray(raw) || raw.length !== 3) return null;
+  const [r, g, b] = raw as unknown[];
+  if (!isUnitChannel(r) || !isUnitChannel(g) || !isUnitChannel(b)) return null;
+  return [r as number, g as number, b as number];
+};
+
+const isUnitChannel = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);

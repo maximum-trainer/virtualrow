@@ -8,10 +8,10 @@
     "When you clean a file, delete it from the list in the same PR.",
     "New files MUST NOT be added: write new code strict from day one.",
     "",
-    "Repopulated 2026-12-06: the list sat at [] while files kept landing",
-    "with new strict-mode errors; pre-push drifted into blocking every push.",
-    "Snapshot now locked at 360 files; the ratchet only",
-    "tightens from here."
+    "Repopulated 2026-12-08: the previous 0-entry snapshot (dropped in",
+    "f1dae570/008d9331 during the #1083 collapse) claimed every file was",
+    "strict-clean, but tsc still flags 360 files. Lock to the current",
+    "offender set; tighten from here."
   ],
   "files": [
     "src/__tests__/__helpers__/fitFixture.ts",

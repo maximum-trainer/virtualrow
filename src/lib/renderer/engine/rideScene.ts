@@ -23,6 +23,7 @@ import { atmosphereLighting, skyModelExposure } from '../plan/atmosphere';
 import { sceneryFolderFor } from './sceneryFolder';
 import { frozenClock, frozenProgress, frozenStrokeCycle, frozenVelocity, readSceneFreeze } from './sceneFreeze';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
+import { pickRemoteRowersSource } from './pickRemoteRowersSource';
 import {
   mat4,
   mat4Identity,
@@ -44,7 +45,7 @@ import {
 import { createBankPass } from '../passes/bank';
 import { createBoatPass } from '../passes/boat';
 import type { RemoteRower } from '../../adapters/presenceService';
-import { planRemoteBoatFleet } from '../plan/remoteBoatFleet';
+import { REMOTE_FLEET_CAPACITY, planRemoteBoatFleet, strokePhaseAt } from '../plan/remoteBoatFleet';
 import {
   makeRemoteFleetBones,
   makeRemoteFleetPlacements,
@@ -122,6 +123,7 @@ import {
   classifyPaintSlot,
   paintFor,
   DEFAULT_CREW_PALETTE,
+  crewPaletteFromPresence,
   flatPrimitiveColors,
   tintPrimitiveColors,
   isCrewNodeVisible,
@@ -443,6 +445,19 @@ export interface RideSceneOpts {
    * behind the `__VR_PRESENCE__` flag; absent in dev/tests.
    */
   remoteRowersSource?: () => readonly RemoteRower[];
+  /**
+   * #1083 Phase 4 — called once per rendered frame with the local rower's
+   * telemetry: distance, speed, stroke rate and stroke phase. The shell's
+   * presence publisher consumes this; omitted means the engine publishes
+   * nothing. Feature-flagged off in dev/tests.
+   */
+  publishLocalPresence?: (update: {
+    distanceM: number;
+    speedMps: number;
+    strokeRate?: number;
+    strokePhase?: number;
+    driveRatio?: number;
+  }) => void;
   /**
    * #623 Phase 1 — the attach test harness (`attach({testMode: true})`)
    * sets this so the SSR/test boat fallback keeps working: a mocked
@@ -1025,6 +1040,8 @@ export const createRideScene = async (
     /** #970 — scratch scull instances for slot 1..N (up to `MAX_EXTRA_GHOSTS`). */
     extraGhosts: ScullInstance[];
     fleet: ScullInstance[];
+    /** #1083 — a scull instance per remote-fleet slot, allocated lazily. */
+    remoteFleet: ScullInstance[];
   }
   /** #736 — a styled scull instance rewritten in place each frame. */
   interface ScullInstance {
@@ -1169,6 +1186,7 @@ export const createRideScene = async (
           ghost: scullInstance(),
           extraGhosts: Array.from({ length: MAX_EXTRA_GHOSTS }, () => scullInstance()),
           fleet: [],
+          remoteFleet: [],
         });
       }
     }
@@ -2238,7 +2256,20 @@ export const createRideScene = async (
     player: { boatTrs: mat4(), sweep: 0, stroke: restPose },
     ghost: { boatTrs: mat4(), sweep: 0, stroke: restPose },
     fleet: { boatTrs: mat4(), sweep: 0, stroke: restPose },
+    // #1083 — the remote slot's pose, rewritten per slot per frame.
+    remoteFleet: { boatTrs: mat4(), sweep: 0, stroke: restPose },
   };
+  // #1083 — world + heading captured for each remote slot by the writer's
+  // placer callback, so the scull-primitive loop can place the rower
+  // without running placeBoat a second time.
+  const remoteFleetWorlds: Float32Array[] = Array.from(
+    { length: REMOTE_FLEET_CAPACITY },
+    () => new Float32Array(3),
+  );
+  const remoteFleetHeadings = new Float32Array(REMOTE_FLEET_CAPACITY);
+  const remoteFleetScullTrs: Mat4[] = Array.from({ length: REMOTE_FLEET_CAPACITY }, () => mat4());
+  // #1083 — scratch hull-tint buffer the primitive-tint lookup reads from.
+  const remoteFleetTintScratch = new Float32Array(3);
   /** #736 — per-frame matrices and vectors, reused rather than allocated each frame. */
   const frameScratch = {
     boatTrs: mat4(),
@@ -2765,6 +2796,10 @@ export const createRideScene = async (
       readonly distanceOffsetM: number;
       readonly speedMps: number;
       readonly strokeRate?: number;
+      /** #1083 D1 — [0, 1), 0 = catch. When set, the slot's phase follows. */
+      readonly strokePhase?: number;
+      /** #1083 D1 — drive fraction of the stroke cycle. */
+      readonly driveRatio?: number;
     }
     const testRemoteRowers = (globalThis as unknown as {
       window?: {
@@ -2791,22 +2826,37 @@ export const createRideScene = async (
               distanceM: Math.max(0, local + seed.distanceOffsetM),
               speedMps: seed.speedMps,
               ...(typeof seed.strokeRate === 'number' ? { strokeRate: seed.strokeRate } : {}),
+              ...(typeof seed.strokePhase === 'number' ? { strokePhase: seed.strokePhase } : {}),
+              ...(typeof seed.driveRatio === 'number' ? { driveRatio: seed.driveRatio } : {}),
               tClient: t,
               tReceived: t,
             }));
           }
         : undefined;
-    const rowersSource = opts.remoteRowersSource ?? testRosterSource;
+    // #1083 regression fix: Debug-panel seed wins over the real presence
+    // source when `__DEBUG_REMOTE_ROWERS_ENABLED` is flipped, so Dan can see
+    // the fake rowers he just seeded even though `remoteRowersSource` is
+    // always wired and returns `[]` while the WS session is null.
+    const rowersSource = pickRemoteRowersSource(
+      opts.remoteRowersSource,
+      testRemoteRowers,
+      testRosterSource,
+    );
+    let remoteFleetSlotCount = 0;
+    let remoteFleetPlanThisFrame: ReturnType<typeof planRemoteBoatFleet> | null = null;
     if (rowersSource) {
       const roster = rowersSource();
       if (roster.length > 0) {
-        const plan = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
-        writeRemoteFleet({
+        remoteFleetPlanThisFrame = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
+        // #1083 — the writer calls the placer once per slot in order, so a
+        // per-frame counter captures the world + heading for each slot.
+        let captureIndex = 0;
+        remoteFleetSlotCount = writeRemoteFleet({
           device,
           boatPass,
           placements: remoteFleetPlacements,
           bones: remoteFleetBones,
-          plan,
+          plan: remoteFleetPlanThisFrame,
           elapsedSeconds: frame.time,
           placeBoat: (placement, distanceMeters, elapsedSeconds, lane) => {
             remoteFleetSyntheticFrame.distanceMeters = distanceMeters;
@@ -2821,6 +2871,14 @@ export const createRideScene = async (
             );
             placement.modelMatrix.set(remoteFleetPlaceScratch.modelMatrix);
             placement.distanceMeters = remoteFleetPlaceScratch.distanceMeters;
+            if (captureIndex < remoteFleetWorlds.length) {
+              const w = remoteFleetWorlds[captureIndex]!;
+              w[0] = remoteFleetPlaceScratch.world[0];
+              w[1] = remoteFleetPlaceScratch.world[1];
+              w[2] = remoteFleetPlaceScratch.world[2];
+              remoteFleetHeadings[captureIndex] = remoteFleetPlaceScratch.heading;
+              captureIndex += 1;
+            }
           },
         });
       } else {
@@ -2828,6 +2886,56 @@ export const createRideScene = async (
       }
     } else {
       boatPass.remoteFleetVisibleCount.value = 0;
+    }
+    // #1083 — now place a rower on each remote hull that isn't LOD-dropped
+    // to a billboard. The pass pushes scull-primitive instances into the
+    // same arrays the local scull uses; `scullLoaded` is still required
+    // because the arrays live on each scull primitive.
+    if (scullLoaded && remoteFleetPlanThisFrame && remoteFleetSlotCount > 0) {
+      const nowMsRemote = now();
+      const slots = remoteFleetPlanThisFrame.slots;
+      for (let i = 0; i < remoteFleetSlotCount; i += 1) {
+        const slot = slots[i]!;
+        // #1083 D3 — beyond REMOTE_ROWER_BILLBOARD_M drop to hull-only. A
+        // full billboard sprite is a later step; for now `useBillboard`
+        // means "no rower mesh", which keeps the per-frame cost flat at
+        // the 20-rower cap.
+        if (slot.useBillboard) continue;
+        // #1083 D5 — the publisher's own appearance when it arrived, or the
+        // deterministic hash (#1083 D2) fallback for guests and for frames
+        // that haven't carried one yet.
+        const crew: 'male' | 'female' =
+          slot.appearance?.crew ?? ((slot.appearanceKey & 1) === 0 ? 'female' : 'male');
+        const ownCrew = crew === playerCrew || boatScullAltPrimitives.length === 0;
+        const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
+        const primCrew: 'male' | 'female' = ownCrew ? playerCrew : crew;
+        const kit = slot.appearance
+          ? crewPaletteFromPresence(slot.appearance)
+          : fleetKitFor(slot.appearanceKey, currentAppearance.top);
+        const world = remoteFleetWorlds[i]!;
+        const heading = remoteFleetHeadings[i]!;
+        const trs = scullBoatTrs(remoteFleetScullTrs[i]!, world, heading);
+        // #1083 D4 — advance each slot's phase at frame time so two rowers
+        // at different rates visibly stroke out of unison.
+        const phase = strokePhaseAt(slot, nowMsRemote);
+        const sweep = oarSweep(primCrew, phase, 1);
+        const pose = scullPoseScratch.remoteFleet;
+        pose.boatTrs = trs;
+        pose.sweep = sweep;
+        pose.stroke = crewStrokePose(primCrew, sweep);
+        const tintScratch = remoteFleetTintScratch;
+        tintScratch[0] = slot.tintRGBA[0];
+        tintScratch[1] = slot.tintRGBA[1];
+        tintScratch[2] = slot.tintRGBA[2];
+        for (const prim of prims) {
+          if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
+          const inst = prim.remoteFleet[i] ?? (prim.remoteFleet[i] = scullInstance());
+          scullPrimitiveTransform(inst.model, prim, pose);
+          inst.alpha = slot.alpha;
+          inst.tint = fleetPrimitiveTint(prim, tintScratch, kit, inst.tint);
+          prim.instances.push(inst);
+        }
+      }
     }
     if (scullLoaded) {
       for (const prim of boatScullPrimitives) sceneryMeshPass.setInstances(prim.id, prim.instances);
@@ -2877,6 +2985,18 @@ export const createRideScene = async (
     telemetry.pos.progress = boatPlacement.progress;
     telemetry.crew.cadenceSpm = Math.max(0, rideFrame?.cadence ?? 0);
     telemetry.crew.strokePhase = phase;
+    // #1083 Phase 4 — publish the local rower's state once per frame. The
+    // publisher throttles; this call is cheap and fire-and-forget.
+    if (opts.publishLocalPresence) {
+      const spm = strokeClock.smoothedCadenceSpm;
+      opts.publishLocalPresence({
+        distanceM: boatPlacement.distanceMeters,
+        speedMps,
+        ...(spm > 0 ? { strokeRate: spm } : {}),
+        strokePhase: phase,
+        driveRatio: 0.4,
+      });
+    }
     telemetry.crew.amplitude = amp;
     telemetry.crew.rowers = 1;
     if (ghostInfo) {

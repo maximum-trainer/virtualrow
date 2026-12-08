@@ -114,6 +114,9 @@ describe.each(CASES)('#973 AC5 — $tier triangle total on $name', (course) => {
   const coordinates = routeOf(course.file);
   const route = routeFor(course.id, course.name, coordinates);
 
+  // 15s (default 5s): Windows laptop pre-push occasionally hits the 5s cap
+  // under full-suite contention (plan-layer walk is CPU-bound per course).
+  // Runs ~1.4s in isolation; CI unaffected.
   it('stays inside its triangle ceiling at a representative frame', () => {
     const scene = toEngineRoute(route, null, course.tier);
     expect(scene).toBeDefined();
@@ -142,7 +145,7 @@ describe.each(CASES)('#973 AC5 — $tier triangle total on $name', (course) => {
     expect(total, `${course.tier} per-frame scenery triangles at route midpoint`).toBeLessThanOrEqual(
       STANDARD_RUNG_CEILING[course.name]?.[course.tier] ?? RENDER_BUDGET[course.tier].triangles,
     );
-  });
+  }, 15_000);
 
   it('draws HQ inside the 40 m near-cone on the tiers that have it, and never below', () => {
     const hqTier = course.tier === 'high' || course.tier === 'extra-high';
@@ -162,5 +165,5 @@ describe.each(CASES)('#973 AC5 — $tier triangle total on $name', (course) => {
         ).toBe(hqTier ? 'lod0_hq' : 'lod0');
       }
     }
-  });
+  }, 15_000);
 });
