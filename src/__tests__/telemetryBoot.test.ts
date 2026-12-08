@@ -101,6 +101,26 @@ describe('starting the telemetry log', () => {
     expect(after - before, 'the error was recorded more than once').toBe(1);
   });
 
+  it('ignores the benign ResizeObserver loop warning the browser dispatches as an error', () => {
+    // Fires when a ResizeObserver callback produces layout that trips another
+    // notify cycle. The browser aborts the cycle and raises it as an error
+    // event, but nothing is broken: filtering it out keeps the telemetry log
+    // (and the D1 triage) focused on real faults. Both wordings seen in the
+    // wild — Chromium and Safari word it differently.
+    const before = readTelemetry().filter((e) => e.kind === 'error').length;
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        message: 'ResizeObserver loop completed with undelivered notifications.',
+      }),
+    );
+    window.dispatchEvent(
+      new ErrorEvent('error', { message: 'ResizeObserver loop limit exceeded' }),
+    );
+    const after = readTelemetry().filter((e) => e.kind === 'error').length;
+
+    expect(after - before, 'a ResizeObserver loop warning was recorded as an error').toBe(0);
+  });
+
   it('does not open a second log over the first', () => {
     // The repeated calls above must not have wiped what was already recorded.
     expect(readTelemetry().filter((e) => e.kind === 'run-start').length).toBe(1);
