@@ -443,7 +443,7 @@
 
   <a
     class="release-version"
-    href={`${base}/changelog`}
+    href="/virtualrow/changelog.html"
     data-testid="release-version"
     title="View change log"
   >
