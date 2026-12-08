@@ -7,13 +7,32 @@ Monthly workflow regenerates route-specific scenery via llm-cad.
   course already processed. Keyed by course id; each entry records the
   course SHA at the time of generation.
 - `../../public/assets/scenery/route-placements.json` — the single
-  source of truth for per-route tier-r scenery (FR6).
+  source of truth for per-route tier-r scenery (FR6). Since schema v3 each
+  kit is stored once per **venue** as a real-world anchor (lat, lng); a
+  venue lists every rownative course that rows the same water (the Charles
+  has HOCR, DeWolfe to Soldiers Field, the Head of the Q, …), and the
+  engine lays each anchor on whichever variation is being rowed.
+- `venues.mjs` — groups courses into venues (centres within 4 km),
+  anchors course-relative placements on the course's gate chain, and
+  merges a landmark two variations both authored.
 - `../../public/assets/scenery/route-placements.schema.json` — JSON
   schema; the parser in `src/lib/scenery/routePlacements.ts` enforces
   the same invariants at load time.
 
 See the scenery kit README beside this file's parent for the generic
 kit conventions (`public/assets/scenery/README.md`).
+
+## Route variations (venues)
+
+```
+node scripts/scenery-generation/venues.mjs --sync [--summary out.md]   # monthly, no secret needed
+node scripts/scenery-generation/venues.mjs --report                    # venue → variations → kits
+```
+
+`--sync` files every course the rownative index has gained under its venue,
+so a new variation draws that venue's kits straight away; the workflow runs
+it every month and opens a PR when it filed anything. `run.mjs` anchors each
+new course's kits in its venue the same way.
 
 ## Which courses a run processes
 
@@ -41,8 +60,8 @@ The workflow runs exactly this (FR10 / AC11). Per course `run.mjs` fetches the
 course JSON from rownative and hashes it, runs `llm-cad generate-course`
 (llm-cad#42) with the pinned model and a seed derived from the course id
 (FR12), rejects any GLB over 450 KB on disk (the kit gate) or 500 KB gzipped
-(NFR2), copies the rest to `public/assets/scenery/tier-r/<id>/` as `r-<id>-<name>.glb` (the manifest keys models by file name, so the course id keeps two courses apart), adds the tier-r row to LICENSES.md the first time, and merges the
-placements into `route-placements.json` and the course into
+(NFR2), copies the rest to `public/assets/scenery/tier-r/<id>/` as `r-<id>-<name>.glb` (the manifest keys models by file name, so the course id keeps two courses apart), adds the tier-r row to LICENSES.md the first time, and anchors the
+placements in the course's venue in `route-placements.json` and the course into
 `processed-courses.json`. A course that produces nothing stays out of the
 snapshot, so the next run retries it. An existing GLB that differs from the new
 one is kept (D11). It never touches git; `--stub` swaps llm-cad for a
