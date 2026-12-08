@@ -2,6 +2,33 @@
 
 VirtualRow runs two live versions side by side, on the free tiers of GitHub Pages, GitHub Actions, Cloudflare Workers and D1.
 
+```
+     ┌─────────────────────────────────────────────────────────┐
+     │  GitHub repository: maximum-trainer/virtualrow          │
+     │                                                         │
+     │   PRs ──▶ dev ──(promotion merge commit)──▶ main        │
+     └──────────┬───────────────────────────────────┬──────────┘
+                │ push to dev                       │ push to main
+                │ (d1.yml trigger paths)            │ (same workflows)
+                ▼                                   ▼
+   ┌──────────────────────────┐          ┌──────────────────────────┐
+   │ Cloudflare Workers       │          │ Cloudflare Workers       │
+   │   virtualrow-api-dev     │          │   virtualrow-api         │
+   │   D1: virtualrow-dev     │          │   D1: virtualrow-prod    │
+   └──────────────────────────┘          └──────────────────────────┘
+                ▲                                   ▲
+                │ /api/*                            │ /api/*
+                │                                   │
+   ┌──────────────────────────┐          ┌──────────────────────────┐
+   │ GitHub Pages             │          │ GitHub Pages             │
+   │   /virtualrow/dev/       │          │   /virtualrow/app/       │
+   │   VITE_DEPLOY_ENV=dev    │          │   VITE_DEPLOY_ENV=       │
+   │   (debug UI + smokes)    │          │     production           │
+   └──────────────────────────┘          └──────────────────────────┘
+```
+
+Both trees are published by the same `deploy-pages.yml` run: Pages holds one site per repository and every deploy replaces all of it.
+
 | | Branch | Frontend | Worker | D1 | `VITE_DEPLOY_ENV` |
 |---|---|---|---|---|---|
 | Production | `main` | `https://maximum-trainer.github.io/virtualrow/app/` | `virtualrow-api` | `virtualrow-prod` | `production` |
@@ -80,3 +107,9 @@ New debug UI, routes, globals or URL switches must use the same gates. `scripts/
 - GitHub Pages: 1 GB published site, 100 GB/month soft bandwidth. Two app trees roughly double the app's share.
 - Cloudflare Workers free plan: 100 000 requests/day per account, shared by both Workers.
 - D1 free plan: 5 GB storage, 5 M rows read and 100 k rows written per day, per account, shared by both DBs.
+
+## See also
+
+- [architecture.md](architecture.md) — what runs where and why.
+- [d1.md](d1.md) — D1 schema, migrations, local dev, token scope, troubleshooting.
+- [observability.md](observability.md) — telemetry, crash reports, issue triage.

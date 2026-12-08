@@ -14,10 +14,27 @@
  * to the local boat so the drop order is deterministic across frames).
  */
 
-import type { RemoteRower } from '../../adapters/presenceService';
+import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
 import { remoteBoatTint, smoothRemoteRower, type SmoothedRemoteRower } from './remoteBoats';
 
 export const REMOTE_FLEET_CAPACITY = 20;
+
+/**
+ * #1083 D3 — distance (metres along the route) past which a remote rower
+ * drops from the full HD rig to a billboard sprite. The engine still
+ * renders the hull everywhere; this threshold is only about the rower
+ * mesh and its per-player stroke animation. Tuned to keep 20 rigs within
+ * the medium-tier p95 budget and to match the ~60 m hero cone used for
+ * HQ LOD elsewhere (#973); the local boat has its own LOD path and is
+ * never affected by this.
+ */
+export const REMOTE_ROWER_BILLBOARD_M = 60;
+
+/** #1083 D4 — default drive fraction when the publisher didn't send one. */
+export const DEFAULT_DRIVE_RATIO = 0.4;
+
+/** #1083 D4 — minimum stroke rate (spm) used for the free-run animation. */
+export const MIN_ANIMATION_STROKE_RATE_SPM = 14;
 
 export interface RemoteBoatSlot {
   readonly playerId: string;
@@ -27,6 +44,37 @@ export interface RemoteBoatSlot {
   /** [0, 1]; drives the hull alpha for the stale fade (FR3). */
   readonly alpha: number;
   readonly tintRGBA: readonly [number, number, number, number];
+  /**
+   * #1083 D1 — stroke-cycle fraction at the publisher's clock at `tAnchorMs`,
+   * [0, 1), 0 = catch. The engine advances this to frame time using
+   * `strokeRateSpm`.
+   */
+  readonly strokePhase: number;
+  /**
+   * #1083 D1/D4 — stroke rate used to advance `strokePhase` at frame time.
+   * Falls back to a minimum when no publisher data is available so the
+   * rower never freezes.
+   */
+  readonly strokeRateSpm: number;
+  /** #1083 D1 — drive fraction of the stroke cycle. */
+  readonly driveRatio: number;
+  /** #1083 D1 — wall-clock at which `strokePhase` was taken, in `nowMs` units. */
+  readonly tAnchorMs: number;
+  /** #1083 D1 — true when the publisher sent phase data; false when running free. */
+  readonly hasPhaseData: boolean;
+  /** #1083 D3 — true when the engine should draw a billboard instead of the HD rig. */
+  readonly useBillboard: boolean;
+  /**
+   * #1083 D2 — deterministic hash of `playerId`, 32-bit unsigned. The engine
+   * uses this to pick a male/female/auto fallback kit when the publisher's
+   * own appearance is not in the payload; `appearance` overrides it.
+   */
+  readonly appearanceKey: number;
+  /**
+   * #1083 D5 — the publisher's own kit + crew when they sent it. The engine
+   * prefers this over the deterministic fallback.
+   */
+  readonly appearance?: PresenceAppearance;
 }
 
 export interface RemoteFleetPlan {
@@ -73,13 +121,61 @@ export const planRemoteBoatFleet = (
       dropped.push(smoothed.playerId);
       continue;
     }
+    const hasPhaseData = smoothed.strokePhase !== undefined;
+    const strokeRateSpm =
+      smoothed.strokeRate !== undefined && smoothed.strokeRate >= MIN_ANIMATION_STROKE_RATE_SPM
+        ? smoothed.strokeRate
+        : MIN_ANIMATION_STROKE_RATE_SPM;
+    const driveRatio = smoothed.driveRatio ?? DEFAULT_DRIVE_RATIO;
+    const strokePhase = hasPhaseData ? smoothed.strokePhase! : deterministicPhaseSeed(smoothed.playerId);
     slots.push({
       playerId: smoothed.playerId,
       displayName: smoothed.displayName,
       distanceM: smoothed.distanceM,
       alpha: smoothed.alpha,
       tintRGBA: remoteBoatTint(smoothed.playerId),
+      strokePhase,
+      strokeRateSpm,
+      driveRatio,
+      tAnchorMs: nowMs - smoothed.ageMs,
+      hasPhaseData,
+      useBillboard: visible[i]!.dist > REMOTE_ROWER_BILLBOARD_M,
+      appearanceKey: hashPlayerIdU32(smoothed.playerId),
+      ...(smoothed.appearance === undefined ? {} : { appearance: smoothed.appearance }),
     });
   }
   return { slots, droppedPlayerIds: dropped };
+};
+
+/**
+ * Advance a slot's stroke phase to `frameNowMs`. Pure so the engine's
+ * per-frame write can use it. Wraps `[0, 1)`.
+ */
+export const strokePhaseAt = (slot: RemoteBoatSlot, frameNowMs: number): number => {
+  const dt = Math.max(0, frameNowMs - slot.tAnchorMs) / 1000;
+  const cycles = (slot.strokeRateSpm / 60) * dt;
+  const raw = slot.strokePhase + cycles;
+  const wrapped = raw - Math.floor(raw);
+  return wrapped;
+};
+
+/** FNV-1a 32-bit over `playerId`; same hash used by `remoteBoatTint`. */
+const hashPlayerIdU32 = (playerId: string): number => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < playerId.length; i += 1) {
+    h ^= playerId.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+};
+
+/**
+ * A deterministic phase seed in [0, 1) for a rower with no publisher data
+ * yet (#1083 D4). Derives from the player id so two neighbouring rowers
+ * sit visibly out of phase (AC: "two rowers at different rates must
+ * visibly stroke out of phase") rather than catching in unison.
+ */
+const deterministicPhaseSeed = (playerId: string): number => {
+  const h = hashPlayerIdU32(playerId);
+  return (h / 0x1_0000_0000) % 1;
 };

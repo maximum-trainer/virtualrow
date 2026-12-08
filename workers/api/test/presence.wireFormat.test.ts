@@ -28,4 +28,63 @@ describe('parsePublish', () => {
   ])('rejects %s', (_label, payload) => {
     expect(parsePublish(payload)).toBeNull();
   });
+
+  // #1083 — stroke phase so remote sculls can animate from the publisher's catch timing.
+  it('accepts an optional strokePhase and driveRatio', () => {
+    expect(
+      parsePublish({ ...base, strokeRate: 28, strokePhase: 0.25, driveRatio: 0.4 }),
+    ).toEqual({ ...base, strokeRate: 28, strokePhase: 0.25, driveRatio: 0.4 });
+  });
+
+  it('accepts a strokePhase without a driveRatio', () => {
+    expect(parsePublish({ ...base, strokePhase: 0.5 })).toEqual({ ...base, strokePhase: 0.5 });
+  });
+
+  it.each([
+    ['strokePhase 1', { ...base, strokePhase: 1 }],
+    ['strokePhase negative', { ...base, strokePhase: -0.01 }],
+    ['strokePhase NaN', { ...base, strokePhase: Number.NaN }],
+    ['driveRatio too low', { ...base, driveRatio: 0.1 }],
+    ['driveRatio too high', { ...base, driveRatio: 0.7 }],
+    ['driveRatio NaN', { ...base, driveRatio: Number.NaN }],
+  ])('rejects %s', (_label, payload) => {
+    expect(parsePublish(payload)).toBeNull();
+  });
+
+  // #1083 D5 — appearance travels over presence.
+  const appearance = {
+    crew: 'female' as const,
+    top: [0.1, 0.2, 0.3] as const,
+    shorts: [0.4, 0.5, 0.6] as const,
+    shoes: [0, 0, 0] as const,
+    hair: [0.2, 0.1, 0.05] as const,
+    hat: [1, 1, 1] as const,
+    hairstyle: 'short' as const,
+    hatStyle: 'cap' as const,
+  };
+
+  it('accepts a full appearance block', () => {
+    expect(parsePublish({ ...base, appearance })).toEqual({ ...base, appearance });
+  });
+
+  it('accepts an appearance without optional hairstyle / hatStyle', () => {
+    const slim = { ...appearance } as Partial<typeof appearance>;
+    delete slim.hairstyle;
+    delete slim.hatStyle;
+    expect(parsePublish({ ...base, appearance: slim })).toEqual({ ...base, appearance: slim });
+  });
+
+  it.each([
+    ['unknown crew', { ...appearance, crew: 'robot' }],
+    ['missing top', { ...appearance, top: undefined }],
+    ['short rgb tuple', { ...appearance, top: [0.1, 0.2] }],
+    ['long rgb tuple', { ...appearance, top: [0.1, 0.2, 0.3, 0.4] }],
+    ['rgb out of range high', { ...appearance, top: [1.5, 0, 0] }],
+    ['rgb out of range low', { ...appearance, top: [-0.1, 0, 0] }],
+    ['rgb NaN', { ...appearance, top: [Number.NaN, 0, 0] }],
+    ['hairstyle too long', { ...appearance, hairstyle: 'a'.repeat(64) }],
+    ['hairstyle empty', { ...appearance, hairstyle: '' }],
+  ])('rejects appearance with %s', (_label, bad) => {
+    expect(parsePublish({ ...base, appearance: bad })).toBeNull();
+  });
 });

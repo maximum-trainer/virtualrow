@@ -16,7 +16,14 @@
 -->
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import type { RideAttach, RideRenderer, RideFrame, RideGhostMarker, RideViewportInsets } from './rideCanvas';
+  import type {
+    RideAttach,
+    RideRenderer,
+    RideFrame,
+    RideGhostMarker,
+    RideRendererOptions,
+    RideViewportInsets,
+  } from './rideCanvas';
   import { CROSSFADE_MS } from './rideCanvas';
   import { crashReporterService } from '../adapters/crashReporterService';
 
@@ -99,6 +106,10 @@
      * Off by default so a test-mode run still creates exactly one device.
      */
     rebuildOnRouteChange?: boolean;
+    /** #1083 Phase 4 — published once per frame, if provided. */
+    publishLocalPresence?: RideRendererOptions['publishLocalPresence'];
+    /** #1083 Phase 4 — remote rowers pulled once per frame, if provided. */
+    remoteRowersSource?: RideRendererOptions['remoteRowersSource'];
   }
 
   let {
@@ -120,6 +131,8 @@
     loadingOverlayShown,
     rebuildOnRouteChange = false,
     reversible = false,
+    publishLocalPresence,
+    remoteRowersSource,
   }: Props = $props();
 
   let liveHandle = $state<RideRenderer | null>(null);
@@ -221,6 +234,8 @@
             if (mine === generation) onLoadPhase?.(phase, status);
           },
           ...(loadingOverlayShown ? { loadingOverlayShown } : {}),
+          ...(publishLocalPresence ? { publishLocalPresence } : {}),
+          ...(remoteRowersSource ? { remoteRowersSource } : {}),
         }),
       )
       .then((r) => {

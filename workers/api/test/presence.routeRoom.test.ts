@@ -127,6 +127,37 @@ describe('RouteRoom', () => {
     expect(roster(c).some((p) => p.playerId === 'p1' && p.distanceM === 123)).toBe(true);
   });
 
+  it('forwards stroke phase and drive ratio in the roster (#1083 D1)', async () => {
+    const { r, state } = room();
+    const a = await connect(r, state, 'p1');
+    const b = await connect(r, state, 'p2');
+    await r.webSocketMessage(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      a as any,
+      JSON.stringify({
+        kind: 'publish',
+        distanceM: 200,
+        speedMps: 4,
+        hueDeg: 10,
+        strokeRate: 28,
+        strokePhase: 0.33,
+        driveRatio: 0.4,
+      }),
+    );
+    const frames = b.sent.map((raw) => JSON.parse(raw) as { kind: string; rowers?: Array<Record<string, unknown>> });
+    const last = frames.filter((f) => f.kind === 'roster').pop();
+    const p1 = last?.rowers?.find((row) => row['playerId'] === 'p1');
+    expect(p1).toEqual({
+      playerId: 'p1',
+      distanceM: 200,
+      speedMps: 4,
+      hueDeg: 10,
+      strokeRate: 28,
+      strokePhase: 0.33,
+      driveRatio: 0.4,
+    });
+  });
+
   it('closes on a malformed publish', async () => {
     const { r, state } = room();
     const a = await connect(r, state, 'p1');
