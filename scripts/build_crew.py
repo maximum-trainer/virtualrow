@@ -109,6 +109,8 @@ def strut(p1, p2, r):
 DECK="#E8E4D8"; UNDER="#1E2A33"; COCK="#2A2A28"
 SEAT="#3E4348"; RAIL="#C8CCD0"; GATE="#1A1A1A"
 OAR_SHAFT="#F2F2F0"; OAR_BLADE="#C8102E"
+GRIP="#2E6B4A"; SHOE="#22262A"; BOWBALL="#F2F2F0"
+HQ = LOD == "hq"
 
 # Pivot offset from hull centre (right side; mirror X for left). The gate sits
 # about 15 cm above the seat top (0.195 m), as on a real scull, so the hands
@@ -155,9 +157,18 @@ def oar_assembly(name, sign):
     # spoon is thin fore-aft (Z). These arrived as (thickness, width, length),
     # which gave a blade 5 cm along the oar and 46 cm fore-aft: a fin lying
     # along the boat, which is what read as the wrong angle (#232).
-    blade = box(BLADE_LENGTH, BLADE_WIDTH, BLADE_THICKNESS,
+    blade = box(BLADE_LENGTH, BLADE_WIDTH, 0.012 if HQ else BLADE_THICKNESS,
                 (sign*(OAR_OUTBOARD - BLADE_LENGTH / 2), 0, 0))
     a.add(blade, name=f"{name}_Blade", color=col(OAR_BLADE))
+    if HQ:
+        # A real spoon is a thin shell on a spine, with a sleeve and button at
+        # the gate and a rubber grip on the handle.
+        a.add(strut((sign*(shaft_end - 0.02), 0, 0), (sign*(OAR_OUTBOARD - 0.03), 0, 0), 0.011),
+              name=f"{name}_Blade_part", color=col(OAR_BLADE))
+        a.add(strut((sign*-0.12, 0, 0), (sign*0.14, 0, 0), 0.024), name=f"{name}_Sleeve", color=col(GATE))
+        a.add(strut((sign*-0.035, 0, 0), (sign*-0.02, 0, 0), 0.04), name=f"{name}_Button", color=col(GATE))
+        a.add(strut((sign*-OAR_INBOARD, 0, 0), (sign*-(OAR_INBOARD - 0.13), 0, 0), 0.022),
+              name=f"{name}_Grip", color=col(GRIP))
     # collar/button at the gate
     a.add(cyl(0.028, 0.04, (sign*-0.02, 0, -0.02)), name=f"{name}_Collar", color=col(GATE))
     return a
@@ -183,7 +194,24 @@ def scull_hull():
     seat.add(box(0.28, 0.03, 0.30, (0, 0.18, 0.0)), name="Seat_Pan", color=col(SEAT))
     seat.add(box(0.30, 0.02, 0.02, (0, 0.15, 0.12)), name="Seat_RailF", color=col(RAIL))
     seat.add(box(0.30, 0.02, 0.02, (0, 0.15, -0.12)), name="Seat_RailB", color=col(RAIL))
+    if HQ:
+        for i, (sx, sz) in enumerate(((-0.11, 0.1), (0.11, 0.1), (-0.11, -0.1), (0.11, -0.1))):
+            seat.add(strut((sx - 0.012, 0.15, sz), (sx + 0.012, 0.15, sz), 0.022), name=f"Seat_Wheel{i+1}", color=col(GATE))
     a.add(seat)
+    if HQ:
+        # The fittings a sculler sees from the seat: slide tracks, shoes on the
+        # stretcher, the breakwater and bow number, the bow ball and the fin.
+        for side, sx in (("L", -0.11), ("R", 0.11)):
+            a.add(box(0.02, 0.012, 0.78, (sx, 0.128, 0.12)), name=f"Track_{side}", color=col(RAIL))
+            a.add(box(0.09, 0.05, 0.25, (sx * 0.7, 0.17, 0.87)).rotate((sx * 0.7, 0.17, 0.87), (sx * 0.7 + 1, 0.17, 0.87), -42),
+                  name=f"Shoe_{side}", color=col(SHOE))
+        a.add(box(0.26, 0.20, 0.012, (0, 0.20, 0.99)).rotate((0, 0.20, 0.99), (1, 0.20, 0.99), -42),
+              name="StretcherBoard", color=col(GATE))
+        for side, sx in (("L", -1), ("R", 1)):
+            a.add(strut((0, 0.125, -0.95), (sx * 0.125, 0.105, -0.66), 0.006), name=f"Breakwater_{side}", color=col(RAIL))
+        a.add(box(0.11, 0.09, 0.004, (0, 0.165, -2.95)), name="BowNumber", color=col(BOWBALL))
+        a.add(cq.Workplane("XY").sphere(0.022).val().translate((0, 0.02, -4.06)), name="BowBall", color=col(BOWBALL))
+        a.add(box(0.004, 0.10, 0.16, (0, -0.135, 2.75)), name="Fin", color=col(GATE))
     # riggers: from the hull side out to the gate, which is where the oar pivots
     ox, oy, oz = OARLOCK
     for side, s in (("Left", -1), ("Right", 1)):
@@ -191,6 +219,9 @@ def scull_hull():
         rig.add(strut((s*0.13, 0.08, oz), (s*GATE_OFFSET, oy, oz), 0.02), name=f"{side}Rig_Stay1", color=col(RAIL))
         rig.add(strut((s*0.13, 0.14, oz-0.22), (s*GATE_OFFSET, oy, oz), 0.02), name=f"{side}Rig_Stay2", color=col(RAIL))
         rig.add(cyl(0.03, 0.10, (s*GATE_OFFSET, oy-0.05, oz)), name=f"{side}Gate", color=col(GATE))
+        if HQ:
+            rig.add(strut((s*0.12, 0.10, oz+0.30), (s*GATE_OFFSET, oy, oz), 0.012), name=f"{side}Rig_Stay3", color=col(RAIL))
+            rig.add(strut((s*GATE_OFFSET, oy-0.06, oz), (s*GATE_OFFSET, oy+0.11, oz), 0.007), name=f"{side}Gate_Pin", color=col(RAIL))
         a.add(rig)
     # oars, each placed at its gate
     for side, s in (("Left", -1), ("Right", 1)):

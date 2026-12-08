@@ -37,6 +37,13 @@ export const MID_ROW_M = 2000;
 /** How the scale of a kit backdrop model grows to read at each row. */
 export const FAR_ROW_SCALE = 4;
 export const MID_ROW_SCALE = 2;
+/**
+ * The mountain kit is modelled life size (150 to 720 m high, up to 1.9 km
+ * long), so on the far row it is drawn as it stands. At the far-row scale a
+ * 640 m peak stood 2.5 km over the course and ran through the camera's far
+ * plane.
+ */
+export const MOUNTAIN_ROW_SCALE = 1;
 /** How dark against the sky each row's silhouette is (0 invisible .. 1 strongest). */
 export const SILHOUETTE_STRENGTH: Record<SilhouetteRow, number> = { far: 0.32, mid: 0.5 };
 
@@ -125,7 +132,8 @@ export const planDistantSilhouettes = (args: {
   const out: SilhouettePlacement[] = [];
   for (const row of silhouetteRowsFor(mode)) {
     const distance = row === 'far' ? FAR_ROW_M : MID_ROW_M;
-    const scale = (row === 'far' ? FAR_ROW_SCALE : MID_ROW_SCALE) * assetScale;
+    const ownModels = Boolean(args.routeModels && args.routeModels.length > 0);
+    const scale = (row === 'mid' ? MID_ROW_SCALE : ownModels ? FAR_ROW_SCALE : MOUNTAIN_ROW_SCALE) * assetScale;
     const models = row === 'far' ? mountainModels : hillModels;
     for (let i = 0; i < SILHOUETTES_PER_ROW; i += 1) {
       const h = (k: string) => floorHash(`${routeId}|silhouette|${row}|${i}|${k}`);

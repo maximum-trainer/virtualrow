@@ -270,6 +270,8 @@ export interface Rower3DScenery {
     hedgeMetres: number;
     /** #885 FR3 — kit trees inside the real woods. */
     woodlandTrees: number;
+    /** Whole blocks of trees through the body of the woods. */
+    woodlandBlocks?: number;
     /** #885 FR3 — the land-cover mask's bytes (at most 4 MB). */
     maskBytes: number;
   } | null;
@@ -317,6 +319,8 @@ export interface Rower3DGrounding {
 export interface Rower3DLayerBudgets {
   treelines: number;
   woodlandTrees: number;
+  /** Whole blocks of trees through the body of the woods. */
+  woodlandBlocks?: number;
   /** Horizon landforms per 4 km of course (#763 FR7). */
   reliefPer4Km: number;
   skylines: number;

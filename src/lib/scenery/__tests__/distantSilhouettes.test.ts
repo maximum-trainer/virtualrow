@@ -4,6 +4,7 @@ import { vec3 } from '../../renderer/math/vec3';
 import {
   FAR_ROW_M,
   MID_ROW_M,
+  MOUNTAIN_ROW_SCALE,
   MOUNTAIN_CATALOGUE,
   SILHOUETTES_PER_ROW,
   SILHOUETTE_CATALOGUE,
@@ -12,6 +13,7 @@ import {
   silhouetteFamilyFor,
   silhouetteRowOf,
 } from '../distantSilhouettes';
+import { SCENERY_FOOTPRINTS } from '../sceneryFootprints.generated';
 import { CAMERA_FAR_M } from '../../renderer/engine/cameraRange';
 import { LANDSCAPE_REACH_M } from '../../adapters/landscapeArea';
 import { sceneryCastsShadowFor, sceneryDrawDistanceFor } from '../../renderer/plan/sceneryDrawDistance';
@@ -100,5 +102,34 @@ describe('horizon ridge retirement (#957 FR2, FR7)', () => {
   it('removes every horizonRidge reference from the sky shader', async () => {
     const sky = (await import('../../renderer/passes/sky.wgsl?raw')).default;
     expect(sky).not.toContain('horizonRidge');
+  });
+});
+
+describe('the mountain kit on the far row', () => {
+  it('stands at the size it was modelled, not four times it', () => {
+    expect(MOUNTAIN_ROW_SCALE).toBe(1);
+    const far = plan('seeded', 'extra-high').filter((p) => silhouetteRowOf(p.id) === 'far');
+    expect(far.length).toBe(SILHOUETTES_PER_ROW);
+    for (const p of far) {
+      expect(MOUNTAIN_CATALOGUE).toContain(silhouetteBaseId(p.id));
+      // Model units are millimetres, so a life-size mountain is drawn at 0.001.
+      expect(p.scale / 0.001).toBeGreaterThanOrEqual(0.85);
+      expect(p.scale / 0.001).toBeLessThanOrEqual(1.15);
+    }
+  });
+
+  it('keeps each mountain whole inside the camera range', () => {
+    for (const routeId of ['seeded', 'a', 'b', 'c']) {
+      for (const p of plan(routeId, 'extra-high').filter((q) => silhouetteRowOf(q.id) === 'far')) {
+        const footprint = SCENERY_FOOTPRINTS[silhouetteBaseId(p.id)]!;
+        const halfWidth = footprint.radius * (p.scale / 0.001);
+        expect(Math.hypot(toRoute(p.position), halfWidth)).toBeLessThan(CAMERA_FAR_M);
+      }
+    }
+  });
+
+  it('leaves the far models a route brings itself at the far-row scale', () => {
+    const own = planDistantSilhouettes({ routeId: 'seeded', curve, mode: 'medium', dominantProfile: 'woodland', assetScale: 0.001, routeModels: ['r-1-ridge'] });
+    for (const p of own.filter((q) => silhouetteRowOf(q.id) === 'far')) expect(p.scale / 0.001).toBeGreaterThan(3);
   });
 });

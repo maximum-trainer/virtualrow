@@ -1,0 +1,1087 @@
+{
+  "generatedAt": "2026-12-08T10:09:36.748Z",
+  "since": "2026-11-01",
+  "repoUrl": "https://github.com/maximum-trainer/virtualrow",
+  "releases": [
+    {
+      "sha": "0ce6515e4ff971d2503c82f9da45711ecfa20ea0",
+      "shortSha": "0ce6515",
+      "dateIso": "2026-12-08T07:47:14+00:00",
+      "title": "Release 0ce6515",
+      "prNumber": 1099,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1099",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/0ce6515e4ff971d2503c82f9da45711ecfa20ea0",
+      "kind": "promotion",
+      "commits": [
+        {
+          "sha": "2ee4b6f2e3a2466f9dd22a20fd72b80bac0c4295",
+          "shortSha": "2ee4b6f",
+          "dateIso": "2026-12-08T07:42:47+00:00",
+          "title": "fix(telemetry): drop benign ResizeObserver loop warnings (#1097)",
+          "prNumber": 1097,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1097",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/2ee4b6f2e3a2466f9dd22a20fd72b80bac0c4295"
+        },
+        {
+          "sha": "22ef63a85969280f1fdf07bddc78a07708565285",
+          "shortSha": "22ef63a",
+          "dateIso": "2026-12-08T07:09:44+00:00",
+          "title": "chore(ratchet): repopulate strict-typing snapshot (360 files)",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/22ef63a85969280f1fdf07bddc78a07708565285"
+        },
+        {
+          "sha": "8915b5eef5fb909e80f3f79d040e7bf87345ac39",
+          "shortSha": "8915b5e",
+          "dateIso": "2026-12-08T07:09:44+00:00",
+          "title": "fix(engine): restore debug multiplayer simulator visibility",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/8915b5eef5fb909e80f3f79d040e7bf87345ac39"
+        }
+      ]
+    },
+    {
+      "sha": "bbad7b6571a3d635a346d7adcf5a20be9d0ece7a",
+      "shortSha": "bbad7b6",
+      "dateIso": "2026-12-08T06:09:15+00:00",
+      "title": "Release bbad7b6",
+      "prNumber": 1094,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1094",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/bbad7b6571a3d635a346d7adcf5a20be9d0ece7a",
+      "kind": "promotion",
+      "commits": [
+        {
+          "sha": "7818fd01ef689b7a3f4084b9690b9ddaba7e6cf4",
+          "shortSha": "7818fd0",
+          "dateIso": "2026-12-07T21:16:00+00:00",
+          "title": "test(scenery): raise timeouts for contention-prone tests on laptop pre-push",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/7818fd01ef689b7a3f4084b9690b9ddaba7e6cf4"
+        },
+        {
+          "sha": "53533f27dc11579d5e890f07a658193a82e913a8",
+          "shortSha": "53533f2",
+          "dateIso": "2026-12-07T21:16:00+00:00",
+          "title": "chore(strict): drop 360 now-passing files from the ratchet",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/53533f27dc11579d5e890f07a658193a82e913a8"
+        },
+        {
+          "sha": "e19f791c614f9958c85de7d7b0c987e73b6a6a35",
+          "shortSha": "e19f791",
+          "dateIso": "2026-12-07T21:16:00+00:00",
+          "title": "feat(presence): send rower appearance over presence (#1083 Phase 5 / D5)",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/e19f791c614f9958c85de7d7b0c987e73b6a6a35"
+        },
+        {
+          "sha": "8f9b0f41b9d1b8dfecde3c93d14c7d6d55bd847d",
+          "shortSha": "8f9b0f4",
+          "dateIso": "2026-12-07T21:16:00+00:00",
+          "title": "feat(row): wire the presence publisher into the ride loop (#1083 Phase 4)",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/8f9b0f41b9d1b8dfecde3c93d14c7d6d55bd847d"
+        },
+        {
+          "sha": "cdf987d5ccab0850c40ec1870d18892c92d751ba",
+          "shortSha": "cdf987d",
+          "dateIso": "2026-12-07T21:16:00+00:00",
+          "title": "feat(presence): local publisher + appearance resolver port (#1083 Phase 3)",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/cdf987d5ccab0850c40ec1870d18892c92d751ba"
+        },
+        {
+          "sha": "fd58fb2c9754de2cf57f068f8304c0adaa8abc66",
+          "shortSha": "fd58fb2",
+          "dateIso": "2026-12-07T21:16:00+00:00",
+          "title": "feat(engine): draw a rower on each remote hull at its own stroke phase (#1083 Phase 2)",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/fd58fb2c9754de2cf57f068f8304c0adaa8abc66"
+        },
+        {
+          "sha": "242e66a0cb0161234d473be990bcf96891ebb585",
+          "shortSha": "242e66a",
+          "dateIso": "2026-12-07T19:52:49+00:00",
+          "title": "docs(site): add technical documentation grid to landing page (#1091)",
+          "prNumber": 1091,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1091",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/242e66a0cb0161234d473be990bcf96891ebb585"
+        },
+        {
+          "sha": "83cbd4cf0e75d19d31d8909329ae4a54e0b6ed69",
+          "shortSha": "83cbd4c",
+          "dateIso": "2026-12-07T09:42:04+00:00",
+          "title": "docs: application + rendering + deployment + observability (#1087)",
+          "prNumber": 1087,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1087",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/83cbd4cf0e75d19d31d8909329ae4a54e0b6ed69"
+        },
+        {
+          "sha": "e543f49761d3e8c622c49b094c0c0ed30f2c43bb",
+          "shortSha": "e543f49",
+          "dateIso": "2026-12-07T09:18:54+00:00",
+          "title": "feat(presence): carry stroke phase + drive ratio for remote rowers (#1083 D1) (#1084)",
+          "prNumber": 1084,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1084",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/e543f49761d3e8c622c49b094c0c0ed30f2c43bb"
+        }
+      ]
+    },
+    {
+      "sha": "7546d70e1533e905307fb82a42f9436d2853ba33",
+      "shortSha": "7546d70",
+      "dateIso": "2026-12-06T21:23:30+00:00",
+      "title": "Release 7546d70",
+      "prNumber": 1082,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1082",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/7546d70e1533e905307fb82a42f9436d2853ba33",
+      "kind": "promotion",
+      "commits": [
+        {
+          "sha": "049786a8063cda43b737ba17fe48544bf8c27c1d",
+          "shortSha": "049786a",
+          "dateIso": "2026-12-06T20:43:06+00:00",
+          "title": "fix(renderer): scull loops round the basin buoy; land wraps the basins (#1081)",
+          "prNumber": 1081,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1081",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/049786a8063cda43b737ba17fe48544bf8c27c1d"
+        },
+        {
+          "sha": "79d458e4141d66203241fd640fc3c4bf7eacb61f",
+          "shortSha": "79d458e",
+          "dateIso": "2026-12-06T19:56:25+00:00",
+          "title": "fix(fleet): don't crash the frame loop when a remote roster arrives (#1080)",
+          "prNumber": 1080,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1080",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/79d458e4141d66203241fd640fc3c4bf7eacb61f"
+        }
+      ]
+    },
+    {
+      "sha": "a025e864d603dd00464058f3a9a97df273265bcd",
+      "shortSha": "a025e86",
+      "dateIso": "2026-12-06T19:28:57+00:00",
+      "title": "Release a025e86",
+      "prNumber": 1074,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1074",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/a025e864d603dd00464058f3a9a97df273265bcd",
+      "kind": "promotion",
+      "commits": [
+        {
+          "sha": "e55b3489a08d79adee9977acbbd94210572ccd4e",
+          "shortSha": "e55b348",
+          "dateIso": "2026-12-06T19:14:53+00:00",
+          "title": "Revert \"feat(renderer): pre-tonemap scene exposure, retire vegetation gain (#1040 FR3) (#1044)\" (#1079)",
+          "prNumber": 1079,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1079",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/e55b3489a08d79adee9977acbbd94210572ccd4e"
+        },
+        {
+          "sha": "c2d933ee1069a661cfb50f10f5cc9b4dadd76864",
+          "shortSha": "c2d933e",
+          "dateIso": "2026-12-06T19:02:06+00:00",
+          "title": "fix(deps): hold maplibre-gl at 6.15 (6.21 worker never loads)",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/c2d933ee1069a661cfb50f10f5cc9b4dadd76864"
+        },
+        {
+          "sha": "49dc556f3d2c0f1a3e5c2d6c06b880280585a7d1",
+          "shortSha": "49dc556",
+          "dateIso": "2026-12-06T19:02:06+00:00",
+          "title": "chore(deps): collapse the open Dependabot bumps into dev",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/49dc556f3d2c0f1a3e5c2d6c06b880280585a7d1"
+        },
+        {
+          "sha": "71b86b46dd8c28521f0aa9c700e39c181e58f33c",
+          "shortSha": "71b86b4",
+          "dateIso": "2026-12-06T19:02:06+00:00",
+          "title": "chore(deps): bump peter-evans/create-pull-request from 7 to 8",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/71b86b46dd8c28521f0aa9c700e39c181e58f33c"
+        },
+        {
+          "sha": "a331105ac6aa608830b3fe9555edbd37883a1b5a",
+          "shortSha": "a331105",
+          "dateIso": "2026-12-06T19:02:06+00:00",
+          "title": "chore(deps): bump actions/upload-artifact from 4 to 7",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/a331105ac6aa608830b3fe9555edbd37883a1b5a"
+        },
+        {
+          "sha": "21d6100cb67b51edc11ba519cd6a6e46c157545e",
+          "shortSha": "21d6100",
+          "dateIso": "2026-12-06T19:02:06+00:00",
+          "title": "chore(deps): bump actions/setup-python from 5 to 7",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/21d6100cb67b51edc11ba519cd6a6e46c157545e"
+        },
+        {
+          "sha": "78deb21767814f5eff739227a7d787883cf1aa32",
+          "shortSha": "78deb21",
+          "dateIso": "2026-12-06T19:02:06+00:00",
+          "title": "chore(deps): bump actions/setup-node from 4 to 7",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/78deb21767814f5eff739227a7d787883cf1aa32"
+        },
+        {
+          "sha": "5a2eee5307ff96ab88e62daf844bae4e2410210a",
+          "shortSha": "5a2eee5",
+          "dateIso": "2026-12-06T19:02:06+00:00",
+          "title": "chore(deps): bump actions/download-artifact from 4 to 8",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5a2eee5307ff96ab88e62daf844bae4e2410210a"
+        },
+        {
+          "sha": "dc327d2b02657e059eec8db8bf23a3402d3ac5ff",
+          "shortSha": "dc327d2",
+          "dateIso": "2026-12-06T18:11:14+00:00",
+          "title": "test(e2e): signed-in deployment smoke for routes",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/dc327d2b02657e059eec8db8bf23a3402d3ac5ff"
+        },
+        {
+          "sha": "0781afe0e298456f0fe654ef38662d4675724905",
+          "shortSha": "0781afe",
+          "dateIso": "2026-12-06T17:53:24+00:00",
+          "title": "chore(ratchet): repopulate #892 strict-typing allow-list",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/0781afe0e298456f0fe654ef38662d4675724905"
+        },
+        {
+          "sha": "436403aa6ccc042e102ce51297d85bcc3020fb00",
+          "shortSha": "436403a",
+          "dateIso": "2026-12-06T17:42:09+00:00",
+          "title": "fix(security): bounds-check sim-server step delays so CodeQL sees the sanitiser",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/436403aa6ccc042e102ce51297d85bcc3020fb00"
+        },
+        {
+          "sha": "10c1210a261424ede0163964d98b2c0980b45be3",
+          "shortSha": "10c1210",
+          "dateIso": "2026-12-06T16:28:17+00:00",
+          "title": "fix(security): resolve the 8 open CodeQL alerts",
+          "prNumber": null,
+          "prUrl": null,
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/10c1210a261424ede0163964d98b2c0980b45be3"
+        }
+      ]
+    },
+    {
+      "sha": "ee2a8a7f4988321e81efd53bee319396c2c722e1",
+      "shortSha": "ee2a8a7",
+      "dateIso": "2026-12-06T14:58:15+00:00",
+      "title": "Release ee2a8a7",
+      "prNumber": 1056,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1056",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/ee2a8a7f4988321e81efd53bee319396c2c722e1",
+      "kind": "promotion",
+      "commits": [
+        {
+          "sha": "c2645eb60abf5abffecc66d11c07b2ea9777cb59",
+          "shortSha": "c2645eb",
+          "dateIso": "2026-12-06T14:35:41+00:00",
+          "title": "ci: only dev may merge into main (#1047) (#1055)",
+          "prNumber": 1055,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1055",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/c2645eb60abf5abffecc66d11c07b2ea9777cb59"
+        }
+      ]
+    },
+    {
+      "sha": "cd8ab9a32d199ed300c7aece921cb6b7b9c838f8",
+      "shortSha": "cd8ab9a",
+      "dateIso": "2026-12-06T14:29:20+00:00",
+      "title": "Promote dev to main: Concept2 callback fix, release version (#1054)",
+      "prNumber": 1054,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1054",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/cd8ab9a32d199ed300c7aece921cb6b7b9c838f8",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "cd8ab9a32d199ed300c7aece921cb6b7b9c838f8",
+          "shortSha": "cd8ab9a",
+          "dateIso": "2026-12-06T14:29:20+00:00",
+          "title": "Promote dev to main: Concept2 callback fix, release version (#1054)",
+          "prNumber": 1054,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1054",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/cd8ab9a32d199ed300c7aece921cb6b7b9c838f8"
+        }
+      ]
+    },
+    {
+      "sha": "5d1c86cf791f91dd99c1e737d78c02b33a043a8d",
+      "shortSha": "5d1c86c",
+      "dateIso": "2026-12-06T10:57:54+00:00",
+      "title": "Enrich OSM building fixtures for #1040 FR7 HQ hero cone (#1050)",
+      "prNumber": 1050,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1050",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5d1c86cf791f91dd99c1e737d78c02b33a043a8d",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "5d1c86cf791f91dd99c1e737d78c02b33a043a8d",
+          "shortSha": "5d1c86c",
+          "dateIso": "2026-12-06T10:57:54+00:00",
+          "title": "Enrich OSM building fixtures for #1040 FR7 HQ hero cone (#1050)",
+          "prNumber": 1050,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1050",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5d1c86cf791f91dd99c1e737d78c02b33a043a8d"
+        }
+      ]
+    },
+    {
+      "sha": "99b9dda2cdecd1adfb67efa8568d69066509456e",
+      "shortSha": "99b9dda",
+      "dateIso": "2026-12-06T09:49:50+00:00",
+      "title": "test(routeSimplification): raise timeout for the 20k-point stack-safety test (#588 FR4) (#1049)",
+      "prNumber": 1049,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1049",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/99b9dda2cdecd1adfb67efa8568d69066509456e",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "99b9dda2cdecd1adfb67efa8568d69066509456e",
+          "shortSha": "99b9dda",
+          "dateIso": "2026-12-06T09:49:50+00:00",
+          "title": "test(routeSimplification): raise timeout for the 20k-point stack-safety test (#588 FR4) (#1049)",
+          "prNumber": 1049,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1049",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/99b9dda2cdecd1adfb67efa8568d69066509456e"
+        }
+      ]
+    },
+    {
+      "sha": "7aee4c360726d51982c41c02de3cb562a9ff91e6",
+      "shortSha": "7aee4c3",
+      "dateIso": "2026-12-06T08:32:27+00:00",
+      "title": "feat(deploy): dev + prod side by side, no debug in production (#1047) (#1048)",
+      "prNumber": 1048,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1048",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/7aee4c360726d51982c41c02de3cb562a9ff91e6",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "7aee4c360726d51982c41c02de3cb562a9ff91e6",
+          "shortSha": "7aee4c3",
+          "dateIso": "2026-12-06T08:32:27+00:00",
+          "title": "feat(deploy): dev + prod side by side, no debug in production (#1047) (#1048)",
+          "prNumber": 1048,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1048",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/7aee4c360726d51982c41c02de3cb562a9ff91e6"
+        }
+      ]
+    },
+    {
+      "sha": "6e22b2bcc9d7f1527efe68c056c1b3c0d248504a",
+      "shortSha": "6e22b2b",
+      "dateIso": "2026-12-05T20:40:31+00:00",
+      "title": "test(mobile): emulated Android/iOS browser parity (#1045) (#1046)",
+      "prNumber": 1046,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1046",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/6e22b2bcc9d7f1527efe68c056c1b3c0d248504a",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "6e22b2bcc9d7f1527efe68c056c1b3c0d248504a",
+          "shortSha": "6e22b2b",
+          "dateIso": "2026-12-05T20:40:31+00:00",
+          "title": "test(mobile): emulated Android/iOS browser parity (#1045) (#1046)",
+          "prNumber": 1046,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1046",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/6e22b2bcc9d7f1527efe68c056c1b3c0d248504a"
+        }
+      ]
+    },
+    {
+      "sha": "a7f2495f23ac441d38fd334f9edfb1a7cbc8175d",
+      "shortSha": "a7f2495",
+      "dateIso": "2026-12-05T19:26:35+00:00",
+      "title": "feat(renderer): pre-tonemap scene exposure, retire vegetation gain (#1040 FR3) (#1044)",
+      "prNumber": 1044,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1044",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/a7f2495f23ac441d38fd334f9edfb1a7cbc8175d",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "a7f2495f23ac441d38fd334f9edfb1a7cbc8175d",
+          "shortSha": "a7f2495",
+          "dateIso": "2026-12-05T19:26:35+00:00",
+          "title": "feat(renderer): pre-tonemap scene exposure, retire vegetation gain (#1040 FR3) (#1044)",
+          "prNumber": 1044,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1044",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/a7f2495f23ac441d38fd334f9edfb1a7cbc8175d"
+        }
+      ]
+    },
+    {
+      "sha": "621ad804deda02dccf4df0c491fe0c858eb41326",
+      "shortSha": "621ad80",
+      "dateIso": "2026-12-05T11:11:39+00:00",
+      "title": "feat(renderer): bake per-vertex AO into kit GLBs (#1040 FR1) (#1043)",
+      "prNumber": 1043,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1043",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/621ad804deda02dccf4df0c491fe0c858eb41326",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "621ad804deda02dccf4df0c491fe0c858eb41326",
+          "shortSha": "621ad80",
+          "dateIso": "2026-12-05T11:11:39+00:00",
+          "title": "feat(renderer): bake per-vertex AO into kit GLBs (#1040 FR1) (#1043)",
+          "prNumber": 1043,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1043",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/621ad804deda02dccf4df0c491fe0c858eb41326"
+        }
+      ]
+    },
+    {
+      "sha": "48da2e435ce3fc4b936cd36f4312775e021fb00e",
+      "shortSha": "48da2e4",
+      "dateIso": "2026-12-05T09:58:34+00:00",
+      "title": "feat(auth): push rows to Concept2 Logbook on save (#999 phase 5) (#1042)",
+      "prNumber": 1042,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1042",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/48da2e435ce3fc4b936cd36f4312775e021fb00e",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "48da2e435ce3fc4b936cd36f4312775e021fb00e",
+          "shortSha": "48da2e4",
+          "dateIso": "2026-12-05T09:58:34+00:00",
+          "title": "feat(auth): push rows to Concept2 Logbook on save (#999 phase 5) (#1042)",
+          "prNumber": 1042,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1042",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/48da2e435ce3fc4b936cd36f4312775e021fb00e"
+        }
+      ]
+    },
+    {
+      "sha": "2f7fa58d3691a4b01c1777c469cf502ad1c45322",
+      "shortSha": "2f7fa58",
+      "dateIso": "2026-12-05T09:52:36+00:00",
+      "title": "feat(auth): link Concept2 Logbook with Worker-proxied OAuth (#999 phase 4) (#1041)",
+      "prNumber": 1041,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1041",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/2f7fa58d3691a4b01c1777c469cf502ad1c45322",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "2f7fa58d3691a4b01c1777c469cf502ad1c45322",
+          "shortSha": "2f7fa58",
+          "dateIso": "2026-12-05T09:52:36+00:00",
+          "title": "feat(auth): link Concept2 Logbook with Worker-proxied OAuth (#999 phase 4) (#1041)",
+          "prNumber": 1041,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1041",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/2f7fa58d3691a4b01c1777c469cf502ad1c45322"
+        }
+      ]
+    },
+    {
+      "sha": "5f5b154067ab9abeb890513aad2bd445bf888724",
+      "shortSha": "5f5b154",
+      "dateIso": "2026-12-05T07:41:59+00:00",
+      "title": "Add FTMS and Multiplayer simulators to the Debug panel (#1039)",
+      "prNumber": 1039,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1039",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5f5b154067ab9abeb890513aad2bd445bf888724",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "5f5b154067ab9abeb890513aad2bd445bf888724",
+          "shortSha": "5f5b154",
+          "dateIso": "2026-12-05T07:41:59+00:00",
+          "title": "Add FTMS and Multiplayer simulators to the Debug panel (#1039)",
+          "prNumber": 1039,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1039",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5f5b154067ab9abeb890513aad2bd445bf888724"
+        }
+      ]
+    },
+    {
+      "sha": "6c337a0bb5f4c1ddb4ff2cfc4cd4413ad5f0cb29",
+      "shortSha": "6c337a0",
+      "dateIso": "2026-12-04T16:10:03+00:00",
+      "title": "docs(site): cover multiplayer / live rowers with feature card + hero shot (#1034) (#1038)",
+      "prNumber": 1038,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1038",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/6c337a0bb5f4c1ddb4ff2cfc4cd4413ad5f0cb29",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "6c337a0bb5f4c1ddb4ff2cfc4cd4413ad5f0cb29",
+          "shortSha": "6c337a0",
+          "dateIso": "2026-12-04T16:10:03+00:00",
+          "title": "docs(site): cover multiplayer / live rowers with feature card + hero shot (#1034) (#1038)",
+          "prNumber": 1038,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1038",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/6c337a0bb5f4c1ddb4ff2cfc4cd4413ad5f0cb29"
+        }
+      ]
+    },
+    {
+      "sha": "3cf5ad5407385aa73166146f28c95b338eca1eab",
+      "shortSha": "3cf5ad5",
+      "dateIso": "2026-12-04T16:09:45+00:00",
+      "title": "fix(scenery): seat tree canopy flush on trunk (#1036) (#1037)",
+      "prNumber": 1037,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1037",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/3cf5ad5407385aa73166146f28c95b338eca1eab",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "3cf5ad5407385aa73166146f28c95b338eca1eab",
+          "shortSha": "3cf5ad5",
+          "dateIso": "2026-12-04T16:09:45+00:00",
+          "title": "fix(scenery): seat tree canopy flush on trunk (#1036) (#1037)",
+          "prNumber": 1037,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1037",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/3cf5ad5407385aa73166146f28c95b338eca1eab"
+        }
+      ]
+    },
+    {
+      "sha": "76a1ff1748869271149561af0bd9871035cfb351",
+      "shortSha": "76a1ff1",
+      "dateIso": "2026-12-04T15:39:18+00:00",
+      "title": "feat(renderer): half-circle turning basins with centre buoy (#1033) (#1035)",
+      "prNumber": 1035,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1035",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/76a1ff1748869271149561af0bd9871035cfb351",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "76a1ff1748869271149561af0bd9871035cfb351",
+          "shortSha": "76a1ff1",
+          "dateIso": "2026-12-04T15:39:18+00:00",
+          "title": "feat(renderer): half-circle turning basins with centre buoy (#1033) (#1035)",
+          "prNumber": 1035,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1035",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/76a1ff1748869271149561af0bd9871035cfb351"
+        }
+      ]
+    },
+    {
+      "sha": "73e518073dd1067ac769396a305f1f4e89aba00a",
+      "shortSha": "73e5180",
+      "dateIso": "2026-12-04T13:22:02+00:00",
+      "title": "feat(presence): Phase 2e rideScene remote-fleet integration (#438) (#1030)",
+      "prNumber": 1030,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1030",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/73e518073dd1067ac769396a305f1f4e89aba00a",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "73e518073dd1067ac769396a305f1f4e89aba00a",
+          "shortSha": "73e5180",
+          "dateIso": "2026-12-04T13:22:02+00:00",
+          "title": "feat(presence): Phase 2e rideScene remote-fleet integration (#438) (#1030)",
+          "prNumber": 1030,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1030",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/73e518073dd1067ac769396a305f1f4e89aba00a"
+        }
+      ]
+    },
+    {
+      "sha": "3c1926db29765a0772421f64d9637712b297666d",
+      "shortSha": "3c1926d",
+      "dateIso": "2026-12-04T12:37:58+00:00",
+      "title": "feat(presence): Phase 4b Routes-screen counts polling store (#438) (#1027)",
+      "prNumber": 1027,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1027",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/3c1926db29765a0772421f64d9637712b297666d",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "3c1926db29765a0772421f64d9637712b297666d",
+          "shortSha": "3c1926d",
+          "dateIso": "2026-12-04T12:37:58+00:00",
+          "title": "feat(presence): Phase 4b Routes-screen counts polling store (#438) (#1027)",
+          "prNumber": 1027,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1027",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/3c1926db29765a0772421f64d9637712b297666d"
+        }
+      ]
+    },
+    {
+      "sha": "7675d4dbb41c1a58af33b3c8548821ce7b41d141",
+      "shortSha": "7675d4d",
+      "dateIso": "2026-12-04T12:25:34+00:00",
+      "title": "feat(presence): Phase 4a /api/presence/counts endpoint + client (#438) (#1026)",
+      "prNumber": 1026,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1026",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/7675d4dbb41c1a58af33b3c8548821ce7b41d141",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "7675d4dbb41c1a58af33b3c8548821ce7b41d141",
+          "shortSha": "7675d4d",
+          "dateIso": "2026-12-04T12:25:34+00:00",
+          "title": "feat(presence): Phase 4a /api/presence/counts endpoint + client (#438) (#1026)",
+          "prNumber": 1026,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1026",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/7675d4dbb41c1a58af33b3c8548821ce7b41d141"
+        }
+      ]
+    },
+    {
+      "sha": "191e2b216d759b0a4c5cb8dee5fae907821c6e84",
+      "shortSha": "191e2b2",
+      "dateIso": "2026-12-04T11:58:43+00:00",
+      "title": "feat(presence): Phase 3a migration + DO binding scaffold (#438) (#1025)",
+      "prNumber": 1025,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1025",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/191e2b216d759b0a4c5cb8dee5fae907821c6e84",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "191e2b216d759b0a4c5cb8dee5fae907821c6e84",
+          "shortSha": "191e2b2",
+          "dateIso": "2026-12-04T11:58:43+00:00",
+          "title": "feat(presence): Phase 3a migration + DO binding scaffold (#438) (#1025)",
+          "prNumber": 1025,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1025",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/191e2b216d759b0a4c5cb8dee5fae907821c6e84"
+        }
+      ]
+    },
+    {
+      "sha": "0abdd874c95fb2671bfa6b61438fdf27373ad6ad",
+      "shortSha": "0abdd87",
+      "dateIso": "2026-12-04T11:58:26+00:00",
+      "title": "feat(presence): Phase 2c remoteFleet slots on BoatPass (#438) (#1024)",
+      "prNumber": 1024,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1024",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/0abdd874c95fb2671bfa6b61438fdf27373ad6ad",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "0abdd874c95fb2671bfa6b61438fdf27373ad6ad",
+          "shortSha": "0abdd87",
+          "dateIso": "2026-12-04T11:58:26+00:00",
+          "title": "feat(presence): Phase 2c remoteFleet slots on BoatPass (#438) (#1024)",
+          "prNumber": 1024,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1024",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/0abdd874c95fb2671bfa6b61438fdf27373ad6ad"
+        }
+      ]
+    },
+    {
+      "sha": "ab6cb750adf2a3346dd0f7332c402134f4fbe846",
+      "shortSha": "ab6cb75",
+      "dateIso": "2026-12-04T11:58:09+00:00",
+      "title": "feat(presence): Phase 2b remote-boat fleet planner (#438) (#1023)",
+      "prNumber": 1023,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1023",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/ab6cb750adf2a3346dd0f7332c402134f4fbe846",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "ab6cb750adf2a3346dd0f7332c402134f4fbe846",
+          "shortSha": "ab6cb75",
+          "dateIso": "2026-12-04T11:58:09+00:00",
+          "title": "feat(presence): Phase 2b remote-boat fleet planner (#438) (#1023)",
+          "prNumber": 1023,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1023",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/ab6cb750adf2a3346dd0f7332c402134f4fbe846"
+        }
+      ]
+    },
+    {
+      "sha": "54663a7e9c8b630ec586345892e32566384da2f0",
+      "shortSha": "54663a7",
+      "dateIso": "2026-12-04T11:57:53+00:00",
+      "title": "feat(presence): Phase 2 dead-reckoning smoother + hull tints (#438) (#1022)",
+      "prNumber": 1022,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1022",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/54663a7e9c8b630ec586345892e32566384da2f0",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "54663a7e9c8b630ec586345892e32566384da2f0",
+          "shortSha": "54663a7",
+          "dateIso": "2026-12-04T11:57:53+00:00",
+          "title": "feat(presence): Phase 2 dead-reckoning smoother + hull tints (#438) (#1022)",
+          "prNumber": 1022,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1022",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/54663a7e9c8b630ec586345892e32566384da2f0"
+        }
+      ]
+    },
+    {
+      "sha": "9077dd19f6af54a6827ab2e52be15944e90c848b",
+      "shortSha": "9077dd1",
+      "dateIso": "2026-12-04T11:57:35+00:00",
+      "title": "feat(presence): Phase 1 ports, stub, rune store, opt-in (#438) (#1021)",
+      "prNumber": 1021,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1021",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/9077dd19f6af54a6827ab2e52be15944e90c848b",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "9077dd19f6af54a6827ab2e52be15944e90c848b",
+          "shortSha": "9077dd1",
+          "dateIso": "2026-12-04T11:57:35+00:00",
+          "title": "feat(presence): Phase 1 ports, stub, rune store, opt-in (#438) (#1021)",
+          "prNumber": 1021,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1021",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/9077dd19f6af54a6827ab2e52be15944e90c848b"
+        }
+      ]
+    },
+    {
+      "sha": "490dd683580ad96fc7e2eb686df4d7cd02e1ecd3",
+      "shortSha": "490dd68",
+      "dateIso": "2026-12-04T06:56:49+00:00",
+      "title": "feat(scenery): --detail presets, smooth HQ rung on extra-high (#1015) (#1020)",
+      "prNumber": 1020,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1020",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/490dd683580ad96fc7e2eb686df4d7cd02e1ecd3",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "490dd683580ad96fc7e2eb686df4d7cd02e1ecd3",
+          "shortSha": "490dd68",
+          "dateIso": "2026-12-04T06:56:49+00:00",
+          "title": "feat(scenery): --detail presets, smooth HQ rung on extra-high (#1015) (#1020)",
+          "prNumber": 1020,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1020",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/490dd683580ad96fc7e2eb686df4d7cd02e1ecd3"
+        }
+      ]
+    },
+    {
+      "sha": "a1a6081876820886053c696b193795efe8aed516",
+      "shortSha": "a1a6081",
+      "dateIso": "2026-12-03T21:40:25+00:00",
+      "title": "fix(scenery): keep every-leg shore clearance on for lake imports (#1002) (#1016)",
+      "prNumber": 1016,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1016",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/a1a6081876820886053c696b193795efe8aed516",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "a1a6081876820886053c696b193795efe8aed516",
+          "shortSha": "a1a6081",
+          "dateIso": "2026-12-03T21:40:25+00:00",
+          "title": "fix(scenery): keep every-leg shore clearance on for lake imports (#1002) (#1016)",
+          "prNumber": 1016,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1016",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/a1a6081876820886053c696b193795efe8aed516"
+        }
+      ]
+    },
+    {
+      "sha": "50982fdb00defc901c86219e26f36f3d959980bb",
+      "shortSha": "50982fd",
+      "dateIso": "2026-12-03T21:01:39+00:00",
+      "title": "feat(ci): weekly telemetry-error triage workflow (#1012) (#1019)",
+      "prNumber": 1019,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1019",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/50982fdb00defc901c86219e26f36f3d959980bb",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "50982fdb00defc901c86219e26f36f3d959980bb",
+          "shortSha": "50982fd",
+          "dateIso": "2026-12-03T21:01:39+00:00",
+          "title": "feat(ci): weekly telemetry-error triage workflow (#1012) (#1019)",
+          "prNumber": 1019,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1019",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/50982fdb00defc901c86219e26f36f3d959980bb"
+        }
+      ]
+    },
+    {
+      "sha": "b4b965bcc3bf7cffa6f3422b75cf6dbe962bb397",
+      "shortSha": "b4b965b",
+      "dateIso": "2026-12-03T20:49:36+00:00",
+      "title": "Capture BLE connection errors in D1 telemetry (#1013) (#1018)",
+      "prNumber": 1018,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1018",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/b4b965bcc3bf7cffa6f3422b75cf6dbe962bb397",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "b4b965bcc3bf7cffa6f3422b75cf6dbe962bb397",
+          "shortSha": "b4b965b",
+          "dateIso": "2026-12-03T20:49:36+00:00",
+          "title": "Capture BLE connection errors in D1 telemetry (#1013) (#1018)",
+          "prNumber": 1018,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1018",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/b4b965bcc3bf7cffa6f3422b75cf6dbe962bb397"
+        }
+      ]
+    },
+    {
+      "sha": "1927cd8ac5b7d58daa7296cd089fa1e341a510bf",
+      "shortSha": "1927cd8",
+      "dateIso": "2026-12-03T20:49:22+00:00",
+      "title": "feat(engine): publish init phase for pending context (#1003) (#1017)",
+      "prNumber": 1017,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1017",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/1927cd8ac5b7d58daa7296cd089fa1e341a510bf",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "1927cd8ac5b7d58daa7296cd089fa1e341a510bf",
+          "shortSha": "1927cd8",
+          "dateIso": "2026-12-03T20:49:22+00:00",
+          "title": "feat(engine): publish init phase for pending context (#1003) (#1017)",
+          "prNumber": 1017,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1017",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/1927cd8ac5b7d58daa7296cd089fa1e341a510bf"
+        }
+      ]
+    },
+    {
+      "sha": "956a074e88feb8e936522a9ad0791b91e4bec244",
+      "shortSha": "956a074",
+      "dateIso": "2026-12-03T20:27:54+00:00",
+      "title": "fix(scenery): drop orphan lod0_hq.lod1 GLBs (#1014)",
+      "prNumber": 1014,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1014",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/956a074e88feb8e936522a9ad0791b91e4bec244",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "956a074e88feb8e936522a9ad0791b91e4bec244",
+          "shortSha": "956a074",
+          "dateIso": "2026-12-03T20:27:54+00:00",
+          "title": "fix(scenery): drop orphan lod0_hq.lod1 GLBs (#1014)",
+          "prNumber": 1014,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1014",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/956a074e88feb8e936522a9ad0791b91e4bec244"
+        }
+      ]
+    },
+    {
+      "sha": "b544258cd9a73c7d8b0eb050bfe39449c1333491",
+      "shortSha": "b544258",
+      "dateIso": "2026-12-03T19:44:11+00:00",
+      "title": "chore(scenery): llm-cad run 2026-12 (#1010)",
+      "prNumber": 1010,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1010",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/b544258cd9a73c7d8b0eb050bfe39449c1333491",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "b544258cd9a73c7d8b0eb050bfe39449c1333491",
+          "shortSha": "b544258",
+          "dateIso": "2026-12-03T19:44:11+00:00",
+          "title": "chore(scenery): llm-cad run 2026-12 (#1010)",
+          "prNumber": 1010,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1010",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/b544258cd9a73c7d8b0eb050bfe39449c1333491"
+        }
+      ]
+    },
+    {
+      "sha": "5ab24c3e96975aae5f6c5ffec87a98258ba895a8",
+      "shortSha": "5ab24c3",
+      "dateIso": "2026-12-03T19:43:54+00:00",
+      "title": "chore(crew): regenerate rower bodies (#1011)",
+      "prNumber": 1011,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1011",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5ab24c3e96975aae5f6c5ffec87a98258ba895a8",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "5ab24c3e96975aae5f6c5ffec87a98258ba895a8",
+          "shortSha": "5ab24c3",
+          "dateIso": "2026-12-03T19:43:54+00:00",
+          "title": "chore(crew): regenerate rower bodies (#1011)",
+          "prNumber": 1011,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1011",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5ab24c3e96975aae5f6c5ffec87a98258ba895a8"
+        }
+      ]
+    },
+    {
+      "sha": "5f31b86d7c250793dbabe358d2a3208410e73d3e",
+      "shortSha": "5f31b86",
+      "dateIso": "2026-12-01T21:15:16+00:00",
+      "title": "feat(demo): tidy up Row home layout (#1006) (#1009)",
+      "prNumber": 1009,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1009",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5f31b86d7c250793dbabe358d2a3208410e73d3e",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "5f31b86d7c250793dbabe358d2a3208410e73d3e",
+          "shortSha": "5f31b86",
+          "dateIso": "2026-12-01T21:15:16+00:00",
+          "title": "feat(demo): tidy up Row home layout (#1006) (#1009)",
+          "prNumber": 1009,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1009",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/5f31b86d7c250793dbabe358d2a3208410e73d3e"
+        }
+      ]
+    },
+    {
+      "sha": "6f67e6e1e0419d056d46a91a39b58c641eef5bd6",
+      "shortSha": "6f67e6e",
+      "dateIso": "2026-12-01T18:43:44+00:00",
+      "title": "Encrypted-at-rest OAuth refresh tokens in D1 (#999 phase 3) (#1007)",
+      "prNumber": 1007,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1007",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/6f67e6e1e0419d056d46a91a39b58c641eef5bd6",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "6f67e6e1e0419d056d46a91a39b58c641eef5bd6",
+          "shortSha": "6f67e6e",
+          "dateIso": "2026-12-01T18:43:44+00:00",
+          "title": "Encrypted-at-rest OAuth refresh tokens in D1 (#999 phase 3) (#1007)",
+          "prNumber": 1007,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1007",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/6f67e6e1e0419d056d46a91a39b58c641eef5bd6"
+        }
+      ]
+    },
+    {
+      "sha": "d0b4c1365292ca1f109d67dc9e3fa6c3ace1afa2",
+      "shortSha": "d0b4c13",
+      "dateIso": "2026-12-01T18:43:28+00:00",
+      "title": "feat(fit): write PM5 drag factor as a session developer field (#999 phase 3) (#1008)",
+      "prNumber": 1008,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1008",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/d0b4c1365292ca1f109d67dc9e3fa6c3ace1afa2",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "d0b4c1365292ca1f109d67dc9e3fa6c3ace1afa2",
+          "shortSha": "d0b4c13",
+          "dateIso": "2026-12-01T18:43:28+00:00",
+          "title": "feat(fit): write PM5 drag factor as a session developer field (#999 phase 3) (#1008)",
+          "prNumber": 1008,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1008",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/d0b4c1365292ca1f109d67dc9e3fa6c3ace1afa2"
+        }
+      ]
+    },
+    {
+      "sha": "50d65c6a5317dc298577a2e1fddb4267b90fdc1d",
+      "shortSha": "50d65c6",
+      "dateIso": "2026-12-01T18:33:18+00:00",
+      "title": "feat(fit): write PM5 drive mechanics as developer fields + native totals (#1005)",
+      "prNumber": 1005,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1005",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/50d65c6a5317dc298577a2e1fddb4267b90fdc1d",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "50d65c6a5317dc298577a2e1fddb4267b90fdc1d",
+          "shortSha": "50d65c6",
+          "dateIso": "2026-12-01T18:33:18+00:00",
+          "title": "feat(fit): write PM5 drive mechanics as developer fields + native totals (#1005)",
+          "prNumber": 1005,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1005",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/50d65c6a5317dc298577a2e1fddb4267b90fdc1d"
+        }
+      ]
+    },
+    {
+      "sha": "82223c9eca42302b7cd1a32280565d89180f7d61",
+      "shortSha": "82223c9",
+      "dateIso": "2026-12-01T18:20:26+00:00",
+      "title": "docs: correct tech stack across README, CLAUDE.md, agents.md, DEVELOPMENT.md and the landing page (#1004)",
+      "prNumber": 1004,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1004",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/82223c9eca42302b7cd1a32280565d89180f7d61",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "82223c9eca42302b7cd1a32280565d89180f7d61",
+          "shortSha": "82223c9",
+          "dateIso": "2026-12-01T18:20:26+00:00",
+          "title": "docs: correct tech stack across README, CLAUDE.md, agents.md, DEVELOPMENT.md and the landing page (#1004)",
+          "prNumber": 1004,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1004",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/82223c9eca42302b7cd1a32280565d89180f7d61"
+        }
+      ]
+    },
+    {
+      "sha": "71e4aa8d800ff9cb88939e87838292b3a9211c30",
+      "shortSha": "71e4aa8",
+      "dateIso": "2026-12-01T18:04:45+00:00",
+      "title": "feat(pm5): parse stroke-data (0x0035) and additional-status2 (0x0033) (#1001)",
+      "prNumber": 1001,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1001",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/71e4aa8d800ff9cb88939e87838292b3a9211c30",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "71e4aa8d800ff9cb88939e87838292b3a9211c30",
+          "shortSha": "71e4aa8",
+          "dateIso": "2026-12-01T18:04:45+00:00",
+          "title": "feat(pm5): parse stroke-data (0x0035) and additional-status2 (0x0033) (#1001)",
+          "prNumber": 1001,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1001",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/71e4aa8d800ff9cb88939e87838292b3a9211c30"
+        }
+      ]
+    },
+    {
+      "sha": "ab6a1d9e1ffa1beb8c95110151b344d3fecfcef1",
+      "shortSha": "ab6a1d9",
+      "dateIso": "2026-12-01T15:20:49+00:00",
+      "title": "Render N=1..5 committed ghost rowers via dialog seam (#986) (#1000)",
+      "prNumber": 1000,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1000",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/ab6a1d9e1ffa1beb8c95110151b344d3fecfcef1",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "ab6a1d9e1ffa1beb8c95110151b344d3fecfcef1",
+          "shortSha": "ab6a1d9",
+          "dateIso": "2026-12-01T15:20:49+00:00",
+          "title": "Render N=1..5 committed ghost rowers via dialog seam (#986) (#1000)",
+          "prNumber": 1000,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/1000",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/ab6a1d9e1ffa1beb8c95110151b344d3fecfcef1"
+        }
+      ]
+    },
+    {
+      "sha": "ef5f98c1748dcd26f2a5dbe8dadf3da5e0d20190",
+      "shortSha": "ef5f98c",
+      "dateIso": "2026-12-01T13:59:56+00:00",
+      "title": "chore(visual): record file-import baselines (second follow-up) (#998)",
+      "prNumber": 998,
+      "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/998",
+      "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/ef5f98c1748dcd26f2a5dbe8dadf3da5e0d20190",
+      "kind": "direct",
+      "commits": [
+        {
+          "sha": "ef5f98c1748dcd26f2a5dbe8dadf3da5e0d20190",
+          "shortSha": "ef5f98c",
+          "dateIso": "2026-12-01T13:59:56+00:00",
+          "title": "chore(visual): record file-import baselines (second follow-up) (#998)",
+          "prNumber": 998,
+          "prUrl": "https://github.com/maximum-trainer/virtualrow/pull/998",
+          "commitUrl": "https://github.com/maximum-trainer/virtualrow/commit/ef5f98c1748dcd26f2a5dbe8dadf3da5e0d20190"
+        }
+      ]
+    }
+  ]
+}

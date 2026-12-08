@@ -64,6 +64,12 @@ export interface BuildingTierCaps {
    * that the medium gpuMs cap (12 ms) leaves no room for the extra cost.
    */
   drawSceneryHq: boolean;
+  /**
+   * Whether the HQ rung also casts shadows. Extra-high only: on `high` the
+   * near cells cast from LOD0, which keeps the shadow cost flat along a
+   * route (#727) while the lit geometry is still the HQ file.
+   */
+  shadowSceneryHq: boolean;
   /** #574 — auto-exposure (1×1 luminance render + composite divisor).
    *  On at `high` + `extra-high`; off below so a weaker GPU doesn't take
    *  the extra render pass per frame. */
@@ -168,6 +174,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: false,
     drawDof: false,
     drawSceneryHq: false,
+    shadowSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
     drawRainOverlay: false,
@@ -205,6 +212,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: false,
     drawDof: false,
     drawSceneryHq: false,
+    shadowSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
     drawRainOverlay: true,
@@ -242,6 +250,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: false,
     drawDof: false,
     drawSceneryHq: false,
+    shadowSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
     drawRainOverlay: true,
@@ -278,7 +287,8 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawLut: true,
     drawSsao: true,
     drawDof: false,
-    drawSceneryHq: false, // #1015: HQ (--detail high) draws on extra-high only
+    drawSceneryHq: true,
+    shadowSceneryHq: false,
     drawAutoExposure: true,
     drawChromaticAberration: false,
     drawRainOverlay: true,
@@ -316,6 +326,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: true,
     drawDof: true,
     drawSceneryHq: true,
+    shadowSceneryHq: true,
     drawAutoExposure: true,
     drawChromaticAberration: false,
     drawRainOverlay: true,

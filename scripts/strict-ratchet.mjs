@@ -27,7 +27,9 @@ const allowed = new Set(ratchet.files)
 const result = spawnSync(
   'npx',
   ['tsc', '--noEmit', '-p', 'tsconfig.strict.json'],
-  { cwd: root, encoding: 'utf8', shell: false },
+  // npx is npx.cmd on Windows, which spawnSync cannot start without a shell;
+  // unstarted, tsc prints nothing and every listed file looks strict-clean.
+  { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' },
 )
 
 // tsc exits non-zero when there are errors; that's expected while the ratchet

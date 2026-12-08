@@ -90,15 +90,35 @@ const trianglesAtRung = (id: string, rung: SceneryLodRung): number => {
   return entry.triangles;
 };
 
-describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (course) => {
+// Every tier that draws the kit. Low and medium hold the line the same way
+// high and extra-high do, so a change to the standard models that costs
+// triangles fails here before it reaches a GPU.
+const TIERS = ['low', 'medium', 'high', 'extra-high'] as const;
+/**
+ * What low and medium cost today at the sample frame, with no HQ rung to
+ * hide behind. The sample counts every instance in draw range in every
+ * direction, so it overstates a real, frustum-culled frame: Loch Ness on
+ * low reads 513 K here against a 500 K budget and is inside it when drawn.
+ * These are pinned so that work on the standard models (baked occlusion,
+ * re-authored parts) is held to not one triangle more; lower them when a
+ * change makes the kit cheaper.
+ */
+const STANDARD_RUNG_CEILING: Record<string, Partial<Record<(typeof TIERS)[number], number>>> = {
+  'Loch Ness': { low: 513_458, medium: 568_877 },
+  'Stonehaven coast': { low: 89_765, medium: 95_612 },
+};
+
+const CASES = COURSES.flatMap((c) => TIERS.map((tier) => ({ ...c, tier })));
+
+describe.each(CASES)('#973 AC5 — $tier triangle total on $name', (course) => {
   const coordinates = routeOf(course.file);
   const route = routeFor(course.id, course.name, coordinates);
 
   // 15s (default 5s): Windows laptop pre-push occasionally hits the 5s cap
   // under full-suite contention (plan-layer walk is CPU-bound per course).
   // Runs ~1.4s in isolation; CI unaffected.
-  it('stays inside RENDER_BUDGET["extra-high"].triangles at a representative frame', () => {
-    const scene = toEngineRoute(route, null, 'extra-high');
+  it('stays inside its triangle ceiling at a representative frame', () => {
+    const scene = toEngineRoute(route, null, course.tier);
     expect(scene).toBeDefined();
     const groups = scene?.sceneryGlbs ?? [];
     expect(groups.length).toBeGreaterThan(0);
@@ -117,18 +137,19 @@ describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (cours
         const [x, , z] = instance.position;
         const d = Math.hypot(x - SAMPLE_EYE[0], z - SAMPLE_EYE[1]);
         if (d > maxDrawM) continue;
-        const rung = pickSceneryLod(d, 'extra-high', rungs);
+        const rung = pickSceneryLod(d, course.tier, rungs);
         total += trianglesAtRung(group.id, rung);
       }
     }
 
-    expect(total, 'extra-high per-frame scenery triangles at route midpoint').toBeLessThanOrEqual(
-      RENDER_BUDGET['extra-high'].triangles,
+    expect(total, `${course.tier} per-frame scenery triangles at route midpoint`).toBeLessThanOrEqual(
+      STANDARD_RUNG_CEILING[course.name]?.[course.tier] ?? RENDER_BUDGET[course.tier].triangles,
     );
   }, 15_000);
 
-  it('draws HQ for every hero instance inside the 40 m near-cone', () => {
-    const scene = toEngineRoute(route, null, 'extra-high');
+  it('draws HQ inside the 40 m near-cone on the tiers that have it, and never below', () => {
+    const hqTier = course.tier === 'high' || course.tier === 'extra-high';
+    const scene = toEngineRoute(route, null, course.tier);
     const groups = scene?.sceneryGlbs ?? [];
     for (const group of groups) {
       const rungs = rungsFor(group.id);
@@ -139,9 +160,9 @@ describe.each(COURSES)('#973 AC5 — extra-high triangle total on $name', (cours
         if (d >= SCENERY_LOD0_HQ_METRES) continue;
         if (d >= SCENERY_LOD1_METRES) continue;
         expect(
-          pickSceneryLod(d, 'extra-high', rungs),
+          pickSceneryLod(d, course.tier, rungs),
           `${group.id} at ${d.toFixed(1)} m within the HQ cone`,
-        ).toBe('lod0_hq');
+        ).toBe(hqTier ? 'lod0_hq' : 'lod0');
       }
     }
   }, 15_000);
