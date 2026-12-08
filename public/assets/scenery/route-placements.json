@@ -58,15 +58,20 @@
         {
           "modelId": "r-115-donahue-rowing-center",
           "assetPath": "/assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
-          "lat": 42.2901444,
-          "lng": -71.7580888,
+          "lat": 42.290436,
+          "lng": -71.7549594,
           "kind": "bank",
-          "authoredLateralMeters": 35,
+          "authoredLateralMeters": 83,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "115",
           "sourceGates": 10,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 90535075,
+            "name": "Donahue Rowing Center"
+          }
         },
         {
           "modelId": "r-115-quinsigamond-granite-riprap",
@@ -379,15 +384,20 @@
         {
           "modelId": "r-15-new-hope-lambertville-truss-bridge",
           "assetPath": "/assets/scenery/tier-r/15/r-15-new-hope-lambertville-truss-bridge.glb",
-          "lat": 40.3644391,
-          "lng": -74.9490153,
+          "lat": 40.3648987,
+          "lng": -74.9488028,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "15",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 678465496,
+            "name": "New Hope-Lambertville Bridge"
+          }
         }
       ]
     },
@@ -413,15 +423,20 @@
         {
           "modelId": "r-17-thermia-palace-spa-hotel",
           "assetPath": "/assets/scenery/tier-r/17/r-17-thermia-palace-spa-hotel.glb",
-          "lat": 48.5752771,
-          "lng": 17.8281007,
+          "lat": 48.5869334,
+          "lng": 17.8409864,
           "kind": "bank",
-          "authoredLateralMeters": 90,
+          "authoredLateralMeters": 1095,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "17",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430",
+          "osm": {
+            "type": "way",
+            "id": 54532054,
+            "name": "Thermia Palace"
+          }
         },
         {
           "modelId": "r-17-vah-stone-revetment",
@@ -502,15 +517,20 @@
         {
           "modelId": "r-107-strawberry-mansion-bridge",
           "assetPath": "/assets/scenery/tier-r/107/r-107-strawberry-mansion-bridge.glb",
-          "lat": 39.9930497,
-          "lng": -75.1956883,
+          "lat": 39.9952384,
+          "lng": -75.1938654,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "107",
           "sourceGates": 5,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 145818797,
+            "name": "Strawberry Mansion Bridge"
+          }
         }
       ]
     },
@@ -609,28 +629,38 @@
         {
           "modelId": "r-142-dunster-house-tower",
           "assetPath": "/assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
-          "lat": 42.36956,
-          "lng": -71.1216306,
+          "lat": 42.36859,
+          "lng": -71.1162654,
           "kind": "bank",
-          "authoredLateralMeters": 85,
+          "authoredLateralMeters": 136,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "142",
           "sourceGates": 19,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "relation",
+            "id": 18002806,
+            "name": "Dunster House"
+          }
         },
         {
           "modelId": "r-142-weeks-footbridge",
           "assetPath": "/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
-          "lat": 42.3686292,
-          "lng": -71.1199446,
+          "lat": 42.3684801,
+          "lng": -71.1181391,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1.5,
           "sourceCourseId": "142",
           "sourceGates": 19,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 33727088,
+            "name": "Weeks Footbridge"
+          }
         },
         {
           "modelId": "r-153-charles-granite-seawall",
@@ -661,15 +691,20 @@
         {
           "modelId": "r-153-newell-boathouse",
           "assetPath": "/assets/scenery/tier-r/153/r-153-newell-boathouse.glb",
-          "lat": 42.3575042,
-          "lng": -71.1171012,
+          "lat": 42.3697645,
+          "lng": -71.1258499,
           "kind": "bank",
-          "authoredLateralMeters": 45,
+          "authoredLateralMeters": 108,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "153",
           "sourceGates": 35,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 29822119,
+            "name": "Newell Boat House"
+          }
         }
       ]
     },
@@ -1205,15 +1240,20 @@
         {
           "modelId": "r-143-saratoga-monument",
           "assetPath": "/assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
-          "lat": 43.086286,
-          "lng": -73.5883353,
+          "lat": 43.0985275,
+          "lng": -73.5932741,
           "kind": "bank",
-          "authoredLateralMeters": 900,
+          "authoredLateralMeters": 1489,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "143",
           "sourceGates": 6,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 808536496,
+            "name": "Saratoga Monument"
+          }
         }
       ]
     },
@@ -1227,21 +1267,27 @@
         "170",
         "205",
         "272",
-        "273"
+        "273",
+        "274"
       ],
       "anchors": [
         {
           "modelId": "r-146-thyro-boathouse",
           "assetPath": "/assets/scenery/tier-r/146/r-146-thyro-boathouse.glb",
-          "lat": 52.2226282,
-          "lng": 6.8564125,
+          "lat": 52.2246816,
+          "lng": 6.8451541,
           "kind": "bank",
-          "authoredLateralMeters": 36,
+          "authoredLateralMeters": 65,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "146",
           "sourceGates": 4,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 2756013928,
+            "name": "E.R.V. Thyro"
+          }
         },
         {
           "modelId": "r-146-twentekanaal-riprap-bank",
@@ -1298,15 +1344,20 @@
         {
           "modelId": "r-150-thyro-boathouse-vlot",
           "assetPath": "/assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.glb",
-          "lat": 52.2253261,
-          "lng": 6.8459452,
+          "lat": 52.2246816,
+          "lng": 6.8451541,
           "kind": "bank",
-          "authoredLateralMeters": 18,
+          "authoredLateralMeters": 65,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "150",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 2756013928,
+            "name": "E.R.V. Thyro"
+          }
         },
         {
           "modelId": "r-150-twentekanaal-riprap-bank",
@@ -1437,15 +1488,20 @@
         {
           "modelId": "r-156-redwood-creek-marina-houseboats",
           "assetPath": "/assets/scenery/tier-r/156/r-156-redwood-creek-marina-houseboats.glb",
-          "lat": 37.5084595,
-          "lng": -122.21509,
+          "lat": 37.502159,
+          "lng": -122.2125037,
           "kind": "bank",
-          "authoredLateralMeters": 40,
+          "authoredLateralMeters": 605,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "156",
           "sourceGates": 4,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 648762059,
+            "name": "Redwood City Yacht Harbor"
+          }
         }
       ]
     },
@@ -1498,15 +1554,20 @@
         {
           "modelId": "r-164-grosskraftwerk-mannheim",
           "assetPath": "/assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.glb",
-          "lat": 49.4453779,
-          "lng": 8.4779982,
+          "lat": 49.4422066,
+          "lng": 8.4982119,
           "kind": "bank",
-          "authoredLateralMeters": 120,
+          "authoredLateralMeters": 1174,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "164",
           "sourceGates": 8,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430",
+          "osm": {
+            "type": "way",
+            "id": 152506744,
+            "name": "Großkraftwerk Mannheim"
+          }
         },
         {
           "modelId": "r-164-rhein-riprap-bank",
@@ -1719,6 +1780,14 @@
         "264",
         "265",
         "266"
+      ],
+      "anchors": []
+    },
+    "v-275": {
+      "name": "2026 RCRC Gold Skiff",
+      "courses": [
+        "275",
+        "276"
       ],
       "anchors": []
     }

@@ -32,6 +32,8 @@ export interface VenueAnchor {
   /** Gates on that course's line when the anchor was laid (fidelity). */
   readonly sourceGates?: number;
   readonly sourceRun?: string;
+  /** The OpenStreetMap feature the kit was snapped to, when it was. */
+  readonly osm?: { readonly type: string; readonly id: number; readonly name: string };
 }
 
 export interface RouteVenue {

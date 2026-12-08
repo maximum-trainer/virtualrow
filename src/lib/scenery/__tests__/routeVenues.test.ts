@@ -128,6 +128,12 @@ describe('venues in the registry (schema v3)', () => {
     expect(venueOfCourse(r.venues, '999')).toBeNull();
   });
 
+  it('keeps the OpenStreetMap feature a kit was snapped to', () => {
+    const osm = { type: 'way', id: 29822119, name: 'Newell Boat House' };
+    const r = parseRoutePlacements(v3({ 'v-61': { name: 'Charles', courses: ['61'], anchors: [{ ...goodAnchor, osm }] } }));
+    expect(r.venues?.['v-61']?.anchors[0]?.osm).toEqual(osm);
+  });
+
   it('refuses a course filed under two venues', () => {
     expect(() =>
       parseRoutePlacements(
