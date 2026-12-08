@@ -58,15 +58,20 @@
         {
           "modelId": "r-115-donahue-rowing-center",
           "assetPath": "/assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
-          "lat": 42.2901444,
-          "lng": -71.7580888,
+          "lat": 42.290436,
+          "lng": -71.7549594,
           "kind": "bank",
-          "authoredLateralMeters": 35,
+          "authoredLateralMeters": 83,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "115",
           "sourceGates": 10,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 90535075,
+            "name": "Donahue Rowing Center"
+          }
         },
         {
           "modelId": "r-115-quinsigamond-granite-riprap",
@@ -502,15 +507,20 @@
         {
           "modelId": "r-107-strawberry-mansion-bridge",
           "assetPath": "/assets/scenery/tier-r/107/r-107-strawberry-mansion-bridge.glb",
-          "lat": 39.9930497,
-          "lng": -75.1956883,
+          "lat": 39.9952384,
+          "lng": -75.1938654,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "107",
           "sourceGates": 5,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 145818797,
+            "name": "Strawberry Mansion Bridge"
+          }
         }
       ]
     },
@@ -622,15 +632,20 @@
         {
           "modelId": "r-142-weeks-footbridge",
           "assetPath": "/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
-          "lat": 42.3686292,
-          "lng": -71.1199446,
+          "lat": 42.3684801,
+          "lng": -71.1181391,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1.5,
           "sourceCourseId": "142",
           "sourceGates": 19,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 33727088,
+            "name": "Weeks Footbridge"
+          }
         },
         {
           "modelId": "r-153-charles-granite-seawall",
@@ -661,15 +676,20 @@
         {
           "modelId": "r-153-newell-boathouse",
           "assetPath": "/assets/scenery/tier-r/153/r-153-newell-boathouse.glb",
-          "lat": 42.3575042,
-          "lng": -71.1171012,
+          "lat": 42.3697645,
+          "lng": -71.1258499,
           "kind": "bank",
-          "authoredLateralMeters": 45,
+          "authoredLateralMeters": 108,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "153",
           "sourceGates": 35,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 29822119,
+            "name": "Newell Boat House"
+          }
         }
       ]
     },
@@ -1205,15 +1225,20 @@
         {
           "modelId": "r-143-saratoga-monument",
           "assetPath": "/assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
-          "lat": 43.086286,
-          "lng": -73.5883353,
+          "lat": 43.0985275,
+          "lng": -73.5932741,
           "kind": "bank",
-          "authoredLateralMeters": 900,
+          "authoredLateralMeters": 1489,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "143",
           "sourceGates": 6,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 808536496,
+            "name": "Saratoga Monument"
+          }
         }
       ]
     },
@@ -1227,7 +1252,8 @@
         "170",
         "205",
         "272",
-        "273"
+        "273",
+        "274"
       ],
       "anchors": [
         {
@@ -1498,15 +1524,20 @@
         {
           "modelId": "r-164-grosskraftwerk-mannheim",
           "assetPath": "/assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.glb",
-          "lat": 49.4453779,
-          "lng": 8.4779982,
+          "lat": 49.4422066,
+          "lng": 8.4982119,
           "kind": "bank",
-          "authoredLateralMeters": 120,
+          "authoredLateralMeters": 1174,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "164",
           "sourceGates": 8,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430",
+          "osm": {
+            "type": "way",
+            "id": 152506744,
+            "name": "Großkraftwerk Mannheim"
+          }
         },
         {
           "modelId": "r-164-rhein-riprap-bank",
@@ -1719,6 +1750,14 @@
         "264",
         "265",
         "266"
+      ],
+      "anchors": []
+    },
+    "v-275": {
+      "name": "2026 RCRC Gold Skiff",
+      "courses": [
+        "275",
+        "276"
       ],
       "anchors": []
     }
