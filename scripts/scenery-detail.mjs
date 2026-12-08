@@ -401,7 +401,7 @@ const scatter = (out, role, positions, colour, random, up) => {
  * @param {{name: string, colour: number[], positions: Float32Array}[]} parts one per material, as triangle soups
  * @param {object} [options]
  * @param {number} [options.seed]
- * @param {number[]} [options.up] the model's up axis; the generated tiers are authored z-up
+ * @param {number[]} [options.up] the model's up axis
  * @param {(origin: number[], direction: number[], reach: number) => number} [options.cast] a ray caster over the whole model
  * @returns {{colour: number[], positions: Float32Array}[]} the detail to add, grouped by colour
  */
