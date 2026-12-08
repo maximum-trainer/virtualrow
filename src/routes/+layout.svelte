@@ -184,7 +184,10 @@
     };
     const onEnded = () => {
       session.onSessionEnded();
-      void goto(`${base}/`);
+      // replaceState so that once the summary is dismissed, the browser back
+      // button doesn't land the rower on `/row` — the workout is finished and
+      // that page would start a fresh one from a cold state.
+      void goto(`${base}/`, { replaceState: true });
     };
     window.addEventListener('virtualrow:sessionStarted', onStarted);
     window.addEventListener('virtualrow:sessionEnded', onEnded);
