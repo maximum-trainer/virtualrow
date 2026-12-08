@@ -17,6 +17,11 @@ describe('sceneryFolderFor', () => {
     expect(sceneryFolderFor('r-153-newell-boathouse')).toBe('tier-r/153');
   });
 
+  it('fetches the mountain kit from tier-m (#957 FR1)', () => {
+    expect(sceneryFolderFor('m-01')).toBe('tier-m');
+    expect(sceneryFolderFor('m-09')).toBe('tier-m');
+  });
+
   it('falls back to tier-a for an id it does not recognise', () => {
     expect(sceneryFolderFor('scull')).toBe('tier-a');
     expect(sceneryFolderFor('')).toBe('tier-a');
