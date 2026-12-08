@@ -1,9 +1,9 @@
 {
-  "totalBytes": 10184632,
+  "totalBytes": 11960460,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
-      "bytes": 5772,
+      "bytes": 6156,
       "triangles": 680,
       "compressed": true,
       "footprint": {
@@ -19,13 +19,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.lod0_hq.glb",
-        "bytes": 55608,
+        "bytes": 59340,
         "triangles": 11316
       }
     },
     "a02-buoy-turn-cylinder": {
       "path": "assets/scenery/tier-a/a02-buoy-turn-cylinder.glb",
-      "bytes": 33168,
+      "bytes": 44100,
       "triangles": 1084,
       "compressed": true,
       "footprint": {
@@ -41,13 +41,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a02-buoy-turn-cylinder.lod0_hq.glb",
-        "bytes": 42412,
+        "bytes": 47708,
         "triangles": 5180
       }
     },
     "a03-pontoon-floating-dock": {
       "path": "assets/scenery/tier-a/a03-pontoon-floating-dock.glb",
-      "bytes": 34620,
+      "bytes": 42752,
       "triangles": 140,
       "compressed": true,
       "footprint": {
@@ -63,13 +63,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a03-pontoon-floating-dock.lod0_hq.glb",
-        "bytes": 40924,
+        "bytes": 47328,
         "triangles": 5284
       }
     },
     "a04-launch-dock-fixed": {
       "path": "assets/scenery/tier-a/a04-launch-dock-fixed.glb",
-      "bytes": 74228,
+      "bytes": 89932,
       "triangles": 396,
       "compressed": true,
       "footprint": {
@@ -85,13 +85,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a04-launch-dock-fixed.lod0_hq.glb",
-        "bytes": 50904,
+        "bytes": 58348,
         "triangles": 4028
       }
     },
     "a05-stakeboat-platform": {
       "path": "assets/scenery/tier-a/a05-stakeboat-platform.glb",
-      "bytes": 17740,
+      "bytes": 23484,
       "triangles": 245,
       "compressed": true,
       "footprint": {
@@ -107,13 +107,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a05-stakeboat-platform.lod0_hq.glb",
-        "bytes": 26700,
+        "bytes": 31036,
         "triangles": 2240
       }
     },
     "a06-finish-tower": {
       "path": "assets/scenery/tier-a/a06-finish-tower.glb",
-      "bytes": 83072,
+      "bytes": 104588,
       "triangles": 436,
       "compressed": true,
       "footprint": {
@@ -129,13 +129,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a06-finish-tower.lod0_hq.glb",
-        "bytes": 25464,
+        "bytes": 29692,
         "triangles": 1808
       }
     },
     "a07-distance-marker-post": {
       "path": "assets/scenery/tier-a/a07-distance-marker-post.glb",
-      "bytes": 13040,
+      "bytes": 15796,
       "triangles": 36,
       "compressed": true,
       "footprint": {
@@ -151,13 +151,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a07-distance-marker-post.lod0_hq.glb",
-        "bytes": 9984,
+        "bytes": 11708,
         "triangles": 608
       }
     },
     "a08-umpire-launch": {
       "path": "assets/scenery/tier-a/a08-umpire-launch.glb",
-      "bytes": 56404,
+      "bytes": 72516,
       "triangles": 2741,
       "compressed": true,
       "footprint": {
@@ -173,18 +173,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-a/a08-umpire-launch.lod1.glb",
-        "bytes": 49476,
+        "bytes": 64972,
         "triangles": 945
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a08-umpire-launch.lod0_hq.glb",
-        "bytes": 144948,
+        "bytes": 158816,
         "triangles": 32006
       }
     },
     "a09-gazebo-hexagonal": {
       "path": "assets/scenery/tier-a/a09-gazebo-hexagonal.glb",
-      "bytes": 55504,
+      "bytes": 68264,
       "triangles": 1294,
       "compressed": true,
       "footprint": {
@@ -200,13 +200,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a09-gazebo-hexagonal.lod0_hq.glb",
-        "bytes": 72168,
+        "bytes": 82336,
         "triangles": 9412
       }
     },
     "a10-slipway-ramp": {
       "path": "assets/scenery/tier-a/a10-slipway-ramp.glb",
-      "bytes": 16600,
+      "bytes": 21000,
       "triangles": 44,
       "compressed": true,
       "footprint": {
@@ -222,13 +222,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a10-slipway-ramp.lod0_hq.glb",
-        "bytes": 31792,
+        "bytes": 37660,
         "triangles": 2136
       }
     },
     "a11-bank-railing": {
       "path": "assets/scenery/tier-a/a11-bank-railing.glb",
-      "bytes": 14776,
+      "bytes": 18448,
       "triangles": 802,
       "compressed": true,
       "footprint": {
@@ -244,13 +244,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a11-bank-railing.lod0_hq.glb",
-        "bytes": 31804,
+        "bytes": 35472,
         "triangles": 5616
       }
     },
     "a12-regatta-flagpole": {
       "path": "assets/scenery/tier-a/a12-regatta-flagpole.glb",
-      "bytes": 32860,
+      "bytes": 36164,
       "triangles": 5897,
       "compressed": true,
       "footprint": {
@@ -266,18 +266,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-a/a12-regatta-flagpole.lod1.glb",
-        "bytes": 15116,
+        "bytes": 17476,
         "triangles": 1857
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-a/a12-regatta-flagpole.lod0_hq.glb",
-        "bytes": 130888,
+        "bytes": 139672,
         "triangles": 32000
       }
     },
     "b01-boathouse-new-england": {
       "path": "assets/scenery/tier-b/b01-boathouse-new-england.glb",
-      "bytes": 62696,
+      "bytes": 79648,
       "triangles": 276,
       "compressed": true,
       "footprint": {
@@ -293,13 +293,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b01-boathouse-new-england.lod0_hq.glb",
-        "bytes": 59032,
+        "bytes": 68368,
         "triangles": 5352
       }
     },
     "b02-boathouse-uk-victorian": {
       "path": "assets/scenery/tier-b/b02-boathouse-uk-victorian.glb",
-      "bytes": 38556,
+      "bytes": 45252,
       "triangles": 128,
       "compressed": true,
       "footprint": {
@@ -315,13 +315,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b02-boathouse-uk-victorian.lod0_hq.glb",
-        "bytes": 58896,
+        "bytes": 69652,
         "triangles": 6344
       }
     },
     "b03-clubhouse-modern": {
       "path": "assets/scenery/tier-b/b03-clubhouse-modern.glb",
-      "bytes": 23216,
+      "bytes": 32536,
       "triangles": 88,
       "compressed": true,
       "footprint": {
@@ -337,13 +337,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b03-clubhouse-modern.lod0_hq.glb",
-        "bytes": 21584,
+        "bytes": 26136,
         "triangles": 1480
       }
     },
     "b04-boat-rack-outdoor": {
       "path": "assets/scenery/tier-b/b04-boat-rack-outdoor.glb",
-      "bytes": 71020,
+      "bytes": 83740,
       "triangles": 11156,
       "compressed": true,
       "footprint": {
@@ -359,18 +359,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-b/b04-boat-rack-outdoor.lod1.glb",
-        "bytes": 37312,
-        "triangles": 3576
+        "bytes": 46596,
+        "triangles": 3574
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b04-boat-rack-outdoor.lod0_hq.glb",
-        "bytes": 194920,
+        "bytes": 211948,
         "triangles": 32000
       }
     },
     "b05-quay-wall-stone": {
       "path": "assets/scenery/tier-b/b05-quay-wall-stone.glb",
-      "bytes": 47488,
+      "bytes": 65200,
       "triangles": 9692,
       "compressed": true,
       "footprint": {
@@ -386,18 +386,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-b/b05-quay-wall-stone.lod1.glb",
-        "bytes": 31396,
+        "bytes": 47160,
         "triangles": 3148
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b05-quay-wall-stone.lod0_hq.glb",
-        "bytes": 119420,
+        "bytes": 128708,
         "triangles": 32000
       }
     },
     "b06-wharf-warehouse": {
       "path": "assets/scenery/tier-b/b06-wharf-warehouse.glb",
-      "bytes": 34152,
+      "bytes": 44760,
       "triangles": 284,
       "compressed": true,
       "footprint": {
@@ -413,13 +413,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b06-wharf-warehouse.lod0_hq.glb",
-        "bytes": 117544,
+        "bytes": 136820,
         "triangles": 11204
       }
     },
     "b07-quay-crane": {
       "path": "assets/scenery/tier-b/b07-quay-crane.glb",
-      "bytes": 34632,
+      "bytes": 40812,
       "triangles": 1478,
       "compressed": true,
       "footprint": {
@@ -435,13 +435,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b07-quay-crane.lod0_hq.glb",
-        "bytes": 47660,
+        "bytes": 57108,
         "triangles": 7076
       }
     },
     "b08-marina-pontoon-cluster": {
       "path": "assets/scenery/tier-b/b08-marina-pontoon-cluster.glb",
-      "bytes": 82596,
+      "bytes": 96488,
       "triangles": 9434,
       "compressed": true,
       "footprint": {
@@ -457,18 +457,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-b/b08-marina-pontoon-cluster.lod1.glb",
-        "bytes": 50196,
+        "bytes": 61524,
         "triangles": 3025
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-b/b08-marina-pontoon-cluster.lod0_hq.glb",
-        "bytes": 135216,
+        "bytes": 146752,
         "triangles": 31998
       }
     },
     "c01-bridge-arch-masonry": {
       "path": "assets/scenery/tier-c/c01-bridge-arch-masonry.glb",
-      "bytes": 42872,
+      "bytes": 52908,
       "triangles": 1104,
       "compressed": true,
       "footprint": {
@@ -506,13 +506,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c01-bridge-arch-masonry.lod0_hq.glb",
-        "bytes": 42164,
+        "bytes": 47976,
         "triangles": 5800
       }
     },
     "c02-bridge-road-concrete": {
       "path": "assets/scenery/tier-c/c02-bridge-road-concrete.glb",
-      "bytes": 20124,
+      "bytes": 25648,
       "triangles": 360,
       "compressed": true,
       "footprint": {
@@ -550,13 +550,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c02-bridge-road-concrete.lod0_hq.glb",
-        "bytes": 38728,
+        "bytes": 45812,
         "triangles": 3968
       }
     },
     "c03-bridge-truss-steel": {
       "path": "assets/scenery/tier-c/c03-bridge-truss-steel.glb",
-      "bytes": 93812,
+      "bytes": 146572,
       "triangles": 9468,
       "compressed": true,
       "footprint": {
@@ -578,18 +578,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c03-bridge-truss-steel.lod1.glb",
-        "bytes": 85564,
+        "bytes": 130188,
         "triangles": 2972
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c03-bridge-truss-steel.lod0_hq.glb",
-        "bytes": 167276,
+        "bytes": 191720,
         "triangles": 32000
       }
     },
     "c04-bridge-rail-girder": {
       "path": "assets/scenery/tier-c/c04-bridge-rail-girder.glb",
-      "bytes": 16932,
+      "bytes": 23940,
       "triangles": 72,
       "compressed": true,
       "footprint": {
@@ -617,13 +617,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c04-bridge-rail-girder.lod0_hq.glb",
-        "bytes": 16932,
+        "bytes": 23940,
         "triangles": 72
       }
     },
     "c05-bridge-bascule": {
       "path": "assets/scenery/tier-c/c05-bridge-bascule.glb",
-      "bytes": 26180,
+      "bytes": 34716,
       "triangles": 798,
       "compressed": true,
       "footprint": {
@@ -651,13 +651,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c05-bridge-bascule.lod0_hq.glb",
-        "bytes": 73236,
+        "bytes": 81928,
         "triangles": 12554
       }
     },
     "c06-bridge-foot-suspension": {
       "path": "assets/scenery/tier-c/c06-bridge-foot-suspension.glb",
-      "bytes": 68912,
+      "bytes": 91008,
       "triangles": 5552,
       "compressed": true,
       "footprint": {
@@ -685,18 +685,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c06-bridge-foot-suspension.lod1.glb",
-        "bytes": 59908,
+        "bytes": 79676,
         "triangles": 1758
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c06-bridge-foot-suspension.lod0_hq.glb",
-        "bytes": 115732,
+        "bytes": 147612,
         "triangles": 28148
       }
     },
     "c07-bridge-dutch-lift": {
       "path": "assets/scenery/tier-c/c07-bridge-dutch-lift.glb",
-      "bytes": 40456,
+      "bytes": 48724,
       "triangles": 1821,
       "compressed": true,
       "footprint": {
@@ -724,18 +724,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c07-bridge-dutch-lift.lod1.glb",
-        "bytes": 38704,
+        "bytes": 46872,
         "triangles": 603
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c07-bridge-dutch-lift.lod0_hq.glb",
-        "bytes": 47236,
+        "bytes": 57572,
         "triangles": 9084
       }
     },
     "c08-bridge-cantilever": {
       "path": "assets/scenery/tier-c/c08-bridge-cantilever.glb",
-      "bytes": 34912,
+      "bytes": 50580,
       "triangles": 2770,
       "compressed": true,
       "footprint": {
@@ -763,18 +763,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c08-bridge-cantilever.lod1.glb",
-        "bytes": 28768,
+        "bytes": 43240,
         "triangles": 874
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-c/c08-bridge-cantilever.lod0_hq.glb",
-        "bytes": 57896,
+        "bytes": 80840,
         "triangles": 14068
       }
     },
     "d-osm-apartments-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.glb",
-      "bytes": 104536,
+      "bytes": 132992,
       "triangles": 1728,
       "compressed": true,
       "footprint": {
@@ -790,18 +790,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.lod1.glb",
-        "bytes": 52732,
+        "bytes": 57692,
         "triangles": 592
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-large.lod0_hq.glb",
-        "bytes": 219868,
+        "bytes": 257004,
         "triangles": 21600
       }
     },
     "d-osm-apartments-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-apartments-medium.glb",
-      "bytes": 45460,
+      "bytes": 56288,
       "triangles": 552,
       "compressed": true,
       "footprint": {
@@ -817,13 +817,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-medium.lod0_hq.glb",
-        "bytes": 77084,
+        "bytes": 89892,
         "triangles": 6840
       }
     },
     "d-osm-apartments-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-apartments-small.glb",
-      "bytes": 29440,
+      "bytes": 40840,
       "triangles": 216,
       "compressed": true,
       "footprint": {
@@ -839,13 +839,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-apartments-small.lod0_hq.glb",
-        "bytes": 35992,
+        "bytes": 42236,
         "triangles": 2784
       }
     },
     "d-osm-church-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-church-large.glb",
-      "bytes": 65292,
+      "bytes": 83088,
       "triangles": 2344,
       "compressed": true,
       "footprint": {
@@ -861,13 +861,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-church-large.lod0_hq.glb",
-        "bytes": 158884,
+        "bytes": 176584,
         "triangles": 30388
       }
     },
     "d-osm-church-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-church-medium.glb",
-      "bytes": 36300,
+      "bytes": 47212,
       "triangles": 128,
       "compressed": true,
       "footprint": {
@@ -883,13 +883,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-church-medium.lod0_hq.glb",
-        "bytes": 39700,
+        "bytes": 46516,
         "triangles": 2940
       }
     },
     "d-osm-church-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-church-small.glb",
-      "bytes": 29152,
+      "bytes": 37104,
       "triangles": 92,
       "compressed": true,
       "footprint": {
@@ -905,13 +905,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-church-small.lod0_hq.glb",
-        "bytes": 16088,
+        "bytes": 19660,
         "triangles": 732
       }
     },
     "d-osm-commercial-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-commercial-large.glb",
-      "bytes": 36024,
+      "bytes": 53052,
       "triangles": 300,
       "compressed": true,
       "footprint": {
@@ -927,13 +927,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-commercial-large.lod0_hq.glb",
-        "bytes": 8896,
+        "bytes": 10768,
         "triangles": 300
       }
     },
     "d-osm-commercial-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-commercial-medium.glb",
-      "bytes": 29972,
+      "bytes": 41732,
       "triangles": 228,
       "compressed": true,
       "footprint": {
@@ -949,13 +949,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-commercial-medium.lod0_hq.glb",
-        "bytes": 7980,
+        "bytes": 9780,
         "triangles": 228
       }
     },
     "d-osm-commercial-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-commercial-small.glb",
-      "bytes": 23624,
+      "bytes": 32300,
       "triangles": 96,
       "compressed": true,
       "footprint": {
@@ -971,13 +971,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-commercial-small.lod0_hq.glb",
-        "bytes": 30760,
+        "bytes": 36312,
         "triangles": 2268
       }
     },
     "d-osm-house-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-house-large.glb",
-      "bytes": 45828,
+      "bytes": 66544,
       "triangles": 636,
       "compressed": true,
       "footprint": {
@@ -993,13 +993,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-house-large.lod0_hq.glb",
-        "bytes": 99300,
+        "bytes": 113940,
         "triangles": 11176
       }
     },
     "d-osm-house-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-house-medium.glb",
-      "bytes": 27784,
+      "bytes": 34304,
       "triangles": 88,
       "compressed": true,
       "footprint": {
@@ -1015,13 +1015,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-house-medium.lod0_hq.glb",
-        "bytes": 31680,
+        "bytes": 37408,
         "triangles": 2224
       }
     },
     "d-osm-house-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-house-small.glb",
-      "bytes": 21300,
+      "bytes": 25600,
       "triangles": 68,
       "compressed": true,
       "footprint": {
@@ -1037,13 +1037,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-house-small.lod0_hq.glb",
-        "bytes": 14528,
+        "bytes": 17428,
         "triangles": 692
       }
     },
     "d-osm-industrial-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-industrial-large.glb",
-      "bytes": 38820,
+      "bytes": 53608,
       "triangles": 484,
       "compressed": true,
       "footprint": {
@@ -1059,13 +1059,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-industrial-large.lod0_hq.glb",
-        "bytes": 177404,
+        "bytes": 206300,
         "triangles": 18880
       }
     },
     "d-osm-industrial-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-industrial-medium.glb",
-      "bytes": 29632,
+      "bytes": 37900,
       "triangles": 400,
       "compressed": true,
       "footprint": {
@@ -1081,13 +1081,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-industrial-medium.lod0_hq.glb",
-        "bytes": 59332,
+        "bytes": 69492,
         "triangles": 5692
       }
     },
     "d-osm-industrial-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-industrial-small.glb",
-      "bytes": 22248,
+      "bytes": 30540,
       "triangles": 92,
       "compressed": true,
       "footprint": {
@@ -1103,13 +1103,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-industrial-small.lod0_hq.glb",
-        "bytes": 19620,
+        "bytes": 23368,
         "triangles": 1220
       }
     },
     "d-osm-residential-large": {
       "path": "assets/scenery/tier-d-osm/d-osm-residential-large.glb",
-      "bytes": 81904,
+      "bytes": 101664,
       "triangles": 1308,
       "compressed": true,
       "footprint": {
@@ -1125,13 +1125,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-residential-large.lod0_hq.glb",
-        "bytes": 105716,
+        "bytes": 123396,
         "triangles": 9708
       }
     },
     "d-osm-residential-medium": {
       "path": "assets/scenery/tier-d-osm/d-osm-residential-medium.glb",
-      "bytes": 27736,
+      "bytes": 36760,
       "triangles": 200,
       "compressed": true,
       "footprint": {
@@ -1147,13 +1147,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-residential-medium.lod0_hq.glb",
-        "bytes": 47632,
+        "bytes": 55340,
         "triangles": 3980
       }
     },
     "d-osm-residential-small": {
       "path": "assets/scenery/tier-d-osm/d-osm-residential-small.glb",
-      "bytes": 21304,
+      "bytes": 24916,
       "triangles": 68,
       "compressed": true,
       "footprint": {
@@ -1169,13 +1169,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d-osm/d-osm-residential-small.lod0_hq.glb",
-        "bytes": 15468,
+        "bytes": 18492,
         "triangles": 776
       }
     },
     "d-ce-01-baroque-church-onion": {
       "path": "assets/scenery/tier-d/d-ce-01-baroque-church-onion.glb",
-      "bytes": 32176,
+      "bytes": 37848,
       "triangles": 1684,
       "compressed": true,
       "footprint": {
@@ -1191,18 +1191,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-ce-01-baroque-church-onion.lod1.glb",
-        "bytes": 26344,
-        "triangles": 547
+        "bytes": 31708,
+        "triangles": 546
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-ce-01-baroque-church-onion.lod0_hq.glb",
-        "bytes": 218764,
+        "bytes": 248040,
         "triangles": 32000
       }
     },
     "d-ce-02-panelak-block": {
       "path": "assets/scenery/tier-d/d-ce-02-panelak-block.glb",
-      "bytes": 29356,
+      "bytes": 35220,
       "triangles": 324,
       "compressed": true,
       "footprint": {
@@ -1218,13 +1218,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-ce-02-panelak-block.lod0_hq.glb",
-        "bytes": 30120,
+        "bytes": 36128,
         "triangles": 2592
       }
     },
     "d-ce-03-riverside-villa": {
       "path": "assets/scenery/tier-d/d-ce-03-riverside-villa.glb",
-      "bytes": 23316,
+      "bytes": 30672,
       "triangles": 406,
       "compressed": true,
       "footprint": {
@@ -1240,13 +1240,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-ce-03-riverside-villa.lod0_hq.glb",
-        "bytes": 67160,
+        "bytes": 76572,
         "triangles": 8152
       }
     },
     "d-ce-04-hydro-weir-house": {
       "path": "assets/scenery/tier-d/d-ce-04-hydro-weir-house.glb",
-      "bytes": 21476,
+      "bytes": 26532,
       "triangles": 80,
       "compressed": true,
       "footprint": {
@@ -1262,13 +1262,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-ce-04-hydro-weir-house.lod0_hq.glb",
-        "bytes": 33496,
+        "bytes": 39632,
         "triangles": 2768
       }
     },
     "d-gb-01-terrace-brick": {
       "path": "assets/scenery/tier-d/d-gb-01-terrace-brick.glb",
-      "bytes": 23944,
+      "bytes": 32768,
       "triangles": 128,
       "compressed": true,
       "footprint": {
@@ -1284,13 +1284,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-gb-01-terrace-brick.lod0_hq.glb",
-        "bytes": 44116,
+        "bytes": 51900,
         "triangles": 3656
       }
     },
     "d-gb-02-church-square-tower": {
       "path": "assets/scenery/tier-d/d-gb-02-church-square-tower.glb",
-      "bytes": 37600,
+      "bytes": 46552,
       "triangles": 1916,
       "compressed": true,
       "footprint": {
@@ -1306,18 +1306,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-gb-02-church-square-tower.lod1.glb",
-        "bytes": 31996,
-        "triangles": 641
+        "bytes": 40500,
+        "triangles": 640
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-gb-02-church-square-tower.lod0_hq.glb",
-        "bytes": 182464,
+        "bytes": 203680,
         "triangles": 32034
       }
     },
     "d-gb-03-riverside-pub": {
       "path": "assets/scenery/tier-d/d-gb-03-riverside-pub.glb",
-      "bytes": 39784,
+      "bytes": 49880,
       "triangles": 1312,
       "compressed": true,
       "footprint": {
@@ -1333,13 +1333,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-gb-03-riverside-pub.lod0_hq.glb",
-        "bytes": 87048,
+        "bytes": 98444,
         "triangles": 12744
       }
     },
     "d-gb-04-stone-cottage": {
       "path": "assets/scenery/tier-d/d-gb-04-stone-cottage.glb",
-      "bytes": 20444,
+      "bytes": 24696,
       "triangles": 56,
       "compressed": true,
       "footprint": {
@@ -1355,13 +1355,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-gb-04-stone-cottage.lod0_hq.glb",
-        "bytes": 15540,
+        "bytes": 18632,
         "triangles": 812
       }
     },
     "d-gb-05-stone-barn": {
       "path": "assets/scenery/tier-d/d-gb-05-stone-barn.glb",
-      "bytes": 17964,
+      "bytes": 23240,
       "triangles": 56,
       "compressed": true,
       "footprint": {
@@ -1377,13 +1377,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-gb-05-stone-barn.lod0_hq.glb",
-        "bytes": 3868,
+        "bytes": 4636,
         "triangles": 56
       }
     },
     "d-gb-06-regatta-marquee": {
       "path": "assets/scenery/tier-d/d-gb-06-regatta-marquee.glb",
-      "bytes": 23500,
+      "bytes": 29868,
       "triangles": 1608,
       "compressed": true,
       "footprint": {
@@ -1399,18 +1399,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-gb-06-regatta-marquee.lod1.glb",
-        "bytes": 20124,
+        "bytes": 25792,
         "triangles": 512
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-gb-06-regatta-marquee.lod0_hq.glb",
-        "bytes": 42028,
+        "bytes": 44848,
         "triangles": 8064
       }
     },
     "d-gb-07-small-shop": {
       "path": "assets/scenery/tier-d/d-gb-07-small-shop.glb",
-      "bytes": 34092,
+      "bytes": 46436,
       "triangles": 352,
       "compressed": true,
       "footprint": {
@@ -1426,13 +1426,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-gb-07-small-shop.lod0_hq.glb",
-        "bytes": 31868,
+        "bytes": 37716,
         "triangles": 2572
       }
     },
     "d-it-01-po-palazzo": {
       "path": "assets/scenery/tier-d/d-it-01-po-palazzo.glb",
-      "bytes": 26244,
+      "bytes": 31492,
       "triangles": 224,
       "compressed": true,
       "footprint": {
@@ -1448,13 +1448,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-it-01-po-palazzo.lod0_hq.glb",
-        "bytes": 164932,
+        "bytes": 190996,
         "triangles": 16188
       }
     },
     "d-it-02-castello-valentino": {
       "path": "assets/scenery/tier-d/d-it-02-castello-valentino.glb",
-      "bytes": 26536,
+      "bytes": 36568,
       "triangles": 171,
       "compressed": true,
       "footprint": {
@@ -1470,13 +1470,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-it-02-castello-valentino.lod0_hq.glb",
-        "bytes": 381436,
+        "bytes": 448200,
         "triangles": 40758
       }
     },
     "d-it-03-arcaded-embankment": {
       "path": "assets/scenery/tier-d/d-it-03-arcaded-embankment.glb",
-      "bytes": 20380,
+      "bytes": 25624,
       "triangles": 144,
       "compressed": true,
       "footprint": {
@@ -1492,13 +1492,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-it-03-arcaded-embankment.lod0_hq.glb",
-        "bytes": 4736,
+        "bytes": 5688,
         "triangles": 144
       }
     },
     "d-it-04-orchard-tree-row": {
       "path": "assets/scenery/tier-d/d-it-04-orchard-tree-row.glb",
-      "bytes": 76676,
+      "bytes": 98372,
       "triangles": 10080,
       "compressed": true,
       "footprint": {
@@ -1514,18 +1514,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-it-04-orchard-tree-row.lod1.glb",
-        "bytes": 44064,
+        "bytes": 61608,
         "triangles": 3204
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-it-04-orchard-tree-row.lod0_hq.glb",
-        "bytes": 139280,
+        "bytes": 150972,
         "triangles": 31998
       }
     },
     "d-nl-01-gabled-canal-house": {
       "path": "assets/scenery/tier-d/d-nl-01-gabled-canal-house.glb",
-      "bytes": 31516,
+      "bytes": 42592,
       "triangles": 156,
       "compressed": true,
       "footprint": {
@@ -1541,13 +1541,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-nl-01-gabled-canal-house.lod0_hq.glb",
-        "bytes": 53660,
+        "bytes": 62448,
         "triangles": 4524
       }
     },
     "d-nl-02-polder-windmill": {
       "path": "assets/scenery/tier-d/d-nl-02-polder-windmill.glb",
-      "bytes": 37792,
+      "bytes": 45640,
       "triangles": 760,
       "compressed": true,
       "footprint": {
@@ -1563,13 +1563,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-nl-02-polder-windmill.lod0_hq.glb",
-        "bytes": 31036,
+        "bytes": 33076,
         "triangles": 5892
       }
     },
     "d-nl-03-polder-farmhouse": {
       "path": "assets/scenery/tier-d/d-nl-03-polder-farmhouse.glb",
-      "bytes": 19496,
+      "bytes": 23160,
       "triangles": 92,
       "compressed": true,
       "footprint": {
@@ -1585,13 +1585,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-nl-03-polder-farmhouse.lod0_hq.glb",
-        "bytes": 64472,
+        "bytes": 75184,
         "triangles": 5924
       }
     },
     "d-nl-04-canal-lock": {
       "path": "assets/scenery/tier-d/d-nl-04-canal-lock.glb",
-      "bytes": 23216,
+      "bytes": 31288,
       "triangles": 1076,
       "compressed": true,
       "footprint": {
@@ -1607,13 +1607,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-nl-04-canal-lock.lod0_hq.glb",
-        "bytes": 24084,
+        "bytes": 27944,
         "triangles": 4100
       }
     },
     "d-nl-05-wind-turbine": {
       "path": "assets/scenery/tier-d/d-nl-05-wind-turbine.glb",
-      "bytes": 29624,
+      "bytes": 37192,
       "triangles": 1665,
       "compressed": true,
       "footprint": {
@@ -1629,18 +1629,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-nl-05-wind-turbine.lod1.glb",
-        "bytes": 23528,
-        "triangles": 552
+        "bytes": 30904,
+        "triangles": 553
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-nl-05-wind-turbine.lod0_hq.glb",
-        "bytes": 104980,
+        "bytes": 105768,
         "triangles": 28520
       }
     },
     "d-nl-06-reed-bank-edge": {
       "path": "assets/scenery/tier-d/d-nl-06-reed-bank-edge.glb",
-      "bytes": 136428,
+      "bytes": 197652,
       "triangles": 648,
       "compressed": true,
       "footprint": {
@@ -1656,13 +1656,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-nl-06-reed-bank-edge.lod0_hq.glb",
-        "bytes": 10168,
+        "bytes": 11848,
         "triangles": 648
       }
     },
     "d-us-01-clapboard-house": {
       "path": "assets/scenery/tier-d/d-us-01-clapboard-house.glb",
-      "bytes": 21788,
+      "bytes": 26984,
       "triangles": 292,
       "compressed": true,
       "footprint": {
@@ -1678,13 +1678,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-us-01-clapboard-house.lod0_hq.glb",
-        "bytes": 38968,
+        "bytes": 45904,
         "triangles": 3400
       }
     },
     "d-us-02-brick-mill": {
       "path": "assets/scenery/tier-d/d-us-02-brick-mill.glb",
-      "bytes": 22216,
+      "bytes": 25152,
       "triangles": 74,
       "compressed": true,
       "footprint": {
@@ -1700,13 +1700,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-us-02-brick-mill.lod0_hq.glb",
-        "bytes": 267880,
+        "bytes": 315680,
         "triangles": 28976
       }
     },
     "d-us-03-collegiate-dome": {
       "path": "assets/scenery/tier-d/d-us-03-collegiate-dome.glb",
-      "bytes": 38516,
+      "bytes": 47404,
       "triangles": 2340,
       "compressed": true,
       "footprint": {
@@ -1722,18 +1722,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-us-03-collegiate-dome.lod1.glb",
-        "bytes": 33860,
+        "bytes": 41980,
         "triangles": 750
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-us-03-collegiate-dome.lod0_hq.glb",
-        "bytes": 260768,
+        "bytes": 301168,
         "triangles": 33230
       }
     },
     "d-us-04-collegiate-tower": {
       "path": "assets/scenery/tier-d/d-us-04-collegiate-tower.glb",
-      "bytes": 21024,
+      "bytes": 29880,
       "triangles": 2220,
       "compressed": true,
       "footprint": {
@@ -1749,18 +1749,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-d/d-us-04-collegiate-tower.lod1.glb",
-        "bytes": 18828,
-        "triangles": 732
+        "bytes": 27556,
+        "triangles": 728
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-us-04-collegiate-tower.lod0_hq.glb",
-        "bytes": 214204,
+        "bytes": 241928,
         "triangles": 33030
       }
     },
     "d-us-05-water-tower": {
       "path": "assets/scenery/tier-d/d-us-05-water-tower.glb",
-      "bytes": 21472,
+      "bytes": 33044,
       "triangles": 880,
       "compressed": true,
       "footprint": {
@@ -1776,13 +1776,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-us-05-water-tower.lod0_hq.glb",
-        "bytes": 30492,
+        "bytes": 32540,
         "triangles": 5352
       }
     },
     "d-us-06-highway-sign-gantry": {
       "path": "assets/scenery/tier-d/d-us-06-highway-sign-gantry.glb",
-      "bytes": 13216,
+      "bytes": 17636,
       "triangles": 48,
       "compressed": true,
       "footprint": {
@@ -1798,13 +1798,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-us-06-highway-sign-gantry.lod0_hq.glb",
-        "bytes": 3692,
+        "bytes": 4472,
         "triangles": 48
       }
     },
     "d-us-07-mid-rise-office": {
       "path": "assets/scenery/tier-d/d-us-07-mid-rise-office.glb",
-      "bytes": 34072,
+      "bytes": 44792,
       "triangles": 312,
       "compressed": true,
       "footprint": {
@@ -1820,13 +1820,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-d/d-us-07-mid-rise-office.lod0_hq.glb",
-        "bytes": 26728,
+        "bytes": 31704,
         "triangles": 1992
       }
     },
     "e01-london-plane-autumn": {
       "path": "assets/scenery/tier-e/e01-london-plane-autumn.glb",
-      "bytes": 23308,
+      "bytes": 25676,
       "triangles": 3112,
       "compressed": true,
       "footprint": {
@@ -1842,18 +1842,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e01-london-plane-autumn.lod1.glb",
-        "bytes": 11708,
+        "bytes": 13484,
         "triangles": 976
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e01-london-plane-autumn.lod0_hq.glb",
-        "bytes": 254168,
+        "bytes": 265884,
         "triangles": 31998
       }
     },
     "e01-london-plane": {
       "path": "assets/scenery/tier-e/e01-london-plane.glb",
-      "bytes": 23312,
+      "bytes": 25676,
       "triangles": 3112,
       "compressed": true,
       "footprint": {
@@ -1869,18 +1869,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e01-london-plane.lod1.glb",
-        "bytes": 11708,
+        "bytes": 13484,
         "triangles": 976
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e01-london-plane.lod0_hq.glb",
-        "bytes": 254448,
+        "bytes": 266848,
         "triangles": 31996
       }
     },
     "e02-weeping-willow-autumn": {
       "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
-      "bytes": 15336,
+      "bytes": 16940,
       "triangles": 1900,
       "compressed": true,
       "footprint": {
@@ -1896,18 +1896,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.lod1.glb",
-        "bytes": 8248,
+        "bytes": 9440,
         "triangles": 594
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.lod0_hq.glb",
-        "bytes": 187868,
+        "bytes": 196012,
         "triangles": 19714
       }
     },
     "e02-weeping-willow": {
       "path": "assets/scenery/tier-e/e02-weeping-willow.glb",
-      "bytes": 15336,
+      "bytes": 16940,
       "triangles": 1900,
       "compressed": true,
       "footprint": {
@@ -1923,18 +1923,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.lod1.glb",
-        "bytes": 8248,
+        "bytes": 9440,
         "triangles": 594
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
-        "bytes": 187756,
+        "bytes": 195904,
         "triangles": 19714
       }
     },
     "e03-lombardy-poplar-autumn": {
       "path": "assets/scenery/tier-e/e03-lombardy-poplar-autumn.glb",
-      "bytes": 19700,
+      "bytes": 20816,
       "triangles": 3264,
       "compressed": true,
       "footprint": {
@@ -1950,18 +1950,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar-autumn.lod1.glb",
-        "bytes": 9096,
+        "bytes": 9896,
         "triangles": 1028
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar-autumn.lod0_hq.glb",
-        "bytes": 198408,
+        "bytes": 205200,
         "triangles": 23348
       }
     },
     "e03-lombardy-poplar": {
       "path": "assets/scenery/tier-e/e03-lombardy-poplar.glb",
-      "bytes": 19784,
+      "bytes": 20864,
       "triangles": 3266,
       "compressed": true,
       "footprint": {
@@ -1977,18 +1977,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar.lod1.glb",
-        "bytes": 9064,
+        "bytes": 9884,
         "triangles": 1028
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar.lod0_hq.glb",
-        "bytes": 198280,
+        "bytes": 205160,
         "triangles": 23348
       }
     },
     "e04-english-oak-autumn": {
       "path": "assets/scenery/tier-e/e04-english-oak-autumn.glb",
-      "bytes": 20236,
+      "bytes": 22464,
       "triangles": 2612,
       "compressed": true,
       "footprint": {
@@ -2004,18 +2004,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e04-english-oak-autumn.lod1.glb",
-        "bytes": 10584,
+        "bytes": 12300,
         "triangles": 820
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e04-english-oak-autumn.lod0_hq.glb",
-        "bytes": 233756,
+        "bytes": 244704,
         "triangles": 28998
       }
     },
     "e04-english-oak": {
       "path": "assets/scenery/tier-e/e04-english-oak.glb",
-      "bytes": 20236,
+      "bytes": 22464,
       "triangles": 2612,
       "compressed": true,
       "footprint": {
@@ -2031,18 +2031,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e04-english-oak.lod1.glb",
-        "bytes": 10584,
+        "bytes": 12300,
         "triangles": 820
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e04-english-oak.lod0_hq.glb",
-        "bytes": 233580,
+        "bytes": 244560,
         "triangles": 28992
       }
     },
     "e05-red-maple-autumn": {
       "path": "assets/scenery/tier-e/e05-red-maple-autumn.glb",
-      "bytes": 14848,
+      "bytes": 15800,
       "triangles": 1920,
       "compressed": true,
       "footprint": {
@@ -2058,18 +2058,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e05-red-maple-autumn.lod1.glb",
-        "bytes": 7696,
-        "triangles": 652
+        "bytes": 8496,
+        "triangles": 650
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e05-red-maple-autumn.lod0_hq.glb",
-        "bytes": 192512,
+        "bytes": 199512,
         "triangles": 19996
       }
     },
     "e05-red-maple": {
       "path": "assets/scenery/tier-e/e05-red-maple.glb",
-      "bytes": 14848,
+      "bytes": 15800,
       "triangles": 1920,
       "compressed": true,
       "footprint": {
@@ -2085,18 +2085,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e05-red-maple.lod1.glb",
-        "bytes": 7696,
-        "triangles": 652
+        "bytes": 8496,
+        "triangles": 650
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e05-red-maple.lod0_hq.glb",
-        "bytes": 192552,
+        "bytes": 199256,
         "triangles": 19996
       }
     },
     "e06-white-birch-autumn": {
       "path": "assets/scenery/tier-e/e06-white-birch-autumn.glb",
-      "bytes": 78520,
+      "bytes": 83976,
       "triangles": 12224,
       "compressed": true,
       "footprint": {
@@ -2112,18 +2112,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e06-white-birch-autumn.lod1.glb",
-        "bytes": 30940,
-        "triangles": 3882
+        "bytes": 33968,
+        "triangles": 3900
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e06-white-birch-autumn.lod0_hq.glb",
-        "bytes": 271880,
+        "bytes": 284392,
         "triangles": 32558
       }
     },
     "e06-white-birch": {
       "path": "assets/scenery/tier-e/e06-white-birch.glb",
-      "bytes": 78324,
+      "bytes": 83544,
       "triangles": 12224,
       "compressed": true,
       "footprint": {
@@ -2139,18 +2139,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e06-white-birch.lod1.glb",
-        "bytes": 31088,
-        "triangles": 3890
+        "bytes": 33896,
+        "triangles": 3896
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e06-white-birch.lod0_hq.glb",
-        "bytes": 272108,
+        "bytes": 284280,
         "triangles": 32528
       }
     },
     "e07-eastern-white-pine": {
       "path": "assets/scenery/tier-e/e07-eastern-white-pine.glb",
-      "bytes": 17804,
+      "bytes": 20216,
       "triangles": 1864,
       "compressed": true,
       "footprint": {
@@ -2166,18 +2166,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e07-eastern-white-pine.lod1.glb",
-        "bytes": 10824,
+        "bytes": 12672,
         "triangles": 578
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e07-eastern-white-pine.lod0_hq.glb",
-        "bytes": 239644,
+        "bytes": 253564,
         "triangles": 31996
       }
     },
     "e08-scots-pine": {
       "path": "assets/scenery/tier-e/e08-scots-pine.glb",
-      "bytes": 20588,
+      "bytes": 22000,
       "triangles": 2734,
       "compressed": true,
       "footprint": {
@@ -2193,18 +2193,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e08-scots-pine.lod1.glb",
-        "bytes": 9980,
+        "bytes": 11372,
         "triangles": 858
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e08-scots-pine.lod0_hq.glb",
-        "bytes": 256384,
+        "bytes": 263748,
         "triangles": 31944
       }
     },
     "e09-alder-scrub-autumn": {
       "path": "assets/scenery/tier-e/e09-alder-scrub-autumn.glb",
-      "bytes": 54924,
+      "bytes": 58568,
       "triangles": 7866,
       "compressed": true,
       "footprint": {
@@ -2220,18 +2220,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e09-alder-scrub-autumn.lod1.glb",
-        "bytes": 22260,
+        "bytes": 24420,
         "triangles": 2476
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e09-alder-scrub-autumn.lod0_hq.glb",
-        "bytes": 291712,
+        "bytes": 304684,
         "triangles": 32222
       }
     },
     "e09-alder-scrub": {
       "path": "assets/scenery/tier-e/e09-alder-scrub.glb",
-      "bytes": 54868,
+      "bytes": 58500,
       "triangles": 7866,
       "compressed": true,
       "footprint": {
@@ -2247,18 +2247,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e09-alder-scrub.lod1.glb",
-        "bytes": 22312,
+        "bytes": 24412,
         "triangles": 2476
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e09-alder-scrub.lod0_hq.glb",
-        "bytes": 291584,
+        "bytes": 304520,
         "triangles": 32226
       }
     },
     "e10-italian-cypress": {
       "path": "assets/scenery/tier-e/e10-italian-cypress.glb",
-      "bytes": 8444,
+      "bytes": 8784,
       "triangles": 800,
       "compressed": true,
       "footprint": {
@@ -2274,13 +2274,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e10-italian-cypress.lod0_hq.glb",
-        "bytes": 155268,
+        "bytes": 156000,
         "triangles": 12596
       }
     },
     "e11-reed-bed-clump": {
       "path": "assets/scenery/tier-e/e11-reed-bed-clump.glb",
-      "bytes": 105316,
+      "bytes": 134724,
       "triangles": 396,
       "compressed": true,
       "footprint": {
@@ -2296,13 +2296,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e11-reed-bed-clump.lod0_hq.glb",
-        "bytes": 105648,
+        "bytes": 137356,
         "triangles": 520
       }
     },
     "e12-pollarded-willow": {
       "path": "assets/scenery/tier-e/e12-pollarded-willow.glb",
-      "bytes": 19948,
+      "bytes": 25504,
       "triangles": 624,
       "compressed": true,
       "footprint": {
@@ -2318,13 +2318,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e12-pollarded-willow.lod0_hq.glb",
-        "bytes": 120068,
+        "bytes": 121196,
         "triangles": 6464
       }
     },
     "e13-mown-bank-grass": {
       "path": "assets/scenery/tier-e/e13-mown-bank-grass.glb",
-      "bytes": 9868,
+      "bytes": 11160,
       "triangles": 24,
       "compressed": true,
       "footprint": {
@@ -2340,13 +2340,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e13-mown-bank-grass.lod0_hq.glb",
-        "bytes": 9784,
+        "bytes": 11080,
         "triangles": 24
       }
     },
     "e14-autumn-leaf-litter": {
       "path": "assets/scenery/tier-e/e14-autumn-leaf-litter.glb",
-      "bytes": 94132,
+      "bytes": 112472,
       "triangles": 336,
       "compressed": true,
       "footprint": {
@@ -2362,13 +2362,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e14-autumn-leaf-litter.lod0_hq.glb",
-        "bytes": 92916,
+        "bytes": 111256,
         "triangles": 336
       }
     },
     "e15-palm": {
       "path": "assets/scenery/tier-e/e15-palm.glb",
-      "bytes": 21636,
+      "bytes": 24672,
       "triangles": 1600,
       "compressed": true,
       "footprint": {
@@ -2384,18 +2384,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e15-palm.lod1.glb",
-        "bytes": 14660,
+        "bytes": 16916,
         "triangles": 504
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e15-palm.lod0_hq.glb",
-        "bytes": 227356,
+        "bytes": 229740,
         "triangles": 26816
       }
     },
     "e16-european-beech-autumn": {
       "path": "assets/scenery/tier-e/e16-european-beech-autumn.glb",
-      "bytes": 22620,
+      "bytes": 24760,
       "triangles": 3002,
       "compressed": true,
       "footprint": {
@@ -2411,18 +2411,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e16-european-beech-autumn.lod1.glb",
-        "bytes": 11356,
+        "bytes": 13132,
         "triangles": 940
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e16-european-beech-autumn.lod0_hq.glb",
-        "bytes": 253300,
+        "bytes": 264236,
         "triangles": 31998
       }
     },
     "e16-european-beech": {
       "path": "assets/scenery/tier-e/e16-european-beech.glb",
-      "bytes": 22620,
+      "bytes": 24760,
       "triangles": 3002,
       "compressed": true,
       "footprint": {
@@ -2438,18 +2438,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e16-european-beech.lod1.glb",
-        "bytes": 11356,
+        "bytes": 13132,
         "triangles": 940
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e16-european-beech.lod0_hq.glb",
-        "bytes": 253212,
+        "bytes": 264800,
         "triangles": 31996
       }
     },
     "e17-horse-chestnut-autumn": {
       "path": "assets/scenery/tier-e/e17-horse-chestnut-autumn.glb",
-      "bytes": 17316,
+      "bytes": 18856,
       "triangles": 2168,
       "compressed": true,
       "footprint": {
@@ -2465,18 +2465,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut-autumn.lod1.glb",
-        "bytes": 8980,
+        "bytes": 10200,
         "triangles": 680
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut-autumn.lod0_hq.glb",
-        "bytes": 222744,
+        "bytes": 229764,
         "triangles": 26626
       }
     },
     "e17-horse-chestnut": {
       "path": "assets/scenery/tier-e/e17-horse-chestnut.glb",
-      "bytes": 17316,
+      "bytes": 18856,
       "triangles": 2168,
       "compressed": true,
       "footprint": {
@@ -2492,18 +2492,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut.lod1.glb",
-        "bytes": 8980,
+        "bytes": 10200,
         "triangles": 680
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut.lod0_hq.glb",
-        "bytes": 224496,
+        "bytes": 231440,
         "triangles": 26626
       }
     },
     "e18-lime-linden-autumn": {
       "path": "assets/scenery/tier-e/e18-lime-linden-autumn.glb",
-      "bytes": 22672,
+      "bytes": 25156,
       "triangles": 3076,
       "compressed": true,
       "footprint": {
@@ -2519,18 +2519,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e18-lime-linden-autumn.lod1.glb",
-        "bytes": 11476,
+        "bytes": 13240,
         "triangles": 964
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e18-lime-linden-autumn.lod0_hq.glb",
-        "bytes": 253800,
+        "bytes": 265860,
         "triangles": 31996
       }
     },
     "e18-lime-linden": {
       "path": "assets/scenery/tier-e/e18-lime-linden.glb",
-      "bytes": 22676,
+      "bytes": 25156,
       "triangles": 3076,
       "compressed": true,
       "footprint": {
@@ -2546,18 +2546,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e18-lime-linden.lod1.glb",
-        "bytes": 11476,
+        "bytes": 13240,
         "triangles": 964
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e18-lime-linden.lod0_hq.glb",
-        "bytes": 253944,
+        "bytes": 265748,
         "triangles": 31996
       }
     },
     "e19-silver-birch-autumn": {
       "path": "assets/scenery/tier-e/e19-silver-birch-autumn.glb",
-      "bytes": 50716,
+      "bytes": 53648,
       "triangles": 7628,
       "compressed": true,
       "footprint": {
@@ -2573,18 +2573,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e19-silver-birch-autumn.lod1.glb",
-        "bytes": 21016,
-        "triangles": 2544
+        "bytes": 23012,
+        "triangles": 2538
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e19-silver-birch-autumn.lod0_hq.glb",
-        "bytes": 280544,
+        "bytes": 290960,
         "triangles": 32210
       }
     },
     "e19-silver-birch": {
       "path": "assets/scenery/tier-e/e19-silver-birch.glb",
-      "bytes": 50716,
+      "bytes": 53648,
       "triangles": 7628,
       "compressed": true,
       "footprint": {
@@ -2600,18 +2600,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e19-silver-birch.lod1.glb",
-        "bytes": 21016,
-        "triangles": 2544
+        "bytes": 23012,
+        "triangles": 2538
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e19-silver-birch.lod0_hq.glb",
-        "bytes": 280576,
+        "bytes": 290840,
         "triangles": 32218
       }
     },
     "e20-field-maple-autumn": {
       "path": "assets/scenery/tier-e/e20-field-maple-autumn.glb",
-      "bytes": 14692,
+      "bytes": 15732,
       "triangles": 1786,
       "compressed": true,
       "footprint": {
@@ -2627,18 +2627,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e20-field-maple-autumn.lod1.glb",
-        "bytes": 7336,
+        "bytes": 8136,
         "triangles": 560
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e20-field-maple-autumn.lod0_hq.glb",
-        "bytes": 226108,
+        "bytes": 231116,
         "triangles": 25542
       }
     },
     "e20-field-maple": {
       "path": "assets/scenery/tier-e/e20-field-maple.glb",
-      "bytes": 14692,
+      "bytes": 15736,
       "triangles": 1786,
       "compressed": true,
       "footprint": {
@@ -2654,18 +2654,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e20-field-maple.lod1.glb",
-        "bytes": 7336,
+        "bytes": 8140,
         "triangles": 560
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e20-field-maple.lod0_hq.glb",
-        "bytes": 225944,
+        "bytes": 230848,
         "triangles": 25542
       }
     },
     "e22-weeping-willow-bare-winter": {
       "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
-      "bytes": 15324,
+      "bytes": 16928,
       "triangles": 1900,
       "compressed": true,
       "footprint": {
@@ -2681,18 +2681,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod1.glb",
-        "bytes": 8232,
+        "bytes": 9424,
         "triangles": 594
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e22-weeping-willow-bare-winter.lod0_hq.glb",
-        "bytes": 218172,
+        "bytes": 222920,
         "triangles": 30072
       }
     },
     "e24-american-sycamore-autumn": {
       "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.glb",
-      "bytes": 21804,
+      "bytes": 24220,
       "triangles": 2882,
       "compressed": true,
       "footprint": {
@@ -2708,18 +2708,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.lod1.glb",
-        "bytes": 11148,
+        "bytes": 12900,
         "triangles": 902
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.lod0_hq.glb",
-        "bytes": 248580,
+        "bytes": 260288,
         "triangles": 31940
       }
     },
     "e24-american-sycamore": {
       "path": "assets/scenery/tier-e/e24-american-sycamore.glb",
-      "bytes": 21808,
+      "bytes": 24220,
       "triangles": 2882,
       "compressed": true,
       "footprint": {
@@ -2735,18 +2735,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e24-american-sycamore.lod1.glb",
-        "bytes": 11148,
+        "bytes": 12900,
         "triangles": 902
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e24-american-sycamore.lod0_hq.glb",
-        "bytes": 251180,
+        "bytes": 264256,
         "triangles": 31944
       }
     },
     "e27-live-oak": {
       "path": "assets/scenery/tier-e/e27-live-oak.glb",
-      "bytes": 19412,
+      "bytes": 21840,
       "triangles": 2552,
       "compressed": true,
       "footprint": {
@@ -2762,18 +2762,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e27-live-oak.lod1.glb",
-        "bytes": 10264,
+        "bytes": 11980,
         "triangles": 798
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e27-live-oak.lod0_hq.glb",
-        "bytes": 204064,
+        "bytes": 214076,
         "triangles": 23612
       }
     },
     "e28-mediterranean-stone-pine": {
       "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.glb",
-      "bytes": 19244,
+      "bytes": 20688,
       "triangles": 2482,
       "compressed": true,
       "footprint": {
@@ -2789,18 +2789,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.lod1.glb",
-        "bytes": 9876,
-        "triangles": 838
+        "bytes": 11268,
+        "triangles": 836
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.lod0_hq.glb",
-        "bytes": 257000,
+        "bytes": 267036,
         "triangles": 31958
       }
     },
     "e29-olive": {
       "path": "assets/scenery/tier-e/e29-olive.glb",
-      "bytes": 30732,
+      "bytes": 33116,
       "triangles": 4104,
       "compressed": true,
       "footprint": {
@@ -2816,18 +2816,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-e/e29-olive.lod1.glb",
-        "bytes": 13616,
+        "bytes": 15196,
         "triangles": 1292
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-e/e29-olive.lod0_hq.glb",
-        "bytes": 277948,
+        "bytes": 289348,
         "triangles": 32020
       }
     },
     "f01-bank-earth-cut": {
       "path": "assets/scenery/tier-f/f01-bank-earth-cut.glb",
-      "bytes": 36664,
+      "bytes": 40860,
       "triangles": 128,
       "compressed": true,
       "footprint": {
@@ -2843,13 +2843,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f01-bank-earth-cut.lod0_hq.glb",
-        "bytes": 36664,
+        "bytes": 40860,
         "triangles": 128
       }
     },
     "f02-bank-shingle-shelf": {
       "path": "assets/scenery/tier-f/f02-bank-shingle-shelf.glb",
-      "bytes": 10164,
+      "bytes": 11812,
       "triangles": 24,
       "compressed": true,
       "footprint": {
@@ -2865,13 +2865,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f02-bank-shingle-shelf.lod0_hq.glb",
-        "bytes": 10164,
+        "bytes": 11812,
         "triangles": 24
       }
     },
     "f03-bank-reed-margin": {
       "path": "assets/scenery/tier-f/f03-bank-reed-margin.glb",
-      "bytes": 186712,
+      "bytes": 239360,
       "triangles": 732,
       "compressed": true,
       "footprint": {
@@ -2887,13 +2887,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f03-bank-reed-margin.lod0_hq.glb",
-        "bytes": 186712,
+        "bytes": 239360,
         "triangles": 732
       }
     },
     "f04-bank-masonry-wall": {
       "path": "assets/scenery/tier-f/f04-bank-masonry-wall.glb",
-      "bytes": 32144,
+      "bytes": 35924,
       "triangles": 1772,
       "compressed": true,
       "footprint": {
@@ -2909,18 +2909,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f04-bank-masonry-wall.lod1.glb",
-        "bytes": 31452,
+        "bytes": 37688,
         "triangles": 575
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f04-bank-masonry-wall.lod0_hq.glb",
-        "bytes": 49804,
+        "bytes": 54012,
         "triangles": 7064
       }
     },
     "f05-bank-sheet-piling": {
       "path": "assets/scenery/tier-f/f05-bank-sheet-piling.glb",
-      "bytes": 24708,
+      "bytes": 34728,
       "triangles": 228,
       "compressed": true,
       "footprint": {
@@ -2936,13 +2936,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f05-bank-sheet-piling.lod0_hq.glb",
-        "bytes": 24708,
+        "bytes": 34728,
         "triangles": 228
       }
     },
     "f06-bank-sand-shelf": {
       "path": "assets/scenery/tier-f/f06-bank-sand-shelf.glb",
-      "bytes": 52408,
+      "bytes": 74628,
       "triangles": 192,
       "compressed": true,
       "footprint": {
@@ -2958,13 +2958,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f06-bank-sand-shelf.lod0_hq.glb",
-        "bytes": 52408,
+        "bytes": 74628,
         "triangles": 192
       }
     },
     "f07-bank-boulder-shore": {
       "path": "assets/scenery/tier-f/f07-bank-boulder-shore.glb",
-      "bytes": 53560,
+      "bytes": 59536,
       "triangles": 6060,
       "compressed": true,
       "footprint": {
@@ -2980,18 +2980,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f07-bank-boulder-shore.lod1.glb",
-        "bytes": 29372,
+        "bytes": 33904,
         "triangles": 1912
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f07-bank-boulder-shore.lod0_hq.glb",
-        "bytes": 131876,
+        "bytes": 142444,
         "triangles": 32000
       }
     },
     "f08-bank-pile-revetment": {
       "path": "assets/scenery/tier-f/f08-bank-pile-revetment.glb",
-      "bytes": 20984,
+      "bytes": 29112,
       "triangles": 204,
       "compressed": true,
       "footprint": {
@@ -3007,13 +3007,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f08-bank-pile-revetment.lod0_hq.glb",
-        "bytes": 20984,
+        "bytes": 29112,
         "triangles": 204
       }
     },
     "f09-bank-concrete-step": {
       "path": "assets/scenery/tier-f/f09-bank-concrete-step.glb",
-      "bytes": 20016,
+      "bytes": 22456,
       "triangles": 132,
       "compressed": true,
       "footprint": {
@@ -3029,13 +3029,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f09-bank-concrete-step.lod0_hq.glb",
-        "bytes": 20016,
+        "bytes": 22456,
         "triangles": 132
       }
     },
     "f10-ridge-rolling-meadow": {
       "path": "assets/scenery/tier-f/f10-ridge-rolling-meadow.glb",
-      "bytes": 16000,
+      "bytes": 17320,
       "triangles": 1332,
       "compressed": true,
       "footprint": {
@@ -3051,13 +3051,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f10-ridge-rolling-meadow.lod0_hq.glb",
-        "bytes": 98352,
+        "bytes": 101152,
         "triangles": 21684
       }
     },
     "f11-hillside-wooded": {
       "path": "assets/scenery/tier-f/f11-hillside-wooded.glb",
-      "bytes": 46120,
+      "bytes": 51952,
       "triangles": 6126,
       "compressed": true,
       "footprint": {
@@ -3073,18 +3073,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f11-hillside-wooded.lod1.glb",
-        "bytes": 22928,
+        "bytes": 27188,
         "triangles": 1916
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f11-hillside-wooded.lod0_hq.glb",
-        "bytes": 134612,
+        "bytes": 144540,
         "triangles": 31998
       }
     },
     "f12-bluff-steep": {
       "path": "assets/scenery/tier-f/f12-bluff-steep.glb",
-      "bytes": 16524,
+      "bytes": 18076,
       "triangles": 592,
       "compressed": true,
       "footprint": {
@@ -3100,13 +3100,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f12-bluff-steep.lod0_hq.glb",
-        "bytes": 74560,
+        "bytes": 80004,
         "triangles": 16090
       }
     },
     "f13-cliff-face": {
       "path": "assets/scenery/tier-f/f13-cliff-face.glb",
-      "bytes": 20340,
+      "bytes": 29292,
       "triangles": 192,
       "compressed": true,
       "footprint": {
@@ -3122,13 +3122,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f13-cliff-face.lod0_hq.glb",
-        "bytes": 20340,
+        "bytes": 29292,
         "triangles": 192
       }
     },
     "f14-polder-flat": {
       "path": "assets/scenery/tier-f/f14-polder-flat.glb",
-      "bytes": 22164,
+      "bytes": 25396,
       "triangles": 228,
       "compressed": true,
       "footprint": {
@@ -3144,13 +3144,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f14-polder-flat.lod0_hq.glb",
-        "bytes": 22164,
+        "bytes": 25396,
         "triangles": 228
       }
     },
     "f15-sandbank-midchannel": {
       "path": "assets/scenery/tier-f/f15-sandbank-midchannel.glb",
-      "bytes": 9668,
+      "bytes": 10800,
       "triangles": 1222,
       "compressed": true,
       "footprint": {
@@ -3166,13 +3166,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f15-sandbank-midchannel.lod0_hq.glb",
-        "bytes": 110816,
+        "bytes": 115100,
         "triangles": 27516
       }
     },
     "f16-island-wooded": {
       "path": "assets/scenery/tier-f/f16-island-wooded.glb",
-      "bytes": 37792,
+      "bytes": 43320,
       "triangles": 4561,
       "compressed": true,
       "footprint": {
@@ -3188,18 +3188,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f16-island-wooded.lod1.glb",
-        "bytes": 20136,
+        "bytes": 24348,
         "triangles": 1429
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f16-island-wooded.lod0_hq.glb",
-        "bytes": 135124,
+        "bytes": 146704,
         "triangles": 31996
       }
     },
     "f17-mudflat-tidal": {
       "path": "assets/scenery/tier-f/f17-mudflat-tidal.glb",
-      "bytes": 15084,
+      "bytes": 18252,
       "triangles": 84,
       "compressed": true,
       "footprint": {
@@ -3215,13 +3215,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f17-mudflat-tidal.lod0_hq.glb",
-        "bytes": 15084,
+        "bytes": 18252,
         "triangles": 84
       }
     },
     "f18-grass-tuft-clump": {
       "path": "assets/scenery/tier-f/f18-grass-tuft-clump.glb",
-      "bytes": 49168,
+      "bytes": 58536,
       "triangles": 108,
       "compressed": true,
       "footprint": {
@@ -3237,13 +3237,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f18-grass-tuft-clump.lod0_hq.glb",
-        "bytes": 49168,
+        "bytes": 58536,
         "triangles": 108
       }
     },
     "f19-flower-meadow-patch": {
       "path": "assets/scenery/tier-f/f19-flower-meadow-patch.glb",
-      "bytes": 96372,
+      "bytes": 107180,
       "triangles": 7718,
       "compressed": true,
       "footprint": {
@@ -3259,18 +3259,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f19-flower-meadow-patch.lod1.glb",
-        "bytes": 64840,
+        "bytes": 73372,
         "triangles": 2512
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f19-flower-meadow-patch.lod0_hq.glb",
-        "bytes": 137680,
+        "bytes": 146668,
         "triangles": 31998
       }
     },
     "f20-reed-stand": {
       "path": "assets/scenery/tier-f/f20-reed-stand.glb",
-      "bytes": 78336,
+      "bytes": 101384,
       "triangles": 288,
       "compressed": true,
       "footprint": {
@@ -3286,13 +3286,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f20-reed-stand.lod0_hq.glb",
-        "bytes": 78620,
+        "bytes": 102096,
         "triangles": 384
       }
     },
     "f21-boulder-cluster": {
       "path": "assets/scenery/tier-f/f21-boulder-cluster.glb",
-      "bytes": 104492,
+      "bytes": 127404,
       "triangles": 6993,
       "compressed": true,
       "footprint": {
@@ -3308,18 +3308,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f21-boulder-cluster.lod1.glb",
-        "bytes": 85052,
+        "bytes": 106152,
         "triangles": 2210
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f21-boulder-cluster.lod0_hq.glb",
-        "bytes": 123676,
+        "bytes": 128996,
         "triangles": 32000
       }
     },
     "f22-shingle-scatter": {
       "path": "assets/scenery/tier-f/f22-shingle-scatter.glb",
-      "bytes": 165408,
+      "bytes": 187128,
       "triangles": 27967,
       "compressed": true,
       "footprint": {
@@ -3335,18 +3335,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f22-shingle-scatter.lod1.glb",
-        "bytes": 79104,
+        "bytes": 96156,
         "triangles": 8769
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f22-shingle-scatter.lod0_hq.glb",
-        "bytes": 138984,
+        "bytes": 147120,
         "triangles": 31996
       }
     },
     "f23-driftwood-log": {
       "path": "assets/scenery/tier-f/f23-driftwood-log.glb",
-      "bytes": 20480,
+      "bytes": 24012,
       "triangles": 1481,
       "compressed": true,
       "footprint": {
@@ -3362,13 +3362,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f23-driftwood-log.lod0_hq.glb",
-        "bytes": 81488,
+        "bytes": 88240,
         "triangles": 15500
       }
     },
     "f24-deadfall-branch-pile": {
       "path": "assets/scenery/tier-f/f24-deadfall-branch-pile.glb",
-      "bytes": 50024,
+      "bytes": 58260,
       "triangles": 2480,
       "compressed": true,
       "footprint": {
@@ -3384,18 +3384,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f24-deadfall-branch-pile.lod1.glb",
-        "bytes": 38680,
+        "bytes": 46692,
         "triangles": 772
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f24-deadfall-branch-pile.lod0_hq.glb",
-        "bytes": 100800,
+        "bytes": 111528,
         "triangles": 10040
       }
     },
     "f25-bramble-scrub": {
       "path": "assets/scenery/tier-f/f25-bramble-scrub.glb",
-      "bytes": 59612,
+      "bytes": 76368,
       "triangles": 730,
       "compressed": true,
       "footprint": {
@@ -3411,13 +3411,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f25-bramble-scrub.lod0_hq.glb",
-        "bytes": 98860,
+        "bytes": 116532,
         "triangles": 10314
       }
     },
     "f26-fern-clump": {
       "path": "assets/scenery/tier-f/f26-fern-clump.glb",
-      "bytes": 45224,
+      "bytes": 54624,
       "triangles": 96,
       "compressed": true,
       "footprint": {
@@ -3433,13 +3433,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f26-fern-clump.lod0_hq.glb",
-        "bytes": 45224,
+        "bytes": 54624,
         "triangles": 96
       }
     },
     "f27-lily-pad-raft": {
       "path": "assets/scenery/tier-f/f27-lily-pad-raft.glb",
-      "bytes": 130180,
+      "bytes": 154420,
       "triangles": 6457,
       "compressed": true,
       "footprint": {
@@ -3455,18 +3455,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f27-lily-pad-raft.lod1.glb",
-        "bytes": 100228,
+        "bytes": 120444,
         "triangles": 2005
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f27-lily-pad-raft.lod0_hq.glb",
-        "bytes": 132648,
+        "bytes": 138836,
         "triangles": 31998
       }
     },
     "f28-floating-weed-mat": {
       "path": "assets/scenery/tier-f/f28-floating-weed-mat.glb",
-      "bytes": 86364,
+      "bytes": 103224,
       "triangles": 2577,
       "compressed": true,
       "footprint": {
@@ -3482,18 +3482,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f28-floating-weed-mat.lod1.glb",
-        "bytes": 69716,
+        "bytes": 82856,
         "triangles": 787
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f28-floating-weed-mat.lod0_hq.glb",
-        "bytes": 124792,
+        "bytes": 143348,
         "triangles": 10088
       }
     },
     "f29-weed-streamer": {
       "path": "assets/scenery/tier-f/f29-weed-streamer.glb",
-      "bytes": 6732,
+      "bytes": 6924,
       "triangles": 12,
       "compressed": true,
       "footprint": {
@@ -3509,13 +3509,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f29-weed-streamer.lod0_hq.glb",
-        "bytes": 6732,
+        "bytes": 6924,
         "triangles": 12
       }
     },
     "f30-foam-line": {
       "path": "assets/scenery/tier-f/f30-foam-line.glb",
-      "bytes": 5076,
+      "bytes": 6152,
       "triangles": 40,
       "compressed": true,
       "footprint": {
@@ -3531,13 +3531,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f30-foam-line.lod0_hq.glb",
-        "bytes": 5724,
+        "bytes": 6808,
         "triangles": 160
       }
     },
     "f31-moored-dinghy": {
       "path": "assets/scenery/tier-f/f31-moored-dinghy.glb",
-      "bytes": 53012,
+      "bytes": 64456,
       "triangles": 3367,
       "compressed": true,
       "footprint": {
@@ -3553,18 +3553,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f31-moored-dinghy.lod1.glb",
-        "bytes": 42100,
-        "triangles": 1079
+        "bytes": 53124,
+        "triangles": 1078
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f31-moored-dinghy.lod0_hq.glb",
-        "bytes": 127588,
+        "bytes": 134784,
         "triangles": 31996
       }
     },
     "f32-moored-cruiser": {
       "path": "assets/scenery/tier-f/f32-moored-cruiser.glb",
-      "bytes": 67524,
+      "bytes": 78332,
       "triangles": 7560,
       "compressed": true,
       "footprint": {
@@ -3580,18 +3580,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f32-moored-cruiser.lod1.glb",
-        "bytes": 42588,
-        "triangles": 2414
+        "bytes": 52496,
+        "triangles": 2415
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f32-moored-cruiser.lod0_hq.glb",
-        "bytes": 127608,
+        "bytes": 137308,
         "triangles": 31998
       }
     },
     "f33-post-rail-fence": {
       "path": "assets/scenery/tier-f/f33-post-rail-fence.glb",
-      "bytes": 16540,
+      "bytes": 20064,
       "triangles": 84,
       "compressed": true,
       "footprint": {
@@ -3607,13 +3607,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f33-post-rail-fence.lod0_hq.glb",
-        "bytes": 16540,
+        "bytes": 20064,
         "triangles": 84
       }
     },
     "f34-wire-stock-fence": {
       "path": "assets/scenery/tier-f/f34-wire-stock-fence.glb",
-      "bytes": 18148,
+      "bytes": 22692,
       "triangles": 824,
       "compressed": true,
       "footprint": {
@@ -3629,13 +3629,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f34-wire-stock-fence.lod0_hq.glb",
-        "bytes": 20112,
+        "bytes": 24668,
         "triangles": 4052
       }
     },
     "f35-hedgerow-section": {
       "path": "assets/scenery/tier-f/f35-hedgerow-section.glb",
-      "bytes": 20756,
+      "bytes": 23168,
       "triangles": 420,
       "compressed": true,
       "footprint": {
@@ -3651,13 +3651,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f35-hedgerow-section.lod0_hq.glb",
-        "bytes": 26476,
+        "bytes": 27508,
         "triangles": 2040
       }
     },
     "f36-towpath-section": {
       "path": "assets/scenery/tier-f/f36-towpath-section.glb",
-      "bytes": 10332,
+      "bytes": 12380,
       "triangles": 36,
       "compressed": true,
       "footprint": {
@@ -3673,13 +3673,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f36-towpath-section.lod0_hq.glb",
-        "bytes": 10332,
+        "bytes": 12380,
         "triangles": 36
       }
     },
     "f37-park-bench": {
       "path": "assets/scenery/tier-f/f37-park-bench.glb",
-      "bytes": 42668,
+      "bytes": 55200,
       "triangles": 156,
       "compressed": true,
       "footprint": {
@@ -3695,13 +3695,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f37-park-bench.lod0_hq.glb",
-        "bytes": 42668,
+        "bytes": 55200,
         "triangles": 156
       }
     },
     "f38-lamp-post": {
       "path": "assets/scenery/tier-f/f38-lamp-post.glb",
-      "bytes": 22376,
+      "bytes": 25728,
       "triangles": 1955,
       "compressed": true,
       "footprint": {
@@ -3717,18 +3717,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f38-lamp-post.lod1.glb",
-        "bytes": 15988,
-        "triangles": 622
+        "bytes": 19452,
+        "triangles": 621
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f38-lamp-post.lod0_hq.glb",
-        "bytes": 129864,
+        "bytes": 133644,
         "triangles": 31504
       }
     },
     "f39-litter-bin": {
       "path": "assets/scenery/tier-f/f39-litter-bin.glb",
-      "bytes": 13012,
+      "bytes": 15688,
       "triangles": 1148,
       "compressed": true,
       "footprint": {
@@ -3744,13 +3744,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f39-litter-bin.lod0_hq.glb",
-        "bytes": 62012,
+        "bytes": 67536,
         "triangles": 13032
       }
     },
     "f40-pylon-lattice": {
       "path": "assets/scenery/tier-f/f40-pylon-lattice.glb",
-      "bytes": 102440,
+      "bytes": 134492,
       "triangles": 6328,
       "compressed": true,
       "footprint": {
@@ -3766,18 +3766,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f40-pylon-lattice.lod1.glb",
-        "bytes": 95396,
+        "bytes": 124780,
         "triangles": 1998
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f40-pylon-lattice.lod0_hq.glb",
-        "bytes": 144816,
+        "bytes": 158748,
         "triangles": 31998
       }
     },
     "f41-telegraph-pole": {
       "path": "assets/scenery/tier-f/f41-telegraph-pole.glb",
-      "bytes": 19764,
+      "bytes": 26928,
       "triangles": 1697,
       "compressed": true,
       "footprint": {
@@ -3793,18 +3793,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f41-telegraph-pole.lod1.glb",
-        "bytes": 18180,
+        "bytes": 24976,
         "triangles": 535
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f41-telegraph-pole.lod0_hq.glb",
-        "bytes": 21992,
+        "bytes": 31504,
         "triangles": 7040
       }
     },
     "f42-culvert-outfall": {
       "path": "assets/scenery/tier-f/f42-culvert-outfall.glb",
-      "bytes": 20988,
+      "bytes": 26836,
       "triangles": 300,
       "compressed": true,
       "footprint": {
@@ -3820,13 +3820,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f42-culvert-outfall.lod0_hq.glb",
-        "bytes": 25640,
+        "bytes": 32016,
         "triangles": 1056
       }
     },
     "f43-mooring-bollard": {
       "path": "assets/scenery/tier-f/f43-mooring-bollard.glb",
-      "bytes": 9900,
+      "bytes": 11280,
       "triangles": 900,
       "compressed": true,
       "footprint": {
@@ -3842,13 +3842,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f43-mooring-bollard.lod0_hq.glb",
-        "bytes": 55560,
+        "bytes": 59448,
         "triangles": 12020
       }
     },
     "f44-navigation-marker": {
       "path": "assets/scenery/tier-f/f44-navigation-marker.glb",
-      "bytes": 13060,
+      "bytes": 16512,
       "triangles": 36,
       "compressed": true,
       "footprint": {
@@ -3864,13 +3864,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f44-navigation-marker.lod0_hq.glb",
-        "bytes": 13060,
+        "bytes": 16512,
         "triangles": 36
       }
     },
     "f45-treeline-strip": {
       "path": "assets/scenery/tier-f/f45-treeline-strip.glb",
-      "bytes": 179796,
+      "bytes": 198204,
       "triangles": 35102,
       "compressed": true,
       "footprint": {
@@ -3886,18 +3886,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f45-treeline-strip.lod1.glb",
-        "bytes": 72244,
-        "triangles": 11042
+        "bytes": 83264,
+        "triangles": 11041
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f45-treeline-strip.lod0_hq.glb",
-        "bytes": 171260,
+        "bytes": 184492,
         "triangles": 38612
       }
     },
     "f46-hill-ridge-far": {
       "path": "assets/scenery/tier-f/f46-hill-ridge-far.glb",
-      "bytes": 13068,
+      "bytes": 13948,
       "triangles": 1926,
       "compressed": true,
       "footprint": {
@@ -3913,18 +3913,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-f/f46-hill-ridge-far.lod1.glb",
-        "bytes": 6392,
+        "bytes": 7172,
         "triangles": 604
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f46-hill-ridge-far.lod0_hq.glb",
-        "bytes": 123484,
+        "bytes": 125952,
         "triangles": 32000
       }
     },
     "f47-skyline-strip": {
       "path": "assets/scenery/tier-f/f47-skyline-strip.glb",
-      "bytes": 54060,
+      "bytes": 63216,
       "triangles": 192,
       "compressed": true,
       "footprint": {
@@ -3940,13 +3940,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f47-skyline-strip.lod0_hq.glb",
-        "bytes": 54060,
+        "bytes": 63216,
         "triangles": 192
       }
     },
     "g01-skyscraper-tower": {
       "path": "assets/scenery/tier-g/g01-skyscraper-tower.glb",
-      "bytes": 31856,
+      "bytes": 35884,
       "triangles": 324,
       "compressed": true,
       "footprint": {
@@ -3962,13 +3962,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g01-skyscraper-tower.lod0_hq.glb",
-        "bytes": 43972,
+        "bytes": 51624,
         "triangles": 3684
       }
     },
     "g02-bridge-double-decker": {
       "path": "assets/scenery/tier-g/g02-bridge-double-decker.glb",
-      "bytes": 34204,
+      "bytes": 45496,
       "triangles": 2979,
       "compressed": true,
       "footprint": {
@@ -4011,18 +4011,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g02-bridge-double-decker.lod1.glb",
-        "bytes": 28444,
-        "triangles": 939
+        "bytes": 40232,
+        "triangles": 943
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g02-bridge-double-decker.lod0_hq.glb",
-        "bytes": 38092,
+        "bytes": 47520,
         "triangles": 15084
       }
     },
     "g03-bridge-pipeline": {
       "path": "assets/scenery/tier-g/g03-bridge-pipeline.glb",
-      "bytes": 50996,
+      "bytes": 68432,
       "triangles": 4871,
       "compressed": true,
       "footprint": {
@@ -4085,18 +4085,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g03-bridge-pipeline.lod1.glb",
-        "bytes": 47048,
+        "bytes": 60616,
         "triangles": 1630
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g03-bridge-pipeline.lod0_hq.glb",
-        "bytes": 44860,
+        "bytes": 53520,
         "triangles": 22268
       }
     },
     "g04-bridge-tram": {
       "path": "assets/scenery/tier-g/g04-bridge-tram.glb",
-      "bytes": 26952,
+      "bytes": 31172,
       "triangles": 1254,
       "compressed": true,
       "footprint": {
@@ -4149,13 +4149,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g04-bridge-tram.lod0_hq.glb",
-        "bytes": 27016,
+        "bytes": 31240,
         "triangles": 6096
       }
     },
     "g05-footbridge-timber": {
       "path": "assets/scenery/tier-g/g05-footbridge-timber.glb",
-      "bytes": 30900,
+      "bytes": 38368,
       "triangles": 360,
       "compressed": true,
       "footprint": {
@@ -4188,13 +4188,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g05-footbridge-timber.lod0_hq.glb",
-        "bytes": 30900,
+        "bytes": 38368,
         "triangles": 360
       }
     },
     "g06-dam-gravity-concrete": {
       "path": "assets/scenery/tier-g/g06-dam-gravity-concrete.glb",
-      "bytes": 25876,
+      "bytes": 30552,
       "triangles": 160,
       "compressed": true,
       "footprint": {
@@ -4210,13 +4210,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g06-dam-gravity-concrete.lod0_hq.glb",
-        "bytes": 25876,
+        "bytes": 30552,
         "triangles": 160
       }
     },
     "g07-lighthouse-harbour": {
       "path": "assets/scenery/tier-g/g07-lighthouse-harbour.glb",
-      "bytes": 24484,
+      "bytes": 29080,
       "triangles": 1362,
       "compressed": true,
       "footprint": {
@@ -4232,13 +4232,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g07-lighthouse-harbour.lod0_hq.glb",
-        "bytes": 71516,
+        "bytes": 77932,
         "triangles": 12092
       }
     },
     "g08-windmotor-steel": {
       "path": "assets/scenery/tier-g/g08-windmotor-steel.glb",
-      "bytes": 148196,
+      "bytes": 177400,
       "triangles": 4620,
       "compressed": true,
       "footprint": {
@@ -4254,18 +4254,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g08-windmotor-steel.lod1.glb",
-        "bytes": 139976,
+        "bytes": 17076,
         "triangles": 1617
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g08-windmotor-steel.lod0_hq.glb",
-        "bytes": 201564,
+        "bytes": 236556,
         "triangles": 21312
       }
     },
     "g09-power-station-stack": {
       "path": "assets/scenery/tier-g/g09-power-station-stack.glb",
-      "bytes": 23344,
+      "bytes": 27300,
       "triangles": 501,
       "compressed": true,
       "footprint": {
@@ -4281,13 +4281,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g09-power-station-stack.lod0_hq.glb",
-        "bytes": 214028,
+        "bytes": 249860,
         "triangles": 22476
       }
     },
     "g10-observation-tower": {
       "path": "assets/scenery/tier-g/g10-observation-tower.glb",
-      "bytes": 22232,
+      "bytes": 26776,
       "triangles": 1637,
       "compressed": true,
       "footprint": {
@@ -4303,18 +4303,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g10-observation-tower.lod1.glb",
-        "bytes": 17328,
+        "bytes": 21564,
         "triangles": 513
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g10-observation-tower.lod0_hq.glb",
-        "bytes": 72516,
+        "bytes": 79748,
         "triangles": 14344
       }
     },
     "g11-water-tower-masonry": {
       "path": "assets/scenery/tier-g/g11-water-tower-masonry.glb",
-      "bytes": 46916,
+      "bytes": 61060,
       "triangles": 1524,
       "compressed": true,
       "footprint": {
@@ -4330,13 +4330,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g11-water-tower-masonry.lod0_hq.glb",
-        "bytes": 100108,
+        "bytes": 114944,
         "triangles": 13940
       }
     },
     "g12-islet-sandy-scrub": {
       "path": "assets/scenery/tier-g/g12-islet-sandy-scrub.glb",
-      "bytes": 46644,
+      "bytes": 52384,
       "triangles": 6702,
       "compressed": true,
       "footprint": {
@@ -4352,18 +4352,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-g/g12-islet-sandy-scrub.lod1.glb",
-        "bytes": 22596,
+        "bytes": 26728,
         "triangles": 2102
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-g/g12-islet-sandy-scrub.lod0_hq.glb",
-        "bytes": 145684,
+        "bytes": 157440,
         "triangles": 31998
       }
     },
     "l-barnes-railway-bridge": {
       "path": "assets/scenery/tier-l/l-barnes-railway-bridge.glb",
-      "bytes": 39788,
+      "bytes": 48580,
       "triangles": 3287,
       "compressed": true,
       "footprint": {
@@ -4391,18 +4391,18 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-l/l-barnes-railway-bridge.lod1.glb",
-        "bytes": 37024,
-        "triangles": 1108
+        "bytes": 44868,
+        "triangles": 1082
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-l/l-barnes-railway-bridge.lod0_hq.glb",
-        "bytes": 35240,
+        "bytes": 42584,
         "triangles": 16204
       }
     },
     "l-fremont-bridge": {
       "path": "assets/scenery/tier-l/l-fremont-bridge.glb",
-      "bytes": 27348,
+      "bytes": 38168,
       "triangles": 108,
       "compressed": true,
       "footprint": {
@@ -4430,13 +4430,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-l/l-fremont-bridge.lod0_hq.glb",
-        "bytes": 27348,
+        "bytes": 38168,
         "triangles": 108
       }
     },
     "l-ponte-isabella": {
       "path": "assets/scenery/tier-l/l-ponte-isabella.glb",
-      "bytes": 38952,
+      "bytes": 49576,
       "triangles": 1068,
       "compressed": true,
       "footprint": {
@@ -4474,13 +4474,13 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-l/l-ponte-isabella.lod0_hq.glb",
-        "bytes": 43856,
+        "bytes": 55908,
         "triangles": 4008
       }
     },
     "m-01": {
       "path": "assets/scenery/tier-m/m-01.glb",
-      "bytes": 15140,
+      "bytes": 17880,
       "triangles": 1068,
       "compressed": true,
       "footprint": {
@@ -4497,7 +4497,7 @@
     },
     "m-02": {
       "path": "assets/scenery/tier-m/m-02.glb",
-      "bytes": 16984,
+      "bytes": 19888,
       "triangles": 1408,
       "compressed": true,
       "footprint": {
@@ -4514,7 +4514,7 @@
     },
     "m-03": {
       "path": "assets/scenery/tier-m/m-03.glb",
-      "bytes": 16372,
+      "bytes": 18824,
       "triangles": 1432,
       "compressed": true,
       "footprint": {
@@ -4531,7 +4531,7 @@
     },
     "m-04": {
       "path": "assets/scenery/tier-m/m-04.glb",
-      "bytes": 14672,
+      "bytes": 16896,
       "triangles": 1172,
       "compressed": true,
       "footprint": {
@@ -4548,7 +4548,7 @@
     },
     "m-05": {
       "path": "assets/scenery/tier-m/m-05.glb",
-      "bytes": 12972,
+      "bytes": 14356,
       "triangles": 1084,
       "compressed": true,
       "footprint": {
@@ -4565,7 +4565,7 @@
     },
     "m-06": {
       "path": "assets/scenery/tier-m/m-06.glb",
-      "bytes": 15952,
+      "bytes": 18488,
       "triangles": 1196,
       "compressed": true,
       "footprint": {
@@ -4582,7 +4582,7 @@
     },
     "m-07": {
       "path": "assets/scenery/tier-m/m-07.glb",
-      "bytes": 9092,
+      "bytes": 10568,
       "triangles": 572,
       "compressed": true,
       "footprint": {
@@ -4599,7 +4599,7 @@
     },
     "m-08": {
       "path": "assets/scenery/tier-m/m-08.glb",
-      "bytes": 13548,
+      "bytes": 15888,
       "triangles": 996,
       "compressed": true,
       "footprint": {
@@ -4616,7 +4616,7 @@
     },
     "m-09": {
       "path": "assets/scenery/tier-m/m-09.glb",
-      "bytes": 15924,
+      "bytes": 18596,
       "triangles": 1232,
       "compressed": true,
       "footprint": {
@@ -4633,7 +4633,7 @@
     },
     "r-1-quinsig-riprap-shore": {
       "path": "assets/scenery/tier-r/1/r-1-quinsig-riprap-shore.glb",
-      "bytes": 9708,
+      "bytes": 10960,
       "triangles": 516,
       "compressed": true,
       "footprint": {
@@ -4650,7 +4650,7 @@
     },
     "r-1-route-9-arch-bridge": {
       "path": "assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-      "bytes": 9512,
+      "bytes": 10612,
       "triangles": 412,
       "compressed": true,
       "footprint": {
@@ -4673,7 +4673,7 @@
     },
     "r-1-south-cove-gazebo": {
       "path": "assets/scenery/tier-r/1/r-1-south-cove-gazebo.glb",
-      "bytes": 10076,
+      "bytes": 11428,
       "triangles": 440,
       "compressed": true,
       "footprint": {
@@ -4690,7 +4690,7 @@
     },
     "r-102-fish-creek-cattail-margin": {
       "path": "assets/scenery/tier-r/102/r-102-fish-creek-cattail-margin.glb",
-      "bytes": 43028,
+      "bytes": 45064,
       "triangles": 2892,
       "compressed": true,
       "footprint": {
@@ -4707,7 +4707,7 @@
     },
     "r-102-fish-creek-rowing-boathouse": {
       "path": "assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.glb",
-      "bytes": 21048,
+      "bytes": 23368,
       "triangles": 992,
       "compressed": true,
       "footprint": {
@@ -4724,7 +4724,7 @@
     },
     "r-102-saratoga-mixed-treeline": {
       "path": "assets/scenery/tier-r/102/r-102-saratoga-mixed-treeline.glb",
-      "bytes": 41164,
+      "bytes": 42000,
       "triangles": 2068,
       "compressed": true,
       "footprint": {
@@ -4741,7 +4741,7 @@
     },
     "r-104-seekonk-boat-club-boathouse": {
       "path": "assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.glb",
-      "bytes": 20024,
+      "bytes": 22920,
       "triangles": 808,
       "compressed": true,
       "footprint": {
@@ -4758,7 +4758,7 @@
     },
     "r-104-seekonk-granite-seawall": {
       "path": "assets/scenery/tier-r/104/r-104-seekonk-granite-seawall.glb",
-      "bytes": 13540,
+      "bytes": 14588,
       "triangles": 742,
       "compressed": true,
       "footprint": {
@@ -4775,7 +4775,7 @@
     },
     "r-104-seekonk-park-woods": {
       "path": "assets/scenery/tier-r/104/r-104-seekonk-park-woods.glb",
-      "bytes": 38620,
+      "bytes": 39144,
       "triangles": 1752,
       "compressed": true,
       "footprint": {
@@ -4792,7 +4792,7 @@
     },
     "r-106-crook-point-bascule-bridge": {
       "path": "assets/scenery/tier-r/106/r-106-crook-point-bascule-bridge.glb",
-      "bytes": 41580,
+      "bytes": 44344,
       "triangles": 2480,
       "compressed": true,
       "footprint": {
@@ -4821,7 +4821,7 @@
     },
     "r-106-narragansett-boat-club": {
       "path": "assets/scenery/tier-r/106/r-106-narragansett-boat-club.glb",
-      "bytes": 8552,
+      "bytes": 10544,
       "triangles": 140,
       "compressed": true,
       "footprint": {
@@ -4838,7 +4838,7 @@
     },
     "r-106-seekonk-granite-riprap": {
       "path": "assets/scenery/tier-r/106/r-106-seekonk-granite-riprap.glb",
-      "bytes": 22196,
+      "bytes": 23964,
       "triangles": 1216,
       "compressed": true,
       "footprint": {
@@ -4855,7 +4855,7 @@
     },
     "r-107-fairmount-park-woods": {
       "path": "assets/scenery/tier-r/107/r-107-fairmount-park-woods.glb",
-      "bytes": 56340,
+      "bytes": 57620,
       "triangles": 2730,
       "compressed": true,
       "footprint": {
@@ -4872,7 +4872,7 @@
     },
     "r-107-kelly-drive-stone-wall": {
       "path": "assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.glb",
-      "bytes": 6532,
+      "bytes": 7660,
       "triangles": 190,
       "compressed": true,
       "footprint": {
@@ -4889,7 +4889,7 @@
     },
     "r-107-strawberry-mansion-bridge": {
       "path": "assets/scenery/tier-r/107/r-107-strawberry-mansion-bridge.glb",
-      "bytes": 22644,
+      "bytes": 24428,
       "triangles": 1206,
       "compressed": true,
       "footprint": {
@@ -4912,7 +4912,7 @@
     },
     "r-109-narragansett-boat-club": {
       "path": "assets/scenery/tier-r/109/r-109-narragansett-boat-club.glb",
-      "bytes": 15976,
+      "bytes": 18624,
       "triangles": 664,
       "compressed": true,
       "footprint": {
@@ -4929,7 +4929,7 @@
     },
     "r-109-seekonk-riprap-bank": {
       "path": "assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.glb",
-      "bytes": 6420,
+      "bytes": 7380,
       "triangles": 194,
       "compressed": true,
       "footprint": {
@@ -4946,7 +4946,7 @@
     },
     "r-109-swan-point-wooded-bluff": {
       "path": "assets/scenery/tier-r/109/r-109-swan-point-wooded-bluff.glb",
-      "bytes": 54928,
+      "bytes": 55580,
       "triangles": 2790,
       "compressed": true,
       "footprint": {
@@ -4963,7 +4963,7 @@
     },
     "r-11-brno-dam-wall": {
       "path": "assets/scenery/tier-r/11/r-11-brno-dam-wall.glb",
-      "bytes": 10672,
+      "bytes": 12664,
       "triangles": 300,
       "compressed": true,
       "footprint": {
@@ -4980,7 +4980,7 @@
     },
     "r-11-bystrc-forested-ridge": {
       "path": "assets/scenery/tier-r/11/r-11-bystrc-forested-ridge.glb",
-      "bytes": 56648,
+      "bytes": 59736,
       "triangles": 2640,
       "compressed": true,
       "footprint": {
@@ -4997,7 +4997,7 @@
     },
     "r-11-prygl-rocky-wooded-shore": {
       "path": "assets/scenery/tier-r/11/r-11-prygl-rocky-wooded-shore.glb",
-      "bytes": 15020,
+      "bytes": 16480,
       "triangles": 568,
       "compressed": true,
       "footprint": {
@@ -5014,7 +5014,7 @@
     },
     "r-114-cuyahoga-vertical-lift-bridge": {
       "path": "assets/scenery/tier-r/114/r-114-cuyahoga-vertical-lift-bridge.glb",
-      "bytes": 29360,
+      "bytes": 30428,
       "triangles": 2126,
       "compressed": true,
       "footprint": {
@@ -5037,7 +5037,7 @@
     },
     "r-114-flats-cement-silos": {
       "path": "assets/scenery/tier-r/114/r-114-flats-cement-silos.glb",
-      "bytes": 13412,
+      "bytes": 14760,
       "triangles": 724,
       "compressed": true,
       "footprint": {
@@ -5054,7 +5054,7 @@
     },
     "r-114-flats-steel-bulkhead": {
       "path": "assets/scenery/tier-r/114/r-114-flats-steel-bulkhead.glb",
-      "bytes": 26876,
+      "bytes": 29620,
       "triangles": 1440,
       "compressed": true,
       "footprint": {
@@ -5071,7 +5071,7 @@
     },
     "r-115-donahue-rowing-center": {
       "path": "assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
-      "bytes": 13040,
+      "bytes": 15484,
       "triangles": 388,
       "compressed": true,
       "footprint": {
@@ -5088,7 +5088,7 @@
     },
     "r-115-quinsigamond-granite-riprap": {
       "path": "assets/scenery/tier-r/115/r-115-quinsigamond-granite-riprap.glb",
-      "bytes": 32132,
+      "bytes": 34576,
       "triangles": 1880,
       "compressed": true,
       "footprint": {
@@ -5105,7 +5105,7 @@
     },
     "r-115-wooded-turning-island": {
       "path": "assets/scenery/tier-r/115/r-115-wooded-turning-island.glb",
-      "bytes": 63696,
+      "bytes": 66316,
       "triangles": 3186,
       "compressed": true,
       "footprint": {
@@ -5122,7 +5122,7 @@
     },
     "r-116-i290-lake-bridge": {
       "path": "assets/scenery/tier-r/116/r-116-i290-lake-bridge.glb",
-      "bytes": 9800,
+      "bytes": 10780,
       "triangles": 476,
       "compressed": true,
       "footprint": {
@@ -5145,7 +5145,7 @@
     },
     "r-116-quinsigamond-granite-riprap": {
       "path": "assets/scenery/tier-r/116/r-116-quinsigamond-granite-riprap.glb",
-      "bytes": 36696,
+      "bytes": 38116,
       "triangles": 1438,
       "compressed": true,
       "footprint": {
@@ -5162,7 +5162,7 @@
     },
     "r-116-regatta-point-finish-tower": {
       "path": "assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.glb",
-      "bytes": 12068,
+      "bytes": 14760,
       "triangles": 268,
       "compressed": true,
       "footprint": {
@@ -5179,7 +5179,7 @@
     },
     "r-117-donahue-rowing-center": {
       "path": "assets/scenery/tier-r/117/r-117-donahue-rowing-center.glb",
-      "bytes": 8684,
+      "bytes": 10664,
       "triangles": 140,
       "compressed": true,
       "footprint": {
@@ -5196,7 +5196,7 @@
     },
     "r-117-drc-floating-docks": {
       "path": "assets/scenery/tier-r/117/r-117-drc-floating-docks.glb",
-      "bytes": 11572,
+      "bytes": 12268,
       "triangles": 664,
       "compressed": true,
       "footprint": {
@@ -5213,7 +5213,7 @@
     },
     "r-117-start-gazebo": {
       "path": "assets/scenery/tier-r/117/r-117-start-gazebo.glb",
-      "bytes": 15116,
+      "bytes": 16520,
       "triangles": 672,
       "compressed": true,
       "footprint": {
@@ -5230,7 +5230,7 @@
     },
     "r-12-bystrc-ferry-pier-with-steamer": {
       "path": "assets/scenery/tier-r/12/r-12-bystrc-ferry-pier-with-steamer.glb",
-      "bytes": 14972,
+      "bytes": 17280,
       "triangles": 550,
       "compressed": true,
       "footprint": {
@@ -5247,7 +5247,7 @@
     },
     "r-12-bystrc-wooded-ridge": {
       "path": "assets/scenery/tier-r/12/r-12-bystrc-wooded-ridge.glb",
-      "bytes": 78916,
+      "bytes": 81248,
       "triangles": 4138,
       "compressed": true,
       "footprint": {
@@ -5264,7 +5264,7 @@
     },
     "r-12-prygl-granite-rocky-shore": {
       "path": "assets/scenery/tier-r/12/r-12-prygl-granite-rocky-shore.glb",
-      "bytes": 10440,
+      "bytes": 11880,
       "triangles": 300,
       "compressed": true,
       "footprint": {
@@ -5281,7 +5281,7 @@
     },
     "r-123-alster-brick-quay-lawn": {
       "path": "assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.glb",
-      "bytes": 3624,
+      "bytes": 4768,
       "triangles": 36,
       "compressed": true,
       "footprint": {
@@ -5298,7 +5298,7 @@
     },
     "r-123-krugkoppel-bridge": {
       "path": "assets/scenery/tier-r/123/r-123-krugkoppel-bridge.glb",
-      "bytes": 9648,
+      "bytes": 11304,
       "triangles": 328,
       "compressed": true,
       "footprint": {
@@ -5321,7 +5321,7 @@
     },
     "r-123-white-alster-villa": {
       "path": "assets/scenery/tier-r/123/r-123-white-alster-villa.glb",
-      "bytes": 7356,
+      "bytes": 8924,
       "triangles": 140,
       "compressed": true,
       "footprint": {
@@ -5338,7 +5338,7 @@
     },
     "r-124-alster-brick-arch-bridge": {
       "path": "assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.glb",
-      "bytes": 15780,
+      "bytes": 17168,
       "triangles": 894,
       "compressed": true,
       "footprint": {
@@ -5361,7 +5361,7 @@
     },
     "r-124-alster-quay-wall-jetty": {
       "path": "assets/scenery/tier-r/124/r-124-alster-quay-wall-jetty.glb",
-      "bytes": 20724,
+      "bytes": 19848,
       "triangles": 996,
       "compressed": true,
       "footprint": {
@@ -5378,7 +5378,7 @@
     },
     "r-124-white-alster-villa": {
       "path": "assets/scenery/tier-r/124/r-124-white-alster-villa.glb",
-      "bytes": 7340,
+      "bytes": 8920,
       "triangles": 140,
       "compressed": true,
       "footprint": {
@@ -5395,7 +5395,7 @@
     },
     "r-125-charles-brick-arch-bridge": {
       "path": "assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.glb",
-      "bytes": 6748,
+      "bytes": 7576,
       "triangles": 280,
       "compressed": true,
       "footprint": {
@@ -5418,7 +5418,7 @@
     },
     "r-125-charles-granite-seawall": {
       "path": "assets/scenery/tier-r/125/r-125-charles-granite-seawall.glb",
-      "bytes": 4200,
+      "bytes": 5316,
       "triangles": 36,
       "compressed": true,
       "footprint": {
@@ -5435,7 +5435,7 @@
     },
     "r-125-harvard-house-bell-tower": {
       "path": "assets/scenery/tier-r/125/r-125-harvard-house-bell-tower.glb",
-      "bytes": 12300,
+      "bytes": 13956,
       "triangles": 494,
       "compressed": true,
       "footprint": {
@@ -5452,7 +5452,7 @@
     },
     "r-126-cape-cod-shingled-boathouse": {
       "path": "assets/scenery/tier-r/126/r-126-cape-cod-shingled-boathouse.glb",
-      "bytes": 18700,
+      "bytes": 22060,
       "triangles": 716,
       "compressed": true,
       "footprint": {
@@ -5469,7 +5469,7 @@
     },
     "r-126-kettle-pond-sand-beach-boulders": {
       "path": "assets/scenery/tier-r/126/r-126-kettle-pond-sand-beach-boulders.glb",
-      "bytes": 8144,
+      "bytes": 9472,
       "triangles": 240,
       "compressed": true,
       "footprint": {
@@ -5486,7 +5486,7 @@
     },
     "r-126-pitch-pine-treeline": {
       "path": "assets/scenery/tier-r/126/r-126-pitch-pine-treeline.glb",
-      "bytes": 36320,
+      "bytes": 37976,
       "triangles": 2002,
       "compressed": true,
       "footprint": {
@@ -5503,7 +5503,7 @@
     },
     "r-13-prygl-granite-outcrops": {
       "path": "assets/scenery/tier-r/13/r-13-prygl-granite-outcrops.glb",
-      "bytes": 7420,
+      "bytes": 8756,
       "triangles": 166,
       "compressed": true,
       "footprint": {
@@ -5520,7 +5520,7 @@
     },
     "r-13-prygl-passenger-pier": {
       "path": "assets/scenery/tier-r/13/r-13-prygl-passenger-pier.glb",
-      "bytes": 28424,
+      "bytes": 32548,
       "triangles": 1254,
       "compressed": true,
       "footprint": {
@@ -5537,7 +5537,7 @@
     },
     "r-13-prygl-wooded-ridge": {
       "path": "assets/scenery/tier-r/13/r-13-prygl-wooded-ridge.glb",
-      "bytes": 58792,
+      "bytes": 61636,
       "triangles": 2914,
       "compressed": true,
       "footprint": {
@@ -5554,7 +5554,7 @@
     },
     "r-14-vltava-granite-quay": {
       "path": "assets/scenery/tier-r/14/r-14-vltava-granite-quay.glb",
-      "bytes": 13692,
+      "bytes": 14820,
       "triangles": 740,
       "compressed": true,
       "footprint": {
@@ -5571,7 +5571,7 @@
     },
     "r-14-vysehrad-basilica-on-rock": {
       "path": "assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
-      "bytes": 5848,
+      "bytes": 6996,
       "triangles": 112,
       "compressed": true,
       "footprint": {
@@ -5588,7 +5588,7 @@
     },
     "r-14-vysehrad-railway-bridge": {
       "path": "assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.glb",
-      "bytes": 19020,
+      "bytes": 21000,
       "triangles": 1032,
       "compressed": true,
       "footprint": {
@@ -5611,7 +5611,7 @@
     },
     "r-140-aarkanaal-lift-bridge": {
       "path": "assets/scenery/tier-r/140/r-140-aarkanaal-lift-bridge.glb",
-      "bytes": 11012,
+      "bytes": 12572,
       "triangles": 556,
       "compressed": true,
       "footprint": {
@@ -5634,7 +5634,7 @@
     },
     "r-140-aarlanderveen-polder-mill": {
       "path": "assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.glb",
-      "bytes": 8068,
+      "bytes": 9900,
       "triangles": 124,
       "compressed": true,
       "footprint": {
@@ -5651,7 +5651,7 @@
     },
     "r-140-timber-beschoeiing-bank": {
       "path": "assets/scenery/tier-r/140/r-140-timber-beschoeiing-bank.glb",
-      "bytes": 24188,
+      "bytes": 22208,
       "triangles": 1284,
       "compressed": true,
       "footprint": {
@@ -5668,7 +5668,7 @@
     },
     "r-141-marietta-stepped-levee": {
       "path": "assets/scenery/tier-r/141/r-141-marietta-stepped-levee.glb",
-      "bytes": 9756,
+      "bytes": 10988,
       "triangles": 424,
       "compressed": true,
       "footprint": {
@@ -5685,7 +5685,7 @@
     },
     "r-142-charles-granite-edge-grass-bank": {
       "path": "assets/scenery/tier-r/142/r-142-charles-granite-edge-grass-bank.glb",
-      "bytes": 6776,
+      "bytes": 7704,
       "triangles": 264,
       "compressed": true,
       "footprint": {
@@ -5702,7 +5702,7 @@
     },
     "r-142-dunster-house-tower": {
       "path": "assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
-      "bytes": 19232,
+      "bytes": 21268,
       "triangles": 874,
       "compressed": true,
       "footprint": {
@@ -5719,7 +5719,7 @@
     },
     "r-142-weeks-footbridge": {
       "path": "assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
-      "bytes": 11096,
+      "bytes": 12184,
       "triangles": 634,
       "compressed": true,
       "footprint": {
@@ -5742,7 +5742,7 @@
     },
     "r-143-champlain-canal-riprap-bank": {
       "path": "assets/scenery/tier-r/143/r-143-champlain-canal-riprap-bank.glb",
-      "bytes": 20012,
+      "bytes": 21756,
       "triangles": 898,
       "compressed": true,
       "footprint": {
@@ -5759,7 +5759,7 @@
     },
     "r-143-route-29-schuylerville-bridge": {
       "path": "assets/scenery/tier-r/143/r-143-route-29-schuylerville-bridge.glb",
-      "bytes": 31376,
+      "bytes": 33212,
       "triangles": 2520,
       "compressed": true,
       "footprint": {
@@ -5782,7 +5782,7 @@
     },
     "r-143-saratoga-monument": {
       "path": "assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
-      "bytes": 5184,
+      "bytes": 6028,
       "triangles": 144,
       "compressed": true,
       "footprint": {
@@ -5799,7 +5799,7 @@
     },
     "r-146-thyro-boathouse": {
       "path": "assets/scenery/tier-r/146/r-146-thyro-boathouse.glb",
-      "bytes": 9188,
+      "bytes": 11540,
       "triangles": 120,
       "compressed": true,
       "footprint": {
@@ -5816,7 +5816,7 @@
     },
     "r-146-twente-poplar-row": {
       "path": "assets/scenery/tier-r/146/r-146-twente-poplar-row.glb",
-      "bytes": 22596,
+      "bytes": 22820,
       "triangles": 1348,
       "compressed": true,
       "footprint": {
@@ -5833,7 +5833,7 @@
     },
     "r-146-twentekanaal-riprap-bank": {
       "path": "assets/scenery/tier-r/146/r-146-twentekanaal-riprap-bank.glb",
-      "bytes": 13932,
+      "bytes": 15444,
       "triangles": 606,
       "compressed": true,
       "footprint": {
@@ -5850,7 +5850,7 @@
     },
     "r-147-canal-basalt-riprap-bank": {
       "path": "assets/scenery/tier-r/147/r-147-canal-basalt-riprap-bank.glb",
-      "bytes": 9988,
+      "bytes": 11208,
       "triangles": 412,
       "compressed": true,
       "footprint": {
@@ -5867,7 +5867,7 @@
     },
     "r-147-twente-poplar-row": {
       "path": "assets/scenery/tier-r/147/r-147-twente-poplar-row.glb",
-      "bytes": 31480,
+      "bytes": 30880,
       "triangles": 1802,
       "compressed": true,
       "footprint": {
@@ -5884,7 +5884,7 @@
     },
     "r-147-twentekanaal-bowstring-bridge": {
       "path": "assets/scenery/tier-r/147/r-147-twentekanaal-bowstring-bridge.glb",
-      "bytes": 16732,
+      "bytes": 18180,
       "triangles": 956,
       "compressed": true,
       "footprint": {
@@ -5907,7 +5907,7 @@
     },
     "r-149-canal-riprap-revetment": {
       "path": "assets/scenery/tier-r/149/r-149-canal-riprap-revetment.glb",
-      "bytes": 4684,
+      "bytes": 5800,
       "triangles": 36,
       "compressed": true,
       "footprint": {
@@ -5924,7 +5924,7 @@
     },
     "r-149-thyro-boathouse": {
       "path": "assets/scenery/tier-r/149/r-149-thyro-boathouse.glb",
-      "bytes": 8212,
+      "bytes": 10176,
       "triangles": 144,
       "compressed": true,
       "footprint": {
@@ -5941,7 +5941,7 @@
     },
     "r-149-twente-poplar-row": {
       "path": "assets/scenery/tier-r/149/r-149-twente-poplar-row.glb",
-      "bytes": 32896,
+      "bytes": 32552,
       "triangles": 1832,
       "compressed": true,
       "footprint": {
@@ -5958,7 +5958,7 @@
     },
     "r-15-canal-towpath-stone-wall": {
       "path": "assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.glb",
-      "bytes": 7220,
+      "bytes": 8840,
       "triangles": 160,
       "compressed": true,
       "footprint": {
@@ -5975,7 +5975,7 @@
     },
     "r-15-lambertville-riverfront-rowhouses": {
       "path": "assets/scenery/tier-r/15/r-15-lambertville-riverfront-rowhouses.glb",
-      "bytes": 12716,
+      "bytes": 14720,
       "triangles": 516,
       "compressed": true,
       "footprint": {
@@ -5992,7 +5992,7 @@
     },
     "r-15-new-hope-lambertville-truss-bridge": {
       "path": "assets/scenery/tier-r/15/r-15-new-hope-lambertville-truss-bridge.glb",
-      "bytes": 19568,
+      "bytes": 18604,
       "triangles": 1026,
       "compressed": true,
       "footprint": {
@@ -6015,7 +6015,7 @@
     },
     "r-150-thyro-boathouse-vlot": {
       "path": "assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.glb",
-      "bytes": 12000,
+      "bytes": 14272,
       "triangles": 288,
       "compressed": true,
       "footprint": {
@@ -6032,7 +6032,7 @@
     },
     "r-150-twente-poplar-row": {
       "path": "assets/scenery/tier-r/150/r-150-twente-poplar-row.glb",
-      "bytes": 15044,
+      "bytes": 15116,
       "triangles": 918,
       "compressed": true,
       "footprint": {
@@ -6049,7 +6049,7 @@
     },
     "r-150-twentekanaal-riprap-bank": {
       "path": "assets/scenery/tier-r/150/r-150-twentekanaal-riprap-bank.glb",
-      "bytes": 10468,
+      "bytes": 11864,
       "triangles": 424,
       "compressed": true,
       "footprint": {
@@ -6066,7 +6066,7 @@
     },
     "r-153-charles-granite-seawall": {
       "path": "assets/scenery/tier-r/153/r-153-charles-granite-seawall.glb",
-      "bytes": 6288,
+      "bytes": 7232,
       "triangles": 256,
       "compressed": true,
       "footprint": {
@@ -6083,7 +6083,7 @@
     },
     "r-153-harvard-house-tower": {
       "path": "assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
-      "bytes": 11860,
+      "bytes": 13568,
       "triangles": 496,
       "compressed": true,
       "footprint": {
@@ -6100,7 +6100,7 @@
     },
     "r-153-newell-boathouse": {
       "path": "assets/scenery/tier-r/153/r-153-newell-boathouse.glb",
-      "bytes": 13736,
+      "bytes": 16084,
       "triangles": 484,
       "compressed": true,
       "footprint": {
@@ -6117,7 +6117,7 @@
     },
     "r-154-bay-riprap-marsh-levee": {
       "path": "assets/scenery/tier-r/154/r-154-bay-riprap-marsh-levee.glb",
-      "bytes": 15456,
+      "bytes": 16932,
       "triangles": 734,
       "compressed": true,
       "footprint": {
@@ -6134,7 +6134,7 @@
     },
     "r-154-cargill-salt-piles": {
       "path": "assets/scenery/tier-r/154/r-154-cargill-salt-piles.glb",
-      "bytes": 6148,
+      "bytes": 6732,
       "triangles": 170,
       "compressed": true,
       "footprint": {
@@ -6151,7 +6151,7 @@
     },
     "r-154-redwood-city-cement-silos": {
       "path": "assets/scenery/tier-r/154/r-154-redwood-city-cement-silos.glb",
-      "bytes": 38256,
+      "bytes": 36320,
       "triangles": 2028,
       "compressed": true,
       "footprint": {
@@ -6168,7 +6168,7 @@
     },
     "r-156-bay-levee-riprap": {
       "path": "assets/scenery/tier-r/156/r-156-bay-levee-riprap.glb",
-      "bytes": 19596,
+      "bytes": 21692,
       "triangles": 704,
       "compressed": true,
       "footprint": {
@@ -6185,7 +6185,7 @@
     },
     "r-156-redwood-city-salt-pile": {
       "path": "assets/scenery/tier-r/156/r-156-redwood-city-salt-pile.glb",
-      "bytes": 7280,
+      "bytes": 8536,
       "triangles": 166,
       "compressed": true,
       "footprint": {
@@ -6202,7 +6202,7 @@
     },
     "r-156-redwood-creek-marina-houseboats": {
       "path": "assets/scenery/tier-r/156/r-156-redwood-creek-marina-houseboats.glb",
-      "bytes": 19588,
+      "bytes": 22000,
       "triangles": 948,
       "compressed": true,
       "footprint": {
@@ -6219,7 +6219,7 @@
     },
     "r-163-kief-finish-tower": {
       "path": "assets/scenery/tier-r/163/r-163-kief-finish-tower.glb",
-      "bytes": 12628,
+      "bytes": 15288,
       "triangles": 704,
       "compressed": true,
       "footprint": {
@@ -6236,7 +6236,7 @@
     },
     "r-163-kief-gravel-reed-shore": {
       "path": "assets/scenery/tier-r/163/r-163-kief-gravel-reed-shore.glb",
-      "bytes": 71580,
+      "bytes": 80396,
       "triangles": 9008,
       "compressed": true,
       "footprint": {
@@ -6253,7 +6253,7 @@
     },
     "r-163-rhine-floodplain-poplars": {
       "path": "assets/scenery/tier-r/163/r-163-rhine-floodplain-poplars.glb",
-      "bytes": 21116,
+      "bytes": 22824,
       "triangles": 1552,
       "compressed": true,
       "footprint": {
@@ -6270,7 +6270,7 @@
     },
     "r-164-grosskraftwerk-mannheim": {
       "path": "assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.glb",
-      "bytes": 18944,
+      "bytes": 21924,
       "triangles": 866,
       "compressed": true,
       "footprint": {
@@ -6287,7 +6287,7 @@
     },
     "r-164-rhein-riprap-bank": {
       "path": "assets/scenery/tier-r/164/r-164-rhein-riprap-bank.glb",
-      "bytes": 10784,
+      "bytes": 12800,
       "triangles": 380,
       "compressed": true,
       "footprint": {
@@ -6304,7 +6304,7 @@
     },
     "r-164-rheinauen-poplar-stand": {
       "path": "assets/scenery/tier-r/164/r-164-rheinauen-poplar-stand.glb",
-      "bytes": 34560,
+      "bytes": 38044,
       "triangles": 2712,
       "compressed": true,
       "footprint": {
@@ -6321,7 +6321,7 @@
     },
     "r-166-charles-granite-seawall": {
       "path": "assets/scenery/tier-r/166/r-166-charles-granite-seawall.glb",
-      "bytes": 5284,
+      "bytes": 6336,
       "triangles": 264,
       "compressed": true,
       "footprint": {
@@ -6338,7 +6338,7 @@
     },
     "r-166-harvard-house-tower": {
       "path": "assets/scenery/tier-r/166/r-166-harvard-house-tower.glb",
-      "bytes": 11672,
+      "bytes": 13836,
       "triangles": 580,
       "compressed": true,
       "footprint": {
@@ -6355,7 +6355,7 @@
     },
     "r-166-weeks-footbridge": {
       "path": "assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
-      "bytes": 7524,
+      "bytes": 8660,
       "triangles": 504,
       "compressed": true,
       "footprint": {
@@ -6378,7 +6378,7 @@
     },
     "r-168-fish-creek-hardwood-treeline": {
       "path": "assets/scenery/tier-r/168/r-168-fish-creek-hardwood-treeline.glb",
-      "bytes": 94032,
+      "bytes": 105584,
       "triangles": 5168,
       "compressed": true,
       "footprint": {
@@ -6395,7 +6395,7 @@
     },
     "r-168-fish-creek-reed-bank": {
       "path": "assets/scenery/tier-r/168/r-168-fish-creek-reed-bank.glb",
-      "bytes": 8864,
+      "bytes": 10928,
       "triangles": 360,
       "compressed": true,
       "footprint": {
@@ -6412,7 +6412,7 @@
     },
     "r-168-sra-fish-creek-boathouse": {
       "path": "assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
-      "bytes": 18340,
+      "bytes": 22008,
       "triangles": 1224,
       "compressed": true,
       "footprint": {
@@ -6429,7 +6429,7 @@
     },
     "r-17-piestany-colonnade-bridge": {
       "path": "assets/scenery/tier-r/17/r-17-piestany-colonnade-bridge.glb",
-      "bytes": 14252,
+      "bytes": 17188,
       "triangles": 1128,
       "compressed": true,
       "footprint": {
@@ -6452,7 +6452,7 @@
     },
     "r-17-thermia-palace-spa-hotel": {
       "path": "assets/scenery/tier-r/17/r-17-thermia-palace-spa-hotel.glb",
-      "bytes": 16940,
+      "bytes": 19872,
       "triangles": 783,
       "compressed": true,
       "footprint": {
@@ -6469,7 +6469,7 @@
     },
     "r-17-vah-stone-revetment": {
       "path": "assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
-      "bytes": 4244,
+      "bytes": 5240,
       "triangles": 36,
       "compressed": true,
       "footprint": {
@@ -6486,7 +6486,7 @@
     },
     "r-170-basalt-riprap-canal-bank": {
       "path": "assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
-      "bytes": 5280,
+      "bytes": 6248,
       "triangles": 216,
       "compressed": true,
       "footprint": {
@@ -6503,7 +6503,7 @@
     },
     "r-170-twente-poplar-row": {
       "path": "assets/scenery/tier-r/170/r-170-twente-poplar-row.glb",
-      "bytes": 36864,
+      "bytes": 38684,
       "triangles": 2485,
       "compressed": true,
       "footprint": {
@@ -6520,7 +6520,7 @@
     },
     "r-170-twentekanaal-girder-bridge": {
       "path": "assets/scenery/tier-r/170/r-170-twentekanaal-girder-bridge.glb",
-      "bytes": 17916,
+      "bytes": 21136,
       "triangles": 1900,
       "compressed": true,
       "footprint": {
@@ -6543,7 +6543,7 @@
     },
     "r-171-cam-piled-grass-bank": {
       "path": "assets/scenery/tier-r/171/r-171-cam-piled-grass-bank.glb",
-      "bytes": 16400,
+      "bytes": 19156,
       "triangles": 1436,
       "compressed": true,
       "footprint": {
@@ -6560,7 +6560,7 @@
     },
     "r-171-cam-railway-girder-bridge": {
       "path": "assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
-      "bytes": 8688,
+      "bytes": 10436,
       "triangles": 544,
       "compressed": true,
       "footprint": {
@@ -6583,7 +6583,7 @@
     },
     "r-171-ditton-meadow-willows": {
       "path": "assets/scenery/tier-r/171/r-171-ditton-meadow-willows.glb",
-      "bytes": 21952,
+      "bytes": 23736,
       "triangles": 1244,
       "compressed": true,
       "footprint": {
@@ -6600,7 +6600,7 @@
     },
     "r-172-cam-railway-girder-bridge": {
       "path": "assets/scenery/tier-r/172/r-172-cam-railway-girder-bridge.glb",
-      "bytes": 10000,
+      "bytes": 11640,
       "triangles": 860,
       "compressed": true,
       "footprint": {
@@ -6623,7 +6623,7 @@
     },
     "r-172-cam-reed-fringe-bank": {
       "path": "assets/scenery/tier-r/172/r-172-cam-reed-fringe-bank.glb",
-      "bytes": 13216,
+      "bytes": 16072,
       "triangles": 988,
       "compressed": true,
       "footprint": {
@@ -6640,7 +6640,7 @@
     },
     "r-172-ditton-pollard-willows": {
       "path": "assets/scenery/tier-r/172/r-172-ditton-pollard-willows.glb",
-      "bytes": 62132,
+      "bytes": 69660,
       "triangles": 3282,
       "compressed": true,
       "footprint": {
@@ -6657,7 +6657,7 @@
     },
     "r-173-cam-meadow-willows": {
       "path": "assets/scenery/tier-r/173/r-173-cam-meadow-willows.glb",
-      "bytes": 23576,
+      "bytes": 25684,
       "triangles": 1196,
       "compressed": true,
       "footprint": {
@@ -6674,7 +6674,7 @@
     },
     "r-173-cam-railway-girder-bridge": {
       "path": "assets/scenery/tier-r/173/r-173-cam-railway-girder-bridge.glb",
-      "bytes": 11564,
+      "bytes": 13752,
       "triangles": 856,
       "compressed": true,
       "footprint": {
@@ -6697,7 +6697,7 @@
     },
     "r-173-cam-timber-piled-towpath": {
       "path": "assets/scenery/tier-r/173/r-173-cam-timber-piled-towpath.glb",
-      "bytes": 21068,
+      "bytes": 24388,
       "triangles": 2124,
       "compressed": true,
       "footprint": {
@@ -6714,7 +6714,7 @@
     },
     "r-174-cam-timber-campshedding": {
       "path": "assets/scenery/tier-r/174/r-174-cam-timber-campshedding.glb",
-      "bytes": 16812,
+      "bytes": 19340,
       "triangles": 1448,
       "compressed": true,
       "footprint": {
@@ -6731,7 +6731,7 @@
     },
     "r-174-chesterton-railway-bridge": {
       "path": "assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
-      "bytes": 14044,
+      "bytes": 16556,
       "triangles": 1476,
       "compressed": true,
       "footprint": {
@@ -6754,7 +6754,7 @@
     },
     "r-174-ditton-meadow-willows": {
       "path": "assets/scenery/tier-r/174/r-174-ditton-meadow-willows.glb",
-      "bytes": 27252,
+      "bytes": 30004,
       "triangles": 1545,
       "compressed": true,
       "footprint": {
