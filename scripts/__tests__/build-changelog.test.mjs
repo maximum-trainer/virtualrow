@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { buildReleases, parseCommitLines, extractPr, isNoise } from '../build-changelog.mjs';
+import {
+  buildReleases,
+  parseCommitLines,
+  extractPr,
+  isNoise,
+  renderPage,
+} from '../build-changelog.mjs';
 
 // Rebuild the record-separated line format the script reads from `git log`.
 const DELIM = '\x1e';
@@ -111,6 +117,31 @@ describe('build-changelog script', () => {
       const releases = buildReleases(firstParent, () => '');
       expect(releases).toHaveLength(1);
       expect(releases[0].prNumber).toBe(1);
+    });
+
+    it('renderPage emits HTML that lists each release and escapes titles', () => {
+      const releases = buildReleases(
+        rec(
+          'a'.repeat(40),
+          '2026-11-10T10:00:00+00:00',
+          'feat: <script>alert(1)</script> & co (#1)',
+        ),
+        () => '',
+      );
+      const html = renderPage({
+        since: '2026-11-01',
+        releases,
+      });
+      // The page must not bake a non-deterministic "generated at" timestamp
+      // in its footer: the file is committed and would churn on every build
+      // otherwise. (Release dates themselves are stable git facts.)
+      expect(html).not.toMatch(/Generated\s+\d{4}-\d{2}-\d{2}T/);
+      expect(html).toContain('<!DOCTYPE html>');
+      expect(html).toContain('VirtualRow — Change log');
+      expect(html).toContain('data-testid="changelog-list"');
+      // The dangerous title is escaped.
+      expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+      expect(html).not.toContain('<script>alert(1)</script>');
     });
 
     it('drops promotion merges that have no real branch commits after noise filtering', () => {
