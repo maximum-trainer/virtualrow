@@ -1,5 +1,5 @@
 {
-  "totalBytes": 12059212,
+  "totalBytes": 12061428,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -4494,199 +4494,199 @@
     },
     "m-01": {
       "path": "assets/scenery/tier-m/m-01.glb",
-      "bytes": 17880,
+      "bytes": 18132,
       "triangles": 1068,
       "compressed": true,
       "footprint": {
         "minX": -800,
         "maxX": 800,
-        "minZ": -0.016,
-        "maxZ": 639.9561,
+        "minZ": -139.9911,
+        "maxZ": 70.0217,
         "extentX": 1600,
-        "extentZ": 639.972,
+        "extentZ": 210.0128,
         "radius": 800,
         "centreX": 0,
-        "centreZ": 319.97
+        "centreZ": -34.9847
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-01.lod0_hq.glb",
-        "bytes": 37872,
+        "bytes": 38068,
         "triangles": 3180
       }
     },
     "m-02": {
       "path": "assets/scenery/tier-m/m-02.glb",
-      "bytes": 19888,
+      "bytes": 20136,
       "triangles": 1408,
       "compressed": true,
       "footprint": {
         "minX": -900,
         "maxX": 900,
-        "minZ": -0.045,
-        "maxZ": 514.845,
+        "minZ": -115.0331,
+        "maxZ": 139.9872,
         "extentX": 1800,
-        "extentZ": 514.89,
+        "extentZ": 255.0203,
         "radius": 900,
         "centreX": 0,
-        "centreZ": 257.4
+        "centreZ": 12.477
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-02.lod0_hq.glb",
-        "bytes": 46660,
+        "bytes": 46852,
         "triangles": 3938
       }
     },
     "m-03": {
       "path": "assets/scenery/tier-m/m-03.glb",
-      "bytes": 18824,
+      "bytes": 19068,
       "triangles": 1432,
       "compressed": true,
       "footprint": {
         "minX": -750,
         "maxX": 750,
-        "minZ": -0.0234,
-        "maxZ": 327.2585,
+        "minZ": 37.9673,
+        "maxZ": 279.9689,
         "extentX": 1500,
-        "extentZ": 327.2819,
+        "extentZ": 242.0016,
         "radius": 750,
         "centreX": 0,
-        "centreZ": 163.6175
+        "centreZ": 158.9681
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-03.lod0_hq.glb",
-        "bytes": 37484,
+        "bytes": 37672,
         "triangles": 3358
       }
     },
     "m-04": {
       "path": "assets/scenery/tier-m/m-04.glb",
-      "bytes": 16896,
+      "bytes": 17140,
       "triangles": 1172,
       "compressed": true,
       "footprint": {
         "minX": -589.9414,
         "maxX": 589.3131,
-        "minZ": -0.0261,
-        "maxZ": 507.0585,
+        "minZ": 0.0062,
+        "maxZ": 291.9809,
         "extentX": 1179.2545,
-        "extentZ": 507.0846,
+        "extentZ": 291.9747,
         "radius": 589.6273,
         "centreX": -0.3142,
-        "centreZ": 253.5162
+        "centreZ": 145.9935
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-04.lod0_hq.glb",
-        "bytes": 31244,
+        "bytes": 31432,
         "triangles": 2330
       }
     },
     "m-05": {
       "path": "assets/scenery/tier-m/m-05.glb",
-      "bytes": 14356,
+      "bytes": 14548,
       "triangles": 1084,
       "compressed": true,
       "footprint": {
         "minX": -900,
         "maxX": 900,
-        "minZ": 0.0016,
-        "maxZ": 299.968,
+        "minZ": -150.0209,
+        "maxZ": 150.0453,
         "extentX": 1800,
-        "extentZ": 299.9664,
+        "extentZ": 300.0662,
         "radius": 900,
         "centreX": 0,
-        "centreZ": 149.9848
+        "centreZ": 0.0122
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-05.lod0_hq.glb",
-        "bytes": 47744,
+        "bytes": 47936,
         "triangles": 3790
       }
     },
     "m-06": {
       "path": "assets/scenery/tier-m/m-06.glb",
-      "bytes": 18488,
+      "bytes": 18792,
       "triangles": 1196,
       "compressed": true,
       "footprint": {
         "minX": -750,
         "maxX": 750,
-        "minZ": -0.0265,
-        "maxZ": 379.137,
+        "minZ": -1.4641,
+        "maxZ": 299.9538,
         "extentX": 1500,
-        "extentZ": 379.1635,
+        "extentZ": 301.4179,
         "radius": 750,
         "centreX": 0,
-        "centreZ": 189.5553
+        "centreZ": 149.2448
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-06.lod0_hq.glb",
-        "bytes": 40900,
+        "bytes": 41092,
         "triangles": 3858
       }
     },
     "m-07": {
       "path": "assets/scenery/tier-m/m-07.glb",
-      "bytes": 10568,
+      "bytes": 10756,
       "triangles": 572,
       "compressed": true,
       "footprint": {
         "minX": -850,
         "maxX": 850,
-        "minZ": 0.0037,
-        "maxZ": 721.5078,
+        "minZ": -100.0137,
+        "maxZ": 196.0012,
         "extentX": 1700,
-        "extentZ": 721.5042,
+        "extentZ": 296.0149,
         "radius": 850,
         "centreX": 0,
-        "centreZ": 360.7557
+        "centreZ": 47.9937
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-07.lod0_hq.glb",
-        "bytes": 24884,
+        "bytes": 25072,
         "triangles": 1706
       }
     },
     "m-08": {
       "path": "assets/scenery/tier-m/m-08.glb",
-      "bytes": 15888,
+      "bytes": 16132,
       "triangles": 996,
       "compressed": true,
       "footprint": {
         "minX": -950,
         "maxX": 950,
-        "minZ": 0.0151,
-        "maxZ": 330.1528,
+        "minZ": -29.9734,
+        "maxZ": 240.0171,
         "extentX": 1900,
-        "extentZ": 330.1377,
+        "extentZ": 269.9905,
         "radius": 950,
         "centreX": 0,
-        "centreZ": 165.084
+        "centreZ": 105.0218
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-08.lod0_hq.glb",
-        "bytes": 35004,
+        "bytes": 35196,
         "triangles": 2812
       }
     },
     "m-09": {
       "path": "assets/scenery/tier-m/m-09.glb",
-      "bytes": 18596,
+      "bytes": 18896,
       "triangles": 1232,
       "compressed": true,
       "footprint": {
         "minX": -900,
         "maxX": 900,
-        "minZ": -0.0182,
-        "maxZ": 147.2481,
+        "minZ": -48.0284,
+        "maxZ": 199.9872,
         "extentX": 1800,
-        "extentZ": 147.2663,
+        "extentZ": 248.0156,
         "radius": 900,
         "centreX": 0,
-        "centreZ": 73.6149
+        "centreZ": 75.9794
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-m/m-09.lod0_hq.glb",
-        "bytes": 24660,
+        "bytes": 24852,
         "triangles": 2008
       }
     },

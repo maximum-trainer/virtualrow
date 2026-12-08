@@ -122,7 +122,7 @@ import { shoreBiomeAt } from '../utils/shoreBiomes';
 import { seededRandom } from '../scenery/seededRandom';
 import { FLOOR_PROBE_MISSES } from '../scenery/densityFloor';
 import { planDistantSilhouettes } from '../scenery/distantSilhouettes';
-import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, SHORE_FILL_IDS, fillProgress, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
+import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, SHORE_FILL_IDS, fillProgress, fillTreeBand, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
 import type { FoliageTree } from '../scenery/foliagePlan';
 import {
   waterDetectionSummaryOf,
@@ -654,10 +654,17 @@ export const toEngineRoute = (
           for (let k = 0; k < need && misses < FLOOR_PROBE_MISSES; k += 1) {
             const t = fillProgress(route.id, side, `tree${round}`, w, k, floorLength);
             const seed = Math.floor(floorHash(`${route.id}|${side}|tree-seed${round}|${w}|${k}`) * 1e6);
-            // Fill trees stand in the back of the tree band, past where kit
-            // trees cast shadows from the water (90 m), so the floor fills the
-            // view of the bank without bunching the shadow cost (#727).
-            const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat: 'trees', t, seed, terrain, minOffset: FILL_TREE_MIN_OFFSET_M });
+            // Most fill trees stand in the back of the tree band, past where
+            // kit trees cast shadows from the water (90 m, #727); some
+            // stretches bring theirs forward as a grove, so the fill is not
+            // one row at one distance.
+            const fillTree = (band: { minOffset: number; maxOffset?: number }) =>
+              placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat: 'trees', t, seed, terrain, ...band });
+            const band = fillTreeBand(route.id, side, t * floorLength);
+            let p = fillTree(band);
+            // A grove the keep-clear rules turn away (a narrow shore, another
+            // leg's lane) falls back to the back of the band, as before.
+            if (band.maxOffset !== undefined && !(p && keep(p))) p = fillTree({ minOffset: FILL_TREE_MIN_OFFSET_M });
             if (!attempt(w, p) || !p) {
               misses += 1;
               continue;
