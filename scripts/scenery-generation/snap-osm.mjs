@@ -270,26 +270,48 @@ const bboxOf = (venue, padM) => {
   ].map((n) => n.toFixed(5)).join(',');
 };
 
+const LOOSE = {
+  a: 'aáàâäåą', c: 'cčç', d: 'dď', e: 'eéèêëěę', i: 'iíìîï', l: 'lľĺł', n: 'nňñń',
+  o: 'oóòôöø', r: 'rřŕ', s: 'sšś', t: 'tť', u: 'uúùûüů', y: 'yý', z: 'zžźż',
+};
+
 /**
- * An Overpass name pattern for a set of place words, loose about accents
- * (`vysehrad` must find "Vyšehradský"): letters that often carry one become
- * a wildcard. The exact match is made afterwards, in `matchAnchor`.
+ * An Overpass name pattern for a set of place words that still finds the
+ * accented spelling (`vysehrad` → "Vyšehradský", `grosskraftwerk` →
+ * "Großkraftwerk"). Alternation, not character classes, so it holds when
+ * Overpass reads the pattern byte by byte. The exact match is `matchAnchor`'s.
  */
 export const namePattern = (words) =>
   [...new Set(words)]
-    .map((w) => w.replace(/ss/g, '(ss|ß)').replace(/[aeiouyzcsrndtlg](?![^(]*\))/g, '.'))
+    .map((w) =>
+      w
+        .split(/(ss)/)
+        .map((part) =>
+          part === 'ss'
+            ? '(ss|ß)'
+            : [...part]
+                .map((ch) => {
+                  const forms = LOOSE[ch];
+                  if (!forms) return ch;
+                  const all = [...new Set([...forms, ...forms.toUpperCase()])];
+                  return `(${all.join('|')})`;
+                })
+                .join(''),
+        )
+        .join(''),
+    )
     .join('|');
 
 /**
- * Named structures and bridges in the box whose name could carry one of
- * the venue's place words. Filtering by name on the server keeps a city
- * venue (Boston, Hamburg, Mannheim) inside Overpass's limits.
+ * Named structures and bridges in the box, then only those whose name could
+ * carry one of the venue's place words. The name test runs on the set the
+ * box already selected (`nwr.all[...]`): a value regex as the first filter
+ * makes Overpass scan every name on the planet, which is what timed out.
  */
 export const overpassQuery = (bbox, words) => {
-  const name = words && words.length > 0 ? `["name"~"${namePattern(words)}",i]` : '["name"]';
-  return `[out:json][timeout:180];(${[...BANK_KEYS, 'bridge']
-    .map((k) => `nwr${name}["${k}"](${bbox});`)
-    .join('')}way${name}["waterway"="dam"](${bbox}););out center tags;`;
+  const pick = `${[...BANK_KEYS, 'bridge'].map((k) => `nwr["name"]["${k}"](${bbox});`).join('')}way["name"]["waterway"="dam"](${bbox});`;
+  if (!words || words.length === 0) return `[out:json][timeout:180];(${pick});out center tags;`;
+  return `[out:json][timeout:180];(${pick})->.all;nwr.all["name"~"${namePattern(words)}",i];out center tags;`;
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -308,6 +330,10 @@ const fetchOverpass = async (query, fetchFn = fetch) => {
         if (res.ok) {
           // Overpass can answer 200 with an XML error page, or JSON whose
           // `remark` says the query timed out: both are failures, not "nothing here".
+          if (text.trimStart().startsWith('<')) {
+            const said = [...text.matchAll(/<p>(?:<strong[^>]*>Error<\/strong>:)?\s*([^<]+)<\/p>/g)].map((m) => m[1].trim()).join(' ');
+            throw new Error(`${url}: Overpass error page: ${said.slice(0, 200) || 'no message'}`);
+          }
           const body = JSON.parse(text);
           if (body.remark && /error|timed out|runtime/i.test(body.remark)) throw new Error(`${url}: ${body.remark}`);
           return body.elements ?? [];

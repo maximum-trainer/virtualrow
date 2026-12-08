@@ -204,8 +204,15 @@ describe('summary and query', () => {
     const re = new RegExp(namePattern(['vysehrad', 'grosskraftwerk']), 'i');
     expect(re.test('Vyšehrad')).toBe(true);
     expect(re.test('Großkraftwerk Mannheim')).toBe(true);
+    expect(re.test('Vyšehradský železniční most')).toBe(true);
     expect(re.test('Charles River')).toBe(false);
+    expect(re.test('Newell Boat House')).toBe(false);
+  });
+
+  it('filters names inside the box\'s set, never as the first filter', () => {
     const q = overpassQuery('1,2,3,4', ['newell']);
-    expect(q).toMatch(/nwr\["name"~"[^"]+",i\]\["building"\]\(1,2,3,4\);/);
+    expect(q).toContain('nwr["name"]["building"](1,2,3,4);');
+    expect(q).toContain(')->.all;nwr.all["name"~"');
+    expect(q).not.toMatch(/nwr\["name"~/);
   });
 });
