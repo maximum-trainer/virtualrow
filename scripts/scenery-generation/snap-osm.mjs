@@ -190,7 +190,7 @@ export const distanceToChains = (point, chains) => {
 
 /**
  * Snap every venue's anchors. `featuresFor(venueId, venue)` returns the named
- * OSM features around that venue; `chainsFor(venue)` the gate chains of its
+ * OSM features around that venue, or null when Overpass could not answer; `chainsFor(venue)` the gate chains of its
  * courses, so a moved bank kit's offset still lets every variation that
  * passes it draw it. Returns the next venues and one report row per anchor.
  */
@@ -203,7 +203,7 @@ export const snapVenues = async (venues, { featuresFor, chainsFor }) => {
     const features = wanted.length > 0 ? await featuresFor(venueId, venue) : [];
     const chains = wanted.length > 0 ? await chainsFor(venue) : [];
     venue.anchors = venue.anchors.map((anchor) => {
-      const m = matchAnchor(anchor, features);
+      const m = features === null ? { skip: 'Overpass did not answer for this venue' } : matchAnchor(anchor, features);
       if (!m.feature) {
         rows.push({ venueId, modelId: anchor.modelId, skip: m.skip });
         return anchor;
@@ -241,8 +241,8 @@ export const formatSnapSummary = (rows) => {
   return `${lines.join('\n')}\n`;
 };
 
-const bboxOf = (venue, chains, padM) => {
-  const pts = [...venue.anchors, ...chains.flat()];
+const bboxOf = (venue, padM) => {
+  const pts = venue.anchors;
   const lat0 = pts.reduce((s, p) => s + p.lat, 0) / pts.length;
   const dLat = padM / 111_320;
   const dLng = padM / (111_320 * Math.cos((lat0 * Math.PI) / 180));
@@ -255,7 +255,7 @@ const bboxOf = (venue, chains, padM) => {
 };
 
 export const overpassQuery = (bbox) =>
-  `[out:json][timeout:90];(${[...BANK_KEYS, 'bridge']
+  `[out:json][timeout:180];(${[...BANK_KEYS, 'bridge']
     .map((k) => `nwr["name"]["${k}"](${bbox});`)
     .join('')}way["name"]["waterway"="dam"](${bbox}););out center tags;`;
 
@@ -271,7 +271,14 @@ const fetchOverpass = async (query, fetchFn = fetch) => {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'virtualrow-scenery-snap (github actions)' },
           body: `data=${encodeURIComponent(query)}`,
         });
-        if (res.ok) return (await res.json()).elements ?? [];
+        const text = await res.text();
+        if (res.ok) {
+          // Overpass can answer 200 with an XML error page, or JSON whose
+          // `remark` says the query timed out: both are failures, not "nothing here".
+          const body = JSON.parse(text);
+          if (body.remark && /error|timed out|runtime/i.test(body.remark)) throw new Error(`${url}: ${body.remark}`);
+          return body.elements ?? [];
+        }
         lastError = new Error(`${url} answered ${res.status}`);
       } catch (err) {
         lastError = err;
@@ -303,11 +310,18 @@ const main = async () => {
     return out;
   };
   const featuresFor = async (venueId, venue) => {
-    const bbox = bboxOf(venue, await chainsFor(venue), MAX_SNAP_M);
+    const bbox = bboxOf(venue, MAX_SNAP_M);
     console.log(`[snap-osm] ${venueId}: querying ${bbox}`);
-    const elements = await fetchOverpass(overpassQuery(bbox));
-    await sleep(2000);
-    return elements.map(featureOf).filter(Boolean);
+    try {
+      const elements = await fetchOverpass(overpassQuery(bbox));
+      return elements.map(featureOf).filter(Boolean);
+    } catch (err) {
+      // One venue Overpass could not answer keeps its kits where they are.
+      console.warn(`[snap-osm] ${venueId}: Overpass failed (${err.message}); left in place`);
+      return null;
+    } finally {
+      await sleep(2000);
+    }
   };
   const { venues, rows } = await snapVenues(registry.venues ?? {}, { featuresFor, chainsFor });
   const summary = formatSnapSummary(rows);
