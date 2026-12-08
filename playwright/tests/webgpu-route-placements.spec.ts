@@ -1,7 +1,9 @@
 /**
  * #449 AC9 — a route with entries in `route-placements.json` draws its tier-r
  * models (the llm-cad output of the monthly scenery run); a route without
- * any fetches none.
+ * any fetches none. Since registry v3 a course draws its venue's kits: every
+ * rownative variation of the same water (HOCR 61 and the CharlesSkiff 153 on
+ * the Charles) shares them, each at its real-world anchor.
  *
  * Imports recorded rownative courses through the same Routes screen a rower
  * uses, with the mirror and Overpass answered locally. Like the other ride
@@ -29,7 +31,16 @@ const rownativeCourse = (id: string): string =>
   readFileSync(path.join(ROOT, 'src/__tests__/fixtures/rownative', `${id}.json`), 'utf8');
 const registry = JSON.parse(readFileSync(path.join(ROOT, 'public/assets/scenery/route-placements.json'), 'utf8')) as {
   placements: Record<string, { modelId: string; assetPath: string }[]>;
+  venues?: Record<string, { courses: string[]; anchors: { modelId: string; assetPath: string; sourceCourseId: string }[] }>;
 };
+
+/** Every kit course `id` may draw: its own course-keyed entries and its venue's anchors. */
+const kitsFor = (id: string): { modelId: string; assetPath: string }[] => [
+  ...(registry.placements[id] ?? []),
+  ...Object.values(registry.venues ?? {})
+    .filter((v) => v.courses.includes(id))
+    .flatMap((v) => v.anchors),
+];
 
 /** Import rownative course `id` from its recorded file and start a demo row on it. */
 async function rowRownativeCourse(page: Page, id: string, tierR: string[]): Promise<'ready' | 'fallback'> {
@@ -80,8 +91,8 @@ test('a course with tier-r placements draws its generated models (#449 AC9)', as
   test.setTimeout(120_000);
   // Course 1 (Lake Quinsigamond) has a gazebo 40 m from the start, inside the first look-ahead.
   const id = '1';
-  const entries = registry.placements[id] ?? [];
-  expect(entries.length, `route-placements.json has entries for course ${id}`).toBeGreaterThan(0);
+  const entries = kitsFor(id);
+  expect(entries.length, `route-placements.json has kits for course ${id}`).toBeGreaterThan(0);
   const tierR: string[] = [];
   if ((await rowRownativeCourse(page, id, tierR)) !== 'ready') {
     await assertWellFormedDecline(page);
@@ -99,17 +110,17 @@ test('a course with tier-r placements draws its generated models (#449 AC9)', as
     .toBeGreaterThan(0);
   await rowAWhile(page);
 
-  // Only this course's models, and only ones the registry names.
+  // Only models the registry names for this course or its venue.
   const named = new Set(entries.map((entry) => entry.assetPath.replace(/^\//, '')));
   for (const fetched of tierR) {
-    expect(fetched, 'a tier-r model of this course').toContain(`/assets/scenery/tier-r/${id}/`);
     const asset = fetched.slice(fetched.indexOf('assets/scenery/tier-r/')).replace(/\.lod1\.glb$/, '.glb');
-    expect(named.has(asset), `${asset} is in the registry for course ${id}`).toBe(true);
+    expect(named.has(asset), `${asset} is in the registry for course ${id} or its venue`).toBe(true);
   }
   const failed = await page.evaluate(
     () => (window as unknown as { __ROWER3D_SCENERY?: { failedIds: string[] } }).__ROWER3D_SCENERY?.failedIds ?? [],
   );
-  expect(failed.filter((modelId) => modelId.startsWith(`r-${id}-`)), 'tier-r models that failed to load').toEqual([]);
+  const kitIds = new Set(entries.map((e) => e.modelId));
+  expect(failed.filter((modelId) => kitIds.has(modelId)), 'tier-r models that failed to load').toEqual([]);
 
   // #909 AC2 — each placed tier-r model's distance along the course is
   // within ±5 m of its authored `distanceAlongRouteMeters`. Read
@@ -149,10 +160,38 @@ test('a course with tier-r placements draws its generated models (#449 AC9)', as
   }
 });
 
-test('a course without tier-r placements fetches none (#449 AC9)', async ({ page }) => {
+test('HOCR (61), with no kits of its own, draws the Charles venue kits', async ({ page }) => {
   test.setTimeout(120_000);
   const id = '61';
-  expect(registry.placements[id], `route-placements.json has no entry for course ${id}`).toBeUndefined();
+  expect(registry.placements[id], 'course 61 authored no kits itself').toBeUndefined();
+  const venueKits = new Set(kitsFor(id).map((k) => k.assetPath.replace(/^\//, '')));
+  expect(venueKits.size, 'the Charles venue has kits').toBeGreaterThan(0);
+  const tierR: string[] = [];
+  if ((await rowRownativeCourse(page, id, tierR)) !== 'ready') {
+    await assertWellFormedDecline(page);
+    test.skip(true, 'the engine declined (no hardware adapter)');
+    return;
+  }
+  await expect
+    .poll(
+      async () => {
+        await forceRender(page);
+        return tierR.length;
+      },
+      { timeout: 30_000, intervals: [500] },
+    )
+    .toBeGreaterThan(0);
+  for (const fetched of tierR) {
+    const asset = fetched.slice(fetched.indexOf('assets/scenery/tier-r/')).replace(/\.lod1\.glb$/, '.glb');
+    expect(venueKits.has(asset), `${asset} is a Charles venue kit`).toBe(true);
+  }
+});
+
+test('a course without tier-r placements fetches none (#449 AC9)', async ({ page }) => {
+  test.setTimeout(120_000);
+  // Stonehaven: recorded, and no kit authored for it or its venue yet.
+  const id = '175';
+  expect(kitsFor(id), `route-placements.json has no kit for course ${id}`).toEqual([]);
   const tierR: string[] = [];
   if ((await rowRownativeCourse(page, id, tierR)) !== 'ready') {
     await assertWellFormedDecline(page);
@@ -167,7 +206,7 @@ test('the Willowbrook demo keeps its own extras, not those of rownative course 1
   test.setTimeout(120_000);
   // The demo's app route id is '1', which is also a rownative course id with
   // tier-r entries; the registry is keyed on the course, so the demo is not.
-  expect(registry.placements['1']?.length ?? 0).toBeGreaterThan(0);
+  expect(kitsFor('1').length).toBeGreaterThan(0);
   const tierR: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/assets/scenery/tier-r/')) tierR.push(new URL(request.url()).pathname);

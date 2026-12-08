@@ -153,3 +153,20 @@ describe('tier-r placement geolocation (real courses)', () => {
     }
   });
 });
+
+describe('tier-r venue anchors (real courses)', () => {
+  const registry = loadRegistry();
+
+  it('every anchored kit has a sensible lateral offset, orientation and scale', () => {
+    for (const [venueId, venue] of Object.entries(registry.venues ?? {})) {
+      for (const a of venue.anchors) {
+        const where = `${venueId}:${a.modelId}`;
+        expect(a.authoredLateralMeters, where).toBeLessThanOrEqual(MAX_LATERAL_OFFSET_M);
+        expect(Math.abs(a.orientationDegrees), where).toBeLessThanOrEqual(360);
+        expect(a.scale, where).toBeGreaterThanOrEqual(MIN_SCALE);
+        expect(a.scale, where).toBeLessThanOrEqual(MAX_SCALE);
+        if (a.kind === 'span') expect(a.authoredLateralMeters, where).toBe(0);
+      }
+    }
+  });
+});

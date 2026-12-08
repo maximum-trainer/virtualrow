@@ -1,1265 +1,1795 @@
 {
-  "$schemaVersion": 2,
-  "placements": {
-    "1": [
-      {
-        "modelId": "r-1-route-9-arch-bridge",
-        "assetPath": "/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
-        "distanceAlongRouteMeters": 2600,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-1-quinsig-riprap-shore",
-        "assetPath": "/assets/scenery/tier-r/1/r-1-quinsig-riprap-shore.glb",
-        "distanceAlongRouteMeters": 1500,
-        "bankSide": "left",
-        "lateralOffsetMeters": 80,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-1-south-cove-gazebo",
-        "assetPath": "/assets/scenery/tier-r/1/r-1-south-cove-gazebo.glb",
-        "distanceAlongRouteMeters": 40,
-        "bankSide": "left",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "11": [
-      {
-        "modelId": "r-11-brno-dam-wall",
-        "assetPath": "/assets/scenery/tier-r/11/r-11-brno-dam-wall.glb",
-        "distanceAlongRouteMeters": 1914,
-        "bankSide": "right",
-        "lateralOffsetMeters": 200,
-        "orientationDegrees": -30,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-11-prygl-rocky-wooded-shore",
-        "assetPath": "/assets/scenery/tier-r/11/r-11-prygl-rocky-wooded-shore.glb",
-        "distanceAlongRouteMeters": 900,
-        "bankSide": "right",
-        "lateralOffsetMeters": 40,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-11-bystrc-forested-ridge",
-        "assetPath": "/assets/scenery/tier-r/11/r-11-bystrc-forested-ridge.glb",
-        "distanceAlongRouteMeters": 1400,
-        "bankSide": "left",
-        "lateralOffsetMeters": 250,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "12": [
-      {
-        "modelId": "r-12-bystrc-ferry-pier-with-steamer",
-        "assetPath": "/assets/scenery/tier-r/12/r-12-bystrc-ferry-pier-with-steamer.glb",
-        "distanceAlongRouteMeters": 480,
-        "bankSide": "left",
-        "lateralOffsetMeters": 70,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-12-prygl-granite-rocky-shore",
-        "assetPath": "/assets/scenery/tier-r/12/r-12-prygl-granite-rocky-shore.glb",
-        "distanceAlongRouteMeters": 250,
-        "bankSide": "right",
-        "lateralOffsetMeters": 40,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-12-bystrc-wooded-ridge",
-        "assetPath": "/assets/scenery/tier-r/12/r-12-bystrc-wooded-ridge.glb",
-        "distanceAlongRouteMeters": 800,
-        "bankSide": "left",
-        "lateralOffsetMeters": 160,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "13": [
-      {
-        "modelId": "r-13-prygl-passenger-pier",
-        "assetPath": "/assets/scenery/tier-r/13/r-13-prygl-passenger-pier.glb",
-        "distanceAlongRouteMeters": 420,
-        "bankSide": "right",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-13-prygl-granite-outcrops",
-        "assetPath": "/assets/scenery/tier-r/13/r-13-prygl-granite-outcrops.glb",
-        "distanceAlongRouteMeters": 200,
-        "bankSide": "left",
-        "lateralOffsetMeters": 40,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-13-prygl-wooded-ridge",
-        "assetPath": "/assets/scenery/tier-r/13/r-13-prygl-wooded-ridge.glb",
-        "distanceAlongRouteMeters": 650,
-        "bankSide": "left",
-        "lateralOffsetMeters": 160,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "14": [
-      {
-        "modelId": "r-14-vysehrad-railway-bridge",
-        "assetPath": "/assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.glb",
-        "distanceAlongRouteMeters": 760,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 2.5,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-14-vltava-granite-quay",
-        "assetPath": "/assets/scenery/tier-r/14/r-14-vltava-granite-quay.glb",
-        "distanceAlongRouteMeters": 520,
-        "bankSide": "right",
-        "lateralOffsetMeters": 4,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-14-vysehrad-basilica-on-rock",
-        "assetPath": "/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
-        "distanceAlongRouteMeters": 430,
-        "bankSide": "right",
-        "lateralOffsetMeters": 180,
-        "orientationDegrees": 0,
-        "scale": 2,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "15": [
-      {
-        "modelId": "r-15-new-hope-lambertville-truss-bridge",
-        "assetPath": "/assets/scenery/tier-r/15/r-15-new-hope-lambertville-truss-bridge.glb",
-        "distanceAlongRouteMeters": 1689,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-15-canal-towpath-stone-wall",
-        "assetPath": "/assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.glb",
-        "distanceAlongRouteMeters": 1000,
-        "bankSide": "right",
-        "lateralOffsetMeters": 35,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-15-lambertville-riverfront-rowhouses",
-        "assetPath": "/assets/scenery/tier-r/15/r-15-lambertville-riverfront-rowhouses.glb",
-        "distanceAlongRouteMeters": 1450,
-        "bankSide": "left",
-        "lateralOffsetMeters": 70,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "17": [
-      {
-        "modelId": "r-17-piestany-colonnade-bridge",
-        "assetPath": "/assets/scenery/tier-r/17/r-17-piestany-colonnade-bridge.glb",
-        "distanceAlongRouteMeters": 700,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-17-vah-stone-revetment",
-        "assetPath": "/assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
-        "distanceAlongRouteMeters": 300,
-        "bankSide": "left",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-17-thermia-palace-spa-hotel",
-        "assetPath": "/assets/scenery/tier-r/17/r-17-thermia-palace-spa-hotel.glb",
-        "distanceAlongRouteMeters": 480,
-        "bankSide": "right",
-        "lateralOffsetMeters": 90,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      }
-    ],
-    "102": [
-      {
-        "modelId": "r-102-fish-creek-rowing-boathouse",
-        "assetPath": "/assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.glb",
-        "distanceAlongRouteMeters": 200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 28,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-102-fish-creek-cattail-margin",
-        "assetPath": "/assets/scenery/tier-r/102/r-102-fish-creek-cattail-margin.glb",
-        "distanceAlongRouteMeters": 900,
-        "bankSide": "left",
-        "lateralOffsetMeters": 6,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-102-saratoga-mixed-treeline",
-        "assetPath": "/assets/scenery/tier-r/102/r-102-saratoga-mixed-treeline.glb",
-        "distanceAlongRouteMeters": 1600,
-        "bankSide": "left",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "104": [
-      {
-        "modelId": "r-104-seekonk-boat-club-boathouse",
-        "assetPath": "/assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.glb",
-        "distanceAlongRouteMeters": 2400,
-        "bankSide": "left",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-104-seekonk-granite-seawall",
-        "assetPath": "/assets/scenery/tier-r/104/r-104-seekonk-granite-seawall.glb",
-        "distanceAlongRouteMeters": 1500,
-        "bankSide": "right",
-        "lateralOffsetMeters": 12,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-104-seekonk-park-woods",
-        "assetPath": "/assets/scenery/tier-r/104/r-104-seekonk-park-woods.glb",
-        "distanceAlongRouteMeters": 3500,
-        "bankSide": "left",
-        "lateralOffsetMeters": 60,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "106": [
-      {
-        "modelId": "r-106-crook-point-bascule-bridge",
-        "assetPath": "/assets/scenery/tier-r/106/r-106-crook-point-bascule-bridge.glb",
-        "distanceAlongRouteMeters": 600,
-        "bankSide": "right",
-        "lateralOffsetMeters": 20,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-106-seekonk-granite-riprap",
-        "assetPath": "/assets/scenery/tier-r/106/r-106-seekonk-granite-riprap.glb",
-        "distanceAlongRouteMeters": 1500,
-        "bankSide": "left",
-        "lateralOffsetMeters": 22,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-106-narragansett-boat-club",
-        "assetPath": "/assets/scenery/tier-r/106/r-106-narragansett-boat-club.glb",
-        "distanceAlongRouteMeters": 2600,
-        "bankSide": "left",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "107": [
-      {
-        "modelId": "r-107-strawberry-mansion-bridge",
-        "assetPath": "/assets/scenery/tier-r/107/r-107-strawberry-mansion-bridge.glb",
-        "distanceAlongRouteMeters": 1000,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-107-kelly-drive-stone-wall",
-        "assetPath": "/assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.glb",
-        "distanceAlongRouteMeters": 600,
-        "bankSide": "right",
-        "lateralOffsetMeters": 35,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-107-fairmount-park-woods",
-        "assetPath": "/assets/scenery/tier-r/107/r-107-fairmount-park-woods.glb",
-        "distanceAlongRouteMeters": 1400,
-        "bankSide": "left",
-        "lateralOffsetMeters": 70,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "109": [
-      {
-        "modelId": "r-109-narragansett-boat-club",
-        "assetPath": "/assets/scenery/tier-r/109/r-109-narragansett-boat-club.glb",
-        "distanceAlongRouteMeters": 100,
-        "bankSide": "left",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-109-seekonk-riprap-bank",
-        "assetPath": "/assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.glb",
-        "distanceAlongRouteMeters": 1200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 15,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-109-swan-point-wooded-bluff",
-        "assetPath": "/assets/scenery/tier-r/109/r-109-swan-point-wooded-bluff.glb",
-        "distanceAlongRouteMeters": 1900,
-        "bankSide": "left",
-        "lateralOffsetMeters": 70,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "114": [
-      {
-        "modelId": "r-114-cuyahoga-vertical-lift-bridge",
-        "assetPath": "/assets/scenery/tier-r/114/r-114-cuyahoga-vertical-lift-bridge.glb",
-        "distanceAlongRouteMeters": 1500,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-114-flats-steel-bulkhead",
-        "assetPath": "/assets/scenery/tier-r/114/r-114-flats-steel-bulkhead.glb",
-        "distanceAlongRouteMeters": 800,
-        "bankSide": "left",
-        "lateralOffsetMeters": 35,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-114-flats-cement-silos",
-        "assetPath": "/assets/scenery/tier-r/114/r-114-flats-cement-silos.glb",
-        "distanceAlongRouteMeters": 3000,
-        "bankSide": "right",
-        "lateralOffsetMeters": 80,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "115": [
-      {
-        "modelId": "r-115-donahue-rowing-center",
-        "assetPath": "/assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
-        "distanceAlongRouteMeters": 0,
-        "bankSide": "right",
-        "lateralOffsetMeters": 35,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-115-quinsigamond-granite-riprap",
-        "assetPath": "/assets/scenery/tier-r/115/r-115-quinsigamond-granite-riprap.glb",
-        "distanceAlongRouteMeters": 2000,
-        "bankSide": "left",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-115-wooded-turning-island",
-        "assetPath": "/assets/scenery/tier-r/115/r-115-wooded-turning-island.glb",
-        "distanceAlongRouteMeters": 4300,
-        "bankSide": "left",
-        "lateralOffsetMeters": 80,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "116": [
-      {
-        "modelId": "r-116-regatta-point-finish-tower",
-        "assetPath": "/assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.glb",
-        "distanceAlongRouteMeters": 2000,
-        "bankSide": "right",
-        "lateralOffsetMeters": 25,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-116-quinsigamond-granite-riprap",
-        "assetPath": "/assets/scenery/tier-r/116/r-116-quinsigamond-granite-riprap.glb",
-        "distanceAlongRouteMeters": 1000,
-        "bankSide": "right",
-        "lateralOffsetMeters": 5,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-116-i290-lake-bridge",
-        "assetPath": "/assets/scenery/tier-r/116/r-116-i290-lake-bridge.glb",
-        "distanceAlongRouteMeters": 0,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 90,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "117": [
-      {
-        "modelId": "r-117-donahue-rowing-center",
-        "assetPath": "/assets/scenery/tier-r/117/r-117-donahue-rowing-center.glb",
-        "distanceAlongRouteMeters": 488,
-        "bankSide": "right",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": -90,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-117-drc-floating-docks",
-        "assetPath": "/assets/scenery/tier-r/117/r-117-drc-floating-docks.glb",
-        "distanceAlongRouteMeters": 491,
-        "bankSide": "right",
-        "lateralOffsetMeters": 22,
-        "orientationDegrees": -90,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-117-start-gazebo",
-        "assetPath": "/assets/scenery/tier-r/117/r-117-start-gazebo.glb",
-        "distanceAlongRouteMeters": 0,
-        "bankSide": "left",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 90,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "123": [
-      {
-        "modelId": "r-123-krugkoppel-bridge",
-        "assetPath": "/assets/scenery/tier-r/123/r-123-krugkoppel-bridge.glb",
-        "distanceAlongRouteMeters": 2000,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-123-alster-brick-quay-lawn",
-        "assetPath": "/assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.glb",
-        "distanceAlongRouteMeters": 800,
-        "bankSide": "left",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-123-white-alster-villa",
-        "assetPath": "/assets/scenery/tier-r/123/r-123-white-alster-villa.glb",
-        "distanceAlongRouteMeters": 3200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 40,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "124": [
-      {
-        "modelId": "r-124-alster-brick-arch-bridge",
-        "assetPath": "/assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.glb",
-        "distanceAlongRouteMeters": 1800,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-124-alster-quay-wall-jetty",
-        "assetPath": "/assets/scenery/tier-r/124/r-124-alster-quay-wall-jetty.glb",
-        "distanceAlongRouteMeters": 3500,
-        "bankSide": "left",
-        "lateralOffsetMeters": 18,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-124-white-alster-villa",
-        "assetPath": "/assets/scenery/tier-r/124/r-124-white-alster-villa.glb",
-        "distanceAlongRouteMeters": 5200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "125": [
-      {
-        "modelId": "r-125-charles-brick-arch-bridge",
-        "assetPath": "/assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.glb",
-        "distanceAlongRouteMeters": 1500,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-125-charles-granite-seawall",
-        "assetPath": "/assets/scenery/tier-r/125/r-125-charles-granite-seawall.glb",
-        "distanceAlongRouteMeters": 800,
-        "bankSide": "left",
-        "lateralOffsetMeters": 35,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-125-harvard-house-bell-tower",
-        "assetPath": "/assets/scenery/tier-r/125/r-125-harvard-house-bell-tower.glb",
-        "distanceAlongRouteMeters": 2600,
-        "bankSide": "right",
-        "lateralOffsetMeters": 150,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "126": [
-      {
-        "modelId": "r-126-cape-cod-shingled-boathouse",
-        "assetPath": "/assets/scenery/tier-r/126/r-126-cape-cod-shingled-boathouse.glb",
-        "distanceAlongRouteMeters": 1200,
-        "bankSide": "left",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-126-kettle-pond-sand-beach-boulders",
-        "assetPath": "/assets/scenery/tier-r/126/r-126-kettle-pond-sand-beach-boulders.glb",
-        "distanceAlongRouteMeters": 3500,
-        "bankSide": "right",
-        "lateralOffsetMeters": 25,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-126-pitch-pine-treeline",
-        "assetPath": "/assets/scenery/tier-r/126/r-126-pitch-pine-treeline.glb",
-        "distanceAlongRouteMeters": 5500,
-        "bankSide": "left",
-        "lateralOffsetMeters": 60,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "140": [
-      {
-        "modelId": "r-140-aarkanaal-lift-bridge",
-        "assetPath": "/assets/scenery/tier-r/140/r-140-aarkanaal-lift-bridge.glb",
-        "distanceAlongRouteMeters": 3200,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-140-timber-beschoeiing-bank",
-        "assetPath": "/assets/scenery/tier-r/140/r-140-timber-beschoeiing-bank.glb",
-        "distanceAlongRouteMeters": 6500,
-        "bankSide": "left",
-        "lateralOffsetMeters": 22,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-140-aarlanderveen-polder-mill",
-        "assetPath": "/assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.glb",
-        "distanceAlongRouteMeters": 9800,
-        "bankSide": "right",
-        "lateralOffsetMeters": 80,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "141": [
-      {
-        "modelId": "r-141-marietta-stepped-levee",
-        "assetPath": "/assets/scenery/tier-r/141/r-141-marietta-stepped-levee.glb",
-        "distanceAlongRouteMeters": 1900,
-        "bankSide": "right",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "142": [
-      {
-        "modelId": "r-142-weeks-footbridge",
-        "assetPath": "/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
-        "distanceAlongRouteMeters": 2450,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1.5,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-142-charles-granite-edge-grass-bank",
-        "assetPath": "/assets/scenery/tier-r/142/r-142-charles-granite-edge-grass-bank.glb",
-        "distanceAlongRouteMeters": 1500,
-        "bankSide": "right",
-        "lateralOffsetMeters": 6,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-142-dunster-house-tower",
-        "assetPath": "/assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
-        "distanceAlongRouteMeters": 2600,
-        "bankSide": "right",
-        "lateralOffsetMeters": 85,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "143": [
-      {
-        "modelId": "r-143-route-29-schuylerville-bridge",
-        "assetPath": "/assets/scenery/tier-r/143/r-143-route-29-schuylerville-bridge.glb",
-        "distanceAlongRouteMeters": 0,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-143-champlain-canal-riprap-bank",
-        "assetPath": "/assets/scenery/tier-r/143/r-143-champlain-canal-riprap-bank.glb",
-        "distanceAlongRouteMeters": 2000,
-        "bankSide": "left",
-        "lateralOffsetMeters": 40,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-143-saratoga-monument",
-        "assetPath": "/assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
-        "distanceAlongRouteMeters": 1200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 900,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "146": [
-      {
-        "modelId": "r-146-thyro-boathouse",
-        "assetPath": "/assets/scenery/tier-r/146/r-146-thyro-boathouse.glb",
-        "distanceAlongRouteMeters": 3700,
-        "bankSide": "left",
-        "lateralOffsetMeters": 36,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-146-twentekanaal-riprap-bank",
-        "assetPath": "/assets/scenery/tier-r/146/r-146-twentekanaal-riprap-bank.glb",
-        "distanceAlongRouteMeters": 1500,
-        "bankSide": "right",
-        "lateralOffsetMeters": 26,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-146-twente-poplar-row",
-        "assetPath": "/assets/scenery/tier-r/146/r-146-twente-poplar-row.glb",
-        "distanceAlongRouteMeters": 2500,
-        "bankSide": "left",
-        "lateralOffsetMeters": 70,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "147": [
-      {
-        "modelId": "r-147-twentekanaal-bowstring-bridge",
-        "assetPath": "/assets/scenery/tier-r/147/r-147-twentekanaal-bowstring-bridge.glb",
-        "distanceAlongRouteMeters": 1900,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-147-canal-basalt-riprap-bank",
-        "assetPath": "/assets/scenery/tier-r/147/r-147-canal-basalt-riprap-bank.glb",
-        "distanceAlongRouteMeters": 600,
-        "bankSide": "right",
-        "lateralOffsetMeters": 28,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-147-twente-poplar-row",
-        "assetPath": "/assets/scenery/tier-r/147/r-147-twente-poplar-row.glb",
-        "distanceAlongRouteMeters": 1100,
-        "bankSide": "left",
-        "lateralOffsetMeters": 60,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "149": [
-      {
-        "modelId": "r-149-thyro-boathouse",
-        "assetPath": "/assets/scenery/tier-r/149/r-149-thyro-boathouse.glb",
-        "distanceAlongRouteMeters": 40,
-        "bankSide": "left",
-        "lateralOffsetMeters": 22,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-149-canal-riprap-revetment",
-        "assetPath": "/assets/scenery/tier-r/149/r-149-canal-riprap-revetment.glb",
-        "distanceAlongRouteMeters": 320,
-        "bankSide": "right",
-        "lateralOffsetMeters": 10,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-149-twente-poplar-row",
-        "assetPath": "/assets/scenery/tier-r/149/r-149-twente-poplar-row.glb",
-        "distanceAlongRouteMeters": 480,
-        "bankSide": "left",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "150": [
-      {
-        "modelId": "r-150-thyro-boathouse-vlot",
-        "assetPath": "/assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.glb",
-        "distanceAlongRouteMeters": 200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 18,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-150-twentekanaal-riprap-bank",
-        "assetPath": "/assets/scenery/tier-r/150/r-150-twentekanaal-riprap-bank.glb",
-        "distanceAlongRouteMeters": 100,
-        "bankSide": "left",
-        "lateralOffsetMeters": 22,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-150-twente-poplar-row",
-        "assetPath": "/assets/scenery/tier-r/150/r-150-twente-poplar-row.glb",
-        "distanceAlongRouteMeters": 60,
-        "bankSide": "right",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "153": [
-      {
-        "modelId": "r-153-newell-boathouse",
-        "assetPath": "/assets/scenery/tier-r/153/r-153-newell-boathouse.glb",
-        "distanceAlongRouteMeters": 5200,
-        "bankSide": "left",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-153-charles-granite-seawall",
-        "assetPath": "/assets/scenery/tier-r/153/r-153-charles-granite-seawall.glb",
-        "distanceAlongRouteMeters": 3000,
-        "bankSide": "right",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-153-harvard-house-tower",
-        "assetPath": "/assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
-        "distanceAlongRouteMeters": 4600,
-        "bankSide": "right",
-        "lateralOffsetMeters": 160,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "154": [
-      {
-        "modelId": "r-154-redwood-city-cement-silos",
-        "assetPath": "/assets/scenery/tier-r/154/r-154-redwood-city-cement-silos.glb",
-        "distanceAlongRouteMeters": 2500,
-        "bankSide": "right",
-        "lateralOffsetMeters": 60,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-154-bay-riprap-marsh-levee",
-        "assetPath": "/assets/scenery/tier-r/154/r-154-bay-riprap-marsh-levee.glb",
-        "distanceAlongRouteMeters": 1000,
-        "bankSide": "left",
-        "lateralOffsetMeters": 25,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-154-cargill-salt-piles",
-        "assetPath": "/assets/scenery/tier-r/154/r-154-cargill-salt-piles.glb",
-        "distanceAlongRouteMeters": 4200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 300,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "156": [
-      {
-        "modelId": "r-156-redwood-city-salt-pile",
-        "assetPath": "/assets/scenery/tier-r/156/r-156-redwood-city-salt-pile.glb",
-        "distanceAlongRouteMeters": 950,
-        "bankSide": "right",
-        "lateralOffsetMeters": 120,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-156-bay-levee-riprap",
-        "assetPath": "/assets/scenery/tier-r/156/r-156-bay-levee-riprap.glb",
-        "distanceAlongRouteMeters": 300,
-        "bankSide": "left",
-        "lateralOffsetMeters": 25,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      },
-      {
-        "modelId": "r-156-redwood-creek-marina-houseboats",
-        "assetPath": "/assets/scenery/tier-r/156/r-156-redwood-creek-marina-houseboats.glb",
-        "distanceAlongRouteMeters": 620,
-        "bankSide": "right",
-        "lateralOffsetMeters": 40,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
-      }
-    ],
-    "163": [
-      {
-        "modelId": "r-163-kief-finish-tower",
-        "assetPath": "/assets/scenery/tier-r/163/r-163-kief-finish-tower.glb",
-        "distanceAlongRouteMeters": 994,
-        "bankSide": "right",
-        "lateralOffsetMeters": 15,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-163-kief-gravel-reed-shore",
-        "assetPath": "/assets/scenery/tier-r/163/r-163-kief-gravel-reed-shore.glb",
-        "distanceAlongRouteMeters": 150,
-        "bankSide": "left",
-        "lateralOffsetMeters": 4,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-163-rhine-floodplain-poplars",
-        "assetPath": "/assets/scenery/tier-r/163/r-163-rhine-floodplain-poplars.glb",
-        "distanceAlongRouteMeters": 500,
-        "bankSide": "left",
-        "lateralOffsetMeters": 40,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      }
-    ],
-    "164": [
-      {
-        "modelId": "r-164-grosskraftwerk-mannheim",
-        "assetPath": "/assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.glb",
-        "distanceAlongRouteMeters": 5600,
-        "bankSide": "left",
-        "lateralOffsetMeters": 120,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-164-rhein-riprap-bank",
-        "assetPath": "/assets/scenery/tier-r/164/r-164-rhein-riprap-bank.glb",
-        "distanceAlongRouteMeters": 1500,
-        "bankSide": "right",
-        "lateralOffsetMeters": 10,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-164-rheinauen-poplar-stand",
-        "assetPath": "/assets/scenery/tier-r/164/r-164-rheinauen-poplar-stand.glb",
-        "distanceAlongRouteMeters": 3200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 50,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      }
-    ],
-    "166": [
-      {
-        "modelId": "r-166-weeks-footbridge",
-        "assetPath": "/assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
-        "distanceAlongRouteMeters": 1950,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1.6,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-166-charles-granite-seawall",
-        "assetPath": "/assets/scenery/tier-r/166/r-166-charles-granite-seawall.glb",
-        "distanceAlongRouteMeters": 1200,
-        "bankSide": "right",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-166-harvard-house-tower",
-        "assetPath": "/assets/scenery/tier-r/166/r-166-harvard-house-tower.glb",
-        "distanceAlongRouteMeters": 2100,
-        "bankSide": "right",
-        "lateralOffsetMeters": 150,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      }
-    ],
-    "168": [
-      {
-        "modelId": "r-168-sra-fish-creek-boathouse",
-        "assetPath": "/assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
-        "distanceAlongRouteMeters": 3120,
-        "bankSide": "right",
-        "lateralOffsetMeters": 22,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-168-fish-creek-reed-bank",
-        "assetPath": "/assets/scenery/tier-r/168/r-168-fish-creek-reed-bank.glb",
-        "distanceAlongRouteMeters": 1400,
-        "bankSide": "left",
-        "lateralOffsetMeters": 6,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      },
-      {
-        "modelId": "r-168-fish-creek-hardwood-treeline",
-        "assetPath": "/assets/scenery/tier-r/168/r-168-fish-creek-hardwood-treeline.glb",
-        "distanceAlongRouteMeters": 2000,
-        "bankSide": "right",
-        "lateralOffsetMeters": 35,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
-      }
-    ],
-    "170": [
-      {
-        "modelId": "r-170-twentekanaal-girder-bridge",
-        "assetPath": "/assets/scenery/tier-r/170/r-170-twentekanaal-girder-bridge.glb",
-        "distanceAlongRouteMeters": 520,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-170-basalt-riprap-canal-bank",
-        "assetPath": "/assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
-        "distanceAlongRouteMeters": 250,
-        "bankSide": "left",
-        "lateralOffsetMeters": 25,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-170-twente-poplar-row",
-        "assetPath": "/assets/scenery/tier-r/170/r-170-twente-poplar-row.glb",
-        "distanceAlongRouteMeters": 800,
-        "bankSide": "right",
-        "lateralOffsetMeters": 45,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      }
-    ],
-    "171": [
-      {
-        "modelId": "r-171-cam-railway-girder-bridge",
-        "assetPath": "/assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
-        "distanceAlongRouteMeters": 2150,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-171-cam-piled-grass-bank",
-        "assetPath": "/assets/scenery/tier-r/171/r-171-cam-piled-grass-bank.glb",
-        "distanceAlongRouteMeters": 1200,
-        "bankSide": "left",
-        "lateralOffsetMeters": 14,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-171-ditton-meadow-willows",
-        "assetPath": "/assets/scenery/tier-r/171/r-171-ditton-meadow-willows.glb",
-        "distanceAlongRouteMeters": 700,
-        "bankSide": "right",
-        "lateralOffsetMeters": 25,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      }
-    ],
-    "172": [
-      {
-        "modelId": "r-172-cam-railway-girder-bridge",
-        "assetPath": "/assets/scenery/tier-r/172/r-172-cam-railway-girder-bridge.glb",
-        "distanceAlongRouteMeters": 1400,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-172-cam-reed-fringe-bank",
-        "assetPath": "/assets/scenery/tier-r/172/r-172-cam-reed-fringe-bank.glb",
-        "distanceAlongRouteMeters": 600,
-        "bankSide": "left",
-        "lateralOffsetMeters": 18,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-172-ditton-pollard-willows",
-        "assetPath": "/assets/scenery/tier-r/172/r-172-ditton-pollard-willows.glb",
-        "distanceAlongRouteMeters": 1000,
-        "bankSide": "right",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      }
-    ],
-    "173": [
-      {
-        "modelId": "r-173-cam-railway-girder-bridge",
-        "assetPath": "/assets/scenery/tier-r/173/r-173-cam-railway-girder-bridge.glb",
-        "distanceAlongRouteMeters": 700,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 90,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-173-cam-timber-piled-towpath",
-        "assetPath": "/assets/scenery/tier-r/173/r-173-cam-timber-piled-towpath.glb",
-        "distanceAlongRouteMeters": 300,
-        "bankSide": "left",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-173-cam-meadow-willows",
-        "assetPath": "/assets/scenery/tier-r/173/r-173-cam-meadow-willows.glb",
-        "distanceAlongRouteMeters": 1100,
-        "bankSide": "right",
-        "lateralOffsetMeters": 18,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      }
-    ],
-    "174": [
-      {
-        "modelId": "r-174-chesterton-railway-bridge",
-        "assetPath": "/assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
-        "distanceAlongRouteMeters": 1550,
-        "bankSide": "centre",
-        "lateralOffsetMeters": 0,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-174-cam-timber-campshedding",
-        "assetPath": "/assets/scenery/tier-r/174/r-174-cam-timber-campshedding.glb",
-        "distanceAlongRouteMeters": 800,
-        "bankSide": "left",
-        "lateralOffsetMeters": 18,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      },
-      {
-        "modelId": "r-174-ditton-meadow-willows",
-        "assetPath": "/assets/scenery/tier-r/174/r-174-ditton-meadow-willows.glb",
-        "distanceAlongRouteMeters": 400,
-        "bankSide": "right",
-        "lateralOffsetMeters": 30,
-        "orientationDegrees": 0,
-        "scale": 1,
-        "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
-      }
-    ]
+  "$schemaVersion": 3,
+  "placements": {},
+  "venues": {
+    "v-1": {
+      "name": "Quinsig South to North",
+      "courses": [
+        "1",
+        "5",
+        "26",
+        "67",
+        "69",
+        "99",
+        "115",
+        "116",
+        "117"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-1-quinsig-riprap-shore",
+          "assetPath": "/assets/scenery/tier-r/1/r-1-quinsig-riprap-shore.glb",
+          "lat": 42.2601453,
+          "lng": -71.7500474,
+          "kind": "bank",
+          "authoredLateralMeters": 80,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "1",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-1-route-9-arch-bridge",
+          "assetPath": "/assets/scenery/tier-r/1/r-1-route-9-arch-bridge.glb",
+          "lat": 42.2700823,
+          "lng": -71.7513305,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "1",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-1-south-cove-gazebo",
+          "assetPath": "/assets/scenery/tier-r/1/r-1-south-cove-gazebo.glb",
+          "lat": 42.2471674,
+          "lng": -71.7466551,
+          "kind": "bank",
+          "authoredLateralMeters": 45,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "1",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-115-donahue-rowing-center",
+          "assetPath": "/assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
+          "lat": 42.290436,
+          "lng": -71.7549594,
+          "kind": "bank",
+          "authoredLateralMeters": 83,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "115",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 90535075,
+            "name": "Donahue Rowing Center"
+          }
+        },
+        {
+          "modelId": "r-115-quinsigamond-granite-riprap",
+          "assetPath": "/assets/scenery/tier-r/115/r-115-quinsigamond-granite-riprap.glb",
+          "lat": 42.2722189,
+          "lng": -71.7555311,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "115",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-115-wooded-turning-island",
+          "assetPath": "/assets/scenery/tier-r/115/r-115-wooded-turning-island.glb",
+          "lat": 42.25337,
+          "lng": -71.7483822,
+          "kind": "bank",
+          "authoredLateralMeters": 80,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "115",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-116-i290-lake-bridge",
+          "assetPath": "/assets/scenery/tier-r/116/r-116-i290-lake-bridge.glb",
+          "lat": 42.2941495,
+          "lng": -71.7577279,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 90,
+          "scale": 1,
+          "sourceCourseId": "116",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-116-regatta-point-finish-tower",
+          "assetPath": "/assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.glb",
+          "lat": 42.2758894,
+          "lng": -71.7568057,
+          "kind": "bank",
+          "authoredLateralMeters": 25,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "116",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-117-drc-floating-docks",
+          "assetPath": "/assets/scenery/tier-r/117/r-117-drc-floating-docks.glb",
+          "lat": 42.2903259,
+          "lng": -71.7561504,
+          "kind": "bank",
+          "authoredLateralMeters": 22,
+          "orientationDegrees": -90,
+          "scale": 1,
+          "sourceCourseId": "117",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-117-start-gazebo",
+          "assetPath": "/assets/scenery/tier-r/117/r-117-start-gazebo.glb",
+          "lat": 42.2857455,
+          "lng": -71.7563729,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 90,
+          "scale": 1,
+          "sourceCourseId": "117",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-3": {
+      "name": "Tail of the Lake",
+      "courses": [
+        "3",
+        "4",
+        "237",
+        "238"
+      ],
+      "anchors": []
+    },
+    "v-6": {
+      "name": "Upper Charles Cut to Dam - Upper Charles - Cut to Dam",
+      "courses": [
+        "6",
+        "7"
+      ],
+      "anchors": []
+    },
+    "v-8": {
+      "name": "Brno - Prygl Rokle - Sirka",
+      "courses": [
+        "8",
+        "9",
+        "11",
+        "12",
+        "13",
+        "50"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-11-brno-dam-wall",
+          "assetPath": "/assets/scenery/tier-r/11/r-11-brno-dam-wall.glb",
+          "lat": 49.2280636,
+          "lng": 16.5130087,
+          "kind": "bank",
+          "authoredLateralMeters": 200,
+          "orientationDegrees": -30,
+          "scale": 1,
+          "sourceCourseId": "11",
+          "sourceGates": 3,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-11-bystrc-forested-ridge",
+          "assetPath": "/assets/scenery/tier-r/11/r-11-bystrc-forested-ridge.glb",
+          "lat": 49.2343377,
+          "lng": 16.5147576,
+          "kind": "bank",
+          "authoredLateralMeters": 250,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "11",
+          "sourceGates": 3,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-11-prygl-rocky-wooded-shore",
+          "assetPath": "/assets/scenery/tier-r/11/r-11-prygl-rocky-wooded-shore.glb",
+          "lat": 49.2373754,
+          "lng": 16.5078964,
+          "kind": "bank",
+          "authoredLateralMeters": 40,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "11",
+          "sourceGates": 3,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-12-bystrc-ferry-pier-with-steamer",
+          "assetPath": "/assets/scenery/tier-r/12/r-12-bystrc-ferry-pier-with-steamer.glb",
+          "lat": 49.2411846,
+          "lng": 16.5071152,
+          "kind": "bank",
+          "authoredLateralMeters": 70,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "12",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-12-bystrc-wooded-ridge",
+          "assetPath": "/assets/scenery/tier-r/12/r-12-bystrc-wooded-ridge.glb",
+          "lat": 49.2384632,
+          "lng": 16.5101847,
+          "kind": "bank",
+          "authoredLateralMeters": 160,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "12",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-12-prygl-granite-rocky-shore",
+          "assetPath": "/assets/scenery/tier-r/12/r-12-prygl-granite-rocky-shore.glb",
+          "lat": 49.2429847,
+          "lng": 16.5043331,
+          "kind": "bank",
+          "authoredLateralMeters": 40,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "12",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-13-prygl-granite-outcrops",
+          "assetPath": "/assets/scenery/tier-r/13/r-13-prygl-granite-outcrops.glb",
+          "lat": 49.2346211,
+          "lng": 16.5112119,
+          "kind": "bank",
+          "authoredLateralMeters": 40,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "13",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-13-prygl-passenger-pier",
+          "assetPath": "/assets/scenery/tier-r/13/r-13-prygl-passenger-pier.glb",
+          "lat": 49.2323137,
+          "lng": 16.5118357,
+          "kind": "bank",
+          "authoredLateralMeters": 45,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "13",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-13-prygl-wooded-ridge",
+          "assetPath": "/assets/scenery/tier-r/13/r-13-prygl-wooded-ridge.glb",
+          "lat": 49.2311823,
+          "lng": 16.5160229,
+          "kind": "bank",
+          "authoredLateralMeters": 160,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "13",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-14": {
+      "name": "Prague - Primatorky 1k",
+      "courses": [
+        "14",
+        "57"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-14-vltava-granite-quay",
+          "assetPath": "/assets/scenery/tier-r/14/r-14-vltava-granite-quay.glb",
+          "lat": 50.0670909,
+          "lng": 14.4135898,
+          "kind": "bank",
+          "authoredLateralMeters": 4,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "14",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-14-vysehrad-basilica-on-rock",
+          "assetPath": "/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
+          "lat": 50.0665847,
+          "lng": 14.4163002,
+          "kind": "bank",
+          "authoredLateralMeters": 180,
+          "orientationDegrees": 0,
+          "scale": 2,
+          "sourceCourseId": "14",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-14-vysehrad-railway-bridge",
+          "assetPath": "/assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.glb",
+          "lat": 50.0693831,
+          "lng": 14.412706,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 2.5,
+          "sourceCourseId": "14",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-15": {
+      "name": "Delaware Lambertville 202 to Bridge Street",
+      "courses": [
+        "15"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-15-canal-towpath-stone-wall",
+          "assetPath": "/assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.glb",
+          "lat": 40.3704639,
+          "lng": -74.952234,
+          "kind": "bank",
+          "authoredLateralMeters": 35,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "15",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-15-lambertville-riverfront-rowhouses",
+          "assetPath": "/assets/scenery/tier-r/15/r-15-lambertville-riverfront-rowhouses.glb",
+          "lat": 40.3667738,
+          "lng": -74.949218,
+          "kind": "bank",
+          "authoredLateralMeters": 70,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "15",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-15-new-hope-lambertville-truss-bridge",
+          "assetPath": "/assets/scenery/tier-r/15/r-15-new-hope-lambertville-truss-bridge.glb",
+          "lat": 40.3648987,
+          "lng": -74.9488028,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "15",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 678465496,
+            "name": "New Hope-Lambertville Bridge"
+          }
+        }
+      ]
+    },
+    "v-17": {
+      "name": "Piestany",
+      "courses": [
+        "17"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-17-piestany-colonnade-bridge",
+          "assetPath": "/assets/scenery/tier-r/17/r-17-piestany-colonnade-bridge.glb",
+          "lat": 48.5730461,
+          "lng": 17.8279925,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "17",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        },
+        {
+          "modelId": "r-17-thermia-palace-spa-hotel",
+          "assetPath": "/assets/scenery/tier-r/17/r-17-thermia-palace-spa-hotel.glb",
+          "lat": 48.5869334,
+          "lng": 17.8409864,
+          "kind": "bank",
+          "authoredLateralMeters": 1095,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "17",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430",
+          "osm": {
+            "type": "way",
+            "id": 54532054,
+            "name": "Thermia Palace"
+          }
+        },
+        {
+          "modelId": "r-17-vah-stone-revetment",
+          "assetPath": "/assets/scenery/tier-r/17/r-17-vah-stone-revetment.glb",
+          "lat": 48.5765265,
+          "lng": 17.8302334,
+          "kind": "bank",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "17",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        }
+      ]
+    },
+    "v-18": {
+      "name": "Munich Regatta",
+      "courses": [
+        "18",
+        "19"
+      ],
+      "anchors": []
+    },
+    "v-21": {
+      "name": "Naarden - 500m",
+      "courses": [
+        "21",
+        "28",
+        "29"
+      ],
+      "anchors": []
+    },
+    "v-22": {
+      "name": "Vets HORR - Mortlake to Putney",
+      "courses": [
+        "22",
+        "23"
+      ],
+      "anchors": []
+    },
+    "v-32": {
+      "name": "Schuylkill 400m Dash",
+      "courses": [
+        "32",
+        "107",
+        "197",
+        "198",
+        "199"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-107-fairmount-park-woods",
+          "assetPath": "/assets/scenery/tier-r/107/r-107-fairmount-park-woods.glb",
+          "lat": 39.9897348,
+          "lng": -75.1978198,
+          "kind": "bank",
+          "authoredLateralMeters": 70,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "107",
+          "sourceGates": 5,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-107-kelly-drive-stone-wall",
+          "assetPath": "/assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.glb",
+          "lat": 39.9963653,
+          "lng": -75.1936825,
+          "kind": "bank",
+          "authoredLateralMeters": 35,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "107",
+          "sourceGates": 5,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-107-strawberry-mansion-bridge",
+          "assetPath": "/assets/scenery/tier-r/107/r-107-strawberry-mansion-bridge.glb",
+          "lat": 39.9952384,
+          "lng": -75.1938654,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "107",
+          "sourceGates": 5,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 145818797,
+            "name": "Strawberry Mansion Bridge"
+          }
+        }
+      ]
+    },
+    "v-36": {
+      "name": "Turin Silver Skiff",
+      "courses": [
+        "36",
+        "254",
+        "267",
+        "268",
+        "269",
+        "270"
+      ],
+      "anchors": []
+    },
+    "v-41": {
+      "name": "Potomac R - Roos Is Southbound",
+      "courses": [
+        "41",
+        "42",
+        "47",
+        "48",
+        "49"
+      ],
+      "anchors": []
+    },
+    "v-53": {
+      "name": "Kalfje - Hoop",
+      "courses": [
+        "53",
+        "209"
+      ],
+      "anchors": []
+    },
+    "v-56": {
+      "name": "WRMR - NBP",
+      "courses": [
+        "56",
+        "71",
+        "72"
+      ],
+      "anchors": []
+    },
+    "v-61": {
+      "name": "HOCR Rev C - HOCR with gates",
+      "courses": [
+        "61",
+        "66",
+        "97",
+        "125",
+        "142",
+        "153",
+        "166",
+        "236"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-125-charles-brick-arch-bridge",
+          "assetPath": "/assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.glb",
+          "lat": 42.3648608,
+          "lng": -71.1441215,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "125",
+          "sourceGates": 14,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-125-harvard-house-bell-tower",
+          "assetPath": "/assets/scenery/tier-r/125/r-125-harvard-house-bell-tower.glb",
+          "lat": 42.3615119,
+          "lng": -71.1554745,
+          "kind": "bank",
+          "authoredLateralMeters": 150,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "125",
+          "sourceGates": 14,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-142-charles-granite-edge-grass-bank",
+          "assetPath": "/assets/scenery/tier-r/142/r-142-charles-granite-edge-grass-bank.glb",
+          "lat": 42.3613615,
+          "lng": -71.1167344,
+          "kind": "bank",
+          "authoredLateralMeters": 6,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "142",
+          "sourceGates": 19,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-142-dunster-house-tower",
+          "assetPath": "/assets/scenery/tier-r/142/r-142-dunster-house-tower.glb",
+          "lat": 42.36859,
+          "lng": -71.1162654,
+          "kind": "bank",
+          "authoredLateralMeters": 136,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "142",
+          "sourceGates": 19,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "relation",
+            "id": 18002806,
+            "name": "Dunster House"
+          }
+        },
+        {
+          "modelId": "r-142-weeks-footbridge",
+          "assetPath": "/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
+          "lat": 42.3684801,
+          "lng": -71.1181391,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1.5,
+          "sourceCourseId": "142",
+          "sourceGates": 19,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 33727088,
+            "name": "Weeks Footbridge"
+          }
+        },
+        {
+          "modelId": "r-153-charles-granite-seawall",
+          "assetPath": "/assets/scenery/tier-r/153/r-153-charles-granite-seawall.glb",
+          "lat": 42.3689793,
+          "lng": -71.1236412,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "153",
+          "sourceGates": 35,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-153-harvard-house-tower",
+          "assetPath": "/assets/scenery/tier-r/153/r-153-harvard-house-tower.glb",
+          "lat": 42.3581941,
+          "lng": -71.1188194,
+          "kind": "bank",
+          "authoredLateralMeters": 160,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "153",
+          "sourceGates": 35,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-153-newell-boathouse",
+          "assetPath": "/assets/scenery/tier-r/153/r-153-newell-boathouse.glb",
+          "lat": 42.3697645,
+          "lng": -71.1258499,
+          "kind": "bank",
+          "authoredLateralMeters": 108,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "153",
+          "sourceGates": 35,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 29822119,
+            "name": "Newell Boat House"
+          }
+        }
+      ]
+    },
+    "v-78": {
+      "name": "Griggs Reservoir - Bridge to Bridge",
+      "courses": [
+        "78",
+        "79",
+        "80"
+      ],
+      "anchors": []
+    },
+    "v-85": {
+      "name": "Hoover Reservoir 1K - Hoover Resevoir 1K",
+      "courses": [
+        "85",
+        "86"
+      ],
+      "anchors": []
+    },
+    "v-90": {
+      "name": "HOTS - June GPS Speed Order - Rev B - HOTS",
+      "courses": [
+        "90",
+        "104",
+        "106",
+        "109",
+        "184",
+        "186",
+        "188",
+        "217",
+        "218",
+        "219",
+        "227",
+        "228",
+        "229",
+        "230",
+        "231",
+        "232",
+        "233",
+        "234",
+        "245",
+        "246",
+        "247",
+        "248",
+        "256"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-104-seekonk-boat-club-boathouse",
+          "assetPath": "/assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.glb",
+          "lat": 41.8295517,
+          "lng": -71.3782004,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "104",
+          "sourceGates": 9,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-104-seekonk-granite-seawall",
+          "assetPath": "/assets/scenery/tier-r/104/r-104-seekonk-granite-seawall.glb",
+          "lat": 41.8354161,
+          "lng": -71.3771878,
+          "kind": "bank",
+          "authoredLateralMeters": 12,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "104",
+          "sourceGates": 9,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-104-seekonk-park-woods",
+          "assetPath": "/assets/scenery/tier-r/104/r-104-seekonk-park-woods.glb",
+          "lat": 41.8389848,
+          "lng": -71.3747349,
+          "kind": "bank",
+          "authoredLateralMeters": 60,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "104",
+          "sourceGates": 9,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-106-crook-point-bascule-bridge",
+          "assetPath": "/assets/scenery/tier-r/106/r-106-crook-point-bascule-bridge.glb",
+          "lat": 41.8435279,
+          "lng": -71.3765256,
+          "kind": "bank",
+          "authoredLateralMeters": 20,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "106",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-106-narragansett-boat-club",
+          "assetPath": "/assets/scenery/tier-r/106/r-106-narragansett-boat-club.glb",
+          "lat": 41.8311656,
+          "lng": -71.3777489,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "106",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-106-seekonk-granite-riprap",
+          "assetPath": "/assets/scenery/tier-r/106/r-106-seekonk-granite-riprap.glb",
+          "lat": 41.8353896,
+          "lng": -71.3767737,
+          "kind": "bank",
+          "authoredLateralMeters": 22,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "106",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-109-narragansett-boat-club",
+          "assetPath": "/assets/scenery/tier-r/109/r-109-narragansett-boat-club.glb",
+          "lat": 41.8480023,
+          "lng": -71.3755136,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "109",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-109-seekonk-riprap-bank",
+          "assetPath": "/assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.glb",
+          "lat": 41.8381219,
+          "lng": -71.3770629,
+          "kind": "bank",
+          "authoredLateralMeters": 15,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "109",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-109-swan-point-wooded-bluff",
+          "assetPath": "/assets/scenery/tier-r/109/r-109-swan-point-wooded-bluff.glb",
+          "lat": 41.8316334,
+          "lng": -71.3769315,
+          "kind": "bank",
+          "authoredLateralMeters": 70,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "109",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-93": {
+      "name": "Fish Creek 2K",
+      "courses": [
+        "93",
+        "94",
+        "102",
+        "168"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-102-fish-creek-cattail-margin",
+          "assetPath": "/assets/scenery/tier-r/102/r-102-fish-creek-cattail-margin.glb",
+          "lat": 43.0693976,
+          "lng": -73.70306,
+          "kind": "bank",
+          "authoredLateralMeters": 6,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "102",
+          "sourceGates": 5,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-102-fish-creek-rowing-boathouse",
+          "assetPath": "/assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.glb",
+          "lat": 43.0739522,
+          "lng": -73.6979501,
+          "kind": "bank",
+          "authoredLateralMeters": 28,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "102",
+          "sourceGates": 5,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-102-saratoga-mixed-treeline",
+          "assetPath": "/assets/scenery/tier-r/102/r-102-saratoga-mixed-treeline.glb",
+          "lat": 43.0643423,
+          "lng": -73.7085913,
+          "kind": "bank",
+          "authoredLateralMeters": 45,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "102",
+          "sourceGates": 5,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-168-fish-creek-hardwood-treeline",
+          "assetPath": "/assets/scenery/tier-r/168/r-168-fish-creek-hardwood-treeline.glb",
+          "lat": 43.0644754,
+          "lng": -73.7099129,
+          "kind": "bank",
+          "authoredLateralMeters": 35,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "168",
+          "sourceGates": 7,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        },
+        {
+          "modelId": "r-168-fish-creek-reed-bank",
+          "assetPath": "/assets/scenery/tier-r/168/r-168-fish-creek-reed-bank.glb",
+          "lat": 43.0683543,
+          "lng": -73.7047272,
+          "kind": "bank",
+          "authoredLateralMeters": 6,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "168",
+          "sourceGates": 7,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        },
+        {
+          "modelId": "r-168-sra-fish-creek-boathouse",
+          "assetPath": "/assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.glb",
+          "lat": 43.0569796,
+          "lng": -73.7192505,
+          "kind": "bank",
+          "authoredLateralMeters": 22,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "168",
+          "sourceGates": 7,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        }
+      ]
+    },
+    "v-95": {
+      "name": "Lake Nockamixon Stake Race",
+      "courses": [
+        "95",
+        "96"
+      ],
+      "anchors": []
+    },
+    "v-114": {
+      "name": "Head of the Cuyahoga",
+      "courses": [
+        "114"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-114-cuyahoga-vertical-lift-bridge",
+          "assetPath": "/assets/scenery/tier-r/114/r-114-cuyahoga-vertical-lift-bridge.glb",
+          "lat": 41.4889739,
+          "lng": -81.6834097,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "114",
+          "sourceGates": 17,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-114-flats-cement-silos",
+          "assetPath": "/assets/scenery/tier-r/114/r-114-flats-cement-silos.glb",
+          "lat": 41.4922668,
+          "lng": -81.6918957,
+          "kind": "bank",
+          "authoredLateralMeters": 80,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "114",
+          "sourceGates": 17,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-114-flats-steel-bulkhead",
+          "assetPath": "/assets/scenery/tier-r/114/r-114-flats-steel-bulkhead.glb",
+          "lat": 41.4854287,
+          "lng": -81.6788402,
+          "kind": "bank",
+          "authoredLateralMeters": 35,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "114",
+          "sourceGates": 17,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-123": {
+      "name": "Hamburg - Fari 4200 Rev A",
+      "courses": [
+        "123",
+        "124"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-123-alster-brick-quay-lawn",
+          "assetPath": "/assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.glb",
+          "lat": 53.5893536,
+          "lng": 9.9972323,
+          "kind": "bank",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "123",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-123-krugkoppel-bridge",
+          "assetPath": "/assets/scenery/tier-r/123/r-123-krugkoppel-bridge.glb",
+          "lat": 53.5795691,
+          "lng": 9.9998254,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "123",
+          "sourceGates": 10,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-124-alster-brick-arch-bridge",
+          "assetPath": "/assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.glb",
+          "lat": 53.6076622,
+          "lng": 9.9957463,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "124",
+          "sourceGates": 17,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-124-alster-quay-wall-jetty",
+          "assetPath": "/assets/scenery/tier-r/124/r-124-alster-quay-wall-jetty.glb",
+          "lat": 53.5933911,
+          "lng": 9.993778,
+          "kind": "bank",
+          "authoredLateralMeters": 18,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "124",
+          "sourceGates": 17,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-124-white-alster-villa",
+          "assetPath": "/assets/scenery/tier-r/124/r-124-white-alster-villa.glb",
+          "lat": 53.5795873,
+          "lng": 9.9990685,
+          "kind": "bank",
+          "authoredLateralMeters": 45,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "124",
+          "sourceGates": 17,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-126": {
+      "name": "Head of the Pond - Rev A",
+      "courses": [
+        "126"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-126-cape-cod-shingled-boathouse",
+          "assetPath": "/assets/scenery/tier-r/126/r-126-cape-cod-shingled-boathouse.glb",
+          "lat": 41.6623707,
+          "lng": -70.491016,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "126",
+          "sourceGates": 12,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-126-kettle-pond-sand-beach-boulders",
+          "assetPath": "/assets/scenery/tier-r/126/r-126-kettle-pond-sand-beach-boulders.glb",
+          "lat": 41.6764643,
+          "lng": -70.4834491,
+          "kind": "bank",
+          "authoredLateralMeters": 25,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "126",
+          "sourceGates": 12,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-126-pitch-pine-treeline",
+          "assetPath": "/assets/scenery/tier-r/126/r-126-pitch-pine-treeline.glb",
+          "lat": 41.6684134,
+          "lng": -70.4917733,
+          "kind": "bank",
+          "authoredLateralMeters": 60,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "126",
+          "sourceGates": 12,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-140": {
+      "name": "Alphen aan den Rijn - Aarkanaal",
+      "courses": [
+        "140"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-140-aarkanaal-lift-bridge",
+          "assetPath": "/assets/scenery/tier-r/140/r-140-aarkanaal-lift-bridge.glb",
+          "lat": 52.1739377,
+          "lng": 4.7154653,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "140",
+          "sourceGates": 15,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-140-aarlanderveen-polder-mill",
+          "assetPath": "/assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.glb",
+          "lat": 52.1869496,
+          "lng": 4.7306272,
+          "kind": "bank",
+          "authoredLateralMeters": 80,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "140",
+          "sourceGates": 15,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-140-timber-beschoeiing-bank",
+          "assetPath": "/assets/scenery/tier-r/140/r-140-timber-beschoeiing-bank.glb",
+          "lat": 52.1982929,
+          "lng": 4.7370848,
+          "kind": "bank",
+          "authoredLateralMeters": 22,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "140",
+          "sourceGates": 15,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-141": {
+      "name": "House of Wines",
+      "courses": [
+        "141"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-141-marietta-stepped-levee",
+          "assetPath": "/assets/scenery/tier-r/141/r-141-marietta-stepped-levee.glb",
+          "lat": 39.429343,
+          "lng": -81.4691582,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "141",
+          "sourceGates": 7,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        }
+      ]
+    },
+    "v-143": {
+      "name": "Hudson Champlain Head Race",
+      "courses": [
+        "143"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-143-champlain-canal-riprap-bank",
+          "assetPath": "/assets/scenery/tier-r/143/r-143-champlain-canal-riprap-bank.glb",
+          "lat": 43.0803774,
+          "lng": -73.5757104,
+          "kind": "bank",
+          "authoredLateralMeters": 40,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "143",
+          "sourceGates": 6,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-143-route-29-schuylerville-bridge",
+          "assetPath": "/assets/scenery/tier-r/143/r-143-route-29-schuylerville-bridge.glb",
+          "lat": 43.0980818,
+          "lng": -73.5737381,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "143",
+          "sourceGates": 6,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-143-saratoga-monument",
+          "assetPath": "/assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
+          "lat": 43.0985275,
+          "lng": -73.5932741,
+          "kind": "bank",
+          "authoredLateralMeters": 1489,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "143",
+          "sourceGates": 6,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 808536496,
+            "name": "Saratoga Monument"
+          }
+        }
+      ]
+    },
+    "v-146": {
+      "name": "Thyro",
+      "courses": [
+        "146",
+        "147",
+        "149",
+        "150",
+        "170",
+        "205",
+        "272",
+        "273",
+        "274"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-146-thyro-boathouse",
+          "assetPath": "/assets/scenery/tier-r/146/r-146-thyro-boathouse.glb",
+          "lat": 52.2246816,
+          "lng": 6.8451541,
+          "kind": "bank",
+          "authoredLateralMeters": 65,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "146",
+          "sourceGates": 4,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 2756013928,
+            "name": "E.R.V. Thyro"
+          }
+        },
+        {
+          "modelId": "r-146-twentekanaal-riprap-bank",
+          "assetPath": "/assets/scenery/tier-r/146/r-146-twentekanaal-riprap-bank.glb",
+          "lat": 52.2365584,
+          "lng": 6.8327257,
+          "kind": "bank",
+          "authoredLateralMeters": 26,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "146",
+          "sourceGates": 4,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-147-canal-basalt-riprap-bank",
+          "assetPath": "/assets/scenery/tier-r/147/r-147-canal-basalt-riprap-bank.glb",
+          "lat": 52.2259629,
+          "lng": 6.8508829,
+          "kind": "bank",
+          "authoredLateralMeters": 28,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "147",
+          "sourceGates": 4,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-147-twentekanaal-bowstring-bridge",
+          "assetPath": "/assets/scenery/tier-r/147/r-147-twentekanaal-bowstring-bridge.glb",
+          "lat": 52.234249,
+          "lng": 6.8369763,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "147",
+          "sourceGates": 4,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-149-canal-riprap-revetment",
+          "assetPath": "/assets/scenery/tier-r/149/r-149-canal-riprap-revetment.glb",
+          "lat": 52.2228462,
+          "lng": 6.8488307,
+          "kind": "bank",
+          "authoredLateralMeters": 10,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "149",
+          "sourceGates": 3,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-150-thyro-boathouse-vlot",
+          "assetPath": "/assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.glb",
+          "lat": 52.2246816,
+          "lng": 6.8451541,
+          "kind": "bank",
+          "authoredLateralMeters": 65,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "150",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 2756013928,
+            "name": "E.R.V. Thyro"
+          }
+        },
+        {
+          "modelId": "r-150-twentekanaal-riprap-bank",
+          "assetPath": "/assets/scenery/tier-r/150/r-150-twentekanaal-riprap-bank.glb",
+          "lat": 52.2243636,
+          "lng": 6.8466413,
+          "kind": "bank",
+          "authoredLateralMeters": 22,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "150",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-170-basalt-riprap-canal-bank",
+          "assetPath": "/assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.glb",
+          "lat": 52.2253093,
+          "lng": 6.8450292,
+          "kind": "bank",
+          "authoredLateralMeters": 25,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "170",
+          "sourceGates": 6,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-170-twente-poplar-row",
+          "assetPath": "/assets/scenery/tier-r/170/r-170-twente-poplar-row.glb",
+          "lat": 52.2304243,
+          "lng": 6.8438902,
+          "kind": "bank",
+          "authoredLateralMeters": 45,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "170",
+          "sourceGates": 6,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-170-twentekanaal-girder-bridge",
+          "assetPath": "/assets/scenery/tier-r/170/r-170-twentekanaal-girder-bridge.glb",
+          "lat": 52.227867,
+          "lng": 6.8450014,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "170",
+          "sourceGates": 6,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        }
+      ]
+    },
+    "v-154": {
+      "name": "Head of the Red",
+      "courses": [
+        "154",
+        "156"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-154-bay-riprap-marsh-levee",
+          "assetPath": "/assets/scenery/tier-r/154/r-154-bay-riprap-marsh-levee.glb",
+          "lat": 37.5380529,
+          "lng": -122.1932917,
+          "kind": "bank",
+          "authoredLateralMeters": 25,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "154",
+          "sourceGates": 11,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-154-cargill-salt-piles",
+          "assetPath": "/assets/scenery/tier-r/154/r-154-cargill-salt-piles.glb",
+          "lat": 37.5156105,
+          "lng": -122.2136917,
+          "kind": "bank",
+          "authoredLateralMeters": 300,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "154",
+          "sourceGates": 11,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-154-redwood-city-cement-silos",
+          "assetPath": "/assets/scenery/tier-r/154/r-154-redwood-city-cement-silos.glb",
+          "lat": 37.5265355,
+          "lng": -122.1997072,
+          "kind": "bank",
+          "authoredLateralMeters": 60,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "154",
+          "sourceGates": 11,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-156-bay-levee-riprap",
+          "assetPath": "/assets/scenery/tier-r/156/r-156-bay-levee-riprap.glb",
+          "lat": 37.51064,
+          "lng": -122.2126011,
+          "kind": "bank",
+          "authoredLateralMeters": 25,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "156",
+          "sourceGates": 4,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-156-redwood-city-salt-pile",
+          "assetPath": "/assets/scenery/tier-r/156/r-156-redwood-city-salt-pile.glb",
+          "lat": 37.5072111,
+          "lng": -122.2180565,
+          "kind": "bank",
+          "authoredLateralMeters": 120,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "156",
+          "sourceGates": 4,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+        },
+        {
+          "modelId": "r-156-redwood-creek-marina-houseboats",
+          "assetPath": "/assets/scenery/tier-r/156/r-156-redwood-creek-marina-houseboats.glb",
+          "lat": 37.502159,
+          "lng": -122.2125037,
+          "kind": "bank",
+          "authoredLateralMeters": 605,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "156",
+          "sourceGates": 4,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 648762059,
+            "name": "Redwood City Yacht Harbor"
+          }
+        }
+      ]
+    },
+    "v-163": {
+      "name": "Kief-Race",
+      "courses": [
+        "163",
+        "164"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-163-kief-finish-tower",
+          "assetPath": "/assets/scenery/tier-r/163/r-163-kief-finish-tower.glb",
+          "lat": 49.4397026,
+          "lng": 8.4699541,
+          "kind": "bank",
+          "authoredLateralMeters": 15,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "163",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        },
+        {
+          "modelId": "r-163-kief-gravel-reed-shore",
+          "assetPath": "/assets/scenery/tier-r/163/r-163-kief-gravel-reed-shore.glb",
+          "lat": 49.4391594,
+          "lng": 8.4581301,
+          "kind": "bank",
+          "authoredLateralMeters": 4,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "163",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        },
+        {
+          "modelId": "r-163-rhine-floodplain-poplars",
+          "assetPath": "/assets/scenery/tier-r/163/r-163-rhine-floodplain-poplars.glb",
+          "lat": 49.4397772,
+          "lng": 8.4629773,
+          "kind": "bank",
+          "authoredLateralMeters": 40,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "163",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        },
+        {
+          "modelId": "r-164-grosskraftwerk-mannheim",
+          "assetPath": "/assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.glb",
+          "lat": 49.4422066,
+          "lng": 8.4982119,
+          "kind": "bank",
+          "authoredLateralMeters": 1174,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "164",
+          "sourceGates": 8,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430",
+          "osm": {
+            "type": "way",
+            "id": 152506744,
+            "name": "Großkraftwerk Mannheim"
+          }
+        },
+        {
+          "modelId": "r-164-rhein-riprap-bank",
+          "assetPath": "/assets/scenery/tier-r/164/r-164-rhein-riprap-bank.glb",
+          "lat": 49.4607349,
+          "lng": 8.4494776,
+          "kind": "bank",
+          "authoredLateralMeters": 10,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "164",
+          "sourceGates": 8,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        },
+        {
+          "modelId": "r-164-rheinauen-poplar-stand",
+          "assetPath": "/assets/scenery/tier-r/164/r-164-rheinauen-poplar-stand.glb",
+          "lat": 49.4478641,
+          "lng": 8.4464726,
+          "kind": "bank",
+          "authoredLateralMeters": 50,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "164",
+          "sourceGates": 8,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46294671430"
+        }
+      ]
+    },
+    "v-171": {
+      "name": "Cambridge Cam courses - Head of the Cam",
+      "courses": [
+        "171",
+        "172",
+        "173",
+        "174"
+      ],
+      "anchors": [
+        {
+          "modelId": "r-171-cam-piled-grass-bank",
+          "assetPath": "/assets/scenery/tier-r/171/r-171-cam-piled-grass-bank.glb",
+          "lat": 52.2244933,
+          "lng": 0.1584747,
+          "kind": "bank",
+          "authoredLateralMeters": 14,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "171",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-171-cam-railway-girder-bridge",
+          "assetPath": "/assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
+          "lat": 52.2185236,
+          "lng": 0.1482169,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "171",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-171-ditton-meadow-willows",
+          "assetPath": "/assets/scenery/tier-r/171/r-171-ditton-meadow-willows.glb",
+          "lat": 52.227933,
+          "lng": 0.1633979,
+          "kind": "bank",
+          "authoredLateralMeters": 25,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "171",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-172-cam-reed-fringe-bank",
+          "assetPath": "/assets/scenery/tier-r/172/r-172-cam-reed-fringe-bank.glb",
+          "lat": 52.2281859,
+          "lng": 0.1651055,
+          "kind": "bank",
+          "authoredLateralMeters": 18,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "172",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-172-ditton-pollard-willows",
+          "assetPath": "/assets/scenery/tier-r/172/r-172-ditton-pollard-willows.glb",
+          "lat": 52.2258588,
+          "lng": 0.1604706,
+          "kind": "bank",
+          "authoredLateralMeters": 30,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "172",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-173-cam-meadow-willows",
+          "assetPath": "/assets/scenery/tier-r/173/r-173-cam-meadow-willows.glb",
+          "lat": 52.2244164,
+          "lng": 0.1610486,
+          "kind": "bank",
+          "authoredLateralMeters": 18,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "173",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-173-cam-timber-piled-towpath",
+          "assetPath": "/assets/scenery/tier-r/173/r-173-cam-timber-piled-towpath.glb",
+          "lat": 52.2300777,
+          "lng": 0.168421,
+          "kind": "bank",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "173",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-174-cam-timber-campshedding",
+          "assetPath": "/assets/scenery/tier-r/174/r-174-cam-timber-campshedding.glb",
+          "lat": 52.2263802,
+          "lng": 0.1641546,
+          "kind": "bank",
+          "authoredLateralMeters": 18,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "174",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        },
+        {
+          "modelId": "r-174-chesterton-railway-bridge",
+          "assetPath": "/assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
+          "lat": 52.2210789,
+          "lng": 0.1572298,
+          "kind": "span",
+          "authoredLateralMeters": 0,
+          "orientationDegrees": 0,
+          "scale": 1,
+          "sourceCourseId": "174",
+          "sourceGates": 2,
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+        }
+      ]
+    },
+    "v-175": {
+      "name": "Stonehaven Return",
+      "courses": [
+        "175",
+        "176",
+        "177",
+        "178",
+        "181",
+        "182"
+      ],
+      "anchors": []
+    },
+    "v-195": {
+      "name": "Wansbeck LDS and SBH 2024",
+      "courses": [
+        "195",
+        "196"
+      ],
+      "anchors": []
+    },
+    "v-204": {
+      "name": "Twentsche Winter Wedstrijden (4 km) - Courses",
+      "courses": [
+        "204",
+        "271"
+      ],
+      "anchors": []
+    },
+    "v-211": {
+      "name": "Cooper River - Untitled project",
+      "courses": [
+        "211",
+        "212",
+        "213"
+      ],
+      "anchors": []
+    },
+    "v-214": {
+      "name": "Zwolsche Vecht - Zwolsche 3km",
+      "courses": [
+        "214",
+        "215",
+        "216"
+      ],
+      "anchors": []
+    },
+    "v-258": {
+      "name": "Rijnland 10km Challenge",
+      "courses": [
+        "258",
+        "262",
+        "263",
+        "264",
+        "265",
+        "266"
+      ],
+      "anchors": []
+    },
+    "v-275": {
+      "name": "2026 RCRC Gold Skiff",
+      "courses": [
+        "275",
+        "276"
+      ],
+      "anchors": []
+    }
   }
 }
