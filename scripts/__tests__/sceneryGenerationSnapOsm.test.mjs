@@ -13,6 +13,7 @@ import {
   featureOf,
   formatSnapSummary,
   matchAnchor,
+  namePattern,
   normaliseName,
   overpassQuery,
   slugTerms,
@@ -97,6 +98,32 @@ describe('matchAnchor rules', () => {
     expect(matchAnchor(anchor('r-146-thyro-boathouse', 'bank', 52.25, 6.85), features).skip).toMatch(/ambiguous/);
   });
 
+  it('does not take "Vysehrad Monsters" for the Vysehrad basilica (a short word inside a longer one)', () => {
+    const features = [node(7, 'Vyšehrad Monsters', 50.064, 14.418, { tourism: 'artwork' })].map(featureOf);
+    expect(matchAnchor(anchor('r-171-vysehrad-basilica-on-rock', 'bank', 50.064, 14.419), features).feature).toBeUndefined();
+  });
+
+  it('does not read "cam" inside "Cambridge"', () => {
+    const features = [
+      { type: 'way', id: 8, center: { lat: 52.21, lon: 0.14 }, tags: { name: 'Cambridge Line', bridge: 'yes', railway: 'rail' } },
+    ].map(featureOf);
+    expect(matchAnchor(anchor('r-1-cam-railway-girder-bridge', 'span', 52.21, 0.141), features).feature).toBeUndefined();
+  });
+
+  it('does not put a railway bridge kit on a footbridge', () => {
+    const features = [
+      { type: 'way', id: 9, center: { lat: 52.216, lon: 0.147 }, tags: { name: 'Abbey-Chesterton Bridge', bridge: 'yes', highway: 'cycleway' } },
+    ].map(featureOf);
+    expect(matchAnchor(anchor('r-1-chesterton-railway-bridge', 'span', 52.216, 0.146), features).feature).toBeUndefined();
+  });
+
+  it('puts a railway bridge kit on the railway bridge of that name', () => {
+    const features = [
+      { type: 'way', id: 10, center: { lat: 52.216, lon: 0.147 }, tags: { name: 'Chesterton Railway Bridge', bridge: 'yes', railway: 'rail' } },
+    ].map(featureOf);
+    expect(matchAnchor(anchor('r-1-chesterton-railway-bridge', 'span', 52.216, 0.146), features).feature.id).toBe(10);
+  });
+
   it('does not reach past the snap radius', () => {
     const far = node(6, 'Newell Boat House', 42.37 + (MAX_SNAP_M + 500) / 111_320, -71.12, { building: 'boathouse' });
     expect(matchAnchor(anchor('r-153-newell-boathouse', 'bank', 42.37, -71.12), [featureOf(far)]).skip).toBe('no OSM match');
@@ -171,5 +198,14 @@ describe('summary and query', () => {
     expect(q).toContain('nwr["name"]["bridge"](1,2,3,4);');
     expect(q).toContain('nwr["name"]["building"](1,2,3,4);');
     expect(q).toContain('out center tags;');
+  });
+
+  it('narrows each key to the venue\'s names, loosely enough for accents and ß', () => {
+    const re = new RegExp(namePattern(['vysehrad', 'grosskraftwerk']), 'i');
+    expect(re.test('Vyšehrad')).toBe(true);
+    expect(re.test('Großkraftwerk Mannheim')).toBe(true);
+    expect(re.test('Charles River')).toBe(false);
+    const q = overpassQuery('1,2,3,4', ['newell']);
+    expect(q).toMatch(/nwr\["name"~"[^"]+",i\]\["building"\]\(1,2,3,4\);/);
   });
 });
