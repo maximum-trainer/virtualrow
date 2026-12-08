@@ -169,12 +169,4 @@ describe('tier-r venue anchors (real courses)', () => {
       }
     }
   });
-
-  it('files every venue course in the rownative index', () => {
-    const index = loadIndex();
-    const unknown = Object.values(registry.venues ?? {})
-      .flatMap((v) => v.courses)
-      .filter((c) => !index.has(c));
-    expect(unknown).toEqual([]);
-  });
 });

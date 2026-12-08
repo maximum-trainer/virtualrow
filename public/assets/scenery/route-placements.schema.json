@@ -189,6 +189,32 @@
         },
         "sourceRun": {
           "type": "string"
+        },
+        "osm": {
+          "type": "object",
+          "description": "The OpenStreetMap feature this kit was snapped to (snap-osm.mjs).",
+          "required": [
+            "type",
+            "id",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "node",
+                "way",
+                "relation"
+              ]
+            },
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
         }
       }
     }
