@@ -1,0 +1,2859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Every change landed on VirtualRow's main branch since 1 November 2026." />
+  <title>VirtualRow — Change log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0b1220;
+      color: #e8f0fa;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: #4a9bff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+
+    .page { max-width: 880px; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
+    header.hero h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; }
+    header.hero .lede { color: #b4c6dd; margin-top: 0.5rem; }
+    header.hero .nav { margin-top: 1rem; font-size: 0.95rem; color: #7a94b0; }
+    header.hero .nav a { color: #7a94b0; }
+
+    .list { list-style: none; margin: 2rem 0 0; display: flex; flex-direction: column; gap: 1rem; }
+    .release {
+      padding: 1rem 1.25rem;
+      border-radius: 14px;
+      background: #111927;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .release[data-kind="promotion"] { border-color: rgba(74,155,255,0.35); }
+    .release-head {
+      display: flex; flex-wrap: wrap; gap: 0.75rem;
+      align-items: baseline; font-size: 0.95rem;
+    }
+    .release-head time { color: #7a94b0; }
+    .badge {
+      font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 0.15rem 0.55rem; border-radius: 999px;
+      background: rgba(74,155,255,0.18); color: #a7cbff;
+    }
+    .commits { list-style: disc; margin: 0.75rem 0 0; padding-left: 1.5rem; display: flex; flex-direction: column; gap: 0.35rem; }
+    .commits li { line-height: 1.45; }
+    .commit-title { margin-right: 0.35rem; }
+    .commit-sha { opacity: 0.6; margin-left: 0.25rem; }
+    .direct-title { margin: 0.5rem 0 0; }
+    .empty { color: #7a94b0; margin-top: 1rem; }
+    footer.foot { margin-top: 2.5rem; color: #7a94b0; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <h1>Change log</h1>
+      <p class="lede">
+        Every release landed on <a href="https://github.com/maximum-trainer/virtualrow/commits/main" rel="noreferrer noopener"><code>main</code></a>
+        since 1 November 2026. Each entry links to its pull request and to the commit on GitHub; the
+        short SHA identifies the deployed build.
+      </p>
+      <p class="nav">
+        <a href="/virtualrow/">← VirtualRow</a>
+        &nbsp;·&nbsp;
+        <a href="/virtualrow/app/">Open the app</a>
+      </p>
+    </header>
+    <ol class="list" data-testid="changelog-list"><li class="release" data-kind="promotion">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0ce6515e4ff971d2503c82f9da45711ecfa20ea0" rel="noreferrer noopener"><code>0ce6515</code></a>
+          <time datetime="2026-12-08T07:47:14+00:00">8 Dec 2026</time>
+          <span class="badge">promotion</span>
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1099" rel="noreferrer noopener">PR #1099</a>
+        </div>
+        <ul class="commits"><li>
+                  <span class="commit-title">fix(telemetry): drop benign ResizeObserver loop warnings (#1097)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1097" rel="noreferrer noopener">#1097</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/2ee4b6f2e3a2466f9dd22a20fd72b80bac0c4295" rel="noreferrer noopener"><code>2ee4b6f</code></a>
+                </li><li>
+                  <span class="commit-title">chore(ratchet): repopulate strict-typing snapshot (360 files)</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/22ef63a85969280f1fdf07bddc78a07708565285" rel="noreferrer noopener"><code>22ef63a</code></a>
+                </li><li>
+                  <span class="commit-title">fix(engine): restore debug multiplayer simulator visibility</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/8915b5eef5fb909e80f3f79d040e7bf87345ac39" rel="noreferrer noopener"><code>8915b5e</code></a>
+                </li></ul>
+      </li>
+<li class="release" data-kind="promotion">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/bbad7b6571a3d635a346d7adcf5a20be9d0ece7a" rel="noreferrer noopener"><code>bbad7b6</code></a>
+          <time datetime="2026-12-08T06:09:15+00:00">8 Dec 2026</time>
+          <span class="badge">promotion</span>
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1094" rel="noreferrer noopener">PR #1094</a>
+        </div>
+        <ul class="commits"><li>
+                  <span class="commit-title">test(scenery): raise timeouts for contention-prone tests on laptop pre-push</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/7818fd01ef689b7a3f4084b9690b9ddaba7e6cf4" rel="noreferrer noopener"><code>7818fd0</code></a>
+                </li><li>
+                  <span class="commit-title">chore(strict): drop 360 now-passing files from the ratchet</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/53533f27dc11579d5e890f07a658193a82e913a8" rel="noreferrer noopener"><code>53533f2</code></a>
+                </li><li>
+                  <span class="commit-title">feat(presence): send rower appearance over presence (#1083 Phase 5 / D5)</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/e19f791c614f9958c85de7d7b0c987e73b6a6a35" rel="noreferrer noopener"><code>e19f791</code></a>
+                </li><li>
+                  <span class="commit-title">feat(row): wire the presence publisher into the ride loop (#1083 Phase 4)</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/8f9b0f41b9d1b8dfecde3c93d14c7d6d55bd847d" rel="noreferrer noopener"><code>8f9b0f4</code></a>
+                </li><li>
+                  <span class="commit-title">feat(presence): local publisher + appearance resolver port (#1083 Phase 3)</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/cdf987d5ccab0850c40ec1870d18892c92d751ba" rel="noreferrer noopener"><code>cdf987d</code></a>
+                </li><li>
+                  <span class="commit-title">feat(engine): draw a rower on each remote hull at its own stroke phase (#1083 Phase 2)</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/fd58fb2c9754de2cf57f068f8304c0adaa8abc66" rel="noreferrer noopener"><code>fd58fb2</code></a>
+                </li><li>
+                  <span class="commit-title">docs(site): add technical documentation grid to landing page (#1091)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1091" rel="noreferrer noopener">#1091</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/242e66a0cb0161234d473be990bcf96891ebb585" rel="noreferrer noopener"><code>242e66a</code></a>
+                </li><li>
+                  <span class="commit-title">docs: application + rendering + deployment + observability (#1087)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1087" rel="noreferrer noopener">#1087</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/83cbd4cf0e75d19d31d8909329ae4a54e0b6ed69" rel="noreferrer noopener"><code>83cbd4c</code></a>
+                </li><li>
+                  <span class="commit-title">feat(presence): carry stroke phase + drive ratio for remote rowers (#1083 D1) (#1084)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1084" rel="noreferrer noopener">#1084</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/e543f49761d3e8c622c49b094c0c0ed30f2c43bb" rel="noreferrer noopener"><code>e543f49</code></a>
+                </li></ul>
+      </li>
+<li class="release" data-kind="promotion">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/7546d70e1533e905307fb82a42f9436d2853ba33" rel="noreferrer noopener"><code>7546d70</code></a>
+          <time datetime="2026-12-06T21:23:30+00:00">6 Dec 2026</time>
+          <span class="badge">promotion</span>
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1082" rel="noreferrer noopener">PR #1082</a>
+        </div>
+        <ul class="commits"><li>
+                  <span class="commit-title">fix(renderer): scull loops round the basin buoy; land wraps the basins (#1081)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1081" rel="noreferrer noopener">#1081</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/049786a8063cda43b737ba17fe48544bf8c27c1d" rel="noreferrer noopener"><code>049786a</code></a>
+                </li><li>
+                  <span class="commit-title">fix(fleet): don&#39;t crash the frame loop when a remote roster arrives (#1080)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1080" rel="noreferrer noopener">#1080</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/79d458e4141d66203241fd640fc3c4bf7eacb61f" rel="noreferrer noopener"><code>79d458e</code></a>
+                </li></ul>
+      </li>
+<li class="release" data-kind="promotion">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a025e864d603dd00464058f3a9a97df273265bcd" rel="noreferrer noopener"><code>a025e86</code></a>
+          <time datetime="2026-12-06T19:28:57+00:00">6 Dec 2026</time>
+          <span class="badge">promotion</span>
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1074" rel="noreferrer noopener">PR #1074</a>
+        </div>
+        <ul class="commits"><li>
+                  <span class="commit-title">Revert &quot;feat(renderer): pre-tonemap scene exposure, retire vegetation gain (#1040 FR3) (#1044)&quot; (#1079)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1079" rel="noreferrer noopener">#1079</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/e55b3489a08d79adee9977acbbd94210572ccd4e" rel="noreferrer noopener"><code>e55b348</code></a>
+                </li><li>
+                  <span class="commit-title">fix(deps): hold maplibre-gl at 6.15 (6.21 worker never loads)</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/c2d933ee1069a661cfb50f10f5cc9b4dadd76864" rel="noreferrer noopener"><code>c2d933e</code></a>
+                </li><li>
+                  <span class="commit-title">chore(deps): collapse the open Dependabot bumps into dev</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/49dc556f3d2c0f1a3e5c2d6c06b880280585a7d1" rel="noreferrer noopener"><code>49dc556</code></a>
+                </li><li>
+                  <span class="commit-title">chore(deps): bump peter-evans/create-pull-request from 7 to 8</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/71b86b46dd8c28521f0aa9c700e39c181e58f33c" rel="noreferrer noopener"><code>71b86b4</code></a>
+                </li><li>
+                  <span class="commit-title">chore(deps): bump actions/upload-artifact from 4 to 7</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/a331105ac6aa608830b3fe9555edbd37883a1b5a" rel="noreferrer noopener"><code>a331105</code></a>
+                </li><li>
+                  <span class="commit-title">chore(deps): bump actions/setup-python from 5 to 7</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/21d6100cb67b51edc11ba519cd6a6e46c157545e" rel="noreferrer noopener"><code>21d6100</code></a>
+                </li><li>
+                  <span class="commit-title">chore(deps): bump actions/setup-node from 4 to 7</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/78deb21767814f5eff739227a7d787883cf1aa32" rel="noreferrer noopener"><code>78deb21</code></a>
+                </li><li>
+                  <span class="commit-title">chore(deps): bump actions/download-artifact from 4 to 8</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/5a2eee5307ff96ab88e62daf844bae4e2410210a" rel="noreferrer noopener"><code>5a2eee5</code></a>
+                </li><li>
+                  <span class="commit-title">test(e2e): signed-in deployment smoke for routes</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/dc327d2b02657e059eec8db8bf23a3402d3ac5ff" rel="noreferrer noopener"><code>dc327d2</code></a>
+                </li><li>
+                  <span class="commit-title">chore(ratchet): repopulate #892 strict-typing allow-list</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/0781afe0e298456f0fe654ef38662d4675724905" rel="noreferrer noopener"><code>0781afe</code></a>
+                </li><li>
+                  <span class="commit-title">fix(security): bounds-check sim-server step delays so CodeQL sees the sanitiser</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/436403aa6ccc042e102ce51297d85bcc3020fb00" rel="noreferrer noopener"><code>436403a</code></a>
+                </li><li>
+                  <span class="commit-title">fix(security): resolve the 8 open CodeQL alerts</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/10c1210a261424ede0163964d98b2c0980b45be3" rel="noreferrer noopener"><code>10c1210</code></a>
+                </li></ul>
+      </li>
+<li class="release" data-kind="promotion">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ee2a8a7f4988321e81efd53bee319396c2c722e1" rel="noreferrer noopener"><code>ee2a8a7</code></a>
+          <time datetime="2026-12-06T14:58:15+00:00">6 Dec 2026</time>
+          <span class="badge">promotion</span>
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1056" rel="noreferrer noopener">PR #1056</a>
+        </div>
+        <ul class="commits"><li>
+                  <span class="commit-title">ci: only dev may merge into main (#1047) (#1055)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1055" rel="noreferrer noopener">#1055</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/c2645eb60abf5abffecc66d11c07b2ea9777cb59" rel="noreferrer noopener"><code>c2645eb</code></a>
+                </li></ul>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/cd8ab9a32d199ed300c7aece921cb6b7b9c838f8" rel="noreferrer noopener"><code>cd8ab9a</code></a>
+          <time datetime="2026-12-06T14:29:20+00:00">6 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1054" rel="noreferrer noopener">PR #1054</a>
+        </div>
+        <p class="direct-title">Promote dev to main: Concept2 callback fix, release version (#1054)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5d1c86cf791f91dd99c1e737d78c02b33a043a8d" rel="noreferrer noopener"><code>5d1c86c</code></a>
+          <time datetime="2026-12-06T10:57:54+00:00">6 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1050" rel="noreferrer noopener">PR #1050</a>
+        </div>
+        <p class="direct-title">Enrich OSM building fixtures for #1040 FR7 HQ hero cone (#1050)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/99b9dda2cdecd1adfb67efa8568d69066509456e" rel="noreferrer noopener"><code>99b9dda</code></a>
+          <time datetime="2026-12-06T09:49:50+00:00">6 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1049" rel="noreferrer noopener">PR #1049</a>
+        </div>
+        <p class="direct-title">test(routeSimplification): raise timeout for the 20k-point stack-safety test (#588 FR4) (#1049)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/7aee4c360726d51982c41c02de3cb562a9ff91e6" rel="noreferrer noopener"><code>7aee4c3</code></a>
+          <time datetime="2026-12-06T08:32:27+00:00">6 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1048" rel="noreferrer noopener">PR #1048</a>
+        </div>
+        <p class="direct-title">feat(deploy): dev + prod side by side, no debug in production (#1047) (#1048)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6e22b2bcc9d7f1527efe68c056c1b3c0d248504a" rel="noreferrer noopener"><code>6e22b2b</code></a>
+          <time datetime="2026-12-05T20:40:31+00:00">5 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1046" rel="noreferrer noopener">PR #1046</a>
+        </div>
+        <p class="direct-title">test(mobile): emulated Android/iOS browser parity (#1045) (#1046)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a7f2495f23ac441d38fd334f9edfb1a7cbc8175d" rel="noreferrer noopener"><code>a7f2495</code></a>
+          <time datetime="2026-12-05T19:26:35+00:00">5 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1044" rel="noreferrer noopener">PR #1044</a>
+        </div>
+        <p class="direct-title">feat(renderer): pre-tonemap scene exposure, retire vegetation gain (#1040 FR3) (#1044)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/621ad804deda02dccf4df0c491fe0c858eb41326" rel="noreferrer noopener"><code>621ad80</code></a>
+          <time datetime="2026-12-05T11:11:39+00:00">5 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1043" rel="noreferrer noopener">PR #1043</a>
+        </div>
+        <p class="direct-title">feat(renderer): bake per-vertex AO into kit GLBs (#1040 FR1) (#1043)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/48da2e435ce3fc4b936cd36f4312775e021fb00e" rel="noreferrer noopener"><code>48da2e4</code></a>
+          <time datetime="2026-12-05T09:58:34+00:00">5 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1042" rel="noreferrer noopener">PR #1042</a>
+        </div>
+        <p class="direct-title">feat(auth): push rows to Concept2 Logbook on save (#999 phase 5) (#1042)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/2f7fa58d3691a4b01c1777c469cf502ad1c45322" rel="noreferrer noopener"><code>2f7fa58</code></a>
+          <time datetime="2026-12-05T09:52:36+00:00">5 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1041" rel="noreferrer noopener">PR #1041</a>
+        </div>
+        <p class="direct-title">feat(auth): link Concept2 Logbook with Worker-proxied OAuth (#999 phase 4) (#1041)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5f5b154067ab9abeb890513aad2bd445bf888724" rel="noreferrer noopener"><code>5f5b154</code></a>
+          <time datetime="2026-12-05T07:41:59+00:00">5 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1039" rel="noreferrer noopener">PR #1039</a>
+        </div>
+        <p class="direct-title">Add FTMS and Multiplayer simulators to the Debug panel (#1039)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6c337a0bb5f4c1ddb4ff2cfc4cd4413ad5f0cb29" rel="noreferrer noopener"><code>6c337a0</code></a>
+          <time datetime="2026-12-04T16:10:03+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1038" rel="noreferrer noopener">PR #1038</a>
+        </div>
+        <p class="direct-title">docs(site): cover multiplayer / live rowers with feature card + hero shot (#1034) (#1038)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3cf5ad5407385aa73166146f28c95b338eca1eab" rel="noreferrer noopener"><code>3cf5ad5</code></a>
+          <time datetime="2026-12-04T16:09:45+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1037" rel="noreferrer noopener">PR #1037</a>
+        </div>
+        <p class="direct-title">fix(scenery): seat tree canopy flush on trunk (#1036) (#1037)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/76a1ff1748869271149561af0bd9871035cfb351" rel="noreferrer noopener"><code>76a1ff1</code></a>
+          <time datetime="2026-12-04T15:39:18+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1035" rel="noreferrer noopener">PR #1035</a>
+        </div>
+        <p class="direct-title">feat(renderer): half-circle turning basins with centre buoy (#1033) (#1035)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/73e518073dd1067ac769396a305f1f4e89aba00a" rel="noreferrer noopener"><code>73e5180</code></a>
+          <time datetime="2026-12-04T13:22:02+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1030" rel="noreferrer noopener">PR #1030</a>
+        </div>
+        <p class="direct-title">feat(presence): Phase 2e rideScene remote-fleet integration (#438) (#1030)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3c1926db29765a0772421f64d9637712b297666d" rel="noreferrer noopener"><code>3c1926d</code></a>
+          <time datetime="2026-12-04T12:37:58+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1027" rel="noreferrer noopener">PR #1027</a>
+        </div>
+        <p class="direct-title">feat(presence): Phase 4b Routes-screen counts polling store (#438) (#1027)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/7675d4dbb41c1a58af33b3c8548821ce7b41d141" rel="noreferrer noopener"><code>7675d4d</code></a>
+          <time datetime="2026-12-04T12:25:34+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1026" rel="noreferrer noopener">PR #1026</a>
+        </div>
+        <p class="direct-title">feat(presence): Phase 4a /api/presence/counts endpoint + client (#438) (#1026)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/191e2b216d759b0a4c5cb8dee5fae907821c6e84" rel="noreferrer noopener"><code>191e2b2</code></a>
+          <time datetime="2026-12-04T11:58:43+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1025" rel="noreferrer noopener">PR #1025</a>
+        </div>
+        <p class="direct-title">feat(presence): Phase 3a migration + DO binding scaffold (#438) (#1025)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0abdd874c95fb2671bfa6b61438fdf27373ad6ad" rel="noreferrer noopener"><code>0abdd87</code></a>
+          <time datetime="2026-12-04T11:58:26+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1024" rel="noreferrer noopener">PR #1024</a>
+        </div>
+        <p class="direct-title">feat(presence): Phase 2c remoteFleet slots on BoatPass (#438) (#1024)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ab6cb750adf2a3346dd0f7332c402134f4fbe846" rel="noreferrer noopener"><code>ab6cb75</code></a>
+          <time datetime="2026-12-04T11:58:09+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1023" rel="noreferrer noopener">PR #1023</a>
+        </div>
+        <p class="direct-title">feat(presence): Phase 2b remote-boat fleet planner (#438) (#1023)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/54663a7e9c8b630ec586345892e32566384da2f0" rel="noreferrer noopener"><code>54663a7</code></a>
+          <time datetime="2026-12-04T11:57:53+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1022" rel="noreferrer noopener">PR #1022</a>
+        </div>
+        <p class="direct-title">feat(presence): Phase 2 dead-reckoning smoother + hull tints (#438) (#1022)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/9077dd19f6af54a6827ab2e52be15944e90c848b" rel="noreferrer noopener"><code>9077dd1</code></a>
+          <time datetime="2026-12-04T11:57:35+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1021" rel="noreferrer noopener">PR #1021</a>
+        </div>
+        <p class="direct-title">feat(presence): Phase 1 ports, stub, rune store, opt-in (#438) (#1021)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/490dd683580ad96fc7e2eb686df4d7cd02e1ecd3" rel="noreferrer noopener"><code>490dd68</code></a>
+          <time datetime="2026-12-04T06:56:49+00:00">4 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1020" rel="noreferrer noopener">PR #1020</a>
+        </div>
+        <p class="direct-title">feat(scenery): --detail presets, smooth HQ rung on extra-high (#1015) (#1020)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a1a6081876820886053c696b193795efe8aed516" rel="noreferrer noopener"><code>a1a6081</code></a>
+          <time datetime="2026-12-03T21:40:25+00:00">3 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1016" rel="noreferrer noopener">PR #1016</a>
+        </div>
+        <p class="direct-title">fix(scenery): keep every-leg shore clearance on for lake imports (#1002) (#1016)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/50982fdb00defc901c86219e26f36f3d959980bb" rel="noreferrer noopener"><code>50982fd</code></a>
+          <time datetime="2026-12-03T21:01:39+00:00">3 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1019" rel="noreferrer noopener">PR #1019</a>
+        </div>
+        <p class="direct-title">feat(ci): weekly telemetry-error triage workflow (#1012) (#1019)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b4b965bcc3bf7cffa6f3422b75cf6dbe962bb397" rel="noreferrer noopener"><code>b4b965b</code></a>
+          <time datetime="2026-12-03T20:49:36+00:00">3 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1018" rel="noreferrer noopener">PR #1018</a>
+        </div>
+        <p class="direct-title">Capture BLE connection errors in D1 telemetry (#1013) (#1018)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1927cd8ac5b7d58daa7296cd089fa1e341a510bf" rel="noreferrer noopener"><code>1927cd8</code></a>
+          <time datetime="2026-12-03T20:49:22+00:00">3 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1017" rel="noreferrer noopener">PR #1017</a>
+        </div>
+        <p class="direct-title">feat(engine): publish init phase for pending context (#1003) (#1017)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/956a074e88feb8e936522a9ad0791b91e4bec244" rel="noreferrer noopener"><code>956a074</code></a>
+          <time datetime="2026-12-03T20:27:54+00:00">3 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1014" rel="noreferrer noopener">PR #1014</a>
+        </div>
+        <p class="direct-title">fix(scenery): drop orphan lod0_hq.lod1 GLBs (#1014)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b544258cd9a73c7d8b0eb050bfe39449c1333491" rel="noreferrer noopener"><code>b544258</code></a>
+          <time datetime="2026-12-03T19:44:11+00:00">3 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1010" rel="noreferrer noopener">PR #1010</a>
+        </div>
+        <p class="direct-title">chore(scenery): llm-cad run 2026-12 (#1010)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5ab24c3e96975aae5f6c5ffec87a98258ba895a8" rel="noreferrer noopener"><code>5ab24c3</code></a>
+          <time datetime="2026-12-03T19:43:54+00:00">3 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1011" rel="noreferrer noopener">PR #1011</a>
+        </div>
+        <p class="direct-title">chore(crew): regenerate rower bodies (#1011)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5f31b86d7c250793dbabe358d2a3208410e73d3e" rel="noreferrer noopener"><code>5f31b86</code></a>
+          <time datetime="2026-12-01T21:15:16+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1009" rel="noreferrer noopener">PR #1009</a>
+        </div>
+        <p class="direct-title">feat(demo): tidy up Row home layout (#1006) (#1009)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6f67e6e1e0419d056d46a91a39b58c641eef5bd6" rel="noreferrer noopener"><code>6f67e6e</code></a>
+          <time datetime="2026-12-01T18:43:44+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1007" rel="noreferrer noopener">PR #1007</a>
+        </div>
+        <p class="direct-title">Encrypted-at-rest OAuth refresh tokens in D1 (#999 phase 3) (#1007)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d0b4c1365292ca1f109d67dc9e3fa6c3ace1afa2" rel="noreferrer noopener"><code>d0b4c13</code></a>
+          <time datetime="2026-12-01T18:43:28+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1008" rel="noreferrer noopener">PR #1008</a>
+        </div>
+        <p class="direct-title">feat(fit): write PM5 drag factor as a session developer field (#999 phase 3) (#1008)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/50d65c6a5317dc298577a2e1fddb4267b90fdc1d" rel="noreferrer noopener"><code>50d65c6</code></a>
+          <time datetime="2026-12-01T18:33:18+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1005" rel="noreferrer noopener">PR #1005</a>
+        </div>
+        <p class="direct-title">feat(fit): write PM5 drive mechanics as developer fields + native totals (#1005)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/82223c9eca42302b7cd1a32280565d89180f7d61" rel="noreferrer noopener"><code>82223c9</code></a>
+          <time datetime="2026-12-01T18:20:26+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1004" rel="noreferrer noopener">PR #1004</a>
+        </div>
+        <p class="direct-title">docs: correct tech stack across README, CLAUDE.md, agents.md, DEVELOPMENT.md and the landing page (#1004)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/71e4aa8d800ff9cb88939e87838292b3a9211c30" rel="noreferrer noopener"><code>71e4aa8</code></a>
+          <time datetime="2026-12-01T18:04:45+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1001" rel="noreferrer noopener">PR #1001</a>
+        </div>
+        <p class="direct-title">feat(pm5): parse stroke-data (0x0035) and additional-status2 (0x0033) (#1001)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ab6a1d9e1ffa1beb8c95110151b344d3fecfcef1" rel="noreferrer noopener"><code>ab6a1d9</code></a>
+          <time datetime="2026-12-01T15:20:49+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1000" rel="noreferrer noopener">PR #1000</a>
+        </div>
+        <p class="direct-title">Render N=1..5 committed ghost rowers via dialog seam (#986) (#1000)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ef5f98c1748dcd26f2a5dbe8dadf3da5e0d20190" rel="noreferrer noopener"><code>ef5f98c</code></a>
+          <time datetime="2026-12-01T13:59:56+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/998" rel="noreferrer noopener">PR #998</a>
+        </div>
+        <p class="direct-title">chore(visual): record file-import baselines (second follow-up) (#998)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/2eb2df64a8679f61987ce23a407a90c5f9fca005" rel="noreferrer noopener"><code>2eb2df6</code></a>
+          <time datetime="2026-12-01T13:21:10+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/997" rel="noreferrer noopener">PR #997</a>
+        </div>
+        <p class="direct-title">chore(visual): record file-import baselines (follow-up to #993) (#997)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6d9ff0349ba82c40b7b0c1174722523ef0c42650" rel="noreferrer noopener"><code>6d9ff03</code></a>
+          <time datetime="2026-12-01T13:16:08+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/996" rel="noreferrer noopener">PR #996</a>
+        </div>
+        <p class="direct-title">#973 D11-a: invariant for BUILDING_HERO_HQ_IDS vs fixtures 61 + 175 (#996)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/9904691a6e609bf05e382af32cde2f0cb77d8f84" rel="noreferrer noopener"><code>9904691</code></a>
+          <time datetime="2026-12-01T13:15:52+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/994" rel="noreferrer noopener">PR #994</a>
+        </div>
+        <p class="direct-title">#973 AC5: plan-layer triangle budget on Loch Ness and Stonehaven (#994)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/31043d8aafb05941a12e3f9405aed74e70dddf87" rel="noreferrer noopener"><code>31043d8</code></a>
+          <time datetime="2026-12-01T13:15:19+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/993" rel="noreferrer noopener">PR #993</a>
+        </div>
+        <p class="direct-title">test(visual): GPX, KML and GeoJSON file-import baselines (#822 FR9/AC14/D13) (#993)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/844a039a9329ab1217276506b674802de78f05e4" rel="noreferrer noopener"><code>844a039</code></a>
+          <time datetime="2026-12-01T13:14:14+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/995" rel="noreferrer noopener">PR #995</a>
+        </div>
+        <p class="direct-title">#449 AC15: dedicated 3-tier-r mount/unmount/re-mount disposal spec (#995)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ac8d3176b8a42ece9eb25d17ba06c90ea4aad4fa" rel="noreferrer noopener"><code>ac8d317</code></a>
+          <time datetime="2026-12-01T11:24:48+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/991" rel="noreferrer noopener">PR #991</a>
+        </div>
+        <p class="direct-title">#748 AC7: fold sampler position on a reversible row so forward+reverse records as one activity (#991)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/926f4ebcd8525534cee0da5f53922d8490c45721" rel="noreferrer noopener"><code>926f4eb</code></a>
+          <time datetime="2026-12-01T11:08:23+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/992" rel="noreferrer noopener">PR #992</a>
+        </div>
+        <p class="direct-title">#748 / #340: freeze visual baselines so scene.spec + basins.spec stop drifting (#992)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d9049753fa322445588fa8349814d7090e575220" rel="noreferrer noopener"><code>d904975</code></a>
+          <time datetime="2026-12-01T09:47:30+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/990" rel="noreferrer noopener">PR #990</a>
+        </div>
+        <p class="direct-title">#748 AC2/AC11/AC12: add basin visual spec (#990)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/57fc17a879b89fe2219cba8000593668bbf6f5d6" rel="noreferrer noopener"><code>57fc17a</code></a>
+          <time datetime="2026-12-01T09:31:11+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/989" rel="noreferrer noopener">PR #989</a>
+        </div>
+        <p class="direct-title">Record the scenery HQ near-rung visual baselines (#973 Phase 2b-iii) (#989)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/48eda67834bc0b83bac523a64761ad81322cb494" rel="noreferrer noopener"><code>48eda67</code></a>
+          <time datetime="2026-12-01T08:11:13+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/988" rel="noreferrer noopener">PR #988</a>
+        </div>
+        <p class="direct-title">Listen to pull_request:labeled so the visual-baseline flow fires (#988)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d4e2be99708a6324a43e868f3fba3d176b02e693" rel="noreferrer noopener"><code>d4e2be9</code></a>
+          <time datetime="2026-12-01T07:56:22+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/987" rel="noreferrer noopener">PR #987</a>
+        </div>
+        <p class="direct-title">Commit recorded visual baselines back to the PR branch on label (#987)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/718cc2762d8a6266b6312de2cd41a954d25b6140" rel="noreferrer noopener"><code>718cc27</code></a>
+          <time datetime="2026-12-01T07:16:53+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/985" rel="noreferrer noopener">PR #985</a>
+        </div>
+        <p class="direct-title">Fix webgpu-ride-ghost specs after #955 moved GhostPicker into the dialog (#985)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/21c2d2fa01054a079fe89bf4ea01570872b9f5bd" rel="noreferrer noopener"><code>21c2d2f</code></a>
+          <time datetime="2026-12-01T06:54:23+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/984" rel="noreferrer noopener">PR #984</a>
+        </div>
+        <p class="direct-title">Baseline the scenery HQ near-rung at extra-high (#973 Phase 2b-iii / AC6) (#984)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/c65b504120733af81bfbe37ace0bbac04fb9a176" rel="noreferrer noopener"><code>c65b504</code></a>
+          <time datetime="2026-12-01T06:38:07+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/983" rel="noreferrer noopener">PR #983</a>
+        </div>
+        <p class="direct-title">Ship the scull HQ near-rung (#973 Phase 2b-ii/2) (#983)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f9fa7fa6be294c493f5c4e89ae25c435543636c6" rel="noreferrer noopener"><code>f9fa7fa</code></a>
+          <time datetime="2026-12-01T06:19:57+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/982" rel="noreferrer noopener">PR #982</a>
+        </div>
+        <p class="direct-title">Ship the tier-E HQ near-rung for the 23 tree hero ids (#973 Phase 2b-ii) (#982)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b571e7116cdf68d868220599acd5f9f8d5452f49" rel="noreferrer noopener"><code>b571e71</code></a>
+          <time datetime="2026-12-01T06:05:16+00:00">1 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/981" rel="noreferrer noopener">PR #981</a>
+        </div>
+        <p class="direct-title">Add a --lod flag to build_scenery.py for the HQ near-rung (#973 FR2 / D9-a) (#981)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/df02324cc388f610188d7d41824b7b8a4f39104e" rel="noreferrer noopener"><code>df02324</code></a>
+          <time datetime="2026-11-30T22:04:40+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/980" rel="noreferrer noopener">PR #980</a>
+        </div>
+        <p class="direct-title">#957 FR4 step 1: retire the billboard-tree floor on basic and low (#980)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3ff76a58ab20448f77925e5bb66acb0d5b7d2b5f" rel="noreferrer noopener"><code>3ff76a5</code></a>
+          <time datetime="2026-11-30T22:04:15+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/979" rel="noreferrer noopener">PR #979</a>
+        </div>
+        <p class="direct-title">#891 §1: autumn + bare-winter tree variants (#979)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0b8e55b4ad670090f2e383ef709ed2a397e49761" rel="noreferrer noopener"><code>0b8e55b</code></a>
+          <time datetime="2026-11-30T21:49:31+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/978" rel="noreferrer noopener">PR #978</a>
+        </div>
+        <p class="direct-title">Pick up scenery HQ GLBs in the manifest regenerate (#973 Phase 2a) (#978)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/451d8be07ad7bda5b43242319c6b7b3562638ee1" rel="noreferrer noopener"><code>451d8be</code></a>
+          <time datetime="2026-11-30T21:32:18+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/976" rel="noreferrer noopener">PR #976</a>
+        </div>
+        <p class="direct-title">Wire the scenery HQ near-LOD rung (#973 Phase 1, plumbing only) (#976)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6d10aad8a0c635ee48747d26cef767387317062f" rel="noreferrer noopener"><code>6d10aad</code></a>
+          <time datetime="2026-11-30T21:28:22+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/977" rel="noreferrer noopener">PR #977</a>
+        </div>
+        <p class="direct-title">#748 FR6: publish `routeCompletions` on each terminus crossing (#977)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/20fe5be0c02fbdda535e12992d952901f5fe410c" rel="noreferrer noopener"><code>20fe5be</code></a>
+          <time datetime="2026-11-30T21:12:46+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/975" rel="noreferrer noopener">PR #975</a>
+        </div>
+        <p class="direct-title">#957 Phase 2a: mountain kit on the far row, drop the sky horizon ridge (#975)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d20330be7fe1a040f1f934861ebaf401c7623946" rel="noreferrer noopener"><code>d20330b</code></a>
+          <time datetime="2026-11-30T21:12:13+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/974" rel="noreferrer noopener">PR #974</a>
+        </div>
+        <p class="direct-title">Exclude tier-m from the generator dimensions gate (#974)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/102d155f5d4158e8f6acb59755f230a9642bd06e" rel="noreferrer noopener"><code>102d155</code></a>
+          <time datetime="2026-11-30T20:29:40+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/972" rel="noreferrer noopener">PR #972</a>
+        </div>
+        <p class="direct-title">chore(scenery): llm-cad mountain-kit run (#972)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/55806c9a50d242e0d7e8cf570fff7a1f430b6192" rel="noreferrer noopener"><code>55806c9</code></a>
+          <time datetime="2026-11-30T20:29:00+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/971" rel="noreferrer noopener">PR #971</a>
+        </div>
+        <p class="direct-title">Render each committed ghost slot as its own single-scull boat (#970) (#971)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ebfd3a3c667faa7d22d811193948983e92427da4" rel="noreferrer noopener"><code>ebfd3a3</code></a>
+          <time datetime="2026-11-30T19:03:44+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/969" rel="noreferrer noopener">PR #969</a>
+        </div>
+        <p class="direct-title">Start the row in reverse when the dialog commits direction=reverse (#969)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/2046b646fbcf746f53fede52500df201c1d96251" rel="noreferrer noopener"><code>2046b64</code></a>
+          <time datetime="2026-11-30T18:31:27+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/968" rel="noreferrer noopener">PR #968</a>
+        </div>
+        <p class="direct-title">Open a route-config dialog on title click, drop the default-route notion (#968)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/05013cd036a473cc451d4d153b44cf5eeb4d4930" rel="noreferrer noopener"><code>05013cd</code></a>
+          <time datetime="2026-11-30T18:26:33+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/966" rel="noreferrer noopener">PR #966</a>
+        </div>
+        <p class="direct-title">Honour tier-r lateral offset, orientation and scale (#909) (#966)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a0487f362f21c7791fe9e86cb03b4833c94bc0c4" rel="noreferrer noopener"><code>a0487f3</code></a>
+          <time datetime="2026-11-30T18:25:57+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/967" rel="noreferrer noopener">PR #967</a>
+        </div>
+        <p class="direct-title">#965 Realistic tree scale and seeded size/density variety (#967)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/9f76c6c59ef66f9853fb3b28a892d851d5c03ff1" rel="noreferrer noopener"><code>9f76c6c</code></a>
+          <time datetime="2026-11-30T10:21:13+00:00">30 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/963" rel="noreferrer noopener">PR #963</a>
+        </div>
+        <p class="direct-title">Retry missing ids and ship a partial mountain kit (#959) (#963)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ff2c41078da043eafa0b9ef706d8bac422ac249c" rel="noreferrer noopener"><code>ff2c410</code></a>
+          <time datetime="2026-11-29T19:53:02+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/962" rel="noreferrer noopener">PR #962</a>
+        </div>
+        <p class="direct-title">Add mountain-kit runner and one-shot workflow (#959 PR A) (#962)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/887ac995901b8a27a033a1e89c0dba4fc518c895" rel="noreferrer noopener"><code>887ac99</code></a>
+          <time datetime="2026-11-29T19:27:23+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/961" rel="noreferrer noopener">PR #961</a>
+        </div>
+        <p class="direct-title">Exempt tier-r from the LOD1 ratchet (fix main) (#961)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ba872b3722acaf61047b7c7a0c697a2c23815e61" rel="noreferrer noopener"><code>ba872b3</code></a>
+          <time datetime="2026-11-29T19:03:30+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/960" rel="noreferrer noopener">PR #960</a>
+        </div>
+        <p class="direct-title">chore(scenery): llm-cad run 2026-11 (#960)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f6ee7e8918456e53992f67372017c37c4260a21c" rel="noreferrer noopener"><code>f6ee7e8</code></a>
+          <time datetime="2026-11-29T18:25:52+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/958" rel="noreferrer noopener">PR #958</a>
+        </div>
+        <p class="direct-title">#957 Phase 1: GLB-first rule, streaming near-start loader, silhouettes on every route (#958)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/abce08923084b37624024be38d53fd8dcada467e" rel="noreferrer noopener"><code>abce089</code></a>
+          <time datetime="2026-11-29T17:52:03+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/956" rel="noreferrer noopener">PR #956</a>
+        </div>
+        <p class="direct-title">Fetch a scenery model&#39;s LOD1 after its LOD0 (#908) (#956)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ed3581e961264460e5c54a871ec7c1b9efedff69" rel="noreferrer noopener"><code>ed3581e</code></a>
+          <time datetime="2026-11-29T16:36:32+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/954" rel="noreferrer noopener">PR #954</a>
+        </div>
+        <p class="direct-title">Add nine more tier-E tree species to reach #891&#39;s D1-b count of 24 (#954)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/45854ec82f7da2aec404e1b51ca7e9f7da085ff0" rel="noreferrer noopener"><code>45854ec</code></a>
+          <time datetime="2026-11-29T16:35:20+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/953" rel="noreferrer noopener">PR #953</a>
+        </div>
+        <p class="direct-title">#892 Phase 2: Effect upload adapter, services/ → adapters/, FIT contract (#953)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0116e02da5da44eb196d9c2fdea4625400255948" rel="noreferrer noopener"><code>0116e02</code></a>
+          <time datetime="2026-11-29T11:53:43+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/892" rel="noreferrer noopener">PR #892</a>
+        </div>
+        <p class="direct-title">Fix strict-typing ratchet on main after #947 and #950 (#892)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6f8ab8eec916376f466e74ea7acbdfc908f7b32a" rel="noreferrer noopener"><code>6f8ab8e</code></a>
+          <time datetime="2026-11-29T11:18:20+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/951" rel="noreferrer noopener">PR #951</a>
+        </div>
+        <p class="direct-title">test(webgpu): assert tier-E bark samples the KTX2 with ≥3× luma variance (#916 FR4) (#951)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/435416e9e2135da126dad55b78c9d8fe3ca48c2b" rel="noreferrer noopener"><code>435416e</code></a>
+          <time datetime="2026-11-29T11:06:33+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/949" rel="noreferrer noopener">PR #949</a>
+        </div>
+        <p class="direct-title">#892 Phase 1: strict-typing flags, ratchet, domain layer + fast-check (#949)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/600daf03c38089da9d7c54f2d7151b7607b6ea8d" rel="noreferrer noopener"><code>600daf0</code></a>
+          <time datetime="2026-11-29T11:06:04+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/950" rel="noreferrer noopener">PR #950</a>
+        </div>
+        <p class="direct-title">Move pre-row loop and ghost panels onto the route selection page (#821) (#950)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/2e2d44a0a4dfbd50e2a2993e3720d5fae3755cc9" rel="noreferrer noopener"><code>2e2d44a</code></a>
+          <time datetime="2026-11-29T11:05:42+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/948" rel="noreferrer noopener">PR #948</a>
+        </div>
+        <p class="direct-title">Point the chase lookAt at the hull waterline so the boat clears the HUD (#937) (#948)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0a163477bc829803b5f854b11930e0a73d012692" rel="noreferrer noopener"><code>0a16347</code></a>
+          <time datetime="2026-11-29T11:01:50+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/947" rel="noreferrer noopener">PR #947</a>
+        </div>
+        <p class="direct-title">#942: per-instance tint variety for d-osm kit buildings (#947)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5a4809cdea7a6bd5fa5fb8905355231a5ad7b33f" rel="noreferrer noopener"><code>5a4809c</code></a>
+          <time datetime="2026-11-29T10:33:56+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/946" rel="noreferrer noopener">PR #946</a>
+        </div>
+        <p class="direct-title">Let a rower paint their scull: hull, underside, riggers, oar shafts and blades (#650) (#946)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/15953b0bce1a79d4d228dbb813b0a8dd0fd2a8df" rel="noreferrer noopener"><code>15953b0</code></a>
+          <time datetime="2026-11-29T09:51:43+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/944" rel="noreferrer noopener">PR #944</a>
+        </div>
+        <p class="direct-title">Dress each fleet member in its own kit and row the pack on golden-ratio beats (#713 D5a, #577 FR2-FR3) (#944)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8909ec1b894fa45f6045b4026d7caadefba78c73" rel="noreferrer noopener"><code>8909ec1</code></a>
+          <time datetime="2026-11-29T09:20:58+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/945" rel="noreferrer noopener">PR #945</a>
+        </div>
+        <p class="direct-title">Drop the prompt-bundle doc-smoke now the bundle is gone (#945)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/9c9f724fb6c1552224f21dba0f4166d61ed4b24d" rel="noreferrer noopener"><code>9c9f724</code></a>
+          <time datetime="2026-11-29T09:06:04+00:00">29 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Delete prompts/rower-generation directory</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ca165df64ce1fc1905bc31c757a17bfb73ea429e" rel="noreferrer noopener"><code>ca165df</code></a>
+          <time datetime="2026-11-29T09:05:26+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/941" rel="noreferrer noopener">PR #941</a>
+        </div>
+        <p class="direct-title">#890 FR3: draw OSM buildings from the d-osm kit via sceneryMeshPass (#941)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/203b37696390ba04c18f2c2fa392f0c68c956478" rel="noreferrer noopener"><code>203b376</code></a>
+          <time datetime="2026-11-29T09:05:06+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/943" rel="noreferrer noopener">PR #943</a>
+        </div>
+        <p class="direct-title">Turn around automatically when the row outruns an open route (#748) (#943)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/7e6ce67e80229e2fc71656325c388310f7490fa8" rel="noreferrer noopener"><code>7e6ce67</code></a>
+          <time datetime="2026-11-29T08:38:43+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/939" rel="noreferrer noopener">PR #939</a>
+        </div>
+        <p class="direct-title">Persist the turn-around opt-in and thread it through Canvas3DHost (#748 Phase 2c) (#939)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8d00fd2a0650f1bd37e60d47d1a6353d014a2527" rel="noreferrer noopener"><code>8d00fd2</code></a>
+          <time datetime="2026-11-29T08:30:42+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/940" rel="noreferrer noopener">PR #940</a>
+        </div>
+        <p class="direct-title">Describe the scenery manifest in a JSON Schema and validate it (#891 FR6 / AC6) (#940)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/644b64053ab8817fe66b7545558d575ff628c682" rel="noreferrer noopener"><code>644b640</code></a>
+          <time datetime="2026-11-29T08:13:09+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/938" rel="noreferrer noopener">PR #938</a>
+        </div>
+        <p class="direct-title">Lift low&#39;s DPR cap, add a test cap, and anti-alias extra-high twice (#731 FR6-FR8) (#938)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1c4afc3be3697d663620c4a2ad5adb9c9330bb9c" rel="noreferrer noopener"><code>1c4afc3</code></a>
+          <time datetime="2026-11-29T08:00:25+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/934" rel="noreferrer noopener">PR #934</a>
+        </div>
+        <p class="direct-title">feat(scenery): tier-e trunks sample the bark KTX2 set (#916 FR1) (#934)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ff2e15b9b4cac7f4cb0630b6a71a755f16a1ef44" rel="noreferrer noopener"><code>ff2e15b</code></a>
+          <time datetime="2026-11-29T08:00:02+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/936" rel="noreferrer noopener">PR #936</a>
+        </div>
+        <p class="direct-title">Hide the ghost on reverse traversal and document the direction convention (#748 Phase 3, D7-a, AC9) (#936)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/308eea91abfcb23ba79e86f47ecf1b202f61a8ea" rel="noreferrer noopener"><code>308eea9</code></a>
+          <time datetime="2026-11-29T07:59:52+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/935" rel="noreferrer noopener">PR #935</a>
+        </div>
+        <p class="direct-title">Thread the reversible flag from the shell through to placeBoat (#748 Phase 2b) (#935)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0c44176cc844fbe806fd4aafb7e6cd70492136d2" rel="noreferrer noopener"><code>0c44176</code></a>
+          <time datetime="2026-11-29T07:38:06+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/933" rel="noreferrer noopener">PR #933</a>
+        </div>
+        <p class="direct-title">Add the turning basins to the bank footprint (#748 FR2) (#933)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/44b062c1a81149e7c65b205ab264a298e1f07c46" rel="noreferrer noopener"><code>44b062c</code></a>
+          <time datetime="2026-11-29T07:30:29+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/932" rel="noreferrer noopener">PR #932</a>
+        </div>
+        <p class="direct-title">Put distant silhouettes on the horizon: two kit rows and a sky ridge line (#725 FR9) (#932)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/7a552e48ceee212fdf6efb1b56df248240130a0b" rel="noreferrer noopener"><code>7a552e4</code></a>
+          <time datetime="2026-11-29T07:18:49+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/931" rel="noreferrer noopener">PR #931</a>
+        </div>
+        <p class="direct-title">Wire signed direction through placeBoat for turn-around rows (#748 FR3, FR4) (#931)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/82f83631b7166eaa5b2cd9ebe6b3eb75fafdc9f8" rel="noreferrer noopener"><code>82f8363</code></a>
+          <time datetime="2026-11-29T06:59:26+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/926" rel="noreferrer noopener">PR #926</a>
+        </div>
+        <p class="direct-title">feat(scenery-gen): ingest and check llm-cad textures (#919) (#926)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/147c346b885bacacc1fdfddccc207a7502ddf991" rel="noreferrer noopener"><code>147c346</code></a>
+          <time datetime="2026-11-29T06:46:19+00:00">29 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/930" rel="noreferrer noopener">PR #930</a>
+        </div>
+        <p class="direct-title">Stop the density floor retrying windows it cannot fill (CI worker timeouts) (#930)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b14d6cf16d8cbccd02bfcb03e9dacf5439a7fd1a" rel="noreferrer noopener"><code>b14d6cf</code></a>
+          <time datetime="2026-11-28T20:20:04+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/923" rel="noreferrer noopener">PR #923</a>
+        </div>
+        <p class="direct-title">#890 FR3 kit: scaffold + 18 generic OSM-building GLBs (#923)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/213950357907666298c68c0e5b07b96d996de176" rel="noreferrer noopener"><code>2139503</code></a>
+          <time datetime="2026-11-28T19:46:36+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/929" rel="noreferrer noopener">PR #929</a>
+        </div>
+        <p class="direct-title">Draw a 50 m turning basin at each route terminus (#748 FR1, FR9, D2-a, D3-a) (#929)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/45d7ef2b540981ab3cefc30ba2959b3425c91207" rel="noreferrer noopener"><code>45d7ef2</code></a>
+          <time datetime="2026-11-28T19:22:52+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/925" rel="noreferrer noopener">PR #925</a>
+        </div>
+        <p class="direct-title">Author four bark textures for the tier-e trunks (#916 FR2) (#925)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/897cb8dc19431862192d67dd1faa27fc234c5756" rel="noreferrer noopener"><code>897cb8d</code></a>
+          <time datetime="2026-11-28T19:22:38+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/924" rel="noreferrer noopener">PR #924</a>
+        </div>
+        <p class="direct-title">Pick scenery seasonal variants from ride date and route latitude (#891 FR8) (#924)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/40f1eb7b24152e73691ddcccc3b8e559751bf87a" rel="noreferrer noopener"><code>40f1eb7</code></a>
+          <time datetime="2026-11-28T19:22:25+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/927" rel="noreferrer noopener">PR #927</a>
+        </div>
+        <p class="direct-title">Grow the sprite leaf atlas from three to eight species (#917 FR1-3) (#927)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/279af1eb3c7c6f677ec3bd5cd687ae499da14d42" rel="noreferrer noopener"><code>279af1e</code></a>
+          <time datetime="2026-11-28T19:21:29+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/928" rel="noreferrer noopener">PR #928</a>
+        </div>
+        <p class="direct-title">Shoreline biomes from OSM and a per-tier density floor (#712 FR7/FR8, #725 FR8/FR10) (#928)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/94bef888857852a7c7110a924bd31842cd40c774" rel="noreferrer noopener"><code>94bef88</code></a>
+          <time datetime="2026-11-28T16:40:12+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/922" rel="noreferrer noopener">PR #922</a>
+        </div>
+        <p class="direct-title">Colour each tree by its species, its own seed and the season (#847 FR3, FR4, FR5, FR6, FR10) (#922)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/dc459bde78067fc61f237b0f5ed5693f4167d1b7" rel="noreferrer noopener"><code>dc459bd</code></a>
+          <time datetime="2026-11-28T16:23:58+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/921" rel="noreferrer noopener">PR #921</a>
+        </div>
+        <p class="direct-title">Buildings: palettes, glazing, KTX2 materials, roof shapes and kit textures (#846) (#921)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f0d145ce8ab61e881ae47de8976dde8f9774ccf7" rel="noreferrer noopener"><code>f0d145c</code></a>
+          <time datetime="2026-11-28T16:05:22+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/920" rel="noreferrer noopener">PR #920</a>
+        </div>
+        <p class="direct-title">Draw the Hosek-Wilkie sky and scatter the haze by wavelength (#893) (#920)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a1c0e8ddbf2b4833388578d1c7c8d63e83615566" rel="noreferrer noopener"><code>a1c0e8d</code></a>
+          <time datetime="2026-11-28T15:39:59+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/918" rel="noreferrer noopener">PR #918</a>
+        </div>
+        <p class="direct-title">Water: wake, shore foam, sun glitter and bank reflections (#894) (#918)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/cddb98c681a1c66d6c048662aabd79aad4c70497" rel="noreferrer noopener"><code>cddb98c</code></a>
+          <time datetime="2026-11-28T12:07:41+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/915" rel="noreferrer noopener">PR #915</a>
+        </div>
+        <p class="direct-title">Stream far silhouettes 3 km ahead and buildings 800 m (#726 FR7) (#915)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/95a27df35896dcb998bc85db0d42f17fdae66d70" rel="noreferrer noopener"><code>95a27df</code></a>
+          <time datetime="2026-11-28T11:56:58+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/914" rel="noreferrer noopener">PR #914</a>
+        </div>
+        <p class="direct-title">Hold the demo route&#39;s scenery cost flat on the GPU (#727) (#914)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f3549de0aae09e97e7d43f1a6df78a6fc1092255" rel="noreferrer noopener"><code>f3549de</code></a>
+          <time datetime="2026-11-28T11:38:36+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/913" rel="noreferrer noopener">PR #913</a>
+        </div>
+        <p class="direct-title">Keep hills off the water side and out of the view along it (#886 FR1, FR2, FR5, FR6) (#913)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/595f986dce216a6b0def59d015c495c73711acee" rel="noreferrer noopener"><code>595f986</code></a>
+          <time datetime="2026-11-28T09:42:45+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/912" rel="noreferrer noopener">PR #912</a>
+        </div>
+        <p class="direct-title">Draw the generated tier-r scenery on the courses it was made for (#449 AC9) (#912)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/58808f128d00abe071cf8fa67b32311ef87520fb" rel="noreferrer noopener"><code>58808f1</code></a>
+          <time datetime="2026-11-28T09:35:22+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/911" rel="noreferrer noopener">PR #911</a>
+        </div>
+        <p class="direct-title">Hold the real-map layers to their budgets on the engine (#885) (#911)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8b8541672739db4be5071e579f8678f01c743260" rel="noreferrer noopener"><code>8b85416</code></a>
+          <time datetime="2026-11-28T09:11:38+00:00">28 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/910" rel="noreferrer noopener">PR #910</a>
+        </div>
+        <p class="direct-title">Enforce the scene-object rule with a check (#890 FR9, FR10) (#910)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/70eadc8c6e79b5b5251d6e25c901f98f5d8b5178" rel="noreferrer noopener"><code>70eadc8</code></a>
+          <time datetime="2026-11-26T13:30:26+00:00">26 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/907" rel="noreferrer noopener">PR #907</a>
+        </div>
+        <p class="direct-title">Ground bank-strip kit trees on kit landforms (#886 FR4) (#907)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/2e6c08d0f1184bfdc58e26ec4a1ca83356a37b36" rel="noreferrer noopener"><code>2e6c08d</code></a>
+          <time datetime="2026-11-26T12:40:37+00:00">26 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/905" rel="noreferrer noopener">PR #905</a>
+        </div>
+        <p class="direct-title">Ground woodland kit trees on the real terrain (#886 FR3) (#905)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a3e20ad7568018a5bd146b57a5a9e901f406ccb3" rel="noreferrer noopener"><code>a3e20ad</code></a>
+          <time datetime="2026-11-26T10:57:53+00:00">26 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/904" rel="noreferrer noopener">PR #904</a>
+        </div>
+        <p class="direct-title">chore(scenery): llm-cad run 2026-11 (#904)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3ae04480e9e7b1f1da6308cb9f163d21b1a5c6f5" rel="noreferrer noopener"><code>3ae0448</code></a>
+          <time datetime="2026-11-26T09:22:41+00:00">26 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/903" rel="noreferrer noopener">PR #903</a>
+        </div>
+        <p class="direct-title">fix(scenery-generation): unique GLB names, licence row, generated tables in the PR (#903)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/e96479643e7166beeb45edf01073f3c67be1d781" rel="noreferrer noopener"><code>e964796</code></a>
+          <time datetime="2026-11-26T08:58:40+00:00">26 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/902" rel="noreferrer noopener">PR #902</a>
+        </div>
+        <p class="direct-title">Flip the Sound switch before the demo starts (#884 e2e) (#902)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f22d75a9200b97e21459d52189a1908ea2e2628a" rel="noreferrer noopener"><code>f22d75a</code></a>
+          <time datetime="2026-11-26T08:00:48+00:00">26 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/901" rel="noreferrer noopener">PR #901</a>
+        </div>
+        <p class="direct-title">Landscape port contract + four real fixtures (#762); llm-cad generation and ingest (#449) (#901)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a9a3f2111071fb80fd08603adacac14aa67aa450" rel="noreferrer noopener"><code>a9a3f21</code></a>
+          <time datetime="2026-11-25T21:28:25+00:00">25 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/900" rel="noreferrer noopener">PR #900</a>
+        </div>
+        <p class="direct-title">Restore the sound-toggle wiring that #542 left silent (#884) (#900)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d81e6b53ed24087f1aec56408ec0b98c4444c616" rel="noreferrer noopener"><code>d81e6b5</code></a>
+          <time datetime="2026-11-25T21:15:51+00:00">25 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/899" rel="noreferrer noopener">PR #899</a>
+        </div>
+        <p class="direct-title">feat(scenery-generation): plan the monthly run from the real rownative index (#899)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/34ecdf1192f1658bfb3a80914fa1f1c37285e394" rel="noreferrer noopener"><code>34ecdf1</code></a>
+          <time datetime="2026-11-25T21:06:28+00:00">25 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/898" rel="noreferrer noopener">PR #898</a>
+        </div>
+        <p class="direct-title">feat(scenery): real-map layer budget checks and landscape source contract (#898)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/06c2a291001c7c1ca566ce1b3f412f17a98d386c" rel="noreferrer noopener"><code>06c2a29</code></a>
+          <time datetime="2026-11-25T20:57:56+00:00">25 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">test(scenery): enforce kit manifest shape, 450/150 KB caps and licence coverage</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/e23b70f5eb554727432bd1f9f03e1abbc54b2b7c" rel="noreferrer noopener"><code>e23b70f</code></a>
+          <time datetime="2026-11-24T18:46:23+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/889" rel="noreferrer noopener">PR #889</a>
+        </div>
+        <p class="direct-title">docs(agents): prefer committed 3D models over procedural geometry (#889)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/4e566c18beec21566853eb45afe4f357891476ca" rel="noreferrer noopener"><code>4e566c1</code></a>
+          <time datetime="2026-11-24T18:43:44+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Check #763&#39;s loch and canal ACs on recorded real terrain</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/38d393d63fa3efed1940cb1323fd41013b720775" rel="noreferrer noopener"><code>38d393d</code></a>
+          <time datetime="2026-11-24T18:43:44+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Add the landscape fixture recorder and the Loch Ness course (rownative 180)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0594ce60c2094e28815aec92c68fd8169bd34faf" rel="noreferrer noopener"><code>0594ce6</code></a>
+          <time datetime="2026-11-24T18:06:09+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/887" rel="noreferrer noopener">PR #887</a>
+        </div>
+        <p class="direct-title">Drop invented ring ridges, landforms and skylines where the map has real data (#887)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5ab27774aa56c04066bff19fd920981c0822d909" rel="noreferrer noopener"><code>5ab2777</code></a>
+          <time datetime="2026-11-24T17:33:09+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Kit trees inside the real woods near the course (#764 FR5)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/bae7a66928366c1536af44d80d6cabc01d2a490d" rel="noreferrer noopener"><code>bae7a66</code></a>
+          <time datetime="2026-11-24T17:09:41+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/765" rel="noreferrer noopener">PR #765</a>
+        </div>
+        <p class="direct-title">Buildings, town skylines and landmarks from the real map (#765)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f54a4cb8189811197e9b52e5c93fdfc3cc7e55dd" rel="noreferrer noopener"><code>f54a4cb</code></a>
+          <time datetime="2026-11-24T16:45:50+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/763" rel="noreferrer noopener">PR #763</a>
+        </div>
+        <p class="direct-title">Stand kit landforms on the real hills around a route (#763)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3040ec8cf4e99f5e554ebec92166b3987b4f9c8e" rel="noreferrer noopener"><code>3040ec8</code></a>
+          <time datetime="2026-11-24T16:23:07+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Draw the sea seaward of the map&#39;s coastline, with land on one side (#764 FR6)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/de363f5eed911169d2e067ad1a67cac9f8448888" rel="noreferrer noopener"><code>de363f5</code></a>
+          <time datetime="2026-11-24T16:23:07+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Ground and treelines follow the map&#39;s land cover (#764 FR1-FR4, FR8-FR10)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8a120e6eec9a000ea4deab8ea2b67c9b5ba157bb" rel="noreferrer noopener"><code>8a120e6</code></a>
+          <time datetime="2026-11-24T16:23:07+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Rasterise the map&#39;s land cover and plan treelines on the real woods (#764 FR1, FR3, FR4)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f5a0d87b7cda3346f1418e1933c48cd7a4084e43" rel="noreferrer noopener"><code>f5a0d87</code></a>
+          <time datetime="2026-11-24T15:58:32+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Load a route&#39;s landscape beside its enrichment and credit its sources (#762 FR8, FR10)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/dd418ef404ca4596707edb62a545c2baf080a704" rel="noreferrer noopener"><code>dd418ef</code></a>
+          <time datetime="2026-11-24T15:58:32+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Fetch the landscape around a route out to 2 km: terrain, land cover, settlements (#762 FR1-FR7, FR9)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/2e0b1446e79b6f30abb3ba24d24d26ed2af0b467" rel="noreferrer noopener"><code>2e0b144</code></a>
+          <time datetime="2026-11-24T15:50:42+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Draw heavy scenery from an LOD1 beyond 120 m (#727 FR4)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/23e51d7895d06a85c901e429cf037bc6c74ab2e8" rel="noreferrer noopener"><code>23e51d7</code></a>
+          <time datetime="2026-11-24T15:38:35+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Tell the rower when a gates-only course line crosses land (#752 FR1, FR2, FR4)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/503a7899f891c787ddb0de10a3f61c4a678e3ba1" rel="noreferrer noopener"><code>503a789</code></a>
+          <time datetime="2026-11-24T15:36:39+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Gate the far-cascade cadence on the tier&#39;s shadow config, not a tier string (#727 FR2)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/c2b6433125b54560198b849ad44341d98193002d" rel="noreferrer noopener"><code>c2b6433</code></a>
+          <time datetime="2026-11-24T15:36:39+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Redraw the far shadow cascades every 2nd and 4th frame below extra-high (#727 FR2)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8fbf1315d92432021a64740634b3331bb928b842" rel="noreferrer noopener"><code>8fbf131</code></a>
+          <time datetime="2026-11-24T15:19:34+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Ask Overpass for an area&#39;s water once, shared by the waterway walk and enrichment (#752 FR3)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ac4821d1a11500683325bcdf76361aa61c42c453" rel="noreferrer noopener"><code>ac4821d</code></a>
+          <time datetime="2026-11-24T15:06:29+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Show which rownative courses row a traced path, and filter to them (#747 FR4)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b39371d52c4f1f2ca6904d23cbb69759091aacd2" rel="noreferrer noopener"><code>b39371d</code></a>
+          <time datetime="2026-11-24T15:06:20+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/870" rel="noreferrer noopener">PR #870</a>
+        </div>
+        <p class="direct-title">Cap the forest at the draws the laptop GPU measured (#870)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/860a61450a369463034780db92a3e07860e5da11" rel="noreferrer noopener"><code>860a614</code></a>
+          <time datetime="2026-11-24T14:41:50+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/871" rel="noreferrer noopener">PR #871</a>
+        </div>
+        <p class="direct-title">Hold the scenery kit to its budgets on the WebGPU engine (#870) (#871)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/aa211aa91ebb9a05aa45b21ae94b0586b26fb410" rel="noreferrer noopener"><code>aa211aa</code></a>
+          <time datetime="2026-11-24T14:09:23+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/869" rel="noreferrer noopener">PR #869</a>
+        </div>
+        <p class="direct-title">Mid-row rebuild keeps the boat&#39;s telemetry; rebuild spec rows signed in (#753 FR5) (#869)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3f8105c4efc19463e12c1bb2ff08cfe8e1b3a204" rel="noreferrer noopener"><code>3f8105c</code></a>
+          <time datetime="2026-11-24T12:43:23+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">#751 FR6, #753 FR3/FR4: recorded rownative courses resolve on the map</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/512843e3c0c542f19be2b897f972d3834363a8fe" rel="noreferrer noopener"><code>512843e</code></a>
+          <time datetime="2026-11-24T11:42:50+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Spec the mid-row scene rebuild when late route data lands (#753 FR5)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a3b9bef67a509ba8ffa035b61e6beeb37eafb0af" rel="noreferrer noopener"><code>a3b9bef</code></a>
+          <time datetime="2026-11-24T11:28:56+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/866" rel="noreferrer noopener">PR #866</a>
+        </div>
+        <p class="direct-title">Out-and-back river courses: separate return leg and a stake turn (#751 FR3/FR4) (#866)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0cf3325930cd32682724921ccc67bb0592c48cda" rel="noreferrer noopener"><code>0cf3325</code></a>
+          <time datetime="2026-11-24T11:08:08+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Follow rivers mapped only as water areas (#751 FR1/FR2/FR5)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ca95f5c5a756c054dd3b1c4896bb75da6ffb824d" rel="noreferrer noopener"><code>ca95f5c</code></a>
+          <time datetime="2026-11-24T11:08:02+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">fix(telemetry): __ROWER3D_RENDER_STATS.drawCalls counts real draws again</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/acc479fcc65a3450f4378d2b27c04eb9f9f79829" rel="noreferrer noopener"><code>acc479f</code></a>
+          <time datetime="2026-11-24T11:07:57+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(course): a turn buoy at each stake of an out-and-back course (#753 FR1/FR2)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/370db112ea5f184fef5e513825eb157692e2ec6c" rel="noreferrer noopener"><code>370db11</code></a>
+          <time datetime="2026-11-24T10:51:09+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/750" rel="noreferrer noopener">PR #750</a>
+        </div>
+        <p class="direct-title">feat(rownative): import river courses at once, trace the waterway in the background (#750)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/28dc702f4d869bb46b2cc0430ab97631581b5396" rel="noreferrer noopener"><code>28dc702</code></a>
+          <time datetime="2026-11-24T10:47:14+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/861" rel="noreferrer noopener">PR #861</a>
+        </div>
+        <p class="direct-title">feat(search): chooser for routes within 1 km + guest basemap (#822 phase 2) (#861)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ee6babd5d16da367b5b950f86605dd7d2630a14e" rel="noreferrer noopener"><code>ee6babd</code></a>
+          <time datetime="2026-11-24T10:13:19+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(strips): water and bank rows follow the route&#39;s detail (#745 FR4)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6cfe6773b36b113a8d57943313d57901c80b8f6f" rel="noreferrer noopener"><code>6cfe677</code></a>
+          <time datetime="2026-11-24T10:13:12+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(bank): a shore round each drawn lake (#745 FR2)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/71e1f2e1dd9ecdb99b9986007c33740ea270c002" rel="noreferrer noopener"><code>71e1f2e</code></a>
+          <time datetime="2026-11-24T09:44:00+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/858" rel="noreferrer noopener">PR #858</a>
+        </div>
+        <p class="direct-title">feat(search): list the routes in the map view once the user zooms in (#822) (#858)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3459e14421d7a729d0afbc2d70e71ec5a91c595c" rel="noreferrer noopener"><code>3459e14</code></a>
+          <time datetime="2026-11-24T09:38:53+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(engine): honour __ROWER3D_FREEZE (#745 FR5)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/cae14ead2cd696abfd4153d65923f4194429ac50" rel="noreferrer noopener"><code>cae14ea</code></a>
+          <time datetime="2026-11-24T09:38:47+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(debug): river guides in the water debug overlay (#745 FR3)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d9eea1499e3b378cbc824db456c6675650d5fed0" rel="noreferrer noopener"><code>d9eea14</code></a>
+          <time datetime="2026-11-24T09:38:40+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">fix(scenery): kit trees cast shadows to 90 m, for headroom under the high budget (#725 FR7)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8fcda636ea2c84f149f94cce0304c891801fc079" rel="noreferrer noopener"><code>8fcda63</code></a>
+          <time datetime="2026-11-24T09:38:40+00:00">24 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(bank): banks rise and fall with the route&#39;s elevation (#745 FR1)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b3c452108f6e3af3f801049b7dbdee2b1d791cf7" rel="noreferrer noopener"><code>b3c4521</code></a>
+          <time datetime="2026-11-24T08:44:38+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/854" rel="noreferrer noopener">PR #854</a>
+        </div>
+        <p class="direct-title">A far-backdrop ring on both banks, so the horizon is never bare (#725 FR4) (#854)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/c5d69c974c57b68869f68824399185c8c1cad099" rel="noreferrer noopener"><code>c5d69c9</code></a>
+          <time datetime="2026-11-24T08:44:19+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/853" rel="noreferrer noopener">PR #853</a>
+        </div>
+        <p class="direct-title">fix(bank): repair the fog and biome merge in createBankPass (#725) (#853)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/491884c2581367a6b8fbe4bdf83a4a8e2d0f21bb" rel="noreferrer noopener"><code>491884c</code></a>
+          <time datetime="2026-11-24T08:16:36+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/848" rel="noreferrer noopener">PR #848</a>
+        </div>
+        <p class="direct-title">feat(search): rownative routes as pins on the world map (#822 phase 1) (#848)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/58d6032f09aa8f4f4e5c0ab5161f7710fe9f8242" rel="noreferrer noopener"><code>58d6032</code></a>
+          <time datetime="2026-11-24T08:15:22+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/849" rel="noreferrer noopener">PR #849</a>
+        </div>
+        <p class="direct-title">One aerial fog in the sky&#39;s horizon colour for every lit pass (#725 FR6) (#849)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5a45937350ec08db67e757d3affc186b5d5624f1" rel="noreferrer noopener"><code>5a45937</code></a>
+          <time datetime="2026-11-24T08:14:28+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/850" rel="noreferrer noopener">PR #850</a>
+        </div>
+        <p class="direct-title">feat(scenery): per-profile placement recipes, kit trees near and sprite cards far (#725 FR2, FR3) (#850)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/10735e6aec669e79c2c0dd2f32f014da8998afc0" rel="noreferrer noopener"><code>10735e6</code></a>
+          <time datetime="2026-11-24T08:13:57+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/852" rel="noreferrer noopener">PR #852</a>
+        </div>
+        <p class="direct-title">feat(bank): ground cover follows the scenery profile (#725 FR5) (#852)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/257c83ecc1fa3ef4cf16d60ba8f6db606f279c80" rel="noreferrer noopener"><code>257c83e</code></a>
+          <time datetime="2026-11-24T05:58:02+00:00">24 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/845" rel="noreferrer noopener">PR #845</a>
+        </div>
+        <p class="direct-title">feat(scenery): space placement stations by distance, with a draw distance for small detail (#725 FR1, FR7) (#845)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/701673e1b9221b2a65b3909a276469bf1bde5142" rel="noreferrer noopener"><code>701673e</code></a>
+          <time datetime="2026-11-23T23:54:16+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(renderer): 4x MSAA on the scene at medium and up (#731 FR3)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/405f469257f68b3718173562baaec2e314557b03" rel="noreferrer noopener"><code>405f469</code></a>
+          <time datetime="2026-11-23T23:12:01+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(scenery): a coastal course has land on one side and sea to the horizon (#755 FR4)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/de4f6391aaf39715ed16b3aaaf514a2bea7cfc7e" rel="noreferrer noopener"><code>de4f639</code></a>
+          <time datetime="2026-11-23T23:11:56+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/727" rel="noreferrer noopener">PR #727</a>
+        </div>
+        <p class="direct-title">perf(renderer): cull kit scenery by cell and unload what is behind (#727)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/e7389ed0bc1eacb3b044e88de101659e2d7fd3b5" rel="noreferrer noopener"><code>e7389ed</code></a>
+          <time datetime="2026-11-23T22:47:37+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/734" rel="noreferrer noopener">PR #734</a>
+        </div>
+        <p class="direct-title">fix(renderer): water body as bright as the old palette, so high stays as sharp as medium (#734)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5cfb9c039ac55febdf99d02d0b1e12bffbd0c41d" rel="noreferrer noopener"><code>5cfb9c0</code></a>
+          <time datetime="2026-11-23T22:47:37+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/734" rel="noreferrer noopener">PR #734</a>
+        </div>
+        <p class="direct-title">feat(renderer): wave-train water with Fresnel sky, shadows on kit scenery (#734)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6a64938e70515f51bd8f65ca57468dc1fd16726c" rel="noreferrer noopener"><code>6a64938</code></a>
+          <time datetime="2026-11-23T22:44:24+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/755" rel="noreferrer noopener">PR #755</a>
+        </div>
+        <p class="direct-title">feat(scenery): lakes, canals and reservoirs drawn by their type without map data (#755)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0c425c4f9c10b36dad0d14882d5c9b6972cbdab2" rel="noreferrer noopener"><code>0c425c4</code></a>
+          <time datetime="2026-11-23T22:16:27+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(postfx): FXAA as the last pass on every tier (#731 FR3)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ef51381149948e6a0d3efffa1cda784e164fe425" rel="noreferrer noopener"><code>ef51381</code></a>
+          <time datetime="2026-11-23T21:57:02+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/760" rel="noreferrer noopener">PR #760</a>
+        </div>
+        <p class="direct-title">fix(scenery): keep bank scenery out of every leg&#39;s lane; guard imported courses (#760)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b9da4f4ef045977427fdeb7ebb4665c1afcd64ac" rel="noreferrer noopener"><code>b9da4f4</code></a>
+          <time datetime="2026-11-23T21:56:48+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/742" rel="noreferrer noopener">PR #742</a>
+        </div>
+        <p class="direct-title">test(#742): boat on water on the recorded lap and stake-race courses</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b5a483a02c56263d980f778c3173fa945f584ecc" rel="noreferrer noopener"><code>b5a483a</code></a>
+          <time datetime="2026-11-23T21:41:52+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(renderer): DPR-aware backing size per tier (#731 FR1-FR2)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/e5e3d3de80d3734a42c67ca7cf050568c948b296" rel="noreferrer noopener"><code>e5e3d3d</code></a>
+          <time datetime="2026-11-23T21:35:06+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">feat(row): fade a scene rebuilt for late map data in over the old one (#741 FR5)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/c069f628f8d0742ea17c0e2c7cbd366413c54809" rel="noreferrer noopener"><code>c069f62</code></a>
+          <time datetime="2026-11-23T21:34:35+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/732" rel="noreferrer noopener">PR #732</a>
+        </div>
+        <p class="direct-title">fix(postfx): key auto-exposure on the authored daylight level, 0.30 (#732)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/506567d7e60d72d5fbada8f379ad2781e626b4a7" rel="noreferrer noopener"><code>506567d</code></a>
+          <time datetime="2026-11-23T21:34:35+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/732" rel="noreferrer noopener">PR #732</a>
+        </div>
+        <p class="direct-title">fix(postfx): high tier no softer, darker or fringed than medium (#732)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/451add8da7b6c8d03de542f2ba091a80bc002cbd" rel="noreferrer noopener"><code>451add8</code></a>
+          <time datetime="2026-11-23T21:34:30+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">test(device): reset the prewarmed device before each device test</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ba35b2dd2db848798262f7acb1a9ba03d6d57864" rel="noreferrer noopener"><code>ba35b2d</code></a>
+          <time datetime="2026-11-23T21:05:06+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/761" rel="noreferrer noopener">PR #761</a>
+        </div>
+        <p class="direct-title">test(scenery): publish scenery clearance and check it along the demo route (#761)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d169913541e4f2e3eb88dec0f8969ce673580179" rel="noreferrer noopener"><code>d169913</code></a>
+          <time datetime="2026-11-23T20:15:16+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/827" rel="noreferrer noopener">PR #827</a>
+        </div>
+        <p class="direct-title">#736: stop the ride frame loop allocating, upload the scull in one write (#827)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6b1618b34c217c82152c312fe883a68f21957029" rel="noreferrer noopener"><code>6b1618b</code></a>
+          <time datetime="2026-11-23T19:53:45+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/826" rel="noreferrer noopener">PR #826</a>
+        </div>
+        <p class="direct-title">#747: hold a rownative course path to upstream&#39;s 250 m rule (#826)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5d959f89b16658961407e4230676d13ced614430" rel="noreferrer noopener"><code>5d959f8</code></a>
+          <time datetime="2026-11-23T19:42:50+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/825" rel="noreferrer noopener">PR #825</a>
+        </div>
+        <p class="direct-title">Set the ride-start long-task budget to 150 ms (#729) (#825)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/9c6655a8bc821ab9695e7c59f5af21054c9740ee" rel="noreferrer noopener"><code>9c6655a</code></a>
+          <time datetime="2026-11-23T19:42:38+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/824" rel="noreferrer noopener">PR #824</a>
+        </div>
+        <p class="direct-title">Stop sea and regatta courses waiting for a river lookup (#756) (#824)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a5bf6d19a46d9c3169b871941a0eddb154233729" rel="noreferrer noopener"><code>a5bf6d1</code></a>
+          <time datetime="2026-11-23T19:14:58+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/729" rel="noreferrer noopener">PR #729</a>
+        </div>
+        <p class="direct-title">Get the GPU device when a start button is hovered or focused (#729)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/123d6733f9d6dd092aaaed84e9f37c78784d7ce8" rel="noreferrer noopener"><code>123d673</code></a>
+          <time datetime="2026-11-23T19:09:15+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/738" rel="noreferrer noopener">PR #738</a>
+        </div>
+        <p class="direct-title">Draw the route maps as maps without tiles and fix the dead site link (#738)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0583d187a88f20c5150a5bd1f748b56004664f64" rel="noreferrer noopener"><code>0583d18</code></a>
+          <time datetime="2026-11-23T18:45:34+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Cache the route layout and add the ride-start long-task spec (#729 FR3, FR6)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/04c26b78c82cce7a2c40dc6ae54d93b9345a9107" rel="noreferrer noopener"><code>04c26b7</code></a>
+          <time datetime="2026-11-23T18:45:34+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Paint the foliage atlas in a worker and upload it per mip level (#729 FR2)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/04715d6d9f98a64540cd5c08a55db5d7f08a21a5" rel="noreferrer noopener"><code>04715d6</code></a>
+          <time datetime="2026-11-23T18:45:34+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Decode the scull off the main thread and time the attach steps (#729 FR4, FR5)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1417208aaccbe215bf7fb966ab9dfe99a36c8f00" rel="noreferrer noopener"><code>1417208</code></a>
+          <time datetime="2026-11-23T18:01:48+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/815" rel="noreferrer noopener">PR #815</a>
+        </div>
+        <p class="direct-title">Add an on-screen camera-angle button to the ride HUD (#815)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/7230838bdeb80968409e06ddfd2e73e74d5981b2" rel="noreferrer noopener"><code>7230838</code></a>
+          <time datetime="2026-11-23T17:36:30+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/814" rel="noreferrer noopener">PR #814</a>
+        </div>
+        <p class="direct-title">Draw behind the loading screen until it has gone before ready (#803) (#814)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/cf568666b81f556e93c2c4bb83c099e230180fec" rel="noreferrer noopener"><code>cf56866</code></a>
+          <time datetime="2026-11-23T16:58:38+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/803" rel="noreferrer noopener">PR #803</a>
+        </div>
+        <p class="direct-title">Compile engine pipelines asynchronously before the ride is ready (#803)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/97b00a23f3090f04f5cb3ab0822ab90d9f4da2ef" rel="noreferrer noopener"><code>97b00a2</code></a>
+          <time datetime="2026-11-23T15:01:03+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/812" rel="noreferrer noopener">PR #812</a>
+        </div>
+        <p class="direct-title">Warm the GPU up before the ride shows as ready (#803) (#812)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5474abde8cc37f9d06b445b1b6c387bc505c8d3d" rel="noreferrer noopener"><code>5474abd</code></a>
+          <time datetime="2026-11-23T13:46:31+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/811" rel="noreferrer noopener">PR #811</a>
+        </div>
+        <p class="direct-title">d1: pass --env to migrations apply so production finds virtualrow-prod (#811)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/9fdb56dfa2d7541f6eff14d8bb5b418b1fc36b91" rel="noreferrer noopener"><code>9fdb56d</code></a>
+          <time datetime="2026-11-23T13:21:37+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/807" rel="noreferrer noopener">PR #807</a>
+        </div>
+        <p class="direct-title">test(e2e): read the conditions sky from a screenshot on Windows (#807)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3539204368449c9552a08547c93da731ce9ba683" rel="noreferrer noopener"><code>3539204</code></a>
+          <time datetime="2026-11-23T13:21:37+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/807" rel="noreferrer noopener">PR #807</a>
+        </div>
+        <p class="direct-title">test(e2e): assert readback error is undefined, not toMatchObject (#807)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/14e401bd2bb1f0613c19acad02c5e0f66994988c" rel="noreferrer noopener"><code>14e401b</code></a>
+          <time datetime="2026-11-23T13:21:37+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/807" rel="noreferrer noopener">PR #807</a>
+        </div>
+        <p class="direct-title">Read the engine&#39;s frame back on the GPU for the canvas-blank check (#807)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0b31ff7def5a617580c151c522666a784f1d1061" rel="noreferrer noopener"><code>0b31ff7</code></a>
+          <time datetime="2026-11-23T13:21:28+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Run frame pacing on the GPU job; poll the boat speed in boat-moves (#737, #804)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/e6c48f4d2ca7fb8c037d989ce7d808d8afde8bd8" rel="noreferrer noopener"><code>e6c48f4</code></a>
+          <time datetime="2026-11-23T13:21:19+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Measure frame-pacing stalls inside the row, not from scene start (#737 FR7)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1dee46b80f1a31959729ae8f2503a78a76f6edaa" rel="noreferrer noopener"><code>1dee46b</code></a>
+          <time datetime="2026-11-23T12:59:57+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/810" rel="noreferrer noopener">PR #810</a>
+        </div>
+        <p class="direct-title">ci: move mutation testing to its own build, 4x a day, 1-hour cap (#810)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8181d37a604a4eb8beb69afccad6f815f94ed93c" rel="noreferrer noopener"><code>8181d37</code></a>
+          <time datetime="2026-11-23T12:30:55+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/809" rel="noreferrer noopener">PR #809</a>
+        </div>
+        <p class="direct-title">d1: a manual run from main deploys production (#809)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3cfc82941db10d7c2b1e34cc2a477d7c8ce900a8" rel="noreferrer noopener"><code>3cfc829</code></a>
+          <time datetime="2026-11-23T10:58:03+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/802" rel="noreferrer noopener">PR #802</a>
+        </div>
+        <p class="direct-title">Fix D1 Worker test: schema version is 3 since the telemetry migration (#802)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/9d9c7cc68832360273817f7aae6f10926feb0107" rel="noreferrer noopener"><code>9d9c7cc</code></a>
+          <time datetime="2026-11-23T10:51:23+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/797" rel="noreferrer noopener">PR #797</a>
+        </div>
+        <p class="direct-title">#37 phase 2: Worker auth, CORS and profile API (#797)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/963d927c6a6aa8e52558084015f71c645a3b96a0" rel="noreferrer noopener"><code>963d927</code></a>
+          <time datetime="2026-11-23T10:45:00+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/801" rel="noreferrer noopener">PR #801</a>
+        </div>
+        <p class="direct-title">#421 phase 2: ship the telemetry log to the Worker (#801)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/eefce359e31d6ce388f46ef075f10c1a0eb13ef0" rel="noreferrer noopener"><code>eefce35</code></a>
+          <time datetime="2026-11-23T10:43:40+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/798" rel="noreferrer noopener">PR #798</a>
+        </div>
+        <p class="direct-title">#477: sync rower appearance across devices through the Worker (#798)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/002aea088053488924e26ae8ee0467471654dc30" rel="noreferrer noopener"><code>002aea0</code></a>
+          <time datetime="2026-11-23T10:43:24+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/796" rel="noreferrer noopener">PR #796</a>
+        </div>
+        <p class="direct-title">Add the #37 core schema to D1 (#37 phase 1) (#796)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d7c9674bc0d0eaf72e640e9d2a534885e2a11081" rel="noreferrer noopener"><code>d7c9674</code></a>
+          <time datetime="2026-11-23T10:20:16+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/799" rel="noreferrer noopener">PR #799</a>
+        </div>
+        <p class="direct-title">Per-frame render stats, real telemetry readings, software review switch and frame-pacing spec (#737 VP-19 phase 2) (#799)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a66ffad423519c7f9974ad969477c1e44a28bf7d" rel="noreferrer noopener"><code>a66ffad</code></a>
+          <time datetime="2026-11-23T09:50:46+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/795" rel="noreferrer noopener">PR #795</a>
+        </div>
+        <p class="direct-title">Publish real frame intervals and a frame-pacing window (#737 VP-19 FR1, FR3, FR6) (#795)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0daacc771121b3fcb672fc7d5083efa989b9c671" rel="noreferrer noopener"><code>0daacc7</code></a>
+          <time datetime="2026-11-23T09:50:24+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/794" rel="noreferrer noopener">PR #794</a>
+        </div>
+        <p class="direct-title">Damp the ride camera and smooth its FOV (#735 VP-17) (#794)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/25142b3d1abf831f5480a0ddceb8e836d9eadd91" rel="noreferrer noopener"><code>25142b3</code></a>
+          <time datetime="2026-11-23T09:35:10+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Add D1 docs, PersistencePort and secret-scanning note (#670 phase 3)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3553f103ec95c3bdf30581be34b4675a12fca5c4" rel="noreferrer noopener"><code>3553f10</code></a>
+          <time datetime="2026-11-23T09:18:47+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">d1.yml: skip (not fail) when Cloudflare secrets are absent</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/be3a70b9ded5d73947c284dbcdf831d7a6f3c798" rel="noreferrer noopener"><code>be3a70b</code></a>
+          <time datetime="2026-11-23T09:18:47+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Wire D1 migrations + CI healthcheck (#670 phase 2)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/fb4ea874fd75ed7cc2e5a080b04edda0d602916b" rel="noreferrer noopener"><code>fb4ea87</code></a>
+          <time datetime="2026-11-23T08:55:26+00:00">23 Nov 2026</time>
+          
+          
+        </div>
+        <p class="direct-title">Add Cloudflare D1 Worker scaffold (#670 phase 1)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/a36a990d998e3a2e3e251cf2016690fdb5f86568" rel="noreferrer noopener"><code>a36a990</code></a>
+          <time datetime="2026-11-23T07:27:51+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/759" rel="noreferrer noopener">PR #759</a>
+        </div>
+        <p class="direct-title">Draw the land out to the horizon and fix self-shadowed banks (#725, #755) (#759)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f29f4d6272d7a3ef8c1b3bed514ffee9f0d2abf2" rel="noreferrer noopener"><code>f29f4d6</code></a>
+          <time datetime="2026-11-23T07:18:43+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/793" rel="noreferrer noopener">PR #793</a>
+        </div>
+        <p class="direct-title">#741 VP-21 FR5: Start and the demo row wait for the route&#39;s map data (#793)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/103e443865d624e963cea4606d794d24dc472ce4" rel="noreferrer noopener"><code>103e443</code></a>
+          <time datetime="2026-11-23T07:18:32+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/786" rel="noreferrer noopener">PR #786</a>
+        </div>
+        <p class="direct-title">#742 VP-22 phase 2: water between close parallel legs, scenery off every leg&#39;s water, surface under the boat (FR2, FR3, FR6) (#786)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b71203383a723d521e41778c8e6731ce6b230a6a" rel="noreferrer noopener"><code>b712033</code></a>
+          <time datetime="2026-11-23T07:18:08+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/790" rel="noreferrer noopener">PR #790</a>
+        </div>
+        <p class="direct-title">#726 VP-08 FR1: the ride starts fully dressed, and the loading bar shows real phases (#790)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/bb04cab6645f9f0c610f95a9e437d2e1bcab4b92" rel="noreferrer noopener"><code>bb04cab</code></a>
+          <time datetime="2026-11-23T06:38:11+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/791" rel="noreferrer noopener">PR #791</a>
+        </div>
+        <p class="direct-title">#741 VP-21 FR2 (D1): elevations from Open-Meteo, which works from the browser (#791)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f4cf4849b9fa4da3de96b45a137091c701dc510e" rel="noreferrer noopener"><code>f4cf484</code></a>
+          <time datetime="2026-11-23T06:37:43+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/789" rel="noreferrer noopener">PR #789</a>
+        </div>
+        <p class="direct-title">#726 VP-08 FR3: models streamed in mid-ride fade in over 1.5 s (#789)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8e560fe40ad33aa4c64da6853fda8bc52956891d" rel="noreferrer noopener"><code>8e560fe</code></a>
+          <time datetime="2026-11-23T06:35:11+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/792" rel="noreferrer noopener">PR #792</a>
+        </div>
+        <p class="direct-title">#741 VP-21 FR6: prefetch My routes&#39; enrichment in idle time after sign-in (#792)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/72728eb2f9dce95d5fc9a9c77a52f163a2842782" rel="noreferrer noopener"><code>72728eb</code></a>
+          <time datetime="2026-11-23T03:18:31+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/788" rel="noreferrer noopener">PR #788</a>
+        </div>
+        <p class="direct-title">#726 VP-08 phase 1: batched instance uploads, one registration per frame, speed-based look-ahead, failures reported (#788)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6dfae537f6b89536e9e0fd0b3f187916e06626ad" rel="noreferrer noopener"><code>6dfae53</code></a>
+          <time datetime="2026-11-23T01:04:20+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/784" rel="noreferrer noopener">PR #784</a>
+        </div>
+        <p class="direct-title">#742 VP-22 phase 1: water wins over the bank where legs run side by side (#784)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/11975fdec4fc5384494fe185b04afaf83ed606d4" rel="noreferrer noopener"><code>11975fd</code></a>
+          <time datetime="2026-11-23T00:22:08+00:00">23 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/785" rel="noreferrer noopener">PR #785</a>
+        </div>
+        <p class="direct-title">test(#493): move the clock a minute past the TTL so a slow runner still sees the lake as stale (#785)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1de8d22615a36c3d4b2d4d1b15836a8c97e7d3b7" rel="noreferrer noopener"><code>1de8d22</code></a>
+          <time datetime="2026-11-22T23:15:05+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/783" rel="noreferrer noopener">PR #783</a>
+        </div>
+        <p class="direct-title">#741 VP-21: split the Overpass query, water first, with a mirror retry (#783)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3f07d8d6b5e9cc4c6ddf63e3694050685c8bcdbd" rel="noreferrer noopener"><code>3f07d8d</code></a>
+          <time datetime="2026-11-22T23:15:02+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/782" rel="noreferrer noopener">PR #782</a>
+        </div>
+        <p class="direct-title">#724 VP-06: bridges span the river, with an opening on the racing line (#782)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/7a895dd74195dc4add28dbfb77e47acfdaa72520" rel="noreferrer noopener"><code>7a895dd</code></a>
+          <time datetime="2026-11-22T23:13:11+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/781" rel="noreferrer noopener">PR #781</a>
+        </div>
+        <p class="direct-title">fix(#757): no fleet boat behind the start line of a route that does not loop (#781)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3a68e93a05637a2903b6b4315d3d076e161e82da" rel="noreferrer noopener"><code>3a68e93</code></a>
+          <time datetime="2026-11-22T22:38:52+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/780" rel="noreferrer noopener">PR #780</a>
+        </div>
+        <p class="direct-title">feat(#713): the fleet rows the scull GLB, hull in its palette colour, both crews, offset strokes (#780)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/910c4d287e255a8339ede9e3b7b4a803c7d91de9" rel="noreferrer noopener"><code>910c4d2</code></a>
+          <time datetime="2026-11-22T21:49:22+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/776" rel="noreferrer noopener">PR #776</a>
+        </div>
+        <p class="direct-title">#728 VP-10 phase 2: the race ghost rows the scull GLB, dark green with a lime rim, marker past 30 m (#776)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/7be2a25b69bbc07af52200827fcabfaffba123fd" rel="noreferrer noopener"><code>7be2a25</code></a>
+          <time datetime="2026-11-22T21:33:38+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/775" rel="noreferrer noopener">PR #775</a>
+        </div>
+        <p class="direct-title">Clear the fleet&#39;s lanes, hide its respawns, vary its speeds (#728 VP-10 phase 1) (#775)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8e7c61613c992518b2f2e643c1b55974d49c3f81" rel="noreferrer noopener"><code>8e7c616</code></a>
+          <time datetime="2026-11-22T20:36:42+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/779" rel="noreferrer noopener">PR #779</a>
+        </div>
+        <p class="direct-title">Move the rower appearance picker onto a new Profile page (#777) (#779)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/72ec90d77eeeeee03c7bdc80564d18322599b5b2" rel="noreferrer noopener"><code>72ec90d</code></a>
+          <time datetime="2026-11-22T20:12:25+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/778" rel="noreferrer noopener">PR #778</a>
+        </div>
+        <p class="direct-title">Give the mutation job room for the grown plan layer (#778)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/07641a36c63ccda67ee5b158101ef90b280d90b1" rel="noreferrer noopener"><code>07641a3</code></a>
+          <time datetime="2026-11-22T18:59:20+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/774" rel="noreferrer noopener">PR #774</a>
+        </div>
+        <p class="direct-title">Keep the boat clear of the ride HUD (#733 VP-15) (#774)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ec4782f4cbc02fd93d2011826b727510ac728bb9" rel="noreferrer noopener"><code>ec4782f</code></a>
+          <time datetime="2026-11-22T18:16:06+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/773" rel="noreferrer noopener">PR #773</a>
+        </div>
+        <p class="direct-title">Light the ride for the rower&#39;s conditions (#730 VP-12) (#773)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f280467ff8682f015bfe6c9e68198f1424608d23" rel="noreferrer noopener"><code>f280467</code></a>
+          <time datetime="2026-11-22T17:48:37+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/772" rel="noreferrer noopener">PR #772</a>
+        </div>
+        <p class="direct-title">Quote the guard step names so two workflows parse again (#772)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ac3c3b1ae0759d121ab394a070a7f16c0bf6fcfe" rel="noreferrer noopener"><code>ac3c3b1</code></a>
+          <time datetime="2026-11-22T17:34:51+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/769" rel="noreferrer noopener">PR #769</a>
+        </div>
+        <p class="direct-title">Turn the scull so the rower faces the stern (#721) (#769)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/4e6989d8ccacdc2ab7398eef0c394d2af4bddb1a" rel="noreferrer noopener"><code>4e6989d</code></a>
+          <time datetime="2026-11-22T17:34:27+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/770" rel="noreferrer noopener">PR #770</a>
+        </div>
+        <p class="direct-title">Break the laneClearance/courseFurniture import cycle (#758 follow-up) (#770)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d7976688d0b65fb4df93b3ec9931626490572678" rel="noreferrer noopener"><code>d797668</code></a>
+          <time datetime="2026-11-22T17:05:39+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/767" rel="noreferrer noopener">PR #767</a>
+        </div>
+        <p class="direct-title">Lay wake foam flat on the water and shrink oar splashes (#722) (#767)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b78fd02816522dedb85bc89d9f553232ccaf2e30" rel="noreferrer noopener"><code>b78fd02</code></a>
+          <time datetime="2026-11-22T16:51:31+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/766" rel="noreferrer noopener">PR #766</a>
+        </div>
+        <p class="direct-title">Replace stateless strokePhase with a phase integrator (#720) (#766)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ca09634944e9cec7db993cad798a42557c23fa15" rel="noreferrer noopener"><code>ca09634</code></a>
+          <time datetime="2026-11-22T16:42:07+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/758" rel="noreferrer noopener">PR #758</a>
+        </div>
+        <p class="direct-title">Keep kit scenery out of the racing lane and off the water (#723) (#758)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/27c697a16566e4d13aa0167f9fa27abfc7d4ee40" rel="noreferrer noopener"><code>27c697a</code></a>
+          <time datetime="2026-11-22T15:52:18+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/754" rel="noreferrer noopener">PR #754</a>
+        </div>
+        <p class="direct-title">Fix tree billboard UV and give foliage atlas a mip chain (#719) (#754)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/56c8cd18f2606465ac82808935b7d9c9e83b9199" rel="noreferrer noopener"><code>56c8cd1</code></a>
+          <time datetime="2026-11-22T15:14:29+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/749" rel="noreferrer noopener">PR #749</a>
+        </div>
+        <p class="direct-title">Row gates-only courses along the river, and round gate turns (#743) (#749)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d2699abe4979787bc5e5deeb6b9e8999c0d05e69" rel="noreferrer noopener"><code>d2699ab</code></a>
+          <time datetime="2026-11-22T14:50:52+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/740" rel="noreferrer noopener">PR #740</a>
+        </div>
+        <p class="direct-title">#712 slice 2c-2 + Phase 2d: minimum-kit gap meshes and baseline re-record (#740)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/191165a59fbb4f15e24c558243a2e327833c1a02" rel="noreferrer noopener"><code>191165a</code></a>
+          <time datetime="2026-11-22T14:19:26+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/746" rel="noreferrer noopener">PR #746</a>
+        </div>
+        <p class="direct-title">Port route curvature and late geo data from the React scene (#741, #739) (#746)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8a3f910e9d540ad678cab8c6ccb255baeb27eef0" rel="noreferrer noopener"><code>8a3f910</code></a>
+          <time datetime="2026-11-22T13:16:30+00:00">22 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/718" rel="noreferrer noopener">PR #718</a>
+        </div>
+        <p class="direct-title">#712 Phase 2c (slice 1): wire new biome profiles into the regional kit (#718)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/4a021d0b276d88142d14e68c71d566f0f781fca3" rel="noreferrer noopener"><code>4a021d0</code></a>
+          <time datetime="2026-11-20T12:36:50+00:00">20 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/717" rel="noreferrer noopener">PR #717</a>
+        </div>
+        <p class="direct-title">#712 Phase 2b: wire tierCaps.maxBuildingsPerSegment into the buildings pass (#717)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ec34631c51996065a8465f1c43eb90d9c922a11e" rel="noreferrer noopener"><code>ec34631</code></a>
+          <time datetime="2026-11-20T11:30:04+00:00">20 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/716" rel="noreferrer noopener">PR #716</a>
+        </div>
+        <p class="direct-title">#712 Phase 2a: Willowbrook sceneryOverrides + rich-biomes default-on (#716)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/da256257fb74c7ca0a9c0a8c705918c5504e54ea" rel="noreferrer noopener"><code>da25625</code></a>
+          <time datetime="2026-11-20T09:04:02+00:00">20 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/715" rel="noreferrer noopener">PR #715</a>
+        </div>
+        <p class="direct-title">#712 Phase 1: richer biome types + classification + fallback schedule (#715)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/750340eddfd10f10a13c9f83272259e6384eafee" rel="noreferrer noopener"><code>750340e</code></a>
+          <time datetime="2026-11-20T08:02:35+00:00">20 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/714" rel="noreferrer noopener">PR #714</a>
+        </div>
+        <p class="direct-title">Re-site Willowbrook demo route coordinates to Loisach → Kochelsee (#712 D2) (#714)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b8da3f7c18267c7c9b25ceb33b85325ee96b0de4" rel="noreferrer noopener"><code>b8da3f7</code></a>
+          <time datetime="2026-11-19T20:23:07+00:00">19 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/708" rel="noreferrer noopener">PR #708</a>
+        </div>
+        <p class="direct-title">#577 slice 5: D6b finished — fleet avoids the player&#39;s current unisuit top colour (#708)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8b28af224ddb3524a0b1c03d14e305e790a6ed95" rel="noreferrer noopener"><code>8b28af2</code></a>
+          <time datetime="2026-11-19T20:22:47+00:00">19 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/707" rel="noreferrer noopener">PR #707</a>
+        </div>
+        <p class="direct-title">#577 slice 4: fleet shadow casting on medium / high / extra-high (D10a scaled) (#707)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/e3b62c3b393cc5f8f59163ef0b683a5affdb409f" rel="noreferrer noopener"><code>e3b62c3</code></a>
+          <time datetime="2026-11-19T16:11:23+00:00">19 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/705" rel="noreferrer noopener">PR #705</a>
+        </div>
+        <p class="direct-title">#577 slice 2: BoatPass draws the fleet; engine positions each member per frame (#705)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/c7dccb7561b7a5908d88d69aa702ad7094bfef8e" rel="noreferrer noopener"><code>c7dccb7</code></a>
+          <time datetime="2026-11-19T09:37:33+00:00">19 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/704" rel="noreferrer noopener">PR #704</a>
+        </div>
+        <p class="direct-title">#577 slice 1: placeholder-fleet state module + tierCaps.fleetCount (#704)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b82906c4a7229f293de7b6c0d627f38914397502" rel="noreferrer noopener"><code>b82906c</code></a>
+          <time datetime="2026-11-17T19:27:07+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/703" rel="noreferrer noopener">PR #703</a>
+        </div>
+        <p class="direct-title">#685 wire-up: engine composes tier-r + hand-authored + synthetic placements (#703)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6cd8498942283fbd92dde9342b65c2a28b4e67db" rel="noreferrer noopener"><code>6cd8498</code></a>
+          <time datetime="2026-11-17T18:17:01+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/702" rel="noreferrer noopener">PR #702</a>
+        </div>
+        <p class="direct-title">#691: synthetic placement generator — bridges at every OSM crossing (#702)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b566a45d300fd7ecab1f862946f1b4731f656418" rel="noreferrer noopener"><code>b566a45</code></a>
+          <time datetime="2026-11-17T17:42:17+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/700" rel="noreferrer noopener">PR #700</a>
+        </div>
+        <p class="direct-title">#690 slice 1 — Willowbrook demo gets hand-authored kit: boathouse, bridges, pontoons, gazebo, clubhouse (#700)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ddea949b8f0591dab0a2df6951604b68412a32e5" rel="noreferrer noopener"><code>ddea949</code></a>
+          <time datetime="2026-11-17T17:41:48+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/701" rel="noreferrer noopener">PR #701</a>
+        </div>
+        <p class="direct-title">#692: route-placements schema v2 (castsShadow) + composite placement loader (#701)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/b8d420dfe0e13cc12dcb72ec6eda5fdeabfd141d" rel="noreferrer noopener"><code>b8d420d</code></a>
+          <time datetime="2026-11-17T16:21:26+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/699" rel="noreferrer noopener">PR #699</a>
+        </div>
+        <p class="direct-title">#689: densify lane buoys to 250 m on both sides, every route (#699)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/cc065118d6b7fe54a60510fc4c2319fd1ce3520d" rel="noreferrer noopener"><code>cc06511</code></a>
+          <time datetime="2026-11-17T16:01:02+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/698" rel="noreferrer noopener">PR #698</a>
+        </div>
+        <p class="direct-title">#688: sceneryMeshPass shadow-caster exemption (#698)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/84069514ece4373583baed9a87deedcb95916df4" rel="noreferrer noopener"><code>8406951</code></a>
+          <time datetime="2026-11-17T15:34:31+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/697" rel="noreferrer noopener">PR #697</a>
+        </div>
+        <p class="direct-title">#686 D3 slice: weighted biomeMix per scenery profile breaks the uniform species pick (#697)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/abc09a8b72591f336ccb3f00ead7266310a84d3d" rel="noreferrer noopener"><code>abc09a8</code></a>
+          <time datetime="2026-11-17T14:58:37+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/696" rel="noreferrer noopener">PR #696</a>
+        </div>
+        <p class="direct-title">#686 D1 slice: six variants per flora species (crown silhouettes + atlas layers) (#696)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3c07356e6b04728d4d1fe322c02e1e91d0990bb5" rel="noreferrer noopener"><code>3c07356</code></a>
+          <time datetime="2026-11-17T14:13:32+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/695" rel="noreferrer noopener">PR #695</a>
+        </div>
+        <p class="direct-title">#686 D2 slice: tighten sprite-flora per-instance jitter to ±5 % lum + ~4° hue (#695)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6b60370ce182135b5f09682ac77fcba043af0bc5" rel="noreferrer noopener"><code>6b60370</code></a>
+          <time datetime="2026-11-17T14:13:13+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/694" rel="noreferrer noopener">PR #694</a>
+        </div>
+        <p class="direct-title">Revert &quot;#684 D2a + D3c: medium-tier shadow atlas 1024 → 768; lock the gpuMs capture (#693)&quot; (#694)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/2489fbcc7324234e0c795fbfcec1f964474138e8" rel="noreferrer noopener"><code>2489fbc</code></a>
+          <time datetime="2026-11-17T10:50:03+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/693" rel="noreferrer noopener">PR #693</a>
+        </div>
+        <p class="direct-title">#684 D2a + D3c: medium-tier shadow atlas 1024 → 768; lock the gpuMs capture (#693)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/e5a0d325b7486cf2b8b8c83496256152fb56c393" rel="noreferrer noopener"><code>e5a0d32</code></a>
+          <time datetime="2026-11-17T10:28:40+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/687" rel="noreferrer noopener">PR #687</a>
+        </div>
+        <p class="direct-title">#685 slice 1: start / finish regatta flagpoles on every route (#687)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/dbc81d6bea044898e1d4c52954318fc17b1f3c57" rel="noreferrer noopener"><code>dbc81d6</code></a>
+          <time datetime="2026-11-17T07:30:28+00:00">17 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/683" rel="noreferrer noopener">PR #683</a>
+        </div>
+        <p class="direct-title">Tolerate Node 22&#39;s built-in Storage in test setup; stop hero-measurement test timing out under contention (#683)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f21a02bd55d793542db35d5b89baa7a72555f662" rel="noreferrer noopener"><code>f21a02b</code></a>
+          <time datetime="2026-11-13T13:48:09+00:00">13 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/682" rel="noreferrer noopener">PR #682</a>
+        </div>
+        <p class="direct-title">Move scenery GLB decode off the main thread (#682)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/c2be5b18e28ff63e925556751122f7f96e895f55" rel="noreferrer noopener"><code>c2be5b1</code></a>
+          <time datetime="2026-11-06T06:13:09+00:00">6 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/680" rel="noreferrer noopener">PR #680</a>
+        </div>
+        <p class="direct-title">Drop fog from the sprite flora pass so trees match building brightness (#680)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/6ad62e4300b1ab6317a73a4354864e6036ec7676" rel="noreferrer noopener"><code>6ad62e4</code></a>
+          <time datetime="2026-11-06T06:12:17+00:00">6 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/681" rel="noreferrer noopener">PR #681</a>
+        </div>
+        <p class="direct-title">feat(crew): the rower rows with the oars (#672 follow-up) (#681)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5ac858704a2ae0f90ba60e5fb35a61d788299eb7" rel="noreferrer noopener"><code>5ac8587</code></a>
+          <time datetime="2026-11-05T21:06:17+00:00">5 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/679" rel="noreferrer noopener">PR #679</a>
+        </div>
+        <p class="direct-title">Fix the HD rower&#39;s missing head, neck, shoulders and arms (#672) (#679)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1829b390fc6482711ffce6bf340d1fb6d9b5dfcd" rel="noreferrer noopener"><code>1829b39</code></a>
+          <time datetime="2026-11-05T20:03:48+00:00">5 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/677" rel="noreferrer noopener">PR #677</a>
+        </div>
+        <p class="direct-title">#648: unblock deploy — refresh docs PNGs + declare their new shapes (#677)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/84987a4f2a17d984218afca9c41590132199d504" rel="noreferrer noopener"><code>84987a4</code></a>
+          <time datetime="2026-11-05T20:03:15+00:00">5 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/678" rel="noreferrer noopener">PR #678</a>
+        </div>
+        <p class="direct-title">Stop scenery-mesh trees bleaching to the fog colour (#678)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ed80bdc31bca5c5a4beda3ff4bc0bd49f5425c44" rel="noreferrer noopener"><code>ed80bdc</code></a>
+          <time datetime="2026-11-02T07:06:13+00:00">2 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/676" rel="noreferrer noopener">PR #676</a>
+        </div>
+        <p class="direct-title">#672 Phase 3 / AC6: visual baselines for the HD rower (#676)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/45540d40af57c99c8e0ffe286159b4cc32c4a3ae" rel="noreferrer noopener"><code>45540d4</code></a>
+          <time datetime="2026-11-02T06:09:31+00:00">2 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/675" rel="noreferrer noopener">PR #675</a>
+        </div>
+        <p class="direct-title">Fix unreadable Rower appearance labels on the light panel (#675)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ec085ea2ae004f1935a36728560e5a1a2fab8f59" rel="noreferrer noopener"><code>ec085ea</code></a>
+          <time datetime="2026-11-02T06:08:59+00:00">2 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/671" rel="noreferrer noopener">PR #671</a>
+        </div>
+        <p class="direct-title">#648 follow-up: diagnose Vulkan/NVIDIA runtime on the GPU-runner image (#671)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/5c3827b9cfcb074498def3d07d54dd20b2b1e184" rel="noreferrer noopener"><code>5c3827b</code></a>
+          <time datetime="2026-11-01T21:59:32+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/674" rel="noreferrer noopener">PR #674</a>
+        </div>
+        <p class="direct-title">#672 Phase 2: Male / Female / Auto rower switch for everyone (#674)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/c83f62cdd8816f892be9fe34ab6f7f0630ca086b" rel="noreferrer noopener"><code>c83f62c</code></a>
+          <time datetime="2026-11-01T21:51:25+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/673" rel="noreferrer noopener">PR #673</a>
+        </div>
+        <p class="direct-title">#672 Phase 1: high-definition llm-cad rower, male and female (#673)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1107628dfa96be0a2b76a6461e05705c21ab397d" rel="noreferrer noopener"><code>1107628</code></a>
+          <time datetime="2026-11-01T18:06:05+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/664" rel="noreferrer noopener">PR #664</a>
+        </div>
+        <p class="direct-title">#588 FR4 / AC4: StrykerJS mutation testing on every build (D3-a) (#664)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8ba4fb2125d21490acb4d0159f2efe9a660fc09c" rel="noreferrer noopener"><code>8ba4fb2</code></a>
+          <time datetime="2026-11-01T16:09:09+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/669" rel="noreferrer noopener">PR #669</a>
+        </div>
+        <p class="direct-title">#647 Phase 5: real-GPU wrap-continuity smoke (#669)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8b3dfec6ac22f5f511819bb0e6795701c92748c8" rel="noreferrer noopener"><code>8b3dfec</code></a>
+          <time datetime="2026-11-01T16:08:48+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/666" rel="noreferrer noopener">PR #666</a>
+        </div>
+        <p class="direct-title">#588 FR9 / AC9: port engine visual baselines to the real-GPU runner (#666)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d9257d1c9a90d47c6605f4a49e4cdd71a37937c0" rel="noreferrer noopener"><code>d9257d1</code></a>
+          <time datetime="2026-11-01T15:42:00+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/668" rel="noreferrer noopener">PR #668</a>
+        </div>
+        <p class="direct-title">#647 Phase 4: ghost-race gating, FIT GPS wrap, summary lap count (#668)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d9c4193a4144a7c307cbcf928e4c1f4a26d91c9b" rel="noreferrer noopener"><code>d9c4193</code></a>
+          <time datetime="2026-11-01T15:40:22+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/667" rel="noreferrer noopener">PR #667</a>
+        </div>
+        <p class="direct-title">#588 FR10 / AC10: port perf-budget telemetry to the real-GPU runner (#667)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/34cd01ed0e429f7259318788308cfa5b5ab92d2c" rel="noreferrer noopener"><code>34cd01e</code></a>
+          <time datetime="2026-11-01T14:51:18+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/663" rel="noreferrer noopener">PR #663</a>
+        </div>
+        <p class="direct-title">#588 FR8 / AC8: run SwiftShader-safe jobs on Linux, Windows, macOS (#663)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/89f7ac33383a3ab774e0afa070be69482746af95" rel="noreferrer noopener"><code>89f7ac3</code></a>
+          <time datetime="2026-11-01T14:50:36+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/665" rel="noreferrer noopener">PR #665</a>
+        </div>
+        <p class="direct-title">#588 FR1 / AC1: strip three.js from the app (#665)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/45e8df0bca6b9f5e987f0fd88f9bbd12805a8ed4" rel="noreferrer noopener"><code>45e8df0</code></a>
+          <time datetime="2026-11-01T14:11:24+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/662" rel="noreferrer noopener">PR #662</a>
+        </div>
+        <p class="direct-title">#588 FR5 / AC5: per-pass binding-group layout snapshot (#662)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/56397478d7386028e5beda4aa9016ed45a324224" rel="noreferrer noopener"><code>5639747</code></a>
+          <time datetime="2026-11-01T13:11:37+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/661" rel="noreferrer noopener">PR #661</a>
+        </div>
+        <p class="direct-title">#648 follow-up: commit regen PNGs back to main on real-GPU runs (#661)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/d134c4913392f83cd93bba96b3860eb6577c343a" rel="noreferrer noopener"><code>d134c49</code></a>
+          <time datetime="2026-11-01T11:44:16+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/660" rel="noreferrer noopener">PR #660</a>
+        </div>
+        <p class="direct-title">#493 AC6 follow-up: polygon-water render telemetry + end-to-end smoke (#660)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/4a7af160ea6a225510c46d1bbfc510f97fe3385a" rel="noreferrer noopener"><code>4a7af16</code></a>
+          <time datetime="2026-11-01T11:24:50+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/656" rel="noreferrer noopener">PR #656</a>
+        </div>
+        <p class="direct-title">#449: monthly scenery-generation workflow + route-placements registry (#656)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/8a65eed2fc03ea4a2ee33b8b8df7fa1dc1f1d992" rel="noreferrer noopener"><code>8a65eed</code></a>
+          <time datetime="2026-11-01T11:22:57+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/659" rel="noreferrer noopener">PR #659</a>
+        </div>
+        <p class="direct-title">#647 Phase 3: Playwright coverage for the three loop targets (#659)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/f5062d63fcfa37050bcd965607c55a3b87263098" rel="noreferrer noopener"><code>f5062d6</code></a>
+          <time datetime="2026-11-01T11:11:17+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/658" rel="noreferrer noopener">PR #658</a>
+        </div>
+        <p class="direct-title">#647 Phase 2: scenery stream wraps across the loop seam (#658)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1b07da5af9418d11154f91b03a42e6c2dff40fdd" rel="noreferrer noopener"><code>1b07da5</code></a>
+          <time datetime="2026-11-01T11:08:45+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/653" rel="noreferrer noopener">PR #653</a>
+        </div>
+        <p class="direct-title">#578: per-athlete rower appearance seam in the WebGPU engine (#653)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/0f3706baf61c85d80b8a31c2aa4a9c0fc80b5a51" rel="noreferrer noopener"><code>0f3706b</code></a>
+          <time datetime="2026-11-01T10:56:39+00:00">1 Nov 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/657" rel="noreferrer noopener">PR #657</a>
+        </div>
+        <p class="direct-title">#588 FR5+FR7: WGSL Frame struct size contract + per-region pixel probe (#657)</p>
+      </li></ol>
+    <footer class="foot">
+      Generated from <code>git log --first-parent main</code> on every deploy of <code>main</code>.
+    </footer>
+  </main>
+</body>
+</html>
