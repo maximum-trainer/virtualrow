@@ -84,12 +84,13 @@ describe('FIT GPS capture from a rowed session', () => {
     const cumulative = cumulativeLengths(ROUTE);
 
     for (let i = 0; i < records.length; i++) {
-      const sample = session.samples[i];
+      const sample = session.samples[i]!;
+      const record = records[i]!;
       const expected = interpolateAlong(ROUTE, sample.distance, cumulative);
       // Semicircle rounding is ±1 count; allow a hair more for the 4 µdeg-level
       // float round-trip through FIT's int32 slot.
-      expect(Math.abs(records[i].positionLat! - toSemicircles(expected.lat))).toBeLessThanOrEqual(1);
-      expect(Math.abs(records[i].positionLong! - toSemicircles(expected.lng))).toBeLessThanOrEqual(1);
+      expect(Math.abs(record.positionLat! - toSemicircles(expected.lat))).toBeLessThanOrEqual(1);
+      expect(Math.abs(record.positionLong! - toSemicircles(expected.lng))).toBeLessThanOrEqual(1);
     }
   });
 
@@ -128,14 +129,15 @@ describe('FIT GPS capture from a rowed session', () => {
     const records = decodeRecords(encodeSession(session));
     expect(records.length).toBeGreaterThan(1);
 
-    const first = records[0];
-    expect(Math.abs(first.positionLat! - toSemicircles(ROUTE[0].lat))).toBeLessThanOrEqual(1);
-    expect(Math.abs(first.positionLong! - toSemicircles(ROUTE[0].lng))).toBeLessThanOrEqual(1);
+    const first = records[0]!;
+    const start = ROUTE[0]!;
+    expect(Math.abs(first.positionLat! - toSemicircles(start.lat))).toBeLessThanOrEqual(1);
+    expect(Math.abs(first.positionLong! - toSemicircles(start.lng))).toBeLessThanOrEqual(1);
 
     // The last sample sits somewhere along the route, not stuck at the origin:
     // the route bends east and north, so both coordinates must have advanced.
     const last = records.at(-1)!;
-    expect(last.positionLong!).toBeGreaterThan(toSemicircles(ROUTE[0].lng));
-    expect(last.positionLat!).toBeGreaterThan(toSemicircles(ROUTE[0].lat));
+    expect(last.positionLong!).toBeGreaterThan(toSemicircles(start.lng));
+    expect(last.positionLat!).toBeGreaterThan(toSemicircles(start.lat));
   });
 });
