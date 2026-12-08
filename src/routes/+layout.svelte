@@ -441,9 +441,14 @@
     {@render children()}
   </div>
 
-  <div class="release-version" aria-hidden="true" data-testid="release-version">
+  <a
+    class="release-version"
+    href={`${base}/changelog`}
+    data-testid="release-version"
+    title="View change log"
+  >
     {RELEASE_VERSION}
-  </div>
+  </a>
 </div>
 
 <style>
@@ -455,9 +460,13 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     color: rgba(255, 255, 255, 0.45);
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-    pointer-events: none;
     user-select: none;
     z-index: 10;
     letter-spacing: 0.02em;
+    text-decoration: none;
+  }
+  .release-version:hover,
+  .release-version:focus-visible {
+    color: rgba(255, 255, 255, 0.85);
   }
 </style>
