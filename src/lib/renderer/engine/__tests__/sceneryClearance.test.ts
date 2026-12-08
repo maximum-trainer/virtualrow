@@ -99,6 +99,9 @@ describe('__ROWER3D_SCENERY_CLEARANCE on the demo route', () => {
     releaseTelemetry();
   });
 
+  // 15s (default 5s): Windows laptop pre-push occasionally hits the 5s cap
+  // under full-suite contention (30-frame attach + GLB mocks + scenery walk).
+  // CI unaffected.
   it('publishes in test mode, keeps every drawn model clear and is removed on dispose', async () => {
     const willowbrook: WaterRoute = {
       id: WILLOWBROOK_ROUTE_ID,
@@ -128,5 +131,5 @@ describe('__ROWER3D_SCENERY_CLEARANCE on the demo route', () => {
     expect(c!.min!, `${c!.minId} at ${c!.minProgress} m`).toBeGreaterThanOrEqual(c!.thresholdM);
     renderer.dispose();
     expect(g.__ROWER3D_SCENERY_CLEARANCE).toBeUndefined();
-  });
+  }, 15_000);
 });

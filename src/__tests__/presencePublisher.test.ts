@@ -1,0 +1,168 @@
+// #1083 Phase 3 — throttled presence publisher.
+import { describe, it, expect, vi } from 'vitest';
+import { Effect, Either } from 'effect';
+import {
+  PresenceOffline,
+  PresenceService,
+  type PresenceAuth,
+  type PresenceSession,
+  type PresenceUpdate,
+  type RemoteRower,
+} from '../lib/adapters/presenceService';
+import { createPresencePublisher } from '../lib/adapters/presencePublisher';
+
+const auth: PresenceAuth = {
+  getAccessToken: () => 'tok_123',
+  getDisplayName: () => 'Dan',
+};
+
+const update = (routeId: string, distanceM = 50, speedMps = 4, extras: Partial<PresenceUpdate> = {}): PresenceUpdate => ({
+  routeId,
+  distanceM,
+  speedMps,
+  ...extras,
+});
+
+// Synchronous Effect runner so each tick's I/O completes before the next.
+const runEitherSync = async <A, E>(effect: Effect.Effect<A, E>): Promise<Either.Either<A, E>> =>
+  Effect.runPromise(Effect.either(effect));
+
+/** Flush pending microtasks. Several awaits because connect schedules its own .then. */
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+};
+
+describe('createPresencePublisher', () => {
+  it('throttles publish calls to the configured interval', async () => {
+    let t = 0;
+    const service = new PresenceService();
+    const publishSpy = vi.spyOn(service, 'publish');
+    const publisher = createPresencePublisher({
+      service,
+      auth,
+      optInGate: () => true,
+      now: () => t,
+      minIntervalMs: 500,
+      runEither: runEitherSync,
+    });
+
+    publisher.tick(update('r1')); // opens the session; no publish yet
+    await flush();
+    t = 10;
+    publisher.tick(update('r1')); // t < interval since connect: publish
+    t = 200;
+    publisher.tick(update('r1')); // 190 ms later, throttled out
+    t = 600;
+    publisher.tick(update('r1')); // 590 ms later: publishes
+    await flush();
+
+    expect(publishSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('is a no-op while the opt-in gate is off', async () => {
+    const service = new PresenceService();
+    const publishSpy = vi.spyOn(service, 'publish');
+    const connectSpy = vi.spyOn(service, 'connect');
+    const publisher = createPresencePublisher({
+      service,
+      auth,
+      optInGate: () => false,
+      runEither: runEitherSync,
+    });
+    publisher.tick(update('r1'));
+    publisher.tick(update('r1'));
+    await flush();
+    expect(connectSpy).not.toHaveBeenCalled();
+    expect(publishSpy).not.toHaveBeenCalled();
+    expect(publisher.playerId).toBeNull();
+  });
+
+  it('closes the old session and opens a new one on route change', async () => {
+    let t = 0;
+    const service = new PresenceService();
+    const publisher = createPresencePublisher({
+      service,
+      auth,
+      optInGate: () => true,
+      now: () => t,
+      minIntervalMs: 100,
+      runEither: runEitherSync,
+    });
+    publisher.tick(update('alpha'));
+    await flush();
+    const first = publisher.playerId;
+    t = 200;
+    publisher.tick(update('beta'));
+    await flush();
+    const second = publisher.playerId;
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(second).not.toEqual(first);
+  });
+
+  it('carries strokePhase + driveRatio through to the service', async () => {
+    const seen: PresenceUpdate[] = [];
+    const service = new PresenceService();
+    vi.spyOn(service, 'publish').mockImplementation((_s: PresenceSession, u: PresenceUpdate) => {
+      seen.push(u);
+      return Effect.void;
+    });
+    const publisher = createPresencePublisher({
+      service,
+      auth,
+      optInGate: () => true,
+      minIntervalMs: 0,
+      runEither: runEitherSync,
+    });
+    publisher.tick(update('r1')); // opens
+    await flush();
+    publisher.tick(update('r1', 100, 4, { strokePhase: 0.33, driveRatio: 0.4, strokeRate: 28 }));
+    await flush();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ strokePhase: 0.33, driveRatio: 0.4, strokeRate: 28 });
+  });
+
+  it('logs each failure class only once and keeps publishing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const service = new PresenceService();
+    vi.spyOn(service, 'publish').mockImplementation(() =>
+      Effect.fail(new PresenceOffline({ message: 'nope' })),
+    );
+    const publisher = createPresencePublisher({
+      service,
+      auth,
+      optInGate: () => true,
+      minIntervalMs: 0,
+      runEither: runEitherSync,
+    });
+    publisher.tick(update('r1'));
+    await flush();
+    publisher.tick(update('r1'));
+    await flush();
+    publisher.tick(update('r1'));
+    await flush();
+    // One warn only for PresenceOffline (plus any connect-time noise).
+    const offlineLogs = warn.mock.calls.filter((c) => String(c[0]).includes('PresenceOffline'));
+    expect(offlineLogs).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('close() shuts down the current session', async () => {
+    const service = new PresenceService();
+    const publisher = createPresencePublisher({
+      service,
+      auth,
+      optInGate: () => true,
+      minIntervalMs: 0,
+      runEither: runEitherSync,
+    });
+    publisher.tick(update('r1'));
+    await flush();
+    expect(publisher.playerId).not.toBeNull();
+    publisher.close();
+    expect(publisher.playerId).toBeNull();
+  });
+});
+
+// Keep the RemoteRower import live (asserts the file compiles without unused-only imports).
+void ({} as RemoteRower);

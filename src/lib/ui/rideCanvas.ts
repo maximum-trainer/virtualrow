@@ -141,6 +141,49 @@ export interface RideRendererOptions {
    * Present) lands on the loading screen, not in the first strokes.
    */
   readonly loadingOverlayShown?: () => boolean;
+  /**
+   * #1083 Phase 4 — called once per rendered frame with the local rower's
+   * current distance, speed and stroke state. The row page attaches the
+   * presence publisher here; the engine stays transport-free. Omitted on
+   * every surface that isn't the signed-in live ride (smoke routes, the
+   * demo viewer).
+   */
+  readonly publishLocalPresence?: (update: RideLocalPresenceUpdate) => void;
+  /**
+   * #1083 Phase 4 — pulled once per frame to get the roster of remote
+   * rowers. Same seam the test roster uses internally; the row page
+   * wires the real `presenceService` session here.
+   */
+  readonly remoteRowersSource?: () => readonly RideRemoteRowerSnapshot[];
+}
+
+/** #1083 — per-frame presence payload the engine hands the publisher. */
+export interface RideLocalPresenceUpdate {
+  readonly distanceM: number;
+  readonly speedMps: number;
+  /** Smoothed cadence in spm, or `undefined` when no stroke has registered. */
+  readonly strokeRate?: number;
+  /** Stroke-cycle fraction at this frame, [0, 1), 0 = catch. */
+  readonly strokePhase?: number;
+  /** Drive fraction of the stroke cycle (D1). */
+  readonly driveRatio?: number;
+}
+
+/**
+ * #1083 — one row of the live roster. Shaped like `RemoteRower` in the
+ * presence port but kept duplicated here to stay framework-free.
+ */
+export interface RideRemoteRowerSnapshot {
+  readonly playerId: string;
+  readonly displayName: string;
+  readonly routeId: string;
+  readonly distanceM: number;
+  readonly speedMps: number;
+  readonly strokeRate?: number;
+  readonly strokePhase?: number;
+  readonly driveRatio?: number;
+  readonly tClient: number;
+  readonly tReceived: number;
 }
 
 /** The marker over a race ghost more than 30 m away (#728 VP-10 FR2). */
