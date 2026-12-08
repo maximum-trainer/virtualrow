@@ -27,6 +27,8 @@ export interface LandCoverSummary {
   hedgeMetres: number;
   /** #885 FR3 — kit trees planted inside the real woods (#764 FR5); set by the route builder. */
   woodlandTrees: number;
+  /** Whole blocks of trees through the body of the woods (`planWoodlandBlocks`). */
+  woodlandBlocks?: number;
   /** #885 FR3 — the class mask's upload size, held to 4 MB. */
   maskBytes: number;
 }

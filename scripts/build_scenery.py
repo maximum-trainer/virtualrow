@@ -33,8 +33,8 @@ if "--lod" in _argv:
     del _argv[_i : _i + 2]
 else:
     LOD = "lod0"
-if LOD not in ("lod0", "hq"):
-    print(f"error: --lod must be lod0 or hq, got {LOD!r}", file=sys.stderr)
+if LOD not in ("lod0", "hq", "lod1"):
+    print(f"error: --lod must be lod0, hq or lod1, got {LOD!r}", file=sys.stderr)
     sys.exit(2)
 
 # `medium` (the default) is byte-identical to the LOD0 pair used since
@@ -89,7 +89,8 @@ else:
     TESSELLATION_TOLERANCE, TESSELLATION_ANGULAR_TOLERANCE = _DETAIL_LOD0[DETAIL]
 
 # `.lod0_hq` suffixes the GLB filename when LOD is hq; LOD0 writes `<name>.glb`.
-GLB_SUFFIX = ".lod0_hq.glb" if LOD == "hq" else ".glb"
+# `--lod lod1` builds only the models with an authored far form (LOD1_MODELS).
+GLB_SUFFIX = {"hq": ".lod0_hq.glb", "lod1": ".lod1.glb"}.get(LOD, ".glb")
 
 OUTPUT_DIR = Path(_argv[0]) if len(_argv) > 0 else Path("./output")
 ONLY = set(_argv[1:]) if len(_argv) > 1 else None
@@ -345,6 +346,9 @@ KIT_TREE_BARK = {
     "e27-live-oak": "deciduous",
     "e28-mediterranean-stone-pine": "coniferous",
     "e29-olive": "deciduous",
+    # The woodland blocks: flat-coloured trunks (see MERGED_FLAT).
+    "e30-woodland-block-broadleaved": None,
+    "e31-woodland-block-coniferous": None,
     # #891 §1 — autumn-palette variants share the summer twin's bark.
     "e01-london-plane-autumn":      "deciduous",
     "e02-weeping-willow-autumn":    "deciduous",
@@ -362,6 +366,10 @@ KIT_TREE_BARK = {
     # #891 §1 — e22 is winter-only (bare willow): bark family is willow/deciduous.
     "e22-weeping-willow-bare-winter": "deciduous",
 }
+# Models written one primitive a colour with no bark texture. The engine
+# keeps a textured model at LOD0 whatever the range (#846 FR5), and a
+# woodland block lives by its LOD1.
+MERGED_FLAT = {"e30-woodland-block-broadleaved", "e31-woodland-block-coniferous"}
 
 
 def _cylindrical_uvs(verts):
@@ -382,6 +390,38 @@ def _cylindrical_uvs(verts):
     u = np.arctan2(dy, dx) / (2.0 * np.pi) + 0.5
     v = (verts[:, 2] - zmin) / 2000.0  # 2 m per tile
     return np.stack([u, v], axis=1).astype(np.float32)
+
+
+def _split_uv_seam(positions, normals, uvs, indices):
+    """Give the triangles that straddle the cylinder's seam their own
+    vertices on the far side of it (u + 1), so the bark wraps on round the
+    trunk there instead of running backwards across one facet. Invisible on
+    a trunk of two hundred facets, a smeared stripe on one of twenty.
+    """
+    faces = indices.reshape(-1, 3).copy()
+    u = uvs[:, 0]
+    add_p, add_n, add_uv = [], [], []
+    moved = {}
+    base = positions.shape[0]
+    for f in range(faces.shape[0]):
+        tri = faces[f]
+        if u[tri].max() - u[tri].min() <= 0.5:
+            continue
+        for c in range(3):
+            v = int(tri[c])
+            if u[v] >= 0.5:
+                continue
+            if v not in moved:
+                moved[v] = base + len(add_p)
+                add_p.append(positions[v]); add_n.append(normals[v])
+                add_uv.append((uvs[v, 0] + 1.0, uvs[v, 1]))
+            faces[f, c] = moved[v]
+    if not add_p:
+        return positions, normals, uvs, indices
+    return (np.concatenate([positions, np.asarray(add_p, dtype=np.float32)]),
+            np.concatenate([normals, np.asarray(add_n, dtype=np.float32)]),
+            np.concatenate([uvs, np.asarray(add_uv, dtype=np.float32)]),
+            faces.reshape(-1).astype(np.uint32))
 
 
 def _to_gltf_axes(verts):
@@ -518,7 +558,7 @@ def export_textured_tree(parts, name, tier, bark_family):
         normals = np.asarray(m.vertex_normals, dtype=np.float32)
         positions = verts.astype(np.float32)
         indices = faces.astype(np.uint32).reshape(-1)
-        is_bark = BARK_HEX_TO_FAMILY.get(color_hex.upper()) == bark_family
+        is_bark = bark_family is not None and BARK_HEX_TO_FAMILY.get(color_hex.upper()) == bark_family
         if is_bark:
             bark_parts.append((positions, normals, indices, color_hex))
         else:
@@ -534,6 +574,7 @@ def export_textured_tree(parts, name, tier, bark_family):
         trunk_color = bark_parts[0][3]
         for positions, normals, indices, _color in bark_parts:
             uvs = _cylindrical_uvs(positions)
+            positions, normals, uvs, indices = _split_uv_seam(positions, normals, uvs, indices)
             all_pos.append(positions)
             all_nrm.append(normals)
             all_uv.append(uvs)
@@ -578,6 +619,9 @@ def export_textured_tree(parts, name, tier, bark_family):
         "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}],
     }
     gltf["textures"][0]["sampler"] = 0
+    if not bark_parts:
+        for key in ("extensionsUsed", "extensionsRequired", "images", "textures", "samplers"):
+            del gltf[key]
 
     # Pad the bin blob to 4 bytes.
     while len(blob) % 4 != 0:
@@ -641,6 +685,8 @@ def build(name, tier, dims_label, parts):
     try:
         if HQ:
             parts = _hq_auto(name, tier, parts)
+        elif LOD == "lod0":
+            parts = _lod0_auto(name, tier, parts)
         # bbox from union of all shapes
         comp = cq.Compound.makeCompound([to_shape(o) for o, _ in parts])
         bb = comp.BoundingBox()
@@ -656,7 +702,7 @@ def build(name, tier, dims_label, parts):
         has_bark_part = bark_family is not None and any(
             BARK_HEX_TO_FAMILY.get(c.upper()) == bark_family for _, c in parts
         )
-        if has_bark_part:
+        if has_bark_part or name in MERGED_FLAT:
             export_textured_tree(parts, name, tier, bark_family)
         else:
             export_all(parts, name, tier)
@@ -1314,7 +1360,6 @@ def _hq_tree(name, parts):
     if not crowns or not trunks:
         return parts
     extra_bark = {}
-    extra_leaf = {}
     for o, colour, bb in trunks:
         r0 = (bb[3] - bb[0]) / 2; h = bb[5] - bb[2]
         cx, cy = (bb[0] + bb[3]) / 2, (bb[1] + bb[4]) / 2
@@ -1327,52 +1372,17 @@ def _hq_tree(name, parts):
             extra_bark[colour].append(_frustum(0.42 * r0, 0.12 * r0, 1.9 * r0,
                                                (cx + 0.9 * r0 * math.cos(a), cy + 0.9 * r0 * math.sin(a), bb[2] + 0.35 * flare_h),
                                                (math.cos(a), math.sin(a), -0.28), n=6))
-    for o, colour, bb, is_cone in crowns:
-        cx, cy, cz = (bb[0] + bb[3]) / 2, (bb[1] + bb[4]) / 2, (bb[2] + bb[5]) / 2
-        rx, ry, rz = (bb[3] - bb[0]) / 2, (bb[4] - bb[1]) / 2, (bb[5] - bb[2]) / 2
-        # a limb from the nearest trunk into the crown
-        to, tc, tb = min(trunks, key=lambda t: math.hypot((t[2][0] + t[2][3]) / 2 - cx, (t[2][1] + t[2][4]) / 2 - cy))
-        tx, ty = (tb[0] + tb[3]) / 2, (tb[1] + tb[4]) / 2
-        tr = (tb[3] - tb[0]) / 2
-        if not is_cone and tr >= 120:
-            z0 = min(tb[5] - 300, max(tb[2] + 0.45 * (tb[5] - tb[2]), cz - 1.6 * rz))
-            for k in range(3):
-                a = rng.uniform(0, 2 * math.pi)
-                end = (cx + 0.45 * rx * math.cos(a), cy + 0.45 * ry * math.sin(a), cz - 0.35 * rz)
-                v = (end[0] - tx, end[1] - ty, end[2] - z0)
-                L = math.sqrt(sum(c * c for c in v))
-                if L > 600:
-                    extra_bark.setdefault(tc, []).append(_frustum(0.34 * tr, 0.12 * tr, L, (tx, ty, z0), v, n=7))
-        light, dark = _shade(colour, 1.13), _shade(colour, 0.84)
-        if is_cone:
-            R = max(rx, ry); H = 2 * rz
-            for t, n in ((0.08, 9), (0.33, 7), (0.58, 5)):
-                for k in range(n):
-                    a = 2 * math.pi * (k + rng.random() * 0.5) / n
-                    rr = R * (1 - t) * 0.97; cr = 0.2 * R * (1 - 0.5 * t)
-                    e = ellipsoid(cr * 1.5, cr * 1.5, cr * 0.55, (cx + rr * math.cos(a), cy + rr * math.sin(a), bb[2] + t * H + 0.2 * cr))
-                    extra_leaf.setdefault(dark if k % 2 else light, []).append(e)
-        else:
-            n = 14 if min(rx, ry) > 3000 else 9
-            base = 0.3 * min(rx, ry, rz * 1.4)
-            for k in range(n):
-                u = rng.uniform(-0.45, 1.0); a = 2 * math.pi * (k + rng.random() * 0.7) / n
-                c = math.sqrt(max(0.0, 1 - u * u)); cr = base * rng.uniform(0.8, 1.25)
-                e = ellipsoid(cr, cr, 0.78 * cr, (cx + 0.9 * rx * c * math.cos(a), cy + 0.9 * ry * c * math.sin(a), cz + 0.9 * rz * u))
-                extra_leaf.setdefault(light if u > 0.25 else dark, []).append(e)
-    out = list(parts)
+    # The crown is LOD0's own (`_lod0_tree`), cut finer: the near rung is the
+    # same tree closer up, not another tree.
+    out = list(_lod0_tree(name, parts, hq=True))
     for colour, shapes in extra_bark.items():
         comp = cq.Compound.makeCompound([to_shape(sh) for sh in shapes])
-        out.append((comp, colour))
-    for colour, shapes in extra_leaf.items():
-        comp = cq.Compound.makeCompound(shapes)
-        _PART_TOL[id(comp)] = (30.0, 0.34)
         out.append((comp, colour))
     return out
 
 
 def _hq_auto(name, tier, parts):
-    if tier == "e" and KIT_TREE_BARK.get(name) and "bare-winter" not in name:
+    if tier == "e" and KIT_TREE_BARK.get(name) and "bare-winter" not in name and "woodland-block" not in name:
         return _hq_tree(name, parts)
     if (tier in ("d", "d-osm") and name not in _NO_WINDOWS) or name in _FENESTRATED_EXTRA:
         return _hq_fenestrate(name, parts)
@@ -3846,9 +3856,253 @@ MODELS.update({
 })
 
 
+# ============================================================
+# Tree canopies at LOD0, and the woodland blocks
+# ============================================================
+# A kit tree's crown was one to three smooth ellipsoids: thousands of
+# triangles spent on roundness, and a silhouette like a balloon. At LOD0 the
+# same triangles now go on leaf masses: the authored ellipsoid stays as a
+# coarse core and clumps stand out of it all over, so the outline is broken
+# and the baked occlusion has creases to darken. The engine brings every
+# leaf colour to one luminance (`crownColour`), so a lighter or darker green
+# would be flattened: clumps differ in hue instead, sunlit ones toward
+# yellow and shaded ones toward blue, which survives it.
+
+def _hue(hex_colour, warm):
+    """Push a leaf colour toward yellow (warm > 0) or blue (warm < 0)."""
+    r, g, b = hx(hex_colour)
+    r = r * (1 + 0.9 * warm); b = b * (1 - 1.1 * warm)
+    # Still a leaf to the engine: green must lead red and blue by 5 %.
+    r = min(r, g / 1.08); b = min(b, g / 1.08)
+    return "#%02X%02X%02X" % tuple(max(0, min(255, round(c * 255))) for c in (r, g, b))
+
+
+def _lump(r, h, centre, n=8, turn=0.0, squash=1.0, small=False):
+    """A faceted leaf mass: `n`-sided rings lofted through an ellipse's
+    profile, `r` across and `h` tall, standing on `centre`. `small` drops a
+    ring, for a mass seen only as a bump on something larger."""
+    rings = [(0.0, 0.6), (0.42, 1.0), (1.0, 0.3)] if small else [(0.0, 0.55), (0.3, 1.0), (0.68, 0.82), (1.0, 0.28)]
+    wp = cq.Workplane("XY").transformed(rotate=(0, 0, turn))
+    last = 0.0
+    for i, (z, k) in enumerate(rings):
+        if i:
+            wp = wp.workplane(offset=(z - last) * h)
+        wp = wp.polygon(n, 2 * r * k)
+        last = z
+    s = wp.loft(ruled=True).val()
+    if squash != 1.0:
+        from OCP.gp import gp_GTrsf
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_GTransform
+        gt = gp_GTrsf(); gt.SetValue(2, 2, squash)
+        s = cq.Shape(BRepBuilderAPI_GTransform(s.wrapped, gt, True).Shape())
+    return s.translate(tuple(centre))
+
+
+def _lod0_tree(name, parts, hq=False):
+    """`hq` is the same tree for the near rung: every mass where LOD0 has it,
+    cut finer, with twig clusters between them, so nothing moves at 40 m."""
+    import zlib
+    rng = random.Random(zlib.crc32(name.encode()) ^ 0x1EAF)
+    more = random.Random(zlib.crc32(name.encode()) ^ 0x7A16)
+    trunks, crowns = [], []
+    for o, colour in parts:
+        bb = _bb(o)
+        if BARK_HEX_TO_FAMILY.get(colour.upper()) is not None:
+            trunks.append((o, colour, bb))
+            continue
+        dx, dy, dz = bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]
+        try:
+            fill = to_shape(o).Volume() / (dx * dy * dz)
+        except Exception:
+            fill = 0
+        if min(dx, dy, dz) >= 1200 and 0.2 <= fill <= 0.6:
+            crowns.append((o, colour, bb, fill < 0.36))
+    if not crowns or not trunks:
+        return parts
+    # A trunk was tessellated to a tenth of a millimetre: over a thousand
+    # triangles, half the tree. Two dozen facets read as round at any range
+    # LOD0 is drawn from, and the crown gets the rest.
+    for o, colour, bb in trunks:
+        if not hq:
+            _PART_TOL[id(o)] = (8.0, 0.27)
+    leaf, bark, cores = {}, {}, {}
+    for o, colour, bb, is_cone in crowns:
+        cx, cy, cz = (bb[0] + bb[3]) / 2, (bb[1] + bb[4]) / 2, (bb[2] + bb[5]) / 2
+        rx, ry, rz = (bb[3] - bb[0]) / 2, (bb[4] - bb[1]) / 2, (bb[5] - bb[2]) / 2
+        sunlit, shaded = _hue(colour, 0.16), _hue(colour, -0.14)
+        if is_cone:
+            # A whorl of boughs round the skirt of each tier of a conifer.
+            R = max(rx, ry); H = 2 * rz
+            cores[id(o)] = _frustum(R, 0.03 * R, H, (cx, cy, bb[2]), n=16 if hq else 9)
+            # The white pine has five tiers: three boughs on each upper whorl hold its count.
+            for t, n in ((0.04, 6), (0.4, 3 if name.startswith("e07-") else 4)):
+                for k in range(n):
+                    a = 2 * math.pi * (k + rng.random() * 0.5) / n
+                    rr = R * (1 - t) * 0.86; cr = 0.3 * R * (1 - 0.5 * t)
+                    lump = _lump(cr, 0.75 * cr, (cx + rr * math.cos(a), cy + rr * math.sin(a), bb[2] + t * H - 0.1 * cr),
+                                 n=9 if hq else 5, turn=rng.uniform(0, 72), small=not hq)
+                    leaf.setdefault(shaded if k % 2 else colour, []).append(lump)
+            if hq:
+                # Shorter boughs between the whorls, and a ring under the tip.
+                for t, n in ((0.2, 7), (0.58, 5), (0.76, 3)):
+                    for k in range(n):
+                        a = 2 * math.pi * (k + more.random() * 0.6) / n
+                        rr = R * (1 - t) * 0.84; cr = 0.24 * R * (1 - 0.5 * t)
+                        lump = _lump(cr, 0.7 * cr, (cx + rr * math.cos(a), cy + rr * math.sin(a), bb[2] + t * H - 0.1 * cr),
+                                     n=7, turn=more.uniform(0, 51), small=True)
+                        leaf.setdefault(sunlit if k % 3 == 0 else shaded if k % 3 == 1 else colour, []).append(lump)
+            continue
+        # A faceted core in the ellipsoid's place, which the clumps stand out of.
+        cores[id(o)] = _lump(rx, 2 * rz, (cx, cy, bb[2]), n=14 if hq else 8, turn=rng.uniform(0, 45), squash=ry / rx)
+        big = min(rx, ry) > 3000
+        # The oak's crown is three ellipsoids: ten clumps each hold its count.
+        n = (10 if name.startswith("e04-") else 11) if big else 7
+        base = (0.5 if big else 0.56) * min(rx, ry, rz * 1.35)
+        golden = math.pi * (3 - math.sqrt(5))
+        start = rng.uniform(0, 2 * math.pi)
+        for k in range(n):
+            # Even over the crown from just under its waist to its top.
+            u = -0.38 + 1.3 * (k + 0.5) / n
+            u = min(0.92, u)
+            a = start + k * golden + rng.uniform(-0.25, 0.25)
+            c = math.sqrt(max(0.0, 1 - u * u)); cr = base * rng.uniform(0.82, 1.2)
+            centre = (cx + 0.82 * rx * c * math.cos(a), cy + 0.82 * ry * c * math.sin(a), cz + 0.82 * rz * u - 0.45 * cr)
+            lump = _lump(cr, 1.25 * cr, centre, n=12 if hq else 7, turn=rng.uniform(0, 51))
+            tone = sunlit if u > 0.45 else shaded if u < 0.0 else colour
+            leaf.setdefault(tone, []).append(lump)
+        if hq:
+            # Twig clusters in the gaps between the masses.
+            for k in range(2 * n):
+                u = more.uniform(-0.4, 0.95); a = more.uniform(0, 2 * math.pi)
+                c = math.sqrt(max(0.0, 1 - u * u)); cr = 0.48 * base * more.uniform(0.8, 1.2)
+                centre = (cx + 0.95 * rx * c * math.cos(a), cy + 0.95 * ry * c * math.sin(a), cz + 0.95 * rz * u - 0.45 * cr)
+                lump = _lump(cr, 1.2 * cr, centre, n=7, turn=more.uniform(0, 51), small=True)
+                leaf.setdefault(sunlit if u > 0.45 else shaded if u < 0.0 else colour, []).append(lump)
+        # Limbs from the nearest trunk into the crown, seen from underneath.
+        to, tc, tb = min(trunks, key=lambda q: math.hypot((q[2][0] + q[2][3]) / 2 - cx, (q[2][1] + q[2][4]) / 2 - cy))
+        tx, ty = (tb[0] + tb[3]) / 2, (tb[1] + tb[4]) / 2
+        tr = (tb[3] - tb[0]) / 2
+        if tr >= 200:
+            z0 = min(tb[5] - 300, max(tb[2] + 0.5 * (tb[5] - tb[2]), cz - 1.5 * rz))
+            for k in range(2):
+                a = rng.uniform(0, 2 * math.pi)
+                end = (cx + 0.5 * rx * math.cos(a), cy + 0.5 * ry * math.sin(a), cz - 0.3 * rz)
+                v = (end[0] - tx, end[1] - ty, end[2] - z0)
+                L = math.sqrt(sum(q * q for q in v))
+                if L > 800:
+                    bark.setdefault(tc, []).append(_frustum(0.32 * tr, 0.12 * tr, L, (tx, ty, z0), v, n=8 if hq else 5))
+    out = [(cores.get(id(o), o), colour) for o, colour in parts]
+    for colour, shapes in bark.items():
+        out.append((cq.Compound.makeCompound([to_shape(s) for s in shapes]), colour))
+    for colour, shapes in leaf.items():
+        out.append((cq.Compound.makeCompound(shapes), colour))
+    return out
+
+
+def _lod0_auto(name, tier, parts):
+    if tier == "e" and KIT_TREE_BARK.get(name) and "bare-winter" not in name and "woodland-block" not in name:
+        return _lod0_tree(name, parts)
+    return parts
+
+
+# --- woodland blocks -----------------------------------------------------
+# A wood is too many trees to place one by one. A block is a 48 m square of
+# them as ONE model: near the boat (LOD0) sixteen separate trees with
+# trunks, and from 120 m (the authored LOD1, `LOD1_MODELS`) the same sixteen
+# crowns as one canopy with a dark understorey and no trunks. The crowns
+# stand in the same places in both, so a wood breaks into trees as the boat
+# comes up to it without anything moving.
+WOOD_BLOCK = 48000.0
+WOOD_TRUNK_BROAD = "#5A4A3A"; WOOD_TRUNK_CONIFER = "#4A423A"
+# Not a leaf colour to the engine (green does not lead red), so it takes the
+# trunk's 3.5x gain (`vegetationLook`) and no crown brightness: authored this
+# near black, it draws as the shade under a canopy.
+WOOD_SHADE = "#060604"
+
+
+def _wood_layout(seed, conifer):
+    """Sixteen trees on a jittered 4 x 4 lattice: (x, y, height, crown radius, leaf colour, turn)."""
+    rng = random.Random(seed)
+    cell = WOOD_BLOCK / 4
+    base = [SCP_NDL, EWP_NDL] if conifer else [OAK_FOL, PLANE_FOL, "#46733A"]
+    trees = []
+    for j in range(4):
+        for i in range(4):
+            x = -WOOD_BLOCK / 2 + (i + 0.5 + rng.uniform(-0.3, 0.3)) * cell
+            y = -WOOD_BLOCK / 2 + (j + 0.5 + rng.uniform(-0.3, 0.3)) * cell
+            h = rng.uniform(19000, 27000) if conifer else rng.uniform(15000, 22000)
+            r = rng.uniform(3300, 4300) if conifer else rng.uniform(5200, 7200)
+            colour = _hue(rng.choice(base), rng.uniform(-0.12, 0.14))
+            trees.append((x, y, h, r, colour, rng.uniform(0, 45)))
+    return trees
+
+
+def _wood_block(seed, conifer):
+    rng = random.Random(seed + 1)
+    leaf, trunks = {}, []
+    for x, y, h, r, colour, turn in _wood_layout(seed, conifer):
+        if conifer:
+            trunks.append(_frustum(260, 120, 0.5 * h, (x, y, 0), n=5))
+            z = 0.2 * h
+            for k, share in enumerate((1.0, 0.72, 0.42)):
+                tier_h = 0.36 * h
+                leaf.setdefault(colour if k != 1 else _hue(colour, -0.08), []).append(
+                    _frustum(r * share, 0.06 * r, tier_h, (x, y, z), n=7))
+                z += 0.25 * h
+        else:
+            trunks.append(_frustum(380, 240, 0.5 * h, (x, y, 0), n=5))
+            crown_h = 0.62 * h
+            leaf.setdefault(colour, []).append(_lump(r, crown_h, (x, y, h - crown_h), n=8, turn=turn))
+            for k in range(3):
+                a = rng.uniform(0, 2 * math.pi); cr = r * rng.uniform(0.5, 0.62)
+                leaf.setdefault(_hue(colour, 0.12 if k == 0 else -0.1), []).append(
+                    _lump(cr, 1.2 * cr, (x + 0.62 * r * math.cos(a), y + 0.62 * r * math.sin(a), h - crown_h * rng.uniform(0.55, 0.95)),
+                          n=6, turn=rng.uniform(0, 60)))
+    p = [(cq.Compound.makeCompound(trunks), WOOD_TRUNK_CONIFER if conifer else WOOD_TRUNK_BROAD)]
+    for colour, shapes in leaf.items():
+        p.append((cq.Compound.makeCompound(shapes), colour))
+    return p
+
+
+def _wood_block_far(seed, conifer):
+    """The block from 120 m: one crown a tree and the shade beneath them."""
+    leaf = {}
+    for x, y, h, r, colour, turn in _wood_layout(seed, conifer):
+        if conifer:
+            leaf.setdefault(colour, []).append(_frustum(1.05 * r, 0.06 * r, 0.9 * h, (x, y, 0.1 * h), n=6))
+        else:
+            crown_h = 0.74 * h
+            leaf.setdefault(colour, []).append(_lump(1.1 * r, crown_h, (x, y, h - crown_h), n=6, turn=turn))
+    # The understorey: nothing is seen between the trunks of a wood from
+    # afar. Low and well inside the outer crowns, which hang over it.
+    inset = WOOD_BLOCK - 15000
+    p = [(box(inset, inset, 5000, (0, 0, 2500)), WOOD_SHADE)]
+    for colour, shapes in leaf.items():
+        p.append((cq.Compound.makeCompound(shapes), colour))
+    return p
+
+
+def e30():  # broadleaved woodland block 48x48x22
+    return "e", "48000 x 48000 x 22000mm (woodland block, broadleaved)", _wood_block(3001, False)
+
+def e31():  # coniferous woodland block 48x48x27
+    return "e", "48000 x 48000 x 27000mm (woodland block, coniferous)", _wood_block(3101, True)
+
+def e30_far():
+    return "e", "48000 x 48000 x 22000mm (woodland block, broadleaved, far)", _wood_block_far(3001, False)
+
+def e31_far():
+    return "e", "48000 x 48000 x 27000mm (woodland block, coniferous, far)", _wood_block_far(3101, True)
+
+
+MODELS.update({"e30-woodland-block-broadleaved": e30, "e31-woodland-block-coniferous": e31})
+# Models whose LOD1 is authored (`--lod lod1`) rather than simplified from LOD0.
+LOD1_MODELS = {"e30-woodland-block-broadleaved": e30_far, "e31-woodland-block-coniferous": e31_far}
+
+
 if __name__ == "__main__":
     ok=fail=0
-    for name, fn in MODELS.items():
+    for name, fn in (LOD1_MODELS if LOD == "lod1" else MODELS).items():
         if ONLY and name not in ONLY:
             continue
         try:

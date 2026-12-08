@@ -55,6 +55,10 @@ export const KIT_TREE_BARK: Readonly<Record<string, BarkFamily | null>> = Object
   'e27-live-oak': 'deciduous',
   'e28-mediterranean-stone-pine': 'coniferous',
   'e29-olive': 'deciduous',
+  // The woodland blocks: flat-coloured trunks, so their far form is drawn (a
+  // textured model keeps its LOD0 at any range).
+  'e30-woodland-block-broadleaved': null,
+  'e31-woodland-block-coniferous': null,
   // #891 §1 — autumn-palette variants of the deciduous species. They share
   // the summer twin's bark; only the crown palette changes.
   'e01-london-plane-autumn': 'deciduous',

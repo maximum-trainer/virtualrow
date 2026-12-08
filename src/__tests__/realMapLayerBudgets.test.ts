@@ -5,6 +5,7 @@ import { toEngineRoute } from '../lib/ui/sceneryRoute';
 import { denseLandscapeFixture } from '../lib/adapters/denseLandscapeFixture';
 import { TREELINE_BUDGET } from '../lib/scenery/landscapeScenery';
 import { WOODLAND_TREE_BUDGET } from '../lib/scenery/woodlandTreePlan';
+import { WOODLAND_BLOCK_BUDGET } from '../lib/scenery/woodlandBlockPlan';
 import { RELIEF_BUDGET } from '../lib/scenery/horizonRelief';
 import { tierCapsFor } from '../lib/renderer/engine/tierCaps';
 
@@ -79,6 +80,18 @@ describe.each(TIERS)('real-map layer budgets at %s (#885 FR2, FR3)', (tier) => {
   const scene = sceneFor(tier)!;
   const caps = tierCapsFor(tier);
 
+  it('hands the engine every kit instance at the size of its millimetre model', () => {
+    // A scale of 1 against a model in millimetres is a tree 18 km tall.
+    for (const group of scene.sceneryGlbs ?? []) {
+      for (const instance of group.instances) {
+        for (const s of [instance.scale, ...(instance.scaleXZ ?? []), ...(instance.scaleY === undefined ? [] : [instance.scaleY])]) {
+          expect(s, `${group.id} scale`).toBeGreaterThan(0);
+          expect(s, `${group.id} scale`).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
+
   it('keeps treelines and wood-interior trees within budget', () => {
     expect(scene.landCoverSummary?.treelineInstances).toBeLessThanOrEqual(TREELINE_BUDGET[tier]);
     expect(scene.landCoverSummary?.woodlandTrees).toBeLessThanOrEqual(WOODLAND_TREE_BUDGET[tier]);
@@ -97,6 +110,7 @@ describe.each(TIERS)('real-map layer budgets at %s (#885 FR2, FR3)', (tier) => {
     expect(scene.layerBudgets).toEqual({
       treelines: TREELINE_BUDGET[tier],
       woodlandTrees: WOODLAND_TREE_BUDGET[tier],
+      woodlandBlocks: WOODLAND_BLOCK_BUDGET[tier],
       reliefPer4Km: RELIEF_BUDGET[tier],
       skylines: caps.maxSkylineInstances,
       landmarks: caps.maxLandmarks,
