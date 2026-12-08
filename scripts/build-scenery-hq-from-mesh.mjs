@@ -10,12 +10,16 @@
  * `scenery-refine.mjs`). Hillsides, crowns, arches, silos and riprap come
  * out rounder; flat walls and decks are untouched.
  *
+ * The route-specific models are then dressed by material: frames and sills
+ * round windows, planks on doors, seams down roofs, coursed blocks on
+ * masonry, stiffeners on girders, stones on riprap, tufts on grass.
+ *
  *   node scripts/build-scenery-hq-from-mesh.mjs [--dry-run] [--force]
  *
  * Writes `<id>.lod0_hq.glb`, uncompressed, beside every LOD0 that has no
  * HQ file; `npm run build:assets` then compresses it, bakes its occlusion
- * and lists it in the manifest. A model with nothing curved gets no HQ
- * file, because it would be its LOD0 again. `--force` rebuilds the files
+ * and lists it in the manifest. A model neither step can add to gets no
+ * HQ file, because it would be its LOD0 again. `--force` rebuilds the files
  * this script owns (the tiers in `TIERS`) and no others.
  */
 import { NodeIO } from '@gltf-transform/core';
@@ -25,6 +29,8 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { raycaster } from './scenery-ao.mjs';
+import { dress } from './scenery-detail.mjs';
 import { refineCurved, smoothNormals } from './scenery-refine.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +40,13 @@ const TIERS = ['tier-m', 'tier-r'];
 /** What `compress-scenery.mjs` would cut an HQ model back to anyway. */
 const TRIANGLE_CEILING = 32_000;
 const MAX_LEVELS = 2;
+/** The tiers whose materials are named for what they are, and so can be dressed. */
+const DRESSED_TIERS = ['tier-r'];
+/**
+ * Their files are z-up (CAD convention: a door's face is level with z, a
+ * lawn's normal is z), so that is the up the detail is built about.
+ */
+const DRESSED_UP = [0, 0, 1];
 /** Faces turning more than this apart meet at a hard edge and are not rounded. */
 const CREASE_DEGREES = 40;
 const HQ_SUFFIX = '.lod0_hq.glb';
@@ -159,8 +172,28 @@ async function main() {
           break;
         }
       }
-      const after = refined.positions.length / 9;
-      if (refined.curvedEdges === 0 || after === before) {
+      // Then dressed by what each material says it is (see `scenery-detail.mjs`).
+      // The mountains are bare terrain and stay as refined.
+      const detail = DRESSED_TIERS.some((dressed) => file.includes(path.join(SCENERY, dressed)))
+        ? dress(
+            primitives.map((primitive, tag) => {
+              const mine = [];
+              for (let k = 0; k < refined.tags.length; k += 1) {
+                if (refined.tags[k] >> 1 === tag) mine.push(...refined.positions.subarray(k * 9, k * 9 + 9));
+              }
+              const material = primitive.getMaterial();
+              return {
+                name: material?.getName() ?? '',
+                colour: material ? material.getBaseColorFactor().slice(0, 3) : [0.7, 0.7, 0.7],
+                positions: Float32Array.from(mine),
+              };
+            }),
+            { seed: [...id].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0, 7), cast: raycaster(refined.positions), up: DRESSED_UP },
+          )
+        : [];
+      const added = detail.reduce((n, soup) => n + soup.positions.length / 9, 0);
+      const after = refined.positions.length / 9 + added;
+      if (after === before) {
         flat.push(id);
         if (fs.existsSync(hqFile) && !dryRun) fs.rmSync(hqFile);
         continue;
@@ -213,6 +246,30 @@ async function main() {
           if (!['POSITION', 'NORMAL', ...extra].includes(semantic)) primitive.setAttribute(semantic, null);
         }
       });
+      const host = document.getRoot().listMeshes()[0];
+      detail.forEach((soup, i) => {
+        const normals = new Float32Array(soup.positions.length);
+        for (let k = 0; k < soup.positions.length; k += 9) {
+          const p = soup.positions.subarray(k, k + 9);
+          const u = [p[3] - p[0], p[4] - p[1], p[5] - p[2]];
+          const v = [p[6] - p[0], p[7] - p[1], p[8] - p[2]];
+          const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+          const length = Math.hypot(n[0], n[1], n[2]) || 1;
+          for (let c = 0; c < 3; c += 1) normals.set([n[0] / length, n[1] / length, n[2] / length], k + c * 3);
+        }
+        const material = document
+          .createMaterial(`detail-${i}`)
+          .setBaseColorFactor([...soup.colour, 1])
+          .setRoughnessFactor(0.9)
+          .setMetallicFactor(0);
+        host.addPrimitive(
+          document
+            .createPrimitive()
+            .setMaterial(material)
+            .setAttribute('POSITION', document.createAccessor().setType('VEC3').setArray(soup.positions).setBuffer(buffer))
+            .setAttribute('NORMAL', document.createAccessor().setType('VEC3').setArray(normals).setBuffer(buffer)),
+        );
+      });
       // Written plain: `compress-scenery.mjs` takes it from here like any CAD export.
       for (const extension of document.getRoot().listExtensionsUsed()) {
         if (['EXT_meshopt_compression', 'KHR_mesh_quantization'].includes(extension.extensionName)) extension.dispose();
@@ -223,7 +280,7 @@ async function main() {
     }
   }
   console.log(
-    `\n${written.length} HQ models written.${flat.length ? ` Nothing curved to refine in: ${flat.join(', ')}` : ''}`,
+    `\n${written.length} HQ models written.${flat.length ? ` Nothing to add to: ${flat.join(', ')}` : ''}`,
   );
 }
 

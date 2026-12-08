@@ -4694,8 +4694,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/1/r-1-quinsig-riprap-shore.lod0_hq.glb",
-        "bytes": 11448,
-        "triangles": 526
+        "bytes": 106508,
+        "triangles": 4026
       }
     },
     "r-1-route-9-arch-bridge": {
@@ -4766,8 +4766,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/102/r-102-fish-creek-cattail-margin.lod0_hq.glb",
-        "bytes": 212176,
-        "triangles": 14200
+        "bytes": 236868,
+        "triangles": 14803
       }
     },
     "r-102-fish-creek-rowing-boathouse": {
@@ -4788,8 +4788,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/102/r-102-fish-creek-rowing-boathouse.lod0_hq.glb",
-        "bytes": 86788,
-        "triangles": 4782
+        "bytes": 158512,
+        "triangles": 9132
       }
     },
     "r-102-saratoga-mixed-treeline": {
@@ -4832,8 +4832,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/104/r-104-seekonk-boat-club-boathouse.lod0_hq.glb",
-        "bytes": 53644,
-        "triangles": 2668
+        "bytes": 113976,
+        "triangles": 6228
       }
     },
     "r-104-seekonk-granite-seawall": {
@@ -4854,8 +4854,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/104/r-104-seekonk-granite-seawall.lod0_hq.glb",
-        "bytes": 40308,
-        "triangles": 2132
+        "bytes": 102196,
+        "triangles": 4552
       }
     },
     "r-104-seekonk-park-woods": {
@@ -4910,8 +4910,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/106/r-106-crook-point-bascule-bridge.lod0_hq.glb",
-        "bytes": 122168,
-        "triangles": 6672
+        "bytes": 168900,
+        "triangles": 9552
       }
     },
     "r-106-narragansett-boat-club": {
@@ -4929,6 +4929,11 @@
         "radius": 12.5,
         "centreX": 0,
         "centreZ": 6.5
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/106/r-106-narragansett-boat-club.lod0_hq.glb",
+        "bytes": 61352,
+        "triangles": 2860
       }
     },
     "r-106-seekonk-granite-riprap": {
@@ -4949,8 +4954,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/106/r-106-seekonk-granite-riprap.lod0_hq.glb",
-        "bytes": 35664,
-        "triangles": 1770
+        "bytes": 119024,
+        "triangles": 4676
       }
     },
     "r-107-fairmount-park-woods": {
@@ -4993,8 +4998,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/107/r-107-kelly-drive-stone-wall.lod0_hq.glb",
-        "bytes": 9444,
-        "triangles": 268
+        "bytes": 60420,
+        "triangles": 2208
       }
     },
     "r-107-strawberry-mansion-bridge": {
@@ -5021,8 +5026,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/107/r-107-strawberry-mansion-bridge.lod0_hq.glb",
-        "bytes": 111228,
-        "triangles": 5704
+        "bytes": 164696,
+        "triangles": 9314
       }
     },
     "r-109-narragansett-boat-club": {
@@ -5043,8 +5048,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/109/r-109-narragansett-boat-club.lod0_hq.glb",
-        "bytes": 22952,
-        "triangles": 888
+        "bytes": 94676,
+        "triangles": 5238
       }
     },
     "r-109-seekonk-riprap-bank": {
@@ -5065,8 +5070,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/109/r-109-seekonk-riprap-bank.lod0_hq.glb",
-        "bytes": 21696,
-        "triangles": 902
+        "bytes": 90172,
+        "triangles": 3033
       }
     },
     "r-109-swan-point-wooded-bluff": {
@@ -5106,6 +5111,11 @@
         "radius": 25,
         "centreX": 0,
         "centreZ": 10.25
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/11/r-11-brno-dam-wall.lod0_hq.glb",
+        "bytes": 86392,
+        "triangles": 4860
       }
     },
     "r-11-bystrc-forested-ridge": {
@@ -5148,8 +5158,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/11/r-11-prygl-rocky-wooded-shore.lod0_hq.glb",
-        "bytes": 54232,
-        "triangles": 2646
+        "bytes": 101924,
+        "triangles": 4346
       }
     },
     "r-114-cuyahoga-vertical-lift-bridge": {
@@ -5176,8 +5186,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/114/r-114-cuyahoga-vertical-lift-bridge.lod0_hq.glb",
-        "bytes": 59004,
-        "triangles": 3404
+        "bytes": 156148,
+        "triangles": 10574
       }
     },
     "r-114-flats-cement-silos": {
@@ -5198,8 +5208,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/114/r-114-flats-cement-silos.lod0_hq.glb",
-        "bytes": 41428,
-        "triangles": 2596
+        "bytes": 50872,
+        "triangles": 3156
       }
     },
     "r-114-flats-steel-bulkhead": {
@@ -5239,6 +5249,11 @@
         "radius": 20.5,
         "centreX": 0,
         "centreZ": 6.7502
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/115/r-115-donahue-rowing-center.lod0_hq.glb",
+        "bytes": 98616,
+        "triangles": 5588
       }
     },
     "r-115-quinsigamond-granite-riprap": {
@@ -5259,8 +5274,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/115/r-115-quinsigamond-granite-riprap.lod0_hq.glb",
-        "bytes": 66280,
-        "triangles": 3524
+        "bytes": 150284,
+        "triangles": 6502
       }
     },
     "r-115-wooded-turning-island": {
@@ -5309,8 +5324,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/116/r-116-i290-lake-bridge.lod0_hq.glb",
-        "bytes": 28580,
-        "triangles": 1534
+        "bytes": 136540,
+        "triangles": 9214
       }
     },
     "r-116-quinsigamond-granite-riprap": {
@@ -5331,8 +5346,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/116/r-116-quinsigamond-granite-riprap.lod0_hq.glb",
-        "bytes": 308580,
-        "triangles": 16098
+        "bytes": 403624,
+        "triangles": 18877
       }
     },
     "r-116-regatta-point-finish-tower": {
@@ -5353,8 +5368,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/116/r-116-regatta-point-finish-tower.lod0_hq.glb",
-        "bytes": 17052,
-        "triangles": 460
+        "bytes": 31100,
+        "triangles": 980
       }
     },
     "r-117-donahue-rowing-center": {
@@ -5372,6 +5387,11 @@
         "radius": 15.5,
         "centreX": 0,
         "centreZ": 5.7503
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/117/r-117-donahue-rowing-center.lod0_hq.glb",
+        "bytes": 68776,
+        "triangles": 3380
       }
     },
     "r-117-drc-floating-docks": {
@@ -5436,8 +5456,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/12/r-12-bystrc-ferry-pier-with-steamer.lod0_hq.glb",
-        "bytes": 25064,
-        "triangles": 1058
+        "bytes": 37932,
+        "triangles": 1838
       }
     },
     "r-12-bystrc-wooded-ridge": {
@@ -5480,8 +5500,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/12/r-12-prygl-granite-rocky-shore.lod0_hq.glb",
-        "bytes": 12456,
-        "triangles": 326
+        "bytes": 54380,
+        "triangles": 1786
       }
     },
     "r-123-alster-brick-quay-lawn": {
@@ -5499,6 +5519,11 @@
         "radius": 15,
         "centreX": 0,
         "centreZ": 0.35
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/123/r-123-alster-brick-quay-lawn.lod0_hq.glb",
+        "bytes": 70576,
+        "triangles": 2666
       }
     },
     "r-123-krugkoppel-bridge": {
@@ -5525,8 +5550,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/123/r-123-krugkoppel-bridge.lod0_hq.glb",
-        "bytes": 17332,
-        "triangles": 780
+        "bytes": 21420,
+        "triangles": 840
       }
     },
     "r-123-white-alster-villa": {
@@ -5544,6 +5569,11 @@
         "radius": 8.4,
         "centreX": 0,
         "centreZ": 6.75
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/123/r-123-white-alster-villa.lod0_hq.glb",
+        "bytes": 51644,
+        "triangles": 2270
       }
     },
     "r-124-alster-brick-arch-bridge": {
@@ -5570,8 +5600,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/124/r-124-alster-brick-arch-bridge.lod0_hq.glb",
-        "bytes": 40884,
-        "triangles": 2614
+        "bytes": 63728,
+        "triangles": 3754
       }
     },
     "r-124-alster-quay-wall-jetty": {
@@ -5592,8 +5622,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/124/r-124-alster-quay-wall-jetty.lod0_hq.glb",
-        "bytes": 64944,
-        "triangles": 4068
+        "bytes": 82460,
+        "triangles": 4928
       }
     },
     "r-124-white-alster-villa": {
@@ -5611,6 +5641,11 @@
         "radius": 8.5,
         "centreX": 0,
         "centreZ": 6.7499
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/124/r-124-white-alster-villa.lod0_hq.glb",
+        "bytes": 51976,
+        "triangles": 2270
       }
     },
     "r-125-charles-brick-arch-bridge": {
@@ -5637,8 +5672,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/125/r-125-charles-brick-arch-bridge.lod0_hq.glb",
-        "bytes": 12960,
-        "triangles": 674
+        "bytes": 77520,
+        "triangles": 4904
       }
     },
     "r-125-charles-granite-seawall": {
@@ -5656,6 +5691,11 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 0.4002
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/125/r-125-charles-granite-seawall.lod0_hq.glb",
+        "bytes": 68096,
+        "triangles": 2498
       }
     },
     "r-125-harvard-house-bell-tower": {
@@ -5676,8 +5716,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/125/r-125-harvard-house-bell-tower.lod0_hq.glb",
-        "bytes": 23116,
-        "triangles": 962
+        "bytes": 100052,
+        "triangles": 6122
       }
     },
     "r-126-cape-cod-shingled-boathouse": {
@@ -5698,8 +5738,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/126/r-126-cape-cod-shingled-boathouse.lod0_hq.glb",
-        "bytes": 45376,
-        "triangles": 2252
+        "bytes": 78216,
+        "triangles": 3672
       }
     },
     "r-126-kettle-pond-sand-beach-boulders": {
@@ -5717,6 +5757,11 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 0.5753
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/126/r-126-kettle-pond-sand-beach-boulders.lod0_hq.glb",
+        "bytes": 35012,
+        "triangles": 496
       }
     },
     "r-126-pitch-pine-treeline": {
@@ -5759,8 +5804,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/13/r-13-prygl-granite-outcrops.lod0_hq.glb",
-        "bytes": 9544,
-        "triangles": 196
+        "bytes": 56076,
+        "triangles": 1896
       }
     },
     "r-13-prygl-passenger-pier": {
@@ -5781,8 +5826,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/13/r-13-prygl-passenger-pier.lod0_hq.glb",
-        "bytes": 71376,
-        "triangles": 3904
+        "bytes": 111468,
+        "triangles": 6584
       }
     },
     "r-13-prygl-wooded-ridge": {
@@ -5825,8 +5870,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/14/r-14-vltava-granite-quay.lod0_hq.glb",
-        "bytes": 46448,
-        "triangles": 2936
+        "bytes": 49788,
+        "triangles": 3016
       }
     },
     "r-14-vysehrad-basilica-on-rock": {
@@ -5844,6 +5889,11 @@
         "radius": 25,
         "centreX": 0,
         "centreZ": 21.5003
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.lod0_hq.glb",
+        "bytes": 62172,
+        "triangles": 2292
       }
     },
     "r-14-vysehrad-railway-bridge": {
@@ -5870,8 +5920,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/14/r-14-vysehrad-railway-bridge.lod0_hq.glb",
-        "bytes": 86624,
-        "triangles": 5028
+        "bytes": 125212,
+        "triangles": 7628
       }
     },
     "r-140-aarkanaal-lift-bridge": {
@@ -5895,6 +5945,11 @@
         "start": -22,
         "length": 44,
         "openings": []
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/140/r-140-aarkanaal-lift-bridge.lod0_hq.glb",
+        "bytes": 46056,
+        "triangles": 3076
       }
     },
     "r-140-aarlanderveen-polder-mill": {
@@ -5912,6 +5967,11 @@
         "radius": 16.2363,
         "centreX": 0,
         "centreZ": 16.2363
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/140/r-140-aarlanderveen-polder-mill.lod0_hq.glb",
+        "bytes": 19432,
+        "triangles": 354
       }
     },
     "r-140-timber-beschoeiing-bank": {
@@ -5932,8 +5992,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/140/r-140-timber-beschoeiing-bank.lod0_hq.glb",
-        "bytes": 80076,
-        "triangles": 5318
+        "bytes": 109020,
+        "triangles": 6119
       }
     },
     "r-141-marietta-stepped-levee": {
@@ -5973,6 +6033,11 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 0.9001
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/142/r-142-charles-granite-edge-grass-bank.lod0_hq.glb",
+        "bytes": 76056,
+        "triangles": 2964
       }
     },
     "r-142-dunster-house-tower": {
@@ -5993,8 +6058,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/142/r-142-dunster-house-tower.lod0_hq.glb",
-        "bytes": 104284,
-        "triangles": 5352
+        "bytes": 202216,
+        "triangles": 12272
       }
     },
     "r-142-weeks-footbridge": {
@@ -6021,8 +6086,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/142/r-142-weeks-footbridge.lod0_hq.glb",
-        "bytes": 26772,
-        "triangles": 1544
+        "bytes": 83424,
+        "triangles": 5334
       }
     },
     "r-143-champlain-canal-riprap-bank": {
@@ -6043,8 +6108,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/143/r-143-champlain-canal-riprap-bank.lod0_hq.glb",
-        "bytes": 45660,
-        "triangles": 2130
+        "bytes": 65468,
+        "triangles": 2520
       }
     },
     "r-143-route-29-schuylerville-bridge": {
@@ -6071,8 +6136,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/143/r-143-route-29-schuylerville-bridge.lod0_hq.glb",
-        "bytes": 29048,
-        "triangles": 2652
+        "bytes": 207028,
+        "triangles": 16172
       }
     },
     "r-143-saratoga-monument": {
@@ -6093,8 +6158,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/143/r-143-saratoga-monument.lod0_hq.glb",
-        "bytes": 8648,
-        "triangles": 262
+        "bytes": 28244,
+        "triangles": 1322
       }
     },
     "r-146-thyro-boathouse": {
@@ -6112,6 +6177,11 @@
         "radius": 12.4,
         "centreX": 0,
         "centreZ": 3.6999
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/146/r-146-thyro-boathouse.lod0_hq.glb",
+        "bytes": 43732,
+        "triangles": 1720
       }
     },
     "r-146-twente-poplar-row": {
@@ -6154,8 +6224,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/146/r-146-twentekanaal-riprap-bank.lod0_hq.glb",
-        "bytes": 19876,
-        "triangles": 830
+        "bytes": 78228,
+        "triangles": 2301
       }
     },
     "r-147-canal-basalt-riprap-bank": {
@@ -6173,6 +6243,11 @@
         "radius": 15,
         "centreX": 0,
         "centreZ": 0.6472
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/147/r-147-canal-basalt-riprap-bank.lod0_hq.glb",
+        "bytes": 91404,
+        "triangles": 3165
       }
     },
     "r-147-twente-poplar-row": {
@@ -6221,8 +6296,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/147/r-147-twentekanaal-bowstring-bridge.lod0_hq.glb",
-        "bytes": 49908,
-        "triangles": 2916
+        "bytes": 96640,
+        "triangles": 6246
       }
     },
     "r-149-canal-riprap-revetment": {
@@ -6240,6 +6315,11 @@
         "radius": 20,
         "centreX": 0,
         "centreZ": 0.0491
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/149/r-149-canal-riprap-revetment.lod0_hq.glb",
+        "bytes": 95600,
+        "triangles": 3338
       }
     },
     "r-149-thyro-boathouse": {
@@ -6257,6 +6337,11 @@
         "radius": 10.4,
         "centreX": 0,
         "centreZ": 3.4503
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/149/r-149-thyro-boathouse.lod0_hq.glb",
+        "bytes": 43772,
+        "triangles": 1974
       }
     },
     "r-149-twente-poplar-row": {
@@ -6296,6 +6381,11 @@
         "radius": 20,
         "centreX": 0,
         "centreZ": 1.3747
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/15/r-15-canal-towpath-stone-wall.lod0_hq.glb",
+        "bytes": 48876,
+        "triangles": 1497
       }
     },
     "r-15-lambertville-riverfront-rowhouses": {
@@ -6313,6 +6403,11 @@
         "radius": 17.5,
         "centreX": 0,
         "centreZ": 6.7494
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/15/r-15-lambertville-riverfront-rowhouses.lod0_hq.glb",
+        "bytes": 107768,
+        "triangles": 6516
       }
     },
     "r-15-new-hope-lambertville-truss-bridge": {
@@ -6339,8 +6434,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/15/r-15-new-hope-lambertville-truss-bridge.lod0_hq.glb",
-        "bytes": 39848,
-        "triangles": 2016
+        "bytes": 62824,
+        "triangles": 3026
       }
     },
     "r-150-thyro-boathouse-vlot": {
@@ -6358,6 +6453,11 @@
         "radius": 12,
         "centreX": 0,
         "centreZ": 4.3997
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.lod0_hq.glb",
+        "bytes": 68472,
+        "triangles": 3398
       }
     },
     "r-150-twente-poplar-row": {
@@ -6400,8 +6500,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/150/r-150-twentekanaal-riprap-bank.lod0_hq.glb",
-        "bytes": 23312,
-        "triangles": 1192
+        "bytes": 117572,
+        "triangles": 4692
       }
     },
     "r-153-charles-granite-seawall": {
@@ -6419,6 +6519,11 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 0.625
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/153/r-153-charles-granite-seawall.lod0_hq.glb",
+        "bytes": 44408,
+        "triangles": 1453
       }
     },
     "r-153-harvard-house-tower": {
@@ -6439,8 +6544,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/153/r-153-harvard-house-tower.lod0_hq.glb",
-        "bytes": 17084,
-        "triangles": 676
+        "bytes": 94188,
+        "triangles": 5856
       }
     },
     "r-153-newell-boathouse": {
@@ -6458,6 +6563,11 @@
         "radius": 18.6,
         "centreX": 0,
         "centreZ": 7.8495
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/153/r-153-newell-boathouse.lod0_hq.glb",
+        "bytes": 95984,
+        "triangles": 5584
       }
     },
     "r-154-bay-riprap-marsh-levee": {
@@ -6478,8 +6588,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/154/r-154-bay-riprap-marsh-levee.lod0_hq.glb",
-        "bytes": 39820,
-        "triangles": 1842
+        "bytes": 86304,
+        "triangles": 3542
       }
     },
     "r-154-cargill-salt-piles": {
@@ -6544,8 +6654,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/156/r-156-bay-levee-riprap.lod0_hq.glb",
-        "bytes": 31760,
-        "triangles": 1188
+        "bytes": 73576,
+        "triangles": 2628
       }
     },
     "r-156-redwood-city-salt-pile": {
@@ -6588,8 +6698,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/156/r-156-redwood-creek-marina-houseboats.lod0_hq.glb",
-        "bytes": 54848,
-        "triangles": 3252
+        "bytes": 64956,
+        "triangles": 3812
       }
     },
     "r-163-kief-finish-tower": {
@@ -6610,8 +6720,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/163/r-163-kief-finish-tower.lod0_hq.glb",
-        "bytes": 36048,
-        "triangles": 2264
+        "bytes": 44264,
+        "triangles": 2704
       }
     },
     "r-163-kief-gravel-reed-shore": {
@@ -6676,8 +6786,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/164/r-164-grosskraftwerk-mannheim.lod0_hq.glb",
-        "bytes": 97016,
-        "triangles": 4782
+        "bytes": 122456,
+        "triangles": 6522
       }
     },
     "r-164-rhein-riprap-bank": {
@@ -6698,8 +6808,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/164/r-164-rhein-riprap-bank.lod0_hq.glb",
-        "bytes": 15820,
-        "triangles": 438
+        "bytes": 90160,
+        "triangles": 2936
       }
     },
     "r-164-rheinauen-poplar-stand": {
@@ -6739,6 +6849,11 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 0.7
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/166/r-166-charles-granite-seawall.lod0_hq.glb",
+        "bytes": 61032,
+        "triangles": 2251
       }
     },
     "r-166-harvard-house-tower": {
@@ -6759,8 +6874,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/166/r-166-harvard-house-tower.lod0_hq.glb",
-        "bytes": 19252,
-        "triangles": 892
+        "bytes": 99648,
+        "triangles": 6172
       }
     },
     "r-166-weeks-footbridge": {
@@ -6787,8 +6902,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/166/r-166-weeks-footbridge.lod0_hq.glb",
-        "bytes": 30348,
-        "triangles": 2128
+        "bytes": 59148,
+        "triangles": 3598
       }
     },
     "r-168-fish-creek-hardwood-treeline": {
@@ -6853,8 +6968,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/168/r-168-sra-fish-creek-boathouse.lod0_hq.glb",
-        "bytes": 65144,
-        "triangles": 4388
+        "bytes": 136708,
+        "triangles": 8718
       }
     },
     "r-17-piestany-colonnade-bridge": {
@@ -6878,6 +6993,11 @@
         "start": -5.4978,
         "length": 10.9957,
         "openings": []
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/17/r-17-piestany-colonnade-bridge.lod0_hq.glb",
+        "bytes": 123140,
+        "triangles": 8428
       }
     },
     "r-17-thermia-palace-spa-hotel": {
@@ -6898,8 +7018,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/17/r-17-thermia-palace-spa-hotel.lod0_hq.glb",
-        "bytes": 83520,
-        "triangles": 3851
+        "bytes": 182804,
+        "triangles": 10381
       }
     },
     "r-17-vah-stone-revetment": {
@@ -6917,6 +7037,11 @@
         "radius": 15,
         "centreX": 0,
         "centreZ": 1.0002
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/17/r-17-vah-stone-revetment.lod0_hq.glb",
+        "bytes": 77032,
+        "triangles": 3156
       }
     },
     "r-170-basalt-riprap-canal-bank": {
@@ -6934,6 +7059,11 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 0.3
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/170/r-170-basalt-riprap-canal-bank.lod0_hq.glb",
+        "bytes": 87992,
+        "triangles": 2915
       }
     },
     "r-170-twente-poplar-row": {
@@ -6979,6 +7109,11 @@
         "start": -30,
         "length": 60,
         "openings": []
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/170/r-170-twentekanaal-girder-bridge.lod0_hq.glb",
+        "bytes": 89952,
+        "triangles": 6470
       }
     },
     "r-171-cam-piled-grass-bank": {
@@ -6999,8 +7134,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/171/r-171-cam-piled-grass-bank.lod0_hq.glb",
-        "bytes": 74388,
-        "triangles": 5804
+        "bytes": 101760,
+        "triangles": 6506
       }
     },
     "r-171-cam-railway-girder-bridge": {
@@ -7024,6 +7159,11 @@
         "start": -21.2,
         "length": 42.4,
         "openings": []
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.lod0_hq.glb",
+        "bytes": 66016,
+        "triangles": 4064
       }
     },
     "r-171-ditton-meadow-willows": {
@@ -7072,8 +7212,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/172/r-172-cam-railway-girder-bridge.lod0_hq.glb",
-        "bytes": 22156,
-        "triangles": 1484
+        "bytes": 89320,
+        "triangles": 6094
       }
     },
     "r-172-cam-reed-fringe-bank": {
@@ -7091,6 +7231,11 @@
         "radius": 10,
         "centreX": 0,
         "centreZ": 0.925
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/172/r-172-cam-reed-fringe-bank.lod0_hq.glb",
+        "bytes": 48452,
+        "triangles": 1789
       }
     },
     "r-172-ditton-pollard-willows": {
@@ -7158,6 +7303,11 @@
         "start": -19,
         "length": 38,
         "openings": []
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/173/r-173-cam-railway-girder-bridge.lod0_hq.glb",
+        "bytes": 86332,
+        "triangles": 5546
       }
     },
     "r-173-cam-timber-piled-towpath": {
@@ -7178,8 +7328,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/173/r-173-cam-timber-piled-towpath.lod0_hq.glb",
-        "bytes": 110528,
-        "triangles": 8676
+        "bytes": 139892,
+        "triangles": 9477
       }
     },
     "r-174-cam-timber-campshedding": {
@@ -7200,8 +7350,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/174/r-174-cam-timber-campshedding.lod0_hq.glb",
-        "bytes": 73880,
-        "triangles": 5816
+        "bytes": 104920,
+        "triangles": 6716
       }
     },
     "r-174-chesterton-railway-bridge": {
@@ -7225,6 +7375,11 @@
         "start": -22.5,
         "length": 45,
         "openings": []
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.lod0_hq.glb",
+        "bytes": 76716,
+        "triangles": 5306
       }
     },
     "r-174-ditton-meadow-willows": {

@@ -239,3 +239,16 @@ export const aoBytes = (open, { floor = 0.4, quantile = 0.5 } = {}) => {
   }
   return out;
 };
+
+/**
+ * A ray caster over a triangle soup, for build steps that need to know
+ * whether something stands in front of a face.
+ *
+ * @param {Float32Array} soup 9 floats a triangle
+ * @returns {(origin: number[], direction: number[], reach: number) => number} distance to the first hit, or `reach`
+ */
+export const raycaster = (soup) => {
+  const bvh = buildBvh(soup);
+  return (o, d, reach) =>
+    nearestHit(soup, bvh, o[0], o[1], o[2], d[0] || 1e-9, d[1] || 1e-9, d[2] || 1e-9, reach);
+};
