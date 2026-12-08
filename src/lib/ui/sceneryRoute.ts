@@ -237,6 +237,8 @@ export interface EngineRoute {
   };
   /** #449 AC9 — the rownative course id the tier-r placement registry is keyed by; absent for other routes. */
   courseId?: string;
+  /** The route's first coordinate: the scene origin of `curvePoints`, for venue anchors. */
+  courseOrigin?: { lat: number; lng: number };
   /** #886 FR5, FR6 — how the landforms and kit trees sit against the hills; absent without elevation data. */
   groundingSummary?: {
     landforms: number;
@@ -959,6 +961,9 @@ export const toEngineRoute = (
       maskBytes: LAND_COVER_MAX_TEXELS * LAND_COVER_MAX_TEXELS,
     },
     ...(route.source === 'rownative' && route.externalId ? { courseId: route.externalId } : {}),
+    ...(route.source === 'rownative' && route.externalId && route.coordinates?.[0]
+      ? { courseOrigin: { lat: route.coordinates[0].lat, lng: route.coordinates[0].lng } }
+      : {}),
     ...(groundingSummary ? { groundingSummary } : {}),
     ...(built && landscape ? { builtSummary: { ...built.summary, source: landscape.built.source } } : {}),
     pools,

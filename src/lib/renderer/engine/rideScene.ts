@@ -270,6 +270,8 @@ export interface SceneryRoute {
   layerBudgets?: Rower3DScenery['layerBudgets'];
   /** #449 AC9 — the rownative course id the tier-r placement registry is keyed by. */
   courseId?: string;
+  /** The route's first coordinate, the origin of `curvePoints`; venue anchors resolve against it. */
+  courseOrigin?: { lat: number; lng: number };
   /** #886 FR5, FR6 — how the landforms and kit trees sit against the hills, for `__ROWER3D_SCENERY.grounding`. */
   groundingSummary?: Rower3DScenery['grounding'];
   /**
@@ -1715,6 +1717,9 @@ export const createRideScene = async (
     courseId: isSceneryRoute(opts.route) ? opts.route.courseId : undefined,
     routeMeters: totalDistanceMeters,
     tierR: placementsRegistry,
+    routeGeometry: isSceneryRoute(opts.route) && opts.route.courseOrigin && opts.route.curvePoints
+      ? { origin: opts.route.courseOrigin, curvePoints: opts.route.curvePoints }
+      : null,
     handAuthored: handAuthoredExtras,
     synthetic: syntheticExtras,
   });
