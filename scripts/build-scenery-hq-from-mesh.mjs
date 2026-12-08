@@ -43,10 +43,11 @@ const MAX_LEVELS = 2;
 /** The tiers whose materials are named for what they are, and so can be dressed. */
 const DRESSED_TIERS = ['tier-r'];
 /**
- * Their files are z-up (CAD convention: a door's face is level with z, a
- * lawn's normal is z), so that is the up the detail is built about.
+ * The up the detail is built about. The generated models are drawn z-up and
+ * stood up by `scenery-upright.mjs`, a turn this script bakes into the
+ * vertices it reads: run that first on a model fresh from a run.
  */
-const DRESSED_UP = [0, 0, 1];
+const DRESSED_UP = [0, 1, 0];
 /** Faces turning more than this apart meet at a hard edge and are not rounded. */
 const CREASE_DEGREES = 40;
 const HQ_SUFFIX = '.lod0_hq.glb';
