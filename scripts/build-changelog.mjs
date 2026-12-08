@@ -1,15 +1,19 @@
 #!/usr/bin/env node
-// Generates src/lib/generated/changelog.json from the `main` branch's history
-// since 2026-11-01 (Dan's ask: the start of the dev→main promotion process).
-// The route /changelog renders this JSON on the client. The file is
-// regenerated before every `vite build`, so a Pages deploy from main always
-// carries the up-to-date list.
+// Generates docs/changelog.html — a self-contained static page for the
+// VirtualRow marketing site under `docs/` (served at /virtualrow/changelog.html).
 //
-// Shape:
-//   releases: a dev→main promotion merge, or (before 2026-12-06) a direct
-//             squash of a PR into main. Each release has a short sha, the
-//             GitHub links, and the list of underlying commits.
-//   commits:  the --no-merges commits that landed as part of that release.
+// The page lists every change landed on `main` since 2026-11-01 (Dan's ask:
+// the start of the dev→main promotion process). A dev→main promotion merge
+// becomes a "release" that groups its underlying commits; a direct
+// squash-merge (pre-split) is a single-commit release. Mechanical
+// `chore(visual):` and `chore(docs): refresh marketing screenshots` commits
+// are filtered out.
+//
+// Published when main is updated: `docs/` is the GitHub Pages root and
+// Pages redeploys on every push to main (`.github/workflows/deploy-pages.yml`).
+// The script runs as `prebuild`, so the HTML is refreshed every deploy.
+// On a shallow CI clone it tries to deepen; if that fails it keeps the
+// committed HTML rather than clobbering it with an empty list.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -18,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
-const OUT_PATH = join(REPO_ROOT, 'src/lib/generated/changelog.json');
+const OUT_PATH = join(REPO_ROOT, 'docs/changelog.html');
 const SINCE = '2026-11-01';
 const REPO_URL = 'https://github.com/maximum-trainer/virtualrow';
 const DELIM = '\x1e';
@@ -33,11 +37,6 @@ function git(args) {
   });
 }
 
-function parentCount(sha) {
-  const parents = git(['rev-list', '--parents', '-n', '1', sha]).trim().split(/\s+/);
-  return parents.length - 1;
-}
-
 function readFirstParent(ref) {
   const fmt = ['%H', '%cI', '%s'].join(DELIM);
   return git([
@@ -50,7 +49,6 @@ function readFirstParent(ref) {
 }
 
 function readBranchCommits(mergeSha) {
-  // Commits unique to the merged-in branch of a two-parent merge: ^1..^2.
   const fmt = ['%H', '%cI', '%s'].join(DELIM);
   try {
     return git([
@@ -102,7 +100,7 @@ function extractPr(title) {
   return null;
 }
 
-/** Build the release list from the first-parent history. */
+/** @returns {Release[]} */
 export function buildReleases(firstParentRaw, lookupBranchCommits) {
   /** @type {Release[]} */
   const releases = [];
@@ -125,8 +123,6 @@ export function buildReleases(firstParentRaw, lookupBranchCommits) {
     if (isPromotion) {
       const branchRaw = lookupBranchCommits(sha);
       const commits = parseCommitLines(branchRaw);
-      // An empty promotion (shouldn't happen, but a merge with zero unique
-      // branch commits would surprise a reader) is skipped.
       if (commits.length === 0) continue;
       releases.push({
         ...commit,
@@ -142,24 +138,167 @@ export function buildReleases(firstParentRaw, lookupBranchCommits) {
   return releases;
 }
 
-function main() {
-  const firstParentRaw = readFirstParent('main');
-  let releases;
-  try {
-    releases = buildReleases(firstParentRaw, readBranchCommits);
-  } catch {
-    // Shallow CI clone may lack full history; try origin/main.
-    const alt = readFirstParent('origin/main');
-    releases = buildReleases(alt, readBranchCommits);
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function formatSince(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+function renderReleases(releases) {
+  if (releases.length === 0) {
+    return '<p class="empty">No releases recorded yet.</p>';
   }
+  const items = releases
+    .map((r) => {
+      const prLink = r.prUrl
+        ? `<a href="${escapeHtml(r.prUrl)}" rel="noreferrer noopener">PR #${r.prNumber}</a>`
+        : '';
+      const badge =
+        r.kind === 'promotion' ? '<span class="badge">promotion</span>' : '';
+      const body =
+        r.kind === 'promotion'
+          ? `<ul class="commits">${r.commits
+              .map(
+                (c) => `<li>
+                  <span class="commit-title">${escapeHtml(c.title)}</span>
+                  ${c.prUrl ? `<a href="${escapeHtml(c.prUrl)}" rel="noreferrer noopener">#${c.prNumber}</a>` : ''}
+                  <a class="commit-sha" href="${escapeHtml(c.commitUrl)}" rel="noreferrer noopener"><code>${escapeHtml(c.shortSha)}</code></a>
+                </li>`,
+              )
+              .join('')}</ul>`
+          : `<p class="direct-title">${escapeHtml(r.title)}</p>`;
+      return `<li class="release" data-kind="${r.kind}">
+        <div class="release-head">
+          <a class="sha" href="${escapeHtml(r.commitUrl)}" rel="noreferrer noopener"><code>${escapeHtml(r.shortSha)}</code></a>
+          <time datetime="${escapeHtml(r.dateIso)}">${escapeHtml(formatDate(r.dateIso))}</time>
+          ${badge}
+          ${prLink}
+        </div>
+        ${body}
+      </li>`;
+    })
+    .join('\n');
+  return `<ol class="list" data-testid="changelog-list">${items}</ol>`;
+}
+
+function renderPage(payload) {
+  const releasesHtml = renderReleases(payload.releases);
+  const since = escapeHtml(formatSince(payload.since));
+  const generatedAt = escapeHtml(payload.generatedAt);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Every change landed on VirtualRow's main branch since ${since}." />
+  <title>VirtualRow — Change log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0b1220;
+      color: #e8f0fa;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: #4a9bff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+
+    .page { max-width: 880px; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
+    header.hero h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; }
+    header.hero .lede { color: #b4c6dd; margin-top: 0.5rem; }
+    header.hero .nav { margin-top: 1rem; font-size: 0.95rem; color: #7a94b0; }
+    header.hero .nav a { color: #7a94b0; }
+
+    .list { list-style: none; margin: 2rem 0 0; display: flex; flex-direction: column; gap: 1rem; }
+    .release {
+      padding: 1rem 1.25rem;
+      border-radius: 14px;
+      background: #111927;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .release[data-kind="promotion"] { border-color: rgba(74,155,255,0.35); }
+    .release-head {
+      display: flex; flex-wrap: wrap; gap: 0.75rem;
+      align-items: baseline; font-size: 0.95rem;
+    }
+    .release-head time { color: #7a94b0; }
+    .badge {
+      font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 0.15rem 0.55rem; border-radius: 999px;
+      background: rgba(74,155,255,0.18); color: #a7cbff;
+    }
+    .commits { list-style: disc; margin: 0.75rem 0 0; padding-left: 1.5rem; display: flex; flex-direction: column; gap: 0.35rem; }
+    .commits li { line-height: 1.45; }
+    .commit-title { margin-right: 0.35rem; }
+    .commit-sha { opacity: 0.6; margin-left: 0.25rem; }
+    .direct-title { margin: 0.5rem 0 0; }
+    .empty { color: #7a94b0; margin-top: 1rem; }
+    footer.foot { margin-top: 2.5rem; color: #7a94b0; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <h1>Change log</h1>
+      <p class="lede">
+        Every release landed on <a href="${REPO_URL}/commits/main" rel="noreferrer noopener"><code>main</code></a>
+        since ${since}. Each entry links to its pull request and to the commit on GitHub; the
+        short SHA identifies the deployed build.
+      </p>
+      <p class="nav">
+        <a href="/virtualrow/">← VirtualRow</a>
+        &nbsp;·&nbsp;
+        <a href="/virtualrow/app/">Open the app</a>
+      </p>
+    </header>
+    ${releasesHtml}
+    <footer class="foot">
+      Generated ${generatedAt} from <code>git log --first-parent main</code>.
+    </footer>
+  </main>
+</body>
+</html>
+`;
+}
+
+function main() {
+  let firstParentRaw;
+  try {
+    firstParentRaw = readFirstParent('main');
+  } catch {
+    firstParentRaw = readFirstParent('origin/main');
+  }
+  const releases = buildReleases(firstParentRaw, readBranchCommits);
   const payload = {
     generatedAt: new Date().toISOString(),
     since: SINCE,
     repoUrl: REPO_URL,
     releases,
   };
+  const html = renderPage(payload);
   mkdirSync(dirname(OUT_PATH), { recursive: true });
-  writeFileSync(OUT_PATH, JSON.stringify(payload, null, 2) + '\n');
+  writeFileSync(OUT_PATH, html);
   console.log(
     `[build-changelog] wrote ${releases.length} releases to ${OUT_PATH} (since ${SINCE})`,
   );
@@ -176,10 +315,6 @@ function isShallowClone() {
 const invokedDirectly =
   process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
-  // On a shallow clone (CI default: actions/checkout at depth 1) `git log`
-  // can't see far enough back. Try deepening; if the network is unavailable
-  // or the fetch is refused, keep the committed snapshot rather than
-  // clobbering it with an empty list.
   if (isShallowClone()) {
     try {
       git(['fetch', '--deepen=500', 'origin', 'main']);
@@ -198,25 +333,9 @@ if (invokedDirectly) {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.warn(`[build-changelog] skipped: ${message}`);
-      mkdirSync(dirname(OUT_PATH), { recursive: true });
-      if (!existsSync(OUT_PATH)) {
-        writeFileSync(
-          OUT_PATH,
-          JSON.stringify(
-            {
-              generatedAt: new Date().toISOString(),
-              since: SINCE,
-              repoUrl: REPO_URL,
-              releases: [],
-            },
-            null,
-            2,
-          ) + '\n',
-        );
-      }
+      // Don't clobber a committed file.
     }
   }
 }
 
-// Exports for tests.
-export { parseCommitLines, extractPr, isNoise };
+export { parseCommitLines, extractPr, isNoise, renderPage };
