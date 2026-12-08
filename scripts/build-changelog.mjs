@@ -199,7 +199,6 @@ function renderReleases(releases) {
 function renderPage(payload) {
   const releasesHtml = renderReleases(payload.releases);
   const since = escapeHtml(formatSince(payload.since));
-  const generatedAt = escapeHtml(payload.generatedAt);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -274,7 +273,7 @@ function renderPage(payload) {
     </header>
     ${releasesHtml}
     <footer class="foot">
-      Generated ${generatedAt} from <code>git log --first-parent main</code>.
+      Generated from <code>git log --first-parent main</code> on every deploy of <code>main</code>.
     </footer>
   </main>
 </body>

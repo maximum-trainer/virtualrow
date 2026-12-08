@@ -129,10 +129,13 @@ describe('build-changelog script', () => {
         () => '',
       );
       const html = renderPage({
-        generatedAt: '2026-11-11T00:00:00Z',
         since: '2026-11-01',
         releases,
       });
+      // The page must not bake a non-deterministic "generated at" timestamp
+      // in its footer: the file is committed and would churn on every build
+      // otherwise. (Release dates themselves are stable git facts.)
+      expect(html).not.toMatch(/Generated\s+\d{4}-\d{2}-\d{2}T/);
       expect(html).toContain('<!DOCTYPE html>');
       expect(html).toContain('VirtualRow — Change log');
       expect(html).toContain('data-testid="changelog-list"');
