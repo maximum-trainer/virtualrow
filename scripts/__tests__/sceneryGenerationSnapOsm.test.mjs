@@ -124,6 +124,14 @@ describe('matchAnchor rules', () => {
     expect(matchAnchor(anchor('r-1-chesterton-railway-bridge', 'span', 52.216, 0.146), features).feature.id).toBe(10);
   });
 
+  it('prefers the feature named just for the landmark over one that borrows its name', () => {
+    const features = [
+      node(11, 'Dunster House Mail Center', 42.3685, -71.1167, { amenity: 'post_office', building: 'yes' }),
+      node(12, 'Dunster House', 42.3683, -71.1169, { building: 'university' }),
+    ].map(featureOf);
+    expect(matchAnchor(anchor('r-142-dunster-house-tower', 'bank', 42.369, -71.117), features).feature.id).toBe(12);
+  });
+
   it('does not reach past the snap radius', () => {
     const far = node(6, 'Newell Boat House', 42.37 + (MAX_SNAP_M + 500) / 111_320, -71.12, { building: 'boathouse' });
     expect(matchAnchor(anchor('r-153-newell-boathouse', 'bank', 42.37, -71.12), [featureOf(far)]).skip).toBe('no OSM match');

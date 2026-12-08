@@ -155,7 +155,9 @@ const corroborated = (terms, feature, kind) => {
  * The OSM feature a kit depicts, or why there is none. A match must name
  * every distinctive word of the kit, be of the kit's kind and lie within
  * {@link MAX_SNAP_M}. Several differently named matches are settled by the
- * one whose name shares most of the kit's words; a tie is left alone.
+ * one whose name shares most of the kit's words, then by the one with the
+ * fewest words the kit does not have ("Dunster House" over "Dunster House
+ * Mail Center"); a tie after that is left alone.
  */
 export const matchAnchor = (anchor, features) => {
   const terms = slugTerms(anchor.modelId);
@@ -170,11 +172,13 @@ export const matchAnchor = (anchor, features) => {
     const d = metresBetween(anchor, f);
     if (d > MAX_SNAP_M) continue;
     const score = terms.tokens.filter((t) => t.length >= 4 && name.includes(t)).length;
-    candidates.push({ f, d, score });
+    const extra = name.trim().split(/\s+/).filter((w) => !terms.tokens.some((t) => w.startsWith(t))).length;
+    candidates.push({ f, d, score, extra });
   }
   if (candidates.length === 0) return { skip: 'no OSM match' };
   const top = Math.max(...candidates.map((c) => c.score));
-  const best = candidates.filter((c) => c.score === top);
+  const leanest = Math.min(...candidates.filter((c) => c.score === top).map((c) => c.extra));
+  const best = candidates.filter((c) => c.score === top && c.extra === leanest);
   const names = new Set(best.map((c) => normaliseName(c.f.name)));
   if (names.size > 1) return { skip: `ambiguous: ${[...names].slice(0, 3).join(' / ')}` };
   best.sort((a, b) => a.d - b.d);
