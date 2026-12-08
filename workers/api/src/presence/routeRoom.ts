@@ -15,7 +15,7 @@
 
 /// <reference types="@cloudflare/workers-types" />
 
-import type { ServerLeave, ServerRoster } from './wireFormat';
+import type { PresenceAppearance, ServerLeave, ServerRoster } from './wireFormat';
 import { parsePublish } from './wireFormat';
 
 export const SNAPSHOT_INTERVAL_MS = 15_000;
@@ -34,6 +34,12 @@ interface PeerAttachment {
   speedMps: number;
   hueDeg: number;
   strokeRate?: number;
+  /** #1083 D1 — stroke-cycle fraction at the last publish (0 = catch). */
+  strokePhase?: number;
+  /** #1083 D1 — drive fraction of the stroke cycle. */
+  driveRatio?: number;
+  /** #1083 D5 — rower appearance so peers render the right kit + crew. */
+  appearance?: PresenceAppearance;
   tMs: number;
 }
 
@@ -116,6 +122,9 @@ export class RouteRoom {
       hueDeg: publish.hueDeg,
       tMs: this.#now(),
       ...(publish.strokeRate === undefined ? {} : { strokeRate: publish.strokeRate }),
+      ...(publish.strokePhase === undefined ? {} : { strokePhase: publish.strokePhase }),
+      ...(publish.driveRatio === undefined ? {} : { driveRatio: publish.driveRatio }),
+      ...(publish.appearance === undefined ? {} : { appearance: publish.appearance }),
     };
     ws.serializeAttachment(next);
     this.#fanOutRoster(next.playerId);
@@ -177,6 +186,9 @@ export class RouteRoom {
       speedMps: p.speedMps,
       hueDeg: p.hueDeg,
       ...(p.strokeRate === undefined ? {} : { strokeRate: p.strokeRate }),
+      ...(p.strokePhase === undefined ? {} : { strokePhase: p.strokePhase }),
+      ...(p.driveRatio === undefined ? {} : { driveRatio: p.driveRatio }),
+      ...(p.appearance === undefined ? {} : { appearance: p.appearance }),
     }));
     for (const ws of this.#state.getWebSockets()) {
       const att = ws.deserializeAttachment() as PeerAttachment | null;

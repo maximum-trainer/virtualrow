@@ -32,7 +32,20 @@ const slot = (
   distanceM: number,
   alpha = 1,
   tint: readonly [number, number, number, number] = [0.5, 0.6, 0.7, 1],
-) => ({ playerId, displayName: playerId, distanceM, alpha, tintRGBA: tint });
+) => ({
+  playerId,
+  displayName: playerId,
+  distanceM,
+  alpha,
+  tintRGBA: tint,
+  strokePhase: 0,
+  strokeRateSpm: 20,
+  driveRatio: 0.4,
+  tAnchorMs: 0,
+  hasPhaseData: false,
+  useBillboard: false,
+  appearanceKey: 0,
+});
 
 const identityPlacer: RemotePlaceBoat = (placement, distanceM, _elapsed, lane) => {
   placement.distanceMeters = distanceM;

@@ -8,6 +8,23 @@
  */
 import { Data, Effect } from 'effect';
 
+/**
+ * #1083 D5 — a rower's appearance over the wire. A strict subset of
+ * `CrewPalette`: crew, five RGB slots, optional hairstyle + hatStyle.
+ * Kept here rather than imported from the engine so the port stays
+ * framework-free (the engine imports from here, not the other way round).
+ */
+export interface PresenceAppearance {
+  readonly crew: 'male' | 'female';
+  readonly top: readonly [number, number, number];
+  readonly shorts: readonly [number, number, number];
+  readonly shoes: readonly [number, number, number];
+  readonly hair: readonly [number, number, number];
+  readonly hat: readonly [number, number, number];
+  readonly hairstyle?: string;
+  readonly hatStyle?: string;
+}
+
 /** A rower we've heard from on this route. */
 export interface RemoteRower {
   readonly playerId: string;
@@ -16,6 +33,15 @@ export interface RemoteRower {
   readonly distanceM: number;
   readonly speedMps: number;
   readonly strokeRate?: number;
+  /**
+   * #1083 D1 — stroke-cycle fraction at the publisher's clock `tClient`,
+   * [0, 1), where 0 = catch. Advanced by the renderer each frame.
+   */
+  readonly strokePhase?: number;
+  /** #1083 D1 — drive fraction of the stroke cycle; typical sculling range. */
+  readonly driveRatio?: number;
+  /** #1083 D5 — the rower's own kit + crew. */
+  readonly appearance?: PresenceAppearance;
   /** Monotonic client clock at publish (ms). */
   readonly tClient: number;
   /** Local clock when this update was received (ms). */
@@ -28,6 +54,9 @@ export interface PresenceUpdate {
   readonly distanceM: number;
   readonly speedMps: number;
   readonly strokeRate?: number;
+  readonly strokePhase?: number;
+  readonly driveRatio?: number;
+  readonly appearance?: PresenceAppearance;
 }
 
 /**
