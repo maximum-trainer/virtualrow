@@ -24,6 +24,9 @@ const NON_TREE_IDS = new Set([
   'e11-reed-bed-clump',
   'e13-mown-bank-grass',
   'e14-autumn-leaf-litter',
+  // Whole stands, placed at their own scale by `planWoodlandBlocks`.
+  'e30-woodland-block-broadleaved',
+  'e31-woodland-block-coniferous',
 ]);
 
 const tierETreeIds = Object.keys(manifest.models).filter(

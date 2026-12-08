@@ -38,8 +38,8 @@ export interface SceneryStreamEntry {
   lookaheadFloorMeters?: number;
 }
 
-/** #726 FR7 — the far silhouettes: horizon strips, landforms and distant islets. */
-const SILHOUETTE = /^(f1[0-2]-|f4[5-7]-|g\d\d-)/;
+/** #726 FR7 — the far silhouettes: horizon strips, landforms, distant islets and the woodland blocks. */
+const SILHOUETTE = /^(f1[0-2]-|f4[5-7]-|g\d\d-|e3[01]-woodland-block-)/;
 /** #726 FR7 — buildings: the boathouse/clubhouse tier and the regional kits. */
 const BUILDING = /^(b\d\d-|d-)/;
 /** #726 FR7 — how far ahead each kind is pre-streamed. */

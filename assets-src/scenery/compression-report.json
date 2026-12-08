@@ -903,165 +903,165 @@
     },
     "e01-london-plane": {
       "path": "public/assets/scenery/tier-e/e01-london-plane.glb",
-      "bytesBefore": 354092,
-      "bytesAfter": 130324,
-      "trianglesBefore": 13644,
-      "trianglesAfter": 9726,
+      "bytesBefore": 103060,
+      "bytesAfter": 100232,
+      "trianglesBefore": 3632,
+      "trianglesAfter": 2726,
       "bounds": [
-        -6500,
+        -7642.8642578125,
         0,
-        -6495.1904296875,
-        6499.99658203125,
-        20500,
-        6495.1904296875
+        -7957.3798828125,
+        8427.1591796875,
+        22141.28125,
+        8245.900390625
       ],
       "simplified": true,
-      "boundsDrift": 0.00003
+      "boundsDrift": 0
     },
     "e02-weeping-willow": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow.glb",
-      "bytesBefore": 205908,
-      "bytesAfter": 107608,
-      "trianglesBefore": 8004,
-      "trianglesAfter": 5296,
+      "bytesBefore": 62952,
+      "bytesAfter": 92764,
+      "trianglesBefore": 2182,
+      "trianglesAfter": 1672,
       "bounds": [
-        -6800,
+        -7308.4091796875,
         0,
-        -6795.51171875,
-        6799.99462890625,
-        11300,
-        6795.51171875
+        -7026.85107421875,
+        6826.1279296875,
+        12583.2666015625,
+        7194.19775390625
       ],
       "simplified": true,
-      "boundsDrift": 0.0005
+      "boundsDrift": 0
     },
     "e03-lombardy-poplar": {
       "path": "public/assets/scenery/tier-e/e03-lombardy-poplar.glb",
-      "bytesBefore": 534304,
-      "bytesAfter": 136616,
-      "trianglesBefore": 21568,
-      "trianglesAfter": 12940,
+      "bytesBefore": 40260,
+      "bytesAfter": 87504,
+      "trianglesBefore": 1286,
+      "trianglesAfter": 898,
       "bounds": [
-        -2400,
+        -2795.552490234375,
         0,
-        -2399.71044921875,
-        2396.045166015625,
+        -2917.97900390625,
+        3110.13232421875,
         25500,
-        2399.71044921875
+        3437.807373046875
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "e04-english-oak": {
       "path": "public/assets/scenery/tier-e/e04-english-oak.glb",
-      "bytesBefore": 267276,
-      "bytesAfter": 118764,
-      "trianglesBefore": 10510,
-      "trianglesAfter": 7760,
+      "bytesBefore": 84140,
+      "bytesAfter": 97256,
+      "trianglesBefore": 2974,
+      "trianglesAfter": 2282,
       "bounds": [
-        -7400,
+        -8645.1337890625,
         0,
-        -6495.1904296875,
-        7699.9921875,
-        17500,
-        6696.892578125
+        -7432.4833984375,
+        8540.89453125,
+        18595.1171875,
+        8776.2021484375
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "e05-red-maple": {
       "path": "public/assets/scenery/tier-e/e05-red-maple.glb",
-      "bytesBefore": 200440,
-      "bytesAfter": 103592,
-      "trianglesBefore": 7658,
-      "trianglesAfter": 4724,
+      "bytesBefore": 49384,
+      "bytesAfter": 89504,
+      "trianglesBefore": 1626,
+      "trianglesAfter": 1164,
       "bounds": [
-        -4200,
+        -5571.43603515625,
         0,
-        -4196.892578125,
-        4199.0439453125,
-        17000,
-        4196.892578125
+        -5044.6220703125,
+        4817.8486328125,
+        17379.953125,
+        5628.779296875
       ],
       "simplified": true,
-      "boundsDrift": 0.00025
+      "boundsDrift": 0
     },
     "e06-white-birch": {
       "path": "public/assets/scenery/tier-e/e06-white-birch.glb",
-      "bytesBefore": 1730772,
-      "bytesAfter": 300436,
-      "trianglesBefore": 63462,
-      "trianglesAfter": 38284,
+      "bytesBefore": 301256,
+      "bytesAfter": 124512,
+      "trianglesBefore": 10456,
+      "trianglesAfter": 6662,
       "bounds": [
-        -2900,
+        -3848.06640625,
         0,
-        -2598.3720703125,
-        2799.654296875,
+        -3217.838134765625,
+        3615.739990234375,
         16000,
-        2498.3720703125
+        3527.666015625
       ],
       "simplified": true,
-      "boundsDrift": 0.00016
+      "boundsDrift": 0
     },
     "e07-eastern-white-pine": {
       "path": "public/assets/scenery/tier-e/e07-eastern-white-pine.glb",
-      "bytesBefore": 246080,
-      "bytesAfter": 113268,
-      "trianglesBefore": 9441,
-      "trianglesAfter": 5662,
+      "bytesBefore": 76000,
+      "bytesAfter": 96352,
+      "trianglesBefore": 2630,
+      "trianglesAfter": 1786,
       "bounds": [
-        -5200,
+        -5761.37353515625,
         0,
-        -5198.3837890625,
-        5200,
+        -5492.96875,
+        5677.8408203125,
         28100,
-        5198.3837890625
+        5779.8408203125
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "e08-scots-pine": {
       "path": "public/assets/scenery/tier-e/e08-scots-pine.glb",
-      "bytesBefore": 325620,
-      "bytesAfter": 126352,
-      "trianglesBefore": 12298,
-      "trianglesAfter": 8432,
+      "bytesBefore": 85128,
+      "bytesAfter": 97676,
+      "trianglesBefore": 2952,
+      "trianglesAfter": 2132,
       "bounds": [
-        -5000,
+        -5399.76416015625,
         0,
-        -4996.30029296875,
-        4999.9326171875,
-        19100,
-        4996.30029296875
+        -5077.24951171875,
+        5312.68701171875,
+        19547.7421875,
+        4974.36181640625
       ],
       "simplified": true,
-      "boundsDrift": 0.00026
+      "boundsDrift": 0
     },
     "e09-alder-scrub": {
       "path": "public/assets/scenery/tier-e/e09-alder-scrub.glb",
-      "bytesBefore": 1111092,
-      "bytesAfter": 233140,
-      "trianglesBefore": 40378,
-      "trianglesAfter": 25218,
+      "bytesBefore": 223288,
+      "bytesAfter": 116804,
+      "trianglesBefore": 7694,
+      "trianglesAfter": 4856,
       "bounds": [
-        -2600,
+        -3288.264892578125,
         0,
-        -2598.076171875,
-        3000,
-        6600,
-        2598.076171875
+        -3764.362060546875,
+        3558.6484375,
+        6845.6240234375,
+        2882.333251953125
       ],
       "simplified": true,
-      "boundsDrift": 0.00016
+      "boundsDrift": 0
     },
     "e10-italian-cypress": {
       "path": "public/assets/scenery/tier-e/e10-italian-cypress.glb",
-      "bytesBefore": 110936,
-      "bytesAfter": 95468,
-      "trianglesBefore": 3902,
-      "trianglesAfter": 2340,
+      "bytesBefore": 40084,
+      "bytesAfter": 85468,
+      "trianglesBefore": 1336,
+      "trianglesAfter": 800,
       "bounds": [
-        -1300,
+        -1298.384033203125,
         0,
         -1299.595947265625,
         1300,
@@ -1090,12 +1090,12 @@
     },
     "e12-pollarded-willow": {
       "path": "public/assets/scenery/tier-e/e12-pollarded-willow.glb",
-      "bytesBefore": 76460,
-      "bytesAfter": 100696,
-      "trianglesBefore": 2306,
-      "trianglesAfter": 1450,
+      "bytesBefore": 38452,
+      "bytesAfter": 95016,
+      "trianglesBefore": 928,
+      "trianglesAfter": 624,
       "bounds": [
-        -600,
+        -599.254150390625,
         0,
         -599.8135375976562,
         600,
@@ -1141,10 +1141,10 @@
     },
     "e15-palm": {
       "path": "public/assets/scenery/tier-e/e15-palm.glb",
-      "bytesBefore": 229884,
-      "bytesAfter": 110144,
-      "trianglesBefore": 7916,
-      "trianglesAfter": 4792,
+      "bytesBefore": 82316,
+      "bytesAfter": 90268,
+      "trianglesBefore": 2596,
+      "trianglesAfter": 1600,
       "bounds": [
         -4227.5830078125,
         0,
@@ -4116,156 +4116,156 @@
     },
     "e16-european-beech": {
       "path": "public/assets/scenery/tier-e/e16-european-beech.glb",
-      "bytesBefore": 351764,
-      "bytesAfter": 129840,
-      "trianglesBefore": 13568,
-      "trianglesAfter": 9694,
+      "bytesBefore": 98840,
+      "bytesAfter": 99600,
+      "trianglesBefore": 3498,
+      "trianglesAfter": 2640,
       "bounds": [
-        -6500,
+        -7767.48583984375,
         0,
-        -6195.41259765625,
-        6599.6328125,
-        20500,
-        6195.41259765625
+        -7183.54736328125,
+        7813.14453125,
+        21066.134765625,
+        7572.72705078125
       ],
       "simplified": true,
-      "boundsDrift": 0.00002
+      "boundsDrift": 0
     },
     "e17-horse-chestnut": {
       "path": "public/assets/scenery/tier-e/e17-horse-chestnut.glb",
-      "bytesBefore": 260824,
-      "bytesAfter": 113884,
-      "trianglesBefore": 9914,
-      "trianglesAfter": 6900,
+      "bytesBefore": 73840,
+      "bytesAfter": 93808,
+      "trianglesBefore": 2572,
+      "trianglesAfter": 1902,
       "bounds": [
-        -6800,
+        -8375.9814453125,
         0,
-        -6794.96875,
-        7199.89892578125,
-        18300,
-        6794.96875
+        -8392.841796875,
+        8622.4912109375,
+        19690.138671875,
+        7797.7763671875
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "e18-lime-linden": {
       "path": "public/assets/scenery/tier-e/e18-lime-linden.glb",
-      "bytesBefore": 364316,
-      "bytesAfter": 130996,
-      "trianglesBefore": 14028,
-      "trianglesAfter": 9922,
+      "bytesBefore": 99960,
+      "bytesAfter": 99776,
+      "trianglesBefore": 3548,
+      "trianglesAfter": 2668,
       "bounds": [
-        -5900,
+        -7551.6865234375,
         0,
-        -5795.70849609375,
-        5999.98291015625,
-        20700,
-        5795.70849609375
+        -7246.3095703125,
+        6976.60888671875,
+        21111.044921875,
+        6633.88427734375
       ],
       "simplified": true,
-      "boundsDrift": 0.00032
+      "boundsDrift": 0
     },
     "e19-silver-birch": {
       "path": "public/assets/scenery/tier-e/e19-silver-birch.glb",
-      "bytesBefore": 1061792,
-      "bytesAfter": 215548,
-      "trianglesBefore": 38980,
-      "trianglesAfter": 23658,
+      "bytesBefore": 189040,
+      "bytesAfter": 110604,
+      "trianglesBefore": 6496,
+      "trianglesAfter": 4160,
       "bounds": [
-        -3400,
+        -4152.4169921875,
         0,
-        -3098.076171875,
-        2599.815185546875,
-        17400,
-        2598.076171875
+        -4265.51806640625,
+        3643.6240234375,
+        17511.673828125,
+        3306.453125
       ],
       "simplified": true,
-      "boundsDrift": 0.00015
+      "boundsDrift": 0
     },
     "e20-field-maple": {
       "path": "public/assets/scenery/tier-e/e20-field-maple.glb",
-      "bytesBefore": 225792,
-      "bytesAfter": 109780,
-      "trianglesBefore": 8378,
-      "trianglesAfter": 5508,
+      "bytesBefore": 57832,
+      "bytesAfter": 90544,
+      "trianglesBefore": 1930,
+      "trianglesAfter": 1336,
       "bounds": [
-        -3800,
+        -4747.5458984375,
         0,
-        -3797.188232421875,
-        3799.9814453125,
-        13900,
-        3797.188232421875
+        -4566.62548828125,
+        4619.7109375,
+        14250.1865234375,
+        5114.0302734375
       ],
       "simplified": true,
-      "boundsDrift": 0.00013
+      "boundsDrift": 0
     },
     "e24-american-sycamore": {
       "path": "public/assets/scenery/tier-e/e24-american-sycamore.glb",
-      "bytesBefore": 336360,
-      "bytesAfter": 127424,
-      "trianglesBefore": 12968,
-      "trianglesAfter": 9260,
+      "bytesBefore": 97116,
+      "bytesAfter": 99508,
+      "trianglesBefore": 3446,
+      "trianglesAfter": 2610,
       "bounds": [
-        -8000,
+        -8906.7490234375,
         0,
-        -7194.67236328125,
-        8099.796875,
-        21700,
-        7194.67236328125
+        -8129.12646484375,
+        9039.0615234375,
+        23260.478515625,
+        8670.111328125
       ],
       "simplified": true,
-      "boundsDrift": 0.00034
+      "boundsDrift": 0
     },
     "e27-live-oak": {
       "path": "public/assets/scenery/tier-e/e27-live-oak.glb",
-      "bytesBefore": 275636,
-      "bytesAfter": 122028,
-      "trianglesBefore": 10900,
-      "trianglesAfter": 8498,
+      "bytesBefore": 82148,
+      "bytesAfter": 97076,
+      "trianglesBefore": 2928,
+      "trianglesAfter": 2294,
       "bounds": [
-        -8400,
+        -8848.1689453125,
         0,
-        -7794.228515625,
-        8599.8193359375,
-        12100,
-        7794.228515625
+        -8744.68359375,
+        9016.306640625,
+        12954.75390625,
+        8511.2998046875
       ],
       "simplified": true,
-      "boundsDrift": 0.00012
+      "boundsDrift": 0
     },
     "e28-mediterranean-stone-pine": {
       "path": "public/assets/scenery/tier-e/e28-mediterranean-stone-pine.glb",
-      "bytesBefore": 307688,
-      "bytesAfter": 117680,
-      "trianglesBefore": 11614,
-      "trianglesAfter": 7002,
+      "bytesBefore": 81036,
+      "bytesAfter": 97300,
+      "trianglesBefore": 2796,
+      "trianglesAfter": 2046,
       "bounds": [
-        -6200,
+        -5976.8427734375,
         0,
-        -6195.90771484375,
-        6199.99169921875,
-        16200,
-        6195.90771484375
+        -6225.53955078125,
+        6274.40185546875,
+        16475.10546875,
+        5976.8427734375
       ],
       "simplified": true,
-      "boundsDrift": 0.00013
+      "boundsDrift": 0
     },
     "e29-olive": {
       "path": "public/assets/scenery/tier-e/e29-olive.glb",
-      "bytesBefore": 539964,
-      "bytesAfter": 155808,
-      "trianglesBefore": 19902,
-      "trianglesAfter": 12908,
+      "bytesBefore": 119760,
+      "bytesAfter": 101544,
+      "trianglesBefore": 4074,
+      "trianglesAfter": 2686,
       "bounds": [
-        -2800,
+        -3343.249267578125,
         0,
-        -2797.92822265625,
-        2999.929931640625,
-        7000,
-        2797.92822265625
+        -3441.43115234375,
+        3526.584228515625,
+        7613.4091796875,
+        3639.947021484375
       ],
       "simplified": true,
-      "boundsDrift": 0.00006
+      "boundsDrift": 0
     },
     "r-163-kief-finish-tower": {
       "path": "public/assets/scenery/tier-r/163/r-163-kief-finish-tower.glb",
@@ -4677,399 +4677,403 @@
     },
     "e01-london-plane-autumn": {
       "path": "public/assets/scenery/tier-e/e01-london-plane-autumn.glb",
-      "bytesBefore": 354092,
-      "bytesAfter": 130324,
-      "trianglesBefore": 13644,
-      "trianglesAfter": 9726,
+      "bytesBefore": 103068,
+      "bytesAfter": 100252,
+      "trianglesBefore": 3650,
+      "trianglesAfter": 2726,
       "bounds": [
-        -6500,
+        -7917.5078125,
         0,
-        -6495.1904296875,
-        6499.99658203125,
-        20500,
-        6495.1904296875
+        -8314.0419921875,
+        8063.00439453125,
+        21290.935546875,
+        7599.955078125
       ],
       "simplified": true,
-      "boundsDrift": 0.00003
+      "boundsDrift": 0
     },
     "e02-weeping-willow-autumn": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.glb",
-      "bytesBefore": 205908,
-      "bytesAfter": 107608,
-      "trianglesBefore": 8004,
-      "trianglesAfter": 5296,
+      "bytesBefore": 63236,
+      "bytesAfter": 92940,
+      "trianglesBefore": 2174,
+      "trianglesAfter": 1672,
       "bounds": [
-        -6800,
+        -6996.30908203125,
         0,
-        -6795.51171875,
-        6799.99462890625,
-        11300,
-        6795.51171875
+        -6891.83837890625,
+        7185.13720703125,
+        12311.9091796875,
+        6751.65673828125
       ],
       "simplified": true,
-      "boundsDrift": 0.0005
+      "boundsDrift": 0
     },
     "e03-lombardy-poplar-autumn": {
       "path": "public/assets/scenery/tier-e/e03-lombardy-poplar-autumn.glb",
-      "bytesBefore": 534304,
-      "bytesAfter": 136616,
-      "trianglesBefore": 21568,
-      "trianglesAfter": 12940,
+      "bytesBefore": 40160,
+      "bytesAfter": 87512,
+      "trianglesBefore": 1282,
+      "trianglesAfter": 898,
       "bounds": [
-        -2400,
+        -2753.761962890625,
         0,
-        -2399.71044921875,
-        2396.045166015625,
+        -2496.835693359375,
+        3492.141845703125,
         25500,
-        2399.71044921875
+        3385.212646484375
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "e04-english-oak-autumn": {
       "path": "public/assets/scenery/tier-e/e04-english-oak-autumn.glb",
-      "bytesBefore": 267276,
-      "bytesAfter": 118764,
-      "trianglesBefore": 10510,
-      "trianglesAfter": 7760,
+      "bytesBefore": 84324,
+      "bytesAfter": 97492,
+      "trianglesBefore": 2968,
+      "trianglesAfter": 2282,
       "bounds": [
-        -7400,
+        -8620.720703125,
         0,
-        -6495.1904296875,
-        7699.9921875,
-        17500,
-        6696.892578125
+        -8468.7177734375,
+        8504.7314453125,
+        18399.826171875,
+        7584.4443359375
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "e05-red-maple-autumn": {
       "path": "public/assets/scenery/tier-e/e05-red-maple-autumn.glb",
-      "bytesBefore": 200440,
-      "bytesAfter": 103592,
-      "trianglesBefore": 7658,
-      "trianglesAfter": 4724,
+      "bytesBefore": 49256,
+      "bytesAfter": 89428,
+      "trianglesBefore": 1624,
+      "trianglesAfter": 1164,
       "bounds": [
-        -4200,
+        -5028.78857421875,
         0,
-        -4196.892578125,
-        4199.0439453125,
-        17000,
-        4196.892578125
+        -5135.87451171875,
+        5555.62841796875,
+        17105.880859375,
+        5427.5087890625
       ],
       "simplified": true,
-      "boundsDrift": 0.00025
+      "boundsDrift": 0
     },
     "e06-white-birch-autumn": {
       "path": "public/assets/scenery/tier-e/e06-white-birch-autumn.glb",
-      "bytesBefore": 1730772,
-      "bytesAfter": 300432,
-      "trianglesBefore": 63462,
-      "trianglesAfter": 38284,
+      "bytesBefore": 301252,
+      "bytesAfter": 124752,
+      "trianglesBefore": 10456,
+      "trianglesAfter": 6662,
       "bounds": [
-        -2900,
+        -3531.115478515625,
         0,
-        -2598.3720703125,
-        2799.654296875,
+        -3111.12109375,
+        3125.52490234375,
         16000,
-        2498.3720703125
+        3055.51953125
       ],
       "simplified": true,
-      "boundsDrift": 0.00016
+      "boundsDrift": 0
     },
     "e09-alder-scrub-autumn": {
       "path": "public/assets/scenery/tier-e/e09-alder-scrub-autumn.glb",
-      "bytesBefore": 1111104,
-      "bytesAfter": 233152,
-      "trianglesBefore": 40378,
-      "trianglesAfter": 25218,
+      "bytesBefore": 223352,
+      "bytesAfter": 117004,
+      "trianglesBefore": 7694,
+      "trianglesAfter": 4856,
       "bounds": [
-        -2600,
+        -3278.4267578125,
         0,
-        -2598.076171875,
-        3000,
-        6600,
-        2598.076171875
+        -3568.946533203125,
+        3664.2822265625,
+        6908.80029296875,
+        3072.2275390625
       ],
       "simplified": true,
-      "boundsDrift": 0.00016
+      "boundsDrift": 0
     },
     "e16-european-beech-autumn": {
       "path": "public/assets/scenery/tier-e/e16-european-beech-autumn.glb",
-      "bytesBefore": 351764,
-      "bytesAfter": 129840,
-      "trianglesBefore": 13568,
-      "trianglesAfter": 9694,
+      "bytesBefore": 99076,
+      "bytesAfter": 99700,
+      "trianglesBefore": 3506,
+      "trianglesAfter": 2640,
       "bounds": [
-        -6500,
+        -7789.673828125,
         0,
-        -6195.41259765625,
-        6599.6328125,
-        20500,
-        6195.41259765625
+        -8064.95654296875,
+        8180.00634765625,
+        21273.078125,
+        8138.31982421875
       ],
       "simplified": true,
-      "boundsDrift": 0.00002
+      "boundsDrift": 0
     },
     "e17-horse-chestnut-autumn": {
       "path": "public/assets/scenery/tier-e/e17-horse-chestnut-autumn.glb",
-      "bytesBefore": 260820,
-      "bytesAfter": 113884,
-      "trianglesBefore": 9914,
-      "trianglesAfter": 6900,
+      "bytesBefore": 74008,
+      "bytesAfter": 93956,
+      "trianglesBefore": 2572,
+      "trianglesAfter": 1902,
       "bounds": [
-        -6800,
+        -8203.3935546875,
         0,
-        -6794.96875,
-        7199.89892578125,
-        18300,
-        6794.96875
+        -8745.19140625,
+        8313.4111328125,
+        19603.4609375,
+        8043.61181640625
       ],
       "simplified": true,
       "boundsDrift": 0
     },
     "e18-lime-linden-autumn": {
       "path": "public/assets/scenery/tier-e/e18-lime-linden-autumn.glb",
-      "bytesBefore": 364316,
-      "bytesAfter": 130996,
-      "trianglesBefore": 14028,
-      "trianglesAfter": 9922,
+      "bytesBefore": 100344,
+      "bytesAfter": 99680,
+      "trianglesBefore": 3556,
+      "trianglesAfter": 2668,
       "bounds": [
-        -5900,
+        -7755.55859375,
         0,
-        -5795.70849609375,
-        5999.98291015625,
-        20700,
-        5795.70849609375
+        -7754.65673828125,
+        7339.63916015625,
+        21824.708984375,
+        7386.28955078125
       ],
       "simplified": true,
-      "boundsDrift": 0.00032
+      "boundsDrift": 0
     },
     "e19-silver-birch-autumn": {
       "path": "public/assets/scenery/tier-e/e19-silver-birch-autumn.glb",
-      "bytesBefore": 1061792,
-      "bytesAfter": 215548,
-      "trianglesBefore": 38980,
-      "trianglesAfter": 23658,
+      "bytesBefore": 188884,
+      "bytesAfter": 110712,
+      "trianglesBefore": 6502,
+      "trianglesAfter": 4160,
       "bounds": [
-        -3400,
+        -4481.05810546875,
         0,
-        -3098.076171875,
-        2599.815185546875,
-        17400,
-        2598.076171875
+        -4262.84033203125,
+        3563.49462890625,
+        17523.798828125,
+        3591.6728515625
       ],
       "simplified": true,
-      "boundsDrift": 0.00015
+      "boundsDrift": 0
     },
     "e20-field-maple-autumn": {
       "path": "public/assets/scenery/tier-e/e20-field-maple-autumn.glb",
-      "bytesBefore": 225792,
-      "bytesAfter": 109776,
-      "trianglesBefore": 8378,
-      "trianglesAfter": 5508,
+      "bytesBefore": 57792,
+      "bytesAfter": 90564,
+      "trianglesBefore": 1928,
+      "trianglesAfter": 1336,
       "bounds": [
-        -3800,
+        -5142.09326171875,
         0,
-        -3797.188232421875,
-        3799.9814453125,
-        13900,
-        3797.188232421875
+        -5115.1533203125,
+        4591.28662109375,
+        14469.3876953125,
+        4428.8896484375
       ],
       "simplified": true,
-      "boundsDrift": 0.00013
+      "boundsDrift": 0
     },
     "e24-american-sycamore-autumn": {
       "path": "public/assets/scenery/tier-e/e24-american-sycamore-autumn.glb",
-      "bytesBefore": 336360,
-      "bytesAfter": 127420,
-      "trianglesBefore": 12968,
-      "trianglesAfter": 9260,
+      "bytesBefore": 97144,
+      "bytesAfter": 99320,
+      "trianglesBefore": 3454,
+      "trianglesAfter": 2610,
       "bounds": [
-        -8000,
+        -9832.0546875,
         0,
-        -7194.67236328125,
-        8099.796875,
-        21700,
-        7194.67236328125
+        -9536.12890625,
+        9500.7470703125,
+        23359.09765625,
+        9013.0791015625
       ],
       "simplified": true,
-      "boundsDrift": 0.00034
+      "boundsDrift": 0
     },
     "e22-weeping-willow-bare-winter": {
       "path": "public/assets/scenery/tier-e/e22-weeping-willow-bare-winter.glb",
-      "bytesBefore": 205896,
-      "bytesAfter": 107596,
-      "trianglesBefore": 8004,
-      "trianglesAfter": 5296,
+      "bytesBefore": 65408,
+      "bytesAfter": 90372,
+      "trianglesBefore": 2406,
+      "trianglesAfter": 1900,
       "bounds": [
         -6800,
         0,
-        -6795.51171875,
-        6799.99462890625,
+        -6794.96875,
+        6799.9970703125,
         11300,
-        6795.51171875
+        6794.96875
       ],
       "simplified": true,
-      "boundsDrift": 0.0005
+      "boundsDrift": 0.00038
     },
     "e01-london-plane.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e01-london-plane.lod0_hq.glb",
-      "bytesBefore": 1031700,
-      "bytesAfter": 254448,
-      "trianglesBefore": 38936,
+      "bytesBefore": 919188,
+      "bytesAfter": 256000,
+      "trianglesBefore": 33882,
       "trianglesAfter": 31996,
       "bounds": [
-        -7722.5126953125,
+        -7940.61865234375,
         -37.51177215576172,
-        -7301.29248046875,
-        7148.4453125,
-        21161.61328125,
-        7884.880859375
+        -8061.21240234375,
+        8615.5732421875,
+        22141.28125,
+        8332.080078125
       ],
       "simplified": false,
-      "boundsDrift": 0.00036
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e02-weeping-willow.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow.lod0_hq.glb",
-      "bytesBefore": 516388,
-      "bytesAfter": 187756,
-      "trianglesBefore": 19714,
-      "trianglesAfter": 19714,
+      "bytesBefore": 454492,
+      "bytesAfter": 176100,
+      "trianglesBefore": 16920,
+      "trianglesAfter": 16920,
       "bounds": [
-        -6800,
+        -7275.3359375,
         -273.6004333496094,
-        -6794.96875,
-        6799.912109375,
-        11978.4462890625,
-        7268.34228515625
+        -7060.7001953125,
+        6854.94921875,
+        12583.2666015625,
+        7307.6953125
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e03-lombardy-poplar.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e03-lombardy-poplar.lod0_hq.glb",
-      "bytesBefore": 612056,
-      "bytesAfter": 198280,
-      "trianglesBefore": 23348,
-      "trianglesAfter": 23348,
+      "bytesBefore": 394124,
+      "bytesAfter": 160676,
+      "trianglesBefore": 14080,
+      "trianglesAfter": 14080,
       "bounds": [
-        -2806.482421875,
+        -2993.399169921875,
         -153.0030059814453,
-        -2997.883544921875,
-        2392.197021484375,
+        -2888.23388671875,
+        3170.120361328125,
         25500,
-        2542.8271484375
+        3408.768798828125
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e04-english-oak.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e04-english-oak.lod0_hq.glb",
-      "bytesBefore": 754732,
-      "bytesAfter": 233580,
-      "trianglesBefore": 28992,
-      "trianglesAfter": 28992,
+      "bytesBefore": 624944,
+      "bytesAfter": 209520,
+      "trianglesBefore": 23296,
+      "trianglesAfter": 23296,
       "bounds": [
-        -8368.4580078125,
+        -8654.001953125,
         -281.7765197753906,
-        -7460.37890625,
-        8732.115234375,
-        18681.9140625,
-        8042.15185546875
+        -7526.798828125,
+        8625.0712890625,
+        18595.1171875,
+        8684.1552734375
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e05-red-maple.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e05-red-maple.lod0_hq.glb",
-      "bytesBefore": 540772,
-      "bytesAfter": 192552,
-      "trianglesBefore": 19996,
-      "trianglesAfter": 19996,
+      "bytesBefore": 492224,
+      "bytesAfter": 183796,
+      "trianglesBefore": 17768,
+      "trianglesAfter": 17768,
       "bounds": [
-        -4567.67431640625,
+        -5585.6328125,
         -154.5960235595703,
-        -4958.7001953125,
-        5170.77978515625,
-        17000,
-        4640.4091796875
+        -5050.2978515625,
+        4947.826171875,
+        17379.953125,
+        5780.14892578125
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e06-white-birch.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e06-white-birch.lod0_hq.glb",
-      "bytesBefore": 5448516,
-      "bytesAfter": 272108,
-      "trianglesBefore": 196506,
-      "trianglesAfter": 32528,
+      "bytesBefore": 5286176,
+      "bytesAfter": 270416,
+      "trianglesBefore": 188568,
+      "trianglesAfter": 34376,
       "bounds": [
-        -3031.92431640625,
+        -3844.53173828125,
         0,
-        -2937.00537109375,
-        3235.830078125,
+        -3273.743896484375,
+        3615.739990234375,
         16000,
-        2854.44091796875
+        3536.60791015625
       ],
       "simplified": false,
-      "boundsDrift": 0.0013
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e07-eastern-white-pine.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e07-eastern-white-pine.lod0_hq.glb",
-      "bytesBefore": 989696,
-      "bytesAfter": 239644,
-      "trianglesBefore": 38889,
-      "trianglesAfter": 31996,
+      "bytesBefore": 683624,
+      "bytesAfter": 215696,
+      "trianglesBefore": 25862,
+      "trianglesAfter": 25862,
       "bounds": [
-        -6033.20166015625,
+        -5801.2421875,
         -229.71087646484375,
-        -6136.853515625,
-        5900.17041015625,
+        -5764.13427734375,
+        5677.8408203125,
         28100,
-        5738.15283203125
+        5742.4892578125
       ],
       "simplified": false,
-      "boundsDrift": 0.00008
+      "boundsDrift": 0
     },
     "e08-scots-pine.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e08-scots-pine.lod0_hq.glb",
-      "bytesBefore": 943460,
-      "bytesAfter": 256384,
-      "trianglesBefore": 34946,
-      "trianglesAfter": 31944,
+      "bytesBefore": 888340,
+      "bytesAfter": 260828,
+      "trianglesBefore": 32338,
+      "trianglesAfter": 31994,
       "bounds": [
-        -5301.6572265625,
+        -5402.08935546875,
         -68.79529571533203,
-        -5381.31201171875,
-        5421.9453125,
-        19100,
-        5036.25537109375
+        -5097.87451171875,
+        5359.52099609375,
+        19547.7421875,
+        5290.74658203125
       ],
       "simplified": false,
-      "boundsDrift": 0.00003
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e09-alder-scrub.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e09-alder-scrub.lod0_hq.glb",
-      "bytesBefore": 3525636,
-      "bytesAfter": 291584,
-      "trianglesBefore": 126824,
-      "trianglesAfter": 32226,
+      "bytesBefore": 3462280,
+      "bytesAfter": 300080,
+      "trianglesBefore": 123316,
+      "trianglesAfter": 33142,
       "bounds": [
-        -2892.72705078125,
+        -3358.01171875,
         0,
-        -3163.857421875,
-        3121.02734375,
-        6853.2998046875,
-        2967.142578125
+        -3743.6611328125,
+        3558.6484375,
+        6845.6240234375,
+        2997.7900390625
       ],
       "simplified": false,
-      "boundsDrift": 0.00037
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e10-italian-cypress.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e10-italian-cypress.lod0_hq.glb",
-      "bytesBefore": 354348,
-      "bytesAfter": 155268,
+      "bytesBefore": 356908,
+      "bytesAfter": 155572,
       "trianglesBefore": 12596,
       "trianglesAfter": 12596,
       "bounds": [
@@ -5085,8 +5089,8 @@
     },
     "e12-pollarded-willow.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e12-pollarded-willow.lod0_hq.glb",
-      "bytesBefore": 192904,
-      "bytesAfter": 120068,
+      "bytesBefore": 194568,
+      "bytesAfter": 120844,
       "trianglesBefore": 6464,
       "trianglesAfter": 6464,
       "bounds": [
@@ -5102,8 +5106,8 @@
     },
     "e15-palm.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e15-palm.lod0_hq.glb",
-      "bytesBefore": 759068,
-      "bytesAfter": 227356,
+      "bytesBefore": 762940,
+      "bytesAfter": 226568,
       "trianglesBefore": 26816,
       "trianglesAfter": 26816,
       "bounds": [
@@ -5119,85 +5123,87 @@
     },
     "e16-european-beech.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e16-european-beech.lod0_hq.glb",
-      "bytesBefore": 968704,
-      "bytesAfter": 253212,
-      "trianglesBefore": 36688,
-      "trianglesAfter": 31996,
+      "bytesBefore": 855764,
+      "bytesAfter": 254716,
+      "trianglesBefore": 31636,
+      "trianglesAfter": 31636,
       "bounds": [
-        -7555.22802734375,
+        -8048.15185546875,
         -81.47028350830078,
-        -6877.80419921875,
-        7149.9248046875,
-        21442.298828125,
-        6903.453125
+        -7373.7001953125,
+        7813.14453125,
+        21066.134765625,
+        7810.36328125
       ],
       "simplified": false,
-      "boundsDrift": 0.00025
+      "boundsDrift": 0
     },
     "e17-horse-chestnut.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e17-horse-chestnut.lod0_hq.glb",
-      "bytesBefore": 710508,
-      "bytesAfter": 224496,
-      "trianglesBefore": 26626,
-      "trianglesAfter": 26626,
+      "bytesBefore": 651748,
+      "bytesAfter": 215176,
+      "trianglesBefore": 23916,
+      "trianglesAfter": 23916,
       "bounds": [
-        -7845.31689453125,
+        -8444.3427734375,
         -129.97259521484375,
-        -7765.5673828125,
-        7806.32080078125,
-        18951.990234375,
-        8439.3232421875
+        -8560.525390625,
+        8603.6708984375,
+        19690.138671875,
+        8082.216796875
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e18-lime-linden.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e18-lime-linden.lod0_hq.glb",
-      "bytesBefore": 997876,
-      "bytesAfter": 253944,
-      "trianglesBefore": 37736,
-      "trianglesAfter": 31996,
+      "bytesBefore": 883152,
+      "bytesAfter": 256740,
+      "trianglesBefore": 32614,
+      "trianglesAfter": 31994,
       "bounds": [
-        -6461.28515625,
+        -7541.693359375,
         -55.87867736816406,
-        -6964.40185546875,
-        6757.748046875,
-        21502.318359375,
-        7111.32275390625
+        -7409.09716796875,
+        7004.20947265625,
+        21111.044921875,
+        6785.73291015625
       ],
       "simplified": false,
-      "boundsDrift": 0.00028
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e19-silver-birch.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e19-silver-birch.lod0_hq.glb",
-      "bytesBefore": 3282208,
-      "bytesAfter": 280576,
-      "trianglesBefore": 118324,
-      "trianglesAfter": 32218,
+      "bytesBefore": 3195496,
+      "bytesAfter": 289116,
+      "trianglesBefore": 113930,
+      "trianglesAfter": 33096,
       "bounds": [
-        -3757.638916015625,
+        -4173.19921875,
         0,
-        -3620.3896484375,
-        3023.819091796875,
-        17400,
-        3013.420654296875
+        -4226.24072265625,
+        3609.29736328125,
+        17511.673828125,
+        3330.119384765625
       ],
       "simplified": false,
-      "boundsDrift": 0.00149
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e20-field-maple.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e20-field-maple.lod0_hq.glb",
-      "bytesBefore": 698104,
-      "bytesAfter": 225944,
-      "trianglesBefore": 25542,
-      "trianglesAfter": 25542,
+      "bytesBefore": 661248,
+      "bytesAfter": 218284,
+      "trianglesBefore": 23774,
+      "trianglesAfter": 23774,
       "bounds": [
-        -4602.4775390625,
+        -4875.126953125,
         -39.75638198852539,
-        -3799.7861328125,
-        4231.4462890625,
-        14260.818359375,
-        4343.34814453125
+        -4521.6181640625,
+        4658.8056640625,
+        14250.1865234375,
+        5223.7626953125
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -5221,88 +5227,89 @@
     },
     "e24-american-sycamore-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e24-american-sycamore-autumn.lod0_hq.glb",
-      "bytesBefore": 905184,
-      "bytesAfter": 248580,
-      "trianglesBefore": 34296,
-      "trianglesAfter": 31940,
+      "bytesBefore": 813212,
+      "bytesAfter": 245724,
+      "trianglesBefore": 30146,
+      "trianglesAfter": 30146,
       "bounds": [
-        -8585.8447265625,
+        -9836.4228515625,
         -144.0977020263672,
-        -8477.259765625,
-        8368.2109375,
-        21880.07421875,
-        7603.73974609375
+        -9749.8671875,
+        9425.353515625,
+        23359.09765625,
+        9093.4453125
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 0
     },
     "e24-american-sycamore.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e24-american-sycamore.lod0_hq.glb",
-      "bytesBefore": 905196,
-      "bytesAfter": 251180,
-      "trianglesBefore": 34296,
-      "trianglesAfter": 31944,
+      "bytesBefore": 813484,
+      "bytesAfter": 245664,
+      "trianglesBefore": 30150,
+      "trianglesAfter": 30150,
       "bounds": [
-        -8715.9052734375,
+        -9184.724609375,
         -143.598388671875,
-        -8245.2470703125,
-        8958.1318359375,
-        22321.138671875,
-        7667.94482421875
+        -8141.15283203125,
+        9281.900390625,
+        23260.478515625,
+        8653.2373046875
       ],
       "simplified": false,
-      "boundsDrift": 0.00001
+      "boundsDrift": 0
     },
     "e27-live-oak.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e27-live-oak.lod0_hq.glb",
-      "bytesBefore": 606416,
-      "bytesAfter": 204064,
-      "trianglesBefore": 23612,
-      "trianglesAfter": 23612,
+      "bytesBefore": 513772,
+      "bytesAfter": 186572,
+      "trianglesBefore": 19504,
+      "trianglesAfter": 19504,
       "bounds": [
-        -8887.9169921875,
+        -8853.1201171875,
         -442.56475830078125,
-        -8351.978515625,
-        8999.333984375,
-        12510.72265625,
-        8235.6962890625
+        -8854.2890625,
+        9162.666015625,
+        12954.75390625,
+        8556.7724609375
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e28-mediterranean-stone-pine.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e28-mediterranean-stone-pine.lod0_hq.glb",
-      "bytesBefore": 874116,
-      "bytesAfter": 257000,
-      "trianglesBefore": 32476,
-      "trianglesAfter": 31958,
+      "bytesBefore": 814940,
+      "bytesAfter": 249440,
+      "trianglesBefore": 29704,
+      "trianglesAfter": 29704,
       "bounds": [
-        -6200,
+        -6473.91748046875,
         -67.82792663574219,
-        -6195.41259765625,
-        6238.43798828125,
-        16257.7373046875,
-        6195.41259765625
+        -6261.81591796875,
+        6274.40185546875,
+        16475.10546875,
+        6193.802734375
       ],
       "simplified": false,
-      "boundsDrift": 0.00003
+      "boundsDrift": 0
     },
     "e29-olive.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e29-olive.lod0_hq.glb",
-      "bytesBefore": 1553484,
-      "bytesAfter": 277948,
-      "trianglesBefore": 56354,
-      "trianglesAfter": 32020,
+      "bytesBefore": 1496044,
+      "bytesAfter": 281128,
+      "trianglesBefore": 53468,
+      "trianglesAfter": 31996,
       "bounds": [
-        -3398.125,
+        -3338.68359375,
         -52.34809112548828,
-        -2994.674560546875,
-        3344.26220703125,
-        7008.9814453125,
-        3228.493896484375
+        -3465.02197265625,
+        3636.107177734375,
+        7613.4091796875,
+        3587.8388671875
       ],
       "simplified": false,
-      "boundsDrift": 0.00073
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "scull-female.lod0_hq": {
       "path": "public/assets/boat/scull-female.lod0_hq.glb",
@@ -6871,122 +6878,125 @@
     },
     "e01-london-plane-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e01-london-plane-autumn.lod0_hq.glb",
-      "bytesBefore": 1031724,
-      "bytesAfter": 254168,
-      "trianglesBefore": 38936,
-      "trianglesAfter": 31998,
+      "bytesBefore": 918956,
+      "bytesAfter": 256872,
+      "trianglesBefore": 33894,
+      "trianglesAfter": 31996,
       "bounds": [
-        -7451.5908203125,
+        -7956.26171875,
         -35.081932067871094,
-        -8045.8583984375,
-        8093.65478515625,
-        21472.529296875,
-        6495.1904296875
+        -8291.3046875,
+        8232.728515625,
+        21290.935546875,
+        7560.07666015625
       ],
       "simplified": false,
-      "boundsDrift": 0.00057
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e02-weeping-willow-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e02-weeping-willow-autumn.lod0_hq.glb",
-      "bytesBefore": 516384,
-      "bytesAfter": 187868,
-      "trianglesBefore": 19714,
-      "trianglesAfter": 19714,
+      "bytesBefore": 453616,
+      "bytesAfter": 176108,
+      "trianglesBefore": 16854,
+      "trianglesAfter": 16854,
       "bounds": [
-        -6800,
+        -7143.77685546875,
         -273.53692626953125,
-        -6794.96875,
-        6799.912109375,
-        12243.7919921875,
-        6794.96875
+        -6877.96533203125,
+        7185.13720703125,
+        12311.9091796875,
+        6915.05859375
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e03-lombardy-poplar-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e03-lombardy-poplar-autumn.lod0_hq.glb",
-      "bytesBefore": 612060,
-      "bytesAfter": 198408,
-      "trianglesBefore": 23348,
-      "trianglesAfter": 23348,
+      "bytesBefore": 393484,
+      "bytesAfter": 160676,
+      "trianglesBefore": 14056,
+      "trianglesAfter": 14056,
       "bounds": [
-        -2837.43798828125,
+        -2826.92236328125,
         -153.0626220703125,
-        -2566.931640625,
-        2975.708740234375,
+        -2622.449462890625,
+        3492.141845703125,
         25500,
-        2867.9609375
+        3414.6552734375
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e04-english-oak-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e04-english-oak-autumn.lod0_hq.glb",
-      "bytesBefore": 754864,
-      "bytesAfter": 233756,
-      "trianglesBefore": 28998,
-      "trianglesAfter": 28998,
+      "bytesBefore": 627488,
+      "bytesAfter": 210024,
+      "trianglesBefore": 23378,
+      "trianglesAfter": 23378,
       "bounds": [
-        -8060.54443359375,
+        -8607.2158203125,
         -281.218994140625,
-        -7457.22265625,
-        8670.3916015625,
-        18303.640625,
-        7626.66748046875
+        -8638.2314453125,
+        8504.7314453125,
+        18399.826171875,
+        7638.837890625
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e05-red-maple-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e05-red-maple-autumn.lod0_hq.glb",
-      "bytesBefore": 540796,
-      "bytesAfter": 192512,
-      "trianglesBefore": 19996,
-      "trianglesAfter": 19996,
+      "bytesBefore": 491164,
+      "bytesAfter": 183556,
+      "trianglesBefore": 17736,
+      "trianglesAfter": 17736,
       "bounds": [
-        -4623.91455078125,
+        -5019.10205078125,
         -152.97499084472656,
-        -4409.07177734375,
-        4921.61279296875,
-        17284.865234375,
-        4685.4091796875
+        -5133.59716796875,
+        5555.62841796875,
+        17105.880859375,
+        5363.58154296875
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e06-white-birch-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e06-white-birch-autumn.lod0_hq.glb",
-      "bytesBefore": 5448516,
-      "bytesAfter": 271880,
-      "trianglesBefore": 196506,
-      "trianglesAfter": 32558,
+      "bytesBefore": 5283284,
+      "bytesAfter": 271940,
+      "trianglesBefore": 188452,
+      "trianglesAfter": 34426,
       "bounds": [
-        -3446.366455078125,
+        -3543.057861328125,
         0,
-        -3084.84521484375,
-        2997.066650390625,
+        -3160.158203125,
+        3125.52490234375,
         16000,
-        2816.24951171875
+        3149.77392578125
       ],
       "simplified": false,
-      "boundsDrift": 0.00023
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e09-alder-scrub-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e09-alder-scrub-autumn.lod0_hq.glb",
-      "bytesBefore": 3525644,
-      "bytesAfter": 291712,
-      "trianglesBefore": 126824,
-      "trianglesAfter": 32222,
+      "bytesBefore": 3463232,
+      "bytesAfter": 300152,
+      "trianglesBefore": 123372,
+      "trianglesAfter": 33128,
       "bounds": [
-        -2600,
+        -3411.610595703125,
         0,
-        -2763.6875,
-        3066.17822265625,
-        6644.654296875,
-        2790.1298828125
+        -3578.977783203125,
+        3664.2822265625,
+        6908.80029296875,
+        3053.912841796875
       ],
       "simplified": false,
-      "boundsDrift": 0.00157
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e11-reed-bed-clump.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e11-reed-bed-clump.lod0_hq.glb",
@@ -7041,85 +7051,87 @@
     },
     "e16-european-beech-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e16-european-beech-autumn.lod0_hq.glb",
-      "bytesBefore": 968708,
-      "bytesAfter": 253300,
-      "trianglesBefore": 36688,
-      "trianglesAfter": 31998,
+      "bytesBefore": 855196,
+      "bytesAfter": 254664,
+      "trianglesBefore": 31610,
+      "trianglesAfter": 31610,
       "bounds": [
-        -6746.23388671875,
+        -7857.76513671875,
         -81.27037811279297,
-        -6790.7666015625,
-        7264.51025390625,
-        20658.443359375,
-        6721.7314453125
+        -7992.42919921875,
+        8180.00634765625,
+        21273.078125,
+        8307.09765625
       ],
       "simplified": false,
-      "boundsDrift": 0.00033
+      "boundsDrift": 0
     },
     "e17-horse-chestnut-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e17-horse-chestnut-autumn.lod0_hq.glb",
-      "bytesBefore": 710496,
-      "bytesAfter": 222744,
-      "trianglesBefore": 26626,
-      "trianglesAfter": 26626,
+      "bytesBefore": 652532,
+      "bytesAfter": 215496,
+      "trianglesBefore": 23940,
+      "trianglesAfter": 23940,
       "bounds": [
-        -7460.2373046875,
+        -8325.4052734375,
         -130.4798126220703,
-        -7302.0546875,
-        7873.98388671875,
-        19048.736328125,
-        7309.6748046875
+        -8897.966796875,
+        8313.4111328125,
+        19603.4609375,
+        8234.4619140625
       ],
       "simplified": false,
       "boundsDrift": 0
     },
     "e18-lime-linden-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e18-lime-linden-autumn.lod0_hq.glb",
-      "bytesBefore": 997880,
-      "bytesAfter": 253800,
-      "trianglesBefore": 37736,
+      "bytesBefore": 884504,
+      "bytesAfter": 256092,
+      "trianglesBefore": 32660,
       "trianglesAfter": 31996,
       "bounds": [
-        -6958.9326171875,
+        -7911.2353515625,
         -53.87091827392578,
-        -5795.70849609375,
-        6661.939453125,
-        21653.392578125,
-        6202.7080078125
+        -7879.2236328125,
+        7374.736328125,
+        21824.708984375,
+        7433.720703125
       ],
       "simplified": false,
-      "boundsDrift": 0.00028
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e19-silver-birch-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e19-silver-birch-autumn.lod0_hq.glb",
-      "bytesBefore": 3282192,
-      "bytesAfter": 280544,
-      "trianglesBefore": 118324,
-      "trianglesAfter": 32210,
+      "bytesBefore": 3194724,
+      "bytesAfter": 287508,
+      "trianglesBefore": 113920,
+      "trianglesAfter": 33102,
       "bounds": [
-        -3400,
+        -4595.07275390625,
         0,
-        -3538.02880859375,
-        3293.720703125,
-        17639.923828125,
-        2961.8583984375
+        -4265.0205078125,
+        3563.49462890625,
+        17523.798828125,
+        3609.0556640625
       ],
       "simplified": false,
-      "boundsDrift": 0.00026
+      "hqCapped": true,
+      "boundsDrift": 0
     },
     "e20-field-maple-autumn.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e20-field-maple-autumn.lod0_hq.glb",
-      "bytesBefore": 698104,
-      "bytesAfter": 226108,
-      "trianglesBefore": 25542,
-      "trianglesAfter": 25542,
+      "bytesBefore": 661788,
+      "bytesAfter": 218156,
+      "trianglesBefore": 23796,
+      "trianglesAfter": 23796,
       "bounds": [
-        -4453.32666015625,
+        -5325.42041015625,
         -39.771915435791016,
-        -4562.55224609375,
-        4628.59375,
-        14068.8623046875,
-        4711.55224609375
+        -5142.2919921875,
+        4591.28662109375,
+        14469.3876953125,
+        4613.71923828125
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -10335,6 +10347,40 @@
         5800.29931640625
       ],
       "simplified": false,
+      "boundsDrift": 0
+    },
+    "e30-woodland-block-broadleaved": {
+      "path": "public/assets/scenery/tier-e/e30-woodland-block-broadleaved.glb",
+      "bytesBefore": 137460,
+      "bytesAfter": 64380,
+      "trianglesBefore": 4004,
+      "trianglesAfter": 3328,
+      "bounds": [
+        -25300.849609375,
+        0,
+        -26482.0703125,
+        27539.037109375,
+        21587.78515625,
+        26993.02734375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "e31-woodland-block-coniferous": {
+      "path": "public/assets/scenery/tier-e/e31-woodland-block-coniferous.glb",
+      "bytesBefore": 69836,
+      "bytesAfter": 39628,
+      "trianglesBefore": 1738,
+      "trianglesAfter": 1408,
+      "bounds": [
+        -24616.59765625,
+        0,
+        -24071.216796875,
+        22965.921875,
+        27561.927734375,
+        22734.05859375
+      ],
+      "simplified": true,
       "boundsDrift": 0
     }
   }

@@ -22,6 +22,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bakeDocumentOcclusion } from './bake-scenery-ao.mjs';
 import { externaliseTierEBark } from './externalize-bark-textures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +37,13 @@ const BOUNDS_TOLERANCE = 0.02;
 /** Simplifier error bounds tried in turn, smallest first. */
 const ERRORS = [0.01, 0.03, 0.06, 0.1];
 const LOD_SUFFIX = '.lod1.glb';
+/**
+ * Where a model's LOD1 comes from when it is authored, not simplified:
+ * `<id>.glb` here, written by `build_scenery.py --lod lod1`. A woodland
+ * block is sixteen trees up close and one canopy from afar, which no
+ * simplifier arrives at.
+ */
+const AUTHORED_LOD1 = path.join(ROOT, 'assets-src', 'scenery', 'lod1');
 /** The size cap `sceneryKitGates.test.ts` holds an LOD1 to (#891 AC2). */
 const LOD1_MAX_BYTES = 150 * 1024;
 
@@ -86,6 +94,18 @@ async function main() {
   for (const file of modelsUnder(SCENERY)) {
     const id = path.basename(file, '.glb');
     const lodFile = file.replace(/\.glb$/, LOD_SUFFIX);
+    const authored = path.join(AUTHORED_LOD1, `${id}.glb`);
+    if (fs.existsSync(authored)) {
+      const document = await io.read(authored);
+      // Authored outside the kit, so it has not been through the occlusion bake.
+      bakeDocumentOcclusion(document);
+      await document.transform(weld(), join(), prune(), quantize({ quantizeGeneric: 8 }), meshopt({ encoder: MeshoptEncoder }));
+      const bytes = await io.writeBinary(document);
+      if (!dryRun) fs.writeFileSync(lodFile, bytes);
+      kept.push(id);
+      console.log(`${id.padEnd(34)} authored ${String(trianglesIn(document)).padStart(6)} tris  ${bytes.byteLength} B`);
+      continue;
+    }
     const source = await io.read(file);
     const triangles = trianglesIn(source);
     if (triangles <= LOD_MIN_TRIANGLES) {

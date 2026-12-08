@@ -275,7 +275,7 @@ const DENSE_COURSE = Array.from({ length: 41 }, (_, i) => [5.1 + Math.sin(i / 8)
 /** What the engine and the landscape port publish about the real-map layers. */
 interface RealMapReading {
   landscape?: { elevation: { source: string }; landCover: { source: string }; built: { source: string } };
-  landCover?: { treelineInstances: number; woodlandTrees: number; maskBytes: number } | null;
+  landCover?: { treelineInstances: number; woodlandTrees: number; woodlandBlocks?: number; maskBytes: number } | null;
   relief?: { placed: number } | null;
   buildings?: { near: number; mid: number; skylineInstances: number; landmarks: number; pool: number };
   /**
@@ -286,6 +286,7 @@ interface RealMapReading {
   budgets?: {
     treelines: number;
     woodlandTrees: number;
+    woodlandBlocks?: number;
     reliefPer4Km: number;
     skylines: number;
     landmarks: number;
@@ -396,6 +397,7 @@ function expectWithinLayerBudgets(reading: RealMapReading): NonNullable<RealMapR
   const reliefWindows = Math.max(1, Math.ceil(reading.courseMetres / RELIEF_WINDOW_METRES));
   expect(reading.landCover?.treelineInstances ?? 0, 'treelines').toBeLessThanOrEqual(budgets!.treelines);
   expect(reading.landCover?.woodlandTrees ?? 0, 'kit trees in woods').toBeLessThanOrEqual(budgets!.woodlandTrees);
+  expect(reading.landCover?.woodlandBlocks ?? 0, 'woodland blocks').toBeLessThanOrEqual(budgets!.woodlandBlocks ?? 0);
   expect(reading.relief?.placed ?? 0, 'horizon landforms').toBeLessThanOrEqual(budgets!.reliefPer4Km * reliefWindows);
   expect(reading.buildings?.skylineInstances ?? 0, 'skylines').toBeLessThanOrEqual(budgets!.skylines);
   expect(reading.buildings?.landmarks ?? 0, 'landmarks').toBeLessThanOrEqual(budgets!.landmarks);

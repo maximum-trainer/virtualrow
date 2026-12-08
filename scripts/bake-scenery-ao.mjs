@@ -103,6 +103,66 @@ const worldPrimitives = (document) => {
   return out;
 };
 
+/**
+ * Bakes occlusion into every primitive of one model, in place. The far form
+ * a model authors for itself is baked through here too, by the LOD build.
+ */
+export const bakeDocumentOcclusion = (document) => {
+  const primitives = worldPrimitives(document);
+  let triangles = 0;
+  for (const p of primitives) triangles += Math.floor(p.indices.length / 3);
+  const soup = new Float32Array(triangles * 9);
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  let cursor = 0;
+  for (const p of primitives) {
+    for (let i = 0; i + 2 < p.indices.length; i += 3) {
+      for (let v = 0; v < 3; v += 1) {
+        const at = p.indices[i + v] * 3;
+        for (let a = 0; a < 3; a += 1) {
+          const value = p.positions[at + a];
+          soup[cursor] = value;
+          cursor += 1;
+          if (value < min[a]) min[a] = value;
+          if (value > max[a]) max[a] = value;
+        }
+      }
+    }
+  }
+  const diagonal = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+  const maxDistance = Math.min(REACH_MAX, Math.max(REACH_MIN, diagonal * REACH_SHARE));
+
+  const buffer = document.getRoot().listBuffers()[0];
+  let vertices = 0;
+  for (const p of primitives) vertices += p.positions.length / 3;
+  const positions = new Float32Array(vertices * 3);
+  const normals = new Float32Array(vertices * 3);
+  let offset = 0;
+  for (const p of primitives) {
+    positions.set(p.positions, offset);
+    normals.set(p.normals, offset);
+    offset += p.positions.length;
+  }
+  const bytes8 = aoBytes(bakeAmbientOcclusion({ soup, positions, normals, maxDistance, samples: AO_SAMPLES }), {
+    floor: AO_FLOOR,
+    quantile: AO_OPEN_SHARE,
+  });
+  offset = 0;
+  for (const p of primitives) {
+    const ao = bytes8.slice(offset, offset + p.positions.length / 3);
+    offset += p.positions.length / 3;
+    const previous = p.primitive.getAttribute('_AO');
+    const accessor = document
+      .createAccessor()
+      .setType('SCALAR')
+      .setArray(ao)
+      .setNormalized(true)
+      .setBuffer(buffer);
+    p.primitive.setAttribute('_AO', accessor);
+    if (previous && previous.listParents().length <= 1) previous.dispose();
+  }
+};
+
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
   const force = process.argv.includes('--force');
@@ -127,58 +187,7 @@ async function main() {
       continue;
     }
 
-    let triangles = 0;
-    for (const p of primitives) triangles += Math.floor(p.indices.length / 3);
-    const soup = new Float32Array(triangles * 9);
-    const min = [Infinity, Infinity, Infinity];
-    const max = [-Infinity, -Infinity, -Infinity];
-    let cursor = 0;
-    for (const p of primitives) {
-      for (let i = 0; i + 2 < p.indices.length; i += 3) {
-        for (let v = 0; v < 3; v += 1) {
-          const at = p.indices[i + v] * 3;
-          for (let a = 0; a < 3; a += 1) {
-            const value = p.positions[at + a];
-            soup[cursor] = value;
-            cursor += 1;
-            if (value < min[a]) min[a] = value;
-            if (value > max[a]) max[a] = value;
-          }
-        }
-      }
-    }
-    const diagonal = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
-    const maxDistance = Math.min(REACH_MAX, Math.max(REACH_MIN, diagonal * REACH_SHARE));
-
-    const buffer = document.getRoot().listBuffers()[0];
-    let vertices = 0;
-    for (const p of primitives) vertices += p.positions.length / 3;
-    const positions = new Float32Array(vertices * 3);
-    const normals = new Float32Array(vertices * 3);
-    let offset = 0;
-    for (const p of primitives) {
-      positions.set(p.positions, offset);
-      normals.set(p.normals, offset);
-      offset += p.positions.length;
-    }
-    const bytes8 = aoBytes(bakeAmbientOcclusion({ soup, positions, normals, maxDistance, samples: AO_SAMPLES }), {
-      floor: AO_FLOOR,
-      quantile: AO_OPEN_SHARE,
-    });
-    offset = 0;
-    for (const p of primitives) {
-      const ao = bytes8.slice(offset, offset + p.positions.length / 3);
-      offset += p.positions.length / 3;
-      const previous = p.primitive.getAttribute('_AO');
-      const accessor = document
-        .createAccessor()
-        .setType('SCALAR')
-        .setArray(ao)
-        .setNormalized(true)
-        .setBuffer(buffer);
-      p.primitive.setAttribute('_AO', accessor);
-      if (previous && previous.listParents().length <= 1) previous.dispose();
-    }
+    bakeDocumentOcclusion(document);
 
     // Laid out again for the new attribute: written as it stands, the
     // occlusion stream goes in unpacked and a small model grows by half.

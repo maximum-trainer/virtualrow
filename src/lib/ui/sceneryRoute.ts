@@ -61,6 +61,7 @@ import {
 } from '../scenery/horizonRelief';
 import { liftTreesOverLandforms } from '../scenery/groundTrees';
 import { WOODLAND_TREE_BUDGET, planWoodlandTrees } from '../scenery/woodlandTreePlan';
+import { WOODLAND_BLOCK_BUDGET, WOODLAND_BLOCK_M, WOODLAND_BLOCK_MAX_FALL_M, planWoodlandBlocks } from '../scenery/woodlandBlockPlan';
 import { SKYLINE_MODEL_ID, planBuiltForm, type BuiltFormPlan } from '../scenery/builtFormPlan';
 import { tierCapsFor } from '../renderer/engine/tierCaps';
 import type { OsmBuilding } from '../adapters/routeEnrichmentService';
@@ -166,6 +167,17 @@ const KIT_TREE_IDS: ReadonlySet<SceneryModelId> = new Set(
   Object.values(TREE_SPECIES_MODELS).flat(),
 );
 
+/**
+ * A kit instance sized in metres, as the engine takes it: the kit GLBs are in
+ * millimetres, and the engine puts an instance's scale straight into its matrix.
+ */
+export const kitInstanceInModelUnits = (instance: SceneryInstance): SceneryInstance => ({
+  ...instance,
+  scale: instance.scale * ASSET_SCALE,
+  ...(instance.scaleXZ ? { scaleXZ: [instance.scaleXZ[0] * ASSET_SCALE, instance.scaleXZ[1] * ASSET_SCALE] as [number, number] } : {}),
+  ...(instance.scaleY !== undefined ? { scaleY: instance.scaleY * ASSET_SCALE } : {}),
+});
+
 /** One GLB-asset instance in world space, ready for `sceneryMeshPass.setInstances`. */
 export interface SceneryInstance {
   position: [number, number, number];
@@ -216,6 +228,7 @@ export interface EngineRoute {
   layerBudgets?: {
     treelines: number;
     woodlandTrees: number;
+    woodlandBlocks: number;
     reliefPer4Km: number;
     skylines: number;
     landmarks: number;
@@ -749,7 +762,7 @@ export const toEngineRoute = (
     const strips: SceneryInstance[] = fromLandscape.treelines.map((t) => ({
       position: [t.x, 0, t.z],
       rotationY: t.yaw,
-      scale: 1,
+      scale: ASSET_SCALE,
     }));
     const existing = sceneryGlbsResult.find((g) => g.id === fromLandscape.treelineModelId);
     if (existing) existing.instances = [...existing.instances, ...strips];
@@ -779,15 +792,22 @@ export const toEngineRoute = (
           ...reliefClearance,
         })
       : null;
+  // The real-map plans (treelines, woods, landforms, skylines, landmarks,
+  // kit buildings) size their instances in metres against a model in metres.
+  // The kit GLBs are in millimetres and the engine multiplies an instance's
+  // scale straight into its matrix, so each of them is handed over times
+  // `ASSET_SCALE`, as the bank-strip placements already are. Without it a
+  // woodland oak stands 18 km tall and the camera is inside its trunk.
   const addKit = (id: string, instance: SceneryInstance) => {
     const existing = sceneryGlbsResult.find((g) => g.id === id);
     if (existing) existing.instances = [...existing.instances, instance];
     else sceneryGlbsResult = [...sceneryGlbsResult, { id: id as SceneryModelId, instances: [instance] }];
   };
-  for (const p of relief?.placements ?? []) addKit(p.id, { position: [p.x, 0, p.z], rotationY: p.yaw, scale: p.scale });
+  for (const p of relief?.placements ?? []) addKit(p.id, { position: [p.x, 0, p.z], rotationY: p.yaw, scale: p.scale * ASSET_SCALE });
   // #764 FR5 — kit trees inside the real woods near the course, at the
   // route profile's density, in the wood's leaf type or the route's species.
   let woodlandTrees = 0;
+  let woodlandBlocks = 0;
   if (fromLandscape && landscape?.landCover.data && !routeTrack) {
     const profileTrees = SCENERY_PROFILES[dominantProfile]?.trees;
     const woodTrees = planWoodlandTrees({
@@ -811,9 +831,41 @@ export const toEngineRoute = (
       const landform = landformSurfaceAt(reliefPlacements, t.x, t.z);
       const demOrZero = Number.isFinite(dem) ? Math.max(0, dem) : 0;
       const y = Math.max(demOrZero, landform);
-      addKit(t.id, { position: [t.x, y, t.z], rotationY: t.yaw, scale: t.scale });
+      addKit(t.id, { position: [t.x, y, t.z], rotationY: t.yaw, scale: t.scale * ASSET_SCALE });
     }
     woodlandTrees = woodTrees.length;
+    // The body of each wood, out to the haze: whole blocks of trees that
+    // draw as single trees near the boat and as one canopy at range. A
+    // block stands on the lowest ground under it, so no trunk hangs in air.
+    const woodBlocks = planWoodlandBlocks({
+      features: landscape.landCover.data,
+      course: curvePoints.map(([x, , z]) => [x, z] as [number, number]),
+      regionTrees: (profileTrees?.species ?? []).flatMap((sp) => TREE_SPECIES_MODELS[sp] ?? []),
+      max: profileTrees && profileTrees.density > 0 ? WOODLAND_BLOCK_BUDGET[tier] : 0,
+      trees: woodTrees,
+    });
+    const reachM = WOODLAND_BLOCK_M / 2;
+    const groundAt = (x: number, z: number): number => {
+      const dem = grid ? heightAt(grid, x, z) : NaN;
+      return Math.max(Number.isFinite(dem) ? Math.max(0, dem) : 0, landformSurfaceAt(reliefPlacements, x, z));
+    };
+    let stood = 0;
+    for (const b of woodBlocks) {
+      const ground = [
+        groundAt(b.x, b.z),
+        groundAt(b.x - reachM, b.z - reachM),
+        groundAt(b.x + reachM, b.z - reachM),
+        groundAt(b.x + reachM, b.z + reachM),
+        groundAt(b.x - reachM, b.z + reachM),
+      ];
+      const y = Math.min(...ground);
+      // One rigid model cannot follow a slope: past this fall across it,
+      // its trees would be buried on one side, so the slope keeps its treeline.
+      if (Math.max(...ground) - y > WOODLAND_BLOCK_MAX_FALL_M) continue;
+      addKit(b.id, { position: [b.x, y, b.z], rotationY: b.yaw, scale: b.scale * ASSET_SCALE });
+      stood += 1;
+    }
+    woodlandBlocks = stood;
   }
   // #765 — the map's buildings by distance band, town skylines and landmarks
   // (none of it without built-form data, FR9).
@@ -834,8 +886,8 @@ export const toEngineRoute = (
       : null;
   if (built) {
     buildings = [...buildings.slice(0, enrichmentBuildingsFrom), ...built.buildings];
-    for (const s of built.skylines) addKit(SKYLINE_MODEL_ID, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale });
-    for (const l of built.landmarks) addKit(l.id, { position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale });
+    for (const s of built.skylines) addKit(SKYLINE_MODEL_ID, { position: [s.x, s.y, s.z], rotationY: s.yaw, scale: s.scale * ASSET_SCALE });
+    for (const l of built.landmarks) addKit(l.id, { position: [l.x, l.y, l.z], rotationY: 0, scale: l.scale * ASSET_SCALE });
   }
   // #890 FR3 — the engine draws every building from the generic OSM-building
   // kit (`tier-d-osm/*.glb`) through `sceneryMeshPass`, not from a GPU prism.
@@ -853,9 +905,10 @@ export const toEngineRoute = (
       : applyMaxBuildingsPerSegment(buildings, caps.maxBuildingsPerSegment, ROUTE_SEGMENT_LENGTH_METERS);
     const kitGroups = buildingSpecsToSceneryGlbs(kept, BUILT_IN_FOOTPRINT_LOOKUP);
     for (const group of kitGroups) {
+      const instances = group.instances.map(kitInstanceInModelUnits);
       const existing = sceneryGlbsResult.find((g) => g.id === group.id);
-      if (existing) existing.instances.push(...group.instances);
-      else sceneryGlbsResult.push(group);
+      if (existing) existing.instances.push(...instances);
+      else sceneryGlbsResult.push({ ...group, instances });
     }
   }
   // #886 FR4 — any kit tree placed (bank-strip or woodland) that falls over
@@ -883,7 +936,7 @@ export const toEngineRoute = (
     : null;
   return {
     ...(fromLandscape
-      ? { landCover: fromLandscape.landCover, landCoverSummary: { ...fromLandscape.summary, woodlandTrees } }
+      ? { landCover: fromLandscape.landCover, landCoverSummary: { ...fromLandscape.summary, woodlandTrees, woodlandBlocks } }
       : {}),
     ...(relief ? { reliefSummary: relief.summary } : {}),
     // #885 FR6 — the budgets above, so a browser spec holds each layer to
@@ -891,6 +944,7 @@ export const toEngineRoute = (
     layerBudgets: {
       treelines: TREELINE_BUDGET[tier],
       woodlandTrees: WOODLAND_TREE_BUDGET[tier],
+      woodlandBlocks: WOODLAND_BLOCK_BUDGET[tier],
       reliefPer4Km: RELIEF_BUDGET[tier],
       skylines: caps.maxSkylineInstances,
       landmarks: caps.maxLandmarks,
