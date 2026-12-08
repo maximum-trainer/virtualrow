@@ -23,6 +23,7 @@ import { atmosphereLighting, skyModelExposure } from '../plan/atmosphere';
 import { sceneryFolderFor } from './sceneryFolder';
 import { frozenClock, frozenProgress, frozenStrokeCycle, frozenVelocity, readSceneFreeze } from './sceneFreeze';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
+import { pickRemoteRowersSource } from './pickRemoteRowersSource';
 import {
   mat4,
   mat4Identity,
@@ -2831,7 +2832,15 @@ export const createRideScene = async (
             }));
           }
         : undefined;
-    const rowersSource = opts.remoteRowersSource ?? testRosterSource;
+    // #1083 regression fix: Debug-panel seed wins over the real presence
+    // source when `__DEBUG_REMOTE_ROWERS_ENABLED` is flipped, so Dan can see
+    // the fake rowers he just seeded even though `remoteRowersSource` is
+    // always wired and returns `[]` while the WS session is null.
+    const rowersSource = pickRemoteRowersSource(
+      opts.remoteRowersSource,
+      testRemoteRowers,
+      testRosterSource,
+    );
     let remoteFleetSlotCount = 0;
     let remoteFleetPlanThisFrame: ReturnType<typeof planRemoteBoatFleet> | null = null;
     if (rowersSource) {

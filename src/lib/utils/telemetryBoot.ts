@@ -43,6 +43,13 @@ export const startTelemetry = (storage: Storage | null = safeSessionStorage()): 
   try {
     listen('error', (event) => {
       const error = event as ErrorEvent;
+      if (isResizeObserverLoopWarning(error.message)) {
+        // A benign browser warning dispatched as an error: a ResizeObserver
+        // callback produced layout that would have tripped another notify
+        // cycle, so the browser aborted it. Nothing is broken; recording it
+        // just drowns real faults in the D1 triage.
+        return;
+      }
       recordTelemetry('error', {
         message: error.message,
         source: error.filename
@@ -65,6 +72,14 @@ export const startTelemetry = (storage: Storage | null = safeSessionStorage()): 
     // No window, or a browser refusing listeners. The log still works.
   }
 };
+
+/**
+ * The two wordings browsers use for the ResizeObserver loop warning. Chromium
+ * says "…completed with undelivered notifications."; Safari says "…limit
+ * exceeded". Neither is a fault.
+ */
+const isResizeObserverLoopWarning = (message: string | undefined): boolean =>
+  typeof message === 'string' && message.startsWith('ResizeObserver loop');
 
 /** `sessionStorage`, or nothing, without throwing in a private window. */
 function safeSessionStorage(): Storage | null {
