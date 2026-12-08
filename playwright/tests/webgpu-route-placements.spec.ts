@@ -189,8 +189,10 @@ test('HOCR (61), with no kits of its own, draws the Charles venue kits', async (
 
 test('a course without tier-r placements fetches none (#449 AC9)', async ({ page }) => {
   test.setTimeout(120_000);
-  // Stonehaven: recorded, and no kit authored for it or its venue yet.
-  const id = '175';
+  // Mission Bay: recorded, no kit authored for it or its venue yet, and no
+  // co-located course (Stonehaven 175 shares its pin with 181, so importing
+  // it opens the chooser instead of the route overlay).
+  const id = '88';
   expect(kitsFor(id), `route-placements.json has no kit for course ${id}`).toEqual([]);
   const tierR: string[] = [];
   if ((await rowRownativeCourse(page, id, tierR)) !== 'ready') {
