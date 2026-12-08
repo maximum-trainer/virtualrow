@@ -115,6 +115,21 @@ export const featureOf = (el) => {
 };
 
 const isBridge = (tags) => !!tags.bridge || tags.man_made === 'bridge';
+
+/**
+ * A place word names a feature when it starts one of the feature's words
+ * (`krugkoppel` in "Krugkoppelbrücke"). A short word must be a whole word:
+ * `cam` is the Cam, not "Cambridge".
+ */
+const namesWord = (paddedName, token) =>
+  token.length >= 4 ? paddedName.includes(` ${token}`) : paddedName.includes(` ${token} `);
+
+/** A span's kit word that says what crosses on it must agree with the bridge's tags. */
+const spanAgrees = (tokens, tags) => {
+  if (tokens.includes('railway') && !tags.railway) return false;
+  if (tokens.includes('footbridge') && !['footway', 'cycleway', 'path', 'pedestrian'].includes(tags.highway ?? '')) return false;
+  return true;
+};
 const kindFits = (kind, tags) =>
   kind === 'span'
     ? isBridge(tags)
@@ -128,10 +143,11 @@ const kindFits = (kind, tags) =>
  * `harvard-house-tower`. A span is confirmed by being a bridge.
  */
 const corroborated = (terms, feature, kind) => {
-  if (kind === 'span') return true;
+  if (kind === 'span') return spanAgrees(terms.tokens, feature.tags);
   const squashed = normaliseName(feature.name).replace(/ /g, '');
+  // Short words ("on", "the") would match inside any name.
   return terms.tokens.some(
-    (t) => !terms.distinctive.includes(t) && (squashed.includes(t) || STRUCTURE_TAGS[t]?.(feature.tags)),
+    (t) => !terms.distinctive.includes(t) && ((t.length >= 4 && squashed.includes(t)) || STRUCTURE_TAGS[t]?.(feature.tags)),
   );
 };
 
@@ -148,12 +164,12 @@ export const matchAnchor = (anchor, features) => {
   const candidates = [];
   for (const f of features) {
     const name = ` ${normaliseName(f.name)} `;
-    if (!terms.distinctive.every((t) => name.includes(t))) continue;
+    if (!terms.distinctive.every((t) => namesWord(name, t))) continue;
     if (!kindFits(anchor.kind, f.tags)) continue;
     if (!corroborated(terms, f, anchor.kind)) continue;
     const d = metresBetween(anchor, f);
     if (d > MAX_SNAP_M) continue;
-    const score = terms.tokens.filter((t) => name.includes(t)).length;
+    const score = terms.tokens.filter((t) => t.length >= 4 && name.includes(t)).length;
     candidates.push({ f, d, score });
   }
   if (candidates.length === 0) return { skip: 'no OSM match' };
@@ -254,10 +270,27 @@ const bboxOf = (venue, padM) => {
   ].map((n) => n.toFixed(5)).join(',');
 };
 
-export const overpassQuery = (bbox) =>
-  `[out:json][timeout:180];(${[...BANK_KEYS, 'bridge']
-    .map((k) => `nwr["name"]["${k}"](${bbox});`)
-    .join('')}way["name"]["waterway"="dam"](${bbox}););out center tags;`;
+/**
+ * An Overpass name pattern for a set of place words, loose about accents
+ * (`vysehrad` must find "Vyšehradský"): letters that often carry one become
+ * a wildcard. The exact match is made afterwards, in `matchAnchor`.
+ */
+export const namePattern = (words) =>
+  [...new Set(words)]
+    .map((w) => w.replace(/ss/g, '(ss|ß)').replace(/[aeiouyzcsrndtlg](?![^(]*\))/g, '.'))
+    .join('|');
+
+/**
+ * Named structures and bridges in the box whose name could carry one of
+ * the venue's place words. Filtering by name on the server keeps a city
+ * venue (Boston, Hamburg, Mannheim) inside Overpass's limits.
+ */
+export const overpassQuery = (bbox, words) => {
+  const name = words && words.length > 0 ? `["name"~"${namePattern(words)}",i]` : '["name"]';
+  return `[out:json][timeout:180];(${[...BANK_KEYS, 'bridge']
+    .map((k) => `nwr${name}["${k}"](${bbox});`)
+    .join('')}way${name}["waterway"="dam"](${bbox}););out center tags;`;
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -313,7 +346,8 @@ const main = async () => {
     const bbox = bboxOf(venue, MAX_SNAP_M);
     console.log(`[snap-osm] ${venueId}: querying ${bbox}`);
     try {
-      const elements = await fetchOverpass(overpassQuery(bbox));
+      const words = venue.anchors.flatMap((a) => (slugTerms(a.modelId).structural ? slugTerms(a.modelId).distinctive : []));
+      const elements = await fetchOverpass(overpassQuery(bbox, words));
       return elements.map(featureOf).filter(Boolean);
     } catch (err) {
       // One venue Overpass could not answer keeps its kits where they are.
