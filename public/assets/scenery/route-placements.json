@@ -58,15 +58,20 @@
         {
           "modelId": "r-115-donahue-rowing-center",
           "assetPath": "/assets/scenery/tier-r/115/r-115-donahue-rowing-center.glb",
-          "lat": 42.2901444,
-          "lng": -71.7580888,
+          "lat": 42.290436,
+          "lng": -71.7549594,
           "kind": "bank",
-          "authoredLateralMeters": 35,
+          "authoredLateralMeters": 83,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "115",
           "sourceGates": 10,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 90535075,
+            "name": "Donahue Rowing Center"
+          }
         },
         {
           "modelId": "r-115-quinsigamond-granite-riprap",
@@ -319,15 +324,20 @@
         {
           "modelId": "r-14-vysehrad-basilica-on-rock",
           "assetPath": "/assets/scenery/tier-r/14/r-14-vysehrad-basilica-on-rock.glb",
-          "lat": 50.0665847,
-          "lng": 14.4163002,
+          "lat": 50.0600035,
+          "lng": 14.4284981,
           "kind": "bank",
-          "authoredLateralMeters": 180,
+          "authoredLateralMeters": 803,
           "orientationDegrees": 0,
           "scale": 2,
           "sourceCourseId": "14",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 7647614561,
+            "name": "Vysehrad Monsters"
+          }
         },
         {
           "modelId": "r-14-vysehrad-railway-bridge",
@@ -1205,15 +1215,20 @@
         {
           "modelId": "r-143-saratoga-monument",
           "assetPath": "/assets/scenery/tier-r/143/r-143-saratoga-monument.glb",
-          "lat": 43.086286,
-          "lng": -73.5883353,
+          "lat": 43.0985275,
+          "lng": -73.5932741,
           "kind": "bank",
-          "authoredLateralMeters": 900,
+          "authoredLateralMeters": 1489,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "143",
           "sourceGates": 6,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 808536496,
+            "name": "Saratoga Monument"
+          }
         }
       ]
     },
@@ -1227,21 +1242,27 @@
         "170",
         "205",
         "272",
-        "273"
+        "273",
+        "274"
       ],
       "anchors": [
         {
           "modelId": "r-146-thyro-boathouse",
           "assetPath": "/assets/scenery/tier-r/146/r-146-thyro-boathouse.glb",
-          "lat": 52.2226282,
-          "lng": 6.8564125,
+          "lat": 52.2246816,
+          "lng": 6.8451541,
           "kind": "bank",
-          "authoredLateralMeters": 36,
+          "authoredLateralMeters": 65,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "146",
           "sourceGates": 4,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 2756013928,
+            "name": "E.R.V. Thyro"
+          }
         },
         {
           "modelId": "r-146-twentekanaal-riprap-bank",
@@ -1298,15 +1319,20 @@
         {
           "modelId": "r-150-thyro-boathouse-vlot",
           "assetPath": "/assets/scenery/tier-r/150/r-150-thyro-boathouse-vlot.glb",
-          "lat": 52.2253261,
-          "lng": 6.8459452,
+          "lat": 52.2246816,
+          "lng": 6.8451541,
           "kind": "bank",
-          "authoredLateralMeters": 18,
+          "authoredLateralMeters": 65,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "150",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 2756013928,
+            "name": "E.R.V. Thyro"
+          }
         },
         {
           "modelId": "r-150-twentekanaal-riprap-bank",
@@ -1437,15 +1463,20 @@
         {
           "modelId": "r-156-redwood-creek-marina-houseboats",
           "assetPath": "/assets/scenery/tier-r/156/r-156-redwood-creek-marina-houseboats.glb",
-          "lat": 37.5084595,
-          "lng": -122.21509,
+          "lat": 37.502159,
+          "lng": -122.2125037,
           "kind": "bank",
-          "authoredLateralMeters": 40,
+          "authoredLateralMeters": 605,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "156",
           "sourceGates": 4,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 648762059,
+            "name": "Redwood City Yacht Harbor"
+          }
         }
       ]
     },
@@ -1561,15 +1592,20 @@
         {
           "modelId": "r-171-cam-railway-girder-bridge",
           "assetPath": "/assets/scenery/tier-r/171/r-171-cam-railway-girder-bridge.glb",
-          "lat": 52.2185236,
-          "lng": 0.1482169,
+          "lat": 52.2082475,
+          "lng": 0.1499916,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "171",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676",
+          "osm": {
+            "type": "way",
+            "id": 5535160,
+            "name": "Cambridge Coldham Lane Junction and Haughley Junction Line"
+          }
         },
         {
           "modelId": "r-171-ditton-meadow-willows",
@@ -1652,15 +1688,20 @@
         {
           "modelId": "r-174-chesterton-railway-bridge",
           "assetPath": "/assets/scenery/tier-r/174/r-174-chesterton-railway-bridge.glb",
-          "lat": 52.2210789,
-          "lng": 0.1572298,
+          "lat": 52.2202208,
+          "lng": 0.1567582,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "174",
           "sourceGates": 2,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/46756020676",
+          "osm": {
+            "type": "way",
+            "id": 508703888,
+            "name": "Abbey-Chesterton Bridge"
+          }
         }
       ]
     },
@@ -1719,6 +1760,14 @@
         "264",
         "265",
         "266"
+      ],
+      "anchors": []
+    },
+    "v-275": {
+      "name": "2026 RCRC Gold Skiff",
+      "courses": [
+        "275",
+        "276"
       ],
       "anchors": []
     }
