@@ -9,7 +9,8 @@ name: Scenery generation (monthly)
 # placements at real-world coordinates in the course's venue in
 # `public/assets/scenery/route-placements.json` (every variation of the
 # same water draws them), files any newly listed rownative course under
-# its venue, and opens a PR when the diff is non-empty.
+# its venue, snaps named venue kits to their OpenStreetMap feature, and
+# opens a PR when the diff is non-empty.
 #
 # Secrets gate: without `LLM_CAD_MODEL_API_KEY` the workflow skips with
 # a step-summary note and succeeds — matches the project's convention
@@ -47,6 +48,10 @@ on:
         default: medium
       dry_run:
         description: Print the planned work without writing files or opening a PR
+        type: boolean
+        default: false
+      snap_only:
+        description: Only tag route variations and snap venue kits to OpenStreetMap; generate nothing
         type: boolean
         default: false
 
@@ -95,6 +100,19 @@ jobs:
           node scripts/scenery-generation/venues.mjs --sync --summary "${RUNNER_TEMP}/venue-summary.md"
           cat "${RUNNER_TEMP}/venue-summary.md" >> "$GITHUB_STEP_SUMMARY"
 
+      # Every run: move each named venue kit (a bridge, boathouse, monument)
+      # onto the OpenStreetMap feature it depicts, so it stands at the real
+      # landmark on every variation. Overpass is reachable here, not from a
+      # cloud sandbox. An Overpass outage leaves the kits where they are and
+      # does not fail the run.
+      - name: Snap venue kits to OpenStreetMap
+        id: snap
+        if: inputs.dry_run != true
+        continue-on-error: true
+        run: |
+          node scripts/scenery-generation/snap-osm.mjs --summary "${RUNNER_TEMP}/snap-summary.md"
+          cat "${RUNNER_TEMP}/snap-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
       - name: "Guard: skip generation when LLM_CAD_MODEL_API_KEY is absent"
         id: guard
         env:
@@ -112,13 +130,13 @@ jobs:
           fi
 
       - name: Setup Python for llm-cad
-        if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && steps.diff.outputs.courses != ''
+        if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && inputs.snap_only != true && steps.diff.outputs.courses != ''
         uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
       - name: Install dependencies and llm-cad
-        if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && steps.diff.outputs.courses != ''
+        if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && inputs.snap_only != true && steps.diff.outputs.courses != ''
         env:
           LLM_CAD_REF: ${{ inputs.llm_cad_ref || '1c9b748897854156cd007f67fe1e292bb72bbced' }}
         run: |
@@ -138,7 +156,7 @@ jobs:
       # is opened (AC2).
       - name: Generate, ingest and check scenery (incl. #919 texture gates)
         id: generate
-        if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && steps.diff.outputs.courses != ''
+        if: steps.guard.outputs.skip != 'true' && inputs.dry_run != true && inputs.snap_only != true && steps.diff.outputs.courses != ''
         env:
           COURSES: ${{ steps.diff.outputs.courses }}
           LLM_CAD_MODEL_API_KEY: ${{ secrets.LLM_CAD_MODEL_API_KEY }}
@@ -160,15 +178,16 @@ jobs:
         run: npm run build:assets
 
       - name: Assemble the PR body
-        if: (steps.generate.outputs.landed != '' && steps.generate.outputs.landed != '0') || (steps.venues.outputs.tagged != '' && steps.venues.outputs.tagged != '0')
+        if: (steps.generate.outputs.landed != '' && steps.generate.outputs.landed != '0') || (steps.venues.outputs.tagged != '' && steps.venues.outputs.tagged != '0') || (steps.snap.outputs.snapped != '' && steps.snap.outputs.snapped != '0')
         run: |
           {
             if [ -f "${RUNNER_TEMP}/scenery-summary.md" ]; then cat "${RUNNER_TEMP}/scenery-summary.md"; echo; fi
             cat "${RUNNER_TEMP}/venue-summary.md"
+            if [ -f "${RUNNER_TEMP}/snap-summary.md" ]; then echo; cat "${RUNNER_TEMP}/snap-summary.md"; fi
           } > "${RUNNER_TEMP}/pr-body.md"
 
       - name: Open PR with generated scenery
-        if: (steps.generate.outputs.landed != '' && steps.generate.outputs.landed != '0') || (steps.venues.outputs.tagged != '' && steps.venues.outputs.tagged != '0')
+        if: (steps.generate.outputs.landed != '' && steps.generate.outputs.landed != '0') || (steps.venues.outputs.tagged != '' && steps.venues.outputs.tagged != '0') || (steps.snap.outputs.snapped != '' && steps.snap.outputs.snapped != '0')
         # Third-party action with a write token: pinned to a commit (#449 NFR1). v7.0.11.
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
         env:
@@ -179,7 +198,7 @@ jobs:
           # D10: a PAT or App token so the PR's CI runs; GITHUB_TOKEN cannot trigger it.
           token: ${{ secrets.SCENERY_GEN_GITHUB_TOKEN || github.token }}
           commit-message: "chore(scenery): monthly run ${{ steps.venues.outputs.month }}"
-          title: "Scenery generation — ${{ steps.venues.outputs.month }} (${{ steps.generate.outputs.landed || 0 }} new courses, ${{ steps.venues.outputs.tagged || 0 }} variations tagged)"
+          title: "Scenery generation — ${{ steps.venues.outputs.month }} (${{ steps.generate.outputs.landed || 0 }} new courses, ${{ steps.venues.outputs.tagged || 0 }} variations tagged, ${{ steps.snap.outputs.snapped || 0 }} kits snapped to OSM)"
           branch: scenery/generate-${{ github.run_id }}
           delete-branch: true
           labels: scenery-generation,automated

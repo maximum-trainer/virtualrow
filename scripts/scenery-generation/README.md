@@ -29,6 +29,19 @@ node scripts/scenery-generation/venues.mjs --sync [--summary out.md]   # monthly
 node scripts/scenery-generation/venues.mjs --report                    # venue → variations → kits
 ```
 
+```
+node scripts/scenery-generation/snap-osm.mjs [--summary out.md] [--dry-run]   # needs Overpass: runs on the Actions runner
+```
+
+`snap-osm.mjs` moves each named venue kit (a bridge, boathouse, monument)
+onto the OpenStreetMap feature it depicts: the feature must carry every
+place word of the kit's name (`weeks` for `weeks-footbridge`), be of the
+kit's kind (a span snaps only to a bridge), be confirmed by a describing
+word or tag (`Newell Boat House`, `historic=monument`) and lie within 3 km.
+Generic dressing (riprap, seawall, poplar row) and ambiguous names stay put.
+The anchor records the `osm` feature it was snapped to. The workflow runs it
+every month; dispatch with `snap_only` to run just the venue steps.
+
 `--sync` files every course the rownative index has gained under its venue,
 so a new variation draws that venue's kits straight away; the workflow runs
 it every month and opens a PR when it filed anything. `run.mjs` anchors each
