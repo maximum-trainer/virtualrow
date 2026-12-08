@@ -4,6 +4,7 @@ import { createAthleteVerifier, fetchIntervalsAthlete, type FetchAthlete } from 
 import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
+import { getStats, ingestGameSession, runGameSessionsRetention } from './gameTelemetry';
 import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
 import { handleC2Proxy } from './c2Proxy';
 import { getPresenceCounts } from './presence/counts';
@@ -45,6 +46,12 @@ export interface Env {
    */
   C2_CLIENT_ID?: string;
   C2_CLIENT_SECRET?: string;
+  /**
+   * #1086 — bearer token for the read-only game-telemetry stats endpoint.
+   * Set via `wrangler secret put TELEMETRY_READ_KEY --env <env>`. Without
+   * it, `GET /api/telemetry/stats` returns 503.
+   */
+  TELEMETRY_READ_KEY?: string;
 }
 
 export interface HealthResponse {
@@ -152,6 +159,24 @@ export function createHandler(deps: HandlerDeps) {
         : ingestProblemReport(env.DB, request, deps.now());
     }
 
+    // #1086 — session-level game telemetry (one row per rowing session).
+    if (url.pathname === '/api/telemetry/session') {
+      if (request.method !== 'POST') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST, OPTIONS' } });
+      }
+      if (!allowIngest(request.headers.get('CF-Connecting-IP') ?? 'unknown')) {
+        return Response.json({ error: 'rate-limited' }, { status: 429, headers: { 'Retry-After': '60' } });
+      }
+      return ingestGameSession(env.DB, request, deps.now());
+    }
+
+    if (url.pathname === '/api/telemetry/stats') {
+      if (request.method !== 'GET') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, OPTIONS' } });
+      }
+      return getStats(env.DB, request, env);
+    }
+
     const tokensMatch = TOKENS_ROUTE.exec(url.pathname);
     if (tokensMatch?.[1]) {
       if (!env.TOKEN_ENCRYPTION_KEY) {
@@ -193,9 +218,10 @@ export function createHandler(deps: HandlerDeps) {
       if (request.method === 'OPTIONS') return preflight(origin);
       return withCors(await route(request, env), origin);
     },
-    /** #421 daily retention (cron in wrangler.toml). */
+    /** #421 + #1086 daily retention (cron in wrangler.toml). */
     async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
       await runRetention(env.DB, deps.now());
+      await runGameSessionsRetention(env.DB, deps.now());
     },
   } satisfies ExportedHandler<Env>;
 }
