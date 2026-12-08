@@ -502,15 +502,20 @@
         {
           "modelId": "r-107-strawberry-mansion-bridge",
           "assetPath": "/assets/scenery/tier-r/107/r-107-strawberry-mansion-bridge.glb",
-          "lat": 39.9930497,
-          "lng": -75.1956883,
+          "lat": 39.9952384,
+          "lng": -75.1938654,
           "kind": "span",
           "authoredLateralMeters": 0,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "107",
           "sourceGates": 5,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "way",
+            "id": 145818797,
+            "name": "Strawberry Mansion Bridge"
+          }
         }
       ]
     },
@@ -1227,7 +1232,8 @@
         "170",
         "205",
         "272",
-        "273"
+        "273",
+        "274"
       ],
       "anchors": [
         {
@@ -1437,15 +1443,20 @@
         {
           "modelId": "r-156-redwood-creek-marina-houseboats",
           "assetPath": "/assets/scenery/tier-r/156/r-156-redwood-creek-marina-houseboats.glb",
-          "lat": 37.5084595,
-          "lng": -122.21509,
+          "lat": 37.502159,
+          "lng": -122.2125037,
           "kind": "bank",
-          "authoredLateralMeters": 40,
+          "authoredLateralMeters": 605,
           "orientationDegrees": 0,
           "scale": 1,
           "sourceCourseId": "156",
           "sourceGates": 4,
-          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524"
+          "sourceRun": "https://github.com/maximum-trainer/virtualrow/actions/runs/45795737524",
+          "osm": {
+            "type": "node",
+            "id": 648762059,
+            "name": "Redwood City Yacht Harbor"
+          }
         }
       ]
     },
@@ -1719,6 +1730,14 @@
         "264",
         "265",
         "266"
+      ],
+      "anchors": []
+    },
+    "v-275": {
+      "name": "2026 RCRC Gold Skiff",
+      "courses": [
+        "275",
+        "276"
       ],
       "anchors": []
     }
