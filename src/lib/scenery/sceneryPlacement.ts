@@ -255,6 +255,23 @@ export const placementOffsetRange = (
   return { inner, outer };
 };
 
+/** The smallest and largest a bank tree is drawn, against its model. */
+export const BANK_TREE_SCALE_MIN = 0.5;
+export const BANK_TREE_SCALE_MAX = 1.55;
+
+/**
+ * The size of one bank tree from its draw `u` in [0, 1): about a fifth are
+ * young trees (0.5 to 0.8 of the model), most are mature (0.8 to 1.25) and
+ * the rest are old giants (up to 1.55). One even range, as before, left a
+ * bank of trees that all looked the same age.
+ */
+export const bankTreeScale = (u: number): number => {
+  const v = Math.min(0.999999, Math.max(0, u));
+  if (v < 0.22) return BANK_TREE_SCALE_MIN + (v / 0.22) * (0.8 - BANK_TREE_SCALE_MIN);
+  if (v < 0.85) return 0.8 + ((v - 0.22) / 0.63) * 0.45;
+  return 1.25 + ((v - 0.85) / 0.15) * (BANK_TREE_SCALE_MAX - 1.25);
+};
+
 export const computePlacements = (input: PlacementInput): Placement[] => {
   const {
     curve, enrichment, resolvedByProfile, budget, side, track = null,
@@ -293,7 +310,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     const rotationY = CATEGORY_FACE[cat]
       ? baseRot + faceWater + (seededRandom(seed + 2) - 0.5) * 0.4
       : seededRandom(seed + 2) * Math.PI * 2;
-    const scale = ASSET_SCALE * (0.8 + seededRandom(seed + 3) * 0.5);
+    const scale = ASSET_SCALE * (cat === 'trees' ? bankTreeScale(seededRandom(seed + 3)) : 0.8 + seededRandom(seed + 3) * 0.5);
     out.push({ id, position: [x, y, z], rotationY, scale, progress: t, footing: footingOf(cat), category: cat });
   };
 
@@ -452,6 +469,8 @@ export const placeAtProgress = (args: {
   footprintLookup?: FootprintLookup | null;
   /** Keep at least this far out from the route's centreline (metres), within the band. */
   minOffset?: number;
+  /** Keep at most this far out (metres), within the band and never inside `minOffset`. */
+  maxOffset?: number;
 }): Placement | null => {
   const { curve, enrichment = null, track = null, side, cat, t, seed } = args;
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
@@ -469,7 +488,8 @@ export const placeAtProgress = (args: {
   const radius = footprintRadiusFor(id, args.footprintLookup ?? BUILT_IN_FOOTPRINT_LOOKUP);
   const band = placementOffsetRange(cat, halfWidth, radius, bandsClearOf(halfWidth)[cat][1]);
   if (!band) return null;
-  const range = { inner: Math.min(band.outer, Math.max(band.inner, args.minOffset ?? 0)), outer: band.outer };
+  const inner = Math.min(band.outer, Math.max(band.inner, args.minOffset ?? 0));
+  const range = { inner, outer: Math.max(inner, Math.min(band.outer, args.maxOffset ?? Infinity)) };
   const offset = sign * (range.inner + seededRandom(seed + 1) * (range.outer - range.inner));
   const relief = getTerrainReliefForProgress(args.terrain ?? buildTerrainProfile(enrichment?.elevations), t);
   const baseRot = Math.atan2(sample.tangent[0], sample.tangent[2]);
@@ -482,7 +502,7 @@ export const placeAtProgress = (args: {
       sample.position[2] + (perpZ / perpLen) * offset,
     ],
     rotationY: CATEGORY_FACE[cat] ? baseRot + faceWater + (seededRandom(seed + 2) - 0.5) * 0.4 : seededRandom(seed + 2) * Math.PI * 2,
-    scale: ASSET_SCALE * (0.8 + seededRandom(seed + 3) * 0.5),
+    scale: ASSET_SCALE * (cat === 'trees' ? bankTreeScale(seededRandom(seed + 3)) : 0.8 + seededRandom(seed + 3) * 0.5),
     progress: t,
     footing: footingOf(cat),
     category: cat,
