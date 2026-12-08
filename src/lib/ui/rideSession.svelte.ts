@@ -40,6 +40,7 @@ import {
   markSessionUploaded,
   loadSessions,
 } from '../adapters/localStorageWorkoutStore';
+import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
 import type { SessionState, RowerType } from './sessionStore.svelte';
 import type { GhostChoice } from './ghostChoice';
@@ -568,6 +569,36 @@ export class RideSessionStore {
     }
 
     if (!completed) return;
+
+    // #1086 — fire-and-forget session-level telemetry; no-op when opted out
+    // or when no API base URL is configured (guests and signed-in alike).
+    try {
+      const deviceKind: DeviceKind = wasDemo
+        ? 'demo'
+        : completed.rowerType === 'ftms'
+          ? 'ftms-ble'
+          : completed.rowerType === 'pm5'
+            ? 'pm5-ble'
+            : 'unknown';
+      const startedAt = completed.startTime.getTime();
+      const endedAt = completed.endTime ? completed.endTime.getTime() : this.#deps.now();
+      shipGameSession({
+        id: completed.id,
+        startedAt,
+        endedAt,
+        elapsedMs: Math.max(0, endedAt - startedAt),
+        routeId: completed.routeId,
+        routeName: completed.routeName,
+        selectedDurationS: completed.duration > 0 ? Math.round(completed.duration) : null,
+        playerCount: 1,
+        deviceKind,
+        deviceLabel: null,
+        tier: null,
+        outcome: 'completed',
+      });
+    } catch (err) {
+      console.warn('[RideSession] game-telemetry ship failed:', err);
+    }
 
     if (completed.isGuest) {
       this.guestCompletedSession = completed;

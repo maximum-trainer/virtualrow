@@ -1,0 +1,112 @@
+/**
+ * #1086 — session-level game telemetry. One best-effort beacon per rowing
+ * session, posted on session end. Fire-and-forget: a failure never bubbles
+ * into UI.
+ *
+ * The opaque `anonUserId` is a per-browser uuid in `localStorage`; it has no
+ * link to the signed-in athlete's intervals.icu id. The client never sends
+ * its IP; the Worker never stores one.
+ */
+
+import { readApiBaseUrl } from './apiBaseUrl';
+import { DEPLOY_ENV, type DeployEnv } from '../deployEnv';
+import {
+  gameTelemetryPreferenceStore,
+  type GameTelemetryPreferenceStore,
+} from './gameSessionTelemetryPreferenceStore';
+
+export type DeviceKind = 'pm5-ble' | 'pm5-usb' | 'ftms-ble' | 'keyboard' | 'demo' | 'unknown';
+export type Tier = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
+export type Outcome = 'completed' | 'abandoned' | 'disconnected';
+
+export const ANON_USER_ID_KEY = 'virtualrow:anonUserId';
+
+export interface GameSessionTelemetryInput {
+  id: string;
+  startedAt: number;
+  endedAt: number;
+  elapsedMs: number;
+  routeId: string | null;
+  routeName: string | null;
+  selectedDurationS: number | null;
+  playerCount: number;
+  deviceKind: DeviceKind;
+  deviceLabel: string | null;
+  tier: Tier | null;
+  outcome: Outcome;
+}
+
+export interface GameSessionTelemetryPayload extends GameSessionTelemetryInput {
+  schemaVersion: 1;
+  deployEnv: DeployEnv;
+  anonUserId: string | null;
+}
+
+function readAnonUserId(): string | null {
+  try {
+    const existing = localStorage.getItem(ANON_USER_ID_KEY);
+    if (existing && existing.length > 0) return existing;
+    const uuid = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `anon-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(ANON_USER_ID_KEY, uuid);
+    return uuid;
+  } catch {
+    return null;
+  }
+}
+
+export function buildGameSessionPayload(input: GameSessionTelemetryInput): GameSessionTelemetryPayload {
+  return {
+    schemaVersion: 1,
+    ...input,
+    deployEnv: DEPLOY_ENV,
+    anonUserId: readAnonUserId(),
+  };
+}
+
+export interface ShipDeps {
+  prefs?: GameTelemetryPreferenceStore;
+  apiBaseUrl?: string | null;
+  // These three are only split out for tests; prod wiring comes from `globalThis`.
+  sendBeacon?: (url: string, body: string) => boolean;
+  fetchImpl?: typeof fetch;
+}
+
+/**
+ * Best-effort send. Returns `true` when a beacon or fetch was attempted.
+ * Opt-out and a missing API base URL return `false` silently.
+ */
+export function shipGameSession(input: GameSessionTelemetryInput, deps: ShipDeps = {}): boolean {
+  const prefs = deps.prefs ?? gameTelemetryPreferenceStore;
+  if (!prefs.isEnabled()) return false;
+
+  const apiBaseUrl = deps.apiBaseUrl ?? readApiBaseUrl();
+  if (!apiBaseUrl) return false;
+
+  const payload = buildGameSessionPayload(input);
+  const url = `${apiBaseUrl.replace(/\/$/, '')}/api/telemetry/session`;
+  const body = JSON.stringify(payload);
+
+  const sendBeacon = deps.sendBeacon ?? (typeof navigator !== 'undefined' && 'sendBeacon' in navigator
+    ? (u: string, b: string) => navigator.sendBeacon(u, new Blob([b], { type: 'application/json' }))
+    : null);
+  if (sendBeacon) {
+    try {
+      if (sendBeacon(url, body)) return true;
+    } catch {
+      // fall through to fetch
+    }
+  }
+
+  const fetchImpl = deps.fetchImpl ?? (typeof fetch !== 'undefined' ? fetch : null);
+  if (!fetchImpl) return false;
+  // keepalive lets the request survive page-unload when sendBeacon didn't exist.
+  fetchImpl(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: true,
+  }).catch(() => {
+    /* fire-and-forget */
+  });
+  return true;
+}
