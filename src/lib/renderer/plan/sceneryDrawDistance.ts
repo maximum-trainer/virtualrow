@@ -12,6 +12,7 @@
 
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
 import { silhouetteRowOf } from '../../scenery/distantSilhouettes';
+import { WOODLAND_BLOCK_IDS } from '../../scenery/woodlandBlockPlan';
 
 /** Draw distance of small ground detail, metres. */
 export const DETAIL_DRAW_METRES = 250;
@@ -25,12 +26,18 @@ export const DETAIL_MAX_RADIUS_METRES = 2.5;
  * dissolved into the sky (`GROUND_HAZE_END_M` is 1700 m).
  */
 export const BACKDROP_DRAW_METRES = 1200;
+/**
+ * A woodland block is a whole stand of trees: drawn to where the ground
+ * haze ends (1700 m), as its far form past the LOD1 distance.
+ */
+export const WOODLAND_BLOCK_DRAW_METRES = 1700;
 
 /** Metres from the camera beyond which `id` is not drawn; 0 draws it at any distance. */
 export const sceneryDrawDistanceFor = (id: string): number => {
   // #725 FR9 — a distant silhouette is drawn wherever the camera can see.
   if (silhouetteRowOf(id)) return 0;
   if (BACKDROP_STRIP_IDS.has(id)) return BACKDROP_DRAW_METRES;
+  if (WOODLAND_BLOCK_IDS.has(id)) return WOODLAND_BLOCK_DRAW_METRES;
   const tier = id[0];
   if (tier !== 'e' && tier !== 'f') return 0;
   // Scrub is understory, not a tree: low and dense, so it counts as detail.
@@ -60,7 +67,7 @@ export const TREE_SHADOW_METRES = 90;
 export const sceneryShadowDistanceFor = (id: string): number => {
   const draw = sceneryDrawDistanceFor(id);
   if (draw === DETAIL_DRAW_METRES) return DETAIL_SHADOW_METRES;
-  if (draw === TREE_DRAW_METRES) return TREE_SHADOW_METRES;
+  if (draw === TREE_DRAW_METRES || draw === WOODLAND_BLOCK_DRAW_METRES) return TREE_SHADOW_METRES;
   // Slender course furniture (buoys, flagpoles, posts) is drawn at any
   // distance, but its shadow is a line a few pixels long past 40 m, and
   // every cascade redraws it (#725 FR7).

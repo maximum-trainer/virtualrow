@@ -23,7 +23,7 @@
  */
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, weld, simplify, quantize, meshopt } from '@gltf-transform/functions';
+import { dedup, prune, weld, join, simplify, quantize, meshopt } from '@gltf-transform/functions';
 import { getBounds } from '@gltf-transform/core';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import fs from 'node:fs';
@@ -79,6 +79,16 @@ const trianglesIn = (document) =>
       return total + Math.floor(count / 3);
     }, 0);
 
+/**
+ * The most triangles one HQ scenery model may ship. CAD tessellation at the
+ * HQ tolerance turns a model made of many small curved parts (a treeline
+ * strip, a shingle scatter, a boat rack) into several hundred thousand
+ * triangles, and a handful of those inside 40 m is a whole frame budget.
+ * Above the ceiling the HQ rung is decimated down to it; the authored
+ * detail parts are faceted prisms and survive. Boats are exempt.
+ */
+const HQ_TRIANGLE_CEILING = 32_000;
+
 const isCompressed = (document) =>
   document
     .getRoot()
@@ -110,29 +120,55 @@ async function main() {
     const bytesBefore = fs.statSync(file).size;
     const document = await io.read(file);
 
-    if (isCompressed(document) && !force) {
+    const previous = report.models[id];
+    const isHq = file.toLowerCase().endsWith('.lod0_hq.glb');
+    const capped = isHq && !file.includes(path.join('assets', 'boat'));
+    // Never below the LOD0 it replaces: the HQ rung must be the richer one.
+    const lod0File = file.replace(/.lod0_hq.glb$/i, '.glb');
+    const ceiling =
+      capped && fs.existsSync(lod0File)
+        ? Math.max(HQ_TRIANGLE_CEILING, Math.ceil(trianglesIn(await io.read(lod0File)) * 1.1))
+        : HQ_TRIANGLE_CEILING;
+    // The simplifier stops near its target, not on it, and on some models
+    // well short of it, so a file it has already been over is left alone.
+    const overCeiling = capped && !previous?.hqCapped && trianglesIn(document) > ceiling * 1.05;
+
+    if (isCompressed(document) && !force && !overCeiling) {
       before += bytesBefore;
       after += bytesBefore;
       skipped += 1;
       continue;
     }
 
+    // An HQ file brought back under the ceiling is already compressed, so
+    // what it was before compression is in the report, not in the file.
+    const recompress = isCompressed(document) && previous;
     const original = {
-      bytes: bytesBefore,
-      triangles: trianglesIn(document),
-      bounds: boxOf(document),
+      bytes: recompress ? previous.bytesBefore : bytesBefore,
+      triangles: recompress ? previous.trianglesBefore : trianglesIn(document),
+      bounds: recompress ? previous.bounds : boxOf(document),
     };
 
     // #973 FR1 — the HQ near-rung is authored for silhouette detail, so the
     // meshopt simplify pass is skipped on `.lod0_hq.glb`; it still earns the
     // dedup + prune + weld + quantize + meshopt savings, just not the 40%
     // triangle decimation the LOD0 budget relies on.
-    const isHq = file.toLowerCase().endsWith('.lod0_hq.glb');
+    let hqCapped = previous?.hqCapped === true;
 
     // Simplify first, then measure: a model that cannot take it is rebuilt
     // from the file rather than from a document already decimated in place.
     if (isHq) {
-      await document.transform(dedup(), prune(), weld());
+      // CadQuery writes one primitive per face. A detailed HQ model has a
+      // few thousand, and their accessors outweigh the geometry, so faces
+      // that share a material are joined into one primitive first.
+      await document.transform(dedup(), prune(), join(), weld());
+      const triangles = trianglesIn(document);
+      if (capped && triangles > ceiling) {
+        await document.transform(
+          simplify({ simplifier: MeshoptSimplifier, ratio: ceiling / triangles, error: 0.004 }),
+        );
+        hqCapped = true;
+      }
     } else {
       await document.transform(
         dedup(),
@@ -168,6 +204,7 @@ async function main() {
       // `glbBounds.test.ts` holds the shipped file to.
       bounds: original.bounds,
       simplified,
+      ...(hqCapped ? { hqCapped: true } : {}),
       boundsDrift: Number(drift.toFixed(5)),
     };
 

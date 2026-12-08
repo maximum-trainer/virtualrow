@@ -171,3 +171,48 @@ describe('scenery geometry the engine can draw (#449 FR5, AC9)', () => {
     expect(missing).toEqual([]);
   });
 });
+
+/**
+ * The HQ near-rung of the rowing furniture, boathouses and the two generic
+ * bridges carries authored detail (planks, balusters, glazing bars, braces)
+ * that LOD0 does not. A regenerate that drops `--lod hq`, or loses the
+ * `_hq_*` detail in `build_scenery.py`, falls back to the LOD0 box at a finer
+ * tessellation, which these floors catch.
+ */
+const HQ_DETAIL_FLOORS: Record<string, number> = {
+  'a03-pontoon-floating-dock': 4000,
+  'a04-launch-dock-fixed': 3000,
+  'a05-stakeboat-platform': 1700,
+  'a06-finish-tower': 1400,
+  'a07-distance-marker-post': 450,
+  'a09-gazebo-hexagonal': 7500,
+  'a11-bank-railing': 4500,
+  'b01-boathouse-new-england': 4200,
+  'b02-boathouse-uk-victorian': 5000,
+  'b03-clubhouse-modern': 1100,
+  'c01-bridge-arch-masonry': 5000,
+  'c02-bridge-road-concrete': 3100,
+};
+
+describe('HQ near-rung detail', () => {
+  it('keeps the authored detail on the models a rower passes closest', () => {
+    const thin = Object.entries(HQ_DETAIL_FLOORS)
+      .map(([id, floor]) => ({ id, floor, triangles: manifest.models[id]?.lod0_hq?.triangles ?? 0 }))
+      .filter(({ floor, triangles }) => triangles < floor);
+    expect(thin).toEqual([]);
+  });
+
+  it('joins the faces of a detailed HQ model into one primitive per material', () => {
+    // CadQuery writes a primitive per face; unjoined, a detailed model spends
+    // more bytes on accessors than on geometry.
+    const fragmented = Object.keys(HQ_DETAIL_FLOORS)
+      .map((id) => manifest.models[id]?.lod0_hq?.path)
+      .filter((file): file is string => !!file)
+      .map((file) => ({
+        file,
+        primitives: (glbJson(file).meshes ?? []).reduce((sum, mesh) => sum + mesh.primitives.length, 0),
+      }))
+      .filter(({ primitives }) => primitives > 16);
+    expect(fragmented).toEqual([]);
+  });
+});

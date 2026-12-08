@@ -1316,6 +1316,7 @@ export const createRideScene = async (
       // #973 FR5 — drawn for the cells inside 40 m on high / extra-high.
       ...(decoded.lod0_hq
         ? {
+            hqCastsShadow: tierCaps.shadowSceneryHq,
             lod0_hq: {
               positions: decoded.lod0_hq.positions,
               normals: decoded.lod0_hq.normals,

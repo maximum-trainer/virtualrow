@@ -96,6 +96,28 @@ export const floorHash = (key: string): number => {
   return (h >>> 0) / 4294967296;
 };
 
+/** Metres of bank that share one answer on whether the fill comes forward. */
+export const FILL_GROVE_CELL_M = 60;
+/** Share of a bank where the fill trees come forward as a grove. */
+export const FILL_GROVE_SHARE = 0.45;
+
+/**
+ * Where across the tree band the fill trees of one stretch of bank stand.
+ *
+ * Kept wholly in the back of the band, the fill reads from the water as one
+ * row of trees at one distance. So some stretches bring theirs forward as a
+ * grove, a clump some 38 m deep whose middle is anywhere from near the bank
+ * to the front of the back belt, and the stretches between stay back. The
+ * answer comes from a hash of the route, the side and the stretch, so a bank
+ * looks the same on every ride.
+ */
+export const fillTreeBand = (routeId: string, side: string, alongM: number): { minOffset: number; maxOffset?: number } => {
+  const cell = Math.floor(Math.max(0, alongM) / FILL_GROVE_CELL_M);
+  if (floorHash(`${routeId}|${side}|grove|${cell}`) >= FILL_GROVE_SHARE) return { minOffset: FILL_TREE_MIN_OFFSET_M };
+  const centre = 24 + floorHash(`${routeId}|${side}|grove-centre|${cell}`) * 50;
+  return { minOffset: Math.max(0, centre - 16), maxOffset: centre + 22 };
+};
+
 /** Progress (0..1) of fill item `k` in window `w`: spread through the window by the hash. */
 export const fillProgress = (routeId: string, side: string, kind: string, w: number, k: number, lengthM: number): number => {
   const span = Math.min(FLOOR_WINDOW_M, lengthM - w * FLOOR_WINDOW_M);

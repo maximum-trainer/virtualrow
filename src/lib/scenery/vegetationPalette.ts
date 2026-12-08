@@ -32,6 +32,7 @@ export const EVERGREEN_KIT_IDS: readonly string[] = [
   'e10-italian-cypress',
   'e11-reed-bed-clump',
   'e15-palm',
+  'e31-woodland-block-coniferous',
 ];
 
 /** Per-vertex material code in the third UV lane (`sceneryMesh`): 2 a deciduous leaf, 3 an evergreen one. */
