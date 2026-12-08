@@ -107,3 +107,32 @@ describe('the shipped route models', () => {
     }
   });
 });
+
+describe('the shipped mountain kit', () => {
+  const TIER_M = path.join(ROOT, 'public/assets/scenery/tier-m');
+  const files = fs
+    .readdirSync(TIER_M, { encoding: 'utf8' })
+    .filter((name) => name.endsWith('.glb'))
+    .map((name) => path.join(TIER_M, name));
+
+  it('is stood up, like the route models the same generator writes', () => {
+    expect(files.length).toBeGreaterThanOrEqual(18);
+    const lying = files.filter((file) => standGlb(fs.readFileSync(file)) !== null);
+    expect(lying.map((file) => path.basename(file))).toEqual([]);
+  });
+
+  it('rises from the ground: every mountain is higher than it is deep, with its foot at zero', async () => {
+    await MeshoptDecoder.ready;
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+    for (const file of files) {
+      const document = await io.read(file);
+      const { min, max } = getBounds(document.getRoot().listScenes()[0]!);
+      const name = path.basename(file);
+      // Millimetres: the kit runs from a 147 m ridge to a 720 m peak.
+      expect(max[1] - min[1], `${name} height (mm)`).toBeGreaterThan(140_000);
+      expect(max[1] - min[1], `${name} height (mm)`).toBeLessThan(760_000);
+      expect(Math.abs(min[1]), `${name} foot (mm)`).toBeLessThan(5000);
+      expect(max[0] - min[0], `${name} is a ridge, wider than tall`).toBeGreaterThan(max[1] - min[1]);
+    }
+  });
+});

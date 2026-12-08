@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Stand the generated route models upright (tier-r, #449).
+ * Stand the generated models upright: the route models (tier-r, #449) and
+ * the mountain kit (tier-m, #972), which the same generator writes.
  *
  * The llm-cad run writes its models the way CAD draws them, +Z up, and glTF
  * and the engine are +Y up. The hand-built kit carries the quarter turn that
@@ -8,7 +9,7 @@
  * on the built parts); the generated models never got one, so the engine
  * drew every one lying on its back, its height along the ground.
  *
- * This gives each scene root of a tier-r GLB that same turn, (x, y, z) to
+ * This gives each scene root of a generated GLB that same turn, (x, y, z) to
  * (x, z, -y). It edits the GLB's JSON only: no vertex is read, moved or
  * re-encoded, so a compressed file stays byte for byte what it was beyond
  * its node table. A file already stood up is marked in its scene's extras
@@ -25,7 +26,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TIER_R = path.join(ROOT, 'public', 'assets', 'scenery', 'tier-r');
+/** The tiers the llm-cad run writes, +Z up. */
+const GENERATED_TIERS = ['tier-r', 'tier-m'].map((tier) => path.join(ROOT, 'public', 'assets', 'scenery', tier));
 const REPORT = path.join(ROOT, 'assets-src', 'scenery', 'compression-report.json');
 
 const HALF = Math.SQRT1_2;
@@ -123,7 +125,7 @@ const main = () => {
   const report = fs.existsSync(REPORT) ? JSON.parse(fs.readFileSync(REPORT, 'utf8')) : { models: {} };
   const byPath = new Map(Object.values(report.models).map((entry) => [entry.path, entry]));
   let stood = 0;
-  const files = glbsUnder(TIER_R);
+  const files = GENERATED_TIERS.flatMap(glbsUnder);
   for (const file of files) {
     const out = standUpGlb(fs.readFileSync(file));
     if (!out) continue;
@@ -133,7 +135,7 @@ const main = () => {
     if (!dryRun) fs.writeFileSync(file, out);
   }
   if (stood > 0 && !dryRun) fs.writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);
-  console.log(`${files.length} route models, ${stood} stood up${dryRun ? ' (dry run)' : ''}.`);
+  console.log(`${files.length} generated models, ${stood} stood up${dryRun ? ' (dry run)' : ''}.`);
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
