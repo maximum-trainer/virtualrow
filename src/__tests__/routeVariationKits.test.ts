@@ -114,8 +114,9 @@ describe('tier-r kits per route variation (real courses)', () => {
             expect(Math.hypot(at.x - m.x, at.z + m.y), p.modelId).toBeLessThan(80);
           } else {
             // Exact on a straight stretch; a kit in the outer wedge of a bend
-            // projects onto the vertex, which moves it by a metre or two.
-            expect(Math.hypot(at.x - m.x, at.z + m.y), p.modelId).toBeLessThan(5);
+            // projects onto the vertex, which moves it by a share of its
+            // distance from the line (8 m for Donahue, 83 m out, on course 99).
+            expect(Math.hypot(at.x - m.x, at.z + m.y), p.modelId).toBeLessThan(Math.max(5, 0.15 * anchor!.authoredLateralMeters));
           }
         }
       });
@@ -196,7 +197,9 @@ describe('venue registry against the rownative index', () => {
               return Math.hypot(m.x, m.y) - c.distanceMeters / 2;
             }),
         );
-        expect(nearest, `${vid}: ${a.modelId}`).toBeLessThan(1000);
+        // A kit snapped to its OpenStreetMap feature stands where the landmark
+        // really is, which can be further back from the water (Thermia Palace).
+        expect(nearest, `${vid}: ${a.modelId}`).toBeLessThan(a.osm ? 2000 : 1000);
       }
     }
   });

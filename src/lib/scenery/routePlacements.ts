@@ -168,6 +168,11 @@ const validateAnchor = (venueId: string, index: number, raw: unknown): VenueAnch
   }
   const sourceGates = a['sourceGates'];
   const sourceRun = a['sourceRun'];
+  const osm = a['osm'];
+  const osmRef =
+    osm && typeof osm === 'object'
+      ? (osm as Record<string, unknown>)
+      : undefined;
   return {
     modelId,
     assetPath,
@@ -181,6 +186,9 @@ const validateAnchor = (venueId: string, index: number, raw: unknown): VenueAnch
     ...(typeof sourceGates === 'number' && Number.isFinite(sourceGates) ? { sourceGates } : {}),
     ...(typeof castsShadow === 'boolean' ? { castsShadow } : {}),
     ...(typeof sourceRun === 'string' && sourceRun ? { sourceRun } : {}),
+    ...(osmRef && typeof osmRef['type'] === 'string' && typeof osmRef['id'] === 'number' && typeof osmRef['name'] === 'string'
+      ? { osm: { type: osmRef['type'], id: osmRef['id'], name: osmRef['name'] } }
+      : {}),
   };
 };
 

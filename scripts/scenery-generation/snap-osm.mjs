@@ -145,6 +145,10 @@ const kindFits = (kind, tags) =>
 const corroborated = (terms, feature, kind) => {
   if (kind === 'span') return spanAgrees(terms.tokens, feature.tags);
   const squashed = normaliseName(feature.name).replace(/ /g, '');
+  // "Harvard house" and "Dunster House" are names, not descriptions: the
+  // feature must carry the pair, so "Harvard Towers" is not a Harvard house.
+  const named = terms.tokens.every((t, i) => terms.tokens[i + 1] !== 'house' || !terms.distinctive.includes(t) || squashed.includes(`${t}house`));
+  if (!named) return false;
   // Short words ("on", "the") would match inside any name.
   return terms.tokens.some(
     (t) => !terms.distinctive.includes(t) && ((t.length >= 4 && squashed.includes(t)) || STRUCTURE_TAGS[t]?.(feature.tags)),

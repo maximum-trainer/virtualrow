@@ -132,6 +132,11 @@ describe('matchAnchor rules', () => {
     expect(matchAnchor(anchor('r-142-dunster-house-tower', 'bank', 42.369, -71.117), features).feature.id).toBe(12);
   });
 
+  it('does not take "Harvard Towers" for a Harvard house tower', () => {
+    const features = [node(13, 'Harvard Towers', 42.36, -71.10, { building: 'apartments' })].map(featureOf);
+    expect(matchAnchor(anchor('r-153-harvard-house-tower', 'bank', 42.365, -71.11), features).feature).toBeUndefined();
+  });
+
   it('does not reach past the snap radius', () => {
     const far = node(6, 'Newell Boat House', 42.37 + (MAX_SNAP_M + 500) / 111_320, -71.12, { building: 'boathouse' });
     expect(matchAnchor(anchor('r-153-newell-boathouse', 'bank', 42.37, -71.12), [featureOf(far)]).skip).toBe('no OSM match');
