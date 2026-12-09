@@ -7,6 +7,7 @@ import type {
   WorkoutSession,
 } from '../types/index';
 import { ActivitySampler } from './activitySampler';
+import { ReadingNormaliser, type RowReading } from '../domain/rowReading';
 import { testSeamsEnabled } from '../deployEnv';
 
 /** Minimum distance delta in meters between recorded splits. */
@@ -15,9 +16,17 @@ export const SPLIT_DISTANCE_METERS = 500;
 export class WorkoutService {
   private sessions: WorkoutSession[] = [];
   private currentSession: WorkoutSession | null = null;
-  private pm5DistanceOffsetMeters: number | null = null;
   private isPaused = false;
   private sampler = new ActivitySampler();
+  /**
+   * #1121 — one normaliser per session, so a mid-piece PM5 connect does not
+   * launch the ghost 1250 m ahead, a mid-row reset never stalls `distance`,
+   * and FIT timestamps are session-relative. The old per-service
+   * `pm5DistanceOffsetMeters` only offset distance; the normaliser offsets
+   * time, calories and stroke count with it (FR3).
+   */
+  private normaliser = new ReadingNormaliser();
+  private latestReading: RowReading | null = null;
 
   /**
    * Tell the sampler whether the current row is intentionally looping (#647
@@ -72,7 +81,8 @@ export class WorkoutService {
     };
 
     this.currentSession = session;
-    this.pm5DistanceOffsetMeters = null;
+    this.normaliser.reset();
+    this.latestReading = null;
     this.isPaused = false;
     this.sampler.start(routeCoordinates);
     session.samples = this.sampler.getSamples();
@@ -130,7 +140,8 @@ export class WorkoutService {
 
     const completedSession = this.currentSession;
     this.currentSession = null;
-    this.pm5DistanceOffsetMeters = null;
+    this.normaliser.reset();
+    this.latestReading = null;
     this.isPaused = false;
     try {
       if (typeof window !== 'undefined') {
@@ -149,40 +160,40 @@ export class WorkoutService {
     this.isPaused = false;
   }
 
-  updateSessionWithPM5Data(data: PM5Data): void {
+  /**
+   * #1121 — the primary intake. `reading` is already session-relative: `t`,
+   * `d`, `kcal` and `strokes` are zero on the session's first reading,
+   * monotonic across resets, and offset-free for the five consumers (FR5).
+   */
+  updateSessionWithReading(reading: RowReading): void {
     if (!this.currentSession) return;
 
-    if (data.heartRate) {
-      this.updateSessionHeartRate(data.heartRate);
+    if (reading.hr) {
+      this.updateSessionHeartRate(reading.hr);
     }
 
     // The PM5 end-of-workout summary arrives on characteristic 0x0039 after
     // the row finishes, carrying one dimensionless drag factor average. It
     // can land after the user hit stop and the session is paused, so capture
     // it here before the pause-guard returns (#999 FR3 follow-up).
-    if (data.dragFactor != null) {
-      this.currentSession.dragFactor = data.dragFactor;
+    if (reading.raw.dragFactor != null) {
+      this.currentSession.dragFactor = reading.raw.dragFactor;
     }
 
     if (this.isPaused) return;
 
-    if (this.pm5DistanceOffsetMeters === null) {
-      this.pm5DistanceOffsetMeters = data.distance;
-    }
+    const elapsedSeconds = Math.floor(reading.t as number);
+    const sessionDistance = reading.d as number;
 
-    // `PM5Data.elapsedTime` is seconds: pm5-base.js scales the 24-bit
-    // centisecond field by 0.01, and FTMS reports whole seconds. Dividing by
-    // 1000 here left `duration` and every `Split.time` at zero for any row
-    // shorter than ~17 minutes, and pinned the activity stream to t=0.
-    const elapsedSeconds = Math.floor(data.elapsedTime);
-    const adjustedDistance = Math.max(0, data.distance - this.pm5DistanceOffsetMeters);
-
-    // Ensure distance never regresses due to transient stale/zero/backwards packets.
-    this.currentSession.distance = Math.max(this.currentSession.distance, adjustedDistance);
+    // The normaliser already clamps; belt-and-braces so a direct
+    // `updateSessionWithReading` call with a hand-rolled reading still can
+    // never lose distance on a transient backwards packet.
+    this.currentSession.distance = Math.max(this.currentSession.distance, sessionDistance);
     this.currentSession.duration = elapsedSeconds;
-    this.currentSession.calories = data.calories || 0;
+    this.currentSession.calories = reading.kcal as number;
 
-    this.sampler.record(data, elapsedSeconds, this.currentSession.distance);
+    this.latestReading = reading;
+    this.sampler.record(reading);
 
     // Add splits at each 500 m boundary crossed (catch up if we jumped multiple
     // splits). Split pace is the split's own average — (split seconds ÷ split
@@ -207,12 +218,57 @@ export class WorkoutService {
         distance: nextSplitDistance,
         time: elapsedSeconds,
         pace: splitPace,
-        power: data.power,
-        heartRate: data.heartRate,
+        power: reading.power as number | undefined,
+        heartRate: reading.hr,
         timestamp: new Date(),
       };
       this.currentSession.splits.push(split);
     }
+  }
+
+  /**
+   * #1121 bridge — intake for callers that still hand us raw PM5 frames (the
+   * BLE and FTMS adapters, and pre-#1121 tests). Normalises once with the
+   * service's own normaliser and delegates to
+   * {@link updateSessionWithReading}. External callers that already own a
+   * normaliser should prefer `updateSessionWithReading`.
+   *
+   * Skips the normaliser while the row is paused so the pause does not drive
+   * the normaliser's carry forward — the ergometer may keep counting on its
+   * own, but that work is not the rower's (#221 AC1.2).
+   */
+  updateSessionWithPM5Data(data: PM5Data): void {
+    if (!this.currentSession) return;
+    if (this.isPaused) {
+      // Still capture heart rate and drag factor if they arrive here, which
+      // the full reading intake would do; the rest is dropped on the floor
+      // until resume.
+      if (data.heartRate) this.updateSessionHeartRate(data.heartRate);
+      if (data.dragFactor != null) this.currentSession.dragFactor = data.dragFactor;
+      return;
+    }
+    const reading = this.normaliser.next(data);
+    this.updateSessionWithReading(reading);
+  }
+
+  /**
+   * #1121 — the most recent normalised reading, so the ghost gap and HUD in
+   * `rideSession` can read session-relative distance/time without owning
+   * their own normaliser (and therefore cannot diverge). `null` before any
+   * reading in the current session.
+   */
+  getLatestReading(): RowReading | null {
+    return this.latestReading;
+  }
+
+  /**
+   * #1121 FR6 — the next reading's jump in elapsed time is a pause, not
+   * rowed time (BLE dropped and came back, finish countdown, …). Discount
+   * it in the normaliser so `session.duration` and `reading.t` do not
+   * include the gap.
+   */
+  resumeAfterGap(): void {
+    this.normaliser.resumeAfterGap();
   }
 
   // Update workout progress for structured workouts
