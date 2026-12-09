@@ -201,22 +201,24 @@ export class FTMSBluetoothService {
 
     if (hasInstPace) {
       if (offset + 2 > view.byteLength) return this.latestData;
-      // FTMS pace: uint16, unit = 1/100 second per 500 m (centiseconds).
-      //
-      // Normalised to seconds here, because that is what PM5Data.pace means
-      // (src/types/index.ts) and what the PM5 adapter already emits. This used
-      // to hand the raw centiseconds on, with a comment claiming they were the
-      // same as the PM5's - and App divided by 100 to suit, which made a real
-      // PM5 row a hundred times too fast (#282).
-      instantPace = view.getUint16(offset, true) / 100;
+      // Bluetooth SIG FTMS 1.0.1, §4.9.1.5 Instantaneous Pace:
+      //   Unit = org.bluetooth.unit.time.second, Resolution = 1.
+      // Raw uint16 is already seconds per 500 m, which is what PM5Data.pace
+      // means. An earlier `/ 100` here assumed centiseconds and made every
+      // compliant FTMS rower's live pace read 100× too fast (2:00 shown as
+      // 0:01) — #1123. The matching change at #282 was the opposite error:
+      // App was dividing a seconds value by 100 and the parser was moved to
+      // match App instead of the spec.
+      instantPace = view.getUint16(offset, true);
       offset += 2;
     }
 
     if (hasAvgPace) {
       if (offset + 2 > view.byteLength) return this.latestData;
+      // Bluetooth SIG FTMS 1.0.1, §4.9.1.6 Average Pace: same unit and
+      // resolution as Instantaneous Pace, so parsed the same way.
       avgPace = view.getUint16(offset, true);
       offset += 2;
-      void avgPace;
     }
 
     if (hasInstPower) {
@@ -268,13 +270,19 @@ export class FTMSBluetoothService {
 
     void strokeCount;
 
-    // Update accumulated state based on field-presence flags; explicit zeroes are preserved when a field is present
+    // Update accumulated state based on field-presence flags; explicit zeroes
+    // are preserved when a field is present. Stroke rate keeps its 0.5 spm
+    // resolution — the wire is uint8 at 0.5 spm (§4.9.1.1) and the earlier
+    // `Math.round` threw the half away; rounding, if any, is a display choice
+    // (#1123 FR4). Average pace (§4.9.1.6) is exposed here so callers can
+    // show the rower's own running average rather than only the live value.
     this.latestData = {
       pace: hasInstPace ? instantPace : this.latestData.pace,
+      averagePace: hasAvgPace ? avgPace : this.latestData.averagePace,
       distance: hasTotalDist ? totalDistance : this.latestData.distance,
       elapsedTime: hasElapsedTime ? elapsedTime : this.latestData.elapsedTime,
       power: hasInstPower ? instantPower : this.latestData.power,
-      cadence: !hasMoreData ? Math.round(strokeRate) : this.latestData.cadence,
+      cadence: !hasMoreData ? strokeRate : this.latestData.cadence,
       heartRate: hasHeartRate ? heartRate : this.latestData.heartRate,
       calories: hasEnergy ? calories : this.latestData.calories,
     };

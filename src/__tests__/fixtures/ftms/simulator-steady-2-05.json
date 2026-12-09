@@ -1,0 +1,487 @@
+{
+  "label": "simulator-steady-2-05",
+  "source": "simulator derived from laberning/openrowingmonitor and tecafrik-git/vahana-connect-ftms-simulator (FTMS 1.0.1 §4.9.1)",
+  "spec": "1.0.1",
+  "frames": [
+    {
+      "t": 0,
+      "hex": "2c0b3000000000007d00dc000000bd0003960000",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 1000,
+      "hex": "2c0b3000000400007d00dc000000bd0003960100",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 2000,
+      "hex": "2c0b3000000800007d00dc000000bd0003960200",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 3000,
+      "hex": "2c0b3001000c00007d00dc000000bd0003960300",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 4000,
+      "hex": "2c0b3001001000007d00dc000000bd0003960400",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 5000,
+      "hex": "2c0b3002001400007d00dc000000bd0003960500",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 6000,
+      "hex": "2c0b3002001800007d00dc000000bd0003960600",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 7000,
+      "hex": "2c0b3002001c00007d00dc000000bd0003960700",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 8000,
+      "hex": "2c0b3003002000007d00dc000000bd0003960800",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 9000,
+      "hex": "2c0b3003002400007d00dc000000bd0003960900",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 10000,
+      "hex": "2c0b3004002800007d00dc000100bd0003960a00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 11000,
+      "hex": "2c0b3004002c00007d00dc000100bd0003960b00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 12000,
+      "hex": "2c0b3004003000007d00dc000100bd0003960c00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 13000,
+      "hex": "2c0b3005003400007d00dc000100bd0003960d00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 14000,
+      "hex": "2c0b3005003800007d00dc000100bd0003960e00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 15000,
+      "hex": "2c0b3006003c00007d00dc000100bd0003960f00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 16000,
+      "hex": "2c0b3006004000007d00dc000100bd0003961000",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 17000,
+      "hex": "2c0b3006004400007d00dc000100bd0003961100",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 18000,
+      "hex": "2c0b3007004800007d00dc000100bd0003961200",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 19000,
+      "hex": "2c0b3007004c00007d00dc000100bd0003961300",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 20000,
+      "hex": "2c0b3008005000007d00dc000100bd0003961400",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 21000,
+      "hex": "2c0b3008005400007d00dc000100bd0003961500",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 22000,
+      "hex": "2c0b3008005800007d00dc000100bd0003961600",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 23000,
+      "hex": "2c0b3009005c00007d00dc000100bd0003961700",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 24000,
+      "hex": "2c0b3009006000007d00dc000100bd0003961800",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 25000,
+      "hex": "2c0b300a006400007d00dc000100bd0003961900",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 26000,
+      "hex": "2c0b300a006800007d00dc000100bd0003961a00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 27000,
+      "hex": "2c0b300a006c00007d00dc000100bd0003961b00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 28000,
+      "hex": "2c0b300b007000007d00dc000100bd0003961c00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 29000,
+      "hex": "2c0b300b007400007d00dc000200bd0003961d00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 30000,
+      "hex": "2c0b300c007800007d00dc000200bd0003961e00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 31000,
+      "hex": "2c0b300c007c00007d00dc000200bd0003961f00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 32000,
+      "hex": "2c0b300c008000007d00dc000200bd0003962000",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 33000,
+      "hex": "2c0b300d008400007d00dc000200bd0003962100",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 34000,
+      "hex": "2c0b300d008800007d00dc000200bd0003962200",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 35000,
+      "hex": "2c0b300e008c00007d00dc000200bd0003962300",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 36000,
+      "hex": "2c0b300e009000007d00dc000200bd0003962400",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 37000,
+      "hex": "2c0b300e009400007d00dc000200bd0003962500",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 38000,
+      "hex": "2c0b300f009800007d00dc000200bd0003962600",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 39000,
+      "hex": "2c0b300f009c00007d00dc000200bd0003962700",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 40000,
+      "hex": "2c0b301000a000007d00dc000200bd0003962800",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 41000,
+      "hex": "2c0b301000a400007d00dc000200bd0003962900",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 42000,
+      "hex": "2c0b301000a800007d00dc000200bd0003962a00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 43000,
+      "hex": "2c0b301100ac00007d00dc000200bd0003962b00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 44000,
+      "hex": "2c0b301100b000007d00dc000200bd0003962c00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 45000,
+      "hex": "2c0b301200b400007d00dc000200bd0003962d00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 46000,
+      "hex": "2c0b301200b800007d00dc000200bd0003962e00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 47000,
+      "hex": "2c0b301200bc00007d00dc000200bd0003962f00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 48000,
+      "hex": "2c0b301300c000007d00dc000300bd0003963000",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 49000,
+      "hex": "2c0b301300c400007d00dc000300bd0003963100",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 50000,
+      "hex": "2c0b301400c800007d00dc000300bd0003963200",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 51000,
+      "hex": "2c0b301400cc00007d00dc000300bd0003963300",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 52000,
+      "hex": "2c0b301400d000007d00dc000300bd0003963400",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 53000,
+      "hex": "2c0b301500d400007d00dc000300bd0003963500",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 54000,
+      "hex": "2c0b301500d800007d00dc000300bd0003963600",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 55000,
+      "hex": "2c0b301600dc00007d00dc000300bd0003963700",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 56000,
+      "hex": "2c0b301600e000007d00dc000300bd0003963800",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 57000,
+      "hex": "2c0b301600e400007d00dc000300bd0003963900",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 58000,
+      "hex": "2c0b301700e800007d00dc000300bd0003963a00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    },
+    {
+      "t": 59000,
+      "hex": "2c0b301700ec00007d00dc000300bd0003963b00",
+      "display": {
+        "pace": 125,
+        "strokeRate": 24
+      }
+    }
+  ]
+}
