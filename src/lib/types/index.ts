@@ -222,6 +222,60 @@ export interface WorkoutSession {
   dragFactor?: number;
 }
 
+/**
+ * Lean per-row summary persisted to `localStorage` (#1131 FR1).
+ *
+ * Every field but the stream counts and `samples`/`heartRateSamples`/`splits`
+ * is a `WorkoutSession` field verbatim: the row's identity, where it ran and
+ * how it came out. The three *Count fields let callers tell which row has
+ * stream records in IndexedDB without opening a cursor — `bestRowOnRoute`
+ * uses `sampleCount` to skip rows written before the 1 Hz sample stream
+ * existed, for example.
+ *
+ * Under 1 kB per row, so 30 one-hour rows fit well under the ~5 MB origin
+ * quota (AC1).
+ */
+export interface WorkoutSummary {
+  id: string;
+  routeId: string;
+  routeName: string;
+  startTime: Date;
+  endTime?: Date;
+  duration: number;
+  distance: number;
+  averagePace: number;
+  calories: number;
+  heartRateAvg?: number;
+  heartRateMax?: number;
+  isActive: boolean;
+  isGuest?: boolean;
+  structuredWorkoutId?: string;
+  rowerType?: 'pm5' | 'ftms';
+  hrConnectedAtStart?: boolean;
+  uploadedActivityId?: string;
+  dragFactor?: number;
+  /** Number of 1 Hz activity samples kept in the stream record. */
+  sampleCount: number;
+  /** Number of HR beats kept in the stream record. */
+  heartRateSampleCount: number;
+  /** Number of split records. */
+  splitCount: number;
+}
+
+/**
+ * The streams half of a stored row (#1131 FR2). Lives in IndexedDB, keyed by
+ * session id. Loaded on demand when a caller needs ghost replay or the
+ * session summary chart.
+ */
+export interface WorkoutStreams {
+  id: string;
+  samples: ActivitySample[];
+  heartRateSamples?: HeartRateSample[];
+  splits: Split[];
+  intervalBoundaries?: IntervalBoundary[];
+  workoutProgress?: WorkoutProgress;
+}
+
 // Individual split data (500m segments typical for rowing)
 export interface Split {
   distance: number; // in meters

@@ -32,7 +32,6 @@ import {
   ghostFinishSeconds,
   gapMeters,
   recordedGhost,
-  bestRowOnRoute,
   type GhostSource,
 } from '../../components/rower3d/ghost';
 import { bestPaceOnRoute } from '../utils/sessionSummary';
@@ -40,6 +39,7 @@ import {
   saveCompletedSession,
   markSessionUploaded,
   loadSessions,
+  loadBestSessionOnRoute,
 } from '../adapters/localStorageWorkoutStore';
 import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
@@ -331,13 +331,50 @@ export class RideSessionStore {
    * selected route (null when there is no best row to copy, or the user is
    * not signed in).
    */
+  /**
+   * #1131 — the hydrated best row for the current route, loaded from
+   * localStorage (summary) + IndexedDB (streams). Null until the async
+   * hydration arrives, so `extraGhostSources` falls back to empty rather
+   * than putting a stationary scull on the water.
+   */
+  #bestRowHydrated = $state<WorkoutSession | null>(null);
+  /** The user+route the hydrated row belongs to, as `${userId}:${routeId}`. */
+  #bestRowHydratedKey = $state<string | null>(null);
+  /** Inflight hydration so repeated derived reads coalesce to one IDB round-trip. */
+  #bestRowHydrationKey: string | null = null;
+
+  /** Kick off a hydration pass if the user/route has changed since the last one. */
+  #hydrateBestRowIfNeeded(userId: string, routeId: string): void {
+    const key = `${userId}:${routeId}`;
+    if (this.#bestRowHydratedKey === key || this.#bestRowHydrationKey === key) return;
+    this.#bestRowHydrationKey = key;
+    void loadBestSessionOnRoute(userId, routeId).then((best) => {
+      // Guard against a race: a later route change wins.
+      if (this.#bestRowHydrationKey !== key) return;
+      this.#bestRowHydratedKey = key;
+      this.#bestRowHydrated = best;
+    });
+  }
+
+  /**
+   * #970 — ghost rowers from slots 1..N resolved to `GhostSource`s, in order.
+   * Slot 0 feeds `ghostSource` and the HUD; these only reach the engine as
+   * extra sculls. `kind: 'none'` drops out; `kind: 'pace'` maps to a pace
+   * ghost; `kind: 'best'` reads the signed-in athlete's best row on the
+   * selected route (null when there is no best row to copy, or the user is
+   * not signed in).
+   */
   readonly extraGhostSources = $derived.by<readonly GhostSource[]>(() => {
     const slots = this.ghostSlots;
     if (slots.length <= 1) return [];
     const route = this.#routes.selectedRoute;
     const user = this.#auth.user;
-    const history = user && route ? loadSessions(user.id) : null;
-    const best = history && route ? bestRowOnRoute(history, route.id) : null;
+    const needsBest = slots.slice(1).some((slot) => slot.kind === 'best');
+    if (needsBest && user && route) {
+      this.#hydrateBestRowIfNeeded(user.id, route.id);
+    }
+    const expectedKey = user && route ? `${user.id}:${route.id}` : null;
+    const best = this.#bestRowHydratedKey === expectedKey ? this.#bestRowHydrated : null;
     const out: GhostSource[] = [];
     for (let i = 1; i < slots.length; i += 1) {
       const slot = slots[i];

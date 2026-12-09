@@ -1,4 +1,4 @@
-import type { ActivitySample, WorkoutSession } from '../../lib/types/index';
+import type { ActivitySample } from '../../lib/types/index';
 
 /**
  * The boat you are chasing (#338).
@@ -221,6 +221,24 @@ export const formatGap = (meters: number | null): string => {
 };
 
 /**
+ * A row's identity and headline numbers, enough to pick the best on a route.
+ *
+ * Works on both the legacy whole-session shape (which may carry samples) and
+ * the #1131 summary shape (which carries a `sampleCount` instead). A sample
+ * count of two is the cheapest proof a 1 Hz stream was written at all.
+ */
+export interface GhostCandidate {
+  readonly id: string;
+  readonly routeId: string;
+  readonly averagePace: number;
+  readonly isActive: boolean;
+  readonly isGuest?: boolean;
+  /** #1131: present on summaries. Falls back to `samples.length` for legacy records. */
+  readonly sampleCount?: number;
+  readonly samples?: { readonly length: number };
+}
+
+/**
  * The row to race on this route: the quickest one this browser kept.
  *
  * A ghost needs a route rowed, not just a time. Sessions have been stored
@@ -228,11 +246,11 @@ export const formatGap = (meters: number | null): string => {
  * pace and no samples would put a boat on the start line and leave it there;
  * those are passed over for the quickest row that can actually be rowed again.
  */
-export const bestRowOnRoute = (
-  history: WorkoutSession[],
+export function bestRowOnRoute<T extends GhostCandidate>(
+  history: readonly T[],
   routeId: string,
   excludeId?: string,
-): WorkoutSession | null => {
+): T | null {
   const candidates = history.filter(
     (session) =>
       session.routeId === routeId &&
@@ -241,14 +259,14 @@ export const bestRowOnRoute = (
       !session.isGuest &&
       Number.isFinite(session.averagePace) &&
       session.averagePace > 0 &&
-      (session.samples?.length ?? 0) > 1,
+      (session.sampleCount ?? session.samples?.length ?? 0) > 1,
   );
 
-  return candidates.reduce<WorkoutSession | null>(
+  return candidates.reduce<T | null>(
     (best, session) => (best === null || session.averagePace < best.averagePace ? session : best),
     null,
   );
-};
+}
 
 /** A disagreement bigger than this is a pause or a reset, not a missing packet. */
 const CLOCK_SNAP_SECONDS = 1;
