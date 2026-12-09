@@ -36,6 +36,27 @@ import { expandRepeats } from './workoutPlan';
 const PACE_TARGET_TOLERANCE_PERCENT = 0;
 const POWER_TARGET_TOLERANCE_PERCENT = 10;
 
+/**
+ * #1127 FR4 — compliance is judged on a rolling mean of the last 4 strokes
+ * (pace, power) or the last 5 s (HR), not on the instantaneous reading. A
+ * pace sample swings 3–5 s within a single stroke (the drive is fast, the
+ * recovery is slow) so the panel flashed "Ease off" on every drive and
+ * "Push harder" on every recovery of a perfectly-on-target row.
+ */
+const COMPLIANCE_STROKE_WINDOW = 4;
+const COMPLIANCE_HR_WINDOW_SECONDS = 5;
+
+interface StrokeSample {
+  strokeCount: number;
+  pace?: number;
+  power?: number;
+}
+
+interface HrSample {
+  t: number;
+  hr: number;
+}
+
 export class WorkoutProgressController {
   private readonly workout: StructuredWorkout;
   private readonly segments: WorkoutSegment[];
@@ -43,6 +64,16 @@ export class WorkoutProgressController {
 
   private segmentStartElapsedSec = 0;
   private segmentStartDistanceM = 0;
+
+  /**
+   * #1127 FR4 — one entry per PM5 stroke seen in the current segment, in
+   * stroke order. Reset on segment boundaries so a steady-state row's
+   * window never mixes two different target bands.
+   */
+  private strokeSamples: StrokeSample[] = [];
+  private lastStrokeCount = -1;
+  /** #1127 FR4 — last 5 s of HR samples, same reset rules as strokes. */
+  private hrSamples: HrSample[] = [];
 
   constructor(workout: StructuredWorkout) {
     this.workout = workout;
@@ -134,11 +165,17 @@ export class WorkoutProgressController {
     const nextIndex = this.progress.currentSegmentIndex + 1;
     if (nextIndex < this.segments.length) {
       this.progress.currentSegmentIndex = nextIndex;
-      this.progress.currentSegment = this.segments[nextIndex];
+      const next = this.segments[nextIndex];
+      if (next) this.progress.currentSegment = next;
       this.progress.segmentElapsedTime = 0;
       this.progress.segmentProgress = 0;
       this.segmentStartElapsedSec = elapsedSeconds;
       this.segmentStartDistanceM = distanceMeters;
+      // #1127 FR4 — windows reset on segment boundaries so the first stroke
+      // of a new target band isn't judged against the last one.
+      this.strokeSamples = [];
+      this.lastStrokeCount = -1;
+      this.hrSamples = [];
     } else {
       this.progress.isComplete = true;
       this.progress.segmentProgress = 100;
@@ -146,55 +183,125 @@ export class WorkoutProgressController {
     }
   }
 
-  private checkCompliance(reading: RowReading): void {
-    const segment = this.progress.currentSegment;
-    let isOnTarget = true;
-    let deviation = 0;
-
-    const pace = reading.pace as number | undefined;
-    const power = reading.power as number | undefined;
+  private recordWindowSamples(reading: RowReading): void {
+    const pace = reading.pace;
+    const power = reading.power;
     const hr = reading.hr;
+    const t = reading.t;
+    const strokes = reading.strokes;
+
+    // Stroke window: one entry per stroke seen, so four readings in quick
+    // succession within the same stroke never flood the window — the PM5
+    // notifies at 4 Hz and a stroke rate of 28 is 2.1 s per stroke.
+    if (typeof strokes === 'number' && strokes > this.lastStrokeCount) {
+      this.lastStrokeCount = strokes;
+      const sample: StrokeSample = { strokeCount: strokes };
+      if (pace !== undefined) sample.pace = pace;
+      if (power !== undefined) sample.power = power;
+      this.strokeSamples.push(sample);
+      if (this.strokeSamples.length > COMPLIANCE_STROKE_WINDOW) {
+        this.strokeSamples.shift();
+      }
+    }
+
+    // HR window: every HR-bearing reading, trimmed back by time.
+    if (typeof hr === 'number') {
+      this.hrSamples.push({ t, hr });
+      const cutoff = t - COMPLIANCE_HR_WINDOW_SECONDS;
+      while (this.hrSamples.length > 0 && (this.hrSamples[0]?.t ?? t) < cutoff) {
+        this.hrSamples.shift();
+      }
+    }
+  }
+
+  private windowMean(values: Array<number | undefined>): number | undefined {
+    let sum = 0;
+    let count = 0;
+    for (const v of values) {
+      if (typeof v === 'number') {
+        sum += v;
+        count++;
+      }
+    }
+    return count > 0 ? sum / count : undefined;
+  }
+
+  private checkCompliance(reading: RowReading): void {
+    this.recordWindowSamples(reading);
+
+    const segment = this.progress.currentSegment;
+
+    const windowPace = this.windowMean(this.strokeSamples.map((s) => s.pace));
+    const windowPower = this.windowMean(this.strokeSamples.map((s) => s.power));
+    const windowHr = this.windowMean(this.hrSamples.map((s) => s.hr));
+
+    const deviations: { pace?: number; power?: number; hr?: number } = {};
 
     if (
       segment.targetPaceMin !== undefined &&
       segment.targetPaceMax !== undefined &&
-      pace
+      windowPace !== undefined
     ) {
       const min = segment.targetPaceMin * (1 - PACE_TARGET_TOLERANCE_PERCENT / 100);
       const max = segment.targetPaceMax * (1 + PACE_TARGET_TOLERANCE_PERCENT / 100);
-      if (pace < min) {
-        isOnTarget = false;
-        deviation = ((min - pace) / min) * 100;
-      } else if (pace > max) {
-        isOnTarget = false;
-        deviation = -((pace - max) / max) * 100;
+      // Pace is seconds per 500 m; lower is faster. "Positive = too fast"
+      // keeps the old `deviationPercent` sign convention.
+      if (windowPace < min) {
+        deviations.pace = ((min - windowPace) / min) * 100;
+      } else if (windowPace > max) {
+        deviations.pace = -((windowPace - max) / max) * 100;
+      } else {
+        deviations.pace = 0;
       }
     }
 
-    if (segment.targetPower !== undefined && power) {
+    if (segment.targetPower !== undefined && windowPower !== undefined) {
       const tolerance = segment.targetPower * (POWER_TARGET_TOLERANCE_PERCENT / 100);
-      if (Math.abs(power - segment.targetPower) > tolerance) {
-        isOnTarget = false;
-        deviation = ((power - segment.targetPower) / segment.targetPower) * 100;
+      if (Math.abs(windowPower - segment.targetPower) > tolerance) {
+        deviations.power = ((windowPower - segment.targetPower) / segment.targetPower) * 100;
+      } else {
+        deviations.power = 0;
       }
     }
 
     if (
       segment.targetHeartRateMin !== undefined &&
       segment.targetHeartRateMax !== undefined &&
-      hr
+      windowHr !== undefined
     ) {
-      if (hr < segment.targetHeartRateMin || hr > segment.targetHeartRateMax) {
-        isOnTarget = false;
-        deviation =
-          hr < segment.targetHeartRateMin
-            ? -((segment.targetHeartRateMin - hr) / segment.targetHeartRateMin) * 100
-            : ((hr - segment.targetHeartRateMax) / segment.targetHeartRateMax) * 100;
+      if (windowHr < segment.targetHeartRateMin) {
+        deviations.hr = -((segment.targetHeartRateMin - windowHr) /
+          segment.targetHeartRateMin) * 100;
+      } else if (windowHr > segment.targetHeartRateMax) {
+        deviations.hr = ((windowHr - segment.targetHeartRateMax) /
+          segment.targetHeartRateMax) * 100;
+      } else {
+        deviations.hr = 0;
       }
     }
 
+    // #1127 FR5 — the panel colours by the worst offender, so the summary
+    // numbers describe the metric that's furthest off: `deviationPercent`
+    // carries that one, `isOnTarget` is true only when every sampled target
+    // is inside its band, and `deviations` carries the per-metric breakdown.
+    const sampled = [deviations.pace, deviations.power, deviations.hr].filter(
+      (v): v is number => v !== undefined,
+    );
+    const worstMagnitude = sampled.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const worst = sampled.find((v) => Math.abs(v) === worstMagnitude);
+    const isOnTarget = sampled.every((v) => v === 0);
+
     this.progress.isOnTarget = isOnTarget;
-    this.progress.deviationPercent = deviation;
+    this.progress.deviationPercent = worst ?? 0;
+    const hasAny =
+      deviations.pace !== undefined ||
+      deviations.power !== undefined ||
+      deviations.hr !== undefined;
+    if (hasAny) {
+      this.progress.deviations = deviations;
+    } else {
+      delete this.progress.deviations;
+    }
   }
 }
 

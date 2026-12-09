@@ -188,6 +188,15 @@ export interface WorkoutSession {
   workoutProgress?: WorkoutProgress; // Progress through structured workout (if applicable)
   rowerType?: 'pm5' | 'ftms'; // Which rower device was connected at session start
   hrConnectedAtStart?: boolean; // Whether HR monitor was connected when session started
+  /**
+   * #1127 FR1 — which device supplied the HR samples on this row. Set the
+   * first time a sample is recorded; subsequent samples from the other
+   * source are dropped so the average isn't double-counted (a PM5 broadcasts
+   * HR at 4 Hz, a paired strap at 1 Hz, so recording both skewed every
+   * number). The strap wins when both are connected; the PM5 is the
+   * fallback when no strap is present.
+   */
+  hrSource?: 'strap' | 'pm5';
   isGuest?: boolean; // True for anonymous/guest sessions — excluded from history
   /** intervals.icu activity id, set once the row has been uploaded (issue #221, AC6.2). */
   uploadedActivityId?: string;
@@ -424,6 +433,19 @@ export interface WorkoutProgress {
   isOnTarget: boolean; // whether user is meeting target metrics
   deviationPercent?: number; // how far off target (positive = too fast, negative = too slow)
   isComplete?: boolean; // true when the final segment has completed
+  /**
+   * #1127 FR5 — per-metric deviation, so the panel can colour by the worst
+   * offender instead of whichever target happened to be checked last. Each
+   * value is signed in the same direction as `deviationPercent`: positive
+   * means the rower is above the band (too fast for pace, too high for power
+   * or HR), negative means below. A metric is absent when the segment has no
+   * target for it or the metric has not yet been sampled.
+   */
+  deviations?: {
+    pace?: number;
+    power?: number;
+    hr?: number;
+  };
 }
 
 // Global window extensions used by Playwright E2E tests and dev tooling
@@ -484,7 +506,7 @@ declare global {
       getCurrentSession(): WorkoutSession | null;
       getAllSessions(): WorkoutSession[];
       endSession(): WorkoutSession | null;
-      updateSessionHeartRate(bpm: number): void;
+      updateSessionHeartRate(bpm: number, source?: 'strap' | 'pm5'): void;
       exportSessionsAsCSV(): string;
     };
     __PM5_SIMULATOR_PORT?: number;
