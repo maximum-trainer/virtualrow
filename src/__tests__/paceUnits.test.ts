@@ -1,21 +1,12 @@
 /**
- * One unit for pace, honoured by every device path (#282).
+ * One unit for pace, honoured by every device path (#282, corrected #1123).
  *
  * `PM5Data.pace` is documented in src/types/index.ts as "seconds per 500m".
- * Two of the three places that touch it disagreed:
- *
- *   - the PM5 adapter emits seconds, which is correct — pm5-base has already
- *     multiplied the wire's centiseconds by 0.01;
- *   - the FTMS adapter emitted raw centiseconds, with a comment claiming the
- *     value was "same as PM5Data.pace";
- *   - App divided by 100 before handing it to the scene, which suits
- *     centiseconds and is wrong for seconds.
- *
- * So a rower on a real PM5 holding a 2:00 split was moved at 500 / 1.2 = 417
- * metres per second, and crossed a 5 km route in twelve seconds.
- *
- * The wire formats differ and that is fine — translating them is what an
- * adapter is for. What must not differ is what comes out.
+ * The PM5 adapter emits seconds (pm5-base has already multiplied the wire's
+ * centiseconds by 0.01), and the FTMS adapter now does too: FTMS v1.0.1
+ * §4.9.1.5 gives Instantaneous Pace Unit = second with Resolution = 1, so
+ * the raw uint16 on the wire is already seconds per 500 m. An earlier
+ * `/ 100` here read it as centiseconds and made a 2:00 split arrive as 0:01.
  */
 
 import { describe, it, expect, vi } from 'vitest';
@@ -42,8 +33,9 @@ describe('pace means the same thing whichever rower is connected (#282)', () => 
   it('FTMS reports a two-minute split in seconds, not centiseconds', () => {
     const service = new FTMSBluetoothService();
     // flags: no basic data (bit 0 set), instantaneous pace present (bit 3).
-    // The wire carries centiseconds, so 12000 is 120.00 s per 500 m.
-    const frame = buildRowerData(0x0001 | 0x0008, u16le(TWO_MINUTE_SPLIT_SECONDS * 100));
+    // §4.9.1.5 Instantaneous Pace is uint16 at 1 s resolution: raw 120 is
+    // 120 s per 500 m.
+    const frame = buildRowerData(0x0001 | 0x0008, u16le(TWO_MINUTE_SPLIT_SECONDS));
 
     const data = (service as unknown as { parseRowerData: (v: DataView) => { pace?: number } })
       .parseRowerData(frame);
