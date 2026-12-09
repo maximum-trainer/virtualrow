@@ -30,8 +30,11 @@ const workoutOf = (segments: WorkoutSegment[]): StructuredWorkout => ({
   createdAt: new Date(),
 });
 
+// `PM5Data.elapsedTime` is seconds, matching what pm5-base.js and
+// ftmsBluetoothService emit. The earlier `seconds * 1000` fixture hid
+// #1120: WorkoutProgressController was dividing seconds by 1000.
 const reading = (seconds: number, meters: number, extra: Partial<PM5Data> = {}): PM5Data => ({
-  elapsedTime: seconds * 1000,
+  elapsedTime: seconds,
   distance: meters,
   ...extra,
 });
