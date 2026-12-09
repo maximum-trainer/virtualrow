@@ -167,6 +167,20 @@ export interface ActivitySample {
 }
 
 // Workout session data
+/**
+ * #1125 FR4 — a single transition between structured-workout segments,
+ * recorded by the UI as `WorkoutProgressController.update` advances. The
+ * FIT encoder reads a list of these to emit one lap per interval.
+ */
+export interface IntervalBoundary {
+  /** Session-relative elapsed seconds when the segment ended. */
+  time: number;
+  /** Session distance at the segment end. */
+  distance: number;
+  /** Lap intensity (`active` for work/warmup/cooldown/interval, `rest` for rest). */
+  intensity: 'active' | 'rest';
+}
+
 export interface WorkoutSession {
   id: string;
   routeId: string;
@@ -186,6 +200,13 @@ export interface WorkoutSession {
   isActive: boolean;
   structuredWorkoutId?: string; // Optional link to a structured workout
   workoutProgress?: WorkoutProgress; // Progress through structured workout (if applicable)
+  /**
+   * #1125 FR4 — recorded as the structured workout advances from one segment
+   * to the next. The FIT encoder uses this to emit one lap per workout
+   * interval, with `intensity` set to `active` (work, warmup, cooldown,
+   * interval) or `rest`. Absent when no structured workout ran.
+   */
+  intervalBoundaries?: IntervalBoundary[];
   rowerType?: 'pm5' | 'ftms'; // Which rower device was connected at session start
   hrConnectedAtStart?: boolean; // Whether HR monitor was connected when session started
   isGuest?: boolean; // True for anonymous/guest sessions — excluded from history

@@ -32,7 +32,12 @@ class SessionStub implements RideSessionSession {
   ftmsConnected = $state(false);
   hrConnected = $state(true);
   ghostChoice = $state<GhostChoice>({ kind: 'none' });
-  currentWorkout = { stop: vi.fn(), tick: vi.fn(), speedFactor: undefined as number | undefined };
+  currentWorkout = {
+    stop: vi.fn(),
+    tick: vi.fn(),
+    speedFactor: undefined as number | undefined,
+    progress: null,
+  };
   get selectedRowerConnected(): boolean {
     return this.activeRowerType === 'pm5' ? this.pm5Connected : this.ftmsConnected;
   }
@@ -126,6 +131,7 @@ function setup(
       endSession: vi.fn(() => current),
       setLoopActive: vi.fn(),
       setReversibleActive: vi.fn(),
+      updateWorkoutProgress: vi.fn(),
     },
     bluetoothService: pm5,
     ftmsBluetoothService: ftms,
