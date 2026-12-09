@@ -1,6 +1,7 @@
 import type {
   Coordinate,
   HeartRateSample,
+  IntervalBoundary,
   PM5Data,
   Split,
   WorkoutProgress,
@@ -192,14 +193,21 @@ export class WorkoutService {
     this.currentSession.duration = elapsedSeconds;
     this.currentSession.calories = reading.kcal as number;
 
+    const previousReading = this.latestReading;
     this.latestReading = reading;
     this.sampler.record(reading);
 
     // Add splits at each 500 m boundary crossed (catch up if we jumped multiple
     // splits). Split pace is the split's own average — (split seconds ÷ split
-    // metres) × 500, with one tenth kept (#1122 FR1) — not the instantaneous
-    // pace at the moment the boundary was crossed. RV-06 will interpolate the
-    // boundary timestamp rather than snapping to the sample that crossed it.
+    // metres) × 500, with one tenth kept (#1122 FR1).
+    //
+    // #1125 FR1: the crossing time is linearly interpolated between the
+    // previous reading and this one, not snapped to this reading's clock.
+    // A reading at (998 m, 240 s) followed by (1003 m, 241 s) now records
+    // split 2 at 240.4 s rather than 241 s, so two splits cannot share a
+    // timestamp when one reading crosses two boundaries at once.
+    const previousDistance = (previousReading?.d as number | undefined) ?? 0;
+    const previousTimeSec = (previousReading?.t as number | undefined) ?? 0;
     while (true) {
       const lastSplit = this.currentSession.splits[this.currentSession.splits.length - 1];
       const lastSplitDistance = lastSplit ? lastSplit.distance : 0;
@@ -207,7 +215,21 @@ export class WorkoutService {
       const nextSplitDistance = lastSplitDistance + SPLIT_DISTANCE_METERS;
       if (this.currentSession.distance < nextSplitDistance) break;
 
-      const splitSeconds = Math.max(0, elapsedSeconds - lastSplitTime);
+      // Interpolate the crossing time. The guard `distance > previousDistance`
+      // covers the first reading of a session and any reading that did not
+      // advance (duplicate frames); there we fall back to the current
+      // elapsed seconds.
+      const currentDistance = this.currentSession.distance;
+      const currentTimeSec = reading.t as number;
+      let crossingTime = currentTimeSec;
+      if (currentDistance > previousDistance && nextSplitDistance >= previousDistance) {
+        const fraction =
+          (nextSplitDistance - previousDistance) / (currentDistance - previousDistance);
+        const clamped = Math.max(0, Math.min(1, fraction));
+        crossingTime = previousTimeSec + clamped * (currentTimeSec - previousTimeSec);
+      }
+
+      const splitSeconds = Math.max(0, crossingTime - lastSplitTime);
       const splitMetres = nextSplitDistance - lastSplitDistance;
       const splitPace =
         splitMetres > 0 && splitSeconds > 0
@@ -216,7 +238,9 @@ export class WorkoutService {
 
       const split: Split = {
         distance: nextSplitDistance,
-        time: elapsedSeconds,
+        // Keep one tenth of a second so the interpolated value survives FIT
+        // encoding (FIT laps carry millisecond precision).
+        time: Math.round(crossingTime * 10) / 10,
         pace: splitPace,
         power: reading.power as number | undefined,
         heartRate: reading.hr,
@@ -274,7 +298,28 @@ export class WorkoutService {
   // Update workout progress for structured workouts
   updateWorkoutProgress(progress: WorkoutProgress): void {
     if (!this.currentSession) return;
+    const previous = this.currentSession.workoutProgress;
     this.currentSession.workoutProgress = progress;
+
+    // #1125 FR4 — record a boundary each time the controller advances to a
+    // new segment, so the FIT encoder can emit one lap per workout interval.
+    // The transition is detected from the segment-index delta; the boundary
+    // time is the current reading's session-relative elapsed time, which is
+    // also where split-time interpolation now places things (#1125 FR1).
+    if (previous && progress.currentSegmentIndex > previous.currentSegmentIndex) {
+      const endedSegment = previous.currentSegment;
+      const boundary: IntervalBoundary = {
+        time:
+          this.latestReading !== null
+            ? (this.latestReading.t as number)
+            : this.currentSession.duration,
+        distance: this.currentSession.distance,
+        intensity: endedSegment.type === 'rest' ? 'rest' : 'active',
+      };
+      const boundaries = this.currentSession.intervalBoundaries ?? [];
+      boundaries.push(boundary);
+      this.currentSession.intervalBoundaries = boundaries;
+    }
   }
 
   // Update heart rate stats independently (for external HR monitor or PM5 provided HR)
