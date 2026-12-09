@@ -213,7 +213,7 @@ describe('RideSessionStore', () => {
     const stop = $effect.root(() => {
       hr.emit('heartRate', { bpm: 142 });
       flushSync();
-      expect(deps.workoutService.updateSessionHeartRate).toHaveBeenCalledWith(142);
+      expect(deps.workoutService.updateSessionHeartRate).toHaveBeenCalledWith(142, 'strap');
       expect(ride.heartRateSamples).toHaveLength(1);
       expect(ride.latestHeartRate).toBe(142);
     });

@@ -13,6 +13,54 @@ import { testSeamsEnabled } from '../deployEnv';
 /** Minimum distance delta in meters between recorded splits. */
 export const SPLIT_DISTANCE_METERS = 500;
 
+/**
+ * #1127 FR2 — time-weighted mean bpm over the row. Each sample's weight is
+ * the elapsed time back to the previous sample, clamped to 10 s so a pause
+ * (BLE dropped, the row was paused with HR still broadcasting) cannot let a
+ * single sample claim ten minutes. The first sample weighs one second,
+ * which lets a one-sample session still report an average.
+ */
+function timeWeightedMeanBpm(samples: HeartRateSample[]): number {
+  if (samples.length === 0) return 0;
+  // Degenerate timestamps (every sample shares the same ms, which can happen
+  // in synchronous test harnesses) fall back to the plain mean — nothing in
+  // the timestamps tells us how long each sample stood for, so weighting by
+  // them would just amplify noise. One real second of spread between the
+  // first and last sample is enough to treat timestamps as meaningful.
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  const spanMs =
+    first && last ? last.timestamp.getTime() - first.timestamp.getTime() : 0;
+  if (spanMs < 1000) {
+    return samples.reduce((s, v) => s + v.bpm, 0) / samples.length;
+  }
+  const MAX_WEIGHT_SECONDS = 10;
+  let totalWeight = 0;
+  let weightedSum = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i];
+    if (!sample) continue;
+    let weight = 1;
+    if (i > 0) {
+      const prev = samples[i - 1];
+      if (prev) {
+        const deltaMs = sample.timestamp.getTime() - prev.timestamp.getTime();
+        // A delta of zero means "same ms as the previous sample" — use a
+        // 0.25 s nominal weight (4 Hz PM5 broadcast) rather than clamping
+        // to a floor that would let a burst of coincident samples dominate.
+        if (deltaMs > 0) {
+          weight = Math.min(MAX_WEIGHT_SECONDS, deltaMs / 1000);
+        } else {
+          weight = 0.25;
+        }
+      }
+    }
+    totalWeight += weight;
+    weightedSum += sample.bpm * weight;
+  }
+  return totalWeight > 0 ? weightedSum / totalWeight : 0;
+}
+
 export class WorkoutService {
   private sessions: WorkoutSession[] = [];
   private currentSession: WorkoutSession | null = null;
@@ -129,13 +177,20 @@ export class WorkoutService {
         10;
     }
 
-    // Persist heart rate aggregate metrics
+    // Persist heart rate aggregate metrics. The average is time-weighted
+    // (#1127 FR2) so a 4 Hz PM5 source and a 1 Hz strap source produce the
+    // same mean for the same row — the per-sample mean biased higher-rate
+    // sources because every sample weighed the same regardless of how long
+    // it stood for. The weight of each sample is the interval back to the
+    // previous sample (clamped to a sensible ceiling so a pause gap can
+    // never dominate), and the first sample weighs one second.
     if (this.currentSession.heartRateSamples && this.currentSession.heartRateSamples.length > 0) {
       const samples = this.currentSession.heartRateSamples;
-      const avg = samples.reduce((s, v) => s + v.bpm, 0) / samples.length;
-      const max = samples.reduce((m, v) => (v.bpm > m ? v.bpm : m), samples[0].bpm);
-      this.currentSession.heartRateAvg = Math.round(avg);
-      this.currentSession.heartRateMax = max;
+      this.currentSession.heartRateAvg = Math.round(timeWeightedMeanBpm(samples));
+      this.currentSession.heartRateMax = samples.reduce(
+        (m, v) => (v.bpm > m ? v.bpm : m),
+        samples[0].bpm,
+      );
     }
 
     const completedSession = this.currentSession;
@@ -168,10 +223,6 @@ export class WorkoutService {
   updateSessionWithReading(reading: RowReading): void {
     if (!this.currentSession) return;
 
-    if (reading.hr) {
-      this.updateSessionHeartRate(reading.hr);
-    }
-
     // The PM5 end-of-workout summary arrives on characteristic 0x0039 after
     // the row finishes, carrying one dimensionless drag factor average. It
     // can land after the user hit stop and the session is paused, so capture
@@ -181,6 +232,14 @@ export class WorkoutService {
     }
 
     if (this.isPaused) return;
+
+    // The HR on a reading that comes from the PM5 adapter is marked `pm5`
+    // (#1127 FR1). When a strap is also broadcasting the session is already
+    // locked to `strap` and these samples are dropped so the average isn't
+    // double-counted.
+    if (reading.hr) {
+      this.updateSessionHeartRate(reading.hr, 'pm5');
+    }
 
     const elapsedSeconds = Math.floor(reading.t as number);
     const sessionDistance = reading.d as number;
@@ -240,10 +299,11 @@ export class WorkoutService {
   updateSessionWithPM5Data(data: PM5Data): void {
     if (!this.currentSession) return;
     if (this.isPaused) {
-      // Still capture heart rate and drag factor if they arrive here, which
-      // the full reading intake would do; the rest is dropped on the floor
-      // until resume.
-      if (data.heartRate) this.updateSessionHeartRate(data.heartRate);
+      // Drag factor keeps flowing — it's a slow summary number that arrives
+      // once per piece, so a pause shouldn't drop it. HR is NOT captured
+      // while paused: #1127 FR2 says a rest between intervals must not count
+      // toward the row's average, and the PM5's strap pass-through keeps
+      // notifying whether the row is paused or not.
       if (data.dragFactor != null) this.currentSession.dragFactor = data.dragFactor;
       return;
     }
@@ -277,11 +337,38 @@ export class WorkoutService {
     this.currentSession.workoutProgress = progress;
   }
 
-  // Update heart rate stats independently (for external HR monitor or PM5 provided HR)
-  updateSessionHeartRate(bpm: number) {
+  /**
+   * Update heart rate stats independently (for external HR monitor or PM5
+   * provided HR).
+   *
+   * #1127 FR1 — `source` tells the service where the sample came from. The
+   * first recorded sample pins `session.hrSource`; thereafter the strap wins
+   * over the PM5 (the strap is the user's primary monitor and the PM5's HR
+   * is a pass-through of a different, potentially unpaired strap). Samples
+   * from the losing source are dropped so the average isn't double-counted
+   * at two different sample rates. Callers that still don't know the source
+   * (legacy test harnesses) default to `strap`, matching the historical
+   * behaviour where the dedicated HR adapter was the only caller.
+   */
+  updateSessionHeartRate(bpm: number, source: 'strap' | 'pm5' = 'strap') {
     if (!this.currentSession) return;
-    if (!this.currentSession.heartRateSamples) {
-      this.currentSession.heartRateSamples = [];
+    const session = this.currentSession;
+    if (!session.heartRateSamples) {
+      session.heartRateSamples = [];
+    }
+    if (!session.hrSource) {
+      session.hrSource = source;
+    } else if (session.hrSource !== source) {
+      // The strap outranks the PM5. A strap sample after a PM5 sample flips
+      // the session to the strap and keeps going (clearing the PM5 samples
+      // so the mix of two different sources can never show up in the mean).
+      if (source === 'strap' && session.hrSource === 'pm5') {
+        session.hrSource = 'strap';
+        session.heartRateSamples = [];
+      } else {
+        // PM5 sample while the strap owns the session — drop it on the floor.
+        return;
+      }
     }
     // Kept for the whole row (issue #221, AC1.4). The previous 600-sample cap
     // silently discarded the opening of anything past ten minutes, so the
@@ -293,7 +380,7 @@ export class WorkoutService {
     // reads only the last 120 (`HeartRateChart`'s maxPoints), so nothing
     // downstream walks the whole series on every frame.
     const sample: HeartRateSample = { bpm, timestamp: new Date() };
-    this.currentSession.heartRateSamples.push(sample);
+    session.heartRateSamples.push(sample);
   }
 
   getCurrentSession(): WorkoutSession | null {
