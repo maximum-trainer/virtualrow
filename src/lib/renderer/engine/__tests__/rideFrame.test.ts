@@ -10,4 +10,13 @@ describe('RideFrame (#970)', () => {
     // scull boats alongside the slot-0 ghost (#970).
     expectTypeOf<RideFrame['extraGhosts']>().toEqualTypeOf<readonly GhostSource[] | undefined>();
   });
+
+  it('carries optional PM5 stroke timings for the drive/recovery warp (#1128)', () => {
+    // Type-only: `driveTimeSeconds` and `strokeRecoveryTimeSeconds` are
+    // present, optional, and `number | undefined`. The engine reads them to
+    // compute the frame's driveFraction and warp the stroke phase so the
+    // drive is short and the recovery long.
+    expectTypeOf<RideFrame['driveTimeSeconds']>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<RideFrame['strokeRecoveryTimeSeconds']>().toEqualTypeOf<number | undefined>();
+  });
 });
