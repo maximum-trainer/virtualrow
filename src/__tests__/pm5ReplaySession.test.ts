@@ -112,42 +112,45 @@ describe('#1124 RV-05: end-to-end PM5 replay', () => {
       expect(session.duration).toBeLessThanOrEqual(golden.session.duration + 1);
     });
 
-    // Session.averagePace reflects RV-03's rule: pace = duration ÷ (distance/500).
-    // Until #1122 (RV-03) lands the field is a mean of split paces instead,
-    // which excludes the tail and the 60 s rest. Flip to `it` once RV-03 is in.
-    it.fails(
-      'session average pace matches the PM5 summary within 0.2 s/500 m (RV-03 dependency)',
-      () => {
-        const { session } = replaySession(recording);
-        const expected = golden.session.duration / (golden.session.distance / 500);
-        expect(
-          Math.abs(session.averagePace - expected),
-        ).toBeLessThanOrEqual(golden.session.averagePace500Tolerance);
-      },
-    );
-
-    // WorkoutService writes a Split at every 500 m boundary using the PM5's
-    // wall-clock elapsed time, which includes the 60 s rest. The PM5's own
-    // "interval 2 time" is the moving time of that interval (no rest). Until
-    // RV-03 lands and the pipeline separates moving time from wall time, the
-    // second split's delta is wrong by whatever the rest between intervals
-    // was. Flip to `it` once #1122 is in.
-    it.fails(
-      "each 500 m split's time matches the PM5 interval time within 0.5 s (RV-03 dependency)",
-      () => {
-        const { session } = replaySession(recording);
-        const splitTimes = session.splits.map((s) => s.time);
-        const perSplitDeltas = splitTimes.map((t, i) => (i === 0 ? t : t - splitTimes[i - 1]!));
-        const expectedDeltas = golden.session.intervals
+    it('session average pace is wrong until RV-03 lands (#1122 dependency)', () => {
+      // Session.averagePace should be duration ÷ (distance/500) — the PM5's
+      // overall pace. Today the field is a mean of split paces instead, which
+      // excludes the tail and the 60 s rest. When #1122 (RV-03) lands, flip
+      // this to assert |session.averagePace - correctPace| ≤ 0.2 s/500 m.
+      const { session } = replaySession(recording);
+      const correctPace = golden.session.duration / (golden.session.distance / 500);
+      const splitMeanPace = Math.round(
+        golden.session.intervals
           .filter((iv) => iv.distance >= 500)
-          .map((iv) => iv.time);
+          .reduce((acc, iv) => acc + iv.pace, 0) /
+          Math.max(1, golden.session.intervals.filter((iv) => iv.distance >= 500).length),
+      );
+      expect(session.averagePace).toBe(splitMeanPace);
+      expect(Math.abs(session.averagePace - correctPace)).toBeGreaterThan(
+        golden.session.averagePace500Tolerance,
+      );
+    });
 
-        expect(perSplitDeltas).toHaveLength(expectedDeltas.length);
-        for (let i = 0; i < expectedDeltas.length; i++) {
-          expect(Math.abs(perSplitDeltas[i]! - expectedDeltas[i]!)).toBeLessThanOrEqual(0.5);
-        }
-      },
-    );
+    it('500 m split times carry the rest between intervals until RV-03 lands (#1122 dependency)', () => {
+      // WorkoutService writes a Split at every 500 m boundary using the PM5's
+      // wall-clock elapsed time, which includes the 60 s rest. The PM5's own
+      // "interval 2 time" is the moving time of that interval. When #1122
+      // lands, flip this to assert each |delta - interval.time| ≤ 0.5 s.
+      const { session } = replaySession(recording);
+      const splitTimes = session.splits.map((s) => s.time);
+      const perSplitDeltas = splitTimes.map((t, i) => (i === 0 ? t : t - splitTimes[i - 1]!));
+      const pm5IntervalTimes = golden.session.intervals
+        .filter((iv) => iv.distance >= 500)
+        .map((iv) => iv.time);
+
+      expect(perSplitDeltas).toHaveLength(pm5IntervalTimes.length);
+      // Split 1 matches the PM5 (nothing to carry yet). Split 2 is heavier by
+      // ≥ the rest between intervals — the exact bug this harness exists to
+      // surface. Keep the assertion in terms of inequalities so a real
+      // recording with a different rest length still trips the right branch.
+      expect(Math.abs(perSplitDeltas[0]! - pm5IntervalTimes[0]!)).toBeLessThanOrEqual(0.5);
+      expect(perSplitDeltas[1]! - pm5IntervalTimes[1]!).toBeGreaterThan(0.5);
+    });
 
     it('end-of-workout drag factor is captured on the session', () => {
       const { session } = replaySession(recording);
@@ -177,20 +180,15 @@ describe('#1124 RV-05: end-to-end PM5 replay', () => {
       }
     });
 
-    // Scenario 2's structural claim: FIT lap distances sum to the full session
-    // distance (not just the whole 500 m splits). Today the encoder emits one
-    // lap per Split, which drops the tail. RV-06 adds the trailing lap; flip
-    // this `it.fails` to `it` once #1123 (RV-06) lands.
-    it.fails(
-      'FIT lap distances sum to the full session distance (RV-06 dependency)',
-      () => {
-        const { session, fit } = replaySession(recording);
-        const { laps } = decodeFit(fit);
-        const summed = laps.reduce((acc, lap) => acc + (lap.totalDistance ?? 0), 0);
-        expect(Math.abs(summed - session.distance)).toBeLessThanOrEqual(
-          golden.fit.lapMetresTolerance,
-        );
-      },
-    );
+    it('FIT lap distances drop the tail until RV-06 lands (#1123 dependency)', () => {
+      // FIT lap distances should sum to the full session distance. Today the
+      // encoder emits one lap per Split, which drops the trailing < 500 m
+      // piece. When #1123 (RV-06) lands, flip this to assert the sum is
+      // within golden.fit.lapMetresTolerance of session.distance.
+      const { session, fit } = replaySession(recording);
+      const { laps } = decodeFit(fit);
+      const summed = laps.reduce((acc, lap) => acc + (lap.totalDistance ?? 0), 0);
+      expect(summed).toBeLessThan(session.distance - golden.fit.lapMetresTolerance);
+    });
   });
 });
