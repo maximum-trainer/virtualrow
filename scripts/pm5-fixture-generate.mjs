@@ -128,12 +128,21 @@ const SPEED_TAIL = 5.0;         // m/s
 const PACE_PIECE = 90;          // s per 500 m
 const PACE_TAIL = 100;          // s per 500 m
 
-/** Per-phase constants driving each phase's frames. */
+/**
+ * Per-phase constants.
+ *
+ * A real PM5 freezes its `elapsedTime` field during a programmed rest
+ * interval (only moving time advances), so each phase has an own-time span
+ * plus a wall-clock offset: `elapsedSec = phase.startElapsed + rel * span`,
+ * while `t` (arrival timestamp on the recording) ticks through the rest
+ * window. That is how the RV-03 pace formula lands on the PM5's own
+ * end-of-row pace of 91.87 s/500 m.
+ */
 const PHASES = [
-  { name: 'split-1',  startSec:   0, endSec:  90, startM:    0, endM:  500, speed: SPEED_PIECE, pace: PACE_PIECE, interval: 1, hr: 142, spm: 24 },
-  { name: 'rest',     startSec:  90, endSec: 150, startM:  500, endM:  500, speed: 0,           pace: 0,          interval: 1, hr: 128, spm:  0 },
-  { name: 'split-2',  startSec: 150, endSec: 240, startM:  500, endM: 1000, speed: SPEED_PIECE, pace: PACE_PIECE, interval: 2, hr: 148, spm: 25 },
-  { name: 'tail',     startSec: 240, endSec: 286, startM: 1000, endM: 1230, speed: SPEED_TAIL,  pace: PACE_TAIL,  interval: 3, hr: 144, spm: 22 },
+  { name: 'split-1', tStart:   0, tEnd:  90, elapsedStart:   0, elapsedEnd:  90, startM:    0, endM:  500, speed: SPEED_PIECE, pace: PACE_PIECE, interval: 1, hr: 142, spm: 24 },
+  { name: 'rest',    tStart:  90, tEnd: 150, elapsedStart:  90, elapsedEnd:  90, startM:  500, endM:  500, speed: 0,           pace: 0,          interval: 1, hr: 128, spm:  0 },
+  { name: 'split-2', tStart: 150, tEnd: 240, elapsedStart:  90, elapsedEnd: 180, startM:  500, endM: 1000, speed: SPEED_PIECE, pace: PACE_PIECE, interval: 2, hr: 148, spm: 25 },
+  { name: 'tail',    tStart: 240, tEnd: 286, elapsedStart: 180, elapsedEnd: 226, startM: 1000, endM: 1230, speed: SPEED_TAIL,  pace: PACE_TAIL,  interval: 3, hr: 144, spm: 22 },
 ];
 
 const frames = [];
@@ -155,21 +164,23 @@ frames.push({
 
 for (const p of PHASES) {
   // ~2 Hz general-status + additional-status, 1 Hz additional-status2 during
-  // the row's active phases. The rest phase ticks the clock but not metres.
+  // the row's active phases. The rest phase ticks wall time but neither
+  // distance nor the PM5's own elapsedTime (= moving time).
   const stepSec = 2;
-  for (let t = p.startSec + stepSec; t <= p.endSec; t += stepSec) {
-    const rel = (t - p.startSec) / Math.max(1, p.endSec - p.startSec);
+  for (let t = p.tStart + stepSec; t <= p.tEnd; t += stepSec) {
+    const rel = (t - p.tStart) / Math.max(1, p.tEnd - p.tStart);
     const distanceM = p.startM + (p.endM - p.startM) * rel;
+    const elapsedSec = p.elapsedStart + (p.elapsedEnd - p.elapsedStart) * rel;
     frames.push({
       t,
       char: CHAR.generalStatus,
-      hex: generalStatus({ elapsedSec: t, distanceM }),
+      hex: generalStatus({ elapsedSec, distanceM }),
     });
     frames.push({
       t: t + 0.05,
       char: CHAR.additionalStatus,
       hex: additionalStatus({
-        elapsedSec: t,
+        elapsedSec,
         speedMps: p.speed,
         strokeRate: p.spm,
         heartRate: p.hr,
@@ -181,7 +192,7 @@ for (const p of PHASES) {
         t: t + 0.1,
         char: CHAR.additionalStatus2,
         hex: additionalStatus2({
-          elapsedSec: t,
+          elapsedSec,
           intervalCount: p.interval,
           avgPower: 190,
           calories: Math.round((t / 286) * 180),
@@ -197,7 +208,7 @@ frames.push({
   t: 286.5,
   char: CHAR.endOfWorkoutSummary,
   hex: endOfWorkoutSummary({
-    elapsedSec: 286,
+    elapsedSec: 226, // moving time, the PM5's own total erg time field
     distanceM: 1230,
     avgStrokeRate: 23,
     dragFactor: 128,
@@ -234,7 +245,8 @@ const golden = {
   //   distance ±1 m, duration ±1 s, overall pace ±0.2 s/500 m, each interval ±0.5 s.
   session: {
     distance: 1230,
-    duration: 286,                 // wall-clock elapsed (PM5 elapsedTime at end)
+    duration: 226,                 // erg time (PM5 elapsedTime at end — moving only)
+    averagePace500: 91.87,         // s/500 m, derived from duration / (distance/500)
     averagePace500Tolerance: 0.2,  // s/500 m
     intervals: [
       { distance: 500, time: 90, pace: 90 },

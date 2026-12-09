@@ -43,6 +43,7 @@ interface Golden {
   session: {
     distance: number;
     duration: number;
+    averagePace500: number;
     averagePace500Tolerance: number;
     intervals: Array<{ distance: number; time: number; pace: number }>;
     dragFactor: number;
@@ -112,30 +113,14 @@ describe('#1124 RV-05: end-to-end PM5 replay', () => {
       expect(session.duration).toBeLessThanOrEqual(golden.session.duration + 1);
     });
 
-    it('session average pace is wrong until RV-03 lands (#1122 dependency)', () => {
-      // Session.averagePace should be duration ÷ (distance/500) — the PM5's
-      // overall pace. Today the field is a mean of split paces instead, which
-      // excludes the tail and the 60 s rest. When #1122 (RV-03) lands, flip
-      // this to assert |session.averagePace - correctPace| ≤ 0.2 s/500 m.
+    it('session average pace matches the PM5 summary within 0.2 s/500 m', () => {
       const { session } = replaySession(recording);
-      const correctPace = golden.session.duration / (golden.session.distance / 500);
-      const splitMeanPace = Math.round(
-        golden.session.intervals
-          .filter((iv) => iv.distance >= 500)
-          .reduce((acc, iv) => acc + iv.pace, 0) /
-          Math.max(1, golden.session.intervals.filter((iv) => iv.distance >= 500).length),
-      );
-      expect(session.averagePace).toBe(splitMeanPace);
-      expect(Math.abs(session.averagePace - correctPace)).toBeGreaterThan(
-        golden.session.averagePace500Tolerance,
-      );
+      expect(
+        Math.abs(session.averagePace - golden.session.averagePace500),
+      ).toBeLessThanOrEqual(golden.session.averagePace500Tolerance);
     });
 
-    it('500 m split times carry the rest between intervals until RV-03 lands (#1122 dependency)', () => {
-      // WorkoutService writes a Split at every 500 m boundary using the PM5's
-      // wall-clock elapsed time, which includes the 60 s rest. The PM5's own
-      // "interval 2 time" is the moving time of that interval. When #1122
-      // lands, flip this to assert each |delta - interval.time| ≤ 0.5 s.
+    it("each 500 m split's time matches the PM5 interval time within 0.5 s", () => {
       const { session } = replaySession(recording);
       const splitTimes = session.splits.map((s) => s.time);
       const perSplitDeltas = splitTimes.map((t, i) => (i === 0 ? t : t - splitTimes[i - 1]!));
@@ -144,12 +129,9 @@ describe('#1124 RV-05: end-to-end PM5 replay', () => {
         .map((iv) => iv.time);
 
       expect(perSplitDeltas).toHaveLength(pm5IntervalTimes.length);
-      // Split 1 matches the PM5 (nothing to carry yet). Split 2 is heavier by
-      // ≥ the rest between intervals — the exact bug this harness exists to
-      // surface. Keep the assertion in terms of inequalities so a real
-      // recording with a different rest length still trips the right branch.
-      expect(Math.abs(perSplitDeltas[0]! - pm5IntervalTimes[0]!)).toBeLessThanOrEqual(0.5);
-      expect(perSplitDeltas[1]! - pm5IntervalTimes[1]!).toBeGreaterThan(0.5);
+      for (let i = 0; i < pm5IntervalTimes.length; i++) {
+        expect(Math.abs(perSplitDeltas[i]! - pm5IntervalTimes[i]!)).toBeLessThanOrEqual(0.5);
+      }
     });
 
     it('end-of-workout drag factor is captured on the session', () => {
