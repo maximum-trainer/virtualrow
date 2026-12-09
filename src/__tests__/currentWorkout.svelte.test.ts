@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { flushSync } from 'svelte';
 
 import { CurrentWorkoutStore } from '../lib/ui/currentWorkout.svelte';
-import type { PM5Data, StructuredWorkout, WorkoutSegment } from '../lib/types/index';
+import type { StructuredWorkout, WorkoutSegment } from '../lib/types/index';
+import { ReadingNormaliser, type RowReading } from '../lib/domain/rowReading';
 
 const segment = (over: Partial<WorkoutSegment> = {}): WorkoutSegment => ({
   id: `s${over.order ?? 0}`,
@@ -23,8 +24,11 @@ const workout = (segments: WorkoutSegment[]): StructuredWorkout => ({
   createdAt: new Date(),
 });
 
-const reading = (seconds: number, meters: number): PM5Data =>
-  ({ elapsedTime: seconds * 1000, distance: meters }) as PM5Data;
+const normaliser = new ReadingNormaliser();
+// Prime with zero so `reading(t, d)` maps to session-relative (t, d).
+normaliser.next({ elapsedTime: 0, distance: 0 });
+const reading = (seconds: number, meters: number): RowReading =>
+  normaliser.next({ elapsedTime: seconds, distance: meters });
 
 // #542 P1: the Svelte-runes port of useCurrentWorkout (#445).
 describe('CurrentWorkoutStore', () => {

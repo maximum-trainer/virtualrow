@@ -13,6 +13,7 @@
  * course.
  */
 import type { ActivitySample, Coordinate, PM5Data } from '../types/index';
+import type { RowReading } from '../domain/rowReading';
 import { cumulativeLengths, interpolateAlong, isClosedLoop } from '../utils/polylineGeometry';
 
 /**
@@ -76,32 +77,54 @@ export class ActivitySampler {
   }
 
   /**
-   * Record `data` if its elapsed second has not been recorded yet.
-   *
-   * `distance` is the session's own distance rather than the rower's raw
-   * counter, so it is already offset-corrected and monotonic.
+   * Record a normalised reading if its elapsed second has not been recorded
+   * yet (#1121). `reading.t` and `reading.d` are already session-relative and
+   * monotonic — the normaliser applied any offset and rebased any reset.
    */
-  record(data: PM5Data, elapsedSeconds: number, distance: number): void {
+  record(reading: RowReading): void {
+    const elapsedSeconds = Math.floor(reading.t as number);
+    const distance = reading.d as number;
     if (elapsedSeconds <= this.lastSampledSecond) return;
     this.lastSampledSecond = elapsedSeconds;
+    const raw = reading.raw;
     this.samples.push({
       t: elapsedSeconds,
       distance,
-      pace: data.pace,
-      power: data.power,
-      cadence: data.cadence,
-      heartRate: data.heartRate,
+      pace: reading.pace as number | undefined,
+      power: reading.power as number | undefined,
+      cadence: reading.spm as number | undefined,
+      heartRate: reading.hr,
       // #999 FR2 — per-stroke PM5 fields carried through to FIT. Each is only
       // present on the sample when the PM5 stroke-data frame has delivered it
       // within the sampled second; FTMS rowers never populate them.
-      driveLength: data.driveLength,
-      driveTime: data.driveTime,
-      strokeRecoveryTime: data.strokeRecoveryTime,
-      peakDriveForce: data.peakDriveForce,
-      averageDriveForce: data.averageDriveForce,
-      workPerStroke: data.workPerStroke,
-      strokeCount: data.strokeCount,
+      driveLength: raw.driveLength,
+      driveTime: raw.driveTime,
+      strokeRecoveryTime: raw.strokeRecoveryTime,
+      peakDriveForce: raw.peakDriveForce,
+      averageDriveForce: raw.averageDriveForce,
+      workPerStroke: raw.workPerStroke,
+      strokeCount: reading.strokes,
       ...this.positionAt(distance),
+    });
+  }
+
+  /**
+   * #1121 bridge — build a RowReading on the fly from a raw PM5 frame and
+   * record it. Kept for `WorkoutService.updateSessionWithPM5Data`, whose
+   * internal normaliser produces the session-relative `(elapsedSeconds,
+   * distance)` the sampler used to take as separate arguments.
+   */
+  recordFromPM5(data: PM5Data, elapsedSeconds: number, distance: number): void {
+    this.record({
+      t: elapsedSeconds as unknown as RowReading['t'],
+      d: distance as unknown as RowReading['d'],
+      kcal: (data.calories ?? 0) as unknown as RowReading['kcal'],
+      ...(data.pace != null ? { pace: data.pace as unknown as RowReading['pace'] } : {}),
+      ...(data.power != null ? { power: data.power as unknown as RowReading['power'] } : {}),
+      ...(data.cadence != null ? { spm: data.cadence as unknown as RowReading['spm'] } : {}),
+      ...(data.heartRate != null ? { hr: data.heartRate } : {}),
+      ...(data.strokeCount != null ? { strokes: data.strokeCount } : {}),
+      raw: data,
     });
   }
 

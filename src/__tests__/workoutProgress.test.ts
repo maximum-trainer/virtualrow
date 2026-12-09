@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { WorkoutProgressController, segmentSpeedFactor } from '../lib/utils/workoutProgress';
-import type { PM5Data, StructuredWorkout, WorkoutSegment } from '../lib/types/index';
+import type { StructuredWorkout, WorkoutSegment } from '../lib/types/index';
+import { ReadingNormaliser, type RawReading, type RowReading } from '../lib/domain/rowReading';
 
 /**
  * Segment progression, tested against the acceptance criteria of #67 (ported
@@ -30,17 +31,26 @@ const workoutOf = (segments: WorkoutSegment[]): StructuredWorkout => ({
   createdAt: new Date(),
 });
 
-// `PM5Data.elapsedTime` is seconds, matching what pm5-base.js and
-// ftmsBluetoothService emit. The earlier `seconds * 1000` fixture hid
-// #1120: WorkoutProgressController was dividing seconds by 1000.
-const reading = (seconds: number, meters: number, extra: Partial<PM5Data> = {}): PM5Data => ({
-  elapsedTime: seconds,
-  distance: meters,
-  ...extra,
-});
+// #1121 — the controller now takes a `RowReading`, which is already
+// session-relative. The test normaliser mirrors what the ride session's
+// service does in production so the (seconds, metres) pair passed in reads
+// as session-relative at the controller's input.
+const makeNormaliser = () => {
+  const n = new ReadingNormaliser();
+  // Prime with zeros so the first `reading(t, d)` is interpreted as
+  // "t seconds in, d metres covered since the session started".
+  n.next({ elapsedTime: 0, distance: 0 });
+  return n;
+};
 
-const start = (segments: WorkoutSegment[]): WorkoutProgressController =>
-  new WorkoutProgressController(workoutOf(segments));
+let normaliser = makeNormaliser();
+const reading = (seconds: number, meters: number, extra: Partial<RawReading> = {}): RowReading =>
+  normaliser.next({ elapsedTime: seconds, distance: meters, ...extra });
+
+const start = (segments: WorkoutSegment[]): WorkoutProgressController => {
+  normaliser = makeNormaliser();
+  return new WorkoutProgressController(workoutOf(segments));
+};
 
 describe('workout progression (#445, ported from #67)', () => {
   describe('time-based segments', () => {
@@ -138,7 +148,7 @@ describe('workout progression (#445, ported from #67)', () => {
         segment({ order: 2, duration: 60 }),
       ]);
       c.update(reading(30, 100));
-      c.resumeAfterGap();
+      normaliser.resumeAfterGap();
       const resumed = c.update(reading(210, 102));
       expect(resumed.currentSegmentIndex).toBe(0);
       expect(resumed.segmentElapsedTime).toBe(30);
@@ -148,7 +158,7 @@ describe('workout progression (#445, ported from #67)', () => {
     it('picks the segment up where it left off once data resumes', () => {
       const c = start([segment({ order: 0, duration: 60 }), segment({ order: 1, duration: 60 })]);
       c.update(reading(30, 100));
-      c.resumeAfterGap();
+      normaliser.resumeAfterGap();
       c.update(reading(210, 102));
       expect(c.update(reading(240, 220)).currentSegmentIndex).toBe(1);
     });
@@ -162,14 +172,14 @@ describe('workout progression (#445, ported from #67)', () => {
     it('still counts distance rowed, because that work really happened', () => {
       const c = start([segment({ order: 0, distance: 500 })]);
       c.update(reading(30, 100));
-      c.resumeAfterGap();
+      normaliser.resumeAfterGap();
       expect(c.update(reading(210, 500)).isComplete).toBe(true);
     });
 
     it('reports total elapsed as time rowed, not time the erg was switched on', () => {
       const c = start([segment({ order: 0, duration: 600 })]);
       c.update(reading(30, 100));
-      c.resumeAfterGap();
+      normaliser.resumeAfterGap();
       expect(c.update(reading(210, 102)).totalElapsedTime).toBe(30);
     });
 
