@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import type { WorkoutSession } from '../types/index';
-  import { formatPace } from '../utils/formatters';
+  import { formatSplitTenths } from '../utils/formatters';
   import RowBreakdown from './RowBreakdown.svelte';
   import './GuestSessionSummary.css';
 
@@ -86,7 +86,7 @@
       </div>
       <div class="guest-stat">
         <span class="guest-stat-label">Avg Pace</span>
-        <span class="guest-stat-value">{formatPace(session.averagePace)}<span class="guest-stat-unit">/500m</span></span>
+        <span class="guest-stat-value">{formatSplitTenths(session.averagePace)}<span class="guest-stat-unit">/500m</span></span>
       </div>
       <div class="guest-stat">
         <span class="guest-stat-label">Calories</span>
