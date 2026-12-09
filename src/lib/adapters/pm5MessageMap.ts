@@ -1,0 +1,45 @@
+// =============================================================================
+// Map a decoded PM5 message's field bag to the `PM5Data` the app runs against.
+//
+// Pulled out of `Concept2BluetoothService.handlePM5Message` (`bluetoothService.ts`)
+// so the end-to-end replay harness (#1124) can walk real recorded PM5
+// characteristic frames through the same wire-to-domain translation the live
+// Bluetooth path uses — if the live mapping changes shape, the replay test
+// changes with it.
+// =============================================================================
+
+import type { PM5MessageData } from '../vendor/pm5-base.js';
+import type { PM5Data } from '../types/index';
+
+/**
+ * Translate a PM5 wrapper field bag (whatever subset of fields the frame type
+ * carried) to the partial `PM5Data` the app merges into its running state.
+ *
+ * Pure and total: every field is copied under the invariant that it is only
+ * written when present. The function mirrors `handlePM5Message` in
+ * `bluetoothService.ts:181` field-for-field; keep the two in lockstep.
+ */
+export function pm5MessageToData(data: PM5MessageData | undefined | null): Partial<PM5Data> {
+  const parsed: Partial<PM5Data> = {};
+  if (!data) return parsed;
+
+  if (data.currentPace != null) parsed.pace = Number(data.currentPace);
+  else if (data.averagePace != null) parsed.pace = Number(data.averagePace);
+  if (data.elapsedTime != null) parsed.elapsedTime = Number(data.elapsedTime);
+  if (data.distance != null) parsed.distance = Number(data.distance);
+  if (data.strokeRate != null) parsed.cadence = Number(data.strokeRate);
+  if (data.heartRate != null) parsed.heartRate = Number(data.heartRate);
+  if (data.averagePower != null) parsed.power = Number(data.averagePower);
+  else if (data.strokePower != null) parsed.power = Number(data.strokePower);
+  if (data.driveLength != null) parsed.driveLength = Number(data.driveLength);
+  if (data.driveTime != null) parsed.driveTime = Number(data.driveTime);
+  if (data.strokeRecoveryTime != null) parsed.strokeRecoveryTime = Number(data.strokeRecoveryTime);
+  if (data.strokeDistance != null) parsed.strokeDistance = Number(data.strokeDistance);
+  if (data.peakDriveForce != null) parsed.peakDriveForce = Number(data.peakDriveForce);
+  if (data.averageDriveForce != null) parsed.averageDriveForce = Number(data.averageDriveForce);
+  if (data.workPerStroke != null) parsed.workPerStroke = Number(data.workPerStroke);
+  if (data.strokeCount != null) parsed.strokeCount = Number(data.strokeCount);
+  if (data.totalCalories != null) parsed.calories = Number(data.totalCalories);
+  if (data.dragFactor != null) parsed.dragFactor = Number(data.dragFactor);
+  return parsed;
+}
