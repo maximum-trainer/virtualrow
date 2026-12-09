@@ -42,11 +42,27 @@ export interface GameSessionTelemetryPayload extends GameSessionTelemetryInput {
   anonUserId: string | null;
 }
 
+/**
+ * A fresh anonymous id from the platform's secure generator. Never
+ * Math.random (CodeQL js/insecure-randomness): with no Web Crypto there is
+ * no id, and the payload carries null.
+ */
+function newAnonUserId(): string | null {
+  if (typeof crypto === 'undefined') return null;
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  if (typeof crypto.getRandomValues === 'function') {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return `anon-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  }
+  return null;
+}
+
 function readAnonUserId(): string | null {
   try {
     const existing = localStorage.getItem(ANON_USER_ID_KEY);
     if (existing && existing.length > 0) return existing;
-    const uuid = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `anon-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const uuid = newAnonUserId();
+    if (!uuid) return null;
     localStorage.setItem(ANON_USER_ID_KEY, uuid);
     return uuid;
   } catch {
