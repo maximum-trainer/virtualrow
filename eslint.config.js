@@ -101,6 +101,65 @@ export default defineConfig([
     },
   },
 
+  // #1121 FR5 — `PM5Data` is the raw wire frame from the BLE/FTMS adapters.
+  // Every other consumer (progression, HUD, ghost gap, FIT sampler) sees the
+  // session-relative `RowReading` instead. Enforced here so a later change
+  // that quietly reaches into the raw frame from a UI or domain file fails
+  // the lint rather than silently re-introducing the offset bugs.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [
+      // Adapters are where PM5Data lives; the normaliser consumes it there.
+      'src/lib/adapters/**',
+      // The type itself and the simulator services it crosses.
+      'src/lib/types/**',
+      // The ride-session store subscribes to the BLE adapter's `data` event,
+      // which is typed `unknown`; it narrows to PM5Data at the subscription
+      // seam, then normalises with the service's own normaliser before
+      // forwarding anything a consumer reads.
+      'src/lib/ui/rideSession.svelte.ts',
+      // Tests under src/__tests__/ hand PM5Data fixtures to the service and
+      // the simulator; a test can exercise the whole adapter boundary.
+      'src/__tests__/**',
+      '**/__tests__/**',
+      // Vendored legacy / debug / device panels that display raw device frames.
+      'src/lib/vendor/**',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '../types/index',
+              importNames: ['PM5Data'],
+              message:
+                '#1121 FR5: use `RowReading` from src/lib/domain/rowReading. PM5Data is confined to src/lib/adapters/.',
+            },
+            {
+              name: '../types',
+              importNames: ['PM5Data'],
+              message:
+                '#1121 FR5: use `RowReading` from src/lib/domain/rowReading. PM5Data is confined to src/lib/adapters/.',
+            },
+            {
+              name: '../../types/index',
+              importNames: ['PM5Data'],
+              message:
+                '#1121 FR5: use `RowReading` from src/lib/domain/rowReading. PM5Data is confined to src/lib/adapters/.',
+            },
+            {
+              name: '../../lib/types/index',
+              importNames: ['PM5Data'],
+              message:
+                '#1121 FR5: use `RowReading` from src/lib/domain/rowReading. PM5Data is confined to src/lib/adapters/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // A spec that imports the base `test` is a spec whose renderer can die
   // without anyone noticing.
   //

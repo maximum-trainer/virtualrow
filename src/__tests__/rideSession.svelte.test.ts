@@ -18,6 +18,7 @@ import type {
   RideSessionAuth,
 } from '../lib/ui/rideSession.svelte';
 import type { PM5Data, WaterRoute, WorkoutSession } from '../lib/types/index';
+import { ReadingNormaliser, type RowReading } from '../lib/domain/rowReading';
 import type { GhostChoice } from '../lib/ui/ghostChoice';
 import type { RowerType, SessionState } from '../lib/ui/sessionStore.svelte';
 
@@ -101,11 +102,25 @@ function setup(
   } as unknown as WorkoutSession;
   if (over.session) current = { ...current, ...over.session } as WorkoutSession;
 
+  // #1121 — the ride session reads session-relative readings from the
+  // service. The mock keeps a normaliser so `getLatestReading` stays in
+  // step with the stream the test emits.
+  //
+  // Primed with a (0 s, 0 m) frame so the first packet a test emits is
+  // interpreted as session-relative from zero (what a fresh PM5 connection
+  // starts at). Tests that need the mid-piece-connect semantics prime their
+  // own normaliser.
+  const normaliser = new ReadingNormaliser();
+  normaliser.next({ elapsedTime: 0, distance: 0 });
+  let latestReading: RowReading | null = null;
   const deps: Partial<RideSessionDeps> = {
     workoutService: {
-      updateSessionWithPM5Data: vi.fn(),
+      updateSessionWithPM5Data: vi.fn((data: PM5Data) => {
+        latestReading = normaliser.next(data);
+      }),
       updateSessionHeartRate: vi.fn(),
       getCurrentSession: vi.fn(() => current),
+      getLatestReading: vi.fn(() => latestReading),
       pauseSession: vi.fn(),
       resumeSession: vi.fn(),
       endSession: vi.fn(() => current),
