@@ -17,7 +17,7 @@
  * (defaulting to the production singletons) so a test drives the pipeline with
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
-import type { PM5Data, HeartRateSample, WaterRoute, WorkoutSession } from '../types/index';
+import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession } from '../types/index';
 import type { RowReading } from '../domain/rowReading';
 import { bluetoothService } from '../adapters/bluetoothService';
 import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
@@ -85,6 +85,8 @@ export interface RideSessionSession {
     tick(reading: RowReading): void;
     /** The structured workout's speed factor, undefined for a free row. */
     readonly speedFactor?: number;
+    /** Progress snapshot read after `tick`, so the ride mirrors it onto the session (#1125 FR4). */
+    readonly progress: WorkoutProgress | null;
   };
 }
 
@@ -115,6 +117,7 @@ export interface RideSessionDeps {
     | 'endSession'
     | 'setLoopActive'
     | 'setReversibleActive'
+    | 'updateWorkoutProgress'
   >;
   bluetoothService: RowerEventSource;
   ftmsBluetoothService: RowerEventSource;
@@ -702,7 +705,18 @@ export class RideSessionStore {
       const reading = this.#deps.workoutService.getLatestReading();
       this.reading = reading;
       // Advance the structured workout, if one is running; no-op for a free row.
-      if (reading) this.#session.currentWorkout.tick(reading);
+      if (reading) {
+        this.#session.currentWorkout.tick(reading);
+        // #1125 FR4 — mirror the progress onto the session so the FIT encoder
+        // can emit one lap per workout segment. `updateWorkoutProgress` detects
+        // the segment-index transition and appends an `intervalBoundaries`
+        // entry at the current reading's time and distance.
+        if (this.#session.currentWorkout.progress) {
+          this.#deps.workoutService.updateWorkoutProgress(
+            this.#session.currentWorkout.progress,
+          );
+        }
+      }
 
       if (!this.#session.sessionActive) return;
       if (latest.heartRate) {
