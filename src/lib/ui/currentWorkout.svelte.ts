@@ -13,11 +13,11 @@
  * See #445 FR1/FR7/AC12.
  */
 import type {
-  PM5Data,
   StructuredWorkout,
   WorkoutProgress,
   WorkoutSegment,
 } from '../types/index';
+import type { RowReading } from '../domain/rowReading';
 import { validateWorkout, expandRepeats } from '../utils/workoutPlan';
 import { WorkoutProgressController, segmentSpeedFactor } from '../utils/workoutProgress';
 
@@ -75,10 +75,10 @@ export class CurrentWorkoutStore {
     this.progress = null;
   }
 
-  /** Feed a rower reading in; ignored unless a workout is running. */
-  tick(pm5Data: PM5Data): void {
+  /** Feed a normalised reading in (#1121); ignored unless a workout is running. */
+  tick(reading: RowReading): void {
     if (!this.isRunning || !this.#controller) return;
-    const next = this.#controller.update(pm5Data);
+    const next = this.#controller.update(reading);
     this.progress = next;
     if (next.isComplete) {
       this.#controller = null;

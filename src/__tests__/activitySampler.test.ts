@@ -76,7 +76,9 @@ describe('activity sampler (issue #221, R1)', () => {
       peakDriveForce: 890,
       averageDriveForce: 667,
       workPerStroke: 490,
-      strokeCount: 12,
+      // #1121 — strokeCount is session-relative; this first reading sets the
+      // offset, so the sample reads 0 strokes (the row has not pulled yet).
+      strokeCount: 0,
     });
   });
 

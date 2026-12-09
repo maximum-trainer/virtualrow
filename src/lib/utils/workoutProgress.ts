@@ -22,7 +22,8 @@
  *   through {@link resumeAfterGap} and the next reading's jump in elapsed
  *   time is discounted.
  */
-import type { PM5Data, StructuredWorkout, WorkoutProgress, WorkoutSegment } from '../types/index';
+import type { StructuredWorkout, WorkoutProgress, WorkoutSegment } from '../types/index';
+import type { RowReading } from '../domain/rowReading';
 import { expandRepeats } from './workoutPlan';
 
 /**
@@ -42,9 +43,6 @@ export class WorkoutProgressController {
 
   private segmentStartElapsedSec = 0;
   private segmentStartDistanceM = 0;
-  private lastReadingElapsedSec: number | null = null;
-  private notRowedSec = 0;
-  private rebaseOnNextReading = false;
 
   constructor(workout: StructuredWorkout) {
     this.workout = workout;
@@ -72,31 +70,30 @@ export class WorkoutProgressController {
   }
 
   /**
-   * The rower's ergometer went away and has come back. The next reading's
-   * jump in elapsed time is not the rower's work, so it is discounted.
+   * #1121 — a kept pause-time discount for the normaliser that feeds the
+   * `RowReading`. The controller no longer owns the discount itself (the
+   * `ReadingNormaliser` applies it upstream), so this is a convenience
+   * forwarder for callers who hand the controller a store and expect a
+   * single switchboard. No-op if the controller is detached from a
+   * normaliser.
+   *
+   * @deprecated route the gap signal through `ReadingNormaliser.resumeAfterGap()`
+   *   directly where you can.
    */
   resumeAfterGap(): void {
-    this.rebaseOnNextReading = true;
+    // Intentionally empty: the normaliser upstream owns the discount
+    // (#1121 FR6). Kept so `CurrentWorkoutStore.setDeviceConnected` can
+    // still call it while the switchboard moves.
   }
 
   /**
    * Feed the next reading in and get back the updated progress. Returns a
-   * fresh object each time so a React `setState` on the reference triggers
-   * a re-render.
+   * fresh object each time so a Svelte `$state` reassignment triggers an
+   * update.
    */
-  update(pm5Data: PM5Data): WorkoutProgress {
-    // `PM5Data.elapsedTime` is seconds (pm5-base.js scales the 24-bit
-    // centisecond field by 0.01; FTMS sends whole seconds). An earlier
-    // `/ 1000` here left a 5-minute time segment needing 5,000 minutes to
-    // complete; see #1120 and the matching fix in workoutService.ts.
-    const readingElapsedSec = Math.floor(pm5Data.elapsedTime);
-    if (this.rebaseOnNextReading && this.lastReadingElapsedSec !== null) {
-      this.notRowedSec += Math.max(0, readingElapsedSec - this.lastReadingElapsedSec);
-    }
-    this.rebaseOnNextReading = false;
-    this.lastReadingElapsedSec = readingElapsedSec;
-
-    const elapsedSeconds = readingElapsedSec - this.notRowedSec;
+  update(reading: RowReading): WorkoutProgress {
+    const elapsedSeconds = Math.floor(reading.t as number);
+    const distanceMeters = reading.d as number;
     this.progress.totalElapsedTime = elapsedSeconds;
     this.progress.segmentElapsedTime = elapsedSeconds - this.segmentStartElapsedSec;
 
@@ -107,16 +104,16 @@ export class WorkoutProgressController {
         (this.progress.segmentElapsedTime / segment.duration) * 100,
       );
       if (this.progress.segmentElapsedTime >= segment.duration) {
-        this.advance(elapsedSeconds, pm5Data.distance);
+        this.advance(elapsedSeconds, distanceMeters);
       }
     } else if (segment.distance) {
-      const distanceInSegment = pm5Data.distance - this.segmentStartDistanceM;
+      const distanceInSegment = distanceMeters - this.segmentStartDistanceM;
       this.progress.segmentProgress = Math.min(
         100,
         (distanceInSegment / segment.distance) * 100,
       );
       if (distanceInSegment >= segment.distance) {
-        this.advance(elapsedSeconds, pm5Data.distance);
+        this.advance(elapsedSeconds, distanceMeters);
       }
     }
 
@@ -127,9 +124,8 @@ export class WorkoutProgressController {
       );
     }
 
-    this.checkCompliance(pm5Data);
+    this.checkCompliance(reading);
 
-    // Copy so a React setState on the reference actually re-renders.
     this.progress = { ...this.progress };
     return this.progress;
   }
@@ -150,49 +146,50 @@ export class WorkoutProgressController {
     }
   }
 
-  private checkCompliance(pm5Data: PM5Data): void {
+  private checkCompliance(reading: RowReading): void {
     const segment = this.progress.currentSegment;
     let isOnTarget = true;
     let deviation = 0;
 
+    const pace = reading.pace as number | undefined;
+    const power = reading.power as number | undefined;
+    const hr = reading.hr;
+
     if (
       segment.targetPaceMin !== undefined &&
       segment.targetPaceMax !== undefined &&
-      pm5Data.pace
+      pace
     ) {
       const min = segment.targetPaceMin * (1 - PACE_TARGET_TOLERANCE_PERCENT / 100);
       const max = segment.targetPaceMax * (1 + PACE_TARGET_TOLERANCE_PERCENT / 100);
-      if (pm5Data.pace < min) {
+      if (pace < min) {
         isOnTarget = false;
-        deviation = ((min - pm5Data.pace) / min) * 100;
-      } else if (pm5Data.pace > max) {
+        deviation = ((min - pace) / min) * 100;
+      } else if (pace > max) {
         isOnTarget = false;
-        deviation = -((pm5Data.pace - max) / max) * 100;
+        deviation = -((pace - max) / max) * 100;
       }
     }
 
-    if (segment.targetPower !== undefined && pm5Data.power) {
+    if (segment.targetPower !== undefined && power) {
       const tolerance = segment.targetPower * (POWER_TARGET_TOLERANCE_PERCENT / 100);
-      if (Math.abs(pm5Data.power - segment.targetPower) > tolerance) {
+      if (Math.abs(power - segment.targetPower) > tolerance) {
         isOnTarget = false;
-        deviation = ((pm5Data.power - segment.targetPower) / segment.targetPower) * 100;
+        deviation = ((power - segment.targetPower) / segment.targetPower) * 100;
       }
     }
 
     if (
       segment.targetHeartRateMin !== undefined &&
       segment.targetHeartRateMax !== undefined &&
-      pm5Data.heartRate
+      hr
     ) {
-      if (
-        pm5Data.heartRate < segment.targetHeartRateMin ||
-        pm5Data.heartRate > segment.targetHeartRateMax
-      ) {
+      if (hr < segment.targetHeartRateMin || hr > segment.targetHeartRateMax) {
         isOnTarget = false;
         deviation =
-          pm5Data.heartRate < segment.targetHeartRateMin
-            ? -((segment.targetHeartRateMin - pm5Data.heartRate) / segment.targetHeartRateMin) * 100
-            : ((pm5Data.heartRate - segment.targetHeartRateMax) / segment.targetHeartRateMax) * 100;
+          hr < segment.targetHeartRateMin
+            ? -((segment.targetHeartRateMin - hr) / segment.targetHeartRateMin) * 100
+            : ((hr - segment.targetHeartRateMax) / segment.targetHeartRateMax) * 100;
       }
     }
 
