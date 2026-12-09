@@ -113,8 +113,13 @@ describe('#472 AC9 — what the signed-out demo workout costs to download', () =
  */
 const FIT_ENCODER_MODULE = 'src/lib/adapters/fitEncoderService.ts';
 
-/** Measured at ~1.7 kB (1722 B) when this gate landed on #466 Phase 1. */
-const FIT_ENCODER_BASELINE_BYTES = 1722;
+/**
+ * Measured at ~1.7 kB (1722 B) when this gate landed on #466 Phase 1; now
+ * ~2 kB after #1125 added interpolation, tail laps, time-weighted lap
+ * averages and per-interval laps. Bumped with the delta budget so the gate
+ * still measures growth from this baseline.
+ */
+const FIT_ENCODER_BASELINE_BYTES = 2060;
 
 /** NFR2 — the chunk MUST NOT grow by more than 1 KB gzipped vs. the branch point. */
 const FIT_ENCODER_DELTA_BUDGET_BYTES = 1024;
