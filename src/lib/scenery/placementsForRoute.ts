@@ -24,6 +24,8 @@
 import type { Furniture } from './courseFurniture';
 import type { RoutePlacement, RoutePlacementsRegistry } from './routePlacements';
 import { placementsForRoute as tierRPlacementsForRoute } from './routePlacements';
+import { resolveAnchorsOnRoute, venueOfCourse } from './routeVenues';
+import type { Coordinate } from '../types/index';
 
 /**
  * One placement in the engine's canonical form, normalised across the
@@ -77,6 +79,16 @@ export interface ComposePlacementsInput {
   /** Parsed tier-r registry, from `route-placements.json`. */
   readonly tierR?: RoutePlacementsRegistry | null;
   /**
+   * The variation being rowed, in the engine's scene frame: its first
+   * coordinate (the scene origin) and its curve. Lets a venue's anchored
+   * kits land at their real-world spot on this variation. Absent → only
+   * course-keyed placements apply.
+   */
+  readonly routeGeometry?: {
+    readonly origin: Coordinate;
+    readonly curvePoints: ReadonlyArray<readonly [number, number, number]>;
+  } | null;
+  /**
    * Hand-authored extras from `ROUTE_EXTRAS` (#690). Already in
    * `Furniture` shape — the composite normalises them.
    */
@@ -96,6 +108,29 @@ const tierRToComposed = (p: RoutePlacement, routeMeters: number): ComposedPlacem
   source: 'tier-r',
   distanceAlongRouteMeters: p.distanceAlongRouteMeters,
 });
+
+/**
+ * The course's own course-keyed placements, then its venue's anchors laid on
+ * this variation's curve. A model listed both ways keeps the course-keyed entry.
+ */
+const tierRForCourse = (
+  registry: RoutePlacementsRegistry,
+  courseId: string,
+  routeMeters: number,
+  geometry: ComposePlacementsInput['routeGeometry'],
+): ComposedPlacement[] => {
+  const own = tierRPlacementsForRoute(registry, courseId);
+  const venue = venueOfCourse(registry.venues, courseId);
+  const anchored = venue && geometry && geometry.curvePoints.length >= 2
+    ? resolveAnchorsOnRoute({
+      anchors: venue.venue.anchors,
+      origin: geometry.origin,
+      curvePoints: geometry.curvePoints,
+      routeMeters,
+    }).filter((p) => !own.some((o) => o.modelId === p.modelId))
+    : [];
+  return [...own, ...anchored].map((p) => tierRToComposed(p, routeMeters));
+};
 
 const furnitureToComposed = (f: Furniture): ComposedPlacement => ({
   modelId: f.id,
@@ -119,11 +154,9 @@ const furnitureToComposed = (f: Furniture): ComposedPlacement => ({
 export const composePlacementsForRoute = (
   input: ComposePlacementsInput,
 ): readonly ComposedPlacement[] => {
-  const { courseId, routeMeters, tierR, handAuthored, synthetic } = input;
+  const { courseId, routeMeters, tierR, handAuthored, synthetic, routeGeometry } = input;
 
-  const tierRList = tierR && courseId
-    ? tierRPlacementsForRoute(tierR, courseId).map((p) => tierRToComposed(p, routeMeters))
-    : [];
+  const tierRList = tierR && courseId ? tierRForCourse(tierR, courseId, routeMeters, routeGeometry) : [];
   if (tierRList.length > 0) return tierRList;
 
   const handList = (handAuthored ?? []).map(furnitureToComposed);

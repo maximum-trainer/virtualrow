@@ -1,14 +1,21 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "VirtualRow route placements",
-  "description": "Per-route scenery placements for the llm-cad generation workflow (#449 FR6/D6/D7). The engine reads this file alongside the generic kit, filters by the current route's rownative externalId, and places each tier-r GLB on the engine's RouteCurve at the declared distance / bank.",
+  "description": "Per-route scenery placements for the llm-cad generation workflow (#449 FR6/D6/D7). The engine reads this file alongside the generic kit, filters by the current route's rownative externalId, and places each tier-r GLB on the engine's RouteCurve at the declared distance / bank. v3 adds `venues`: each kit stored once as a real-world anchor (lat, lng) for every rownative course (route variation) that rows the same water; the engine resolves anchors against the variation being rowed.",
   "type": "object",
-  "required": ["$schemaVersion", "placements"],
+  "required": [
+    "$schemaVersion",
+    "placements"
+  ],
   "additionalProperties": false,
   "properties": {
     "$schemaVersion": {
       "type": "integer",
-      "enum": [1, 2]
+      "enum": [
+        1,
+        2,
+        3
+      ]
     },
     "placements": {
       "type": "object",
@@ -16,7 +23,19 @@
       "patternProperties": {
         "^[A-Za-z0-9_-]{1,128}$": {
           "type": "array",
-          "items": { "$ref": "#/definitions/placement" }
+          "items": {
+            "$ref": "#/definitions/placement"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "venues": {
+      "type": "object",
+      "description": "v3 — keyed by venue id. A venue is one stretch of water; `courses` lists every rownative course that rows it.",
+      "patternProperties": {
+        "^[A-Za-z0-9_-]{1,128}$": {
+          "$ref": "#/definitions/venue"
         }
       },
       "additionalProperties": false
@@ -36,17 +55,166 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "modelId": { "type": "string", "pattern": "^r-[A-Za-z0-9_-]{1,196}$" },
-        "assetPath": { "type": "string", "pattern": "^/assets/scenery/tier-r/[A-Za-z0-9_/-]+\\.glb$" },
-        "distanceAlongRouteMeters": { "type": "number", "minimum": 0 },
-        "bankSide": { "type": "string", "enum": ["left", "right", "centre"] },
-        "lateralOffsetMeters": { "type": "number" },
-        "orientationDegrees": { "type": "number", "minimum": -360, "maximum": 360 },
-        "scale": { "type": "number", "exclusiveMinimum": 0 },
-        "sourceRun": { "type": "string" },
+        "modelId": {
+          "type": "string",
+          "pattern": "^r-[A-Za-z0-9_-]{1,196}$"
+        },
+        "assetPath": {
+          "type": "string",
+          "pattern": "^/assets/scenery/tier-r/[A-Za-z0-9_/-]+\\.glb$"
+        },
+        "distanceAlongRouteMeters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bankSide": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "centre"
+          ]
+        },
+        "lateralOffsetMeters": {
+          "type": "number"
+        },
+        "orientationDegrees": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sourceRun": {
+          "type": "string"
+        },
         "castsShadow": {
           "description": "#692 FR5 (v2) — opt this placement out of (false) or into (true) the shadow-depth cascade. Undefined falls through to the engine's per-model default.",
           "type": "boolean"
+        }
+      }
+    },
+    "venue": {
+      "type": "object",
+      "required": [
+        "name",
+        "courses",
+        "anchors"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "courses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          }
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/anchor"
+          }
+        }
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "required": [
+        "modelId",
+        "assetPath",
+        "lat",
+        "lng",
+        "kind",
+        "authoredLateralMeters",
+        "orientationDegrees",
+        "scale",
+        "sourceCourseId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "modelId": {
+          "type": "string",
+          "pattern": "^r-[A-Za-z0-9_-]{1,196}$"
+        },
+        "assetPath": {
+          "type": "string",
+          "pattern": "^/assets/scenery/tier-r/[A-Za-z0-9_/-]+\\.glb$"
+        },
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lng": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bank",
+            "span"
+          ]
+        },
+        "authoredLateralMeters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "orientationDegrees": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "castsShadow": {
+          "type": "boolean"
+        },
+        "sourceCourseId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "sourceGates": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sourceRun": {
+          "type": "string"
+        },
+        "osm": {
+          "type": "object",
+          "description": "The OpenStreetMap feature this kit was snapped to (snap-osm.mjs).",
+          "required": [
+            "type",
+            "id",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "node",
+                "way",
+                "relation"
+              ]
+            },
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
         }
       }
     }

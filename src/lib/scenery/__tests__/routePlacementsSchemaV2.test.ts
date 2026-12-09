@@ -20,8 +20,8 @@ const validEntry = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('#692 routePlacements schema v2 (castsShadow)', () => {
-  it('exports v2 as the newest schema version', () => {
-    expect(ROUTE_PLACEMENTS_SCHEMA_VERSION).toBe(2);
+  it('still accepts v1 and v2 now that v3 (venues) is the newest', () => {
+    expect(ROUTE_PLACEMENTS_SCHEMA_VERSION).toBe(3);
     expect(ROUTE_PLACEMENTS_SCHEMA_VERSIONS).toContain(1);
     expect(ROUTE_PLACEMENTS_SCHEMA_VERSIONS).toContain(2);
   });
@@ -55,8 +55,8 @@ describe('#692 routePlacements schema v2 (castsShadow)', () => {
 
   it('rejects an unsupported schema version', () => {
     expect(() =>
-      parseRoutePlacements({ $schemaVersion: 3, placements: {} }),
-    ).toThrow(/unsupported .*3/);
+      parseRoutePlacements({ $schemaVersion: 4, placements: {} }),
+    ).toThrow(/unsupported .*4/);
   });
 
   it('rejects a non-boolean castsShadow', () => {

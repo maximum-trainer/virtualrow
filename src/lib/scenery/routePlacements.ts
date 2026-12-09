@@ -11,16 +11,18 @@
  * workflow (FR5 / NFR2).
  */
 
+import type { RouteVenue, VenueAnchor } from './routeVenues';
+
 /**
  * Schema versions this parser accepts. #692 FR6 adds v2 with an optional
  * `castsShadow` per placement so an llm-cad placement can opt a prop out
  * of the shadow-depth cascade without the engine having to hard-code a
  * SHADOW_NEUTRAL set. v1 payloads continue to parse unchanged.
  */
-export const ROUTE_PLACEMENTS_SCHEMA_VERSIONS = [1, 2] as const;
+export const ROUTE_PLACEMENTS_SCHEMA_VERSIONS = [1, 2, 3] as const;
 export type RoutePlacementsSchemaVersion = (typeof ROUTE_PLACEMENTS_SCHEMA_VERSIONS)[number];
 /** The newest version this parser emits when it normalises a payload. */
-export const ROUTE_PLACEMENTS_SCHEMA_VERSION: RoutePlacementsSchemaVersion = 2;
+export const ROUTE_PLACEMENTS_SCHEMA_VERSION: RoutePlacementsSchemaVersion = 3;
 
 /** One placement entry as emitted by llm-cad per course (FR6). */
 export interface RoutePlacement {
@@ -44,7 +46,13 @@ export interface RoutePlacement {
 /** Shape on disk (`route-placements.json`). */
 export interface RoutePlacementsRegistry {
   readonly $schemaVersion: RoutePlacementsSchemaVersion;
+  /** Course-keyed placements (v1/v2); kits that have no real-world anchor yet. */
   readonly placements: Readonly<Record<string, readonly RoutePlacement[]>>;
+  /**
+   * v3 — kits as real-world anchors, grouped by venue so every variation of
+   * one stretch of water draws them at the same place (`routeVenues.ts`).
+   */
+  readonly venues?: Readonly<Record<string, RouteVenue>>;
 }
 
 /**
@@ -83,7 +91,105 @@ export const parseRoutePlacements = (value: unknown): RoutePlacementsRegistry =>
     }
     out[routeId] = list.map((raw, i) => validatePlacement(routeId, i, raw));
   }
-  return { $schemaVersion: version as RoutePlacementsSchemaVersion, placements: out };
+  const venues = root['venues'] === undefined ? undefined : parseVenues(root['venues']);
+  return {
+    $schemaVersion: version as RoutePlacementsSchemaVersion,
+    placements: out,
+    ...(venues ? { venues } : {}),
+  };
+};
+
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+const parseVenues = (value: unknown): Record<string, RouteVenue> => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('route-placements: `venues` must be an object');
+  }
+  const out: Record<string, RouteVenue> = {};
+  const seen = new Map<string, string>();
+  for (const [venueId, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!ID_PATTERN.test(venueId)) throw new Error(`route-placements: invalid venue id "${venueId}"`);
+    if (!raw || typeof raw !== 'object') throw new Error(`route-placements: venue ${venueId} must be an object`);
+    const v = raw as Record<string, unknown>;
+    const courses = v['courses'];
+    if (!Array.isArray(courses) || courses.some((c) => typeof c !== 'string' || !ID_PATTERN.test(c))) {
+      throw new Error(`route-placements: venue ${venueId}.courses must be course ids`);
+    }
+    for (const c of courses as string[]) {
+      const other = seen.get(c);
+      if (other) throw new Error(`route-placements: course ${c} is in venues ${other} and ${venueId}`);
+      seen.set(c, venueId);
+    }
+    const anchors = v['anchors'];
+    if (!Array.isArray(anchors)) throw new Error(`route-placements: venue ${venueId}.anchors must be an array`);
+    out[venueId] = {
+      name: typeof v['name'] === 'string' ? v['name'] : venueId,
+      courses: courses as string[],
+      anchors: anchors.map((a, i) => validateAnchor(venueId, i, a)),
+    };
+  }
+  return out;
+};
+
+const validateAnchor = (venueId: string, index: number, raw: unknown): VenueAnchor => {
+  const where = `route-placements: venue ${venueId}.anchors[${index}]`;
+  if (!raw || typeof raw !== 'object') throw new Error(`${where} must be an object`);
+  const a = raw as Record<string, unknown>;
+  const num = (key: string): number => {
+    const v = a[key];
+    if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`${where}.${key} must be a finite number`);
+    return v;
+  };
+  const modelId = a['modelId'];
+  if (typeof modelId !== 'string' || !/^r-[A-Za-z0-9_-]{1,196}$/.test(modelId)) {
+    throw new Error(`${where}.modelId must start with "r-"`);
+  }
+  const assetPath = a['assetPath'];
+  const tierRPrefix = ['', 'assets', 'scenery', 'tier-r', ''].join('/');
+  if (typeof assetPath !== 'string' || !assetPath.startsWith(tierRPrefix) || !assetPath.endsWith('.glb')) {
+    throw new Error(`${where}.assetPath must live under ${tierRPrefix} and end .glb`);
+  }
+  const lat = num('lat');
+  const lng = num('lng');
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error(`${where} lat/lng out of range`);
+  const kind = a['kind'];
+  if (kind !== 'bank' && kind !== 'span') throw new Error(`${where}.kind must be bank|span`);
+  const scale = num('scale');
+  if (scale <= 0) throw new Error(`${where}.scale must be > 0`);
+  const authoredLateralMeters = num('authoredLateralMeters');
+  if (authoredLateralMeters < 0) throw new Error(`${where}.authoredLateralMeters must be ≥ 0`);
+  const sourceCourseId = a['sourceCourseId'];
+  if (typeof sourceCourseId !== 'string' || !ID_PATTERN.test(sourceCourseId)) {
+    throw new Error(`${where}.sourceCourseId must be a course id`);
+  }
+  const castsShadow = a['castsShadow'];
+  if (castsShadow !== undefined && typeof castsShadow !== 'boolean') {
+    throw new Error(`${where}.castsShadow must be a boolean when present`);
+  }
+  const sourceGates = a['sourceGates'];
+  const sourceRun = a['sourceRun'];
+  const osm = a['osm'];
+  const osmRef =
+    osm && typeof osm === 'object'
+      ? (osm as Record<string, unknown>)
+      : undefined;
+  return {
+    modelId,
+    assetPath,
+    lat,
+    lng,
+    kind,
+    authoredLateralMeters,
+    orientationDegrees: num('orientationDegrees'),
+    scale,
+    sourceCourseId,
+    ...(typeof sourceGates === 'number' && Number.isFinite(sourceGates) ? { sourceGates } : {}),
+    ...(typeof castsShadow === 'boolean' ? { castsShadow } : {}),
+    ...(typeof sourceRun === 'string' && sourceRun ? { sourceRun } : {}),
+    ...(osmRef && typeof osmRef['type'] === 'string' && typeof osmRef['id'] === 'number' && typeof osmRef['name'] === 'string'
+      ? { osm: { type: osmRef['type'], id: osmRef['id'], name: osmRef['name'] } }
+      : {}),
+  };
 };
 
 const validatePlacement = (routeId: string, index: number, raw: unknown): RoutePlacement => {
