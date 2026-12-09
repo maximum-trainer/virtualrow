@@ -20,7 +20,7 @@
   import { getAuth } from './authContext';
   import { getServices } from './servicesContext';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
-  import { formatPace } from '../utils/formatters';
+  import { formatPaceTenths } from '../utils/formatters';
   import RowBreakdown from './RowBreakdown.svelte';
   import GhostVerdict from './GhostVerdict.svelte';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
@@ -211,7 +211,7 @@
       </div>
       <div class="session-stat">
         <span class="session-stat-label">Avg Pace</span>
-        <span class="session-stat-value">{formatPace(session.averagePace)}</span>
+        <span class="session-stat-value">{formatPaceTenths(session.averagePace)}</span>
       </div>
       {#if session.heartRateAvg !== undefined}
         <div class="session-stat">

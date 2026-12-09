@@ -23,7 +23,7 @@
   } from 'chart.js';
   import type { WorkoutSession } from '../types/index';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
-  import { formatCourseMetres, formatPace } from '../utils/formatters';
+  import { formatCourseMetres, formatPaceTenths } from '../utils/formatters';
   import {
     chartSeries,
     formatPbDelta,
@@ -136,7 +136,7 @@
       {#if personalBest === null || delta == null}
         First row on this route
       {:else}
-        Personal best {formatPace(personalBest)} · {formatPbDelta(delta)} today
+        Personal best {formatPaceTenths(personalBest)} · {formatPbDelta(delta)} today
       {/if}
     </p>
   {/if}

@@ -92,7 +92,7 @@ describe('RowBreakdown', () => {
   it('compares the average split with the best on this route', () => {
     render(RowBreakdown, { session: session({ averagePace: 123 }), personalBest: 125 });
     const pb = screen.getByTestId('row-pb');
-    expect(pb.textContent).toContain('Personal best 2:05/500m');
+    expect(pb.textContent).toContain('Personal best 2:05.0/500m');
     expect(pb.textContent).toContain('−0:02 today');
     expect(pb.getAttribute('data-trend')).toBe('faster');
   });

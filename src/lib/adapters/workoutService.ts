@@ -91,31 +91,32 @@ export class WorkoutService {
 
     this.currentSession.isActive = false;
     this.currentSession.endTime = new Date();
-    this.currentSession.duration =
-      Math.floor(
-        (this.currentSession.endTime.getTime() -
-          this.currentSession.startTime.getTime()) /
-          1000
-      ) || 1;
 
-    // Calculate average pace
-    if (this.currentSession.splits.length > 0) {
-      const totalPace = this.currentSession.splits.reduce(
-        (sum, split) => sum + split.pace,
-        0
-      );
-      this.currentSession.averagePace = Math.round(
-        totalPace / this.currentSession.splits.length
-      );
-    } else if (this.currentSession.distance > 0) {
-      // A split is cut every 500 m, so a shorter row produced none and the
-      // summary showed "--:--" for a piece the rower had just watched a live
-      // split for on every stroke. That is every warm-up, every short sprint,
-      // and everyone who stops early. The row's own distance and duration say
-      // the same thing the splits would have.
-      this.currentSession.averagePace = Math.round(
-        this.currentSession.duration / (this.currentSession.distance / 500),
-      );
+    // Duration is the erg's session-relative elapsed time (#1122 FR3). An
+    // earlier wall-clock overwrite — `(endTime - startTime) / 1000` — counted
+    // the countdown, the wait for the first stroke, and every pause, so a
+    // 2 000 m / 8:00 piece watched 20 s before the first pull reported 8:20
+    // and a slower average pace than the monitor. Fall back to wall-clock
+    // only when no PM5 reading arrived at all.
+    if (this.currentSession.duration <= 0) {
+      this.currentSession.duration =
+        Math.floor(
+          (this.currentSession.endTime.getTime() -
+            this.currentSession.startTime.getTime()) /
+            1000,
+        ) || 1;
+    }
+
+    // Session average pace (#1122 FR2): always computed from the row's own
+    // total distance and duration, with one tenth of a second preserved so
+    // the summary can show `1:59.8` the way the PM5 does. Mean-of-split-paces
+    // drifted because split pace carried the instantaneous pace at the
+    // boundary rather than the split's own average, and left a row shorter
+    // than 500 m with no average at all.
+    if (this.currentSession.distance > 0 && this.currentSession.duration > 0) {
+      this.currentSession.averagePace =
+        Math.round((this.currentSession.duration / (this.currentSession.distance / 500)) * 10) /
+        10;
     }
 
     // Persist heart rate aggregate metrics
@@ -183,17 +184,29 @@ export class WorkoutService {
 
     this.sampler.record(data, elapsedSeconds, this.currentSession.distance);
 
-    // Add splits at each 500m boundary crossed (catch up if we jumped multiple splits).
+    // Add splits at each 500 m boundary crossed (catch up if we jumped multiple
+    // splits). Split pace is the split's own average — (split seconds ÷ split
+    // metres) × 500, with one tenth kept (#1122 FR1) — not the instantaneous
+    // pace at the moment the boundary was crossed. RV-06 will interpolate the
+    // boundary timestamp rather than snapping to the sample that crossed it.
     while (true) {
       const lastSplit = this.currentSession.splits[this.currentSession.splits.length - 1];
       const lastSplitDistance = lastSplit ? lastSplit.distance : 0;
+      const lastSplitTime = lastSplit ? lastSplit.time : 0;
       const nextSplitDistance = lastSplitDistance + SPLIT_DISTANCE_METERS;
       if (this.currentSession.distance < nextSplitDistance) break;
+
+      const splitSeconds = Math.max(0, elapsedSeconds - lastSplitTime);
+      const splitMetres = nextSplitDistance - lastSplitDistance;
+      const splitPace =
+        splitMetres > 0 && splitSeconds > 0
+          ? Math.round((splitSeconds / splitMetres) * 500 * 10) / 10
+          : 0;
 
       const split: Split = {
         distance: nextSplitDistance,
         time: elapsedSeconds,
-        pace: data.pace || 0,
+        pace: splitPace,
         power: data.power,
         heartRate: data.heartRate,
         timestamp: new Date(),
@@ -252,6 +265,10 @@ export class WorkoutService {
 
   getStats() {
     const completedSessions = this.sessions.filter((s) => !s.isActive && !s.isGuest);
+    // `bestPace` is the fastest pace, so `Math.min` over `averagePace` — but a
+    // session that never got a pace (abandoned before any work) carries 0
+    // seconds per 500 m, which would win every time (#1122 FR5, RV-28).
+    const paced = completedSessions.filter((s) => s.averagePace > 0);
 
     return {
       totalWorkouts: completedSessions.length,
@@ -259,16 +276,12 @@ export class WorkoutService {
       totalTime: completedSessions.reduce((sum, s) => sum + s.duration, 0),
       totalCalories: completedSessions.reduce((sum, s) => sum + s.calories, 0),
       averagePace:
-        completedSessions.length > 0
+        paced.length > 0
           ? Math.round(
-              completedSessions.reduce((sum, s) => sum + s.averagePace, 0) /
-                completedSessions.length
-            )
+              (paced.reduce((sum, s) => sum + s.averagePace, 0) / paced.length) * 10,
+            ) / 10
           : 0,
-      bestPace:
-        completedSessions.length > 0
-          ? Math.min(...completedSessions.map((s) => s.averagePace))
-          : 0,
+      bestPace: paced.length > 0 ? Math.min(...paced.map((s) => s.averagePace)) : 0,
     };
   }
 
