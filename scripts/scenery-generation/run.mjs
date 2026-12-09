@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { COURSE_ID_PATTERN, ROWNATIVE_COURSE_BASE_URL } from './plan.mjs';
 import { ensureDrawable } from '../scenery-drawable.mjs';
+import { anchorCoursePlacements, dedupeAnchors, syncVenues } from './venues.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..');
@@ -55,6 +56,7 @@ export const FACADE_MAX_SIZE = 512;
 export const BARK_SET_MAX_BYTES = 1024 * 1024;
 
 const REGISTRY_PATH = ['public', 'assets', 'scenery', 'route-placements.json'];
+const INDEX_PATH = ['public', 'assets', 'rownative', 'rownative-index.json'];
 const SNAPSHOT_PATH = ['scripts', 'scenery-generation', 'processed-courses.json'];
 const TIER_R_PATH = ['public', 'assets', 'scenery', 'tier-r'];
 
@@ -317,6 +319,12 @@ export const processCourse = async ({ courseId, generate, fetchFn = fetch, workR
     return outcome;
   }
   outcome.courseSha = sha256(courseText);
+  try {
+    // Its gates anchor the new kits in the real world (venues.mjs).
+    outcome.course = JSON.parse(courseText);
+  } catch {
+    outcome.course = null;
+  }
 
   const work = await mkdtemp(join(workRoot ?? tmpdir(), `scenery-${courseId}-`));
   const courseJsonPath = join(work, `${courseId}.json`);
@@ -401,7 +409,28 @@ export const processCourse = async ({ courseId, generate, fetchFn = fetch, workR
  * failed course is retried next run. An existing GLB that differs from the new
  * one is kept and reported (D11: a hand edit is never overwritten).
  */
-export const applyOutcome = async ({ outcome, root, registry, snapshot, now, runId, runUrl }) => {
+/**
+ * File a course's new entries. In a v3 registry (venues) each entry becomes a
+ * real-world anchor in the course's venue, so every variation of that water
+ * draws it at the same place; an entry that cannot be anchored (fewer than two
+ * gates) and every entry in a v1/v2 registry stays course-keyed.
+ */
+export const mergeEntries = ({ registry, courseId, course, entries, indexEntry }) => {
+  const { [courseId]: _previous, ...others } = registry.placements ?? {};
+  if (!registry.venues || !course) {
+    return { ...registry, placements: { ...others, [courseId]: entries } };
+  }
+  const venues = structuredClone(registry.venues);
+  const { venueId, unanchored } = anchorCoursePlacements({ venues, courseId, course, indexEntry, placements: entries });
+  venues[venueId].anchors = dedupeAnchors(venues[venueId].anchors).kept;
+  return {
+    ...registry,
+    placements: unanchored.length > 0 ? { ...others, [courseId]: unanchored } : others,
+    venues,
+  };
+};
+
+export const applyOutcome = async ({ outcome, root, registry, snapshot, now, runId, runUrl, indexEntry }) => {
   const kept = [];
   if (outcome.admitted.length === 0) return { registry, snapshot, kept };
   const dir = join(root, ...TIER_R_PATH, outcome.courseId);
@@ -433,10 +462,7 @@ export const applyOutcome = async ({ outcome, root, registry, snapshot, now, run
     tex.diskPath = posix.join('public/assets/scenery/tier-r', outcome.courseId, tex.safe);
   }
   const entries = outcome.placements.map((p) => toRegistryEntry(outcome.courseId, p, runUrl));
-  const nextRegistry = {
-    ...registry,
-    placements: { ...registry.placements, [outcome.courseId]: entries },
-  };
+  const nextRegistry = mergeEntries({ registry, courseId: outcome.courseId, course: outcome.course, entries, indexEntry });
   const nextSnapshot = {
     ...snapshot,
     courses: {
@@ -448,7 +474,7 @@ export const applyOutcome = async ({ outcome, root, registry, snapshot, now, run
 };
 
 const sortKeys = (obj) => Object.fromEntries(Object.keys(obj).sort().map((k) => [k, obj[k]]));
-const sortRegistry = (r) => ({ ...r, placements: sortKeys(r.placements) });
+const sortRegistry = (r) => ({ ...r, placements: sortKeys(r.placements ?? {}) });
 const sortSnapshot = (s) => ({ ...s, courses: sortKeys(s.courses) });
 
 /** The PR body's per-course table and failures (FR8, #919 FR3). */
@@ -546,6 +572,12 @@ const main = async () => {
   const snapshotPath = join(root, ...SNAPSHOT_PATH);
   let registry = JSON.parse(await readFile(registryPath, 'utf8'));
   let snapshot = JSON.parse(await readFile(snapshotPath, 'utf8'));
+  const index = JSON.parse(await readFile(join(root, ...INDEX_PATH), 'utf8'));
+  const indexById = new Map(index.map((e) => [String(e.id), e]));
+  if (registry.venues) {
+    // File each course being generated under its venue before its kits land.
+    registry = { ...registry, venues: syncVenues(registry.venues, index).venues };
+  }
   const workRoot = await mkdtemp(join(tmpdir(), 'scenery-generation-'));
   const outcomes = [];
   try {
@@ -595,7 +627,7 @@ const main = async () => {
     // Texture checks passed — write placements, snapshot and GLBs to the tree.
     if (!args.dryRun) {
       for (const outcome of outcomes) {
-        const applied = await applyOutcome({ outcome, root, registry, snapshot, now: new Date().toISOString(), runId: args.runId, runUrl: args.runUrl });
+        const applied = await applyOutcome({ outcome, root, registry, snapshot, now: new Date().toISOString(), runId: args.runId, runUrl: args.runUrl, indexEntry: indexById.get(outcome.courseId) });
         registry = applied.registry;
         snapshot = applied.snapshot;
         for (const f of applied.kept) console.warn(`[scenery-generation] ${outcome.courseId}/${f}: kept the existing file (differs from the new one; D11)`);

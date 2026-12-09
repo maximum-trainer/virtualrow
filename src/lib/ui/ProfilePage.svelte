@@ -14,6 +14,10 @@
   import { getC2AuthService, type C2AuthService, type C2User } from '../adapters/c2AuthService';
   import { authService } from '../adapters/authService';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
+  import {
+    gameTelemetryPreferenceStore,
+    type GameTelemetryPreferenceStore,
+  } from '../adapters/gameSessionTelemetryPreferenceStore';
   import './ProfilePage.css';
 
   interface Props {
@@ -25,6 +29,8 @@
     c2Service?: C2AuthService;
     /** Test seam — tests pass a fresh store so localStorage doesn't bleed. */
     c2Pref?: C2PushPreferenceStore;
+    /** Test seam — tests pass a fresh store so localStorage doesn't bleed. */
+    gameTelemetryPref?: GameTelemetryPreferenceStore;
   }
 
   let {
@@ -33,6 +39,7 @@
     rowerAppearance = new RowerAppearanceStore(),
     c2Service = getC2AuthService(() => authService.getAccessToken()),
     c2Pref = c2PushPreferenceStore,
+    gameTelemetryPref = gameTelemetryPreferenceStore,
   }: Props = $props();
 
   const auth = getAuth();
@@ -87,6 +94,15 @@
     const checked = (event.currentTarget as HTMLInputElement).checked;
     c2Pref.setEnabled(checked);
     c2PushEnabled = checked;
+  }
+
+  // svelte-ignore state_referenced_locally
+  let gameTelemetryEnabled = $state(gameTelemetryPref.isEnabled());
+
+  function toggleGameTelemetry(event: Event) {
+    const checked = (event.currentTarget as HTMLInputElement).checked;
+    gameTelemetryPref.setEnabled(checked);
+    gameTelemetryEnabled = checked;
   }
 </script>
 
@@ -226,6 +242,23 @@
             Link your Concept2 account above to enable this.
           </span>
         {/if}
+      </span>
+    </label>
+    <label
+      class="profile-preference"
+      data-testid="profile-preference-game-telemetry"
+    >
+      <input
+        type="checkbox"
+        checked={gameTelemetryEnabled}
+        onchange={toggleGameTelemetry}
+      />
+      <span>
+        Share anonymous session summaries with VirtualRow.
+        <span class="profile-preference__hint">
+          Route, duration, player count, device and outcome only — no PII, no strokes,
+          no IP. Helps us see what's being used; turn off any time.
+        </span>
       </span>
     </label>
     <p class="profile-section__hint">
