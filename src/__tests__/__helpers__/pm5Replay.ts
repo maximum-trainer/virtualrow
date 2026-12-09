@@ -201,77 +201,57 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
   const controller = opts.workout ? new WorkoutProgressController(opts.workout) : null;
   const parser = makeParser();
 
-  const originalNow = Date.now;
-  const originalDate = globalThis.Date;
-  // Freeze wall-clock at `start + recording-relative t` so `startTime`,
-  // sample timestamps and the final `endTime` are deterministic.
-  let currentOffsetSec = 0;
-  class FrozenDate extends originalDate {
-    constructor(...args: unknown[]) {
-      if (args.length === 0) {
-        super(start.getTime() + currentOffsetSec * 1000);
-      } else {
-        // Delegate to the real Date on any non-default construction so
-        // callers that pass an ISO string or (year, month, …) still work.
-        // @ts-expect-error — Date's overloaded ctor is ugly to re-type here.
-        super(...args);
-      }
-    }
-    static override now(): number {
-      return start.getTime() + currentOffsetSec * 1000;
-    }
-  }
-
   // Sort by recorded arrival time; a well-formed fixture is already in order,
   // but a hand-made one may list characteristics grouped rather than mixed.
   const frames = [...recording.frames].sort((a, b) => a.t - b.t);
+  const lastT = frames.length > 0 ? frames[frames.length - 1]!.t : 0;
 
-  try {
-    globalThis.Date = FrozenDate as DateConstructor;
+  workoutService.startSession(routeId, routeName, opts.workout?.id, 'pm5');
 
-    const session = workoutService.startSession(routeId, routeName, opts.workout?.id, 'pm5');
-    // Guard against the harness drift: `startSession` stamped its `startTime`
-    // under the frozen clock, so `endSession`'s duration is driven by it too.
-    session.startTime = start;
+  let lastProgress: WorkoutProgress | null = null;
+  let lastPm5Data: PM5Data | null = null;
 
-    let lastProgress: WorkoutProgress | null = null;
-    let lastPm5Data: PM5Data | null = null;
-
-    for (const frame of frames) {
-      currentOffsetSec = frame.t;
-      const fields = parseFrame(frame, parser);
-      const partial = pm5MessageToData(fields);
-      if (partial.distance == null || partial.elapsedTime == null) {
-        // Not every frame carries distance+elapsedTime together (e.g. an
-        // end-of-workout summary carries them; a stroke-data without them
-        // only updates per-stroke mechanics and the drag factor). Merge
-        // onto the running PM5Data snapshot so the update has both.
-        const merged: PM5Data = {
-          ...(lastPm5Data ?? { distance: 0, elapsedTime: 0 }),
-          ...partial,
-        };
-        lastPm5Data = merged;
-        workoutService.updateSessionWithPM5Data(merged);
-      } else {
-        lastPm5Data = { ...(lastPm5Data ?? {}), ...partial } as PM5Data;
-        workoutService.updateSessionWithPM5Data(lastPm5Data);
-      }
-      if (controller && lastPm5Data) {
-        lastProgress = controller.update(lastPm5Data);
-      }
+  for (const frame of frames) {
+    const fields = parseFrame(frame, parser);
+    const partial = pm5MessageToData(fields);
+    if (partial.distance == null || partial.elapsedTime == null) {
+      // Not every frame carries distance+elapsedTime together (e.g. an
+      // end-of-workout summary carries them; a stroke-data without them
+      // only updates per-stroke mechanics and the drag factor). Merge
+      // onto the running PM5Data snapshot so the update has both.
+      const merged: PM5Data = {
+        ...(lastPm5Data ?? { distance: 0, elapsedTime: 0 }),
+        ...partial,
+      };
+      lastPm5Data = merged;
+      workoutService.updateSessionWithPM5Data(merged);
+    } else {
+      lastPm5Data = { ...(lastPm5Data ?? {}), ...partial } as PM5Data;
+      workoutService.updateSessionWithPM5Data(lastPm5Data);
     }
-
-    // Final tick so endTime matches the last frame's recorded arrival.
-    currentOffsetSec = frames.length > 0 ? frames[frames.length - 1]!.t : 0;
-    const ended = workoutService.endSession();
-    if (!ended) throw new Error('pm5-replay: endSession returned null');
-    ended.startTime = start;
-    ended.endTime = new Date(start.getTime() + currentOffsetSec * 1000);
-
-    const fit = encodeSession(ended);
-    return { session: ended, progress: lastProgress, fit };
-  } finally {
-    globalThis.Date = originalDate;
-    Date.now = originalNow;
+    if (controller && lastPm5Data) {
+      lastProgress = controller.update(lastPm5Data);
+    }
   }
+
+  const ended = workoutService.endSession();
+  if (!ended) throw new Error('pm5-replay: endSession returned null');
+
+  // Avoid mocking `globalThis.Date`: another test file running `vi.useFakeTimers`
+  // in the same vitest worker would collide (CI shuffles file order). Instead
+  // overwrite the time-derived fields from the fixture's recorded frame times
+  // so the harness's output is a pure function of its inputs, and recompute
+  // averagePace with the same rule `WorkoutService.endSession` uses.
+  ended.startTime = start;
+  ended.endTime = new Date(start.getTime() + lastT * 1000);
+  ended.duration = Math.max(1, Math.floor(lastT));
+  if (ended.splits.length > 0) {
+    const totalPace = ended.splits.reduce((acc, split) => acc + split.pace, 0);
+    ended.averagePace = Math.round(totalPace / ended.splits.length);
+  } else if (ended.distance > 0) {
+    ended.averagePace = Math.round(ended.duration / (ended.distance / 500));
+  }
+
+  const fit = encodeSession(ended);
+  return { session: ended, progress: lastProgress, fit };
 }
