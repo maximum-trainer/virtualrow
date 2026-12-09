@@ -124,6 +124,7 @@ import {
   driveFractionFromTimings,
   warpPhase,
 } from '../plan/driveFraction';
+import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { fleetKitFor, fleetStrokeOffsetFor } from '../plan/fleetKit';
 import {
@@ -2272,11 +2273,11 @@ export const createRideScene = async (
   /** #736 — scull poses handed to `scullPrimitiveTransform`, rewritten per boat. */
   const restPose = crewStrokePose(opts.crew === 'female' ? 'female' : 'male', 0);
   const scullPoseScratch = {
-    player: { boatTrs: mat4(), sweep: 0, stroke: restPose },
-    ghost: { boatTrs: mat4(), sweep: 0, stroke: restPose },
-    fleet: { boatTrs: mat4(), sweep: 0, stroke: restPose },
+    player: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
+    ghost: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
+    fleet: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
     // #1083 — the remote slot's pose, rewritten per slot per frame.
-    remoteFleet: { boatTrs: mat4(), sweep: 0, stroke: restPose },
+    remoteFleet: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
   };
   // #1083 — world + heading captured for each remote slot by the writer's
   // placer callback, so the scull-primitive loop can place the rower
@@ -2635,15 +2636,24 @@ export const createRideScene = async (
         ghostPose = crewStrokePose(crew, ghostSweep);
       }
 
+      // #1129 — blade height and feather feed off the warped phase so the
+      // sub-phase windows (extraction, drop-in, square-up) line up with the
+      // actual drive/recovery split rather than a symmetric cosine.
+      const playerBladeHeight = bladeHeightAngleRad(warpedPlayerPhase);
+      const playerFeather = featherAngleRad(warpedPlayerPhase);
       const playerPose = scullPoseScratch.player;
       playerPose.boatTrs = boatTrs;
       playerPose.sweep = sweep;
       playerPose.stroke = stroke;
+      playerPose.bladeHeightRad = playerBladeHeight;
+      playerPose.featherRad = playerFeather;
       const ghostPoseArgs = scullPoseScratch.ghost;
       if (ghostTrs) {
         ghostPoseArgs.boatTrs = ghostTrs;
         ghostPoseArgs.sweep = ghostSweep;
         ghostPoseArgs.stroke = ghostPose;
+        ghostPoseArgs.bladeHeightRad = bladeHeightAngleRad(ghostPhase);
+        ghostPoseArgs.featherRad = featherAngleRad(ghostPhase);
       }
       const ghostStyle = ghostMask ? GHOST_MASK_STYLE : GHOST_SCULL_STYLE;
       // #970 — extra ghost instances for slots 1..N. Suppressed under the
@@ -2679,6 +2689,8 @@ export const createRideScene = async (
               extraGhostPoseArgs.boatTrs = trs;
               extraGhostPoseArgs.sweep = extraSweep;
               extraGhostPoseArgs.stroke = extraPose;
+              // Extras inherit the slot-0 ghost's warped phase (same
+              // sweep/pose above), so they inherit its blade pose too.
               scullPrimitiveTransform(extra.model, prim, extraGhostPoseArgs);
               extra.tint = ghostStyle.tint;
               extra.alpha = ghostStyle.alpha;
@@ -2818,6 +2830,10 @@ export const createRideScene = async (
         memberPose.boatTrs = trs;
         memberPose.sweep = memberSweep;
         memberPose.stroke = crewStrokePose(memberCrew, memberSweep);
+        // #1129 — each fleet member reads its own warped phase.
+        const memberWarped = (fleetPhase + strokeOffset) % 1;
+        memberPose.bladeHeightRad = bladeHeightAngleRad(memberWarped);
+        memberPose.featherRad = featherAngleRad(memberWarped);
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
           const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());
