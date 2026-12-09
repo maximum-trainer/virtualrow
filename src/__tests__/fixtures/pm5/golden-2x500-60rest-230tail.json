@@ -1,0 +1,33 @@
+{
+  "fixture": "2x500m-60s-rest-230tail",
+  "source": "synthetic (issue #1124 placeholder)",
+  "session": {
+    "distance": 1230,
+    "duration": 286,
+    "averagePace500Tolerance": 0.2,
+    "intervals": [
+      {
+        "distance": 500,
+        "time": 90,
+        "pace": 90
+      },
+      {
+        "distance": 500,
+        "time": 90,
+        "pace": 90
+      },
+      {
+        "distance": 230,
+        "time": 46,
+        "pace": 100
+      }
+    ],
+    "dragFactor": 128
+  },
+  "fit": {
+    "sport": "rowing",
+    "subSport": "indoorRowing",
+    "lapMetresTolerance": 1,
+    "minLaps": 2
+  }
+}
