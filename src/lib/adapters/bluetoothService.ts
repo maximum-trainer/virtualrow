@@ -7,6 +7,7 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { pm5MessageToData } from './pm5MessageMap';
 
 /**
  * Infer which BLE sub-step failed inside pm5-base, which does its own
@@ -180,39 +181,10 @@ export class Concept2BluetoothService {
 
   private handlePM5Message(msg: PM5Message): void {
     try {
-      const data = msg && msg.data ? msg.data : {};
-      const parsed: Partial<PM5Data> = {};
-      // Map pm5-base fields to pm5Data
-      if (data.currentPace != null) parsed.pace = Number(data.currentPace); // seconds per 500m
-      else if (data.averagePace != null) parsed.pace = Number(data.averagePace);
-      if (data.elapsedTime != null) parsed.elapsedTime = Number(data.elapsedTime);
-      if (data.distance != null) parsed.distance = Number(data.distance);
-      if (data.strokeRate != null) parsed.cadence = Number(data.strokeRate);
-      if (data.heartRate != null) parsed.heartRate = Number(data.heartRate);
-      // Stroke power, in watts, straight off the wire. `averagePower` was read
-      // here for a long time and no PM5 frame has ever carried a field by that
-      // name, so every Concept2 session recorded zero (#306). It is still
-      // accepted, because the multiplexed additional-status-2 frame does carry
-      // one, and a real average beats an instantaneous reading where both are
-      // present.
-      if (data.averagePower != null) parsed.power = Number(data.averagePower);
-      else if (data.strokePower != null) parsed.power = Number(data.strokePower);
-      // Per-stroke mechanics from characteristic 0x0035 (#999 FR1). Each field
-      // is only set when the frame carries it, so the FTMS path (which only
-      // delivers rolled-up metrics) never writes `undefined` into these slots.
-      if (data.driveLength != null) parsed.driveLength = Number(data.driveLength);
-      if (data.driveTime != null) parsed.driveTime = Number(data.driveTime);
-      if (data.strokeRecoveryTime != null) parsed.strokeRecoveryTime = Number(data.strokeRecoveryTime);
-      if (data.strokeDistance != null) parsed.strokeDistance = Number(data.strokeDistance);
-      if (data.peakDriveForce != null) parsed.peakDriveForce = Number(data.peakDriveForce);
-      if (data.averageDriveForce != null) parsed.averageDriveForce = Number(data.averageDriveForce);
-      if (data.workPerStroke != null) parsed.workPerStroke = Number(data.workPerStroke);
-      if (data.strokeCount != null) parsed.strokeCount = Number(data.strokeCount);
-      if (data.totalCalories != null) parsed.calories = Number(data.totalCalories);
-      // End-of-workout drag factor (0x0039). Only arrives when the PM5
-      // finalises a row, so the field is undefined for the whole stream
-      // except for one frame at the end. See pm5-base.js (#999 FR3).
-      if (data.dragFactor != null) parsed.dragFactor = Number(data.dragFactor);
+      // The field-by-field mapping lives in `pm5MessageMap.ts` so the #1124
+      // replay harness walks real PM5 recordings through the same wire-to-
+      // domain translation as the live Bluetooth path.
+      const parsed = pm5MessageToData(msg?.data);
       Object.assign(this.pm5Data, parsed);
       this.emit('data', this.pm5Data);
     } catch (e) {
