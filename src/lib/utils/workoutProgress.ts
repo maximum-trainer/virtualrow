@@ -85,7 +85,11 @@ export class WorkoutProgressController {
    * a re-render.
    */
   update(pm5Data: PM5Data): WorkoutProgress {
-    const readingElapsedSec = Math.floor(pm5Data.elapsedTime / 1000);
+    // `PM5Data.elapsedTime` is seconds (pm5-base.js scales the 24-bit
+    // centisecond field by 0.01; FTMS sends whole seconds). An earlier
+    // `/ 1000` here left a 5-minute time segment needing 5,000 minutes to
+    // complete; see #1120 and the matching fix in workoutService.ts.
+    const readingElapsedSec = Math.floor(pm5Data.elapsedTime);
     if (this.rebaseOnNextReading && this.lastReadingElapsedSec !== null) {
       this.notRowedSec += Math.max(0, readingElapsedSec - this.lastReadingElapsedSec);
     }
