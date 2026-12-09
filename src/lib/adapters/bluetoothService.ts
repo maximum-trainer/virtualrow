@@ -7,6 +7,12 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import {
+  BleReconnectController,
+  type ReconnectEnvironment,
+  type ReconnectInfo,
+  type ReconnectState,
+} from './bleReconnect';
 
 /**
  * Infer which BLE sub-step failed inside pm5-base, which does its own
@@ -47,6 +53,23 @@ export class Concept2BluetoothService {
     heartRate: 0,
     calories: 0,
   };
+  private userInitiatedDisconnect = false;
+  private reconnect: BleReconnectController;
+
+  constructor(reconnectEnv?: Partial<ReconnectEnvironment>) {
+    const env: ReconnectEnvironment = {
+      attemptReconnect: async (attempt) => this.attemptReconnect(attempt),
+      now: reconnectEnv?.now ?? (() => Date.now()),
+      setTimeout:
+        reconnectEnv?.setTimeout ??
+        ((fn, ms) => globalThis.setTimeout(fn, ms) as unknown),
+      clearTimeout:
+        reconnectEnv?.clearTimeout ??
+        ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>)),
+      onStateChange: (state, info) => this.handleReconnectState(state, info),
+    };
+    this.reconnect = new BleReconnectController('pm5', env);
+  }
 
   async connect(): Promise<boolean> {
     const startedAt = performance.now();
@@ -123,6 +146,7 @@ export class Concept2BluetoothService {
       // handlers receiving the first data frames immediately after connection are in place.
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
       recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
+      this.userInitiatedDisconnect = false;
       this.emit('connected', { deviceName: this.pm5Wrapper?.device?.name || 'PM5' });
 
       return true;
@@ -154,6 +178,8 @@ export class Concept2BluetoothService {
   async disconnect(): Promise<void> {
     // Suppress spurious disconnects fired shortly after connecting (e.g. React event replay)
     if (performance.now() < this.suppressDisconnectUntil) return;
+    this.userInitiatedDisconnect = true;
+    this.reconnect.stop();
     try {
       if (this.pm5Wrapper) {
         await this.pm5Wrapper.doDisconnect();
@@ -169,12 +195,130 @@ export class Concept2BluetoothService {
     if (!this.device && !this.pm5Wrapper) {
       return;
     }
-    
+
     console.log('Handling PM5 disconnect');
-    this.device = null;
     this.txChar = null;
+
+    if (this.userInitiatedDisconnect) {
+      this.device = null;
+      this.pm5Wrapper = null;
+      this.emit('disconnected', { userInitiated: true });
+      return;
+    }
+
+    // #1126 FR1 — keep the BluetoothDevice reference so auto-reconnect can
+    // reattach without a picker. The wrapper is dropped (its idObjectMap
+    // has been cleared by the gattserverdisconnected handler in pm5-base),
+    // and attemptReconnect builds a fresh wrapper around the same device.
     this.pm5Wrapper = null;
-    this.emit('disconnected', {});
+    if (this.device) {
+      this.reconnect.start();
+    } else {
+      this.emit('disconnected', {});
+    }
+  }
+
+  private async attemptReconnect(attempt: number): Promise<boolean> {
+    if (!this.device) return false;
+    const startedAt = performance.now();
+    try {
+      // Reconnect to the same GATT server we picked originally — no picker.
+      await this.device.gatt?.connect();
+
+      const pm5Module = await import('../vendor/pm5-base.js');
+      const PM5 = (pm5Module.default ?? pm5Module) as PM5Constructor;
+      // Build a fresh wrapper over the existing device so the subscription
+      // routine is identical to the first-time connect. The wrapper's own
+      // `connect()` re-prompts; `_initWithDevice` (a project-local path we
+      // avoid) would skip it, but we just reuse the device reference.
+      const wrapper = new PM5(
+        () => this.emit('connecting', {}),
+        () => { /* deferred */ },
+        () => this.handleDisconnect(),
+        (msg: PM5Message) => this.handlePM5Message(msg),
+      );
+      // Hand the wrapper our already-open connection; pm5-base's own
+      // registration path is server-driven, so planting device + server
+      // lets _getCharacteristic reach the live GATT without another picker.
+      (wrapper as unknown as { device: BluetoothDevice; server: BluetoothRemoteGATTServer | null }).device = this.device;
+      (wrapper as unknown as { server: BluetoothRemoteGATTServer | null }).server = this.device.gatt ?? null;
+      this.pm5Wrapper = wrapper;
+
+      await this.registerPm5Listeners(wrapper);
+
+      recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
+      this.emit('reconnected', {
+        deviceName: this.device.name ?? 'PM5',
+        attempt,
+      });
+      this.emit('connected', { deviceName: this.device.name ?? 'PM5' });
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      recordBleConnectError({
+        role: 'pm5',
+        step: inferPm5Step(message),
+        error,
+        elapsedMs: performance.now() - startedAt,
+      });
+      return false;
+    }
+  }
+
+  private async registerPm5Listeners(wrapper: PM5Type): Promise<void> {
+    await wrapper.addEventListener('additional-status', (e) =>
+      this.handlePM5Message({ type: 'additional-status', data: e.data }),
+    );
+    await wrapper.addEventListener('general-status', (e) =>
+      this.handlePM5Message({ type: 'general-status', data: e.data }),
+    );
+    await wrapper.addEventListener('additional-stroke-data', (e) =>
+      this.handlePM5Message({ type: 'additional-stroke-data', data: e.data }),
+    );
+    await wrapper.addEventListener('stroke-data', (e) =>
+      this.handlePM5Message({ type: 'stroke-data', data: e.data }),
+    );
+    await wrapper.addEventListener('additional-status2', (e) =>
+      this.handlePM5Message({ type: 'additional-status2', data: e.data }),
+    );
+    await wrapper.addEventListener('end-of-workout-summary', (e) =>
+      this.handlePM5Message({ type: 'end-of-workout-summary', data: e.data }),
+    );
+    await wrapper.addEventListener('disconnect', () => {
+      this.handleDisconnect();
+    });
+  }
+
+  private handleReconnectState(state: ReconnectState, info: ReconnectInfo): void {
+    if (state === 'reconnecting') {
+      this.emit('reconnecting', {
+        role: 'pm5',
+        attempt: info.attempt,
+        elapsedMs: info.elapsedMs,
+        nextAttemptAt: info.nextAttemptAt,
+      });
+    } else if (state === 'giveup') {
+      this.device = null;
+      this.pm5Wrapper = null;
+      this.emit('reconnect-giveup', { role: 'pm5', elapsedMs: info.elapsedMs });
+      this.emit('disconnected', {});
+    }
+  }
+
+  retryReconnectNow(): void {
+    this.reconnect.tryNow();
+  }
+
+  cancelReconnect(): void {
+    this.userInitiatedDisconnect = true;
+    this.reconnect.stop();
+    this.device = null;
+    this.pm5Wrapper = null;
+    this.emit('disconnected', { userInitiated: true });
+  }
+
+  getReconnectState(): ReconnectState {
+    return this.reconnect.getState();
   }
 
 

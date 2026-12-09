@@ -30,6 +30,12 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import {
+  BleReconnectController,
+  type ReconnectEnvironment,
+  type ReconnectInfo,
+  type ReconnectState,
+} from './bleReconnect';
 
 const FTMS_SERVICE_UUID = '00001826-0000-1000-8000-00805f9b34fb';
 const ROWER_DATA_CHAR_UUID = '00002ad1-0000-1000-8000-00805f9b34fb';
@@ -38,10 +44,14 @@ type EventCallback = (data: unknown) => void;
 
 export class FTMSBluetoothService {
   private device: BluetoothDevice | null = null;
+  private rowerCharacteristic: BluetoothRemoteGATTCharacteristic | null = null;
+  private notificationHandler: ((event: Event) => void) | null = null;
   private listeners: Map<string, EventCallback[]> = new Map();
   // Suppress spurious disconnect calls (e.g. React event replay) for a short window after connect
   private suppressDisconnectUntil = 0;
   private readonly DISCONNECT_SUPPRESSION_MS = 2000;
+  private userInitiatedDisconnect = false;
+  private reconnect: BleReconnectController;
   private latestData: PM5Data = {
     pace: 0,
     distance: 0,
@@ -51,6 +61,21 @@ export class FTMSBluetoothService {
     heartRate: 0,
     calories: 0,
   };
+
+  constructor(reconnectEnv?: Partial<ReconnectEnvironment>) {
+    const env: ReconnectEnvironment = {
+      attemptReconnect: async (attempt) => this.attemptReconnect(attempt),
+      now: reconnectEnv?.now ?? (() => Date.now()),
+      setTimeout:
+        reconnectEnv?.setTimeout ??
+        ((fn, ms) => globalThis.setTimeout(fn, ms) as unknown),
+      clearTimeout:
+        reconnectEnv?.clearTimeout ??
+        ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>)),
+      onStateChange: (state, info) => this.handleReconnectState(state, info),
+    };
+    this.reconnect = new BleReconnectController('ftms', env);
+  }
 
   on<T = unknown>(event: string, handler: (data: T) => void): void {
     const handlers = this.listeners.get(event) ?? [];
@@ -85,24 +110,11 @@ export class FTMSBluetoothService {
         this.handleDisconnect();
       });
 
-      step = 'gatt';
-      const server = await this.device.gatt!.connect();
-      step = 'getPrimaryService';
-      const service = await server.getPrimaryService(FTMS_SERVICE_UUID);
-      step = 'getCharacteristic';
-      const rowerChar = await service.getCharacteristic(ROWER_DATA_CHAR_UUID);
-
-      rowerChar.addEventListener('characteristicvaluechanged', (event: Event) => {
-        const char = event.target as unknown as BluetoothRemoteGATTCharacteristic;
-        const value: DataView = char.value!;
-        this.parseRowerData(value);
-      });
-
-      step = 'startNotifications';
-      await rowerChar.startNotifications();
+      await this.attachToDevice(this.device, (s) => (step = s));
 
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
       recordBleConnectSuccess({ role: 'ftms', elapsedMs: performance.now() - startedAt });
+      this.userInitiatedDisconnect = false;
       this.emit('connected', { deviceName: this.device.name ?? 'FTMS Rower' });
       return true;
     } catch (error) {
@@ -122,6 +134,10 @@ export class FTMSBluetoothService {
   async disconnect(): Promise<void> {
     // Suppress spurious disconnects fired shortly after connecting (e.g. React event replay)
     if (performance.now() < this.suppressDisconnectUntil) return;
+    // User-initiated: cancel any pending reconnect and drop the device
+    // reference so a future reconnect means a fresh picker (#1126 AC2).
+    this.userInitiatedDisconnect = true;
+    this.reconnect.stop();
     try {
       if (this.device?.gatt?.connected) {
         this.device.gatt.disconnect();
@@ -129,11 +145,125 @@ export class FTMSBluetoothService {
     } catch {
       // ignore
     }
+    this.device = null;
+    this.rowerCharacteristic = null;
   }
 
   private handleDisconnect(): void {
+    this.rowerCharacteristic = null;
+    if (this.userInitiatedDisconnect) {
+      this.device = null;
+      this.emit('disconnected', { userInitiated: true });
+      return;
+    }
+    // #1126 FR1 — keep the BluetoothDevice reference and try to re-attach
+    // through the backoff controller. The adapter emits `reconnecting` right
+    // away so the HUD can show its chip.
+    if (this.device) {
+      this.reconnect.start();
+    } else {
+      this.emit('disconnected', undefined);
+    }
+  }
+
+  /**
+   * Try to reconnect to a device we already own (no picker). Resubscribes
+   * to the Rower Data characteristic on success. Returns true on success,
+   * false on any failure.
+   */
+  private async attemptReconnect(attempt: number): Promise<boolean> {
+    if (!this.device?.gatt) return false;
+    const startedAt = performance.now();
+    let step: BleStep = 'gatt';
+    try {
+      await this.attachToDevice(this.device, (s) => (step = s));
+      recordBleConnectSuccess({ role: 'ftms', elapsedMs: performance.now() - startedAt });
+      this.emit('reconnected', {
+        deviceName: this.device.name ?? 'FTMS Rower',
+        attempt,
+      });
+      this.emit('connected', { deviceName: this.device.name ?? 'FTMS Rower' });
+      return true;
+    } catch (error) {
+      recordBleConnectError({
+        role: 'ftms',
+        step,
+        error,
+        elapsedMs: performance.now() - startedAt,
+      });
+      return false;
+    }
+  }
+
+  private async attachToDevice(
+    device: BluetoothDevice,
+    setStep: (s: BleStep) => void,
+  ): Promise<void> {
+    setStep('gatt');
+    const server = await device.gatt!.connect();
+    setStep('getPrimaryService');
+    const service = await server.getPrimaryService(FTMS_SERVICE_UUID);
+    setStep('getCharacteristic');
+    const rowerChar = await service.getCharacteristic(ROWER_DATA_CHAR_UUID);
+
+    // Detach the previous handler so a resubscribe doesn't double-fire.
+    if (this.rowerCharacteristic && this.notificationHandler) {
+      try {
+        (
+          this.rowerCharacteristic as unknown as EventTarget
+        ).removeEventListener(
+          'characteristicvaluechanged',
+          this.notificationHandler,
+        );
+      } catch {
+        /* characteristic already gone */
+      }
+    }
+    const handler = (event: Event): void => {
+      const char = event.target as unknown as BluetoothRemoteGATTCharacteristic;
+      const value: DataView | undefined = char.value;
+      if (value) this.parseRowerData(value);
+    };
+    rowerChar.addEventListener('characteristicvaluechanged', handler);
+    this.rowerCharacteristic = rowerChar;
+    this.notificationHandler = handler;
+
+    setStep('startNotifications');
+    await rowerChar.startNotifications();
+  }
+
+  private handleReconnectState(state: ReconnectState, info: ReconnectInfo): void {
+    if (state === 'reconnecting') {
+      this.emit('reconnecting', {
+        role: 'ftms',
+        attempt: info.attempt,
+        elapsedMs: info.elapsedMs,
+        nextAttemptAt: info.nextAttemptAt,
+      });
+    } else if (state === 'giveup') {
+      this.device = null;
+      this.rowerCharacteristic = null;
+      this.emit('reconnect-giveup', { role: 'ftms', elapsedMs: info.elapsedMs });
+      this.emit('disconnected', undefined);
+    }
+  }
+
+  /** Public seam: UI "Reconnect" button triggers an out-of-schedule attempt. */
+  retryReconnectNow(): void {
+    this.reconnect.tryNow();
+  }
+
+  /** Public seam: user accepted the 2-min give-up. */
+  cancelReconnect(): void {
+    this.userInitiatedDisconnect = true;
+    this.reconnect.stop();
     this.device = null;
-    this.emit('disconnected', undefined);
+    this.rowerCharacteristic = null;
+    this.emit('disconnected', { userInitiated: true });
+  }
+
+  getReconnectState(): ReconnectState {
+    return this.reconnect.getState();
   }
 
   /**
