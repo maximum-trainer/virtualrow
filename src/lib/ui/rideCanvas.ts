@@ -76,6 +76,14 @@ export interface RideFrame {
    * one yet.
    */
   readonly startDirection?: 1 | -1;
+  /**
+   * #1128 — PM5 stroke-data timings (seconds), when present. The engine
+   * uses their ratio to warp the stroke phase for a more natural drive /
+   * recovery rhythm. Absent on the FTMS path and before the first PM5
+   * stroke-data frame arrives; the engine falls back to a rate curve.
+   */
+  readonly driveTimeSeconds?: number;
+  readonly strokeRecoveryTimeSeconds?: number;
 }
 
 /** Options the shell passes the engine when it starts a ride. */
