@@ -17,10 +17,33 @@ export function formatSplit(paceSeconds: number | null): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
+/**
+ * The split as the PM5 reads it: m:ss.d (#1122 FR4). The summary and history
+ * screens show tenths because that is what the monitor the rower just finished
+ * on also showed; the live HUD still uses {@link formatSplit}'s whole seconds
+ * so the number is readable at arm's length.
+ */
+export function formatSplitTenths(paceSeconds: number | null): string {
+  if (!paceSeconds || paceSeconds <= 0) {
+    return '--:--.-';
+  }
+  const totalTenths = Math.round(paceSeconds * 10);
+  const minutes = Math.floor(totalTenths / 600);
+  const seconds = Math.floor((totalTenths % 600) / 10);
+  const tenths = totalTenths % 10;
+  return `${minutes}:${String(seconds).padStart(2, '0')}.${tenths}`;
+}
+
 /** The split with its unit, for the screens that have room to say it. */
 export function formatPace(paceSeconds: number | null): string {
   const split = formatSplit(paceSeconds);
   return split === '--:--' ? split : `${split}/500m`;
+}
+
+/** {@link formatSplitTenths} with the unit, for summary and history (#1122). */
+export function formatPaceTenths(paceSeconds: number | null): string {
+  const split = formatSplitTenths(paceSeconds);
+  return split.startsWith('--') ? split : `${split}/500m`;
 }
 
 /**

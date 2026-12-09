@@ -406,7 +406,7 @@ describe('SessionSummary — the row itself (#337)', () => {
 
   it('compares the row with the best on this route', () => {
     renderSummary({ session: makeSession({ averagePace: 127 }), personalBest: 125 });
-    expect(screen.getByTestId('row-pb').textContent).toContain('Personal best 2:05/500m · +0:02 today');
+    expect(screen.getByTestId('row-pb').textContent).toContain('Personal best 2:05.0/500m · +0:02 today');
   });
 
   it('calls a first row on the route a first row', () => {
