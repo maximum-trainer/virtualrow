@@ -101,4 +101,18 @@ describe('shipGameSession (#1086)', () => {
     expect(a.anonUserId).toBe(b.anonUserId);
     expect(a.anonUserId.length).toBeGreaterThan(8);
   });
+
+  it('makes the anon id from getRandomValues when randomUUID is missing, never Math.random', () => {
+    const random = vi.spyOn(Math, 'random');
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+    try {
+      const sendBeacon = vi.fn(() => true);
+      shipGameSession(INPUT, { prefs: PREFS, apiBaseUrl: 'https://api.test', sendBeacon });
+      const [, body] = sendBeacon.mock.calls[0] as unknown as [string, string];
+      expect((JSON.parse(body) as { anonUserId: string }).anonUserId).toMatch(/^anon-[0-9a-f]{32}$/);
+      expect(random).not.toHaveBeenCalled();
+    } finally {
+      delete (crypto as { randomUUID?: unknown }).randomUUID;
+    }
+  });
 });
