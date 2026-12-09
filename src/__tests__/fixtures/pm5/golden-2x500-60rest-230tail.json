@@ -3,7 +3,8 @@
   "source": "synthetic (issue #1124 placeholder)",
   "session": {
     "distance": 1230,
-    "duration": 286,
+    "duration": 226,
+    "averagePace500": 91.87,
     "averagePace500Tolerance": 0.2,
     "intervals": [
       {

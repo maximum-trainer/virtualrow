@@ -28,6 +28,7 @@ import { pm5MessageToData } from '../../lib/adapters/pm5MessageMap';
 import { WorkoutService } from '../../lib/adapters/workoutService';
 import { WorkoutProgressController } from '../../lib/utils/workoutProgress';
 import { encodeSession } from '../../lib/adapters/fitEncoderService';
+import { ReadingNormaliser } from '../../lib/domain/rowReading';
 
 /** PM5 rowing-service characteristic UUIDs we accept in a recording. */
 export const PM5_CHARACTERISTICS = {
@@ -199,12 +200,15 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
 
   const workoutService = new WorkoutService();
   const controller = opts.workout ? new WorkoutProgressController(opts.workout) : null;
+  // A separate normaliser for the controller feed. `WorkoutService` has its
+  // own; both see the same raw frames, so their session-relative readings
+  // agree without reaching into the service's private state.
+  const controllerNormaliser = controller ? new ReadingNormaliser() : null;
   const parser = makeParser();
 
   // Sort by recorded arrival time; a well-formed fixture is already in order,
   // but a hand-made one may list characteristics grouped rather than mixed.
   const frames = [...recording.frames].sort((a, b) => a.t - b.t);
-  const lastT = frames.length > 0 ? frames[frames.length - 1]!.t : 0;
 
   workoutService.startSession(routeId, routeName, opts.workout?.id, 'pm5');
 
@@ -229,8 +233,9 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
       lastPm5Data = { ...(lastPm5Data ?? {}), ...partial } as PM5Data;
       workoutService.updateSessionWithPM5Data(lastPm5Data);
     }
-    if (controller && lastPm5Data) {
-      lastProgress = controller.update(lastPm5Data);
+    if (controller && controllerNormaliser && lastPm5Data) {
+      const reading = controllerNormaliser.next(lastPm5Data);
+      lastProgress = controller.update(reading);
     }
   }
 
@@ -242,14 +247,20 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
   // overwrite the time-derived fields from the fixture's recorded frame times
   // so the harness's output is a pure function of its inputs, and recompute
   // averagePace with the same rule `WorkoutService.endSession` uses.
+  // The last reading's elapsed time is the PM5's erg time at the end of the
+  // row, which `WorkoutService` wrote to `session.duration` directly (not via
+  // wall-clock). Pin start/end from that so the FIT file's timestamps are a
+  // function of the fixture, and let duration pass through — the RV-03 rule
+  // (#1122) is already in `endSession`.
+  const durationSec = Math.max(1, ended.duration);
   ended.startTime = start;
-  ended.endTime = new Date(start.getTime() + lastT * 1000);
-  ended.duration = Math.max(1, Math.floor(lastT));
-  if (ended.splits.length > 0) {
-    const totalPace = ended.splits.reduce((acc, split) => acc + split.pace, 0);
-    ended.averagePace = Math.round(totalPace / ended.splits.length);
-  } else if (ended.distance > 0) {
-    ended.averagePace = Math.round(ended.duration / (ended.distance / 500));
+  ended.endTime = new Date(start.getTime() + durationSec * 1000);
+  // Mirror the RV-03 formula so averagePace is deterministic even when
+  // `endSession` did not recompute it (e.g. a row that ended before any
+  // reading landed).
+  if (ended.distance > 0 && durationSec > 0) {
+    ended.averagePace =
+      Math.round((durationSec / (ended.distance / 500)) * 10) / 10;
   }
 
   const fit = encodeSession(ended);
