@@ -24,6 +24,7 @@
   import { startTelemetryShipping } from '$lib/utils/telemetryShipping';
   import { checkBootCrash, reportFromErrorBoundary } from '$lib/utils/crashBoot';
   import { crashReporterService } from '$lib/adapters/crashReporterService';
+  import { getScreenWakeLockService } from '$lib/adapters/screenWakeLockService';
   import { setServices } from '$lib/ui/servicesContext';
   import { setAuth } from '$lib/ui/authContext';
   import { AuthStore } from '$lib/ui/auth.svelte';
@@ -175,15 +176,21 @@
     // A session started programmatically (by workoutService, including from the
     // Row screen's Start/demo) opens the workout route; ending it returns to the
     // Row screen (App.tsx's window session bridge).
+    // #1150: keep the mobile screen awake while an activity is running. The
+    // adapter is a no-op where `navigator.wakeLock` is missing, so no gate
+    // is needed here.
+    const wakeLock = getScreenWakeLockService();
     const onStarted = (e: Event) => {
       session.onSessionStarted();
       // Seed the recording session now (App set it from the event detail) so the
       // workout view's `currentSession` guard is satisfied before the first packet.
       if (e instanceof CustomEvent) ride.onStarted(e.detail);
+      void wakeLock?.acquire();
       void goto(`${base}/row`);
     };
     const onEnded = () => {
       session.onSessionEnded();
+      void wakeLock?.release();
       // replaceState so that once the summary is dismissed, the browser back
       // button doesn't land the rower on `/row` — the workout is finished and
       // that page would start a fresh one from a cold state.
@@ -196,6 +203,7 @@
       stopSession();
       stopRide();
       sound.destroy();
+      void wakeLock?.release();
       window.removeEventListener('virtualrow:sessionStarted', onStarted);
       window.removeEventListener('virtualrow:sessionEnded', onEnded);
     };
