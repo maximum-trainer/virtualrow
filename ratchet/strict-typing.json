@@ -64,7 +64,6 @@
     "src/__tests__/landscapeService.test.ts",
     "src/__tests__/loadTodaysWorkoutButton.svelte.test.ts",
     "src/__tests__/loadingProgress.test.ts",
-    "src/__tests__/localStorageWorkoutStore.test.ts",
     "src/__tests__/noNewPostFx.test.ts",
     "src/__tests__/osmBuildings.test.ts",
     "src/__tests__/osmReferenceCourses.test.ts",
