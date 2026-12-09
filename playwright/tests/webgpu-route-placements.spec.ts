@@ -189,8 +189,11 @@ test('HOCR (61), with no kits of its own, draws the Charles venue kits', async (
 
 test('a course without tier-r placements fetches none (#449 AC9)', async ({ page }) => {
   test.setTimeout(120_000);
-  // Stonehaven: recorded, and no kit authored for it or its venue yet.
-  const id = '175';
+  // Castle to Crane (#1110 note): recorded, imports reliably on CI (used by
+  // `rownative-track-attach.spec.ts` too), and no kit authored for it or its
+  // venue yet. The previous pick, Stonehaven 175, has `distance_m: 0` in its
+  // fixture and import stalls before the route overlay renders.
+  const id = '179';
   expect(kitsFor(id), `route-placements.json has no kit for course ${id}`).toEqual([]);
   const tierR: string[] = [];
   if ((await rowRownativeCourse(page, id, tierR)) !== 'ready') {
