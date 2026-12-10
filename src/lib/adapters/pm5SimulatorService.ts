@@ -48,6 +48,8 @@ export class PM5SimulatorService {
   private lastTickMs = 0;
   /** kcal accumulated as a float; the emitted field is rounded to int. */
   private kcalAccum = 0;
+  /** #1179 FR2 — strokeCount accumulates at the configured cadence, emitted floored. */
+  private strokeAccum = 0;
   /** HR in float so slow decay doesn't snap to the floor in one tick. */
   private hrFloat = 0;
 
@@ -62,6 +64,7 @@ export class PM5SimulatorService {
     this.startMs = nowMs;
     this.lastTickMs = nowMs;
     this.kcalAccum = 0;
+    this.strokeAccum = 0;
     this.hrFloat = this.settings.heartRate;
     this.pm5Data = {
       pace: 0,
@@ -71,6 +74,7 @@ export class PM5SimulatorService {
       cadence: 0,
       heartRate: 0,
       calories: 0,
+      strokeCount: 0,
     };
     this.intervalId = setInterval(() => this.tick(), TICK_INTERVAL_MS);
   }
@@ -148,12 +152,15 @@ export class PM5SimulatorService {
       this.pm5Data.distance += speedMps * dtSeconds;
       // #1140 FR3: calories accumulate at the PM5's kcal/h rate.
       this.kcalAccum += (kcalPerHourFromPower(power) * dtSeconds) / 3600;
+      // #1179 FR2: strokeCount advances at the configured cadence from real time.
+      this.strokeAccum += (cadence / 60) * dtSeconds;
 
       this.pm5Data.pace = Math.round(pace * 100) / 100;
       this.pm5Data.cadence = cadence;
       this.pm5Data.power = power;
       this.pm5Data.calories = Math.round(this.kcalAccum);
       this.pm5Data.elapsedTime = Math.round(elapsedSeconds);
+      this.pm5Data.strokeCount = Math.floor(this.strokeAccum);
 
       // HR drifts toward the target in float, emitted as an integer.
       const target = this.settings.heartRate;
@@ -191,6 +198,7 @@ export class PM5SimulatorService {
     this.startMs = now;
     this.lastTickMs = now;
     this.kcalAccum = 0;
+    this.strokeAccum = 0;
     this.hrFloat = this.settings.heartRate;
     this.pm5Data = {
       pace: 0,
@@ -200,6 +208,7 @@ export class PM5SimulatorService {
       cadence: 0,
       heartRate: this.settings.heartRate,
       calories: 0,
+      strokeCount: 0,
     };
   }
 }
