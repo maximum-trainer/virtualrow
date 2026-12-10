@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { RouteService } from '../lib/adapters/routeService';
 import { polylineLengthMeters } from '../lib/utils/coordinateUtils';
+import {
+  DEMO_ROUTE_GEOMETRY,
+  DEMO_ROUTE_NAME,
+  DEMO_ROUTE_RN_ID,
+  demoRouteCoordinates,
+} from '../data/demoRouteCoordinates';
 
 // Charles River (DeWolfe to Soldiers Field) bounding box, with the gates'
 // extent plus a small slack margin.
@@ -43,24 +49,12 @@ describe('RouteService basic data', () => {
     expect(routes.length).toBe(1);
     expect(routes[0].id).toBe('1');
     expect(routes[0].name).toBe('Charles River - DeWolfe to Soldiers Field Rev F');
-    // ~4.7 km bundled from rownative course 142's gate chain, densified at 50 m.
-    expect(routes[0].distance).toBeCloseTo(4.7, 1);
-    expect(routes[0].difficulty).toBe('easy');
-    expect(routes[0].coordinates.length).toBeGreaterThan(70);
+    // ~4.7 km: rownative course 142 as the import resolves it.
+    expect(Math.abs(routes[0].distance - 4.7)).toBeLessThan(0.4);
     expect(routes[0].tags).toContain('river');
-  });
-
-  it('provides Charles River route with distance and coordinates', () => {
-    const routes = routeService.getAllRoutes();
-
-    const demoRoute = routes.find((r) => r.id === '1');
-    expect(demoRoute?.name).toBe('Charles River - DeWolfe to Soldiers Field Rev F');
-    expect(demoRoute?.distance).toBeCloseTo(4.7, 1);
-    expect(demoRoute?.coordinates.length).toBeGreaterThan(70);
-    expect(demoRoute?.difficulty).toBe('easy');
-    expect(demoRoute?.location).toBe('Charles River, Boston, MA');
-    expect(demoRoute?.externalId).toBe('142');
-    expect(demoRoute?.source).toBe('rownative');
+    expect(routes[0].location).toBe('Charles River, Boston, MA');
+    expect(routes[0].externalId).toBe('142');
+    expect(routes[0].source).toBe('rownative');
   });
 
   it('ensures Charles River coordinates lie within bounding box', () => {
@@ -78,18 +72,33 @@ describe('RouteService basic data', () => {
     expect(outOfBounds.length).toBe(0);
   });
 
-  it('Charles route covers ~4.7 km with urban river tags', () => {
-    const routes = routeService.getAllRoutes();
-    const demoRoute = routes.find((r) => r.id === '1')!;
+  it('derives every line-dependent field exactly as a signed-in import of course 142 (#1203)', () => {
+    const demo = new RouteService().getRouteById('1')!;
+    const imported = new RouteService().importRouteFromRownative({
+      id: DEMO_ROUTE_RN_ID,
+      name: DEMO_ROUTE_NAME,
+      country: 'USA',
+      coordinates: DEMO_ROUTE_GEOMETRY.coordinates,
+      geometrySource: DEMO_ROUTE_GEOMETRY.geometrySource,
+      ...(DEMO_ROUTE_GEOMETRY.status ? { status: DEMO_ROUTE_GEOMETRY.status } : {}),
+      stakeTurns: DEMO_ROUTE_GEOMETRY.stakeTurns,
+    });
+    expect(demo.coordinates).toEqual(imported.coordinates);
+    expect(demo.distance).toBe(imported.distance);
+    expect(demo.difficulty).toBe(imported.difficulty);
+    expect(demo.estimatedTime).toBe(imported.estimatedTime);
+    expect(demo.tags).toEqual(imported.tags);
+    expect(demo.geometrySource).toBe(imported.geometrySource);
+    expect(demo.stakeTurns ?? []).toEqual(imported.stakeTurns ?? []);
+  });
 
-    // Gate chain densified at 50 m → ~95+ fixes along the 4.7 km course.
-    expect(demoRoute.coordinates.length).toBeGreaterThan(70);
-    expect(polylineLengthMeters(demoRoute.coordinates)).toBeCloseTo(4700, -2);
-
-    expect(demoRoute.tags).toContain('river');
-    expect(demoRoute.tags).toContain('urban');
-    expect(demoRoute.tags).toContain('charles-river');
-    expect(demoRoute.tags).toContain('rownative-id:142');
+  it('matches the coordinates the bake wrote beside the line (#1203)', () => {
+    const demo = new RouteService().getRouteById('1')!;
+    expect(demo.coordinates).toHaveLength(demoRouteCoordinates.length);
+    demo.coordinates.forEach((c, i) => {
+      expect(c.lat).toBeCloseTo(demoRouteCoordinates[i]!.lat, 6);
+      expect(c.lng).toBeCloseTo(demoRouteCoordinates[i]!.lng, 6);
+    });
   });
 });
 

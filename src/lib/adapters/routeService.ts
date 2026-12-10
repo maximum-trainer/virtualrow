@@ -1,8 +1,8 @@
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import type { WaterRoute, Coordinate, RouteFormData } from '../types/index';
-import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
 import {
-  demoRouteCoordinates,
+  DEMO_ROUTE_GEOMETRY,
+  DEMO_ROUTE_ID,
   DEMO_ROUTE_NAME,
   DEMO_ROUTE_RN_ID,
   DEMO_ROUTE_RN_DISTANCE_M,
@@ -15,7 +15,6 @@ import {
   resampleCoordinates,
 } from '../utils/coordinateUtils';
 import { parseGeoJsonTrack, parseGpxTrack } from '../utils/trackParsers';
-import { routeTotalDistanceMeters } from '../utils/geoUtils';
 import type { GeometrySource } from '../types/index';
 
 /**
@@ -160,45 +159,44 @@ export class RouteService {
   }
 
   private initializeMockRoutes(): void {
-    // Initialize with the single built-in demo route; additional rownative routes
-    // are still added dynamically via importRouteFromRownative().
-    // #1203 — demo route is rownative course 142 (Charles River, DeWolfe to
-    // Soldiers Field Rev F). Coordinates are bundled so guests never reach the
-    // network; the signed-in picker still imports the same course from the
-    // rownative mirror on demand.
-    const demoDistanceMeters = routeTotalDistanceMeters(demoRouteCoordinates);
+    // #1203 — the one built-in route is rownative course 142 (Charles River,
+    // DeWolfe to Soldiers Field Rev F), bundled so guests never reach the
+    // network. Its line is the one a signed-in import resolves
+    // (scripts/bake-demo-route-geometry.ts runs that import), and every field
+    // an import derives from a line — the 50 m resampling, distance, time,
+    // difficulty and tags — comes from the same rownativeGeometryFields, so
+    // the demo renders by the rules of a logged-in import of the course.
+    const line = DEMO_ROUTE_GEOMETRY;
+    const derived = rownativeGeometryFields({
+      id: DEMO_ROUTE_RN_ID,
+      name: DEMO_ROUTE_NAME,
+      coordinates: line.coordinates,
+      geometrySource: line.geometrySource,
+      ...(line.status ? { status: line.status } : {}),
+    });
     this.routes = [
       {
-        // Shared with the authored scenery track, which keys off this id (#232).
         // Kept as '1' so persisted guest sessions still resolve.
         id: DEMO_ROUTE_ID,
         name: DEMO_ROUTE_NAME,
         description:
-          "The 4.7 km Charles River course from the DeWolfe boathouse to the Soldiers Field metal posts. A classic Head of the Charles stretch: pull out of DeWolfe, climb past the Harvard business school bank, duck under Weeks Bridge, sweep through the Western Ave reach, and finish below Soldiers Field. Bundled with the app so it rows offline. (rownative course " +
+          'The Charles River course from the DeWolfe boathouse to the Soldiers Field posts, upriver past the Harvard business school bank and under Weeks Bridge. Bundled with the app so it rows without an account. (rownative course ' +
           DEMO_ROUTE_RN_ID +
           ')',
-        // Measured from the bundled coordinates; rownative's own distance
-        // is kept separately as externalDistanceMeters for the badge.
-        distance: Math.round(demoDistanceMeters) / 1000,
-        difficulty: 'easy',
+        distance: derived.distanceKm,
+        difficulty: derived.difficulty,
         location: 'Charles River, Boston, MA',
-        coordinates: demoRouteCoordinates,
-        elevationGain: 2, // tidal urban river, essentially flat
-        estimatedTime: Math.round((demoDistanceMeters / 1000 / 3.5) * 60),
-        tags: [
-          'river',
-          'scenic',
-          'urban',
-          'beginner-friendly',
-          'charles-river',
-          'head-of-the-charles',
-          'rownative',
-          `rownative-id:${DEMO_ROUTE_RN_ID}`,
-        ],
+        coordinates: derived.coordinates,
+        elevationGain: 0,
+        estimatedTime: derived.estimatedTimeMin,
+        tags: derived.tags,
         source: 'rownative',
         externalId: DEMO_ROUTE_RN_ID,
         externalDistanceMeters: DEMO_ROUTE_RN_DISTANCE_M,
-        geometrySource: 'gate-chain',
+        geometrySource: line.geometrySource,
+        ...(line.geometryWarnings.length ? { geometryWarnings: [...line.geometryWarnings] } : {}),
+        ...(line.landCrossings.length ? { landCrossings: [...line.landCrossings] } : {}),
+        ...(line.stakeTurns.length ? { stakeTurns: [...line.stakeTurns] } : {}),
         createdAt: new Date('2026-12-10'),
       },
     ];
