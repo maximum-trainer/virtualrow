@@ -471,6 +471,9 @@ export interface IntervalBlock {
   targetPowerWatts?: number;
   targetPaceMin?: number;
   targetPaceMax?: number;
+  /** #1139 FR1 — strokes-per-minute band from the intervals.icu step. */
+  targetRateMin?: number;
+  targetRateMax?: number;
   intensity?: WorkoutSegment['intensity'];
 }
 
@@ -498,6 +501,9 @@ export interface WorkoutSegment {
   targetHeartRateMax?: number; // in bpm
   intensity?: 'recovery' | 'zone1' | 'zone2' | 'zone3' | 'zone4' | 'zone5' | 'max';
   cadence?: number; // target strokes per minute
+  /** #1139 FR1 — stroke-rate band, e.g. r18–20 UT2. Judged on a 4-stroke rolling mean. */
+  targetRateMin?: number;
+  targetRateMax?: number;
   repeat?: number; // number of repetitions
   description?: string;
 }
@@ -522,10 +528,19 @@ export interface WorkoutProgress {
    * or HR), negative means below. A metric is absent when the segment has no
    * target for it or the metric has not yet been sampled.
    */
+  /**
+   * #1139 FR3 — set on a rest segment to the time left until the rest ends.
+   * Zero on an active segment. The HUD reads this directly rather than
+   * recomputing from `segment.duration - segmentElapsedTime`, which also
+   * ticks on active segments.
+   */
+  restSecondsRemaining?: number;
   deviations?: {
     pace?: number;
     power?: number;
     hr?: number;
+    /** #1139 FR2 — signed deviation from the rate band, positive = too fast. */
+    rate?: number;
   };
 }
 

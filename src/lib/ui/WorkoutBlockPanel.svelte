@@ -18,8 +18,9 @@
 <script lang="ts">
   import type { StructuredWorkout, WorkoutProgress, WorkoutSegment } from '../types/index';
   import {
-    COMPLIANCE_LABELS,
+    complianceLabel,
     complianceOf,
+    formatRateBand,
     intensityColor,
     intensityLabel,
     intensityMark,
@@ -144,6 +145,18 @@
   );
   const hasPaceTarget = $derived(prescribedPace !== NO_TARGET_LABEL);
   const hasPowerTarget = $derived(prescribedPower !== NO_TARGET_LABEL);
+  // #1139 FR2 — rate band shown beside the live rate as "r18–20".
+  const prescribedRate = $derived(
+    typeof segment.targetRateMin === 'number' && typeof segment.targetRateMax === 'number'
+      ? formatRateBand(segment.targetRateMin, segment.targetRateMax)
+      : NO_TARGET_LABEL,
+  );
+  const hasRateTarget = $derived(prescribedRate !== NO_TARGET_LABEL);
+  // #1139 FR3 — on a rest segment, the HUD shows a rest countdown.
+  const isRest = $derived(segment.type === 'rest');
+  const restRemaining = $derived(
+    typeof progress.restSecondsRemaining === 'number' ? progress.restSecondsRemaining : 0,
+  );
 </script>
 
 <!-- Keep the explicit role verbatim from the React component (AC2); a <section>
@@ -192,7 +205,7 @@
       </div>
       {#if deviceConnected && !finished}
         <p class="workout-block-compliance" role="status" data-compliance={compliance}>
-          {COMPLIANCE_LABELS[compliance]}
+          {complianceLabel(compliance, progress)}
         </p>
       {/if}
       {#if finished}
@@ -225,5 +238,35 @@
         {formatPowerValue(currentPowerWatts)}
       </span>
     </div>
+
+    {#if hasRateTarget}
+      <div class="workout-block-tile" data-metric="rate">
+        <span class="workout-block-tile-label">Rate</span>
+        <span class="workout-block-tile-prescribed">{prescribedRate}</span>
+        <span
+          class="workout-block-tile-actual"
+          aria-live="polite"
+          aria-atomic="true"
+          data-has-target={hasRateTarget}
+        >
+          {NO_TARGET_LABEL}
+        </span>
+      </div>
+    {/if}
+
+    {#if isRest}
+      <div
+        class="workout-block-tile workout-block-tile--rest"
+        data-metric="rest-countdown"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <span class="workout-block-tile-label">Rest</span>
+        <span class="workout-block-tile-prescribed">Drift</span>
+        <span class="workout-block-tile-actual" data-has-target="true">
+          {formatSeconds(Math.round(restRemaining))}
+        </span>
+      </div>
+    {/if}
   </div>
 </section>

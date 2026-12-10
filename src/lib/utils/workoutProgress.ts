@@ -46,10 +46,18 @@ const POWER_TARGET_TOLERANCE_PERCENT = 10;
 const COMPLIANCE_STROKE_WINDOW = 4;
 const COMPLIANCE_HR_WINDOW_SECONDS = 5;
 
+/**
+ * #1139 FR2 — rate band tolerance, in spm. A segment that asks for r18–20
+ * passes on a rolling mean of 17–21; outside that it goes "too-fast" or
+ * "too-slow" with the "Rate down" / "Rate up" label.
+ */
+const RATE_BAND_TOLERANCE_SPM = 1;
+
 interface StrokeSample {
   strokeCount: number;
   pace?: number;
   power?: number;
+  spm?: number;
 }
 
 interface HrSample {
@@ -155,6 +163,20 @@ export class WorkoutProgressController {
       );
     }
 
+    // #1139 FR3 — on a rest segment the HUD shows a countdown. Drawn from
+    // the segment's own duration, which is where every rest segment gets
+    // its boundary; a distance-bounded "rest" is not a rest in the rowing
+    // sense (the rower's drifting, not covering metres), so fall back to 0.
+    if (this.progress.currentSegment.type === 'rest') {
+      const duration = this.progress.currentSegment.duration ?? 0;
+      this.progress.restSecondsRemaining = Math.max(
+        0,
+        duration - this.progress.segmentElapsedTime,
+      );
+    } else {
+      this.progress.restSecondsRemaining = 0;
+    }
+
     this.checkCompliance(reading);
 
     this.progress = { ...this.progress };
@@ -198,6 +220,7 @@ export class WorkoutProgressController {
       const sample: StrokeSample = { strokeCount: strokes };
       if (pace !== undefined) sample.pace = pace;
       if (power !== undefined) sample.power = power;
+      if (typeof reading.spm === 'number') sample.spm = reading.spm;
       this.strokeSamples.push(sample);
       if (this.strokeSamples.length > COMPLIANCE_STROKE_WINDOW) {
         this.strokeSamples.shift();
@@ -234,8 +257,9 @@ export class WorkoutProgressController {
     const windowPace = this.windowMean(this.strokeSamples.map((s) => s.pace));
     const windowPower = this.windowMean(this.strokeSamples.map((s) => s.power));
     const windowHr = this.windowMean(this.hrSamples.map((s) => s.hr));
+    const windowRate = this.windowMean(this.strokeSamples.map((s) => s.spm));
 
-    const deviations: { pace?: number; power?: number; hr?: number } = {};
+    const deviations: { pace?: number; power?: number; hr?: number; rate?: number } = {};
 
     if (
       segment.targetPaceMin !== undefined &&
@@ -280,11 +304,31 @@ export class WorkoutProgressController {
       }
     }
 
+    // #1139 FR2 — rate band judged on the same 4-stroke rolling mean, with a
+    // ±1 spm tolerance so a rated r18–20 segment doesn't flicker on the
+    // monitor's half-spm quantisation of a rower actually holding 20.
+    if (
+      segment.targetRateMin !== undefined &&
+      segment.targetRateMax !== undefined &&
+      windowRate !== undefined
+    ) {
+      const lo = segment.targetRateMin - RATE_BAND_TOLERANCE_SPM;
+      const hi = segment.targetRateMax + RATE_BAND_TOLERANCE_SPM;
+      if (windowRate > hi) {
+        // Signed like pace/power: positive = too fast / too high rate.
+        deviations.rate = ((windowRate - hi) / hi) * 100;
+      } else if (windowRate < lo) {
+        deviations.rate = -((lo - windowRate) / lo) * 100;
+      } else {
+        deviations.rate = 0;
+      }
+    }
+
     // #1127 FR5 — the panel colours by the worst offender, so the summary
     // numbers describe the metric that's furthest off: `deviationPercent`
     // carries that one, `isOnTarget` is true only when every sampled target
     // is inside its band, and `deviations` carries the per-metric breakdown.
-    const sampled = [deviations.pace, deviations.power, deviations.hr].filter(
+    const sampled = [deviations.pace, deviations.power, deviations.hr, deviations.rate].filter(
       (v): v is number => v !== undefined,
     );
     const worstMagnitude = sampled.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -296,7 +340,8 @@ export class WorkoutProgressController {
     const hasAny =
       deviations.pace !== undefined ||
       deviations.power !== undefined ||
-      deviations.hr !== undefined;
+      deviations.hr !== undefined ||
+      deviations.rate !== undefined;
     if (hasAny) {
       this.progress.deviations = deviations;
     } else {
@@ -312,6 +357,11 @@ export class WorkoutProgressController {
  * segment's intensity, so it does not need the controller.
  */
 export function segmentSpeedFactor(segment: WorkoutSegment | undefined): number {
+  // #1139 FR3 — on a rest segment the simulator stops pushing, so the boat
+  // drifts to a stop. The engine damps speed through `restBoatSpeed` (see
+  // `src/lib/domain/restBoatSpeed.ts`) so the AC "boat speed is 0 within
+  // 5 s of a rest starting" is observable without a step change.
+  if (segment?.type === 'rest') return 0;
   const table: Record<NonNullable<WorkoutSegment['intensity']>, number> = {
     recovery: 0.6,
     zone1: 0.7,
