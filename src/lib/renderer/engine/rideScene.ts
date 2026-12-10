@@ -21,6 +21,7 @@ import { WAKE_TRAIL_SPACING_M, createWakeTrail, pushWakeSample } from '../plan/w
 import { skyModelStateFor } from '../plan/skyModel';
 import { atmosphereLighting, skyModelExposure } from '../plan/atmosphere';
 import { sceneryFolderFor } from './sceneryFolder';
+import type { SceneryLook } from '../../scenery/glbDecodeWorker';
 import { frozenClock, frozenProgress, frozenStrokeCycle, frozenVelocity, readSceneFreeze } from './sceneFreeze';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
 import { pickRemoteRowersSource } from './pickRemoteRowersSource';
@@ -1230,10 +1231,13 @@ export const createRideScene = async (
     // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
     const base = silhouetteBaseId(id);
     const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
-    const applyVegetationGain = sceneryFolderFor(base) === 'tier-e';
+    const folder = sceneryFolderFor(base);
+    const look: SceneryLook = folder === 'tier-e' ? 'vegetation' : folder === 'tier-f' ? 'tier-f' : 'none';
     // Decode + merge off-thread. Tier-E vegetation is lifted inside the
-    // worker via `VEGETATION_ALBEDO_GAIN` so the main thread never touches
-    // the raw colour buffer; buildings (tier-D) pass through unchanged.
+    // worker via `VEGETATION_ALBEDO_GAIN` (#847), tier-F distant landscape
+    // via `TIER_F_ROCK_GAIN` and the shared `crownColour` on its leaf
+    // vertices (#1132), so the main thread never touches the raw colour
+    // buffer; the other tiers pass through unchanged.
     // #727 FR4 — and its LOD1 after, when the manifest lists one. An
     // LOD1 that fails to load only costs the distant cells their saving.
     // #908 — LOD1 is fetched AFTER LOD0, not alongside: each model took
@@ -1247,18 +1251,18 @@ export const createRideScene = async (
     // lists one for. Fetched sequentially AFTER LOD0 and LOD1 so the
     // first-frame path (`#908`) is unchanged.
     const hasHq = !!entry?.lod0_hq && tierCaps.drawSceneryHq;
-    const decoded = await decoderPool.decode(id, url, applyVegetationGain);
+    const decoded = await decoderPool.decode(id, url, look);
     const lod1 = hasLod
       ? await decoderPool
-          .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod1.glb`), applyVegetationGain)
+          .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${folder}/${base}.lod1.glb`), look)
           .catch(() => undefined)
       : undefined;
     const lod0_hq = hasHq
       ? await decoderPool
           .decode(
             `${id}.lod0_hq`,
-            assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod0_hq.glb`),
-            applyVegetationGain,
+            assetUrl(`/assets/scenery/${folder}/${base}.lod0_hq.glb`),
+            look,
           )
           .catch(() => undefined)
       : undefined;

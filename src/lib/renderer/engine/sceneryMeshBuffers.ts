@@ -67,6 +67,19 @@ export interface MergedSceneryMesh {
 export const VEGETATION_ALBEDO_GAIN = 3.5;
 
 /**
+ * #1132 — brightness lift applied to tier-F distant-landscape GLBs' non-leaf
+ * vertices (rock, scree, ridge, skyline-strip). Mirrors the tier-E problem:
+ * the kit authored physically-correct linear albedos for stone and soil
+ * (around 0.05–0.20) that ACES tone-mapping crushes to a muddy, blotchy
+ * read against the sky. A milder gain than tier-E's 3.5× is used because
+ * tier-F mixes in bright surfaces (snowcap, white walls on far villages)
+ * that would otherwise clip. Leaf-coloured vertices on tier-F treelines
+ * take the same `crownColour` treatment as tier-E instead, so a hillside-
+ * wooded GLB reads consistently with the near trees.
+ */
+export const TIER_F_ROCK_GAIN = 1.8;
+
+/**
  * Scale a merged mesh's per-vertex RGB by `gain`, leaving alpha untouched.
  * Pure — returns a new buffer so callers can keep the raw colours for the
  * depth/shadow path. Values may exceed 1; the HDR target carries them and the
@@ -104,6 +117,32 @@ export const vegetationLook = (
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3];
     if (leaf) outUvs[v * 3 + 2] = code;
+  }
+  return { colors: outColors, uvs: outUvs };
+};
+
+/**
+ * #1132 — tier-F distant-landscape look: leaf vertices (treelines, wooded
+ * hillsides) take the {@link crownColour} treatment so they read like the
+ * near trees; non-leaf vertices (stone, scree, snowcap) get
+ * {@link TIER_F_ROCK_GAIN}. The leaf vertices are also tagged
+ * `LEAF_CODE_DECIDUOUS` in the third UV lane so the vegetation shader
+ * applies its seasonal jitter and rim-light paths, keeping foliage look
+ * continuous across the LOD seam between tier-E and tier-F. Pure.
+ */
+export const tierFLook = (
+  colors: Float32Array,
+  uvs: Float32Array,
+): { colors: Float32Array; uvs: Float32Array } => {
+  const outColors = new Float32Array(colors.length);
+  const outUvs = new Float32Array(uvs);
+  for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
+    const c: [number, number, number] = [colors[v * 4], colors[v * 4 + 1], colors[v * 4 + 2]];
+    const leaf = isLeafColour(c);
+    const out = leaf ? crownColour(c) : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
+    outColors.set(out, v * 4);
+    outColors[v * 4 + 3] = colors[v * 4 + 3];
+    if (leaf) outUvs[v * 3 + 2] = LEAF_CODE_DECIDUOUS;
   }
   return { colors: outColors, uvs: outUvs };
 };
