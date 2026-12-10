@@ -6,6 +6,13 @@ interface IntervalsWorkoutStep {
   duration?: number;
   target_power?: number;
   target_pace?: number;
+  /** #1139 FR1 — intervals.icu writes cadence targets as these fields on each step. */
+  target_cadence?: number;
+  target_cadence_min?: number;
+  target_cadence_max?: number;
+  cadence?: number;
+  cadence_min?: number;
+  cadence_max?: number;
   intensity?: string | number;
   description?: string;
   name?: string;
@@ -100,6 +107,26 @@ function mapIntensity(intensity?: string | number): WorkoutSegment['intensity'] 
   return 'zone2';
 }
 
+/**
+ * #1139 FR1 — pull a rate band out of whichever cadence fields the step
+ * carries. intervals.icu writes `target_cadence_min` / `_max` for a band
+ * and `target_cadence` (or `cadence`) for a single value; a single value
+ * becomes a one-spm band so the compliance check treats it as a target
+ * rather than an open-ended one.
+ */
+function mapRateBand(step: IntervalsWorkoutStep): { min?: number; max?: number } {
+  const min = step.target_cadence_min ?? step.cadence_min;
+  const max = step.target_cadence_max ?? step.cadence_max;
+  if (typeof min === 'number' && typeof max === 'number' && min > 0 && max >= min) {
+    return { min, max };
+  }
+  const single = step.target_cadence ?? step.cadence;
+  if (typeof single === 'number' && single > 0) {
+    return { min: single, max: single };
+  }
+  return {};
+}
+
 function buildBlocks(steps: IntervalsWorkoutStep[]): IntervalBlock[] {
   const blocks = steps
     .map((step, index) => {
@@ -108,6 +135,7 @@ function buildBlocks(steps: IntervalsWorkoutStep[]): IntervalBlock[] {
       const targetPace = typeof step.target_pace === 'number' && step.target_pace > 0
         ? step.target_pace
         : undefined;
+      const rate = mapRateBand(step);
 
       return {
         id: `icu-step-${index}`,
@@ -118,6 +146,8 @@ function buildBlocks(steps: IntervalsWorkoutStep[]): IntervalBlock[] {
         targetPaceMin: targetPace
           ? Math.max(0, targetPace - PACE_TARGET_TOLERANCE_SECONDS)
           : undefined,
+        ...(rate.min !== undefined ? { targetRateMin: rate.min } : {}),
+        ...(rate.max !== undefined ? { targetRateMax: rate.max } : {}),
         targetPaceMax: targetPace
           ? targetPace + PACE_TARGET_TOLERANCE_SECONDS
           : undefined,
@@ -197,6 +227,10 @@ export class IntervalsIcuWorkoutService {
       targetPower: block.targetPowerWatts,
       targetPaceMin: block.targetPaceMin,
       targetPaceMax: block.targetPaceMax,
+      // #1139 FR1 — carry the rate band through so the controller can judge
+      // compliance and the HUD can show "r18–20" next to the live rate.
+      ...(block.targetRateMin !== undefined ? { targetRateMin: block.targetRateMin } : {}),
+      ...(block.targetRateMax !== undefined ? { targetRateMax: block.targetRateMax } : {}),
       intensity: block.intensity,
       description: block.label,
     }));
