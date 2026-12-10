@@ -119,7 +119,7 @@ The GLBs are wired to the enrichment enums the scene already produces:
   resolved GLBs with drei `useGLTF` and places cloned instances along the route
   curve (per-segment profile) or in bands on the flat path.
 - `src/components/Rower3D.tsx` — renders `SceneryModels` on the default
-  (`willowbrook`) theme, inside a `<Suspense>` boundary.
+  (`demo`) theme, inside a `<Suspense>` boundary.
 
 **Opt-in for now.** These models are un-decimated and add draw calls to an
 already heavy post-processed scene, which can exhaust the WebGL context, so the

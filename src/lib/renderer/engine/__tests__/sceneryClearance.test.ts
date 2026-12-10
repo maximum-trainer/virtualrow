@@ -16,8 +16,8 @@ import { releaseTelemetry } from '../telemetry';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
-import { willowbrookRiverCoordinates } from '../../../../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../../../../components/rower3d/sceneryTrack';
+import { demoRouteCoordinates } from '../../../../data/demoRouteCoordinates';
+import { DEMO_ROUTE_ID } from '../../../../components/rower3d/sceneryTrack';
 import { routeTotalDistanceMeters } from '../../../utils/geoUtils';
 import type { WaterRoute } from '../../../types';
 
@@ -103,25 +103,25 @@ describe('__ROWER3D_SCENERY_CLEARANCE on the demo route', () => {
   // under full-suite contention (30-frame attach + GLB mocks + scenery walk).
   // CI unaffected.
   it('publishes in test mode, keeps every drawn model clear and is removed on dispose', async () => {
-    const willowbrook: WaterRoute = {
-      id: WILLOWBROOK_ROUTE_ID,
-      name: 'Willowbrook River',
+    const demoRoute: WaterRoute = {
+      id: DEMO_ROUTE_ID,
+      name: 'Charles River - DeWolfe to Soldiers Field Rev F',
       description: '',
-      distance: Math.round(routeTotalDistanceMeters(willowbrookRiverCoordinates)) / 1000,
+      distance: Math.round(routeTotalDistanceMeters(demoRouteCoordinates)) / 1000,
       difficulty: 'easy',
-      location: 'Willowbrook Valley',
-      coordinates: willowbrookRiverCoordinates,
+      location: 'Charles River, Boston, MA',
+      coordinates: demoRouteCoordinates,
       elevationGain: 0,
       estimatedTime: 0,
       tags: [],
       createdAt: new Date('2026-01-01'),
     };
-    const route = toEngineRoute(willowbrook, null, 'medium');
+    const route = toEngineRoute(demoRoute, null, 'medium');
     const renderer = (await attach(makeMockCanvas(), {
       testMode: true,
       tier: 'medium',
       route,
-      routeId: WILLOWBROOK_ROUTE_ID,
+      routeId: DEMO_ROUTE_ID,
     })) as unknown as { _frameOnce: () => void; dispose(): void };
     expect(renderer).not.toBeNull();
     for (let i = 0; i < 30; i += 1) renderer._frameOnce();

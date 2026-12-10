@@ -2,8 +2,8 @@
 // no wide stretch of horizon is bare sky over flat grass.
 import { describe, expect, it } from 'vitest';
 import { toEngineRoute } from '../../ui/sceneryRoute';
-import { willowbrookRiverCoordinates } from '../../../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../../../components/rower3d/sceneryTrack';
+import { demoRouteCoordinates } from '../../../data/demoRouteCoordinates';
+import { DEMO_ROUTE_ID } from '../../../components/rower3d/sceneryTrack';
 import { routeTotalDistanceMeters } from '../../utils/geoUtils';
 import type { WaterRoute } from '../../types';
 import { RouteCurve } from '../../renderer/math/curve';
@@ -12,14 +12,14 @@ import { ASSET_SCALE, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement
 import { BUILT_IN_FOOTPRINT_LOOKUP } from '../sceneryFootprints';
 import { BACKDROP_DRAW_METRES, sceneryCastsShadowFor } from '../../renderer/plan/sceneryDrawDistance';
 
-const willowbrook: WaterRoute = {
-  id: WILLOWBROOK_ROUTE_ID,
-  name: 'Willowbrook River',
+const demoRoute: WaterRoute = {
+  id: DEMO_ROUTE_ID,
+  name: 'Charles River - DeWolfe to Soldiers Field Rev F',
   description: '',
-  distance: routeTotalDistanceMeters(willowbrookRiverCoordinates) / 1000,
+  distance: routeTotalDistanceMeters(demoRouteCoordinates) / 1000,
   difficulty: 'easy',
-  location: 'Willowbrook Valley',
-  coordinates: willowbrookRiverCoordinates,
+  location: 'Charles River, Boston, MA',
+  coordinates: demoRouteCoordinates,
   elevationGain: 0,
   estimatedTime: 0,
   tags: [],
@@ -72,7 +72,7 @@ const widestBareDegrees = (eye: [number, number], pieces: Piece[], water: [numbe
 };
 
 describe('far-backdrop ring (#725 FR4)', () => {
-  const route = toEngineRoute(willowbrook, null, 'medium')!;
+  const route = toEngineRoute(demoRoute, null, 'medium')!;
   const pieces = (route.sceneryGlbs ?? [])
     .filter((g) => HORIZON.test(g.id))
     .flatMap((g) => {

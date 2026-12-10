@@ -42,7 +42,7 @@ describe('scenery draw distance (#725 FR7)', () => {
   });
 
   it('slender course furniture casts its shadow only near the camera; trees to 90 m (#725 FR7)', () => {
-    // 90 m keeps Willowbrook at high under the 750k triangle budget with
+    // 90 m keeps Charles at high under the 750k triangle budget with
     // room for load timing (flatSceneryCost peaked at 761k with 120 m).
     expect(TREE_SHADOW_METRES).toBe(90);
     expect(sceneryShadowDistanceFor('a12-regatta-flagpole')).toBe(DETAIL_SHADOW_METRES);

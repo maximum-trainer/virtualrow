@@ -205,7 +205,7 @@ test('a course without tier-r placements fetches none (#449 AC9)', async ({ page
   expect(tierR, 'tier-r models fetched for a course with no placements').toEqual([]);
 });
 
-test('the Willowbrook demo keeps its own extras, not those of rownative course 1 (#449 AC9)', async ({ page }) => {
+test('the Charles demo keeps its own extras, not those of rownative course 1 (#449 AC9)', async ({ page }) => {
   test.setTimeout(120_000);
   // The demo's app route id is '1', which is also a rownative course id with
   // tier-r entries; the registry is keyed on the course, so the demo is not.

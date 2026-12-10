@@ -217,7 +217,7 @@ export class RoutesStore {
   }
 
   /**
-   * #955 D6 / FR10 — Willowbrook (the bundled demo) is hidden from the
+   * #955 D6 / FR10 — Charles (the bundled demo) is hidden from the
    * signed-in catalogue; it stays visible for signed-out guests, where it
    * is the demo route with no external map data.
    */
@@ -245,13 +245,13 @@ export class RoutesStore {
 
   /**
    * Opening behaviour (#955):
-   *   - A signed-out guest lands on Willowbrook (the demo route, no external
+   *   - A signed-out guest lands on Charles (the demo route, no external
    *     map data).
    *   - A signed-in athlete gets NO auto-selection (FR11); `/` shows the
    *     "Pick a route" CTA when there is no `selectedRoute`.
    *
    * Idempotent for the opening selection so a late `auth.user` resolution
-   * doesn't snap it. Live for the sign-in / sign-out branch so Willowbrook
+   * doesn't snap it. Live for the sign-in / sign-out branch so Charles
    * is dropped the moment the athlete signs in with no other route chosen,
    * and restored the moment they sign out.
    */
@@ -261,8 +261,8 @@ export class RoutesStore {
 
     const signedIn = !!userId;
     if (this.#hasPreselected) {
-      // Sign-out with no explicit selection should fall back to Willowbrook.
-      // Sign-in with Willowbrook still selected should clear the selection so
+      // Sign-out with no explicit selection should fall back to Charles.
+      // Sign-in with Charles still selected should clear the selection so
       // the signed-in path shows the "Pick a route" CTA.
       if (!signedIn && !this.selectedRoute) {
         this.#select(this.routes.find((r) => r.id === DEMO_ROUTE_ID) ?? null);

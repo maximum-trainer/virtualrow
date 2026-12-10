@@ -45,7 +45,7 @@ function makeSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
   return {
     id: 's-1',
     routeId: 'r1',
-    routeName: 'Willowbrook River',
+    routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
     startTime: new Date('2026-03-14T08:00:00Z'),
     endTime: new Date('2026-03-14T08:21:14Z'),
     duration: 1274,
@@ -80,7 +80,7 @@ describe('localStorageWorkoutStore', () => {
     saveCompletedSession(USER, makeSession(), { isDemo: false });
     const stored = loadSessions(USER);
     expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatchObject({ id: 's-1', routeName: 'Willowbrook River', distance: 5000 });
+    expect(stored[0]).toMatchObject({ id: 's-1', routeName: 'Charles River - DeWolfe to Soldiers Field Rev F', distance: 5000 });
     expect(stored[0]?.startTime).toBeInstanceOf(Date);
   });
 

@@ -216,8 +216,8 @@ describe('choosing the row to race', () => {
   const row = (over: Partial<WorkoutSession>): WorkoutSession =>
     ({
       id: 'r1',
-      routeId: 'willowbrook',
-      routeName: 'Willowbrook River',
+      routeId: 'demo',
+      routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
       startTime: new Date('2026-09-01T07:00:00Z'),
       duration: 600,
       distance: 2000,
@@ -236,21 +236,21 @@ describe('choosing the row to race', () => {
       row({ id: 'middling', averagePace: 124 }),
     ];
 
-    expect(bestRowOnRoute(history, 'willowbrook')?.id).toBe('quick');
+    expect(bestRowOnRoute(history, 'demo')?.id).toBe('quick');
   });
 
-  // A best from the Thames is not a best on Willowbrook, and a 5 km paddle is
+  // A best from the Thames is not a best on Charles, and a 5 km paddle is
   // not a comparison for a 500 m sprint.
   it('ignores rows on other routes', () => {
     const history = [row({ id: 'elsewhere', routeId: 'thames', averagePace: 100 })];
 
-    expect(bestRowOnRoute(history, 'willowbrook')).toBeNull();
+    expect(bestRowOnRoute(history, 'demo')).toBeNull();
   });
 
   it('leaves out the row being rowed right now', () => {
     const history = [row({ id: 'today', averagePace: 100 }), row({ id: 'before' })];
 
-    expect(bestRowOnRoute(history, 'willowbrook', 'today')?.id).toBe('before');
+    expect(bestRowOnRoute(history, 'demo', 'today')?.id).toBe('before');
   });
 
   /**
@@ -263,7 +263,7 @@ describe('choosing the row to race', () => {
   it('will not race a row that recorded no distances', () => {
     const history = [row({ id: 'bare', averagePace: 100, samples: [] })];
 
-    expect(bestRowOnRoute(history, 'willowbrook')).toBeNull();
+    expect(bestRowOnRoute(history, 'demo')).toBeNull();
   });
 
   it('will not race a guest row, or one still being rowed', () => {
@@ -273,11 +273,11 @@ describe('choosing the row to race', () => {
       row({ id: 'kept' }),
     ];
 
-    expect(bestRowOnRoute(history, 'willowbrook')?.id).toBe('kept');
+    expect(bestRowOnRoute(history, 'demo')?.id).toBe('kept');
   });
 
   it('has nothing to race on a route rowed for the first time', () => {
-    expect(bestRowOnRoute([], 'willowbrook')).toBeNull();
+    expect(bestRowOnRoute([], 'demo')).toBeNull();
   });
 });
 

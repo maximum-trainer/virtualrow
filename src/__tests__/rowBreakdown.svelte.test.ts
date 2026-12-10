@@ -50,7 +50,7 @@ const samples = (metres: number): ActivitySample[] =>
 const session = (overrides: Partial<WorkoutSession> = {}): WorkoutSession => ({
   id: 's-1',
   routeId: 'r1',
-  routeName: 'Willowbrook River',
+  routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
   startTime: new Date('2026-03-14T08:00:00Z'),
   duration: 500,
   distance: 2000,
@@ -142,7 +142,7 @@ describe('RowBreakdown', () => {
       expect(blob).toBeInstanceOf(Blob);
       expect((blob as Blob).type).toBe('image/png');
       expect(type).toBe('image/png');
-      expect(name).toBe('willowbrook-river-2026-03-14.png');
+      expect(name).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.png');
     });
   });
 });

@@ -55,7 +55,7 @@ const chunks = builtChunks();
  * auto-seed decider — stays inside 2048 bytes gzipped once minified.
  *
  * Measuring source bytes would include the big JSDoc blocks that explain the
- * Willowbrook distance scaling and the FR5/FR6 branches, which get stripped by
+ * Charles distance scaling and the FR5/FR6 branches, which get stripped by
  * the production build. esbuild's own minifier (what Vite's build uses) is in
  * devDependencies anyway, so we run the same transform here, concatenate the
  * minified output, gzip once (what the browser sees after a Vite chunk), and

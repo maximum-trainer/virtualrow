@@ -65,7 +65,7 @@ function newService(): WsPresenceService {
   });
 }
 
-async function connect(svc: WsPresenceService, routeId = 'willowbrook') {
+async function connect(svc: WsPresenceService, routeId = 'demo') {
   const session = await Effect.runPromise(svc.connect(routeId, auth));
   return session;
 }
@@ -81,7 +81,7 @@ describe('WsPresenceService', () => {
     const svc = newService();
     await connect(svc);
     expect(FakeSocket.instances).toHaveLength(1);
-    expect(FakeSocket.instances[0]!.url).toBe('https://api.test/api/presence/ws/willowbrook');
+    expect(FakeSocket.instances[0]!.url).toBe('https://api.test/api/presence/ws/demo');
     expect(FakeSocket.instances[0]!.protocols).toEqual(['bearer.tok-abc12345']);
   });
 
@@ -149,7 +149,7 @@ describe('WsPresenceService', () => {
     const session = await connect(svc);
     FakeSocket.instances[0]!.simulateOpen();
     await Effect.runPromise(
-      svc.publish(session, { routeId: 'willowbrook', distanceM: 123, speedMps: 4, strokeRate: 28 }),
+      svc.publish(session, { routeId: 'demo', distanceM: 123, speedMps: 4, strokeRate: 28 }),
     );
     expect(FakeSocket.instances[0]!.sent).toHaveLength(1);
     const payload = JSON.parse(FakeSocket.instances[0]!.sent[0]!) as Record<string, unknown>;
@@ -164,7 +164,7 @@ describe('WsPresenceService', () => {
     const svc = newService();
     const session = await connect(svc);
     // Not opened yet — readyState is CONNECTING.
-    await Effect.runPromise(svc.publish(session, { routeId: 'willowbrook', distanceM: 1, speedMps: 1 }));
+    await Effect.runPromise(svc.publish(session, { routeId: 'demo', distanceM: 1, speedMps: 1 }));
     expect(FakeSocket.instances[0]!.sent).toEqual([]);
   });
 

@@ -1131,7 +1131,7 @@ export const createRideScene = async (
     // registration here lets `placeFurniture` emit instances that the
     // sceneryMeshPass picks up through the same path as the buoys.
     'a12-regatta-flagpole',
-    // #690 — hand-authored per-route additions (Willowbrook etc.).
+    // #690 — hand-authored per-route additions (Charles etc.).
     'a03-pontoon-floating-dock',
     'a09-gazebo-hexagonal',
     'b01-boathouse-new-england',
@@ -1804,7 +1804,7 @@ export const createRideScene = async (
   // the `'span'` kind and anything else onto `'furniture'`.
   const composedFurniture: Furniture[] = composed.map((p) => {
     // Resolve back to the hand-authored kind if the source was hand-
-    // authored (so bridges stay `'span'` on the Willowbrook author plot).
+    // authored (so bridges stay `'span'` on the Charles author plot).
     const handMatch = handAuthoredExtras.find(
       (h) => h.id === p.modelId && Math.abs(h.progress - p.progress) < 1e-6,
     );

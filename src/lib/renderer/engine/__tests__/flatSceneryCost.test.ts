@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
-import { willowbrookRiverCoordinates } from '../../../../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../../../../components/rower3d/sceneryTrack';
+import { demoRouteCoordinates } from '../../../../data/demoRouteCoordinates';
+import { DEMO_ROUTE_ID } from '../../../../components/rower3d/sceneryTrack';
 import { routeTotalDistanceMeters } from '../../../utils/geoUtils';
 import type { WaterRoute } from '../../../types';
 import { attach } from '../attach';
@@ -47,28 +47,28 @@ const median = (xs: number[]): number => {
   return s[Math.floor(s.length / 2)];
 };
 
-describe('flat scenery cost along Willowbrook (#727)', () => {
+describe('flat scenery cost along Charles (#727)', () => {
   it('shadow triangles stay near the median and resident meshes do not grow with distance', async () => {
-    const willowbrook: WaterRoute = {
-      id: WILLOWBROOK_ROUTE_ID,
-      name: 'Willowbrook River',
+    const demoRoute: WaterRoute = {
+      id: DEMO_ROUTE_ID,
+      name: 'Charles River - DeWolfe to Soldiers Field Rev F',
       description: '',
-      distance: routeTotalDistanceMeters(willowbrookRiverCoordinates) / 1000,
+      distance: routeTotalDistanceMeters(demoRouteCoordinates) / 1000,
       difficulty: 'easy',
-      location: 'Willowbrook Valley',
-      coordinates: willowbrookRiverCoordinates,
+      location: 'Charles River, Boston, MA',
+      coordinates: demoRouteCoordinates,
       elevationGain: 0,
       estimatedTime: 0,
       tags: [],
       createdAt: new Date('2026-01-01'),
     };
-    const total = routeTotalDistanceMeters(willowbrookRiverCoordinates);
+    const total = routeTotalDistanceMeters(demoRouteCoordinates);
     let distance = 0;
     const renderer = (await attach(makeMockCanvas(), {
       testMode: true,
       tier: 'high',
-      route: toEngineRoute(willowbrook, null, 'high'),
-      routeId: WILLOWBROOK_ROUTE_ID,
+      route: toEngineRoute(demoRoute, null, 'high'),
+      routeId: DEMO_ROUTE_ID,
       getFrame: () => ({
         paceSPer500: 120,
         distanceMeters: distance,

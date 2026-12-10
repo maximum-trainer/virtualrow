@@ -52,7 +52,7 @@ describe('#689 courseFurniture — 250 m lane-buoy cadence', () => {
   });
 
   it('places the right number of buoys on a 6 km route', () => {
-    // Willowbrook demo-adjacent: 6 000 / 250 = 24 slots → 25 progress
+    // Charles demo-adjacent: 6 000 / 250 = 24 slots → 25 progress
     // points × 2 sides = 50 buoys. The scene reads as a marked rowing
     // lane for the whole route, not just the two ends.
     const items = courseFurniture(6_000);
@@ -106,11 +106,11 @@ describe('#690 routeExtras — hand-authored per-route placements', () => {
     expect(routeExtras('some-unregistered-route')).toEqual([]);
   });
 
-  it('returns the Willowbrook demo extras for route id "1"', () => {
+  it('returns the Charles demo extras for route id "1"', () => {
     const extras = routeExtras('1');
     expect(extras.length).toBeGreaterThan(0);
     const ids = new Set(extras.map((e) => e.id));
-    // The Willowbrook author plot (see ROUTE_EXTRAS in courseFurniture.ts).
+    // The Charles author plot (see ROUTE_EXTRAS in courseFurniture.ts).
     expect(ids.has('b01-boathouse-new-england')).toBe(true);
     expect(ids.has('a03-pontoon-floating-dock')).toBe(true);
     expect(ids.has('c01-bridge-arch-masonry')).toBe(true);
@@ -118,7 +118,7 @@ describe('#690 routeExtras — hand-authored per-route placements', () => {
     expect(ids.has('b03-clubhouse-modern')).toBe(true);
   });
 
-  it('every Willowbrook extra sits inside [0, 1] progress and uses a bank side', () => {
+  it('every Charles extra sits inside [0, 1] progress and uses a bank side', () => {
     const extras = routeExtras('1');
     for (const extra of extras) {
       expect(extra.progress).toBeGreaterThanOrEqual(0);

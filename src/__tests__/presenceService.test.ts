@@ -7,7 +7,7 @@ import {
   type RemoteRower,
 } from '../lib/adapters/presenceService';
 
-const ROUTE = 'willowbrook';
+const ROUTE = 'demo';
 
 function connectSync(service: PresenceService, auth: PresenceAuth = anonAuth) {
   return Effect.runSync(service.connect(ROUTE, auth));

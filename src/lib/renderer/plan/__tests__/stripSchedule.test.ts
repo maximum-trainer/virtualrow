@@ -15,8 +15,8 @@ import { buildBankStrips, BANK_COLUMNS } from '../bankStrip';
 import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
-import { willowbrookRiverCoordinates } from '../../../../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../../../../components/rower3d/sceneryTrack';
+import { demoRouteCoordinates } from '../../../../data/demoRouteCoordinates';
+import { DEMO_ROUTE_ID } from '../../../../components/rower3d/sceneryTrack';
 import type { WaterRoute } from '../../../types';
 
 const straight = (metres: number) => new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -metres)]);
@@ -88,8 +88,8 @@ describe('adaptive strip rows (#745 FR4)', () => {
 
   it('does not raise the demo route\'s strip triangles', () => {
     const route = toEngineRoute({
-      id: WILLOWBROOK_ROUTE_ID, name: 'Willowbrook', description: '', distance: 6.7, difficulty: 'easy', location: '',
-      coordinates: willowbrookRiverCoordinates, elevationGain: 0, estimatedTime: 0, tags: [], createdAt: new Date('2026-01-01'),
+      id: DEMO_ROUTE_ID, name: 'Charles', description: '', distance: 6.7, difficulty: 'easy', location: '',
+      coordinates: demoRouteCoordinates, elevationGain: 0, estimatedTime: 0, tags: [], createdAt: new Date('2026-01-01'),
     } as WaterRoute);
     const curve = new RouteCurve(route!.curvePoints!.map(([x, y, z]) => vec3(x, y, z)));
     const before = defaultStripDivisions(curve);

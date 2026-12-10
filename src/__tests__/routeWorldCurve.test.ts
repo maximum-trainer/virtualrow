@@ -111,10 +111,10 @@ describe('route points through the engine curve', () => {
   };
 
   it('moves the boat the same distance for every equal slice of the demo route', async () => {
-    const { willowbrookRiverCoordinates } = await import('../data/seedRouteCoordinates');
+    const { demoRouteCoordinates } = await import('../data/demoRouteCoordinates');
     const { RouteCurve } = await import('../lib/renderer/math/curve');
     const { vec3 } = await import('../lib/renderer/math/vec3');
-    const points = routeCurvePoints(willowbrookRiverCoordinates);
+    const points = routeCurvePoints(demoRouteCoordinates);
     const curve = new RouteCurve(points.map(([x, y, z]) => vec3(x, y, z)));
 
     const even = stepsAlong((t) => curve.sample(t), 400);

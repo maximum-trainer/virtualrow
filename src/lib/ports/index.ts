@@ -262,7 +262,7 @@ export type RowerAppearancePort = Pick<RowerAppearanceService, 'read' | 'write'>
 /**
  * Port for the signed-out demo-route placeholder workout (#472 FR2).
  *
- * Returns a bundled `StructuredWorkout` so a guest on the Willowbrook demo
+ * Returns a bundled `StructuredWorkout` so a guest on the Charles demo
  * route sees the block-strip overlay without an intervals.icu round-trip.
  * The port exists so unit tests and the Playwright signed-out smoke can
  * swap the demo workout for a stub through the DI, rather than monkey-patch

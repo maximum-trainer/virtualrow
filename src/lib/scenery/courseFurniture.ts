@@ -122,8 +122,8 @@ const FLAG: SceneryModelId = 'a12-regatta-flagpole';
 
 /**
  * #690 — hand-authored per-route furniture additions. Keyed by the
- * route's engine id (e.g. the Willowbrook demo uses `'1'` per
- * `WILLOWBROOK_ROUTE_ID`). Kept in-file rather than a JSON schema so
+ * route's engine id (e.g. the Charles demo uses `'1'` per
+ * `DEMO_ROUTE_ID`). Kept in-file rather than a JSON schema so
  * adding a route is one TS edit; the existing tier-r route-placements
  * JSON stays reserved for #449's llm-cad output.
  *
@@ -135,7 +135,7 @@ const FLAG: SceneryModelId = 'a12-regatta-flagpole';
  * trying to cover every hundred metres.
  */
 const ROUTE_EXTRAS: Record<string, readonly Furniture[]> = {
-  // Willowbrook demo (simulated 6.671 km).
+  // Charles demo (simulated 6.671 km).
   '1': [
     { id: 'b01-boathouse-new-england', progress: 0.02, side: 'left', kind: 'furniture' },
     { id: 'a03-pontoon-floating-dock', progress: 0.03, side: 'right', kind: 'furniture' },

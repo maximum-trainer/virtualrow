@@ -58,13 +58,13 @@ describe('#577 createFleet — deterministic layout', () => {
   });
 
   it('is deterministic for a given (routeId, count)', () => {
-    const a = createFleet({ count: 4, routeMeters: 6_000, routeId: 'willowbrook' });
-    const b = createFleet({ count: 4, routeMeters: 6_000, routeId: 'willowbrook' });
+    const a = createFleet({ count: 4, routeMeters: 6_000, routeId: 'charles-142' });
+    const b = createFleet({ count: 4, routeMeters: 6_000, routeId: 'charles-142' });
     expect(a.members).toEqual(b.members);
   });
 
   it("diverges for different routeIds (so each route has its own pack)", () => {
-    const a = createFleet({ count: 4, routeMeters: 6_000, routeId: 'willowbrook' });
+    const a = createFleet({ count: 4, routeMeters: 6_000, routeId: 'charles-142' });
     const b = createFleet({ count: 4, routeMeters: 6_000, routeId: 'hocr' });
     // Crew assignments and lane order come from the seed; at least
     // one member should diverge between the two routes.
@@ -203,7 +203,7 @@ describe('#577 D6b fleetHullTintFor — per-member palette variation', () => {
   });
 
   it('a fleet of 8 gets 8 distinct hull tints across common routeIds', () => {
-    const state = createFleet({ count: 8, routeMeters: 6_000, routeId: 'willowbrook' });
+    const state = createFleet({ count: 8, routeMeters: 6_000, routeId: 'charles-142' });
     const tints = state.members.map((m) => Array.from(fleetHullTintFor(m.seed)).join(','));
     const unique = new Set(tints);
     // 8 palette entries + deterministic seeds → at least 6 distinct colours
@@ -369,7 +369,7 @@ describe('#728 FR4 no spawning in view', () => {
   };
 
   it('respawns only where the boat cannot be seen, over a 5 minute row with surges and a stop', () => {
-    const start = createFleet({ count: 8, routeMeters: 20_000, routeId: 'willowbrook', playerStartMeters: 1_000 });
+    const start = createFleet({ count: 8, routeMeters: 20_000, routeId: 'charles-142', playerStartMeters: 1_000 });
     // Steady, then a sprint, then stopped for a minute: the fleet keeps
     // rowing and cycles off the front.
     const pace = (t: number) => (t < 120 ? 4 : t < 180 ? 5.5 : t < 240 ? 0 : 3.6);
@@ -381,7 +381,7 @@ describe('#728 FR4 no spawning in view', () => {
 
 describe('#728 FR5 per-member speeds', () => {
   it('gives each member its own speed within ±8% of the pace, some faster and some slower', () => {
-    const state = createFleet({ count: 8, routeMeters: 6_000, routeId: 'willowbrook' });
+    const state = createFleet({ count: 8, routeMeters: 6_000, routeId: 'charles-142' });
     expect(FLEET_SPEED_SPREAD).toBe(0.08);
     const f = state.members.map((m) => m.speedFactor);
     for (const k of f) {
@@ -414,7 +414,7 @@ describe('#728 FR5 per-member speeds', () => {
   });
 
   it('lets the player overtake slower boats and watch faster ones pull away, without teleports', () => {
-    const start = createFleet({ count: 8, routeMeters: 20_000, routeId: 'willowbrook', playerStartMeters: 5_000 });
+    const start = createFleet({ count: 8, routeMeters: 20_000, routeId: 'charles-142', playerStartMeters: 5_000 });
     const frames = row(start, 5_000, () => 4, 60);
     const end = frames[frames.length - 1];
     let gained = 0;
