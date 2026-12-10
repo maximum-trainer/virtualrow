@@ -12,7 +12,8 @@ export interface Coordinate {
 /**
  * Where an imported route's polyline came from (issue #194).
  *
- * - `track`        a user-attached GPX/KML/GeoJSON, or an upstream traced path
+ * - `track`        a legacy user-attached track (the attach flow was removed
+ *                  in #1202), or an upstream traced path
  * - `polygon-path` a path-shaped polygon already in the course file
  * - `osm-derived`  walked along OpenStreetMap waterway centrelines
  * - `gate-chain`   start/finish gate centroids only, so straight lines between

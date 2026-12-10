@@ -1,6 +1,5 @@
 /**
- * Pure helpers that build GPX / GeoJSON document payloads from a workout
- * session, a route, or an attached track.
+ * Pure helpers that build GPX document payloads from a workout session.
  *
  * The FIT activity file is *not* built here: it is binary, and
  * `services/fitEncoderService` owns it behind a dynamic import (issue #221).
@@ -10,8 +9,7 @@
  * DOM download machinery. The DOM-side "trigger a download" step still lives
  * in `App.tsx` (see {@link triggerBlobDownload}).
  */
-import type { Coordinate, WorkoutSession, WaterRoute } from '../types/index';
-import type { AttachedTrack } from '../adapters/trackAttachmentStore';
+import type { WorkoutSession, WaterRoute } from '../types/index';
 
 /**
  * Build a GPX 1.1 document representing the route polyline travelled during
@@ -63,47 +61,6 @@ function escapeXml(value: string): string {
 export function sessionIdToSerialNumber(id: string): number {
   if (/^\d+$/.test(id)) return parseInt(id, 10);
   return id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-}
-
-/** RFC 7946 GeoJSON Feature for an attached track. */
-export interface TrackGeoJSON {
-  type: 'Feature';
-  geometry: {
-    type: 'LineString';
-    coordinates: [number, number][];
-  };
-  properties: {
-    courseId: string;
-    courseName: string;
-    source: 'virtualrow-attached-track';
-    exportedAt: string;
-  };
-}
-
-/**
- * Build a GeoJSON Feature (RFC 7946) from an attached track.
- *
- * Coordinates are emitted in `[lng, lat]` order per the spec. The Feature's
- * `properties` carry provenance so the file is self-describing when shared.
- */
-export function buildAttachedTrackGeoJSON(
-  track: AttachedTrack,
-  courseName: string,
-  now = new Date(),
-): TrackGeoJSON {
-  return {
-    type: 'Feature',
-    geometry: {
-      type: 'LineString',
-      coordinates: track.coordinates.map((c: Coordinate) => [c.lng, c.lat]),
-    },
-    properties: {
-      courseId: track.courseId,
-      courseName,
-      source: 'virtualrow-attached-track',
-      exportedAt: now.toISOString(),
-    },
-  };
 }
 
 /** Sanitise a name into a URL-safe slug for filenames. */

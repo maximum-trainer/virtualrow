@@ -4,7 +4,7 @@ This document defines the codebase architecture and the implementation disciplin
 
 ## What this is
 
-A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu (via its public GitHub mirror) or from user-imported GPX/KML/GeoJSON files.
+A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu via its public GitHub mirror (the generic GPX/KML/GeoJSON file picker was removed in #1202).
 
 Stack: Svelte 5 + SvelteKit 2 (adapter-static), TypeScript (strict, ratcheted — see `tsconfig.strict.json`), Vite 7, a hand-written WebGPU engine (WGSL compute + render, no third-party 3D framework) under `src/lib/renderer/`, Effect-TS 3 at the adapter boundary, MapLibre GL, Chart.js, Cloudflare Workers + D1 for persistence (`workers/api/`, see [docs/d1.md](docs/d1.md)), intervals.icu OAuth 2.0 PKCE via a CORS proxy Worker, Vitest 3 (jsdom, + `fast-check` property tests), Playwright. The pre-#542 React + Three.js / React Three Fiber scene was retired on 2026-10-31 (§3D scene composition below) — the engine is now the live renderer.
 
@@ -41,7 +41,7 @@ A `Services` aggregate interface gathers all ports. Real service instances are i
 | PM5 BLE | `bluetoothService` | Wraps vendored `pm5-base.js`; parses general/additional/multiplexed status into `PM5Data` |
 | FTMS BLE | `ftmsBluetoothService` | Standard FTMS 0x1826 rower; parses bitfield Rower Data into the same `PM5Data` shape |
 | Heart rate BLE | `heartRateBluetoothService` | HR Service 0x180D; ring buffer of 1200 samples; exposes `simulateSample()` for test injection |
-| Route catalogue | `routeService` | In-memory `WaterRoute[]`; imports from GPX/GeoJSON/KML/rownative; calculates polyline distance |
+| Route catalogue | `routeService` | In-memory `WaterRoute[]`; imports from rownative.icu; calculates polyline distance |
 | Route enrichment | `routeEnrichmentService` | Fetches elevations (Open-Meteo) and land-use (Overpass), each settled on its own (#741 FR1); builds 50m segment profiles; caches in localStorage with 7-day TTL |
 | Rownative courses | `rownativeService` + `rownativeGeometry` | Fetches from GitHub mirror; resolves geometry via precedence chain (track → path → polygon-path → osm-derived → gate-chain); validates against gate centroids. `track` is a rower-attached track, held to the strict 40 m gate rule. `path` is the course file's own `path` field (rownative/courses#23, in the mirror since 2026-09-14), held to upstream's rule (within 250 m of each gate, or the gate's extent if larger) and rowed whole; when it is refused, the route card says "Course path ignored" and names the gate (#747). `osm-derived` walks OSM waterway centrelines between the gates (`osmWaterwayPathProvider`, on by default since #743, skipped for lakes); the gate chain has its turns rounded by `utils/courseCorners` |
 | Workout sessions | `workoutService` + `activitySampler` | Session lifecycle, PM5 data accumulation, 500m splits, HR samples, the 1 Hz activity stream, CSV/JSON export |
@@ -238,8 +238,6 @@ See §6 for the full gate and its escape hatches.
 
 - **Coordinate order is [lng, lat] in GeoJSON** (RFC 7946) and `{ lat, lng }` in internal `Coordinate` types. Never mix them. Exporters must flip; importers must flip back.
 
-- **Track parsers return `ParsedCoordinateList`** (`{ coordinates, dropped, total }`), not bare arrays. The drop allowance (one point or 10% of total, whichever is larger) is checked in `parseTrackFile` and applies uniformly to GPX, KML, and GeoJSON.
-
 - **Coverage thresholds ratchet.** When your change improves coverage, raise the thresholds in `vitest.config.ts` to the new floor. Never lower them to make a PR pass.
   The one exception is removing a `coverage.exclude` entry: that puts unmeasured code into the denominator, so the ratio can fall while the
   amount of tested code rises. Pin the newly measured file with a per-file threshold so the trade cannot be made twice, and say in the config
@@ -253,7 +251,7 @@ See §6 for the full gate and its escape hatches.
 
 - **Pure domain, effectful adapters (#892 Phase 1 → Phase 4).** `src/lib/domain/` is reserved for total, referentially transparent TypeScript. No `effect` import, no `async`, no I/O. Ports in `src/lib/ports/` state the shape of the world; adapters in `src/lib/adapters/` (named `services/` before Phase 2) implement them against the real world. From Phase 2 on, adapters return `Effect<A, TaggedError, R>` rather than `Promise<T>` and never throw across a port boundary; `async/await` survives only in a thin interop shim at UI entry points. The reference adapter is `intervalsIcuActivityService.uploadActivity`: copy its shape (one `Data.TaggedError` per failure the caller handles differently, `Effect.tryPromise` around the I/O, nothing runs until the Effect is run). UI code runs an Effect through `runEither` in `src/lib/entry/runEffect.ts` and branches on the `Either`; it never `await`s an adapter directly. The engine render loop, WGSL and per-frame hot paths under `src/lib/renderer/` are out of scope — Effect is not for per-frame work.
 
-- **Property-based tests per domain law.** Every module in `src/lib/domain/` names the laws its callers depend on and tests them with `fast-check` under a fixed seed, so a regression gives a reproducible shrunken counter-example. The exemplar is `src/__tests__/domain/parsedCoordinateList.property.test.ts`, which checks the `coordinates.length + dropped === total` law against `parseKMLCoordinateList`. Each port with a contract has `src/__tests__/contracts/<Port>.contract.ts`, a `describe…Contract(name, adapter)` function holding the laws every adapter of that port must meet, and a `.test.ts` beside it that runs the contract against each adapter. A new adapter for the port is registered there, not given its own copy of the tests. `FitEncoderPort.contract.ts` is the first: fast-check sessions, read back by Garmin's own decoder.
+- **Property-based tests per domain law.** Every module in `src/lib/domain/` names the laws its callers depend on and tests them with `fast-check` under a fixed seed, so a regression gives a reproducible shrunken counter-example. Each port with a contract has `src/__tests__/contracts/<Port>.contract.ts`, a `describe…Contract(name, adapter)` function holding the laws every adapter of that port must meet, and a `.test.ts` beside it that runs the contract against each adapter. A new adapter for the port is registered there, not given its own copy of the tests. `FitEncoderPort.contract.ts` is the first: fast-check sessions, read back by Garmin's own decoder.
 
 ### 5. Commit discipline
 
