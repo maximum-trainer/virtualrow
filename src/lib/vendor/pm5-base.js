@@ -55,6 +55,12 @@ const characteristics = {
     // dimensionless), which FIT has no native slot for and intervals.icu
     // shows on the row's summary (issue #999 FR3 follow-up).
     endOfWorkoutSummary: { id: 'ce060039-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+    // Force Curve (0x003D). The PM5 sends the per-stroke force curve across
+    // several notifications here. Byte 0 encodes total packets (high nibble)
+    // and this packet's sequence (low nibble); byte 1 is the sample count;
+    // bytes 2..N are uint8 force samples in 0.1 lbf. The adapter reassembles
+    // the stream and emits the completed stroke curve (issue #1137 FR1).
+    forceCurve: { id: 'ce06003d-43e5-11e4-916c-0800200c9a66', service: services.rowing },
   },
 };
 
@@ -115,6 +121,8 @@ class PM5 {
         return this._addAdditionalStrokeData();
       case 'end-of-workout-summary':
         return this._addEndOfWorkoutSummary();
+      case 'force-curve':
+        return this._addForceCurve();
       default:
         return Promise.resolve();
     }
@@ -138,6 +146,8 @@ class PM5 {
         return this._removeAdditionalStrokeData();
       case 'end-of-workout-summary':
         return this._removeEndOfWorkoutSummary();
+      case 'force-curve':
+        return this._removeForceCurve();
       default:
         return Promise.resolve();
     }
@@ -239,6 +249,12 @@ class PM5 {
   }
   _removeEndOfWorkoutSummary() {
     return this._teardownCharacteristicValueListener(characteristics.rowingService.endOfWorkoutSummary, this._cbEndOfWorkoutSummary);
+  }
+  _addForceCurve() {
+    return this._setupCharacteristicValueListener(characteristics.rowingService.forceCurve, this._cbForceCurve);
+  }
+  _removeForceCurve() {
+    return this._teardownCharacteristicValueListener(characteristics.rowingService.forceCurve, this._cbForceCurve);
   }
   _addMultiplexedInformationListener() {
     return this._setupCharacteristicValueListener(characteristics.rowingService.multiplexedInformation, this._cbMultiplexedInformation);
@@ -445,6 +461,24 @@ class PM5 {
 
   _cbEndOfWorkoutSummary(monitor, e, multiplexed = false) {
     const event = { type: multiplexed ? 'multiplexed-information' : 'end-of-workout-summary', source: monitor, raw: e.target.value, data: monitor._extractEndOfWorkoutSummary(e, multiplexed) };
+    monitor.eventTarget.dispatchEvent(event);
+  }
+
+  /**
+   * Force Curve (Concept2 BT Interface rev 1.33, characteristic 0x003D). The
+   * payload is a multi-packet frame per stroke — byte 0 packs totalPackets
+   * (high nibble) and this packet's sequence (low nibble); byte 1 is the
+   * sample count; bytes 2..N are uint8 force samples in 0.1 lbf. The
+   * reassembly and unit conversion are handled by the adapter's
+   * `ForceCurveAssembler` (#1137 FR1). Here the wrapper only exposes the raw
+   * bytes so the adapter stays in charge of the shape.
+   */
+  _extractForceCurve(e) {
+    return { forceCurvePacket: new Uint8Array(e.target.value.buffer) };
+  }
+
+  _cbForceCurve(monitor, e) {
+    const event = { type: 'force-curve', source: monitor, raw: e.target.value, data: monitor._extractForceCurve(e) };
     monitor.eventTarget.dispatchEvent(event);
   }
 
