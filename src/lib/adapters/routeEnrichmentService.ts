@@ -1664,20 +1664,26 @@ export class RouteEnrichmentService {
         fallback ??= createFallbackRouteEnrichment(route);
         return fallback;
       };
+      // Two independent upstreams, settled independently. Elevation only
+      // drives bank relief; Overpass carries the water shape, shore widths,
+      // land use, buildings and crossings. The public OpenTopoData endpoint
+      // sends no CORS headers, so in a browser the elevation call rejects on
+      // every route, and a single `Promise.all` used to let that rejection
+      // discard a perfectly good Overpass answer (every imported course then
+      // rendered as the same fallback canal). An Overpass failure still
+      // falls through to the catch below: without it there is nothing real
+      // to draw.
+      //
+      // #1181 FR3 — the elevation request lives outside the try block so a
+      // water-query failure does not throw its answer away. When Overpass
+      // falls over on both instances but Open-Meteo succeeds, the fallback
+      // enrichment carries the real elevations, so the horizon still shows
+      // the route's real relief rather than a flat profile.
+      const elevationRequest = this.fetchElevations(route.coordinates).then(
+        (values) => ({ ok: true as const, values }),
+        () => ({ ok: false as const, values: normalizeElevations([], route.coordinates.length) }),
+      );
       try {
-        // Two independent upstreams, settled independently. Elevation only
-        // drives bank relief; Overpass carries the water shape, shore widths,
-        // land use, buildings and crossings. The public OpenTopoData endpoint
-        // sends no CORS headers, so in a browser the elevation call rejects on
-        // every route, and a single `Promise.all` used to let that rejection
-        // discard a perfectly good Overpass answer (every imported course then
-        // rendered as the same fallback canal). An Overpass failure still
-        // falls through to the catch below: without it there is nothing real
-        // to draw.
-        const elevationRequest = this.fetchElevations(route.coordinates).then(
-          (values) => ({ ok: true as const, values }),
-          () => ({ ok: false as const, values: normalizeElevations([], route.coordinates.length) }),
-        );
         // #741 FR4 — two Overpass queries, one at a time as its usage policy
         // asks: the water first (small, and without it there is nothing real
         // to draw, so its failure still falls back), then the buildings and
@@ -1758,7 +1764,19 @@ export class RouteEnrichmentService {
         }
         return enrichment;
       } catch {
-        return staleCachedData ?? getFallback();
+        if (staleCachedData) return staleCachedData;
+        // #1181 FR3 — merge the independent elevation answer into the
+        // synthetic fallback so a Charles-style row with Overpass down still
+        // gets its real relief profile, even though the water shape and
+        // buildings are the generic ones.
+        const elevationResult = await elevationRequest;
+        const base = getFallback();
+        if (!elevationResult.ok) return base;
+        return {
+          ...base,
+          elevations: elevationResult.values,
+          elevationSource: 'network' as const,
+        };
       }
     })().finally(() => {
       this.inflight.delete(route.id);
