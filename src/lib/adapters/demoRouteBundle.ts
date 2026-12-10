@@ -9,6 +9,7 @@
 // without going to the network.
 
 import { assetUrl } from '../utils/assetUrl';
+import type { Coordinate } from '../types/index';
 import type { OverpassElement } from './routeEnrichmentService';
 import type { LandscapeRecord } from './landscapeCache';
 
@@ -37,18 +38,50 @@ const fetchJson = async <T>(path: string): Promise<T | null> => {
   }
 };
 
+/**
+ * A short fingerprint of a line (FNV-1a over 6-decimal coordinates). The bake
+ * stamps it on every file, and a bundle baked for another line is ignored, so
+ * a geometry change without a re-bake falls back instead of dressing the
+ * wrong river.
+ */
+export const demoCoordinatesKey = (coordinates: readonly Coordinate[]): string => {
+  let hash = 0x811c9dc5;
+  const text = coordinates.map((c) => `${c.lat.toFixed(6)},${c.lng.toFixed(6)}`).join(';');
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${coordinates.length}:${hash.toString(16).padStart(8, '0')}`;
+};
+
 let enrichmentInputs: Promise<DemoRouteEnrichmentInputs | null> | null = null;
+let enrichmentKey: string | null = null;
 let landscapeRecord: Promise<LandscapeRecord | null> | null = null;
 
-/** The Overpass water and scenery answers and the elevations, fetched once per page. */
-export const loadDemoRouteEnrichmentInputs = (): Promise<DemoRouteEnrichmentInputs | null> => {
+interface BakeMeta {
+  coordinatesKey?: string;
+  bakedAt?: string;
+}
+
+/**
+ * The Overpass water and scenery answers and the elevations for `coordinates`,
+ * fetched once per page; null when a file is missing or was baked for another line.
+ */
+export const loadDemoRouteEnrichmentInputs = (
+  coordinates: readonly Coordinate[],
+): Promise<DemoRouteEnrichmentInputs | null> => {
+  const key = demoCoordinatesKey(coordinates);
+  if (enrichmentKey !== key) enrichmentInputs = null;
+  enrichmentKey = key;
   enrichmentInputs ??= (async () => {
     const [water, scenery, elevation] = await Promise.all([
-      fetchJson<{ elements?: OverpassElement[]; bakedAt?: string }>(DEMO_BUNDLE_FILES.water),
-      fetchJson<{ elements?: OverpassElement[] }>(DEMO_BUNDLE_FILES.scenery),
-      fetchJson<{ elevation?: Array<number | null> }>(DEMO_BUNDLE_FILES.elevation),
+      fetchJson<BakeMeta & { elements?: OverpassElement[] }>(DEMO_BUNDLE_FILES.water),
+      fetchJson<BakeMeta & { elements?: OverpassElement[] }>(DEMO_BUNDLE_FILES.scenery),
+      fetchJson<BakeMeta & { elevation?: Array<number | null> }>(DEMO_BUNDLE_FILES.elevation),
     ]);
     if (!water?.elements || !scenery?.elements || !elevation?.elevation) return null;
+    if ([water, scenery, elevation].some((file) => file.coordinatesKey !== key)) return null;
+    if (elevation.elevation.length !== coordinates.length) return null;
     return {
       water: water.elements,
       scenery: scenery.elements,
@@ -105,5 +138,6 @@ export const loadDemoLandscapeRecord = (): Promise<LandscapeRecord | null> => {
 /** Forget what was fetched. For tests. */
 export const resetDemoRouteBundleCache = (): void => {
   enrichmentInputs = null;
+  enrichmentKey = null;
   landscapeRecord = null;
 };

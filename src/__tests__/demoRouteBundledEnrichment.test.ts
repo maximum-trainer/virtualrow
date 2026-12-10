@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RouteEnrichmentService } from '../lib/adapters/routeEnrichmentService';
 import { runDetectionInline } from '../lib/adapters/routeDetectionRunner';
 import { RouteService } from '../lib/adapters/routeService';
-import { resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
+import { demoCoordinatesKey, resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
+import { landscapeKey } from '../lib/adapters/landscapeService';
+import { routeFrame } from '../lib/adapters/landscapeArea';
 
 // #1203 — the guest demo is dressed by the same enrichment pipeline as a
 // signed-in import, from the bundle .github/workflows/osm-fixtures.yml baked.
@@ -51,10 +53,21 @@ describe('Charles demo route on its bundled OSM + elevation (#1203)', () => {
     expect(enrichment.segmentProfiles.length).toBeGreaterThan(0);
   }, 60_000);
 
+  it('ships a bundle baked for the line the app rows (re-run osm-fixtures.yml after a geometry change)', () => {
+    const coordinates = new RouteService().getRouteById('1')!.coordinates;
+    for (const file of ['charles-demo-osm-water.json', 'charles-demo-osm-scenery.json', 'charles-demo-elevation.json']) {
+      const meta = JSON.parse(readFileSync(join(BUNDLE, file), 'utf8')) as { coordinatesKey?: string };
+      expect(meta.coordinatesKey, file).toBe(demoCoordinatesKey(coordinates));
+    }
+    const landscape = JSON.parse(readFileSync(join(BUNDLE, 'charles-demo-landscape.json'), 'utf8')) as { key?: string };
+    expect(landscape.key).toBe(landscapeKey(routeFrame(coordinates)));
+  });
+
   it('#712 AC4 carried over: the real Charles banks show a wooded, open, settled and waterside mix', async () => {
     const route = new RouteService().getRouteById('1')!;
     const service = new RouteEnrichmentService(undefined, localStorage, runDetectionInline);
     const enrichment = await service.enrichRoute(route);
+    expect(enrichment.enrichmentSource).toBe('osm');
     const profiles = new Set(
       enrichment.segmentProfiles.flatMap((s) => [s.sceneryProfile, s.leftSceneryProfile, s.rightSceneryProfile]),
     );

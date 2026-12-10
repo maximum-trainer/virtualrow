@@ -1698,7 +1698,7 @@ export class RouteEnrichmentService {
       // #1203 — the demo's elevations come from its bundle. When the bundle
       // is missing the demo falls back without touching the network.
       const isDemo = route.id === DEMO_ROUTE_ID;
-      const demoInputs = isDemo ? await loadDemoRouteEnrichmentInputs() : null;
+      const demoInputs = isDemo ? await loadDemoRouteEnrichmentInputs(route.coordinates) : null;
       if (isDemo && !demoInputs) return getFallback();
       const elevationRequest: Promise<{ ok: boolean; values: number[] }> = demoInputs
         ? Promise.resolve({
