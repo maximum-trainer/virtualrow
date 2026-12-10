@@ -409,7 +409,7 @@
               segments={workout.segments}
               progress={workout.progress}
               currentPaceSecondsPer500={ride.pm5Data?.pace ?? null}
-              currentPowerWatts={ride.pm5Data?.power ?? null}
+              currentPowerWatts={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
               deviceConnected={session.selectedRowerConnected}
               isDemo={workout.current.id === DEMO_WORKOUT_ID}
             />
@@ -449,7 +449,7 @@
           <RowHud
             paceSecondsPer500={ride.pm5Data?.pace ?? null}
             strokeRate={ride.pm5Data?.cadence ?? null}
-            power={ride.pm5Data?.power ?? null}
+            power={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
             heartRate={ride.latestHeartRate}
             distanceMeters={ride.currentSession.distance}
             elapsedMs={ride.workoutElapsedTimeMs}

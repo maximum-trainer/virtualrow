@@ -65,3 +65,33 @@ describe('#1178 FR1 — PM5Data.power is stroke power only', () => {
     expect(after.power).toBe(0);
   });
 });
+
+describe('#1178 FR3 — stroke power goes stale after 6 s without a stroke', () => {
+  it('holds the last stroke power between strokes, then flags it stale and reports 0 W', () => {
+    let now = 10_000;
+    const svc = new Concept2BluetoothService({ now: () => now });
+    dispatch(svc, { type: 'additional-stroke-data', data: { strokePower: 300 } });
+
+    now += 5_000;
+    const held = dispatch(svc, { type: 'additional-status2', data: { averagePower: 200 } });
+    expect(held.power).toBe(300);
+    expect(held.powerStale).toBe(false);
+
+    now += 2_000; // 7 s since the last stroke
+    const stale = dispatch(svc, { type: 'additional-status2', data: { averagePower: 200 } });
+    expect(stale.power).toBe(0);
+    expect(stale.powerStale).toBe(true);
+
+    const resumed = dispatch(svc, { type: 'additional-stroke-data', data: { strokePower: 280 } });
+    expect(resumed.power).toBe(280);
+    expect(resumed.powerStale).toBe(false);
+  });
+
+  it('never marks power stale before the first stroke', () => {
+    let now = 0;
+    const svc = new Concept2BluetoothService({ now: () => now });
+    now += 60_000;
+    const d = dispatch(svc, { type: 'additional-status2', data: { averagePower: 200 } });
+    expect(d.powerStale).toBeUndefined();
+  });
+});
