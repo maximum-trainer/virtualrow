@@ -95,7 +95,7 @@ export type RideAttachOpts = {
   /**
    * #690 — stable engine route id, used by `placeFurniture` to attach
    * hand-authored per-route extras (boathouse, bridge, pontoon, …) for
-   * a named route like the Willowbrook demo. Omitted = only the generic
+   * a named route like the Charles demo. Omitted = only the generic
    * course furniture (buoys, posts, finish tower, flagpoles) is placed.
    */
   routeId?: string;

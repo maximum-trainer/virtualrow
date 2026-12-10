@@ -2,7 +2,7 @@
 // computes keeps clear of the racing line (FR1), stands wholly past
 // the waterline on the bank (FR3) and hugs the bank when it rides on
 // the water (FR2). Walks both of today's demo-route sources
-// (Willowbrook from `routeService` + a synthetic HOCR-flavoured
+// (Charles from `routeService` + a synthetic HOCR-flavoured
 // gates-only route) across every tier × enrichment pair.
 //
 // #760: and the recorded imported rownative courses the oversized
@@ -21,8 +21,8 @@ import { bridgeParallelLegs, islandLand } from '../../renderer/plan/parallelLegs
 import { buildWaterStrip } from '../../renderer/plan/waterStrip';
 import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../../adapters/rownativeGeometry';
 import { toEngineRoute } from '../../ui/sceneryRoute';
-import { willowbrookRiverCoordinates } from '../../../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../../../components/rower3d/sceneryTrack';
+import { demoRouteCoordinates } from '../../../data/demoRouteCoordinates';
+import { DEMO_ROUTE_ID } from '../../../components/rower3d/sceneryTrack';
 import { routeTotalDistanceMeters } from '../../utils/geoUtils';
 import type { WaterRoute } from '../../types';
 import type { PerformanceMode } from '../sceneryPlacement';
@@ -34,14 +34,14 @@ import { vec3 } from '../../renderer/math/vec3';
 
 const TIERS: PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
 
-const willowbrook: WaterRoute = {
-  id: WILLOWBROOK_ROUTE_ID,
-  name: 'Willowbrook River',
+const demoRoute: WaterRoute = {
+  id: DEMO_ROUTE_ID,
+  name: 'Charles River - DeWolfe to Soldiers Field Rev F',
   description: '',
-  distance: Math.round(routeTotalDistanceMeters(willowbrookRiverCoordinates)) / 1000,
+  distance: Math.round(routeTotalDistanceMeters(demoRouteCoordinates)) / 1000,
   difficulty: 'easy',
-  location: 'Willowbrook Valley',
-  coordinates: willowbrookRiverCoordinates,
+  location: 'Charles River, Boston, MA',
+  coordinates: demoRouteCoordinates,
   elevationGain: 0,
   estimatedTime: 0,
   tags: [],
@@ -66,14 +66,14 @@ const IMPORTED_COURSES: [string, unknown][] = [
   ['Hamburg Fari 7500', hamburg124],
   ['Seekonk North Stake Race', seekonk104],
 ];
-const routes = new Map<string, WaterRoute>([['Willowbrook', willowbrook]]);
+const routes = new Map<string, WaterRoute>([['Charles', demoRoute]]);
 
 beforeAll(async () => {
   for (const [name, file] of IMPORTED_COURSES) {
     const input = file as RownativeCourseGeometryInput;
     const { coordinates } = await resolveCourseGeometry(input);
     routes.set(name, {
-      ...willowbrook,
+      ...demoRoute,
       id: `rownative-${input.id}`,
       name,
       location: '',
@@ -84,7 +84,7 @@ beforeAll(async () => {
 });
 
 describe('placement clearance property (#723 FR1/FR2/FR3, #760)', () => {
-  for (const routeName of ['Willowbrook', ...IMPORTED_COURSES.map(([name]) => name)]) {
+  for (const routeName of ['Charles', ...IMPORTED_COURSES.map(([name]) => name)]) {
   for (const tier of TIERS) {
     for (const [enrichName, enrichment] of [
       ['no-enrichment', nullEnrichment] as const,

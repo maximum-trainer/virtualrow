@@ -32,7 +32,7 @@ Before merging any PR whose diff touches:
 ## The click path
 
 1. Sign in via the intervals.icu OAuth button in the header.
-2. On the Row screen, confirm the default route is Willowbrook River.
+2. On the Row screen, confirm the default route is Charles River.
 3. Click **▶ Try a demo row** — the simulated erg + HR streams start.
 4. Row for at least ~30 s so the session has a lap boundary and real
    samples (a shorter row still uploads, just without splits).
@@ -67,8 +67,8 @@ If the token is expired the client retries once through
 
 Open the URL the summary card links to. On the activity page, verify:
 
-- **Title**: the route name (Willowbrook River, in this checklist).
-- **Description**: `Rowed in VirtualRow on Willowbrook River.` — see
+- **Title**: the route name (Charles River, in this checklist).
+- **Description**: `Rowed in VirtualRow on Charles River.` — see
   `src/lib/adapters/intervalsIcuActivityService.ts:62`.
 - **External id**: `virtualrow-<session id>` under the row's metadata.
   This is what dedupes a re-upload of the same session.
@@ -96,7 +96,7 @@ This is the last leg the automated tests cannot run — a visual check that
 the polyline matches the real-water route, not a straight line through
 land.
 
-Run this with a route whose geometry has clear bends (Willowbrook River
+Run this with a route whose geometry has clear bends (Charles River
 is the default and works well — it curves):
 
 1. Open the activity page from step 6 above.

@@ -72,7 +72,7 @@ export const RENDER_BUDGET: Record<PerformanceMode, RenderBudget> = {
   low: { drawCalls: 500, triangles: 500_000, p95Ms: 22 },
   medium: { drawCalls: 550, triangles: 600_000, p95Ms: 24 },
   // HQ inside 40 m draws on `high` again, so `high` is raised from 750 K to
-  // bind its measured worst case (Willowbrook, 1.02 M triangles a frame) with
+  // bind its measured worst case (Charles, 1.02 M triangles a frame) with
   // headroom. `extra-high` adds denser scatter on the same HQ files (Loch
   // Ness 1.20 M) and is raised from 1.6 M to keep the same margin above
   // `high`. Neither figure has been through the frame-pacing spec on a GPU.

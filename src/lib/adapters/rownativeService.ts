@@ -5,6 +5,7 @@ import { overpassWaterCache } from './overpassWaterCache';
 import { findLandCrossings } from './landCrossings';
 import type { Coordinate, LandCrossing, WaterRoute } from '../types/index';
 import { routeService, type RownativeRouteImportData } from './routeService';
+import { DEMO_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
 import {
   resolveCourseGeometry,
   classifyPolygons,
@@ -235,6 +236,10 @@ export class RownativeService {
    * whatever it found, or null when it is not a rownative river course.
    */
   async refreshGeometry(routeId: string): Promise<WaterRoute | null> {
+    // The bundled demo route (#1203) carries source='rownative' + externalId='142'
+    // so the signed-in picker finds it, but its geometry is pinned at build time
+    // and the per-user "Refresh geometry" button does not reach it.
+    if (routeId === DEMO_ROUTE_ID) return null;
     const route = this.findRoute(routeId);
     if (!route || route.source !== 'rownative' || !route.externalId) return null;
     const provider = this.providerFor(route.name);

@@ -261,7 +261,7 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
   // #1006 item 2 — snap the scale bar to a nice round distance (1 m, 2 m, 5 m,
   // 10 m, 20 m, 50 m, 100 m, …, 1 km, 2 km, 5 km, …) rather than fixing the
   // bar at 100 px and labelling it with whatever metres that happens to be
-  // (which read as "757 m" on the Willowbrook demo). The bar width is derived
+  // (which read as "757 m" on the Charles demo). The bar width is derived
   // from the chosen distance, so the label always falls on a round number.
   if (!highlightMode) {
     const targetBarPx = 100;

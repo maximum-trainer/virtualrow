@@ -41,7 +41,7 @@ export function makeSession(overrides: Partial<WorkoutSession> = {}): WorkoutSes
   return {
     id: '1773475200000',
     routeId: 'r1',
-    routeName: 'Willowbrook River',
+    routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
     startTime: FIXTURE_START,
     endTime: new Date(FIXTURE_START.getTime() + 10_000),
     duration: 10,
@@ -114,8 +114,8 @@ export function buildRealisticSession(): WorkoutSession {
 
   return {
     id: FIXTURE_SESSION_ID,
-    routeId: 'willowbrook-river',
-    routeName: 'Willowbrook River',
+    routeId: 'charles-river',
+    routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
     startTime: FIXTURE_START,
     endTime: new Date(FIXTURE_START.getTime() + totalSeconds * 1000),
     duration: totalSeconds,

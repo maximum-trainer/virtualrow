@@ -34,7 +34,7 @@ describe('PresenceCountsService', () => {
   it('returns the parsed rows on a 200', async () => {
     fetchMock.mockResolvedValue(
       jsonRes([
-        { routeId: 'willowbrook', count: 3, updatedAtMs: 1000 },
+        { routeId: 'demo', count: 3, updatedAtMs: 1000 },
         { routeId: 'quinsig', count: 0, updatedAtMs: 1500 },
       ]),
     );
@@ -43,7 +43,7 @@ describe('PresenceCountsService', () => {
     expect(Either.isRight(outcome)).toBe(true);
     if (Either.isRight(outcome)) {
       expect(outcome.right).toEqual([
-        { routeId: 'willowbrook', count: 3, updatedAtMs: 1000 },
+        { routeId: 'demo', count: 3, updatedAtMs: 1000 },
         { routeId: 'quinsig', count: 0, updatedAtMs: 1500 },
       ]);
     }

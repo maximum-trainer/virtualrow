@@ -15,7 +15,7 @@ VirtualRow now ships with one bundled demo route:
 
 | Route | Location | Distance | Difficulty |
 |---|---|---|---|
-| Willowbrook River | Willowbrook Valley | 5.0 km | Easy |
+| Charles River - DeWolfe to Soldiers Field Rev F | Charles River, Boston, MA | 4.7 km | Easy |
 
 To row real-world courses, search and import them directly from **rownative.icu** in the route selector.
 
