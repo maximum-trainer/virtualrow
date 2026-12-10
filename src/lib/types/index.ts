@@ -117,19 +117,6 @@ export interface WaterRoute {
    */
   stakeTurns?: Coordinate[];
   enrichment?: RouteEnrichmentMetadata; // Optional enrichment metadata
-  /**
-   * #712 FR3 phase 1 — route-authored biome schedule, read by
-   * `createFallbackRouteEnrichment` ahead of its tag-ordered fallback.
-   * Each entry paints `[fromMeters, toMeters)` with `profile`; ranges may
-   * leave gaps, which fall through to the tag-ordered schedule or the
-   * single-tag fallback. The ride itself ignores this field unless the
-   * `__VIRTUALROW_RICH_BIOMES` flag is on (phase 1 off-by-default gate).
-   */
-  sceneryOverrides?: ReadonlyArray<{
-    fromMeters: number;
-    toMeters: number;
-    profile: SceneryProfile;
-  }>;
 }
 
 /**

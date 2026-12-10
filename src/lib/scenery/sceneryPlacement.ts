@@ -18,7 +18,6 @@ import { bankReliefRamp } from '../renderer/plan/bankRelief';
 import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
 import type { ResolvedScenery, SceneryModelId } from '../../components/rower3d/sceneryAssets';
-import { trackProfiles, type SceneryTrack } from '../../components/rower3d/sceneryTrack';
 import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
 import {
   buildTerrainProfile,
@@ -194,9 +193,7 @@ export const keepsKitTrees = (_mode: PerformanceMode): boolean => true;
 
 export const distinctProfiles = (
   enrichment?: RouteEnrichmentData | null,
-  track?: SceneryTrack | null,
 ): SceneryProfile[] => {
-  if (track) return trackProfiles(track);
   const set = new Set<SceneryProfile>();
   for (const s of enrichment?.segmentProfiles ?? []) set.add(s.sceneryProfile);
   if (set.size === 0) set.add('fallback');
@@ -209,7 +206,6 @@ export interface PlacementInput {
   resolvedByProfile: Map<SceneryProfile, ResolvedScenery>;
   budget: number;
   side: 'left' | 'right';
-  track?: SceneryTrack | null;
   kitTrees?: boolean;
   /** #723 FR3 — footprint radius lookup from the manifest. When null, a
    *  per-tier fallback keeps the keep-clear maths safe. */
@@ -274,7 +270,7 @@ export const bankTreeScale = (u: number): number => {
 
 export const computePlacements = (input: PlacementInput): Placement[] => {
   const {
-    curve, enrichment, resolvedByProfile, budget, side, track = null,
+    curve, enrichment, resolvedByProfile, budget, side,
     kitTrees = true, footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP,
   } = input;
   const out: Placement[] = [];
@@ -357,7 +353,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
       const y = getTerrainReliefForProgress(terrain, t);
       const baseRot = Math.atan2(sample.tangent[0], sample.tangent[2]);
       for (const sign of [-1, 1]) {
-        const profile = getSegmentSceneryProfile(enrichment, t, track, sideOfOffset(sign));
+        const profile = getSegmentSceneryProfile(enrichment, t, sideOfOffset(sign));
         const resolved = resolvedByProfile.get(profile) ?? fallback;
         if (!resolved) continue;
         const recipe = placementRecipeFor(profile);
@@ -458,7 +454,6 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
 export const placeAtProgress = (args: {
   curve: RouteCurve;
   enrichment?: RouteEnrichmentData | null;
-  track?: SceneryTrack | null;
   resolvedByProfile: Map<SceneryProfile, ResolvedScenery>;
   side: 'left' | 'right';
   cat: Category;
@@ -472,14 +467,14 @@ export const placeAtProgress = (args: {
   /** Keep at most this far out (metres), within the band and never inside `minOffset`. */
   maxOffset?: number;
 }): Placement | null => {
-  const { curve, enrichment = null, track = null, side, cat, t, seed } = args;
+  const { curve, enrichment = null, side, cat, t, seed } = args;
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   curve.sample(Math.min(0.999, Math.max(0, t)), sample);
   const perpX = -sample.tangent[2];
   const perpZ = sample.tangent[0];
   const perpLen = Math.hypot(perpX, perpZ) || 1;
   const sign = side === 'left' ? -1 : 1;
-  const profile = getSegmentSceneryProfile(enrichment, t, track, side);
+  const profile = getSegmentSceneryProfile(enrichment, t, side);
   const resolved = args.resolvedByProfile.get(profile) ?? args.resolvedByProfile.get('fallback') ?? args.resolvedByProfile.values().next().value;
   const list = args.ids && args.ids.length > 0 ? args.ids : ((resolved?.[cat] as SceneryModelId[] | undefined) ?? []);
   const id = pick([...list], seed);

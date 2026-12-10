@@ -23,7 +23,6 @@ import type { RouteCurve } from '../renderer/math/curve';
 import type { PoolInput, PoolBounds } from '../renderer/plan/instancePools';
 import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
 import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
-import type { SceneryTrack } from '../../components/rower3d/sceneryTrack';
 import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
@@ -105,7 +104,6 @@ export interface FoliageTree {
 export interface FoliageLayoutInput {
   curve: RouteCurve | null;
   enrichment?: RouteEnrichmentData | null;
-  track?: SceneryTrack | null;
   /** The species the scene knows about; by convention, FOLIAGE_SHAPES as strings. */
   speciesTypes: readonly string[];
   avoid?: readonly { x: number; z: number }[];
@@ -209,7 +207,6 @@ const SHAPE_HEIGHT: Record<FoliageShape, number> = {
 export const layoutFoliage = ({
   curve,
   enrichment,
-  track = null,
   speciesTypes,
   avoid = [],
 }: FoliageLayoutInput): FoliageTree[] => {
@@ -229,7 +226,7 @@ export const layoutFoliage = ({
 
       const metres = (slot + 0.5 + (draw(1) - 0.5) * 0.8) * FOLIAGE_SLOT_METRES;
       const t = Math.min(1, metres / length);
-      const rawProfile = getSegmentSceneryProfile(enrichment, t, track, sideOf(side));
+      const rawProfile = getSegmentSceneryProfile(enrichment, t, sideOf(side));
       const profile: SceneryProfile = SCENERY_PROFILES[rawProfile] ? rawProfile : 'fallback';
       const { density, scaleRange } = SCENERY_PROFILES[profile].trees;
       if (draw(2) >= plantingChance(density)) continue;

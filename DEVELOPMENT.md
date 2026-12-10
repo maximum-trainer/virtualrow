@@ -302,7 +302,8 @@ Scenery is driven by two layers that live together under
 
 - **Configuration** (framework-free TypeScript): `sceneryConfig.ts`,
   `segmentScenery.ts`, `sceneryClearance.ts`, `sceneryRegion.ts`,
-  `sceneryTrack.ts`, `sceneryAssets.ts`.
+  `sceneryAssets.ts`. Every route, the bundled demo included, takes its
+  per-segment profiles from enrichment (#1203 retired the authored track).
 - **GLB authoring**: `scripts/build_scenery.py` builds kit models via
   the llm-cad MCP server; the output lands under
   `public/assets/scenery/tier-*/`.

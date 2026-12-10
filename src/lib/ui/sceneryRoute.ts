@@ -79,10 +79,6 @@ import {
 import { placeFurniture, routeExtras } from '../scenery/courseFurniture';
 import { layoutReeds, layoutRocks, ROCK_SPECIES } from '../scenery/reedRockPlan';
 import { layoutLandscape, layoutToBuildingSpecs } from '../scenery/landscapeLayout';
-import {
-  getRouteSceneryTrack,
-  trackWaterForProfile,
-} from '../../components/rower3d/sceneryTrack';
 import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
 import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
 import {
@@ -417,17 +413,12 @@ export const toEngineRoute = (
   const isClosedLoop = detectClosedLoop(route);
 
   // #755 FR1/FR2 — the water type comes from the enrichment when it knows,
-  // else the route's tag, else its name, with no network. A curated demo
-  // track (Charles) authors its own water per biome and keeps its
-  // layout; every other route without map data is laid out against the
-  // width its type implies.
-  const routeTrack = getRouteSceneryTrack(route.id);
-  const resolvedWater = routeTrack
-    ? { waterType: trackWaterForProfile(routeTrack, distinctProfiles(enrichment ?? null, routeTrack)[0] ?? 'fallback'), typeSource: 'tag' as const }
-    : resolveWaterType(route, enrichment);
+  // else the route's tag, else its name, with no network. A route without
+  // map data is laid out against the width its type implies.
+  const resolvedWater = resolveWaterType(route, enrichment);
   const layoutEnrichment: RouteEnrichmentData | null =
     enrichment ??
-    (routeTrack || resolvedWater.waterType === 'unknown' ? null : waterOnlyEnrichment(route.id, resolvedWater.waterType));
+    (resolvedWater.waterType === 'unknown' ? null : waterOnlyEnrichment(route.id, resolvedWater.waterType));
   // FR3 — open water: the shore of every leg, not only the one a placement
   // was laid out from, keeps the bank back. #1002: fires for any lake /
   // reservoir / open-water course, whether or not the route arrived with
@@ -450,8 +441,8 @@ export const toEngineRoute = (
   // to the horizon on the other. #764 FR6 — where the map has the coastline,
   // it says which side, and that wins over the tag.
   const landSide: 'left' | 'right' | undefined =
-    (routeTrack ? undefined : coastLandSide(landscape, curvePoints)) ??
-    (!enrichment && !routeTrack && route.tags?.includes(COASTAL_TAG) ? COASTAL_LAND_SIDE : undefined);
+    coastLandSide(landscape, curvePoints) ??
+    (!enrichment && route.tags?.includes(COASTAL_TAG) ? COASTAL_LAND_SIDE : undefined);
   const seaSide = landSide === 'left' ? 'right' : landSide === 'right' ? 'left' : null;
   const waterEdgesForProgress = (progress: number): WaterEdges => {
     const edges = getWaterEdgesSceneUnitsForProgress(
@@ -465,8 +456,7 @@ export const toEngineRoute = (
   // Populate the foliage pools and facade buildings from the same
   // deterministic layouts the React scene uses. Three-free:
   // `src/lib/scenery/*` samples the curve through `RouteCurve` and shares
-  // `getSegmentSceneryProfile`, `SCENERY_PROFILES`, `SceneryTrack` with the
-  // React side.
+  // `getSegmentSceneryProfile` and `SCENERY_PROFILES` with the React side.
   const pools: PoolInput[] = [];
   let buildings: BuildingSpec[] = [];
   // Where the enrichment's own OSM buildings start in `buildings`; #765's
@@ -478,18 +468,16 @@ export const toEngineRoute = (
   // #725 ring's invented ridges and the profile's landforms give way to the
   // #763 hills; with real built form the ring's invented skylines give way to
   // the #765 skylines.
-  const realTerrain = !routeTrack && landscape?.elevation.source !== 'unavailable' && !!landscape?.elevation.data;
-  const realBuilt = !routeTrack && landscape?.built.source !== 'unavailable' && !!landscape?.built.data;
+  const realTerrain = landscape?.elevation.source !== 'unavailable' && !!landscape?.elevation.data;
+  const realBuilt = landscape?.built.source !== 'unavailable' && !!landscape?.built.data;
   if (curvePoints.length >= 2) {
     const curve = new RouteCurve(
       curvePoints.map(([x, y, z]) => vec3(x, y, z)),
       isClosedLoop,
     );
-    const track = routeTrack;
     const trees = layoutFoliage({
       curve,
       enrichment: layoutEnrichment,
-      track,
       speciesTypes: FOLIAGE_SHAPES,
     });
     // #591-fu: reeds + rocks go through the same pool-batching path as the
@@ -497,8 +485,8 @@ export const toEngineRoute = (
     // solid-flora stage switches geometry on `speciesIndex` and the sprite
     // pass collapses the billboard to zero for 3/4, so no new pool kind is
     // needed.
-    const reeds = layoutReeds({ curve, enrichment: layoutEnrichment, track });
-    const rocks = layoutRocks({ curve, enrichment: layoutEnrichment, track });
+    const reeds = layoutReeds({ curve, enrichment: layoutEnrichment });
+    const rocks = layoutRocks({ curve, enrichment: layoutEnrichment });
     // #725 — the centreline as drawn (the spline), sampled every ~5 m. The
     // control points cut inside the spline at a stake turn, and with
     // stations every few tens of metres a landform lands in that gap.
@@ -548,7 +536,7 @@ export const toEngineRoute = (
     // Batched once the #725 FR8 floor has added any billboard trees (below).
     const spriteProps: FoliageTree[] = [...groundProps];
 
-    const laidOut = layoutLandscape({ curve, enrichment: layoutEnrichment, track });
+    const laidOut = layoutLandscape({ curve, enrichment: layoutEnrichment });
     const landscape = seaSide
       ? { leftElements: seaSide === 'left' ? [] : laidOut.leftElements, rightElements: seaSide === 'right' ? [] : laidOut.rightElements }
       : laidOut;
@@ -568,7 +556,7 @@ export const toEngineRoute = (
     // GLB scenery (bank-edge, scatter, buildings, trees, landform, backdrop,
     // bridges, landmarks, finish-area furniture). The `/row` adapter is where
     // the layout runs so the engine stays about rendering; this is pure maths
-    // on the curve + enrichment + track, matching the React scene's pipeline.
+    // on the curve + enrichment, matching the React scene's pipeline.
     // Prior to #591-fu the mode was hard-wired to 'medium', which suppressed
     // GLB kit trees entirely (`keepsKitTrees` is true only on high/extra-high)
     // and pinned the per-step placement loop at a 0.7 budget. React resolves
@@ -578,11 +566,11 @@ export const toEngineRoute = (
     // tests and other no-arg callers deterministic at `'medium'`.
     const mode: PerformanceMode = tier;
     const budget = budgetFor(mode);
-    const profiles: SceneryProfile[] = distinctProfiles(layoutEnrichment, track);
+    const profiles: SceneryProfile[] = distinctProfiles(layoutEnrichment);
     const region = resolveRegion(route.coordinates ?? null);
     const resolvedByProfile = new Map<SceneryProfile, ResolvedScenery>();
     for (const profile of profiles) {
-      const waterType = track ? trackWaterForProfile(track, profile) : resolvedWater.waterType;
+      const waterType = resolvedWater.waterType;
       const treeSpecies = SCENERY_PROFILES[profile]?.trees.species ?? [];
       resolvedByProfile.set(profile, resolveSceneryModels(profile, waterType, treeSpecies, region));
     }
@@ -605,8 +593,8 @@ export const toEngineRoute = (
       return { trees, bankObjects };
     };
     const shoreStrip = layoutEnrichment?.shoreBiomes;
-    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', track, kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
-    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', track, kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
+    const left = seaSide === 'left' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'left', kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
+    const right = seaSide === 'right' ? [] : computePlacements({ curve, enrichment: layoutEnrichment, resolvedByProfile, budget, side: 'right', kitTrees, stationSpacingMetres: stationSpacingFor(mode) });
     const requests = routeStructures({
       side: 'left',
       hasCurve: true,
@@ -694,7 +682,7 @@ export const toEngineRoute = (
             // stretches bring theirs forward as a grove, so the fill is not
             // one row at one distance.
             const fillTree = (band: { minOffset: number; maxOffset?: number }) =>
-              placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat: 'trees', t, seed, terrain, ...band });
+              placeAtProgress({ curve, enrichment: layoutEnrichment, resolvedByProfile, side, cat: 'trees', t, seed, terrain, ...band });
             const band = fillTreeBand(route.id, side, t * floorLength);
             let p = fillTree(band);
             // A grove the keep-clear rules turn away (a narrow shore, another
@@ -723,7 +711,7 @@ export const toEngineRoute = (
             const shore = shoreAt?.(t) ?? 'grass';
             // Only models the route already draws, so the floor fetches nothing new (#870 FR5).
             const ids = SHORE_FILL_IDS[shore].filter((id) => drawnIds.has(id));
-            const p = placeAtProgress({ curve, enrichment: layoutEnrichment, track, resolvedByProfile, side, cat, t, seed, terrain, ...(ids.length > 0 ? { ids } : {}) });
+            const p = placeAtProgress({ curve, enrichment: layoutEnrichment, resolvedByProfile, side, cat, t, seed, terrain, ...(ids.length > 0 ? { ids } : {}) });
             if (!attempt(w, p) || !p) {
               misses += 1;
               continue;
@@ -769,7 +757,7 @@ export const toEngineRoute = (
   // (#496) will key its density tile off. A route may cover several profiles;
   // one tile per route is good enough for the current single-mesh bank, and
   // matches the single `fallback` the pass used before this change.
-  const routeProfiles = distinctProfiles(enrichment ?? null, routeTrack);
+  const routeProfiles = distinctProfiles(enrichment ?? null);
   const dominantProfile: SceneryProfile = routeProfiles[0] ?? 'fallback';
 
   // #493 Phase 3b — project the enrichment's lake polygons into scene XZ
@@ -825,7 +813,7 @@ export const toEngineRoute = (
       waterEdgesForProgress(courseLengthM > 0 ? Math.min(1, along / courseLengthM) : 0)[side] / SCENE_SCALE,
   };
   const relief =
-    landscape?.elevation.source !== 'unavailable' && landscape?.elevation.data && !routeTrack
+    landscape?.elevation.source !== 'unavailable' && landscape?.elevation.data
       ? planHorizonRelief({
           grid: landscape.elevation.data,
           tier,
@@ -850,7 +838,7 @@ export const toEngineRoute = (
   // route profile's density, in the wood's leaf type or the route's species.
   let woodlandTrees = 0;
   let woodlandBlocks = 0;
-  if (fromLandscape && landscape?.landCover.data && !routeTrack) {
+  if (fromLandscape && landscape?.landCover.data) {
     const profileTrees = SCENERY_PROFILES[dominantProfile]?.trees;
     const woodTrees = planWoodlandTrees({
       features: landscape.landCover.data,
@@ -913,7 +901,7 @@ export const toEngineRoute = (
   // (none of it without built-form data, FR9).
   const caps = tierCapsFor(tier);
   const built =
-    landscape?.built.source !== 'unavailable' && landscape?.built.data && !routeTrack && curvePoints.length >= 2
+    landscape?.built.source !== 'unavailable' && landscape?.built.data && curvePoints.length >= 2
       ? planBuiltForm({
           built: landscape.built.data,
           course: curvePoints.map(([x, , z]) => [x, z] as [number, number]),
@@ -1021,7 +1009,7 @@ export const toEngineRoute = (
     ...(landSide ? { landSide } : {}),
     dominantProfile,
     profileForProgress: (progress: number, side: 'left' | 'right'): SceneryProfile =>
-      getSegmentSceneryProfile(layoutEnrichment, progress, routeTrack, side),
+      getSegmentSceneryProfile(layoutEnrichment, progress, side),
     // #725 FR10 — the measured shoreline biomes, over the strip's own length.
     ...(layoutEnrichment?.shoreBiomes && layoutEnrichment.shoreBiomes.left.length > 0
       ? {
