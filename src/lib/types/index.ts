@@ -181,6 +181,15 @@ export interface IntervalBoundary {
   intensity: 'active' | 'rest';
 }
 
+/**
+ * #1180 FR3 — a boundary emitted by {@link WorkoutProgressController.update}
+ * in the same tick that crossed it. Carries the segment index that just
+ * ended so the FIT encoder can tag the lap.
+ */
+export interface IntervalBoundaryEvent extends IntervalBoundary {
+  segmentIndex: number;
+}
+
 export interface WorkoutSession {
   id: string;
   routeId: string;
@@ -541,6 +550,13 @@ export interface WorkoutProgress {
    * ticks on active segments.
    */
   restSecondsRemaining?: number;
+  /**
+   * #1180 FR3 — boundaries crossed by the reading that produced this
+   * progress, in order. Empty / absent on a reading that stays inside its
+   * current segment; present (and possibly several) on a reading that
+   * jumped from a hidden tab or a BLE reconnect.
+   */
+  boundariesCrossed?: IntervalBoundaryEvent[];
   deviations?: {
     pace?: number;
     power?: number;
