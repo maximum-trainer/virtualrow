@@ -28,8 +28,13 @@ test.use({
     ...(process.env.PW_LOCAL_CHROME ? { executablePath: process.env.PW_LOCAL_CHROME } : {}),
     args: [
       '--enable-unsafe-webgpu',
-      '--enable-features=Vulkan',
-      '--use-angle=vulkan',
+      // The T4 / nvidia GPU runners (#671) need Vulkan + ANGLE's Vulkan backend
+      // to see WebGPU. Windows has no Vulkan ICD by default and declining the
+      // adapter breaks local recording from Dan's laptop (#1135, 2026-12-10),
+      // so gate these two flags to Linux.
+      ...(process.platform === 'linux'
+        ? ['--enable-features=Vulkan', '--use-angle=vulkan']
+        : []),
       '--no-sandbox',
       '--disable-dev-shm-usage',
     ],
