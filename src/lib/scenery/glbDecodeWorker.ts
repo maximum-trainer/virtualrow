@@ -12,15 +12,19 @@
  */
 
 import { loadGlb, type GlbModel, type GlbTextureRef } from './glbLoader';
-import { mergeSceneryPrimitives, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
+import { mergeSceneryPrimitives, tierFLook, vegetationLook } from '../renderer/engine/sceneryMeshBuffers';
 import { EVERGREEN_KIT_IDS } from './vegetationPalette';
+
+/** #1132 — which tone-aware pass a scenery GLB goes through on decode. */
+export type SceneryLook = 'none' | 'vegetation' | 'tier-f';
 
 export interface GlbDecodeRequest {
   type: 'decode';
   requestId: number;
   id: string;
   url: string;
-  applyVegetationGain: boolean;
+  /** #1132 — which per-tier tone-aware colour pass to run on the merged mesh. */
+  look: SceneryLook;
 }
 
 export interface GlbDecodeOk {
@@ -87,7 +91,7 @@ export const modelTransferables = (model: GlbModel): ArrayBuffer[] => {
  */
 export const decodeSceneryGlb = async (
   bytes: Uint8Array,
-  applyVegetationGain: boolean,
+  look: SceneryLook,
   /** The kit id (its `.lod1` suffix ignored): picks evergreen crowns (#847 FR4). */
   id = '',
 ): Promise<{
@@ -104,10 +108,16 @@ export const decodeSceneryGlb = async (
   const merged = mergeSceneryPrimitives(model.primitives);
   // #847 FR3/FR5 — tier-e trees: species crowns flagged for the shader,
   // trunks lifted by the old gain (replacing the blanket 3.5x on leaves).
-  const look = applyVegetationGain
-    ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(id.replace(/\.lod1$/, '')))
-    : { colors: merged.colors, uvs: merged.uvs };
-  const colors = look.colors;
+  // #1132 — tier-f distant landscape: leaves take the same crownColour as
+  // tier-e, stone/scree gets a milder TIER_F_ROCK_GAIN so the hills stop
+  // reading as a blotchy, ACES-crushed halftone against the sky.
+  const toned =
+    look === 'vegetation'
+      ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(id.replace(/\.lod1$/, '')))
+      : look === 'tier-f'
+        ? tierFLook(merged.colors, merged.uvs)
+        : { colors: merged.colors, uvs: merged.uvs };
+  const colors = toned.colors;
   const baseColor = (model.primitives[0]?.baseColor ?? [1, 1, 1, 1]) as [
     number,
     number,
@@ -120,7 +130,7 @@ export const decodeSceneryGlb = async (
     indices: merged.indices,
     colors,
     baseColor,
-    uvs: look.uvs,
+    uvs: toned.uvs,
     ...(merged.albedo ? { albedo: merged.albedo } : {}),
     ...(merged.normalMap ? { normalMap: merged.normalMap } : {}),
   };
@@ -174,7 +184,7 @@ if (isWorkerScope && workerScope) {
         const res = await fetch(req.url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const bytes = new Uint8Array(await res.arrayBuffer());
-        const decoded = await decodeSceneryGlb(bytes, req.applyVegetationGain, req.id);
+        const decoded = await decodeSceneryGlb(bytes, req.look, req.id);
         const transfers: ArrayBuffer[] = [
           decoded.positions.buffer as ArrayBuffer,
           decoded.normals.buffer as ArrayBuffer,
