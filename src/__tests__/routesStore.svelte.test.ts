@@ -458,13 +458,20 @@ describe('RoutesStore map data for the demo route and guests', () => {
     expect(store.selectedRouteEnrichmentLoading).toBe(false);
   });
 
-  it('the demo route makes no enrichment call when signed in either', () => {
+  it('the demo route enriches for every visitor, from bundled OSM (#1203)', () => {
     const services = stubServices([route('1')]);
-    const store = new RoutesStore(services);
-    store.load();
-    store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
-    expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
+
+    const guestStore = new RoutesStore(services);
+    guestStore.load();
+    guestStore.selectRoute(guestStore.routes[0]);
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
+
+    const signedInServices = stubServices([route('1')]);
+    const signedIn = new RoutesStore(signedInServices);
+    signedIn.load();
+    signedIn.setAthlete('user-1');
+    signedIn.selectRoute(signedIn.routes[0]);
+    expect(signedInServices.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
   });
 
   it('enriches the selected route once the guest signs in', () => {
@@ -519,12 +526,14 @@ describe('RoutesStore landscape', () => {
     expect(store.routeLandscapes['7']).toBe(loaded);
   });
 
-  it('loads nothing for a guest, the demo route, a route without a line, or without the port', () => {
+  it('loads nothing for a guest on a non-demo route, a route without a line, or without the port', () => {
     const guest = withLandscape([route('7', { coordinates: coords })]);
     const guestStore = new RoutesStore(guest.services);
     guestStore.load();
     guestStore.selectRoute(guestStore.routes[0]);
 
+    // #1203 — the demo route loads its landscape too, since it runs the same
+    // enrichment path with bundled OSM data.
     const demo = withLandscape([route('1', { coordinates: coords })]);
     const demoStore = new RoutesStore(demo.services);
     demoStore.load();
@@ -538,7 +547,7 @@ describe('RoutesStore landscape', () => {
     bareStore.selectRoute(bareStore.routes[0]);
 
     expect(guest.load).not.toHaveBeenCalled();
-    expect(demo.load).not.toHaveBeenCalled();
+    expect(demo.load).toHaveBeenCalled();
     expect(bare.load).not.toHaveBeenCalled();
 
     const none = new RoutesStore(stubServices([route('7', { coordinates: coords })]));

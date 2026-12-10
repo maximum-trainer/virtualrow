@@ -21,6 +21,8 @@ export type EnrichmentPhase = 'water' | 'scenery';
  */
 export const ELEVATION_API_URL = 'https://api.open-meteo.com/v1/elevation';
 import { findCrossings, type Crossing } from '../utils/bridgeCrossings';
+import { loadDemoRouteEnrichmentInputs } from './demoRouteEnrichmentFixture';
+import { DEMO_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
 import { mapOsmTagsToSceneryProfile } from '../utils/sceneryFromTags';
 import { SHORE_RAY_LIMIT_METERS, type DetectedSample } from '../utils/shoreDetection';
 import type { RouteWaterClass } from '../utils/waterClassification';
@@ -1665,35 +1667,56 @@ export class RouteEnrichmentService {
         return fallback;
       };
       try {
-        // Two independent upstreams, settled independently. Elevation only
-        // drives bank relief; Overpass carries the water shape, shore widths,
-        // land use, buildings and crossings. The public OpenTopoData endpoint
-        // sends no CORS headers, so in a browser the elevation call rejects on
-        // every route, and a single `Promise.all` used to let that rejection
-        // discard a perfectly good Overpass answer (every imported course then
-        // rendered as the same fallback canal). An Overpass failure still
-        // falls through to the catch below: without it there is nothing real
-        // to draw.
-        const elevationRequest = this.fetchElevations(route.coordinates).then(
-          (values) => ({ ok: true as const, values }),
-          () => ({ ok: false as const, values: normalizeElevations([], route.coordinates.length) }),
-        );
-        // #741 FR4 — two Overpass queries, one at a time as its usage policy
-        // asks: the water first (small, and without it there is nothing real
-        // to draw, so its failure still falls back), then the buildings and
-        // land use. A scenery failure keeps the real water, and is not cached
-        // so the next selection asks again.
-        onPhase?.('water');
-        const waterElements = await this.waterElements(route.coordinates);
-        onPhase?.('scenery');
-        const scenery = await this.postOverpass(
-          buildOverpassSceneryQuery(route.coordinates),
-          OVERPASS_SCENERY_TIMEOUT_MS,
-        ).then(
-          (list) => ({ ok: true as const, list }),
-          () => ({ ok: false as const, list: [] as OverpassElement[] }),
-        );
-        const elevationResult = await elevationRequest;
+        // #1203 — the bundled demo route reads OSM water, scenery and
+        // elevation from same-origin JSON baked by `.github/workflows/osm-fixtures.yml`,
+        // so a signed-out guest never reaches Overpass / OpenTopoData /
+        // Open-Meteo. If any bundled file is missing (early dev, no bake run
+        // yet) the loader returns null and we fall through to the normal
+        // network path, which for the demo route will fail inside the
+        // `enrichmentOffline` fixture and drop to the fallback.
+        const demoInputs =
+          route.id === DEMO_ROUTE_ID ? await loadDemoRouteEnrichmentInputs() : null;
+        let waterElements: OverpassElement[];
+        let scenery: { ok: true; list: OverpassElement[] } | { ok: false; list: OverpassElement[] };
+        let elevationResult: { ok: true; values: number[] } | { ok: false; values: number[] };
+        if (demoInputs) {
+          waterElements = demoInputs.water;
+          scenery = { ok: true as const, list: demoInputs.scenery };
+          elevationResult = {
+            ok: true as const,
+            values: normalizeElevations(demoInputs.elevation, route.coordinates.length),
+          };
+        } else {
+          // Two independent upstreams, settled independently. Elevation only
+          // drives bank relief; Overpass carries the water shape, shore widths,
+          // land use, buildings and crossings. The public OpenTopoData endpoint
+          // sends no CORS headers, so in a browser the elevation call rejects on
+          // every route, and a single `Promise.all` used to let that rejection
+          // discard a perfectly good Overpass answer (every imported course then
+          // rendered as the same fallback canal). An Overpass failure still
+          // falls through to the catch below: without it there is nothing real
+          // to draw.
+          const elevationRequest = this.fetchElevations(route.coordinates).then(
+            (values) => ({ ok: true as const, values }),
+            () => ({ ok: false as const, values: normalizeElevations([], route.coordinates.length) }),
+          );
+          // #741 FR4 — two Overpass queries, one at a time as its usage policy
+          // asks: the water first (small, and without it there is nothing real
+          // to draw, so its failure still falls back), then the buildings and
+          // land use. A scenery failure keeps the real water, and is not cached
+          // so the next selection asks again.
+          onPhase?.('water');
+          waterElements = await this.waterElements(route.coordinates);
+          onPhase?.('scenery');
+          scenery = await this.postOverpass(
+            buildOverpassSceneryQuery(route.coordinates),
+            OVERPASS_SCENERY_TIMEOUT_MS,
+          ).then(
+            (list) => ({ ok: true as const, list }),
+            () => ({ ok: false as const, list: [] as OverpassElement[] }),
+          );
+          elevationResult = await elevationRequest;
+        }
         const elements = mergeOverpassElements(waterElements, scenery.list);
         const elevations = elevationResult.values;
         const nearElements = elementsNearRoute(route.coordinates, elements);
