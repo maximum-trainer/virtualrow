@@ -67,7 +67,8 @@ import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarSplash } from './oarSplashParticles';
-import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass } from '../passes/water';
+import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass, type WaterTypeFx } from '../passes/water';
+import { waterTypeLook } from '../plan/waterTypeTint';
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
 import { SKY_UNIFORM_FLOATS, createSkyPass, createSkyUniformBuffer, packSkyUniform } from '../passes/sky';
 import { createWaterPolygonPass } from '../passes/waterPolygon';
@@ -290,6 +291,13 @@ export interface SceneryRoute {
    * type-check rather than silently.
    */
   buildings?: never;
+  /**
+   * #1134 FR3, FR4 — the kind of water the course runs on, if known. Drives
+   * the per-type body tint and the still-water flag that suppresses the
+   * shore foam (lake / reservoir / open water). `undefined` draws today's
+   * river defaults.
+   */
+  waterType?: import('../../adapters/routeEnrichmentService').WaterBodyType;
   /**
    * Points of the route curve in world space (#570 D6). Absent on the
    * smoke pages — the engine falls back to a short straight-line curve so
@@ -727,6 +735,16 @@ export const createRideScene = async (
   // #894 — the water's wake trail and the tier's water effects, each frame.
   const waterFxUniforms = createWaterFxBuffer(device);
   const waterFxScratch = new Float32Array(WATER_FX_FLOATS);
+  // #1134 FR3, FR4 — the per-type look (body tint + still-water flag) is
+  // constant for the life of the scene; resolved from the route's water
+  // type (`SceneryRoute.waterType`), with today's river defaults when the
+  // route carries none.
+  const waterTypeFx: WaterTypeFx = ((): WaterTypeFx => {
+    const type = isSceneryRoute(opts.route) ? opts.route.waterType : undefined;
+    if (!type) return { tint: [1, 1, 1], still: 0 };
+    const look = waterTypeLook(type);
+    return { tint: look.tint, still: look.still };
+  })();
   const waterWakeTrail = createWakeTrail();
   let waterWakeLastX = Number.NaN;
   let waterWakeLastZ = Number.NaN;
@@ -2426,7 +2444,7 @@ export const createRideScene = async (
     device.queue.writeBuffer(
       waterFxUniforms,
       0,
-      packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, frame.time, !!waterSsrCapture) as BufferSource,
+      packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, frame.time, !!waterSsrCapture, waterTypeFx) as BufferSource,
     );
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
