@@ -36,13 +36,24 @@ const course = JSON.parse(raw) as { id: string; name: string; distance_m: number
 const sha = createHash('sha256').update(raw).digest('hex').slice(0, 16);
 
 // The vendored file stands in for the mirror; every other request (Overpass)
-// goes to the network as it would in the app.
+// goes to the network as it would in the app, with the User-Agent a browser
+// would send (Overpass refuses a bare Node client).
 const fetchImpl: typeof fetch = async (input, init) => {
   const url = String(input);
   if (/raw\.githubusercontent\.com\/rownative\/courses\/.*\/142\.json$/.test(url)) {
     return new Response(raw, { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
-  return globalThis.fetch(input, init);
+  const headers = new Headers(init?.headers);
+  headers.set('User-Agent', 'virtualrow-fixture-recorder (github.com/maximum-trainer/virtualrow)');
+  const started = Date.now();
+  try {
+    const response = await globalThis.fetch(input, { ...init, headers });
+    console.log(`  ${init?.method ?? 'GET'} ${url} → HTTP ${response.status} in ${Date.now() - started} ms`);
+    return response;
+  } catch (error) {
+    console.log(`  ${init?.method ?? 'GET'} ${url} → ${String(error)} after ${Date.now() - started} ms`);
+    throw error;
+  }
 };
 
 const routes = new RouteService();
