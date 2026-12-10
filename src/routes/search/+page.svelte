@@ -1,8 +1,9 @@
 <!--
   Routes screen (#542 P1, D1-b). App.tsx's `route-search` view: the map-primary
   route browser (#505) — a MapLibre overview with the modal detail overlay,
-  clustering and tile-backdrop cards, plus the drawer catalogue, filters, the
-  rownative import and the file import. The catalogue state lives in the shared
+  clustering and tile-backdrop cards, plus the drawer catalogue, filters and
+  the rownative course import (#1202 removed the generic GPX/KML/GeoJSON file
+  picker). The catalogue state lives in the shared
   RoutesStore; selecting or importing a route navigates to the Row screen, as
   App.tsx switched `currentView` to `routes`.
 
@@ -158,14 +159,6 @@
     }
   }
 
-  async function onFileChange(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    const imported = await routes.importFile(file);
-    input.value = '';
-    if (imported) void goto(`${base}/`);
-  }
 </script>
 
 <svelte:head>
@@ -408,40 +401,6 @@
           {/if}
         </section>
 
-        {#if showAuthFeatures}
-          <section class="route-search-section route-file-import">
-            <button
-              type="button"
-              class="btn-import-route"
-              aria-expanded={routes.isImportOpen}
-              aria-controls="route-file-import-body"
-              onclick={() => (routes.isImportOpen = !routes.isImportOpen)}
-            >
-              Import a file (GPX / KML / GeoJSON)
-            </button>
-            {#if routes.isImportOpen}
-              <div class="route-import" id="route-file-import-body">
-                <label for="import-route-name">Route name</label>
-                <input
-                  id="import-route-name"
-                  type="text"
-                  class="import-name-input"
-                  placeholder="Route name"
-                  bind:value={routes.importRouteName}
-                />
-                <input
-                  type="file"
-                  accept=".geojson,.json,.gpx,.kml"
-                  aria-label="Route file"
-                  onchange={onFileChange}
-                />
-                {#if routes.importError}
-                  <p class="import-error" role="alert">⚠ {routes.importError}</p>
-                {/if}
-              </div>
-            {/if}
-          </section>
-        {/if}
       </div>
     </div>
   </div>

@@ -121,7 +121,7 @@ A production bundle removes `__PLAYWRIGHT_TESTING` and the smoke routes ([deploy
 
 ## Failure modes we deliberately do not instrument
 
-- **Per-row geolocation**. The GPX/KML import is a local file read; nothing goes over the network.
+- **Per-row geolocation**. Routes come from rownative.icu over a public mirror; nothing per-rower is sent back.
 - **Per-stroke PM5 data**. Live metrics never leave the device unless a signed-in athlete uploads the finished row.
 - **Which route was rowed**. The telemetry schema captures a `kind` and a scrubbed detail object. The route id is never a telemetry key.
 

@@ -239,38 +239,6 @@ export async function startDemoRide(
 }
 
 /**
- * Import a route file through the Routes screen and start a demo row on it.
- * Asserts the import lands back on the Row screen with the route selected
- * (`.route-map-info-overlay h2` names it) before starting the row. Leaves the page
- * on `/row` with the canvas host mounted, like {@link startDemoRide}.
- */
-export async function startImportedFileRide(
-  page: Page,
-  route: { name: string; fileName: string; mimeType: string; buffer: Buffer },
-): Promise<void> {
-  await page.goto('./');
-  await page.getByRole('button', { name: 'Routes', exact: true }).click();
-  await page.getByRole('button', { name: /import a file/i }).click();
-  await page.getByLabel('Route name').fill(route.name);
-  await page.locator('.route-import input[type="file"]').setInputFiles({
-    name: route.fileName,
-    mimeType: route.mimeType,
-    buffer: route.buffer,
-  });
-  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 30_000 });
-  const selected = await page.locator('.route-map-info-overlay h2').innerText();
-  if (!selected.includes(route.name)) {
-    throw new Error(`imported "${route.name}" but the Row screen shows "${selected}"`);
-  }
-  await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
-  await page.evaluate(() => {
-    (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click();
-  });
-  await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
-  await page.waitForSelector('.rower3d-canvas-container canvas', { timeout: 20_000, state: 'attached' });
-}
-
-/**
  * Pick the "pace boat" ghost before the ride starts. #955 moved the
  * GhostPicker from the Row screen into the RouteConfigDialog on /search, so
  * the demo-button flow no longer passes a ghost picker in the DOM. The

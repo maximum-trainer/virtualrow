@@ -24,9 +24,7 @@ import type { RouteEnrichmentData } from '../adapters/routeEnrichmentService';
 import type { Landscape } from '../adapters/landscapeService';
 import type { RownativeGeometryEvent } from '../adapters/rownativeService';
 import { OUTLINE_ONLY_TAG } from '../adapters/routeService';
-import { TrackParseError, detectTrackFormat } from '../utils/trackParsers';
 import { defaultServices } from './services';
-import { trackAttachmentStore } from '../adapters/trackAttachmentStore';
 import { normalizeGeometrySource } from '../utils/geometryProvenance';
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import { testSeamsEnabled } from '../deployEnv';
@@ -39,9 +37,11 @@ type DifficultyFilter = 'all' | 'easy' | 'moderate' | 'hard';
 /** Provenance of a route's geometry, for the badge (ported from App.tsx). */
 export function routeGeometrySource(
   route: WaterRoute,
-  hasAttachedTrack: (courseId: string) => boolean = (id) => trackAttachmentStore.getCoordinates(id) !== null,
+  hasAttachedTrack: (courseId: string) => boolean = () => false,
 ): WaterRoute['geometrySource'] {
   // #747: a rownative `track` with nothing attached is the course's own path.
+  // #1202: the attach flow is gone, so there is nothing attached any more;
+  // the parameter is kept so existing call sites and tests continue to work.
   if (route.geometrySource) return normalizeGeometrySource(route, hasAttachedTrack);
   return route.tags?.includes(OUTLINE_ONLY_TAG) ? 'gate-chain' : undefined;
 }
@@ -139,9 +139,9 @@ export class RoutesStore {
   /** #750 FR5 — courses already offered "Refresh geometry", so the offer shows once. */
   refreshOffered = $state<Set<string>>(readOffered());
 
-  // Import panel.
-  isImportOpen = $state(false);
-  importRouteName = $state('');
+  // #1202: the generic file-import panel (GPX/KML/GeoJSON) was removed.
+  // Routes now come from rownative.icu, the demo route or a deep link.
+  /** Kept for compat with code that may still read it; rownative sets it on failure. */
   importError = $state<string | null>(null);
 
   // The Routes screen is map-primary and the catalogue slides in from the side
@@ -418,74 +418,4 @@ export class RoutesStore {
     this.#prefetchGeneration += 1;
   }
 
-  /**
-   * Import a route file, dispatching on its type (App.tsx `handleRouteFileImport`,
-   * issue #194 F7). Returns the imported route on success (null on failure, with
-   * `importError` set); the caller selects it and navigates.
-   */
-  importFile(file: File): Promise<WaterRoute | null> {
-    this.importError = null;
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const text = ev.target?.result as string;
-        const fallbackName = this.importRouteName.trim() || file.name.replace(/\.[^.]+$/, '');
-        const format = detectTrackFormat(file.name);
-        try {
-          if (!format) {
-            throw new TrackParseError(
-              `${file.name} is not a route file VirtualRow can read. Use a .gpx, .kml or .geojson file.`,
-            );
-          }
-          let imported: WaterRoute | undefined;
-          if (format === 'gpx') {
-            imported = this.#routeService.importRouteFromGPX(text, {
-              name: fallbackName,
-              difficulty: 'moderate',
-              location: 'Imported',
-              tags: ['imported', 'gpx'],
-            });
-          } else if (format === 'kml') {
-            const result = this.#routeService.importRouteFromKML(text, {
-              name: this.importRouteName.trim() || undefined,
-              difficulty: 'moderate',
-              tags: ['imported', 'kml'],
-            });
-            if (result.status === 'error') throw new TrackParseError(result.error);
-            if (result.status === 'selectionRequired') {
-              imported = this.#routeService.finalizeKMLImport(result.candidates[0], {
-                name: this.importRouteName.trim() || undefined,
-                difficulty: 'moderate',
-                tags: ['imported', 'kml'],
-              });
-            } else {
-              imported = result.route;
-            }
-          } else {
-            const parsed = JSON.parse(text) as {
-              properties?: { name?: string; country?: string };
-            };
-            imported = this.#routeService.importRouteFromGeoJSON(text, {
-              name: this.importRouteName.trim() || parsed?.properties?.name || fallbackName,
-              difficulty: 'moderate',
-              location: parsed?.properties?.country ?? 'Imported',
-              tags: ['imported', 'geojson'],
-            });
-          }
-          if (!imported) {
-            throw new TrackParseError(`${file.name} has no route line with at least 2 points.`);
-          }
-          this.routeImported(imported);
-          this.isImportOpen = false;
-          this.importRouteName = '';
-          resolve(imported);
-        } catch (error) {
-          this.importError =
-            error instanceof Error ? error.message : `${file.name} could not be imported.`;
-          resolve(null);
-        }
-      };
-      reader.readAsText(file);
-    });
-  }
 }
