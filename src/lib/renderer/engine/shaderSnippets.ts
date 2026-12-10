@@ -52,6 +52,13 @@ struct ShadowUniforms {
  *
  * Uses hardware PCF via `textureSampleCompareLevel` (D4-a).
  */
+/**
+ * #1185 FR7 — the most a tree's shadow darkens the grass and bank: a fully
+ * shadowed ground fragment keeps 35 % of its direct sun, so a shadow reads
+ * as shade on a bright day rather than a black hole under the crown.
+ */
+export const GROUND_SHADOW_STRENGTH = 0.65;
+
 export const SAMPLE_SHADOW_WGSL = /* wgsl */ `
 fn shadowAtlasUv(index: u32, lightUv: vec2<f32>) -> vec2<f32> {
   // atlas layout: tiles arranged horizontally; tileSize texels each.
@@ -61,6 +68,13 @@ fn shadowAtlasUv(index: u32, lightUv: vec2<f32>) -> vec2<f32> {
 }
 
 fn sampleCascade(index: u32, worldPos: vec3<f32>) -> f32 {
+  return sampleCascadeKernel(index, worldPos, 0);
+}
+
+// #1185 FR7 — taps 0 is the one hardware-PCF tap; 1 averages a 3x3 of
+// them a texel apart, whose 2x2 bilinear footprints give a 2-3 texel
+// penumbra. Offsets stay inside the cascade's own tile of the atlas.
+fn sampleCascadeKernel(index: u32, worldPos: vec3<f32>, taps: i32) -> f32 {
   let clip = shadows.cascadeViewProj[index] * vec4<f32>(worldPos, 1.0);
   // Expect orthographic — w is 1.
   let proj = clip.xyz / clip.w;
@@ -76,10 +90,38 @@ fn sampleCascade(index: u32, worldPos: vec3<f32>) -> f32 {
   // already produces 0..1 (see mat4Ortho in cascadedShadows.ts), so there is
   // no GL-style remap here.
   let refDepth = proj.z - 0.0025;
-  return textureSampleCompareLevel(shadowAtlas, shadowCmp, atlasUv, refDepth);
+  if (taps == 0) {
+    return textureSampleCompareLevel(shadowAtlas, shadowCmp, atlasUv, refDepth);
+  }
+  let texel = vec2<f32>(1.0 / max(shadows.atlasWidth, 1.0), 1.0 / max(shadows.tileSize, 1.0));
+  let tiles = f32(max(shadows.cascadeCount, 1u));
+  let uMin = f32(index) / tiles + texel.x;
+  let uMax = (f32(index) + 1.0) / tiles - texel.x;
+  var sum = 0.0;
+  for (var dy = -1; dy <= 1; dy = dy + 1) {
+    for (var dx = -1; dx <= 1; dx = dx + 1) {
+      let uv = atlasUv + vec2<f32>(f32(dx), f32(dy)) * texel;
+      sum = sum + textureSampleCompareLevel(
+        shadowAtlas, shadowCmp,
+        vec2<f32>(clamp(uv.x, uMin, uMax), clamp(uv.y, texel.y, 1.0 - texel.y)),
+        refDepth,
+      );
+    }
+  }
+  return sum / 9.0;
 }
 
 fn sampleShadow(worldPos: vec3<f32>, viewSpaceZ: f32) -> f32 {
+  return sampleShadowKernel(worldPos, viewSpaceZ, 0);
+}
+
+// #1185 FR7 — the soft variant the ground takes. Shadows are drawn only at
+// medium and up, so it costs nothing below that.
+fn sampleShadowSoft(worldPos: vec3<f32>, viewSpaceZ: f32) -> f32 {
+  return sampleShadowKernel(worldPos, viewSpaceZ, 1);
+}
+
+fn sampleShadowKernel(worldPos: vec3<f32>, viewSpaceZ: f32, taps: i32) -> f32 {
   if (shadows.cascadeCount == 0u) {
     return 1.0;
   }
@@ -91,7 +133,7 @@ fn sampleShadow(worldPos: vec3<f32>, viewSpaceZ: f32) -> f32 {
       break;
     }
   }
-  let lit = sampleCascade(idx, worldPos);
+  let lit = sampleCascadeKernel(idx, worldPos, taps);
   // Soft handoff into the next cascade.
   if (idx + 1u < shadows.cascadeCount) {
     let splitHere = shadows.cascadeSplits[idx];
@@ -100,7 +142,7 @@ fn sampleShadow(worldPos: vec3<f32>, viewSpaceZ: f32) -> f32 {
     let blendStart = splitHere - span * (1.0 - shadows.cascadeBlendStartRatio);
     if (viewSpaceZ > blendStart) {
       let t = (viewSpaceZ - blendStart) / (splitHere - blendStart);
-      let litNext = sampleCascade(idx + 1u, worldPos);
+      let litNext = sampleCascadeKernel(idx + 1u, worldPos, taps);
       return mix(lit, litNext, clamp(t, 0.0, 1.0));
     }
   }

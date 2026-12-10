@@ -89,10 +89,17 @@ export const modelTransferables = (model: GlbModel): ArrayBuffer[] => {
  * Returns the merged mesh + the primitive-0 base colour. The caller is
  * responsible for transferring / registering the buffers.
  */
+/**
+ * The kit id behind a decode id: `.lod1` and `.lod0_hq` rungs share their
+ * model's species. #1185 — the HQ rung used to miss the evergreen list, so a
+ * close-up pine thinned like an oak in winter.
+ */
+export const kitBaseId = (id: string): string => id.replace(/\.(lod1|lod0_hq)$/, '');
+
 export const decodeSceneryGlb = async (
   bytes: Uint8Array,
   look: SceneryLook,
-  /** The kit id (its `.lod1` suffix ignored): picks evergreen crowns (#847 FR4). */
+  /** The kit id (its `.lod1` / `.lod0_hq` suffix ignored): picks evergreen crowns (#847 FR4). */
   id = '',
 ): Promise<{
   positions: Float32Array;
@@ -113,9 +120,9 @@ export const decodeSceneryGlb = async (
   // reading as a blotchy, ACES-crushed halftone against the sky.
   const toned =
     look === 'vegetation'
-      ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(id.replace(/\.lod1$/, '')))
+      ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles)
       : look === 'tier-f'
-        ? tierFLook(merged.colors, merged.uvs)
+        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles)
         : { colors: merged.colors, uvs: merged.uvs };
   const colors = toned.colors;
   const baseColor = (model.primitives[0]?.baseColor ?? [1, 1, 1, 1]) as [

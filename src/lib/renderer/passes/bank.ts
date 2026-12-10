@@ -9,6 +9,7 @@ import {
   SKY_COLOUR_WGSL,
   AERIAL_FOG_WGSL,
   SAMPLE_SHADOW_WGSL,
+  GROUND_SHADOW_STRENGTH,
   SHADOW_UNIFORMS_WGSL,
 } from '../engine/shaderSnippets';
 import { buildGroundPlane } from '../plan/groundPlane';
@@ -21,6 +22,10 @@ import { BANK_ATLAS_SIZE, paintBankAtlas } from '../../scenery/bankAtlas';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import bankWgsl from './bank.wgsl?raw';
+import { SEASONAL_GROUND_WGSL } from '../../scenery/vegetationPalette';
+
+/** #1185 FR7 — the ground's shadow-strength cap, as a WGSL constant. */
+const GROUND_SHADOW_WGSL = `const GROUND_SHADOW_STRENGTH: f32 = ${GROUND_SHADOW_STRENGTH.toFixed(3)};\n`;
 import { BANK_BIOME_WEIGHTS, bankBiomeWgsl, writeBiomeWeights } from '../plan/bankBiome';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
@@ -86,6 +91,8 @@ export interface BankPassOptions {
    * class wherever it is known. Omitted → the biome bands alone (FR9).
    */
   landCover?: LandCoverMask | null;
+  /** #1185 FR6 — the season index (`seasonIndex`) the ground is tinted for; summer when absent. */
+  season?: number;
 }
 
 export interface BankPass extends Pass {
@@ -151,9 +158,10 @@ export const createBankPass = async ({
   lakes,
   lakeShoreOnWater,
   landCover,
+  season = 1,
 }: BankPassOptions): Promise<BankPass> => {
   // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
+  const code = SHADOW_UNIFORMS_WGSL + SAMPLE_SHADOW_WGSL + GROUND_SHADOW_WGSL + SEASONAL_GROUND_WGSL + HORIZON_HAZE_WGSL + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL
     + bankBiomeWgsl() + bankShoreWgsl() + bankWgsl;
   const module = device.createShaderModule({ label: 'bank', code });
   const pipeline = await renderPipelineAsync(device, {
@@ -286,7 +294,7 @@ export const createBankPass = async ({
   device.queue.writeBuffer(
     grassUniforms,
     0,
-    new Float32Array([grassStrength, grassTileMetres, 0, 0, grassMean[0], grassMean[1], grassMean[2], 0]),
+    new Float32Array([grassStrength, grassTileMetres, season, 0, grassMean[0], grassMean[1], grassMean[2], 0]),
   );
   const bankAtlasTexture = device.createTexture({
     label: 'bank-atlas',
