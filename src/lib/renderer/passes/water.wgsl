@@ -119,6 +119,16 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (lighting.sun.w < 1.0) {
     lit = mix(1.0, lit, lighting.sun.w);
   }
+  // #1135 RV-16 FR3 — fade shadows on water at grazing angles so a low
+  // sun doesn't stretch a near-black streak across the surface. Below
+  // N·L = 0.15 the shadow melts into the water; smoothstep to full
+  // strength by 0.3. `lit` is 1 - shadow, so the fade lifts lit back
+  // toward 1 when the sun is too low to project a clean shadow.
+  {
+    let nDotL = clamp(dot(n, normalize(frame.sunDir)), 0.0, 1.0);
+    let grazing = smoothstep(0.15, 0.3, nDotL);
+    lit = mix(1.0, lit, grazing);
+  }
   // Light scattered up out of the water; a shadow dims it, not the sky it reflects.
   let body = WATER_BODY * lighting.waterTint.rgb * (0.7 + 0.3 * lit);
   let nv = clamp(dot(n, v), 0.0, 1.0);

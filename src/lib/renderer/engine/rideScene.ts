@@ -155,6 +155,12 @@ import {
   type GhostSource,
 } from '../../../components/rower3d/ghost';
 import { GHOST_SCULL_STYLE, ghostMarker, type GhostMarker } from '../plan/ghostStyle';
+import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
+import {
+  CAMERA_NEAR_CONE_HALF_ANGLE_RAD,
+  CAMERA_NEAR_CONE_METERS,
+  CAMERA_NEAR_FADE_ALPHA,
+} from '../plan/cameraNearFade';
 import type { SceneryInstance } from '../passes/sceneryMesh';
 import {
   advanceFleetInPlace,
@@ -2696,11 +2702,15 @@ export const createRideScene = async (
               // Extras inherit the slot-0 ghost's warped phase (same
               // sweep/pose above), so they inherit its blade pose too.
               scullPrimitiveTransform(extra.model, prim, extraGhostPoseArgs);
-              extra.tint = ghostStyle.tint;
-              extra.alpha = ghostStyle.alpha;
-              extra.rim = ghostStyle.rim;
-              extra.flat = ghostStyle.flat;
-              extra.haze = ghostStyle.haze;
+              // #1135 RV-16 FR1 — each extra slot gets its own hue so a
+              // pack of ghosts fans out in distinct colours. Slot 0's
+              // style is left on GHOST_SCULL_STYLE (Dan's #728 lock).
+              const perSlot = ghostMask ? ghostStyle : ghostStyleForSlot(i + 1);
+              extra.tint = perSlot.tint;
+              extra.alpha = perSlot.alpha;
+              extra.rim = perSlot.rim;
+              extra.flat = perSlot.flat;
+              extra.haze = perSlot.haze;
               instances.push(extra);
             }
           }
@@ -2772,7 +2782,7 @@ export const createRideScene = async (
       const half = totalDistanceMeters / 2;
       if (relative > half) relative -= totalDistanceMeters;
       else if (relative < -half) relative += totalDistanceMeters;
-      const fade = fleetFadeFor(relative);
+      let fade = fleetFadeFor(relative);
       if (fade <= 0) continue;
       // #757 VP-33 — not behind the start or past the finish of a route
       // that does not loop.
@@ -2790,6 +2800,40 @@ export const createRideScene = async (
         curveLength,
         member.laneOffsetMeters,
       );
+      // #1135 RV-16 FR2 — any fleet hull inside the camera's near cone
+      // fades to CAMERA_NEAR_FADE_ALPHA so it stops blowing out the
+      // foreground. The camera rig holds last frame's state (the new
+      // one is written below this loop); a one-frame lag is invisible.
+      {
+        const cam = cameraRig.applied.position;
+        const lookAt = cameraRig.applied.lookAt;
+        const fwdX = lookAt[0] - cam[0];
+        const fwdY = lookAt[1] - cam[1];
+        const fwdZ = lookAt[2] - cam[2];
+        const mag = Math.hypot(fwdX, fwdY, fwdZ);
+        if (mag > 1e-6) {
+          const world = fleetPlacements[slot].world;
+          const dx = world[0] - cam[0];
+          const dy = world[1] - cam[1];
+          const dz = world[2] - cam[2];
+          const fx = fwdX / mag;
+          const fy = fwdY / mag;
+          const fz = fwdZ / mag;
+          const forward = dx * fx + dy * fy + dz * fz;
+          const hullRadius = 4;
+          if (forward > -hullRadius && forward < CAMERA_NEAR_CONE_METERS + hullRadius) {
+            const radial = Math.hypot(
+              dx - fx * forward,
+              dy - fy * forward,
+              dz - fz * forward,
+            );
+            const coneR = Math.max(0, forward) * Math.tan(CAMERA_NEAR_CONE_HALF_ANGLE_RAD);
+            if (radial < coneR + hullRadius) {
+              fade = Math.min(fade, CAMERA_NEAR_FADE_ALPHA);
+            }
+          }
+        }
+      }
       const tint = fleetTints[slot];
       tint.set(fleetHullTintFor(member.seed, fleetExcludeIndex));
       // #577 FR3 — golden-ratio steps by the member's index, so no two
