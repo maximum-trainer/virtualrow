@@ -22,7 +22,12 @@
  *   through {@link resumeAfterGap} and the next reading's jump in elapsed
  *   time is discounted.
  */
-import type { StructuredWorkout, WorkoutProgress, WorkoutSegment } from '../types/index';
+import type {
+  IntervalBoundaryEvent,
+  StructuredWorkout,
+  WorkoutProgress,
+  WorkoutSegment,
+} from '../types/index';
 import type { RowReading } from '../domain/rowReading';
 import { expandRepeats } from './workoutPlan';
 
@@ -102,6 +107,23 @@ export class WorkoutProgressController {
   /** #1179 FR4 — when the segment began (session seconds) for the settle check. */
   private segmentStartT = 0;
 
+  /**
+   * #1180 FR2 — previous reading in the current session, used to
+   * interpolate the exact time/distance at which a boundary was crossed
+   * between it and the arriving reading. Initialised to the session
+   * origin (0, 0).
+   */
+  private lastReadingT = 0;
+  private lastReadingD = 0;
+  /**
+   * #1180 FR2/FR3 — every boundary this controller has stamped, in order.
+   * The values are the interpolated (t, d) at which the segment ended, so
+   * lap distances match the planned geometry: no integer floor on t and no
+   * reset-to-this-reading on d.
+   */
+  private boundaryTimes: number[] = [];
+  private boundaryDistances: number[] = [];
+
   constructor(workout: StructuredWorkout) {
     this.workout = workout;
     this.segments = expandRepeats(workout.segments);
@@ -144,35 +166,71 @@ export class WorkoutProgressController {
     // still call it while the switchboard moves.
   }
 
+  /** All session-relative seconds at which this controller stamped a boundary. */
+  getBoundaryTimes(): readonly number[] {
+    return this.boundaryTimes;
+  }
+  /** All session-relative metres at which this controller stamped a boundary. */
+  getBoundaryDistances(): readonly number[] {
+    return this.boundaryDistances;
+  }
+
   /**
    * Feed the next reading in and get back the updated progress. Returns a
    * fresh object each time so a Svelte `$state` reassignment triggers an
    * update.
+   *
+   * #1180 FR2/FR3 — loops through every segment the reading crosses, so a
+   * reading at t=31 after one at t=9 on 10 s segments advances three
+   * indices and emits three boundary events. The crossing (t, d) is
+   * interpolated from the previous reading so time segments don't drift
+   * and distance reps don't overshoot.
    */
   update(reading: RowReading): WorkoutProgress {
-    const elapsedSeconds = Math.floor(reading.t as number);
-    const distanceMeters = reading.d as number;
-    this.progress.totalElapsedTime = elapsedSeconds;
-    this.progress.segmentElapsedTime = elapsedSeconds - this.segmentStartElapsedSec;
+    const readingT = reading.t as number;
+    const readingD = reading.d as number;
+
+    const boundariesCrossed: IntervalBoundaryEvent[] = [];
+    // Loop until the reading sits inside the current segment. Each
+    // iteration either emits one boundary (segment ended, interpolated
+    // t/d) or exits.
+    for (let guard = 0; guard < this.segments.length + 1; guard++) {
+      if (this.progress.isComplete) break;
+      const segment = this.progress.currentSegment;
+      if (segment.duration) {
+        const boundaryT = this.segmentStartElapsedSec + segment.duration;
+        if (readingT >= boundaryT) {
+          const boundaryD = this.interpolateDistance(boundaryT, readingT, readingD);
+          boundariesCrossed.push(this.recordBoundary(boundaryT, boundaryD, segment));
+          this.advance(boundaryT, boundaryD);
+          continue;
+        }
+      } else if (segment.distance) {
+        const boundaryD = this.segmentStartDistanceM + segment.distance;
+        if (readingD >= boundaryD) {
+          const boundaryT = this.interpolateTime(boundaryD, readingT, readingD);
+          boundariesCrossed.push(this.recordBoundary(boundaryT, boundaryD, segment));
+          this.advance(boundaryT, boundaryD);
+          continue;
+        }
+      }
+      break;
+    }
 
     const segment = this.progress.currentSegment;
+    this.progress.totalElapsedTime = readingT;
+    this.progress.segmentElapsedTime = readingT - this.segmentStartElapsedSec;
     if (segment.duration) {
       this.progress.segmentProgress = Math.min(
         100,
         (this.progress.segmentElapsedTime / segment.duration) * 100,
       );
-      if (this.progress.segmentElapsedTime >= segment.duration) {
-        this.advance(elapsedSeconds, distanceMeters);
-      }
     } else if (segment.distance) {
-      const distanceInSegment = distanceMeters - this.segmentStartDistanceM;
+      const distanceInSegment = readingD - this.segmentStartDistanceM;
       this.progress.segmentProgress = Math.min(
         100,
         (distanceInSegment / segment.distance) * 100,
       );
-      if (distanceInSegment >= segment.distance) {
-        this.advance(elapsedSeconds, distanceMeters);
-      }
     }
 
     if (!this.progress.isComplete) {
@@ -198,8 +256,43 @@ export class WorkoutProgressController {
 
     this.checkCompliance(reading);
 
+    this.lastReadingT = readingT;
+    this.lastReadingD = readingD;
     this.progress = { ...this.progress };
+    if (boundariesCrossed.length > 0) {
+      this.progress.boundariesCrossed = boundariesCrossed;
+    } else {
+      delete this.progress.boundariesCrossed;
+    }
     return this.progress;
+  }
+
+  /** Linear interpolation between (lastReadingT, lastReadingD) and the new reading. */
+  private interpolateDistance(targetT: number, readingT: number, readingD: number): number {
+    const dt = readingT - this.lastReadingT;
+    if (dt <= 0) return readingD;
+    const frac = (targetT - this.lastReadingT) / dt;
+    return this.lastReadingD + (readingD - this.lastReadingD) * frac;
+  }
+  private interpolateTime(targetD: number, readingT: number, readingD: number): number {
+    const dd = readingD - this.lastReadingD;
+    if (dd <= 0) return readingT;
+    const frac = (targetD - this.lastReadingD) / dd;
+    return this.lastReadingT + (readingT - this.lastReadingT) * frac;
+  }
+  private recordBoundary(
+    t: number,
+    d: number,
+    endedSegment: WorkoutSegment,
+  ): IntervalBoundaryEvent {
+    this.boundaryTimes.push(t);
+    this.boundaryDistances.push(d);
+    return {
+      time: t,
+      distance: d,
+      intensity: endedSegment.type === 'rest' ? 'rest' : 'active',
+      segmentIndex: this.progress.currentSegmentIndex,
+    };
   }
 
   private advance(elapsedSeconds: number, distanceMeters: number): void {
