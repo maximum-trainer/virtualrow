@@ -73,8 +73,10 @@ import type { PoolInput } from '../renderer/plan/instancePools';
 import {
   batchFoliagePools,
   FOLIAGE_SHAPES,
+  filterTreesByFurnitureClearance,
   layoutFoliage,
 } from '../scenery/foliagePlan';
+import { placeFurniture, routeExtras } from '../scenery/courseFurniture';
 import { layoutReeds, layoutRocks, ROCK_SPECIES } from '../scenery/reedRockPlan';
 import { layoutLandscape, layoutToBuildingSpecs } from '../scenery/landscapeLayout';
 import {
@@ -512,10 +514,35 @@ export const toEngineRoute = (
     };
     const onShore = <T,>(items: readonly T[], at: (item: T) => readonly [number, number], radius?: (item: T) => number): T[] =>
       openShoreHalfWidth === null ? [...items] : beyondEveryLegShore(items, everyLeg, openShoreHalfWidth, at, radius);
-    const groundProps = onShore(
+    let groundProps = onShore(
       [...trees, ...reeds, ...rocks].filter((t) => onLandSide(t.progress, t.position[0], t.position[2])),
       (t) => [t.position[0], t.position[2]],
     );
+    // #1182 FR5 — trees and ground cover keep ≥ 1 m clear of every
+    // bank furniture footprint. `placeFurniture` runs here with the
+    // same route id, waterline widths and curve the engine will use,
+    // so the dropped set matches what the scene ends up drawing. Lane
+    // buoys and spans are excluded: both belong on the water, not on
+    // the bank where trees stand.
+    if (totalDistanceMeters && totalDistanceMeters > 0) {
+      const furnitureForClearance = placeFurniture({
+        curve,
+        routeMeters: totalDistanceMeters,
+        shoreHalfWidth: (p, side) => {
+          const edges = waterEdgesForProgress(p);
+          return side === 'left' ? edges.left : edges.right;
+        },
+        routeId: route.id,
+        extras: routeExtras(route.id),
+      })
+        .filter((f) => f.kind === 'furniture')
+        .map((f) => ({
+          x: f.position[0],
+          z: f.position[2],
+          radius: footprintRadiusFor(f.id, BUILT_IN_FOOTPRINT_LOOKUP),
+        }));
+      groundProps = filterTreesByFurnitureClearance(groundProps, furnitureForClearance);
+    }
     const speciesCount = Math.max(FOLIAGE_SHAPES.length, ROCK_SPECIES + 1);
     const routeLength = (totalDistanceMeters ?? curve.approximateLength(32)) || 1;
     // Batched once the #725 FR8 floor has added any billboard trees (below).
