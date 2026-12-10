@@ -94,8 +94,9 @@ interface Preset {
 
 const PRESETS: Record<Conditions, Preset> = {
   // Low, cold-warm and hazy: the sun is still coming up behind the far bank.
+  // #1133 RV-14: dropped from 8° to 4° so a 10 m tree casts a ~143 m shadow.
   dawn: {
-    elevation: 8,
+    elevation: 4,
     azimuth: 95,
     sunColor: '#ffb47a',
     ambientColor: '#9fb8d8',
@@ -121,8 +122,9 @@ const PRESETS: Record<Conditions, Preset> = {
     cloudOpacity: 0.38,
   },
   // The one rowers get up for: a long low light straight down the course.
+  // #1133 RV-14: dropped from 12° to 8° for a more raking light.
   golden: {
-    elevation: 12,
+    elevation: 8,
     azimuth: 255,
     sunColor: '#ffc37a',
     ambientColor: '#c8b4a8',
@@ -154,8 +156,9 @@ const PRESETS: Record<Conditions, Preset> = {
     cloudCount: 16,
     cloudOpacity: 0.9,
   },
+  // #1133 RV-14: dropped from 4° to 2° so dusk shadows stretch across the water.
   dusk: {
-    elevation: 4,
+    elevation: 2,
     azimuth: 280,
     sunColor: '#ff9a5a',
     ambientColor: '#6a7a9a',

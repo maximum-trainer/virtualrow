@@ -591,7 +591,8 @@ describe('conditions (#730 VP-12)', () => {
   it('applies the conditions passed at attach (FR1)', async () => {
     const renderer = (await attach(makeMockCanvas(), { testMode: true, conditions: 'dusk' })) as unknown as WithTest;
     expect(published()?.name).toBe('dusk');
-    expect(published()?.sunElevationDeg).toBe(4);
+    // #1133 RV-14 lowered dusk from 4° to 2°.
+    expect(published()?.sunElevationDeg).toBe(2);
     renderer.dispose();
   });
 
