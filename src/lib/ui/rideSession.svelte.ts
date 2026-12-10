@@ -31,6 +31,7 @@ import {
   ghostDistanceAt,
   ghostFinishSeconds,
   gapMeters,
+  gapSeconds,
   recordedGhost,
   type GhostSource,
 } from '../../components/rower3d/ghost';
@@ -163,6 +164,17 @@ export class RideSessionStore {
   strokeAt = $state<number | null>(null);
   finish = $state<{ distanceMeters: number; elapsedMs: number } | null>(null);
   activityElapsedMs = $state(0);
+  /**
+   * #1191 FR3 — the ghost's wall-clock elapsed, in milliseconds, since
+   * the row started. Unlike `workoutElapsedTimeMs` (which reads the PM5's
+   * `reading.t` when a PM5 is connected), this clock does not stop when
+   * the flywheel does: a rower resting in Just Row keeps their ghost
+   * moving. Pauses (Pause button, BLE reconnect gaps) freeze it.
+   */
+  ghostElapsedMs = $state(0);
+  // Tracks the wall-clock timestamp of the last `ghostElapsedMs` tick so
+  // a pause only loses the frames between its press and resume.
+  #ghostTickAt: number | null = null;
 
   // The row just finished, held so the post-finish summary can show it over
   // the Routes screen (App's completedSession / guestCompletedSession). A
@@ -405,10 +417,26 @@ export class RideSessionStore {
     // not 1262.5 m ahead because the raw PM5 distance starts at 1250 m.
     const rowerMeters = (this.reading?.d as number | undefined) ?? 0;
     const started = this.workoutElapsedTimeMs > 0 && rowerMeters > 0;
+    // #1191 FR3 — ghost gap reads the wall-clock elapsed, not the PM5
+    // elapsed, so resting in Just Row still widens the gap.
+    // #1191 FR4 — cap the ghost's metres at the route length so the HUD
+    // gap freezes at the finishing margin once the ghost has finished.
+    const routeMetres = (this.#routes.selectedRoute?.distance ?? 0) * 1000;
+    const ghostMetres = ghostDistanceAt(
+      ghost,
+      this.ghostElapsedMs / 1000,
+      routeMetres > 0 ? routeMetres : Infinity,
+    );
+    const metres = started ? gapMeters(rowerMeters, ghostMetres) : null;
+    // #1191 FR5 — the same gap in seconds, from the rower's current speed
+    // (500 / pace). Null before the first reading or at a dead stop; the
+    // HUD then shows the distance alone.
+    const paceSPer500 = this.reading?.pace;
+    const speedMps = paceSPer500 && paceSPer500 > 0 ? 500 / paceSPer500 : 0;
+    const seconds = metres !== null ? gapSeconds(metres, speedMps) : null;
     return {
-      gapMeters: started
-        ? gapMeters(rowerMeters, ghostDistanceAt(ghost, this.workoutElapsedTimeMs / 1000))
-        : null,
+      gapMeters: metres,
+      gapSeconds: seconds,
       label: this.#ghostLabel,
     };
   });
@@ -509,13 +537,29 @@ export class RideSessionStore {
     if (active) {
       if (this.#activityTimer !== null) return;
       const startTime = Date.now();
+      this.ghostElapsedMs = 0;
+      this.#ghostTickAt = startTime;
       this.#activityTimer = setInterval(() => {
-        this.activityElapsedMs = Date.now() - startTime;
+        const now = Date.now();
+        this.activityElapsedMs = now - startTime;
+        // #1191 FR3 — advance the ghost clock by the elapsed real time
+        // only when the session is active. A paused session leaves
+        // `#ghostTickAt` null, so the gap between pause and resume is
+        // skipped.
+        if (this.#session.sessionState === 'active') {
+          const last = this.#ghostTickAt ?? now;
+          this.ghostElapsedMs += Math.max(0, now - last);
+          this.#ghostTickAt = now;
+        } else {
+          this.#ghostTickAt = null;
+        }
       }, 250);
     } else {
       this.#stopActivityTimer();
       this.#clearFinishTimer();
       this.activityElapsedMs = 0;
+      this.ghostElapsedMs = 0;
+      this.#ghostTickAt = null;
       this.#strokeSeen = false;
       this.#finishing = false;
       this.strokeAt = null;
@@ -586,17 +630,24 @@ export class RideSessionStore {
 
   pauseWorkout(): void {
     this.#session.sessionState = 'paused';
+    // #1191 FR3 — freeze the ghost clock on pause. The next active tick
+    // seeds `#ghostTickAt` fresh, so the paused interval is lost.
+    this.#ghostTickAt = null;
     this.#deps.workoutService.pauseSession();
   }
 
   resumeWorkout(): void {
     this.#session.sessionState = 'active';
+    // Fresh tick anchor: the first active interval adds `now - now = 0`.
+    this.#ghostTickAt = Date.now();
     this.#deps.workoutService.resumeSession();
   }
 
   /** Reset the live metrics but keep the session (App `handleResetWorkout`). */
   resetWorkout(): void {
     this.activityElapsedMs = 0;
+    this.ghostElapsedMs = 0;
+    this.#ghostTickAt = this.#session.sessionState === 'active' ? Date.now() : null;
   }
 
   /**
@@ -701,6 +752,9 @@ export class RideSessionStore {
       // The structured workout's speed factor, 1 for a free row (App `intensityFactor`).
       intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
       elapsedSeconds: this.workoutElapsedTimeMs / 1000,
+      // #1191 FR3 — wall-clock ghost elapsed, not the PM5's. A rest in
+      // Just Row leaves the HUD elapsed frozen but still moves the ghost.
+      ghostElapsedSeconds: this.ghostElapsedMs / 1000,
       ghost: this.ghostSource,
       // #970 — slots 1..N as resolved ghost sources, for the engine to draw
       // alongside slot 0 as extra sculls. The HUD gap-to-ghost stays on slot
