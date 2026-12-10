@@ -174,6 +174,7 @@ import {
 } from '../../../components/rower3d/ghost';
 import { GHOST_SCULL_STYLE, ghostLabel, ghostMarker, type GhostLabel, type GhostMarker } from '../plan/ghostStyle';
 import { ghostLabelColorForSlot, ghostStyleForSlot } from '../plan/ghostStylePerSlot';
+import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import {
   CAMERA_NEAR_CONE_HALF_ANGLE_RAD,
   CAMERA_NEAR_CONE_METERS,
@@ -2370,8 +2371,20 @@ export const createRideScene = async (
     phase: 0,
     rowing: false,
     finished: false,
+    markerOnly: false,
   }));
   let ghostMarkerKey = '';
+  // #1191 FR7 — ghost lanes fitted to the river (`fleetWater`, once per
+  // scene), cached by slot count so a frame allocates nothing.
+  const ghostLaneCache = new Map<number, GhostLaneLayout>();
+  const ghostLanesFor = (slots: number): GhostLaneLayout => {
+    let layout = ghostLaneCache.get(slots);
+    if (!layout) {
+      layout = ghostLaneLayout(slots, fleetWater, { reversible: !!opts.reversible });
+      ghostLaneCache.set(slots, layout);
+    }
+    return layout;
+  };
   // #1191 FR6 — last-emitted ghost labels, for host diff-suppression.
   let ghostLabelsKey = '';
   const ghostLabelsScratch: GhostLabel[] = [];
@@ -2638,17 +2651,6 @@ export const createRideScene = async (
     const ghostTimeSeconds = rideFrame?.ghostElapsedSeconds ?? rideFrame?.elapsedSeconds ?? frame.time;
     // #1191 FR1 — ghosts follow the player through the basin turn on a
     // reversible row.
-    const ghostPlacementOpts = { reversible: !!opts.reversible } as const;
-    const ghostInfo = placeGhost(
-      ghostPlacement,
-      routeCurve,
-      rideFrame?.ghost ?? null,
-      ghostTimeSeconds,
-      totalDistanceMeters,
-      curveLength,
-      -GHOST_LANE_OFFSET_M,
-      ghostPlacementOpts,
-    );
     // #970 — extra ghosts for slot 1..N, capped by tier. Fan port-to-starboard
     // around slot 0's port-side lane: slot 1 opposite (starboard), slot 2
     // further port. The HUD gap-to-ghost stays on slot 0 by design.
@@ -2662,6 +2664,23 @@ export const createRideScene = async (
       ? Math.max(tierCaps.extraGhostCount, Math.floor(testGhostCap))
       : tierCaps.extraGhostCount;
     const extraGhostCap = Math.min(rawCap, MAX_EXTRA_GHOSTS);
+    // #1191 FR7 — slot 0 plus every extra the tier draws, fitted to the
+    // channel: 7 m pitch where it fits, down to 5.5 m, and any lane that
+    // still lands on the bank is a marker only.
+    const ghostLanes = ghostLanesFor(1 + Math.min(extraGhostCap, extraGhostSources.length));
+    const ghostLane0 = ghostLanes.slots[0];
+    const ghostPlacementOpts = { reversible: !!opts.reversible } as const;
+    const ghostInfo = placeGhost(
+      ghostPlacement,
+      routeCurve,
+      rideFrame?.ghost ?? null,
+      ghostTimeSeconds,
+      totalDistanceMeters,
+      curveLength,
+      ghostLane0?.offset ?? -GHOST_LANE_OFFSET_M,
+      ghostPlacementOpts,
+    );
+    const ghostMarkerOnly = !!ghostLane0?.markerOnly;
     let extraGhostsActive = 0;
     // #986 — reset every slot's active flag; the loop below re-asserts the
     // ones it drew. Keeps value in place for a one-frame debug read.
@@ -2670,12 +2689,10 @@ export const createRideScene = async (
       slot.active = false;
     }
     for (let i = 0; i < extraGhostCap && i < extraGhostSources.length; i += 1) {
-      // Alternate starboard, further port: slot 1 → +7m, slot 2 → -14m,
-      // slot 3 → +14m, slot 4 → -21m (fan widens with N, but the port/
-      // starboard alternation stays).
-      const laneSign = i % 2 === 0 ? 1 : -1;
-      const laneStep = Math.floor(i / 2) + 1;
-      const lane = laneSign * GHOST_LANE_OFFSET_M * laneStep;
+      // Alternate starboard, further port: slot 1 → +1 pitch, slot 2 → −2,
+      // slot 3 → +2, slot 4 → −3 (#970 order; pitch from `ghostLanes`).
+      const laneSlot = ghostLanes.slots[i + 1];
+      const lane = laneSlot?.offset ?? 0;
       const info = placeGhost(
         extraGhostPlacements[i],
         routeCurve,
@@ -2695,8 +2712,11 @@ export const createRideScene = async (
         if (slot) {
           slot.value = info.metres;
           slot.active = true;
+          slot.lane = lane;
+          slot.markerOnly = !!laneSlot?.markerOnly;
         }
       }
+      extraGhostStateScratch[i].markerOnly = !!laneSlot?.markerOnly;
     }
 
     // #1167 — stroke-phase integration + per-stroke motion deltas moved
@@ -2808,7 +2828,7 @@ export const createRideScene = async (
     // `placeGhost(..., { reversible })`), so the old direction-based
     // suppression is gone. `ghostHidden` is the spec-mode seam alone.
     const ghostSuppressed = ghostHidden;
-    boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostSuppressed;
+    boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostSuppressed && !ghostMarkerOnly;
 
     if (scullLoaded) {
       const { boatTrs } = frameScratch;
@@ -2838,7 +2858,9 @@ export const createRideScene = async (
       let ghostTrs: Mat4 | null = null;
       let ghostSweep = 0;
       let ghostPose = stroke;
-      if (ghostInfo && !ghostSuppressed) {
+      // #1191 FR7 — a slot-0 lane that misses the water even at 5.5 m
+      // draws no hull; its label and gap marker still show.
+      if (ghostInfo && !ghostSuppressed && !ghostMarkerOnly) {
         ghostTrs = scullBoatTrs(scullGhostTrs, ghostPlacement.world, ghostPlacement.heading);
         ghostSweep = oarSweep(crew, ghostPhase, ghostRowing ? 1 : 0);
         ghostPose = crewStrokePose(crew, ghostSweep);
@@ -2917,6 +2939,8 @@ export const createRideScene = async (
           }
           if (drawExtras) {
             for (let i = 0; i < extraGhostsActive; i += 1) {
+              // #1191 FR7 — no hull for a lane that misses the water.
+              if (extraGhostStateScratch[i].markerOnly) continue;
               const place = extraGhostPlacements[i];
               const extra = prim.extraGhosts[i];
               const trs = scullBoatTrs(extraGhostTrsScratch[i], place.world, place.heading);
@@ -3386,7 +3410,8 @@ export const createRideScene = async (
     telemetry.ghostMeters.model = !ghostInfo ? 'none' : boatScullMeshIds.length > 0 ? 'scull' : 'placeholder';
     telemetry.ghostMeters.cadenceSpm = ghostRowing ? ghostRow.cadence : 0;
     telemetry.ghostMeters.strokePhase = ghostPhase;
-    telemetry.ghostMeters.lane = -GHOST_LANE_OFFSET_M;
+    telemetry.ghostMeters.lane = ghostLane0?.offset ?? -GHOST_LANE_OFFSET_M;
+    telemetry.ghostMeters.markerOnly = ghostMarkerOnly;
 
     const { camBoat, camTangent, camSample, up, camForward, lightDirection } = frameScratch;
     camBoat[0] = boatPlacement.world[0];
