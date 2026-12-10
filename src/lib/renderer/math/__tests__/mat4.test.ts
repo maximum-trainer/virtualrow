@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   mat4,
   mat4Copy,
+  mat4FromRotationX,
   mat4FromRotationZ,
   mat4Identity,
   mat4LookAt,
@@ -75,6 +76,15 @@ describe('mat4', () => {
     mat4LookAt(m, vec3(0, 0, 10), vec3(0, 0, 0), vec3(0, 1, 0));
     // Looking down -Z puts the forward on the -Z axis; translation is -eye.
     expect(m[14]).toBeCloseTo(-10);
+  });
+
+  it('mat4FromRotationX maps (0, 1, 0) to (0, 0, 1) at +π/2 (#1129 blade height axis)', () => {
+    const m = mat4FromRotationX(mat4(), Math.PI / 2);
+    // Column-major: out[5]=cos, out[6]=sin, out[9]=-sin, out[10]=cos.
+    expect(m[5]).toBeCloseTo(0, 6);
+    expect(m[6]).toBeCloseTo(1, 6);
+    expect(m[9]).toBeCloseTo(-1, 6);
+    expect(m[10]).toBeCloseTo(0, 6);
   });
 
   it('multiplies', () => {

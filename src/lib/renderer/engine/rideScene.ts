@@ -118,6 +118,14 @@ import {
 } from '../plan/boatMesh';
 import { loadBoatMesh } from '../plan/boatMeshLoader';
 import { crewStrokePose, oarSweep } from '../plan/crewStroke';
+import {
+  DriveFractionAccumulator,
+  DriveFractionSmoother,
+  driveFractionFromRate,
+  driveFractionFromTimings,
+  warpPhase,
+} from '../plan/driveFraction';
+import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { fleetKitFor, fleetStrokeOffsetFor } from '../plan/fleetKit';
 import {
@@ -2237,6 +2245,13 @@ export const createRideScene = async (
   const strokeClock = createStrokeClock();
   let lastStrokeTime = -1;
   let strokeWasPlaying = false;
+  // #1128 — PM5-measured drive/recovery ratio (3-stroke rolling mean,
+  // then 1 s lag). Falls back to a rate curve when the frame carries no
+  // stroke-data timings. The ghost and fleet always use the rate curve
+  // (FR6).
+  const driveFractionAcc = new DriveFractionAccumulator();
+  const driveFractionSmoother = new DriveFractionSmoother();
+  let lastDriveTimingsKey = '';
   // #728 FR1 — the ghost rows on its own clock, at its own cadence.
   const ghostStrokeClock = createStrokeClock();
   let ghostMarkerKey = '';
@@ -2262,11 +2277,11 @@ export const createRideScene = async (
   /** #736 — scull poses handed to `scullPrimitiveTransform`, rewritten per boat. */
   const restPose = crewStrokePose(opts.crew === 'female' ? 'female' : 'male', 0);
   const scullPoseScratch = {
-    player: { boatTrs: mat4(), sweep: 0, stroke: restPose },
-    ghost: { boatTrs: mat4(), sweep: 0, stroke: restPose },
-    fleet: { boatTrs: mat4(), sweep: 0, stroke: restPose },
+    player: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
+    ghost: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
+    fleet: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
     // #1083 — the remote slot's pose, rewritten per slot per frame.
-    remoteFleet: { boatTrs: mat4(), sweep: 0, stroke: restPose },
+    remoteFleet: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
   };
   // #1083 — world + heading captured for each remote slot by the writer's
   // placer callback, so the scull-primitive loop can place the rower
@@ -2506,16 +2521,50 @@ export const createRideScene = async (
     });
     // #745 FR5 — the oars park at the fraction of the frozen second.
     const phase = freeze ? frozenStrokeCycle(freeze, livePhase) : livePhase;
+    // #1128 — compute the drive-to-recovery ratio for this frame; `phase`
+    // stays the raw [0, 1) clock (so telemetry and freeze-tests still see
+    // 0, 0.25, 0.5, 0.75 at the familiar quarters) and callers that draw
+    // the oar / crew pose use `warpPhase(phase, driveFraction)` instead.
+    // The ghost and fleet take the rate-curve fallback only (FR6).
+    const driveTime = rideFrame?.driveTimeSeconds;
+    const recoveryTime = rideFrame?.strokeRecoveryTimeSeconds;
+    const measuredDriveFraction = driveFractionFromTimings(driveTime, recoveryTime);
+    // Only record a new PM5-measured sample when the timings change (once
+    // per stroke-data frame); otherwise the rolling mean would collapse to
+    // whatever the last frame carried.
+    const driveTimingsKey = `${driveTime ?? ''}/${recoveryTime ?? ''}`;
+    if (
+      measuredDriveFraction !== null &&
+      driveTimingsKey !== '' &&
+      driveTimingsKey !== lastDriveTimingsKey
+    ) {
+      driveFractionAcc.record(measuredDriveFraction);
+      lastDriveTimingsKey = driveTimingsKey;
+    }
+    const fallbackDriveFraction = driveFractionFromRate(
+      strokeClock.smoothedCadenceSpm > 0 ? strokeClock.smoothedCadenceSpm : rideFrame?.cadence ?? 0,
+    );
+    const targetDriveFraction =
+      driveFractionAcc.getMean() ?? fallbackDriveFraction;
+    const driveFraction = driveFractionSmoother.update(targetDriveFraction, strokeDt);
+    const warpedPlayerPhase = warpPhase(phase, driveFraction);
     const ghostSource = rideFrame?.ghost ?? null;
     const ghostElapsed = rideFrame?.elapsedSeconds ?? frame.time;
     const ghostRow = ghostSource ? ghostStroke(ghostSource, ghostElapsed) : { rowing: false, cadence: 0 };
     if (isPlayingNow && ghostElapsed < 0.25) resetStrokeClock(ghostStrokeClock);
     const ghostRowing = isPlayingNow && ghostRow.rowing && !!ghostInfo;
-    const ghostPhase = stepStrokeClock(ghostStrokeClock, {
+    const ghostPhaseRaw = stepStrokeClock(ghostStrokeClock, {
       cadence: ghostRow.cadence,
       dtSeconds: strokeDt,
       isPlaying: ghostRowing,
     });
+    // #1128 FR6 — ghost always rides on the rate curve (no PM5 timings).
+    // `ghostPhaseRaw` is the raw clock; `ghostPhase` is the warped version
+    // the oar / pose code reads below.
+    const ghostPhase = warpPhase(
+      ghostPhaseRaw,
+      driveFractionFromRate(ghostStrokeClock.smoothedCadenceSpm),
+    );
     // #571 oar-blade splash: fire a burst at catch (phase 0 crossing) and
     // finish (phase 0.5 crossing). `isMoving` matches the wake-pass gate.
     const oarSplashMoving = !!rideFrame?.isPlaying && !rideFrame.holdBoat && !rideFrame.finished;
@@ -2568,7 +2617,11 @@ export const createRideScene = async (
       // and the legacy bones (FR2). Before this, the sweep used
       // `elapsed` while splashes used `frame.time`, so blades entered
       // the water out of step with the splash.
-      const phaseSweep = phase;
+      // #1128 — feed oarSweep and crewStrokePose the warped phase so the
+      // drive takes `driveFraction` of the cycle. `phase` itself stays raw
+      // for telemetry; the splash, freeze, and any other consumer that
+      // counts on quarter-stroke crossings reads it as before.
+      const phaseSweep = warpedPlayerPhase;
       const ampSweep = strokeAmplitude(rideFrame);
       // #672: the oar swings between the crew's catch (phase 0) and finish
       // (phase 0.5), and the rower's seat, legs, body and arms follow it.
@@ -2587,15 +2640,24 @@ export const createRideScene = async (
         ghostPose = crewStrokePose(crew, ghostSweep);
       }
 
+      // #1129 — blade height and feather feed off the warped phase so the
+      // sub-phase windows (extraction, drop-in, square-up) line up with the
+      // actual drive/recovery split rather than a symmetric cosine.
+      const playerBladeHeight = bladeHeightAngleRad(warpedPlayerPhase);
+      const playerFeather = featherAngleRad(warpedPlayerPhase);
       const playerPose = scullPoseScratch.player;
       playerPose.boatTrs = boatTrs;
       playerPose.sweep = sweep;
       playerPose.stroke = stroke;
+      playerPose.bladeHeightRad = playerBladeHeight;
+      playerPose.featherRad = playerFeather;
       const ghostPoseArgs = scullPoseScratch.ghost;
       if (ghostTrs) {
         ghostPoseArgs.boatTrs = ghostTrs;
         ghostPoseArgs.sweep = ghostSweep;
         ghostPoseArgs.stroke = ghostPose;
+        ghostPoseArgs.bladeHeightRad = bladeHeightAngleRad(ghostPhase);
+        ghostPoseArgs.featherRad = featherAngleRad(ghostPhase);
       }
       const ghostStyle = ghostMask ? GHOST_MASK_STYLE : GHOST_SCULL_STYLE;
       // #970 — extra ghost instances for slots 1..N. Suppressed under the
@@ -2631,6 +2693,8 @@ export const createRideScene = async (
               extraGhostPoseArgs.boatTrs = trs;
               extraGhostPoseArgs.sweep = extraSweep;
               extraGhostPoseArgs.stroke = extraPose;
+              // Extras inherit the slot-0 ghost's warped phase (same
+              // sweep/pose above), so they inherit its blade pose too.
               scullPrimitiveTransform(extra.model, prim, extraGhostPoseArgs);
               extra.tint = ghostStyle.tint;
               extra.alpha = ghostStyle.alpha;
@@ -2694,7 +2758,13 @@ export const createRideScene = async (
     let visibleFleet = 0;
     // #736 — telemetry rows are reused, one per visible slot.
     const fleetTelemetry = telemetry.fleet.members;
-    const fleetPhase = phase;
+    // #1128 FR6 — fleet rides on the rate-curve-derived driveFraction so
+    // member boats keep a believable rhythm without piggybacking on the
+    // player's PM5 timings.
+    const fleetPhase = warpPhase(
+      phase,
+      driveFractionFromRate(strokeClock.smoothedCadenceSpm),
+    );
     const fleetAmp = strokeAmplitude(rideFrame);
     for (let i = 0; i < fleetMembers.length && visibleFleet < FLEET_INSTANCE_CAPACITY; i += 1) {
       const member = fleetMembers[i];
@@ -2764,6 +2834,10 @@ export const createRideScene = async (
         memberPose.boatTrs = trs;
         memberPose.sweep = memberSweep;
         memberPose.stroke = crewStrokePose(memberCrew, memberSweep);
+        // #1129 — each fleet member reads its own warped phase.
+        const memberWarped = (fleetPhase + strokeOffset) % 1;
+        memberPose.bladeHeightRad = bladeHeightAngleRad(memberWarped);
+        memberPose.featherRad = featherAngleRad(memberWarped);
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
           const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());

@@ -711,6 +711,15 @@ export class RideSessionStore {
       loop: this.effectiveLoop.enabled && !this.turnAround,
       // #955 FR4 — the route-config dialog's direction choice.
       startDirection: this.direction === 'reverse' ? -1 : 1,
+      // #1128 — pass PM5 stroke-data timings through to the engine so the
+      // oar warp uses the rower's own drive/recovery ratio when available.
+      // Absent on FTMS; the engine falls back to a rate curve then.
+      ...(r?.raw?.driveTime !== undefined
+        ? { driveTimeSeconds: r.raw.driveTime }
+        : {}),
+      ...(r?.raw?.strokeRecoveryTime !== undefined
+        ? { strokeRecoveryTimeSeconds: r.raw.strokeRecoveryTime }
+        : {}),
     };
   }
 

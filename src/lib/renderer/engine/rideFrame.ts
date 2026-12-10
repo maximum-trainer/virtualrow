@@ -48,4 +48,13 @@ export interface RideFrame {
    * and the engine defaults to +1.
    */
   startDirection?: 1 | -1;
+  /**
+   * #1128 — per-stroke drive and recovery times from the PM5 (0x0035, in
+   * seconds). The engine uses their ratio to warp the stroke phase so the
+   * drive is short and the recovery long, matching real sculling. Absent on
+   * the FTMS path and on pre-#1128 shells; the engine then falls back to a
+   * rate-curve derived driveFraction.
+   */
+  driveTimeSeconds?: number;
+  strokeRecoveryTimeSeconds?: number;
 }
