@@ -718,6 +718,10 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
     [768, 1024],
     [844, 390],
   ];
+  // #1136 — `cockpit` is a point-of-view from inside the hull looking astern,
+  // so the boat is behind the eye and there is no screen-space boat box to
+  // frame against the HUD clear-rect. The other four views are the external
+  // framing views #937 exercises.
   const VIEWS = ['chase', 'side', 'bow', 'high'] as const;
 
   for (const [w, h] of VIEWPORTS) {

@@ -9,9 +9,9 @@
 import { vec3Copy, vec3Damp, vec3Lerp, vec3Set, type Vec3 } from '../math/vec3';
 import { vec3 } from '../math/vec3';
 
-export type CameraView = 'chase' | 'side' | 'bow' | 'high';
+export type CameraView = 'chase' | 'side' | 'bow' | 'high' | 'cockpit';
 
-export const CAMERA_VIEWS: readonly CameraView[] = ['chase', 'side', 'bow', 'high'];
+export const CAMERA_VIEWS: readonly CameraView[] = ['chase', 'side', 'bow', 'high', 'cockpit'];
 
 const BOW_METRES = 4.4;
 
@@ -27,7 +27,25 @@ const OFFSETS: Record<CameraView, ViewOffset> = {
   side: { back: 0, up: 3, side: 12, ahead: 0 },
   bow: { back: -(BOW_METRES + 0.8), up: 1.1, side: 0, ahead: 30 },
   high: { back: 18, up: 9, side: 0, ahead: 0 },
+  // #1136 RV-17 FR3 — Cockpit is driven specially below (eye at the sculler's
+  // head, looking astern); kept in the table so `view` is exhaustive and the
+  // `?? OFFSETS.chase` fallback is the only unreachable branch.
+  cockpit: { back: 0, up: 0, side: 0, ahead: 0 },
 };
+
+/**
+ * #1136 FR3 — eye height above the hull waterline at the sculler's head. A
+ * seated adult's eye sits ~1.35 m above the seat; a sculler's seat sits
+ * ~0.1 m above the hull, so eye ≈ 1.4 m above waterline.
+ */
+export const COCKPIT_EYE_HEIGHT_METRES = 1.4;
+/**
+ * #1136 FR3 — distance behind the sculler the look-at falls, so the riggers
+ * and blade tips sit in frame at a typical FOV.
+ */
+export const COCKPIT_LOOK_METRES = 8;
+/** #1136 FR3/FR4 — peak-to-peak head bob tied to the slide (zero with reduced motion). */
+export const COCKPIT_BOB_METRES = 0.08;
 
 export const BASE_FOV = 58;
 export const FOV_SPEED_RANGE = 10;
@@ -47,6 +65,12 @@ export interface RigInput {
    * open sky. The camera stays `CEILING_CLEARANCE_METRES` below it.
    */
   ceilingAt?: (x: number, z: number) => number;
+  /**
+   * #1136 FR3 — the sculler's stroke phase in [0, 1), from `telemetry.crew`.
+   * The cockpit view couples a small vertical bob to it; other views ignore
+   * it. Zero or missing means "no bob", which is also the reduced-motion path.
+   */
+  strokePhase?: number;
 }
 
 /** How far under a bridge deck the camera keeps (#724 FR4). */
@@ -67,10 +91,49 @@ export const createRigTarget = (): RigTarget => ({
 const clamp = (v: number, lo: number, hi: number): number =>
   v < lo ? lo : v > hi ? hi : v;
 
+/**
+ * #1136 FR3 — cockpit bob as a function of slide phase. Zero on reduced motion.
+ * Property: result is always in `[-COCKPIT_BOB_METRES/2, +COCKPIT_BOB_METRES/2]`.
+ * A smooth sinusoid in phase keeps the derivative continuous across the
+ * catch/finish boundaries; the amplitude is small enough that the lookAt never
+ * climbs above the stern line.
+ */
+export const cockpitBobMetres = (strokePhase: number, reducedMotion: boolean): number => {
+  if (reducedMotion) return 0;
+  const p = Number.isFinite(strokePhase) ? strokePhase - Math.floor(strokePhase) : 0;
+  return (COCKPIT_BOB_METRES / 2) * Math.sin(2 * Math.PI * p);
+};
+
 export const cameraTarget = (
-  { boat, tangent, velocityMps, view, bendSign, reducedMotion = false, ceilingAt }: RigInput,
+  { boat, tangent, velocityMps, view, bendSign, reducedMotion = false, ceilingAt, strokePhase = 0 }: RigInput,
   out: RigTarget,
 ): RigTarget => {
+  if (view === 'cockpit') {
+    // #1136 FR3 — eye at the sculler's head, looking astern over the stern
+    // deck. "Astern" (the direction the sculler faces) is `-tangent`.
+    const bob = cockpitBobMetres(strokePhase, reducedMotion);
+    vec3Set(
+      out.position,
+      boat[0],
+      boat[1] + COCKPIT_EYE_HEIGHT_METRES + bob,
+      boat[2],
+    );
+    if (ceilingAt) {
+      const ceiling = ceilingAt(out.position[0], out.position[2]) - CEILING_CLEARANCE_METRES;
+      if (ceiling < out.position[1]) out.position[1] = ceiling;
+    }
+    vec3Set(
+      out.lookAt,
+      boat[0] - tangent[0] * COCKPIT_LOOK_METRES,
+      boat[1] + COCKPIT_EYE_HEIGHT_METRES,
+      boat[2] - tangent[2] * COCKPIT_LOOK_METRES,
+    );
+    out.fov = reducedMotion
+      ? BASE_FOV
+      : BASE_FOV + FOV_SPEED_RANGE * clamp(velocityMps / FOV_FULL_SPEED, 0, 1);
+    return out;
+  }
+
   const offset = OFFSETS[view] ?? OFFSETS.chase;
   const perpX = -tangent[2];
   const perpZ = tangent[0];

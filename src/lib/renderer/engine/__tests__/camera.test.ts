@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import * as fc from 'fast-check';
 import {
   BASE_FOV,
   CAMERA_VIEWS,
+  COCKPIT_BOB_METRES,
+  COCKPIT_EYE_HEIGHT_METRES,
+  COCKPIT_LOOK_METRES,
   cameraTarget,
+  cockpitBobMetres,
   createRigTarget,
   dampedFollowOffset,
   isCameraView,
@@ -13,9 +18,10 @@ import { vec3 } from '../../math/vec3';
 
 describe('camera rig', () => {
   it('ships the four views in the right order', () => {
-    expect(CAMERA_VIEWS).toEqual(['chase', 'side', 'bow', 'high']);
+    expect(CAMERA_VIEWS).toEqual(['chase', 'side', 'bow', 'high', 'cockpit']);
     expect(nextView('chase')).toBe('side');
-    expect(nextView('high')).toBe('chase');
+    expect(nextView('high')).toBe('cockpit');
+    expect(nextView('cockpit')).toBe('chase');
     expect(nextView('unknown' as never)).toBe('chase');
   });
 
@@ -143,6 +149,91 @@ describe('camera rig', () => {
     expect(target.position[1]).toBeCloseTo(5);
     // Asked about the camera's own spot, 18 m behind the boat.
     expect(seen).toEqual([[target.position[0], target.position[2]]]);
+  });
+
+  // #1136 RV-17 FR3 — Cockpit view sits at the sculler's head, looking
+  // astern (opposite the direction of motion), with a small slide bob.
+  describe('cockpit view (#1136)', () => {
+    it('places the eye at head height above the hull', () => {
+      const target = createRigTarget();
+      cameraTarget(
+        {
+          boat: vec3(10, 0.2, 5),
+          tangent: vec3(1, 0, 0),
+          velocityMps: 0,
+          view: 'cockpit',
+          bendSign: 0,
+          reducedMotion: true,
+        },
+        target,
+      );
+      expect(target.position[0]).toBeCloseTo(10);
+      expect(target.position[2]).toBeCloseTo(5);
+      expect(target.position[1]).toBeCloseTo(0.2 + COCKPIT_EYE_HEIGHT_METRES);
+    });
+
+    it('looks astern (opposite the direction of motion)', () => {
+      const target = createRigTarget();
+      cameraTarget(
+        {
+          boat: vec3(0, 0, 0),
+          tangent: vec3(0, 0, -1),
+          velocityMps: 0,
+          view: 'cockpit',
+          bendSign: 0,
+          reducedMotion: true,
+        },
+        target,
+      );
+      // tangent points -z, so -tangent points +z (astern).
+      expect(target.lookAt[2]).toBeCloseTo(COCKPIT_LOOK_METRES);
+      expect(target.lookAt[1]).toBeCloseTo(COCKPIT_EYE_HEIGHT_METRES);
+    });
+
+    it('bobs with the slide, but not with reduced motion (FR4)', () => {
+      const bobbed = createRigTarget();
+      cameraTarget(
+        {
+          boat: vec3(0, 0, 0),
+          tangent: vec3(0, 0, -1),
+          velocityMps: 0,
+          view: 'cockpit',
+          bendSign: 0,
+          strokePhase: 0.25,
+        },
+        bobbed,
+      );
+      const flat = createRigTarget();
+      cameraTarget(
+        {
+          boat: vec3(0, 0, 0),
+          tangent: vec3(0, 0, -1),
+          velocityMps: 0,
+          view: 'cockpit',
+          bendSign: 0,
+          strokePhase: 0.25,
+          reducedMotion: true,
+        },
+        flat,
+      );
+      const bobbedY = bobbed.position[1] ?? 0;
+      const flatY = flat.position[1] ?? 0;
+      expect(bobbedY).toBeGreaterThan(flatY);
+      // On reduced motion the camera height varies by less than 1 cm over
+      // a stroke (AC gherkin). COCKPIT_BOB_METRES is the peak-to-peak.
+      expect(Math.abs(bobbedY - flatY)).toBeLessThanOrEqual(COCKPIT_BOB_METRES);
+    });
+
+    it('cockpitBobMetres is bounded and zero under reduced motion', () => {
+      fc.assert(
+        fc.property(fc.double({ min: -10, max: 10, noNaN: true }), (phase) => {
+          expect(cockpitBobMetres(phase, true)).toBe(0);
+          const bob = cockpitBobMetres(phase, false);
+          expect(bob).toBeGreaterThanOrEqual(-COCKPIT_BOB_METRES / 2);
+          expect(bob).toBeLessThanOrEqual(COCKPIT_BOB_METRES / 2);
+        }),
+      );
+    });
   });
 
   it('leaves a camera already under the ceiling, or in open sky, alone', () => {
