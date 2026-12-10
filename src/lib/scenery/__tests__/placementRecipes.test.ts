@@ -6,7 +6,7 @@ import { placementRecipeFor } from '../placementRecipes';
 import { layoutFoliage, SPRITE_NEAR_LIMIT_METRES, spriteInnerOffset, FOLIAGE_SHAPES } from '../foliagePlan';
 import { resolveSceneryModels } from '../../../components/rower3d/sceneryAssets';
 import { SCENERY_PROFILES } from '../../../components/rower3d/sceneryConfig';
-import { WILLOWBROOK_SCENERY_TRACK, trackProfiles } from '../../../components/rower3d/sceneryTrack';
+import { DEMO_SCENERY_TRACK, trackProfiles } from '../../../components/rower3d/sceneryTrack';
 import { sceneryDrawDistanceFor, TREE_DRAW_METRES } from '../../renderer/plan/sceneryDrawDistance';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
@@ -28,7 +28,7 @@ const curve = (() => {
   return new RouteCurve(pts);
 })();
 
-const track = WILLOWBROOK_SCENERY_TRACK;
+const track = DEMO_SCENERY_TRACK;
 const resolvedByProfile = new Map(
   trackProfiles(track).map((p) => [p, resolveSceneryModels(p, 'river', SCENERY_PROFILES[p].trees.species, null)]),
 );
@@ -56,7 +56,7 @@ describe('placement recipes (#725 FR2)', () => {
     expect(placementRecipeFor('scrub').buildingsEveryMetres).toBe(Infinity);
   });
 
-  it('the Willowbrook bands differ in kit-tree density by at least 30% from their neighbours', () => {
+  it('the Charles bands differ in kit-tree density by at least 30% from their neighbours', () => {
     const trees = placeBoth().filter((p) => isKitTree(p.id));
     const bands = track.bands.map((band, i) => {
       const from = i === 0 ? 0 : track.bands[i - 1].untilProgress;

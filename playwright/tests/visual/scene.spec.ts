@@ -32,7 +32,7 @@ import {
  * shot `test.skip`s with a well-formed decline, and no baseline is written.
  * That keeps a routine fleet-VM gap from reading as a visual regression.
  *
- * #712 Phase 2d — the Willowbrook demo route moved to the Loisach / Kochelsee
+ * #712 Phase 2d — the Charles demo route moved to the Loisach / Kochelsee
  * (PR #714) and picks up the new per-segment biome schedule from Phase 2a
  * (`forest-medium` → `farmland` → `scrub` → `village` → `wetland`), with the
  * per-tier building cap from Phase 2b (`maxBuildingsPerSegment`) and the new
@@ -140,7 +140,7 @@ async function hideOverlays(page: Page): Promise<void> {
 
 for (const tier of TIERS) {
   for (const { width, height } of VIEWPORTS) {
-    test(`willowbrook at ${tier} renders the same scene at ${width}x${height}`, async ({ page }) => {
+    test(`demo at ${tier} renders the same scene at ${width}x${height}`, async ({ page }) => {
       test.slow();
 
       await page.setViewportSize({ width, height });
@@ -181,7 +181,7 @@ for (const tier of TIERS) {
       // A perceptual comparison, not an exact one. Even on one GPU the engine
       // is not bit-identical across Chromium builds, and a baseline that fails
       // on a browser bump is a baseline nobody keeps.
-      await expect(canvas).toHaveScreenshot(`willowbrook-${tier}-${width}x${height}.png`, {
+      await expect(canvas).toHaveScreenshot(`charles-${tier}-${width}x${height}.png`, {
         maxDiffPixelRatio: 0.01,
         threshold: 0.3,
         animations: 'disabled',

@@ -28,7 +28,7 @@ function makeSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
   return {
     id: 's1',
     routeId: '1',
-    routeName: 'Willowbrook River',
+    routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
     startTime: new Date('2026-01-02T10:00:00Z'),
     endTime: new Date('2026-01-02T10:20:00Z'),
     duration: 1200,

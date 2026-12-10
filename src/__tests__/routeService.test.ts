@@ -2,12 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { RouteService } from '../lib/adapters/routeService';
 import { polylineLengthMeters } from '../lib/utils/coordinateUtils';
 
-// Willowbrook River bounding box
-const WILLOWBROOK_BBOX = { minLat: 47.5786, maxLat: 47.6220, minLng: 11.3218, maxLng: 11.3330 };
+// Charles River (DeWolfe to Soldiers Field) bounding box, with the gates'
+// extent plus a small slack margin.
+const DEMO_ROUTE_BBOX = { minLat: 42.35, maxLat: 42.38, minLng: -71.14, maxLng: -71.10 };
 
 // Every test gets its own catalogue. These suites import routes, and the
 // exported `routeService` singleton keeps them, so sharing it made
-// "provides only the Willowbrook demo route" an assertion about which tests
+// "provides only the Charles demo route" an assertion about which tests
 // happened to run first rather than about the service.
 let routeService: RouteService;
 
@@ -37,58 +38,58 @@ describe('RouteService isolation', () => {
 });
 
 describe('RouteService basic data', () => {
-  it('provides only the Willowbrook demo route', () => {
+  it('provides only the Charles River demo route', () => {
     const routes = routeService.getAllRoutes();
     expect(routes.length).toBe(1);
     expect(routes[0].id).toBe('1');
-    expect(routes[0].name).toBe('Willowbrook River');
-    // 6.71 km, which is what its coordinates trace. It declared 5.0 for a long
-    // time, so the card a rower read before starting understated the row by a
-    // third — and these tests pinned the wrong number rather than catching it.
-    expect(routes[0].distance).toBeCloseTo(6.71, 1);
+    expect(routes[0].name).toBe('Charles River - DeWolfe to Soldiers Field Rev F');
+    // ~4.7 km bundled from rownative course 142's gate chain, densified at 50 m.
+    expect(routes[0].distance).toBeCloseTo(4.7, 1);
     expect(routes[0].difficulty).toBe('easy');
     expect(routes[0].coordinates.length).toBeGreaterThan(70);
     expect(routes[0].tags).toContain('river');
   });
-  
-  it('provides Willowbrook River route with distance and coordinates', () => {
+
+  it('provides Charles River route with distance and coordinates', () => {
     const routes = routeService.getAllRoutes();
-    
-    // Willowbrook River route (only route)
-    const willowbrook = routes.find(r => r.id === '1');
-    expect(willowbrook?.name).toBe('Willowbrook River');
-    expect(willowbrook?.distance).toBeCloseTo(6.71, 1);
-    expect(willowbrook?.coordinates.length).toBeGreaterThan(70); // At least 70 coordinate points across 5 sections
-    expect(willowbrook?.difficulty).toBe('easy');
-    expect(willowbrook?.location).toBe('Willowbrook Valley');
+
+    const demoRoute = routes.find((r) => r.id === '1');
+    expect(demoRoute?.name).toBe('Charles River - DeWolfe to Soldiers Field Rev F');
+    expect(demoRoute?.distance).toBeCloseTo(4.7, 1);
+    expect(demoRoute?.coordinates.length).toBeGreaterThan(70);
+    expect(demoRoute?.difficulty).toBe('easy');
+    expect(demoRoute?.location).toBe('Charles River, Boston, MA');
+    expect(demoRoute?.externalId).toBe('142');
+    expect(demoRoute?.source).toBe('rownative');
   });
 
-  it('ensures Willowbrook River coordinates lie within bounding box', () => {
+  it('ensures Charles River coordinates lie within bounding box', () => {
     const routes = routeService.getAllRoutes();
-    const willowbrook = routes.find(r => r.id === '1')!;
-    
-    // Check that all coordinates are within Willowbrook bbox
-    const outOfBounds = willowbrook.coordinates.filter(c => 
-      c.lat < WILLOWBROOK_BBOX.minLat - 0.01 || c.lat > WILLOWBROOK_BBOX.maxLat + 0.01 ||
-      c.lng < WILLOWBROOK_BBOX.minLng - 0.01 || c.lng > WILLOWBROOK_BBOX.maxLng + 0.01
+    const demoRoute = routes.find((r) => r.id === '1')!;
+
+    const outOfBounds = demoRoute.coordinates.filter(
+      (c) =>
+        c.lat < DEMO_ROUTE_BBOX.minLat - 0.01 ||
+        c.lat > DEMO_ROUTE_BBOX.maxLat + 0.01 ||
+        c.lng < DEMO_ROUTE_BBOX.minLng - 0.01 ||
+        c.lng > DEMO_ROUTE_BBOX.maxLng + 0.01,
     );
-    
-    // All points should be within bounds
+
     expect(outOfBounds.length).toBe(0);
   });
 
-  it('Willowbrook route covers approximately 5km with proper meanders', () => {
+  it('Charles route covers ~4.7 km with urban river tags', () => {
     const routes = routeService.getAllRoutes();
-    const willowbrook = routes.find(r => r.id === '1')!;
-    
-    // The route should have 5 distinct sections with points totaling at least 70
-    expect(willowbrook.coordinates.length).toBeGreaterThan(70);
-    
-    // Route should cover terrain from forest headwaters to lake delta
-    expect(willowbrook.tags).toContain('forest');
-    expect(willowbrook.tags).toContain('meadow');
-    expect(willowbrook.tags).toContain('village');
-    expect(willowbrook.tags).toContain('lake');
+    const demoRoute = routes.find((r) => r.id === '1')!;
+
+    // Gate chain densified at 50 m → ~95+ fixes along the 4.7 km course.
+    expect(demoRoute.coordinates.length).toBeGreaterThan(70);
+    expect(polylineLengthMeters(demoRoute.coordinates)).toBeCloseTo(4700, -2);
+
+    expect(demoRoute.tags).toContain('river');
+    expect(demoRoute.tags).toContain('urban');
+    expect(demoRoute.tags).toContain('charles-river');
+    expect(demoRoute.tags).toContain('rownative-id:142');
   });
 });
 

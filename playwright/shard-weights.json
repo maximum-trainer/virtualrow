@@ -2,6 +2,7 @@
   "_about": "Seconds each (project, spec file) took on its first attempt on windows-latest, the slowest runner. scripts/e2e-shards.mjs packs CI shards by these. Refresh when a spec's cost changes a lot; a spec missing here is weighed at DEFAULT_UNIT_SECONDS. Baseline from run 35855541966 on main (858b45b); shipping-scene, shipping-scene-contrast, intervals-login and load-todays-workout added from later observations (#445) after shard 3 timed out on their default weight. lake-offline (#493 AC8) measured at 70 s locally on Linux/SwiftShader and weighed at 3x for Windows.",
   "seconds": {
     "default:activity-upload.spec.ts": 86,
+    "default:demo-route-charles.spec.ts": 45,
     "default:auth.spec.ts": 20,
     "default:profile-page.spec.ts": 25,
     "default:crash-detection.spec.ts": 31,

@@ -14,7 +14,7 @@ import {
  * basin disc. The basins only render when the row is configured to turn
  * around at the terminus (`turnsAround` in `rideLoop.ts`), which requires an
  * open route plus a loop of kind `free` / `time` / `distance > route`. The
- * demo row on Willowbrook is open, so seeding `virtualrow:ride-loop` with
+ * demo row on Charles is open, so seeding `virtualrow:ride-loop` with
  * `{ enabled: true, kind: 'free' }` before boot takes the engine's
  * `reversible` option on at attach time (`rideSession.turnAround`), and the
  * basin disc is drawn from `basinFootprint.ts` (#748 D2-a).
@@ -127,7 +127,7 @@ async function hideOverlays(page: Page): Promise<void> {
 }
 
 for (const tier of TIERS) {
-  test(`willowbrook start basin at ${tier} renders the turning disc`, async ({ page }) => {
+  test(`demo start basin at ${tier} renders the turning disc`, async ({ page }) => {
     test.slow();
 
     await page.setViewportSize({ width: 1280, height: 720 });

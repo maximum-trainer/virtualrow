@@ -6,7 +6,7 @@ import { test, expect } from '../fixtures/crash-watch';
  * Runs once per device project in `playwright.config.mobile.ts` — Android
  * Chrome and iOS Safari, phone and tablet, portrait and landscape. The spec
  * verifies the guest-landing flows that do not need external map data (demo
- * route + Willowbrook, per the demo-route convention) and the renderer's
+ * route + Charles, per the demo-route convention) and the renderer's
  * graceful fallback when WebGPU is unavailable, which is the state every
  * emulated profile actually hits today and the state Mobile Safari <= 17
  * presents on real iOS.
@@ -26,7 +26,7 @@ test.describe('mobile parity — guest landing', () => {
     // collapses out of the layout on narrow viewports, so this test asserts
     // the route name on the overlay that is actually shown on every form
     // factor.
-    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Willowbrook River', {
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText('Charles River - DeWolfe to Soldiers Field Rev F', {
       timeout: 30_000,
     });
   });
