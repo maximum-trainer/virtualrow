@@ -118,21 +118,49 @@ writeFileSync(join(OUT, 'charles-demo-osm-water.json'), `${JSON.stringify({ ...m
 writeFileSync(join(OUT, 'charles-demo-osm-scenery.json'), `${JSON.stringify({ ...meta, elements: scenery })}\n`);
 writeFileSync(join(OUT, 'charles-demo-elevation.json'), `${JSON.stringify({ ...meta, elevation })}\n`);
 console.log('[4/4] Landscape (terrain, land cover, built form)…');
+// The app's LandscapeService, with a fetch that logs each answer: an Overpass
+// 200 can still carry an error `remark` and no elements.
+const loggingFetch: typeof fetch = async (input, init) => {
+  const headers = new Headers(init?.headers);
+  headers.set('User-Agent', 'virtualrow-fixture-recorder (github.com/maximum-trainer/virtualrow)');
+  const response = await fetch(input, { ...init, headers });
+  const url = String(input);
+  if (!url.includes('open-meteo')) {
+    const text = await response.clone().text();
+    const remark = /"remark"\s*:\s*"([^"]*)"/.exec(text)?.[1];
+    console.log(`  ${url} → HTTP ${response.status}, ${text.length} bytes${remark ? `, remark: ${remark}` : ''}`);
+  }
+  return response;
+};
 const store = memoryLandscapeStore();
-const landscape = await new LandscapeService({
-  cache: new LandscapeCache(store),
-  publish: false,
-  // Far beyond the app's per-layer budget: the bake must finish every layer.
-  layerBudgetMs: 15 * 60_000,
-}).load(demoRouteCoordinates);
-for (const [name, layer] of Object.entries({
-  elevation: landscape.elevation,
-  landCover: landscape.landCover,
-  built: landscape.built,
-})) {
-  console.log(`  ${name}: ${layer.source}, ${layer.count} in ${Math.round(layer.ms)} ms`);
-  if (layer.source !== 'network') throw new Error(`landscape layer ${name} did not load (${layer.source})`);
+const cache = new LandscapeCache(store);
+let landscape: Awaited<ReturnType<LandscapeService['load']>> | null = null;
+for (let attempt = 1; attempt <= 4; attempt += 1) {
+  landscape = await new LandscapeService({
+    fetchImpl: loggingFetch,
+    cache,
+    publish: false,
+    // Far beyond the app's per-layer budget: the bake must finish every layer.
+    layerBudgetMs: 15 * 60_000,
+  }).load(demoRouteCoordinates);
+  const layers = { elevation: landscape.elevation, landCover: landscape.landCover, built: landscape.built };
+  for (const [name, layer] of Object.entries(layers)) {
+    console.log(`  ${name}: ${layer.source}, ${layer.count} in ${Math.round(layer.ms)} ms`);
+  }
+  // A 2 km reach of central Boston/Cambridge always has woods, parks and
+  // buildings: an empty layer is an Overpass refusal, not the map.
+  if (landscape.landCover.count > 0 && landscape.built.count > 0) break;
+  if (attempt === 4) throw new Error('landscape land cover / built form came back empty four times');
+  const [partial] = await store.all();
+  if (partial) {
+    if (!(landscape.landCover.count > 0)) delete partial.landCover;
+    if (!(landscape.built.count > 0)) delete partial.built;
+    await store.put(partial);
+  }
+  console.log(`  retrying the empty layers in ${attempt * 60} s…`);
+  await pause(attempt * 60_000);
 }
+if (!landscape) throw new Error('no landscape');
 if (landscape.elevation.data && !landscape.elevation.data.complete) throw new Error('landscape elevation grid incomplete');
 const [record] = await store.all();
 if (!record) throw new Error('LandscapeService cached no record');
