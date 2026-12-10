@@ -206,6 +206,37 @@ describe('WorkoutBlockPanel', () => {
     expect(timing).toContain('Remaining 1:30');
   });
 
+  it('#1127 FR3: shows metres remaining for a distance segment, not "Remaining 0:00"', () => {
+    const seg = segment({ id: 'd', duration: undefined, distance: 1000 });
+    const { container } = renderPanel({
+      segments: [seg],
+      progress: progress({
+        currentSegmentIndex: 0,
+        currentSegment: seg,
+        segmentElapsedTime: 0,
+        segmentProgress: 68, // 680 m rowed of 1 000
+      }),
+    });
+    const timing = container.querySelector('.workout-block-timing')?.textContent ?? '';
+    expect(timing).toContain('Remaining 320 m');
+    expect(timing).not.toContain('Remaining 0:00');
+  });
+
+  it('#1127 FR3: rounds distance remaining to 0.1 km above 1 km', () => {
+    const seg = segment({ id: 'd', duration: undefined, distance: 5000 });
+    const { container } = renderPanel({
+      segments: [seg],
+      progress: progress({
+        currentSegmentIndex: 0,
+        currentSegment: seg,
+        segmentElapsedTime: 0,
+        segmentProgress: 60, // 3 000 m rowed of 5 000 → 2 000 m left
+      }),
+    });
+    const timing = container.querySelector('.workout-block-timing')?.textContent ?? '';
+    expect(timing).toContain('Remaining 2.0 km');
+  });
+
   it('labels the panel region with the workout name', () => {
     renderPanel({ workout: workout([segment()]) });
     expect(

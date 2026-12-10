@@ -82,6 +82,20 @@
     return `${m}:${String(s).padStart(2, '0')}`;
   };
 
+  /**
+   * #1127 FR3 — remaining metres for a distance segment, rounded to the
+   * nearest 10 m below 1 km and to 0.1 km above (so a 680 m-into-1 km block
+   * reads "Remaining 320 m" instead of the old "Remaining 0:00" that fell
+   * out of a `segment.duration` lookup on a distance segment).
+   */
+  const formatMetresRemaining = (metres: number): string => {
+    const clamped = Math.max(0, metres);
+    if (clamped >= 1000) {
+      return `${(Math.round(clamped / 100) / 10).toFixed(1)} km`;
+    }
+    return `${Math.round(clamped / 10) * 10} m`;
+  };
+
   const formatPaceValue = (secondsPer500: number | null | undefined): string =>
     typeof secondsPer500 === 'number' && secondsPer500 > 0
       ? formatSplit(secondsPer500)
@@ -103,8 +117,24 @@
   const segment = $derived(progress.currentSegment);
   const compliance = $derived(complianceOf(progress, segment));
   const finished = $derived(progress.isComplete === true);
+  const isDistanceSegment = $derived(
+    segment.distance !== undefined && segment.duration === undefined,
+  );
   const totalDuration = $derived(segment.duration ?? 0);
-  const remaining = $derived(Math.max(0, totalDuration - progress.segmentElapsedTime));
+  const remainingSeconds = $derived(Math.max(0, totalDuration - progress.segmentElapsedTime));
+  /**
+   * For a distance segment, `segmentProgress` carries the fraction of the
+   * block's metres already rowed (0..100); the metres left over is the only
+   * number the rower actually cares about (#1127 FR3). For a time segment,
+   * fall back to the mm:ss countdown the panel has always shown.
+   */
+  const remainingDisplay = $derived(
+    isDistanceSegment
+      ? `Remaining ${formatMetresRemaining(
+          ((100 - Math.min(100, progress.segmentProgress)) / 100) * (segment.distance ?? 0),
+        )}`
+      : `Remaining ${formatSeconds(remainingSeconds)}`,
+  );
 
   const prescribedPace = $derived(formatPaceBand(segment.targetPaceMin, segment.targetPaceMax));
   const prescribedPower = $derived(
@@ -158,7 +188,7 @@
       </div>
       <div class="workout-block-timing">
         <span>Elapsed {formatSeconds(progress.segmentElapsedTime)}</span>
-        <span>Remaining {formatSeconds(remaining)}</span>
+        <span>{remainingDisplay}</span>
       </div>
       {#if deviceConnected && !finished}
         <p class="workout-block-compliance" role="status" data-compliance={compliance}>

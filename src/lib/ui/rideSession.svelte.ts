@@ -467,7 +467,7 @@ export class RideSessionStore {
       if (this.#hrProcessing) return;
       this.#hrProcessing = true;
       try {
-        this.#deps.workoutService.updateSessionHeartRate(bpm);
+        this.#deps.workoutService.updateSessionHeartRate(bpm, 'strap');
       } finally {
         this.#hrProcessing = false;
       }
