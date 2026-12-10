@@ -67,6 +67,8 @@ import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarDrips, updateOarSplash } from './oarSplashParticles';
+import { createPuddleDecalsPass } from '../passes/puddleDecals';
+import { createPuddleDecalState, updatePuddleDecals } from './puddleDecals';
 import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass, type WaterTypeFx } from '../passes/water';
 import { waterTypeLook } from '../plan/waterTypeTint';
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
@@ -1548,6 +1550,12 @@ export const createRideScene = async (
   const oarSplashPassPending = tierCaps.drawOarSplash
     ? createOarSplashPass({ device, format, frameUniforms, state: oarSplashState })
     : Promise.resolve(null);
+  // #1164 — puddle ring decals at each extraction, shared by every boat.
+  // Gated by the same tier cap as the short-lived oar-splash pass.
+  const puddleState = createPuddleDecalState();
+  const puddlePassPending = tierCaps.drawOarSplash
+    ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState })
+    : Promise.resolve(null);
 
   const postCaps: PostFxCaps = {
     bloom: tierCaps.drawBloom,
@@ -1575,6 +1583,7 @@ export const createRideScene = async (
     rainPass,
     wakePass,
     oarSplashPass,
+    puddlePass,
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
@@ -1586,6 +1595,7 @@ export const createRideScene = async (
     rainPassPending,
     wakePassPending,
     oarSplashPassPending,
+    puddlePassPending,
     createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }),
   ]));
   const msaaResolvePass = msaaTargets ? await createMsaaResolvePass(device) : null;
@@ -1640,6 +1650,7 @@ export const createRideScene = async (
     ...(rainPass ? [rainPass] : []),
     ...(wakePass ? [wakePass] : []),
     ...(oarSplashPass ? [oarSplashPass] : []),
+    ...(puddlePass ? [puddlePass] : []),
     ...(msaaResolvePass ? [msaaResolvePass] : []),
     postFx.pass,
   ];
@@ -2694,6 +2705,36 @@ export const createRideScene = async (
       tierCaps.drawRecoveryDrips,
       oarSplashDt,
     );
+    // #1164 — shared puddle pool. One ageing step per frame via the
+    // player's call (dt > 0); the ghost / fleet calls pass dt=0.
+    updatePuddleDecals(puddleState, {
+      boatKey: 'player',
+      boatWorldX: boatPlacement.world[0],
+      boatWorldZ: boatPlacement.world[2],
+      boatHeadingRadians: boatPlacement.heading,
+      warpedPhase: warpedPlayerPhase,
+      // AC: nothing while the boat is stopped (amp=0) or held / finished.
+      // `strokeAmplitude` already returns 0 when `!isPlaying`.
+      strokeAmplitude: !rideFrame?.holdBoat && !rideFrame?.finished ? amp : 0,
+      dtSeconds: oarSplashDt,
+    });
+    // Ghost — suppressed when its mesh is hidden (#728 FR2 seam) or the
+    // player has reversed at a terminus (#748 D7-a). dt=0 so the pool is
+    // not aged twice.
+    const ghostSuppressedForPuddles = ghostHidden || boatPlacement.direction !== 1;
+    const ghostAmpForPuddles =
+      ghostRowing && !ghostSuppressedForPuddles && !rideFrame?.holdBoat && !rideFrame?.finished
+        ? 1
+        : 0;
+    updatePuddleDecals(puddleState, {
+      boatKey: 'ghost',
+      boatWorldX: ghostPlacement.world[0],
+      boatWorldZ: ghostPlacement.world[2],
+      boatHeadingRadians: ghostPlacement.heading,
+      warpedPhase: ghostPhase,
+      strokeAmplitude: ghostAmpForPuddles,
+      dtSeconds: 0,
+    });
     lastOarSplashTime = frame.time;
     const torsoLean = Math.sin(phase * Math.PI * 2) * 0.35 * amp;
     const armPull = Math.sin(phase * Math.PI * 2 + 0.5) * 0.6 * amp;
@@ -3023,6 +3064,19 @@ export const createRideScene = async (
           driveFractionFromRate(member.cadenceSpm),
         );
         const memberSweep = oarSweep(memberCrew, memberWarped, fleetAmp);
+        // #1164 — fleet members share the puddle pool. Per-member key so
+        // each boat's phase is tracked independently. Amp mirrors the
+        // sweep's amp so a frozen fleet (fleetAmp=0 while paused) spawns
+        // no puddles.
+        updatePuddleDecals(puddleState, {
+          boatKey: `fleet:${i}`,
+          boatWorldX: place.world[0],
+          boatWorldZ: place.world[2],
+          boatHeadingRadians: place.heading,
+          warpedPhase: memberWarped,
+          strokeAmplitude: fleetAmp,
+          dtSeconds: 0,
+        });
         const memberPose = scullPoseScratch.fleet;
         memberPose.boatTrs = trs;
         memberPose.sweep = memberSweep;

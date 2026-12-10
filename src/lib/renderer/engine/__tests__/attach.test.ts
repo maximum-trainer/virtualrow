@@ -123,13 +123,13 @@ describe('attach', () => {
     expect(renderer).not.toBeNull();
     renderer._frameOnce();
     // sky, clouds, bank, scenery, water, boat, sceneryMesh, wake,
-    // oarSplash (#890 FR3 retired the dedicated buildings pass — the
-    // kit-mesh pass now draws every building, so the colour-pass count
-    // drops by one). Rain overlay is opt-in (default off) and is not
-    // counted here. #731 FR3 — plus the MSAA depth resolve at medium
-    // (the test tier). #1134 FR1 — plus the water SSR capture, which
-    // is on from medium upward.
-    expect(renderer._telemetry.renderStats.draws).toBe(11);
+    // oarSplash, puddleDecals (#1164). (#890 FR3 retired the dedicated
+    // buildings pass — the kit-mesh pass now draws every building, so
+    // the colour-pass count drops by one.) Rain overlay is opt-in
+    // (default off) and is not counted here. #731 FR3 — plus the MSAA
+    // depth resolve at medium (the test tier). #1134 FR1 — plus the
+    // water SSR capture, which is on from medium upward.
+    expect(renderer._telemetry.renderStats.draws).toBe(12);
     renderer.dispose();
   });
 
