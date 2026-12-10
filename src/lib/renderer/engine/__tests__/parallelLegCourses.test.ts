@@ -8,7 +8,7 @@ import wormtown99 from '../../../../__tests__/fixtures/rownative/99.json';
 import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../../../adapters/rownativeGeometry';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
 import { routeTotalDistanceMeters } from '../../../utils/geoUtils';
-import { willowbrookRiverCoordinates } from '../../../../data/seedRouteCoordinates';
+import { demoRouteCoordinates } from '../../../../data/demoRouteCoordinates';
 import type { Coordinate, WaterRoute } from '../../../types';
 import { attach } from '../attach';
 import { resetWebGPUHealth } from '../health';
@@ -120,9 +120,9 @@ describe('the boat is always on water (#742)', () => {
 });
 
 describe('overlap does not double the cost (#742 FR4)', () => {
-  it('Quinsigamond lap at high: shadow triangles at the start <= 1.3x Willowbrook scaled by length', async () => {
+  it('Quinsigamond lap at high: shadow triangles at the start <= 1.3x Charles scaled by length', async () => {
     const lap = await courseRoute(lap115);
-    const willowbrook = waterRoute('willowbrook', 'Willowbrook River', willowbrookRiverCoordinates);
+    const demoRoute = waterRoute('demo', 'Charles River - DeWolfe to Soldiers Field Rev F', demoRouteCoordinates);
     const shadowsAtStart = async (route: WaterRoute) => {
       const renderer = await ride(route, 'high');
       for (let i = 0; i < 3; i += 1) renderer._frameOnce();
@@ -131,8 +131,8 @@ describe('overlap does not double the cost (#742 FR4)', () => {
       return t;
     };
     const lapTriangles = await shadowsAtStart(lap);
-    const riverTriangles = await shadowsAtStart(willowbrook);
-    const scale = routeTotalDistanceMeters(lap.coordinates) / routeTotalDistanceMeters(willowbrookRiverCoordinates);
+    const riverTriangles = await shadowsAtStart(demoRoute);
+    const scale = routeTotalDistanceMeters(lap.coordinates) / routeTotalDistanceMeters(demoRouteCoordinates);
     expect(riverTriangles).toBeGreaterThan(0);
     expect(lapTriangles).toBeLessThanOrEqual(1.3 * riverTriangles * scale);
   }, 60_000);

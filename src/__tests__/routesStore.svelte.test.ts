@@ -65,7 +65,7 @@ describe('RoutesStore', () => {
     cleanup = stop;
   });
 
-  // #955 — Willowbrook (id '1', the bundled demo route) is hidden from a
+  // #955 — Charles (id '1', the bundled demo route) is hidden from a
   // signed-in athlete's listable catalogue and shown to a signed-out guest.
   it('hides the demo route from a signed-in athlete, not from a guest', () => {
     const data = [route('1', { difficulty: 'easy' }), route('7', { difficulty: 'easy' })];
@@ -85,8 +85,8 @@ describe('RoutesStore', () => {
   });
 
   // #955 FR11 — a signed-in athlete gets no auto-selection; a guest still
-  // lands on Willowbrook.
-  it('auto-selects Willowbrook for a guest, nothing for a signed-in athlete', () => {
+  // lands on Charles.
+  it('auto-selects Charles for a guest, nothing for a signed-in athlete', () => {
     const guest = new RoutesStore(stubServices([route('1'), route('7')]));
     guest.load();
     guest.syncDefaults(null, false);

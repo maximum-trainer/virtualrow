@@ -196,7 +196,7 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
   });
 });
 
-describe('#724 FR2 — placeFurniture lays the Willowbrook arch across the river', () => {
+describe('#724 FR2 — placeFurniture lays the Charles arch across the river', () => {
   it('turns c01 perpendicular to the tangent, not along it', () => {
     const placements = placeFurniture({
       curve: straight,

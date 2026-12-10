@@ -1,9 +1,12 @@
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import type { WaterRoute, Coordinate, RouteFormData } from '../types/index';
-import { WILLOWBROOK_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
+import { DEMO_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
 import {
-  willowbrookRiverCoordinates,
-} from '../../data/seedRouteCoordinates';
+  demoRouteCoordinates,
+  DEMO_ROUTE_NAME,
+  DEMO_ROUTE_RN_ID,
+  DEMO_ROUTE_RN_DISTANCE_M,
+} from '../../data/demoRouteCoordinates';
 import {
   exceedsDropAllowance,
   parseKMLCoordinateList,
@@ -18,8 +21,8 @@ import type { GeometrySource } from '../types/index';
 /**
  * Maximum spacing between consecutive points on an imported route.
  *
- * Matches the bundled Willowbrook demo route (~50 m between points), which is
- * the density the 3D camera and progress tracking were tuned against.
+ * Matches the bundled demo route (~50 m between points), which is the
+ * density the 3D camera and progress tracking were tuned against.
  * rownative courses arrive as start/finish gate centroids — sometimes only two
  * points for a 5 km course — so they are densified to this before reaching the
  * engine. See issue #189.
@@ -159,40 +162,53 @@ export class RouteService {
   private initializeMockRoutes(): void {
     // Initialize with the single built-in demo route; additional rownative routes
     // are still added dynamically via importRouteFromRownative().
+    // #1203 — demo route is rownative course 142 (Charles River, DeWolfe to
+    // Soldiers Field Rev F). Coordinates are bundled so guests never reach the
+    // network; the signed-in picker still imports the same course from the
+    // rownative mirror on demand.
+    const demoDistanceMeters = routeTotalDistanceMeters(demoRouteCoordinates);
     this.routes = [
       {
         // Shared with the authored scenery track, which keys off this id (#232).
-        id: WILLOWBROOK_ROUTE_ID,
-        name: 'Willowbrook River',
-        description: 'A scenic journey down the meandering Willowbrook River. Begin in the forested highlands, glide through open wildflower meadows, navigate the rocky narrows, pass the quaint village waterfront, and finish where the river opens into a tranquil lake delta. The landscape transforms dramatically as you progress downstream.',
-        // Measured from the coordinates rather than stated. It said 5.0 while
-        // the 100 fixes below trace 6.71 km, so the card a rower reads before
-        // starting understated the row by a third and the time estimate
-        // derived from it was wrong by the same margin.
-        distance: Math.round(routeTotalDistanceMeters(willowbrookRiverCoordinates)) / 1000,
+        // Kept as '1' so persisted guest sessions still resolve.
+        id: DEMO_ROUTE_ID,
+        name: DEMO_ROUTE_NAME,
+        description:
+          "The 4.7 km Charles River course from the DeWolfe boathouse to the Soldiers Field metal posts. A classic Head of the Charles stretch: pull out of DeWolfe, climb past the Harvard business school bank, duck under Weeks Bridge, sweep through the Western Ave reach, and finish below Soldiers Field. Bundled with the app so it rows offline. (rownative course " +
+          DEMO_ROUTE_RN_ID +
+          ')',
+        // Measured from the bundled coordinates; rownative's own distance
+        // is kept separately as externalDistanceMeters for the badge.
+        distance: Math.round(demoDistanceMeters) / 1000,
         difficulty: 'easy',
-        location: 'Willowbrook Valley',
-        coordinates: willowbrookRiverCoordinates,
-        elevationGain: 15, // Gentle downhill flow
-        estimatedTime: Math.round(
-          (routeTotalDistanceMeters(willowbrookRiverCoordinates) / 1000 / 3.5) * 60,
-        ),
-        tags: ['river', 'scenic', 'nature', 'varied-terrain', 'beginner-friendly', 'forest', 'meadow', 'village', 'lake'],
-        // #712 FR4 — authored biome schedule so the ride shows the narrative the
-        // description already sells, independent of whether Overpass is reachable.
-        // Bands match the five section comments in `seedRouteCoordinates.ts`:
-        // section 1 (forest headwaters) / 2 (open meadows) / 3 (rocky narrows) /
-        // 4 (village waterfront) / 5 (lake delta). Measured route length is
-        // ~6710 m; the last band's `toMeters` is set generously so a future
-        // length tweak still lands in the final band.
-        sceneryOverrides: [
-          { fromMeters: 0, toMeters: 1340, profile: 'forest-medium' },
-          { fromMeters: 1340, toMeters: 2680, profile: 'farmland' },
-          { fromMeters: 2680, toMeters: 4020, profile: 'scrub' },
-          { fromMeters: 4020, toMeters: 5360, profile: 'village' },
-          { fromMeters: 5360, toMeters: 100_000, profile: 'wetland' },
+        location: 'Charles River, Boston, MA',
+        coordinates: demoRouteCoordinates,
+        elevationGain: 2, // tidal urban river, essentially flat
+        estimatedTime: Math.round((demoDistanceMeters / 1000 / 3.5) * 60),
+        tags: [
+          'river',
+          'scenic',
+          'urban',
+          'beginner-friendly',
+          'charles-river',
+          'head-of-the-charles',
+          'rownative',
+          `rownative-id:${DEMO_ROUTE_RN_ID}`,
         ],
-        createdAt: new Date('2024-12-07'),
+        // #712 FR4 — authored biome schedule, since the demo route does not
+        // enrich. Bands match DEMO_SCENERY_TRACK in sceneryTrack.ts (#1203).
+        sceneryOverrides: [
+          { fromMeters: 0, toMeters: 940, profile: 'forest-medium' },
+          { fromMeters: 940, toMeters: 1880, profile: 'farmland' },
+          { fromMeters: 1880, toMeters: 2820, profile: 'forest-medium' },
+          { fromMeters: 2820, toMeters: 3760, profile: 'residential' },
+          { fromMeters: 3760, toMeters: 100_000, profile: 'wetland' },
+        ],
+        source: 'rownative',
+        externalId: DEMO_ROUTE_RN_ID,
+        externalDistanceMeters: DEMO_ROUTE_RN_DISTANCE_M,
+        geometrySource: 'gate-chain',
+        createdAt: new Date('2026-12-10'),
       },
     ];
   }
@@ -504,6 +520,10 @@ export class RouteService {
     update: Pick<RownativeRouteImportData, 'coordinates' | 'geometrySource' | 'geometryWarnings'>
       & Pick<WaterRoute, 'landCrossings'>,
   ): WaterRoute | undefined {
+    // The bundled demo route is pinned (#1203): even though it carries
+    // source='rownative' + externalId='142' so the signed-in picker can find it,
+    // its geometry is baked into the app and must not be swapped in place.
+    if (routeId === DEMO_ROUTE_ID) return undefined;
     const route = this.routes.find((r) => r.id === routeId);
     if (!route || route.source !== 'rownative' || update.coordinates.length < 2) return undefined;
     const status = route.tags.find((t) => t.startsWith('status:'))?.slice('status:'.length);

@@ -135,10 +135,10 @@ describe('#712 FR3 — fallback biome schedule', () => {
 
 describe('#712 AC4 — the default demo route shows a mix of biomes', () => {
   // AC4: with Overpass offline the ride draws at least four distinct
-  // `sceneryProfile`s on the first full traverse of the Willowbrook demo
+  // `sceneryProfile`s on the first full traverse of the Charles demo
   // route, including one wooded, one open/meadow, one settlement, and one
   // water-adjacent (`beach`/`wetland`) or `onLake: true` segment.
-  it('Willowbrook (id=1) hits ≥4 distinct profile families across its length', async () => {
+  it('Charles (id=1) hits ≥4 distinct profile families across its length', async () => {
     const { RouteService } = await import('../lib/adapters/routeService');
     const route = new RouteService().getRouteById('1');
     if (!route) throw new Error('Demo route id=1 not in the seeded catalogue');

@@ -7,7 +7,7 @@ describe('WorkoutService guest mode', () => {
     svc.startSession('r1', 'Normal Route');
     svc.endSession();
 
-    svc.startSession('r2', 'Willowbrook River', undefined, undefined, undefined, true);
+    svc.startSession('r2', 'Charles River - DeWolfe to Soldiers Field Rev F', undefined, undefined, undefined, true);
     svc.endSession();
 
     const sessions = svc.getAllSessions();
@@ -17,7 +17,7 @@ describe('WorkoutService guest mode', () => {
 
   it('stores isGuest flag on the session', () => {
     const svc = new WorkoutService();
-    const session = svc.startSession('r1', 'Willowbrook River', undefined, undefined, undefined, true);
+    const session = svc.startSession('r1', 'Charles River - DeWolfe to Soldiers Field Rev F', undefined, undefined, undefined, true);
     expect(session.isGuest).toBe(true);
   });
 
@@ -32,7 +32,7 @@ describe('WorkoutService guest mode', () => {
 
   it('getCurrentSession still returns a guest session while active', () => {
     const svc = new WorkoutService();
-    svc.startSession('r1', 'Willowbrook River', undefined, undefined, undefined, true);
+    svc.startSession('r1', 'Charles River - DeWolfe to Soldiers Field Rev F', undefined, undefined, undefined, true);
     expect(svc.getCurrentSession()?.isGuest).toBe(true);
     svc.endSession();
   });
@@ -42,7 +42,7 @@ describe('WorkoutService guest mode', () => {
     svc.startSession('r1', 'Route A');
     svc.endSession();
 
-    svc.startSession('r2', 'Willowbrook River', undefined, undefined, undefined, true);
+    svc.startSession('r2', 'Charles River - DeWolfe to Soldiers Field Rev F', undefined, undefined, undefined, true);
     svc.endSession();
 
     const stats = svc.getStats();

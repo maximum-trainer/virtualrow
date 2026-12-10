@@ -31,7 +31,7 @@ function synthRoster(size: number, baseMs: number): RemoteRower[] {
     rowers.push({
       playerId: `p${i.toString().padStart(3, '0')}`,
       displayName: `Rower ${i}`,
-      routeId: 'willowbrook',
+      routeId: 'demo',
       distanceM: 100 + i * 7.3,
       speedMps: 3.5 + ((i * 0.13) % 1.5),
       tClient: baseMs - 200,

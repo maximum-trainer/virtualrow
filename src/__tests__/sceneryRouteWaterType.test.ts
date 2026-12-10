@@ -12,8 +12,8 @@ import {
 import { toEngineRoute } from '../lib/ui/sceneryRoute';
 import { nearestOnPolyline, onWaterByDesign } from '../lib/renderer/engine/sceneryClearance';
 import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
-import { willowbrookRiverCoordinates } from '../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../components/rower3d/sceneryTrack';
+import { demoRouteCoordinates } from '../data/demoRouteCoordinates';
+import { DEMO_ROUTE_ID } from '../components/rower3d/sceneryTrack';
 import { createFallbackRouteEnrichment, type RouteEnrichmentData } from '../lib/adapters/routeEnrichmentService';
 import type { Coordinate, WaterRoute } from '../lib/types';
 import { GROUND_HAZE_END_M } from '../lib/renderer/plan/groundPlane';
@@ -100,9 +100,9 @@ describe('widths by type without map data (#755 FR2/FR3)', () => {
     for (const w of halfWidthsAlong(route)) expect(w).toBe(10);
   });
 
-  it('the Willowbrook demo keeps its authored channel', () => {
+  it('the Charles demo keeps its authored channel', () => {
     const route = toEngineRoute(
-      waterRoute(WILLOWBROOK_ROUTE_ID, 'Willowbrook River', willowbrookRiverCoordinates, ['river', 'lake']),
+      waterRoute(DEMO_ROUTE_ID, 'Charles River - DeWolfe to Soldiers Field Rev F', demoRouteCoordinates, ['river', 'lake']),
       null,
     );
     for (const w of halfWidthsAlong(route)) expect(w).toBe(10);

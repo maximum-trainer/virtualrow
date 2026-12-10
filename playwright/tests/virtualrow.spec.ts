@@ -568,11 +568,11 @@ test.describe('Simulated e2e route playback', () => {
     // Select route and start (only if PM5 connected)
     if (pm5Connected) {
       await page.getByRole('button', { name: 'Routes', exact: true }).click();
-      await page.waitForSelector('.route-item:has-text("Willowbrook River")', { timeout: 10000 });
-      await annotateElement(page, '.route-item:has-text("Willowbrook River")', 'Selecting Route', 'right');
+      await page.waitForSelector('.route-item:has-text("Charles River - DeWolfe to Soldiers Field Rev F")', { timeout: 10000 });
+      await annotateElement(page, '.route-item:has-text("Charles River - DeWolfe to Soldiers Field Rev F")', 'Selecting Route', 'right');
       await captureTestEvidence(page, testInfo, '06-before-route-selection');
       await clearAnnotations(page);
-      await page.click('.route-item:has-text("Willowbrook River")', { force: true });
+      await page.click('.route-item:has-text("Charles River - DeWolfe to Soldiers Field Rev F")', { force: true });
       await waitForRowScreen(page);
       await captureTestEvidence(page, testInfo, '07-after-route-selection');
     }
@@ -1097,7 +1097,7 @@ test.describe('Simulated e2e route playback', () => {
 
     // Select route and start
     if (pm5Connected) {
-      await selectRoute(page, 'Willowbrook River', 7000);
+      await selectRoute(page, 'Charles River - DeWolfe to Soldiers Field Rev F', 7000);
       try {
         await page.waitForFunction(
           () => {
@@ -1177,8 +1177,8 @@ test.describe('docs screenshots — other route heroes', () => {
 
   // -------------------------------------------------------------------------
   // Additional route hero screenshots — capture the 3D stage on each of the
-  // non-Willowbrook routes so the website can showcase the visual variety.
-  // The Willowbrook River hero (`screenshot-rower-3d.png`) is a visual
+  // non-Charles routes so the website can showcase the visual variety.
+  // The Charles River hero (`screenshot-rower-3d.png`) is a visual
   // baseline now, compared rather than written, in
   // visual/docs-screenshots.spec.ts (#362); this test produces the companion
   // shots used in the `See every screen` grid.

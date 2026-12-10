@@ -885,9 +885,9 @@ describe('the race ghost rows the scull GLB (#728)', () => {
     expect((globalThis as unknown as Record<string, unknown>)['__ROWER3D_HOLD_FRAME']).toBeUndefined();
   });
 
-  // #724 VP-06 — the Willowbrook arches cross the river, and the high
+  // #724 VP-06 — the Charles arches cross the river, and the high
   // camera stays under the deck while it is beneath one.
-  it('fits the Willowbrook bridges and keeps the high camera under their decks', async () => {
+  it('fits the Charles bridges and keeps the high camera under their decks', async () => {
     const canvas = makeMockCanvas();
     const routeMeters = 6000;
     const renderer = (await attach(canvas, {

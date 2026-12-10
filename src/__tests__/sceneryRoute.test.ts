@@ -243,7 +243,7 @@ describe('toEngineRouteCached (#729 FR3)', () => {
 });
 
 describe('toEngineRoute bank profiles (#725 FR5)', () => {
-  it('hands the bank pass each bank\'s authored profile along Willowbrook', () => {
+  it('hands the bank pass each bank\'s authored profile along Charles', () => {
     const route = toEngineRoute(makeRoute({ id: '1' }));
     expect(route?.profileForProgress?.(0.1, 'left')).toBe('forest');
     expect(route?.profileForProgress?.(0.3, 'right')).toBe('farmland');

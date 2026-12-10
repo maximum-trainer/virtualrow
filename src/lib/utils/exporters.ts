@@ -117,7 +117,7 @@ export function slugify(text: string): string {
 
 /**
  * The filename a session's activity file is saved or uploaded under
- * (issue #221, AC4.4), e.g. `willowbrook-river-2026-03-14.fit`.
+ * (issue #221, AC4.4), e.g. `charles-river-2026-03-14.fit`.
  *
  * Shared by the download button and the upload service so the athlete's disk
  * and their training log agree on what the row is called.
