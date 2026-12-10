@@ -244,7 +244,8 @@ describe('attach', () => {
   });
 
   // #726 VP-08 FR3 — a model streamed in mid-ride starts its fade on the
-  // frame it registers (reveal alpha 0) and is fully drawn 1.5 s later.
+  // frame it registers (reveal alpha 0) and is fully drawn after
+  // `SCENERY_REVEAL_SECONDS` (4 s after #1189 FR2).
   it('reports each streamed model\'s reveal on __ROWER3D_SCENERY', async () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');

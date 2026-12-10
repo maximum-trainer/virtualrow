@@ -227,6 +227,18 @@ export interface Rower3DSceneryReveal {
   registeredAt: number;
   /** Fade progress this frame, 0..1, before the per-instance distance skip. */
   revealAlpha: number;
+  /** #1189 FR6 — distance (m) from the camera to the nearest instance at reveal. */
+  distanceMeters?: number;
+  /** #1189 FR6 — true when the nearest instance was inside the camera frustum at reveal. */
+  inFrustum?: boolean;
+  /** #1189 FR6 — linear fog transmittance at `distanceMeters`, 0..1. */
+  fogTransmittance?: number;
+  /**
+   * #1189 FR6 — true when the model was drawn visibly at reveal (in frustum,
+   * fog ≥ 5 %, inside draw distance). The AC counts the reveals with this
+   * flag set after the first frame as `visibleReveals`.
+   */
+  visibleAtReveal?: boolean;
 }
 
 export interface Rower3DScenery {
@@ -250,6 +262,14 @@ export interface Rower3DScenery {
   frame: number;
   /** #726 FR3 — models streamed in mid-ride, in registration order. */
   reveals: Rower3DSceneryReveal[];
+  /**
+   * #1189 FR6 — reveals in `reveals` with `visibleAtReveal` set, counted
+   * across the whole session (not just the current frame). The AC
+   * `visibleReveals is 0 after the first rendered frame` reads this.
+   * A reveal whose visibility is not yet known (no camera data yet) does
+   * not count.
+   */
+  visibleReveals: number;
   /** #726 FR1 — models with an instance inside the start window. */
   nearStartIds: string[];
   /** #726 FR1 — models registered when the first frame was drawn; null before it. */
@@ -617,6 +637,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       failedIds: [],
       frame: 0,
       reveals: [],
+      visibleReveals: 0,
       nearStartIds: [],
       registeredAtFirstFrame: null,
       composed: [],
