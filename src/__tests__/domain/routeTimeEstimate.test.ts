@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PACE_SEC_PER_500,
+  difficultyFromDistanceKm,
   estimateRowMinutes,
   formatRouteTimeEstimate,
   medianPaceFromSummaries,
@@ -83,5 +84,26 @@ describe('medianPaceFromSummaries', () => {
 
   it('averages the two middle entries for an even window', () => {
     expect(medianPaceFromSummaries([120, 130, 140, 150])).toBe(135);
+  });
+});
+
+describe('difficultyFromDistanceKm (#1193 FR4)', () => {
+  it('bands at ≤ 3 km easy, ≤ 8 km moderate, else hard (inclusive bounds)', () => {
+    expect(difficultyFromDistanceKm(2)).toBe('easy');
+    expect(difficultyFromDistanceKm(3)).toBe('easy');
+    expect(difficultyFromDistanceKm(3.001)).toBe('moderate');
+    expect(difficultyFromDistanceKm(8)).toBe('moderate');
+    expect(difficultyFromDistanceKm(8.001)).toBe('hard');
+    expect(difficultyFromDistanceKm(Number.NaN)).toBe('easy');
+  });
+
+  it('is monotonic in distance', () => {
+    const rank = { easy: 0, moderate: 1, hard: 2 } as const;
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 100, noNaN: true }), fc.double({ min: 0, max: 100, noNaN: true }), (a, b) => {
+        const [lo, hi] = a <= b ? [a, b] : [b, a];
+        return rank[difficultyFromDistanceKm(lo)] <= rank[difficultyFromDistanceKm(hi)];
+      }),
+    );
   });
 });

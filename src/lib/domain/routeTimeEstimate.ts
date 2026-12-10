@@ -95,3 +95,16 @@ export function medianPaceFromSummaries(
   const mid = Math.floor(valid.length / 2);
   return valid.length % 2 === 0 ? (valid[mid - 1]! + valid[mid]!) / 2 : valid[mid]!;
 }
+
+/** #1193 FR4 bands: ≤ 3 km easy, ≤ 8 km moderate, else hard. */
+export const EASY_MAX_KM = 3;
+export const MODERATE_MAX_KM = 8;
+
+/**
+ * Difficulty label from distance alone (#1193 FR4), for a course that does
+ * not set its own. Bounds are inclusive: exactly 3 km is easy, 8 km moderate.
+ */
+export function difficultyFromDistanceKm(distanceKm: number): 'easy' | 'moderate' | 'hard' {
+  if (!Number.isFinite(distanceKm) || distanceKm <= EASY_MAX_KM) return 'easy';
+  return distanceKm <= MODERATE_MAX_KM ? 'moderate' : 'hard';
+}
