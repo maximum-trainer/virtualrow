@@ -325,6 +325,22 @@ export interface PM5Data {
   /** Cumulative stroke count reported by the PM5. */
   strokeCount?: number;
   /**
+   * #1178 FR2 — the monitor's own whole-workout average power from
+   * additional-status-2 (0x0033). Carried separately so it never overwrites
+   * the live stroke `power`.
+   */
+  averagePower?: number;
+  /**
+   * #1178 FR2 — split/interval average power from additional-status-2
+   * (0x0033). Resets at each split boundary on the PM5.
+   */
+  splitAvgPower?: number;
+  /**
+   * #1178 FR2 — split/interval average pace (seconds per 500 m) from
+   * additional-status-2 (0x0033).
+   */
+  splitAvgPace?: number;
+  /**
    * Drag factor average from the PM5 end-of-workout summary (0x0039), a
    * dimensionless integer typically 90–220 on a Concept2. Set once, when
    * the row ends; absent on FTMS rowers (#999 FR3 follow-up).

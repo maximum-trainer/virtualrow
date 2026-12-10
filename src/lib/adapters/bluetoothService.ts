@@ -342,14 +342,22 @@ export class Concept2BluetoothService {
       if (data.distance != null) parsed.distance = Number(data.distance);
       if (data.strokeRate != null) parsed.cadence = Number(data.strokeRate);
       if (data.heartRate != null) parsed.heartRate = Number(data.heartRate);
-      // Stroke power, in watts, straight off the wire. `averagePower` was read
-      // here for a long time and no PM5 frame has ever carried a field by that
-      // name, so every Concept2 session recorded zero (#306). It is still
-      // accepted, because the multiplexed additional-status-2 frame does carry
-      // one, and a real average beats an instantaneous reading where both are
-      // present.
-      if (data.averagePower != null) parsed.power = Number(data.averagePower);
-      else if (data.strokePower != null) parsed.power = Number(data.strokePower);
+      // #1178 FR1 — `PM5Data.power` is stroke power only. 0x0033's
+      // averagePower is the running workout mean; coalescing the two meant
+      // the HUD showed the session average most of the time and only
+      // flicked to stroke power once per stroke (every 2+ s at 24 spm).
+      // Interval power after a rest was especially wrong — a 350 W stroke
+      // read as the session's 180 W average, creeping up.
+      // averagePower / splitAvgPower / splitAvgPace live on their own
+      // fields now (FR2).
+      if (data.strokePower != null) parsed.power = Number(data.strokePower);
+      if (data.averagePower != null) parsed.averagePower = Number(data.averagePower);
+      if (data.splitIntervalAvgPower != null) {
+        parsed.splitAvgPower = Number(data.splitIntervalAvgPower);
+      }
+      if (data.splitIntervalAvgPace != null) {
+        parsed.splitAvgPace = Number(data.splitIntervalAvgPace);
+      }
       // Per-stroke mechanics from characteristic 0x0035 (#999 FR1). Each field
       // is only set when the frame carries it, so the FTMS path (which only
       // delivers rolled-up metrics) never writes `undefined` into these slots.
