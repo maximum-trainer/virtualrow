@@ -127,8 +127,9 @@ describe('attach', () => {
     // kit-mesh pass now draws every building, so the colour-pass count
     // drops by one). Rain overlay is opt-in (default off) and is not
     // counted here. #731 FR3 — plus the MSAA depth resolve at medium
-    // (the test tier).
-    expect(renderer._telemetry.renderStats.draws).toBe(10);
+    // (the test tier). #1134 FR1 — plus the water SSR capture, which
+    // is on from medium upward.
+    expect(renderer._telemetry.renderStats.draws).toBe(11);
     renderer.dispose();
   });
 

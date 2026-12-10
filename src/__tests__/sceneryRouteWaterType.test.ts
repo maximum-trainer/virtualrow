@@ -79,6 +79,12 @@ describe('widths by type without map data (#755 FR2/FR3)', () => {
     expect(waterWidthForType('river')).toBe(55);
   });
 
+  it('#1134 FR3/FR4 — the engine route carries the resolved water type for the body tint and foam gate', () => {
+    expect(toEngineRoute(waterRoute('c', '9K Heerenveens Kanaal', straight()), null)!.waterType).toBe('canal');
+    expect(toEngineRoute(waterRoute('l', 'Griggs Reservoir', straight()), null)!.waterType).toBe('reservoir');
+    expect(toEngineRoute(waterRoute('u', 'Sunday 5K', straight()), null)!.waterType).toBeUndefined();
+  });
+
   it('enrichment still wins', () => {
     const r = waterRoute('s', 'Lake Street Sprint', straight());
     const enrichment = { ...createFallbackRouteEnrichment(r), waterBodyType: 'river' as const, source: 'network' as const };
