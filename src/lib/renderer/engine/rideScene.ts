@@ -1860,6 +1860,8 @@ export const createRideScene = async (
             : null,
         lateralOffsetMeters:
           typeof p.lateralOffsetMeters === 'number' ? p.lateralOffsetMeters : null,
+        placement: match.placement,
+        distanceToWaterlineMeters: match.distanceToWaterlineMeters,
       };
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
