@@ -146,8 +146,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   var reflected = sky;
   if (fx.flags.z > 0.5 && camDist < 400.0) {
     let hit = ssrHit(in.worldPos, normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
-    reflected = mix(sky, hit.rgb, hit.a);
+    // #1190 FR1 — on a water fragment close to a bank the reflected ray is
+    // almost sure to strike the canopy right above that bank, which the
+    // SSR has no way to tie to the waterline: the hit reads as a floating
+    // dark blob on open water. Fade the SSR contribution out over the
+    // first 3 m of shore distance, so near-bank water uses the sky and
+    // only open water keeps the mirror.
+    let nearBank = min(in.shore.x, in.shore.y);
+    let ssrGuard = smoothstep(0.5, 3.0, nearBank);
+    reflected = mix(sky, hit.rgb, hit.a * ssrGuard);
   }
+  // #1190 FR2 — a reflection must never read darker than 0.5× the local
+  // water colour, so a shadowed canopy pixel can't paint an inky patch.
+  // Clamp the per-channel reflected colour to that floor; the sky it fades
+  // into is already brighter so the clamp only ever bites on hits.
+  reflected = max(reflected, body * 0.5);
   var col = mix(body, reflected, fresnel);
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.
@@ -169,11 +182,16 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
       * smoothstep(6.0, 16.0, camDist) * (1.0 - smoothstep(60.0, 220.0, camDist));
     col = col + vec3<f32>(1.0, 0.97, 0.9) * lighting.sun.rgb * spark * 2.0;
   }
-  // #894 FR2 / #1134 FR3 — foam along the bank, broken up so it is not a
-  // ruled line. On still water (lake, reservoir, open water: `fx.tint.w ≈
-  // 1`) there is no foam line; the shore reads through the fresnel-body
-  // mix alone, as the review asked.
-  let foam = (1.0 - fx.tint.w) * shoreFoam(min(in.shore.x, in.shore.y)) * (0.55 + 0.45 * glitterHash(floor(in.worldXZ / 0.2)));
+  // #894 FR2 / #1134 FR3 / #1190 FR5 — foam along the bank, broken up so
+  // it is not a ruled line. On still water (lake, reservoir, open water:
+  // `fx.tint.w ≈ 1`) there is no foam line; the shore reads through the
+  // fresnel-body mix alone, as the review asked. The per-cell hash drives
+  // both the band's width (via `jitteredShoreFoam`) and a brightness
+  // speckle on top, so no camera sees a faceted edge.
+  let foamCell = glitterHash(floor(in.worldXZ / 0.2));
+  let foam = (1.0 - fx.tint.w)
+    * jitteredShoreFoam(min(in.shore.x, in.shore.y), foamCell)
+    * (0.55 + 0.45 * foamCell);
   col = mix(col, vec3<f32>(0.86, 0.9, 0.92) * (0.6 + 0.4 * lit) * lighting.ambient.rgb, foam);
   // FR3: dissolve into the sky at the horizon in step with the land
   // (HORIZON_HAZE_WGSL), so the far waterline is soft.

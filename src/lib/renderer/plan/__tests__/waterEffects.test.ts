@@ -1,12 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
   SHORE_FOAM_METRES,
+  SHORE_FOAM_WIDTH_MAX,
+  SHORE_FOAM_WIDTH_MIN,
   WAKE_AMPLITUDE_M,
   WAKE_DECAY_SECONDS,
   WAKE_TRAIL_POINTS,
   createWakeTrail,
+  jitteredShoreFoamAlpha,
   packWakeTrail,
   pushWakeSample,
+  resetWakeTrail,
   shoreFoamAlpha,
   wakeHeightAt,
 } from '../waterEffects';
@@ -74,5 +78,52 @@ describe('the wake trail (#894 FR1)', () => {
     const out = new Float32Array(WAKE_TRAIL_POINTS * 4);
     packWakeTrail(createWakeTrail(), 10, out);
     for (let i = 0; i < WAKE_TRAIL_POINTS; i += 1) expect(out[i * 4 + 3]).toBe(0);
+  });
+
+  it('#1190 FR4: `resetWakeTrail` makes a packed buffer carry no live points', () => {
+    const trail = createWakeTrail();
+    for (let i = 0; i < WAKE_TRAIL_POINTS; i += 1) pushWakeSample(trail, i, 0, i * 0.1);
+    const packed = new Float32Array(WAKE_TRAIL_POINTS * 4);
+    packWakeTrail(trail, 0, packed);
+    expect(packed.some((_, i) => i % 4 === 3 && packed[i] === 1)).toBe(true);
+    resetWakeTrail(trail);
+    expect(trail.count).toBe(0);
+    expect(trail.next).toBe(0);
+    packWakeTrail(trail, 0, packed);
+    for (let i = 0; i < WAKE_TRAIL_POINTS; i += 1) expect(packed[i * 4 + 3]).toBe(0);
+  });
+});
+
+describe('jitteredShoreFoamAlpha (#1190 FR5)', () => {
+  it('is 1 at the bank and 0 past the per-cell reach, for every cell jitter', () => {
+    for (const j of [0, 0.25, 0.5, 0.75, 1]) {
+      expect(jitteredShoreFoamAlpha(0, j)).toBe(1);
+      const maxReach = SHORE_FOAM_METRES * SHORE_FOAM_WIDTH_MAX;
+      expect(jitteredShoreFoamAlpha(maxReach + 0.01, j)).toBe(0);
+    }
+  });
+
+  it('shortens the band for the narrowest cells and widens it for the widest', () => {
+    const narrowReach = SHORE_FOAM_METRES * SHORE_FOAM_WIDTH_MIN;
+    const wideReach = SHORE_FOAM_METRES * SHORE_FOAM_WIDTH_MAX;
+    // A sample just past the narrowest reach is 0 for the narrow cell but
+    // still contributing for the widest — so no camera sees a straight
+    // edge across every cell.
+    expect(jitteredShoreFoamAlpha(narrowReach + 0.01, 0)).toBe(0);
+    expect(jitteredShoreFoamAlpha(narrowReach + 0.01, 1)).toBeGreaterThan(0);
+    // Both reaches sit in the required 0.2–0.6 m band (#1190 FR5).
+    expect(narrowReach).toBeGreaterThanOrEqual(0.2);
+    expect(wideReach).toBeLessThanOrEqual(0.6);
+  });
+
+  it('decreases monotonically from the bank out to the cell\'s reach', () => {
+    for (const j of [0, 0.5, 1]) {
+      let last = jitteredShoreFoamAlpha(0, j);
+      for (let d = 0.01; d < 1; d += 0.02) {
+        const v = jitteredShoreFoamAlpha(d, j);
+        expect(v).toBeLessThanOrEqual(last + 1e-9);
+        last = v;
+      }
+    }
   });
 });

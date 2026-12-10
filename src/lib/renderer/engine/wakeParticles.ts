@@ -62,7 +62,8 @@ export const WAKE_PEAK_ALPHA = 0.32;
 
 /** FR3: a jump in boat position longer than this between two frames is a
  *  teleport (lap seam, restart), not travel, so catch-up spawns are not
- *  strung along it. */
+ *  strung along it. #1190 FR4 also uses this threshold to clear every live
+ *  particle, so the old-position foam does not smear to the new one. */
 export const WAKE_MAX_INTERPOLATION_METRES = 10;
 
 const smoothstep = (e0: number, e1: number, x: number): number => {
@@ -168,11 +169,19 @@ export const updateWake = (
   ageAll(state, d);
   const prevX = state.lastBoatX;
   const prevZ = state.lastBoatZ;
+  const travel = Number.isFinite(prevX) ? Math.hypot(boatWorldX - prevX, boatWorldZ - prevZ) : 0;
+  // #1190 FR4 — a jump bigger than the interpolation threshold is a
+  // teleport (snap, loop wrap, Reset, direction change, BLE rebase). Clear
+  // every live particle so there is no smear from the old position to the
+  // new one. The CPU twin of the GPU pool: ages past lifetime so the
+  // vertex shader's `dead` branch collapses them.
+  if (Number.isFinite(prevX) && travel > WAKE_MAX_INTERPOLATION_METRES) {
+    clearWake(state);
+  }
   state.lastBoatX = boatWorldX;
   state.lastBoatZ = boatWorldZ;
   if (!isMoving) return;
-  const interpolate =
-    Number.isFinite(prevX) && Math.hypot(boatWorldX - prevX, boatWorldZ - prevZ) <= WAKE_MAX_INTERPOLATION_METRES;
+  const interpolate = Number.isFinite(prevX) && travel <= WAKE_MAX_INTERPOLATION_METRES;
   const fromX = interpolate ? prevX : boatWorldX;
   const fromZ = interpolate ? prevZ : boatWorldZ;
 
@@ -201,6 +210,21 @@ export const updateWake = (
     t += state.spawnIntervalSec;
   }
   state.secondsUntilNextSpawn = t - d;
+};
+
+/**
+ * #1190 FR4 — collapse every live particle to dead so no frame carries
+ * foam across a snap. Zeroing lifetime makes the vertex shader take its
+ * `dead` branch (radius 0), and the next spawn overwrites the slot.
+ */
+export const clearWake = (state: WakeState): void => {
+  const stride = WAKE_FLOATS_PER_PARTICLE;
+  const pool = state.pool;
+  for (let i = 0; i < state.size; i += 1) {
+    const base = i * stride;
+    pool[base + 4] = 0; // lifetime
+    pool[base + 3] = 0; // age
+  }
 };
 
 /**
