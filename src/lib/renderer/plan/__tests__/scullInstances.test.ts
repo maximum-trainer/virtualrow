@@ -62,6 +62,36 @@ describe('scullPrimitiveTransform', () => {
   });
 });
 
+describe('scullPrimitiveTransform with blade height (#1129)', () => {
+  it('keeps the pivot invariant and moves the blade end in Y when height is applied', () => {
+    const boat = mat4Identity(mat4());
+    const stroke = crewStrokePose('male', 0);
+    const flat = scullPrimitiveTransform(mat4(), oar, {
+      boatTrs: boat,
+      sweep: 0,
+      stroke,
+      bladeHeightRad: 0,
+      featherRad: 0,
+    });
+    const tilted = scullPrimitiveTransform(mat4(), oar, {
+      boatTrs: boat,
+      sweep: 0,
+      stroke,
+      bladeHeightRad: 0.1,
+      featherRad: 0,
+    });
+    const applyY = (m: Mat4, [x, y, z]: number[]) =>
+      m[1] * x + m[5] * y + m[9] * z + m[13];
+    // Pivot stays put (node-local (-0.7, 0, 0) lands on the pivot).
+    expect(applyY(tilted, [-0.7, 0, 0])).toBeCloseTo(applyY(flat, [-0.7, 0, 0]), 5);
+    // A point off the pivot's Z axis (blade end at local +Z) now sits at a
+    // different Y because the fore-aft rotation has lifted or dropped it.
+    const flatY = applyY(flat, [0, 0, 1.8]);
+    const tiltedY = applyY(tilted, [0, 0, 1.8]);
+    expect(Math.abs(tiltedY - flatY)).toBeGreaterThan(0.01);
+  });
+});
+
 // #713 D3a — only the hull takes a fleet member's palette colour; the
 // rower, oars, seat and rigging keep theirs.
 describe('isFleetTintable', () => {
