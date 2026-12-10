@@ -75,10 +75,22 @@ const lastSampleAt = (samples: ActivitySample[], seconds: number): number => {
   return found;
 };
 
-/** Metres the ghost has covered at `elapsedSeconds`. */
-export const ghostDistanceAt = (ghost: GhostSource, elapsedSeconds: number): number => {
+/**
+ * Metres the ghost has covered at `elapsedSeconds`.
+ *
+ * #1191 FR4 — pass `maxMetres` to cap a pace ghost at the row's target
+ * distance so a 2:00 ghost on a 1 km row holds the finish line rather than
+ * rowing past it. A recorded ghost already holds its last sample.
+ */
+export const ghostDistanceAt = (
+  ghost: GhostSource,
+  elapsedSeconds: number,
+  maxMetres: number = Infinity,
+): number => {
+  const cap = (metres: number): number =>
+    maxMetres > 0 && Number.isFinite(maxMetres) ? Math.min(metres, maxMetres) : metres;
   if (elapsedSeconds <= 0) return 0;
-  if (ghost.kind === 'pace') return speedOf(ghost) * elapsedSeconds;
+  if (ghost.kind === 'pace') return cap(speedOf(ghost) * elapsedSeconds);
 
   const { samples } = ghost;
   if (samples.length === 0) return 0;
@@ -91,11 +103,25 @@ export const ghostDistanceAt = (ghost: GhostSource, elapsedSeconds: number): num
   const b = samples[index + 1];
   // Past the last sample the ghost has finished; it does not keep rowing up
   // the bank while the rower still on the water catches up.
-  if (!b) return a.distance;
+  if (!b) return cap(a.distance);
 
   const span = b.t - a.t;
-  if (span <= 0) return b.distance;
-  return a.distance + ((b.distance - a.distance) * (elapsedSeconds - a.t)) / span;
+  if (span <= 0) return cap(b.distance);
+  return cap(a.distance + ((b.distance - a.distance) * (elapsedSeconds - a.t)) / span);
+};
+
+/**
+ * #1191 FR4 — true once the ghost has reached the row's target distance.
+ * Callers use this to freeze its pose and stop advancing its stroke clock,
+ * and to keep the HUD gap stable at the finishing margin.
+ */
+export const isGhostFinished = (
+  ghost: GhostSource,
+  elapsedSeconds: number,
+  targetMetres: number,
+): boolean => {
+  if (!(targetMetres > 0) || !Number.isFinite(targetMetres)) return false;
+  return ghostDistanceAt(ghost, elapsedSeconds) >= targetMetres;
 };
 
 /** #728 FR1: the rate, in spm, a boat holding 2:00/500 m rows at. */
@@ -218,6 +244,42 @@ export const formatGap = (meters: number | null): string => {
   // nine tenths of a length down has not lost a length.
   if (Math.abs(meters) < 1) return 'level';
   return `${meters > 0 ? '+' : '−'}${Math.round(Math.abs(meters))} m`;
+};
+
+/**
+ * #1191 FR5 — the gap the rower would close (or widen) in seconds at the
+ * current speed. Null when speed is zero or unknown: the question "how
+ * long would it take to close 12 m" has no answer at a dead stop, and a
+ * `NaN` seconds reads worse in the HUD than a missing value.
+ */
+export const gapSeconds = (
+  gapMetersValue: number,
+  currentSpeedMps: number,
+): number | null => {
+  if (!Number.isFinite(currentSpeedMps) || currentSpeedMps <= 0) return null;
+  return gapMetersValue / currentSpeedMps;
+};
+
+/**
+ * #1191 FR5 — "+12 m · 2.9 s". Seconds are shown to one decimal under 10 s
+ * (where a tenth matters) and to the nearest whole second above, with the
+ * same sign the metres carry. Null seconds collapse back to the distance
+ * alone — keeping two HUD readings in step with each other is more
+ * important than always rendering both.
+ */
+export const formatGapWithTime = (
+  meters: number | null,
+  seconds: number | null,
+): string => {
+  const metres = formatGap(meters);
+  if (!metres || seconds === null || !Number.isFinite(seconds)) return metres;
+  const absS = Math.abs(seconds);
+  // 'level' already covers the near-zero case; adding "+0 s" to it reads
+  // as a new reading rather than a steadying of the previous one.
+  if (metres === 'level') return metres;
+  const value = absS >= 10 ? Math.round(absS).toString() : absS.toFixed(1);
+  const sign = seconds > 0 ? '+' : '−';
+  return `${metres} · ${sign}${value} s`;
 };
 
 /**

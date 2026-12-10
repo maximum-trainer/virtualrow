@@ -221,6 +221,13 @@ export const placeBoat = (
  * Ghost placement reads `ghostDistanceAt(ghost, elapsedSeconds)` for metres,
  * then re-uses `placeBoat` with the ghost's metres and a port lateral offset.
  * No ghost = no draw: callers check `metres === null`.
+ *
+ * #1191 FR1 — `options.reversible` is forwarded to `placeBoat` so a ghost
+ * on an out-and-back row turns at the basin and comes back down its lane
+ * with the player, instead of disappearing past the finish.
+ * #1191 FR4 — metres are capped at `totalLengthMeters` for non-reversible
+ * rows so the ghost holds the finish line; `finished` is reported so
+ * callers can freeze the pose and stop advancing its stroke clock.
  */
 export const placeGhost = (
   out: PlacementState,
@@ -230,22 +237,35 @@ export const placeGhost = (
   totalLengthMeters: number,
   curveLengthMetres: number,
   lateralOffsetX: number,
-): { metres: number } | null => {
+  options: { reversible?: boolean; basinRadiusM?: number; basinTurnRadiusM?: number } = {},
+): { metres: number; finished: boolean } | null => {
   if (!ghost || !curve) return null;
-  const metres = ghostDistanceAt(ghost, Math.max(0, elapsedSeconds));
+  const reversible = options.reversible === true;
+  // On a reversible row the basin traversal in `placeBoat` reads the raw
+  // cumulative metres (it turns the boat into the basin itself); clamping
+  // here would park every ghost at the terminus. On a non-reversible row,
+  // cap at the route length so the ghost holds its finish pose rather than
+  // rowing off the end (FR4).
+  const rawMetres = ghostDistanceAt(ghost, Math.max(0, elapsedSeconds));
+  const metres = reversible ? rawMetres : Math.min(rawMetres, totalLengthMeters);
+  const finished = !reversible && rawMetres >= totalLengthMeters;
   const synthetic: RideFrame = {
     paceSPer500: 0,
-    distanceMeters: metres,
+    distanceMeters: reversible ? rawMetres : metres,
     cadence: 0,
     isPlaying: false,
     holdBoat: false,
-    finished: false,
+    finished: finished,
     intensityFactor: 0,
     elapsedSeconds,
     ghost: null,
   };
-  placeBoat(out, curve, synthetic, totalLengthMeters, curveLengthMetres, lateralOffsetX);
-  return { metres };
+  placeBoat(out, curve, synthetic, totalLengthMeters, curveLengthMetres, lateralOffsetX, {
+    reversible,
+    basinRadiusM: options.basinRadiusM,
+    basinTurnRadiusM: options.basinTurnRadiusM,
+  });
+  return { metres, finished };
 };
 
 /** Amplitude multiplier for the crew uniforms. 0 freezes; 1 is full stroke. */
