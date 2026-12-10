@@ -1,11 +1,15 @@
 import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
 import {
   CROWN_LUMINANCE,
+  JITTER_LUMA_MAX,
+  JITTER_LUMA_MIN,
   VEGETATION_WGSL,
   crownColour,
   isLeafColour,
   jitterCrown,
   rimLight,
+  seasonFor,
   seasonIndex,
   seasonalCrown,
   shadeCrown,
@@ -51,15 +55,40 @@ describe('crownColour (#847 FR5)', () => {
   });
 });
 
-describe('per-tree jitter (#847 FR3)', () => {
-  it('breaks a row of 20 oaks out of one green: per-tree luma spread >= 0.05 (AC)', () => {
+describe('per-tree jitter (#847 FR3, #1185 FR1)', () => {
+  it('breaks a row of 20 oaks out of one green: per-tree luma spread >= 0.015 (AC)', () => {
     const lumas = Array.from({ length: 20 }, (_, i) => {
       const c = jitterCrown(crownColour(OAK), treeSeed(12, -45 * i));
       return lum(display(c));
     });
     const mean = lumas.reduce((a, b) => a + b, 0) / lumas.length;
     const sd = Math.sqrt(lumas.reduce((a, b) => a + (b - mean) ** 2, 0) / lumas.length);
-    expect(sd).toBeGreaterThanOrEqual(0.05);
+    expect(sd).toBeGreaterThanOrEqual(0.015);
+  });
+
+  it('#1185 FR1 — bounds every jittered crown within luminance %j (ratio max/min ≤ 1.45)', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -1, max: 1, noNaN: true }), (seed) => {
+        const c = jitterCrown(crownColour(OAK), seed);
+        const l = lum(c);
+        expect(l).toBeGreaterThanOrEqual(JITTER_LUMA_MIN - 1e-6);
+        expect(l).toBeLessThanOrEqual(JITTER_LUMA_MAX + 1e-6);
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it('#1185 FR1 — a species-worth of trees stays within ±25 % of the species mean (AC)', () => {
+    const samples: number[] = [];
+    for (let i = 0; i < 500; i += 1) {
+      const c = jitterCrown(crownColour(OAK), treeSeed(i * 7.3, -i * 13.7));
+      samples.push(lum(c));
+    }
+    const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
+    for (const l of samples) {
+      expect(l).toBeGreaterThanOrEqual(mean * 0.75);
+      expect(l).toBeLessThanOrEqual(mean * 1.25);
+    }
   });
 
   it('keeps neighbours in a clump closer than trees far apart', () => {
@@ -102,6 +131,30 @@ describe('seasonalCrown (#847 FR4, D4-a)', () => {
     expect(autumnPine).toBeGreaterThan(80);
     const winterOak = seasonalCrown(crownColour(OAK), 3, 0, false);
     expect(hue(display(winterOak))).toBeLessThan(45);
+  });
+});
+
+describe('seasonFor (#1185 FR5)', () => {
+  // Use UTC-based months to dodge test-runner time zones.
+  const utc = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d, 12));
+
+  it('tropical band (|lat| < 15°) is always summer', () => {
+    expect(seasonFor(utc(2026, 1, 1), 5)).toBe('summer');
+    expect(seasonFor(utc(2026, 7, 1), -12)).toBe('summer');
+  });
+
+  it('northern hemisphere: 10 Dec at 51°N is winter, 21 Jun at 51°N is summer', () => {
+    expect(seasonFor(utc(2026, 12, 10), 51.5)).toBe('winter');
+    expect(seasonFor(utc(2026, 6, 21), 51.5)).toBe('summer');
+    expect(seasonFor(utc(2026, 4, 10), 51.5)).toBe('spring');
+    expect(seasonFor(utc(2026, 10, 10), 51.5)).toBe('autumn');
+  });
+
+  it('southern hemisphere reversed: 21 Jun at −34° is winter, 21 Dec at −34° is summer', () => {
+    expect(seasonFor(utc(2026, 6, 21), -34)).toBe('winter');
+    expect(seasonFor(utc(2026, 12, 21), -34)).toBe('summer');
+    expect(seasonFor(utc(2026, 4, 10), -34)).toBe('autumn');
+    expect(seasonFor(utc(2026, 10, 10), -34)).toBe('spring');
   });
 });
 

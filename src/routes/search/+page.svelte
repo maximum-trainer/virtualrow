@@ -39,6 +39,7 @@
   import RouteOverviewMap from '$lib/ui/RouteOverviewMap.svelte';
   import RouteConfigDialog from '$lib/ui/RouteConfigDialog.svelte';
   import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
+  import { sharedSeasonChoiceStore, resolveSeason } from '$lib/ui/seasonChoiceStore.svelte';
   import RownativeRouteImport from '$lib/ui/RownativeRouteImport.svelte';
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
@@ -64,11 +65,18 @@
   // right-side panel into RouteConfigDialog, so the dialog commits every
   // play-time choice the row needs.
   const conditions = sharedConditionsStore();
+  // #1185 FR5 — season choice, persisted. `Auto` resolves against today and
+  // the open route's latitude (declared below).
+  const seasonStore = sharedSeasonChoiceStore();
 
   // The route whose config dialog is open (null when the dialog is closed).
   let dialogRoute = $state<WaterRoute | null>(null);
   let dialogDirection = $state<RouteDirection>('forward');
   let dialogSlotCount = $state<number>(1);
+  // #1185 FR5 — the season the dialog shows under `Auto`, against this route.
+  const seasonResolved = $derived(
+    resolveSeason(seasonStore.choice, dialogRoute?.coordinates),
+  );
 
   // #955 FR5 — "best on this route" tracks the dialog's currently-shown route.
   const bestRowHere = $derived.by(() => {
@@ -239,6 +247,9 @@
         conditionsChoice={conditions.choice}
         conditionsResolved={conditions.conditions}
         onConditionsChange={(choice) => conditions.setChoice(choice)}
+        seasonChoice={seasonStore.choice}
+        seasonResolved={seasonResolved}
+        onSeasonChange={(choice) => seasonStore.setChoice(choice)}
         soundEnabled={session.soundEnabled}
         soundVolume={session.soundVolume}
         onSoundToggle={(enabled) => session.setSoundEnabled(enabled)}

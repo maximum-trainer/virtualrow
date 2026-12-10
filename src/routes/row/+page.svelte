@@ -30,6 +30,7 @@
   import { resolveCrew } from '../../components/rower3d/crewModel';
   import { RowerAppearanceStore } from '$lib/ui/useRowerAppearance.svelte';
   import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
+  import { sharedSeasonChoiceStore, resolveSeason } from '$lib/ui/seasonChoiceStore.svelte';
   import { sunDirFor } from '$lib/renderer/plan/solarPosition';
   import { observeHudInsets } from '$lib/ui/hudInsets';
   import { isCompactHud, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
@@ -82,6 +83,12 @@
   // choice from the home screen's picker, resolved against the clock. The
   // host passes it at attach and relights the scene when it changes.
   const conditions = sharedConditionsStore();
+  // #1185 FR5 — the rower's season choice, resolved against today and the
+  // route's latitude for `auto`. Passed at attach.
+  const seasonStore = sharedSeasonChoiceStore();
+  const resolvedSeason = $derived(
+    resolveSeason(seasonStore.choice, routes.selectedRoute?.coordinates),
+  );
 
   const testMode = testSeamsEnabled();
   // #893 FR3 — with conditions on `auto`, the sun stands where this row's
@@ -384,6 +391,7 @@
             appearance={initialPalette}
             {appearancePatch}
             conditions={conditions.conditions}
+            season={resolvedSeason}
             sun={realSun}
             viewportInsets={hudInsets}
             reversible={ride.turnAround}

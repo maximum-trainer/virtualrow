@@ -80,6 +80,12 @@
      * reattach. Omitted = the engine default.
      */
     conditions?: string;
+    /**
+     * #1185 FR5 — resolved season ('spring' | 'summer' | 'autumn' | 'winter')
+     * for this row. The shell resolves `auto` from today and the route's lat;
+     * omitted = the engine default (summer).
+     */
+    season?: string;
     /** #893 FR3 — towards the real sun for this row; passed at attach. Omitted = each preset's own sun. */
     sun?: readonly [number, number, number];
     /** #542 AC11: notify the ride view when the backend state changes so it
@@ -125,6 +131,7 @@
     appearancePatch,
     viewportInsets,
     conditions,
+    season,
     sun,
     onBackend,
     onLoadPhase,
@@ -224,6 +231,7 @@
           crew,
           appearance,
           conditions,
+          season,
           sun,
           viewportInsets,
           reversible,

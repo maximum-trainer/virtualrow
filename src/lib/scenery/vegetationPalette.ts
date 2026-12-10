@@ -23,7 +23,50 @@ export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 /** D4-a — today's look. */
 export const DEFAULT_SEASON: Season = 'summer';
-export const seasonIndex = (s: Season | undefined): number => Math.max(0, SEASONS.indexOf(s ?? DEFAULT_SEASON));
+export const seasonIndex = (s: Season | string | undefined): number => {
+  const i = s === undefined ? -1 : SEASONS.indexOf(s as Season);
+  return i >= 0 ? i : SEASONS.indexOf(DEFAULT_SEASON);
+};
+
+/**
+ * #1185 FR5 — the natural season for `date` at latitude `lat`:
+ * - Tropical band (|lat| < 15°) is always summer.
+ * - Northern hemisphere: Mar–May spring, Jun–Aug summer, Sep–Nov autumn, Dec–Feb winter.
+ * - Southern hemisphere: reversed.
+ *
+ * Month is read from `date.getMonth()` (0..11, local time) so a northern rower
+ * on 10 December gets winter, and a southern one gets summer.
+ */
+export const seasonFor = (date: Date, lat: number): Season => {
+  if (Math.abs(lat) < 15) return 'summer';
+  // UTC month so the season does not depend on the machine's time zone.
+  const month = date.getUTCMonth();
+  // Northern ordering for Mar..May / Jun..Aug / Sep..Nov / Dec..Feb.
+  const northern: Season =
+    month >= 2 && month <= 4
+      ? 'spring'
+      : month >= 5 && month <= 7
+        ? 'summer'
+        : month >= 8 && month <= 10
+          ? 'autumn'
+          : 'winter';
+  if (lat >= 0) return northern;
+  // Southern hemisphere: spring↔autumn, summer↔winter.
+  if (northern === 'spring') return 'autumn';
+  if (northern === 'autumn') return 'spring';
+  if (northern === 'summer') return 'winter';
+  return 'summer';
+};
+
+/**
+ * #1185 FR5 — what the rower picks; `auto` means "resolve from today and the
+ * route's latitude". A route's own `scenery.season` wins over `auto` so an
+ * authored scene is not overridden by the date.
+ */
+export type SeasonChoice = Season | 'auto';
+export const SEASON_CHOICES: readonly SeasonChoice[] = ['auto', ...SEASONS];
+export const isSeasonChoice = (v: unknown): v is SeasonChoice =>
+  v === 'auto' || (typeof v === 'string' && (SEASONS as readonly string[]).includes(v));
 
 /** Kit trees that keep their crowns in winter (conifers, cypress, palm, reeds). */
 export const EVERGREEN_KIT_IDS: readonly string[] = [
@@ -60,19 +103,45 @@ const hash = (x: number, z: number): number => {
 
 /** Metres across which a clump shares most of its jitter. */
 export const CLUMP_M = 40;
-/** Largest value change, as a share. */
-export const JITTER_VALUE = 0.5;
+/**
+ * Largest value change, as a share. #1185 FR1 narrowed this from 0.5 (±50 %,
+ * which drove oaks near-black next to pale neighbours) to ±18 %: the hue jitter
+ * still breaks a row of one green, without a luminance cliff.
+ */
+export const JITTER_VALUE = 0.18;
 /** Largest hue swing toward yellow or blue, as a share of the channel. */
 export const JITTER_HUE = 0.14;
+
+/**
+ * #1185 FR1 — a post-jitter luminance floor and ceiling in linear-light. A
+ * crown whose jittered luma falls outside is pulled back to the nearest
+ * bound by a uniform channel scale, keeping its hue. Chosen so the span
+ * covers the authored CROWN_LUMINANCE (0.2) with room for the ±18 % jitter
+ * and clamps anything beyond — no black crowns, no over-bright ones.
+ */
+export const JITTER_LUMA_MIN = 0.14;
+export const JITTER_LUMA_MAX = 0.26;
 
 /** FR3 — a tree at (x, z): seed in −1..1, mostly from its clump, partly its own. */
 export const treeSeed = (x: number, z: number): number =>
   (hash(Math.floor(x / CLUMP_M), Math.floor(z / CLUMP_M)) * 0.65 + hash(x, z) * 0.35) * 2 - 1;
 
-/** FR3 — `crown` nudged by `seed`: warmer and lighter one way, cooler and darker the other. */
+/**
+ * FR3 — `crown` nudged by `seed`: warmer and lighter one way, cooler and
+ * darker the other. #1185 FR1 bounds the post-jitter linear luminance to
+ * {@link JITTER_LUMA_MIN}..{@link JITTER_LUMA_MAX} so neighbours stay within
+ * ±25 % of the species mean. The clamp is a uniform scale so the hue
+ * jitter is preserved.
+ */
 export const jitterCrown = (crown: Rgb, seed: number): [number, number, number] => {
   const v = 1 + seed * JITTER_VALUE;
-  return [crown[0] * v * (1 + seed * JITTER_HUE), crown[1] * v, crown[2] * v * (1 - seed * JITTER_HUE)];
+  const r = crown[0] * v * (1 + seed * JITTER_HUE);
+  const g = crown[1] * v;
+  const b = crown[2] * v * (1 - seed * JITTER_HUE);
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (l <= 0) return [r, g, b];
+  const k = l < JITTER_LUMA_MIN ? JITTER_LUMA_MIN / l : l > JITTER_LUMA_MAX ? JITTER_LUMA_MAX / l : 1;
+  return [r * k, g * k, b * k];
 };
 
 const mix = (a: Rgb, b: Rgb, t: number): [number, number, number] => [
@@ -130,6 +199,8 @@ const CROWN_LUMINANCE: f32 = ${CROWN_LUMINANCE.toFixed(3)};
 const CLUMP_M: f32 = ${CLUMP_M.toFixed(1)};
 const JITTER_VALUE: f32 = ${JITTER_VALUE.toFixed(3)};
 const JITTER_HUE: f32 = ${JITTER_HUE.toFixed(3)};
+const JITTER_LUMA_MIN: f32 = ${JITTER_LUMA_MIN.toFixed(3)};
+const JITTER_LUMA_MAX: f32 = ${JITTER_LUMA_MAX.toFixed(3)};
 const AUTUMN_AMBER: vec3<f32> = ${v3(AUTUMN_AMBER)};
 const AUTUMN_RED: vec3<f32> = ${v3(AUTUMN_RED)};
 const WINTER_BROWN: vec3<f32> = ${v3(WINTER_BROWN)};
@@ -150,7 +221,11 @@ fn crownColour(authored: vec3<f32>) -> vec3<f32> {
 }
 fn jitterCrown(crown: vec3<f32>, seed: f32) -> vec3<f32> {
   let v = 1.0 + seed * JITTER_VALUE;
-  return crown * v * vec3<f32>(1.0 + seed * JITTER_HUE, 1.0, 1.0 - seed * JITTER_HUE);
+  let j = crown * v * vec3<f32>(1.0 + seed * JITTER_HUE, 1.0, 1.0 - seed * JITTER_HUE);
+  let l = vegLum(j);
+  if (l <= 0.0) { return j; }
+  let k = select(select(1.0, JITTER_LUMA_MAX / l, l > JITTER_LUMA_MAX), JITTER_LUMA_MIN / l, l < JITTER_LUMA_MIN);
+  return j * k;
 }
 fn seasonalCrown(crown: vec3<f32>, season: u32, seed: f32, evergreen: bool) -> vec3<f32> {
   let l = vegLum(crown);

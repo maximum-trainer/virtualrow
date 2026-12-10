@@ -133,6 +133,12 @@ export type RideAttachOpts = {
    */
   conditions?: string;
   /**
+   * #1185 FR5 — the season to draw the vegetation in. The shell resolves
+   * `Auto` from today and the route's latitude; a `__ROWER3D_SEASON` window
+   * override still wins. Omitted = summer.
+   */
+  season?: string;
+  /**
    * #893 FR3 — towards the real sun for this row (`solarPosition.sunDirFor`
    * of the row's start and the route's place). Omitted = each preset's own sun.
    */
