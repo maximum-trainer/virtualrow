@@ -21,6 +21,8 @@ export type EnrichmentPhase = 'water' | 'scenery';
  */
 export const ELEVATION_API_URL = 'https://api.open-meteo.com/v1/elevation';
 import { findCrossings, type Crossing } from '../utils/bridgeCrossings';
+import { loadDemoRouteEnrichmentInputs } from './demoRouteEnrichmentFixture';
+import { DEMO_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
 import { mapOsmTagsToSceneryProfile } from '../utils/sceneryFromTags';
 import { SHORE_RAY_LIMIT_METERS, type DetectedSample } from '../utils/shoreDetection';
 import type { RouteWaterClass } from '../utils/waterClassification';
@@ -1699,26 +1701,47 @@ export class RouteEnrichmentService {
       // falls over on both instances but Open-Meteo succeeds, the fallback
       // enrichment carries the real elevations, so the horizon still shows
       // the route's real relief rather than a flat profile.
-      const elevationRequest = this.fetchElevations(route.coordinates).then(
-        (values) => ({ ok: true as const, values }),
-        () => ({ ok: false as const, values: normalizeElevations([], route.coordinates.length) }),
-      );
+      //
+      // #1203 — the demo's elevations come from its bundle. When the bundle
+      // is missing the demo falls back without touching the network.
+      const isDemo = route.id === DEMO_ROUTE_ID;
+      const demoInputs = isDemo ? await loadDemoRouteEnrichmentInputs() : null;
+      if (isDemo && !demoInputs) return getFallback();
+      const elevationRequest: Promise<{ ok: boolean; values: number[] }> = demoInputs
+        ? Promise.resolve({
+            ok: true,
+            values: normalizeElevations(demoInputs.elevation, route.coordinates.length),
+          })
+        : this.fetchElevations(route.coordinates).then(
+            (values) => ({ ok: true, values }),
+            () => ({ ok: false, values: normalizeElevations([], route.coordinates.length) }),
+          );
       try {
-        // #741 FR4 — two Overpass queries, one at a time as its usage policy
-        // asks: the water first (small, and without it there is nothing real
-        // to draw, so its failure still falls back), then the buildings and
-        // land use. A scenery failure keeps the real water, and is not cached
-        // so the next selection asks again.
-        onPhase?.('water');
-        const waterElements = await this.waterElements(route.coordinates);
-        onPhase?.('scenery');
-        const scenery = await this.postOverpass(
-          buildOverpassSceneryQuery(route.coordinates),
-          OVERPASS_SCENERY_TIMEOUT_MS,
-        ).then(
-          (list) => ({ ok: true as const, list }),
-          () => ({ ok: false as const, list: [] as OverpassElement[] }),
-        );
+        // #1203 — the bundled demo route reads OSM water and scenery from
+        // same-origin JSON baked by `.github/workflows/osm-fixtures.yml`, so a
+        // guest never reaches Overpass for it.
+        let waterElements: OverpassElement[];
+        let scenery: { ok: true; list: OverpassElement[] } | { ok: false; list: OverpassElement[] };
+        if (demoInputs) {
+          waterElements = demoInputs.water;
+          scenery = { ok: true as const, list: demoInputs.scenery };
+        } else {
+          // #741 FR4 — two Overpass queries, one at a time as its usage policy
+          // asks: the water first (small, and without it there is nothing real
+          // to draw, so its failure still falls back), then the buildings and
+          // land use. A scenery failure keeps the real water, and is not cached
+          // so the next selection asks again.
+          onPhase?.('water');
+          waterElements = await this.waterElements(route.coordinates);
+          onPhase?.('scenery');
+          scenery = await this.postOverpass(
+            buildOverpassSceneryQuery(route.coordinates),
+            OVERPASS_SCENERY_TIMEOUT_MS,
+          ).then(
+            (list) => ({ ok: true as const, list }),
+            () => ({ ok: false as const, list: [] as OverpassElement[] }),
+          );
+        }
         const elevationResult = await elevationRequest;
         const elements = mergeOverpassElements(waterElements, scenery.list);
         const elevations = elevationResult.values;
