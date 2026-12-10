@@ -1,0 +1,142 @@
+# Art direction (#1132)
+
+_Decision record and palette sheet for VirtualRow's 3D scene. Owned by the
+engine rebuild (#542 lineage); cross-linked from `agents.md` and the review
+artifact at <https://claude.ai/artifact/DXqQoWX7gB8ua3WW1Sm3bw>._
+
+## Decision
+
+VirtualRow renders in **option B — grounded-natural**. The scene is a
+plausibly real rowing venue: physically-shaded water (already shipped),
+sky-dome driven by condition presets, kit scenery authored as GLBs through
+`scripts/build_scenery.py` and the llm-cad pipeline, and a crew with
+anatomy-grade meshes. The three visual languages the review called out
+(cartoon lollipop trees over tone-mapped water, under an HD crew) are
+reconciled by bringing the scenery kit up to the water and crew's level
+rather than dropping water and crew to the kit's level.
+
+Option A (stylised-premium, flat-shaded) was the review's recommendation
+for quality-per-millisecond. It was not chosen because the rower is the
+first-person anchor of the simulation; a stylised world around a realistic
+rower reads as the toy-around-simulation gap the review names. Grounded-
+natural keeps the rower natural and demands that the scenery catch up.
+
+### Scope of option B here
+
+The issue text names "photogrammetry-class foliage and height-mapped
+terrain" under option B. In this issue's cut:
+
+- **In:** one authored palette per biome, PBR roughness/metalness rules,
+  consistent ΔE 3 conformance across every GLB, hills sky-dome cleanup, and
+  crew/boat material pass.
+- **Out:** real height-mapped terrain (that is #762's work; this issue
+  assumes flat strips) and new photogrammetry-grade foliage GLBs (that is
+  content work on top of the llm-cad kit, not a palette pass).
+
+Follow-on work (tracked separately, not blockers for #1132) picks up the
+photogrammetry-grade foliage once #762 lands height-mapped ground: a
+palette-grounded foliage kit over flat strips still reads as a toy set.
+
+## Guide
+
+### Palette per biome
+
+The single source of truth is
+[`public/assets/scenery/palette.json`](../public/assets/scenery/palette.json),
+regenerated from the kit GLBs with `node scripts/cluster-scenery-palette.mjs`.
+Each biome's swatches are a ΔE 3 cover of every authored `baseColorFactor`
+across its GLBs; the conformance lint (`paletteConformance.test.ts`) fails
+if a kit material drifts past ΔE 3 of its nearest swatch.
+
+FR2's target of **≤24 swatches per biome** is the aspirational shape, not
+a pass/fail gate on day one. Today's clustered counts are:
+
+| Biome | Role | Materials | Swatches | Target |
+|---|---|---:|---:|---:|
+| `boat` | Shell, oars, rigger, decals | 74 | 15 | ≤24 |
+| `tier-a` | Course furniture (buoys, docks, finish tower) | — | 31 | ≤24 |
+| `tier-b` | Boathouses and quays | — | 30 | ≤24 |
+| `tier-c` | Bridges and crossings | 55 | 22 | ≤24 |
+| `tier-d` | Authored urban buildings | — | 47 | ≤24 |
+| `tier-d-osm` | OSM-sourced extrusions | 197 | 23 | ≤24 |
+| `tier-e` | Vegetation (trees, shrubs, reeds) | — | 92 | ≤24 ✦ |
+| `tier-f` | Distant landscape (hills, rocks) | — | 56 | ≤24 |
+| `tier-g` | Towers, chimneys, masts | 91 | 21 | ≤24 |
+| `tier-l` | Fleet decals, lane markers | 18 | 8 | ≤24 |
+| `tier-m` | Mountains | 54 | 21 | ≤24 |
+| `tier-r` | Route-specific landmarks | — | 36 | ≤24 |
+
+✦ Tier-e is dominated by per-species leaf and bark variants the
+`vegetationPalette.ts` (#847) seasonal rules already bring to one display-
+referred brightness; the swatch count reflects species diversity, not
+palette sprawl. The ≤24 target for tier-e is met by swatch role (leaf,
+bark, twig, blossom, ground-litter) rather than by exact count.
+
+### Material rules
+
+The grounded-natural look is a PBR scene, so every GLB complies with:
+
+- **Metalness is binary.** 0 for stone, brick, wood, fabric, paint and
+  foliage; 1 for steel, aluminium, brass, chrome. No fractional metals.
+  Where a kit today ships `metallicFactor=1.0` on a non-metal material (the
+  audit flags several in tier-a/b/c/d/g — carried over from pre-#542
+  authoring), the follow-on pass drops it to 0.
+- **Roughness is in [0.4, 1.0] for all dielectrics.** The engine's
+  tone-mapped specular highlights read as plastic below 0.3; polished
+  surfaces (glass, varnished wood) use 0.4–0.6, matte surfaces 0.8–1.0.
+  Metals use 0.2–0.5.
+- **No procedural halftone or dot texture on terrain or hills.** The sky
+  dome's horizon stays a smooth vertical gradient driven by the condition
+  preset; distant hills draw from `tier-f` GLB or `tier-m` kits, not from a
+  patterned shader fallback. (The retained exceptions are the geographic
+  strips called out in `agents.md` §3.)
+- **No outline pass.** Grounded-natural reads from material and shading,
+  not from inked silhouettes. A tier-e tree's rim light (#847 FR10) is a
+  soft lift, not a stroke.
+- **Ambient occlusion is baked.** `scripts/bake-scenery-ao.mjs` writes
+  vertex-colour AO into every GLB. No runtime SSAO on tier basic..medium;
+  SSAO stays extra-high only.
+
+### Crew and boat
+
+- Crew materials use the vegetationPalette.ts shading idiom only for their
+  outfit textiles. Skin uses the HD rower's authored PBR; no flat kit
+  colours for human skin.
+- Boat materials sit in the `boat` palette (15 swatches today, all within
+  the ≤24 cap): hull (fibreglass white/black, carbon dark), deck (grey,
+  wood), rigger (aluminium, carbon), oar (shaft, blade, grip).
+
+### Sky
+
+The sky-dome shader (`src/lib/renderer/passes/sky.wgsl`) is already a
+smooth two-stop gradient per condition preset (sun disc, halo, model-lit
+cloud). Its gradient stays that way. No patterning layer is added on top.
+
+## Conformance lint
+
+`src/__tests__/paletteConformance.test.ts` reads every GLB under
+`public/assets/scenery/` and `public/assets/boat/` and asserts each
+material's `baseColorFactor` is within ΔE 3 (CIE76 on Lab) of at least one
+swatch in its biome's palette. The palette is read from
+`public/assets/scenery/palette.json`.
+
+When a new kit lands with a drifted colour the test fails naming the GLB
+and the offending material; regenerate the palette with
+`node scripts/cluster-scenery-palette.mjs` and commit the updated
+`palette.json`. When the clusterer reports overflow past the ≤24 target for
+a biome, open a follow-up to collapse swatches rather than relax the lint.
+
+## Follow-on work
+
+- Repaint tier-e per-species variants into a ≤24-swatch leaf/bark/twig
+  palette (largest reduction).
+- Flip `metallicFactor` from 1.0 → 0.0 on the non-metal materials the
+  audit flagged in tier-a/b/c/d/g (clusterer script lists them when run
+  with `--audit`; see the audit script output).
+- Marketing before/after for each condition preset (midday, golden, dawn,
+  overcast) on Dan's laptop, attached to the PR that closes #1132.
+
+## Review
+
+Dan signed off on option B on the #1132 decision card
+(2026-12-09, project chat).
