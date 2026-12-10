@@ -28,6 +28,13 @@
   import { getC2AuthService, type C2AuthService } from '../adapters/c2AuthService';
   import { readApiBaseUrl } from '../adapters/apiBaseUrl';
   import { authService as defaultAuthService } from '../adapters/authService';
+  import {
+    onSaveFailure as defaultOnSaveFailure,
+    saveCompletedSession as defaultSaveCompletedSession,
+    type WorkoutStoreSaveFailure,
+  } from '../adapters/localStorageWorkoutStore';
+  import { crashReporterService } from '../adapters/crashReporterService';
+  import { onDestroy } from 'svelte';
   import './SessionSummary.css';
 
   interface Props {
@@ -72,6 +79,22 @@
     c2Auth?: C2AuthService;
     /** Injected in tests to stub the Concept2 push. */
     c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
+    /**
+     * #1170 FR1 — subscribe to persistence failures emitted by the local
+     * workout store. Defaults to the module singleton; tests swap in a
+     * controllable source.
+     */
+    subscribeSaveFailures?: typeof defaultOnSaveFailure;
+    /**
+     * #1170 FR3 — retry the persistence call. Defaults to the module's
+     * `saveCompletedSession`; tests pass a spy.
+     */
+    retrySave?: typeof defaultSaveCompletedSession;
+    /**
+     * #1170 FR4 — report the failure through the crash reporter. Defaults
+     * to the module singleton; tests pass a spy.
+     */
+    reportCrash?: (input: { kind: 'storage.save.failed' }) => void;
   }
 
   let {
@@ -87,6 +110,11 @@
     c2Preference = c2PushPreferenceStore,
     c2Auth = getC2AuthService(() => defaultAuthService.getAccessToken()),
     c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
+    subscribeSaveFailures = defaultOnSaveFailure,
+    retrySave = defaultSaveCompletedSession,
+    reportCrash = (input) => {
+      void crashReporterService.reportCrash(input);
+    },
   }: Props = $props();
 
   /** Where the save has got to. */
@@ -185,6 +213,28 @@
     const bytes = await encode(session);
     triggerBlobDownload(bytes as BlobPart, 'application/octet-stream', activityFileName(session));
   }
+
+  // #1170 FR1/FR4: watch for storage failures for this session and light the
+  // banner. The listener forwards one crash telemetry per failure (FR4 /
+  // "exactly once per failure") and ignores failures for other sessions —
+  // the store is a module singleton shared across the app.
+  let storageFailure = $state<WorkoutStoreSaveFailure | null>(null);
+  // svelte-ignore state_referenced_locally
+  const unsubscribeSaveFailures = subscribeSaveFailures((failure) => {
+    if (failure.sessionId !== session.id) return;
+    storageFailure = failure;
+    reportCrash({ kind: 'storage.save.failed' });
+  });
+  onDestroy(() => {
+    unsubscribeSaveFailures();
+  });
+
+  function handleRetrySave(): void {
+    if (!storageFailure) return;
+    const failure = storageFailure;
+    storageFailure = null;
+    retrySave(failure.userId, session, { isDemo: isDemo ?? false });
+  }
 </script>
 
 <div class="session-summary-backdrop" role="dialog" aria-modal="true" aria-labelledby="session-summary-title">
@@ -258,6 +308,39 @@
     {/if}
 
     <RowBreakdown {session} {personalBest} />
+
+    {#if storageFailure}
+      <!--
+        #1170 FR1 — non-dismissable banner shown when the row did not reach
+        local storage. Download FIT falls back to the in-memory session, and
+        Retry replays the save through the store (FR2 / FR3).
+      -->
+      <div
+        class="session-summary-storage-failure"
+        role="alert"
+        data-testid="session-summary-storage-failure"
+      >
+        <p class="session-summary-storage-failure-message">This row wasn't saved.</p>
+        <div class="session-summary-storage-failure-actions">
+          <button
+            class="btn btn-session-download"
+            onclick={handleDownload}
+            type="button"
+            data-testid="session-summary-storage-failure-download"
+          >
+            Download FIT
+          </button>
+          <button
+            class="btn btn-session-retry"
+            onclick={handleRetrySave}
+            type="button"
+            data-testid="session-summary-storage-failure-retry"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    {/if}
 
     {#if save.phase === 'error'}
       <p class="session-summary-error" role="alert">{save.message}</p>

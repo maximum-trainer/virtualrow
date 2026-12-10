@@ -47,7 +47,14 @@ export type CrashKind =
    * ride view falls back to the "needs WebGPU" screen (D11); the rest of
    * the site stays usable.
    */
-  | 'renderer-unavailable';
+  | 'renderer-unavailable'
+  /**
+   * #1131 FR4 / #1170: persisting the finished row to local storage or the
+   * IndexedDB streams store failed. The summary screen shows the banner
+   * with Download FIT + Retry; this telemetry lets us see how often the
+   * banner lights up without reaching for the user's row content.
+   */
+  | 'storage.save.failed';
 
 /**
  * Structured intervals.icu OAuth failure context (#486 FR1). Written at the

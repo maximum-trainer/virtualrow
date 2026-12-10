@@ -50,6 +50,7 @@ const CRASH_KINDS: readonly CrashKind[] = [
   'oauth-token-exchange',
   'oauth-profile-fetch',
   'renderer-unavailable',
+  'storage.save.failed',
 ];
 
 /**
