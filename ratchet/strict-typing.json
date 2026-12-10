@@ -133,7 +133,6 @@
     "src/components/rower3d/rowerAppearance.ts",
     "src/components/rower3d/sceneQuality.ts",
     "src/components/rower3d/sceneryRegion.ts",
-    "src/components/rower3d/sceneryTrack.ts",
     "src/components/rower3d/segmentScenery.ts",
     "src/lib/adapters/activitySampler.ts",
     "src/lib/adapters/apiBaseUrl.ts",

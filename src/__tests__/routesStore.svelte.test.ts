@@ -3,6 +3,7 @@ import { flushSync } from 'svelte';
 
 import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte';
 import type { Services } from '../lib/ports';
+import { resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
 import type { WaterRoute } from '../lib/types/index';
 
 function route(id: string, over: Partial<WaterRoute> = {}): WaterRoute {
@@ -532,14 +533,6 @@ describe('RoutesStore landscape', () => {
     guestStore.load();
     guestStore.selectRoute(guestStore.routes[0]);
 
-    // #1203 — the demo route loads its landscape too, since it runs the same
-    // enrichment path with bundled OSM data.
-    const demo = withLandscape([route('1', { coordinates: coords })]);
-    const demoStore = new RoutesStore(demo.services);
-    demoStore.load();
-    demoStore.setAthlete('user-1');
-    demoStore.selectRoute(demoStore.routes[0]);
-
     const bare = withLandscape([route('7')]);
     const bareStore = new RoutesStore(bare.services);
     bareStore.load();
@@ -547,12 +540,32 @@ describe('RoutesStore landscape', () => {
     bareStore.selectRoute(bareStore.routes[0]);
 
     expect(guest.load).not.toHaveBeenCalled();
-    expect(demo.load).toHaveBeenCalled();
     expect(bare.load).not.toHaveBeenCalled();
 
     const none = new RoutesStore(stubServices([route('7', { coordinates: coords })]));
     none.load();
     none.setAthlete('user-1');
     expect(() => none.selectRoute(none.routes[0])).not.toThrow();
+  });
+
+  it('loads the demo landscape for a guest, offline, from its bundle (#1203)', async () => {
+    resetDemoRouteBundleCache();
+    const record = { key: 'k' };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => record })) as unknown as typeof fetch;
+    try {
+      const demo = withLandscape([route('1', { coordinates: coords })]);
+      const demoStore = new RoutesStore(demo.services);
+      demoStore.load();
+      demoStore.selectRoute(demoStore.routes[0]);
+      await vi.waitFor(() => expect(demo.load).toHaveBeenCalled());
+      expect(demo.load).toHaveBeenCalledWith(
+        coords,
+        expect.objectContaining({ offline: true, record: expect.objectContaining({ key: 'k' }) }),
+      );
+    } finally {
+      globalThis.fetch = realFetch;
+      resetDemoRouteBundleCache();
+    }
   });
 });

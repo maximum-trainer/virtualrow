@@ -9,6 +9,9 @@
 
 import type { Coordinate } from '../lib/types/index';
 
+/** App route id of the bundled demo. Kept as '1' so persisted guest sessions still resolve. */
+export const DEMO_ROUTE_ID = '1';
+
 /** rownative course id this geometry was built from (#1203). */
 export const DEMO_ROUTE_RN_ID = '142';
 

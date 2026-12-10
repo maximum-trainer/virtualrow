@@ -1,6 +1,6 @@
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import type { WaterRoute, Coordinate, RouteFormData } from '../types/index';
-import { DEMO_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
+import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
 import {
   demoRouteCoordinates,
   DEMO_ROUTE_NAME,
@@ -194,15 +194,6 @@ export class RouteService {
           'head-of-the-charles',
           'rownative',
           `rownative-id:${DEMO_ROUTE_RN_ID}`,
-        ],
-        // #712 FR4 — authored biome schedule, since the demo route does not
-        // enrich. Bands match DEMO_SCENERY_TRACK in sceneryTrack.ts (#1203).
-        sceneryOverrides: [
-          { fromMeters: 0, toMeters: 940, profile: 'forest-medium' },
-          { fromMeters: 940, toMeters: 1880, profile: 'farmland' },
-          { fromMeters: 1880, toMeters: 2820, profile: 'forest-medium' },
-          { fromMeters: 2820, toMeters: 3760, profile: 'residential' },
-          { fromMeters: 3760, toMeters: 100_000, profile: 'wetland' },
         ],
         source: 'rownative',
         externalId: DEMO_ROUTE_RN_ID,

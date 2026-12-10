@@ -541,6 +541,16 @@ export interface LandscapeServiceOptions {
   overpassUrls?: string[];
 }
 
+/**
+ * #1203 — `offline` builds the landscape from `record` alone and never asks
+ * the network: the bundled demo route's landscape, baked on a GitHub runner.
+ * A record for other coordinates (a stale bake) is ignored.
+ */
+export interface LandscapeLoadOptions {
+  offline?: boolean;
+  record?: LandscapeRecord | null;
+}
+
 export class LandscapeService {
   private readonly fetchImpl: typeof fetch;
   private readonly cache: LandscapeCache | null;
@@ -565,7 +575,8 @@ export class LandscapeService {
   }
 
   /** FR1 — never rejects; each layer says where it came from. */
-  async load(routeCoordinates: Coordinate[]): Promise<Landscape> {
+  async load(routeCoordinates: Coordinate[], options: LandscapeLoadOptions = {}): Promise<Landscape> {
+    const offline = options.offline === true;
     const frame = routeFrame(routeCoordinates ?? []);
     const key = landscapeKey(frame);
     const landscape: Landscape = {
@@ -580,12 +591,16 @@ export class LandscapeService {
       return landscape;
     }
 
-    const record = await this.readCache(key);
+    const record = offline
+      ? options.record?.key === key
+        ? options.record
+        : undefined
+      : await this.readCache(key);
     // `savedAt` is stamped by the cache when the record is written.
     const stored: LandscapeRecord = record ?? { key, savedAt: 0 };
 
     await Promise.all([
-      this.elevationLayer(frame, stored).then((layer) => {
+      this.elevationLayer(frame, stored, offline).then((layer) => {
         landscape.elevation = layer;
         this.report(landscape);
       }),
@@ -597,6 +612,7 @@ export class LandscapeService {
         (features) => {
           stored.landCover = features;
         },
+        offline,
       ).then((layer) => {
         landscape.landCover = layer;
         this.report(landscape);
@@ -609,6 +625,7 @@ export class LandscapeService {
         (built) => {
           stored.built = built;
         },
+        offline,
       ).then((layer) => {
         landscape.built = layer;
         this.report(landscape);
@@ -616,7 +633,7 @@ export class LandscapeService {
     ]);
 
     const fetched = [landscape.elevation, landscape.landCover, landscape.built].some((l) => l.source === 'network');
-    if (this.cache && fetched) {
+    if (this.cache && fetched && !offline) {
       await this.cache.put(stored).catch(() => undefined);
     }
     return landscape;
@@ -648,8 +665,10 @@ export class LandscapeService {
     parse: (elements: OverpassElement[]) => T,
     count: (data: T) => number,
     keep: (data: T) => void,
+    offline = false,
   ): Promise<LandscapeLayer<T>> {
     if (cached !== undefined) return { source: 'cache', ms: 0, count: count(cached), data: cached };
+    if (offline) return unavailable(0);
     const started = this.now();
     const deadline = started + this.layerBudgetMs;
     try {
@@ -732,7 +751,11 @@ export class LandscapeService {
   }
 
   /** FR3 / FR3b / FR3d — sequential calls, resumed from a partly cached grid. */
-  private async elevationLayer(frame: RouteFrame, stored: LandscapeRecord): Promise<LandscapeLayer<ElevationGrid>> {
+  private async elevationLayer(
+    frame: RouteFrame,
+    stored: LandscapeRecord,
+    offline = false,
+  ): Promise<LandscapeLayer<ElevationGrid>> {
     const started = this.now();
     const deadline = started + this.layerBudgetMs;
     const lattice = planElevationLattice(frame);
@@ -772,7 +795,7 @@ export class LandscapeService {
     }
 
     let fetchedAny = false;
-    for (let start = 0; start < wanted.length; start += ELEVATION_BATCH_LIMIT) {
+    for (let start = 0; start < wanted.length && !offline; start += ELEVATION_BATCH_LIMIT) {
       if (start > 0) {
         if (this.now() + this.requestGapMs >= deadline) break;
         await this.sleep(this.requestGapMs);

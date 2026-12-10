@@ -243,15 +243,9 @@ describe('toEngineRouteCached (#729 FR3)', () => {
 });
 
 describe('toEngineRoute bank profiles (#725 FR5)', () => {
-  it('hands the bank pass each bank\'s authored profile along Charles', () => {
-    const route = toEngineRoute(makeRoute({ id: '1' }));
-    expect(route?.profileForProgress?.(0.1, 'left')).toBe('forest');
-    expect(route?.profileForProgress?.(0.3, 'right')).toBe('farmland');
-    expect(route?.profileForProgress?.(0.9, 'left')).toBe('wetland');
-  });
-
-  it('falls back with no track and no enrichment', () => {
+  it('falls back with no enrichment, the demo included (#1203: no authored track)', () => {
     expect(toEngineRoute(makeRoute())?.profileForProgress?.(0.5, 'left')).toBe('fallback');
+    expect(toEngineRoute(makeRoute({ id: '1' }))?.profileForProgress?.(0.5, 'left')).toBe('fallback');
   });
 });
 

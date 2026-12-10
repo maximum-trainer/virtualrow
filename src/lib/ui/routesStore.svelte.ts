@@ -31,8 +31,9 @@ import { normalizeGeometrySource } from '../utils/geometryProvenance';
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import { testSeamsEnabled } from '../deployEnv';
 
-/** The bundled demo route, selected when nothing else resolves (App.tsx). */
-const DEMO_ROUTE_ID = '1';
+// The bundled demo route, selected when nothing else resolves.
+import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
+import { loadDemoLandscapeRecord } from '../adapters/demoRouteBundle';
 
 type DifficultyFilter = 'all' | 'easy' | 'moderate' | 'hard';
 
@@ -297,7 +298,7 @@ export class RoutesStore {
 
   /**
    * #762 — load the route's landscape once per visit, in the background. The
-   * same rule as the enrichment: a signed-in athlete's non-demo route only.
+   * same rule as the enrichment: the demo for everyone, other routes when signed in.
    */
   #loadLandscape(route: WaterRoute): void {
     if (!this.#landscape || !this.#needsMapData(route)) return;
@@ -305,7 +306,14 @@ export class RoutesStore {
     const key = `${route.id}:${coordinates.length}`;
     if (coordinates.length < 2 || this.#landscapeRequested.has(key)) return;
     this.#landscapeRequested.add(key);
-    void this.#landscape.load(coordinates).then((landscape) => {
+    const port = this.#landscape;
+    // #1203 — the demo's terrain, land cover and skyline come from its bundle,
+    // never the network.
+    const loading =
+      route.id === DEMO_ROUTE_ID
+        ? loadDemoLandscapeRecord().then((record) => port.load(coordinates, { offline: true, record }))
+        : port.load(coordinates);
+    void loading.then((landscape) => {
       this.routeLandscapes = { ...this.routeLandscapes, [route.id]: landscape };
     });
   }

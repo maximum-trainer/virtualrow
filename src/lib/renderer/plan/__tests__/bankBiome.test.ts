@@ -9,7 +9,6 @@ import {
   writeBiomeWeights,
   type BankBiome,
 } from '../bankBiome';
-import { DEMO_SCENERY_TRACK } from '../../../../components/rower3d/sceneryTrack';
 import type { SceneryProfile } from '../../../adapters/routeEnrichmentService';
 
 /** Chromaticity (r, g, b over their sum): hue and saturation, not brightness. */
@@ -42,8 +41,9 @@ describe('bank biome (#725 FR5)', () => {
     }
   });
 
-  it('adjacent Charles bands differ in ground colour', () => {
-    const bands = DEMO_SCENERY_TRACK.bands.map((b) => bankBiomeFor(b.profile));
+  it('adjacent contrasting bands differ in ground colour', () => {
+    const profiles: SceneryProfile[] = ['forest', 'farmland', 'forest', 'residential', 'wetland'];
+    const bands = profiles.map((p) => bankBiomeFor(p));
     for (let i = 1; i < bands.length; i++) {
       expect(chromaDistance(bands[i - 1], bands[i]), `${bands[i - 1]} vs ${bands[i]}`).toBeGreaterThanOrEqual(0.04);
     }
