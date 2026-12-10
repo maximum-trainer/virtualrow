@@ -145,7 +145,21 @@ import {
 import { dominantGrassProfile } from '../plan/grassDensityPlan';
 import { publishBoatSource, publishFallback } from './health';
 import { cascadeDue, computeCascades, createComputedCascades } from './cascadedShadows';
-import { createPlacement, placeBoat, placeGhost, strokeAmplitude } from './characterPlacement';
+import {
+  createPlacement,
+  placeBoat,
+  placeGhost,
+  strokeAmplitude,
+  type BoatMotion,
+} from './characterPlacement';
+import { routeCurvatureAt } from './boatRoll';
+import {
+  boatBalanceRollRadians,
+  boatPitchRadians,
+  boatTrimRadians,
+  boatYawRadians,
+  surgePositionOffset,
+} from '../plan/boatMotion';
 import { createStrokeClock, resetStrokeClock, stepStrokeClock } from './strokeClock';
 import { createDistanceSmoother } from './distanceSmoother';
 import { SIM_DT_CLAMP_MS, createFramePacing, recordFrameDt, summariseFramePacing } from './framePacing';
@@ -2393,8 +2407,6 @@ export const createRideScene = async (
   /** #736 — per-frame matrices and vectors, reused rather than allocated each frame. */
   const frameScratch = {
     boatTrs: mat4(),
-    scullRot: mat4(),
-    scullTrans: mat4(),
     camBoat: vec3(),
     camTangent: vec3(),
     camSample: { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 },
@@ -2486,6 +2498,76 @@ export const createRideScene = async (
       heldFrame.smoothed = smoothedFrame && copyRideFrame(emptyRideFrame(), smoothedFrame);
     }
 
+    // #1167 — drive the stroke clock BEFORE the player placement so the
+    // warped phase + amplitude can be baked into `boatPlacement` as
+    // motion deltas (surge / pitch / balance roll / yaw / trim). The
+    // ghost stroke clock stays below, where it depends on `ghostInfo`.
+    const isPlayingNow = rideFrame?.isPlaying ?? false;
+    const strokeDt = lastStrokeTime < 0 ? 0 : frame.time - lastStrokeTime;
+    lastStrokeTime = frame.time;
+    // Reset the clock when a new session starts (a transition from
+    // stopped to playing). Stopping mid-row freezes the phase instead.
+    if (isPlayingNow && !strokeWasPlaying && (rideFrame?.elapsedSeconds ?? 0) < 0.25) {
+      resetStrokeClock(strokeClock);
+    }
+    strokeWasPlaying = isPlayingNow;
+    const livePhase = stepStrokeClock(strokeClock, {
+      cadence: rideFrame?.cadence ?? 0,
+      dtSeconds: strokeDt,
+      isPlaying: isPlayingNow,
+    });
+    // #745 FR5 — the oars park at the fraction of the frozen second.
+    const phase = freeze ? frozenStrokeCycle(freeze, livePhase) : livePhase;
+    // #1128 — compute the drive-to-recovery ratio for this frame; `phase`
+    // stays the raw [0, 1) clock (so telemetry and freeze-tests still see
+    // 0, 0.25, 0.5, 0.75 at the familiar quarters) and callers that draw
+    // the oar / crew pose use `warpPhase(phase, driveFraction)` instead.
+    // The ghost and fleet take the rate-curve fallback only (FR6).
+    const driveTime = rideFrame?.driveTimeSeconds;
+    const recoveryTime = rideFrame?.strokeRecoveryTimeSeconds;
+    const measuredDriveFraction = driveFractionFromTimings(driveTime, recoveryTime);
+    const driveTimingsKey = `${driveTime ?? ''}/${recoveryTime ?? ''}`;
+    if (
+      measuredDriveFraction !== null &&
+      driveTimingsKey !== '' &&
+      driveTimingsKey !== lastDriveTimingsKey
+    ) {
+      driveFractionAcc.record(measuredDriveFraction);
+      lastDriveTimingsKey = driveTimingsKey;
+    }
+    const fallbackDriveFraction = driveFractionFromRate(
+      strokeClock.smoothedCadenceSpm > 0 ? strokeClock.smoothedCadenceSpm : rideFrame?.cadence ?? 0,
+    );
+    const targetDriveFraction =
+      driveFractionAcc.getMean() ?? fallbackDriveFraction;
+    const driveFraction = driveFractionSmoother.update(targetDriveFraction, strokeDt);
+    const warpedPlayerPhase = warpPhase(phase, driveFraction);
+    const playerAmp = strokeAmplitude(rideFrame);
+
+    // #1167 — per-stroke motion deltas. `metresPerStroke` reads pace +
+    // cadence from the frame; we have no reliable scale at rest so the
+    // surge collapses to zero there. `routeCurvature` is sampled with the
+    // same lookahead `boatRoll` uses, from a progress estimate — placeBoat
+    // will zero the yaw delta on the basin arc regardless.
+    const paceSPer500 = rideFrame?.paceSPer500 ?? 0;
+    const cadenceSpm = rideFrame?.cadence ?? 0;
+    const motionSpeedMps = paceSPer500 > 0 ? 500 / paceSPer500 : 0;
+    const strokePeriodSec = cadenceSpm > 0 ? 60 / cadenceSpm : 0;
+    const metresPerStrokeNow = motionSpeedMps * strokePeriodSec;
+    const progressEstimate = totalDistanceMeters > 0
+      ? Math.max(0, Math.min(1, (smoothedFrame?.distanceMeters ?? 0) / totalDistanceMeters))
+      : 0;
+    const motionCurvature = routeCurve
+      ? routeCurvatureAt(routeCurve, progressEstimate, totalDistanceMeters)
+      : 0;
+    const playerMotion: BoatMotion = {
+      surgeOffsetMetres: surgePositionOffset(warpedPlayerPhase, playerAmp) * metresPerStrokeNow,
+      pitchRad: boatPitchRadians(warpedPlayerPhase, playerAmp),
+      balanceRollRad: boatBalanceRollRadians(warpedPlayerPhase, playerAmp),
+      yawDeltaRad: boatYawRadians(motionCurvature, playerAmp),
+      trimRad: boatTrimRadians(warpedPlayerPhase, playerAmp),
+    };
+
     placeBoat(
       boatPlacement,
       routeCurve,
@@ -2493,7 +2575,7 @@ export const createRideScene = async (
       totalDistanceMeters,
       curveLength,
       0,
-      { reversible: !!opts.reversible },
+      { reversible: !!opts.reversible, motion: playerMotion },
     );
     // #571 wake foam: run the CPU particle sim before the pass encodes.
     // `isMoving` gates on both `isPlaying` AND the holdBoat/finished state
@@ -2607,52 +2689,9 @@ export const createRideScene = async (
       }
     }
 
-    // #720 VP-02 — integrate the stroke phase from (cadence, dt) rather
-    // than recomputing elapsed × spm / 60 each frame. A cadence wobble
-    // then alters the rate and doesn't jump the pose.
-    const isPlayingNow = rideFrame?.isPlaying ?? false;
-    const strokeDt = lastStrokeTime < 0 ? 0 : frame.time - lastStrokeTime;
-    lastStrokeTime = frame.time;
-    // Reset the clock when a new session starts (a transition from
-    // stopped to playing). Stopping mid-row freezes the phase instead.
-    if (isPlayingNow && !strokeWasPlaying && (rideFrame?.elapsedSeconds ?? 0) < 0.25) {
-      resetStrokeClock(strokeClock);
-    }
-    strokeWasPlaying = isPlayingNow;
-    const livePhase = stepStrokeClock(strokeClock, {
-      cadence: rideFrame?.cadence ?? 0,
-      dtSeconds: strokeDt,
-      isPlaying: isPlayingNow,
-    });
-    // #745 FR5 — the oars park at the fraction of the frozen second.
-    const phase = freeze ? frozenStrokeCycle(freeze, livePhase) : livePhase;
-    // #1128 — compute the drive-to-recovery ratio for this frame; `phase`
-    // stays the raw [0, 1) clock (so telemetry and freeze-tests still see
-    // 0, 0.25, 0.5, 0.75 at the familiar quarters) and callers that draw
-    // the oar / crew pose use `warpPhase(phase, driveFraction)` instead.
-    // The ghost and fleet take the rate-curve fallback only (FR6).
-    const driveTime = rideFrame?.driveTimeSeconds;
-    const recoveryTime = rideFrame?.strokeRecoveryTimeSeconds;
-    const measuredDriveFraction = driveFractionFromTimings(driveTime, recoveryTime);
-    // Only record a new PM5-measured sample when the timings change (once
-    // per stroke-data frame); otherwise the rolling mean would collapse to
-    // whatever the last frame carried.
-    const driveTimingsKey = `${driveTime ?? ''}/${recoveryTime ?? ''}`;
-    if (
-      measuredDriveFraction !== null &&
-      driveTimingsKey !== '' &&
-      driveTimingsKey !== lastDriveTimingsKey
-    ) {
-      driveFractionAcc.record(measuredDriveFraction);
-      lastDriveTimingsKey = driveTimingsKey;
-    }
-    const fallbackDriveFraction = driveFractionFromRate(
-      strokeClock.smoothedCadenceSpm > 0 ? strokeClock.smoothedCadenceSpm : rideFrame?.cadence ?? 0,
-    );
-    const targetDriveFraction =
-      driveFractionAcc.getMean() ?? fallbackDriveFraction;
-    const driveFraction = driveFractionSmoother.update(targetDriveFraction, strokeDt);
-    const warpedPlayerPhase = warpPhase(phase, driveFraction);
+    // #1167 — stroke-phase integration + per-stroke motion deltas moved
+    // above `placeBoat`, so the warped phase bakes into the boat matrix.
+    // The ghost stroke clock stays here where it depends on `ghostInfo`.
     const ghostSource = rideFrame?.ghost ?? null;
     // #1191 FR3 — the ghost clocks on the wall clock passed in on the
     // frame (`ghostElapsedSeconds`), with the PM5 elapsed as a fallback.
@@ -2762,13 +2801,11 @@ export const createRideScene = async (
     boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostSuppressed;
 
     if (scullLoaded) {
-      const { boatTrs, scullRot, scullTrans } = frameScratch;
-      mat4FromRotationY(scullRot, boatPlacement.heading);
-      mat4Identity(scullTrans);
-      scullTrans[12] = boatPlacement.world[0];
-      scullTrans[13] = boatPlacement.world[1];
-      scullTrans[14] = boatPlacement.world[2];
-      mat4Multiply(boatTrs, scullTrans, scullRot);
+      const { boatTrs } = frameScratch;
+      // #1167 — placeBoat baked surge / pitch / balance roll / yaw / trim
+      // into `boatPlacement.modelMatrix`. Use it directly rather than a
+      // flat trans * rotY(heading), so the scull picks up the deltas.
+      for (let i = 0; i < 16; i++) boatTrs[i] = boatPlacement.modelMatrix[i];
 
       // #720 VP-02 — same phase feeds the oar sweep, the splash burst
       // and the legacy bones (FR2). Before this, the sweep used
