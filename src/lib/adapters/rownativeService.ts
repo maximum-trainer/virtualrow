@@ -99,7 +99,7 @@ export type RownativeGeometryEvent =
   | { kind: 'replaced'; route: WaterRoute }
   | { kind: 'settled'; routeId: string };
 
-type GeometryUpdate = Pick<RownativeRouteImportData, 'coordinates' | 'geometrySource' | 'geometryWarnings'>
+export type GeometryUpdate = Pick<RownativeRouteImportData, 'coordinates' | 'geometrySource' | 'geometryWarnings'>
   & Pick<WaterRoute, 'landCrossings'>;
 
 export interface RownativeServiceOptions {
