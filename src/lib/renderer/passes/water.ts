@@ -47,11 +47,25 @@ export interface WaterPass extends Pass {
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
 }
 
-/** #894 — `WaterFx` in `water.wgsl`: flags, then the wake trail. */
-export const WATER_FX_FLOATS = 4 + WAKE_TRAIL_POINTS * 4;
+/**
+ * #894 / #1134 — `WaterFx` in `water.wgsl`: flags, then the per-type body
+ * tint (rgb multiplier + still-water flag in w), then the wake trail.
+ */
+export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4;
 
 export const createWaterFxBuffer = (device: GPUDevice): GPUBuffer =>
   device.createBuffer({ label: 'water-fx', size: WATER_FX_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+
+/** #1134 FR4 — per-type look passed to `packWaterFx`. */
+export interface WaterTypeFx {
+  /** Body-colour multiplier (component-wise). */
+  tint: readonly [number, number, number];
+  /** 1 for still-water types (lake, reservoir, open water) — suppresses the shore foam (FR3). */
+  still: 0 | 1;
+}
+
+/** The pre-#1134 default: no tint, moving water, so the shore foam still shows. */
+export const DEFAULT_WATER_TYPE_FX: WaterTypeFx = { tint: [1, 1, 1], still: 0 };
 
 /** Packs the tier's water effects and the boat's wake trail into `out` (`WATER_FX_FLOATS` long). */
 export const packWaterFx = (
@@ -61,12 +75,17 @@ export const packWaterFx = (
   trail: WakeTrail,
   now: number,
   reflections = false,
+  type: WaterTypeFx = DEFAULT_WATER_TYPE_FX,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
   out[2] = reflections ? 1 : 0;
   out[3] = 0;
-  packWakeTrail(trail, now, out, 4);
+  out[4] = type.tint[0];
+  out[5] = type.tint[1];
+  out[6] = type.tint[2];
+  out[7] = type.still;
+  packWakeTrail(trail, now, out, 8);
   return out;
 };
 

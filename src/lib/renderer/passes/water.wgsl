@@ -36,13 +36,16 @@ struct Lighting {
 };
 @group(0) @binding(1) var<uniform> lighting: Lighting;
 
-// #894 — what the boat and the tier add to the surface. Mirrors
-// `packWaterFx` in `passes/water.ts`. `flags.x` wake on (FR1), `flags.y`
-// glitter on (FR3), `flags.z` reflections on (FR4); `trail` is the boat's
-// last positions, newest first:
+// #894 / #1134 — what the boat, the tier and the water type add to the
+// surface. Mirrors `packWaterFx` in `passes/water.ts`. `flags.x` wake on
+// (FR1), `flags.y` glitter on (FR3), `flags.z` reflections on (FR4);
+// `tint.rgb` is the per-type body-colour multiplier (#1134 FR4) and
+// `tint.w` is 1 for still-water types (no shore foam, #1134 FR3);
+// `trail` is the boat's last positions, newest first:
 // x, z, age (s), live (0 or 1).
 struct WaterFx {
   flags: vec4<f32>,
+  tint: vec4<f32>,
   trail: array<vec4<f32>, 8>,
 };
 @group(0) @binding(2) var<uniform> fx: WaterFx;
@@ -119,8 +122,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (lighting.sun.w < 1.0) {
     lit = mix(1.0, lit, lighting.sun.w);
   }
-  // Light scattered up out of the water; a shadow dims it, not the sky it reflects.
-  let body = WATER_BODY * lighting.waterTint.rgb * (0.7 + 0.3 * lit);
+  // Light scattered up out of the water; a shadow dims it, not the sky
+  // it reflects. #1134 FR4 — the per-type tint (`fx.tint.rgb`) nudges the
+  // base body for each WaterBodyType (river keeps multiplier 1 so the
+  // river baseline is unchanged).
+  let body = WATER_BODY * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
   let nv = clamp(dot(n, v), 0.0, 1.0);
   let r = reflect(-v, n);
   let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));
@@ -153,8 +159,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
       * smoothstep(6.0, 16.0, camDist) * (1.0 - smoothstep(60.0, 220.0, camDist));
     col = col + vec3<f32>(1.0, 0.97, 0.9) * lighting.sun.rgb * spark * 2.0;
   }
-  // #894 FR2 — foam along the bank, broken up so it is not a ruled line.
-  let foam = shoreFoam(min(in.shore.x, in.shore.y)) * (0.55 + 0.45 * glitterHash(floor(in.worldXZ / 0.2)));
+  // #894 FR2 / #1134 FR3 — foam along the bank, broken up so it is not a
+  // ruled line. On still water (lake, reservoir, open water: `fx.tint.w ≈
+  // 1`) there is no foam line; the shore reads through the fresnel-body
+  // mix alone, as the review asked.
+  let foam = (1.0 - fx.tint.w) * shoreFoam(min(in.shore.x, in.shore.y)) * (0.55 + 0.45 * glitterHash(floor(in.worldXZ / 0.2)));
   col = mix(col, vec3<f32>(0.86, 0.9, 0.92) * (0.6 + 0.4 * lit) * lighting.ambient.rgb, foam);
   // FR3: dissolve into the sky at the horizon in step with the land
   // (HORIZON_HAZE_WGSL), so the far waterline is soft.

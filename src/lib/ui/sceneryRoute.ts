@@ -264,6 +264,12 @@ export interface EngineRoute {
   /** #741 — the route's water detection, published as `__ROWER3D_WATER_DETECTION`. */
   waterDetectionSummary?: WaterDetectionSummary;
   /**
+   * #1134 FR3, FR4 — the resolved water type (for the engine's per-type
+   * body tint and still-water foam gate). Omitted on routes whose type
+   * resolves to `unknown`, so river defaults still stand.
+   */
+  waterType?: import('../adapters/routeEnrichmentService').WaterBodyType;
+  /**
    * Dominant biome profile along the route — the first profile the enrichment
    * mentions, or 'fallback' when there is none. The bank pass uses it to pick
    * the baked density tile for its grass modulation (#496). One profile per
@@ -980,6 +986,10 @@ export const toEngineRoute = (
     // #741 — what the engine publishes as __ROWER3D_WATER_DETECTION.
     // #755 FR6 — with the water type and where it came from.
     waterDetectionSummary: { ...waterDetectionSummaryOf(enrichment), ...resolvedWater },
+    // #1134 FR3, FR4 — the engine's per-type body tint (canal vs lake vs
+    // open water) and still-water foam gate read this. Omitted when the
+    // route carries no resolved type, so river defaults stand.
+    ...(resolvedWater.waterType !== 'unknown' ? { waterType: resolvedWater.waterType } : {}),
     waterEdgesForProgress,
     ...(landSide ? { landSide } : {}),
     dominantProfile,
