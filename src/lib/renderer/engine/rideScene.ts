@@ -153,6 +153,7 @@ import {
   GHOST_LANE_OFFSET_M,
   gapMeters,
   ghostStroke,
+  isGhostFinished,
   type GhostSource,
 } from '../../../components/rower3d/ghost';
 import { GHOST_SCULL_STYLE, ghostMarker, type GhostMarker } from '../plan/ghostStyle';
@@ -2280,6 +2281,15 @@ export const createRideScene = async (
   let lastDriveTimingsKey = '';
   // #728 FR1 — the ghost rows on its own clock, at its own cadence.
   const ghostStrokeClock = createStrokeClock();
+  // #1191 FR2 — each extra slot gets its own stroke clock, so a 1:45 ghost
+  // and a 2:20 ghost catch and finish on their own beats instead of
+  // sharing slot 0's phase.
+  const extraGhostStrokeClocks = Array.from({ length: MAX_EXTRA_GHOSTS }, () => createStrokeClock());
+  const extraGhostStateScratch = Array.from({ length: MAX_EXTRA_GHOSTS }, () => ({
+    phase: 0,
+    rowing: false,
+    finished: false,
+  }));
   let ghostMarkerKey = '';
   // #728 FR2 spec seam (test mode): draw the frame without the ghost, so a
   // spec can diff the two and read the ghost's silhouette against the very
@@ -2470,14 +2480,22 @@ export const createRideScene = async (
     }
     streamScenery(boatPlacement.progress * totalDistanceMeters, !!rideFrame?.loop);
     bankPass.setBoatProgress(boatPlacement.progress);
+    // #1191 FR3 — the ghost reads a wall-clock elapsed instead of the PM5
+    // elapsed. When the shell plumbs it, Just-Row rests do not freeze the
+    // ghost. Falls back to the erg clock for pre-#1191 shells.
+    const ghostTimeSeconds = rideFrame?.ghostElapsedSeconds ?? rideFrame?.elapsedSeconds ?? frame.time;
+    // #1191 FR1 — ghosts follow the player through the basin turn on a
+    // reversible row.
+    const ghostPlacementOpts = { reversible: !!opts.reversible } as const;
     const ghostInfo = placeGhost(
       ghostPlacement,
       routeCurve,
       rideFrame?.ghost ?? null,
-      rideFrame?.elapsedSeconds ?? frame.time,
+      ghostTimeSeconds,
       totalDistanceMeters,
       curveLength,
       -GHOST_LANE_OFFSET_M,
+      ghostPlacementOpts,
     );
     // #970 — extra ghosts for slot 1..N, capped by tier. Fan port-to-starboard
     // around slot 0's port-side lane: slot 1 opposite (starboard), slot 2
@@ -2510,10 +2528,11 @@ export const createRideScene = async (
         extraGhostPlacements[i],
         routeCurve,
         extraGhostSources[i] ?? null,
-        rideFrame?.elapsedSeconds ?? frame.time,
+        ghostTimeSeconds,
         totalDistanceMeters,
         curveLength,
         lane,
+        ghostPlacementOpts,
       );
       if (info) {
         extraGhostsActive = i + 1;
@@ -2575,10 +2594,18 @@ export const createRideScene = async (
     const driveFraction = driveFractionSmoother.update(targetDriveFraction, strokeDt);
     const warpedPlayerPhase = warpPhase(phase, driveFraction);
     const ghostSource = rideFrame?.ghost ?? null;
-    const ghostElapsed = rideFrame?.elapsedSeconds ?? frame.time;
+    // #1191 FR3 — the ghost clocks on the wall clock passed in on the
+    // frame (`ghostElapsedSeconds`), with the PM5 elapsed as a fallback.
+    const ghostElapsed = ghostTimeSeconds;
     const ghostRow = ghostSource ? ghostStroke(ghostSource, ghostElapsed) : { rowing: false, cadence: 0 };
-    if (isPlayingNow && ghostElapsed < 0.25) resetStrokeClock(ghostStrokeClock);
-    const ghostRowing = isPlayingNow && ghostRow.rowing && !!ghostInfo;
+    if (isPlayingNow && ghostElapsed < 0.25) {
+      resetStrokeClock(ghostStrokeClock);
+      for (const c of extraGhostStrokeClocks) resetStrokeClock(c);
+    }
+    // #1191 FR4 — once the ghost reaches the route length its stroke
+    // clock stops and its sweep/pose freeze at the finish.
+    const ghostFinishedAtTarget = !!ghostInfo?.finished;
+    const ghostRowing = isPlayingNow && ghostRow.rowing && !!ghostInfo && !ghostFinishedAtTarget;
     const ghostPhaseRaw = stepStrokeClock(ghostStrokeClock, {
       cadence: ghostRow.cadence,
       dtSeconds: strokeDt,
@@ -2637,10 +2664,11 @@ export const createRideScene = async (
     boatPass.boatVisible.value = !scullLoaded;
     // #728 FR1: with the scull GLB loaded the ghost is drawn from it; the
     // simplified mesh stays the fallback, as it is for the player.
-    // #748 D7-a: once the player has turned around at a basin the ghost
-    // hides — it rowed the route forwards, and running it backwards against
-    // the river reads wrong. The ghost is forgotten until a new row starts.
-    const ghostSuppressed = ghostHidden || boatPlacement.direction !== 1;
+    // #1191 FR1 — the ghost now follows the player through the basin and
+    // down the return leg (its own direction matches the player's via
+    // `placeGhost(..., { reversible })`), so the old direction-based
+    // suppression is gone. `ghostHidden` is the spec-mode seam alone.
+    const ghostSuppressed = ghostHidden;
     boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostSuppressed;
 
     if (scullLoaded) {
@@ -2706,8 +2734,34 @@ export const createRideScene = async (
       // keep moving rather than freezing at catch.
       const drawExtras = !ghostSuppressed && extraGhostsActive > 0;
       const extraGhostPoseArgs = scullPoseScratch.ghost;
-      const extraSweep = ghostTrs ? ghostSweep : sweep;
-      const extraPose = ghostTrs ? ghostPose : stroke;
+      // #1191 FR2 — each extra slot carries its own stroke clock, so a
+      // 1:45 ghost and a 2:20 ghost catch and finish on their own beats
+      // even when slot 0 is absent. The slot's own `GhostSource` drives
+      // cadence; the clock runs on the shared frame dt.
+      for (let i = 0; i < extraGhostsActive; i += 1) {
+        const source = extraGhostSources[i];
+        const state = extraGhostStateScratch[i];
+        if (!source) {
+          state.phase = 0;
+          state.rowing = false;
+          state.finished = false;
+          continue;
+        }
+        const row = ghostStroke(source, ghostElapsed);
+        const finished = isGhostFinished(source, ghostElapsed, totalDistanceMeters);
+        const rowing = isPlayingNow && row.rowing && !finished;
+        const raw = stepStrokeClock(extraGhostStrokeClocks[i], {
+          cadence: row.cadence,
+          dtSeconds: strokeDt,
+          isPlaying: rowing,
+        });
+        state.phase = warpPhase(
+          raw,
+          driveFractionFromRate(extraGhostStrokeClocks[i].smoothedCadenceSpm),
+        );
+        state.rowing = rowing;
+        state.finished = finished;
+      }
       for (const prim of boatScullPrimitives) {
         const instances = prim.instances;
         instances.length = 0;
@@ -2729,11 +2783,19 @@ export const createRideScene = async (
               const place = extraGhostPlacements[i];
               const extra = prim.extraGhosts[i];
               const trs = scullBoatTrs(extraGhostTrsScratch[i], place.world, place.heading);
+              // #1191 FR2 — each slot's own warped phase drives its own
+              // sweep and pose, so the pack of ghosts strokes at its own
+              // rates. A slot that has finished (FR4) holds a resting
+              // pose at zero amplitude.
+              const slotState = extraGhostStateScratch[i];
+              const slotAmp = slotState.rowing ? 1 : 0;
+              const slotSweep = oarSweep(crew, slotState.phase, slotAmp);
+              const slotPose = crewStrokePose(crew, slotSweep);
               extraGhostPoseArgs.boatTrs = trs;
-              extraGhostPoseArgs.sweep = extraSweep;
-              extraGhostPoseArgs.stroke = extraPose;
-              // Extras inherit the slot-0 ghost's warped phase (same
-              // sweep/pose above), so they inherit its blade pose too.
+              extraGhostPoseArgs.sweep = slotSweep;
+              extraGhostPoseArgs.stroke = slotPose;
+              extraGhostPoseArgs.bladeHeightRad = bladeHeightAngleRad(slotState.phase);
+              extraGhostPoseArgs.featherRad = featherAngleRad(slotState.phase);
               scullPrimitiveTransform(extra.model, prim, extraGhostPoseArgs);
               // #1135 RV-16 FR1 — each extra slot gets its own hue so a
               // pack of ghosts fans out in distinct colours. Slot 0's

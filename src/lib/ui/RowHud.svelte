@@ -21,7 +21,7 @@
     metresPerStroke as metresPerStrokeFn,
     projectedFinishMs,
   } from '../domain/projectedFinish';
-  import { formatGap } from '../../components/rower3d/ghost';
+  import { formatGap, formatGapWithTime } from '../../components/rower3d/ghost';
   import type { FullscreenControl } from './fullscreenControl';
   import type { CameraView } from './cameraView.svelte';
   import './RowHud.css';
@@ -45,7 +45,7 @@
      * is null until the row starts, when two boats on the line have no gap
      * between them worth reading.
      */
-    ghost?: { gapMeters: number | null; label: string } | null;
+    ghost?: { gapMeters: number | null; gapSeconds?: number | null; label: string } | null;
     /**
      * Lap tracking for a looped route (#647 FR4). `currentLap` is 1-indexed
      * and `completed` is the floor of distance ÷ route length. When
@@ -246,7 +246,14 @@
     <!-- The lead is in the sign as well as in the colour (#344): a rower who
          cannot tell the greens from the reds reads the same thing. -->
     <p class="row-hud-gap" data-lead={gapLead(ghost.gapMeters)}>
-      <span class="row-hud-gap-value">{formatGap(ghost.gapMeters)}</span>{' '}
+      <!-- #1191 FR5 — "+12 m · 2.9 s". Seconds collapse out when the rower
+           is at a dead stop; `formatGap` is the compatible fallback the
+           Playwright specs still match on. -->
+      <span class="row-hud-gap-value">{
+        ghost.gapSeconds != null
+          ? formatGapWithTime(ghost.gapMeters, ghost.gapSeconds)
+          : formatGap(ghost.gapMeters)
+      }</span>{' '}
       <span class="row-hud-gap-label">on {ghost.label}</span>
     </p>
   {/if}

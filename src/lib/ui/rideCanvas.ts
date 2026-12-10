@@ -84,6 +84,13 @@ export interface RideFrame {
    */
   readonly driveTimeSeconds?: number;
   readonly strokeRecoveryTimeSeconds?: number;
+  /**
+   * #1191 FR3 — wall-clock elapsed for the ghost, in seconds. Decoupled
+   * from `elapsedSeconds` (which uses the PM5's erg clock) so the ghost
+   * does not wait when the rower rests in Just Row. Absent on pre-#1191
+   * shells; the engine falls back to `elapsedSeconds` (old behaviour).
+   */
+  readonly ghostElapsedSeconds?: number;
 }
 
 /** Options the shell passes the engine when it starts a ride. */

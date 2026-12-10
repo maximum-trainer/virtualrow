@@ -57,4 +57,12 @@ export interface RideFrame {
    */
   driveTimeSeconds?: number;
   strokeRecoveryTimeSeconds?: number;
+  /**
+   * #1191 FR3 — the ghost's own clock, in seconds since the first stroke,
+   * minus explicit pauses (Pause button, BLE reconnect gap). Decoupled
+   * from `elapsedSeconds` so the ghost does not wait when the PM5 clock
+   * stops while the rower rests in Just Row. Absent on pre-#1191 shells;
+   * the engine then falls back to `elapsedSeconds` (old behaviour).
+   */
+  ghostElapsedSeconds?: number;
 }

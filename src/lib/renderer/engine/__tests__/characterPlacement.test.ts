@@ -161,6 +161,54 @@ describe('characterPlacement', () => {
     expect(placeGhost(out, curve, null, 60, 1000, 200, -2.5)).toBeNull();
   });
 
+  describe('#1191 FR1 — ghost follows the basin turn on a reversible row', () => {
+    it('reports direction = -1 once the ghost has rowed past the terminus', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      // A 2:00 pace ghost on a 100 m route after 60 s has rowed 250 m:
+      // 100 m up + basin + 150 m back down — direction is -1.
+      const info = placeGhost(out, curve, paceGhost(120), 60, 100, 200, -7, {
+        reversible: true,
+      });
+      expect(info).not.toBeNull();
+      expect(out.direction).toBe(-1);
+    });
+
+    it('leaves direction at +1 when reversible is off, and caps metres at the finish', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      const info = placeGhost(out, curve, paceGhost(120), 60, 100, 200, -7);
+      expect(info).not.toBeNull();
+      expect(out.direction).toBe(1);
+      // #1191 FR4: metres are capped at the route length.
+      expect(info!.metres).toBe(100);
+      expect(info!.finished).toBe(true);
+    });
+  });
+
+  describe('#1191 FR4 — ghost finished at the target distance', () => {
+    it('reports `finished: false` while still on the route', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      const info = placeGhost(out, curve, paceGhost(120), 30, 1000, 200, 0);
+      expect(info).not.toBeNull();
+      expect(info!.finished).toBe(false);
+      // 30 s @ 120 s/500 m → 125 m (uncapped).
+      expect(info!.metres).toBeCloseTo(125, 1);
+    });
+
+    it('stops a pace ghost at the route length and flags `finished`', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      // 60 s past the finish of a 100 m route.
+      const info = placeGhost(out, curve, paceGhost(120), 300, 100, 200, 0);
+      expect(info).not.toBeNull();
+      expect(info!.metres).toBe(100);
+      expect(info!.finished).toBe(true);
+      expect(out.progress).toBe(1);
+    });
+  });
+
   // strokePhase was replaced by the stateful `strokeClock` module in
   // #720 VP-02. See strokeClock.test.ts for integrated-phase coverage.
 
