@@ -22,8 +22,15 @@ export const WAKE_RING_WIDTH_M = 0.6;
 export const WAKE_TRAIL_POINTS = 8;
 /** FR1 — metres the boat moves between trail points. */
 export const WAKE_TRAIL_SPACING_M = 1.5;
-/** FR2 — the foam's reach from the bank, metres. */
+/** FR2 — the foam's nominal reach from the bank, metres. #1190 FR5
+ *  narrows the band to 0.2–0.6 m and jitters it per-cell so no camera
+ *  sees a hard faceted line; the shader multiplies this reach by a
+ *  hash-driven 0.4..1.2 before the ramp, so the realised width lies in
+ *  that range. */
 export const SHORE_FOAM_METRES = 0.5;
+/** #1190 FR5 — minimum / maximum per-cell multiplier on {@link SHORE_FOAM_METRES}. */
+export const SHORE_FOAM_WIDTH_MIN = 0.4;
+export const SHORE_FOAM_WIDTH_MAX = 1.2;
 
 const fade = (t: number): number => {
   const f = 1 - t / WAKE_DECAY_SECONDS;
@@ -41,6 +48,27 @@ export const wakeHeightAt = (dx: number, dz: number, t: number): number => {
 export const shoreFoamAlpha = (distance: number): number =>
   distance <= 0 ? 1 : distance >= SHORE_FOAM_METRES ? 0 : 1 - distance / SHORE_FOAM_METRES;
 
+/**
+ * #1190 FR5 — foam opacity with a per-cell hash `cellJitter` in [0, 1):
+ * the band's reach is {@link SHORE_FOAM_METRES} scaled by
+ * `mix(SHORE_FOAM_WIDTH_MIN, SHORE_FOAM_WIDTH_MAX, cellJitter)`, and the
+ * ramp is smoothstepped so the edge is anti-aliased rather than a hard
+ * line. The outer 25 % of the band fades, so a cell with the maximum
+ * reach still ends softly.
+ */
+export const jitteredShoreFoamAlpha = (distance: number, cellJitter: number): number => {
+  if (distance <= 0) return 1;
+  const j = Math.max(0, Math.min(1, cellJitter));
+  const reach = SHORE_FOAM_METRES * (SHORE_FOAM_WIDTH_MIN + (SHORE_FOAM_WIDTH_MAX - SHORE_FOAM_WIDTH_MIN) * j);
+  if (distance >= reach) return 0;
+  const t = distance / reach;
+  // smoothstep(0.75, 1, t) fades the last quarter; 1 - t keeps the rest
+  // on a linear falloff so the band's interior stays roughly flat.
+  const tail = Math.max(0, Math.min(1, (t - 0.75) / 0.25));
+  const soften = tail * tail * (3 - 2 * tail);
+  return (1 - t) * (1 - soften);
+};
+
 export interface WakeTrail {
   /** x, z, time of each point, ring-buffered. */
   points: Float32Array;
@@ -49,6 +77,17 @@ export interface WakeTrail {
 }
 
 export const createWakeTrail = (): WakeTrail => ({ points: new Float32Array(WAKE_TRAIL_POINTS * 3), next: 0, count: 0 });
+
+/**
+ * #1190 FR4 — clear every point so the shader draws no rings. The
+ * `points` buffer is re-usable in place; `packWakeTrail` with `count = 0`
+ * writes zeroed slots with `live = 0`.
+ */
+export const resetWakeTrail = (trail: WakeTrail): void => {
+  trail.next = 0;
+  trail.count = 0;
+  trail.points.fill(0);
+};
 
 /** Records where the boat is at `time` seconds. */
 export const pushWakeSample = (trail: WakeTrail, x: number, z: number, time: number): void => {
@@ -89,6 +128,8 @@ const WAKE_AMPLITUDE_M: f32 = ${f(WAKE_AMPLITUDE_M)};
 const WAKE_RING_SPEED_MPS: f32 = ${f(WAKE_RING_SPEED_MPS)};
 const WAKE_RING_WIDTH_M: f32 = ${f(WAKE_RING_WIDTH_M)};
 const SHORE_FOAM_METRES: f32 = ${f(SHORE_FOAM_METRES)};
+const SHORE_FOAM_WIDTH_MIN: f32 = ${f(SHORE_FOAM_WIDTH_MIN)};
+const SHORE_FOAM_WIDTH_MAX: f32 = ${f(SHORE_FOAM_WIDTH_MAX)};
 fn wakeHeight(d: vec2<f32>, t: f32) -> f32 {
   if (t < 0.0 || t >= WAKE_DECAY_SECONDS) { return 0.0; }
   let k = 1.0 - t / WAKE_DECAY_SECONDS;
@@ -97,5 +138,17 @@ fn wakeHeight(d: vec2<f32>, t: f32) -> f32 {
 }
 fn shoreFoam(distance: f32) -> f32 {
   return 1.0 - clamp(distance / SHORE_FOAM_METRES, 0.0, 1.0);
+}
+// #1190 FR5 — \`cellJitter\` is a 0..1 hash per world-space cell; the band's
+// reach varies in that range and the outer quarter fades, so the edge is
+// anti-aliased and broken up rather than a ruled line.
+fn jitteredShoreFoam(distance: f32, cellJitter: f32) -> f32 {
+  if (distance <= 0.0) { return 1.0; }
+  let j = clamp(cellJitter, 0.0, 1.0);
+  let reach = SHORE_FOAM_METRES * mix(SHORE_FOAM_WIDTH_MIN, SHORE_FOAM_WIDTH_MAX, j);
+  if (distance >= reach) { return 0.0; }
+  let t = distance / reach;
+  let tail = smoothstep(0.75, 1.0, t);
+  return (1.0 - t) * (1.0 - tail);
 }
 `;

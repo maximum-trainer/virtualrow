@@ -17,7 +17,7 @@
 
 /// <reference types="@webgpu/types" />
 
-import { WAKE_TRAIL_SPACING_M, createWakeTrail, pushWakeSample } from '../plan/waterEffects';
+import { WAKE_TRAIL_SPACING_M, createWakeTrail, pushWakeSample, resetWakeTrail } from '../plan/waterEffects';
 import { skyModelStateFor } from '../plan/skyModel';
 import { atmosphereLighting, skyModelExposure } from '../plan/atmosphere';
 import { sceneryFolderFor } from './sceneryFolder';
@@ -64,7 +64,7 @@ import { createCloudsPass } from '../passes/clouds';
 import { boatTintFromAthlete } from './boatPaint';
 import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
-import { createWakeState, updateWake } from './wakeParticles';
+import { WAKE_MAX_INTERPOLATION_METRES, createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarSplash } from './oarSplashParticles';
 import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass, type WaterTypeFx } from '../passes/water';
@@ -2422,10 +2422,25 @@ export const createRideScene = async (
     // so no spawns happen during countdown or post-finish review.
     const wakeMoving = !!rideFrame?.isPlaying && !rideFrame.holdBoat && !rideFrame.finished;
     const wakeDt = Math.max(0, frame.time - lastWakeTime);
+    // #1190 FR4 — a snap (seek, Reset, loop wrap, direction change, BLE
+    // rebase) jumps the boat far enough in one frame that any ongoing
+    // wake trail would stretch from the old position to the new. Clear
+    // the CPU trail before we push the next sample; `updateWake` does the
+    // same for its own particle pool using the same threshold.
+    const wakeBx = boatPlacement.world[0];
+    const wakeBz = boatPlacement.world[2];
+    if (
+      Number.isFinite(waterWakeLastX)
+      && Math.hypot(wakeBx - waterWakeLastX, wakeBz - waterWakeLastZ) > WAKE_MAX_INTERPOLATION_METRES
+    ) {
+      resetWakeTrail(waterWakeTrail);
+      waterWakeLastX = Number.NaN;
+      waterWakeLastZ = Number.NaN;
+    }
     updateWake(
       wakeState,
-      boatPlacement.world[0],
-      boatPlacement.world[2],
+      wakeBx,
+      wakeBz,
       boatPlacement.heading,
       wakeMoving,
       wakeDt,
@@ -2433,12 +2448,10 @@ export const createRideScene = async (
     lastWakeTime = frame.time;
     // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
     if (tierCaps.drawWaterWake) {
-      const bx = boatPlacement.world[0];
-      const bz = boatPlacement.world[2];
-      if (wakeMoving && !(Math.hypot(bx - waterWakeLastX, bz - waterWakeLastZ) < WAKE_TRAIL_SPACING_M)) {
-        pushWakeSample(waterWakeTrail, bx, bz, frame.time);
-        waterWakeLastX = bx;
-        waterWakeLastZ = bz;
+      if (wakeMoving && !(Math.hypot(wakeBx - waterWakeLastX, wakeBz - waterWakeLastZ) < WAKE_TRAIL_SPACING_M)) {
+        pushWakeSample(waterWakeTrail, wakeBx, wakeBz, frame.time);
+        waterWakeLastX = wakeBx;
+        waterWakeLastZ = wakeBz;
       }
     }
     device.queue.writeBuffer(
