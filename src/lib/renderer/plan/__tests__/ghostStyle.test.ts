@@ -96,3 +96,80 @@ describe('ghostMarker', () => {
     expect(ghostMarker({ ghostWorld: [400, 0, -20], gapMeters: -40, viewProj, width: W, height: H })).toBeNull();
   });
 });
+
+import { GHOST_LABEL_MAX_GAP_M, ghostLabel } from '../ghostStyle';
+
+describe('#1191 FR6 — ghost label (≤ 150 m)', () => {
+  const W = 1280;
+  const H = 720;
+  const viewProj = mat4Multiply(
+    mat4(),
+    mat4Perspective(mat4(), (55 * Math.PI) / 180, W / H, 0.1, 2000),
+    mat4LookAt(mat4(), vec3(0, 3, 8), vec3(0, 0, -20), vec3(0, 1, 0)),
+  );
+
+  it('places a label over a near ghost at its screen point', () => {
+    expect(GHOST_LABEL_MAX_GAP_M).toBe(150);
+    const l = ghostLabel({
+      slot: 0,
+      text: '2:00',
+      color: 'rgb(100, 200, 50)',
+      ghostWorld: [-7, 0, -25],
+      gapMeters: 10,
+      viewProj,
+      width: W,
+      height: H,
+    });
+    expect(l).not.toBeNull();
+    expect(l!.text).toBe('2:00');
+    expect(l!.color).toBe('rgb(100, 200, 50)');
+    expect(l!.slot).toBe(0);
+    expect(l!.x).toBeLessThan(W / 2);
+    expect(l!.y).toBeGreaterThan(0);
+  });
+
+  it('shows nothing past 150 m', () => {
+    expect(
+      ghostLabel({
+        slot: 1,
+        text: '1:45',
+        color: 'red',
+        ghostWorld: [-7, 0, -200],
+        gapMeters: 160,
+        viewProj,
+        width: W,
+        height: H,
+      }),
+    ).toBeNull();
+  });
+
+  it('shows nothing without text', () => {
+    expect(
+      ghostLabel({
+        slot: 0,
+        text: '',
+        color: 'red',
+        ghostWorld: [-7, 0, -25],
+        gapMeters: 10,
+        viewProj,
+        width: W,
+        height: H,
+      }),
+    ).toBeNull();
+  });
+
+  it('shows nothing for a ghost behind the camera', () => {
+    expect(
+      ghostLabel({
+        slot: 0,
+        text: '2:00',
+        color: 'red',
+        ghostWorld: [0, 0, 60],
+        gapMeters: 10,
+        viewProj,
+        width: W,
+        height: H,
+      }),
+    ).toBeNull();
+  });
+});

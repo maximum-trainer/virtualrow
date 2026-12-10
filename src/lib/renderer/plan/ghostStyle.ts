@@ -40,6 +40,64 @@ export const GHOST_MARKER_MIN_GAP_M = 30;
 /** Height above the ghost's waterline the marker points at, metres. */
 const MARKER_HEIGHT_M = 2.5;
 
+/**
+ * #1191 FR6 — a name label floats above a ghost that is near enough to
+ * read from the chase camera. Past this radius the gap marker takes
+ * over; below it the player can see which boat is which.
+ */
+export const GHOST_LABEL_MAX_GAP_M = 150;
+/** Height above the waterline the label floats at, metres. */
+const LABEL_HEIGHT_M = 3.0;
+
+/**
+ * #1191 FR6 — a floating ghost label, in CSS px. Returned null when the
+ * ghost is further than `GHOST_LABEL_MAX_GAP_M`, behind the camera, or
+ * off the canvas. `color` is the slot hue (#1135) as a CSS colour so
+ * the Svelte host can tint the chip without reaching into style tables.
+ */
+export interface GhostLabel {
+  readonly slot: number;
+  readonly x: number;
+  readonly y: number;
+  readonly text: string;
+  readonly color: string;
+}
+
+/**
+ * #1191 FR6 — where to draw a ghost's label, or null when it should not
+ * show. `gapMeters` is rower − ghost; |gapMeters| ≤ 150 m is near
+ * enough to label.
+ */
+export const ghostLabel = (input: {
+  slot: number;
+  text: string;
+  color: string;
+  ghostWorld: readonly [number, number, number];
+  gapMeters: number;
+  viewProj: Mat4;
+  width: number;
+  height: number;
+}): GhostLabel | null => {
+  const { slot, text, color, ghostWorld, gapMeters, viewProj: m, width, height } = input;
+  if (!(Math.abs(gapMeters) <= GHOST_LABEL_MAX_GAP_M)) return null;
+  if (!text) return null;
+  const x = ghostWorld[0];
+  const y = ghostWorld[1] + LABEL_HEIGHT_M;
+  const z = ghostWorld[2];
+  const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+  if (!(w > 1e-6)) return null;
+  const nx = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w;
+  const ny = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w;
+  if (Math.abs(nx) > 1 || Math.abs(ny) > 1) return null;
+  return {
+    slot,
+    x: ((nx + 1) / 2) * width,
+    y: ((1 - ny) / 2) * height,
+    text,
+    color,
+  };
+};
+
 export interface GhostMarker {
   /** CSS px from the canvas' top-left. */
   readonly x: number;

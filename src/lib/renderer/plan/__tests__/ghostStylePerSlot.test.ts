@@ -131,3 +131,21 @@ describe('hsvToLinearRgb', () => {
     );
   });
 });
+
+import { ghostLabelColorForSlot } from '../ghostStylePerSlot';
+
+describe('#1191 FR6 — ghostLabelColorForSlot', () => {
+  it('returns a CSS rgb string', () => {
+    expect(ghostLabelColorForSlot(0)).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+    expect(ghostLabelColorForSlot(3)).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+  });
+
+  it('returns distinct colours for adjacent slots', () => {
+    const a = ghostLabelColorForSlot(0);
+    const b = ghostLabelColorForSlot(1);
+    const c = ghostLabelColorForSlot(2);
+    expect(a).not.toBe(b);
+    expect(b).not.toBe(c);
+    expect(a).not.toBe(c);
+  });
+});

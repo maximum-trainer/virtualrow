@@ -91,6 +91,11 @@ export interface RideFrame {
    * shells; the engine falls back to `elapsedSeconds` (old behaviour).
    */
   readonly ghostElapsedSeconds?: number;
+  /**
+   * #1191 FR6 — per-slot label text; the engine floats a chip over
+   * each nearby ghost in its slot hue.
+   */
+  readonly ghostLabels?: readonly (string | null)[];
 }
 
 /** Options the shell passes the engine when it starts a ride. */
@@ -143,6 +148,13 @@ export interface RideRendererOptions {
    * null when it hides (ghost within 30 m, off screen, or none).
    */
   readonly onGhostMarker?: (marker: RideGhostMarker | null) => void;
+  /**
+   * #1191 FR6 — per-slot ghost labels (pace or "Best 14 Nov") the host
+   * floats over the canvas when a ghost is within 150 m. Each label
+   * carries the slot hue from #1135 as a CSS colour, so the host paints
+   * the chip without reaching into style tables.
+   */
+  readonly onGhostLabels?: (labels: readonly RideGhostLabel[]) => void;
   /**
    * #726 VP-08 FR1 — each engine load phase as it settles, for the
    * loading bar.
@@ -207,6 +219,19 @@ export interface RideGhostMarker {
   readonly y: number;
   readonly meters: number;
   readonly ahead: boolean;
+}
+
+/**
+ * #1191 FR6 — one floating ghost label. `slot` is 0 for the HUD ghost
+ * and 1..N for extras; `color` is a CSS colour the host can paint
+ * straight into the chip's border/background.
+ */
+export interface RideGhostLabel {
+  readonly slot: number;
+  readonly x: number;
+  readonly y: number;
+  readonly text: string;
+  readonly color: string;
 }
 
 /** A running renderer. The host calls {@link dispose} when the ride unmounts. */

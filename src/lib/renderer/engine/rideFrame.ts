@@ -65,4 +65,11 @@ export interface RideFrame {
    * the engine then falls back to `elapsedSeconds` (old behaviour).
    */
   ghostElapsedSeconds?: number;
+  /**
+   * #1191 FR6 — one short label per ghost slot (index 0 is the HUD
+   * ghost, 1..N are extras), shown floating above the hull when the
+   * player is close enough to read it. Null, undefined, or an empty
+   * string mean no label for that slot. Optional on pre-#1191 shells.
+   */
+  ghostLabels?: readonly (string | null | undefined)[];
 }
