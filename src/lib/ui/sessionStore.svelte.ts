@@ -70,6 +70,19 @@ export class SessionStore {
   ftmsConnected = $state(false);
   hrConnected = $state(false);
 
+  /**
+   * #1126 — which rower is currently trying to auto-reconnect, or `null` if
+   * none. Drives the HUD reconnecting chip and the "offer End row" dialog
+   * after give-up. The adapter still keeps the original BluetoothDevice
+   * reference; the UI reads this and offers its own Retry / End buttons.
+   */
+  rowerReconnecting = $state<{
+    role: RowerType;
+    attempt: number;
+    nextAttemptAt: number | null;
+  } | null>(null);
+  rowerReconnectGaveUp = $state<RowerType | null>(null);
+
   // Session lifecycle. `sessionActive` and `sessionState` are driven by the
   // shell's `window` session bridge; `isDemoMode` flags a simulated row.
   sessionActive = $state(false);
@@ -107,25 +120,67 @@ export class SessionStore {
    * so a workout still saw the device after the Row screen unmounted.
    */
   init(): () => void {
-    const onPm5Connected = () => (this.pm5Connected = true);
+    const onPm5Connected = () => {
+      this.pm5Connected = true;
+      this.rowerReconnecting = null;
+      this.rowerReconnectGaveUp = null;
+    };
     const onPm5Disconnected = () => (this.pm5Connected = false);
-    const onFtmsConnected = () => (this.ftmsConnected = true);
+    const onFtmsConnected = () => {
+      this.ftmsConnected = true;
+      this.rowerReconnecting = null;
+      this.rowerReconnectGaveUp = null;
+    };
     const onFtmsDisconnected = () => (this.ftmsConnected = false);
     const onHrConnected = () => (this.hrConnected = true);
     const onHrDisconnected = () => (this.hrConnected = false);
+    const onPm5Reconnecting = (payload: unknown) => {
+      const p = payload as { attempt?: number; nextAttemptAt?: number | null } | null;
+      this.rowerReconnecting = {
+        role: 'pm5',
+        attempt: p?.attempt ?? 0,
+        nextAttemptAt: p?.nextAttemptAt ?? null,
+      };
+      this.pm5Connected = false;
+    };
+    const onFtmsReconnecting = (payload: unknown) => {
+      const p = payload as { attempt?: number; nextAttemptAt?: number | null } | null;
+      this.rowerReconnecting = {
+        role: 'ftms',
+        attempt: p?.attempt ?? 0,
+        nextAttemptAt: p?.nextAttemptAt ?? null,
+      };
+      this.ftmsConnected = false;
+    };
+    const onPm5Giveup = () => {
+      this.rowerReconnecting = null;
+      this.rowerReconnectGaveUp = 'pm5';
+    };
+    const onFtmsGiveup = () => {
+      this.rowerReconnecting = null;
+      this.rowerReconnectGaveUp = 'ftms';
+    };
 
     this.#deps.bluetoothService.on('connected', onPm5Connected);
     this.#deps.bluetoothService.on('disconnected', onPm5Disconnected);
+    this.#deps.bluetoothService.on('reconnecting', onPm5Reconnecting);
+    this.#deps.bluetoothService.on('reconnect-giveup', onPm5Giveup);
     this.#deps.ftmsBluetoothService.on('connected', onFtmsConnected);
     this.#deps.ftmsBluetoothService.on('disconnected', onFtmsDisconnected);
+    this.#deps.ftmsBluetoothService.on('reconnecting', onFtmsReconnecting);
+    this.#deps.ftmsBluetoothService.on('reconnect-giveup', onFtmsGiveup);
     this.#deps.heartRateBluetoothService.on('connected', onHrConnected);
     this.#deps.heartRateBluetoothService.on('disconnected', onHrDisconnected);
 
     return () => {
       this.#deps.bluetoothService.off('connected', onPm5Connected);
       this.#deps.bluetoothService.off('disconnected', onPm5Disconnected);
+      this.#deps.bluetoothService.off('reconnecting', onPm5Reconnecting);
+      this.#deps.bluetoothService.off('reconnect-giveup', onPm5Giveup);
       this.#deps.ftmsBluetoothService.off('connected', onFtmsConnected);
       this.#deps.ftmsBluetoothService.off('disconnected', onFtmsDisconnected);
+      this.#deps.ftmsBluetoothService.off('reconnecting', onFtmsReconnecting);
+      this.#deps.ftmsBluetoothService.off('reconnect-giveup', onFtmsGiveup);
       this.#deps.heartRateBluetoothService.off('connected', onHrConnected);
       this.#deps.heartRateBluetoothService.off('disconnected', onHrDisconnected);
     };
