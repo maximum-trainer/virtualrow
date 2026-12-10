@@ -18,7 +18,6 @@
     "src/__tests__/activitySampler.test.ts",
     "src/__tests__/audioService.test.ts",
     "src/__tests__/authService.test.ts",
-    "src/__tests__/biomeFallbackSchedule.test.ts",
     "src/__tests__/boatAppearance.test.ts",
     "src/__tests__/boatAssetDimensions.test.ts",
     "src/__tests__/bridgeCrossings.test.ts",
