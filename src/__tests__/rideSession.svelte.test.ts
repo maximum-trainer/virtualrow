@@ -7,6 +7,7 @@ const localStore = vi.hoisted(() => ({
   saveCompletedSession: vi.fn(),
   markSessionUploaded: vi.fn(),
   loadSessions: vi.fn(() => [] as unknown[]),
+  loadBestSessionOnRoute: vi.fn(async () => null as unknown),
 }));
 vi.mock('../lib/adapters/localStorageWorkoutStore', () => localStore);
 
@@ -734,7 +735,7 @@ describe('RideSessionStore', () => {
       stop();
     });
 
-    it('resolves "best" to a recorded ghost from the signed-in user\'s history', () => {
+    it('resolves "best" to a recorded ghost from the signed-in user\'s history', async () => {
       const athlete: RideSessionAuth = {
         user: { id: 'u1', email: 'r@x' } as unknown as RideSessionAuth['user'],
         isAuthenticated: true,
@@ -743,25 +744,35 @@ describe('RideSessionStore', () => {
         { t: 0, distance: 0 },
         { t: 60, distance: 200 },
       ];
-      localStore.loadSessions.mockReturnValueOnce([
-        {
-          id: 'past',
-          routeId: 'r1',
-          averagePace: 150,
-          samples,
-          isActive: false,
-          isGuest: false,
-        } as unknown,
-      ]);
+      // #1131: the engine now reads the best row through the async hydration
+      // helper, which combines the localStorage summary with the IDB streams.
+      localStore.loadBestSessionOnRoute.mockResolvedValueOnce({
+        id: 'past',
+        routeId: 'r1',
+        averagePace: 150,
+        samples,
+        isActive: false,
+        isGuest: false,
+      } as unknown);
       const { ride } = setup({ auth: athlete });
+      let extrasLater: readonly unknown[] = [];
       const stop = $effect.root(() => {
         ride.setGhostSlots([{ kind: 'none' }, { kind: 'best' }]);
         flushSync();
-        const extras = ride.extraGhostSources;
-        expect(extras).toHaveLength(1);
-        expect(extras[0]).toMatchObject({ kind: 'recorded' });
+        // First read starts hydration and sees nothing (the IDB round-trip
+        // is still in flight).
+        expect(ride.extraGhostSources).toEqual([]);
       });
+      // Flush the microtask queue so the hydration promise resolves.
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      const stop2 = $effect.root(() => {
+        flushSync();
+        extrasLater = ride.extraGhostSources;
+      });
+      expect(extrasLater).toHaveLength(1);
+      expect(extrasLater[0]).toMatchObject({ kind: 'recorded' });
       stop();
+      stop2();
     });
   });
 });
