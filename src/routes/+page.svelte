@@ -27,6 +27,11 @@
   import { getServices } from '$lib/ui/servicesContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
   import { getSessionStore } from '$lib/ui/sessionContext';
+  import { personalPaceSecPer500 } from '$lib/ui/personalPace';
+  import {
+    formatRouteTimeEstimate,
+    routeTimeEstimate,
+  } from '$lib/domain/routeTimeEstimate';
   import { getDeepLink } from '$lib/ui/deepLinkContext';
   import { enrichmentStatusCopy, routeGeometrySource } from '$lib/ui/routesStore.svelte';
   import { StartGate } from '$lib/ui/startGate.svelte';
@@ -42,6 +47,12 @@
   const auth = getAuth();
   const services = getServices();
   const routes = getRoutesStore();
+
+  // #1193 FR2 — personal pace feeds the "about N min at your P:QR" badge.
+  const personalPace = $derived(personalPaceSecPer500(auth.user?.id));
+  function routeTimeText(distanceKm: number): string {
+    return formatRouteTimeEstimate(routeTimeEstimate(distanceKm * 1000, personalPace));
+  }
 
   // #741 VP-21 FR5 — Start and the demo row wait for the route's map data,
   // with a "start now with simple scenery" escape. A change of route drops
@@ -222,7 +233,7 @@
               </span>
             {/if}
             <span class="meta-badge">
-              ⏱️ {route.estimatedTime} min
+              ⏱️ {routeTimeText(route.distance)}
             </span>
             <span class="meta-badge badge-{route.difficulty}">
               {route.difficulty}
