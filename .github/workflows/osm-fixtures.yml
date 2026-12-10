@@ -1,40 +1,35 @@
 name: osm-fixtures
 
-# One-off manual bake of OSM water + scenery and OpenTopoData elevation for
-# the bundled demo route (rownative course 142, #1203). Overpass and OpenTopoData
-# are proxy-denied from both the cloud runner and the laptop RC Linux VM, so
-# this workflow runs the bake on a GitHub-hosted runner where egress is open.
+# Bake the bundled demo route's OSM water, OSM scenery and Open-Meteo elevation
+# (rownative course 142, #1203). Overpass and Open-Meteo are proxy-denied from
+# the cloud session runner and the laptop RC VM, so the bake runs here, where
+# egress is open, and commits public/assets/rownative/charles-demo-*.json back
+# to the branch it ran on.
 #
-# On a workflow_dispatch, it checks out the chosen branch, runs the bake
-# scripts, and commits the resulting JSON bundle under public/assets/rownative/
-# back to that branch. CI on the branch picks it up on the next push.
-#
-# Dispatch inputs:
-#   course_id   rownative course id to bake (default 142)
-#   commit      whether to commit the result back (default true)
+# Manual: Actions → osm-fixtures → Run workflow (needs this file on main).
+# The push trigger lets the bake run from the PR branch before that.
 
 on:
   workflow_dispatch:
-    inputs:
-      course_id:
-        description: 'rownative course id to bake'
-        required: false
-        default: '142'
-      commit:
-        description: 'commit the bundle back to the branch (true/false)'
-        required: false
-        default: 'true'
+  push:
+    branches: ['claude/issue-1203-charles-demo']
+    paths:
+      - '.github/workflows/osm-fixtures.yml'
+      - 'scripts/bake-demo-route-enrichment.ts'
 
 permissions:
   contents: write
 
+concurrency:
+  group: osm-fixtures-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   bake:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -42,53 +37,26 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
-      - name: Seed rownative fixture for course ${{ inputs.course_id }}
+      - name: Bake Overpass water + scenery and Open-Meteo elevation
+        run: npx vite-node scripts/bake-demo-route-enrichment.ts
+
+      - name: Summarize
         run: |
-          set -eu
-          mkdir -p src/__tests__/fixtures/rownative
-          if [ ! -f "src/__tests__/fixtures/rownative/${{ inputs.course_id }}.json" ]; then
-            if [ -f "vendored/rownative-${{ inputs.course_id }}.json" ]; then
-              cp "vendored/rownative-${{ inputs.course_id }}.json" "src/__tests__/fixtures/rownative/${{ inputs.course_id }}.json"
-            else
-              curl -sS --fail -o "src/__tests__/fixtures/rownative/${{ inputs.course_id }}.json" \
-                "https://raw.githubusercontent.com/rownative/courses/main/courses/${{ inputs.course_id }}.json"
-            fi
-          fi
-
-      - name: Bake Overpass water + scenery + OpenTopoData elevation
-        env:
-          COURSE_ID: ${{ inputs.course_id }}
-        run: node scripts/bake-demo-route-enrichment.mjs "$COURSE_ID"
-
-      - name: Summarize bake outputs
-        run: |
-          set -eu
-          ls -la public/assets/rownative/charles-demo-* || true
           for f in public/assets/rownative/charles-demo-*.json; do
-            [ -f "$f" ] && printf '%s: %s bytes\n' "$f" "$(wc -c <"$f")"
+            printf '%s: %s bytes\n' "$f" "$(wc -c <"$f")" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
-      - name: Commit bundle back to branch
-        if: ${{ inputs.commit == 'true' && github.ref_type == 'branch' }}
+      - name: Commit bundle back to the branch
         run: |
           set -eu
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/assets/rownative/charles-demo-*.json \
-                  src/__tests__/fixtures/rownative/${{ inputs.course_id }}.json
+          git add public/assets/rownative/charles-demo-*.json
           if git diff --cached --quiet; then
             echo "No changes to commit."
-          else
-            git commit -m "chore(demo): bake OSM + elevation fixtures for course ${{ inputs.course_id }} (#1203)"
-            git push origin HEAD:${{ github.ref_name }}
+            exit 0
           fi
-
-      - name: Upload bundle as artifact
-        if: ${{ inputs.commit != 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: charles-demo-enrichment-${{ inputs.course_id }}
-          path: public/assets/rownative/charles-demo-*.json
-          if-no-files-found: error
+          git commit -m "chore(demo): bake OSM + elevation for the Charles demo route (#1203)"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
