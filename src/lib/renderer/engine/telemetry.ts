@@ -484,6 +484,8 @@ export interface Rower3DGhostMetersHandle {
   strokePhase?: number;
   /** #728 FR3 — the ghost's lateral offset, metres (negative = port). */
   lane?: number;
+  /** #1191 FR7 — the lane misses the water even at 5.5 m: no hull is drawn. */
+  markerOnly?: boolean;
   /** #728 FR2 — the marker over a ghost more than 30 m away, or null. */
   marker?: { x: number; y: number; meters: number; ahead: boolean } | null;
   /** #728 FR2 — the ghost's CSS-px box on the canvas, or null. */
