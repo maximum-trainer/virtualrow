@@ -334,6 +334,12 @@ export interface PM5Data {
   /** Cumulative stroke count reported by the PM5. */
   strokeCount?: number;
   /**
+   * #1178 FR3 — true once no stroke power has arrived for 6 s: `power` is
+   * then 0 for the stream and the HUD shows "--". Undefined before the
+   * first stroke and on FTMS rowers.
+   */
+  powerStale?: boolean;
+  /**
    * #1178 FR2 — the monitor's own whole-workout average power from
    * additional-status-2 (0x0033). Carried separately so it never overwrites
    * the live stroke `power`.

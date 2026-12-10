@@ -37,6 +37,9 @@ type PM5Constructor = new (
   cb_message: (msg: PM5Message) => void
 ) => PM5Type;
 
+/** #1178 FR3 — stroke power is held this long after the last stroke. */
+const STROKE_POWER_STALE_MS = 6000;
+
 export class Concept2BluetoothService {
   private device: BluetoothDevice | null = null;
   private txChar: BluetoothRemoteGATTCharacteristic | null = null;
@@ -57,11 +60,15 @@ export class Concept2BluetoothService {
   private userInitiatedDisconnect = false;
   private reconnect: BleReconnectController;
   private forceCurveAssembler = new ForceCurveAssembler();
+  private readonly now: () => number;
+  /** #1178 FR3 — when the last 0x0036 stroke power arrived, or null before the first stroke. */
+  private lastStrokePowerAtMs: number | null = null;
 
   constructor(reconnectEnv?: Partial<ReconnectEnvironment>) {
+    this.now = reconnectEnv?.now ?? (() => Date.now());
     const env: ReconnectEnvironment = {
       attemptReconnect: async (attempt) => this.attemptReconnect(attempt),
-      now: reconnectEnv?.now ?? (() => Date.now()),
+      now: this.now,
       setTimeout:
         reconnectEnv?.setTimeout ??
         ((fn, ms) => globalThis.setTimeout(fn, ms) as unknown),
@@ -350,7 +357,19 @@ export class Concept2BluetoothService {
       // read as the session's 180 W average, creeping up.
       // averagePower / splitAvgPower / splitAvgPace live on their own
       // fields now (FR2).
-      if (data.strokePower != null) parsed.power = Number(data.strokePower);
+      if (data.strokePower != null) {
+        parsed.power = Number(data.strokePower);
+        parsed.powerStale = false;
+        this.lastStrokePowerAtMs = this.now();
+      } else if (
+        this.lastStrokePowerAtMs !== null &&
+        this.now() - this.lastStrokePowerAtMs > STROKE_POWER_STALE_MS
+      ) {
+        // #1178 FR3 — the rower has stopped: the stream records 0 W and the
+        // HUD shows "--" rather than holding the last stroke forever.
+        parsed.power = 0;
+        parsed.powerStale = true;
+      }
       if (data.averagePower != null) parsed.averagePower = Number(data.averagePower);
       if (data.splitIntervalAvgPower != null) {
         parsed.splitAvgPower = Number(data.splitIntervalAvgPower);
