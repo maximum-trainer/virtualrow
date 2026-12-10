@@ -25,6 +25,7 @@ const basic = {
   drawRainOverlay: false,
   drawWakeParticles: false,
   drawOarSplash: false,
+  drawRecoveryDrips: false,
   drawWaterWake: false,
   drawWaterGlitter: false,
   drawWaterSsr: false,
@@ -63,6 +64,7 @@ const low = {
   drawRainOverlay: true,
   drawWakeParticles: true,
   drawOarSplash: true,
+  drawRecoveryDrips: false,
   drawWaterWake: false,
   drawWaterGlitter: false,
   drawWaterSsr: false,
@@ -101,6 +103,7 @@ const medium = {
   drawRainOverlay: true,
   drawWakeParticles: true,
   drawOarSplash: true,
+  drawRecoveryDrips: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
   drawWaterSsr: true,
@@ -139,6 +142,7 @@ const high = {
   drawRainOverlay: true,
   drawWakeParticles: true,
   drawOarSplash: true,
+  drawRecoveryDrips: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
   drawWaterSsr: true,
@@ -177,6 +181,7 @@ const extraHigh = {
   drawRainOverlay: true,
   drawWakeParticles: true,
   drawOarSplash: true,
+  drawRecoveryDrips: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
   drawWaterSsr: true,
@@ -234,6 +239,15 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     expect(tierCapsFor('basic').drawOarSplash).toBe(false);
     for (const t of ['low', 'medium', 'high', 'extra-high'] as const) {
       expect(tierCapsFor(t).drawOarSplash, t).toBe(true);
+    }
+  });
+
+  it('recovery drips are off on basic + low and on from medium upward (#1165 FR5)', () => {
+    for (const t of ['basic', 'low'] as const) {
+      expect(tierCapsFor(t).drawRecoveryDrips, t).toBe(false);
+    }
+    for (const t of ['medium', 'high', 'extra-high'] as const) {
+      expect(tierCapsFor(t).drawRecoveryDrips, t).toBe(true);
     }
   });
 

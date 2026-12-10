@@ -66,7 +66,7 @@ import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
-import { createOarSplashState, updateOarSplash } from './oarSplashParticles';
+import { createOarSplashState, updateOarDrips, updateOarSplash } from './oarSplashParticles';
 import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass, type WaterTypeFx } from '../passes/water';
 import { waterTypeLook } from '../plan/waterTypeTint';
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
@@ -2596,8 +2596,21 @@ export const createRideScene = async (
       oarSplashMoving,
       oarSplashDt,
     );
-    lastOarSplashTime = frame.time;
     const amp = strokeAmplitude(rideFrame);
+    // #1165 — recovery drips: a short trail off each blade while out of the
+    // water on the recovery. Reuses the oar-splash pool and pass. Gated to
+    // medium+; hidden when the boat is stopped (amp = 0).
+    updateOarDrips(
+      oarSplashState,
+      boatPlacement.world[0],
+      boatPlacement.world[2],
+      boatPlacement.heading,
+      warpedPlayerPhase,
+      oarSplashMoving ? amp : 0,
+      tierCaps.drawRecoveryDrips,
+      oarSplashDt,
+    );
+    lastOarSplashTime = frame.time;
     const torsoLean = Math.sin(phase * Math.PI * 2) * 0.35 * amp;
     const armPull = Math.sin(phase * Math.PI * 2 + 0.5) * 0.6 * amp;
     const headNod = Math.sin(phase * Math.PI * 2) * 0.1 * amp;
