@@ -26,6 +26,10 @@
   import type { Conditions } from '../../components/rower3d/conditions';
   import { persistDirection, type RouteDirection } from './routeDirectionStore';
   import { clampSlotCount, persistGhostSlots, MAX_GHOST_SLOTS } from './ghostSlotsStore';
+  import {
+    formatRouteTimeEstimate,
+    routeTimeEstimate,
+  } from '../domain/routeTimeEstimate';
 
   interface Props {
     route: WaterRoute | null;
@@ -53,6 +57,11 @@
     onSoundVolume: (volume: number) => void;
     /** Guest pane still pulls backdrop off for RouteThumbnail (#822 NFR3). */
     showBackdrop?: boolean;
+    /**
+     * #1193 FR2 — the rower's recent median 500 m pace, when known. Null =
+     * fall back to the 2:00–2:30 default range on the time estimate badge.
+     */
+    personalPaceSPer500?: number | null;
     /** Commit all choices and start the row. */
     onCommit: (route: WaterRoute) => void;
     /** Cancel / close without mutating the ride session. */
@@ -78,9 +87,18 @@
     onSoundToggle,
     onSoundVolume,
     showBackdrop = true,
+    personalPaceSPer500 = null,
     onCommit,
     onClose,
   }: Props = $props();
+
+  const timeEstimateText = $derived(
+    route
+      ? formatRouteTimeEstimate(
+          routeTimeEstimate(route.distance * 1000, personalPaceSPer500),
+        )
+      : '—',
+  );
 
   let dialogEl = $state<HTMLDivElement | undefined>(undefined);
   let previouslyFocused: HTMLElement | null = null;
@@ -227,7 +245,7 @@
             {extNote}
           </span>
         {/if}
-        <span class="meta-badge">⏱️ {route.estimatedTime} min</span>
+        <span class="meta-badge">⏱️ {timeEstimateText}</span>
         <span class="meta-badge badge-{route.difficulty}">{route.difficulty}</span>
         {#if provenance}
           <span class="meta-badge meta-badge--{provenance.modifier}" title={provenance.title}>

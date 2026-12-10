@@ -24,6 +24,11 @@
     geometryProvenanceBadge,
   } from '$lib/utils/geometryProvenance';
   import { loadSessions } from '$lib/adapters/localStorageWorkoutStore';
+  import { personalPaceSecPer500 } from '$lib/ui/personalPace';
+  import {
+    formatRouteTimeEstimate,
+    routeTimeEstimate,
+  } from '$lib/domain/routeTimeEstimate';
   import { bestRowOnRoute } from '../../components/rower3d/ghost';
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
@@ -72,6 +77,12 @@
     if (!user || !route) return null;
     return bestRowOnRoute(loadSessions(user.id), route.id);
   });
+
+  // #1193 FR2 — personal pace feeds the "about N min at your P:QR" badge.
+  const personalPace = $derived(personalPaceSecPer500(auth.user?.id));
+  function routeTimeText(distanceKm: number): string {
+    return formatRouteTimeEstimate(routeTimeEstimate(distanceKm * 1000, personalPace));
+  }
 
   // #822 phase 1 — rownative previews on the world map.
   let rownativePreviews = $state<readonly RownativeBundledCourse[]>([]);
@@ -233,6 +244,7 @@
         onSoundToggle={(enabled) => session.setSoundEnabled(enabled)}
         onSoundVolume={(volume) => session.setSoundVolume(volume)}
         showBackdrop={showAuthFeatures}
+        personalPaceSPer500={personalPace}
         onCommit={commitAndStart}
         onClose={closeDialog}
       />
@@ -317,7 +329,7 @@
               <div class="route-item-meta">
                 <span>{formatRouteDistanceKm(route.distance)}</span>
                 <span>•</span>
-                <span>{route.estimatedTime} min</span>
+                <span>{routeTimeText(route.distance)}</span>
                 {#if extNote}
                   <span>•</span>
                   <span class="route-item-external-distance">{extNote}</span>
