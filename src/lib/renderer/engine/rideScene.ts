@@ -1454,6 +1454,7 @@ export const createRideScene = async (
     edgesForProgress: stripEdgesForProgress,
     footprint: bankFootprint,
     grass: { profile: bankGrassProfile, strength: bankGrassStrength },
+    season,
     landSide: routeLandSide,
     reliefForProgress: routeRelief,
     // #764 FR1/FR2 — the ground takes the map's land cover where it is known.
