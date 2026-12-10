@@ -406,6 +406,35 @@ export class RideSessionStore {
   });
 
   /**
+   * #1191 FR6 — one short label per ghost slot, for the engine to float
+   * over each near-enough hull in the slot's hue. Slot 0 is the HUD
+   * ghost; slots 1..N are the extras from the route-config dialog.
+   *
+   * Paces render as "2:00" (compact, fits a chip); a "best" slot
+   * borrows the HUD label for slot 0 and reads "your best" for extras
+   * when a best has no recorded date (today's dataset).
+   */
+  readonly #ghostLabels = $derived.by<readonly (string | null)[]>(() => {
+    const out: (string | null)[] = [];
+    const slot0 = this.#session.ghostChoice;
+    if (slot0.kind === 'pace') out.push(slot0.displayName ?? formatSplit(slot0.paceSPer500));
+    else if (slot0.kind === 'best') out.push('Your best');
+    else out.push(null);
+    for (let i = 1; i < this.ghostSlots.length; i += 1) {
+      const slot = this.ghostSlots[i];
+      if (slot.kind === 'pace') out.push(slot.displayName ?? formatSplit(slot.paceSPer500));
+      else if (slot.kind === 'best') out.push('Your best');
+      else out.push(null);
+    }
+    return out;
+  });
+
+  /** FR6 seam: exposed for Canvas3DHost to forward to the engine. */
+  get ghostLabels(): readonly (string | null)[] {
+    return this.#ghostLabels;
+  }
+
+  /**
    * The gap to the ghost for the HUD (#338). Null until the row has actually
    * started — two boats on the line have no gap worth reading.
    */
@@ -760,6 +789,9 @@ export class RideSessionStore {
       // alongside slot 0 as extra sculls. The HUD gap-to-ghost stays on slot
       // 0 (`ghostSource` above) by design.
       extraGhosts: this.extraGhostSources,
+      // #1191 FR6 — per-slot label text; the engine pairs each with its
+      // slot hue and floats a chip over each ghost within 150 m.
+      ghostLabels: this.#ghostLabels,
       // A turn-around row is not a wrap: the engine's basin traversal moves
       // the boat, so the seam teleport stays off (#748).
       loop: this.effectiveLoop.enabled && !this.turnAround,

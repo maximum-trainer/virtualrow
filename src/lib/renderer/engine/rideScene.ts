@@ -172,8 +172,8 @@ import {
   isGhostFinished,
   type GhostSource,
 } from '../../../components/rower3d/ghost';
-import { GHOST_SCULL_STYLE, ghostMarker, type GhostMarker } from '../plan/ghostStyle';
-import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
+import { GHOST_SCULL_STYLE, ghostLabel, ghostMarker, type GhostLabel, type GhostMarker } from '../plan/ghostStyle';
+import { ghostLabelColorForSlot, ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import {
   CAMERA_NEAR_CONE_HALF_ANGLE_RAD,
   CAMERA_NEAR_CONE_METERS,
@@ -475,6 +475,13 @@ export interface RideSceneOpts {
    * ghost is within 30 m, off screen, or gone.
    */
   onGhostMarker?: (marker: GhostMarker | null) => void;
+  /**
+   * #1191 FR6 — per-slot ghost labels (pace or "Best 14 Nov"), each in
+   * its slot hue, called with the current list every frame a label
+   * changes. Pass an empty array when none should show. Optional for
+   * pre-#1191 hosts (the engine then skips the projection work).
+   */
+  onGhostLabels?: (labels: readonly GhostLabel[]) => void;
   /**
    * #726 VP-08 FR1 — called once per load phase as it settles, so the
    * host's loading bar shows real progress. `frame` comes last: the first
@@ -2365,6 +2372,9 @@ export const createRideScene = async (
     finished: false,
   }));
   let ghostMarkerKey = '';
+  // #1191 FR6 — last-emitted ghost labels, for host diff-suppression.
+  let ghostLabelsKey = '';
+  const ghostLabelsScratch: GhostLabel[] = [];
   // #728 FR2 spec seam (test mode): draw the frame without the ghost, so a
   // spec can diff the two and read the ghost's silhouette against the very
   // water behind it.
@@ -3466,6 +3476,57 @@ export const createRideScene = async (
       if (key !== ghostMarkerKey) {
         ghostMarkerKey = key;
         opts.onGhostMarker?.(marker);
+      }
+    }
+    // #1191 FR6 — per-slot labels. Each visible ghost within 150 m gets
+    // a chip over its hull in its slot hue. Projected through the same
+    // view-proj matrix as the marker above so the two paths agree.
+    if (opts.onGhostLabels) {
+      ghostLabelsScratch.length = 0;
+      const labels = rideFrame?.ghostLabels;
+      const slot0Text = labels?.[0];
+      if (ghostInfo && !ghostSuppressed && slot0Text) {
+        const gap = gapMeters(boatPlacement.distanceMeters, ghostInfo.metres);
+        const lbl = ghostLabel({
+          slot: 0,
+          text: slot0Text,
+          color: ghostLabelColorForSlot(0),
+          ghostWorld: [ghostPlacement.world[0], ghostPlacement.world[1], ghostPlacement.world[2]],
+          gapMeters: gap,
+          viewProj: frame.viewProj,
+          width,
+          height,
+        });
+        if (lbl) ghostLabelsScratch.push(lbl);
+      }
+      if (!ghostSuppressed) {
+        for (let i = 0; i < extraGhostsActive; i += 1) {
+          const text = labels?.[i + 1];
+          if (!text) continue;
+          const place = extraGhostPlacements[i];
+          const slotMetres = telemetry.extraGhostMeters[i]?.value ?? 0;
+          const gap = gapMeters(boatPlacement.distanceMeters, slotMetres);
+          const lbl = ghostLabel({
+            slot: i + 1,
+            text,
+            color: ghostLabelColorForSlot(i + 1),
+            ghostWorld: [place.world[0], place.world[1], place.world[2]],
+            gapMeters: gap,
+            viewProj: frame.viewProj,
+            width,
+            height,
+          });
+          if (lbl) ghostLabelsScratch.push(lbl);
+        }
+      }
+      // Cheap key: slot + rounded x/y + text. The host renders a chip
+      // per label, so a two-pixel drift still skips the DOM rewrite.
+      const lKey = ghostLabelsScratch
+        .map((l) => `${l.slot}:${Math.round(l.x)},${Math.round(l.y)}:${l.text}`)
+        .join('|');
+      if (lKey !== ghostLabelsKey) {
+        ghostLabelsKey = lKey;
+        opts.onGhostLabels(ghostLabelsScratch.slice());
       }
     }
     frame.camPos[0] = eye[0];

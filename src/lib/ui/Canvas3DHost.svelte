@@ -21,6 +21,7 @@
     RideRenderer,
     RideFrame,
     RideGhostMarker,
+    RideGhostLabel,
     RideRendererOptions,
     RideViewportInsets,
   } from './rideCanvas';
@@ -180,6 +181,9 @@
   let backend = $state<CanvasBackend>('stub');
   // #728 VP-10 FR2 — the race ghost's marker, as the engine last placed it.
   let ghostMarker = $state<RideGhostMarker | null>(null);
+  // #1191 FR6 — per-slot labels for every ghost within 150 m, drawn as
+  // small chips over the canvas.
+  let ghostLabels = $state<readonly RideGhostLabel[]>([]);
 
   const setBackend = (next: CanvasBackend, reason?: string): void => {
     const changed = backend !== next;
@@ -238,6 +242,9 @@
           onGhostMarker: (m: RideGhostMarker | null) => {
             if (mine === generation) ghostMarker = m;
           },
+          onGhostLabels: (ls: readonly RideGhostLabel[]) => {
+            if (mine === generation) ghostLabels = ls;
+          },
           onLoadPhase: (phase: string, status: 'done' | 'failed' | 'streaming') => {
             if (mine === generation) onLoadPhase?.(phase, status);
           },
@@ -264,6 +271,7 @@
 
   const releaseCurrent = (): void => {
     ghostMarker = null;
+    ghostLabels = [];
     currentHandle?.dispose();
     currentHandle = null;
     liveHandle = null;
@@ -371,6 +379,19 @@
       Ghost {ghostMarker.meters} m
     </div>
   {/if}
+
+  <!-- #1191 FR6 — one chip per near-enough ghost, in its slot hue. -->
+  {#each ghostLabels as label (label.slot)}
+    <div
+      class="ghost-label"
+      data-slot={label.slot}
+      data-testid="ghost-label"
+      style="left: {label.x}px; top: {label.y}px; --ghost-slot-color: {label.color};"
+      aria-hidden="true"
+    >
+      {label.text}
+    </div>
+  {/each}
 
   {#if backend !== 'live'}
     <!-- P1 stub: the engine track replaces this with real frames. Kept out of

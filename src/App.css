@@ -1398,6 +1398,26 @@ body {
   z-index: 5;
 }
 
+/* #1191 FR6 — ghost label chip (≤ 150 m). Each chip takes its slot
+   hue through the `--ghost-slot-color` custom property so a pack of
+   ghosts reads as distinct identities and the player can tell which
+   boat is which without squinting. */
+.rower3d-canvas-container .ghost-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid var(--ghost-slot-color, #b8ff4d);
+  background: rgb(10 15 10 / 70%);
+  color: #f3f8ec;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+
 /* #1006 item 5 — .activity-route-summary (the top-left route panel on the
    ride view) retired; the name + location moved to the floating overlay
    on the Row home screen's map. The landscape attribution now sits with

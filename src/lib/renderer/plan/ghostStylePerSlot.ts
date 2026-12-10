@@ -142,3 +142,32 @@ export const maxChannelDelta = (a: GhostScullStyle, b: GhostScullStyle): number 
     Math.abs(a.tint[1] - b.tint[1]),
     Math.abs(a.tint[2] - b.tint[2]),
   );
+
+/**
+ * #1191 FR6 — a slot's label chip colour as a CSS string. Uses the hue
+ * wheel from `hueForSlot` at a brighter saturation/value so the chip
+ * reads on water as well as on sky. Slot 0's lime family survives
+ * (it matches the #1135 rim) and later slots rotate by the same step
+ * the hulls do.
+ */
+export const ghostLabelColorForSlot = (slotIndex: number): string => {
+  // sRGB string, not linear: the DOM renders sRGB. Reuse the HSV
+  // function at (s = 0.92, v = 0.95) for a saturated chip, then write
+  // the non-linearised channels.
+  const h = hueForSlot(slotIndex);
+  const c = 0.95 * 0.92;
+  const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
+  const m = 0.95 - c;
+  const sector = Math.floor(h * 6);
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (sector === 0) { r = c; g = x; }
+  else if (sector === 1) { r = x; g = c; }
+  else if (sector === 2) { g = c; b = x; }
+  else if (sector === 3) { g = x; b = c; }
+  else if (sector === 4) { r = x; b = c; }
+  else { r = c; b = x; }
+  const to255 = (v: number): number => Math.round(clamp01(v + m) * 255);
+  return `rgb(${to255(r)}, ${to255(g)}, ${to255(b)})`;
+};
