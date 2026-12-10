@@ -93,6 +93,11 @@ export interface BuildingTierCaps {
    *  stroke. Pairs with the hull wake pass. Off on `basic`, on from
    *  `low` upward — the sim is tiny (~16 particles per second). */
   drawOarSplash: boolean;
+  /** #1165 — recovery drips: a short trail of droplets falling from each
+   *  blade tip while it is out of the water on the recovery. Reuses the
+   *  oar-splash pool and pass. Off on `basic` + `low`; on from `medium`
+   *  upward (the AC gates these tiers explicitly). */
+  drawRecoveryDrips: boolean;
   /** #894 FR1 — the boat's wake rings tilt the water. Medium and up. */
   drawWaterWake: boolean;
   /** #894 FR3 — sun glitter: a tight specular sparkle on the water. Medium and up. */
@@ -180,6 +185,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: false,
     drawWakeParticles: false,
     drawOarSplash: false,
+    drawRecoveryDrips: false,
     drawWaterWake: false,
     drawWaterGlitter: false,
     drawWaterSsr: false,
@@ -218,6 +224,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawRecoveryDrips: false,
     drawWaterWake: false,
     drawWaterGlitter: false,
     drawWaterSsr: false,
@@ -256,6 +263,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawRecoveryDrips: true,
     drawWaterWake: true,
     drawWaterGlitter: true,
     drawWaterSsr: true,
@@ -294,6 +302,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawRecoveryDrips: true,
     drawWaterWake: true,
     drawWaterGlitter: true,
     drawWaterSsr: true,
@@ -332,6 +341,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawRecoveryDrips: true,
     drawWaterWake: true,
     drawWaterGlitter: true,
     drawWaterSsr: true,
