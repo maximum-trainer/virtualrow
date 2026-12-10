@@ -80,6 +80,62 @@ export const RENDER_BUDGET: Record<PerformanceMode, RenderBudget> = {
   'extra-high': { drawCalls: 650, triangles: 2_000_000, p95Ms: 33 },
 };
 
+/**
+ * CPU-side frame budget (#1149 FR3) — what a frame's JS half is allowed to
+ * cost on a throttled main thread, measured at the engine's `cpuMs` seam
+ * (rAF start → `queue.submit`). The GPU side is already covered by
+ * `RENDER_BUDGET.p95Ms`; this table measures what no GPU can rescue.
+ *
+ * `p95CpuMs` is the 95th percentile of `__ROWER3D_FRAME_STATS.cpuMs` over
+ * a rolling window during the row, under the Playwright `low-end` project
+ * at 4× CDP CPU throttling. `maxFrameMs` applies to every frame after the
+ * first stroke ("after the first 5 s" in the spec's harness). `maxLongTaskMs`
+ * caps the longest main-thread long task (PerformanceObserver) after the
+ * first stroke.
+ */
+export interface CpuBudget {
+  p95CpuMs: number;
+  maxFrameMs: number;
+  maxLongTaskMs: number;
+}
+
+export const CPU_BUDGET_BY_TIER: Record<PerformanceMode, CpuBudget> = {
+  basic: { p95CpuMs: 10, maxFrameMs: 50, maxLongTaskMs: 100 },
+  low: { p95CpuMs: 12, maxFrameMs: 50, maxLongTaskMs: 100 },
+  medium: { p95CpuMs: 14, maxFrameMs: 50, maxLongTaskMs: 100 },
+  high: { p95CpuMs: 18, maxFrameMs: 50, maxLongTaskMs: 100 },
+  'extra-high': { p95CpuMs: 22, maxFrameMs: 50, maxLongTaskMs: 100 },
+};
+
+/** The measured CPU cost of a run. Omitted fields are not checked. */
+export interface CpuCost {
+  p95CpuMs?: number;
+  maxFrameMs?: number;
+  maxLongTaskMs?: number;
+}
+
+/** Which of the CPU costs breached the tier's budget, named. */
+export const overCpuBudget = (
+  mode: PerformanceMode,
+  cost: CpuCost,
+): Array<keyof CpuCost> => {
+  const budget = CPU_BUDGET_BY_TIER[mode];
+  const breached: Array<keyof CpuCost> = [];
+  if (cost.p95CpuMs !== undefined && cost.p95CpuMs > budget.p95CpuMs) {
+    breached.push('p95CpuMs');
+  }
+  if (cost.maxFrameMs !== undefined && cost.maxFrameMs > budget.maxFrameMs) {
+    breached.push('maxFrameMs');
+  }
+  if (
+    cost.maxLongTaskMs !== undefined &&
+    cost.maxLongTaskMs > budget.maxLongTaskMs
+  ) {
+    breached.push('maxLongTaskMs');
+  }
+  return breached;
+};
+
 /** A frame's measured cost. Anything left out is not checked. */
 export interface RenderCost {
   drawCalls?: number;

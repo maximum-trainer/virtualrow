@@ -257,7 +257,7 @@
          have to be retaught where they are. -->
     <div class="activity-stats-grid">
       {#each tiles as metric (metric)}
-        <div class="activity-stat-card">
+        <div class="activity-stat-card" data-metric={metric}>
           <span class="activity-stat-label">{HUD_METRIC_LABEL[metric]}</span>
           <span class="activity-stat-value">{valueFor(metric)}</span>
         </div>
