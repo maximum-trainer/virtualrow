@@ -310,9 +310,19 @@ export class RoutesStore {
     });
   }
 
-  /** Whether `route` is dressed from OSM: signed in, and not the demo route. */
+  /**
+   * Whether `route` is dressed from OSM.
+   *
+   * #1203 — the bundled Charles demo route reads its OSM water, buildings and
+   * elevation from same-origin assets baked by `.github/workflows/osm-fixtures.yml`.
+   * Enrichment for it is safe for every visitor, signed-in or guest, and
+   * necessary so it renders the same as the signed-in rownative 142. Every
+   * other route still needs the user to be signed in, which is the only state
+   * that reaches the enrichment network path.
+   */
   #needsMapData(route: WaterRoute): boolean {
-    return this.#signedIn && route.id !== DEMO_ROUTE_ID;
+    if (route.id === DEMO_ROUTE_ID) return true;
+    return this.#signedIn;
   }
 
   /** An explicit choice from the catalogue; navigation to the Row screen is the caller's job. */
