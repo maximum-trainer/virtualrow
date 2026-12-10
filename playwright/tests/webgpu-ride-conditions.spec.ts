@@ -141,10 +141,11 @@ test('Midday is the reference frame and the engine default', async ({ page }) =>
 
 const TABLE = [
   // name, sun elevation (themeConfig presets), and how the sky must differ from Midday.
-  { name: 'dawn', elevation: 8, sky: (s: number[], m: number[]) => s[2] < m[2] },
-  { name: 'golden', elevation: 12, sky: (s: number[], m: number[]) => s[0] - s[2] > m[0] - m[2] },
+  // #1133 RV-14: lowered elevations so shadows rake across the water.
+  { name: 'dawn', elevation: 4, sky: (s: number[], m: number[]) => s[2] < m[2] },
+  { name: 'golden', elevation: 8, sky: (s: number[], m: number[]) => s[0] - s[2] > m[0] - m[2] },
   { name: 'overcast', elevation: 40, sky: (s: number[], m: number[]) => s[2] - s[0] < m[2] - m[0] },
-  { name: 'dusk', elevation: 4, sky: (s: number[], m: number[]) => s[0] + s[1] + s[2] < m[0] + m[1] + m[2] },
+  { name: 'dusk', elevation: 2, sky: (s: number[], m: number[]) => s[0] + s[1] + s[2] < m[0] + m[1] + m[2] },
 ] as const;
 
 for (const row of TABLE) {
