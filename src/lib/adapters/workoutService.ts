@@ -1,7 +1,6 @@
 import type {
   Coordinate,
   HeartRateSample,
-  IntervalBoundary,
   PM5Data,
   Split,
   WorkoutProgress,
@@ -361,20 +360,31 @@ export class WorkoutService {
     const previous = this.currentSession.workoutProgress;
     this.currentSession.workoutProgress = progress;
 
-    // #1125 FR4 — record a boundary each time the controller advances to a
-    // new segment, so the FIT encoder can emit one lap per workout interval.
-    // The transition is detected from the segment-index delta; the boundary
-    // time is the current reading's session-relative elapsed time, which is
-    // also where split-time interpolation now places things (#1125 FR1).
+    // #1180 FR4 — the controller stamps interpolated (t, d) for every
+    // segment that ended in the reading that produced this progress. A
+    // single reading that jumps two segments emits three boundary events;
+    // record them all with their interpolated axes.
+    if (progress.boundariesCrossed && progress.boundariesCrossed.length > 0) {
+      const boundaries = this.currentSession.intervalBoundaries ?? [];
+      for (const b of progress.boundariesCrossed) {
+        boundaries.push({ time: b.time, distance: b.distance, intensity: b.intensity });
+      }
+      this.currentSession.intervalBoundaries = boundaries;
+      return;
+    }
+
+    // Fallback (#1125 FR4 path): a progress object produced outside the
+    // controller (test harnesses, legacy callers) carries no `boundariesCrossed`;
+    // detect the segment-index delta and stamp the reading's own (t, d).
     if (previous && progress.currentSegmentIndex > previous.currentSegmentIndex) {
       const endedSegment = previous.currentSegment;
-      const boundary: IntervalBoundary = {
+      const boundary = {
         time:
           this.latestReading !== null
             ? (this.latestReading.t as number)
             : this.currentSession.duration,
         distance: this.currentSession.distance,
-        intensity: endedSegment.type === 'rest' ? 'rest' : 'active',
+        intensity: (endedSegment.type === 'rest' ? 'rest' : 'active') as 'active' | 'rest',
       };
       const boundaries = this.currentSession.intervalBoundaries ?? [];
       boundaries.push(boundary);

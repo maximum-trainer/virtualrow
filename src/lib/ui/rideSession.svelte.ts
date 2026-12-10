@@ -815,6 +815,24 @@ export class RideSessionStore {
     // `getLatestReading()` sees the same session-relative view.
     this.#deps.workoutService.updateSessionWithPM5Data(data);
 
+    // #1180 FR1 — structured-workout progression runs synchronously with
+    // each reading, not inside rAF. rAF does not fire while the tab is
+    // hidden or the window is minimised, so segments stopped advancing
+    // while the erg kept counting and FIT interval boundaries were
+    // stamped at the reading rAF resumed on, not at the crossing itself.
+    // The controller now loops through every segment the reading crosses
+    // (#1180 FR3) and reports the interpolated boundaries, which
+    // updateWorkoutProgress records on the session.
+    const reading = this.#deps.workoutService.getLatestReading();
+    if (reading) {
+      this.#session.currentWorkout.tick(reading);
+      if (this.#session.currentWorkout.progress) {
+        this.#deps.workoutService.updateWorkoutProgress(
+          this.#session.currentWorkout.progress,
+        );
+      }
+    }
+
     // The first stroke starts the countdown from a timer, not from the frame
     // below: a software renderer draws about a frame a second.
     if (this.#session.sessionActive && !this.#strokeSeen && isStrokeReading(data)) {
@@ -834,21 +852,10 @@ export class RideSessionStore {
       if (!latest) return;
 
       this.pm5Data = latest;
-      const reading = this.#deps.workoutService.getLatestReading();
-      this.reading = reading;
-      // Advance the structured workout, if one is running; no-op for a free row.
-      if (reading) {
-        this.#session.currentWorkout.tick(reading);
-        // #1125 FR4 — mirror the progress onto the session so the FIT encoder
-        // can emit one lap per workout segment. `updateWorkoutProgress` detects
-        // the segment-index transition and appends an `intervalBoundaries`
-        // entry at the current reading's time and distance.
-        if (this.#session.currentWorkout.progress) {
-          this.#deps.workoutService.updateWorkoutProgress(
-            this.#session.currentWorkout.progress,
-          );
-        }
-      }
+      // #1180 FR5 — progress was already advanced in the data path; rAF
+      // just mirrors the latest reading into reactive state so the HUD
+      // catches up within one frame of the tab becoming visible again.
+      this.reading = this.#deps.workoutService.getLatestReading();
 
       if (!this.#session.sessionActive) return;
       if (latest.heartRate) {
@@ -859,7 +866,7 @@ export class RideSessionStore {
       const latestSession = this.#deps.workoutService.getCurrentSession();
       this.currentSession = latestSession ? { ...latestSession } : null;
 
-      this.#maybeFinish(reading, latestSession);
+      this.#maybeFinish(this.reading, latestSession);
     });
   }
 
