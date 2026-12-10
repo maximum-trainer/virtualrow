@@ -33,6 +33,7 @@ const INITIAL_UP: f32 = 1.4;          // mirror: OAR_SPLASH_DROP_INITIAL_UP_MPS
 const GRAVITY: f32 = -9.8;            // m/s² (world +Y is up)
 const RING_START_RADIUS: f32 = 0.08;  // mirror: OAR_SPLASH_RING_START_RADIUS_METRES
 const RING_END_RADIUS: f32 = 0.3;     // mirror: OAR_SPLASH_RING_END_RADIUS_METRES
+const WATER_SURFACE_Y: f32 = -0.1;    // mirror: WATER_SURFACE_Y (waterStrip.ts)
 const DROP_PEAK_ALPHA: f32 = 0.5;
 const RING_PEAK_ALPHA: f32 = 0.3;
 const NEAR_FADE_START: f32 = 1.5;     // mirror: PARTICLE_NEAR_FADE_START_METRES
@@ -69,7 +70,8 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let age = a.w;
   let lifetime = b.x;
   let size = b.y;
-  let isRing = k.x > 0.5;
+  let isRing = k.x > 0.5 && k.x < 1.5;
+  let isDrip = k.x > 1.5; // #1165: recovery drip kind
 
   let dead = lifetime <= 0.0 || age >= lifetime;
   let lifeFrac = select(age / max(lifetime, 1e-5), 1.0, dead);
@@ -80,6 +82,16 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   if (isRing) {
     let radius = select(mix(RING_START_RADIUS, RING_END_RADIUS, lifeFrac), 0.0, dead);
     world = origin + vec3<f32>(corner.x * radius, 0.0, corner.y * radius);
+  } else if (isDrip) {
+    // #1165 — pure gravity fall from the blade tip, no initial up kick.
+    // Hidden once the drip reaches the water surface.
+    let dy = 0.5 * GRAVITY * age * age;
+    let centreY = origin.y + dy;
+    airborne = select(0.0, 1.0, centreY > WATER_SURFACE_Y);
+    let scale = select(size, 0.0, dead || centreY <= WATER_SURFACE_Y);
+    let right = vec3<f32>(frame.view[0][0], frame.view[1][0], frame.view[2][0]);
+    let up = vec3<f32>(frame.view[0][1], frame.view[1][1], frame.view[2][1]);
+    world = vec3<f32>(origin.x, centreY, origin.z) + (right * corner.x + up * corner.y) * scale;
   } else {
     // Low ballistic arc: x/z drift with the stored velocity, y rises and
     // falls back. Once it is below the launch point it is in the water.
