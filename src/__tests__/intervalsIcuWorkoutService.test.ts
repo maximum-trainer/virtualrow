@@ -51,6 +51,42 @@ describe('IntervalsIcuWorkoutService', () => {
     expect(plans[0].summary).toContain('@');
   });
 
+  it('#1139 FR1 — maps intervals.icu cadence fields to a rate band', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ([
+        {
+          id: '1',
+          activity_type: 'Rowing',
+          workout_doc: {
+            id: 'w-rate',
+            name: 'UT2 r18-20',
+            steps: [
+              { type: 'work', duration: 1200, target_cadence_min: 18, target_cadence_max: 20 },
+              { type: 'work', duration: 600, target_cadence: 22 },
+              { type: 'work', duration: 600 },
+            ],
+          },
+        },
+      ]),
+    } as Response);
+
+    const plans = await service.fetchPlannedRowingWorkouts('token', 'i123');
+    expect(fetchSpy).toHaveBeenCalled();
+    const blocks = plans[0].blocks;
+    expect(blocks[0].targetRateMin).toBe(18);
+    expect(blocks[0].targetRateMax).toBe(20);
+    // A single target_cadence becomes a one-spm band.
+    expect(blocks[1].targetRateMin).toBe(22);
+    expect(blocks[1].targetRateMax).toBe(22);
+    expect(blocks[2].targetRateMin).toBeUndefined();
+    expect(blocks[2].targetRateMax).toBeUndefined();
+
+    const structured = service.toStructuredWorkout(plans[0]);
+    expect(structured.segments[0].targetRateMin).toBe(18);
+    expect(structured.segments[0].targetRateMax).toBe(20);
+  });
+
   it('maps a workout plan to a structured workout', () => {
     const structured = service.toStructuredWorkout({
       id: 'w1',
