@@ -15,6 +15,7 @@
 
 import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
+import { WATER_SURFACE_Y } from '../renderer/plan/waterStrip';
 import { BUOY_LANE_HALF_WIDTH_METRES, keepClearHalfWidth } from './laneClearance';
 import { placeSpan } from './bridgeSpan';
 import {
@@ -22,6 +23,13 @@ import {
   footprintRadiusFor,
   type FootprintLookup,
 } from './sceneryFootprints';
+import { SCENERY_FOOTPRINTS } from './sceneryFootprints.generated';
+import {
+  AFLOAT_CORRIDOR_MARGIN_METRES,
+  WATERSIDE_OVERLAP_METRES,
+  defaultPlacementClass,
+  type PlacementClass,
+} from './placementClass';
 
 /** The exact model-id set course furniture draws from. */
 export type SceneryModelId =
@@ -30,12 +38,22 @@ export type SceneryModelId =
   // route's stake turns, not by `courseFurniture`).
   | 'a02-buoy-turn-cylinder'
   | 'a03-pontoon-floating-dock'
+  // #1182 — waterside / afloat / bank-edge kit ids `placeFurniture` can
+  // position when they appear in route extras.
+  | 'a04-launch-dock-fixed'
+  | 'a05-stakeboat-platform'
   | 'a06-finish-tower'
   | 'a07-distance-marker-post'
+  | 'a08-umpire-launch'
   | 'a09-gazebo-hexagonal'
+  | 'a10-slipway-ramp'
+  | 'a11-bank-railing'
   | 'a12-regatta-flagpole'
   | 'b01-boathouse-new-england'
   | 'b03-clubhouse-modern'
+  | 'b05-quay-wall-stone'
+  | 'b08-marina-pontoon-cluster'
+  | 'd-nl-06-reed-bank-edge'
   // #685 wire-up — every tier-c bridge model the synthetic generator
   // may pick for an OSM crossing (`BRIDGE_MODEL_FOR_KIND` in
   // `syntheticPlacements.ts`). Hand-authored routes use `c01` today;
@@ -77,6 +95,14 @@ export interface Furniture {
    * river-fit scale).
    */
   scale?: number;
+  /**
+   * #1182 — placement class relative to the water. When omitted the
+   * default comes from `defaultPlacementClass(id)` so authored extras
+   * and legacy call sites keep working without any explicit tag.
+   * Ignored for buoys (always on the lane) and spans (always centred
+   * across the river).
+   */
+  placement?: PlacementClass;
 }
 
 export const DISTANCE_POST_INTERVAL_METERS = 500;
@@ -216,6 +242,20 @@ export interface FurniturePlacement {
   scale?: number;
   /** #724 FR4 — spans only: world height of the deck underside over the racing line. */
   ceiling?: number;
+  /**
+   * #1182 — resolved placement class relative to the water: bank,
+   * waterside, afloat or bank-edge. Buoys and spans carry `bank`
+   * (unused) for shape convenience.
+   */
+  placement: PlacementClass;
+  /**
+   * #1182 FR6 — the perpendicular distance from the item's river-side
+   * edge to the waterline, in metres. Positive = inner face stands on
+   * land past the waterline; negative = inner face reaches into the
+   * water. Buoys and spans report 0 (they belong on the water by
+   * design).
+   */
+  distanceToWaterlineMeters: number;
 }
 
 /** Lane half-width for buoys: a comfortable rowing lane either side of the centreline. */
@@ -294,47 +334,126 @@ export const placeFurniture = ({
         kind: f.kind,
         scale: span.scale,
         ceiling: span.ceiling,
+        placement: 'bank',
+        distanceToWaterlineMeters: 0,
       });
       continue;
     }
     const sideSign = f.side === 'left' ? -1 : 1;
     const halfWidth = shore(f.progress, f.side);
     const radius = footprintRadiusFor(f.id, footprintLookup);
-    // Buoys live on the lane. Everything else — including hand-authored
-    // boathouses and clubhouses whose own footprint radius is wider than
-    // the default FURNITURE_BANK_OFFSET — stands fully past the waterline
-    // and clear of the racing corridor (#723 FR1/FR3).
-    const defaultBankOffset = Math.max(
-      halfWidth + FURNITURE_BANK_OFFSET_METRES + radius,
-      corridor + radius,
-    );
-    // #909 — an authored lateral offset (from the tier-r registry) carries
-    // the item further back, but never closer than the default shore floor
-    // so a tall salt pile can't end up in the water.
-    const bankOffset = typeof f.lateralOffsetMeters === 'number'
-      ? Math.max(defaultBankOffset, f.lateralOffsetMeters)
-      : defaultBankOffset;
-    const laneOffset = f.kind === 'buoy' ? BUOY_LANE_HALF_WIDTH_METRES : bankOffset;
+    // #1182 — the perpendicular ("depth") extent of the GLB footprint,
+    // used for waterside / bank-edge inner-face maths. extentZ is the
+    // dimension that lies across the bank once the item is rotated to
+    // run parallel to the tangent; it falls back to `radius` when the
+    // manifest has not been baked yet.
+    const manifestFp = SCENERY_FOOTPRINTS[f.id];
+    const footprintDepth = manifestFp ? manifestFp.extentZ : radius * 2;
+    // #1182 — buoys stay on the lane; spans were handled above; every
+    // other kit item takes a placement class (default `bank`).
+    const placement: PlacementClass =
+      f.kind === 'buoy' ? 'bank' : (f.placement ?? defaultPlacementClass(f.id));
     const bankFacing = tangentAngle + sideSign * (Math.PI / 2);
-    // #909 — a bank item's authored orientation is applied on top of the
-    // bank-facing rotation; buoys keep tracking the tangent.
-    const rotationY = f.kind === 'buoy'
-      ? tangentAngle
-      : bankFacing + (f.rotationY ?? 0);
+
+    // Buoys live on the lane, tangent-aligned, the same as before.
+    if (f.kind === 'buoy') {
+      out.push({
+        id: f.id,
+        position: [
+          sample.position[0] + px * sideSign * BUOY_LANE_HALF_WIDTH_METRES,
+          0,
+          sample.position[2] + pz * sideSign * BUOY_LANE_HALF_WIDTH_METRES,
+        ],
+        rotationY: tangentAngle,
+        progress: f.progress,
+        side: f.side,
+        kind: f.kind,
+        placement: 'bank',
+        distanceToWaterlineMeters: 0,
+      });
+      continue;
+    }
+
+    // #1182 FR1/FR2/FR3 — per-placement positioning. Each branch sets a
+    // centre offset from the centreline (perpendicular, > 0), the Y, and
+    // the rotation around Y, then the single `out.push` below shares the
+    // rest. `distanceToWaterlineMeters` is the signed perpendicular
+    // distance from the item's inner (river-side) face to the waterline:
+    // positive = inner face stands on land past the waterline; negative
+    // = inner face reaches into the water.
+    let centreOffset: number;
+    let posY = 0;
+    let rotationY = bankFacing + (f.rotationY ?? 0);
+    let distanceToWaterlineMeters = 0;
+    let drop = false;
+
+    if (placement === 'bank') {
+      const defaultBankOffset = Math.max(
+        halfWidth + FURNITURE_BANK_OFFSET_METRES + radius,
+        corridor + radius,
+      );
+      // #909 — an authored lateral offset carries the item further back
+      // but never closer than the default shore floor.
+      centreOffset = typeof f.lateralOffsetMeters === 'number'
+        ? Math.max(defaultBankOffset, f.lateralOffsetMeters)
+        : defaultBankOffset;
+      // Inner face = centreOffset - radius (closest point to centreline).
+      distanceToWaterlineMeters = centreOffset - radius - halfWidth;
+    } else if (placement === 'waterside') {
+      // Inner edge sits `WATERSIDE_OVERLAP_METRES` into the water past
+      // the waterline; long axis parallel to the bank (tangent-aligned).
+      // Drop when the channel is too narrow to clear the racing corridor
+      // (FR3).
+      const innerEdge = halfWidth - WATERSIDE_OVERLAP_METRES;
+      if (innerEdge < corridor) {
+        drop = true;
+        centreOffset = halfWidth;
+      } else {
+        centreOffset = innerEdge + footprintDepth / 2;
+      }
+      rotationY = tangentAngle + (f.rotationY ?? 0);
+      distanceToWaterlineMeters = -WATERSIDE_OVERLAP_METRES;
+    } else if (placement === 'afloat') {
+      // Wholly on the water, outside the racing corridor and at
+      // WATER_SURFACE_Y (FR2). Drop when the channel cannot hold the
+      // whole footprint between the corridor and the waterline (FR3).
+      const minCentre = corridor + radius + AFLOAT_CORRIDOR_MARGIN_METRES;
+      const maxCentre = halfWidth - radius;
+      if (minCentre > maxCentre) {
+        drop = true;
+        centreOffset = minCentre;
+      } else {
+        centreOffset = (minCentre + maxCentre) / 2;
+      }
+      posY = WATER_SURFACE_Y;
+      rotationY = tangentAngle + (f.rotationY ?? 0);
+      // Inner face = centreOffset - radius, well inside the water.
+      distanceToWaterlineMeters = centreOffset - radius - halfWidth;
+    } else {
+      // bank-edge: centred on the waterline, bank tangent, footprint
+      // straddles the shore half in the water.
+      centreOffset = halfWidth;
+      rotationY = tangentAngle + (f.rotationY ?? 0);
+      distanceToWaterlineMeters = -footprintDepth / 2;
+    }
+
+    if (drop) continue;
+
     out.push({
       id: f.id,
       position: [
-        sample.position[0] + px * sideSign * laneOffset,
-        0,
-        sample.position[2] + pz * sideSign * laneOffset,
+        sample.position[0] + px * sideSign * centreOffset,
+        posY,
+        sample.position[2] + pz * sideSign * centreOffset,
       ],
       rotationY,
       progress: f.progress,
       side: f.side,
       kind: f.kind,
-      // #909 — spans set their own scale above; a bank item passes the
-      // authored multiplier through unchanged (default 1 downstream).
-      ...(f.kind !== 'buoy' && typeof f.scale === 'number' ? { scale: f.scale } : {}),
+      placement,
+      distanceToWaterlineMeters,
+      // #909 — a bank item passes the authored scale multiplier through.
+      ...(typeof f.scale === 'number' ? { scale: f.scale } : {}),
     });
   }
   return out;

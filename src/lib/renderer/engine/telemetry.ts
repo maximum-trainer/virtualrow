@@ -303,6 +303,19 @@ export interface Rower3DComposedPlacement {
   distanceAlongRouteMeters: number | null;
   /** Tier-r only — the registry's authored lateral offset. `null` when unset. */
   lateralOffsetMeters: number | null;
+  /**
+   * #1182 FR6 — placement class relative to the water: `bank`,
+   * `waterside`, `afloat` or `bank-edge`. Spans and buoys read as
+   * `bank` for shape convenience and are excluded from the #1182
+   * clearance checks via `kind`.
+   */
+  placement: 'bank' | 'waterside' | 'afloat' | 'bank-edge';
+  /**
+   * #1182 FR6 — the perpendicular distance from the item's river-side
+   * edge to the waterline, in metres. Positive = inner face past the
+   * waterline on land; negative = inner face reaches into the water.
+   */
+  distanceToWaterlineMeters: number;
 }
 
 /** #886 FR5, FR6 — `__ROWER3D_SCENERY.grounding`. */
