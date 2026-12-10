@@ -103,7 +103,7 @@ const medium = {
   drawOarSplash: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
-  drawWaterSsr: false,
+  drawWaterSsr: true,
   drawSkyModel: true,
   polygonWaterMaxVertices: 1024,
   maxBuildingsPerSegment: 16,
@@ -141,7 +141,7 @@ const high = {
   drawOarSplash: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
-  drawWaterSsr: false,
+  drawWaterSsr: true,
   drawSkyModel: true,
   polygonWaterMaxVertices: 2048,
   maxBuildingsPerSegment: 32,
@@ -245,6 +245,15 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     for (const t of ['medium', 'high', 'extra-high'] as const) {
       expect(tierCapsFor(t).castFloraShadows, t).toBe(true);
       expect(tierCapsFor(t).castSceneryShadows, t).toBe(true);
+    }
+  });
+
+  it('water reflections (SSR) turn on at medium and stay on above (#1134 FR1)', () => {
+    for (const t of ['basic', 'low'] as const) {
+      expect(tierCapsFor(t).drawWaterSsr, t).toBe(false);
+    }
+    for (const t of ['medium', 'high', 'extra-high'] as const) {
+      expect(tierCapsFor(t).drawWaterSsr, t).toBe(true);
     }
   });
 
