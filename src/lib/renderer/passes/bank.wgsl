@@ -25,7 +25,9 @@ struct Frame {
 struct Grass {
   strength: f32,
   tileMetres: f32,
-  _pad: vec2<f32>,
+  // #1185 FR6 — the row's season (0 spring .. 3 winter), as the trees take it.
+  season: f32,
+  _pad: f32,
   // Linear-space mean of the grass half of the atlas. Far ground uses it in
   // place of the tile, which has no mips and would shimmer at distance.
   grassMean: vec3<f32>,
@@ -451,6 +453,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let density = mix(textureSample(grassTile, grassSampler, densityUv).r, 0.5, farTex);
   let boost = mix(1.0, 0.72 + 0.56 * density, grass.strength);
   col = col * boost;
+  // #1185 FR6 — the grass and bank follow the season the trees are in.
+  col = seasonalGround(col, u32(grass.season + 0.5));
 
   // #591-fu P2a: sky/ground hemisphere ambient + half-lambert, mirroring
   // the term `floraSolid.wgsl` and `sceneryMesh.wgsl` already use. The
@@ -469,7 +473,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // #730: the conditions tint the ambient and the sun; both are exactly 1
   // at Midday, so the shade below is the pre-#730 value there.
   let ambient = mix(vec3<f32>(0.22, 0.20, 0.18), vec3<f32>(0.42, 0.46, 0.52), sky) * lighting.ambient.rgb;
-  var lit = sampleShadow(in.worldPos, in.viewZ);
+  // #1185 FR7 — a soft-edged shadow, held to GROUND_SHADOW_STRENGTH so the
+  // shade under a tree is not black.
+  var lit = mix(1.0, sampleShadowSoft(in.worldPos, in.viewZ), GROUND_SHADOW_STRENGTH);
   // #730 FR4: Overcast softens the shadow; strength 1 leaves it untouched.
   if (lighting.sun.w < 1.0) {
     lit = mix(1.0, lit, lighting.sun.w);

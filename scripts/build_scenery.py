@@ -304,7 +304,7 @@ BARK_HEX_TO_FAMILY = {
     "#4A423A": "coniferous", # EWP_BARK (e07)
     "#B06A3E": "coniferous", # SCP_BARK (e08)
     "#4E453C": "deciduous",  # ALD_BARK (e09)
-    "#2E4A38": "coniferous", # CYP (e10) — the dark column IS the trunk
+    "#4E3F30": "coniferous", # CYP_BARK (e10, #1185 FR3)
     "#9A8464": "palm",       # PALM_TR (e15)
     # #891 Wave 1 — six more deciduous and three evergreen species (D1-b).
     "#5A4428": "deciduous",  # BEECH_BARK (e16)
@@ -471,6 +471,17 @@ def _glb_pack_accessor(blob, arr, kind, comp_type, target):
     return bv, accessor
 
 
+def is_kit_leaf(name, tier, color_hex):
+    """#1185 FR2 — is this part of a tier-e tree its foliage? Everything but
+    the wood: a bark colour, a woodland block's flat trunks and shade, and
+    the twigs of a bare winter tree. Mirrored for already-built GLBs by
+    `scripts/tag-leaf-materials.mjs` (its WOOD list is checked against this)."""
+    if tier != "e" or name not in KIT_TREE_BARK or "bare-winter" in name:
+        return False
+    hexc = color_hex.upper()
+    return BARK_HEX_TO_FAMILY.get(hexc) is None and hexc not in KIT_WOOD_HEX
+
+
 def export_textured_tree(parts, name, tier, bark_family):
     """Write a glTF 2.0 GLB for a tier-E tree with:
       - one textured primitive per bark part (or merged across parts) carrying
@@ -504,13 +515,18 @@ def export_textured_tree(parts, name, tier, bark_family):
         key = ((r, g, b), textured)
         if key in material_cache:
             return material_cache[key]
+        # #1185 FR2 — say what the material is, so the engine need not guess
+        # from its colour: `extras.leaf`, and a `leaf:` / `bark:` / `trunk:` name.
+        leaf = (not textured) and is_kit_leaf(name, tier, color_hex)
+        prefix = "bark" if textured else ("leaf" if leaf else "trunk")
         mat = {
             "pbrMetallicRoughness": {
                 "baseColorFactor": [r, g, b, 1.0],
                 "metallicFactor": 0.0,
                 "roughnessFactor": 1.0,
             },
-            "name": f"{'bark' if textured else 'flat'}:{color_hex}",
+            "name": f"{prefix}:{color_hex}",
+            "extras": {"leaf": leaf},
         }
         if textured:
             # Texture index 0 holds the bark image for this tree.
@@ -1930,10 +1946,14 @@ POP_BARK="#8A8578"; POP_FOL="#5E8A46"
 OAK_BARK="#5A4A3A"; OAK_FOL="#3E6B32"
 MAP_BARK="#6E6258"; MAP_FOL="#4A7A3A"; MAP_AUT="#B83A26"
 BIR_BARK="#EDEAE0"; BIR_FOL="#7AA84E"
-EWP_BARK="#4A423A"; EWP_NDL="#3A5E4A"
-SCP_BARK="#B06A3E"; SCP_NDL="#3E5A48"
-ALD_BARK="#4E453C"; ALD_FOL="#41663A"
-CYP="#2E4A38"
+# #1185 FR4 — conifer needles at a natural green (blue/green ~0.55, in
+# CONIFER_BG_RANGE 0.45-0.70 with their sunlit/shaded tones), not teal.
+EWP_BARK="#4A423A"; EWP_NDL="#3A5E34"
+SCP_BARK="#B06A3E"; SCP_NDL="#3E5A32"
+ALD_BARK="#4E453C"; ALD_FOL="#416637"  # #1185: shaded tone inside 0.65
+# #1185 FR3 — the cypress has a trunk and an evergreen leaf column, not one
+# bark-coloured cone that skipped the crown, jitter and season path.
+CYP_BARK="#4E3F30"; CYP="#2E4A29"
 POLL_TR="#6E5F4A"; POLL_WH="#8A9A56"
 LEAF1="#B8722E"; LEAF2="#8B4A20"
 # #891 Wave 1 — six more deciduous and three evergreen species (D1-b, 24 total).
@@ -1944,7 +1964,7 @@ SILB_BARK="#EFE8DC"; SILB_FOL="#A4C45A"
 FMAP_BARK="#5A3C24"; FMAP_FOL="#6A903E"
 SYCA_BARK="#E2D6C0"; SYCA_FOL="#6A9040"
 LOAK_BARK="#3E2C1A"; LOAK_FOL="#4E7A32"
-STPINE_BARK="#5A3E22"; STPINE_FOL="#4A6E2E"
+STPINE_BARK="#5A3E22"; STPINE_FOL="#4A6E3D"  # #1185 FR4
 OLIVE_BARK="#7A6A56"; OLIVE_FOL="#9AAA80"
 
 # D-US
@@ -2435,7 +2455,8 @@ def e09():  # alder scrub 6m (multi-stem shrub)
     return "e","H 6000mm (alder scrub)",p
 
 def e10():  # italian cypress 15m
-    p=[(cone(1300,200,15000,(0,0,0)), CYP)]                         # tight dark column
+    p=[_trunk(2400,240,160,CYP_BARK)]                               # #1185 FR3: short trunk
+    p.append((cone(1300,200,13800,(0,0,1200)), CYP))                 # tight evergreen column
     return "e","H 15000mm (Italian cypress)",p
 
 def e11():  # reed bed clump 2.5m
@@ -4018,6 +4039,8 @@ WOOD_TRUNK_BROAD = "#5A4A3A"; WOOD_TRUNK_CONIFER = "#4A423A"
 # trunk's 3.5x gain (`vegetationLook`) and no crown brightness: authored this
 # near black, it draws as the shade under a canopy.
 WOOD_SHADE = "#060604"
+# #1185 FR2 — flat colours in a tier-e tree that are wood, not leaf.
+KIT_WOOD_HEX = {WOOD_TRUNK_BROAD, WOOD_TRUNK_CONIFER, WOOD_SHADE}
 
 
 def _wood_layout(seed, conifer):
