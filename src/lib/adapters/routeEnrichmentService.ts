@@ -60,6 +60,11 @@ const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v5:`;
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
 import { shoreBiomesAlong, type ShoreBiomeStrip } from '../utils/shoreBiomes';
+import {
+  profileAt,
+  seededBiomeScheduleFor,
+  type BiomeReach,
+} from './seededBiomeSchedule';
 
 export type WaterBodyType =
   | 'river'
@@ -753,20 +758,27 @@ const isRichBiomesEnabled = (): boolean => {
 };
 
 /**
- * #712 FR3 phase 1 — return the per-segment profile for `startMeters..endMeters`.
+ * #712 FR3 / #1184 FR2 — return the per-segment profile for `startMeters..endMeters`.
  *
  * Priority:
  *   1. `route.sceneryOverrides` entry that intersects the mid-point of the
  *      segment (curator wins).
- *   2. Tag-ordered schedule: biome tags in `route.tags` split the route into
- *      equal distance bands, in tag order.
- *   3. `inferFallbackSceneryProfile(route)` — today's single-tag result.
+ *   2. {@link seededBiomeScheduleFor} — reaches of 300-900 m drawn from a
+ *      six-biome pool, seeded by route id. Any biome tags on the route go
+ *      first in the pool so a curator's tags still influence the mix,
+ *      without forcing one equal-split band per tag.
+ *   3. `inferFallbackSceneryProfile(route)` — today's single-tag result,
+ *      used only when the rich-biomes flag is explicitly off.
  *
- * Steps 1 and 2 only run when `__VIRTUALROW_RICH_BIOMES === true`, so Phase 1
- * ships with no behaviour change until the flag is turned on. The returned
- * profile is always a valid `SceneryProfile`, falling through to step 3 for
- * any gap in overrides or an empty biome-tag list.
+ * Step 2 (`__VIRTUALROW_RICH_BIOMES !== false`, default on) replaces the
+ * #712 phase-1 equal-tag-bands behaviour: 1–2 km bands on a 7 km route
+ * left the middle distance looking the same at 500 m as at 6 000 m
+ * (#1184). Seeded-by-route-id keeps the sequence deterministic so
+ * Playwright baselines reproduce.
  */
+const scheduleCache = new Map<string, readonly BiomeReach[]>();
+export const resetSeededBiomeScheduleCache = (): void => scheduleCache.clear();
+
 export const fallbackProfileForSegment = (
   route: WaterRoute,
   startMeters: number,
@@ -779,10 +791,18 @@ export const fallbackProfileForSegment = (
     (o) => mid >= o.fromMeters && mid < o.toMeters,
   );
   if (override) return override.profile;
-  const biomes = route.tags.map((t) => BIOME_TAG_PROFILES[t]).filter((p): p is SceneryProfile => !!p);
-  if (biomes.length > 0 && totalDistance > 0) {
-    const band = Math.min(biomes.length - 1, Math.floor((mid / totalDistance) * biomes.length));
-    return biomes[band];
+  if (totalDistance > 0) {
+    const key = `${route.id}|${Math.round(totalDistance)}`;
+    let schedule = scheduleCache.get(key);
+    if (!schedule) {
+      const tagBiomes = route.tags
+        .map((t) => BIOME_TAG_PROFILES[t])
+        .filter((p): p is SceneryProfile => !!p);
+      schedule = seededBiomeScheduleFor(route.id, totalDistance, tagBiomes);
+      scheduleCache.set(key, schedule);
+    }
+    const profile = profileAt(schedule, mid);
+    if (profile) return profile;
   }
   return inferFallbackSceneryProfile(route);
 };
