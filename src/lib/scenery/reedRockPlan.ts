@@ -26,7 +26,6 @@ import type { RouteCurve } from '../renderer/math/curve';
 import type { FoliageTree } from './foliagePlan';
 import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
 import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
-import type { SceneryTrack } from '../../components/rower3d/sceneryTrack';
 import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
@@ -58,7 +57,6 @@ const PROP_BAND_OUTER = 10;
 export interface ReedRockLayoutInput {
   curve: RouteCurve | null;
   enrichment?: RouteEnrichmentData | null;
-  track?: SceneryTrack | null;
 }
 
 const sideOf = (offset: number): 'left' | 'right' => (offset < 0 ? 'left' : 'right');
@@ -76,7 +74,6 @@ const placeOne = (
   curve: RouteCurve,
   length: number,
   enrichment: RouteEnrichmentData | null | undefined,
-  track: SceneryTrack | null,
   index: number,
   species: number,
   salt: number,
@@ -85,7 +82,7 @@ const placeOne = (
   const draw = (k: number): number => seededRandom(seed * 13 + k);
   const t = draw(1);
   const sign = draw(2) > 0.5 ? 1 : -1;
-  const rawProfile = getSegmentSceneryProfile(enrichment, t, track, sideOf(sign));
+  const rawProfile = getSegmentSceneryProfile(enrichment, t, sideOf(sign));
   const profile: SceneryProfile = SCENERY_PROFILES[rawProfile] ? rawProfile : 'fallback';
   const density = SCENERY_PROFILES[profile].groundCover.density;
   // Thinning per profile: a biome whose groundCover.density is low plants
@@ -120,14 +117,13 @@ const placeOne = (
 export const layoutReeds = ({
   curve,
   enrichment = null,
-  track = null,
 }: ReedRockLayoutInput): FoliageTree[] => {
   if (!curve) return [];
   const length = curve.approximateLength(128);
   if (!(length > 0)) return [];
   const out: FoliageTree[] = [];
   for (let i = 0; i < REED_MAX; i += 1) {
-    const tree = placeOne(curve, length, enrichment, track, i, REED_SPECIES, 101);
+    const tree = placeOne(curve, length, enrichment, i, REED_SPECIES, 101);
     if (tree) out.push(tree);
   }
   return out;
@@ -136,14 +132,13 @@ export const layoutReeds = ({
 export const layoutRocks = ({
   curve,
   enrichment = null,
-  track = null,
 }: ReedRockLayoutInput): FoliageTree[] => {
   if (!curve) return [];
   const length = curve.approximateLength(128);
   if (!(length > 0)) return [];
   const out: FoliageTree[] = [];
   for (let i = 0; i < ROCK_MAX; i += 1) {
-    const tree = placeOne(curve, length, enrichment, track, i, ROCK_SPECIES, 211);
+    const tree = placeOne(curve, length, enrichment, i, ROCK_SPECIES, 211);
     if (tree) out.push(tree);
   }
   return out;

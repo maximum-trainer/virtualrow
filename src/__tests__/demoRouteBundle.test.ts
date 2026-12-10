@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   loadDemoRouteEnrichmentInputs,
-  resetDemoRouteEnrichmentInputsCache,
-} from '../lib/adapters/demoRouteEnrichmentFixture';
+  resetDemoRouteBundleCache,
+} from '../lib/adapters/demoRouteBundle';
 
 type Fetch = typeof fetch;
 
@@ -24,13 +24,13 @@ describe('loadDemoRouteEnrichmentInputs (#1203)', () => {
   let originalFetch: Fetch | undefined;
 
   beforeEach(() => {
-    resetDemoRouteEnrichmentInputsCache();
+    resetDemoRouteBundleCache();
     originalFetch = globalThis.fetch;
   });
 
   afterEach(() => {
     if (originalFetch) globalThis.fetch = originalFetch;
-    resetDemoRouteEnrichmentInputsCache();
+    resetDemoRouteBundleCache();
   });
 
   it('returns the bundled water / scenery / elevation tuple when every file is present', async () => {

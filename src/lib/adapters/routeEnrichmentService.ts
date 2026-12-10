@@ -21,8 +21,8 @@ export type EnrichmentPhase = 'water' | 'scenery';
  */
 export const ELEVATION_API_URL = 'https://api.open-meteo.com/v1/elevation';
 import { findCrossings, type Crossing } from '../utils/bridgeCrossings';
-import { loadDemoRouteEnrichmentInputs } from './demoRouteEnrichmentFixture';
-import { DEMO_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
+import { loadDemoRouteEnrichmentInputs } from './demoRouteBundle';
+import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
 import { mapOsmTagsToSceneryProfile } from '../utils/sceneryFromTags';
 import { SHORE_RAY_LIMIT_METERS, type DetectedSample } from '../utils/shoreDetection';
 import type { RouteWaterClass } from '../utils/waterClassification';
@@ -749,8 +749,7 @@ const BIOME_TAG_PROFILES: Record<string, SceneryProfile> = {
 
 /**
  * #712 FR4 / Phase 2 — default on. The fallback schedule is a strict
- * superset: routes without `sceneryOverrides` and with zero or one biome tag
- * read identically to today's single-tag fallback (AC7). Set
+ * superset: routes with zero or one biome tag read identically to today's single-tag fallback (AC7). Set
  * `globalThis.__VIRTUALROW_RICH_BIOMES = false` from a test or a repro to
  * force the legacy single-profile behaviour.
  */
@@ -762,17 +761,15 @@ const isRichBiomesEnabled = (): boolean => {
 /**
  * #712 FR3 / #1184 FR2 — return the per-segment profile for `startMeters..endMeters`.
  *
- * Priority:
- *   1. `route.sceneryOverrides` entry that intersects the mid-point of the
- *      segment (curator wins).
- *   2. {@link seededBiomeScheduleFor} — reaches of 300-900 m drawn from a
+ * Priority (#1203 retired the demo-only `sceneryOverrides` step):
+ *   1. {@link seededBiomeScheduleFor} — reaches of 300-900 m drawn from a
  *      six-biome pool, seeded by route id. Any biome tags on the route go
  *      first in the pool so a curator's tags still influence the mix,
  *      without forcing one equal-split band per tag.
- *   3. `inferFallbackSceneryProfile(route)` — today's single-tag result,
+ *   2. `inferFallbackSceneryProfile(route)` — today's single-tag result,
  *      used only when the rich-biomes flag is explicitly off.
  *
- * Step 2 (`__VIRTUALROW_RICH_BIOMES !== false`, default on) replaces the
+ * Step 1 (`__VIRTUALROW_RICH_BIOMES !== false`, default on) replaces the
  * #712 phase-1 equal-tag-bands behaviour: 1–2 km bands on a 7 km route
  * left the middle distance looking the same at 500 m as at 6 000 m
  * (#1184). Seeded-by-route-id keeps the sequence deterministic so
@@ -789,10 +786,6 @@ export const fallbackProfileForSegment = (
 ): SceneryProfile => {
   if (!isRichBiomesEnabled()) return inferFallbackSceneryProfile(route);
   const mid = (startMeters + endMeters) / 2;
-  const override = route.sceneryOverrides?.find(
-    (o) => mid >= o.fromMeters && mid < o.toMeters,
-  );
-  if (override) return override.profile;
   if (totalDistance > 0) {
     const key = `${route.id}|${Math.round(totalDistance)}`;
     let schedule = scheduleCache.get(key);

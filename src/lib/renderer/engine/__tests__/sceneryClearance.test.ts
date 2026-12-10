@@ -17,7 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
 import { demoRouteCoordinates } from '../../../../data/demoRouteCoordinates';
-import { DEMO_ROUTE_ID } from '../../../../components/rower3d/sceneryTrack';
+import { DEMO_ROUTE_ID } from '../../../../data/demoRouteCoordinates';
 import { routeTotalDistanceMeters } from '../../../utils/geoUtils';
 import type { WaterRoute } from '../../../types';
 

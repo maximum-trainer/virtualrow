@@ -20,7 +20,6 @@ import { vec3 } from '../renderer/math/vec3';
 import type { BuildingSpec } from './buildingKit';
 import { seededRandom } from './seededRandom';
 import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
-import type { SceneryTrack } from '../../components/rower3d/sceneryTrack';
 import {
   buildTerrainProfile,
   getTerrainReliefForProgress,
@@ -55,7 +54,6 @@ export interface LandscapeLayout {
 export interface LandscapeLayoutInput {
   curve: RouteCurve | null;
   enrichment?: RouteEnrichmentData | null;
-  track?: SceneryTrack | null;
 }
 
 const nearestBankOffset = (halfWidth: number): number => halfWidth + SCENERY_WATER_MARGIN_METRES;
@@ -117,7 +115,6 @@ const placementChance = (style: SegmentStyle): number =>
 export const layoutLandscape = ({
   curve,
   enrichment,
-  track = null,
 }: LandscapeLayoutInput): LandscapeLayout => {
   if (!curve) return { leftElements: [], rightElements: [] };
 
@@ -142,12 +139,12 @@ export const layoutLandscape = ({
 
     const bankLeft = {
       style: getSegmentStyle(enrichment, t, 'left'),
-      sceneryProfile: getSegmentSceneryProfile(enrichment, t, track, 'left'),
+      sceneryProfile: getSegmentSceneryProfile(enrichment, t, 'left'),
       minOffset: Math.max(LANDSCAPE_OFFSET, nearestBankOffset(waterHalfWidthAt(enrichment, t, 'left'))),
     };
     const bankRight = {
       style: getSegmentStyle(enrichment, t, 'right'),
-      sceneryProfile: getSegmentSceneryProfile(enrichment, t, track, 'right'),
+      sceneryProfile: getSegmentSceneryProfile(enrichment, t, 'right'),
       minOffset: Math.max(LANDSCAPE_OFFSET, nearestBankOffset(waterHalfWidthAt(enrichment, t, 'right'))),
     };
 

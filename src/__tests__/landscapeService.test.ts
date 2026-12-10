@@ -13,6 +13,7 @@ import {
 } from '../lib/adapters/landscapeService';
 import { LandscapeCache, memoryLandscapeStore } from '../lib/adapters/landscapeCache';
 import { distanceToCourse, routeFrame } from '../lib/adapters/landscapeArea';
+import { deserializeLandscapeRecord, serializeLandscapeRecord } from '../lib/adapters/demoRouteBundle';
 import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 
 // A 2 km east-west course on a reservoir 280 m above sea level.
@@ -252,6 +253,44 @@ describe('LandscapeService.load (FR1, FR3, FR6)', () => {
     expect(published.elevation).toMatchObject({ source: 'network', count: landscape.elevation.count });
     expect(published.landCover).toMatchObject({ source: 'network', count: 1 });
     expect(published.built).toMatchObject({ source: 'network', count: 1 });
+  });
+});
+
+describe('an offline load from a baked record (#1203)', () => {
+  const bake = async () => {
+    const store = memoryLandscapeStore();
+    const { service: s } = service(fakeFetch({ elevation: [], overpass: [] }), { cache: new LandscapeCache(store) });
+    const online = await s.load(COURSE);
+    const [record] = await store.all();
+    // Through JSON, as the bundle ships it.
+    return { online, record: deserializeLandscapeRecord(JSON.parse(JSON.stringify(serializeLandscapeRecord(record!)))) };
+  };
+
+  it('builds every layer from the record with no request, and matches the online load', async () => {
+    const { online, record } = await bake();
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls));
+    const offline = await s.load(COURSE, { offline: true, record });
+    expect(calls.elevation.length + calls.overpass.length).toBe(0);
+    expect(offline.elevation.source).toBe('cache');
+    expect(offline.landCover.source).toBe('cache');
+    expect(offline.built.source).toBe('cache');
+    expect(Array.from(offline.elevation.data!.heights)).toEqual(Array.from(online.elevation.data!.heights));
+    expect(offline.built.data).toEqual(online.built.data);
+  });
+
+  it('asks nothing without a record, or with one baked for another course', async () => {
+    const { record } = await bake();
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls));
+    const none = await s.load(COURSE, { offline: true, record: null });
+    const stale = await s.load(COURSE, { offline: true, record: { ...record, key: 'another-course' } });
+    expect(calls.elevation.length + calls.overpass.length).toBe(0);
+    for (const l of [none, stale]) {
+      expect(l.landCover.source).toBe('unavailable');
+      expect(l.built.source).toBe('unavailable');
+      expect(l.elevation.source).not.toBe('network');
+    }
   });
 });
 

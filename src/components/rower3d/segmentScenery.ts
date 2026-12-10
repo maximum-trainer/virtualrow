@@ -7,14 +7,9 @@ import type {
   SceneryProfile,
 } from '../../lib/adapters/routeEnrichmentService';
 import type { BankSide } from './sceneryClearance';
-import { trackProfileAt, type SceneryTrack } from './sceneryTrack';
 
 /**
  * Returns the scenery profile of the nearest segment for the given progress (0–1).
- *
- * An authored track wins over enrichment: a route that states its own
- * progression is describing itself better than a land-use query over its
- * coordinates can (issue #232).
  *
  * With a `side`, that bank's own land where detection found it (#493 FR18),
  * else the profile both banks share.
@@ -22,10 +17,8 @@ import { trackProfileAt, type SceneryTrack } from './sceneryTrack';
 export const getSegmentSceneryProfile = (
   enrichment: RouteEnrichmentData | null | undefined,
   progress: number,
-  track?: SceneryTrack | null,
   side?: BankSide,
 ): SceneryProfile => {
-  if (track) return trackProfileAt(track, progress);
   const segmentProfiles = enrichment?.segmentProfiles;
   if (!segmentProfiles || segmentProfiles.length === 0) return 'fallback';
   const safeProgress = Number.isFinite(progress) ? progress : 0;

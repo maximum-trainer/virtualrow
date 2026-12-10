@@ -5,7 +5,7 @@ import { overpassWaterCache } from './overpassWaterCache';
 import { findLandCrossings } from './landCrossings';
 import type { Coordinate, LandCrossing, WaterRoute } from '../types/index';
 import { routeService, type RownativeRouteImportData } from './routeService';
-import { DEMO_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
+import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
 import {
   resolveCourseGeometry,
   classifyPolygons,

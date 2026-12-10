@@ -13,7 +13,7 @@ import { toEngineRoute } from '../lib/ui/sceneryRoute';
 import { nearestOnPolyline, onWaterByDesign } from '../lib/renderer/engine/sceneryClearance';
 import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
 import { demoRouteCoordinates } from '../data/demoRouteCoordinates';
-import { DEMO_ROUTE_ID } from '../components/rower3d/sceneryTrack';
+import { DEMO_ROUTE_ID } from '../data/demoRouteCoordinates';
 import { createFallbackRouteEnrichment, type RouteEnrichmentData } from '../lib/adapters/routeEnrichmentService';
 import type { Coordinate, WaterRoute } from '../lib/types';
 import { GROUND_HAZE_END_M } from '../lib/renderer/plan/groundPlane';
@@ -100,12 +100,17 @@ describe('widths by type without map data (#755 FR2/FR3)', () => {
     for (const w of halfWidthsAlong(route)) expect(w).toBe(10);
   });
 
-  it('the Charles demo keeps its authored channel', () => {
-    const route = toEngineRoute(
-      waterRoute(DEMO_ROUTE_ID, 'Charles River - DeWolfe to Soldiers Field Rev F', demoRouteCoordinates, ['river', 'lake']),
+  it('the Charles demo is sized by the same rules as any route with its tags (#1203)', () => {
+    const demo = toEngineRoute(
+      waterRoute(DEMO_ROUTE_ID, 'Charles River - DeWolfe to Soldiers Field Rev F', demoRouteCoordinates, ['river']),
       null,
     );
-    for (const w of halfWidthsAlong(route)) expect(w).toBe(10);
+    const imported = toEngineRoute(
+      waterRoute('rn-142', 'Charles River - DeWolfe to Soldiers Field Rev F', demoRouteCoordinates, ['river']),
+      null,
+    );
+    expect(halfWidthsAlong(demo)).toEqual(halfWidthsAlong(imported));
+    expect(demo!.waterDetectionSummary).toEqual(imported!.waterDetectionSummary);
   });
 });
 
