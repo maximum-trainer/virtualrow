@@ -23,7 +23,7 @@ import { ENDURANCE_SPEC, HEAVY_SPEC, RESPONSIVE_SPEC, VISUAL_SPEC } from './view
 //    they aren't double-counted and don't rebuild the preview.
 //
 // Everything else — UI chrome (auth, intervals-login, signed-out test drive),
-// pure-data parsers (kml-projection, rownative-*), crash telemetry UI, the
+// pure-data parsers (rownative-*), crash telemetry UI, the
 // simulator ports, the "needs WebGPU" screen, loading progress — runs on
 // SwiftShader unchanged. That is what this job verifies.
 //
@@ -54,8 +54,6 @@ const EXTRA_IGNORE = [
   '**/shipping-scene-contrast.spec.ts',
   '**/virtualrow.spec.ts',
   '**/world-scale.spec.ts',
-  // The main-screen route-import render step mounts the engine too.
-  '**/route-import-render.spec.ts',
   // The following all call `expectSceneAlive` or finish a full workout, so the
   // engine must be running. They pass on the GPU runner only.
   '**/signed-out-test-drive.spec.ts',
@@ -68,13 +66,13 @@ const EXTRA_IGNORE = [
   // These call `expectSceneAlive`, which gates on three.js's
   // __ROWER3D_GPU_BACKEND (never set in the WebGPU engine); AC4 picks these
   // up when it ports the scene-health probe to the new engine.
-  '**/kml-projection.spec.ts',
   '**/rownative-course-import.spec.ts',
   '**/rownative-track-geometry.spec.ts',
   // The six Svelte-port gaps that the e2e-shards job surfaced on its first
   // runs have been fixed in this PR — nothing from that batch remains here.
-  // Re-enabled: auth, intervals-login-failure, rownative-track-attach,
-  // crash-detection, crash-telemetry, login-integration.
+  // Re-enabled: auth, intervals-login-failure, crash-detection,
+  // crash-telemetry, login-integration. (The rownative-track-attach spec was
+  // deleted in #1202 along with the attach flow.)
   // Responsive matrix also drives the workout scene — stays off until the
   // engine runs on SwiftShader or we re-point its scene-alive check.
   // (The viewport projects only match `responsive.spec.ts`; keep them off

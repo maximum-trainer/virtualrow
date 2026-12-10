@@ -6,7 +6,7 @@ import {
   createRouteMapTransform,
   type RouteMetreBounds,
 } from '../components/routeMapProjection';
-import type { Coordinate } from '../lib/types/index';
+import type { Coordinate, RouteFormData } from '../lib/types/index';
 
 /**
  * KV-2.3 (#191) — an imported route draws inside the map, at any size.
@@ -49,23 +49,24 @@ const CANVAS_SIZES = [
   { name: 'square', width: 400, height: 400 },
 ];
 
-const kmlWith = (coordinates: string) =>
-  `<?xml version="1.0"?><kml><Document><Placemark><name>Projection</name>` +
-  `<LineString><coordinates>${coordinates}</coordinates></LineString>` +
-  `</Placemark></Document></kml>`;
-
-/** A meandering imported route, in lon,lat order as KML stores it. */
+/** A meandering route, built directly through RouteService#createRoute. */
 const importedRoute = () => {
   const service = new RouteService();
-  const tuples: string[] = [];
+  const coordinates: Coordinate[] = [];
   for (let i = 0; i < 60; i++) {
     const lng = -1.2 + i * 0.0009;
     const lat = 51.5 + Math.sin(i / 6) * 0.004;
-    tuples.push(`${lng},${lat}`);
+    coordinates.push({ lat, lng });
   }
-  const result = service.importRouteFromKML(kmlWith(tuples.join(' ')), {});
-  if (result.status !== 'success') throw new Error('fixture failed to import');
-  return result.route;
+  const form: RouteFormData = {
+    name: 'Projection',
+    description: 'Projection fixture',
+    location: 'Fixture',
+    difficulty: 'moderate',
+    coordinates,
+    tags: [],
+  };
+  return service.createRoute(form);
 };
 
 describe('route map projection (KV-2.3)', () => {

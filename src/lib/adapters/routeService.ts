@@ -8,13 +8,10 @@ import {
   DEMO_ROUTE_RN_DISTANCE_M,
 } from '../../data/demoRouteCoordinates';
 import {
-  exceedsDropAllowance,
-  parseKMLCoordinateList,
-  type ParsedCoordinateList,
   polylineLengthMeters,
   resampleCoordinates,
 } from '../utils/coordinateUtils';
-import { parseGeoJsonTrack, parseGpxTrack } from '../utils/trackParsers';
+import { routeTotalDistanceMeters } from '../utils/geoUtils';
 import type { GeometrySource } from '../types/index';
 import { difficultyFromDistanceKm } from '../domain/routeTimeEstimate';
 
@@ -54,20 +51,6 @@ export const GEOMETRY_SOURCE_TAG_PREFIX = 'geometry:';
  */
 export const DISTANCE_DISCREPANCY_THRESHOLD = 0.10;
 
-/** A parsed KML placemark with its coordinate sequence, ready to import as a route. */
-export interface KMLImportCandidate {
-  name: string;
-  description: string;
-  coordinates: Coordinate[];
-  /**
-   * Coordinates that were present in the file but unusable. Zero for a clean
-   * import; a small number means the file had junk rows that were skipped. An
-   * import where these exceed MAX_DROPPED_POINT_RATIO is refused outright, so
-   * this never reports a majority of the track (#191, KV-2).
-   */
-  droppedPoints: number;
-}
-
 export interface RownativeRouteImportData {
   id: string;
   name: string;
@@ -84,19 +67,6 @@ export interface RownativeRouteImportData {
   /** #753 FR1: gate centres where the course turns back. */
   stakeTurns?: Coordinate[];
 }
-
-/**
- * Discriminated union returned by importRouteFromKML:
- * - success: exactly one route was found and created
- * - error: the file could not be parsed or contained no valid routes
- * - selectionRequired: multiple placemarks found; caller must let the user choose one
- *   via finalizeKMLImport()
- */
-export type KMLImportResult =
-  | { status: 'success'; route: WaterRoute }
-  | { status: 'error'; error: string }
-  | { status: 'selectionRequired'; candidates: KMLImportCandidate[] };
-
 
 // Data service for water routes
 /**
@@ -258,218 +228,9 @@ export class RouteService {
     return newRoute;
   }
 
-  // Parse GPX XML into coordinates (trkpt or rtept)
-  private parseGPX(gpxXml: string): Coordinate[] {
-    try {
-      return parseGpxTrack(gpxXml).coordinates;
-    } catch {
-      return [];
-    }
-  }
-
-  // Parse GeoJSON string into coordinates (LineString / MultiLineString)
-  private parseGeoJSON(geojsonStr: string): Coordinate[] {
-    try {
-      return parseGeoJsonTrack(geojsonStr).coordinates;
-    } catch {
-      return [];
-    }
-  }
-
-  // Import route from a GPX string with metadata
-  importRouteFromGPX(gpxXml: string, meta: { name: string; difficulty: 'easy' | 'moderate' | 'hard'; location?: string; tags?: string[]; imageUrl?: string }): WaterRoute | undefined {
-    const coords = this.parseGPX(gpxXml);
-    if (coords.length === 0) return undefined;
-    
-    const routeData: RouteFormData = {
-      name: meta.name,
-      description: meta.name,
-      location: meta.location || 'Imported',
-      difficulty: meta.difficulty,
-      coordinates: coords,
-      tags: meta.tags || [],
-      imageUrl: meta.imageUrl,
-    };
-    return this.createRoute(routeData);
-  }
-
-  // Import route from a GeoJSON string
-  importRouteFromGeoJSON(geojsonStr: string, meta: { name: string; difficulty: 'easy' | 'moderate' | 'hard'; location?: string; tags?: string[]; imageUrl?: string }): WaterRoute | undefined {
-    const coords = this.parseGeoJSON(geojsonStr);
-    if (coords.length < 2) return undefined;
-    
-    const routeData: RouteFormData = {
-      name: meta.name,
-      description: meta.name,
-      location: meta.location || 'Imported',
-      difficulty: meta.difficulty,
-      coordinates: coords,
-      tags: meta.tags || [],
-      imageUrl: meta.imageUrl,
-    };
-    return this.createRoute(routeData);
-  }
-
   private calculateRouteDistance(coordinates: Coordinate[]): number {
     // One geodesic for the whole app (issue #194 R-9) — see distanceBetweenMeters.
     return parseFloat((polylineLengthMeters(coordinates) / 1000).toFixed(1));
-  }
-
-  // ── KML import ──────────────────────────────────────────────────────────
-
-  /**
-   * Parse the text content of a KML <coordinates> element.
-   *
-   * Each tuple is "lng,lat[,alt]"; altitude is ignored. Tuples that are not
-   * finite numbers or fall outside WGS-84 bounds are dropped and counted — the
-   * caller refuses the import if too many of them are (#191, KV-2).
-   */
-  private parseKMLCoordinates(text: string): ParsedCoordinateList {
-    return parseKMLCoordinateList(text);
-  }
-
-  /**
-   * Parse a KML 2.2 file and return import candidates.
-   * Each Placemark containing at least one LineString becomes one candidate.
-   *
-   * - Single candidate  → status 'success', route created immediately.
-   * - Multiple candidates → status 'selectionRequired'; call finalizeKMLImport() after the
-   *   user has chosen.
-   * - Parse/validation failure → status 'error'.
-   */
-  importRouteFromKML(
-    kmlString: string,
-    meta: {
-      name?: string;
-      difficulty?: 'easy' | 'moderate' | 'hard';
-      location?: string;
-      tags?: string[];
-    }
-  ): KMLImportResult {
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(kmlString, 'application/xml');
-
-      // DOMParser returns a parseerror element instead of throwing
-      if (doc.getElementsByTagName('parsererror').length > 0) {
-        return { status: 'error', error: 'Invalid XML: the file could not be parsed.' };
-      }
-
-      const root = doc.documentElement;
-      if (!root || root.localName.toLowerCase() !== 'kml') {
-        return { status: 'error', error: 'Not a KML file: the root element must be <kml>.' };
-      }
-
-      // Document-level fallback name/description (used when Placemark has none)
-      const docEl = doc.getElementsByTagNameNS('*', 'Document')[0];
-      const docName = docEl?.getElementsByTagNameNS('*', 'name')[0]?.textContent?.trim() ?? '';
-      const docDesc = docEl?.getElementsByTagNameNS('*', 'description')[0]?.textContent?.trim() ?? '';
-
-      const placemarkEls = Array.from(doc.getElementsByTagNameNS('*', 'Placemark'));
-      if (placemarkEls.length === 0) {
-        return { status: 'error', error: 'No <Placemark> elements found in the KML file.' };
-      }
-
-      const candidates: KMLImportCandidate[] = [];
-
-      for (const placemark of placemarkEls) {
-        const lineStrings = Array.from(placemark.getElementsByTagNameNS('*', 'LineString'));
-        if (lineStrings.length === 0) continue;
-
-        const name =
-          placemark.getElementsByTagNameNS('*', 'name')[0]?.textContent?.trim() ||
-          docName ||
-          meta.name ||
-          'KML Route';
-        const description =
-          placemark.getElementsByTagNameNS('*', 'description')[0]?.textContent?.trim() ||
-          docDesc ||
-          '';
-
-        // Merge coordinates from all LineStrings within this single Placemark
-        const coords: Coordinate[] = [];
-        let dropped = 0;
-        let total = 0;
-        for (const ls of lineStrings) {
-          const coordsText =
-            ls.getElementsByTagNameNS('*', 'coordinates')[0]?.textContent ?? '';
-          const parsed = this.parseKMLCoordinates(coordsText);
-          coords.push(...parsed.coordinates);
-          dropped += parsed.dropped;
-          total += parsed.total;
-        }
-
-        // A file this broken is not the file the user meant. Importing the
-        // readable tenth of it as though it were the whole route is worse than
-        // saying so.
-        if (exceedsDropAllowance({ coordinates: coords, dropped, total })) {
-          return {
-            status: 'error',
-            error:
-              `Could not read ${dropped} of ${total} coordinates in "${name}". ` +
-              'They are malformed or outside valid latitude/longitude range, ' +
-              'which usually means the file is truncated or in a different ' +
-              'coordinate system.',
-          };
-        }
-
-        if (coords.length >= 2) {
-          candidates.push({ name, description, coordinates: coords, droppedPoints: dropped });
-        }
-      }
-
-      if (candidates.length === 0) {
-        return {
-          status: 'error',
-          error:
-            'No valid route found in the KML file. Each <LineString> must contain at least 2 coordinate points with valid lat/lng values.',
-        };
-      }
-
-      if (candidates.length === 1) {
-        const route = this.createRoute({
-          name: meta.name || candidates[0].name,
-          description: candidates[0].description,
-          location: meta.location || 'Imported',
-          difficulty: meta.difficulty || 'moderate',
-          coordinates: candidates[0].coordinates,
-          tags: meta.tags ?? ['imported', 'kml'],
-          source: 'imported',
-        });
-        return { status: 'success', route };
-      }
-
-      return { status: 'selectionRequired', candidates };
-    } catch (e) {
-      return {
-        status: 'error',
-        error: 'Failed to parse KML file: ' + (e instanceof Error ? e.message : String(e)),
-      };
-    }
-  }
-
-  /**
-   * Create a WaterRoute from a KML candidate selected by the user after a
-   * selectionRequired result.
-   */
-  finalizeKMLImport(
-    candidate: KMLImportCandidate,
-    meta: {
-      name?: string;
-      difficulty?: 'easy' | 'moderate' | 'hard';
-      location?: string;
-      tags?: string[];
-    }
-  ): WaterRoute {
-    return this.createRoute({
-      name: meta.name || candidate.name,
-      description: candidate.description,
-      location: meta.location || 'Imported',
-      difficulty: meta.difficulty || 'moderate',
-      coordinates: candidate.coordinates,
-      tags: meta.tags ?? ['imported', 'kml'],
-      source: 'imported',
-    });
   }
 
   /** Find a previously imported route by its originating rownative course id. */
