@@ -42,20 +42,45 @@ export interface SceneryStreamEntry {
 const SILHOUETTE = /^(f1[0-2]-|f4[5-7]-|g\d\d-|e3[01]-woodland-block-)/;
 /** #726 FR7 — buildings: the boathouse/clubhouse tier and the regional kits. */
 const BUILDING = /^(b\d\d-|d-)/;
+/**
+ * #1189 FR1 — spans the river that are seen from well downstream: the `c*`
+ * bridges, the mid-size span group `g02`–`g05` (dams, piers and weirs that
+ * carry a deck), and the tier-g towers/dams in the regional kits.
+ */
+const SPAN = /^(c\d\d-|g0[2-5]-)/;
+/**
+ * #1189 FR1 — named landmarks: the `l-*` global landmarks and the
+ * `r-###-*` route landmarks stand metres tall and are visible from any
+ * stretch of the course — they have to arrive before the player can see
+ * them, not when a bridge is already across the frame.
+ */
+const LANDMARK = /^(l-|r-\d+-)/;
 /** #726 FR7 — how far ahead each kind is pre-streamed. */
 export const SILHOUETTE_LOOKAHEAD_METRES = 3000;
 /** #725 FR9 — the distant silhouettes (`…@far`, `…@mid`) stand 2-4 km out. */
 export const DISTANT_SILHOUETTE_LOOKAHEAD_METRES = 4500;
 export const BUILDING_LOOKAHEAD_METRES = 800;
+/**
+ * #1189 FR1 — the floor for spans and named landmarks. Measured on
+ * Willowbrook: a masonry bridge arrived at 8.9 s mid-ride at the old 600 m
+ * floor; 1500 m covers the far plane (2 km) multiplied by the 5 % fog
+ * transmittance mark on a clear afternoon, so a bridge no longer leaves
+ * its pool after the player can see it.
+ */
+export const SPAN_LANDMARK_LOOKAHEAD_METRES = 1500;
 
 /**
- * #726 FR7 — the look-ahead a model's kind needs: a silhouette is seen
- * kilometres out and a building some way past the trees, so each is asked
- * for before it can be seen; anything else at the plain floor.
+ * #726 FR7 / #1189 FR1 — the look-ahead a model's kind needs: a silhouette is
+ * seen kilometres out, a bridge or named landmark fifteen hundred metres out,
+ * a building some way past the trees; anything else at the plain floor.
  */
 export const streamLookaheadFloorFor = (id: string): number =>
   /@(far|mid)$/.test(id)
     ? DISTANT_SILHOUETTE_LOOKAHEAD_METRES
+    // Spans match before the broader silhouette group so `g02`-`g05`
+    // (dams/weirs/piers) take the 1.5 km floor and not the 3 km one.
+    : SPAN.test(id) || LANDMARK.test(id)
+    ? SPAN_LANDMARK_LOOKAHEAD_METRES
     : SILHOUETTE.test(id)
     ? SILHOUETTE_LOOKAHEAD_METRES
     : BUILDING.test(id)
@@ -287,11 +312,19 @@ export interface RegistrationQueue<T> {
   push(item: T): void;
   /** Hands the oldest waiting item to `register`; false when none waited. */
   drainOne(register: (item: T) => void): boolean;
+  /**
+   * #1189 FR4 — drain as many items as fit in a GPU-buffer-creation budget,
+   * measured in wall-clock milliseconds. Returns the number drained. Always
+   * drains at least one item while any are waiting, so a slow registration
+   * cannot starve the queue; stops once `now() - start >= budgetMs`.
+   */
+  drainBudget(register: (item: T) => void, budgetMs: number, now?: () => number): number;
   readonly pending: number;
 }
 
 export const createRegistrationQueue = <T>(): RegistrationQueue<T> => {
   const items: T[] = [];
+  const clock = (): number => performance.now();
   return {
     push: (item) => { items.push(item); },
     drainOne: (register) => {
@@ -300,9 +333,29 @@ export const createRegistrationQueue = <T>(): RegistrationQueue<T> => {
       register(item);
       return true;
     },
+    drainBudget: (register, budgetMs, now = clock) => {
+      let drained = 0;
+      const start = now();
+      while (items.length > 0) {
+        const item = items.shift();
+        if (item === undefined) break;
+        register(item);
+        drained += 1;
+        if (now() - start >= budgetMs) break;
+      }
+      return drained;
+    },
     get pending() { return items.length; },
   };
 };
+
+/**
+ * #1189 FR4 — the per-frame GPU-buffer-creation budget for scenery
+ * registration. One model's buffers take under a millisecond on the laptop
+ * and half a frame of the worst bundle on an Intel iGPU; 2 ms keeps the
+ * stream catching up on a backlog without eating the tier frame budget.
+ */
+export const SCENERY_REGISTER_BUDGET_MS = 2;
 
 /** #736 FR2 — how far the boat, or the far edge of its look-ahead, moves before the stream looks again. */
 export const STREAM_RECHECK_METERS = 5;

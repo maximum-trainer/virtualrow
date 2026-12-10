@@ -89,7 +89,7 @@ import {
   type WaterDetectionSummary,
 } from './waterDetectionSummary';
 import { createSceneryMeshPass } from '../passes/sceneryMesh';
-import { revealAlpha } from '../passes/sceneryReveal';
+import { revealAlpha, computeRevealVisibility } from '../passes/sceneryReveal';
 import { sceneryCastsShadowFor, sceneryDrawDistanceFor, sceneryShadowDistanceFor } from '../plan/sceneryDrawDistance';
 import {
   placeFurniture,
@@ -212,8 +212,10 @@ import {
   planSceneryStream,
   sceneryModelsToLoad,
   sceneryModelsToUnload,
+  SCENERY_REGISTER_BUDGET_MS,
   streamLookaheadMeters,
   streamNeedsRecheck,
+  type SceneryStreamEntry,
   type StreamLook,
   type CurveDistanceSample,
 } from './sceneryStreamPlan';
@@ -240,7 +242,7 @@ import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { createMsaaResolvePass, postFxaaFor, sceneSampleCountFor, setSceneSampleCount } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
 import { chromaticAberrationEnabled, tierCapsFor } from './tierCaps';
-import { publishSpeedMps, type Rower3DBuildings, type Rower3DScenery, type TelemetryHandles } from './telemetry';
+import { publishSpeedMps, type Rower3DBuildings, type Rower3DScenery, type Rower3DSceneryReveal, type TelemetryHandles } from './telemetry';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
 import { createPostFx, type PostFxCaps } from './postFx';
 import {
@@ -870,6 +872,7 @@ export const createRideScene = async (
   telemetry.scenery.failedIds = [];
   telemetry.scenery.frame = 0;
   telemetry.scenery.reveals = [];
+  telemetry.scenery.visibleReveals = 0;
   telemetry.scenery.nearStartIds = [];
   telemetry.scenery.registeredAtFirstFrame = null;
   telemetry.scenery.composed = [];
@@ -2013,6 +2016,10 @@ export const createRideScene = async (
     streamSamples,
   );
   const sceneryLoaded = new Set<string>();
+  // #1189 FR6 — reveal visibility reads each model's instanceXZ at register.
+  // Populated from the plan so the registration path is O(1) per model.
+  const entryById = new Map<string, SceneryStreamEntry>();
+  for (const entry of sceneryPlan) entryById.set(entry.id, entry);
   // #761 — scenery clearance from the centreline, re-measured whenever a
   // model is registered (instances are static once drawn). Test mode only.
   const sceneryClearance = emptySceneryClearance();
@@ -2080,22 +2087,64 @@ export const createRideScene = async (
         });
     }
   };
-  /** #726 FR5 — register at most one decoded model this frame. */
+  /**
+   * #1189 FR6 — a model's reveal visibility at register time, from the
+   * previous frame's camera (the current frame's is set later). The
+   * nearest instance to the eye drives it; the camera forward comes from
+   * `(lookAt - eye)` on the XZ plane. Null before the camera has run.
+   */
+  const revealVisibilityFor = (entry: SceneryStreamEntry | undefined) => {
+    if (!entry?.instanceXZ || !cameraRig.initialised) return null;
+    const eye = cameraRig.applied.position;
+    const look = cameraRig.applied.lookAt;
+    const fx = look[0] - eye[0];
+    const fz = look[2] - eye[2];
+    if (fx === 0 && fz === 0) return null;
+    const fovY = (cameraRig.applied.fov * Math.PI) / 180;
+    // Horizontal half-FOV from the vertical FOV and the viewport aspect.
+    const aspect = height > 0 && width > 0 ? width / height : 1;
+    const halfFovX = Math.atan(Math.tan(fovY / 2) * Math.max(1, aspect));
+    return computeRevealVisibility({
+      eyeX: eye[0],
+      eyeZ: eye[2],
+      forwardX: fx,
+      forwardZ: fz,
+      halfFovRadians: halfFovX,
+      fogNear: frame.fog[0],
+      fogFar: frame.fog[1],
+      instanceXZ: entry.instanceXZ,
+    });
+  };
+  /**
+   * #1189 FR4 — register as many decoded models this frame as fit the GPU
+   * buffer-creation budget, instead of exactly one. 2 ms keeps the stream
+   * catching up on a backlog (the first second recorded 25 models at HEAD,
+   * then one per frame for 11 frames) without eating the tier frame budget.
+   */
   const registerNextScenery = (): void => {
-    sceneryRegistrations.drainOne(({ id, decoded }) => {
+    sceneryRegistrations.drainBudget(({ id, decoded }) => {
       // #726 FR3 — fade it in from this frame rather than pop it in.
       registerSceneryModel(id, decoded, frame.time);
-      telemetry.scenery.reveals.push({
+      const vis = revealVisibilityFor(entryById.get(id));
+      const reveal = {
         id,
         registeredAtFrame: telemetry.scenery.frame,
         registeredAt: frame.time,
         revealAlpha: 0,
-      });
+      } as Rower3DSceneryReveal;
+      if (vis) {
+        reveal.distanceMeters = vis.distanceMeters;
+        reveal.inFrustum = vis.inFrustum;
+        reveal.fogTransmittance = vis.fogTransmittance;
+        reveal.visibleAtReveal = vis.visibleAtReveal;
+        if (vis.visibleAtReveal) telemetry.scenery.visibleReveals += 1;
+      }
+      telemetry.scenery.reveals.push(reveal);
       sceneryMeshPass.setInstances(id, sceneryInstancesFor(id));
       sceneryLoading.delete(id);
       sceneryLoaded.add(id);
       telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
-    });
+    }, SCENERY_REGISTER_BUDGET_MS);
   };
 
   // #735 VP-17 — the camera follows the rig target through damping and a
