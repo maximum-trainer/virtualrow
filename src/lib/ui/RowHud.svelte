@@ -14,8 +14,13 @@
   Playwright selectors keep resolving (AC2).
 -->
 <script lang="ts">
-  import { metricTiles, HUD_METRIC_LABEL, type HudMetric } from './rowHudPlan';
+  import { metricTiles, HUD_METRIC_LABEL, type HudLayout, type HudMetric } from './rowHudPlan';
   import { formatSplit, formatTime } from '../utils/formatters';
+  import {
+    averageSplitSecondsPer500,
+    metresPerStroke as metresPerStrokeFn,
+    projectedFinishMs,
+  } from '../domain/projectedFinish';
   import { formatGap } from '../../components/rower3d/ghost';
   import type { FullscreenControl } from './fullscreenControl';
   import type { CameraView } from './cameraView.svelte';
@@ -54,6 +59,21 @@
      * corner shows the fullscreen button alone.
      */
     camera?: { readonly view: CameraView; cycle: () => void } | null;
+    /**
+     * #1138 — rower-configurable tile layout. When null or empty for a given
+     * width the default list for that width is shown (FR4).
+     */
+    layout?: HudLayout | null;
+    /**
+     * #1138 — target the row is being measured against, for distance-remaining,
+     * time-remaining and projected finish. Null on a free row.
+     */
+    target?:
+      | { readonly kind: 'distance'; readonly metres: number }
+      | { readonly kind: 'time'; readonly ms: number }
+      | null;
+    /** #1138 — stroke count since the start, for metres-per-stroke. */
+    totalStrokes?: number | null;
   }
 
   let {
@@ -72,6 +92,9 @@
     ghost = null,
     lap = null,
     camera = null,
+    layout = null,
+    target = null,
+    totalStrokes = null,
   }: Props = $props();
 
   const CAMERA_VIEW_LABEL: Record<CameraView, string> = {
@@ -136,6 +159,10 @@
     switch (metric) {
       case 'split':
         return formatSplit(paceSecondsPer500);
+      case 'avgSplit': {
+        const avg = averageSplitSecondsPer500(elapsedMs, distanceMeters);
+        return formatSplit(avg);
+      }
       case 'spm':
         return `${strokeRate ?? '--'}`;
       case 'power':
@@ -144,12 +171,35 @@
         return `${heartRate ?? '--'}`;
       case 'distance':
         return `${Math.round(distanceMeters)}`;
+      case 'distanceRemaining': {
+        if (!target || target.kind !== 'distance') return '--';
+        return `${Math.max(0, Math.round(target.metres - distanceMeters))}`;
+      }
       case 'time':
         return formatTime(elapsedMs);
+      case 'timeRemaining': {
+        if (!target || target.kind !== 'time') return '--';
+        return formatTime(Math.max(0, target.ms - elapsedMs));
+      }
+      case 'projectedFinish': {
+        if (!target || target.kind !== 'distance') return '--';
+        const avg = averageSplitSecondsPer500(elapsedMs, distanceMeters);
+        const projected = projectedFinishMs({
+          elapsedMs,
+          distanceMetres: distanceMeters,
+          targetMetres: target.metres,
+          averageSplitSecondsPer500: avg,
+        });
+        return projected === null ? '--' : formatTime(projected);
+      }
+      case 'metresPerStroke': {
+        const mps = metresPerStrokeFn(distanceMeters, totalStrokes ?? 0);
+        return mps === null ? '--' : mps.toFixed(1);
+      }
     }
   };
 
-  const tiles = $derived(metricTiles(width));
+  const tiles = $derived(metricTiles(width, layout ?? { wide: null, narrow: null }));
 
   const gapLead = (gapMeters: number): 'level' | 'ahead' | 'behind' =>
     Math.abs(gapMeters) < 1 ? 'level' : gapMeters > 0 ? 'ahead' : 'behind';

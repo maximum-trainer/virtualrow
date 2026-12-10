@@ -32,7 +32,15 @@
   import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
   import { sunDirFor } from '$lib/renderer/plan/solarPosition';
   import { observeHudInsets } from '$lib/ui/hudInsets';
-  import { isCompactHud, type HudInsets } from '$lib/ui/rowHudPlan';
+  import { isCompactHud, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
+  import { hudLayoutPreferenceStore } from '$lib/adapters/hudLayoutPreferenceStore';
+  import { spokenCuesPreferenceStore } from '$lib/adapters/spokenCuesPreferenceStore';
+  import { spokenCuesService } from '$lib/adapters/spokenCuesService';
+  import {
+    initialSpokenCueState,
+    stepSpokenCues,
+    type SpokenCueState,
+  } from '$lib/domain/spokenCues';
   import { paletteFromPreference } from '$lib/renderer/plan/crewPalette';
   import { createPresencePublisher } from '$lib/adapters/presencePublisher';
   import { presenceService, type RemoteRower } from '$lib/adapters/presenceService';
@@ -250,6 +258,80 @@
   // Roster source: the stub snapshot. Replaced by the WS session's snapshot
   // when `__VR_PRESENCE__` is turned on.
   const remoteRowersSource = $derived(() => presenceSession?.snapshot() ?? []);
+
+  // #1138 — HUD layout + target + spoken cues.
+  let hudLayout = $state<HudLayout>(hudLayoutPreferenceStore.get());
+  $effect(() => {
+    const off = hudLayoutPreferenceStore.subscribe((next) => {
+      hudLayout = next;
+    });
+    hudLayout = hudLayoutPreferenceStore.get();
+    return off;
+  });
+
+  // Ride loop target in the HUD-friendly `distance | time | null` shape.
+  // #1138 FR2 — a free row and a route row have no finish-line projection.
+  const hudTarget = $derived.by<
+    { kind: 'distance'; metres: number } | { kind: 'time'; ms: number } | null
+  >(() => {
+    const loop = ride.effectiveLoop;
+    if (!loop) return null;
+    if (loop.target.kind === 'distance' && typeof loop.target.value === 'number') {
+      return { kind: 'distance', metres: loop.target.value };
+    }
+    if (loop.target.kind === 'time' && typeof loop.target.value === 'number') {
+      return { kind: 'time', ms: loop.target.value * 1000 };
+    }
+    return null;
+  });
+
+  // Spoken cues controller. Silent until the rower opts in. The row screen is
+  // the only place cues ever fire, so the state and the service lifecycle are
+  // owned here rather than in the layout.
+  let spokenCuesOn = $state(spokenCuesPreferenceStore.isEnabled());
+  let spokenCueState: SpokenCueState = initialSpokenCueState();
+  $effect(() => {
+    spokenCuesService.setVoice(spokenCuesPreferenceStore.getVoiceUri());
+    const offEnabled = spokenCuesPreferenceStore.subscribe((next) => {
+      spokenCuesOn = next;
+      if (!next) spokenCuesService.cancel();
+    });
+    const offVoice = spokenCuesPreferenceStore.subscribeVoice((next) => {
+      spokenCuesService.setVoice(next);
+    });
+    return () => {
+      offEnabled();
+      offVoice();
+    };
+  });
+
+  // Walk the controller on every render tick. Idempotent; it only speaks on
+  // a state transition (a new 500 m marker, a new interval, the start call).
+  $effect(() => {
+    if (!spokenCuesOn) return;
+    const phaseLabel: 'idle' | 'countdown' | 'go' | 'rowing' = (() => {
+      switch (ride.startSequence.phase) {
+        case 'counting':
+          return 'countdown';
+        case 'go':
+          return 'go';
+        case 'rowing':
+          return 'rowing';
+        default:
+          return 'idle';
+      }
+    })();
+    const next = stepSpokenCues(spokenCueState, {
+      nowMs: Date.now(),
+      distanceMetres: ride.currentSession?.distance ?? 0,
+      splitSecondsPer500: ride.pm5Data?.pace ?? null,
+      compliancePrompt: null,
+      startPhase: phaseLabel,
+      interval: null,
+    });
+    spokenCueState = next.state;
+    for (const text of next.utterances) spokenCuesService.speak(text);
+  });
 </script>
 
 <svelte:head>
@@ -371,6 +453,9 @@
             {fullscreen}
             camera={cameraView}
             ghost={ride.ghostGap}
+            layout={hudLayout}
+            target={hudTarget}
+            totalStrokes={ride.pm5Data?.strokeCount ?? null}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(

@@ -15,15 +15,42 @@ describe('rowHudPlan.metricTiles', () => {
     expect(metricTiles(390)).toEqual(['split', 'spm', 'hr', 'distance']);
   });
 
-  it('labels every metric with its unit', () => {
-    expect(HUD_METRIC_LABEL).toEqual({
-      split: 'Split (/500m)',
-      spm: 'SPM',
-      power: 'Power (W)',
-      hr: 'Heart Rate (bpm)',
-      distance: 'Meters',
-      time: 'Time',
-    });
+  it('labels every default metric with its unit', () => {
+    expect(HUD_METRIC_LABEL.split).toBe('Split (/500m)');
+    expect(HUD_METRIC_LABEL.spm).toBe('SPM');
+    expect(HUD_METRIC_LABEL.power).toBe('Power (W)');
+    expect(HUD_METRIC_LABEL.hr).toBe('Heart Rate (bpm)');
+    expect(HUD_METRIC_LABEL.distance).toBe('Meters');
+    expect(HUD_METRIC_LABEL.time).toBe('Time');
+  });
+
+  it('labels the #1138 optional metrics', () => {
+    expect(HUD_METRIC_LABEL.avgSplit).toBe('Avg Split (/500m)');
+    expect(HUD_METRIC_LABEL.distanceRemaining).toBe('Meters remaining');
+    expect(HUD_METRIC_LABEL.timeRemaining).toBe('Time remaining');
+    expect(HUD_METRIC_LABEL.projectedFinish).toBe('Projected finish');
+    expect(HUD_METRIC_LABEL.metresPerStroke).toBe('Meters/stroke');
+  });
+
+  it('uses a stored wide layout over the default when provided (#1138 FR2)', async () => {
+    const { metricTiles: tiles } = await import('../lib/ui/rowHudPlan');
+    expect(tiles(1280, { wide: ['split', 'avgSplit', 'projectedFinish'], narrow: null })).toEqual([
+      'split',
+      'avgSplit',
+      'projectedFinish',
+    ]);
+  });
+
+  it('falls back to the default when a stored layout is empty for this width', async () => {
+    const { metricTiles: tiles } = await import('../lib/ui/rowHudPlan');
+    expect(tiles(1280, { wide: null, narrow: ['split'] })).toEqual([
+      'split',
+      'spm',
+      'power',
+      'hr',
+      'distance',
+      'time',
+    ]);
   });
 });
 
