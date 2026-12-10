@@ -13,6 +13,7 @@ import {
   type ReconnectInfo,
   type ReconnectState,
 } from './bleReconnect';
+import { ForceCurveAssembler, decodeForceCurvePacket } from './forceCurveAssembler';
 
 /**
  * Infer which BLE sub-step failed inside pm5-base, which does its own
@@ -55,6 +56,7 @@ export class Concept2BluetoothService {
   };
   private userInitiatedDisconnect = false;
   private reconnect: BleReconnectController;
+  private forceCurveAssembler = new ForceCurveAssembler();
 
   constructor(reconnectEnv?: Partial<ReconnectEnvironment>) {
     const env: ReconnectEnvironment = {
@@ -135,6 +137,10 @@ export class Concept2BluetoothService {
       // developer field `drag_factor` on the session message so intervals.icu
       // shows it on the row summary (issue #999 FR3 follow-up).
       await this.pm5Wrapper.addEventListener('end-of-workout-summary', (e) => this.handlePM5Message({ type: 'end-of-workout-summary', data: e.data }));
+      // Force curve — characteristic 0x003D. Multi-packet per stroke; the
+      // adapter reassembles the curve and the UI reads it off `PM5Data`
+      // (issue #1137 FR1).
+      await this.pm5Wrapper.addEventListener('force-curve', (e) => this.handlePM5Message({ type: 'force-curve', data: e.data }));
 
       // Listen for disconnect events from the device
       await this.pm5Wrapper.addEventListener('disconnect', () => {
@@ -284,6 +290,9 @@ export class Concept2BluetoothService {
     await wrapper.addEventListener('end-of-workout-summary', (e) =>
       this.handlePM5Message({ type: 'end-of-workout-summary', data: e.data }),
     );
+    await wrapper.addEventListener('force-curve', (e) =>
+      this.handlePM5Message({ type: 'force-curve', data: e.data }),
+    );
     await wrapper.addEventListener('disconnect', () => {
       this.handleDisconnect();
     });
@@ -357,6 +366,19 @@ export class Concept2BluetoothService {
       // finalises a row, so the field is undefined for the whole stream
       // except for one frame at the end. See pm5-base.js (#999 FR3).
       if (data.dragFactor != null) parsed.dragFactor = Number(data.dragFactor);
+      // Per-stroke force curve (0x003D). Each 0x003D notification is one
+      // packet of a multi-packet frame; the assembler emits the completed
+      // curve when every sequence has arrived (#1137 FR1).
+      if (data.forceCurvePacket instanceof Uint8Array) {
+        const packet = decodeForceCurvePacket(data.forceCurvePacket);
+        if (packet) {
+          const completed = this.forceCurveAssembler.ingest(packet);
+          if (completed) {
+            parsed.forceCurve = completed;
+            this.emit('forceCurve', { curve: completed });
+          }
+        }
+      }
       Object.assign(this.pm5Data, parsed);
       this.emit('data', this.pm5Data);
     } catch (e) {

@@ -330,6 +330,12 @@ export interface PM5Data {
    * the row ends; absent on FTMS rowers (#999 FR3 follow-up).
    */
   dragFactor?: number;
+  /**
+   * Latest reassembled force curve for one stroke (Newtons), from PM5
+   * characteristic 0x003D (#1137 FR1). Set when a stroke's last force-curve
+   * packet arrives, left in place until the next completes. Absent on FTMS.
+   */
+  forceCurve?: readonly number[];
 }
 
 // Single heart rate sample captured from BLE Heart Rate Measurement characteristic
