@@ -30,13 +30,21 @@ export const isRestSegment = (segment: WorkoutSegment | undefined): boolean =>
  * light a green "on target" for a workout that never asked for anything.
  * `off-target` covers being outside a target whose direction is unknown.
  */
-export type ComplianceState = 'untargeted' | 'on-target' | 'too-fast' | 'too-slow' | 'off-target';
+export type ComplianceState =
+  | 'untargeted'
+  | 'settling'
+  | 'on-target'
+  | 'too-fast'
+  | 'too-slow'
+  | 'off-target';
 
 export const complianceOf = (
   progress: Pick<WorkoutProgress, 'isOnTarget' | 'deviationPercent'>,
   segment: WorkoutSegment,
 ): ComplianceState => {
   if (!segmentHasTarget(segment)) return 'untargeted';
+  // #1179 FR4 — null is the settling state, not "on target".
+  if (progress.isOnTarget === null) return 'settling';
   if (progress.isOnTarget) return 'on-target';
 
   const deviation = progress.deviationPercent ?? 0;
@@ -48,6 +56,7 @@ export const complianceOf = (
 /** Human-readable copy for each compliance state. */
 export const COMPLIANCE_LABELS: Record<ComplianceState, string> = {
   untargeted: 'No target',
+  settling: 'Settling…',
   'on-target': 'On target',
   'too-fast': 'Ease off',
   'too-slow': 'Push on',

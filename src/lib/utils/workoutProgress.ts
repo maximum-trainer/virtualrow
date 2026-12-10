@@ -45,6 +45,21 @@ const POWER_TARGET_TOLERANCE_PERCENT = 10;
  */
 const COMPLIANCE_STROKE_WINDOW = 4;
 const COMPLIANCE_HR_WINDOW_SECONDS = 5;
+/**
+ * #1179 FR3 — time-window fallback for a source that reports no stroke
+ * count (FTMS rowers whose stroke-count field was being dropped, demo
+ * rows). When no stroke sample has been seen the last {@link
+ * COMPLIANCE_TIME_WINDOW_SECONDS} of pace / power readings are averaged
+ * instead, so the panel moves off "Settling…" within six seconds.
+ */
+const COMPLIANCE_TIME_WINDOW_SECONDS = 6;
+
+interface TimeSample {
+  t: number;
+  pace?: number;
+  power?: number;
+  spm?: number;
+}
 
 /**
  * #1139 FR2 — rate band tolerance, in spm. A segment that asks for r18–20
@@ -82,6 +97,10 @@ export class WorkoutProgressController {
   private lastStrokeCount = -1;
   /** #1127 FR4 — last 5 s of HR samples, same reset rules as strokes. */
   private hrSamples: HrSample[] = [];
+  /** #1179 FR3 — time-windowed samples for sources with no stroke count. */
+  private timeSamples: TimeSample[] = [];
+  /** #1179 FR4 — when the segment began (session seconds) for the settle check. */
+  private segmentStartT = 0;
 
   constructor(workout: StructuredWorkout) {
     this.workout = workout;
@@ -198,6 +217,8 @@ export class WorkoutProgressController {
       this.strokeSamples = [];
       this.lastStrokeCount = -1;
       this.hrSamples = [];
+      this.timeSamples = [];
+      this.segmentStartT = elapsedSeconds;
     } else {
       this.progress.isComplete = true;
       this.progress.segmentProgress = 100;
@@ -235,6 +256,19 @@ export class WorkoutProgressController {
         this.hrSamples.shift();
       }
     }
+
+    // #1179 FR3 — time window, populated for every reading. The compliance
+    // check reads strokes first; this is only consulted when no stroke
+    // sample is available.
+    const timeSample: TimeSample = { t };
+    if (pace !== undefined) timeSample.pace = pace;
+    if (power !== undefined) timeSample.power = power;
+    if (typeof reading.spm === 'number') timeSample.spm = reading.spm;
+    this.timeSamples.push(timeSample);
+    const timeCutoff = t - COMPLIANCE_TIME_WINDOW_SECONDS;
+    while (this.timeSamples.length > 0 && (this.timeSamples[0]?.t ?? t) < timeCutoff) {
+      this.timeSamples.shift();
+    }
   }
 
   private windowMean(values: Array<number | undefined>): number | undefined {
@@ -254,10 +288,20 @@ export class WorkoutProgressController {
 
     const segment = this.progress.currentSegment;
 
-    const windowPace = this.windowMean(this.strokeSamples.map((s) => s.pace));
-    const windowPower = this.windowMean(this.strokeSamples.map((s) => s.power));
+    // #1179 FR3 — judge on strokes when any have been seen; otherwise the
+    // 6 s time window picks up FTMS rowers and the demo row, which never
+    // emitted a strokeCount. HR stays on its own time window as before.
+    const useStrokes = this.strokeSamples.length > 0;
+    const windowPace = useStrokes
+      ? this.windowMean(this.strokeSamples.map((s) => s.pace))
+      : this.windowMean(this.timeSamples.map((s) => s.pace));
+    const windowPower = useStrokes
+      ? this.windowMean(this.strokeSamples.map((s) => s.power))
+      : this.windowMean(this.timeSamples.map((s) => s.power));
     const windowHr = this.windowMean(this.hrSamples.map((s) => s.hr));
-    const windowRate = this.windowMean(this.strokeSamples.map((s) => s.spm));
+    const windowRate = useStrokes
+      ? this.windowMean(this.strokeSamples.map((s) => s.spm))
+      : this.windowMean(this.timeSamples.map((s) => s.spm));
 
     const deviations: { pace?: number; power?: number; hr?: number; rate?: number } = {};
 
@@ -333,7 +377,23 @@ export class WorkoutProgressController {
     );
     const worstMagnitude = sampled.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
     const worst = sampled.find((v) => Math.abs(v) === worstMagnitude);
-    const isOnTarget = sampled.every((v) => v === 0);
+    // #1179 FR4 — during the first second of a targeted segment, or before
+    // any usable sample lands, isOnTarget is null so the panel shows a
+    // neutral "Settling…" rather than a false "On target". A segment
+    // without targets stays `true` as before.
+    const hasTargets =
+      segment.targetPaceMin !== undefined ||
+      segment.targetPower !== undefined ||
+      segment.targetHeartRateMin !== undefined ||
+      segment.targetRateMin !== undefined;
+    const sinceSegmentStart = reading.t - this.segmentStartT;
+    // A real stroke sample is trusted at once; without strokes we wait a
+    // second of time-windowed data before leaving the settle state so a
+    // single out-of-band reading doesn't flash "Ease off" at t=0.1.
+    const stillSettling =
+      hasTargets &&
+      (sampled.length === 0 || (!useStrokes && sinceSegmentStart < 1));
+    const isOnTarget = stillSettling ? null : sampled.every((v) => v === 0);
 
     this.progress.isOnTarget = isOnTarget;
     this.progress.deviationPercent = worst ?? 0;

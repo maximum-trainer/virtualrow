@@ -398,14 +398,15 @@ export class FTMSBluetoothService {
       offset += 2; // uint16, seconds — not used
     }
 
-    void strokeCount;
-
     // Update accumulated state based on field-presence flags; explicit zeroes
     // are preserved when a field is present. Stroke rate keeps its 0.5 spm
     // resolution — the wire is uint8 at 0.5 spm (§4.9.1.1) and the earlier
     // `Math.round` threw the half away; rounding, if any, is a display choice
     // (#1123 FR4). Average pace (§4.9.1.6) is exposed here so callers can
     // show the rower's own running average rather than only the live value.
+    // #1179 FR1 — stroke count is published so the 4-stroke compliance
+    // window sees FTMS rowers. Basic data (bit 0 = 0) carries it; a "More
+    // Data" frame keeps the last value.
     this.latestData = {
       pace: hasInstPace ? instantPace : this.latestData.pace,
       averagePace: hasAvgPace ? avgPace : this.latestData.averagePace,
@@ -413,6 +414,7 @@ export class FTMSBluetoothService {
       elapsedTime: hasElapsedTime ? elapsedTime : this.latestData.elapsedTime,
       power: hasInstPower ? instantPower : this.latestData.power,
       cadence: !hasMoreData ? strokeRate : this.latestData.cadence,
+      strokeCount: !hasMoreData ? strokeCount : this.latestData.strokeCount,
       heartRate: hasHeartRate ? heartRate : this.latestData.heartRate,
       calories: hasEnergy ? calories : this.latestData.calories,
     };

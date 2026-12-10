@@ -517,7 +517,13 @@ export interface WorkoutProgress {
   segmentProgress: number; // percentage (0-100)
   totalElapsedTime: number; // seconds into entire workout
   totalProgress: number; // percentage (0-100)
-  isOnTarget: boolean; // whether user is meeting target metrics
+  /**
+   * Whether the rower is meeting the segment's target metrics. `null` during
+   * the first seconds of a segment with targets and no usable sample yet —
+   * the panel shows a neutral "Settling…" state rather than a false "On
+   * target" (#1179 FR4).
+   */
+  isOnTarget: boolean | null;
   deviationPercent?: number; // how far off target (positive = too fast, negative = too slow)
   isComplete?: boolean; // true when the final segment has completed
   /**
