@@ -701,6 +701,37 @@ describe('RouteEnrichmentService', () => {
       expect(stub.overpassCalls()).toHaveLength(2);
     });
 
+    // #1181 FR3 — elevation lives on a different host (Open-Meteo), so an
+    // Overpass outage must not take relief down with it. Without this, the
+    // Charles River case in the 10 Dec 2026 review played flat (`relief:
+    // null`) even though Open-Meteo answered 200. The water shape is still
+    // the generic fallback here; only the elevations are real.
+    it('keeps real elevations when Overpass fails but Open-Meteo answers', async () => {
+      const stub = createFetchStub({
+        overpassStatus: 504,
+        elevationFor: (index) => 100 + index * 10,
+      });
+      const service = new RouteEnrichmentService(stub.fetch, localStorage);
+
+      const enrichment = await service.enrichRoute(routeFixture);
+
+      expect(enrichment.source).toBe('fallback');
+      expect(enrichment.elevationSource).toBe('network');
+      expect(enrichment.elevations).toEqual([100, 110, 120, 130]);
+      expect(stub.elevationCalls().length).toBeGreaterThan(0);
+    });
+
+    it('leaves the fallback flat when Overpass and Open-Meteo both fail', async () => {
+      const stub = createFetchStub({ overpassStatus: 504, elevationStatus: 500 });
+      const service = new RouteEnrichmentService(stub.fetch, localStorage);
+
+      const enrichment = await service.enrichRoute(routeFixture);
+
+      expect(enrichment.source).toBe('fallback');
+      expect(enrichment.elevationSource).toBeUndefined();
+      expect(enrichment.elevations.every((e) => e === 0)).toBe(true);
+    });
+
     it('gives up on a query that never answers, and tries the mirror', async () => {
       vi.useFakeTimers();
       try {
