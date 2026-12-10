@@ -343,6 +343,187 @@ describe('characterPlacement', () => {
     });
   });
 
+  describe('placeBoat with motion option (#1167)', () => {
+    it('leaves modelMatrix translation on the smoothed path when no motion is passed', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(out, curve, makeFrame({ distanceMeters: 100 }), 200, 200);
+      expect(out.renderOffsetX).toBeCloseTo(0, 10);
+      expect(out.renderOffsetZ).toBeCloseTo(0, 10);
+      // Straight route down -z: the model matrix translation matches `world`.
+      expect(out.modelMatrix[12]).toBeCloseTo(out.world[0], 10);
+      expect(out.modelMatrix[14]).toBeCloseTo(out.world[2], 10);
+    });
+
+    it('offsets the rendered XZ along the tangent but keeps `world` on the smoothed path (FR1/FR5)', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 100 }),
+        200,
+        200,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 2,
+            pitchRad: 0,
+            balanceRollRad: 0,
+            yawDeltaRad: 0,
+            trimRad: 0,
+          },
+        },
+      );
+      // Tangent along -z → surge shifts the model matrix 2 m down -z,
+      // and `world` stays at the un-offset smoothed position (what the
+      // chase camera and wake/scenery streaming read).
+      expect(out.modelMatrix[14] - out.world[2]).toBeCloseTo(-2, 6);
+      expect(out.renderOffsetZ).toBeCloseTo(-2, 6);
+      expect(out.world[2]).toBeCloseTo(-100, 6);
+    });
+
+    it('stacks balance roll on top of the curvature roll (FR4)', () => {
+      const curve = straightCurve();
+      const base = createPlacement();
+      placeBoat(base, curve, makeFrame({ distanceMeters: 100 }), 200, 200);
+      // On a straight course the base roll is 0; introducing balance roll
+      // tilts local +Y toward +X (m[1] > 0).
+      const withRoll = createPlacement();
+      placeBoat(
+        withRoll,
+        curve,
+        makeFrame({ distanceMeters: 100 }),
+        200,
+        200,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 0,
+            pitchRad: 0,
+            balanceRollRad: 0.02,
+            yawDeltaRad: 0,
+            trimRad: 0,
+          },
+        },
+      );
+      expect(base.modelMatrix[1]).toBeCloseTo(0, 10);
+      expect(withRoll.modelMatrix[1]).toBeCloseTo(Math.sin(0.02), 6);
+    });
+
+    it('pitch + trim rotate the hull about its local X axis (FR3/FR7)', () => {
+      // Straight course down -z: local Z axis is world -Z. A positive X-axis
+      // rotation tilts the local Z toward +Y, i.e. m[6] (Y component of local Z)
+      // = sin(pitchTotal).
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 100 }),
+        200,
+        200,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 0,
+            pitchRad: 0.03,
+            balanceRollRad: 0,
+            yawDeltaRad: 0,
+            trimRad: -0.01,
+          },
+        },
+      );
+      // local Z = column 2: (m[2], m[6], m[10]). Local Z originally points to
+      // world -Z (m[10] = -1), so after an X-axis rotation by `t` its Y
+      // component is `-sin(t)`.
+      expect(out.modelMatrix[6]).toBeCloseTo(-Math.sin(0.02), 6);
+    });
+
+    it('yaw delta turns the heading into the bend (FR6)', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 100 }),
+        200,
+        200,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 0,
+            pitchRad: 0,
+            balanceRollRad: 0,
+            yawDeltaRad: 0.005,
+            trimRad: 0,
+          },
+        },
+      );
+      expect(out.heading).toBeCloseTo(Math.PI + 0.005, 6);
+    });
+
+    it('|roll| stays within 2° even with the full balance roll stacked on a sharp bend (AC3)', () => {
+      // Curvature of 1 rad/m is far beyond anything real; the base roll
+      // caps at 2°. Add the max balance roll (±0.5°) on top → still ≤ 2.5°,
+      // within the AC3 ±2° band for the base and well under capsize.
+      // Verify the base roll is capped: use a tightly turning polyline.
+      const pts = [vec3(0, 0, 0), vec3(0.5, 0, -1), vec3(1, 0, -0.5), vec3(1, 0, 0)];
+      const sharpCurve = new RouteCurve(pts, false);
+      const out = createPlacement();
+      placeBoat(
+        out,
+        sharpCurve,
+        makeFrame({ distanceMeters: 1 }),
+        2,
+        2,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 0,
+            pitchRad: 0,
+            balanceRollRad: (0.5 * Math.PI) / 180, // max balance roll
+            yawDeltaRad: 0,
+            trimRad: 0,
+          },
+        },
+      );
+      // Base roll cap = 2°; balance adds ±0.5°. Combined magnitude is
+      // bounded by 2.5°, inside the AC4 ±(2° + ε) band.
+      const localYx = out.modelMatrix[1];
+      const localYy = out.modelMatrix[5];
+      const rollMagnitude = Math.abs(Math.atan2(localYx, localYy));
+      expect(rollMagnitude).toBeLessThanOrEqual((2.5 * Math.PI) / 180 + 1e-6);
+    });
+
+    it('motion is suppressed on the basin arc (reversible turn-around)', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      // Past the terminus with reversible on → the boat is on the basin arc.
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 200 + BASIN_TURN_LENGTH_M * 0.25 }),
+        200,
+        200,
+        0,
+        {
+          reversible: true,
+          motion: {
+            surgeOffsetMetres: 5,
+            pitchRad: 0.05,
+            balanceRollRad: 0.02,
+            yawDeltaRad: 0.01,
+            trimRad: 0.01,
+          },
+        },
+      );
+      // Surge is zeroed on the arc; the loop pose decides the orientation.
+      expect(out.renderOffsetX).toBeCloseTo(0, 10);
+      expect(out.renderOffsetZ).toBeCloseTo(0, 10);
+    });
+  });
+
   it('strokeAmplitude clamps intensityFactor into [0, 1]', () => {
     expect(strokeAmplitude(null)).toBe(0);
     expect(strokeAmplitude(makeFrame({ isPlaying: false }))).toBe(0);

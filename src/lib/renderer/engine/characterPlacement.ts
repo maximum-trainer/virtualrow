@@ -10,7 +10,13 @@
  */
 
 import { vec3, type Vec3 } from '../math/vec3';
-import { mat4, mat4FromRotationY, mat4FromRotationZ, mat4Multiply } from '../math/mat4';
+import {
+  mat4,
+  mat4FromRotationX,
+  mat4FromRotationY,
+  mat4FromRotationZ,
+  mat4Multiply,
+} from '../math/mat4';
 import type { Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import type { RideFrame } from './rideFrame';
@@ -37,6 +43,33 @@ export interface PlacementState {
   /** #748 FR4 — +1 forward, −1 reverse. Always +1 unless `reversible` was
    *  on when placeBoat ran. */
   direction: 1 | -1;
+  /**
+   * #1167 FR1 — surge offset in world units baked into `modelMatrix`.
+   * `world` stays on the un-offset smoothed path (chase camera, wake,
+   * scenery streaming read it); the scull / fallback hull matrix picks up
+   * the surge through `modelMatrix` directly. Zero when no motion was
+   * passed to `placeBoat`.
+   */
+  renderOffsetX: number;
+  renderOffsetZ: number;
+}
+
+/**
+ * #1167 — within-stroke motion deltas (`src/lib/renderer/plan/boatMotion.ts`)
+ * applied to the player boat on top of the smoothed placement. Scull-only;
+ * ghost / fleet / remote keep their flat transforms.
+ */
+export interface BoatMotion {
+  /** Signed along-tangent position offset in metres (FR1). */
+  surgeOffsetMetres: number;
+  /** Bow pitch in radians (X axis), FR3. */
+  pitchRad: number;
+  /** Stroke-synced balance roll in radians (Z axis), stacks on curvature roll — FR4. */
+  balanceRollRad: number;
+  /** Signed yaw delta in radians (Y axis), stacks on tangent heading — FR6. */
+  yawDeltaRad: number;
+  /** Fore-aft trim in radians (X axis), stacks on pitch — FR7. */
+  trimRad: number;
 }
 
 const makeTranslation = (out: Mat4, x: number, y: number, z: number): Mat4 => {
@@ -58,6 +91,8 @@ export const createPlacement = (): PlacementState => ({
   distanceMeters: 0,
   heading: 0,
   direction: 1,
+  renderOffsetX: 0,
+  renderOffsetZ: 0,
 });
 
 // #736 — scratch for `placeBoat`, which runs for the player, the ghost and
@@ -66,6 +101,8 @@ const placeScratch = {
   point: { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 },
   rotY: mat4(),
   rotZ: mat4(),
+  rotX: mat4(),
+  rotYZ: mat4(),
   rot: mat4(),
   trans: mat4(),
 };
@@ -89,13 +126,20 @@ export const placeBoat = (
   // included on the signature so callers that know it don't recompute.
   _curveLengthMetres: number,
   lateralOffsetX = 0,
-  options: { reversible?: boolean; basinRadiusM?: number; basinTurnRadiusM?: number } = {},
+  options: {
+    reversible?: boolean;
+    basinRadiusM?: number;
+    basinTurnRadiusM?: number;
+    motion?: BoatMotion;
+  } = {},
 ): PlacementState => {
   if (!curve || !frame) {
     out.progress = 0;
     out.distanceMeters = 0;
     out.heading = 0;
     out.direction = 1;
+    out.renderOffsetX = 0;
+    out.renderOffsetZ = 0;
     makeTranslation(out.modelMatrix, lateralOffsetX, BOAT_HEIGHT_Y, 0);
     out.world[0] = lateralOffsetX;
     out.world[1] = BOAT_HEIGHT_Y;
@@ -186,7 +230,7 @@ export const placeBoat = (
   // no longer reads it (#1033).
   void basinRadius;
 
-  const { rotY, rotZ, rot, trans } = placeScratch;
+  const { rotY, rotZ, rotX, rotYZ, rot, trans } = placeScratch;
   // Yaw: tangent heading, flipped by `direction` so the boat points down
   // the route the way it is moving. In the basin, the hull follows the
   // loop round the buoy.
@@ -196,24 +240,49 @@ export const placeBoat = (
   } else if (direction === -1) {
     yaw += Math.PI;
   }
-  mat4FromRotationY(rotY, yaw);
   // #571 boat lean: curvature roll flips with the direction so a right-
   // handed bend read forward reads the same mirror-way back (AC5).
   const curvature = onBasinArc ? 0 : routeCurvatureAt(curve, progress, total) * direction;
-  const roll = boatRollRadians(curvature);
-  mat4FromRotationZ(rotZ, roll);
-  mat4Multiply(rot, rotY, rotZ);
+  const baseRoll = boatRollRadians(curvature);
+  // #1167 — within-stroke deltas stack on top of the base yaw / roll and
+  // introduce pitch + trim about the boat's local X axis. Suppressed on
+  // the basin arc so the loop-round-the-buoy pose stays clean.
+  const motion = options.motion;
+  const applyMotion = !!motion && !onBasinArc;
+  const yawDelta = applyMotion ? motion!.yawDeltaRad : 0;
+  const addRoll = applyMotion ? motion!.balanceRollRad : 0;
+  const pitchTotal = applyMotion ? motion!.pitchRad + motion!.trimRad : 0;
+  const surgeMetres = applyMotion ? motion!.surgeOffsetMetres : 0;
+  // Surge pushes the rendered hull along the boat's forward direction.
+  // Reverse-direction rowing points the hull the other way, and the
+  // surge should still move the boat forward from the rower's view.
+  const surgeX = tx * surgeMetres * direction;
+  const surgeZ = tz * surgeMetres * direction;
+  mat4FromRotationY(rotY, yaw + yawDelta);
+  mat4FromRotationZ(rotZ, baseRoll + addRoll);
+  if (applyMotion) {
+    mat4FromRotationX(rotX, pitchTotal);
+    mat4Multiply(rotYZ, rotY, rotZ);
+    mat4Multiply(rot, rotYZ, rotX);
+  } else {
+    mat4Multiply(rot, rotY, rotZ);
+  }
   const translateY = onBasinArc ? WATER_SURFACE_Y + BOAT_HEIGHT_Y : point.position[1] + BOAT_HEIGHT_Y;
-  makeTranslation(trans, worldX + px, translateY, worldZ + pz);
+  makeTranslation(trans, worldX + px + surgeX, translateY, worldZ + pz + surgeZ);
   mat4Multiply(out.modelMatrix, trans, rot);
 
   out.progress = progress;
   out.distanceMeters = Math.max(0, frame.distanceMeters);
-  out.heading = yaw;
+  out.heading = yaw + yawDelta;
   out.direction = direction;
+  // `world` stays on the un-offset smoothed path — the chase camera, wake
+  // trail and scenery streaming read it, and FR5 pins them to the mean so
+  // the boat surges within the frame (#1167 FR1 / FR5).
   out.world[0] = worldX + px;
   out.world[1] = translateY;
   out.world[2] = worldZ + pz;
+  out.renderOffsetX = surgeX;
+  out.renderOffsetZ = surgeZ;
   return out;
 };
 
