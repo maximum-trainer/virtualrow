@@ -18,6 +18,11 @@
   import type { C2PushPreferenceStore } from '../../lib/adapters/c2PushPreferenceStore';
   import type { C2AuthService } from '../../lib/adapters/c2AuthService';
   import type { C2PushResult } from '../../lib/adapters/c2PushService';
+  import type {
+    WorkoutStoreSaveFailure,
+    onSaveFailure,
+    saveCompletedSession,
+  } from '../../lib/adapters/localStorageWorkoutStore';
 
   interface Props {
     session: WorkoutSession;
@@ -36,6 +41,10 @@
     c2Preference?: C2PushPreferenceStore;
     c2Auth?: C2AuthService;
     c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
+    /** #1170 — storage-save-failure wiring. */
+    subscribeSaveFailures?: typeof onSaveFailure;
+    retrySave?: typeof saveCompletedSession;
+    reportCrash?: (input: { kind: 'storage.save.failed' }) => void;
   }
 
   let {
@@ -52,6 +61,9 @@
     c2Preference,
     c2Auth,
     c2Push,
+    subscribeSaveFailures,
+    retrySave,
+    reportCrash,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
@@ -82,4 +94,7 @@
   c2Preference={c2Preference}
   c2Auth={c2Auth}
   c2Push={c2Push}
+  subscribeSaveFailures={subscribeSaveFailures}
+  retrySave={retrySave}
+  reportCrash={reportCrash}
 />
