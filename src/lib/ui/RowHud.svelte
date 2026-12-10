@@ -79,6 +79,7 @@
     side: 'Side',
     bow: 'Bow',
     high: 'High',
+    cockpit: 'Cockpit',
   };
 
   /**

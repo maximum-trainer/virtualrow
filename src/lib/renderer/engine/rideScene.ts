@@ -3142,6 +3142,9 @@ export const createRideScene = async (
       dt: cameraDt,
       aspect: height > 0 ? width / height : 1,
       reducedMotion: reducedMotionQuery?.matches ?? false,
+      // #1136 FR3 — the cockpit view couples a small head bob to the
+      // sculler's slide; other views ignore the field.
+      strokePhase: phase,
       // A spec's seek teleports the boat; the camera goes with it.
       snap: seekMeters !== null,
     });
