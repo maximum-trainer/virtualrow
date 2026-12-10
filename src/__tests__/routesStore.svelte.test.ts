@@ -324,6 +324,55 @@ describe('RoutesStore enrichment on select', () => {
     expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
   });
 
+  // #1181 FR4 — retry re-runs the live pipeline for a route that landed on
+  // the synthetic fallback. The Row screen's "Map data unavailable" notice
+  // offers this.
+  it('retries an enrichment and re-runs the live pipeline', async () => {
+    const services = stubServices([route('7')]);
+    let calls = 0;
+    (services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>).mockImplementation(
+      async () => {
+        calls += 1;
+        return { source: calls === 1 ? 'fallback' : 'network' } as never;
+      },
+    );
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    const stop = $effect.root(() => {
+      store.selectRoute(route('7'));
+    });
+    try {
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(calls).toBe(1);
+      expect(store.routeEnrichments['7']?.source).toBe('fallback');
+
+      store.retryEnrichment(route('7'));
+      expect(store.routeEnrichmentLoading['7']).toBe(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(calls).toBe(2);
+      expect(store.routeEnrichments['7']?.source).toBe('network');
+      expect(store.routeEnrichmentLoading['7']).toBe(false);
+    } finally {
+      stop();
+    }
+  });
+
+  // Retry is a no-op for a route that has no map data (the demo route,
+  // and every route for a signed-out guest). Without this the Row screen's
+  // notice would mount for guests who never had Overpass called in the
+  // first place.
+  it('does not retry a route that needs no map data', async () => {
+    const services = stubServices([route('1')]);
+    const store = new RoutesStore(services);
+    store.load();
+    store.retryEnrichment(route('1'));
+    await Promise.resolve();
+    expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
+  });
+
   it('refreshes stale cached enrichment in the background', () => {
     const services = stubServices([route('7')]);
     (services.routeEnrichmentService.readCached as ReturnType<typeof vi.fn>).mockReturnValue({
