@@ -439,7 +439,7 @@ export interface RideSceneOpts {
    * look) when omitted. A route's own `scenery.season` wins, and in tests
    * `window.__ROWER3D_SEASON`.
    */
-  season?: Season;
+  season?: Season | string;
   /**
    * #748 FR3 / NFR2 — turn-around rows. When on, continued rowing past the
    * finish arcs the player boat through a basin and back down the route in
