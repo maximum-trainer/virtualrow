@@ -10,6 +10,8 @@
 <script lang="ts">
   import type { CrashReportsPreferencePort } from '../ports';
   import { crashReportsPreferenceStore as defaultStore } from '../adapters/crashReportsPreferenceStore';
+  import { spokenCuesPreferenceStore } from '../adapters/spokenCuesPreferenceStore';
+  import { spokenCuesService } from '../adapters/spokenCuesService';
   import './SettingsPanel.css';
 
   interface Props {
@@ -44,6 +46,53 @@
   function handleToggle(next: boolean) {
     enabled = next;
     crashReportsPreferenceStore.setEnabled(next);
+  }
+
+  // #1138 — spoken-cue toggle. Default off (FR4). The service is silent until
+  // the rower flips the switch, and the switch is the gesture a browser needs
+  // before SpeechSynthesis will say anything.
+  // svelte-ignore state_referenced_locally
+  let spokenCuesEnabled = $state(spokenCuesPreferenceStore.isEnabled());
+  // svelte-ignore state_referenced_locally
+  let spokenCuesVoice = $state(spokenCuesPreferenceStore.getVoiceUri());
+  let voices = $state<ReturnType<typeof spokenCuesService.listVoices>>([]);
+
+  $effect(() => spokenCuesPreferenceStore.subscribe((next) => (spokenCuesEnabled = next)));
+  $effect(() => spokenCuesPreferenceStore.subscribeVoice((next) => (spokenCuesVoice = next)));
+
+  $effect(() => {
+    // Voices are loaded asynchronously on every browser we care about.
+    voices = spokenCuesService.listVoices();
+    const synth = (globalThis as unknown as { speechSynthesis?: { onvoiceschanged: unknown } })
+      .speechSynthesis;
+    if (!synth) return;
+    const handler = () => {
+      voices = spokenCuesService.listVoices();
+    };
+    (synth as unknown as { onvoiceschanged: (() => void) | null }).onvoiceschanged = handler;
+    return () => {
+      (synth as unknown as { onvoiceschanged: (() => void) | null }).onvoiceschanged = null;
+    };
+  });
+
+  function handleSpokenCuesToggle(next: boolean) {
+    spokenCuesEnabled = next;
+    spokenCuesPreferenceStore.setEnabled(next);
+    if (next) {
+      // A browser will not let SpeechSynthesis say the first thing without a
+      // gesture; the toggle is that gesture, and a sample tells the rower the
+      // voice is working.
+      spokenCuesService.speak('Spoken cues on');
+    } else {
+      spokenCuesService.cancel();
+    }
+  }
+
+  function handleVoiceChange(uri: string) {
+    const next = uri === '' ? null : uri;
+    spokenCuesVoice = next;
+    spokenCuesPreferenceStore.setVoiceUri(next);
+    spokenCuesService.setVoice(next);
   }
 </script>
 
@@ -109,6 +158,38 @@
               report leaves your browser.
             </li>
           </ul>
+        {/if}
+      </section>
+
+      <!-- #1138 — spoken cues (default off). -->
+      <section class="settings-section" aria-labelledby="settings-cues-title">
+        <h3 id="settings-cues-title">Spoken cues</h3>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            checked={spokenCuesEnabled}
+            onchange={(e) => handleSpokenCuesToggle(e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label">Call out splits and intervals</span>
+        </label>
+        <p class="settings-helper">
+          Your browser reads out each 500 m split, interval starts and ends,
+          and a start call.
+        </p>
+        {#if spokenCuesEnabled && voices.length > 0}
+          <label class="settings-helper" for="settings-cues-voice">
+            Voice
+            <select
+              id="settings-cues-voice"
+              value={spokenCuesVoice ?? ''}
+              onchange={(e) => handleVoiceChange(e.currentTarget.value)}
+            >
+              <option value="">Browser default</option>
+              {#each voices as voice (voice.uri)}
+                <option value={voice.uri}>{voice.name} ({voice.lang})</option>
+              {/each}
+            </select>
+          </label>
         {/if}
       </section>
     </aside>
