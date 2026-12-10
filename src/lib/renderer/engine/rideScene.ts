@@ -2776,13 +2776,10 @@ export const createRideScene = async (
     let visibleFleet = 0;
     // #736 — telemetry rows are reused, one per visible slot.
     const fleetTelemetry = telemetry.fleet.members;
-    // #1128 FR6 — fleet rides on the rate-curve-derived driveFraction so
-    // member boats keep a believable rhythm without piggybacking on the
-    // player's PM5 timings.
-    const fleetPhase = warpPhase(
-      phase,
-      driveFractionFromRate(strokeClock.smoothedCadenceSpm),
-    );
+    // #1140 FR1 — each member owns its own stroke clock
+    // (`member.strokePhase`, `member.cadenceSpm`), advanced in
+    // `advanceFleetInPlace` from the member's own effective pace via
+    // `cadenceForPace`. Amplitude still rides the player's intensity.
     const fleetAmp = strokeAmplitude(rideFrame);
     for (let i = 0; i < fleetMembers.length && visibleFleet < FLEET_INSTANCE_CAPACITY; i += 1) {
       const member = fleetMembers[i];
@@ -2846,14 +2843,21 @@ export const createRideScene = async (
         const memberCrew = ownCrew ? playerCrew : member.crew;
         const place = fleetPlacements[slot];
         const trs = scullBoatTrs(fleetScullTrs[slot], place.world, place.heading);
-        // D4a — the player's stroke, shifted by the member's own offset.
-        const memberSweep = oarSweep(memberCrew, (fleetPhase + strokeOffset) % 1, fleetAmp);
+        // #1140 FR1 — each member strokes on its own clock: its own
+        // `strokePhase` is advanced per frame by its own cadence in
+        // `advanceFleetInPlace`, so a pace boat at 1:45 and a player
+        // at 2:10 end up on different rates, not just offset in phase.
+        const memberPhase = member.strokePhase;
+        const memberWarped = warpPhase(
+          memberPhase,
+          driveFractionFromRate(member.cadenceSpm),
+        );
+        const memberSweep = oarSweep(memberCrew, memberWarped, fleetAmp);
         const memberPose = scullPoseScratch.fleet;
         memberPose.boatTrs = trs;
         memberPose.sweep = memberSweep;
         memberPose.stroke = crewStrokePose(memberCrew, memberSweep);
         // #1129 — each fleet member reads its own warped phase.
-        const memberWarped = (fleetPhase + strokeOffset) % 1;
         memberPose.bladeHeightRad = bladeHeightAngleRad(memberWarped);
         memberPose.featherRad = featherAngleRad(memberWarped);
         for (const prim of prims) {
