@@ -21,7 +21,9 @@
   import LoopConfigPanel from './LoopConfigPanel.svelte';
   import RouteThumbnail from './RouteThumbnail.svelte';
   import ConditionsPicker from './ConditionsPicker.svelte';
+  import SeasonPicker from './SeasonPicker.svelte';
   import SoundPicker from './SoundPicker.svelte';
+  import type { Season, SeasonChoice } from './seasonChoiceStore.svelte';
   import type { ConditionsChoice } from './useConditions.svelte';
   import type { Conditions } from '../../components/rower3d/conditions';
   import { persistDirection, type RouteDirection } from './routeDirectionStore';
@@ -46,6 +48,10 @@
     conditionsChoice: ConditionsChoice;
     conditionsResolved: Conditions;
     onConditionsChange: (choice: ConditionsChoice) => void;
+    /** #1185 FR5 — season picker (Auto resolves from date and route lat). */
+    seasonChoice: SeasonChoice;
+    seasonResolved: Season;
+    onSeasonChange: (choice: SeasonChoice) => void;
     /** Sound picker: on/off + volume for the row (#1006 item 3). */
     soundEnabled: boolean;
     soundVolume: number;
@@ -73,6 +79,9 @@
     conditionsChoice,
     conditionsResolved,
     onConditionsChange,
+    seasonChoice,
+    seasonResolved,
+    onSeasonChange,
     soundEnabled,
     soundVolume,
     onSoundToggle,
@@ -342,6 +351,14 @@
           choice={conditionsChoice}
           resolved={conditionsResolved}
           onChange={onConditionsChange}
+        />
+      </section>
+
+      <section class="route-config-dialog__section">
+        <SeasonPicker
+          choice={seasonChoice}
+          resolved={seasonResolved}
+          onChange={onSeasonChange}
         />
       </section>
 
