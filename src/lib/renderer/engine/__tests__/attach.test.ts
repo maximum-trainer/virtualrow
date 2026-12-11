@@ -1203,6 +1203,77 @@ describe('far shadow cascades redraw less often (#727 FR2)', () => {
   });
 });
 
+describe('static shadows are cached (#1187 FR3)', () => {
+  type Shadowed = WithTest & {
+    _telemetry: { shadows: { cascades: number; cascadesDrawn?: number; staticCascadesDrawn?: number; draws: number; staticDraws?: number } };
+  };
+  const frameAt = (distanceMeters: number, holdBoat: boolean) => () => ({
+    paceSPer500: 120,
+    distanceMeters,
+    cadence: 24,
+    isPlaying: !holdBoat,
+    holdBoat,
+    finished: false,
+    intensityFactor: 1,
+    elapsedSeconds: 30,
+    ghost: null,
+  });
+
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+
+  it('Scenario: the boat held still for 60 frames draws static casters on at most 2 of them', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: frameAt(100, true),
+    })) as unknown as Shadowed;
+    let framesWithStatic = 0;
+    let cascadesDrawn = 0;
+    for (let i = 0; i < 60; i++) {
+      renderer._frameOnce();
+      clock += 33;
+      if ((renderer._telemetry.shadows.staticCascadesDrawn ?? 0) > 0) framesWithStatic += 1;
+      cascadesDrawn += renderer._telemetry.shadows.cascadesDrawn ?? 0;
+    }
+    expect(framesWithStatic).toBeLessThanOrEqual(2);
+    // The movers are still drawn into every due cascade.
+    expect(cascadesDrawn).toBeGreaterThanOrEqual(60);
+    renderer.dispose();
+  });
+
+  it('redraws a cascade\'s static casters once the boat has rowed past its margin', async () => {
+    let distance = 100;
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: () => frameAt(distance, false)(),
+    })) as unknown as Shadowed;
+    let staticCascades = 0;
+    for (let i = 0; i < 120; i++) {
+      distance += 2;
+      clock += 33;
+      renderer._frameOnce();
+      staticCascades += renderer._telemetry.shadows.staticCascadesDrawn ?? 0;
+    }
+    // 240 m: the near cascade re-centres many times, the far ones a few, but
+    // far fewer than the 120 + 60 + 30 redraws the cadence alone would do.
+    expect(staticCascades).toBeGreaterThan(3);
+    expect(staticCascades).toBeLessThan(120);
+    renderer.dispose();
+  });
+});
+
 describe('GPU-time governor (#1187 FR5)', () => {
   type Gov = WithTest & {
     _telemetry: {
