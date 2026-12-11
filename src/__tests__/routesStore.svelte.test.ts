@@ -33,6 +33,47 @@ function stubServices(routes: WaterRoute[]): Services {
   } as unknown as Services;
 }
 
+// #1202 — file import is gone, so the long-route e2e harness loads synthetic
+// courses through this seam instead of a GeoJSON upload.
+describe('RoutesStore.loadTestRoute', () => {
+  it('creates the route from [lng, lat] pairs and selects it', () => {
+    const catalogue: WaterRoute[] = [];
+    const services = stubServices(catalogue);
+    const createRoute = vi.fn((data: { name: string; coordinates: { lat: number; lng: number }[] }) => {
+      const created = route('synthetic', { name: data.name, coordinates: data.coordinates });
+      catalogue.push(created);
+      return created;
+    });
+    (services.routeService as unknown as { createRoute: typeof createRoute }).createRoute = createRoute;
+    const store = new RoutesStore(services);
+
+    const stop = $effect.root(() => {
+      const loaded = store.loadTestRoute('Synthetic Course', [
+        [-0.1, 51.45],
+        [-0.1, 51.46],
+      ]);
+      expect(createRoute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Synthetic Course',
+          coordinates: [
+            { lat: 51.45, lng: -0.1 },
+            { lat: 51.46, lng: -0.1 },
+          ],
+        }),
+      );
+      expect(loaded.name).toBe('Synthetic Course');
+      expect(store.selectedRoute?.id).toBe('synthetic');
+      expect(store.routes.map((r) => r.id)).toEqual(['synthetic']);
+    });
+    stop();
+  });
+
+  it('refuses a line with fewer than two points', () => {
+    const store = new RoutesStore(stubServices([]));
+    expect(() => store.loadTestRoute('Too short', [[0, 0]])).toThrow(/at least two/);
+  });
+});
+
 // #542 P1 Routes screen: the catalogue store ported from App.tsx state.
 describe('RoutesStore', () => {
   let cleanup: (() => void) | undefined;

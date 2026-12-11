@@ -104,6 +104,12 @@
       | { kind: 'none' }
       | { kind: 'best' }
       | { kind: 'pace'; paceSPer500: number; displayName?: string };
+    // #1202 — routes come only from rownative.icu now, so the long-route
+    // e2e specs load their synthetic courses here instead of via file upload.
+    (window as unknown as Record<string, unknown>).__TEST_LOAD_ROUTE = (
+      name: string,
+      lngLat: readonly (readonly number[])[],
+    ): string => routes.loadTestRoute(name, lngLat).id;
     (window as unknown as Record<string, unknown>).__TEST_SET_GHOST_CHOICE = (
       choice: GhostChoiceSeam,
     ): void => {
