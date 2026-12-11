@@ -144,7 +144,14 @@ import {
 } from '../plan/crewPalette';
 import { dominantGrassProfile } from '../plan/grassDensityPlan';
 import { publishBoatSource, publishFallback } from './health';
-import { cascadeDue, computeCascades, createComputedCascades } from './cascadedShadows';
+import {
+  cascadeDue,
+  computeCascades,
+  createComputedCascades,
+  createStaticCascadeCache,
+  refitStaticCascadeCache,
+  staticCacheHolds,
+} from './cascadedShadows';
 import {
   createPlacement,
   placeBoat,
@@ -205,6 +212,7 @@ import { assembleRenderStats, emptyPanelStats, writePanelStats } from './frameRe
 import { clearRenderStats, recordRenderStats } from '../renderStats';
 import { noteRowGovernorStep, noteRowTierDropDue, readRowGeneration, recordRowFrame, setRowRenderScale } from '../rowPerformance';
 import { createDisplayInterval, createGpuGovernor, type GovernorAction, type ProbeResult } from '../plan/gpuGovernor';
+import { mergeNodeGeometry } from '../plan/scullNodeMerge';
 
 /** #737 FR3 — passes whose draws `renderStats.groups` already counts one by one. */
 const GROUPED_PASSES = new Set(['scenery', 'sceneryMesh', 'buildings']);
@@ -833,6 +841,8 @@ export const createRideScene = async (
   const shadowScratch = new Float32Array(80);
   /** #727 FR2 — which cascades hold a tile drawn by this scene. */
   const cascadeDrawn = [false, false, false, false];
+  // #1187 FR3 — each cascade's static-cache footprint.
+  const staticCaches = [createStaticCascadeCache(), createStaticCascadeCache(), createStaticCascadeCache(), createStaticCascadeCache()];
   // #1187 FR5 — the GPU-time governor: render scale first, then a far
   // cascade where shedding it pays, then a tier on the next row. Per scene,
   // so a device-lost rebuild starts it fresh.
@@ -1244,33 +1254,43 @@ export const createRideScene = async (
       const model = await decoderPool.decodeModel(assetUrl(`/assets/boat/${crewGlb}`), {
         preserveNodeTransforms: true,
       });
-      // #736 — every primitive of this scull shares one instance buffer, so
-      // a frame uploads the whole boat (player, ghost, fleet) in one write.
-      sceneryMeshPass.reserveInstanceGroup(prefix, model.primitives.length, SCULL_INSTANCES);
+      // #1187 — one mesh per articulated node, not one per GLB primitive.
+      // glTF splits the scull into a primitive per material (251 of them),
+      // and each was its own draw in the lit pass, in every shadow cascade,
+      // and again for the ghost and the fleet: ~670 lit draws and ~460 shadow
+      // draws a cascade at medium. A node's primitives share its transform,
+      // its picker slot and its visibility, and the colour is per vertex
+      // anyway, so they merge into one mesh with nothing lost (56 nodes).
+      const byNode = new Map<string, number[]>();
       for (let i = 0; i < model.primitives.length; i += 1) {
         const prim = model.primitives[i];
+        const key = `${prim.nodeName ?? ''}|${prim.groupName ?? ''}`;
+        const list = byNode.get(key);
+        if (list) list.push(i);
+        else byNode.set(key, [i]);
+      }
+      // #736 — every node of this scull shares one instance buffer, so
+      // a frame uploads the whole boat (player, ghost, fleet) in one write.
+      sceneryMeshPass.reserveInstanceGroup(prefix, byNode.size, SCULL_INSTANCES);
+      let nodeIndex = 0;
+      for (const members of byNode.values()) {
+        const parts = members.map((m) => model.primitives[m]).filter((p) => p !== undefined);
+        const prim = parts[0];
+        if (!prim) continue;
+        const i = nodeIndex;
+        nodeIndex += 1;
         const id = `${prefix}:${i}`;
-        // Each primitive is one GLB material = one picker slot (or none).
-        // Prefer the leaf node name (e.g. `Torso_Spine_part`) and fall back
-        // to the articulated group (`LeftOar`) when the loader only kept
-        // the latter.
+        // Each node is one picker slot (or none). Prefer the leaf node name
+        // (e.g. `Torso_Spine_part`) and fall back to the articulated group
+        // (`LeftOar`) when the loader only kept the latter.
         const slotKey = prim.nodeName ?? prim.groupName;
         const slot = slotKey ? classifyPaintSlot(slotKey) : undefined;
+        const merged = mergeNodeGeometry(parts);
         // GLB primitives today ship one scalar baseColor per primitive; the
-        // engine fans that out to one flat per-vertex buffer below so a
-        // palette change can rewrite the same bytes. Cached so a reset to
-        // default is one writeBuffer with no second GLB fetch.
-        const vertexCount = prim.positions.length / 3;
-        const authoredColors = new Float32Array(vertexCount * 4);
-        {
-          const [r, g, b, a] = prim.baseColor;
-          for (let v = 0; v < vertexCount; v += 1) {
-            authoredColors[v * 4] = r;
-            authoredColors[v * 4 + 1] = g;
-            authoredColors[v * 4 + 2] = b;
-            authoredColors[v * 4 + 3] = a;
-          }
-        }
+        // engine fans each out over its own vertices in one per-vertex buffer
+        // so a palette change can rewrite the same bytes. Cached so a reset
+        // to default is one writeBuffer with no second GLB fetch.
+        const authoredColors = merged.colors;
         // Apply the initial appearance up-front so attach(..., { appearance })
         // skips a first-frame flash of the baked colour.
         const initialColors = slot && paint
@@ -1278,14 +1298,16 @@ export const createRideScene = async (
           : authoredColors;
         sceneryMeshPass.register({
           id,
-          positions: prim.positions,
-          normals: prim.normals,
-          indices: prim.indices,
+          positions: merged.positions,
+          normals: merged.normals,
+          indices: merged.indices,
           baseColor: prim.baseColor,
           colors: initialColors,
           // #728 FR1 / #713: the player, the race ghost, the fleet.
           maxInstances: SCULL_INSTANCES,
           instanceGroup: { name: prefix, index: i },
+          // #1187 FR3 — moves every frame: shadowed outside the static cache.
+          dynamic: true,
         });
         if (paint) boatScullMeshIds.push(id);
         const nodeWorld = mat4();
@@ -1465,6 +1487,8 @@ export const createRideScene = async (
     device,
     atlas,
     scenePools,
+    // #1187 FR3 — static casters drawn once per cascade and reused.
+    staticCache: true,
     // #890 FR3 — buildings pool retired; their shadow caster is the
     // kit-mesh pass, handled by the sceneryMeshPass depth path below.
     charactersMesh,
@@ -3718,14 +3742,23 @@ export const createRideScene = async (
         dst.refresh = due;
         cascadeDrawn[i] = true;
         if (due) {
-          dst.viewProj.set(computed.cascades[i].viewProj);
-          shadowCpu.cascadeViewProj[i].set(computed.cascades[i].viewProj);
-          shadowCpu.cascadeRadius[i] = computed.cascades[i].radius;
+          // #1187 FR3 — the cascade is drawn with its static cache's widened
+          // footprint; that is redrawn only once the slice outgrows it.
+          const need = computed.cascades[i];
+          const cache = staticCaches[i];
+          const version = sceneryMeshPass.staticCasterVersion;
+          const holds = staticCacheHolds(cache, need, lightDirection, version);
+          if (!holds) refitStaticCascadeCache(cache, need, lightDirection, version, atlas.tileSize);
+          dst.staticRedraw = !holds;
+          dst.viewProj.set(cache.viewProj);
+          shadowCpu.cascadeViewProj[i].set(cache.viewProj);
+          shadowCpu.cascadeRadius[i] = cache.radius;
         }
         shadowCpu.cascadeSplits[i] = computed.splits[i] ?? 0;
       } else {
         // A shed cascade is redrawn in full if it comes back.
         cascadeDrawn[i] = false;
+        staticCaches[i].valid = false;
         shadowCpu.cascadeViewProj[i].fill(0);
         shadowCpu.cascadeSplits[i] = 0;
         shadowCpu.cascadeRadius[i] = 0;

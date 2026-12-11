@@ -5,7 +5,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { computeCascades, createComputedCascades, practicalSplits } from '../cascadedShadows';
+import {
+  STATIC_CACHE_MARGIN,
+  computeCascades,
+  createComputedCascades,
+  createStaticCascadeCache,
+  practicalSplits,
+  refitStaticCascadeCache,
+  staticCacheHolds,
+} from '../cascadedShadows';
+import fc from 'fast-check';
 import type { Vec3 } from '../../math/vec3';
 
 const vec = (x: number, y: number, z: number): Vec3 =>
@@ -182,5 +191,60 @@ describe('cascade refresh cadence (#727 FR2)', () => {
     for (let frame = 0; frame < 16; frame += 1) {
       expect(cascadeDue(1, 3, frame, true) && cascadeDue(2, 3, frame, true)).toBe(false);
     }
+  });
+});
+
+describe('the static shadow cache (#1187 FR3)', () => {
+  const light = vec(-0.4, -0.8, -0.3);
+  const cfg = (x: number) => ({
+    cascades: 3,
+    near: 0.5,
+    far: 400,
+    fovY: Math.PI / 3,
+    aspect: 16 / 9,
+    camPos: vec(x, 3, 0),
+    camForward: vec(1, -0.1, 0),
+    camUp: vec(0, 1, 0),
+    lightDirection: light,
+    tileTexels: 1024,
+  });
+
+  it('holds while the camera has not moved, for every cascade', () => {
+    const need = computeCascades(cfg(0));
+    for (let i = 0; i < 3; i++) {
+      const cascade = need.cascades[i]!;
+      const cache = refitStaticCascadeCache(createStaticCascadeCache(), cascade, light, 1, 1024);
+      expect(staticCacheHolds(cache, cascade, light, 1)).toBe(true);
+      expect(cache.radius).toBeGreaterThanOrEqual(cascade.radius * (1 + STATIC_CACHE_MARGIN) - 1e-6);
+    }
+  });
+
+  it('holds while the camera moves less than the margin, and lets go past it', () => {
+    const start = computeCascades(cfg(0));
+    const far = start.cascades[2]!;
+    const cache = refitStaticCascadeCache(createStaticCascadeCache(), far, light, 1, 1024);
+    const slack = cache.radius - far.radius;
+    expect(staticCacheHolds(cache, computeCascades(cfg(slack * 0.5)).cascades[2]!, light, 1)).toBe(true);
+    expect(staticCacheHolds(cache, computeCascades(cfg(slack * 1.5)).cascades[2]!, light, 1)).toBe(false);
+  });
+
+  it('lets go when the sun moves or the static casters change', () => {
+    const need = computeCascades(cfg(0)).cascades[1]!;
+    const cache = refitStaticCascadeCache(createStaticCascadeCache(), need, light, 1, 1024);
+    expect(staticCacheHolds(cache, need, vec(-0.4, -0.7, -0.3), 1)).toBe(false);
+    expect(staticCacheHolds(cache, need, light, 2)).toBe(false);
+    expect(staticCacheHolds(createStaticCascadeCache(), need, light, -1)).toBe(false);
+  });
+
+  it('law: a held cache always covers the slice it is used for', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -50, max: 50, noNaN: true }), fc.integer({ min: 0, max: 2 }), (dx, i) => {
+        const cache = refitStaticCascadeCache(createStaticCascadeCache(), computeCascades(cfg(0)).cascades[i]!, light, 1, 1024);
+        const need = computeCascades(cfg(dx)).cascades[i]!;
+        if (!staticCacheHolds(cache, need, light, 1)) return;
+        const d = Math.hypot(need.centre[0] - cache.centre[0], need.centre[1] - cache.centre[1], need.centre[2] - cache.centre[2]);
+        expect(d + need.radius).toBeLessThanOrEqual(cache.radius + 1e-6);
+      }),
+    );
   });
 });
