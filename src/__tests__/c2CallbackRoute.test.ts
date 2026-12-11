@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // prerender with a trailing slash or the callback 404s on every deploy.
 describe('Concept2 OAuth callback route', () => {
   it('prerenders as a directory index so the trailing-slash redirect URI resolves', async () => {
-    const route = await import('../routes/auth/c2/callback/+page');
+    const route = await import('../routes/(app)/auth/c2/callback/+page');
     expect(route.trailingSlash).toBe('always');
   });
 });
