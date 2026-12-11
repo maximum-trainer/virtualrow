@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WaterRoute } from '../lib/types/index';
 import {
   ELEVATION_API_URL,
+  TOWPATH_CORRIDOR_METERS,
   OVERPASS_API_URL,
   OVERPASS_MIRROR_URL,
   buildOverpassWaterQuery,
@@ -689,7 +690,7 @@ describe('RouteEnrichmentService', () => {
       const stub = createFetchStub({ elements: [...DEFAULT_OVERPASS_ELEMENTS, towpath] });
       const service = new RouteEnrichmentService(stub.fetch, localStorage);
       const enrichment = await service.enrichRoute(routeFixture);
-      expect(stub.overpassCalls()[1]?.query).toContain('way["highway"~"^(footway|path|cycleway)$"](around:80,');
+      expect(stub.overpassCalls()[1]?.query).toContain(`way["highway"~"^(footway|path|cycleway)$"](around:${TOWPATH_CORRIDOR_METERS},`);
       const strip = enrichment.towpaths!;
       expect(strip.left).toMatch(/^-+$/);
       expect(strip.right).toMatch(/[a-z]/);
