@@ -4,6 +4,8 @@ import {
   CEILING_CLEARANCE_METRES,
   FOV_MAX_RATE_DEG_PER_S,
   POSITION_TAU,
+  STERN_CAMERA_BACK_METRES,
+  STERN_CAMERA_FOV,
   VIEW_BLEND_SECONDS,
   bendSignFromTangents,
   createCameraRig,
@@ -217,5 +219,29 @@ describe('bendSignFromTangents (#735 FR5)', () => {
     expect(bendSignFromTangents(tangent, ahead(0.2), -1)).toBe(-1);
     expect(bendSignFromTangents(tangent, ahead(-0.2), 1)).toBe(1);
     expect(bendSignFromTangents(tangent, ahead(0), 0)).toBe(0);
+  });
+});
+
+describe('stern close-up (Dan, 11 Dec)', () => {
+  it('draws at the stern view\'s fixed FOV, not the speed-coupled one', () => {
+    const rig = createCameraRig();
+    const first = step(rig, { x: 100, speed: 4, view: 'stern' });
+    expect(first.fov).toBeCloseTo(STERN_CAMERA_FOV, 5);
+    expect(first.position[0]).toBeCloseTo(100 - STERN_CAMERA_BACK_METRES, 5);
+    let x = 100;
+    for (let i = 0; i < 120; i += 1) {
+      x += 4 * DT;
+      step(rig, { x, speed: 4, view: 'stern' });
+    }
+    expect(step(rig, { x, speed: 4, view: 'stern' }).fov).toBeCloseTo(STERN_CAMERA_FOV, 5);
+  });
+
+  it('eases into the stern FOV on a V switch, then back out', () => {
+    const rig = createCameraRig();
+    step(rig, { x: 0, speed: 4 });
+    for (let i = 0; i < 60; i += 1) step(rig, { x: 0, speed: 4, view: 'stern' });
+    expect(step(rig, { x: 0, speed: 4, view: 'stern' }).fov).toBeCloseTo(STERN_CAMERA_FOV, 3);
+    const back = step(rig, { x: 0, speed: 4, view: 'chase' });
+    expect(back.fov).toBeGreaterThan(STERN_CAMERA_FOV);
   });
 });
