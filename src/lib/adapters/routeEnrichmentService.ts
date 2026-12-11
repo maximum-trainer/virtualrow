@@ -64,6 +64,7 @@ const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v5:`;
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
 import { shoreBiomesAlong, type ShoreBiomeStrip } from '../utils/shoreBiomes';
+import { readOverpassElements } from './overpassReply';
 import {
   profileAt,
   seededBiomeScheduleFor,
@@ -253,10 +254,6 @@ export interface OverpassElement {
     role: string;
     geometry?: OverpassGeometryPoint[];
   }>;
-}
-
-interface OverpassResponse {
-  elements?: OverpassElement[];
 }
 
 interface ElevationResponse {
@@ -1635,8 +1632,10 @@ export class RouteEnrichmentService {
       if (!response.ok) {
         throw new Error(`Overpass request failed with HTTP ${response.status}`);
       }
-      const payload = (await Promise.race([response.json(), timeout])) as OverpassResponse;
-      return payload.elements ?? [];
+      // #1233 FR1 — a 200 carrying a "runtime error" remark, or a body that
+      // is not Overpass JSON, throws here: `postOverpass` then tries the
+      // mirror, and a failure is never cached as "no water" or "no buildings".
+      return await Promise.race([readOverpassElements(response), timeout]);
     } finally {
       clearTimeout(timer);
     }
