@@ -564,7 +564,7 @@ const bboxString = (bounds: BoundingBox) =>
 /** #741 FR4 — the building corridor: the route buffered by this, not its bounding box. */
 export const SCENERY_CORRIDOR_METERS = 300;
 /** #1146 FR3 — paths further out than this are not the river's towpath. */
-export const TOWPATH_CORRIDOR_METERS = 80;
+export const TOWPATH_CORRIDOR_METERS = 150;
 const CORRIDOR_SPACING_METERS = 100;
 const CORRIDOR_MAX_POINTS = 200;
 
