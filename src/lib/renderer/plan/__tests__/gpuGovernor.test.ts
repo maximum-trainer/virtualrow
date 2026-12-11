@@ -39,6 +39,15 @@ describe('GPU-time governor (#1187 FR5)', () => {
     expect(g.steps).toBe(0);
   });
 
+  // Laptop, 11 Dec: an RTX 2070 at 5 ms of GPU and 11–13 ms of CPU was scaled to
+  // 0.7 when the budget read GPU + CPU. A smaller picture cannot cut CPU time;
+  // that is #1149's CPU governor's to handle.
+  it('leaves a CPU-heavy frame alone when the GPU has headroom', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    expect(run(g, 0, 30_000, { dtMs: 16.7, gpuMs: 5.5, cpuMs: 13 }).actions).toEqual([]);
+    expect(g.renderScale).toBe(1);
+  });
+
   it('leaves a frame inside the budget alone', () => {
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
     expect(run(g, 0, 60_000, light).actions).toEqual([]);
