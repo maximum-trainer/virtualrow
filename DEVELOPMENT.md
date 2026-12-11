@@ -460,7 +460,29 @@ https://<org>.github.io/virtualrow/
 
 ### Updating the landing page
 
-Edit `docs/index.html` — it is a self-contained static file with no build step.
+The site is generated (#1258, #1257). Do not edit the HTML by hand:
+
+| Page | Source |
+|---|---|
+| `docs/index.html` (landing) | `docs/site/content.json` |
+| `docs/developers.html` (stack + engineering docs) | `docs/site/content.json` (`developers`) |
+| `docs/evolution.html` ("How VirtualRow grew") | `docs/evolution/milestones.json` + `docs/evolution/*.png` |
+| `docs/changelog.html` | `git log` (`scripts/build-changelog.mjs`) |
+
+Edit the JSON, run `npm run build:site`, and commit the source and the output
+together; `scripts/__tests__/build-site.test.mjs` fails while a committed page
+is stale. Facts the code owns are filled in at build time, never typed into
+the copy: `{courseCount}` / `{courseCountries}` from
+`public/assets/rownative/rownative-index.json`, `{tierCount}` / `{tierList}`
+from `KNOWN_TIERS`, `{demoRouteName}` / `{demoRouteKm}` from
+`src/data/demoRouteCoordinates.ts`. The deploy runs
+`node scripts/build-site.mjs --images` after it overlays fresh marketing shots,
+so image sizes and the WebP derivatives under `docs/site/img/` follow them.
+
+**New era on the evolution page (#1257 D3-a):** at a dev→main promotion that
+ships a headline feature, add an entry to `docs/evolution/milestones.json` and
+its screenshot as `docs/evolution/YYYY-MM-<what>.png` (≤ 300 KB, with alt
+text), then rebuild.
 
 ### Published marketing screenshots (#648)
 
@@ -490,8 +512,9 @@ artifact.
 Adding a new shot or changing an existing one is a two-step edit:
 
 1. Add or edit the entry in `playwright/visual/marketing-shots.ts`.
-2. Add or update the `<img>` tag in `docs/index.html` to reference the new
-   filename.
+2. Add or update the shot in `docs/site/content.json` (`gallery.shots`, or
+   `hero.image`) and run `npm run build:site`. A `-canvas.png` name shows the
+   canvas-only crop the regen writes beside each shot.
 
 Both land in the same PR. The next `main` deploy regenerates against the new
 config, and the published site shows the new image.
