@@ -713,6 +713,42 @@ describe('conditions (#730 VP-12)', () => {
   });
 });
 
+describe('water state (#1146 FR1/FR5)', () => {
+  type Water = { name: string; windStrength: number; waveScale: number; chopScale: number; sprayScale: number; updates: number };
+  const published = (): Water | undefined =>
+    (globalThis as unknown as { window?: Record<string, unknown> }).window?.['__ROWER3D_WATER_STATE'] as Water | undefined;
+
+  it('starts in Flat: a light breeze, waves and spray as shipped (Dan, 12-11)', async () => {
+    const renderer = (await attach(makeMockCanvas(), { testMode: true })) as unknown as WithTest;
+    expect(published()).toMatchObject({ name: 'flat', waveScale: 1, chopScale: 1, sprayScale: 1 });
+    expect(published()?.windStrength).toBeGreaterThan(0);
+    renderer.dispose();
+    expect(published()).toBeUndefined();
+  });
+
+  it('applies the state passed at attach and switches live; an unknown value is ignored', async () => {
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, waterState: 'light-chop' })) as unknown as WithTest & {
+      setWaterState(s: unknown): void;
+    };
+    expect(published()?.name).toBe('light-chop');
+    renderer.setWaterState('headwind-chop');
+    renderer._frameOnce();
+    expect(published()).toMatchObject({ name: 'headwind-chop', windStrength: 1 });
+    expect(published()?.chopScale).toBeGreaterThan(1);
+    renderer.setWaterState('storm');
+    expect(published()?.name).toBe('headwind-chop');
+    renderer.dispose();
+  });
+
+  it('exposes a test seam to switch the state mid-row', async () => {
+    const renderer = (await attach(makeMockCanvas(), { testMode: true })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    (w['__ROWER3D_SET_WATER_STATE'] as (s: string) => void)('light-chop');
+    expect(published()?.name).toBe('light-chop');
+    renderer.dispose();
+  });
+});
+
 describe('viewport insets (#733 VP-15)', () => {
   type Rect = { left: number; top: number; right: number; bottom: number };
   type Boat = { screenBounds: Rect | null; clearRect: Rect };

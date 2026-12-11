@@ -89,13 +89,29 @@ const addTrain = (
  * The surface gradient (dh/dx, dh/dz) at a point — the CPU twin of
  * `waterSlope` in the WGSL. The normal is `normalize(-gx, 1, -gz)`.
  */
-export const waterSlope = (x: number, z: number, t: number, distance = 0): [number, number] => {
+export const waterSlope = (
+  x: number,
+  z: number,
+  t: number,
+  distance = 0,
+  waveScale = 1,
+  chopScale = 1,
+): [number, number] => {
   const acc: [number, number] = [0, 0];
-  for (const w of WATER_WAVE_TRAINS) addTrain(acc, w, x, z, t, 1);
+  WATER_WAVE_TRAINS.forEach((w, i) => addTrain(acc, w, x, z, t, trainWeight(i, waveScale, chopScale)));
   const d = detailWeight(distance);
-  if (d > 0) addTrain(acc, WATER_DETAIL_OCTAVE, x, z, t, d);
+  if (d > 0) addTrain(acc, WATER_DETAIL_OCTAVE, x, z, t, d * waveScale * chopScale);
   return acc;
 };
+
+/**
+ * #1146 FR5 — how much of train `i` a water state keeps. Every train takes
+ * `waveScale`; the shorter a train, the more of `chopScale` it takes on top
+ * (none for the longest, all of it for the shortest), so chop is short steep
+ * water rather than a bigger swell. Flat (1, 1) weighs every train 1.
+ */
+export const trainWeight = (i: number, waveScale: number, chopScale: number): number =>
+  waveScale * (1 + (chopScale - 1) * (i / (WATER_WAVE_TRAINS.length - 1)));
 
 const f = (n: number): string => {
   const s = n.toFixed(6);
@@ -113,14 +129,15 @@ const trainWgsl = (w: { angle: number; wavelength: number; slope: number; phase:
 };
 
 /**
- * WGSL for `waterSlope(p: vec2<f32>, t: f32, dist: f32) -> vec2<f32>`,
+ * WGSL for `waterSlope(p, t, dist, wave, chop) -> vec2<f32>` (#1146 FR5:
+ * `wave` / `chop` are the water state's `waveSlopeScale` / `chopScale`),
  * unrolled from the tables above so the shader and the mirror cannot drift.
  */
 export const waterSlopeWgsl = (): string => `
-fn waterSlope(p: vec2<f32>, t: f32, dist: f32) -> vec2<f32> {
+fn waterSlope(p: vec2<f32>, t: f32, dist: f32, wave: f32, chop: f32) -> vec2<f32> {
   var g = vec2<f32>(0.0, 0.0);
-${WATER_WAVE_TRAINS.map((w) => trainWgsl(w, '1.0')).join('\n')}
-  let detail = 1.0 - smoothstep(${f(WATER_DETAIL_OCTAVE.fadeStart)}, ${f(WATER_DETAIL_OCTAVE.fadeEnd)}, dist);
+${WATER_WAVE_TRAINS.map((w, i) => trainWgsl(w, `wave * (1.0 + (chop - 1.0) * ${f(i / (WATER_WAVE_TRAINS.length - 1))})`)).join('\n')}
+  let detail = (1.0 - smoothstep(${f(WATER_DETAIL_OCTAVE.fadeStart)}, ${f(WATER_DETAIL_OCTAVE.fadeEnd)}, dist)) * wave * chop;
   if (detail > 0.0) {
 ${trainWgsl(WATER_DETAIL_OCTAVE, 'detail')}
   }

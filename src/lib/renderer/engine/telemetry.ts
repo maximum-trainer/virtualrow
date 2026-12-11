@@ -561,6 +561,16 @@ export interface Rower3DConditions {
   updates: number;
 }
 
+/** #1146 FR1/FR5 — `__ROWER3D_WATER_STATE`: the water state in force. */
+export interface Rower3DWaterState {
+  name: string;
+  windStrength: number;
+  waveScale: number;
+  chopScale: number;
+  sprayScale: number;
+  updates: number;
+}
+
 export interface TelemetryHandles {
   renderStats: Rower3DRenderStats;
   frameStats: Rower3DFrameStats;
@@ -590,6 +600,7 @@ export interface TelemetryHandles {
   speed: Rower3DSpeedHandle;
   banner: Rower3DBanner;
   conditions: Rower3DConditions;
+  waterState: Rower3DWaterState;
   /** #731 VP-13 FR4 — `__ROWER3D_SURFACE`: CSS and backing size, scale, AA. */
   surface: Rower3DSurface;
 }
@@ -727,6 +738,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     fleet: { model: 'none', members: [] },
     speed: { value: 0 },
     banner: { visible: false, message: '', variant: '' },
+    waterState: { name: 'flat', windStrength: 0, waveScale: 1, chopScale: 1, sprayScale: 1, updates: 0 },
     conditions: {
       name: 'default',
       sunElevationDeg: 0,
@@ -777,6 +789,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     // banner. The engine owns the message copy (D2-a).
     w['__ROWER3D_BANNER'] = handles.banner;
     w['__ROWER3D_CONDITIONS'] = handles.conditions;
+    w['__ROWER3D_WATER_STATE'] = handles.waterState;
   }
   return handles;
 };
@@ -866,6 +879,8 @@ export const releaseTelemetry = (handles?: TelemetryHandles): void => {
     '__ROWER3D_BANNER',
     '__ROWER3D_CONDITIONS',
     '__ROWER3D_SET_CONDITIONS',
+    '__ROWER3D_WATER_STATE',
+    '__ROWER3D_SET_WATER_STATE',
   ]) {
     delete w[key];
   }

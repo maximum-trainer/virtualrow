@@ -61,6 +61,12 @@ import { SILHOUETTE_STRENGTH, silhouetteBaseId, silhouetteRowOf } from '../../sc
 import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
+import {
+  DEFAULT_WATER_STATE,
+  isWaterState,
+  waterStateParams,
+  type WaterState,
+} from '../../domain/waterState';
 import type { ShoreBiome } from '../../scenery/biomeMap';
 import { createCloudsPass } from '../passes/clouds';
 import { boatTintFromAthlete } from './boatPaint';
@@ -471,6 +477,13 @@ export interface RideSceneOpts {
    */
   season?: Season | string;
   /**
+   * #1146 FR1/FR5 — the water state (flat / light chop / headwind chop):
+   * the breeze in crowns, reeds and flags, wave slope, chop and spray.
+   * Omitted or unknown = Flat (today's water with a light breeze). Live
+   * changes come through `setWaterState`. Cosmetic: it never moves the boat.
+   */
+  waterState?: WaterState | string;
+  /**
    * #748 FR3 / NFR2 — turn-around rows. When on, continued rowing past the
    * finish arcs the player boat through a basin and back down the route in
    * reverse (see `placeBoat`'s `reversible` option). Default off so the
@@ -589,6 +602,8 @@ export interface RideSceneHandle {
    * unknown value is ignored.
    */
   setConditions(conditions: unknown): void;
+  /** #1146 FR1/FR5 — switch the water state; an unknown value is ignored. */
+  setWaterState(state: unknown): void;
   /** #733 VP-15 — the HUD's covered area changed; reframe on the next frame. */
   setViewportInsets(insets: unknown): void;
   /**
@@ -1854,6 +1869,25 @@ export const createRideScene = async (
     t.skyHorizon = [...l.skyHorizonCool];
   };
   applyLighting(conditionsToFrameLighting(opts.conditions));
+
+  // #1146 FR1/FR5 — the water state: wind in the scenery, wave slope and
+  // chop on the water, spray off the blades. One function writes all of it,
+  // at attach and on `setWaterState`.
+  const applyWaterState = (state: WaterState): void => {
+    const p = waterStateParams(state);
+    frame.windStrength = p.windStrength;
+    frame.waveScale = p.waveSlopeScale;
+    frame.chopScale = p.chopScale;
+    sceneryMeshPass.setWindStrength(p.windStrength);
+    oarSplashState.sprayScale = p.sprayScale;
+    const t = telemetry.waterState;
+    t.name = state;
+    t.windStrength = p.windStrength;
+    t.waveScale = p.waveSlopeScale;
+    t.chopScale = p.chopScale;
+    t.sprayScale = p.sprayScale;
+  };
+  applyWaterState(isWaterState(opts.waterState) ? opts.waterState : DEFAULT_WATER_STATE);
 
   const routeCurve = waterCurve;
   const curveLength = routeCurve.approximateLength(32);
@@ -3976,9 +4010,16 @@ export const createRideScene = async (
     applyLighting(conditionsToFrameLighting(conditions));
     telemetry.conditions.updates += 1;
   };
+
+  const setWaterState = (state: unknown): void => {
+    if (disposed || !isWaterState(state)) return;
+    applyWaterState(state);
+    telemetry.waterState.updates += 1;
+  };
   // #730 — the same seam for specs that switch conditions mid-row. The
   // shell goes through `RideRenderer.setConditions`; this is for tests.
   const SET_CONDITIONS_KEY = '__ROWER3D_SET_CONDITIONS' as const;
+  const SET_WATER_STATE_KEY = '__ROWER3D_SET_WATER_STATE' as const;
   const HIDE_GHOST_KEY = '__ROWER3D_HIDE_GHOST' as const;
   const GHOST_MASK_KEY = '__ROWER3D_GHOST_MASK' as const;
   const PLAYER_MASK_KEY = '__ROWER3D_PLAYER_MASK' as const;
@@ -3997,6 +4038,7 @@ export const createRideScene = async (
         return result;
       };
       (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY] = setConditions;
+      (globalThis as unknown as Record<string, unknown>)[SET_WATER_STATE_KEY] = setWaterState;
       (globalThis as unknown as Record<string, unknown>)[HIDE_GHOST_KEY] = (hidden: boolean) => {
         ghostHidden = !!hidden;
       };
@@ -4167,6 +4209,7 @@ export const createRideScene = async (
     },
     setAppearance,
     setConditions,
+    setWaterState,
     setViewportInsets,
     dispose() {
       if (disposed) return;
@@ -4193,6 +4236,7 @@ export const createRideScene = async (
       try {
         delete (globalThis as unknown as Record<string, unknown>)[SET_APPEARANCE_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY];
+        delete (globalThis as unknown as Record<string, unknown>)[SET_WATER_STATE_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[HIDE_GHOST_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[GHOST_MASK_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[PLAYER_MASK_KEY];

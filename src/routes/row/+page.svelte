@@ -34,6 +34,7 @@
   import { RowerAppearanceStore } from '$lib/ui/useRowerAppearance.svelte';
   import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
   import { sharedSeasonChoiceStore, resolveSeason } from '$lib/ui/seasonChoiceStore.svelte';
+  import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
   import { sunDirFor } from '$lib/renderer/plan/solarPosition';
   import { observeHudInsets } from '$lib/ui/hudInsets';
   import { isCompactHud, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
@@ -92,6 +93,8 @@
   // #1185 FR5 — the rower's season choice, resolved against today and the
   // route's latitude for `auto`. Passed at attach.
   const seasonStore = sharedSeasonChoiceStore();
+  // #1146 FR1/FR5 — the rower's water state (Flat by default).
+  const waterStateStore = sharedWaterStateStore();
   const resolvedSeason = $derived(
     resolveSeason(seasonStore.choice, routes.selectedRoute?.coordinates),
   );
@@ -439,6 +442,7 @@
             {appearancePatch}
             conditions={conditions.conditions}
             season={resolvedSeason}
+            waterState={waterStateStore.choice}
             sun={realSun}
             viewportInsets={hudInsets}
             reversible={ride.turnAround}

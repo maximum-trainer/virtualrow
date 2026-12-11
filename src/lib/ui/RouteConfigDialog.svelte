@@ -22,6 +22,8 @@
   import RouteThumbnail from './RouteThumbnail.svelte';
   import ConditionsPicker from './ConditionsPicker.svelte';
   import SeasonPicker from './SeasonPicker.svelte';
+  import WaterStatePicker from './WaterStatePicker.svelte';
+  import type { WaterState } from './waterStateStore.svelte';
   import SoundPicker from './SoundPicker.svelte';
   import type { Season, SeasonChoice } from './seasonChoiceStore.svelte';
   import type { ConditionsChoice } from './useConditions.svelte';
@@ -56,6 +58,12 @@
     seasonChoice: SeasonChoice;
     seasonResolved: Season;
     onSeasonChange: (choice: SeasonChoice) => void;
+    /**
+     * #1146 FR5 — water state picker (Flat / Light chop / Headwind chop).
+     * Optional so older callers keep compiling; omitted shows Flat.
+     */
+    waterStateChoice?: WaterState;
+    onWaterStateChange?: (choice: WaterState) => void;
     /** Sound picker: on/off + volume for the row (#1006 item 3). */
     soundEnabled: boolean;
     soundVolume: number;
@@ -91,6 +99,8 @@
     seasonChoice,
     seasonResolved,
     onSeasonChange,
+    waterStateChoice = 'flat',
+    onWaterStateChange = () => {},
     soundEnabled,
     soundVolume,
     onSoundToggle,
@@ -378,6 +388,10 @@
           resolved={seasonResolved}
           onChange={onSeasonChange}
         />
+      </section>
+
+      <section class="route-config-dialog__section">
+        <WaterStatePicker choice={waterStateChoice} onChange={onWaterStateChange} />
       </section>
 
       <section class="route-config-dialog__section">

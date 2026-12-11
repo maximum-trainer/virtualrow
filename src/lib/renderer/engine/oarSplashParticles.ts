@@ -73,6 +73,11 @@ export interface OarSplashState {
   /** #1165: seconds accumulated towards the next recovery drip emission.
    *  One counter covers both blades — they emit together. */
   dripAccumSec: number;
+  /**
+   * #1146 FR5 — the water state's spray multiplier on drops per burst. 1 is
+   * Flat (today's spray); chop throws more water off the blades.
+   */
+  sprayScale: number;
 }
 
 export const createOarSplashState = (
@@ -86,7 +91,12 @@ export const createOarSplashState = (
   lastPhase: 0,
   spawnCount: 0,
   dripAccumSec: 0,
+  sprayScale: 1,
 });
+
+/** #1146 FR5 — drops one blade throws at a catch or finish, for a spray scale. */
+export const dropsPerBurst = (sprayScale: number): number =>
+  Math.max(1, Math.round(OAR_SPLASH_DROPS_PER_BLADE * (Number.isFinite(sprayScale) && sprayScale > 0 ? sprayScale : 1)));
 
 const ageAll = (state: OarSplashState, dt: number): void => {
   const d = dt > 0 ? dt : 0;
@@ -156,7 +166,8 @@ const burstAt = (
   centreZ: number,
   perp: { x: number; z: number },
 ): void => {
-  for (let i = 0; i < OAR_SPLASH_DROPS_PER_BLADE; i += 1) {
+  const drops = dropsPerBurst(state.sprayScale);
+  for (let i = 0; i < drops; i += 1) {
     // Spread drops in a tight patch around the blade tip.
     const seed = state.spawnCount + i * 0.37;
     const x = centreX + (jitter(seed) - 0.5) * 0.3;

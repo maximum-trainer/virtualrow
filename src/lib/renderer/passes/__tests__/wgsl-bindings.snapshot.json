@@ -403,7 +403,7 @@
     {
       "group": 1,
       "binding": 2,
-      "name": "reveal",
+      "name": "meshParams",
       "resourceType": 0
     },
     {

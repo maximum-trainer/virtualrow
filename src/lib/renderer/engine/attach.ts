@@ -30,6 +30,7 @@ import {
   type SceneryRoute,
 } from './rideScene';
 import { isLightingConditions } from '../plan/conditionsLighting';
+import { isWaterState } from '../../domain/waterState';
 import {
   clearPendingPhase,
   createTelemetry,
@@ -63,6 +64,12 @@ export interface RideRenderer {
    * unknown value is ignored. Optional so a test fake can skip it.
    */
   setConditions?(conditions: unknown): void;
+  /**
+   * #1146 FR1/FR5 — switch the water state (`flat` | `light-chop` |
+   * `headwind-chop`) on the next frame; survives a device-lost rebuild. An
+   * unknown value is ignored.
+   */
+  setWaterState?(state: unknown): void;
   /**
    * #733 VP-15 — CSS px the HUD covers along each canvas edge. Reframes on
    * the next frame; survives a device-lost rebuild.
@@ -138,6 +145,8 @@ export type RideAttachOpts = {
    * override still wins. Omitted = summer.
    */
   season?: string;
+  /** #1146 FR1/FR5 — the rower's water state. Omitted = Flat. */
+  waterState?: string;
   /**
    * #893 FR3 — towards the real sun for this row (`solarPosition.sunDirFor`
    * of the row's start and the route's place). Omitted = each preset's own sun.
@@ -184,6 +193,7 @@ const FORCE_LOST_KEY = '__ROWER3D_FORCE_DEVICE_LOST' as const;
 
 export const attach: RideAttach = async (canvas, opts = {}) => {
   let currentConditions: unknown = opts.conditions;
+  let currentWaterState: unknown = opts.waterState;
   let currentInsets: unknown = opts.viewportInsets;
   const telemetry = createTelemetry(() => void frameOnce());
   canvas.setAttribute('data-backend', 'webgpu');
@@ -344,7 +354,7 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
     // smoke page that passes a palette through.
     // #730: a device-lost rebuild relights with the latest conditions, not
     // the ones the ride started with.
-    const sceneOpts = { ...opts, conditions: currentConditions, viewportInsets: currentInsets } as unknown as Parameters<typeof createRideScene>[3];
+    const sceneOpts = { ...opts, conditions: currentConditions, waterState: currentWaterState, viewportInsets: currentInsets } as unknown as Parameters<typeof createRideScene>[3];
     publishPendingPhase(telemetry, 'building-scene');
     const handle = await createRideScene(canvas, session.state.device, telemetry, sceneOpts, session);
     // #803 — let the GPU process finish compiling and uploading before the
@@ -419,6 +429,11 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
       if (typeof conditions !== 'string') return;
       scene?.setConditions(conditions);
       if (isLightingConditions(conditions)) currentConditions = conditions;
+    },
+    setWaterState(state) {
+      if (typeof state !== 'string') return;
+      scene?.setWaterState(state);
+      if (isWaterState(state)) currentWaterState = state;
     },
     setAppearance(palette) {
       // No-op when the scene is gone (dispose, device-lost second strike)

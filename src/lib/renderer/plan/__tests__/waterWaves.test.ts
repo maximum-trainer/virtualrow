@@ -1,5 +1,7 @@
 // #734 VP-16 FR1/FR2 — the water's wave table and its CPU shading twin.
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { waterStateParams } from '../../../domain/waterState';
 import { latticePeakShare as peakShare } from '../../engine/latticeSpectrum';
 import {
   WATER_DETAIL_OCTAVE,
@@ -10,6 +12,7 @@ import {
   WATER_BODY_COLOUR,
   waterSlope,
   waterSlopeWgsl,
+  trainWeight,
   type WaterShadeInput,
 } from '../waterWaves';
 
@@ -76,7 +79,7 @@ describe('water wave trains (#734 FR1)', () => {
 
   it('emits WGSL with one term per train plus the detail octave', () => {
     const wgsl = waterSlopeWgsl();
-    expect(wgsl).toContain('fn waterSlope(p: vec2<f32>, t: f32, dist: f32) -> vec2<f32>');
+    expect(wgsl).toContain('fn waterSlope(p: vec2<f32>, t: f32, dist: f32, wave: f32, chop: f32) -> vec2<f32>');
     expect(wgsl.match(/let c = cos\(/g)).toHaveLength(WATER_WAVE_TRAINS.length + 1);
   });
 });
@@ -140,5 +143,59 @@ describe('water body brightness (#734 vs #732 FR4)', () => {
     const luma = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     const old = luma(mean.map((v) => v / n));
     expect(Math.abs(luma(WATER_BODY_COLOUR) / old - 1)).toBeLessThan(0.05);
+  });
+});
+
+describe('water-state scaling (#1146 FR5)', () => {
+  it('Flat (1, 1) is the identity: today\'s surface, so baselines hold', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -500, max: 500, noNaN: true }),
+        fc.double({ min: -500, max: 500, noNaN: true }),
+        fc.double({ min: 0, max: 600, noNaN: true }),
+        fc.double({ min: 0, max: 80, noNaN: true }),
+        (x, z, t, d) => {
+          expect(waterSlope(x, z, t, d, 1, 1)).toEqual(waterSlope(x, z, t, d));
+        },
+      ),
+    );
+    for (let i = 0; i < WATER_WAVE_TRAINS.length; i += 1) expect(trainWeight(i, 1, 1)).toBe(1);
+  });
+
+  it('chop weighs the short trains more than the long ones', () => {
+    const chop = waterStateParams('headwind-chop');
+    const last = WATER_WAVE_TRAINS.length - 1;
+    expect(trainWeight(0, chop.waveSlopeScale, chop.chopScale)).toBeCloseTo(chop.waveSlopeScale, 9);
+    expect(trainWeight(last, chop.waveSlopeScale, chop.chopScale)).toBeCloseTo(chop.waveSlopeScale * chop.chopScale, 9);
+    for (let i = 1; i <= last; i += 1) {
+      expect(trainWeight(i, chop.waveSlopeScale, chop.chopScale)).toBeGreaterThan(
+        trainWeight(i - 1, chop.waveSlopeScale, chop.chopScale),
+      );
+    }
+  });
+
+  it('law: a rougher water state steepens the surface on average', () => {
+    const rms = (wave: number, chop: number): number => {
+      let s = 0;
+      let n = 0;
+      for (let x = 0; x < 40; x += 1.3) {
+        for (let z = 0; z < 40; z += 1.7) {
+          const [gx, gz] = waterSlope(x, z, 7, 10, wave, chop);
+          s += gx * gx + gz * gz;
+          n += 1;
+        }
+      }
+      return Math.sqrt(s / n);
+    };
+    const flat = rms(1, 1);
+    const light = waterStateParams('light-chop');
+    const head = waterStateParams('headwind-chop');
+    const lightRms = rms(light.waveSlopeScale, light.chopScale);
+    expect(lightRms).toBeGreaterThan(flat);
+    expect(rms(head.waveSlopeScale, head.chopScale)).toBeGreaterThan(lightRms);
+  });
+
+  it('the WGSL takes the water state as arguments', () => {
+    expect(waterSlopeWgsl()).toContain('fn waterSlope(p: vec2<f32>, t: f32, dist: f32, wave: f32, chop: f32)');
   });
 });
