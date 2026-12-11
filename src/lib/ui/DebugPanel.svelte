@@ -245,6 +245,21 @@
                   ?.drawCalls ?? '—'}</td
               >
             </tr>
+            {#if stats.shadowDrawCalls !== undefined}
+              <tr
+                class={overBudget(stats.performanceMode as PerformanceMode, {
+                  shadowDrawCalls: stats.shadowDrawCalls,
+                }).length
+                  ? 'debug-over-budget'
+                  : undefined}
+              >
+                <td>of which shadows:</td>
+                <td data-testid="debug-shadow-draws"
+                  >{stats.shadowDrawCalls} / {RENDER_BUDGET[stats.performanceMode as PerformanceMode]
+                    ?.shadowDrawCalls ?? '—'}</td
+                >
+              </tr>
+            {/if}
             <tr
               class={overBudget(stats.performanceMode as PerformanceMode, {
                 triangles: stats.triangles,
@@ -271,6 +286,19 @@
                 >{stats.p95Ms?.toFixed(1) ?? 'N/A'} / {RENDER_BUDGET[
                   stats.performanceMode as PerformanceMode
                 ]?.p95Ms ?? '—'}</td
+              >
+            </tr>
+            <tr
+              class={overBudget(stats.performanceMode as PerformanceMode, { gpuMs: stats.gpuMs })
+                .length
+                ? 'debug-over-budget'
+                : undefined}
+            >
+              <td>GPU median (ms):</td>
+              <td data-testid="debug-gpu-ms"
+                >{stats.gpuMs?.toFixed(1) ?? 'N/A'} / {RENDER_BUDGET[
+                  stats.performanceMode as PerformanceMode
+                ]?.gpuMs ?? '—'}</td
               >
             </tr>
             <tr><td>Drawing with:</td><td>{stats.drawing}</td></tr>

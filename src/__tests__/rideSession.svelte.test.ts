@@ -92,6 +92,7 @@ function setup(
     route?: WaterRoute | null;
     session?: Partial<WorkoutSession>;
     auth?: RideSessionAuth;
+    deps?: Partial<RideSessionDeps>;
   } = {},
 ) {
   const session = new SessionStub();
@@ -141,6 +142,7 @@ function setup(
     heartRateSimulator: { stop: vi.fn() },
     raf: (cb) => cb(), // run the deferred update synchronously
     now: () => 0,
+    ...over.deps,
   };
   const auth: RideSessionAuth = over.auth ?? { user: null, isAuthenticated: false };
   const ride = new RideSessionStore(session, routes, deps, auth);
@@ -595,6 +597,73 @@ describe('RideSessionStore', () => {
       localStore.markSessionUploaded.mockClear();
       localStore.loadSessions.mockClear();
       localStore.loadSessions.mockReturnValue([]);
+    });
+
+    // #1187 FR7 — the session telemetry carries what the row cost to draw.
+    it('ships the row\'s tier, render scale, governor steps and frame times', () => {
+      const completed = {
+        id: 's7',
+        isGuest: false,
+        distance: 2000,
+        duration: 0,
+        rowerType: 'pm5',
+        routeId: 'charles',
+        routeName: 'Charles River',
+        startTime: new Date(1_000),
+        endTime: new Date(61_000),
+      } as unknown as WorkoutSession;
+      const ship = vi.fn(() => true);
+      const rowPerformance = {
+        begin: vi.fn(),
+        read: vi.fn(() => ({
+          tier: 'medium' as const,
+          renderScale: 0.85,
+          governorSteps: 1,
+          frames: 3600,
+          frameP50Ms: 16.75,
+          frameP95Ms: 33.25,
+          gpuP95Ms: 29.5,
+        })),
+      };
+      const { ride } = setup({ auth: athlete, session: completed, deps: { shipGameSession: ship, rowPerformance } });
+      ride.onStarted(completed);
+      expect(rowPerformance.begin).toHaveBeenCalledTimes(1);
+      ride.endWorkout();
+      expect(ship).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 's7',
+          tier: 'medium',
+          renderScale: 0.85,
+          governorSteps: 1,
+          frameP50Ms: 16.75,
+          frameP95Ms: 33.25,
+          gpuP95Ms: 29.5,
+        }),
+      );
+    });
+
+    it('ships a null tier and no frame times when the engine drew nothing', () => {
+      const completed = {
+        id: 's8',
+        isGuest: false,
+        distance: 0,
+        duration: 0,
+        rowerType: 'pm5',
+        routeId: null,
+        routeName: null,
+        startTime: new Date(1_000),
+        endTime: new Date(2_000),
+      } as unknown as WorkoutSession;
+      const ship = vi.fn(() => true);
+      const { ride } = setup({
+        auth: athlete,
+        session: completed,
+        deps: { shipGameSession: ship, rowPerformance: { begin: vi.fn(), read: () => null } },
+      });
+      ride.endWorkout();
+      expect(ship).toHaveBeenCalledWith(
+        expect.objectContaining({ tier: null, renderScale: null, frameP95Ms: null, gpuP95Ms: null }),
+      );
     });
 
     it('keeps a signed-in row for the summary and stores it locally (AC6.1)', () => {

@@ -40,6 +40,10 @@ export interface RenderStats extends RenderStatsContext {
   drawing: 'webgl' | 'webgpu' | 'unknown';
   /** Draw calls issued for the previous frame, all passes included. */
   drawCalls: number;
+  /** #1187 FR1 — of `drawCalls`, the shadow cascades' draws. */
+  shadowDrawCalls?: number;
+  /** #1187 FR1 — median GPU frame time over the last couple of seconds. */
+  gpuMs?: number;
   /** Triangles submitted for the previous frame. */
   triangles: number;
   /** When the sample was taken, for spotting a stalled render loop. */

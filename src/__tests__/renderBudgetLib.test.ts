@@ -47,4 +47,31 @@ describe('renderBudget (lib copy for #542)', () => {
     expect(overBudget(mode, { p95Ms: justOver })).toContain('p95Ms');
     expect(overBudget(mode, { p95Ms: justOver }, 3)).not.toContain('p95Ms');
   });
+
+  // #1187 FR1 — shadows are budgeted on their own, and GPU time per tier.
+  it('budgets shadow draws and GPU time at every tier', () => {
+    for (const mode of ALL_PERFORMANCE_MODES) {
+      expect(RENDER_BUDGET[mode].shadowDrawCalls).toBeGreaterThan(0);
+      expect(RENDER_BUDGET[mode].shadowDrawCalls).toBeLessThan(RENDER_BUDGET[mode].drawCalls);
+      expect(RENDER_BUDGET[mode].gpuMs).toBeGreaterThan(0);
+    }
+  });
+
+  it('holds medium to the #1187 acceptance numbers', () => {
+    expect(RENDER_BUDGET.medium.shadowDrawCalls).toBe(250);
+    expect(RENDER_BUDGET.medium.drawCalls).toBe(800);
+  });
+
+  it('names shadow draws and GPU time when they alone are over', () => {
+    expect(
+      overBudget('medium', {
+        shadowDrawCalls: RENDER_BUDGET.medium.shadowDrawCalls + 1,
+        gpuMs: RENDER_BUDGET.medium.gpuMs + 1,
+      }),
+    ).toEqual(['shadowDrawCalls', 'gpuMs']);
+  });
+
+  it('does not scale GPU time by cpuScale', () => {
+    expect(overBudget('medium', { gpuMs: RENDER_BUDGET.medium.gpuMs + 1 }, 10)).toEqual(['gpuMs']);
+  });
 });
