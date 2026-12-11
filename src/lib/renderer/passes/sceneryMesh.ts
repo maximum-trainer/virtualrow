@@ -100,6 +100,12 @@ export interface SceneryMeshInput {
    */
   castsShadow?: boolean;
   /**
+   * #1187 FR3 — a mesh whose instances move every frame (the scull, the
+   * ghost, the fleet). The shadow stage draws it into the atlas every frame;
+   * every other caster is static and drawn once into the static shadow cache.
+   */
+  dynamic?: boolean;
+  /**
    * #726 FR3 — frame time (seconds, `frame.time`) the model became
    * available. Its instances fade in over `SCENERY_REVEAL_SECONDS` from
    * then. Omit it for a mesh that should draw fully from its first frame
@@ -260,6 +266,8 @@ interface RegisteredMesh {
   translucentBindGroup: GPUBindGroup;
   /** #688 — included in the shadow-depth iteration; defaults to true. */
   castsShadow: boolean;
+  /** #1187 FR3 — moves every frame; never in the static shadow cache. */
+  dynamic: boolean;
   /** #727 — null for a mesh drawn whole every frame. */
   cull: MeshCull | null;
   /** #727 FR4 — the LOD1 geometry, or null. */
@@ -304,6 +312,9 @@ export interface SceneryMeshFrameStats {
   residentMeshes: number;
   residentBytes: number;
 }
+
+/** #1187 FR3 — which shadow casters to visit: all, the static ones (cached), or the dynamic ones (every frame). */
+export type ShadowCasterKind = 'all' | 'static' | 'dynamic';
 
 export interface SceneryMeshPass extends Pass {
   /** #737 FR2 — this frame's counts, reset at the start of every `encode`. */
@@ -385,7 +396,13 @@ export interface SceneryMeshPass extends Pass {
   forEachShadowCasterIn(
     viewProj: Mat4,
     cb: (snapshot: SceneryMeshSnapshot, runs: Uint32Array, runCount: number) => void,
+    which?: ShadowCasterKind,
   ): void;
+  /**
+   * #1187 FR3 — bumped whenever a static shadow caster is registered,
+   * dropped or given new instances: the static shadow cache is stale.
+   */
+  readonly staticCasterVersion: number;
   /**
    * #727 FR3 — drop a mesh and free its GPU buffers; it can be registered
    * again later. Meshes in an instance group cannot be dropped.
@@ -721,6 +738,12 @@ export const createSceneryMeshPass = async ({
     };
   };
 
+  // #1187 FR3 — the static shadow cache's staleness counter.
+  let staticCasterVersion = 0;
+  const noteCasterChange = (mesh: { castsShadow: boolean; dynamic: boolean }): void => {
+    if (mesh.castsShadow && !mesh.dynamic) staticCasterVersion += 1;
+  };
+
   const register = (input: SceneryMeshInput): void => {
     if (registry.has(input.id)) return;
     const lod0 = createGeometry(
@@ -817,6 +840,7 @@ export const createSceneryMeshPass = async ({
       bindGroup,
       translucentBindGroup,
       castsShadow: input.castsShadow ?? true,
+      dynamic: input.dynamic === true,
       cull:
         input.cullCellMetres && !group
           ? { cellMetres: input.cullCellMetres, drawDistance: Math.max(0, input.drawDistanceMetres ?? 0), shadowDistance: Math.max(0, input.shadowDistanceMetres ?? 0), radius: meshRadius(input.positions), layout: null, runs: new Uint32Array(0), farRuns: new Uint32Array(0) }
@@ -828,6 +852,7 @@ export const createSceneryMeshPass = async ({
       bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_REVEAL_UNIFORM_BYTES,
     });
     residentBytes += registry.get(input.id)!.bytes;
+    noteCasterChange(registry.get(input.id)!);
   };
 
   const setAlbedo = (id: string, texture: GPUTexture | null): void => {
@@ -849,6 +874,7 @@ export const createSceneryMeshPass = async ({
   const setInstances = (id: string, instances: readonly SceneryInstance[]): void => {
     const mesh = registry.get(id);
     if (!mesh) return;
+    noteCasterChange(mesh);
     const count = Math.min(instances.length, mesh.maxInstances);
     mesh.instanceCount = count;
     mesh.translucentCount = 0;
@@ -1066,10 +1092,11 @@ export const createSceneryMeshPass = async ({
         eyeSet = true;
       }
     },
-    forEachShadowCasterIn(viewProj, cb) {
+    forEachShadowCasterIn(viewProj, cb, which = 'all') {
       frustumPlanes(viewProj, cascadePlanes);
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0 || !mesh.castsShadow) continue;
+        if (which !== 'all' && mesh.dynamic !== (which === 'dynamic')) continue;
         if (splitsLod(mesh)) {
           // #973 FR5 — HQ casters cover the innermost 40 m when the mesh has one.
           if (splitsHq(mesh)) {
@@ -1088,9 +1115,13 @@ export const createSceneryMeshPass = async ({
         cb(snapshotOf(mesh), runs, count);
       }
     },
+    get staticCasterVersion() {
+      return staticCasterVersion;
+    },
     unregister(id: string) {
       const mesh = registry.get(id);
       if (!mesh || mesh.group) return false;
+      noteCasterChange(mesh);
       destroyMesh(mesh);
       residentBytes -= mesh.bytes;
       registry.delete(id);
