@@ -59,7 +59,8 @@ const WATER_SAMPLES_MAX = 200;
 const WATER_SAMPLE_STEP_M = 100;
 const RETRYABLE = new Set([429, 502, 503, 504]);
 
-export type LandscapeSource = 'network' | 'cache' | 'unavailable';
+/** #1181 — `bundle`: from the course's pre-baked landscape bundle. */
+export type LandscapeSource = 'network' | 'cache' | 'bundle' | 'unavailable';
 
 export interface LandscapeLayer<T> {
   source: LandscapeSource;
@@ -549,6 +550,12 @@ export interface LandscapeServiceOptions {
 export interface LandscapeLoadOptions {
   offline?: boolean;
   record?: LandscapeRecord | null;
+  /**
+   * #1181 — `record` is the course's pre-baked landscape bundle: its layers
+   * are reported as `bundle`, a layer it lacks comes from the cache or the
+   * network as usual, and nothing the bundle supplied is asked for again.
+   */
+  bundled?: boolean;
 }
 
 export class LandscapeService {
@@ -591,16 +598,32 @@ export class LandscapeService {
       return landscape;
     }
 
-    const record = offline
-      ? options.record?.key === key
-        ? options.record
-        : undefined
-      : await this.readCache(key);
+    const supplied = options.record?.key === key ? options.record : undefined;
+    const record = offline ? supplied : await this.readCache(key);
     // `savedAt` is stamped by the cache when the record is written.
-    const stored: LandscapeRecord = record ?? { key, savedAt: 0 };
+    const stored: LandscapeRecord = { ...(record ?? { key, savedAt: 0 }) };
+    // #1181 — the bundle's layers win over the cache's; the cache and the
+    // network fill only what the bake did not get.
+    const fromBundle = new Set<'elevation' | 'landCover' | 'built'>();
+    if (options.bundled && supplied) {
+      if (supplied.elevation) {
+        stored.elevation = supplied.elevation;
+        fromBundle.add('elevation');
+      }
+      if (supplied.landCover) {
+        stored.landCover = supplied.landCover;
+        fromBundle.add('landCover');
+      }
+      if (supplied.built) {
+        stored.built = supplied.built;
+        fromBundle.add('built');
+      }
+    }
+    const kept = (layer: 'elevation' | 'landCover' | 'built'): LandscapeSource =>
+      fromBundle.has(layer) ? 'bundle' : 'cache';
 
     await Promise.all([
-      this.elevationLayer(frame, stored, offline).then((layer) => {
+      this.elevationLayer(frame, stored, offline, kept('elevation')).then((layer) => {
         landscape.elevation = layer;
         this.report(landscape);
       }),
@@ -613,6 +636,7 @@ export class LandscapeService {
           stored.landCover = features;
         },
         offline,
+        kept('landCover'),
       ).then((layer) => {
         landscape.landCover = layer;
         this.report(landscape);
@@ -626,6 +650,7 @@ export class LandscapeService {
           stored.built = built;
         },
         offline,
+        kept('built'),
       ).then((layer) => {
         landscape.built = layer;
         this.report(landscape);
@@ -666,8 +691,9 @@ export class LandscapeService {
     count: (data: T) => number,
     keep: (data: T) => void,
     offline = false,
+    cachedSource: LandscapeSource = 'cache',
   ): Promise<LandscapeLayer<T>> {
-    if (cached !== undefined) return { source: 'cache', ms: 0, count: count(cached), data: cached };
+    if (cached !== undefined) return { source: cachedSource, ms: 0, count: count(cached), data: cached };
     if (offline) return unavailable(0);
     const started = this.now();
     const deadline = started + this.layerBudgetMs;
@@ -755,6 +781,7 @@ export class LandscapeService {
     frame: RouteFrame,
     stored: LandscapeRecord,
     offline = false,
+    cachedSource: LandscapeSource = 'cache',
   ): Promise<LandscapeLayer<ElevationGrid>> {
     const started = this.now();
     const deadline = started + this.layerBudgetMs;
@@ -813,9 +840,9 @@ export class LandscapeService {
     const grid = elevationGridFrom(cached, lattice, frame, samples);
     if (!grid) return unavailable(this.now() - started);
     const count = grid.heights.reduce((n, h) => (Number.isFinite(h) ? n + 1 : n), 0);
-    const source: LandscapeSource = wanted.length === 0 ? 'cache' : fetchedAny ? 'network' : 'cache';
+    const source: LandscapeSource = fetchedAny ? 'network' : cachedSource;
     if (count === 0) return unavailable(this.now() - started);
-    return { source, ms: source === 'cache' ? 0 : this.now() - started, count, data: grid };
+    return { source, ms: source === 'network' ? this.now() - started : 0, count, data: grid };
   }
 
   private async fetchElevationBatch(points: Coordinate[], deadline: number): Promise<Array<number | null> | null> {
@@ -869,7 +896,12 @@ const recordedLandscape = (
 };
 
 export const offlineLandscapeService = {
-  load: async (routeCoordinates: Coordinate[]): Promise<Landscape> => {
+  load: async (routeCoordinates: Coordinate[], options: LandscapeLoadOptions = {}): Promise<Landscape> => {
+    // #1181 — a course's pre-baked bundle is static data on the app's own
+    // origin, so a spec that serves one sees it drawn, network or not.
+    if (options.bundled && options.record) {
+      return new LandscapeService({ cache: null }).load(routeCoordinates, { offline: true, bundled: true, record: options.record });
+    }
     const key = landscapeKey(routeFrame(routeCoordinates ?? []));
     const origin = routeCoordinates?.[0] ?? null;
     const requested =

@@ -4,6 +4,7 @@ import { flushSync } from 'svelte';
 import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte';
 import type { Services } from '../lib/ports';
 import { resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
+import { coordinatesKey } from '../lib/adapters/landscapeBundle';
 import type { WaterRoute } from '../lib/types/index';
 
 function route(id: string, over: Partial<WaterRoute> = {}): WaterRoute {
@@ -445,6 +446,23 @@ describe('RoutesStore map data for the demo route and guests', () => {
     expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
   });
 
+  it('skips a course whose waterway is still being walked (#1181)', async () => {
+    const services = {
+      ...stubServices([route('a'), route('b')]),
+      rownativeService: { isTracing: vi.fn((id: string) => id === 'a'), onGeometryEvent: vi.fn() },
+    } as unknown as Services;
+    const store = new RoutesStore(services);
+    store.load();
+
+    await store.prefetchEnrichments((cb) => {
+      queueMicrotask(cb);
+      return () => {};
+    });
+
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+  });
+
   it('the prefetch leaves the demo route out', async () => {
     const services = stubServices([route('1'), route('7')]);
     const store = new RoutesStore(services);
@@ -506,6 +524,84 @@ describe('RoutesStore landscape', () => {
     none.load();
     none.setAthlete('user-1');
     expect(() => none.selectRoute(none.routes[0])).not.toThrow();
+  });
+
+  // #1181 — a catalogue course's landscape from its pre-baked bundle.
+  const withBundle = (bundleKey: string) => {
+    const base = withLandscape([route('7', { coordinates: coords, source: 'rownative', externalId: '142' })]);
+    const bundle = { coordinatesKey: bundleKey, landscape: { key: 'k', savedAt: 1 } };
+    const bundles = { load: vi.fn(async () => ({ bundle, status: 'bundle' })), forget: vi.fn() };
+    return { ...base, bundles, services: { ...base.services, landscapeBundles: bundles } as unknown as Services };
+  };
+
+  it('loads a catalogue course from its bundle when it was baked from this line (#1181)', async () => {
+    const { services, load, bundles } = withBundle(coordinatesKey(coords));
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    expect(bundles.load).toHaveBeenCalledWith('142');
+    expect(load).toHaveBeenCalledWith(
+      coords,
+      expect.objectContaining({ bundled: true, record: expect.objectContaining({ key: 'k' }) }),
+    );
+  });
+
+  it('loads live when the bundle was baked from another line (#1181)', async () => {
+    const { services, load } = withBundle('2:00000000');
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    expect(load).toHaveBeenCalledWith(coords);
+  });
+
+  it('Retry asks for the bundle again and reloads the landscape (#1181 D6)', async () => {
+    const { services, load, bundles } = withBundle(coordinatesKey(coords));
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    store.retryEnrichment(store.routes[0]!);
+    expect(bundles.forget).toHaveBeenCalledWith('142');
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  });
+
+  it('waits for the bundle\'s traced line before reading a fresh import\'s map data (#1181)', async () => {
+    const gateChain = route('7', { coordinates: coords, source: 'rownative', externalId: '142' });
+    const traced = { ...gateChain, coordinates: [...coords, { lat: 51.5, lng: -0.08 }] };
+    const catalogue = [gateChain];
+    const { services, load, bundles } = withBundle(coordinatesKey(traced.coordinates));
+    (services.routeService.getRouteById as ReturnType<typeof vi.fn>).mockImplementation((id: string) =>
+      catalogue.find((r) => r.id === id),
+    );
+    (services.routeService.getAllRoutes as ReturnType<typeof vi.fn>).mockImplementation(() => catalogue);
+    bundles.load.mockResolvedValue({
+      bundle: { coordinatesKey: coordinatesKey(traced.coordinates), landscape: { key: 'k', savedAt: 1 }, waterway: { gatesKey: 'g', path: [] } },
+      status: 'bundle',
+    } as never);
+    let settle!: () => void;
+    const settled = new Promise<void>((resolve) => (settle = resolve));
+    const withRownative = {
+      ...services,
+      rownativeService: { isTracing: vi.fn(() => true), geometrySettled: vi.fn(() => settled) },
+    } as unknown as Services;
+    const store = new RoutesStore(withRownative);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(gateChain);
+    await vi.waitFor(() => expect(bundles.load).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
+
+    catalogue[0] = traced;
+    settle();
+    await vi.waitFor(() => expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1));
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(traced, expect.any(Function));
   });
 
   it('loads the demo landscape for a guest, offline, from its bundle (#1203)', async () => {

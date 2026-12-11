@@ -160,6 +160,12 @@
   const enrichmentIsFallback = $derived(
     selectedEnrichment ? enrichmentSourceOf(selectedEnrichment) === 'fallback' : false,
   );
+  // #1181 FR4 — and the row's summary records what the scenery was built from.
+  $effect(() => {
+    if (session.sessionActive && ride.currentSession && selectedEnrichment) {
+      ride.recordEnrichmentSource(enrichmentSourceOf(selectedEnrichment));
+    }
+  });
   const enrichmentIsLoading = $derived(
     routes.selectedRoute ? !!routes.routeEnrichmentLoading[routes.selectedRoute.id] : false,
   );
