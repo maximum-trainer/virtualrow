@@ -118,6 +118,20 @@ test case 5 on course 142 (at least one bridge, at least 100 buildings, a
 closed water polygon, inside the budget), pushes, and re-runs
 `deploy-pages.yml`. A course that fails keeps its previous bundle.
 
+### Overpass failures that answer 200 (#1233)
+
+Overpass can fail a query and still answer HTTP 200, with a `remark` such as
+`runtime error: Query timed out` and no (or truncated) elements. Every
+Overpass caller, in the app and in the bakes, reads replies through
+`src/lib/adapters/overpassReply.ts`: such a reply, or a body that is not
+Overpass JSON (the mirror's XML error page), is a failure that is retried on
+the other server and never kept as "nothing here". In a bundle's `landscape`
+record a layer that failed this way is simply absent, so the app asks for it
+live. The built form is two queries (footprints within 600 m, then places and
+landmarks out to 2 km), and the bakes ask the server for `[timeout:180]`
+(`OVERPASS_BAKE_TIMEOUT_S`) where a browser asks for 40 s, so dense city
+centres such as Boston's bake their skyline.
+
 ## Checking a bundle
 
 ```bash
