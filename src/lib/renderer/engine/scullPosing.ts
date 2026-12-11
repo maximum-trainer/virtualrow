@@ -114,6 +114,8 @@ export interface ScullInstance {
   rim: number;
   flat: number;
   haze: number;
+  /** #1142 FR3 — a blade's club paint; undefined keeps the vertex colour. */
+  paint: readonly [number, number, number, number] | undefined;
 }
 
 /** One articulated node of a loaded scull GLB, and its instances this frame. */
@@ -131,6 +133,13 @@ export interface BoatScullPrimitive {
   slot?: PaintSlot | undefined;
   /** GLB node name; decides hairstyle / hat sibling visibility (#672). */
   nodeName?: string;
+  /**
+   * #1142 — `blade` wears each instance's club paint (FR3); `monitor` is
+   * the stroke coach, drawn on the player's boat only (FR5).
+   */
+  surface?: 'blade' | 'monitor';
+  /** #1142 FR3 — the player's instance of a blade, carrying its paint. */
+  playerPainted: { model: Mat4; paint: readonly [number, number, number, number] | undefined };
   /**
    * Snapshot of the authored per-vertex RGBA (or a flat buffer when
    * the GLB only shipped a scalar `baseColor`), kept so the alpha
@@ -157,7 +166,15 @@ export interface BoatScullPrimitive {
  */
 const asSceneryInstance = (s: ScullInstance): SceneryInstance => s as SceneryInstanceStyle;
 
-export const scullInstance = (): ScullInstance => ({ model: mat4(), tint: undefined, alpha: 1, rim: 0, flat: 0, haze: 1 });
+export const scullInstance = (): ScullInstance => ({
+  model: mat4(),
+  tint: undefined,
+  alpha: 1,
+  rim: 0,
+  flat: 0,
+  haze: 1,
+  paint: undefined,
+});
 
 /**
  * #736 — set a fleet instance's tint in its own tuple. Fleet instances only
@@ -874,12 +891,24 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         state.rowing = rowing;
         state.finished = finished;
       }
+      // #1142 FR3 — the player's own club blades.
+      const playerBladePaint = deps.appearance().bladePaint;
       for (const prim of boatScullPrimitives) {
         const instances = prim.instances;
         instances.length = 0;
         if (prim.visible) {
           const playerModel = scullPrimitiveTransform(prim.player, prim, playerPose);
-          instances.push(playerMask ? { model: playerModel, ...GHOST_MASK_STYLE } : playerModel);
+          if (playerMask) {
+            instances.push({ model: playerModel, ...GHOST_MASK_STYLE });
+          } else if (prim.surface === 'blade' && playerBladePaint) {
+            prim.playerPainted.model = playerModel;
+            prim.playerPainted.paint = playerBladePaint;
+            instances.push(prim.playerPainted);
+          } else {
+            instances.push(playerModel);
+          }
+          // #1142 FR5 — only the player's boat carries the stroke coach.
+          if (prim.surface === 'monitor') continue;
           if (ghostTrs) {
             const ghost = prim.ghost;
             scullPrimitiveTransform(ghost.model, prim, ghostPoseArgs);
@@ -1118,10 +1147,13 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         memberPose.featherRad = featherAngleRad(memberWarped);
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
+          if (prim.surface === 'monitor') continue;
           const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, memberPose);
           inst.alpha = fade;
-          inst.tint = fleetPrimitiveTint(prim, tint, kit, inst.tint);
+          // #1142 FR3 — a club's blades draw from their paint, untinted.
+          inst.paint = prim.surface === 'blade' ? kit.bladePaint : undefined;
+          inst.tint = inst.paint ? undefined : fleetPrimitiveTint(prim, tint, kit, inst.tint);
           prim.instances.push(asSceneryInstance(inst));
         }
       }
@@ -1290,15 +1322,21 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         pose.sweep = sweep;
         pose.stroke = crewStrokePose(primCrew, sweep);
         const tintScratch = remoteFleetTintScratch;
-        tintScratch[0] = slot.tintRGBA[0];
-        tintScratch[1] = slot.tintRGBA[1];
-        tintScratch[2] = slot.tintRGBA[2];
+        // #1142 FR4 — a rower who sent their hull colour rows in it; the
+        // hashed hue (#1083 D2) is the fallback.
+        const ownHull = slot.appearance?.boat ? kit.hull : undefined;
+        tintScratch[0] = ownHull ? ownHull[0] : slot.tintRGBA[0];
+        tintScratch[1] = ownHull ? ownHull[1] : slot.tintRGBA[1];
+        tintScratch[2] = ownHull ? ownHull[2] : slot.tintRGBA[2];
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
+          if (prim.surface === 'monitor') continue;
           const inst = prim.remoteFleet[i] ?? (prim.remoteFleet[i] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, pose);
           inst.alpha = slot.alpha;
-          inst.tint = fleetPrimitiveTint(prim, tintScratch, kit, inst.tint);
+          // #1142 FR3 — their own club blades, as they published them.
+          inst.paint = prim.surface === 'blade' ? kit.bladePaint : undefined;
+          inst.tint = inst.paint ? undefined : fleetPrimitiveTint(prim, tintScratch, kit, inst.tint);
           prim.instances.push(asSceneryInstance(inst));
         }
       }

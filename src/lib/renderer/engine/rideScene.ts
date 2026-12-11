@@ -974,6 +974,20 @@ export const createRideScene = async (
     }
     if (holdFrame && !heldFrame) heldFrame = { time: frame.time, ride: rideFrame };
     if (!holdFrame) heldFrame = null;
+    // #1142 FR5 — the stroke coach follows the live split and rate.
+    if (loader.strokeMonitorMeshIds.length > 0) {
+      const pixels = loader.strokeMonitor.update(
+        frame.time,
+        rideFrame?.paceSPer500 ?? Number.NaN,
+        rideFrame?.cadence ?? Number.NaN,
+      );
+      if (pixels) loader.writeStrokeMonitor(pixels);
+      const shown = loader.strokeMonitor.shown;
+      if (shown) {
+        telemetry.crew.monitorSplit = shown.split;
+        telemetry.crew.monitorRate = shown.rate;
+      }
+    }
 
     // #736 — both derived frames are written into scratch, not spread anew.
     let rowedFrame: RideFrame | null = null;

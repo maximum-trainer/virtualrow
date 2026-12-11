@@ -18,10 +18,12 @@ import {
   HAT_PALETTE,
   SHOES_PALETTE,
   TOP_PALETTE,
+  OAR_BLADE_PALETTE,
   type HairstyleId,
   type HatId,
 } from '../../scene/rowerAppearance';
 import { DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
+import { BLADE_PATTERNS } from '../../domain/bladePattern';
 import { hexToRgba, paletteFromPreference, type CrewPalette } from './crewPalette';
 
 /** The golden ratio, φ. */
@@ -98,6 +100,10 @@ export const fleetKitPreference = (
     // The fleet's riggers and oars stay as authored; its hull takes the
     // member's FLEET_HULL_PALETTE colour per instance (#713 D3a).
     ...DEFAULT_SCULL_APPEARANCE,
+    // #1142 FR3 — each club its own blades: a seeded base, pattern and accent.
+    oarBlade: pick(OAR_BLADE_PALETTE, seed, 0x9e3779b9).id,
+    bladePattern: pick(BLADE_PATTERNS, seed, 0x7f4a7c15),
+    bladeAccent: pick(OAR_BLADE_PALETTE, seed, 0x94d049bb).id,
   };
 };
 
