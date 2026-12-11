@@ -341,6 +341,26 @@ export class RoutesStore {
     this.#select(route);
   }
 
+  /**
+   * Test seam (#1202): load a synthetic course from GeoJSON-order `[lng, lat]`
+   * pairs and select it. The long-route e2e specs used the file upload for
+   * this; the layout exposes it as `__TEST_LOAD_ROUTE` under test seams only.
+   */
+  loadTestRoute(name: string, lngLat: readonly (readonly number[])[]): WaterRoute {
+    const coordinates = lngLat.map(([lng = Number.NaN, lat = Number.NaN]) => ({ lat, lng }));
+    if (coordinates.length < 2) throw new Error('A test route needs at least two points.');
+    const route = this.#routeService.createRoute({
+      name,
+      description: name,
+      location: 'Test',
+      difficulty: 'moderate',
+      coordinates,
+      tags: ['test'],
+    });
+    this.routeImported(route);
+    return route;
+  }
+
   /** A freshly imported or deep-linked course (App.tsx `handleRouteImported`). */
   routeImported(route: WaterRoute): void {
     this.routes = this.#routeService.getAllRoutes();
