@@ -8,9 +8,7 @@ import {
   CAMERA_NEAR_CONE_METERS,
   CAMERA_NEAR_FADE_ALPHA,
   MIN_NEAR_LANE_SPACING_M,
-  NEAR_LANE_RADIUS_M,
   cameraNearFadeAlpha,
-  expandNearLane,
 } from '../cameraNearFade';
 
 const cone = {
@@ -69,34 +67,8 @@ describe('cameraNearFadeAlpha', () => {
   });
 });
 
-describe('expandNearLane', () => {
-  it('pushes a too-near starboard lane out to the min spacing', () => {
-    expect(expandNearLane(3, 5)).toBe(MIN_NEAR_LANE_SPACING_M);
-  });
-
-  it('pushes a too-near port lane out to the min spacing (negative)', () => {
-    expect(expandNearLane(-3, 5)).toBe(-MIN_NEAR_LANE_SPACING_M);
-  });
-
-  it('leaves a far-away lane untouched', () => {
-    expect(expandNearLane(3, NEAR_LANE_RADIUS_M + 1)).toBe(3);
-  });
-
-  it('leaves a well-spaced near lane untouched', () => {
-    expect(expandNearLane(12, 5)).toBe(12);
-  });
-
-  it('result magnitude is ≥ MIN_NEAR_LANE_SPACING_M whenever it is within the near radius', () => {
-    fc.assert(
-      fc.property(
-        fc.float({ min: -20, max: 20, noNaN: true }).filter((v) => v !== 0),
-        fc.float({ min: -NEAR_LANE_RADIUS_M, max: NEAR_LANE_RADIUS_M, noNaN: true }),
-        (lane, fwd) => {
-          const out = expandNearLane(lane, fwd);
-          return Math.abs(out) >= MIN_NEAR_LANE_SPACING_M && Math.sign(out) === Math.sign(lane);
-        },
-      ),
-      { numRuns: 40 },
-    );
+describe('FR2 lane spacing (D1135-b)', () => {
+  it('is 8 m', () => {
+    expect(MIN_NEAR_LANE_SPACING_M).toBe(8);
   });
 });

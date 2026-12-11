@@ -25,6 +25,7 @@ import {
   type FleetState,
 } from '../fleet';
 import { GHOST_LANE_OFFSET_M } from '../../../../components/rower3d/ghost';
+import { MIN_NEAR_LANE_SPACING_M } from '../../plan/cameraNearFade';
 
 describe('#577 createFleet — deterministic layout', () => {
   it('returns an empty fleet on count 0', () => {
@@ -281,16 +282,17 @@ describe('#728 FR3 lanes', () => {
   const BLADE_TIP_M = 2.9;
 
   it('puts the ghost a full lane from the player, with 1 m between blade tips', () => {
-    expect(GHOST_LANE_OFFSET_M).toBeGreaterThanOrEqual(7);
+    // #1135 FR2 / D1135-b (Dan 12-11): every lane 8 m, not only near the camera.
+    expect(GHOST_LANE_OFFSET_M).toBe(MIN_NEAR_LANE_SPACING_M);
     expect(GHOST_LANE_OFFSET_M - 2 * BLADE_TIP_M).toBeGreaterThanOrEqual(1);
   });
 
-  it('keeps every fleet lane at least 7 m from the player, the ghost and each other', () => {
+  it('keeps every fleet lane at least 8 m from the player, the ghost and each other (#1135 FR2)', () => {
     const state = createFleet({ count: 8, routeMeters: 6_000 });
     const lanes = [0, -GHOST_LANE_OFFSET_M, ...state.members.map((m) => m.laneOffsetMeters)];
     for (let i = 0; i < lanes.length; i += 1) {
       for (let j = i + 1; j < lanes.length; j += 1) {
-        expect(Math.abs(lanes[i] - lanes[j])).toBeGreaterThanOrEqual(7);
+        expect(Math.abs(lanes[i]! - lanes[j]!)).toBeGreaterThanOrEqual(MIN_NEAR_LANE_SPACING_M);
       }
     }
   });
@@ -314,7 +316,8 @@ describe('#728 FR3 lanes', () => {
   it('reads each bank on its own side: positive lanes against the right bank, negative against the left', () => {
     const state = createFleet({ count: 8, routeMeters: 6_000, waterHalfWidth: { left: 31, right: 9 } });
     const lanes = state.members.map((m) => m.laneOffsetMeters);
-    expect(lanes).toEqual([7, -14, -21, -28]);
+    // Right bank 9 m: an 8 m lane would sit within 2 m of it, so none.
+    expect(lanes).toEqual([-16, -24]);
   });
 });
 

@@ -73,23 +73,10 @@ export const cameraNearFadeAlpha = (
 };
 
 /**
- * FR2 lane rule: within 15 m of the camera boat, lane spacing is at
- * least 8 m. Returns a lane offset (metres) nudged outward when the
- * caller's requested lane would be too close.
+ * FR2 lane rule: lane spacing is at least 8 m. Dan chose (D1135-b, 12-11)
+ * to meet it with an 8 m pitch for every lane (`GHOST_LANE_OFFSET_M`)
+ * rather than widening only the lanes near the camera.
  */
 export const MIN_NEAR_LANE_SPACING_M = 8;
-export const NEAR_LANE_RADIUS_M = 15;
-
-export const expandNearLane = (
-  laneOffsetMeters: number,
-  forwardDistanceMeters: number,
-): number => {
-  if (!Number.isFinite(laneOffsetMeters)) return laneOffsetMeters;
-  if (Math.abs(forwardDistanceMeters) > NEAR_LANE_RADIUS_M) return laneOffsetMeters;
-  const sign = laneOffsetMeters >= 0 ? 1 : -1;
-  const min = MIN_NEAR_LANE_SPACING_M * sign;
-  if (sign > 0) return Math.max(laneOffsetMeters, min);
-  return Math.min(laneOffsetMeters, min);
-};
 
 export const _internal = { dot3 };

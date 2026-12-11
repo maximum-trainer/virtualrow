@@ -12,10 +12,10 @@ import { GHOST_LANE_OFFSET_M } from '../../../../components/rower3d/ghost';
 const wide = { left: 60, right: 60 };
 
 describe('ghostLaneLayout', () => {
-  it('keeps the #728 / #970 order at 7 m on wide water', () => {
+  it('keeps the #728 / #970 order at 8 m on wide water (#1135 FR2)', () => {
     const l = ghostLaneLayout(5, wide);
     expect(l.pitch).toBe(GHOST_LANE_OFFSET_M);
-    expect(l.slots.map((s) => s.offset)).toEqual([-7, 7, -14, 14, -21]);
+    expect(l.slots.map((s) => s.offset)).toEqual([-8, 8, -16, 16, -24]);
     expect(l.slots.every((s) => !s.markerOnly)).toBe(true);
   });
 
