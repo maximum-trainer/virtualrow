@@ -29,7 +29,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { RownativeService } from '../src/lib/adapters/rownativeService';
 import { RouteService } from '../src/lib/adapters/routeService';
 import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProvider';
@@ -337,7 +337,12 @@ for (const [i, courseId] of courses.entries()) {
   if (report.status === 'baked') await pause(5_000);
 }
 
-if (reportPath) writeFileSync(reportPath, `${JSON.stringify(reports, null, 2)}\n`);
+// The report is written even when no course baked (out/ then does not exist
+// yet), so the job shows the Overpass failure rather than an ENOENT.
+if (reportPath) {
+  mkdirSync(dirname(reportPath), { recursive: true });
+  writeFileSync(reportPath, `${JSON.stringify(reports, null, 2)}\n`);
+}
 const count = (s: CourseReport['status']) => reports.filter((r) => r.status === s).length;
 console.log(`done: ${count('baked')} baked, ${count('skipped')} skipped, ${count('failed')} failed`);
 // A shard where every course failed is a broken run, not a busy Overpass.
