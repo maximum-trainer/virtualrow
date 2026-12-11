@@ -90,6 +90,12 @@ export interface GovernorSample {
   cpuMs: number;
 }
 
+/** #1187 FR6 — the warm-up GPU p95 at full scale (null without timestamps) and the budget it is held to. */
+export interface ProbeResult {
+  readonly p95Ms: number | null;
+  readonly budgetMs: number;
+}
+
 export interface GpuGovernorOptions {
   nowMs: number;
   /** Whether shedding a cascade can save GPU time at this tier. */
@@ -111,6 +117,8 @@ export interface GpuGovernor {
   readonly steps: number;
   /** #1187 FR6 — the probe found this tier over budget at full scale. */
   readonly probeTierDrop: boolean;
+  /** #1187 FR6 — the warm-up cost at full scale once the probe window has closed; null until then. */
+  readonly probeResult: ProbeResult | null;
   /** Feed one frame. Returns the step taken on it, if any. */
   sample(s: GovernorSample): GovernorAction | null;
   /** Start a new window: the canvas was resized, or the page came back. */
@@ -150,6 +158,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   let shedTried = false;
   let probing = opts.probe === true;
   let probeTierDrop = false;
+  let probeResult: ProbeResult | null = null;
 
   let evaluatedOnce = false;
   const clear = (nowMs: number): void => {
@@ -234,6 +243,9 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     get probeTierDrop() {
       return probeTierDrop;
     },
+    get probeResult() {
+      return probeResult;
+    },
     sample(s) {
       if (!Number.isFinite(s.dtMs) || s.dtMs <= 0) return null;
       if (s.dtMs >= 4) {
@@ -254,12 +266,16 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
 
       if (probing) {
         if (!timed) {
-          if (s.nowMs - windowStart >= GOVERNOR_SETTLE_MS + PROBE_MS) probing = false;
+          if (s.nowMs - windowStart >= GOVERNOR_SETTLE_MS + PROBE_MS) {
+            probing = false;
+            probeResult = { p95Ms: null, budgetMs: budget() };
+          }
           return null;
         }
         if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS) return null;
         probing = false;
         const p95 = p95Since(windowStart);
+        probeResult = { p95Ms: p95, budgetMs: budget() };
         if (p95 === null || p95 <= budget()) return null;
         probeTierDrop = canDropTier;
         let target = RENDER_SCALE_STEPS.length - 1;

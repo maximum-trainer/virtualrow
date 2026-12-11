@@ -96,6 +96,8 @@
     onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
     /** #803 — true while the page's loading screen covers the canvas. */
     loadingOverlayShown?: () => boolean;
+    /** #1187 FR6 — the current scene's warm-up GPU cost, once, for the tier probe. */
+    onWarmupCost?: RideRendererOptions['onWarmupCost'];
     /**
      * #748 FR3 — turn around through the finish basin instead of jumping
      * to the start. The ride session derives it from the loop target
@@ -136,6 +138,7 @@
     sun,
     onBackend,
     onLoadPhase,
+    onWarmupCost,
     loadingOverlayShown,
     rebuildOnRouteChange = false,
     reversible = false,
@@ -249,6 +252,13 @@
             if (mine === generation) onLoadPhase?.(phase, status);
           },
           ...(loadingOverlayShown ? { loadingOverlayShown } : {}),
+          ...(onWarmupCost
+            ? {
+                onWarmupCost: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => {
+                  if (mine === generation) onWarmupCost(cost);
+                },
+              }
+            : {}),
           ...(publishLocalPresence ? { publishLocalPresence } : {}),
           ...(remoteRowersSource ? { remoteRowersSource } : {}),
         }),
