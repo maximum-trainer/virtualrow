@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import {
+  GOVERNOR_SETTLE_MS,
+  GOVERNOR_WINDOW_MS,
+  RENDER_SCALE_STEPS,
+  TARGET_FRAME_MS,
+  createGpuGovernor,
+  type GovernorAction,
+  type GpuGovernor,
+} from '../gpuGovernor';
+
+/** Feed `ms` of frames at `dtMs` apart, each costing `gpuMs` + `cpuMs`. Returns the actions taken. */
+const run = (
+  g: GpuGovernor,
+  start: number,
+  ms: number,
+  frame: { dtMs: number; gpuMs: number; cpuMs: number },
+): { end: number; actions: { at: number; action: GovernorAction }[] } => {
+  const actions: { at: number; action: GovernorAction }[] = [];
+  let t = start;
+  while (t < start + ms) {
+    t += frame.dtMs;
+    const action = g.sample({ nowMs: t, ...frame });
+    if (action) actions.push({ at: t, action });
+  }
+  return { end: t, actions };
+};
+
+const heavy = { dtMs: 16.7, gpuMs: 40, cpuMs: 3 };
+const light = { dtMs: 16.7, gpuMs: 8, cpuMs: 3 };
+
+describe('GPU-time governor (#1187 FR5)', () => {
+  it('starts at full scale with nothing shed', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    expect(g.renderScale).toBe(1);
+    expect(g.cascadesShed).toBe(0);
+    expect(g.tierDropDue).toBe(false);
+    expect(g.steps).toBe(0);
+  });
+
+  it('leaves a frame inside the budget alone', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    expect(run(g, 0, 60_000, light).actions).toEqual([]);
+    expect(g.renderScale).toBe(1);
+  });
+
+  it('Scenario: 40 ms of GPU at scale 1.0 is at 0.85 or lower within 5 s, with no tier change yet', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    run(g, 0, GOVERNOR_WINDOW_MS + 20, heavy);
+    expect(g.renderScale).toBeLessThanOrEqual(0.85);
+    expect(g.tierDropDue).toBe(false);
+  });
+
+  it('steps down in order: scale 0.85, scale 0.7, shed a cascade, then a tier', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    const { actions } = run(g, 0, 60_000, heavy);
+    expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade', 'tier-drop']);
+    expect(g.renderScale).toBe(RENDER_SCALE_STEPS[RENDER_SCALE_STEPS.length - 1]);
+    expect(g.tierDropDue).toBe(true);
+    expect(g.steps).toBe(4);
+  });
+
+  it('skips cascade shedding where shadows were not measured to cost GPU time', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    const { actions } = run(g, 0, 60_000, heavy);
+    expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'tier-drop']);
+  });
+
+  it('restores a shed cascade that saved nothing, and moves on to the tier', () => {
+    // Pixel-bound: shedding a cascade changes nothing (the Intel gen-9 measurement).
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    const { actions } = run(g, 0, 60_000, heavy);
+    expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade', 'tier-drop']);
+    expect(g.cascadesShed).toBe(0);
+  });
+
+  it('keeps a shed cascade that brought the frame inside the budget', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    let t = 0;
+    const steps: GovernorAction[] = [];
+    while (t < 60_000) {
+      t += 16.7;
+      // Shadows are 5 ms of this frame: over budget until a cascade is shed.
+      const gpuMs = g.cascadesShed > 0 ? 12 : 17;
+      const a = g.sample({ nowMs: t, dtMs: 16.7, gpuMs, cpuMs: 3 });
+      if (a) steps.push(a);
+    }
+    expect(steps).toEqual(['scale-down', 'scale-down', 'shed-cascade']);
+    expect(g.cascadesShed).toBe(1);
+    expect(g.tierDropDue).toBe(false);
+  });
+
+  it('never changes direction mid-row, and never steps twice within 5 s', () => {
+    fc.assert(
+      fc.property(fc.array(fc.double({ min: 2, max: 60, noNaN: true }), { minLength: 50, maxLength: 3000 }), (gpu) => {
+        const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+        let t = 0;
+        let lastScale = g.renderScale;
+        let lastStep = -Infinity;
+        for (const gpuMs of gpu) {
+          t += 16.7;
+          const a = g.sample({ nowMs: t, dtMs: 16.7, gpuMs, cpuMs: 2 });
+          expect(g.renderScale).toBeLessThanOrEqual(lastScale);
+          lastScale = g.renderScale;
+          if (a) {
+            expect(t - lastStep).toBeGreaterThanOrEqual(GOVERNOR_WINDOW_MS);
+            lastStep = t;
+          }
+        }
+      }),
+    );
+  });
+
+  it('recovers one scale step between rows when the last row had headroom', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    const { end } = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS, heavy);
+    expect(g.renderScale).toBe(0.85);
+    const after = run(g, end, 20_000, { dtMs: 16.7, gpuMs: 4, cpuMs: 2 });
+    g.beginRow(after.end);
+    expect(g.renderScale).toBe(1);
+  });
+
+  it('holds the scale between rows when the last row was near its budget', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    const { end } = run(g, 0, GOVERNOR_SETTLE_MS + GOVERNOR_WINDOW_MS, heavy);
+    const after = run(g, end, 20_000, { dtMs: 16.7, gpuMs: 12, cpuMs: 3 });
+    g.beginRow(after.end);
+    expect(g.renderScale).toBe(0.85);
+  });
+
+  it('clears a due tier drop once the next row has started at the lower tier', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    const { end } = run(g, 0, 60_000, heavy);
+    expect(g.tierDropDue).toBe(true);
+    g.beginRow(end);
+    expect(g.tierDropDue).toBe(false);
+  });
+
+  it('ignores the settle period after a reset (a resize, a resume, the first frames)', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    const { end } = run(g, 0, GOVERNOR_WINDOW_MS - 100, heavy);
+    g.reset(end);
+    const { actions } = run(g, end, GOVERNOR_WINDOW_MS - 50, heavy);
+    expect(actions).toEqual([]);
+  });
+
+  describe('without timestamp-query (case 5)', () => {
+    it('reads the rAF interval: a 60 Hz display holding 60 fps is left alone', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+      expect(run(g, 0, 30_000, { dtMs: 16.7, gpuMs: 0, cpuMs: 4 }).actions).toEqual([]);
+    });
+
+    it('a 30 Hz display holding its own rate is left alone', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+      expect(run(g, 0, 30_000, { dtMs: 33.4, gpuMs: 0, cpuMs: 4 }).actions).toEqual([]);
+    });
+
+    it('a 60 Hz display missing every other vsync steps down', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+      let t = 0;
+      const steps: GovernorAction[] = [];
+      for (let i = 0; i < 2000; i++) {
+        const dtMs = i % 2 === 0 ? 16.7 : 50;
+        t += dtMs;
+        const a = g.sample({ nowMs: t, dtMs, gpuMs: 0, cpuMs: 4 });
+        if (a) steps.push(a);
+      }
+      expect(steps[0]).toBe('scale-down');
+    });
+  });
+
+  it('targets 60 fps on a 120 Hz display rather than 8.3 ms', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    expect(run(g, 0, 30_000, { dtMs: 8.3, gpuMs: TARGET_FRAME_MS - 4, cpuMs: 2 }).actions).toEqual([]);
+  });
+});

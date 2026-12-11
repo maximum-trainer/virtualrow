@@ -1,5 +1,6 @@
 // Shared constants and types for the Rower3D component and its sub-modules.
 import { testSeamsEnabled } from '../../lib/deployEnv';
+import { readAutoTier } from '../../lib/adapters/autoTierStore';
 
 declare global {
   interface Window {
@@ -83,7 +84,9 @@ export function resolvePerformanceMode(): PerformanceMode {
   if (typeof window === 'undefined') return 'medium';
   const override = normalizePerformanceModeOverride(window.__VIRTUALROW_PERFORMANCE_MODE);
   if (override) return override;
-  return testSeamsEnabled() ? 'basic' : 'medium';
+  if (testSeamsEnabled()) return 'basic';
+  // #1187 — what the governor or the warm-up probe measured this device can hold.
+  return readAutoTier() ?? 'medium';
 }
 
 /**

@@ -1202,3 +1202,77 @@ describe('far shadow cascades redraw less often (#727 FR2)', () => {
     expect(drawn.every((n) => n === cascades)).toBe(true);
   });
 });
+
+describe('GPU-time governor (#1187 FR5)', () => {
+  type Gov = WithTest & {
+    _telemetry: {
+      surface: { width: number; renderScale: number; governorSteps: number; cascadesShed: number; tierDropDue: boolean };
+      shadows: { cascades: number };
+    };
+  };
+  const rowing = () => ({
+    paceSPer500: 120,
+    distanceMeters: 100,
+    cadence: 24,
+    isPlaying: true,
+    holdBoat: false,
+    finished: false,
+    intensityFactor: 1,
+    elapsedSeconds: 30,
+    ghost: null,
+  });
+  const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+    w['__PLAYWRIGHT_TESTING'] = true;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+    delete w['__PLAYWRIGHT_TESTING'];
+    delete w['__ROWER3D_FORCE_GPU_MS'];
+  });
+  const rowFor = (renderer: Gov, ms: number) => {
+    for (let t = 0; t < ms; t += 16.7) {
+      clock += 16.7;
+      renderer._frameOnce();
+    }
+  };
+
+  it('Scenario: 40 ms of GPU at scale 1.0 is drawn at 0.85 or lower after 5 s, with no tier change yet', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 40;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    const fullWidth = renderer._telemetry.surface.width;
+    rowFor(renderer, 5_400);
+    expect(renderer._telemetry.surface.renderScale).toBeLessThanOrEqual(0.85);
+    expect(renderer._telemetry.surface.width).toBeLessThan(fullWidth);
+    expect(renderer._telemetry.surface.tierDropDue).toBe(false);
+    renderer.dispose();
+  });
+
+  it('sheds the far cascade after the scale steps, then asks for a tier on the next row', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 40;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    rowFor(renderer, 15_600);
+    expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.cascadesShed).toBe(1);
+    expect(renderer._telemetry.shadows.cascades).toBe(2);
+    rowFor(renderer, 5_200);
+    // Shedding saved nothing (the forced GPU time did not move), so it is put back.
+    expect(renderer._telemetry.surface.cascadesShed).toBe(0);
+    expect(renderer._telemetry.surface.tierDropDue).toBe(true);
+    renderer.dispose();
+  });
+
+  it('leaves a frame inside its budget at full scale', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 8;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    rowFor(renderer, 12_000);
+    expect(renderer._telemetry.surface.renderScale).toBe(1);
+    expect(renderer._telemetry.surface.governorSteps).toBe(0);
+    renderer.dispose();
+  });
+});

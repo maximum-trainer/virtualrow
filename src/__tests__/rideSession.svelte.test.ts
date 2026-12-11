@@ -623,6 +623,7 @@ describe('RideSessionStore', () => {
           frameP50Ms: 16.75,
           frameP95Ms: 33.25,
           gpuP95Ms: 29.5,
+          tierDropDue: false,
         })),
       };
       const { ride } = setup({ auth: athlete, session: completed, deps: { shipGameSession: ship, rowPerformance } });
@@ -640,6 +641,61 @@ describe('RideSessionStore', () => {
           gpuP95Ms: 29.5,
         }),
       );
+    });
+
+    // #1187 FR5 — the governor's last step: the next row on auto starts a tier lower.
+    it('demotes the auto tier when the governor ran out of steps during the row', () => {
+      const completed = {
+        id: 's9',
+        isGuest: false,
+        distance: 2000,
+        duration: 0,
+        rowerType: 'pm5',
+        routeId: 'charles',
+        routeName: 'Charles River',
+        startTime: new Date(1_000),
+        endTime: new Date(61_000),
+      } as unknown as WorkoutSession;
+      const demoteAutoTier = vi.fn();
+      const summary = {
+        tier: 'medium' as const,
+        renderScale: 0.7,
+        governorSteps: 3,
+        frames: 3600,
+        frameP50Ms: 40,
+        frameP95Ms: 50,
+        gpuP95Ms: 45,
+        tierDropDue: true,
+      };
+      const { ride } = setup({
+        auth: athlete,
+        session: completed,
+        deps: { shipGameSession: vi.fn(() => true), rowPerformance: { begin: vi.fn(), read: () => summary }, demoteAutoTier },
+      });
+      ride.endWorkout();
+      expect(demoteAutoTier).toHaveBeenCalledWith('medium');
+    });
+
+    it('leaves the auto tier alone when the row held its budget', () => {
+      const completed = { id: 's10', isGuest: false, distance: 0, duration: 0, startTime: new Date(1), endTime: new Date(2) } as unknown as WorkoutSession;
+      const demoteAutoTier = vi.fn();
+      const summary = {
+        tier: 'medium' as const,
+        renderScale: 1,
+        governorSteps: 0,
+        frames: 10,
+        frameP50Ms: 16,
+        frameP95Ms: 17,
+        gpuP95Ms: 9,
+        tierDropDue: false,
+      };
+      const { ride } = setup({
+        auth: athlete,
+        session: completed,
+        deps: { shipGameSession: vi.fn(() => true), rowPerformance: { begin: vi.fn(), read: () => summary }, demoteAutoTier },
+      });
+      ride.endWorkout();
+      expect(demoteAutoTier).not.toHaveBeenCalled();
     });
 
     it('ships a null tier and no frame times when the engine drew nothing', () => {

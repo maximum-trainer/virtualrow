@@ -1,0 +1,232 @@
+/**
+ * #1187 FR5 — GPU-time governor.
+ *
+ * Watches what each frame costs (`gpuMs + cpuMs`, or the rAF interval where
+ * the adapter has no `timestamp-query`) and, when the rolling 5 s p95 is over
+ * the frame budget, steps the picture down: render scale 1.0 → 0.85 → 0.7,
+ * then one shadow cascade, then a tier. One step per 5 s window, never up
+ * during a row; recovery happens between rows.
+ *
+ * Why scale first: on an Intel gen-9 GPU the frame costs what its pixels
+ * cost (basic is 25 ms at 1080p and 4.7 ms at a quarter of that), and the
+ * shadow stage costs nothing measurable there. So a cascade is only shed
+ * where the tier says shadows cost GPU time, and is put back if shedding it
+ * did not bring the p95 down.
+ *
+ * The tier step does not rebuild the scene mid-row: it sets `tierDropDue`,
+ * and the shell starts the next row a tier lower.
+ *
+ * Pure: no window, no clock. Tests feed samples with explicit `nowMs`.
+ */
+
+export const RENDER_SCALE_STEPS: readonly number[] = [1, 0.85, 0.7];
+
+/** The rolling window the p95 is read over, and the least time between steps. */
+export const GOVERNOR_WINDOW_MS = 5_000;
+
+/**
+ * The first part of each window whose samples are ignored (after attach, a
+ * resize, a step, a resume): pipeline compiles and target rebuilds land here
+ * and are not what the scene costs. The step itself still lands
+ * {@link GOVERNOR_WINDOW_MS} after the window opened.
+ */
+export const GOVERNOR_SETTLE_MS = 1_000;
+
+/**
+ * The frame budget: 60 fps. A 120 Hz display is not asked for 8.3 ms, and a
+ * display slower than 60 Hz is read from the rAF interval (see below).
+ */
+export const TARGET_FRAME_MS = 1000 / 60;
+
+/**
+ * Without GPU timestamps the cost is the rAF interval, which a display pins
+ * to whole vsyncs. Only a p95 this far over the display's own interval is a
+ * frame the GPU could not finish in time.
+ */
+export const FALLBACK_TOLERANCE = 1.25;
+
+/** A shed cascade must bring the p95 down by at least this fraction to stay shed. */
+export const SHED_MIN_SAVING = 0.05;
+
+/** Between rows, a scale step is given back when the last window used at most this much of the budget. */
+export const RECOVER_HEADROOM = 0.6;
+
+/** How often the window's p95 is re-read. */
+const EVALUATE_EVERY_MS = 250;
+
+/** Enough for 5 s at 240 Hz. */
+const CAPACITY = 1_200;
+
+/** The slowest display interval believed; anything longer is a slow frame. */
+const MAX_DISPLAY_INTERVAL_MS = 34;
+
+export type GovernorAction = 'scale-down' | 'shed-cascade' | 'tier-drop';
+
+export interface GovernorSample {
+  nowMs: number;
+  dtMs: number;
+  /** 0 when the adapter has no `timestamp-query`. */
+  gpuMs: number;
+  cpuMs: number;
+}
+
+export interface GpuGovernorOptions {
+  nowMs: number;
+  /** Whether shedding a cascade can save GPU time at this tier. */
+  canShedCascades: boolean;
+  /** Start at this index of {@link RENDER_SCALE_STEPS} (a scale carried over from the last scene). */
+  scaleIndex?: number;
+}
+
+export interface GpuGovernor {
+  readonly renderScale: number;
+  readonly cascadesShed: number;
+  /** The next row should start a tier lower. */
+  readonly tierDropDue: boolean;
+  /** Steps taken this row. */
+  readonly steps: number;
+  /** Feed one frame. Returns the step taken on it, if any. */
+  sample(s: GovernorSample): GovernorAction | null;
+  /** Start a new window: the canvas was resized, or the page came back. */
+  reset(nowMs: number): void;
+  /** A new row: give back a scale step if there was headroom, and clear a done tier drop. */
+  beginRow(nowMs: number): void;
+}
+
+export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
+  const times = new Float64Array(CAPACITY);
+  const costs = new Float64Array(CAPACITY);
+  const scratch = new Float64Array(CAPACITY);
+  let next = 0;
+  let count = 0;
+
+  let scaleIndex = Math.min(Math.max(0, opts.scaleIndex ?? 0), RENDER_SCALE_STEPS.length - 1);
+  let cascadesShed = 0;
+  let shedBaselineP95: number | null = null;
+  let tierDropDue = false;
+  let steps = 0;
+  let windowStart = opts.nowMs;
+  let lastEvaluated = opts.nowMs;
+  let displayMs = Infinity;
+  let timed = false;
+  let lastP95: number | null = null;
+  let shedTried = false;
+
+  let evaluatedOnce = false;
+  const clear = (nowMs: number): void => {
+    next = 0;
+    count = 0;
+    windowStart = nowMs;
+    lastEvaluated = nowMs;
+    evaluatedOnce = false;
+  };
+
+  const budget = (): number =>
+    timed
+      ? TARGET_FRAME_MS
+      : Math.max(TARGET_FRAME_MS, Math.min(displayMs, MAX_DISPLAY_INTERVAL_MS)) * FALLBACK_TOLERANCE;
+
+  const p95Since = (since: number): number | null => {
+    let n = 0;
+    for (let i = 0; i < count; i++) {
+      const t = times[i] ?? 0;
+      if (t >= since) scratch[n++] = costs[i] ?? 0;
+    }
+    if (n === 0) return null;
+    const view = scratch.subarray(0, n);
+    view.sort();
+    return view[Math.min(n - 1, Math.ceil(0.95 * n) - 1)] ?? null;
+  };
+
+  const step = (nowMs: number, p95: number): GovernorAction | null => {
+    // The ladder is spent for this row: the next one starts a tier lower.
+    if (tierDropDue) return null;
+    if (shedBaselineP95 !== null) {
+      // The window after shedding a cascade: keep it only if it paid.
+      const saved = p95 <= shedBaselineP95 * (1 - SHED_MIN_SAVING);
+      shedBaselineP95 = null;
+      if (!saved) cascadesShed = 0;
+      tierDropDue = true;
+      steps += 1;
+      clear(nowMs);
+      return 'tier-drop';
+    }
+    if (scaleIndex < RENDER_SCALE_STEPS.length - 1) {
+      scaleIndex += 1;
+      steps += 1;
+      clear(nowMs);
+      return 'scale-down';
+    }
+    if (opts.canShedCascades && !shedTried) {
+      shedTried = true;
+      cascadesShed = 1;
+      shedBaselineP95 = p95;
+      steps += 1;
+      clear(nowMs);
+      return 'shed-cascade';
+    }
+    tierDropDue = true;
+    steps += 1;
+    clear(nowMs);
+    return 'tier-drop';
+  };
+
+  return {
+    get renderScale() {
+      return RENDER_SCALE_STEPS[scaleIndex] ?? 1;
+    },
+    get cascadesShed() {
+      return cascadesShed;
+    },
+    get tierDropDue() {
+      return tierDropDue;
+    },
+    get steps() {
+      return steps;
+    },
+    sample(s) {
+      if (!Number.isFinite(s.dtMs) || s.dtMs <= 0) return null;
+      if (s.dtMs >= 4 && s.dtMs < displayMs) displayMs = s.dtMs;
+      if (s.gpuMs > 0) timed = true;
+      if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS) return null;
+      const cost = timed ? Math.max(0, s.gpuMs) + Math.max(0, s.cpuMs) : s.dtMs;
+      // Ring of the last CAPACITY frames; the window read drops the old ones.
+      times[next] = s.nowMs;
+      costs[next] = cost;
+      next = (next + 1) % CAPACITY;
+      if (count < CAPACITY) count += 1;
+
+      if (s.nowMs - windowStart < GOVERNOR_WINDOW_MS) return null;
+      if (evaluatedOnce && s.nowMs - lastEvaluated < EVALUATE_EVERY_MS) return null;
+      evaluatedOnce = true;
+      lastEvaluated = s.nowMs;
+      const p95 = p95Since(s.nowMs - GOVERNOR_WINDOW_MS);
+      if (p95 === null) return null;
+      lastP95 = p95;
+      if (p95 <= budget()) {
+        // A shed cascade that brought the frame inside the budget stays shed.
+        shedBaselineP95 = null;
+        return null;
+      }
+      return step(s.nowMs, p95);
+    },
+    reset(nowMs) {
+      clear(nowMs);
+    },
+    beginRow(nowMs) {
+      if (tierDropDue) {
+        // The shell has started this row a tier lower: start it fresh.
+        tierDropDue = false;
+        scaleIndex = 0;
+        cascadesShed = 0;
+      } else if (scaleIndex > 0 && lastP95 !== null && lastP95 <= budget() * RECOVER_HEADROOM) {
+        scaleIndex -= 1;
+      }
+      shedBaselineP95 = null;
+      shedTried = cascadesShed > 0;
+      lastP95 = null;
+      steps = 0;
+      clear(nowMs);
+    },
+  };
+};

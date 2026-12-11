@@ -203,7 +203,8 @@ import { recordClearance } from './clearance';
 import { createPixelProbe } from './pixelProbe';
 import { assembleRenderStats, emptyPanelStats, writePanelStats } from './frameRenderStats';
 import { clearRenderStats, recordRenderStats } from '../renderStats';
-import { recordRowFrame } from '../rowPerformance';
+import { noteRowGovernorStep, noteRowTierDropDue, readRowGeneration, recordRowFrame, setRowRenderScale } from '../rowPerformance';
+import { createGpuGovernor, type GovernorAction } from '../plan/gpuGovernor';
 
 /** #737 FR3 — passes whose draws `renderStats.groups` already counts one by one. */
 const GROUPED_PASSES = new Set(['scenery', 'sceneryMesh', 'buildings']);
@@ -531,6 +532,22 @@ export interface RideSceneOpts {
   glbDecoderPool?: GlbDecoderPoolOptions;
 }
 
+/**
+ * #1187 FR5 — a render-scale change lands over this long, in a few smaller
+ * steps, so the picture softens rather than pops.
+ */
+const RENDER_SCALE_RAMP_MS = 300;
+const RENDER_SCALE_RAMP_STEPS = 3;
+
+/** #1187 FR5 — the test seam that stands in for the GPU timer (`__ROWER3D_FORCE_GPU_MS`). */
+const readForcedGpuMs = (): number | null => {
+  const g = globalThis as unknown as { window?: Record<string, unknown> };
+  const w = g.window;
+  if (!w || !testSeamsEnabled(w)) return null;
+  const v = w['__ROWER3D_FORCE_GPU_MS'];
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+};
+
 /** #1187 FR1 — frames in the panel's GPU-time window, and how often it is re-sorted. */
 const GPU_WINDOW_FRAMES = 120;
 const GPU_SUMMARY_EVERY_FRAMES = 15;
@@ -802,6 +819,16 @@ export const createRideScene = async (
   const shadowScratch = new Float32Array(80);
   /** #727 FR2 — which cascades hold a tile drawn by this scene. */
   const cascadeDrawn = [false, false, false, false];
+  // #1187 FR5 — the GPU-time governor: render scale first, then a far
+  // cascade where shedding it pays, then a tier on the next row. Per scene,
+  // so a device-lost rebuild starts it fresh.
+  const governor = createGpuGovernor({ nowMs: now(), canShedCascades: atlas.cascades > 1 });
+  let governorRow = readRowGeneration();
+  // The scale drawn now, ramping toward the governor's over RENDER_SCALE_RAMP_MS.
+  let drawnScale = governor.renderScale;
+  let rampFrom = drawnScale;
+  let rampStartMs = 0;
+  setRowRenderScale(drawnScale);
   const shadowCpu: ShadowUniformsCpu = {
     cascadeViewProj: [mat4(), mat4(), mat4(), mat4()],
     cascadeSplits: new Float32Array(4),
@@ -2306,6 +2333,8 @@ export const createRideScene = async (
   // #731 FR2 — read once a frame: the ResizeObserver's last report where
   // there is one, the element's client size otherwise. Targets are rebuilt
   // only when the backing size changes, so at most once a frame.
+  let lastCssW = 0;
+  let lastCssH = 0;
   const resize = (): void => {
     const dpr = devicePixelRatioNow();
     const cssW = Math.max(1, Math.floor(observedSize?.cssWidth || canvas.clientWidth || width));
@@ -2319,8 +2348,16 @@ export const createRideScene = async (
     telemetry.surface.cssHeight = cssH;
     telemetry.surface.devicePixelRatio = dpr;
     telemetry.surface.scale = backing.scale;
-    const w = backing.width;
-    const h = backing.height;
+    // #1187 FR5 — the governor's render scale; the canvas CSS box is unchanged,
+    // so the browser stretches the smaller backing store over it.
+    const w = Math.max(1, Math.round(backing.width * drawnScale));
+    const h = Math.max(1, Math.round(backing.height * drawnScale));
+    if (cssW !== lastCssW || cssH !== lastCssH) {
+      // A fullscreen toggle or a window resize: re-read the frame cost.
+      if (lastCssW !== 0) governor.reset(now());
+      lastCssW = cssW;
+      lastCssH = cssH;
+    }
     if (w === pixelWidth && h === pixelHeight) return;
     pixelWidth = w;
     pixelHeight = h;
@@ -2509,6 +2546,19 @@ export const createRideScene = async (
     // is live, publish gpuMs from the resolved query buffer; today the device
     // asks for the feature (device.ts) but no pass writes a timestamp yet.
     const cpuStart = now();
+    if (drawnScale !== governor.renderScale) {
+      const target = governor.renderScale;
+      if (rampStartMs === 0) {
+        rampStartMs = cpuStart;
+        rampFrom = drawnScale;
+      }
+      const t = Math.min(1, (cpuStart - rampStartMs) / RENDER_SCALE_RAMP_MS);
+      // Whole steps of the ramp, so the targets are rebuilt a few times, not every frame.
+      const k = Math.ceil(t * RENDER_SCALE_RAMP_STEPS) / RENDER_SCALE_RAMP_STEPS;
+      drawnScale = k >= 1 ? target : rampFrom + (target - rampFrom) * k;
+      if (k >= 1) rampStartMs = 0;
+      telemetry.surface.renderScale = drawnScale;
+    }
     resize();
     if (holdFrame && heldFrame) {
       frame.time = heldFrame.time;
@@ -3616,8 +3666,10 @@ export const createRideScene = async (
     lightDirection[0] = -frame.sunDir[0];
     lightDirection[1] = -frame.sunDir[1];
     lightDirection[2] = -frame.sunDir[2];
+    // #1187 FR5 — the governor may shed the farthest cascade.
+    const activeCascades = Math.max(1, atlas.cascades - governor.cascadesShed);
     const computed = computeCascades({
-      cascades: atlas.cascades,
+      cascades: activeCascades,
       near: 0.5,
       far: 400,
       // #733: cover the whole canvas, including what shows through the HUD.
@@ -3631,14 +3683,14 @@ export const createRideScene = async (
       lambda: 0.5,
       tileTexels: atlas.tileSize,
     }, frameScratch.cascades);
-    shadowStage.payload.cascadeCount = atlas.cascades;
+    shadowStage.payload.cascadeCount = activeCascades;
     for (let i = 0; i < 4; i++) {
       const dst = shadowStage.payload.cascades[i] ?? { viewProj: mat4() };
       shadowStage.payload.cascades[i] = dst;
-      if (i < atlas.cascades) {
+      if (i < activeCascades) {
         // #727 FR2 — a far cascade not due this frame keeps its tile, so the
         // lit passes keep reading it with the matrix it was drawn with.
-        const due = !cascadeDrawn[i] || cascadeDue(i, atlas.cascades, telemetry.frameStats.frame, shadowCfg.farCascadeCadence);
+        const due = !cascadeDrawn[i] || cascadeDue(i, activeCascades, telemetry.frameStats.frame, shadowCfg.farCascadeCadence);
         dst.refresh = due;
         cascadeDrawn[i] = true;
         if (due) {
@@ -3648,12 +3700,14 @@ export const createRideScene = async (
         }
         shadowCpu.cascadeSplits[i] = computed.splits[i] ?? 0;
       } else {
+        // A shed cascade is redrawn in full if it comes back.
+        cascadeDrawn[i] = false;
         shadowCpu.cascadeViewProj[i].fill(0);
         shadowCpu.cascadeSplits[i] = 0;
         shadowCpu.cascadeRadius[i] = 0;
       }
     }
-    shadowCpu.cascadeCount = atlas.cascades;
+    shadowCpu.cascadeCount = activeCascades;
     packShadowUniforms(shadowCpu, shadowScratch);
     device.queue.writeBuffer(shadowUniformsBuf, 0, shadowScratch as BufferSource);
     // #736 — written in place rather than a new array a frame.
@@ -3680,6 +3734,29 @@ export const createRideScene = async (
     // timer's bracket passes. Stays 0 when the adapter has no `timestamp-query`.
     telemetry.frameStats.gpuMs = gpuTimer?.gpuMs ?? 0;
     if (telemetry.frameStats.gpuMs > 0) recordFrameDt(gpuWindow, telemetry.frameStats.gpuMs);
+    // #1187 FR5 — a new row gives the governor its chance to recover.
+    const row = readRowGeneration();
+    if (row !== governorRow) {
+      governorRow = row;
+      governor.beginRow(now());
+    }
+    if (resuming) governor.reset(now());
+    else if (realDtMs > 0) {
+      const action: GovernorAction | null = governor.sample({
+        nowMs: now(),
+        dtMs: realDtMs,
+        gpuMs: readForcedGpuMs() ?? telemetry.frameStats.gpuMs,
+        cpuMs: telemetry.frameStats.cpuMs,
+      });
+      if (action) {
+        noteRowGovernorStep();
+        if (action === 'tier-drop') noteRowTierDropDue();
+      }
+    }
+    setRowRenderScale(governor.renderScale);
+    telemetry.surface.governorSteps = governor.steps;
+    telemetry.surface.cascadesShed = governor.cascadesShed;
+    telemetry.surface.tierDropDue = governor.tierDropDue;
     if (telemetry.frameStats.frame % GPU_SUMMARY_EVERY_FRAMES === 0) summariseFramePacing(gpuWindow, gpuSummary);
     let draws = 0;
     let otherPasses = 0;
