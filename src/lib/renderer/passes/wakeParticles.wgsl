@@ -31,13 +31,15 @@ struct Frame {
 const FOAM_Y: f32 = -0.08;            // mirror: WAKE_FOAM_Y
 const START_RADIUS: f32 = 0.22;       // mirror: WAKE_START_RADIUS_METRES
 const END_RADIUS: f32 = 0.85;         // mirror: WAKE_END_RADIUS_METRES
-const PEAK_ALPHA: f32 = 0.32;         // mirror: WAKE_PEAK_ALPHA
+const PEAK_ALPHA: f32 = 0.35;         // mirror: WAKE_PEAK_ALPHA
 const NEAR_FADE_START: f32 = 1.5;     // mirror: PARTICLE_NEAR_FADE_START_METRES
 const NEAR_FADE_END: f32 = 3.0;       // mirror: PARTICLE_NEAR_FADE_END_METRES
 const FOAM_R: f32 = 0.8;              // mirror: foamColour
 const FOAM_G: f32 = 0.83;
 const FOAM_B: f32 = 0.86;
 const FOAM_SUN_WARM: f32 = 0.06;
+const SWELL_CLEARANCE: f32 = 0.3;     // mirror: WAKE_SWELL_CLEARANCE_METRES
+const MAX_DEPTH_PULL: f32 = 2.0;      // mirror: WAKE_MAX_DEPTH_PULL_METRES
 
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
@@ -83,8 +85,19 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let rotated = vec2<f32>(corner.x * c - corner.y * s, corner.x * s + corner.y * c);
   let world = vec3<f32>(a.x + rotated.x * radius, FOAM_Y, a.z + rotated.y * radius);
 
+  // #1166 — the water surface swells up to SWELL_CLEARANCE above the
+  // still-water plane, so foam at FOAM_Y would sit under it half the time.
+  // Slide the corner toward the camera along its view ray: the pixel is
+  // unchanged, only the depth moves, by enough to clear the raised surface
+  // (mirror: wakeDepthPullMetres).
+  let toCam = frame.camPos - world;
+  let dist = length(toCam);
+  let rise = max(frame.camPos.y - world.y, 0.05);
+  let pull = min(min(SWELL_CLEARANCE * dist / rise, MAX_DEPTH_PULL), 0.5 * dist);
+  let drawn = world + toCam / max(dist, 1e-4) * pull;
+
   var out: VSOut;
-  out.pos = frame.viewProj * vec4<f32>(world, 1.0);
+  out.pos = frame.viewProj * vec4<f32>(drawn, 1.0);
   out.local = corner;
   out.lifeFrac = lifeFrac;
   out.world = world;

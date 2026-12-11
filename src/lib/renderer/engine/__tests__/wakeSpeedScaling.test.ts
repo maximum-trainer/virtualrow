@@ -12,19 +12,24 @@ import {
   WAKE_BOW_HALF_WIDTH_METRES,
   WAKE_BOW_OFFSET_METRES,
   WAKE_FLOATS_PER_PARTICLE,
+  WAKE_FOAM_Y,
+  WAKE_MAX_DEPTH_PULL_METRES,
   WAKE_MIN_SPREAD,
   WAKE_MIN_STRENGTH,
   WAKE_SPAWN_INTERVAL_SEC_DEFAULT,
   WAKE_STERN_OFFSET_METRES,
+  WAKE_SWELL_CLEARANCE_METRES,
   createWakeState,
   updateWake,
+  wakeDepthPullMetres,
   wakeSpeedMps,
   wakeSpread,
   wakeStrength,
 } from '../wakeParticles';
 import { BOW_WAVE_FULL_SPEED_MPS, bowWaveIntensity } from '../../plan/oarBlade';
 import { WAKE_TRAIL_POINTS, createWakeTrail, packWakeTrail, pushWakeSample } from '../../plan/waterEffects';
-import { wgslSource } from './wgslConst';
+import { WATER_SURFACE_Y } from '../../plan/waterStrip';
+import { wgslConst, wgslSource } from './wgslConst';
 
 const F = WAKE_FLOATS_PER_PARTICLE;
 const DT = 1 / 60;
@@ -180,5 +185,49 @@ describe('#1166 — water-pass wake rings scale their height with speed', () => 
   it('the water shader multiplies each ring by its packed height', () => {
     const src = wgslSource('water.wgsl');
     expect(src).toMatch(/s\.w\s*\*\s*wakeHeight\(/);
+  });
+});
+
+describe('#1166 — foam is not buried by the water swell', () => {
+  it('the swell clearance covers the water pass vertex swell plus the foam bias', () => {
+    const src = wgslSource('water.wgsl');
+    const m = src.match(/let dy = sin\(w\) \* ([0-9.]+) \+ sin\([^)]*\) \* ([0-9.]+);/);
+    expect(m, 'water.wgsl vs_main swell').not.toBeNull();
+    const swell = Number(m?.[1]) + Number(m?.[2]);
+    expect(WAKE_SWELL_CLEARANCE_METRES).toBeGreaterThanOrEqual(swell + (WAKE_FOAM_Y - WATER_SURFACE_Y));
+  });
+
+  it('the shader mirrors the clearance and the pull cap', () => {
+    expect(wgslConst('wakeParticles.wgsl', 'SWELL_CLEARANCE')).toBe(WAKE_SWELL_CLEARANCE_METRES);
+    expect(wgslConst('wakeParticles.wgsl', 'MAX_DEPTH_PULL')).toBe(WAKE_MAX_DEPTH_PULL_METRES);
+    expect(wgslSource('wakeParticles.wgsl')).toMatch(/viewProj \* vec4<f32>\(drawn, 1\.0\)/);
+  });
+
+  it('law: an uncapped pull lifts the foam point clear of the highest swell, never past the camera', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0.5, max: 60, noNaN: true }), // horizontal distance
+        fc.double({ min: 0.3, max: 12, noNaN: true }), // camera height above the foam
+        (horiz, rise) => {
+          const dist = Math.hypot(horiz, rise);
+          const pull = wakeDepthPullMetres(dist, rise);
+          expect(pull).toBeGreaterThanOrEqual(0);
+          expect(pull).toBeLessThanOrEqual(0.5 * dist);
+          // Height gained moving `pull` along the ray toward the camera.
+          const lift = (pull * rise) / dist;
+          const capped = pull >= WAKE_MAX_DEPTH_PULL_METRES - 1e-9 || pull >= 0.5 * dist - 1e-9;
+          if (!capped) expect(lift).toBeCloseTo(WAKE_SWELL_CLEARANCE_METRES, 9);
+        },
+      ),
+    );
+  });
+
+  it('foam within the chase camera range clears the swell (camera 2.6 m up, foam up to 7 m away)', () => {
+    for (const horiz of [2, 4, 6, 7]) {
+      const rise = 2.6 - WAKE_FOAM_Y;
+      const dist = Math.hypot(horiz, rise);
+      const lift = (wakeDepthPullMetres(dist, rise) * rise) / dist;
+      expect(lift).toBeGreaterThanOrEqual(WAKE_SWELL_CLEARANCE_METRES - 1e-9);
+    }
   });
 });
