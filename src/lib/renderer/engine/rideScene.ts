@@ -259,6 +259,7 @@ import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { createMsaaResolvePass, postFxaaFor, sceneSampleCountFor, setSceneSampleCount } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
 import { chromaticAberrationEnabled, tierCapsFor } from './tierCaps';
+import { speciesDrawnOf } from './foliageSummary';
 import { publishSpeedMps, type Rower3DBuildings, type Rower3DScenery, type Rower3DSceneryReveal, type TelemetryHandles } from './telemetry';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
 import { createPostFx, type PostFxCaps } from './postFx';
@@ -2192,6 +2193,7 @@ export const createRideScene = async (
       ? window.matchMedia('(prefers-reduced-motion: reduce)')
       : null;
   const boatPlacement = createPlacement();
+  const profileForProgressAtBoat = isSceneryRoute(opts.route) ? opts.route.profileForProgress : undefined;
   const ghostPlacement = createPlacement();
   const extraGhostPlacements = Array.from({ length: MAX_EXTRA_GHOSTS }, () => createPlacement());
   const extraGhostTrsScratch = Array.from({ length: MAX_EXTRA_GHOSTS }, () => mat4());
@@ -3678,6 +3680,8 @@ export const createRideScene = async (
     // #737 FR4 — what the GPU cull kept, read back every few frames; −1
     // until the first read lands.
     telemetry.foliage.drawn = treesRead ? treesDrawn : meshes === 0 ? 0 : -1;
+    telemetry.foliage.speciesDrawn = speciesDrawnOf(telemetry.scenery.pools);
+    telemetry.foliage.biome = profileForProgressAtBoat?.(boatPlacement.progress, 'left') ?? null;
     telemetry.camera.x = eye[0];
     telemetry.camera.y = eye[1];
     telemetry.camera.z = eye[2];
