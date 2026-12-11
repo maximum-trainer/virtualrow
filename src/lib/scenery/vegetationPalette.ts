@@ -188,7 +188,9 @@ const mix = (a: Rgb, b: Rgb, t: number): [number, number, number] => [
 
 export const AUTUMN_AMBER: Rgb = [0.42, 0.2, 0.04];
 export const AUTUMN_RED: Rgb = [0.4, 0.09, 0.04];
-export const WINTER_BROWN: Rgb = [0.3, 0.23, 0.17];
+export const WINTER_BROWN: Rgb = [0.32, 0.24, 0.15];
+/** #1185 — how far a bare winter crown moves from its own grey to {@link WINTER_BROWN}. */
+export const WINTER_BROWN_MIX = 0.85;
 /**
  * Share of a deciduous crown still on the tree in winter. #1185 GPU check:
  * the old 0.25, dropped per screen pixel, drew as a dotted screen door; the
@@ -282,7 +284,7 @@ export const seasonalCrown = (crown: Rgb, season: number, seed: number, evergree
   }
   if (season === 3) {
     const grey: Rgb = [l, l, l];
-    return evergreen ? mix(crown, grey, 0.35) : mix(grey, WINTER_BROWN, 0.6);
+    return evergreen ? mix(crown, grey, 0.35) : mix(grey, WINTER_BROWN, WINTER_BROWN_MIX);
   }
   return [crown[0], crown[1], crown[2]];
 };
@@ -353,6 +355,7 @@ const AUTUMN_AMBER: vec3<f32> = ${v3(AUTUMN_AMBER)};
 const AUTUMN_RED: vec3<f32> = ${v3(AUTUMN_RED)};
 const WINTER_BROWN: vec3<f32> = ${v3(WINTER_BROWN)};
 const WINTER_LEAF_SHARE: f32 = ${WINTER_LEAF_SHARE.toFixed(3)};
+const WINTER_BROWN_MIX: f32 = ${WINTER_BROWN_MIX.toFixed(3)};
 const WINTER_CELL_M: f32 = ${WINTER_CELL_M.toFixed(3)};
 const WINTER_FILL_NEAR_M: f32 = ${WINTER_FILL_NEAR_M.toFixed(1)};
 const WINTER_FILL_FAR_M: f32 = ${WINTER_FILL_FAR_M.toFixed(1)};
@@ -398,7 +401,7 @@ fn seasonalCrown(crown: vec3<f32>, season: u32, seed: f32, evergreen: bool) -> v
   }
   if (season == 3u) {
     let grey = vec3<f32>(l);
-    return select(mix(grey, WINTER_BROWN, 0.6), mix(crown, grey, 0.35), evergreen);
+    return select(mix(grey, WINTER_BROWN, WINTER_BROWN_MIX), mix(crown, grey, 0.35), evergreen);
   }
   return crown;
 }
