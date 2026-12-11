@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chromaticAberrationEnabled, tierCapsFor } from '../tierCaps';
+import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor } from '../tierCaps';
 
 // Full-shape expected caps for each tier so a new flag is caught in one
 // place rather than drifting between the implementation and the test.
@@ -302,5 +302,17 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     for (const t of ['low', 'medium', 'high', 'extra-high'] as const) {
       expect(tierCapsFor(t).drawWakeParticles, t).toBe(true);
     }
+  });
+});
+
+describe('hasLowerTier (#1187)', () => {
+  it('is false only at basic, the floor of the ladder', () => {
+    expect(hasLowerTier('basic')).toBe(false);
+    for (const tier of ['low', 'medium', 'high', 'extra-high']) expect(hasLowerTier(tier)).toBe(true);
+  });
+
+  it('reads an unknown or missing tier as the default', () => {
+    expect(hasLowerTier(undefined)).toBe(true);
+    expect(hasLowerTier('ultra')).toBe(true);
   });
 });

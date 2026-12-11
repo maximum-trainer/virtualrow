@@ -375,3 +375,12 @@ export const chromaticAberrationEnabled = (caps: Pick<BuildingTierCaps, 'drawChr
   caps.drawChromaticAberration ||
   !!(globalThis as unknown as { window?: { __VIRTUALROW_CHROMATIC_ABERRATION?: boolean } }).window
     ?.__VIRTUALROW_CHROMATIC_ABERRATION;
+
+/**
+ * #1187 — whether there is a tier below this one for the GPU governor to ask the
+ * next row for. An unknown tier reads as the default, as {@link tierCapsFor} does.
+ */
+export const hasLowerTier = (tier: string | undefined): boolean => {
+  const known = tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier);
+  return KNOWN_TIERS.indexOf(known ? (tier as PerformanceTier) : DEFAULT_TIER) > 0;
+};

@@ -34,7 +34,8 @@ export const GOVERNOR_SETTLE_MS = 1_000;
 
 /**
  * The frame budget: 60 fps. A 120 Hz display is not asked for 8.3 ms, and a
- * display slower than 60 Hz is read from the rAF interval (see below).
+ * display slower than 60 Hz is budgeted by its own interval, read as the
+ * shortest rAF interval seen (capped at {@link MAX_DISPLAY_INTERVAL_MS}).
  */
 export const TARGET_FRAME_MS = 1000 / 60;
 
@@ -86,6 +87,8 @@ export interface GpuGovernorOptions {
   scaleIndex?: number;
   /** #1187 FR6 — read the first {@link PROBE_MS} of timed frames as the warm-up probe. */
   probe?: boolean;
+  /** False at the lowest tier: there is no tier below to ask for. Default true. */
+  canDropTier?: boolean;
 }
 
 export interface GpuGovernor {
@@ -135,10 +138,10 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     evaluatedOnce = false;
   };
 
-  const budget = (): number =>
-    timed
-      ? TARGET_FRAME_MS
-      : Math.max(TARGET_FRAME_MS, Math.min(displayMs, MAX_DISPLAY_INTERVAL_MS)) * FALLBACK_TOLERANCE;
+  // The display's own interval, capped at one 29–30 Hz vsync: a panel slower
+  // than 60 Hz shows no extra frame for a GPU that beats it, only a softer one.
+  const displayBudget = (): number => Math.max(TARGET_FRAME_MS, Math.min(displayMs, MAX_DISPLAY_INTERVAL_MS));
+  const budget = (): number => (timed ? displayBudget() : displayBudget() * FALLBACK_TOLERANCE);
 
   const p95Since = (since: number): number | null => {
     let n = 0;
@@ -152,18 +155,29 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     return view[Math.min(n - 1, Math.ceil(0.95 * n) - 1)] ?? null;
   };
 
+  const canDropTier = opts.canDropTier ?? true;
+  // At the lowest tier the ladder ends at the last scale step and cascade.
+  let ladderSpent = false;
+  const dropTier = (nowMs: number): GovernorAction | null => {
+    clear(nowMs);
+    if (!canDropTier) {
+      ladderSpent = true;
+      return null;
+    }
+    tierDropDue = true;
+    steps += 1;
+    return 'tier-drop';
+  };
+
   const step = (nowMs: number, p95: number): GovernorAction | null => {
     // The ladder is spent for this row: the next one starts a tier lower.
-    if (tierDropDue) return null;
+    if (tierDropDue || ladderSpent) return null;
     if (shedBaselineP95 !== null) {
       // The window after shedding a cascade: keep it only if it paid.
       const saved = p95 <= shedBaselineP95 * (1 - SHED_MIN_SAVING);
       shedBaselineP95 = null;
       if (!saved) cascadesShed = 0;
-      tierDropDue = true;
-      steps += 1;
-      clear(nowMs);
-      return 'tier-drop';
+      return dropTier(nowMs);
     }
     if (scaleIndex < RENDER_SCALE_STEPS.length - 1) {
       scaleIndex += 1;
@@ -179,10 +193,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       clear(nowMs);
       return 'shed-cascade';
     }
-    tierDropDue = true;
-    steps += 1;
-    clear(nowMs);
-    return 'tier-drop';
+    return dropTier(nowMs);
   };
 
   return {
@@ -223,12 +234,12 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
         if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS) return null;
         probing = false;
         const p95 = p95Since(windowStart);
-        if (p95 === null || p95 <= TARGET_FRAME_MS) return null;
-        probeTierDrop = true;
+        if (p95 === null || p95 <= budget()) return null;
+        probeTierDrop = canDropTier;
         let target = RENDER_SCALE_STEPS.length - 1;
         for (let i = scaleIndex + 1; i < RENDER_SCALE_STEPS.length; i++) {
           const k = RENDER_SCALE_STEPS[i] ?? 1;
-          if (p95 * k * k <= TARGET_FRAME_MS) {
+          if (p95 * k * k <= budget()) {
             target = i;
             break;
           }
@@ -266,6 +277,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       }
       shedBaselineP95 = null;
       shedTried = cascadesShed > 0;
+      ladderSpent = false;
       lastP95 = null;
       steps = 0;
       clear(nowMs);
