@@ -53,6 +53,8 @@ export const LOAD_PHASES: readonly LoadPhase[] = [
 ];
 
 export interface LoadProgress {
+  /** #1221 — the outstanding phase's key, when one is. */
+  key?: LoadPhaseKey;
   /** 0 to 100. Never 100 while a phase is outstanding. */
   percent: number;
   /** What is being waited for now, or the last label once complete. */
@@ -86,6 +88,7 @@ export const describeLoadProgress = (
   const outstanding = LOAD_PHASES.find((phase) => !settled(phase));
 
   return {
+    ...(outstanding ? { key: outstanding.key } : {}),
     percent,
     phase: (outstanding ?? LOAD_PHASES[LOAD_PHASES.length - 1]).label,
     complete: outstanding === undefined,
@@ -131,4 +134,35 @@ export const TIER_PROBE_LABEL = 'Choosing the graphics quality for this device';
 export const holdForTierProbe = (progress: LoadProgress, probing: boolean): LoadProgress => {
   if (!probing || !progress.complete) return progress;
   return { ...progress, percent: Math.min(progress.percent, 95), phase: TIER_PROBE_LABEL, complete: false };
+};
+
+/** #1221 — how far a counted phase has got: `done` of `total` items. */
+export interface PhaseCount {
+  readonly done: number;
+  readonly total: number;
+}
+
+/**
+ * #1221 (#1189 FR3) — the start loader awaits every model visible from the
+ * start pose, which can be dozens; the bar says how many are in ("Placing the
+ * scenery (12 of 34)") and fills that phase's share as they land. Only the
+ * outstanding phase's count is shown, and the share never reaches the next
+ * phase: the phase itself settling does that.
+ */
+export const withPhaseCounts = (
+  progress: LoadProgress,
+  counts: ReadonlyMap<string, PhaseCount>,
+): LoadProgress => {
+  if (progress.complete || progress.key === undefined) return progress;
+  const count = counts.get(progress.key);
+  if (!count || !(count.total > 0)) return progress;
+  const phase = LOAD_PHASES.find((p) => p.key === progress.key);
+  if (!phase) return progress;
+  const done = Math.max(0, Math.min(count.total, Math.floor(count.done)));
+  const share = Math.min(phase.weight - 1, Math.floor((phase.weight * done) / count.total));
+  return {
+    ...progress,
+    percent: progress.percent + Math.max(0, share),
+    phase: `${phase.label} (${done} of ${count.total})`,
+  };
 };

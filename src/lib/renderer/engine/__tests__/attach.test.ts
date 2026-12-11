@@ -324,15 +324,19 @@ describe('attach', () => {
         // Nearest instance 150 m in: inside the first-frame window
         // (#957 FR5, `FIRST_FRAME_LOOKAHEAD_METERS`).
         { id: 'b04-boat-rack-outdoor', instances: [{ position: [30, 0, -2000], rotationY: 0, scale: 1 }, { position: [30, 0, -150], rotationY: 0, scale: 1 }] },
-        // 580 m in: inside the stream look-ahead but outside the first-frame
-        // window — streams in during the first frames rather than blocking.
+        // 580 m straight ahead: past the near window but in the start
+        // camera's view, so it is awaited too (#1221).
         { id: 'b05-quay-wall-stone', instances: [{ position: [-30, 0, -580], rotationY: 0, scale: 1 }] },
-        // 1.5 km in: streams in later.
-        { id: 'b02-boathouse-uk-victorian', instances: [{ position: [-30, 0, -1500], rotationY: 0, scale: 1 }] },
+        // 1.7 km in: past the ground haze, hidden at the start; streams later.
+        { id: 'b02-boathouse-uk-victorian', instances: [{ position: [-30, 0, -1700], rotationY: 0, scale: 1 }] },
+        // 300 m along but 400 m off to the side: inside the stream look-ahead,
+        // outside the start frustum — streams in during the first frames.
+        { id: 'b01-boathouse-new-england', instances: [{ position: [-400, 0, -300], rotationY: 0, scale: 1 }] },
       ],
     };
     type Scenery = {
       nearStartIds: string[];
+      startVisibleIds: string[];
       registeredAtFirstFrame: string[] | null;
       reveals: { id: string }[];
     };
@@ -348,8 +352,11 @@ describe('attach', () => {
         // The engine's own course furniture at the start is in the first-frame
         // window too. b04's nearest instance is 150 m in; b05 at 580 m streams.
         expect(scenery.nearStartIds).toContain('b04-boat-rack-outdoor');
-        expect(scenery.nearStartIds, 'b05 at 580 m streams, it is not first-frame').not.toContain('b05-quay-wall-stone');
-        expect(scenery.nearStartIds).not.toContain('b02-boathouse-uk-victorian');
+        // #1221 — what the start camera sees is awaited, not a fixed 200 m.
+        expect(scenery.startVisibleIds, 'b05 at 580 m straight ahead is in view').toContain('b05-quay-wall-stone');
+        expect(scenery.nearStartIds).toContain('b05-quay-wall-stone');
+        expect(scenery.nearStartIds, 'b02 past the ground haze is hidden').not.toContain('b02-boathouse-uk-victorian');
+        expect(scenery.nearStartIds, 'b01 off to the side is outside the frustum').not.toContain('b01-boathouse-new-england');
         // #957 FR5 — the first-frame set must be resident; streamed near
         // models may also arrive in time, so this is a superset check.
         for (const id of scenery.nearStartIds) expect(scenery.registeredAtFirstFrame ?? []).toContain(id);
@@ -363,10 +370,10 @@ describe('attach', () => {
       }
     });
 
-    // #957 FR5 — a model inside the stream look-ahead but outside the
-    // first-frame window streams in during the first frames rather than
+    // #957 FR5 / #1221 — a model inside the stream look-ahead but outside
+    // the start camera's view streams in during the first frames rather than
     // holding up attach().
-    it('streams a near-start model past the first-frame window (#957 FR5)', async () => {
+    it('streams a near-start model the start camera cannot see (#957 FR5, #1221)', async () => {
       const original = globalThis.fetch;
       globalThis.fetch = await serve();
       try {
@@ -375,14 +382,14 @@ describe('attach', () => {
         };
         const scenery = renderer._telemetry.scenery;
         // Give the streamed fetches a few frames to land.
-        for (let i = 0; i < 20 && !scenery.reveals.some((r) => r.id === 'b05-quay-wall-stone'); i += 1) {
+        for (let i = 0; i < 20 && !scenery.reveals.some((r) => r.id === 'b01-boathouse-new-england'); i += 1) {
           renderer._frameOnce();
           await new Promise((r) => setTimeout(r, 5));
         }
         expect(
           scenery.reveals.map((r) => r.id),
-          'b05 at 580 m fades in once streamed',
-        ).toContain('b05-quay-wall-stone');
+          'b01 off to the side fades in once streamed',
+        ).toContain('b01-boathouse-new-england');
         renderer.dispose();
       } finally {
         globalThis.fetch = original;
@@ -460,6 +467,67 @@ describe('attach', () => {
         // this just checks the start loader doesn't fail without a stake.
         expect(without._telemetry.scenery.nearStartIds).toBeDefined();
         without.dispose();
+      } finally {
+        globalThis.fetch = original;
+      }
+    });
+
+    // #1221 — a start that sees dozens of models still keeps inside the
+    // #287 / #870 FR5 host cap (~20 GLB fetches at once).
+    it('keeps a large start set inside the host fetch cap (#1221, #287)', async () => {
+      const original = globalThis.fetch;
+      const { readFileSync } = await import('node:fs');
+      const { resolve } = await import('node:path');
+      const bytes = readFileSync(resolve(process.cwd(), 'public/assets/scenery/tier-a/a01-buoy-lane-sphere.glb'));
+      let inFlight = 0;
+      let peak = 0;
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+        if (!url.includes('/assets/scenery/') || !url.endsWith('.glb')) return new Response(null, { status: 404 });
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setTimeout(r, 2));
+        inFlight -= 1;
+        return new Response(bytes);
+      }) as typeof fetch;
+      try {
+        const many = {
+          ...route,
+          sceneryGlbs: Array.from({ length: 40 }, (_, i) => ({
+            id: `b9${String(i).padStart(2, '0')}-test-model`,
+            instances: [{ position: [i % 2 ? 40 : -40, 0, -(100 + i * 30)] as [number, number, number], rotationY: 0, scale: 1 }],
+          })),
+        };
+        const renderer = (await attach(makeMockCanvas(), { testMode: true, route: many })) as unknown as WithTest & {
+          _telemetry: { scenery: Scenery };
+        };
+        expect(renderer._telemetry.scenery.startVisibleIds.length, 'most of the 40 are in view').toBeGreaterThan(20);
+        for (let i = 0; i < 40 && inFlight > 0; i += 1) await new Promise((r) => setTimeout(r, 5));
+        expect(peak).toBeLessThanOrEqual(20);
+        renderer.dispose();
+      } finally {
+        globalThis.fetch = original;
+      }
+    });
+
+    // #1221 — the loading bar counts the start models in: 0 of n first, then
+    // one step per model, ending at n of n before the phase settles.
+    it('counts the start models in for the loading bar (#1221)', async () => {
+      const original = globalThis.fetch;
+      globalThis.fetch = await serve();
+      const counts: [string, number, number][] = [];
+      try {
+        const renderer = (await attach(makeMockCanvas(), {
+          testMode: true,
+          route,
+          onLoadCount: (phase: string, done: number, total: number) => counts.push([phase, done, total]),
+        })) as unknown as WithTest & { _telemetry: { scenery: Scenery } };
+        const total = renderer._telemetry.scenery.nearStartIds.length;
+        expect(total).toBeGreaterThan(0);
+        expect(counts[0]).toEqual(['scenery-near', 0, total]);
+        expect(counts[counts.length - 1]).toEqual(['scenery-near', total, total]);
+        expect(counts.map(([, d]) => d)).toEqual([...Array(total + 1).keys()]);
+        renderer.dispose();
       } finally {
         globalThis.fetch = original;
       }

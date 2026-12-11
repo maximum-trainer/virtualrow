@@ -24,7 +24,7 @@
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
   import { toEngineRouteCached } from '$lib/ui/sceneryRoute';
   import { measureAttach } from '$lib/renderer/engine/attachMeasure';
-  import { holdForTierProbe, progressFromReports } from '$lib/utils/loadingProgress';
+  import { holdForTierProbe, progressFromReports, withPhaseCounts, type PhaseCount } from '$lib/utils/loadingProgress';
   import { getSessionStore } from '$lib/ui/sessionContext';
   import { getRideSession } from '$lib/ui/rideSessionContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
@@ -116,6 +116,8 @@
   // frame), and the bar shows them. An engine that declined has nothing to
   // load, so the bar goes and the needs-WebGPU screen shows alone.
   let loadReports = $state(new Map<string, 'done' | 'failed'>());
+  // #1221 — the start loader's "n of m models" count.
+  let loadCounts = $state(new Map<string, PhaseCount>());
 
   // Put the stage on the whole screen (#335). The control reads its element back
   // from the browser's own fullscreenchange, so hand it the stage once mounted.
@@ -212,7 +214,10 @@
   // rest of the site stays reachable through the Routes link.
   let canvasBackend = $state<CanvasBackend>('stub');
   const routeLoadProgress = $derived(
-    holdForTierProbe(progressFromReports(loadReports, canvasBackend === 'unavailable'), tierProbe.active),
+    holdForTierProbe(
+      withPhaseCounts(progressFromReports(loadReports, canvasBackend === 'unavailable'), loadCounts),
+      tierProbe.active,
+    ),
   );
 
   // #584 FR1 — on a device loss the engine publishes a user-facing banner on
@@ -439,6 +444,7 @@
             {rebuildOnRouteChange}
             onBackend={(b) => (canvasBackend = b)}
             onLoadPhase={(phase, status) => (loadReports = new Map(loadReports).set(phase, status))}
+            onLoadCount={(phase, done, total) => (loadCounts = new Map(loadCounts).set(phase, { done, total }))}
             onWarmupCost={(cost) => tierProbe.report(cost)}
             loadingOverlayShown={() => stageEl?.querySelector('.route-loading-bar') != null}
             {publishLocalPresence}

@@ -160,6 +160,8 @@ export interface RideRendererOptions {
    * loading bar.
    */
   readonly onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
+  /** #1221 — a counted load phase's progress (`scenery-near`: start models in, of how many). */
+  readonly onLoadCount?: (phase: string, done: number, total: number) => void;
   /** #1187 FR6 — this tier's warm-up GPU p95 at full scale and its budget, once per scene. */
   readonly onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => void;
   /**

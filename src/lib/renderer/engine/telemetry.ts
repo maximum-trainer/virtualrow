@@ -276,8 +276,19 @@ export interface Rower3DScenery {
    * not count.
    */
   visibleReveals: number;
-  /** #726 FR1 — models with an instance inside the start window. */
+  /**
+   * #726 FR1 / #1221 — the models awaited before the first frame: an
+   * instance inside the near start window, or visible from the start pose.
+   */
   nearStartIds: string[];
+  /** #1221 (#1189 FR3) — models visible from the start pose (frustum, fog, draw distance). */
+  startVisibleIds: string[];
+  /**
+   * #1222 (#1189 FR5) — scenery pipelines compiled synchronously after
+   * loading (a texture upload in a format the warm-up did not cover). 0 on a
+   * healthy row: every variant is compiled with `createRenderPipelineAsync`.
+   */
+  lateShaderCompiles: number;
   /** #726 FR1 — models registered when the first frame was drawn; null before it. */
   registeredAtFirstFrame: string[] | null;
   /**
@@ -659,6 +670,8 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       reveals: [],
       visibleReveals: 0,
       nearStartIds: [],
+      startVisibleIds: [],
+      lateShaderCompiles: 0,
       registeredAtFirstFrame: null,
       composed: [],
     },

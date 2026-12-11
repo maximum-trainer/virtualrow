@@ -223,6 +223,38 @@ export const AERIAL_FOG_DENSITY_PER_FOG_Y = 1.2;
 export const aerialFogAmount = (distMetres: number, fogY: number): number =>
   AERIAL_FOG_MAX * (1 - Math.exp(-Math.max(distMetres - AERIAL_FOG_START_M, 0) * fogY * AERIAL_FOG_DENSITY_PER_FOG_Y));
 
+/** CPU mirror of `horizonAlpha` in {@link HORIZON_HAZE_WGSL}. */
+export const horizonAlpha = (distMetres: number): number => {
+  const t = Math.max(0, Math.min(1, (distMetres - GROUND_HAZE_START_M) / (GROUND_HAZE_END_M - GROUND_HAZE_START_M)));
+  const h = t * t * (3 - 2 * t);
+  return 1 - h * h;
+};
+
+/**
+ * #1221 / #1189 FR6 — how much of a kit model's own colour survives to the
+ * screen at `distMetres`, as `sceneryMesh.wgsl` draws it: the ground haze
+ * (`horizonAlpha`) times what the aerial fog leaves. `fogY` is `frame.fog.y`.
+ * 1 near the camera, 0 at `GROUND_HAZE_END_M` and beyond.
+ */
+export const sceneryFogTransmittance = (distMetres: number, fogY: number): number =>
+  horizonAlpha(distMetres) * (1 - aerialFogAmount(distMetres, fogY));
+
+/**
+ * #1221 — the distance at which {@link sceneryFogTransmittance} falls to
+ * `threshold`: past it, a kit model is lost in the haze. Bisection; the curve
+ * falls monotonically from 1 to 0 by `GROUND_HAZE_END_M`.
+ */
+export const sceneryFogVisibleMeters = (fogY: number, threshold: number): number => {
+  let lo = 0;
+  let hi = GROUND_HAZE_END_M;
+  for (let i = 0; i < 40; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (sceneryFogTransmittance(mid, fogY) >= threshold) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+};
+
 /** The #730 conditions block, for passes that did not declare it themselves. */
 export const LIGHTING_STRUCT_WGSL = /* wgsl */ `
 struct Lighting {
