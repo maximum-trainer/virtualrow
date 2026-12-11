@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '../../fixtures/crash-watch';
 import {
   installRideHarness,
+  pinGpuGovernor,
   pinTier,
   startDemoRide,
   waitForRideOutcome,
@@ -132,6 +133,7 @@ for (const tier of TIERS) {
 
     await page.setViewportSize({ width: 1280, height: 720 });
     await installRideHarness(page);
+    await pinGpuGovernor(page);
     await pinTier(page, tier);
     await seedTurnaroundLoop(page);
     await seedOverheadCamera(page);

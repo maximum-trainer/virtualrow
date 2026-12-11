@@ -2,6 +2,7 @@ import { test, expect, type Page } from '../../fixtures/crash-watch';
 import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
 import {
   installRideHarness,
+  pinGpuGovernor,
   pinTier,
   startDemoRide,
   waitForRideOutcome,
@@ -145,6 +146,7 @@ for (const tier of TIERS) {
 
       await page.setViewportSize({ width, height });
       await installRideHarness(page);
+      await pinGpuGovernor(page);
       await pinTier(page, tier);
       await seedFreeze(page);
 

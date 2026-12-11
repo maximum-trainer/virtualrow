@@ -210,6 +210,17 @@ export async function installRideHarness(page: Page): Promise<void> {
 }
 
 /**
+ * #1187 — pin the GPU governor (#1246) at render scale 1.0 for a visual
+ * baseline: the engine reads 1 ms of GPU per frame, so it never steps the
+ * render scale or tier mid-capture. `__ROWER3D_FREEZE` does not cover it.
+ */
+export async function pinGpuGovernor(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __ROWER3D_FORCE_GPU_MS?: number }).__ROWER3D_FORCE_GPU_MS = 1;
+  });
+}
+
+/**
  * Boot the app and start a demo row — the shortest path to a live `/row`
  * session with no device wiring. The demo button is present under
  * `__PLAYWRIGHT_TESTING`; `startDemo` fakes the rower connection and starts the
