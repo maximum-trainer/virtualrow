@@ -14,6 +14,7 @@ import {
   nextView,
   portraitFov,
   STERN_CAMERA_BACK_METRES,
+  STERN_CAMERA_FOV,
   STERN_CAMERA_LOOK_HEIGHT_METRES,
 } from '../camera';
 import { vec3 } from '../../math/vec3';
@@ -39,10 +40,20 @@ describe('camera rig', () => {
       target,
     );
     expect(target.position[2]).toBeCloseTo(STERN_CAMERA_BACK_METRES);
+    // Just past the stern post (4.1 m), not inside the hull.
     expect(STERN_CAMERA_BACK_METRES).toBeGreaterThan(4.4);
-    expect(STERN_CAMERA_BACK_METRES).toBeLessThan(7);
+    expect(STERN_CAMERA_BACK_METRES).toBeLessThan(5.5);
+    // A close-up: tighter than the ride views, and not widened by speed.
+    expect(target.fov).toBe(STERN_CAMERA_FOV);
+    expect(STERN_CAMERA_FOV).toBeLessThan(BASE_FOV);
+    const fast = cameraTarget(
+      { boat: vec3(0, 0, 0), tangent: vec3(0, 0, -1), velocityMps: 10, view: 'stern', bendSign: 0 },
+      createRigTarget(),
+    );
+    expect(fast.fov).toBe(STERN_CAMERA_FOV);
     expect(target.position[1]).toBeGreaterThan(0.8);
     expect(target.position[1]).toBeLessThan(2.6);
+    expect(target.position[1]).toBeLessThan(STERN_CAMERA_LOOK_HEIGHT_METRES + 0.5);
     expect(target.position[0]).toBeCloseTo(0);
     // Looks at the rower (the boat origin), at chest height, not the waterline.
     expect(target.lookAt[2]).toBeCloseTo(0);
