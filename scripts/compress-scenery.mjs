@@ -122,7 +122,8 @@ async function main() {
 
     const previous = report.models[id];
     const isHq = file.toLowerCase().endsWith('.lod0_hq.glb');
-    const capped = isHq && !file.includes(path.join('assets', 'boat'));
+    const isBoat = file.includes(path.join('assets', 'boat'));
+    const capped = isHq && !isBoat;
     // Never below the LOD0 it replaces: the HQ rung must be the richer one.
     const lod0File = file.replace(/.lod0_hq.glb$/i, '.glb');
     const ceiling =
@@ -173,6 +174,12 @@ async function main() {
       await document.transform(
         dedup(),
         prune(),
+        // #1142 — CadQuery writes a primitive per B-rep face, and each costs
+        // accessors and JSON: a hatchet blade's 14 faces were ~6 KB a blade.
+        // A boat's primitives that share a material are joined within their
+        // own mesh (named nodes and meshes kept), so the node tree the engine
+        // animates is unchanged; it merges per node at load anyway (#1187).
+        ...(isBoat ? [join({ keepMeshes: true, keepNamed: true })] : []),
         weld(),
         simplify({ simplifier: MeshoptSimplifier, ratio: 0.6, error: 0.001 }),
       );

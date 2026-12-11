@@ -2212,54 +2212,54 @@
     },
     "scull-female": {
       "path": "public/assets/boat/scull-female.glb",
-      "bytesBefore": 2010992,
-      "bytesAfter": 553208,
-      "trianglesBefore": 97170,
-      "trianglesAfter": 71583,
+      "bytesBefore": 1249024,
+      "bytesAfter": 300988,
+      "trianglesBefore": 52980,
+      "trianglesAfter": 41444,
       "bounds": [
-        -2.7655477063589258,
-        -0.1099807173013687,
+        -2.7568652966993117,
+        -0.1602365831929371,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         0.9873001575469967,
         4.0500001907348615
       ],
       "simplified": true,
-      "boundsDrift": 0.00045
+      "boundsDrift": 0.00892
     },
     "scull-male": {
       "path": "public/assets/boat/scull-male.glb",
-      "bytesBefore": 2043472,
-      "bytesAfter": 556476,
-      "trianglesBefore": 99022,
-      "trianglesAfter": 72079,
+      "bytesBefore": 1281464,
+      "bytesAfter": 302728,
+      "trianglesBefore": 54832,
+      "trianglesAfter": 41782,
       "bounds": [
-        -2.7655477063589258,
-        -0.1099807173013687,
+        -2.7568652966993117,
+        -0.1602365831929371,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         1.0294739007949827,
         4.0500001907348615
       ],
       "simplified": true,
-      "boundsDrift": 0.00045
+      "boundsDrift": 0.00892
     },
     "scull": {
       "path": "public/assets/boat/scull.glb",
-      "bytesBefore": 1009444,
-      "bytesAfter": 181792,
-      "trianglesBefore": 52446,
-      "trianglesAfter": 32122,
+      "bytesBefore": 247228,
+      "bytesAfter": 62088,
+      "trianglesBefore": 8256,
+      "trianglesAfter": 5594,
       "bounds": [
-        -2.7655477063589258,
-        -0.1099807173013687,
+        -2.7568652966993117,
+        -0.1602365831929371,
         -4.0500001907348615,
-        2.7655477063589258,
-        0.5104956101321425,
+        2.7568652966993117,
+        0.5105369343100109,
         4.0500001907348615
       ],
       "simplified": true,
-      "boundsDrift": 0.00045
+      "boundsDrift": 0.00892
     },
     "d-gb-07-small-shop": {
       "path": "public/assets/scenery/tier-d/d-gb-07-small-shop.glb",
@@ -5313,15 +5313,15 @@
     },
     "scull-female.lod0_hq": {
       "path": "public/assets/boat/scull-female.lod0_hq.glb",
-      "bytesBefore": 2866732,
-      "bytesAfter": 658560,
-      "trianglesBefore": 139762,
-      "trianglesAfter": 139762,
+      "bytesBefore": 2898696,
+      "bytesAfter": 665956,
+      "trianglesBefore": 140176,
+      "trianglesAfter": 140176,
       "bounds": [
-        -2.7655477063589258,
+        -2.7568652966993117,
         -0.18500000238418451,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         0.9873001575469967,
         4.081999778747557
       ],
@@ -5330,15 +5330,15 @@
     },
     "scull-male.lod0_hq": {
       "path": "public/assets/boat/scull-male.lod0_hq.glb",
-      "bytesBefore": 2899216,
-      "bytesAfter": 670532,
-      "trianglesBefore": 141614,
-      "trianglesAfter": 141614,
+      "bytesBefore": 2931132,
+      "bytesAfter": 678044,
+      "trianglesBefore": 142028,
+      "trianglesAfter": 142028,
       "bounds": [
-        -2.7655477063589258,
+        -2.7568652966993117,
         -0.18500000238418451,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         1.0294739007949827,
         4.081999778747557
       ],
@@ -5347,15 +5347,15 @@
     },
     "scull.lod0_hq": {
       "path": "public/assets/boat/scull.lod0_hq.glb",
-      "bytesBefore": 1865028,
-      "bytesAfter": 410360,
-      "trianglesBefore": 95038,
-      "trianglesAfter": 95038,
+      "bytesBefore": 1896852,
+      "bytesAfter": 417744,
+      "trianglesBefore": 95452,
+      "trianglesAfter": 95452,
       "bounds": [
-        -2.7655477063589258,
+        -2.7568652966993117,
         -0.18500000238418451,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         0.51447616596775,
         4.081999778747557
       ],
