@@ -5,8 +5,8 @@ import {
   REGIONAL_MODELS,
   resolveSceneryModels,
   collectSceneryPaths,
-} from '../components/rower3d/sceneryAssets';
-import type { SceneryRegion } from '../components/rower3d/sceneryRegion';
+} from '../lib/scene/sceneryAssets';
+import type { SceneryRegion } from '../lib/scene/sceneryRegion';
 
 const ALL_REGIONS: SceneryRegion[] = ['gb', 'ce', 'it', 'nl', 'us'];
 

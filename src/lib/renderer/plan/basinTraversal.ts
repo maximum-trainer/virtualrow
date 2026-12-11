@@ -10,7 +10,7 @@
  *   start basin     (half-arc, direction stays −1 through the arc; flips to
  *                    +1 on exit)
  *
- * Pure. No React, no WebGPU, no engine state — `characterPlacement.ts` reads
+ * Pure. No UI framework, no WebGPU, no engine state — `characterPlacement.ts` reads
  * the result to place the boat and set its yaw sign.
  */
 export type BasinTraversalPhase = 'route' | 'finish-basin' | 'reverse-route' | 'start-basin';

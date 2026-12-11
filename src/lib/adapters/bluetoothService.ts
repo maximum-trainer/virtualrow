@@ -45,7 +45,7 @@ export class Concept2BluetoothService {
   private txChar: BluetoothRemoteGATTCharacteristic | null = null;
   private pm5Wrapper: PM5Type | null = null;
   private listeners: Map<string, Array<(data: unknown) => void>> = new Map();
-  // Suppress spurious disconnect calls (e.g. React event replay) for a short window after connect
+  // Suppress spurious disconnect calls (e.g. a replayed event) for a short window after connect
   private suppressDisconnectUntil = 0;
   private readonly DISCONNECT_SUPPRESSION_MS = 2000;
   private pm5Data: PM5Data = {
@@ -189,7 +189,7 @@ export class Concept2BluetoothService {
   }
 
   async disconnect(): Promise<void> {
-    // Suppress spurious disconnects fired shortly after connecting (e.g. React event replay)
+    // Suppress spurious disconnects fired shortly after connecting (e.g. a replayed event)
     if (performance.now() < this.suppressDisconnectUntil) return;
     this.userInitiatedDisconnect = true;
     this.reconnect.stop();

@@ -14,7 +14,7 @@
 // over as the DEFAULT for both axes on first boot.
 // ============================================================================
 
-import type { PerformanceMode } from '../../components/rower3d/constants';
+import type { PerformanceMode } from '../scene/constants';
 
 /** The rower's graphics-quality choice: `auto`, or one of the five tiers. */
 export type GraphicsQuality = 'auto' | PerformanceMode;

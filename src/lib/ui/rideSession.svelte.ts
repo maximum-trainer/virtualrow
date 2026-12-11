@@ -34,7 +34,7 @@ import {
   gapSeconds,
   recordedGhost,
   type GhostSource,
-} from '../../components/rower3d/ghost';
+} from '../scene/ghost';
 import { bestPaceOnRoute } from '../utils/sessionSummary';
 import {
   saveCompletedSession,
@@ -237,7 +237,7 @@ export class RideSessionStore {
 
   readonly startSequence = new StartSequenceStore();
 
-  // Plain (non-reactive) guards mirroring App's refs.
+  // Plain (untracked) guards mirroring App's refs.
   #strokeSeen = false;
   #finishing = false;
   #pending: PM5Data | null = null;
@@ -880,7 +880,7 @@ export class RideSessionStore {
 
       this.pm5Data = latest;
       // #1180 FR5 — progress was already advanced in the data path; rAF
-      // just mirrors the latest reading into reactive state so the HUD
+      // just mirrors the latest reading into rune-tracked state so the HUD
       // catches up within one frame of the tab becoming visible again.
       this.reading = this.#deps.workoutService.getLatestReading();
 

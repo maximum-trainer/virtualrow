@@ -66,7 +66,7 @@ export default defineConfig({
         // on-screen simulator panels, ErrorBoundary) all target deleted files,
         // so there is nothing to exclude. The pure utilities they relied on
         // (`curve`, `helpers`, `themeConfig`) went with them; what remains
-        // under `src/components/rower3d/` is the pure-TS scenery config and
+        // under `src/lib/scene/` is the pure-TS scenery config and
         // segment tables that `src/lib/scenery/` and the Svelte UI import.
         // Pure coordinate-data exports (no executable logic).
         'src/data/**',

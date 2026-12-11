@@ -1,5 +1,5 @@
 /**
- * Shader-grass enable predicate parity (#496 Phase 2). Mirror of the React
+ * Shader-grass enable predicate parity (#496 Phase 2). Mirror of the pre-#542
  * `canvasSurface.ts` tests so a future flip of the default (or a tier
  * reshuffle) catches both engines at once.
  */

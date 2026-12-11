@@ -1,14 +1,14 @@
 /**
- * Three-free port of `src/components/rower3d/courseFurniture.ts`.
+ * Three-free port of `src/lib/scene/courseFurniture.ts`.
  *
  * Course furniture (#336) is what marks the course itself: a lane buoy on
  * each side at the start and the finish, a distance post every 500 m
  * (capped at `MAX_DISTANCE_POSTS` so a long course spaces them out), and
- * the finish tower on the finish line. The React side turns each entry
+ * the finish tower on the finish line. The pre-#542 side turns each entry
  * into a draw via `sceneryStructures.computeStructurePlacements`; we do
  * the equivalent in `placeFurniture` below.
  *
- * Pure TS: `src/components/rower3d/courseFurniture.ts` already imports
+ * Pure TS: `src/lib/scene/courseFurniture.ts` already imports
  * nothing from three, so this file keeps the exact types & values from
  * the original.
  */

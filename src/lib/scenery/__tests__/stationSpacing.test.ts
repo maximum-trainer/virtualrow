@@ -9,7 +9,7 @@ import {
   stationSpacingFor,
   type PerformanceMode,
 } from '../sceneryPlacement';
-import { resolveSceneryModels } from '../../../components/rower3d/sceneryAssets';
+import { resolveSceneryModels } from '../../scene/sceneryAssets';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
 import type { RouteEnrichmentData } from '../../adapters/routeEnrichmentService';

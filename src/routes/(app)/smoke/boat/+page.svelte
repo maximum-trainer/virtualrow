@@ -7,7 +7,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { attach, type RideFrame, type RideRenderer } from '../../../../lib/renderer';
-  import { paceGhost } from '../../../../components/rower3d/ghost';
+  import { paceGhost } from '../../../../lib/scene/ghost';
 
   let canvas: HTMLCanvasElement | null = null;
   let renderer: RideRenderer | null = null;
