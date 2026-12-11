@@ -1,7 +1,7 @@
 /**
  * #1187 FR5 — GPU-time governor.
  *
- * Watches what each frame costs (`gpuMs + cpuMs`, or the rAF interval where
+ * Watches what each frame costs the GPU (`gpuMs`, or the rAF interval where
  * the adapter has no `timestamp-query`) and, when the rolling 5 s p95 is over
  * the frame budget, steps the picture down: render scale 1.0 → 0.85 → 0.7,
  * then one shadow cascade, then a tier. One step per 5 s window, never up
@@ -189,7 +189,9 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       if (s.dtMs >= 4 && s.dtMs < displayMs) displayMs = s.dtMs;
       if (s.gpuMs > 0) timed = true;
       if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS) return null;
-      const cost = timed ? Math.max(0, s.gpuMs) + Math.max(0, s.cpuMs) : s.dtMs;
+      // GPU time alone: render scale and cascades cannot buy back CPU time,
+      // which #1149's CPU governor budgets. Without timestamps, the rAF interval.
+      const cost = timed ? Math.max(0, s.gpuMs) : s.dtMs;
       // Ring of the last CAPACITY frames; the window read drops the old ones.
       times[next] = s.nowMs;
       costs[next] = cost;
