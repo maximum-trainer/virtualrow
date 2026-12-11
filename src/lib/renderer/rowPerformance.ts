@@ -76,6 +76,8 @@ export interface RowPerformanceSummary {
   frameP95Ms: number;
   /** Null when the adapter never reported a GPU time this row. */
   gpuP95Ms: number | null;
+  /** #1187 FR5 — the governor ran out of steps: the next row should start a tier lower. */
+  tierDropDue: boolean;
 }
 
 const frameHistogram = createFrameHistogram();
@@ -83,12 +85,24 @@ const gpuHistogram = createFrameHistogram();
 let tier: PerformanceMode = 'medium';
 let renderScale = 1;
 let governorSteps = 0;
+let tierDropDue = false;
+let rowGeneration = 0;
 
 /** Start a row: forget the last row's frames and governor steps. */
 export const beginRowPerformance = (): void => {
   resetHistogram(frameHistogram);
   resetHistogram(gpuHistogram);
   governorSteps = 0;
+  tierDropDue = false;
+  rowGeneration += 1;
+};
+
+/** Bumped by each {@link beginRowPerformance}; the engine reads it to see a new row. */
+export const readRowGeneration = (): number => rowGeneration;
+
+/** The governor has no step left this row: start the next one a tier lower. */
+export const noteRowTierDropDue = (): void => {
+  tierDropDue = true;
 };
 
 /** Called by the engine once a frame. */
@@ -121,5 +135,6 @@ export const readRowPerformance = (): RowPerformanceSummary | null => {
     frameP50Ms: p50,
     frameP95Ms: p95,
     gpuP95Ms: histogramPercentile(gpuHistogram, 0.95),
+    tierDropDue,
   };
 };

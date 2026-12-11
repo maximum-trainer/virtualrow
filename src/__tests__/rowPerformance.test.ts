@@ -10,6 +10,8 @@ import {
   recordFrameHistogram,
   recordRowFrame,
   noteRowGovernorStep,
+  noteRowTierDropDue,
+  readRowGeneration,
   setRowRenderScale,
 } from '../lib/renderer/rowPerformance';
 
@@ -96,5 +98,22 @@ describe('row performance seam (#1187 FR7)', () => {
     expect(s?.governorSteps).toBe(0);
     // The render scale carries over: it is the engine's live setting, not a per-row count.
     expect(s?.renderScale).toBe(0.7);
+  });
+
+  // #1187 FR5 — the engine sees each new row, so the governor can recover between rows.
+  it('counts rows, so the engine can tell a new one began', () => {
+    const before = readRowGeneration();
+    beginRowPerformance();
+    expect(readRowGeneration()).toBe(before + 1);
+  });
+
+  it('reports a tier drop the governor asked for, until the next row', () => {
+    recordRowFrame({ tier: 'medium', dtMs: 50, gpuMs: 45, cpuMs: 3 });
+    expect(readRowPerformance()?.tierDropDue).toBe(false);
+    noteRowTierDropDue();
+    expect(readRowPerformance()?.tierDropDue).toBe(true);
+    beginRowPerformance();
+    recordRowFrame({ tier: 'low', dtMs: 16, gpuMs: 10, cpuMs: 3 });
+    expect(readRowPerformance()?.tierDropDue).toBe(false);
   });
 });

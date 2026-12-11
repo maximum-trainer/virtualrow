@@ -44,6 +44,7 @@ import {
 } from '../adapters/localStorageWorkoutStore';
 import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
 import { beginRowPerformance, readRowPerformance, type RowPerformanceSummary } from '../renderer/rowPerformance';
+import { demoteAutoTier } from '../adapters/autoTierStore';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
 import type { SessionState, RowerType } from './sessionStore.svelte';
 import type { GhostChoice } from './ghostChoice';
@@ -133,6 +134,8 @@ export interface RideSessionDeps {
   shipGameSession: typeof shipGameSession;
   /** #1187 FR7 — what the row cost to draw: begun with the row, read at its end. */
   rowPerformance: { begin(): void; read(): RowPerformanceSummary | null };
+  /** #1187 FR5 — start the next `auto` row a tier below this one. */
+  demoteAutoTier: (from: RowPerformanceSummary['tier']) => void;
 }
 
 const defaultDeps = (): RideSessionDeps => ({
@@ -149,6 +152,7 @@ const defaultDeps = (): RideSessionDeps => ({
   now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
   shipGameSession,
   rowPerformance: { begin: beginRowPerformance, read: readRowPerformance },
+  demoteAutoTier: (from) => demoteAutoTier(from),
 });
 
 export class RideSessionStore {
@@ -729,6 +733,9 @@ export class RideSessionStore {
       const startedAt = completed.startTime.getTime();
       const endedAt = completed.endTime ? completed.endTime.getTime() : this.#deps.now();
       const perf = this.#deps.rowPerformance.read();
+      // #1187 FR5 — the governor spent its cheaper steps: the next row on
+      // `auto` starts a tier lower rather than rebuilding this one mid-row.
+      if (perf?.tierDropDue) this.#deps.demoteAutoTier(perf.tier);
       this.#deps.shipGameSession({
         id: completed.id,
         startedAt,
