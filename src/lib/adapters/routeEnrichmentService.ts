@@ -65,6 +65,8 @@ const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v5:`;
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
 import { shoreBiomesAlong, type ShoreBiomeStrip } from '../utils/shoreBiomes';
+import { hasTowpath, towpathsAlong, type TowpathStrip } from '../utils/towpaths';
+import { rowingClubsAlong, type RowingClub } from '../utils/rowingClubs';
 import { readOverpassElements } from './overpassReply';
 import {
   profileAt,
@@ -156,6 +158,18 @@ export interface RouteEnrichmentData {
    * existed, which draw grass.
    */
   shoreBiomes?: ShoreBiomeStrip;
+  /**
+   * #1146 FR3 — the OSM footway, path or cycleway on each bank every 25 m
+   * (`utils/towpaths.ts`), where the bank-side figures walk and ride.
+   * Absent when neither bank has one, on fallback data and on entries cached
+   * before it existed: no figures then.
+   */
+  towpaths?: TowpathStrip;
+  /**
+   * #1146 FR6 / FR7 — the named rowing clubs (OSM `sport=rowing`) within
+   * 300 m of the route, in route order. Absent when there are none.
+   */
+  rowingClubs?: RowingClub[];
   /**
    * Where `elevations` came from. `'unavailable'` means the elevation lookup
    * failed and the profile is flat zeros while everything else (water shape,
@@ -549,6 +563,8 @@ const bboxString = (bounds: BoundingBox) =>
 
 /** #741 FR4 — the building corridor: the route buffered by this, not its bounding box. */
 export const SCENERY_CORRIDOR_METERS = 300;
+/** #1146 FR3 — paths further out than this are not the river's towpath. */
+export const TOWPATH_CORRIDOR_METERS = 80;
 const CORRIDOR_SPACING_METERS = 100;
 const CORRIDOR_MAX_POINTS = 200;
 
@@ -603,7 +619,9 @@ export const buildOverpassWaterQuery = (coordinates: Coordinate[]) =>
  */
 export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
   const bbox = bboxString(buildBoundingBox(coordinates));
-  const corridor = `around:${SCENERY_CORRIDOR_METERS},${corridorPolyline(coordinates)}`;
+  const polyline = corridorPolyline(coordinates);
+  const corridor = `around:${SCENERY_CORRIDOR_METERS},${polyline}`;
+  const towpathCorridor = `around:${TOWPATH_CORRIDOR_METERS},${polyline}`;
   return `
 [out:json][timeout:30];
 (
@@ -611,6 +629,10 @@ export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
   relation["building"](${corridor});
   // Bridges over the route, for Tier C placement (#232).
   way["bridge"](${corridor});
+  // Towpaths beside the route, for the bank-side figures (#1146 FR3).
+  way["highway"~"^(footway|path|cycleway)$"](${towpathCorridor});
+  // Rowing clubs by the water, named on the ride and alive at the start (#1146 FR6, FR7).
+  nwr["sport"~"rowing"](${corridor});
   way["landuse"](${bbox});
   relation["landuse"](${bbox});
   way["natural"](${bbox});
@@ -1808,6 +1830,9 @@ export class RouteEnrichmentService {
           routeId: route.id,
           halfWidthMeters: (segmentProfiles[0]?.waterWidthMeters ?? getFallback().waterWidthMeters) / 2,
         });
+        // #1146 FR3 — the towpath on each bank, for the walkers and cyclists.
+        const towpaths = towpathsAlong(route.coordinates, elements);
+        const rowingClubs = rowingClubsAlong(route.coordinates, elements);
         const enrichment: RouteEnrichmentData = {
           routeId: route.id,
           elevations,
@@ -1815,6 +1840,8 @@ export class RouteEnrichmentService {
           crossings: findCrossings(route.coordinates, nearElements),
           ...(buildings.length > 0 ? { buildings } : {}),
           shoreBiomes,
+          ...(hasTowpath(towpaths) ? { towpaths } : {}),
+          ...(rowingClubs.length > 0 ? { rowingClubs } : {}),
           waterBodyType: resolvedWaterBodyType,
           waterWidthMeters,
           ...getWaterAppearance(resolvedWaterBodyType),

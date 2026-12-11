@@ -31,6 +31,8 @@ export interface RouteMapDrawInput {
   highlightMode?: boolean;
   /** #752 FR2: legs whose straight line crosses land, drawn dashed. */
   landLegs?: readonly { from: MetrePoint; to: MetrePoint }[];
+  /** #1146 FR6: the route's named bridges and rowing clubs, labelled where they are. */
+  places?: readonly (MetrePoint & { name: string })[];
 }
 
 export const ROUTE_MAP_COLOURS = {
@@ -245,6 +247,17 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
     haloText(ctx, 'Start', start.x, start.y - 12, labelFont);
     haloText(ctx, 'Finish', end.x, end.y - 12, labelFont);
     labels.push('Start', 'Finish');
+  }
+
+  // #1146 FR6 — the named bridges and clubs: a small dot and the name.
+  for (const place of input.places ?? []) {
+    const p = toCanvas(place.x, place.y);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, highlightMode ? 2.5 : 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#1e293b';
+    ctx.fill();
+    haloText(ctx, place.name, p.x, p.y + (highlightMode ? 11 : 14), highlightMode ? '9px sans-serif' : '11px sans-serif');
+    labels.push(place.name);
   }
 
   // The rower's position.

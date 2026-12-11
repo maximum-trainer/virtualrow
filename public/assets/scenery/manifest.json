@@ -1,5 +1,5 @@
 {
-  "totalBytes": 12205736,
+  "totalBytes": 12505032,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -7740,6 +7740,213 @@
         "path": "assets/scenery/tier-r/174/r-174-ditton-meadow-willows.lod0_hq.glb",
         "bytes": 268664,
         "triangles": 14661
+      }
+    },
+    "w01-mallard-duck": {
+      "path": "assets/scenery/tier-w/w01-mallard-duck.glb",
+      "bytes": 38796,
+      "triangles": 3437,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.35,
+        "maxX": 0.36,
+        "minZ": -0.1249,
+        "maxZ": 0.1249,
+        "extentX": 0.71,
+        "extentZ": 0.2498,
+        "radius": 0.355,
+        "centreX": 0.005,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w01-mallard-duck.lod1.glb",
+        "bytes": 25892,
+        "triangles": 1076
+      }
+    },
+    "w02-mute-swan": {
+      "path": "assets/scenery/tier-w/w02-mute-swan.glb",
+      "bytes": 41316,
+      "triangles": 4554,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.58,
+        "maxX": 0.72,
+        "minZ": -0.2698,
+        "maxZ": 0.2698,
+        "extentX": 1.3,
+        "extentZ": 0.5396,
+        "radius": 0.65,
+        "centreX": 0.07,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w02-mute-swan.lod1.glb",
+        "bytes": 23908,
+        "triangles": 1428
+      }
+    },
+    "w03-figure-torso-walker": {
+      "path": "assets/scenery/tier-w/w03-figure-torso-walker.glb",
+      "bytes": 22856,
+      "triangles": 660,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.1748,
+        "maxX": 0.175,
+        "minZ": -0.21,
+        "maxZ": 0.21,
+        "extentX": 0.3498,
+        "extentZ": 0.42,
+        "radius": 0.21,
+        "centreX": 0.0001,
+        "centreZ": 0
+      }
+    },
+    "w04-figure-torso-rower": {
+      "path": "assets/scenery/tier-w/w04-figure-torso-rower.glb",
+      "bytes": 30672,
+      "triangles": 684,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.1748,
+        "maxX": 0.175,
+        "minZ": -0.21,
+        "maxZ": 0.21,
+        "extentX": 0.3498,
+        "extentZ": 0.42,
+        "radius": 0.21,
+        "centreX": 0.0001,
+        "centreZ": 0
+      }
+    },
+    "w05-figure-torso-cyclist": {
+      "path": "assets/scenery/tier-w/w05-figure-torso-cyclist.glb",
+      "bytes": 22852,
+      "triangles": 660,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.1748,
+        "maxX": 0.175,
+        "minZ": -0.21,
+        "maxZ": 0.21,
+        "extentX": 0.3498,
+        "extentZ": 0.42,
+        "radius": 0.21,
+        "centreX": 0.0001,
+        "centreZ": 0
+      }
+    },
+    "w06-figure-head": {
+      "path": "assets/scenery/tier-w/w06-figure-head.glb",
+      "bytes": 13884,
+      "triangles": 1756,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.112,
+        "maxX": 0.1,
+        "minZ": -0.0869,
+        "maxZ": 0.0869,
+        "extentX": 0.212,
+        "extentZ": 0.1739,
+        "radius": 0.106,
+        "centreX": -0.006,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w06-figure-head.lod1.glb",
+        "bytes": 7108,
+        "triangles": 550
+      }
+    },
+    "w07-figure-arm": {
+      "path": "assets/scenery/tier-w/w07-figure-arm.glb",
+      "bytes": 22836,
+      "triangles": 1290,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0479,
+        "maxX": 0.048,
+        "minZ": -0.048,
+        "maxZ": 0.048,
+        "extentX": 0.0959,
+        "extentZ": 0.096,
+        "radius": 0.048,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "w08-figure-thigh": {
+      "path": "assets/scenery/tier-w/w08-figure-thigh.glb",
+      "bytes": 7976,
+      "triangles": 620,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.0639,
+        "maxX": 0.064,
+        "minZ": -0.064,
+        "maxZ": 0.064,
+        "extentX": 0.1279,
+        "extentZ": 0.128,
+        "radius": 0.064,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "w09-figure-shin": {
+      "path": "assets/scenery/tier-w/w09-figure-shin.glb",
+      "bytes": 20132,
+      "triangles": 720,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.085,
+        "maxX": 0.175,
+        "minZ": -0.05,
+        "maxZ": 0.05,
+        "extentX": 0.26,
+        "extentZ": 0.1,
+        "radius": 0.13,
+        "centreX": 0.045,
+        "centreZ": 0
+      }
+    },
+    "w10-bicycle": {
+      "path": "assets/scenery/tier-w/w10-bicycle.glb",
+      "bytes": 64680,
+      "triangles": 2958,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.9119,
+        "maxX": 0.8519,
+        "minZ": -0.26,
+        "maxZ": 0.26,
+        "extentX": 1.7638,
+        "extentZ": 0.52,
+        "radius": 0.8819,
+        "centreX": -0.03,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-w/w10-bicycle.lod1.glb",
+        "bytes": 56640,
+        "triangles": 978
+      }
+    },
+    "w11-scull-carried": {
+      "path": "assets/scenery/tier-w/w11-scull-carried.glb",
+      "bytes": 13296,
+      "triangles": 561,
+      "compressed": true,
+      "footprint": {
+        "minX": -4.1,
+        "maxX": 4.1,
+        "minZ": -0.1501,
+        "maxZ": 0.145,
+        "extentX": 8.2,
+        "extentZ": 0.295,
+        "radius": 4.1,
+        "centreX": 0,
+        "centreZ": -0.0025
       }
     },
     "scull-female": {

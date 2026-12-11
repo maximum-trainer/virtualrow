@@ -10,6 +10,19 @@ import numpy as np  # noqa: F401
 import json as _json  # noqa: F401
 import struct as _struct  # noqa: F401
 
+from .tier_w import (  # noqa: F401
+    w01,
+    w02,
+    w03,
+    w04,
+    w05,
+    w06,
+    w07,
+    w08,
+    w09,
+    w10,
+    w11,
+)
 from .tier_a import (  # noqa: F401
     a01,
     a02,
@@ -351,6 +364,21 @@ MODELS.update({
 })
 
 MODELS.update({"e30-woodland-block-broadleaved": e30, "e31-woodland-block-coniferous": e31})
+
+# #1146 RV-27 — wildlife and the bank-side figure parts.
+MODELS.update({
+    "w01-mallard-duck": w01,
+    "w02-mute-swan": w02,
+    "w03-figure-torso-walker": w03,
+    "w04-figure-torso-rower": w04,
+    "w05-figure-torso-cyclist": w05,
+    "w06-figure-head": w06,
+    "w07-figure-arm": w07,
+    "w08-figure-thigh": w08,
+    "w09-figure-shin": w09,
+    "w10-bicycle": w10,
+    "w11-scull-carried": w11,
+})
 
 # Models whose LOD1 is authored (`--lod lod1`) rather than simplified from LOD0.
 LOD1_MODELS = {"e30-woodland-block-broadleaved": e30_far, "e31-woodland-block-coniferous": e31_far}

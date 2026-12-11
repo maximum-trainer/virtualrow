@@ -49,7 +49,15 @@ export interface Crossing {
   /** Where along the route the bridge passes overhead, 0–1. */
   progress: number;
   kind: BridgeKind;
+  /** #1146 FR6 — the bridge's OSM `name` (or `bridge:name`), when it has one. */
+  name?: string;
 }
+
+/** #1146 FR6 — a bridge's own name from its tags, or undefined. */
+export const bridgeNameFromTags = (tags: Record<string, string> | undefined): string | undefined => {
+  const name = (tags?.['bridge:name'] ?? tags?.['name'] ?? '').trim();
+  return name.length > 0 ? name : undefined;
+};
 
 /** A bridge more than this far from the rowed line is over some other water. */
 const MAX_CROSSING_METERS = 120;
@@ -165,9 +173,11 @@ export const findCrossings = (
     if (metres > MAX_CROSSING_METERS) continue;
     if (!spansRoute(coordinates, element, index)) continue;
 
+    const name = bridgeNameFromTags(element.tags);
     found.push({
       progress: index / (coordinates.length - 1),
       kind: bridgeKindFromTags(element.tags),
+      ...(name ? { name } : {}),
     });
   }
 
@@ -179,6 +189,8 @@ export const findCrossings = (
   for (const crossing of ordered) {
     const last = kept[kept.length - 1];
     if (!last || crossing.progress - last.progress > MIN_SEPARATION) kept.push(crossing);
+    // The same structure seen twice (deck and footway): keep a name either way had.
+    else if (!last.name && crossing.name) last.name = crossing.name;
   }
   return kept;
 };

@@ -31,6 +31,11 @@ export interface RideFrame {
    */
   extraGhosts?: readonly GhostSource[];
   /**
+   * #1146 FR4 — a structured workout is running: the coach launch shadows
+   * the boat. Optional; absent is a free row.
+   */
+  structuredWorkout?: boolean;
+  /**
    * Which of the four camera views the rig renders this frame (#328, restored
    * post-#542 cutover). Optional for backward-compat: the smoke pages pass
    * no frame and the engine falls back to the chase camera.

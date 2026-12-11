@@ -46,6 +46,8 @@ export interface RideFrame {
   readonly intensityFactor: number;
   /** The row's clock in seconds, used to place the ghost. */
   readonly elapsedSeconds: number;
+  /** #1146 FR4 — a structured workout is running: the coach launch shows. */
+  readonly structuredWorkout?: boolean;
   /**
    * What this row is rowed against (#338), or null when rowing alone. A plain
    * discriminated union (pace / recorded) from `lib/scene/ghost`.
