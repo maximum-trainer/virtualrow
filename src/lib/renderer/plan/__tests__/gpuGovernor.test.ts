@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   GOVERNOR_SETTLE_MS,
+  PROBE_MS,
   GOVERNOR_WINDOW_MS,
   RENDER_SCALE_STEPS,
   TARGET_FRAME_MS,
@@ -138,12 +139,13 @@ describe('GPU-time governor (#1187 FR5)', () => {
     expect(g.renderScale).toBe(0.85);
   });
 
-  it('clears a due tier drop once the next row has started at the lower tier', () => {
+  it('clears a delivered tier drop at the next row, keeping the scale until the scene is rebuilt', () => {
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
     const { end } = run(g, 0, 60_000, heavy);
     expect(g.tierDropDue).toBe(true);
     g.beginRow(end);
     expect(g.tierDropDue).toBe(false);
+    expect(g.renderScale).toBe(0.7);
   });
 
   it('ignores the settle period after a reset (a resize, a resume, the first frames)', () => {
@@ -182,5 +184,53 @@ describe('GPU-time governor (#1187 FR5)', () => {
   it('targets 60 fps on a 120 Hz display rather than 8.3 ms', () => {
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
     expect(run(g, 0, 30_000, { dtMs: 8.3, gpuMs: TARGET_FRAME_MS - 4, cpuMs: 2 }).actions).toEqual([]);
+  });
+
+  describe('the warm-up probe (#1187 FR6)', () => {
+    const probe = (gpuMs: number) => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      const { actions } = run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs, cpuMs: 0 });
+      return { g, actions };
+    };
+
+    it('Scenario: 30 ms at medium is over budget, so the next row starts a tier lower', () => {
+      const { g } = probe(30);
+      expect(g.probeTierDrop).toBe(true);
+    });
+
+    it('jumps straight to the render scale the pixel cost says fits, without waiting out 5 s windows', () => {
+      // 30 ms × 0.7² = 14.7 ms fits; 30 × 0.85² = 21.7 ms does not.
+      const { g } = probe(30);
+      expect(g.renderScale).toBe(0.7);
+    });
+
+    it('takes one step where one is enough', () => {
+      // 20 × 0.85² = 14.5 ms fits.
+      const { g } = probe(20);
+      expect(g.renderScale).toBe(0.85);
+      expect(g.probeTierDrop).toBe(true);
+    });
+
+    it('leaves a scene that fits at full scale alone', () => {
+      const { g, actions } = probe(12);
+      expect(g.renderScale).toBe(1);
+      expect(g.probeTierDrop).toBe(false);
+      expect(actions).toEqual([]);
+    });
+
+    it('does not probe without GPU timestamps: loading-screen frame intervals mean nothing', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 60, gpuMs: 0, cpuMs: 2 });
+      expect(g.probeTierDrop).toBe(false);
+      expect(g.renderScale).toBe(1);
+    });
+
+    it('carries on with the normal ladder after the probe', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      const { actions } = run(g, 0, 30_000, { dtMs: 16.7, gpuMs: 60, cpuMs: 0 });
+      // 60 × 0.49 = 29 ms: nothing fits, so the probe takes scale to 0.7 and the ladder asks for the tier.
+      expect(g.renderScale).toBe(0.7);
+      expect(actions.map((a) => a.action)).toContain('tier-drop');
+    });
   });
 });
