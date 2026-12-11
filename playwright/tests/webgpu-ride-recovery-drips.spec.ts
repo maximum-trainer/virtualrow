@@ -36,7 +36,8 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
  * stroke, so the only change between the two captures is the drips, which
  * `__ROWER3D_DRIPS.clear()` retires. Both captures are attached to the report
  * for a human eye. Screenshots, not canvas readback: on Windows `drawImage`
- * of a WebGPU canvas reads black (#808).
+ * of a WebGPU canvas reads black (#808). The DOM HUD is hidden for the
+ * captures, since it keeps updating while the 3D frame is held.
  *
  * In test mode the engine draws only when asked, so the page drives
  * `__ROWER3D_FORCE_RENDER` from requestAnimationFrame to row at display rate.
@@ -144,6 +145,12 @@ test('recovery drips are visible off the blades at medium', async ({ page }, tes
   console.log(`[drips] held=${hold.held} airborne=${hold.airborne} max=${hold.maxAirborne} phase=${hold.phase.toFixed(3)}`);
   expect(hold.held, `never reached mid-recovery with ${MIN_AIRBORNE}+ drips in the air (max ${hold.maxAirborne})`).toBe(true);
 
+  // The HUD over the canvas keeps ticking (heart rate, metres) while the 3D
+  // frame is held, so hide every element but the canvas for the captures.
+  await page.addStyleTag({
+    content:
+      'body * { visibility: hidden !important; } .rower3d-canvas-container canvas { visibility: visible !important; }',
+  });
   // Two captures of the same held frame give the noise floor.
   await forceRender(page);
   await forceRender(page);
