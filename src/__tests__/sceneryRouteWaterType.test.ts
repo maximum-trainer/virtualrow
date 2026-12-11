@@ -12,6 +12,7 @@ import {
 import { toEngineRoute } from '../lib/ui/sceneryRoute';
 import { nearestOnPolyline, onWaterByDesign } from '../lib/renderer/engine/sceneryClearance';
 import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
+import { placeFurniture } from '../lib/scenery/courseFurniture';
 import { demoRouteCoordinates } from '../data/demoRouteCoordinates';
 import { DEMO_ROUTE_ID } from '../data/demoRouteCoordinates';
 import { createFallbackRouteEnrichment, type RouteEnrichmentData } from '../lib/adapters/routeEnrichmentService';
@@ -140,14 +141,21 @@ describe('a lake course looks like a lake before any map data arrives (#755 FR3/
       for (const inst of g.instances) check(g.id, inst.position[0], inst.position[2]);
     }
     expect(tooClose.slice(0, 20), `${tooClose.length} placements inside the lake`).toEqual([]);
-    // FR5 — course furniture stays on the course line: the lane buoys the
-    // course lays out every 250 m are still within a few metres of it.
+    // FR5 — course furniture stays on the course line. Since #1183 the
+    // course marks are placed once, by the engine's `placeFurniture`: its
+    // start/finish lines and the buoy pair at each 500 m board stay within a
+    // few metres of the line even on a lake.
     expect(furniture).toBeGreaterThan(0);
-    const laneBuoys = (route.sceneryGlbs ?? [])
-      .filter((g) => g.id === 'a01-buoy-lane-sphere')
-      .flatMap((g) => g.instances)
-      .filter((inst) => nearestOnPolyline(line, inst.position[0], inst.position[2]).distance < 10);
-    expect(laneBuoys.length).toBeGreaterThanOrEqual(2 * Math.floor(routeTotalDistanceMeters(resolved.coordinates) / 250));
+    const metres = routeTotalDistanceMeters(resolved.coordinates);
+    const marks = placeFurniture({
+      curve: new RouteCurve(line.map(([x, y, z]) => vec3(x, y, z)), !!route.isClosedLoop),
+      routeMeters: metres,
+      shoreHalfWidth: (t, side) => route.waterEdgesForProgress?.(t)[side] ?? 10,
+    });
+    const laneBuoys = marks
+      .filter((p) => p.id === 'a01-buoy-lane-sphere')
+      .filter((p) => nearestOnPolyline(line, p.position[0], p.position[2]).distance < 10);
+    expect(laneBuoys.length).toBeGreaterThanOrEqual(2 * Math.floor((metres - 1) / 500));
   });
 
   // #1002 — on a live rownative-imported lap the route arrives enriched (OSM
