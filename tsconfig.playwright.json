@@ -25,6 +25,7 @@
     "src/lib/renderer/renderBudget.ts",
     "src/lib/renderer/engine/latticeSpectrum.ts",
     "src/components/rower3d/constants.ts",
-    "src/lib/deployEnv.ts"
+    "src/lib/deployEnv.ts",
+    "src/lib/adapters/autoTierStore.ts"
   ]
 }
