@@ -43,11 +43,32 @@ struct Lighting {
 // `tint.w` is 1 for still-water types (no shore foam, #1134 FR3);
 // `trail` is the boat's last positions, newest first:
 // x, z, age (s), live (0 or 1).
+// #1183 FR4 / D2 — `finish` is the finish line: a point on it (xy) and the
+// course direction across it (zw); `finishBand` is the chequered band's
+// depth before the line (x), its square size (y) and on/off (z).
 struct WaterFx {
   flags: vec4<f32>,
   tint: vec4<f32>,
   trail: array<vec4<f32>, 8>,
+  finish: vec4<f32>,
+  finishBand: vec4<f32>,
 };
+
+// #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
+const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
+const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
+const FINISH_MAX_ACROSS_M = 150.0;
+
+// 1 on the band's red squares, 0 on its white, -1 off the band.
+fn finishChequer(p: vec2<f32>) -> f32 {
+  if (fx.finishBand.z < 0.5) { return -1.0; }
+  let d = p - fx.finish.xy;
+  let along = dot(d, fx.finish.zw);
+  let across = dot(d, vec2<f32>(-fx.finish.w, fx.finish.z));
+  if (along < -fx.finishBand.x || along > 0.0 || abs(across) > FINISH_MAX_ACROSS_M) { return -1.0; }
+  let cell = floor(vec2<f32>(along, across) / fx.finishBand.y);
+  return abs(cell.x + cell.y) % 2.0;
+}
 @group(0) @binding(2) var<uniform> fx: WaterFx;
 // #894 FR4 — the frame so far, for the reflections (`waterSsrCapture`); a
 // 1×1 stand-in where the tier draws none.
@@ -193,6 +214,13 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     * jitteredShoreFoam(min(in.shore.x, in.shore.y), foamCell)
     * (0.55 + 0.45 * foamCell);
   col = mix(col, vec3<f32>(0.86, 0.9, 0.92) * (0.6 + 0.4 * lit) * lighting.ambient.rgb, foam);
+  // #1183 FR4 — the finish line's chequered band, painted on the water so it
+  // rides the waves; the surface's own sheen still shows a little through.
+  let chequer = finishChequer(in.worldXZ);
+  if (chequer >= 0.0) {
+    let paint = select(FINISH_WHITE, FINISH_RED, chequer > 0.5) * (0.6 + 0.4 * lit) * lighting.ambient.rgb;
+    col = mix(col, paint, 0.8);
+  }
   // FR3: dissolve into the sky at the horizon in step with the land
   // (HORIZON_HAZE_WGSL), so the far waterline is soft.
   return vec4<f32>(applyFog(col, in.worldPos - frame.camPos), horizonAlpha(camDist));

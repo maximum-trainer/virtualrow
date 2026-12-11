@@ -69,7 +69,7 @@ import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarDrips, updateOarSplash } from './oarSplashParticles';
 import { createPuddleDecalsPass } from '../passes/puddleDecals';
 import { createPuddleDecalState, updatePuddleDecals } from './puddleDecals';
-import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass, type WaterTypeFx } from '../passes/water';
+import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, finishLineFor, packWaterFx, type WaterPass, type WaterTypeFx } from '../passes/water';
 import { waterTypeLook } from '../plan/waterTypeTint';
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
 import { SKY_UNIFORM_FLOATS, createSkyPass, createSkyUniformBuffer, packSkyUniform } from '../passes/sky';
@@ -1133,6 +1133,11 @@ export const createRideScene = async (
     // registration here lets `placeFurniture` emit instances that the
     // sceneryMeshPass picks up through the same path as the buoys.
     'a12-regatta-flagpole',
+    // #1183 FR4 — a stakeboat each side of the start; the finish gantry's
+    // legs and its tiled red/white beam.
+    'a05-stakeboat-platform',
+    'a13-finish-gantry-leg',
+    'a14-finish-gantry-beam',
     // #690 — hand-authored per-route additions (Charles etc.).
     'a03-pontoon-floating-dock',
     'a09-gazebo-hexagonal',
@@ -1831,6 +1836,8 @@ export const createRideScene = async (
     };
   });
 
+  // #1183 FR4 — the finish line the water paints its red/white band before.
+  const finishLineFx = finishLineFor(routeCurve);
   const furniture: FurniturePlacement[] = placeFurniture({
     curve: routeCurve,
     routeMeters: totalDistanceMeters,
@@ -1844,6 +1851,8 @@ export const createRideScene = async (
   });
   const byModel = new Map<SceneryModelId, Mat4[]>();
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
+  // #1183 D3 — the start, finish and distance buoys' colours, by instance.
+  const furnitureTints = new Map<Mat4, readonly [number, number, number]>();
   const ASSET_SCALE = 0.001;
   for (const place of furniture) {
     // #742 FR3 — bank furniture on another leg's water is not placed.
@@ -1858,7 +1867,9 @@ export const createRideScene = async (
     mat4FromRotationY(rot, place.rotationY);
     // #724 — spans carry the scale that fits them to the river.
     const k = ASSET_SCALE * (place.scale ?? 1);
-    rot[0] *= k; rot[1] *= k; rot[2] *= k;
+    // #1183 — a gantry beam tile also stretches along its own X axis.
+    const kx = k * (place.scaleX ?? 1);
+    rot[0] *= kx; rot[1] *= kx; rot[2] *= kx;
     rot[4] *= k; rot[5] *= k; rot[6] *= k;
     rot[8] *= k; rot[9] *= k; rot[10] *= k;
     mat4Identity(t);
@@ -1874,6 +1885,7 @@ export const createRideScene = async (
       byModel.set(place.id, placed);
     }
     placed.push(trs);
+    if (place.tint) furnitureTints.set(trs, place.tint);
   }
   // #909 AC2 / #449 AC9 — publish the composed placements with their
   // resolved world positions, so a spec can check a tier-r model's
@@ -2008,6 +2020,12 @@ export const createRideScene = async (
    */
   const sceneryInstancesFor = (id: string): SceneryInstance[] => {
     const mats = sceneryInstanceMats.get(id) ?? [];
+    if (furnitureTints.size > 0 && mats.some((m) => furnitureTints.has(m))) {
+      return mats.map((model) => {
+        const tint = furnitureTints.get(model);
+        return tint ? { model, tint: [tint[0], tint[1], tint[2], 1] as const } : model;
+      });
+    }
     const row = silhouetteRowOf(id);
     if (row) return mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] }));
     // #942 — d-osm kit buildings carry a per-instance multiplicative tint so
@@ -2649,7 +2667,7 @@ export const createRideScene = async (
     device.queue.writeBuffer(
       waterFxUniforms,
       0,
-      packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, frame.time, !!waterSsrCapture, waterTypeFx) as BufferSource,
+      packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, frame.time, !!waterSsrCapture, waterTypeFx, finishLineFx) as BufferSource,
     );
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
