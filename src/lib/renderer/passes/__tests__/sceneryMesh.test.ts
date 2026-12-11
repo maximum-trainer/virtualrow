@@ -344,7 +344,8 @@ describe('createSceneryMeshPass', () => {
     type Desc = { entries: { binding: number; resource: { buffer: unknown } }[] };
     const revealWrites = (queue: GPUQueue) =>
       (queue.writeBuffer as unknown as { mock: { calls: [GPUBuffer, number, Float32Array][] } }).mock.calls.filter(
-        ([, , data]) => data instanceof Float32Array && data.length === 4 && data[1] === SCENERY_REVEAL_SECONDS,
+        // #1146 FR1 — the reveal vec4 is followed by the motion vec4.
+        ([, , data]) => data instanceof Float32Array && data.length === 8 && data[1] === SCENERY_REVEAL_SECONDS,
       );
 
     it('binds one reveal uniform at binding 2 in both bind groups', async () => {
@@ -367,7 +368,7 @@ describe('createSceneryMeshPass', () => {
       p.register(makeInput({ id: 'boathouse', revealAt: 42.5 }));
       const w = revealWrites(queue);
       expect(w).toHaveLength(1);
-      expect(Array.from(w[0][2])).toEqual([42.5, SCENERY_REVEAL_SECONDS, SCENERY_VISIBILITY_METRES, 0]);
+      expect(Array.from(w[0][2]).slice(0, 4)).toEqual([42.5, SCENERY_REVEAL_SECONDS, SCENERY_VISIBILITY_METRES, 0]);
     });
 
     it('draws a mesh registered without revealAt at full opacity from the first frame', async () => {
@@ -392,7 +393,8 @@ describe('createSceneryMeshPass', () => {
     });
 
     it('the fragment shader dithers instances out until their reveal alpha reaches 1', () => {
-      expect(sceneryMeshWgsl).toMatch(/@group\(1\)\s*@binding\(2\)\s*var<uniform>\s*reveal\s*:\s*vec4<f32>/);
+      expect(sceneryMeshWgsl).toMatch(/@group\(1\)\s*@binding\(2\)\s*var<uniform>\s*meshParams\s*:\s*MeshParams/);
+      expect(sceneryMeshWgsl).toMatch(/let reveal = meshParams\.reveal;/);
       expect(sceneryMeshWgsl).toMatch(/frame\.time\s*-\s*reveal\.x/);
       expect(sceneryMeshWgsl).toMatch(/in\.worldDist\s*>\s*reveal\.z/);
       expect(sceneryMeshWgsl).toMatch(/discard/);
@@ -861,14 +863,50 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
     // #1040 FR1 — the pass rewrites one (season, 0, aoStrength, 0)
     // array in place; aoStrength is `AO_STRENGTH_DEFAULT` (0.75) at
-    // construction, and setSeason only rewrites the first slot.
-    const first = writes.find((c) => Array.from(c[2] as Float32Array).join() === '2,0,0.75,0')![2];
+    // construction, and setSeason only rewrites the first slot. #1146 FR1:
+    // w is the wind strength, Flat's breeze (0.25) until told otherwise.
+    const first = writes.find((c) => Array.from(c[2] as Float32Array).join() === '2,0,0.75,0.25')![2];
     const count = () => writes.filter((c) => c[2] === first).length;
     expect(count()).toBe(1);
     p.setSeason(3);
     p.setSeason(3);
     expect(count()).toBe(2);
-    expect(Array.from(first as Float32Array)).toEqual([3, 0, 0.75, 0]);
+    expect(Array.from(first as Float32Array)).toEqual([3, 0, 0.75, 0.25]);
+  });
+
+  it('carries the water state\'s wind strength in vegetation.w (#1146 FR1)', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 1 });
+    const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    const veg = writes.find((c) => Array.from(c[2] as Float32Array).join() === '1,0,0.75,0.25')![2] as Float32Array;
+    expect(p.windStrength).toBe(0.25);
+    p.setWindStrength(1);
+    p.setWindStrength(1);
+    expect(writes.filter((c) => c[2] === veg).length).toBe(2);
+    expect(veg[3]).toBe(1);
+    p.setWindStrength(7);
+    expect(p.windStrength).toBe(1);
+    p.setWindStrength(-1);
+    expect(p.windStrength).toBe(0);
+  });
+
+  it('sways leaf vertices, reeds and flags in the vertex stage (#1146 FR1)', () => {
+    expect(sceneryMeshWgsl).toContain('scenerySway(meshParams.motion.x, vegetation.w, frame.time, rest.xyz, foot, leafVertex, seed)');
+  });
+
+  it('registers each mesh with the sway kind its kit id implies (#1146 FR1)', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    const motionFor = (id: string): number => {
+      const calls = (queue.writeBuffer as unknown as { mock: { calls: [GPUBuffer, number, Float32Array][] } }).mock.calls;
+      const before = calls.length;
+      p.register(makeInput({ id }));
+      const params = calls.slice(before).find(([, , d]) => d instanceof Float32Array && d.length === 8);
+      return params![2][4]!;
+    };
+    expect(motionFor('e11-reed-bed-clump')).toBe(2);
+    expect(motionFor('a12-regatta-flagpole')).toBe(3);
+    expect(motionFor('e04-english-oak')).toBe(1);
   });
 
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {

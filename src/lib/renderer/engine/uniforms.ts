@@ -188,7 +188,13 @@ export const packFrameUniforms = (
   out[58] = frame.fog[2];
   out[59] = frame.fog[3];
   out[60] = frame.time;
-  // 61,62,63 pad (vec3 alignment before the trailing vec3 slot).
+  // #1146 FR1/FR5 — the water state, in what was padding before the
+  // trailing vec3 slot. A shader that declares `time, _pad2: vec3` ignores
+  // them; `water.wgsl` reads them by name. Unset packs Flat: no breeze in
+  // the uniform (the scenery pass carries its own), waves as shipped.
+  out[61] = frame.windStrength ?? 0;
+  out[62] = frame.waveScale ?? 1;
+  out[63] = frame.chopScale ?? 1;
   // #567 "Animated cloud flow": wind.xy lands in the trailing vec3 slot
   // (bytes 256..263). Shaders that still declare it as `_pad2` ignore it;
   // `clouds.wgsl` renames the field to `wind` and reads it.

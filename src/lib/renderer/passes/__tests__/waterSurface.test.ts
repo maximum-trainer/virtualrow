@@ -47,7 +47,7 @@ describe('shared water surface (#734)', () => {
   it('drops the sin(x)·cos(z) checkerboard for the wave table, Fresnel and a sun lobe (FR1, FR2)', () => {
     const wgsl = read('water.wgsl');
     expect(wgsl).not.toMatch(/sin\(in\.worldXZ\.x[^)]*\)\s*\*\s*cos\(in\.worldXZ\.y/);
-    expect(wgsl).toContain('waterSlope(in.worldXZ, frame.time, camDist)');
+    expect(wgsl).toContain('waterSlope(in.worldXZ, frame.time, camDist, frame.waveScale, frame.chopScale)');
     expect(wgsl).toContain('skyColourToward(');
     expect(wgsl).toContain('pow(1.0 - nv, 5.0)');
     expect(wgsl).toContain('WATER_SPECULAR_POWER');
