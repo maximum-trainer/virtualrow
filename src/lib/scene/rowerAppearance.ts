@@ -156,9 +156,11 @@ export const RIGGER_PALETTE: readonly PaletteOption[] = [
   { id: 'bronze', label: 'Bronze', hex: '#8C5A2B' },
 ];
 
+// #1142 FR1 — the authored loom is carbon now, so carbon leads (the
+// default is the first entry, #650 FR8). A stored 'white' still resolves.
 export const OAR_SHAFT_PALETTE: readonly PaletteOption[] = [
-  { id: 'white', label: 'White', hex: '#F2F2F0' },
   { id: 'carbon', label: 'Carbon', hex: '#2B2D30' },
+  { id: 'white', label: 'White', hex: '#F2F2F0' },
   { id: 'chrome', label: 'Chrome', hex: '#C8CCD0' },
   { id: 'club-red', label: 'Club red', hex: '#B5212F' },
   { id: 'oxford-blue', label: 'Oxford blue', hex: '#1C2A4A' },
