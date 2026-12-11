@@ -427,6 +427,7 @@ export interface SceneryMeshPass extends Pass {
     viewProj: Mat4,
     cb: (snapshot: SceneryMeshSnapshot, runs: Uint32Array, runCount: number) => void,
     which?: ShadowCasterKind,
+    only?: ReadonlySet<string>,
   ): void;
   /**
    * #1187 FR3 — bumped whenever a static shadow caster is registered,
@@ -441,6 +442,14 @@ export interface SceneryMeshPass extends Pass {
    * shadow cache keep a cascade a far-off change cannot reach.
    */
   staticCastersChangedSince(version: number, touches: (box: Float32Array | null) => boolean): boolean;
+  /**
+   * #1149 — when every static caster change after `version` that `touches`
+   * reaches is a mesh getting its first instances, the ids of those meshes:
+   * a cached static tile only needs them drawn on top (depth only grows
+   * nearer). Null when any reaching change moved or dropped casters, or the
+   * history no longer reaches back to `version`: the tile must be redrawn.
+   */
+  staticCasterAddsSince(version: number, touches: (box: Float32Array | null) => boolean): string[] | null;
   /**
    * #727 FR3 — drop a mesh and free its GPU buffers; it can be registered
    * again later. Meshes in an instance group cannot be dropped.
@@ -781,11 +790,16 @@ export const createSceneryMeshPass = async ({
   // bump keeps the box it spans, so a cascade it cannot reach stays cached.
   let staticCasterVersion = 0;
   const CASTER_HISTORY = 64;
-  const casterHistory: { version: number; box: Float32Array | null }[] = [];
-  const noteCasterChange = (mesh: { castsShadow: boolean; dynamic: boolean }, box: Float32Array | null): void => {
+  // `added` names a mesh that had no casters before this change.
+  const casterHistory: { version: number; box: Float32Array | null; added: string | null }[] = [];
+  const noteCasterChange = (
+    mesh: { castsShadow: boolean; dynamic: boolean },
+    box: Float32Array | null,
+    added: string | null = null,
+  ): void => {
     if (!mesh.castsShadow || mesh.dynamic) return;
     staticCasterVersion += 1;
-    casterHistory.push({ version: staticCasterVersion, box });
+    casterHistory.push({ version: staticCasterVersion, box, added });
     if (casterHistory.length > CASTER_HISTORY) casterHistory.shift();
   };
   const staticCastersChangedSince = (version: number, touches: (box: Float32Array | null) => boolean): boolean => {
@@ -797,6 +811,19 @@ export const createSceneryMeshPass = async ({
       if (change.box === null || touches(change.box)) return true;
     }
     return false;
+  };
+  const staticCasterAddsSince = (version: number, touches: (box: Float32Array | null) => boolean): string[] | null => {
+    if (version >= staticCasterVersion) return [];
+    const oldest = casterHistory[0];
+    if (!oldest || oldest.version > version + 1) return null;
+    const adds: string[] = [];
+    for (const change of casterHistory) {
+      if (change.version <= version) continue;
+      if (change.box !== null && !touches(change.box)) continue;
+      if (change.added === null || change.box === null) return null;
+      if (!adds.includes(change.added)) adds.push(change.added);
+    }
+    return adds;
   };
   /** World box of `instances` (translation ± radius × scale), or null for none. */
   const instancesBox = (instances: readonly SceneryInstance[], count: number, radius: number): Float32Array | null => {
@@ -966,9 +993,10 @@ export const createSceneryMeshPass = async ({
     if (mesh.castsShadow && !mesh.dynamic) {
       // #1149 — where the casters were and where they are now.
       const box = instancesBox(instances, count, mesh.casterRadius);
+      const firstCasters = mesh.casterBox === null;
       const changed = unionBox(mesh.casterBox, box);
       mesh.casterBox = box;
-      if (changed) noteCasterChange(mesh, changed);
+      if (changed) noteCasterChange(mesh, changed, firstCasters ? id : null);
     }
     mesh.instanceCount = count;
     mesh.translucentCount = 0;
@@ -1186,10 +1214,11 @@ export const createSceneryMeshPass = async ({
         eyeSet = true;
       }
     },
-    forEachShadowCasterIn(viewProj, cb, which = 'all') {
+    forEachShadowCasterIn(viewProj, cb, which = 'all', only) {
       frustumPlanes(viewProj, cascadePlanes);
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0 || !mesh.castsShadow) continue;
+        if (only && !only.has(mesh.id)) continue;
         if (which !== 'all' && mesh.dynamic !== (which === 'dynamic')) continue;
         if (splitsLod(mesh)) {
           // #973 FR5 — HQ casters cover the innermost 40 m when the mesh has one.
@@ -1213,6 +1242,7 @@ export const createSceneryMeshPass = async ({
       return staticCasterVersion;
     },
     staticCastersChangedSince,
+    staticCasterAddsSince,
     unregister(id: string) {
       const mesh = registry.get(id);
       if (!mesh || mesh.group) return false;
