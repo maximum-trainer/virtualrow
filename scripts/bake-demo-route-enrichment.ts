@@ -22,7 +22,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEMO_ROUTE_ID, DEMO_ROUTE_RN_ID, DEMO_ROUTE_SOURCE_SHA } from '../src/data/demoRouteCoordinates';
 import { RouteService } from '../src/lib/adapters/routeService';
-import { LandscapeService } from '../src/lib/adapters/landscapeService';
+import { LandscapeService, OVERPASS_BAKE_TIMEOUT_S } from '../src/lib/adapters/landscapeService';
+import { readOverpassElements } from '../src/lib/adapters/overpassReply';
 import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landscapeCache';
 import { demoCoordinatesKey, serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import {
@@ -52,7 +53,9 @@ const postOverpass = async (query: string): Promise<OverpassElement[]> => {
           },
           body: `data=${encodeURIComponent(query)}`,
         });
-        if (response.ok) return ((await response.json()) as { elements?: OverpassElement[] }).elements ?? [];
+        // #1233 — a 200 carrying a "runtime error" remark throws here and
+        // the catch below tries the next server.
+        if (response.ok) return await readOverpassElements(response);
         console.warn(`  ${url} HTTP ${response.status} (attempt ${attempt})`);
       } catch (error) {
         console.warn(`  ${url} failed: ${String(error)} (attempt ${attempt})`);
@@ -142,6 +145,8 @@ for (let attempt = 1; attempt <= 4; attempt += 1) {
     publish: false,
     // Far beyond the app's per-layer budget: the bake must finish every layer.
     layerBudgetMs: 15 * 60_000,
+    // #1233 D1 — the bake can wait for Overpass far longer than a browser.
+    overpassTimeoutS: OVERPASS_BAKE_TIMEOUT_S,
   }).load(demoRouteCoordinates);
   const layers = { elevation: landscape.elevation, landCover: landscape.landCover, built: landscape.built };
   for (const [name, layer] of Object.entries(layers)) {
@@ -149,13 +154,16 @@ for (let attempt = 1; attempt <= 4; attempt += 1) {
   }
   // A 2 km reach of central Boston/Cambridge always has woods, parks and
   // buildings: an empty layer is an Overpass refusal, not the map.
-  if (landscape.landCover.count > 0 && landscape.built.count > 0) break;
-  // The built-form query over central Boston/Cambridge times out on the
-  // Overpass server itself (a 200 with a "Query timed out" remark), so a
-  // signed-in row of this course gets no skyline layer either. After two
-  // tries the bake ships it empty, as the app would have it, and says so.
+  // #1233 — the built form counts only once the record keeps it: a skyline
+  // with one of its two queries timed out is drawn live but never stored.
+  const [kept] = await store.all();
+  if (landscape.landCover.count > 0 && kept?.built !== undefined && landscape.built.count > 0) break;
+  // #1233 — a built form whose queries timed out on the Overpass server
+  // is `unavailable` and absent from the record (never an empty success),
+  // so the app asks for it live. After two tries the bake ships without it
+  // and says so.
   if (landscape.landCover.count > 0 && attempt >= 2) {
-    console.warn('  ::warning::built form still empty after 2 tries (Overpass timed out); shipping without it, as a signed-in row gets');
+    console.warn(`  ::warning::built form ${landscape.built.source} after ${attempt} tries; the record leaves it out and the app asks live`);
     break;
   }
   if (attempt === 4) throw new Error('landscape land cover came back empty four times');

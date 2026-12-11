@@ -89,6 +89,11 @@ interface FetchStubOptions {
   primaryStatus?: number;
   /** #741: the scenery (buildings) query's status, on both instances. */
   sceneryStatus?: number;
+  /**
+   * #1233: the 200 body for one Overpass call, or undefined for the usual
+   * `{ elements }`. `'not-json'` models the mirror's XML/HTML error page.
+   */
+  overpassBody?: (url: string, query: string) => unknown;
   /** Keeps a request pending so concurrent callers genuinely overlap. */
   delayMs?: number;
 }
@@ -113,6 +118,7 @@ const createFetchStub = (options: FetchStubOptions = {}) => {
     primaryStatus,
     sceneryStatus = 200,
     delayMs = 0,
+    overpassBody,
   } = options;
 
   const elevationRequests: string[] = [];
@@ -165,7 +171,15 @@ const createFetchStub = (options: FetchStubOptions = {}) => {
         if (status < 200 || status >= 300) {
           return respond(status, { error: 'Gateway Timeout' });
         }
-        return respond(200, { elements });
+        const body = overpassBody?.(url, query);
+        if (body === 'not-json') {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => JSON.parse('<?xml version="1.0"?><osm><remark>runtime error</remark></osm>'),
+          } as unknown as Response;
+        }
+        return respond(200, body ?? { elements });
       }
 
       throw new Error(`Unexpected request URL: ${url}`);
@@ -687,6 +701,96 @@ describe('RouteEnrichmentService', () => {
       expect(enrichment.waterBodyType).toBe('canal');
       expect(enrichment.waterWidthMeters).toBe(14);
       expect(localStorage.getItem(getRouteEnrichmentCacheKey(routeFixture.id))).toBeNull();
+    });
+
+    // #1233 — Overpass can fail a query and still answer 200, with a
+    // "runtime error" remark and no (or truncated) elements.
+    describe('a 200 that is really a timeout (#1233)', () => {
+      const TIMED_OUT = 'runtime error: Query timed out in "query" at line 3 after 41 seconds.';
+
+      it('fails the water over to the mirror, and caches only the mirror\'s real answer', async () => {
+        const stub = createFetchStub({
+          overpassBody: (url) => (url === OVERPASS_API_URL ? { elements: [], remark: TIMED_OUT } : undefined),
+        });
+        const service = new RouteEnrichmentService(stub.fetch, localStorage);
+
+        const enrichment = await service.enrichRoute(routeFixture);
+
+        expect(stub.overpassCalls().map((c) => c.url)).toEqual([
+          OVERPASS_API_URL, OVERPASS_MIRROR_URL, OVERPASS_API_URL, OVERPASS_MIRROR_URL,
+        ]);
+        expect(enrichment.source).toBe('network');
+        expect(enrichment.waterBodyType).toBe('canal');
+        expect(localStorage.getItem(getRouteEnrichmentCacheKey(routeFixture.id))).not.toBeNull();
+      });
+
+      it('falls back, uncached, when the water query times out on both instances', async () => {
+        const stub = createFetchStub({ overpassBody: () => ({ elements: [], remark: TIMED_OUT }) });
+        const service = new RouteEnrichmentService(stub.fetch, localStorage);
+
+        const enrichment = await service.enrichRoute(routeFixture);
+
+        expect(enrichment.source).toBe('fallback');
+        expect(enrichmentSourceOf(enrichment)).toBe('fallback');
+        expect(stub.overpassCalls()).toHaveLength(2);
+        expect(localStorage.getItem(getRouteEnrichmentCacheKey(routeFixture.id))).toBeNull();
+
+        // Nothing was kept, so the next selection asks again.
+        const again = createFetchStub();
+        const recovered = await new RouteEnrichmentService(again.fetch, localStorage).enrichRoute(routeFixture);
+        expect(again.overpassCalls().length).toBeGreaterThan(0);
+        expect(recovered.source).toBe('network');
+      });
+
+      it('keeps the real water when the scenery query times out, and does not cache it', async () => {
+        const stub = createFetchStub({
+          overpassBody: (_url, query) =>
+            query.includes('"building"') ? { elements: [], remark: TIMED_OUT } : undefined,
+        });
+        const service = new RouteEnrichmentService(stub.fetch, localStorage);
+
+        const enrichment = await service.enrichRoute(routeFixture);
+
+        expect(stub.overpassCalls().map((c) => c.url)).toEqual([
+          OVERPASS_API_URL, OVERPASS_API_URL, OVERPASS_MIRROR_URL,
+        ]);
+        expect(enrichment.source).toBe('network');
+        expect(enrichment.waterWidthMeters).toBe(14);
+        expect(localStorage.getItem(getRouteEnrichmentCacheKey(routeFixture.id))).toBeNull();
+      });
+
+      it('treats a truncated answer (elements plus a timeout remark) as a failure', async () => {
+        const stub = createFetchStub({
+          overpassBody: (_url, query) =>
+            query.includes('"building"') ? { elements: DEFAULT_OVERPASS_ELEMENTS, remark: TIMED_OUT } : undefined,
+        });
+        await new RouteEnrichmentService(stub.fetch, localStorage).enrichRoute(routeFixture);
+        expect(localStorage.getItem(getRouteEnrichmentCacheKey(routeFixture.id))).toBeNull();
+      });
+
+      it('fails over when the mirror answers with a page that is not JSON', async () => {
+        const stub = createFetchStub({
+          primaryStatus: 504,
+          overpassBody: (url) => (url === OVERPASS_MIRROR_URL ? 'not-json' : undefined),
+        });
+        const enrichment = await new RouteEnrichmentService(stub.fetch, localStorage).enrichRoute(routeFixture);
+        expect(enrichment.source).toBe('fallback');
+        expect(localStorage.getItem(getRouteEnrichmentCacheKey(routeFixture.id))).toBeNull();
+      });
+
+      it('keeps elements beside an informational remark, and caches a real empty answer (AC2)', async () => {
+        const stub = createFetchStub({
+          overpassBody: (_url, query) =>
+            query.includes('"building"')
+              ? { elements: [], remark: 'runtime remark: some elements were skipped' }
+              : { elements: DEFAULT_OVERPASS_ELEMENTS, remark: 'informational' },
+        });
+        const enrichment = await new RouteEnrichmentService(stub.fetch, localStorage).enrichRoute(routeFixture);
+        expect(stub.overpassCalls()).toHaveLength(2);
+        expect(enrichment.source).toBe('network');
+        expect(enrichment.waterBodyType).toBe('canal');
+        expect(localStorage.getItem(getRouteEnrichmentCacheKey(routeFixture.id))).not.toBeNull();
+      });
     });
 
     it('falls back when the water query fails on both instances', async () => {

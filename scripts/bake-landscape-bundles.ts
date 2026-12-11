@@ -34,7 +34,8 @@ import { RownativeService } from '../src/lib/adapters/rownativeService';
 import { RouteService } from '../src/lib/adapters/routeService';
 import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProvider';
 import { WaterwayPathCache } from '../src/lib/adapters/waterwayPathCache';
-import { LandscapeService } from '../src/lib/adapters/landscapeService';
+import { LandscapeService, OVERPASS_BAKE_TIMEOUT_S } from '../src/lib/adapters/landscapeService';
+import { readOverpassElements } from '../src/lib/adapters/overpassReply';
 import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landscapeCache';
 import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import type { WaterwayPathProvider } from '../src/lib/adapters/rownativeGeometry';
@@ -113,15 +114,9 @@ const postOverpass = async (query: string): Promise<OverpassElement[]> => {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
           body: `data=${encodeURIComponent(query)}`,
         });
-        if (response.ok) {
-          const body = (await response.json()) as { elements?: OverpassElement[]; remark?: string };
-          // A 200 can still be a server-side timeout with no elements.
-          if (body.remark && /timed out|runtime error/i.test(body.remark)) {
-            console.warn(`    ${url}: ${body.remark} (attempt ${attempt})`);
-            continue;
-          }
-          return body.elements ?? [];
-        }
+        // #1233 — a 200 can still be a server-side timeout: the shared
+        // reader throws for it, and the catch below tries the next server.
+        if (response.ok) return await readOverpassElements(response);
         console.warn(`    ${url} HTTP ${response.status} (attempt ${attempt})`);
       } catch (error) {
         console.warn(`    ${url} failed: ${String(error)} (attempt ${attempt})`);
@@ -225,7 +220,13 @@ const loadLandscape = async (coordinates: Coordinate[]) => {
   const store = memoryLandscapeStore();
   const cache = new LandscapeCache(store);
   for (let attempt = 1; attempt <= 2; attempt += 1) {
-    const landscape = await new LandscapeService({ fetchImpl: namedFetch, cache, publish: false, layerBudgetMs: 10 * 60_000 }).load(coordinates);
+    const landscape = await new LandscapeService({
+      fetchImpl: namedFetch,
+      cache,
+      publish: false,
+      layerBudgetMs: 10 * 60_000,
+      overpassTimeoutS: OVERPASS_BAKE_TIMEOUT_S,
+    }).load(coordinates);
     const [record] = await store.all();
     const summary = {
       elevation: landscape.elevation.source,
@@ -234,7 +235,8 @@ const loadLandscape = async (coordinates: Coordinate[]) => {
     };
     // An empty layer is usually an Overpass refusal, not the map: try once more,
     // keeping what the first try got (the cache resumes it).
-    if ((summary.landCover > 0 && summary.built > 0) || attempt === 2) return { record: record ?? null, summary };
+    // #1233 — a built form counts once the record keeps it (both queries answered).
+    if ((summary.landCover > 0 && summary.built > 0 && record?.built !== undefined) || attempt === 2) return { record: record ?? null, summary };
     if (record) {
       if (!(summary.landCover > 0)) delete record.landCover;
       if (!(summary.built > 0)) delete record.built;
