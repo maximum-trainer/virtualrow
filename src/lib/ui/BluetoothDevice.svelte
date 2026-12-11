@@ -4,7 +4,7 @@
   SVG markers so the device Playwright specs keep passing; the CSS is imported
   verbatim and stays global.
 
-  Like the React panel it owns nothing but its own display: the workout pipeline
+  Like the pre-#542 panel it owns nothing but its own display: the workout pipeline
   subscribes to `bluetoothService` from the shell session store (see the ported
   `useRowerServiceEvents`), where the subscription survives the switch to the
   workout view, so no data/connection callbacks are reintroduced here.

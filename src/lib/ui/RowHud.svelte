@@ -10,7 +10,7 @@
   under it, and the fullscreen button in the corner. Which tiles appear is
   `metricTiles`, because it is a judgement about legibility rather than a list.
 
-  DOM, class names and copy are kept verbatim vs the React component so the
+  DOM, class names and copy are kept verbatim vs the pre-#542 component so the
   Playwright selectors keep resolving (AC2).
 -->
 <script lang="ts">
@@ -21,7 +21,7 @@
     metresPerStroke as metresPerStrokeFn,
     projectedFinishMs,
   } from '../domain/projectedFinish';
-  import { formatGap, formatGapWithTime } from '../../components/rower3d/ghost';
+  import { formatGap, formatGapWithTime } from '../scene/ghost';
   import type { FullscreenControl } from './fullscreenControl';
   import type { CameraView } from './cameraView.svelte';
   import './RowHud.css';

@@ -1,7 +1,7 @@
 <!--
   GhostPicker (#338, ported to Svelte for #542 P1). What to race, decided before
   the row starts. Presentational: it takes the current choice and reports changes
-  up, exactly like the React component. DOM, class names and copy are kept
+  up, exactly like the pre-#542 component. DOM, class names and copy are kept
   verbatim so the Playwright selectors keep resolving.
 -->
 <script lang="ts">

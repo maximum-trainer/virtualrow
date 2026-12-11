@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 /**
  * The picker sits on the light home-page panel. Its CSS came over from the
- * React dark overlay with white-on-transparent text, so the summary and every
+ * pre-#542 dark overlay with white-on-transparent text, so the summary and every
  * slot label rendered white on white (found in the #672 laptop look check).
  * It now takes its colours from the theme tokens like the Rower switch beside it.
  */

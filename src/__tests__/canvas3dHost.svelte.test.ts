@@ -116,7 +116,7 @@ describe('Canvas3DHost', () => {
     ).toBe('unavailable');
   });
 
-  // The React scene took `enrichment` as a prop, so OSM water shape, shore
+  // The pre-#542 scene took `enrichment` as a prop, so OSM water shape, shore
   // widths and buildings re-dressed the course whenever they arrived
   // (Rower3D.tsx's `useMemo(..., [enrichment])` chain). The Svelte host
   // attached once in `onMount` and never looked at `route` again, so a rower

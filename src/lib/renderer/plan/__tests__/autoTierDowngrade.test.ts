@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import type { PerformanceMode } from '../../../../components/rower3d/constants';
+import type { PerformanceMode } from '../../../scene/constants';
 import { CPU_BUDGET_BY_TIER } from '../../renderBudget';
 import {
   applyCpuSample,
