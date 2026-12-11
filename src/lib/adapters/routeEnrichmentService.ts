@@ -39,6 +39,7 @@ import {
 export { ISLAND_RELATION_MAX_MEMBERS };
 import { LAKE_POLYGON_STORE_VERTICES, lakePolygonsForTier, type LakePolygon } from '../utils/lakePolygons';
 import { SCENE_SCALE } from '../utils/worldScale';
+import { createRouteDistanceIndex } from '../domain/routeDistanceIndex';
 import { resolveWaterType } from '../scenery/waterType';
 
 export const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
@@ -972,12 +973,10 @@ const serializeWithinBudget = (savedAt: number, data: RouteEnrichmentData, route
   let json = serialize(data);
   if (json.length <= ROUTE_ENRICHMENT_STORAGE_BUDGET) return json;
 
-  const metres = (a: Coordinate, b: Coordinate) =>
-    Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
-  const distanceToRoute = (vertices: Coordinate[]) =>
-    route.length === 0 || vertices.length === 0
-      ? 0
-      : Math.min(...vertices.map((vertex) => Math.min(...route.map((point) => metres(vertex, point)))));
+  // #1149 — a grid index, not every vertex against every route point: the
+  // brute force was two-thirds of a 4x-throttled boot on the Charles demo.
+  const routeIndex = createRouteDistanceIndex(route);
+  const distanceToRoute = (vertices: Coordinate[]) => routeIndex.distanceTo(vertices);
 
   // #1040 FR7 — on a route with hundreds of OSM buildings (`osm/61.json`
   // after the building-rich re-record), the lake trim below leaves the
