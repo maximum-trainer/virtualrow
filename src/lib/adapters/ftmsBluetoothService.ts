@@ -47,7 +47,7 @@ export class FTMSBluetoothService {
   private rowerCharacteristic: BluetoothRemoteGATTCharacteristic | null = null;
   private notificationHandler: ((event: Event) => void) | null = null;
   private listeners: Map<string, EventCallback[]> = new Map();
-  // Suppress spurious disconnect calls (e.g. React event replay) for a short window after connect
+  // Suppress spurious disconnect calls (e.g. a replayed event) for a short window after connect
   private suppressDisconnectUntil = 0;
   private readonly DISCONNECT_SUPPRESSION_MS = 2000;
   private userInitiatedDisconnect = false;
@@ -132,7 +132,7 @@ export class FTMSBluetoothService {
   }
 
   async disconnect(): Promise<void> {
-    // Suppress spurious disconnects fired shortly after connecting (e.g. React event replay)
+    // Suppress spurious disconnects fired shortly after connecting (e.g. a replayed event)
     if (performance.now() < this.suppressDisconnectUntil) return;
     // User-initiated: cancel any pending reconnect and drop the device
     // reference so a future reconnect means a fresh picker (#1126 AC2).

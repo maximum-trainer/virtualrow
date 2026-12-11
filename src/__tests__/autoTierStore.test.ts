@@ -6,7 +6,7 @@ import {
   readAutoTier,
   writeAutoTier,
 } from '../lib/adapters/autoTierStore';
-import { resolvePerformanceMode, shouldProbeTiers } from '../components/rower3d/constants';
+import { resolvePerformanceMode, shouldProbeTiers } from '../lib/scene/constants';
 
 beforeEach(() => {
   localStorage.clear();

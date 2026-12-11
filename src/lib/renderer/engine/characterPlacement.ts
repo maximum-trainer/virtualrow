@@ -20,7 +20,7 @@ import {
 import type { Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import type { RideFrame } from './rideFrame';
-import { ghostDistanceAt, type GhostSource } from '../../../components/rower3d/ghost';
+import { ghostDistanceAt, type GhostSource } from '../../scene/ghost';
 import { boatRollRadians, routeCurvatureAt } from './boatRoll';
 import { BASIN_BUOY_OFFSET_M, BASIN_TURN_RADIUS_M, type BasinTurnSize } from '../plan/basinFootprint';
 import { basinTurnLength, basinTurnPoseAt } from '../plan/basinTurn';

@@ -40,7 +40,7 @@
  *   average pace, so some are overtaken and some pull away.
  */
 
-import { GHOST_LANE_OFFSET_M } from '../../../components/rower3d/ghost';
+import { GHOST_LANE_OFFSET_M } from '../../scene/ghost';
 import { cadenceForPace } from '../../domain/concept2';
 
 /** The streaming window around the player, per D5b. */

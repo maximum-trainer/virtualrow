@@ -1,5 +1,5 @@
 /**
- * Three-free port of `src/components/rower3d/sceneryPlacement.ts`.
+ * Three-free port of `src/lib/scene/sceneryPlacement.ts`.
  *
  * Walks the route curve (or a flat fallback band) and emits a `Placement[]`
  * list of GLB model instances for every scenery category (bank-edge,
@@ -9,7 +9,7 @@
  * loaded + registered at attach.
  *
  * The schedule, seeds, band offsets, scaling, yaw convention and
- * thinToCeiling behaviour mirror the React layout tree-for-tree; a parity
+ * thinToCeiling behaviour mirror the pre-#542 layout tree-for-tree; a parity
  * Vitest asserts the first ~100 placements agree on id, position and
  * rotation for a fixed route + seed.
  */
@@ -17,8 +17,8 @@
 import { bankReliefRamp } from '../renderer/plan/bankRelief';
 import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
-import type { ResolvedScenery, SceneryModelId } from '../../components/rower3d/sceneryAssets';
-import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
+import type { ResolvedScenery, SceneryModelId } from '../scene/sceneryAssets';
+import { getSegmentSceneryProfile } from '../scene/segmentScenery';
 import {
   buildTerrainProfile,
   getTerrainReliefForProgress,
@@ -121,7 +121,7 @@ export const thinToCeiling = (
 export const pick = (ids: SceneryModelId[], seed: number): SceneryModelId | null =>
   ids.length === 0 ? null : ids[Math.floor(seededRandom(seed) * ids.length)];
 
-/** Mirror of `src/components/rower3d/sceneryPlacement.ts`'s `SCENERY_BUDGET`. */
+/** Mirror of `src/lib/scene/sceneryPlacement.ts`'s `SCENERY_BUDGET`. */
 export type PerformanceMode = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
 const SCENERY_BUDGET: Record<PerformanceMode, number> = {
   basic: 0.4, low: 0.5, medium: 0.7, high: 0.85, 'extra-high': 1,

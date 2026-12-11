@@ -1,7 +1,7 @@
 /**
  * P3-AC2 / #555 D6-a — numerical parity between the P3 compute kernel's
  * math (replicated on CPU) and today's `compactVisible` from
- * `src/components/rower3d/foliagePlan.ts` (ported into `_ref/sceneryCullRef`).
+ * `src/lib/scene/foliagePlan.ts` (ported into `_ref/sceneryCullRef`).
  */
 
 import { describe, expect, it } from 'vitest';

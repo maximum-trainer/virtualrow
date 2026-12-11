@@ -13,11 +13,11 @@
  * Pure. Works on whatever subset of groups the caller hands it, so the
  * bank + structure pass and the woodland pass can both run through it.
  * Groups without any instance to lift are returned unchanged (same
- * reference) so React / Svelte memoisation downstream is not forced to
+ * reference) so Svelte memoisation downstream is not forced to
  * re-mount scenery when there is no relief.
  */
 import { landformSurfaceAt, type ReliefPlacement } from './horizonRelief';
-import type { SceneryModelId } from '../../components/rower3d/sceneryAssets';
+import type { SceneryModelId } from '../scene/sceneryAssets';
 
 export interface SceneryInstance {
   position: [number, number, number];

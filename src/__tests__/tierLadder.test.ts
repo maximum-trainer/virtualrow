@@ -20,7 +20,7 @@ import { KNOWN_TIERS, DEFAULT_TIER } from '../lib/renderer/engine/shadowConfig';
 import {
   normalizePerformanceModeOverride,
   type PerformanceMode,
-} from '../components/rower3d/constants';
+} from '../lib/scene/constants';
 
 const TIER_ORDER: readonly PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
 

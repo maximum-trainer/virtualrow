@@ -3,7 +3,7 @@ import {
   GHOST_LANE_MIN_PITCH_M,
   ghostLaneLayout,
 } from '../ghostLanes';
-import { GHOST_LANE_OFFSET_M } from '../../../../components/rower3d/ghost';
+import { GHOST_LANE_OFFSET_M } from '../../../scene/ghost';
 
 // #1191 FR7 — every ghost stays on water. Lanes run at 7 m while the
 // channel allows, compress to 5.5 m when it doesn't, and any slot that

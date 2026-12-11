@@ -4,7 +4,7 @@
  *
  * The picker (`useConditions.svelte.ts`) resolves `auto` against the clock
  * and hands the engine one of the five legacy presets. Their numbers live in
- * `components/rower3d/conditions.ts`, applied over `SCENE_CONFIG`; this file
+ * `lib/scene/conditions.ts`, applied over `SCENE_CONFIG`; this file
  * does not author a second set. It reads each preset *relative to Midday*:
  * a sun colour, ambient, fog colour or intensity becomes a ratio against
  * Midday's, and the shaders multiply their existing constants by it.
@@ -24,8 +24,8 @@ import {
   CONDITIONS,
   applyConditions,
   type Conditions,
-} from '../../../components/rower3d/conditions';
-import { SCENE_CONFIG, type SceneConfig } from '../../../components/rower3d/themeConfig';
+} from '../../scene/conditions';
+import { SCENE_CONFIG, type SceneConfig } from '../../scene/themeConfig';
 import type { Vec3 } from '../engine/postFxMath';
 
 export type LightingConditions = Conditions;
