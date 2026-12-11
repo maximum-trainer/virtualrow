@@ -150,7 +150,15 @@ for (let attempt = 1; attempt <= 4; attempt += 1) {
   // A 2 km reach of central Boston/Cambridge always has woods, parks and
   // buildings: an empty layer is an Overpass refusal, not the map.
   if (landscape.landCover.count > 0 && landscape.built.count > 0) break;
-  if (attempt === 4) throw new Error('landscape land cover / built form came back empty four times');
+  // The built-form query over central Boston/Cambridge times out on the
+  // Overpass server itself (a 200 with a "Query timed out" remark), so a
+  // signed-in row of this course gets no skyline layer either. After two
+  // tries the bake ships it empty, as the app would have it, and says so.
+  if (landscape.landCover.count > 0 && attempt >= 2) {
+    console.warn('  ::warning::built form still empty after 2 tries (Overpass timed out); shipping without it, as a signed-in row gets');
+    break;
+  }
+  if (attempt === 4) throw new Error('landscape land cover came back empty four times');
   const [partial] = await store.all();
   if (partial) {
     if (!(landscape.landCover.count > 0)) delete partial.landCover;

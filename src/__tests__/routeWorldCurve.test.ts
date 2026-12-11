@@ -99,13 +99,21 @@ describe('upsampleRouteCoordinates', () => {
 // curve sampled by raw spline parameter moves the boat at up to twice the
 // speed on some stretches as on others for the same metres rowed.
 describe('route points through the engine curve', () => {
+  // The distance travelled over each of `n` equal slices, measured along the
+  // curve (8 chords per slice) so a real river's bends read as distance, not
+  // as a short chord (#1203: the demo is now an OSM-traced line).
   const stepsAlong = (sampleAt: (t: number) => { position: ArrayLike<number> }, n: number): number[] => {
+    const SUB = 8;
     const out: number[] = [];
     let prev = sampleAt(0).position;
     for (let i = 1; i <= n; i += 1) {
-      const p = sampleAt(i / n).position;
-      out.push(Math.hypot(p[0] - prev[0], p[2] - prev[2]));
-      prev = [p[0], p[1], p[2]];
+      let travelled = 0;
+      for (let j = 1; j <= SUB; j += 1) {
+        const p = sampleAt((i - 1 + j / SUB) / n).position;
+        travelled += Math.hypot(p[0] - prev[0], p[2] - prev[2]);
+        prev = [p[0], p[1], p[2]];
+      }
+      out.push(travelled);
     }
     return out;
   };
