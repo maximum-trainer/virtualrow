@@ -196,7 +196,7 @@ export interface Rower3DClearance {
 
 /**
  * Compatible shape with today's `publishFoliage` writes in
- * `src/components/rower3d/foliageComponents.tsx` (`trees`, `meshes`, `drawn`).
+ * `src/lib/scene/foliageComponents.tsx` (`trees`, `meshes`, `drawn`).
  */
 export interface Rower3DFoliage {
   trees: number;
@@ -608,7 +608,7 @@ export interface TelemetryHandles {
 // Keep this a mutable record view of `window`: on `main` these globals carry
 // WebGL-flavoured shapes from `src/lib/types/index.ts`; the engine's shapes
 // land here as the P1/P2 cutover removes the three scene. Using a record view
-// avoids a declaration-merging duel between the two shapes while the React
+// avoids a declaration-merging duel between the two shapes while the pre-#542
 // scene is still on the branch.
 type Win = Record<string, unknown>;
 

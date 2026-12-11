@@ -24,7 +24,7 @@ import {
   fleetWaterHalfWidth,
   type FleetState,
 } from '../fleet';
-import { GHOST_LANE_OFFSET_M } from '../../../../components/rower3d/ghost';
+import { GHOST_LANE_OFFSET_M } from '../../../scene/ghost';
 import { MIN_NEAR_LANE_SPACING_M } from '../../plan/cameraNearFade';
 
 describe('#577 createFleet — deterministic layout', () => {

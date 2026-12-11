@@ -4,7 +4,7 @@ import {
   SHORTS_PALETTE,
   SHOES_PALETTE,
   HAIR_PALETTE,
-} from '../components/rower3d/rowerAppearance';
+} from '../lib/scene/rowerAppearance';
 import { chromaticApart, parseHexColor } from '../lib/utils/colorContrast';
 
 /**

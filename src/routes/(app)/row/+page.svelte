@@ -18,7 +18,7 @@
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { attach } from '$lib/renderer/engine/attach';
-  import { resolvePerformanceMode, shouldProbeTiers } from '../../../components/rower3d/constants';
+  import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
   import { TierProbe } from '$lib/ui/tierProbe.svelte';
   import { writeAutoTier } from '$lib/adapters/autoTierStore';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
@@ -30,7 +30,7 @@
   import { getRoutesStore } from '$lib/ui/routesContext';
   import { getAuth } from '$lib/ui/authContext';
   import { CrewPreferenceStore } from '$lib/ui/useCrewPreference.svelte';
-  import { resolveCrew } from '../../../components/rower3d/crewModel';
+  import { resolveCrew } from '../../../lib/scene/crewModel';
   import { RowerAppearanceStore } from '$lib/ui/useRowerAppearance.svelte';
   import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
   import { sharedSeasonChoiceStore, resolveSeason } from '$lib/ui/seasonChoiceStore.svelte';

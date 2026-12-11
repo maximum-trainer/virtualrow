@@ -7,7 +7,7 @@ import {
   BOAT_SLOTS,
   BOAT_SLOT_PALETTE,
   classifyBoatSlot,
-} from '../components/rower3d/rowerAppearance';
+} from '../lib/scene/rowerAppearance';
 import {
   createLocalStorageRowerAppearanceService,
   DEFAULT_ROWER_APPEARANCE,

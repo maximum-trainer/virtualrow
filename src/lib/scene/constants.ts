@@ -1,6 +1,6 @@
 // Shared constants and types for the Rower3D component and its sub-modules.
-import { testSeamsEnabled } from '../../lib/deployEnv';
-import { readAutoTier } from '../../lib/adapters/autoTierStore';
+import { testSeamsEnabled } from '../deployEnv';
+import { readAutoTier } from '../adapters/autoTierStore';
 
 declare global {
   interface Window {
@@ -141,7 +141,7 @@ export const BOAT_GROUP_NAME = 'BoatGroup';
  * because `routeEnrichmentService` needs it and a service may not import from
  * `components/`, so it used to keep a second copy of the number (#321).
  */
-export { SCENE_SCALE } from '../../lib/utils/worldScale';
+export { SCENE_SCALE } from '../utils/worldScale';
 
 /**
  * True when the mode was pinned by a test or a user, and hardware detection

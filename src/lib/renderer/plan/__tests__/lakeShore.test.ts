@@ -1,4 +1,4 @@
-// #745 VP-25 FR2 — a drawn lake has a shore. Ported in intent from the React
+// #745 VP-25 FR2 — a drawn lake has a shore. Ported in intent from the pre-#542
 // scene's `lakeGeometry.test.ts` ("lake shore and islands", FR5/FR6 of #493).
 import { describe, expect, it } from 'vitest';
 import { buildLakeShore, LAKE_SHORE_WIDTH_METRES } from '../lakeShore';
@@ -56,7 +56,7 @@ describe('lake shore (#745 FR2)', () => {
     expect([...shore.sides].filter((_, i) => i % 2 === 0).every((s) => s === 0)).toBe(true);
   });
 
-  it('opens where the route\'s ribbon runs out of the lake (React `ribbonClearings`)', () => {
+  it('opens where the route\'s ribbon runs out of the lake (pre-#542 `ribbonClearings`)', () => {
     // A 40 m ribbon leaving the lake eastward along z = 0.
     const ribbon = (x: number, z: number) => x > 150 && Math.abs(z) < 20;
     const inLake = lakeWater([lake])!;

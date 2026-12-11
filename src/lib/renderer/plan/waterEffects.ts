@@ -1,5 +1,5 @@
 /**
- * #894 — the water reacting to the boat and the bank: the CPU twin of the
+ * #894 — the water responding to the boat and the bank: the CPU twin of the
  * WGSL in `WATER_EFFECTS_WGSL` (generated below from the same constants), so
  * the unit tests measure what the shader draws.
  *

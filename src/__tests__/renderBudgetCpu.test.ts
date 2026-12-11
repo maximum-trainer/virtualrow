@@ -4,7 +4,7 @@ import {
   CPU_BUDGET_BY_TIER,
   overCpuBudget,
 } from '../lib/renderer/renderBudget';
-import type { PerformanceMode } from '../components/rower3d/constants';
+import type { PerformanceMode } from '../lib/scene/constants';
 
 const TIERS: PerformanceMode[] = ['basic', 'low', 'medium', 'high', 'extra-high'];
 

@@ -24,7 +24,7 @@
  * Pure and GPU-free.
  */
 
-import type { Crew } from '../../../components/rower3d/crewModel';
+import type { Crew } from '../../scene/crewModel';
 
 export type Vec3 = readonly [number, number, number];
 export type Side = 'left' | 'right';

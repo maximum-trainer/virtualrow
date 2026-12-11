@@ -1,4 +1,4 @@
-import type { ActivitySample } from '../../lib/types/index';
+import type { ActivitySample } from '../types/index';
 
 /**
  * The boat you are chasing (#338).

@@ -227,7 +227,7 @@ export type AudioPort = Pick<
  * Port for crash telemetry submission (issue #473).
  *
  * The service owns redaction, dedupe, rate limits and the (stubbed in
- * Phase 1) transport. Call-sites — boot (FR1) and the two React error
+ * Phase 1) transport. Call-sites — boot (FR1) and the two error
  * boundaries (FR2) — depend only on this port so a Phase 3 transport
  * swap does not touch them.
  */
@@ -299,7 +299,7 @@ export type PresenceCountsPort = Pick<PresenceCountsService, 'fetchCounts'>;
 
 /**
  * Aggregate of every port the app composition root needs. Consumed by the
- * React `ServicesProvider` and the `useServices()` hook.
+ * pre-#542 `ServicesProvider` and the `useServices()` hook.
  */
 export interface Services {
   workoutService: WorkoutPort;

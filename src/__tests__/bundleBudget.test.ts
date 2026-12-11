@@ -10,7 +10,7 @@ import { transformSync } from 'esbuild';
 /**
  * What a rower actually downloads to row (#322).
  *
- * The scene chunk carried `@react-three/rapier` — a physics engine wrapping the
+ * The scene chunk carried a physics package wrapping the
  * scull in a rigid body that had no colliders, that nothing ever collided with,
  * and whose translation was copied from a ref every frame and read straight
  * back out. Measured on the merge of #361: removing it took the chunk from

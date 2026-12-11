@@ -12,7 +12,7 @@ import {
 import { BUILDING_PALETTE } from '../buildingPalette';
 import { BUILDING_DETAIL_GAIN, BUILDING_DETAIL_MEAN } from '../buildingMaterials';
 import { conditionsToFrameLighting } from '../../renderer/plan/conditionsLighting';
-import { conditionsForHour, CONDITIONS } from '../../../components/rower3d/conditions';
+import { conditionsForHour, CONDITIONS } from '../../scene/conditions';
 
 const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const unit = (v: readonly number[]) => {

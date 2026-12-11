@@ -103,7 +103,7 @@ describe('HeartRateMonitor.svelte', () => {
     expect(container.querySelector('.error-message')?.textContent).toContain('hr dropped');
   });
 
-  it('keeps props reactive through a harness wrapper', async () => {
+  it('keeps props rune-tracked through a harness wrapper', async () => {
     // Guards that destructured callback props read live values when invoked.
     const onSample = vi.fn();
     render(HeartRateMonitorHarness, { onSample });

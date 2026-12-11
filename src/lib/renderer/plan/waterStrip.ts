@@ -1,7 +1,7 @@
 /**
  * Water-strip geometry: a flat ribbon along the route curve, laterally
  * offset to each shore. Ports the shape of
- * `src/components/rower3d/waterGeometry.ts` + `routeStripGeometry.ts` without
+ * `src/lib/scene/waterGeometry.ts` + `routeStripGeometry.ts` without
  * three. Each sample reads the curve's position and tangent, computes the
  * horizontal perpendicular (tangent × up), and places two vertices at
  * `point ± perp * side`. Side widths come from an optional per-progress
@@ -19,7 +19,7 @@ import { stripSchedule } from './stripSchedule';
 /** Half-width of the water when a route carries no edges. */
 export const DEFAULT_WATER_HALF_WIDTH_M = 20;
 
-/** Scene Y of the water surface, matching the React port's constant. */
+/** Scene Y of the water surface, matching the pre-#542 port's constant. */
 export const WATER_SURFACE_Y = -0.1;
 
 export interface WaterStripGeometry {

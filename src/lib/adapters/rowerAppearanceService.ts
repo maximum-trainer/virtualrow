@@ -10,7 +10,7 @@
 // adapter and callers that depend on the port stay unchanged.
 // ============================================================================
 
-import type { AppearanceSlot, BoatSlot, HairstyleId, HatId } from '../../components/rower3d/rowerAppearance';
+import type { AppearanceSlot, BoatSlot, HairstyleId, HatId } from '../scene/rowerAppearance';
 import {
   BOAT_SLOTS,
   BOAT_SLOT_PALETTE,
@@ -19,7 +19,7 @@ import {
   SHOES_PALETTE,
   HAIR_PALETTE,
   HAT_PALETTE,
-} from '../../components/rower3d/rowerAppearance';
+} from '../scene/rowerAppearance';
 
 export const ROWER_APPEARANCE_STORAGE_KEY = 'virtualrow:appearance:v2';
 /** The pre-#650 key: rower slots only. Read once, lifted onto v2, then removed. */

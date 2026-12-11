@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { BRIDGE_MODELS, bridgeModelFor } from '../components/rower3d/sceneryCrossings';
+import { BRIDGE_MODELS, bridgeModelFor } from '../lib/scene/sceneryCrossings';
 import {
   bridgeKindFromTags,
   findCrossings,

@@ -11,7 +11,7 @@
  * which is what the perf specs read.
  */
 
-import type { PerformanceMode } from '../../../components/rower3d/constants';
+import type { PerformanceMode } from '../../scene/constants';
 import type { RenderStats } from '../renderStats';
 import type { FramePacingSummary } from './framePacing';
 import type { Rower3DRenderGroup, Rower3DRenderGroups, Rower3DRenderStats } from './telemetry';

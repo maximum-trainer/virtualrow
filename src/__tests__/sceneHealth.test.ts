@@ -35,7 +35,7 @@ describe('describeSceneHealth', () => {
 
   it('refuses a scene whose live canvas reports a lost context', () => {
     // Asked of the canvas on screen, not of a global flag: that flag outlives
-    // the canvas that set it, and React mounts the Canvas twice under
+    // the canvas that set it, and a framework can mount the canvas twice under
     // StrictMode, so a discarded first canvas left it true for good.
     const health = describeSceneHealth({ contextLost: true, markerText: '', canvasCount: 1 });
 
@@ -92,7 +92,7 @@ describe('describeSceneHealth', () => {
   });
 
   it('says which canvas was lost, so a failure can be read without a rerun', () => {
-    // Two canvases mean React mounted the Canvas twice and one was discarded.
+    // Two canvases mean the canvas was mounted twice and one was discarded.
     // Which of them reports the loss is the difference between a stale mount
     // and the scene the rower is looking at, and a CI failure gets one run.
     const health = describeSceneHealth({
@@ -123,7 +123,7 @@ describe('describeSceneHealth', () => {
     expect(health.alive, 'the banner the app shows was not recognised').toBe(false);
   });
 
-  it('judges the canvas on screen, not one React threw away', () => {
+  it('judges the canvas on screen, not one that was thrown away', () => {
     // The whole reason for asking a canvas instead of the global flag was that
     // "a discarded first canvas losing its context left that flag true while
     // the canvas on screen was fine". Reducing with `some` put that straight
@@ -182,7 +182,7 @@ describe('the message for a context that is not coming back', () => {
 /**
  * A discarded mount losing its context is not a fault (#309, R9).
  *
- * React mounts the Canvas twice under StrictMode and R3F disposes the renderer
+ * a framework can mount the canvas twice and R3F disposes the renderer
  * of the one it throws away. That releases a context, which is normal - but it
  * is indistinguishable in the telemetry log from the canvas on screen losing
  * one, which is not. #299 fixed the live judgement; the log still could not

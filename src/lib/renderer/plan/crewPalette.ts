@@ -1,7 +1,7 @@
 /**
  * Per-athlete rower appearance applied by the WebGPU engine (#578 FR2).
  *
- * The React path overrode each named GLB primitive's material at runtime
+ * The pre-#542 path overrode each named GLB primitive's material at runtime
  * (`rowerAppearance.ts applyAppearance`). The WebGPU engine draws the crew
  * sculls through `sceneryMeshPass`, which uses one per-vertex colour buffer
  * per primitive — no shared `MeshStandardMaterial` to swap. The equivalent
@@ -13,10 +13,10 @@
  * without a device. The actual GPU write lives in `rideScene.ts` through
  * the new `sceneryMeshPass.writeColors(id, colors)` seam.
  *
- * ### Shared contract with React (#578 AC4 / NFR4)
+ * ### Shared contract with the authored palette (#578 AC4 / NFR4)
  *
  * The slot classifier mirrors `SLOT_NODE_PATTERNS` in
- * `src/components/rower3d/rowerAppearance.ts` exactly. A new node name on
+ * `src/lib/scene/rowerAppearance.ts` exactly. A new node name on
  * the generator side has to land in both; the engine contract test
  * (`engineCrewPaletteContract.test.ts`) walks every pattern and asserts the
  * classifier recognises it.
@@ -30,7 +30,7 @@ import {
   type AppearanceSlot,
   type HairstyleId,
   type HatId,
-} from '../../../components/rower3d/rowerAppearance';
+} from '../../scene/rowerAppearance';
 import type { RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
 
 /** The five slots the picker UI exposes (`rowerAppearance.AppearanceSlot`). */
@@ -98,8 +98,8 @@ export const crewPaletteFromPresence = (p: {
 
 /**
  * The engine-side mirror of `SLOT_NODE_PATTERNS` from
- * `src/components/rower3d/rowerAppearance.ts`. Kept here so the engine does
- * not reach into a React component module at render time, and so a
+ * `src/lib/scene/rowerAppearance.ts`. Kept here so the engine does
+ * not reach into a pre-#542 component module at render time, and so a
  * contract test can walk the two sets side by side.
  */
 export const CREW_SLOT_PATTERNS: Record<CrewSlot, RegExp> = {
@@ -177,7 +177,7 @@ export const hexToRgba = (hex: string): [number, number, number, number] => {
  * `authoredColors` is the per-vertex RGBA the GLB shipped with (length =
  * `vertexCount * 4`). The slot's chosen colour **replaces** the RGB on
  * every vertex, keeping alpha from the authored buffer so transparent
- * parts (hat brim, hair wisps) stay transparent. Matching the React
+ * parts (hat brim, hair wisps) stay transparent. Matching the pre-#542
  * side's `MeshStandardMaterial.color.set` behaviour — the picker is a
  * flat recolour, not a multiplicative tint.
  */
@@ -207,7 +207,7 @@ export const tintPrimitiveColors = (
 /**
  * Build the engine's `CrewPalette` from the stored shell preference.
  *
- * The React path shares one source of truth (`resolveAppearanceColors`)
+ * The pre-#542 path shares one source of truth (`resolveAppearanceColors`)
  * for the hex-id → `#RRGGBB` lookup; this just converts that to the
  * engine's RGBA tuples. Keeping the hex table in one place means a
  * palette edit in `rowerAppearance.ts` reaches the engine without a

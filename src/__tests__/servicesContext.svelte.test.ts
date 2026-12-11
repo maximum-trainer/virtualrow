@@ -5,7 +5,7 @@ import ServicesProbe from './fixtures/ServicesProbe.svelte';
 import { defaultServices } from '../lib/ui/services';
 import type { Services } from '../lib/ports';
 
-// #542 P1 (F2): the Svelte services context replacing React's ServicesContext.
+// #542 P1 (F2): the Svelte services context replacing the pre-#542 scene's ServicesContext.
 describe('services context', () => {
   it('resolves the production defaults when provided with no overrides', () => {
     let resolved: Services | undefined;

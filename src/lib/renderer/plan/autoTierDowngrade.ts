@@ -10,7 +10,7 @@
  *
  * Pure: no window, no clock. Tests feed samples with explicit `nowMs`.
  */
-import type { PerformanceMode } from '../../../components/rower3d/constants';
+import type { PerformanceMode } from '../../scene/constants';
 import { CPU_BUDGET_BY_TIER } from '../renderBudget';
 
 /**

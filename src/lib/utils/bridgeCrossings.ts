@@ -5,7 +5,7 @@
 // bounding box, so bridges arrive on the same request; this reads them out.
 // Lives in utils because the enrichment service consumes it, and a service may
 // depend on utils but never on a component (agents.md §4). The mapping from a
-// crossing to a Tier C model is in components/rower3d/sceneryCrossings.ts.
+// crossing to a Tier C model is in lib/scene/sceneryCrossings.ts.
 // ============================================================================
 
 import type { Coordinate } from '../types/index';

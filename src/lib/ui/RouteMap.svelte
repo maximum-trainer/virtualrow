@@ -9,7 +9,7 @@
   Row screen passes just `route`; `highlightMode` / `progressPercent` are used
   by the workout activity-map overlay in a later slice. DOM, class names and
   the drawing are kept verbatim so the specs that assert around the map keep
-  passing; the React memo becomes `$derived` and the draw/resize effects become
+  passing; the pre-#542 memo becomes `$derived` and the draw/resize effects become
   `$effect`s.
 
   #738: the drawing lives in `routeMapDraw.ts`. With no tile source (by

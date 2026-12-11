@@ -4,7 +4,7 @@
  * The engine used to fetch every scenery GLB up-front at attach — a burst that
  * can earn a 503 from a static host and blocks the first frame. Instead, each
  * model is loaded only as the boat nears the first of its instances along the
- * route, and more stream in as the row progresses (mirroring the React scene's
+ * route, and more stream in as the row progresses (mirroring the pre-#542 scene's
  * chunked `readyCount` loading). This module is the pure, GPU-free planning:
  * work out how far along the route each model first appears, then, given the
  * boat's distance and a look-ahead window, decide which models to load next.

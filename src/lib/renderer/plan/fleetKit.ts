@@ -20,7 +20,7 @@ import {
   TOP_PALETTE,
   type HairstyleId,
   type HatId,
-} from '../../../components/rower3d/rowerAppearance';
+} from '../../scene/rowerAppearance';
 import { DEFAULT_SCULL_APPEARANCE, type RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
 import { hexToRgba, paletteFromPreference, type CrewPalette } from './crewPalette';
 

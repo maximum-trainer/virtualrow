@@ -7,7 +7,7 @@
  * left quality on `auto`. Kept per browser like the old probe cache, and
  * forgotten after 30 days so a driver update or a new GPU gets re-measured.
  */
-import type { PerformanceMode } from '../../components/rower3d/constants';
+import type { PerformanceMode } from '../scene/constants';
 
 export const AUTO_TIER_STORAGE_KEY = 'virtualrow:auto-tier:v1';
 export const AUTO_TIER_TTL_MS = 30 * 24 * 60 * 60 * 1000;

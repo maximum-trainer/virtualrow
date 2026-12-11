@@ -1,5 +1,5 @@
 // #745 VP-25 FR4 — strip rows follow the route's detail, not a fixed 10 m.
-// Intent ported from the React scene's routeStripGeometry / curve tests:
+// Intent ported from the pre-#542 scene's routeStripGeometry / curve tests:
 // more geometry on a longer route, bounded at both ends, and bends earn rows.
 import { describe, expect, it } from 'vitest';
 import {

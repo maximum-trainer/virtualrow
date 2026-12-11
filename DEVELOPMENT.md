@@ -123,7 +123,7 @@ hot path.
   `virtualrow:camera-view`.
 - Post-processing (ACES tone mapping, SSAO, DOF, bloom) is tier-gated —
   SSAO/DOF are extra-high only. Tier detection lives in
-  `src/components/rower3d/devicePerformanceProbe.ts`.
+  `src/lib/scene/devicePerformanceProbe.ts`.
 
 ### HUD and metrics
 
@@ -220,7 +220,7 @@ documented in the ENGINE SCENE-OBJECT RULE in [CLAUDE.md](CLAUDE.md).
 ### Sky and lighting
 
 Sky, sun direction and ambient lighting are driven procedurally by
-`src/components/rower3d/conditions.ts` and the engine's sky pass
+`src/lib/scene/conditions.ts` and the engine's sky pass
 (`src/lib/renderer/plan/skyDome.ts`). There are no HDR environment-map
 presets any more — the pre-#542 `@react-three/drei` `city`/`sunset`/
 `dawn`/`night` presets went with the React scene.
@@ -298,7 +298,7 @@ definition with segments.
 ### Modifying 3D Scenery
 
 Scenery is driven by two layers that live together under
-`src/components/rower3d/` and `src/lib/renderer/plan/`:
+`src/lib/scene/` and `src/lib/renderer/plan/`:
 
 - **Configuration** (framework-free TypeScript): `sceneryConfig.ts`,
   `segmentScenery.ts`, `sceneryClearance.ts`, `sceneryRegion.ts`,

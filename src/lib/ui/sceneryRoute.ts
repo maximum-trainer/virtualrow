@@ -12,7 +12,7 @@
  * Beyond that minimum, this adapter forwards:
  *   - `isClosedLoop`: so a lap route wraps instead of showing a seam where
  *     the finish meets the start. Detection mirrors
- *     `src/components/rower3d/curve.ts`'s `isClosedLoop` (≥4 coords and the
+ *     `src/lib/scene/curve.ts`'s `isClosedLoop` (≥4 coords and the
  *     endpoints within 5 m).
  *   - `waterEdgesForProgress`: per-progress shore widths taken from the
  *     route's OSM enrichment via `getWaterEdgesSceneUnitsForProgress`, so
@@ -79,8 +79,8 @@ import {
 import { placeFurniture, routeExtras } from '../scenery/courseFurniture';
 import { layoutReeds, layoutRocks, ROCK_SPECIES } from '../scenery/reedRockPlan';
 import { layoutLandscape, layoutToBuildingSpecs } from '../scenery/landscapeLayout';
-import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
-import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
+import { SCENERY_PROFILES } from '../scene/sceneryConfig';
+import { getSegmentSceneryProfile } from '../scene/segmentScenery';
 import {
   applyMaxBuildingsPerSegment,
   buildingSpecsToSceneryGlbs,
@@ -111,8 +111,8 @@ import {
   type ResolvedScenery,
   type SceneryModelId,
   TREE_SPECIES_MODELS,
-} from '../../components/rower3d/sceneryAssets';
-import { resolveRegion } from '../../components/rower3d/sceneryRegion';
+} from '../scene/sceneryAssets';
+import { resolveRegion } from '../scene/sceneryRegion';
 import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import { buildTerrainProfile, getTerrainReliefForProgress } from '../adapters/routeEnrichmentService';
 import type { ShoreBiome } from '../scenery/biomeMap';
@@ -271,7 +271,7 @@ export interface EngineRoute {
    * Dominant biome profile along the route — the first profile the enrichment
    * mentions, or 'fallback' when there is none. The bank pass uses it to pick
    * the baked density tile for its grass modulation (#496). One profile per
-   * route for now; the per-segment React approach is a follow-up.
+   * route for now; the per-segment pre-#542 approach is a follow-up.
    */
   dominantProfile?: SceneryProfile;
   /** #725 FR5 — each bank's scenery profile along the route, for the bank's ground cover. */
@@ -382,7 +382,7 @@ const detectClosedLoop = (route: WaterRoute): boolean => isClosedRoute(route);
  * chord length rather than snapping progress to a 1 m course.
  */
 /**
- * Default tier used when no caller passes one through. Matches React's
+ * Default tier used when no caller passes one through. Matches the pre-#542 scene's
  * `resolvePerformanceMode()` fallback for a browser-less or probe-free
  * invocation: real users get `'medium'`, which is what unit tests exercise.
  * The `/row` page always passes a real tier so this only applies to tests
@@ -434,7 +434,7 @@ export const toEngineRoute = (
 
   // The water-edges fn is built even without enrichment so the engine can
   // use a width that reflects a `waterWidthMeters` carried on a fallback
-  // enrichment (what the React scene does via defaultWaterWidthMeters).
+  // enrichment (what the pre-#542 scene does via defaultWaterWidthMeters).
   const fallbackWidthMeters =
     layoutEnrichment?.waterWidthMeters ?? DEFAULT_WATER_WIDTH_METERS / SCENE_SCALE;
   // FR4 — a coastal course with no map data: land on one side, the sea out
@@ -454,9 +454,9 @@ export const toEngineRoute = (
   };
 
   // Populate the foliage pools and facade buildings from the same
-  // deterministic layouts the React scene uses. Three-free:
+  // deterministic layouts the pre-#542 scene uses. Three-free:
   // `src/lib/scenery/*` samples the curve through `RouteCurve` and shares
-  // `getSegmentSceneryProfile` and `SCENERY_PROFILES` with the React side.
+  // `getSegmentSceneryProfile` and `SCENERY_PROFILES` with the pre-#542 side.
   const pools: PoolInput[] = [];
   let buildings: BuildingSpec[] = [];
   // Where the enrichment's own OSM buildings start in `buildings`; #765's
@@ -566,10 +566,10 @@ export const toEngineRoute = (
     // GLB scenery (bank-edge, scatter, buildings, trees, landform, backdrop,
     // bridges, landmarks, finish-area furniture). The `/row` adapter is where
     // the layout runs so the engine stays about rendering; this is pure maths
-    // on the curve + enrichment, matching the React scene's pipeline.
+    // on the curve + enrichment, matching the pre-#542 scene's pipeline.
     // Prior to #591-fu the mode was hard-wired to 'medium', which suppressed
     // GLB kit trees entirely (`keepsKitTrees` is true only on high/extra-high)
-    // and pinned the per-step placement loop at a 0.7 budget. React resolves
+    // and pinned the per-step placement loop at a 0.7 budget. The pre-#542 scene resolved
     // the real device tier via `resolvePerformanceMode()` and hands it to the
     // scene, so a given rig gets the matching density on both engines. The
     // `/row` page now plumbs that same tier here; `DEFAULT_SCENERY_TIER` keeps

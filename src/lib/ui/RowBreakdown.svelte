@@ -4,9 +4,9 @@
   and heart rate over the distance, the 500 m splits, and a card to share.
   Shared by the signed-in and the guest summaries, which differ in what they
   can save, not in what the row was. DOM, class names, data-testid and copy
-  kept verbatim vs the React component so the Playwright selectors keep
-  resolving. The chart is Chart.js directly (the React version used the
-  react-chartjs-2 wrapper); a `<canvas data-testid="row-chart">` the engine of
+  kept verbatim vs the pre-#542 component so the Playwright selectors keep
+  resolving. The chart is Chart.js directly (the pre-#542 version used the
+  the old Chart.js wrapper wrapper); a `<canvas data-testid="row-chart">` the engine of
   the chart draws into.
 -->
 <script lang="ts">
@@ -143,7 +143,7 @@
 
   {#if series.km.length > 1}
     <div class="row-breakdown-chart">
-      <!-- role/aria-label kept verbatim from the React chart so the a11y label survives; the chart engine draws into this canvas. -->
+      <!-- role/aria-label kept verbatim from the pre-#542 chart so the a11y label survives; the chart engine draws into this canvas. -->
       <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
       <canvas bind:this={canvas} data-testid="row-chart" role="img" aria-label="Pace and heart rate over the row"></canvas>
     </div>

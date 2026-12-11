@@ -4,7 +4,7 @@
   Diagnostics — with the crash-reports opt-out (default on, D3=b) and an
   expandable "What's in a report?" listing the FR4 fields and FR6 redaction.
   Subscribes to the preference store so an external toggle updates live (AC8).
-  DOM, class names, ids and copy kept verbatim vs the React component so the
+  DOM, class names, ids and copy kept verbatim vs the pre-#542 component so the
   Playwright settings selectors keep resolving.
 -->
 <script lang="ts">

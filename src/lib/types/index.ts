@@ -703,7 +703,7 @@ declare global {
      * Set by a visual-regression spec before the app loads. `time` is the
      * second every animated thing reads instead of the live clock, and
      * `progress` is where along the route the boat is pinned. Read through
-     * `readSceneFreeze` in `components/rower3d/sceneFreeze.ts`.
+     * `readSceneFreeze` in `lib/scene/sceneFreeze.ts`.
      */
     __ROWER3D_FREEZE?: { time: number; progress: number };
     /**
@@ -883,7 +883,7 @@ declare global {
      *
      * Exposed so an E2E test can check that what the card says and what the
      * engine rows are the same number (issue #194 AC-7) without reaching into
-     * React state.
+     * pre-#542 state.
      */
     __SELECTED_ROUTE?: {
       id: string;

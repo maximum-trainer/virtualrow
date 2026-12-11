@@ -82,7 +82,7 @@ src/lib/scenery/   Scenery placement and GLB-kit resolution
 src/lib/entry/     Effect → UI bridges (runEffect.ts)
 src/lib/utils/     Pure utility functions (parsers, coordinate math, exporters)
 src/lib/vendor/    Vendored pm5-base.js (Concept2 PM5 BLE library)
-src/components/    Scene configuration modules (pure TS, no framework — rower3d/)
+src/lib/scene/     Framework-free scene configuration (pure TS: conditions, crew, ghost, scenery config)
 workers/api/       Cloudflare Worker + D1 (persistence and sync; see docs/d1.md)
 playwright/        E2E tests, mock BLE, WebSocket simulators, marketing-shot definitions
 ```

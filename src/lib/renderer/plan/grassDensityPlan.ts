@@ -11,7 +11,7 @@
  * current `dominantProfile` fallback) draws from the same table.
  */
 
-import { SCENERY_PROFILES } from '../../../components/rower3d/sceneryConfig';
+import { SCENERY_PROFILES } from '../../scene/sceneryConfig';
 import type {
   RouteEnrichmentData,
   RouteSegmentEnrichment,

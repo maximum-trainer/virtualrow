@@ -27,7 +27,7 @@
   import SoundPicker from './SoundPicker.svelte';
   import type { Season, SeasonChoice } from './seasonChoiceStore.svelte';
   import type { ConditionsChoice } from './useConditions.svelte';
-  import type { Conditions } from '../../components/rower3d/conditions';
+  import type { Conditions } from '../scene/conditions';
   import { persistDirection, type RouteDirection } from './routeDirectionStore';
   import { clampSlotCount, persistGhostSlots, MAX_GHOST_SLOTS } from './ghostSlotsStore';
   import {

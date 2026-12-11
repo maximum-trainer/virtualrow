@@ -1,7 +1,7 @@
 <!--
   The app shell (#542 P1, D1-b: SvelteKit file routes).
 
-  Ports the React App.tsx chrome: the `.app-container` wrapper, the brand
+  Ports the pre-#542 App.tsx chrome: the `.app-container` wrapper, the brand
   header (title, nav, auth) and the `.app-layout--${view}` region. The three
   screens are file routes — `/` (Row), `/search` (Routes), `/row` (workout) —
   and the active view is derived from the path, so the nav and the layout
@@ -9,7 +9,7 @@
   and structure are kept verbatim so the Playwright specs keep passing; the
   per-screen content lives in each route's +page.svelte.
 
-  Services and auth move from React context to Svelte context here (F2/F3):
+  Services and auth move from the pre-#542 context to Svelte context here (F2/F3):
   one AuthStore is created and provided, and its OAuth-callback effect runs in
   onMount. The global stylesheets are imported here so every route shares them.
 -->
@@ -58,7 +58,7 @@
   const RELEASE_VERSION = BUILD_SHA === 'dev' ? 'dev' : BUILD_SHA.slice(0, 7);
 
   // Before any component effects run, so an error during the first mount is
-  // recorded too — matches the React main.tsx boot order.
+  // recorded too — matches the pre-#542 main.tsx boot order.
   if (typeof window !== 'undefined') {
     startTelemetry();
     // #421: ship the log to the Worker when VITE_API_BASE_URL is baked in.
@@ -154,7 +154,7 @@
     };
   }
   // Sound subscribers (#884). The switch wires to `audioService.enable()`, but
-  // the three things that actually made the row audible in React — the water
+  // the three things that actually made the row audible before #542 — the water
   // bed, the stroke splashes and the race cues — never came across in the
   // #542 cutover. One store composes all three and the owner's `$effect`
   // feeds it the live inputs.
@@ -236,7 +236,7 @@
     });
   });
 
-  // Feed the sound subscribers (#884). Every reactive read goes through this
+  // Feed the sound subscribers (#884). Every rune-tracked read goes through this
   // effect so Svelte re-runs it when the water bed, cues or stroke-splash
   // gates change. The store's own guards (idempotent water bed, one-shot cues,
   // a raf loop that starts and stops with the gate) handle re-entry — teardown

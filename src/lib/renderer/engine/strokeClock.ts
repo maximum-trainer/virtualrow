@@ -37,7 +37,7 @@ export interface StepStrokeClock {
   isPlaying: boolean;
 }
 
-/** Cadence floor; matches the three-side `useFrame` floor of 18 spm. */
+/** Cadence floor; matches the pre-#542 per-frame cadence floor of 18 spm. */
 export const MIN_CADENCE_SPM = 18;
 /** FR4: a single step never advances more than this many seconds of time. */
 export const MAX_STEP_DT_SECONDS = 0.1;

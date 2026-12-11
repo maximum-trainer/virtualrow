@@ -4,7 +4,7 @@
   on the first load after a crash was reported. Hidden when the opt-out is off
   so a rower who turned reporting off never sees a disclosure about a report
   that would not have been sent. Class name, copy and inline styles kept
-  verbatim vs the React component.
+  verbatim vs the pre-#542 component.
 -->
 <script lang="ts">
   import { crashBannerStore } from '../adapters/crashBannerStore';

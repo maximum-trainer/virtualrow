@@ -3,7 +3,7 @@
   rendered globally behind the 🐛 toggle: Session override, Graphics tier, the
   PM5 and Heart-Rate simulators, scene Overlays, the render-stats table, the
   scene-telemetry log and the live PM5 / Route / App-state read-outs. DOM, class
-  names, ids and copy are kept verbatim vs the React block so the Playwright
+  names, ids and copy are kept verbatim vs the pre-#542 block so the Playwright
   selectors keep resolving (AC2).
 
   The render-stats table reads the shell↔engine `renderStats` seam. The new
@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import type { PM5Data, HeartRateSample } from '../types/index';
-  import type { PerformanceMode } from '../../components/rower3d/constants';
+  import type { PerformanceMode } from '../scene/constants';
   import { debugPreferencesStore } from '../adapters/debugPreferencesStore';
   import { readTelemetry, telemetryAsText, clearTelemetry } from '../utils/sceneTelemetryLog';
   import { RENDER_BUDGET, overBudget } from '../renderer/renderBudget';

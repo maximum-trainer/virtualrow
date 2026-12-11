@@ -16,13 +16,13 @@
 // data-only so it can be unit-tested and reused by any renderer.
 // ============================================================================
 
-import { assetUrl } from '../../lib/utils/assetUrl';
+import { assetUrl } from '../utils/assetUrl';
 import type {
   SceneryProfile,
   WaterBodyType,
-} from '../../lib/adapters/routeEnrichmentService';
+} from '../adapters/routeEnrichmentService';
 import type { SceneryRegion } from './sceneryRegion';
-import { testSeamsEnabled } from '../../lib/deployEnv';
+import { testSeamsEnabled } from '../deployEnv';
 
 /** A scenery model id, e.g. `f01-bank-earth-cut` or `e04-english-oak`. */
 export type SceneryModelId = string;

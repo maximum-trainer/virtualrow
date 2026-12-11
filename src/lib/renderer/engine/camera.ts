@@ -1,5 +1,5 @@
 /**
- * Three-free port of `src/components/rower3d/cameraRig.ts` (#550 FR5).
+ * Three-free port of `src/lib/scene/cameraRig.ts` (#550 FR5).
  *
  * The three version damps the camera's *offset* from the boat and reads the
  * boat's own motion exactly; keep the same shape here, with `vec3Damp` as

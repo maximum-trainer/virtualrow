@@ -1,9 +1,9 @@
 /**
- * Three-free port of `src/components/rower3d/sceneryStructures.ts`.
+ * Three-free port of `src/lib/scene/sceneryStructures.ts`.
  *
  * Course-level structures (bridges, boathouses, finish tower, buoys and
  * liveried landmarks) placed as `Placement`s on the engine's `RouteCurve`.
- * Reuses the React tree's `COURSE_FURNITURE`, `LIVERIED_LANDMARKS`,
+ * Reuses the pre-#542 tree's `COURSE_FURNITURE`, `LIVERIED_LANDMARKS`,
  * `KIND_OFFSET`/`KIND_SCALE`/`KIND_SPANS_WATER`/`KIND_FLOATS` directly
  * (that file is three-free data).
  */
@@ -19,8 +19,8 @@ import {
   type RouteEnrichmentData,
   type TerrainProfile,
 } from '../adapters/routeEnrichmentService';
-import type { SceneryModelId } from '../../components/rower3d/sceneryAssets';
-import { bridgeModelFor } from '../../components/rower3d/sceneryCrossings';
+import type { SceneryModelId } from '../scene/sceneryAssets';
+import { bridgeModelFor } from '../scene/sceneryCrossings';
 import { ASSET_SCALE, type Placement } from './sceneryPlacement';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { placeSpan } from './bridgeSpan';
@@ -104,7 +104,7 @@ export const courseStructures = (_routeMeters?: number): StructureRequest[] => [
  * within `LANDMARK_RADIUS_METERS` of their canonical lat/lng. The
  * `rideScene` loader resolves `l-*` ids to `public/assets/scenery/
  * tier-l/<id>.glb` via `tierFolderFor`, parses via `glbLoader.loadGlb`
- * (meshopt + mesh-quantization decode, hand-written, no three.js), and
+ * (meshopt + mesh-quantization decode, hand-written, no third-party 3D library), and
  * registers the result with the sceneryMesh pass just like a bridge or
  * boathouse. `landmarkGlb.test.ts` guards the loader → budget → bounds
  * contract end-to-end.

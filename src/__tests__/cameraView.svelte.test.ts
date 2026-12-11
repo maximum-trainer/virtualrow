@@ -7,7 +7,7 @@ import {
 } from '../lib/ui/cameraView.svelte';
 
 /**
- * #328 (restored post-React cutover) — the camera view is chosen, and
+ * #328 (restored post-#542 cutover) — the camera view is chosen, and
  * remembered. A cycle that forgets on reload is worse than no cycle: the other
  * three views are only reachable through it, so a rower who prefers the bow
  * view would otherwise have to find it again every session.

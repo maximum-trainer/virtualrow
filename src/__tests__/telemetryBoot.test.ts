@@ -90,7 +90,7 @@ describe('starting the telemetry log', () => {
   });
 
   it('installs its listeners once, however often it is called', () => {
-    // React mounts twice under StrictMode, and a hot reload calls it again.
+    // a strict-mode remount runs it twice, and a hot reload calls it again.
     startTelemetry(fakeStorage());
     startTelemetry(fakeStorage());
 

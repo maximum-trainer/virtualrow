@@ -23,7 +23,7 @@ import { ReadingNormaliser, type RowReading } from '../lib/domain/rowReading';
 import type { GhostChoice } from '../lib/ui/ghostChoice';
 import type { RowerType, SessionState } from '../lib/ui/sessionStore.svelte';
 
-/** A reactive stand-in for the slice of SessionStore the ride store reads. */
+/** A rune-tracked stand-in for the slice of SessionStore the ride store reads. */
 class SessionStub implements RideSessionSession {
   activeRowerType = $state<RowerType>('pm5');
   isDemoMode = $state(false);

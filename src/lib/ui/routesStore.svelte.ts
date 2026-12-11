@@ -13,7 +13,7 @@
  * (defaulting to the production bundle) so a test can supply stubs, mirroring
  * `AuthStore`.
  *
- * Enrichment is not a reactive effect here: App.tsx ran it from a
+ * Enrichment is not a rune-tracked effect here: App.tsx ran it from a
  * `useEffect([selectedRoute])`, and the store reproduces that by enriching from
  * the one place the selection is assigned (`#select`), which keeps the loading
  * map in step without an `$effect.root`.
@@ -390,7 +390,7 @@ export class RoutesStore {
   );
 
   /** Assign the selection and bring its enrichment in (App.tsx's enrichment
-   *  effect, driven from the assignment rather than a reactive effect). */
+   *  effect, driven from the assignment rather than a rune-tracked effect). */
   #select(route: WaterRoute | null | undefined): void {
     this.selectedRoute = route ?? null;
     if (route) this.#enrich(route);

@@ -4,11 +4,11 @@
  * engine falls back to a canned chase camera for the smoke pages where
  * `getFrame` is absent.
  *
- * `ghost` is `GhostSource` from `src/components/rower3d/ghost.ts`; the
+ * `ghost` is `GhostSource` from `src/lib/scene/ghost.ts`; the
  * engine uses `ghostDistanceAt(ghost, elapsedSeconds)` to place the ghost.
  */
 
-import type { GhostSource } from '../../../components/rower3d/ghost';
+import type { GhostSource } from '../../scene/ghost';
 import type { CameraView } from './camera';
 
 export interface RideFrame {
@@ -32,7 +32,7 @@ export interface RideFrame {
   extraGhosts?: readonly GhostSource[];
   /**
    * Which of the four camera views the rig renders this frame (#328, restored
-   * post-React cutover). Optional for backward-compat: the smoke pages pass
+   * post-#542 cutover). Optional for backward-compat: the smoke pages pass
    * no frame and the engine falls back to the chase camera.
    */
   view?: CameraView;

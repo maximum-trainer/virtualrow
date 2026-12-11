@@ -5,7 +5,7 @@ import {
   computeRouteMapPadding,
   createRouteMapTransform,
   type RouteMetreBounds,
-} from '../components/routeMapProjection';
+} from '../lib/utils/routeMapProjection';
 import type { Coordinate, RouteFormData } from '../lib/types/index';
 
 /**

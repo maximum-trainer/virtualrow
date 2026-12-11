@@ -1,7 +1,7 @@
 <!--
   Test fixture (#542 session-summary slice): provides the auth and services
   context SessionSummary reads, then renders it with the given props. Mirrors
-  the React suite's renderSummary wrapper (AuthContext.Provider +
+  the pre-#542 suite's renderSummary wrapper (AuthContext.Provider +
   ServicesProvider). Lives under src/__tests__ (coverage-excluded).
 -->
 <script lang="ts">

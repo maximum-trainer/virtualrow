@@ -2,7 +2,7 @@
 
 Lands cascaded shadow maps for the lit passes (bank, water) with foliage
 as the primary caster. Replaces the three scene's `CSM` (`three/examples
-/jsm/csm/CSM.js`, driven by `src/components/rower3d/CascadedShadows.tsx`)
+/jsm/csm/CSM.js`, driven by `src/lib/scene/CascadedShadows.tsx`)
 with a three-free port that fits into the P2 frame graph.
 
 Issues: [#559](https://github.com/MaximumTrainer/virtualrow/issues/559)

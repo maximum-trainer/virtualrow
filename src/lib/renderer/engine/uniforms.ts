@@ -116,7 +116,7 @@ export const packSproutUniforms = (
 
 /** Per-tier sprout fade window metres (D6-b). Pre-#591 the solid near-tree
  * mesh faded out between ~6 and 15 m, which made the whole visible bank
- * read as sprite cards and lost most of each tree's silhouette. React's
+ * read as sprite cards and lost most of each tree's silhouette. the pre-#542 scene's
  * scene has no sprite handoff at all — its trees draw as real geometry
  * to the clipping plane — so the WebGPU hybrid LOD has to push the solid
  * `far` well past the bank's own distance (~10–30 m from the chase

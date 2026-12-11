@@ -9,9 +9,9 @@
   enter a real training log, so a signed-in demo keeps the download and loses
   the Save button.
 
-  DOM, class names, data-testids and copy kept verbatim vs the React component
+  DOM, class names, data-testids and copy kept verbatim vs the pre-#542 component
   so the Playwright session-summary selectors keep resolving. Auth and services
-  come from context (the React useAuth / useServices).
+  come from context (the auth and services contexts).
 -->
 <script lang="ts">
   import type { ActivitySample, GeometrySource, WorkoutSession } from '../types/index';

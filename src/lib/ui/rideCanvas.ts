@@ -48,18 +48,18 @@ export interface RideFrame {
   readonly elapsedSeconds: number;
   /**
    * What this row is rowed against (#338), or null when rowing alone. A plain
-   * discriminated union (pace / recorded) from `components/rower3d/ghost`.
+   * discriminated union (pace / recorded) from `lib/scene/ghost`.
    */
   readonly ghost: unknown;
   /**
    * #970 — ghost rowers from slots 1..N, each resolved to a `GhostSource`
-   * the engine imports from `components/rower3d/ghost`. Typed as `unknown`
+   * the engine imports from `lib/scene/ghost`. Typed as `unknown`
    * here so the seam stays framework-free. Optional and backward-compat:
    * an engine that ignores it just draws slot 0.
    */
   readonly extraGhosts?: readonly unknown[];
   /**
-   * Which camera view the rig uses this frame (#328, restored post-React
+   * Which camera view the rig uses this frame (#328, restored post-#542
    * cutover). Optional: the engine defaults to chase.
    */
   readonly view?: RideCameraView;

@@ -65,7 +65,7 @@ it, facing the stern (#721). The script authors the rig facing +Z and turns the
 `scull` node half a turn about Y on export; `crewStroke.ts` poses the crew in
 that authored rig frame and converts with `scullPartTransform`.
 
-`src/components/rower3d/boatComponents.tsx` renders the crewed GLB via the new
+`src/lib/scene/boatComponents.tsx` renders the crewed GLB via the new
 `GltfScull` component, which `BoatKinematicController` uses in place of the
 procedural `RowingScull`. The procedural boat is retained as the `<Suspense>`
 fallback (shown while the GLB loads or if it fails) and is still used directly

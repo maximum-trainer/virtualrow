@@ -8,7 +8,7 @@
  * engine's curve sampler expects.
  *
  * This is a three-free port of `gpsToScenePoints` + `upsampleRouteCoordinates`
- * from `src/components/rower3d/curve.ts`, kept here (not imported from there)
+ * from `src/lib/scene/curve.ts`, kept here (not imported from there)
  * so no `three` leaks into `src/lib` (AC3/AC7). It keeps that file's contract
  * exactly: simplify first, then upsample onto an even ~10 m grid so the engine
  * (which samples the curve uniformly in parameter space) tracks arc length;

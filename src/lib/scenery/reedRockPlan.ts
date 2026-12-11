@@ -1,17 +1,17 @@
 /**
  * Reed and rock placement along the water edge (#591 follow-up), ported
- * from `src/components/rower3d/vegetationComponents.tsx` on the sibling
- * React main. Both layers are placed deterministically along the route
+ * from `src/lib/scene/vegetationComponents.tsx` on the sibling
+ * pre-#542 main. Both layers are placed deterministically along the route
  * curve, so a given route+seed produces the same positions on every run
  * (and across both engines, future tests can assert tree-vs-reed
  * independence like the existing foliage parity).
  *
- * React's layout works around a straight boat-centred z axis (±200 m
+ * the pre-#542 scene's layout works around a straight boat-centred z axis (±200 m
  * window, side × 8..16 m x offset). That doesn't map onto a curvy OSM
  * route, so the port parametrises by progress `t ∈ [0, 1]` along the
  * curve instead, offsets perpendicular to the tangent by the same 8-16 m
  * band, and scales the per-profile count by the profile's
- * `groundCover.density` the same way React does (`reedCount =
+ * `groundCover.density` the same way the pre-#542 scene did (`reedCount =
  * REED_MAX * densityScale`, `rockCount = ROCK_MAX * densityScale`).
  *
  * Both layers return the existing `FoliageTree` shape with the new
@@ -24,8 +24,8 @@
 
 import type { RouteCurve } from '../renderer/math/curve';
 import type { FoliageTree } from './foliagePlan';
-import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
-import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
+import { SCENERY_PROFILES } from '../scene/sceneryConfig';
+import { getSegmentSceneryProfile } from '../scene/segmentScenery';
 import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
@@ -46,7 +46,7 @@ import { DEFAULT_WATER_WIDTH_METERS } from './waterHalfWidth';
 export const REED_SPECIES = 8;
 export const ROCK_SPECIES = 9;
 
-/** React caps from `vegetationComponents.tsx`. Density scales each one. */
+/** Pre-#542 caps from `vegetationComponents.tsx`. Density scales each one. */
 export const REED_MAX = 120;
 export const ROCK_MAX = 40;
 
@@ -86,7 +86,7 @@ const placeOne = (
   const profile: SceneryProfile = SCENERY_PROFILES[rawProfile] ? rawProfile : 'fallback';
   const density = SCENERY_PROFILES[profile].groundCover.density;
   // Thinning per profile: a biome whose groundCover.density is low plants
-  // fewer props. Mirrors React's `densityScale` multiplier but applied as a
+  // fewer props. Mirrors the pre-#542 scene's `densityScale` multiplier but applied as a
   // per-instance roll so the sprinkle thins instead of a hard cap.
   if (draw(3) > density) return null;
   const sample = curve.sample(Math.min(0.999, t));

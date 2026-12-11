@@ -133,8 +133,8 @@ describe('crewPalette paletteFromPreference', () => {
 });
 
 describe('crewPalette CREW_SLOT_PATTERNS', () => {
-  it('mirrors every key the React path recoloured', () => {
-    // The React SLOT_NODE_PATTERNS in rowerAppearance.ts has exactly these
+  it('mirrors every key the pre-#542 path recoloured', () => {
+    // The SLOT_NODE_PATTERNS in rowerAppearance.ts has exactly these
     // five keys; a build that renames one has to land in both.
     expect(Object.keys(CREW_SLOT_PATTERNS).sort()).toEqual([
       'hair',

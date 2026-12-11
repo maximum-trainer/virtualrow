@@ -12,7 +12,7 @@
   The panel only *reads* the port-independent workout state; the FTMS / PM5
   control loop lives in the target controller and writes to the port, so the
   two never fight over the same source of truth (AC8). DOM, classes and copy
-  are kept verbatim from the React component so the Playwright selectors keep
+  are kept verbatim from the pre-#542 component so the Playwright selectors keep
   resolving (AC2).
 -->
 <script lang="ts">
@@ -159,7 +159,7 @@
   );
 </script>
 
-<!-- Keep the explicit role verbatim from the React component (AC2); a <section>
+<!-- Keep the explicit role verbatim from the pre-#542 component (AC2); a <section>
      with a label is implicitly a region, so Svelte flags it as redundant. -->
 <!-- svelte-ignore a11y_no_redundant_roles -->
 <section
