@@ -84,6 +84,11 @@ export interface CoursePlacementInput {
   telemetry: Pick<TelemetryHandles, 'scenery' | 'route'>;
   /** Instances already rejected on the water (the sprite pools). */
   rejectedOnWater: number;
+  /**
+   * #1146 FR7 — more furniture, given the composed venue-kit placements
+   * (the start venue's pontoon, moored launch and boat rack at a club start).
+   */
+  extraFurniture?: (composed: readonly { modelId: string; progress: number; bankSide: 'left' | 'right' | 'centre' }[]) => Furniture[];
 }
 
 export interface CoursePlacement {
@@ -168,7 +173,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       return side === 'left' ? edges.left : edges.right;
     },
     routeId: opts.routeId ?? null,
-    extras: composedFurniture,
+    extras: [...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])],
   });
   const byModel = new Map<SceneryModelId, Mat4[]>();
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);

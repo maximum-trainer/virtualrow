@@ -117,6 +117,8 @@ import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import { buildTerrainProfile, getTerrainReliefForProgress } from '../adapters/routeEnrichmentService';
 import type { ShoreBiome } from '../scenery/biomeMap';
 import { shoreBiomeAt } from '../utils/shoreBiomes';
+import { towpathAt, type TowpathSample } from '../utils/towpaths';
+import type { RowingClub } from '../utils/rowingClubs';
 import { seededRandom } from '../scenery/seededRandom';
 import { FLOOR_PROBE_MISSES } from '../scenery/densityFloor';
 import { planDistantSilhouettes, realReliefMeters } from '../scenery/distantSilhouettes';
@@ -283,6 +285,10 @@ export interface EngineRoute {
   densityFloor?: { left: FloorSide; right: FloorSide };
   /** #725 FR10 — each bank's shoreline biome along the route, for the water-edge band. */
   shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
+  /** #1146 FR7 — the named rowing clubs beside the route (OSM). */
+  rowingClubs?: readonly RowingClub[];
+  /** #1146 FR3 — the towpath on each bank at a progress (0..1), or null. */
+  towpathForProgress?: (progress: number, side: 'left' | 'right') => TowpathSample | null;
   /** #745 FR1 — land relief (scene units) along the route, from the enrichment's elevations. */
   reliefForProgress?: (progress: number) => number;
   /**
@@ -1027,6 +1033,16 @@ export const toEngineRoute = (
           shoreForProgress: ((strip) => (progress: number, side: 'left' | 'right'): ShoreBiome =>
             shoreBiomeAt(strip, side, Math.max(0, Math.min(1, progress)) * strip.left.length * strip.stepMeters))(
             layoutEnrichment.shoreBiomes,
+          ),
+        }
+      : {}),
+    ...(layoutEnrichment?.rowingClubs?.length ? { rowingClubs: layoutEnrichment.rowingClubs } : {}),
+    // #1146 FR3 — the towpath on each bank, over the strip's own length.
+    ...(layoutEnrichment?.towpaths && layoutEnrichment.towpaths.left.length > 0
+      ? {
+          towpathForProgress: ((strip) => (progress: number, side: 'left' | 'right'): TowpathSample | null =>
+            towpathAt(strip, side, Math.max(0, Math.min(0.9999, progress)) * strip.left.length * strip.stepMeters))(
+            layoutEnrichment.towpaths,
           ),
         }
       : {}),

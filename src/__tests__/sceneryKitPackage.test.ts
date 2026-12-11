@@ -24,6 +24,8 @@ const TIER_MODULE: Readonly<Record<string, string>> = {
   f: 'tier_f',
   g: 'tier_g',
   l: 'tier_l',
+  // #1146 — wildlife and the bank-side figure parts.
+  w: 'tier_w',
 };
 const moduleForId = (id: string): string =>
   id.startsWith('d-osm-') ? 'tier_d_osm' : (TIER_MODULE[id.charAt(0)] ?? `unknown tier for ${id}`);

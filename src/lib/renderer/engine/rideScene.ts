@@ -35,6 +35,7 @@ import { createBankPass } from '../passes/bank';
 import { createBoatPass } from '../passes/boat';
 // #890 FR3 — buildings pass retired: the kit-mesh pass draws every building.
 import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
+import { createSceneLife } from './sceneLife';
 import {
   DEFAULT_WATER_STATE,
   isWaterState,
@@ -122,7 +123,7 @@ import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { postFxaaFor } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
-import { chromaticAberrationEnabled, tierCapsFor } from './tierCaps';
+import { chromaticAberrationEnabled, resolvedTier, tierCapsFor } from './tierCaps';
 import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
 import {
@@ -805,6 +806,19 @@ export const createRideScene = async (
       : Math.max(1, curveLength);
   telemetry.route.hasCurve = true;
   telemetry.route.totalDistance = totalDistanceMeters;
+
+  // #1146 — the birds, the coach launch and the people on the bank (`sceneLife.ts`).
+  const sceneLife = createSceneLife({
+    routeCurve,
+    totalDistanceMeters,
+    routeKey: opts.routeId ?? 'route',
+    tier: resolvedTier(opts.tier),
+    waterEdgesForProgress,
+    reliefForProgress: routeRelief,
+    towpathForProgress: isSceneryRoute(opts.route) ? opts.route.towpathForProgress : undefined,
+    rowingClubs: isSceneryRoute(opts.route) ? opts.route.rowingClubs : undefined,
+    telemetry,
+  });
   telemetry.route.curveLength = curveLength;
   telemetry.route.selfParallel = parallelLegs.selfParallel;
 
@@ -832,6 +846,8 @@ export const createRideScene = async (
     placementsRegistry,
     telemetry,
     rejectedOnWater,
+    // #1146 FR7 — a club at the start: its people, pontoon, launch and racks.
+    extraFurniture: (composed) => sceneLife.startVenueFurniture(composed),
   });
   rejectedOnWater = course.rejectedOnWater;
   const { sceneryInstanceMats, sceneryInstancesFor, ceilingAt } = course;
@@ -902,6 +918,8 @@ export const createRideScene = async (
   const overlays = createGhostOverlays({ telemetry, opts, boatPlacement, ghostPlacement, extraGhostPlacements });
   const start = now();
   let disposed = false;
+  // #1146 — the life's kits load once `disposed` exists (the callbacks read it).
+  sceneLife.loadKits(loader.loadSceneryModel, sceneryMeshPass, () => disposed);
   let viewportInsets: ViewportInsets = sanitiseInsets(opts.viewportInsets);
 
 
@@ -1032,6 +1050,17 @@ export const createRideScene = async (
       curveLength,
       0,
       { reversible: !!opts.reversible, motion: playerMotion, basinTurn },
+    );
+    // #1146 — the birds, the coach launch and the people on the bank.
+    sceneLife.update(
+      {
+        time: frame.time,
+        boatS: boatPlacement.progress * totalDistanceMeters,
+        direction: boatPlacement.direction === -1 ? -1 : 1,
+        structuredWorkout: !!rideFrame?.structuredWorkout,
+        finished: !!rideFrame?.finished,
+      },
+      sceneryMeshPass,
     );
     // #571 wake foam: run the CPU particle sim before the pass encodes.
     // `isMoving` gates on both `isPlaying` AND the holdBoat/finished state
@@ -1285,6 +1314,7 @@ export const createRideScene = async (
   // shell goes through `RideRenderer.setConditions`; this is for tests.
   const SET_CONDITIONS_KEY = '__ROWER3D_SET_CONDITIONS' as const;
   const SET_WATER_STATE_KEY = '__ROWER3D_SET_WATER_STATE' as const;
+  const PLACE_BIRD_KEY = '__ROWER3D_PLACE_BIRD' as const;
   const HIDE_GHOST_KEY = '__ROWER3D_HIDE_GHOST' as const;
   const GHOST_MASK_KEY = '__ROWER3D_GHOST_MASK' as const;
   const PLAYER_MASK_KEY = '__ROWER3D_PLAYER_MASK' as const;
@@ -1305,6 +1335,11 @@ export const createRideScene = async (
       };
       (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY] = setConditions;
       (globalThis as unknown as Record<string, unknown>)[SET_WATER_STATE_KEY] = setWaterState;
+      // #1146 FR2 — put a bird a set distance ahead of the boat, off the line.
+      (globalThis as unknown as Record<string, unknown>)[PLACE_BIRD_KEY] = (kind: unknown, aheadM: unknown, lateralM: unknown) => {
+        const k = kind === 'swan' ? 'swan' : 'duck';
+        sceneLife.placeBird(k, boatPlacement.progress * totalDistanceMeters, Number(aheadM) || 20, Number(lateralM) || 0);
+      };
       (globalThis as unknown as Record<string, unknown>)[HIDE_GHOST_KEY] = (hidden: boolean) => {
         posing.setGhostHidden(!!hidden);
       };
@@ -1415,6 +1450,7 @@ export const createRideScene = async (
         delete (globalThis as unknown as Record<string, unknown>)[SET_APPEARANCE_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SET_WATER_STATE_KEY];
+        delete (globalThis as unknown as Record<string, unknown>)[PLACE_BIRD_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[HIDE_GHOST_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[GHOST_MASK_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[PLAYER_MASK_KEY];

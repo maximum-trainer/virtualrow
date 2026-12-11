@@ -90,6 +90,8 @@ export interface RideSessionSession {
     readonly speedFactor?: number;
     /** Progress snapshot read after `tick`, so the ride mirrors it onto the session (#1125 FR4). */
     readonly progress: WorkoutProgress | null;
+    /** #1146 FR4 — a structured workout is running (the coach launch shows). Optional for test fakes. */
+    readonly isRunning?: boolean;
   };
 }
 
@@ -807,6 +809,8 @@ export class RideSessionStore {
       finished: this.finish !== null,
       // The structured workout's speed factor, 1 for a free row (App `intensityFactor`).
       intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
+      // #1146 FR4 — the coach launch shadows a structured workout.
+      structuredWorkout: this.#session.currentWorkout.isRunning === true,
       elapsedSeconds: this.workoutElapsedTimeMs / 1000,
       // #1191 FR3 — wall-clock ghost elapsed, not the PM5's. A rest in
       // Just Row leaves the HUD elapsed frozen but still moves the ghost.

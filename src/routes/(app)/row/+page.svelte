@@ -59,6 +59,8 @@
   import WorkoutBlockPanel from '$lib/ui/WorkoutBlockPanel.svelte';
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
+  import PlaceCaption from '$lib/ui/PlaceCaption.svelte';
+  import { captionAt, namedPlacesForRoute } from '$lib/scenery/namedPlaces';
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
   import RowHud from '$lib/ui/RowHud.svelte';
@@ -170,6 +172,23 @@
   );
   const selectedEnrichment = $derived(
     routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] ?? null : null,
+  );
+  // #1146 FR6 — the route's named bridges and rowing clubs (OSM), for the
+  // HUD caption as the rower nears one and the route map's labels.
+  const namedPlaces = $derived(
+    routes.selectedRoute && selectedEnrichment
+      ? namedPlacesForRoute({
+          coordinates: routes.selectedRoute.coordinates ?? [],
+          routeMeters: routes.selectedRoute.distance * 1000,
+          crossings: selectedEnrichment.crossings,
+          rowingClubs: selectedEnrichment.rowingClubs,
+        })
+      : [],
+  );
+  const placeCaption = $derived(
+    routes.selectedRoute
+      ? captionAt(namedPlaces, (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
+      : null,
   );
   // #1181 FR4 — the row screen tells the rower when the live map pipeline
   // landed a synthetic fallback instead of the course's real water, so they
@@ -496,6 +515,7 @@
                 route={routes.selectedRoute}
                 highlightMode={true}
                 progressPercent={ride.activityProgressPercent}
+                places={namedPlaces}
               />
             {/if}
           </div>
@@ -505,6 +525,7 @@
           {:else}
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}
+          <PlaceCaption place={placeCaption} />
 
           <TierDropToast />
           <RowHud

@@ -749,6 +749,225 @@ describe('water state (#1146 FR1/FR5)', () => {
   });
 });
 
+describe('Scenario: Birds scatter, in the running scene (#1146 FR2)', () => {
+  type Wild = { total: number; scattered: number; near: { kind: string; d: number; gapM: number; mode: string }[] };
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+
+  it('Given a duck 20 m ahead on the course line, When the boat is within 15 m, Then the duck moves away within 1 s', async () => {
+    let metres = 500;
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: () => ({
+        paceSPer500: 120,
+        distanceMeters: metres,
+        cadence: 24,
+        isPlaying: true,
+        holdBoat: false,
+        finished: false,
+        intensityFactor: 1,
+        elapsedSeconds: 60,
+        ghost: null,
+      }),
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    const wild = (): Wild => w['__ROWER3D_WILDLIFE'] as Wild;
+    // Settle the boat on its distance, then clear the planned birds around it.
+    for (let i = 0; i < 30; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    (w['__ROWER3D_PLACE_BIRD'] as (k: string, a: number, l: number) => void)('duck', 20, 0);
+    let enteredAt = -1;
+    let d = 0;
+    for (let i = 0; i < 600; i += 1) {
+      clock += 1000 / 60;
+      metres += 4 / 60;
+      renderer._frameOnce();
+      const placed = wild().near.find((n) => n.kind === 'duck' && Math.abs(n.d) < 6 && n.mode !== 'idle') ?? wild().near.find((n) => n.kind === 'duck' && Math.abs(n.d) < 0.01);
+      if (enteredAt < 0 && placed && placed.gapM <= 15) enteredAt = clock;
+      if (enteredAt >= 0 && clock >= enteredAt + 1000) {
+        d = placed?.d ?? 0;
+        break;
+      }
+    }
+    expect(enteredAt).toBeGreaterThan(0);
+    expect(Math.abs(d)).toBeGreaterThan(1);
+    renderer.dispose();
+    expect(w['__ROWER3D_WILDLIFE']).toBeUndefined();
+  });
+});
+
+describe('towpath figures (#1146 FR3)', () => {
+  type Figures = { total: number; drawn: number; parts: number; near: { kind: string; s: number; d: number; phase: number }[] };
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+
+  const frame = () => ({
+    paceSPer500: 120, distanceMeters: 300, cadence: 24, isPlaying: true, holdBoat: false,
+    finished: false, intensityFactor: 1, elapsedSeconds: 60, ghost: null,
+  });
+  const towpathForProgress = (_p: number, side: 'left' | 'right') => (side === 'right' ? { offsetMeters: 24, kind: 'foot' as const } : null);
+
+  it('Scenario: on a route with a towpath, people walk the bank at tier medium, off the water', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      route: { pools: [], totalDistanceMeters: 4000, towpathForProgress },
+      getFrame: frame,
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    const figs = (): Figures => w['__ROWER3D_FIGURES'] as Figures;
+    for (let i = 0; i < 10; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    expect(figs().total).toBeGreaterThan(5);
+    expect(figs().drawn).toBeGreaterThan(0);
+    expect(figs().parts).toBeGreaterThanOrEqual(figs().drawn * 8);
+    const first = { ...figs().near[0]! };
+    // On the right bank (placeBoat's + side), past the water's edge.
+    expect(first.d).toBeGreaterThan(11);
+    for (let i = 0; i < 120; i += 1) { clock += 1000 / 30; renderer._frameOnce(); }
+    const moved = figs().near.find((n) => n.kind === first.kind && Math.abs(n.d - first.d) < 2 && n.s !== first.s);
+    expect(moved).toBeDefined();
+    renderer.dispose();
+    expect(w['__ROWER3D_FIGURES']).toBeUndefined();
+  });
+
+  it('draws nobody at tier low', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'low',
+      route: { pools: [], totalDistanceMeters: 4000, towpathForProgress },
+      getFrame: frame,
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    for (let i = 0; i < 5; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    expect((w['__ROWER3D_FIGURES'] as Figures).drawn).toBe(0);
+    renderer.dispose();
+  });
+});
+
+describe('Scenario: Start venue is alive (#1146 FR7)', () => {
+  type Figures = {
+    drawn: number;
+    near: { kind: string; s: number; d: number; phase: number; gapM: number }[];
+    startVenue: { name: string; side: string; source: string } | null;
+  };
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+
+  const countdown = () => ({
+    paceSPer500: 0, distanceMeters: 0, cadence: 0, isPlaying: false, holdBoat: true,
+    finished: false, intensityFactor: 1, elapsedSeconds: 0, ghost: null,
+  });
+
+  it('Given a route whose start venue is a rowing club, Then at least two animated figures are within 50 m of the start line during the countdown', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'low',
+      route: {
+        pools: [],
+        totalDistanceMeters: 4000,
+        rowingClubs: [{ name: 'Test Rowing Club', alongMeters: 80, side: 'right', offsetMeters: 40, lat: 0, lng: 0 }],
+      },
+      getFrame: countdown,
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    const figs = (): Figures => w['__ROWER3D_FIGURES'] as Figures;
+    for (let i = 0; i < 5; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    expect(figs().startVenue).toEqual({ name: 'Test Rowing Club', side: 'right', source: 'osm' });
+    const before = figs().near.filter((n) => n.gapM <= 50).map((n) => ({ ...n }));
+    expect(before.length).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < 30; i += 1) { clock += 1000 / 30; renderer._frameOnce(); }
+    const after = figs().near.filter((n) => n.gapM <= 50);
+    const animated = after.filter((n) => !before.some((b) => b.kind === n.kind && b.s === n.s && b.phase === n.phase));
+    expect(animated.length).toBeGreaterThanOrEqual(2);
+    renderer.dispose();
+  });
+
+  it('a start with no club has no venue people', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: countdown,
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    for (let i = 0; i < 3; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    expect((w['__ROWER3D_FIGURES'] as Figures).startVenue).toBeNull();
+    expect((w['__ROWER3D_FIGURES'] as Figures).drawn).toBe(0);
+    renderer.dispose();
+  });
+});
+
+describe('coach launch (#1146 FR4)', () => {
+  type Launch = { visible: boolean; lateral: number; gapM: number };
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+  const frameAt = (metres: number, structuredWorkout: boolean) => ({
+    paceSPer500: 120,
+    distanceMeters: metres,
+    cadence: 24,
+    isPlaying: true,
+    holdBoat: false,
+    finished: false,
+    intensityFactor: 1,
+    elapsedSeconds: 60,
+    ghost: null,
+    structuredWorkout,
+  });
+
+  it('shadows the boat 10 m off the stroke side during a structured workout, and not on a free row', async () => {
+    let metres = 300;
+    let workout = false;
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: () => frameAt(metres, workout),
+    })) as unknown as WithTest;
+    const launch = (): Launch =>
+      (globalThis as unknown as { window: Record<string, unknown> }).window['__ROWER3D_COACH_LAUNCH'] as Launch;
+    for (let i = 0; i < 60; i += 1) { clock += 1000 / 60; metres += 4 / 60; renderer._frameOnce(); }
+    expect(launch().visible).toBe(false);
+    workout = true;
+    for (let i = 0; i < 60 * 20; i += 1) { clock += 1000 / 60; metres += 4 / 60; renderer._frameOnce(); }
+    expect(launch().visible).toBe(true);
+    // Port: the side opposite placeBoat's positive lateral offset.
+    expect(launch().lateral).toBe(-10);
+    expect(Math.abs(launch().gapM)).toBeLessThan(8);
+    renderer.dispose();
+  });
+});
+
 describe('viewport insets (#733 VP-15)', () => {
   type Rect = { left: number; top: number; right: number; bottom: number };
   type Boat = { screenBounds: Rect | null; clearRect: Rect };

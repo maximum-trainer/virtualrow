@@ -16,4 +16,17 @@ describe('rideSceneTypes', () => {
     expect(turnBuoysOf({ pools: [] })).toEqual([]);
     expect(turnBuoysOf({ turnBuoys: [{ x: 1, z: 2 }] })).toEqual([]);
   });
+
+  it('a scenery route may carry its towpaths and rowing clubs (#1146 FR3, FR7)', () => {
+    const route: unknown = {
+      pools: [],
+      towpathForProgress: () => ({ offsetMeters: 20, kind: 'foot' as const }),
+      rowingClubs: [{ name: 'Club', alongMeters: 10, side: 'left' as const, offsetMeters: 30, lat: 0, lng: 0 }],
+    };
+    expect(isSceneryRoute(route)).toBe(true);
+    if (isSceneryRoute(route)) {
+      expect(route.towpathForProgress?.(0.5, 'left')?.offsetMeters).toBe(20);
+      expect(route.rowingClubs?.[0]?.name).toBe('Club');
+    }
+  });
 });
