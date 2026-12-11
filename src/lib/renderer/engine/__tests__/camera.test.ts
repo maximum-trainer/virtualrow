@@ -9,15 +9,20 @@ import {
   COCKPIT_LOOK_METRES,
   cameraTarget,
   cockpitBobMetres,
+  createCameraRig,
   createRigTarget,
   dampedFollowOffset,
+  hiddenInCockpit,
   isCameraView,
   nextView,
   portraitFov,
   STERN_CAMERA_BACK_METRES,
   STERN_CAMERA_FOV,
   STERN_CAMERA_LOOK_HEIGHT_METRES,
+  stepCameraRig,
 } from '../camera';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { vec3 } from '../../math/vec3';
 
 describe('camera rig', () => {
@@ -209,6 +214,40 @@ describe('camera rig', () => {
   // #1136 RV-17 FR3 — Cockpit view sits at the sculler's head, looking
   // astern (opposite the direction of motion), with a small slide bob.
   describe('cockpit view (#1136)', () => {
+    // #1142 FR5 — on the laptop (11 Dec) the damped eye trailed ~1.5 m astern
+    // of the seat at a 2:00 split, past the stretcher: open water, no hull.
+    it('rides rigidly with the boat at racing speed, so the eye stays over the seat (#1142 FR5)', () => {
+      const rig = createCameraRig();
+      const boat = vec3(0, 0, 0);
+      const speed = 4.17;
+      for (let i = 0; i <= 120; i += 1) {
+        boat[2] = speed * (i / 60);
+        const applied = stepCameraRig(rig, {
+          boat, tangent: vec3(0, 0, 1), velocityMps: speed, view: 'cockpit', bendSign: 0,
+          reducedMotion: true, dt: 1 / 60, aspect: 16 / 9,
+        });
+        expect(Math.abs(applied.position[2]! - boat[2]), `frame ${i}`).toBeLessThan(0.01);
+        expect(applied.lookAt[2]! - boat[2]).toBeCloseTo(-COCKPIT_LOOK_METRES);
+      }
+    });
+
+    // #1142 FR5 — the eye sits inside the sculler's head: the player's own
+    // head, hair, hat, neck and torso are left out; arms, legs and boat stay.
+    it('leaves only the head and torso nodes of the crewed GLBs out of the cockpit (#1142 FR5)', () => {
+      for (const file of ['scull-male.glb', 'scull-female.glb']) {
+        const b = readFileSync(resolve(process.cwd(), 'public/assets/boat', file));
+        const json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()) as { nodes: { name?: string }[] };
+        const names = json.nodes.map((n) => n.name ?? '');
+        const hidden = names.filter((n) => hiddenInCockpit(n));
+        expect(hidden).toEqual(expect.arrayContaining(['Head', 'Head_Eyes', 'Neck', 'Hair_Short_Cap', 'Hat_Cap_Brim']));
+        expect(hidden.some((n) => n.startsWith('Torso_'))).toBe(true);
+        for (const kept of names.filter((n) => /^(Hull|Monitor_|FootStretcher|Seat|Track_|LeftOar|RightOar|Left|Right|Arm|Hand|Thigh|Shin)/.test(n))) {
+          expect(hiddenInCockpit(kept), kept).toBe(false);
+        }
+      }
+      expect(hiddenInCockpit(undefined)).toBe(false);
+    });
+
     it('places the eye at head height above the hull', () => {
       const target = createRigTarget();
       cameraTarget(
