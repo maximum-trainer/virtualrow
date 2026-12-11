@@ -1489,6 +1489,16 @@ body {
   }
 }
 
+/* A phone on its side has ~340px of height and the header took 68 of them,
+   leaving a stage too short for the strip, the workout line, the corner
+   buttons and the minimap without overlap (#1251 FR2, iPhone 14 landscape).
+   Mid-row nothing in the header is needed: End Workout is on the stage. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .app-header--rowing {
+    display: none;
+  }
+}
+
 /* The metric strip and the controls live on the stage now, and are styled with
    it in `RowHud.css` (#335). What stays here is the button itself, which is a
    button wherever it is put. */

@@ -169,9 +169,14 @@ export const HUD_METRIC_SHORT_LABEL: Record<HudMetric, string> = {
   metresPerStroke: 'm/stroke',
 };
 
-/** The label a tile shows at `viewportWidth`. */
+/**
+ * The label a tile shows at `viewportWidth`: short wherever the four-tile
+ * narrow set shows (below `WIDE_HUD_MIN_PX`), since a landscape phone's
+ * one-row strip gives each tile ~100px and "Heart Rate (bpm)" ran to three
+ * lines there (iPhone 14 landscape, #1251).
+ */
 export const hudMetricLabel = (metric: HudMetric, viewportWidth: number): string =>
-  viewportWidth < PHONE_HUD_MAX_PX ? HUD_METRIC_SHORT_LABEL[metric] : HUD_METRIC_LABEL[metric];
+  viewportWidth < WIDE_HUD_MIN_PX ? HUD_METRIC_SHORT_LABEL[metric] : HUD_METRIC_LABEL[metric];
 
 /** A DOM rectangle, in CSS px, as `getBoundingClientRect` reports it. */
 export interface HudRect {

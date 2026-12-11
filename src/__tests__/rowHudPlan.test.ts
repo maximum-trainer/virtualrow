@@ -151,14 +151,14 @@ describe('bottom stack height (#1251 FR3)', () => {
 });
 
 describe('phone labels (#1251 FR4)', () => {
-  it('uses a short label for every metric below the phone breakpoint', async () => {
-    const { hudMetricLabel, ALL_HUD_METRICS, HUD_METRIC_LABEL, PHONE_HUD_MAX_PX } = await import(
-      '../lib/ui/rowHudPlan'
-    );
+  it('uses a short label for every metric wherever the narrow tile set shows', async () => {
+    const { hudMetricLabel, ALL_HUD_METRICS, HUD_METRIC_LABEL } = await import('../lib/ui/rowHudPlan');
     expect(hudMetricLabel('hr', 390)).toBe('HR (bpm)');
+    // A landscape phone's one-row strip too (iPhone 14 landscape is 750 wide).
+    expect(hudMetricLabel('hr', 750)).toBe('HR (bpm)');
     expect(hudMetricLabel('split', 390)).toBe('Split (/500m)');
     for (const metric of ALL_HUD_METRICS) {
-      expect(hudMetricLabel(metric, PHONE_HUD_MAX_PX)).toBe(HUD_METRIC_LABEL[metric]);
+      expect(hudMetricLabel(metric, WIDE_HUD_MIN_PX)).toBe(HUD_METRIC_LABEL[metric]);
       // Short enough to sit on one line of a half-width tile on a 320 px phone.
       expect(hudMetricLabel(metric, 320).length).toBeLessThanOrEqual(13);
     }
