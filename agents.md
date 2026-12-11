@@ -84,7 +84,7 @@ If a PR introduces runtime-synthesised triangles for anything that is not on the
 
 #### Rower and boat appearance (#474, #578, #650)
 
-The Profile page's picker (`src/lib/ui/RowerAppearancePicker.svelte`) has two groups. **Rower**: top, shorts, shoes, hair, hairstyle, hat, hat colour. **Boat**: `hull` (deck), `hullUnderside`, `riggers` (the rigger stays, not the gates), `oarShaft` and `oarBlade`. Each colour slot is a curated palette in `src/components/rower3d/rowerAppearance.ts`, not a free hex picker. The first option of every boat palette is the colour `scripts/build_crew.py` authors, so an untouched picker draws the shipped scull.
+The Profile page's picker (`src/lib/ui/RowerAppearancePicker.svelte`) has two groups. **Rower**: top, shorts, shoes, hair, hairstyle, hat, hat colour. **Boat**: `hull` (deck), `hullUnderside`, `riggers` (the rigger stays, not the gates), `oarShaft` and `oarBlade`. Each colour slot is a curated palette in `src/lib/scene/rowerAppearance.ts`, not a free hex picker. The first option of every boat palette is the colour `scripts/build_crew.py` authors, so an untouched picker draws the shipped scull.
 
 The engine recolours authored GLB primitives only (`plan/crewPalette.ts`: `classifyPaintSlot`, `tintPrimitiveColors`); boat colours are decoded from sRGB to linear to match the GLB. A boat option that would need new geometry (a stripe, a two-tone hull) goes into `scripts/build_crew.py` first. The fleet keeps the authored riggers and oars and its own hull colours. The preference is stored under `virtualrow:appearance:v2` (a v1 choice is lifted on first read) and syncs across devices through the Worker for signed-in athletes ([docs/d1.md](docs/d1.md)).
 
@@ -182,7 +182,7 @@ See §6 for the full gate and its escape hatches.
   on SwiftShader (surfaces Dawn errors — no pixels) assembled with
   `vite-node`; and real-GPU Playwright specs on the Linux T4 runner
   (`next-branch-ci.yml`, see §8) for the pixel-level invariants.
-- Framework-free scene configuration under `src/components/rower3d/`
+- Framework-free scene configuration under `src/lib/scene/`
   (`sceneryConfig`, `rowerAppearance`, `conditions`, …) is covered as
   plain Vitest, since it imports no WebGPU and no Svelte.
 
@@ -203,7 +203,7 @@ See §6 for the full gate and its escape hatches.
   request, let the `visual` job re-record and then re-compare, and commit the
   PNGs it uploads as an artifact.
 - The scene holds still for the camera via `window.__ROWER3D_FREEZE`
-  (`src/components/rower3d/sceneFreeze.ts`), which pins the clock, the boat's
+  (`src/lib/renderer/engine/sceneFreeze.ts`), which pins the clock, the boat's
   progress along the route and the stroke cycle. Anything new that animates
   should read its time through `useAnimationFrame` or `frozenClock`, or it will
   be the one thing in a frozen frame that still moves.

@@ -1,15 +1,15 @@
 /**
- * Three-free port of the parts of `src/components/rower3d/foliagePlan.ts`
+ * Three-free port of the parts of `src/lib/scene/foliagePlan.ts`
  * that produce foliage placements for the WebGPU engine's foliage pools.
  *
- * Where the React version returns a `FoliageTree[]` and a THREE-based batcher
+ * Where the pre-#542 version returns a `FoliageTree[]` and a THREE-based batcher
  * for an InstancedMesh, this one skips the matrix build (the engine's
  * instance pools pack centres only + a species/sway metadata u32) and emits
  * one `PoolInput` per (species, chunk). It walks the route the same way:
  * one slot per `FOLIAGE_SLOT_METRES` on each bank, plants with a chance that
  * follows the segment's scenery profile, offsets each tree past the water
  * line + a seeded depth into the band behind. It uses the same `seededRandom`
- * so a route+seed produces the same slot decisions as the React layout — the
+ * so a route+seed produces the same slot decisions as the pre-#542 layout — the
  * parity test asserts the slot/species/x/z decisions line up.
  *
  * Per-tree height and yaw aren't carried on the GPU side (the engine's
@@ -21,8 +21,8 @@
 
 import type { RouteCurve } from '../renderer/math/curve';
 import type { PoolInput, PoolBounds } from '../renderer/plan/instancePools';
-import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
-import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
+import { SCENERY_PROFILES } from '../scene/sceneryConfig';
+import { getSegmentSceneryProfile } from '../scene/segmentScenery';
 import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
@@ -201,8 +201,8 @@ const SHAPE_HEIGHT: Record<FoliageShape, number> = {
 
 /**
  * Plant both banks of a route, deterministically. Matches the slot/side/seed
- * schedule of `src/components/rower3d/foliagePlan.ts` `layoutFoliage` so the
- * parity test can diff tree-by-tree against the React originals.
+ * schedule of `src/lib/scene/foliagePlan.ts` `layoutFoliage` so the
+ * parity test can diff tree-by-tree against the pre-#542 originals.
  */
 export const layoutFoliage = ({
   curve,
@@ -233,7 +233,7 @@ export const layoutFoliage = ({
 
       const curveSample = curve.sample(t);
       // tangent × up with up = (0, 1, 0) → perp = (−tz, 0, tx). Matches
-      // `crossVectors(tangent, UP)` in React's `foliagePlan.ts`.
+      // `crossVectors(tangent, UP)` in the pre-#542 scene's `foliagePlan.ts`.
       const px = -curveSample.tangent[2];
       const pz = curveSample.tangent[0];
       const perpLen = Math.hypot(px, pz) || 1;

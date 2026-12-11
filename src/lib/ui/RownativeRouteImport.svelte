@@ -1,6 +1,6 @@
 <!--
   RownativeRouteImport — add a rownative.icu course (#542 P1, Routes screen).
-  Port of the React RownativeRouteImport.tsx: same DOM, class names, aria,
+  Port of the pre-#542 RownativeRouteImport.tsx: same DOM, class names, aria,
   placeholders and copy so the course-import Playwright specs keep passing.
   Reads services from the Svelte services context; the CSS is imported verbatim
   and stays global.

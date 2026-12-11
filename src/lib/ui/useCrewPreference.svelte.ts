@@ -1,12 +1,12 @@
 /**
  * Which rower the athlete wants in the boat (issue #232) — Svelte-runes port of
- * the React `useCrewPreference` hook.
+ * the pre-#542 `useCrewPreference` hook.
  *
  * `auto` takes the gender from the intervals.icu profile; `male` / `female`
  * override it for everyone, signed in or not (#672). Stored in
  * `virtualrow:crew`.
  */
-import type { Crew } from '../../components/rower3d/crewModel';
+import type { Crew } from '../scene/crewModel';
 
 export type CrewPreference = 'auto' | Crew;
 

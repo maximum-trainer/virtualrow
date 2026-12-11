@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/svelte';
 
-// Chart.js needs a real 2D context jsdom lacks; stub it like the React suite
-// stubbed react-chartjs-2's Line, so the test exercises the summary's markup.
+// Chart.js needs a real 2D context jsdom lacks; stub it like the pre-#542 suite
+// stubbed the old Chart.js wrapper's Line, so the test exercises the summary's markup.
 vi.mock('chart.js', () => {
   class Chart {
     static register() {}
@@ -35,7 +35,7 @@ import type { ActivitySample, AuthUser, GeometrySource, WorkoutSession } from '.
 /**
  * The signed-in end-of-session summary (issue #221, R4) and the rule that a
  * guest or demo row never reaches the upload (R5). Ported to Svelte for #542
- * P1. Auth + services come through the harness fixture, mirroring the React
+ * P1. Auth + services come through the harness fixture, mirroring the pre-#542
  * suite's AuthContext.Provider + ServicesProvider.
  */
 

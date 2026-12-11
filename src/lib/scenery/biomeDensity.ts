@@ -1,25 +1,25 @@
 /**
- * Three-free port of `src/components/rower3d/foliageTexture.ts`'s
+ * Three-free port of `src/lib/scene/foliageTexture.ts`'s
  * `paintBiomeDensityTile` / `createBiomeDensityTile` (#496 Phase 2). The
  * WebGPU bank pass samples the resulting R8 tile and modulates the grass
  * contribution so a lusher biome reads lusher at the ride-view camera —
- * same job the React scene's `bankTriplanar.glsl` `grassDensityModulation`
+ * same job the pre-#542 scene's `bankTriplanar.glsl` `grassDensityModulation`
  * chunk does, but with no DOM `<canvas>` or `THREE.CanvasTexture` so it
  * runs under JSDOM and (importantly) in the shader test suite.
  *
  * The noise function, seeds, biome-mean bias and target-density mapping
- * are deliberately byte-identical to the React painter so the WebGPU and
- * React banks paint the same patches of lushness for the same biome. The
+ * are deliberately byte-identical to the pre-#542 painter so the WebGPU and
+ * pre-#542 banks paint the same patches of lushness for the same biome. The
  * `biomeDensityTile.test.ts` on main (sibling worktree) asserts the mean
  * matches `groundCover.density` within ±0.15; the ported test here keeps
  * that invariant.
  */
 
-import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
+import { SCENERY_PROFILES } from '../scene/sceneryConfig';
 import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
 
-/** Per-profile phase seed; identical to React `DENSITY_SEEDS`. */
+/** Per-profile phase seed; identical to pre-#542 `DENSITY_SEEDS`. */
 const DENSITY_SEEDS: Record<SceneryProfile, number> = {
   forest: 101,
   residential: 211,

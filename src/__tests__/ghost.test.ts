@@ -16,7 +16,7 @@ import {
   cadenceForPace,
   ghostStroke,
   type GhostSource,
-} from '../components/rower3d/ghost';
+} from '../lib/scene/ghost';
 import type { ActivitySample, WorkoutSession } from '../lib/types/index';
 
 /**

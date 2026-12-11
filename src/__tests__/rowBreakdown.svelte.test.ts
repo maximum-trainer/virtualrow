@@ -3,7 +3,7 @@ import { render, screen, within, waitFor, fireEvent } from '@testing-library/sve
 import type { ActivitySample, WorkoutSession } from '../lib/types/index';
 
 // Chart.js needs a real 2D canvas context jsdom does not provide; stub it to a
-// no-op the same way the React suite stubbed react-chartjs-2's Line, so the
+// no-op the same way the pre-#542 suite stubbed the old Chart.js wrapper's Line, so the
 // test exercises the breakdown's own markup, not the charting engine.
 vi.mock('chart.js', () => {
   class Chart {

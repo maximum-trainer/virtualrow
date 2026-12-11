@@ -11,7 +11,7 @@ import {
   REAL_SUN_MIN_ELEVATION_DEG,
   isLightingConditions,
 } from '../conditionsLighting';
-import { CONDITIONS, type Conditions } from '../../../../components/rower3d/conditions';
+import { CONDITIONS, type Conditions } from '../../../scene/conditions';
 
 const len = (v: readonly number[]): number => Math.hypot(v[0], v[1], v[2]);
 const sameDir = (a: readonly number[], b: readonly number[]): number => {

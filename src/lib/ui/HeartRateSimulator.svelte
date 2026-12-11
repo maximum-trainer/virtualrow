@@ -2,7 +2,7 @@
   HeartRateSimulator (ported to Svelte for #542 P1). Simulates a Bluetooth
   heart-rate monitor without real hardware, through the shared
   `heartRateSimulator` service. DOM, class names and copy kept verbatim vs the
-  React component (it reuses PM5Simulator.css) so the Playwright selectors keep
+  pre-#542 component (it reuses PM5Simulator.css) so the Playwright selectors keep
   resolving.
 -->
 <script lang="ts">
