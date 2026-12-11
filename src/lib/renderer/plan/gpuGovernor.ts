@@ -19,7 +19,7 @@
  * Pure: no window, no clock. Tests feed samples with explicit `nowMs`.
  */
 
-import type { PerformanceMode } from '../../../components/rower3d/constants';
+import type { PerformanceMode } from '../../scene/constants';
 import { applyCpuSample, initialAutoDowngradeState } from './autoTierDowngrade';
 
 /** #1149 FR5 — the rolling window the CPU p95 is read over. */

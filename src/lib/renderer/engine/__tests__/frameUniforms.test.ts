@@ -1,0 +1,114 @@
+// #1141 FR1 — the uniform buffers and their writers, split out of
+// `rideScene.ts`: the frame block, the lighting a condition sets, the water
+// effects and the shadow cascades.
+import { describe, expect, it, vi } from 'vitest';
+import { makeMockDevice } from '../../__tests__/_mockWebGPU';
+import { vec3 } from '../../math/vec3';
+import { NO_INSETS } from '../../math/projectionWithInsets';
+import { conditionsToFrameLighting } from '../../plan/conditionsLighting';
+import { createFrameUniforms } from '../frameUniforms';
+import type { ShadowStage } from '../shadowStage';
+import { createTelemetry, releaseTelemetry } from '../telemetry';
+import { tierCapsFor } from '../tierCaps';
+
+const build = (tier: 'low' | 'medium' | 'extra-high' = 'medium') => {
+  const device = makeMockDevice();
+  const writes = vi.spyOn(device.queue, 'writeBuffer');
+  const telemetry = createTelemetry(() => undefined);
+  const uniforms = createFrameUniforms({ device, telemetry, opts: { tier }, tierCaps: tierCapsFor(tier) });
+  return { device, writes, telemetry, uniforms };
+};
+
+const stage = (): Pick<ShadowStage, 'payload'> => ({ payload: { cascades: [], cascadeCount: 0 } }) as unknown as Pick<ShadowStage, 'payload'>;
+
+describe('createFrameUniforms', () => {
+  it('sizes the shadow atlas for the tier and publishes it', () => {
+    const { uniforms, telemetry } = build('medium');
+    expect(telemetry.shadows.cascades).toBe(uniforms.atlas.cascades);
+    expect(telemetry.shadows.atlasBytes).toBe(uniforms.atlas.bytes);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('a condition moves the sun and the fog, and reaches post-fx once the passes are bound', () => {
+    const { uniforms, telemetry } = build();
+    const fogBefore = uniforms.frame.fog[1]!;
+    // Before `bind` the lighting reaches the buffers alone.
+    uniforms.applyLighting(conditionsToFrameLighting('dusk'));
+    expect(telemetry.conditions.name).toBe('dusk');
+    const setExposureBias = vi.fn();
+    const setWindowGlow = vi.fn();
+    uniforms.bind({
+      postFx: { setExposureBias },
+      sceneryMeshPass: { setWindowGlow, staticCasterVersion: 0 },
+      shadowStage: stage(),
+    });
+    const overcast = conditionsToFrameLighting('overcast');
+    uniforms.applyLighting(overcast);
+    expect(setExposureBias).toHaveBeenCalledWith(overcast.exposureBias);
+    expect(setWindowGlow).toHaveBeenCalledTimes(1);
+    expect(Array.from(uniforms.frame.sunDir)).toEqual(overcast.sunDir.map((v) => Math.fround(v)));
+    expect(uniforms.frame.fog[1]).toBeCloseTo(fogBefore * overcast.fogDensityScale, 9);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('writes the frame block with the eye as its camera position', () => {
+    const { uniforms, writes } = build();
+    writes.mockClear();
+    uniforms.writeFrame(vec3(1, 2, 3));
+    expect(Array.from(uniforms.frame.camPos)).toEqual([1, 2, 3]);
+    expect(writes).toHaveBeenCalledWith(uniforms.frameUniforms, 0, expect.any(Float32Array));
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('fits the cascades only once bound, and sheds the far ones the governor asks for', () => {
+    const { uniforms, telemetry } = build('extra-high');
+    const shadowStage = stage();
+    const eye = vec3(0, 3, 6);
+    const target = vec3(0, 0, -10);
+    const up = vec3(0, 1, 0);
+    uniforms.writeShadows(eye, target, up, 1, 800, 600, NO_INSETS, 0);
+    expect(shadowStage.payload.cascadeCount).toBe(0);
+    uniforms.bind({
+      postFx: { setExposureBias: () => undefined },
+      sceneryMeshPass: { setWindowGlow: () => undefined, staticCasterVersion: 0 },
+      shadowStage,
+    });
+    uniforms.writeShadows(eye, target, up, 1, 800, 600, NO_INSETS, 0);
+    const all = uniforms.atlas.cascades;
+    expect(shadowStage.payload.cascadeCount).toBe(all);
+    expect(telemetry.shadows.lastSplits).toHaveLength(all);
+    expect(shadowStage.payload.cascades[0]!.refresh).toBe(true);
+    uniforms.writeShadows(eye, target, up, 1, 800, 600, NO_INSETS, 1);
+    expect(shadowStage.payload.cascadeCount).toBe(Math.max(1, all - 1));
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('clears the wake trail on a snap and writes the water effects each frame', () => {
+    const { uniforms, writes } = build('extra-high');
+    writes.mockClear();
+    uniforms.writeWaterFx(true, 0, 0, 1, false, null);
+    uniforms.snapWakeTrail(500, 500);
+    uniforms.writeWaterFx(true, 500, 500, 2, false, null);
+    expect(writes.mock.calls.filter(([buf]) => buf === uniforms.waterFxUniforms)).toHaveLength(2);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('stamps the wake ring with the speed-scaled strength it is given (#1166)', () => {
+    const packed = (strength: number): number[] => {
+      const { uniforms, writes } = build('extra-high');
+      writes.mockClear();
+      uniforms.writeWaterFx(true, 0, 0, 1, false, null, strength);
+      const call = writes.mock.calls.find(([buf]) => buf === uniforms.waterFxUniforms);
+      const data = Array.from(call![2] as Float32Array);
+      uniforms.dispose();
+      releaseTelemetry();
+      return data;
+    };
+    expect(packed(0.25)).not.toEqual(packed(1));
+  });
+});
