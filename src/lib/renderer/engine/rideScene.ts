@@ -203,6 +203,7 @@ import { recordClearance } from './clearance';
 import { createPixelProbe } from './pixelProbe';
 import { assembleRenderStats, emptyPanelStats, writePanelStats } from './frameRenderStats';
 import { clearRenderStats, recordRenderStats } from '../renderStats';
+import { recordRowFrame } from '../rowPerformance';
 
 /** #737 FR3 — passes whose draws `renderStats.groups` already counts one by one. */
 const GROUPED_PASSES = new Set(['scenery', 'sceneryMesh', 'buildings']);
@@ -529,6 +530,10 @@ export interface RideSceneOpts {
    */
   glbDecoderPool?: GlbDecoderPoolOptions;
 }
+
+/** #1187 FR1 — frames in the panel's GPU-time window, and how often it is re-sorted. */
+const GPU_WINDOW_FRAMES = 120;
+const GPU_SUMMARY_EVERY_FRAMES = 15;
 
 export interface RideSceneHandle {
   readonly device: GPUDevice;
@@ -2460,6 +2465,10 @@ export const createRideScene = async (
   let lastDrawMs = -1;
   let resumePending = false;
   const pacing = createFramePacing();
+  // #1187 FR1 — the panel's GPU time: a median over the last ~2 s of frames,
+  // re-summarised every few frames rather than sorted each one.
+  const gpuWindow = createFramePacing(GPU_WINDOW_FRAMES);
+  const gpuSummary = summariseFramePacing(gpuWindow);
   const panelStats = emptyPanelStats();
 
   const drawFrame = (): void => {
@@ -3637,6 +3646,8 @@ export const createRideScene = async (
     // #584 AC3: the GPU-side frame time, read back one frame behind by the
     // timer's bracket passes. Stays 0 when the adapter has no `timestamp-query`.
     telemetry.frameStats.gpuMs = gpuTimer?.gpuMs ?? 0;
+    if (telemetry.frameStats.gpuMs > 0) recordFrameDt(gpuWindow, telemetry.frameStats.gpuMs);
+    if (telemetry.frameStats.frame % GPU_SUMMARY_EVERY_FRAMES === 0) summariseFramePacing(gpuWindow, gpuSummary);
     let draws = 0;
     let otherPasses = 0;
     for (const p of graph.passes) {
@@ -3663,8 +3674,18 @@ export const createRideScene = async (
       pacing: telemetry.framePacing,
       tier: opts.tier,
       now: Date.now(),
+      gpuMedianMs: gpuSummary.p50,
     });
     recordRenderStats(panelStats);
+    // #1187 FR7 — the row's frame times, for the session telemetry.
+    if (!resuming && realDtMs > 0) {
+      recordRowFrame({
+        tier: panelStats.performanceMode,
+        dtMs: realDtMs,
+        gpuMs: telemetry.frameStats.gpuMs,
+        cpuMs: telemetry.frameStats.cpuMs,
+      });
+    }
     let trees = 0;
     let meshes = 0;
     let treesDrawn = 0;

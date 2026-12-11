@@ -43,6 +43,7 @@ import {
   loadBestSessionOnRoute,
 } from '../adapters/localStorageWorkoutStore';
 import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
+import { beginRowPerformance, readRowPerformance, type RowPerformanceSummary } from '../renderer/rowPerformance';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
 import type { SessionState, RowerType } from './sessionStore.svelte';
 import type { GhostChoice } from './ghostChoice';
@@ -128,6 +129,10 @@ export interface RideSessionDeps {
   /** Frame scheduler, injected so a test runs the deferred updates synchronously. */
   raf: (cb: () => void) => void;
   now: () => number;
+  /** #1086 — the session beacon, injected so a test can read what it sends. */
+  shipGameSession: typeof shipGameSession;
+  /** #1187 FR7 — what the row cost to draw: begun with the row, read at its end. */
+  rowPerformance: { begin(): void; read(): RowPerformanceSummary | null };
 }
 
 const defaultDeps = (): RideSessionDeps => ({
@@ -142,6 +147,8 @@ const defaultDeps = (): RideSessionDeps => ({
       ? (cb) => void requestAnimationFrame(() => cb())
       : (cb) => void setTimeout(cb, 0),
   now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+  shipGameSession,
+  rowPerformance: { begin: beginRowPerformance, read: readRowPerformance },
 });
 
 export class RideSessionStore {
@@ -607,6 +614,7 @@ export class RideSessionStore {
   /** Seed the recording session when it starts (App's sessionStarted listener). */
   onStarted(session: WorkoutSession | null): void {
     this.currentSession = session ?? null;
+    if (session) this.#deps.rowPerformance.begin();
   }
 
   /**
@@ -720,7 +728,8 @@ export class RideSessionStore {
             : 'unknown';
       const startedAt = completed.startTime.getTime();
       const endedAt = completed.endTime ? completed.endTime.getTime() : this.#deps.now();
-      shipGameSession({
+      const perf = this.#deps.rowPerformance.read();
+      this.#deps.shipGameSession({
         id: completed.id,
         startedAt,
         endedAt,
@@ -731,8 +740,13 @@ export class RideSessionStore {
         playerCount: 1,
         deviceKind,
         deviceLabel: null,
-        tier: null,
+        tier: perf?.tier ?? null,
         outcome: 'completed',
+        renderScale: perf ? perf.renderScale : null,
+        governorSteps: perf ? perf.governorSteps : null,
+        frameP50Ms: perf ? perf.frameP50Ms : null,
+        frameP95Ms: perf ? perf.frameP95Ms : null,
+        gpuP95Ms: perf ? perf.gpuP95Ms : null,
       });
     } catch (err) {
       console.warn('[RideSession] game-telemetry ship failed:', err);
