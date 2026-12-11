@@ -255,6 +255,10 @@ interface InstanceGroup {
 
 interface RegisteredMesh {
   id: string;
+  /** #1149 — the LOD0's bounding radius about its origin, for caster boxes. */
+  casterRadius: number;
+  /** #1149 — world box of the current instances, padded by radius × scale; null with none. */
+  casterBox: Float32Array | null;
   positionBuffer: GPUBuffer;
   normalBuffer: GPUBuffer;
   colorBuffer: GPUBuffer;
@@ -429,6 +433,14 @@ export interface SceneryMeshPass extends Pass {
    * dropped or given new instances: the static shadow cache is stale.
    */
   readonly staticCasterVersion: number;
+  /**
+   * #1149 — whether any static caster change after `version` happened where
+   * `touches` says it matters. Each change is visited with the world box it
+   * spans (`[minX, minY, minZ, maxX, maxY, maxZ]`), or null when unknown; a
+   * `version` older than the kept history counts as changed. Lets the static
+   * shadow cache keep a cascade a far-off change cannot reach.
+   */
+  staticCastersChangedSince(version: number, touches: (box: Float32Array | null) => boolean): boolean;
   /**
    * #727 FR3 — drop a mesh and free its GPU buffers; it can be registered
    * again later. Meshes in an instance group cannot be dropped.
@@ -765,10 +777,53 @@ export const createSceneryMeshPass = async ({
     };
   };
 
-  // #1187 FR3 — the static shadow cache's staleness counter.
+  // #1187 FR3 — the static shadow cache's staleness counter. #1149 — each
+  // bump keeps the box it spans, so a cascade it cannot reach stays cached.
   let staticCasterVersion = 0;
-  const noteCasterChange = (mesh: { castsShadow: boolean; dynamic: boolean }): void => {
-    if (mesh.castsShadow && !mesh.dynamic) staticCasterVersion += 1;
+  const CASTER_HISTORY = 64;
+  const casterHistory: { version: number; box: Float32Array | null }[] = [];
+  const noteCasterChange = (mesh: { castsShadow: boolean; dynamic: boolean }, box: Float32Array | null): void => {
+    if (!mesh.castsShadow || mesh.dynamic) return;
+    staticCasterVersion += 1;
+    casterHistory.push({ version: staticCasterVersion, box });
+    if (casterHistory.length > CASTER_HISTORY) casterHistory.shift();
+  };
+  const staticCastersChangedSince = (version: number, touches: (box: Float32Array | null) => boolean): boolean => {
+    if (version >= staticCasterVersion) return false;
+    const oldest = casterHistory[0];
+    if (!oldest || oldest.version > version + 1) return true;
+    for (const change of casterHistory) {
+      if (change.version <= version) continue;
+      if (change.box === null || touches(change.box)) return true;
+    }
+    return false;
+  };
+  /** World box of `instances` (translation ± radius × scale), or null for none. */
+  const instancesBox = (instances: readonly SceneryInstance[], count: number, radius: number): Float32Array | null => {
+    if (count === 0) return null;
+    const box = new Float32Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+    for (let i = 0; i < count; i += 1) {
+      const inst = instances[i];
+      if (inst === undefined) continue;
+      const m = isStyled(inst) ? inst.model : inst;
+      const r = radius * maxScale(m) + 1;
+      const x = m[12] ?? 0, y = m[13] ?? 0, z = m[14] ?? 0;
+      if (x - r < box[0]!) box[0] = x - r;
+      if (y - r < box[1]!) box[1] = y - r;
+      if (z - r < box[2]!) box[2] = z - r;
+      if (x + r > box[3]!) box[3] = x + r;
+      if (y + r > box[4]!) box[4] = y + r;
+      if (z + r > box[5]!) box[5] = z + r;
+    }
+    return box;
+  };
+  const unionBox = (a: Float32Array | null, b: Float32Array | null): Float32Array | null => {
+    if (!a) return b;
+    if (!b) return a;
+    return new Float32Array([
+      Math.min(a[0]!, b[0]!), Math.min(a[1]!, b[1]!), Math.min(a[2]!, b[2]!),
+      Math.max(a[3]!, b[3]!), Math.max(a[4]!, b[4]!), Math.max(a[5]!, b[5]!),
+    ]);
   };
 
   const register = (input: SceneryMeshInput): void => {
@@ -872,6 +927,8 @@ export const createSceneryMeshPass = async ({
       translucentBindGroup,
       castsShadow: input.castsShadow ?? true,
       dynamic: input.dynamic === true,
+      casterRadius: meshRadius(input.positions),
+      casterBox: null,
       cull:
         input.cullCellMetres && !group
           ? { cellMetres: input.cullCellMetres, drawDistance: Math.max(0, input.drawDistanceMetres ?? 0), shadowDistance: Math.max(0, input.shadowDistanceMetres ?? 0), radius: meshRadius(input.positions), layout: null, runs: new Uint32Array(0), farRuns: new Uint32Array(0) }
@@ -883,7 +940,7 @@ export const createSceneryMeshPass = async ({
       bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_MESH_PARAMS_BYTES,
     });
     residentBytes += registry.get(input.id)!.bytes;
-    noteCasterChange(registry.get(input.id)!);
+    // #1149 — a mesh with no instances yet casts nothing: no cache change.
   };
 
   const setAlbedo = (id: string, texture: GPUTexture | null): void => {
@@ -905,8 +962,14 @@ export const createSceneryMeshPass = async ({
   const setInstances = (id: string, instances: readonly SceneryInstance[]): void => {
     const mesh = registry.get(id);
     if (!mesh) return;
-    noteCasterChange(mesh);
     const count = Math.min(instances.length, mesh.maxInstances);
+    if (mesh.castsShadow && !mesh.dynamic) {
+      // #1149 — where the casters were and where they are now.
+      const box = instancesBox(instances, count, mesh.casterRadius);
+      const changed = unionBox(mesh.casterBox, box);
+      mesh.casterBox = box;
+      if (changed) noteCasterChange(mesh, changed);
+    }
     mesh.instanceCount = count;
     mesh.translucentCount = 0;
     // #727 FR1 — a culled mesh stores its instances cell by cell.
@@ -1149,10 +1212,11 @@ export const createSceneryMeshPass = async ({
     get staticCasterVersion() {
       return staticCasterVersion;
     },
+    staticCastersChangedSince,
     unregister(id: string) {
       const mesh = registry.get(id);
       if (!mesh || mesh.group) return false;
-      noteCasterChange(mesh);
+      if (mesh.casterBox) noteCasterChange(mesh, mesh.casterBox);
       destroyMesh(mesh);
       residentBytes -= mesh.bytes;
       registry.delete(id);

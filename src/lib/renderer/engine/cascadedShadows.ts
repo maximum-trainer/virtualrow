@@ -281,6 +281,38 @@ export const staticCacheHolds = (
   return d + need.radius <= cache.radius;
 };
 
+/** Padding, in metres, for texel snapping of the cached cascade's light box. */
+const COVER_PAD_M = 2;
+
+/**
+ * #1149 — whether a static caster change inside world box `box`
+ * (`[minX, minY, minZ, maxX, maxY, maxZ]`) can draw into `cache`. The cached
+ * cascade draws only what falls inside its light-space square (centre ±
+ * radius across the light), so a box whose projection across the light
+ * misses that square cannot change it, however near or far along the light.
+ * An invalid cache is redrawn anyway, so it "covers" everything.
+ */
+export const staticCacheCovers = (cache: StaticCascadeCache, box: ArrayLike<number>): boolean => {
+  if (!cache.valid) return true;
+  lightBasis(cache.lightDir);
+  const { lightRight, lightUp } = scratch;
+  const r = cache.radius + COVER_PAD_M;
+  let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = (corner & 1 ? box[3] : box[0]) ?? 0;
+    const y = (corner & 2 ? box[4] : box[1]) ?? 0;
+    const z = (corner & 4 ? box[5] : box[2]) ?? 0;
+    const dx = x - cache.centre[0], dy = y - cache.centre[1], dz = z - cache.centre[2];
+    const pr = dx * lightRight[0] + dy * lightRight[1] + dz * lightRight[2];
+    const pu = dx * lightUp[0] + dy * lightUp[1] + dz * lightUp[2];
+    if (pr < minR) minR = pr;
+    if (pr > maxR) maxR = pr;
+    if (pu < minU) minU = pu;
+    if (pu > maxU) maxU = pu;
+  }
+  return maxR >= -r && minR <= r && maxU >= -r && minU <= r;
+};
+
 /** Re-centre `cache` on `need`, widened by {@link STATIC_CACHE_MARGIN}, and fit its matrix. */
 export const refitStaticCascadeCache = (
   cache: StaticCascadeCache,
