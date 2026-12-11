@@ -1,0 +1,303 @@
+"""Tier D-OSM: the generic OSM-building kit by profile and size band (#890 FR3).
+
+Split out of `scripts/build_scenery.py` (#1141 FR2); statements are verbatim."""
+import cadquery as cq  # noqa: F401
+import sys, os, math, traceback, tempfile, random  # noqa: F401,E401
+from pathlib import Path  # noqa: F401
+import numpy as np  # noqa: F401
+import json as _json  # noqa: F401
+import struct as _struct  # noqa: F401
+
+from .palette import (  # noqa: F401
+    CHIM,
+    FRAME_STL,
+    LOUVRE,
+    MILL_BRK,
+    OSM_APT_BALC,
+    OSM_APT_JOINT,
+    OSM_APT_WALL,
+    OSM_CH_CROSS,
+    OSM_CH_ROOF,
+    OSM_CH_SPIRE,
+    OSM_CH_WALL,
+    OSM_COM_FASCIA,
+    OSM_COM_GLAZE,
+    OSM_COM_WALL,
+    OSM_HOUSE_DOOR,
+    OSM_HOUSE_ROOF,
+    OSM_HOUSE_WALL,
+    OSM_IND_ROOF,
+    OSM_IND_ROOF_RIB,
+    OSM_IND_WALL,
+    OSM_RES_ROOF,
+    OSM_RES_TRIM,
+    OSM_RES_WALL,
+    PUB_SIGN,
+)
+from .core import (  # noqa: F401
+    box,
+    cone,
+    cyl,
+    gable,
+    pyramid,
+)
+
+# --- residential: brick block with a hip or gable roof ---
+def d_osm_residential_small():  # 8 x 7 x 6
+    p=[]
+    p.append((box(8000,7000,3200,(0,0,1600)), OSM_RES_WALL))
+    p.append((gable(8000,7000,3200,6000,0,0,0), OSM_RES_ROOF))
+    p.append((box(900,200,2000,(0,3550,1000)), OSM_HOUSE_DOOR))        # front door
+    for xo in (-2600, 2600):
+        p.append((box(900,80,1200,(xo,3580,2000)), OSM_COM_GLAZE))     # window
+    p.append((box(600,600,1200,(-3000,0,6400)), CHIM))
+    return "d-osm","8000 x 7000 x 6000mm (OSM residential small)",p
+
+def d_osm_residential_medium():  # 14 x 10 x 13
+    p=[]
+    p.append((box(14000,10000,10000,(0,0,5000)), OSM_RES_WALL))
+    p.append((pyramid(14000,10000,10000,3000,0,0), OSM_RES_ROOF))      # hipped roof
+    for z in (2200, 5400, 8600):
+        for xo in (-5000, -1700, 1700, 5000):
+            p.append((box(900,80,1400,(xo,5020,z)), OSM_COM_GLAZE))    # window strip
+    p.append((box(1800,300,2600,(0,5100,1300)), OSM_RES_TRIM))         # entrance surround
+    p.append((box(1400,200,2300,(0,5150,1150)), OSM_HOUSE_DOOR))
+    return "d-osm","14000 x 10000 x 13000mm (OSM residential medium)",p
+
+def d_osm_residential_large():  # 18 x 14 x 25
+    p=[]
+    p.append((box(18000,14000,24000,(0,0,12000)), OSM_RES_WALL))
+    p.append((box(18400,14400,600,(0,0,24300)), OSM_RES_TRIM))         # parapet cornice
+    for i in range(7):
+        z = 1800 + i*3200
+        p.append((box(18100,14100,200,(0,0,z+1500)), OSM_RES_ROOF))    # floor band
+        for yo, yfront in ((7050,1), (-7050,-1)):
+            for xo in range(-7000, 7001, 2300):
+                p.append((box(1400,80,1600,(xo,yo,z)), OSM_COM_GLAZE))
+    p.append((box(2400,300,2600,(0,7150,1300)), OSM_RES_TRIM))         # street entrance
+    p.append((box(1800,200,2300,(0,7200,1150)), OSM_HOUSE_DOOR))
+    return "d-osm","18000 x 14000 x 25000mm (OSM residential large)",p
+
+# --- commercial: block + glazing bands + parapet, no visible pitched roof ---
+def d_osm_commercial_small():  # 12 x 8 x 6
+    p=[]
+    p.append((box(12000,8000,5500,(0,0,2750)), OSM_COM_WALL))
+    p.append((box(12200,8200,600,(0,0,5800)), OSM_COM_FASCIA))         # parapet
+    p.append((box(11000,80,2600,(0,4040,1300)), OSM_COM_GLAZE))        # shopfront
+    p.append((box(11200,150,400,(0,4100,2800)), OSM_COM_FASCIA))       # fascia band
+    p.append((box(10600,140,220,(0,4120,3000)), PUB_SIGN))             # signage strip
+    for xo in (-3600, 0, 3600):
+        p.append((box(900,80,1200,(xo,4080,4400)), OSM_COM_GLAZE))     # upstairs windows
+    return "d-osm","12000 x 8000 x 6000mm (OSM commercial small)",p
+
+def d_osm_commercial_medium():  # 20 x 14 x 14
+    p=[]
+    p.append((box(20000,14000,13500,(0,0,6750)), OSM_COM_WALL))
+    p.append((box(20400,14400,800,(0,0,13900)), OSM_COM_FASCIA))       # parapet cap
+    for i in range(4):
+        z = 1500 + i*3000
+        p.append((box(20200,14200,1400,(0,0,z)), OSM_COM_GLAZE))       # glazing band
+    for xo in range(-9000, 9001, 2400):
+        p.append((box(200,14300,13500,(xo,0,6750)), FRAME_STL))        # mullions
+    for xo in (-9800, 9800):
+        for yo in (-6800, 6800):
+            p.append((box(400,400,13500,(xo,yo,6750)), OSM_COM_FASCIA))# corner pier
+    p.append((box(20000,2400,300,(0,7700,2700)), OSM_COM_FASCIA))      # entrance canopy
+    return "d-osm","20000 x 14000 x 14000mm (OSM commercial medium)",p
+
+def d_osm_commercial_large():  # 25 x 18 x 28
+    p=[]
+    p.append((box(25000,18000,27000,(0,0,13500)), OSM_COM_WALL))
+    p.append((box(25400,18400,1000,(0,0,27700)), OSM_COM_FASCIA))      # parapet
+    for i in range(8):
+        z = 1800 + i*3200
+        p.append((box(25200,18200,1800,(0,0,z)), OSM_COM_GLAZE))
+    for xo in range(-11000, 11001, 2500):
+        p.append((box(200,18300,27000,(xo,0,13500)), FRAME_STL))       # mullions
+    for xo in (-12300, 12300):
+        for yo in (-8800, 8800):
+            p.append((box(500,500,27000,(xo,yo,13500)), OSM_COM_FASCIA))
+    p.append((box(25000,3000,350,(0,9800,3000)), OSM_COM_FASCIA))      # lobby canopy
+    p.append((box(16000,10000,2200,(0,0,28800)), FRAME_STL))           # roof plant
+    return "d-osm","25000 x 18000 x 28000mm (OSM commercial large)",p
+
+# --- industrial: sheds / warehouses with shallow gables and vents ---
+def d_osm_industrial_small():  # 15 x 10 x 5
+    p=[]
+    p.append((box(15000,10000,3500,(0,0,1750)), OSM_IND_WALL))
+    p.append((gable(15000,10000,3500,5000,0,0,0), OSM_IND_ROOF))
+    for xo in (-5000, 0, 5000):
+        p.append((box(200,10100,3500,(xo,0,1750)), OSM_IND_ROOF_RIB))  # wall rib
+    p.append((box(3600,200,2600,(0,5060,1300)), OSM_IND_ROOF_RIB))     # roller door
+    for xo in (-5500, 5500):
+        p.append((box(1600,80,1200,(xo,5060,2600)), OSM_COM_GLAZE))
+    return "d-osm","15000 x 10000 x 5000mm (OSM industrial small)",p
+
+def d_osm_industrial_medium():  # 30 x 15 x 12
+    p=[]
+    p.append((box(30000,15000,8000,(0,0,4000)), OSM_IND_WALL))
+    p.append((gable(30000,15000,8000,12000,0,0,0), OSM_IND_ROOF))
+    for xo in range(-12000, 12001, 3000):
+        p.append((box(200,15200,8000,(xo,0,4000)), OSM_IND_ROOF_RIB))
+    # clerestory
+    p.append((box(30000,2000,1200,(0,0,9200)), OSM_COM_GLAZE))
+    p.append((box(4800,200,3200,(0,7560,1600)), OSM_IND_ROOF_RIB))     # roller door
+    p.append((cyl(900,6000,(-12000,-5000,12000)), MILL_BRK))           # chimney
+    return "d-osm","30000 x 15000 x 12000mm (OSM industrial medium)",p
+
+def d_osm_industrial_large():  # 50 x 25 x 24
+    p=[]
+    p.append((box(50000,25000,18000,(0,0,9000)), OSM_IND_WALL))
+    p.append((gable(50000,25000,18000,24000,0,0,0), OSM_IND_ROOF))
+    for xo in range(-22000, 22001, 4000):
+        p.append((box(240,25200,18000,(xo,0,9000)), OSM_IND_ROOF_RIB))
+    # stair tower + lift headhouse
+    p.append((box(5000,5000,22000,(-21000,-11000,11000)), OSM_IND_WALL))
+    p.append((box(5000,5000,3200,(-21000,-11000,23600)), OSM_IND_ROOF))
+    # roof-light monitors
+    for xo in (-14000, 0, 14000):
+        p.append((box(10000,3000,1600,(xo,0,19800)), OSM_COM_GLAZE))
+    p.append((cyl(1200,9000,(20000,-10000,19500)), MILL_BRK))          # chimney
+    p.append((box(7000,200,3800,(0,12560,1900)), OSM_IND_ROOF_RIB))    # roller door
+    return "d-osm","50000 x 25000 x 24000mm (OSM industrial large)",p
+
+# --- house: detached, pitched roofs, personalised silhouette ---
+def d_osm_house_small():  # 7 x 6 x 5
+    p=[]
+    p.append((box(7000,6000,2800,(0,0,1400)), OSM_HOUSE_WALL))
+    p.append((gable(7000,6000,2800,5000,0,0,0), OSM_HOUSE_ROOF))
+    p.append((box(900,200,2000,(0,3050,1000)), OSM_HOUSE_DOOR))
+    for xo in (-2200, 2200):
+        p.append((box(900,80,1100,(xo,3080,2000)), OSM_COM_GLAZE))
+    p.append((box(600,600,1400,(-2600,0,5200)), CHIM))
+    return "d-osm","7000 x 6000 x 5000mm (OSM house small)",p
+
+def d_osm_house_medium():  # 12 x 9 x 10
+    p=[]
+    p.append((box(12000,9000,5500,(0,0,2750)), OSM_HOUSE_WALL))
+    p.append((gable(12000,9000,5500,10000,0,0,0), OSM_HOUSE_ROOF))
+    p.append((box(2400,2400,2200,(0,-1200,6800)), OSM_HOUSE_WALL))     # dormer
+    p.append((gable(2400,2400,6800,8600,0,-1200,0), OSM_HOUSE_ROOF))
+    p.append((box(1000,200,2200,(0,4550,1100)), OSM_HOUSE_DOOR))
+    for xo in (-3800, 3800):
+        p.append((box(1200,80,1400,(xo,4580,3000)), OSM_COM_GLAZE))
+    p.append((box(800,800,1800,(-4500,0,9400)), CHIM))
+    return "d-osm","12000 x 9000 x 10000mm (OSM house medium)",p
+
+def d_osm_house_large():  # 16 x 12 x 23 (manor / big detached villa)
+    p=[]
+    p.append((box(16000,12000,15000,(0,0,7500)), OSM_HOUSE_WALL))
+    p.append((pyramid(16000,12000,15000,8000,0,0), OSM_HOUSE_ROOF))    # steep hip roof
+    p.append((box(4500,4500,19000,(-5750,-6000,9500)), OSM_HOUSE_WALL))# corner turret
+    p.append((cone(2600,100,4000,(-5750,-6000,19000)), OSM_HOUSE_ROOF))
+    # bay window front
+    p.append((box(3400,1400,4200,(0,7000,2100)), OSM_HOUSE_WALL))
+    for xo in (-1200, 0, 1200):
+        p.append((box(900,80,2400,(xo,7700,2000)), OSM_COM_GLAZE))
+    # entrance porch
+    p.append((box(2800,1200,3200,(0,6600,1600)), OSM_RES_TRIM))
+    p.append((box(1600,200,2400,(0,7200,1200)), OSM_HOUSE_DOOR))
+    # window grid
+    for z in (6000, 10000):
+        for xo in range(-6000, 6001, 3000):
+            p.append((box(1100,80,1600,(xo,6080,z)), OSM_COM_GLAZE))
+    p.append((box(900,900,2000,(5500,2000,16600)), CHIM))
+    return "d-osm","16000 x 12000 x 23000mm (OSM house large)",p
+
+# --- apartments: slab blocks with balconies ---
+def d_osm_apartments_small():  # 14 x 9 x 7 (two-storey walk-up)
+    p=[]
+    p.append((box(14000,9000,6500,(0,0,3250)), OSM_APT_WALL))
+    p.append((box(14200,9200,400,(0,0,6700)), OSM_APT_JOINT))          # parapet
+    # entry stair + canopy
+    p.append((box(2800,1600,2400,(0,5300,1200)), OSM_APT_JOINT))
+    p.append((box(3400,2000,180,(0,5500,2600)), OSM_APT_BALC))
+    for z in (2000, 5000):
+        p.append((box(14000,600,500,(0,4600,z-200)), OSM_APT_BALC))    # balcony band
+        for xo in range(-6000, 6001, 2400):
+            p.append((box(1200,80,1400,(xo,4550,z)), OSM_COM_GLAZE))
+    return "d-osm","14000 x 9000 x 7000mm (OSM apartments small)",p
+
+def d_osm_apartments_medium():  # 22 x 12 x 14
+    p=[]
+    p.append((box(22000,12000,13500,(0,0,6750)), OSM_APT_WALL))
+    p.append((box(22400,12400,500,(0,0,13800)), OSM_APT_JOINT))        # parapet
+    for i in range(4):
+        z = 2200 + i*3100
+        p.append((box(22000,600,600,(0,6100,z)), OSM_APT_BALC))
+        p.append((box(22200,12200,120,(0,0,z+1500)), OSM_APT_JOINT))   # floor band
+        for xo in range(-9500, 9501, 2400):
+            p.append((box(1300,80,1600,(xo,6050,z)), OSM_COM_GLAZE))
+    for xo in range(-9500, 9501, 4800):
+        p.append((box(200,12200,13500,(xo,0,6750)), OSM_APT_JOINT))    # party-wall joint
+    return "d-osm","22000 x 12000 x 14000mm (OSM apartments medium)",p
+
+def d_osm_apartments_large():  # 30 x 15 x 28
+    p=[]
+    p.append((box(30000,15000,27000,(0,0,13500)), OSM_APT_WALL))
+    p.append((box(30400,15400,800,(0,0,27500)), OSM_APT_JOINT))        # parapet
+    for i in range(9):
+        z = 2000 + i*2900
+        p.append((box(30000,600,700,(0,7600,z)), OSM_APT_BALC))
+        p.append((box(30200,15200,200,(0,0,z+1500)), OSM_APT_JOINT))
+        for xo in range(-13500, 13501, 2200):
+            p.append((box(1300,80,1700,(xo,7550,z)), OSM_COM_GLAZE))
+    for xo in range(-13000, 13001, 5000):
+        p.append((box(240,15200,27000,(xo,0,13500)), OSM_APT_JOINT))
+    p.append((box(12000,8000,1800,(0,0,28400)), OSM_APT_JOINT))        # roof plant
+    return "d-osm","30000 x 15000 x 28000mm (OSM apartments large)",p
+
+# --- church: nave + roof + tower + spire, scaled by band ---
+def d_osm_church_small():  # 8 x 5 x 7 (chapel)
+    p=[]
+    p.append((box(8000,5000,3500,(0,0,1750)), OSM_CH_WALL))
+    p.append((gable(8000,5000,3500,6000,0,0,0), OSM_CH_ROOF))
+    # tiny belfry at the ridge
+    p.append((box(1200,1200,900,(-3000,0,6000)), OSM_CH_WALL))
+    p.append((pyramid(1400,1400,6900,2000,-3000,0), OSM_CH_SPIRE))
+    p.append((box(80,600,200,(-3000,0,9000)), OSM_CH_CROSS))           # cross
+    p.append((box(1000,200,2200,(0,2550,1100)), OSM_HOUSE_DOOR))
+    for xo in (-1800, 1800):
+        p.append((box(600,80,1400,(xo,2580,2000)), OSM_COM_GLAZE))     # lancet
+    return "d-osm","8000 x 5000 x 7000mm (OSM church small)",p
+
+def d_osm_church_medium():  # 12 x 7 x 15
+    p=[]
+    p.append((box(12000,7000,5000,(2000,0,2500)), OSM_CH_WALL))        # nave
+    p.append((gable(12000,7000,5000,9000,2000,0,0), OSM_CH_ROOF))
+    p.append((box(4500,4500,14000,(-5500,0,7000)), OSM_CH_WALL))       # tower
+    p.append((box(4700,4700,1000,(-5500,0,14500)), LOUVRE))            # belfry louvres
+    p.append((pyramid(4700,4700,15000,6000,-5500,0), OSM_CH_SPIRE))    # spire
+    p.append((box(120,900,300,(-5500,0,21500)), OSM_CH_CROSS))
+    # arched entrance
+    p.append((box(1800,300,2600,(2000,3650,1300)), OSM_RES_TRIM))
+    p.append((box(1400,200,2300,(2000,3700,1150)), OSM_HOUSE_DOOR))
+    for xo in (-1500, 1500, 5500):
+        p.append((box(700,80,2200,(xo,3580,3100)), OSM_COM_GLAZE))     # lancets along nave
+    return "d-osm","12000 x 7000 x 15000mm (OSM church medium)",p
+
+def d_osm_church_large():  # 20 x 10 x 32 (nave + aisles + west tower + spire)
+    p=[]
+    p.append((box(20000,10000,8000,(3000,0,4000)), OSM_CH_WALL))       # nave
+    p.append((gable(20000,10000,8000,14000,3000,0,0), OSM_CH_ROOF))
+    # aisles
+    for yo in (-6500, 6500):
+        p.append((box(20000,3000,4500,(3000,yo,2250)), OSM_CH_WALL))
+        p.append((gable(20000,3000,4500,7200,3000,yo,0), OSM_CH_ROOF))
+    # west tower + spire
+    p.append((box(7000,7000,22000,(-7500,0,11000)), OSM_CH_WALL))
+    p.append((box(7200,7200,1600,(-7500,0,22800)), LOUVRE))            # belfry
+    p.append((pyramid(7200,7200,23600,8000,-7500,0), OSM_CH_SPIRE))
+    p.append((box(180,1400,400,(-7500,0,32200)), OSM_CH_CROSS))
+    # corner pinnacles on tower
+    for xo in (-10500, -4500):
+        for yo in (-3000, 3000):
+            p.append((cone(600,80,2400,(xo,yo,22000)), OSM_CH_SPIRE))
+    # clerestory windows + nave lancets
+    for xo in range(-6000, 12001, 2400):
+        p.append((box(900,80,2200,(xo,5080,10600)), OSM_COM_GLAZE))
+        p.append((box(600,80,2400,(xo,5080,3000)), OSM_COM_GLAZE))
+    # arched west entrance under tower
+    p.append((box(2400,300,3400,(-7500,3700,1700)), OSM_RES_TRIM))
+    p.append((box(1800,200,3000,(-7500,3750,1500)), OSM_HOUSE_DOOR))
+    return "d-osm","20000 x 10000 x 32000mm (OSM church large)",p
