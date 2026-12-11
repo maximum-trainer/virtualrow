@@ -35,6 +35,21 @@ const input = (over: Partial<CoursePlacementInput> = {}): CoursePlacementInput =
 const sceneryRoute = (extra: Record<string, unknown>) => ({ pools: [], ...extra });
 
 describe('placeCourse', () => {
+  it('places the extra furniture it is handed, given the composed placements (#1146 FR7)', () => {
+    let seen: readonly unknown[] | null = null;
+    const course = placeCourse(
+      input({
+        extraFurniture: (composed) => {
+          seen = composed;
+          return [{ id: 'b04-boat-rack-outdoor' as never, progress: 0.02, side: 'left', kind: 'furniture' }];
+        },
+      }),
+    );
+    expect(seen).not.toBeNull();
+    expect(course.sceneryInstanceMats.get('b04-boat-rack-outdoor')?.length).toBe(1);
+    releaseTelemetry();
+  });
+
   it('registers every course model, and places the finish tower on a plain course', () => {
     const course = placeCourse(input());
     for (const id of COURSE_FURNITURE_MODELS) expect(course.sceneryInstanceMats.has(id)).toBe(true);

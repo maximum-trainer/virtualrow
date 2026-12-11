@@ -678,6 +678,36 @@ describe('RouteEnrichmentService', () => {
       expect(strip.left + strip.right).toMatch(/^[grvsk]+$/);
     });
 
+    it('asks for the footways, paths and cycleways beside the route, and records the towpath (#1146 FR3)', async () => {
+      const towpath: OverpassElement = {
+        type: 'way',
+        id: 77,
+        tags: { highway: 'footway' },
+        // The route moved ~20 m east: the right bank's towpath.
+        geometry: routeFixture.coordinates.map((c) => ({ lat: c.lat, lon: c.lng + 0.0003 })),
+      };
+      const stub = createFetchStub({ elements: [...DEFAULT_OVERPASS_ELEMENTS, towpath] });
+      const service = new RouteEnrichmentService(stub.fetch, localStorage);
+      const enrichment = await service.enrichRoute(routeFixture);
+      expect(stub.overpassCalls()[1]?.query).toContain('way["highway"~"^(footway|path|cycleway)$"](around:80,');
+      const strip = enrichment.towpaths!;
+      expect(strip.left).toMatch(/^-+$/);
+      expect(strip.right).toMatch(/[a-z]/);
+    });
+
+    it('asks for the rowing clubs and records the named ones beside the route (#1146 FR6)', async () => {
+      const clubNode: OverpassElement = { type: 'node', id: 88, tags: { sport: 'rowing', name: 'Test Rowing Club' }, lat: 51.5006, lon: -0.1094 };
+      const stub = createFetchStub({ elements: [...DEFAULT_OVERPASS_ELEMENTS, clubNode] });
+      const enrichment = await new RouteEnrichmentService(stub.fetch, localStorage).enrichRoute(routeFixture);
+      expect(stub.overpassCalls()[1]?.query).toContain('nwr["sport"~"rowing"](around:');
+      expect(enrichment.rowingClubs?.map((c) => c.name)).toEqual(['Test Rowing Club']);
+    });
+
+    it('leaves the towpath out when neither bank has one', async () => {
+      const enrichment = await new RouteEnrichmentService(createFetchStub().fetch, localStorage).enrichRoute(routeFixture);
+      expect(enrichment.towpaths).toBeUndefined();
+    });
+
     it('retries a failed query once on the mirror', async () => {
       const stub = createFetchStub({ primaryStatus: 504 });
       const service = new RouteEnrichmentService(stub.fetch, localStorage);

@@ -38,6 +38,7 @@ class SessionStub implements RideSessionSession {
     tick: vi.fn(),
     speedFactor: undefined as number | undefined,
     progress: null,
+    isRunning: false as boolean,
   };
   get selectedRowerConnected(): boolean {
     return this.activeRowerType === 'pm5' ? this.pm5Connected : this.ftmsConnected;
@@ -480,6 +481,13 @@ describe('RideSessionStore', () => {
     });
     stop();
     teardown();
+  });
+
+  it('frame() tells the engine when a structured workout runs, for the coach launch (#1146 FR4)', () => {
+    const { ride, session } = setup({ route: route(2) });
+    expect(ride.frame().structuredWorkout).toBe(false);
+    session.currentWorkout.isRunning = true;
+    expect(ride.frame().structuredWorkout).toBe(true);
   });
 
   it('turns around instead of lapping when the target outruns an open route (#748)', () => {

@@ -574,6 +574,42 @@ export interface Rower3DWaterState {
   updates: number;
 }
 
+/** #1146 FR2 — `__ROWER3D_WILDLIFE`: the ducks and swans. */
+export interface Rower3DWildlife {
+  total: number;
+  drawn: number;
+  scattered: number;
+  /** Bird kit GLBs that failed to load (they stay undrawn). */
+  kitFailed: number;
+  near: { kind: string; s: number; d: number; mode: string; gapM: number }[];
+}
+
+/** #1146 FR3 / FR7 — `__ROWER3D_FIGURES`: the people on the towpaths and at the start venue. */
+export interface Rower3DFigures {
+  /** Figures on the route. */
+  total: number;
+  /** Figures drawn this frame (none below tier medium). */
+  drawn: number;
+  /** Part instances drawn this frame (torso, head, limbs, bikes, boats). */
+  parts: number;
+  /** Figure kit GLBs that failed to load. */
+  kitFailed: number;
+  /** Drawn figures, nearest the boat first. */
+  near: { kind: string; s: number; d: number; phase: number; gapM: number }[];
+  /** #1146 FR7 — the club at the start, when there is one. */
+  startVenue: { name: string; side: 'left' | 'right'; source: 'venue-kit' | 'osm' } | null;
+}
+
+/** #1146 FR4 — `__ROWER3D_COACH_LAUNCH`: the coach launch. */
+export interface Rower3DCoachLaunch {
+  visible: boolean;
+  s: number;
+  lateral: number;
+  /** Metres ahead (+) or behind (−) the boat, along the course. */
+  gapM: number;
+  kitFailed: boolean;
+}
+
 export interface TelemetryHandles {
   renderStats: Rower3DRenderStats;
   frameStats: Rower3DFrameStats;
@@ -604,6 +640,9 @@ export interface TelemetryHandles {
   banner: Rower3DBanner;
   conditions: Rower3DConditions;
   waterState: Rower3DWaterState;
+  wildlife: Rower3DWildlife;
+  figures: Rower3DFigures;
+  coachLaunch: Rower3DCoachLaunch;
   /** #731 VP-13 FR4 — `__ROWER3D_SURFACE`: CSS and backing size, scale, AA. */
   surface: Rower3DSurface;
 }
@@ -741,6 +780,9 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     fleet: { model: 'none', members: [] },
     speed: { value: 0 },
     banner: { visible: false, message: '', variant: '' },
+    coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false },
+    wildlife: { total: 0, drawn: 0, scattered: 0, kitFailed: 0, near: [] },
+    figures: { total: 0, drawn: 0, parts: 0, kitFailed: 0, near: [], startVenue: null },
     waterState: { name: 'flat', windStrength: 0, waveScale: 1, chopScale: 1, sprayScale: 1, updates: 0 },
     conditions: {
       name: 'default',
@@ -793,6 +835,9 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     w['__ROWER3D_BANNER'] = handles.banner;
     w['__ROWER3D_CONDITIONS'] = handles.conditions;
     w['__ROWER3D_WATER_STATE'] = handles.waterState;
+    w['__ROWER3D_WILDLIFE'] = handles.wildlife;
+    w['__ROWER3D_FIGURES'] = handles.figures;
+    w['__ROWER3D_COACH_LAUNCH'] = handles.coachLaunch;
   }
   return handles;
 };
@@ -884,6 +929,10 @@ export const releaseTelemetry = (handles?: TelemetryHandles): void => {
     '__ROWER3D_SET_CONDITIONS',
     '__ROWER3D_WATER_STATE',
     '__ROWER3D_SET_WATER_STATE',
+    '__ROWER3D_WILDLIFE',
+    '__ROWER3D_PLACE_BIRD',
+    '__ROWER3D_FIGURES',
+    '__ROWER3D_COACH_LAUNCH',
   ]) {
     delete w[key];
   }

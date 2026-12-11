@@ -9,6 +9,8 @@
 
 /// <reference types="@webgpu/types" />
 
+import type { TowpathSample } from '../../utils/towpaths';
+import type { RowingClub } from '../../utils/rowingClubs';
 import type { PoolInput } from '../plan/instancePools';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
 import type { Rower3DBuildings, Rower3DScenery } from './telemetry';
@@ -148,6 +150,14 @@ export interface SceneryRoute {
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
   /** #725 FR10 — each bank's shoreline biome along the route; grass when omitted. */
   shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
+  /**
+   * #1146 FR3 — the OSM footway or cycleway on each bank at a progress
+   * (0..1): its distance from the route line and its kind, or null where
+   * that bank has none. Omitted → no towpath figures.
+   */
+  towpathForProgress?: (progress: number, side: 'left' | 'right') => TowpathSample | null;
+  /** #1146 FR7 — the named rowing clubs beside the route (OSM), for a club start. */
+  rowingClubs?: readonly RowingClub[];
   /**
    * #745 FR1 — the route's land relief (scene units above the flat bank) at a
    * progress, from its elevation profile. Omitted → flat.
