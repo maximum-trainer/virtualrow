@@ -12,6 +12,7 @@ import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { Mat4 } from '../math/mat4';
 import sceneryMeshWgsl from './sceneryMesh.wgsl?raw';
 import { VEGETATION_WGSL } from '../../scenery/vegetationPalette';
+import { BLADE_PATTERN_WGSL } from '../../domain/bladePattern';
 import type { ShadowResources } from './bank';
 import {
   AERIAL_FOG_WGSL,
@@ -30,12 +31,6 @@ import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 
 /**
- * One instance record: a mat4 model, a tint vec4 and an effect vec4
- * (#728 VP-10, #713 D3a), 24 floats = 96 B. Mirrors `SceneryInstance`
- * in `sceneryMesh.wgsl` and `sceneryMeshDepth.wgsl`.
- */
-
-/**
  * #1146 FR1 — bytes of a mesh's uniform at group 1 binding 2: the #726
  * reveal vec4 then the motion vec4 (`MeshParams` in the WGSL).
  */
@@ -49,7 +44,14 @@ export const packMeshParams = (revealAt: number, drawDistance: number, sway: Swa
   return out;
 };
 
-export const SCENERY_INSTANCE_BYTES = 96;
+
+/**
+ * One instance record: a mat4 model, a tint vec4, an effect vec4
+ * (#728 VP-10, #713 D3a) and a paint vec4 (#1142 FR3: blade pattern code
+ * and two packed sRGB colours), 28 floats = 112 B. Mirrors
+ * `SceneryInstance` in `sceneryMesh.wgsl` and `sceneryMeshDepth.wgsl`.
+ */
+export const SCENERY_INSTANCE_BYTES = 112;
 const FLOATS_PER_INSTANCE = SCENERY_INSTANCE_BYTES / 4;
 
 /**
@@ -69,6 +71,11 @@ export interface SceneryInstanceStyle {
   readonly flat?: number;
   /** Share (0..1) of the distance haze it takes; 1, the default, is all of it. */
   readonly haze?: number;
+  /**
+   * #1142 FR3 — a scull's blade paint: [pattern code (0 none), base sRGB
+   * packed, accent sRGB packed, 0]. Read only by blade vertices (uv.z 4).
+   */
+  readonly paint?: readonly [number, number, number, number] | undefined;
 }
 
 export type SceneryInstance = Mat4 | SceneryInstanceStyle;
@@ -516,7 +523,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + sceneryMeshWgsl,
+    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + sceneryMeshWgsl,
   });
   const vertexBuffers: GPUVertexBufferLayout[] = [
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
@@ -1004,6 +1011,7 @@ export const createSceneryMeshPass = async ({
         slot[21] = inst.rim ?? 0;
         slot[22] = inst.flat ?? 0;
         slot[23] = inst.haze ?? 1;
+        if (inst.paint) slot.set(inst.paint, 24);
         mesh.translucent[i] = alpha < 1 ? 1 : 0;
       } else {
         slot.set(inst, 0);

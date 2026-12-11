@@ -5,6 +5,7 @@ import {
   CAMERA_VIEWS,
   COCKPIT_BOB_METRES,
   COCKPIT_EYE_HEIGHT_METRES,
+  COCKPIT_LOOK_HEIGHT_METRES,
   COCKPIT_LOOK_METRES,
   cameraTarget,
   cockpitBobMetres,
@@ -241,7 +242,27 @@ describe('camera rig', () => {
       );
       // tangent points -z, so -tangent points +z (astern).
       expect(target.lookAt[2]).toBeCloseTo(COCKPIT_LOOK_METRES);
-      expect(target.lookAt[1]).toBeCloseTo(COCKPIT_EYE_HEIGHT_METRES);
+      expect(target.lookAt[1]).toBeCloseTo(COCKPIT_LOOK_HEIGHT_METRES);
+    });
+
+    // #1142 FR5 — the stroke coach on the stretcher is in the cockpit frame.
+    // Scull space: bow +Z, the monitor's screen ~0.40 m up and 0.95 m astern
+    // of the seat (scripts/build_crew.py), the eye over the seat.
+    it('keeps the stretcher monitor inside the frame, with and without head bob (#1142 FR5)', () => {
+      const MONITOR = [0, 0.4, -0.95] as const;
+      for (const [reducedMotion, phase] of [[true, 0], [false, 0.25], [false, 0.75]] as const) {
+        const target = createRigTarget();
+        cameraTarget(
+          { boat: vec3(0, 0, 0), tangent: vec3(0, 0, 1), velocityMps: 0, view: 'cockpit', bendSign: 0, reducedMotion, strokePhase: phase },
+          target,
+        );
+        const f = [0, 1, 2].map((k) => target.lookAt[k]! - target.position[k]!);
+        const m = [0, 1, 2].map((k) => MONITOR[k]! - target.position[k]!);
+        const len = (v: number[]): number => Math.hypot(...v);
+        const angle = (Math.acos(f.reduce((a, x, k) => a + x * m[k]!, 0) / (len(f) * len(m))) * 180) / Math.PI;
+        // Inside half the vertical FOV, with a 3° margin for the screen's own size.
+        expect(angle, `reducedMotion=${reducedMotion} phase=${phase}`).toBeLessThan(target.fov / 2 - 3);
+      }
     });
 
     it('bobs with the slide, but not with reduced motion (FR4)', () => {

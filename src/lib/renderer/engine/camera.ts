@@ -73,11 +73,18 @@ const OFFSETS: Record<CameraView, ViewOffset> = {
 };
 
 /**
- * #1136 FR3 — eye height above the hull waterline at the sculler's head. A
- * seated adult's eye sits ~1.35 m above the seat; a sculler's seat sits
- * ~0.1 m above the hull, so eye ≈ 1.4 m above waterline.
+ * #1136 FR3 — eye height above the hull waterline at the sculler's head.
+ * #1142 FR5: 1.05 m, measured off the crewed scull GLB (the seat top is
+ * 0.2 m up, the head tops out near 1.15 m). The old 1.4 m sat above the
+ * rower's head, too high to look down onto the stroke coach.
  */
-export const COCKPIT_EYE_HEIGHT_METRES = 1.4;
+export const COCKPIT_EYE_HEIGHT_METRES = 1.05;
+/**
+ * #1142 FR5 — the look-at's height above the waterline, `COCKPIT_LOOK_METRES`
+ * astern: half a metre under the surface, so the eye looks ~11° down over
+ * the stern deck and the stretcher's stroke coach sits inside the bottom of the frame.
+ */
+export const COCKPIT_LOOK_HEIGHT_METRES = -0.5;
 /**
  * #1136 FR3 — distance behind the sculler the look-at falls, so the riggers
  * and blade tips sit in frame at a typical FOV.
@@ -164,7 +171,7 @@ export const cameraTarget = (
     vec3Set(
       out.lookAt,
       boat[0] - tangent[0] * COCKPIT_LOOK_METRES,
-      boat[1] + COCKPIT_EYE_HEIGHT_METRES,
+      boat[1] + COCKPIT_LOOK_HEIGHT_METRES,
       boat[2] - tangent[2] * COCKPIT_LOOK_METRES,
     );
     out.fov = reducedMotion

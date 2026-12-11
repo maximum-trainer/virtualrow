@@ -21,6 +21,12 @@
     type HatId,
   } from '../scene/rowerAppearance';
   import type { RowerAppearancePreference } from '../adapters/rowerAppearanceService';
+  import {
+    BLADE_PATTERNS,
+    BLADE_PATTERN_LABELS,
+    bladeAccentAt,
+    type BladePatternId,
+  } from '../domain/bladePattern';
   import CrewPicker from './CrewPicker.svelte';
   import type { CrewPreference } from './useCrewPreference.svelte';
   import './RowerAppearancePicker.css';
@@ -37,6 +43,25 @@
   }
 
   let { appearance, onChange, crew, onCrewChange }: Props = $props();
+
+  // #1142 FR3 — club blades: pattern chips, and a preview of the spoon.
+  const PATTERN_OPTIONS = BLADE_PATTERNS.map((id) => ({ id, label: BLADE_PATTERN_LABELS[id] }));
+  const hexOf = (id: string): string =>
+    BOAT_SLOT_PALETTE.oarBlade.find((o) => o.id === id)?.hex ?? BOAT_SLOT_PALETTE.oarBlade[0]!.hex;
+  // The hatchet outline (scripts/build_crew.py HATCHET_OUTLINE), 0.48 x 0.23 m,
+  // drawn tip right, 250 px a metre.
+  const OUTLINE: readonly (readonly [number, number])[] = [
+    [0, 0.018], [0.12, 0.042], [0.3, 0.056], [0.455, 0.06], [0.48, 0.04], [0.48, -0.13],
+    [0.462, -0.162], [0.4, -0.17], [0.26, -0.16], [0.15, -0.12], [0.06, -0.06], [0, -0.016],
+  ];
+  const outlinePoints = OUTLINE.map(([u, v]) => `${(u * 250).toFixed(1)},${((0.06 - v) * 250).toFixed(1)}`).join(' ');
+  const COLS = 24;
+  const ROWS = 12;
+  const accentCells = $derived(
+    Array.from({ length: COLS * ROWS }, (_, k) => ({ i: k % COLS, j: Math.floor(k / COLS) })).filter(({ i, j }) =>
+      bladeAccentAt(appearance.bladePattern, (i + 0.5) / COLS, 1 - (j + 0.5) / ROWS),
+    ),
+  );
 </script>
 
 {#snippet swatchRow(
@@ -135,5 +160,46 @@
     {@render swatchRow('Riggers', BOAT_SLOT_PALETTE.riggers, appearance.riggers, (id) => onChange('riggers', id))}
     {@render swatchRow('Oar shafts', BOAT_SLOT_PALETTE.oarShaft, appearance.oarShaft, (id) => onChange('oarShaft', id))}
     {@render swatchRow('Oar blades', BOAT_SLOT_PALETTE.oarBlade, appearance.oarBlade, (id) => onChange('oarBlade', id))}
+    {@render textRow(
+      'Blade pattern',
+      PATTERN_OPTIONS,
+      appearance.bladePattern,
+      (id) => onChange('bladePattern', id as BladePatternId),
+    )}
+    {#if appearance.bladePattern !== 'plain'}
+      {@render swatchRow(
+        'Blade accent',
+        BOAT_SLOT_PALETTE.oarBlade,
+        appearance.bladeAccent,
+        (id) => onChange('bladeAccent', id),
+      )}
+    {/if}
+    <svg
+      class="rower-appearance-blade"
+      data-testid="blade-preview"
+      data-pattern={appearance.bladePattern}
+      viewBox="0 0 120 58"
+      width="120"
+      height="58"
+      role="img"
+      aria-label="Blade preview: {BLADE_PATTERN_LABELS[appearance.bladePattern]}"
+    >
+      <defs>
+        <clipPath id="rower-appearance-blade-clip"><polygon points={outlinePoints} /></clipPath>
+      </defs>
+      <g clip-path="url(#rower-appearance-blade-clip)">
+        <rect x="0" y="0" width="120" height="58" fill={hexOf(appearance.oarBlade)} />
+        {#each accentCells as cell (cell.i * ROWS + cell.j)}
+          <rect
+            x={(cell.i * 120) / COLS}
+            y={(cell.j * 57.5) / ROWS}
+            width={120 / COLS + 0.3}
+            height={57.5 / ROWS + 0.3}
+            fill={hexOf(appearance.bladeAccent)}
+          />
+        {/each}
+      </g>
+      <polygon points={outlinePoints} fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="1" />
+    </svg>
   </div>
 </details>

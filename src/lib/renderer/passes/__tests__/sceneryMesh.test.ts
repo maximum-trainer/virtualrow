@@ -428,8 +428,8 @@ describe('createSceneryMeshPass', () => {
       return m;
     };
 
-    it('packs a model, a tint and an effect vec4 per instance (96 B)', async () => {
-      expect(SCENERY_INSTANCE_BYTES).toBe(96);
+    it('packs a model, a tint, an effect and a paint vec4 per instance (112 B)', async () => {
+      expect(SCENERY_INSTANCE_BYTES).toBe(112);
       const { device, queue } = makeDevice();
       const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
       p.register(makeInput({ id: 'hull', maxInstances: 2 }));
@@ -447,13 +447,16 @@ describe('createSceneryMeshPass', () => {
       expect(w).toHaveLength(1);
       expect(w[0][1]).toBe(0);
       const both = copies[copies.length - 1];
-      expect(both.length).toBe(2 * 24);
-      // An unstyled instance keeps its authored colour, fully opaque.
+      expect(both.length).toBe(2 * 28);
+      // An unstyled instance keeps its authored colour, fully opaque, unpainted.
       // fx.w is the share of the distance haze it takes: all of it by default.
-      expect(Array.from(both.slice(16, 24))).toEqual([0, 0, 0, 0, 1, 0, 0, 1]);
-      expect(Array.from(both.slice(24 + 16, 24 + 24)).map((v) => Number(v.toFixed(3)))).toEqual([0.6, 1, 0.3, 1, 0.6, 0.8, 1, 1]);
+      expect(Array.from(both.slice(16, 28))).toEqual([0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0]);
+      expect(Array.from(both.slice(28 + 16, 28 + 24)).map((v) => Number(v.toFixed(3)))).toEqual([0.6, 1, 0.3, 1, 0.6, 0.8, 1, 1]);
       p.setInstances('hull', [{ model: mat4Identity(mat4()), tint: [0, 0, 0, 1], haze: 0 }]);
       expect(copies[copies.length - 1][23]).toBe(0);
+      // #1142 FR3 — a blade's paint rides in the fourth vec4, exactly.
+      p.setInstances('hull', [{ model: mat4Identity(mat4()), paint: [2, 0x1f4d35, 0xf2f2f0, 0] }]);
+      expect(Array.from(copies[copies.length - 1].slice(24, 28))).toEqual([2, 0x1f4d35, 0xf2f2f0, 0]);
     });
 
     it('draws opaque instances first and translucent ones after, with their own pipeline', async () => {
@@ -497,9 +500,9 @@ describe('createSceneryMeshPass', () => {
       expect(drawIndexed.mock.calls.map((c) => c[1])).toEqual([2]);
     });
 
-    it('reads the same 96 B instance record in the lit and the shadow shaders', () => {
+    it('reads the same 112 B instance record in the lit and the shadow shaders', () => {
       for (const src of [sceneryMeshWgsl, sceneryMeshDepthWgsl]) {
-        expect(src).toMatch(/struct SceneryInstance\s*\{[^}]*model:\s*mat4x4<f32>[^}]*tint:\s*vec4<f32>[^}]*fx:\s*vec4<f32>/);
+        expect(src).toMatch(/struct SceneryInstance\s*\{[^}]*model:\s*mat4x4<f32>[^}]*tint:\s*vec4<f32>[^}]*fx:\s*vec4<f32>[^}]*paint:\s*vec4<f32>/);
         expect(src).toMatch(/array<SceneryInstance>/);
       }
     });
@@ -510,6 +513,15 @@ describe('createSceneryMeshPass', () => {
       // fresnel^4: the rim stays on the silhouette, off the hull's sides.
       expect(sceneryMeshWgsl).toMatch(/pow\([^;]*abs\(dot\(n, v\)\)[^;]*,\s*4\.0\)/);
       expect(sceneryMeshWgsl).toMatch(/inst\.fx\.x/);
+    });
+
+    it('paints a blade from its instance paint, and weaves a carbon loom (#1142)', () => {
+      expect(sceneryMeshWgsl).toMatch(/in\.uv\.z > 3\.5 && in\.uv\.z < 4\.5 && paint\.x > 0\.5/);
+      expect(sceneryMeshWgsl).toMatch(/bladeAccentAt\(u32\(paint\.x \+ 0\.5\), in\.uv\.xy\)/);
+      expect(sceneryMeshWgsl).toMatch(/unpackSrgbLinear\(paint\.y\)[^;]*unpackSrgbLinear\(paint\.z\)/);
+      expect(sceneryMeshWgsl).toMatch(/in\.uv\.z > 4\.5 && in\.uv\.z < 5\.5/);
+      // Leaves stay uv.z 2 and 3, so a blade or loom is never read as a crown.
+      expect(sceneryMeshWgsl).toMatch(/let leaf = in\.uv\.z > 1\.5 && in\.uv\.z < 3\.5;/);
     });
 
     it('scales the distance haze by the instance share, so the ghost can opt out', () => {
@@ -551,7 +563,7 @@ describe('instance groups', () => {
     const [buffer, offset, data] = calls.at(-1) as [GPUBuffer, number, Float32Array];
     expect(buffer).toBe(groupBuffer);
     expect(offset).toBe(0);
-    // 2 instances × 96 B = 192 B, padded to the 256 B storage-offset alignment.
+    // 2 instances × 112 B = 224 B, padded to the 256 B storage-offset alignment.
     expect(data.byteLength).toBe(3 * 256);
     for (let i = 0; i < 3; i += 1) expect(data[(i * 256) / 4 + 12]).toBe(i + 1);
 
@@ -678,7 +690,7 @@ describe('culling by cell (#727)', () => {
     p.setInstances('tree', [at(0, -50), at(0, 600), at(5, -60), at(5, 700)]);
     // Stored cell by cell: the two ahead are contiguous.
     const written = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)![2] as Float32Array;
-    const zs = [0, 1, 2, 3].map((k) => written[k * 24 + 14]);
+    const zs = [0, 1, 2, 3].map((k) => written[k * 28 + 14]);
     expect(zs.slice(0, 2).every((z) => z < 0) || zs.slice(2).every((z) => z < 0)).toBe(true);
     // No view yet: everything.
     expect(encodeAll(p).drawIndexed.mock.calls.map((c) => c[1])).toEqual([4]);

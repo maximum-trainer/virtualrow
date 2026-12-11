@@ -28,7 +28,9 @@ struct Frame {
 // shared default buffer, so z has no effect on unbaked kit rungs.
 // w (#1146 FR1): the water state's wind strength, 0..1, for the sway.
 @group(0) @binding(2) var<uniform> vegetation: vec4<f32>;
-// One record per instance (96 B, `SCENERY_INSTANCE_BYTES`). `tint.rgb` is
+// One record per instance (112 B, `SCENERY_INSTANCE_BYTES`). #1142 FR3 —
+// `paint.x` is a scull blade's pattern code (0 none), `paint.y` its base and
+// `paint.z` its accent colour, packed sRGB (`bladePattern.ts`). `tint.rgb` is
 // the colour, `tint.a` how far the authored colour moves to it; `fx.x` is
 // the opacity, `fx.y` a lime fresnel rim, `fx.z` how flat (unshaded) the
 // tint is, `fx.w` the share of the distance haze it takes. The race ghost (#728 FR2) and the fleet's hulls (#713 D3a) set them;
@@ -37,6 +39,7 @@ struct SceneryInstance {
   model: mat4x4<f32>,
   tint: vec4<f32>,
   fx: vec4<f32>,
+  paint: vec4<f32>,
 };
 @group(1) @binding(1) var<storage, read> instances: array<SceneryInstance>;
 // #726 VP-08 FR3 — per mesh: x the frame time it was registered, y the fade
@@ -117,8 +120,23 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   var albedo = in.color.rgb * select(vec3<f32>(1.0), texel, textured);
   // #847 FR3/FR4 — a kit tree's leaves (uv.z 2 deciduous, 3 evergreen):
   // the species crown, nudged per tree, in the season.
-  let leaf = in.uv.z > 1.5;
-  let evergreen = in.uv.z > 2.5;
+  let leaf = in.uv.z > 1.5 && in.uv.z < 3.5;
+  let evergreen = leaf && in.uv.z > 2.5;
+  // #1142 FR3 — a scull blade (uv.z 4, uv.xy along / across the spoon)
+  // wears its instance's club colours: base, accent and pattern.
+  let paint = instances[in.instance].paint;
+  if (in.uv.z > 3.5 && in.uv.z < 4.5 && paint.x > 0.5) {
+    let accent = bladeAccentAt(u32(paint.x + 0.5), in.uv.xy);
+    albedo = select(unpackSrgbLinear(paint.y), unpackSrgbLinear(paint.z), accent);
+  }
+  // #1142 FR1 — a carbon loom (uv.z 5, uv.xy along / around the shaft in
+  // weave cells): a 2/2 twill, faded out before it can alias.
+  if (in.uv.z > 4.5 && in.uv.z < 5.5) {
+    let cell = vec2<i32>(floor(in.uv.xy));
+    let twill = ((cell.x + cell.y) & 3) < 2;
+    let k = 0.22 * clamp(1.0 - in.worldDist / 6.0, 0.0, 1.0);
+    albedo = albedo * select(1.0 - k, 1.0 + k, twill);
+  }
   let season = u32(vegetation.x + 0.5);
   if (leaf) {
     albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);

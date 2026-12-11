@@ -112,6 +112,29 @@ describe('WsPresenceService', () => {
     expect(snap.find((r) => r.playerId === 'p3')?.strokeRate).toBe(28);
   });
 
+  it('carries a rower\'s boat (hull, club blades), and drops only a malformed boat (#1142 FR3)', async () => {
+    const svc = newService();
+    const session = await connect(svc);
+    FakeSocket.instances[0]!.simulateOpen();
+    const kit = { crew: 'male', top: [0.1, 0.2, 0.3], shorts: [0.1, 0.2, 0.3], shoes: [0, 0, 0], hair: [0, 0, 0], hat: [0, 0, 0] };
+    const boat = { hull: [0.9, 0.4, 0.1], blade: [0.12, 0.3, 0.2], bladeAccent: [0.95, 0.95, 0.94], bladePattern: 'tipBand' };
+    FakeSocket.instances[0]!.simulateMessage(
+      JSON.stringify({
+        kind: 'roster',
+        tMs: 2_000,
+        rowers: [
+          { playerId: 'p2', distanceM: 100, speedMps: 4, hueDeg: 120, appearance: { ...kit, boat } },
+          { playerId: 'p3', distanceM: 50, speedMps: 3, hueDeg: 240, appearance: { ...kit, boat: { ...boat, blade: [9, 0, 0] } } },
+        ],
+      }),
+    );
+    const snap = session.getSnapshot();
+    expect(snap.find((r) => r.playerId === 'p2')?.appearance?.boat).toEqual(boat);
+    const p3 = snap.find((r) => r.playerId === 'p3');
+    expect(p3?.appearance?.crew).toBe('male');
+    expect(p3?.appearance?.boat).toBeUndefined();
+  });
+
   it('drops rowers not mentioned in the next roster', async () => {
     const svc = newService();
     const session = await connect(svc);
