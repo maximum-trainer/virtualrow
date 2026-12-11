@@ -269,6 +269,8 @@ function renderPage(payload) {
         <a href="/virtualrow/">← VirtualRow</a>
         &nbsp;·&nbsp;
         <a href="/virtualrow/app/">Open the app</a>
+        &nbsp;·&nbsp;
+        <a href="/virtualrow/evolution.html">How VirtualRow grew</a>
       </p>
     </header>
     ${releasesHtml}

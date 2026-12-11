@@ -21,7 +21,7 @@ import { isBlankImage, describeImageContent, type RgbImage } from '../lib/utils/
  * cheaper check passes it.
  */
 // The primary hero is the golden-hour variant on `extra-high` (#468). The
-// landing page's `#screenshots` grid also publishes the dawn and midday
+// landing page's `#gallery` grid also publishes the dawn and midday
 // variants, and all three are measured below for publishability.
 const HERO = 'docs/screenshot-rower-3d-golden.png';
 
@@ -32,6 +32,12 @@ const PUBLISHED = [
   'docs/screenshot-rower-3d-golden.png',
   'docs/screenshot-activity.png',
   'docs/screenshot-route-selection.png',
+  // #1258: the redesigned landing page shows the canvas-only crops of the 3D
+  // shots (hero + gallery), which the same regen writes beside each one.
+  'docs/screenshot-rower-3d-golden-canvas.png',
+  'docs/screenshot-rower-3d-dawn-canvas.png',
+  'docs/screenshot-rower-3d-midday-canvas.png',
+  'docs/screenshot-rower-3d-live-fleet-canvas.png',
 ];
 
 const load = (relative: string) =>
