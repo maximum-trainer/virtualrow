@@ -155,6 +155,8 @@ export type RideAttachOpts = {
    * `scenery-near`, `frame`) as it settles, for the host's loading bar.
    */
   onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
+  /** #1221 — a counted load phase's progress (`scenery-near`: start models in, of how many). */
+  onLoadCount?: (phase: string, done: number, total: number) => void;
   /** #1187 FR6 — this tier's warm-up GPU p95 at full scale and its budget, once (see rideScene). */
   onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => void;
   /**

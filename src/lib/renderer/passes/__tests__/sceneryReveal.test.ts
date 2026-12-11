@@ -1,3 +1,4 @@
+import { sceneryFogTransmittance } from '../../engine/shaderSnippets';
 import { describe, expect, it } from 'vitest';
 import {
   ALWAYS_REVEALED,
@@ -68,8 +69,7 @@ describe('computeRevealVisibility (#1189 FR6)', () => {
     forwardX: 0,
     forwardZ: -1,
     halfFovRadians: Math.PI / 3, // 60° half-fov, ~120° wide
-    fogNear: 50,
-    fogFar: 1500,
+    fogDensity: 0.0005,
   };
 
   it('measures the nearest instance and places it inside the fog/frustum window', () => {
@@ -78,8 +78,9 @@ describe('computeRevealVisibility (#1189 FR6)', () => {
     const v = computeRevealVisibility({ ...baseline, instanceXZ: xz });
     expect(v.distanceMeters).toBeCloseTo(500, 6);
     expect(v.inFrustum).toBe(true);
-    // Linear fog (fogFar - d) / (fogFar - fogNear) = 1000 / 1450 ≈ 0.69.
-    expect(v.fogTransmittance).toBeCloseTo((1500 - 500) / (1500 - 50), 5);
+    // #1221 — the mesh shader's haze at 500 m: ground haze times aerial fog.
+    expect(v.fogTransmittance).toBeCloseTo(sceneryFogTransmittance(500, 0.0005), 6);
+    expect(v.fogTransmittance).toBeGreaterThan(0.3);
     expect(v.visibleAtReveal).toBe(true);
   });
 
@@ -91,7 +92,7 @@ describe('computeRevealVisibility (#1189 FR6)', () => {
   });
 
   it('flags a reveal beyond fog visibility as not visible', () => {
-    const xz = new Float32Array([0, -1600]); // past the fogFar
+    const xz = new Float32Array([0, -1750]); // past the ground haze's end (1700 m)
     const v = computeRevealVisibility({ ...baseline, instanceXZ: xz });
     expect(v.fogTransmittance).toBe(0);
     expect(v.fogTransmittance).toBeLessThan(FOG_HIDDEN_TRANSMITTANCE);
@@ -103,6 +104,19 @@ describe('computeRevealVisibility (#1189 FR6)', () => {
     const v = computeRevealVisibility({ ...baseline, instanceXZ: xz, drawDistance: 100 });
     expect(v.inFrustum).toBe(true);
     expect(v.visibleAtReveal).toBe(false);
+  });
+
+  it('reads frame.fog as the density it is, so a reveal in plain view counts (#1221)', () => {
+    // The engine's baseline fog.y; the old near/far reading put every
+    // reveal at transmittance 0 and visibleReveals never moved.
+    const v = computeRevealVisibility({ ...baseline, fogDensity: 0.0005, instanceXZ: new Float32Array([0, -200]) });
+    expect(v.visibleAtReveal).toBe(true);
+  });
+
+  it('keeps a haze-exempt silhouette visible past the ground haze', () => {
+    const v = computeRevealVisibility({ ...baseline, fogExempt: true, instanceXZ: new Float32Array([0, -1750]) });
+    expect(v.fogTransmittance).toBe(1);
+    expect(v.visibleAtReveal).toBe(true);
   });
 
   it('returns Infinity distance and not-visible for an empty instance list', () => {
