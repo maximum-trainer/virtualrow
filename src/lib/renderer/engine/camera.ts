@@ -44,6 +44,12 @@ interface ViewOffset {
   lookUp?: number;
   /** Fixed field of view for a close-up view; default is the speed-coupled one. */
   fov?: number;
+  /**
+   * Follow the boat rigidly, with no damped lag. A close-up framed to metres
+   * (the stern view) would otherwise trail out to ~v x POSITION_TAU further
+   * back than set: 8.4 m instead of 4.8 m at demo speed (laptop, 11 Dec).
+   */
+  rigid?: boolean;
 }
 
 const OFFSETS: Record<CameraView, ViewOffset> = {
@@ -57,6 +63,7 @@ const OFFSETS: Record<CameraView, ViewOffset> = {
     ahead: 0,
     lookUp: STERN_CAMERA_LOOK_HEIGHT_METRES,
     fov: STERN_CAMERA_FOV,
+    rigid: true,
   },
   high: { back: 18, up: 9, side: 0, ahead: 0 },
   // #1136 RV-17 FR3 — Cockpit is driven specially below (eye at the sculler's
@@ -312,7 +319,8 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
   // The target's FOV is ignored, except for a view with a fixed FOV (the
   // stern close-up): the rig derives its own from filtered speed.
   cameraTarget(input, rig.target);
-  const fixedFov = (OFFSETS[input.view] ?? OFFSETS.chase).fov;
+  const viewOffset = OFFSETS[input.view] ?? OFFSETS.chase;
+  const fixedFov = viewOffset.fov;
   const speed = Math.max(0, Number.isFinite(input.velocityMps) ? input.velocityMps : 0);
 
   const snap =
@@ -342,6 +350,10 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
     const lagScale = reducedMotion ? 0.5 : 1;
     vec3Damp(rig.damped.position, rig.damped.position, rig.target.position, POSITION_TAU * lagScale, dt);
     vec3Damp(rig.damped.lookAt, rig.damped.lookAt, rig.target.lookAt, LOOK_AT_TAU * lagScale, dt);
+    if (viewOffset.rigid === true) {
+      vec3Copy(rig.damped.position, rig.target.position);
+      vec3Copy(rig.damped.lookAt, rig.target.lookAt);
+    }
     rig.blendElapsed = Math.min(VIEW_BLEND_SECONDS, rig.blendElapsed + dt);
 
     rig.filteredSpeed += (speed - rig.filteredSpeed) * (1 - Math.exp(-dt / FOV_SPEED_TAU));
