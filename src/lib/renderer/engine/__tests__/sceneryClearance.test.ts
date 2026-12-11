@@ -1,6 +1,8 @@
 // #761 — how close drawn scenery comes to the racing line.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import {
+  addSceneryClearance,
   emptySceneryClearance,
   measureSceneryClearance,
   nearestOnPolyline,
@@ -30,6 +32,29 @@ const at = (x: number, z: number): Float32Array => {
 };
 
 const straight: [number, number, number][] = [[0, 0, 0], [0, 0, -100], [0, 0, -200]];
+
+describe('addSceneryClearance (#1149)', () => {
+  it('measuring the loaded models in batches gives the same result as all at once', () => {
+    const ids = ['b01-boathouse-new-england', 'b03-clubhouse-modern', 'b04-boat-rack-outdoor', 'e05-tree-red-maple'];
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.constantFrom(...ids), fc.integer({ min: -80, max: 80 }), fc.integer({ min: -220, max: 20 })), { minLength: 1, maxLength: 12 }),
+        fc.integer({ min: 0, max: 4 }),
+        (placed, split) => {
+          const instances = new Map<string, Float32Array[]>();
+          for (const [id, x, z] of placed) instances.set(id, [...(instances.get(id) ?? []), at(x, z)]);
+          const drawn = [...instances.keys()];
+          const whole = measureSceneryClearance(emptySceneryClearance(), straight, drawn, instances);
+          const batched = measureSceneryClearance(emptySceneryClearance(), straight, drawn.slice(0, split), instances);
+          addSceneryClearance(batched, straight, drawn.slice(split), instances);
+          expect(batched.samples).toBe(whole.samples);
+          expect(batched.min).toBe(whole.min);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+});
 
 describe('nearestOnPolyline', () => {
   it('projects onto the nearest segment and measures the distance along the route', () => {
