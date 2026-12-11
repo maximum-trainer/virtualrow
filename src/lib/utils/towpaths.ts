@@ -10,7 +10,7 @@
  *
  * Packed as one character a step per side, like `shoreBiomes.ts`: `-` is no
  * path; `a`..`z` a footway or path, `A`..`Z` a cycleway, at
- * `(code index) × TOWPATH_OFFSET_QUANTUM_METERS` from the route line. A 10 km
+ * `(code index) × offsetQuantumMeters` from the route line. A 10 km
  * route costs 800 bytes in the cached enrichment.
  */
 import type { Coordinate } from '../types/index';
@@ -18,10 +18,16 @@ import type { OverpassElement } from '../adapters/routeEnrichmentService';
 import { localProjection, pointAlong, routeLength, type Metres } from './shoreDetection';
 
 export const TOWPATH_STEP_METERS = 25;
-/** The quantum of a packed offset; 26 codes reach 75 m. */
-export const TOWPATH_OFFSET_QUANTUM_METERS = 3;
+/**
+ * The quantum of a packed offset; 26 codes reach 150 m. Wide enough for a
+ * broad river rowed down the middle, such as the Charles, whose bank paths
+ * sit 80-150 m off the course line.
+ */
+export const TOWPATH_OFFSET_QUANTUM_METERS = 6;
+/** The quantum of a strip that names none: strips baked before it was carried. */
+export const TOWPATH_LEGACY_QUANTUM_METERS = 3;
 /** A path further than this from the route line is not the river's towpath. */
-export const TOWPATH_MAX_OFFSET_METERS = 72;
+export const TOWPATH_MAX_OFFSET_METERS = 150;
 /** The highway values that carry walkers and cyclists (#1146 FR3). */
 export const TOWPATH_HIGHWAYS = ['footway', 'path', 'cycleway'] as const;
 /** A segment more than this far off the route heading runs away from the bank. */
@@ -31,6 +37,8 @@ export type TowpathKind = 'foot' | 'cycle';
 
 export interface TowpathStrip {
   stepMeters: number;
+  /** Metres per offset code; absent on older strips, which used {@link TOWPATH_LEGACY_QUANTUM_METERS}. */
+  offsetQuantumMeters?: number;
   /** One code a step per side, from the start. */
   left: string;
   right: string;
@@ -46,19 +54,19 @@ const LOWER = 'abcdefghijklmnopqrstuvwxyz';
 const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** One step's code. */
-export const encodeTowpath = (sample: TowpathSample | null): string => {
+export const encodeTowpath = (sample: TowpathSample | null, quantum = TOWPATH_OFFSET_QUANTUM_METERS): string => {
   if (!sample) return '-';
-  const i = Math.max(0, Math.min(25, Math.round(sample.offsetMeters / TOWPATH_OFFSET_QUANTUM_METERS)));
+  const i = Math.max(0, Math.min(25, Math.round(sample.offsetMeters / quantum)));
   return (sample.kind === 'cycle' ? UPPER : LOWER)[i] ?? '-';
 };
 
 /** One code back to a sample; anything unknown is no path. */
-export const decodeTowpath = (code: string | undefined): TowpathSample | null => {
+export const decodeTowpath = (code: string | undefined, quantum = TOWPATH_OFFSET_QUANTUM_METERS): TowpathSample | null => {
   if (code === undefined || code.length !== 1) return null;
   const foot = LOWER.indexOf(code);
-  if (foot >= 0) return { offsetMeters: foot * TOWPATH_OFFSET_QUANTUM_METERS, kind: 'foot' };
+  if (foot >= 0) return { offsetMeters: foot * quantum, kind: 'foot' };
   const cycle = UPPER.indexOf(code);
-  if (cycle >= 0) return { offsetMeters: cycle * TOWPATH_OFFSET_QUANTUM_METERS, kind: 'cycle' };
+  if (cycle >= 0) return { offsetMeters: cycle * quantum, kind: 'cycle' };
   return null;
 };
 
@@ -140,7 +148,7 @@ export const towpathsAlong = (
     left += encodeTowpath(segments.length ? nearestAlongRay(position, { x: -heading.y, y: heading.x }, heading, segments) : null);
     right += encodeTowpath(segments.length ? nearestAlongRay(position, { x: heading.y, y: -heading.x }, heading, segments) : null);
   }
-  return { stepMeters: step, left, right };
+  return { stepMeters: step, offsetQuantumMeters: TOWPATH_OFFSET_QUANTUM_METERS, left, right };
 };
 
 /** The towpath a strip holds at `distanceMeters` along the route; none past either end. */
@@ -153,7 +161,7 @@ export const towpathAt = (
   const codes = side === 'left' ? strip.left : strip.right;
   const i = Math.floor(distanceMeters / strip.stepMeters);
   if (i >= codes.length) return null;
-  return decodeTowpath(codes[i]);
+  return decodeTowpath(codes[i], strip.offsetQuantumMeters ?? TOWPATH_LEGACY_QUANTUM_METERS);
 };
 
 /** True when either bank has a path anywhere along the strip. */

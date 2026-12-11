@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 import {
+  TOWPATH_LEGACY_QUANTUM_METERS,
+  TOWPATH_MAX_OFFSET_METERS,
   TOWPATH_OFFSET_QUANTUM_METERS,
   decodeTowpath,
   encodeTowpath,
@@ -34,7 +36,7 @@ const way = (highway: string, east: number, fromM = 0, toM = 1000): OverpassElem
 describe('towpath codes', () => {
   it('Law: decode(encode(x)) is x to within half a quantum, kind kept', () => {
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 75, noNaN: true }), fc.constantFrom<'foot' | 'cycle'>('foot', 'cycle'), (offset, kind) => {
+      fc.property(fc.double({ min: 0, max: TOWPATH_MAX_OFFSET_METERS, noNaN: true }), fc.constantFrom<'foot' | 'cycle'>('foot', 'cycle'), (offset, kind) => {
         const back = decodeTowpath(encodeTowpath({ offsetMeters: offset, kind }));
         expect(back?.kind).toBe(kind);
         expect(Math.abs((back?.offsetMeters ?? -99) - offset)).toBeLessThanOrEqual(TOWPATH_OFFSET_QUANTUM_METERS / 2 + 1e-9);
@@ -65,6 +67,20 @@ describe('towpathsAlong', () => {
     const strip = towpathsAlong(route, [way('cycleway', -30)]);
     expect(towpathAt(strip, 'left', 400)).toEqual<TowpathSample>({ offsetMeters: 30, kind: 'cycle' });
     expect(towpathAt(strip, 'right', 400)).toBeNull();
+  });
+
+  it('Scenario: a wide river rowed down the middle still finds its bank paths (the Charles, 110 m out)', () => {
+    const strip = towpathsAlong(route, [way('footway', 110), way('cycleway', -140)]);
+    expect(towpathAt(strip, 'right', 500)?.offsetMeters).toBeCloseTo(110, -1);
+    expect(towpathAt(strip, 'left', 500)).toEqual<TowpathSample>({ offsetMeters: 138, kind: 'cycle' });
+    expect(strip.offsetQuantumMeters).toBe(TOWPATH_OFFSET_QUANTUM_METERS);
+  });
+
+  it('a strip baked before the quantum was carried decodes at the legacy 3 m', () => {
+    expect(towpathAt({ stepMeters: 25, left: 'k', right: '-' }, 'left', 10)).toEqual<TowpathSample>({
+      offsetMeters: 10 * TOWPATH_LEGACY_QUANTUM_METERS,
+      kind: 'foot',
+    });
   });
 
   it('a path only along part of the route is only there', () => {
