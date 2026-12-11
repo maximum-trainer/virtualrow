@@ -853,7 +853,7 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
 // from it (not the placeholder), a full 7 m lane to port, rowing at its
 // own pace-derived rate.
 describe('the race ghost rows the scull GLB (#728)', () => {
-  it('draws the ghost from the scull at its own cadence, 7 m to port', async () => {
+  it('draws the ghost from the scull at its own cadence, 8 m to port (#1135 FR2)', async () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const bytes = readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-male.glb'));
@@ -889,7 +889,7 @@ describe('the race ghost rows the scull GLB (#728)', () => {
       expect(g.active).toBe(true);
       expect(g.model).toBe('scull');
       expect(g.cadenceSpm).toBeCloseTo(28, 6);
-      expect(g.lane).toBe(-7);
+      expect(g.lane).toBe(-8);
       // FR2 spec seam: in test mode the ghost can be left out of a frame,
       // so a spec can diff it against the water behind it.
       const hide = (globalThis as unknown as Record<string, unknown>)['__ROWER3D_HIDE_GHOST'] as (h: boolean) => void;

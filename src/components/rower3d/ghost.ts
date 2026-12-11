@@ -208,7 +208,9 @@ export const ghostFinishSeconds = (ghost: GhostSource, meters: number): number |
  * leaves 1.2 m between the two boats' blade tips. The fleet uses the same
  * pitch for its lanes.
  */
-export const GHOST_LANE_OFFSET_M = 7;
+// #1135 FR2 / D1135-b (Dan 12-11): 8 m lanes everywhere, so no boat sits
+// within 8 m of the camera boat's lane (was 7 m, #728 FR3).
+export const GHOST_LANE_OFFSET_M = 8;
 
 /**
  * The world offset that puts a boat `metres` to port of the centreline.

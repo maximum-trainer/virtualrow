@@ -29,8 +29,8 @@
  * same friends every time, and screenshots stay reproducible.
  *
  * #728 VP-10 reworked the lanes and the motion:
- * - FR3: the lane pitch is `GHOST_LANE_OFFSET_M` (7 m), so blade tips
- *   (~2.9 m off each centreline) clear by 1 m. A lane closer than
+ * - FR3: the lane pitch is `GHOST_LANE_OFFSET_M` (8 m since #1135 FR2), so
+ *   blade tips (~2.9 m off each centreline) clear by 2.2 m. A lane closer than
  *   `LANE_BANK_CLEARANCE_M` to its bank is not used, so narrow water
  *   fields a smaller fleet.
  * - FR4: respawns land in a hidden band at either end of the window,
