@@ -68,15 +68,51 @@ export const SEASON_CHOICES: readonly SeasonChoice[] = ['auto', ...SEASONS];
 export const isSeasonChoice = (v: unknown): v is SeasonChoice =>
   v === 'auto' || (typeof v === 'string' && (SEASONS as readonly string[]).includes(v));
 
-/** Kit trees that keep their crowns in winter (conifers, cypress, palm, reeds). */
+/**
+ * Kit trees that keep their crowns in winter (conifers, cypress, palm, reeds,
+ * and since #1185 the evergreen broadleaves and the stone pine, which used to
+ * drop their leaves with the oaks).
+ */
 export const EVERGREEN_KIT_IDS: readonly string[] = [
   'e07-eastern-white-pine',
   'e08-scots-pine',
   'e10-italian-cypress',
   'e11-reed-bed-clump',
   'e15-palm',
+  'e27-live-oak',
+  'e28-mediterranean-stone-pine',
+  'e29-olive',
   'e31-woodland-block-coniferous',
 ];
+
+/** #1185 FR4 — kit conifers, whose needles sit in {@link CONIFER_BG_RANGE}. */
+export const CONIFER_KIT_IDS: readonly string[] = [
+  'e07-eastern-white-pine',
+  'e08-scots-pine',
+  'e10-italian-cypress',
+  'e28-mediterranean-stone-pine',
+  'e31-woodland-block-coniferous',
+];
+/** #1185 FR4 — blue/green ratio of a conifer's needles: a natural green, not teal. */
+export const CONIFER_BG_RANGE: readonly [number, number] = [0.45, 0.7];
+/** #1185 FR4 — blue/green ratio of a deciduous tree's summer leaves. */
+export const DECIDUOUS_BG_RANGE: readonly [number, number] = [0.3, 0.65];
+
+/**
+ * #1185 FR2 — what a kit material is, from what the asset pipeline wrote:
+ * `extras.leaf` first, then the name's prefix (`leaf:` foliage, `bark:` or
+ * `trunk:` wood). `undefined` when the material says neither, and the
+ * caller falls back to {@link isLeafColour}.
+ */
+export const materialLeafRole = (
+  name: string | undefined,
+  extras: { readonly leaf?: unknown } | undefined,
+): 'leaf' | 'wood' | undefined => {
+  if (extras && typeof extras.leaf === 'boolean') return extras.leaf ? 'leaf' : 'wood';
+  if (name?.startsWith('leaf:')) return 'leaf';
+  if (name?.startsWith('bark:') || name?.startsWith('trunk:')) return 'wood';
+  return undefined;
+};
 
 /** Per-vertex material code in the third UV lane (`sceneryMesh`): 2 a deciduous leaf, 3 an evergreen one. */
 export const LEAF_CODE_DECIDUOUS = 2;
@@ -188,7 +224,43 @@ export const shadeCrown = (colour: Rgb, shadow: number): [number, number, number
 export const RIM_MIX = 0.25;
 export const rimLight = (nDotV: number): number => Math.pow(1 - Math.max(0, Math.min(1, nDotV)), 2) * RIM_MIX;
 
+/**
+ * #1185 FR6 — the ground's tint per season, as a channel multiplier on the
+ * grass and bank albedo: spring fresher and brighter, summer as authored
+ * (today's frame), autumn the dry yellow of late summer, winter dulled.
+ */
+export const GROUND_SPRING: Rgb = [1.02, 1.1, 0.94];
+export const GROUND_AUTUMN: Rgb = [1.1, 1.02, 0.8];
+/** Share of the winter ground's colour pulled to its own grey, and its value. */
+export const GROUND_WINTER_DESATURATE = 0.55;
+export const GROUND_WINTER_VALUE = 0.9;
+
+/** #1185 FR6 — the ground colour `col` in `season` (0 spring .. 3 winter). Summer is the identity. */
+export const seasonalGround = (col: Rgb, season: number): [number, number, number] => {
+  if (season === 0) return [col[0] * GROUND_SPRING[0], col[1] * GROUND_SPRING[1], col[2] * GROUND_SPRING[2]];
+  if (season === 2) return [col[0] * GROUND_AUTUMN[0], col[1] * GROUND_AUTUMN[1], col[2] * GROUND_AUTUMN[2]];
+  if (season === 3) {
+    const l = lum(col);
+    const d = mix(col, [l, l, l], GROUND_WINTER_DESATURATE);
+    return [d[0] * GROUND_WINTER_VALUE, d[1] * GROUND_WINTER_VALUE, d[2] * GROUND_WINTER_VALUE];
+  }
+  return [col[0], col[1], col[2]];
+};
+
 const v3 = (c: Rgb): string => `vec3<f32>(${c.map((v) => v.toFixed(3)).join(', ')})`;
+
+/** #1185 FR6 — the WGSL twin of {@link seasonalGround}, for the bank pass. Needs no bindings. */
+export const SEASONAL_GROUND_WGSL = /* wgsl */ `
+fn seasonalGround(col: vec3<f32>, season: u32) -> vec3<f32> {
+  if (season == 0u) { return col * ${v3(GROUND_SPRING)}; }
+  if (season == 2u) { return col * ${v3(GROUND_AUTUMN)}; }
+  if (season == 3u) {
+    let l = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return mix(col, vec3<f32>(l), ${GROUND_WINTER_DESATURATE.toFixed(3)}) * ${GROUND_WINTER_VALUE.toFixed(3)};
+  }
+  return col;
+}
+`;
 
 /**
  * The shader twin. `seasonalCrown(crown, season, seed, evergreen)`,

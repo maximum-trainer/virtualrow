@@ -67,6 +67,8 @@ import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarDrips, updateOarSplash } from './oarSplashParticles';
+import { createPuddleDecalsPass } from '../passes/puddleDecals';
+import { createPuddleDecalState, updatePuddleDecals } from './puddleDecals';
 import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass, type WaterTypeFx } from '../passes/water';
 import { waterTypeLook } from '../plan/waterTypeTint';
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
@@ -143,7 +145,21 @@ import {
 import { dominantGrassProfile } from '../plan/grassDensityPlan';
 import { publishBoatSource, publishFallback } from './health';
 import { cascadeDue, computeCascades, createComputedCascades } from './cascadedShadows';
-import { createPlacement, placeBoat, placeGhost, strokeAmplitude } from './characterPlacement';
+import {
+  createPlacement,
+  placeBoat,
+  placeGhost,
+  strokeAmplitude,
+  type BoatMotion,
+} from './characterPlacement';
+import { routeCurvatureAt } from './boatRoll';
+import {
+  boatBalanceRollRadians,
+  boatPitchRadians,
+  boatTrimRadians,
+  boatYawRadians,
+  surgePositionOffset,
+} from '../plan/boatMotion';
 import { createStrokeClock, resetStrokeClock, stepStrokeClock } from './strokeClock';
 import { createDistanceSmoother } from './distanceSmoother';
 import { SIM_DT_CLAMP_MS, createFramePacing, recordFrameDt, summariseFramePacing } from './framePacing';
@@ -156,8 +172,9 @@ import {
   isGhostFinished,
   type GhostSource,
 } from '../../../components/rower3d/ghost';
-import { GHOST_SCULL_STYLE, ghostMarker, type GhostMarker } from '../plan/ghostStyle';
-import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
+import { GHOST_SCULL_STYLE, ghostLabel, ghostMarker, type GhostLabel, type GhostMarker } from '../plan/ghostStyle';
+import { ghostLabelColorForSlot, ghostStyleForSlot } from '../plan/ghostStylePerSlot';
+import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import {
   CAMERA_NEAR_CONE_HALF_ANGLE_RAD,
   CAMERA_NEAR_CONE_METERS,
@@ -459,6 +476,13 @@ export interface RideSceneOpts {
    * ghost is within 30 m, off screen, or gone.
    */
   onGhostMarker?: (marker: GhostMarker | null) => void;
+  /**
+   * #1191 FR6 — per-slot ghost labels (pace or "Best 14 Nov"), each in
+   * its slot hue, called with the current list every frame a label
+   * changes. Pass an empty array when none should show. Optional for
+   * pre-#1191 hosts (the engine then skips the projection work).
+   */
+  onGhostLabels?: (labels: readonly GhostLabel[]) => void;
   /**
    * #726 VP-08 FR1 — called once per load phase as it settles, so the
    * host's loading bar shows real progress. `frame` comes last: the first
@@ -1431,6 +1455,7 @@ export const createRideScene = async (
     edgesForProgress: stripEdgesForProgress,
     footprint: bankFootprint,
     grass: { profile: bankGrassProfile, strength: bankGrassStrength },
+    season,
     landSide: routeLandSide,
     reliefForProgress: routeRelief,
     // #764 FR1/FR2 — the ground takes the map's land cover where it is known.
@@ -1548,6 +1573,12 @@ export const createRideScene = async (
   const oarSplashPassPending = tierCaps.drawOarSplash
     ? createOarSplashPass({ device, format, frameUniforms, state: oarSplashState })
     : Promise.resolve(null);
+  // #1164 — puddle ring decals at each extraction, shared by every boat.
+  // Gated by the same tier cap as the short-lived oar-splash pass.
+  const puddleState = createPuddleDecalState();
+  const puddlePassPending = tierCaps.drawOarSplash
+    ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState })
+    : Promise.resolve(null);
 
   const postCaps: PostFxCaps = {
     bloom: tierCaps.drawBloom,
@@ -1575,6 +1606,7 @@ export const createRideScene = async (
     rainPass,
     wakePass,
     oarSplashPass,
+    puddlePass,
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
@@ -1586,6 +1618,7 @@ export const createRideScene = async (
     rainPassPending,
     wakePassPending,
     oarSplashPassPending,
+    puddlePassPending,
     createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }),
   ]));
   const msaaResolvePass = msaaTargets ? await createMsaaResolvePass(device) : null;
@@ -1640,6 +1673,7 @@ export const createRideScene = async (
     ...(rainPass ? [rainPass] : []),
     ...(wakePass ? [wakePass] : []),
     ...(oarSplashPass ? [oarSplashPass] : []),
+    ...(puddlePass ? [puddlePass] : []),
     ...(msaaResolvePass ? [msaaResolvePass] : []),
     postFx.pass,
   ];
@@ -2338,8 +2372,23 @@ export const createRideScene = async (
     phase: 0,
     rowing: false,
     finished: false,
+    markerOnly: false,
   }));
   let ghostMarkerKey = '';
+  // #1191 FR7 — ghost lanes fitted to the river (`fleetWater`, once per
+  // scene), cached by slot count so a frame allocates nothing.
+  const ghostLaneCache = new Map<number, GhostLaneLayout>();
+  const ghostLanesFor = (slots: number): GhostLaneLayout => {
+    let layout = ghostLaneCache.get(slots);
+    if (!layout) {
+      layout = ghostLaneLayout(slots, fleetWater, { reversible: !!opts.reversible });
+      ghostLaneCache.set(slots, layout);
+    }
+    return layout;
+  };
+  // #1191 FR6 — last-emitted ghost labels, for host diff-suppression.
+  let ghostLabelsKey = '';
+  const ghostLabelsScratch: GhostLabel[] = [];
   // #728 FR2 spec seam (test mode): draw the frame without the ghost, so a
   // spec can diff the two and read the ghost's silhouette against the very
   // water behind it.
@@ -2382,8 +2431,6 @@ export const createRideScene = async (
   /** #736 — per-frame matrices and vectors, reused rather than allocated each frame. */
   const frameScratch = {
     boatTrs: mat4(),
-    scullRot: mat4(),
-    scullTrans: mat4(),
     camBoat: vec3(),
     camTangent: vec3(),
     camSample: { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 },
@@ -2475,6 +2522,76 @@ export const createRideScene = async (
       heldFrame.smoothed = smoothedFrame && copyRideFrame(emptyRideFrame(), smoothedFrame);
     }
 
+    // #1167 — drive the stroke clock BEFORE the player placement so the
+    // warped phase + amplitude can be baked into `boatPlacement` as
+    // motion deltas (surge / pitch / balance roll / yaw / trim). The
+    // ghost stroke clock stays below, where it depends on `ghostInfo`.
+    const isPlayingNow = rideFrame?.isPlaying ?? false;
+    const strokeDt = lastStrokeTime < 0 ? 0 : frame.time - lastStrokeTime;
+    lastStrokeTime = frame.time;
+    // Reset the clock when a new session starts (a transition from
+    // stopped to playing). Stopping mid-row freezes the phase instead.
+    if (isPlayingNow && !strokeWasPlaying && (rideFrame?.elapsedSeconds ?? 0) < 0.25) {
+      resetStrokeClock(strokeClock);
+    }
+    strokeWasPlaying = isPlayingNow;
+    const livePhase = stepStrokeClock(strokeClock, {
+      cadence: rideFrame?.cadence ?? 0,
+      dtSeconds: strokeDt,
+      isPlaying: isPlayingNow,
+    });
+    // #745 FR5 — the oars park at the fraction of the frozen second.
+    const phase = freeze ? frozenStrokeCycle(freeze, livePhase) : livePhase;
+    // #1128 — compute the drive-to-recovery ratio for this frame; `phase`
+    // stays the raw [0, 1) clock (so telemetry and freeze-tests still see
+    // 0, 0.25, 0.5, 0.75 at the familiar quarters) and callers that draw
+    // the oar / crew pose use `warpPhase(phase, driveFraction)` instead.
+    // The ghost and fleet take the rate-curve fallback only (FR6).
+    const driveTime = rideFrame?.driveTimeSeconds;
+    const recoveryTime = rideFrame?.strokeRecoveryTimeSeconds;
+    const measuredDriveFraction = driveFractionFromTimings(driveTime, recoveryTime);
+    const driveTimingsKey = `${driveTime ?? ''}/${recoveryTime ?? ''}`;
+    if (
+      measuredDriveFraction !== null &&
+      driveTimingsKey !== '' &&
+      driveTimingsKey !== lastDriveTimingsKey
+    ) {
+      driveFractionAcc.record(measuredDriveFraction);
+      lastDriveTimingsKey = driveTimingsKey;
+    }
+    const fallbackDriveFraction = driveFractionFromRate(
+      strokeClock.smoothedCadenceSpm > 0 ? strokeClock.smoothedCadenceSpm : rideFrame?.cadence ?? 0,
+    );
+    const targetDriveFraction =
+      driveFractionAcc.getMean() ?? fallbackDriveFraction;
+    const driveFraction = driveFractionSmoother.update(targetDriveFraction, strokeDt);
+    const warpedPlayerPhase = warpPhase(phase, driveFraction);
+    const playerAmp = strokeAmplitude(rideFrame);
+
+    // #1167 — per-stroke motion deltas. `metresPerStroke` reads pace +
+    // cadence from the frame; we have no reliable scale at rest so the
+    // surge collapses to zero there. `routeCurvature` is sampled with the
+    // same lookahead `boatRoll` uses, from a progress estimate — placeBoat
+    // will zero the yaw delta on the basin arc regardless.
+    const paceSPer500 = rideFrame?.paceSPer500 ?? 0;
+    const cadenceSpm = rideFrame?.cadence ?? 0;
+    const motionSpeedMps = paceSPer500 > 0 ? 500 / paceSPer500 : 0;
+    const strokePeriodSec = cadenceSpm > 0 ? 60 / cadenceSpm : 0;
+    const metresPerStrokeNow = motionSpeedMps * strokePeriodSec;
+    const progressEstimate = totalDistanceMeters > 0
+      ? Math.max(0, Math.min(1, (smoothedFrame?.distanceMeters ?? 0) / totalDistanceMeters))
+      : 0;
+    const motionCurvature = routeCurve
+      ? routeCurvatureAt(routeCurve, progressEstimate, totalDistanceMeters)
+      : 0;
+    const playerMotion: BoatMotion = {
+      surgeOffsetMetres: surgePositionOffset(warpedPlayerPhase, playerAmp) * metresPerStrokeNow,
+      pitchRad: boatPitchRadians(warpedPlayerPhase, playerAmp),
+      balanceRollRad: boatBalanceRollRadians(warpedPlayerPhase, playerAmp),
+      yawDeltaRad: boatYawRadians(motionCurvature, playerAmp),
+      trimRad: boatTrimRadians(warpedPlayerPhase, playerAmp),
+    };
+
     placeBoat(
       boatPlacement,
       routeCurve,
@@ -2482,7 +2599,7 @@ export const createRideScene = async (
       totalDistanceMeters,
       curveLength,
       0,
-      { reversible: !!opts.reversible },
+      { reversible: !!opts.reversible, motion: playerMotion },
     );
     // #571 wake foam: run the CPU particle sim before the pass encodes.
     // `isMoving` gates on both `isPlaying` AND the holdBoat/finished state
@@ -2535,17 +2652,6 @@ export const createRideScene = async (
     const ghostTimeSeconds = rideFrame?.ghostElapsedSeconds ?? rideFrame?.elapsedSeconds ?? frame.time;
     // #1191 FR1 — ghosts follow the player through the basin turn on a
     // reversible row.
-    const ghostPlacementOpts = { reversible: !!opts.reversible } as const;
-    const ghostInfo = placeGhost(
-      ghostPlacement,
-      routeCurve,
-      rideFrame?.ghost ?? null,
-      ghostTimeSeconds,
-      totalDistanceMeters,
-      curveLength,
-      -GHOST_LANE_OFFSET_M,
-      ghostPlacementOpts,
-    );
     // #970 — extra ghosts for slot 1..N, capped by tier. Fan port-to-starboard
     // around slot 0's port-side lane: slot 1 opposite (starboard), slot 2
     // further port. The HUD gap-to-ghost stays on slot 0 by design.
@@ -2559,6 +2665,23 @@ export const createRideScene = async (
       ? Math.max(tierCaps.extraGhostCount, Math.floor(testGhostCap))
       : tierCaps.extraGhostCount;
     const extraGhostCap = Math.min(rawCap, MAX_EXTRA_GHOSTS);
+    // #1191 FR7 — slot 0 plus every extra the tier draws, fitted to the
+    // channel: 7 m pitch where it fits, down to 5.5 m, and any lane that
+    // still lands on the bank is a marker only.
+    const ghostLanes = ghostLanesFor(1 + Math.min(extraGhostCap, extraGhostSources.length));
+    const ghostLane0 = ghostLanes.slots[0];
+    const ghostPlacementOpts = { reversible: !!opts.reversible } as const;
+    const ghostInfo = placeGhost(
+      ghostPlacement,
+      routeCurve,
+      rideFrame?.ghost ?? null,
+      ghostTimeSeconds,
+      totalDistanceMeters,
+      curveLength,
+      ghostLane0?.offset ?? -GHOST_LANE_OFFSET_M,
+      ghostPlacementOpts,
+    );
+    const ghostMarkerOnly = !!ghostLane0?.markerOnly;
     let extraGhostsActive = 0;
     // #986 — reset every slot's active flag; the loop below re-asserts the
     // ones it drew. Keeps value in place for a one-frame debug read.
@@ -2567,12 +2690,10 @@ export const createRideScene = async (
       slot.active = false;
     }
     for (let i = 0; i < extraGhostCap && i < extraGhostSources.length; i += 1) {
-      // Alternate starboard, further port: slot 1 → +7m, slot 2 → -14m,
-      // slot 3 → +14m, slot 4 → -21m (fan widens with N, but the port/
-      // starboard alternation stays).
-      const laneSign = i % 2 === 0 ? 1 : -1;
-      const laneStep = Math.floor(i / 2) + 1;
-      const lane = laneSign * GHOST_LANE_OFFSET_M * laneStep;
+      // Alternate starboard, further port: slot 1 → +1 pitch, slot 2 → −2,
+      // slot 3 → +2, slot 4 → −3 (#970 order; pitch from `ghostLanes`).
+      const laneSlot = ghostLanes.slots[i + 1];
+      const lane = laneSlot?.offset ?? 0;
       const info = placeGhost(
         extraGhostPlacements[i],
         routeCurve,
@@ -2592,56 +2713,16 @@ export const createRideScene = async (
         if (slot) {
           slot.value = info.metres;
           slot.active = true;
+          slot.lane = lane;
+          slot.markerOnly = !!laneSlot?.markerOnly;
         }
       }
+      extraGhostStateScratch[i].markerOnly = !!laneSlot?.markerOnly;
     }
 
-    // #720 VP-02 — integrate the stroke phase from (cadence, dt) rather
-    // than recomputing elapsed × spm / 60 each frame. A cadence wobble
-    // then alters the rate and doesn't jump the pose.
-    const isPlayingNow = rideFrame?.isPlaying ?? false;
-    const strokeDt = lastStrokeTime < 0 ? 0 : frame.time - lastStrokeTime;
-    lastStrokeTime = frame.time;
-    // Reset the clock when a new session starts (a transition from
-    // stopped to playing). Stopping mid-row freezes the phase instead.
-    if (isPlayingNow && !strokeWasPlaying && (rideFrame?.elapsedSeconds ?? 0) < 0.25) {
-      resetStrokeClock(strokeClock);
-    }
-    strokeWasPlaying = isPlayingNow;
-    const livePhase = stepStrokeClock(strokeClock, {
-      cadence: rideFrame?.cadence ?? 0,
-      dtSeconds: strokeDt,
-      isPlaying: isPlayingNow,
-    });
-    // #745 FR5 — the oars park at the fraction of the frozen second.
-    const phase = freeze ? frozenStrokeCycle(freeze, livePhase) : livePhase;
-    // #1128 — compute the drive-to-recovery ratio for this frame; `phase`
-    // stays the raw [0, 1) clock (so telemetry and freeze-tests still see
-    // 0, 0.25, 0.5, 0.75 at the familiar quarters) and callers that draw
-    // the oar / crew pose use `warpPhase(phase, driveFraction)` instead.
-    // The ghost and fleet take the rate-curve fallback only (FR6).
-    const driveTime = rideFrame?.driveTimeSeconds;
-    const recoveryTime = rideFrame?.strokeRecoveryTimeSeconds;
-    const measuredDriveFraction = driveFractionFromTimings(driveTime, recoveryTime);
-    // Only record a new PM5-measured sample when the timings change (once
-    // per stroke-data frame); otherwise the rolling mean would collapse to
-    // whatever the last frame carried.
-    const driveTimingsKey = `${driveTime ?? ''}/${recoveryTime ?? ''}`;
-    if (
-      measuredDriveFraction !== null &&
-      driveTimingsKey !== '' &&
-      driveTimingsKey !== lastDriveTimingsKey
-    ) {
-      driveFractionAcc.record(measuredDriveFraction);
-      lastDriveTimingsKey = driveTimingsKey;
-    }
-    const fallbackDriveFraction = driveFractionFromRate(
-      strokeClock.smoothedCadenceSpm > 0 ? strokeClock.smoothedCadenceSpm : rideFrame?.cadence ?? 0,
-    );
-    const targetDriveFraction =
-      driveFractionAcc.getMean() ?? fallbackDriveFraction;
-    const driveFraction = driveFractionSmoother.update(targetDriveFraction, strokeDt);
-    const warpedPlayerPhase = warpPhase(phase, driveFraction);
+    // #1167 — stroke-phase integration + per-stroke motion deltas moved
+    // above `placeBoat`, so the warped phase bakes into the boat matrix.
+    // The ghost stroke clock stays here where it depends on `ghostInfo`.
     const ghostSource = rideFrame?.ghost ?? null;
     // #1191 FR3 — the ghost clocks on the wall clock passed in on the
     // frame (`ghostElapsedSeconds`), with the PM5 elapsed as a fallback.
@@ -2694,6 +2775,36 @@ export const createRideScene = async (
       tierCaps.drawRecoveryDrips,
       oarSplashDt,
     );
+    // #1164 — shared puddle pool. One ageing step per frame via the
+    // player's call (dt > 0); the ghost / fleet calls pass dt=0.
+    updatePuddleDecals(puddleState, {
+      boatKey: 'player',
+      boatWorldX: boatPlacement.world[0],
+      boatWorldZ: boatPlacement.world[2],
+      boatHeadingRadians: boatPlacement.heading,
+      warpedPhase: warpedPlayerPhase,
+      // AC: nothing while the boat is stopped (amp=0) or held / finished.
+      // `strokeAmplitude` already returns 0 when `!isPlaying`.
+      strokeAmplitude: !rideFrame?.holdBoat && !rideFrame?.finished ? amp : 0,
+      dtSeconds: oarSplashDt,
+    });
+    // Ghost — suppressed when its mesh is hidden (#728 FR2 seam) or the
+    // player has reversed at a terminus (#748 D7-a). dt=0 so the pool is
+    // not aged twice.
+    const ghostSuppressedForPuddles = ghostHidden || boatPlacement.direction !== 1;
+    const ghostAmpForPuddles =
+      ghostRowing && !ghostSuppressedForPuddles && !rideFrame?.holdBoat && !rideFrame?.finished
+        ? 1
+        : 0;
+    updatePuddleDecals(puddleState, {
+      boatKey: 'ghost',
+      boatWorldX: ghostPlacement.world[0],
+      boatWorldZ: ghostPlacement.world[2],
+      boatHeadingRadians: ghostPlacement.heading,
+      warpedPhase: ghostPhase,
+      strokeAmplitude: ghostAmpForPuddles,
+      dtSeconds: 0,
+    });
     lastOarSplashTime = frame.time;
     const torsoLean = Math.sin(phase * Math.PI * 2) * 0.35 * amp;
     const armPull = Math.sin(phase * Math.PI * 2 + 0.5) * 0.6 * amp;
@@ -2718,16 +2829,14 @@ export const createRideScene = async (
     // `placeGhost(..., { reversible })`), so the old direction-based
     // suppression is gone. `ghostHidden` is the spec-mode seam alone.
     const ghostSuppressed = ghostHidden;
-    boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostSuppressed;
+    boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostSuppressed && !ghostMarkerOnly;
 
     if (scullLoaded) {
-      const { boatTrs, scullRot, scullTrans } = frameScratch;
-      mat4FromRotationY(scullRot, boatPlacement.heading);
-      mat4Identity(scullTrans);
-      scullTrans[12] = boatPlacement.world[0];
-      scullTrans[13] = boatPlacement.world[1];
-      scullTrans[14] = boatPlacement.world[2];
-      mat4Multiply(boatTrs, scullTrans, scullRot);
+      const { boatTrs } = frameScratch;
+      // #1167 — placeBoat baked surge / pitch / balance roll / yaw / trim
+      // into `boatPlacement.modelMatrix`. Use it directly rather than a
+      // flat trans * rotY(heading), so the scull picks up the deltas.
+      for (let i = 0; i < 16; i++) boatTrs[i] = boatPlacement.modelMatrix[i];
 
       // #720 VP-02 — same phase feeds the oar sweep, the splash burst
       // and the legacy bones (FR2). Before this, the sweep used
@@ -2750,7 +2859,9 @@ export const createRideScene = async (
       let ghostTrs: Mat4 | null = null;
       let ghostSweep = 0;
       let ghostPose = stroke;
-      if (ghostInfo && !ghostSuppressed) {
+      // #1191 FR7 — a slot-0 lane that misses the water even at 5.5 m
+      // draws no hull; its label and gap marker still show.
+      if (ghostInfo && !ghostSuppressed && !ghostMarkerOnly) {
         ghostTrs = scullBoatTrs(scullGhostTrs, ghostPlacement.world, ghostPlacement.heading);
         ghostSweep = oarSweep(crew, ghostPhase, ghostRowing ? 1 : 0);
         ghostPose = crewStrokePose(crew, ghostSweep);
@@ -2829,6 +2940,8 @@ export const createRideScene = async (
           }
           if (drawExtras) {
             for (let i = 0; i < extraGhostsActive; i += 1) {
+              // #1191 FR7 — no hull for a lane that misses the water.
+              if (extraGhostStateScratch[i].markerOnly) continue;
               const place = extraGhostPlacements[i];
               const extra = prim.extraGhosts[i];
               const trs = scullBoatTrs(extraGhostTrsScratch[i], place.world, place.heading);
@@ -3023,6 +3136,19 @@ export const createRideScene = async (
           driveFractionFromRate(member.cadenceSpm),
         );
         const memberSweep = oarSweep(memberCrew, memberWarped, fleetAmp);
+        // #1164 — fleet members share the puddle pool. Per-member key so
+        // each boat's phase is tracked independently. Amp mirrors the
+        // sweep's amp so a frozen fleet (fleetAmp=0 while paused) spawns
+        // no puddles.
+        updatePuddleDecals(puddleState, {
+          boatKey: `fleet:${i}`,
+          boatWorldX: place.world[0],
+          boatWorldZ: place.world[2],
+          boatHeadingRadians: place.heading,
+          warpedPhase: memberWarped,
+          strokeAmplitude: fleetAmp,
+          dtSeconds: 0,
+        });
         const memberPose = scullPoseScratch.fleet;
         memberPose.boatTrs = trs;
         memberPose.sweep = memberSweep;
@@ -3285,7 +3411,8 @@ export const createRideScene = async (
     telemetry.ghostMeters.model = !ghostInfo ? 'none' : boatScullMeshIds.length > 0 ? 'scull' : 'placeholder';
     telemetry.ghostMeters.cadenceSpm = ghostRowing ? ghostRow.cadence : 0;
     telemetry.ghostMeters.strokePhase = ghostPhase;
-    telemetry.ghostMeters.lane = -GHOST_LANE_OFFSET_M;
+    telemetry.ghostMeters.lane = ghostLane0?.offset ?? -GHOST_LANE_OFFSET_M;
+    telemetry.ghostMeters.markerOnly = ghostMarkerOnly;
 
     const { camBoat, camTangent, camSample, up, camForward, lightDirection } = frameScratch;
     camBoat[0] = boatPlacement.world[0];
@@ -3375,6 +3502,57 @@ export const createRideScene = async (
       if (key !== ghostMarkerKey) {
         ghostMarkerKey = key;
         opts.onGhostMarker?.(marker);
+      }
+    }
+    // #1191 FR6 — per-slot labels. Each visible ghost within 150 m gets
+    // a chip over its hull in its slot hue. Projected through the same
+    // view-proj matrix as the marker above so the two paths agree.
+    if (opts.onGhostLabels) {
+      ghostLabelsScratch.length = 0;
+      const labels = rideFrame?.ghostLabels;
+      const slot0Text = labels?.[0];
+      if (ghostInfo && !ghostSuppressed && slot0Text) {
+        const gap = gapMeters(boatPlacement.distanceMeters, ghostInfo.metres);
+        const lbl = ghostLabel({
+          slot: 0,
+          text: slot0Text,
+          color: ghostLabelColorForSlot(0),
+          ghostWorld: [ghostPlacement.world[0], ghostPlacement.world[1], ghostPlacement.world[2]],
+          gapMeters: gap,
+          viewProj: frame.viewProj,
+          width,
+          height,
+        });
+        if (lbl) ghostLabelsScratch.push(lbl);
+      }
+      if (!ghostSuppressed) {
+        for (let i = 0; i < extraGhostsActive; i += 1) {
+          const text = labels?.[i + 1];
+          if (!text) continue;
+          const place = extraGhostPlacements[i];
+          const slotMetres = telemetry.extraGhostMeters[i]?.value ?? 0;
+          const gap = gapMeters(boatPlacement.distanceMeters, slotMetres);
+          const lbl = ghostLabel({
+            slot: i + 1,
+            text,
+            color: ghostLabelColorForSlot(i + 1),
+            ghostWorld: [place.world[0], place.world[1], place.world[2]],
+            gapMeters: gap,
+            viewProj: frame.viewProj,
+            width,
+            height,
+          });
+          if (lbl) ghostLabelsScratch.push(lbl);
+        }
+      }
+      // Cheap key: slot + rounded x/y + text. The host renders a chip
+      // per label, so a two-pixel drift still skips the DOM rewrite.
+      const lKey = ghostLabelsScratch
+        .map((l) => `${l.slot}:${Math.round(l.x)},${Math.round(l.y)}:${l.text}`)
+        .join('|');
+      if (lKey !== ghostLabelsKey) {
+        ghostLabelsKey = lKey;
+        opts.onGhostLabels(ghostLabelsScratch.slice());
       }
     }
     frame.camPos[0] = eye[0];

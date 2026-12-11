@@ -404,6 +404,28 @@ export class RoutesStore {
   }
 
   /**
+   * #1181 FR4 — retry a route's enrichment after the live pipeline landed a
+   * fallback result. Re-runs `enrichRoute` so Overpass and Open-Meteo are
+   * tried again; a synthetic fallback was never written to the cache, so a
+   * second try meets no stale real data. Safe to call while a request is
+   * already in flight — the service's inflight guard shares the one answer.
+   */
+  retryEnrichment(route: WaterRoute): void {
+    if (!this.#needsMapData(route)) return;
+    this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: true };
+    void this.#enrichment
+      .enrichRoute(route, (phase) => {
+        this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
+      })
+      .then((enrichment) => {
+        this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
+      })
+      .finally(() => {
+        this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: false };
+      });
+  }
+
+  /**
    * #741 VP-21 FR6 — bring in the enrichment for every route in My routes,
    * so a route opened later starts with its real water and banks. One route
    * at a time and only in idle time (Overpass asks clients for one request

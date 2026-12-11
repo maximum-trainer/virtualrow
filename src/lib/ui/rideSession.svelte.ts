@@ -406,6 +406,35 @@ export class RideSessionStore {
   });
 
   /**
+   * #1191 FR6 — one short label per ghost slot, for the engine to float
+   * over each near-enough hull in the slot's hue. Slot 0 is the HUD
+   * ghost; slots 1..N are the extras from the route-config dialog.
+   *
+   * Paces render as "2:00" (compact, fits a chip); a "best" slot
+   * borrows the HUD label for slot 0 and reads "your best" for extras
+   * when a best has no recorded date (today's dataset).
+   */
+  readonly #ghostLabels = $derived.by<readonly (string | null)[]>(() => {
+    const out: (string | null)[] = [];
+    const slot0 = this.#session.ghostChoice;
+    if (slot0.kind === 'pace') out.push(slot0.displayName ?? formatSplit(slot0.paceSPer500));
+    else if (slot0.kind === 'best') out.push('Your best');
+    else out.push(null);
+    for (let i = 1; i < this.ghostSlots.length; i += 1) {
+      const slot = this.ghostSlots[i];
+      if (slot.kind === 'pace') out.push(slot.displayName ?? formatSplit(slot.paceSPer500));
+      else if (slot.kind === 'best') out.push('Your best');
+      else out.push(null);
+    }
+    return out;
+  });
+
+  /** FR6 seam: exposed for Canvas3DHost to forward to the engine. */
+  get ghostLabels(): readonly (string | null)[] {
+    return this.#ghostLabels;
+  }
+
+  /**
    * The gap to the ghost for the HUD (#338). Null until the row has actually
    * started — two boats on the line have no gap worth reading.
    */
@@ -760,6 +789,9 @@ export class RideSessionStore {
       // alongside slot 0 as extra sculls. The HUD gap-to-ghost stays on slot
       // 0 (`ghostSource` above) by design.
       extraGhosts: this.extraGhostSources,
+      // #1191 FR6 — per-slot label text; the engine pairs each with its
+      // slot hue and floats a chip over each ghost within 150 m.
+      ghostLabels: this.#ghostLabels,
       // A turn-around row is not a wrap: the engine's basin traversal moves
       // the boat, so the seam teleport stays off (#748).
       loop: this.effectiveLoop.enabled && !this.turnAround,
@@ -783,6 +815,24 @@ export class RideSessionStore {
     // `getLatestReading()` sees the same session-relative view.
     this.#deps.workoutService.updateSessionWithPM5Data(data);
 
+    // #1180 FR1 — structured-workout progression runs synchronously with
+    // each reading, not inside rAF. rAF does not fire while the tab is
+    // hidden or the window is minimised, so segments stopped advancing
+    // while the erg kept counting and FIT interval boundaries were
+    // stamped at the reading rAF resumed on, not at the crossing itself.
+    // The controller now loops through every segment the reading crosses
+    // (#1180 FR3) and reports the interpolated boundaries, which
+    // updateWorkoutProgress records on the session.
+    const reading = this.#deps.workoutService.getLatestReading();
+    if (reading) {
+      this.#session.currentWorkout.tick(reading);
+      if (this.#session.currentWorkout.progress) {
+        this.#deps.workoutService.updateWorkoutProgress(
+          this.#session.currentWorkout.progress,
+        );
+      }
+    }
+
     // The first stroke starts the countdown from a timer, not from the frame
     // below: a software renderer draws about a frame a second.
     if (this.#session.sessionActive && !this.#strokeSeen && isStrokeReading(data)) {
@@ -802,21 +852,10 @@ export class RideSessionStore {
       if (!latest) return;
 
       this.pm5Data = latest;
-      const reading = this.#deps.workoutService.getLatestReading();
-      this.reading = reading;
-      // Advance the structured workout, if one is running; no-op for a free row.
-      if (reading) {
-        this.#session.currentWorkout.tick(reading);
-        // #1125 FR4 — mirror the progress onto the session so the FIT encoder
-        // can emit one lap per workout segment. `updateWorkoutProgress` detects
-        // the segment-index transition and appends an `intervalBoundaries`
-        // entry at the current reading's time and distance.
-        if (this.#session.currentWorkout.progress) {
-          this.#deps.workoutService.updateWorkoutProgress(
-            this.#session.currentWorkout.progress,
-          );
-        }
-      }
+      // #1180 FR5 — progress was already advanced in the data path; rAF
+      // just mirrors the latest reading into reactive state so the HUD
+      // catches up within one frame of the tab becoming visible again.
+      this.reading = this.#deps.workoutService.getLatestReading();
 
       if (!this.#session.sessionActive) return;
       if (latest.heartRate) {
@@ -827,7 +866,7 @@ export class RideSessionStore {
       const latestSession = this.#deps.workoutService.getCurrentSession();
       this.currentSession = latestSession ? { ...latestSession } : null;
 
-      this.#maybeFinish(reading, latestSession);
+      this.#maybeFinish(this.reading, latestSession);
     });
   }
 

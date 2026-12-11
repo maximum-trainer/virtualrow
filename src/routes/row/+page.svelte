@@ -59,6 +59,8 @@
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
   import RowHud from '$lib/ui/RowHud.svelte';
   import WebGpuUnsupported from '$lib/ui/WebGpuUnsupported.svelte';
+  import MapDataUnavailableNotice from '$lib/ui/MapDataUnavailableNotice.svelte';
+  import { enrichmentSourceOf } from '$lib/adapters/routeEnrichmentService';
   import LoopConfigPanel from '$lib/ui/LoopConfigPanel.svelte';
   import { currentLap } from '$lib/ui/rideLoop';
 
@@ -150,6 +152,16 @@
   );
   const selectedEnrichment = $derived(
     routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] ?? null : null,
+  );
+  // #1181 FR4 — the row screen tells the rower when the live map pipeline
+  // landed a synthetic fallback instead of the course's real water, so they
+  // know the generic scenery is not what the course is supposed to look
+  // like, and offers one Retry.
+  const enrichmentIsFallback = $derived(
+    selectedEnrichment ? enrichmentSourceOf(selectedEnrichment) === 'fallback' : false,
+  );
+  const enrichmentIsLoading = $derived(
+    routes.selectedRoute ? !!routes.routeEnrichmentLoading[routes.selectedRoute.id] : false,
   );
   // #591-fu P2c: two-axis quality. Each axis prefers the user's explicit
   // choice from the GraphicsQualityStore when they've moved either slider
@@ -379,6 +391,13 @@
 
           <RouteLoadingBar progress={routeLoadProgress} />
 
+          <MapDataUnavailableNotice
+            isFallback={enrichmentIsFallback}
+            isLoading={enrichmentIsLoading}
+            hasStarted={ride.startSequence.phase === 'rowing'}
+            onRetry={() => routes.selectedRoute && routes.retryEnrichment(routes.selectedRoute)}
+          />
+
           <Canvas3DHost
             {attach}
             tier={resolvedTier}
@@ -409,7 +428,7 @@
               segments={workout.segments}
               progress={workout.progress}
               currentPaceSecondsPer500={ride.pm5Data?.pace ?? null}
-              currentPowerWatts={ride.pm5Data?.power ?? null}
+              currentPowerWatts={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
               deviceConnected={session.selectedRowerConnected}
               isDemo={workout.current.id === DEMO_WORKOUT_ID}
             />
@@ -449,7 +468,7 @@
           <RowHud
             paceSecondsPer500={ride.pm5Data?.pace ?? null}
             strokeRate={ride.pm5Data?.cadence ?? null}
-            power={ride.pm5Data?.power ?? null}
+            power={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
             heartRate={ride.latestHeartRate}
             distanceMeters={ride.currentSession.distance}
             elapsedMs={ride.workoutElapsedTimeMs}

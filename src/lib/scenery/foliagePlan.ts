@@ -41,6 +41,14 @@ export const FOLIAGE_BAND_DEPTH_METRES = 60;
  */
 export const SPRITE_NEAR_LIMIT_METRES = 120;
 export const FOLIAGE_BUILDING_CLEARANCE_METRES = 10;
+/**
+ * #1182 FR5 — minimum horizontal distance between a tree/ground-cover
+ * instance and any course-furniture footprint edge. A tree closer than
+ * this to a boathouse, pontoon or stakeboat is dropped, so a conifer
+ * can't stand through the wall of the left-bank building the issue
+ * called out.
+ */
+export const TREE_FURNITURE_MIN_CLEARANCE_METRES = 1;
 const FRONT_BIAS = 1.8;
 export const SCENERY_WATER_MARGIN_METRES = 2;
 
@@ -253,6 +261,32 @@ export const layoutFoliage = ({
     }
   }
   return trees;
+};
+
+/**
+ * #1182 FR5 — drop any ground-cover instance (tree, reed, rock)
+ * whose centre is within `minClearance + footprintRadius` of any
+ * furniture footprint. Buoys are on the water lane and spans are the
+ * river's own crossings; neither counts against a bank tree, so a
+ * caller may pre-filter them out.
+ *
+ * Each footprint carries its model-space XZ radius so a wide
+ * clubhouse pushes trees further back than a slender flagpole does.
+ */
+export const filterTreesByFurnitureClearance = <T extends { position: [number, number, number] }>(
+  trees: readonly T[],
+  furniture: readonly { x: number; z: number; radius: number }[],
+  minClearance: number = TREE_FURNITURE_MIN_CLEARANCE_METRES,
+): T[] => {
+  if (furniture.length === 0) return [...trees];
+  return trees.filter((t) => {
+    const tx = t.position[0];
+    const tz = t.position[2];
+    for (const f of furniture) {
+      if (Math.hypot(tx - f.x, tz - f.z) < f.radius + minClearance) return false;
+    }
+    return true;
+  });
 };
 
 /**

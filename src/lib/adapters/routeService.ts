@@ -16,6 +16,7 @@ import {
 } from '../utils/coordinateUtils';
 import { parseGeoJsonTrack, parseGpxTrack } from '../utils/trackParsers';
 import type { GeometrySource } from '../types/index';
+import { difficultyFromDistanceKm } from '../domain/routeTimeEstimate';
 
 /**
  * Maximum spacing between consecutive points on an imported route.
@@ -125,7 +126,7 @@ const rownativeGeometryFields = (
   // and the engine's own total, and rounding to 10 m cannot do that. Cards
   // format it for display.
   const distanceKm = Math.round(polylineLengthMeters(data.coordinates)) / 1000;
-  const difficulty: WaterRoute['difficulty'] = distanceKm < 4 ? 'easy' : distanceKm < 7 ? 'moderate' : 'hard';
+  const difficulty: WaterRoute['difficulty'] = difficultyFromDistanceKm(distanceKm);
   const normalizedStatus = data.status?.trim().toLowerCase();
   const sourceTag = normalizedStatus ? `status:${normalizedStatus}` : undefined;
   const isGateChain = data.geometrySource === 'gate-chain';

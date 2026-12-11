@@ -168,6 +168,15 @@ export interface IntervalBoundary {
   intensity: 'active' | 'rest';
 }
 
+/**
+ * #1180 FR3 — a boundary emitted by {@link WorkoutProgressController.update}
+ * in the same tick that crossed it. Carries the segment index that just
+ * ended so the FIT encoder can tag the lap.
+ */
+export interface IntervalBoundaryEvent extends IntervalBoundary {
+  segmentIndex: number;
+}
+
 export interface WorkoutSession {
   id: string;
   routeId: string;
@@ -311,6 +320,12 @@ export interface PM5Data {
   workPerStroke?: number;
   /** Cumulative stroke count reported by the PM5. */
   strokeCount?: number;
+  /**
+   * #1178 FR3 — true once no stroke power has arrived for 6 s: `power` is
+   * then 0 for the stream and the HUD shows "--". Undefined before the
+   * first stroke and on FTMS rowers.
+   */
+  powerStale?: boolean;
   /**
    * #1178 FR2 — the monitor's own whole-workout average power from
    * additional-status-2 (0x0033). Carried separately so it never overwrites
@@ -544,6 +559,13 @@ export interface WorkoutProgress {
    * ticks on active segments.
    */
   restSecondsRemaining?: number;
+  /**
+   * #1180 FR3 — boundaries crossed by the reading that produced this
+   * progress, in order. Empty / absent on a reading that stays inside its
+   * current segment; present (and possibly several) on a reading that
+   * jumped from a hidden tab or a BLE reconnect.
+   */
+  boundariesCrossed?: IntervalBoundaryEvent[];
   deviations?: {
     pace?: number;
     power?: number;
