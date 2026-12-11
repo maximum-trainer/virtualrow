@@ -1,5 +1,5 @@
 {
-  "totalBytes": 12070452,
+  "totalBytes": 12492772,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -273,6 +273,40 @@
         "path": "assets/scenery/tier-a/a12-regatta-flagpole.lod0_hq.glb",
         "bytes": 139672,
         "triangles": 32000
+      }
+    },
+    "a13-finish-gantry-leg": {
+      "path": "assets/scenery/tier-a/a13-finish-gantry-leg.glb",
+      "bytes": 193028,
+      "triangles": 864,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.55,
+        "maxX": 0.55,
+        "minZ": -0.55,
+        "maxZ": 0.55,
+        "extentX": 1.1,
+        "extentZ": 1.1,
+        "radius": 0.55,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "a14-finish-gantry-beam": {
+      "path": "assets/scenery/tier-a/a14-finish-gantry-beam.glb",
+      "bytes": 229292,
+      "triangles": 827,
+      "compressed": true,
+      "footprint": {
+        "minX": -2.52,
+        "maxX": 2.5113,
+        "minZ": -0.4248,
+        "maxZ": 0.4248,
+        "extentX": 5.0313,
+        "extentZ": 0.8496,
+        "radius": 2.5156,
+        "centreX": -0.0044,
+        "centreZ": 0
       }
     },
     "b01-boathouse-new-england": {

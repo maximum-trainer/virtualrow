@@ -10382,6 +10382,40 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "a13-finish-gantry-leg": {
+      "path": "public/assets/scenery/tier-a/a13-finish-gantry-leg.glb",
+      "bytesBefore": 135520,
+      "bytesAfter": 143724,
+      "trianglesBefore": 870,
+      "trianglesAfter": 864,
+      "bounds": [
+        -550,
+        -1.2212453270876722e-13,
+        -549.9999999999999,
+        550,
+        6359.999999999998,
+        550
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "a14-finish-gantry-beam": {
+      "path": "public/assets/scenery/tier-a/a14-finish-gantry-beam.glb",
+      "bytesBefore": 185012,
+      "bytesAfter": 197336,
+      "trianglesBefore": 844,
+      "trianglesAfter": 827,
+      "bounds": [
+        -2520,
+        6324.999999999998,
+        -424.99999999999847,
+        2511.294677734375,
+        7294.999999999998,
+        425.0000000000015
+      ],
+      "simplified": true,
+      "boundsDrift": 0
     }
   }
 }

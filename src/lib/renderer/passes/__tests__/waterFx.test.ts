@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_WATER_TYPE_FX, WATER_FX_FLOATS, packWaterFx } from '../water';
+import { DEFAULT_WATER_TYPE_FX, FINISH_BAND_CELL_M, FINISH_BAND_DEPTH_M, WATER_FX_FLOATS, finishLineFor, packWaterFx } from '../water';
+import { RouteCurve } from '../../math/curve';
+import { vec3 } from '../../math/vec3';
 import { createWakeTrail } from '../../plan/waterEffects';
 
 describe('packWaterFx (#1134 FR3, FR4)', () => {
   it('lays out flags, then the per-type tint (rgb + still), then the wake trail', () => {
-    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) = 40 floats.
-    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4);
+    // WaterFx = 4 (flags) + 4 (tint) + 8 × 4 (trail) + 4 (finish) + 4 (finishBand) = 48 floats.
+    expect(WATER_FX_FLOATS).toBe(4 + 4 + 8 * 4 + 4 + 4);
   });
 
   it('packs the per-type tint into slots 4..7', () => {
@@ -41,5 +43,29 @@ describe('packWaterFx (#1134 FR3, FR4)', () => {
     expect(out[9]).toBe(0);
     expect(out[10]).toBeGreaterThan(0); // age = WAKE_DECAY_SECONDS
     expect(out[11]).toBe(0);
+  });
+});
+
+describe('finish-line band (#1183 FR4, D2)', () => {
+  it('packs the finish line and a 5 m band of 1 m squares after the wake trail', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, false, false, createWakeTrail(), 0, false, DEFAULT_WATER_TYPE_FX, { x: 3, z: -400, dirX: 0, dirZ: -1 });
+    expect(Array.from(out.slice(40, 48))).toEqual([3, -400, 0, -1, FINISH_BAND_DEPTH_M, FINISH_BAND_CELL_M, 1, 0]);
+    expect(FINISH_BAND_DEPTH_M).toBe(5);
+  });
+
+  it('switches the band off when there is no finish line', () => {
+    const out = new Float32Array(WATER_FX_FLOATS);
+    packWaterFx(out, false, false, createWakeTrail(), 0);
+    expect(out[46]).toBe(0);
+  });
+
+  it('takes the line from the route\'s end and its direction of travel', () => {
+    const line = finishLineFor(new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -100), vec3(50, 0, -150)], false))!;
+    expect(line.x).toBeCloseTo(50, 3);
+    expect(line.z).toBeCloseTo(-150, 3);
+    expect(Math.hypot(line.dirX, line.dirZ)).toBeCloseTo(1, 6);
+    expect(line.dirX).toBeGreaterThan(0);
+    expect(finishLineFor(null)).toBeNull();
   });
 });

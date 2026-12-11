@@ -319,7 +319,7 @@ export interface Rower3DComposedPlacement {
   modelId: string;
   source: 'tier-r' | 'hand-authored' | 'synthetic';
   side: 'left' | 'right' | 'centre';
-  kind: 'buoy' | 'furniture' | 'span';
+  kind: 'buoy' | 'furniture' | 'span' | 'overhead';
   /** Fraction of the route, [0, 1]. */
   progress: number;
   /** World X, Z of the resolved instance. */

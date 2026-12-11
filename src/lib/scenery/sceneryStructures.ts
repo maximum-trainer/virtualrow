@@ -22,7 +22,6 @@ import {
 import type { SceneryModelId } from '../../components/rower3d/sceneryAssets';
 import { bridgeModelFor } from '../../components/rower3d/sceneryCrossings';
 import { ASSET_SCALE, type Placement } from './sceneryPlacement';
-import { courseFurniture } from './courseFurniture';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { placeSpan } from './bridgeSpan';
 import { keepClearHalfWidth } from './laneClearance';
@@ -86,19 +85,17 @@ const LANDMARK_RADIUS_METERS = 1500;
  *  accounting for its own footprint radius. */
 const BANK_FOOTING_MARGIN_METRES = 1;
 
-export const courseStructures = (routeMeters?: number): StructureRequest[] => [
+export const courseStructures = (_routeMeters?: number): StructureRequest[] => [
   ...COURSE_FURNITURE.start.map((id, i) => ({
     id, progress: 0.02 + i * 0.012, kind: 'furniture' as const,
   })),
   ...COURSE_FURNITURE.finish.map((id, i) => ({
     id, progress: 0.98 - i * 0.012, kind: 'furniture' as const,
   })),
-  ...courseFurniture(routeMeters ?? 0).map((f) => ({
-    id: f.id as SceneryModelId,
-    progress: f.progress,
-    kind: (f.kind === 'buoy' ? 'buoy' : 'furniture') as StructureKind,
-    side: f.side,
-  })),
+  // #1183 — the course marks themselves (buoys, boards, gantry, towers,
+  // stakeboats) are placed once, by `placeFurniture` in the engine; listing
+  // them here as well drew each a second time at the structure offsets, and
+  // could not express a buoy line or the tiled gantry beam.
 ];
 
 /**
