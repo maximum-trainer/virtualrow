@@ -2338,6 +2338,32 @@ export const createRideScene = async (
     telemetry.scenery.lateShaderCompiles = lateMipPipelineCompiles(device);
   };
 
+  /**
+   * #1149 — where the browser offers idle callbacks, streamed models
+   * register there, outside the frame; the 100 ms timeout keeps a busy page
+   * from starving the stream. jsdom has none, so unit tests keep the
+   * in-frame path.
+   */
+  type IdleDeadline = { timeRemaining(): number; didTimeout: boolean };
+  const idleApi = globalThis as unknown as {
+    requestIdleCallback?: (cb: (deadline: IdleDeadline) => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+  const idleRegistration = typeof idleApi.requestIdleCallback === 'function';
+  let idleHandle: number | null = null;
+  const scheduleIdleRegistration = (): void => {
+    if (idleHandle !== null || sceneryRegistrations.pending === 0 || !idleApi.requestIdleCallback) return;
+    idleHandle = idleApi.requestIdleCallback(() => {
+      idleHandle = null;
+      if (disposed) return;
+      registerNextScenery();
+    }, { timeout: 100 });
+  };
+  const cancelIdleRegistration = (): void => {
+    if (idleHandle !== null) idleApi.cancelIdleCallback?.(idleHandle);
+    idleHandle = null;
+  };
+
   // #735 VP-17 — the camera follows the rig target through damping and a
   // filtered, rate-limited FOV; see `stepCameraRig`.
   const cameraRig = createCameraRig();
@@ -2850,7 +2876,10 @@ export const createRideScene = async (
     for (const r of telemetry.scenery.reveals) {
       if (r.revealAlpha < 1) r.revealAlpha = revealAlpha(frame.time, r.registeredAt, 0);
     }
-    registerNextScenery();
+    // #1149 — in a browser, register in idle time between frames: a model's
+    // buffers, uploads and cell layout were a 110-140 ms frame at 4x CPU.
+    if (idleRegistration) scheduleIdleRegistration();
+    else registerNextScenery();
     if (opts.testMode && sceneryLoaded.size !== sceneryClearanceMeasuredAt) {
       sceneryClearanceMeasuredAt = sceneryLoaded.size;
       measureSceneryClearance(sceneryClearance, waterCurveSource, sceneryLoaded, sceneryInstanceMats, sceneryFailed);
@@ -4254,6 +4283,7 @@ export const createRideScene = async (
     dispose() {
       if (disposed) return;
       disposed = true;
+      cancelIdleRegistration();
       stopObserving();
       graph.dispose();
       gpuTimer?.dispose();
