@@ -4,6 +4,8 @@ import {
   CEILING_CLEARANCE_METRES,
   FOV_MAX_RATE_DEG_PER_S,
   POSITION_TAU,
+  STERN_CAMERA_BACK_METRES,
+  STERN_CAMERA_FOV,
   VIEW_BLEND_SECONDS,
   bendSignFromTangents,
   createCameraRig,
@@ -217,5 +219,44 @@ describe('bendSignFromTangents (#735 FR5)', () => {
     expect(bendSignFromTangents(tangent, ahead(0.2), -1)).toBe(-1);
     expect(bendSignFromTangents(tangent, ahead(-0.2), 1)).toBe(1);
     expect(bendSignFromTangents(tangent, ahead(0), 0)).toBe(0);
+  });
+});
+
+describe('stern close-up (Dan, 11 Dec)', () => {
+  it('draws at the stern view\'s fixed FOV, not the speed-coupled one', () => {
+    const rig = createCameraRig();
+    const first = step(rig, { x: 100, speed: 4, view: 'stern' });
+    expect(first.fov).toBeCloseTo(STERN_CAMERA_FOV, 5);
+    expect(first.position[0]).toBeCloseTo(100 - STERN_CAMERA_BACK_METRES, 5);
+    let x = 100;
+    for (let i = 0; i < 120; i += 1) {
+      x += 4 * DT;
+      step(rig, { x, speed: 4, view: 'stern' });
+    }
+    expect(step(rig, { x, speed: 4, view: 'stern' }).fov).toBeCloseTo(STERN_CAMERA_FOV, 5);
+  });
+
+  it('holds the stern camera at its set distance while the boat moves, with no follow lag', () => {
+    // Laptop run, 11 Dec: at demo speed the damped follow trailed the stern
+    // camera to ~8.4 m behind the boat instead of 4.8 m.
+    const rig = createCameraRig();
+    let x = 100;
+    step(rig, { x, speed: 9, view: 'stern' });
+    for (let i = 0; i < 240; i += 1) {
+      x += 9 * DT;
+      step(rig, { x, speed: 9, view: 'stern' });
+    }
+    const cam = step(rig, { x, speed: 9, view: 'stern' });
+    expect(x - cam.position[0]).toBeCloseTo(STERN_CAMERA_BACK_METRES, 2);
+    expect(cam.lookAt[0]).toBeCloseTo(x, 2);
+  });
+
+  it('eases into the stern FOV on a V switch, then back out', () => {
+    const rig = createCameraRig();
+    step(rig, { x: 0, speed: 4 });
+    for (let i = 0; i < 60; i += 1) step(rig, { x: 0, speed: 4, view: 'stern' });
+    expect(step(rig, { x: 0, speed: 4, view: 'stern' }).fov).toBeCloseTo(STERN_CAMERA_FOV, 3);
+    const back = step(rig, { x: 0, speed: 4, view: 'chase' });
+    expect(back.fov).toBeGreaterThan(STERN_CAMERA_FOV);
   });
 });

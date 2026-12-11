@@ -9,23 +9,62 @@
 import { vec3Copy, vec3Damp, vec3Lerp, vec3Set, type Vec3 } from '../math/vec3';
 import { vec3 } from '../math/vec3';
 
-export type CameraView = 'chase' | 'side' | 'bow' | 'high' | 'cockpit';
+export type CameraView = 'chase' | 'side' | 'bow' | 'stern' | 'high' | 'cockpit';
 
-export const CAMERA_VIEWS: readonly CameraView[] = ['chase', 'side', 'bow', 'high', 'cockpit'];
+export const CAMERA_VIEWS: readonly CameraView[] = ['chase', 'side', 'bow', 'stern', 'high', 'cockpit'];
 
 const BOW_METRES = 4.4;
+
+/**
+ * Stern view (Dan, 11 Dec): off the stern, low and close, looking back up
+ * the boat at the sculler. A sculler faces the stern, so this is the one
+ * view that shows the rower's face, hands and handles (the bow view, per
+ * #328, sits ahead of the hull looking forward and never has the rower in
+ * frame).
+ */
+export const STERN_CAMERA_BACK_METRES = 4.8;
+/** Stern view eye height above the hull waterline. */
+export const STERN_CAMERA_UP_METRES = 1;
+/** Stern view look-at: the sculler's chest, not the waterline. */
+export const STERN_CAMERA_LOOK_HEIGHT_METRES = 0.75;
+/**
+ * Stern view field of view: tighter than the ride views so the sculler's
+ * face and hands read (at 58° and 6 m the rower was ~40 px tall in a 512 px
+ * frame, Dan asked for closer, 11 Dec). The blades spill off the frame
+ * edges by design. No speed widening: it is a close-up, not a pace cue.
+ */
+export const STERN_CAMERA_FOV = 38;
 
 interface ViewOffset {
   back: number;
   up: number;
   side: number;
   ahead: number;
+  /** Look-at height above the hull waterline; default 0 (#937). */
+  lookUp?: number;
+  /** Fixed field of view for a close-up view; default is the speed-coupled one. */
+  fov?: number;
+  /**
+   * Follow the boat rigidly, with no damped lag. A close-up framed to metres
+   * (the stern view) would otherwise trail out to ~v x POSITION_TAU further
+   * back than set: 8.4 m instead of 4.8 m at demo speed (laptop, 11 Dec).
+   */
+  rigid?: boolean;
 }
 
 const OFFSETS: Record<CameraView, ViewOffset> = {
   chase: { back: 7, up: 2.6, side: 0, ahead: 0 },
   side: { back: 0, up: 3, side: 12, ahead: 0 },
   bow: { back: -(BOW_METRES + 0.8), up: 1.1, side: 0, ahead: 30 },
+  stern: {
+    back: STERN_CAMERA_BACK_METRES,
+    up: STERN_CAMERA_UP_METRES,
+    side: 0,
+    ahead: 0,
+    lookUp: STERN_CAMERA_LOOK_HEIGHT_METRES,
+    fov: STERN_CAMERA_FOV,
+    rigid: true,
+  },
   high: { back: 18, up: 9, side: 0, ahead: 0 },
   // #1136 RV-17 FR3 — Cockpit is driven specially below (eye at the sculler's
   // head, looking astern); kept in the table so `view` is exhaustive and the
@@ -159,10 +198,12 @@ export const cameraTarget = (
   vec3Set(
     out.lookAt,
     boat[0] + tangent[0] * offset.ahead,
-    boat[1],
+    boat[1] + (offset.lookUp ?? 0),
     boat[2] + tangent[2] * offset.ahead,
   );
-  out.fov = reducedMotion
+  out.fov = offset.fov !== undefined
+    ? offset.fov
+    : reducedMotion
     ? BASE_FOV
     : BASE_FOV + FOV_SPEED_RANGE * clamp(velocityMps / FOV_FULL_SPEED, 0, 1);
 
@@ -240,6 +281,10 @@ export interface CameraRigState {
   filteredSpeed: number;
   /** Rate-limited landscape FOV, before the portrait widening. */
   fov: number;
+  /** Landscape FOV on screen when the last V switch began (blend start). */
+  fovBlendFrom: number;
+  /** Landscape FOV drawn last frame, before the portrait widening. */
+  lastFov: number;
 }
 
 export const createCameraRig = (): CameraRigState => ({
@@ -252,6 +297,8 @@ export const createCameraRig = (): CameraRigState => ({
   blendElapsed: VIEW_BLEND_SECONDS,
   filteredSpeed: 0,
   fov: BASE_FOV,
+  fovBlendFrom: BASE_FOV,
+  lastFov: BASE_FOV,
 });
 
 const smoothstep = (t: number): number => {
@@ -269,8 +316,11 @@ const distanceBetween = (a: Vec3, b: Vec3): number =>
 export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigTarget => {
   const reducedMotion = input.reducedMotion ?? false;
   const dt = clamp(Number.isFinite(input.dt) ? input.dt : 0, 0, MAX_CAMERA_DT);
-  // The target's FOV is ignored: the rig derives its own from filtered speed.
+  // The target's FOV is ignored, except for a view with a fixed FOV (the
+  // stern close-up): the rig derives its own from filtered speed.
   cameraTarget(input, rig.target);
+  const viewOffset = OFFSETS[input.view] ?? OFFSETS.chase;
+  const fixedFov = viewOffset.fov;
   const speed = Math.max(0, Number.isFinite(input.velocityMps) ? input.velocityMps : 0);
 
   const snap =
@@ -284,8 +334,10 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
     rig.fov = reducedMotion ? BASE_FOV : fovForSpeed(speed);
     rig.view = input.view;
     rig.initialised = true;
+    rig.fovBlendFrom = fixedFov ?? rig.fov;
   } else {
     if (input.view !== rig.view) {
+      rig.fovBlendFrom = rig.lastFov;
       // Blend from what is on screen now to the new view's damped follow,
       // which starts on its own target so the blend is the only motion.
       vec3Copy(rig.blendFrom.position, rig.applied.position);
@@ -298,6 +350,10 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
     const lagScale = reducedMotion ? 0.5 : 1;
     vec3Damp(rig.damped.position, rig.damped.position, rig.target.position, POSITION_TAU * lagScale, dt);
     vec3Damp(rig.damped.lookAt, rig.damped.lookAt, rig.target.lookAt, LOOK_AT_TAU * lagScale, dt);
+    if (viewOffset.rigid === true) {
+      vec3Copy(rig.damped.position, rig.target.position);
+      vec3Copy(rig.damped.lookAt, rig.target.lookAt);
+    }
     rig.blendElapsed = Math.min(VIEW_BLEND_SECONDS, rig.blendElapsed + dt);
 
     rig.filteredSpeed += (speed - rig.filteredSpeed) * (1 - Math.exp(-dt / FOV_SPEED_TAU));
@@ -319,7 +375,12 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
     const ceiling = input.ceilingAt(rig.applied.position[0], rig.applied.position[2]) - CEILING_CLEARANCE_METRES;
     if (ceiling < rig.applied.position[1]) rig.applied.position[1] = ceiling;
   }
-  rig.applied.fov = portraitFov(rig.fov, input.aspect);
+  // A V switch into or out of a fixed-FOV view eases the FOV over the same
+  // blend as the position, so it neither cuts nor crawls at the 4°/s cap.
+  const viewFov = fixedFov ?? rig.fov;
+  const landscapeFov = rig.fovBlendFrom + (viewFov - rig.fovBlendFrom) * s;
+  rig.lastFov = landscapeFov;
+  rig.applied.fov = portraitFov(landscapeFov, input.aspect);
   return rig.applied;
 };
 
