@@ -74,7 +74,14 @@ import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
 import { WAKE_MAX_INTERPOLATION_METRES, createWakeState, updateWake } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
-import { createOarSplashState, updateOarDrips, updateOarSplash } from './oarSplashParticles';
+import {
+  airborneOarDripCount,
+  clearOarDrips,
+  createOarSplashState,
+  updateOarDrips,
+  updateOarSplash,
+  type OarDripTips,
+} from './oarSplashParticles';
 import { createPuddleDecalsPass } from '../passes/puddleDecals';
 import { createPuddleDecalState, updatePuddleDecals } from './puddleDecals';
 import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, finishLineFor, packWaterFx, type WaterPass, type WaterTypeFx } from '../passes/water';
@@ -128,7 +135,7 @@ import {
   BOAT_BONE_TORSO,
 } from '../plan/boatMesh';
 import { loadBoatMesh } from '../plan/boatMeshLoader';
-import { crewStrokePose, oarSweep } from '../plan/crewStroke';
+import { bladeSpoonPoint, crewStrokePose, oarSweep, type MutVec3 } from '../plan/crewStroke';
 import {
   DriveFractionAccumulator,
   DriveFractionSmoother,
@@ -2602,6 +2609,9 @@ export const createRideScene = async (
     camForward: vec3(),
     lightDirection: vec3(),
     cascades: createComputedCascades(),
+    // #1165 — the two spoon centres for the recovery drips.
+    spoon: [0, 0, 0] as MutVec3,
+    dripTips: { portX: 0, portZ: 0, stbdX: 0, stbdZ: 0 } as OarDripTips,
   };
   const seekFrameScratch = emptyRideFrame();
   // #745 FR5 — `__ROWER3D_FREEZE = { time, progress }`, set before load, pins
@@ -2958,12 +2968,22 @@ export const createRideScene = async (
     const amp = strokeAmplitude(rideFrame);
     // #1165 — recovery drips: a short trail off each blade while out of the
     // water on the recovery. Reuses the oar-splash pool and pass. Gated to
-    // medium+; hidden when the boat is stopped (amp = 0).
+    // medium+; hidden when the boat is stopped (amp = 0). The beads leave
+    // the spoon where the oar has swept it to, in the boat's placed frame.
+    if (tierCaps.drawRecoveryDrips) {
+      const { spoon, dripTips } = frameScratch;
+      const m = boatPlacement.modelMatrix;
+      const dripSweep = oarSweep(opts.crew === 'female' ? 'female' : 'male', warpedPlayerPhase, amp);
+      bladeSpoonPoint('left', dripSweep, spoon);
+      dripTips.portX = m[0] * spoon[0] + m[4] * spoon[1] + m[8] * spoon[2] + m[12];
+      dripTips.portZ = m[2] * spoon[0] + m[6] * spoon[1] + m[10] * spoon[2] + m[14];
+      bladeSpoonPoint('right', dripSweep, spoon);
+      dripTips.stbdX = m[0] * spoon[0] + m[4] * spoon[1] + m[8] * spoon[2] + m[12];
+      dripTips.stbdZ = m[2] * spoon[0] + m[6] * spoon[1] + m[10] * spoon[2] + m[14];
+    }
     updateOarDrips(
       oarSplashState,
-      boatPlacement.world[0],
-      boatPlacement.world[2],
-      boatPlacement.heading,
+      frameScratch.dripTips,
       warpedPlayerPhase,
       oarSplashMoving ? amp : 0,
       tierCaps.drawRecoveryDrips,
@@ -4024,6 +4044,7 @@ export const createRideScene = async (
   const GHOST_MASK_KEY = '__ROWER3D_GHOST_MASK' as const;
   const PLAYER_MASK_KEY = '__ROWER3D_PLAYER_MASK' as const;
   const HOLD_FRAME_KEY = '__ROWER3D_HOLD_FRAME' as const;
+  const DRIPS_KEY = '__ROWER3D_DRIPS' as const;
   const SEEK_METERS_KEY = '__ROWER3D_SEEK_METERS' as const;
   const READ_PIXELS_KEY = '__ROWER3D_READ_PIXELS' as const;
   const SCENERY_CLEARANCE_KEY = '__ROWER3D_SCENERY_CLEARANCE' as const;
@@ -4050,6 +4071,12 @@ export const createRideScene = async (
       };
       (globalThis as unknown as Record<string, unknown>)[HOLD_FRAME_KEY] = (on: boolean) => {
         holdFrame = !!on;
+      };
+      // #1165 — recovery drips: how many beads are in the air, and a way to
+      // retire them, so a held frame can be drawn with and without them.
+      (globalThis as unknown as Record<string, unknown>)[DRIPS_KEY] = {
+        airborne: () => airborneOarDripCount(oarSplashState),
+        clear: () => clearOarDrips(oarSplashState),
       };
       (globalThis as unknown as Record<string, unknown>)[SEEK_METERS_KEY] = (metres: number | null) => {
         seekMeters = typeof metres === 'number' && Number.isFinite(metres) ? Math.max(0, metres) : null;
@@ -4241,6 +4268,7 @@ export const createRideScene = async (
         delete (globalThis as unknown as Record<string, unknown>)[GHOST_MASK_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[PLAYER_MASK_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[HOLD_FRAME_KEY];
+        delete (globalThis as unknown as Record<string, unknown>)[DRIPS_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SEEK_METERS_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[READ_PIXELS_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SCENERY_CLEARANCE_KEY];
