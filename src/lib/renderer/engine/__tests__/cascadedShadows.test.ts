@@ -236,6 +236,39 @@ describe('the static shadow cache (#1187 FR3)', () => {
     expect(staticCacheHolds(createStaticCascadeCache(), need, light, -1)).toBe(false);
   });
 
+  it('lets go when the slice has shrunk well inside it, so texels stay as fine as the margin allows', () => {
+    // A first frame fitted on a wider view (loading canvas, another FOV)
+    // must not stand in for the real one: its texels are far coarser, and a
+    // boat's shadow thins out to nothing (laptop, #1253).
+    const wide = computeCascades({ ...cfg(0), aspect: 4, fovY: Math.PI / 2 }).cascades[0]!;
+    const cache = refitStaticCascadeCache(createStaticCascadeCache(), wide, light, 1, 1024);
+    const need = computeCascades(cfg(0)).cascades[0]!;
+    expect(need.radius).toBeLessThan(wide.radius);
+    expect(staticCacheHolds(cache, need, light, 1)).toBe(false);
+  });
+
+  it('law: a held cache is never more than the margin twice over wider than the slice', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 1, max: 3, noNaN: true }),
+        fc.double({ min: Math.PI / 6, max: Math.PI / 2, noNaN: true }),
+        fc.integer({ min: 0, max: 2 }),
+        (aspect, fovY, i) => {
+          const cache = refitStaticCascadeCache(
+            createStaticCascadeCache(),
+            computeCascades({ ...cfg(0), aspect, fovY }).cascades[i]!,
+            light,
+            1,
+            1024,
+          );
+          const need = computeCascades(cfg(0)).cascades[i]!;
+          if (!staticCacheHolds(cache, need, light, 1)) return;
+          expect(cache.radius).toBeLessThanOrEqual(need.radius * (1 + 2 * STATIC_CACHE_MARGIN) + 1e-6);
+        },
+      ),
+    );
+  });
+
   it('law: a held cache always covers the slice it is used for', () => {
     fc.assert(
       fc.property(fc.double({ min: -50, max: 50, noNaN: true }), fc.integer({ min: 0, max: 2 }), (dx, i) => {
