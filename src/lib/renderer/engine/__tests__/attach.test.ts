@@ -849,6 +849,48 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
   }
 });
 
+// #1136 FR1 (Dan, 12-11: "Keep chase, amend the AC") — the default chase
+// already makes the boat the subject: with oars it spans at least 15% of the
+// canvas height at 1600x900 (measured 30% with the HUD, 49% without), and
+// it stays clear of the HUD.
+describe('the chase camera makes the boat the subject (#1136 FR1)', () => {
+  type Rect = { left: number; top: number; right: number; bottom: number };
+  for (const bottomShare of [0, 0.4]) {
+    it(`1600x900, HUD inset ${bottomShare * 100}%: boat box is at least 15% of the height, clear of the HUD`, async () => {
+      const canvas = makeMockCanvas();
+      Object.assign(canvas, { width: 1600, height: 900, clientWidth: 1600, clientHeight: 900 });
+      const renderer = (await attach(canvas, {
+        testMode: true,
+        viewportInsets: { top: 0, right: 0, bottom: Math.round(900 * bottomShare), left: 0 },
+        getFrame: () => ({
+          paceSPer500: 120,
+          distanceMeters: 40,
+          cadence: 24,
+          isPlaying: true,
+          holdBoat: false,
+          finished: false,
+          intensityFactor: 1,
+          elapsedSeconds: 10,
+          ghost: null,
+          view: 'chase',
+        }),
+      })) as unknown as WithTest;
+      for (let i = 0; i < 90; i++) renderer._frameOnce();
+      const boat = (globalThis as unknown as { window: Record<string, unknown> }).window['__ROWER3D_BOAT'] as {
+        screenBounds: Rect | null;
+        clearRect: Rect;
+      };
+      const b = boat.screenBounds as Rect;
+      const share = (b.bottom - b.top) / 900;
+      expect(share).toBeGreaterThanOrEqual(0.15);
+      const r = boat.clearRect;
+      expect(b.top).toBeGreaterThanOrEqual(r.top);
+      expect(b.bottom).toBeLessThanOrEqual(r.bottom);
+      renderer.dispose();
+    });
+  }
+});
+
 // #728 VP-10 FR1/FR3 — with the scull GLB loaded, the race ghost is drawn
 // from it (not the placeholder), a full 7 m lane to port, rowing at its
 // own pace-derived rate.
