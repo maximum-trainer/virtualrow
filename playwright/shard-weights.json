@@ -62,6 +62,7 @@
     "desktop:responsive.spec.ts": 150,
     "laptop:responsive.spec.ts": 97,
     "phone-landscape:responsive.spec.ts": 61,
+    "phone-modern:responsive.spec.ts": 125,
     "phone-portrait:responsive.spec.ts": 125,
     "phone-small:responsive.spec.ts": 129,
     "short-wide:responsive.spec.ts": 59,
