@@ -20,6 +20,8 @@ export interface LatLng {
 export interface RouteDistanceIndex {
   /** Smallest distance in metres from any of `vertices` to any route point; 0 when either list is empty. */
   distanceTo(vertices: readonly LatLng[]): number;
+  /** Route-point comparisons made so far: the work, for tests (wall time flakes under load). */
+  readonly comparisons: number;
 }
 
 const M_PER_DEG_LAT = 110_574;
@@ -30,7 +32,7 @@ const MAX_CELLS_PER_SIDE = 256;
 const MIN_CELL_DEG = 0.0005;
 
 export function createRouteDistanceIndex(route: readonly LatLng[]): RouteDistanceIndex {
-  if (route.length === 0) return { distanceTo: () => 0 };
+  if (route.length === 0) return { distanceTo: () => 0, comparisons: 0 };
 
   let minLat = Infinity;
   let maxLat = -Infinity;
@@ -59,6 +61,7 @@ export function createRouteDistanceIndex(route: readonly LatLng[]): RouteDistanc
     else cells.set(key, [k]);
   });
 
+  let comparisons = 0;
   const nearest = (v: LatLng, bestSoFar: number): number => {
     // Cell of the vertex in grid coordinates, unclamped (it may lie outside).
     const ci = Math.floor((v.lat - minLat) / cell);
@@ -87,6 +90,7 @@ export function createRouteDistanceIndex(route: readonly LatLng[]): RouteDistanc
           if (!onEdgeRow && j !== cj - k && j !== cj + k) continue;
           const list = cells.get(i * cols + j);
           if (!list) continue;
+          comparisons += list.length;
           for (const idx of list) {
             const dy = (v.lat - lats[idx]!) * M_PER_DEG_LAT;
             const dx = (v.lng - lngs[idx]!) * lngScale;
@@ -100,6 +104,9 @@ export function createRouteDistanceIndex(route: readonly LatLng[]): RouteDistanc
   };
 
   return {
+    get comparisons() {
+      return comparisons;
+    },
     distanceTo(vertices) {
       if (vertices.length === 0) return 0;
       let best = Infinity;
