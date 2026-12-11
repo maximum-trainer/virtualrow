@@ -153,6 +153,7 @@ import {
   createStaticCascadeCache,
   refitStaticCascadeCache,
   staticCacheHolds,
+  staticCacheCovers,
 } from './cascadedShadows';
 import {
   createPlacement,
@@ -3761,6 +3762,12 @@ export const createRideScene = async (
           const need = computed.cascades[i];
           const cache = staticCaches[i];
           const version = sceneryMeshPass.staticCasterVersion;
+          // #1149 — a caster change this cascade cannot reach (a kit mesh
+          // registering half a kilometre ahead) keeps the cache: it was a
+          // full static redraw in that frame, 120-170 ms spikes at 4x.
+          if (cache.valid && cache.version !== version && !sceneryMeshPass.staticCastersChangedSince(cache.version, (box) => box === null || staticCacheCovers(cache, box))) {
+            cache.version = version;
+          }
           const holds = staticCacheHolds(cache, need, lightDirection, version);
           if (!holds) refitStaticCascadeCache(cache, need, lightDirection, version, atlas.tileSize);
           dst.staticRedraw = !holds;

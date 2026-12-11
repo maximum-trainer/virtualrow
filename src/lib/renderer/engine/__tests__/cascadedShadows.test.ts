@@ -13,6 +13,7 @@ import {
   practicalSplits,
   refitStaticCascadeCache,
   staticCacheHolds,
+  staticCacheCovers,
 } from '../cascadedShadows';
 import fc from 'fast-check';
 import type { Vec3 } from '../../math/vec3';
@@ -279,5 +280,33 @@ describe('the static shadow cache (#1187 FR3)', () => {
         expect(d + need.radius).toBeLessThanOrEqual(cache.radius + 1e-6);
       }),
     );
+  });
+});
+
+describe('staticCacheCovers: whether a caster box can land in a cached cascade (#1149)', () => {
+  const light = vec(-0.4, -0.8, -0.3);
+  const need = { centre: vec(100, 0, 0), radius: 60 };
+  const cache = refitStaticCascadeCache(createStaticCascadeCache(), need, light, 1, 1024);
+
+  it('covers a box at the cascade centre', () => {
+    expect(staticCacheCovers(cache, [95, 0, -5, 105, 10, 5])).toBe(true);
+  });
+
+  it('does not cover a box half a kilometre beside the cascade', () => {
+    expect(staticCacheCovers(cache, [595, 0, -5, 605, 10, 5])).toBe(false);
+    expect(staticCacheCovers(cache, [95, 0, 495, 105, 10, 505])).toBe(false);
+  });
+
+  it('covers a tall caster outside the sphere whose shadow falls into it', () => {
+    // Up-light of the centre: a 300 m-high box straddling the light ray
+    // through the centre projects onto it, whatever its footprint.
+    const up = 300;
+    const cx = 100 + (light[0] / light[1]) * up;
+    const cz = 0 + (light[2] / light[1]) * up;
+    expect(staticCacheCovers(cache, [cx - 2, 0, cz - 2, cx + 2, up, cz + 2])).toBe(true);
+  });
+
+  it('an invalid cache covers nothing it could keep: everything counts', () => {
+    expect(staticCacheCovers(createStaticCascadeCache(), [5000, 0, 5000, 5001, 1, 5001])).toBe(true);
   });
 });
