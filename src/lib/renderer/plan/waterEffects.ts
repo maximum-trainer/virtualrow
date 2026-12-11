@@ -70,13 +70,16 @@ export const jitteredShoreFoamAlpha = (distance: number, cellJitter: number): nu
 };
 
 export interface WakeTrail {
-  /** x, z, time of each point, ring-buffered. */
+  /** x, z, time, strength of each point, ring-buffered. `strength` is the
+   *  ring's height multiplier from the boat speed when it was laid (#1166). */
   points: Float32Array;
   next: number;
   count: number;
 }
 
-export const createWakeTrail = (): WakeTrail => ({ points: new Float32Array(WAKE_TRAIL_POINTS * 3), next: 0, count: 0 });
+const TRAIL_STRIDE = 4;
+
+export const createWakeTrail = (): WakeTrail => ({ points: new Float32Array(WAKE_TRAIL_POINTS * TRAIL_STRIDE), next: 0, count: 0 });
 
 /**
  * #1190 FR4 — clear every point so the shader draws no rings. The
@@ -89,17 +92,26 @@ export const resetWakeTrail = (trail: WakeTrail): void => {
   trail.points.fill(0);
 };
 
-/** Records where the boat is at `time` seconds. */
-export const pushWakeSample = (trail: WakeTrail, x: number, z: number, time: number): void => {
-  const o = trail.next * 3;
+/**
+ * Records where the boat is at `time` seconds. `strength` (#1166) scales
+ * the ring's height: `bowWaveIntensity(speedMps)` at the moment, so a boat
+ * at rest lays no ring and a slow one a lower ring. Default 1.
+ */
+export const pushWakeSample = (trail: WakeTrail, x: number, z: number, time: number, strength = 1): void => {
+  const o = trail.next * TRAIL_STRIDE;
   trail.points[o] = x;
   trail.points[o + 1] = z;
   trail.points[o + 2] = time;
+  trail.points[o + 3] = Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0;
   trail.next = (trail.next + 1) % WAKE_TRAIL_POINTS;
   trail.count = Math.min(WAKE_TRAIL_POINTS, trail.count + 1);
 };
 
-/** Writes `x, z, age, live` per point into `out` from `offset`, newest first; `live` is 0 for an empty or expired slot. */
+/**
+ * Writes `x, z, age, strength` per point into `out` from `offset`, newest
+ * first; `strength` is 0 for an empty or expired slot, else the ring's
+ * height multiplier (#1166) — the shader skips a ring with 0.
+ */
 export const packWakeTrail = (trail: WakeTrail, now: number, out: Float32Array, offset = 0): void => {
   for (let i = 0; i < WAKE_TRAIL_POINTS; i += 1) {
     const o = offset + i * 4;
@@ -111,11 +123,12 @@ export const packWakeTrail = (trail: WakeTrail, now: number, out: Float32Array, 
       continue;
     }
     const slot = ((trail.next - 1 - i) % WAKE_TRAIL_POINTS + WAKE_TRAIL_POINTS) % WAKE_TRAIL_POINTS;
-    const age = Math.max(0, now - trail.points[slot * 3 + 2]);
-    out[o] = trail.points[slot * 3];
-    out[o + 1] = trail.points[slot * 3 + 1];
+    const p = slot * TRAIL_STRIDE;
+    const age = Math.max(0, now - trail.points[p + 2]);
+    out[o] = trail.points[p];
+    out[o + 1] = trail.points[p + 1];
     out[o + 2] = age;
-    out[o + 3] = age < WAKE_DECAY_SECONDS ? 1 : 0;
+    out[o + 3] = age < WAKE_DECAY_SECONDS ? trail.points[p + 3] : 0;
   }
 };
 
