@@ -65,7 +65,7 @@ import {
   type GhostSource,
 } from '../../scene/ghost';
 import { routeCurvatureAt } from './boatRoll';
-import type { CameraRigState } from './camera';
+import { hiddenInCockpit, type CameraRigState } from './camera';
 import {
   createPlacement,
   placeBoat,
@@ -891,14 +891,18 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         state.rowing = rowing;
         state.finished = finished;
       }
-      // #1142 FR3 — the player's own club blades.
+      // #1142 FR3 — the player's own club blades; FR5 — in the cockpit the
+      // eye is inside the player's head.
       const playerBladePaint = deps.appearance().bladePaint;
+      const cockpitView = rideFrame?.view === 'cockpit';
       for (const prim of boatScullPrimitives) {
         const instances = prim.instances;
         instances.length = 0;
         if (prim.visible) {
           const playerModel = scullPrimitiveTransform(prim.player, prim, playerPose);
-          if (playerMask) {
+          if (cockpitView && hiddenInCockpit(prim.nodeName)) {
+            // Left out of the player's own boat only; ghosts and fleet keep theirs.
+          } else if (playerMask) {
             instances.push({ model: playerModel, ...GHOST_MASK_STYLE });
           } else if (prim.surface === 'blade' && playerBladePaint) {
             prim.playerPainted.model = playerModel;
