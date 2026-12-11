@@ -221,9 +221,15 @@ export async function startDemoRide(
   opts: {
     /** Runs once the demo button is there, before the click (#729: hover first). */
     beforeClick?: (page: Page) => Promise<void>;
+    /**
+     * Skip the `goto('./')` and start from the page already loaded. A
+     * full reload drops in-memory choices the route dialog committed
+     * (the ghost choice), so a dialog → ride case must stay in-app.
+     */
+    inApp?: boolean;
   } = {},
 ): Promise<void> {
-  await page.goto('./');
+  if (!opts.inApp) await page.goto('./');
   // #1006 item 5 — the route name/location moved to a floating overlay
   // on the map container; wait on that instead of the retired right-panel
   // header that used to live in `.route-info-overlay`.
