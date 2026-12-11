@@ -23,7 +23,6 @@ import { RownativeService, type GeometryUpdate } from '../src/lib/adapters/rowna
 import { RouteService, type RownativeRouteImportData } from '../src/lib/adapters/routeService';
 import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProvider';
 import { WaterwayPathCache } from '../src/lib/adapters/waterwayPathCache';
-import { TrackAttachmentStore } from '../src/lib/adapters/trackAttachmentStore';
 import type { Coordinate } from '../src/lib/types/index';
 
 const ROOT = process.cwd();
@@ -65,7 +64,6 @@ const service = new RownativeService(
     imported = data;
     return routes.importRouteFromRownative(data);
   },
-  new TrackAttachmentStore(),
   // A longer budget than the app's 40 s: a busy Overpass on a CI runner
   // should not decide which line ships.
   new OsmWaterwayPathProvider(fetchImpl, { budgetMs: 180_000 }),

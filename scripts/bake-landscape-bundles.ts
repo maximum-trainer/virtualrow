@@ -35,7 +35,6 @@ import { RownativeService } from '../src/lib/adapters/rownativeService';
 import { RouteService } from '../src/lib/adapters/routeService';
 import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProvider';
 import { WaterwayPathCache } from '../src/lib/adapters/waterwayPathCache';
-import { TrackAttachmentStore } from '../src/lib/adapters/trackAttachmentStore';
 import { LandscapeService } from '../src/lib/adapters/landscapeService';
 import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landscapeCache';
 import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
@@ -203,7 +202,7 @@ const importLine = async (courseId: string, courseRaw: string) => {
     coursePattern.test(String(input))
       ? new Response(courseRaw, { status: 200, headers: { 'Content-Type': 'application/json' } })
       : namedFetch(input, init);
-  const service = new RownativeService(fetchImpl, (data) => routes.importRouteFromRownative(data), new TrackAttachmentStore(), recording, {
+  const service = new RownativeService(fetchImpl, (data) => routes.importRouteFromRownative(data), recording, {
     replaceGeometry: (id, update) => routes.replaceRownativeGeometry(id, update),
     findRoute: (id) => routes.getRouteById(id),
     pathCache: new WaterwayPathCache(() => null),
