@@ -94,6 +94,13 @@ describe('shouldProbeTiers: build candidate tiers while loading (#1187 FR6)', ()
     expect(shouldProbeTiers()).toBe(false);
   });
 
+  it('does not probe again under automation either, once a tier is stored', () => {
+    w['__PLAYWRIGHT_TESTING'] = true;
+    w['__VIRTUALROW_FORCE_TIER_PROBE'] = true;
+    writeAutoTier('basic', 'probe', Date.now());
+    expect(shouldProbeTiers()).toBe(false);
+  });
+
   it('keeps automation off the probe unless a spec asks for it', () => {
     w['__PLAYWRIGHT_TESTING'] = true;
     expect(shouldProbeTiers()).toBe(false);

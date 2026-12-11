@@ -96,6 +96,47 @@ export interface ProbeResult {
   readonly budgetMs: number;
 }
 
+/**
+ * #1187 — the display's frame interval, read from rAF intervals. Shared by
+ * every scene of a page, so a scene built for the tier probe judges its
+ * warm-up against the display measured before it was built.
+ */
+export interface DisplayInterval {
+  record(dtMs: number): void;
+  /** At least {@link MIN_DISPLAY_SAMPLES} intervals seen. */
+  readonly known: boolean;
+  /** {@link DISPLAY_INTERVAL_PERCENTILE} of the intervals seen; 60 Hz until known. */
+  intervalMs(): number;
+}
+
+export const createDisplayInterval = (): DisplayInterval => {
+  const intervals = new Float64Array(CAPACITY);
+  const scratch = new Float64Array(CAPACITY);
+  let next = 0;
+  let count = 0;
+  return {
+    record(dtMs) {
+      if (!(dtMs >= 4)) return;
+      intervals[next] = dtMs;
+      next = (next + 1) % CAPACITY;
+      if (count < CAPACITY) count += 1;
+    },
+    get known() {
+      return count >= MIN_DISPLAY_SAMPLES;
+    },
+    intervalMs() {
+      if (count < MIN_DISPLAY_SAMPLES) return TARGET_FRAME_MS;
+      const view = scratch.subarray(0, count);
+      view.set(intervals.subarray(0, count));
+      view.sort();
+      return view[Math.floor(DISPLAY_INTERVAL_PERCENTILE * (count - 1))] ?? TARGET_FRAME_MS;
+    },
+  };
+};
+
+/** How long past its window the warm-up probe waits for the display to be known. */
+export const PROBE_DISPLAY_WAIT_MS = 3_000;
+
 export interface GpuGovernorOptions {
   nowMs: number;
   /** Whether shedding a cascade can save GPU time at this tier. */
@@ -106,6 +147,8 @@ export interface GpuGovernorOptions {
   probe?: boolean;
   /** False at the lowest tier: there is no tier below to ask for. Default true. */
   canDropTier?: boolean;
+  /** #1187 — the page's display interval, shared across scenes. Default: this governor's own. */
+  display?: DisplayInterval;
 }
 
 export interface GpuGovernor {
@@ -141,18 +184,9 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   let steps = 0;
   let windowStart = opts.nowMs;
   let lastEvaluated = opts.nowMs;
-  // Every rAF interval, across resets and rows: the display does not change.
-  const intervals = new Float64Array(CAPACITY);
-  const intervalScratch = new Float64Array(CAPACITY);
-  let intervalNext = 0;
-  let intervalCount = 0;
-  const displayMs = (): number => {
-    if (intervalCount < MIN_DISPLAY_SAMPLES) return TARGET_FRAME_MS;
-    const view = intervalScratch.subarray(0, intervalCount);
-    view.set(intervals.subarray(0, intervalCount));
-    view.sort();
-    return view[Math.floor(DISPLAY_INTERVAL_PERCENTILE * (intervalCount - 1))] ?? TARGET_FRAME_MS;
-  };
+  // Every rAF interval, across resets, rows and (shared) scenes: the display does not change.
+  const display = opts.display ?? createDisplayInterval();
+  const displayMs = (): number => display.intervalMs();
   let timed = false;
   let lastP95: number | null = null;
   let shedTried = false;
@@ -248,11 +282,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     },
     sample(s) {
       if (!Number.isFinite(s.dtMs) || s.dtMs <= 0) return null;
-      if (s.dtMs >= 4) {
-        intervals[intervalNext] = s.dtMs;
-        intervalNext = (intervalNext + 1) % CAPACITY;
-        if (intervalCount < CAPACITY) intervalCount += 1;
-      }
+      display.record(s.dtMs);
       if (s.gpuMs > 0) timed = true;
       if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS) return null;
       // GPU time alone: render scale and cascades cannot buy back CPU time,
@@ -273,6 +303,9 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
           return null;
         }
         if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS) return null;
+        // Judge against the real display: wait for enough rAF intervals to
+        // read it (laptop, 11 Dec: a 29 Hz panel was held to 60 fps without).
+        if (!display.known && s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS + PROBE_DISPLAY_WAIT_MS) return null;
         probing = false;
         const p95 = p95Since(windowStart);
         probeResult = { p95Ms: p95, budgetMs: budget() };
