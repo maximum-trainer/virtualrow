@@ -173,7 +173,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let warm = vec3<f32>(1.0, 0.85, 0.55);
     lit = lit + warm * dusk * 0.55;
   }
-  if (leaf) {
+  // #1185 — a bare winter crown is twigs: no cool shade tint or sky rim,
+  // which turned the warm twig brown a blue-grey on the laptop.
+  let bare = leaf && season == 3u && !evergreen;
+  if (leaf && !bare) {
     // #847 FR5 — the crown's shaded side turns cooler, not only darker;
     // FR10 — a soft rim where the crown meets the sky.
     lit = shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH));

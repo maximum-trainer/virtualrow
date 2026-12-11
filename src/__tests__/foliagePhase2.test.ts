@@ -242,7 +242,8 @@ describe('#1185 GPU check fixes', () => {
     for (const authored of [[0.243, 0.42, 0.196], [0.306, 0.478, 0.243]] as Rgb[]) {
       const w = seasonalCrown(crownColour(authored), 3, 0, false);
       expect(lum(w)).toBeGreaterThanOrEqual(0.2);
-      expect(w[0]).toBeGreaterThan(w[2]);
+      // Laptop re-check 2: clumps measured blue-grey (62,67,75); twigs are warm.
+      expect(w[0] / w[2]).toBeGreaterThan(1.5);
     }
   });
 
@@ -289,12 +290,14 @@ describe('#1185 GPU check fixes', () => {
     const sprite = readFileSync(resolve(__dirname, '../lib/renderer/passes/scenery.wgsl'), 'utf8');
     expect(mesh).toMatch(/winterLeafKept\(in\.worldPos, in\.worldDist\)/);
     expect(mesh).toMatch(/foliageShade\(n\.y, halfLambert, sunLit\)/);
+    expect(mesh).toMatch(/let bare = leaf && season == 3u && !evergreen;/);
+    expect(mesh).toMatch(/if \(leaf && !bare\) \{/);
     for (const src of [mesh, sprite]) expect(src).not.toMatch(/0\.06711056[^\n]*WINTER_LEAF_SHARE/);
   });
 
   it('the WGSL twin carries the new constants', async () => {
     const m = await import('../lib/scenery/vegetationPalette');
-    for (const name of ['WINTER_LEAF_SHARE', 'WINTER_CELL_M', 'WINTER_FILL_NEAR_M', 'WINTER_FILL_FAR_M', 'SPRING_MIX', 'FOLIAGE_SHADOW_STRENGTH', 'FOLIAGE_MIN_SHADE'] as const) {
+    for (const name of ['WINTER_BROWN_MIX', 'WINTER_LEAF_SHARE', 'WINTER_CELL_M', 'WINTER_FILL_NEAR_M', 'WINTER_FILL_FAR_M', 'SPRING_MIX', 'FOLIAGE_SHADOW_STRENGTH', 'FOLIAGE_MIN_SHADE'] as const) {
       expect(Math.abs(wgslScalar(VEGETATION_WGSL, name) - (m[name] as number))).toBeLessThan(1e-4);
     }
   });
