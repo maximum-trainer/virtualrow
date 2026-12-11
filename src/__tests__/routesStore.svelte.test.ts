@@ -366,10 +366,11 @@ describe('RoutesStore enrichment on select', () => {
   // notice would mount for guests who never had Overpass called in the
   // first place.
   it('does not retry a route that needs no map data', async () => {
-    const services = stubServices([route('1')]);
+    // A guest's non-demo route (#1203: the demo itself now enriches for everyone).
+    const services = stubServices([route('7')]);
     const store = new RoutesStore(services);
     store.load();
-    store.retryEnrichment(route('1'));
+    store.retryEnrichment(route('7'));
     await Promise.resolve();
     expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
   });
