@@ -11,7 +11,6 @@ import {
   polylineLengthMeters,
   resampleCoordinates,
 } from '../utils/coordinateUtils';
-import { routeTotalDistanceMeters } from '../utils/geoUtils';
 import type { GeometrySource } from '../types/index';
 import { difficultyFromDistanceKm } from '../domain/routeTimeEstimate';
 
