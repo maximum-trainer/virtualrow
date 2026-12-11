@@ -198,7 +198,8 @@ describe('RowHud.svelte', () => {
       expect(cameraButton(container)!.getAttribute('aria-label')).toBe('Camera: side (press V to cycle)');
       await fireEvent.click(cameraButton(container)!);
       await fireEvent.keyDown(window, { key: 'V' });
-      expect(cameraButton(container)!.textContent).toContain('High');
+      // side → bow (click) → stern (V), the rower-facing view added 11 Dec.
+      expect(cameraButton(container)!.textContent).toContain('Stern');
       unbind();
     });
 

@@ -723,7 +723,7 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
   // so the boat is behind the eye and there is no screen-space boat box to
   // frame against the HUD clear-rect. The other four views are the external
   // framing views #937 exercises.
-  const VIEWS = ['chase', 'side', 'bow', 'high'] as const;
+  const VIEWS = ['chase', 'side', 'bow', 'stern', 'high'] as const;
 
   for (const [w, h] of VIEWPORTS) {
     for (const view of VIEWS) {

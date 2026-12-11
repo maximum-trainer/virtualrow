@@ -13,16 +13,59 @@ import {
   isCameraView,
   nextView,
   portraitFov,
+  STERN_CAMERA_BACK_METRES,
+  STERN_CAMERA_LOOK_HEIGHT_METRES,
 } from '../camera';
 import { vec3 } from '../../math/vec3';
 
 describe('camera rig', () => {
   it('ships the four views in the right order', () => {
-    expect(CAMERA_VIEWS).toEqual(['chase', 'side', 'bow', 'high', 'cockpit']);
+    expect(CAMERA_VIEWS).toEqual(['chase', 'side', 'bow', 'stern', 'high', 'cockpit']);
     expect(nextView('chase')).toBe('side');
+    expect(nextView('bow')).toBe('stern');
+    expect(nextView('stern')).toBe('high');
     expect(nextView('high')).toBe('cockpit');
     expect(nextView('cockpit')).toBe('chase');
     expect(nextView('unknown' as never)).toBe('chase');
+  });
+
+  it('writes a stern target that faces the sculler (Dan, 11 Dec)', () => {
+    // The sculler sits facing the stern (-tangent). The stern view stands
+    // off the stern, low and close, and looks back up the boat at the
+    // rower's chest, so face, hands and handles are in frame.
+    const target = createRigTarget();
+    cameraTarget(
+      { boat: vec3(0, 0, 0), tangent: vec3(0, 0, -1), velocityMps: 0, view: 'stern', bendSign: 0 },
+      target,
+    );
+    expect(target.position[2]).toBeCloseTo(STERN_CAMERA_BACK_METRES);
+    expect(STERN_CAMERA_BACK_METRES).toBeGreaterThan(4.4);
+    expect(STERN_CAMERA_BACK_METRES).toBeLessThan(7);
+    expect(target.position[1]).toBeGreaterThan(0.8);
+    expect(target.position[1]).toBeLessThan(2.6);
+    expect(target.position[0]).toBeCloseTo(0);
+    // Looks at the rower (the boat origin), at chest height, not the waterline.
+    expect(target.lookAt[2]).toBeCloseTo(0);
+    expect(target.lookAt[1]).toBeCloseTo(STERN_CAMERA_LOOK_HEIGHT_METRES);
+    expect(STERN_CAMERA_LOOK_HEIGHT_METRES).toBeGreaterThan(0.5);
+  });
+
+  it('points the stern view at the sculler on any heading', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }), (a) => {
+        const tx = Math.sin(a);
+        const tz = Math.cos(a);
+        const tangent = vec3(tx, 0, tz);
+        const t = cameraTarget(
+          { boat: vec3(0, 0, 0), tangent, velocityMps: 0, view: 'stern', bendSign: 0 },
+          createRigTarget(),
+        );
+        // Camera on the stern side: its offset runs along -tangent.
+        const [px = NaN, , pz = NaN] = t.position;
+        const along = px * tx + pz * tz;
+        return Math.abs(along + STERN_CAMERA_BACK_METRES) < 1e-6;
+      }),
+    );
   });
 
   it('narrows arbitrary values to camera views', () => {
