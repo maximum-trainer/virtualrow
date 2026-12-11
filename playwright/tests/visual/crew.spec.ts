@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '../../fixtures/crash-watch';
 import {
   installRideHarness,
+  pinGpuGovernor,
   pinTier,
   startDemoRide,
   waitForRideOutcome,
@@ -133,6 +134,7 @@ for (const crew of CREWS) {
 
       await page.setViewportSize({ width: 1280, height: 720 });
       await installRideHarness(page);
+      await pinGpuGovernor(page);
       await pinTier(page, 'medium');
       await pinCrewAndView(page, crew, view);
 
