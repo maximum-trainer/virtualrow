@@ -60,7 +60,112 @@ export interface LandscapeBundleV1 {
   readonly landscape: SerializedLandscapeRecord | null;
   /** What the bake left out to stay inside the budget; absent when nothing. */
   readonly trimmed?: { readonly buildings: number };
+  /**
+   * A course longer than {@link LANDSCAPE_BUNDLE_CHUNKED_OVER_M} keeps its
+   * scenery answer (buildings, land use: the bulk) in 5 km chunk files beside
+   * this one, `<courseId>.c<index>.json`, and `scenery` here is empty. The
+   * client reads the first chunk with the bundle and streams the rest.
+   */
+  readonly chunks?: readonly LandscapeBundleChunkRef[];
 }
+
+/** A course longer than this (metres) is baked in chunks (#1181 edge case). */
+export const LANDSCAPE_BUNDLE_CHUNKED_OVER_M = 20_000;
+/** The stretch of course one chunk covers, metres. */
+export const LANDSCAPE_BUNDLE_CHUNK_M = 5_000;
+
+export interface LandscapeBundleChunkRef {
+  readonly index: number;
+  /** Distance along the course the chunk starts and ends, metres. */
+  readonly fromM: number;
+  readonly toM: number;
+}
+
+/** One 5 km stretch of a chunked course's scenery answer. */
+export interface LandscapeBundleChunk extends LandscapeBundleChunkRef {
+  readonly schemaVersion: 1;
+  readonly courseId: string;
+  /** The head bundle's `coordinatesKey`: a chunk of another bake is not used. */
+  readonly coordinatesKey: string;
+  readonly scenery: OverpassElement[];
+  readonly trimmed?: { readonly buildings: number };
+}
+
+const metresBetween = (a: Coordinate, b: Coordinate): number =>
+  Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
+
+/** Cumulative distance along `route` at each of its points, metres. */
+export const distancesAlong = (route: readonly Coordinate[]): number[] => {
+  const out: number[] = [];
+  let total = 0;
+  route.forEach((point, i) => {
+    const previous = route[i - 1];
+    if (previous) total += metresBetween(previous, point);
+    out.push(total);
+  });
+  return out;
+};
+
+const elementCentre = (element: OverpassElement): Coordinate | null => {
+  if (element.lat !== undefined && element.lon !== undefined) return { lat: element.lat, lng: element.lon };
+  const points = element.geometry ?? element.members?.flatMap((m) => m.geometry ?? []) ?? [];
+  if (points.length === 0) return null;
+  const sum = points.reduce((acc, p) => ({ lat: acc.lat + p.lat, lng: acc.lng + p.lon }), { lat: 0, lng: 0 });
+  return { lat: sum.lat / points.length, lng: sum.lng / points.length };
+};
+
+/**
+ * Split a scenery answer into the 5 km stretches of `route` its elements lie
+ * beside: each element goes to the chunk of the route point nearest its
+ * centre. Every element lands in exactly one chunk.
+ */
+export const chunkScenery = (
+  scenery: readonly OverpassElement[],
+  route: readonly Coordinate[],
+  chunkM: number = LANDSCAPE_BUNDLE_CHUNK_M,
+): Array<LandscapeBundleChunkRef & { scenery: OverpassElement[] }> => {
+  const along = distancesAlong(route);
+  const length = along[along.length - 1] ?? 0;
+  const count = Math.max(1, Math.ceil(length / chunkM));
+  const chunks = Array.from({ length: count }, (_, index) => ({
+    index,
+    fromM: index * chunkM,
+    toM: Math.min(length, (index + 1) * chunkM),
+    scenery: [] as OverpassElement[],
+  }));
+  // Every fourth point is plenty to find the nearest stretch.
+  const probes = route.map((point, i) => ({ point, at: along[i] ?? 0 })).filter((_, i) => i % 4 === 0 || i === route.length - 1);
+  for (const element of scenery) {
+    const centre = elementCentre(element);
+    let at = 0;
+    if (centre) {
+      let best = Infinity;
+      for (const probe of probes) {
+        const d = metresBetween(centre, probe.point);
+        if (d < best) {
+          best = d;
+          at = probe.at;
+        }
+      }
+    }
+    const index = Math.min(count - 1, Math.floor(at / chunkM));
+    chunks[index]?.scenery.push(element);
+  }
+  return chunks;
+};
+
+/** The chunk refs a parse accepts: whole, ordered from 0, non-overlapping. */
+const isChunkRefs = (value: unknown): value is LandscapeBundleChunkRef[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every(
+    (ref, i) =>
+      isRecord(ref) &&
+      ref['index'] === i &&
+      typeof ref['fromM'] === 'number' &&
+      typeof ref['toM'] === 'number' &&
+      ref['toM'] >= ref['fromM'],
+  );
 
 /**
  * Tag keys (before any `:`) that no code under `src/` reads: addresses,
@@ -169,7 +274,8 @@ export const parseLandscapeBundle = (
     Array.isArray(raw['elevation']) &&
     (raw['elevation'] as unknown[]).every((v) => v === null || typeof v === 'number') &&
     (waterway === null || isWaterway(waterway)) &&
-    (landscape === null || (isRecord(landscape) && typeof landscape['key'] === 'string'));
+    (landscape === null || (isRecord(landscape) && typeof landscape['key'] === 'string')) &&
+    (raw['chunks'] === undefined || isChunkRefs(raw['chunks']));
   if (!shaped) return { ok: false, reason: 'corrupt' };
   if (raw['courseId'] !== expectedCourseId) return { ok: false, reason: 'course-mismatch' };
   if (now - bakedAt > LANDSCAPE_BUNDLE_MAX_AGE_MS) return { ok: false, reason: 'stale' };
@@ -191,3 +297,28 @@ export const landscapeBundleBaseUrl = (baseUrl: string = import.meta.env.BASE_UR
 
 export const landscapeBundleUrl = (courseId: string, baseUrl?: string): string =>
   `${landscapeBundleBaseUrl(baseUrl)}${encodeURIComponent(courseId)}.json`;
+
+/** Where a chunked course's chunk `index` is served, beside its bundle. */
+export const landscapeBundleChunkUrl = (courseId: string, index: number, baseUrl?: string): string =>
+  `${landscapeBundleBaseUrl(baseUrl)}${encodeURIComponent(courseId)}.c${index}.json`;
+
+export type LandscapeBundleChunkParse =
+  | { readonly ok: true; readonly chunk: LandscapeBundleChunk }
+  | { readonly ok: false; readonly reason: 'corrupt' | 'schema-newer' | 'course-mismatch' };
+
+/** A chunk is used only with the bundle it was baked with: same course, same line, same index. */
+export const parseLandscapeBundleChunk = (
+  raw: unknown,
+  bundle: Pick<LandscapeBundleV1, 'courseId' | 'coordinatesKey'>,
+  index: number,
+): LandscapeBundleChunkParse => {
+  if (!isRecord(raw)) return { ok: false, reason: 'corrupt' };
+  const version = raw['schemaVersion'];
+  if (typeof version !== 'number') return { ok: false, reason: 'corrupt' };
+  if (version > LANDSCAPE_BUNDLE_SCHEMA_VERSION) return { ok: false, reason: 'schema-newer' };
+  if (version !== LANDSCAPE_BUNDLE_SCHEMA_VERSION || !Array.isArray(raw['scenery'])) return { ok: false, reason: 'corrupt' };
+  if (raw['courseId'] !== bundle.courseId || raw['coordinatesKey'] !== bundle.coordinatesKey || raw['index'] !== index) {
+    return { ok: false, reason: 'course-mismatch' };
+  }
+  return { ok: true, chunk: raw as unknown as LandscapeBundleChunk };
+};

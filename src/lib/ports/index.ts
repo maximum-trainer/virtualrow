@@ -176,7 +176,8 @@ export type RouteEnrichmentPort = Pick<
 export type LandscapePort = Pick<LandscapeService, 'load'>;
 
 /** #1181 — a catalogue course's pre-baked landscape bundle; `forget` for Retry. */
-export type LandscapeBundlePort = Pick<LandscapeBundleLoader, 'load' | 'forget'>;
+export type LandscapeBundlePort = Pick<LandscapeBundleLoader, 'load' | 'forget'> &
+  Partial<Pick<LandscapeBundleLoader, 'loadAllChunks'>>;
 
 /**
  * Port for uploading a completed row to intervals.icu (issue #221, R3).

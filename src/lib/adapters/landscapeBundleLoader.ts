@@ -13,7 +13,10 @@ import type { Coordinate } from '../types/index';
 import type { WaterwayPathOptions, WaterwayPathProvider } from './rownativeGeometry';
 import {
   coordinatesKey,
+  landscapeBundleChunkUrl,
   landscapeBundleUrl,
+  parseLandscapeBundleChunk,
+  type LandscapeBundleChunk,
   parseLandscapeBundle,
   type LandscapeBundleRejection,
   type LandscapeBundleV1,
@@ -95,6 +98,9 @@ export class LandscapeBundleLoader {
   private readonly publish: boolean;
   private readonly enabled: () => boolean;
   private readonly loads = new Map<string, Promise<LandscapeBundleResult>>();
+  /** Chunk loads by `<courseId>#<index>`, and the chunks already in, for {@link readyChunks}. */
+  private readonly chunkLoads = new Map<string, Promise<LandscapeBundleChunk | null>>();
+  private readonly chunksIn = new Map<string, LandscapeBundleChunk>();
 
   constructor(options: LandscapeBundleLoaderOptions = {}) {
     // Through an arrow: a bare `fetch` called with the loader as receiver
@@ -124,6 +130,81 @@ export class LandscapeBundleLoader {
   /** Forget this page's answer for a course, so the next load asks again (Retry). */
   forget(courseId: string): void {
     this.loads.delete(courseId);
+    for (const key of [...this.chunkLoads.keys()]) {
+      if (key.startsWith(`${courseId}#`)) {
+        this.chunkLoads.delete(key);
+        this.chunksIn.delete(key);
+      }
+    }
+  }
+
+  /**
+   * One chunk of a chunked course (#1181: courses over 20 km), from the
+   * Cache API or the network. Null when it cannot be had or is not this
+   * bundle's; the caller then has that stretch without its buildings.
+   */
+  loadChunk(bundle: LandscapeBundleV1, index: number): Promise<LandscapeBundleChunk | null> {
+    const key = `${bundle.courseId}#${index}`;
+    let pending = this.chunkLoads.get(key);
+    if (!pending) {
+      pending = this.resolveChunk(bundle, index).then((chunk) => {
+        if (chunk) this.chunksIn.set(key, chunk);
+        else this.chunkLoads.delete(key);
+        return chunk;
+      });
+      this.chunkLoads.set(key, pending);
+    }
+    return pending;
+  }
+
+  /** Every chunk of the bundle, one request at a time, in course order. */
+  async loadAllChunks(bundle: LandscapeBundleV1): Promise<Array<LandscapeBundleChunk | null>> {
+    const out: Array<LandscapeBundleChunk | null> = [];
+    for (const ref of bundle.chunks ?? []) out.push(await this.loadChunk(bundle, ref.index));
+    return out;
+  }
+
+  /** The chunks of `bundle` already loaded, by index, without asking for any. */
+  readyChunks(bundle: LandscapeBundleV1): Array<LandscapeBundleChunk | null> {
+    return (bundle.chunks ?? []).map((ref) => {
+      const chunk = this.chunksIn.get(`${bundle.courseId}#${ref.index}`);
+      return chunk && chunk.coordinatesKey === bundle.coordinatesKey ? chunk : null;
+    });
+  }
+
+  private async resolveChunk(bundle: LandscapeBundleV1, index: number): Promise<LandscapeBundleChunk | null> {
+    if (!this.enabled()) return null;
+    const url = landscapeBundleChunkUrl(bundle.courseId, index, this.baseUrl);
+    const cache = await this.openCache();
+    const read = (text: string): LandscapeBundleChunk | null => {
+      const parsed = parseLandscapeBundleChunk(JSON.parse(text) as unknown, bundle, index);
+      return parsed.ok ? parsed.chunk : null;
+    };
+    if (cache) {
+      try {
+        const kept = await cache.match(url);
+        if (kept) {
+          const chunk = read(await kept.text());
+          if (chunk) return chunk;
+          await cache.delete(url);
+        }
+      } catch {
+        await cache.delete(url).catch(() => false);
+      }
+    }
+    try {
+      const response = await this.fetchImpl(url, { credentials: 'omit' });
+      if (!response.ok) return null;
+      const text = await response.text();
+      const chunk = read(text);
+      if (chunk && cache) {
+        await cache.put(url, new Response(text, { headers: { 'Content-Type': 'application/json' } })).catch(() => undefined);
+      }
+      if (!chunk) console.warn(`[landscape-bundle] course ${bundle.courseId}: chunk ${index} ignored`);
+      return chunk;
+    } catch {
+      return null;
+    }
   }
 
   private async openCache(): Promise<BundleCache | null> {
@@ -199,8 +280,9 @@ export class LandscapeBundleLoader {
 /** The app's loader. */
 export const landscapeBundleLoader = new LandscapeBundleLoader({ enabled: landscapeBundlesEnabled });
 
-/** What a consumer needs of the loader. */
-export type LandscapeBundleSource = Pick<LandscapeBundleLoader, 'load'>;
+/** What a consumer needs of the loader; the chunk methods only for courses over 20 km. */
+export type LandscapeBundleSource = Pick<LandscapeBundleLoader, 'load'> &
+  Partial<Pick<LandscapeBundleLoader, 'loadChunk' | 'loadAllChunks' | 'readyChunks'>>;
 
 /**
  * #1181 — `inner`, answering first with the centreline the bake traced for

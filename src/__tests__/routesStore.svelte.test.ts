@@ -570,6 +570,38 @@ describe('RoutesStore landscape', () => {
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
   });
 
+  it('streams the rest of a chunked course in, then reads its scenery again (#1181)', async () => {
+    const { services, bundles } = withBundle(coordinatesKey(coords));
+    const loadAllChunks = vi.fn(async () => undefined);
+    Object.assign(bundles, { loadAllChunks });
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    const full = { source: 'bundle', bundleChunksPending: 0 };
+    enrichRoute.mockResolvedValueOnce({ source: 'bundle', bundleChunksPending: 3 }).mockResolvedValueOnce(full);
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual(full));
+    expect(loadAllChunks).toHaveBeenCalledTimes(1);
+    expect(enrichRoute).toHaveBeenCalledTimes(2);
+  });
+
+  it('streams nothing when no chunk is pending (#1181)', async () => {
+    const { services, bundles } = withBundle(coordinatesKey(coords));
+    const loadAllChunks = vi.fn(async () => undefined);
+    Object.assign(bundles, { loadAllChunks });
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    enrichRoute.mockResolvedValueOnce({ source: 'bundle' });
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual({ source: 'bundle' }));
+    await Promise.resolve();
+    expect(loadAllChunks).not.toHaveBeenCalled();
+    expect(enrichRoute).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for the bundle\'s traced line before reading a fresh import\'s map data (#1181)', async () => {
     const gateChain = route('7', { coordinates: coords, source: 'rownative', externalId: '142' });
     const traced = { ...gateChain, coordinates: [...coords, { lat: 51.5, lng: -0.08 }] };

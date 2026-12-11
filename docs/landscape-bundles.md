@@ -35,9 +35,34 @@ One JSON file per course, the rownative course id as its name.
 | `elevation` | Open-Meteo, one value per route coordinate (empty when Open-Meteo failed) |
 | `landscape` | the #762 landscape record (terrain lattice, land cover, built form) as `serializeLandscapeRecord` writes it, or `null` |
 | `trimmed` | `{ buildings }` when the bake left buildings out to fit the budget, farthest from the route first |
+| `chunks` | only on courses over 20 km: `[{ index, fromM, toM }]`, the 5 km stretches whose scenery lives in their own files. The head's `scenery` is then empty |
 
 Budget: 400 kB gzipped per course (test case 6). Charles 142, central Boston,
 is about 350 kB.
+
+### Courses over 20 km (Dan, 12-11: "Chunk by 5 km and stream")
+
+A long course's Overpass scenery does not fit 400 kB without dropping most of
+its buildings, so the bake splits it. `<id>.json` keeps water, elevation,
+landscape and the line, with `scenery: []` and a `chunks` list; each 5 km
+stretch goes to `<id>.c<index>.json`:
+
+| Field | Meaning |
+|---|---|
+| `schemaVersion`, `courseId`, `coordinatesKey` | as the head; a chunk whose key or course differs from its head is ignored |
+| `index`, `fromM`, `toM` | which stretch, in metres along the route |
+| `scenery` | the elements whose centre is nearest a route point in that stretch |
+| `trimmed` | `{ buildings }` when this chunk alone went over budget |
+
+Each chunk has its own 400 kB budget. The packer is
+`scripts/landscapeBundlePack.ts`; the index and report skip `.cN.json` files
+and count them per course.
+
+In the app, enrichment reads the first chunk with the head and draws that
+stretch at once (`bundleChunksPending` > 0, not cached). `RoutesStore` then
+loads the other chunks one at a time, each kept in the Cache API like the
+head, and reads the scenery again once they are all in; the scene swaps
+with the #741 FR5 cross-fade. Retry asks for the chunks again too.
 
 ### When the client uses a bundle
 
