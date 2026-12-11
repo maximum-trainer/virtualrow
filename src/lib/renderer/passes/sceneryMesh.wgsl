@@ -109,12 +109,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let season = u32(vegetation.x + 0.5);
   if (leaf) {
     albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);
-    // Winter thins a deciduous crown to a few clinging leaves.
-    if (season == 3u && !evergreen) {
-      let px = floor(in.clip.xy);
-      if (fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y)) > WINTER_LEAF_SHARE) {
-        discard;
-      }
+    // Winter thins a deciduous crown to twig clusters. #1185: by world-space
+    // cell, not per screen pixel (which drew a dotted screen door), filling
+    // back to a twig haze with distance.
+    if (season == 3u && !evergreen && !winterLeafKept(in.worldPos, in.worldDist)) {
+      discard;
     }
   }
   // #726 FR3 — a model streamed in mid-ride dithers in over `reveal.y`
@@ -152,7 +151,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // unbaked kit rung reads 1.0 from the shared default buffer and
   // `mix(1, 1, k) == 1`, so nothing changes until the kit is re-baked.
   let aoMul = mix(1.0, clamp(in.ao, 0.0, 1.0), clamp(vegetation.z, 0.0, 1.0));
-  let shade = (ambient + halfLambert * halfLambert * 0.75 * sunLit) * aoMul;
+  // #1185 — a crown passes light: its own shadow and the ground-facing
+  // ambient are softened, with a floor (`foliageShade`).
+  let shade = select(ambient + halfLambert * halfLambert * 0.75 * sunLit, foliageShade(n.y, halfLambert, sunLit), leaf) * aoMul;
   let inst = instances[in.instance];
   var lit = albedo * shade;
   // #890 FR3 / #846 FR9 — a d-osm kit building's windows carry the sentinel
@@ -175,7 +176,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (leaf) {
     // #847 FR5 — the crown's shaded side turns cooler, not only darker;
     // FR10 — a soft rim where the crown meets the sky.
-    lit = shadeCrown(lit, 1.0 - halfLambert * sunLit);
+    lit = shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH));
     let nDotV = dot(n, normalize(in.toCamera));
     lit = lit + albedo * vec3<f32>(1.15, 1.2, 0.85) * rimLight(abs(nDotV)) * shade;
   }

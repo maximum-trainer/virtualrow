@@ -643,7 +643,7 @@ describe('shadow receive (#734 FR4)', () => {
     expect(sceneryMeshWgsl).toContain('let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);');
     // #1040 FR1 — shade fold includes a per-vertex AO multiplier; the
     // ambient + sun composition is unchanged.
-    expect(sceneryMeshWgsl).toContain('(ambient + halfLambert * halfLambert * 0.75 * sunLit)');
+    expect(sceneryMeshWgsl).toContain('select(ambient + halfLambert * halfLambert * 0.75 * sunLit, foliageShade(n.y, halfLambert, sunLit), leaf)');
   });
 });
 
@@ -873,7 +873,7 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
 
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {
     expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen)');
-    expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * sunLit)');
+    expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH))');
     expect(sceneryMeshWgsl).toContain('rimLight(abs(nDotV))');
   });
 });

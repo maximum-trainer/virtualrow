@@ -189,8 +189,74 @@ const mix = (a: Rgb, b: Rgb, t: number): [number, number, number] => [
 export const AUTUMN_AMBER: Rgb = [0.42, 0.2, 0.04];
 export const AUTUMN_RED: Rgb = [0.4, 0.09, 0.04];
 export const WINTER_BROWN: Rgb = [0.16, 0.12, 0.09];
-/** Share of a deciduous crown still on the tree in winter. */
-export const WINTER_LEAF_SHARE = 0.25;
+/**
+ * Share of a deciduous crown still on the tree in winter. #1185 GPU check:
+ * the old 0.25, dropped per screen pixel, drew as a dotted screen door; the
+ * crown now thins in world-space cells of {@link WINTER_CELL_M} (twig
+ * clusters with sky between), so a larger share still reads as bare.
+ */
+export const WINTER_LEAF_SHARE = 0.4;
+/** #1185 — edge of a winter crown's keep/drop cell, metres. */
+export const WINTER_CELL_M = 0.9;
+/**
+ * #1185 — beyond these distances (metres) a winter crown fills back in to a
+ * solid twig haze: cells smaller than a pixel would shimmer, and a bare wood
+ * reads as a brown-grey mass from afar.
+ */
+export const WINTER_FILL_NEAR_M = 45;
+export const WINTER_FILL_FAR_M = 140;
+
+const smoothstep = (a: number, b: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** #1185 — the cell hash a winter crown fragment at `p` (world metres) draws against. */
+export const winterCellHash = (p: Rgb): number => {
+  const c = [Math.floor(p[0] / WINTER_CELL_M), Math.floor(p[1] / WINTER_CELL_M), Math.floor(p[2] / WINTER_CELL_M)];
+  const s = Math.sin(c[0]! * 127.1 + c[1]! * 269.5 + c[2]! * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/**
+ * #1185 — does a deciduous winter crown keep its fragment at world position
+ * `p`, `dist` metres from the camera? One answer for a whole cell, so the
+ * crown breaks into twig clusters, not a per-pixel dot pattern.
+ */
+export const winterLeafKept = (p: Rgb, dist: number): boolean =>
+  winterCellHash(p) <= WINTER_LEAF_SHARE + (1 - WINTER_LEAF_SHARE) * smoothstep(WINTER_FILL_NEAR_M, WINTER_FILL_FAR_M, dist);
+
+/**
+ * #1185 GPU check — spring as a channel gain toward a lighter, yellower
+ * green, mixed in by {@link SPRING_MIX}. The old 1.25/1.12/0.8 at 0.6 moved a
+ * crown by a few RGB steps after ACES: spring read as summer.
+ */
+export const SPRING_CROWN: Rgb = [1.5, 1.28, 0.55];
+export const SPRING_MIX = 0.85;
+
+/**
+ * #1185 GPU check — leaves pass light, so a crown is never as dark as a
+ * solid. Its own shadow is held to {@link FOLIAGE_SHADOW_STRENGTH}, the
+ * ambient reads the sky over most of the crown, not the ground, and the
+ * total never falls under {@link FOLIAGE_MIN_SHADE}. The nearest crowns
+ * measured luma ~35/255 on the laptop before this.
+ */
+export const FOLIAGE_SHADOW_STRENGTH = 0.5;
+export const FOLIAGE_MIN_SHADE = 0.45;
+export const AMBIENT_GROUND: Rgb = [0.22, 0.2, 0.18];
+export const AMBIENT_SKY: Rgb = [0.42, 0.46, 0.52];
+
+/**
+ * #1185 — the light on a crown fragment: normal's `nY`, `halfLambert` to the
+ * sun, `sunLit` from the shadow map (0..1). The scalar sun gain matches the
+ * solid shading's `halfLambert² · 0.75`.
+ */
+export const foliageShade = (nY: number, halfLambert: number, sunLit: number): [number, number, number] => {
+  const sky = Math.max(0, Math.min(1, nY * 0.25 + 0.75));
+  const leafSun = 1 + (Math.max(0, Math.min(1, sunLit)) - 1) * FOLIAGE_SHADOW_STRENGTH;
+  const sun = halfLambert * halfLambert * 0.75 * leafSun;
+  return [0, 1, 2].map((i) => Math.max(AMBIENT_GROUND[i]! + (AMBIENT_SKY[i]! - AMBIENT_GROUND[i]!) * sky + sun, FOLIAGE_MIN_SHADE)) as [number, number, number];
+};
 
 /**
  * FR4 — `crown` in `season`. Spring is a fresher yellow-green, autumn turns
@@ -200,7 +266,7 @@ export const WINTER_LEAF_SHARE = 0.25;
  */
 export const seasonalCrown = (crown: Rgb, season: number, seed: number, evergreen: boolean): [number, number, number] => {
   const l = lum(crown);
-  if (season === 0) return mix(crown, [crown[0] * 1.25 + 0.02, crown[1] * 1.12, crown[2] * 0.8], 0.6);
+  if (season === 0) return mix(crown, [crown[0] * SPRING_CROWN[0] + 0.03, crown[1] * SPRING_CROWN[1], crown[2] * SPRING_CROWN[2]], SPRING_MIX);
   if (season === 2) {
     if (evergreen) return mix(crown, [crown[0] * 1.1, crown[1] * 0.95, crown[2] * 0.85], 0.3);
     const turned = mix(AUTUMN_AMBER, AUTUMN_RED, seed * 0.5 + 0.5);
@@ -228,9 +294,12 @@ export const rimLight = (nDotV: number): number => Math.pow(1 - Math.max(0, Math
  * #1185 FR6 — the ground's tint per season, as a channel multiplier on the
  * grass and bank albedo: spring fresher and brighter, summer as authored
  * (today's frame), autumn the dry yellow of late summer, winter dulled.
+ * #1185 GPU check: the first cut (±10 %) was lost in ACES and grass looked
+ * the same in spring, summer and autumn; these are sized to move the
+ * tone-mapped grass by well over 10/255.
  */
-export const GROUND_SPRING: Rgb = [1.02, 1.1, 0.94];
-export const GROUND_AUTUMN: Rgb = [1.1, 1.02, 0.8];
+export const GROUND_SPRING: Rgb = [1.08, 1.24, 0.82];
+export const GROUND_AUTUMN: Rgb = [1.45, 1.08, 0.52];
 /** Share of the winter ground's colour pulled to its own grey, and its value. */
 export const GROUND_WINTER_DESATURATE = 0.55;
 export const GROUND_WINTER_VALUE = 0.9;
@@ -277,6 +346,15 @@ const AUTUMN_AMBER: vec3<f32> = ${v3(AUTUMN_AMBER)};
 const AUTUMN_RED: vec3<f32> = ${v3(AUTUMN_RED)};
 const WINTER_BROWN: vec3<f32> = ${v3(WINTER_BROWN)};
 const WINTER_LEAF_SHARE: f32 = ${WINTER_LEAF_SHARE.toFixed(3)};
+const WINTER_CELL_M: f32 = ${WINTER_CELL_M.toFixed(3)};
+const WINTER_FILL_NEAR_M: f32 = ${WINTER_FILL_NEAR_M.toFixed(1)};
+const WINTER_FILL_FAR_M: f32 = ${WINTER_FILL_FAR_M.toFixed(1)};
+const SPRING_CROWN: vec3<f32> = ${v3(SPRING_CROWN)};
+const SPRING_MIX: f32 = ${SPRING_MIX.toFixed(3)};
+const FOLIAGE_SHADOW_STRENGTH: f32 = ${FOLIAGE_SHADOW_STRENGTH.toFixed(3)};
+const FOLIAGE_MIN_SHADE: f32 = ${FOLIAGE_MIN_SHADE.toFixed(3)};
+const AMBIENT_GROUND: vec3<f32> = ${v3(AMBIENT_GROUND)};
+const AMBIENT_SKY: vec3<f32> = ${v3(AMBIENT_SKY)};
 const SHADE_TINT: vec3<f32> = ${v3(SHADE_TINT)};
 const RIM_MIX: f32 = ${RIM_MIX.toFixed(3)};
 fn vegLum(c: vec3<f32>) -> f32 {
@@ -302,7 +380,7 @@ fn jitterCrown(crown: vec3<f32>, seed: f32) -> vec3<f32> {
 fn seasonalCrown(crown: vec3<f32>, season: u32, seed: f32, evergreen: bool) -> vec3<f32> {
   let l = vegLum(crown);
   if (season == 0u) {
-    return mix(crown, vec3<f32>(crown.x * 1.25 + 0.02, crown.y * 1.12, crown.z * 0.8), 0.6);
+    return mix(crown, crown * SPRING_CROWN + vec3<f32>(0.03, 0.0, 0.0), SPRING_MIX);
   }
   if (season == 2u) {
     if (evergreen) {
@@ -323,5 +401,18 @@ fn shadeCrown(colour: vec3<f32>, shadow: f32) -> vec3<f32> {
 fn rimLight(nDotV: f32) -> f32 {
   let r = 1.0 - clamp(nDotV, 0.0, 1.0);
   return r * r * RIM_MIX;
+}
+fn winterCellHash(p: vec3<f32>) -> f32 {
+  let c = floor(p / WINTER_CELL_M);
+  return fract(sin(c.x * 127.1 + c.y * 269.5 + c.z * 311.7) * 43758.5453);
+}
+fn winterLeafKept(p: vec3<f32>, dist: f32) -> bool {
+  return winterCellHash(p) <= WINTER_LEAF_SHARE + (1.0 - WINTER_LEAF_SHARE) * smoothstep(WINTER_FILL_NEAR_M, WINTER_FILL_FAR_M, dist);
+}
+fn foliageShade(nY: f32, halfLambert: f32, sunLit: f32) -> vec3<f32> {
+  let sky = clamp(nY * 0.25 + 0.75, 0.0, 1.0);
+  let leafSun = mix(1.0, clamp(sunLit, 0.0, 1.0), FOLIAGE_SHADOW_STRENGTH);
+  let sun = halfLambert * halfLambert * 0.75 * leafSun;
+  return max(mix(AMBIENT_GROUND, AMBIENT_SKY, sky) + vec3<f32>(sun), vec3<f32>(FOLIAGE_MIN_SHADE));
 }
 `;
