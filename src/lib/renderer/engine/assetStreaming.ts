@@ -571,6 +571,29 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   };
 
 
+  /**
+   * #1149 — where the browser offers idle callbacks, streamed models
+   * register there, outside the frame; the 100 ms timeout keeps a busy page
+   * from starving the stream. jsdom has none, so unit tests keep the
+   * in-frame path.
+   */
+  type IdleDeadline = { timeRemaining(): number; didTimeout: boolean };
+  const idleApi = globalThis as unknown as {
+    requestIdleCallback?: (cb: (deadline: IdleDeadline) => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+  const idleRegistration = typeof idleApi.requestIdleCallback === 'function';
+  let idleHandle: number | null = null;
+  let streamingDisposed = false;
+  const scheduleIdleRegistration = (): void => {
+    if (idleHandle !== null || sceneryRegistrations.pending === 0 || !idleApi.requestIdleCallback) return;
+    idleHandle = idleApi.requestIdleCallback(() => {
+      idleHandle = null;
+      if (streamingDisposed) return;
+      registerNextScenery();
+    }, { timeout: 100 });
+  };
+
   /** #761 — test mode: re-measure the scenery clearance when the loaded set changed. */
   const measureClearance = (): void => {
     if (deps.testMode && sceneryLoaded.size !== sceneryClearanceMeasuredAt) {
@@ -585,7 +608,10 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     for (const r of telemetry.scenery.reveals) {
       if (r.revealAlpha < 1) r.revealAlpha = revealAlpha(frame.time, r.registeredAt, 0);
     }
-    registerNextScenery();
+    // #1149 — in a browser, register in idle time between frames: a model's
+    // buffers, uploads and cell layout were a 110-140 ms frame at 4x CPU.
+    if (idleRegistration) scheduleIdleRegistration();
+    else registerNextScenery();
     measureClearance();
     streamScenery(boatDistanceMeters, loop);
   };
@@ -692,6 +718,12 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     sceneryLoaded,
     sceneryClearance,
     stepFrame,
+    /** #1149 — drop a pending idle-time registration. */
+    dispose(): void {
+      streamingDisposed = true;
+      if (idleHandle !== null) idleApi.cancelIdleCallback?.(idleHandle);
+      idleHandle = null;
+    },
     startLoading,
     /** #726 FR2 — the window follows the boat's speed (the previous frame's). */
     setSpeed(speedMps: number): void {

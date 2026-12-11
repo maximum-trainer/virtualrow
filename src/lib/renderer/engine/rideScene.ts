@@ -1388,6 +1388,7 @@ export const createRideScene = async (
     dispose() {
       if (disposed) return;
       disposed = true;
+      streaming.dispose();
       graph.dispose();
       gpuTimer?.dispose();
       loader.dispose();
