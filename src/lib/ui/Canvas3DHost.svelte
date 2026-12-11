@@ -10,7 +10,7 @@
   edits this file — it implements `attach` in its own package and the ride view
   passes it in.
 
-  The DOM mirrors the React `Rower3D` container: the `.rower3d-fallback-marker`
+  The DOM mirrors the pre-#542 `Rower3D` container: the `.rower3d-fallback-marker`
   and `.rower3d-gpu-backend` markers and the camera-view control are kept so
   the non-3D specs that assert around the canvas keep passing.
 -->
@@ -113,7 +113,7 @@
     reversible?: boolean;
     /**
      * Rebuild the scene when `route` becomes a different object after the
-     * first attach. The React scene took enrichment as a prop, so OSM water
+     * first attach. The pre-#542 scene took enrichment as a prop, so OSM water
      * shape, shore widths and buildings re-dressed the course whenever they
      * arrived; this host attached once and never looked again, so a rower who
      * started before the Overpass answer (about 30 s on the live deploy) kept

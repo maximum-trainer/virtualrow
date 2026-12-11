@@ -5,13 +5,13 @@ import {
   SHOES_PALETTE,
   HAIR_PALETTE,
   resolveAppearanceColors,
-} from '../components/rower3d/rowerAppearance';
+} from '../lib/scene/rowerAppearance';
 
 /**
  * #588 FR1 — this file no longer imports `three`. Pre-#625 it also exercised a
  * `applyAppearance(root, …)` function that walked a `THREE.Object3D` and
  * recoloured its materials in place; the WebGPU engine took over at the
- * cutover and the three.js path went with the rest of the React scene, so
+ * cutover and the pre-#542 renderer path went with the rest of the pre-#542 scene, so
  * those scene-mutation tests retired with the function. The engine's own
  * palette path is covered end-to-end by
  * `src/__tests__/engineCrewPaletteContract.test.ts`.

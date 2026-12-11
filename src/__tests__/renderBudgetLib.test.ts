@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { RENDER_BUDGET, overBudget } from '../lib/renderer/renderBudget';
-import { ALL_PERFORMANCE_MODES } from '../components/rower3d/constants';
+import { ALL_PERFORMANCE_MODES } from '../lib/scene/constants';
 
 /**
  * The render budget re-homed into the framework-free renderer layer for #542
  * (`src/lib/renderer/renderBudget.ts`), so the Svelte debug panel reads it from
- * the shell rather than the React scene tree. The table itself is covered by
+ * the shell rather than the scene tree. The table itself is covered by
  * `renderBudget.test.ts`; this guards that the re-homed copy exports the same
  * contract the panel now depends on.
  */

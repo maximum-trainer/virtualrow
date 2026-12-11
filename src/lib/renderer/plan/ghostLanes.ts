@@ -10,7 +10,7 @@
  * over somewhere a boat could be.
  */
 
-import { GHOST_LANE_OFFSET_M } from '../../../components/rower3d/ghost';
+import { GHOST_LANE_OFFSET_M } from '../../scene/ghost';
 import { LANE_BANK_CLEARANCE_M } from '../engine/fleet';
 
 export const GHOST_LANE_MIN_PITCH_M = 5.5;

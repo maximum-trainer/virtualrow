@@ -30,7 +30,7 @@
     formatRouteTimeEstimate,
     routeTimeEstimate,
   } from '$lib/domain/routeTimeEstimate';
-  import { bestRowOnRoute } from '../../../components/rower3d/ghost';
+  import { bestRowOnRoute } from '../../../lib/scene/ghost';
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
   import { canRefreshGeometry, extractRouteStatus, routeGeometrySource } from '$lib/ui/routesStore.svelte';

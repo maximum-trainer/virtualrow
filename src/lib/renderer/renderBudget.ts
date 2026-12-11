@@ -1,4 +1,4 @@
-import type { PerformanceMode } from '../../components/rower3d/constants';
+import type { PerformanceMode } from '../scene/constants';
 
 // ============================================================================
 // WHAT A FRAME IS ALLOWED TO COST (#342)
@@ -12,9 +12,9 @@ import type { PerformanceMode } from '../../components/rower3d/constants';
 // One table, read by the spec that gates a PR and by the debug panel a rower
 // can open, so the number in the panel is the number CI holds.
 //
-// (Re-homed from `src/components/rower3d/renderBudget.ts` into the framework-
+// (Re-homed from `src/lib/scene/renderBudget.ts` into the framework-
 // free renderer layer for the #542 Svelte+WebGPU rebuild: the debug panel reads
-// it from the shell, and the shell must not reach into the React scene tree.
+// it from the shell, and the shell must not reach into the scene tree.
 // The table and `overBudget` are unchanged.)
 //
 // ## Where these came from

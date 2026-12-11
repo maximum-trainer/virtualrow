@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import WebGpuUnsupported from '../lib/ui/WebGpuUnsupported.svelte';
 
 // #542 AC11 (FR11, D11-a/c): "needs WebGPU" screen in the ride only; rest of
-// the site stays usable. The React/WebGL legacy app lives at a separate path,
+// the site stays usable. The pre-#542 WebGL legacy app lives at a separate path,
 // so from here we only point the viewer away from the ride.
 describe('WebGpuUnsupported', () => {
   it('names the WebGPU requirement in the heading', () => {

@@ -8,7 +8,7 @@ import {
   strokeAmplitude,
 } from '../characterPlacement';
 import type { RideFrame } from '../rideFrame';
-import { paceGhost, recordedGhost } from '../../../../components/rower3d/ghost';
+import { paceGhost, recordedGhost } from '../../../scene/ghost';
 import { BASIN_TURN_LENGTH_M, basinTurnLength } from '../../plan/basinTurn';
 
 // A straight 200 m route from origin heading −z. One sample per metre is

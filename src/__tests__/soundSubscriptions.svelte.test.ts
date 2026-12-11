@@ -14,7 +14,7 @@ import {
 } from '../lib/ui/soundSubscriptions.svelte';
 
 /**
- * Covers #884 — the sound-toggle wiring restored from React (#339).
+ * Covers #884 — the sound-toggle wiring restored from the pre-#542 app (#339).
  *
  * The harness runs the raf loop synchronously via injected `requestFrame` /
  * `cancelFrame` so a test can `pump(ms)` the stroke clock and inspect what
@@ -131,7 +131,7 @@ describe('SoundSubscriptions — water bed (AC1, FR1a)', () => {
 });
 
 describe('SoundSubscriptions — stroke splashes (AC2, FR1b)', () => {
-  it('fires catch and finish splashes on phase crossings with the React loudness constants', () => {
+  it('fires catch and finish splashes on phase crossings with the pre-#542 loudness constants', () => {
     const h = makeHarness();
     h.update({ soundEnabled: true, sessionActive: true, cadenceSpm: 30, intensity: 0.8 });
 

@@ -1,15 +1,15 @@
 /**
  * Parity test for the WebGPU port of #496 Phase 2's biome density tile. The
- * React painter lives at `src/components/rower3d/foliageTexture.ts`; this
+ * pre-#542 painter lives at `src/lib/scene/foliageTexture.ts`; this
  * test keeps the WebGPU port honest by asserting the same two properties
- * the React `biomeDensityTile.test.ts` asserts: deterministic bytes, and
+ * the pre-#542 `biomeDensityTile.test.ts` asserts: deterministic bytes, and
  * mean density within ±0.15 of the biome's `groundCover.density`.
  */
 
 import { describe, expect, it } from 'vitest';
 
 import { paintBiomeDensityR8, paintBiomeDensityTile, meanDensity } from '../biomeDensity';
-import { SCENERY_PROFILES } from '../../../components/rower3d/sceneryConfig';
+import { SCENERY_PROFILES } from '../../scene/sceneryConfig';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 
 const PROFILES: SceneryProfile[] = [
@@ -52,7 +52,7 @@ describe('paintBiomeDensityTile — ported from foliageTexture.ts', () => {
     expect(a).toEqual(b);
   });
 
-  it('mean density lands within ±0.15 of the biome target (React invariant)', () => {
+  it('mean density lands within ±0.15 of the biome target (pre-#542 invariant)', () => {
     for (const profile of PROFILES) {
       const target = SCENERY_PROFILES[profile].groundCover.density;
       const mean = meanDensity(paintBiomeDensityR8(profile, 128), 128);

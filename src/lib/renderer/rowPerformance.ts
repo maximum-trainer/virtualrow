@@ -11,7 +11,7 @@
 // in constant memory with nothing allocated per frame.
 // ============================================================================
 
-import type { PerformanceMode } from '../../components/rower3d/constants';
+import type { PerformanceMode } from '../scene/constants';
 
 export const FRAME_HISTOGRAM_BIN_MS = 0.5;
 export const FRAME_HISTOGRAM_MAX_MS = 250;
