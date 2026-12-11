@@ -356,3 +356,56 @@ describe('GPU-time governor (#1187 FR5)', () => {
     });
   });
 });
+
+// #1149 FR5 / D1149-a (Dan, 12-11): a CPU p95 over the tier's budget for
+// 10 s asks for a tier drop through this governor's own tier-drop path. One
+// tier, never raised, and the render scale (which cannot buy back CPU time)
+// is left alone.
+describe('CPU overload drops a tier through the governor (#1149 FR5)', () => {
+  const cpuHeavy = { dtMs: 16.7, gpuMs: 6, cpuMs: 20 }; // medium budget p95 14 ms
+  const cpuFine = { dtMs: 16.7, gpuMs: 6, cpuMs: 9 };
+
+  it('drops a tier after a sustained 10 s breach, and only once', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, tier: 'medium' });
+    const early = run(g, 0, GOVERNOR_SETTLE_MS + 9_000, cpuHeavy);
+    expect(early.actions).toEqual([]);
+    const later = run(g, early.end, 4_000, cpuHeavy);
+    expect(later.actions.map((a) => a.action)).toEqual(['tier-drop']);
+    expect(g.tierDropDue).toBe(true);
+    expect(g.cpuTierDrop).toBe(true);
+    expect(g.renderScale).toBe(1);
+    expect(g.cascadesShed).toBe(0);
+    expect(run(g, later.end, 20_000, cpuHeavy).actions).toEqual([]);
+  });
+
+  it('a CPU inside budget never asks', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, tier: 'medium' });
+    expect(run(g, 0, 30_000, cpuFine).actions).toEqual([]);
+    expect(g.tierDropDue).toBe(false);
+  });
+
+  it('a recovery inside the 10 s resets the clock', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, tier: 'medium' });
+    let t = run(g, 0, GOVERNOR_SETTLE_MS + 8_000, cpuHeavy).end;
+    t = run(g, t, 3_000, cpuFine).end;
+    expect(run(g, t, 8_000, cpuHeavy).actions).toEqual([]);
+  });
+
+  it('at basic there is no tier below to ask for', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, tier: 'basic', canDropTier: false });
+    expect(run(g, 0, 30_000, { dtMs: 16.7, gpuMs: 6, cpuMs: 30 }).actions).toEqual([]);
+    expect(g.tierDropDue).toBe(false);
+  });
+
+  it('without a tier the governor stays GPU-only, as before', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    expect(run(g, 0, 30_000, cpuHeavy).actions).toEqual([]);
+  });
+
+  it('a new row clears the CPU breach clock', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, tier: 'high' });
+    const t = run(g, 0, GOVERNOR_SETTLE_MS + 9_000, { dtMs: 16.7, gpuMs: 6, cpuMs: 30 }).end;
+    g.beginRow(t);
+    expect(run(g, t, 9_500, { dtMs: 16.7, gpuMs: 6, cpuMs: 30 }).actions).toEqual([]);
+  });
+});

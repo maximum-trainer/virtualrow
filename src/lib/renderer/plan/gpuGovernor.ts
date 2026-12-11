@@ -19,6 +19,12 @@
  * Pure: no window, no clock. Tests feed samples with explicit `nowMs`.
  */
 
+import type { PerformanceMode } from '../../../components/rower3d/constants';
+import { applyCpuSample, initialAutoDowngradeState } from './autoTierDowngrade';
+
+/** #1149 FR5 — the rolling window the CPU p95 is read over. */
+export const CPU_WINDOW_MS = 2_000;
+
 export const RENDER_SCALE_STEPS: readonly number[] = [1, 0.85, 0.7];
 
 /** The rolling window the p95 is read over, and the least time between steps. */
@@ -149,6 +155,13 @@ export interface GpuGovernorOptions {
   canDropTier?: boolean;
   /** #1187 — the page's display interval, shared across scenes. Default: this governor's own. */
   display?: DisplayInterval;
+  /**
+   * #1149 FR5 / D1149-a — the tier this scene draws at. Given, a CPU p95
+   * over `CPU_BUDGET_BY_TIER[tier]` for 10 s (`autoTierDowngrade`) asks for
+   * a tier drop through this governor's own tier-drop path. Omitted, the
+   * governor budgets GPU time only.
+   */
+  tier?: PerformanceMode;
 }
 
 export interface GpuGovernor {
@@ -162,6 +175,8 @@ export interface GpuGovernor {
   readonly probeTierDrop: boolean;
   /** #1187 FR6 — the warm-up cost at full scale once the probe window has closed; null until then. */
   readonly probeResult: ProbeResult | null;
+  /** #1149 FR5 — the tier drop came from a sustained CPU breach. */
+  readonly cpuTierDrop: boolean;
   /** Feed one frame. Returns the step taken on it, if any. */
   sample(s: GovernorSample): GovernorAction | null;
   /** Start a new window: the canvas was resized, or the page came back. */
@@ -193,6 +208,24 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   let probing = opts.probe === true;
   let probeTierDrop = false;
   let probeResult: ProbeResult | null = null;
+  // #1149 FR5 — CPU side: its own ring, read over CPU_WINDOW_MS.
+  const cpuTimes = new Float64Array(CAPACITY);
+  const cpuCosts = new Float64Array(CAPACITY);
+  let cpuNext = 0;
+  let cpuCount = 0;
+  let cpuLastEvaluated = -Infinity;
+  let cpuState = opts.tier ? initialAutoDowngradeState(opts.tier) : null;
+  let cpuTierDrop = false;
+  const cpuP95Since = (since: number): number | null => {
+    let n = 0;
+    for (let i = 0; i < cpuCount; i++) {
+      if ((cpuTimes[i] ?? 0) >= since) scratch[n++] = cpuCosts[i] ?? 0;
+    }
+    if (n === 0) return null;
+    const view = scratch.subarray(0, n);
+    view.sort();
+    return view[Math.min(n - 1, Math.ceil(0.95 * n) - 1)] ?? null;
+  };
 
   let evaluatedOnce = false;
   const clear = (nowMs: number): void => {
@@ -280,11 +313,36 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     get probeResult() {
       return probeResult;
     },
+    get cpuTierDrop() {
+      return cpuTierDrop;
+    },
     sample(s) {
       if (!Number.isFinite(s.dtMs) || s.dtMs <= 0) return null;
       display.record(s.dtMs);
       if (s.gpuMs > 0) timed = true;
       if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS) return null;
+      // #1149 FR5 — a sustained CPU breach goes straight to the tier step:
+      // render scale and cascades cannot buy CPU time back.
+      if (cpuState && s.cpuMs > 0 && !tierDropDue && !ladderSpent) {
+        cpuTimes[cpuNext] = s.nowMs;
+        cpuCosts[cpuNext] = s.cpuMs;
+        cpuNext = (cpuNext + 1) % CAPACITY;
+        if (cpuCount < CAPACITY) cpuCount += 1;
+        if (s.nowMs - cpuLastEvaluated >= EVALUATE_EVERY_MS) {
+          cpuLastEvaluated = s.nowMs;
+          const p95CpuMs = cpuP95Since(s.nowMs - CPU_WINDOW_MS);
+          if (p95CpuMs !== null) {
+            const out = applyCpuSample(cpuState, { p95CpuMs, nowMs: s.nowMs });
+            // The governor owns the step; the controller stays on this scene's tier.
+            cpuState = { tier: cpuState.tier, breachedSinceMs: out.demotedFrom ? null : out.state.breachedSinceMs };
+            if (out.demotedFrom) {
+              const action = dropTier(s.nowMs);
+              if (action) cpuTierDrop = true;
+              return action;
+            }
+          }
+        }
+      }
       // GPU time alone: render scale and cascades cannot buy back CPU time,
       // which #1149's CPU governor budgets. Without timestamps, the rAF interval.
       const cost = timed ? Math.max(0, s.gpuMs) : s.dtMs;
@@ -352,6 +410,11 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       }
       shedBaselineP95 = null;
       shedTried = cascadesShed > 0;
+      cpuTierDrop = false;
+      cpuCount = 0;
+      cpuNext = 0;
+      cpuLastEvaluated = -Infinity;
+      if (cpuState) cpuState = initialAutoDowngradeState(cpuState.tier);
       ladderSpent = false;
       lastP95 = null;
       steps = 0;

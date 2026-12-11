@@ -100,9 +100,25 @@ export const beginRowPerformance = (): void => {
 /** Bumped by each {@link beginRowPerformance}; the engine reads it to see a new row. */
 export const readRowGeneration = (): number => rowGeneration;
 
+type TierDropListener = (tier: PerformanceMode) => void;
+const tierDropListeners = new Set<TierDropListener>();
+
+/**
+ * #1149 FR5 — hear when this row decides the next one starts a tier lower
+ * (once per row), to say so in a toast. Returns the unsubscribe.
+ */
+export const onRowTierDropDue = (listener: TierDropListener): (() => void) => {
+  tierDropListeners.add(listener);
+  return () => {
+    tierDropListeners.delete(listener);
+  };
+};
+
 /** The governor has no step left this row: start the next one a tier lower. */
 export const noteRowTierDropDue = (): void => {
+  if (tierDropDue) return;
   tierDropDue = true;
+  for (const listener of tierDropListeners) listener(tier);
 };
 
 /** Called by the engine once a frame. */
