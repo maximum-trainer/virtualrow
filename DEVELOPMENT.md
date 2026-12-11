@@ -460,29 +460,37 @@ https://<org>.github.io/virtualrow/
 
 ### Updating the landing page
 
-The site is generated (#1258, #1257). Do not edit the HTML by hand:
+The site is built with the app (#1258 D1-b, #1257). Do not edit HTML under
+`docs/` for these pages: the deploy writes it.
 
-| Page | Source |
-|---|---|
-| `docs/index.html` (landing) | `docs/site/content.json` |
-| `docs/developers.html` (stack + engineering docs) | `docs/site/content.json` (`developers`) |
-| `docs/evolution.html` ("How VirtualRow grew") | `docs/evolution/milestones.json` + `docs/evolution/*.png` |
-| `docs/changelog.html` | `git log` (`scripts/build-changelog.mjs`) |
+| Published page | Prerendered route | Copy |
+|---|---|---|
+| `/virtualrow/` (`index.html`) | `src/routes/(site)/site/` | `docs/site/content.json` |
+| `/virtualrow/developers.html` | `src/routes/(site)/site/developers/` | `docs/site/content.json` (`developers`) |
+| `/virtualrow/evolution.html` | `src/routes/(site)/site/evolution/` | `docs/evolution/milestones.json` + `docs/evolution/*.png` |
+| `/virtualrow/changelog.html` | (not a route) `scripts/build-changelog.mjs` | `git log` |
 
-Edit the JSON, run `npm run build:site`, and commit the source and the output
-together; `scripts/__tests__/build-site.test.mjs` fails while a committed page
-is stale. Facts the code owns are filled in at build time, never typed into
-the copy: `{courseCount}` / `{courseCountries}` from
+The routes live in the `(site)` route group, which prerenders them with
+`ssr = true, csr = false`: plain static HTML, no SvelteKit client. The app's
+own routes are in the `(app)` group (client-rendered SPA). `npm run build`
+writes the pages to `build/site.html` and `build/site/*.html`; the deploy's
+"Publish the marketing site" step (`scripts/publish-site.mjs`) copies them to
+the Pages root after the marketing-shot overlay, makes the WebP derivatives in
+`docs/site/img/`, and fails if a picture's size no longer matches its page.
+Locally, `npm run dev` serves them at `/virtualrow/app/site` (links point at
+the published root, `/virtualrow/…`).
+
+Facts the code owns are filled in at build time, never typed into the copy
+(`src/lib/site/siteContent.ts`): `{courseCount}` / `{courseCountries}` from
 `public/assets/rownative/rownative-index.json`, `{tierCount}` / `{tierList}`
 from `KNOWN_TIERS`, `{demoRouteName}` / `{demoRouteKm}` from
-`src/data/demoRouteCoordinates.ts`. The deploy runs
-`node scripts/build-site.mjs --images` after it overlays fresh marketing shots,
-so image sizes and the WebP derivatives under `docs/site/img/` follow them.
+`src/data/demoRouteCoordinates.ts`. `src/__tests__/marketingSite.svelte.test.ts`
+renders each page from its real load and holds it to #1258/#1257.
 
 **New era on the evolution page (#1257 D3-a):** at a dev→main promotion that
 ships a headline feature, add an entry to `docs/evolution/milestones.json` and
 its screenshot as `docs/evolution/YYYY-MM-<what>.png` (≤ 300 KB, with alt
-text), then rebuild.
+text).
 
 ### Published marketing screenshots (#648)
 
@@ -513,7 +521,7 @@ Adding a new shot or changing an existing one is a two-step edit:
 
 1. Add or edit the entry in `playwright/visual/marketing-shots.ts`.
 2. Add or update the shot in `docs/site/content.json` (`gallery.shots`, or
-   `hero.image`) and run `npm run build:site`. A `-canvas.png` name shows the
+   `hero.image`). A `-canvas.png` name shows the
    canvas-only crop the regen writes beside each shot.
 
 Both land in the same PR. The next `main` deploy regenerates against the new
