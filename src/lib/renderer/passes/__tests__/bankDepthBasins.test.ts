@@ -13,8 +13,8 @@ import type { WaterEdges } from '../../plan/waterStrip';
 
 beforeAll(() => {
   const g = globalThis as unknown as Record<string, Record<string, number>>;
-  g.GPUBufferUsage = { VERTEX: 32, INDEX: 16, UNIFORM: 64, COPY_DST: 8 };
-  g.GPUShaderStage = { VERTEX: 1, FRAGMENT: 2 };
+  g['GPUBufferUsage'] = { VERTEX: 32, INDEX: 16, UNIFORM: 64, COPY_DST: 8 };
+  g['GPUShaderStage'] = { VERTEX: 1, FRAGMENT: 2 };
 });
 
 const makeDevice = () => {
