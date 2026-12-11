@@ -234,7 +234,32 @@ describe('#1185 GPU check fixes', () => {
     ));
     // The darkest legal crown (jitter floor) in the darkest legal light.
     const worst = srgb(aces(JITTER_LUMA_MIN * lum(foliageShade(-1, 0, 0))));
-    expect(worst).toBeGreaterThan(70);
+    expect(worst).toBeGreaterThan(80);
+  });
+
+  it('a winter deciduous crown is a light warm twig grey-brown, not charcoal (laptop re-check: 32 luma)', async () => {
+    const { seasonalCrown, crownColour } = await import('../lib/scenery/vegetationPalette');
+    for (const authored of [[0.243, 0.42, 0.196], [0.306, 0.478, 0.243]] as Rgb[]) {
+      const w = seasonalCrown(crownColour(authored), 3, 0, false);
+      expect(lum(w)).toBeGreaterThanOrEqual(0.2);
+      expect(w[0]).toBeGreaterThan(w[2]);
+    }
+  });
+
+  it('thins winter crowns at real world coordinates (thousands of metres) and near the camera', async () => {
+    // Laptop re-check: a sin() hash of large cell indices kept ~99 % of the
+    // crown in f32; the integer hash keeps about WINTER_LEAF_SHARE anywhere.
+    const { winterLeafKept, WINTER_CELL_M, WINTER_LEAF_SHARE, WINTER_FILL_NEAR_M } = await import('../lib/scenery/vegetationPalette');
+    expect(WINTER_FILL_NEAR_M).toBeGreaterThanOrEqual(150);
+    for (const origin of [[0, 0, 0], [4321.7, 12.3, -8765.4], [-25000, 40, 31000]]) {
+      let kept = 0;
+      const n = 3000;
+      for (let t = 0; t < n; t += 1) {
+        const p: Rgb = [origin[0]! + (t % 50) * WINTER_CELL_M + 0.1, origin[1]! + Math.floor(t / 50) * WINTER_CELL_M + 0.1, origin[2]! + 0.3];
+        if (winterLeafKept(p, 120)) kept += 1;
+      }
+      expect(Math.abs(kept / n - WINTER_LEAF_SHARE)).toBeLessThan(0.06);
+    }
   });
 
   it('thins a winter crown by world cell, not per pixel, and fills it in with distance', async () => {
@@ -249,7 +274,7 @@ describe('#1185 GPU check fixes', () => {
     // Near: about WINTER_LEAF_SHARE of cells kept. Far: all.
     let kept = 0;
     let far = 0;
-    const n = 4000;
+    const n = 4000; // near: inside WINTER_FILL_NEAR_M
     for (let t = 0; t < n; t += 1) {
       const p: Rgb = [(t % 63) * WINTER_CELL_M + 0.1, Math.floor(t / 63) * WINTER_CELL_M + 0.1, 3.3];
       if (winterLeafKept(p, 10)) kept += 1;

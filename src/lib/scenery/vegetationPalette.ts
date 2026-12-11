@@ -188,14 +188,14 @@ const mix = (a: Rgb, b: Rgb, t: number): [number, number, number] => [
 
 export const AUTUMN_AMBER: Rgb = [0.42, 0.2, 0.04];
 export const AUTUMN_RED: Rgb = [0.4, 0.09, 0.04];
-export const WINTER_BROWN: Rgb = [0.16, 0.12, 0.09];
+export const WINTER_BROWN: Rgb = [0.3, 0.23, 0.17];
 /**
  * Share of a deciduous crown still on the tree in winter. #1185 GPU check:
  * the old 0.25, dropped per screen pixel, drew as a dotted screen door; the
  * crown now thins in world-space cells of {@link WINTER_CELL_M} (twig
  * clusters with sky between), so a larger share still reads as bare.
  */
-export const WINTER_LEAF_SHARE = 0.4;
+export const WINTER_LEAF_SHARE = 0.3;
 /** #1185 — edge of a winter crown's keep/drop cell, metres. */
 export const WINTER_CELL_M = 0.9;
 /**
@@ -203,8 +203,8 @@ export const WINTER_CELL_M = 0.9;
  * solid twig haze: cells smaller than a pixel would shimmer, and a bare wood
  * reads as a brown-grey mass from afar.
  */
-export const WINTER_FILL_NEAR_M = 45;
-export const WINTER_FILL_FAR_M = 140;
+export const WINTER_FILL_NEAR_M = 160;
+export const WINTER_FILL_FAR_M = 450;
 
 const smoothstep = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -213,9 +213,16 @@ const smoothstep = (a: number, b: number, x: number): number => {
 
 /** #1185 — the cell hash a winter crown fragment at `p` (world metres) draws against. */
 export const winterCellHash = (p: Rgb): number => {
-  const c = [Math.floor(p[0] / WINTER_CELL_M), Math.floor(p[1] / WINTER_CELL_M), Math.floor(p[2] / WINTER_CELL_M)];
-  const s = Math.sin(c[0]! * 127.1 + c[1]! * 269.5 + c[2]! * 311.7) * 43758.5453;
-  return s - Math.floor(s);
+  // #1185 — an integer hash: a sin() hash of cell indices in the thousands
+  // loses its precision in f32 on the GPU and kept nearly every cell.
+  const cx = Math.floor(p[0] / WINTER_CELL_M) | 0;
+  const cy = Math.floor(p[1] / WINTER_CELL_M) | 0;
+  const cz = Math.floor(p[2] / WINTER_CELL_M) | 0;
+  let h = (Math.imul(cx, 0x8da6b343) ^ Math.imul(cy, 0xd8163841) ^ Math.imul(cz, 0xcb1ab31f)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return h / 4294967295;
 };
 
 /**
@@ -241,8 +248,8 @@ export const SPRING_MIX = 0.85;
  * total never falls under {@link FOLIAGE_MIN_SHADE}. The nearest crowns
  * measured luma ~35/255 on the laptop before this.
  */
-export const FOLIAGE_SHADOW_STRENGTH = 0.5;
-export const FOLIAGE_MIN_SHADE = 0.45;
+export const FOLIAGE_SHADOW_STRENGTH = 0.35;
+export const FOLIAGE_MIN_SHADE = 0.62;
 export const AMBIENT_GROUND: Rgb = [0.22, 0.2, 0.18];
 export const AMBIENT_SKY: Rgb = [0.42, 0.46, 0.52];
 
@@ -403,8 +410,12 @@ fn rimLight(nDotV: f32) -> f32 {
   return r * r * RIM_MIX;
 }
 fn winterCellHash(p: vec3<f32>) -> f32 {
-  let c = floor(p / WINTER_CELL_M);
-  return fract(sin(c.x * 127.1 + c.y * 269.5 + c.z * 311.7) * 43758.5453);
+  let u = bitcast<vec3<u32>>(vec3<i32>(floor(p / WINTER_CELL_M)));
+  var h = (u.x * 0x8da6b343u) ^ (u.y * 0xd8163841u) ^ (u.z * 0xcb1ab31fu);
+  h = (h ^ (h >> 16u)) * 0x7feb352du;
+  h = (h ^ (h >> 15u)) * 0x846ca68bu;
+  h = h ^ (h >> 16u);
+  return f32(h) / 4294967295.0;
 }
 fn winterLeafKept(p: vec3<f32>, dist: f32) -> bool {
   return winterCellHash(p) <= WINTER_LEAF_SHARE + (1.0 - WINTER_LEAF_SHARE) * smoothstep(WINTER_FILL_NEAR_M, WINTER_FILL_FAR_M, dist);
