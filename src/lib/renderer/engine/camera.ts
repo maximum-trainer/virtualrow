@@ -274,6 +274,10 @@ export interface CameraRigState {
   filteredSpeed: number;
   /** Rate-limited landscape FOV, before the portrait widening. */
   fov: number;
+  /** Landscape FOV on screen when the last V switch began (blend start). */
+  fovBlendFrom: number;
+  /** Landscape FOV drawn last frame, before the portrait widening. */
+  lastFov: number;
 }
 
 export const createCameraRig = (): CameraRigState => ({
@@ -286,6 +290,8 @@ export const createCameraRig = (): CameraRigState => ({
   blendElapsed: VIEW_BLEND_SECONDS,
   filteredSpeed: 0,
   fov: BASE_FOV,
+  fovBlendFrom: BASE_FOV,
+  lastFov: BASE_FOV,
 });
 
 const smoothstep = (t: number): number => {
@@ -303,8 +309,10 @@ const distanceBetween = (a: Vec3, b: Vec3): number =>
 export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigTarget => {
   const reducedMotion = input.reducedMotion ?? false;
   const dt = clamp(Number.isFinite(input.dt) ? input.dt : 0, 0, MAX_CAMERA_DT);
-  // The target's FOV is ignored: the rig derives its own from filtered speed.
+  // The target's FOV is ignored, except for a view with a fixed FOV (the
+  // stern close-up): the rig derives its own from filtered speed.
   cameraTarget(input, rig.target);
+  const fixedFov = (OFFSETS[input.view] ?? OFFSETS.chase).fov;
   const speed = Math.max(0, Number.isFinite(input.velocityMps) ? input.velocityMps : 0);
 
   const snap =
@@ -318,8 +326,10 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
     rig.fov = reducedMotion ? BASE_FOV : fovForSpeed(speed);
     rig.view = input.view;
     rig.initialised = true;
+    rig.fovBlendFrom = fixedFov ?? rig.fov;
   } else {
     if (input.view !== rig.view) {
+      rig.fovBlendFrom = rig.lastFov;
       // Blend from what is on screen now to the new view's damped follow,
       // which starts on its own target so the blend is the only motion.
       vec3Copy(rig.blendFrom.position, rig.applied.position);
@@ -353,7 +363,12 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
     const ceiling = input.ceilingAt(rig.applied.position[0], rig.applied.position[2]) - CEILING_CLEARANCE_METRES;
     if (ceiling < rig.applied.position[1]) rig.applied.position[1] = ceiling;
   }
-  rig.applied.fov = portraitFov(rig.fov, input.aspect);
+  // A V switch into or out of a fixed-FOV view eases the FOV over the same
+  // blend as the position, so it neither cuts nor crawls at the 4°/s cap.
+  const viewFov = fixedFov ?? rig.fov;
+  const landscapeFov = rig.fovBlendFrom + (viewFov - rig.fovBlendFrom) * s;
+  rig.lastFov = landscapeFov;
+  rig.applied.fov = portraitFov(landscapeFov, input.aspect);
   return rig.applied;
 };
 
