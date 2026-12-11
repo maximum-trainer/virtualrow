@@ -119,7 +119,7 @@ import type { ShoreBiome } from '../scenery/biomeMap';
 import { shoreBiomeAt } from '../utils/shoreBiomes';
 import { seededRandom } from '../scenery/seededRandom';
 import { FLOOR_PROBE_MISSES } from '../scenery/densityFloor';
-import { planDistantSilhouettes } from '../scenery/distantSilhouettes';
+import { planDistantSilhouettes, realReliefMeters } from '../scenery/distantSilhouettes';
 import { DENSITY_FLOOR, FILL_TREE_MIN_OFFSET_M, FLOOR_BLOCKED_SHARE, FLOOR_ROUNDS, type FloorSide, SHORE_FILL_IDS, fillProgress, fillTreeBand, floorDeficits, floorHash, floorWindows, windowOf } from '../scenery/densityFloor';
 import type { FoliageTree } from '../scenery/foliagePlan';
 import {
@@ -470,6 +470,16 @@ export const toEngineRoute = (
   // the #765 skylines.
   const realTerrain = landscape?.elevation.source !== 'unavailable' && !!landscape?.elevation.data;
   const realBuilt = landscape?.built.source !== 'unavailable' && !!landscape?.built.data;
+  // #1181 FR6 — how far the real land rises, for the far row's mountains.
+  const reliefMeters = realReliefMeters({
+    gridHeights: realTerrain ? landscape?.elevation.data?.heights ?? null : null,
+    routeElevations:
+      enrichment && enrichment.elevationSource !== 'unavailable' && enrichment.source !== 'fallback'
+        ? enrichment.elevations
+        : enrichment?.source === 'fallback' && enrichment.elevationSource === 'network'
+          ? enrichment.elevations
+          : null,
+  });
   if (curvePoints.length >= 2) {
     const curve = new RouteCurve(
       curvePoints.map(([x, y, z]) => vec3(x, y, z)),
@@ -739,6 +749,7 @@ export const toEngineRoute = (
       dominantProfile: profiles[0] ?? 'fallback',
       landSide: landSide ?? null,
       assetScale: ASSET_SCALE,
+      reliefMeters,
     }), (p) => [p.position[0], p.position[2]]);
     for (const p of silhouettes) {
       const list = grouped.get(p.id as SceneryModelId) ?? [];
