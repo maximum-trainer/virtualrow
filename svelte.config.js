@@ -23,6 +23,18 @@ const config = {
     // `$lib` already maps to `src/lib`; this is explicit so the move in P0
     // reads clearly and editors resolve it without `svelte-kit sync` first.
     alias: { $lib: 'src/lib' },
+    // #1258 D1-b: the marketing pages under `(site)/site` are built here but
+    // published at the Pages root (`/virtualrow/`), above the app's base, so
+    // their links to the site root, change log and screenshots point outside
+    // `base`. Those are the deploy's files, not this build's: let them pass.
+    // Every other prerender error still fails the build.
+    prerender: {
+      handleHttpError: ({ path, referrer, message }) => {
+        const fromSite = referrer?.startsWith(`${base}/site`) ?? false;
+        if (fromSite && path.startsWith('/virtualrow/') && !path.startsWith(`${base}/`)) return;
+        throw new Error(message);
+      },
+    },
   },
 };
 
