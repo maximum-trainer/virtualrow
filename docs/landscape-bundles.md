@@ -48,6 +48,29 @@ is about 350 kB.
 - The file is missing (404), corrupt, a newer schema, or too old: the app goes
   live, as before bundles existed.
 
+### In the app
+
+- `LandscapeBundleLoader` (`src/lib/adapters/landscapeBundleLoader.ts`) fetches
+  a course's file once per page and keeps a good one in the Cache API
+  (`virtualrow-landscape-bundles`), so a course rowed once keeps its scenery
+  offline. A kept bundle is used at once and refreshed in the background.
+  `window.__ROWER3D_LANDSCAPE_BUNDLE` says what happened
+  (`{ courseId, status, from }`).
+- The waterway walk of a rownative import reads the bundle's line first; a
+  fresh import waits for that line before it asks for map data, so Overpass
+  is never asked about the straight gate chain.
+- Route enrichment reads water, scenery and elevations from the bundle
+  (`source: 'bundle'`, `enrichmentSource: 'bundle'`), and the landscape's
+  layers are reported as `bundle` in `__ROWER3D_LANDSCAPE` and
+  `__ROWER3D_BUILDINGS.source`. A layer the bundle lacks is asked for live.
+- Retry on "Map data unavailable" asks for the bundle again as well as the
+  live services. The row's summary records `enrichmentSource`.
+- Only the deployed builds (`VITE_DEPLOY_ENV` `production` or `dev`) look for
+  bundles. A local or Playwright build looks only with
+  `VITE_LANDSCAPE_BUNDLES=1`, or when a spec sets
+  `window.__E2E_LANDSCAPE_BUNDLES = true` and serves the files
+  (`playwright/tests/landscape-bundles.spec.ts`).
+
 ## When it runs
 
 - **Weekly**, Mondays 03:23 UTC, on `main`. Incremental: a course is re-baked

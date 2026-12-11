@@ -31,7 +31,8 @@ import { testSeamsEnabled } from '../deployEnv';
 
 // The bundled demo route, selected when nothing else resolves.
 import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
-import { loadDemoLandscapeRecord } from '../adapters/demoRouteBundle';
+import { deserializeLandscapeRecord, loadDemoLandscapeRecord } from '../adapters/demoRouteBundle';
+import { coordinatesKey } from '../adapters/landscapeBundle';
 
 type DifficultyFilter = 'all' | 'easy' | 'moderate' | 'hard';
 
@@ -110,6 +111,7 @@ export class RoutesStore {
   #enrichment: Services['routeEnrichmentService'];
   #rownative: Services['rownativeService'] | undefined;
   #landscape: Services['landscapeService'];
+  #bundles: Services['landscapeBundles'];
 
   /** #750 FR4 — a row is in progress on the selected route. */
   #rowing = false;
@@ -135,6 +137,8 @@ export class RoutesStore {
    */
   routeLandscapes = $state.raw<Record<string, Landscape>>({});
   #landscapeRequested = new Set<string>();
+  /** #1181 — routes waiting for their bundle's waterway line before their map data. */
+  #awaitingLine = new Set<string>();
   /** #741 FR5 — which part of a loading route's map data is being read. */
   routeEnrichmentPhase = $state<Record<string, 'water' | 'scenery'>>({});
   /** #750 FR3 — routes whose waterway is being traced in the background. */
@@ -160,6 +164,7 @@ export class RoutesStore {
     this.#enrichment = services.routeEnrichmentService;
     this.#rownative = services.rownativeService;
     this.#landscape = services.landscapeService;
+    this.#bundles = services.landscapeBundles;
     this.#rownative?.setGeometryHold?.((routeId) => this.#rowing && this.selectedRoute?.id === routeId);
     this.#rownative?.onGeometryEvent?.((event) => this.#onGeometryEvent(event));
   }
@@ -311,10 +316,20 @@ export class RoutesStore {
     const port = this.#landscape;
     // #1203 — the demo's terrain, land cover and skyline come from its bundle,
     // never the network.
+    // #1181 — a catalogue course's from its pre-baked bundle, when it was
+    // baked from this line; layers the bundle lacks are asked for live.
+    const bundles = this.#bundles;
+    const courseId = route.source === 'rownative' ? route.externalId : undefined;
     const loading =
       route.id === DEMO_ROUTE_ID
         ? loadDemoLandscapeRecord().then((record) => port.load(coordinates, { offline: true, record }))
-        : port.load(coordinates);
+        : bundles && courseId
+          ? bundles.load(courseId).then(({ bundle }) =>
+              bundle?.landscape && bundle.coordinatesKey === coordinatesKey(coordinates)
+                ? port.load(coordinates, { record: deserializeLandscapeRecord(bundle.landscape), bundled: true })
+                : port.load(coordinates),
+            )
+          : port.load(coordinates);
     void loading.then((landscape) => {
       this.routeLandscapes = { ...this.routeLandscapes, [route.id]: landscape };
     });
@@ -380,6 +395,46 @@ export class RoutesStore {
     this.#publishSelectedRouteForTests();
   }
 
+  /**
+   * #1181 — a just-imported catalogue course is still on its straight gate
+   * chain while its waterway is walked. When the course has a bundle with a
+   * traced line, that walk ends at once on the bundle's line, so read the
+   * map data for that line instead of asking Overpass about the gate chain
+   * first. True when the enrichment waits; it runs when the walk settles.
+   */
+  #awaitBundledLine(route: WaterRoute): boolean {
+    const rownative = this.#rownative;
+    const bundles = this.#bundles;
+    const courseId = route.source === 'rownative' ? route.externalId : undefined;
+    if (!rownative?.isTracing?.(route.id) || !bundles || !courseId) return false;
+    if (this.#awaitingLine.has(route.id)) return true;
+    this.#awaitingLine.add(route.id);
+    void bundles
+      .load(courseId)
+      .then(async ({ bundle }) => {
+        if (bundle?.waterway) await rownative.geometrySettled?.(route.id);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        this.#awaitingLine.delete(route.id);
+        // The line may have been replaced meanwhile: read the route as it is now.
+        const current = this.#routeService.getRouteById(route.id);
+        if (current && this.selectedRoute?.id === route.id) this.#enrich(current, true);
+      });
+    return true;
+  }
+
+  /**
+   * #1181 — whether the route's line was replaced since `route` was read, so
+   * map data read along the old line must not land on the new one.
+   */
+  #lineChanged(route: WaterRoute): boolean {
+    const current = this.#routeService.getRouteById(route.id);
+    if (!current?.coordinates || !route.coordinates) return false;
+    if (current.coordinates === route.coordinates) return false;
+    return coordinatesKey(current.coordinates) !== coordinatesKey(route.coordinates);
+  }
+
   /** Playwright reads `window.__SELECTED_ROUTE` to verify an attach / remove
    *  (`rownative-track-attach.spec.ts`), the course badge (#206), and the
    *  card's distance against the engine's own total. App.tsx did this from a
@@ -399,8 +454,9 @@ export class RoutesStore {
       : undefined;
   }
 
-  #enrich(route: WaterRoute): void {
+  #enrich(route: WaterRoute, lineSettled = false): void {
     if (!this.#needsMapData(route)) return;
+    if (!lineSettled && this.#awaitBundledLine(route)) return;
     this.#loadLandscape(route);
     const cached = this.#enrichment.readCached(route.id);
     if (cached.data) {
@@ -416,6 +472,7 @@ export class RoutesStore {
         this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
       })
       .then((enrichment) => {
+        if (this.#lineChanged(route)) return;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
       })
       .finally(() => {
@@ -432,12 +489,18 @@ export class RoutesStore {
    */
   retryEnrichment(route: WaterRoute): void {
     if (!this.#needsMapData(route)) return;
+    // #1181 (Dan, D6: "retry bundle") — ask for the course's bundle again
+    // too, and reload the landscape from whatever answers.
+    if (route.source === 'rownative' && route.externalId) this.#bundles?.forget(route.externalId);
+    this.#landscapeRequested.delete(`${route.id}:${route.coordinates?.length ?? 0}`);
+    this.#loadLandscape(route);
     this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: true };
     void this.#enrichment
       .enrichRoute(route, (phase) => {
         this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
       })
       .then((enrichment) => {
+        if (this.#lineChanged(route)) return;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
       })
       .finally(() => {
@@ -463,11 +526,15 @@ export class RoutesStore {
         if (!alive()) return;
       } while (Object.values(this.routeEnrichmentLoading).some(Boolean));
       if (route.id === DEMO_ROUTE_ID || this.routeEnrichments[route.id]) continue;
+      // #1181 — a course whose waterway is still being walked is about to get
+      // a new line; its map data is read for that line once it lands.
+      if (this.#awaitingLine.has(route.id) || this.#rownative?.isTracing?.(route.id)) continue;
       const cached = this.#enrichment.readCached(route.id);
       if (cached.data && !cached.stale) continue;
       try {
         const enrichment = await this.#enrichment.enrichRoute(route);
         if (!alive()) return;
+        if (this.#lineChanged(route)) continue;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
       } catch {
         // The selection re-tries this route if it is opened; move on.

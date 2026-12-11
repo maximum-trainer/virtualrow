@@ -226,6 +226,12 @@ export interface WorkoutSession {
    * the summary frame arrived.
    */
   dragFactor?: number;
+  /**
+   * #1181 FR4 — what the row's scenery was built from: `bundle` (the
+   * course's pre-baked bundle), `osm` / `osm-no-elevation` (asked live) or
+   * `fallback` (the generic scenery). The last value seen during the row.
+   */
+  enrichmentSource?: 'osm' | 'osm-no-elevation' | 'fallback' | 'bundle';
 }
 
 /**
@@ -260,6 +266,7 @@ export interface WorkoutSummary {
   hrConnectedAtStart?: boolean;
   uploadedActivityId?: string;
   dragFactor?: number;
+  enrichmentSource?: WorkoutSession['enrichmentSource'];
   /** Number of 1 Hz activity samples kept in the stream record. */
   sampleCount: number;
   /** Number of HR beats kept in the stream record. */

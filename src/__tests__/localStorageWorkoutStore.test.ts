@@ -253,6 +253,11 @@ describe('localStorageWorkoutStore', () => {
     expect('samples' in summary).toBe(false);
   });
 
+  it('summaryOf keeps what the scenery was built from (#1181 FR4)', () => {
+    expect(summaryOf(makeSession({ enrichmentSource: 'bundle' })).enrichmentSource).toBe('bundle');
+    expect('enrichmentSource' in summaryOf(makeSession())).toBe(false);
+  });
+
   it('a port error surfaces as a save failure (FR4)', async () => {
     __setWorkoutStreamsPortForTesting({
       put: () => Effect.fail({ _tag: 'WorkoutStreamsUnavailable', message: 'nope' } as never),

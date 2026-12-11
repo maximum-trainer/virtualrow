@@ -23,6 +23,8 @@ export const ELEVATION_API_URL = 'https://api.open-meteo.com/v1/elevation';
 import { findCrossings, type Crossing } from '../utils/bridgeCrossings';
 import { loadDemoRouteEnrichmentInputs } from './demoRouteBundle';
 import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
+import { coordinatesKey, type LandscapeBundleV1 } from './landscapeBundle';
+import { landscapeBundleLoader, type LandscapeBundleSource } from './landscapeBundleLoader';
 import { mapOsmTagsToSceneryProfile } from '../utils/sceneryFromTags';
 import { SHORE_RAY_LIMIT_METERS, type DetectedSample } from '../utils/shoreDetection';
 import type { RouteWaterClass } from '../utils/waterClassification';
@@ -166,10 +168,15 @@ export interface RouteEnrichmentData {
    */
   enrichmentSource?: EnrichmentSource;
   fetchedAt: number;
-  source: 'network' | 'cache' | 'fallback';
+  /** `'bundle'`: water and scenery came from the course's pre-baked landscape bundle (#1181). */
+  source: 'network' | 'cache' | 'fallback' | 'bundle';
 }
 
-export type EnrichmentSource = 'osm' | 'osm-no-elevation' | 'fallback';
+/**
+ * `'bundle'` (#1181) is real OSM data with real elevations, read from the
+ * course's pre-baked bundle rather than asked of Overpass live.
+ */
+export type EnrichmentSource = 'osm' | 'osm-no-elevation' | 'fallback' | 'bundle';
 
 /** #741 FR1 — which of the three an enrichment is, whether or not it carries the field. */
 export const enrichmentSourceOf = (data: RouteEnrichmentData): EnrichmentSource => {
@@ -1485,6 +1492,7 @@ export class RouteEnrichmentService {
   private readonly storage: Storage | null;
   private readonly detect: RouteDetectionRunner;
   private readonly waterCache: OverpassWaterCache;
+  private readonly bundles: LandscapeBundleSource | null;
   private readonly inflight = new Map<string, Promise<RouteEnrichmentData>>();
 
   constructor(
@@ -1499,11 +1507,15 @@ export class RouteEnrichmentService {
     // #752 FR3: the water answers shared with the waterway walk. Each
     // instance has its own unless it is handed the app's shared one.
     waterCache: OverpassWaterCache = new OverpassWaterCache(),
+    // #1181 — the catalogue course's pre-baked bundle, read before Overpass.
+    // Off unless handed one, so tests and the bake script stay live-only.
+    bundles: LandscapeBundleSource | null = null,
   ) {
     this.fetchImpl = fetchImpl;
     this.storage = storage;
     this.detect = detect;
     this.waterCache = waterCache;
+    this.bundles = bundles;
     this.pruneOldCacheVersions();
   }
 
@@ -1664,7 +1676,10 @@ export class RouteEnrichmentService {
     // already looking at to the generic tag-derived profile.
     const staleCachedData = cached.data;
 
-    const inflightRequest = this.inflight.get(route.id);
+    // #1181 — keyed by the line too: a course whose gate chain is replaced
+    // by its traced line mid-request must not be handed the old line's answer.
+    const inflightKey = `${route.id}|${coordinatesKey(route.coordinates)}`;
+    const inflightRequest = this.inflight.get(inflightKey);
     if (inflightRequest) {
       return inflightRequest;
     }
@@ -1700,12 +1715,25 @@ export class RouteEnrichmentService {
       const isDemo = route.id === DEMO_ROUTE_ID;
       const demoInputs = isDemo ? await loadDemoRouteEnrichmentInputs(route.coordinates) : null;
       if (isDemo && !demoInputs) return getFallback();
+      // #1181 FR1/FR2 — a catalogue course reads its pre-baked bundle first.
+      // Only a bundle baked from this exact line is used; anything else
+      // (missing, stale, another line) goes live as before.
+      const bundleInputs = isDemo ? null : await this.bundleInputsFor(route);
+      const bundledElevations =
+        bundleInputs && bundleInputs.elevation.length === route.coordinates.length
+          ? bundleInputs.elevation
+          : null;
       const elevationRequest: Promise<{ ok: boolean; values: number[] }> = demoInputs
         ? Promise.resolve({
             ok: true,
             values: normalizeElevations(demoInputs.elevation, route.coordinates.length),
           })
-        : this.fetchElevations(route.coordinates).then(
+        : bundledElevations
+          ? Promise.resolve({
+              ok: true,
+              values: normalizeElevations(bundledElevations, route.coordinates.length),
+            })
+          : this.fetchElevations(route.coordinates).then(
             (values) => ({ ok: true, values }),
             () => ({ ok: false, values: normalizeElevations([], route.coordinates.length) }),
           );
@@ -1718,6 +1746,9 @@ export class RouteEnrichmentService {
         if (demoInputs) {
           waterElements = demoInputs.water;
           scenery = { ok: true as const, list: demoInputs.scenery };
+        } else if (bundleInputs) {
+          waterElements = bundleInputs.water;
+          scenery = { ok: true as const, list: bundleInputs.scenery };
         } else {
           // #741 FR4 — two Overpass queries, one at a time as its usage policy
           // asks: the water first (small, and without it there is nothing real
@@ -1791,9 +1822,9 @@ export class RouteEnrichmentService {
             lakeLandSamples(segmentRanges, detection.samples, lakeIds),
           ),
           elevationSource: elevationResult.ok ? 'network' : 'unavailable',
-          enrichmentSource: elevationResult.ok ? 'osm' : 'osm-no-elevation',
+          enrichmentSource: !elevationResult.ok ? 'osm-no-elevation' : bundleInputs ? 'bundle' : 'osm',
           fetchedAt: Date.now(),
-          source: 'network',
+          source: bundleInputs ? 'bundle' : 'network',
         };
         if (scenery.ok) {
           saveCachedRouteEnrichment(route.id, enrichment, this.storage, route.coordinates);
@@ -1815,11 +1846,23 @@ export class RouteEnrichmentService {
         };
       }
     })().finally(() => {
-      this.inflight.delete(route.id);
+      this.inflight.delete(inflightKey);
     });
 
-    this.inflight.set(route.id, request);
+    this.inflight.set(inflightKey, request);
     return request;
+  }
+
+  /** #1181 — the bundle's water, scenery and elevations when it was baked from this route's line. */
+  private async bundleInputsFor(route: WaterRoute): Promise<LandscapeBundleV1 | null> {
+    if (!this.bundles || route.source !== 'rownative' || !route.externalId) return null;
+    try {
+      const { bundle } = await this.bundles.load(route.externalId);
+      if (!bundle || bundle.coordinatesKey !== coordinatesKey(route.coordinates)) return null;
+      return bundle;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -1828,4 +1871,5 @@ export const routeEnrichmentService = new RouteEnrichmentService(
   undefined,
   undefined,
   overpassWaterCache,
+  landscapeBundleLoader,
 );
