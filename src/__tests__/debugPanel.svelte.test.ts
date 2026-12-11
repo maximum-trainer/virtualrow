@@ -145,6 +145,27 @@ describe('DebugPanel (#542 port of the App debug window)', () => {
     expect(await screen.findByText(/Draw calls:/, {}, { timeout: 1500 })).toBeTruthy();
   });
 
+  // #1187 FR1 — shadow draws and GPU time, each against the tier's budget.
+  it('shows shadow draws and GPU time against the tier budget, flagging a breach', async () => {
+    render(DebugPanel, baseProps());
+    recordRenderStats({
+      backend: 'webgpu',
+      performanceMode: 'medium',
+      drawing: 'webgpu',
+      drawCalls: 1932,
+      shadowDrawCalls: 1145,
+      gpuMs: 33.2,
+      triangles: 10,
+      sampledAt: Date.now(),
+    });
+    const shadows = await screen.findByTestId('debug-shadow-draws', {}, { timeout: 1500 });
+    expect(shadows.textContent).toBe('1145 / 250');
+    expect(shadows.closest('tr')?.className).toContain('debug-over-budget');
+    const gpu = screen.getByTestId('debug-gpu-ms');
+    expect(gpu.textContent).toBe('33.2 / 12');
+    expect(gpu.closest('tr')?.className).toContain('debug-over-budget');
+  });
+
   it('renders the full stats table and a live context when the engine has drawn', async () => {
     recordContextCreated({
       powerPreference: 'low-power',

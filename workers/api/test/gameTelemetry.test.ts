@@ -140,6 +140,40 @@ describe('POST /api/telemetry/session (#1086)', () => {
     expect(row).toEqual({ route_id: null, tier: null, anon_user_id: null });
   });
 
+  // #1187 FR7 — what the row cost to draw, so real devices replace guesswork.
+  it('stores the row\'s render scale, governor steps and frame times', async () => {
+    const res = await post(
+      '/api/telemetry/session',
+      session({ tier: 'medium', renderScale: 0.85, governorSteps: 1, frameP50Ms: 16.75, frameP95Ms: 33.25, gpuP95Ms: 29.5 }),
+    );
+    expect(res.status).toBe(202);
+    const row = raw
+      .prepare('SELECT tier, render_scale, governor_steps, frame_p50_ms, frame_p95_ms, gpu_p95_ms FROM game_sessions')
+      .get() as Record<string, unknown>;
+    expect(row).toEqual({
+      tier: 'medium',
+      render_scale: 0.85,
+      governor_steps: 1,
+      frame_p50_ms: 16.75,
+      frame_p95_ms: 33.25,
+      gpu_p95_ms: 29.5,
+    });
+  });
+
+  it('stores null frame metrics from a client that sends none', async () => {
+    expect((await post('/api/telemetry/session', session())).status).toBe(202);
+    const row = raw
+      .prepare('SELECT render_scale, governor_steps, frame_p50_ms, frame_p95_ms, gpu_p95_ms FROM game_sessions')
+      .get() as Record<string, unknown>;
+    expect(row).toEqual({ render_scale: null, governor_steps: null, frame_p50_ms: null, frame_p95_ms: null, gpu_p95_ms: null });
+  });
+
+  it('rejects a render scale or frame time outside its range', async () => {
+    expect((await post('/api/telemetry/session', session({ renderScale: 3 }))).status).toBe(400);
+    expect((await post('/api/telemetry/session', session({ id: 'sess-2234567890', frameP95Ms: -1 }))).status).toBe(400);
+    expect((await post('/api/telemetry/session', session({ id: 'sess-3234567890', governorSteps: 1.5 }))).status).toBe(400);
+  });
+
   it('rate-limits a flood from one IP', async () => {
     let last = 202;
     for (let i = 0; i < 70; i++) {
