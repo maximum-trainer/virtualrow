@@ -9,7 +9,7 @@ import {
 } from '../characterPlacement';
 import type { RideFrame } from '../rideFrame';
 import { paceGhost, recordedGhost } from '../../../../components/rower3d/ghost';
-import { BASIN_TURN_LENGTH_M } from '../../plan/basinTurn';
+import { BASIN_TURN_LENGTH_M, basinTurnLength } from '../../plan/basinTurn';
 
 // A straight 200 m route from origin heading −z. One sample per metre is
 // plenty for the assertions here.
@@ -211,6 +211,35 @@ describe('characterPlacement', () => {
 
   // strokePhase was replaced by the stateful `strokeClock` module in
   // #720 VP-02. See strokeClock.test.ts for integrated-phase coverage.
+
+  describe('#1183 FR6 — the turn sized to fit a narrow basin', () => {
+    it('keeps the player and the ghost inside a 6 m basin through the whole turn', () => {
+      const curve = straightCurve();
+      const basinTurn = { offset: 2.25, radius: 1.125 };
+      const length = basinTurnLength(basinTurn.offset, basinTurn.radius);
+      for (let i = 0; i <= 40; i += 1) {
+        const d = 200 + (length * i) / 40;
+        const boat = createPlacement();
+        placeBoat(boat, curve, makeFrame({ distanceMeters: d }), 200, 200, 0, { reversible: true, basinTurn });
+        // The finish basin is centred on (0, −200), radius 6 m, outward −Z.
+        expect(Math.hypot(boat.world[0], boat.world[2] + 200)).toBeLessThanOrEqual(6);
+        expect(boat.world[2]).toBeLessThanOrEqual(-200 + 1e-3);
+      }
+      const ghost = createPlacement();
+      placeGhost(ghost, curve, paceGhost(1), 0, 200, 200, -3, { reversible: true, basinTurn });
+      expect(ghost.direction).toBe(1);
+    });
+
+    it('rejoins the route reversed after exactly the sized turn', () => {
+      const curve = straightCurve();
+      const basinTurn = { offset: 2.25, radius: 1.125 };
+      const length = basinTurnLength(basinTurn.offset, basinTurn.radius);
+      const out = createPlacement();
+      placeBoat(out, curve, makeFrame({ distanceMeters: 200 + length + 50 }), 200, 200, 0, { reversible: true, basinTurn });
+      expect(out.direction).toBe(-1);
+      expect(out.progress).toBeCloseTo(0.75, 3);
+    });
+  });
 
   describe('reversible traversal (#748 FR3 / FR4)', () => {
     it('defaults direction to +1 and progress still clamps without the flag', () => {

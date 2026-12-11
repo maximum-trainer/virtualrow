@@ -1,6 +1,6 @@
 /// <reference types="@webgpu/types" />
 
-import { BASIN_RADIUS_M } from '../plan/basinFootprint';
+import { basinsForCurve } from '../plan/basinFootprint';
 import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { RouteCurve } from '../math/curve';
 import {
@@ -394,7 +394,7 @@ export const createBankPass = async ({
   const profileAt = profileForProgress ?? ((): SceneryProfile => 'fallback');
   const geom = buildBankStrips({
     curve, edgesForProgress, footprint, landSide, profileForProgress: profileAt, reliefForProgress,
-    basinRadius: BASIN_RADIUS_M,
+    basins: basinsForCurve(curve ?? null, edgesForProgress ? { edgesForProgress } : {}),
     ...(shoreForProgress ? { shoreForProgress } : {}),
   });
   // #725 FR10 — the shoreline weights; all grass (zeros) without shore data.

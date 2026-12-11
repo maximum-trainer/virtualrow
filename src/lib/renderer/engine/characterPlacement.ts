@@ -22,7 +22,7 @@ import type { RouteCurve } from '../math/curve';
 import type { RideFrame } from './rideFrame';
 import { ghostDistanceAt, type GhostSource } from '../../../components/rower3d/ghost';
 import { boatRollRadians, routeCurvatureAt } from './boatRoll';
-import { BASIN_BUOY_OFFSET_M, BASIN_RADIUS_M, BASIN_TURN_RADIUS_M } from '../plan/basinFootprint';
+import { BASIN_BUOY_OFFSET_M, BASIN_TURN_RADIUS_M, type BasinTurnSize } from '../plan/basinFootprint';
 import { basinTurnLength, basinTurnPoseAt } from '../plan/basinTurn';
 import { basinTraversalAt, type BasinTraversal } from '../plan/basinTraversal';
 import { WATER_SURFACE_Y } from '../plan/waterStrip';
@@ -128,8 +128,8 @@ export const placeBoat = (
   lateralOffsetX = 0,
   options: {
     reversible?: boolean;
-    basinRadiusM?: number;
-    basinTurnRadiusM?: number;
+    /** #1183 FR6 — the turn that fits the route's basins (`basinTurnFor`). */
+    basinTurn?: BasinTurnSize;
     motion?: BoatMotion;
   } = {},
 ): PlacementState => {
@@ -147,12 +147,12 @@ export const placeBoat = (
     return out;
   }
   const total = totalLengthMeters > 0 ? totalLengthMeters : 1;
-  const basinRadius = options.basinRadiusM ?? BASIN_RADIUS_M;
-  // The scull loops round the buoy in the middle of the half-disc
-  // (`basinTurn.ts`); the traversal sees that loop as a basin phase of the
-  // same length (π·R ≡ loop length).
-  const turnRadius = options.basinTurnRadiusM ?? BASIN_TURN_RADIUS_M;
-  const turnLength = basinTurnLength(BASIN_BUOY_OFFSET_M, turnRadius);
+  // The scull loops round the buoy out in the half-disc (`basinTurn.ts`);
+  // the traversal sees that loop as a basin phase of the same length
+  // (π·R ≡ loop length).
+  const turnOffset = options.basinTurn?.offset ?? BASIN_BUOY_OFFSET_M;
+  const turnRadius = options.basinTurn?.radius ?? BASIN_TURN_RADIUS_M;
+  const turnLength = basinTurnLength(turnOffset, turnRadius);
 
   // #748 FR3 — reverse-traversal state machine. Only active past the
   // terminus when `reversible` is on and no holdBoat/finished/loop pin
@@ -214,7 +214,7 @@ export const placeBoat = (
     const sign = traversal.phase === 'finish-basin' ? 1 : -1;
     const ox = tx * sign;
     const oz = tz * sign;
-    const pose = basinTurnPoseAt((traversal.basinAngle / Math.PI) * turnLength, BASIN_BUOY_OFFSET_M, turnRadius);
+    const pose = basinTurnPoseAt((traversal.basinAngle / Math.PI) * turnLength, turnOffset, turnRadius);
     worldX = point.position[0] + ox * pose.forward - oz * pose.lateral;
     worldZ = point.position[2] + oz * pose.forward + ox * pose.lateral;
     const dx = ox * pose.dirForward - oz * pose.dirLateral;
@@ -225,10 +225,6 @@ export const placeBoat = (
     px = 0;
     pz = 0;
   }
-  // Silence the unused-param lint: `basinRadius` is kept on the options so
-  // callers can still pass it, but with the turn radius split out the arc
-  // no longer reads it (#1033).
-  void basinRadius;
 
   const { rotY, rotZ, rotX, rotYZ, rot, trans } = placeScratch;
   // Yaw: tangent heading, flipped by `direction` so the boat points down
@@ -306,7 +302,7 @@ export const placeGhost = (
   totalLengthMeters: number,
   curveLengthMetres: number,
   lateralOffsetX: number,
-  options: { reversible?: boolean; basinRadiusM?: number; basinTurnRadiusM?: number } = {},
+  options: { reversible?: boolean; basinTurn?: BasinTurnSize } = {},
 ): { metres: number; finished: boolean } | null => {
   if (!ghost || !curve) return null;
   const reversible = options.reversible === true;
@@ -331,8 +327,7 @@ export const placeGhost = (
   };
   placeBoat(out, curve, synthetic, totalLengthMeters, curveLengthMetres, lateralOffsetX, {
     reversible,
-    basinRadiusM: options.basinRadiusM,
-    basinTurnRadiusM: options.basinTurnRadiusM,
+    ...(options.basinTurn ? { basinTurn: options.basinTurn } : {}),
   });
   return { metres, finished };
 };
