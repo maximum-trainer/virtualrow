@@ -389,7 +389,9 @@
     top: 0;
     right: calc(100% + var(--space-xs));
     width: max-content;
-    max-width: min(18rem, 34vw);
+    /* Its share and the demo chip's (40vw, App.css) leave a gap between them
+       at every landscape phone width, WebKit's wider type included. */
+    max-width: min(18rem, 30vw);
     border-radius: var(--radius-control);
     background: rgba(10, 14, 20, 0.8);
   }

@@ -1480,6 +1480,14 @@ body {
   }
 }
 
+/* On its side the minimap's credits sit left of the map (RowHud.css); the chip
+   stops at 40vw so the two never meet (#1251, iPhone 14 landscape). */
+@media (max-height: 560px) and (orientation: landscape) {
+  .activity-demo-badge {
+    max-width: 40vw;
+  }
+}
+
 /* The guest notice is a line of header on the landing page; on a phone mid-row
    it is ~44px of a stage that has none to spare, and the demo chip on the
    stage says the same thing (#1251 FR1). */
