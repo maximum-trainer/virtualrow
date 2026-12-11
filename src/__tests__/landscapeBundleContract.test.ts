@@ -5,7 +5,9 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES,
+  landscapeBundleChunkUrl,
   landscapeBundleUrl,
+  parseLandscapeBundleChunk,
   parseLandscapeBundle,
 } from '../lib/adapters/landscapeBundle';
 import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
@@ -26,10 +28,12 @@ const dir = process.env['LANDSCAPE_BUNDLE_DIR'];
 const site = process.env['LANDSCAPE_BUNDLE_URL'];
 const courseId = process.env['LANDSCAPE_BUNDLE_COURSE'] ?? '142';
 
-const readBundle = async (): Promise<string> => {
-  if (dir) return readFileSync(join(dir, `${courseId}.json`), 'utf8');
+const readBundle = async (chunk?: number): Promise<string> => {
+  const name = chunk === undefined ? `${courseId}.json` : `${courseId}.c${chunk}.json`;
+  if (dir) return readFileSync(join(dir, name), 'utf8');
   const base = new URL(site ?? '').pathname;
-  const url = new URL(landscapeBundleUrl(courseId, base), site);
+  const path = chunk === undefined ? landscapeBundleUrl(courseId, base) : landscapeBundleChunkUrl(courseId, chunk, base);
+  const url = new URL(path, site);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url} → HTTP ${response.status}`);
   return response.text();
@@ -67,8 +71,18 @@ describe.skipIf(!dir && !site)(`landscape bundle contract, course ${courseId} (#
     if (!parsed.ok) throw new Error(`bundle rejected: ${parsed.reason}`);
     const { bundle } = parsed;
 
-    const bridges = bundle.scenery.filter((e) => e.tags?.['bridge'] !== undefined && e.tags?.['bridge'] !== 'no');
-    const buildings = bundle.scenery.filter((e) => e.tags?.['building'] !== undefined);
+    // A course over 20 km keeps its scenery in 5 km chunks; each is held to the same budget.
+    let scenery = bundle.scenery;
+    for (const ref of bundle.chunks ?? []) {
+      const chunkText = await readBundle(ref.index);
+      expect(gzipSync(chunkText).length).toBeLessThanOrEqual(LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES);
+      const chunk = parseLandscapeBundleChunk(JSON.parse(chunkText) as unknown, bundle, ref.index);
+      if (!chunk.ok) throw new Error(`chunk ${ref.index} rejected: ${chunk.reason}`);
+      scenery = [...scenery, ...chunk.chunk.scenery];
+    }
+
+    const bridges = scenery.filter((e) => e.tags?.['bridge'] !== undefined && e.tags?.['bridge'] !== 'no');
+    const buildings = scenery.filter((e) => e.tags?.['building'] !== undefined);
     expect(bridges.length).toBeGreaterThanOrEqual(1);
     expect(buildings.length).toBeGreaterThanOrEqual(100);
     expect(hasClosedWaterPolygon(bundle.water)).toBe(true);

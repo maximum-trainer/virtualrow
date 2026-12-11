@@ -18,7 +18,10 @@ if (!dir) {
 }
 
 const courses = {};
-for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json').sort()) {
+// `<id>.c<k>.json` are the 5 km chunks of a course over 20 km, not bundles.
+const isChunk = (name) => /\.c\d+\.json$/.test(name);
+const chunkCount = (courseId) => readdirSync(dir).filter((n) => n.startsWith(`${courseId}.c`) && isChunk(n)).length;
+for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json' && !isChunk(n)).sort()) {
   const text = readFileSync(join(dir, name), 'utf8');
   try {
     const bundle = JSON.parse(text);
@@ -30,6 +33,7 @@ for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== '
       waterway: bundle.waterway !== null,
       landscape: bundle.landscape !== null,
       ...(bundle.trimmed ? { trimmed: bundle.trimmed } : {}),
+      ...(bundle.chunks ? { chunks: chunkCount(bundle.courseId) } : {}),
     };
   } catch (error) {
     console.warn(`::warning::${name} is not valid JSON: ${error}`);

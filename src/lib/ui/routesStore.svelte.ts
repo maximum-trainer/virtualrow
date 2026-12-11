@@ -139,6 +139,8 @@ export class RoutesStore {
   #landscapeRequested = new Set<string>();
   /** #1181 — routes waiting for their bundle's waterway line before their map data. */
   #awaitingLine = new Set<string>();
+  /** #1181 — routes (by id and line) whose chunked bundle has been streamed in. */
+  #streamed = new Set<string>();
   /** #741 FR5 — which part of a loading route's map data is being read. */
   routeEnrichmentPhase = $state<Record<string, 'water' | 'scenery'>>({});
   /** #750 FR3 — routes whose waterway is being traced in the background. */
@@ -425,6 +427,32 @@ export class RoutesStore {
   }
 
   /**
+   * #1181 — a course over 20 km is drawn first with the 5 km of its bundle
+   * that came with it; the rest streams in, one chunk at a time, and the
+   * scenery is read again once it is all here. The scene then swaps with
+   * the #741 FR5 cross-fade. Once per route and line.
+   */
+  #streamChunks(route: WaterRoute, enrichment: RouteEnrichmentData): void {
+    const bundles = this.#bundles;
+    const courseId = route.source === 'rownative' ? route.externalId : undefined;
+    if (!enrichment.bundleChunksPending || !bundles?.loadAllChunks || !courseId) return;
+    const key = `${route.id}|${coordinatesKey(route.coordinates ?? [])}`;
+    if (this.#streamed.has(key)) return;
+    this.#streamed.add(key);
+    void bundles
+      .load(courseId)
+      .then(async ({ bundle }) => {
+        if (!bundle) return;
+        await bundles.loadAllChunks?.(bundle);
+        if (this.#lineChanged(route)) return;
+        const full = await this.#enrichment.enrichRoute(route);
+        if (this.#lineChanged(route)) return;
+        this.routeEnrichments = { ...this.routeEnrichments, [route.id]: full };
+      })
+      .catch(() => undefined);
+  }
+
+  /**
    * #1181 — whether the route's line was replaced since `route` was read, so
    * map data read along the old line must not land on the new one.
    */
@@ -474,6 +502,7 @@ export class RoutesStore {
       .then((enrichment) => {
         if (this.#lineChanged(route)) return;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
+        this.#streamChunks(route, enrichment);
       })
       .finally(() => {
         this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: false };
@@ -492,6 +521,7 @@ export class RoutesStore {
     // #1181 (Dan, D6: "retry bundle") — ask for the course's bundle again
     // too, and reload the landscape from whatever answers.
     if (route.source === 'rownative' && route.externalId) this.#bundles?.forget(route.externalId);
+    for (const key of [...this.#streamed]) if (key.startsWith(`${route.id}|`)) this.#streamed.delete(key);
     this.#landscapeRequested.delete(`${route.id}:${route.coordinates?.length ?? 0}`);
     this.#loadLandscape(route);
     this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: true };
@@ -502,6 +532,7 @@ export class RoutesStore {
       .then((enrichment) => {
         if (this.#lineChanged(route)) return;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
+        this.#streamChunks(route, enrichment);
       })
       .finally(() => {
         this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: false };

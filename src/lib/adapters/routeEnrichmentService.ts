@@ -168,6 +168,12 @@ export interface RouteEnrichmentData {
    */
   enrichmentSource?: EnrichmentSource;
   fetchedAt: number;
+  /**
+   * #1181 — a course over 20 km whose bundle is baked in 5 km chunks: how
+   * many chunks of scenery were still on their way when this was built.
+   * The caller asks again once they are in; such a result is not cached.
+   */
+  bundleChunksPending?: number;
   /** `'bundle'`: water and scenery came from the course's pre-baked landscape bundle (#1181). */
   source: 'network' | 'cache' | 'fallback' | 'bundle';
 }
@@ -1742,6 +1748,7 @@ export class RouteEnrichmentService {
         // same-origin JSON baked by `.github/workflows/osm-fixtures.yml`, so a
         // guest never reaches Overpass for it.
         let waterElements: OverpassElement[];
+        let chunksPending = 0;
         let scenery: { ok: true; list: OverpassElement[] } | { ok: false; list: OverpassElement[] };
         if (demoInputs) {
           waterElements = demoInputs.water;
@@ -1749,6 +1756,7 @@ export class RouteEnrichmentService {
         } else if (bundleInputs) {
           waterElements = bundleInputs.water;
           scenery = { ok: true as const, list: bundleInputs.scenery };
+          chunksPending = bundleInputs.chunksPending;
         } else {
           // #741 FR4 — two Overpass queries, one at a time as its usage policy
           // asks: the water first (small, and without it there is nothing real
@@ -1825,8 +1833,9 @@ export class RouteEnrichmentService {
           enrichmentSource: !elevationResult.ok ? 'osm-no-elevation' : bundleInputs ? 'bundle' : 'osm',
           fetchedAt: Date.now(),
           source: bundleInputs ? 'bundle' : 'network',
+          ...(chunksPending > 0 ? { bundleChunksPending: chunksPending } : {}),
         };
-        if (scenery.ok) {
+        if (scenery.ok && chunksPending === 0) {
           saveCachedRouteEnrichment(route.id, enrichment, this.storage, route.coordinates);
         }
         return enrichment;
@@ -1854,12 +1863,22 @@ export class RouteEnrichmentService {
   }
 
   /** #1181 — the bundle's water, scenery and elevations when it was baked from this route's line. */
-  private async bundleInputsFor(route: WaterRoute): Promise<LandscapeBundleV1 | null> {
-    if (!this.bundles || route.source !== 'rownative' || !route.externalId) return null;
+  private async bundleInputsFor(
+    route: WaterRoute,
+  ): Promise<(LandscapeBundleV1 & { chunksPending: number }) | null> {
+    const bundles = this.bundles;
+    if (!bundles || route.source !== 'rownative' || !route.externalId) return null;
     try {
-      const { bundle } = await this.bundles.load(route.externalId);
+      const { bundle } = await bundles.load(route.externalId);
       if (!bundle || bundle.coordinatesKey !== coordinatesKey(route.coordinates)) return null;
-      return bundle;
+      if (!bundle.chunks?.length) return { ...bundle, chunksPending: 0 };
+      // A course over 20 km: its scenery is in 5 km chunks. Draw with what
+      // is in (at least the first stretch, asked for now); the caller asks
+      // again once the rest has streamed in.
+      const ready = bundles.readyChunks?.(bundle) ?? bundle.chunks.map(() => null);
+      if (!ready[0]) ready[0] = (await bundles.loadChunk?.(bundle, 0)) ?? null;
+      const scenery = ready.flatMap((chunk) => chunk?.scenery ?? []);
+      return { ...bundle, scenery, chunksPending: ready.filter((chunk) => !chunk).length };
     } catch {
       return null;
     }
