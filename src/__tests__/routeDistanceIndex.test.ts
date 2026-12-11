@@ -50,21 +50,16 @@ describe('createRouteDistanceIndex (#1149 boot trim)', () => {
     expect(createRouteDistanceIndex([{ lat: 1, lng: 1 }]).distanceTo([])).toBe(0);
   });
 
-  it('ranks thousands of vertices against a long route quickly', () => {
+  it('ranks thousands of vertices against a long route with a fraction of the brute-force work', () => {
     const route: C[] = Array.from({ length: 5000 }, (_, i) => ({ lat: 42.36 + i * 1e-5, lng: -71.1 + Math.sin(i / 300) * 0.01 }));
     const buildings: C[][] = Array.from({ length: 800 }, (_, b) =>
       Array.from({ length: 12 }, (_, k) => ({ lat: 42.36 + (b % 40) * 0.001 + k * 1e-5, lng: -71.12 + Math.floor(b / 40) * 0.002 })),
     );
-    let t0 = performance.now();
     const index = createRouteDistanceIndex(route);
     for (const footprint of buildings) index.distanceTo(footprint);
-    const indexed = performance.now() - t0;
-    // Relative, so a loaded machine slows both sides alike: the index ranks
-    // ALL buildings faster than the brute force ranks a TENTH of them
-    // (measured ~20x apart on a quiet machine).
-    t0 = performance.now();
-    for (const footprint of buildings.slice(0, buildings.length / 10)) brute(route, footprint);
-    const bruteTenth = performance.now() - t0;
-    expect(indexed).toBeLessThan(bruteTenth);
+    // Work, not wall time (which flakes under the parallel pre-push suite):
+    // the brute force compares every vertex with every route point.
+    const bruteComparisons = buildings.length * 12 * route.length;
+    expect(index.comparisons).toBeLessThan(bruteComparisons / 10);
   });
 });
