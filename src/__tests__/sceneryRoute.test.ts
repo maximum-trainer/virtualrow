@@ -611,3 +611,23 @@ describe('toEngineRoute shoreline biomes (#725 FR10)', () => {
     expect(toEngineRoute(base)?.shoreForProgress).toBeUndefined();
   });
 });
+
+describe('the fallback horizon (#1181 FR6)', () => {
+  const route = makeRoute({
+    coordinates: Array.from({ length: 30 }, (_, i) => ({ lat: 42.36, lng: -71.12 + i * 0.001 })),
+  });
+  const farIds = (r: ReturnType<typeof toEngineRoute>) =>
+    (r?.sceneryGlbs ?? []).filter((g) => g.id.endsWith('@far') && g.instances.length > 0).map((g) => g.id);
+
+  it('has no mountain silhouettes without relief data (an imported file with every map service down)', () => {
+    const ids = farIds(toEngineRoute(route, null, 'medium'));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.some((id) => id.startsWith('m-'))).toBe(false);
+  });
+
+  it('keeps the mountains where the real route climbs 300 m or more', () => {
+    const elevations = route.coordinates.map((_, i) => i * 15);
+    const enrichment = { routeId: 'r1', elevations, elevationSource: 'network', source: 'network', segmentProfiles: [] } as never;
+    expect(farIds(toEngineRoute(route, enrichment, 'medium')).some((id) => id.startsWith('m-'))).toBe(true);
+  });
+});
