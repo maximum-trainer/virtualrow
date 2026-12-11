@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { waterStateParams } from '../../../domain/waterState';
 import {
+  dropsPerBurst,
   OAR_SPLASH_BURST_SIZE,
   OAR_SPLASH_FLOATS_PER_PARTICLE,
   OAR_SPLASH_LATERAL_OFFSET_METRES,
@@ -269,5 +271,30 @@ describe('oarSplashParticles — recovery drips (#1165 FR5)', () => {
     expect(s.dripAccumSec).toBe(0);
     updateOarDrips(s, 0, 0, 0, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
     expect(countDrips(s)).toBe(0);
+  });
+});
+
+describe('water-state spray (#1146 FR5)', () => {
+  const live = (s: ReturnType<typeof createOarSplashState>): number => {
+    let n = 0;
+    for (let i = 0; i < s.size; i += 1) if ((s.pool[i * OAR_SPLASH_FLOATS_PER_PARTICLE + 4] ?? 0) > 0) n += 1;
+    return n;
+  };
+
+  it('Flat throws today\'s drops; chop throws more', () => {
+    expect(dropsPerBurst(1)).toBe(OAR_SPLASH_DROPS_PER_BLADE);
+    expect(dropsPerBurst(waterStateParams('headwind-chop').sprayScale)).toBeGreaterThan(OAR_SPLASH_DROPS_PER_BLADE);
+    expect(dropsPerBurst(Number.NaN)).toBe(OAR_SPLASH_DROPS_PER_BLADE);
+  });
+
+  it('a catch in headwind chop spawns more particles than in Flat', () => {
+    const flat = createOarSplashState();
+    const chop = createOarSplashState();
+    chop.sprayScale = waterStateParams('headwind-chop').sprayScale;
+    for (const s of [flat, chop]) {
+      updateOarSplash(s, 0, 0, 0, 0.95, true, 0.016);
+      updateOarSplash(s, 0, 0, 0, 0.02, true, 0.016);
+    }
+    expect(live(chop)).toBeGreaterThan(live(flat));
   });
 });

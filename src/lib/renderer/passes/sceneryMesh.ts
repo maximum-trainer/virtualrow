@@ -24,6 +24,8 @@ import {
 import { defaultLightingUniformBuffer } from '../engine/uniforms';
 import { buildCellLayout, frustumPlanes, maxScale, meshRadius, visibleRuns, type CellLayout } from '../plan/instanceCells';
 import { ALWAYS_REVEALED, packRevealUniform, SCENERY_REVEAL_UNIFORM_BYTES } from './sceneryReveal';
+import { SCENERY_SWAY_WGSL, SWAY_KIND_CODE, swayKindFor, type SwayKind } from '../plan/sceneryWind';
+import { WATER_STATE_PARAMS } from '../../domain/waterState';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 
@@ -32,6 +34,21 @@ import { sceneMultisample } from '../engine/msaa';
  * (#728 VP-10, #713 D3a), 24 floats = 96 B. Mirrors `SceneryInstance`
  * in `sceneryMesh.wgsl` and `sceneryMeshDepth.wgsl`.
  */
+
+/**
+ * #1146 FR1 — bytes of a mesh's uniform at group 1 binding 2: the #726
+ * reveal vec4 then the motion vec4 (`MeshParams` in the WGSL).
+ */
+export const SCENERY_MESH_PARAMS_BYTES = SCENERY_REVEAL_UNIFORM_BYTES + 16;
+
+/** Pack a mesh's {reveal, motion} uniform. `motion.x` is the sway kind's code. */
+export const packMeshParams = (revealAt: number, drawDistance: number, sway: SwayKind): Float32Array => {
+  const out = new Float32Array(SCENERY_MESH_PARAMS_BYTES / 4);
+  packRevealUniform(revealAt, out.subarray(0, 4), drawDistance);
+  out[4] = SWAY_KIND_CODE[sway];
+  return out;
+};
+
 export const SCENERY_INSTANCE_BYTES = 96;
 const FLOATS_PER_INSTANCE = SCENERY_INSTANCE_BYTES / 4;
 
@@ -133,6 +150,12 @@ export interface SceneryMeshInput {
   drawDistanceMetres?: number;
   /** #725 FR7 — metres from the camera beyond which it casts no shadow; 0 or absent for no limit. */
   shadowDistanceMetres?: number;
+  /**
+   * #1146 FR1 — how the mesh moves in the wind. Omitted, the kit id picks
+   * it (`swayKindFor`): reeds and grass sway whole, flags flutter, and
+   * every other mesh sways only the vertices the decoder flagged as leaves.
+   */
+  sway?: SwayKind;
   /**
    * #727 FR4 — the model's LOD1, drawn (and cast) for the cells further
    * than {@link SCENERY_LOD1_METRES} from the eye. Same instances, lighter
@@ -360,6 +383,9 @@ export interface SceneryMeshPass extends Pass {
    * and `b > r * 2`) baked into the GLB material.
    */
   setWindowGlow(glow: number): void;
+  /** #1146 FR1 — the water state's wind strength, 0..1, for the sway. */
+  setWindStrength(wind: number): void;
+  readonly windStrength: number;
   readonly meshCount: number;
   /**
    * Iterate every registered mesh with a non-zero instance count. The
@@ -467,7 +493,8 @@ export const createSceneryMeshPass = async ({
   // used by the shader as `shade *= mix(1.0, ao, aoStrength)`; a vertex
   // whose source GLB lacks a baked `_AO` reads 1.0 from the shared default
   // buffer, so this is a no-op until the kit rungs are re-baked.
-  const vegetationUniform = new Float32Array([season, 0, AO_STRENGTH_DEFAULT, 0]);
+  // #1146 FR1 — w: the wind strength; a pass starts in Flat's breeze.
+  const vegetationUniform = new Float32Array([season, 0, AO_STRENGTH_DEFAULT, WATER_STATE_PARAMS.flat.windStrength]);
   const vegetationBuffer = device.createBuffer({
     label: 'sceneryMesh-vegetation',
     size: 16,
@@ -477,7 +504,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + sceneryMeshWgsl,
+    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + sceneryMeshWgsl,
   });
   const vertexBuffers: GPUVertexBufferLayout[] = [
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
@@ -801,10 +828,14 @@ export const createSceneryMeshPass = async ({
         });
     const revealBuffer = device.createBuffer({
       label: `sceneryMesh:${input.id}-reveal`,
-      size: SCENERY_REVEAL_UNIFORM_BYTES,
+      size: SCENERY_MESH_PARAMS_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(revealBuffer, 0, packRevealUniform(input.revealAt ?? ALWAYS_REVEALED, undefined, input.drawDistanceMetres ?? 0) as BufferSource);
+    device.queue.writeBuffer(
+      revealBuffer,
+      0,
+      packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id)) as BufferSource,
+    );
     const meshEntries: GPUBindGroupEntry[] = [
       { binding: 1, resource: { buffer: instanceBuffer, offset: instanceOffset, size: instanceSize } },
       { binding: 2, resource: { buffer: revealBuffer } },
@@ -849,7 +880,7 @@ export const createSceneryMeshPass = async ({
       lod0_hq,
       hqCastsShadow: input.hqCastsShadow ?? true,
       hqRuns: new Uint32Array(0),
-      bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_REVEAL_UNIFORM_BYTES,
+      bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_MESH_PARAMS_BYTES,
     });
     residentBytes += registry.get(input.id)!.bytes;
     noteCasterChange(registry.get(input.id)!);
@@ -1138,6 +1169,13 @@ export const createSceneryMeshPass = async ({
       vegetationUniform[0] = next;
       device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
     },
+    setWindStrength(wind: number) {
+      const clamped = Math.min(1, Math.max(0, Number.isFinite(wind) ? wind : 0));
+      if (vegetationUniform[3] === clamped) return;
+      vegetationUniform[3] = clamped;
+      device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
+    },
+    get windStrength() { return vegetationUniform[3] ?? 0; },
     setWindowGlow(glow: number) {
       const clamped = Math.max(0, glow);
       if (vegetationUniform[1] === clamped) return;

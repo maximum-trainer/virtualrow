@@ -47,6 +47,27 @@ Scene assets under `public/assets/scenery/` and `public/assets/boat/` are genera
 
 OSM buildings are not extruded — they draw from the `tier-d-osm/` profile-and-size-band kit ([#890](https://github.com/maximum-trainer/virtualrow/issues/890) FR3).
 
+## Wind and water state (#1146)
+
+The rower picks a water state in Route config: **Flat** (the default, today's water with a light breeze), **Light chop** or **Headwind chop**. `src/lib/domain/waterState.ts` holds the presets; each sets:
+
+| | Flat | Light chop | Headwind chop |
+|---|---:|---:|---:|
+| `windStrength` (crown, reed and flag sway, 0..1) | 0.25 | 0.55 | 1 |
+| `waveSlopeScale` (every wave train) | 1 | 1.35 | 1.7 |
+| `chopScale` (extra on the short trains and the detail octave) | 1 | 1.8 | 2.6 |
+| `sprayScale` (oar-splash drops per burst) | 1 | 1.5 | 2.2 |
+| `headwindMps` (wind against the boat) | 0 | 0 | 6 |
+
+Flat is the identity for the water, so visual baselines recorded before #1146 still hold for the water surface.
+
+- **Sway** (`plan/sceneryWind.ts`, FR1): the scenery-mesh vertex stage moves leaf-flagged vertices of tree crowns, whole reeds and grass, and flags (by distance from the pole). Each mesh's kind comes from its kit id (`swayKindFor`). Shadows come from the static cache and do not sway; the amplitudes (≤ 0.3 m on a 15 m crown) keep that invisible.
+- **Waves** (`plan/waterWaves.ts`, FR5): `waterSlope(p, t, dist, wave, chop)` weighs train *i* by `wave · (1 + (chop − 1) · i / 11)`, longest first.
+- **Erg mode is cosmetic.** Nothing here touches the boat's speed.
+- **On-water mode (#1145)** applies `onWaterSpeedFactor(stillAirSpeedMps, headwindMps)`: at the rower's fixed power, `P = a·v³ + b·(v + w)²·v` with air drag `b` at `AIR_DRAG_SHARE` (10 %) of the still-air resistance. It is 1 in still air, below 1 into a headwind, above 1 with a tailwind, and never reverses the boat; a 6 m/s headwind costs a 4 m/s single about 16 % of its speed. #1146 states it, and #1145 wires it into the mode.
+
+Test seams: `window.__ROWER3D_WATER_STATE` (the state in force) and, in test mode, `window.__ROWER3D_SET_WATER_STATE(state)`.
+
 ## Performance tiers
 
 `src/lib/renderer/devicePerformanceProbe.ts` picks a tier at startup:

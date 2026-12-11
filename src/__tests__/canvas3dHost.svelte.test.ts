@@ -334,6 +334,31 @@ describe('Canvas3DHost', () => {
     });
   });
 
+  // #1146 FR1/FR5 — the water state reaches the engine at attach and live.
+  describe('waterState', () => {
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    };
+
+    it('passes the water state to attach', async () => {
+      const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
+      render(Canvas3DHost, { attach, waterState: 'light-chop' });
+      await flush();
+      expect(attach.mock.calls[0][1]).toMatchObject({ waterState: 'light-chop' });
+    });
+
+    it('switches the running scene on change without reattaching', async () => {
+      const setWaterState = vi.fn();
+      const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn(), setWaterState }));
+      const { rerender } = render(Canvas3DHost, { attach, waterState: 'flat' });
+      await flush();
+      await rerender({ attach, waterState: 'headwind-chop' });
+      await flush();
+      expect(attach).toHaveBeenCalledTimes(1);
+      expect(setWaterState).toHaveBeenLastCalledWith('headwind-chop');
+    });
+  });
+
   // #733 VP-15 FR1 — the HUD's covered area reaches the engine at attach
   // and as a live update.
   describe('viewportInsets', () => {

@@ -41,6 +41,7 @@
   import RouteConfigDialog from '$lib/ui/RouteConfigDialog.svelte';
   import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
   import { sharedSeasonChoiceStore, resolveSeason } from '$lib/ui/seasonChoiceStore.svelte';
+  import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
   import RownativeRouteImport from '$lib/ui/RownativeRouteImport.svelte';
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
@@ -69,6 +70,8 @@
   // #1185 FR5 — season choice, persisted. `Auto` resolves against today and
   // the open route's latitude (declared below).
   const seasonStore = sharedSeasonChoiceStore();
+  // #1146 FR5 — the water state, persisted; Flat by default.
+  const waterStateStore = sharedWaterStateStore();
 
   // The route whose config dialog is open (null when the dialog is closed).
   let dialogRoute = $state<WaterRoute | null>(null);
@@ -243,6 +246,8 @@
         seasonChoice={seasonStore.choice}
         seasonResolved={seasonResolved}
         onSeasonChange={(choice) => seasonStore.setChoice(choice)}
+        waterStateChoice={waterStateStore.choice}
+        onWaterStateChange={(choice) => waterStateStore.setChoice(choice)}
         soundEnabled={session.soundEnabled}
         soundVolume={session.soundVolume}
         onSoundToggle={(enabled) => session.setSoundEnabled(enabled)}
