@@ -1,0 +1,228 @@
+name: Landscape bundles (#1181)
+
+# Pre-bake one landscape bundle per rownative catalogue course: the traced
+# centreline, the OSM water, buildings, bridges and land use, the elevation
+# profile and the #762 landscape record, from the app's own pipeline
+# (scripts/bake-landscape-bundles.ts). The client reads a course's bundle
+# first and goes to Overpass / Open-Meteo only when it has none it can use.
+#
+# Overpass and Open-Meteo are proxy-denied from the cloud session and the
+# laptop RC VM, so the bake runs here. Bundles live on the data-only
+# `landscape-bundles` branch (v<schema>/<id>.json + index.json), and
+# deploy-pages.yml copies that branch into the site on every deploy, at
+# /virtualrow/landscape/. After publishing, this workflow re-runs the deploy.
+#
+# Weekly, incremental: a course is re-baked when its rownative file changed or
+# its bundle is over 30 days old (FR7: monthly refresh, client limit 180 days).
+# Run it by hand (Actions → Landscape bundles → Run workflow, on main) for a
+# full rebuild (`force`) or a few courses (`courses`). On a pull request that
+# touches the bake, it bakes a few courses as a check and publishes nothing.
+# docs/landscape-bundles.md is the reference.
+
+on:
+  schedule:
+    # Mondays 03:23 UTC, clear of the nightly rownative index refresh (04:47).
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      courses:
+        description: 'Comma-separated course ids (blank: the whole catalogue)'
+        type: string
+        default: ''
+      force:
+        description: 'Re-bake every selected course, even unchanged ones'
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'scripts/bake-landscape-bundles.ts'
+      - 'src/lib/adapters/landscapeBundle.ts'
+      - '.github/workflows/landscape-bundles.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landscape-bundles-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUNDLE_SCHEMA: v1
+
+jobs:
+  # On a PR: bake course 142 (Charles, a traced river through a city) and
+  # course 1 (Lake Quinsigamond, no centreline), check test case 5 on 142,
+  # and keep the files as an artifact. Nothing is published.
+  check:
+    name: Bake check (142 + 1)
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Bake courses 142 and 1
+        run: npx vite-node scripts/bake-landscape-bundles.ts -- --courses 142,1 --force --out out/${{ env.BUNDLE_SCHEMA }} --report out/report.json
+
+      - name: Contract check on course 142 (#1181 case 5)
+        env:
+          LANDSCAPE_BUNDLE_DIR: out/${{ env.BUNDLE_SCHEMA }}
+        run: npx vitest run src/__tests__/landscapeBundleContract.test.ts
+
+      - name: Summarize
+        if: always()
+        run: node scripts/landscape-bundle-report.mjs out/report.json >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: landscape-bundles-check-${{ github.run_id }}
+          path: out/
+          retention-days: 7
+
+  bake:
+    name: Bake shard ${{ matrix.shard }}/8
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      # Overpass asks for few requests at a time; each runner has its own IP,
+      # and each shard asks one thing at a time with pauses between.
+      max-parallel: 4
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Fetch the published bundles (to skip unchanged courses)
+        run: |
+          set -eu
+          mkdir -p existing
+          if git ls-remote --exit-code --heads origin landscape-bundles >/dev/null; then
+            git fetch --depth 1 origin landscape-bundles
+            git archive FETCH_HEAD | tar -x -C existing
+          fi
+
+      - name: Bake
+        run: |
+          set -eu
+          args="--shard ${{ matrix.shard }}/8 --out out/${BUNDLE_SCHEMA} --existing existing/${BUNDLE_SCHEMA} --max-age-days 30 --report out/report-${{ matrix.shard }}.json"
+          if [ -n "${{ inputs.courses }}" ]; then args="$args --courses ${{ inputs.courses }}"; fi
+          if [ "${{ inputs.force }}" = "true" ]; then args="$args --force"; fi
+          npx vite-node scripts/bake-landscape-bundles.ts -- $args
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: landscape-bundles-shard-${{ matrix.shard }}
+          path: out/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish to the landscape-bundles branch and redeploy Pages
+    needs: bake
+    # Publish what the shards that finished baked, even if one shard failed.
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: landscape-bundles-shard-*
+          path: shards
+          merge-multiple: true
+
+      - name: Check out the landscape-bundles branch (or start it)
+        run: |
+          set -eu
+          if git ls-remote --exit-code --heads origin landscape-bundles >/dev/null; then
+            git fetch --depth 1 origin landscape-bundles
+            git worktree add published FETCH_HEAD
+            git -C published checkout -B landscape-bundles
+          else
+            git worktree add --detach published
+            git -C published checkout --orphan landscape-bundles
+            git -C published rm -rf --quiet . || true
+          fi
+
+      - name: Merge the new bundles and write the index
+        run: |
+          set -eu
+          mkdir -p "published/${BUNDLE_SCHEMA}"
+          if [ -d "shards/${BUNDLE_SCHEMA}" ]; then cp shards/${BUNDLE_SCHEMA}/*.json "published/${BUNDLE_SCHEMA}/" 2>/dev/null || true; fi
+          node scripts/landscape-bundle-index.mjs "published/${BUNDLE_SCHEMA}"
+          cat > published/README.md <<'EOF'
+          # Landscape bundles (#1181)
+
+          Data only, written by `.github/workflows/landscape-bundles.yml` from
+          `scripts/bake-landscape-bundles.ts`. Never merge this branch: it has
+          no history in common with `main` or `dev`. `deploy-pages.yml` copies
+          it to https://maximum-trainer.github.io/virtualrow/landscape/.
+          See `docs/landscape-bundles.md` on `main`.
+          EOF
+
+      - name: Contract check on course 142 (#1181 case 5)
+        env:
+          LANDSCAPE_BUNDLE_DIR: published/${{ env.BUNDLE_SCHEMA }}
+        run: npx vitest run src/__tests__/landscapeBundleContract.test.ts
+
+      - name: Summarize
+        if: always()
+        run: |
+          shopt -s nullglob
+          reports=(shards/report-*.json)
+          if [ ${#reports[@]} -gt 0 ]; then node scripts/landscape-bundle-report.mjs "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Commit and push
+        id: push
+        run: |
+          set -eu
+          cd published
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No bundle changed."
+            exit 0
+          fi
+          git commit --quiet -m "chore(landscape): bake $(git diff --cached --name-only | grep -c '\.json$') bundle file(s) (#1181)"
+          git push origin landscape-bundles
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Redeploy Pages with the new bundles
+        if: steps.push.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-pages.yml --repo "${{ github.repository }}" --ref main -f skip_regen=true
