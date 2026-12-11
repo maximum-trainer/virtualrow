@@ -15,6 +15,7 @@ import { vec3Normalize, vec3, type Vec3 } from '../math/vec3';
 import { WATER_SURFACE_Y, buildWaterStrip, type WaterEdges } from './waterStrip';
 import { stripSchedule } from './stripSchedule';
 import { routeWaterFootprint, type WaterFootprint } from './waterFootprint';
+import type { BasinFootprint, TerminusBasins } from './basinFootprint';
 import { bankReliefAt } from './bankRelief';
 import { BANK_BIOME_WEIGHTS, BIOME_BLEND_METRES, writeBiomeWeights } from './bankBiome';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
@@ -102,13 +103,14 @@ export interface BuildBankStripsOptions {
    */
   reliefForProgress?: (progress: number) => number;
   /**
-   * Radius of the half-disc turning basin at each terminus
-   * (`basinFootprint.ts`). Given, the land wraps round each basin in a
-   * half-ring `bankWidth` wide, so the ground carries on past the end of
-   * the course instead of stopping at the finish line. Omitted, closed
-   * loops and one-sided (coastal) courses get none.
+   * The half-disc turning basin at each terminus (`basinsForCurve`). Given,
+   * the land wraps round each basin in a half-ring `bankWidth` wide whose
+   * two ends are the bank strips' last row (#1183 FR1), so the ground
+   * carries on past the end of the course instead of stopping at the finish
+   * line. Omitted or null, closed loops and one-sided (coastal) courses get
+   * none.
    */
-  basinRadius?: number;
+  basins?: TerminusBasins | null;
 }
 
 /** Steps round each basin's half-ring; matches the water disc's rim. */
@@ -142,10 +144,10 @@ export const buildBankStrips = (
     const b = curve.sample(1);
     return Math.hypot(a.position[0] - b.position[0], a.position[2] - b.position[2]) < 1;
   })();
-  const apronRadius = curve && curve.length >= 2 && !isLoop && options.landSide === undefined
-    ? options.basinRadius ?? 0
-    : 0;
-  const vertsPerApron = apronRadius > 0 ? (APRON_SEGMENTS + 1) * columns : 0;
+  const basins = curve && curve.length >= 2 && !isLoop && options.landSide === undefined
+    ? options.basins ?? null
+    : null;
+  const vertsPerApron = basins ? (APRON_SEGMENTS + 1) * columns : 0;
   const totalVerts = vertsPerStrip * 2 + vertsPerApron * 2;
   const positions = new Float32Array(totalVerts * 3);
   // `sides` packs TWO floats per vertex (sign, shoreDist).
@@ -271,10 +273,13 @@ export const buildBankStrips = (
 
   // The land round each turning basin: a half-ring from the basin's rim out
   // `bankWidth`, its two ends meeting the bank strips' last row.
-  const writeApron = (t: 0 | 1, vertOffset: number): void => {
+  const writeApron = (t: 0 | 1, basin: BasinFootprint, vertOffset: number): void => {
     const s = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
     curve!.sample(t, s);
-    const outward = (s.angle ?? 0) + (t === 0 ? Math.PI : 0);
+    const outward = basin.outwardAngle;
+    const apronRadius = basin.radius;
+    const cx = basin.center[0];
+    const cz = basin.center[2];
     const relief = options.reliefForProgress ? options.reliefForProgress(t) : 0;
     const rowLeft = new Float32Array(BANK_BIOME_WEIGHTS);
     const rowRight = new Float32Array(BANK_BIOME_WEIGHTS);
@@ -295,11 +300,13 @@ export const buildBankStrips = (
       const theta = outward - Math.PI / 2 + (Math.PI * i) / APRON_SEGMENTS;
       const dx = Math.sin(theta);
       const dz = Math.cos(theta);
-      const sign: 1 | -1 = dx * perpX + dz * perpZ > 0 ? -1 : 1;
+      // The left strip lies at −perp (`writeStrip(-1)`), so a rim point with a
+      // negative perp component is on the left bank.
+      const sign: 1 | -1 = dx * perpX + dz * perpZ < 0 ? -1 : 1;
       for (let c = 0; c < columns; c += 1) {
         const dist = bankWidth * BANK_COLUMNS[c];
-        const x = s.position[0] + dx * (apronRadius + dist);
-        const z = s.position[2] + dz * (apronRadius + dist);
+        const x = cx + dx * (apronRadius + dist);
+        const z = cz + dz * (apronRadius + dist);
         const sunk = footprint !== null && footprint.contains(x, z);
         if (sunk) sunkVertices += 1;
         const v = vertOffset + i * columns + c;
@@ -324,9 +331,9 @@ export const buildBankStrips = (
       }
     }
   };
-  if (vertsPerApron > 0) {
-    writeApron(0, vertsPerStrip * 2);
-    writeApron(1, vertsPerStrip * 2 + vertsPerApron);
+  if (basins) {
+    writeApron(0, basins.start, vertsPerStrip * 2);
+    writeApron(1, basins.finish, vertsPerStrip * 2 + vertsPerApron);
   }
 
   return {

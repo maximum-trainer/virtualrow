@@ -164,7 +164,7 @@ export const createWaterPass = async ({
   // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
   // water-strip buffers. One `drawIndexed` covers strip + both basins.
   const stripOnly = buildWaterStrip(curve, { edgesForProgress });
-  const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null);
+  const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null, edgesForProgress ? { edgesForProgress } : {});
   const positionBuffer = device.createBuffer({
     label: 'water-pos',
     size: geom.positions.byteLength,
