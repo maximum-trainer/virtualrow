@@ -106,8 +106,10 @@
     return at ? sunDirFor(rowStartedAt, at.lat, at.lng) : undefined;
   });
   // #753 FR5: a spec can switch the late-route rebuild back on in test mode.
+  // #1187 FR6 — and the tier probe rebuilds the scene for each candidate tier.
   const rebuildOnRouteChange =
-    !testMode || (typeof window !== 'undefined' && !!window.__ROWER3D_REBUILD_ON_ROUTE_CHANGE);
+    !testMode ||
+    (typeof window !== 'undefined' && (!!window.__ROWER3D_REBUILD_ON_ROUTE_CHANGE || !!window.__VIRTUALROW_FORCE_TIER_PROBE));
 
   // #726 VP-08 FR1 — the engine reports each load phase as it settles (the
   // boat, the crew, the flora atlas, the scenery near the start, the first

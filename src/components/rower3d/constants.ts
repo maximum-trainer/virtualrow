@@ -98,8 +98,9 @@ export function resolvePerformanceMode(): PerformanceMode {
 export function shouldProbeTiers(): boolean {
   if (typeof window === 'undefined') return false;
   if (normalizePerformanceModeOverride(window.__VIRTUALROW_PERFORMANCE_MODE)) return false;
+  if (readAutoTier() !== null) return false;
   if (testSeamsEnabled()) return window.__VIRTUALROW_FORCE_TIER_PROBE === true;
-  return readAutoTier() === null;
+  return true;
 }
 
 /**

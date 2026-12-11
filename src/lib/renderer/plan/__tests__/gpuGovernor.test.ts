@@ -6,6 +6,7 @@ import {
   GOVERNOR_WINDOW_MS,
   RENDER_SCALE_STEPS,
   TARGET_FRAME_MS,
+  createDisplayInterval,
   createGpuGovernor,
   type GovernorAction,
   type GpuGovernor,
@@ -322,6 +323,28 @@ describe('GPU-time governor (#1187 FR5)', () => {
       const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
       run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 0, cpuMs: 2 });
       expect(g.probeResult?.p95Ms).toBeNull();
+    });
+
+    // Laptop, 11 Dec (90bede5f): each candidate scene's governor started with
+    // no rAF intervals, read the 29 Hz panel as 60 Hz, and rejected Intel's
+    // low tier at 24 ms.
+    it('judges a rebuilt scene against the display the scenes before it measured', () => {
+      const display = createDisplayInterval();
+      for (let i = 0; i < 200; i++) display.record(34.5);
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true, display });
+      // A loading scene: slow, uneven frames.
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 90, gpuMs: 24, cpuMs: 0 });
+      expect(g.probeResult?.budgetMs).toBeCloseTo(34, 0);
+      expect(g.probeTierDrop).toBe(false);
+    });
+
+    it('waits for the display to be known before it judges', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      // 300 ms frames: 8 intervals by the end of the window, not enough to read the display.
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 300, gpuMs: 20, cpuMs: 0 });
+      expect(g.probeResult).toBeNull();
+      run(g, GOVERNOR_SETTLE_MS + PROBE_MS + 50, 2_000, { dtMs: 34.5, gpuMs: 20, cpuMs: 0 });
+      expect(g.probeResult?.budgetMs).toBeCloseTo(34, 0);
     });
 
     it('carries on with the normal ladder after the probe', () => {
