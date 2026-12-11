@@ -96,6 +96,15 @@ export class WorkoutService {
   }
 
   /**
+   * #1181 FR4 — record what the row's scenery is built from, so the summary
+   * says whether the rower saw the course's real map. The last call wins: a
+   * Retry or a late answer during the row replaces the earlier source.
+   */
+  setEnrichmentSource(source: NonNullable<WorkoutSession['enrichmentSource']>): void {
+    if (this.currentSession?.isActive) this.currentSession.enrichmentSource = source;
+  }
+
+  /**
    * @param routeCoordinates the selected route's polyline, so the 1 Hz activity
    *   stream can place each sample on the water actually rowed (issue #221, R1).
    *   Omitted for sessions with no route geometry — those samples carry no position.

@@ -16,6 +16,7 @@ import {
 import { readBundledIndex, type RownativeBundledCourse } from './rownativeBundledIndex';
 import { assetUrl } from '../utils/assetUrl';
 import { cachedWaterwayProvider, waterwayPathCache, type WaterwayPathCache } from './waterwayPathCache';
+import { bundledWaterwayProvider, landscapeBundleLoader, type LandscapeBundleSource } from './landscapeBundleLoader';
 
 export type { RownativeBundledCourse } from './rownativeBundledIndex';
 
@@ -102,6 +103,11 @@ export interface RownativeServiceOptions {
   findRoute?: (routeId: string) => WaterRoute | undefined;
   /** Where found waterway paths are kept per course (#750 FR6). */
   pathCache?: WaterwayPathCache;
+  /**
+   * #1181 — pre-baked landscape bundles: a course's traced centreline is read
+   * from its bundle before the waterway is walked live. Off unless given.
+   */
+  bundles?: LandscapeBundleSource | null;
 }
 
 /** #747 FR3: only the refusals of a real line are worth showing a rower. */
@@ -163,6 +169,7 @@ export class RownativeService {
   private readonly replaceGeometry: (routeId: string, update: GeometryUpdate) => WaterRoute | undefined;
   private readonly findRoute: (routeId: string) => WaterRoute | undefined;
   private readonly pathCache: WaterwayPathCache;
+  private readonly bundles: LandscapeBundleSource | null;
   /** #750: lookups running in the background, by route id. */
   private readonly tracing = new Map<string, Promise<void>>();
   /** #750 FR4: lines found while their route was being rowed, by route id. */
@@ -186,6 +193,7 @@ export class RownativeService {
     this.replaceGeometry = options.replaceGeometry ?? ((id, update) => routeService.replaceRownativeGeometry(id, update));
     this.findRoute = options.findRoute ?? ((id) => routeService.getRouteById(id));
     this.pathCache = options.pathCache ?? waterwayPathCache;
+    this.bundles = options.bundles ?? null;
   }
 
   /** Listen for background geometry changes (#750). Returns an unsubscribe. */
@@ -261,6 +269,12 @@ export class RownativeService {
     }
   }
 
+  /** The walk for one course: its bundle's line (#1181), then the kept path, then live. */
+  private waterwayProviderFor(provider: WaterwayPathProvider, courseId: string): WaterwayPathProvider {
+    const cached = cachedWaterwayProvider(provider, courseId, this.pathCache);
+    return this.bundles ? bundledWaterwayProvider(cached, courseId, this.bundles) : cached;
+  }
+
   private applyGeometry(routeId: string, update: GeometryUpdate): void {
     const route = this.replaceGeometry(routeId, update);
     if (route) this.emit({ kind: 'replaced', route });
@@ -277,7 +291,7 @@ export class RownativeService {
     const run = (async () => {
       try {
         const geometry = await resolveCourseGeometry(course, {
-          osmProvider: cachedWaterwayProvider(provider, courseId, this.pathCache),
+          osmProvider: this.waterwayProviderFor(provider, courseId),
         });
         if (geometry.coordinates.length < 2) return;
         // #752 FR1: the lookup declined, so the straight lines stand. Say
@@ -581,4 +595,5 @@ export const rownativeService = new RownativeService(
   undefined,
   undefined,
   new OsmWaterwayPathProvider((input, init) => globalThis.fetch(input, init), { waterCache: overpassWaterCache }),
+  { bundles: landscapeBundleLoader },
 );

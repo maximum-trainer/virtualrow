@@ -128,6 +128,7 @@ export function summaryOf(session: WorkoutSession): WorkoutSummary {
     summary.uploadedActivityId = session.uploadedActivityId;
   }
   if (session.dragFactor !== undefined) summary.dragFactor = session.dragFactor;
+  if (session.enrichmentSource !== undefined) summary.enrichmentSource = session.enrichmentSource;
   return summary;
 }
 
@@ -174,6 +175,7 @@ function sessionFromSummary(summary: WorkoutSummary): WorkoutSession {
     session.uploadedActivityId = summary.uploadedActivityId;
   }
   if (summary.dragFactor !== undefined) session.dragFactor = summary.dragFactor;
+  if (summary.enrichmentSource !== undefined) session.enrichmentSource = summary.enrichmentSource;
   return session;
 }
 

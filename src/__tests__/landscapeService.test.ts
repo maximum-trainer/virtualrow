@@ -9,6 +9,7 @@ import {
   landCoverKindOf,
   landmarkKindOf,
   landscapeKey,
+  offlineLandscapeService as offlineLandscape,
   waterSamplesFor,
 } from '../lib/adapters/landscapeService';
 import { LandscapeCache, memoryLandscapeStore } from '../lib/adapters/landscapeCache';
@@ -291,6 +292,46 @@ describe('an offline load from a baked record (#1203)', () => {
       expect(l.built.source).toBe('unavailable');
       expect(l.elevation.source).not.toBe('network');
     }
+  });
+});
+
+describe('a load from a course\'s landscape bundle (#1181)', () => {
+  const bake = async () => {
+    const store = memoryLandscapeStore();
+    const { service: s } = service(fakeFetch({ elevation: [], overpass: [] }), { cache: new LandscapeCache(store) });
+    await s.load(COURSE);
+    const [record] = await store.all();
+    return deserializeLandscapeRecord(JSON.parse(JSON.stringify(serializeLandscapeRecord(record!))));
+  };
+
+  it('labels every layer bundle and asks nothing, online', async () => {
+    const record = await bake();
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls), { cache: new LandscapeCache(memoryLandscapeStore()) });
+    const landscape = await s.load(COURSE, { record, bundled: true });
+    expect(calls.elevation.length + calls.overpass.length).toBe(0);
+    expect(landscape.elevation.source).toBe('bundle');
+    expect(landscape.landCover.source).toBe('bundle');
+    expect(landscape.built.source).toBe('bundle');
+  });
+
+  it('asks the network only for a layer the bundle lacks', async () => {
+    const record = await bake();
+    delete record.built;
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls), { cache: new LandscapeCache(memoryLandscapeStore()) });
+    const landscape = await s.load(COURSE, { record, bundled: true });
+    expect(calls.elevation).toHaveLength(0);
+    expect(calls.overpass.length).toBeGreaterThan(0);
+    expect(landscape.landCover.source).toBe('bundle');
+    expect(landscape.built.source).toBe('network');
+  });
+
+  it('draws the bundle in e2e builds, which never touch the network', async () => {
+    const record = await bake();
+    const landscape = await offlineLandscape.load(COURSE, { record, bundled: true });
+    expect(landscape.built.source).toBe('bundle');
+    expect(landscape.built.count).toBeGreaterThan(0);
   });
 });
 

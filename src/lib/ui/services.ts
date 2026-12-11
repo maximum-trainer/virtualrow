@@ -18,6 +18,7 @@ import { authService } from '../adapters/authService';
 import { rownativeService } from '../adapters/rownativeService';
 import { routeEnrichmentService } from '../adapters/routeEnrichmentService';
 import { pickLandscapeService } from '../adapters/landscapeService';
+import { landscapeBundleLoader } from '../adapters/landscapeBundleLoader';
 import { intervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import { intervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
 import { simulatorRowerTargetService } from '../adapters/simulatorRowerTargetService';
@@ -54,6 +55,7 @@ export const defaultServices: Services = {
   routeEnrichmentService,
   // #762 FR10: e2e runs never ask the network for a landscape.
   landscapeService: pickLandscapeService(testSeamsEnabled()),
+  landscapeBundles: landscapeBundleLoader,
   intervalsIcuActivityService,
   intervalsIcuWorkoutService,
   rowerTargets: simulatorRowerTargetService,

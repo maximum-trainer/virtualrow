@@ -221,7 +221,7 @@ export interface EngineRoute {
   /** #763 FR9 — what the real terrain put on the horizon. */
   reliefSummary?: ReliefPlan['summary'];
   /** #765 FR10 — what the map's built form put in the scene. */
-  builtSummary?: BuiltFormPlan['summary'] & { source: 'network' | 'cache' | 'unavailable' };
+  builtSummary?: BuiltFormPlan['summary'] & { source: 'network' | 'cache' | 'bundle' | 'unavailable' };
   /** #885 FR6 — the tier budget each real-map layer was planned to. */
   layerBudgets?: {
     treelines: number;

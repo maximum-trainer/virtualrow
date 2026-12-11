@@ -24,6 +24,7 @@ import type { AuthService } from '../adapters/authService';
 import type { RownativeService } from '../adapters/rownativeService';
 import type { RouteEnrichmentService } from '../adapters/routeEnrichmentService';
 import type { LandscapeService } from '../adapters/landscapeService';
+import type { LandscapeBundleLoader } from '../adapters/landscapeBundleLoader';
 import type { IntervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import type * as FitEncoderModule from '../adapters/fitEncoderService';
 import type { IntervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
@@ -174,6 +175,9 @@ export type RouteEnrichmentPort = Pick<
  */
 export type LandscapePort = Pick<LandscapeService, 'load'>;
 
+/** #1181 — a catalogue course's pre-baked landscape bundle; `forget` for Retry. */
+export type LandscapeBundlePort = Pick<LandscapeBundleLoader, 'load' | 'forget'>;
+
 /**
  * Port for uploading a completed row to intervals.icu (issue #221, R3).
  */
@@ -308,6 +312,8 @@ export interface Services {
   routeEnrichmentService: RouteEnrichmentPort;
   /** #762 — optional so a test bundle without it simply never loads a landscape. */
   landscapeService?: LandscapePort;
+  /** #1181 — optional: without it every route's landscape is asked of the live services. */
+  landscapeBundles?: LandscapeBundlePort;
   intervalsIcuActivityService: ActivityUploadPort;
   rowerTargets: RowerTargetPort;
   audioService: AudioPort;

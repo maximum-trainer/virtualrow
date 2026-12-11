@@ -416,8 +416,8 @@ export interface Rower3DBuildings {
   /** #765 FR10 — town skyline strips and landmark models placed from the map. */
   skylineInstances: number;
   landmarks: number;
-  /** #765 FR10 — where the built form came from: network, cache or unavailable. */
-  source: 'network' | 'cache' | 'unavailable';
+  /** #765 FR10 — where the built form came from: network, cache, the course's bundle (#1181) or unavailable. */
+  source: 'network' | 'cache' | 'bundle' | 'unavailable';
   /** #846 FR1 — the wall and roof materials bound: KTX2, PNG, or the flat placeholder until one loads. */
   materials: 'ktx2' | 'png' | 'placeholder';
 }

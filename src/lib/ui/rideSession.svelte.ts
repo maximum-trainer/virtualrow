@@ -120,7 +120,8 @@ export interface RideSessionDeps {
     | 'setLoopActive'
     | 'setReversibleActive'
     | 'updateWorkoutProgress'
-  >;
+  > &
+    Partial<Pick<typeof workoutService, 'setEnrichmentSource'>>;
   bluetoothService: RowerEventSource;
   ftmsBluetoothService: RowerEventSource;
   heartRateBluetoothService: RowerEventSource;
@@ -643,6 +644,11 @@ export class RideSessionStore {
     // samples fold onto the forward route rather than wrap. `turnAround`
     // reads the same effectiveLoop/route pair as the engine.
     this.#deps.workoutService.setReversibleActive(this.turnAround);
+  }
+
+  /** #1181 FR4 — tell the recording what the scenery is built from (last value wins). */
+  recordEnrichmentSource(source: NonNullable<WorkoutSession['enrichmentSource']>): void {
+    this.#deps.workoutService.setEnrichmentSource?.(source);
   }
 
   /** Convenience: flip the loop toggle without touching the target. */

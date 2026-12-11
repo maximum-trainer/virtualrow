@@ -78,6 +78,7 @@
     "default:webgpu-antialias.spec.ts": 60,
     "default:webgpu-water-shadow.spec.ts": 60,
     "default:webgpu-scenery-kit-budgets.spec.ts": 20,
-    "default:browser-back-forward.spec.ts": 20
+    "default:browser-back-forward.spec.ts": 20,
+    "default:landscape-bundles.spec.ts": 60
   }
 }
