@@ -12,6 +12,7 @@
   import { crashReportsPreferenceStore as defaultStore } from '../adapters/crashReportsPreferenceStore';
   import { spokenCuesPreferenceStore } from '../adapters/spokenCuesPreferenceStore';
   import { spokenCuesService } from '../adapters/spokenCuesService';
+  import HudTilePicker from './HudTilePicker.svelte';
   import './SettingsPanel.css';
 
   interface Props {
@@ -159,6 +160,12 @@
             </li>
           </ul>
         {/if}
+      </section>
+
+      <!-- #1251 D1 — the rower picks the phone tiles (#1138's narrow layout). -->
+      <section class="settings-section" aria-labelledby="settings-phone-tiles-title">
+        <h3 id="settings-phone-tiles-title">Phone tiles</h3>
+        <HudTilePicker />
       </section>
 
       <!-- #1138 — spoken cues (default off). -->

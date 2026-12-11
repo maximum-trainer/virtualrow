@@ -151,4 +151,33 @@ test.describe('mobile parity — row HUD (#1251)', () => {
         stripOverBudget: null,
       });
   });
+
+  // #1251 D1 (c) — the rower picks the phone tiles in Settings, and the strip
+  // lays out what they picked as readably as the default four.
+  test('MP-7: three tiles picked in Settings show on the phone HUD, readably', async ({ page }) => {
+    const viewport = page.viewportSize();
+    test.skip(!viewport || viewport.width >= 900, 'the phone tiles apply below 900px');
+
+    await page.goto('./');
+    await expect(page.locator('.btn-try-demo')).toBeVisible({ timeout: 30_000 });
+    await page.locator('.settings-gear-btn').click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await dialog.locator('input[type="checkbox"][value="hr"]').uncheck();
+    await page.getByRole('button', { name: 'Close settings' }).click();
+
+    await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
+    const cards = page.locator('.row-hud .activity-stat-card');
+    await expect(cards).toHaveCount(3, { timeout: 30_000 });
+    expect(await cards.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['metric']))).toEqual([
+      'split',
+      'spm',
+      'distance',
+    ]);
+    await expect
+      .poll(async () => {
+        const audit = await auditHud(page);
+        return [...audit.truncatedValues, ...audit.brokenLabels, ...audit.overlaps];
+      }, { timeout: 20_000 })
+      .toEqual([]);
+  });
 });
