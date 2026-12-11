@@ -1919,6 +1919,65 @@ def f37():
     return "f", "1800 x 600 x 900mm", parts
 
 
+def _fused(shapes):
+    # One solid per colour, so the GLB carries one primitive per material
+    # rather than one per box (a compound exports each solid on its own).
+    return shapes[0].fuse(*shapes[1:]).clean() if len(shapes) > 1 else shapes[0]
+
+def a13():
+    # #1183 D1 — finish gantry leg: a galvanised lattice tower standing on
+    # the bank at each end of the gantry beam (a14), concrete footing,
+    # a small service platform under the beam seat.
+    parts = []
+    parts.append((_bx(1100, 1100, 300, 0, 0, 150), CONCRETE))
+    chords = []
+    for px in (-250, 250):
+        for py in (-250, 250):
+            chords.append(_bx(90, 90, 6000, px, py, 3300))
+    lacing = []
+    for z0 in range(300, 6300, 2000):
+        for py in (-250, 250):
+            lacing.append(_rod((-250, py, z0), (250, py, z0 + 2000), 22))
+        for px in (-250, 250):
+            lacing.append(_rod((px, -250, z0 + 2000), (px, 250, z0), 22))
+        lacing.append(_bx(560, 40, 40, 0, -250, z0)); lacing.append(_bx(560, 40, 40, 0, 250, z0))
+        lacing.append(_bx(40, 560, 40, -250, 0, z0)); lacing.append(_bx(40, 560, 40, 250, 0, z0))
+    parts.append((_fused(chords), GALV))
+    parts.append((_fused(lacing), STEEL))
+    parts.append((_bx(900, 900, 60, 0, 0, 6330), STEEL))
+    return "a", "1100 x 1100 x 6360mm", parts
+
+def a14():
+    # #1183 D1/D2 — one 5 m module of the finish gantry beam: a box truss
+    # carried on two a13 legs, with a red/white chequered fascia on both
+    # faces (D2: red/white). Tiled across the river; the engine stretches
+    # the tiles along X by at most a few per cent to fill the span.
+    parts = []
+    L = 5000; W = 700; H = 900; zc = 6360 + H / 2
+    chords = [_bx(L, 70, 70, 0, sy * (W / 2), zc + sz * (H / 2)) for sy in (-1, 1) for sz in (-1, 1)]
+    webs = []
+    for i in range(5):
+        x0 = -L / 2 + i * 1000
+        y0, y1 = (-W / 2, W / 2) if i % 2 == 0 else (W / 2, -W / 2)
+        webs.append(_rod((x0, y0, zc + H / 2), (x0 + 1000, y1, zc + H / 2), 20))
+        webs.append(_bx(40, W, 40, x0, 0, zc - H / 2)); webs.append(_bx(40, W, 40, x0, 0, zc + H / 2))
+    parts.append((_fused(chords), GALV))
+    parts.append((_fused(webs), STEEL))
+    # White fascia board on each face, red squares proud of it.
+    red = []
+    cols = 16; cw = L / cols; ch = 300
+    white = [_bx(L, 30, 2 * ch, 0, sy * (W / 2 + 50), zc) for sy in (-1, 1)]
+    for sy in (-1, 1):
+        for c in range(cols):
+            for r in range(2):
+                if (c + r) % 2 == 0:
+                    red.append(_bx(cw, 10, ch, -L / 2 + cw * (c + 0.5), sy * (W / 2 + 70), zc - ch / 2 + r * ch))
+    # Squares meet only at their corners: kept as a compound, not fused.
+    parts.append((cq.Compound.makeCompound(red), BUOY_RED))
+    parts.append((_fused(white), WHITE))
+    return "a", "5000 x 800 x 900mm", parts
+
+
 MODELS = {
     "a01-buoy-lane-sphere": a01, "a02-buoy-turn-cylinder": a02,
     "a03-pontoon-floating-dock": a03, "a04-launch-dock-fixed": a04,
@@ -1926,6 +1985,7 @@ MODELS = {
     "a07-distance-marker-post": a07, "a08-umpire-launch": a08,
     "a09-gazebo-hexagonal": a09, "a10-slipway-ramp": a10,
     "a11-bank-railing": a11, "a12-regatta-flagpole": a12,
+    "a13-finish-gantry-leg": a13, "a14-finish-gantry-beam": a14,
     "b01-boathouse-new-england": b01, "b02-boathouse-uk-victorian": b02,
     "b03-clubhouse-modern": b03,
     "c01-bridge-arch-masonry": c01, "c02-bridge-road-concrete": c02,
