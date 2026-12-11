@@ -17,8 +17,16 @@ import {
   OAR_SPLASH_RING_Y,
   OAR_DRIP_INTERVAL_SEC,
   OAR_DRIP_LIFETIME_SEC,
+  OAR_DRIP_PEAK_ALPHA,
+  OAR_DRIP_SIZE_METRES,
+  OAR_DRIP_SPREAD_METRES,
+  OAR_DRIP_STREAK,
+  OAR_DRIPS_PER_BLADE,
   activeOarSplashCount,
+  airborneOarDripCount,
+  clearOarDrips,
   createOarSplashState,
+  type OarDripTips,
   oarSplashDropHeight,
   updateOarDrips,
   updateOarSplash,
@@ -181,6 +189,9 @@ describe('oarSplashParticles (#571 slice)', () => {
 
 describe('oarSplashParticles — recovery drips (#1165 FR5)', () => {
   const stride = OAR_SPLASH_FLOATS_PER_PARTICLE;
+  /** Spoons 2.5 m either side of a boat at the origin, heading 0. */
+  const TIPS: OarDripTips = { portX: -2.5, portZ: 0.3, stbdX: 2.5, stbdZ: 0.3 };
+  const perTick = 2 * OAR_DRIPS_PER_BLADE;
 
   const countDrips = (s: ReturnType<typeof createOarSplashState>): number => {
     let n = 0;
@@ -195,47 +206,47 @@ describe('oarSplashParticles — recovery drips (#1165 FR5)', () => {
   it('spawns nothing on the drive (warpedPhase <= 0.5)', () => {
     const s = createOarSplashState();
     for (let i = 0; i < 100; i += 1) {
-      updateOarDrips(s, 0, 0, 0, 0.25, 1, true, 0.016);
+      updateOarDrips(s, TIPS, 0.25, 1, true, 0.016);
     }
     expect(countDrips(s)).toBe(0);
   });
 
-  it('spawns drips on the recovery once the interval elapses', () => {
+  it('spawns drips off both blades on the recovery once the interval elapses', () => {
     const s = createOarSplashState();
     // Mid-recovery warped phase = 0.75 → blade is above water.
-    updateOarDrips(s, 0, 0, 0, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC);
-    // Two blades spawn together.
-    expect(countDrips(s)).toBe(2);
+    updateOarDrips(s, TIPS, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC);
+    expect(countDrips(s)).toBe(perTick);
   });
 
   it('accumulates dt and holds off emission until the interval is reached', () => {
     const s = createOarSplashState();
-    // Half-interval ticks shouldn't spawn.
-    updateOarDrips(s, 0, 0, 0, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
+    updateOarDrips(s, TIPS, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
     expect(countDrips(s)).toBe(0);
-    updateOarDrips(s, 0, 0, 0, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
-    expect(countDrips(s)).toBe(2);
+    updateOarDrips(s, TIPS, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
+    expect(countDrips(s)).toBe(perTick);
   });
 
-  it('places drips at blade-tip lateral offset and above water surface', () => {
+  it('leaves from the spoon it is given, above the water', () => {
     const s = createOarSplashState();
-    updateOarDrips(s, 0, 0, 0, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC);
-    const port = s.pool.subarray(0, stride);
-    const stbd = s.pool.subarray(stride, 2 * stride);
-    // Heading 0 → starboard = (1, 0). Port z ≈ 0, port x ≈ -2.4 ± jitter.
-    expect(port[8]).toBe(OAR_SPLASH_KIND_DRIP);
-    expect(stbd[8]).toBe(OAR_SPLASH_KIND_DRIP);
-    expect(Math.abs(port[0] + OAR_SPLASH_LATERAL_OFFSET_METRES)).toBeLessThan(0.1);
-    expect(Math.abs(stbd[0] - OAR_SPLASH_LATERAL_OFFSET_METRES)).toBeLessThan(0.1);
-    // Launched above the water surface (blade clearance above WATER_SURFACE_Y).
-    expect(port[1]).toBeGreaterThan(WATER_SURFACE_Y);
-    expect(stbd[1]).toBeGreaterThan(WATER_SURFACE_Y);
+    updateOarDrips(s, TIPS, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC);
+    let port = 0;
+    let stbd = 0;
+    for (let i = 0; i < perTick; i += 1) {
+      const p = s.pool.subarray(i * stride, (i + 1) * stride);
+      expect(p[8]).toBe(OAR_SPLASH_KIND_DRIP);
+      expect(p[1]).toBeGreaterThan(WATER_SURFACE_Y);
+      const near = (x: number, z: number) => Math.hypot(p[0] - x, p[2] - z) <= OAR_DRIP_SPREAD_METRES;
+      if (near(TIPS.portX, TIPS.portZ)) port += 1;
+      else if (near(TIPS.stbdX, TIPS.stbdZ)) stbd += 1;
+    }
+    expect(port).toBe(OAR_DRIPS_PER_BLADE);
+    expect(stbd).toBe(OAR_DRIPS_PER_BLADE);
   });
 
   it('AC: emits nothing when strokeAmp = 0 (boat stopped)', () => {
     const s = createOarSplashState();
     for (let i = 0; i < 50; i += 1) {
-      updateOarDrips(s, 0, 0, 0, 0.75, 0, true, OAR_DRIP_INTERVAL_SEC);
+      updateOarDrips(s, TIPS, 0.75, 0, true, OAR_DRIP_INTERVAL_SEC);
     }
     expect(countDrips(s)).toBe(0);
   });
@@ -243,15 +254,14 @@ describe('oarSplashParticles — recovery drips (#1165 FR5)', () => {
   it('AC: emits nothing when the tier gate is off (basic / low)', () => {
     const s = createOarSplashState();
     for (let i = 0; i < 50; i += 1) {
-      updateOarDrips(s, 0, 0, 0, 0.75, 1, false, OAR_DRIP_INTERVAL_SEC);
+      updateOarDrips(s, TIPS, 0.75, 1, false, OAR_DRIP_INTERVAL_SEC);
     }
     expect(countDrips(s)).toBe(0);
   });
 
   it('skips emission during the first 8% of recovery (blade still extracting through water)', () => {
     const s = createOarSplashState();
-    // Recovery localPhase ≈ 0.02 → bladeHeightMeters still negative.
-    updateOarDrips(s, 0, 0, 0, 0.51, 1, true, OAR_DRIP_INTERVAL_SEC);
+    updateOarDrips(s, TIPS, 0.51, 1, true, OAR_DRIP_INTERVAL_SEC);
     expect(countDrips(s)).toBe(0);
   });
 
@@ -262,12 +272,58 @@ describe('oarSplashParticles — recovery drips (#1165 FR5)', () => {
 
   it('resets the accumulator when gating conditions fail', () => {
     const s = createOarSplashState();
-    updateOarDrips(s, 0, 0, 0, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
-    // Go to the drive — accumulator must drop, so returning to recovery
-    // does not leak a half-interval of pending emission.
-    updateOarDrips(s, 0, 0, 0, 0.25, 1, true, OAR_DRIP_INTERVAL_SEC);
+    updateOarDrips(s, TIPS, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
+    updateOarDrips(s, TIPS, 0.25, 1, true, OAR_DRIP_INTERVAL_SEC);
     expect(s.dripAccumSec).toBe(0);
-    updateOarDrips(s, 0, 0, 0, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
+    updateOarDrips(s, TIPS, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC / 2);
     expect(countDrips(s)).toBe(0);
+  });
+
+  /**
+   * The laptop GPU check (12-11) found the first cut too sparse and too small
+   * to see. A trail reads as a trail when several beads are in the air under
+   * each blade at once; one bead every 80 ms that lands in 160 ms is two.
+   */
+  it('reads as a trail: at least 4 drips in the air under each blade mid-recovery', () => {
+    const s = createOarSplashState();
+    const dt = 1 / 60;
+    // 24 spm, 0.4 s into the recovery, rowed at 60 fps.
+    for (let t = 0; t < 0.4; t += dt) {
+      updateOarSplash(s, 0, 0, 0, 0.7, true, dt); // ages the pool
+      updateOarDrips(s, TIPS, 0.7, 1, true, dt);
+    }
+    expect(airborneOarDripCount(s)).toBeGreaterThanOrEqual(2 * 4);
+  });
+
+  it('stays within the splash size limits (FR4: drops 0.06–0.14 m)', () => {
+    expect(OAR_DRIP_SIZE_METRES).toBeGreaterThanOrEqual(0.06);
+    expect(OAR_DRIP_SIZE_METRES * OAR_DRIP_STREAK).toBeLessThanOrEqual(OAR_SPLASH_DROP_MAX_SIZE_METRES);
+    expect(OAR_DRIP_PEAK_ALPHA).toBeLessThanOrEqual(1);
+  });
+
+  it('the shader mirrors the drip look constants', () => {
+    const f = 'oarSplashParticles.wgsl';
+    expect(wgslConst(f, 'DRIP_STREAK')).toBe(OAR_DRIP_STREAK);
+    expect(wgslConst(f, 'DRIP_PEAK_ALPHA')).toBe(OAR_DRIP_PEAK_ALPHA);
+  });
+
+  it('airborne count drops to zero once every drip has reached the water', () => {
+    const s = createOarSplashState();
+    updateOarDrips(s, TIPS, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC);
+    expect(airborneOarDripCount(s)).toBe(perTick);
+    updateOarSplash(s, 0, 0, 0, 0.75, false, 0.3);
+    expect(airborneOarDripCount(s)).toBe(0);
+  });
+
+  it('clearOarDrips removes drips and leaves splashes alone', () => {
+    const s = createOarSplashState();
+    updateOarSplash(s, 0, 0, 0, 0.45, true, 0.016);
+    updateOarSplash(s, 0, 0, 0, 0.55, true, 0.016); // finish burst
+    const splashes = activeOarSplashCount(s);
+    expect(splashes).toBeGreaterThan(0);
+    updateOarDrips(s, TIPS, 0.75, 1, true, OAR_DRIP_INTERVAL_SEC);
+    clearOarDrips(s);
+    expect(countDrips(s)).toBe(0);
+    expect(activeOarSplashCount(s)).toBe(splashes);
   });
 });
