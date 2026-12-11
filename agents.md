@@ -68,9 +68,22 @@ BLE characteristic notification
 
 Since the #542 cutover the live app is a hand-written WebGPU engine on SvelteKit; the React/three.js scene described below is retained as historical reference but no longer ships. The engine composes passes in `src/lib/renderer/engine/rideScene.ts` and reads route data from `src/lib/ui/sceneryRoute.ts`.
 
+`rideScene.ts` is the wiring: it builds the passes and calls its modules once a frame, in a fixed order (#1141). Keep it under 1,500 lines (`src/__tests__/rideSceneSplit.test.ts`) and put new logic in the module it belongs to, each with its own tests under `engine/__tests__/`:
+
+- `scullPosing.ts`: the player's stroke, the race ghosts, the fleet and remote rowers, and the scull primitives' per-instance transforms.
+- `frameUniforms.ts`: the frame, lighting, sky, water-effect, sprout and shadow-cascade uniforms and their writers.
+- `assetStreaming.ts`: the scull and scenery GLB loaders, the stream plan, the per-frame registration budget and the start set.
+- `coursePlacement.ts`: furniture, buoys and route GLB groups placed into instance matrices, and the bridge ceilings.
+- `renderTargets.ts`: the canvas's CSS and backing size and the HDR/depth/MSAA targets.
+- `frameStats.ts`: the GPU-time governor, pacing, render stats and the row's frame record.
+- `ghostOverlays.ts`: the boats' screen boxes, the ghost marker and the ghost labels.
+- `rideSceneTypes.ts`: `RideSceneOpts`, `RideSceneHandle` and `SceneryRoute`.
+
+Modules take their dependencies as one object at creation and plain arguments per frame, so a frame allocates nothing (`frameAllocations.test.ts`).
+
 #### Prefer real-world 3D models in source control over procedural geometry (#623, #627, #957)
 
-The default for any new scene object is an **authored 3D model committed to the repository** — a GLB under `public/assets/scenery/tier-*/*.glb` or `public/assets/boat/*.glb`, built from a reproducible CadQuery recipe under `scripts/` (see `scripts/build_scenery.py`, #449) or an llm-cad export, and drawn by `sceneryMeshPass`. Reach for a real model before writing WGSL or TypeScript that assembles triangles at runtime: a committed GLB is versioned, shadowed, LOD-managed, meshopt-compressed and visually reviewable in isolation, while procedural geometry is none of those things and has repeatedly been the source of visual regressions.
+The default for any new scene object is an **authored 3D model committed to the repository** — a GLB under `public/assets/scenery/tier-*/*.glb` or `public/assets/boat/*.glb`, built from a reproducible CadQuery recipe under `scripts/` (see `scripts/build_scenery.py`, #449: the command line over the `scripts/scenery_kit/` package, one module per kit tier, #1141 FR2) or an llm-cad export, and drawn by `sceneryMeshPass`. Reach for a real model before writing WGSL or TypeScript that assembles triangles at runtime: a committed GLB is versioned, shadowed, LOD-managed, meshopt-compressed and visually reviewable in isolation, while procedural geometry is none of those things and has repeatedly been the source of visual regressions.
 
 Concretely:
 
