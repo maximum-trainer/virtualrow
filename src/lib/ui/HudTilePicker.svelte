@@ -1,0 +1,98 @@
+<!--
+  Phone HUD tile picker (#1251 D1 (c), on #1138's stored layout).
+
+  Which numbers a phone shows, up to four. The strip lays out whatever is
+  picked (one tile takes the row, three put the third on its own row), so the
+  rower can trade a tile for room. The list is in the order a rower scans the
+  strip, and the tiles keep that order: a pick is a set, not a sequence to
+  arrange.
+-->
+<script lang="ts">
+  import {
+    hudLayoutPreferenceStore,
+    type HudLayoutPreferenceStore,
+  } from '../adapters/hudLayoutPreferenceStore';
+  import {
+    ALL_HUD_METRICS,
+    DEFAULT_NARROW,
+    HUD_METRIC_LABEL,
+    NARROW_TILE_LIMIT,
+    type HudMetric,
+  } from './rowHudPlan';
+
+  interface Props {
+    /** The layout store; defaults to the production singleton. */
+    store?: Pick<HudLayoutPreferenceStore, 'get' | 'setNarrow' | 'subscribe'>;
+  }
+
+  let { store = hudLayoutPreferenceStore }: Props = $props();
+
+  // svelte-ignore state_referenced_locally
+  let picked = $state<readonly HudMetric[]>(store.get().narrow ?? DEFAULT_NARROW);
+  $effect(() => store.subscribe((next) => (picked = next.narrow ?? DEFAULT_NARROW)));
+
+  const isPicked = (metric: HudMetric): boolean => picked.includes(metric);
+  const full = $derived(picked.length >= NARROW_TILE_LIMIT);
+
+  function toggle(metric: HudMetric, on: boolean): void {
+    const next = ALL_HUD_METRICS.filter((m) => (m === metric ? on : picked.includes(m)));
+    if (next.length === 0 || next.length > NARROW_TILE_LIMIT) return;
+    picked = next;
+    store.setNarrow(next);
+  }
+
+  function reset(): void {
+    picked = DEFAULT_NARROW;
+    store.setNarrow(null);
+  }
+</script>
+
+<fieldset class="hud-tile-picker">
+  <legend class="settings-helper hud-tile-picker-legend">
+    Up to {NARROW_TILE_LIMIT} numbers on a phone's row screen.
+  </legend>
+  <ul class="hud-tile-picker-list">
+    {#each ALL_HUD_METRICS as metric (metric)}
+      {@const on = isPicked(metric)}
+      <li>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            value={metric}
+            checked={on}
+            disabled={on ? picked.length <= 1 : full}
+            onchange={(e) => toggle(metric, e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label" data-metric={metric}>{HUD_METRIC_LABEL[metric]}</span>
+        </label>
+      </li>
+    {/each}
+  </ul>
+  <button type="button" class="settings-explain-toggle" onclick={reset}>Back to the default four</button>
+</fieldset>
+
+<style>
+  .hud-tile-picker {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .hud-tile-picker-legend {
+    margin-left: 0;
+    padding: 0;
+  }
+
+  .hud-tile-picker-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    column-gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hud-tile-picker-list .settings-toggle-row {
+    padding: 0;
+  }
+</style>
