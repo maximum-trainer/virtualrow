@@ -1,0 +1,124 @@
+// #1141 FR1 — the course placement that moved out of `rideScene.ts`:
+// furniture, buoys and route GLB groups turned into instance matrices once
+// per scene, with the bridge ceilings and per-instance styles the passes read.
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { RouteCurve } from '../../math/curve';
+import { vec3 } from '../../math/vec3';
+import type { RoutePlacementsRegistry } from '../../../scenery/routePlacements';
+import { COURSE_FURNITURE_MODELS, placeCourse, type CoursePlacementInput } from '../coursePlacement';
+import { createTelemetry, releaseTelemetry } from '../telemetry';
+
+const EMPTY_REGISTRY: RoutePlacementsRegistry = { $schemaVersion: 2, placements: {} };
+const NO_WATER = { contains: () => false };
+
+const straight = (metres: number): RouteCurve =>
+  new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -metres)], false);
+
+const input = (over: Partial<CoursePlacementInput> = {}): CoursePlacementInput => {
+  const telemetry = createTelemetry(() => undefined);
+  return {
+    opts: { route: undefined, routeId: 'test-route' },
+    routeCurve: straight(2000),
+    totalDistanceMeters: 2000,
+    waterEdgesForProgress: undefined,
+    rejectOnWater: NO_WATER,
+    basinBuoyPlacements: [],
+    placementsRegistry: EMPTY_REGISTRY,
+    telemetry,
+    rejectedOnWater: 0,
+    ...over,
+  };
+};
+
+/** A scenery route with the fields `isSceneryRoute` checks for. */
+const sceneryRoute = (extra: Record<string, unknown>) => ({ pools: [], ...extra });
+
+describe('placeCourse', () => {
+  it('registers every course model, and places the finish tower on a plain course', () => {
+    const course = placeCourse(input());
+    for (const id of COURSE_FURNITURE_MODELS) expect(course.sceneryInstanceMats.has(id)).toBe(true);
+    expect(course.sceneryInstanceMats.get('a06-finish-tower')!.length).toBeGreaterThan(0);
+    releaseTelemetry();
+  });
+
+  it('adds a turn buoy at each stake and in each basin, at the asset scale', () => {
+    const base = placeCourse(input()).sceneryInstanceMats.get('a02-buoy-turn-cylinder')!.length;
+    const course = placeCourse(
+      input({
+        opts: { route: sceneryRoute({ turnBuoys: [{ x: 5, z: -100 }] }), routeId: 'test-route' },
+        basinBuoyPlacements: [
+          [1, 0, 2],
+          [3, 0, -1998],
+        ],
+      }),
+    );
+    const buoys = course.sceneryInstanceMats.get('a02-buoy-turn-cylinder')!;
+    expect(buoys.length).toBe(base + 3);
+    const stake = buoys.find((m) => m[12] === 5 && m[14] === -100)!;
+    expect(stake[0]).toBeCloseTo(0.001);
+    releaseTelemetry();
+  });
+
+  it('takes bank furniture standing on the water out, and counts it', () => {
+    const telemetry = createTelemetry(() => undefined);
+    const dry = placeCourse(input({ telemetry }));
+    const wet = placeCourse(input({ telemetry, rejectOnWater: { contains: () => true }, rejectedOnWater: 4 }));
+    expect(wet.rejectedOnWater).toBeGreaterThan(4);
+    expect(telemetry.route.rejectedOnWater).toBe(wet.rejectedOnWater);
+    const count = (c: typeof dry) => [...c.sceneryInstanceMats.values()].reduce((n, m) => n + m.length, 0);
+    expect(count(wet)).toBeLessThan(count(dry));
+    releaseTelemetry();
+  });
+
+  it('turns a route GLB group into one matrix per instance, scaled on its own axes', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              {
+                id: 'd-osm-house-small',
+                instances: [{ position: [10, 0, -50], rotationY: 0, scale: 1, scaleXZ: [2, 3], scaleY: 4 }],
+              },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [m] = course.sceneryInstanceMats.get('d-osm-house-small')!;
+    expect([m![0], m![5], m![10], m![12], m![14]]).toEqual([2, 4, 3, 10, -50]);
+    // #942 — a d-osm kit building carries its own multiplicative tint.
+    const [styled] = course.sceneryInstancesFor('d-osm-house-small');
+    expect(ArrayBuffer.isView(styled)).toBe(false);
+    expect((styled as { tint: readonly number[] }).tint[3]).toBeLessThan(0);
+    releaseTelemetry();
+  });
+
+  it('draws a distant silhouette darker, not hazed away', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [{ id: 'f01-hill-rolling@far', instances: [{ position: [0, 0, -900], rotationY: 0, scale: 1 }] }],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [styled] = course.sceneryInstancesFor('f01-hill-rolling@far');
+    expect((styled as { haze: number }).haze).toBeLessThan(0);
+    releaseTelemetry();
+  });
+
+  it('has no ceiling anywhere on a course without bridges', () => {
+    const course = placeCourse(input());
+    fc.assert(
+      fc.property(fc.double({ min: -500, max: 500, noNaN: true }), fc.double({ min: -2000, max: 0, noNaN: true }), (x, z) => {
+        expect(Number.isFinite(course.ceilingAt(x, z))).toBe(false);
+      }),
+    );
+    releaseTelemetry();
+  });
+});

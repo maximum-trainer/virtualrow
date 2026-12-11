@@ -23,12 +23,8 @@ import { warmUpScene } from './warmUp';
 import { requestDevice, softwareAttachRequested, type DeviceSession } from './device';
 import { publishFallback, type WebGPUFallbackReason } from './health';
 import type { RideFrame } from './rideFrame';
-import {
-  createRideScene,
-  isSceneryRoute,
-  type RideSceneHandle,
-  type SceneryRoute,
-} from './rideScene';
+import { createRideScene } from './rideScene';
+import { isSceneryRoute, type RideSceneHandle, type SceneryRoute } from './rideSceneTypes';
 import { isLightingConditions } from '../plan/conditionsLighting';
 import { isWaterState } from '../../domain/waterState';
 import {

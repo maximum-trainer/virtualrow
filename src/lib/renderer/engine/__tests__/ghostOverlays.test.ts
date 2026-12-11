@@ -1,0 +1,86 @@
+// #1141 FR1 — the boats' screen boxes, the ghost marker and the ghost
+// labels, split out of `rideScene.ts`.
+import { describe, expect, it, vi } from 'vitest';
+import { mat4, mat4LookAt, mat4Multiply, mat4Perspective } from '../../math/mat4';
+import { vec3 } from '../../math/vec3';
+import { NO_INSETS } from '../../math/projectionWithInsets';
+import { createPlacement } from '../characterPlacement';
+import { createGhostOverlays } from '../ghostOverlays';
+import type { RideFrame } from '../rideFrame';
+import { createTelemetry, releaseTelemetry } from '../telemetry';
+
+const W = 800;
+const H = 600;
+
+/** A camera 10 m behind the origin, looking down the course (−Z). */
+const viewProj = () => {
+  const view = mat4LookAt(mat4(), vec3(0, 3, 10), vec3(0, 0, -20), vec3(0, 1, 0));
+  const proj = mat4Perspective(mat4(), Math.PI / 3, W / H, 0.1, 2000);
+  return mat4Multiply(mat4(), proj, view);
+};
+
+const scene = () => {
+  const telemetry = createTelemetry(() => undefined);
+  const boat = createPlacement();
+  const ghost = createPlacement();
+  ghost.world[2] = -60;
+  ghost.distanceMeters = 60;
+  const onGhostMarker = vi.fn();
+  const onGhostLabels = vi.fn();
+  const overlays = createGhostOverlays({
+    telemetry,
+    opts: { onGhostMarker, onGhostLabels },
+    boatPlacement: boat,
+    ghostPlacement: ghost,
+    extraGhostPlacements: [createPlacement()],
+  });
+  return { telemetry, overlays, onGhostMarker, onGhostLabels };
+};
+
+describe('createGhostOverlays', () => {
+  it('boxes the player boat on screen and the HUD’s clear area', () => {
+    const { telemetry, overlays } = scene();
+    overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
+    const box = telemetry.boat.screenBounds!;
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(W);
+    expect(box.right).toBeGreaterThan(box.left);
+    expect(telemetry.boat.clearRect).toEqual({ left: 0, top: 0, right: W, bottom: H });
+    expect(telemetry.ghostMeters.screenBounds).toBeNull();
+    releaseTelemetry();
+  });
+
+  it('marks a ghost 60 m ahead, and tells the host only when the marker changes', () => {
+    const { telemetry, overlays, onGhostMarker } = scene();
+    const ghostInfo = { metres: 60, finished: false };
+    overlays.update(null, ghostInfo, false, 0, viewProj(), W, H, NO_INSETS);
+    overlays.update(null, ghostInfo, false, 0, viewProj(), W, H, NO_INSETS);
+    expect(telemetry.ghostMeters.marker).not.toBeNull();
+    expect(telemetry.ghostMeters.marker!.ahead).toBe(true);
+    expect(onGhostMarker).toHaveBeenCalledTimes(1);
+    // A suppressed ghost has no marker.
+    overlays.update(null, ghostInfo, true, 0, viewProj(), W, H, NO_INSETS);
+    expect(onGhostMarker).toHaveBeenLastCalledWith(null);
+    releaseTelemetry();
+  });
+
+  it('labels slot 0 in its hue when the frame names it', () => {
+    const { overlays, onGhostLabels } = scene();
+    const ride: RideFrame = {
+      paceSPer500: 0,
+      distanceMeters: 0,
+      cadence: 0,
+      isPlaying: false,
+      holdBoat: false,
+      finished: false,
+      intensityFactor: 0,
+      elapsedSeconds: 0,
+      ghost: null,
+      ghostLabels: ['PB'],
+    };
+    overlays.update(ride, { metres: 60, finished: false }, false, 0, viewProj(), W, H, NO_INSETS);
+    const labels = onGhostLabels.mock.calls[0]![0] as readonly { slot: number; text: string }[];
+    expect(labels.map((l) => [l.slot, l.text])).toEqual([[0, 'PB']]);
+    releaseTelemetry();
+  });
+});

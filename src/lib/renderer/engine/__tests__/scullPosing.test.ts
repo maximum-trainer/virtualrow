@@ -1,0 +1,114 @@
+// #1141 FR1 — the scull posing that moved out of `rideScene.ts`. The pure
+// helpers are tested by behaviour; the draw loop itself only runs on a GPU,
+// so the slot-0 vs slots-1..N scratch wiring (the bare-hull ghost found on
+// the laptop on 11 Dec, #1191 follow-up) is pinned at source as before.
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { mat4 } from '../../math/mat4';
+import { BOAT_BONE_ARMS, BOAT_BONE_HEAD, BOAT_BONE_HULL, BOAT_BONE_TORSO } from '../../plan/boatMesh';
+import { DEFAULT_CREW_PALETTE } from '../../plan/crewPalette';
+import { crewStrokePose } from '../../plan/crewStroke';
+import {
+  MAX_EXTRA_GHOSTS,
+  createScullPoseScratch,
+  fleetPrimitiveTint,
+  poseBones,
+  scullInstance,
+  writeTint,
+} from '../scullPosing';
+
+const IDENTITY = Array.from(mat4());
+
+describe('writeTint', () => {
+  it('rewrites the tuple it is given, opaque', () => {
+    const t: [number, number, number, number] = [9, 9, 9, 0.2];
+    const out = writeTint(t, 0.1, 0.2, 0.3);
+    expect(out).toBe(t);
+    expect(out).toEqual([0.1, 0.2, 0.3, 1]);
+  });
+
+  it('makes a tuple when there is none', () => {
+    expect(writeTint(undefined, 1, 0, 0)).toEqual([1, 0, 0, 1]);
+  });
+});
+
+describe('fleetPrimitiveTint', () => {
+  const hull = new Float32Array([0.5, 0.25, 0.125, 1]);
+
+  it('paints the hull in the member’s hull colour', () => {
+    expect(fleetPrimitiveTint({ nodeName: 'Hull_Main' }, hull, DEFAULT_CREW_PALETTE, undefined)).toEqual([
+      0.5, 0.25, 0.125, 1,
+    ]);
+  });
+
+  it('paints a crew slot in the member’s kit, never the player’s', () => {
+    const kit = { ...DEFAULT_CREW_PALETTE, top: [0.9, 0.1, 0.2, 1] as const };
+    expect(fleetPrimitiveTint({ nodeName: 'Torso', slot: 'top' }, hull, kit, undefined)).toEqual([0.9, 0.1, 0.2, 1]);
+  });
+
+  it('leaves an unpainted primitive (oar) to its authored colours', () => {
+    expect(fleetPrimitiveTint({ nodeName: 'Oar_L' }, hull, DEFAULT_CREW_PALETTE, undefined)).toBeUndefined();
+  });
+});
+
+describe('poseBones', () => {
+  it('keeps the hull bone at identity for every phase and amplitude', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (p, a) => {
+        const bones = [mat4(), mat4(), mat4(), mat4()];
+        poseBones(bones, p, a, true);
+        expect(Array.from(bones[BOAT_BONE_HULL]!)).toEqual(IDENTITY);
+      }),
+    );
+  });
+
+  it('holds the crew still below the tier that draws one', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (p, a) => {
+        const bones = [mat4(), mat4(), mat4(), mat4()];
+        poseBones(bones, p, a, false);
+        for (const b of [BOAT_BONE_TORSO, BOAT_BONE_ARMS, BOAT_BONE_HEAD]) {
+          expect(Array.from(bones[b]!)).toEqual(IDENTITY);
+        }
+      }),
+    );
+  });
+
+  it('leans the torso mid-drive when the crew is drawn', () => {
+    const bones = [mat4(), mat4(), mat4(), mat4()];
+    poseBones(bones, 0.25, 1, true);
+    expect(Array.from(bones[BOAT_BONE_TORSO]!)).not.toEqual(IDENTITY);
+  });
+});
+
+describe('createScullPoseScratch', () => {
+  it('gives every kind of boat a pose record and matrix of its own', () => {
+    const s = createScullPoseScratch(crewStrokePose('male', 0));
+    const records = [s.player, s.ghost, s.extraGhost, s.fleet, s.remoteFleet];
+    expect(new Set(records).size).toBe(records.length);
+    expect(new Set(records.map((r) => r.boatTrs)).size).toBe(records.length);
+    s.extraGhost.sweep = 0.7;
+    expect(s.ghost.sweep).toBe(0);
+  });
+
+  it('starts each scull instance at its own identity matrix', () => {
+    const a = scullInstance();
+    const b = scullInstance();
+    expect(a.model).not.toBe(b.model);
+    expect(Array.from(a.model)).toEqual(IDENTITY);
+    expect(MAX_EXTRA_GHOSTS).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('ghost pose scratch wiring (slot 0 vs slots 1..N)', () => {
+  const source = readFileSync(path.join(__dirname, '..', 'scullPosing.ts'), 'utf8');
+  const scratchOf = (name: string): string | undefined =>
+    new RegExp(`const ${name} = scullPoseScratch\\.(\\w+);`).exec(source)?.[1];
+
+  it('extra ghosts write a pose scratch of their own, not slot 0’s', () => {
+    expect(scratchOf('ghostPoseArgs')).toBe('ghost');
+    expect(scratchOf('extraGhostPoseArgs')).toBe('extraGhost');
+  });
+});
