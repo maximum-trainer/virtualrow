@@ -38,12 +38,14 @@ describe('CameraViewStore', () => {
     expect(new CameraViewStore().view).toBe('chase');
   });
 
-  it('cycles chase → side → bow → high → cockpit → chase on cycle() (#1136)', () => {
+  it('cycles chase → side → bow → stern → high → cockpit → chase on cycle() (#1136)', () => {
     const store = new CameraViewStore();
     store.cycle();
     expect(store.view).toBe('side');
     store.cycle();
     expect(store.view).toBe('bow');
+    store.cycle();
+    expect(store.view).toBe('stern');
     store.cycle();
     expect(store.view).toBe('high');
     store.cycle();

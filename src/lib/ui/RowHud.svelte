@@ -101,6 +101,7 @@
     chase: 'Chase',
     side: 'Side',
     bow: 'Bow',
+    stern: 'Stern',
     high: 'High',
     cockpit: 'Cockpit',
   };

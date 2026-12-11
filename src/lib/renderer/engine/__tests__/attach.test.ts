@@ -723,7 +723,7 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
   // so the boat is behind the eye and there is no screen-space boat box to
   // frame against the HUD clear-rect. The other four views are the external
   // framing views #937 exercises.
-  const VIEWS = ['chase', 'side', 'bow', 'high'] as const;
+  const VIEWS = ['chase', 'side', 'bow', 'stern', 'high'] as const;
 
   for (const [w, h] of VIEWPORTS) {
     for (const view of VIEWS) {
@@ -755,6 +755,13 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
         };
         const b = boat.screenBounds as Rect;
         const r = boat.clearRect;
+        if (view === 'stern') {
+          // The stern view is a close-up on the sculler (Dan, 11 Dec): the
+          // rower is in frame, the blades spill past the edges by design.
+          expect(b, 'rower on screen').not.toBeNull();
+          renderer.dispose();
+          return;
+        }
         if (view === 'bow') {
           // The bow view is a point-of-view shot from ahead of the bow,
           // looking down the course: the boat is behind the camera by
