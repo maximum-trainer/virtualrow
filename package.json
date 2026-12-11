@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build:changelog": "node scripts/build-changelog.mjs",
-    "prebuild": "node scripts/build-changelog.mjs && node scripts/build-site.mjs",
+    "prebuild": "node scripts/build-changelog.mjs",
     "build": "tsc -b tsconfig.build.json tsconfig.node.json && vite build",
     "build:assets": "node scripts/scenery-upright.mjs && node scripts/compress-scenery.mjs && node scripts/bake-scenery-ao.mjs && node scripts/build-scenery-lod.mjs && node scripts/tag-leaf-materials.mjs && node scripts/generate-scenery-manifest.mjs",
     "build:rownative-index": "node --experimental-strip-types scripts/build_rownative_index.mjs",
@@ -49,8 +49,7 @@
     "verify:staged": "node scripts/tdd-guard.mjs",
     "db:migrate": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --local",
     "db:migrate:remote": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --remote",
-    "db:create-migration": "cd workers/api && npx wrangler d1 migrations create virtualrow-dev",
-    "build:site": "node scripts/build-site.mjs"
+    "db:create-migration": "cd workers/api && npx wrangler d1 migrations create virtualrow-dev"
   },
   "dependencies": {
     "chart.js": "^4.5.1",

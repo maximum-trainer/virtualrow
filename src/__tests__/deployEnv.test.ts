@@ -59,12 +59,12 @@ describe('#1047 deploy environment', () => {
 
   it('answers 404 for /smoke/* in production only', async () => {
     await loadWith('production');
-    const prod = await import('../routes/smoke/+layout');
+    const prod = await import('../routes/(app)/smoke/+layout');
     expect(prod.prerender).toBe(false);
     expect(() => prod.load()).toThrow(expect.objectContaining({ status: 404 }));
 
     await loadWith('dev');
-    const dev = await import('../routes/smoke/+layout');
+    const dev = await import('../routes/(app)/smoke/+layout');
     expect(dev.prerender).toBe(true);
     expect(() => dev.load()).not.toThrow();
   });

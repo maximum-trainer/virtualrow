@@ -350,12 +350,13 @@ jobs:
           echo "docs/ after overlay:"
           ls -lh docs/*.png
 
-      # #1258 FR4 / AC4 — build the marketing site (landing, developers,
-      # "How VirtualRow grew") from docs/site/content.json and
-      # docs/evolution/milestones.json, AFTER the overlay so the page's
-      # image sizes and WebP derivatives match the shots being published.
-      - name: Build the marketing site (#1258)
-        run: node scripts/build-site.mjs --images
+      # #1258 D1-b — publish the marketing site. `npm run build` prerendered
+      # it from src/routes/(site)/ (copy in docs/site/content.json and
+      # docs/evolution/milestones.json); this copies the pages to the Pages
+      # root, makes the WebP derivatives of the shots just overlaid, and
+      # fails the deploy if a picture's size no longer matches its page.
+      - name: Publish the marketing site (#1258)
+        run: node scripts/publish-site.mjs
 
       # #648 AC5 — structural sanity on the published hero + gallery. Runs
       # against the actual files that will be published (whether fresh or

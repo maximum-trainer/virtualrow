@@ -1,28 +1,52 @@
 {
-  "$comment": "Source of truth for the marketing site (#1258 FR4). `node scripts/build-site.mjs` renders it into docs/index.html and docs/developers.html; docs/evolution/milestones.json drives docs/evolution.html (#1257). Placeholders in {braces} are filled from the code at build time: {demoRouteName}, {demoRouteKm}, {courseCount}, {courseCountries}, {tierCount}, {tierList}. Edit this file, then run `npm run build:site`; siteBuild.test.ts fails while the committed pages are stale.",
+  "$comment": "Source of truth for the marketing site (#1258 FR4, D1-b). The prerendered SvelteKit routes under src/routes/(site)/ render it at build time; the Pages deploy publishes them at /virtualrow/ (index.html, developers.html). docs/evolution/milestones.json drives evolution.html (#1257). Placeholders in {braces} are filled from the code: {demoRouteName}, {demoRouteKm}, {courseCount}, {courseCountries}, {tierCount}, {tierList}. Links are absolute (/virtualrow/...) because the pages are built under the app's base path and published at the site root.",
   "site": {
     "title": "VirtualRow: row real water routes in 3D, in your browser",
-    "description": "Row real water courses in 3D in your browser. Pair a Concept2 PM5 or an FTMS rower, follow your intervals.icu workout, race your ghost and upload the result. Try the {demoRouteName} demo with no account and no hardware.",
-    "socialImage": "screenshot-rower-3d-golden-canvas.png",
+    "description": "Row real water courses in 3D in your browser. Pair a Concept2 PM5 or an FTMS rower, follow your intervals.icu workout, race your ghost and upload the result. Free with an intervals.icu account.",
+    "socialImage": "/virtualrow/screenshot-rower-3d-golden-canvas.png",
     "socialImageAlt": "A single scull at golden hour in VirtualRow, with the live rowing HUD",
     "canonical": "https://maximum-trainer.github.io/virtualrow/",
     "repoUrl": "https://github.com/maximum-trainer/virtualrow"
   },
   "nav": [
-    { "href": "#features", "label": "Features" },
-    { "href": "#how-it-works", "label": "How it works" },
-    { "href": "#your-routes", "label": "Your routes" },
-    { "href": "#gallery", "label": "Gallery" },
-    { "href": "#faq", "label": "FAQ" },
-    { "href": "evolution.html", "label": "How it grew" }
+    {
+      "href": "#features",
+      "label": "Features"
+    },
+    {
+      "href": "#how-it-works",
+      "label": "How it works"
+    },
+    {
+      "href": "#your-routes",
+      "label": "Your routes"
+    },
+    {
+      "href": "#gallery",
+      "label": "Gallery"
+    },
+    {
+      "href": "#faq",
+      "label": "FAQ"
+    },
+    {
+      "href": "/virtualrow/evolution.html",
+      "label": "How it grew"
+    }
   ],
   "hero": {
     "badge": "Free · Open source · Runs in Chrome and Edge",
     "headline": "Row real water,<br/>from your living room",
-    "sub": "VirtualRow puts your indoor rower on real courses in 3D. Pair a Concept2 PM5 or any FTMS rower, follow today's workout and keep every stroke. The {demoRouteName} demo ({demoRouteKm} km) needs no account and no hardware.",
-    "primary": { "href": "./app/", "label": "Row the Charles demo" },
-    "secondary": { "href": "#your-routes", "label": "Add your own route" },
-    "note": "No sign-in and no rower needed for the demo.",
+    "sub": "VirtualRow puts your indoor rower on real courses in 3D. Pair a Concept2 PM5 or any FTMS rower, follow today's intervals.icu workout and keep every stroke. Start with the {demoRouteName} demo ({demoRouteKm} km).",
+    "primary": {
+      "href": "/virtualrow/app/",
+      "label": "Row the Charles demo"
+    },
+    "secondary": {
+      "href": "#your-routes",
+      "label": "Add your own route"
+    },
+    "note": "Free with an intervals.icu account. Want a look first? The demo opens without one, no rower needed.",
     "image": "screenshot-rower-3d-golden-canvas.png",
     "imageAlt": "VirtualRow at golden hour: a single scull racing two pace ghosts, with split, rate, power and heart rate along the bottom, extra-high graphics"
   },
@@ -70,7 +94,7 @@
     "steps": [
       {
         "title": "Open VirtualRow",
-        "body": "Go to <a href=\"./app/\">the app</a> in Chrome or Edge on a laptop, desktop or tablet. Nothing to install."
+        "body": "Go to <a href=\"/virtualrow/app/\">the app</a> in Chrome or Edge and sign in with your free intervals.icu account. Nothing to install."
       },
       {
         "title": "Pair your rower",
@@ -94,7 +118,7 @@
       {
         "title": "Row a course that already exists",
         "steps": [
-          "Open <a href=\"./app/\">VirtualRow</a> and sign in with intervals.icu (free). Course imports use that sign-in.",
+          "Open <a href=\"/virtualrow/app/\">VirtualRow</a> and sign in with intervals.icu (free). Course imports use that sign-in.",
           "Search the rownative.icu catalogue inside VirtualRow, browse the world map for routes in an area, or paste a course ID or a <code>https://rownative.icu/…</code> link.",
           "Pick it and row. VirtualRow builds the banks, scenery and buildings around the course for you.",
           "Share it: any course opens straight from a link ending <code>?rownativeCourseId=&lt;id&gt;</code>."
@@ -117,12 +141,36 @@
     "title": "See it on the water",
     "intro": "Rendered fresh from the app on every release, on the same graphics tiers you get. VirtualRow picks one of {tierCount} tiers ({tierList}) to suit your hardware.",
     "shots": [
-      { "file": "screenshot-rower-3d-golden-canvas.png", "alt": "A single scull racing two pace ghosts at golden hour, with the live HUD, extra-high graphics", "caption": "Golden hour" },
-      { "file": "screenshot-rower-3d-dawn-canvas.png", "alt": "Dawn light on the river as a sculler races two pace ghosts, extra-high graphics", "caption": "Dawn" },
-      { "file": "screenshot-rower-3d-midday-canvas.png", "alt": "Midday sun on the river, sculler and pace ghosts side by side, extra-high graphics", "caption": "Midday" },
-      { "file": "screenshot-rower-3d-live-fleet-canvas.png", "alt": "Other live rowers ahead on the same course, extra-high graphics", "caption": "Live rowers" },
-      { "file": "screenshot-activity.png", "alt": "Rowing screen with the live HUD: split, rate, power, heart rate and distance, high graphics", "caption": "Your numbers, live" },
-      { "file": "screenshot-route-selection.png", "alt": "Route selection with the course map and row setup, medium graphics", "caption": "Pick a route" }
+      {
+        "file": "screenshot-rower-3d-golden-canvas.png",
+        "alt": "A single scull racing two pace ghosts at golden hour, with the live HUD, extra-high graphics",
+        "caption": "Golden hour"
+      },
+      {
+        "file": "screenshot-rower-3d-dawn-canvas.png",
+        "alt": "Dawn light on the river as a sculler races two pace ghosts, extra-high graphics",
+        "caption": "Dawn"
+      },
+      {
+        "file": "screenshot-rower-3d-midday-canvas.png",
+        "alt": "Midday sun on the river, sculler and pace ghosts side by side, extra-high graphics",
+        "caption": "Midday"
+      },
+      {
+        "file": "screenshot-rower-3d-live-fleet-canvas.png",
+        "alt": "Other live rowers ahead on the same course, extra-high graphics",
+        "caption": "Live rowers"
+      },
+      {
+        "file": "screenshot-activity.png",
+        "alt": "Rowing screen with the live HUD: split, rate, power, heart rate and distance, high graphics",
+        "caption": "Your numbers, live"
+      },
+      {
+        "file": "screenshot-route-selection.png",
+        "alt": "Route selection with the course map and row setup, medium graphics",
+        "caption": "Pick a route"
+      }
     ]
   },
   "faq": {
@@ -147,32 +195,73 @@
       },
       {
         "q": "Is it free?",
-        "a": "Yes. VirtualRow is free and open source under the MIT licence. There is no subscription."
+        "a": "Yes. VirtualRow is free and open source under the MIT licence, and an intervals.icu account is free too. There is no subscription."
       },
       {
         "q": "Which accounts do I need, and why?",
-        "a": "None for the {demoRouteName} demo. Sign in with intervals.icu (free) to import rownative.icu courses, row your planned workout and upload your rows. Link Concept2 Logbook only if you want rows pushed there."
+        "a": "An intervals.icu account is required (it's free): VirtualRow uses it to sign you in, import rownative.icu courses, row your planned workout and upload your rows. Concept2 Logbook is optional, link it only if you want rows pushed there. You can open the {demoRouteName} demo before you sign up."
       },
       {
         "q": "What happens to my data?",
         "a": "Your rows go to the services you connect: intervals.icu and, if you link it, Concept2 Logbook. Live rowers share only your position on the course, and only after you opt in. There are no ad trackers."
       }
-    ]
+    ],
+    "requirements": {
+      "title": "What you need",
+      "items": [
+        {
+          "title": "An intervals.icu account",
+          "body": "Required, and free. It signs you in, imports rownative.icu courses, loads your planned workout and stores your rows. <a href=\"https://intervals.icu\">Create one at intervals.icu</a>."
+        },
+        {
+          "title": "Chrome or Edge with WebGPU",
+          "body": "On Windows, macOS, ChromeOS or Android. Safari, Firefox and iPhone or iPad browsers can't pair a rower."
+        },
+        {
+          "title": "A Bluetooth rower",
+          "body": "A Concept2 PM5 or any FTMS rowing machine. A heart-rate strap is optional."
+        }
+      ]
+    }
   },
   "cta": {
     "title": "Ready to row?",
-    "body": "Open the demo in Chrome or Edge and take a stroke. Your rower is optional.",
-    "primary": { "href": "./app/", "label": "Row the Charles demo" },
-    "secondary": { "href": "evolution.html", "label": "See how VirtualRow grew" }
+    "body": "Sign in with your free intervals.icu account, pair your rower and take a stroke. Or open the demo first.",
+    "primary": {
+      "href": "/virtualrow/app/",
+      "label": "Row the Charles demo"
+    },
+    "secondary": {
+      "href": "/virtualrow/evolution.html",
+      "label": "See how VirtualRow grew"
+    }
   },
   "footer": {
     "links": [
-      { "href": "evolution.html", "label": "How it grew" },
-      { "href": "changelog.html", "label": "Change log" },
-      { "href": "developers.html", "label": "Developers" },
-      { "href": "https://github.com/maximum-trainer/virtualrow", "label": "GitHub" },
-      { "href": "https://github.com/maximum-trainer/virtualrow/issues", "label": "Report an issue" },
-      { "href": "https://github.com/maximum-trainer/virtualrow/blob/main/LICENSE", "label": "MIT licence" }
+      {
+        "href": "/virtualrow/evolution.html",
+        "label": "How it grew"
+      },
+      {
+        "href": "/virtualrow/changelog.html",
+        "label": "Change log"
+      },
+      {
+        "href": "/virtualrow/developers.html",
+        "label": "Developers"
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow",
+        "label": "GitHub"
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/issues",
+        "label": "Report an issue"
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/blob/main/LICENSE",
+        "label": "MIT licence"
+      }
     ]
   },
   "developers": {
@@ -182,19 +271,57 @@
     "stackTitle": "Built with",
     "stackBody": "No native apps, no plugins: open web standards running in a Chromium browser tab.",
     "stack": [
-      "Svelte 5", "SvelteKit 2", "TypeScript (strict)", "Vite 7", "WebGPU + WGSL", "Effect-TS",
-      "Web Bluetooth API", "MapLibre GL", "Chart.js", "Cloudflare Workers + D1", "Vitest", "Playwright"
+      "Svelte 5",
+      "SvelteKit 2",
+      "TypeScript (strict)",
+      "Vite 7",
+      "WebGPU + WGSL",
+      "Effect-TS",
+      "Web Bluetooth API",
+      "MapLibre GL",
+      "Chart.js",
+      "Cloudflare Workers + D1",
+      "Vitest",
+      "Playwright"
     ],
     "docsTitle": "Technical documentation",
     "docsBody": "How the app is built, deployed, rendered and operated.",
     "docs": [
-      { "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/architecture.md", "title": "Application architecture", "body": "Layers, ports and adapters, how BLE data reaches the 3D scene, and what the Cloudflare Worker serves." },
-      { "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/rendering.md", "title": "Graphics rendering", "body": "The hand-written WebGPU engine: pass order, the authored-GLB kit, performance tiers ({tierList}) and visual tests." },
-      { "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/deploy.md", "title": "Deployment", "body": "The <code>dev</code> + <code>main</code> topology on GitHub Pages, Cloudflare Workers and D1, free-tier limits included." },
-      { "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/observability.md", "title": "Observability &amp; triage", "body": "How telemetry and crash reports flow into D1 and become GitHub issues, and how a developer picks one up." },
-      { "href": "https://github.com/maximum-trainer/virtualrow/blob/main/agents.md", "title": "Implementation rules", "body": "The authoritative rulebook: outside-in TDD, strict TypeScript ratchet, verification gates, GPU-runner traps." },
-      { "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/d1.md", "title": "D1 operations", "body": "Schema, migrations, local dev, token scope and rotation for the Cloudflare D1 backing store." },
-      { "href": "https://github.com/maximum-trainer/virtualrow/blob/main/README.md", "title": "README &amp; local development", "body": "Install, run the dev server, the test commands and how to contribute." }
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/architecture.md",
+        "title": "Application architecture",
+        "body": "Layers, ports and adapters, how BLE data reaches the 3D scene, and what the Cloudflare Worker serves."
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/rendering.md",
+        "title": "Graphics rendering",
+        "body": "The hand-written WebGPU engine: pass order, the authored-GLB kit, performance tiers ({tierList}) and visual tests."
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/deploy.md",
+        "title": "Deployment",
+        "body": "The <code>dev</code> + <code>main</code> topology on GitHub Pages, Cloudflare Workers and D1, free-tier limits included."
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/observability.md",
+        "title": "Observability &amp; triage",
+        "body": "How telemetry and crash reports flow into D1 and become GitHub issues, and how a developer picks one up."
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/blob/main/agents.md",
+        "title": "Implementation rules",
+        "body": "The authoritative rulebook: outside-in TDD, strict TypeScript ratchet, verification gates, GPU-runner traps."
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/blob/main/docs/d1.md",
+        "title": "D1 operations",
+        "body": "Schema, migrations, local dev, token scope and rotation for the Cloudflare D1 backing store."
+      },
+      {
+        "href": "https://github.com/maximum-trainer/virtualrow/blob/main/README.md",
+        "title": "README &amp; local development",
+        "body": "Install, run the dev server, the test commands and how to contribute."
+      }
     ]
   }
 }

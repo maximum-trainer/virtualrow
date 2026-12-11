@@ -1,6 +1,5 @@
-// #542 P0: client-rendered SPA, the same runtime model as the React build.
-// `ssr = false` — there is no server rendering; the renderer is a browser-only
-// WebGPU/WebGL surface. `prerender = true` with adapter-static emits the
-// `index.html` fallback so every route is served by the static host.
+// Two route groups share the build (#1258 D1-b): `(app)` is the client-rendered
+// simulator (its own +layout.ts sets `ssr = false`), `(site)` the prerendered
+// marketing pages. `prerender = true` with adapter-static emits the
+// `index.html` fallback so every app route is served by the static host.
 export const prerender = true;
-export const ssr = false;
