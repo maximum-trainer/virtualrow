@@ -260,7 +260,8 @@ const SAME_LIGHT_COS = 0.99999;
 
 /**
  * Whether `cache` still covers the slice `need` (a computed cascade) under
- * `lightDirection` with the static casters at `version`.
+ * `lightDirection` with the static casters at `version`, and is no more than
+ * twice the margin wider than it.
  */
 export const staticCacheHolds = (
   cache: StaticCascadeCache,
@@ -273,6 +274,9 @@ export const staticCacheHolds = (
   const ll = Math.hypot(lx, ly, lz) || 1;
   const cos = (lx * cache.lightDir[0] + ly * cache.lightDir[1] + lz * cache.lightDir[2]) / ll;
   if (cos < SAME_LIGHT_COS) return false;
+  // A slice that has shrunk well inside the cache (a first frame fitted on a
+  // wider view) refits, or every texel stays that much coarser for good.
+  if (cache.radius > need.radius * (1 + 2 * STATIC_CACHE_MARGIN)) return false;
   const d = Math.hypot(need.centre[0] - cache.centre[0], need.centre[1] - cache.centre[1], need.centre[2] - cache.centre[2]);
   return d + need.radius <= cache.radius;
 };
