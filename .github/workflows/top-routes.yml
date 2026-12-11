@@ -1,0 +1,57 @@
+# Weekly cache of the 20 most-rowed routes (#1194 FR4).
+#
+# The production Worker ranks last week's (Sunday–Saturday, UTC) routes from
+# the #1086 session rows at `GET /api/routes/top`. This job runs early every
+# Sunday, writes `public/assets/rownative/top-routes.json` and opens a PR into
+# `dev` with the change. The landmark-coverage report (#1194 FR1) reads it to
+# pick the top-20 courses.
+#
+# No secrets: the endpoint is public counts. If `VITE_API_BASE_URL` is unset,
+# the Worker is unreachable or the week has no rows, the script keeps the
+# previous file and the job stays green.
+
+name: Top routes cache (weekly)
+
+on:
+  schedule:
+    # Sundays 02:23 UTC, once Saturday is over everywhere the Worker sees.
+    - cron: '23 2 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  cache:
+    if: github.repository == 'maximum-trainer/virtualrow'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Cache last week's top routes
+        env:
+          TOP_ROUTES_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: node scripts/cache-top-routes.mjs
+
+      - name: Open a PR with the refreshed ranking
+        uses: peter-evans/create-pull-request@v8
+        with:
+          base: dev
+          commit-message: 'chore(routes): refresh weekly top routes (#1194)'
+          title: 'chore(routes): refresh weekly top routes'
+          body: |
+            Automated weekly refresh of `public/assets/rownative/top-routes.json`
+            from the production Worker's `GET /api/routes/top`.
+
+            See #1194 FR4.
+          branch: chore/top-routes-refresh
+          delete-branch: true
+          add-paths: public/assets/rownative/top-routes.json
