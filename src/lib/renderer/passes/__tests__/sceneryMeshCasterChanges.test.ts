@@ -128,4 +128,65 @@ describe('static caster changes carry where they happened (#1149)', () => {
     // Recent ones are still scoped.
     expect(pass.staticCastersChangedSince(pass.staticCasterVersion - 1, () => false)).toBe(false);
   });
+
+  describe('a mesh getting its first casters is an add the cache can draw on top (#1149)', () => {
+    it('names the meshes whose first instances arrived since the version', () => {
+      registerMesh(pass, 'tree');
+      registerMesh(pass, 'barn');
+      const v = pass.staticCasterVersion;
+      pass.setInstances('tree', [at(10, 0, 0)]);
+      pass.setInstances('barn', [at(20, 0, 0)]);
+      expect(pass.staticCasterAddsSince(v, () => true)).toEqual(['tree', 'barn']);
+    });
+
+    it('is empty when nothing changed and skips adds the cascade cannot reach', () => {
+      registerMesh(pass, 'tree');
+      const v = pass.staticCasterVersion;
+      expect(pass.staticCasterAddsSince(v, () => true)).toEqual([]);
+      pass.setInstances('tree', [at(900, 0, 0)]);
+      expect(pass.staticCasterAddsSince(v, () => false)).toEqual([]);
+    });
+
+    it('moving or dropping casters it can reach needs a redraw (null)', () => {
+      registerMesh(pass, 'tree');
+      pass.setInstances('tree', [at(0, 0, 0)]);
+      const v = pass.staticCasterVersion;
+      pass.setInstances('tree', [at(5, 0, 0)]);
+      expect(pass.staticCasterAddsSince(v, () => true)).toBeNull();
+      const w = pass.staticCasterVersion;
+      pass.unregister('tree');
+      expect(pass.staticCasterAddsSince(w, () => true)).toBeNull();
+    });
+
+    it('an add followed by a move of the same mesh is no longer a pure add', () => {
+      registerMesh(pass, 'tree');
+      const v = pass.staticCasterVersion;
+      pass.setInstances('tree', [at(0, 0, 0)]);
+      pass.setInstances('tree', [at(3, 0, 0)]);
+      expect(pass.staticCasterAddsSince(v, () => true)).toBeNull();
+    });
+
+    it('a version older than the kept history needs a redraw', () => {
+      registerMesh(pass, 'tree');
+      const v = pass.staticCasterVersion;
+      pass.setInstances('tree', [at(0, 0, 0)]);
+      for (let i = 0; i < 200; i += 1) pass.setInstances('tree', [at(1000 + i, 0, 0)]);
+      expect(pass.staticCasterAddsSince(v, () => false)).toBeNull();
+    });
+
+    it('forEachShadowCasterIn can be limited to named meshes', () => {
+      registerMesh(pass, 'tree');
+      registerMesh(pass, 'barn');
+      pass.setInstances('tree', [at(0, 0, 0)]);
+      pass.setInstances('barn', [at(0, 0, 0)]);
+      // An identity projection keeps everything inside [-1, 1].
+      const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      const all: string[] = [];
+      pass.forEachShadowCasterIn(identity, (m) => all.push(m.id), 'static');
+      expect(all.sort()).toEqual(['barn', 'tree']);
+      const some: string[] = [];
+      pass.forEachShadowCasterIn(identity, (m) => some.push(m.id), 'static', new Set(['barn']));
+      expect(some).toEqual(['barn']);
+    });
+  });
 });

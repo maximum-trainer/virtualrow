@@ -870,6 +870,8 @@ export const createRideScene = async (
   const cascadeDrawn = [false, false, false, false];
   // #1187 FR3 — each cascade's static-cache footprint.
   const staticCaches = [createStaticCascadeCache(), createStaticCascadeCache(), createStaticCascadeCache(), createStaticCascadeCache()];
+  // #1149 — per cascade, the kit meshes to add to its kept static tile this frame.
+  const staticAdds = [new Set<string>(), new Set<string>(), new Set<string>(), new Set<string>()];
   // #1187 FR5 — the GPU-time governor: render scale first, then a far
   // cascade where shedding it pays, then a tier on the next row. Per scene,
   // so a device-lost rebuild starts it fresh.
@@ -3825,12 +3827,24 @@ export const createRideScene = async (
           // #1149 — a caster change this cascade cannot reach (a kit mesh
           // registering half a kilometre ahead) keeps the cache: it was a
           // full static redraw in that frame, 120-170 ms spikes at 4x.
-          if (cache.valid && cache.version !== version && !sceneryMeshPass.staticCastersChangedSince(cache.version, (box) => box === null || staticCacheCovers(cache, box))) {
-            cache.version = version;
+          // A change it can reach that only adds a mesh's first casters is
+          // drawn on top of the kept tile (`staticAdd`), not a full redraw.
+          const added = staticAdds[i]!;
+          added.clear();
+          if (cache.valid && cache.version !== version) {
+            const adds = sceneryMeshPass.staticCasterAddsSince(cache.version, (box) => box === null || staticCacheCovers(cache, box));
+            if (adds) {
+              for (const id of adds) added.add(id);
+              cache.version = version;
+            }
           }
           const holds = staticCacheHolds(cache, need, lightDirection, version);
-          if (!holds) refitStaticCascadeCache(cache, need, lightDirection, version, atlas.tileSize);
+          if (!holds) {
+            refitStaticCascadeCache(cache, need, lightDirection, version, atlas.tileSize);
+            added.clear();
+          }
           dst.staticRedraw = !holds;
+          dst.staticAdd = added;
           dst.viewProj.set(cache.viewProj);
           shadowCpu.cascadeViewProj[i].set(cache.viewProj);
           shadowCpu.cascadeRadius[i] = cache.radius;
