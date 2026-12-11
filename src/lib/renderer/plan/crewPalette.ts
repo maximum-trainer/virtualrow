@@ -30,8 +30,18 @@ import {
   type AppearanceSlot,
   type HairstyleId,
   type HatId,
+  OAR_BLADE_PALETTE,
 } from '../../scene/rowerAppearance';
 import type { RowerAppearancePreference } from '../../adapters/rowerAppearanceService';
+import type { PresenceAppearance, PresenceBoat } from '../../adapters/presenceService';
+import {
+  BLADE_PATTERNS,
+  bladePatternCode,
+  hexToSrgb,
+  isBladePattern,
+  packSrgb,
+  type BladePatternId,
+} from '../../domain/bladePattern';
 
 /** The five slots the picker UI exposes (`rowerAppearance.AppearanceSlot`). */
 export type CrewSlot = AppearanceSlot;
@@ -53,6 +63,12 @@ export interface CrewPalette {
   readonly riggers?: readonly [number, number, number, number];
   readonly oarShaft?: readonly [number, number, number, number];
   readonly oarBlade?: readonly [number, number, number, number];
+  /**
+   * #1142 FR3 — the blades' club colours as the instance `paint` record:
+   * [pattern code, base sRGB packed, accent sRGB packed, 0]. Absent keeps
+   * the blade's vertex colour.
+   */
+  readonly bladePaint?: readonly [number, number, number, number];
 }
 
 /** A primitive the palette recolours: a crew slot (#578) or a boat slot (#650). */
@@ -86,6 +102,7 @@ export const crewPaletteFromPresence = (p: {
   readonly hat: readonly [number, number, number];
   readonly hairstyle?: string;
   readonly hatStyle?: string;
+  readonly boat?: PresenceBoat;
 }): CrewPalette => ({
   top: [p.top[0], p.top[1], p.top[2], 1.0],
   shorts: [p.shorts[0], p.shorts[1], p.shorts[2], 1.0],
@@ -94,7 +111,69 @@ export const crewPaletteFromPresence = (p: {
   hat: [p.hat[0], p.hat[1], p.hat[2], 1.0],
   hairstyle: (p.hairstyle ?? DEFAULT_CREW_PALETTE.hairstyle) as HairstyleId,
   hatStyle: (p.hatStyle ?? DEFAULT_CREW_PALETTE.hatStyle) as HatId,
+  // #1142 FR3 / FR4 — the rower's own hull and club blades, when sent.
+  ...(p.boat
+    ? {
+        hull: srgbToLinearRgba(p.boat.hull),
+        oarBlade: srgbToLinearRgba(p.boat.blade),
+        bladePaint: bladePaintFor(
+          isBladePattern(p.boat.bladePattern) ? p.boat.bladePattern : 'plain',
+          p.boat.blade,
+          p.boat.bladeAccent,
+        ),
+      }
+    : {}),
 });
+
+const srgbToLinearRgba = (c: readonly [number, number, number]): [number, number, number, number] => [
+  srgbToLinear(c[0]),
+  srgbToLinear(c[1]),
+  srgbToLinear(c[2]),
+  1,
+];
+
+/** #1142 FR3 — the instance paint record for a blade pattern and two sRGB colours. */
+export const bladePaintFor = (
+  pattern: BladePatternId,
+  base: readonly [number, number, number],
+  accent: readonly [number, number, number],
+): [number, number, number, number] => [bladePatternCode(pattern), packSrgb(base), packSrgb(accent), 0];
+
+const accentHex = (id: string): string =>
+  (OAR_BLADE_PALETTE.find((option) => option.id === id) ?? OAR_BLADE_PALETTE[1] ?? OAR_BLADE_PALETTE[0])!.hex;
+
+/**
+ * #1142 FR3 / FR4 — what the local rower publishes for their boat: hull,
+ * blade base and accent as sRGB, and the pattern id.
+ */
+export const presenceBoatFromPreference = (preference: RowerAppearancePreference): PresenceBoat => {
+  const boat = resolveBoatColors(preference);
+  return {
+    hull: hexToSrgb(boat.hull),
+    blade: hexToSrgb(boat.oarBlade),
+    bladeAccent: hexToSrgb(accentHex(preference.bladeAccent)),
+    bladePattern: isBladePattern(preference.bladePattern) ? preference.bladePattern : BLADE_PATTERNS[0],
+  };
+};
+
+/** #1083 D5 + #1142 — the whole appearance the local rower publishes. */
+export const presenceAppearanceFromPreference = (
+  preference: RowerAppearancePreference,
+  crew: 'male' | 'female',
+): PresenceAppearance => {
+  const palette = paletteFromPreference(preference);
+  return {
+    crew,
+    top: [palette.top[0], palette.top[1], palette.top[2]],
+    shorts: [palette.shorts[0], palette.shorts[1], palette.shorts[2]],
+    shoes: [palette.shoes[0], palette.shoes[1], palette.shoes[2]],
+    hair: [palette.hair[0], palette.hair[1], palette.hair[2]],
+    hat: [palette.hat[0], palette.hat[1], palette.hat[2]],
+    ...(palette.hairstyle ? { hairstyle: palette.hairstyle } : {}),
+    ...(palette.hatStyle ? { hatStyle: palette.hatStyle } : {}),
+    boat: presenceBoatFromPreference(preference),
+  };
+};
 
 /**
  * The engine-side mirror of `SLOT_NODE_PATTERNS` from
@@ -224,6 +303,11 @@ export const paletteFromPreference = (
     riggers: boatHexToRgba(boat.riggers),
     oarShaft: boatHexToRgba(boat.oarShaft),
     oarBlade: boatHexToRgba(boat.oarBlade),
+    bladePaint: bladePaintFor(
+      isBladePattern(preference.bladePattern) ? preference.bladePattern : 'plain',
+      hexToSrgb(boat.oarBlade),
+      hexToSrgb(accentHex(preference.bladeAccent)),
+    ),
     top: hexToRgba(colors.top),
     shorts: hexToRgba(colors.shorts),
     shoes: hexToRgba(colors.shoes),
