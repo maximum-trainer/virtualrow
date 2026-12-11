@@ -50,16 +50,14 @@ describe('basinsForRoute (#1033 — half-disc centred on the terminus)', () => {
     expect(finish.outwardAngle).toBeCloseTo(Math.PI / 2, 1);
   });
 
-  it('still returns two basins on a closed loop (AC10 loop case)', () => {
+  it('gives a closed loop no basin at all (#1183 case 3: no double draw)', () => {
     const pts = [vec3(0, 0, 0), vec3(100, 0, 0), vec3(100, 0, -100), vec3(0, 0, -100)];
     const { start, finish } = basinsForRoute(pts, { closed: true });
-    expect(start.radius).toBeCloseTo(BASIN_RADIUS_M);
-    expect(finish.radius).toBeCloseTo(BASIN_RADIUS_M);
-    // On a closed loop both basins sit on the terminus itself (0, 0, 0).
-    expect(start.center[0]).toBeCloseTo(0, 0);
-    expect(start.center[2]).toBeCloseTo(0, 0);
-    expect(finish.center[0]).toBeCloseTo(0, 0);
-    expect(finish.center[2]).toBeCloseTo(0, 0);
+    expect(start.radius).toBe(0);
+    expect(finish.radius).toBe(0);
+    const curve = new RouteCurve(pts, true);
+    const strip = buildWaterStrip(curve, { divisions: 8 });
+    expect(appendBasinDiscsToStrip(strip, curve)).toBe(strip);
   });
 
   it('honours a custom radius', () => {

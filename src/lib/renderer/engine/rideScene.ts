@@ -194,7 +194,7 @@ import {
 } from './fleet';
 import { DEFAULT_WATER_HALF_WIDTH_M, buildWaterStrip } from '../plan/waterStrip';
 import { GLB_WATER_MARGIN_METRES, lakeWater, poolsOffWater, routeWaterFootprint, surfaceAt, withBasins, withLakes } from '../plan/waterFootprint';
-import { basinBuoyPosition, basinsForRoute } from '../plan/basinFootprint';
+import { basinBuoyPosition, basinTurnFor, basinsForCurve } from '../plan/basinFootprint';
 import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
 import { assetUrl } from '../../utils/assetUrl';
 import { loadSceneryManifest } from '../../utils/sceneryManifest';
@@ -863,19 +863,21 @@ export const createRideScene = async (
   // triangles over them give way to the water pass that draws the discs
   // (#929). On the fallback smoke-page curve we still add them so smoke
   // scenes show a consistent basin footprint.
-  const basinFootprints = basinsForRoute(
-    waterCurveSource.map(([x, y, z]) => vec3(x, y, z)),
-    { closed: isSceneryRoute(opts.route) ? !!opts.route.isClosedLoop : false },
+  // #1183 FR1 / D6 — each basin's diameter is the river's own width at its
+  // end of the course, read from the same edges as the strips.
+  const basinFootprints = basinsForCurve(
+    waterCurve,
+    stripEdgesForProgress ? { edgesForProgress: stripEdgesForProgress } : {},
   );
-  const basinOutlines = [
-    { centerX: basinFootprints.start.center[0], centerZ: basinFootprints.start.center[2], radius: basinFootprints.start.radius },
-    { centerX: basinFootprints.finish.center[0], centerZ: basinFootprints.finish.center[2], radius: basinFootprints.finish.radius },
-  ];
-  // The turning buoy sits in the middle of each half-disc, not on the
-  // terminus where it hid under the boat's start pose (`basinBuoyPosition`).
-  const basinBuoyPlacements = [basinFootprints.start, basinFootprints.finish]
+  const basinList = basinFootprints ? [basinFootprints.start, basinFootprints.finish] : [];
+  const basinOutlines = basinList.map((b) => ({ centerX: b.center[0], centerZ: b.center[2], radius: b.radius }));
+  // #1183 FR6 — the scull's turn, sized to fit the smaller basin.
+  const basinTurn = basinTurnFor(basinFootprints);
+  // The turning buoy sits at the centre of the scull's loop, out from the
+  // terminus (`basinBuoyPosition`), not under the boat's start pose.
+  const basinBuoyPlacements = basinList
     .filter((b) => b.radius > 0)
-    .map((b) => basinBuoyPosition(b));
+    .map((b) => basinBuoyPosition(b, basinTurn.offset));
   const routeWaterWithBasins = withBasins(routeWater, basinOutlines);
   const rejectOnWater = hasRouteCurve ? routeWaterWithBasins : { contains: () => false };
   // #742 FR5 — where the lake polygons are drawn, the banks laid along the
@@ -2605,7 +2607,7 @@ export const createRideScene = async (
       totalDistanceMeters,
       curveLength,
       0,
-      { reversible: !!opts.reversible, motion: playerMotion },
+      { reversible: !!opts.reversible, motion: playerMotion, basinTurn },
     );
     // #571 wake foam: run the CPU particle sim before the pass encodes.
     // `isMoving` gates on both `isPlaying` AND the holdBoat/finished state
@@ -2689,7 +2691,7 @@ export const createRideScene = async (
     // still lands on the bank is a marker only.
     const ghostLanes = ghostLanesFor(1 + Math.min(extraGhostCap, extraGhostSources.length));
     const ghostLane0 = ghostLanes.slots[0];
-    const ghostPlacementOpts = { reversible: !!opts.reversible } as const;
+    const ghostPlacementOpts = { reversible: !!opts.reversible, basinTurn } as const;
     const ghostInfo = placeGhost(
       ghostPlacement,
       routeCurve,
