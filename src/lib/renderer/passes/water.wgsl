@@ -14,6 +14,13 @@ struct Frame {
   _pad1: f32,
   fog: vec4<f32>,
   time: f32,
+  // #1146 FR1/FR5 — the water state: the breeze in the scenery (unused
+  // here), the slope scale of every wave train and the extra on the short
+  // ones. Flat packs (_, 1, 1): today's surface. In what was the implicit
+  // padding before the trailing vec3, so the struct stays 272 B.
+  windStrength: f32,
+  waveScale: f32,
+  chopScale: f32,
   _pad2: vec3<f32>,
 };
 
@@ -129,7 +136,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let toCam = frame.camPos - in.worldPos;
   let camDist = length(toCam.xz);
   let v = normalize(toCam);
-  var g = waterSlope(in.worldXZ, frame.time, camDist);
+  var g = waterSlope(in.worldXZ, frame.time, camDist, frame.waveScale, frame.chopScale);
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
   if (fx.flags.x > 0.5 && camDist < 120.0) {
     let e = 0.15;

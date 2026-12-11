@@ -143,6 +143,11 @@ export interface RideRendererOptions {
    */
   readonly conditions?: string;
   /**
+   * #1146 FR1/FR5 — the rower's water state (`flat` | `light-chop` |
+   * `headwind-chop`). Omitted = Flat: today's water with a light breeze.
+   */
+  readonly waterState?: string;
+  /**
    * #728 VP-10 FR2 — the engine reports where the race ghost's marker goes
    * (CSS px over the canvas, and the gap in metres) whenever it moves, and
    * null when it hides (ghost within 30 m, off screen, or none).
@@ -254,6 +259,8 @@ export interface RideRenderer {
    * frame, with no reattach. Optional so a test fake can skip it.
    */
   setConditions?(conditions: string): void;
+  /** #1146 FR1/FR5 — switch the water state on the next frame, no reattach. */
+  setWaterState?(state: string): void;
   /**
    * #733 VP-15 — the HUD's covered area changed (resize, fullscreen, the
    * workout panel showing or hiding). Reframes on the next frame, no

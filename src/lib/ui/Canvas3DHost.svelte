@@ -87,6 +87,11 @@
      * omitted = the engine default (summer).
      */
     season?: string;
+    /**
+     * #1146 FR1/FR5 — the rower's water state. Passed at attach; a later
+     * change goes through `handle.setWaterState`. Omitted = Flat.
+     */
+    waterState?: string;
     /** #893 FR3 — towards the real sun for this row; passed at attach. Omitted = each preset's own sun. */
     sun?: readonly [number, number, number];
     /** #542 AC11: notify the ride view when the backend state changes so it
@@ -137,6 +142,7 @@
     viewportInsets,
     conditions,
     season,
+    waterState,
     sun,
     onBackend,
     onLoadPhase,
@@ -164,6 +170,13 @@
     const next = conditions;
     if (!next || !liveHandle) return;
     liveHandle.setConditions?.(next);
+  });
+
+  // #1146 FR1/FR5 — forward water-state changes the same way.
+  $effect(() => {
+    const next = waterState;
+    if (!next || !liveHandle) return;
+    liveHandle.setWaterState?.(next);
   });
 
   // #733 VP-15 FR1 — forward the HUD's covered area as it changes.
@@ -242,6 +255,7 @@
           appearance,
           conditions,
           season,
+          waterState,
           sun,
           viewportInsets,
           reversible,

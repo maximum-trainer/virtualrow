@@ -26,6 +26,7 @@ struct Frame {
 // mix factor applied as `shade *= mix(1.0, ao, aoStrength)`. Vertices
 // whose source GLB does not carry a baked `_AO` read 1.0 from the
 // shared default buffer, so z has no effect on unbaked kit rungs.
+// w (#1146 FR1): the water state's wind strength, 0..1, for the sway.
 @group(0) @binding(2) var<uniform> vegetation: vec4<f32>;
 // One record per instance (96 B, `SCENERY_INSTANCE_BYTES`). `tint.rgb` is
 // the colour, `tint.a` how far the authored colour moves to it; `fx.x` is
@@ -41,7 +42,13 @@ struct SceneryInstance {
 // #726 VP-08 FR3 — per mesh: x the frame time it was registered, y the fade
 // length in seconds, z the visibility distance beyond which there is no
 // fade (`sceneryReveal.ts` holds the same curve on the CPU).
-@group(1) @binding(2) var<uniform> reveal: vec4<f32>;
+// #1146 FR1 — `motion.x` the mesh's sway kind (0 none, 1 crown, 2 plant,
+// 3 flag; `plan/sceneryWind.ts`); y..w reserved.
+struct MeshParams {
+  reveal: vec4<f32>,
+  motion: vec4<f32>,
+};
+@group(1) @binding(2) var<uniform> meshParams: MeshParams;
 // #846 FR5 — the mesh's albedo texture (1×1 white for a flat-colour mesh);
 // a vertex samples it where its `uv.z` is 1.
 @group(1) @binding(3) var albedoTex: texture_2d<f32>;
@@ -76,7 +83,13 @@ struct VsOut {
 @vertex
 fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   let model = instances[ii].model;
-  let world = model * vec4<f32>(in.position, 1.0);
+  let foot = model[3].xyz;
+  let seed = treeSeed(foot.x, foot.z);
+  // #1146 FR1 — crowns, reeds and flags sway in the wind. A leaf is a
+  // vertex the decoder coded 2 (deciduous) or 3 (evergreen) in uv.z.
+  let leafVertex = in.uv.z > 1.5 && in.uv.z < 3.5;
+  let rest = model * vec4<f32>(in.position, 1.0);
+  let world = vec4<f32>(rest.xyz + scenerySway(meshParams.motion.x, vegetation.w, frame.time, rest.xyz, foot, leafVertex, seed), 1.0);
   let n = (model * vec4<f32>(in.normal, 0.0)).xyz;
 
   var out: VsOut;
@@ -90,7 +103,7 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   out.worldPos = world.xyz;
   out.viewZ = -(frame.view * world).z;
   out.uv = in.uv;
-  out.treeSeed = treeSeed(model[3].x, model[3].z);
+  out.treeSeed = seed;
   out.ao = in.ao;
   return out;
 }
@@ -120,6 +133,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // seconds instead of popping in at full opacity. Interleaved gradient
   // noise on the pixel picks which fragments survive, so the opaque pass
   // keeps writing depth and needs no sorting.
+  let reveal = meshParams.reveal;
   var revealA = select(clamp((frame.time - reveal.x) / reveal.y, 0.0, 1.0), 1.0, in.worldDist > reveal.z);
   // #725 FR7 — small detail is drawn only to `reveal.w` metres, and
   // dithers out over the last fifth of that rather than popping.

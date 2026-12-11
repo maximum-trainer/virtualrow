@@ -3,6 +3,7 @@ import { makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { createFrameUniformBuffer, FRAME_UNIFORMS_FLOATS, packFrameUniforms } from '../uniforms';
 import { mat4 } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
+import type { FrameUniforms } from '../frameGraph';
 
 const buildFrame = () => ({
   view: mat4(),
@@ -81,5 +82,23 @@ describe('frame lighting uniforms (#730 VP-12)', () => {
     const p = packFrameLighting(conditionsToFrameLighting('overcast'));
     expect(p[3]).toBeCloseTo(0.35, 6);
     expect(p[7]).toBe(0);
+  });
+});
+
+describe('water state in the frame uniform (#1146 FR1/FR5)', () => {
+  it('packs Flat (no wind, waves as shipped) when FrameUniforms omits it', () => {
+    const packed = packFrameUniforms(buildFrame());
+    expect([packed[61], packed[62], packed[63]]).toEqual([0, 1, 1]);
+  });
+
+  it('packs windStrength, waveScale and chopScale into what was padding after time', () => {
+    const frame: FrameUniforms = { ...buildFrame(), windStrength: 1, waveScale: 1.7, chopScale: 2.6 };
+    const packed = packFrameUniforms(frame);
+    expect(packed[61]).toBe(1);
+    expect(packed[62]).toBeCloseTo(1.7, 6);
+    expect(packed[63]).toBeCloseTo(2.6, 6);
+    // Nothing else moved.
+    expect(packed[60]).toBe(42);
+    expect(packed.length).toBe(FRAME_UNIFORMS_FLOATS);
   });
 });
