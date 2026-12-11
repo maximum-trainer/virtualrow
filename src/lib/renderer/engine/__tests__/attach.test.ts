@@ -1249,20 +1249,32 @@ describe('GPU-time governor (#1187 FR5)', () => {
     rowFor(renderer, 5_400);
     expect(renderer._telemetry.surface.renderScale).toBeLessThanOrEqual(0.85);
     expect(renderer._telemetry.surface.width).toBeLessThan(fullWidth);
-    expect(renderer._telemetry.surface.tierDropDue).toBe(false);
+    // The tier changes on the next row, never this one: the scene is not rebuilt mid-row.
+    expect(renderer._telemetry.surface.governorSteps).toBeGreaterThan(0);
     renderer.dispose();
   });
 
   it('sheds the far cascade after the scale steps, then asks for a tier on the next row', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 40;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
-    rowFor(renderer, 15_600);
+    // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the cascade goes.
+    rowFor(renderer, 8_000);
     expect(renderer._telemetry.surface.renderScale).toBe(0.7);
     expect(renderer._telemetry.surface.cascadesShed).toBe(1);
     expect(renderer._telemetry.shadows.cascades).toBe(2);
     rowFor(renderer, 5_200);
     // Shedding saved nothing (the forced GPU time did not move), so it is put back.
     expect(renderer._telemetry.surface.cascadesShed).toBe(0);
+    expect(renderer._telemetry.surface.tierDropDue).toBe(true);
+    renderer.dispose();
+  });
+
+  it('Scenario: the warm-up probe finds 30 ms over budget, so the next row on auto starts a tier lower', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 30;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    rowFor(renderer, 3_000);
+    // Straight to the scale whose pixel cost fits, without waiting out a 5 s window.
+    expect(renderer._telemetry.surface.renderScale).toBe(0.7);
     expect(renderer._telemetry.surface.tierDropDue).toBe(true);
     renderer.dispose();
   });

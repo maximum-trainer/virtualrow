@@ -51,6 +51,14 @@ export const SHED_MIN_SAVING = 0.05;
 /** Between rows, a scale step is given back when the last window used at most this much of the budget. */
 export const RECOVER_HEADROOM = 0.6;
 
+/**
+ * #1187 FR6 — the warm-up probe: the first timed frames after the settle,
+ * drawn behind the loading screen, read as the scene's real cost at this
+ * tier. Over budget, the scale jumps straight to the step a pixel-bound
+ * cost (cost × scale²) says fits, and the next row starts a tier lower.
+ */
+export const PROBE_MS = 1_500;
+
 /** How often the window's p95 is re-read. */
 const EVALUATE_EVERY_MS = 250;
 
@@ -76,6 +84,8 @@ export interface GpuGovernorOptions {
   canShedCascades: boolean;
   /** Start at this index of {@link RENDER_SCALE_STEPS} (a scale carried over from the last scene). */
   scaleIndex?: number;
+  /** #1187 FR6 — read the first {@link PROBE_MS} of timed frames as the warm-up probe. */
+  probe?: boolean;
 }
 
 export interface GpuGovernor {
@@ -85,6 +95,8 @@ export interface GpuGovernor {
   readonly tierDropDue: boolean;
   /** Steps taken this row. */
   readonly steps: number;
+  /** #1187 FR6 — the probe found this tier over budget at full scale. */
+  readonly probeTierDrop: boolean;
   /** Feed one frame. Returns the step taken on it, if any. */
   sample(s: GovernorSample): GovernorAction | null;
   /** Start a new window: the canvas was resized, or the page came back. */
@@ -111,6 +123,8 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   let timed = false;
   let lastP95: number | null = null;
   let shedTried = false;
+  let probing = opts.probe === true;
+  let probeTierDrop = false;
 
   let evaluatedOnce = false;
   const clear = (nowMs: number): void => {
@@ -184,6 +198,9 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     get steps() {
       return steps;
     },
+    get probeTierDrop() {
+      return probeTierDrop;
+    },
     sample(s) {
       if (!Number.isFinite(s.dtMs) || s.dtMs <= 0) return null;
       if (s.dtMs >= 4 && s.dtMs < displayMs) displayMs = s.dtMs;
@@ -198,6 +215,30 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
       next = (next + 1) % CAPACITY;
       if (count < CAPACITY) count += 1;
 
+      if (probing) {
+        if (!timed) {
+          if (s.nowMs - windowStart >= GOVERNOR_SETTLE_MS + PROBE_MS) probing = false;
+          return null;
+        }
+        if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS + PROBE_MS) return null;
+        probing = false;
+        const p95 = p95Since(windowStart);
+        if (p95 === null || p95 <= TARGET_FRAME_MS) return null;
+        probeTierDrop = true;
+        let target = RENDER_SCALE_STEPS.length - 1;
+        for (let i = scaleIndex + 1; i < RENDER_SCALE_STEPS.length; i++) {
+          const k = RENDER_SCALE_STEPS[i] ?? 1;
+          if (p95 * k * k <= TARGET_FRAME_MS) {
+            target = i;
+            break;
+          }
+        }
+        scaleIndex = target;
+        steps += 1;
+        lastP95 = p95;
+        clear(s.nowMs);
+        return 'scale-down';
+      }
       if (s.nowMs - windowStart < GOVERNOR_WINDOW_MS) return null;
       if (evaluatedOnce && s.nowMs - lastEvaluated < EVALUATE_EVERY_MS) return null;
       evaluatedOnce = true;
@@ -217,10 +258,9 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     },
     beginRow(nowMs) {
       if (tierDropDue) {
-        // The shell has started this row a tier lower: start it fresh.
+        // Delivered: the shell builds the next scene a tier lower. Until it
+        // does, this one keeps the scale it settled on.
         tierDropDue = false;
-        scaleIndex = 0;
-        cascadesShed = 0;
       } else if (scaleIndex > 0 && lastP95 !== null && lastP95 <= budget() * RECOVER_HEADROOM) {
         scaleIndex -= 1;
       }

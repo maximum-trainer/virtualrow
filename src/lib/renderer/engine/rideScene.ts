@@ -822,7 +822,9 @@ export const createRideScene = async (
   // #1187 FR5 — the GPU-time governor: render scale first, then a far
   // cascade where shedding it pays, then a tier on the next row. Per scene,
   // so a device-lost rebuild starts it fresh.
-  const governor = createGpuGovernor({ nowMs: now(), canShedCascades: atlas.cascades > 1 });
+  // #1187 FR6 — its first timed frames, drawn behind the loading screen, are
+  // the warm-up probe of this tier's real cost.
+  const governor = createGpuGovernor({ nowMs: now(), canShedCascades: atlas.cascades > 1, probe: true });
   let governorRow = readRowGeneration();
   // The scale drawn now, ramping toward the governor's over RENDER_SCALE_RAMP_MS.
   let drawnScale = governor.renderScale;
@@ -3739,6 +3741,8 @@ export const createRideScene = async (
     if (row !== governorRow) {
       governorRow = row;
       governor.beginRow(now());
+      // The probe ran before the row began: tell this row it wants a lower tier next time.
+      if (governor.probeTierDrop) noteRowTierDropDue();
     }
     if (resuming) governor.reset(now());
     else if (realDtMs > 0) {
@@ -3750,13 +3754,13 @@ export const createRideScene = async (
       });
       if (action) {
         noteRowGovernorStep();
-        if (action === 'tier-drop') noteRowTierDropDue();
+        if (action === 'tier-drop' || governor.probeTierDrop) noteRowTierDropDue();
       }
     }
     setRowRenderScale(governor.renderScale);
     telemetry.surface.governorSteps = governor.steps;
     telemetry.surface.cascadesShed = governor.cascadesShed;
-    telemetry.surface.tierDropDue = governor.tierDropDue;
+    telemetry.surface.tierDropDue = governor.tierDropDue || governor.probeTierDrop;
     if (telemetry.frameStats.frame % GPU_SUMMARY_EVERY_FRAMES === 0) summariseFramePacing(gpuWindow, gpuSummary);
     let draws = 0;
     let otherPasses = 0;
