@@ -14,14 +14,17 @@
   finish lands with the next slice.
 -->
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { attach } from '$lib/renderer/engine/attach';
-  import { resolvePerformanceMode } from '../../components/rower3d/constants';
+  import { resolvePerformanceMode, shouldProbeTiers } from '../../components/rower3d/constants';
+  import { TierProbe } from '$lib/ui/tierProbe.svelte';
+  import { writeAutoTier } from '$lib/adapters/autoTierStore';
   import { getGraphicsStore } from '$lib/ui/graphicsContext';
   import { toEngineRouteCached } from '$lib/ui/sceneryRoute';
   import { measureAttach } from '$lib/renderer/engine/attachMeasure';
-  import { progressFromReports } from '$lib/utils/loadingProgress';
+  import { holdForTierProbe, progressFromReports } from '$lib/utils/loadingProgress';
   import { getSessionStore } from '$lib/ui/sessionContext';
   import { getRideSession } from '$lib/ui/rideSessionContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
@@ -178,9 +181,18 @@
   // sees BOTH (quality + distance) so sprout window / fog look-ahead can be
   // scaled independently.
   const graphics = getGraphicsStore();
+  // #1187 FR6 — with quality on auto and nothing measured on this device yet,
+  // build candidate tiers behind the loading screen, time each one's warm-up
+  // frames on the GPU, and keep the highest that fits (stored for 30 days).
+  const tierProbe = new TierProbe({
+    start: 'medium',
+    onPick: (tier) => writeAutoTier(tier, 'probe'),
+  });
+  if (typeof window !== 'undefined' && graphics?.performanceMode == null && shouldProbeTiers()) tierProbe.begin();
+  onDestroy(() => tierProbe.dispose());
   const resolvedTier = $derived.by(() => {
     if (typeof window === 'undefined') return undefined;
-    return graphics?.performanceMode ?? resolvePerformanceMode();
+    return graphics?.performanceMode ?? tierProbe.tier ?? resolvePerformanceMode();
   });
   const resolvedDistance = $derived.by(() => {
     if (typeof window === 'undefined') return undefined;
@@ -197,7 +209,9 @@
   // throw) the ride view swaps the stage for the "needs WebGPU" screen; the
   // rest of the site stays reachable through the Routes link.
   let canvasBackend = $state<CanvasBackend>('stub');
-  const routeLoadProgress = $derived(progressFromReports(loadReports, canvasBackend === 'unavailable'));
+  const routeLoadProgress = $derived(
+    holdForTierProbe(progressFromReports(loadReports, canvasBackend === 'unavailable'), tierProbe.active),
+  );
 
   // #584 FR1 — on a device loss the engine publishes a user-facing banner on
   // `window.__ROWER3D_BANNER`. We poll it at 250 ms so a reader sees the
@@ -423,6 +437,7 @@
             {rebuildOnRouteChange}
             onBackend={(b) => (canvasBackend = b)}
             onLoadPhase={(phase, status) => (loadReports = new Map(loadReports).set(phase, status))}
+            onWarmupCost={(cost) => tierProbe.report(cost)}
             loadingOverlayShown={() => stageEl?.querySelector('.route-loading-bar') != null}
             {publishLocalPresence}
             {remoteRowersSource}

@@ -204,7 +204,7 @@ import { createPixelProbe } from './pixelProbe';
 import { assembleRenderStats, emptyPanelStats, writePanelStats } from './frameRenderStats';
 import { clearRenderStats, recordRenderStats } from '../renderStats';
 import { noteRowGovernorStep, noteRowTierDropDue, readRowGeneration, recordRowFrame, setRowRenderScale } from '../rowPerformance';
-import { createGpuGovernor, type GovernorAction } from '../plan/gpuGovernor';
+import { createGpuGovernor, type GovernorAction, type ProbeResult } from '../plan/gpuGovernor';
 
 /** #737 FR3 — passes whose draws `renderStats.groups` already counts one by one. */
 const GROUPED_PASSES = new Set(['scenery', 'sceneryMesh', 'buildings']);
@@ -492,6 +492,13 @@ export interface RideSceneOpts {
    * frame is drawn only after the scenery near the start is in.
    */
   onLoadPhase?: (phase: EngineLoadPhase, status: 'done' | 'failed' | 'streaming') => void;
+  /**
+   * #1187 FR6 — called once, when the governor's warm-up probe window has
+   * closed: this tier's GPU p95 at full scale (null without timestamps) and
+   * the budget it is held to. The ride page builds candidate tiers behind
+   * the loading screen and keeps the highest that fits.
+   */
+  onWarmupCost?: (cost: ProbeResult) => void;
   /**
    * #438 FR4 — getter called once per frame for the current roster of
    * live remote rowers. Omitted, the engine never writes a remote-fleet
@@ -832,6 +839,7 @@ export const createRideScene = async (
     canDropTier: hasLowerTier(opts.tier),
   });
   let governorRow = readRowGeneration();
+  let warmupCostSent = false;
   // The scale drawn now, ramping toward the governor's over RENDER_SCALE_RAMP_MS.
   let drawnScale = governor.renderScale;
   let rampFrom = drawnScale;
@@ -3767,6 +3775,10 @@ export const createRideScene = async (
     telemetry.surface.governorSteps = governor.steps;
     telemetry.surface.cascadesShed = governor.cascadesShed;
     telemetry.surface.tierDropDue = governor.tierDropDue || governor.probeTierDrop;
+    if (!warmupCostSent && governor.probeResult) {
+      warmupCostSent = true;
+      opts.onWarmupCost?.(governor.probeResult);
+    }
     if (telemetry.frameStats.frame % GPU_SUMMARY_EVERY_FRAMES === 0) summariseFramePacing(gpuWindow, gpuSummary);
     let draws = 0;
     let otherPasses = 0;

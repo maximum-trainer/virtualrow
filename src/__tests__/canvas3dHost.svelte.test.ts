@@ -49,6 +49,30 @@ describe('Canvas3DHost', () => {
     expect(onLoadPhase).toHaveBeenCalledWith('crew', 'done');
   });
 
+  // #1187 FR6 — the ride page's tier probe hears each scene's warm-up cost.
+  it('forwards the warm-up cost to onWarmupCost', async () => {
+    const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
+    const onWarmupCost = vi.fn();
+    render(Canvas3DHost, { attach, onWarmupCost });
+    await Promise.resolve();
+    attach.mock.calls[0][1]!.onWarmupCost!({ p95Ms: 12, budgetMs: 16.7 });
+    expect(onWarmupCost).toHaveBeenCalledWith({ p95Ms: 12, budgetMs: 16.7 });
+  });
+
+  it('drops a warm-up cost from a scene that has been replaced', async () => {
+    const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
+    const onWarmupCost = vi.fn();
+    const { rerender } = render(Canvas3DHost, { attach, onWarmupCost, route: { id: 'a' }, tier: 'medium', rebuildOnRouteChange: true });
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    await rerender({ attach, onWarmupCost, route: { id: 'b' }, tier: 'low', rebuildOnRouteChange: true });
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(attach).toHaveBeenCalledTimes(2);
+    attach.mock.calls[0][1]!.onWarmupCost!({ p95Ms: 30, budgetMs: 16.7 });
+    expect(onWarmupCost).not.toHaveBeenCalled();
+    attach.mock.calls[1][1]!.onWarmupCost!({ p95Ms: 14, budgetMs: 16.7 });
+    expect(onWarmupCost).toHaveBeenCalledWith({ p95Ms: 14, budgetMs: 16.7 });
+  });
+
   it('passes the loading-screen check through to the engine (#803)', async () => {
     const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
     const loadingOverlayShown = vi.fn(() => true);

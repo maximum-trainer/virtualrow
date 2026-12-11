@@ -119,3 +119,16 @@ export const progressFromReports = (
   }
   return describeLoadProgress(finished, failed);
 };
+
+/** #1187 FR6 — what the bar says while candidate tiers are built and timed. */
+export const TIER_PROBE_LABEL = 'Choosing the graphics quality for this device';
+
+/**
+ * #1187 FR6 — while the ride page's tier probe is building and timing
+ * candidate scenes, the loading screen stays up: each candidate's own phases
+ * all settle, but the scene on screen may yet be swapped for another tier.
+ */
+export const holdForTierProbe = (progress: LoadProgress, probing: boolean): LoadProgress => {
+  if (!probing || !progress.complete) return progress;
+  return { ...progress, percent: Math.min(progress.percent, 95), phase: TIER_PROBE_LABEL, complete: false };
+};
