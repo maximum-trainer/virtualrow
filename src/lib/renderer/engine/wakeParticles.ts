@@ -22,14 +22,16 @@ import { WATER_SURFACE_Y } from '../plan/waterStrip';
  *  `particles[ii*2]` + `particles[ii*2+1]`), so the stride is 8 floats
  *  / 32 bytes per instance. Layout:
  *    [0..3]  x, y, z, age
- *    [4..7]  lifetime, size, seed, _pad
- *  `seed` varies the shader's foam break-up per particle; the pad keeps
- *  the vec4-aligned storage buffer happy. */
+ *    [4..7]  lifetime, size, seed, strength
+ *  `seed` varies the shader's foam break-up per particle; `size` is the
+ *  spread multiplier on `wakeSpriteParams`' radius and `strength` the
+ *  height (opacity) multiplier, both set from the boat speed at spawn
+ *  (#1166). */
 export const WAKE_FLOATS_PER_PARTICLE = 8;
 
-/** Default pool size — enough for ~2 s of wake at 20 Hz spawn (~40 live
- *  particles at a time), with headroom for a larger window if the spawn
- *  rate ticks up. */
+/** Default pool size — enough for the stern wash plus the #1166 bow wave
+ *  at full speed (4 particles per 0.08 s × 1.6 s = 80 live), with
+ *  headroom. */
 export const WAKE_POOL_SIZE_DEFAULT = 128;
 
 /** How long each particle lives (seconds). The ride-view wake fades out
@@ -48,6 +50,42 @@ export const WAKE_HALF_WIDTH_METRES = 0.45;
 /** How far behind the boat origin the stern sits (hull is ~8 m long;
  *  origin is at the midship line in the loaded shell GLB). */
 export const WAKE_STERN_OFFSET_METRES = -3.4;
+
+/** #1166 — the bow wave spawns this far ahead of the boat origin (the
+ *  8.2 m shell's bow is at +4.1 m; the wave breaks just behind the tip). */
+export const WAKE_BOW_OFFSET_METRES = 3.9;
+
+/** #1166 — lateral offset of the bow-wave pair: the hull's half-beam at
+ *  the bow, so the wave peels off either side of the shell. */
+export const WAKE_BOW_HALF_WIDTH_METRES = 0.15;
+
+/** #1166 — patch spread (size multiplier) at the slowest moving speed. */
+export const WAKE_MIN_SPREAD = 0.5;
+/** #1166 — patch height (opacity multiplier) at the slowest moving speed. */
+export const WAKE_MIN_STRENGTH = 0.35;
+
+const clamp01 = (x: number): number => (x > 0 ? (x < 1 ? x : 1) : 0);
+
+/**
+ * #1166 — spread multiplier for a wake patch spawned at `intensity`
+ * (`bowWaveIntensity(speedMps)`, 0..1). Linear, so it has no step.
+ */
+export const wakeSpread = (intensity: number): number =>
+  WAKE_MIN_SPREAD + (1 - WAKE_MIN_SPREAD) * clamp01(intensity);
+
+/** #1166 — height (opacity) multiplier for a wake patch spawned at `intensity`. */
+export const wakeStrength = (intensity: number): number =>
+  WAKE_MIN_STRENGTH + (1 - WAKE_MIN_STRENGTH) * clamp01(intensity);
+
+/**
+ * #1166 — the boat speed the wake reads: the monitor's pace (stable over
+ * the stroke) when there is one, else the speed measured from the boat's
+ * own travel. Never negative.
+ */
+export const wakeSpeedMps = (paceSPer500: number, measuredSpeedMps: number): number => {
+  if (Number.isFinite(paceSPer500) && paceSPer500 > 0) return 500 / paceSPer500;
+  return Number.isFinite(measuredSpeedMps) && measuredSpeedMps > 0 ? measuredSpeedMps : 0;
+};
 
 /** FR1: foam lies this far above the water surface, enough to win the
  *  depth test against the water without visibly floating. */
@@ -91,7 +129,8 @@ export interface WakeState {
   readonly spawnIntervalSec: number;
   /** Ring-buffer write cursor (0..size-1). */
   cursor: number;
-  /** Seconds remaining before the next spawn. Advances each `updateWake`. */
+  /** Emission-clock seconds remaining before the next spawn. The clock
+   *  runs at `intensity` × real time (#1166), so it stands still at rest. */
   secondsUntilNextSpawn: number;
   /** How many particles have ever been spawned (test helper + telemetry). */
   spawnCount: number;
@@ -132,19 +171,35 @@ const ageAll = (state: WakeState, dt: number): void => {
 };
 
 /** Spawn one particle at the given world XZ, already `age` seconds old. */
-const spawnOne = (state: WakeState, x: number, z: number, age: number): void => {
+const spawnOne = (
+  state: WakeState,
+  x: number,
+  z: number,
+  age: number,
+  size = 1,
+  strength = 1,
+): void => {
   const base = state.cursor * WAKE_FLOATS_PER_PARTICLE;
   state.pool[base + 0] = x;
   state.pool[base + 1] = WAKE_FOAM_Y;
   state.pool[base + 2] = z;
   state.pool[base + 3] = age;
   state.pool[base + 4] = state.lifetimeSec;
-  state.pool[base + 5] = 1; // size multiplier on wakeSpriteParams' radius
+  state.pool[base + 5] = size; // spread multiplier on wakeSpriteParams' radius
   state.pool[base + 6] = (state.spawnCount * 0.618034) % 1; // break-up seed
-  state.pool[base + 7] = 0; // pad
+  state.pool[base + 7] = strength; // height (opacity) multiplier, #1166
   state.cursor = (state.cursor + 1) % state.size;
   state.spawnCount += 1;
 };
+
+/** #1166 — per-frame speed scaling for {@link updateWake}. */
+export interface WakeSpeedOptions {
+  /** `bowWaveIntensity(speedMps)` in [0, 1]; scales the emission rate,
+   *  the spread and the height. Default 1 (the pre-#1166 full wake). */
+  readonly intensity?: number;
+  /** Also emit the bow-wave pair at the bow. Default false. */
+  readonly bowWave?: boolean;
+}
 
 /**
  * Run one frame of the wake system. Idle (`isMoving = false`) ages
@@ -164,8 +219,10 @@ export const updateWake = (
   boatHeadingRadians: number,
   isMoving: boolean,
   dt: number,
+  opts: WakeSpeedOptions = {},
 ): void => {
   const d = dt > 0 ? dt : 0;
+  const intensity = clamp01(opts.intensity ?? 1);
   ageAll(state, d);
   const prevX = state.lastBoatX;
   const prevZ = state.lastBoatZ;
@@ -180,7 +237,12 @@ export const updateWake = (
   }
   state.lastBoatX = boatWorldX;
   state.lastBoatZ = boatWorldZ;
-  if (!isMoving) return;
+  // #1166 — at rest (intensity 0) the emission clock stands still: no
+  // spawns, and the next one is not owed when the boat moves off.
+  if (!isMoving || !(intensity > 0)) return;
+  const size = wakeSpread(intensity);
+  const strength = wakeStrength(intensity);
+  const bowWave = opts.bowWave === true;
   const interpolate = Number.isFinite(prevX) && travel <= WAKE_MAX_INTERPOLATION_METRES;
   const fromX = interpolate ? prevX : boatWorldX;
   const fromZ = interpolate ? prevZ : boatWorldZ;
@@ -194,22 +256,40 @@ export const updateWake = (
   const sternDz = WAKE_STERN_OFFSET_METRES * cosH;
   const sideDx = WAKE_HALF_WIDTH_METRES * cosH;
   const sideDz = -WAKE_HALF_WIDTH_METRES * sinH;
+  const bowDx = WAKE_BOW_OFFSET_METRES * sinH;
+  const bowDz = WAKE_BOW_OFFSET_METRES * cosH;
+  const bowSideDx = WAKE_BOW_HALF_WIDTH_METRES * cosH;
+  const bowSideDz = -WAKE_BOW_HALF_WIDTH_METRES * sinH;
 
-  // Spawn k falls `t` seconds into this frame; it is `d - t` old by now.
-  let t = state.secondsUntilNextSpawn;
-  while (t <= d) {
+  // #1166 — the emission clock advances `d × intensity` this frame, so
+  // the spawn rate is `intensity / spawnInterval` pairs per second: zero
+  // at rest, full at 2:00 pace, linear (no step) in between. Spawn k falls
+  // at clock time `e`, which is real time `e / intensity` into the frame;
+  // it is `d - that` old by now.
+  const clockD = d * intensity;
+  let e = state.secondsUntilNextSpawn;
+  while (e <= clockD) {
+    const t = e / intensity;
     const age = d - t;
     // A spawn that would already be dead is only a clock tick.
     if (age < state.lifetimeSec) {
       const f = d > 0 ? t / d : 1;
-      const sternX = fromX + (boatWorldX - fromX) * f + sternDx;
-      const sternZ = fromZ + (boatWorldZ - fromZ) * f + sternDz;
-      spawnOne(state, sternX + sideDx, sternZ + sideDz, age);
-      spawnOne(state, sternX - sideDx, sternZ - sideDz, age);
+      const boatX = fromX + (boatWorldX - fromX) * f;
+      const boatZ = fromZ + (boatWorldZ - fromZ) * f;
+      const sternX = boatX + sternDx;
+      const sternZ = boatZ + sternDz;
+      spawnOne(state, sternX + sideDx, sternZ + sideDz, age, size, strength);
+      spawnOne(state, sternX - sideDx, sternZ - sideDz, age, size, strength);
+      if (bowWave) {
+        const bowX = boatX + bowDx;
+        const bowZ = boatZ + bowDz;
+        spawnOne(state, bowX + bowSideDx, bowZ + bowSideDz, age, size, strength);
+        spawnOne(state, bowX - bowSideDx, bowZ - bowSideDz, age, size, strength);
+      }
     }
-    t += state.spawnIntervalSec;
+    e += state.spawnIntervalSec;
   }
-  state.secondsUntilNextSpawn = t - d;
+  state.secondsUntilNextSpawn = e - clockD;
 };
 
 /**

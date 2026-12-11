@@ -22,7 +22,9 @@ struct Frame {
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
-// Per particle: (x, y, z, age), (lifetime, size, seed, _). A storage
+// Per particle: (x, y, z, age), (lifetime, size, seed, strength).
+// #1166: `size` (spread) and `strength` (height, as opacity) come from the
+// boat speed at spawn, so the bow wave and stern wash grow with pace. A storage
 // buffer lets the vertex shader read each particle via `instance_index`.
 @group(2) @binding(0) var<storage, read> particles: array<vec4<f32>>;
 
@@ -43,6 +45,7 @@ struct VSOut {
   @location(1) lifeFrac: f32,
   @location(2) world: vec3<f32>,
   @location(3) seed: f32,
+  @location(4) strength: f32,
 };
 
 // Six verts form two triangles over the unit quad [-1, 1] in local space.
@@ -63,6 +66,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let lifetime = b.x;
   let size = b.y;
   let seed = b.z;
+  let strength = b.w;
 
   // Dead particles collapse to zero so they're invisible without a CPU
   // compact — avoids a per-frame GPU-upload shrink.
@@ -85,6 +89,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   out.lifeFrac = lifeFrac;
   out.world = world;
   out.seed = seed;
+  out.strength = strength;
   return out;
 }
 
@@ -116,7 +121,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let fadeIn = smoothstep(0.0, 0.15, in.lifeFrac);
   let fadeOut = 1.0 - smoothstep(0.4, 1.0, in.lifeFrac);
   let near = smoothstep(NEAR_FADE_START, NEAR_FADE_END, distance(in.world, frame.camPos));
-  let alpha = radial * breakUp * fadeIn * fadeOut * near * PEAK_ALPHA;
+  let alpha = radial * breakUp * fadeIn * fadeOut * near * PEAK_ALPHA * in.strength;
   let sunWarm = max(normalize(frame.sunDir).y, 0.0) * FOAM_SUN_WARM;
   let col = vec3<f32>(FOAM_R + sunWarm, FOAM_G, FOAM_B);
   return vec4<f32>(col * alpha, alpha);

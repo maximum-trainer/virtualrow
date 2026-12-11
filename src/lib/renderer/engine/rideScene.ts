@@ -66,7 +66,7 @@ import { createCloudsPass } from '../passes/clouds';
 import { boatTintFromAthlete } from './boatPaint';
 import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
-import { WAKE_MAX_INTERPOLATION_METRES, createWakeState, updateWake } from './wakeParticles';
+import { WAKE_MAX_INTERPOLATION_METRES, createWakeState, updateWake, wakeSpeedMps } from './wakeParticles';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
 import { createOarSplashState, updateOarDrips, updateOarSplash } from './oarSplashParticles';
 import { createPuddleDecalsPass } from '../passes/puddleDecals';
@@ -130,7 +130,7 @@ import {
   driveFractionFromTimings,
   warpPhase,
 } from '../plan/driveFraction';
-import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
+import { bladeHeightAngleRad, bowWaveIntensity, featherAngleRad } from '../plan/oarBlade';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { fleetKitFor, fleetStrokeOffsetFor } from '../plan/fleetKit';
 import {
@@ -2765,6 +2765,11 @@ export const createRideScene = async (
       waterWakeLastX = Number.NaN;
       waterWakeLastZ = Number.NaN;
     }
+    // #1166 (#1129 FR7) — the bow wave and stern wash scale with boat
+    // speed: emission rate, spread and height all follow
+    // `bowWaveIntensity`, 0 at rest and full at 2:00 pace. The speed is the
+    // monitor's pace, or last frame's measured travel when there is none.
+    const wakeIntensity = bowWaveIntensity(wakeSpeedMps(paceSPer500, streamSpeedMps));
     updateWake(
       wakeState,
       wakeBx,
@@ -2772,12 +2777,13 @@ export const createRideScene = async (
       boatPlacement.heading,
       wakeMoving,
       wakeDt,
+      { intensity: wakeIntensity, bowWave: true },
     );
     lastWakeTime = frame.time;
     // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
     if (tierCaps.drawWaterWake) {
       if (wakeMoving && !(Math.hypot(wakeBx - waterWakeLastX, wakeBz - waterWakeLastZ) < WAKE_TRAIL_SPACING_M)) {
-        pushWakeSample(waterWakeTrail, wakeBx, wakeBz, frame.time);
+        pushWakeSample(waterWakeTrail, wakeBx, wakeBz, frame.time, wakeIntensity);
         waterWakeLastX = wakeBx;
         waterWakeLastZ = wakeBz;
       }

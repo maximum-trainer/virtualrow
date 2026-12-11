@@ -75,12 +75,14 @@ fn finishChequer(p: vec2<f32>) -> f32 {
 @group(2) @binding(0) var ssrColour: texture_2d<f32>;
 @group(2) @binding(1) var ssrDepth: texture_2d<f32>;
 
-// #894 FR1 — the summed height of the live wake rings at `p`.
+// #894 FR1 — the summed height of the live wake rings at `p`. #1166: `w`
+// is each ring's height multiplier from the boat speed when it was laid
+// (0 for an empty or expired slot).
 fn wakeField(p: vec2<f32>) -> f32 {
   var h = 0.0;
   for (var i = 0u; i < 8u; i = i + 1u) {
     let s = fx.trail[i];
-    if (s.w > 0.5) { h = h + wakeHeight(p - s.xy, s.z); }
+    if (s.w > 0.0) { h = h + s.w * wakeHeight(p - s.xy, s.z); }
   }
   return h;
 }
