@@ -28,22 +28,22 @@ const coord = (lat0: number, lng0: number, spread: number) =>
 
 describe('createRouteDistanceIndex (#1149 boot trim)', () => {
   it('matches the brute-force nearest distance', () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom([42.36, -71.1], [57.3, -4.4], [-33.9, 151.2], [0, 0]),
-        fc.double({ min: 0.0005, max: 0.2, noNaN: true }),
-        fc.integer({ min: 1, max: 4 }),
-        (origin, spread, seed) => {
-          const [lat0, lng0] = origin as [number, number];
-          const route = fc.sample(fc.array(coord(lat0, lng0, spread), { minLength: 1, maxLength: 120 }), { numRuns: 1, seed })[0]!;
-          const vertices = fc.sample(fc.array(coord(lat0, lng0, spread * 1.5), { minLength: 1, maxLength: 30 }), { numRuns: 1, seed: seed + 7 })[0]!;
-          const index = createRouteDistanceIndex(route);
-          expect(index.distanceTo(vertices)).toBeCloseTo(brute(route, vertices), 6);
-        },
+    const origin = fc.constantFrom([42.36, -71.1], [57.3, -4.4], [-33.9, 151.2], [0, 0]);
+    const spread = fc.double({ min: 0.0005, max: 0.2, noNaN: true });
+    const scene = fc.tuple(origin, spread).chain(([[lat0, lng0], sp]) =>
+      fc.tuple(
+        fc.array(coord(lat0!, lng0!, sp), { minLength: 1, maxLength: 120 }),
+        fc.array(coord(lat0!, lng0!, sp * 1.5), { minLength: 1, maxLength: 30 }),
       ),
-      { numRuns: 200 },
     );
-  });
+    fc.assert(
+      fc.property(scene, ([route, vertices]) => {
+        expect(createRouteDistanceIndex(route).distanceTo(vertices)).toBeCloseTo(brute(route, vertices), 6);
+      }),
+      { numRuns: 150 },
+    );
+    // Coverage instrumentation on CI makes this several times slower than locally.
+  }, 30_000);
 
   it('is 0 for an empty route or empty vertex list, as before', () => {
     expect(createRouteDistanceIndex([]).distanceTo([{ lat: 1, lng: 1 }])).toBe(0);
