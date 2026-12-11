@@ -124,9 +124,27 @@ describe('appearance storage v2 (#650 FR3, D7-a, AC2)', () => {
       hat: 'cap',
       hatColor: 'navy',
       ...DEFAULT_SCULL_APPEARANCE,
+      bladePattern: 'plain',
+      bladeAccent: 'white',
     });
     expect(localStorage.getItem(ROWER_APPEARANCE_V1_STORAGE_KEY)).toBeNull();
     expect(JSON.parse(localStorage.getItem(ROWER_APPEARANCE_STORAGE_KEY)!)).toEqual(read);
+  });
+
+  it('keeps a known blade pattern and accent, and defaults anything else (#1142 FR3)', () => {
+    expect(sanitizeAppearance({ ...DEFAULT_ROWER_APPEARANCE, bladePattern: 'quartered', bladeAccent: 'sunburst' })).toMatchObject({
+      bladePattern: 'quartered',
+      bladeAccent: 'sunburst',
+    });
+    expect(sanitizeAppearance({ ...DEFAULT_ROWER_APPEARANCE, bladePattern: 'tartan', bladeAccent: 'mauve' })).toMatchObject({
+      bladePattern: 'plain',
+      bladeAccent: 'white',
+    });
+    // A stored v2 choice from before #1142 has neither: a plain blade.
+    const older: Partial<typeof DEFAULT_ROWER_APPEARANCE> = { ...DEFAULT_ROWER_APPEARANCE };
+    delete older.bladePattern;
+    delete older.bladeAccent;
+    expect(sanitizeAppearance(older)).toMatchObject({ bladePattern: 'plain', bladeAccent: 'white' });
   });
 
   it('defaults an unknown boat id per slot', () => {

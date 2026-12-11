@@ -215,6 +215,15 @@ import { clearRenderStats, recordRenderStats } from '../renderStats';
 import { noteRowGovernorStep, noteRowTierDropDue, readRowGeneration, recordRowFrame, setRowRenderScale } from '../rowPerformance';
 import { createDisplayInterval, createGpuGovernor, type GovernorAction, type ProbeResult } from '../plan/gpuGovernor';
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
+import { bladeUvs, carbonUvs, screenUvs } from '../plan/scullSurfaceUvs';
+import {
+  createStrokeMonitor,
+  MONITOR_HEIGHT,
+  MONITOR_WIDTH,
+  rasterStrokeMonitor,
+  STROKE_MONITOR_NODE,
+  strokeMonitorReadout,
+} from '../plan/strokeMonitor';
 
 /** #737 FR3 — passes whose draws `renderStats.groups` already counts one by one. */
 const GROUPED_PASSES = new Set(['scenery', 'sceneryMesh', 'buildings']);
@@ -1153,6 +1162,32 @@ export const createRideScene = async (
   /** #713 D2a — the other crew's scull, drawn only for fleet members. */
   const BOAT_SCULL_ALT_PREFIX = 'boat-scull-alt';
   const boatScullMeshIds: string[] = [];
+  // #1142 FR5 — the stroke coach's live screen: one small texture the
+  // player's monitor samples, rewritten when the readout changes.
+  const strokeMonitorMeshIds: string[] = [];
+  const strokeMonitor = createStrokeMonitor();
+  const strokeMonitorTexture: GPUTexture | null = (() => {
+    try {
+      return device.createTexture({
+        label: 'stroke-monitor',
+        size: { width: MONITOR_WIDTH, height: MONITOR_HEIGHT },
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+    } catch {
+      return null;
+    }
+  })();
+  const writeStrokeMonitor = (pixels: Uint8Array): void => {
+    if (!strokeMonitorTexture) return;
+    device.queue.writeTexture?.(
+      { texture: strokeMonitorTexture },
+      pixels as BufferSource,
+      { bytesPerRow: MONITOR_WIDTH * 4 },
+      { width: MONITOR_WIDTH, height: MONITOR_HEIGHT },
+    );
+  };
+  writeStrokeMonitor(rasterStrokeMonitor(strokeMonitorReadout(Number.NaN, Number.NaN)));
   interface BoatScullPrimitive {
     id: string;
     nodeWorld: Mat4;
@@ -1167,6 +1202,13 @@ export const createRideScene = async (
     slot?: PaintSlot;
     /** GLB node name; decides hairstyle / hat sibling visibility (#672). */
     nodeName?: string;
+    /**
+     * #1142 — `blade` wears each instance's club paint (FR3); `monitor` is
+     * the stroke coach, drawn on the player's boat only (FR5).
+     */
+    surface?: 'blade' | 'monitor';
+    /** #1142 FR3 — the player's instance of a blade, carrying its paint. */
+    playerPainted: { model: Mat4; paint: readonly [number, number, number, number] | undefined };
     /**
      * Snapshot of the authored per-vertex RGBA (or a flat buffer when
      * the GLB only shipped a scalar `baseColor`), kept so the alpha
@@ -1194,8 +1236,18 @@ export const createRideScene = async (
     rim: number;
     flat: number;
     haze: number;
+    /** #1142 FR3 — a blade's club paint; undefined keeps the vertex colour. */
+    paint: readonly [number, number, number, number] | undefined;
   }
-  const scullInstance = (): ScullInstance => ({ model: mat4(), tint: undefined, alpha: 1, rim: 0, flat: 0, haze: 1 });
+  const scullInstance = (): ScullInstance => ({
+    model: mat4(),
+    tint: undefined,
+    alpha: 1,
+    rim: 0,
+    flat: 0,
+    haze: 1,
+    paint: undefined,
+  });
   const boatScullPrimitives: BoatScullPrimitive[] = [];
   const boatScullAltPrimitives: BoatScullPrimitive[] = [];
   let currentAppearance: CrewPalette = opts.appearance ?? DEFAULT_CREW_PALETTE;
@@ -1297,6 +1349,22 @@ export const createRideScene = async (
         const slotKey = prim.nodeName ?? prim.groupName;
         const slot = slotKey ? classifyPaintSlot(slotKey) : undefined;
         const merged = mergeNodeGeometry(parts);
+        // #1142 — blade, loom and stroke-coach coordinates for the shader.
+        const pivotPoint: [number, number, number] | undefined = prim.pivotWorldMatrix
+          ? [prim.pivotWorldMatrix[12] ?? 0, prim.pivotWorldMatrix[13] ?? 0, prim.pivotWorldMatrix[14] ?? 0]
+          : undefined;
+        const surface: BoatScullPrimitive['surface'] =
+          slot === 'oarBlade' ? 'blade' : slotKey === STROKE_MONITOR_NODE ? 'monitor' : undefined;
+        const nodeMatrix = prim.nodeWorldMatrix;
+        const surfaceUvs = !nodeMatrix
+          ? undefined
+          : surface === 'blade' && pivotPoint
+            ? bladeUvs(merged.positions, nodeMatrix, pivotPoint)
+            : slot === 'oarShaft' && pivotPoint
+              ? carbonUvs(merged.positions, nodeMatrix, pivotPoint)
+              : surface === 'monitor'
+                ? screenUvs(merged.positions, merged.normals, nodeMatrix)
+                : undefined;
         // GLB primitives today ship one scalar baseColor per primitive; the
         // engine fans each out over its own vertices in one per-vertex buffer
         // so a palette change can rewrite the same bytes. Cached so a reset
@@ -1319,8 +1387,14 @@ export const createRideScene = async (
           instanceGroup: { name: prefix, index: i },
           // #1187 FR3 — moves every frame: shadowed outside the static cache.
           dynamic: true,
+          ...(surfaceUvs ? { uvs: surfaceUvs } : {}),
         });
         if (paint) boatScullMeshIds.push(id);
+        // #1142 FR5 — the stroke coach's live screen.
+        if (surface === 'monitor' && paint) {
+          strokeMonitorMeshIds.push(id);
+          if (strokeMonitorTexture) sceneryMeshPass.setAlbedo(id, strokeMonitorTexture);
+        }
         const nodeWorld = mat4();
         if (prim.nodeWorldMatrix) {
           for (let k = 0; k < 16; k += 1) nodeWorld[k] = prim.nodeWorldMatrix[k];
@@ -1339,6 +1413,8 @@ export const createRideScene = async (
           pivotWorld,
           slot,
           nodeName: slotKey,
+          ...(surface ? { surface } : {}),
+          playerPainted: { model: mat4(), paint: undefined },
           authoredColors,
           visible: isCrewNodeVisible(slotKey, currentAppearance),
           instances: [],
@@ -2636,6 +2712,20 @@ export const createRideScene = async (
     }
     if (holdFrame && !heldFrame) heldFrame = { time: frame.time, ride: rideFrame };
     if (!holdFrame) heldFrame = null;
+    // #1142 FR5 — the stroke coach follows the live split and rate.
+    if (strokeMonitorMeshIds.length > 0) {
+      const pixels = strokeMonitor.update(
+        frame.time,
+        rideFrame?.paceSPer500 ?? Number.NaN,
+        rideFrame?.cadence ?? Number.NaN,
+      );
+      if (pixels) writeStrokeMonitor(pixels);
+      const shown = strokeMonitor.shown;
+      if (shown) {
+        telemetry.crew.monitorSplit = shown.split;
+        telemetry.crew.monitorRate = shown.rate;
+      }
+    }
 
     // #736 — both derived frames are written into scratch, not spread anew.
     let rowedFrame: RideFrame | null = null;
@@ -3087,7 +3177,18 @@ export const createRideScene = async (
         instances.length = 0;
         if (prim.visible) {
           const playerModel = scullPrimitiveTransform(prim.player, prim, playerPose);
-          instances.push(playerMask ? { model: playerModel, ...GHOST_MASK_STYLE } : playerModel);
+          if (playerMask) {
+            instances.push({ model: playerModel, ...GHOST_MASK_STYLE });
+          } else if (prim.surface === 'blade' && currentAppearance.bladePaint) {
+            // #1142 FR3 — the player's own club blades.
+            prim.playerPainted.model = playerModel;
+            prim.playerPainted.paint = currentAppearance.bladePaint;
+            instances.push(prim.playerPainted);
+          } else {
+            instances.push(playerModel);
+          }
+          // #1142 FR5 — only the player's boat carries the stroke coach.
+          if (prim.surface === 'monitor') continue;
           if (ghostTrs) {
             const ghost = prim.ghost;
             scullPrimitiveTransform(ghost.model, prim, ghostPoseArgs);
@@ -3318,10 +3419,13 @@ export const createRideScene = async (
         memberPose.featherRad = featherAngleRad(memberWarped);
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
+          if (prim.surface === 'monitor') continue;
           const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, memberPose);
           inst.alpha = fade;
-          inst.tint = fleetPrimitiveTint(prim, tint, kit, inst.tint);
+          // #1142 FR3 — a club's blades draw from their paint, untinted.
+          inst.paint = prim.surface === 'blade' ? kit.bladePaint : undefined;
+          inst.tint = inst.paint ? undefined : fleetPrimitiveTint(prim, tint, kit, inst.tint);
           prim.instances.push(inst);
         }
       }
@@ -3485,15 +3589,21 @@ export const createRideScene = async (
         pose.sweep = sweep;
         pose.stroke = crewStrokePose(primCrew, sweep);
         const tintScratch = remoteFleetTintScratch;
-        tintScratch[0] = slot.tintRGBA[0];
-        tintScratch[1] = slot.tintRGBA[1];
-        tintScratch[2] = slot.tintRGBA[2];
+        // #1142 FR4 — a rower who sent their hull colour rows in it; the
+        // hashed hue (#1083 D2) is the fallback.
+        const ownHull = kit.hull;
+        tintScratch[0] = slot.appearance?.boat && ownHull ? ownHull[0] : slot.tintRGBA[0];
+        tintScratch[1] = slot.appearance?.boat && ownHull ? ownHull[1] : slot.tintRGBA[1];
+        tintScratch[2] = slot.appearance?.boat && ownHull ? ownHull[2] : slot.tintRGBA[2];
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
+          if (prim.surface === 'monitor') continue;
           const inst = prim.remoteFleet[i] ?? (prim.remoteFleet[i] = scullInstance());
           scullPrimitiveTransform(inst.model, prim, pose);
           inst.alpha = slot.alpha;
-          inst.tint = fleetPrimitiveTint(prim, tintScratch, kit, inst.tint);
+          // #1142 FR3 — their own club blades, as they published them.
+          inst.paint = prim.surface === 'blade' ? kit.bladePaint : undefined;
+          inst.tint = inst.paint ? undefined : fleetPrimitiveTint(prim, tintScratch, kit, inst.tint);
           prim.instances.push(inst);
         }
       }
@@ -4177,6 +4287,7 @@ export const createRideScene = async (
       decoderPool.dispose();
       kitTexturesReleased = true;
       for (const texture of kitTextures) texture.destroy();
+      strokeMonitorTexture?.destroy();
       for (const pool of scenePools) pool.dispose();
       // #890 FR3 — no separate buildings pool to dispose.
       postFx.dispose();

@@ -485,6 +485,9 @@ export interface Rower3DCrew {
   strokePhase: number;
   amplitude: number;
   rowers: number;
+  /** #1142 FR5 — what the stroke coach on the stretcher shows now. */
+  monitorSplit: string;
+  monitorRate: string;
 }
 
 /**
@@ -717,7 +720,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       screenBounds: null,
       clearRect: { left: 0, top: 0, right: 0, bottom: 0 },
     },
-    crew: { cadenceSpm: 0, strokePhase: 0, amplitude: 0, rowers: 1 },
+    crew: { cadenceSpm: 0, strokePhase: 0, amplitude: 0, rowers: 1, monitorSplit: '', monitorRate: '' },
     ghostMeters: { value: 0, active: false },
     // #986 — four scratch handles so a test harness can read slot 1..4
      // without caring whether the engine rendered them this frame. The
