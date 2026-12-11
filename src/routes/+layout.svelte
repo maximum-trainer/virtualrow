@@ -391,7 +391,7 @@
   />
   {/if}
 
-  <header class="app-header">
+  <header class="app-header{isWorkoutActive ? ' app-header--rowing' : ''}">
     <div class="header-content">
       <h1 class="app-title">VirtualRow</h1>
 
