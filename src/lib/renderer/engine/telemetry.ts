@@ -204,6 +204,12 @@ export interface Rower3DFoliage {
   drawn: number;
   /** #870 — foliage draw calls this frame: only pools in view and in range. */
   draws: number;
+  /** #1184 FR6 — far-LOD tree instances drawn; 0 until the far LOD lands (FR1). */
+  farDrawn: number;
+  /** #1184 FR6 — distinct foliage species with a tree drawn this frame. */
+  speciesDrawn: number;
+  /** #1184 FR6 — scenery profile of the bank at the boat; null off a scenery route. */
+  biome: string | null;
 }
 
 /**
@@ -623,7 +629,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     pos: { x: 0, y: 0, z: 0, progress: 0 },
     route: { hasCurve: false, totalDistance: 0, curveLength: 0 },
     clearance: { min: 0, samples: 0, current: null, oarReachM: OAR_REACH_METRES },
-    foliage: { trees: 0, meshes: 0, drawn: 0, draws: 0 },
+    foliage: { trees: 0, meshes: 0, drawn: 0, draws: 0, farDrawn: 0, speciesDrawn: 0, biome: null },
     scenery: {
       pools: [],
       dispatchCount: 0,
