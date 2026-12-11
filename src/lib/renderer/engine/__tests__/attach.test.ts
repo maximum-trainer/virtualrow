@@ -1039,6 +1039,23 @@ describe('the race ghost rows the scull GLB (#728)', () => {
     expect((globalThis as unknown as Record<string, unknown>)['__ROWER3D_HOLD_FRAME']).toBeUndefined();
   });
 
+  // #1165 — the GPU drips spec draws one held frame with and without the
+  // recovery drips, so the seam counts the beads in the air and retires them.
+  it('exposes __ROWER3D_DRIPS in test mode and removes it on dispose', async () => {
+    const canvas = makeMockCanvas();
+    const renderer = (await attach(canvas, { testMode: true })) as unknown as WithTest;
+    renderer._frameOnce();
+    const drips = (globalThis as unknown as Record<string, unknown>)['__ROWER3D_DRIPS'] as {
+      airborne: () => number;
+      clear: () => void;
+    };
+    expect(drips.airborne()).toBe(0);
+    drips.clear();
+    expect(drips.airborne()).toBe(0);
+    renderer.dispose();
+    expect((globalThis as unknown as Record<string, unknown>)['__ROWER3D_DRIPS']).toBeUndefined();
+  });
+
   // #724 VP-06 — the Charles arches cross the river, and the high
   // camera stays under the deck while it is beneath one.
   it('fits the Charles bridges and keeps the high camera under their decks', async () => {
