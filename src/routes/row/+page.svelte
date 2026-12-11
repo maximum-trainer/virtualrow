@@ -37,7 +37,7 @@
   import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
   import { sunDirFor } from '$lib/renderer/plan/solarPosition';
   import { observeHudInsets } from '$lib/ui/hudInsets';
-  import { isCompactHud, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
+  import { isCompactHud, isCondensedWorkout, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
   import { hudLayoutPreferenceStore } from '$lib/adapters/hudLayoutPreferenceStore';
   import { spokenCuesPreferenceStore } from '$lib/adapters/spokenCuesPreferenceStore';
   import { spokenCuesService } from '$lib/adapters/spokenCuesService';
@@ -135,15 +135,22 @@
   // short stage the HUD also compacts (FR4).
   let hudInsets = $state<HudInsets | undefined>(undefined);
   let stageHeight = $state(0);
+  let stageWidth = $state(0);
+  // #1251 FR3 — how far up the stage the strip and its chips reach, so the
+  // workout block sits on them rather than on a CSS guess.
+  let bottomStack = $state(0);
   $effect(() => {
     const el = stageEl;
     if (!el) return;
-    return observeHudInsets(el, (insets, height) => {
+    return observeHudInsets(el, (insets, stage) => {
       hudInsets = insets;
-      stageHeight = height;
+      stageHeight = stage.height;
+      stageWidth = stage.width;
+      bottomStack = stage.bottomStack;
     });
   });
-  const compactHud = $derived(isCompactHud(stageHeight));
+  const compactHud = $derived(isCompactHud(stageHeight, stageWidth));
+  const condensedWorkout = $derived(isCondensedWorkout(stageHeight, stageWidth));
 
   // Camera view, cycled on V (#328). The store owns persistence; the page owns
   // the window listener so it leaves with the ride view.
@@ -392,7 +399,13 @@
   {#if session.sessionActive && ride.currentSession}
     <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}">
       <div class="activity-screen">
-        <div class="activity-route-stage{compactHud ? ' activity-route-stage--compact-hud' : ''}" bind:this={stageEl}>
+        <div
+          class="activity-route-stage{compactHud ? ' activity-route-stage--compact-hud' : ''}{condensedWorkout
+            ? ' activity-route-stage--condensed-workout'
+            : ''}"
+          style:--row-hud-stack-height={bottomStack > 0 ? `${bottomStack}px` : undefined}
+          bind:this={stageEl}
+        >
           <!-- #542 AC11: when the engine declines (no WebGPU, software adapter,
                attach throw) we show the "needs WebGPU" screen as an overlay.
                The stage below stays mounted so specs that assert around

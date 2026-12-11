@@ -62,7 +62,8 @@ export async function auditHud(page: Page): Promise<HudAudit> {
         if (style.display === 'none' || style.visibility === 'hidden') return false;
         if (parseFloat(style.opacity) === 0) return false;
         const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0;
+        // More than a pixel: `.sr-only` text is a clipped 1x1 box nobody sees.
+        return r.width > 1 && r.height > 1;
       };
       const describe = (el: Element) =>
         `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).split(' ').join('.')}`;
@@ -192,7 +193,9 @@ export async function auditHud(page: Page): Promise<HudAudit> {
               .join('')
               .trim();
             if (!own || !visible(el)) continue;
-            // Backgrounds from the water up to the element, innermost last.
+            // Backgrounds from the water up to the element, innermost last. An
+            // ancestor's opacity fades everything it paints, its own
+            // background included, over whatever is beneath it.
             const chain: Element[] = [];
             for (let at: Element | null = el; at && at !== stageEl; at = at.parentElement) chain.unshift(at);
             let bg: [number, number, number] = [...water] as [number, number, number];
@@ -200,8 +203,12 @@ export async function auditHud(page: Page): Promise<HudAudit> {
             for (const at of chain) {
               const style = getComputedStyle(at);
               opacity *= parseFloat(style.opacity);
-              bg = over(parse(style.backgroundColor), bg);
+              const fill = parse(style.backgroundColor);
+              fill[3] *= opacity;
+              bg = over(fill, bg);
             }
+            // The text, faded by the same opacity, over the background it sits
+            // on — whose unfaded part is what the faded layers let through.
             const fg = parse(getComputedStyle(el).color);
             fg[3] *= opacity;
             const r = ratio(over(fg, bg), bg);
