@@ -187,6 +187,24 @@ jobs:
           mkdir -p ../docs/dev
           cp -r build/. ../docs/dev/
 
+      # #1181 — the pre-baked landscape bundles. `landscape-bundles.yml` keeps
+      # them on the data-only `landscape-bundles` branch (v<schema>/<id>.json)
+      # and re-runs this deploy after each bake. Pages replaces the whole site
+      # on every deploy, so every deploy copies them in; both trees read them
+      # at /virtualrow/landscape/. No branch yet: the app goes live per course,
+      # as before.
+      - name: Add the landscape bundles (#1181)
+        run: |
+          set -eu
+          if git ls-remote --exit-code --heads origin landscape-bundles >/dev/null; then
+            git fetch --depth 1 origin landscape-bundles
+            mkdir -p docs/landscape
+            git archive FETCH_HEAD | tar -x -C docs/landscape
+            echo "::notice::Landscape bundles: $(find docs/landscape -name '*.json' ! -name index.json | wc -l) course file(s), $(du -sh docs/landscape | cut -f1)"
+          else
+            echo "::notice::No landscape-bundles branch yet: publishing without bundles."
+          fi
+
       # #648 FR5 / AC1 / AC9 — overlay the freshly regenerated screenshots on
       # top of docs/ before the Pages artifact is packed. The committed PNGs
       # under docs/ are the last-known-good fallback (#648 D2 = a): if the
