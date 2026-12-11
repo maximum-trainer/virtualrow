@@ -34,8 +34,8 @@ export const GOVERNOR_SETTLE_MS = 1_000;
 
 /**
  * The frame budget: 60 fps. A 120 Hz display is not asked for 8.3 ms, and a
- * display slower than 60 Hz is budgeted by its own interval, read as the
- * shortest rAF interval seen (capped at {@link MAX_DISPLAY_INTERVAL_MS}).
+ * display slower than 60 Hz is budgeted by its own interval, read as a low
+ * percentile of the rAF intervals seen (capped at {@link MAX_DISPLAY_INTERVAL_MS}).
  */
 export const TARGET_FRAME_MS = 1000 / 60;
 
@@ -45,6 +45,17 @@ export const TARGET_FRAME_MS = 1000 / 60;
  * frame the GPU could not finish in time.
  */
 export const FALLBACK_TOLERANCE = 1.25;
+
+/**
+ * The display interval is this percentile of the rAF intervals seen, not the
+ * shortest: after a late frame Chrome fires the next rAF at the following
+ * vsync, a few ms later, so the minimum read 8 ms on a 29 Hz panel (laptop,
+ * 11 Dec). A 60 Hz panel shows 16.7 ms in far more than a tenth of its frames.
+ */
+export const DISPLAY_INTERVAL_PERCENTILE = 0.1;
+
+/** Fewer rAF intervals than this, and the display is taken to be 60 Hz. */
+export const MIN_DISPLAY_SAMPLES = 30;
 
 /** A shed cascade must bring the p95 down by at least this fraction to stay shed. */
 export const SHED_MIN_SAVING = 0.05;
@@ -122,7 +133,18 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
   let steps = 0;
   let windowStart = opts.nowMs;
   let lastEvaluated = opts.nowMs;
-  let displayMs = Infinity;
+  // Every rAF interval, across resets and rows: the display does not change.
+  const intervals = new Float64Array(CAPACITY);
+  const intervalScratch = new Float64Array(CAPACITY);
+  let intervalNext = 0;
+  let intervalCount = 0;
+  const displayMs = (): number => {
+    if (intervalCount < MIN_DISPLAY_SAMPLES) return TARGET_FRAME_MS;
+    const view = intervalScratch.subarray(0, intervalCount);
+    view.set(intervals.subarray(0, intervalCount));
+    view.sort();
+    return view[Math.floor(DISPLAY_INTERVAL_PERCENTILE * (intervalCount - 1))] ?? TARGET_FRAME_MS;
+  };
   let timed = false;
   let lastP95: number | null = null;
   let shedTried = false;
@@ -140,7 +162,7 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
 
   // The display's own interval, capped at one 29–30 Hz vsync: a panel slower
   // than 60 Hz shows no extra frame for a GPU that beats it, only a softer one.
-  const displayBudget = (): number => Math.max(TARGET_FRAME_MS, Math.min(displayMs, MAX_DISPLAY_INTERVAL_MS));
+  const displayBudget = (): number => Math.max(TARGET_FRAME_MS, Math.min(displayMs(), MAX_DISPLAY_INTERVAL_MS));
   const budget = (): number => (timed ? displayBudget() : displayBudget() * FALLBACK_TOLERANCE);
 
   const p95Since = (since: number): number | null => {
@@ -214,7 +236,11 @@ export const createGpuGovernor = (opts: GpuGovernorOptions): GpuGovernor => {
     },
     sample(s) {
       if (!Number.isFinite(s.dtMs) || s.dtMs <= 0) return null;
-      if (s.dtMs >= 4 && s.dtMs < displayMs) displayMs = s.dtMs;
+      if (s.dtMs >= 4) {
+        intervals[intervalNext] = s.dtMs;
+        intervalNext = (intervalNext + 1) % CAPACITY;
+        if (intervalCount < CAPACITY) intervalCount += 1;
+      }
       if (s.gpuMs > 0) timed = true;
       if (s.nowMs - windowStart < GOVERNOR_SETTLE_MS) return null;
       // GPU time alone: render scale and cascades cannot buy back CPU time,
