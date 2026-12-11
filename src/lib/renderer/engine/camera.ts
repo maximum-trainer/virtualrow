@@ -22,11 +22,18 @@ const BOW_METRES = 4.4;
  * #328, sits ahead of the hull looking forward and never has the rower in
  * frame).
  */
-export const STERN_CAMERA_BACK_METRES = 6;
+export const STERN_CAMERA_BACK_METRES = 4.8;
 /** Stern view eye height above the hull waterline. */
-export const STERN_CAMERA_UP_METRES = 1.2;
+export const STERN_CAMERA_UP_METRES = 1;
 /** Stern view look-at: the sculler's chest, not the waterline. */
-export const STERN_CAMERA_LOOK_HEIGHT_METRES = 0.6;
+export const STERN_CAMERA_LOOK_HEIGHT_METRES = 0.75;
+/**
+ * Stern view field of view: tighter than the ride views so the sculler's
+ * face and hands read (at 58° and 6 m the rower was ~40 px tall in a 512 px
+ * frame, Dan asked for closer, 11 Dec). The blades spill off the frame
+ * edges by design. No speed widening: it is a close-up, not a pace cue.
+ */
+export const STERN_CAMERA_FOV = 38;
 
 interface ViewOffset {
   back: number;
@@ -35,6 +42,8 @@ interface ViewOffset {
   ahead: number;
   /** Look-at height above the hull waterline; default 0 (#937). */
   lookUp?: number;
+  /** Fixed field of view for a close-up view; default is the speed-coupled one. */
+  fov?: number;
 }
 
 const OFFSETS: Record<CameraView, ViewOffset> = {
@@ -47,6 +56,7 @@ const OFFSETS: Record<CameraView, ViewOffset> = {
     side: 0,
     ahead: 0,
     lookUp: STERN_CAMERA_LOOK_HEIGHT_METRES,
+    fov: STERN_CAMERA_FOV,
   },
   high: { back: 18, up: 9, side: 0, ahead: 0 },
   // #1136 RV-17 FR3 — Cockpit is driven specially below (eye at the sculler's
@@ -184,7 +194,9 @@ export const cameraTarget = (
     boat[1] + (offset.lookUp ?? 0),
     boat[2] + tangent[2] * offset.ahead,
   );
-  out.fov = reducedMotion
+  out.fov = offset.fov !== undefined
+    ? offset.fov
+    : reducedMotion
     ? BASE_FOV
     : BASE_FOV + FOV_SPEED_RANGE * clamp(velocityMps / FOV_FULL_SPEED, 0, 1);
 

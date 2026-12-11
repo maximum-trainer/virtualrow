@@ -755,6 +755,13 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
         };
         const b = boat.screenBounds as Rect;
         const r = boat.clearRect;
+        if (view === 'stern') {
+          // The stern view is a close-up on the sculler (Dan, 11 Dec): the
+          // rower is in frame, the blades spill past the edges by design.
+          expect(b, 'rower on screen').not.toBeNull();
+          renderer.dispose();
+          return;
+        }
         if (view === 'bow') {
           // The bow view is a point-of-view shot from ahead of the bow,
           // looking down the course: the boat is behind the camera by
