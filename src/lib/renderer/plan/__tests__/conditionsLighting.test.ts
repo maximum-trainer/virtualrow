@@ -241,3 +241,13 @@ describe('withRealSun (#893 FR3)', () => {
     expect(Math.hypot(...l.sunDir)).toBeCloseTo(1, 6);
   });
 });
+
+describe('#1133 FR3 dawn ground mist', () => {
+  it('only Dawn lays mist on the water', () => {
+    expect(conditionsToFrameLighting('dawn').mistDensity).toBeGreaterThan(0);
+    for (const c of ['midday', 'golden', 'overcast', 'dusk'] as const) {
+      expect(conditionsToFrameLighting(c).mistDensity).toBe(0);
+    }
+    expect(DEFAULT_FRAME_LIGHTING.mistDensity).toBe(0);
+  });
+});

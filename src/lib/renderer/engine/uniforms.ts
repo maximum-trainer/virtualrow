@@ -30,7 +30,7 @@
 
 import type { Mat4 } from '../math/mat4';
 import type { FrameUniforms } from './frameGraph';
-import { DEFAULT_FRAME_LIGHTING, type FrameLighting } from '../plan/conditionsLighting';
+import { DEFAULT_FRAME_LIGHTING, MIST_BAND_TOP_M, type FrameLighting } from '../plan/conditionsLighting';
 
 export const FRAME_UNIFORMS_FLOATS = 68;
 export const FRAME_UNIFORMS_BYTES = FRAME_UNIFORMS_FLOATS * 4;
@@ -220,8 +220,9 @@ export const packFrameUniforms = (
  *  20  sunDiscColour.rgb              exposureBias (read by postFx, not WGSL)
  *  24  cloudTint.rgb                  cloudCover
  *  28  waterTint.rgb                  fogDensityScale (applied to frame.fog)
+ *  32  mist: density, bandTop, 0, 0   (#1133 FR3 ground mist)
  */
-export const LIGHTING_UNIFORMS_FLOATS = 32;
+export const LIGHTING_UNIFORMS_FLOATS = 36;
 export const LIGHTING_UNIFORMS_BYTES = LIGHTING_UNIFORMS_FLOATS * 4;
 
 export const createLightingUniformBuffer = (device: GPUDevice): GPUBuffer =>
@@ -260,5 +261,6 @@ export const packFrameLighting = (
   put(20, l.sunDiscColour, l.exposureBias);
   put(24, l.cloudTint, l.cloudCover);
   put(28, l.waterTint, l.fogDensityScale);
+  put(32, [l.mistDensity, MIST_BAND_TOP_M, 0], 0);
   return out;
 };
