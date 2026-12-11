@@ -270,7 +270,7 @@ import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { createMsaaResolvePass, postFxaaFor, sceneSampleCountFor, setSceneSampleCount } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
-import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor } from './tierCaps';
+import { chromaticAberrationEnabled, hasLowerTier, resolvedTier, tierCapsFor } from './tierCaps';
 import { speciesDrawnOf } from './foliageSummary';
 import { publishSpeedMps, type Rower3DBuildings, type Rower3DScenery, type Rower3DSceneryReveal, type TelemetryHandles } from './telemetry';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
@@ -859,6 +859,9 @@ export const createRideScene = async (
     // Basic is the floor: no tier below it to ask the next row for.
     canDropTier: hasLowerTier(opts.tier),
     display: pageDisplayInterval,
+    // #1149 FR5 / D1149-a — a sustained CPU breach of this tier's budget
+    // asks for the same tier step.
+    tier: resolvedTier(opts.tier),
   });
   let governorRow = readRowGeneration();
   let warmupCostSent = false;
@@ -3816,7 +3819,9 @@ export const createRideScene = async (
         nowMs: now(),
         dtMs: realDtMs,
         gpuMs: readForcedGpuMs() ?? telemetry.frameStats.gpuMs,
-        cpuMs: telemetry.frameStats.cpuMs,
+        // A pinned governor (visual baselines, `__ROWER3D_FORCE_GPU_MS`) is
+        // pinned on the CPU side too.
+        cpuMs: readForcedGpuMs() === null ? telemetry.frameStats.cpuMs : 0,
       });
       if (action) {
         noteRowGovernorStep();

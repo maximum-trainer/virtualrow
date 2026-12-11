@@ -61,6 +61,7 @@
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
   import RowHud from '$lib/ui/RowHud.svelte';
+  import TierDropToast from '$lib/ui/TierDropToast.svelte';
   import WebGpuUnsupported from '$lib/ui/WebGpuUnsupported.svelte';
   import MapDataUnavailableNotice from '$lib/ui/MapDataUnavailableNotice.svelte';
   import { enrichmentSourceOf } from '$lib/adapters/routeEnrichmentService';
@@ -494,6 +495,7 @@
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}
 
+          <TierDropToast />
           <RowHud
             paceSecondsPer500={ride.pm5Data?.pace ?? null}
             strokeRate={ride.pm5Data?.cadence ?? null}
