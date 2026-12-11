@@ -34,7 +34,7 @@ import {
   type Mat4,
 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
-import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget, portraitFov, stepCameraRig } from './camera';
+import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget, hiddenInCockpit, portraitFov, stepCameraRig } from './camera';
 import { sceneryVisibleFromPose, type StartPose } from './startVisibility';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
 import {
@@ -3206,12 +3206,16 @@ export const createRideScene = async (
         state.rowing = rowing;
         state.finished = finished;
       }
+      // #1142 FR5 — in the cockpit the eye is inside the player's head.
+      const cockpitView = rideFrame?.view === 'cockpit';
       for (const prim of boatScullPrimitives) {
         const instances = prim.instances;
         instances.length = 0;
         if (prim.visible) {
           const playerModel = scullPrimitiveTransform(prim.player, prim, playerPose);
-          if (playerMask) {
+          if (cockpitView && hiddenInCockpit(prim.nodeName)) {
+            // Left out of the player's own boat only; ghosts and fleet keep theirs.
+          } else if (playerMask) {
             instances.push({ model: playerModel, ...GHOST_MASK_STYLE });
           } else if (prim.surface === 'blade' && currentAppearance.bladePaint) {
             // #1142 FR3 — the player's own club blades.

@@ -69,7 +69,10 @@ const OFFSETS: Record<CameraView, ViewOffset> = {
   // #1136 RV-17 FR3 — Cockpit is driven specially below (eye at the sculler's
   // head, looking astern); kept in the table so `view` is exhaustive and the
   // `?? OFFSETS.chase` fallback is the only unreachable branch.
-  cockpit: { back: 0, up: 0, side: 0, ahead: 0 },
+  // #1142 FR5 — rigid: a damped eye trails v x POSITION_TAU (1.5 m at a
+  // 2:00 split) astern of the seat, past the stretcher, so the laptop's
+  // cockpit frame (11 Dec) showed open water with no hull or stroke coach.
+  cockpit: { back: 0, up: 0, side: 0, ahead: 0, rigid: true },
 };
 
 /**
@@ -92,6 +95,16 @@ export const COCKPIT_LOOK_HEIGHT_METRES = -0.5;
 export const COCKPIT_LOOK_METRES = 8;
 /** #1136 FR3/FR4 — peak-to-peak head bob tied to the slide (zero with reduced motion). */
 export const COCKPIT_BOB_METRES = 0.08;
+
+/**
+ * #1142 FR5 — the player's own nodes left out of the cockpit view: the eye
+ * sits inside the sculler's head, so the head, hair, hat, neck and torso
+ * would fill the frame from behind (the torso leans astern at the catch).
+ * Arms, legs and the boat stay. Node names from `scripts/build_crew.py`.
+ */
+export const COCKPIT_HIDDEN_NODE = /^(Torso_|Neck$|Head|Hair_|Hat_)/;
+export const hiddenInCockpit = (nodeName: string | undefined): boolean =>
+  nodeName !== undefined && COCKPIT_HIDDEN_NODE.test(nodeName);
 
 export const BASE_FOV = 58;
 export const FOV_SPEED_RANGE = 10;
