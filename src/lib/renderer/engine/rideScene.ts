@@ -204,7 +204,7 @@ import { createPixelProbe } from './pixelProbe';
 import { assembleRenderStats, emptyPanelStats, writePanelStats } from './frameRenderStats';
 import { clearRenderStats, recordRenderStats } from '../renderStats';
 import { noteRowGovernorStep, noteRowTierDropDue, readRowGeneration, recordRowFrame, setRowRenderScale } from '../rowPerformance';
-import { createGpuGovernor, type GovernorAction, type ProbeResult } from '../plan/gpuGovernor';
+import { createDisplayInterval, createGpuGovernor, type GovernorAction, type ProbeResult } from '../plan/gpuGovernor';
 
 /** #737 FR3 — passes whose draws `renderStats.groups` already counts one by one. */
 const GROUPED_PASSES = new Set(['scenery', 'sceneryMesh', 'buildings']);
@@ -608,6 +608,13 @@ const BOAT_FOOTPRINT: readonly (readonly [number, number, number])[] = [
   [0, 1.15, 0],
 ];
 
+/**
+ * #1187 — the display's frame interval, kept across scenes: the tier probe
+ * rebuilds the scene at each candidate tier, and each judges its warm-up
+ * against the display the scenes before it measured.
+ */
+const pageDisplayInterval = createDisplayInterval();
+
 const sanitiseInsets = (v: unknown): ViewportInsets => {
   if (!v || typeof v !== 'object') return NO_INSETS;
   const o = v as Record<string, unknown>;
@@ -837,6 +844,7 @@ export const createRideScene = async (
     probe: true,
     // Basic is the floor: no tier below it to ask the next row for.
     canDropTier: hasLowerTier(opts.tier),
+    display: pageDisplayInterval,
   });
   let governorRow = readRowGeneration();
   let warmupCostSent = false;
