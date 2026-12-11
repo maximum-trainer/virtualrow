@@ -2,7 +2,8 @@
  * Per-athlete workout persistence (issue #221, #1131).
  *
  * `localStorage` holds `WorkoutSummary[]` — under 1 kB per row — keyed by
- * intervals.icu athlete id. Streams (1 Hz samples, HR beats, splits) live
+ * intervals.icu athlete id. Streams (1 Hz samples, HR beats, splits) and
+ * every heart-rate figure live
  * in IndexedDB via `WorkoutStreamsPort` so a handful of long rows no longer
  * exhausts the ~5 MB origin quota (#1131 FR1/AC1).
  *
@@ -110,12 +111,9 @@ export function summaryOf(session: WorkoutSession): WorkoutSummary {
     calories: session.calories,
     isActive: session.isActive,
     sampleCount: session.samples?.length ?? 0,
-    heartRateSampleCount: session.heartRateSamples?.length ?? 0,
     splitCount: session.splits?.length ?? 0,
   };
   if (session.endTime !== undefined) summary.endTime = session.endTime;
-  if (session.heartRateAvg !== undefined) summary.heartRateAvg = session.heartRateAvg;
-  if (session.heartRateMax !== undefined) summary.heartRateMax = session.heartRateMax;
   if (session.isGuest !== undefined) summary.isGuest = session.isGuest;
   if (session.structuredWorkoutId !== undefined) {
     summary.structuredWorkoutId = session.structuredWorkoutId;
@@ -140,6 +138,8 @@ export function streamsOf(session: WorkoutSession): WorkoutStreams {
     splits: session.splits ?? [],
   };
   if (session.heartRateSamples !== undefined) streams.heartRateSamples = session.heartRateSamples;
+  if (session.heartRateAvg !== undefined) streams.heartRateAvg = session.heartRateAvg;
+  if (session.heartRateMax !== undefined) streams.heartRateMax = session.heartRateMax;
   if (session.intervalBoundaries !== undefined) streams.intervalBoundaries = session.intervalBoundaries;
   if (session.workoutProgress !== undefined) streams.workoutProgress = session.workoutProgress;
   return streams;
@@ -161,8 +161,6 @@ function sessionFromSummary(summary: WorkoutSummary): WorkoutSession {
     isActive: summary.isActive,
   };
   if (summary.endTime !== undefined) session.endTime = summary.endTime;
-  if (summary.heartRateAvg !== undefined) session.heartRateAvg = summary.heartRateAvg;
-  if (summary.heartRateMax !== undefined) session.heartRateMax = summary.heartRateMax;
   if (summary.isGuest !== undefined) session.isGuest = summary.isGuest;
   if (summary.structuredWorkoutId !== undefined) {
     session.structuredWorkoutId = summary.structuredWorkoutId;
@@ -186,16 +184,51 @@ function loadSummariesFromLocalStorage(userId: string): WorkoutSummary[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw, reviveDates) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed as WorkoutSummary[];
+    const stored = parsed as WorkoutSummary[];
+    const clean = stored.map(storableSummary);
+    // An older build kept heart rate in the summary: rewrite without it.
+    if (/heart/i.test(raw)) writeSummaries(userId, clean);
+    return clean;
   } catch (err) {
     console.warn('[LocalStorageWorkoutStore] Failed to load summaries:', err);
     return [];
   }
 }
 
+/**
+ * Copy only the fields a summary may keep in localStorage. An allow-list, so
+ * heart rate (health data, CodeQL js/clear-text-storage-of-sensitive-data)
+ * or any field a future build adds to the session never reaches clear-text
+ * storage by accident; heart rate goes to IndexedDB with the streams.
+ */
+function storableSummary(s: WorkoutSummary): WorkoutSummary {
+  const out: WorkoutSummary = {
+    id: s.id,
+    routeId: s.routeId,
+    routeName: s.routeName,
+    startTime: s.startTime,
+    duration: s.duration,
+    distance: s.distance,
+    averagePace: s.averagePace,
+    calories: s.calories,
+    isActive: s.isActive,
+    sampleCount: s.sampleCount,
+    splitCount: s.splitCount,
+  };
+  if (s.endTime !== undefined) out.endTime = s.endTime;
+  if (s.isGuest !== undefined) out.isGuest = s.isGuest;
+  if (s.structuredWorkoutId !== undefined) out.structuredWorkoutId = s.structuredWorkoutId;
+  if (s.rowerType !== undefined) out.rowerType = s.rowerType;
+  if (s.hrConnectedAtStart !== undefined) out.hrConnectedAtStart = s.hrConnectedAtStart;
+  if (s.uploadedActivityId !== undefined) out.uploadedActivityId = s.uploadedActivityId;
+  if (s.dragFactor !== undefined) out.dragFactor = s.dragFactor;
+  if (s.enrichmentSource !== undefined) out.enrichmentSource = s.enrichmentSource;
+  return out;
+}
+
 function writeSummaries(userId: string, summaries: WorkoutSummary[]): boolean {
   try {
-    localStorage.setItem(storageKey(userId), JSON.stringify(summaries));
+    localStorage.setItem(storageKey(userId), JSON.stringify(summaries.map(storableSummary)));
     return true;
   } catch (err) {
     console.warn('[LocalStorageWorkoutStore] Failed to save summaries:', err);
@@ -250,6 +283,8 @@ export async function loadBestSessionOnRoute(
     if (streams.heartRateSamples !== undefined) {
       session.heartRateSamples = streams.heartRateSamples;
     }
+    if (streams.heartRateAvg !== undefined) session.heartRateAvg = streams.heartRateAvg;
+    if (streams.heartRateMax !== undefined) session.heartRateMax = streams.heartRateMax;
     if (streams.intervalBoundaries !== undefined) {
       session.intervalBoundaries = streams.intervalBoundaries;
     }

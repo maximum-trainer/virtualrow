@@ -257,8 +257,6 @@ export interface WorkoutSummary {
   distance: number;
   averagePace: number;
   calories: number;
-  heartRateAvg?: number;
-  heartRateMax?: number;
   isActive: boolean;
   isGuest?: boolean;
   structuredWorkoutId?: string;
@@ -269,8 +267,6 @@ export interface WorkoutSummary {
   enrichmentSource?: WorkoutSession['enrichmentSource'];
   /** Number of 1 Hz activity samples kept in the stream record. */
   sampleCount: number;
-  /** Number of HR beats kept in the stream record. */
-  heartRateSampleCount: number;
   /** Number of split records. */
   splitCount: number;
 }
@@ -284,6 +280,13 @@ export interface WorkoutStreams {
   id: string;
   samples: ActivitySample[];
   heartRateSamples?: HeartRateSample[];
+  /**
+   * Average and max bpm live here, not in the localStorage summary: heart
+   * rate is health data and must not sit in clear-text storage (CodeQL
+   * js/clear-text-storage-of-sensitive-data, Dan 12-11).
+   */
+  heartRateAvg?: number;
+  heartRateMax?: number;
   splits: Split[];
   intervalBoundaries?: IntervalBoundary[];
   workoutProgress?: WorkoutProgress;
