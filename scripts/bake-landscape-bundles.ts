@@ -30,7 +30,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { RownativeService } from '../src/lib/adapters/rownativeService';
 import { RouteService } from '../src/lib/adapters/routeService';
 import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProvider';
@@ -39,8 +38,8 @@ import { LandscapeService } from '../src/lib/adapters/landscapeService';
 import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landscapeCache';
 import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import type { WaterwayPathProvider } from '../src/lib/adapters/rownativeGeometry';
+import { gzBytes, packBundle, serializeBundleFile } from './landscapeBundlePack';
 import {
-  LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES,
   LANDSCAPE_BUNDLE_SCHEMA_VERSION,
   coordinatesKey,
   slimOverpassElements,
@@ -167,6 +166,9 @@ interface CourseReport {
   scenery?: number;
   buildings?: number;
   trimmedBuildings?: number;
+  /** Courses over 20 km: how many 5 km chunks, and the largest one gzipped. */
+  chunks?: number;
+  chunkGzBytes?: number;
   waterway?: boolean;
   landscape?: { elevation: string; landCover: number; built: number } | null;
   elevation?: boolean;
@@ -243,47 +245,6 @@ const loadLandscape = async (coordinates: Coordinate[]) => {
   return { record: null, summary: null };
 };
 
-const metres = (a: Coordinate, b: Coordinate) =>
-  Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
-
-const elementCentre = (element: OverpassElement): Coordinate | null => {
-  const points = element.geometry ?? element.members?.flatMap((m) => m.geometry ?? []) ?? [];
-  if (points.length === 0) return null;
-  const sum = points.reduce((acc, p) => ({ lat: acc.lat + p.lat, lng: acc.lng + p.lon }), { lat: 0, lng: 0 });
-  return { lat: sum.lat / points.length, lng: sum.lng / points.length };
-};
-
-const serialize = (bundle: LandscapeBundleV1) => `${JSON.stringify(bundle)}\n`;
-const gzBytes = (text: string) => gzipSync(text, { level: 9 }).length;
-
-/**
- * Test case 6 — a bundle over the budget loses the buildings farthest from the
- * route first, the way the enrichment cache already trims (#1040 FR7).
- */
-const withinBudget = (bundle: LandscapeBundleV1, route: Coordinate[]): { bundle: LandscapeBundleV1; trimmed: number } => {
-  let text = serialize(bundle);
-  if (gzBytes(text) <= LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES) return { bundle, trimmed: 0 };
-  const thinned = route.filter((_, i) => i % 4 === 0);
-  const distance = (element: OverpassElement) => {
-    const centre = elementCentre(element);
-    return centre ? Math.min(...thinned.map((p) => metres(centre, p))) : 0;
-  };
-  const buildings = bundle.scenery
-    .filter((e) => e.tags?.['building'] !== undefined)
-    .map((e) => ({ e, d: distance(e) }))
-    .sort((a, b) => b.d - a.d)
-    .map(({ e }) => e);
-  const dropped = new Set<OverpassElement>();
-  let current = bundle;
-  while (gzBytes(text) > LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES && dropped.size < buildings.length) {
-    const step = Math.max(1, Math.ceil((buildings.length - dropped.size) / 10));
-    for (const e of buildings.slice(dropped.size, dropped.size + step)) dropped.add(e);
-    current = { ...bundle, scenery: bundle.scenery.filter((e) => !dropped.has(e)), trimmed: { buildings: dropped.size } };
-    text = serialize(current);
-  }
-  return { bundle: current, trimmed: dropped.size };
-};
-
 const bakeCourse = async (courseId: string): Promise<CourseReport> => {
   const started = Date.now();
   const response = await namedFetch(`${COURSE_BASE_URL}/${encodeURIComponent(courseId)}.json`);
@@ -325,10 +286,17 @@ const bakeCourse = async (courseId: string): Promise<CourseReport> => {
     elevation,
     landscape: landscape.record ? serializeLandscapeRecord(landscape.record) : null,
   };
-  const { bundle, trimmed } = withinBudget(baked, line.coordinates);
-  const text = serialize(bundle);
+  const packed = packBundle(baked, line.coordinates);
+  const bundle = packed.head;
+  const trimmed = packed.trimmed;
+  const text = serializeBundleFile(bundle);
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, `${courseId}.json`), text);
+  // A course over 20 km: its scenery in 5 km chunks beside the bundle.
+  for (const chunk of packed.chunks) {
+    writeFileSync(join(outDir, `${courseId}.c${chunk.index}.json`), serializeBundleFile(chunk));
+  }
+  if (packed.chunks.length > 0) console.log(`    ${(packed.lengthM / 1000).toFixed(1)} km: ${packed.chunks.length} chunks of 5 km`);
   return {
     courseId,
     status: 'baked',
@@ -336,8 +304,12 @@ const bakeCourse = async (courseId: string): Promise<CourseReport> => {
     gzBytes: gzBytes(text),
     points: line.coordinates.length,
     water: bundle.water.length,
-    scenery: bundle.scenery.length,
-    buildings: bundle.scenery.filter((e) => e.tags?.['building'] !== undefined).length,
+    scenery: scenery.length,
+    buildings: [bundle, ...packed.chunks].reduce(
+      (n, doc) => n + doc.scenery.filter((e) => e.tags?.['building'] !== undefined).length,
+      0,
+    ),
+    ...(packed.chunks.length > 0 ? { chunks: packed.chunks.length, chunkGzBytes: Math.max(...packed.chunks.map((c) => gzBytes(serializeBundleFile(c)))) } : {}),
     trimmedBuildings: trimmed,
     waterway: line.waterway !== null,
     landscape: landscape.summary,
