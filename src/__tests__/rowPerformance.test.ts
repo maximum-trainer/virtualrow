@@ -117,3 +117,23 @@ describe('row performance seam (#1187 FR7)', () => {
     expect(readRowPerformance()?.tierDropDue).toBe(false);
   });
 });
+
+describe('tier-drop notice (#1149 FR5 toast)', () => {
+  it('tells listeners once per row when the next row will start a tier lower', async () => {
+    const { onRowTierDropDue } = await import('../lib/renderer/rowPerformance');
+    const seen: string[] = [];
+    const off = onRowTierDropDue((tier) => seen.push(tier));
+    beginRowPerformance();
+    recordRowFrame({ tier: 'high', dtMs: 16, gpuMs: 4, cpuMs: 3 });
+    noteRowTierDropDue();
+    noteRowTierDropDue();
+    expect(seen).toEqual(['high']);
+    beginRowPerformance();
+    noteRowTierDropDue();
+    expect(seen).toEqual(['high', 'high']);
+    off();
+    beginRowPerformance();
+    noteRowTierDropDue();
+    expect(seen).toHaveLength(2);
+  });
+});

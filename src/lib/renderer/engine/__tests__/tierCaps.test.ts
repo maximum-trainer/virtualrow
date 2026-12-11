@@ -316,3 +316,14 @@ describe('hasLowerTier (#1187)', () => {
     expect(hasLowerTier('ultra')).toBe(true);
   });
 });
+
+describe('resolvedTier (#1149)', () => {
+  it('keeps a known tier and falls back to the default for anything else', async () => {
+    const { resolvedTier } = await import('../tierCaps');
+    const { DEFAULT_TIER } = await import('../shadowConfig');
+    expect(resolvedTier('high')).toBe('high');
+    expect(resolvedTier('basic')).toBe('basic');
+    expect(resolvedTier(undefined)).toBe(DEFAULT_TIER);
+    expect(resolvedTier('ultra')).toBe(DEFAULT_TIER);
+  });
+});
