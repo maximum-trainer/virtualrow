@@ -33,6 +33,7 @@ struct Lighting {
   sunDisc: vec4<f32>,      // rgb disc colour, w exposureBias (postFx)
   cloudTint: vec4<f32>,    // rgb, w cloudCover
   waterTint: vec4<f32>,    // rgb, w fogDensityScale (CPU-side)
+  mist: vec4<f32>,         // #1133 FR3: density, band top (m)
 };
 @group(0) @binding(1) var<uniform> lighting: Lighting;
 

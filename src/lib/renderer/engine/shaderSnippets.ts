@@ -15,6 +15,7 @@
  */
 
 import { GROUND_HAZE_END_M, GROUND_HAZE_START_M } from '../plan/groundPlane';
+import { MIST_BAND_TOP_M } from '../plan/conditionsLighting';
 import { WATER_BODY_COLOUR, WATER_F0, WATER_SPECULAR_POWER, waterSlopeWgsl } from '../plan/waterWaves';
 
 /**
@@ -220,6 +221,22 @@ export const AERIAL_FOG_MAX = 0.55;
 export const AERIAL_FOG_DENSITY_PER_FOG_Y = 1.2;
 
 /** CPU mirror of `aerialFogAmount` in {@link AERIAL_FOG_WGSL}. */
+/** #1133 FR3 — the most ground mist hides, so the far water still reads. */
+export const GROUND_MIST_MAX = 0.75;
+
+/**
+ * #1133 FR3 — Dawn's ground mist: thickest at the water, gone at
+ * `MIST_BAND_TOP_M`, building with horizontal distance. Mirrors
+ * `groundMistAmount` in {@link AERIAL_FOG_WGSL}.
+ */
+export const groundMistAmount = (distMetres: number, fragY: number, density: number): number => {
+  if (density <= 0) return 0;
+  const t = Math.min(Math.max(fragY / MIST_BAND_TOP_M, 0), 1);
+  const band = 1 - t * t * (3 - 2 * t);
+  if (band <= 0) return 0;
+  return GROUND_MIST_MAX * band * (1 - Math.exp(-Math.max(distMetres, 0) * density));
+};
+
 export const aerialFogAmount = (distMetres: number, fogY: number): number =>
   AERIAL_FOG_MAX * (1 - Math.exp(-Math.max(distMetres - AERIAL_FOG_START_M, 0) * fogY * AERIAL_FOG_DENSITY_PER_FOG_Y));
 
@@ -234,6 +251,7 @@ struct Lighting {
   sunDisc: vec4<f32>,
   cloudTint: vec4<f32>,
   waterTint: vec4<f32>,
+  mist: vec4<f32>,
 };
 `;
 
@@ -252,9 +270,20 @@ const AERIAL_FOG_DENSITY_PER_FOG_Y: f32 = ${AERIAL_FOG_DENSITY_PER_FOG_Y.toFixed
 fn aerialFogAmount(dist: f32) -> f32 {
   return AERIAL_FOG_MAX * (1.0 - exp(-max(dist - AERIAL_FOG_START_M, 0.0) * frame.fog.y * AERIAL_FOG_DENSITY_PER_FOG_Y));
 }
+const GROUND_MIST_MAX: f32 = ${GROUND_MIST_MAX.toFixed(3)};
+// #1133 FR3 — ground mist in the 0..lighting.mist.y band; lighting.mist.x is
+// the density per metre (0 except Dawn).
+fn groundMistAmount(dist: f32, fragY: f32) -> f32 {
+  if (lighting.mist.x <= 0.0) {
+    return 0.0;
+  }
+  let band = 1.0 - smoothstep(0.0, lighting.mist.y, fragY);
+  return GROUND_MIST_MAX * band * (1.0 - exp(-max(dist, 0.0) * lighting.mist.x));
+}
 fn applyFog(col: vec3<f32>, toFrag: vec3<f32>) -> vec3<f32> {
   let f = aerialFogAmount(length(toFrag.xz));
-  if (f <= 0.0) {
+  // Near fragments skip the fog, unless (medium and up) Dawn's mist reaches them.
+  if (f <= 0.0 && (frame.fog.w < 0.5 || lighting.mist.x <= 0.0)) {
     return col;
   }
   let dir = normalize(vec3<f32>(toFrag.x, 0.0, toFrag.z) + vec3<f32>(1e-5, 0.0, 0.0));
@@ -272,7 +301,11 @@ fn applyFog(col: vec3<f32>, toFrag: vec3<f32>) -> vec3<f32> {
   let toward = max(dot(dir, normalize(vec3<f32>(s.x, 0.0, s.z) + vec3<f32>(1e-5, 0.0, 0.0))), 0.0);
   let mie = pow(toward, 8.0) * (1.0 - clamp(s.y * 2.0, 0.0, 1.0)) * 0.35;
   let inscatter = horizon + lighting.horizonWarm.rgb * mie;
-  return mix(col, inscatter, fc);
+  let fogged = mix(col, inscatter, fc);
+  // #1133 FR3 — Dawn's mist lies on the water: a pale, sun-warmed veil.
+  let mist = groundMistAmount(length(toFrag.xz), frame.camPos.y + toFrag.y);
+  let mistColour = mix(lighting.horizonCool.rgb, lighting.horizonWarm.rgb, 0.35 + mie);
+  return mix(fogged, mistColour, mist);
 }
 `;
 
