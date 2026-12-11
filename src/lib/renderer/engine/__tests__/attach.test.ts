@@ -1279,6 +1279,15 @@ describe('GPU-time governor (#1187 FR5)', () => {
     renderer.dispose();
   });
 
+  it('at basic, the lowest tier, scales down but never flags a tier drop', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 30;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'basic', getFrame: rowing })) as unknown as Gov;
+    rowFor(renderer, 20_000);
+    expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.tierDropDue).toBe(false);
+    renderer.dispose();
+  });
+
   it('leaves a frame inside its budget at full scale', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 8;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;

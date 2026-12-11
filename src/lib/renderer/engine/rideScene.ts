@@ -260,7 +260,7 @@ import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
 import { createMsaaResolvePass, postFxaaFor, sceneSampleCountFor, setSceneSampleCount } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
-import { chromaticAberrationEnabled, tierCapsFor } from './tierCaps';
+import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor } from './tierCaps';
 import { speciesDrawnOf } from './foliageSummary';
 import { publishSpeedMps, type Rower3DBuildings, type Rower3DScenery, type Rower3DSceneryReveal, type TelemetryHandles } from './telemetry';
 import type { LandCoverMask } from '../../scenery/landCoverMask';
@@ -824,7 +824,13 @@ export const createRideScene = async (
   // so a device-lost rebuild starts it fresh.
   // #1187 FR6 — its first timed frames, drawn behind the loading screen, are
   // the warm-up probe of this tier's real cost.
-  const governor = createGpuGovernor({ nowMs: now(), canShedCascades: atlas.cascades > 1, probe: true });
+  const governor = createGpuGovernor({
+    nowMs: now(),
+    canShedCascades: atlas.cascades > 1,
+    probe: true,
+    // Basic is the floor: no tier below it to ask the next row for.
+    canDropTier: hasLowerTier(opts.tier),
+  });
   let governorRow = readRowGeneration();
   // The scale drawn now, ramping toward the governor's over RENDER_SCALE_RAMP_MS.
   let drawnScale = governor.renderScale;

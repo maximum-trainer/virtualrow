@@ -186,6 +186,53 @@ describe('GPU-time governor (#1187 FR5)', () => {
     expect(run(g, 0, 30_000, { dtMs: 8.3, gpuMs: TARGET_FRAME_MS - 4, cpuMs: 2 }).actions).toEqual([]);
   });
 
+  // Laptop, 11 Dec (#1185 run): an RTX 2070 at high on the 29 Hz panel, 9–20 ms
+  // of GPU, was scaled to 0.7. A 34 ms vsync shows no more frames for it: the
+  // picture only got softer.
+  it('budgets a display slower than 60 Hz by its own interval: 20 ms of GPU at 29 Hz is left alone', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    expect(run(g, 0, 30_000, { dtMs: 34.5, gpuMs: 20, cpuMs: 4 }).actions).toEqual([]);
+    expect(g.renderScale).toBe(1);
+  });
+
+  it('still steps at 29 Hz when the GPU cannot finish inside one vsync', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    const { actions } = run(g, 0, GOVERNOR_WINDOW_MS + 50, { dtMs: 69, gpuMs: 45, cpuMs: 4 });
+    // The rAF interval is two vsyncs here, but the display interval read is capped at 34 ms.
+    expect(actions.map((a) => a.action)).toEqual(['scale-down']);
+  });
+
+  it('the same 20 ms of GPU on a 60 Hz display steps down', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    const { actions } = run(g, 0, GOVERNOR_WINDOW_MS + 50, { dtMs: 16.7, gpuMs: 20, cpuMs: 4 });
+    expect(actions.map((a) => a.action)).toEqual(['scale-down']);
+  });
+
+  describe('at the lowest tier (laptop, Intel basic flagged a drop it could not take)', () => {
+    it('ends the ladder at the last scale step without asking for a tier', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, canDropTier: false });
+      const { actions } = run(g, 0, 60_000, heavy);
+      expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down']);
+      expect(g.tierDropDue).toBe(false);
+      expect(g.renderScale).toBe(0.7);
+    });
+
+    it('still sheds a cascade, and puts it back if it saved nothing', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: true, canDropTier: false });
+      const { actions } = run(g, 0, 60_000, heavy);
+      expect(actions.map((a) => a.action)).toEqual(['scale-down', 'scale-down', 'shed-cascade']);
+      expect(g.cascadesShed).toBe(0);
+      expect(g.tierDropDue).toBe(false);
+    });
+
+    it('the probe scales but flags no tier drop', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true, canDropTier: false });
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 20, cpuMs: 0 });
+      expect(g.renderScale).toBe(0.85);
+      expect(g.probeTierDrop).toBe(false);
+    });
+  });
+
   describe('the warm-up probe (#1187 FR6)', () => {
     const probe = (gpuMs: number) => {
       const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
@@ -221,6 +268,13 @@ describe('GPU-time governor (#1187 FR5)', () => {
     it('does not probe without GPU timestamps: loading-screen frame intervals mean nothing', () => {
       const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
       run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 60, gpuMs: 0, cpuMs: 2 });
+      expect(g.probeTierDrop).toBe(false);
+      expect(g.renderScale).toBe(1);
+    });
+
+    it('probes against the display interval: 25 ms at 29 Hz is not over budget', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 34.5, gpuMs: 25, cpuMs: 0 });
       expect(g.probeTierDrop).toBe(false);
       expect(g.renderScale).toBe(1);
     });
