@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { readGlbWorldBounds, readGlbNodeBounds, parseGlbJson } from '../lib/utils/glbBounds';
+import { readGlbWorldBounds, readGlbNodeBounds, parseGlbJson, glbTriangleCount } from '../lib/utils/glbBounds';
 
 /**
  * The boat is the one model a rower looks at for the whole session, so it is
@@ -13,7 +13,15 @@ import { readGlbWorldBounds, readGlbNodeBounds, parseGlbJson } from '../lib/util
  *   hull            8.0-8.2 m long, ~0.28 m beam, minimum weight 14 kg
  *   oarlock span    158-162 cm between pin centres (160 typical)
  *   sculling oar    284-290 cm overall, inboard 87-89 cm
- *   cleaver blade   ~46 cm long, 17-18 cm across
+ *   hatchet blade   45-55 cm long, 20-27 cm across (#1142 FR1, AC "Blade
+ *                   dimensions"; the pre-#1142 46 x 18 cm rectangle read as
+ *                   a flat paddle from the chase camera)
+ *
+ * Triangle budget (#1142 FR2): the riggers, slide, stretcher and stroke
+ * coach are inside these, counted after `compress-scenery.mjs`:
+ *
+ *   scull.glb (bare rig)      <= 6,500 triangles
+ *   scull-{male,female}.glb   <= 45,000 triangles
  *
  * Measured in world space: the oars are modelled about their own gate and
  * placed by node transforms, so reading accessors alone understates the boat by
@@ -73,18 +81,30 @@ describe('the rig matches how a single is set up', () => {
     expect(oar?.x).toBeLessThanOrEqual(2.9);
   });
 
-  it.each(ALL)('%s carries sculling blades, not sweep blades', (file) => {
+  it.each(ALL)('%s carries hatchet sculling blades (#1142 AC "Blade dimensions")', (file) => {
     const blade = readGlbNodeBounds(boat(file), 'RightOar', (name) => name === 'RightOar_Blade');
 
     // Axes matter as much as sizes, and this test used to check the wrong ones:
     // it read the blade's length along the boat rather than along the oar, so
     // it passed a spoon lying fore-aft like a fin (#232). Measured in the oar's
     // own frame, x runs along the shaft whatever droop the gate sets (#672).
-    expect(blade?.x, 'length, along the oar').toBeGreaterThanOrEqual(0.44);
-    expect(blade?.x, 'length, along the oar').toBeLessThanOrEqual(0.48);
-    expect(blade?.y, 'width, standing up').toBeGreaterThanOrEqual(0.16);
-    expect(blade?.y, 'width, standing up').toBeLessThanOrEqual(0.2);
-    expect(blade?.z, 'thickness, fore and aft').toBeLessThanOrEqual(0.08);
+    expect(blade?.x, 'length, along the oar').toBeGreaterThanOrEqual(0.45);
+    expect(blade?.x, 'length, along the oar').toBeLessThanOrEqual(0.55);
+    expect(blade?.y, 'width, standing up').toBeGreaterThanOrEqual(0.2);
+    expect(blade?.y, 'width, standing up').toBeLessThanOrEqual(0.27);
+    expect(blade?.z, 'thickness, fore and aft').toBeLessThanOrEqual(0.03);
+  });
+
+  it.each(ALL)('%s shapes the spoon as a hatchet, not a rectangle (#1142 FR1)', (file) => {
+    const blade = readGlbNodeBounds(boat(file), 'RightOar', (name) => name === 'RightOar_Blade');
+    const shaft = readGlbNodeBounds(boat(file), 'RightOar', (name) => name === 'RightOar_Shaft');
+
+    // Most of a cleaver's face is below the loom, so the shaft sits at the
+    // surface when the blade is buried: the blade's centre is under the
+    // shaft's, by more than a fifth of its width.
+    const bladeMid = (blade!.min[1] + blade!.max[1]) / 2;
+    const shaftMid = (shaft!.min[1] + shaft!.max[1]) / 2;
+    expect(shaftMid - bladeMid).toBeGreaterThan(blade!.y / 5);
   });
 
   it.each(ALL)('%s squares its blades, since nothing feathers them', (file) => {
@@ -131,6 +151,31 @@ describe('the crew is a person', () => {
     const rower = worldBounds(file, (name) => name.startsWith('Torso_'));
 
     expect(rower?.z ?? 0).toBeLessThan(hull?.z ?? 0);
+  });
+});
+
+describe('the triangle budget (#1142 FR2)', () => {
+  const BUDGET: Record<string, number> = {
+    'scull.glb': 6_500,
+    'scull-male.glb': 45_000,
+    'scull-female.glb': 45_000,
+  };
+
+  it.each(ALL)('%s stays inside its triangle budget', (file) => {
+    expect(glbTriangleCount(boat(file))).toBeLessThanOrEqual(BUDGET[file]!);
+  });
+
+  it.each(ALL)('%s carries the wing rigger, slide, stretcher and stroke coach', (file) => {
+    const names = new Set(
+      (parseGlbJson(boat(file)).nodes ?? []).map((node) => (node as { name?: string }).name).filter(Boolean),
+    );
+    for (const part of ['Track_L', 'Track_R', 'FootStretcher', 'Monitor_Body', 'Monitor_Screen', 'LeftRig_Stay3', 'RightRig_Stay3']) {
+      expect(names, `${file} is missing ${part}`).toContain(part);
+    }
+    // The wing meets itself over the centreline behind the slide.
+    const wing = worldBounds(file, (name) => /^(Left|Right)Rig_Stay3$/.test(name));
+    expect(wing!.min[0]).toBeLessThan(0.05);
+    expect(wing!.max[0]).toBeGreaterThan(-0.05);
   });
 });
 
