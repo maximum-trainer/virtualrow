@@ -71,8 +71,14 @@ test.describe('#1203 — bundled Charles River demo route', () => {
   });
 
   test('DC-2: the bundled route metadata matches rownative course 142', async ({ page }) => {
+    // __SELECTED_ROUTE is a test seam, published only under __PLAYWRIGHT_TESTING.
+    await page.addInitScript(() => {
+      (window as unknown as { __PLAYWRIGHT_TESTING?: boolean }).__PLAYWRIGHT_TESTING = true;
+    });
     await page.goto('./');
-    await page.waitForFunction(() => (window as unknown as { __SELECTED_ROUTE?: unknown }).__SELECTED_ROUTE);
+    await page.waitForFunction(() => (window as unknown as { __SELECTED_ROUTE?: unknown }).__SELECTED_ROUTE, null, {
+      timeout: 30_000,
+    });
     const pinned = await page.evaluate(() => (window as unknown as {
       __SELECTED_ROUTE?: { id: string; name: string; distanceKm: number; geometrySource?: string };
     }).__SELECTED_ROUTE);
