@@ -2415,6 +2415,10 @@ export const createRideScene = async (
   const scullPoseScratch = {
     player: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
     ghost: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
+    // Slots 1..N get their own scratch: sharing slot 0's made every
+    // primitive after the hull draw slot 0's crew and oars at the last
+    // extra's pose, so the green ghost rowed as a bare hull.
+    extraGhost: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
     fleet: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
     // #1083 — the remote slot's pose, rewritten per slot per frame.
     remoteFleet: { boatTrs: mat4(), sweep: 0, stroke: restPose, bladeHeightRad: 0, featherRad: 0 },
@@ -2895,7 +2899,7 @@ export const createRideScene = async (
       // 0 is absent — falls back to the player's own sweep/pose so blades
       // keep moving rather than freezing at catch.
       const drawExtras = !ghostSuppressed && extraGhostsActive > 0;
-      const extraGhostPoseArgs = scullPoseScratch.ghost;
+      const extraGhostPoseArgs = scullPoseScratch.extraGhost;
       // #1191 FR2 — each extra slot carries its own stroke clock, so a
       // 1:45 ghost and a 2:20 ghost catch and finish on their own beats
       // even when slot 0 is absent. The slot's own `GhostSource` drives
