@@ -110,6 +110,14 @@ describe('the dev push run reports the real deploy (#1177 FR4)', () => {
     expect(workflow).toMatch(/^run-name: .*inputs\.dispatch_id/m);
   });
 
+  it('still dispatches while main lacks the dispatch_id input (dev runs before promotion)', () => {
+    // A dev push runs dev's workflow, which dispatches main's. Before
+    // promotion main rejects the new input with 422 "Unexpected inputs".
+    expect(redispatch).toContain("grep -q 'Unexpected inputs' dispatch.err");
+    expect(redispatch).toMatch(/gh workflow run deploy-pages\.yml --repo "\$REPO" --ref main -f skip_regen=true\n/);
+    expect(redispatch).toContain('select(.createdAt >= ');
+  });
+
   it('waits for that run and fails when it fails', () => {
     expect(redispatch).toMatch(/gh run watch "\$\{?run_id\}?" .*--exit-status/);
   });

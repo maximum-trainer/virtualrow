@@ -70,13 +70,29 @@ jobs:
           DISPATCH_ID: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          gh workflow run deploy-pages.yml --repo "$REPO" --ref main -f skip_regen=true -f dispatch_id="$DISPATCH_ID"
+          # A push to dev runs dev's copy of this file, but the dispatched run
+          # uses main's. Until main knows the `dispatch_id` input, GitHub
+          # rejects it (422 "Unexpected inputs"): dispatch without it and take
+          # the newest dispatched run on main created after this moment.
+          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          tagged=true
+          if ! gh workflow run deploy-pages.yml --repo "$REPO" --ref main -f skip_regen=true -f dispatch_id="$DISPATCH_ID" 2> dispatch.err; then
+            cat dispatch.err
+            grep -q 'Unexpected inputs' dispatch.err || exit 1
+            echo "::notice::main's deploy-pages.yml has no dispatch_id input yet (dev not promoted): matching the run by time."
+            tagged=false
+            gh workflow run deploy-pages.yml --repo "$REPO" --ref main -f skip_regen=true
+          fi
           run_id=""
           for _ in $(seq 1 30); do
             sleep 10
+            if [ "$tagged" = true ]; then
+              filter="[.[] | select(.displayTitle | endswith(\"($DISPATCH_ID)\"))][0].databaseId // empty"
+            else
+              filter="[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | .[0].databaseId // empty"
+            fi
             run_id=$(gh run list --repo "$REPO" --workflow deploy-pages.yml --branch main \
-              --event workflow_dispatch --limit 30 --json databaseId,displayTitle \
-              --jq "[.[] | select(.displayTitle | endswith(\"($DISPATCH_ID)\"))][0].databaseId // empty")
+              --event workflow_dispatch --limit 30 --json databaseId,displayTitle,createdAt --jq "$filter")
             [ -n "$run_id" ] && break
           done
           if [ -z "$run_id" ]; then
