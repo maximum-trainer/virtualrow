@@ -14,7 +14,7 @@
   Playwright selectors keep resolving (AC2).
 -->
 <script lang="ts">
-  import { metricTiles, HUD_METRIC_LABEL, type HudLayout, type HudMetric } from './rowHudPlan';
+  import { metricTiles, hudMetricLabel, type HudLayout, type HudMetric } from './rowHudPlan';
   import { formatSplit, formatTime } from '../utils/formatters';
   import {
     averageSplitSecondsPer500,
@@ -264,10 +264,10 @@
          tiles moved and were restyled; they are still the same six numbers,
          and everything that reads them - a rower's eye included - should not
          have to be retaught where they are. -->
-    <div class="activity-stats-grid">
+    <div class="activity-stats-grid" data-count={tiles.length}>
       {#each tiles as metric (metric)}
         <div class="activity-stat-card" data-metric={metric}>
-          <span class="activity-stat-label">{HUD_METRIC_LABEL[metric]}</span>
+          <span class="activity-stat-label">{hudMetricLabel(metric, width)}</span>
           <span class="activity-stat-value">{valueFor(metric)}</span>
         </div>
       {/each}
