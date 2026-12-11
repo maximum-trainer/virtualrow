@@ -40,7 +40,7 @@ describe('createFrameUniforms', () => {
     const setWindowGlow = vi.fn();
     uniforms.bind({
       postFx: { setExposureBias },
-      sceneryMeshPass: { setWindowGlow, staticCasterVersion: 0, staticCastersChangedSince: () => true },
+      sceneryMeshPass: { setWindowGlow, staticCasterVersion: 0, staticCasterAddsSince: () => null },
       shadowStage: stage(),
     });
     const overcast = conditionsToFrameLighting('overcast');
@@ -73,7 +73,7 @@ describe('createFrameUniforms', () => {
     expect(shadowStage.payload.cascadeCount).toBe(0);
     uniforms.bind({
       postFx: { setExposureBias: () => undefined },
-      sceneryMeshPass: { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCastersChangedSince: () => true },
+      sceneryMeshPass: { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCasterAddsSince: () => null },
       shadowStage,
     });
     uniforms.writeShadows(eye, target, up, 1, 800, 600, NO_INSETS, 0);
@@ -91,7 +91,7 @@ describe('createFrameUniforms', () => {
     const { uniforms } = build('extra-high');
     const shadowStage = stage();
     let reaches = false;
-    const pass = { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCastersChangedSince: () => reaches };
+    const pass = { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCasterAddsSince: () => (reaches ? null : []) };
     uniforms.bind({ postFx: { setExposureBias: () => undefined }, sceneryMeshPass: pass, shadowStage });
     const eye = vec3(0, 3, 6);
     const target = vec3(0, 0, -10);
@@ -107,6 +107,33 @@ describe('createFrameUniforms', () => {
     reaches = true;
     pass.staticCasterVersion = 2;
     expect(redraw()).toBe(true);
+    uniforms.dispose();
+    releaseTelemetry();
+  });
+
+  it('keeps the static tile and names the mesh when a reaching change only adds its first casters (#1149)', () => {
+    const { uniforms } = build('extra-high');
+    const shadowStage = stage();
+    let adds: string[] | null = [];
+    const pass = { setWindowGlow: () => undefined, staticCasterVersion: 0, staticCasterAddsSince: () => adds };
+    uniforms.bind({ postFx: { setExposureBias: () => undefined }, sceneryMeshPass: pass, shadowStage });
+    const eye = vec3(0, 3, 6);
+    const target = vec3(0, 0, -10);
+    const up = vec3(0, 1, 0);
+    const frame = () => {
+      uniforms.writeShadows(eye, target, up, 1, 800, 600, NO_INSETS, 0);
+      const c = shadowStage.payload.cascades[0]!;
+      return { redraw: c.staticRedraw === true, added: [...(c.staticAdd ?? [])] };
+    };
+    expect(frame().redraw).toBe(true);
+    adds = ['barn'];
+    pass.staticCasterVersion = 1;
+    expect(frame()).toEqual({ redraw: false, added: ['barn'] });
+    // Taken in: the next frame adds nothing more.
+    expect(frame()).toEqual({ redraw: false, added: [] });
+    adds = null;
+    pass.staticCasterVersion = 2;
+    expect(frame()).toEqual({ redraw: true, added: [] });
     uniforms.dispose();
     releaseTelemetry();
   });
