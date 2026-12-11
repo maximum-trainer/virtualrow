@@ -53,7 +53,16 @@ describe('RowHud.svelte', () => {
     setViewport(390);
     const { container } = render(RowHud, props());
     const labels = [...container.querySelectorAll('.activity-stat-label')].map((n) => n.textContent);
-    expect(labels).toEqual(['Split (/500m)', 'SPM', 'Heart Rate (bpm)', 'Meters']);
+    // #1251 FR4 — short labels on a phone so none wraps inside a word.
+    expect(labels).toEqual(['Split (/500m)', 'SPM', 'HR (bpm)', 'Meters']);
+  });
+
+  // #1251 D1 — the rower picks the phone tiles, so the grid is told how many
+  // it holds and lays 1-4 out without a gap.
+  it('tells the grid how many tiles it holds', () => {
+    setViewport(390);
+    const { container } = render(RowHud, props({ layout: { wide: null, narrow: ['split', 'spm', 'hr'] } }));
+    expect(container.querySelector('.activity-stats-grid')?.getAttribute('data-count')).toBe('3');
   });
 
   it('formats each live number for its tile', () => {

@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures/crash-watch';
+import { auditHud } from '../utils/hud-layout';
 
 /**
  * Mobile-browser parity (issue #1045).
@@ -99,5 +100,55 @@ test.describe('mobile parity — WebGPU fallback', () => {
     if (backend !== null) {
       expect(['unavailable', 'stub', 'live']).toContain(backend);
     }
+  });
+});
+
+/**
+ * #1251 — the row HUD reads on every device profile, portrait and landscape.
+ *
+ * The HUD lays out over the stage whether or not the engine came up, so this
+ * runs on the emulated profiles (no WebGPU) just as on a real phone. Same
+ * audit as `responsive.spec.ts`; see `utils/hud-layout.ts`.
+ */
+test.describe('mobile parity — row HUD (#1251)', () => {
+  test('MP-6: tiles, labels, panels and text sizes read on the row screen', async ({ page }) => {
+    await page.goto('./');
+    const demo = page.locator('.btn-try-demo');
+    await expect(demo).toBeVisible({ timeout: 30_000 });
+    // A DOM click: the "WebGPU is required" overlay may already be mounting
+    // and the point of this case is the HUD under it, not the tap.
+    await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());
+    await expect(page.locator('.row-hud .activity-stat-card').first()).toBeAttached({ timeout: 30_000 });
+
+    const viewport = page.viewportSize();
+    const portraitPhone = !!viewport && viewport.width < 600;
+    await expect
+      .poll(
+        async () => {
+          const audit = await auditHud(page);
+          return {
+            truncatedValues: audit.truncatedValues,
+            brokenLabels: audit.brokenLabels,
+            overlaps: audit.overlaps,
+            textBelow11: audit.textBelow11,
+            hudTextBelow12: audit.hudTextBelow12,
+            lowContrast: audit.lowContrast,
+            stripOverBudget:
+              portraitPhone && audit.strip.share > 0.4
+                ? `strip is ${Math.round(audit.strip.share * 100)}% of a ${audit.stage.height}px stage`
+                : null,
+          };
+        },
+        { timeout: 20_000, message: 'the row HUD is not readable on this device (#1251)' },
+      )
+      .toEqual({
+        truncatedValues: [],
+        brokenLabels: [],
+        overlaps: [],
+        textBelow11: [],
+        hudTextBelow12: [],
+        lowContrast: [],
+        stripOverBudget: null,
+      });
   });
 });

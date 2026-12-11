@@ -1431,18 +1431,23 @@ body {
   /* Scales with the stage rather than staying 250px wide on a 320px phone; the
      aspect ratio is the old 250x170 (issue #195, Phase 3). */
   width: clamp(120px, 22%, 280px);
-  aspect-ratio: 25 / 17;
-  height: auto;
+  /* A card: the map, and the credits it requires in a strip under it rather
+     than printed over its tiles (#1251 FR4). The map keeps the old 250x170
+     shape; the card grows by the strip. */
+  display: flex;
+  flex-direction: column;
   border-radius: var(--radius-inset);
   overflow: hidden;
   border: 1px solid var(--stage-overlay-border);
   box-shadow: var(--stage-shadow);
+  background: rgba(10, 14, 20, 0.8);
 }
 
 .activity-map-overlay .route-map-container {
-  height: 100%;
   width: 100%;
-  border-radius: var(--radius-inset);
+  aspect-ratio: 25 / 17;
+  height: auto;
+  overflow: hidden;
 }
 
 /* #1006 item 5 — the demo-row badge now floats at the top of the stage
@@ -1461,6 +1466,27 @@ body {
   font-size: 0.75rem;
   font-weight: 600;
   pointer-events: none;
+}
+
+/* #1251 FR2 — on a phone, either way up, the centred chip sat under the
+   corner buttons. It moves under them, in the left column, and stops short of
+   the minimap card on the right. */
+@media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
+  .activity-demo-badge {
+    top: calc(var(--space-sm) + 44px + var(--space-xs));
+    left: var(--space-sm);
+    transform: none;
+    max-width: calc(100% - clamp(120px, 22%, 280px) - 3 * var(--space-sm));
+  }
+}
+
+/* The guest notice is a line of header on the landing page; on a phone mid-row
+   it is ~44px of a stage that has none to spare, and the demo chip on the
+   stage says the same thing (#1251 FR1). */
+@media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
+  .signed-out-notice--rowing {
+    display: none;
+  }
 }
 
 /* The metric strip and the controls live on the stage now, and are styled with

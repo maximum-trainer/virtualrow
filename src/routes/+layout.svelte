@@ -447,7 +447,7 @@
       </div>
     </div>
     {#if !auth.isAuthenticated}
-      <p class="signed-out-notice">
+      <p class="signed-out-notice{isWorkoutActive ? ' signed-out-notice--rowing' : ''}">
         You are rowing as a guest — sessions are not saved. Sign in with intervals.icu to keep
         them.
       </p>
@@ -473,7 +473,8 @@
     position: fixed;
     right: 6px;
     bottom: 4px;
-    font-size: 10px;
+    /* 11px, the floor (#195, #1251 FR4). */
+    font-size: 11px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     color: rgba(255, 255, 255, 0.45);
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);

@@ -149,6 +149,30 @@ export const HUD_METRIC_LABEL: Record<HudMetric, string> = {
   metresPerStroke: 'Meters/stroke',
 };
 
+/**
+ * The labels a phone shows (#1251 FR4). A half-width tile on a 320 px phone
+ * holds about thirteen characters of 12-13 px uppercase on one line; "Heart
+ * Rate (bpm)" ran to three, broken inside "(bpm)". The split keeps its full
+ * label: it fits, and it is the one every spec and rower looks for.
+ */
+export const HUD_METRIC_SHORT_LABEL: Record<HudMetric, string> = {
+  split: 'Split (/500m)',
+  avgSplit: 'Avg /500m',
+  spm: 'SPM',
+  power: 'Watts',
+  hr: 'HR (bpm)',
+  distance: 'Meters',
+  distanceRemaining: 'Meters left',
+  time: 'Time',
+  timeRemaining: 'Time left',
+  projectedFinish: 'Finish (proj)',
+  metresPerStroke: 'm/stroke',
+};
+
+/** The label a tile shows at `viewportWidth`. */
+export const hudMetricLabel = (metric: HudMetric, viewportWidth: number): string =>
+  viewportWidth < PHONE_HUD_MAX_PX ? HUD_METRIC_SHORT_LABEL[metric] : HUD_METRIC_LABEL[metric];
+
 /** A DOM rectangle, in CSS px, as `getBoundingClientRect` reports it. */
 export interface HudRect {
   readonly left: number;
@@ -195,5 +219,44 @@ export const hudInsetsFromRects = (stage: HudRect, panels: readonly HudRect[]): 
  */
 export const COMPACT_HUD_MAX_STAGE_PX = 800;
 
-export const isCompactHud = (stageHeight: number): boolean =>
-  stageHeight > 0 && stageHeight < COMPACT_HUD_MAX_STAGE_PX;
+/**
+ * The phone breakpoint, matching `@media (max-width: 599px)` in `RowHud.css`
+ * (#1251). Below it the tiles go 2x2 and take their short labels.
+ */
+export const PHONE_HUD_MAX_PX = 600;
+
+/**
+ * Whether the strip lies down to one row (#733 FR4).
+ *
+ * Only on a stage that is short *and* wide (#1251 FR1). Every portrait phone
+ * has a stage under 800 px, and compacting there put four tiles and three
+ * buttons in one ~330 px row: 45 px tiles, labels one letter per line.
+ */
+export const isCompactHud = (stageHeight: number, stageWidth: number): boolean =>
+  stageHeight > 0 && stageHeight < COMPACT_HUD_MAX_STAGE_PX && stageWidth >= PHONE_HUD_MAX_PX;
+
+/**
+ * Whether the workout block shows as one line (#1251 D2): wherever the strip
+ * compacts, and on any phone-width stage, where the full panel with its
+ * timeline cannot fit above a 2x2 strip.
+ */
+export const isCondensedWorkout = (stageHeight: number, stageWidth: number): boolean =>
+  isCompactHud(stageHeight, stageWidth) || (stageWidth > 0 && stageWidth < PHONE_HUD_MAX_PX);
+
+/**
+ * How far up the stage the bottom stack (the strip and the gap / lap chips
+ * above it) reaches, in CSS px (#1251 FR3). The workout block sits on this
+ * rather than on the `--row-hud-strip-height` guess, which a phone's real
+ * strip never matched. Hidden (zero-size) panels are ignored; the result is
+ * clamped to the stage.
+ */
+export const bottomStackHeight = (stage: HudRect, panels: readonly HudRect[]): number => {
+  const height = stage.bottom - stage.top;
+  let top = stage.bottom;
+  for (const p of panels) {
+    if (p.right - p.left <= 0 || p.bottom - p.top <= 0) continue;
+    if (p.bottom <= stage.top || p.top >= stage.bottom) continue;
+    top = Math.min(top, Math.max(p.top, stage.top));
+  }
+  return Math.max(0, Math.min(height, stage.bottom - top));
+};

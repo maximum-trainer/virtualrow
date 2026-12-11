@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
 
 import { metricTiles, HUD_METRIC_LABEL, WIDE_HUD_MIN_PX } from '../lib/ui/rowHudPlan';
 
@@ -86,11 +87,80 @@ describe('hudInsetsFromRects (#733 FR1)', () => {
 });
 
 describe('compact HUD (#733 FR4)', () => {
-  it('compacts on stages shorter than 800 px', async () => {
+  it('compacts on stages shorter than 800 px that are wide enough for one row', async () => {
     const { COMPACT_HUD_MAX_STAGE_PX, isCompactHud } = await import('../lib/ui/rowHudPlan');
     expect(COMPACT_HUD_MAX_STAGE_PX).toBe(800);
-    expect(isCompactHud(799)).toBe(true);
-    expect(isCompactHud(800)).toBe(false);
-    expect(isCompactHud(0)).toBe(false);
+    expect(isCompactHud(799, 1280)).toBe(true);
+    expect(isCompactHud(800, 1280)).toBe(false);
+    expect(isCompactHud(0, 1280)).toBe(false);
+  });
+
+  // #1251 FR1 — every portrait phone has a stage under 800 px, and compacting
+  // there laid four tiles and three buttons in one ~330 px row.
+  it('never compacts a stage narrower than a phone breakpoint (#1251)', async () => {
+    const { isCompactHud, PHONE_HUD_MAX_PX } = await import('../lib/ui/rowHudPlan');
+    expect(PHONE_HUD_MAX_PX).toBe(600);
+    expect(isCompactHud(473, 333)).toBe(false); // 375x667
+    expect(isCompactHud(658, 351)).toBe(false); // 393x852
+    expect(isCompactHud(192, 770)).toBe(true); // 812x375 landscape
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 4000 }), fc.integer({ min: 0, max: PHONE_HUD_MAX_PX - 1 }), (h, w) =>
+        !isCompactHud(h, w),
+      ),
+    );
+  });
+});
+
+describe('condensed workout block (#1251 D2)', () => {
+  it('condenses on a phone in either orientation and wherever the strip compacts', async () => {
+    const { isCondensedWorkout } = await import('../lib/ui/rowHudPlan');
+    expect(isCondensedWorkout(473, 333)).toBe(true); // portrait phone
+    expect(isCondensedWorkout(192, 770)).toBe(true); // landscape phone
+    expect(isCondensedWorkout(600, 1280)).toBe(true); // short wide desktop
+    expect(isCondensedWorkout(833, 718)).toBe(false); // tablet portrait
+    expect(isCondensedWorkout(0, 0)).toBe(false); // not measured yet
+  });
+});
+
+describe('bottom stack height (#1251 FR3)', () => {
+  const stage = { left: 0, top: 100, right: 400, bottom: 600 };
+
+  it('is the distance from the stage bottom to the top of the highest bottom panel', async () => {
+    const { bottomStackHeight } = await import('../lib/ui/rowHudPlan');
+    const strip = { left: 0, top: 450, right: 400, bottom: 600 };
+    const gap = { left: 150, top: 420, right: 250, bottom: 445 };
+    expect(bottomStackHeight(stage, [strip])).toBe(150);
+    expect(bottomStackHeight(stage, [strip, gap])).toBe(180);
+  });
+
+  it('ignores hidden panels and stays inside the stage', async () => {
+    const { bottomStackHeight } = await import('../lib/ui/rowHudPlan');
+    const hidden = { left: 0, top: 0, right: 0, bottom: 0 };
+    expect(bottomStackHeight(stage, [hidden])).toBe(0);
+    expect(bottomStackHeight(stage, [])).toBe(0);
+    const rect = fc
+      .tuple(fc.integer({ min: -200, max: 900 }), fc.integer({ min: 0, max: 900 }))
+      .map(([top, h]) => ({ left: 0, top, right: 400, bottom: top + h }));
+    fc.assert(
+      fc.property(fc.array(rect, { maxLength: 5 }), (rects) => {
+        const h = bottomStackHeight(stage, rects);
+        return h >= 0 && h <= stage.bottom - stage.top;
+      }),
+    );
+  });
+});
+
+describe('phone labels (#1251 FR4)', () => {
+  it('uses a short label for every metric below the phone breakpoint', async () => {
+    const { hudMetricLabel, ALL_HUD_METRICS, HUD_METRIC_LABEL, PHONE_HUD_MAX_PX } = await import(
+      '../lib/ui/rowHudPlan'
+    );
+    expect(hudMetricLabel('hr', 390)).toBe('HR (bpm)');
+    expect(hudMetricLabel('split', 390)).toBe('Split (/500m)');
+    for (const metric of ALL_HUD_METRICS) {
+      expect(hudMetricLabel(metric, PHONE_HUD_MAX_PX)).toBe(HUD_METRIC_LABEL[metric]);
+      // Short enough to sit on one line of a half-width tile on a 320 px phone.
+      expect(hudMetricLabel(metric, 320).length).toBeLessThanOrEqual(13);
+    }
   });
 });
