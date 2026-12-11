@@ -1,0 +1,94 @@
+# Landscape bundles (#1181)
+
+Every real-world detail of a rownative course comes from two public services:
+Overpass (the traced centreline, water, buildings, bridges, land use, the
+skyline) and Open-Meteo (elevation). When they are slow or down, a row used to
+fall back to a generic canal through empty lawn. The ~166 catalogue courses
+are static, so each one is baked once on GitHub Actions and served from
+GitHub Pages. The client reads the bundle first and asks the live services
+only for imported files, courses with no bundle, and bundles it cannot use.
+
+## Where they are
+
+| | |
+|---|---|
+| Published | `https://maximum-trainer.github.io/virtualrow/landscape/v1/<courseId>.json`, shared by the production (`/app/`) and dev (`/dev/`) trees |
+| Index | `…/landscape/v1/index.json`: per course, `bakedAt`, `sourceSha`, size, traced or not. For people and tools; the app never reads it |
+| Stored | the data-only `landscape-bundles` branch (`v1/*.json`). It shares no history with `main` or `dev`: never merge it |
+| Copied into the site | `deploy-pages.yml`, step "Add the landscape bundles", on every deploy (Pages replaces the whole site each time) |
+| Baked by | `.github/workflows/landscape-bundles.yml` → `scripts/bake-landscape-bundles.ts` |
+| Schema | `src/lib/adapters/landscapeBundle.ts` (`LandscapeBundleV1`) |
+
+## The schema (v1)
+
+One JSON file per course, the rownative course id as its name.
+
+| Field | What |
+|---|---|
+| `schemaVersion` | `1`. A client ignores a newer version and goes live. A v2 bake publishes under `v2/` beside `v1/`, so older clients keep working |
+| `courseId` | rownative id, the route's `externalId` |
+| `bakedAt` | ISO time of the bake. The client ignores a bundle more than 180 days old (FR7) |
+| `sourceSha` | sha256 (16 hex) of the rownative course file the bake read; the weekly run re-bakes a course whose file changed |
+| `waterway` | `{ gatesKey, path }`: the traced centreline the OSM waterway walk found and a fingerprint of the gate chain it walked. `null` on lakes, the sea, courses whose file carries its own path, and failed walks |
+| `coordinatesKey` | fingerprint (`<count>:<FNV-1a>`, 6 decimals) of the route's coordinates as the app holds them after the import. Water, scenery, elevation and landscape are only used when the route's own line has this key |
+| `water`, `scenery` | the raw answers to `buildOverpassWaterQuery` and `buildOverpassSceneryQuery`, slimmed: tag keys nothing in `src/` reads are dropped (`BUNDLE_DROPPED_TAG_PREFIXES`) and coordinates are rounded to 6 decimals (~11 cm). `landscapeBundleFidelity.test.ts` proves the slimmed answers build the same scene |
+| `elevation` | Open-Meteo, one value per route coordinate (empty when Open-Meteo failed) |
+| `landscape` | the #762 landscape record (terrain lattice, land cover, built form) as `serializeLandscapeRecord` writes it, or `null` |
+| `trimmed` | `{ buildings }` when the bake left buildings out to fit the budget, farthest from the route first |
+
+Budget: 400 kB gzipped per course (test case 6). Charles 142, central Boston,
+is about 350 kB.
+
+### When the client uses a bundle
+
+- The course was edited upstream: its gate chain changes, the gates key no
+  longer matches, and the app walks the waterway live.
+- The route's line is not the one baked (an attached track, an older trace):
+  the coordinates key differs, and the app goes live.
+- The file is missing (404), corrupt, a newer schema, or too old: the app goes
+  live, as before bundles existed.
+
+## When it runs
+
+- **Weekly**, Mondays 03:23 UTC, on `main`. Incremental: a course is re-baked
+  when its rownative file changed or its bundle is more than 30 days old, so
+  each bundle is rebuilt about monthly.
+- **By hand**: Actions → *Landscape bundles (#1181)* → Run workflow, on
+  `main`. `courses` bakes a few ids; `force` re-bakes even unchanged courses.
+- **On a pull request** that touches the bake: bakes courses 142 and 1 as a
+  check, runs the course-142 contract, uploads the files as an artifact, and
+  publishes nothing.
+
+Scheduled and dispatched runs use the workflow as it is on `main`, so a change
+to the bake reaches the published bundles only after a `dev` → `main`
+promotion.
+
+The catalogue is split into 8 shards, at most 4 baking at once. Each shard
+asks Overpass one query at a time with pauses between. The publish job
+merges what the shards baked into the branch, writes `index.json`, checks
+test case 5 on course 142 (at least one bridge, at least 100 buildings, a
+closed water polygon, inside the budget), pushes, and re-runs
+`deploy-pages.yml`. A course that fails keeps its previous bundle.
+
+## Checking a bundle
+
+```bash
+# A folder you baked or downloaded from a run's artifact:
+LANDSCAPE_BUNDLE_DIR=out/v1 npx vitest run src/__tests__/landscapeBundleContract.test.ts
+
+# The published site (not reachable from the cloud session):
+LANDSCAPE_BUNDLE_URL=https://maximum-trainer.github.io/virtualrow/app/ npm run test:contract:landscape
+```
+
+`LANDSCAPE_BUNDLE_COURSE=<id>` checks another course with the same rules.
+
+Baking locally needs open access to Overpass and Open-Meteo:
+
+```bash
+npx vite-node scripts/bake-landscape-bundles.ts -- --courses 142 --force --out out/v1 --report out/report.json
+node scripts/landscape-bundle-report.mjs out/report.json
+```
+
+OSM data © OpenStreetMap contributors (ODbL). The app keeps showing the
+attribution (`LandscapeAttribution`) on every route that draws map data,
+bundled or live.

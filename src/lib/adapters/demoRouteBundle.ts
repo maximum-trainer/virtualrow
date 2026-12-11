@@ -92,7 +92,7 @@ export const loadDemoRouteEnrichmentInputs = (
   return enrichmentInputs;
 };
 
-interface SerializedLandscapeRecord extends Omit<LandscapeRecord, 'elevation'> {
+export interface SerializedLandscapeRecord extends Omit<LandscapeRecord, 'elevation'> {
   elevation?: {
     spacingM: number;
     lat0Index: number;
