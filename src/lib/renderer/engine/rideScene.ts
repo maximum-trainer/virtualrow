@@ -34,7 +34,9 @@ import {
   type Mat4,
 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
-import { bendSignFromTangents, createCameraRig, stepCameraRig } from './camera';
+import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget, portraitFov, stepCameraRig } from './camera';
+import { sceneryVisibleFromPose, type StartPose } from './startVisibility';
+import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
 import {
   NO_INSETS,
   clearRect,
@@ -257,7 +259,7 @@ import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import { emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
 import { backingSizeFor, backingSizeForObserved, observeCanvasSize, withDprCap, type ObservedCanvasSize } from './surface';
 import { loadFloraAtlas } from './textureLoader';
-import { mipLevelCountFor, textureBytes } from './textures';
+import { lateMipPipelineCompiles, mipLevelCountFor, textureBytes, warmMipPipelines } from './textures';
 import { createFrameGraph, type FrameGraph, type FrameUniforms, type Pass } from './frameGraph';
 import { createGpuFrameTimer } from './gpuFrameTimer';
 import { createShadowAtlas } from './shadowAtlas';
@@ -500,6 +502,8 @@ export interface RideSceneOpts {
    * frame is drawn only after the scenery near the start is in.
    */
   onLoadPhase?: (phase: EngineLoadPhase, status: 'done' | 'failed' | 'streaming') => void;
+  /** #1221 — a counted load phase's progress (`scenery-near`: start models in, of how many). */
+  onLoadCount?: (phase: EngineLoadPhase, done: number, total: number) => void;
   /**
    * #1187 FR6 — called once, when the governor's warm-up probe window has
    * closed: this tier's GPU p95 at full scale (null without timestamps) and
@@ -1122,6 +1126,10 @@ export const createRideScene = async (
     // #734 FR4 — kit scenery and the scull receive shadows wherever the
     // kit casts them (medium and up); basic/low draw as before.
     createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season }),
+    // #1222 (#1189 FR5) — the mip-generation pipelines every streamed kit
+    // texture uses, compiled off the GPU process's main thread now rather
+    // than synchronously at the first upload mid-row.
+    warmMipPipelines(device),
   ]));
   const BOAT_SCULL_PREFIX = 'boat-scull';
   /**
@@ -2245,9 +2253,10 @@ export const createRideScene = async (
       forwardX: fx,
       forwardZ: fz,
       halfFovRadians: halfFovX,
-      fogNear: frame.fog[0],
-      fogFar: frame.fog[1],
+      fogDensity: frame.fog[1],
+      fogExempt: !!silhouetteRowOf(entry.id),
       instanceXZ: entry.instanceXZ,
+      drawDistance: sceneryDrawDistanceFor(entry.id),
     });
   };
   /**
@@ -2280,6 +2289,8 @@ export const createRideScene = async (
       sceneryLoaded.add(id);
       telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
     }, SCENERY_REGISTER_BUDGET_MS);
+    // #1222 — a texture format nobody warmed compiles at upload; count it.
+    telemetry.scenery.lateShaderCompiles = lateMipPipelineCompiles(device);
   };
 
   // #735 VP-17 — the camera follows the rig target through damping and a
@@ -4006,6 +4017,33 @@ export const createRideScene = async (
   // in the opening seconds. They register here, all at once and without a
   // fade: the loading bar is still up. One still loading after
   // START_SCENERY_TIMEOUT_MS joins the stream queue and fades in (FR3).
+  /**
+   * #1221 — the camera's pose at the start, as the first frame will place
+   * it: the boat on the start line (the same origin as the near window
+   * below), the view the host asks for, the fog the conditions set. Null
+   * when the route has no length.
+   */
+  const startCameraPose = (): StartPose | null => {
+    if (!(routeCurve.lengthMeters > 0)) return null;
+    const ride = opts.getFrame?.() ?? null;
+    const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+    routeCurve.sample(0, sample);
+    const target = cameraTarget(
+      { boat: sample.position, tangent: sample.tangent, velocityMps: 0, view: ride?.view ?? 'chase', bendSign: 0, ceilingAt },
+      createRigTarget(),
+    );
+    const aspect = height > 0 ? width / height : 1;
+    const fovY = (portraitFov(target.fov, aspect) * Math.PI) / 180;
+    return {
+      eyeX: target.position[0],
+      eyeZ: target.position[2],
+      forwardX: target.lookAt[0] - target.position[0],
+      forwardZ: target.lookAt[2] - target.position[2],
+      halfFovRadians: Math.atan(Math.tan(fovY / 2) * Math.max(1, aspect)),
+      fogDensity: frame.fog[1],
+      farPlane: CAMERA_FAR_M,
+    };
+  };
   let firstFrameDrawn = false;
   const frameOnce = (): void => {
     drawFrame();
@@ -4021,7 +4059,18 @@ export const createRideScene = async (
   // (`FIRST_FRAME_LOOKAHEAD_METERS`); everything else inside the normal
   // look-ahead streams in through the same path as `streamScenery`, so a
   // kit-dense start never holds the row up and the host cap (#287) is kept.
-  const firstFrameIds = sceneryModelsToLoad(
+  // #1221 (#1189 FR3) — and everything the start camera can see: in its
+  // frustum, inside fog visibility and the model's own draw distance. The
+  // near window stays so the bow, side and stern views are dressed too.
+  const startPose = startCameraPose();
+  const startVisibleIds = startPose
+    ? sceneryVisibleFromPose(sceneryPlan, startPose, {
+      drawDistanceFor: sceneryDrawDistanceFor,
+      radiusFor: (id) => footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP),
+      fogExemptFor: (id) => !!silhouetteRowOf(id),
+    })
+    : [];
+  const nearWindowIds = sceneryModelsToLoad(
     sceneryPlan,
     new Set(),
     0,
@@ -4029,6 +4078,8 @@ export const createRideScene = async (
     Infinity,
     { kindFloors: false },
   );
+  const firstFrameIds = [...new Set([...nearWindowIds, ...startVisibleIds])];
+  telemetry.scenery.startVisibleIds = startVisibleIds;
   const streamedNearIds = sceneryModelsToLoad(
     sceneryPlan,
     new Set(firstFrameIds),
@@ -4042,19 +4093,27 @@ export const createRideScene = async (
   // once; firstFrameIds is small enough to stay well inside the cap, and
   // streamedNearIds trickles through `streamScenery`'s own loop below.
   for (const id of firstFrameIds) sceneryLoading.add(id);
-  for (const id of streamedNearIds) {
-    sceneryLoading.add(id);
-    void loadSceneryModel(id)
-      .then((decoded) => {
+  // #1221 — the start set is larger now, so the streamed-near models wait
+  // for it to settle and then go through the same limiter: the two never
+  // hold more than START_FETCH_CONCURRENCY host fetches between them (#287).
+  for (const id of streamedNearIds) sceneryLoading.add(id);
+  const streamNearStart = (): void => {
+    void mapWithLimit(streamedNearIds, START_FETCH_CONCURRENCY, async (id) => {
+      if (disposed) return;
+      try {
+        const decoded = await loadSceneryModel(id);
         if (!disposed) sceneryRegistrations.push({ id, decoded });
-      })
-      .catch(() => {
+      } catch {
         sceneryLoading.delete(id);
         sceneryLoaded.add(id);
         if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
         telemetry.scenery.failed = telemetry.scenery.failedIds.length;
-      });
-  }
+      }
+    });
+  };
+  // #1221 — the loading bar counts the start models in.
+  let startSettled = 0;
+  opts.onLoadCount?.('scenery-near', 0, firstFrameIds.length);
   const nearStart = mapWithLimit(
     firstFrameIds,
     START_FETCH_CONCURRENCY,
@@ -4076,9 +4135,15 @@ export const createRideScene = async (
         sceneryLoaded.add(id);
         if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
         telemetry.scenery.failed = telemetry.scenery.failedIds.length;
+      } finally {
+        startSettled += 1;
+        if (!disposed) opts.onLoadCount?.('scenery-near', startSettled, firstFrameIds.length);
       }
     },
-  ).then(() => (streamedNearIds.length > 0 ? 'streaming' : 'done') as 'streaming' | 'done');
+  ).then(() => {
+    streamNearStart();
+    return (streamedNearIds.length > 0 ? 'streaming' : 'done') as 'streaming' | 'done';
+  });
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   const nearStatus = await Promise.race([
     nearStart,

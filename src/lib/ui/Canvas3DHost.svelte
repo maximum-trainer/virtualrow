@@ -94,6 +94,8 @@
     onBackend?: (backend: CanvasBackend) => void;
     /** #726 VP-08 FR1 — the current scene's load phases, as they settle. */
     onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
+    /** #1221 — a counted load phase's progress, as it moves. */
+    onLoadCount?: (phase: string, done: number, total: number) => void;
     /** #803 — true while the page's loading screen covers the canvas. */
     loadingOverlayShown?: () => boolean;
     /** #1187 FR6 — the current scene's warm-up GPU cost, once, for the tier probe. */
@@ -138,6 +140,7 @@
     sun,
     onBackend,
     onLoadPhase,
+    onLoadCount,
     onWarmupCost,
     loadingOverlayShown,
     rebuildOnRouteChange = false,
@@ -250,6 +253,9 @@
           },
           onLoadPhase: (phase: string, status: 'done' | 'failed' | 'streaming') => {
             if (mine === generation) onLoadPhase?.(phase, status);
+          },
+          onLoadCount: (phase: string, done: number, total: number) => {
+            if (mine === generation) onLoadCount?.(phase, done, total);
           },
           ...(loadingOverlayShown ? { loadingOverlayShown } : {}),
           ...(onWarmupCost

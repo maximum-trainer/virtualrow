@@ -5,6 +5,7 @@ import {
   describeLoadProgress,
   holdForTierProbe,
   progressFromReports,
+  withPhaseCounts,
   type LoadPhaseKey,
 } from '../lib/utils/loadingProgress';
 
@@ -199,5 +200,40 @@ describe('the tier probe holds the loading screen (#1187 FR6)', () => {
   it('leaves a load still in progress as it is', () => {
     const partial = describeLoadProgress(new Set<LoadPhaseKey>(['scene']));
     expect(holdForTierProbe(partial, true)).toEqual(partial);
+  });
+});
+
+describe('the bar shows the start-scenery count (#1221)', () => {
+  const upToScenery = new Map<string, 'done' | 'failed'>([
+    ['scene', 'done'],
+    ['boat', 'done'],
+    ['crew', 'done'],
+    ['atlas', 'done'],
+  ]);
+
+  it('names how many start models are in, out of how many', () => {
+    const p = withPhaseCounts(progressFromReports(upToScenery, false), new Map([['scenery-near', { done: 12, total: 34 }]]));
+    expect(p.phase).toBe('Placing the scenery (12 of 34)');
+  });
+
+  it('fills the phase share in proportion, never reaching the next phase', () => {
+    const before = progressFromReports(upToScenery, false).percent;
+    const half = withPhaseCounts(progressFromReports(upToScenery, false), new Map([['scenery-near', { done: 17, total: 34 }]]));
+    const all = withPhaseCounts(progressFromReports(upToScenery, false), new Map([['scenery-near', { done: 34, total: 34 }]]));
+    const weight = LOAD_PHASES.find((ph) => ph.key === 'scenery-near')?.weight ?? 0;
+    expect(half.percent).toBe(before + Math.floor(weight / 2));
+    expect(all.percent).toBeLessThan(before + weight);
+  });
+
+  it('ignores a count for a phase that is not the one outstanding', () => {
+    const base = progressFromReports(new Map(), false);
+    expect(withPhaseCounts(base, new Map([['scenery-near', { done: 3, total: 9 }]]))).toEqual(base);
+  });
+
+  it('ignores an empty count and leaves a complete load alone', () => {
+    const base = progressFromReports(upToScenery, false);
+    expect(withPhaseCounts(base, new Map([['scenery-near', { done: 0, total: 0 }]]))).toEqual(base);
+    const done = progressFromReports(new Map(LOAD_PHASES.map((ph) => [ph.key, 'done' as const])), false);
+    expect(withPhaseCounts(done, new Map([['scenery-near', { done: 1, total: 2 }]]))).toEqual(done);
   });
 });
