@@ -65,8 +65,9 @@ describe('tier-e leaf tags (#1185 FR2)', () => {
     }
   });
 
-  it("the tagger's wood colours match build_scenery.py's KIT_WOOD_HEX", () => {
-    const py = fs.readFileSync(path.join(ROOT, 'scripts/build_scenery.py'), 'utf8');
+  it("the tagger's wood colours match the scenery kit's KIT_WOOD_HEX", () => {
+    // #1141 FR2 — the kit's colours live in `scripts/scenery_kit/palette.py`.
+    const py = fs.readFileSync(path.join(ROOT, 'scripts/scenery_kit/palette.py'), 'utf8');
     const value = (name: string): string => {
       const m = new RegExp(`${name}\\s*=\\s*"(#[0-9A-Fa-f]{6})"`).exec(py);
       if (!m?.[1]) throw new Error(`${name} not found`);
