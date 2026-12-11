@@ -58,10 +58,17 @@ CI (`next-branch-ci.yml`) runs on pushes to and PRs into both `main` and `dev`.
 GitHub Pages holds one site per repository and every deploy replaces all of it, so every run builds both trees:
 
 1. A push to `main` (or a manual run on `main`) builds `main` with `BASE_PATH=/virtualrow/app` and `VITE_DEPLOY_ENV=production` into `docs/app/`, then runs `node scripts/check-prod-bundle.mjs build`.
-2. The same run looks up the `dev` branch. If it exists, it checks it out into `dev-src/` and builds it with `BASE_PATH=/virtualrow/dev`, `VITE_DEPLOY_ENV=dev` and the dev Worker URL into `docs/dev/`. With no `dev` branch, only production is published.
-3. `docs/` (landing page, `app/`, `dev/`) is uploaded as the one Pages artifact.
+2. The same run looks up the `dev` branch. If it exists, it checks it out and moves it to `${{ runner.temp }}/dev-src`, outside the root checkout, so Node cannot fall back on production's `node_modules` and a missing dependency fails loudly (#1177). It installs the dev tree's own full dependency set with `npm ci --include=dev` (the build tools are devDependencies), then runs `NODE_ENV=production npm run build` with `BASE_PATH=/virtualrow/dev`, `VITE_DEPLOY_ENV=dev` and the dev Worker URL, into `docs/dev/`. With no `dev` branch, only production is published.
+3. `docs/` (landing page, `app/`, `dev/`, landscape bundles) is uploaded as the one Pages artifact, kept for 14 days, and deployed.
+4. **Smoke check:** `node scripts/check-deployed-sha.mjs <tree-url> <sha>` checks that `/virtualrow/app/` serves the `main` SHA just built and `/virtualrow/dev/` the `dev` SHA. The footer SHA (`VITE_BUILD_SHA`) is rendered client-side, so the script follows the module graph from `index.html` to the chunk that carries it. Pages' CDN caches for up to 10 minutes, so it retries every 30 s for 10 minutes, then fails the run. Run it by hand the same way to see what a tree is serving.
 
-A push to `dev` does not deploy by itself, because the `github-pages` environment only accepts `main`. It runs one job that dispatches this workflow on `main` with `skip_regen=true`, so the marketing screenshots are only regenerated for production changes.
+`npm run build` type-checks with `tsconfig.build.json` (the app project minus `src/__tests__/**`, `*.test.ts` and `*.spec.ts`) and `tsconfig.node.json`. A test that imports a devDependency-only module therefore cannot break a deploy; tests are still type-checked by `npm run verify` (`tsconfig.app.json`).
+
+**When the dev build fails but production builds:** the run still publishes production, together with the `dev/` tree from the last successful deploy's Pages artifact (`gh run download <run> -n github-pages`). If that artifact has expired, production goes out alone. Either way the run ends red, so the failure is visible.
+
+A push to `dev` does not deploy by itself, because the `github-pages` environment only accepts `main`. It runs one job that dispatches this workflow on `main` with `skip_regen=true` (so the marketing screenshots are only regenerated for production changes) and a `dispatch_id` that names the dispatched run. It then waits for that run with `gh run watch --exit-status` and takes its result, so the **Deploy GitHub Pages** check on the `dev` commit is red when the real deploy fails (#1177). A newer `dev` push cancels an older wait. A dispatched run that a newer deploy cancelled counts as superseded, not failed: the newer run builds the newer `dev` head.
+
+Workflow changes only take effect once promoted: every deploy runs `deploy-pages.yml` from `main`. The dev tree's own `package.json` and tsconfig files are used as soon as they are on `dev`.
 
 To redeploy by hand: Actions → **Deploy GitHub Pages** → Run workflow → branch `main`.
 
