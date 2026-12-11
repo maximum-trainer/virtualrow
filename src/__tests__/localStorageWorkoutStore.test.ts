@@ -15,6 +15,7 @@ import {
   onSaveFailure,
   saveCompletedSession,
   saveSession,
+  streamsOf,
   summaryOf,
 } from '../lib/adapters/localStorageWorkoutStore';
 import { createIndexedDbWorkoutStreamsStore } from '../lib/adapters/indexedDbWorkoutStreamsStore';
@@ -249,8 +250,66 @@ describe('localStorageWorkoutStore', () => {
       }),
     );
     expect(summary.sampleCount).toBe(10);
-    expect(summary.heartRateSampleCount).toBe(1);
     expect('samples' in summary).toBe(false);
+  });
+
+  describe('keeps heart rate out of localStorage (CodeQL js/clear-text-storage-of-sensitive-data)', () => {
+    const hrSession = (): WorkoutSession =>
+      makeSession({
+        heartRateAvg: 151,
+        heartRateMax: 178,
+        heartRateSamples: [{ bpm: 150, timestamp: new Date(1) }],
+      });
+
+    it('summaryOf carries no heart-rate field', () => {
+      const summary = summaryOf(hrSession());
+      expect(Object.keys(summary).filter((k) => /heart/i.test(k))).toEqual([]);
+    });
+
+    it('streamsOf carries the average and max bpm to IndexedDB', () => {
+      const streams = streamsOf(hrSession());
+      expect(streams.heartRateAvg).toBe(151);
+      expect(streams.heartRateMax).toBe(178);
+    });
+
+    it('a saved row writes no heart rate to localStorage', () => {
+      saveCompletedSession(USER, hrSession(), { isDemo: false });
+      const raw = localStorage.getItem(NEW_KEY) ?? '';
+      expect(raw).not.toMatch(/heart/i);
+      expect(raw).not.toContain('151');
+      expect(raw).not.toContain('178');
+    });
+
+    it('scrubs heart rate that an older build left in localStorage', () => {
+      localStorage.setItem(
+        NEW_KEY,
+        JSON.stringify([{ ...summaryOf(makeSession()), heartRateAvg: 151, heartRateMax: 178, heartRateSampleCount: 1 }]),
+      );
+      const summaries = loadSummaries(USER);
+      expect(summaries).toHaveLength(1);
+      expect(Object.keys(summaries[0] ?? {}).filter((k) => /heart/i.test(k))).toEqual([]);
+      expect(localStorage.getItem(NEW_KEY) ?? '').not.toMatch(/heart/i);
+    });
+
+    it('legacy migration writes no heart rate to localStorage', async () => {
+      localStorage.setItem(LEGACY_KEY, JSON.stringify([hrSession()]));
+      await migrateLegacyLocalStorage(USER);
+      expect(localStorage.getItem(NEW_KEY) ?? '').not.toMatch(/heart/i);
+      const streams = await loadSessionStreams('s-1');
+      expect(streams?.heartRateAvg).toBe(151);
+    });
+
+    it('loadBestSessionOnRoute hydrates average and max bpm from IndexedDB', async () => {
+      saveCompletedSession(
+        USER,
+        { ...hrSession(), samples: [{ t: 0, distance: 0 }, { t: 1, distance: 3 }] },
+        { isDemo: false },
+      );
+      await flushMicrotasks();
+      const best = await loadBestSessionOnRoute(USER, 'r1');
+      expect(best?.heartRateAvg).toBe(151);
+      expect(best?.heartRateMax).toBe(178);
+    });
   });
 
   it('summaryOf keeps what the scenery was built from (#1181 FR4)', () => {
