@@ -9,23 +9,45 @@
 import { vec3Copy, vec3Damp, vec3Lerp, vec3Set, type Vec3 } from '../math/vec3';
 import { vec3 } from '../math/vec3';
 
-export type CameraView = 'chase' | 'side' | 'bow' | 'high' | 'cockpit';
+export type CameraView = 'chase' | 'side' | 'bow' | 'stern' | 'high' | 'cockpit';
 
-export const CAMERA_VIEWS: readonly CameraView[] = ['chase', 'side', 'bow', 'high', 'cockpit'];
+export const CAMERA_VIEWS: readonly CameraView[] = ['chase', 'side', 'bow', 'stern', 'high', 'cockpit'];
 
 const BOW_METRES = 4.4;
+
+/**
+ * Stern view (Dan, 11 Dec): off the stern, low and close, looking back up
+ * the boat at the sculler. A sculler faces the stern, so this is the one
+ * view that shows the rower's face, hands and handles (the bow view, per
+ * #328, sits ahead of the hull looking forward and never has the rower in
+ * frame).
+ */
+export const STERN_CAMERA_BACK_METRES = 6;
+/** Stern view eye height above the hull waterline. */
+export const STERN_CAMERA_UP_METRES = 1.2;
+/** Stern view look-at: the sculler's chest, not the waterline. */
+export const STERN_CAMERA_LOOK_HEIGHT_METRES = 0.6;
 
 interface ViewOffset {
   back: number;
   up: number;
   side: number;
   ahead: number;
+  /** Look-at height above the hull waterline; default 0 (#937). */
+  lookUp?: number;
 }
 
 const OFFSETS: Record<CameraView, ViewOffset> = {
   chase: { back: 7, up: 2.6, side: 0, ahead: 0 },
   side: { back: 0, up: 3, side: 12, ahead: 0 },
   bow: { back: -(BOW_METRES + 0.8), up: 1.1, side: 0, ahead: 30 },
+  stern: {
+    back: STERN_CAMERA_BACK_METRES,
+    up: STERN_CAMERA_UP_METRES,
+    side: 0,
+    ahead: 0,
+    lookUp: STERN_CAMERA_LOOK_HEIGHT_METRES,
+  },
   high: { back: 18, up: 9, side: 0, ahead: 0 },
   // #1136 RV-17 FR3 — Cockpit is driven specially below (eye at the sculler's
   // head, looking astern); kept in the table so `view` is exhaustive and the
@@ -159,7 +181,7 @@ export const cameraTarget = (
   vec3Set(
     out.lookAt,
     boat[0] + tangent[0] * offset.ahead,
-    boat[1],
+    boat[1] + (offset.lookUp ?? 0),
     boat[2] + tangent[2] * offset.ahead,
   );
   out.fov = reducedMotion

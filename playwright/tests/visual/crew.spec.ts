@@ -13,11 +13,13 @@ import {
 /**
  * #672 Phase 3 / AC6 — visual baselines for the high-definition rower.
  *
- * One committed PNG per crew (male, female) per camera view (chase, bow), so a
+ * One committed PNG per crew (male, female) per camera view (chase, stern), so a
  * regenerate of `scripts/crew_body.py` that changes how the rower looks shows
  * up as a diff rather than as a surprise on the next ride. Chase is the view a
- * ride opens on; bow looks back at the rower's face and hands, which is where
- * the HD body differs most from the placeholder it replaced.
+ * ride opens on; stern looks back up the boat at the rower's face and hands,
+ * which is where the HD body differs most from the placeholder it replaced.
+ * (Not bow: per #328 the bow view sits ahead of the hull looking forward, so
+ * the rower is never in frame. The stern view was added for this, Dan 11 Dec.)
  *
  * Recorded on `linux-nvidia-gpu-runner` with the same launch recipe the
  * marketing shots proved there (#671, agents.md §8 "the three traps"): Chrome
@@ -52,7 +54,7 @@ const CREW_STORAGE_KEY = 'virtualrow:crew';
 const CAMERA_VIEW_STORAGE_KEY = 'virtualrow:camera-view';
 
 const CREWS = ['male', 'female'] as const;
-const VIEWS = ['chase', 'bow'] as const;
+const VIEWS = ['chase', 'stern'] as const;
 
 /** The DOM over the stage. Same list as `scene.spec.ts`: the HUD is a live clock. */
 const HUD_SELECTORS = [

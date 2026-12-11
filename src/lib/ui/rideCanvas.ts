@@ -28,7 +28,7 @@
  * `src/lib/renderer/engine/camera.ts`'s `CameraView` without a hard import so
  * the seam stays framework-free.
  */
-export type RideCameraView = 'chase' | 'side' | 'bow' | 'high' | 'cockpit';
+export type RideCameraView = 'chase' | 'side' | 'bow' | 'stern' | 'high' | 'cockpit';
 
 export interface RideFrame {
   /** Current split, seconds per 500 m, or null before the first stroke. */
