@@ -193,7 +193,7 @@ import {
   ghostStroke,
   isGhostFinished,
   type GhostSource,
-} from '../../../components/rower3d/ghost';
+} from '../../scene/ghost';
 import { GHOST_SCULL_STYLE, ghostLabel, ghostMarker, type GhostLabel, type GhostMarker } from '../plan/ghostStyle';
 import { ghostLabelColorForSlot, ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
@@ -361,7 +361,7 @@ export interface SceneryRoute {
   /**
    * Loop routes wrap at the ends rather than mirroring virtual endpoints;
    * omitted or false means an open route. Mirrors `createRouteCurve`'s
-   * closed-loop detection in the React scene (`src/components/rower3d/curve.ts`).
+   * closed-loop detection in the pre-#542 scene (`src/lib/scene/curve.ts`).
    */
   isClosedLoop?: boolean;
   /**
@@ -1556,7 +1556,7 @@ export const createRideScene = async (
   // Biome-density grass modulation (#496 Phase 2). Default to the route's
   // dominant profile when the adapter supplied one; strength scales with
   // the actual device tier, respecting the `__VIRTUALROW_SHADER_GRASS`
-  // kill switch the React scene also honours — see `shaderGrass.ts`.
+  // kill switch the pre-#542 scene also honours — see `shaderGrass.ts`.
   // #496 FR3 / AC5: biome mapping lives in `plan/grassDensityPlan.ts`.
   // The adapter passes a `dominantProfile` picked by the same mapping, so
   // the renderer defers to it; the plan module is the source of truth,

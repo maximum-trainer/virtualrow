@@ -1,7 +1,7 @@
 // Bank pass (#550 FR7, #559 lit receiver): draws the two riverside strips.
 // P2 ports the ground *colour* of `bankMaterial.ts` — procedural ground
 // with a mild noise band along the water edge. P5 ported the per-biome
-// density tile from React's `bankTriplanar.glsl` `grassDensityModulation`
+// density tile from the pre-#542 scene's `bankTriplanar.glsl` `grassDensityModulation`
 // chunk: `grassTile` carries a baked density field (R channel) and
 // `grass.strength` scales how much it biases the colour, so a lusher
 // biome reads lusher at the ride-view camera; `strength = 0` on tiers
@@ -356,7 +356,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let paletteNoise = mix(hash12(floor(in.worldXZ * 2.0)), 0.5, speckleFar);
   let paletteTint = mix(baseGreen, baseDry, paletteNoise * 0.4);
 
-  // #591-fu P0b: triplanar albedo port of React `bankTriplanar.glsl`'s
+  // #591-fu P0b: triplanar albedo port of pre-#542 `bankTriplanar.glsl`'s
   // grass/earth blend. Both tiles live in one atlas (grass left, earth
   // right); UVs tile every ~4 m so bricks of grass and earth don't
   // register as a seamless carpet.
@@ -376,7 +376,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let grassTex = textureSample(bankAtlas, bankAtlasSampler, grassUv).rgb;
   let earthTex = textureSample(bankAtlas, bankAtlasSampler, earthUv).rgb;
 
-  // Shore mix: 0 at the water edge, 1 by ~2.5 m out — matches React's
+  // Shore mix: 0 at the water edge, 1 by ~2.5 m out — matches the pre-#542 scene's
   // `smoothstep(0.0, 2.5, vBankShoreDist)`. Near the shore the ground
   // reads as wet earth; past the band it reads as lush grass.
   let shoreDist = in.side.y;
@@ -416,7 +416,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   albedo = mix(albedo, mix(grass.grassMean, albedo, ground.a) * ground.rgb, groundW);
   // Palette-tint the albedo so a residential profile keeps the warm
   // sandstone tone and a wetland reads cool/green, same way the
-  // triplanar tile is multiplied by `diffuseColor.rgb` on the React side.
+  // triplanar tile is multiplied by `diffuseColor.rgb` on the pre-#542 side.
   albedo = albedo * paletteTint * 1.6;
 
   // #725 FR10 — the shoreline material along the water's edge: sand, reed,
@@ -438,7 +438,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     albedo = mix(albedo, material, shoreSum);
   }
 
-  // Macro-scale lushness noise (React's `bankMacroNoise`): a 64 m-grid
+  // Macro-scale lushness noise (the pre-#542 scene's `bankMacroNoise`): a 64 m-grid
   // light/dark modulation so a long bank doesn't read as a repeating
   // 4 m stamp. Keeps near-camera texel density but adds metres-scale
   // variation.

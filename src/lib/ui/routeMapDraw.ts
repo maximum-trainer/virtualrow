@@ -13,7 +13,7 @@
  * context.
  */
 
-import { createRouteMapTransform, type RouteMetreBounds } from '../../components/routeMapProjection';
+import { createRouteMapTransform, type RouteMetreBounds } from '../utils/routeMapProjection';
 
 export interface MetrePoint {
   x: number;

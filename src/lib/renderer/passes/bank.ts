@@ -41,9 +41,9 @@ export interface ShadowResources {
 /** The biome whose density tile drives the bank's grass modulation (#496). */
 export interface BankGrassConfig {
   profile: SceneryProfile;
-  /** 0 disables the chunk at the shader level; 1 is React's full strength. */
+  /** 0 disables the chunk at the shader level; 1 is the pre-#542 scene's full strength. */
   strength: number;
-  /** Plan-view metres covered by one wrap of the tile. React uses 32. */
+  /** Plan-view metres covered by one wrap of the tile. The pre-#542 bank used 32. */
   tileMetres?: number;
   /** Density tile edge in texels; 256 matches `createBiomeDensityTile`'s default. */
   tileSize?: number;

@@ -1,6 +1,6 @@
 /**
  * #745 VP-25 FR4 — where along the route the water and bank strips take their
- * vertex rows. Ported from the React scene's `routeStripGeometry.ts`
+ * vertex rows. Ported from the pre-#542 scene's `routeStripGeometry.ts`
  * (`buildDetailProfile`, `stripProgressSchedule`) and `curve.ts`
  * (`adaptiveSegmentCount`).
  *
@@ -18,7 +18,7 @@ import type { RouteCurve } from '../math/curve';
 import { vec3 } from '../math/vec3';
 
 /**
- * One row per this many metres of straight route. The React scene used 15 m
+ * One row per this many metres of straight route. The pre-#542 scene used 15 m
  * with an 800-row ceiling; 20 m keeps the demo route under the fixed 10 m
  * layout it replaces once its bends have taken their share (FR4: the triangle
  * count must not rise).

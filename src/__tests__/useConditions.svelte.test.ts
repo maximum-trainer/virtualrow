@@ -6,9 +6,9 @@ import {
   CONDITIONS_STORAGE_KEY,
   type ConditionsChoice,
 } from '../lib/ui/useConditions.svelte';
-import { CONDITIONS } from '../components/rower3d/conditions';
+import { CONDITIONS } from '../lib/scene/conditions';
 
-// #542 P1 Row screen: the conditions store ported from the React useConditions.
+// #542 P1 Row screen: the conditions store ported from the pre-#542 useConditions.
 describe('ConditionsStore', () => {
   beforeEach(() => {
     localStorage.clear();

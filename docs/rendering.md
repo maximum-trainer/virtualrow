@@ -107,7 +107,7 @@ Three complementary tiers (see [agents.md §2 — engine tests](../agents.md#2-t
 - Live under `playwright/tests/visual/` with PNGs in `__snapshots__/`.
 - Recorded only on the Linux/SwiftShader GPU runner. Never from a developer GPU, never from Windows or macOS.
 - Flow: open a PR, add the `visual-baseline` label → the `visual` job re-records, commits "chore(visual): refresh baselines [skip ci]" back to the PR branch, then re-compares. Hold the merge until that commit lands.
-- Freeze the scene with `window.__ROWER3D_FREEZE` (`src/components/rower3d/sceneFreeze.ts`) — it pins the clock, the boat's progress along the route, and the stroke cycle. Anything new that animates must read its time through `useAnimationFrame` or `frozenClock`.
+- Freeze the scene with `window.__ROWER3D_FREEZE` (`src/lib/scene/sceneFreeze.ts`) — it pins the clock, the boat's progress along the route, and the stroke cycle. Anything new that animates must read its time through `useAnimationFrame` or `frozenClock`.
 
 ## Known traps
 

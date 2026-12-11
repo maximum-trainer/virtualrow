@@ -2,11 +2,11 @@
  * The production services bundle and the rower-target picker.
  *
  * Framework-free: this is the same wiring that `src/context/useServices.ts`
- * held for the React app, lifted out so it can be shared by the Svelte shell
+ * held for the pre-#542 app, lifted out so it can be shared by the Svelte shell
  * (#542 P1). Components depend on the {@link Services} *port* interface and
  * resolve the bundle through the Svelte services context (`servicesContext`),
  * never by importing the concrete `*Service` singletons directly — the same
- * rule `agents.md` sets for the React tree.
+ * rule `agents.md` sets for the pre-#542 tree.
  */
 import type { Services, RowerTargetPort } from '../ports';
 import { workoutService } from '../adapters/workoutService';

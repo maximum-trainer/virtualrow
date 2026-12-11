@@ -1,5 +1,5 @@
 /**
- * Three-free port of `src/components/rower3d/landscapeLayout.ts` (#333's
+ * Three-free port of `src/lib/scene/landscapeLayout.ts` (#333's
  * procedural landscape). Walks the route at 2 % increments and rolls each
  * slot as a `building`, `tree` or `mountain`:
  *   - buildings and mountains stand on either bank at a seeded offset past
@@ -8,9 +8,9 @@
  *     tree density stays dense in foliage without this layer duplicating
  *     tree placements).
  *
- * The output structurally matches the React `LandscapeLayout`, with
+ * The output structurally matches the pre-#542 `LandscapeLayout`, with
  * `position` flattened from `THREE.Vector3` to `[x, y, z]` tuples at the
- * `src/lib/renderer/math/vec3` boundary. The React originals use `three`
+ * `src/lib/renderer/math/vec3` boundary. The pre-#542 originals use `three`
  * only for `Vector3`/curve math; the port samples the engine's `RouteCurve`
  * through the same tangent/perp construction `waterStrip` already uses.
  */
@@ -19,7 +19,7 @@ import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
 import type { BuildingSpec } from './buildingKit';
 import { seededRandom } from './seededRandom';
-import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
+import { getSegmentSceneryProfile } from '../scene/segmentScenery';
 import {
   buildTerrainProfile,
   getTerrainReliefForProgress,
@@ -197,7 +197,7 @@ export const layoutLandscape = ({
  * Each facade is a rectangular box aligned to the route tangent at its slot.
  * The axis-aligned `BuildingSpec` can't rotate the footprint, so the
  * `halfWidth`/`halfDepth` here are the box's extents along world X and Z.
- * For a near-straight river that's good enough — the React facades are also
+ * For a near-straight river that's good enough — the pre-#542 facades are also
  * roughly tangent-aligned and get read as "houses in the distance".
  *
  * Baseline footprint 6 m × 8 m, height from `SCENERY_PROFILES[profile].

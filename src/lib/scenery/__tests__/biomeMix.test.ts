@@ -11,7 +11,7 @@
 // the declared weights.
 
 import { describe, expect, it } from 'vitest';
-import { SCENERY_PROFILES } from '../../../components/rower3d/sceneryConfig';
+import { SCENERY_PROFILES } from '../../scene/sceneryConfig';
 import { pickWeightedSpecies } from '../foliagePlan';
 
 describe('#686 D3b — SCENERY_PROFILES biomeMix', () => {

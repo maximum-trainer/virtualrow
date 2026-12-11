@@ -4,13 +4,13 @@
 //
 // Pre-#625 this file also carried a `applyAppearance(root, …)` function that
 // walked a `THREE.Object3D` and recoloured its materials in place; the WebGPU
-// engine took over at the cutover and the three.js path went with the rest of
-// the React scene. This file is now framework-free: the WebGPU engine imports
+// engine took over at the cutover and the pre-#542 renderer path went with the rest of
+// the pre-#542 scene. This file is now framework-free: the WebGPU engine imports
 // the slot regex table and the palettes through `src/lib/renderer/plan/
 // crewPalette.ts`, and the Svelte picker UI imports the same palettes.
 //
 // #588 FR1 / AC1 — the file no longer imports `three`, so the surviving
-// consumers can be ported without the React-era dependency hanging on.
+// consumers can be ported without the pre-#542 dependency hanging on.
 // ============================================================================
 
 /** Where in the loaded GLB each colourable slot lives. */

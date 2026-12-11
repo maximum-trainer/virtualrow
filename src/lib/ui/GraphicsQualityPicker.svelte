@@ -1,7 +1,7 @@
 <!--
   GraphicsQualityPicker (#455 FR5, ported to Svelte for #542 P1). Lets a rower
   overrule the engine's guess about their graphics card (#224 4G). DOM, class
-  names, roles, titles and copy kept verbatim vs the React component so the
+  names, roles, titles and copy kept verbatim vs the pre-#542 component so the
   Playwright selectors keep resolving.
 -->
 <script lang="ts">
