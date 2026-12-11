@@ -195,6 +195,35 @@ describe('GPU-time governor (#1187 FR5)', () => {
     expect(g.renderScale).toBe(1);
   });
 
+  // Laptop, 11 Dec (608f87ac): after each ~400 ms stall the next rAF came 8 ms
+  // later, and the shortest interval pinned the budget back to 16.7 ms.
+  it('is not fooled by the short rAF interval that follows a stall on a 29 Hz panel', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: true });
+    let t = 0;
+    const actions: GovernorAction[] = [];
+    for (let i = 0; i < 900; i++) {
+      // Every 60th frame stalls 400 ms; the frame after it lands 8 ms later.
+      const dtMs = i % 60 === 0 ? 400 : i % 60 === 1 ? 8 : 34.5;
+      t += dtMs;
+      const a = g.sample({ nowMs: t, dtMs, gpuMs: 20, cpuMs: 4 });
+      if (a) actions.push(a);
+    }
+    expect(actions).toEqual([]);
+  });
+
+  it('a 60 Hz panel missing some vsyncs still reads as 60 Hz', () => {
+    const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
+    let t = 0;
+    const actions: GovernorAction[] = [];
+    for (let i = 0; i < 600; i++) {
+      const dtMs = i % 3 === 0 ? 16.7 : 33.4;
+      t += dtMs;
+      const a = g.sample({ nowMs: t, dtMs, gpuMs: 20, cpuMs: 4 });
+      if (a) actions.push(a);
+    }
+    expect(actions[0]).toBe('scale-down');
+  });
+
   it('still steps at 29 Hz when the GPU cannot finish inside one vsync', () => {
     const g = createGpuGovernor({ nowMs: 0, canShedCascades: false });
     const { actions } = run(g, 0, GOVERNOR_WINDOW_MS + 50, { dtMs: 69, gpuMs: 45, cpuMs: 4 });
