@@ -55,6 +55,8 @@ export function routeGeometrySource(
 export function canRefreshGeometry(route: WaterRoute): boolean {
   return (
     route.source === 'rownative' &&
+    // #1203: the bundled demo's line is pinned (refreshGeometry declines it).
+    route.id !== DEMO_ROUTE_ID &&
     !!route.externalId &&
     routeGeometrySource(route) === 'gate-chain' &&
     !(['lake', 'reservoir', 'open_water'] as const).includes(

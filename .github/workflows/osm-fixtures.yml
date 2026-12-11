@@ -9,17 +9,13 @@ name: osm-fixtures
 # runs here, where egress is open, and commits the result back to the branch
 # it ran on.
 #
-# Manual: Actions → osm-fixtures → Run workflow (needs this file on main).
-# The push trigger lets the bake run from the PR branch before that.
+# Manual: Actions → osm-fixtures → Run workflow, on the branch to bake into
+# (dispatch needs this file on main). Re-run after bumping
+# vendored/rownative-142.json; the unit suite fails while the bundle and the
+# line disagree.
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-u3ci62']
-    paths:
-      - '.github/workflows/osm-fixtures.yml'
-      - 'scripts/bake-demo-route-enrichment.ts'
-      - 'scripts/bake-demo-route-geometry.ts'
 
 permissions:
   contents: write
