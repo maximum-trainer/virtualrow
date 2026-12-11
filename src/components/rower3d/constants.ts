@@ -90,6 +90,19 @@ export function resolvePerformanceMode(): PerformanceMode {
 }
 
 /**
+ * #1187 FR6 — whether the ride page should build candidate tiers behind the
+ * loading screen. Only when `auto` has nothing measured to go on: no pinned
+ * tier and no stored result (which lasts 30 days). Automation skips it unless
+ * a spec asks with `__VIRTUALROW_FORCE_TIER_PROBE`.
+ */
+export function shouldProbeTiers(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (normalizePerformanceModeOverride(window.__VIRTUALROW_PERFORMANCE_MODE)) return false;
+  if (testSeamsEnabled()) return window.__VIRTUALROW_FORCE_TIER_PROBE === true;
+  return readAutoTier() === null;
+}
+
+/**
  * Accept the new five-tier names on the `__VIRTUALROW_PERFORMANCE_MODE` pin.
  * The legacy `auto` string is kept for one release and aliases `medium`
  * (#455 AC11 / NFR6). The old `low` and `high` strings are now the five-tier

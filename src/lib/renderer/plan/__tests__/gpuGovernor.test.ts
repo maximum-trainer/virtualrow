@@ -308,6 +308,22 @@ describe('GPU-time governor (#1187 FR5)', () => {
       expect(g.renderScale).toBe(1);
     });
 
+    it('reports the full-scale warm-up cost and its budget once the window closes', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS - 100, { dtMs: 16.7, gpuMs: 30, cpuMs: 0 });
+      expect(g.probeResult).toBeNull();
+      run(g, GOVERNOR_SETTLE_MS + PROBE_MS - 100, 200, { dtMs: 16.7, gpuMs: 30, cpuMs: 0 });
+      expect(g.probeResult?.p95Ms).toBe(30);
+      // The display interval read from 16.7 ms frames.
+      expect(g.probeResult?.budgetMs).toBeCloseTo(16.7, 5);
+    });
+
+    it('reports an untimed warm-up as null', () => {
+      const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
+      run(g, 0, GOVERNOR_SETTLE_MS + PROBE_MS + 50, { dtMs: 16.7, gpuMs: 0, cpuMs: 2 });
+      expect(g.probeResult?.p95Ms).toBeNull();
+    });
+
     it('carries on with the normal ladder after the probe', () => {
       const g = createGpuGovernor({ nowMs: 0, canShedCascades: false, probe: true });
       const { actions } = run(g, 0, 30_000, { dtMs: 16.7, gpuMs: 60, cpuMs: 0 });

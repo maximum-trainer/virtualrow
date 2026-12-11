@@ -6,7 +6,7 @@ import {
   readAutoTier,
   writeAutoTier,
 } from '../lib/adapters/autoTierStore';
-import { resolvePerformanceMode } from '../components/rower3d/constants';
+import { resolvePerformanceMode, shouldProbeTiers } from '../components/rower3d/constants';
 
 beforeEach(() => {
   localStorage.clear();
@@ -69,5 +69,35 @@ describe('resolvePerformanceMode reads the stored auto tier (#1187)', () => {
     writeAutoTier('low', 'governor', Date.now());
     w['__PLAYWRIGHT_TESTING'] = true;
     expect(resolvePerformanceMode()).toBe('basic');
+  });
+});
+
+describe('shouldProbeTiers: build candidate tiers while loading (#1187 FR6)', () => {
+  const w = window as unknown as Record<string, unknown>;
+  beforeEach(() => {
+    delete w['__VIRTUALROW_PERFORMANCE_MODE'];
+    delete w['__PLAYWRIGHT_TESTING'];
+    delete w['__VIRTUALROW_FORCE_TIER_PROBE'];
+  });
+
+  it('probes when auto has nothing measured', () => {
+    expect(shouldProbeTiers()).toBe(true);
+  });
+
+  it('does not probe again once a tier is stored', () => {
+    writeAutoTier('low', 'probe', Date.now());
+    expect(shouldProbeTiers()).toBe(false);
+  });
+
+  it('does not probe a pinned tier', () => {
+    w['__VIRTUALROW_PERFORMANCE_MODE'] = 'high';
+    expect(shouldProbeTiers()).toBe(false);
+  });
+
+  it('keeps automation off the probe unless a spec asks for it', () => {
+    w['__PLAYWRIGHT_TESTING'] = true;
+    expect(shouldProbeTiers()).toBe(false);
+    w['__VIRTUALROW_FORCE_TIER_PROBE'] = true;
+    expect(shouldProbeTiers()).toBe(true);
   });
 });

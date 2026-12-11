@@ -1279,6 +1279,21 @@ describe('GPU-time governor (#1187 FR5)', () => {
     renderer.dispose();
   });
 
+  it('reports the warm-up cost to the ride page once, for the tier probe (#1187 FR6)', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 30;
+    const costs: { p95Ms: number | null; budgetMs: number }[] = [];
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      getFrame: rowing,
+      onWarmupCost: (c) => costs.push(c),
+    })) as unknown as Gov;
+    rowFor(renderer, 6_000);
+    expect(costs).toHaveLength(1);
+    expect(costs[0]?.p95Ms).toBe(30);
+    renderer.dispose();
+  });
+
   it('at basic, the lowest tier, scales down but never flags a tier drop', async () => {
     w['__ROWER3D_FORCE_GPU_MS'] = 30;
     const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'basic', getFrame: rowing })) as unknown as Gov;

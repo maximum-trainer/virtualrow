@@ -600,6 +600,11 @@ declare global {
      * skips the auto-finish, so a spec that is not about it keeps its row.
      */
     __VIRTUALROW_AUTO_FINISH?: boolean;
+    /**
+     * #1187 FR6 — run the ride page's tier probe under test seams, where auto
+     * otherwise resolves to `basic` without one. Ignored when a tier is pinned.
+     */
+    __VIRTUALROW_FORCE_TIER_PROBE?: boolean;
     __PM5_DATA?: PM5Data;
     /**
      * Forces a performance mode, independent of `IS_TEST_MODE`.

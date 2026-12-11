@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   LOAD_PHASES,
+  TIER_PROBE_LABEL,
   describeLoadProgress,
+  holdForTierProbe,
   progressFromReports,
   type LoadPhaseKey,
 } from '../lib/utils/loadingProgress';
@@ -177,5 +179,25 @@ describe('progressFromReports (#726 FR1)', () => {
 
   it('is complete when the engine declined, so the needs-WebGPU screen shows alone', () => {
     expect(progressFromReports(new Map(), true).complete).toBe(true);
+  });
+});
+
+describe('the tier probe holds the loading screen (#1187 FR6)', () => {
+  const all = new Set<LoadPhaseKey>(LOAD_PHASES.map((p) => p.key));
+
+  it('keeps the bar up after every phase settled while candidate tiers are timed', () => {
+    const held = holdForTierProbe(describeLoadProgress(all), true);
+    expect(held.complete).toBe(false);
+    expect(held.phase).toBe(TIER_PROBE_LABEL);
+    expect(held.percent).toBeLessThan(100);
+  });
+
+  it('lets the bar go once the probe is done', () => {
+    expect(holdForTierProbe(describeLoadProgress(all), false).complete).toBe(true);
+  });
+
+  it('leaves a load still in progress as it is', () => {
+    const partial = describeLoadProgress(new Set<LoadPhaseKey>(['scene']));
+    expect(holdForTierProbe(partial, true)).toEqual(partial);
   });
 });
