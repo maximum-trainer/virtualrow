@@ -51,7 +51,7 @@ import type { PlacementState } from './characterPlacement';
 import type { FrameUniforms } from './frameGraph';
 import { loadKitAlbedo } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
-import { emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
+import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
 import { sceneryFolderFor } from './sceneryFolder';
 import {
   createRegistrationQueue,
@@ -634,12 +634,35 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   };
 
 
-  /** #761 — test mode: re-measure the scenery clearance when the loaded set changed. */
+  /**
+   * #761 — test mode: keep the scenery clearance up to date as the loaded set
+   * changes. #1149 — only newly loaded models are measured; an unload starts
+   * over. Re-measuring everything on each load was a ~100 ms frame at 4x CPU.
+   */
+  const clearanceMeasured = new Set<string>();
+  const clearanceAdded: string[] = [];
   const measureClearance = (): void => {
-    if (deps.testMode && sceneryLoaded.size !== sceneryClearanceMeasuredAt) {
-      sceneryClearanceMeasuredAt = sceneryLoaded.size;
-      measureSceneryClearance(sceneryClearance, deps.waterCurveSource, sceneryLoaded, sceneryInstanceMats, sceneryFailed);
+    if (!deps.testMode || sceneryLoaded.size === sceneryClearanceMeasuredAt) return;
+    sceneryClearanceMeasuredAt = sceneryLoaded.size;
+    let dropped = false;
+    for (const id of clearanceMeasured) {
+      if (!sceneryLoaded.has(id)) {
+        dropped = true;
+        break;
+      }
     }
+    if (dropped) {
+      clearanceMeasured.clear();
+      measureSceneryClearance(sceneryClearance, deps.waterCurveSource, sceneryLoaded, sceneryInstanceMats, sceneryFailed);
+      for (const id of sceneryLoaded) clearanceMeasured.add(id);
+      return;
+    }
+    clearanceAdded.length = 0;
+    for (const id of sceneryLoaded) {
+      if (!clearanceMeasured.has(id)) clearanceAdded.push(id);
+    }
+    addSceneryClearance(sceneryClearance, deps.waterCurveSource, clearanceAdded, sceneryInstanceMats, sceneryFailed);
+    for (const id of clearanceAdded) clearanceMeasured.add(id);
   };
 
   /** One frame's streaming: reveal fades, the registration budget, the clearance seam, then the look-ahead fetches. */
