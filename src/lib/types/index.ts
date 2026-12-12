@@ -496,7 +496,10 @@ export interface IntervalBlock {
   id: string;
   type: WorkoutSegment['type'];
   label: string;
+  /** Seconds; 0 for a distance block. */
   durationSec: number;
+  /** #1139 FR6 — metres, for a distance block (intervals.icu `500mtr`). */
+  distanceM?: number;
   targetPowerWatts?: number;
   targetPaceMin?: number;
   targetPaceMax?: number;

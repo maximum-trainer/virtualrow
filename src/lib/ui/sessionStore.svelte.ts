@@ -219,7 +219,9 @@ export class SessionStore {
       this.#deps.workoutService.startSession(
         route.id,
         route.name,
-        undefined,
+        // #1139 FR4/FR6 — link the loaded structured workout, so the FIT
+        // encoder exports one active/rest lap per interval.
+        this.currentWorkout.current?.id,
         this.activeRowerType,
         this.hrConnected,
         isGuestSession,

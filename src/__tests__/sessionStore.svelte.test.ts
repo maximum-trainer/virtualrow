@@ -141,6 +141,31 @@ describe('SessionStore', () => {
     stop();
   });
 
+  it('#1139 FR4/FR6: a loaded structured workout is linked to the session, so the FIT exports its laps', () => {
+    store.pm5Connected = true;
+    store.hrConnected = true;
+    store.currentWorkout.set({
+      id: 'icu-plan-9113900',
+      name: 'RV-20',
+      description: '',
+      type: 'intervals',
+      segments: [{ id: 'a', order: 0, type: 'work', duration: 60 }],
+      totalDuration: 60,
+      targetMetric: 'pace',
+      createdAt: new Date(),
+    });
+    store.startWorkout(route(), false);
+    expect(deps.workoutService.startSession).toHaveBeenCalledWith(
+      'r1',
+      'Route r1',
+      'icu-plan-9113900',
+      'pm5',
+      true,
+      false,
+      [],
+    );
+  });
+
   it('starts a demo only when allowed, bringing the simulators up', () => {
     store.startDemo(route(), true, false);
     expect(deps.workoutService.startSession).not.toHaveBeenCalled();

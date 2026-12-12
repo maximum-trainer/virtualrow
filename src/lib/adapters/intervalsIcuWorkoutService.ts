@@ -1,16 +1,33 @@
 import type { IntervalBlock, StructuredWorkout, WorkoutPlan, WorkoutSegment } from '../types';
 import { PROXY_BASE } from './authService';
 
+/** intervals.icu's target object on a `workout_doc` step: a band or a single value. */
+interface IntervalsTarget {
+  start?: number;
+  end?: number;
+  value?: number;
+  units?: string;
+}
+
 interface IntervalsWorkoutStep {
   type?: string;
   duration?: number;
+  /** #1139 FR6 — a distance step (metres), e.g. `500mtr`. */
+  distance?: number;
+  /** #1139 FR6 — a repeat block: `reps` × the nested `steps`. */
+  reps?: number;
+  steps?: IntervalsWorkoutStep[];
+  warmup?: boolean;
+  cooldown?: boolean;
+  /** The step's label in intervals.icu's text syntax ("Work", "rest"). */
+  text?: string;
   target_power?: number;
   target_pace?: number;
   /** #1139 FR1 — intervals.icu writes cadence targets as these fields on each step. */
   target_cadence?: number;
   target_cadence_min?: number;
   target_cadence_max?: number;
-  cadence?: number;
+  cadence?: number | IntervalsTarget;
   cadence_min?: number;
   cadence_max?: number;
   intensity?: string | number;
@@ -88,6 +105,28 @@ function mapStepType(type?: string): WorkoutSegment['type'] {
   return 'work';
 }
 
+/** #1139 FR6 — the segment type of a real `workout_doc` step, then the legacy `type`. */
+function stepType(step: IntervalsWorkoutStep): WorkoutSegment['type'] {
+  if (step.warmup) return 'warmup';
+  if (step.cooldown) return 'cooldown';
+  if (typeof step.intensity === 'string' && /rest|recover/i.test(step.intensity)) return 'rest';
+  if (step.type) return mapStepType(step.type);
+  return mapStepType(step.text);
+}
+
+/** #1139 FR6 — expand `reps` blocks into the steps they repeat, in rowing order. */
+function flattenSteps(steps: readonly IntervalsWorkoutStep[], depth = 0): IntervalsWorkoutStep[] {
+  if (depth > 4) return [];
+  return steps.flatMap((step) => {
+    if (Array.isArray(step.steps) && step.steps.length > 0) {
+      const reps = Math.max(1, Math.min(100, Math.round(step.reps ?? 1)));
+      const inner = flattenSteps(step.steps, depth + 1);
+      return Array.from({ length: reps }, () => inner).flat();
+    }
+    return [step];
+  });
+}
+
 function mapIntensity(intensity?: string | number): WorkoutSegment['intensity'] {
   if (typeof intensity === 'number') {
     if (intensity <= 1) return 'recovery';
@@ -115,12 +154,22 @@ function mapIntensity(intensity?: string | number): WorkoutSegment['intensity'] 
  * rather than an open-ended one.
  */
 function mapRateBand(step: IntervalsWorkoutStep): { min?: number; max?: number } {
+  // #1139 FR6 — the real `workout_doc` shape: `cadence: { start, end }` or
+  // `cadence: { value }`, in rpm (spm on a rower).
+  const c = step.cadence;
+  if (c !== undefined && typeof c === 'object') {
+    if (typeof c.start === 'number' && typeof c.end === 'number' && c.start > 0) {
+      return { min: Math.min(c.start, c.end), max: Math.max(c.start, c.end) };
+    }
+    if (typeof c.value === 'number' && c.value > 0) return { min: c.value, max: c.value };
+    return {};
+  }
   const min = step.target_cadence_min ?? step.cadence_min;
   const max = step.target_cadence_max ?? step.cadence_max;
   if (typeof min === 'number' && typeof max === 'number' && min > 0 && max >= min) {
     return { min, max };
   }
-  const single = step.target_cadence ?? step.cadence;
+  const single = step.target_cadence ?? (typeof c === 'number' ? c : undefined);
   if (typeof single === 'number' && single > 0) {
     return { min: single, max: single };
   }
@@ -128,35 +177,49 @@ function mapRateBand(step: IntervalsWorkoutStep): { min?: number; max?: number }
 }
 
 function buildBlocks(steps: IntervalsWorkoutStep[]): IntervalBlock[] {
-  const blocks = steps
+  const blocks = flattenSteps(steps)
     .map((step, index) => {
       const durationSec = Math.max(0, Math.round(step.duration ?? 0));
-      if (durationSec <= 0) return null;
+      // #1139 FR6 — a distance step (500mtr) has no duration of its own.
+      const distanceM = durationSec > 0 ? 0 : Math.max(0, Math.round(step.distance ?? 0));
+      if (durationSec <= 0 && distanceM <= 0) return null;
       const targetPace = typeof step.target_pace === 'number' && step.target_pace > 0
         ? step.target_pace
         : undefined;
       const rate = mapRateBand(step);
+      const type = stepType(step);
 
       return {
         id: `icu-step-${index}`,
-        type: mapStepType(step.type),
-        label: step.description || step.name || step.type || `Step ${index + 1}`,
+        type,
+        label: step.description || step.name || step.text || step.type || `Step ${index + 1}`,
         durationSec,
+        ...(distanceM > 0 ? { distanceM } : {}),
         targetPowerWatts: step.target_power,
         targetPaceMin: targetPace
           ? Math.max(0, targetPace - PACE_TARGET_TOLERANCE_SECONDS)
           : undefined,
-        ...(rate.min !== undefined ? { targetRateMin: rate.min } : {}),
-        ...(rate.max !== undefined ? { targetRateMax: rate.max } : {}),
+        // A rest carries no rate band: the rower is paddling or stopped.
+        ...(type !== 'rest' && rate.min !== undefined ? { targetRateMin: rate.min } : {}),
+        ...(type !== 'rest' && rate.max !== undefined ? { targetRateMax: rate.max } : {}),
         targetPaceMax: targetPace
           ? targetPace + PACE_TARGET_TOLERANCE_SECONDS
           : undefined,
-        intensity: mapIntensity(step.intensity),
+        intensity: type === 'rest' ? 'recovery' : mapIntensity(step.intensity),
       } satisfies IntervalBlock;
     });
 
   return blocks.filter((block) => block !== null) as IntervalBlock[];
 }
+
+/**
+ * #1139 FR6 — a distance block's time, for the plan total and the progress
+ * bar only: 2:00/500 m, a steady rowing pace. The segment itself ends on
+ * metres, not on this estimate.
+ */
+const ESTIMATED_SECONDS_PER_METRE = 120 / 500;
+const blockSeconds = (block: IntervalBlock): number =>
+  block.durationSec > 0 ? block.durationSec : Math.round((block.distanceM ?? 0) * ESTIMATED_SECONDS_PER_METRE);
 
 /**
  * A planned-workout fetch that failed, carrying the status.
@@ -223,7 +286,10 @@ export class IntervalsIcuWorkoutService {
       id: `${plan.id}-seg-${index}`,
       order: index,
       type: block.type,
-      duration: block.durationSec,
+      // #1139 FR6 — a distance block ends on metres and has no duration.
+      ...(block.distanceM !== undefined && block.durationSec <= 0
+        ? { distance: block.distanceM }
+        : { duration: block.durationSec }),
       targetPower: block.targetPowerWatts,
       targetPaceMin: block.targetPaceMin,
       targetPaceMax: block.targetPaceMax,
@@ -255,7 +321,7 @@ export class IntervalsIcuWorkoutService {
     const blocks = buildBlocks(rawSteps);
     if (blocks.length === 0) return null;
 
-    const totalDurationSec = blocks.reduce((sum, block) => sum + block.durationSec, 0);
+    const totalDurationSec = blocks.reduce((sum, block) => sum + blockSeconds(block), 0);
     if (totalDurationSec <= 0) return null;
 
     const reps = blocks.length > 1 ? `${blocks.length} steps` : 'single step';
