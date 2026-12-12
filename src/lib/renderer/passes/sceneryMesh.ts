@@ -258,6 +258,9 @@ interface InstanceGroup {
   slots: number;
   maxInstances: number;
   dirty: boolean;
+  /** #1149 — the byte span `setInstances` touched since the last flush. */
+  dirtyStart: number;
+  dirtyEnd: number;
 }
 
 interface RegisteredMesh {
@@ -681,6 +684,8 @@ export const createSceneryMeshPass = async ({
       slots: count,
       maxInstances: Math.max(1, maxInstances),
       dirty: false,
+      dirtyStart: Infinity,
+      dirtyEnd: 0,
     });
   };
 
@@ -688,7 +693,11 @@ export const createSceneryMeshPass = async ({
     for (const group of groups.values()) {
       if (!group.dirty) continue;
       group.dirty = false;
-      device.queue.writeBuffer(group.buffer, 0, group.staging as BufferSource);
+      const start = Number.isFinite(group.dirtyStart) ? group.dirtyStart : 0;
+      const end = group.dirtyEnd > start ? Math.min(group.dirtyEnd, group.staging.byteLength) : group.staging.byteLength;
+      group.dirtyStart = Infinity;
+      group.dirtyEnd = 0;
+      device.queue.writeBuffer(group.buffer, start, group.staging.subarray(start / 4, end / 4) as BufferSource);
     }
   };
 
@@ -997,6 +1006,9 @@ export const createSceneryMeshPass = async ({
     const mesh = registry.get(id);
     if (!mesh) return;
     const count = Math.min(instances.length, mesh.maxInstances);
+    // #1149 — nothing before, nothing now: the scull's unused crew sends an
+    // empty list for each of its nodes every frame.
+    if (count === 0 && mesh.instanceCount === 0) return;
     if (mesh.castsShadow && !mesh.dynamic) {
       // #1149 — where the casters were and where they are now.
       const box = instancesBox(instances, count, mesh.casterRadius);
@@ -1005,6 +1017,7 @@ export const createSceneryMeshPass = async ({
       mesh.casterBox = box;
       if (changed) noteCasterChange(mesh, changed, firstCasters ? id : null);
     }
+    const previousCount = mesh.instanceCount;
     mesh.instanceCount = count;
     mesh.translucentCount = 0;
     // #727 FR1 — a culled mesh stores its instances cell by cell.
@@ -1029,29 +1042,36 @@ export const createSceneryMeshPass = async ({
     for (let i = 0; i < count; i += 1) {
       const inst = instances[order ? order[i] : i];
       const o = i * FLOATS_PER_INSTANCE;
-      const slot = mesh.staging.subarray(o, o + FLOATS_PER_INSTANCE);
-      slot.fill(0);
+      // #1149 — written in place, no per-instance subarray.
+      const slot = mesh.staging;
+      slot.fill(0, o, o + FLOATS_PER_INSTANCE);
       if (isStyled(inst)) {
-        slot.set(inst.model, 0);
-        if (inst.tint) slot.set(inst.tint, 16);
+        slot.set(inst.model, o);
+        if (inst.tint) slot.set(inst.tint, o + 16);
         const alpha = inst.alpha ?? 1;
-        slot[20] = alpha;
-        slot[21] = inst.rim ?? 0;
-        slot[22] = inst.flat ?? 0;
-        slot[23] = inst.haze ?? 1;
-        if (inst.paint) slot.set(inst.paint, 24);
+        slot[o + 20] = alpha;
+        slot[o + 21] = inst.rim ?? 0;
+        slot[o + 22] = inst.flat ?? 0;
+        slot[o + 23] = inst.haze ?? 1;
+        if (inst.paint) slot.set(inst.paint, o + 24);
         mesh.translucent[i] = alpha < 1 ? 1 : 0;
       } else {
-        slot.set(inst, 0);
-        slot[20] = 1;
-        slot[23] = 1;
+        slot.set(inst, o);
+        slot[o + 20] = 1;
+        slot[o + 23] = 1;
         mesh.translucent[i] = 0;
       }
       mesh.translucentCount += mesh.translucent[i];
     }
     // #736 — a grouped mesh goes up with the rest of its group.
     if (mesh.group) {
-      mesh.group.dirty = true;
+      const group = mesh.group;
+      group.dirty = true;
+      // #1149 — only the span the frame touched goes up, not the whole group.
+      const start = mesh.instanceOffset;
+      const end = start + Math.max(count, previousCount) * SCENERY_INSTANCE_BYTES;
+      if (start < group.dirtyStart) group.dirtyStart = start;
+      if (end > group.dirtyEnd) group.dirtyEnd = end;
       return;
     }
     // #726 FR4 — one contiguous write for the whole list, not one per instance.
@@ -1347,16 +1367,32 @@ export const createSceneryMeshPass = async ({
       pass.setBindGroup(0, frameBind);
       if (shadowBind) pass.setBindGroup(SCENERY_SHADOW_GROUP, shadowBind);
       let translucentMeshes = 0;
+      // #1149 — vertex and index bindings persist across draws and pipeline
+      // changes inside the pass, so a buffer already bound in its slot (the
+      // shared zero-UV / one-AO defaults, mostly) is not bound again: at 4x
+      // CPU these binds were the largest self time of the low-tier frame.
+      const boundVertex: (GPUBuffer | null)[] = [null, null, null, null, null];
+      let boundIndex: GPUBuffer | null = null;
+      let boundFormat: GPUIndexFormat | null = null;
+      const bindVertex = (slot: number, buffer: GPUBuffer): void => {
+        if (boundVertex[slot] === buffer) return;
+        boundVertex[slot] = buffer;
+        pass.setVertexBuffer(slot, buffer);
+      };
       const bindMesh = (mesh: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup): void => {
         pass.setBindGroup(1, bindGroup);
-        pass.setVertexBuffer(0, mesh.positionBuffer);
-        pass.setVertexBuffer(1, mesh.normalBuffer);
-        pass.setVertexBuffer(2, mesh.colorBuffer);
-        pass.setVertexBuffer(3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
+        bindVertex(0, mesh.positionBuffer);
+        bindVertex(1, mesh.normalBuffer);
+        bindVertex(2, mesh.colorBuffer);
+        bindVertex(3, mesh.uvBuffer ?? zeroUvFor(mesh.vertexCount));
         // #1040 FR1 — scalar AO; meshes without a baked `_AO` share the
         // 1.0-filled default so lighting is unchanged for unbaked rungs.
-        pass.setVertexBuffer(4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
-        pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
+        bindVertex(4, mesh.aoBuffer ?? oneAoFor(mesh.vertexCount));
+        if (boundIndex !== mesh.indexBuffer || boundFormat !== mesh.indexFormat) {
+          boundIndex = mesh.indexBuffer;
+          boundFormat = mesh.indexFormat;
+          pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
+        }
       };
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0) continue;
