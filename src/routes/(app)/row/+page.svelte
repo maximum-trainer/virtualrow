@@ -595,6 +595,7 @@
             totalStrokes={ride.pm5Data?.strokeCount ?? null}
             forceCurve={ride.pm5Data?.forceCurve ?? null}
             {forceCurveOnPhones}
+            onWaterShare={ride.onWaterShare}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(
