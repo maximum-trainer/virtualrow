@@ -157,6 +157,8 @@ export const composeCourseExtras = (
       progress: p.progress,
       side,
       kind,
+      // #1344 — a tier-r span is the real bridge: let it stretch to the banks.
+      ...(kind === 'span' && p.source === 'tier-r' ? { landmark: true } : {}),
       ...(kind !== 'span' && typeof p.lateralOffsetMeters === 'number'
         ? { lateralOffsetMeters: p.lateralOffsetMeters }
         : {}),
