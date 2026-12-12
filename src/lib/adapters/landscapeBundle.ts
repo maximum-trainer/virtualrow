@@ -30,6 +30,19 @@ export const LANDSCAPE_BUNDLE_MAX_AGE_MS = LANDSCAPE_BUNDLE_MAX_AGE_DAYS * 24 * 
 /** Test case 6 — the most one course's bundle may take on the wire, gzipped. */
 export const LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES = 400 * 1024;
 
+/**
+ * Courses allowed more than {@link LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES}. Charles
+ * 142 (central Boston, the guest demo) bakes at about 760 kB with its
+ * skyline; Dan 12-12: give it 800 kB rather than trim its buildings.
+ */
+export const LANDSCAPE_BUNDLE_COURSE_BUDGETS_GZ_BYTES: Readonly<Record<string, number>> = {
+  '142': 800 * 1024,
+};
+
+/** The gzipped budget for one course's bundle (and for each of its chunks). */
+export const landscapeBundleBudgetGzBytes = (courseId: string): number =>
+  LANDSCAPE_BUNDLE_COURSE_BUDGETS_GZ_BYTES[courseId] ?? LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES;
+
 /** The traced centreline the waterway walk found, and the gates it walked. */
 export interface LandscapeBundleWaterway {
   /** `coordinatesKey` of the gate chain `findPath` was asked about. */

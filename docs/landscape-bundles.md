@@ -28,7 +28,7 @@ One JSON file per course, the rownative course id as its name.
 | `schemaVersion` | `1`. A client ignores a newer version and goes live. A v2 bake publishes under `v2/` beside `v1/`, so older clients keep working |
 | `courseId` | rownative id, the route's `externalId` |
 | `bakedAt` | ISO time of the bake. The client ignores a bundle more than 180 days old (FR7) |
-| `sourceSha` | sha256 (16 hex) of the rownative course file the bake read; the weekly run re-bakes a course whose file changed |
+| `sourceSha` | sha256 (16 hex) of the rownative course file the bake read; the daily run re-bakes a course whose file changed |
 | `waterway` | `{ gatesKey, path }`: the traced centreline the OSM waterway walk found and a fingerprint of the gate chain it walked. `null` on lakes, the sea, courses whose file carries its own path, and failed walks |
 | `coordinatesKey` | fingerprint (`<count>:<FNV-1a>`, 6 decimals) of the route's coordinates as the app holds them after the import. Water, scenery, elevation and landscape are only used when the route's own line has this key |
 | `water`, `scenery` | the raw answers to `buildOverpassWaterQuery` and `buildOverpassSceneryQuery`, slimmed: tag keys nothing in `src/` reads are dropped (`BUNDLE_DROPPED_TAG_PREFIXES`) and coordinates are rounded to 6 decimals (~11 cm). `landscapeBundleFidelity.test.ts` proves the slimmed answers build the same scene |
@@ -37,8 +37,10 @@ One JSON file per course, the rownative course id as its name.
 | `trimmed` | `{ buildings }` when the bake left buildings out to fit the budget, farthest from the route first |
 | `chunks` | only on courses over 20 km: `[{ index, fromM, toM }]`, the 5 km stretches whose scenery lives in their own files. The head's `scenery` is then empty |
 
-Budget: 400 kB gzipped per course (test case 6). Charles 142, central Boston,
-is about 350 kB.
+Budget: 400 kB gzipped per course (test case 6), except where
+`LANDSCAPE_BUNDLE_COURSE_BUDGETS_GZ_BYTES` in `src/lib/adapters/landscapeBundle.ts`
+names a course. Charles 142, central Boston, bakes at about 760 kB with its
+skyline and has 800 kB (Dan, 12-12).
 
 ### Courses over 20 km (Dan, 12-11: "Chunk by 5 km and stream")
 
@@ -98,9 +100,9 @@ with the #741 FR5 cross-fade. Retry asks for the chunks again too.
 
 ## When it runs
 
-- **Weekly**, Mondays 03:23 UTC, on `main`. Incremental: a course is re-baked
-  when its rownative file changed or its bundle is more than 30 days old, so
-  each bundle is rebuilt about monthly.
+- **Daily**, 00:00 UTC, on `main` (Dan, 12-12). Incremental: a course is
+  re-baked when its rownative file changed or its bundle is more than 30 days
+  old, so each bundle is rebuilt about monthly.
 - **By hand**: Actions → *Landscape bundles (#1181)* → Run workflow, on
   `main`. `courses` bakes a few ids; `force` re-bakes even unchanged courses.
 - **On a pull request** that touches the bake: bakes courses 142 and 1 as a
