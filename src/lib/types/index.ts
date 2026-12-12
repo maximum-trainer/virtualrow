@@ -385,6 +385,12 @@ export interface PM5Data {
    * packet arrives, left in place until the next completes. Absent on FTMS.
    */
   forceCurve?: readonly number[];
+  /**
+   * What `forceCurve` is sampled against (#1109 D1): `distance` from 0x0043,
+   * one point per 3.5/3 inch of handle travel; `time` from 0x003D or a CSAFE
+   * read.
+   */
+  forceCurveAxis?: 'distance' | 'time';
 }
 
 // Single heart rate sample captured from BLE Heart Rate Measurement characteristic

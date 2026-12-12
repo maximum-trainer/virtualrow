@@ -16,6 +16,15 @@ import {
   type ReconnectState,
 } from './bleReconnect';
 import { ForceCurveAssembler, decodeForceCurvePacket } from './forceCurveAssembler';
+import { ForceCurveChannels, type ChosenForceCurve } from './forceCurveChannels';
+import { readForceCurveByCommand } from './pm5ForceCurveReader';
+import { forceCurveCapturePreferenceStore } from './forceCurveCapturePreferenceStore';
+
+/**
+ * #1109 D1 — ask the PM5 for each stroke's curve by command once this many
+ * strokes have gone by with no curve on either notification channel.
+ */
+export const COMMAND_CURVE_AFTER_STROKES = 3;
 
 /**
  * Infer which BLE sub-step failed inside pm5-base, which does its own
@@ -62,6 +71,12 @@ export class Concept2BluetoothService {
   private userInitiatedDisconnect = false;
   private reconnect: BleReconnectController;
   private forceCurveAssembler = new ForceCurveAssembler();
+  /** #1109 FR1 — the 0x0043 channel (force against handle travel). */
+  private forceCurveDistanceAssembler = new ForceCurveAssembler();
+  private forceCurveChannels = new ForceCurveChannels((c) => this.applyForceCurve(c));
+  private lastStrokeCount: number | null = null;
+  private strokesWithoutCurve = 0;
+  private commandCurveBusy = false;
   private readonly now: () => number;
   /** #1178 FR3 — when the last 0x0036 stroke power arrived, or null before the first stroke. */
   private lastStrokePowerAtMs: number | null = null;
@@ -150,6 +165,7 @@ export class Concept2BluetoothService {
       // adapter reassembles the curve and the UI reads it off `PM5Data`
       // (issue #1137 FR1).
       await this.pm5Wrapper.addEventListener('force-curve', (e) => this.handlePM5Message({ type: 'force-curve', data: e.data }));
+      await this.addForceCurveDistanceListener(this.pm5Wrapper);
 
       // Listen for disconnect events from the device
       await this.pm5Wrapper.addEventListener('disconnect', () => {
@@ -282,6 +298,26 @@ export class Concept2BluetoothService {
     }
   }
 
+  /**
+   * #1109 FR1 — subscribe to 0x0043 (force against handle travel). PM5s on
+   * firmware before March 2026, or on the oldest range (≤ v39), have no such
+   * characteristic: the connection carries on with 0x003D alone.
+   */
+  private async addForceCurveDistanceListener(wrapper: PM5Type): Promise<void> {
+    this.forceCurveChannels.reset();
+    this.forceCurveAssembler.reset();
+    this.forceCurveDistanceAssembler.reset();
+    this.strokesWithoutCurve = 0;
+    this.lastStrokeCount = null;
+    try {
+      await wrapper.addEventListener('force-curve-distance', (e) =>
+        this.handlePM5Message({ type: 'force-curve-distance', data: e.data }),
+      );
+    } catch {
+      // Older firmware: no 0x0043.
+    }
+  }
+
   private async registerPm5Listeners(wrapper: PM5Type): Promise<void> {
     await wrapper.addEventListener('additional-status', (e) =>
       this.handlePM5Message({ type: 'additional-status', data: e.data }),
@@ -304,6 +340,7 @@ export class Concept2BluetoothService {
     await wrapper.addEventListener('force-curve', (e) =>
       this.handlePM5Message({ type: 'force-curve', data: e.data }),
     );
+    await this.addForceCurveDistanceListener(wrapper);
     await wrapper.addEventListener('disconnect', () => {
       this.handleDisconnect();
     });
@@ -400,21 +437,58 @@ export class Concept2BluetoothService {
       // Per-stroke force curve (0x003D). Each 0x003D notification is one
       // packet of a multi-packet frame; the assembler emits the completed
       // curve when every sequence has arrived (#1137 FR1).
+      // #1109 D1: 0x0043 (distance) wins over 0x003D (time) for the same
+      // stroke; `ForceCurveChannels` holds a time curve briefly to see.
       if (data.forceCurvePacket instanceof Uint8Array) {
         const packet = decodeForceCurvePacket(data.forceCurvePacket);
-        if (packet) {
-          const completed = this.forceCurveAssembler.ingest(packet);
-          if (completed) {
-            parsed.forceCurve = completed;
-            this.emit('forceCurve', { curve: completed });
-          }
-        }
+        const completed = packet ? this.forceCurveAssembler.ingest(packet) : null;
+        if (completed) this.forceCurveChannels.time(completed);
+      }
+      if (data.forceCurveDistancePacket instanceof Uint8Array) {
+        const packet = decodeForceCurvePacket(data.forceCurveDistancePacket);
+        const completed = packet ? this.forceCurveDistanceAssembler.ingest(packet) : null;
+        if (completed) this.forceCurveChannels.distance(completed);
       }
       Object.assign(this.pm5Data, parsed);
       this.emit('data', this.pm5Data);
+      if (parsed.strokeCount != null && parsed.strokeCount !== this.lastStrokeCount) {
+        this.lastStrokeCount = parsed.strokeCount;
+        this.onNewStroke();
+      }
     } catch (e) {
       console.warn('Error handling PM5 message', e);
     }
+  }
+
+  /** A stroke's curve, from whichever channel won (#1109 D1). */
+  private applyForceCurve(chosen: ChosenForceCurve): void {
+    this.strokesWithoutCurve = 0;
+    this.pm5Data.forceCurve = chosen.curve;
+    this.pm5Data.forceCurveAxis = chosen.axis;
+    this.emit('forceCurve', { curve: chosen.curve, axis: chosen.axis, source: chosen.source });
+    this.emit('data', this.pm5Data);
+  }
+
+  /**
+   * #1109 D1, third source: a PM5 that has sent no curve notification for
+   * {@link COMMAND_CURVE_AFTER_STROKES} strokes is asked for each stroke's
+   * curve over CSAFE, while recording is on (D5). One read at a time.
+   */
+  private onNewStroke(): void {
+    if (this.forceCurveChannels.receivingNotifications) return;
+    this.strokesWithoutCurve += 1;
+    if (this.strokesWithoutCurve < COMMAND_CURVE_AFTER_STROKES) return;
+    if (this.commandCurveBusy || !forceCurveCapturePreferenceStore.get()) return;
+    const io = this.controlIo();
+    if (!io) return;
+    this.commandCurveBusy = true;
+    void readForceCurveByCommand(io)
+      .then((curve) => {
+        if (curve) this.forceCurveChannels.command(curve);
+      })
+      .finally(() => {
+        this.commandCurveBusy = false;
+      });
   }
 
   // Note: Raw DataView parsing is left in for legacy fallback but pm5-base provides parsed events

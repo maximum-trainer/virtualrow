@@ -70,7 +70,7 @@ export const unframeCsafe = (raw: Uint8Array): number[] | null => {
  * Walk `id, length, data…` command responses and return the data of the
  * first one whose id is `want`, looking inside a CSAFE_SETUSERCFG1 wrapper.
  */
-const findResponse = (items: readonly number[], want: number): number[] | null => {
+export const findCsafeResponse = (items: readonly number[], want: number): number[] | null => {
   let i = 0;
   while (i + 1 < items.length) {
     const id = items[i] ?? 0;
@@ -79,7 +79,7 @@ const findResponse = (items: readonly number[], want: number): number[] | null =
     if (data.length < len) return null;
     if (id === want) return data;
     if (id === CSAFE_SETUSERCFG1) {
-      const inner = findResponse(data, want);
+      const inner = findCsafeResponse(data, want);
       if (inner) return inner;
     }
     i += 2 + len;
@@ -96,9 +96,53 @@ export const parseDragFactorResponse = (raw: Uint8Array): number | null => {
   const contents = unframeCsafe(raw);
   if (!contents) return null;
   // contents[0] is the CSAFE status byte; responses follow it.
-  const data = findResponse(contents.slice(1), CSAFE_PM_GET_DRAGFACTOR);
+  const data = findCsafeResponse(contents.slice(1), CSAFE_PM_GET_DRAGFACTOR);
   if (!data || data.length < 1) return null;
   return data[0] ?? null;
+};
+
+// ---------------------------------------------------------------------------
+// #1109 FR1 / D1 — reading a stroke's force curve by command, for a PM5
+// that sends no curve notifications. From the CSAFE definition's "Get Force
+// Curve" example (rev 0.36) as pm5-force-logger replays it: ask the stroke
+// state until the stroke is in its recovery, then read the force-plot data,
+// up to 32 bytes (16 points) a request, until a read comes back short.
+// ---------------------------------------------------------------------------
+
+export const CSAFE_PM_GET_STROKESTATE = 0xbf;
+export const CSAFE_PM_GET_FORCEPLOTDATA = 0x6b;
+/** Bytes asked for per force-plot read: 16 points, the most the PM5 sends at once. */
+export const FORCEPLOT_BLOCK_BYTES = 32;
+/** CSAFE_PM_GET_STROKESTATE answers 4 while the stroke is in its recovery. */
+export const STROKE_STATE_RECOVERY = 4;
+
+/** CSAFE_SETUSERCFG1 { CSAFE_PM_GET_STROKESTATE }. */
+export const encodeGetStrokeState = (): Uint8Array<ArrayBuffer> =>
+  buildCsafeFrame([CSAFE_SETUSERCFG1, 0x01, CSAFE_PM_GET_STROKESTATE]);
+
+/** CSAFE_SETUSERCFG1 { CSAFE_PM_GET_FORCEPLOTDATA, 1, bytes }. */
+export const encodeGetForcePlotData = (bytes: number = FORCEPLOT_BLOCK_BYTES): Uint8Array<ArrayBuffer> =>
+  buildCsafeFrame([CSAFE_SETUSERCFG1, 0x03, CSAFE_PM_GET_FORCEPLOTDATA, 0x01, bytes & 0xff]);
+
+export type ForceCurveReply =
+  | { readonly kind: 'state'; readonly state: number }
+  /** `bytes` is how many bytes the PM5 says it returned; `points` are raw pounds-force. */
+  | { readonly kind: 'plot'; readonly bytes: number; readonly points: readonly number[] };
+
+/** What a reply to the force-curve commands says, or `null` for anything else. */
+export const parseForceCurveReply = (raw: Uint8Array): ForceCurveReply | null => {
+  const contents = unframeCsafe(raw);
+  if (!contents) return null;
+  const items = contents.slice(1);
+  const state = findCsafeResponse(items, CSAFE_PM_GET_STROKESTATE);
+  if (state && state.length >= 1) return { kind: 'state', state: state[0] ?? 0 };
+  const plot = findCsafeResponse(items, CSAFE_PM_GET_FORCEPLOTDATA);
+  if (!plot || plot.length < 1) return null;
+  const said = plot[0] ?? 0;
+  const n = Math.min(said, FORCEPLOT_BLOCK_BYTES, plot.length - 1) & ~1;
+  const points: number[] = [];
+  for (let k = 1; k < 1 + n; k += 2) points.push((plot[k] ?? 0) | ((plot[k + 1] ?? 0) << 8));
+  return { kind: 'plot', bytes: said, points };
 };
 
 // ---------------------------------------------------------------------------
