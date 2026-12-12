@@ -75,6 +75,8 @@ export interface RemoteBoatSlot {
    * prefers this over the deterministic fallback.
    */
   readonly appearance?: PresenceAppearance;
+  /** #1143 — race lane, sideways metres from the local boat; unset = stagger by slot. */
+  readonly laneOffsetM?: number;
 }
 
 export interface RemoteFleetPlan {
@@ -142,6 +144,7 @@ export const planRemoteBoatFleet = (
       useBillboard: visible[i]!.dist > REMOTE_ROWER_BILLBOARD_M,
       appearanceKey: hashPlayerIdU32(smoothed.playerId),
       ...(smoothed.appearance === undefined ? {} : { appearance: smoothed.appearance }),
+      ...(smoothed.laneOffsetM === undefined ? {} : { laneOffsetM: smoothed.laneOffsetM }),
     });
   }
   return { slots, droppedPlayerIds: dropped };

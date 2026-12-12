@@ -643,6 +643,30 @@ describe('RideSessionStore', () => {
     expect(deps.pm5Simulator.removeListener).toHaveBeenCalledOnce();
   });
 
+  it('#1143 frame() lets a race hold the boat until Go and count from the start, without ghosts', () => {
+    const { ride, session, pm5 } = setup({ route: route(2) });
+    const teardown = ride.init();
+    session.sessionActive = true;
+    session.sessionState = 'active';
+    const stop = $effect.root(() => {
+      pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
+      flushSync();
+      ride.raceLink = { holdBoat: true, boatMetres: (m) => Math.max(0, m - 250) };
+      let f = ride.frame();
+      expect(f.holdBoat).toBe(true);
+      expect(f.distanceMeters).toBe(50);
+      expect(f.ghost).toBeNull();
+      expect(f.extraGhosts).toEqual([]);
+      ride.raceLink = { holdBoat: false, boatMetres: (m) => m - 250 };
+      f = ride.frame();
+      expect(f.holdBoat).toBe(false);
+      ride.raceLink = null;
+      expect(ride.frame().distanceMeters).toBe(300);
+    });
+    stop();
+    teardown();
+  });
+
   it('frame() snapshots the live row state for the engine seam', () => {
     const { ride, session, pm5 } = setup({ route: route(2) });
     const teardown = ride.init();
@@ -684,6 +708,25 @@ describe('RideSessionStore', () => {
         expect(f.paceSPer500 ?? 0).toBeGreaterThan(120);
         expect(ride.onWaterShare ?? 0).toBeGreaterThan(0.8);
         expect(ride.onWaterShare ?? 1).toBeLessThan(0.9);
+      });
+      stop();
+      teardown();
+    });
+
+    it('#1143 a race stays on erg metres even in On-water mode', () => {
+      const { ride, session, pm5 } = setup({ route: route(2), deps: { onWaterSettings: () => onWater } });
+      const teardown = ride.init();
+      session.sessionActive = true;
+      session.sessionState = 'active';
+      const stop = $effect.root(() => {
+        ride.raceLink = { holdBoat: false, boatMetres: (m) => m };
+        pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
+        flushSync();
+        const f = ride.frame();
+        expect(f.distanceMeters).toBe(300);
+        expect(f.paceSPer500).toBe(118);
+        expect(ride.onWaterShare).toBeNull();
+        ride.raceLink = null;
       });
       stop();
       teardown();
