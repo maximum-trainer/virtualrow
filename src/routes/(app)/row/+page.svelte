@@ -197,6 +197,8 @@
   const enrichmentIsFallback = $derived(
     selectedEnrichment ? enrichmentSourceOf(selectedEnrichment) === 'fallback' : false,
   );
+  // #1297 — real water, but the buildings and land-use query failed.
+  const enrichmentSceneryMissing = $derived(selectedEnrichment?.sceneryUnavailable === true);
   // #1181 FR4 — and the row's summary records what the scenery was built from.
   $effect(() => {
     if (session.sessionActive && ride.currentSession && selectedEnrichment) {
@@ -450,6 +452,7 @@
 
           <MapDataUnavailableNotice
             isFallback={enrichmentIsFallback}
+            isSceneryMissing={enrichmentSceneryMissing}
             isLoading={enrichmentIsLoading}
             hasStarted={ride.startSequence.phase === 'rowing'}
             onRetry={() => routes.selectedRoute && routes.retryEnrichment(routes.selectedRoute)}
