@@ -6,10 +6,14 @@
 
 import type { WorkoutSession, WorkoutSummary } from '../types';
 import { loadProgress, rebuildProgress, recordCompletedRow, type RowProgress } from '../adapters/progressStore';
+import type { Journey } from '../domain/journeys';
+import { loadThamesJourney } from './thamesJourney';
 
 export interface ProgressOnFinishDeps {
   readonly loadSummaries: (userId: string) => WorkoutSummary[];
   readonly loadSamples: (sessionId: string) => Promise<WorkoutSession['samples'] | null>;
+  /** The journey the metres count toward; defaults to the Thames. */
+  readonly loadJourney?: () => Promise<Journey>;
 }
 
 export async function progressForFinishedRow(
@@ -25,5 +29,6 @@ export async function progressForFinishedRow(
       deps.loadSamples,
     );
   }
-  return recordCompletedRow(userId, session, history);
+  const journey = await (deps.loadJourney ?? loadThamesJourney)();
+  return recordCompletedRow(userId, session, history, journey);
 }

@@ -6,7 +6,6 @@
 <script lang="ts">
   import type { RowProgress } from '../adapters/progressStore';
   import { STANDARD_PIECES } from '../domain/bestEfforts';
-  import { THAMES_JOURNEY } from '../domain/journeys';
   import { formatPieceResult } from './progressFormat';
 
   interface Props {
@@ -38,7 +37,7 @@
     {/if}
     {#each stages as stage (stage.index)}
       <div class="progress-toast progress-toast--stage" data-testid="journey-unlock-toast">
-        <strong>{THAMES_JOURNEY.name}: stage {stage.index + 1} unlocked</strong>
+        <strong>Thames journey: stage {stage.index + 1} unlocked</strong>
         <span>{stage.from} to {stage.to}</span>
       </div>
     {/each}
