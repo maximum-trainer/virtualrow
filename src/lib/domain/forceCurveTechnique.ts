@@ -120,10 +120,18 @@ export class ForceCurveRecorder {
   }
 
   /** True when `curve` was a new stroke and was recorded. */
-  record(curve: readonly number[] | undefined, t: number, distance: number): boolean {
+  record(
+    curve: readonly number[] | undefined,
+    t: number,
+    distance: number,
+    extra: { readonly axis?: 'distance' | 'time' | undefined; readonly driveLength?: number | undefined } = {},
+  ): boolean {
     if (!curve || curve === this.last || curve.length === 0) return false;
     this.last = curve;
-    this.strokes.push({ t, distance, curve: [...curve] });
+    const stroke: ForceCurveStroke = { t, distance, curve: [...curve] };
+    if (extra.axis) stroke.axis = extra.axis;
+    if (extra.driveLength !== undefined && extra.driveLength > 0) stroke.driveLength = extra.driveLength;
+    this.strokes.push(stroke);
     return true;
   }
 
