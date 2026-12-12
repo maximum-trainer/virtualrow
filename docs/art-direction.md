@@ -115,6 +115,16 @@ The grounded-natural look is a PBR scene, so every GLB complies with:
   the ≤24 cap): hull (fibreglass white/black, carbon dark), deck (grey,
   wood), rigger (aluminium, carbon), oar (shaft, blade, grip).
 
+### Buildings and bridges (#1194)
+
+- Kit buildings (`tier-d-osm`) and masonry or concrete bridges (`c01`, `c02`,
+  `c04`) wear the #846 photographic materials (brick, stone, render, timber,
+  concrete, glass, corrugated; tile, slate, membrane and metal roofs) as
+  world-space detail on their own kit colour (Dan, 12-12: a tiled texture per
+  material). The material comes from OSM `building:material` /
+  `roof:material` where tagged, else the profile's options by id. An OSM
+  `building:colour` tints the wall. Glazing keeps its colour.
+
 ### Sky
 
 The sky-dome shader (`src/lib/renderer/passes/sky.wgsl`) is already a

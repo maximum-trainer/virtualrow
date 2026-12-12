@@ -517,6 +517,7 @@ export const createRideScene = async (
     distanceTier: opts.distanceTier,
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
+    onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
   });
   const { loadScull, boatScullMeshIds, boatScullPrimitives, boatScullAltPrimitives } = loader;
   const playerCrew: 'male' | 'female' = opts.crew === 'female' ? 'female' : 'male';

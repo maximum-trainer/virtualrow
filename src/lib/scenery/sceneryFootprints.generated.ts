@@ -37,6 +37,8 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'c06-bridge-foot-suspension': { minX: -27.5392, maxX: 27.5392, minZ: -1.6921, maxZ: 1.6917, extentX: 55.0783, extentZ: 3.3837, radius: 27.5392, centreX: 0, centreZ: -0.0002 },
   'c07-bridge-dutch-lift': { minX: -3.2436, maxX: 7, minZ: -2.3001, maxZ: 2.3001, extentX: 10.2436, extentZ: 4.6003, radius: 5.1218, centreX: 1.8782, centreZ: 0 },
   'c08-bridge-cantilever': { minX: -60.2114, maxX: 60.2114, minZ: -5.9987, maxZ: 5.9987, extentX: 120.4229, extentZ: 11.9974, radius: 60.2114, centreX: 0, centreZ: 0 },
+  'c09-bridge-suspension-road': { minX: -70.1605, maxX: 70.1605, minZ: -7.4004, maxZ: 7.4004, extentX: 140.321, extentZ: 14.8008, radius: 70.1605, centreX: 0, centreZ: 0 },
+  'c10-bridge-cable-stayed': { minX: -60, maxX: 60, minZ: -6.399, maxZ: 6.399, extentX: 120, extentZ: 12.7979, radius: 60, centreX: 0, centreZ: 0 },
   'c20-ramp-road': { minX: -5, maxX: 5, minZ: -5.0502, maxZ: 5.0502, extentX: 10, extentZ: 10.1004, radius: 5.0502, centreX: 0, centreZ: 0 },
   'c21-ramp-rail': { minX: -5, maxX: 5, minZ: -4.0002, maxZ: 4.0002, extentX: 10, extentZ: 8.0004, radius: 5, centreX: 0, centreZ: 0 },
   'c22-ramp-foot': { minX: -5, maxX: 5, minZ: -1.7501, maxZ: 1.7501, extentX: 10, extentZ: 3.5002, radius: 5, centreX: 0, centreZ: 0 },
