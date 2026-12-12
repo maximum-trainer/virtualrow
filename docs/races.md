@@ -1,0 +1,68 @@
+# Races: regattas and head races (#1143, RV-24)
+
+The **Race** screen creates a race on the route you have picked, shares its
+link, and takes everyone to the water when the host starts it.
+
+Dan's decisions (12-12):
+
+- **Course:** any route the host picks (2,000 m by default).
+- **Entrants:** signed-in rowers only. Entries and results are stored on the
+  server against the account.
+- **Handicaps:** World Rowing masters handicaps (see below), switched on per race.
+- **Masters category:** picked by each rower when joining, stored with the entry.
+
+## Formats
+
+- **Regatta** (FR1): up to six lanes, drawn reproducibly from the race id. Lanes
+  are 8 m apart on open water and squeezed to fit a narrow river (never
+  closer than 3.5 m), so the outer boats stay off the banks.
+- **Head race** (FR3): crews start 10 s apart in the drawn order. Results go by
+  elapsed time from each crew's own start.
+
+## The start (FR1)
+
+The host presses **Start the race**. The server sets "Go" 5 s ahead on its own
+clock. Each app probes the server clock over the race connection (the NTP rule:
+the probe with the shortest round trip wins), so "Go" fires within half that
+round trip of server time. A 100 ms round trip gives at most 50 ms of skew.
+
+"Attention" is called 3 s before "Go". Moving more than 1 m between
+"Attention" and "Go" is a **false start**: the start is called again for
+everyone and the crew gets a warning. A second false start **excludes** the crew.
+
+## During the race (FR2, FR5)
+
+Every monitor reading goes to the race's `RaceRoom` Durable Object, which
+time-stamps it on server time. Race metres count from each crew's own "Go". The
+server rejects a reading faster than the 2,000 m indoor world record + 5 %
+(about 6.25 m/s), either by its pace or by the metres it covers. The live order
+shows positions with gaps in seconds and metres. A finish time is interpolated
+between the two readings either side of the line and shown to 0.1 s.
+
+## Handicaps (FR4)
+
+Source: *World Rowing Masters Handicaps Calculator* (Handicaps_final.pdf, 11 May
+2026), the methodology behind World Rowing's online calculator. Allowances are
+the paper's printed 1x tables (men and women, categories A–M, against
+category A of the same class) over 1000 m. The paper gives 1000 m only, so for
+other distances we scale the allowance by distance (×2 at 2,000 m). This is our
+own convention, and the result says so. Adjusted time = raw time − allowance.
+
+## Code
+
+- `src/lib/domain/race.ts`: lanes, clock offset, start phases, false starts,
+  interpolated finish, standings, pace check.
+- `src/lib/domain/mastersHandicap.ts`: categories, allowances, adjusted time.
+- `workers/api/src/race/`: races API (`races.ts`), the live state machine
+  (`raceSession.ts`) and the `RaceRoom` Durable Object. D1 migration
+  `db/migrations/0008_races.sql`. The Worker needs the `RACE_ROOM` binding and
+  DO migration `v2` (in `wrangler.toml`).
+- `src/lib/adapters/raceApiClient.ts`, `raceRoomClient.ts`;
+  `src/lib/ui/raceStore.svelte.ts`, `RaceLobby.svelte`, `RaceHud.svelte`;
+  opponents reach the engine as remote rowers with a `laneOffsetM`.
+
+## Limits
+
+- A joiner needs the route in their own list (every bundled course is). If they
+  don't have it, the lobby asks them to add it on the Routes screen.
+- Results stay in D1. There is no results history page yet.

@@ -118,6 +118,12 @@ export interface RideSessionAuth {
   readonly isAuthenticated: boolean;
 }
 
+/** #1143 — what the ride needs from a race (RaceStore implements it). */
+export interface RaceRideLink {
+  readonly holdBoat: boolean;
+  boatMetres(monitorMetres: number): number;
+}
+
 export interface RideSessionDeps {
   workoutService: Pick<
     typeof workoutService,
@@ -893,14 +899,24 @@ export class RideSessionStore {
   }
 
   /** The per-frame snapshot the engine pulls through the canvas seam. */
+  /**
+   * #1143 — the race this ride is part of, if any. While set, the race holds
+   * the boat at the start until "Go" on server time and counts metres from
+   * there; the solo 3-2-1 and the ghosts stand aside.
+   */
+  raceLink: RaceRideLink | null = null;
+
   frame(): RideFrame {
     // #1121 — the engine reads session-relative distance from the reading,
     // so the boat position and the ghost gap use the same offset-free metres.
     const r = this.reading;
     // #1145 — On-water mode moves the boat at the on-water share of erg
     // speed; Erg mode passes the reading through. The log never sees this.
-    const onWater = this.#deps.onWaterSettings();
-    const scene = this.#onWater.scene((r?.d as number | undefined) ?? null, (r?.pace as number | undefined) ?? null, onWater);
+    // #1143 — a race is on erg metres for everyone, so it bypasses On-water.
+    const race = this.raceLink;
+    const metres = (r?.d as number | undefined) ?? null;
+    const onWater = race ? { ...this.#deps.onWaterSettings(), mode: 'erg' as const } : this.#deps.onWaterSettings();
+    const scene = this.#onWater.scene(metres, (r?.pace as number | undefined) ?? null, onWater);
     const share = onWater.mode === 'on-water' ? scene.share : null;
     if (share !== this.onWaterShare && (share === null || this.onWaterShare === null || Math.abs(share - this.onWaterShare) > 0.005)) {
       this.onWaterShare = share;
@@ -908,10 +924,10 @@ export class RideSessionStore {
     return {
       paceSPer500: scene.paceSPer500,
       // #1139 D1 (Dan 12-12) — the boat keeps following PM5 metres on a rest.
-      distanceMeters: scene.metres,
+      distanceMeters: race && metres !== null ? race.boatMetres(metres) : scene.metres,
       cadence: (r?.spm as number | undefined) ?? null,
       isPlaying: this.#session.sessionActive && this.#session.sessionState === 'active',
-      holdBoat: this.startSequence.holdBoat,
+      holdBoat: race ? race.holdBoat : this.startSequence.holdBoat,
       finished: this.finish !== null,
       // The structured workout's speed factor, 1 for a free row (App `intensityFactor`).
       intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
@@ -921,12 +937,13 @@ export class RideSessionStore {
       // #1191 FR3 — wall-clock ghost elapsed, not the PM5's. A rest in
       // Just Row leaves the HUD elapsed frozen but still moves the ghost.
       ghostElapsedSeconds: this.ghostElapsedMs / 1000,
-      ghost: this.#onWater.ghost(this.ghostSource, onWater),
+      ghost: race ? null : this.#onWater.ghost(this.ghostSource, onWater),
       // #970 — slots 1..N as resolved ghost sources, for the engine to draw
       // alongside slot 0 as extra sculls. The HUD gap-to-ghost stays on slot
       // 0 (`ghostSource` above) by design.
-      extraGhosts:
-        onWater.mode === 'on-water'
+      extraGhosts: race
+        ? []
+        : onWater.mode === 'on-water'
           ? this.extraGhostSources.map((g) => this.#onWater.ghost(g, onWater) ?? g)
           : this.extraGhostSources,
       // #1191 FR6 — per-slot label text; the engine pairs each with its
