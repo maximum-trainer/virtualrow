@@ -1,5 +1,5 @@
 {
-  "totalBytes": 12513728,
+  "totalBytes": 12579416,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -7947,6 +7947,40 @@
         "radius": 4.1,
         "centreX": 0,
         "centreZ": -0.0025
+      }
+    },
+    "w12-figure-torso-coach": {
+      "path": "assets/scenery/tier-w/w12-figure-torso-coach.glb",
+      "bytes": 32768,
+      "triangles": 1220,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.1768,
+        "maxX": 0.177,
+        "minZ": -0.21,
+        "maxZ": 0.21,
+        "extentX": 0.3538,
+        "extentZ": 0.42,
+        "radius": 0.21,
+        "centreX": 0.0001,
+        "centreZ": 0
+      }
+    },
+    "w13-megaphone": {
+      "path": "assets/scenery/tier-w/w13-megaphone.glb",
+      "bytes": 32920,
+      "triangles": 1362,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.08,
+        "maxX": 0.32,
+        "minZ": -0.118,
+        "maxZ": 0.118,
+        "extentX": 0.4,
+        "extentZ": 0.2359,
+        "radius": 0.2,
+        "centreX": 0.12,
+        "centreZ": 0
       }
     },
     "scull-female": {
