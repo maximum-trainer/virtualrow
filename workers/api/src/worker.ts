@@ -11,6 +11,8 @@ import { handleC2Proxy } from './c2Proxy';
 import { getPresenceCounts } from './presence/counts';
 import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
+export { RaceRoom } from './race/raceRoom';
+import { RACE_ID, createRace, getRace, joinRace } from './race/races';
 
 export interface Env {
   DB: D1Database;
@@ -37,6 +39,8 @@ export interface Env {
    * supplies it.
    */
   ROUTE_ROOM?: DurableObjectNamespace;
+  /** #1143 — one Durable Object per race (start, readings, results). */
+  RACE_ROOM?: DurableObjectNamespace;
   /**
    * #999 Phase 4 — Concept2 Logbook OAuth client. `C2_CLIENT_ID` is the
    * public id; `C2_CLIENT_SECRET` is the server-side secret the Worker
@@ -79,6 +83,19 @@ async function handleHealth(env: Env): Promise<Response> {
 
 const PROFILE_ROUTE = /^\/api\/profile\/([a-z]+)$/;
 const TOKENS_ROUTE = /^\/api\/tokens\/([a-z0-9]+)$/;
+const RACE_ROUTE = /^\/api\/races(?:\/([0-9a-f-]{36}))?(\/entries|\/ws)?$/;
+
+/** Browsers can't set Authorization on a WebSocket: the bearer rides in Sec-WebSocket-Protocol. */
+function bearerFromProtocols(request: Request): { headers: Headers; entry: string | undefined } {
+  const protocols = (request.headers.get('Sec-WebSocket-Protocol') ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const entry = protocols.find((p) => p.startsWith('bearer.'));
+  const headers = new Headers(request.headers);
+  if (entry) headers.set('Authorization', `Bearer ${entry.slice('bearer.'.length)}`);
+  return { headers, entry };
+}
 
 export function createHandler(deps: HandlerDeps) {
   const verify = createAthleteVerifier(deps.fetchAthlete, deps.now);
@@ -134,6 +151,38 @@ export function createHandler(deps: HandlerDeps) {
       // Echo the bearer subprotocol back so the browser handshake completes.
       if (bearerEntry) forwardHeaders.set('Sec-WebSocket-Protocol', bearerEntry);
       return stub.fetch(roomUrl.toString(), { headers: forwardHeaders });
+    }
+
+    // #1143 — races: signed-in rowers only (Dan 12-12).
+    const raceMatch = RACE_ROUTE.exec(url.pathname);
+    if (raceMatch) {
+      const raceId = raceMatch[1];
+      const sub = raceMatch[2];
+      if (sub === '/ws') {
+        if (request.headers.get('Upgrade') !== 'websocket') {
+          return new Response('Upgrade Required', { status: 426, headers: { Upgrade: 'websocket' } });
+        }
+        if (!env.RACE_ROOM || !raceId || !RACE_ID.test(raceId)) return Response.json({ error: 'races-disabled' }, { status: 503 });
+        const { headers, entry } = bearerFromProtocols(request);
+        const athlete = await verify(new Request(request.url, { headers }));
+        if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+        const userId = await upsertUser(env.DB, athlete, deps.now());
+        const stub = env.RACE_ROOM.get(env.RACE_ROOM.idFromName(raceId));
+        const roomUrl = new URL('https://race-room.internal/connect');
+        roomUrl.searchParams.set('raceId', raceId);
+        roomUrl.searchParams.set('userId', userId);
+        const forward = new Headers({ Upgrade: 'websocket' });
+        if (entry) forward.set('Sec-WebSocket-Protocol', entry);
+        return stub.fetch(roomUrl.toString(), { headers: forward });
+      }
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const now = deps.now();
+      const userId = await upsertUser(env.DB, athlete, now);
+      if (!raceId && !sub && request.method === 'POST') return createRace(env.DB, userId, request, now);
+      if (raceId && !sub && request.method === 'GET') return getRace(env.DB, userId, raceId);
+      if (raceId && sub === '/entries' && request.method === 'POST') return joinRace(env.DB, userId, athlete.name, raceId, request, now);
+      return new Response('Method Not Allowed', { status: 405 });
     }
 
     // #999 Phase 4 — Concept2 Logbook OAuth proxy. Injects client_secret
