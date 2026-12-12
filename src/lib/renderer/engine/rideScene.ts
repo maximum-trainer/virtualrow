@@ -24,11 +24,11 @@ import {
   mat4Multiply,
 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
-import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget, stepCameraRig } from './camera';
+import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget } from './camera';
+import { stageAspectFor, stepCameraRig, waterEdgesAtBoat } from './camera';
 import { type StartPose } from './startVisibility';
 import {
   NO_INSETS,
-  clearRect,
   projectionWithInsets,
   type ViewportInsets,
 } from '../math/projectionWithInsets';
@@ -1188,18 +1188,8 @@ export const createRideScene = async (
     }
     const cameraDt = lastCameraTime < 0 ? 0 : frame.time - lastCameraTime;
     lastCameraTime = frame.time;
-    // #1186 FR4 — water either side of the boat itself (the edges are
-    // measured from the centreline, the boat may be off it), so the side
-    // camera stays over the water.
-    {
-      const edges = stripEdgesForProgress(boatPlacement.progress);
-      const lateral =
-        (camBoat[0] - camSample.position[0]) * -camTangent[2] + (camBoat[2] - camSample.position[2]) * camTangent[0];
-      cameraWater.left = edges.left + lateral;
-      cameraWater.right = edges.right - lateral;
-    }
-    const clearHeight = clearRect(width, height, viewportInsets);
-    const stageHeight = clearHeight.bottom - clearHeight.top;
+    // #1186 FR4 — water either side of the boat, so the side camera stays over it.
+    waterEdgesAtBoat(stripEdgesForProgress(boatPlacement.progress), camBoat, camSample.position, camTangent, cameraWater);
     stepCameraRig(cameraRig, {
       boat: camBoat,
       tangent: camTangent,
@@ -1210,7 +1200,7 @@ export const createRideScene = async (
       dt: cameraDt,
       aspect: height > 0 ? width / height : 1,
       // #1186 FR1 — the vertical FOV spans the clear rect under HUD insets.
-      stageAspect: stageHeight > 0 ? width / stageHeight : height > 0 ? width / height : 1,
+      stageAspect: stageAspectFor(width, height, viewportInsets),
       waterEdges: cameraWater,
       reducedMotion: reducedMotionQuery?.matches ?? false,
       // #1136 FR3 — the cockpit view couples a small head bob to the
@@ -1403,11 +1393,8 @@ export const createRideScene = async (
     const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
     routeCurve.sample(0, sample);
     const aspect = height > 0 ? width / height : 1;
-    const startClear = clearRect(width, height, viewportInsets);
-    const startStageHeight = startClear.bottom - startClear.top;
-    const stageAspect = startStageHeight > 0 ? width / startStageHeight : aspect;
-    // #1186 — the start pose frames like the rig's first frame: the same
-    // FOV for the canvas, and the chase distance that goes with it.
+    const stageAspect = stageAspectFor(width, height, viewportInsets);
+    // #1186 — frame the start pose like the rig's first frame (same FOV and chase distance).
     const target = cameraTarget(
       {
         boat: sample.position,

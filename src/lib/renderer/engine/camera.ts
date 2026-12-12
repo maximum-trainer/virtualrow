@@ -8,6 +8,7 @@
 
 import { vec3Copy, vec3Damp, vec3Lerp, vec3Set, type Vec3 } from '../math/vec3';
 import { vec3 } from '../math/vec3';
+import { clearRect, type ViewportInsets } from '../math/projectionWithInsets';
 
 export type CameraView = 'chase' | 'side' | 'bow' | 'stern' | 'high' | 'cockpit';
 
@@ -792,4 +793,32 @@ export const bendSignFromTangents = (t0: Vec3, t1: Vec3, previous: number): numb
   const turn = (t1[0] - t0[0]) * perpX + (t1[2] - t0[2]) * perpZ;
   if (Math.abs(turn) < BEND_SIGN_THRESHOLD) return previous;
   return turn > 0 ? -1 : 1;
+};
+
+/**
+ * #1186 FR1 — aspect of the stage the HUD leaves clear: the vertical FOV
+ * spans the clear rect, not the whole canvas. Falls back to the canvas.
+ */
+export const stageAspectFor = (width: number, height: number, insets: ViewportInsets): number => {
+  const clear = clearRect(width, height, insets);
+  const stage = clear.bottom - clear.top;
+  return stage > 0 ? width / stage : height > 0 ? width / height : 1;
+};
+
+/**
+ * #1186 FR4 — water either side of the boat itself. Strip edges are measured
+ * from the centreline and the boat may sit off it, so shift them by the
+ * boat's lateral offset; the side camera then stays over the water.
+ */
+export const waterEdgesAtBoat = (
+  edges: { left: number; right: number },
+  boat: Vec3,
+  centre: Vec3,
+  tangent: Vec3,
+  out: { left: number; right: number },
+): { left: number; right: number } => {
+  const lateral = (boat[0] - centre[0]) * -tangent[2] + (boat[2] - centre[2]) * tangent[0];
+  out.left = edges.left + lateral;
+  out.right = edges.right - lateral;
+  return out;
 };
