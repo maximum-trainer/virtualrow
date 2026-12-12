@@ -946,7 +946,7 @@ describe('coach launch (#1146 FR4)', () => {
     structuredWorkout,
   });
 
-  it('shadows the boat 10 m off the stroke side during a structured workout, and not on a free row', async () => {
+  it('shadows the boat 12 m off the stroke side, out ahead, during a structured workout, and not on a free row', async () => {
     let metres = 300;
     let workout = false;
     const renderer = (await attach(makeMockCanvas(), {
@@ -962,8 +962,10 @@ describe('coach launch (#1146 FR4)', () => {
     for (let i = 0; i < 60 * 20; i += 1) { clock += 1000 / 60; metres += 4 / 60; renderer._frameOnce(); }
     expect(launch().visible).toBe(true);
     // Port: the side opposite placeBoat's positive lateral offset.
-    expect(launch().lateral).toBe(-10);
-    expect(Math.abs(launch().gapM)).toBeLessThan(8);
+    expect(launch().lateral).toBe(-12);
+    // Out ahead, where the chase view shows it whole (Dan, 12 Dec).
+    expect(launch().gapM).toBeGreaterThan(14);
+    expect(launch().gapM).toBeLessThanOrEqual(20);
     renderer.dispose();
   });
 });
