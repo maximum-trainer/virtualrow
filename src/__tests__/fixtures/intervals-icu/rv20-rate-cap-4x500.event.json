@@ -1,0 +1,24 @@
+{
+  "id": 9113900,
+  "category": "WORKOUT",
+  "type": "Rowing",
+  "name": "RV-20 test: 4x500m / 1:00 rest, rate capped",
+  "start_date_local": "2026-12-14T00:00:00",
+  "description": "Warmup\n- 5m 18-20rpm\n\n4x\n- 500mtr 24-26rpm\n- 1m rest\n\nCooldown\n- 3m 18rpm",
+  "workout_doc": {
+    "duration": 840,
+    "distance": 2000,
+    "steps": [
+      { "warmup": true, "text": "Warmup", "duration": 300, "cadence": { "start": 18, "end": 20, "units": "rpm" } },
+      {
+        "text": "4x",
+        "reps": 4,
+        "steps": [
+          { "text": "Work", "distance": 500, "cadence": { "start": 24, "end": 26, "units": "rpm" } },
+          { "text": "rest", "duration": 60 }
+        ]
+      },
+      { "cooldown": true, "text": "Cooldown", "duration": 180, "cadence": { "value": 18, "units": "rpm" } }
+    ]
+  }
+}
