@@ -57,10 +57,12 @@ const ROUTE_ENRICHMENT_CACHE_ROOT = 'virtualrow:route-enrichment:';
  * carries the measured shore on each side (FR16) and each bank's land (FR18).
  * v4: a lake route carries its lake's outline (Phase 3) and each segment says
  * whether it is on it. v5: a segment with a sample on land is no longer on the
- * lake, and the lake keeps those samples (Phase 4, FR8).
+ * lake, and the lake keeps those samples (Phase 4, FR8). v6: bridge approaches
+ * (#1323). v7: buildings keep OSM roof shape, colour and material, and
+ * crossings their span (#1194).
  * Entries under the bare root or an older version are pruned on start-up (D9 b).
  */
-const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v6:`;
+const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v7:`;
 
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
@@ -220,6 +222,10 @@ export interface OsmBuilding {
   heightMeters?: number;
   /** The raw `building` tag value — handy for optional palette picking. */
   kind?: string;
+  /** #1194 FR3 — `roof:shape`, `building:colour`, `building:material` when tagged. */
+  roofShape?: string;
+  colour?: string;
+  material?: string;
 }
 
 export interface LakeSurface {
@@ -664,6 +670,11 @@ export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
   way["highway"~"^(footway|path|cycleway)$"](${towpathCorridor});
   // Rowing clubs by the water, named on the ride and alive at the start (#1146 FR6, FR7).
   nwr["sport"~"rowing"](${corridor});
+  // Landmarks a rower would name, for the coverage report (#1194 FR1).
+  nwr["man_made"~"^(tower|lighthouse|chimney)$"](${corridor});
+  nwr["historic"](${corridor});
+  nwr["tourism"="attraction"](${corridor});
+  nwr["amenity"="place_of_worship"](${corridor});
   way["landuse"](${bbox});
   relation["landuse"](${bbox});
   way["natural"](${bbox});
@@ -903,19 +914,26 @@ export const buildingsFromElements = (
     if (!points || points.length < 3) return [];
     return points.map((p) => ({ lat: p.lat, lng: p.lon }));
   };
+  // #1194 FR3 — the look OSM tags, carried to the kit chooser when present.
+  const lookOf = (tags: Record<string, string> | undefined) => {
+    const roofShape = tags?.['roof:shape'];
+    const colour = tags?.['building:colour'] ?? tags?.['colour'];
+    const material = tags?.['building:material'];
+    return { ...(roofShape ? { roofShape } : {}), ...(colour ? { colour } : {}), ...(material ? { material } : {}) };
+  };
   const out: OsmBuilding[] = [];
   for (const element of elements) {
     const kind = element.tags?.building;
     if (!kind) continue;
     if (element.type === 'way') {
       const footprint = toFootprint(element.geometry);
-      if (footprint.length >= 3) out.push({ footprint, heightMeters: parseHeight(element.tags), kind });
+      if (footprint.length >= 3) out.push({ footprint, heightMeters: parseHeight(element.tags), kind, ...lookOf(element.tags) });
     } else if (element.type === 'relation') {
       for (const member of element.members ?? []) {
         if (member.role !== 'outer') continue;
         const footprint = toFootprint(member.geometry);
         if (footprint.length >= 3) {
-          out.push({ footprint, heightMeters: parseHeight(element.tags), kind });
+          out.push({ footprint, heightMeters: parseHeight(element.tags), kind, ...lookOf(element.tags) });
         }
       }
     }

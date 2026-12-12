@@ -97,3 +97,39 @@ describe('materialAtlasUv (#846 FR1)', () => {
     expect(v).toBeCloseTo(0.875, 9);
   });
 });
+
+describe('kit material atlas (#1194 FR5)', () => {
+  it('gives every material its own tile of the 4×4 atlas', async () => {
+    const { MATERIAL_ATLAS_TILE } = await import('../buildingMaterials');
+    const tiles = Object.values(MATERIAL_ATLAS_TILE);
+    expect(new Set(tiles).size).toBe(tiles.length);
+    for (const t of tiles) {
+      expect(t).toBeGreaterThanOrEqual(0);
+      expect(t).toBeLessThan(16);
+    }
+    // Slice 0 (residential) top-left facade is brick; its top-right roof is tile.
+    expect(MATERIAL_ATLAS_TILE.brick).toBe(0);
+    expect(MATERIAL_ATLAS_TILE.tile).toBe(1);
+    // Slice 1 (commercial) sits in the top-right quadrant: stone at column 2.
+    expect(MATERIAL_ATLAS_TILE.stone).toBe(2);
+  });
+
+  it('clads a building in its tagged material, else one of its profile\'s by id', async () => {
+    const { kitMaterialFor } = await import('../buildingMaterials');
+    expect(kitMaterialFor({ profile: 'house', id: 1, material: 'Brick', roofMaterial: 'slate' })).toEqual({ facade: 'brick', roof: 'slate' });
+    expect(kitMaterialFor({ profile: 'commercial', id: 1, material: 'glass', roofShape: 'flat' })).toEqual({ facade: 'glass-office', roof: 'flat-membrane' });
+    expect(kitMaterialFor({ profile: 'church', id: 7 }).roof).toBe('slate');
+    const looks = new Set(Array.from({ length: 40 }, (_, id) => kitMaterialFor({ profile: 'house', id }).facade));
+    expect(looks.size).toBeGreaterThan(1);
+    expect(kitMaterialFor({ profile: 'house', id: 5 })).toEqual(kitMaterialFor({ profile: 'house', id: 5 }));
+  });
+
+  it('packs facade and roof tiles into the paint lane the shader unpacks', async () => {
+    const { packKitMaterial, MATERIAL_ATLAS_TILE, KIT_MATERIAL_WGSL } = await import('../buildingMaterials');
+    const code = packKitMaterial({ facade: 'stone', roof: 'slate' });
+    expect((code % 32) - 1).toBe(MATERIAL_ATLAS_TILE.stone);
+    expect(Math.floor(code / 32) - 1).toBe(MATERIAL_ATLAS_TILE.slate);
+    expect(Math.floor(packKitMaterial({ facade: 'concrete', roof: null }) / 32)).toBe(0);
+    expect(KIT_MATERIAL_WGSL).toContain('fn kitAtlasUv');
+  });
+});

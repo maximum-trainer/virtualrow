@@ -60,6 +60,8 @@ from .tier_c import (  # noqa: F401
     c06,
     c07,
     c08,
+    c09,
+    c10,
 )
 from .tier_f import (  # noqa: F401
     f01,
@@ -272,6 +274,7 @@ MODELS.update({
     "c03-bridge-truss-steel": c03, "c04-bridge-rail-girder": c04,
     "c05-bridge-bascule": c05, "c06-bridge-foot-suspension": c06,
     "c07-bridge-dutch-lift": c07, "c08-bridge-cantilever": c08,
+    "c09-bridge-suspension-road": c09, "c10-bridge-cable-stayed": c10,
     "f05-bank-sheet-piling": f05, "f06-bank-sand-shelf": f06,
     "f07-bank-boulder-shore": f07, "f08-bank-pile-revetment": f08,
     "f09-bank-concrete-step": f09, "f10-ridge-rolling-meadow": f10,

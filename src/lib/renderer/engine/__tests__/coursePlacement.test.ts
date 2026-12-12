@@ -111,6 +111,53 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('tints a building with its OSM colour instead of the hashed variant (#1194 FR3)', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              {
+                id: 'd-osm-house-small',
+                instances: [
+                  { position: [10, 0, -50], rotationY: 0, scale: 1, osmTint: [1.5, 0.4, 0.3, 0.8] },
+                  { position: [30, 0, -50], rotationY: 0, scale: 1 },
+                ],
+              },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [tagged, hashed] = course.sceneryInstancesFor('d-osm-house-small') as unknown as { tint: readonly number[] }[];
+    expect(tagged!.tint).toEqual([1.5, 0.4, 0.3, -0.8]);
+    expect(hashed!.tint[0]).not.toBe(1.5);
+    releaseTelemetry();
+  });
+
+  it('carries a building\'s atlas tiles in its paint lane, and clads a masonry bridge (#1194 FR5)', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              { id: 'd-osm-house-small', instances: [{ position: [10, 0, -50], rotationY: 0, scale: 1, materialCode: 65 }] },
+              { id: 'c01-bridge-arch-masonry', instances: [{ position: [0, 0, -300], rotationY: 0, scale: 1 }] },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [house] = course.sceneryInstancesFor('d-osm-house-small') as unknown as { paint: readonly number[] }[];
+    expect(house!.paint).toEqual([0, 0, 0, 65]);
+    const [bridge] = course.sceneryInstancesFor('c01-bridge-arch-masonry') as unknown as { paint: readonly number[] }[];
+    expect(bridge!.paint[3]).toBeGreaterThan(0);
+    expect(Math.floor(bridge!.paint[3]! / 32)).toBe(0);
+    releaseTelemetry();
+  });
+
   it('leans a waterline tree toward the side its +Z faces (#1184 FR3)', () => {
     const lean = 0.25;
     const course = placeCourse(

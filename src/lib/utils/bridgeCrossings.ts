@@ -21,35 +21,108 @@ export type BridgeKind =
   | 'bascule'
   | 'foot'
   | 'lift'
-  | 'cantilever';
+  | 'cantilever'
+  | 'suspension'
+  | 'cable-stayed';
+
+/** Uses of the deck a bridge carries (#1194 FR2). */
+export type DeckUse = 'road' | 'rail' | 'foot';
+
+const FOOT_HIGHWAYS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'bridleway']);
+const MASONRY = new Set(['stone', 'masonry', 'brick', 'sandstone', 'granite', 'limestone']);
+
+/** What the deck carries: rail beats road beats foot. */
+export const deckUseFromTags = (tags: Record<string, string> = {}): DeckUse => {
+  if (tags['railway'] && tags['railway'] !== 'abandoned' && tags['railway'] !== 'razed') return 'rail';
+  if (FOOT_HIGHWAYS.has(tags['highway'] ?? '')) return 'foot';
+  return 'road';
+};
 
 /**
- * What kind of bridge OSM is describing.
- *
- * A movable deck is the most visible thing about a bridge, so it outranks the
- * structure; what the bridge carries decides the rest.
+ * #1194 FR2 — an untagged road bridge longer than this is drawn
+ * cable-stayed, and longer than {@link SUSPENSION_FROM_METRES} suspension:
+ * the forms long spans take where OSM says nothing about structure. The
+ * length is the way's, approaches included, so the bars sit well above a
+ * river's width (Boston University Bridge, an untagged ~230 m way over the
+ * Charles, stays a beam).
  */
-export const bridgeKindFromTags = (tags: Record<string, string> = {}): BridgeKind => {
+export const CABLE_STAYED_FROM_METRES = 350;
+export const SUSPENSION_FROM_METRES = 700;
+
+/**
+ * What kind of bridge OSM is describing (#232, #1194 FR2).
+ *
+ * A movable deck is the most visible thing about a bridge, so it outranks
+ * the structure; then `bridge:structure`; then the material (stone or brick
+ * with no structure is an arch); then what the deck carries; and for an
+ * untagged road bridge, its length (`spanMetres`, from the way's geometry).
+ */
+export const bridgeKindFromTags = (tags: Record<string, string> = {}, spanMetres = 0): BridgeKind => {
   const movable = tags['bridge:movable'];
   if (movable === 'bascule') return 'bascule';
   if (movable === 'lift' || movable === 'vertical-lift') return 'lift';
 
+  const use = deckUseFromTags(tags);
   const structure = tags['bridge:structure'];
-  if (structure === 'arch') return 'arch';
-  if (structure === 'truss') return 'truss';
-  if (structure === 'cantilever') return 'cantilever';
-
-  if (tags.railway) return 'rail';
-  if (['footway', 'path', 'cycleway', 'pedestrian', 'steps'].includes(tags.highway ?? '')) {
-    return 'foot';
+  switch (structure) {
+    case 'arch':
+    case 'humpback':
+      return 'arch';
+    case 'truss':
+      return 'truss';
+    case 'cantilever':
+      return 'cantilever';
+    case 'suspension':
+    case 'simple-suspension':
+      return use === 'foot' ? 'foot' : 'suspension';
+    case 'cable-stayed':
+      return 'cable-stayed';
+    case 'beam':
+    case 'girder':
+    case 'floating':
+      return use;
+    default:
+      break;
   }
+  if (MASONRY.has(tags['bridge:material'] ?? tags['material'] ?? '')) return 'arch';
+  if (use !== 'road') return use;
+  if (spanMetres >= SUSPENSION_FROM_METRES) return 'suspension';
+  if (spanMetres >= CABLE_STAYED_FROM_METRES) return 'cable-stayed';
   return 'road';
+};
+
+/** Typical clear span between supports by kind, metres: the pier estimate's divisor. */
+const TYPICAL_SPAN_METRES: Record<BridgeKind, number> = {
+  arch: 25, road: 40, truss: 70, rail: 35, bascule: 30, foot: 30, lift: 12,
+  cantilever: 120, suspension: 400, 'cable-stayed': 200,
+};
+
+/**
+ * #1194 FR2 — piers in the water, from the bridge's length and kind:
+ * `bridge:support=pier` counts are rarely tagged, so the geometry decides.
+ */
+export const pierCountFor = (kind: BridgeKind, spanMetres: number): number =>
+  spanMetres > 0 ? Math.max(0, Math.ceil(spanMetres / TYPICAL_SPAN_METRES[kind]) - 1) : 0;
+
+/** Length of a way's geometry, metres. */
+export const wayLengthMetres = (points: readonly { lat: number; lon: number }[] | undefined): number => {
+  let total = 0;
+  for (let i = 1; i < (points?.length ?? 0); i += 1) {
+    const a = points![i - 1]!;
+    const b = points![i]!;
+    total += distanceBetweenLatLng(a.lat, a.lon, b.lat, b.lon);
+  }
+  return total;
 };
 
 export interface Crossing {
   /** Where along the route the bridge passes overhead, 0–1. */
   progress: number;
   kind: BridgeKind;
+  /** #1194 FR2 — the bridge way's length, metres (0 when it has no geometry). */
+  spanMetres?: number;
+  /** #1194 FR2 — estimated piers in the water ({@link pierCountFor}). */
+  piers?: number;
   /** #1146 FR6 — the bridge's OSM `name` (or `bridge:name`), when it has one. */
   name?: string;
   /** #1323 — what the deck carries: the approach ramps' width, surface and gradient. */
@@ -180,9 +253,13 @@ export const findCrossings = (
 
     const name = bridgeNameFromTags(element.tags);
     const approaches = approachesFor(element, elements, coordinates, index);
+    const spanMetres = Math.round(wayLengthMetres(element.geometry));
+    const kind = bridgeKindFromTags(element.tags, spanMetres);
     found.push({
       progress: index / (coordinates.length - 1),
-      kind: bridgeKindFromTags(element.tags),
+      kind,
+      spanMetres,
+      piers: pierCountFor(kind, spanMetres),
       ...(name ? { name } : {}),
       carriage: carriageFromTags(element.tags),
       ...(approaches.length > 0 ? { approaches } : {}),

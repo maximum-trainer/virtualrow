@@ -12,6 +12,8 @@
 
 /// <reference types="@webgpu/types" />
 
+import { loadBuildingAtlas, type BuildingAtlas } from './buildingAtlasLoader';
+import { BRIDGE_MATERIAL } from '../../scenery/buildingMaterials';
 import { mat4, mat4Identity, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
@@ -135,7 +137,14 @@ export interface SceneryLoaderDeps {
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
+  /** #1194 FR5 — the material atlas loader (tests stub it). */
+  loadAtlas?: (device: GPUDevice) => Promise<BuildingAtlas | null>;
+  /** #1194 FR5 — told when the atlas lands (`__ROWER3D_BUILDINGS.materials`). */
+  onBuildingMaterials?: (kind: BuildingAtlas['kind']) => void;
 }
+
+/** #1194 FR5 — the models that sample the building material atlas. */
+export const usesBuildingAtlas = (id: string): boolean => id.startsWith('d-osm-') || id in BRIDGE_MATERIAL;
 
 export type SceneryLoader = ReturnType<typeof createSceneryLoader>;
 
@@ -370,6 +379,23 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     if (far) out.far = far;
     return out;
   };
+  // #1194 FR5 — the building material atlas, loaded once on the first
+  // kit building and shared by every one (and the masonry bridges).
+  let atlasPromise: Promise<BuildingAtlas | null> | null = null;
+  let atlasKind: BuildingAtlas['kind'] | 'placeholder' = 'placeholder';
+  const buildingAtlas = (): Promise<BuildingAtlas | null> => {
+    atlasPromise ??= (deps.loadAtlas ?? loadBuildingAtlas)(device).then(
+      (atlas) => {
+        if (atlas) {
+          atlasKind = atlas.kind;
+          deps.onBuildingMaterials?.(atlas.kind);
+        }
+        return atlas;
+      },
+      () => null,
+    );
+    return atlasPromise;
+  };
   /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
   const kitTextures: GPUTexture[] = [];
   let kitTexturesReleased = false;
@@ -446,11 +472,18 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           }
         : {}),
     });
+    // #1194 FR5 — kit buildings and masonry bridges wear the material atlas.
+    if (usesBuildingAtlas(id)) {
+      void buildingAtlas().then((atlas) => {
+        if (atlas && !kitTexturesReleased) sceneryMeshPass.setAlbedo(id, atlas.texture);
+      });
+    }
   };
   const dispose = (): void => {
     decoderPool.dispose();
     kitTexturesReleased = true;
     for (const texture of kitTextures) texture.destroy();
+    void atlasPromise?.then((atlas) => atlas?.texture.destroy());
     strokeMonitorTexture?.destroy();
   };
   /** #1184 FR1 — how far a model draws at all: a kit tree to its far rung on tiers that draw one. */
@@ -459,6 +492,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   return {
     drawDistanceFor,
     visibleDistanceFor,
+    /** #1194 FR5 — what the kit buildings are clad in: KTX2, PNG, or flat until the atlas lands. */
+    buildingMaterials: (): BuildingAtlas['kind'] | 'placeholder' => atlasKind,
     boatScullMeshIds,
     boatScullPrimitives,
     boatScullAltPrimitives,

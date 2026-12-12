@@ -10,6 +10,7 @@
  * `telemetry.route.spans`), which it writes exactly as the scene did.
  */
 
+import { BRIDGE_MATERIAL, packKitMaterial } from '../../scenery/buildingMaterials';
 import { mat4, mat4FromRotationX, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import type { SceneryInstance } from '../passes/sceneryMesh';
@@ -200,6 +201,10 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
   // #1183 D3 — the start, finish and distance buoys' colours, by instance.
   const furnitureTints = new Map<Mat4, readonly [number, number, number]>();
+  // #1194 FR3 — a building whose OSM `building:colour` is tagged wears it.
+  const osmColourTints = new Map<Mat4, readonly [number, number, number, number]>();
+  // #1194 FR5 — each building's atlas tiles, carried in its paint lane.
+  const materialCodes = new Map<Mat4, number>();
   const ASSET_SCALE = 0.001;
   for (const place of furniture) {
     // #742 FR3 — bank furniture on another leg's water is not placed.
@@ -346,6 +351,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       t[14] = inst.position[2];
       mat4Multiply(trs, t, rot);
       mats.push(trs);
+      if (inst.osmTint) osmColourTints.set(trs, inst.osmTint);
+      if (inst.materialCode) materialCodes.set(trs, inst.materialCode);
     }
     routeGlbInstanceMats.set(group.id, mats);
   }
@@ -408,6 +415,12 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
         return tint ? { model, tint: [tint[0], tint[1], tint[2], 1] as const } : model;
       });
     }
+    // #1194 FR5 — a masonry or concrete kit bridge wears its atlas tile.
+    const bridgeMaterial = BRIDGE_MATERIAL[id];
+    if (bridgeMaterial) {
+      const code = packKitMaterial({ facade: bridgeMaterial, roof: null });
+      return mats.map((model) => ({ model, paint: [0, 0, 0, code] as const }));
+    }
     const row = silhouetteRowOf(id);
     if (row) return mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] }));
     // #942 — d-osm kit buildings carry a per-instance multiplicative tint so
@@ -417,10 +430,15 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     // Negative `tint.a` is the shader's signal (sceneryMesh.wgsl).
     if (id.startsWith('d-osm-')) {
       return mats.map((model) => {
+        const code = materialCodes.get(model) ?? 0;
+        const paint = code ? { paint: [0, 0, 0, code] as const } : {};
+        const tagged = osmColourTints.get(model);
+        if (tagged) return { model, tint: [tagged[0], tagged[1], tagged[2], -tagged[3]] as const, ...paint };
         const tint = osmBuildingTintFor(buildingIdFor({ x: model[12]!, z: model[14]! }));
         return {
           model,
           tint: [tint.rgb[0], tint.rgb[1], tint.rgb[2], -tint.strength] as const,
+          ...paint,
         };
       });
     }
