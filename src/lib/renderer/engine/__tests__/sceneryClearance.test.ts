@@ -157,4 +157,36 @@ describe('__ROWER3D_SCENERY_CLEARANCE on the demo route', () => {
     renderer.dispose();
     expect(g.__ROWER3D_SCENERY_CLEARANCE).toBeUndefined();
   }, 15_000);
+
+  // #1149 — with idle callbacks (a browser) the seam measures there, not in
+  // the frame: it was 64 ms of the warm-up frame at 4x CPU.
+  it('measures in idle time when the browser offers it, and publishes nothing before it runs (#1149)', async () => {
+    const gi = globalThis as unknown as { requestIdleCallback?: unknown; cancelIdleCallback?: unknown };
+    const idle: (() => void)[] = [];
+    gi.requestIdleCallback = (cb: () => void) => idle.push(cb);
+    gi.cancelIdleCallback = () => undefined;
+    try {
+      const route = {
+        pools: [],
+        curvePoints: [[0, 0, 0], [0, 0, -3000]] as [number, number, number][],
+        totalDistanceMeters: 3000,
+        sceneryGlbs: [{ id: 'b04-boat-rack-outdoor', instances: [{ position: [40, 0, -20] as [number, number, number], rotationY: 0, scale: 1 }] }],
+      };
+      const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', route })) as unknown as {
+        _frameOnce: () => void;
+        dispose(): void;
+      };
+      for (let i = 0; i < 10; i += 1) renderer._frameOnce();
+      const g = globalThis as unknown as { __ROWER3D_SCENERY_CLEARANCE?: ReturnType<typeof emptySceneryClearance> };
+      expect(g.__ROWER3D_SCENERY_CLEARANCE?.samples ?? 0).toBe(0);
+      expect(idle.length).toBeGreaterThan(0);
+      while (idle.length > 0) idle.shift()!();
+      expect(g.__ROWER3D_SCENERY_CLEARANCE?.samples).toBeGreaterThan(0);
+      renderer._frameOnce();
+      renderer.dispose();
+    } finally {
+      delete gi.requestIdleCallback;
+      delete gi.cancelIdleCallback;
+    }
+  }, 15_000);
 });
