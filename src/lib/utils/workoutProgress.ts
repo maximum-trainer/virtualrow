@@ -510,10 +510,9 @@ export class WorkoutProgressController {
  * segment's intensity, so it does not need the controller.
  */
 export function segmentSpeedFactor(segment: WorkoutSegment | undefined): number {
-  // #1139 FR3 — on a rest segment the simulator stops pushing, so the boat
-  // drifts to a stop. The engine damps speed through `restBoatSpeed` (see
-  // `src/lib/domain/restBoatSpeed.ts`) so the AC "boat speed is 0 within
-  // 5 s of a rest starting" is observable without a step change.
+  // #1139 FR3 — on a rest segment the crew stops pulling. The boat keeps
+  // following the PM5's metres (D1, Dan 12-12), so it slows as the
+  // flywheel spins down.
   if (segment?.type === 'rest') return 0;
   const table: Record<NonNullable<WorkoutSegment['intensity']>, number> = {
     recovery: 0.6,

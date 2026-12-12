@@ -36,17 +36,6 @@ export function restBoatSpeed(startSpeed: number, secondsSinceRestStart: number)
   return startSpeed * Math.exp(-t / REST_DECAY_TIME_CONSTANT_SEC);
 }
 
-/**
- * Metres the boat drifts in the first `t` seconds of a rest: the integral of
- * {@link restBoatSpeed}, `v0·τ·(1 − e^(−t/τ))`. Tends to `v0·τ` (about 5.4 m
- * from 5 m/s), so the boat glides a boat-length and stops.
- */
-export function restDriftDistance(startSpeed: number, secondsSinceRestStart: number): number {
-  if (!Number.isFinite(startSpeed) || startSpeed <= 0) return 0;
-  const t = Math.max(0, secondsSinceRestStart);
-  const tau = REST_DECAY_TIME_CONSTANT_SEC;
-  return startSpeed * tau * (1 - Math.exp(-t / tau));
-}
 
 /** #1139 FR3 — how far the hull swings off the course line while it rests (~6°). */
 export const REST_YAW_MAX_RAD = 0.1;
