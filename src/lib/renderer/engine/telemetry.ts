@@ -631,6 +631,8 @@ export interface Rower3DCoachLaunch {
   /** Metres ahead (+) or behind (−) the boat, along the course. */
   gapM: number;
   kitFailed: boolean;
+  /** #1324 — the coach aboard: drawn this frame, and how far it faces off the boat, degrees. */
+  coach: { drawn: boolean; facingErrorDeg: number };
 }
 
 export interface TelemetryHandles {
@@ -803,7 +805,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     fleet: { model: 'none', members: [] },
     speed: { value: 0 },
     banner: { visible: false, message: '', variant: '' },
-    coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false },
+    coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false, coach: { drawn: false, facingErrorDeg: 0 } },
     wildlife: { total: 0, drawn: 0, scattered: 0, kitFailed: 0, near: [] },
     figures: { total: 0, drawn: 0, parts: 0, kitFailed: 0, near: [], startVenue: null },
     waterState: { name: 'flat', windStrength: 0, waveScale: 1, chopScale: 1, sprayScale: 1, updates: 0 },
