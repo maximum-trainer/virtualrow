@@ -23,7 +23,7 @@
   let { curve, enabled = true, narrow = false }: Props = $props();
 
   let canvasEl: HTMLCanvasElement | null = $state(null);
-  // Bookkeeping, not state: the effect below writes them, and reactive
+  // Plain bookkeeping, not $state runes: the effect below writes them, and tracked
   // copies would make it re-run itself (and proxy the curves, which breaks
   // the identity check that tells a new stroke from a repeated frame).
   let trail: Array<readonly number[]> = [];
