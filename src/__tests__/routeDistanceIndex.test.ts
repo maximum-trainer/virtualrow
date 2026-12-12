@@ -61,5 +61,7 @@ describe('createRouteDistanceIndex (#1149 boot trim)', () => {
     // the brute force compares every vertex with every route point.
     const bruteComparisons = buildings.length * 12 * route.length;
     expect(index.comparisons).toBeLessThan(bruteComparisons / 10);
-  });
+    // Stryker's per-test coverage instrumentation runs this far slower than
+    // plain vitest (it timed out at the 5 s default in mutation.yml).
+  }, 30_000);
 });
