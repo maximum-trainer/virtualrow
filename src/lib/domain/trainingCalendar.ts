@@ -11,6 +11,11 @@ export interface CalendarRow {
   readonly distance: number;
   /** Seconds. */
   readonly duration: number;
+  /** Where it came from: intervals.icu (Dan 12-12) or a saved row not uploaded yet. */
+  readonly source?: 'intervals' | 'local';
+  readonly name?: string;
+  /** A planned workout from the intervals.icu calendar: shown, never counted. */
+  readonly planned?: boolean;
 }
 
 export interface WeekTotal {
@@ -58,6 +63,7 @@ export const isoWeekKey = (d: Date): string => {
 };
 
 const addTo = (map: Map<string, WeekTotal>, key: string, r: CalendarRow): void => {
+  if (r.planned) return;
   const t = map.get(key) ?? { week: key, metres: 0, seconds: 0, rows: 0 };
   map.set(key, { week: key, metres: t.metres + r.distance, seconds: t.seconds + r.duration, rows: t.rows + 1 });
 };
@@ -95,7 +101,7 @@ export const monthCalendar = (year: number, month: number, rows: readonly Calend
       const dayRows = byDay.get(date) ?? [];
       for (const r of dayRows) {
         addTo(totals, week, r);
-        if (inMonth) {
+        if (inMonth && !r.planned) {
           metres += r.distance;
           seconds += r.duration;
           count += 1;
