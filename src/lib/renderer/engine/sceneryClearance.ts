@@ -98,6 +98,21 @@ export const measureSceneryClearance = (
   out.min = null;
   out.minId = null;
   out.minProgress = null;
+  return addSceneryClearance(out, centreline, drawn, instances, skip);
+};
+
+/**
+ * #1149 — fold more drawn models into a measurement without starting over.
+ * Re-measuring every instance each time one model loaded cost ~100 ms of
+ * `nearestOnPolyline` at 4x CPU in the frame after it, in test mode.
+ */
+export const addSceneryClearance = (
+  out: SceneryClearance,
+  centreline: readonly (readonly [number, number, number])[],
+  drawn: Iterable<string>,
+  instances: ReadonlyMap<string, readonly Float32Array[]>,
+  skip: (id: string) => boolean = () => false,
+): SceneryClearance => {
   if (centreline.length === 0) return out;
   for (const id of drawn) {
     if (onWaterByDesign(id) || skip(id)) continue;

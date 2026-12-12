@@ -1,6 +1,8 @@
 // #761 — how close drawn scenery comes to the racing line.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import {
+  addSceneryClearance,
   emptySceneryClearance,
   measureSceneryClearance,
   nearestOnPolyline,
@@ -30,6 +32,29 @@ const at = (x: number, z: number): Float32Array => {
 };
 
 const straight: [number, number, number][] = [[0, 0, 0], [0, 0, -100], [0, 0, -200]];
+
+describe('addSceneryClearance (#1149)', () => {
+  it('measuring the loaded models in batches gives the same result as all at once', () => {
+    const ids = ['b01-boathouse-new-england', 'b03-clubhouse-modern', 'b04-boat-rack-outdoor', 'e05-tree-red-maple'];
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.constantFrom(...ids), fc.integer({ min: -80, max: 80 }), fc.integer({ min: -220, max: 20 })), { minLength: 1, maxLength: 12 }),
+        fc.integer({ min: 0, max: 4 }),
+        (placed, split) => {
+          const instances = new Map<string, Float32Array[]>();
+          for (const [id, x, z] of placed) instances.set(id, [...(instances.get(id) ?? []), at(x, z)]);
+          const drawn = [...instances.keys()];
+          const whole = measureSceneryClearance(emptySceneryClearance(), straight, drawn, instances);
+          const batched = measureSceneryClearance(emptySceneryClearance(), straight, drawn.slice(0, split), instances);
+          addSceneryClearance(batched, straight, drawn.slice(split), instances);
+          expect(batched.samples).toBe(whole.samples);
+          expect(batched.min).toBe(whole.min);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+});
 
 describe('nearestOnPolyline', () => {
   it('projects onto the nearest segment and measures the distance along the route', () => {
@@ -131,5 +156,37 @@ describe('__ROWER3D_SCENERY_CLEARANCE on the demo route', () => {
     expect(c!.min!, `${c!.minId} at ${c!.minProgress} m`).toBeGreaterThanOrEqual(c!.thresholdM);
     renderer.dispose();
     expect(g.__ROWER3D_SCENERY_CLEARANCE).toBeUndefined();
+  }, 15_000);
+
+  // #1149 — with idle callbacks (a browser) the seam measures there, not in
+  // the frame: it was 64 ms of the warm-up frame at 4x CPU.
+  it('measures in idle time when the browser offers it, and publishes nothing before it runs (#1149)', async () => {
+    const gi = globalThis as unknown as { requestIdleCallback?: unknown; cancelIdleCallback?: unknown };
+    const idle: (() => void)[] = [];
+    gi.requestIdleCallback = (cb: () => void) => idle.push(cb);
+    gi.cancelIdleCallback = () => undefined;
+    try {
+      const route = {
+        pools: [],
+        curvePoints: [[0, 0, 0], [0, 0, -3000]] as [number, number, number][],
+        totalDistanceMeters: 3000,
+        sceneryGlbs: [{ id: 'b04-boat-rack-outdoor', instances: [{ position: [40, 0, -20] as [number, number, number], rotationY: 0, scale: 1 }] }],
+      };
+      const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', route })) as unknown as {
+        _frameOnce: () => void;
+        dispose(): void;
+      };
+      for (let i = 0; i < 10; i += 1) renderer._frameOnce();
+      const g = globalThis as unknown as { __ROWER3D_SCENERY_CLEARANCE?: ReturnType<typeof emptySceneryClearance> };
+      expect(g.__ROWER3D_SCENERY_CLEARANCE?.samples ?? 0).toBe(0);
+      expect(idle.length).toBeGreaterThan(0);
+      while (idle.length > 0) idle.shift()!();
+      expect(g.__ROWER3D_SCENERY_CLEARANCE?.samples).toBeGreaterThan(0);
+      renderer._frameOnce();
+      renderer.dispose();
+    } finally {
+      delete gi.requestIdleCallback;
+      delete gi.cancelIdleCallback;
+    }
   }, 15_000);
 });

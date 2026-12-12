@@ -207,4 +207,50 @@ describe('shadowStage (#566 P6, updated #890 FR3)', () => {
     expect(telemetry.draws).toBe(3);
     stage.dispose();
   });
+
+  it('draws only newly added kit meshes into a kept static tile, without clearing it (#1149)', async () => {
+    const device = makeMockDevice();
+    const atlas = createShadowAtlas(device, 512, 2);
+    const telemetry: import('../shadowStage').ShadowTelemetry = emptyTelemetry();
+    const calls: { which: string | undefined; only: string[] | null }[] = [];
+    const sceneryMeshPass = {
+      forEachShadowCasterIn: (
+        _vp: Float32Array,
+        _cb: unknown,
+        which?: string,
+        only?: ReadonlySet<string>,
+      ) => {
+        calls.push({ which, only: only ? [...only] : null });
+      },
+    } as unknown as import('../../passes/sceneryMesh').SceneryMeshPass;
+    const stage = await createShadowStage({ device, atlas, scenePools: [], telemetry, sceneryMeshPass, staticCache: true });
+    const ctx = {
+      device,
+      encoder: device.createCommandEncoder(),
+      swapView: {} as GPUTextureView,
+      outputView: {} as GPUTextureView,
+      depthView: {} as GPUTextureView,
+      width: 1,
+      height: 1,
+      frame: {} as unknown as import('../frameGraph').FrameUniforms,
+      colorCleared: false,
+      depthCleared: false,
+    };
+    stage.payload.cascadeCount = 2;
+    stage.payload.cascades[0] = { viewProj: new Float32Array(16), staticRedraw: false, staticAdd: new Set(['barn']) };
+    stage.payload.cascades[1] = { viewProj: new Float32Array(16), staticRedraw: false, staticAdd: new Set() };
+    const before = device.__log.encoderPasses.length;
+    stage.encode(ctx);
+    const passes = device.__log.encoderPasses.slice(before);
+    expect(passes).toEqual(['shadow-static-add:0', 'shadow-cascade:0', 'shadow-cascade:1']);
+    expect(telemetry.staticCascadesDrawn ?? 0).toBe(0);
+    // The add pass asks for the named static meshes only; each cascade then
+    // draws its movers on top of the blit.
+    expect(calls).toEqual([
+      { which: 'static', only: ['barn'] },
+      { which: 'dynamic', only: null },
+      { which: 'dynamic', only: null },
+    ]);
+    stage.dispose();
+  });
 });
