@@ -37,7 +37,8 @@ describe('PM5 CSAFE (#1147 FR2)', () => {
 
   it('rejects a bad checksum, a broken frame or another response', () => {
     const bad = response(128);
-    bad[bad.length - 2] ^= 0xff;
+    const i = bad.length - 2;
+    bad[i] = (bad[i] ?? 0) ^ 0xff;
     expect(parseDragFactorResponse(bad)).toBeNull();
     expect(parseDragFactorResponse(new Uint8Array([0xf1, 0x01]))).toBeNull();
     expect(parseDragFactorResponse(buildCsafeFrame([0x01, 0x1a, 0x03, 0xbf, 0x01, 5]))).toBeNull();
