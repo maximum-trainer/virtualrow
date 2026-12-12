@@ -285,6 +285,8 @@
     { view: 'route-search', label: 'Routes', href: `${base}/search` },
     { view: 'challenges', label: 'Challenges', href: `${base}/challenges` },
     { view: 'progress', label: 'Progress', href: `${base}/progress` },
+    // #1143 — regattas and head races.
+    { view: 'race', label: 'Race', href: `${base}/race` },
   ] as const;
 
   const view = $derived.by(() => {
@@ -294,6 +296,7 @@
     if (path === `${base}/challenges` || path === `${base}/challenges/`) return 'challenges';
     if (path === `${base}/profile` || path === `${base}/profile/`) return 'profile';
     if (path === `${base}/progress` || path === `${base}/progress/`) return 'progress';
+    if (path === `${base}/race` || path === `${base}/race/`) return 'race';
     return 'routes';
   });
 
