@@ -9,7 +9,7 @@
 
 import type { WorkoutSession, WorkoutSummary } from '../types';
 import { bestEffortsOf, mergePersonalBests, type PersonalBest, type PieceId } from '../domain/bestEfforts';
-import { THAMES_JOURNEY, unlocksBetween, type JourneyStage } from '../domain/journeys';
+import { unlocksBetween, type Journey, type JourneyStage } from '../domain/journeys';
 
 const KEY_PREFIX = 'virtualrow:progress:';
 const VERSION = 1;
@@ -94,13 +94,14 @@ export function recordCompletedRow(
   userId: string,
   session: Pick<WorkoutSession, 'id' | 'startTime' | 'samples' | 'distance'>,
   history: readonly Pick<WorkoutSummary, 'id' | 'distance'>[],
+  journey: Journey,
 ): RowProgress {
   const current = loadProgress(userId) ?? empty();
   const { record, improved } = fold(current, session.id, startMs(session), session.samples);
   saveProgress(userId, record);
   const after = lifetimeMetres(history.some((s) => s.id === session.id) ? history : [...history, session]);
   const before = after - (Number.isFinite(session.distance) ? session.distance : 0);
-  return { improved, unlocked: unlocksBetween(THAMES_JOURNEY, before, after) };
+  return { improved, unlocked: unlocksBetween(journey, before, after) };
 }
 
 /**
