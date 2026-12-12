@@ -3,7 +3,8 @@
  * `rideScene.ts` only wires it in (it must stay under 1,500 lines, #1141):
  *
  * - FR2: ducks and swans that scatter from the boat (`wildlifeScene.ts`).
- * - FR4: the coach launch beside a structured workout (`plan/coachLaunch.ts`).
+ * - FR4: the coach launch beside a structured workout (`plan/coachLaunch.ts`),
+ *   with the coach aboard at the helm, turned to watch the boat (#1324).
  * - FR3: walkers, runners and cyclists on the OSM towpaths (`figuresScene.ts`).
  * - FR7: boathouse activity when the start is a club (`scenery/startVenue.ts`).
  *
@@ -19,7 +20,15 @@ import type { TelemetryHandles } from './telemetry';
 import type { Furniture, SceneryModelId } from '../../scenery/courseFurniture';
 import type { RowingClub } from '../../utils/rowingClubs';
 import type { TowpathSample } from '../../utils/towpaths';
-import { COACH_LAUNCH_KIT_ID, COACH_LAUNCH_MESH_ID, createCoachLaunch, stepCoachLaunch } from '../plan/coachLaunch';
+import {
+  COACH_LAUNCH_KIT_ID,
+  COACH_LAUNCH_MESH_ID,
+  COACH_STATION_M,
+  coachYawToBoat,
+  createCoachLaunch,
+  stepCoachLaunch,
+} from '../plan/coachLaunch';
+import { figurePose, phaseStep } from '../../scenery/figurePose';
 import { BANK_LIFT_METRES } from '../plan/bankStrip';
 import { bankReliefAt } from '../plan/bankRelief';
 import {
@@ -29,7 +38,16 @@ import {
   createWildlifeScene,
   routeFrameMatrix,
 } from './wildlifeScene';
-import { FIGURE_DRAW_AHEAD_M, FIGURE_KIT_IDS, createFiguresScene, figureMeshCapacity, type FigureKitId } from './figuresScene';
+import {
+  COACH_FIGURE_KIT_IDS,
+  FIGURE_DRAW_AHEAD_M,
+  FIGURE_KIT_IDS,
+  createFiguresScene,
+  figureMeshCapacity,
+  yawChild,
+  type FigureKitId,
+  type FigureRider,
+} from './figuresScene';
 import { LANDING_STAGE, planStartVenueFigures, startClubFor, type VenueKitPlacement } from '../../scenery/startVenue';
 
 /** A decoded kit model, as the scene's loader returns it. */
@@ -99,6 +117,16 @@ export const createSceneLife = (input: SceneLifeInput): SceneLife => {
   telemetry.wildlife.total = wildlife.telemetry.total;
   const coachLaunch = createCoachLaunch();
   const coachLaunchMat = [mat4()];
+  // #1324 — the coach: the launch's frame in metres, the coach's root in it,
+  // and where the boat is, to face it.
+  const launchFrame = mat4();
+  const boatFrame = mat4();
+  const coach: FigureRider = { root: mat4(), kind: 'coach', pose: figurePose('coach', 0) };
+  const coachRiders: readonly FigureRider[] = [coach];
+  const noRiders: readonly FigureRider[] = [];
+  let coachPhase = 0;
+  /** Set by loadKits when the coach's parts are still to fetch; called once, when the launch first comes out. */
+  let loadCoachParts: (() => void) | null = null;
   const scratch: CurvePoint = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   const towpathForProgress = input.towpathForProgress;
   const figures = createFiguresScene({
@@ -203,36 +231,67 @@ export const createSceneLife = (input: SceneLifeInput): SceneLife => {
             telemetry.wildlife.kitFailed += 1;
           });
       }
-      // The figure parts load only where someone will be drawn.
-      if (figures.figures.length === 0) return;
-      for (const id of Object.values(FIGURE_KIT_IDS)) {
-        void load(id)
-          .then((m) => {
-            if (isDisposed()) return;
-            registerDynamic(pass, id, m, figureMeshCapacity(id as FigureKitId), FIGURE_DRAW_AHEAD_M);
-            registered.add(id);
-          })
-          .catch(() => {
-            telemetry.figures.kitFailed += 1;
-          });
-      }
+      const loadParts = (ids: readonly FigureKitId[]): void => {
+        for (const id of ids) {
+          void load(id)
+            .then((m) => {
+              if (isDisposed()) return;
+              registerDynamic(pass, id, m, figureMeshCapacity(id), FIGURE_DRAW_AHEAD_M);
+              registered.add(id);
+            })
+            .catch(() => {
+              telemetry.figures.kitFailed += 1;
+            });
+        }
+      };
+      // The figure parts load at the start only where someone will be drawn
+      // on the bank. Otherwise the coach's parts (#1324) wait until the
+      // launch first comes out, so a free row fetches nothing extra and the
+      // start keeps inside the host fetch cap (#1221).
+      if (figures.figures.length > 0) loadParts(Object.values(FIGURE_KIT_IDS));
+      else loadCoachParts = () => loadParts(COACH_FIGURE_KIT_IDS);
     },
     update(frame, pass) {
       const dt = lastTime < 0 ? 0 : Math.max(0, frame.time - lastTime);
       lastTime = frame.time;
       // FR4 — the coach launch holds station on the stroke side.
       stepCoachLaunch(coachLaunch, frame.structuredWorkout && !frame.finished, frame.boatS, frame.direction, dt);
+      if (coachLaunch.visible && loadCoachParts) {
+        loadCoachParts();
+        loadCoachParts = null;
+      }
+      const heading = frame.direction === 1 ? 0 : Math.PI;
+      const lift = 0.03 * Math.sin(frame.time * 1.7);
       if (coachLaunchRegistered) {
         if (coachLaunch.visible) {
-          const heading = frame.direction === 1 ? 0 : Math.PI;
-          const lift = 0.03 * Math.sin(frame.time * 1.7);
           routeFrameMatrix(coachLaunchMat[0]!, routeCurve, totalDistanceMeters, coachLaunch.s, coachLaunch.d, heading, lift, scratch);
           pass.setInstances(COACH_LAUNCH_MESH_ID, coachLaunchMat);
         } else {
           pass.setInstances(COACH_LAUNCH_MESH_ID, []);
         }
       }
+      // #1324 — the coach rides in the launch: its root is composed from the
+      // launch's own frame every frame (same course point, heading and bob),
+      // so it can never lag the hull or slide through it.
       const ct = telemetry.coachLaunch;
+      const coachAboard = coachLaunch.visible && coachLaunchRegistered;
+      if (coachAboard) {
+        routeFrameMatrix(launchFrame, routeCurve, totalDistanceMeters, coachLaunch.s, coachLaunch.d, heading, lift, scratch, 1);
+        const yaw = coachYawToBoat(coachLaunch, frame.boatS, frame.direction);
+        yawChild(coach.root, launchFrame, COACH_STATION_M[0], COACH_STATION_M[1], COACH_STATION_M[2], yaw);
+        coachPhase += phaseStep('coach', dt);
+        figurePose('coach', coachPhase, coach.pose);
+        // How far the coach faces off the boat, measured in the world (bends included).
+        routeFrameMatrix(boatFrame, routeCurve, totalDistanceMeters, frame.boatS, 0, heading, 0, scratch, 1);
+        const r = coach.root;
+        const bx = (boatFrame[12] ?? 0) - (r[12] ?? 0);
+        const bz = (boatFrame[14] ?? 0) - (r[14] ?? 0);
+        const fx = r[0] ?? 0;
+        const fz = r[2] ?? 0;
+        const cos = (bx * fx + bz * fz) / ((Math.hypot(bx, bz) || 1) * (Math.hypot(fx, fz) || 1));
+        ct.coach.facingErrorDeg = (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+      }
+      ct.coach.drawn = coachAboard;
       ct.visible = coachLaunch.visible;
       ct.s = coachLaunch.s;
       ct.lateral = coachLaunch.d;
@@ -247,7 +306,7 @@ export const createSceneLife = (input: SceneLifeInput): SceneLife => {
       wt.scattered = wildlife.telemetry.scattered;
       wt.near = wildlife.telemetry.near.map((n) => ({ ...n }));
       // FR3 / FR7 — the people on the bank.
-      for (const [id, mats] of figures.update(frame.boatS, dt)) {
+      for (const [id, mats] of figures.update(frame.boatS, dt, coachAboard ? coachRiders : noRiders)) {
         if (registered.has(id)) pass.setInstances(id, mats);
       }
       const ft = telemetry.figures;

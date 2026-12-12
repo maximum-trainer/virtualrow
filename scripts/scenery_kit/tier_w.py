@@ -154,3 +154,35 @@ def w11():
     p.append((hull.cut(deck_cut), HULL_WHITE))
     p.append((box(1100, 290, 20, (0, 0, 10)), DECK_TIMB))                # cockpit deck
     return "w", "8200 x 300 x 170mm (carried single scull, keel up)", p
+
+
+# --- The coach in the coach launch (#1324) ------------------------------
+# Same joint frame as the bank-side figures above: the coach is a w12
+# torso on the shared w06 head, w07 arms and w08/w09 legs, posed by the
+# engine (figurePose 'coach'), standing at the launch's helm.
+COACH_JACKET = "#1F2A44"; MEGAPHONE = "#F2F0EA"; MEGAPHONE_BAND = "#C8312B"
+
+
+def w12():
+    # A coach's dark club jacket with a hi-vis band across the chest and
+    # the collar turned up, so the figure reads as the coach, not a walker.
+    p = _torso(COACH_JACKET)
+    p.append((cq.Solid.makeCone(171, 177, 70).translate((0, 0, 330)), HIVIS))   # chest band
+    p.append((cyl(62, 50, (0, 0, 505)), COACH_JACKET))                          # collar
+    return "w", "420 x 354 x 580mm (figure torso, coach)", p
+
+
+def w13():
+    # A hand-held megaphone. Origin at the grip, where the hand closes on
+    # the handle; the body sits above it and the bell points along +X.
+    p = []
+    p.append((box(34, 30, 110, (0, 0, -15)), "#2A2A2A"))                     # handle
+    body = cq.Solid.makeCylinder(42, 220, cq.Vector(-80, 0, 80), cq.Vector(1, 0, 0))
+    p.append((body, MEGAPHONE))
+    bell = cq.Solid.makeCone(46, 115, 170, cq.Vector(140, 0, 80), cq.Vector(1, 0, 0))
+    p.append((bell, MEGAPHONE))
+    rim = cq.Solid.makeCylinder(118, 16, cq.Vector(304, 0, 80), cq.Vector(1, 0, 0)).cut(
+        cq.Solid.makeCylinder(100, 16, cq.Vector(304, 0, 80), cq.Vector(1, 0, 0)))
+    p.append((rim, MEGAPHONE_BAND))
+    p.append((cq.Solid.makeCylinder(44, 30, cq.Vector(-20, 0, 80), cq.Vector(1, 0, 0)), MEGAPHONE_BAND))
+    return "w", "400 x 236 x 270mm (megaphone)", p

@@ -326,4 +326,6 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'w09-figure-shin': { minX: -0.085, maxX: 0.175, minZ: -0.05, maxZ: 0.05, extentX: 0.26, extentZ: 0.1, radius: 0.13, centreX: 0.045, centreZ: 0 },
   'w10-bicycle': { minX: -0.9119, maxX: 0.8519, minZ: -0.26, maxZ: 0.26, extentX: 1.7638, extentZ: 0.52, radius: 0.8819, centreX: -0.03, centreZ: 0 },
   'w11-scull-carried': { minX: -4.1, maxX: 4.1, minZ: -0.1501, maxZ: 0.145, extentX: 8.2, extentZ: 0.295, radius: 4.1, centreX: 0, centreZ: -0.0025 },
+  'w12-figure-torso-coach': { minX: -0.1768, maxX: 0.177, minZ: -0.21, maxZ: 0.21, extentX: 0.3538, extentZ: 0.42, radius: 0.21, centreX: 0.0001, centreZ: 0 },
+  'w13-megaphone': { minX: -0.08, maxX: 0.32, minZ: -0.118, maxZ: 0.118, extentX: 0.4, extentZ: 0.2359, radius: 0.2, centreX: 0.12, centreZ: 0 },
 };
