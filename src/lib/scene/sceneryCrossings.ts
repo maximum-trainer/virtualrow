@@ -19,6 +19,9 @@ export const BRIDGE_MODELS: Record<BridgeKind, SceneryModelId> = {
   foot: 'c06-bridge-foot-suspension',
   lift: 'c07-bridge-dutch-lift',
   cantilever: 'c08-bridge-cantilever',
+  // #1194 FR2 — the long-span forms.
+  suspension: 'c09-bridge-suspension-road',
+  'cable-stayed': 'c10-bridge-cable-stayed',
 };
 
 export const bridgeModelFor = (kind: BridgeKind): SceneryModelId => BRIDGE_MODELS[kind];
