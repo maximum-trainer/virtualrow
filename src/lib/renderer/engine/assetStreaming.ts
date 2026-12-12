@@ -665,6 +665,31 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     for (const id of clearanceAdded) clearanceMeasured.add(id);
   };
 
+  /**
+   * #1149 — the clearance seam is test-only work, so where the browser offers
+   * idle callbacks it runs there: on the warm-up frame it was 64 ms of
+   * `nearestOnPolyline` at 4x CPU inside the first frame. jsdom has none, so
+   * unit tests measure in the frame as before.
+   */
+  const clearanceIdle = globalThis as unknown as {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+  let clearanceHandle: number | null = null;
+  let clearanceDisposed = false;
+  const scheduleClearance = (): void => {
+    if (!deps.testMode || sceneryLoaded.size === sceneryClearanceMeasuredAt) return;
+    if (typeof clearanceIdle.requestIdleCallback !== 'function') {
+      measureClearance();
+      return;
+    }
+    if (clearanceHandle !== null) return;
+    clearanceHandle = clearanceIdle.requestIdleCallback(() => {
+      clearanceHandle = null;
+      if (!clearanceDisposed) measureClearance();
+    }, { timeout: 500 });
+  };
+
   /** One frame's streaming: reveal fades, the registration budget, the clearance seam, then the look-ahead fetches. */
   const stepFrame = (boatDistanceMeters: number, loop: boolean): void => {
     telemetry.scenery.frame += 1;
@@ -672,7 +697,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
       if (r.revealAlpha < 1) r.revealAlpha = revealAlpha(frame.time, r.registeredAt, 0);
     }
     registerNextScenery();
-    measureClearance();
+    scheduleClearance();
     streamScenery(boatDistanceMeters, loop);
   };
 
@@ -778,6 +803,12 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     sceneryLoaded,
     sceneryClearance,
     stepFrame,
+    /** #1149 — drop a pending idle-time clearance measurement. */
+    dispose(): void {
+      clearanceDisposed = true;
+      if (clearanceHandle !== null) clearanceIdle.cancelIdleCallback?.(clearanceHandle);
+      clearanceHandle = null;
+    },
     startLoading,
     /** #726 FR2 — the window follows the boat's speed (the previous frame's). */
     setSpeed(speedMps: number): void {
