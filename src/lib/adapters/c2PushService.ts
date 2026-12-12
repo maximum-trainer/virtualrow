@@ -13,6 +13,7 @@
  */
 
 import type { WorkoutSession } from '../types/index';
+import { meanShape } from '../domain/forceCurveTechnique';
 
 export interface C2PushPayload {
   type: 'rower';
@@ -59,11 +60,32 @@ export function buildC2Payload(session: WorkoutSession, now: Date = new Date()):
     // leaderboards want on-the-water-or-erg rows only (NFR), and we have no
     // mandate from the athlete to claim a leaderboard entry on their behalf.
     workout_type: 'other',
-    comments: `VirtualRow — ${session.routeName}`,
+    comments: `VirtualRow — ${session.routeName}${forceAnalysisComment(session)}`,
   };
   if (typeof strokeCount === 'number' && strokeCount > 0) payload.stroke_count = strokeCount;
   if (typeof session.dragFactor === 'number') payload.drag_factor = Math.round(session.dragFactor);
   return payload;
+}
+
+/**
+ * #1109 FR5 / D4 (Dan 12-12): push what the Logbook API takes natively and
+ * put the rest in the result's comment. The results API has no field for
+ * force curves or their shape (its per-stroke `stroke_data` carries time,
+ * distance, pace, rate and heart rate only), so the row's mean curve-shape
+ * measures go in the comment, as one line. Empty without curves.
+ */
+export function forceAnalysisComment(session: Pick<WorkoutSession, 'forceCurves'>): string {
+  const strokes = session.forceCurves ?? [];
+  const shape = meanShape(strokes);
+  if (!shape) return '';
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const cm = shape.peakPositionMetres !== undefined ? ` (${Math.round(shape.peakPositionMetres * 100)} cm)` : '';
+  return (
+    `\nForce analysis, ${strokes.length} strokes: peak ${Math.round(shape.peakForce)} N, ` +
+    `average ${Math.round(shape.averageForce)} N, rectangle index ${pct(shape.rectangleIndex)}, ` +
+    `peak at ${pct(shape.peakPosition)} of the drive${cm}, catch gradient ${pct(shape.catchGradient)}, ` +
+    `finish plateau ${pct(shape.finishPlateau)}.`
+  );
 }
 
 /**
