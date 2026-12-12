@@ -4,21 +4,50 @@
   "type": "Rowing",
   "name": "RV-20 test: 4x500m / 1:00 rest, rate capped",
   "start_date_local": "2026-12-14T00:00:00",
-  "description": "Warmup\n- 5m 18-20rpm\n\n4x\n- 500mtr 24-26rpm\n- 1m rest\n\nCooldown\n- 3m 18rpm",
+  "description": "Warmup\n- 5m 18-20rpm\n\n4x\n- 500mtr 24-26rpm\n- Rest 1m\n\nCooldown\n- 3m 18rpm",
   "workout_doc": {
-    "duration": 840,
-    "distance": 2000,
     "steps": [
-      { "warmup": true, "text": "Warmup", "duration": 300, "cadence": { "start": 18, "end": 20, "units": "rpm" } },
       {
-        "text": "4x",
-        "reps": 4,
-        "steps": [
-          { "text": "Work", "distance": 500, "cadence": { "start": 24, "end": 26, "units": "rpm" } },
-          { "text": "rest", "duration": 60 }
-        ]
+        "warmup": true,
+        "cadence": {
+          "end": 20,
+          "start": 18,
+          "units": "rpm"
+        },
+        "duration": 300
       },
-      { "cooldown": true, "text": "Cooldown", "duration": 180, "cadence": { "value": 18, "units": "rpm" } }
-    ]
-  }
+      {
+        "reps": 4,
+        "text": "4x",
+        "steps": [
+          {
+            "cadence": {
+              "end": 26,
+              "start": 24,
+              "units": "rpm"
+            },
+            "distance": 500,
+            "duration": 180
+          },
+          {
+            "text": "Rest",
+            "duration": 60
+          }
+        ],
+        "distance": 2000,
+        "duration": 960
+      },
+      {
+        "cadence": {
+          "units": "rpm",
+          "value": 18
+        },
+        "cooldown": true,
+        "duration": 180
+      }
+    ],
+    "distance": 2000,
+    "duration": 1440
+  },
+  "_source": "workout_doc as intervals.icu returned it on 2026-12-12 (contract run 48966655576), with the rest step's text from '- Rest 1m'. A distance step carries intervals.icu's own duration estimate."
 }
