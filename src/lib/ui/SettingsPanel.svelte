@@ -12,6 +12,7 @@
   import { crashReportsPreferenceStore as defaultStore } from '../adapters/crashReportsPreferenceStore';
   import { spokenCuesPreferenceStore } from '../adapters/spokenCuesPreferenceStore';
   import { spokenCuesService } from '../adapters/spokenCuesService';
+  import { forceCurvePanelPreferenceStore } from '../adapters/forceCurvePanelPreferenceStore';
   import HudTilePicker from './HudTilePicker.svelte';
   import { WIDE_HUD_MIN_PX } from './rowHudPlan';
   import './SettingsPanel.css';
@@ -93,6 +94,16 @@
     } else {
       spokenCuesService.cancel();
     }
+  }
+
+  // #1137 FR2 — the live force curve shows on wide screens by default; on a
+  // phone it takes room the tiles need, so it waits for the rower (Dan 12-12).
+  let forceCurveOnPhones = $state(forceCurvePanelPreferenceStore.showOnPhones());
+  $effect(() => forceCurvePanelPreferenceStore.subscribe((next) => (forceCurveOnPhones = next)));
+
+  function handleForceCurveToggle(next: boolean) {
+    forceCurveOnPhones = next;
+    forceCurvePanelPreferenceStore.setShowOnPhones(next);
   }
 
   function handleVoiceChange(uri: string) {
@@ -221,6 +232,25 @@
             </select>
           </label>
         {/if}
+      </section>
+
+      <!-- #1137 FR2 — live PM5 force curve on a phone (opt-in). -->
+      <section class="settings-section" aria-labelledby="settings-force-curve-title">
+        <h3 id="settings-force-curve-title">Force curve</h3>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            data-testid="settings-force-curve-phones"
+            checked={forceCurveOnPhones}
+            onchange={(e) => handleForceCurveToggle(e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label">Show the force curve on a phone</span>
+        </label>
+        <p class="settings-helper">
+          A Concept2 PM5 sends the shape of every stroke. On a laptop the curve
+          shows during the row; on a phone it takes the room the tiles need, so
+          it is off until you turn it on.
+        </p>
       </section>
     </aside>
   </div>

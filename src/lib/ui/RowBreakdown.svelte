@@ -31,6 +31,7 @@
     renderShareCard,
     splitsFrom,
   } from '../utils/sessionSummary';
+  import TechniqueBreakdown from './TechniqueBreakdown.svelte';
   import './RowBreakdown.css';
 
   Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend);
@@ -173,6 +174,9 @@
       </tbody>
     </table>
   {/if}
+
+  <!-- #1137 FR4 — PM5 rows only; an FTMS row renders nothing here. -->
+  <TechniqueBreakdown {session} />
 
   <button class="btn btn-session-share" type="button" onclick={handleShare} disabled={sharing}>
     {sharing ? 'Drawing…' : '⇪ Share card'}
