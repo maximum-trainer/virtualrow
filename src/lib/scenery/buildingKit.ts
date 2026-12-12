@@ -35,7 +35,8 @@ import {
 import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
-import { osmColourTint } from './buildingPalette';
+import { buildingIdFor, osmColourTint } from './buildingPalette';
+import { kitMaterialFor, packKitMaterial } from './buildingMaterials';
 
 /** Legacy four-palette profile kept so `BuildingSpec.profile` stays stable. */
 export type BuildingProfile = 'residential' | 'commercial' | 'industrial' | 'fallback';
@@ -131,6 +132,8 @@ export interface BuildingKitInstance extends SceneryInstance {
   scaleY: number;
   /** #1194 FR3 — rgb multiplier and strength from OSM `building:colour`. */
   osmTint?: [number, number, number, number];
+  /** #1194 FR5 — the facade and roof atlas tiles (`packKitMaterial`). */
+  materialCode?: number;
 }
 
 const AUTHORED_HALF_X = (fp: SceneryModelFootprint): number => Math.max(1e-3, fp.extentX / 2);
@@ -164,6 +167,9 @@ export const buildingSpecToKitInstance = (
     spec.heightTagged ? TAGGED_HEIGHT_RATIO_MAX : HEIGHT_RATIO_MAX,
   );
   const tint = spec.colour ? osmColourTint(spec.colour) : null;
+  const materialCode = packKitMaterial(
+    kitMaterialFor({ profile: key.profile, id: buildingIdFor(spec), material: spec.material, roofShape: spec.roofShape }),
+  );
   return {
     assetId: key.assetId,
     instance: {
@@ -173,6 +179,7 @@ export const buildingSpecToKitInstance = (
       scaleXZ: [scaleX, scaleZ],
       scaleY,
       ...(tint ? { osmTint: tint } : {}),
+      materialCode,
     },
   };
 };

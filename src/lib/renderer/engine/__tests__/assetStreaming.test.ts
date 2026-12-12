@@ -12,6 +12,7 @@ import {
   SHADOW_NEUTRAL_MODEL_IDS,
   createSceneryStreaming,
   scullInstanceCount,
+  usesBuildingAtlas,
   type DecodedSceneryLods,
   type SceneryStreamingDeps,
 } from '../assetStreaming';
@@ -105,5 +106,14 @@ describe('createSceneryStreaming', () => {
     expect(t.registerSceneryModel).toHaveBeenCalledWith('a06-finish-tower', expect.anything(), 0);
     expect(t.telemetry.scenery.reveals.map((r) => r.id)).toEqual(['a06-finish-tower']);
     releaseTelemetry();
+  });
+});
+
+describe('building material atlas (#1194 FR5)', () => {
+  it('binds the atlas on kit buildings and masonry bridges, nothing else', () => {
+    expect(usesBuildingAtlas('d-osm-house-small')).toBe(true);
+    expect(usesBuildingAtlas('c01-bridge-arch-masonry')).toBe(true);
+    expect(usesBuildingAtlas('c03-bridge-truss-steel')).toBe(false);
+    expect(usesBuildingAtlas('e01-london-plane')).toBe(false);
   });
 });

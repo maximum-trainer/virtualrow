@@ -21,6 +21,8 @@ import {
   type BuildingSpec,
 } from '../buildingKit';
 import type { FootprintLookup } from '../sceneryFootprints';
+import { kitMaterialFor, packKitMaterial } from '../buildingMaterials';
+import { buildingIdFor } from '../buildingPalette';
 import type { SceneryModelFootprint } from '../../utils/sceneryManifest';
 
 /** The authored footprint `buildingSpecsToSceneryGlbs` reads to compute scaleXZ. */
@@ -230,5 +232,11 @@ describe('OSM look on the kit pick (#1194 FR3)', () => {
     expect(instance.osmTint).toBeDefined();
     expect(instance.osmTint![0]).toBeGreaterThan(instance.osmTint![2]);
     expect(buildingSpecToKitInstance({ x: 0, z: 0, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house' }, KIT_LOOKUP).instance.osmTint).toBeUndefined();
+  });
+
+  it('gives every kit building a facade and roof from the material atlas (#1194 FR5)', () => {
+    const brick = buildingSpecToKitInstance({ x: 0, z: 0, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house', material: 'brick' }, KIT_LOOKUP);
+    expect(brick.instance.materialCode).toBe(packKitMaterial(kitMaterialFor({ profile: 'house', id: buildingIdFor({ x: 0, z: 0 }), material: 'brick' })));
+    expect((brick.instance.materialCode! % 32) - 1).toBe(0);
   });
 });
