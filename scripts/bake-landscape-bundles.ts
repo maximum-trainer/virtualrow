@@ -43,6 +43,7 @@ import { gzBytes, packBundle, serializeBundleFile } from './landscapeBundlePack'
 import {
   LANDSCAPE_BUNDLE_SCHEMA_VERSION,
   coordinatesKey,
+  slimLandscapeRecord,
   slimOverpassElements,
   type LandscapeBundleV1,
   type LandscapeBundleWaterway,
@@ -286,7 +287,7 @@ const bakeCourse = async (courseId: string): Promise<CourseReport> => {
     water: slimOverpassElements(water),
     scenery: slimOverpassElements(scenery),
     elevation,
-    landscape: landscape.record ? serializeLandscapeRecord(landscape.record) : null,
+    landscape: landscape.record ? slimLandscapeRecord(serializeLandscapeRecord(landscape.record)) : null,
   };
   const packed = packBundle(baked, line.coordinates);
   const bundle = packed.head;
