@@ -216,7 +216,7 @@ function buildForceCurveSession() {
 
 describe('force-curve upload fixture', () => {
   const bytes = encodeSession(buildForceCurveSession());
-  if (process.env.UPDATE_FIT_FIXTURE === '1') {
+  if (process.env['UPDATE_FIT_FIXTURE'] === '1') {
     it('regenerates the force-curve fixture', () => {
       writeFileSync(CURVE_FIXTURE_PATH, bytes);
       expect(existsSync(CURVE_FIXTURE_PATH)).toBe(true);
