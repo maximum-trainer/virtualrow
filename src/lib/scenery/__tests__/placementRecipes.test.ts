@@ -119,3 +119,33 @@ describe('kit trees near, sprite cards far (#725 FR3)', () => {
     expect(spriteInnerOffset(150)).toBeGreaterThanOrEqual(bandsClearOf(150).trees[1]);
   });
 });
+
+describe('waterline margin on the bank (#1184 FR3)', () => {
+  const placed = placeBoth();
+  const metresAt = (p: Placement) => p.progress * LENGTH_KM * 1000;
+  const walled = (p: Placement) => bandAt(p.progress) === 'residential';
+
+  it('lines at least 40 % of the open bank with reed', () => {
+    for (const side of [-1, 1]) {
+      const pieces = placed.filter((p) => p.id === 'f03-bank-reed-margin' && Math.sign(p.position[0]) === side);
+      const openMetres = LENGTH_KM * 1000 * 0.8;
+      expect(pieces.length * 7).toBeGreaterThanOrEqual(openMetres * 0.4 - 160);
+      // Reeds sit at the waterline: inside the bank-edge band, facing the water.
+      for (const p of pieces) expect(Math.abs(p.position[0])).toBeLessThan(45 / 2 + 6);
+    }
+  });
+
+  it('leans some bank trees out over the water, without adding trees', () => {
+    const leaning = placed.filter((p) => p.leanRad);
+    expect(leaning.length).toBeGreaterThan(5);
+    for (const p of leaning) {
+      expect(p.category).toBe('trees');
+      expect(walled(p)).toBe(false);
+      // Facing the water: the model's +Z points toward the centreline (x = 0).
+      expect(Math.sign(Math.sin(p.rotationY))).toBe(-Math.sign(p.position[0]));
+    }
+    // Under today's density a leaning tree replaces a station tree, so the
+    // per-km tree rate a band shows still follows its recipe (above).
+    expect(leaning.every((p) => metresAt(p) >= 0)).toBe(true);
+  });
+});

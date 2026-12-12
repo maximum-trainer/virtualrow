@@ -10,7 +10,7 @@
  * `telemetry.route.spans`), which it writes exactly as the scene did.
  */
 
-import { mat4, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
+import { mat4, mat4FromRotationX, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import type { SceneryInstance } from '../passes/sceneryMesh';
 import { GLB_WATER_MARGIN_METRES, type WaterFootprint } from '../plan/waterFootprint';
@@ -287,6 +287,14 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       const rot = mat4();
       const t = mat4();
       mat4FromRotationY(rot, inst.rotationY);
+      if (inst.leanRad) {
+        // #1184 FR3 — a waterline tree leans out over the water: tilt about
+        // its own X axis (its +Z already faces the water) after the yaw.
+        const lean = mat4();
+        const yaw = mat4();
+        mat4FromRotationX(lean, inst.leanRad);
+        mat4Multiply(rot, mat4FromRotationY(yaw, inst.rotationY), lean);
+      }
       // #890 FR3 — a kit building scales its XZ to the real footprint
       // (`scaleXZ`) and its height within the band's authored range
       // (`scaleY`), both applied on top of the rotation so a tilted

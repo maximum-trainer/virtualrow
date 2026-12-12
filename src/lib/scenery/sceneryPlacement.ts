@@ -26,6 +26,7 @@ import {
   type SceneryProfile,
 } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
+import { marginItems, marginKindFor, planMargin } from './waterlineMargin';
 import { placementRecipeFor } from './placementRecipes';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { keepClearHalfWidth } from './laneClearance';
@@ -100,6 +101,11 @@ export interface Placement {
   footing: Footing;
   /** The band it was placed in (#725 FR8 counts trees and bank objects by it). */
   category?: Category;
+  /**
+   * #1184 FR3 — radians the model tips toward the water about its own X
+   * axis (its +Z faces the water, from `rotationY`); a leaning bank tree.
+   */
+  leanRad?: number;
 }
 
 export const MAX_INSTANCES_PER_SIDE = 900;
@@ -274,6 +280,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     kitTrees = true, footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP,
   } = input;
   const out: Placement[] = [];
+  const margin: Placement[] = [];
   let ceiling = MAX_INSTANCES_PER_SIDE;
   const firstResolved = resolvedByProfile.values().next().value as ResolvedScenery | undefined;
   const fallback = resolvedByProfile.get('fallback') ?? firstResolved;
@@ -425,6 +432,9 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
         });
       }
     }
+    // #1184 FR3 — the waterline margin, kept out of the ceiling's thinning
+    // so the reed fringe stays continuous.
+    margin.push(...marginPlacements(input, terrain, fallback));
   } else if (fallback) {
     const sign = side === 'left' ? -1 : 1;
     let seed = side === 'left' ? 1000 : 5000;
@@ -442,7 +452,107 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
       }
     }
   }
-  return thinToCeiling(out, ceiling);
+  const { stations, leaning } = swapForLeaningTrees(thinToCeiling(out, ceiling), margin, curve?.lengthMeters ?? 0);
+  return [...stations, ...margin.filter((p) => !p.leanRad), ...leaning];
+};
+
+/** A leaning waterline tree stands in for a station tree within this many metres along. */
+export const LEAN_SWAP_METRES = 40;
+
+/**
+ * #1184 FR3 under Dan's 12-12 density decision (today's mesh density, no
+ * increase): each leaning waterline tree replaces the nearest station tree
+ * on its bank within {@link LEAN_SWAP_METRES}, so the bank keeps its tree
+ * count. A leaning tree with no station tree near enough is dropped.
+ */
+const swapForLeaningTrees = (
+  kept: readonly Placement[],
+  margin: readonly Placement[],
+  lengthMetres: number,
+): { stations: Placement[]; leaning: Placement[] } => {
+  const stations = kept.slice();
+  const leaning: Placement[] = [];
+  if (!(lengthMetres > 0)) return { stations, leaning };
+  const window = LEAN_SWAP_METRES / lengthMetres;
+  for (const lean of margin) {
+    if (!lean.leanRad) continue;
+    let best = -1;
+    let bestGap = window;
+    for (let i = 0; i < stations.length; i++) {
+      const p = stations[i]!;
+      if (p.category !== 'trees') continue;
+      const gap = Math.abs(p.progress - lean.progress);
+      if (gap <= bestGap) {
+        best = i;
+        bestGap = gap;
+      }
+    }
+    if (best >= 0) {
+      stations.splice(best, 1);
+      leaning.push(lean);
+    }
+  }
+  return { stations, leaning };
+};
+
+/**
+ * #1184 FR3 — one bank's waterline margin (`waterlineMargin.ts`) as
+ * placements: reed-margin pieces at the bank's inner edge facing the water,
+ * and leaning trees whose +Z faces the water and which tip toward it.
+ */
+const marginPlacements = (
+  input: PlacementInput,
+  terrain: ReturnType<typeof buildTerrainProfile>,
+  fallback: ResolvedScenery | undefined,
+): Placement[] => {
+  const { curve, enrichment, resolvedByProfile, side, kitTrees = true, footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP } = input;
+  if (!curve) return [];
+  const lengthMetres = curve.lengthMeters;
+  if (!(lengthMetres > 0)) return [];
+  const sign = side === 'left' ? -1 : 1;
+  const tAt = (along: number): number => Math.min(0.999, Math.max(0, along / lengthMetres));
+  const profileAt = (along: number) => getSegmentSceneryProfile(enrichment, tAt(along), side);
+  const seed = side === 'left' ? 7100 : 9300;
+  const runs = planMargin(lengthMetres, profileAt, seed);
+  const treeIdsAt = (along: number): readonly string[] =>
+    kitTrees ? ((resolvedByProfile.get(profileAt(along)) ?? fallback)?.trees ?? []) : [];
+  const out: Placement[] = [];
+  const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  for (const item of marginItems(runs, treeIdsAt, seed + 11)) {
+    // A run that strays across into a built reach stops at its wall.
+    if (marginKindFor(profileAt(item.alongMetres), 0) === 'wall') continue;
+    const t = tAt(item.alongMetres);
+    curve.sample(t, sample);
+    const tx = sample.tangent[0];
+    const tz = sample.tangent[2];
+    const tl = Math.hypot(tx, tz) || 1;
+    const px = -tz / tl;
+    const pz = tx / tl;
+    const halfWidth = waterHalfWidthAt(enrichment, t, side);
+    const radius = footprintRadiusFor(item.id as SceneryModelId, footprintLookup);
+    const range = placementOffsetRange('bankEdge', halfWidth, radius, bandsClearOf(halfWidth).bankEdge[1]);
+    if (!range) continue;
+    const offset = sign * (range.inner + item.inset * Math.min(2, range.outer - range.inner));
+    const x = sample.position[0] + px * offset;
+    const z = sample.position[2] + pz * offset;
+    const y = getTerrainReliefForProgress(terrain, t) * bankReliefRamp(Math.abs(offset) - halfWidth);
+    const tree = item.leanRad > 0;
+    // Toward the water from this bank is −sign × perp.
+    const towardWater = Math.atan2(-sign * px, -sign * pz);
+    const rotationY = tree ? towardWater : towardWater + Math.PI / 2 + (seededRandom(item.seed + 2) - 0.5) * 0.3;
+    const scale = ASSET_SCALE * (tree ? bankTreeScale(seededRandom(item.seed + 3)) : 0.9 + seededRandom(item.seed + 3) * 0.3);
+    out.push({
+      id: item.id as SceneryModelId,
+      position: [x, y, z],
+      rotationY,
+      scale,
+      progress: t,
+      footing: 'bank',
+      category: tree ? 'trees' : 'bankEdge',
+      ...(tree ? { leanRad: item.leanRad } : {}),
+    });
+  }
+  return out;
 };
 
 /**
