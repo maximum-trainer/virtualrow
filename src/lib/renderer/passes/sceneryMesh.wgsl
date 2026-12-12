@@ -101,7 +101,10 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   let c0 = model[0].xyz;
   let c1 = model[1].xyz;
   let c2 = model[2].xyz;
-  let n = mat3x3<f32>(cross(c1, c2), cross(c2, c0), cross(c0, c1)) * in.normal;
+  // The cofactor is det · inverse-transpose: fold the determinant's sign
+  // back in so a mirrored instance's normals still face out.
+  let det = dot(c0, cross(c1, c2));
+  let n = mat3x3<f32>(cross(c1, c2), cross(c2, c0), cross(c0, c1)) * in.normal * select(1.0, -1.0, det < 0.0);
 
   var out: VsOut;
   out.clip = frame.viewProj * world;
