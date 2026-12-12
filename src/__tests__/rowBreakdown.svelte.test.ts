@@ -149,7 +149,12 @@ describe('RowBreakdown', () => {
 
 // #1137 FR4/FR5 — technique section from the row's PM5 force curves.
 describe('RowBreakdown technique (#1137)', () => {
-  beforeEach(() => download.mockReset());
+  beforeEach(() => {
+    download.mockReset();
+    // #1109 D3 starts the section collapsed; these cases read its contents.
+    localStorage.setItem('virtualrow:forceAnalysisOpen', 'true');
+  });
+  afterEach(() => localStorage.clear());
 
   const at70 = [0, 10, 20, 30, 40, 50, 60, 100, 50, 20, 0]; // peak at 70% of the drive
   const strokes = Array.from({ length: 20 }, (_, i) => ({ t: i * 2.5, distance: i * 10, curve: at70 }));
@@ -195,5 +200,51 @@ describe('RowBreakdown technique (#1137)', () => {
     const parsed = JSON.parse(content) as { format: string; strokes: unknown[] };
     expect(parsed.format).toBe('virtualrow-force-curves');
     expect(parsed.strokes).toHaveLength(20);
+  });
+});
+
+// #1109 FR3 / D3 / AC8 — the Force analysis accordion.
+describe('RowBreakdown force analysis (#1109)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  // Drive [100, 250, 350, 400, 380, 300, 250, 150, 80, 20]: peak at 3/9.
+  const curve = [0, 0, 100, 250, 350, 400, 380, 300, 250, 150, 80, 20, 0, 0];
+  const strokes = Array.from({ length: 10 }, (_, i) => ({ t: i * 2.5, distance: i * 10, curve, axis: 'distance' as const }));
+
+  it('D3: starts collapsed and remembers that it was opened', async () => {
+    const first = render(RowBreakdown, { session: session({ forceCurves: strokes, rowerType: 'pm5' }) });
+    const toggle = screen.getByTestId('force-analysis-toggle');
+    expect(toggle.textContent).toContain('Force analysis');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('technique-interval')).toBeNull();
+    await fireEvent.click(toggle);
+    expect(screen.getAllByTestId('technique-interval')).toHaveLength(1);
+    first.unmount();
+    render(RowBreakdown, { session: session({ forceCurves: strokes, rowerType: 'pm5' }) });
+    expect(screen.getByTestId('force-analysis-toggle').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('AC1: shows the four shape measures against Kleshnev targets, peak in cm on the distance channel', async () => {
+    render(RowBreakdown, { session: session({ forceCurves: strokes, rowerType: 'pm5' }) });
+    await fireEvent.click(screen.getByTestId('force-analysis-toggle'));
+    expect(screen.getByTestId('shape-peak-position').textContent).toBe('33% (9 cm)');
+    expect(screen.getByTestId('shape-catch-gradient').textContent).toBe('22%');
+    expect(screen.getByTestId('shape-finish-plateau').textContent).toBe('22%');
+    expect(screen.getByTestId('shape-rectangle-index').textContent).toMatch(/^\d+%$/);
+    const plateau = screen.getByTestId('shape-finish-plateau').closest('tr');
+    expect(plateau?.textContent).toContain('target 28%–40%');
+    expect(plateau?.textContent).toContain('off target');
+  });
+
+  it('AC8: a PM5 row with no curve says the curve was unavailable', async () => {
+    render(RowBreakdown, { session: session({ rowerType: 'pm5' }) });
+    await fireEvent.click(screen.getByTestId('force-analysis-toggle'));
+    expect(screen.getByTestId('force-curve-unavailable').textContent).toMatch(/unavailable on this firmware/);
+  });
+
+  it('AC5: an FTMS row shows no section at all', () => {
+    render(RowBreakdown, { session: session({ rowerType: 'ftms' }) });
+    expect(screen.queryByTestId('technique-breakdown')).toBeNull();
   });
 });

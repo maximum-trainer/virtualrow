@@ -250,6 +250,10 @@ export interface ForceCurveStroke {
   t: number;
   distance: number;
   curve: number[];
+  /** #1109 D1 — what the curve is sampled against; absent on rows before #1109 (time). */
+  axis?: 'distance' | 'time';
+  /** #1109 FR2 — the PM5's drive length for this stroke (0x0035), metres. */
+  driveLength?: number;
 }
 
 /**
@@ -385,6 +389,12 @@ export interface PM5Data {
    * packet arrives, left in place until the next completes. Absent on FTMS.
    */
   forceCurve?: readonly number[];
+  /**
+   * What `forceCurve` is sampled against (#1109 D1): `distance` from 0x0043,
+   * one point per 3.5/3 inch of handle travel; `time` from 0x003D or a CSAFE
+   * read.
+   */
+  forceCurveAxis?: 'distance' | 'time';
 }
 
 // Single heart rate sample captured from BLE Heart Rate Measurement characteristic

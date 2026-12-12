@@ -55,6 +55,8 @@ export interface RawReading {
   intervals?: number;
   /** #1137 — the latest PM5 stroke's force curve (Newtons), 0x003D. */
   forceCurve?: readonly number[];
+  /** #1109 D1 — `forceCurve`'s axis: handle travel (0x0043) or time. */
+  forceCurveAxis?: 'distance' | 'time';
 }
 
 /**

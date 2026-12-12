@@ -1,4 +1,5 @@
 import { ForceCurveRecorder } from '../domain/forceCurveTechnique';
+import { forceCurveCapturePreferenceStore } from './forceCurveCapturePreferenceStore';
 import type {
   Coordinate,
   HeartRateSample,
@@ -272,7 +273,14 @@ export class WorkoutService {
     this.sampler.record(reading);
     // #1137 FR4/FR5 — keep each stroke's force curve (PM5 0x003D) with the
     // row, stamped where the stroke finished. FTMS readings never carry one.
-    if (this.forceCurves.record(reading.raw.forceCurve, reading.t as number, sessionDistance)) {
+    // #1109 D5 — only while recording is on (the default).
+    if (
+      forceCurveCapturePreferenceStore.get() &&
+      this.forceCurves.record(reading.raw.forceCurve, reading.t as number, sessionDistance, {
+        axis: reading.raw.forceCurveAxis,
+        driveLength: reading.raw.driveLength,
+      })
+    ) {
       this.currentSession.forceCurves = this.forceCurves.getStrokes();
     }
 

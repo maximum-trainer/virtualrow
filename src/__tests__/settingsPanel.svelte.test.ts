@@ -176,3 +176,21 @@ describe('SettingsPanel force-curve toggle (#1137 FR2)', () => {
     expect(localStorage.getItem('virtualrow:forceCurveOnPhones')).toBe('true');
   });
 });
+
+// #1109 D5 — force-curve recording, on by default, switched off in Settings.
+describe('SettingsPanel force-curve recording (#1109 D5)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('is on by default and stores the switch', async () => {
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+    });
+    const toggle = screen.getByLabelText(/record force curves/i) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    await fireEvent.click(toggle);
+    expect(localStorage.getItem('virtualrow:forceCurveCapture')).toBe('false');
+  });
+});
