@@ -19,13 +19,13 @@ Conventions shared by every piece here, which the engine relies on:
 import cadquery as cq  # noqa: F401
 
 from .palette import (  # noqa: F401
+    ALGAE,
     ABUT_STONE,
     ASPHALT,
     BR_CONC,
     BR_RAIL,
     COPING,
     GALV,
-    GRASS,
     PARAPET,
     STEEL,
 )
@@ -125,4 +125,4 @@ def c26():  # earth embankment wedge with 1:1.5 batters
         _polyface([c_p, b_p, b_m, c_m]),        # base
     ]
     solid = cq.Solid.makeSolid(cq.Shell.makeShell(faces)).fix()
-    return "c", "10000 x 28000 x 6000mm", [(solid, GRASS)]
+    return "c", "10000 x 28000 x 6000mm", [(solid, ALGAE)]
