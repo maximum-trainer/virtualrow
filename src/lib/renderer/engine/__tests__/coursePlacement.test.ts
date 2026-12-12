@@ -137,7 +137,7 @@ describe('placeCourse', () => {
     expect(leaning![4]).toBeCloseTo(Math.sin(lean), 5);
     expect(leaning![5]).toBeCloseTo(Math.cos(lean), 5);
     expect(leaning![6]).toBeCloseTo(0, 5);
-    expect([upright![4], upright![5], upright![6]].map((v) => Math.round(v * 1e5) / 1e5)).toEqual([0, 1, 0]);
+    expect([upright![4], upright![5], upright![6]].map((v) => Math.round((v ?? NaN) * 1e5) / 1e5)).toEqual([0, 1, 0]);
     releaseTelemetry();
   });
 
