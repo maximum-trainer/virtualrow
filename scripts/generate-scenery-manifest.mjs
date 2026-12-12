@@ -177,6 +177,76 @@ const openingsOf = (low, start, step = SPAN_STEP_M, minUnderside = OPENING_MIN_U
   }
   return openings;
 };
+/**
+ * #1323 FR2 — the deck height at each end of a bridge: where an approach ramp
+ * meets it. A vertical ray is cast up through the long axis 0.75 m in from
+ * each end, on the footprint's centreline (so parapets at the edges are not
+ * hit). Each down-facing triangle it crosses enters a solid and each
+ * up-facing one leaves it; the deck top is where the first solid is left
+ * with no other one starting within `DECK_MERGE_M` above it (an abutment
+ * under a deck is one solid). Null when the ray meets nothing.
+ */
+const DECK_INSET_M = 0.75;
+const DECK_MERGE_M = 0.3;
+const deckTopAt = (document, axis, along, cross) => {
+  const hits = [];
+  const e = [0, 0, 0];
+  const other = axis === 0 ? 2 : 0;
+  for (const node of document.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const world = node.getWorldMatrix();
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION');
+      if (!pos) continue;
+      const idx = prim.getIndices();
+      const n = idx ? idx.getCount() : pos.getCount();
+      for (let i = 0; i + 2 < n; i += 3) {
+        const p = [];
+        for (let k = 0; k < 3; k += 1) {
+          pos.getElement(idx ? idx.getScalar(i + k) : i + k, e);
+          const w = mulPoint(world, e);
+          p.push([w[axis] * ASSET_SCALE, w[1] * ASSET_SCALE, w[other] * ASSET_SCALE]);
+        }
+        // Barycentric test in the (along, cross) plane.
+        const [a, b, c] = p;
+        const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+        if (Math.abs(d) < 1e-9) continue;
+        const u = ((b[0] - along) * (c[2] - cross) - (c[0] - along) * (b[2] - cross)) / d;
+        const v = ((c[0] - along) * (a[2] - cross) - (a[0] - along) * (c[2] - cross)) / d;
+        const w = 1 - u - v;
+        if (u < 0 || v < 0 || w < 0) continue;
+        const y = u * a[1] + v * b[1] + w * c[1];
+        // Normal's vertical part, in the model's own handedness: the sign of
+        // d flips with the axis order, so fold that in.
+        const ny = axis === 0 ? -d : d;
+        hits.push({ y, enter: ny < 0 });
+      }
+    }
+  }
+  if (hits.length === 0) return null;
+  hits.sort((h1, h2) => h1.y - h2.y);
+  let depth = 0;
+  let top = null;
+  for (const hit of hits) {
+    if (top !== null && hit.y - top > DECK_MERGE_M) break;
+    depth += hit.enter ? 1 : -1;
+    if (depth <= 0) {
+      depth = 0;
+      top = hit.y;
+    } else if (top !== null && hit.enter) {
+      top = null;
+    }
+  }
+  return top === null ? Math.max(...hits.map((h) => h.y)) : top;
+};
+const deckOf = (document, footprint, axis, start, length) => {
+  const cross = axis === 0 ? footprint.centreZ : footprint.centreX;
+  const inset = Math.min(DECK_INSET_M, length / 4);
+  const ends = [start + inset, start + length - inset].map((along) => deckTopAt(document, axis, along, cross));
+  if (ends[0] === null && ends[1] === null) return null;
+  return ends.map((h, i) => Math.round((h ?? ends[1 - i]) * 100) / 100);
+};
 const spanOf = (document, footprint) => {
   if (!footprint) return null;
   const axis = footprint.extentX >= footprint.extentZ ? 0 : 2;
@@ -184,11 +254,13 @@ const spanOf = (document, footprint) => {
   const length = axis === 0 ? footprint.extentX : footprint.extentZ;
   const bins = Math.max(1, Math.ceil(length / SPAN_STEP_M));
   const low = undersideProfile(document, axis, start, bins);
+  const deck = deckOf(document, footprint, axis, start, length);
   return {
     axis: axis === 0 ? 'x' : 'z',
     start: round4(start),
     length: round4(length),
     openings: openingsOf(low, start),
+    ...(deck ? { deck } : {}),
   };
 };
 

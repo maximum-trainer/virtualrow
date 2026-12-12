@@ -60,7 +60,7 @@ const ROUTE_ENRICHMENT_CACHE_ROOT = 'virtualrow:route-enrichment:';
  * lake, and the lake keeps those samples (Phase 4, FR8).
  * Entries under the bare root or an older version are pruned on start-up (D9 b).
  */
-const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v5:`;
+const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v6:`;
 
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
@@ -285,6 +285,8 @@ export interface OverpassElement {
     maxlon: number;
   };
   geometry?: OverpassGeometryPoint[];
+  /** A way's node ids, parallel to `geometry` under `out geom` (#1323: bridge approaches). */
+  nodes?: number[];
   tags?: Record<string, string>;
   /** Relation members, each with its own geometry under `out geom` (#493). */
   members?: Array<{
@@ -651,8 +653,13 @@ export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
 (
   way["building"](${corridor});
   relation["building"](${corridor});
-  // Bridges over the route, for Tier C placement (#232).
-  way["bridge"](${corridor});
+  // Bridges over the route, for Tier C placement (#232), and the roads and
+  // railways that meet each deck, for its approach ramps (#1323).
+  way["bridge"](${corridor})->.bridges;
+  .bridges;
+  node(w.bridges)->.bridgeNodes;
+  way(bn.bridgeNodes)["highway"];
+  way(bn.bridgeNodes)["railway"];
   // Towpaths beside the route, for the bank-side figures (#1146 FR3).
   way["highway"~"^(footway|path|cycleway)$"](${towpathCorridor});
   // Rowing clubs by the water, named on the ride and alive at the start (#1146 FR6, FR7).

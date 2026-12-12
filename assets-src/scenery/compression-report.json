@@ -10417,6 +10417,19 @@
       "simplified": true,
       "boundsDrift": 0
     },
+    "c20-ramp-road": {
+      "path": "public/assets/scenery/tier-c/c20-ramp-road.glb",
+      "bytesBefore": 24868,
+      "bytesAfter": 21044,
+      "trianglesBefore": 96,
+      "trianglesAfter": 96,
+      "bounds": [
+        -5000,
+        -600.000000000001,
+        -5049.999999999999,
+        5000,
+        1100.000000000001,
+        5049.999999999999
     "w12-figure-torso-coach": {
       "path": "public/assets/scenery/tier-w/w12-figure-torso-coach.glb",
       "bytesBefore": 49712,
@@ -10434,6 +10447,104 @@
       "simplified": true,
       "boundsDrift": 0
     },
+    "c21-ramp-rail": {
+      "path": "public/assets/scenery/tier-c/c21-ramp-rail.glb",
+      "bytesBefore": 18720,
+      "bytesAfter": 17276,
+      "trianglesBefore": 72,
+      "trianglesAfter": 72,
+      "bounds": [
+        -5000,
+        -600.0000000000008,
+        -3999.999999999999,
+        5000,
+        700.0000000000008,
+        3999.999999999999
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "c22-ramp-foot": {
+      "path": "public/assets/scenery/tier-c/c22-ramp-foot.glb",
+      "bytesBefore": 18912,
+      "bytesAfter": 17376,
+      "trianglesBefore": 72,
+      "trianglesAfter": 72,
+      "bounds": [
+        -5000,
+        -400.0000000000003,
+        -1749.9999999999995,
+        5000,
+        1080.0000000000002,
+        1749.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "c23-ramp-steps": {
+      "path": "public/assets/scenery/tier-c/c23-ramp-steps.glb",
+      "bytesBefore": 202080,
+      "bytesAfter": 96304,
+      "trianglesBefore": 3832,
+      "trianglesAfter": 3060,
+      "bounds": [
+        -6039.9501953125,
+        -5999.999999999999,
+        -1750.000000000001,
+        6040,
+        994.7213745117189,
+        1749.9999999999995
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "c24-ramp-pier": {
+      "path": "public/assets/scenery/tier-c/c24-ramp-pier.glb",
+      "bytesBefore": 9576,
+      "bytesAfter": 10248,
+      "trianglesBefore": 36,
+      "trianglesAfter": 36,
+      "bounds": [
+        -750,
+        -6000,
+        -4499.999999999999,
+        750,
+        9.992007221626409e-13,
+        4499.999999999999
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "c25-ramp-abutment": {
+      "path": "public/assets/scenery/tier-c/c25-ramp-abutment.glb",
+      "bytesBefore": 6776,
+      "bytesAfter": 9616,
+      "trianglesBefore": 24,
+      "trianglesAfter": 24,
+      "bounds": [
+        -5000,
+        -6000,
+        -5099.999999999999,
+        5000,
+        1.1324274851176597e-12,
+        5099.999999999999
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "c26-ramp-embankment": {
+      "path": "public/assets/scenery/tier-c/c26-ramp-embankment.glb",
+      "bytesBefore": 3136,
+      "bytesAfter": 5772,
+      "trianglesBefore": 8,
+      "trianglesAfter": 8,
+      "bounds": [
+        -5000,
+        -6000.000000000002,
+        -13999.999999999998,
+        5000,
+        1.1102230246251565e-12,
+        13999.999999999995
     "w13-megaphone": {
       "path": "public/assets/scenery/tier-w/w13-megaphone.glb",
       "bytesBefore": 52248,
