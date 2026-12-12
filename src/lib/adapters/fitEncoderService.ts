@@ -292,7 +292,26 @@ const RECORD_DEV_FIELD = {
   peakDriveForce: 3,    // N  (uint16)
   averageDriveForce: 4, // N  (uint16)
   workPerStroke: 5,     // J  (uint16)
+  // 6 is the session's drag_factor (SESSION_DEV_FIELD).
+  // #1109 D2 — curve shape, on records that carry a RITA curve only.
+  rectangleIndex: 7,    // % (uint8)
+  peakPosition: 8,      // % of the drive (uint8)
+  catchGradient: 9,     // % of the drive (uint8)
+  finishPlateau: 10,    // % of the drive (uint8)
 } as const;
+
+/** #1109 D2 — the four shape measures beside each RITA curve, as whole per cent. */
+const SHAPE_DEV_FIELDS: DevFieldSpec[] = [
+  { num: RECORD_DEV_FIELD.rectangleIndex, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: RECORD_DEV_FIELD.peakPosition, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: RECORD_DEV_FIELD.catchGradient, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: RECORD_DEV_FIELD.finishPlateau, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+];
+
+function shapeRow(placed: RecordCurve): DevRow {
+  const s = placed.shape;
+  return [s?.rectangleIndex, s?.peakPosition, s?.catchGradient, s?.finishPlateau];
+}
 
 const RECORD_DEV_FIELDS: DevFieldSpec[] = [
   { num: RECORD_DEV_FIELD.driveLength, devDataIndex: 0, type: BASE.uint16, scale: 1000 },
@@ -364,7 +383,7 @@ function writeRecords(writer: ByteWriter, built: BuiltRecords): void {
   }
   const curveSet = {
     fields: built.set.fields,
-    devFields: [...(built.set.devFields ?? []), ...ritaCurveFields(built.pointCount)],
+    devFields: [...(built.set.devFields ?? []), ...SHAPE_DEV_FIELDS, ...ritaCurveFields(built.pointCount)],
   };
   writeDefinition(writer, 0, built.set);
   writeDefinition(writer, 1, { globalNum: MESG.record, ...curveSet });
@@ -372,7 +391,7 @@ function writeRecords(writer: ByteWriter, built: BuiltRecords): void {
     const placed = built.curves.get(i);
     const own: DevRow = built.set.devFields ? (built.devRows[i] ?? []) : [];
     if (placed) {
-      writeData(writer, 1, curveSet, row, [...own, ...ritaCurveRow(placed)]);
+      writeData(writer, 1, curveSet, row, [...own, ...shapeRow(placed), ...ritaCurveRow(placed)]);
     } else {
       writeData(writer, 0, built.set, row, own);
     }
@@ -526,6 +545,10 @@ const RECORD_DEV_DESCRIPTIONS: DevFieldDescription[] = [
   { fieldNum: RECORD_DEV_FIELD.peakDriveForce, baseType: BASE.uint16, name: 'peak_drive_force', units: 'N' },
   { fieldNum: RECORD_DEV_FIELD.averageDriveForce, baseType: BASE.uint16, name: 'average_drive_force', units: 'N' },
   { fieldNum: RECORD_DEV_FIELD.workPerStroke, baseType: BASE.uint16, name: 'work_per_stroke', units: 'J' },
+  { fieldNum: RECORD_DEV_FIELD.rectangleIndex, baseType: BASE.uint8, name: 'rectangle_index', units: '%' },
+  { fieldNum: RECORD_DEV_FIELD.peakPosition, baseType: BASE.uint8, name: 'peak_position', units: '%' },
+  { fieldNum: RECORD_DEV_FIELD.catchGradient, baseType: BASE.uint8, name: 'catch_gradient', units: '%' },
+  { fieldNum: RECORD_DEV_FIELD.finishPlateau, baseType: BASE.uint8, name: 'finish_plateau', units: '%' },
 ];
 
 /**
@@ -889,6 +912,7 @@ export function encodeSession(session: WorkoutSession): Uint8Array {
   const records = session.samples.length > 0 ? buildRecords(session.samples, start, session.forceCurves) : null;
   const sessionBuilt = buildSessionMessage(session, start, end, laps.length);
   const recordDevNums = new Set((records?.set.devFields ?? []).map((d) => d.num));
+  if (records && records.curves.size > 0) for (const d of SHAPE_DEV_FIELDS) recordDevNums.add(d.num);
   const sessionDevNums = new Set((sessionBuilt.set.devFields ?? []).map((d) => d.num));
   const descriptions = [
     ...RECORD_DEV_DESCRIPTIONS.filter((d) => recordDevNums.has(d.fieldNum)),
