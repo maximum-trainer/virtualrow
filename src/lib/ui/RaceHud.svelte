@@ -63,7 +63,12 @@
             {#if row.crew?.excluded}
               excl.
             {:else if row.crew?.finishSeconds != null}
-              {formatTime(store.race.handicaps && row.crew.adjustedSeconds != null ? row.crew.adjustedSeconds : row.crew.finishSeconds)}
+              {#if store.race.handicaps && row.crew.adjustedSeconds != null}
+                <span data-testid="race-adjusted">{formatTime(row.crew.adjustedSeconds)}</span>
+                <span class="race-standings-raw" data-testid="race-raw">({formatTime(row.crew.finishSeconds)} raw)</span>
+              {:else}
+                {formatTime(row.crew.finishSeconds)}
+              {/if}
             {:else if row.position === 1}
               {Math.round(row.crew?.metres ?? 0)} m
             {:else}
@@ -129,5 +134,6 @@
   .race-standings li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; }
   .race-standings-mine { color: #fde68a; font-weight: 600; }
   .race-standings-gap { font-variant-numeric: tabular-nums; }
+  .race-standings-raw { margin-left: 4px; opacity: 0.7; font-size: 11px; }
   .race-standings-note { margin: 4px 0 0; font-size: 11px; opacity: 0.8; }
 </style>

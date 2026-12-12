@@ -58,7 +58,8 @@ describe('RaceHud.svelte (#1143)', () => {
       race({ handicaps: true }),
     );
     const view = render(RaceHud, { store: s });
-    expect(view.getByTestId('race-standing').textContent).toContain('3:30.7');
+    expect(view.getByTestId('race-adjusted').textContent).toContain('3:30.7');
+    expect(view.getByTestId('race-raw').textContent).toContain('3:50.0');
     expect(view.getByTestId('race-handicap-note').textContent).toContain('World Rowing');
   });
 

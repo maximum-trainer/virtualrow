@@ -106,4 +106,19 @@ describe('RaceStore (#1143)', () => {
     c.emit({ kind: 'false-start', crewId: 'me', count: 1, excluded: false, goAtMs: 20_000 });
     expect(store.notice).toEqual({ kind: 'false-start', mine: true, name: 'me', excluded: false });
   });
+
+  it('a false-start event arriving after Go does not throw the boat back to the start', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 10_000, crews: [crew('me', 1)] });
+    c.setServer(9_000);
+    store.reading(0, null);
+    c.setServer(15_000);
+    store.reading(20, 110);
+    c.emit({ kind: 'false-start', crewId: 'other', count: 1, excluded: false, goAtMs: 20_000 });
+    store.reading(22, 110);
+    expect(store.boatMetres(22)).toBe(22);
+  });
 });

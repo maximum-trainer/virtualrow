@@ -36,6 +36,14 @@ describe('RaceLobby.svelte (#1143)', () => {
     expect(getByTestId('race-sign-in')).toBeTruthy();
   });
 
+  it('says plainly when no crew has joined yet', async () => {
+    const store = new RaceStore({ api: api(race()), connect: null });
+    await store.load('r1');
+    const { getByTestId, queryByTestId } = render(RaceLobby, props(store));
+    expect(getByTestId('race-no-entries').textContent).toBe('No crews yet.');
+    expect(queryByTestId('race-entries')).toBeNull();
+  });
+
   it('creates a race on the picked route with the chosen format', async () => {
     const a = api(race());
     const { getByTestId } = render(RaceLobby, props(new RaceStore({ api: a, connect: null })));

@@ -179,7 +179,8 @@ export class RaceStore {
       const mine = e.crewId === this.race?.you;
       const name = this.live?.crews.find((c) => c.id === e.crewId)?.name ?? 'A crew';
       this.notice = { kind: 'false-start', mine, name, excluded: e.excluded };
-      this.#baseline = null;
+      // The baseline stays: readings before the re-called "Go" move it on,
+      // so a late event never throws the boat back to the start.
     } else if (e.kind === 'rejected') {
       this.notice = { kind: 'rejected' };
     } else if (e.kind === 'race-finished') {
