@@ -17,9 +17,9 @@
  * right side runs half a cycle behind the left.
  */
 
-export type FigureGait = 'walk' | 'jog' | 'cycle' | 'carry' | 'stand';
+export type FigureGait = 'walk' | 'jog' | 'cycle' | 'carry' | 'stand' | 'coach';
 
-export const FIGURE_GAITS: readonly FigureGait[] = ['walk', 'jog', 'cycle', 'carry', 'stand'];
+export const FIGURE_GAITS: readonly FigureGait[] = ['walk', 'jog', 'cycle', 'carry', 'stand', 'coach'];
 
 export interface FigurePose {
   bob: number;
@@ -39,6 +39,7 @@ export const GAIT_SPEED_MPS: Readonly<Record<FigureGait, number>> = {
   cycle: 4.5,
   carry: 1.0,
   stand: 0,
+  coach: 0,
 };
 export const GAIT_STRIDE_M: Readonly<Record<FigureGait, number>> = {
   walk: 1.45,
@@ -48,6 +49,7 @@ export const GAIT_STRIDE_M: Readonly<Record<FigureGait, number>> = {
   carry: 1.2,
   // A standing figure still shifts its weight, once every 4 s.
   stand: 1,
+  coach: 1,
 };
 
 /** The largest angle any joint reaches, in any gait (radians). */
@@ -57,10 +59,23 @@ const TAU = Math.PI * 2;
 
 /** A stander's slow weight shift and arm gesture, so it reads as alive at the start. */
 const STAND_CYCLE_S = 4;
+/**
+ * #1324 — the coach in the launch: one call through the megaphone every 8 s.
+ * The first half of the cycle the megaphone arm comes up toward the crew,
+ * the second half it rests at the coach's side.
+ */
+export const COACH_CYCLE_S = 8;
+/** The megaphone arm at rest (held a little forward) and fully raised, radians. */
+export const COACH_MEGAPHONE_REST_RAD = 0.25;
+export const COACH_MEGAPHONE_RAISED_RAD = 1.4;
 
 /** The phase advance for `dt` seconds of a gait (a stander's is time-driven, not distance-driven). */
 export const phaseStep = (gait: FigureGait, dt: number): number =>
-  gait === 'stand' ? dt / STAND_CYCLE_S : (GAIT_SPEED_MPS[gait] / GAIT_STRIDE_M[gait]) * dt;
+  gait === 'stand'
+    ? dt / STAND_CYCLE_S
+    : gait === 'coach'
+      ? dt / COACH_CYCLE_S
+      : (GAIT_SPEED_MPS[gait] / GAIT_STRIDE_M[gait]) * dt;
 
 /** The pose of `gait` at `phase` (any real; only its fractional part matters). */
 export const figurePose = (gait: FigureGait, phase: number, out?: FigurePose): FigurePose => {
@@ -122,5 +137,21 @@ export const figurePose = (gait: FigureGait, phase: number, out?: FigurePose): F
       o.shoulderL = 2.6 + 0.35 * Math.sin(a * 3);
       o.shoulderR = -0.05;
       return o;
+    case 'coach': {
+      // Standing braced in a moving launch: knees soft, a slow weight shift.
+      o.hipL = 0.04;
+      o.hipR = -0.04;
+      o.kneeL = 0.1 + 0.04 * Math.max(0, sL);
+      o.kneeR = 0.1 + 0.04 * Math.max(0, sR);
+      o.bob = -0.008;
+      o.lean = 0.05;
+      // The megaphone arm comes up toward the crew and goes down again,
+      // smoothly (the envelope's slope is zero at both ends).
+      const up = Math.max(0, sL);
+      o.shoulderL = COACH_MEGAPHONE_REST_RAD + (COACH_MEGAPHONE_RAISED_RAD - COACH_MEGAPHONE_REST_RAD) * up * up;
+      // The other hand forward on the console rail.
+      o.shoulderR = 0.45;
+      return o;
+    }
   }
 };

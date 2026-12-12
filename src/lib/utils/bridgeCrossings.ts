@@ -11,6 +11,7 @@
 import type { Coordinate } from '../types/index';
 import type { OverpassElement } from '../adapters/routeEnrichmentService';
 import { distanceBetweenLatLng } from './geoUtils';
+import { approachesFor, carriageFromTags, type BridgeApproach, type RampCarriage } from './bridgeApproaches';
 
 export type BridgeKind =
   | 'arch'
@@ -51,6 +52,10 @@ export interface Crossing {
   kind: BridgeKind;
   /** #1146 FR6 — the bridge's OSM `name` (or `bridge:name`), when it has one. */
   name?: string;
+  /** #1323 — what the deck carries: the approach ramps' width, surface and gradient. */
+  carriage?: RampCarriage;
+  /** #1323 — the mapped approach on each bank, when OSM joins one to the deck. */
+  approaches?: BridgeApproach[];
 }
 
 /** #1146 FR6 — a bridge's own name from its tags, or undefined. */
@@ -174,10 +179,13 @@ export const findCrossings = (
     if (!spansRoute(coordinates, element, index)) continue;
 
     const name = bridgeNameFromTags(element.tags);
+    const approaches = approachesFor(element, elements, coordinates, index);
     found.push({
       progress: index / (coordinates.length - 1),
       kind: bridgeKindFromTags(element.tags),
       ...(name ? { name } : {}),
+      carriage: carriageFromTags(element.tags),
+      ...(approaches.length > 0 ? { approaches } : {}),
     });
   }
 

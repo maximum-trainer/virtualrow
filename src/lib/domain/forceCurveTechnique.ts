@@ -135,14 +135,10 @@ export class ForceCurveRecorder {
 /**
  * #1137 FR5 — the row's curves as a JSON sidecar to the FIT file.
  *
- * Why not a FIT developer field: a FIT field's size is fixed by its
- * definition message, but every PM5 stroke has its own point count, so each
- * stroke would need a new definition (or a resampled, padded array that no
- * longer has the PM5's points), and no reader we upload to (intervals.icu,
- * Garmin Connect, the C2 Logbook) shows array developer fields. The FIT keeps
- * the per-stroke numbers it already carries (#1004: peak and average force,
- * drive length, work); the curves live with the row's streams in IndexedDB
- * and download as this file.
+ * The FIT file also carries every curve, resampled to one point count per
+ * file, as the RITA rowing standard's field 60 (`fitForceCurves.ts`). This
+ * file keeps each stroke's own PM5 points unresampled, which the standard
+ * allows as a companion file (§6.6).
  */
 export const FORCE_CURVE_SIDECAR_FORMAT = 'virtualrow-force-curves';
 export const FORCE_CURVE_SIDECAR_VERSION = 1;

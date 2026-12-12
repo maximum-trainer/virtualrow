@@ -94,7 +94,14 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   let leafVertex = in.uv.z > 1.5 && in.uv.z < 3.5;
   let rest = model * vec4<f32>(in.position, 1.0);
   let world = vec4<f32>(rest.xyz + scenerySway(meshParams.motion.x, vegetation.w, frame.time, rest.xyz, foot, leafVertex, seed), 1.0);
-  let n = (model * vec4<f32>(in.normal, 0.0)).xyz;
+  // #1323 — normals by the cofactor of the model's 3x3, not the model
+  // itself: a ramp piece is stretched in height and sheared to its slope,
+  // and only the inverse-transpose keeps its faces lit the way they face.
+  // Same direction as `model * n` for a rotation with a uniform scale.
+  let c0 = model[0].xyz;
+  let c1 = model[1].xyz;
+  let c2 = model[2].xyz;
+  let n = mat3x3<f32>(cross(c1, c2), cross(c2, c0), cross(c0, c1)) * in.normal;
 
   var out: VsOut;
   out.clip = frame.viewProj * world;

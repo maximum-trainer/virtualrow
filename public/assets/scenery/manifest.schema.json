@@ -49,6 +49,13 @@
         "axis": { "type": "string", "pattern": "^[xz]$" },
         "start": { "type": "number" },
         "length": { "type": "number", "minimum": 0 },
+        "deck": {
+          "description": "#1323 — deck-top height (scene metres, authored size) 0.75 m in from each end of the long axis, where an approach ramp meets the span.",
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
         "openings": {
           "type": "array",
           "items": {
