@@ -657,11 +657,11 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
-  describe('#1139 FR3 — structured rest (D1: drift to a stop, rest metres off course)', () => {
+  describe('#1139 FR3 — structured rest (D1, Dan 12-12: the boat keeps following PM5 metres)', () => {
     const resting = { currentSegment: { type: 'rest' } } as unknown as WorkoutProgress;
     const working = { currentSegment: { type: 'work' } } as unknown as WorkoutProgress;
 
-    it('frame() holds the boat within a drift of the rest start while the PM5 keeps counting', () => {
+    it('frame() keeps the boat on the PM5 metres through a rest', () => {
       const { ride, session, pm5 } = setup({ route: route(5) });
       const teardown = ride.init();
       session.sessionActive = true;
@@ -669,23 +669,11 @@ describe('RideSessionStore', () => {
       session.currentWorkout.isRunning = true;
       const stop = $effect.root(() => {
         session.currentWorkout.progress = working;
-        pm5.emit('data', packet({ distance: 96, elapsedTime: 24, pace: 125 }));
         pm5.emit('data', packet({ distance: 100, elapsedTime: 25, pace: 125 }));
         session.currentWorkout.progress = resting;
-        for (let t = 26; t <= 60; t++) {
-          pm5.emit('data', packet({ distance: 100 + (t - 25) * 3, elapsedTime: t }));
-        }
+        pm5.emit('data', packet({ distance: 130, elapsedTime: 40 }));
         flushSync();
-        const d = ride.frame().distanceMeters!;
-        // 4 m/s into the rest glides about v0·τ ≈ 4.3 m, not the 105 PM5 metres.
-        expect(d).toBeGreaterThan(100);
-        expect(d).toBeLessThan(106);
-        expect(ride.restDistanceMeters).toBeGreaterThan(95);
-        // Back to work: the boat moves on from where it stopped.
-        session.currentWorkout.progress = working;
-        pm5.emit('data', packet({ distance: 225, elapsedTime: 61 }));
-        flushSync();
-        expect(ride.frame().distanceMeters! - d).toBeCloseTo(20, 6);
+        expect(ride.frame().distanceMeters).toBe(130);
       });
       stop();
       teardown();
