@@ -30,6 +30,7 @@
     onSaved?: (activityId: string) => void;
     isDemo?: boolean;
     personalBest?: number | null;
+    progress?: import('../../lib/adapters/progressStore').RowProgress | null;
     ghost?: { seconds: number | null; label: string } | null;
     routeGeometrySource?: GeometrySource;
     challengeStandingLine?: string | null;
@@ -53,6 +54,7 @@
     onSaved,
     isDemo,
     personalBest,
+    progress = null,
     ghost,
     routeGeometrySource,
     challengeStandingLine,
@@ -88,6 +90,7 @@
   {onSaved}
   {isDemo}
   {personalBest}
+  {progress}
   {ghost}
   {routeGeometrySource}
   {challengeStandingLine}

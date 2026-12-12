@@ -345,6 +345,7 @@
       onSaved={(id) => ride.sessionSaved(id)}
       isDemo={ride.completedSessionWasDemo}
       personalBest={ride.completedSessionBest}
+      progress={ride.completedProgress}
       ghost={ride.completedGhost}
       routeGeometrySource={routes.selectedRoute?.geometrySource}
       challengeStandingLine={standing ? formatChallengeStandingLine(standing) : null}
