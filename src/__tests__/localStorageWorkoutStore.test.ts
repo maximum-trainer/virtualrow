@@ -145,6 +145,12 @@ describe('localStorageWorkoutStore', () => {
     clearSessions('i999');
   });
 
+  it('clearSessions also drops the #1144 progress record (PBs) on sign-out', () => {
+    localStorage.setItem(`virtualrow:progress:${USER}`, JSON.stringify({ version: 1, bests: [], pbsBySession: {} }));
+    clearSessions(USER);
+    expect(localStorage.getItem(`virtualrow:progress:${USER}`)).toBeNull();
+  });
+
   it('writes streams only to IndexedDB, not to localStorage (FR1)', async () => {
     const samples: ActivitySample[] = Array.from({ length: 3600 }, (_, i) => ({
       t: i,
