@@ -38,6 +38,8 @@ vi.mock('../lib/vendor/pm5-base.js', async () => {
 });
 
 import { Concept2BluetoothService } from '../lib/adapters/bluetoothService';
+import { planPm5Workout } from '../lib/adapters/pm5WorkoutProgram';
+import type { StructuredWorkout } from '../lib/types/index';
 
 const flush = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -77,5 +79,28 @@ describe('PM5 drag factor at connect (#1147 FR2)', () => {
 
   it('returns null before a PM5 is connected', async () => {
     expect(await new Concept2BluetoothService().readDragFactor()).toBeNull();
+  });
+
+  // #1315 FR1 — the same control channel programs a structured workout.
+  const workout = {
+    id: 'w', name: 'w', description: '', type: 'custom', totalDuration: 0, targetMetric: 'time',
+    createdAt: new Date(0), segments: [{ id: 'a', order: 0, type: 'work', distance: 500, repeat: 4 }],
+  } satisfies StructuredWorkout;
+
+  it('#1315 programWorkout writes the plan to the PM5 and reads its Ok', async () => {
+    const svc = new Concept2BluetoothService();
+    await svc.connect();
+    await flush();
+    pm5.writes = [];
+    expect(await svc.programWorkout(workout)).toEqual({ ok: true, intervals: 4 });
+    const plan = planPm5Workout(workout);
+    expect(pm5.writes).toEqual(plan.ok ? plan.frames.map((f) => [...f]) : []);
+  });
+
+  it('#1315 programWorkout declines before a PM5 is connected, never throwing', async () => {
+    expect(await new Concept2BluetoothService().programWorkout(workout)).toEqual({
+      ok: false,
+      reason: 'the PM5 has no control channel',
+    });
   });
 });
