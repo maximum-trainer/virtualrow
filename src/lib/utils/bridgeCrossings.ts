@@ -41,10 +41,13 @@ export const deckUseFromTags = (tags: Record<string, string> = {}): DeckUse => {
 /**
  * #1194 FR2 — an untagged road bridge longer than this is drawn
  * cable-stayed, and longer than {@link SUSPENSION_FROM_METRES} suspension:
- * the forms long spans take where OSM says nothing about structure.
+ * the forms long spans take where OSM says nothing about structure. The
+ * length is the way's, approaches included, so the bars sit well above a
+ * river's width (Boston University Bridge, an untagged ~230 m way over the
+ * Charles, stays a beam).
  */
-export const CABLE_STAYED_FROM_METRES = 180;
-export const SUSPENSION_FROM_METRES = 400;
+export const CABLE_STAYED_FROM_METRES = 350;
+export const SUSPENSION_FROM_METRES = 700;
 
 /**
  * What kind of bridge OSM is describing (#232, #1194 FR2).

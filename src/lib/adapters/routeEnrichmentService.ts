@@ -664,6 +664,11 @@ export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
   way["highway"~"^(footway|path|cycleway)$"](${towpathCorridor});
   // Rowing clubs by the water, named on the ride and alive at the start (#1146 FR6, FR7).
   nwr["sport"~"rowing"](${corridor});
+  // Landmarks a rower would name, for the coverage report (#1194 FR1).
+  nwr["man_made"~"^(tower|lighthouse|chimney)$"](${corridor});
+  nwr["historic"](${corridor});
+  nwr["tourism"="attraction"](${corridor});
+  nwr["amenity"="place_of_worship"](${corridor});
   way["landuse"](${bbox});
   relation["landuse"](${bbox});
   way["natural"](${bbox});

@@ -80,6 +80,27 @@ export interface LandscapeBundleV1 {
    * client reads the first chunk with the bundle and streams the rest.
    */
   readonly chunks?: readonly LandscapeBundleChunkRef[];
+  /**
+   * #1194 FR1 — how true the course is, from the bake's own scenery answer
+   * (`landmarkCoverage.ts`). The client ignores it;
+   * `scripts/landmark-coverage.mjs` reads it from every published bundle.
+   */
+  readonly coverage?: LandscapeBundleCoverage;
+}
+
+/** #1194 FR1 — a bundle's coverage summary (the `CoverageReport` shape). */
+export interface LandscapeBundleCoverage {
+  readonly counts: Readonly<Record<'authored' | 'typed' | 'generic' | 'missing', number>>;
+  readonly features: ReadonlyArray<{
+    readonly osm: string;
+    readonly kind: string;
+    readonly name?: string;
+    readonly alongMetres: number;
+    readonly distanceMetres: number;
+    readonly model?: string;
+    readonly quality: 'authored' | 'typed' | 'generic' | 'missing';
+    readonly heightErrorMetres?: number;
+  }>;
 }
 
 /** A course longer than this (metres) is baked in chunks (#1181 edge case). */
@@ -189,8 +210,8 @@ const isChunkRefs = (value: unknown): value is LandscapeBundleChunkRef[] =>
 export const BUNDLE_DROPPED_TAG_PREFIXES: ReadonlySet<string> = new Set([
   'access', 'addr', 'attribution', 'check_date', 'condition', 'contact', 'denotation', 'description',
   'ele', 'email', 'fax', 'fixme', 'gnis', 'image', 'lanes', 'leaf_cycle', 'lit', 'massgis', 'maxspeed',
-  'note', 'oneway', 'opening_hours', 'operator', 'owner', 'ownership', 'phone', 'ref', 'roof',
-  'sidewalk', 'source', 'sport', 'survey', 'tiger', 'url', 'website', 'wheelchair', 'wikidata',
+  'note', 'oneway', 'opening_hours', 'operator', 'owner', 'ownership', 'phone', 'ref',
+  'sidewalk', 'source', 'survey', 'tiger', 'url', 'website', 'wheelchair', 'wikidata',
   'wikipedia',
 ]);
 
