@@ -43,6 +43,14 @@ export interface BridgeSpanProfile {
 
 export const SPAN_SCALE_MIN = 0.75;
 export const SPAN_SCALE_MAX = 1.6;
+/**
+ * #1344 — the cap for a real-world landmark span (a tier-r venue anchor such
+ * as the Weeks Footbridge). The bridge is really there, so it may grow past
+ * `SPAN_SCALE_MAX` to meet a waterline the OSM strip draws wide at a bend,
+ * rather than be swapped for a generic kit bridge. Fallbacks keep the
+ * ordinary cap.
+ */
+export const LANDMARK_SPAN_SCALE_MAX = 2.25;
 export const MIN_OPENING_WIDTH_METRES = 15;
 export const MIN_UNDERSIDE_METRES = 4.5;
 /** How far each abutment reaches past the waterline. */
@@ -77,6 +85,7 @@ export const fitBridgeSpan = (
   profile: BridgeSpanProfile,
   leftHalfWidth: number,
   rightHalfWidth: number,
+  maxScale: number = SPAN_SCALE_MAX,
 ): SpanFit | null => {
   const bank = Math.max(leftHalfWidth, rightHalfWidth, 0) + ABUTMENT_OVERLAP_METRES;
   const end = profile.start + profile.length;
@@ -90,7 +99,7 @@ export const fitBridgeSpan = (
       MIN_OPENING_WIDTH_METRES / opening.width,
       bank / arm,
     );
-    if (needed > SPAN_SCALE_MAX) continue;
+    if (needed > maxScale) continue;
     const scale = Math.max(needed, 1);
     if (
       !best
@@ -111,6 +120,8 @@ export interface SpanPlacementInput {
   tangent: readonly [number, number];
   leftHalfWidth: number;
   rightHalfWidth: number;
+  /** #1344 — the cap for the requested model only; fallbacks keep `SPAN_SCALE_MAX`. */
+  maxScale?: number;
   spans?: Readonly<Record<string, BridgeSpanProfile>>;
   fallbacks?: readonly string[];
 }
@@ -143,6 +154,7 @@ export const placeSpan = ({
   tangent,
   leftHalfWidth,
   rightHalfWidth,
+  maxScale = SPAN_SCALE_MAX,
   spans = BRIDGE_SPANS,
   fallbacks = SPAN_FALLBACK_MODELS,
 }: SpanPlacementInput): SpanPlacement | null => {
@@ -150,7 +162,7 @@ export const placeSpan = ({
   for (const candidate of [id, ...fallbacks.filter((f) => f !== id)]) {
     const profile = spans[candidate];
     if (!profile) continue;
-    const fit = fitBridgeSpan(profile, leftHalfWidth, rightHalfWidth);
+    const fit = fitBridgeSpan(profile, leftHalfWidth, rightHalfWidth, candidate === id ? maxScale : SPAN_SCALE_MAX);
     if (!fit) continue;
     // rotY(heading) already turns model X across the river; a Z-long
     // model needs the extra quarter turn.

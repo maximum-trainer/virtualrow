@@ -17,7 +17,7 @@ import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
 import { WATER_SURFACE_Y } from '../renderer/plan/waterStrip';
 import { BUOY_LANE_HALF_WIDTH_METRES, keepClearHalfWidth } from './laneClearance';
-import { placeSpan } from './bridgeSpan';
+import { LANDMARK_SPAN_SCALE_MAX, placeSpan } from './bridgeSpan';
 import {
   BUILT_IN_FOOTPRINT_LOOKUP,
   footprintRadiusFor,
@@ -110,6 +110,12 @@ export interface Furniture {
    * river-fit scale).
    */
   scale?: number;
+  /**
+   * #1344 — span only: a real-world landmark (a tier-r venue anchor). It may
+   * grow to `LANDMARK_SPAN_SCALE_MAX` to span the river before a generic
+   * kit bridge stands in for it.
+   */
+  landmark?: boolean;
   /**
    * #1182 — placement class relative to the water. When omitted the
    * default comes from `defaultPlacementClass(id)` so authored extras
@@ -373,6 +379,7 @@ export const placeFurniture = ({
         tangent: [sample.tangent[0], sample.tangent[2]],
         leftHalfWidth: shore(f.progress, 'left'),
         rightHalfWidth: shore(f.progress, 'right'),
+        ...(f.landmark ? { maxScale: LANDMARK_SPAN_SCALE_MAX } : {}),
       });
       if (!span) continue;
       out.push({
