@@ -127,6 +127,7 @@ docs/
 - [agents.md](agents.md) — architecture and implementation rules (authoritative)
 - [docs/architecture.md](docs/architecture.md) — orientation: layers, services, runtime shape
 - [docs/rendering.md](docs/rendering.md) — WebGPU engine, passes, GLB kit, tiers, visual tests
+- [docs/progress.md](docs/progress.md) — PBs by standard piece, the intervals.icu training calendar and the Thames source-to-sea journey (#1144)
 - [docs/landmark-coverage.md](docs/landmark-coverage.md) — how true each catalogue course's bridges and landmarks are (#1194, generated from the landscape bundles)
 - [docs/deploy.md](docs/deploy.md) — `dev` + `main` Pages / Worker / D1 topology, branch rules
 - [docs/observability.md](docs/observability.md) — telemetry → triage → issue workflow

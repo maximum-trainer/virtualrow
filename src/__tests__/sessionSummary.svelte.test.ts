@@ -550,4 +550,18 @@ describe('SessionSummary — #1139 FR4 work averages exclude rest', () => {
     expect(screen.queryByTestId('session-summary-work-pace')).toBeNull();
     expect(screen.queryByTestId('session-summary-rest')).toBeNull();
   });
+
+  it('#1144 shows the PB toast for a row that set a PB', () => {
+    render(Harness, {
+      session: makeSession(),
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      progress: {
+        improved: [{ pieceId: '2k', seconds: 430, metres: 2000, sessionId: 's', achievedAt: 0, startSeconds: 0, previousSeconds: 432.4 }],
+        unlocked: [],
+      },
+    });
+    expect(screen.getByTestId('pb-toast-2k').textContent).toContain('7:10.0');
+  });
 });

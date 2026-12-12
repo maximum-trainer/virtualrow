@@ -8,8 +8,15 @@ const localStore = vi.hoisted(() => ({
   markSessionUploaded: vi.fn(),
   loadSessions: vi.fn(() => [] as unknown[]),
   loadBestSessionOnRoute: vi.fn(async () => null as unknown),
+  loadSummaries: vi.fn(() => [] as unknown[]),
+  loadSessionStreams: vi.fn(async () => null as unknown),
 }));
 vi.mock('../lib/adapters/localStorageWorkoutStore', () => localStore);
+// #1144: the PB / unlock computation is its own tested module.
+const progress = vi.hoisted(() => ({
+  progressForFinishedRow: vi.fn(async () => ({ improved: [] as unknown[], unlocked: [] as unknown[] })),
+}));
+vi.mock('../lib/ui/progressOnFinish', () => progress);
 
 import { RideSessionStore, FINISH_BANNER_MS } from '../lib/ui/rideSession.svelte';
 import type {
@@ -882,6 +889,27 @@ describe('RideSessionStore', () => {
       expect(ride.completedSession?.id).toBe('s1');
       expect(ride.guestCompletedSession).toBeNull();
       expect(localStore.saveCompletedSession).toHaveBeenCalledWith('u1', expect.objectContaining({ id: 's1' }), { isDemo: false });
+    });
+
+    it('#1144 works out the PBs and stages a saved row set, for the summary toasts', async () => {
+      const result = { improved: [{ pieceId: '2k' }], unlocked: [] };
+      progress.progressForFinishedRow.mockResolvedValueOnce(result as never);
+      const completed = { id: 's1', isGuest: false, distance: 2000 } as unknown as WorkoutSession;
+      const { ride } = setup({ auth: athlete, session: completed });
+      ride.endWorkout();
+      expect(progress.progressForFinishedRow).toHaveBeenCalledWith('u1', expect.objectContaining({ id: 's1' }), expect.anything());
+      await vi.waitFor(() => expect(ride.completedProgress).toEqual(result));
+      ride.sessionDone();
+      expect(ride.completedProgress).toBeNull();
+    });
+
+    it('#1144 a demo row sets no PB', () => {
+      progress.progressForFinishedRow.mockClear();
+      const completed = { id: 'd2', isGuest: false, distance: 800 } as unknown as WorkoutSession;
+      const { ride, session } = setup({ auth: athlete, session: completed });
+      session.isDemoMode = true;
+      ride.endWorkout();
+      expect(progress.progressForFinishedRow).not.toHaveBeenCalled();
     });
 
     it('sends a guest row to the guest summary and never stores it (AC5.1)', () => {

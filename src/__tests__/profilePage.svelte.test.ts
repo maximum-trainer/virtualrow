@@ -66,6 +66,11 @@ describe('ProfilePage.svelte', () => {
     );
   });
 
+  it('#1144 links to the Progress page beside the back link', () => {
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), backHref: '/virtualrow/app/' });
+    expect(container.querySelector('[data-testid="profile-progress-link"]')?.getAttribute('href')).toBe('/virtualrow/app/progress');
+  });
+
   it('defaults the back link to the site root', () => {
     const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
     expect(container.querySelector('.profile-page__back')?.getAttribute('href')).toBe('/');
