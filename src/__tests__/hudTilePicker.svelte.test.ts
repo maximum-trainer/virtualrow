@@ -4,7 +4,15 @@ import { flushSync } from 'svelte';
 
 import HudTilePicker from '../lib/ui/HudTilePicker.svelte';
 import { HudLayoutPreferenceStore, HUD_LAYOUT_KEY } from '../lib/adapters/hudLayoutPreferenceStore';
-import { ALL_HUD_METRICS, DEFAULT_NARROW, NARROW_TILE_LIMIT } from '../lib/ui/rowHudPlan';
+import {
+  ALL_HUD_METRICS,
+  DEFAULT_NARROW,
+  DEFAULT_WIDE,
+  NARROW_TILE_LIMIT,
+  WIDE_HUD_MIN_PX,
+  WIDE_TILE_LIMIT,
+  metricTiles,
+} from '../lib/ui/rowHudPlan';
 
 /**
  * #1251 D1 (c) — the rower picks the phone tiles. #1138 stored the narrow
@@ -76,5 +84,59 @@ describe('HudTilePicker (#1251 D1)', () => {
         .filter((b) => b.checked)
         .map((b) => b.value),
     ).toEqual(['split', 'time']);
+  });
+});
+
+/**
+ * #1138 FR2 — the laptop (wide) layout gets the same control, up to six
+ * tiles. AC "Tiles persist": picking average split instead of power is
+ * saved, and a fresh store (a reload) reads it back.
+ */
+describe('HudTilePicker, wide (#1138 FR2)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const boxes = () => screen.getAllByRole('checkbox') as HTMLInputElement[];
+  const byValue = (v: string) => boxes().find((b) => b.value === v)!;
+
+  it('starts on the default six and names the laptop', () => {
+    const store = new HudLayoutPreferenceStore();
+    render(HudTilePicker, { store, size: 'wide' });
+    expect(
+      boxes()
+        .filter((b) => b.checked)
+        .map((b) => b.value),
+    ).toEqual([...DEFAULT_WIDE]);
+    expect(screen.getByText(new RegExp(`Up to ${WIDE_TILE_LIMIT} numbers`))).toBeTruthy();
+    expect(boxes().filter((b) => !b.checked).every((b) => b.disabled)).toBe(true);
+  });
+
+  it('saves average split instead of power, and a reload shows it', () => {
+    const store = new HudLayoutPreferenceStore();
+    render(HudTilePicker, { store, size: 'wide' });
+    fireEvent.click(byValue('power'));
+    fireEvent.click(byValue('avgSplit'));
+    flushSync();
+    const expected = ['split', 'avgSplit', 'spm', 'hr', 'distance', 'time'];
+    expect(store.get().wide).toEqual(expected);
+    // The phone layout is untouched.
+    expect(store.get().narrow).toBeNull();
+    // A reload: a fresh store, a fresh HUD plan.
+    const reloaded = new HudLayoutPreferenceStore();
+    expect(reloaded.resolveFor(1280)).toEqual(expected);
+    expect(metricTiles(WIDE_HUD_MIN_PX, reloaded.get())).toContain('avgSplit');
+    expect(metricTiles(WIDE_HUD_MIN_PX, reloaded.get())).not.toContain('power');
+  });
+
+  it('goes back to the default six without touching the phone tiles', () => {
+    const store = new HudLayoutPreferenceStore();
+    store.setWide(['split', 'time']);
+    store.setNarrow(['split']);
+    render(HudTilePicker, { store, size: 'wide' });
+    fireEvent.click(screen.getByRole('button', { name: /default/i }));
+    flushSync();
+    expect(store.get().wide).toBeNull();
+    expect(store.get().narrow).toEqual(['split']);
   });
 });
