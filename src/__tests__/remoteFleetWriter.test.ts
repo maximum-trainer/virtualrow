@@ -56,6 +56,18 @@ const identityPlacer: RemotePlaceBoat = (placement, distanceM, _elapsed, lane) =
 const device = {} as GPUDevice;
 
 describe('writeRemoteFleet', () => {
+  it('#1143 places a race opponent in its drawn lane instead of the slot stagger', () => {
+    const boatPass = fakeTarget();
+    const placements = makeRemoteFleetPlacements();
+    const plan: RemoteFleetPlan = {
+      slots: [{ ...slot('a', 10), laneOffsetM: -16 }, slot('b', 20)],
+      droppedPlayerIds: [],
+    };
+    writeRemoteFleet({ device, boatPass, placements, bones: makeRemoteFleetBones(), plan, elapsedSeconds: 0, placeBoat: identityPlacer });
+    expect(placements[0]!.laneOffsetMeters).toBe(-16);
+    expect(placements[1]!.laneOffsetMeters).toBe(laneOffsetForRemoteSlot(1));
+  });
+
   it('writes each plan slot into boatPass.remoteFleet, in order', () => {
     const boatPass = fakeTarget();
     const placements = makeRemoteFleetPlacements();

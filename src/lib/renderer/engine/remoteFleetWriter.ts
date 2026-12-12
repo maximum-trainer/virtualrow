@@ -100,7 +100,8 @@ export const writeRemoteFleet = (opts: {
   for (let i = 0; i < count; i += 1) {
     const slot = plan.slots[i]!;
     const placement = placements[i]!;
-    placement.laneOffsetMeters = laneOffsetForRemoteSlot(i);
+    // #1143 — a race opponent sits in its drawn lane; presence rowers stagger by slot.
+    placement.laneOffsetMeters = slot.laneOffsetM ?? laneOffsetForRemoteSlot(i);
     placeBoat(placement, slot.distanceM, elapsedSeconds, placement.laneOffsetMeters);
     tint[0] = slot.tintRGBA[0];
     tint[1] = slot.tintRGBA[1];
