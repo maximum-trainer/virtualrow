@@ -318,7 +318,8 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
   };
 
   if (curve) {
-    const terrain = buildTerrainProfile(enrichment?.elevations);
+    // #1184 FR5 — the same land the bank strip draws (procedural with no elevations).
+    const terrain = buildTerrainProfile(enrichment?.elevations, curve.lengthMeters);
     const wantSign = side === 'left' ? -1 : 1;
     const spacing = input.stationSpacingMetres ?? STATION_SPACING_METRES.medium;
     const lengthMetres = curve.lengthMeters;
@@ -596,7 +597,7 @@ export const placeAtProgress = (args: {
   const inner = Math.min(band.outer, Math.max(band.inner, args.minOffset ?? 0));
   const range = { inner, outer: Math.max(inner, Math.min(band.outer, args.maxOffset ?? Infinity)) };
   const offset = sign * (range.inner + seededRandom(seed + 1) * (range.outer - range.inner));
-  const relief = getTerrainReliefForProgress(args.terrain ?? buildTerrainProfile(enrichment?.elevations), t);
+  const relief = getTerrainReliefForProgress(args.terrain ?? buildTerrainProfile(enrichment?.elevations, curve.lengthMeters), t);
   const baseRot = Math.atan2(sample.tangent[0], sample.tangent[2]);
   const faceWater = sign < 0 ? Math.PI / 2 : -Math.PI / 2;
   return {
