@@ -206,7 +206,8 @@ export interface BuildBasinDiscOptions {
 }
 
 export interface BasinDiscGeometry {
-  /** Interleaved x,y,z. `segments + 1` vertices total (centre + rim). */
+  /** Interleaved x,y,z: the centre, the `segments + 1` rim vertices, then
+   *  the two diameter ends again for the closing triangle. */
   positions: Float32Array;
   /** Per-vertex `(left, right)` shore distances. Width of the whole disc
    *  on each side, matching the water-strip convention; the renderer uses
@@ -227,7 +228,7 @@ export const buildBasinDisc = (
 ): BasinDiscGeometry => {
   const segments = Math.max(3, options.segments ?? DEFAULT_BASIN_SEGMENTS);
   const rimVerts = segments + 1;
-  const vertexCount = rimVerts + 1; // centre + rim
+  const vertexCount = rimVerts + 3; // centre + rim + the closing triangle's two ends
   const positions = new Float32Array(vertexCount * 3);
   const shore = new Float32Array(vertexCount * 2);
 
@@ -263,13 +264,35 @@ export const buildBasinDisc = (
     shore[s + 1] = basin.radius * 2;
   }
 
-  const indices = new Uint16Array(segments * 3);
+  // The fan, then one more triangle closing it across the diameter: centre
+  // and the two diameter ends. At rest the three are in line and it has no
+  // area. The water's vertex shader lifts each vertex by its own wave height,
+  // which takes the centre off the strip's straight end row; this triangle
+  // fills the slit that opens there, which otherwise shows the ground plane
+  // as a grass band across the river (Dan, 12 Dec). Its two ends are copies
+  // of the rim's, same place, carrying the strip's shore convention, (0, w)
+  // and (w, 0): along the diameter it then reads as the strip's end row does,
+  // open water in the middle, not a line of shore foam.
+  const width = basin.radius * 2;
+  const endA = rimVerts + 1;
+  const endB = rimVerts + 2;
+  positions.copyWithin(endA * 3, 3, 6);
+  positions.copyWithin(endB * 3, rimVerts * 3, rimVerts * 3 + 3);
+  shore[endA * 2] = 0;
+  shore[endA * 2 + 1] = width;
+  shore[endB * 2] = width;
+  shore[endB * 2 + 1] = 0;
+  const indices = new Uint16Array((segments + 1) * 3);
   for (let i = 0; i < segments; i += 1) {
     const o = i * 3;
     indices[o] = 0;
     indices[o + 1] = i + 1;
     indices[o + 2] = i + 2;
   }
+  const close = segments * 3;
+  indices[close] = 0;
+  indices[close + 1] = endB;
+  indices[close + 2] = endA;
 
   return { positions, shore, indices };
 };

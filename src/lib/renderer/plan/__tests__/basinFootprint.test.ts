@@ -82,9 +82,11 @@ describe('buildBasinDisc (#1033 — half-disc fan)', () => {
       { center: vec3(10, 0, -20), radius: 25, tangentAngle: 0, outwardAngle: 0 },
       { segments: 16 },
     );
-    // segments+2 vertices (centre + segments+1 rim); segments triangles.
-    expect(positions.length).toBe(18 * 3);
-    expect(indices.length).toBe(16 * 3);
+    // segments+4 vertices (centre + segments+1 rim + the closing triangle's
+    // two diameter ends); segments fan triangles
+    // plus the one closing it across the diameter.
+    expect(positions.length).toBe(20 * 3);
+    expect(indices.length).toBe(17 * 3);
     for (let i = 0; i < 18; i += 1) {
       expect(positions[i * 3 + 1]).toBeCloseTo(WATER_SURFACE_Y);
     }
@@ -100,7 +102,7 @@ describe('buildBasinDisc (#1033 — half-disc fan)', () => {
     // Last rim vertex: angle = +π/2 ⇒ (+r, 0) — the other end of the diameter.
     expect(positions[17 * 3]).toBeCloseTo(10 + 25);
     expect(positions[17 * 3 + 2]).toBeCloseTo(-20);
-    expect(shore.length).toBe(18 * 2);
+    expect(shore.length).toBe(20 * 2);
   });
 
   it('concatenates strip + both half-basins into one indexed buffer', () => {
@@ -108,14 +110,15 @@ describe('buildBasinDisc (#1033 — half-disc fan)', () => {
     const curve = new RouteCurve(pts, false);
     const strip = buildWaterStrip(curve, { divisions: 4, halfWidth: 10 });
     const merged = appendBasinDiscsToStrip(strip, curve, { segments: 8 });
-    // Strip has (4+1)*2 = 10 vertices; each half-disc adds 10 (centre + 9 rim).
+    // Strip has (4+1)*2 = 10 vertices; each half-disc adds 12 (centre + 9 rim
+    // + 2 closing-triangle ends).
     const stripVerts = 10;
-    const discVerts = 10;
+    const discVerts = 12;
     const expectedVerts = stripVerts + 2 * discVerts;
     expect(merged.positions.length).toBe(expectedVerts * 3);
     expect(merged.shore.length).toBe(expectedVerts * 2);
-    // Indices: 4 quads × 6 + 2 discs × 8 tris × 3 = 24 + 48 = 72.
-    expect(merged.indices.length).toBe(24 + 48);
+    // Indices: 4 quads × 6 + 2 discs × (8 fan + 1 closing) tris × 3 = 24 + 54 = 78.
+    expect(merged.indices.length).toBe(24 + 54);
     let maxIndex = 0;
     for (let i = 0; i < merged.indices.length; i += 1) {
       if (merged.indices[i] > maxIndex) maxIndex = merged.indices[i];

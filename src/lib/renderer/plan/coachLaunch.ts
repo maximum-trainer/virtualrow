@@ -8,8 +8,8 @@
  * turn-around row reverses the boat, port flips with it.
  *
  * The launch is a follower, not a sprite pinned to the boat: when a
- * workout starts it motors up from behind, then holds station alongside
- * with a speed-limited spring, so a sprint or an easy block opens and
+ * workout starts it motors up from behind, then holds station out ahead
+ * on the stroke side with a speed-limited spring, so a sprint or an easy block opens and
  * closes the gap a little the way a real launch does. When the workout
  * ends it drops back and is hidden once it is out of the picture.
  */
@@ -18,10 +18,19 @@
 export const COACH_LAUNCH_KIT_ID = 'a08-umpire-launch';
 export const COACH_LAUNCH_MESH_ID = 'coach-launch:a08';
 
-/** Metres off the boat's line, on the stroke (port) side. */
-export const COACH_LAUNCH_LATERAL_M = 10;
-/** Metres the launch holds behind the boat's bow, so the coach sees the crew. */
-export const COACH_LAUNCH_TRAIL_M = 2;
+/**
+ * Metres off the boat's line, on the stroke (port) side. Dan, 12 Dec: at
+ * 10 m and level with the boat it sat beside the chase camera and showed
+ * as a white shape cut off at the edge of the frame; it now keeps further
+ * out and ahead, where the chase view shows it whole.
+ */
+export const COACH_LAUNCH_LATERAL_M = 12;
+/**
+ * Metres ahead of the boat the launch steers for. Its spring lags a moving
+ * target by speed / gain (about 3–5.5 m at a single's pace), so it holds
+ * roughly 15–17 m ahead, in front of the chase camera's 7–8.4 m back.
+ */
+export const COACH_LAUNCH_LEAD_M = 20;
 /** Where it appears when a workout starts: this far behind. */
 export const COACH_LAUNCH_ENTRY_BEHIND_M = 35;
 /** Fastest it can close a gap, m/s (a launch is quicker than a single). */
@@ -63,7 +72,7 @@ export const stepCoachLaunch = (
       st.s = boatS - direction * COACH_LAUNCH_ENTRY_BEHIND_M;
       st.speed = 0;
     }
-    const target = boatS - direction * COACH_LAUNCH_TRAIL_M;
+    const target = boatS + direction * COACH_LAUNCH_LEAD_M;
     const want = Math.max(-COACH_LAUNCH_MAX_SPEED_MPS, Math.min(COACH_LAUNCH_MAX_SPEED_MPS, (target - st.s) * COACH_LAUNCH_GAIN));
     st.speed = want;
     st.s += st.speed * h;

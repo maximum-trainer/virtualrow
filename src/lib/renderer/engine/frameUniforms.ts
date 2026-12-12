@@ -69,7 +69,7 @@ export interface FrameUniformsDeps {
 /** The passes the lighting and the cascades reach, bound once they are built. */
 export interface FrameUniformTargets {
   postFx: Pick<PostFxHandle, 'setExposureBias'>;
-  sceneryMeshPass: Pick<SceneryMeshPass, 'setWindowGlow' | 'staticCasterVersion' | 'staticCastersChangedSince'>;
+  sceneryMeshPass: Pick<SceneryMeshPass, 'setWindowGlow' | 'staticCasterVersion' | 'staticCasterAddsSince'>;
   shadowStage: Pick<ShadowStage, 'payload'>;
 }
 
@@ -115,6 +115,8 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
   const cascadeDrawn = [false, false, false, false];
   // #1187 FR3 — each cascade's static-cache footprint.
   const staticCaches = [createStaticCascadeCache(), createStaticCascadeCache(), createStaticCascadeCache(), createStaticCascadeCache()];
+  // #1149 — per cascade, the kit meshes to add to its kept static tile this frame.
+  const staticAdds = [new Set<string>(), new Set<string>(), new Set<string>(), new Set<string>()];
   const shadowCpu: ShadowUniformsCpu = {
     cascadeViewProj: [mat4(), mat4(), mat4(), mat4()],
     cascadeSplits: new Float32Array(4),
@@ -333,12 +335,24 @@ export const createFrameUniforms = (deps: FrameUniformsDeps) => {
         // #1149 — a caster change this cascade cannot reach (a kit mesh
         // registering half a kilometre ahead) keeps the cache: it was a
         // full static redraw in that frame, 120-170 ms spikes at 4x.
-        if (cache.valid && cache.version !== version && !sceneryMeshPass.staticCastersChangedSince(cache.version, (box) => box === null || staticCacheCovers(cache, box))) {
-          cache.version = version;
+        // A change it can reach that only adds a mesh's first casters is
+        // drawn on top of the kept tile (`staticAdd`), not a full redraw.
+        const added = staticAdds[i]!;
+        added.clear();
+        if (cache.valid && cache.version !== version) {
+          const adds = sceneryMeshPass.staticCasterAddsSince(cache.version, (box) => box === null || staticCacheCovers(cache, box));
+          if (adds) {
+            for (const id of adds) added.add(id);
+            cache.version = version;
+          }
         }
         const holds = staticCacheHolds(cache, need, lightDirection, version);
-        if (!holds) refitStaticCascadeCache(cache, need, lightDirection, version, atlas.tileSize);
+        if (!holds) {
+          refitStaticCascadeCache(cache, need, lightDirection, version, atlas.tileSize);
+          added.clear();
+        }
         dst.staticRedraw = !holds;
+        dst.staticAdd = added;
         dst.viewProj.set(cache.viewProj);
         shadowCpu.cascadeViewProj[i]!.set(cache.viewProj);
         shadowCpu.cascadeRadius[i] = cache.radius;

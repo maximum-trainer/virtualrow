@@ -303,6 +303,65 @@ describe('attach', () => {
     }
   });
 
+  // #1149 — in a browser, a model streamed in mid-ride registers in idle
+  // time between frames, not inside the frame: on the laptop at 4x CPU the
+  // register frame was 110-140 ms (buffers + uploads + cell layout).
+  it('registers a streamed model in idle time when the browser offers it (#1149)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const bytes = readFileSync(resolve(process.cwd(), 'public/assets/scenery/tier-a/a01-buoy-lane-sphere.glb'));
+    const original = globalThis.fetch;
+    const g = globalThis as unknown as { requestIdleCallback?: unknown; cancelIdleCallback?: unknown };
+    const idle: ((deadline: { timeRemaining(): number; didTimeout: boolean }) => void)[] = [];
+    g.requestIdleCallback = (cb: (typeof idle)[number]) => idle.push(cb);
+    g.cancelIdleCallback = () => undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+      if (url.endsWith('/b04-boat-rack-outdoor.glb')) return new Response(bytes);
+      return new Response(null, { status: 404 });
+    }) as typeof fetch;
+    try {
+      const renderer = (await attach(makeMockCanvas(), {
+        testMode: true,
+        route: {
+          pools: [],
+          curvePoints: [[0, 0, 0], [0, 0, -3000]],
+          totalDistanceMeters: 3000,
+          sceneryGlbs: [{ id: 'b04-boat-rack-outdoor', instances: [{ position: [30, 0, -2000], rotationY: 0, scale: 1 }] }],
+        },
+        getFrame: () => ({
+          paceSPer500: 120,
+          distanceMeters: 1900,
+          cadence: 20,
+          isPlaying: true,
+          holdBoat: false,
+          finished: false,
+          intensityFactor: 1,
+          elapsedSeconds: 10,
+          ghost: null,
+        }),
+      })) as unknown as WithTest & {
+        _telemetry: { scenery: { frame: number; registered: number; reveals: { id: string }[] } };
+      };
+      const scenery = renderer._telemetry.scenery;
+      // Let the fetch + decode land, frame by frame: nothing registers inside a frame.
+      for (let i = 0; i < 40; i += 1) {
+        renderer._frameOnce();
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      expect(scenery.reveals).toHaveLength(0);
+      expect(idle.length).toBeGreaterThan(0);
+      // The browser's idle time comes round: the queued model registers there.
+      while (idle.length > 0) idle.shift()!({ timeRemaining: () => 10, didTimeout: false });
+      expect(scenery.reveals.map((r) => r.id)).toEqual(['b04-boat-rack-outdoor']);
+      renderer.dispose();
+    } finally {
+      globalThis.fetch = original;
+      delete g.requestIdleCallback;
+      delete g.cancelIdleCallback;
+    }
+  });
+
   // #726 VP-08 FR1 — the first frame already holds every model with an
   // instance within 600 m of the start, and the load reports its phases.
   describe('a fully dressed start (#726 FR1)', () => {
@@ -946,7 +1005,7 @@ describe('coach launch (#1146 FR4)', () => {
     structuredWorkout,
   });
 
-  it('shadows the boat 10 m off the stroke side during a structured workout, and not on a free row', async () => {
+  it('shadows the boat 12 m off the stroke side, out ahead, during a structured workout, and not on a free row', async () => {
     let metres = 300;
     let workout = false;
     const renderer = (await attach(makeMockCanvas(), {
@@ -962,8 +1021,10 @@ describe('coach launch (#1146 FR4)', () => {
     for (let i = 0; i < 60 * 20; i += 1) { clock += 1000 / 60; metres += 4 / 60; renderer._frameOnce(); }
     expect(launch().visible).toBe(true);
     // Port: the side opposite placeBoat's positive lateral offset.
-    expect(launch().lateral).toBe(-10);
-    expect(Math.abs(launch().gapM)).toBeLessThan(8);
+    expect(launch().lateral).toBe(-12);
+    // Out ahead, where the chase view shows it whole (Dan, 12 Dec).
+    expect(launch().gapM).toBeGreaterThan(14);
+    expect(launch().gapM).toBeLessThanOrEqual(20);
     renderer.dispose();
   });
 });
