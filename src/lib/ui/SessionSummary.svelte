@@ -21,6 +21,8 @@
   import { getServices } from './servicesContext';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
   import { formatPaceTenths } from '../utils/formatters';
+  import ProgressToasts from './ProgressToasts.svelte';
+  import type { RowProgress } from '../adapters/progressStore';
   import { computeWorkAverages } from '../domain/workoutWorkAverages';
   import RowBreakdown from './RowBreakdown.svelte';
   import GhostVerdict from './GhostVerdict.svelte';
@@ -51,6 +53,8 @@
      * a first row (#337). Left out, the comparison is not shown.
      */
     personalBest?: number | null;
+    /** #1144 — PBs and Thames stages this row set; null until computed. */
+    progress?: RowProgress | null;
     /**
      * The boat this row was raced against (#338): how long it took to the same
      * distance, and what it was. Left out, no race is reported.
@@ -104,6 +108,7 @@
     onSaved,
     isDemo,
     personalBest,
+    progress = null,
     ghost,
     routeGeometrySource,
     challengeStandingLine,
@@ -307,6 +312,8 @@
         </div>
       {/if}
     </div>
+
+    <ProgressToasts {progress} />
 
     <!-- The race first: it is the question the row was rowed to (#338). -->
     {#if ghost}

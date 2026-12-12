@@ -44,7 +44,11 @@ import {
   markSessionUploaded,
   loadSessions,
   loadBestSessionOnRoute,
+  loadSessionStreams,
+  loadSummaries,
 } from '../adapters/localStorageWorkoutStore';
+import { progressForFinishedRow } from './progressOnFinish';
+import type { RowProgress } from '../adapters/progressStore';
 import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
 import { beginRowPerformance, readRowPerformance, type RowPerformanceSummary } from '../renderer/rowPerformance';
 import { demoteAutoTier } from '../adapters/autoTierStore';
@@ -214,6 +218,8 @@ export class RideSessionStore {
   completedSession = $state<WorkoutSession | null>(null);
   guestCompletedSession = $state<WorkoutSession | null>(null);
   completedSessionWasDemo = $state(false);
+  /** #1144 — PBs and Thames stages the signed-in row just finished set (summary toasts). */
+  completedProgress = $state<RowProgress | null>(null);
   /**
    * The challenge this row is being rowed against (#415 Phase 4). Set by
    * the Challenges screen's "Row this course" / "Race this time" buttons;
@@ -829,7 +835,22 @@ export class RideSessionStore {
       return;
     }
 
-    if (this.#auth.user) saveCompletedSession(this.#auth.user.id, completed, { isDemo: wasDemo });
+    this.completedProgress = null;
+    const user = this.#auth.user;
+    if (user) {
+      saveCompletedSession(user.id, completed, { isDemo: wasDemo });
+      // #1144: a demo row is not saved, so it sets no PB and opens no stage.
+      if (!wasDemo) {
+        void progressForFinishedRow(user.id, completed, {
+          loadSummaries,
+          loadSamples: async (id) => (await loadSessionStreams(id))?.samples ?? null,
+        })
+          .then((progress) => {
+            if (this.completedSession?.id === completed.id) this.completedProgress = progress;
+          })
+          .catch((err: unknown) => console.warn('[RideSession] progress update failed:', err));
+      }
+    }
     this.completedSession = completed;
   }
 
@@ -844,6 +865,7 @@ export class RideSessionStore {
   /** Dismiss the signed-in summary (App `handleSessionDone`); the shell is already on Routes. */
   sessionDone(): void {
     this.completedSession = null;
+    this.completedProgress = null;
     this.challengeInProgress = null;
   }
 
