@@ -7,7 +7,7 @@ import { RouteService } from '../../adapters/routeService';
 import { createFallbackRouteEnrichment } from '../../adapters/routeEnrichmentService';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
-import { ASSET_SCALE, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement';
+import { ASSET_SCALE, RING_IDS, RING_NEAR_METRES, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement';
 import { BUILT_IN_FOOTPRINT_LOOKUP } from '../sceneryFootprints';
 import { BACKDROP_DRAW_METRES, sceneryCastsShadowFor } from '../../renderer/plan/sceneryDrawDistance';
 
@@ -108,5 +108,29 @@ describe('far-backdrop ring (#725 FR4)', () => {
       gaps.push(`${m} m: ${g.toFixed(0)}`);
     }
     expect(widest, gaps.join(', ')).toBeLessThan(15);
+  });
+
+  // #1323 follow-up — the pale "dome" by the Charles demo's second bridge was
+  // a far ridge thrown 300 m off one station that landed ~150 m from the
+  // river where it bends back. A ring piece keeps its distance from the
+  // whole course, not only from the station that placed it.
+  it('no ring piece stands nearer the course than the ring allows, even on a bend', () => {
+    const curve = new RouteCurve(route.curvePoints!.map(([x, y, z]) => vec3(x, y, z)), route.isClosedLoop ?? false);
+    const length = curve.lengthMeters;
+    const s = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+    const course: [number, number][] = [];
+    for (let m = 0; m <= length; m += 10) {
+      curve.sample(Math.min(0.999, m / length), s);
+      course.push([s.position[0], s.position[2]]);
+    }
+    const tooNear: string[] = [];
+    for (const g of route.sceneryGlbs ?? []) {
+      if (!RING_IDS.has(g.id)) continue;
+      for (const i of g.instances) {
+        const d = Math.min(...course.map(([x, z]) => Math.hypot(i.position[0] - x, i.position[2] - z)));
+        if (d < RING_NEAR_METRES - 40) tooNear.push(`${g.id} ${d.toFixed(0)} m`);
+      }
+    }
+    expect(tooNear).toEqual([]);
   });
 });

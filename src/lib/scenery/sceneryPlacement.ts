@@ -456,8 +456,44 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
       }
     }
   }
-  const { stations, leaning } = swapForLeaningTrees(thinToCeiling(out, ceiling), margin, curve?.lengthMeters ?? 0);
+  const { stations, leaning } = swapForLeaningTrees(thinToCeiling(ringClearOfCourse(out, curve), ceiling), margin, curve?.lengthMeters ?? 0);
   return [...stations, ...margin.filter((p) => !p.leanRad), ...leaning];
+};
+
+/** The nearest a ring piece may stand to any part of the course, metres (the skyline row's own offset). */
+export const RING_COURSE_CLEAR_METRES = RING_NEAR_METRES - 40;
+
+/**
+ * #1323 follow-up — a ring piece is thrown out from the station that placed
+ * it, so where the river bends back it can land far nearer another stretch
+ * of the course (a 260 m ridge 150 m off the water reads as a pale dome).
+ * Drop any ring piece nearer the whole course than
+ * {@link RING_COURSE_CLEAR_METRES}.
+ */
+export const ringClearOfCourse = (
+  placements: Placement[],
+  curve: Pick<RouteCurve, 'lengthMeters' | 'sample'> | null | undefined,
+): Placement[] => {
+  if (!curve || !(curve.lengthMeters > 0)) return placements;
+  const s = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  const course: [number, number][] = [];
+  const step = 10;
+  for (let m = 0; m <= curve.lengthMeters; m += step) {
+    curve.sample(Math.min(0.999, m / curve.lengthMeters), s);
+    course.push([s.position[0] ?? 0, s.position[2] ?? 0]);
+  }
+  const clear2 = RING_COURSE_CLEAR_METRES * RING_COURSE_CLEAR_METRES;
+  return placements.filter((p) => {
+    if (!RING_IDS.has(p.id)) return true;
+    const x = p.position[0];
+    const z = p.position[2];
+    for (const [cx, cz] of course) {
+      const dx = x - cx;
+      const dz = z - cz;
+      if (dx * dx + dz * dz < clear2) return false;
+    }
+    return true;
+  });
 };
 
 /** A leaning waterline tree stands in for a station tree within this many metres along. */
