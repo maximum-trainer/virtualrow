@@ -14,6 +14,7 @@
   Playwright selectors keep resolving (AC2).
 -->
 <script lang="ts">
+  import OnWaterChip from './OnWaterChip.svelte';
   import { metricTiles, hudMetricLabel, type HudLayout, type HudMetric } from './rowHudPlan';
   import { formatSplit, formatTime } from '../utils/formatters';
   import {
@@ -83,6 +84,8 @@
     forceCurve?: readonly number[] | null;
     /** #1137 FR2 — the rower opted in to the panel on a phone (Dan 12-12). */
     forceCurveOnPhones?: boolean;
+    /** #1145 — the on-water share of erg speed, or null in Erg mode (no chip). */
+    onWaterShare?: number | null;
   }
 
   let {
@@ -106,6 +109,7 @@
     totalStrokes = null,
     forceCurve = null,
     forceCurveOnPhones = false,
+    onWaterShare = null,
   }: Props = $props();
 
   // The page's PM5 frame may or may not repeat the curve between strokes;
@@ -252,6 +256,8 @@
     >
       <span aria-hidden="true">{fullscreen.active ? '⤡' : '⛶'}</span>
     </button>
+    <!-- #1145 — beside the corner actions, so nothing covers it. -->
+    <OnWaterChip share={onWaterShare} />
   </div>
 
   {#if showForceCurve}

@@ -62,7 +62,6 @@
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import PlaceCaption from '$lib/ui/PlaceCaption.svelte';
-  import OnWaterChip from '$lib/ui/OnWaterChip.svelte';
   import { captionAt, namedPlacesForRoute } from '$lib/scenery/namedPlaces';
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
@@ -541,7 +540,6 @@
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}
           <PlaceCaption place={placeCaption} />
-          <OnWaterChip share={ride.onWaterShare} />
 
           <TierDropToast />
           {#if session.pm5WorkoutNotice}
@@ -571,6 +569,7 @@
             totalStrokes={ride.pm5Data?.strokeCount ?? null}
             forceCurve={ride.pm5Data?.forceCurve ?? null}
             {forceCurveOnPhones}
+            onWaterShare={ride.onWaterShare}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(

@@ -60,6 +60,20 @@
 </fieldset>
 
 <style>
+  /* Matches the dialog's own fieldsets (Direction, Ghost rowers). */
+  .speed-mode-picker {
+    margin: 0;
+    border: 1px solid var(--border-color, #2a2f36);
+    border-radius: var(--radius-control, 6px);
+    padding: 0.75rem 1rem;
+  }
+  .speed-mode-picker-legend {
+    padding: 0 0.4rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-text-secondary, #a7adb3);
+  }
   .speed-mode-picker-options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .speed-mode-picker-option {
     padding: 0.4rem 0.7rem;
