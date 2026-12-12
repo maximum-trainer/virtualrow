@@ -2,8 +2,9 @@
   Live force-curve HUD panel (#1137 FR2).
 
   Shows the latest stroke in accent colour and up to four previous strokes
-  fading to grey. Hidden on narrow viewports unless the parent explicitly
-  enables it. The painter is pure (`forceCurvePanelDraw.ts`); this component
+  fading to grey. Which viewports show it is the parent's call (RowHud:
+  wide screens by default, phones only when the rower opts in, Dan 12-12).
+  The painter is pure (`forceCurvePanelDraw.ts`); this component
   only owns the canvas, the rolling trail buffer, and the device-pixel sizing.
 -->
 <script lang="ts">
@@ -13,7 +14,7 @@
   interface Props {
     /** The latest completed stroke's force curve (Newtons). Null before any stroke arrives. */
     curve: readonly number[] | null;
-    /** Panel is hidden when false. Default: viewport-driven (≥ 720 CSS px). */
+    /** Panel is hidden when false. */
     enabled?: boolean;
     /** Force a narrow-viewport override. For testing. */
     narrow?: boolean;
@@ -22,15 +23,19 @@
   let { curve, enabled = true, narrow = false }: Props = $props();
 
   let canvasEl: HTMLCanvasElement | null = $state(null);
-  let trail: Array<readonly number[]> = $state([]);
-  let lastCurve: readonly number[] | null = $state(null);
+  // Bookkeeping, not state: the effect below writes them, and reactive
+  // copies would make it re-run itself (and proxy the curves, which breaks
+  // the identity check that tells a new stroke from a repeated frame).
+  let trail: Array<readonly number[]> = [];
+  let lastCurve: readonly number[] | null = null;
 
   $effect(() => {
-    if (!curve || curve === lastCurve) return;
+    const next = curve;
+    if (!canvasEl || !next || next === lastCurve) return;
     if (lastCurve) {
       trail = [...trail, lastCurve].slice(-4);
     }
-    lastCurve = curve;
+    lastCurve = next;
     paint();
   });
 
@@ -82,10 +87,5 @@
     width: 100%;
     height: 100%;
     display: block;
-  }
-  @media (max-width: 719px) {
-    .force-curve-panel {
-      display: none;
-    }
   }
 </style>

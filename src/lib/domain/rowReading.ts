@@ -53,6 +53,8 @@ export interface RawReading {
   dragFactor?: number;
   averagePace?: number;
   intervals?: number;
+  /** #1137 — the latest PM5 stroke's force curve (Newtons), 0x003D. */
+  forceCurve?: readonly number[];
 }
 
 /**

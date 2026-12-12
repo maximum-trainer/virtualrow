@@ -1,3 +1,4 @@
+import { ForceCurveRecorder } from '../domain/forceCurveTechnique';
 import type {
   Coordinate,
   HeartRateSample,
@@ -67,6 +68,8 @@ export class WorkoutService {
   private currentSession: WorkoutSession | null = null;
   private isPaused = false;
   private sampler = new ActivitySampler();
+  /** #1137 — one entry per PM5 stroke curve, on `session.forceCurves`. */
+  private forceCurves = new ForceCurveRecorder();
   /**
    * #1121 — one normaliser per session, so a mid-piece PM5 connect does not
    * launch the ghost 1250 m ahead, a mid-row reset never stalls `distance`,
@@ -146,6 +149,7 @@ export class WorkoutService {
     this.isPaused = false;
     this.sampler.start(routeCoordinates);
     session.samples = this.sampler.getSamples();
+    this.forceCurves.reset();
     this.sessions.push(session);
     try {
       if (typeof window !== 'undefined') {
@@ -266,6 +270,11 @@ export class WorkoutService {
     const previousReading = this.latestReading;
     this.latestReading = reading;
     this.sampler.record(reading);
+    // #1137 FR4/FR5 — keep each stroke's force curve (PM5 0x003D) with the
+    // row, stamped where the stroke finished. FTMS readings never carry one.
+    if (this.forceCurves.record(reading.raw.forceCurve, reading.t as number, sessionDistance)) {
+      this.currentSession.forceCurves = this.forceCurves.getStrokes();
+    }
 
     // Add splits at each 500 m boundary crossed (catch up if we jumped multiple
     // splits). Split pace is the split's own average — (split seconds ÷ split
