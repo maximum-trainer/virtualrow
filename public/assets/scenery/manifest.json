@@ -536,6 +536,10 @@
             "width": 13.5,
             "underside": 3.8
           }
+        ],
+        "deck": [
+          10,
+          10
         ]
       },
       "lod0_hq": {
@@ -580,6 +584,10 @@
             "width": 18.5,
             "underside": 8.5
           }
+        ],
+        "deck": [
+          10,
+          10
         ]
       },
       "lod0_hq": {
@@ -608,7 +616,11 @@
         "axis": "x",
         "start": -35.25,
         "length": 70.5,
-        "openings": []
+        "openings": [],
+        "deck": [
+          2.2,
+          2.2
+        ]
       },
       "lod1": {
         "path": "assets/scenery/tier-c/c03-bridge-truss-steel.lod1.glb",
@@ -647,6 +659,10 @@
             "width": 34.5,
             "underside": 3.5
           }
+        ],
+        "deck": [
+          6.85,
+          6.85
         ]
       },
       "lod0_hq": {
@@ -681,6 +697,10 @@
             "width": 11.5,
             "underside": 3
           }
+        ],
+        "deck": [
+          7.3,
+          -1.82
         ]
       },
       "lod0_hq": {
@@ -715,6 +735,10 @@
             "width": 55.5,
             "underside": 5.85
           }
+        ],
+        "deck": [
+          6.15,
+          6.15
         ]
       },
       "lod1": {
@@ -754,6 +778,10 @@
             "width": 6,
             "underside": 3.8
           }
+        ],
+        "deck": [
+          4.2,
+          4.2
         ]
       },
       "lod1": {
@@ -793,6 +821,10 @@
             "width": 120.5,
             "underside": 9.4
           }
+        ],
+        "deck": [
+          10.6,
+          10.6
         ]
       },
       "lod1": {
@@ -804,6 +836,130 @@
         "path": "assets/scenery/tier-c/c08-bridge-cantilever.lod0_hq.glb",
         "bytes": 80860,
         "triangles": 14068
+      }
+    },
+    "c20-ramp-road": {
+      "path": "assets/scenery/tier-c/c20-ramp-road.glb",
+      "bytes": 29440,
+      "triangles": 96,
+      "compressed": true,
+      "footprint": {
+        "minX": -5,
+        "maxX": 5,
+        "minZ": -5.0502,
+        "maxZ": 5.0502,
+        "extentX": 10,
+        "extentZ": 10.1004,
+        "radius": 5.0502,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "c21-ramp-rail": {
+      "path": "assets/scenery/tier-c/c21-ramp-rail.glb",
+      "bytes": 21648,
+      "triangles": 72,
+      "compressed": true,
+      "footprint": {
+        "minX": -5,
+        "maxX": 5,
+        "minZ": -4.0002,
+        "maxZ": 4.0002,
+        "extentX": 10,
+        "extentZ": 8.0004,
+        "radius": 5,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "c22-ramp-foot": {
+      "path": "assets/scenery/tier-c/c22-ramp-foot.glb",
+      "bytes": 22476,
+      "triangles": 72,
+      "compressed": true,
+      "footprint": {
+        "minX": -5,
+        "maxX": 5,
+        "minZ": -1.7501,
+        "maxZ": 1.7501,
+        "extentX": 10,
+        "extentZ": 3.5002,
+        "radius": 5,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "c23-ramp-steps": {
+      "path": "assets/scenery/tier-c/c23-ramp-steps.glb",
+      "bytes": 108636,
+      "triangles": 3060,
+      "compressed": true,
+      "footprint": {
+        "minX": -6.0399,
+        "maxX": 6.04,
+        "minZ": -1.75,
+        "maxZ": 1.75,
+        "extentX": 12.0799,
+        "extentZ": 3.5,
+        "radius": 6.04,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-c/c23-ramp-steps.lod1.glb",
+        "bytes": 78196,
+        "triangles": 1048
+      }
+    },
+    "c24-ramp-pier": {
+      "path": "assets/scenery/tier-c/c24-ramp-pier.glb",
+      "bytes": 11616,
+      "triangles": 36,
+      "compressed": true,
+      "footprint": {
+        "minX": -0.7498,
+        "maxX": 0.7498,
+        "minZ": -4.5,
+        "maxZ": 4.5,
+        "extentX": 1.4997,
+        "extentZ": 9,
+        "radius": 4.5,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "c25-ramp-abutment": {
+      "path": "assets/scenery/tier-c/c25-ramp-abutment.glb",
+      "bytes": 11504,
+      "triangles": 24,
+      "compressed": true,
+      "footprint": {
+        "minX": -5,
+        "maxX": 5,
+        "minZ": -5.1,
+        "maxZ": 5.1,
+        "extentX": 10,
+        "extentZ": 10.2,
+        "radius": 5.1,
+        "centreX": 0,
+        "centreZ": 0
+      }
+    },
+    "c26-ramp-embankment": {
+      "path": "assets/scenery/tier-c/c26-ramp-embankment.glb",
+      "bytes": 6420,
+      "triangles": 8,
+      "compressed": true,
+      "footprint": {
+        "minX": -4.9994,
+        "maxX": 4.9994,
+        "minZ": -14,
+        "maxZ": 14,
+        "extentX": 9.9987,
+        "extentZ": 28,
+        "radius": 14,
+        "centreX": 0,
+        "centreZ": 0
       }
     },
     "d-osm-apartments-large": {
@@ -4055,6 +4211,10 @@
             "width": 19,
             "underside": 10.5
           }
+        ],
+        "deck": [
+          11.5,
+          11.5
         ]
       },
       "lod1": {
@@ -4129,6 +4289,10 @@
             "width": 4,
             "underside": 4.1
           }
+        ],
+        "deck": [
+          5.1,
+          5.1
         ]
       },
       "lod1": {
@@ -4193,6 +4357,10 @@
             "width": 4.5,
             "underside": 8.3
           }
+        ],
+        "deck": [
+          9.7,
+          9.7
         ]
       },
       "lod0_hq": {
@@ -4232,6 +4400,10 @@
             "width": 9,
             "underside": 3.45
           }
+        ],
+        "deck": [
+          3.75,
+          3.75
         ]
       },
       "lod0_hq": {
@@ -4474,6 +4646,10 @@
             "width": 19.5,
             "underside": 3.85
           }
+        ],
+        "deck": [
+          -0.8,
+          -0.8
         ]
       },
       "lod0_hq": {
@@ -4518,6 +4694,10 @@
             "width": 15.5,
             "underside": 4.3
           }
+        ],
+        "deck": [
+          11,
+          11
         ]
       },
       "lod0_hq": {
@@ -4787,6 +4967,10 @@
             "width": 12,
             "underside": 3.55
           }
+        ],
+        "deck": [
+          10.5,
+          10.5
         ]
       },
       "lod0_hq": {
@@ -5137,6 +5321,10 @@
             "width": 24,
             "underside": 12
           }
+        ],
+        "deck": [
+          12,
+          12
         ]
       },
       "lod0_hq": {
@@ -5303,6 +5491,10 @@
             "width": 43,
             "underside": 29.4
           }
+        ],
+        "deck": [
+          3,
+          3
         ]
       },
       "lod0_hq": {
@@ -5457,6 +5649,10 @@
             "width": 4,
             "underside": 8
           }
+        ],
+        "deck": [
+          12.4,
+          12.4
         ]
       },
       "lod0_hq": {
@@ -5689,6 +5885,10 @@
             "width": 9,
             "underside": 4.42
           }
+        ],
+        "deck": [
+          7.15,
+          7.15
         ]
       },
       "lod0_hq": {
@@ -5745,6 +5945,10 @@
             "width": 9,
             "underside": 3.63
           }
+        ],
+        "deck": [
+          6.9,
+          6.9
         ]
       },
       "lod0_hq": {
@@ -5838,6 +6042,10 @@
             "width": 0.5,
             "underside": 7
           }
+        ],
+        "deck": [
+          7.3,
+          7.3
         ]
       },
       "lod0_hq": {
@@ -6107,6 +6315,10 @@
             "width": 0.5,
             "underside": 3
           }
+        ],
+        "deck": [
+          3.3,
+          3.3
         ]
       },
       "lod0_hq": {
@@ -6151,6 +6363,10 @@
             "width": 1.5,
             "underside": 5
           }
+        ],
+        "deck": [
+          5.8,
+          5.8
         ]
       },
       "lod0_hq": {
@@ -6305,6 +6521,10 @@
             "width": 4.5,
             "underside": 3.08
           }
+        ],
+        "deck": [
+          7.5,
+          7.5
         ]
       },
       "lod0_hq": {
@@ -6376,6 +6596,10 @@
             "width": 10,
             "underside": 5.4
           }
+        ],
+        "deck": [
+          6,
+          6
         ]
       },
       "lod0_hq": {
@@ -6542,6 +6766,10 @@
             "width": 48,
             "underside": 6.6
           }
+        ],
+        "deck": [
+          7.4,
+          7.4
         ]
       },
       "lod0_hq": {
@@ -6691,6 +6919,10 @@
             "width": 0.5,
             "underside": 9
           }
+        ],
+        "deck": [
+          10.1,
+          10.1
         ]
       },
       "lod0_hq": {
@@ -7175,6 +7407,10 @@
             "width": 6,
             "underside": 3.72
           }
+        ],
+        "deck": [
+          8.5,
+          8.5
         ]
       },
       "lod0_hq": {
@@ -7295,6 +7531,10 @@
             "width": 7.5,
             "underside": 6
           }
+        ],
+        "deck": [
+          6.8,
+          6.8
         ]
       },
       "lod0_hq": {
@@ -7417,6 +7657,10 @@
             "width": 49,
             "underside": 7
           }
+        ],
+        "deck": [
+          7.8,
+          7.8
         ]
       },
       "lod0_hq": {
@@ -7473,6 +7717,10 @@
             "width": 33.5,
             "underside": 3.8
           }
+        ],
+        "deck": [
+          4.8,
+          4.8
         ]
       },
       "lod0_hq": {
@@ -7534,6 +7782,10 @@
             "width": 16,
             "underside": 4.1
           }
+        ],
+        "deck": [
+          5.1,
+          5.1
         ]
       },
       "lod0_hq": {
@@ -7634,6 +7886,10 @@
             "width": 27,
             "underside": 4.2
           }
+        ],
+        "deck": [
+          4.2,
+          4.2
         ]
       },
       "lod0_hq": {
@@ -7712,6 +7968,10 @@
             "width": 32,
             "underside": 4.5
           }
+        ],
+        "deck": [
+          5.3,
+          5.3
         ]
       },
       "lod0_hq": {

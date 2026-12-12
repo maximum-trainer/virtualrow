@@ -60,6 +60,14 @@ describe('#724 FR1 — every bridge model carries a span profile', () => {
     expect(fromManifest).toEqual(BRIDGE_SPANS);
   });
 
+  it('records the deck height at each end in bridgeSpans.generated, for the approach ramps (#1323)', () => {
+    // The c02 concrete beam's deck top is 10 m up; the c06 footbridge's 6.15 m.
+    expect(BRIDGE_SPANS['c02-bridge-road-concrete']!.deck).toEqual([10, 10]);
+    expect(BRIDGE_SPANS['c06-bridge-foot-suspension']!.deck).toEqual([6.15, 6.15]);
+    const withDeck = Object.values(BRIDGE_SPANS).filter((s) => s.deck);
+    expect(withDeck.length).toBeGreaterThanOrEqual(Object.keys(BRIDGE_SPANS).length - 2);
+  });
+
   it('records the c01 arch: long in X, three arches, the middle one 13 m wide and 5.15 m high', () => {
     const c01 = BRIDGE_SPANS['c01-bridge-arch-masonry'];
     expect(c01.axis).toBe('x');

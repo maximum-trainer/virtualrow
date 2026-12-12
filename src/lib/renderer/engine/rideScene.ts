@@ -134,6 +134,7 @@ import {
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
 import { placeCourse } from './coursePlacement';
+import { planCourseRamps } from './courseRamps';
 import { createFrameUniforms } from './frameUniforms';
 import { createRenderTargets } from './renderTargets';
 import { createFrameStats } from './frameStats';
@@ -316,8 +317,24 @@ export const createRideScene = async (
   const surfaceLakes = lakeWater(isSceneryRoute(opts.route) ? opts.route.lakePolygons ?? [] : []);
   let rejectedOnWater = 0;
 
+  const routeCurve = waterCurve;
+  const curveLength = routeCurve.approximateLength(32);
+  const totalDistanceMeters =
+    isSceneryRoute(opts.route) && typeof opts.route.totalDistanceMeters === 'number'
+      ? Math.max(1, opts.route.totalDistanceMeters)
+      : Math.max(1, curveLength);
+  // #685 — the per-route extras' sources (`composePlacementsForRoute`); the
+  // tier-r registry fetch resolves empty on any failure so the engine boots.
+  const placementsRegistry: RoutePlacementsRegistry = await fetchRoutePlacementsRegistry(
+    assetUrl('').replace(/\/$/, ''),
+  );
+  // #1323 — the bridge approach ramps, before the pools so trees keep off them.
+  const ramps = planCourseRamps({
+    opts, routeCurve, totalDistanceMeters, waterEdgesForProgress, reliefForProgress: routeRelief, water: rejectOnWater, placementsRegistry,
+  });
+  const offPools = { contains: (x: number, z: number, m?: number) => rejectOnWater.contains(x, z, m) || ramps.footprint.contains(x, z, m) };
   // D7-a of #555: wire the scenery pass unconditionally.
-  const offWater = poolsOffWater(isSceneryRoute(opts.route) ? opts.route.pools : [], rejectOnWater);
+  const offWater = poolsOffWater(isSceneryRoute(opts.route) ? opts.route.pools : [], offPools);
   rejectedOnWater += offWater.rejected;
   const sceneryPoolInputs: PoolInput[] = offWater.pools;
   // Scenery pool telemetry starts fresh on each scene build so a reattach
@@ -800,12 +817,6 @@ export const createRideScene = async (
   };
   applyWaterState(isWaterState(opts.waterState) ? opts.waterState : DEFAULT_WATER_STATE);
 
-  const routeCurve = waterCurve;
-  const curveLength = routeCurve.approximateLength(32);
-  const totalDistanceMeters =
-    isSceneryRoute(opts.route) && typeof opts.route.totalDistanceMeters === 'number'
-      ? Math.max(1, opts.route.totalDistanceMeters)
-      : Math.max(1, curveLength);
   telemetry.route.hasCurve = true;
   telemetry.route.totalDistance = totalDistanceMeters;
 
@@ -824,17 +835,6 @@ export const createRideScene = async (
   telemetry.route.curveLength = curveLength;
   telemetry.route.selfParallel = parallelLegs.selfParallel;
 
-  // #685 wire-up — compose per-route extras from the three sources
-  // (`composePlacementsForRoute`): tier-r llm-cad (fetched from the
-  // served registry, empty today until #449 populates it), hand-
-  // authored `ROUTE_EXTRAS` (via `routeExtras`), synthetic bridges
-  // from the route's OSM crossings. The winning source feeds
-  // `placeFurniture` as its `extras` list; the function stays purely
-  // generic otherwise. The fetch resolves to an empty registry on a
-  // 404 / parse failure / network error so the engine still boots.
-  const placementsRegistry: RoutePlacementsRegistry = await fetchRoutePlacementsRegistry(
-    assetUrl('').replace(/\/$/, ''),
-  );
   // #1183 FR4 — the finish line the water paints its red/white band before.
   const finishLineFx = finishLineFor(routeCurve);
   // #1141 FR1 — the furniture, buoys and route GLBs, placed (`coursePlacement.ts`).
@@ -846,6 +846,7 @@ export const createRideScene = async (
     rejectOnWater,
     basinBuoyPlacements,
     placementsRegistry,
+    ramps,
     telemetry,
     rejectedOnWater,
     // #1146 FR7 — a club at the start: its people, pontoon, launch and racks.
