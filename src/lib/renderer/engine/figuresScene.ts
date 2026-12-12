@@ -8,8 +8,13 @@
  * plus a bicycle or a carried scull. `rideScene.ts` registers every part's
  * kit GLB on the scenery-mesh pass as a dynamic mesh.
  *
+ * #1324 adds riders: figures that stand in something that moves (the coach
+ * in the coach launch). A rider's root matrix comes from its vehicle each
+ * frame, it is drawn at every tier, and it never counts against the towpath
+ * cap, so a full bank of walkers can never push the coach out of the launch.
+ *
  * Kit frame: +X forward, +Y up, Z lateral, each part's origin at its joint
- * (see the `w03`..`w11` notes in `scripts/build_scenery.py`).
+ * (see the `w03`..`w13` notes in `scripts/scenery_kit/tier_w.py`).
  */
 import type { RouteCurve, CurvePoint } from '../math/curve';
 import { mat4, type Mat4 } from '../math/mat4';
@@ -36,18 +41,34 @@ export const FIGURE_KIT_IDS = {
   shin: 'w09-figure-shin',
   bicycle: 'w10-bicycle',
   scull: 'w11-scull-carried',
+  torsoCoach: 'w12-figure-torso-coach',
+  megaphone: 'w13-megaphone',
 } as const;
 
 export type FigureKitId = (typeof FIGURE_KIT_IDS)[keyof typeof FIGURE_KIT_IDS];
 
-/** Which torso each kind wears: walkers in jackets, runners and crews in rowing kit, cyclists in hi-vis. */
-const TORSO_OF: Readonly<Record<FigureKind, FigureKitId>> = {
+/** Every kind of figure drawn: the towpath and venue kinds, and the coach in the launch (#1324). */
+export type DrawnFigureKind = FigureKind | 'coach';
+
+/** Which torso each kind wears: walkers in jackets, runners and crews in rowing kit, cyclists in hi-vis, the coach in a club jacket. */
+const TORSO_OF: Readonly<Record<DrawnFigureKind, FigureKitId>> = {
   walker: FIGURE_KIT_IDS.torsoWalker,
   runner: FIGURE_KIT_IDS.torsoRower,
   cyclist: FIGURE_KIT_IDS.torsoCyclist,
   carrier: FIGURE_KIT_IDS.torsoRower,
   stander: FIGURE_KIT_IDS.torsoWalker,
+  coach: FIGURE_KIT_IDS.torsoCoach,
 };
+
+/** The parts the coach is made of: these load on every route, towpath or not (#1324). */
+export const COACH_FIGURE_KIT_IDS: readonly FigureKitId[] = [
+  FIGURE_KIT_IDS.torsoCoach,
+  FIGURE_KIT_IDS.head,
+  FIGURE_KIT_IDS.arm,
+  FIGURE_KIT_IDS.thigh,
+  FIGURE_KIT_IDS.shin,
+  FIGURE_KIT_IDS.megaphone,
+];
 
 /** Skeleton, metres (from the kit). */
 export const LEG_M = 0.88;
@@ -60,6 +81,8 @@ const HIP_Z = 0.095;
 const SADDLE: readonly [number, number] = [-0.2, 0.88];
 /** The carried scull's deck, above the hips, where the raised hands hold it. */
 const SCULL_LIFT_M = 1.18;
+/** The hand, from the shoulder down the arm (w07: hand centre at z=-620 mm). */
+export const ARM_HAND_M = 0.62;
 
 /** Figures drawn this far ahead of the boat, and behind (metres along the course). */
 export const FIGURE_DRAW_AHEAD_M = 160;
@@ -77,10 +100,22 @@ export const FIGURE_CAP_BY_TIER: Readonly<Record<string, number>> = {
 export const VENUE_MAX_DRAWN = 8;
 /** The most figures any tier draws; every part's instance buffer is sized from it. */
 export const FIGURE_MAX_DRAWN = 32;
+/** Riders drawn at once (the coach in the launch, #1324), on top of FIGURE_MAX_DRAWN. */
+export const FIGURE_MAX_RIDERS = 1;
 
 /** The instance cap each kit's dynamic mesh needs. */
-export const figureMeshCapacity = (id: FigureKitId): number =>
-  id === FIGURE_KIT_IDS.arm || id === FIGURE_KIT_IDS.thigh || id === FIGURE_KIT_IDS.shin ? FIGURE_MAX_DRAWN * 2 : FIGURE_MAX_DRAWN;
+export const figureMeshCapacity = (id: FigureKitId): number => {
+  if (id === FIGURE_KIT_IDS.torsoCoach || id === FIGURE_KIT_IDS.megaphone) return FIGURE_MAX_RIDERS;
+  const bodies = FIGURE_MAX_DRAWN + FIGURE_MAX_RIDERS;
+  return id === FIGURE_KIT_IDS.arm || id === FIGURE_KIT_IDS.thigh || id === FIGURE_KIT_IDS.shin ? bodies * 2 : bodies;
+};
+
+/** A figure standing in a moving vehicle: its root (feet, metres, world) and its pose this frame. */
+export interface FigureRider {
+  root: Mat4;
+  kind: 'coach';
+  pose: FigurePose;
+}
 
 /** Where on the bank a towpath figure stands: signed lateral (placeBoat's + side) and ground height. */
 export type BankPlacement = (s: number, side: BankSide, offsetMeters: number) => { d: number; y: number };
@@ -98,8 +133,11 @@ export interface FiguresTelemetry {
 
 export interface FiguresScene {
   readonly figures: TowpathFigure[];
-  /** Step every figure `dt` seconds and return this frame's instances per kit id. */
-  update(boatS: number, dt: number): ReadonlyMap<FigureKitId, Mat4[]>;
+  /**
+   * Step every figure `dt` seconds and return this frame's instances per kit
+   * id, with this frame's riders (#1324) drawn after the bank's people.
+   */
+  update(boatS: number, dt: number, riders?: readonly FigureRider[]): ReadonlyMap<FigureKitId, Mat4[]>;
   /** Adds figures (the start venue's crews, #1146 FR7). */
   add(extra: readonly TowpathFigure[]): void;
   readonly telemetry: FiguresTelemetry;
@@ -118,6 +156,26 @@ export const jointChild = (out: Mat4, parent: Mat4, tx: number, ty: number, tz: 
   out[0] = x0 * c + y0 * s; out[1] = x1 * c + y1 * s; out[2] = x2 * c + y2 * s; out[3] = 0;
   out[4] = -x0 * s + y0 * c; out[5] = -x1 * s + y1 * c; out[6] = -x2 * s + y2 * c; out[7] = 0;
   out[8] = p[8] ?? 0; out[9] = p[9] ?? 0; out[10] = p[10] ?? 0; out[11] = 0;
+  out[12] = ox; out[13] = oy; out[14] = oz; out[15] = 1;
+  return out;
+};
+
+/**
+ * out = parent · T(tx, ty, tz) · Ry(yaw): a body turned about the vertical.
+ * + yaw turns its forward (+X) toward +Z, as routeFrameMatrix's heading does.
+ */
+export const yawChild = (out: Mat4, parent: Mat4, tx: number, ty: number, tz: number, yaw: number): Mat4 => {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const p = parent;
+  const ox = (p[0] ?? 0) * tx + (p[4] ?? 0) * ty + (p[8] ?? 0) * tz + (p[12] ?? 0);
+  const oy = (p[1] ?? 0) * tx + (p[5] ?? 0) * ty + (p[9] ?? 0) * tz + (p[13] ?? 0);
+  const oz = (p[2] ?? 0) * tx + (p[6] ?? 0) * ty + (p[10] ?? 0) * tz + (p[14] ?? 0);
+  const x0 = p[0] ?? 0, x1 = p[1] ?? 0, x2 = p[2] ?? 0;
+  const z0 = p[8] ?? 0, z1 = p[9] ?? 0, z2 = p[10] ?? 0;
+  out[0] = x0 * c + z0 * s; out[1] = x1 * c + z1 * s; out[2] = x2 * c + z2 * s; out[3] = 0;
+  out[4] = p[4] ?? 0; out[5] = p[5] ?? 0; out[6] = p[6] ?? 0; out[7] = 0;
+  out[8] = -x0 * s + z0 * c; out[9] = -x1 * s + z1 * c; out[10] = -x2 * s + z2 * c; out[11] = 0;
   out[12] = ox; out[13] = oy; out[14] = oz; out[15] = 1;
   return out;
 };
@@ -159,14 +217,20 @@ export class FigurePartPool {
 }
 
 /** Emits one posed figure's parts, from its root matrix on the ground. */
-export const emitFigure = (pool: FigurePartPool, root: Mat4, kind: FigureKind, pose: FigurePose): void => {
+export const emitFigure = (pool: FigurePartPool, root: Mat4, kind: DrawnFigureKind, pose: FigurePose): void => {
   const cycling = kind === 'cyclist';
   if (cycling) pool.emit(FIGURE_KIT_IDS.bicycle, root);
   const pelvis = jointChild(pool.take(), root, cycling ? SADDLE[0] : 0, (cycling ? SADDLE[1] : LEG_M) + pose.bob, 0, 0);
   const torso = jointChild(pool.take(), pelvis, 0, 0, 0, -pose.lean);
   pool.emit(TORSO_OF[kind], torso);
   pool.emit(FIGURE_KIT_IDS.head, jointChild(pool.take(), torso, 0, NECK_M, 0, pose.lean * 0.6));
-  pool.emit(FIGURE_KIT_IDS.arm, jointChild(pool.take(), torso, 0, SHOULDER_Y, SHOULDER_Z, pose.shoulderL));
+  const armL = jointChild(pool.take(), torso, 0, SHOULDER_Y, SHOULDER_Z, pose.shoulderL);
+  pool.emit(FIGURE_KIT_IDS.arm, armL);
+  // The coach's megaphone in the hand, its bell kept level and pointing the
+  // way the coach faces (the arm's and the torso's pitch both undone).
+  if (kind === 'coach') {
+    pool.emit(FIGURE_KIT_IDS.megaphone, jointChild(pool.take(), armL, 0, -ARM_HAND_M, 0, pose.lean - pose.shoulderL));
+  }
   pool.emit(FIGURE_KIT_IDS.arm, jointChild(pool.take(), torso, 0, SHOULDER_Y, -SHOULDER_Z, pose.shoulderR));
   const thighL = jointChild(pool.take(), pelvis, 0, 0, HIP_Z, pose.hipL);
   const thighR = jointChild(pool.take(), pelvis, 0, 0, -HIP_Z, pose.hipR);
@@ -207,7 +271,7 @@ export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
       figures.push(...extra);
       telemetry.total = figures.length;
     },
-    update(boatS, dt) {
+    update(boatS, dt, riders) {
       stepTowpathFigures(figures, dt, totalMetres, lookup);
       pool.reset();
       telemetry.near.length = 0;
@@ -244,6 +308,13 @@ export const createFiguresScene = (opts: FiguresSceneOptions): FiguresScene => {
         const root = routeFrameMatrix(pool.take(), curve, totalMetres, f.s, d, f.direction === 1 ? 0 : Math.PI, y, scratch, 1);
         emitFigure(pool, root, f.kind, figurePose(GAIT_OF[f.kind], f.phase, pose));
         telemetry.near.push({ kind: f.kind, s: f.s, d, phase: f.phase, gapM: Math.hypot(f.s - boatS, d) });
+      }
+      // #1324 — riders, at every tier, outside the towpath cap.
+      if (riders) {
+        for (let i = 0; i < riders.length && i < FIGURE_MAX_RIDERS; i++) {
+          const r = riders[i]!;
+          emitFigure(pool, r.root, r.kind, r.pose);
+        }
       }
       telemetry.drawn = drawable.length;
       telemetry.parts = pool.parts;

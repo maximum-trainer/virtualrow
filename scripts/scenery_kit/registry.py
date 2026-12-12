@@ -22,6 +22,8 @@ from .tier_w import (  # noqa: F401
     w09,
     w10,
     w11,
+    w12,
+    w13,
 )
 from .tier_a import (  # noqa: F401
     a01,
@@ -378,6 +380,8 @@ MODELS.update({
     "w09-figure-shin": w09,
     "w10-bicycle": w10,
     "w11-scull-carried": w11,
+    "w12-figure-torso-coach": w12,
+    "w13-megaphone": w13,
 })
 
 # Models whose LOD1 is authored (`--lod lod1`) rather than simplified from LOD0.
