@@ -202,7 +202,7 @@
         59.981349945068345
       ],
       "simplified": true,
-      "boundsDrift": 0.00001
+      "boundsDrift": 1e-05
     },
     "b01-boathouse-new-england": {
       "path": "public/assets/scenery/tier-b/b01-boathouse-new-england.glb",
@@ -1273,7 +1273,7 @@
         2899.9999999999995
       ],
       "simplified": true,
-      "boundsDrift": 0.00008
+      "boundsDrift": 8e-05
     },
     "f08-bank-pile-revetment": {
       "path": "public/assets/scenery/tier-f/f08-bank-pile-revetment.glb",
@@ -1341,7 +1341,7 @@
         26852.666015624993
       ],
       "simplified": true,
-      "boundsDrift": 0.00007
+      "boundsDrift": 7e-05
     },
     "f12-bluff-steep": {
       "path": "public/assets/scenery/tier-f/f12-bluff-steep.glb",
@@ -1358,7 +1358,7 @@
         12500.000000000002
       ],
       "simplified": true,
-      "boundsDrift": 0.00001
+      "boundsDrift": 1e-05
     },
     "f13-cliff-face": {
       "path": "public/assets/scenery/tier-f/f13-cliff-face.glb",
@@ -1409,7 +1409,7 @@
         3999.715576171874
       ],
       "simplified": true,
-      "boundsDrift": 0.00003
+      "boundsDrift": 3e-05
     },
     "f16-island-wooded": {
       "path": "public/assets/scenery/tier-f/f16-island-wooded.glb",
@@ -1528,7 +1528,7 @@
         1001.8375854492185
       ],
       "simplified": true,
-      "boundsDrift": 0.00004
+      "boundsDrift": 4e-05
     },
     "f23-driftwood-log": {
       "path": "public/assets/scenery/tier-f/f23-driftwood-log.glb",
@@ -1545,7 +1545,7 @@
         548.7359008789062
       ],
       "simplified": true,
-      "boundsDrift": 0.00008
+      "boundsDrift": 8e-05
     },
     "f24-deadfall-branch-pile": {
       "path": "public/assets/scenery/tier-f/f24-deadfall-branch-pile.glb",
@@ -1562,7 +1562,7 @@
         981.6242675781249
       ],
       "simplified": true,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "f25-bramble-scrub": {
       "path": "public/assets/scenery/tier-f/f25-bramble-scrub.glb",
@@ -1919,7 +1919,7 @@
         2998.8195800781255
       ],
       "simplified": true,
-      "boundsDrift": 0.00001
+      "boundsDrift": 1e-05
     },
     "f46-hill-ridge-far": {
       "path": "public/assets/scenery/tier-f/f46-hill-ridge-far.glb",
@@ -2293,7 +2293,7 @@
         1598.8161621093752
       ],
       "simplified": true,
-      "boundsDrift": 0.00001
+      "boundsDrift": 1e-05
     },
     "d-us-07-mid-rise-office": {
       "path": "public/assets/scenery/tier-d/d-us-07-mid-rise-office.glb",
@@ -5751,7 +5751,7 @@
         1009.9999999999999
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "a09-gazebo-hexagonal.lod0_hq": {
       "path": "public/assets/scenery/tier-a/a09-gazebo-hexagonal.lod0_hq.glb",
@@ -5819,7 +5819,7 @@
         300
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "b01-boathouse-new-england.lod0_hq": {
       "path": "public/assets/scenery/tier-b/b01-boathouse-new-england.lod0_hq.glb",
@@ -5887,7 +5887,7 @@
         1499.9999999999998
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "b05-quay-wall-stone.lod0_hq": {
       "path": "public/assets/scenery/tier-b/b05-quay-wall-stone.lod0_hq.glb",
@@ -5904,7 +5904,7 @@
         700.0000000000006
       ],
       "simplified": false,
-      "boundsDrift": 0.00006
+      "boundsDrift": 6e-05
     },
     "b06-wharf-warehouse.lod0_hq": {
       "path": "public/assets/scenery/tier-b/b06-wharf-warehouse.lod0_hq.glb",
@@ -5955,7 +5955,7 @@
         12249.999999999998
       ],
       "simplified": false,
-      "boundsDrift": 0.00001
+      "boundsDrift": 1e-05
     },
     "c01-bridge-arch-masonry.lod0_hq": {
       "path": "public/assets/scenery/tier-c/c01-bridge-arch-masonry.lod0_hq.glb",
@@ -6006,7 +6006,7 @@
         4250.000000000001
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "c04-bridge-rail-girder.lod0_hq": {
       "path": "public/assets/scenery/tier-c/c04-bridge-rail-girder.lod0_hq.glb",
@@ -6414,7 +6414,7 @@
         8150.000000000001
       ],
       "simplified": false,
-      "boundsDrift": 0.00003
+      "boundsDrift": 3e-05
     },
     "d-ce-02-panelak-block.lod0_hq": {
       "path": "public/assets/scenery/tier-d/d-ce-02-panelak-block.lod0_hq.glb",
@@ -6499,7 +6499,7 @@
         7150
       ],
       "simplified": false,
-      "boundsDrift": 0.00003
+      "boundsDrift": 3e-05
     },
     "d-gb-03-riverside-pub.lod0_hq": {
       "path": "public/assets/scenery/tier-d/d-gb-03-riverside-pub.lod0_hq.glb",
@@ -6806,7 +6806,7 @@
         15150
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "d-us-04-collegiate-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-d/d-us-04-collegiate-tower.lod0_hq.glb",
@@ -6823,7 +6823,7 @@
         6400.000000000006
       ],
       "simplified": false,
-      "boundsDrift": 0.00001
+      "boundsDrift": 1e-05
     },
     "d-us-05-water-tower.lod0_hq": {
       "path": "public/assets/scenery/tier-d/d-us-05-water-tower.lod0_hq.glb",
@@ -7253,7 +7253,7 @@
         2899.9999999999995
       ],
       "simplified": false,
-      "boundsDrift": 0.00003
+      "boundsDrift": 3e-05
     },
     "f08-bank-pile-revetment.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f08-bank-pile-revetment.lod0_hq.glb",
@@ -7491,7 +7491,7 @@
         499.99999999999994
       ],
       "simplified": false,
-      "boundsDrift": 0.00004
+      "boundsDrift": 4e-05
     },
     "f22-shingle-scatter.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f22-shingle-scatter.lod0_hq.glb",
@@ -7593,7 +7593,7 @@
         1114.6126708984373
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "f28-floating-weed-mat.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f28-floating-weed-mat.lod0_hq.glb",
@@ -7661,7 +7661,7 @@
         700.0000000000001
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "f32-moored-cruiser.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f32-moored-cruiser.lod0_hq.glb",
@@ -7678,7 +7678,7 @@
         1300
       ],
       "simplified": false,
-      "boundsDrift": 0.00004
+      "boundsDrift": 4e-05
     },
     "f33-post-rail-fence.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f33-post-rail-fence.lod0_hq.glb",
@@ -7814,7 +7814,7 @@
         4199.442871093749
       ],
       "simplified": false,
-      "boundsDrift": 0.00002
+      "boundsDrift": 2e-05
     },
     "f41-telegraph-pole.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f41-telegraph-pole.lod0_hq.glb",
@@ -7899,7 +7899,7 @@
         2999.6198730468755
       ],
       "simplified": false,
-      "boundsDrift": 0.00006
+      "boundsDrift": 6e-05
     },
     "f46-hill-ridge-far.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f46-hill-ridge-far.lod0_hq.glb",
@@ -7916,7 +7916,7 @@
         29977.80273437499
       ],
       "simplified": false,
-      "boundsDrift": 0.00001
+      "boundsDrift": 1e-05
     },
     "f47-skyline-strip.lod0_hq": {
       "path": "public/assets/scenery/tier-f/f47-skyline-strip.lod0_hq.glb",
@@ -8137,7 +8137,7 @@
         7899.987792968748
       ],
       "simplified": false,
-      "boundsDrift": 0.00006
+      "boundsDrift": 6e-05
     },
     "l-barnes-railway-bridge.lod0_hq": {
       "path": "public/assets/scenery/tier-l/l-barnes-railway-bridge.lod0_hq.glb",
@@ -10417,19 +10417,6 @@
       "simplified": true,
       "boundsDrift": 0
     },
-    "c20-ramp-road": {
-      "path": "public/assets/scenery/tier-c/c20-ramp-road.glb",
-      "bytesBefore": 24868,
-      "bytesAfter": 21044,
-      "trianglesBefore": 96,
-      "trianglesAfter": 96,
-      "bounds": [
-        -5000,
-        -600.000000000001,
-        -5049.999999999999,
-        5000,
-        1100.000000000001,
-        5049.999999999999
     "w12-figure-torso-coach": {
       "path": "public/assets/scenery/tier-w/w12-figure-torso-coach.glb",
       "bytesBefore": 49712,
@@ -10443,6 +10430,40 @@
         177,
         579.9999999999999,
         210.00000000000006
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "w13-megaphone": {
+      "path": "public/assets/scenery/tier-w/w13-megaphone.glb",
+      "bytesBefore": 52248,
+      "bytesAfter": 25308,
+      "trianglesBefore": 1516,
+      "trianglesAfter": 1362,
+      "bounds": [
+        -80,
+        -69.99999999999999,
+        -117.96332550048824,
+        320,
+        197.99999999999994,
+        117.96332550048827
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "c20-ramp-road": {
+      "path": "public/assets/scenery/tier-c/c20-ramp-road.glb",
+      "bytesBefore": 24868,
+      "bytesAfter": 21044,
+      "trianglesBefore": 96,
+      "trianglesAfter": 96,
+      "bounds": [
+        -5000,
+        -600.000000000001,
+        -5049.999999999999,
+        5000,
+        1100.000000000001,
+        5049.999999999999
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -10545,19 +10566,6 @@
         5000,
         1.1102230246251565e-12,
         13999.999999999995
-    "w13-megaphone": {
-      "path": "public/assets/scenery/tier-w/w13-megaphone.glb",
-      "bytesBefore": 52248,
-      "bytesAfter": 25308,
-      "trianglesBefore": 1516,
-      "trianglesAfter": 1362,
-      "bounds": [
-        -80,
-        -69.99999999999999,
-        -117.96332550048824,
-        320,
-        197.99999999999994,
-        117.96332550048827
       ],
       "simplified": true,
       "boundsDrift": 0
