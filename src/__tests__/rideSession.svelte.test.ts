@@ -657,6 +657,68 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
+  describe('#1145 — On-water mode (Dan 12-12: on-water mode only, 1x)', () => {
+    const onWater = { mode: 'on-water' as const, classFactor: 0.86, headwindMps: 0 };
+
+    it('frame() moves the boat at the on-water share and slows the pace', () => {
+      const { ride, session, pm5 } = setup({ route: route(2), deps: { onWaterSettings: () => onWater } });
+      const teardown = ride.init();
+      session.sessionActive = true;
+      session.sessionState = 'active';
+      const stop = $effect.root(() => {
+        pm5.emit('data', packet({ distance: 100, pace: 120, cadence: 24, elapsedTime: 30 }));
+        flushSync();
+        ride.frame();
+        pm5.emit('data', packet({ distance: 300, pace: 120, cadence: 24, elapsedTime: 75 }));
+        flushSync();
+        const f = ride.frame();
+        expect(f.distanceMeters ?? 0).toBeLessThan(300);
+        expect(f.distanceMeters ?? 0).toBeGreaterThan(200);
+        expect(f.paceSPer500 ?? 0).toBeGreaterThan(120);
+        expect(ride.onWaterShare ?? 0).toBeGreaterThan(0.8);
+        expect(ride.onWaterShare ?? 1).toBeLessThan(0.9);
+      });
+      stop();
+      teardown();
+    });
+
+    it('Erg mode leaves the frame on the PM5 reading and shows no share', () => {
+      const { ride, session, pm5 } = setup({
+        route: route(2),
+        deps: { onWaterSettings: () => ({ ...onWater, mode: 'erg' as const }) },
+      });
+      const teardown = ride.init();
+      session.sessionActive = true;
+      session.sessionState = 'active';
+      const stop = $effect.root(() => {
+        pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
+        flushSync();
+        const f = ride.frame();
+        expect(f.distanceMeters).toBe(300);
+        expect(f.paceSPer500).toBe(118);
+        expect(ride.onWaterShare).toBeNull();
+      });
+      stop();
+      teardown();
+    });
+
+    it('FR3: the logged session still gets the erg metres', () => {
+      const { ride, session, pm5, deps } = setup({ route: route(2), deps: { onWaterSettings: () => onWater } });
+      const teardown = ride.init();
+      session.sessionActive = true;
+      session.sessionState = 'active';
+      const stop = $effect.root(() => {
+        pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
+        flushSync();
+        ride.frame();
+        const logged = vi.mocked(deps.workoutService.updateSessionWithPM5Data).mock.calls.at(-1)?.[0];
+        expect(logged?.distance).toBe(300);
+      });
+      stop();
+      teardown();
+    });
+  });
+
   describe('#1139 FR3 — structured rest (D1, Dan 12-12: the boat keeps following PM5 metres)', () => {
     const resting = { currentSegment: { type: 'rest' } } as unknown as WorkoutProgress;
     const working = { currentSegment: { type: 'work' } } as unknown as WorkoutProgress;
