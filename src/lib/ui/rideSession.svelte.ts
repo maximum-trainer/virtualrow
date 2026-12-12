@@ -45,6 +45,7 @@ import {
   loadSessions,
   loadBestSessionOnRoute,
 } from '../adapters/localStorageWorkoutStore';
+import { OnWaterRide, storedOnWaterSettings, type OnWaterSettings } from './onWaterRide';
 import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
 import { beginRowPerformance, readRowPerformance, type RowPerformanceSummary } from '../renderer/rowPerformance';
 import { demoteAutoTier } from '../adapters/autoTierStore';
@@ -147,6 +148,8 @@ export interface RideSessionDeps {
   rowPerformance: { begin(): void; read(): RowPerformanceSummary | null };
   /** #1187 FR5 — start the next `auto` row a tier below this one. */
   demoteAutoTier: (from: RowPerformanceSummary['tier']) => void;
+  /** #1145 — Erg / On-water mode, factor and headwind (the stored choices by default). */
+  onWaterSettings: () => OnWaterSettings;
 }
 
 const defaultDeps = (): RideSessionDeps => ({
@@ -164,6 +167,7 @@ const defaultDeps = (): RideSessionDeps => ({
   shipGameSession,
   rowPerformance: { begin: beginRowPerformance, read: readRowPerformance },
   demoteAutoTier: (from) => demoteAutoTier(from),
+  onWaterSettings: storedOnWaterSettings,
 });
 
 export class RideSessionStore {
@@ -214,6 +218,10 @@ export class RideSessionStore {
   completedSession = $state<WorkoutSession | null>(null);
   guestCompletedSession = $state<WorkoutSession | null>(null);
   completedSessionWasDemo = $state(false);
+  /** #1145 — On-water mode: the scene's metres and the ghost race, never the log. */
+  readonly #onWater = new OnWaterRide();
+  /** #1145 FR2 — the HUD's "on-water estimate" label: the share of erg speed, or null in Erg mode. */
+  onWaterShare = $state<number | null>(null);
   /**
    * The challenge this row is being rowed against (#415 Phase 4). Set by
    * the Challenges screen's "Row this course" / "Race this time" buttons;
@@ -474,15 +482,19 @@ export class RideSessionStore {
     // #1121 — session-relative distance: on a mid-piece PM5 connect the ghost
     // should sit 12.5 m ahead for a 2:00 pace rower who has just covered 10 m,
     // not 1262.5 m ahead because the raw PM5 distance starts at 1250 m.
-    const rowerMeters = (this.reading?.d as number | undefined) ?? 0;
-    const started = this.workoutElapsedTimeMs > 0 && rowerMeters > 0;
+    const ergMeters = (this.reading?.d as number | undefined) ?? 0;
+    // #1145 — in On-water mode the race is on the water: the boat's
+    // on-water metres against the ghost put on the water the same way.
+    const onWater = this.#deps.onWaterSettings();
+    const rowerMeters = onWater.mode === 'on-water' ? this.#onWaterMetres(ergMeters, onWater) : ergMeters;
+    const started = this.workoutElapsedTimeMs > 0 && ergMeters > 0;
     // #1191 FR3 — ghost gap reads the wall-clock elapsed, not the PM5
     // elapsed, so resting in Just Row still widens the gap.
     // #1191 FR4 — cap the ghost's metres at the route length so the HUD
     // gap freezes at the finishing margin once the ghost has finished.
     const routeMetres = (this.#routes.selectedRoute?.distance ?? 0) * 1000;
     const ghostMetres = ghostDistanceAt(
-      ghost,
+      this.#onWater.ghost(ghost, onWater) ?? ghost,
       this.ghostElapsedMs / 1000,
       routeMetres > 0 ? routeMetres : Infinity,
     );
@@ -852,15 +864,29 @@ export class RideSessionStore {
     this.guestCompletedSession = null;
   }
 
+  /** #1145 — the boat's on-water metres for the ghost gap (the frame keeps the odometer current). */
+  #onWaterMetres(ergMeters: number, settings: OnWaterSettings): number {
+    const last = this.#onWater.lastMetres;
+    return last !== null && settings.mode === 'on-water' ? last : ergMeters * settings.classFactor;
+  }
+
   /** The per-frame snapshot the engine pulls through the canvas seam. */
   frame(): RideFrame {
     // #1121 — the engine reads session-relative distance from the reading,
     // so the boat position and the ghost gap use the same offset-free metres.
     const r = this.reading;
+    // #1145 — On-water mode moves the boat at the on-water share of erg
+    // speed; Erg mode passes the reading through. The log never sees this.
+    const onWater = this.#deps.onWaterSettings();
+    const scene = this.#onWater.scene((r?.d as number | undefined) ?? null, (r?.pace as number | undefined) ?? null, onWater);
+    const share = onWater.mode === 'on-water' ? scene.share : null;
+    if (share !== this.onWaterShare && (share === null || this.onWaterShare === null || Math.abs(share - this.onWaterShare) > 0.005)) {
+      this.onWaterShare = share;
+    }
     return {
-      paceSPer500: (r?.pace as number | undefined) ?? null,
+      paceSPer500: scene.paceSPer500,
       // #1139 D1 (Dan 12-12) — the boat keeps following PM5 metres on a rest.
-      distanceMeters: (r?.d as number | undefined) ?? null,
+      distanceMeters: scene.metres,
       cadence: (r?.spm as number | undefined) ?? null,
       isPlaying: this.#session.sessionActive && this.#session.sessionState === 'active',
       holdBoat: this.startSequence.holdBoat,
@@ -873,11 +899,14 @@ export class RideSessionStore {
       // #1191 FR3 — wall-clock ghost elapsed, not the PM5's. A rest in
       // Just Row leaves the HUD elapsed frozen but still moves the ghost.
       ghostElapsedSeconds: this.ghostElapsedMs / 1000,
-      ghost: this.ghostSource,
+      ghost: this.#onWater.ghost(this.ghostSource, onWater),
       // #970 — slots 1..N as resolved ghost sources, for the engine to draw
       // alongside slot 0 as extra sculls. The HUD gap-to-ghost stays on slot
       // 0 (`ghostSource` above) by design.
-      extraGhosts: this.extraGhostSources,
+      extraGhosts:
+        onWater.mode === 'on-water'
+          ? this.extraGhostSources.map((g) => this.#onWater.ghost(g, onWater) ?? g)
+          : this.extraGhostSources,
       // #1191 FR6 — per-slot label text; the engine pairs each with its
       // slot hue and floats a chip over each ghost within 150 m.
       ghostLabels: this.#ghostLabels,
