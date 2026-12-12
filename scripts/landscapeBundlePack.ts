@@ -18,10 +18,14 @@ import {
   type LandscapeBundleV1,
 } from '../src/lib/adapters/landscapeBundle';
 import type { OverpassElement } from '../src/lib/adapters/routeEnrichmentService';
+import type { SerializedLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
+import { latLngToMeters } from '../src/lib/utils/geoUtils';
 import type { Coordinate } from '../src/lib/types/index';
 
 export const serializeBundleFile = (doc: unknown): string => `${JSON.stringify(doc)}\n`;
-export const gzBytes = (text: string): number => gzipSync(text, { level: 9 }).length;
+// The default zlib level, as the contract test measures it: a level-9
+// reading is ~4% smaller and let a 405 kB file through as 396 kB (#1181).
+export const gzBytes = (text: string): number => gzipSync(text).length;
 
 const metres = (a: Coordinate, b: Coordinate) =>
   Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
@@ -33,11 +37,17 @@ const elementCentre = (element: OverpassElement): Coordinate | null => {
   return { lat: sum.lat / points.length, lng: sum.lng / points.length };
 };
 
+type Footprint = NonNullable<SerializedLandscapeRecord['built']>['footprints'][number];
+type Fittable = { readonly scenery: OverpassElement[]; readonly landscape?: SerializedLandscapeRecord | null };
+
 /**
  * Test case 6 — a file over the budget loses the buildings farthest from the
- * route first, the way the enrichment cache already trims (#1040 FR7).
+ * route first, the way the enrichment cache already trims (#1040 FR7). Both
+ * kinds count: the scenery answer's buildings and, since #1233 lets a city's
+ * built-form query finish, the landscape record's footprints. The record's
+ * scene XZ is metres from the route's first point (`routeFrame`).
  */
-export const withinBudget = <T extends { readonly scenery: OverpassElement[] }>(
+export const withinBudget = <T extends Fittable>(
   doc: T,
   route: readonly Coordinate[],
   budget: number = LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES,
@@ -45,21 +55,43 @@ export const withinBudget = <T extends { readonly scenery: OverpassElement[] }>(
   let text = serializeBundleFile(doc);
   if (gzBytes(text) <= budget) return { doc, trimmed: 0 };
   const thinned = route.filter((_, i) => i % 4 === 0);
+  const origin = route[0];
+  const sceneRoute = origin
+    ? thinned.map((p) => {
+        const m = latLngToMeters(p.lat, p.lng, origin.lat, origin.lng);
+        return [m.x, -m.y] as const;
+      })
+    : [];
   const distance = (element: OverpassElement) => {
     const centre = elementCentre(element);
     return centre ? Math.min(...thinned.map((p) => metres(centre, p))) : 0;
   };
-  const buildings = doc.scenery
-    .filter((e) => e.tags?.['building'] !== undefined)
-    .map((e) => ({ e, d: distance(e) }))
+  const footprintDistance = (f: Footprint) => {
+    if (f.points.length === 0 || sceneRoute.length === 0) return 0;
+    const x = f.points.reduce((sum, p) => sum + p[0], 0) / f.points.length;
+    const z = f.points.reduce((sum, p) => sum + p[1], 0) / f.points.length;
+    return Math.min(...sceneRoute.map(([px, pz]) => Math.hypot(x - px, z - pz)));
+  };
+  const built = doc.landscape?.built;
+  const candidates: Array<object> = [
+    ...doc.scenery.filter((e) => e.tags?.['building'] !== undefined).map((e) => ({ item: e as object, d: distance(e) })),
+    ...(built?.footprints ?? []).map((f) => ({ item: f as object, d: footprintDistance(f) })),
+  ]
     .sort((a, b) => b.d - a.d)
-    .map(({ e }) => e);
-  const dropped = new Set<OverpassElement>();
+    .map(({ item }) => item);
+  const dropped = new Set<object>();
   let current = doc;
-  while (gzBytes(text) > budget && dropped.size < buildings.length) {
-    const step = Math.max(1, Math.ceil((buildings.length - dropped.size) / 10));
-    for (const e of buildings.slice(dropped.size, dropped.size + step)) dropped.add(e);
-    current = { ...doc, scenery: doc.scenery.filter((e) => !dropped.has(e)), trimmed: { buildings: dropped.size } };
+  while (gzBytes(text) > budget && dropped.size < candidates.length) {
+    const step = Math.max(1, Math.ceil((candidates.length - dropped.size) / 10));
+    for (const item of candidates.slice(dropped.size, dropped.size + step)) dropped.add(item);
+    current = {
+      ...doc,
+      scenery: doc.scenery.filter((e) => !dropped.has(e)),
+      ...(doc.landscape && built
+        ? { landscape: { ...doc.landscape, built: { ...built, footprints: built.footprints.filter((f) => !dropped.has(f)) } } }
+        : {}),
+      trimmed: { buildings: dropped.size },
+    };
     text = serializeBundleFile(current);
   }
   return { doc: current, trimmed: dropped.size };
@@ -101,10 +133,10 @@ export const packBundle = (
     trimmed += fitted.trimmed;
     return fitted.doc;
   });
-  const head: LandscapeBundleV1 = {
-    ...baked,
-    scenery: [],
-    chunks: chunks.map(({ index, fromM, toM }) => ({ index, fromM, toM })),
-  };
-  return { head, chunks, trimmed, lengthM };
+  const fittedHead = withinBudget<LandscapeBundleV1>(
+    { ...baked, scenery: [], chunks: chunks.map(({ index, fromM, toM }) => ({ index, fromM, toM })) },
+    route,
+    budget,
+  );
+  return { head: fittedHead.doc, chunks, trimmed: trimmed + fittedHead.trimmed, lengthM };
 };
