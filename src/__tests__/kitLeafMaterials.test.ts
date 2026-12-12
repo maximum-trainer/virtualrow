@@ -112,6 +112,7 @@ describe('the cypress is foliage (#1185 FR3, AC)', () => {
   it('an HQ rung keeps its species: a pine HQ is evergreen too', () => {
     expect(kitBaseId('e07-eastern-white-pine.lod0_hq')).toBe('e07-eastern-white-pine');
     expect(kitBaseId('e07-eastern-white-pine.lod1')).toBe('e07-eastern-white-pine');
+    expect(kitBaseId('e07-eastern-white-pine.far')).toBe('e07-eastern-white-pine'); // #1184 FR1
     expect(EVERGREEN_KIT_IDS).toContain(kitBaseId('e28-mediterranean-stone-pine.lod0_hq'));
   });
 });

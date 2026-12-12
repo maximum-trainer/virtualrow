@@ -33,7 +33,7 @@ export const KIT_WOOD_HEX = ['#5A4A3A', '#4A423A', '#060604'];
 export const NON_TREE_IDS = ['e11-reed-bed-clump', 'e13-mown-bank-grass', 'e14-autumn-leaf-litter'];
 
 /** The kit id of a file name, without its rung suffix. */
-export const kitIdOf = (file) => path.basename(file).replace(/(\.lod1|\.lod0_hq)?\.glb$/, '');
+export const kitIdOf = (file) => path.basename(file).replace(/(\.lod1|\.lod0_hq|\.far)?\.glb$/, '');
 
 /** #1185 FR2 — is material `name` (as build_scenery names them) foliage in model `id`? */
 export const isKitLeaf = (id, name) => {
