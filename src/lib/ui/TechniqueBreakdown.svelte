@@ -259,20 +259,24 @@
   .technique-shape-target {
     opacity: 0.7;
   }
+  /* The summary modal is light (--surface-primary): keep band text dark
+     enough to read on it (#1109 laptop check). */
   .technique-shape-in .technique-shape-band {
-    color: #7fe0a0;
+    color: var(--color-success, #226622);
+    font-weight: 600;
   }
   .technique-shape-out .technique-shape-band,
   .technique-shape-late .technique-shape-band {
-    color: #ffc27f;
+    color: #8a4b00;
+    font-weight: 600;
   }
   .technique-interval {
     display: grid;
     gap: 0.5rem;
     padding: 0.75rem;
-    border: 1px solid rgba(127, 212, 255, 0.25);
+    border: 1px solid var(--border-color, #e2e8f0);
     border-radius: 8px;
-    background: rgba(8, 14, 20, 0.35);
+    background: var(--surface-secondary, #f0f4f8);
   }
   .technique-interval-header {
     display: flex;
