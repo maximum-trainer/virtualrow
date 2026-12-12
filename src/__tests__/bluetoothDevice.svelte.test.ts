@@ -81,7 +81,7 @@ describe('BluetoothDevice.svelte', () => {
     const hint = container.querySelector('[data-testid="drag-factor-hint"]');
     expect(hint).not.toBeNull();
     expect(hint?.querySelector('.drag-factor-value')?.textContent).toBe('124');
-    expect(hint?.textContent).toMatch(/Recommended 120–130 for women: in range/);
+    expect(hint?.textContent).toMatch(/Recommended 120–130 for heavyweight women: in range/);
   });
 
   it('renders the live metrics grid from a data event', async () => {
