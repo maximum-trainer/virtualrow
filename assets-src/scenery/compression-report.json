@@ -10416,6 +10416,40 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "w12-figure-torso-coach": {
+      "path": "public/assets/scenery/tier-w/w12-figure-torso-coach.glb",
+      "bytesBefore": 49712,
+      "bytesAfter": 27140,
+      "trianglesBefore": 1400,
+      "trianglesAfter": 1220,
+      "bounds": [
+        -176.77996826171875,
+        -60.00000000000002,
+        -209.99999999999986,
+        177,
+        579.9999999999999,
+        210.00000000000006
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "w13-megaphone": {
+      "path": "public/assets/scenery/tier-w/w13-megaphone.glb",
+      "bytesBefore": 52248,
+      "bytesAfter": 25308,
+      "trianglesBefore": 1516,
+      "trianglesAfter": 1362,
+      "bounds": [
+        -80,
+        -69.99999999999999,
+        -117.96332550048824,
+        320,
+        197.99999999999994,
+        117.96332550048827
+      ],
+      "simplified": true,
+      "boundsDrift": 0
     }
   }
 }

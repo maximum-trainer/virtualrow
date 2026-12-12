@@ -7,10 +7,14 @@ import {
   FIGURE_CAP_BY_TIER,
   FIGURE_DRAW_AHEAD_M,
   FIGURE_KIT_IDS,
+  FIGURE_MAX_DRAWN,
   createFiguresScene,
   figureMeshCapacity,
   jointChild,
+  yawChild,
+  type FigureRider,
 } from '../figuresScene';
+import { figurePose } from '../../../scenery/figurePose';
 import type { TowpathLookup } from '../../../scenery/towpathFigures';
 
 // A straight 2 km course along −z (the engine's forward).
@@ -109,5 +113,67 @@ describe('jointChild', () => {
     const knee = jointChild(mat4(), thigh, 0, -0.45, 0, 0);
     expect(at(knee, 12)).toBeGreaterThan(0.2);
     expect(at(knee, 13)).toBeLessThan(-0.35);
+  });
+});
+
+describe('figure riders: the coach in the launch (#1324)', () => {
+  const coachAt = (x: number, z: number, yaw: number): FigureRider => {
+    const root = yawChild(mat4(), mat4(), x, 0.45, z, yaw);
+    return { root, kind: 'coach', pose: figurePose('coach', 0.25) };
+  };
+
+  it('#1324: a rider (the coach) is drawn whole at every tier, even with nobody on the bank', () => {
+    for (const tier of ['basic', 'low', 'medium']) {
+      const scene = createFiguresScene({ curve: straight(), totalMetres: 2000, routeKey: 'r1', placeOnBank: onBank, tier });
+      const out = scene.update(0, 1 / 60, [coachAt(3, 4, 1)]);
+      const count = (id: string) => out.get(id as never)?.length ?? 0;
+      expect(count(FIGURE_KIT_IDS.torsoCoach)).toBe(1);
+      expect(count(FIGURE_KIT_IDS.head)).toBe(1);
+      expect(count(FIGURE_KIT_IDS.arm)).toBe(2);
+      expect(count(FIGURE_KIT_IDS.thigh)).toBe(2);
+      expect(count(FIGURE_KIT_IDS.shin)).toBe(2);
+      expect(count(FIGURE_KIT_IDS.megaphone)).toBe(1);
+      expect(count(FIGURE_KIT_IDS.torsoWalker)).toBe(0);
+      expect(scene.telemetry.drawn).toBe(0);
+    }
+  });
+
+  it('#1324: a full bank of figures never pushes the coach out — the meshes hold every body plus the rider', () => {
+    for (const id of Object.values(FIGURE_KIT_IDS)) {
+      const perBody = id === FIGURE_KIT_IDS.arm || id === FIGURE_KIT_IDS.thigh || id === FIGURE_KIT_IDS.shin ? 2 : 1;
+      if (id === FIGURE_KIT_IDS.torsoCoach || id === FIGURE_KIT_IDS.megaphone) expect(figureMeshCapacity(id)).toBe(1);
+      else expect(figureMeshCapacity(id)).toBe((FIGURE_MAX_DRAWN + 1) * perBody);
+    }
+    const scene = createFiguresScene({ curve: straight(), totalMetres: 2000, routeKey: 'busy', towpathAt: bothBanks, placeOnBank: onBank, tier: 'extra-high' });
+    const out = scene.update(0, 1 / 60, [coachAt(0, 0, 0)]);
+    expect(out.get(FIGURE_KIT_IDS.head)!.length).toBe(scene.telemetry.drawn + 1);
+    expect(out.get(FIGURE_KIT_IDS.torsoCoach)!.length).toBe(1);
+  });
+
+  it('#1324: the megaphone is in the hand, level, its bell pointing the way the coach faces', () => {
+    const yaw = 0.9;
+    const scene = createFiguresScene({ curve: straight(), totalMetres: 2000, routeKey: 'r1', placeOnBank: onBank, tier: 'basic' });
+    const out = scene.update(0, 1 / 60, [coachAt(1, 0, yaw)]);
+    const meg = out.get(FIGURE_KIT_IDS.megaphone)![0]!;
+    const k = 1000; // kit mm → m scale undone
+    // Bell axis (+X) is horizontal and along the coach's facing (cos yaw, 0, sin yaw).
+    expect(at(meg, 0) * k).toBeCloseTo(Math.cos(yaw), 6);
+    expect(at(meg, 1) * k).toBeCloseTo(0, 6);
+    expect(at(meg, 2) * k).toBeCloseTo(Math.sin(yaw), 6);
+    // Held at about chest height or above while raised, and within arm's reach of the coach.
+    expect(at(meg, 13)).toBeGreaterThan(0.45 + 1.1);
+    expect(Math.hypot(at(meg, 12) - 1, at(meg, 14))).toBeLessThan(0.75);
+  });
+
+  it('yawChild turns a body about the vertical, + toward +Z, and keeps it upright', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }), (yaw) => {
+        const m = yawChild(mat4(), mat4(), 1, 2, 3, yaw);
+        expect(at(m, 0)).toBeCloseTo(Math.cos(yaw), 6);
+        expect(at(m, 2)).toBeCloseTo(Math.sin(yaw), 6);
+        expect(at(m, 5)).toBeCloseTo(1, 6);
+        expect([at(m, 12), at(m, 13), at(m, 14)]).toEqual([1, 2, 3]);
+      }),
+    );
   });
 });
