@@ -103,16 +103,18 @@
         <button type="button" onclick={() => void copyLink()} data-testid="race-copy-link">Copy race link</button>
         {#if copied}<span role="status">Copied</span>{/if}
       </p>
-      <ol class="race-lobby-entries" data-testid="race-entries">
-        {#each race.entries as entry (entry.id)}
-          <li>
-            {entry.name}{entry.id === race.you ? ' (you)' : ''}
-            {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}</span>{/if}
-          </li>
-        {:else}
-          <li class="race-lobby-note">No crews yet.</li>
-        {/each}
-      </ol>
+      {#if race.entries.length > 0}
+        <ol class="race-lobby-entries" data-testid="race-entries">
+          {#each race.entries as entry (entry.id)}
+            <li>
+              {entry.name}{entry.id === race.you ? ' (you)' : ''}
+              {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}</span>{/if}
+            </li>
+          {/each}
+        </ol>
+      {:else}
+        <p class="race-lobby-note" data-testid="race-no-entries">No crews yet.</p>
+      {/if}
       {#if race.state === 'open' && !store.entered}
         <form class="race-lobby-form" data-testid="race-join" onsubmit={(e) => (e.preventDefault(), void join())}>
           <label>Name <input type="text" maxlength="40" placeholder={defaultName} bind:value={displayName} data-testid="race-name" /></label>
