@@ -122,7 +122,7 @@ function sessionWithCurves(curves: ForceCurveStroke[]) {
 }
 
 type DecodedRecord = { developerFields?: Record<string, unknown> };
-type DecodedDescription = { developerDataIndex: number; fieldDefinitionNumber: number; key: number; scale?: number; units?: string };
+type DecodedDescription = { developerDataIndex: number; fieldDefinitionNumber: number; key: number; scale?: number; units?: string; fieldName?: string };
 
 describe('FIT encoding of force curves (RITA standard field 60)', () => {
   it('declares the standard application id with protocol version 1', () => {
@@ -156,6 +156,40 @@ describe('FIT encoding of force curves (RITA standard field 60)', () => {
     expect(dev[keys[90]!]).toBe(ABSCISSA.handleDistanceUniformMm);
     expect(dev[keys[91]!]).toBe(350);
     expect(dev[keys[92]!]).toBe(5);
+  });
+
+  it('#1109 D2: writes rectangle index, peak position, catch gradient and finish plateau beside each curve', () => {
+    const msgs = decode(encodeSession(sessionWithCurves([stroke(2.5, [0, 100, 300, 200, 50])])));
+    const ours = (msgs.fieldDescriptionMesgs as DecodedDescription[]).filter((d) => d.developerDataIndex === 0);
+    const byNum = Object.fromEntries(ours.map((d) => [d.fieldDefinitionNumber, String(d.key)]));
+    expect(ours.filter((d) => [7, 8, 9, 10].includes(d.fieldDefinitionNumber)).map((d) => d.fieldName)).toEqual([
+      'rectangle_index',
+      'peak_position',
+      'catch_gradient',
+      'finish_plateau',
+    ]);
+    const records = msgs.recordMesgs as DecodedRecord[];
+    const dev = records[3]?.developerFields ?? {};
+    // Drive [100, 300, 200, 50]: mean 162.5 / peak 300 = 54 %, peak at 1/3 = 33 %,
+    // 70 % of peak first at the peak (33 %), nothing after it holds 210 N (0 %).
+    expect(dev[byNum[7]!]).toBe(54);
+    expect(dev[byNum[8]!]).toBe(33);
+    expect(dev[byNum[9]!]).toBe(33);
+    expect(dev[byNum[10]!]).toBe(0);
+    expect(records[2]?.developerFields?.[byNum[7]!]).toBeUndefined();
+  });
+
+  it('#1109 D1: a 0x0043 curve is described at its own 3.5/3 inch point spacing', () => {
+    const curve = [0, 100, 300, 200, 50];
+    const msgs = decode(encodeSession(sessionWithCurves([{ ...stroke(2.5, curve), axis: 'distance' }])));
+    const keys = Object.fromEntries(
+      (msgs.fieldDescriptionMesgs as DecodedDescription[])
+        .filter((d) => d.developerDataIndex === 1)
+        .map((d) => [d.fieldDefinitionNumber, String(d.key)]),
+    );
+    const dev = (msgs.recordMesgs as DecodedRecord[])[3]?.developerFields ?? {};
+    expect(dev[keys[90]!]).toBe(ABSCISSA.handleDistanceUniformMm);
+    expect(dev[keys[91]!]).toBe(30); // 29.6 mm, rounded
   });
 
   it('writes no RITA id or fields for a session without curves', () => {

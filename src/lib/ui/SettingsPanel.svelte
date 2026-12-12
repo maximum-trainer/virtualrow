@@ -13,6 +13,7 @@
   import { spokenCuesPreferenceStore } from '../adapters/spokenCuesPreferenceStore';
   import { spokenCuesService } from '../adapters/spokenCuesService';
   import { forceCurvePanelPreferenceStore } from '../adapters/forceCurvePanelPreferenceStore';
+  import { forceCurveCapturePreferenceStore } from '../adapters/forceCurveCapturePreferenceStore';
   import HudTilePicker from './HudTilePicker.svelte';
   import { WIDE_HUD_MIN_PX } from './rowHudPlan';
   import './SettingsPanel.css';
@@ -104,6 +105,15 @@
   function handleForceCurveToggle(next: boolean) {
     forceCurveOnPhones = next;
     forceCurvePanelPreferenceStore.setShowOnPhones(next);
+  }
+
+  // #1109 D5 — force-curve recording is on by default (Dan 12-12).
+  let forceCurveCapture = $state(forceCurveCapturePreferenceStore.get());
+  $effect(() => forceCurveCapturePreferenceStore.subscribe((next) => (forceCurveCapture = next)));
+
+  function handleForceCurveCaptureToggle(next: boolean) {
+    forceCurveCapture = next;
+    forceCurveCapturePreferenceStore.set(next);
   }
 
   function handleVoiceChange(uri: string) {
@@ -250,6 +260,20 @@
           A Concept2 PM5 sends the shape of every stroke. On a laptop the curve
           shows during the row; on a phone it takes the room the tiles need, so
           it is off until you turn it on.
+        </p>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            data-testid="settings-force-curve-capture"
+            checked={forceCurveCapture}
+            onchange={(e) => handleForceCurveCaptureToggle(e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label">Record force curves</span>
+        </label>
+        <p class="settings-helper">
+          Keeps every stroke's curve with the row for the Force analysis in the
+          summary and in the FIT file (a few kilobytes per row). Off, nothing is
+          kept and the PM5 is not asked for curves.
         </p>
       </section>
     </aside>

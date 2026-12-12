@@ -118,6 +118,7 @@ docs/
  observability.md                 # Telemetry, crash reports, issue triage
  d1.md                            # Cloudflare D1 operations reference
  fit-upload-verification.md       # intervals.icu FIT upload walkthrough
+ force-analysis.md                # PM5 force curves: sources, measures, where they go
  mobile-parity-matrix.md          # Mobile viewport + WebKit coverage
 ```
 

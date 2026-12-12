@@ -44,6 +44,8 @@ export interface PM5MessageData {
    * feeds this through `ForceCurveAssembler` to rebuild the per-stroke curve.
    */
   forceCurvePacket?: Uint8Array;
+  /** Raw bytes of one 0x0043 notification: force against handle travel (#1109 FR1). */
+  forceCurveDistancePacket?: Uint8Array;
   /** Interval count, from additional-status2 (0x0033). #999 FR1. */
   intervalCount?: number;
   /** Cumulative calories, from additional-status2. #999 FR1. */

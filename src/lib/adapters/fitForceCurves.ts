@@ -17,6 +17,8 @@
  * over 60) keep the later one.
  */
 import type { ActivitySample, ForceCurveStroke } from '../types/index';
+import { curveShape, type CurveShape } from '../domain/forceCurveMetrics';
+import { FORCE_CURVE_POINT_METRES } from './forceCurveAssembler';
 
 /** The standard's application id: uuid5(NAMESPACE_DNS, "rowingdata"). */
 export const RITA_APPLICATION_ID: readonly number[] = [
@@ -55,6 +57,8 @@ export interface RecordCurve {
   abscissaType: (typeof ABSCISSA)[keyof typeof ABSCISSA];
   /** Millimetres or milliseconds between points, per `abscissaType`. */
   sampleInterval: number;
+  /** #1109 D2 — the stroke's shape measures, written as our own four dev fields. */
+  shape?: CurveShape;
 }
 
 /**
@@ -97,9 +101,10 @@ export function filePointCount(strokes: readonly ForceCurveStroke[]): number {
 /**
  * Place each stroke's curve on a record and describe its axis.
  *
- * The axis is handle distance when the record knows the drive length (the
- * standard's recommendation for an ergometer: the PM5 samples force along
- * the drive), otherwise time when it knows the drive time. A record that
+ * A 0x0043 curve (#1109 D1) is handle distance at its own point spacing; a
+ * time curve is time over the record's drive time. Otherwise (rows before
+ * #1109, or no drive time) the axis is handle distance when the record knows
+ * the drive length, else time when it knows the drive time. A record that
  * knows neither carries no curve, because the standard forbids an unknown
  * axis.
  */
@@ -118,12 +123,18 @@ export function placeForceCurves(
     if (cursor >= samples.length) break;
     const sample = samples[cursor];
     if (!sample) break;
-    const axis = axisFor(sample, pointCount);
+    const axis = axisFor(sample, pointCount, stroke);
     if (!axis) continue;
+    const shape = curveShape(stroke.curve, {
+      axis: stroke.axis,
+      pointMetres: FORCE_CURVE_POINT_METRES,
+      driveLength: stroke.driveLength ?? sample.driveLength,
+    });
     byRecord.set(cursor, {
       recordIndex: cursor,
       curve: resampleCurve(stroke.curve, pointCount),
       ...axis,
+      ...(shape ? { shape } : {}),
     });
   }
   return [...byRecord.values()].sort((a, b) => a.recordIndex - b.recordIndex);
@@ -132,8 +143,23 @@ export function placeForceCurves(
 function axisFor(
   sample: ActivitySample,
   pointCount: number,
+  stroke: ForceCurveStroke,
 ): Pick<RecordCurve, 'abscissaType' | 'sampleInterval'> | null {
   const gaps = pointCount - 1;
+  // #1109 D1 — a 0x0043 curve is sampled every 3.5/3 inch of handle travel.
+  if (stroke.axis === 'distance') {
+    return {
+      abscissaType: ABSCISSA.handleDistanceUniformMm,
+      sampleInterval: Math.max(1, Math.round((FORCE_CURVE_POINT_METRES * 1000 * (stroke.curve.length - 1)) / gaps)),
+    };
+  }
+  // A time curve (0x003D or by command) spans the drive's duration.
+  if (stroke.axis === 'time' && sample.driveTime !== undefined && sample.driveTime > 0) {
+    return {
+      abscissaType: ABSCISSA.timeUniformMs,
+      sampleInterval: Math.round((sample.driveTime * 1000) / gaps),
+    };
+  }
   if (sample.driveLength !== undefined && sample.driveLength > 0) {
     return {
       abscissaType: ABSCISSA.handleDistanceUniformMm,
