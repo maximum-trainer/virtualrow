@@ -492,6 +492,8 @@
               progress={workout.progress}
               currentPaceSecondsPer500={ride.pm5Data?.pace ?? null}
               currentPowerWatts={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
+              currentRateSpm={ride.pm5Data?.cadence ?? null}
+              currentHeartRate={ride.latestHeartRate}
               deviceConnected={session.selectedRowerConnected}
               isDemo={workout.current.id === DEMO_WORKOUT_ID}
             />
