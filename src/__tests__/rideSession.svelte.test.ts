@@ -570,6 +570,35 @@ describe('RideSessionStore', () => {
     expect(ride.activityElapsedMs).toBe(0);
   });
 
+  it('#1147 FR1 — pause, resume and end send FTMS Control Point commands', () => {
+    const ftmsControl = {
+      pauseRow: vi.fn(async () => 'success'),
+      resumeRow: vi.fn(async () => 'success'),
+      stopRow: vi.fn(async () => 'success'),
+    };
+    const { ride, session, ftms } = setup();
+    Object.assign(ftms, ftmsControl);
+    session.activeRowerType = 'ftms';
+    ride.pauseWorkout();
+    ride.resumeWorkout();
+    ride.endWorkout();
+    expect(ftmsControl.pauseRow).toHaveBeenCalledTimes(1);
+    expect(ftmsControl.resumeRow).toHaveBeenCalledTimes(1);
+    expect(ftmsControl.stopRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1147 FR1 — a PM5 or demo row sends no FTMS control', () => {
+    const stopRow = vi.fn(async () => 'success');
+    const { ride, session, ftms } = setup();
+    Object.assign(ftms, { pauseRow: stopRow, resumeRow: stopRow, stopRow });
+    ride.pauseWorkout();
+    ride.endWorkout();
+    session.activeRowerType = 'ftms';
+    session.isDemoMode = true;
+    ride.pauseWorkout();
+    expect(stopRow).not.toHaveBeenCalled();
+  });
+
   it('ending a demo row stops the simulators', () => {
     const { ride, session, deps } = setup();
     session.isDemoMode = true;
