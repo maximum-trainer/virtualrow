@@ -120,6 +120,14 @@ test case 5 on course 142 (at least one bridge, at least 100 buildings, a
 closed water polygon, inside the budget), pushes, and re-runs
 `deploy-pages.yml`. A course that fails keeps its previous bundle.
 
+After that, the publish job writes the #1194 landmark coverage report from
+all the published bundles (`scripts/landmark-coverage.mjs`). It goes to the
+bundles branch as `landmark-coverage.md` (served at
+`/virtualrow/landscape/landmark-coverage.md`) and, when it changed, to
+`docs/landmark-coverage.md` on `dev` in a `[skip ci]` commit, which reaches
+`main` at the next promotion (Dan, 12-12). A top-20 course with a missing
+landmark (FR4) shows as a run warning and never blocks publishing.
+
 ### Overpass failures that answer 200 (#1233)
 
 Overpass can fail a query and still answer HTTP 200, with a `remark` such as
