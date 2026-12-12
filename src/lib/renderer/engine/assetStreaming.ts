@@ -51,7 +51,7 @@ import type { PlacementState } from './characterPlacement';
 import type { FrameUniforms } from './frameGraph';
 import { loadKitAlbedo } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
-import { emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
+import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
 import { sceneryFolderFor } from './sceneryFolder';
 import {
   createRegistrationQueue,
@@ -634,12 +634,83 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   };
 
 
-  /** #761 — test mode: re-measure the scenery clearance when the loaded set changed. */
+  /**
+   * #1149 — where the browser offers idle callbacks, streamed models
+   * register there, outside the frame; the 100 ms timeout keeps a busy page
+   * from starving the stream. jsdom has none, so unit tests keep the
+   * in-frame path.
+   */
+  type IdleDeadline = { timeRemaining(): number; didTimeout: boolean };
+  const idleApi = globalThis as unknown as {
+    requestIdleCallback?: (cb: (deadline: IdleDeadline) => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+  const idleRegistration = typeof idleApi.requestIdleCallback === 'function';
+  let idleHandle: number | null = null;
+  let streamingDisposed = false;
+  const scheduleIdleRegistration = (): void => {
+    if (idleHandle !== null || sceneryRegistrations.pending === 0 || !idleApi.requestIdleCallback) return;
+    idleHandle = idleApi.requestIdleCallback(() => {
+      idleHandle = null;
+      if (streamingDisposed) return;
+      registerNextScenery();
+    }, { timeout: 100 });
+  };
+
+  /**
+   * #761 — test mode: keep the scenery clearance up to date as the loaded set
+   * changes. #1149 — only newly loaded models are measured; an unload starts
+   * over. Re-measuring everything on each load was a ~100 ms frame at 4x CPU.
+   */
+  const clearanceMeasured = new Set<string>();
+  const clearanceAdded: string[] = [];
   const measureClearance = (): void => {
-    if (deps.testMode && sceneryLoaded.size !== sceneryClearanceMeasuredAt) {
-      sceneryClearanceMeasuredAt = sceneryLoaded.size;
-      measureSceneryClearance(sceneryClearance, deps.waterCurveSource, sceneryLoaded, sceneryInstanceMats, sceneryFailed);
+    if (!deps.testMode || sceneryLoaded.size === sceneryClearanceMeasuredAt) return;
+    sceneryClearanceMeasuredAt = sceneryLoaded.size;
+    let dropped = false;
+    for (const id of clearanceMeasured) {
+      if (!sceneryLoaded.has(id)) {
+        dropped = true;
+        break;
+      }
     }
+    if (dropped) {
+      clearanceMeasured.clear();
+      measureSceneryClearance(sceneryClearance, deps.waterCurveSource, sceneryLoaded, sceneryInstanceMats, sceneryFailed);
+      for (const id of sceneryLoaded) clearanceMeasured.add(id);
+      return;
+    }
+    clearanceAdded.length = 0;
+    for (const id of sceneryLoaded) {
+      if (!clearanceMeasured.has(id)) clearanceAdded.push(id);
+    }
+    addSceneryClearance(sceneryClearance, deps.waterCurveSource, clearanceAdded, sceneryInstanceMats, sceneryFailed);
+    for (const id of clearanceAdded) clearanceMeasured.add(id);
+  };
+
+  /**
+   * #1149 — the clearance seam is test-only work, so where the browser offers
+   * idle callbacks it runs there: on the warm-up frame it was 64 ms of
+   * `nearestOnPolyline` at 4x CPU inside the first frame. jsdom has none, so
+   * unit tests measure in the frame as before.
+   */
+  const clearanceIdle = globalThis as unknown as {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+  let clearanceHandle: number | null = null;
+  let clearanceDisposed = false;
+  const scheduleClearance = (): void => {
+    if (!deps.testMode || sceneryLoaded.size === sceneryClearanceMeasuredAt) return;
+    if (typeof clearanceIdle.requestIdleCallback !== 'function') {
+      measureClearance();
+      return;
+    }
+    if (clearanceHandle !== null) return;
+    clearanceHandle = clearanceIdle.requestIdleCallback(() => {
+      clearanceHandle = null;
+      if (!clearanceDisposed) measureClearance();
+    }, { timeout: 500 });
   };
 
   /** One frame's streaming: reveal fades, the registration budget, the clearance seam, then the look-ahead fetches. */
@@ -648,8 +719,11 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     for (const r of telemetry.scenery.reveals) {
       if (r.revealAlpha < 1) r.revealAlpha = revealAlpha(frame.time, r.registeredAt, 0);
     }
-    registerNextScenery();
-    measureClearance();
+    // #1149 — in a browser, register in idle time between frames: a model's
+    // buffers, uploads and cell layout were a 110-140 ms frame at 4x CPU.
+    if (idleRegistration) scheduleIdleRegistration();
+    else registerNextScenery();
+    scheduleClearance();
     streamScenery(boatDistanceMeters, loop);
   };
 
@@ -755,6 +829,15 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     sceneryLoaded,
     sceneryClearance,
     stepFrame,
+    /** #1149 — drop pending idle-time registration and clearance work. */
+    dispose(): void {
+      streamingDisposed = true;
+      if (idleHandle !== null) idleApi.cancelIdleCallback?.(idleHandle);
+      idleHandle = null;
+      clearanceDisposed = true;
+      if (clearanceHandle !== null) clearanceIdle.cancelIdleCallback?.(clearanceHandle);
+      clearanceHandle = null;
+    },
     startLoading,
     /** #726 FR2 — the window follows the boat's speed (the previous frame's). */
     setSpeed(speedMps: number): void {
