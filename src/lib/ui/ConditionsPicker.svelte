@@ -5,7 +5,7 @@
   copy are kept verbatim so the Playwright selectors keep resolving.
 -->
 <script lang="ts">
-  import { CONDITIONS, conditionsLabel, type Conditions } from '../../components/rower3d/conditions';
+  import { CONDITIONS, conditionsLabel, type Conditions } from '../scene/conditions';
   import type { ConditionsChoice } from './useConditions.svelte';
 
   interface Props {

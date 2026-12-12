@@ -2,7 +2,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { describe, it, expect, vi } from 'vitest';
 
 import ConditionsPicker from '../lib/ui/ConditionsPicker.svelte';
-import { CONDITIONS, conditionsLabel } from '../components/rower3d/conditions';
+import { CONDITIONS, conditionsLabel } from '../lib/scene/conditions';
 
 // #542 P1 Row screen: ConditionsPicker ported to Svelte, same DOM/classes/copy.
 describe('ConditionsPicker.svelte', () => {

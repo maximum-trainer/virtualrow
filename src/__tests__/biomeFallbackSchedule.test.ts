@@ -3,16 +3,13 @@
  * `createFallbackRouteEnrichment` when Overpass is unreachable.
  *
  * Priority:
- *   1. `route.sceneryOverrides` entry that intersects the segment mid-point.
- *   2. Tag-ordered schedule: biome tags in `route.tags` split the route into
- *      equal distance bands, in tag order.
- *   3. Today's `inferFallbackSceneryProfile(route)` — single-tag fallback.
- *
- * Steps 1 and 2 only run when `__VIRTUALROW_RICH_BIOMES === true` so phase 1
- * ships off-by-default.
+ *   1. Seeded biome schedule (#1184 FR2); biome tags in `route.tags` go
+ *      first in its pool.
+ *   2. Today's `inferFallbackSceneryProfile(route)` — single-tag fallback,
+ *      only when `__VIRTUALROW_RICH_BIOMES === false`.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createFallbackRouteEnrichment, fallbackProfileForSegment } from '../lib/adapters/routeEnrichmentService';
+import { createFallbackRouteEnrichment } from '../lib/adapters/routeEnrichmentService';
 import type { WaterRoute } from '../lib/types/index';
 
 const RICH_BIOMES_KEY = '__VIRTUALROW_RICH_BIOMES';
@@ -60,100 +57,24 @@ describe('#712 FR3 — fallback biome schedule', () => {
     }
   });
 
-  it('with the flag explicitly off, sceneryOverrides are ignored (opt-out keeps legacy)', () => {
-    g[RICH_BIOMES_KEY] = false;
-    const route = buildRoute({
-      tags: ['river', 'forest'],
-      sceneryOverrides: [{ fromMeters: 0, toMeters: 100_000, profile: 'small-city' }],
-    });
-    const enrichment = createFallbackRouteEnrichment(route);
-    for (const seg of enrichment.segmentProfiles) {
-      expect(seg.sceneryProfile).toBe('forest');
-    }
-  });
-
-  it('default-on (#712 Phase 2): sceneryOverrides win per segment', () => {
-    const route = buildRoute({
-      tags: ['river'],
-      sceneryOverrides: [
-        { fromMeters: 0, toMeters: 1500, profile: 'woodland' },
-        { fromMeters: 1500, toMeters: 3000, profile: 'parkland' },
-        { fromMeters: 3000, toMeters: 4500, profile: 'village' },
-        { fromMeters: 4500, toMeters: 100_000, profile: 'beach' },
-      ],
-    });
-    const seenProfiles = new Set<string>();
-    for (const seg of createFallbackRouteEnrichment(route).segmentProfiles) {
-      const mid = (seg.startMeters + seg.endMeters) / 2;
-      const expected =
-        mid < 1500 ? 'woodland' : mid < 3000 ? 'parkland' : mid < 4500 ? 'village' : 'beach';
-      expect(seg.sceneryProfile).toBe(expected);
-      seenProfiles.add(seg.sceneryProfile);
-    }
-    expect(seenProfiles.size).toBeGreaterThanOrEqual(3);
-  });
-
-  it('default-on (#712 Phase 2): biome tags split the route in order', () => {
+  it('default-on (#1184 FR2): biome tags seed a varied sequence (not single-tag fallback)', () => {
     const route = buildRoute({ tags: ['river', 'forest', 'meadow', 'village', 'lake'] });
-    // The tag-ordered schedule is `forest`, `farmland` (meadow), `village`.
-    // `river` and `lake` are water-body tags, not biome tags, and are ignored.
     const enrichment = createFallbackRouteEnrichment(route);
-    const total = enrichment.segmentProfiles[enrichment.segmentProfiles.length - 1].endMeters;
-    const seen = new Set<string>();
-    for (const seg of enrichment.segmentProfiles) {
-      const mid = (seg.startMeters + seg.endMeters) / 2;
-      const band = Math.min(2, Math.floor((mid / total) * 3));
-      const expected = ['forest', 'farmland', 'village'][band];
-      expect(seg.sceneryProfile).toBe(expected);
-      seen.add(seg.sceneryProfile);
-    }
-    expect(seen).toEqual(new Set(['forest', 'farmland', 'village']));
+    const seen = new Set(enrichment.segmentProfiles.map((s) => s.sceneryProfile));
+    // Pool = tag biomes (forest, farmland, village) then default six — so at
+    // least three distinct biomes along a 7 km route, and never the single
+    // 'fallback' filler.
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+    expect(seen.has('fallback')).toBe(false);
   });
 
-  it('default-on (#712 Phase 2): override gaps fall through to the tag-ordered schedule', () => {
-    const route = buildRoute({
-      tags: ['river', 'forest', 'village'],
-      sceneryOverrides: [{ fromMeters: 0, toMeters: 1500, profile: 'parkland' }],
-    });
-    const total = 7000;
-    const first = fallbackProfileForSegment(route, 0, 500, total);
-    const afterOverride = fallbackProfileForSegment(route, 2000, 2500, total);
-    expect(first).toBe('parkland');
-    // 2000..2500 mid 2250 is past the override end; at total ~7km and two
-    // biomes (forest, village) it lands in the first band → 'forest'.
-    expect(afterOverride).toBe('forest');
-  });
-
-  it('default-on (#712 Phase 2): no overrides or biome tags keeps today single-tag fallback', () => {
+  it('default-on (#1184 FR2): no biome tags still produces a varied sequence', () => {
     const route = buildRoute({ tags: ['river', 'scenic'] });
     const enrichment = createFallbackRouteEnrichment(route);
-    for (const seg of enrichment.segmentProfiles) {
-      expect(seg.sceneryProfile).toBe('fallback');
-    }
-  });
-});
-
-describe('#712 AC4 — the default demo route shows a mix of biomes', () => {
-  // AC4: with Overpass offline the ride draws at least four distinct
-  // `sceneryProfile`s on the first full traverse of the Willowbrook demo
-  // route, including one wooded, one open/meadow, one settlement, and one
-  // water-adjacent (`beach`/`wetland`) or `onLake: true` segment.
-  it('Willowbrook (id=1) hits ≥4 distinct profile families across its length', async () => {
-    const { RouteService } = await import('../lib/adapters/routeService');
-    const route = new RouteService().getRouteById('1');
-    if (!route) throw new Error('Demo route id=1 not in the seeded catalogue');
-    const enrichment = createFallbackRouteEnrichment(route);
-    const profiles = new Set(enrichment.segmentProfiles.map((s) => s.sceneryProfile));
-    expect(profiles.size).toBeGreaterThanOrEqual(4);
-    const WOODED = new Set(['forest', 'forest-medium', 'forest-high', 'woodland']);
-    const OPEN = new Set(['farmland', 'parkland', 'scrub', 'orchard']);
-    const SETTLEMENT = new Set(['village', 'town', 'small-city', 'residential', 'commercial']);
-    const WATERSIDE = new Set(['beach', 'wetland']);
-    const hits = (set: Set<string>) =>
-      enrichment.segmentProfiles.some((s) => set.has(s.sceneryProfile));
-    expect(hits(WOODED), 'a wooded segment').toBe(true);
-    expect(hits(OPEN), 'an open/meadow segment').toBe(true);
-    expect(hits(SETTLEMENT), 'a settlement segment').toBe(true);
-    expect(hits(WATERSIDE), 'a water-adjacent segment').toBe(true);
+    const seen = new Set(enrichment.segmentProfiles.map((s) => s.sceneryProfile));
+    // The default six-biome pool covers the whole route when no tag biome is
+    // present, so a ~7 km route sees at least five distinct biomes.
+    expect(seen.size).toBeGreaterThanOrEqual(5);
+    expect(seen.has('fallback')).toBe(false);
   });
 });

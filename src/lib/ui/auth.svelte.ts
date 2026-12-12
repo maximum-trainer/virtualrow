@@ -1,7 +1,7 @@
 /**
  * Authentication state for the Svelte shell (#542 P1, F3).
  *
- * Ports the React `AuthProvider` / `useAuth` to a Svelte 5 runes class. The
+ * Ports the pre-#542 `AuthProvider` / `useAuth` to a Svelte 5 runes class. The
  * shape matches the old `AuthContextValue` so components read the same fields
  * (`user`, `isAuthenticated`, `isLoading`, `authError`, `authErrorClass`,
  * `pendingAction`) and call the same methods. State lives in `$state` fields,
@@ -41,7 +41,7 @@ export class AuthStore {
   /**
    * Complete an OAuth callback if the URL carries `?code=&state=`, otherwise
    * restore any revived session. Call once from the root layout's `onMount`.
-   * Ported from the React `AuthProvider` mount effect.
+   * Ported from the pre-#542 `AuthProvider` mount effect.
    */
   init(): void {
     if (typeof window === 'undefined') return;

@@ -6,7 +6,7 @@ import {
   DEFAULT_ROWER_APPEARANCE,
   type RowerAppearancePreference,
 } from '../lib/adapters/rowerAppearanceService';
-import { TOP_PALETTE } from '../components/rower3d/rowerAppearance';
+import { TOP_PALETTE } from '../lib/scene/rowerAppearance';
 
 // #542 P1 Row screen: RowerAppearancePicker ported to Svelte, same DOM/testid.
 describe('RowerAppearancePicker.svelte', () => {
@@ -34,7 +34,7 @@ describe('RowerAppearancePicker.svelte', () => {
     expect(boat).not.toBeNull();
     expect(boat!.querySelector('.rower-appearance-summary')?.textContent).toBe('Boat appearance');
     const labels = Array.from(boat!.querySelectorAll('.rower-appearance-label')).map((n) => n.textContent);
-    expect(labels).toEqual(['Hull', 'Hull underside', 'Riggers', 'Oar shafts', 'Oar blades']);
+    expect(labels).toEqual(['Hull', 'Hull underside', 'Riggers', 'Oar shafts', 'Oar blades', 'Blade pattern']);
     // FR9 — every swatch is named, and the authored default is the checked one.
     const hull = boat!.querySelector('[role="radiogroup"][aria-label="Hull"]')!;
     const swatches = Array.from(hull.querySelectorAll('[role="radio"]'));
@@ -49,6 +49,34 @@ describe('RowerAppearancePicker.svelte', () => {
     const blade = container.querySelector('[role="radiogroup"][aria-label="Oar blades"] [aria-label="Oxford blue"]')!;
     await fireEvent.click(blade);
     expect(onChange).toHaveBeenCalledWith('oarBlade', 'oxford-blue');
+  });
+
+  it('offers the five blade patterns, and an accent row once one is picked (#1142 FR3)', async () => {
+    const onChange = vi.fn();
+    const plain = render(RowerAppearancePicker, { appearance: DEFAULT_ROWER_APPEARANCE, onChange });
+    const group = plain.container.querySelector('[role="radiogroup"][aria-label="Blade pattern"]')!;
+    const chips = Array.from(group.querySelectorAll('[role="radio"]'));
+    expect(chips.map((c) => c.getAttribute('aria-label'))).toEqual(['Plain', 'Tip band', 'Stripe', 'Chevron', 'Quartered']);
+    expect(plain.container.querySelector('[aria-label="Blade accent"]')).toBeNull();
+    await fireEvent.click(chips[1]!);
+    expect(onChange).toHaveBeenCalledWith('bladePattern', 'tipBand');
+    plain.unmount();
+
+    const tipped = render(RowerAppearancePicker, {
+      appearance: { ...DEFAULT_ROWER_APPEARANCE, oarBlade: 'racing-green', bladePattern: 'tipBand', bladeAccent: 'white' },
+      onChange,
+    });
+    const accent = tipped.container.querySelector('[role="radiogroup"][aria-label="Blade accent"]')!;
+    expect(accent).not.toBeNull();
+    await fireEvent.click(accent.querySelector('[aria-label="Sunburst"]')!);
+    expect(onChange).toHaveBeenCalledWith('bladeAccent', 'sunburst');
+    // The preview paints the accent only in the tip band.
+    const preview = tipped.container.querySelector('[data-testid="blade-preview"]')!;
+    expect(preview.getAttribute('data-pattern')).toBe('tipBand');
+    const fills = Array.from(preview.querySelectorAll('g rect')).map((r) => r.getAttribute('fill'));
+    expect(fills[0]).toBe('#1F4D35');
+    expect(fills.slice(1).every((f) => f === '#F2F2F0')).toBe(true);
+    expect(fills.length).toBeGreaterThan(1);
   });
 
   it('shows the hat-colour row only when a hat is worn', () => {

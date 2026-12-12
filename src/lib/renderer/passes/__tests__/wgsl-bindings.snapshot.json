@@ -275,6 +275,20 @@
       "resourceType": 1
     }
   ],
+  "puddleDecals.wgsl": [
+    {
+      "group": 0,
+      "binding": 0,
+      "name": "frame",
+      "resourceType": 0
+    },
+    {
+      "group": 2,
+      "binding": 0,
+      "name": "particles",
+      "resourceType": 1
+    }
+  ],
   "rainOverlay.wgsl": [
     {
       "group": 0,
@@ -389,7 +403,7 @@
     {
       "group": 1,
       "binding": 2,
-      "name": "reveal",
+      "name": "meshParams",
       "resourceType": 0
     },
     {

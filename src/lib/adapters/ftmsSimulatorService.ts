@@ -48,6 +48,9 @@ export class FTMSSimulatorService {
   #intervalId: ReturnType<typeof setInterval> | null = null;
   #active = false;
   #startMs = 0;
+  #lastTickMs = 0;
+  /** #1179 FR2 — strokeCount advances at the configured cadence from real time. */
+  #strokeAccum = 0;
 
   constructor(
     service: Pick<
@@ -59,9 +62,16 @@ export class FTMSSimulatorService {
   }
 
   start(): void {
+    this.startAt(Date.now());
+  }
+
+  /** Begin a run with an injected start time (for tests). */
+  startAt(nowMs: number): void {
     if (this.#active) return;
     this.#active = true;
-    this.#startMs = Date.now();
+    this.#startMs = nowMs;
+    this.#lastTickMs = nowMs;
+    this.#strokeAccum = 0;
     this.#data = {
       pace: 0,
       distance: 0,
@@ -70,9 +80,15 @@ export class FTMSSimulatorService {
       cadence: 0,
       heartRate: 0,
       calories: 0,
+      strokeCount: 0,
     };
     this.#service.simulateConnect(DEVICE_NAME);
     this.#intervalId = setInterval(() => this.#tick(), TICK_MS);
+  }
+
+  /** Drive one tick with an injected now (for tests). */
+  tickAt(nowMs: number): void {
+    this.#tickAt(nowMs);
   }
 
   stop(): void {
@@ -111,20 +127,30 @@ export class FTMSSimulatorService {
   }
 
   #tick(): void {
+    this.#tickAt(Date.now());
+  }
+
+  #tickAt(nowMs: number): void {
     if (!this.#active) return;
-    const elapsed = (Date.now() - this.#startMs) / 1000;
+    const elapsed = (nowMs - this.#startMs) / 1000;
+    const dtSeconds = Math.max(0, (nowMs - this.#lastTickMs) / 1000);
+    this.#lastTickMs = nowMs;
     if (this.#settings.isRowing) {
       const speedMps = this.#settings.pace > 0 ? 500 / this.#settings.pace : 0;
       const paceVar = 1 + Math.sin(elapsed * 0.5) * 0.02;
       const cadVar = 1 + Math.sin(elapsed * 0.3) * 0.05;
       const hrVar = 1 + Math.sin(elapsed * 0.1) * 0.02;
+      const cadence = Math.round(this.#settings.cadence * cadVar);
       this.#data.pace = Math.round(this.#settings.pace * paceVar * 100) / 100;
-      this.#data.cadence = Math.round(this.#settings.cadence * cadVar);
+      this.#data.cadence = cadence;
       this.#data.heartRate = Math.round(this.#settings.heartRate * hrVar);
       this.#data.power = Math.round(this.#settings.power * paceVar);
       this.#data.elapsedTime = Math.round(elapsed);
-      this.#data.distance += speedMps * (TICK_MS / 1000);
+      this.#data.distance += speedMps * dtSeconds;
       this.#data.calories = Math.round(this.#data.distance / 20);
+      // #1179 FR2 — strokeCount advances at cadence from real elapsed time.
+      this.#strokeAccum += (cadence / 60) * dtSeconds;
+      this.#data.strokeCount = Math.floor(this.#strokeAccum);
     } else {
       this.#data.pace = 0;
       this.#data.cadence = 0;

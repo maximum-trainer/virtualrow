@@ -21,10 +21,10 @@ import type { ComposedPlacement } from './placementsForRoute';
 
 /**
  * Model id for each OSM bridge kind. Mirrors
- * `src/components/rower3d/sceneryCrossings.ts` so the synthetic path
+ * `src/lib/scene/sceneryCrossings.ts` so the synthetic path
  * draws the same tier-c kit the hand-authored route does — writing
  * them here as string literals rather than importing avoids pulling
- * the React-side `SceneryModelId` union, which is distinct from the
+ * the pre-#542 `SceneryModelId` union, which is distinct from the
  * engine's `courseFurniture.SceneryModelId`.
  */
 export const BRIDGE_MODEL_FOR_KIND = {

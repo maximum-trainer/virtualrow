@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/svelte';
 
-// Chart.js needs a real 2D context jsdom lacks; stub it like the React suite
-// stubbed react-chartjs-2's Line, so the test exercises the summary's markup.
+// Chart.js needs a real 2D context jsdom lacks; stub it like the pre-#542 suite
+// stubbed the old Chart.js wrapper's Line, so the test exercises the summary's markup.
 vi.mock('chart.js', () => {
   class Chart {
     static register() {}
@@ -35,7 +35,7 @@ import type { ActivitySample, AuthUser, GeometrySource, WorkoutSession } from '.
 /**
  * The signed-in end-of-session summary (issue #221, R4) and the rule that a
  * guest or demo row never reaches the upload (R5). Ported to Svelte for #542
- * P1. Auth + services come through the harness fixture, mirroring the React
+ * P1. Auth + services come through the harness fixture, mirroring the pre-#542
  * suite's AuthContext.Provider + ServicesProvider.
  */
 
@@ -56,7 +56,7 @@ function makeSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
   return {
     id: 's-1',
     routeId: 'r1',
-    routeName: 'Willowbrook River',
+    routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
     startTime: new Date('2026-03-14T08:00:00Z'),
     endTime: new Date('2026-03-14T08:21:14Z'),
     duration: 1274,
@@ -142,7 +142,7 @@ describe('SessionSummary (issue #221, R4)', () => {
     renderSummary();
 
     expect(screen.getByRole('heading', { name: /workout complete/i })).toBeTruthy();
-    expect(screen.getByText('Willowbrook River')).toBeTruthy();
+    expect(screen.getByText('Charles River - DeWolfe to Soldiers Field Rev F')).toBeTruthy();
     const totals = within(document.querySelector('.session-summary-stats') as HTMLElement);
     expect(totals.getByText('5.00 km')).toBeTruthy();
     expect(totals.getByText('21:14')).toBeTruthy();
@@ -210,7 +210,7 @@ describe('SessionSummary (issue #221, R4)', () => {
 
     await waitFor(() => expect(click).toHaveBeenCalled());
     const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement;
-    expect(anchor.download).toBe('willowbrook-river-2026-03-14.fit');
+    expect(anchor.download).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.fit');
   });
 
   it('dismisses with Done whether or not the row was saved (AC4.5)', async () => {
@@ -406,7 +406,7 @@ describe('SessionSummary — the row itself (#337)', () => {
 
   it('compares the row with the best on this route', () => {
     renderSummary({ session: makeSession({ averagePace: 127 }), personalBest: 125 });
-    expect(screen.getByTestId('row-pb').textContent).toContain('Personal best 2:05/500m · +0:02 today');
+    expect(screen.getByTestId('row-pb').textContent).toContain('Personal best 2:05.0/500m · +0:02 today');
   });
 
   it('calls a first row on the route a first row', () => {

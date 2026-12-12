@@ -1,13 +1,13 @@
 /**
  * Three-free port of the Catmull-Rom route curve used by the three scene
- * (`src/components/rower3d/curve.ts`, retired in #542).
+ * (`src/lib/scene/curve.ts`, retired in #542).
  *
  * The spline matches three's `CatmullRomCurve3` with tension 0.5 (which
  * `createRouteCurve` used). An open spline uses mirrored virtual endpoints; a
  * closed loop wraps around.
  *
  * `sample(progress)` is parameterised by ARC LENGTH: `progress` is the
- * fraction of the route's length travelled, exactly as the React scene's
+ * fraction of the route's length travelled, exactly as the pre-#542 scene's
  * `getPointAt` + `distanceToProgress` pair behaved. The first cut of this port
  * sampled uniformly in spline-parameter space, which is only the same thing
  * when the control points are evenly spaced. Route points are not: after

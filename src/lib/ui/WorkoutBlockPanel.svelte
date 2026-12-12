@@ -12,14 +12,15 @@
   The panel only *reads* the port-independent workout state; the FTMS / PM5
   control loop lives in the target controller and writes to the port, so the
   two never fight over the same source of truth (AC8). DOM, classes and copy
-  are kept verbatim from the React component so the Playwright selectors keep
+  are kept verbatim from the pre-#542 component so the Playwright selectors keep
   resolving (AC2).
 -->
 <script lang="ts">
   import type { StructuredWorkout, WorkoutProgress, WorkoutSegment } from '../types/index';
   import {
-    COMPLIANCE_LABELS,
+    complianceLabel,
     complianceOf,
+    formatRateBand,
     intensityColor,
     intensityLabel,
     intensityMark,
@@ -82,6 +83,20 @@
     return `${m}:${String(s).padStart(2, '0')}`;
   };
 
+  /**
+   * #1127 FR3 — remaining metres for a distance segment, rounded to the
+   * nearest 10 m below 1 km and to 0.1 km above (so a 680 m-into-1 km block
+   * reads "Remaining 320 m" instead of the old "Remaining 0:00" that fell
+   * out of a `segment.duration` lookup on a distance segment).
+   */
+  const formatMetresRemaining = (metres: number): string => {
+    const clamped = Math.max(0, metres);
+    if (clamped >= 1000) {
+      return `${(Math.round(clamped / 100) / 10).toFixed(1)} km`;
+    }
+    return `${Math.round(clamped / 10) * 10} m`;
+  };
+
   const formatPaceValue = (secondsPer500: number | null | undefined): string =>
     typeof secondsPer500 === 'number' && secondsPer500 > 0
       ? formatSplit(secondsPer500)
@@ -103,8 +118,24 @@
   const segment = $derived(progress.currentSegment);
   const compliance = $derived(complianceOf(progress, segment));
   const finished = $derived(progress.isComplete === true);
+  const isDistanceSegment = $derived(
+    segment.distance !== undefined && segment.duration === undefined,
+  );
   const totalDuration = $derived(segment.duration ?? 0);
-  const remaining = $derived(Math.max(0, totalDuration - progress.segmentElapsedTime));
+  const remainingSeconds = $derived(Math.max(0, totalDuration - progress.segmentElapsedTime));
+  /**
+   * For a distance segment, `segmentProgress` carries the fraction of the
+   * block's metres already rowed (0..100); the metres left over is the only
+   * number the rower actually cares about (#1127 FR3). For a time segment,
+   * fall back to the mm:ss countdown the panel has always shown.
+   */
+  const remainingDisplay = $derived(
+    isDistanceSegment
+      ? `Remaining ${formatMetresRemaining(
+          ((100 - Math.min(100, progress.segmentProgress)) / 100) * (segment.distance ?? 0),
+        )}`
+      : `Remaining ${formatSeconds(remainingSeconds)}`,
+  );
 
   const prescribedPace = $derived(formatPaceBand(segment.targetPaceMin, segment.targetPaceMax));
   const prescribedPower = $derived(
@@ -114,9 +145,21 @@
   );
   const hasPaceTarget = $derived(prescribedPace !== NO_TARGET_LABEL);
   const hasPowerTarget = $derived(prescribedPower !== NO_TARGET_LABEL);
+  // #1139 FR2 — rate band shown beside the live rate as "r18–20".
+  const prescribedRate = $derived(
+    typeof segment.targetRateMin === 'number' && typeof segment.targetRateMax === 'number'
+      ? formatRateBand(segment.targetRateMin, segment.targetRateMax)
+      : NO_TARGET_LABEL,
+  );
+  const hasRateTarget = $derived(prescribedRate !== NO_TARGET_LABEL);
+  // #1139 FR3 — on a rest segment, the HUD shows a rest countdown.
+  const isRest = $derived(segment.type === 'rest');
+  const restRemaining = $derived(
+    typeof progress.restSecondsRemaining === 'number' ? progress.restSecondsRemaining : 0,
+  );
 </script>
 
-<!-- Keep the explicit role verbatim from the React component (AC2); a <section>
+<!-- Keep the explicit role verbatim from the pre-#542 component (AC2); a <section>
      with a label is implicitly a region, so Svelte flags it as redundant. -->
 <!-- svelte-ignore a11y_no_redundant_roles -->
 <section
@@ -158,11 +201,11 @@
       </div>
       <div class="workout-block-timing">
         <span>Elapsed {formatSeconds(progress.segmentElapsedTime)}</span>
-        <span>Remaining {formatSeconds(remaining)}</span>
+        <span>{remainingDisplay}</span>
       </div>
       {#if deviceConnected && !finished}
         <p class="workout-block-compliance" role="status" data-compliance={compliance}>
-          {COMPLIANCE_LABELS[compliance]}
+          {complianceLabel(compliance, progress)}
         </p>
       {/if}
       {#if finished}
@@ -195,5 +238,35 @@
         {formatPowerValue(currentPowerWatts)}
       </span>
     </div>
+
+    {#if hasRateTarget}
+      <div class="workout-block-tile" data-metric="rate">
+        <span class="workout-block-tile-label">Rate</span>
+        <span class="workout-block-tile-prescribed">{prescribedRate}</span>
+        <span
+          class="workout-block-tile-actual"
+          aria-live="polite"
+          aria-atomic="true"
+          data-has-target={hasRateTarget}
+        >
+          {NO_TARGET_LABEL}
+        </span>
+      </div>
+    {/if}
+
+    {#if isRest}
+      <div
+        class="workout-block-tile workout-block-tile--rest"
+        data-metric="rest-countdown"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <span class="workout-block-tile-label">Rest</span>
+        <span class="workout-block-tile-prescribed">Drift</span>
+        <span class="workout-block-tile-actual" data-has-target="true">
+          {formatSeconds(Math.round(restRemaining))}
+        </span>
+      </div>
+    {/if}
   </div>
 </section>

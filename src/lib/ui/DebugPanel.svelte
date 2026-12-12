@@ -3,7 +3,7 @@
   rendered globally behind the 🐛 toggle: Session override, Graphics tier, the
   PM5 and Heart-Rate simulators, scene Overlays, the render-stats table, the
   scene-telemetry log and the live PM5 / Route / App-state read-outs. DOM, class
-  names, ids and copy are kept verbatim vs the React block so the Playwright
+  names, ids and copy are kept verbatim vs the pre-#542 block so the Playwright
   selectors keep resolving (AC2).
 
   The render-stats table reads the shell↔engine `renderStats` seam. The new
@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import type { PM5Data, HeartRateSample } from '../types/index';
-  import type { PerformanceMode } from '../../components/rower3d/constants';
+  import type { PerformanceMode } from '../scene/constants';
   import { debugPreferencesStore } from '../adapters/debugPreferencesStore';
   import { readTelemetry, telemetryAsText, clearTelemetry } from '../utils/sceneTelemetryLog';
   import { RENDER_BUDGET, overBudget } from '../renderer/renderBudget';
@@ -245,6 +245,21 @@
                   ?.drawCalls ?? '—'}</td
               >
             </tr>
+            {#if stats.shadowDrawCalls !== undefined}
+              <tr
+                class={overBudget(stats.performanceMode as PerformanceMode, {
+                  shadowDrawCalls: stats.shadowDrawCalls,
+                }).length
+                  ? 'debug-over-budget'
+                  : undefined}
+              >
+                <td>of which shadows:</td>
+                <td data-testid="debug-shadow-draws"
+                  >{stats.shadowDrawCalls} / {RENDER_BUDGET[stats.performanceMode as PerformanceMode]
+                    ?.shadowDrawCalls ?? '—'}</td
+                >
+              </tr>
+            {/if}
             <tr
               class={overBudget(stats.performanceMode as PerformanceMode, {
                 triangles: stats.triangles,
@@ -271,6 +286,19 @@
                 >{stats.p95Ms?.toFixed(1) ?? 'N/A'} / {RENDER_BUDGET[
                   stats.performanceMode as PerformanceMode
                 ]?.p95Ms ?? '—'}</td
+              >
+            </tr>
+            <tr
+              class={overBudget(stats.performanceMode as PerformanceMode, { gpuMs: stats.gpuMs })
+                .length
+                ? 'debug-over-budget'
+                : undefined}
+            >
+              <td>GPU median (ms):</td>
+              <td data-testid="debug-gpu-ms"
+                >{stats.gpuMs?.toFixed(1) ?? 'N/A'} / {RENDER_BUDGET[
+                  stats.performanceMode as PerformanceMode
+                ]?.gpuMs ?? '—'}</td
               >
             </tr>
             <tr><td>Drawing with:</td><td>{stats.drawing}</td></tr>

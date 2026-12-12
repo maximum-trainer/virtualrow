@@ -12,7 +12,8 @@ export interface Coordinate {
 /**
  * Where an imported route's polyline came from (issue #194).
  *
- * - `track`        a user-attached GPX/KML/GeoJSON, or an upstream traced path
+ * - `track`        a legacy user-attached track (the attach flow was removed
+ *                  in #1202), or an upstream traced path
  * - `polygon-path` a path-shaped polygon already in the course file
  * - `osm-derived`  walked along OpenStreetMap waterway centrelines
  * - `gate-chain`   start/finish gate centroids only, so straight lines between
@@ -117,19 +118,6 @@ export interface WaterRoute {
    */
   stakeTurns?: Coordinate[];
   enrichment?: RouteEnrichmentMetadata; // Optional enrichment metadata
-  /**
-   * #712 FR3 phase 1 — route-authored biome schedule, read by
-   * `createFallbackRouteEnrichment` ahead of its tag-ordered fallback.
-   * Each entry paints `[fromMeters, toMeters)` with `profile`; ranges may
-   * leave gaps, which fall through to the tag-ordered schedule or the
-   * single-tag fallback. The ride itself ignores this field unless the
-   * `__VIRTUALROW_RICH_BIOMES` flag is on (phase 1 off-by-default gate).
-   */
-  sceneryOverrides?: ReadonlyArray<{
-    fromMeters: number;
-    toMeters: number;
-    profile: SceneryProfile;
-  }>;
 }
 
 /**
@@ -167,6 +155,29 @@ export interface ActivitySample {
 }
 
 // Workout session data
+/**
+ * #1125 FR4 — a single transition between structured-workout segments,
+ * recorded by the UI as `WorkoutProgressController.update` advances. The
+ * FIT encoder reads a list of these to emit one lap per interval.
+ */
+export interface IntervalBoundary {
+  /** Session-relative elapsed seconds when the segment ended. */
+  time: number;
+  /** Session distance at the segment end. */
+  distance: number;
+  /** Lap intensity (`active` for work/warmup/cooldown/interval, `rest` for rest). */
+  intensity: 'active' | 'rest';
+}
+
+/**
+ * #1180 FR3 — a boundary emitted by {@link WorkoutProgressController.update}
+ * in the same tick that crossed it. Carries the segment index that just
+ * ended so the FIT encoder can tag the lap.
+ */
+export interface IntervalBoundaryEvent extends IntervalBoundary {
+  segmentIndex: number;
+}
+
 export interface WorkoutSession {
   id: string;
   routeId: string;
@@ -186,8 +197,24 @@ export interface WorkoutSession {
   isActive: boolean;
   structuredWorkoutId?: string; // Optional link to a structured workout
   workoutProgress?: WorkoutProgress; // Progress through structured workout (if applicable)
+  /**
+   * #1125 FR4 — recorded as the structured workout advances from one segment
+   * to the next. The FIT encoder uses this to emit one lap per workout
+   * interval, with `intensity` set to `active` (work, warmup, cooldown,
+   * interval) or `rest`. Absent when no structured workout ran.
+   */
+  intervalBoundaries?: IntervalBoundary[];
   rowerType?: 'pm5' | 'ftms'; // Which rower device was connected at session start
   hrConnectedAtStart?: boolean; // Whether HR monitor was connected when session started
+  /**
+   * #1127 FR1 — which device supplied the HR samples on this row. Set the
+   * first time a sample is recorded; subsequent samples from the other
+   * source are dropped so the average isn't double-counted (a PM5 broadcasts
+   * HR at 4 Hz, a paired strap at 1 Hz, so recording both skewed every
+   * number). The strap wins when both are connected; the PM5 is the
+   * fallback when no strap is present.
+   */
+  hrSource?: 'strap' | 'pm5';
   isGuest?: boolean; // True for anonymous/guest sessions — excluded from history
   /** intervals.icu activity id, set once the row has been uploaded (issue #221, AC6.2). */
   uploadedActivityId?: string;
@@ -199,6 +226,70 @@ export interface WorkoutSession {
    * the summary frame arrived.
    */
   dragFactor?: number;
+  /**
+   * #1181 FR4 — what the row's scenery was built from: `bundle` (the
+   * course's pre-baked bundle), `osm` / `osm-no-elevation` (asked live) or
+   * `fallback` (the generic scenery). The last value seen during the row.
+   */
+  enrichmentSource?: 'osm' | 'osm-no-elevation' | 'fallback' | 'bundle';
+}
+
+/**
+ * Lean per-row summary persisted to `localStorage` (#1131 FR1).
+ *
+ * Every field but the stream counts and `samples`/`heartRateSamples`/`splits`
+ * is a `WorkoutSession` field verbatim: the row's identity, where it ran and
+ * how it came out. The three *Count fields let callers tell which row has
+ * stream records in IndexedDB without opening a cursor — `bestRowOnRoute`
+ * uses `sampleCount` to skip rows written before the 1 Hz sample stream
+ * existed, for example.
+ *
+ * Under 1 kB per row, so 30 one-hour rows fit well under the ~5 MB origin
+ * quota (AC1).
+ */
+export interface WorkoutSummary {
+  id: string;
+  routeId: string;
+  routeName: string;
+  startTime: Date;
+  endTime?: Date;
+  duration: number;
+  distance: number;
+  averagePace: number;
+  calories: number;
+  isActive: boolean;
+  isGuest?: boolean;
+  structuredWorkoutId?: string;
+  rowerType?: 'pm5' | 'ftms';
+  hrConnectedAtStart?: boolean;
+  uploadedActivityId?: string;
+  dragFactor?: number;
+  enrichmentSource?: WorkoutSession['enrichmentSource'];
+  /** Number of 1 Hz activity samples kept in the stream record. */
+  sampleCount: number;
+  /** Number of split records. */
+  splitCount: number;
+}
+
+/**
+ * The streams half of a stored row (#1131 FR2). Lives in IndexedDB, keyed by
+ * session id. Loaded on demand when a caller needs ghost replay or the
+ * session summary chart.
+ */
+export interface WorkoutStreams {
+  id: string;
+  samples: ActivitySample[];
+  heartRateSamples?: HeartRateSample[];
+  /**
+   * Average and max bpm live here, not in the localStorage summary: heart
+   * rate is health data and must not sit in clear-text storage (CodeQL
+   * js/clear-text-storage-of-sensitive-data, Dan 12-11).
+   */
+  heartRateAvg?: number;
+  heartRateMax?: number;
+  splits: Split[];
+  intervalBoundaries?: IntervalBoundary[];
+  workoutProgress?: WorkoutProgress;
 }
 
 // Individual split data (500m segments typical for rowing)
@@ -241,11 +332,39 @@ export interface PM5Data {
   /** Cumulative stroke count reported by the PM5. */
   strokeCount?: number;
   /**
+   * #1178 FR3 — true once no stroke power has arrived for 6 s: `power` is
+   * then 0 for the stream and the HUD shows "--". Undefined before the
+   * first stroke and on FTMS rowers.
+   */
+  powerStale?: boolean;
+  /**
+   * #1178 FR2 — the monitor's own whole-workout average power from
+   * additional-status-2 (0x0033). Carried separately so it never overwrites
+   * the live stroke `power`.
+   */
+  averagePower?: number;
+  /**
+   * #1178 FR2 — split/interval average power from additional-status-2
+   * (0x0033). Resets at each split boundary on the PM5.
+   */
+  splitAvgPower?: number;
+  /**
+   * #1178 FR2 — split/interval average pace (seconds per 500 m) from
+   * additional-status-2 (0x0033).
+   */
+  splitAvgPace?: number;
+  /**
    * Drag factor average from the PM5 end-of-workout summary (0x0039), a
    * dimensionless integer typically 90–220 on a Concept2. Set once, when
    * the row ends; absent on FTMS rowers (#999 FR3 follow-up).
    */
   dragFactor?: number;
+  /**
+   * Latest reassembled force curve for one stroke (Newtons), from PM5
+   * characteristic 0x003D (#1137 FR1). Set when a stroke's last force-curve
+   * packet arrives, left in place until the next completes. Absent on FTMS.
+   */
+  forceCurve?: readonly number[];
 }
 
 // Single heart rate sample captured from BLE Heart Rate Measurement characteristic
@@ -381,6 +500,9 @@ export interface IntervalBlock {
   targetPowerWatts?: number;
   targetPaceMin?: number;
   targetPaceMax?: number;
+  /** #1139 FR1 — strokes-per-minute band from the intervals.icu step. */
+  targetRateMin?: number;
+  targetRateMax?: number;
   intensity?: WorkoutSegment['intensity'];
 }
 
@@ -408,6 +530,9 @@ export interface WorkoutSegment {
   targetHeartRateMax?: number; // in bpm
   intensity?: 'recovery' | 'zone1' | 'zone2' | 'zone3' | 'zone4' | 'zone5' | 'max';
   cadence?: number; // target strokes per minute
+  /** #1139 FR1 — stroke-rate band, e.g. r18–20 UT2. Judged on a 4-stroke rolling mean. */
+  targetRateMin?: number;
+  targetRateMax?: number;
   repeat?: number; // number of repetitions
   description?: string;
 }
@@ -421,9 +546,44 @@ export interface WorkoutProgress {
   segmentProgress: number; // percentage (0-100)
   totalElapsedTime: number; // seconds into entire workout
   totalProgress: number; // percentage (0-100)
-  isOnTarget: boolean; // whether user is meeting target metrics
+  /**
+   * Whether the rower is meeting the segment's target metrics. `null` during
+   * the first seconds of a segment with targets and no usable sample yet —
+   * the panel shows a neutral "Settling…" state rather than a false "On
+   * target" (#1179 FR4).
+   */
+  isOnTarget: boolean | null;
   deviationPercent?: number; // how far off target (positive = too fast, negative = too slow)
   isComplete?: boolean; // true when the final segment has completed
+  /**
+   * #1127 FR5 — per-metric deviation, so the panel can colour by the worst
+   * offender instead of whichever target happened to be checked last. Each
+   * value is signed in the same direction as `deviationPercent`: positive
+   * means the rower is above the band (too fast for pace, too high for power
+   * or HR), negative means below. A metric is absent when the segment has no
+   * target for it or the metric has not yet been sampled.
+   */
+  /**
+   * #1139 FR3 — set on a rest segment to the time left until the rest ends.
+   * Zero on an active segment. The HUD reads this directly rather than
+   * recomputing from `segment.duration - segmentElapsedTime`, which also
+   * ticks on active segments.
+   */
+  restSecondsRemaining?: number;
+  /**
+   * #1180 FR3 — boundaries crossed by the reading that produced this
+   * progress, in order. Empty / absent on a reading that stays inside its
+   * current segment; present (and possibly several) on a reading that
+   * jumped from a hidden tab or a BLE reconnect.
+   */
+  boundariesCrossed?: IntervalBoundaryEvent[];
+  deviations?: {
+    pace?: number;
+    power?: number;
+    hr?: number;
+    /** #1139 FR2 — signed deviation from the rate band, positive = too fast. */
+    rate?: number;
+  };
 }
 
 // Global window extensions used by Playwright E2E tests and dev tooling
@@ -443,6 +603,11 @@ declare global {
      * skips the auto-finish, so a spec that is not about it keeps its row.
      */
     __VIRTUALROW_AUTO_FINISH?: boolean;
+    /**
+     * #1187 FR6 — run the ride page's tier probe under test seams, where auto
+     * otherwise resolves to `basic` without one. Ignored when a tier is pinned.
+     */
+    __VIRTUALROW_FORCE_TIER_PROBE?: boolean;
     __PM5_DATA?: PM5Data;
     /**
      * Forces a performance mode, independent of `IS_TEST_MODE`.
@@ -484,7 +649,7 @@ declare global {
       getCurrentSession(): WorkoutSession | null;
       getAllSessions(): WorkoutSession[];
       endSession(): WorkoutSession | null;
-      updateSessionHeartRate(bpm: number): void;
+      updateSessionHeartRate(bpm: number, source?: 'strap' | 'pm5'): void;
       exportSessionsAsCSV(): string;
     };
     __PM5_SIMULATOR_PORT?: number;
@@ -538,7 +703,7 @@ declare global {
      * Set by a visual-regression spec before the app loads. `time` is the
      * second every animated thing reads instead of the live clock, and
      * `progress` is where along the route the boat is pinned. Read through
-     * `readSceneFreeze` in `components/rower3d/sceneFreeze.ts`.
+     * `readSceneFreeze` in `lib/scene/sceneFreeze.ts`.
      */
     __ROWER3D_FREEZE?: { time: number; progress: number };
     /**
@@ -694,7 +859,15 @@ declare global {
      * The billboard foliage (#333): how many trees the route was planted with,
      * how many meshes draw them, and how many trees the last cull kept.
      */
-    __ROWER3D_FOLIAGE?: { trees: number; meshes: number; drawn: number; draws?: number };
+    __ROWER3D_FOLIAGE?: {
+      trees: number;
+      meshes: number;
+      drawn: number;
+      draws?: number;
+      farDrawn?: number;
+      speciesDrawn?: number;
+      biome?: string | null;
+    };
     __ROWER3D_RENDER_STATS?: {
       drawing: string;
       drawCalls: number;
@@ -710,7 +883,7 @@ declare global {
      *
      * Exposed so an E2E test can check that what the card says and what the
      * engine rows are the same number (issue #194 AC-7) without reaching into
-     * React state.
+     * pre-#542 state.
      */
     __SELECTED_ROUTE?: {
       id: string;

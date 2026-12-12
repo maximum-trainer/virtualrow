@@ -72,7 +72,7 @@ export interface ComposePlacementsInput {
   readonly routeMeters: number;
   /**
    * #449 AC9 — the rownative course id the tier-r registry is keyed by. Not
-   * the app route id: an imported course gets its own id, and the Willowbrook
+   * the app route id: an imported course gets its own id, and the Charles
    * demo's app id ('1') is also a rownative course id. Absent → no tier-r.
    */
   readonly courseId?: string | null;

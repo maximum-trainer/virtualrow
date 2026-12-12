@@ -12,10 +12,10 @@ import {
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
 /**
- * #724 VP-06 — the Willowbrook arches lay along the river and the camera
+ * #724 VP-06 — the Charles arches lay along the river and the camera
  * travelled inside the masonry.
  *
- * Scenario: rowing under the Willowbrook bridge
+ * Scenario: rowing under the Charles bridge
  *   Given a forced-frame traverse past the first arch in chase and high views
  *   Then the camera position is never inside any bridge mesh bounds
  *
@@ -53,7 +53,7 @@ const traverse = async (page: Page, from: number, to: number) => {
   return { under, highest };
 };
 
-test('the camera stays under the Willowbrook arch in the high and chase views', async ({ page }) => {
+test('the camera stays under the Charles arch in the high and chase views', async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1280, height: 720 });
   await installRideHarness(page);
@@ -69,7 +69,7 @@ test('the camera stays under the Willowbrook arch in the high and chase views', 
   await forceRender(page);
   const route = await page.evaluate(() => (window as W).__ROWER3D_ROUTE);
   const arches = (route?.spans ?? []).filter((s) => s.id === 'c01-bridge-arch-masonry');
-  expect(arches.length, 'both Willowbrook arches are placed').toBe(2);
+  expect(arches.length, 'both Charles arches are placed').toBe(2);
   for (const arch of arches) expect(arch.ceiling ?? 0, 'headroom').toBeGreaterThanOrEqual(4.5);
 
   // The first arch is at 15% of the route; the camera trails the boat.

@@ -125,3 +125,31 @@ describe('temporally adapted auto-exposure (#732 FR2)', () => {
     handle.dispose();
   });
 });
+
+describe('post-fx bind groups are built per set of inputs, not per frame (#1149)', () => {
+  const caps = { ssao: true, dof: true, autoExposure: true, fxaa: true } as Partial<PostFxCaps>;
+
+  it('a second and third frame build none; a resize rebuilds them against the new views', async () => {
+    const { device, handle } = await build(caps);
+    const create = vi.spyOn(device, 'createBindGroup');
+    // Two frames: auto-exposure ping-pongs, so each index builds its pair once.
+    handle.pass.encode(ctxAt(device, 0, []));
+    handle.pass.encode(ctxAt(device, 1 / 60, []));
+    const firstTwo = create.mock.calls.length;
+    expect(firstTwo).toBeGreaterThan(0);
+    for (let i = 2; i < 12; i += 1) handle.pass.encode(ctxAt(device, i / 60, []));
+    expect(create.mock.calls.length).toBe(firstTwo);
+
+    const newScene = view();
+    handle.setInputs({ sceneView: newScene, sceneTexture: tex(), depthView: view(), width: 640, height: 480 });
+    create.mockClear();
+    handle.pass.encode(ctxAt(device, 1, []));
+    expect(create.mock.calls.length).toBeGreaterThan(0);
+    const boundScene = create.mock.calls.some(([desc]) =>
+      Array.from(desc.entries).some((e) => e.resource === newScene),
+    );
+    expect(boundScene).toBe(true);
+    create.mockRestore();
+    handle.dispose();
+  });
+});

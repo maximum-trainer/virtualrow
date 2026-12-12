@@ -9,7 +9,7 @@
  *  - on-land route samples as small plus-signs (two short crossed
  *    segments each), so a route that leaves the water is visible
  *    straight on the ride canvas rather than only in the summary;
- *  - #745 FR3 — the React scene's river guides (`riverGuideGeometry.ts`):
+ *  - #745 FR3 — the pre-#542 scene's river guides (`riverGuideGeometry.ts`):
  *    yellow down the middle of the channel and red along each water edge,
  *    so whether the boat sits on the centreline is visible directly.
  *
@@ -30,7 +30,7 @@ export type RGB = [number, number, number];
 export const DEBUG_COLOUR_SHORELINE: RGB = [0.1, 0.95, 1];
 export const DEBUG_COLOUR_ISLAND: RGB = [1, 0.3, 0.9];
 export const DEBUG_COLOUR_ON_LAND: RGB = [1, 0.9, 0.1];
-/** #745 FR3 — the React guides' yellow centreline and red water edges. */
+/** #745 FR3 — the pre-#542 guides' yellow centreline and red water edges. */
 export const DEBUG_COLOUR_GUIDE_CENTRE: RGB = [1, 0.83, 0];
 export const DEBUG_COLOUR_GUIDE_EDGE: RGB = [1, 0.18, 0.18];
 

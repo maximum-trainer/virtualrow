@@ -24,7 +24,6 @@ import { sessionIdToSerialNumber } from '../utils/exporters';
 export const FIT_EPOCH_OFFSET_SECONDS = 631065600;
 
 const SEMICIRCLES_PER_DEGREE = 2 ** 31 / 180;
-const METERS_PER_SPLIT = 500;
 
 /** Global message numbers, from the FIT profile. */
 const MESG = {
@@ -426,6 +425,8 @@ interface Lap {
   heartRate?: number;
   /** Strokes taken on this lap (issue #999 FR3 / D4(b) — FIT native field). */
   totalStrokes?: number;
+  /** #1125 FR4 — `active` or `rest` on a structured-workout lap; absent on 500 m splits. */
+  intensity?: 'active' | 'rest';
 }
 
 /**
@@ -445,12 +446,64 @@ function strokesBetween(samples: ActivitySample[], fromT: number, toT: number): 
 }
 
 /**
- * One lap per 500 m split (AC2.6), so intervals.icu shows the splits the app
- * does. A row that never reached 500 m still gets a single lap covering it,
- * rather than decoding as an activity with no structure at all.
+ * Time-weighted mean of `pick(sample)` across `samples` in [fromT, toT].
+ * Uses the gap between adjacent sample times as the weight, so a stretch
+ * where a value is held for 30 s counts thirty times a one-second read.
+ * Returns `undefined` when no sample in the window has the field.
+ */
+function timeWeightedMean(
+  samples: ActivitySample[],
+  fromT: number,
+  toT: number,
+  pick: (s: ActivitySample) => number | undefined,
+): number | undefined {
+  const inWindow = samples.filter((s) => s.t >= fromT && s.t <= toT);
+  if (inWindow.length === 0) return undefined;
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (let i = 0; i < inWindow.length; i++) {
+    const value = pick(inWindow[i]);
+    if (value === undefined || !Number.isFinite(value)) continue;
+    const prevT = i === 0 ? fromT : inWindow[i - 1].t;
+    const weight = Math.max(0, inWindow[i].t - prevT);
+    weightedSum += value * weight;
+    totalWeight += weight;
+  }
+  if (totalWeight === 0) {
+    // All samples fell on a single instant — straight mean.
+    const values = inWindow
+      .map(pick)
+      .filter((v): v is number => v !== undefined && Number.isFinite(v));
+    if (values.length === 0) return undefined;
+    return values.reduce((a, b) => a + b, 0) / values.length;
+  }
+  return weightedSum / totalWeight;
+}
+
+/**
+ * Laps on a row (#1125 FR1–FR4):
+ *
+ * - Split times are already interpolated (workoutService), so two laps never
+ *   share a timestamp when a reading jumps multiple splits.
+ * - The tail past the last boundary is kept as a final partial lap when
+ *   it is ≥ 1 m (FR2).
+ * - Lap pace comes from the lap's own distance/time; power and heart rate
+ *   are time-weighted averages over the lap's samples (FR3). Split-level
+ *   snapshots fall back in when the activity stream has no samples.
+ * - A structured workout with recorded `intervalBoundaries` exports one
+ *   lap per segment with `intensity` = active or rest (FR4). Otherwise
+ *   laps are the 500 m splits as today.
  */
 function buildLaps(session: WorkoutSession): Lap[] {
-  if (session.splits.length === 0) {
+  const useIntervals =
+    !!session.structuredWorkoutId &&
+    !!session.intervalBoundaries &&
+    session.intervalBoundaries.length > 0;
+  const boundaries: Array<{ time: number; distance: number; intensity?: 'active' | 'rest'; snap?: Split }> = useIntervals
+    ? session.intervalBoundaries!.map((b) => ({ time: b.time, distance: b.distance, intensity: b.intensity }))
+    : session.splits.map((s) => ({ time: s.time, distance: s.distance, snap: s }));
+
+  if (boundaries.length === 0) {
     return [{
       endTime: session.endTime ?? new Date(session.startTime.getTime() + session.duration * 1000),
       elapsedSeconds: session.duration,
@@ -461,21 +514,56 @@ function buildLaps(session: WorkoutSession): Lap[] {
     }];
   }
 
+  const laps: Lap[] = [];
   let previousTime = 0;
-  return session.splits.map((split: Split) => {
-    const elapsedSeconds = split.time - previousTime;
-    const totalStrokes = strokesBetween(session.samples, previousTime, split.time);
-    previousTime = split.time;
-    return {
-      endTime: new Date(session.startTime.getTime() + split.time * 1000),
-      elapsedSeconds,
-      distance: METERS_PER_SPLIT,
-      pace: split.pace || undefined,
-      power: split.power,
-      heartRate: split.heartRate,
-      totalStrokes,
-    };
-  });
+  let previousDistance = 0;
+  for (const b of boundaries) {
+    const lap = makeLap(session, previousTime, b.time, b.distance - previousDistance);
+    lap.intensity = b.intensity;
+    if (b.snap) {
+      if (lap.heartRate === undefined) lap.heartRate = b.snap.heartRate;
+      if (lap.power === undefined) lap.power = b.snap.power;
+    }
+    laps.push(lap);
+    previousTime = b.time;
+    previousDistance = b.distance;
+  }
+  const tailDistance = session.distance - previousDistance;
+  const tailSeconds = session.duration - previousTime;
+  if (tailDistance >= 1 && tailSeconds > 0) {
+    laps.push(makeLap(session, previousTime, session.duration, tailDistance));
+  }
+  return laps;
+}
+
+function makeLap(
+  session: WorkoutSession,
+  fromT: number,
+  toT: number,
+  distance: number,
+): Lap {
+  const elapsedSeconds = toT - fromT;
+  // Lap pace is the lap's own average: distance rowed divided by time taken,
+  // scaled to seconds per 500 m. Matches the `averagePace` formula for the
+  // session (workoutService #1122 FR2) and is what the PM5 reports per
+  // split. Power and HR are time-weighted means of their 1 Hz samples
+  // (#1125 FR3), which an instantaneous-snapshot approach can miss by a
+  // whole lap-length.
+  const pace =
+    distance > 0 && elapsedSeconds > 0
+      ? Math.round(((elapsedSeconds * 500) / distance) * 10) / 10
+      : undefined;
+  const avgPower = timeWeightedMean(session.samples, fromT, toT, (s) => s.power);
+  const avgHr = timeWeightedMean(session.samples, fromT, toT, (s) => s.heartRate);
+  return {
+    endTime: new Date(session.startTime.getTime() + toT * 1000),
+    elapsedSeconds,
+    distance,
+    pace,
+    power: avgPower !== undefined ? Math.round(avgPower) : undefined,
+    heartRate: avgHr !== undefined ? Math.round(avgHr) : undefined,
+    totalStrokes: strokesBetween(session.samples, fromT, toT),
+  };
 }
 
 function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
@@ -494,7 +582,12 @@ function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
     { num: 10, type: BASE.uint32 },               // totalCycles — strokes on a rowing lap
     { num: 25, type: BASE.enum },                 // sport
     { num: 39, type: BASE.enum },                 // subSport
+    { num: 23, type: BASE.enum },                 // intensity — #1125 FR4
   ];
+
+  // FIT intensity enum (lap_mesg, field 23): active=0, rest=1, warmup=2, cooldown=3.
+  const INTENSITY_ACTIVE = 0;
+  const INTENSITY_REST = 1;
 
   let lapStart = startTime;
   const rows: Row[] = laps.map((lap, index) => {
@@ -513,6 +606,11 @@ function buildLapMessages(laps: Lap[], startTime: Date): MessageSet {
       lap.totalStrokes,
       SPORT_ROWING,
       SUB_SPORT_INDOOR_ROWING,
+      lap.intensity === 'active'
+        ? INTENSITY_ACTIVE
+        : lap.intensity === 'rest'
+          ? INTENSITY_REST
+          : undefined,
     ];
     lapStart = lap.endTime;
     return row;

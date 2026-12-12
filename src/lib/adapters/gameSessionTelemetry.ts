@@ -34,6 +34,16 @@ export interface GameSessionTelemetryInput {
   deviceLabel: string | null;
   tier: Tier | null;
   outcome: Outcome;
+  /**
+   * #1187 FR7 — what the row cost to draw (`rowPerformance`): the render
+   * scale the governor settled on, its steps, and the row's p50 / p95 frame
+   * interval and p95 GPU time. Null when the engine drew nothing.
+   */
+  renderScale?: number | null;
+  governorSteps?: number | null;
+  frameP50Ms?: number | null;
+  frameP95Ms?: number | null;
+  gpuP95Ms?: number | null;
 }
 
 export interface GameSessionTelemetryPayload extends GameSessionTelemetryInput {

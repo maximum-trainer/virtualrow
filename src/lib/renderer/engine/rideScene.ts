@@ -17,58 +17,43 @@
 
 /// <reference types="@webgpu/types" />
 
-import { WAKE_TRAIL_SPACING_M, createWakeTrail, pushWakeSample } from '../plan/waterEffects';
-import { skyModelStateFor } from '../plan/skyModel';
-import { atmosphereLighting, skyModelExposure } from '../plan/atmosphere';
-import { sceneryFolderFor } from './sceneryFolder';
-import { frozenClock, frozenProgress, frozenStrokeCycle, frozenVelocity, readSceneFreeze } from './sceneFreeze';
+import { frozenClock, frozenProgress, frozenVelocity, readSceneFreeze } from './sceneFreeze';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
-import { pickRemoteRowersSource } from './pickRemoteRowersSource';
 import {
-  mat4,
-  mat4Identity,
   mat4LookAt,
   mat4Multiply,
-  mat4FromRotationY,
-  type Mat4,
 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
-import { bendSignFromTangents, createCameraRig, stepCameraRig } from './camera';
+import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget, portraitFov, stepCameraRig } from './camera';
+import { type StartPose } from './startVisibility';
 import {
   NO_INSETS,
-  clearRect,
-  effectiveFovY,
-  projectedBounds,
   projectionWithInsets,
   type ViewportInsets,
 } from '../math/projectionWithInsets';
 import { createBankPass } from '../passes/bank';
 import { createBoatPass } from '../passes/boat';
-import type { RemoteRower } from '../../adapters/presenceService';
-import { REMOTE_FLEET_CAPACITY, planRemoteBoatFleet, strokePhaseAt } from '../plan/remoteBoatFleet';
-import {
-  makeRemoteFleetBones,
-  makeRemoteFleetPlacements,
-  writeRemoteFleet,
-} from './remoteFleetWriter';
 // #890 FR3 — buildings pass retired: the kit-mesh pass draws every building.
-import { CONDITIONS_HOUR, windowGlowForHour } from '../../scenery/buildingSurface';
-import { loadKitAlbedo } from './kitTextureLoader';
-import { SILHOUETTE_STRENGTH, silhouetteBaseId, silhouetteRowOf } from '../../scenery/distantSilhouettes';
-import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette';
-import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { seasonIndex, type Season } from '../../scenery/vegetationPalette';
-import type { ShoreBiome } from '../../scenery/biomeMap';
+import { createSceneLife } from './sceneLife';
+import {
+  DEFAULT_WATER_STATE,
+  isWaterState,
+  waterStateParams,
+  type WaterState,
+} from '../../domain/waterState';
 import { createCloudsPass } from '../passes/clouds';
-import { boatTintFromAthlete } from './boatPaint';
 import { createRainOverlayPass } from '../passes/rainOverlay';
 import { createWakeParticlesPass } from '../passes/wakeParticles';
-import { createWakeState, updateWake } from './wakeParticles';
+import { createWakeState, updateWake, wakeSpeedMps } from './wakeParticles';
+import { bowWaveIntensity } from '../plan/oarBlade';
 import { createOarSplashPass } from '../passes/oarSplashParticles';
-import { createOarSplashState, updateOarSplash } from './oarSplashParticles';
-import { WATER_FX_FLOATS, createWaterFxBuffer, createWaterPass, packWaterFx, type WaterPass } from '../passes/water';
+import { airborneOarDripCount, clearOarDrips, createOarSplashState } from './oarSplashParticles';
+import { createPuddleDecalsPass } from '../passes/puddleDecals';
+import { createPuddleDecalState } from './puddleDecals';
+import { createWaterPass, finishLineFor, type WaterPass } from '../passes/water';
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
-import { SKY_UNIFORM_FLOATS, createSkyPass, createSkyUniformBuffer, packSkyUniform } from '../passes/sky';
+import { createSkyPass } from '../passes/sky';
 import { createWaterPolygonPass } from '../passes/waterPolygon';
 import { simplifyPolygons } from '../plan/polygonSimplify';
 import { bridgeParallelLegs, islandLand } from '../plan/parallelLegs';
@@ -84,449 +69,75 @@ import {
   isWaterDebugEnabled,
   publishWaterDetectionSummary,
   EMPTY_WATER_DETECTION_SUMMARY,
-  type WaterDetectionSummary,
 } from './waterDetectionSummary';
 import { createSceneryMeshPass } from '../passes/sceneryMesh';
-import { revealAlpha } from '../passes/sceneryReveal';
-import { sceneryCastsShadowFor, sceneryDrawDistanceFor, sceneryShadowDistanceFor } from '../plan/sceneryDrawDistance';
 import {
-  placeFurniture,
-  routeExtras,
-  type Furniture,
-  type FurniturePlacement,
-  type SceneryModelId,
-} from '../../scenery/courseFurniture';
-import {
-  composePlacementsForRoute,
   fetchRoutePlacementsRegistry,
 } from '../../scenery/placementsForRoute';
-import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
-import type { BridgeKind } from '../../utils/bridgeCrossings';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { createInstancePool, type InstancePool, type PoolInput } from '../plan/instancePools';
 // #890 FR3 — the buildings pool/pass has been retired; the kit-mesh pass
 // draws every building. The segment cap and visibility rank run in
 // `sceneryRoute.ts` and the resolved kit entries arrive on the engine
 // route's `sceneryGlbs`.
-import {
-  BOAT_BONE_COUNT,
-  BOAT_BONE_ARMS,
-  BOAT_BONE_HEAD,
-  BOAT_BONE_HULL,
-  BOAT_BONE_TORSO,
-} from '../plan/boatMesh';
 import { loadBoatMesh } from '../plan/boatMeshLoader';
-import { crewStrokePose, oarSweep } from '../plan/crewStroke';
-import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
-import { fleetKitFor, fleetStrokeOffsetFor } from '../plan/fleetKit';
 import {
-  classifyPaintSlot,
-  paintFor,
   DEFAULT_CREW_PALETTE,
-  crewPaletteFromPresence,
   flatPrimitiveColors,
   tintPrimitiveColors,
   isCrewNodeVisible,
   type CrewPalette,
-  type PaintSlot,
 } from '../plan/crewPalette';
 import { dominantGrassProfile } from '../plan/grassDensityPlan';
 import { publishBoatSource, publishFallback } from './health';
-import { cascadeDue, computeCascades, createComputedCascades } from './cascadedShadows';
-import { createPlacement, placeBoat, placeGhost, strokeAmplitude } from './characterPlacement';
-import { createStrokeClock, resetStrokeClock, stepStrokeClock } from './strokeClock';
+import {
+  createPlacement,
+  placeBoat,
+} from './characterPlacement';
 import { createDistanceSmoother } from './distanceSmoother';
-import { SIM_DT_CLAMP_MS, createFramePacing, recordFrameDt, summariseFramePacing } from './framePacing';
 import type { RideFrame } from './rideFrame';
 import { RouteCurve } from '../math/curve';
 import {
-  GHOST_LANE_OFFSET_M,
-  gapMeters,
-  ghostStroke,
-  type GhostSource,
-} from '../../../components/rower3d/ghost';
-import { GHOST_SCULL_STYLE, ghostMarker, type GhostMarker } from '../plan/ghostStyle';
-import type { SceneryInstance } from '../passes/sceneryMesh';
-import {
-  advanceFleetInPlace,
-  createFleet,
-  mutableFleet,
-  type MutableFleetState,
-  fleetFadeFor,
-  fleetHullTintFor,
-  fleetMemberOnCourse,
-  fleetPaletteIndexForColor,
   fleetWaterHalfWidth,
 } from './fleet';
 import { DEFAULT_WATER_HALF_WIDTH_M, buildWaterStrip } from '../plan/waterStrip';
-import { GLB_WATER_MARGIN_METRES, lakeWater, poolsOffWater, routeWaterFootprint, surfaceAt, withBasins, withLakes } from '../plan/waterFootprint';
-import { basinBuoyPosition, basinsForRoute } from '../plan/basinFootprint';
-import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
+import { lakeWater, poolsOffWater, routeWaterFootprint, surfaceAt, withBasins, withLakes } from '../plan/waterFootprint';
+import { basinBuoyPosition, basinTurnFor, basinsForCurve } from '../plan/basinFootprint';
 import { assetUrl } from '../../utils/assetUrl';
-import { loadSceneryManifest } from '../../utils/sceneryManifest';
 import { createSceneryPass } from './sceneryPass';
 import { recordClearance } from './clearance';
 import { createPixelProbe } from './pixelProbe';
-import { assembleRenderStats, emptyPanelStats, writePanelStats } from './frameRenderStats';
-import { clearRenderStats, recordRenderStats } from '../renderStats';
+import { clearRenderStats } from '../renderStats';
 
-/** #737 FR3 — passes whose draws `renderStats.groups` already counts one by one. */
-const GROUPED_PASSES = new Set(['scenery', 'sceneryMesh', 'buildings']);
-import {
-  createGlbDecoderPool,
-  type GlbDecoderPool,
-  type GlbDecoderPoolOptions,
-} from '../../scenery/glbDecoderPool';
-import GlbDecodeWorker from '../../scenery/glbDecodeWorker?worker';
-
-/**
- * Build the default scenery decoder options: a Worker factory in the browser,
- * none in SSR / jsdom tests (the pool falls back to the inline decoder).
- */
-const defaultSceneryDecoderOptions = (): GlbDecoderPoolOptions => {
-  if (typeof Worker === 'undefined') return {};
-  return {
-    workerFactory: () => new GlbDecodeWorker({ name: 'scenery-decode' }),
-  };
-};
-import {
-  createRegistrationQueue,
-  FIRST_FRAME_LOOKAHEAD_METERS,
-  planSceneryStream,
-  sceneryModelsToLoad,
-  sceneryModelsToUnload,
-  streamLookaheadMeters,
-  streamNeedsRecheck,
-  type StreamLook,
-  type CurveDistanceSample,
-} from './sceneryStreamPlan';
-import { INSTANCE_CELL_METRES } from '../plan/instanceCells';
 import { FOLIAGE_SHAPES, FOLIAGE_VARIANT_COUNT } from '../../scenery/foliageTexture';
 import { createFoliageAtlasPainter } from '../../scenery/foliageAtlasPaint';
 import FoliageAtlasWorker from '../../scenery/foliageAtlasWorker?worker';
 import { uploadFoliageAtlas } from './foliageAtlasUpload';
-import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
-import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
-import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
-import { emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
-import { backingSizeFor, backingSizeForObserved, observeCanvasSize, withDprCap, type ObservedCanvasSize } from './surface';
 import { loadFloraAtlas } from './textureLoader';
-import { mipLevelCountFor, textureBytes } from './textures';
-import { createFrameGraph, type FrameGraph, type FrameUniforms, type Pass } from './frameGraph';
+import { mipLevelCountFor, textureBytes, warmMipPipelines } from './textures';
+import { createFrameGraph, type FrameGraph, type Pass } from './frameGraph';
 import { createGpuFrameTimer } from './gpuFrameTimer';
-import { createShadowAtlas } from './shadowAtlas';
-import { shadowConfigFor } from './shadowConfig';
 import { shaderGrassStrengthFor } from './shaderGrass';
 import type { PerformanceMode } from '../../scenery/sceneryPlacement';
 import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import { createShadowStage, type ShadowTelemetry } from './shadowStage';
-import { createMsaaResolvePass, postFxaaFor, sceneSampleCountFor, setSceneSampleCount } from './msaa';
+import { postFxaaFor } from './msaa';
 import { measureAttachAsync } from './attachMeasure';
-import { chromaticAberrationEnabled, tierCapsFor } from './tierCaps';
-import { publishSpeedMps, type Rower3DBuildings, type Rower3DScenery, type TelemetryHandles } from './telemetry';
-import type { LandCoverMask } from '../../scenery/landCoverMask';
+import { chromaticAberrationEnabled, resolvedTier, tierCapsFor } from './tierCaps';
+import { publishSpeedMps, type TelemetryHandles } from './telemetry';
 import { createPostFx, type PostFxCaps } from './postFx';
 import {
   conditionsToFrameLighting,
-  withRealSun,
   isLightingConditions,
-  type FrameLighting,
-  type LightingConditions,
 } from '../plan/conditionsLighting';
-import {
-  createFrameUniformBuffer,
-  createShadowUniformBuffer,
-  createSproutUniformBuffer,
-  fogDistanceScaleFor,
-  FRAME_UNIFORMS_FLOATS,
-  packFrameUniforms,
-  createLightingUniformBuffer,
-  packFrameLighting,
-  packShadowUniforms,
-  packSproutUniforms,
-  sproutWindowFor,
-  type ShadowUniformsCpu,
-} from './uniforms';
-import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
-
-
-/**
- * A scenery route shape the engine understands: the UI-side `route` is
- * `unknown` at the seam (per the agreement with the UI thread). When a route
- * is a `SceneryRoute`, the engine builds pools from `pools`; anything else
- * mounts an empty scenery pass.
- */
-export interface SceneryRoute {
-  pools: PoolInput[];
-  /** #764 FR1 — the map's land-cover class mask; the ground samples it. Absent → biome bands only (FR9). */
-  landCover?: LandCoverMask;
-  /** #764 FR10 — what the land cover put in the scene, for `__ROWER3D_SCENERY.landCover`. */
-  landCoverSummary?: Rower3DScenery['landCover'];
-  /** #763 FR9 — what the terrain put on the horizon, for `__ROWER3D_SCENERY.relief`. */
-  reliefSummary?: Rower3DScenery['relief'];
-  /** #765 FR10 — what the map's built form put in the scene, for `__ROWER3D_BUILDINGS`. */
-  builtSummary?: Pick<Rower3DBuildings, 'near' | 'mid' | 'skylineInstances' | 'landmarks' | 'source'>;
-  /** #885 FR6 — the tier budget each real-map layer was planned to, for `__ROWER3D_SCENERY.layerBudgets`. */
-  layerBudgets?: Rower3DScenery['layerBudgets'];
-  /** #449 AC9 — the rownative course id the tier-r placement registry is keyed by. */
-  courseId?: string;
-  /** The route's first coordinate, the origin of `curvePoints`; venue anchors resolve against it. */
-  courseOrigin?: { lat: number; lng: number };
-  /** #886 FR5, FR6 — how the landforms and kit trees sit against the hills, for `__ROWER3D_SCENERY.grounding`. */
-  groundingSummary?: Rower3DScenery['grounding'];
-  /**
-   * #890 FR3 — reserved: buildings no longer flow through a dedicated pool.
-   * Every building ships as a `d-osm-*` kit entry in `sceneryGlbs`; the
-   * legacy field here is kept as `never` so a caller setting it fails at
-   * type-check rather than silently.
-   */
-  buildings?: never;
-  /**
-   * Points of the route curve in world space (#570 D6). Absent on the
-   * smoke pages — the engine falls back to a short straight-line curve so
-   * the boat still has a route to run on.
-   */
-  curvePoints?: readonly [number, number, number][];
-  /** Metres represented by the full curve (defaults to the chord length). */
-  totalDistanceMeters?: number;
-  /**
-   * Loop routes wrap at the ends rather than mirroring virtual endpoints;
-   * omitted or false means an open route. Mirrors `createRouteCurve`'s
-   * closed-loop detection in the React scene (`src/components/rower3d/curve.ts`).
-   */
-  isClosedLoop?: boolean;
-  /**
-   * GLB scenery (bank-edge, scatter, buildings, trees, landform, backdrop,
-   * course furniture, bridges, landmarks) — one group per model id, with
-   * per-instance world-space transforms. The adapter computes the layout;
-   * attach loads each referenced GLB and feeds instances into the registry.
-   */
-  sceneryGlbs?: Array<{
-    id: string;
-    instances: Array<{
-      position: [number, number, number];
-      rotationY: number;
-      scale: number;
-      /** #890 FR3 — optional non-uniform XZ scale (overrides `scale` on X/Z). */
-      scaleXZ?: [number, number];
-      /** #890 FR3 — optional vertical scale (overrides `scale` on Y). */
-      scaleY?: number;
-    }>;
-  }>;
-  /**
-   * Lake/open-water polygons in scene XZ (#493 Phase 3b). Omitted on
-   * river routes and on routes where the polygon-water flag is off.
-   * Each polygon's outer ring and islands are already projected via
-   * `ringToSceneXZ` against the route's local origin; the engine
-   * tessellates and disc-clips at attach time.
-   */
-  lakePolygons?: Array<{ outer: { x: number; z: number }[]; holes: { x: number; z: number }[][] }>;
-  /**
-   * #753 FR1 — one turn buoy (`a02-buoy-turn-cylinder`) at each stake the
-   * course turns about, in scene XZ, at water level.
-   */
-  turnBuoys?: Array<{ x: number; z: number }>;
-  /**
-   * #685 wire-up — OSM bridge crossings along the route (progress + kind).
-   * Already computed by the enrichment service; the synthetic placement
-   * generator (#691) turns each into a tier-c bridge at the river centre.
-   */
-  crossings?: readonly { readonly progress: number; readonly kind: string }[];
-  /**
-   * On-land route samples in scene XZ (#493 Phase 3d / FR22). Drawn by
-   * the diagnostics overlay as plus-sign markers when the water-debug
-   * flag is on. Omitted when the route is fully on water or when the
-   * flag is off.
-   */
-  onLandSamples?: Array<{ x: number; z: number }>;
-  /** Detection summary for the debug HUD (#493 Phase 3d / AC23). */
-  waterDetectionSummary?: WaterDetectionSummary;
-  /**
-   * Per-progress shore widths (scene units) so the water strip bends with
-   * the OSM-measured river. Called once per vertex column at build time, not
-   * per frame. Omitted → symmetric `WATER_CHANNEL_HALF_WIDTH`.
-   */
-  waterEdgesForProgress?: (progress: number) => { left: number; right: number };
-  /** #755 FR4 — a coastal course: land on this side only, sea on the other. */
-  landSide?: 'left' | 'right';
-  /**
-   * Dominant biome profile along the route — the bank pass's grass-density
-   * tile (#496 Phase 2) is baked from this. One profile per route for now;
-   * per-segment banks are a follow-up.
-   */
-  dominantProfile?: string;
-  /**
-   * #725 FR5 — each bank's scenery profile along the route (0..1). The bank
-   * pass shades its ground cover from it. Omitted → the fallback look.
-   */
-  profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
-  /** #725 FR10 — each bank's shoreline biome along the route; grass when omitted. */
-  shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
-  /**
-   * #745 FR1 — the route's land relief (scene units above the flat bank) at a
-   * progress, from its elevation profile. Omitted → flat.
-   */
-  reliefForProgress?: (progress: number) => number;
-}
-
-export const isSceneryRoute = (route: unknown): route is SceneryRoute =>
-  !!route && typeof route === 'object' && Array.isArray((route as SceneryRoute).pools);
-
-/** #753 FR1 — the route's stake turns in scene XZ; none on a smoke route. */
-export const turnBuoysOf = (route: unknown): ReadonlyArray<{ x: number; z: number }> =>
-  isSceneryRoute(route) ? route.turnBuoys ?? [] : [];
-
-export interface RideSceneOpts {
-  tier?: string;
-  /**
-   * #591-fu P2c: a separate "view distance" tier that caps LOD / fog /
-   * sprout window / scenery stream look-ahead independently of the main
-   * quality tier. Omitted falls back to `tier` so a single-tier caller
-   * keeps the pre-split behaviour.
-   */
-  distanceTier?: string;
-  route?: unknown;
-  /** #690 — engine route id. See RideAttachOpts.routeId for the story. */
-  routeId?: string;
-  getFrame?: () => RideFrame;
-  crew?: 'male' | 'female';
-  /** #571 — stable athlete identifier. When supplied, drives the shell
-   *  paint tint via `boatPaint.boatTintFromAthlete`. Omitted / empty =
-   *  the pre-#571 off-white default. */
-  athleteId?: string;
-  /**
-   * #578 FR2 / FR5 — initial per-athlete clothing/hair/hat palette.
-   * Omitted = `DEFAULT_CREW_PALETTE` (the baked look). Updates mid-ride
-   * come through `RideSceneHandle.setAppearance`.
-   */
-  appearance?: CrewPalette;
-  /**
-   * #730 VP-12 — the rower's resolved conditions (Dawn / Midday / Golden
-   * hour / Overcast / Dusk). Omitted or unknown = the engine default, which
-   * is today's Midday frame. Live changes come through `setConditions`.
-   */
-  conditions?: LightingConditions;
-  /** #893 FR3 — towards the real sun for this row; omitted = each preset's own sun. */
-  sun?: readonly [number, number, number];
-  /**
-   * #847 FR4, D4-a — the season the trees are drawn in; summer (today's
-   * look) when omitted. A route's own `scenery.season` wins, and in tests
-   * `window.__ROWER3D_SEASON`.
-   */
-  season?: Season;
-  /**
-   * #748 FR3 / NFR2 — turn-around rows. When on, continued rowing past the
-   * finish arcs the player boat through a basin and back down the route in
-   * reverse (see `placeBoat`'s `reversible` option). Default off so the
-   * existing one-way flow is unchanged until the shell opts in.
-   */
-  reversible?: boolean;
-  /**
-   * #733 VP-15 — CSS px the HUD covers along each canvas edge. The camera
-   * frames the boat in the clear part. Omitted = none (today's framing).
-   * Live changes come through `setViewportInsets`.
-   */
-  viewportInsets?: ViewportInsets;
-  /**
-   * #728 VP-10 FR2 — where to draw the race ghost's marker, called when it
-   * moves (to the whole CSS px) and with null when it should hide: the
-   * ghost is within 30 m, off screen, or gone.
-   */
-  onGhostMarker?: (marker: GhostMarker | null) => void;
-  /**
-   * #726 VP-08 FR1 — called once per load phase as it settles, so the
-   * host's loading bar shows real progress. `frame` comes last: the first
-   * frame is drawn only after the scenery near the start is in.
-   */
-  onLoadPhase?: (phase: EngineLoadPhase, status: 'done' | 'failed' | 'streaming') => void;
-  /**
-   * #438 FR4 — getter called once per frame for the current roster of
-   * live remote rowers. Omitted, the engine never writes a remote-fleet
-   * slot and `boatPass.remoteFleetVisibleCount` stays at 0. The shell
-   * wires this to `WsPresenceService.remoteRowers$(session).getSnapshot`
-   * behind the `__VR_PRESENCE__` flag; absent in dev/tests.
-   */
-  remoteRowersSource?: () => readonly RemoteRower[];
-  /**
-   * #1083 Phase 4 — called once per rendered frame with the local rower's
-   * telemetry: distance, speed, stroke rate and stroke phase. The shell's
-   * presence publisher consumes this; omitted means the engine publishes
-   * nothing. Feature-flagged off in dev/tests.
-   */
-  publishLocalPresence?: (update: {
-    distanceM: number;
-    speedMps: number;
-    strokeRate?: number;
-    strokePhase?: number;
-    driveRatio?: number;
-  }) => void;
-  /**
-   * #623 Phase 1 — the attach test harness (`attach({testMode: true})`)
-   * sets this so the SSR/test boat fallback keeps working: a mocked
-   * canvas cannot fetch `shell.bin`, so without this flag the user-
-   * facing path (D4-a) would throw `renderer-unavailable` and every
-   * test would need to stub the fetch. Default false; production
-   * attach never sets it.
-   */
-  testMode?: boolean;
-  /**
-   * Override the Worker-backed scenery decoder (`glbDecoderPool`). Omitted,
-   * the scene builds a pool that off-loads fetch + GLB decode + primitive
-   * merge from the main thread, falling back to an inline decoder in SSR
-   * and jsdom tests. Tests and benchmarks can inject a stub to decode
-   * synchronously on the current thread.
-   */
-  glbDecoderPool?: GlbDecoderPoolOptions;
-}
-
-export interface RideSceneHandle {
-  readonly device: GPUDevice;
-  /** Draw one frame. The outer rAF loop (or the test harness) calls this. */
-  frameOnce(): void;
-  /**
-   * Update the per-athlete rower palette and re-tint the scull primitives
-   * on the next frame (#578 FR5). No reattach; no extra draw calls — the
-   * seam is a `queue.writeBuffer` per recoloured primitive. A primitive
-   * whose GLB node name does not match a slot (hull, oar) is left alone.
-   */
-  setAppearance(palette: CrewPalette): void;
-  /**
-   * #730 VP-12 — relight the running scene for new conditions. Writes the
-   * lighting uniforms, the sun direction (which the shadow cascades follow)
-   * and the fog; the next frame shows it. No device or scene rebuild. An
-   * unknown value is ignored.
-   */
-  setConditions(conditions: unknown): void;
-  /** #733 VP-15 — the HUD's covered area changed; reframe on the next frame. */
-  setViewportInsets(insets: unknown): void;
-  /**
-   * #737 VP-19 FR6 — the page is visible again after being hidden. The next
-   * frame restarts the simulation clocks (stroke, wake, fleet, distance
-   * smoothing) from where the row is now instead of fast-forwarding them
-   * over the hidden time.
-   */
-  resume(): void;
-  /**
-   * Release every GPU resource this scene owns, including the device
-   * session that owns the `GPUDevice`. Safe to call more than once.
-   */
-  dispose(): void;
-}
-
-/**
- * #733 VP-15 — points on the player boat, in scull space (bow +Z, metres):
- * bow and stern, both blade tips at the catch and the finish, and the
- * rower's head. `__ROWER3D_BOAT.screenBounds` is the box around them.
- */
-const BOAT_FOOTPRINT: readonly (readonly [number, number, number])[] = [
-  [0, 0, 4.1],
-  [0, 0, -4.1],
-  [2.9, 0, 1.4],
-  [-2.9, 0, 1.4],
-  [2.9, 0, -1.4],
-  [-2.9, 0, -1.4],
-  [0, 1.15, 0],
-];
+import { createScullPosing } from './scullPosing';
+import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
+import { placeCourse } from './coursePlacement';
+import { createFrameUniforms } from './frameUniforms';
+import { createRenderTargets } from './renderTargets';
+import { createFrameStats } from './frameStats';
+import { createGhostOverlays } from './ghostOverlays';
+import { isSceneryRoute, type RideSceneHandle, type RideSceneOpts } from './rideSceneTypes';
 
 const sanitiseInsets = (v: unknown): ViewportInsets => {
   if (!v || typeof v !== 'object') return NO_INSETS;
@@ -542,40 +153,6 @@ const sanitiseInsets = (v: unknown): ViewportInsets => {
 const now = (): number =>
   typeof performance !== 'undefined' ? performance.now() : Date.now();
 
-/**
- * Build the per-device scene on `device` and configure `canvas` to render
- * it. The scene writes its frame stats into `telemetry` as it draws; the
- * outer `attach` reads those from `__ROWER3D_*` globals the same handles
- * were published under.
- *
- * `canvas` is reused across device swaps (D1-a of #584); the engine
- * reconfigures its `GPUCanvasContext` for the new device each time.
- */
-/** #726 FR1 — what the engine waits on before the ride is drawn. */
-export type EngineLoadPhase = 'scene' | 'boat' | 'crew' | 'atlas' | 'scenery-near' | 'frame';
-
-/**
- * #726 FR1 — how long the start waits for the scenery near it. A model that
- * is still loading after this streams in later with the FR3 fade, so a slow
- * network costs a fade, not a stuck loading bar.
- */
-/**
- * #736 — set a fleet instance's tint in its own tuple. Fleet instances only
- * ever hold tuples made here, so the one they have is safe to rewrite.
- */
-const writeTint = (
-  current: readonly [number, number, number, number] | undefined,
-  r: number,
-  g: number,
-  b: number,
-): [number, number, number, number] => {
-  const t = (current ?? [0, 0, 0, 1]) as [number, number, number, number];
-  t[0] = r;
-  t[1] = g;
-  t[2] = b;
-  t[3] = 1;
-  return t;
-};
 
 const emptyRideFrame = (): RideFrame => ({
   paceSPer500: 0,
@@ -605,8 +182,15 @@ const copyRideFrame = (dst: RideFrame, src: RideFrame): RideFrame => {
   return dst;
 };
 
-export const START_SCENERY_TIMEOUT_MS = 20_000;
-
+/**
+ * Build the per-device scene on `device` and configure `canvas` to render
+ * it. The scene writes its frame stats into `telemetry` as it draws; the
+ * outer `attach` reads those from `__ROWER3D_*` globals the same handles
+ * were published under.
+ *
+ * `canvas` is reused across device swaps (D1-a of #584); the engine
+ * reconfigures its `GPUCanvasContext` for the new device each time.
+ */
 export const createRideScene = async (
   canvas: HTMLCanvasElement,
   device: GPUDevice,
@@ -640,126 +224,30 @@ export const createRideScene = async (
   // target configs inside PostFxPass.
   const format: GPUTextureFormat = 'rgba16float';
 
-  // #731 VP-13 — `width`/`height` are the canvas's CSS size (camera framing,
-  // HUD insets, screen-space telemetry); `pixelWidth`/`pixelHeight` are its
-  // backing store, CSS size x the tier-capped device pixel ratio, which the
-  // render targets and the frame graph use.
-  // FR8 — `__VIRTUALROW_DPR_CAP` replaces the tier's ratio cap, for tests.
-  const surfaceCaps = withDprCap(
-    tierCapsFor(opts.tier),
-    (globalThis as { __VIRTUALROW_DPR_CAP?: unknown }).__VIRTUALROW_DPR_CAP,
-  );
-  let observedSize: ObservedCanvasSize | null = null;
-  const stopObserving = observeCanvasSize(canvas, (size) => {
-    observedSize = size;
-  });
-  const devicePixelRatioNow = (): number => {
-    const r = (globalThis as { devicePixelRatio?: number }).devicePixelRatio;
-    return typeof r === 'number' && Number.isFinite(r) && r > 0 ? r : 1;
-  };
-  let width = Math.max(1, Math.floor(canvas.clientWidth || canvas.width || 320));
-  let height = Math.max(1, Math.floor(canvas.clientHeight || canvas.height || 240));
-  const initialBacking = backingSizeFor(width, height, devicePixelRatioNow(), surfaceCaps);
-  let pixelWidth = initialBacking.width;
-  let pixelHeight = initialBacking.height;
-  canvas.width = pixelWidth;
-  canvas.height = pixelHeight;
+  // #1141 FR1 — the canvas's CSS and backing sizes and the render targets
+  // (`renderTargets.ts`). `width`/`height` mirror its CSS size each frame.
+  const targets = createRenderTargets({ canvas, device, format, telemetry, opts });
+  let width = targets.width;
+  let height = targets.height;
 
-  // Scene HDR colour target (#573 FR1 / D1-a).
-  let sceneTexture = device.createTexture({
-    label: 'scene-hdr',
-    size: { width: pixelWidth, height: pixelHeight },
-    format,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  });
-
-  // Depth is `depth32float` from P8 so SSAO + DOF can sample it (#573 FR9).
-  let depthTexture = device.createTexture({
-    label: 'depth',
-    size: { width: pixelWidth, height: pixelHeight },
-    format: 'depth32float',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  });
-
-  // #731 FR3 — 4x MSAA at medium and up: the scene passes draw into these
-  // 4-sample targets, and `msaaResolvePass` resolves them into the
-  // single-sample HDR and depth textures above before post-FX. Every scene
-  // pipeline reads the count through `sceneMultisample(device)`, so it is
-  // recorded before any pass is built.
-  const sceneSampleCount = sceneSampleCountFor(surfaceCaps.antialias);
-  setSceneSampleCount(device, sceneSampleCount);
-  const createMsaaTargets = (w: number, h: number) =>
-    sceneSampleCount > 1
-      ? {
-          colour: device.createTexture({
-            label: 'scene-hdr-msaa',
-            size: { width: w, height: h },
-            format,
-            sampleCount: sceneSampleCount,
-            // #894 FR4 — the water's reflection capture reads it at extra-high.
-            usage: GPUTextureUsage.RENDER_ATTACHMENT | (surfaceCaps.drawWaterSsr ? GPUTextureUsage.TEXTURE_BINDING : 0),
-          }),
-          depth: device.createTexture({
-            label: 'depth-msaa',
-            size: { width: w, height: h },
-            format: 'depth32float',
-            sampleCount: sceneSampleCount,
-            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-          }),
-        }
-      : null;
-  let msaaTargets = createMsaaTargets(pixelWidth, pixelHeight);
-
-  const frameUniforms = createFrameUniformBuffer(device);
-  const lightingUniforms = createLightingUniformBuffer(device);
-  // #893 — the sky model for the current sun (medium and up).
-  const skyUniforms = createSkyUniformBuffer(device);
-  const skyScratch = new Float32Array(SKY_UNIFORM_FLOATS);
-  // #894 — the water's wake trail and the tier's water effects, each frame.
-  const waterFxUniforms = createWaterFxBuffer(device);
-  const waterFxScratch = new Float32Array(WATER_FX_FLOATS);
-  const waterWakeTrail = createWakeTrail();
-  let waterWakeLastX = Number.NaN;
-  let waterWakeLastZ = Number.NaN;
-  const uniformScratch = new Float32Array(FRAME_UNIFORMS_FLOATS);
-
-  // #559 P4: shadow atlas + per-tier cascade config. Default tier is medium
-  // (3 cascades @ 1024). `setTier` is a later-phase ask (#559 FR8); for P2
-  // we size on attach from opts.tier.
-  const shadowCfg = shadowConfigFor(opts.tier);
-  const atlas = createShadowAtlas(device, shadowCfg.atlasSize, shadowCfg.cascades);
-  telemetry.shadows.atlasSize = atlas.tileSize;
-  telemetry.shadows.cascades = atlas.cascades;
-  telemetry.shadows.atlasBytes = atlas.bytes;
-
-  const shadowUniformsBuf = createShadowUniformBuffer(device);
-  const shadowScratch = new Float32Array(80);
-  /** #727 FR2 — which cascades hold a tile drawn by this scene. */
-  const cascadeDrawn = [false, false, false, false];
-  const shadowCpu: ShadowUniformsCpu = {
-    cascadeViewProj: [mat4(), mat4(), mat4(), mat4()],
-    cascadeSplits: new Float32Array(4),
-    cascadeRadius: new Float32Array(4),
-    cascadeBlendStartRatio: 0.1,
-    cascadeCount: atlas.cascades,
-    tileSize: atlas.tileSize,
-    atlasWidth: atlas.width,
-  };
-  const shadowCmpSampler = device.createSampler({
-    label: 'shadow-cmp',
-    compare: 'less-equal',
-    magFilter: 'linear',
-    minFilter: 'linear',
-  });
-
-  // Sprout fade uniform (#562 FR6 / D6-b). The window metres are per-tier
-  // and read from the DISTANCE tier when the caller split the two axes
-  // (#591-fu P2c); falls back to the main tier otherwise.
-  const sproutUniforms = createSproutUniformBuffer(device);
-  const sproutScratch = new Float32Array(4);
-  const sprout = sproutWindowFor(opts.distanceTier ?? opts.tier);
-  packSproutUniforms(sprout.near, sprout.far, sproutScratch);
-  device.queue.writeBuffer(sproutUniforms, 0, sproutScratch as BufferSource);
+  // #1141 FR1 — the uniform buffers, the shadow atlas and the frame block
+  // (`frameUniforms.ts`); the scene writes them once a frame.
+  const uniforms = createFrameUniforms({ device, telemetry, opts, tierCaps: tierCapsFor(opts.tier) });
+  const {
+    frame,
+    frameUniforms,
+    lightingUniforms,
+    skyUniforms,
+    waterFxUniforms,
+    sproutUniforms,
+    shadowUniformsBuf,
+    shadowCmpSampler,
+    atlas,
+    applyLighting,
+  } = uniforms;
+  // #1141 FR1 — the GPU-time governor and the frame record (`frameStats.ts`).
+  const stats = createFrameStats({ telemetry, opts, canShedCascades: atlas.cascades > 1 });
+  const { governor } = stats;
 
   // Build the water/bank curve + edges fn FIRST so every geometry pass
   // that follows the river (water strip, bank strips lit + depth, boat
@@ -802,19 +290,21 @@ export const createRideScene = async (
   // triangles over them give way to the water pass that draws the discs
   // (#929). On the fallback smoke-page curve we still add them so smoke
   // scenes show a consistent basin footprint.
-  const basinFootprints = basinsForRoute(
-    waterCurveSource.map(([x, y, z]) => vec3(x, y, z)),
-    { closed: isSceneryRoute(opts.route) ? !!opts.route.isClosedLoop : false },
+  // #1183 FR1 / D6 — each basin's diameter is the river's own width at its
+  // end of the course, read from the same edges as the strips.
+  const basinFootprints = basinsForCurve(
+    waterCurve,
+    stripEdgesForProgress ? { edgesForProgress: stripEdgesForProgress } : {},
   );
-  const basinOutlines = [
-    { centerX: basinFootprints.start.center[0], centerZ: basinFootprints.start.center[2], radius: basinFootprints.start.radius },
-    { centerX: basinFootprints.finish.center[0], centerZ: basinFootprints.finish.center[2], radius: basinFootprints.finish.radius },
-  ];
-  // The turning buoy sits in the middle of each half-disc, not on the
-  // terminus where it hid under the boat's start pose (`basinBuoyPosition`).
-  const basinBuoyPlacements = [basinFootprints.start, basinFootprints.finish]
+  const basinList = basinFootprints ? [basinFootprints.start, basinFootprints.finish] : [];
+  const basinOutlines = basinList.map((b) => ({ centerX: b.center[0], centerZ: b.center[2], radius: b.radius }));
+  // #1183 FR6 — the scull's turn, sized to fit the smaller basin.
+  const basinTurn = basinTurnFor(basinFootprints);
+  // The turning buoy sits at the centre of the scull's loop, out from the
+  // terminus (`basinBuoyPosition`), not under the boat's start pose.
+  const basinBuoyPlacements = basinList
     .filter((b) => b.radius > 0)
-    .map((b) => basinBuoyPosition(b));
+    .map((b) => basinBuoyPosition(b, basinTurn.offset));
   const routeWaterWithBasins = withBasins(routeWater, basinOutlines);
   const rejectOnWater = hasRouteCurve ? routeWaterWithBasins : { contains: () => false };
   // #742 FR5 — where the lake polygons are drawn, the banks laid along the
@@ -836,6 +326,7 @@ export const createRideScene = async (
   telemetry.scenery.failedIds = [];
   telemetry.scenery.frame = 0;
   telemetry.scenery.reveals = [];
+  telemetry.scenery.visibleReveals = 0;
   telemetry.scenery.nearStartIds = [];
   telemetry.scenery.registeredAtFirstFrame = null;
   telemetry.scenery.composed = [];
@@ -992,208 +483,22 @@ export const createRideScene = async (
     // #734 FR4 — kit scenery and the scull receive shadows wherever the
     // kit casts them (medium and up); basic/low draw as before.
     createSceneryMeshPass({ device, format, frameUniforms, lightingUniforms, receiveShadows: tierCaps.castSceneryShadows, season }),
+    // #1222 (#1189 FR5) — the mip-generation pipelines every streamed kit
+    // texture uses, compiled off the GPU process's main thread now rather
+    // than synchronously at the first upload mid-row.
+    warmMipPipelines(device),
   ]));
-  const BOAT_SCULL_PREFIX = 'boat-scull';
-  /**
-   * #728 FR1 / #713 D1a — instances of each scull primitive: the player,
-   * the ghost, then up to one per fleet member.
-   */
-  /**
-   * #970 — slot 0 (`ghostPlacement`) + up to this many extras, one per
-   * committed slot beyond 0. Scratch kept across frames so the draw loop
-   * allocates nothing. Production tier caps (`extraGhostCount`) draw at most
-   * 2 extras; the ceiling here is 4 so #986's `__TEST_GHOST_CAP` can push to
-   * N = 5 total (slot 0 + 4 extras) in e2e, and mirrors the
-   * `extraGhostMeters` scratch in `telemetry.ts`.
-   */
-  const MAX_EXTRA_GHOSTS = 4;
-  const SCULL_INSTANCES =
-    2 + MAX_EXTRA_GHOSTS + (tierCaps.fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0);
-  /** #713 D2a — the other crew's scull, drawn only for fleet members. */
-  const BOAT_SCULL_ALT_PREFIX = 'boat-scull-alt';
-  const boatScullMeshIds: string[] = [];
-  interface BoatScullPrimitive {
-    id: string;
-    nodeWorld: Mat4;
-    group?: string;
-    pivotWorld?: Mat4;
-    /**
-     * The appearance slot this primitive paints into (#578 FR2),
-     * resolved from `prim.groupName` via `classifyCrewSlot`. `undefined`
-     * for primitives outside the picker (hull, oar) — those keep their
-     * authored colours regardless of palette.
-     */
-    slot?: PaintSlot;
-    /** GLB node name; decides hairstyle / hat sibling visibility (#672). */
-    nodeName?: string;
-    /**
-     * Snapshot of the authored per-vertex RGBA (or a flat buffer when
-     * the GLB only shipped a scalar `baseColor`), kept so the alpha
-     * channel survives a re-tint and so a reset-to-default is one
-     * writeBuffer away.
-     */
-    authoredColors?: Float32Array;
-    /** #736 FR4 — drawn for the player's palette; recomputed when it changes. */
-    visible: boolean;
-    /** #736 — this frame's instances, and the records they are built from, kept across frames. */
-    instances: SceneryInstance[];
-    player: Mat4;
-    ghost: ScullInstance;
-    /** #970 — scratch scull instances for slot 1..N (up to `MAX_EXTRA_GHOSTS`). */
-    extraGhosts: ScullInstance[];
-    fleet: ScullInstance[];
-    /** #1083 — a scull instance per remote-fleet slot, allocated lazily. */
-    remoteFleet: ScullInstance[];
-  }
-  /** #736 — a styled scull instance rewritten in place each frame. */
-  interface ScullInstance {
-    model: Mat4;
-    tint: [number, number, number, number] | readonly [number, number, number, number] | undefined;
-    alpha: number;
-    rim: number;
-    flat: number;
-    haze: number;
-  }
-  const scullInstance = (): ScullInstance => ({ model: mat4(), tint: undefined, alpha: 1, rim: 0, flat: 0, haze: 1 });
-  const boatScullPrimitives: BoatScullPrimitive[] = [];
-  const boatScullAltPrimitives: BoatScullPrimitive[] = [];
   let currentAppearance: CrewPalette = opts.appearance ?? DEFAULT_CREW_PALETTE;
-  const COURSE_FURNITURE_MODELS: SceneryModelId[] = [
-    'a01-buoy-lane-sphere',
-    // #753 FR1 — turn buoys at the stakes of an out-and-back course.
-    'a02-buoy-turn-cylinder',
-    'a06-finish-tower',
-    'a07-distance-marker-post',
-    // #685 slice 1 — start / finish line flagpoles. The GLB already ships
-    // in `public/assets/scenery/tier-a/a12-regatta-flagpole.glb`; one
-    // registration here lets `placeFurniture` emit instances that the
-    // sceneryMeshPass picks up through the same path as the buoys.
-    'a12-regatta-flagpole',
-    // #690 — hand-authored per-route additions (Willowbrook etc.).
-    'a03-pontoon-floating-dock',
-    'a09-gazebo-hexagonal',
-    'b01-boathouse-new-england',
-    'b03-clubhouse-modern',
-    'c01-bridge-arch-masonry',
-    // #685 wire-up — every tier-c bridge model the synthetic generator
-    // may emit for an OSM crossing. Routes with no crossings produce
-    // zero instances; a route with a `rail` crossing emits an instance
-    // of c04, and so on. Registering all of them up front lets the
-    // streaming controller load them lazily as they come into range.
-    'c02-bridge-road-concrete',
-    'c03-bridge-truss-steel',
-    'c04-bridge-rail-girder',
-    'c05-bridge-bascule',
-    'c06-bridge-foot-suspension',
-    'c07-bridge-dutch-lift',
-    'c08-bridge-cantilever',
-  ];
-  const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
-  const COURSE_FURNITURE_MAX_INSTANCES = 1024;
-  // The fetch + GLB decode + primitive merge all run off-thread in a Worker
-  // pool so the main thread only pays for the final GPU buffer upload. On a
-  // tier-E tree the decode step was taking long enough to drop a frame each
-  // time new chunks streamed in; moving it to a worker removes that hitch.
-  // In SSR and jsdom tests the pool falls back to an inline decode, so the
-  // renderer behaves exactly as before where `Worker` is not available.
-  const decoderPool: GlbDecoderPool = createGlbDecoderPool(
-    opts.glbDecoderPool ?? defaultSceneryDecoderOptions(),
-  );
-
-  /**
-   * Load one crew's scull GLB and register each primitive as a mesh id
-   * under `prefix`. `paint` applies the player's palette to the crew
-   * slots; the fleet's other-crew scull keeps its authored colours.
-   */
-  const loadScull = async (
-    crewName: 'male' | 'female',
-    prefix: string,
-    out: BoatScullPrimitive[],
-    paint: boolean,
-  ): Promise<void> => {
-  try {
-    const crewGlb = crewName === 'female' ? 'scull-female.glb' : 'scull-male.glb';
-    // #729 FR4 — fetched and decoded in the decoder pool's worker, like the
-    // scenery kit, so the main thread only registers the buffers.
-    {
-      const model = await decoderPool.decodeModel(assetUrl(`/assets/boat/${crewGlb}`), {
-        preserveNodeTransforms: true,
-      });
-      // #736 — every primitive of this scull shares one instance buffer, so
-      // a frame uploads the whole boat (player, ghost, fleet) in one write.
-      sceneryMeshPass.reserveInstanceGroup(prefix, model.primitives.length, SCULL_INSTANCES);
-      for (let i = 0; i < model.primitives.length; i += 1) {
-        const prim = model.primitives[i];
-        const id = `${prefix}:${i}`;
-        // Each primitive is one GLB material = one picker slot (or none).
-        // Prefer the leaf node name (e.g. `Torso_Spine_part`) and fall back
-        // to the articulated group (`LeftOar`) when the loader only kept
-        // the latter.
-        const slotKey = prim.nodeName ?? prim.groupName;
-        const slot = slotKey ? classifyPaintSlot(slotKey) : undefined;
-        // GLB primitives today ship one scalar baseColor per primitive; the
-        // engine fans that out to one flat per-vertex buffer below so a
-        // palette change can rewrite the same bytes. Cached so a reset to
-        // default is one writeBuffer with no second GLB fetch.
-        const vertexCount = prim.positions.length / 3;
-        const authoredColors = new Float32Array(vertexCount * 4);
-        {
-          const [r, g, b, a] = prim.baseColor;
-          for (let v = 0; v < vertexCount; v += 1) {
-            authoredColors[v * 4] = r;
-            authoredColors[v * 4 + 1] = g;
-            authoredColors[v * 4 + 2] = b;
-            authoredColors[v * 4 + 3] = a;
-          }
-        }
-        // Apply the initial appearance up-front so attach(..., { appearance })
-        // skips a first-frame flash of the baked colour.
-        const initialColors = slot && paint
-          ? tintPrimitiveColors(authoredColors, slot, currentAppearance)
-          : authoredColors;
-        sceneryMeshPass.register({
-          id,
-          positions: prim.positions,
-          normals: prim.normals,
-          indices: prim.indices,
-          baseColor: prim.baseColor,
-          colors: initialColors,
-          // #728 FR1 / #713: the player, the race ghost, the fleet.
-          maxInstances: SCULL_INSTANCES,
-          instanceGroup: { name: prefix, index: i },
-        });
-        if (paint) boatScullMeshIds.push(id);
-        const nodeWorld = mat4();
-        if (prim.nodeWorldMatrix) {
-          for (let k = 0; k < 16; k += 1) nodeWorld[k] = prim.nodeWorldMatrix[k];
-        } else {
-          mat4Identity(nodeWorld);
-        }
-        let pivotWorld: Mat4 | undefined;
-        if (prim.pivotWorldMatrix) {
-          pivotWorld = mat4();
-          for (let k = 0; k < 16; k += 1) pivotWorld[k] = prim.pivotWorldMatrix[k];
-        }
-        out.push({
-          id,
-          nodeWorld,
-          group: prim.groupName,
-          pivotWorld,
-          slot,
-          nodeName: slotKey,
-          authoredColors,
-          visible: isCrewNodeVisible(slotKey, currentAppearance),
-          instances: [],
-          player: mat4(),
-          ghost: scullInstance(),
-          extraGhosts: Array.from({ length: MAX_EXTRA_GHOSTS }, () => scullInstance()),
-          fleet: [],
-          remoteFleet: [],
-        });
-      }
-    }
-  } catch { /* scull GLB load failed — the old baked boat remains as fallback */ }
-  };
+  // #1141 FR1 — the scull and scenery GLB loader (`assetStreaming.ts`). The
+  // fetch + GLB decode + primitive merge run off-thread in its Worker pool.
+  const loader = createSceneryLoader({
+    device,
+    sceneryMeshPass,
+    tierCaps,
+    glbDecoderPool: opts.glbDecoderPool,
+    appearance: () => currentAppearance,
+  });
+  const { loadScull, boatScullMeshIds, boatScullPrimitives, boatScullAltPrimitives } = loader;
   const playerCrew: 'male' | 'female' = opts.crew === 'female' ? 'female' : 'male';
   await measureAttachAsync('crew', () => loadScull(playerCrew, BOAT_SCULL_PREFIX, boatScullPrimitives, true));
   // #713 D2a — the fleet rows both crews; the player's is already loaded.
@@ -1202,134 +507,6 @@ export const createRideScene = async (
   }
   opts.onLoadPhase?.('crew', boatScullPrimitives.length > 0 ? 'done' : 'failed');
 
-  // Scenery GLBs load lazily as the route progresses (see sceneryStreamPlan):
-  // this fetches + registers one model on demand, returning whether it
-  // registered. The streaming controller built after placement drives it from
-  // the boat's distance, so distant scenery isn't fetched until the boat nears
-  // it — no up-front burst that blocks the first frame or trips a host 503.
-  //
-  // #688 — the sceneryMeshPass's shadow-depth loop iterates every
-  // registered mesh with instances; small props (buoys, flagpoles,
-  // distance markers, bank railings) drop tiny, invisible-at-tier shadows
-  // whose depth raster outweighs the visual benefit. Flag them here so
-  // the pass skips them in `forEachActiveShadowCaster` while still
-  // drawing them in the lit colour pass.
-  const SHADOW_NEUTRAL_MODEL_IDS = new Set<string>([
-    'a01-buoy-lane-sphere',
-    'a02-buoy-turn-cylinder',
-    'a07-distance-marker-post',
-    'a11-bank-railing',
-    'a12-regatta-flagpole',
-  ]);
-  type DecodedScenery = Awaited<ReturnType<typeof decoderPool.decode>>;
-  /**
-   * Fetch and decode one scenery GLB off-thread. Registration (the GPU
-   * buffers) happens later, one model per frame (#726 FR5).
-   */
-  const loadSceneryModel = async (id: string): Promise<DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery }> => {
-    // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
-    const base = silhouetteBaseId(id);
-    const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
-    const applyVegetationGain = sceneryFolderFor(base) === 'tier-e';
-    // Decode + merge off-thread. Tier-E vegetation is lifted inside the
-    // worker via `VEGETATION_ALBEDO_GAIN` so the main thread never touches
-    // the raw colour buffer; buildings (tier-D) pass through unchanged.
-    // #727 FR4 — and its LOD1 after, when the manifest lists one. An
-    // LOD1 that fails to load only costs the distant cells their saving.
-    // #908 — LOD1 is fetched AFTER LOD0, not alongside: each model took
-    // two of the start loader's in-flight slots, pushing a short row past
-    // the #287 host cap of ~20 to 503s and failed ids.
-    const manifest = await loadSceneryManifest();
-    const entry = manifest?.models[base];
-    const hasLod = !!entry?.lod1;
-    // #973 FR4 — HQ is loaded only on tiers whose cap enables it
-    // (`drawSceneryHq`, high / extra-high), only for models the manifest
-    // lists one for. Fetched sequentially AFTER LOD0 and LOD1 so the
-    // first-frame path (`#908`) is unchanged.
-    const hasHq = !!entry?.lod0_hq && tierCaps.drawSceneryHq;
-    const decoded = await decoderPool.decode(id, url, applyVegetationGain);
-    const lod1 = hasLod
-      ? await decoderPool
-          .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod1.glb`), applyVegetationGain)
-          .catch(() => undefined)
-      : undefined;
-    const lod0_hq = hasHq
-      ? await decoderPool
-          .decode(
-            `${id}.lod0_hq`,
-            assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.lod0_hq.glb`),
-            applyVegetationGain,
-          )
-          .catch(() => undefined)
-      : undefined;
-    const out: DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery } = { ...decoded };
-    if (lod1) out.lod1 = lod1;
-    if (lod0_hq) out.lod0_hq = lod0_hq;
-    return out;
-  };
-  /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
-  const kitTextures: GPUTexture[] = [];
-  let kitTexturesReleased = false;
-  const registerSceneryModel = (id: string, decoded: DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery }, revealAt?: number): void => {
-    // #846 FR5 — a model whose material points at a texture draws with it
-    // once it has loaded; until then (and if it never does) its flat colour.
-    if (decoded.albedo) {
-      const glbUrl = assetUrl(`/assets/scenery/${sceneryFolderFor(silhouetteBaseId(id))}/${silhouetteBaseId(id)}.glb`);
-      void loadKitAlbedo(device, glbUrl, decoded.albedo).then((texture) => {
-        if (!texture) return;
-        if (kitTexturesReleased) {
-          texture.destroy();
-          return;
-        }
-        kitTextures.push(texture);
-        sceneryMeshPass.setAlbedo(id, texture);
-      });
-    }
-    sceneryMeshPass.register({
-      id,
-      positions: decoded.positions,
-      normals: decoded.normals,
-      indices: decoded.indices,
-      colors: decoded.colors,
-      // #846 FR5 / #847 FR3 — UVs for a textured model, leaf codes for a tree.
-      ...(decoded.albedo || sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.uvs } : {}),
-      ...(decoded.albedo ? { textured: true } : {}),
-      baseColor: decoded.baseColor,
-      maxInstances: COURSE_FURNITURE_MAX_INSTANCES,
-      castsShadow: !SHADOW_NEUTRAL_MODEL_IDS.has(id) && sceneryCastsShadowFor(id),
-      // #727 FR1/FR2 — drawn only where in view, and per shadow cascade.
-      cullCellMetres: INSTANCE_CELL_METRES,
-      // #725 FR7 — small detail and kit trees only near the camera.
-      drawDistanceMetres: sceneryDrawDistanceFor(id),
-      shadowDistanceMetres: sceneryShadowDistanceFor(id),
-      ...(revealAt !== undefined ? { revealAt } : {}),
-      // #727 FR4 — drawn for the cells beyond 120 m.
-      ...(decoded.lod1
-        ? {
-            lod1: {
-              positions: decoded.lod1.positions,
-              normals: decoded.lod1.normals,
-              indices: decoded.lod1.indices,
-              colors: decoded.lod1.colors,
-              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod1.uvs } : {}),
-            },
-          }
-        : {}),
-      // #973 FR5 — drawn for the cells inside 40 m on high / extra-high.
-      ...(decoded.lod0_hq
-        ? {
-            hqCastsShadow: tierCaps.shadowSceneryHq,
-            lod0_hq: {
-              positions: decoded.lod0_hq.positions,
-              normals: decoded.lod0_hq.normals,
-              indices: decoded.lod0_hq.indices,
-              colors: decoded.lod0_hq.colors,
-              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod0_hq.uvs } : {}),
-            },
-          }
-        : {}),
-    });
-  };
 
 
   const shadowTelemetry: ShadowTelemetry = telemetry.shadows as ShadowTelemetry;
@@ -1337,6 +514,8 @@ export const createRideScene = async (
     device,
     atlas,
     scenePools,
+    // #1187 FR3 — static casters drawn once per cascade and reused.
+    staticCache: true,
     // #890 FR3 — buildings pool retired; their shadow caster is the
     // kit-mesh pass, handled by the sceneryMeshPass depth path below.
     charactersMesh,
@@ -1371,7 +550,7 @@ export const createRideScene = async (
   // Biome-density grass modulation (#496 Phase 2). Default to the route's
   // dominant profile when the adapter supplied one; strength scales with
   // the actual device tier, respecting the `__VIRTUALROW_SHADER_GRASS`
-  // kill switch the React scene also honours — see `shaderGrass.ts`.
+  // kill switch the pre-#542 scene also honours — see `shaderGrass.ts`.
   // #496 FR3 / AC5: biome mapping lives in `plan/grassDensityPlan.ts`.
   // The adapter passes a `dominantProfile` picked by the same mapping, so
   // the renderer defers to it; the plan module is the source of truth,
@@ -1391,6 +570,7 @@ export const createRideScene = async (
     edgesForProgress: stripEdgesForProgress,
     footprint: bankFootprint,
     grass: { profile: bankGrassProfile, strength: bankGrassStrength },
+    season,
     landSide: routeLandSide,
     reliefForProgress: routeRelief,
     // #764 FR1/FR2 — the ground takes the map's land cover where it is known.
@@ -1508,6 +688,12 @@ export const createRideScene = async (
   const oarSplashPassPending = tierCaps.drawOarSplash
     ? createOarSplashPass({ device, format, frameUniforms, state: oarSplashState })
     : Promise.resolve(null);
+  // #1164 — puddle ring decals at each extraction, shared by every boat.
+  // Gated by the same tier cap as the short-lived oar-splash pass.
+  const puddleState = createPuddleDecalState();
+  const puddlePassPending = tierCaps.drawOarSplash
+    ? createPuddleDecalsPass({ device, format, frameUniforms, state: puddleState })
+    : Promise.resolve(null);
 
   const postCaps: PostFxCaps = {
     bloom: tierCaps.drawBloom,
@@ -1535,6 +721,7 @@ export const createRideScene = async (
     rainPass,
     wakePass,
     oarSplashPass,
+    puddlePass,
     postFx,
   ] = await measureAttachAsync('pipelines', () => Promise.all([
     shadowStagePending,
@@ -1546,45 +733,23 @@ export const createRideScene = async (
     rainPassPending,
     wakePassPending,
     oarSplashPassPending,
+    puddlePassPending,
     createPostFx({ device, sceneFormat: format, outputFormat, caps: postCaps }),
   ]));
-  const msaaResolvePass = msaaTargets ? await createMsaaResolvePass(device) : null;
-  msaaResolvePass?.setTargets({
-    sceneView: sceneTexture.createView(),
-    msaaDepthTexture: msaaTargets!.depth,
-    depthView: depthTexture.createView(),
-  });
-  postFx.setInputs({
-    sceneView: sceneTexture.createView(),
-    sceneTexture,
-    depthView: depthTexture.createView(),
-    width: pixelWidth,
-    height: pixelHeight,
-  });
-  telemetry.surface.cssWidth = width;
-  telemetry.surface.cssHeight = height;
-  telemetry.surface.devicePixelRatio = devicePixelRatioNow();
-  telemetry.surface.scale = initialBacking.scale;
-  telemetry.surface.width = pixelWidth;
-  telemetry.surface.height = pixelHeight;
-  telemetry.surface.antialias = surfaceCaps.antialias;
+  const msaaResolvePass = await targets.createResolvePass();
+  targets.connect(postFx);
 
   // #894 FR4 — at extra-high the river water reflects what is drawn before
   // it (bank, buildings, sprite flora): a capture of the frame so far runs
   // just ahead of it. Lake polygons keep the sky reflection.
   const reflectingWater = 'setReflectionInputs' in waterPass ? (waterPass as WaterPass) : null;
-  const ssrTargets = (w: number, h: number) => ({
-    colour: msaaTargets?.colour ?? sceneTexture,
-    depth: msaaTargets?.depth ?? depthTexture,
-    width: w,
-    height: h,
-  });
   const waterSsrCapture =
     tierCaps.drawWaterSsr && reflectingWater
-      ? await createWaterSsrCapturePass(device, format, !!msaaTargets, ssrTargets(pixelWidth, pixelHeight), (c, d) =>
+      ? await createWaterSsrCapturePass(device, format, targets.multisampled, targets.ssrTargets(targets.pixelWidth, targets.pixelHeight), (c, d) =>
           reflectingWater.setReflectionInputs(c, d),
         )
       : null;
+  targets.connectSsr(waterSsrCapture);
 
   const passes: Pass[] = [
     shadowStage,
@@ -1600,6 +765,7 @@ export const createRideScene = async (
     ...(rainPass ? [rainPass] : []),
     ...(wakePass ? [wakePass] : []),
     ...(oarSplashPass ? [oarSplashPass] : []),
+    ...(puddlePass ? [puddlePass] : []),
     ...(msaaResolvePass ? [msaaResolvePass] : []),
     postFx.pass,
   ];
@@ -1608,79 +774,29 @@ export const createRideScene = async (
   // unchanged.
   const gpuTimer = createGpuFrameTimer(device);
   const graph: FrameGraph = createFrameGraph(passes, gpuTimer);
+  stats.bind({ graph, gpuTimer, boatPass, sceneryMeshPass });
 
-  const frame: FrameUniforms = {
-    view: mat4Identity(mat4()),
-    proj: mat4(),
-    viewProj: mat4(),
-    camPos: vec3(0, 2.6, 7),
-    sunDir: vec3(0.3, 0.8, 0.5),
-    fog: new Float32Array([0.001, 0.0005, 0, 0]),
-    time: 0,
-    // #567 "Animated cloud flow": prevailing wind in UV / second. Slightly
-    // livelier than the pre-#567 hard-coded (0.012, 0.004) so the sky reads
-    // as a moving overcast rather than a static backdrop. Direction has a
-    // small bias so the two components aren't equal — looks like real wind
-    // rather than a diagonal sweep.
-    wind: new Float32Array([0.018, 0.006]),
-  };
-  // #596 follow-up: the view-distance axis also shapes the fog curtain, so a
-  // wider distance tier reveals the longer sprout window instead of ending in
-  // fog, and a narrower one pulls the curtain in. Scales both density terms by
-  // one factor; medium/undefined leaves the baseline untouched.
-  const fogScale = fogDistanceScaleFor(opts.distanceTier ?? opts.tier);
-  const baseFogNear = frame.fog[0];
-  const baseFogFar = frame.fog[1];
-  frame.fog[0] = baseFogNear * fogScale;
-  frame.fog[1] = baseFogFar * fogScale;
-
-  // #730 VP-12 — the rower's conditions. One function writes everything a
-  // condition touches, at attach and on every live switch: the sun (which
-  // the shadow cascades read from `frame.sunDir` each frame, FR3), the fog
-  // density, the lighting block the sky / clouds / water / bank read, the
-  // post-fx exposure, and the `__ROWER3D_CONDITIONS` telemetry (FR5).
-  const lightingScratch = new Float32Array(32);
-  const applyLighting = (chosen: FrameLighting): void => {
-    // #893 FR3 — the preset under the real sun, when the shell knows it.
-    const preset = opts.sun ? withRealSun(chosen, opts.sun) : chosen;
-    // #893 — at medium and up the sky colours come from the Hosek-Wilkie
-    // model for the preset's sun, and the fog scatters by wavelength.
-    const l = tierCaps.drawSkyModel ? atmosphereLighting(preset) : preset;
-    if (tierCaps.drawSkyModel) {
-      const { scale, clearSky } = skyModelExposure(preset);
-      const elevation = Math.asin(Math.max(-1, Math.min(1, l.sunDir[1] / (Math.hypot(l.sunDir[0], l.sunDir[1], l.sunDir[2]) || 1))));
-      packSkyUniform(skyScratch, skyModelStateFor(elevation), scale, clearSky);
-    } else {
-      packSkyUniform(skyScratch, null, 0, 0);
-    }
-    device.queue.writeBuffer(skyUniforms, 0, skyScratch as BufferSource);
-    frame.fog[3] = tierCaps.drawSkyModel ? 1 : 0;
-    frame.sunDir[0] = l.sunDir[0];
-    frame.sunDir[1] = l.sunDir[1];
-    frame.sunDir[2] = l.sunDir[2];
-    frame.fog[0] = baseFogNear * fogScale * l.fogDensityScale;
-    frame.fog[1] = baseFogFar * fogScale * l.fogDensityScale;
-    packFrameLighting(l, lightingScratch);
-    device.queue.writeBuffer(lightingUniforms, 0, lightingScratch as BufferSource);
-    postFx.setExposureBias(l.exposureBias);
-    // #846 FR9 — windows light up toward evening. Routed through the kit
-    // mesh pass (#890 FR3) so the dusk glow applies to d-osm-* instances
-    // whose vertices carry the kit's sentinel glass colour.
-    sceneryMeshPass.setWindowGlow(windowGlowForHour(l.name === 'default' ? CONDITIONS_HOUR.midday : CONDITIONS_HOUR[l.name]));
-    const t = telemetry.conditions;
-    t.name = l.name;
-    t.sunElevationDeg = l.sunElevationDeg;
-    t.sunAzimuthDeg = l.sunAzimuthDeg;
-    t.sunDir = [...l.sunDir];
-    t.sunDisc = l.sunDisc;
-    t.cloudCover = l.cloudCover;
-    t.shadowStrength = l.shadowStrength;
-    t.exposureBias = l.exposureBias;
-    t.fogDensityScale = l.fogDensityScale;
-    t.skyZenith = [...l.skyZenith];
-    t.skyHorizon = [...l.skyHorizonCool];
-  };
+  uniforms.bind({ postFx, sceneryMeshPass, shadowStage });
   applyLighting(conditionsToFrameLighting(opts.conditions));
+
+  // #1146 FR1/FR5 — the water state: wind in the scenery, wave slope and
+  // chop on the water, spray off the blades. One function writes all of it,
+  // at attach and on `setWaterState`.
+  const applyWaterState = (state: WaterState): void => {
+    const p = waterStateParams(state);
+    frame.windStrength = p.windStrength;
+    frame.waveScale = p.waveSlopeScale;
+    frame.chopScale = p.chopScale;
+    sceneryMeshPass.setWindStrength(p.windStrength);
+    oarSplashState.sprayScale = p.sprayScale;
+    const t = telemetry.waterState;
+    t.name = state;
+    t.windStrength = p.windStrength;
+    t.waveScale = p.waveSlopeScale;
+    t.chopScale = p.chopScale;
+    t.sprayScale = p.sprayScale;
+  };
+  applyWaterState(isWaterState(opts.waterState) ? opts.waterState : DEFAULT_WATER_STATE);
 
   const routeCurve = waterCurve;
   const curveLength = routeCurve.approximateLength(32);
@@ -1690,6 +806,19 @@ export const createRideScene = async (
       : Math.max(1, curveLength);
   telemetry.route.hasCurve = true;
   telemetry.route.totalDistance = totalDistanceMeters;
+
+  // #1146 — the birds, the coach launch and the people on the bank (`sceneLife.ts`).
+  const sceneLife = createSceneLife({
+    routeCurve,
+    totalDistanceMeters,
+    routeKey: opts.routeId ?? 'route',
+    tier: resolvedTier(opts.tier),
+    waterEdgesForProgress,
+    reliefForProgress: routeRelief,
+    towpathForProgress: isSceneryRoute(opts.route) ? opts.route.towpathForProgress : undefined,
+    rowingClubs: isSceneryRoute(opts.route) ? opts.route.rowingClubs : undefined,
+    telemetry,
+  });
   telemetry.route.curveLength = curveLength;
   telemetry.route.selfParallel = parallelLegs.selfParallel;
 
@@ -1704,360 +833,24 @@ export const createRideScene = async (
   const placementsRegistry: RoutePlacementsRegistry = await fetchRoutePlacementsRegistry(
     assetUrl('').replace(/\/$/, ''),
   );
-  const routeCrossings = isSceneryRoute(opts.route) && opts.route.crossings
-    ? (opts.route.crossings as readonly { progress: number; kind: BridgeKind }[])
-    : [];
-  const syntheticExtras = synthesisePlacementsForRoute({
-    routeId: opts.routeId,
-    crossings: routeCrossings,
+  // #1183 FR4 — the finish line the water paints its red/white band before.
+  const finishLineFx = finishLineFor(routeCurve);
+  // #1141 FR1 — the furniture, buoys and route GLBs, placed (`coursePlacement.ts`).
+  const course = placeCourse({
+    opts,
+    routeCurve,
+    totalDistanceMeters,
+    waterEdgesForProgress,
+    rejectOnWater,
+    basinBuoyPlacements,
+    placementsRegistry,
+    telemetry,
+    rejectedOnWater,
+    // #1146 FR7 — a club at the start: its people, pontoon, launch and racks.
+    extraFurniture: (composed) => sceneLife.startVenueFurniture(composed),
   });
-  const handAuthoredExtras = routeExtras(opts.routeId);
-  const composed = composePlacementsForRoute({
-    routeId: opts.routeId,
-    courseId: isSceneryRoute(opts.route) ? opts.route.courseId : undefined,
-    routeMeters: totalDistanceMeters,
-    tierR: placementsRegistry,
-    routeGeometry: isSceneryRoute(opts.route) && opts.route.courseOrigin && opts.route.curvePoints
-      ? { origin: opts.route.courseOrigin, curvePoints: opts.route.curvePoints }
-      : null,
-    handAuthored: handAuthoredExtras,
-    synthetic: syntheticExtras,
-  });
-  // Normalise composed items back into the `Furniture` shape
-  // `placeFurniture` accepts. Hand-authored items already carry a
-  // `kind`; the tier-r / synthetic paths map the centreline flag onto
-  // the `'span'` kind and anything else onto `'furniture'`.
-  const composedFurniture: Furniture[] = composed.map((p) => {
-    // Resolve back to the hand-authored kind if the source was hand-
-    // authored (so bridges stay `'span'` on the Willowbrook author plot).
-    const handMatch = handAuthoredExtras.find(
-      (h) => h.id === p.modelId && Math.abs(h.progress - p.progress) < 1e-6,
-    );
-    const kind = handMatch?.kind ?? (p.bankSide === 'centre' ? 'span' : 'furniture');
-    const side: 'left' | 'right' = p.bankSide === 'right' ? 'right' : 'left';
-    // #909 — carry the tier-r registry's `lateralOffsetMeters`,
-    // `orientationDegrees` (→ `rotationY`) and `scale` through to
-    // `placeFurniture`. Spans ignore the three (a bridge is still fitted
-    // to the river by `placeSpan`); bank items honour them.
-    return {
-      id: p.modelId as SceneryModelId,
-      progress: p.progress,
-      side,
-      kind,
-      ...(kind !== 'span' && typeof p.lateralOffsetMeters === 'number'
-        ? { lateralOffsetMeters: p.lateralOffsetMeters }
-        : {}),
-      ...(kind !== 'span' && typeof p.rotationY === 'number'
-        ? { rotationY: p.rotationY }
-        : {}),
-      ...(kind !== 'span' && p.scale !== 1 ? { scale: p.scale } : {}),
-    };
-  });
-
-  const furniture: FurniturePlacement[] = placeFurniture({
-    curve: routeCurve,
-    routeMeters: totalDistanceMeters,
-    shoreHalfWidth: (progress, side) => {
-      if (!waterEdgesForProgress) return 10;
-      const edges = waterEdgesForProgress(progress);
-      return side === 'left' ? edges.left : edges.right;
-    },
-    routeId: opts.routeId,
-    extras: composedFurniture,
-  });
-  const byModel = new Map<SceneryModelId, Mat4[]>();
-  for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
-  const ASSET_SCALE = 0.001;
-  for (const place of furniture) {
-    // #742 FR3 — bank furniture on another leg's water is not placed.
-    // Spans and buoys belong on the water.
-    if (place.kind === 'furniture' && rejectOnWater.contains(place.position[0], place.position[2])) {
-      rejectedOnWater += 1;
-      continue;
-    }
-    const trs = mat4();
-    const rot = mat4();
-    const t = mat4();
-    mat4FromRotationY(rot, place.rotationY);
-    // #724 — spans carry the scale that fits them to the river.
-    const k = ASSET_SCALE * (place.scale ?? 1);
-    rot[0] *= k; rot[1] *= k; rot[2] *= k;
-    rot[4] *= k; rot[5] *= k; rot[6] *= k;
-    rot[8] *= k; rot[9] *= k; rot[10] *= k;
-    mat4Identity(t);
-    t[12] = place.position[0];
-    t[13] = place.position[1];
-    t[14] = place.position[2];
-    mat4Multiply(trs, t, rot);
-    // #449 AC9 — a generated tier-r model is not in the course-furniture
-    // list; it gets its own entry rather than being dropped.
-    let placed = byModel.get(place.id);
-    if (!placed) {
-      placed = [];
-      byModel.set(place.id, placed);
-    }
-    placed.push(trs);
-  }
-  // #909 AC2 / #449 AC9 — publish the composed placements with their
-  // resolved world positions, so a spec can check a tier-r model's
-  // placed distance along the course matches the registry's authored
-  // `distanceAlongRouteMeters`. Match by (modelId, progress): the
-  // furniture list keeps the extras in order, modulo spans that could
-  // not fit, so an epsilon match is robust and side-insensitive.
-  telemetry.scenery.composed = composed
-    .map((p) => {
-      const match = furniture.find(
-        (f) => f.id === (p.modelId as SceneryModelId) && Math.abs(f.progress - p.progress) < 1e-6,
-      );
-      if (!match) return null;
-      return {
-        modelId: p.modelId,
-        source: p.source,
-        side: p.bankSide,
-        kind: match.kind,
-        progress: p.progress,
-        x: match.position[0],
-        z: match.position[2],
-        distanceAlongRouteMeters:
-          typeof p.distanceAlongRouteMeters === 'number'
-            ? p.distanceAlongRouteMeters
-            : null,
-        lateralOffsetMeters:
-          typeof p.lateralOffsetMeters === 'number' ? p.lateralOffsetMeters : null,
-      };
-    })
-    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-  // #753 FR1 — a turn buoy at each stake, at water level, the same scale as
-  // the lane buoys. It sits off the racing line: the line is an arc round it.
-  for (const stake of turnBuoysOf(opts.route)) {
-    const trs = mat4();
-    mat4Identity(trs);
-    trs[0] = ASSET_SCALE; trs[5] = ASSET_SCALE; trs[10] = ASSET_SCALE;
-    trs[12] = stake.x;
-    trs[14] = stake.z;
-    byModel.get('a02-buoy-turn-cylinder')?.push(trs);
-  }
-  // #1033 — one turning buoy in each half-disc; the scull loops round it
-  // (`basinTurn.ts`). Reuses the a02 turn-buoy kit model.
-  for (const buoy of basinBuoyPlacements) {
-    const trs = mat4();
-    mat4Identity(trs);
-    trs[0] = ASSET_SCALE; trs[5] = ASSET_SCALE; trs[10] = ASSET_SCALE;
-    trs[12] = buoy[0];
-    trs[14] = buoy[2];
-    byModel.get('a02-buoy-turn-cylinder')?.push(trs);
-  }
-  // Combine course-furniture + GLB-scenery instance transforms into one map,
-  // keyed by model id. #723 FR5: when a model id appears in BOTH the
-  // course-furniture output (byModel) and the route's generated groups
-  // (sceneryGlbList), their instances are CONCATENATED rather than
-  // overwritten — before, `.set` here silently wiped the finish tower,
-  // boathouse and distance posts whenever a route group for the same id
-  // came in through `composePlacementsForRoute`.
-  const courseFurnitureInstanceMats = new Map<string, Mat4[]>(byModel);
-  const routeGlbInstanceMats = new Map<string, Mat4[]>();
-  for (const group of sceneryGlbList) {
-    const mats: Mat4[] = [];
-    // #742 FR3 — bridges and buoys belong on the water; any other model
-    // well inside some part of the route's water is not placed.
-    const onWaterByDesign = group.id in BRIDGE_SPANS || group.id.includes('buoy');
-    for (const inst of group.instances) {
-      if (!onWaterByDesign && rejectOnWater.contains(inst.position[0], inst.position[2], GLB_WATER_MARGIN_METRES)) {
-        rejectedOnWater += 1;
-        continue;
-      }
-      const trs = mat4();
-      const rot = mat4();
-      const t = mat4();
-      mat4FromRotationY(rot, inst.rotationY);
-      // #890 FR3 — a kit building scales its XZ to the real footprint
-      // (`scaleXZ`) and its height within the band's authored range
-      // (`scaleY`), both applied on top of the rotation so a tilted
-      // footprint stretches along its own axes. When either is absent the
-      // uniform `scale` wins, matching every other scenery group.
-      const sx = inst.scaleXZ ? inst.scaleXZ[0] : inst.scale;
-      const sy = inst.scaleY ?? inst.scale;
-      const sz = inst.scaleXZ ? inst.scaleXZ[1] : inst.scale;
-      rot[0] *= sx; rot[1] *= sx; rot[2] *= sx;
-      rot[4] *= sy; rot[5] *= sy; rot[6] *= sy;
-      rot[8] *= sz; rot[9] *= sz; rot[10] *= sz;
-      mat4Identity(t);
-      t[12] = inst.position[0];
-      t[13] = inst.position[1];
-      t[14] = inst.position[2];
-      mat4Multiply(trs, t, rot);
-      mats.push(trs);
-    }
-    routeGlbInstanceMats.set(group.id, mats);
-  }
-  // #724 VP-06 FR4 — every bridge span in the scene, so the camera can
-  // stay under its deck: the hand-authored/composed spans with their fitted
-  // headroom, and the route's own bridge GLBs (OSM crossings, landmarks),
-  // whose headroom is read from the opening over the camera.
-  const bridgeSpans: SpanCeilingSource[] = [
-    ...furniture
-      .filter((place) => place.kind === 'span')
-      .map((place) => ({
-        id: place.id,
-        position: place.position,
-        rotationY: place.rotationY,
-        scale: place.scale ?? 1,
-        ceiling: place.ceiling,
-      })),
-    ...sceneryGlbList
-      .filter((group) => group.id in BRIDGE_SPANS)
-      .flatMap((group) => group.instances.map((inst) => ({
-        id: group.id,
-        position: inst.position,
-        rotationY: inst.rotationY,
-        scale: inst.scale / ASSET_SCALE,
-      }))),
-  ];
-  telemetry.route.rejectedOnWater = rejectedOnWater;
-  telemetry.route.spans = bridgeSpans.map((span) => ({
-    id: span.id,
-    x: span.position[0],
-    z: span.position[2],
-    rotationY: span.rotationY,
-    scale: span.scale,
-    ceiling: span.ceiling ?? null,
-  }));
-  const ceilingAt = (x: number, z: number): number => spanCeilingAt(bridgeSpans, x, z);
-  /**
-   * #725 FR9 — a distant silhouette is drawn in the sky's colour, darker by
-   * its row's strength, instead of hazed away (`haze` < 0 in the mesh pass).
-   */
-  const sceneryInstancesFor = (id: string): SceneryInstance[] => {
-    const mats = sceneryInstanceMats.get(id) ?? [];
-    const row = silhouetteRowOf(id);
-    if (row) return mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] }));
-    // #942 — d-osm kit buildings carry a per-instance multiplicative tint so
-    // neighbouring instances of one kit entry don't all share a GLB's
-    // authored colour. Keyed off the instance's footprint centre so the
-    // same building wears the same colour on every ride (NFR3-stable).
-    // Negative `tint.a` is the shader's signal (sceneryMesh.wgsl).
-    if (id.startsWith('d-osm-')) {
-      return mats.map((model) => {
-        const tint = osmBuildingTintFor(buildingIdFor({ x: model[12], z: model[14] }));
-        return {
-          model,
-          tint: [tint.rgb[0], tint.rgb[1], tint.rgb[2], -tint.strength] as const,
-        };
-      });
-    }
-    return mats;
-  };
-  const sceneryInstanceMats = mergeSceneryInstances([
-    courseFurnitureInstanceMats,
-    routeGlbInstanceMats,
-  ]);
-
-  // Progressive loading plan: sample the route for along-route distances, work
-  // out where each model first appears, and load models as the boat comes
-  // within the look-ahead window (driven from the frame loop below).
-  const SCENERY_STREAM_SAMPLES = 128;
-  const SCENERY_MAX_PER_TICK = 3;
-  const streamSamples: CurveDistanceSample[] = [];
-  for (let i = 0; i <= SCENERY_STREAM_SAMPLES; i += 1) {
-    const p = i / SCENERY_STREAM_SAMPLES;
-    const cp = routeCurve.sample(p);
-    streamSamples.push({
-      position: [cp.position[0], cp.position[1], cp.position[2]],
-      distanceMeters: p * totalDistanceMeters,
-    });
-  }
-  const sceneryPlan = planSceneryStream(
-    [...sceneryInstanceMats].map(([id, mats]) => ({
-      id,
-      instancePositions: mats.map((m) => [m[12], m[13], m[14]] as [number, number, number]),
-    })),
-    streamSamples,
-  );
-  const sceneryLoaded = new Set<string>();
-  // #761 — scenery clearance from the centreline, re-measured whenever a
-  // model is registered (instances are static once drawn). Test mode only.
-  const sceneryClearance = emptySceneryClearance();
-  let sceneryClearanceMeasuredAt = -1;
-  const sceneryFailed = (id: string): boolean => telemetry.scenery.failedIds.includes(id);
-  const sceneryLoading = new Set<string>();
-  const sceneryRegistrations = createRegistrationQueue<{ id: string; decoded: DecodedScenery }>();
-  // #726 FR2 — the window follows the boat's speed (the previous frame's).
-  let streamSpeedMps = 0;
-  // #736 FR2 — the planner asks both sets directly, no merged copy a frame.
-  const sceneryKnown = { has: (id: string) => sceneryLoaded.has(id) || sceneryLoading.has(id) };
-  let lastStream: StreamLook | null = null;
-  const streamScenery = (boatDistanceMeters: number, loop: boolean): void => {
-    const lookahead = streamLookaheadMeters(streamSpeedMps);
-    // #736 FR2 — nothing in flight and the boat barely moved: same answer.
-    if (!streamNeedsRecheck(lastStream, boatDistanceMeters, lookahead, loop, sceneryLoading.size > 0)) return;
-    if (lastStream) {
-      lastStream.meters = boatDistanceMeters;
-      lastStream.horizon = boatDistanceMeters + lookahead;
-      lastStream.loop = loop;
-    } else {
-      lastStream = { meters: boatDistanceMeters, horizon: boatDistanceMeters + lookahead, loop };
-    }
-    const pending = sceneryModelsToLoad(
-      sceneryPlan,
-      sceneryKnown,
-      boatDistanceMeters,
-      lookahead,
-      SCENERY_MAX_PER_TICK,
-      // #647 FR6 — looping walks the stream plan torus-style so the first
-      // tiles of the route are already loaded when the boat crosses the seam.
-      loop ? { loopRouteMeters: totalDistanceMeters } : undefined,
-    );
-    // #727 FR3 — free the models the boat has left behind. A looping row
-    // comes back to them, so it keeps everything.
-    if (!loop) {
-      const gone = sceneryModelsToUnload(
-        sceneryPlan,
-        sceneryLoaded,
-        boatDistanceMeters,
-        lookahead,
-        boatPlacement.world[0],
-        boatPlacement.world[2],
-      );
-      for (const id of gone) {
-        if (sceneryFailed(id) || !sceneryMeshPass.unregister(id)) continue;
-        sceneryLoaded.delete(id);
-        telemetry.scenery.unloaded += 1;
-      }
-      if (gone.length > 0) telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
-    }
-    for (const id of pending) {
-      sceneryLoading.add(id);
-      void loadSceneryModel(id)
-        .then((decoded) => {
-          sceneryRegistrations.push({ id, decoded });
-        })
-        .catch(() => {
-          // #726 FR6 — a fetch or decode failure leaves the model out and is
-          // reported, rather than swallowed.
-          sceneryLoading.delete(id);
-          sceneryLoaded.add(id);
-          if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
-          telemetry.scenery.failed = telemetry.scenery.failedIds.length;
-        });
-    }
-  };
-  /** #726 FR5 — register at most one decoded model this frame. */
-  const registerNextScenery = (): void => {
-    sceneryRegistrations.drainOne(({ id, decoded }) => {
-      // #726 FR3 — fade it in from this frame rather than pop it in.
-      registerSceneryModel(id, decoded, frame.time);
-      telemetry.scenery.reveals.push({
-        id,
-        registeredAtFrame: telemetry.scenery.frame,
-        registeredAt: frame.time,
-        revealAlpha: 0,
-      });
-      sceneryMeshPass.setInstances(id, sceneryInstancesFor(id));
-      sceneryLoading.delete(id);
-      sceneryLoaded.add(id);
-      telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
-    });
-  };
+  rejectedOnWater = course.rejectedOnWater;
+  const { sceneryInstanceMats, sceneryInstancesFor, ceilingAt } = course;
 
   // #735 VP-17 — the camera follows the rig target through damping and a
   // filtered, rate-limited FOV; see `stepCameraRig`.
@@ -2070,148 +863,65 @@ export const createRideScene = async (
       ? window.matchMedia('(prefers-reduced-motion: reduce)')
       : null;
   const boatPlacement = createPlacement();
-  const ghostPlacement = createPlacement();
-  const extraGhostPlacements = Array.from({ length: MAX_EXTRA_GHOSTS }, () => createPlacement());
-  const extraGhostTrsScratch = Array.from({ length: MAX_EXTRA_GHOSTS }, () => mat4());
-  const boatBones = [mat4(), mat4(), mat4(), mat4()];
-  const ghostBones = [mat4(), mat4(), mat4(), mat4()];
-  for (let i = 0; i < BOAT_BONE_COUNT; i++) {
-    mat4Identity(boatBones[i]);
-    mat4Identity(ghostBones[i]);
-  }
-  // #577 slice 2 — placeholder-fleet state + per-member reusable
-  // placement + identity bones. Fleet members draw through the same
-  // `boatPass` as the player and race ghost; the state module owns
-  // their deterministic positions and respawn-into-window behaviour.
-  // The actual state object is built in the frame loop once
-  // `totalDistanceMeters` is known.
-  const fleetState: { current: MutableFleetState | null } = { current: null };
-  const fleetPlacements = Array.from({ length: FLEET_INSTANCE_CAPACITY }, () => createPlacement());
-  const fleetBones = Array.from({ length: BOAT_BONE_COUNT }, () => mat4());
-  for (let i = 0; i < BOAT_BONE_COUNT; i += 1) mat4Identity(fleetBones[i]);
-  // #438 FR4 — remote-fleet state. Separate from the placeholder fleet
-  // so the pack of synthetic boats keeps rendering when nobody else is
-  // on the route. Never written when `remoteRowersSource` is omitted.
-  const remoteFleetPlacements = makeRemoteFleetPlacements();
-  const remoteFleetBones = makeRemoteFleetBones();
-  for (const bone of remoteFleetBones) mat4Identity(bone);
-  // Full PlacementState scratch to run the real `placeBoat` through; the
-  // RemoteFleetPlacement slot carries only the fields the writer and the
-  // `boatPass.remoteFleet[i].write` call read (modelMatrix, distanceMeters),
-  // and `placeBoat` writes world/progress/heading/direction too.
-  const remoteFleetPlaceScratch = createPlacement();
-  const remoteFleetSyntheticFrame = emptyRideFrame();
-  remoteFleetSyntheticFrame.isPlaying = true;
-  let lastFleetTime = -1;
+  // #1141 FR1 — the stream plan, the per-frame registration budget and the
+  // start set the first frame waits for (`assetStreaming.ts`).
+  const streaming = createSceneryStreaming({
+    device,
+    telemetry,
+    sceneryMeshPass,
+    loader,
+    routeCurve,
+    totalDistanceMeters,
+    sceneryInstanceMats,
+    sceneryInstancesFor,
+    boatPlacement,
+    cameraRig,
+    frame,
+    viewSize: () => ({ width, height }),
+    testMode: !!opts.testMode,
+    waterCurveSource,
+  });
+  const profileForProgressAtBoat = isSceneryRoute(opts.route) ? opts.route.profileForProgress : undefined;
   // #728 FR3: the lanes are fitted to the river once per scene.
   const fleetWater = fleetWaterHalfWidth(waterEdgesForProgress, DEFAULT_WATER_HALF_WIDTH_M);
-  // #728 FR4: a per-slot tint so the fade can scale the palette's alpha.
-  const fleetTints = Array.from({ length: FLEET_INSTANCE_CAPACITY }, () => new Float32Array(4));
-  // #571 shell paint: when the shell plumbs an athlete id through,
-  // the hull tint comes from `boatPaint.boatTintFromAthlete`. Falls
-  // back to today's off-white when the id is empty / undefined.
-  const BOAT_TINT = boatTintFromAthlete(opts.athleteId);
-  const GHOST_TINT = new Float32Array([0.35, 0.85, 1.0, 0.5]);
-  // #728 FR1 — per-primitive instance matrices, kept across frames.
-  const scullGhostTrs = mat4();
-  const fleetScullTrs = Array.from({ length: FLEET_INSTANCE_CAPACITY }, () => mat4());
-  /**
-   * #713 D3a / D5a — a fleet member's style per primitive. The hull takes
-   * the member's palette colour, sun-shaded; each crew slot (top, shorts,
-   * shoes, hair, hat) takes the member's own kit colour, so a member never
-   * wears the player's picks, whichever crew's scull it rows.
-   */
-  const fleetPrimitiveTint = (
-    prim: BoatScullPrimitive,
-    hull: Float32Array,
-    kit: CrewPalette,
-    current: ScullInstance['tint'],
-  ): ScullInstance['tint'] => {
-    if (isFleetTintable(prim.nodeName ?? prim.group)) return writeTint(current, hull[0], hull[1], hull[2]);
-    if (prim.slot) {
-      // A boat slot the kit leaves out keeps the scull's authored colour,
-      // not the player's pick that the shared vertex colours carry (#650).
-      const c = paintFor(kit, prim.slot) ?? prim.authoredColors;
-      if (c) return writeTint(current, c[0], c[1], c[2]);
-    }
-    return undefined;
-  };
-  /**
-   * #713 D5a — each member's kit, rebuilt only when the fleet or the
-   * player's top changes (the member's top steps past the player's).
-   */
-  const fleetKits: CrewPalette[] = [];
-  let fleetKitsFor: { members: readonly unknown[]; top: CrewPalette['top'] } | null = null;
-  // #577 D9a — placeholder fleet uses a desaturated solid hull tint so
-  // they read as a pack of other boats rather than semi-transparent
-  // race ghosts. Slight variation per member via a seed-driven hue
-  // lands with D6b in a follow-up.
-  // #577 D6b — the per-member hull tint comes from `fleetHullTintFor`
-  // (keyed off the member's seed). Nothing shared at render time, so
-  // this variable is retired; left as a note of the old flat pack look.
-
+  // #745 FR5 — `__ROWER3D_FREEZE = { time, progress }`, set before load, pins
+  // the clock, the boat and the stroke so a visual baseline can be taken at
+  // any point on a route. Read once at attach.
+  const freeze = readSceneFreeze(globalThis as { __ROWER3D_FREEZE?: unknown });
+  const posing = createScullPosing({
+    device,
+    telemetry,
+    boatPass,
+    sceneryMeshPass,
+    tierCaps,
+    opts,
+    routeCurve,
+    curveLength,
+    totalDistanceMeters,
+    basinTurn,
+    fleetWater,
+    boatPlacement,
+    boatScullPrimitives,
+    boatScullAltPrimitives,
+    boatScullMeshIds,
+    playerCrew,
+    appearance: () => currentAppearance,
+    cameraRig,
+    oarSplashState,
+    puddleState,
+    freeze,
+    emptyRideFrame,
+    now,
+  });
+  const { ghostPlacement, extraGhostPlacements } = posing;
+  // #1141 FR1 — the boats' screen boxes, the ghost marker and labels (`ghostOverlays.ts`).
+  const overlays = createGhostOverlays({ telemetry, opts, boatPlacement, ghostPlacement, extraGhostPlacements });
   const start = now();
   let disposed = false;
+  // #1146 — the life's kits load once `disposed` exists (the callbacks read it).
+  sceneLife.loadKits(loader.loadSceneryModel, sceneryMeshPass, () => disposed);
   let viewportInsets: ViewportInsets = sanitiseInsets(opts.viewportInsets);
 
-  // #731 FR2 — read once a frame: the ResizeObserver's last report where
-  // there is one, the element's client size otherwise. Targets are rebuilt
-  // only when the backing size changes, so at most once a frame.
-  const resize = (): void => {
-    const dpr = devicePixelRatioNow();
-    const cssW = Math.max(1, Math.floor(observedSize?.cssWidth || canvas.clientWidth || width));
-    const cssH = Math.max(1, Math.floor(observedSize?.cssHeight || canvas.clientHeight || height));
-    const backing = observedSize
-      ? backingSizeForObserved({ ...observedSize, cssWidth: cssW, cssHeight: cssH }, dpr, surfaceCaps)
-      : backingSizeFor(cssW, cssH, dpr, surfaceCaps);
-    width = cssW;
-    height = cssH;
-    telemetry.surface.cssWidth = cssW;
-    telemetry.surface.cssHeight = cssH;
-    telemetry.surface.devicePixelRatio = dpr;
-    telemetry.surface.scale = backing.scale;
-    const w = backing.width;
-    const h = backing.height;
-    if (w === pixelWidth && h === pixelHeight) return;
-    pixelWidth = w;
-    pixelHeight = h;
-    telemetry.surface.width = w;
-    telemetry.surface.height = h;
-    canvas.width = w;
-    canvas.height = h;
-    depthTexture.destroy();
-    depthTexture = device.createTexture({
-      label: 'depth',
-      size: { width: w, height: h },
-      format: 'depth32float',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    });
-    sceneTexture.destroy();
-    sceneTexture = device.createTexture({
-      label: 'scene-hdr',
-      size: { width: w, height: h },
-      format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    });
-    postFx.setInputs({
-      sceneView: sceneTexture.createView(),
-      sceneTexture,
-      depthView: depthTexture.createView(),
-      width: w,
-      height: h,
-    });
-    if (msaaTargets) {
-      msaaTargets.colour.destroy();
-      msaaTargets.depth.destroy();
-      msaaTargets = createMsaaTargets(w, h);
-      msaaResolvePass?.setTargets({
-        sceneView: sceneTexture.createView(),
-        msaaDepthTexture: msaaTargets!.depth,
-        depthView: depthTexture.createView(),
-      });
-    }
-    waterSsrCapture?.setTargets(ssrTargets(w, h));
-  };
 
   let lastDistanceMeters = 0;
   let lastSpeedTime = -1;
@@ -2227,72 +937,17 @@ export const createRideScene = async (
   // to +1 is a start-terminus crossing (a second route completion).
   let lastBoatDirection: 1 | -1 = 1;
   let routeCompletions = 0;
-  let lastOarSplashTime = 0; // #571 — seconds since start, for the oar-splash sim
-  // #720 VP-02 — one phase integrator per attach; a cadence wobble only
-  // changes the rate, never jumps the pose.
-  const strokeClock = createStrokeClock();
-  let lastStrokeTime = -1;
-  let strokeWasPlaying = false;
-  // #728 FR1 — the ghost rows on its own clock, at its own cadence.
-  const ghostStrokeClock = createStrokeClock();
-  let ghostMarkerKey = '';
-  // #728 FR2 spec seam (test mode): draw the frame without the ghost, so a
-  // spec can diff the two and read the ghost's silhouette against the very
-  // water behind it.
-  let ghostHidden = false;
-  // …and draw the ghost flat magenta, so a spec can tell its own pixels
-  // from its reflection and shadow on the water, which a with/without
-  // diff also catches.
-  let ghostMask = false;
-  const GHOST_MASK_STYLE = { tint: [1, 0, 1, 1] as const, alpha: 1, rim: 0, flat: 1, haze: 0 };
-  // #734 AC2 — the same flat magenta on the player's scull, so a spec can
-  // read the hull's own pixels (in shadow under a bridge, and in the sun).
-  let playerMask = false;
-  // …and hold the ride still (the same time and ride frame each draw), so
-  // those three frames sample the same pixels of a boat that has not moved.
   let holdFrame = false;
   let heldFrame: { time: number; ride: RideFrame | null; smoothed?: RideFrame | null } | null = null;
   const rowedFrameScratch = emptyRideFrame();
   /** #736 — the frame a fleet member is placed from, rewritten per member. */
-  const fleetFrameScratch = emptyRideFrame();
-  /** #736 — scull poses handed to `scullPrimitiveTransform`, rewritten per boat. */
-  const restPose = crewStrokePose(opts.crew === 'female' ? 'female' : 'male', 0);
-  const scullPoseScratch = {
-    player: { boatTrs: mat4(), sweep: 0, stroke: restPose },
-    ghost: { boatTrs: mat4(), sweep: 0, stroke: restPose },
-    fleet: { boatTrs: mat4(), sweep: 0, stroke: restPose },
-    // #1083 — the remote slot's pose, rewritten per slot per frame.
-    remoteFleet: { boatTrs: mat4(), sweep: 0, stroke: restPose },
-  };
-  // #1083 — world + heading captured for each remote slot by the writer's
-  // placer callback, so the scull-primitive loop can place the rower
-  // without running placeBoat a second time.
-  const remoteFleetWorlds: Float32Array[] = Array.from(
-    { length: REMOTE_FLEET_CAPACITY },
-    () => new Float32Array(3),
-  );
-  const remoteFleetHeadings = new Float32Array(REMOTE_FLEET_CAPACITY);
-  const remoteFleetScullTrs: Mat4[] = Array.from({ length: REMOTE_FLEET_CAPACITY }, () => mat4());
-  // #1083 — scratch hull-tint buffer the primitive-tint lookup reads from.
-  const remoteFleetTintScratch = new Float32Array(3);
-  /** #736 — per-frame matrices and vectors, reused rather than allocated each frame. */
   const frameScratch = {
-    boatTrs: mat4(),
-    scullRot: mat4(),
-    scullTrans: mat4(),
     camBoat: vec3(),
     camTangent: vec3(),
     camSample: { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 },
     up: vec3(0, 1, 0),
-    camForward: vec3(),
-    lightDirection: vec3(),
-    cascades: createComputedCascades(),
   };
   const seekFrameScratch = emptyRideFrame();
-  // #745 FR5 — `__ROWER3D_FREEZE = { time, progress }`, set before load, pins
-  // the clock, the boat and the stroke so a visual baseline can be taken at
-  // any point on a route. Read once at attach.
-  const freeze = readSceneFreeze(globalThis as { __ROWER3D_FREEZE?: unknown });
   const freezeFrameScratch = emptyRideFrame();
   // #724 — test mode: pin the boat at a distance along the route (null rows).
   let seekMeters: number | null = null;
@@ -2302,8 +957,6 @@ export const createRideScene = async (
   // instead of fast-forwarding them over the time the page was hidden.
   let lastDrawMs = -1;
   let resumePending = false;
-  const pacing = createFramePacing();
-  const panelStats = emptyPanelStats();
 
   const drawFrame = (): void => {
     if (disposed) return;
@@ -2314,8 +967,6 @@ export const createRideScene = async (
     resumePending = false;
     if (resuming) {
       lastSpeedTime = -1;
-      lastStrokeTime = -1;
-      lastFleetTime = -1;
     }
     // #584 FR3 — cpuMs is the CPU-side encode time. Measured end-to-end so
     // the frame-graph internal work (pass encodes + submit) plus the engine's
@@ -2323,7 +974,10 @@ export const createRideScene = async (
     // is live, publish gpuMs from the resolved query buffer; today the device
     // asks for the feature (device.ts) but no pass writes a timestamp yet.
     const cpuStart = now();
-    resize();
+    stats.stepRenderScale(cpuStart);
+    targets.resize(stats.drawnScale, () => governor.reset(now()));
+    width = targets.width;
+    height = targets.height;
     if (holdFrame && heldFrame) {
       frame.time = heldFrame.time;
     } else {
@@ -2333,11 +987,25 @@ export const createRideScene = async (
       holdFrame && heldFrame ? heldFrame.ride : opts.getFrame ? opts.getFrame() : null;
     if (resuming) {
       lastWakeTime = frame.time;
-      lastOarSplashTime = frame.time;
+      posing.resume(frame.time);
       if (rideFrame) distanceSmoother.reset(rideFrame.distanceMeters ?? 0, now());
     }
     if (holdFrame && !heldFrame) heldFrame = { time: frame.time, ride: rideFrame };
     if (!holdFrame) heldFrame = null;
+    // #1142 FR5 — the stroke coach follows the live split and rate.
+    if (loader.strokeMonitorMeshIds.length > 0) {
+      const pixels = loader.strokeMonitor.update(
+        frame.time,
+        rideFrame?.paceSPer500 ?? Number.NaN,
+        rideFrame?.cadence ?? Number.NaN,
+      );
+      if (pixels) loader.writeStrokeMonitor(pixels);
+      const shown = loader.strokeMonitor.shown;
+      if (shown) {
+        telemetry.crew.monitorSplit = shown.split;
+        telemetry.crew.monitorRate = shown.rate;
+      }
+    }
 
     // #736 — both derived frames are written into scratch, not spread anew.
     let rowedFrame: RideFrame | null = null;
@@ -2370,6 +1038,9 @@ export const createRideScene = async (
     if (heldFrame && heldFrame.smoothed === undefined) {
       heldFrame.smoothed = smoothedFrame && copyRideFrame(emptyRideFrame(), smoothedFrame);
     }
+    // #1167 — the stroke is stepped before the player placement, so the
+    // warped phase and amplitude bake into `boatPlacement` as motion deltas.
+    const { phase, motion: playerMotion } = posing.stepPlayer(frame, rideFrame, smoothedFrame);
 
     placeBoat(
       boatPlacement,
@@ -2378,575 +1049,65 @@ export const createRideScene = async (
       totalDistanceMeters,
       curveLength,
       0,
-      { reversible: !!opts.reversible },
+      { reversible: !!opts.reversible, motion: playerMotion, basinTurn },
+    );
+    // #1146 — the birds, the coach launch and the people on the bank.
+    sceneLife.update(
+      {
+        time: frame.time,
+        boatS: boatPlacement.progress * totalDistanceMeters,
+        direction: boatPlacement.direction === -1 ? -1 : 1,
+        structuredWorkout: !!rideFrame?.structuredWorkout,
+        finished: !!rideFrame?.finished,
+      },
+      sceneryMeshPass,
     );
     // #571 wake foam: run the CPU particle sim before the pass encodes.
     // `isMoving` gates on both `isPlaying` AND the holdBoat/finished state
     // so no spawns happen during countdown or post-finish review.
     const wakeMoving = !!rideFrame?.isPlaying && !rideFrame.holdBoat && !rideFrame.finished;
     const wakeDt = Math.max(0, frame.time - lastWakeTime);
+    // #1190 FR4 — a snap (seek, Reset, loop wrap, direction change, BLE
+    // rebase) jumps the boat far enough in one frame that any ongoing
+    // wake trail would stretch from the old position to the new. Clear
+    // the CPU trail before we push the next sample; `updateWake` does the
+    // same for its own particle pool using the same threshold.
+    const wakeBx = boatPlacement.world[0];
+    const wakeBz = boatPlacement.world[2];
+    uniforms.snapWakeTrail(wakeBx, wakeBz);
+    // #1166 (#1129 FR7) — the bow wave and stern wash scale with boat
+    // speed: emission rate, spread and height all follow
+    // `bowWaveIntensity`, 0 at rest and full at 2:00 pace. The speed is the
+    // monitor's pace, or last frame's measured travel when there is none.
+    const wakeIntensity = bowWaveIntensity(wakeSpeedMps(rideFrame?.paceSPer500 ?? 0, streaming.speed()));
     updateWake(
       wakeState,
-      boatPlacement.world[0],
-      boatPlacement.world[2],
+      wakeBx,
+      wakeBz,
       boatPlacement.heading,
       wakeMoving,
       wakeDt,
+      { intensity: wakeIntensity, bowWave: true },
     );
     lastWakeTime = frame.time;
     // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
-    if (tierCaps.drawWaterWake) {
-      const bx = boatPlacement.world[0];
-      const bz = boatPlacement.world[2];
-      if (wakeMoving && !(Math.hypot(bx - waterWakeLastX, bz - waterWakeLastZ) < WAKE_TRAIL_SPACING_M)) {
-        pushWakeSample(waterWakeTrail, bx, bz, frame.time);
-        waterWakeLastX = bx;
-        waterWakeLastZ = bz;
-      }
-    }
-    device.queue.writeBuffer(
-      waterFxUniforms,
-      0,
-      packWaterFx(waterFxScratch, tierCaps.drawWaterWake, tierCaps.drawWaterGlitter, waterWakeTrail, frame.time, !!waterSsrCapture) as BufferSource,
-    );
+    uniforms.writeWaterFx(wakeMoving, wakeBx, wakeBz, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity);
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by
     // `placeBoat` when the frame is looping) together with the loop flag so
     // the stream planner wraps its lookahead window around the seam.
-    telemetry.scenery.frame += 1;
-    for (const r of telemetry.scenery.reveals) {
-      if (r.revealAlpha < 1) r.revealAlpha = revealAlpha(frame.time, r.registeredAt, 0);
-    }
-    registerNextScenery();
-    if (opts.testMode && sceneryLoaded.size !== sceneryClearanceMeasuredAt) {
-      sceneryClearanceMeasuredAt = sceneryLoaded.size;
-      measureSceneryClearance(sceneryClearance, waterCurveSource, sceneryLoaded, sceneryInstanceMats, sceneryFailed);
-    }
-    streamScenery(boatPlacement.progress * totalDistanceMeters, !!rideFrame?.loop);
+    streaming.stepFrame(boatPlacement.progress * totalDistanceMeters, !!rideFrame?.loop);
     bankPass.setBoatProgress(boatPlacement.progress);
-    const ghostInfo = placeGhost(
-      ghostPlacement,
-      routeCurve,
-      rideFrame?.ghost ?? null,
-      rideFrame?.elapsedSeconds ?? frame.time,
-      totalDistanceMeters,
-      curveLength,
-      -GHOST_LANE_OFFSET_M,
-    );
-    // #970 — extra ghosts for slot 1..N, capped by tier. Fan port-to-starboard
-    // around slot 0's port-side lane: slot 1 opposite (starboard), slot 2
-    // further port. The HUD gap-to-ghost stays on slot 0 by design.
-    const extraGhostSources = (rideFrame?.extraGhosts ?? []) as readonly GhostSource[];
-    // #986 D1 — a test-only `__TEST_GHOST_CAP` override lifts the tier cap so
-    // Playwright can commit up to `MAX_EXTRA_GHOSTS` extras; production reads
-    // only the tier value. The override never exceeds the scratch ceiling.
-    const testGhostCap = (globalThis as unknown as { window?: { __TEST_GHOST_CAP?: number } })
-      .window?.__TEST_GHOST_CAP;
-    const rawCap = typeof testGhostCap === 'number' && Number.isFinite(testGhostCap)
-      ? Math.max(tierCaps.extraGhostCount, Math.floor(testGhostCap))
-      : tierCaps.extraGhostCount;
-    const extraGhostCap = Math.min(rawCap, MAX_EXTRA_GHOSTS);
-    let extraGhostsActive = 0;
-    // #986 — reset every slot's active flag; the loop below re-asserts the
-    // ones it drew. Keeps value in place for a one-frame debug read.
-    for (let i = 0; i < telemetry.extraGhostMeters.length; i += 1) {
-      const slot = telemetry.extraGhostMeters[i];
-      slot.active = false;
-    }
-    for (let i = 0; i < extraGhostCap && i < extraGhostSources.length; i += 1) {
-      // Alternate starboard, further port: slot 1 → +7m, slot 2 → -14m,
-      // slot 3 → +14m, slot 4 → -21m (fan widens with N, but the port/
-      // starboard alternation stays).
-      const laneSign = i % 2 === 0 ? 1 : -1;
-      const laneStep = Math.floor(i / 2) + 1;
-      const lane = laneSign * GHOST_LANE_OFFSET_M * laneStep;
-      const info = placeGhost(
-        extraGhostPlacements[i],
-        routeCurve,
-        extraGhostSources[i] ?? null,
-        rideFrame?.elapsedSeconds ?? frame.time,
-        totalDistanceMeters,
-        curveLength,
-        lane,
-      );
-      if (info) {
-        extraGhostsActive = i + 1;
-        // #986 telemetry: publish this slot's cumulative metres so a spec can
-        // read a per-ghost slope. `ghostDistanceAt` is monotonic, so successive
-        // frames give a strictly non-decreasing trace.
-        const slot = telemetry.extraGhostMeters[i];
-        if (slot) {
-          slot.value = info.metres;
-          slot.active = true;
-        }
-      }
-    }
-
-    // #720 VP-02 — integrate the stroke phase from (cadence, dt) rather
-    // than recomputing elapsed × spm / 60 each frame. A cadence wobble
-    // then alters the rate and doesn't jump the pose.
-    const isPlayingNow = rideFrame?.isPlaying ?? false;
-    const strokeDt = lastStrokeTime < 0 ? 0 : frame.time - lastStrokeTime;
-    lastStrokeTime = frame.time;
-    // Reset the clock when a new session starts (a transition from
-    // stopped to playing). Stopping mid-row freezes the phase instead.
-    if (isPlayingNow && !strokeWasPlaying && (rideFrame?.elapsedSeconds ?? 0) < 0.25) {
-      resetStrokeClock(strokeClock);
-    }
-    strokeWasPlaying = isPlayingNow;
-    const livePhase = stepStrokeClock(strokeClock, {
-      cadence: rideFrame?.cadence ?? 0,
-      dtSeconds: strokeDt,
-      isPlaying: isPlayingNow,
-    });
-    // #745 FR5 — the oars park at the fraction of the frozen second.
-    const phase = freeze ? frozenStrokeCycle(freeze, livePhase) : livePhase;
-    const ghostSource = rideFrame?.ghost ?? null;
-    const ghostElapsed = rideFrame?.elapsedSeconds ?? frame.time;
-    const ghostRow = ghostSource ? ghostStroke(ghostSource, ghostElapsed) : { rowing: false, cadence: 0 };
-    if (isPlayingNow && ghostElapsed < 0.25) resetStrokeClock(ghostStrokeClock);
-    const ghostRowing = isPlayingNow && ghostRow.rowing && !!ghostInfo;
-    const ghostPhase = stepStrokeClock(ghostStrokeClock, {
-      cadence: ghostRow.cadence,
-      dtSeconds: strokeDt,
-      isPlaying: ghostRowing,
-    });
-    // #571 oar-blade splash: fire a burst at catch (phase 0 crossing) and
-    // finish (phase 0.5 crossing). `isMoving` matches the wake-pass gate.
-    const oarSplashMoving = !!rideFrame?.isPlaying && !rideFrame.holdBoat && !rideFrame.finished;
-    const oarSplashDt = Math.max(0, frame.time - lastOarSplashTime);
-    updateOarSplash(
-      oarSplashState,
-      boatPlacement.world[0],
-      boatPlacement.world[2],
-      boatPlacement.heading,
-      phase,
-      oarSplashMoving,
-      oarSplashDt,
-    );
-    lastOarSplashTime = frame.time;
-    const amp = strokeAmplitude(rideFrame);
-    const torsoLean = Math.sin(phase * Math.PI * 2) * 0.35 * amp;
-    const armPull = Math.sin(phase * Math.PI * 2 + 0.5) * 0.6 * amp;
-    const headNod = Math.sin(phase * Math.PI * 2) * 0.1 * amp;
-    mat4Identity(boatBones[BOAT_BONE_HULL]);
-    mat4FromRotationY(boatBones[BOAT_BONE_TORSO], torsoLean);
-    mat4FromRotationY(boatBones[BOAT_BONE_ARMS], armPull);
-    mat4FromRotationY(boatBones[BOAT_BONE_HEAD], headNod);
-    for (let i = 0; i < BOAT_BONE_COUNT; i++) mat4Identity(ghostBones[i]);
-
-    if (!tierCaps.drawCrew) {
-      mat4Identity(boatBones[BOAT_BONE_TORSO]);
-      mat4Identity(boatBones[BOAT_BONE_ARMS]);
-      mat4Identity(boatBones[BOAT_BONE_HEAD]);
-    }
-    const scullLoaded = boatScullMeshIds.length > 0;
-    boatPass.boatVisible.value = !scullLoaded;
-    // #728 FR1: with the scull GLB loaded the ghost is drawn from it; the
-    // simplified mesh stays the fallback, as it is for the player.
-    // #748 D7-a: once the player has turned around at a basin the ghost
-    // hides — it rowed the route forwards, and running it backwards against
-    // the river reads wrong. The ghost is forgotten until a new row starts.
-    const ghostSuppressed = ghostHidden || boatPlacement.direction !== 1;
-    boatPass.ghostVisible.value = ghostInfo !== null && !scullLoaded && !ghostSuppressed;
-
-    if (scullLoaded) {
-      const { boatTrs, scullRot, scullTrans } = frameScratch;
-      mat4FromRotationY(scullRot, boatPlacement.heading);
-      mat4Identity(scullTrans);
-      scullTrans[12] = boatPlacement.world[0];
-      scullTrans[13] = boatPlacement.world[1];
-      scullTrans[14] = boatPlacement.world[2];
-      mat4Multiply(boatTrs, scullTrans, scullRot);
-
-      // #720 VP-02 — same phase feeds the oar sweep, the splash burst
-      // and the legacy bones (FR2). Before this, the sweep used
-      // `elapsed` while splashes used `frame.time`, so blades entered
-      // the water out of step with the splash.
-      const phaseSweep = phase;
-      const ampSweep = strokeAmplitude(rideFrame);
-      // #672: the oar swings between the crew's catch (phase 0) and finish
-      // (phase 0.5), and the rower's seat, legs, body and arms follow it.
-      const crew = opts.crew === 'female' ? 'female' : 'male';
-      const sweep = oarSweep(crew, phaseSweep, ampSweep);
-      const stroke = crewStrokePose(crew, sweep);
-
-      // #728 FR1 — the ghost: the same primitives at its own placement,
-      // with its own sweep and pose, in its own style.
-      let ghostTrs: Mat4 | null = null;
-      let ghostSweep = 0;
-      let ghostPose = stroke;
-      if (ghostInfo && !ghostSuppressed) {
-        ghostTrs = scullBoatTrs(scullGhostTrs, ghostPlacement.world, ghostPlacement.heading);
-        ghostSweep = oarSweep(crew, ghostPhase, ghostRowing ? 1 : 0);
-        ghostPose = crewStrokePose(crew, ghostSweep);
-      }
-
-      const playerPose = scullPoseScratch.player;
-      playerPose.boatTrs = boatTrs;
-      playerPose.sweep = sweep;
-      playerPose.stroke = stroke;
-      const ghostPoseArgs = scullPoseScratch.ghost;
-      if (ghostTrs) {
-        ghostPoseArgs.boatTrs = ghostTrs;
-        ghostPoseArgs.sweep = ghostSweep;
-        ghostPoseArgs.stroke = ghostPose;
-      }
-      const ghostStyle = ghostMask ? GHOST_MASK_STYLE : GHOST_SCULL_STYLE;
-      // #970 — extra ghost instances for slots 1..N. Suppressed under the
-      // same rules as slot 0 (ghostHidden, reverse-direction, non-scull
-      // fallback). Shared oar pose keeps the pack strokeable even when slot
-      // 0 is absent — falls back to the player's own sweep/pose so blades
-      // keep moving rather than freezing at catch.
-      const drawExtras = !ghostSuppressed && extraGhostsActive > 0;
-      const extraGhostPoseArgs = scullPoseScratch.ghost;
-      const extraSweep = ghostTrs ? ghostSweep : sweep;
-      const extraPose = ghostTrs ? ghostPose : stroke;
-      for (const prim of boatScullPrimitives) {
-        const instances = prim.instances;
-        instances.length = 0;
-        if (prim.visible) {
-          const playerModel = scullPrimitiveTransform(prim.player, prim, playerPose);
-          instances.push(playerMask ? { model: playerModel, ...GHOST_MASK_STYLE } : playerModel);
-          if (ghostTrs) {
-            const ghost = prim.ghost;
-            scullPrimitiveTransform(ghost.model, prim, ghostPoseArgs);
-            ghost.tint = ghostStyle.tint;
-            ghost.alpha = ghostStyle.alpha;
-            ghost.rim = ghostStyle.rim;
-            ghost.flat = ghostStyle.flat;
-            ghost.haze = ghostStyle.haze;
-            instances.push(ghost);
-          }
-          if (drawExtras) {
-            for (let i = 0; i < extraGhostsActive; i += 1) {
-              const place = extraGhostPlacements[i];
-              const extra = prim.extraGhosts[i];
-              const trs = scullBoatTrs(extraGhostTrsScratch[i], place.world, place.heading);
-              extraGhostPoseArgs.boatTrs = trs;
-              extraGhostPoseArgs.sweep = extraSweep;
-              extraGhostPoseArgs.stroke = extraPose;
-              scullPrimitiveTransform(extra.model, prim, extraGhostPoseArgs);
-              extra.tint = ghostStyle.tint;
-              extra.alpha = ghostStyle.alpha;
-              extra.rim = ghostStyle.rim;
-              extra.flat = ghostStyle.flat;
-              extra.haze = ghostStyle.haze;
-              instances.push(extra);
-            }
-          }
-        }
-      }
-      for (const prim of boatScullAltPrimitives) prim.instances.length = 0;
-    }
-    boatPass.boat.write(device, {
-      model: boatPlacement.modelMatrix,
-      bones: boatBones,
-      tintRGBA: BOAT_TINT,
-      ghost: false,
-      visible: true,
-    });
-    if (ghostInfo) {
-      boatPass.ghost.write(device, {
-        model: ghostPlacement.modelMatrix,
-        bones: ghostBones,
-        tintRGBA: GHOST_TINT,
-        ghost: true,
-        visible: true,
-      });
-    }
-
-    // #577 slice 2 — advance the fleet, position each member on the
-    // route curve, write per-instance uniforms. The visible count is
-    // `tierCaps.fleetCount`, clamped to the pass's capacity.
-    if (!fleetState.current || fleetState.current.routeMeters !== totalDistanceMeters) {
-      fleetState.current = mutableFleet(createFleet({
-        count: tierCaps.fleetCount,
-        routeMeters: totalDistanceMeters,
-        routeId: opts.routeId,
-        playerStartMeters: boatPlacement.distanceMeters,
-        waterHalfWidth: fleetWater,
-      }));
-      lastFleetTime = frame.time;
-    }
-    const fleetDt = lastFleetTime >= 0 ? Math.max(0, frame.time - lastFleetTime) : 0;
-    // #736 FR5 — advanced in place: no new members a frame.
-    advanceFleetInPlace(fleetState.current, boatPlacement.distanceMeters, fleetDt);
-    lastFleetTime = frame.time;
-    const fleetMembers = fleetState.current.members;
-    if (!fleetKitsFor || fleetKitsFor.members !== fleetMembers || fleetKitsFor.top !== currentAppearance.top) {
-      fleetKits.length = 0;
-      for (const m of fleetMembers) fleetKits.push(fleetKitFor(m.seed, currentAppearance.top));
-      fleetKitsFor = { members: fleetMembers, top: currentAppearance.top };
-    }
-    // #577 D6b — compute the "avoid this palette entry" index once per
-    // frame from the player's current unisuit top, so no fleet member
-    // wears the same top colour as the player.
-    const fleetExcludeIndex = fleetPaletteIndexForColor(currentAppearance.top);
-    // #728 FR4 — members in the window's hidden bands are not drawn at
-    // all (nor cast shadows); the rest pack into the first slots, faded
-    // by their distance from the player.
-    let visibleFleet = 0;
-    // #736 — telemetry rows are reused, one per visible slot.
-    const fleetTelemetry = telemetry.fleet.members;
-    const fleetPhase = phase;
-    const fleetAmp = strokeAmplitude(rideFrame);
-    for (let i = 0; i < fleetMembers.length && visibleFleet < FLEET_INSTANCE_CAPACITY; i += 1) {
-      const member = fleetMembers[i];
-      let relative = member.distanceMeters - boatPlacement.distanceMeters;
-      const half = totalDistanceMeters / 2;
-      if (relative > half) relative -= totalDistanceMeters;
-      else if (relative < -half) relative += totalDistanceMeters;
-      const fade = fleetFadeFor(relative);
-      if (fade <= 0) continue;
-      // #757 VP-33 — not behind the start or past the finish of a route
-      // that does not loop.
-      if (!fleetMemberOnCourse(relative, boatPlacement.distanceMeters, totalDistanceMeters, !!rideFrame?.loop)) continue;
-      const slot = visibleFleet;
-      visibleFleet += 1;
-      const syntheticFrame = fleetFrameScratch;
-      syntheticFrame.distanceMeters = member.distanceMeters;
-      syntheticFrame.elapsedSeconds = frame.time;
-      placeBoat(
-        fleetPlacements[slot],
-        routeCurve,
-        syntheticFrame,
-        totalDistanceMeters,
-        curveLength,
-        member.laneOffsetMeters,
-      );
-      const tint = fleetTints[slot];
-      tint.set(fleetHullTintFor(member.seed, fleetExcludeIndex));
-      // #577 FR3 — golden-ratio steps by the member's index, so no two
-      // boats in the pack share a beat.
-      const strokeOffset = fleetStrokeOffsetFor(i);
-      const kit = fleetKits[i];
-      const row = fleetTelemetry[slot] ?? (fleetTelemetry[slot] = {
-        crew: member.crew,
-        hullColor: [0, 0, 0],
-        strokeOffset: 0,
-        index: 0,
-        kit: { top: [0, 0, 0], hairstyle: 'short', hat: 'none' },
-        lane: 0,
-        distanceMeters: 0,
-        fade: 0,
-      });
-      row.crew = member.crew;
-      row.hullColor[0] = tint[0];
-      row.hullColor[1] = tint[1];
-      row.hullColor[2] = tint[2];
-      row.strokeOffset = strokeOffset;
-      row.index = i;
-      row.kit.top[0] = kit.top[0];
-      row.kit.top[1] = kit.top[1];
-      row.kit.top[2] = kit.top[2];
-      row.kit.hairstyle = kit.hairstyle ?? 'short';
-      row.kit.hat = kit.hatStyle ?? 'none';
-      row.lane = member.laneOffsetMeters;
-      row.distanceMeters = member.distanceMeters;
-      row.fade = fade;
-      if (scullLoaded) {
-        // #713 — the member rows the scull of its own crew (D2a): the
-        // player's when it matches, else the other one, if that loaded.
-        const ownCrew = member.crew === playerCrew || boatScullAltPrimitives.length === 0;
-        const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
-        const memberCrew = ownCrew ? playerCrew : member.crew;
-        const place = fleetPlacements[slot];
-        const trs = scullBoatTrs(fleetScullTrs[slot], place.world, place.heading);
-        // D4a — the player's stroke, shifted by the member's own offset.
-        const memberSweep = oarSweep(memberCrew, (fleetPhase + strokeOffset) % 1, fleetAmp);
-        const memberPose = scullPoseScratch.fleet;
-        memberPose.boatTrs = trs;
-        memberPose.sweep = memberSweep;
-        memberPose.stroke = crewStrokePose(memberCrew, memberSweep);
-        for (const prim of prims) {
-          if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
-          const inst = prim.fleet[slot] ?? (prim.fleet[slot] = scullInstance());
-          scullPrimitiveTransform(inst.model, prim, memberPose);
-          inst.alpha = fade;
-          inst.tint = fleetPrimitiveTint(prim, tint, kit, inst.tint);
-          prim.instances.push(inst);
-        }
-      }
-      tint[3] *= fade;
-      boatPass.fleet[slot].write(device, {
-        model: fleetPlacements[slot].modelMatrix,
-        bones: fleetBones,
-        tintRGBA: tint,
-        ghost: false,
-        visible: true,
-      });
-    }
-    // #713 FR1 — with the scull loaded the placeholder fleet is only the
-    // fallback, as it is for the player and the ghost.
-    boatPass.fleetVisibleCount.value = scullLoaded ? 0 : visibleFleet;
-    telemetry.fleet.model = visibleFleet === 0 ? 'none' : scullLoaded ? 'scull' : 'placeholder';
-    fleetTelemetry.length = visibleFleet;
-
-    // #438 FR4 — remote rowers. Ranked by proximity, dead-reckoned via
-    // the pure plan layer, then placed on the same curve as the local
-    // boat. Zero cost when the source is omitted.
-    // #1034 — under `__PLAYWRIGHT_TESTING`, fall back to a test-only roster
-    // on `window.__TEST_REMOTE_ROWERS` so the marketing shot renderer can
-    // populate the live-fleet slots without the full WS + auth stack. Each
-    // entry carries `distanceOffsetM` relative to the local boat; the engine
-    // re-stamps `tReceived` and recomputes `distanceM` each frame so the
-    // roster stays fresh (settle is > STALE_AFTER_MS) and fanned around
-    // the player as the demo ride progresses.
-    interface TestRemoteRowerSeed {
-      readonly playerId: string;
-      readonly displayName: string;
-      readonly routeId: string;
-      readonly distanceOffsetM: number;
-      readonly speedMps: number;
-      readonly strokeRate?: number;
-      /** #1083 D1 — [0, 1), 0 = catch. When set, the slot's phase follows. */
-      readonly strokePhase?: number;
-      /** #1083 D1 — drive fraction of the stroke cycle. */
-      readonly driveRatio?: number;
-    }
-    const testRemoteRowers = (globalThis as unknown as {
-      window?: {
-        __PLAYWRIGHT_TESTING?: boolean;
-        __DEBUG_REMOTE_ROWERS_ENABLED?: boolean;
-        __TEST_REMOTE_ROWERS?: readonly TestRemoteRowerSeed[];
-      };
-    }).window;
-    // The same roster is also the vehicle for the Debug panel's Multiplayer
-    // simulator: a dev-only `__DEBUG_REMOTE_ROWERS_ENABLED` flag admits it too,
-    // so Dan can seed live rowers without the WS + auth stack, signed in or not.
-    const rosterGateOpen =
-      DEBUG_TOOLS &&
-      (testSeamsEnabled(testRemoteRowers) || testRemoteRowers?.__DEBUG_REMOTE_ROWERS_ENABLED === true);
-    const testRosterSource: (() => readonly RemoteRower[]) | undefined =
-      rosterGateOpen && Array.isArray(testRemoteRowers?.__TEST_REMOTE_ROWERS)
-        ? () => {
-            const t = now();
-            const local = boatPlacement.distanceMeters;
-            return (testRemoteRowers.__TEST_REMOTE_ROWERS ?? []).map((seed) => ({
-              playerId: seed.playerId,
-              displayName: seed.displayName,
-              routeId: seed.routeId,
-              distanceM: Math.max(0, local + seed.distanceOffsetM),
-              speedMps: seed.speedMps,
-              ...(typeof seed.strokeRate === 'number' ? { strokeRate: seed.strokeRate } : {}),
-              ...(typeof seed.strokePhase === 'number' ? { strokePhase: seed.strokePhase } : {}),
-              ...(typeof seed.driveRatio === 'number' ? { driveRatio: seed.driveRatio } : {}),
-              tClient: t,
-              tReceived: t,
-            }));
-          }
-        : undefined;
-    // #1083 regression fix: Debug-panel seed wins over the real presence
-    // source when `__DEBUG_REMOTE_ROWERS_ENABLED` is flipped, so Dan can see
-    // the fake rowers he just seeded even though `remoteRowersSource` is
-    // always wired and returns `[]` while the WS session is null.
-    const rowersSource = pickRemoteRowersSource(
-      opts.remoteRowersSource,
-      testRemoteRowers,
-      testRosterSource,
-    );
-    let remoteFleetSlotCount = 0;
-    let remoteFleetPlanThisFrame: ReturnType<typeof planRemoteBoatFleet> | null = null;
-    if (rowersSource) {
-      const roster = rowersSource();
-      if (roster.length > 0) {
-        remoteFleetPlanThisFrame = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
-        // #1083 — the writer calls the placer once per slot in order, so a
-        // per-frame counter captures the world + heading for each slot.
-        let captureIndex = 0;
-        remoteFleetSlotCount = writeRemoteFleet({
-          device,
-          boatPass,
-          placements: remoteFleetPlacements,
-          bones: remoteFleetBones,
-          plan: remoteFleetPlanThisFrame,
-          elapsedSeconds: frame.time,
-          placeBoat: (placement, distanceMeters, elapsedSeconds, lane) => {
-            remoteFleetSyntheticFrame.distanceMeters = distanceMeters;
-            remoteFleetSyntheticFrame.elapsedSeconds = elapsedSeconds;
-            placeBoat(
-              remoteFleetPlaceScratch,
-              routeCurve,
-              remoteFleetSyntheticFrame,
-              totalDistanceMeters,
-              curveLength,
-              lane,
-            );
-            placement.modelMatrix.set(remoteFleetPlaceScratch.modelMatrix);
-            placement.distanceMeters = remoteFleetPlaceScratch.distanceMeters;
-            if (captureIndex < remoteFleetWorlds.length) {
-              const w = remoteFleetWorlds[captureIndex]!;
-              w[0] = remoteFleetPlaceScratch.world[0];
-              w[1] = remoteFleetPlaceScratch.world[1];
-              w[2] = remoteFleetPlaceScratch.world[2];
-              remoteFleetHeadings[captureIndex] = remoteFleetPlaceScratch.heading;
-              captureIndex += 1;
-            }
-          },
-        });
-      } else {
-        boatPass.remoteFleetVisibleCount.value = 0;
-      }
-    } else {
-      boatPass.remoteFleetVisibleCount.value = 0;
-    }
-    // #1083 — now place a rower on each remote hull that isn't LOD-dropped
-    // to a billboard. The pass pushes scull-primitive instances into the
-    // same arrays the local scull uses; `scullLoaded` is still required
-    // because the arrays live on each scull primitive.
-    if (scullLoaded && remoteFleetPlanThisFrame && remoteFleetSlotCount > 0) {
-      const nowMsRemote = now();
-      const slots = remoteFleetPlanThisFrame.slots;
-      for (let i = 0; i < remoteFleetSlotCount; i += 1) {
-        const slot = slots[i]!;
-        // #1083 D3 — beyond REMOTE_ROWER_BILLBOARD_M drop to hull-only. A
-        // full billboard sprite is a later step; for now `useBillboard`
-        // means "no rower mesh", which keeps the per-frame cost flat at
-        // the 20-rower cap.
-        if (slot.useBillboard) continue;
-        // #1083 D5 — the publisher's own appearance when it arrived, or the
-        // deterministic hash (#1083 D2) fallback for guests and for frames
-        // that haven't carried one yet.
-        const crew: 'male' | 'female' =
-          slot.appearance?.crew ?? ((slot.appearanceKey & 1) === 0 ? 'female' : 'male');
-        const ownCrew = crew === playerCrew || boatScullAltPrimitives.length === 0;
-        const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
-        const primCrew: 'male' | 'female' = ownCrew ? playerCrew : crew;
-        const kit = slot.appearance
-          ? crewPaletteFromPresence(slot.appearance)
-          : fleetKitFor(slot.appearanceKey, currentAppearance.top);
-        const world = remoteFleetWorlds[i]!;
-        const heading = remoteFleetHeadings[i]!;
-        const trs = scullBoatTrs(remoteFleetScullTrs[i]!, world, heading);
-        // #1083 D4 — advance each slot's phase at frame time so two rowers
-        // at different rates visibly stroke out of unison.
-        const phase = strokePhaseAt(slot, nowMsRemote);
-        const sweep = oarSweep(primCrew, phase, 1);
-        const pose = scullPoseScratch.remoteFleet;
-        pose.boatTrs = trs;
-        pose.sweep = sweep;
-        pose.stroke = crewStrokePose(primCrew, sweep);
-        const tintScratch = remoteFleetTintScratch;
-        tintScratch[0] = slot.tintRGBA[0];
-        tintScratch[1] = slot.tintRGBA[1];
-        tintScratch[2] = slot.tintRGBA[2];
-        for (const prim of prims) {
-          if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
-          const inst = prim.remoteFleet[i] ?? (prim.remoteFleet[i] = scullInstance());
-          scullPrimitiveTransform(inst.model, prim, pose);
-          inst.alpha = slot.alpha;
-          inst.tint = fleetPrimitiveTint(prim, tintScratch, kit, inst.tint);
-          prim.instances.push(inst);
-        }
-      }
-    }
-    if (scullLoaded) {
-      for (const prim of boatScullPrimitives) sceneryMeshPass.setInstances(prim.id, prim.instances);
-      for (const prim of boatScullAltPrimitives) sceneryMeshPass.setInstances(prim.id, prim.instances);
-      sceneryMeshPass.flushInstanceGroups();
-    }
+    // #1191 / #970 — slot 0 and the extra ghosts on their lanes, then the
+    // oar splashes, drips and puddles of the player and slot 0.
+    const { ghostInfo, extraGhostsActive } = posing.placeGhosts(frame, rideFrame);
+    posing.stepOarEffects(frame, rideFrame);
+    const amp = posing.player.amp;
+    posing.poseLocalSculls(rideFrame);
+    const ghostSuppressed = posing.ghostSuppressed;
+    posing.poseFleet(frame, rideFrame);
+    posing.poseRemoteFleet(frame);
 
     telemetry.boat.x = boatPlacement.world[0];
     telemetry.boat.y = boatPlacement.world[1];
@@ -2983,7 +1144,7 @@ export const createRideScene = async (
     // #745 FR5 — a frozen scene has no speed (the camera reads it).
     speedMps = frozenVelocity(freeze, speedMps);
     publishSpeedMps(telemetry, speedMps);
-    streamSpeedMps = speedMps;
+    streaming.setSpeed(speedMps);
     telemetry.pos.x = boatPlacement.world[0];
     telemetry.pos.y = boatPlacement.world[1];
     telemetry.pos.z = boatPlacement.world[2];
@@ -2993,7 +1154,7 @@ export const createRideScene = async (
     // #1083 Phase 4 — publish the local rower's state once per frame. The
     // publisher throttles; this call is cheap and fire-and-forget.
     if (opts.publishLocalPresence) {
-      const spm = strokeClock.smoothedCadenceSpm;
+      const spm = posing.strokeClock.smoothedCadenceSpm;
       opts.publishLocalPresence({
         distanceM: boatPlacement.distanceMeters,
         speedMps,
@@ -3004,20 +1165,9 @@ export const createRideScene = async (
     }
     telemetry.crew.amplitude = amp;
     telemetry.crew.rowers = 1;
-    if (ghostInfo) {
-      telemetry.ghostMeters.value = ghostInfo.metres;
-      telemetry.ghostMeters.active = true;
-    } else {
-      telemetry.ghostMeters.value = 0;
-      telemetry.ghostMeters.active = false;
-    }
-    // #728 FR1 telemetry: what the ghost is drawn with, and its stroke.
-    telemetry.ghostMeters.model = !ghostInfo ? 'none' : boatScullMeshIds.length > 0 ? 'scull' : 'placeholder';
-    telemetry.ghostMeters.cadenceSpm = ghostRowing ? ghostRow.cadence : 0;
-    telemetry.ghostMeters.strokePhase = ghostPhase;
-    telemetry.ghostMeters.lane = -GHOST_LANE_OFFSET_M;
+    posing.publishGhostTelemetry();
 
-    const { camBoat, camTangent, camSample, up, camForward, lightDirection } = frameScratch;
+    const { camBoat, camTangent, camSample, up } = frameScratch;
     camBoat[0] = boatPlacement.world[0];
     camBoat[1] = boatPlacement.world[1];
     camBoat[2] = boatPlacement.world[2];
@@ -3046,6 +1196,9 @@ export const createRideScene = async (
       dt: cameraDt,
       aspect: height > 0 ? width / height : 1,
       reducedMotion: reducedMotionQuery?.matches ?? false,
+      // #1136 FR3 — the cockpit view couples a small head bob to the
+      // sculler's slide; other views ignore the field.
+      strokePhase: phase,
       // A spec's seek teleports the boat; the camera goes with it.
       snap: seekMeters !== null,
     });
@@ -3057,176 +1210,20 @@ export const createRideScene = async (
     mat4Multiply(frame.viewProj, frame.proj, frame.view);
     // #727 FR1 — kit scenery draws only the cells inside this view.
     sceneryMeshPass.setView(frame.viewProj, eye);
-    // #733 VP-15 FR3 telemetry: where the player boat lands on screen, and
-    // the area the HUD leaves clear, so a spec can check one is inside the
-    // other in every camera view.
-    {
-      const c = Math.cos(boatPlacement.heading);
-      const sn = Math.sin(boatPlacement.heading);
-      const bx = boatPlacement.world[0];
-      const by = boatPlacement.world[1];
-      const bz = boatPlacement.world[2];
-      const pts = BOAT_FOOTPRINT.map(
-        ([x, y, z]) => [bx + c * x + sn * z, by + y, bz - sn * x + c * z] as [number, number, number],
-      );
-      telemetry.boat.screenBounds = projectedBounds(frame.viewProj, pts, width, height);
-      telemetry.boat.clearRect = clearRect(width, height, viewportInsets);
-    }
-    // #728 FR2 — the ghost's marker past 30 m, for the host to draw.
-    // #748 D7-a — on reverse traversal the ghost is hidden, so the marker
-    // goes away with it.
-    {
-      const marker: GhostMarker | null = ghostInfo && !ghostSuppressed
-        ? ghostMarker({
-            ghostWorld: [ghostPlacement.world[0], ghostPlacement.world[1], ghostPlacement.world[2]],
-            gapMeters: gapMeters(boatPlacement.distanceMeters, ghostInfo.metres),
-            viewProj: frame.viewProj,
-            width,
-            height,
-          })
-        : null;
-      telemetry.ghostMeters.marker = marker;
-      // FR2 spec seam: the ghost's box on screen, as for the player boat.
-      if (ghostInfo) {
-        const c = Math.cos(ghostPlacement.heading);
-        const sn = Math.sin(ghostPlacement.heading);
-        const [gx, gy, gz] = [ghostPlacement.world[0], ghostPlacement.world[1], ghostPlacement.world[2]];
-        const pts = BOAT_FOOTPRINT.map(
-          ([x, y, z]) => [gx + c * x + sn * z, gy + y, gz - sn * x + c * z] as [number, number, number],
-        );
-        telemetry.ghostMeters.screenBounds = projectedBounds(frame.viewProj, pts, width, height);
-      } else {
-        telemetry.ghostMeters.screenBounds = null;
-      }
-      const key = marker ? `${Math.round(marker.x)},${Math.round(marker.y)},${marker.meters},${marker.ahead}` : '';
-      if (key !== ghostMarkerKey) {
-        ghostMarkerKey = key;
-        opts.onGhostMarker?.(marker);
-      }
-    }
-    frame.camPos[0] = eye[0];
-    frame.camPos[1] = eye[1];
-    frame.camPos[2] = eye[2];
-
-    packFrameUniforms(frame, uniformScratch);
-    device.queue.writeBuffer(frameUniforms, 0, uniformScratch as BufferSource);
-
-    camForward[0] = target[0] - eye[0];
-    camForward[1] = target[1] - eye[1];
-    camForward[2] = target[2] - eye[2];
-    lightDirection[0] = -frame.sunDir[0];
-    lightDirection[1] = -frame.sunDir[1];
-    lightDirection[2] = -frame.sunDir[2];
-    const computed = computeCascades({
-      cascades: atlas.cascades,
-      near: 0.5,
-      far: 400,
-      // #733: cover the whole canvas, including what shows through the HUD.
-      // #735 FR4: fitted with the FOV actually drawn.
-      fovY: effectiveFovY(fovY, height, viewportInsets),
-      aspect: width / height,
-      camPos: eye,
-      camForward,
-      camUp: up,
-      lightDirection,
-      lambda: 0.5,
-      tileTexels: atlas.tileSize,
-    }, frameScratch.cascades);
-    shadowStage.payload.cascadeCount = atlas.cascades;
-    for (let i = 0; i < 4; i++) {
-      const dst = shadowStage.payload.cascades[i] ?? { viewProj: mat4() };
-      shadowStage.payload.cascades[i] = dst;
-      if (i < atlas.cascades) {
-        // #727 FR2 — a far cascade not due this frame keeps its tile, so the
-        // lit passes keep reading it with the matrix it was drawn with.
-        const due = !cascadeDrawn[i] || cascadeDue(i, atlas.cascades, telemetry.frameStats.frame, shadowCfg.farCascadeCadence);
-        dst.refresh = due;
-        cascadeDrawn[i] = true;
-        if (due) {
-          dst.viewProj.set(computed.cascades[i].viewProj);
-          shadowCpu.cascadeViewProj[i].set(computed.cascades[i].viewProj);
-          shadowCpu.cascadeRadius[i] = computed.cascades[i].radius;
-        }
-        shadowCpu.cascadeSplits[i] = computed.splits[i] ?? 0;
-      } else {
-        shadowCpu.cascadeViewProj[i].fill(0);
-        shadowCpu.cascadeSplits[i] = 0;
-        shadowCpu.cascadeRadius[i] = 0;
-      }
-    }
-    shadowCpu.cascadeCount = atlas.cascades;
-    packShadowUniforms(shadowCpu, shadowScratch);
-    device.queue.writeBuffer(shadowUniformsBuf, 0, shadowScratch as BufferSource);
-    // #736 — written in place rather than a new array a frame.
-    const lastSplits = telemetry.shadows.lastSplits;
-    lastSplits.length = computed.splits.length;
-    for (let i = 0; i < computed.splits.length; i += 1) lastSplits[i] = computed.splits[i];
+    overlays.update(rideFrame, ghostInfo, ghostSuppressed, extraGhostsActive, frame.viewProj, width, height, viewportInsets);
+    uniforms.writeFrame(eye);
+    // #1187 FR5 — the governor may shed the farthest cascade.
+    uniforms.writeShadows(eye, target, up, fovY, width, height, viewportInsets, governor.cascadesShed);
 
     const outputTexture = context.getCurrentTexture();
     const outputView = outputTexture.createView();
-    const sceneView = (msaaTargets ? msaaTargets.colour : sceneTexture).createView();
-    const depthView = (msaaTargets ? msaaTargets.depth : depthTexture).createView();
-    graph.run(device, sceneView, depthView, pixelWidth, pixelHeight, frame, outputView);
+    const sceneView = targets.colourTarget.createView();
+    const depthView = targets.depthTarget.createView();
+    graph.run(device, sceneView, depthView, targets.pixelWidth, targets.pixelHeight, frame, outputView);
     if (pixelProbe?.pending) pixelProbe.capture(outputTexture);
 
-    telemetry.frameStats.frame += 1;
-    telemetry.frameStats.dtMs = realDtMs;
-    // FR6: what the simulation stepped by. The first frame back from a
-    // hidden tab restarts the clocks, so it steps by nothing.
-    telemetry.frameStats.simDtMs = resuming ? 0 : Math.min(realDtMs, SIM_DT_CLAMP_MS);
-    if (!resuming && realDtMs > 0) recordFrameDt(pacing, realDtMs);
-    summariseFramePacing(pacing, telemetry.framePacing);
-    telemetry.frameStats.cpuMs = now() - cpuStart;
-    // #584 AC3: the GPU-side frame time, read back one frame behind by the
-    // timer's bracket passes. Stays 0 when the adapter has no `timestamp-query`.
-    telemetry.frameStats.gpuMs = gpuTimer?.gpuMs ?? 0;
-    let draws = 0;
-    let otherPasses = 0;
-    for (const p of graph.passes) {
-      if (p.name.startsWith('shadow')) continue;
-      if (p.name === 'postfx') continue;
-      if (p.name === 'boat' && !boatPass.boatVisible.value && !boatPass.ghostVisible.value) continue;
-      draws += 1;
-      if (!GROUPED_PASSES.has(p.name)) otherPasses += 1;
-    }
-    // #737 FR2 — this frame's counts, by group; cumulative ones in total*.
-    assembleRenderStats(telemetry.renderStats, {
-      passes: draws,
-      otherPasses,
-      sceneryDispatch: telemetry.scenery.dispatchCount,
-      sceneryMesh: sceneryMeshPass.stats,
-      sprites: { draws: telemetry.scenery.spriteDraws, pools: telemetry.scenery.pools },
-      buildings: telemetry.buildings,
-      shadows: telemetry.shadows,
-      shadowAtlasBytes: telemetry.shadows.atlasBytes,
-    });
-    // #737 FR3 — the debug panel's frame cost and pacing, against the tier's budget.
-    writePanelStats(panelStats, {
-      stats: telemetry.renderStats,
-      pacing: telemetry.framePacing,
-      tier: opts.tier,
-      now: Date.now(),
-    });
-    recordRenderStats(panelStats);
-    let trees = 0;
-    let meshes = 0;
-    let treesDrawn = 0;
-    let treesRead = false;
-    for (const p of telemetry.scenery.pools) {
-      if (p.kind !== 'foliage') continue;
-      trees += p.instanceCount;
-      meshes += 1;
-      if (p.drawn >= 0) {
-        treesDrawn += p.drawn;
-        treesRead = true;
-      }
-    }
-    telemetry.foliage.trees = trees;
-    telemetry.foliage.meshes = meshes;
-    telemetry.foliage.draws = telemetry.scenery.foliageDraws ?? 0;
-    // #737 FR4 — what the GPU cull kept, read back every few frames; −1
-    // until the first read lands.
-    telemetry.foliage.drawn = treesRead ? treesDrawn : meshes === 0 ? 0 : -1;
+    stats.record(realDtMs, resuming, cpuStart);
+    telemetry.foliage.biome = profileForProgressAtBoat?.(boatPlacement.progress, 'left') ?? null;
     telemetry.camera.x = eye[0];
     telemetry.camera.y = eye[1];
     telemetry.camera.z = eye[2];
@@ -3307,20 +1304,29 @@ export const createRideScene = async (
     applyLighting(conditionsToFrameLighting(conditions));
     telemetry.conditions.updates += 1;
   };
+
+  const setWaterState = (state: unknown): void => {
+    if (disposed || !isWaterState(state)) return;
+    applyWaterState(state);
+    telemetry.waterState.updates += 1;
+  };
   // #730 — the same seam for specs that switch conditions mid-row. The
   // shell goes through `RideRenderer.setConditions`; this is for tests.
   const SET_CONDITIONS_KEY = '__ROWER3D_SET_CONDITIONS' as const;
+  const SET_WATER_STATE_KEY = '__ROWER3D_SET_WATER_STATE' as const;
+  const PLACE_BIRD_KEY = '__ROWER3D_PLACE_BIRD' as const;
   const HIDE_GHOST_KEY = '__ROWER3D_HIDE_GHOST' as const;
   const GHOST_MASK_KEY = '__ROWER3D_GHOST_MASK' as const;
   const PLAYER_MASK_KEY = '__ROWER3D_PLAYER_MASK' as const;
   const HOLD_FRAME_KEY = '__ROWER3D_HOLD_FRAME' as const;
+  const DRIPS_KEY = '__ROWER3D_DRIPS' as const;
   const SEEK_METERS_KEY = '__ROWER3D_SEEK_METERS' as const;
   const READ_PIXELS_KEY = '__ROWER3D_READ_PIXELS' as const;
   const SCENERY_CLEARANCE_KEY = '__ROWER3D_SCENERY_CLEARANCE' as const;
   if (opts.testMode) {
     try {
       // #761 — read by scenery-clearance.spec.ts.
-      (globalThis as unknown as Record<string, unknown>)[SCENERY_CLEARANCE_KEY] = sceneryClearance;
+      (globalThis as unknown as Record<string, unknown>)[SCENERY_CLEARANCE_KEY] = streaming.sceneryClearance;
       // #807 — draw a frame and sample its pixels from the GPU.
       (globalThis as unknown as Record<string, unknown>)[READ_PIXELS_KEY] = (grid = 20, minBrightness = 15) => {
         const result = pixelProbe!.request(grid, minBrightness);
@@ -3328,17 +1334,29 @@ export const createRideScene = async (
         return result;
       };
       (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY] = setConditions;
+      (globalThis as unknown as Record<string, unknown>)[SET_WATER_STATE_KEY] = setWaterState;
+      // #1146 FR2 — put a bird a set distance ahead of the boat, off the line.
+      (globalThis as unknown as Record<string, unknown>)[PLACE_BIRD_KEY] = (kind: unknown, aheadM: unknown, lateralM: unknown) => {
+        const k = kind === 'swan' ? 'swan' : 'duck';
+        sceneLife.placeBird(k, boatPlacement.progress * totalDistanceMeters, Number(aheadM) || 20, Number(lateralM) || 0);
+      };
       (globalThis as unknown as Record<string, unknown>)[HIDE_GHOST_KEY] = (hidden: boolean) => {
-        ghostHidden = !!hidden;
+        posing.setGhostHidden(!!hidden);
       };
       (globalThis as unknown as Record<string, unknown>)[GHOST_MASK_KEY] = (on: boolean) => {
-        ghostMask = !!on;
+        posing.setGhostMask(!!on);
       };
       (globalThis as unknown as Record<string, unknown>)[PLAYER_MASK_KEY] = (on: boolean) => {
-        playerMask = !!on;
+        posing.setPlayerMask(!!on);
       };
       (globalThis as unknown as Record<string, unknown>)[HOLD_FRAME_KEY] = (on: boolean) => {
         holdFrame = !!on;
+      };
+      // #1165 — recovery drips: how many beads are in the air, and a way to
+      // retire them, so a held frame can be drawn with and without them.
+      (globalThis as unknown as Record<string, unknown>)[DRIPS_KEY] = {
+        airborne: () => airborneOarDripCount(oarSplashState),
+        clear: () => clearOarDrips(oarSplashState),
       };
       (globalThis as unknown as Record<string, unknown>)[SEEK_METERS_KEY] = (metres: number | null) => {
         seekMeters = typeof metres === 'number' && Number.isFinite(metres) ? Math.max(0, metres) : null;
@@ -3353,13 +1371,40 @@ export const createRideScene = async (
   // in the opening seconds. They register here, all at once and without a
   // fade: the loading bar is still up. One still loading after
   // START_SCENERY_TIMEOUT_MS joins the stream queue and fades in (FR3).
+  /**
+   * #1221 — the camera's pose at the start, as the first frame will place
+   * it: the boat on the start line (the same origin as the near window
+   * below), the view the host asks for, the fog the conditions set. Null
+   * when the route has no length.
+   */
+  const startCameraPose = (): StartPose | null => {
+    if (!(routeCurve.lengthMeters > 0)) return null;
+    const ride = opts.getFrame?.() ?? null;
+    const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+    routeCurve.sample(0, sample);
+    const target = cameraTarget(
+      { boat: sample.position, tangent: sample.tangent, velocityMps: 0, view: ride?.view ?? 'chase', bendSign: 0, ceilingAt },
+      createRigTarget(),
+    );
+    const aspect = height > 0 ? width / height : 1;
+    const fovY = (portraitFov(target.fov, aspect) * Math.PI) / 180;
+    return {
+      eyeX: target.position[0],
+      eyeZ: target.position[2],
+      forwardX: target.lookAt[0] - target.position[0],
+      forwardZ: target.lookAt[2] - target.position[2],
+      halfFovRadians: Math.atan(Math.tan(fovY / 2) * Math.max(1, aspect)),
+      fogDensity: frame.fog[1],
+      farPlane: CAMERA_FAR_M,
+    };
+  };
   let firstFrameDrawn = false;
   const frameOnce = (): void => {
     drawFrame();
     if (firstFrameDrawn || disposed) return;
     firstFrameDrawn = true;
     const failed = new Set(telemetry.scenery.failedIds);
-    telemetry.scenery.registeredAtFirstFrame = [...sceneryLoaded].filter((id) => !failed.has(id));
+    telemetry.scenery.registeredAtFirstFrame = [...streaming.sceneryLoaded].filter((id) => !failed.has(id));
     opts.onLoadPhase?.('frame', 'done');
   };
   opts.onLoadPhase?.('scene', 'done');
@@ -3368,72 +1413,15 @@ export const createRideScene = async (
   // (`FIRST_FRAME_LOOKAHEAD_METERS`); everything else inside the normal
   // look-ahead streams in through the same path as `streamScenery`, so a
   // kit-dense start never holds the row up and the host cap (#287) is kept.
-  const firstFrameIds = sceneryModelsToLoad(
-    sceneryPlan,
-    new Set(),
-    0,
-    FIRST_FRAME_LOOKAHEAD_METERS,
-    Infinity,
-    { kindFloors: false },
-  );
-  const streamedNearIds = sceneryModelsToLoad(
-    sceneryPlan,
-    new Set(firstFrameIds),
-    0,
-    streamLookaheadMeters(0),
-    Infinity,
-    { kindFloors: false },
-  );
-  telemetry.scenery.nearStartIds = firstFrameIds;
-  // #287 / #870 FR5 — a static host answers 503 past ~20 GLB fetches at
-  // once; firstFrameIds is small enough to stay well inside the cap, and
-  // streamedNearIds trickles through `streamScenery`'s own loop below.
-  for (const id of firstFrameIds) sceneryLoading.add(id);
-  for (const id of streamedNearIds) {
-    sceneryLoading.add(id);
-    void loadSceneryModel(id)
-      .then((decoded) => {
-        if (!disposed) sceneryRegistrations.push({ id, decoded });
-      })
-      .catch(() => {
-        sceneryLoading.delete(id);
-        sceneryLoaded.add(id);
-        if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
-        telemetry.scenery.failed = telemetry.scenery.failedIds.length;
-      });
-  }
-  const nearStart = mapWithLimit(
-    firstFrameIds,
-    START_FETCH_CONCURRENCY,
-    async (id) => {
-      try {
-        const decoded = await loadSceneryModel(id);
-        if (disposed) return;
-        if (firstFrameDrawn) {
-          sceneryRegistrations.push({ id, decoded });
-          return;
-        }
-        registerSceneryModel(id, decoded);
-        sceneryMeshPass.setInstances(id, sceneryInstancesFor(id));
-        sceneryLoading.delete(id);
-        sceneryLoaded.add(id);
-        telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
-      } catch {
-        sceneryLoading.delete(id);
-        sceneryLoaded.add(id);
-        if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
-        telemetry.scenery.failed = telemetry.scenery.failedIds.length;
-      }
-    },
-  ).then(() => (streamedNearIds.length > 0 ? 'streaming' : 'done') as 'streaming' | 'done');
-  let startTimer: ReturnType<typeof setTimeout> | undefined;
-  const nearStatus = await Promise.race([
-    nearStart,
-    new Promise<'failed'>((resolve) => {
-      startTimer = setTimeout(() => resolve('failed'), START_SCENERY_TIMEOUT_MS);
-    }),
-  ]);
-  clearTimeout(startTimer);
+  // #1221 (#1189 FR3) — and everything the start camera can see: in its
+  // frustum, inside fog visibility and the model's own draw distance. The
+  // near window stays so the bow, side and stern views are dressed too.
+  const startPose = startCameraPose();
+  const nearStatus = await streaming.startLoading(startPose, {
+    isDisposed: () => disposed,
+    firstFrameDrawn: () => firstFrameDrawn,
+    onLoadCount: opts.onLoadCount,
+  });
   opts.onLoadPhase?.('scenery-near', nearStatus);
 
   return {
@@ -3444,36 +1432,30 @@ export const createRideScene = async (
     },
     setAppearance,
     setConditions,
+    setWaterState,
     setViewportInsets,
     dispose() {
       if (disposed) return;
       disposed = true;
-      stopObserving();
       graph.dispose();
       gpuTimer?.dispose();
-      decoderPool.dispose();
-      kitTexturesReleased = true;
-      for (const texture of kitTextures) texture.destroy();
+      loader.dispose();
       for (const pool of scenePools) pool.dispose();
       // #890 FR3 — no separate buildings pool to dispose.
       postFx.dispose();
-      sceneTexture.destroy();
-      depthTexture.destroy();
-      msaaTargets?.colour.destroy();
-      msaaTargets?.depth.destroy();
-      frameUniforms.destroy();
-      lightingUniforms.destroy();
-      shadowUniformsBuf.destroy();
-      sproutUniforms.destroy();
+      targets.dispose();
+      uniforms.dispose();
       atlasHandle?.texture.dispose();
-      atlas.dispose();
       try {
         delete (globalThis as unknown as Record<string, unknown>)[SET_APPEARANCE_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY];
+        delete (globalThis as unknown as Record<string, unknown>)[SET_WATER_STATE_KEY];
+        delete (globalThis as unknown as Record<string, unknown>)[PLACE_BIRD_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[HIDE_GHOST_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[GHOST_MASK_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[PLAYER_MASK_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[HOLD_FRAME_KEY];
+        delete (globalThis as unknown as Record<string, unknown>)[DRIPS_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SEEK_METERS_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[READ_PIXELS_KEY];
         delete (globalThis as unknown as Record<string, unknown>)[SCENERY_CLEARANCE_KEY];
@@ -3484,3 +1466,7 @@ export const createRideScene = async (
     },
   };
 };
+
+
+
+

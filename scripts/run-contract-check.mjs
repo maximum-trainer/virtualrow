@@ -10,10 +10,15 @@
 
 import { spawn } from 'node:child_process';
 
-// `landscape` runs the #762 landscape-source contract instead of the mirror's.
+// `landscape` runs the #762 landscape-source contract instead of the mirror's,
+// and the #1181 bundle contract (which also needs LANDSCAPE_BUNDLE_URL or
+// LANDSCAPE_BUNDLE_DIR, else it skips).
 const CHECKS = {
-  mirror: { file: 'src/__tests__/rownativeMirrorContract.test.ts', env: 'ROWNATIVE_CONTRACT_CHECK' },
-  landscape: { file: 'src/__tests__/landscapeContract.test.ts', env: 'LANDSCAPE_CONTRACT_CHECK' },
+  mirror: { files: ['src/__tests__/rownativeMirrorContract.test.ts'], env: 'ROWNATIVE_CONTRACT_CHECK' },
+  landscape: {
+    files: ['src/__tests__/landscapeContract.test.ts', 'src/__tests__/landscapeBundleContract.test.ts'],
+    env: 'LANDSCAPE_CONTRACT_CHECK',
+  },
 };
 const check = CHECKS[process.argv[2] ?? 'mirror'];
 if (!check) {
@@ -23,7 +28,7 @@ if (!check) {
 
 const child = spawn(
   'npx',
-  ['vitest', 'run', check.file],
+  ['vitest', 'run', ...check.files],
   {
     stdio: 'inherit',
     // shell: true so this resolves npx on Windows as well as POSIX without

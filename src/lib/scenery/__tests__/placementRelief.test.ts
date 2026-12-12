@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { computePlacements, stationSpacingFor } from '../sceneryPlacement';
 import { waterHalfWidthAt } from '../waterHalfWidth';
-import { resolveSceneryModels } from '../../../components/rower3d/sceneryAssets';
-import { SCENERY_PROFILES } from '../../../components/rower3d/sceneryConfig';
+import { resolveSceneryModels } from '../../scene/sceneryAssets';
+import { SCENERY_PROFILES } from '../../scene/sceneryConfig';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
 import { bankReliefAt } from '../../renderer/plan/bankRelief';

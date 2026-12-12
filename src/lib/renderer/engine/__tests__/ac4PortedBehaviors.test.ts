@@ -1,5 +1,5 @@
 /**
- * AC4 of #542 — port the behaviors four retired React/WebGL specs used to
+ * AC4 of #542 — port the behaviors four retired pre-#542 WebGL specs used to
  * check (`gl-context-budget`, `webgl-context-recovery`, `rower3d-postfx`,
  * `scene-quality-match`) to the WebGPU engine, as unit tests.
  *
@@ -65,7 +65,7 @@ afterEach(() => {
 /* --------------------------------------------------------------------------
  * (A) context budget — ported from `playwright/tests/gl-context-budget.spec.ts`.
  *
- * The React scene opened as many as seven WebGL2 contexts for a single demo
+ * The pre-#542 scene opened as many as seven WebGL2 contexts for a single demo
  * row (#261); the WebGPU engine must open one adapter + one device for the
  * whole life of a session, and it must not fall back to WebGL probes.
  * ------------------------------------------------------------------------ */
@@ -287,7 +287,7 @@ describe('AC4 (C) post-fx pass tree assembles at every tier', () => {
 /* --------------------------------------------------------------------------
  * (D) scene quality — ported from `playwright/tests/scene-quality-match.spec.ts`.
  *
- * The React spec asserted the *canvas surface* matched the scene (antialias,
+ * The pre-#542 spec asserted the *canvas surface* matched the scene (antialias,
  * powerPreference, DPR). The WebGPU engine owns neither: the UI shell owns
  * the canvas, and the engine's own tier changes affect content, not the
  * adapter. These assertions check the engine's half of that contract — a

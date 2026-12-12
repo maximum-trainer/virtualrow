@@ -34,7 +34,7 @@ import {
   createSceneryMeshDepthMeshBindGroup,
   type SceneryMeshDepthPipeline,
 } from '../passes/sceneryMeshDepth';
-import type { SceneryMeshPass } from '../passes/sceneryMesh';
+import type { SceneryMeshPass, ShadowCasterKind } from '../passes/sceneryMesh';
 import type { BoatPass } from '../passes/boat';
 import type { InstancePool } from '../plan/instancePools';
 // #890 FR3 — no separate buildings pool; the kit-mesh depth path covers
@@ -51,7 +51,7 @@ export interface ShadowFramePayload {
    * caller then keeps feeding the lit passes the matrix it was drawn with).
    * Absent means redraw.
    */
-  cascades: { viewProj: Mat4; refresh?: boolean }[];
+  cascades: { viewProj: Mat4; refresh?: boolean; staticRedraw?: boolean }[];
   cascadeCount: number;
 }
 
@@ -67,6 +67,10 @@ export interface ShadowTelemetry {
   atlasBytes: number;
   /** #727 FR2 — cascades redrawn this frame (the others kept their tile). */
   cascadesDrawn?: number;
+  /** #1187 FR3 — cascades whose static casters were drawn this frame (into the cache, or straight into the atlas without one). */
+  staticCascadesDrawn?: number;
+  /** #1187 FR3 — of `draws`, the static casters' draws (0 on a frame the cache held). */
+  staticDraws?: number;
 }
 
 export interface ShadowStage extends Pass {
@@ -124,6 +128,13 @@ export interface ShadowStageOptions {
    * position + index + instance buffers.
    */
   sceneryMeshPass?: SceneryMeshPass | null;
+  /**
+   * #1187 FR3 — draw the static casters (bank, scenery pools, static kit
+   * meshes) into a second, cached atlas only when a cascade's payload says
+   * `staticRedraw`, and copy that into the shadow atlas each redrawn frame
+   * under the dynamic casters. Off: every caster every redrawn frame.
+   */
+  staticCache?: boolean;
 }
 
 const CASCADE_UNIFORM_BYTES = 64;
@@ -142,6 +153,38 @@ fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
 }
 `;
 
+/**
+ * #1187 FR3 — copy one cascade tile of the static cache into the shadow
+ * atlas: a full-screen triangle inside the tile's viewport, writing the
+ * cached depth texel for texel. (Depth textures can only be copied whole.)
+ */
+const STATIC_BLIT_WGSL = `
+@group(0) @binding(0) var staticDepth: texture_depth_2d;
+
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+  var corners = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+  return vec4<f32>(corners[index], 1.0, 1.0);
+}
+
+@fragment
+fn fs_main(@builtin(position) p: vec4<f32>) -> @builtin(frag_depth) f32 {
+  return textureLoad(staticDepth, vec2<i32>(p.xy), 0);
+}
+`;
+
+const createStaticBlitPipeline = (device: GPUDevice, layout: GPUBindGroupLayout): Promise<GPURenderPipeline> => {
+  const module = device.createShaderModule({ label: 'shadowStaticBlit', code: STATIC_BLIT_WGSL });
+  return renderPipelineAsync(device, {
+    label: 'shadowStaticBlit',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+    vertex: { module, entryPoint: 'vs_main' },
+    fragment: { module, entryPoint: 'fs_main', targets: [] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { depthWriteEnabled: true, depthCompare: 'always', format: 'depth32float' },
+  });
+};
+
 const createCascadeClearPipeline = (device: GPUDevice): Promise<GPURenderPipeline> =>
   renderPipelineAsync(device, {
     label: 'shadowCascadeClear',
@@ -159,9 +202,34 @@ export const createShadowStage = async (
 ): Promise<ShadowStage> => {
   const { device, atlas, scenePools, charactersMesh, boatPass, telemetry } = opts;
   const castFleetShadows = opts.castFleetShadows === true;
+  const staticCache = opts.staticCache === true;
+  // #1187 FR3 — the static casters' cache: the atlas's twin, drawn into
+  // only when a cascade's static content is stale.
+  const staticTexture = staticCache
+    ? device.createTexture({
+        label: `shadow-static-cache:${atlas.cascades}x${atlas.tileSize}`,
+        size: { width: atlas.width, height: atlas.height },
+        format: 'depth32float',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      })
+    : null;
+  const staticView = staticTexture?.createView({ label: 'shadow-static-cache:view' }) ?? null;
+  const staticBlitLayout = staticCache
+    ? device.createBindGroupLayout({
+        label: 'shadowStaticBlit:layout',
+        entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }],
+      })
+    : null;
+  const staticBlitBindGroup = staticBlitLayout && staticView
+    ? device.createBindGroup({
+        label: 'shadowStaticBlit:bg',
+        layout: staticBlitLayout,
+        entries: [{ binding: 0, resource: staticView }],
+      })
+    : null;
   // #803 — the depth pipelines compile in parallel.
   const sceneryMeshPass = opts.sceneryMeshPass ?? null;
-  const [bank, scenery, characters, sceneryMesh, cascadeClear] = await Promise.all([
+  const [bank, scenery, characters, sceneryMesh, cascadeClear, staticBlit] = await Promise.all([
     createBankDepthPipeline(device, {
       curve: opts.bankCurve ?? null,
       edgesForProgress: opts.bankEdgesForProgress,
@@ -173,6 +241,7 @@ export const createShadowStage = async (
     charactersMesh ? createCharactersDepthPipeline(device, charactersMesh) : null,
     sceneryMeshPass ? createSceneryMeshDepthPipeline(device) : null,
     createCascadeClearPipeline(device),
+    staticBlitLayout ? createStaticBlitPipeline(device, staticBlitLayout) : null,
   ]);
   // #591-fu P1c (updated for #623 Phase 1): the procedural flora depth
   // pass is retired. Scenery depth comes exclusively from registered
@@ -323,6 +392,8 @@ export const createShadowStage = async (
       telemetry.triangles = 0;
       telemetry.instances = 0;
       telemetry.cascadesDrawn = 0;
+      telemetry.staticCascadesDrawn = 0;
+      telemetry.staticDraws = 0;
       if (count === 0) return;
 
       // #727 FR2 — a cascade not due this frame keeps last frame's tile.
@@ -364,30 +435,11 @@ export const createShadowStage = async (
       let triangleCount = 0;
       let instanceCount = 0;
       let cascadesDrawn = 0;
-      for (let i = 0; i < count; i++) {
-        if (!redraw(i)) continue;
-        const [vx, vy, vw, vh] = cascadeViewport(atlas, i);
-        // Every cascade redrawn: the first pass clears the whole atlas, as
-        // before. Some kept: each redrawn tile is cleared on its own.
-        const clearAtlas = allRedrawn && i === 0;
-        const pass = ctx.encoder.beginRenderPass({
-          label: `shadow-cascade:${i}`,
-          colorAttachments: [],
-          depthStencilAttachment: {
-            view: atlasView,
-            depthLoadOp: clearAtlas ? 'clear' : 'load',
-            depthStoreOp: 'store',
-            depthClearValue: 1.0,
-          },
-        });
-        pass.setViewport(vx, vy, vw, vh, 0, 1);
-        pass.setScissorRect(vx, vy, vw, vh);
-        if (!allRedrawn) {
-          pass.setPipeline(cascadeClear);
-          pass.draw(3);
-        }
-        cascadesDrawn += 1;
+      let staticCascadesDrawn = 0;
+      let staticDraws = 0;
 
+      // Bank, scenery pools and the static kit meshes: what the cache holds.
+      const drawStatic = (pass: GPURenderPassEncoder, i: number): void => {
         pass.setPipeline(bank.pipeline);
         pass.setBindGroup(0, bankCascadeBindGroups[i]);
         pass.setVertexBuffer(0, bank.positions);
@@ -408,101 +460,166 @@ export const createShadowStage = async (
           triangleCount += (12 / 3) * pool.instanceCount;
           instanceCount += pool.instanceCount;
         }
-
         // #890 FR3 — buildings depth is handled by the kit-mesh depth path
-        // below (`sceneryMeshDepth`), not a separate prism pass.
+        // (`sceneryMeshDepth`), not a separate prism pass.
+        drawSceneryMeshes(pass, i, staticCache ? 'static' : 'all');
+      };
 
-        // #591-fu P1c (updated for #623 Phase 1): GLB-kit scenery depth.
-        // The procedural flora depth path is retired; near trees now
-        // depth-cast through the same registered-GLB loop below. One
-        // draw per registered,
-        // active mesh. Per-mesh instance-buffer bind groups are cached
-        // lazily since GLBs register asynchronously after `attach`.
-        if (sceneryMesh && sceneryMeshPass && sceneryMeshCascadeBindGroups[i]) {
-          pass.setPipeline(sceneryMesh.pipeline);
-          pass.setBindGroup(0, sceneryMeshCascadeBindGroups[i]);
-          // #688 — skip shadow-neutral props (buoys, flagpoles,
-          // distance markers, bank railings). The lit pass still draws
-          // them via `forEachActiveMesh` below the shadow stage.
-          // #727 FR2 — only the cells of each mesh inside this cascade.
-          sceneryMeshPass.forEachShadowCasterIn(payload.cascades[i].viewProj, (m, runs, runCount) => {
-            let cached = sceneryMeshBindGroupCache.get(m.id);
-            if (!cached || cached.buffer !== m.instanceBuffer) {
-              cached = {
-                buffer: m.instanceBuffer,
-                bindGroup: createSceneryMeshDepthMeshBindGroup(
-                  device,
-                  sceneryMesh.meshLayout,
-                  m.instanceBuffer,
-                  `sceneryMeshDepth:${m.id}`,
-                  { offset: m.instanceOffset, size: m.instanceSize },
-                ),
-              };
-              sceneryMeshBindGroupCache.set(m.id, cached);
-            }
-            const bg = cached.bindGroup;
-            pass.setBindGroup(1, bg);
-            pass.setVertexBuffer(0, m.positionBuffer);
-            pass.setIndexBuffer(m.indexBuffer, m.indexFormat);
-            for (let r = 0; r < runCount; r += 1) {
-              const first = runs[r * 2];
-              const n = runs[r * 2 + 1];
-              pass.drawIndexed(m.indexCount, n, 0, 0, first);
-              drawCount += 1;
-              triangleCount += (m.indexCount / 3) * n;
-              instanceCount += n;
-            }
+      // #591-fu P1c (updated for #623 Phase 1): GLB-kit scenery depth. One
+      // draw per run of each registered caster inside the cascade; per-mesh
+      // instance-buffer bind groups are cached lazily since GLBs register
+      // asynchronously after `attach`. #688 skips shadow-neutral props.
+      const drawSceneryMeshes = (pass: GPURenderPassEncoder, i: number, which: ShadowCasterKind): void => {
+        if (!sceneryMesh || !sceneryMeshPass || !sceneryMeshCascadeBindGroups[i]) return;
+        pass.setPipeline(sceneryMesh.pipeline);
+        pass.setBindGroup(0, sceneryMeshCascadeBindGroups[i]);
+        // #727 FR2 — only the cells of each mesh inside this cascade.
+        sceneryMeshPass.forEachShadowCasterIn(payload.cascades[i].viewProj, (m, runs, runCount) => {
+          let cached = sceneryMeshBindGroupCache.get(m.id);
+          if (!cached || cached.buffer !== m.instanceBuffer) {
+            cached = {
+              buffer: m.instanceBuffer,
+              bindGroup: createSceneryMeshDepthMeshBindGroup(
+                device,
+                sceneryMesh.meshLayout,
+                m.instanceBuffer,
+                `sceneryMeshDepth:${m.id}`,
+                { offset: m.instanceOffset, size: m.instanceSize },
+              ),
+            };
+            sceneryMeshBindGroupCache.set(m.id, cached);
+          }
+          pass.setBindGroup(1, cached.bindGroup);
+          pass.setVertexBuffer(0, m.positionBuffer);
+          pass.setIndexBuffer(m.indexBuffer, m.indexFormat);
+          for (let r = 0; r < runCount; r += 1) {
+            const first = runs[r * 2];
+            const n = runs[r * 2 + 1];
+            pass.drawIndexed(m.indexCount, n, 0, 0, first);
+            drawCount += 1;
+            triangleCount += (m.indexCount / 3) * n;
+            instanceCount += n;
+          }
+        }, which);
+      };
+
+      const drawCharacters = (pass: GPURenderPassEncoder, i: number): void => {
+        if (!characters || !boatPass) return;
+        pass.setPipeline(characters.pipeline);
+        pass.setBindGroup(0, charactersCascadeBindGroups[i]);
+        pass.setVertexBuffer(0, characters.positions);
+        pass.setIndexBuffer(characters.indices, 'uint16');
+        if (boatPass.boatVisible.value && charactersBoatBindGroup) {
+          pass.setBindGroup(1, charactersBoatBindGroup);
+          pass.drawIndexed(characters.indexCount);
+          drawCount += 1;
+          triangleCount += characters.indexCount / 3;
+          instanceCount += 1;
+        }
+        if (boatPass.ghostVisible.value && charactersGhostBindGroup) {
+          pass.setBindGroup(1, charactersGhostBindGroup);
+          pass.drawIndexed(characters.indexCount);
+          drawCount += 1;
+          triangleCount += characters.indexCount / 3;
+          instanceCount += 1;
+        }
+        // #577 D10a — fleet shadow casters. Draws the same character
+        // mesh for each visible fleet member; the per-member uniforms
+        // already carry the member's world mat4 from `boatPass`.
+        if (castFleetShadows && charactersFleetBindGroups.length > 0) {
+          const visibleFleet = Math.min(
+            charactersFleetBindGroups.length,
+            boatPass.fleetVisibleCount.value | 0,
+          );
+          for (let m = 0; m < visibleFleet; m += 1) {
+            pass.setBindGroup(1, charactersFleetBindGroups[m]);
+            pass.drawIndexed(characters.indexCount);
+            drawCount += 1;
+            triangleCount += characters.indexCount / 3;
+            instanceCount += 1;
+          }
+        }
+      };
+
+      for (let i = 0; i < count; i++) {
+        if (!redraw(i)) continue;
+        const [vx, vy, vw, vh] = cascadeViewport(atlas, i);
+
+        if (staticCache && staticView && staticBlit && staticBlitBindGroup) {
+          // #1187 FR3 — the static casters only when this tile's cache is stale.
+          if (payload.cascades[i]?.staticRedraw !== false) {
+            const before = drawCount;
+            const sp = ctx.encoder.beginRenderPass({
+              label: `shadow-static:${i}`,
+              colorAttachments: [],
+              depthStencilAttachment: { view: staticView, depthLoadOp: 'load', depthStoreOp: 'store' },
+            });
+            sp.setViewport(vx, vy, vw, vh, 0, 1);
+            sp.setScissorRect(vx, vy, vw, vh);
+            sp.setPipeline(cascadeClear);
+            sp.draw(3);
+            drawStatic(sp, i);
+            sp.end();
+            staticCascadesDrawn += 1;
+            staticDraws += drawCount - before;
+          }
+          const pass = ctx.encoder.beginRenderPass({
+            label: `shadow-cascade:${i}`,
+            colorAttachments: [],
+            depthStencilAttachment: { view: atlasView, depthLoadOp: 'load', depthStoreOp: 'store' },
           });
+          pass.setViewport(vx, vy, vw, vh, 0, 1);
+          pass.setScissorRect(vx, vy, vw, vh);
+          // The cached static depth replaces the tile, then the movers on top.
+          pass.setPipeline(staticBlit);
+          pass.setBindGroup(0, staticBlitBindGroup);
+          pass.draw(3);
+          drawCount += 1;
+          cascadesDrawn += 1;
+          drawSceneryMeshes(pass, i, 'dynamic');
+          drawCharacters(pass, i);
+          pass.end();
+          continue;
         }
 
-        if (characters && boatPass) {
-          pass.setPipeline(characters.pipeline);
-          pass.setBindGroup(0, charactersCascadeBindGroups[i]);
-          pass.setVertexBuffer(0, characters.positions);
-          pass.setIndexBuffer(characters.indices, 'uint16');
-          if (boatPass.boatVisible.value && charactersBoatBindGroup) {
-            pass.setBindGroup(1, charactersBoatBindGroup);
-            pass.drawIndexed(characters.indexCount);
-            drawCount += 1;
-            triangleCount += characters.indexCount / 3;
-            instanceCount += 1;
-          }
-          if (boatPass.ghostVisible.value && charactersGhostBindGroup) {
-            pass.setBindGroup(1, charactersGhostBindGroup);
-            pass.drawIndexed(characters.indexCount);
-            drawCount += 1;
-            triangleCount += characters.indexCount / 3;
-            instanceCount += 1;
-          }
-          // #577 D10a — fleet shadow casters. Draws the same character
-          // mesh for each visible fleet member; the per-member uniforms
-          // already carry the member's world mat4 from `boatPass`.
-          if (castFleetShadows && charactersFleetBindGroups.length > 0) {
-            const visibleFleet = Math.min(
-              charactersFleetBindGroups.length,
-              boatPass.fleetVisibleCount.value | 0,
-            );
-            for (let m = 0; m < visibleFleet; m += 1) {
-              pass.setBindGroup(1, charactersFleetBindGroups[m]);
-              pass.drawIndexed(characters.indexCount);
-              drawCount += 1;
-              triangleCount += characters.indexCount / 3;
-              instanceCount += 1;
-            }
-          }
+        // Every cascade redrawn: the first pass clears the whole atlas, as
+        // before. Some kept: each redrawn tile is cleared on its own.
+        const clearAtlas = allRedrawn && i === 0;
+        const pass = ctx.encoder.beginRenderPass({
+          label: `shadow-cascade:${i}`,
+          colorAttachments: [],
+          depthStencilAttachment: {
+            view: atlasView,
+            depthLoadOp: clearAtlas ? 'clear' : 'load',
+            depthStoreOp: 'store',
+            depthClearValue: 1.0,
+          },
+        });
+        pass.setViewport(vx, vy, vw, vh, 0, 1);
+        pass.setScissorRect(vx, vy, vw, vh);
+        if (!allRedrawn) {
+          pass.setPipeline(cascadeClear);
+          pass.draw(3);
         }
-
+        cascadesDrawn += 1;
+        const before = drawCount;
+        drawStatic(pass, i);
+        staticCascadesDrawn += 1;
+        staticDraws += drawCount - before;
+        drawCharacters(pass, i);
         pass.end();
       }
 
       telemetry.cascades = count;
       telemetry.cascadesDrawn = cascadesDrawn;
+      telemetry.staticCascadesDrawn = staticCascadesDrawn;
+      telemetry.staticDraws = staticDraws;
       telemetry.atlasSize = atlas.tileSize;
       telemetry.draws = drawCount;
       telemetry.triangles = triangleCount;
       telemetry.instances = instanceCount;
       telemetry.drawsPerCascade = Math.floor(drawCount / Math.max(1, cascadesDrawn));
-      telemetry.atlasBytes = atlas.bytes;
+      telemetry.atlasBytes = atlas.bytes * (staticTexture ? 2 : 1);
     },
     dispose() {
       if (disposed) return;
@@ -515,6 +632,7 @@ export const createShadowStage = async (
       scenery.dispose();
       characters?.dispose();
       sceneryMesh?.dispose();
+      staticTexture?.destroy();
     },
   };
 };

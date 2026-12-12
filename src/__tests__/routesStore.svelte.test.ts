@@ -3,6 +3,8 @@ import { flushSync } from 'svelte';
 
 import { RoutesStore, enrichmentStatusCopy } from '../lib/ui/routesStore.svelte';
 import type { Services } from '../lib/ports';
+import { resetDemoRouteBundleCache } from '../lib/adapters/demoRouteBundle';
+import { coordinatesKey } from '../lib/adapters/landscapeBundle';
 import type { WaterRoute } from '../lib/types/index';
 
 function route(id: string, over: Partial<WaterRoute> = {}): WaterRoute {
@@ -24,10 +26,6 @@ function stubServices(routes: WaterRoute[]): Services {
     routeService: {
       getAllRoutes: vi.fn(() => routes),
       getRouteById: vi.fn((id: string) => routes.find((r) => r.id === id)),
-      importRouteFromGPX: vi.fn(),
-      importRouteFromKML: vi.fn(),
-      importRouteFromGeoJSON: vi.fn(),
-      finalizeKMLImport: vi.fn(),
     },
     routeEnrichmentService: {
       readCached: vi.fn(() => ({ data: null, stale: false })),
@@ -35,6 +33,47 @@ function stubServices(routes: WaterRoute[]): Services {
     },
   } as unknown as Services;
 }
+
+// #1202 — file import is gone, so the long-route e2e harness loads synthetic
+// courses through this seam instead of a GeoJSON upload.
+describe('RoutesStore.loadTestRoute', () => {
+  it('creates the route from [lng, lat] pairs and selects it', () => {
+    const catalogue: WaterRoute[] = [];
+    const services = stubServices(catalogue);
+    const createRoute = vi.fn((data: { name: string; coordinates: { lat: number; lng: number }[] }) => {
+      const created = route('synthetic', { name: data.name, coordinates: data.coordinates });
+      catalogue.push(created);
+      return created;
+    });
+    (services.routeService as unknown as { createRoute: typeof createRoute }).createRoute = createRoute;
+    const store = new RoutesStore(services);
+
+    const stop = $effect.root(() => {
+      const loaded = store.loadTestRoute('Synthetic Course', [
+        [-0.1, 51.45],
+        [-0.1, 51.46],
+      ]);
+      expect(createRoute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Synthetic Course',
+          coordinates: [
+            { lat: 51.45, lng: -0.1 },
+            { lat: 51.46, lng: -0.1 },
+          ],
+        }),
+      );
+      expect(loaded.name).toBe('Synthetic Course');
+      expect(store.selectedRoute?.id).toBe('synthetic');
+      expect(store.routes.map((r) => r.id)).toEqual(['synthetic']);
+    });
+    stop();
+  });
+
+  it('refuses a line with fewer than two points', () => {
+    const store = new RoutesStore(stubServices([]));
+    expect(() => store.loadTestRoute('Too short', [[0, 0]])).toThrow(/at least two/);
+  });
+});
 
 // #542 P1 Routes screen: the catalogue store ported from App.tsx state.
 describe('RoutesStore', () => {
@@ -65,7 +104,7 @@ describe('RoutesStore', () => {
     cleanup = stop;
   });
 
-  // #955 — Willowbrook (id '1', the bundled demo route) is hidden from a
+  // #955 — Charles (id '1', the bundled demo route) is hidden from a
   // signed-in athlete's listable catalogue and shown to a signed-out guest.
   it('hides the demo route from a signed-in athlete, not from a guest', () => {
     const data = [route('1', { difficulty: 'easy' }), route('7', { difficulty: 'easy' })];
@@ -85,8 +124,8 @@ describe('RoutesStore', () => {
   });
 
   // #955 FR11 — a signed-in athlete gets no auto-selection; a guest still
-  // lands on Willowbrook.
-  it('auto-selects Willowbrook for a guest, nothing for a signed-in athlete', () => {
+  // lands on Charles.
+  it('auto-selects Charles for a guest, nothing for a signed-in athlete', () => {
     const guest = new RoutesStore(stubServices([route('1'), route('7')]));
     guest.load();
     guest.syncDefaults(null, false);
@@ -176,133 +215,6 @@ describe('RoutesStore', () => {
   });
 });
 
-// #542 P1: importFile dispatches on the file type (App.tsx handleRouteFileImport,
-// #194 F7). The Routes screen's file-import panel and the Row screen both rely on
-// it, so the branch coverage lives here rather than only in an e2e spec.
-describe('RoutesStore.importFile', () => {
-  const file = (name: string, text = '{}') =>
-    new File([text], name, { type: 'application/octet-stream' });
-
-  it('rejects an unreadable file type with an error and no route', async () => {
-    const store = new RoutesStore(stubServices([route('1')]));
-    const imported = await store.importFile(file('track.txt'));
-    expect(imported).toBeNull();
-    expect(store.importError).toMatch(/not a route file/);
-  });
-
-  it('imports a GPX file, selects it and closes the panel', async () => {
-    const services = stubServices([route('1')]);
-    const made = route('gpx-1', { name: 'From GPX' });
-    (services.routeService.importRouteFromGPX as ReturnType<typeof vi.fn>).mockReturnValue(made);
-    const store = new RoutesStore(services);
-    store.isImportOpen = true;
-
-    const imported = await store.importFile(file('ride.gpx', '<gpx/>'));
-    expect(imported?.id).toBe('gpx-1');
-    expect(store.selectedRoute?.id).toBe('gpx-1');
-    expect(store.isImportOpen).toBe(false);
-    expect(store.importError).toBeNull();
-  });
-
-  it('finalizes a KML import that needs a track picked', async () => {
-    const services = stubServices([route('1')]);
-    const candidate = { name: 'Track A' };
-    const made = route('kml-1');
-    (services.routeService.importRouteFromKML as ReturnType<typeof vi.fn>).mockReturnValue({
-      status: 'selectionRequired',
-      candidates: [candidate],
-    });
-    (services.routeService.finalizeKMLImport as ReturnType<typeof vi.fn>).mockReturnValue(made);
-    const store = new RoutesStore(services);
-
-    const imported = await store.importFile(file('route.kml', '<kml/>'));
-    expect(imported?.id).toBe('kml-1');
-    expect(services.routeService.finalizeKMLImport).toHaveBeenCalledWith(
-      candidate,
-      expect.objectContaining({ difficulty: 'moderate' }),
-    );
-  });
-
-  it('surfaces a KML parse error', async () => {
-    const services = stubServices([route('1')]);
-    (services.routeService.importRouteFromKML as ReturnType<typeof vi.fn>).mockReturnValue({
-      status: 'error',
-      error: 'bad kml',
-    });
-    const store = new RoutesStore(services);
-
-    const imported = await store.importFile(file('route.kml', '<kml/>'));
-    expect(imported).toBeNull();
-    expect(store.importError).toBe('bad kml');
-  });
-
-  it('imports a GeoJSON file, taking its name from the properties', async () => {
-    const services = stubServices([route('1')]);
-    const made = route('geo-1');
-    (services.routeService.importRouteFromGeoJSON as ReturnType<typeof vi.fn>).mockReturnValue(made);
-    const store = new RoutesStore(services);
-
-    const imported = await store.importFile(
-      file('shape.geojson', '{"properties":{"name":"Lake","country":"NZ"}}'),
-    );
-    expect(imported?.id).toBe('geo-1');
-    expect(services.routeService.importRouteFromGeoJSON).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ name: 'Lake', location: 'NZ' }),
-    );
-  });
-
-  it('errors when the parser finds no usable route line', async () => {
-    const services = stubServices([route('1')]);
-    (services.routeService.importRouteFromGPX as ReturnType<typeof vi.fn>).mockReturnValue(undefined);
-    const store = new RoutesStore(services);
-
-    const imported = await store.importFile(file('empty.gpx', '<gpx/>'));
-    expect(imported).toBeNull();
-    expect(store.importError).toMatch(/no route line/);
-  });
-
-  it('passes the typed-in name to a KML import', async () => {
-    const services = stubServices([route('1')]);
-    (services.routeService.importRouteFromKML as ReturnType<typeof vi.fn>).mockReturnValue({
-      status: 'ok',
-      route: route('kml-named'),
-    });
-    const store = new RoutesStore(services);
-    store.importRouteName = '  My Lake  ';
-
-    await store.importFile(file('route.kml', '<kml/>'));
-    expect(services.routeService.importRouteFromKML).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ name: 'My Lake' }),
-    );
-  });
-
-  it('falls back to the file name and Imported location for a GeoJSON with no properties', async () => {
-    const services = stubServices([route('1')]);
-    (services.routeService.importRouteFromGeoJSON as ReturnType<typeof vi.fn>).mockReturnValue(route('g'));
-    const store = new RoutesStore(services);
-
-    await store.importFile(file('bay.geojson', '{"type":"FeatureCollection"}'));
-    expect(services.routeService.importRouteFromGeoJSON).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ name: 'bay', location: 'Imported' }),
-    );
-  });
-
-  it('reports a generic error when the parser throws a non-Error', async () => {
-    const services = stubServices([route('1')]);
-    (services.routeService.importRouteFromGPX as ReturnType<typeof vi.fn>).mockImplementation(() => {
-      throw 'kaboom';
-    });
-    const store = new RoutesStore(services);
-
-    const imported = await store.importFile(file('x.gpx', '<gpx/>'));
-    expect(imported).toBeNull();
-    expect(store.importError).toMatch(/could not be imported/);
-  });
-});
-
 // #542 P1: selecting a route brings its enrichment in from the cache, fetching
 // only when the cache is empty or stale (App.tsx's enrichment effect).
 describe('RoutesStore enrichment on select', () => {
@@ -321,6 +233,56 @@ describe('RoutesStore enrichment on select', () => {
       expect(store.routeEnrichmentLoading['7']).toBe(false);
     });
     stop();
+    expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
+  });
+
+  // #1181 FR4 — retry re-runs the live pipeline for a route that landed on
+  // the synthetic fallback. The Row screen's "Map data unavailable" notice
+  // offers this.
+  it('retries an enrichment and re-runs the live pipeline', async () => {
+    const services = stubServices([route('7')]);
+    let calls = 0;
+    (services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>).mockImplementation(
+      async () => {
+        calls += 1;
+        return { source: calls === 1 ? 'fallback' : 'network' } as never;
+      },
+    );
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    const stop = $effect.root(() => {
+      store.selectRoute(route('7'));
+    });
+    try {
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(calls).toBe(1);
+      expect(store.routeEnrichments['7']?.source).toBe('fallback');
+
+      store.retryEnrichment(route('7'));
+      expect(store.routeEnrichmentLoading['7']).toBe(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(calls).toBe(2);
+      expect(store.routeEnrichments['7']?.source).toBe('network');
+      expect(store.routeEnrichmentLoading['7']).toBe(false);
+    } finally {
+      stop();
+    }
+  });
+
+  // Retry is a no-op for a route that has no map data (the demo route,
+  // and every route for a signed-out guest). Without this the Row screen's
+  // notice would mount for guests who never had Overpass called in the
+  // first place.
+  it('does not retry a route that needs no map data', async () => {
+    // A guest's non-demo route (#1203: the demo itself now enriches for everyone).
+    const services = stubServices([route('7')]);
+    const store = new RoutesStore(services);
+    store.load();
+    store.retryEnrichment(route('7'));
+    await Promise.resolve();
     expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
   });
 
@@ -458,13 +420,20 @@ describe('RoutesStore map data for the demo route and guests', () => {
     expect(store.selectedRouteEnrichmentLoading).toBe(false);
   });
 
-  it('the demo route makes no enrichment call when signed in either', () => {
+  it('the demo route enriches for every visitor, from bundled OSM (#1203)', () => {
     const services = stubServices([route('1')]);
-    const store = new RoutesStore(services);
-    store.load();
-    store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
-    expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
+
+    const guestStore = new RoutesStore(services);
+    guestStore.load();
+    guestStore.selectRoute(guestStore.routes[0]);
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
+
+    const signedInServices = stubServices([route('1')]);
+    const signedIn = new RoutesStore(signedInServices);
+    signedIn.load();
+    signedIn.setAthlete('user-1');
+    signedIn.selectRoute(signedIn.routes[0]);
+    expect(signedInServices.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
   });
 
   it('enriches the selected route once the guest signs in', () => {
@@ -475,6 +444,23 @@ describe('RoutesStore map data for the demo route and guests', () => {
     expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
     store.setAthlete('user-1');
     expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a course whose waterway is still being walked (#1181)', async () => {
+    const services = {
+      ...stubServices([route('a'), route('b')]),
+      rownativeService: { isTracing: vi.fn((id: string) => id === 'a'), onGeometryEvent: vi.fn() },
+    } as unknown as Services;
+    const store = new RoutesStore(services);
+    store.load();
+
+    await store.prefetchEnrichments((cb) => {
+      queueMicrotask(cb);
+      return () => {};
+    });
+
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
   });
 
   it('the prefetch leaves the demo route out', async () => {
@@ -519,17 +505,11 @@ describe('RoutesStore landscape', () => {
     expect(store.routeLandscapes['7']).toBe(loaded);
   });
 
-  it('loads nothing for a guest, the demo route, a route without a line, or without the port', () => {
+  it('loads nothing for a guest on a non-demo route, a route without a line, or without the port', () => {
     const guest = withLandscape([route('7', { coordinates: coords })]);
     const guestStore = new RoutesStore(guest.services);
     guestStore.load();
     guestStore.selectRoute(guestStore.routes[0]);
-
-    const demo = withLandscape([route('1', { coordinates: coords })]);
-    const demoStore = new RoutesStore(demo.services);
-    demoStore.load();
-    demoStore.setAthlete('user-1');
-    demoStore.selectRoute(demoStore.routes[0]);
 
     const bare = withLandscape([route('7')]);
     const bareStore = new RoutesStore(bare.services);
@@ -538,12 +518,142 @@ describe('RoutesStore landscape', () => {
     bareStore.selectRoute(bareStore.routes[0]);
 
     expect(guest.load).not.toHaveBeenCalled();
-    expect(demo.load).not.toHaveBeenCalled();
     expect(bare.load).not.toHaveBeenCalled();
 
     const none = new RoutesStore(stubServices([route('7', { coordinates: coords })]));
     none.load();
     none.setAthlete('user-1');
     expect(() => none.selectRoute(none.routes[0])).not.toThrow();
+  });
+
+  // #1181 — a catalogue course's landscape from its pre-baked bundle.
+  const withBundle = (bundleKey: string) => {
+    const base = withLandscape([route('7', { coordinates: coords, source: 'rownative', externalId: '142' })]);
+    const bundle = { coordinatesKey: bundleKey, landscape: { key: 'k', savedAt: 1 } };
+    const bundles = { load: vi.fn(async () => ({ bundle, status: 'bundle' })), forget: vi.fn() };
+    return { ...base, bundles, services: { ...base.services, landscapeBundles: bundles } as unknown as Services };
+  };
+
+  it('loads a catalogue course from its bundle when it was baked from this line (#1181)', async () => {
+    const { services, load, bundles } = withBundle(coordinatesKey(coords));
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    expect(bundles.load).toHaveBeenCalledWith('142');
+    expect(load).toHaveBeenCalledWith(
+      coords,
+      expect.objectContaining({ bundled: true, record: expect.objectContaining({ key: 'k' }) }),
+    );
+  });
+
+  it('loads live when the bundle was baked from another line (#1181)', async () => {
+    const { services, load } = withBundle('2:00000000');
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    expect(load).toHaveBeenCalledWith(coords);
+  });
+
+  it('Retry asks for the bundle again and reloads the landscape (#1181 D6)', async () => {
+    const { services, load, bundles } = withBundle(coordinatesKey(coords));
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    store.retryEnrichment(store.routes[0]!);
+    expect(bundles.forget).toHaveBeenCalledWith('142');
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  });
+
+  it('streams the rest of a chunked course in, then reads its scenery again (#1181)', async () => {
+    const { services, bundles } = withBundle(coordinatesKey(coords));
+    const loadAllChunks = vi.fn(async () => undefined);
+    Object.assign(bundles, { loadAllChunks });
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    const full = { source: 'bundle', bundleChunksPending: 0 };
+    enrichRoute.mockResolvedValueOnce({ source: 'bundle', bundleChunksPending: 3 }).mockResolvedValueOnce(full);
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual(full));
+    expect(loadAllChunks).toHaveBeenCalledTimes(1);
+    expect(enrichRoute).toHaveBeenCalledTimes(2);
+  });
+
+  it('streams nothing when no chunk is pending (#1181)', async () => {
+    const { services, bundles } = withBundle(coordinatesKey(coords));
+    const loadAllChunks = vi.fn(async () => undefined);
+    Object.assign(bundles, { loadAllChunks });
+    const enrichRoute = services.routeEnrichmentService.enrichRoute as ReturnType<typeof vi.fn>;
+    enrichRoute.mockResolvedValueOnce({ source: 'bundle' });
+    const store = new RoutesStore(services);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(store.routes[0]);
+    await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual({ source: 'bundle' }));
+    await Promise.resolve();
+    expect(loadAllChunks).not.toHaveBeenCalled();
+    expect(enrichRoute).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the bundle\'s traced line before reading a fresh import\'s map data (#1181)', async () => {
+    const gateChain = route('7', { coordinates: coords, source: 'rownative', externalId: '142' });
+    const traced = { ...gateChain, coordinates: [...coords, { lat: 51.5, lng: -0.08 }] };
+    const catalogue = [gateChain];
+    const { services, load, bundles } = withBundle(coordinatesKey(traced.coordinates));
+    (services.routeService.getRouteById as ReturnType<typeof vi.fn>).mockImplementation((id: string) =>
+      catalogue.find((r) => r.id === id),
+    );
+    (services.routeService.getAllRoutes as ReturnType<typeof vi.fn>).mockImplementation(() => catalogue);
+    bundles.load.mockResolvedValue({
+      bundle: { coordinatesKey: coordinatesKey(traced.coordinates), landscape: { key: 'k', savedAt: 1 }, waterway: { gatesKey: 'g', path: [] } },
+      status: 'bundle',
+    } as never);
+    let settle!: () => void;
+    const settled = new Promise<void>((resolve) => (settle = resolve));
+    const withRownative = {
+      ...services,
+      rownativeService: { isTracing: vi.fn(() => true), geometrySettled: vi.fn(() => settled) },
+    } as unknown as Services;
+    const store = new RoutesStore(withRownative);
+    store.load();
+    store.setAthlete('user-1');
+    store.selectRoute(gateChain);
+    await vi.waitFor(() => expect(bundles.load).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
+
+    catalogue[0] = traced;
+    settle();
+    await vi.waitFor(() => expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1));
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(traced, expect.any(Function));
+  });
+
+  it('loads the demo landscape for a guest, offline, from its bundle (#1203)', async () => {
+    resetDemoRouteBundleCache();
+    const record = { key: 'k' };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => record })) as unknown as typeof fetch;
+    try {
+      const demo = withLandscape([route('1', { coordinates: coords })]);
+      const demoStore = new RoutesStore(demo.services);
+      demoStore.load();
+      demoStore.selectRoute(demoStore.routes[0]);
+      await vi.waitFor(() => expect(demo.load).toHaveBeenCalled());
+      expect(demo.load).toHaveBeenCalledWith(
+        coords,
+        expect.objectContaining({ offline: true, record: expect.objectContaining({ key: 'k' }) }),
+      );
+    } finally {
+      globalThis.fetch = realFetch;
+      resetDemoRouteBundleCache();
+    }
   });
 });

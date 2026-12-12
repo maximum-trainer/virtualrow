@@ -3,7 +3,7 @@ import { fogDistanceScaleFor, packSproutUniforms, sproutWindowFor } from '../eng
 
 describe('sprout fade window (#562 FR6 / D6-b)', () => {
   it('selects per-tier fade distances in metres', () => {
-    // Widened again in #591-followup: React's scene has no sprite handoff
+    // Widened again in #591-followup: the pre-#542 scene's scene has no sprite handoff
     // at all (its trees are real geometry to the clip plane), so the
     // WebGPU hybrid LOD has to carry solid trees well past the river bank's
     // own distance to match the look. Monotonic-with-tier invariant below

@@ -7,7 +7,6 @@
   follow PM5Simulator so the shared `PM5Simulator.css` keeps styling it.
 -->
 <script lang="ts">
-  import { onDestroy } from 'svelte';
   import { ftmsSimulator } from '../adapters/ftmsSimulatorService';
   import type { FTMSSimulatorSettings } from '../adapters/ftmsSimulatorService';
   import './PM5Simulator.css';
@@ -29,9 +28,12 @@
     isRowing: false,
   });
 
-  onDestroy(() => {
-    if (ftmsSimulator.isRunning()) ftmsSimulator.stop();
-  });
+  // Do NOT stop the simulator on unmount: the debug panel mounts this
+  // component inside `{#if isOpen}`, so closing the panel mid-row would
+  // tear the simulator down and freeze HUD distance (the HUD keeps ticking
+  // pace/cadence/power from the last payload while `pm5Data.distance`
+  // stops growing). The simulator stops only on an explicit Stop click.
+  // (PM5Simulator.svelte already behaves this way.)
 
   function handleStart() {
     const next = { ...settings, isRowing: true };

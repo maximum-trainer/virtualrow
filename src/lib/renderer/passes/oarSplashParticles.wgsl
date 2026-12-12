@@ -2,10 +2,12 @@
 // by `engine/oarSplashParticles.ts` at the catch and finish of each
 // stroke; the storage buffer is uploaded whole each frame.
 //
-// Two kinds share the pool:
+// Three kinds share the pool:
 //   - drops: small camera-facing specks thrown in a low ballistic arc,
 //     hidden the moment they fall back to the water (FR4);
-//   - rings: one flat annulus per blade spreading on the water (FR4).
+//   - rings: one flat annulus per blade spreading on the water (FR4);
+//   - drips: beads falling off the spoon on the recovery (#1165), drawn
+//     as short vertical streaks with a fuller core than a splash drop.
 // Both fade out near the camera (FR5) and use the pre-exposed foam colour
 // (FR6). Constants marked `mirror` are checked by the engine unit tests.
 
@@ -33,8 +35,11 @@ const INITIAL_UP: f32 = 1.4;          // mirror: OAR_SPLASH_DROP_INITIAL_UP_MPS
 const GRAVITY: f32 = -9.8;            // m/s² (world +Y is up)
 const RING_START_RADIUS: f32 = 0.08;  // mirror: OAR_SPLASH_RING_START_RADIUS_METRES
 const RING_END_RADIUS: f32 = 0.3;     // mirror: OAR_SPLASH_RING_END_RADIUS_METRES
+const WATER_SURFACE_Y: f32 = -0.1;    // mirror: WATER_SURFACE_Y (waterStrip.ts)
 const DROP_PEAK_ALPHA: f32 = 0.5;
 const RING_PEAK_ALPHA: f32 = 0.3;
+const DRIP_PEAK_ALPHA: f32 = 0.85;    // mirror: OAR_DRIP_PEAK_ALPHA (#1165)
+const DRIP_STREAK: f32 = 1.8;         // mirror: OAR_DRIP_STREAK (#1165)
 const NEAR_FADE_START: f32 = 1.5;     // mirror: PARTICLE_NEAR_FADE_START_METRES
 const NEAR_FADE_END: f32 = 3.0;       // mirror: PARTICLE_NEAR_FADE_END_METRES
 const FOAM_R: f32 = 0.8;              // mirror: foamColour
@@ -47,7 +52,7 @@ struct VSOut {
   @location(0) local: vec2<f32>,
   @location(1) lifeFrac: f32,
   @location(2) world: vec3<f32>,
-  // x = 1 for a ring, y = 0 once a drop has landed (hide it).
+  // x = kind (0 drop, 1 ring, 2 drip), y = 0 once a drop has landed (hide it).
   @location(3) flags: vec2<f32>,
 };
 
@@ -69,7 +74,8 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let age = a.w;
   let lifetime = b.x;
   let size = b.y;
-  let isRing = k.x > 0.5;
+  let isRing = k.x > 0.5 && k.x < 1.5;
+  let isDrip = k.x > 1.5; // #1165: recovery drip kind
 
   let dead = lifetime <= 0.0 || age >= lifetime;
   let lifeFrac = select(age / max(lifetime, 1e-5), 1.0, dead);
@@ -80,6 +86,16 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   if (isRing) {
     let radius = select(mix(RING_START_RADIUS, RING_END_RADIUS, lifeFrac), 0.0, dead);
     world = origin + vec3<f32>(corner.x * radius, 0.0, corner.y * radius);
+  } else if (isDrip) {
+    // #1165 — pure gravity fall from the blade tip, no initial up kick.
+    // Hidden once the drip reaches the water surface.
+    let dy = 0.5 * GRAVITY * age * age;
+    let centreY = origin.y + dy;
+    airborne = select(0.0, 1.0, centreY > WATER_SURFACE_Y);
+    let scale = select(size, 0.0, dead || centreY <= WATER_SURFACE_Y);
+    let right = vec3<f32>(frame.view[0][0], frame.view[1][0], frame.view[2][0]);
+    let up = vec3<f32>(frame.view[0][1], frame.view[1][1], frame.view[2][1]);
+    world = vec3<f32>(origin.x, centreY, origin.z) + (right * corner.x + up * corner.y * DRIP_STREAK) * scale;
   } else {
     // Low ballistic arc: x/z drift with the stored velocity, y rises and
     // falls back. Once it is below the launch point it is in the water.
@@ -98,7 +114,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   out.local = corner;
   out.lifeFrac = lifeFrac;
   out.world = world;
-  out.flags = vec2<f32>(select(0.0, 1.0, isRing), airborne);
+  out.flags = vec2<f32>(select(select(0.0, 2.0, isDrip), 1.0, isRing), airborne);
   return out;
 }
 
@@ -107,18 +123,25 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let r = length(in.local);
   var shape: f32;
   var peak: f32;
-  if (in.flags.x > 0.5) {
+  let isDrip = in.flags.x > 1.5;
+  if (in.flags.x > 0.5 && !isDrip) {
     // Thin annulus that thins further as it spreads.
     let width = mix(0.35, 0.15, in.lifeFrac);
     shape = 1.0 - smoothstep(0.0, width, abs(r - (1.0 - width)));
     peak = RING_PEAK_ALPHA;
+  } else if (isDrip) {
+    // #1165 — a bead: a full core with a soft edge, so a lone drop is seen.
+    let d = clamp(1.0 - r, 0.0, 1.0);
+    shape = smoothstep(0.0, 0.6, d) * in.flags.y;
+    peak = DRIP_PEAK_ALPHA;
   } else {
     let d = clamp(1.0 - r, 0.0, 1.0);
     shape = d * d * in.flags.y;
     peak = DROP_PEAK_ALPHA;
   }
   let fadeIn = smoothstep(0.0, 0.08, in.lifeFrac);
-  let fadeOut = 1.0 - smoothstep(0.5, 1.0, in.lifeFrac);
+  // Drips are hidden on landing, so they don't fade on the way down.
+  let fadeOut = select(1.0 - smoothstep(0.5, 1.0, in.lifeFrac), 1.0, isDrip);
   let near = smoothstep(NEAR_FADE_START, NEAR_FADE_END, distance(in.world, frame.camPos));
   let alpha = shape * fadeIn * fadeOut * near * peak;
   let sunWarm = max(normalize(frame.sunDir).y, 0.0) * FOAM_SUN_WARM;

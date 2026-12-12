@@ -54,6 +54,9 @@ const defaultProps = (over: Record<string, unknown> = {}) => ({
   conditionsChoice: 'auto' as const,
   conditionsResolved: 'midday' as const,
   onConditionsChange: vi.fn(),
+  seasonChoice: 'auto' as const,
+  seasonResolved: 'summer' as const,
+  onSeasonChange: vi.fn(),
   soundEnabled: false,
   soundVolume: 0.5,
   onSoundToggle: vi.fn(),
@@ -166,6 +169,16 @@ describe('RouteConfigDialog (#955)', () => {
     expect(toggle.checked).toBe(false);
     await fireEvent.click(toggle);
     expect(onSlotCountChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it('#1185 FR5 — the Season radios fire onSeasonChange with the picked choice', async () => {
+    const onSeasonChange = vi.fn();
+    const { getByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ onSeasonChange }),
+    );
+    await fireEvent.click(getByTestId('season-option-winter'));
+    expect(onSeasonChange).toHaveBeenCalledWith('winter');
   });
 
   it('FR5 — "▶ Row this route" commits direction + ghost slots to the ride session', async () => {

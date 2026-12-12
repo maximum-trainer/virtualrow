@@ -16,7 +16,7 @@ export default defineConfig({
       exclude: [
         'scripts/**',
         'src/types/**',
-        'src/components/rower3d/**',
+        'src/lib/scene/**',
         'src/main.tsx',
       ],
       thresholds: { lines: 87, statements: 87, branches: 82, functions: 83 },
@@ -25,7 +25,7 @@ export default defineConfig({
 });
 `;
 
-const exclusions = ['scripts/**', 'src/types/**', 'src/components/rower3d/**', 'src/main.tsx'];
+const exclusions = ['scripts/**', 'src/types/**', 'src/lib/scene/**', 'src/main.tsx'];
 
 describe('parseCoverageExclusions', () => {
   it('reads the coverage exclusion globs, not the test-run exclusions', () => {
@@ -43,7 +43,7 @@ describe('classifyStagedFiles', () => {
       { status: 'M', path: 'src/services/routeService.ts' },
       { status: 'A', path: 'src/__tests__/routeService.test.ts' },
       { status: 'A', path: 'playwright/tests/row.spec.ts' },
-      { status: 'M', path: 'src/components/rower3d/waterComponents.tsx' },
+      { status: 'M', path: 'src/lib/scene/waterComponents.tsx' },
       { status: 'M', path: 'src/types/route.ts' },
       { status: 'M', path: 'README.md' },
     ];
@@ -56,7 +56,7 @@ describe('classifyStagedFiles', () => {
       'playwright/tests/row.spec.ts',
     ]);
     expect(exempt.map((f) => f.path)).toEqual([
-      'src/components/rower3d/waterComponents.tsx',
+      'src/lib/scene/waterComponents.tsx',
       'src/types/route.ts',
     ]);
     expect(other.map((f) => f.path)).toEqual(['README.md']);

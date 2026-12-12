@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { demoIntervalWorkout, DEMO_ROUTE_ID, DEMO_WORKOUT_ID } from '../lib/data/demoWorkout';
-import { willowbrookRiverCoordinates } from '../data/seedRouteCoordinates';
+import { demoRouteCoordinates } from '../data/demoRouteCoordinates';
 import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
 
 describe('demoIntervalWorkout (#472 FR1)', () => {
-  it('AC1: total prescribed distance matches the Willowbrook route within ±5 m', () => {
-    const expected = routeTotalDistanceMeters(willowbrookRiverCoordinates);
+  it('AC1: total prescribed distance matches the Charles route within ±5 m', () => {
+    const expected = routeTotalDistanceMeters(demoRouteCoordinates);
     const got = demoIntervalWorkout.segments.reduce(
       (sum, seg) => sum + (seg.distance ?? 0),
       0,

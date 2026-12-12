@@ -24,11 +24,20 @@ import { readGlbWorldBounds, parseDeclaredDims } from '../lib/utils/glbBounds';
  */
 
 const SCENERY_ROOT = path.join(process.cwd(), 'public/assets/scenery');
-const GENERATOR = path.join(process.cwd(), 'scripts/build_scenery.py');
+// #1141 FR2 — the generator is the `scenery_kit` package (one module per
+// tier) behind the `scripts/build_scenery.py` command line; read it whole.
+const GENERATOR_DIR = path.join(process.cwd(), 'scripts/scenery_kit');
+const generatorSource = (): string =>
+  fs
+    .readdirSync(GENERATOR_DIR)
+    .filter((f) => f.endsWith('.py'))
+    .sort()
+    .map((f) => fs.readFileSync(path.join(GENERATOR_DIR, f), 'utf8'))
+    .join('\n');
 
 /** Model id → the dimension label its generator function declares. */
 const declaredByModel = (): Map<string, string> => {
-  const source = fs.readFileSync(GENERATOR, 'utf8');
+  const source = generatorSource();
 
   // Split rather than match a body with a lookahead: JavaScript has no \Z, and
   // an escaped literal Z ended every body at the first Workplane("XZ").

@@ -1,6 +1,6 @@
 /**
  * Reed + rock placement parity (#591 follow-up). Ports the shape of
- * React's `vegetationComponents.tsx` layout (`REED_MAX`, `ROCK_MAX`, per-
+ * the pre-#542 scene's `vegetationComponents.tsx` layout (`REED_MAX`, `ROCK_MAX`, per-
  * profile density thinning) to the curve-based WebGPU scenery pipeline.
  */
 
@@ -45,7 +45,7 @@ describe('layoutReeds / layoutRocks (#591-fu)', () => {
     expect(ROCK_SPECIES).toBe(9);
   });
 
-  it('stays under the React per-profile caps (REED_MAX, ROCK_MAX)', () => {
+  it('stays under the pre-#542 per-profile caps (REED_MAX, ROCK_MAX)', () => {
     const curve = straightCurve(200);
     expect(layoutReeds({ curve }).length).toBeLessThanOrEqual(REED_MAX);
     expect(layoutRocks({ curve }).length).toBeLessThanOrEqual(ROCK_MAX);

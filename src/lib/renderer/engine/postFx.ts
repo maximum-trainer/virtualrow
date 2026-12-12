@@ -340,8 +340,30 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
   let currentInputs: PostFxInputs | null = null;
   const stats = { encoded: 0, mipsEncoded: 0 };
   let disposed = false;
+  // #1149 — bind groups built once per set of inputs, not every frame (12-13
+  // a frame on the laptop's low tier). Everything they bind lives until the
+  // next `setInputs`; the exposure pair is cached per ping-pong index.
+  let bloomDownBinds: GPUBindGroup[] = [];
+  let bloomUpBinds: GPUBindGroup[] = [];
+  let ssaoBind: GPUBindGroup | null = null;
+  let ssaoBlurBind: GPUBindGroup | null = null;
+  let luminanceBinds: (GPUBindGroup | null)[] = [null, null];
+  let compositeBinds: (GPUBindGroup | null)[] = [null, null];
+  let dofBind: GPUBindGroup | null = null;
+  let fxaaBind: GPUBindGroup | null = null;
+  const dropBinds = (): void => {
+    bloomDownBinds = [];
+    bloomUpBinds = [];
+    ssaoBind = null;
+    ssaoBlurBind = null;
+    luminanceBinds = [null, null];
+    compositeBinds = [null, null];
+    dofBind = null;
+    fxaaBind = null;
+  };
 
   const destroyMips = (): void => {
+    dropBinds();
     for (const m of bloomMips) m.texture.destroy();
     bloomMips = [];
     ssaoTarget?.destroy();
@@ -432,7 +454,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       writeDownUniforms(true);
       {
         const dstMip = bloomMips[0];
-        const bind = buildDownBind(currentInputs.sceneView);
+        const bind = (bloomDownBinds[0] ??= buildDownBind(currentInputs.sceneView));
         const pass = encoder.beginRenderPass({
           label: 'bloom-down-0',
           colorAttachments: [
@@ -447,7 +469,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       }
       writeDownUniforms(false);
       for (let i = 1; i < bloomMips.length; i += 1) {
-        const bind = buildDownBind(bloomMips[i - 1].view);
+        const bind = (bloomDownBinds[i] ??= buildDownBind(bloomMips[i - 1].view));
         const pass = encoder.beginRenderPass({
           label: `bloom-down-${i}`,
           colorAttachments: [
@@ -464,7 +486,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       // Up pyramid: additive-blend each smaller mip into the next-larger mip.
       writeUpUniforms(1.0);
       for (let i = bloomMips.length - 1; i > 0; i -= 1) {
-        const bind = buildUpBind(bloomMips[i].view);
+        const bind = (bloomUpBinds[i] ??= buildUpBind(bloomMips[i].view));
         const pass = encoder.beginRenderPass({
           label: `bloom-up-${i}`,
           colorAttachments: [{ view: bloomMips[i - 1].view, loadOp: 'load', storeOp: 'store' }],
@@ -478,14 +500,14 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     }
 
     if (caps.ssao && ssaoPipeline && ssaoTarget && ssaoUniforms) {
-      const bind = device.createBindGroup({
+      const bind = (ssaoBind ??= device.createBindGroup({
         layout: ssaoPipeline.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: currentInputs.depthView },
           { binding: 1, resource: depthSampler },
           { binding: 2, resource: { buffer: ssaoUniforms } },
         ],
-      });
+      }));
       const pass = encoder.beginRenderPass({
         label: 'ssao',
         colorAttachments: [{ view: ssaoTarget.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 1, b: 1, a: 1 } }],
@@ -496,14 +518,14 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       pass.end();
       stats.encoded += 1;
       if (ssaoBlurPipeline && ssaoBlurTarget && ssaoBlurUniforms) {
-        const blurBind = device.createBindGroup({
+        const blurBind = (ssaoBlurBind ??= device.createBindGroup({
           layout: ssaoBlurPipeline.getBindGroupLayout(0),
           entries: [
             { binding: 0, resource: ssaoTarget.view },
             { binding: 1, resource: currentInputs.depthView },
             { binding: 2, resource: { buffer: ssaoBlurUniforms } },
           ],
-        });
+        }));
         const blurPass = encoder.beginRenderPass({
           label: 'ssao-blur',
           colorAttachments: [
@@ -537,7 +559,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       meterScratch[1] = exposureReset ? 1 : 0;
       exposureReset = false;
       device.queue.writeBuffer(meterUniforms, 0, meterScratch as BufferSource);
-      const bind = device.createBindGroup({
+      const bind = (luminanceBinds[exposureIndex] ??= device.createBindGroup({
         layout: luminancePipeline.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: currentInputs.sceneView },
@@ -545,7 +567,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
           { binding: 2, resource: exposureViews[previousIndex] },
           { binding: 3, resource: { buffer: meterUniforms } },
         ],
-      });
+      }));
       const pass = encoder.beginRenderPass({
         label: 'luminance',
         colorAttachments: [
@@ -564,7 +586,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     {
       const bloomView = caps.bloom && bloomMips.length > 0 ? bloomMips[0].view : currentInputs.sceneView;
       const aoView = ssaoBlurTarget?.view ?? ssaoTarget?.view ?? lutView; // LUT view as a fallback when SSAO off
-      const bind = device.createBindGroup({
+      const bind = (compositeBinds[exposureIndex] ??= device.createBindGroup({
         layout: compositePipeline.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: currentInputs.sceneView },
@@ -575,7 +597,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
           { binding: 5, resource: { buffer: compositeUniforms } },
           { binding: 6, resource: exposureViews[exposureIndex] },
         ],
-      });
+      }));
       // The frame's last stop before FXAA, or the swap chain when it is off.
       const finalView = fxaaPipeline && fxaaTarget ? fxaaTarget.view : ctx.outputView;
       const target = caps.dof && dofTarget ? dofTarget.view : finalView;
@@ -594,7 +616,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
 
     // DOF: reads the composite copy + depth; writes to swap-chain.
     if (caps.dof && dofPipeline && dofTarget && dofUniforms) {
-      const bind = device.createBindGroup({
+      const bind = (dofBind ??= device.createBindGroup({
         layout: dofPipeline.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: dofTarget.view },
@@ -602,7 +624,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
           { binding: 2, resource: currentInputs.depthView },
           { binding: 3, resource: { buffer: dofUniforms } },
         ],
-      });
+      }));
       const pass = encoder.beginRenderPass({
         label: 'dof',
         colorAttachments: [
@@ -623,13 +645,13 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
 
     // #731 FR3 — FXAA: the finished frame into the swap chain.
     if (fxaaPipeline && fxaaTarget) {
-      const bind = device.createBindGroup({
+      const bind = (fxaaBind ??= device.createBindGroup({
         layout: fxaaPipeline.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: fxaaTarget.view },
           { binding: 1, resource: linearSampler },
         ],
-      });
+      }));
       const pass = encoder.beginRenderPass({
         label: 'fxaa',
         colorAttachments: [

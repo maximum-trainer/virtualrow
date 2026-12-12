@@ -5,14 +5,17 @@
  * and verify that the resulting PM5Data values use the correct units.
  *
  * PM5Data unit conventions (must match what PM5 service emits):
- *   pace         – seconds per 500 m. The FTMS wire carries centiseconds and
- *                  the adapter normalises them, because that is what
- *                  PM5Data.pace means and what the PM5 adapter emits. These
- *                  tests used to assert the raw wire value, which is how a
- *                  real PM5 row came to move a hundred times too fast (#282).
+ *   pace         – seconds per 500 m. FTMS v1.0.1 §4.9.1.5 defines
+ *                  Instantaneous Pace as uint16 with Unit = second and
+ *                  Resolution = 1, so the wire value is already seconds per
+ *                  500 m. Average Pace (§4.9.1.6) has the same unit. An
+ *                  earlier `/ 100` here treated the wire as centiseconds and
+ *                  made every compliant rower's live pace read 100× too
+ *                  fast (#1123).
  *   distance     – metres
  *   elapsedTime  – seconds
- *   cadence      – strokes per minute
+ *   cadence      – strokes per minute, resolution 0.5 (§4.9.1.1 Stroke Rate
+ *                  is uint8 at 0.5 spm; rounding is a display choice).
  *   power        – watts
  *   calories     – kcal
  *   heartRate    – bpm
@@ -113,15 +116,38 @@ describe('FTMSBluetoothService.parseRowerData – optional fields', () => {
     expect(data.distance).toBe(2500);
   });
 
-  it('parses instantaneous pace in centiseconds (bit 3)', () => {
-    // flags = 0x0001 | 0x0008 → no basic data, has instant pace
-    // 12000 centiseconds on the wire is 120 s/500m (2:00/500m)
+  it('parses instantaneous pace as seconds per 500 m (bit 3, §4.9.1.5)', () => {
+    // flags = 0x0001 | 0x0008 → no basic data, has instant pace.
+    // Raw 120 on the wire is 120 s/500m (2:00/500m) — one-second resolution
+    // per the FTMS spec. The earlier assertion (12000 → 120) treated the
+    // field as centiseconds (#1123).
     const view = buildRowerData({
       flags: 0x0009,
-      bytes: [...u16le(12000)],
+      bytes: [...u16le(120)],
     });
     const data = service.parseRowerData(view);
     expect(data.pace).toBe(120);
+  });
+
+  it('shares its unit with average pace (bit 4, §4.9.1.6) — #1123', () => {
+    // Both fields at raw 0x0078 (= 120) decode to the same 120 s/500 m.
+    const view = buildRowerData({
+      flags: 0x0001 | 0x0008 | 0x0010,
+      bytes: [...u16le(120), ...u16le(120)],
+    });
+    const data = service.parseRowerData(view);
+    expect(data.pace).toBe(120);
+    expect(data.averagePace).toBe(120);
+  });
+
+  it('preserves the 0.5 spm resolution of Stroke Rate (§4.9.1.1) — #1123', () => {
+    // Raw 49 → 24.5 spm. The earlier Math.round threw the half away.
+    const view = buildRowerData({
+      flags: 0x0000,
+      bytes: [49, ...u16le(0)],
+    });
+    const data = service.parseRowerData(view);
+    expect(data.cadence).toBe(24.5);
   });
 
   it('parses instantaneous power in watts (bit 5)', () => {
@@ -179,7 +205,7 @@ describe('FTMSBluetoothService.parseRowerData – optional fields', () => {
         40,               // stroke rate raw (÷2 = 20 spm)
         ...u16le(50),     // stroke count
         ...u24le(1000),   // total distance
-        ...u16le(11000),  // instant pace (cs/500m)
+        ...u16le(110),    // instant pace (s/500m, §4.9.1.5)
         ...u16le(600),    // elapsed time (s)
       ],
     });
@@ -208,7 +234,7 @@ describe('FTMSBluetoothService.parseRowerData – optional fields', () => {
     service.parseRowerData(v1);
 
     // Second packet: pace only (distance omitted → should retain previous distance)
-    const v2 = buildRowerData({ flags: 0x0009, bytes: [...u16le(10500)] });
+    const v2 = buildRowerData({ flags: 0x0009, bytes: [...u16le(105)] });
     const data = service.parseRowerData(v2);
 
     expect(data.distance).toBe(500);  // retained from first packet
@@ -222,8 +248,8 @@ describe('FTMSBluetoothService.parseRowerData – optional fields', () => {
       bytes: [
         50,                 // avg stroke rate raw => 25 spm
         ...u24le(4321),     // total distance
-        ...u16le(12234),    // instant pace
-        ...u16le(13000),    // avg pace
+        ...u16le(122),      // instant pace (s/500m, §4.9.1.5)
+        ...u16le(130),      // avg pace (s/500m, §4.9.1.6)
         ...i16le(245),      // instant power
         ...i16le(220),      // avg power
         ...i16le(12),       // resistance
@@ -239,7 +265,8 @@ describe('FTMSBluetoothService.parseRowerData – optional fields', () => {
 
     const data = service.parseRowerData(view);
     expect(data.distance).toBe(4321);
-    expect(data.pace).toBe(122.34);
+    expect(data.pace).toBe(122);
+    expect(data.averagePace).toBe(130);
     expect(data.power).toBe(245);
     expect(data.heartRate).toBe(155);
     expect(data.calories).toBe(420);

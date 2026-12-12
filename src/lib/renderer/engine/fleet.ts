@@ -29,8 +29,8 @@
  * same friends every time, and screenshots stay reproducible.
  *
  * #728 VP-10 reworked the lanes and the motion:
- * - FR3: the lane pitch is `GHOST_LANE_OFFSET_M` (7 m), so blade tips
- *   (~2.9 m off each centreline) clear by 1 m. A lane closer than
+ * - FR3: the lane pitch is `GHOST_LANE_OFFSET_M` (8 m since #1135 FR2), so
+ *   blade tips (~2.9 m off each centreline) clear by 2.2 m. A lane closer than
  *   `LANE_BANK_CLEARANCE_M` to its bank is not used, so narrow water
  *   fields a smaller fleet.
  * - FR4: respawns land in a hidden band at either end of the window,
@@ -40,7 +40,8 @@
  *   average pace, so some are overtaken and some pull away.
  */
 
-import { GHOST_LANE_OFFSET_M } from '../../../components/rower3d/ghost';
+import { GHOST_LANE_OFFSET_M } from '../../scene/ghost';
+import { cadenceForPace } from '../../domain/concept2';
 
 /** The streaming window around the player, per D5b. */
 export const FLEET_WINDOW_BEHIND_M = 150;
@@ -154,6 +155,19 @@ export interface FleetMember {
   seed: number;
   /** #728 FR5: share of the player's pace this member rows at. */
   speedFactor: number;
+  /**
+   * #1140 FR1 — the stroke rate this member is pulling now, in strokes
+   * per minute. Derived each frame from the member's own effective
+   * pace via `cadenceForPace`, so a pace boat at 1:45 strokes slower
+   * than a player at 2:10 instead of mirroring them.
+   */
+  cadenceSpm: number;
+  /**
+   * #1140 FR1 — the phase of this member's own stroke clock in
+   * `[0, 1)`, advanced each frame by `cadenceSpm / 60 × dt`. Replaces
+   * the old shared `fleetPhase + strokeOffset` pattern.
+   */
+  strokePhase: number;
 }
 
 export interface FleetState {
@@ -315,6 +329,9 @@ export const createFleet = (opts: {
       crew,
       seed,
       speedFactor: 1 + (hash(seed ^ 0x51ed270b) * 2 - 1) * FLEET_SPEED_SPREAD,
+      // #1140 FR1 — seeded so pace boats don't start in phase lockstep.
+      cadenceSpm: 0,
+      strokePhase: hash(seed ^ 0x5bd1e995),
     });
   }
   return { members, routeMeters, paceMps: NOMINAL_CRUISE_MPS, playerMeters: playerStart };
@@ -359,6 +376,17 @@ export const advanceFleetInPlace = (
       d = wrapRouteDistance(playerDistanceMeters + FLEET_WINDOW_AHEAD_M - jitter, routeMeters);
     }
     m.distanceMeters = d;
+    // #1140 FR1 — each member's cadence comes from its own effective
+    // pace, not the player's. `cadenceForPace` matches what a pace boat
+    // at that split would typically pull.
+    const memberMps = paceMps * m.speedFactor;
+    const memberPaceSPer500 = memberMps > 0 ? 500 / memberMps : 0;
+    m.cadenceSpm = cadenceForPace(memberPaceSPer500);
+    if (step > 0 && m.cadenceSpm > 0) {
+      const inc = (m.cadenceSpm / 60) * step;
+      m.strokePhase = (m.strokePhase + inc) % 1;
+      if (m.strokePhase < 0) m.strokePhase += 1;
+    }
   }
   state.playerMeters = playerDistanceMeters;
 };

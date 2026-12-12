@@ -1,20 +1,21 @@
 /**
- * Three-free port of `src/components/rower3d/courseFurniture.ts`.
+ * Three-free port of `src/lib/scene/courseFurniture.ts`.
  *
  * Course furniture (#336) is what marks the course itself: a lane buoy on
  * each side at the start and the finish, a distance post every 500 m
  * (capped at `MAX_DISTANCE_POSTS` so a long course spaces them out), and
- * the finish tower on the finish line. The React side turns each entry
+ * the finish tower on the finish line. The pre-#542 side turns each entry
  * into a draw via `sceneryStructures.computeStructurePlacements`; we do
  * the equivalent in `placeFurniture` below.
  *
- * Pure TS: `src/components/rower3d/courseFurniture.ts` already imports
+ * Pure TS: `src/lib/scene/courseFurniture.ts` already imports
  * nothing from three, so this file keeps the exact types & values from
  * the original.
  */
 
 import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
+import { WATER_SURFACE_Y } from '../renderer/plan/waterStrip';
 import { BUOY_LANE_HALF_WIDTH_METRES, keepClearHalfWidth } from './laneClearance';
 import { placeSpan } from './bridgeSpan';
 import {
@@ -22,6 +23,13 @@ import {
   footprintRadiusFor,
   type FootprintLookup,
 } from './sceneryFootprints';
+import { SCENERY_FOOTPRINTS } from './sceneryFootprints.generated';
+import {
+  AFLOAT_CORRIDOR_MARGIN_METRES,
+  WATERSIDE_OVERLAP_METRES,
+  defaultPlacementClass,
+  type PlacementClass,
+} from './placementClass';
 
 /** The exact model-id set course furniture draws from. */
 export type SceneryModelId =
@@ -30,12 +38,26 @@ export type SceneryModelId =
   // route's stake turns, not by `courseFurniture`).
   | 'a02-buoy-turn-cylinder'
   | 'a03-pontoon-floating-dock'
+  // #1182 — waterside / afloat / bank-edge kit ids `placeFurniture` can
+  // position when they appear in route extras.
+  | 'a04-launch-dock-fixed'
+  | 'a05-stakeboat-platform'
   | 'a06-finish-tower'
   | 'a07-distance-marker-post'
+  | 'a08-umpire-launch'
   | 'a09-gazebo-hexagonal'
+  | 'a10-slipway-ramp'
+  | 'a11-bank-railing'
   | 'a12-regatta-flagpole'
+  // #1183 D1 — the finish gantry: a lattice leg on each bank carrying a
+  // red/white chequered beam (D2) tiled across the river.
+  | 'a13-finish-gantry-leg'
+  | 'a14-finish-gantry-beam'
   | 'b01-boathouse-new-england'
   | 'b03-clubhouse-modern'
+  | 'b05-quay-wall-stone'
+  | 'b08-marina-pontoon-cluster'
+  | 'd-nl-06-reed-bank-edge'
   // #685 wire-up — every tier-c bridge model the synthetic generator
   // may pick for an OSM crossing (`BRIDGE_MODEL_FOR_KIND` in
   // `syntheticPlacements.ts`). Hand-authored routes use `c01` today;
@@ -50,7 +72,18 @@ export type SceneryModelId =
   | 'c07-bridge-dutch-lift'
   | 'c08-bridge-cantilever';
 
-export type FurnitureKind = 'buoy' | 'furniture' | 'span';
+/**
+ * `buoy-line` (#1183 D3) expands into a row of buoys across the water from
+ * the lane edge to near the bank on its side; `overhead` (#1183 D1) is the
+ * gantry beam, tiled between the two gantry legs above the water.
+ */
+export type FurnitureKind = 'buoy' | 'buoy-line' | 'furniture' | 'span' | 'overhead';
+
+/** What a placed item is: a `buoy-line` has become its buoys. */
+export type PlacedKind = Exclude<FurnitureKind, 'buoy-line'>;
+
+/** Linear-light rgb a buoy is tinted to (`SceneryInstanceStyle.tint`). */
+export type BuoyColour = readonly [number, number, number];
 
 export interface Furniture {
   id: SceneryModelId;
@@ -77,27 +110,73 @@ export interface Furniture {
    * river-fit scale).
    */
   scale?: number;
+  /**
+   * #1182 — placement class relative to the water. When omitted the
+   * default comes from `defaultPlacementClass(id)` so authored extras
+   * and legacy call sites keep working without any explicit tag.
+   * Ignored for buoys (always on the lane) and spans (always centred
+   * across the river).
+   */
+  placement?: PlacementClass;
+  /**
+   * #1183 D3 — buoys only: the colours of the buoy (or of a `buoy-line`'s
+   * buoys, cycled from the lane edge outward). Omitted → the authored red.
+   */
+  colours?: readonly BuoyColour[];
+  /**
+   * #1183 — bank furniture only: stand clear (1 m) beyond the item of this
+   * id already placed on the same side at the same progress, so the finish
+   * towers stand behind the gantry legs on the finish line.
+   */
+  beyond?: SceneryModelId;
 }
 
 export const DISTANCE_POST_INTERVAL_METERS = 500;
 export const MAX_DISTANCE_POSTS = 30;
-/** #685 D2b lane-buoy cadence: 250 m on both sides. Live after #689. */
-export const LANE_BUOY_INTERVAL_METERS = 250;
-/** Hard cap on the two-sided buoy count so an absurdly long route
- *  (1 000+ km) can't blow the engine's `COURSE_FURNITURE_MAX_INSTANCES`
- *  pool budget. 1024 ÷ 2 sides = 512 slots, minus the start/finish pair
- *  leaves room for 510 regular slots — leave a safety margin at 500. */
-export const MAX_LANE_BUOY_SLOTS = 500;
+
+/** sRGB hex → linear rgb, the space `SceneryInstanceStyle.tint` mixes in. */
+const linear = (hex: number): BuoyColour => {
+  const c = (v: number): number => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  return [c((hex >> 16) & 0xff), c((hex >> 8) & 0xff), c(hex & 0xff)];
+};
+
+/** #1183 D3 — the start line's buoys are orange. */
+export const START_BUOY_COLOURS: readonly BuoyColour[] = [linear(0xf07f13)];
+/** #1183 D3 — the finish line's buoys alternate blue, green, yellow, red. */
+export const FINISH_BUOY_COLOURS: readonly BuoyColour[] = [
+  linear(0x1f5fbf),
+  linear(0x2e9e3e),
+  linear(0xf5c518),
+  linear(0xe8452b),
+];
+/** #1183 FR5 — the pair of buoys at the lane edge beside each distance board. */
+export const DISTANCE_BUOY_COLOURS: readonly BuoyColour[] = [linear(0xf2f2f0)];
+/** Spacing of the buoys in a start or finish line, metres. */
+export const LINE_BUOY_SPACING_METRES = 2.5;
+/** A line's outermost buoy stays this far off the waterline. */
+export const LINE_BUOY_SHORE_MARGIN_METRES = 1.5;
+/** Most buoys in one side's line, so a lake finish stays bounded. */
+export const MAX_LINE_BUOYS_PER_SIDE = 24;
+/** #1183 FR4 — length of one gantry beam tile (`a14`) along its axis, metres. */
+export const GANTRY_TILE_METRES = 5;
+/** Clearance between an item and the one it stands `beyond`, metres. */
+const BEYOND_GAP_METRES = 1;
 
 const BUOY: SceneryModelId = 'a01-buoy-lane-sphere';
 const POST: SceneryModelId = 'a07-distance-marker-post';
 const TOWER: SceneryModelId = 'a06-finish-tower';
 const FLAG: SceneryModelId = 'a12-regatta-flagpole';
+const STAKEBOAT: SceneryModelId = 'a05-stakeboat-platform';
+const GANTRY_LEG: SceneryModelId = 'a13-finish-gantry-leg';
+const GANTRY_BEAM: SceneryModelId = 'a14-finish-gantry-beam';
 
 /**
  * #690 — hand-authored per-route furniture additions. Keyed by the
- * route's engine id (e.g. the Willowbrook demo uses `'1'` per
- * `WILLOWBROOK_ROUTE_ID`). Kept in-file rather than a JSON schema so
+ * route's engine id (e.g. the Charles demo uses `'1'` per
+ * `DEMO_ROUTE_ID`). Kept in-file rather than a JSON schema so
  * adding a route is one TS edit; the existing tier-r route-placements
  * JSON stays reserved for #449's llm-cad output.
  *
@@ -109,7 +188,7 @@ const FLAG: SceneryModelId = 'a12-regatta-flagpole';
  * trying to cover every hundred metres.
  */
 const ROUTE_EXTRAS: Record<string, readonly Furniture[]> = {
-  // Willowbrook demo (simulated 6.671 km).
+  // Charles demo (simulated 6.671 km).
   '1': [
     { id: 'b01-boathouse-new-england', progress: 0.02, side: 'left', kind: 'furniture' },
     { id: 'a03-pontoon-floating-dock', progress: 0.03, side: 'right', kind: 'furniture' },
@@ -125,9 +204,14 @@ const ROUTE_EXTRAS: Record<string, readonly Furniture[]> = {
 export const routeExtras = (routeId: string | null | undefined): readonly Furniture[] =>
   routeId && routeId in ROUTE_EXTRAS ? ROUTE_EXTRAS[routeId] : [];
 
-const buoyLine = (progress: number): Furniture[] => [
-  { id: BUOY, progress, side: 'left', kind: 'buoy' },
-  { id: BUOY, progress, side: 'right', kind: 'buoy' },
+const buoyPair = (progress: number, colours: readonly BuoyColour[]): Furniture[] => [
+  { id: BUOY, progress, side: 'left', kind: 'buoy', colours },
+  { id: BUOY, progress, side: 'right', kind: 'buoy', colours },
+];
+
+const buoyLine = (progress: number, colours: readonly BuoyColour[]): Furniture[] => [
+  { id: BUOY, progress, side: 'left', kind: 'buoy-line', colours },
+  { id: BUOY, progress, side: 'right', kind: 'buoy-line', colours },
 ];
 
 const flagLine = (progress: number): Furniture[] => [
@@ -135,65 +219,49 @@ const flagLine = (progress: number): Furniture[] => [
   { id: FLAG, progress, side: 'right', kind: 'furniture' },
 ];
 
+/**
+ * What marks every course (#336, #1183):
+ *   - start (#1183 FR4 / D3): a line of orange buoys either side of the
+ *     racing lane, a stakeboat afloat on each side outside it, flagpoles;
+ *   - every 500 m (FR5 / D4): a distance board on the bank and a pair of
+ *     white buoys at the lane edge (the old full-width rows of lane buoys
+ *     every 250 m are gone);
+ *   - finish (FR4 / D1, D3): a line of blue/green/yellow/red buoys either
+ *     side of the lane, the gantry (a leg on each bank, a red/white beam
+ *     across), a finish tower on each bank behind the gantry legs, flagpoles.
+ */
 export const courseFurniture = (
   routeMeters: number,
-  // `routeId` was consumed here pre-#685-wire-up to fold `ROUTE_EXTRAS`
-  // into the output. The engine now composes per-route placements
-  // through `composePlacementsForRoute` and feeds them to
-  // `placeFurniture` as `extras`. The parameter is kept for backward
-  // compatibility with legacy callers that pass an id (eg
-  // `sceneryStructures.computeStructurePlacements`), and intentionally
-  // unused here — prefixed `_` so the lint stays happy.
+  // Kept for legacy callers (`sceneryStructures.computeStructurePlacements`);
+  // per-route extras arrive through `placeFurniture`'s `extras` (#685).
   _routeId?: string | null,
 ): Furniture[] => {
   if (!Number.isFinite(routeMeters) || routeMeters <= 0) return [];
 
   const slots = Math.floor(routeMeters / DISTANCE_POST_INTERVAL_METERS);
   const interval = DISTANCE_POST_INTERVAL_METERS * Math.max(1, Math.ceil(slots / MAX_DISTANCE_POSTS));
-  const posts = Math.floor(routeMeters / interval);
-
-  // Lane buoys every LANE_BUOY_INTERVAL_METERS on both sides, inclusive of
-  // the start and finish lines. On an absurdly long route the cadence
-  // widens so the two-sided slot count stays within MAX_LANE_BUOY_SLOTS
-  // (the engine's COURSE_FURNITURE_MAX_INSTANCES pool budget allows 1024
-  // instances per model; 500 slots × 2 sides keeps a safety margin).
-  //
-  // #689 unblocked on #688 — the sceneryMeshPass now flags
-  // `a01-buoy-lane-sphere` as shadow-neutral, so the extra buoy
-  // instances no longer inflate the shadow-depth pass's triangle count.
-  const rawBuoySlots = Math.floor(routeMeters / LANE_BUOY_INTERVAL_METERS);
-  // `rawBuoySlots + 1` because the slots run `[0, 1, ..., N]` inclusive
-  // at both start and finish. The stride widens the step size enough to
-  // bring the slot count under the cap.
-  const buoyStride = Math.max(1, Math.ceil((rawBuoySlots + 1) / MAX_LANE_BUOY_SLOTS));
-  const buoyInterval = LANE_BUOY_INTERVAL_METERS * buoyStride;
-  const buoySlots = Math.floor(routeMeters / buoyInterval);
-  const buoyEntries: Furniture[] = [];
-  buoyEntries.push(...buoyLine(0));
-  for (let i = 1; i < buoySlots; i += 1) {
-    buoyEntries.push(...buoyLine((i * buoyInterval) / routeMeters));
+  // A board on the finish line itself would stand in the gantry.
+  const posts = Math.floor((routeMeters - 1) / interval);
+  const markers: Furniture[] = [];
+  for (let i = 1; i <= posts; i += 1) {
+    const progress = (i * interval) / routeMeters;
+    markers.push({ id: POST, progress, side: 'left', kind: 'furniture' });
+    markers.push(...buoyPair(progress, DISTANCE_BUOY_COLOURS));
   }
-  buoyEntries.push(...buoyLine(1));
 
   return [
     ...flagLine(0),
-    ...buoyEntries,
-    ...Array.from({ length: posts }, (_, i) => ({
-      id: POST,
-      progress: ((i + 1) * interval) / routeMeters,
-      side: 'left' as const,
-      kind: 'furniture' as const,
-    })),
+    ...buoyLine(0, START_BUOY_COLOURS),
+    { id: STAKEBOAT, progress: 0, side: 'left', kind: 'furniture' },
+    { id: STAKEBOAT, progress: 0, side: 'right', kind: 'furniture' },
+    ...markers,
+    ...buoyLine(1, FINISH_BUOY_COLOURS),
+    { id: GANTRY_LEG, progress: 1, side: 'left', kind: 'furniture' },
+    { id: GANTRY_LEG, progress: 1, side: 'right', kind: 'furniture' },
+    { id: GANTRY_BEAM, progress: 1, side: 'left', kind: 'overhead' },
+    { id: TOWER, progress: 1, side: 'left', kind: 'furniture', beyond: GANTRY_LEG },
+    { id: TOWER, progress: 1, side: 'right', kind: 'furniture', beyond: GANTRY_LEG },
     ...flagLine(1),
-    { id: TOWER, progress: 1, side: 'right', kind: 'furniture' as const },
-    // #685 wire-up — hand-authored per-route additions used to land
-    // here via `routeExtras(routeId)`. The engine now composes them
-    // through `composePlacementsForRoute` (tier-r llm-cad > hand-
-    // authored > synthetic) and feeds the result into `placeFurniture`
-    // as `extras`, so this function stays purely generic. Legacy
-    // callers that pass a routeId still get the same generic output —
-    // the parameter is kept for backward compatibility (eg the React-
-    // side `sceneryStructures.computeStructurePlacements`).
   ];
 };
 
@@ -211,11 +279,29 @@ export interface FurniturePlacement {
   rotationY: number;
   progress: number;
   side: 'left' | 'right';
-  kind: FurnitureKind;
+  kind: PlacedKind;
   /** Uniform scale on top of the authored size (#724: spans are fitted to the river). Default 1. */
   scale?: number;
+  /** #1183 — extra stretch along the model's own X axis (gantry beam tiles). Default 1. */
+  scaleX?: number;
+  /** #1183 D3 — buoys only: linear rgb the authored colour is replaced by. */
+  tint?: BuoyColour;
   /** #724 FR4 — spans only: world height of the deck underside over the racing line. */
   ceiling?: number;
+  /**
+   * #1182 — resolved placement class relative to the water: bank,
+   * waterside, afloat or bank-edge. Buoys and spans carry `bank`
+   * (unused) for shape convenience.
+   */
+  placement: PlacementClass;
+  /**
+   * #1182 FR6 — the perpendicular distance from the item's river-side
+   * edge to the waterline, in metres. Positive = inner face stands on
+   * land past the waterline; negative = inner face reaches into the
+   * water. Buoys and spans report 0 (they belong on the water by
+   * design).
+   */
+  distanceToWaterlineMeters: number;
 }
 
 /** Lane half-width for buoys: a comfortable rowing lane either side of the centreline. */
@@ -264,6 +350,10 @@ export const placeFurniture = ({
     ...(extras ?? []),
   ];
   const out: FurniturePlacement[] = [];
+  // #1183 — where each item went, so the gantry beam spans its legs and a
+  // tower can stand beyond them.
+  const placedAt = new Map<string, { offset: number; radius: number }>();
+  const slotKey = (id: SceneryModelId, side: 'left' | 'right', progress: number): string => `${id}|${side}|${progress}`;
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   for (const f of items) {
     curve.sample(f.progress, sample);
@@ -291,50 +381,184 @@ export const placeFurniture = ({
         rotationY: span.rotationY,
         progress: f.progress,
         side: f.side,
-        kind: f.kind,
+        kind: 'span',
         scale: span.scale,
         ceiling: span.ceiling,
+        placement: 'bank',
+        distanceToWaterlineMeters: 0,
       });
       continue;
     }
     const sideSign = f.side === 'left' ? -1 : 1;
     const halfWidth = shore(f.progress, f.side);
     const radius = footprintRadiusFor(f.id, footprintLookup);
-    // Buoys live on the lane. Everything else — including hand-authored
-    // boathouses and clubhouses whose own footprint radius is wider than
-    // the default FURNITURE_BANK_OFFSET — stands fully past the waterline
-    // and clear of the racing corridor (#723 FR1/FR3).
-    const defaultBankOffset = Math.max(
-      halfWidth + FURNITURE_BANK_OFFSET_METRES + radius,
-      corridor + radius,
-    );
-    // #909 — an authored lateral offset (from the tier-r registry) carries
-    // the item further back, but never closer than the default shore floor
-    // so a tall salt pile can't end up in the water.
-    const bankOffset = typeof f.lateralOffsetMeters === 'number'
-      ? Math.max(defaultBankOffset, f.lateralOffsetMeters)
-      : defaultBankOffset;
-    const laneOffset = f.kind === 'buoy' ? BUOY_LANE_HALF_WIDTH_METRES : bankOffset;
+    // #1182 — the perpendicular ("depth") extent of the GLB footprint,
+    // used for waterside / bank-edge inner-face maths. extentZ is the
+    // dimension that lies across the bank once the item is rotated to
+    // run parallel to the tangent; it falls back to `radius` when the
+    // manifest has not been baked yet.
+    const manifestFp = SCENERY_FOOTPRINTS[f.id];
+    const footprintDepth = manifestFp ? manifestFp.extentZ : radius * 2;
+    // #1182 — buoys stay on the lane; spans were handled above; every
+    // other kit item takes a placement class (default `bank`).
+    const placement: PlacementClass =
+      f.kind === 'buoy' ? 'bank' : (f.placement ?? defaultPlacementClass(f.id));
     const bankFacing = tangentAngle + sideSign * (Math.PI / 2);
-    // #909 — a bank item's authored orientation is applied on top of the
-    // bank-facing rotation; buoys keep tracking the tangent.
-    const rotationY = f.kind === 'buoy'
-      ? tangentAngle
-      : bankFacing + (f.rotationY ?? 0);
+
+    // Buoys live on the lane, tangent-aligned, the same as before.
+    const buoyAt = (offset: number, colour: BuoyColour | undefined): void => {
+      out.push({
+        id: f.id,
+        position: [
+          sample.position[0] + px * sideSign * offset,
+          0,
+          sample.position[2] + pz * sideSign * offset,
+        ],
+        rotationY: tangentAngle,
+        progress: f.progress,
+        side: f.side,
+        kind: 'buoy',
+        placement: 'bank',
+        distanceToWaterlineMeters: 0,
+        ...(colour ? { tint: colour } : {}),
+      });
+    };
+    if (f.kind === 'buoy') {
+      buoyAt(BUOY_LANE_HALF_WIDTH_METRES, f.colours?.[0]);
+      continue;
+    }
+    // #1183 D3 — a start or finish line: buoys from the lane edge out to
+    // near the bank, the colours cycling outward. A channel narrower than
+    // the lane keeps one buoy short of its bank.
+    if (f.kind === 'buoy-line') {
+      const outer = halfWidth - LINE_BUOY_SHORE_MARGIN_METRES;
+      const colours = f.colours ?? [];
+      const colourAt = (k: number): BuoyColour | undefined =>
+        colours.length > 0 ? colours[k % colours.length] : undefined;
+      if (outer < BUOY_LANE_HALF_WIDTH_METRES) {
+        const only = Math.min(BUOY_LANE_HALF_WIDTH_METRES, halfWidth - 1);
+        if (only > 0) buoyAt(only, colourAt(0));
+        continue;
+      }
+      for (let k = 0; k < MAX_LINE_BUOYS_PER_SIDE; k += 1) {
+        const offset = BUOY_LANE_HALF_WIDTH_METRES + k * LINE_BUOY_SPACING_METRES;
+        if (offset > outer) break;
+        buoyAt(offset, colourAt(k));
+      }
+      continue;
+    }
+    // #1183 D1 — the gantry beam: tiles between the two legs already
+    // placed on this finish line, stretched a little along their own axis
+    // to fill the span. No beam without both legs.
+    if (f.kind === 'overhead') {
+      const left = placedAt.get(slotKey(GANTRY_LEG, 'left', f.progress));
+      const right = placedAt.get(slotKey(GANTRY_LEG, 'right', f.progress));
+      if (!left || !right) continue;
+      const span = left.offset + right.offset;
+      const tiles = Math.max(1, Math.round(span / GANTRY_TILE_METRES));
+      const scaleX = span / (tiles * GANTRY_TILE_METRES);
+      for (let i = 0; i < tiles; i += 1) {
+        // Signed along +perp: the left leg sits at −left.offset.
+        const lateral = -left.offset + ((i + 0.5) * span) / tiles;
+        out.push({
+          id: f.id,
+          position: [sample.position[0] + px * lateral, 0, sample.position[2] + pz * lateral],
+          rotationY: tangentAngle,
+          progress: f.progress,
+          side: f.side,
+          kind: 'overhead',
+          scaleX,
+          placement: 'bank',
+          distanceToWaterlineMeters: 0,
+        });
+      }
+      continue;
+    }
+
+    // #1182 FR1/FR2/FR3 — per-placement positioning. Each branch sets a
+    // centre offset from the centreline (perpendicular, > 0), the Y, and
+    // the rotation around Y, then the single `out.push` below shares the
+    // rest. `distanceToWaterlineMeters` is the signed perpendicular
+    // distance from the item's inner (river-side) face to the waterline:
+    // positive = inner face stands on land past the waterline; negative
+    // = inner face reaches into the water.
+    let centreOffset: number;
+    let posY = 0;
+    let rotationY = bankFacing + (f.rotationY ?? 0);
+    let distanceToWaterlineMeters = 0;
+    let drop = false;
+
+    if (placement === 'bank') {
+      const defaultBankOffset = Math.max(
+        halfWidth + FURNITURE_BANK_OFFSET_METRES + radius,
+        corridor + radius,
+      );
+      // #909 — an authored lateral offset carries the item further back
+      // but never closer than the default shore floor.
+      centreOffset = typeof f.lateralOffsetMeters === 'number'
+        ? Math.max(defaultBankOffset, f.lateralOffsetMeters)
+        : defaultBankOffset;
+      // #1183 — behind another item on this side at this progress.
+      const inFront = f.beyond ? placedAt.get(slotKey(f.beyond, f.side, f.progress)) : undefined;
+      if (inFront) centreOffset = Math.max(centreOffset, inFront.offset + inFront.radius + BEYOND_GAP_METRES + radius);
+      // Inner face = centreOffset - radius (closest point to centreline).
+      distanceToWaterlineMeters = centreOffset - radius - halfWidth;
+    } else if (placement === 'waterside') {
+      // Inner edge sits `WATERSIDE_OVERLAP_METRES` into the water past
+      // the waterline; long axis parallel to the bank (tangent-aligned).
+      // Drop when the channel is too narrow to clear the racing corridor
+      // (FR3).
+      const innerEdge = halfWidth - WATERSIDE_OVERLAP_METRES;
+      if (innerEdge < corridor) {
+        drop = true;
+        centreOffset = halfWidth;
+      } else {
+        centreOffset = innerEdge + footprintDepth / 2;
+      }
+      rotationY = tangentAngle + (f.rotationY ?? 0);
+      distanceToWaterlineMeters = -WATERSIDE_OVERLAP_METRES;
+    } else if (placement === 'afloat') {
+      // Wholly on the water, outside the racing corridor and at
+      // WATER_SURFACE_Y (FR2). Drop when the channel cannot hold the
+      // whole footprint between the corridor and the waterline (FR3).
+      const minCentre = corridor + radius + AFLOAT_CORRIDOR_MARGIN_METRES;
+      const maxCentre = halfWidth - radius;
+      if (minCentre > maxCentre) {
+        drop = true;
+        centreOffset = minCentre;
+      } else {
+        centreOffset = (minCentre + maxCentre) / 2;
+      }
+      posY = WATER_SURFACE_Y;
+      rotationY = tangentAngle + (f.rotationY ?? 0);
+      // Inner face = centreOffset - radius, well inside the water.
+      distanceToWaterlineMeters = centreOffset - radius - halfWidth;
+    } else {
+      // bank-edge: centred on the waterline, bank tangent, footprint
+      // straddles the shore half in the water.
+      centreOffset = halfWidth;
+      rotationY = tangentAngle + (f.rotationY ?? 0);
+      distanceToWaterlineMeters = -footprintDepth / 2;
+    }
+
+    if (drop) continue;
+    placedAt.set(slotKey(f.id, f.side, f.progress), { offset: centreOffset, radius });
+
     out.push({
       id: f.id,
       position: [
-        sample.position[0] + px * sideSign * laneOffset,
-        0,
-        sample.position[2] + pz * sideSign * laneOffset,
+        sample.position[0] + px * sideSign * centreOffset,
+        posY,
+        sample.position[2] + pz * sideSign * centreOffset,
       ],
       rotationY,
       progress: f.progress,
       side: f.side,
       kind: f.kind,
-      // #909 — spans set their own scale above; a bank item passes the
-      // authored multiplier through unchanged (default 1 downstream).
-      ...(f.kind !== 'buoy' && typeof f.scale === 'number' ? { scale: f.scale } : {}),
+      placement,
+      distanceToWaterlineMeters,
+      // #909 — a bank item passes the authored scale multiplier through.
+      ...(typeof f.scale === 'number' ? { scale: f.scale } : {}),
     });
   }
   return out;

@@ -1,4 +1,7 @@
 name: Deploy GitHub Pages
+# #1177 FR4: a run dispatched by a dev push carries that push's id in its
+# name, so the dev run can find it and wait for it.
+run-name: ${{ inputs.dispatch_id && format('Deploy GitHub Pages (dev redeploy {0})', inputs.dispatch_id) || (github.event_name == 'push' && github.event.head_commit.message) || 'Deploy GitHub Pages' }}
 
 # #1047: one Pages site carries two trees. Production (`main`) at
 # /virtualrow/app/ and dev (the `dev` branch) at /virtualrow/dev/. Pages
@@ -18,6 +21,8 @@ on:
       - 'svelte.config.js'
       - 'package*.json'
       - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - 'scripts/check-deployed-sha.mjs'
       - '.github/workflows/deploy-pages.yml'
       - '.github/workflows/regen-marketing-shots.yml'
       - 'playwright/visual/marketing-shots.ts'
@@ -29,6 +34,10 @@ on:
         description: 'Skip the marketing-screenshot regen (set by a dev-branch redeploy, #1047)'
         type: boolean
         default: false
+      dispatch_id:
+        description: 'Set by a dev-branch redeploy so that run can find and wait for this one (#1177)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -39,17 +48,69 @@ permissions:
 jobs:
   # #1047: a push to `dev` hands over to a run on `main`, which rebuilds both
   # trees. `workflow_dispatch` is one of the events GITHUB_TOKEN may trigger.
+  # #1177 FR4: this run then waits for the dispatched one and takes its result,
+  # so the "Deploy GitHub Pages" check on the dev commit is red when the real
+  # deploy fails. A newer dev push cancels an older wait; a dispatched run that
+  # a newer deploy cancelled counts as superseded, not failed.
   redispatch-from-dev:
     name: Redeploy both trees from main (#1047)
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    concurrency:
+      group: deploy-pages-dev-redispatch
+      cancel-in-progress: true
     permissions:
       actions: write
     steps:
-      - name: Dispatch deploy-pages.yml on main
+      - name: Dispatch deploy-pages.yml on main and wait for it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-pages.yml --repo "${{ github.repository }}" --ref main -f skip_regen=true
+          REPO: ${{ github.repository }}
+          DISPATCH_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          # A push to dev runs dev's copy of this file, but the dispatched run
+          # uses main's. Until main knows the `dispatch_id` input, GitHub
+          # rejects it (422 "Unexpected inputs"): dispatch without it and take
+          # the newest dispatched run on main created after this moment.
+          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          tagged=true
+          if ! gh workflow run deploy-pages.yml --repo "$REPO" --ref main -f skip_regen=true -f dispatch_id="$DISPATCH_ID" 2> dispatch.err; then
+            cat dispatch.err
+            grep -q 'Unexpected inputs' dispatch.err || exit 1
+            echo "::notice::main's deploy-pages.yml has no dispatch_id input yet (dev not promoted): matching the run by time."
+            tagged=false
+            gh workflow run deploy-pages.yml --repo "$REPO" --ref main -f skip_regen=true
+          fi
+          run_id=""
+          for _ in $(seq 1 30); do
+            sleep 10
+            if [ "$tagged" = true ]; then
+              filter="[.[] | select(.displayTitle | endswith(\"($DISPATCH_ID)\"))][0].databaseId // empty"
+            else
+              filter="[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | .[0].databaseId // empty"
+            fi
+            run_id=$(gh run list --repo "$REPO" --workflow deploy-pages.yml --branch main \
+              --event workflow_dispatch --limit 30 --json databaseId,displayTitle,createdAt --jq "$filter")
+            [ -n "$run_id" ] && break
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::Dispatched deploy ($DISPATCH_ID) did not appear within 5 minutes."
+            exit 1
+          fi
+          echo "Waiting for $GITHUB_SERVER_URL/$REPO/actions/runs/$run_id"
+          if gh run watch "$run_id" --repo "$REPO" --interval 30 --exit-status > /dev/null; then
+            echo "::notice::Deploy run $run_id succeeded."
+            exit 0
+          fi
+          conclusion=$(gh run view "$run_id" --repo "$REPO" --json conclusion --jq .conclusion)
+          if [ "$conclusion" = "cancelled" ]; then
+            echo "::notice::Deploy run $run_id was superseded by a newer deploy, which builds the newer dev head."
+            exit 0
+          fi
+          echo "::error::Deploy run $run_id ended '$conclusion': $GITHUB_SERVER_URL/$REPO/actions/runs/$run_id"
+          exit 1
 
   # #648 FR1/FR2/AC1/AC4/AC7 — regenerate the published marketing screenshots
   # on the real-GPU runner before every deploy. Gated by `GPU_RUNNER_DISABLED`
@@ -83,6 +144,13 @@ jobs:
     # committed fallback otherwise.
     needs: [regen-marketing-shots]
     if: ${{ always() && github.ref == 'refs/heads/main' }}
+    # `actions: read` lets a failed dev build fetch the last good dev tree
+    # from the previous deploy's Pages artifact (#1177).
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: read
     # One deployment at a time; a newer run cancels an in-progress one. Kept
     # on this job, not the workflow, so a dev-branch run's redispatch job is
     # not cancelled by the run it starts (#1047).
@@ -166,11 +234,24 @@ jobs:
           ref: ${{ steps.dev_branch.outputs.sha }}
           path: dev-src
 
-      - name: Build the dev tree into docs/dev/
+      # #1177 FR2: checkout can only write inside the workspace, so move the
+      # dev tree out of it. Under the root checkout, Node walked up to the
+      # production node_modules and the dev build quietly borrowed main's
+      # dependencies; out here a missing dependency fails loudly.
+      - name: Move the dev tree out of the root checkout
         if: steps.dev_branch.outputs.sha != ''
-        working-directory: dev-src
+        run: mv dev-src "$RUNNER_TEMP/dev-src"
+
+      # #1177 FR1: `npm ci --include=dev` installs the dev tree's own full
+      # dependency set (build tools are devDependencies); NODE_ENV=production
+      # is set for the build alone. `continue-on-error` keeps the production
+      # half going; the run still fails at the end (see the last step).
+      - name: Build the dev tree into docs/dev/
+        id: dev_build
+        if: steps.dev_branch.outputs.sha != ''
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}/dev-src
         env:
-          NODE_ENV: production
           BASE_PATH: /virtualrow/dev
           VITE_DEPLOY_ENV: dev
           VITE_BUILD_SHA: ${{ steps.dev_branch.outputs.sha }}
@@ -182,10 +263,58 @@ jobs:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL_DEV }}
           VITE_C2_CLIENT_ID: ${{ vars.VITE_C2_CLIENT_ID }}
         run: |
-          npm ci
-          npm run build
-          mkdir -p ../docs/dev
-          cp -r build/. ../docs/dev/
+          set -euo pipefail
+          npm ci --include=dev
+          NODE_ENV=production npm run build
+          mkdir -p "$GITHUB_WORKSPACE/docs/dev/"
+          cp -r build/. "$GITHUB_WORKSPACE/docs/dev/"
+
+      # #1177 edge case: the dev build failed but production is fine. Publish
+      # production plus the dev tree an earlier deploy published, rather than
+      # dropping /virtualrow/dev/. Earlier runs are tried newest first: a run
+      # that ended red because of its dev build still published a good (or a
+      # carried-over) dev tree. Nothing left (artifacts expire after 14 days):
+      # publish production alone and say so.
+      - name: Keep the last good dev tree
+        if: steps.dev_build.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          rm -rf docs/dev
+          runs=$(gh run list --repo "$REPO" --workflow deploy-pages.yml --branch main \
+            --limit 20 --json databaseId --jq ".[].databaseId | select(. != ${{ github.run_id }})")
+          for run in $runs; do
+            rm -rf "$RUNNER_TEMP/last-pages" "$RUNNER_TEMP/last-site"
+            gh run download "$run" --repo "$REPO" -n github-pages -D "$RUNNER_TEMP/last-pages" 2>/dev/null || continue
+            mkdir -p "$RUNNER_TEMP/last-site"
+            tar -xf "$RUNNER_TEMP/last-pages/artifact.tar" -C "$RUNNER_TEMP/last-site" || continue
+            if [ -d "$RUNNER_TEMP/last-site/dev" ]; then
+              cp -r "$RUNNER_TEMP/last-site/dev" docs/dev
+              echo "::warning::Dev build failed: republishing the dev tree that run $run published."
+              exit 0
+            fi
+          done
+          echo "::warning::Dev build failed and no earlier dev tree is available: publishing production only."
+
+      # #1181 — the pre-baked landscape bundles. `landscape-bundles.yml` keeps
+      # them on the data-only `landscape-bundles` branch (v<schema>/<id>.json)
+      # and re-runs this deploy after each bake. Pages replaces the whole site
+      # on every deploy, so every deploy copies them in; both trees read them
+      # at /virtualrow/landscape/. No branch yet: the app goes live per course,
+      # as before.
+      - name: Add the landscape bundles (#1181)
+        run: |
+          set -eu
+          if git ls-remote --exit-code --heads origin landscape-bundles >/dev/null; then
+            git fetch --depth 1 origin landscape-bundles
+            mkdir -p docs/landscape
+            git archive FETCH_HEAD | tar -x -C docs/landscape
+            echo "::notice::Landscape bundles: $(find docs/landscape -name '*.json' ! -name index.json | wc -l) course file(s), $(du -sh docs/landscape | cut -f1)"
+          else
+            echo "::notice::No landscape-bundles branch yet: publishing without bundles."
+          fi
 
       # #648 FR5 / AC1 / AC9 — overlay the freshly regenerated screenshots on
       # top of docs/ before the Pages artifact is packed. The committed PNGs
@@ -221,6 +350,14 @@ jobs:
           echo "docs/ after overlay:"
           ls -lh docs/*.png
 
+      # #1258 D1-b — publish the marketing site. `npm run build` prerendered
+      # it from src/routes/(site)/ (copy in docs/site/content.json and
+      # docs/evolution/milestones.json); this copies the pages to the Pages
+      # root, makes the WebP derivatives of the shots just overlaid, and
+      # fails the deploy if a picture's size no longer matches its page.
+      - name: Publish the marketing site (#1258)
+        run: node scripts/publish-site.mjs
+
       # #648 AC5 — structural sanity on the published hero + gallery. Runs
       # against the actual files that will be published (whether fresh or
       # fallback). A blank/undersized hero fails the deploy.
@@ -255,6 +392,8 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: docs
+          # #1177: a later run whose dev build fails restores /dev/ from here.
+          retention-days: 14
 
       - name: Deploy to GitHub Pages (attempt 1)
         id: deployment_try_1
@@ -271,3 +410,31 @@ jobs:
         id: deployment
         if: steps.deployment_try_1.outcome == 'failure' && steps.deployment_try_2.outcome == 'failure'
         uses: actions/deploy-pages@v5
+
+      # #1177 FR5: the live trees must serve the commits just built. Pages'
+      # CDN caches for up to 10 minutes, so the script retries for that long.
+      # /dev/ is skipped when its build failed and the last good tree went out.
+      - name: Smoke check that the live trees serve the SHAs just built
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url || steps.deployment_try_2.outputs.page_url || steps.deployment_try_1.outputs.page_url }}
+          DEV_BUILT: ${{ steps.dev_build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          site="${PAGE_URL%/}/"
+          node scripts/check-deployed-sha.mjs "${site}app/" "${{ github.sha }}" &
+          app=$!
+          dev_status=0
+          if [ "$DEV_BUILT" = "true" ]; then
+            node scripts/check-deployed-sha.mjs "${site}dev/" "${{ steps.dev_branch.outputs.sha }}" || dev_status=$?
+          fi
+          wait "$app"
+          exit "$dev_status"
+
+      # #1177 AC2: production (and the last good dev tree) went out above, but
+      # a broken dev build must still turn this run red, and through the
+      # waiting redispatch job, the dev commit's check.
+      - name: Fail the run when the dev tree did not build
+        if: steps.dev_build.outcome == 'failure'
+        run: |
+          echo "::error::The dev tree (${{ steps.dev_branch.outputs.sha }}) failed to build. See 'Build the dev tree into docs/dev/'."
+          exit 1

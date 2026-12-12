@@ -3,7 +3,7 @@
   (unless `skipSet`) and reports the bundle getServices resolves, so a unit
   test can assert the provide/resolve and the no-provider fallback. Lives under
   src/__tests__, which coverage excludes. Reads props off the `$props()` object
-  once at init (not reactive destructuring) — a one-shot snapshot is the intent.
+  once at init (not tracked destructuring) — a one-shot snapshot is the intent.
 -->
 <script lang="ts">
   import type { Services } from '../../lib/ports';

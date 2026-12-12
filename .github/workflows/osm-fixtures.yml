@@ -1,0 +1,66 @@
+name: osm-fixtures
+
+# Bake the bundled demo route (rownative course 142, #1203) the way a signed-in
+# import gets it: the line from the app's own import + OSM waterway walk
+# (src/data/demoRouteCoordinates.ts), then the Overpass water and scenery,
+# Open-Meteo elevation and the #762 landscape record for that line
+# (public/assets/rownative/charles-demo-*.json). Overpass and Open-Meteo are
+# proxy-denied from the cloud session runner and the laptop RC VM, so the bake
+# runs here, where egress is open, and commits the result back to the branch
+# it ran on.
+#
+# Manual: Actions → osm-fixtures → Run workflow, on the branch to bake into
+# (dispatch needs this file on main). Re-run after bumping
+# vendored/rownative-142.json; the unit suite fails while the bundle and the
+# line disagree.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: osm-fixtures-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Bake the line (rownative import + OSM waterway walk)
+        run: npx vite-node scripts/bake-demo-route-geometry.ts
+
+      - name: Bake Overpass water + scenery, Open-Meteo elevation and the landscape
+        run: npx vite-node scripts/bake-demo-route-enrichment.ts
+
+      - name: Summarize
+        run: |
+          for f in public/assets/rownative/charles-demo-*.json; do
+            printf '%s: %s bytes (%s gzipped)\n' "$f" "$(wc -c <"$f")" "$(gzip -c "$f" | wc -c)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          head -4 src/data/demoRouteCoordinates.ts | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit bundle back to the branch
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/rownative/charles-demo-*.json src/data/demoRouteCoordinates.ts
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(demo): bake line, OSM, elevation and landscape for the Charles demo (#1203)"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

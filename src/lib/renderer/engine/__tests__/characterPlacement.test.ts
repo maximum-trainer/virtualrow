@@ -8,8 +8,8 @@ import {
   strokeAmplitude,
 } from '../characterPlacement';
 import type { RideFrame } from '../rideFrame';
-import { paceGhost, recordedGhost } from '../../../../components/rower3d/ghost';
-import { BASIN_TURN_LENGTH_M } from '../../plan/basinTurn';
+import { paceGhost, recordedGhost } from '../../../scene/ghost';
+import { BASIN_TURN_LENGTH_M, basinTurnLength } from '../../plan/basinTurn';
 
 // A straight 200 m route from origin heading −z. One sample per metre is
 // plenty for the assertions here.
@@ -161,8 +161,85 @@ describe('characterPlacement', () => {
     expect(placeGhost(out, curve, null, 60, 1000, 200, -2.5)).toBeNull();
   });
 
+  describe('#1191 FR1 — ghost follows the basin turn on a reversible row', () => {
+    it('reports direction = -1 once the ghost has rowed past the terminus', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      // A 2:00 pace ghost on a 100 m route after 60 s has rowed 250 m:
+      // 100 m up + basin + 150 m back down — direction is -1.
+      const info = placeGhost(out, curve, paceGhost(120), 60, 100, 200, -7, {
+        reversible: true,
+      });
+      expect(info).not.toBeNull();
+      expect(out.direction).toBe(-1);
+    });
+
+    it('leaves direction at +1 when reversible is off, and caps metres at the finish', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      const info = placeGhost(out, curve, paceGhost(120), 60, 100, 200, -7);
+      expect(info).not.toBeNull();
+      expect(out.direction).toBe(1);
+      // #1191 FR4: metres are capped at the route length.
+      expect(info!.metres).toBe(100);
+      expect(info!.finished).toBe(true);
+    });
+  });
+
+  describe('#1191 FR4 — ghost finished at the target distance', () => {
+    it('reports `finished: false` while still on the route', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      const info = placeGhost(out, curve, paceGhost(120), 30, 1000, 200, 0);
+      expect(info).not.toBeNull();
+      expect(info!.finished).toBe(false);
+      // 30 s @ 120 s/500 m → 125 m (uncapped).
+      expect(info!.metres).toBeCloseTo(125, 1);
+    });
+
+    it('stops a pace ghost at the route length and flags `finished`', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      // 60 s past the finish of a 100 m route.
+      const info = placeGhost(out, curve, paceGhost(120), 300, 100, 200, 0);
+      expect(info).not.toBeNull();
+      expect(info!.metres).toBe(100);
+      expect(info!.finished).toBe(true);
+      expect(out.progress).toBe(1);
+    });
+  });
+
   // strokePhase was replaced by the stateful `strokeClock` module in
   // #720 VP-02. See strokeClock.test.ts for integrated-phase coverage.
+
+  describe('#1183 FR6 — the turn sized to fit a narrow basin', () => {
+    it('keeps the player and the ghost inside a 6 m basin through the whole turn', () => {
+      const curve = straightCurve();
+      const basinTurn = { offset: 2.25, radius: 1.125 };
+      const length = basinTurnLength(basinTurn.offset, basinTurn.radius);
+      for (let i = 0; i <= 40; i += 1) {
+        const d = 200 + (length * i) / 40;
+        const boat = createPlacement();
+        placeBoat(boat, curve, makeFrame({ distanceMeters: d }), 200, 200, 0, { reversible: true, basinTurn });
+        // The finish basin is centred on (0, −200), radius 6 m, outward −Z.
+        expect(Math.hypot(boat.world[0], boat.world[2] + 200)).toBeLessThanOrEqual(6);
+        expect(boat.world[2]).toBeLessThanOrEqual(-200 + 1e-3);
+      }
+      const ghost = createPlacement();
+      placeGhost(ghost, curve, paceGhost(1), 0, 200, 200, -3, { reversible: true, basinTurn });
+      expect(ghost.direction).toBe(1);
+    });
+
+    it('rejoins the route reversed after exactly the sized turn', () => {
+      const curve = straightCurve();
+      const basinTurn = { offset: 2.25, radius: 1.125 };
+      const length = basinTurnLength(basinTurn.offset, basinTurn.radius);
+      const out = createPlacement();
+      placeBoat(out, curve, makeFrame({ distanceMeters: 200 + length + 50 }), 200, 200, 0, { reversible: true, basinTurn });
+      expect(out.direction).toBe(-1);
+      expect(out.progress).toBeCloseTo(0.75, 3);
+    });
+  });
 
   describe('reversible traversal (#748 FR3 / FR4)', () => {
     it('defaults direction to +1 and progress still clamps without the flag', () => {
@@ -292,6 +369,187 @@ describe('characterPlacement', () => {
       );
       expect(finished.progress).toBe(1);
       expect(finished.direction).toBe(1);
+    });
+  });
+
+  describe('placeBoat with motion option (#1167)', () => {
+    it('leaves modelMatrix translation on the smoothed path when no motion is passed', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(out, curve, makeFrame({ distanceMeters: 100 }), 200, 200);
+      expect(out.renderOffsetX).toBeCloseTo(0, 10);
+      expect(out.renderOffsetZ).toBeCloseTo(0, 10);
+      // Straight route down -z: the model matrix translation matches `world`.
+      expect(out.modelMatrix[12]).toBeCloseTo(out.world[0], 10);
+      expect(out.modelMatrix[14]).toBeCloseTo(out.world[2], 10);
+    });
+
+    it('offsets the rendered XZ along the tangent but keeps `world` on the smoothed path (FR1/FR5)', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 100 }),
+        200,
+        200,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 2,
+            pitchRad: 0,
+            balanceRollRad: 0,
+            yawDeltaRad: 0,
+            trimRad: 0,
+          },
+        },
+      );
+      // Tangent along -z → surge shifts the model matrix 2 m down -z,
+      // and `world` stays at the un-offset smoothed position (what the
+      // chase camera and wake/scenery streaming read).
+      expect(out.modelMatrix[14] - out.world[2]).toBeCloseTo(-2, 6);
+      expect(out.renderOffsetZ).toBeCloseTo(-2, 6);
+      expect(out.world[2]).toBeCloseTo(-100, 6);
+    });
+
+    it('stacks balance roll on top of the curvature roll (FR4)', () => {
+      const curve = straightCurve();
+      const base = createPlacement();
+      placeBoat(base, curve, makeFrame({ distanceMeters: 100 }), 200, 200);
+      // On a straight course the base roll is 0; introducing balance roll
+      // tilts local +Y toward +X (m[1] > 0).
+      const withRoll = createPlacement();
+      placeBoat(
+        withRoll,
+        curve,
+        makeFrame({ distanceMeters: 100 }),
+        200,
+        200,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 0,
+            pitchRad: 0,
+            balanceRollRad: 0.02,
+            yawDeltaRad: 0,
+            trimRad: 0,
+          },
+        },
+      );
+      expect(base.modelMatrix[1]).toBeCloseTo(0, 10);
+      expect(withRoll.modelMatrix[1]).toBeCloseTo(Math.sin(0.02), 6);
+    });
+
+    it('pitch + trim rotate the hull about its local X axis (FR3/FR7)', () => {
+      // Straight course down -z: local Z axis is world -Z. A positive X-axis
+      // rotation tilts the local Z toward +Y, i.e. m[6] (Y component of local Z)
+      // = sin(pitchTotal).
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 100 }),
+        200,
+        200,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 0,
+            pitchRad: 0.03,
+            balanceRollRad: 0,
+            yawDeltaRad: 0,
+            trimRad: -0.01,
+          },
+        },
+      );
+      // local Z = column 2: (m[2], m[6], m[10]). Local Z originally points to
+      // world -Z (m[10] = -1), so after an X-axis rotation by `t` its Y
+      // component is `-sin(t)`.
+      expect(out.modelMatrix[6]).toBeCloseTo(-Math.sin(0.02), 6);
+    });
+
+    it('yaw delta turns the heading into the bend (FR6)', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 100 }),
+        200,
+        200,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 0,
+            pitchRad: 0,
+            balanceRollRad: 0,
+            yawDeltaRad: 0.005,
+            trimRad: 0,
+          },
+        },
+      );
+      expect(out.heading).toBeCloseTo(Math.PI + 0.005, 6);
+    });
+
+    it('|roll| stays within 2° even with the full balance roll stacked on a sharp bend (AC3)', () => {
+      // Curvature of 1 rad/m is far beyond anything real; the base roll
+      // caps at 2°. Add the max balance roll (±0.5°) on top → still ≤ 2.5°,
+      // within the AC3 ±2° band for the base and well under capsize.
+      // Verify the base roll is capped: use a tightly turning polyline.
+      const pts = [vec3(0, 0, 0), vec3(0.5, 0, -1), vec3(1, 0, -0.5), vec3(1, 0, 0)];
+      const sharpCurve = new RouteCurve(pts, false);
+      const out = createPlacement();
+      placeBoat(
+        out,
+        sharpCurve,
+        makeFrame({ distanceMeters: 1 }),
+        2,
+        2,
+        0,
+        {
+          motion: {
+            surgeOffsetMetres: 0,
+            pitchRad: 0,
+            balanceRollRad: (0.5 * Math.PI) / 180, // max balance roll
+            yawDeltaRad: 0,
+            trimRad: 0,
+          },
+        },
+      );
+      // Base roll cap = 2°; balance adds ±0.5°. Combined magnitude is
+      // bounded by 2.5°, inside the AC4 ±(2° + ε) band.
+      const localYx = out.modelMatrix[1];
+      const localYy = out.modelMatrix[5];
+      const rollMagnitude = Math.abs(Math.atan2(localYx, localYy));
+      expect(rollMagnitude).toBeLessThanOrEqual((2.5 * Math.PI) / 180 + 1e-6);
+    });
+
+    it('motion is suppressed on the basin arc (reversible turn-around)', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      // Past the terminus with reversible on → the boat is on the basin arc.
+      placeBoat(
+        out,
+        curve,
+        makeFrame({ distanceMeters: 200 + BASIN_TURN_LENGTH_M * 0.25 }),
+        200,
+        200,
+        0,
+        {
+          reversible: true,
+          motion: {
+            surgeOffsetMetres: 5,
+            pitchRad: 0.05,
+            balanceRollRad: 0.02,
+            yawDeltaRad: 0.01,
+            trimRad: 0.01,
+          },
+        },
+      );
+      // Surge is zeroed on the arc; the loop pose decides the orientation.
+      expect(out.renderOffsetX).toBeCloseTo(0, 10);
+      expect(out.renderOffsetZ).toBeCloseTo(0, 10);
     });
   });
 

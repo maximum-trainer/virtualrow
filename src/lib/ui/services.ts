@@ -2,11 +2,11 @@
  * The production services bundle and the rower-target picker.
  *
  * Framework-free: this is the same wiring that `src/context/useServices.ts`
- * held for the React app, lifted out so it can be shared by the Svelte shell
+ * held for the pre-#542 app, lifted out so it can be shared by the Svelte shell
  * (#542 P1). Components depend on the {@link Services} *port* interface and
  * resolve the bundle through the Svelte services context (`servicesContext`),
  * never by importing the concrete `*Service` singletons directly — the same
- * rule `agents.md` sets for the React tree.
+ * rule `agents.md` sets for the pre-#542 tree.
  */
 import type { Services, RowerTargetPort } from '../ports';
 import { workoutService } from '../adapters/workoutService';
@@ -18,6 +18,7 @@ import { authService } from '../adapters/authService';
 import { rownativeService } from '../adapters/rownativeService';
 import { routeEnrichmentService } from '../adapters/routeEnrichmentService';
 import { pickLandscapeService } from '../adapters/landscapeService';
+import { landscapeBundleLoader } from '../adapters/landscapeBundleLoader';
 import { intervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import { intervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
 import { simulatorRowerTargetService } from '../adapters/simulatorRowerTargetService';
@@ -54,6 +55,7 @@ export const defaultServices: Services = {
   routeEnrichmentService,
   // #762 FR10: e2e runs never ask the network for a landscape.
   landscapeService: pickLandscapeService(testSeamsEnabled()),
+  landscapeBundles: landscapeBundleLoader,
   intervalsIcuActivityService,
   intervalsIcuWorkoutService,
   rowerTargets: simulatorRowerTargetService,

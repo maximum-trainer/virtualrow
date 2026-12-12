@@ -1,0 +1,263 @@
+/**
+ * #1146 RV-27 — the life on and by the water, as one engine module, so
+ * `rideScene.ts` only wires it in (it must stay under 1,500 lines, #1141):
+ *
+ * - FR2: ducks and swans that scatter from the boat (`wildlifeScene.ts`).
+ * - FR4: the coach launch beside a structured workout (`plan/coachLaunch.ts`).
+ * - FR3: walkers, runners and cyclists on the OSM towpaths (`figuresScene.ts`).
+ * - FR7: boathouse activity when the start is a club (`scenery/startVenue.ts`).
+ *
+ * Each kit GLB loads in the background and registers as a dynamic mesh on
+ * the scenery-mesh pass; until it has, its creatures still step (so the
+ * telemetry and the specs see them) but nothing draws.
+ */
+import type { RouteCurve, CurvePoint } from '../math/curve';
+import { mat4 } from '../math/mat4';
+import { vec3 } from '../math/vec3';
+import type { SceneryMeshInput, SceneryInstance } from '../passes/sceneryMesh';
+import type { TelemetryHandles } from './telemetry';
+import type { Furniture, SceneryModelId } from '../../scenery/courseFurniture';
+import type { RowingClub } from '../../utils/rowingClubs';
+import type { TowpathSample } from '../../utils/towpaths';
+import { COACH_LAUNCH_KIT_ID, COACH_LAUNCH_MESH_ID, createCoachLaunch, stepCoachLaunch } from '../plan/coachLaunch';
+import { BANK_LIFT_METRES } from '../plan/bankStrip';
+import { bankReliefAt } from '../plan/bankRelief';
+import {
+  BIRD_KIT_IDS,
+  WILDLIFE_DRAW_AHEAD_M,
+  WILDLIFE_MAX_INSTANCES,
+  createWildlifeScene,
+  routeFrameMatrix,
+} from './wildlifeScene';
+import { FIGURE_DRAW_AHEAD_M, FIGURE_KIT_IDS, createFiguresScene, figureMeshCapacity, type FigureKitId } from './figuresScene';
+import { LANDING_STAGE, planStartVenueFigures, startClubFor, type VenueKitPlacement } from '../../scenery/startVenue';
+
+/** A decoded kit model, as the scene's loader returns it. */
+export interface SceneLifeModel {
+  positions: Float32Array;
+  normals: Float32Array;
+  indices: Uint16Array | Uint32Array;
+  colors: Float32Array;
+  baseColor: [number, number, number, number];
+}
+
+export interface SceneLifeInput {
+  routeCurve: RouteCurve;
+  totalDistanceMeters: number;
+  routeKey: string;
+  /** The render tier (the towpath figures draw at medium and above). */
+  tier: string;
+  waterEdgesForProgress?: ((progress: number) => { left: number; right: number }) | undefined;
+  reliefForProgress?: ((progress: number) => number) | undefined;
+  towpathForProgress?: ((progress: number, side: 'left' | 'right') => TowpathSample | null) | undefined;
+  rowingClubs?: readonly RowingClub[] | undefined;
+  telemetry: Pick<TelemetryHandles, 'wildlife' | 'coachLaunch' | 'figures'>;
+}
+
+export interface SceneLifeFrame {
+  /** Scene clock, seconds. */
+  time: number;
+  /** The player's boat, metres along the course, and its direction of travel. */
+  boatS: number;
+  direction: 1 | -1;
+  /** A structured workout is running (the coach launch comes out). */
+  structuredWorkout: boolean;
+  finished: boolean;
+}
+
+export interface SceneLife {
+  /**
+   * #1146 FR7 — given the route's composed venue-kit placements, find a club
+   * at the start; if there is one, add its people and return the furniture
+   * (pontoon, moored launch, boat rack) to place with the course's.
+   */
+  startVenueFurniture(placements: readonly VenueKitPlacement[]): Furniture[];
+  /** Loads and registers every kit the life needs. */
+  loadKits(
+    load: (id: string) => Promise<SceneLifeModel>,
+    pass: { register(input: SceneryMeshInput): void },
+    isDisposed: () => boolean,
+  ): void;
+  /** Steps everything and hands this frame's instances to the pass. */
+  update(frame: SceneLifeFrame, pass: { setInstances(id: string, instances: readonly SceneryInstance[]): void }): void;
+  /** Test seam: put a bird `aheadM` in front of the boat, `lateralM` off the line. */
+  placeBird(kind: 'duck' | 'swan', boatS: number, aheadM: number, lateralM: number): void;
+}
+
+const edgeOn = (
+  edges: SceneLifeInput['waterEdgesForProgress'],
+  progress: number,
+  side: 'left' | 'right',
+): number => {
+  const e = edges?.(progress);
+  return e ? (side === 'left' ? e.left : e.right) : 10;
+};
+
+export const createSceneLife = (input: SceneLifeInput): SceneLife => {
+  const { routeCurve, totalDistanceMeters, telemetry } = input;
+  const wildlife = createWildlifeScene(routeCurve, totalDistanceMeters, input.routeKey);
+  telemetry.wildlife.total = wildlife.telemetry.total;
+  const coachLaunch = createCoachLaunch();
+  const coachLaunchMat = [mat4()];
+  const scratch: CurvePoint = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  const towpathForProgress = input.towpathForProgress;
+  const figures = createFiguresScene({
+    curve: routeCurve,
+    totalMetres: totalDistanceMeters,
+    routeKey: input.routeKey,
+    towpathAt: towpathForProgress ? (s, side) => towpathForProgress(s / totalDistanceMeters, side) : undefined,
+    // Past the drawn water's edge, on the bank's relief.
+    placeOnBank: (s, side, offsetMeters) => {
+      const progress = Math.max(0, Math.min(1, s / totalDistanceMeters));
+      const edge = edgeOn(input.waterEdgesForProgress, progress, side);
+      const out = Math.max(offsetMeters, edge + 1.5);
+      return {
+        d: side === 'left' ? -out : out,
+        y: BANK_LIFT_METRES + bankReliefAt(input.reliefForProgress?.(progress) ?? 0, out - edge),
+      };
+    },
+    tier: input.tier,
+  });
+  telemetry.figures.total = figures.telemetry.total;
+  telemetry.figures.startVenue = null;
+  const registered = new Set<string>();
+  let coachLaunchRegistered = false;
+  let lastTime = -1;
+
+  const registerDynamic = (
+    pass: { register(input: SceneryMeshInput): void },
+    id: string,
+    m: SceneLifeModel,
+    maxInstances: number,
+    drawDistanceMetres?: number,
+  ): void => {
+    pass.register({
+      id,
+      positions: m.positions,
+      normals: m.normals,
+      indices: m.indices,
+      colors: m.colors,
+      baseColor: m.baseColor,
+      maxInstances,
+      // Small, and moving every frame: no shadow, drawn near only.
+      castsShadow: false,
+      dynamic: true,
+      sway: 'none',
+      ...(drawDistanceMetres !== undefined ? { drawDistanceMetres } : {}),
+    });
+  };
+
+  return {
+    startVenueFurniture(placements) {
+      const club = startClubFor({ placements, clubs: input.rowingClubs, routeMeters: totalDistanceMeters });
+      telemetry.figures.startVenue = club ? { name: club.name, side: club.side, source: club.source } : null;
+      if (!club) return [];
+      const stageMid = (LANDING_STAGE[0] + LANDING_STAGE[1]) / 2;
+      const at = (m: number) => Math.min(1, m / totalDistanceMeters);
+      const edge = edgeOn(input.waterEdgesForProgress, at(stageMid), club.side);
+      figures.add(planStartVenueFigures(club.side, edge, BANK_LIFT_METRES));
+      telemetry.figures.total = figures.telemetry.total;
+      return [
+        { id: 'a03-pontoon-floating-dock' as SceneryModelId, progress: at(stageMid), side: club.side, kind: 'furniture' },
+        { id: 'a08-umpire-launch' as SceneryModelId, progress: at(stageMid + 8), side: club.side, kind: 'furniture' },
+        {
+          id: 'b04-boat-rack-outdoor' as SceneryModelId,
+          progress: at(LANDING_STAGE[1] + 6),
+          side: club.side,
+          kind: 'furniture',
+          lateralOffsetMeters: edge + 14,
+        },
+      ];
+    },
+    loadKits(load, pass, isDisposed) {
+      // The coach launch: the a08 kit as its own dynamic mesh (the
+      // course-furniture a08 instances stay static and cull-celled).
+      void load(COACH_LAUNCH_KIT_ID)
+        .then((m) => {
+          if (isDisposed()) return;
+          pass.register({
+            id: COACH_LAUNCH_MESH_ID,
+            positions: m.positions,
+            normals: m.normals,
+            indices: m.indices,
+            colors: m.colors,
+            baseColor: m.baseColor,
+            maxInstances: 1,
+            dynamic: true,
+            sway: 'none',
+          });
+          coachLaunchRegistered = true;
+        })
+        .catch(() => {
+          telemetry.coachLaunch.kitFailed = true;
+        });
+      for (const id of Object.values(BIRD_KIT_IDS)) {
+        void load(id)
+          .then((m) => {
+            if (isDisposed()) return;
+            registerDynamic(pass, id, m, WILDLIFE_MAX_INSTANCES, WILDLIFE_DRAW_AHEAD_M);
+            registered.add(id);
+          })
+          .catch(() => {
+            // The birds are life, not furniture: a failed kit leaves them undrawn.
+            telemetry.wildlife.kitFailed += 1;
+          });
+      }
+      // The figure parts load only where someone will be drawn.
+      if (figures.figures.length === 0) return;
+      for (const id of Object.values(FIGURE_KIT_IDS)) {
+        void load(id)
+          .then((m) => {
+            if (isDisposed()) return;
+            registerDynamic(pass, id, m, figureMeshCapacity(id as FigureKitId), FIGURE_DRAW_AHEAD_M);
+            registered.add(id);
+          })
+          .catch(() => {
+            telemetry.figures.kitFailed += 1;
+          });
+      }
+    },
+    update(frame, pass) {
+      const dt = lastTime < 0 ? 0 : Math.max(0, frame.time - lastTime);
+      lastTime = frame.time;
+      // FR4 — the coach launch holds station on the stroke side.
+      stepCoachLaunch(coachLaunch, frame.structuredWorkout && !frame.finished, frame.boatS, frame.direction, dt);
+      if (coachLaunchRegistered) {
+        if (coachLaunch.visible) {
+          const heading = frame.direction === 1 ? 0 : Math.PI;
+          const lift = 0.03 * Math.sin(frame.time * 1.7);
+          routeFrameMatrix(coachLaunchMat[0]!, routeCurve, totalDistanceMeters, coachLaunch.s, coachLaunch.d, heading, lift, scratch);
+          pass.setInstances(COACH_LAUNCH_MESH_ID, coachLaunchMat);
+        } else {
+          pass.setInstances(COACH_LAUNCH_MESH_ID, []);
+        }
+      }
+      const ct = telemetry.coachLaunch;
+      ct.visible = coachLaunch.visible;
+      ct.s = coachLaunch.s;
+      ct.lateral = coachLaunch.d;
+      ct.gapM = coachLaunch.s - frame.boatS;
+      // FR2 — the birds near the boat scatter from it.
+      for (const [id, mats] of wildlife.update(frame.boatS, frame.time, dt)) {
+        if (registered.has(id)) pass.setInstances(id, mats);
+      }
+      const wt = telemetry.wildlife;
+      wt.total = wildlife.telemetry.total;
+      wt.drawn = wildlife.telemetry.drawn;
+      wt.scattered = wildlife.telemetry.scattered;
+      wt.near = wildlife.telemetry.near.map((n) => ({ ...n }));
+      // FR3 / FR7 — the people on the bank.
+      for (const [id, mats] of figures.update(frame.boatS, dt)) {
+        if (registered.has(id)) pass.setInstances(id, mats);
+      }
+      const ft = telemetry.figures;
+      ft.total = figures.telemetry.total;
+      ft.drawn = figures.telemetry.drawn;
+      ft.parts = figures.telemetry.parts;
+      ft.near = figures.telemetry.near.slice(0, 8).map((n) => ({ ...n }));
+    },
+    placeBird(kind, boatS, aheadM, lateralM) {
+      wildlife.place(kind, boatS, aheadM, lateralM);
+    },
+  };
+};

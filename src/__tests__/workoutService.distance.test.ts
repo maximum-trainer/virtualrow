@@ -8,9 +8,9 @@ import type { PM5Data } from '../lib/types/index';
  * These accompany the investigation in
  *   issue: "activity distance may not be calculated correctly".
  *
- * IMPORTANT: The React display must always read `workoutService.getCurrentSession()` to
- * build the state update (not `{ ...prevReactStateCopy }`).  After the first state spread,
- * React state points to a snapshot copy — subsequent spreads of *that copy* will freeze
+ * IMPORTANT: The pre-#542 display must always read `workoutService.getCurrentSession()` to
+ * build the state update (not `{ ...prevStateCopy }`).  After the first state spread,
+ * pre-#542 state points to a snapshot copy — subsequent spreads of *that copy* will freeze
  * distance at its value at first-spread time (typically 0).
  */
 
@@ -118,14 +118,14 @@ describe('WorkoutService — distance handling (regressions)', () => {
   });
 
   it('getCurrentSession() always returns the live mutated session, not a snapshot', () => {
-    // Regression: React display must call getCurrentSession() to build state updates.
-    // If you spread a React-state copy (prev => { ...prev }) the second spread will
+    // Regression: pre-#542 display must call getCurrentSession() to build state updates.
+    // If you spread a framework-state copy (prev => { ...prev }) the second spread will
     // re-use the first snapshot distance, freezing it at its initial value (0).
     const svc = new WorkoutService();
     svc.startSession('r-live', 'Live Session');
 
     svc.updateSessionWithPM5Data(pm5({ distance: 0, elapsedTime: 0 }));
-    // Simulate what React does on first render tick: take a snapshot copy
+    // Simulate what a UI does on its first render tick: take a snapshot copy
     const snapshot1 = { ...svc.getCurrentSession()! };
     expect(snapshot1.distance).toBe(0);
 

@@ -1,0 +1,604 @@
+"""Tier F: the generic biome kit (bank edges, landforms, scatter, water dressing, infrastructure, backdrop).
+
+Split out of `scripts/build_scenery.py` (#1141 FR2); statements are verbatim."""
+import cadquery as cq  # noqa: F401
+import sys, os, math, traceback, tempfile, random  # noqa: F401,E401
+from pathlib import Path  # noqa: F401
+import numpy as np  # noqa: F401
+import json as _json  # noqa: F401
+import struct as _struct  # noqa: F401
+
+from .palette import (  # noqa: F401
+    ALGAE2,
+    BENCH_END,
+    BENCH_SLAT,
+    BIN,
+    BLACK,
+    BLUFF,
+    BOARDS,
+    BOLLARD,
+    BRAMBLE,
+    BR_STEM,
+    BUOY_YEL,
+    CANOPY,
+    CAP,
+    CLIFF,
+    CONCRETE,
+    COPING,
+    CRUISER_CAN,
+    CRUISER_TRIM,
+    DEADFALL,
+    DINGHY_GUN,
+    DINGHY_INT,
+    DITCH,
+    DRIFT,
+    FERN,
+    FIELD,
+    FLAG_RED,
+    FLW_P,
+    FLW_W,
+    FLW_Y,
+    FOAM,
+    GRASS,
+    GRASSLIP,
+    GRAVEL,
+    GRILLE,
+    GUANO,
+    HEDGE,
+    HEDGEROW,
+    HILLFAR,
+    HULL_WHITE,
+    INSUL,
+    ISLBASE,
+    ISLCAN,
+    JOINTS,
+    LAMP_COL,
+    LANTERN,
+    LICHEN,
+    LILY,
+    LILY_FL,
+    MARRAM,
+    MOSS,
+    MUD,
+    MUDWET,
+    NL_PILE,
+    PEBBLE2,
+    POST_GREY,
+    PYLON,
+    REED,
+    REED_HEAD,
+    ROCK,
+    ROOT,
+    RUST,
+    SAND,
+    SCREE,
+    SCRUBG,
+    SHADOW,
+    SHEET_STEEL,
+    SHINGLE,
+    SILT,
+    SKYLINE,
+    SOIL,
+    SPLIT,
+    STAIN,
+    STONE_WALL,
+    STRAND,
+    STRATA,
+    STREAMER,
+    TELE,
+    TIMBER,
+    TREELINE,
+    VERGE,
+    WEED,
+    WEEDMAT,
+    WETBAND,
+    WETSAND,
+    WHITE,
+    WIRE,
+)
+from .core import (  # noqa: F401
+    box,
+    cone,
+    cyl,
+    ellipsoid,
+    strut,
+)
+
+# ============================================================
+# TIER F - generic biome kit (bank edges + scatter)
+# ============================================================
+def f01():
+    # earth-cut bank, tiles at 8m
+    parts=[]
+    bank=(cq.Workplane("XZ").polyline([(0,0),(8000,0),(8000,2500),(6000,2500),(3000,800),(0,800),(0,0)]).close()
+          .extrude(3000)).translate((-4000,0,0)).rotate((0,0,0),(0,0,1),0)
+    # orient so face towards +Y; build as profile in XZ extruded along Y
+    bank=(cq.Workplane("YZ").polyline([(0,0),(0,2500),(1200,2500),(2200,900),(3000,400),(3000,0),(0,0)]).close()
+          .extrude(8000).translate((-4000,-1500,0)))
+    parts.append((bank, SOIL))
+    lip=cq.Workplane("XY").box(8000,1400,180).translate((0,-800,2500))
+    parts.append((lip, GRASSLIP))
+    roots=None
+    for xo in range(-3500,3501,900):
+        rt=cq.Workplane("XY").box(60,500,120).translate((xo,-100,2350))
+        roots=rt if roots is None else roots.union(rt)
+    parts.append((roots, ROOT))
+    return "f", "8000 x 3000 x 2500mm (tiles)", parts
+
+def f02():
+    # shingle shelf
+    parts=[]
+    shelf=(cq.Workplane("YZ").polyline([(0,0),(0,300),(6000,1000),(6000,0),(0,0)]).close()
+           .extrude(8000).translate((-4000,-3000,0)))
+    parts.append((shelf, SHINGLE))
+    wet=cq.Workplane("XY").box(8000,1500,120).translate((0,-2400,240))
+    parts.append((wet, WETBAND))
+    return "f", "8000 x 6000 x 1000mm (tiles)", parts
+
+def f03():
+    # reed margin
+    parts=[]
+    silt=(cq.Workplane("YZ").polyline([(0,0),(0,400),(5000,1500),(5000,0),(0,0)]).close()
+          .extrude(8000).translate((-4000,-2500,0)))
+    parts.append((silt, SILT))
+    reeds=None
+    import random; random.seed(3)
+    for i in range(60):
+        x=random.uniform(-3800,3800); y=random.uniform(-2400,-200)
+        h=random.uniform(1200,1800)
+        r=cq.Workplane("XY").rect(20,20).extrude(h).translate((x,y,300))
+        reeds=r if reeds is None else reeds.union(r)
+    parts.append((reeds, REED))
+    return "f", "8000 x 5000 x 1500mm (tiles)", parts
+
+def f04():
+    # masonry canal wall
+    parts=[]
+    wall=cq.Workplane("XY").box(8000,800,2500).translate((0,0,1250))
+    parts.append((wall, STONE_WALL))
+    parts.append((cq.Workplane("XY").box(8000,1000,250).translate((0,0,2500+125)), COPING))
+    parts.append((cq.Workplane("XY").box(8000,820,250).translate((0,0,300)), ALGAE2))
+    # weep holes
+    weeps=None
+    for xo in range(-3000,3001,1000):
+        w=cq.Workplane("XZ").circle(60).extrude(-820).translate((xo,410,700))
+        weeps=w if weeps is None else weeps.union(w)
+    parts.append((weeps, BLACK))
+    return "f", "8000 x 800 x 2500mm (tiles)", parts
+
+def f18():
+    parts=[]
+    import random; random.seed(1)
+    blades=None; tips=None
+    for i in range(9):
+        ang=i*40+random.uniform(-8,8); r=60+(i%3)*70
+        x=r*math.cos(math.radians(ang)); y=r*math.sin(math.radians(ang))
+        h=380+(i%4)*60
+        lean=random.uniform(-40,40)
+        b=cq.Workplane("XY").rect(16,7).extrude(h).translate((x,y,0)).rotate((x,y,0),(1,0,0),lean/5)
+        blades=b if blades is None else blades.union(b)
+    parts.append((blades, GRASS))
+    return "f", "500 x 500 x 600mm", parts
+
+def f20():
+    parts=[]
+    import random; random.seed(2)
+    stems=None
+    for i in range(12):
+        x=random.uniform(-400,400); y=random.uniform(-400,400)
+        h=random.uniform(1900,2500)
+        s=cq.Workplane("XY").rect(22,22).extrude(h).translate((x,y,0))
+        stems=s if stems is None else stems.union(s)
+    parts.append((stems, REED))
+    heads=None
+    random.seed(2)
+    for i in range(12):
+        x=random.uniform(-400,400); y=random.uniform(-400,400)
+        h=random.uniform(1900,2500)
+        hd=cq.Workplane("XY").rect(40,40).workplane(offset=350).rect(8,8).loft().translate((x,y,h))
+        heads=hd if heads is None else heads.union(hd)
+    parts.append((heads, REED_HEAD))
+    return "f", "1200 x 1200 x 2500mm", parts
+
+def f21():
+    parts=[]
+    b1=cq.Workplane("XY").box(800,600,500).edges().fillet(90).translate((-300,-200,250-40))
+    b2=cq.Workplane("XY").box(600,500,400).edges().fillet(70).translate((400,100,200-30))
+    b3=cq.Workplane("XY").box(400,350,300).edges().fillet(55).translate((0,400,150-20))
+    parts.append((b1.union(b2).union(b3), ROCK))
+    moss=cq.Workplane("XY").box(760,120,60).translate((-300,-260,470))
+    parts.append((moss, MOSS))
+    return "f", "1800 x 1400 x 900mm", parts
+
+def f25():
+    # bramble scrub mound
+    parts=[]
+    import random; random.seed(5)
+    mound=cq.Workplane("XY").sphere(1000)
+    from OCP.gp import gp_GTrsf
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_GTransform
+    gt=gp_GTrsf(); gt.SetValue(3,3,0.7); gt.SetValue(1,1,1.0)
+    m=cq.Shape(BRepBuilderAPI_GTransform(mound.val().wrapped,gt,True).Shape()).translate((0,0,300))
+    parts.append((m, BRAMBLE))
+    stems=None
+    for i in range(10):
+        ang=random.uniform(0,360); r=random.uniform(200,900)
+        x=r*math.cos(math.radians(ang)); y=r*math.sin(math.radians(ang))
+        s=cq.Workplane("XY").rect(15,15).extrude(random.uniform(600,1300)).translate((x,y,0)).rotate((x,y,0),(1,0,0),random.uniform(-25,25))
+        stems=s if stems is None else stems.union(s)
+    parts.append((stems, BR_STEM))
+    return "f", "2000 x 2000 x 1400mm", parts
+
+def f33():
+    parts=[]
+    posts=None
+    for xo in (-1500,1500):
+        p=cq.Workplane("XY").box(80,80,1200).translate((xo,0,600))
+        posts=p if posts is None else posts.union(p)
+    rails=None
+    for z in (300,600,1000):
+        rl=cq.Workplane("XY").box(3000,60,40).translate((0,0,z))
+        rails=rl if rails is None else rails.union(rl)
+    parts.append((posts.union(rails), TIMBER))
+    return "f", "3000 x 100 x 1200mm (tiles)", parts
+
+def f37():
+    parts=[]
+    ends=None
+    for xo in (-800,800):
+        e=cq.Workplane("XY").box(50,500,400).translate((xo,0,200))
+        for yo in (-200,200):
+            leg=cq.Workplane("XY").box(50,50,400).translate((xo,yo,200))
+            e=e.union(leg)
+        ends=e if ends is None else ends.union(e)
+    arms=None
+    for xo in (-800,800):
+        a=cq.Workplane("XY").box(50,500,40).translate((xo,0,840))
+        arms=a if arms is None else arms.union(a)
+    parts.append((ends.union(arms), BENCH_END))
+    slats=None
+    for i in range(5):
+        s=cq.Workplane("XY").box(1600,60,25).translate((0,-200+i*100,430))
+        slats=s if slats is None else slats.union(s)
+    for i in range(4):
+        s=cq.Workplane("XY").box(1600,25,60).translate((0,-250,520+i*100))
+        slats=slats.union(s)
+    parts.append((slats, BENCH_SLAT))
+    return "f", "1800 x 600 x 900mm", parts
+
+# --- Tier F1 bank edges ---
+def f05():  # steel sheet piling 8x0.5x3
+    p=[]
+    for i in range(17):                                            # corrugated ribs
+        x=-4000+i*500
+        d=250 if i%2 else 400
+        p.append((box(480,d,3000,(x,0,1500)), SHEET_STEEL))
+    p.append((box(8000,600,300,(0,0,3050)), CAP))                  # capping beam
+    p.append((box(8000,500,400,(0,0,300)), RUST))                  # rust bloom waterline
+    return "f","8000 x 500 x 3000mm (tiles)",p
+
+def f06():  # sandy foreshore 8x8x1.2
+    p=[]
+    wedge=(cq.Workplane("YZ").polyline([(0,0),(0,400),(8000,1200),(8000,0),(0,0)]).close()
+           .extrude(8000).translate((-4000,-4000,0)))
+    p.append((wedge, SAND))
+    p.append((box(8000,1600,120,(0,-3200,240)), WETSAND))          # wet sand
+    random.seed(21)
+    tufts=None
+    for i in range(14):
+        x=random.uniform(-3800,3800); y=random.uniform(2500,3800)
+        t=cq.Workplane("XY").rect(30,30).extrude(random.uniform(300,500)).translate((x,y,1000))
+        tufts=t if tufts is None else tufts.union(t)
+    p.append((tufts, MARRAM))                                      # marram on dune lip
+    return "f","8000 x 8000 x 1200mm (tiles)",p
+
+def f07():  # boulder shore 8x4x2
+    p=[]; random.seed(22)
+    for i in range(9):
+        x=random.uniform(-3600,3600); y=random.uniform(-1600,1600)
+        r=random.uniform(400,800)
+        p.append((ellipsoid(r,r*0.8,r*0.7,(x,y,r*0.5)), ROCK))
+    p.append((box(8000,3800,300,(0,-1000,250)), WEED))             # weed below water
+    p.append((box(8000,1200,120,(0,1400,900)), LICHEN))            # lichen above water
+    return "f","8000 x 4000 x 2000mm (tiles)",p
+
+def f08():  # timber pile revetment 8x1x1.8
+    p=[]
+    for x in range(-3800,3801,600):
+        p.append((box(180,180,1800,(x,-300,900)), NL_PILE))        # piles
+    for z in (600,1200,1700):
+        p.append((box(8000,120,300,(0,0,z)), BOARDS))              # horizontal boards
+    p.append((box(8000,1000,150,(0,0,1800)), GRASS))               # grass over top
+    return "f","8000 x 1000 x 1800mm (tiles)",p
+
+def f09():  # stepped concrete embankment 8x3x2.5
+    p=[]
+    for i in range(3):
+        p.append((box(8000,3000-i*900,800,(0,-i*450,400+i*800)), CONCRETE))  # treads
+    for x in range(-3500,3501,1000):
+        p.append((box(150,60,700,(x,1400,2600)), JOINTS))          # expansion joints / handrail sockets
+    return "f","8000 x 3000 x 2500mm (tiles)",p
+
+# --- Tier F2 landform masses ---
+def f10():  # rolling meadow ridge 60x40x12
+    p=[]
+    p.append((ellipsoid(20000,22000,12000,(-14000,0,-4000)), GRASS))
+    p.append((ellipsoid(18000,20000,11000,(16000,0,-3000)), GRASS))
+    p.append((box(60000,1500,2500,(0,0,10500)), HEDGE))            # hedge line on crest
+    return "f","60000 x 40000 x 12000mm (tiles)",p
+
+def f11():  # wooded hillside 80x50x30
+    p=[]; random.seed(31)
+    for i in range(9):
+        x=random.uniform(-35000,35000); y=random.uniform(-20000,20000)
+        r=random.uniform(9000,15000)
+        col=CANOPY if (x<10000 or y<8000) else SHADOW   # two clearings implied by gaps
+        p.append((ellipsoid(r,r,r*0.75,(x,y,r*0.4)), col))
+    p.append((ellipsoid(42000,26000,6000,(0,0,-2000)), SHADOW))    # base slope mass
+    return "f","80000 x 50000 x 30000mm (tiles)",p
+
+def f12():  # steep bluff 60x25x25
+    p=[]
+    mass=(cq.Workplane("YZ").polyline([(0,0),(0,25000),(12000,25000),(25000,3000),(25000,0),(0,0)]).close()
+          .extrude(60000).translate((-30000,-12500,0)))
+    p.append((mass, BLUFF))
+    for z in (8000,14000,20000):
+        p.append((box(60000,600,800,(0,-9000,z)), STRATA))         # strata bands
+    p.append((ellipsoid(30000,6000,3000,(0,8000,1500)), SCREE))    # scree at toe
+    return "f","60000 x 25000 x 25000mm",p
+
+def f13():  # cliff face 40x15x40
+    p=[]
+    p.append((box(40000,15000,40000,(0,0,20000)), CLIFF))
+    for x in range(-18000,18001,4000):                             # columnar jointing
+        p.append((box(400,15200,40000,(x,0,20000)), STRATA))
+    for x in range(-16000,16001,7000):                             # guano streaks upper third
+        p.append((box(1500,200,12000,(x,7600,32000)), GUANO))
+    return "f","40000 x 15000 x 40000mm",p
+
+def f14():  # polder flat 100x60x1.5
+    p=[]
+    p.append((box(100000,60000,1500,(0,0,750)), FIELD))
+    p.append((box(100000,2000,1400,(0,-28000,350)), DITCH))        # drainage ditch
+    for x in range(-48000,48001,6000):                             # fence line
+        p.append((box(150,150,1200,(x,26000,2100)), NL_PILE))
+    return "f","100000 x 60000 x 1500mm (tiles)",p
+
+def f15():  # mid-channel sandbank 30x8x1.2
+    p=[]
+    p.append((ellipsoid(15000,4000,1200,(0,0,300)), GRAVEL))
+    p.append((ellipsoid(3000,2500,2500,(11000,0,1200)), SCRUBG))   # willow scrub at one end
+    return "f","30000 x 8000 x 1200mm (sits in water)",p
+
+def f16():  # wooded river island 45x20x18
+    p=[]
+    p.append((ellipsoid(22000,10000,4000,(0,0,0)), ISLBASE))       # earth base
+    random.seed(33)
+    for i in range(6):
+        x=random.uniform(-16000,16000); y=random.uniform(-6000,6000)
+        r=random.uniform(5000,8000)
+        p.append((ellipsoid(r,r,r*0.8,(x,y,r*0.5+2000)), ISLCAN))
+    p.append((strut((18000,3000,1500),(24000,6000,800),400), DRIFT))  # fallen tree upstream tip
+    return "f","45000 x 20000 x 18000mm (sits in water)",p
+
+def f17():  # tidal mudflat 30x12x0.8
+    p=[]
+    p.append((box(30000,12000,600,(0,0,300)), MUD))
+    for x in range(-12000,12001,6000):                             # drainage channels
+        p.append((box(400,12000,300,(x,0,500)), MUDWET))
+    p.append((box(30000,600,200,(0,5000,650)), STRAND))            # strand line of debris
+    return "f","30000 x 12000 x 800mm (tiles)",p
+
+# --- Tier F3 ground scatter ---
+def f19():  # flower meadow patch 0.8x0.8x0.5
+    p=[]; random.seed(41); base=None
+    for i in range(12):
+        x=random.uniform(-350,350); y=random.uniform(-350,350)
+        s=cq.Workplane("XY").rect(14,14).extrude(random.uniform(350,480)).translate((x,y,0))
+        base=s if base is None else base.union(s)
+    p.append((base, GRASS))
+    random.seed(41)
+    cols=[FLW_Y,FLW_P,FLW_W]
+    for i in range(12):
+        x=random.uniform(-350,350); y=random.uniform(-350,350)
+        h=random.uniform(350,480)
+        p.append((ellipsoid(45,45,35,(x,y,h)), cols[i%3]))         # flower heads
+    return "f","800 x 800 x 500mm",p
+
+def f22():  # shingle scatter 2x2x0.12
+    p=[]; random.seed(42); a=None; b=None
+    for i in range(40):
+        x=random.uniform(-950,950); y=random.uniform(-950,950)
+        r=random.uniform(40,90)
+        peb=ellipsoid(r,r*0.8,r*0.4,(x,y,r*0.2))
+        if i%2: a=peb if a is None else a.fuse(peb)
+        else:   b=peb if b is None else b.fuse(peb)
+    p.append((a, SHINGLE)); p.append((b, PEBBLE2))
+    return "f","2000 x 2000 x 120mm",p
+
+def f23():  # driftwood log 3.5x0.5x0.5
+    p=[(strut((-1750,0,250),(1750,0,300),250), DRIFT)]             # main log
+    p.append((strut((200,0,300),(900,600,600),90), DRIFT))         # stub branches
+    p.append((strut((-400,0,280),(-700,-500,520),80), DRIFT))
+    p.append((ellipsoid(260,260,260,(1750,0,300)), SPLIT))         # split end
+    return "f","3500 x 500 x 500mm",p
+
+def f24():  # deadfall branch pile 2.5x1.5x0.8
+    p=[]; random.seed(43)
+    for i in range(10):
+        x1=random.uniform(-1000,1000); y1=random.uniform(-600,600)
+        x2=x1+random.uniform(-800,800); y2=y1+random.uniform(-500,500)
+        z1=random.uniform(0,200); z2=random.uniform(200,700)
+        p.append((strut((x1,y1,z1),(x2,y2,z2),random.uniform(50,90)), DEADFALL))
+    return "f","2500 x 1500 x 800mm",p
+
+def f26():  # fern clump 0.9x0.9x0.7
+    p=[]
+    for i in range(8):
+        a=math.radians(i*45); x=math.cos(a)*120; y=math.sin(a)*120
+        frond=box(70,25,650,(x,y,0)).rotate((x,y,0),(math.cos(a+1.57),math.sin(a+1.57),0),35)
+        p.append((frond, FERN))
+    return "f","900 x 900 x 700mm",p
+
+# --- Tier F4 water-surface dressing ---
+def f27():  # lily-pad raft 3x2.5x0.15
+    p=[]; random.seed(51); pads=None
+    for i in range(14):
+        x=random.uniform(-1400,1400); y=random.uniform(-1150,1150)
+        r=random.uniform(250,450)
+        pad=cyl(r,80,(x,y,0))
+        pads=pad if pads is None else pads.fuse(pad)
+    p.append((pads, LILY))
+    for (x,y) in [(300,200),(-500,-300)]:
+        p.append((ellipsoid(120,120,200,(x,y,180)), LILY_FL))      # flower buds
+    return "f","3000 x 2500 x 150mm (on water)",p
+
+def f28():  # floating weed mat 4x3x0.08
+    p=[]; random.seed(52); mat=None
+    for i in range(10):
+        x=random.uniform(-1600,1600); y=random.uniform(-1200,1200)
+        r=random.uniform(500,900)
+        blob=cyl(r,60,(x,y,0))
+        mat=blob if mat is None else mat.fuse(blob)
+    p.append((mat, WEEDMAT))
+    return "f","4000 x 3000 x 80mm (on water)",p
+
+def f29():  # weed streamer 1.5x0.4x1.2
+    p=[(box(200,400,1200,(0,0,600)).rotate((0,0,0),(0,1,0),28), STREAMER)]
+    return "f","1500 x 400 x 1200mm (submerged)",p
+
+def f30():  # foam line 6x0.6x0.03 (near-white; scene sets opacity)
+    p=[]
+    arc=(cq.Workplane("XY").moveTo(-3000,-200).threePointArc((0,200),(3000,-200))
+         .threePointArc((0,140),(-3000,-200)).close().extrude(30))
+    p.append((arc, FOAM))
+    return "f","6000 x 600 x 30mm (on water)",p
+
+def f31():  # moored dinghy 3.6x1.4x0.9
+    p=[]
+    hull=(cq.Workplane("XY").box(3600,1400,900).edges("|Z").fillet(500)
+          .edges(">Z").fillet(150).translate((0,0,450)))
+    hull=hull.cut(cq.Workplane("XY").box(2800,900,700).translate((0,0,650)))
+    p.append((hull, HULL_WHITE))
+    gun=cq.Workplane("XY").box(3600,1400,120).edges("|Z").fillet(500).translate((0,0,780))
+    p.append((gun, DINGHY_GUN))                                    # gunwale
+    p.append((box(2400,700,120,(0,0,300)), DINGHY_INT))            # interior sole
+    p.append((strut((-1000,0,850),(1400,300,850),50), DINGHY_INT)) # shipped oar
+    p.append((ellipsoid(200,200,180,(2400,0,150)), BUOY_YEL))      # mooring buoy
+    return "f","3600 x 1400 x 900mm (on water)",p
+
+def f32():  # moored cabin cruiser 8x2.6x2.8
+    p=[]
+    hull=(cq.Workplane("XY").box(8000,2600,1400).edges("|Z").fillet(700)
+          .edges(">Z").fillet(250).translate((0,0,700)))
+    p.append((hull, HULL_WHITE))
+    p.append((box(4000,2200,1000,(-500,0,1900)), HULL_WHITE))      # cabin
+    p.append((box(3600,2000,600,(-500,0,2500)), CRUISER_CAN))      # canopy
+    for x in (-3000,-1000,1000,3000):                              # fenders
+        p.append((ellipsoid(200,150,300,(x,1350,900)), CRUISER_TRIM))
+    return "f","8000 x 2600 x 2800mm (on water)",p
+
+# --- Tier F5 universal infrastructure ---
+def f34():  # wire stock fence 3x0.05x1.1
+    p=[]
+    for x in (-1500,0,1500):
+        p.append((box(90,90,1100,(x,0,550)), NL_PILE))             # split posts
+    for z in (300,600,900):
+        p.append((strut((-1500,0,z),(1500,0,z),25), WIRE))         # wire strands
+    p.append((strut((-1500,0,1080),(1500,0,1080),20), WIRE))       # barbed top
+    return "f","3000 x 50 x 1100mm (tiles)",p
+
+def f35():  # hedgerow section 6x1.2x1.8
+    p=[]
+    body=cq.Workplane("XY").box(6000,1200,1800).edges("|X").fillet(300).translate((0,0,900))
+    body=body.cut(cq.Workplane("XY").box(1000,1400,2000).translate((2200,0,900)))  # stile gap
+    p.append((body, HEDGEROW))
+    return "f","6000 x 1200 x 1800mm (tiles)",p
+
+def f36():  # towpath section 8x2.5x0.1
+    p=[]
+    p.append((box(8000,1500,100,(0,0,50)), GRAVEL))
+    for yo in (-1150,1150):
+        p.append((box(8000,700,120,(0,yo,60)), VERGE))             # mown verge either side
+    return "f","8000 x 2500 x 100mm (tiles)",p
+
+def f38():  # lamp post 0.25x1x6
+    p=[(cone(140,90,5200,(0,0,0)), LAMP_COL)]                      # tapered column
+    p.append((strut((0,0,5200),(0,700,5600),80), LAMP_COL))        # curved arm
+    p.append((box(400,300,180,(0,700,5550)), LANTERN))             # shallow lantern
+    return "f","250 x 1000 x 6000mm",p
+
+def f39():  # litter bin dia0.4x1
+    p=[(cyl(200,800,(0,0,150)), BIN)]
+    p.append((ellipsoid(220,220,120,(0,0,950)), BIN))              # domed lid
+    p.append((cyl(60,180,(0,0,0)), BIN))                           # post
+    return "f","dia 400 x 1000mm",p
+
+def f40():  # lattice electricity pylon 8x8x40
+    p=[]; H=40000
+    legs=[(-4000,-4000),(4000,-4000),(4000,4000),(-4000,4000)]
+    top=[(-1000,-1000),(1000,-1000),(1000,1000),(-1000,1000)]
+    for (lx,ly),(tx,ty) in zip(legs,top):
+        p.append((strut((lx,ly,0),(tx,ty,H),200), PYLON))          # legs taper in
+    for z in range(4000,H,6000):                                   # bracing rings + X-braces
+        f=1-z/H
+        c=[(x*(1+3*f)/4*4,y*(1+3*f)/4*4) for (x,y) in top]
+        c=[(x*(0.25+0.75*f)*4,y*(0.25+0.75*f)*4) for (x,y) in [(-1000,-1000),(1000,-1000),(1000,1000),(-1000,1000)]]
+        for a,b in zip(c,c[1:]+c[:1]):
+            p.append((strut((a[0],a[1],z),(b[0],b[1],z),120), PYLON))
+    for z,arm in ((30000,7000),(36000,5500)):                      # crossarms
+        p.append((box(arm*2,600,600,(0,0,z)), PYLON))
+        for xo in (-arm,arm):
+            p.append((strut((xo,0,z),(xo,0,z-1500),80), INSUL))    # insulator strings
+    return "f","8000 x 8000 x 40000mm",p
+
+def f41():  # telegraph pole dia0.3x9
+    p=[(cyl(150,9000,(0,0,0)), TELE)]
+    p.append((box(2400,150,150,(0,0,8200)), TELE))                 # crossarm
+    for xo in range(-1000,1001,400):
+        p.append((cyl(70,180,(xo,0,8350)), INSUL))                 # 6 insulators
+    return "f","dia 300 x 9000mm",p
+
+def f42():  # culvert outfall 2x1.5x1.5
+    p=[]
+    head=cq.Workplane("XY").box(2000,600,1500).translate((0,0,750))
+    head=head.cut(cq.Workplane("XY").box(700,700,700).translate((0,300,600)))
+    p.append((head, CONCRETE))
+    p.append((cyl(350,600,(0,0,600)).rotate((0,0,600),(1,0,0),90).translate((0,0,0)), GRILLE))  # pipe/grille
+    p.append((box(700,60,700,(0,320,600)), GRILLE))                # grille face
+    p.append((box(1400,300,700,(0,500,150)), STAIN))              # staining below
+    return "f","2000 x 1500 x 1500mm",p
+
+def f43():  # mooring bollard dia0.3x0.7
+    p=[(cyl(150,600,(0,0,300)), BOLLARD)]
+    p.append((ellipsoid(220,220,120,(0,0,700)), BOLLARD))          # flared cast top
+    return "f","dia 300 x 700mm",p
+
+def f44():  # navigation marker 0.6x0.08x2
+    p=[(box(80,80,2000,(0,0,1000)), POST_GREY)]
+    p.append((box(600,40,600,(0,20,1900)), WHITE))                 # board
+    p.append((box(400,60,120,(0,0,1900)), FLAG_RED))               # arrow bar
+    return "f","600 x 80 x 2000mm",p
+
+# --- Tier F6 distant backdrop ---
+def f45():  # distant treeline strip 100x6x18
+    p=[]; random.seed(61); strip=None
+    for i in range(20):
+        x=-48000+i*5000; r=random.uniform(7000,10000)
+        blob=ellipsoid(3000,3000,r,(x,0,r*0.5))
+        strip=blob if strip is None else strip.fuse(blob)
+    p.append((strip, TREELINE))
+    return "f","100000 x 6000 x 18000mm (backdrop, tiles)",p
+
+def f46():  # far hill ridge 200x60x45
+    p=[]
+    p.append((ellipsoid(70000,30000,45000,(-50000,0,-15000)), HILLFAR))
+    p.append((ellipsoid(80000,30000,38000,(60000,0,-12000)), HILLFAR))
+    return "f","200000 x 60000 x 45000mm (backdrop, tiles)",p
+
+def f47():  # distant town skyline 100x20x35
+    p=[]; random.seed(62)
+    for i in range(16):
+        x=-46000+i*6000; h=random.uniform(12000,35000); w=random.uniform(3500,5500)
+        p.append((box(w,8000,h,(x,0,h/2)), SKYLINE))
+    return "f","100000 x 20000 x 35000mm (backdrop, tiles)",p

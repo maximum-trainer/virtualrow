@@ -2,18 +2,21 @@ import { describe, it, expect } from 'vitest';
 import {
   ghostDistanceAt,
   gapMeters,
+  gapSeconds,
   ghostFinishSeconds,
+  isGhostFinished,
   paceGhost,
   recordedGhost,
   lateralOffset,
   formatGap,
+  formatGapWithTime,
   bestRowOnRoute,
   followClock,
   GHOST_LANE_OFFSET_M,
   cadenceForPace,
   ghostStroke,
   type GhostSource,
-} from '../components/rower3d/ghost';
+} from '../lib/scene/ghost';
 import type { ActivitySample, WorkoutSession } from '../lib/types/index';
 
 /**
@@ -213,8 +216,8 @@ describe('choosing the row to race', () => {
   const row = (over: Partial<WorkoutSession>): WorkoutSession =>
     ({
       id: 'r1',
-      routeId: 'willowbrook',
-      routeName: 'Willowbrook River',
+      routeId: 'demo',
+      routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
       startTime: new Date('2026-09-01T07:00:00Z'),
       duration: 600,
       distance: 2000,
@@ -233,21 +236,21 @@ describe('choosing the row to race', () => {
       row({ id: 'middling', averagePace: 124 }),
     ];
 
-    expect(bestRowOnRoute(history, 'willowbrook')?.id).toBe('quick');
+    expect(bestRowOnRoute(history, 'demo')?.id).toBe('quick');
   });
 
-  // A best from the Thames is not a best on Willowbrook, and a 5 km paddle is
+  // A best from the Thames is not a best on Charles, and a 5 km paddle is
   // not a comparison for a 500 m sprint.
   it('ignores rows on other routes', () => {
     const history = [row({ id: 'elsewhere', routeId: 'thames', averagePace: 100 })];
 
-    expect(bestRowOnRoute(history, 'willowbrook')).toBeNull();
+    expect(bestRowOnRoute(history, 'demo')).toBeNull();
   });
 
   it('leaves out the row being rowed right now', () => {
     const history = [row({ id: 'today', averagePace: 100 }), row({ id: 'before' })];
 
-    expect(bestRowOnRoute(history, 'willowbrook', 'today')?.id).toBe('before');
+    expect(bestRowOnRoute(history, 'demo', 'today')?.id).toBe('before');
   });
 
   /**
@@ -260,7 +263,7 @@ describe('choosing the row to race', () => {
   it('will not race a row that recorded no distances', () => {
     const history = [row({ id: 'bare', averagePace: 100, samples: [] })];
 
-    expect(bestRowOnRoute(history, 'willowbrook')).toBeNull();
+    expect(bestRowOnRoute(history, 'demo')).toBeNull();
   });
 
   it('will not race a guest row, or one still being rowed', () => {
@@ -270,11 +273,11 @@ describe('choosing the row to race', () => {
       row({ id: 'kept' }),
     ];
 
-    expect(bestRowOnRoute(history, 'willowbrook')?.id).toBe('kept');
+    expect(bestRowOnRoute(history, 'demo')?.id).toBe('kept');
   });
 
   it('has nothing to race on a route rowed for the first time', () => {
-    expect(bestRowOnRoute([], 'willowbrook')).toBeNull();
+    expect(bestRowOnRoute([], 'demo')).toBeNull();
   });
 });
 
@@ -372,5 +375,59 @@ describe('the ghost\'s stroke', () => {
     const ghost = recordedGhost(recorded([0, 50, 50, 100], [0, 12, 40, 52]));
     expect(ghostStroke(ghost, 60).rowing).toBe(false);
     expect(ghostStroke(ghost, 20).rowing).toBe(false);
+  });
+});
+
+describe('#1191 FR4 — the ghost stops at the target distance', () => {
+  it('caps a pace ghost at `maxMetres` so it holds the finish', () => {
+    const ghost = paceGhost(120); // 500 m / 2:00 → 4.166… m/s
+    // Without a cap it rows past the finish of a 500 m row.
+    expect(ghostDistanceAt(ghost, 300)).toBeCloseTo(1250, 3);
+    // With a cap it stops at 500 m and stays there.
+    expect(ghostDistanceAt(ghost, 300, 500)).toBe(500);
+    expect(ghostDistanceAt(ghost, 60, 500)).toBeCloseTo(250, 3);
+  });
+
+  it('caps a recorded ghost at `maxMetres`', () => {
+    const ghost = recordedGhost(recorded([0, 100, 400, 600], [0, 10, 40, 60]));
+    expect(ghostDistanceAt(ghost, 60, 500)).toBe(500);
+    expect(ghostDistanceAt(ghost, 60, 1000)).toBe(600);
+  });
+
+  it('`isGhostFinished` is true once the ghost reaches the target', () => {
+    const ghost = paceGhost(120);
+    expect(isGhostFinished(ghost, 60, 500)).toBe(false); // at 250 m
+    expect(isGhostFinished(ghost, 120, 500)).toBe(true); // at 500 m
+    expect(isGhostFinished(ghost, 300, 500)).toBe(true);
+  });
+});
+
+describe('#1191 FR5 — gap in seconds', () => {
+  it('gives seconds from the metre gap and current speed', () => {
+    // At 4 m/s, 12 m is 3 s.
+    expect(gapSeconds(12, 4)).toBeCloseTo(3, 6);
+    expect(gapSeconds(-8, 4)).toBeCloseTo(-2, 6);
+  });
+
+  it('returns null at a dead stop', () => {
+    expect(gapSeconds(12, 0)).toBeNull();
+    expect(gapSeconds(12, NaN)).toBeNull();
+  });
+
+  it('formatGapWithTime shows `+12 m · 2.9 s`', () => {
+    expect(formatGapWithTime(12, 2.9)).toBe('+12 m · +2.9 s');
+    expect(formatGapWithTime(-8, -2.0)).toBe('−8 m · −2.0 s');
+  });
+
+  it('rounds seconds to whole numbers past 10 s', () => {
+    expect(formatGapWithTime(80, 19.6)).toBe('+80 m · +20 s');
+  });
+
+  it('shows `level` on its own when metres are inside a metre', () => {
+    expect(formatGapWithTime(0.2, 0.05)).toBe('level');
+  });
+
+  it('collapses back to the distance when seconds are missing', () => {
+    expect(formatGapWithTime(12, null)).toBe('+12 m');
   });
 });

@@ -12,8 +12,9 @@ import {
 import { toEngineRoute } from '../lib/ui/sceneryRoute';
 import { nearestOnPolyline, onWaterByDesign } from '../lib/renderer/engine/sceneryClearance';
 import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
-import { willowbrookRiverCoordinates } from '../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../components/rower3d/sceneryTrack';
+import { placeFurniture } from '../lib/scenery/courseFurniture';
+import { demoRouteCoordinates } from '../data/demoRouteCoordinates';
+import { DEMO_ROUTE_ID } from '../data/demoRouteCoordinates';
 import { createFallbackRouteEnrichment, type RouteEnrichmentData } from '../lib/adapters/routeEnrichmentService';
 import type { Coordinate, WaterRoute } from '../lib/types';
 import { GROUND_HAZE_END_M } from '../lib/renderer/plan/groundPlane';
@@ -79,6 +80,12 @@ describe('widths by type without map data (#755 FR2/FR3)', () => {
     expect(waterWidthForType('river')).toBe(55);
   });
 
+  it('#1134 FR3/FR4 — the engine route carries the resolved water type for the body tint and foam gate', () => {
+    expect(toEngineRoute(waterRoute('c', '9K Heerenveens Kanaal', straight()), null)!.waterType).toBe('canal');
+    expect(toEngineRoute(waterRoute('l', 'Griggs Reservoir', straight()), null)!.waterType).toBe('reservoir');
+    expect(toEngineRoute(waterRoute('u', 'Sunday 5K', straight()), null)!.waterType).toBeUndefined();
+  });
+
   it('enrichment still wins', () => {
     const r = waterRoute('s', 'Lake Street Sprint', straight());
     const enrichment = { ...createFallbackRouteEnrichment(r), waterBodyType: 'river' as const, source: 'network' as const };
@@ -94,12 +101,17 @@ describe('widths by type without map data (#755 FR2/FR3)', () => {
     for (const w of halfWidthsAlong(route)) expect(w).toBe(10);
   });
 
-  it('the Willowbrook demo keeps its authored channel', () => {
-    const route = toEngineRoute(
-      waterRoute(WILLOWBROOK_ROUTE_ID, 'Willowbrook River', willowbrookRiverCoordinates, ['river', 'lake']),
+  it('the Charles demo is sized by the same rules as any route with its tags (#1203)', () => {
+    const demo = toEngineRoute(
+      waterRoute(DEMO_ROUTE_ID, 'Charles River - DeWolfe to Soldiers Field Rev F', demoRouteCoordinates, ['river']),
       null,
     );
-    for (const w of halfWidthsAlong(route)) expect(w).toBe(10);
+    const imported = toEngineRoute(
+      waterRoute('rn-142', 'Charles River - DeWolfe to Soldiers Field Rev F', demoRouteCoordinates, ['river']),
+      null,
+    );
+    expect(halfWidthsAlong(demo)).toEqual(halfWidthsAlong(imported));
+    expect(demo!.waterDetectionSummary).toEqual(imported!.waterDetectionSummary);
   });
 });
 
@@ -129,14 +141,21 @@ describe('a lake course looks like a lake before any map data arrives (#755 FR3/
       for (const inst of g.instances) check(g.id, inst.position[0], inst.position[2]);
     }
     expect(tooClose.slice(0, 20), `${tooClose.length} placements inside the lake`).toEqual([]);
-    // FR5 — course furniture stays on the course line: the lane buoys the
-    // course lays out every 250 m are still within a few metres of it.
+    // FR5 — course furniture stays on the course line. Since #1183 the
+    // course marks are placed once, by the engine's `placeFurniture`: its
+    // start/finish lines and the buoy pair at each 500 m board stay within a
+    // few metres of the line even on a lake.
     expect(furniture).toBeGreaterThan(0);
-    const laneBuoys = (route.sceneryGlbs ?? [])
-      .filter((g) => g.id === 'a01-buoy-lane-sphere')
-      .flatMap((g) => g.instances)
-      .filter((inst) => nearestOnPolyline(line, inst.position[0], inst.position[2]).distance < 10);
-    expect(laneBuoys.length).toBeGreaterThanOrEqual(2 * Math.floor(routeTotalDistanceMeters(resolved.coordinates) / 250));
+    const metres = routeTotalDistanceMeters(resolved.coordinates);
+    const marks = placeFurniture({
+      curve: new RouteCurve(line.map(([x, y, z]) => vec3(x, y, z)), !!route.isClosedLoop),
+      routeMeters: metres,
+      shoreHalfWidth: (t, side) => route.waterEdgesForProgress?.(t)[side] ?? 10,
+    });
+    const laneBuoys = marks
+      .filter((p) => p.id === 'a01-buoy-lane-sphere')
+      .filter((p) => nearestOnPolyline(line, p.position[0], p.position[2]).distance < 10);
+    expect(laneBuoys.length).toBeGreaterThanOrEqual(2 * Math.floor((metres - 1) / 500));
   });
 
   // #1002 — on a live rownative-imported lap the route arrives enriched (OSM

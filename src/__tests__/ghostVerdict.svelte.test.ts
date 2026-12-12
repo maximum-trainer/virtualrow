@@ -7,7 +7,7 @@ import GhostVerdict from '../lib/ui/GhostVerdict.svelte';
  * Issue #338 — how the race came out, on the summary (ported to Svelte for
  * #542 P1). The pace comparison #337 answers "was this a good row"; this
  * answers "did I beat the thing I was chasing", the question the row was rowed
- * to. Same copy and data-result as the React component, so the Playwright
+ * to. Same copy and data-result as the pre-#542 component, so the Playwright
  * racing-a-ghost selectors keep resolving.
  */
 describe('the ghost verdict', () => {
