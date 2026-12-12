@@ -16,6 +16,8 @@ export interface SpokenCueState {
   readonly intervalIndex: number | null;
   readonly intervalWarned: boolean;
   readonly inRest: boolean;
+  /** `true` once "Workout complete" has gone out. */
+  readonly completeCalled: boolean;
 }
 
 export const initialSpokenCueState = (): SpokenCueState => ({
@@ -25,6 +27,7 @@ export const initialSpokenCueState = (): SpokenCueState => ({
   intervalIndex: null,
   intervalWarned: false,
   inRest: false,
+  completeCalled: false,
 });
 
 /** Inputs sampled from the ride's store on each tick. */
@@ -48,6 +51,14 @@ export interface SpokenCueInputs {
     readonly index: number;
     readonly inRest: boolean;
     readonly secondsToBoundary: number | null;
+    /**
+     * What to call the segment when it starts ("Warm up", "Interval 2",
+     * "Rest"). Without one the controller falls back to "Interval N" / "Rest"
+     * from the raw index.
+     */
+    readonly name?: string;
+    /** `true` once the last segment has ended: "Workout complete", once. */
+    readonly complete?: boolean;
   } | null;
 }
 
@@ -92,7 +103,7 @@ const spokenCardinal = (n: number): string => {
   if (n < 100) {
     const t = Math.floor(n / 10);
     const o = n % 10;
-    return o === 0 ? TENS[t]! : `${TENS[t]} ${ONES[o]}`;
+    return o === 0 ? TENS[t]! : `${TENS[t]}-${ONES[o]}`;
   }
   if (n < 1000) {
     const h = Math.floor(n / 100);
@@ -135,7 +146,15 @@ export const stepSpokenCues = (
   inputs: SpokenCueInputs,
 ): SpokenCueStep => {
   const utterances: string[] = [];
-  let state = prev;
+  // A new row on the same screen: the start sequence went back to idle with
+  // the distance back at zero after a start call, or the distance fell back
+  // below a marker we announced. Start from scratch so its markers and its
+  // start call are spoken again. (Idle with metres on the clock is a pause,
+  // not a new row: it must not re-announce every marker already passed.)
+  const newRow =
+    (prev.startedCall && inputs.startPhase === 'idle' && inputs.distanceMetres < 1) ||
+    inputs.distanceMetres < prev.lastSplitMarker * 500;
+  let state = newRow ? initialSpokenCueState() : prev;
 
   // Start call: "Attention… Go" fires when we enter the countdown or go
   // phase for the first time.
@@ -162,11 +181,11 @@ export const stepSpokenCues = (
   // boundary within INTERVAL_WARNING_SECONDS gets the ten-second warning
   // once.
   if (inputs.interval) {
-    const { index, inRest, secondsToBoundary } = inputs.interval;
+    const { index, inRest, secondsToBoundary, name, complete } = inputs.interval;
     if (state.intervalIndex === null) {
       state = { ...state, intervalIndex: index, inRest, intervalWarned: false };
     } else if (index !== state.intervalIndex || inRest !== state.inRest) {
-      utterances.push(inRest ? 'Rest' : `Interval ${index + 1}`);
+      utterances.push(name ?? (inRest ? 'Rest' : `Interval ${index + 1}`));
       state = { ...state, intervalIndex: index, inRest, intervalWarned: false };
     }
     if (
@@ -178,6 +197,10 @@ export const stepSpokenCues = (
     ) {
       utterances.push('ten seconds');
       state = { ...state, intervalWarned: true };
+    }
+    if (complete === true && !state.completeCalled) {
+      utterances.push('Workout complete');
+      state = { ...state, completeCalled: true };
     }
   }
 

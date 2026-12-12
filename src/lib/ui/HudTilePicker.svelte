@@ -1,7 +1,9 @@
 <!--
-  Phone HUD tile picker (#1251 D1 (c), on #1138's stored layout).
+  HUD tile picker (#1251 D1 (c) for phones, #1138 FR2 for laptops), on
+  #1138's stored layout.
 
-  Which numbers a phone shows, up to four. The strip lays out whatever is
+  Which numbers the row screen shows: up to four on a phone (`size="narrow"`,
+  the default), up to six on a laptop (`size="wide"`). The strip lays out whatever is
   picked (one tile takes the row, three put the third on its own row), so the
   rower can trade a tile for room. The list is in the order a rower scans the
   strip, and the tiles keep that order: a pick is a set, not a sequence to
@@ -15,41 +17,63 @@
   import {
     ALL_HUD_METRICS,
     DEFAULT_NARROW,
+    DEFAULT_WIDE,
     HUD_METRIC_LABEL,
     NARROW_TILE_LIMIT,
+    WIDE_TILE_LIMIT,
+    type HudLayout,
     type HudMetric,
   } from './rowHudPlan';
 
   interface Props {
     /** The layout store; defaults to the production singleton. */
-    store?: Pick<HudLayoutPreferenceStore, 'get' | 'setNarrow' | 'subscribe'>;
+    store?: Pick<HudLayoutPreferenceStore, 'get' | 'setNarrow' | 'setWide' | 'subscribe'>;
+    /** Which layout this picker edits: the phone strip or the laptop row. */
+    size?: 'narrow' | 'wide';
   }
 
-  let { store = hudLayoutPreferenceStore }: Props = $props();
+  let { store = hudLayoutPreferenceStore, size = 'narrow' }: Props = $props();
+
+  const wide = $derived(size === 'wide');
+  const limit = $derived(wide ? WIDE_TILE_LIMIT : NARROW_TILE_LIMIT);
+  const fallback = $derived(wide ? DEFAULT_WIDE : DEFAULT_NARROW);
+  const device = $derived(wide ? "a laptop's" : "a phone's");
+  const resetLabel = $derived(wide ? 'Back to the default six' : 'Back to the default four');
+
+  const ofLayout = (layout: HudLayout, isWide: boolean): readonly HudMetric[] =>
+    (isWide ? layout.wide : layout.narrow) ?? (isWide ? DEFAULT_WIDE : DEFAULT_NARROW);
 
   // svelte-ignore state_referenced_locally
-  let picked = $state<readonly HudMetric[]>(store.get().narrow ?? DEFAULT_NARROW);
-  $effect(() => store.subscribe((next) => (picked = next.narrow ?? DEFAULT_NARROW)));
+  let picked = $state<readonly HudMetric[]>(ofLayout(store.get(), size === 'wide'));
+  $effect(() => {
+    const isWide = wide;
+    return store.subscribe((next) => (picked = ofLayout(next, isWide)));
+  });
 
   const isPicked = (metric: HudMetric): boolean => picked.includes(metric);
-  const full = $derived(picked.length >= NARROW_TILE_LIMIT);
+  const full = $derived(picked.length >= limit);
+
+  function save(next: readonly HudMetric[] | null): void {
+    if (wide) store.setWide(next);
+    else store.setNarrow(next);
+  }
 
   function toggle(metric: HudMetric, on: boolean): void {
     const next = ALL_HUD_METRICS.filter((m) => (m === metric ? on : picked.includes(m)));
-    if (next.length === 0 || next.length > NARROW_TILE_LIMIT) return;
+    if (next.length === 0 || next.length > limit) return;
     picked = next;
-    store.setNarrow(next);
+    save(next);
   }
 
   function reset(): void {
-    picked = DEFAULT_NARROW;
-    store.setNarrow(null);
+    picked = fallback;
+    save(null);
   }
 </script>
 
 <fieldset class="hud-tile-picker">
   <legend class="settings-helper hud-tile-picker-legend">
-    Up to {NARROW_TILE_LIMIT} numbers on a phone's row screen.
+    Up to {limit} numbers on {device} row screen.
   </legend>
   <ul class="hud-tile-picker-list">
     {#each ALL_HUD_METRICS as metric (metric)}
@@ -68,7 +92,7 @@
       </li>
     {/each}
   </ul>
-  <button type="button" class="settings-explain-toggle" onclick={reset}>Back to the default four</button>
+  <button type="button" class="settings-explain-toggle" onclick={reset}>{resetLabel}</button>
 </fieldset>
 
 <style>
