@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import fc from 'fast-check';
 import { Decoder, Stream } from '@garmin/fitsdk';
 import {
@@ -179,5 +181,68 @@ describe('FIT encoding of force curves (RITA standard field 60)', () => {
     const msgs = decode(encodeSession({ ...base, samples }));
     const ours = (msgs.developerDataIdMesgs ?? [])[0];
     expect(String.fromCharCode(...((ours?.applicationId ?? []) as number[]))).toBe('VROWVIRTUALROWR1');
+  });
+});
+
+/**
+ * The fixture the live intervals.icu contract check uploads
+ * (scripts/run-fit-upload-contract-check.mjs): a PM5 row whose records carry
+ * the drive mechanics and one force curve per stroke. Regenerate with
+ *   UPDATE_FIT_FIXTURE=1 npx vitest run src/__tests__/fitForceCurves.test.ts
+ */
+const CURVE_FIXTURE_PATH = resolve(__dirname, '__fixtures__/pm5-force-curve.fit');
+
+function buildForceCurveSession() {
+  const base = buildRealisticSession();
+  const samples = base.samples.map((s, i) => ({
+    ...s,
+    driveLength: 1.42,
+    driveTime: 0.78,
+    strokeRecoveryTime: 1.7,
+    peakDriveForce: 820,
+    averageDriveForce: 510,
+    workPerStroke: 640,
+    strokeCount: Math.floor(i / 2.4) + 1,
+  }));
+  const last = samples[samples.length - 1]?.t ?? 0;
+  const forceCurves: ForceCurveStroke[] = [];
+  for (let t = 1.2, k = 0; t <= last; t += 2.4, k++) {
+    const n = 24 + (k % 9);
+    const curve = Array.from({ length: n }, (_, i) => Math.sin((i / (n - 1)) * Math.PI) ** 1.4 * (780 + (k % 5) * 20));
+    forceCurves.push({ t, distance: t * 4, curve });
+  }
+  return { ...base, samples, forceCurves };
+}
+
+describe('force-curve upload fixture', () => {
+  const bytes = encodeSession(buildForceCurveSession());
+  if (process.env.UPDATE_FIT_FIXTURE === '1') {
+    it('regenerates the force-curve fixture', () => {
+      writeFileSync(CURVE_FIXTURE_PATH, bytes);
+      expect(existsSync(CURVE_FIXTURE_PATH)).toBe(true);
+    });
+  } else {
+    it('matches the checked-in force-curve fixture byte-for-byte', () => {
+      const fixture = readFileSync(CURVE_FIXTURE_PATH);
+      expect(fixture.length).toBe(bytes.length);
+      expect(fixture.equals(Buffer.from(bytes))).toBe(true);
+    });
+  }
+
+  it('decodes cleanly and carries the RITA application id', () => {
+    const msgs = decode(bytes);
+    expect((msgs.developerDataIdMesgs ?? []).some((m) => m.developerDataIndex === 1)).toBe(true);
+  });
+});
+
+describe('long rows', () => {
+  it('encodes a two-hour PM5 row with a curve on every stroke without overflowing the stack', () => {
+    const samples = Array.from({ length: 7200 }, (_, t) => makeSample(t, { driveLength: 1.4, driveTime: 0.8 }));
+    const forceCurves = Array.from({ length: 3000 }, (_, k) => stroke(k * 2.4 + 0.5, Array.from({ length: 60 }, (_, i) => i * 10)));
+    const base = buildRealisticSession();
+    const bytes = encodeSession({ ...base, samples, forceCurves, duration: 7200 });
+    expect(bytes.length).toBeGreaterThan(300_000);
+    const msgs = decode(bytes);
+    expect(msgs.recordMesgs).toHaveLength(7200);
   });
 });
