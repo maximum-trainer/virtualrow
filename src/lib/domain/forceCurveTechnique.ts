@@ -15,7 +15,8 @@
 
 import type { ForceCurveStroke, IntervalBoundary } from '../types/index';
 import { summariseForceCurves } from './forceCurveInterval';
-import { peakPosition } from './forceCurveMetrics';
+import { curveShape, peakPosition, type CurveShape } from './forceCurveMetrics';
+import { FORCE_CURVE_POINT_METRES } from './forceCurveGeometry';
 import { techniqueNotes, type TechniqueSummary } from './techniqueNotes';
 
 export interface IntervalTechnique {
@@ -26,6 +27,34 @@ export interface IntervalTechnique {
   /** Mean of the per-stroke peak positions, 0..1 of the drive. */
   readonly meanPeakPosition: number;
   readonly notes: readonly string[];
+  /**
+   * #1109 FR2/FR3 — the interval's mean curve shape (each measure averaged
+   * over its strokes); `peakPositionMetres` only when every stroke knew it.
+   * Null when no stroke had force.
+   */
+  readonly shape: CurveShape | null;
+}
+
+/** Mean of each shape measure over the strokes that have one. */
+export function meanShape(strokes: readonly ForceCurveStroke[]): CurveShape | null {
+  const shapes = strokes
+    .map((s) => curveShape(s.curve, { axis: s.axis, pointMetres: FORCE_CURVE_POINT_METRES, driveLength: s.driveLength }))
+    .filter((x): x is CurveShape => x !== null);
+  if (shapes.length === 0) return null;
+  const mean = (pick: (x: CurveShape) => number): number => shapes.reduce((a, x) => a + pick(x), 0) / shapes.length;
+  const base: CurveShape = {
+    peakForce: mean((x) => x.peakForce),
+    averageForce: mean((x) => x.averageForce),
+    rectangleIndex: mean((x) => x.rectangleIndex),
+    peakPosition: mean((x) => x.peakPosition),
+    catchGradient: mean((x) => x.catchGradient),
+    finishPlateau: mean((x) => x.finishPlateau),
+  };
+  const metres = shapes.map((x) => x.peakPositionMetres);
+  if (metres.every((m): m is number => m !== undefined)) {
+    return { ...base, peakPositionMetres: metres.reduce((a, m) => a + m, 0) / metres.length };
+  }
+  return base;
 }
 
 interface Segment {
@@ -59,7 +88,8 @@ export function trailingIntensity(
   return progress.currentSegment.type === 'rest' ? 'rest' : 'active';
 }
 
-function summarise(label: string, curves: readonly (readonly number[])[]): IntervalTechnique {
+function summarise(label: string, strokes: readonly ForceCurveStroke[]): IntervalTechnique {
+  const curves = strokes.map((s) => s.curve);
   const summary = summariseForceCurves(curves);
   const peaks = curves.map((c) => peakPosition(c));
   const meanPeakPosition = peaks.length === 0 ? 0 : peaks.reduce((a, p) => a + p, 0) / peaks.length;
@@ -69,6 +99,7 @@ function summarise(label: string, curves: readonly (readonly number[])[]): Inter
     summary,
     meanPeakPosition,
     notes: techniqueNotes(summary),
+    shape: meanShape(strokes),
   };
 }
 
@@ -84,23 +115,23 @@ export function techniqueByInterval(
   const usable = strokes.filter((s) => s.curve.length >= 2);
   if (usable.length === 0) return [];
   if (boundaries.length === 0) {
-    return [summarise('Whole row', usable.map((s) => s.curve))];
+    return [summarise('Whole row', usable)];
   }
   const segments = segmentsOf(boundaries, trailing);
-  const groups: number[][][] = segments.map(() => []);
+  const groups: ForceCurveStroke[][] = segments.map(() => []);
   for (const stroke of usable) {
     let index = segments.findIndex((seg) => stroke.t <= seg.endTime);
     if (index < 0) index = segments.length - 1;
-    groups[index]?.push(stroke.curve);
+    groups[index]?.push(stroke);
   }
   const out: IntervalTechnique[] = [];
   let workNumber = 0;
   segments.forEach((segment, i) => {
     if (segment.intensity !== 'active') return;
     workNumber += 1;
-    const curves = groups[i] ?? [];
-    if (curves.length === 0) return;
-    out.push(summarise(`Interval ${workNumber}`, curves));
+    const group = groups[i] ?? [];
+    if (group.length === 0) return;
+    out.push(summarise(`Interval ${workNumber}`, group));
   });
   return out;
 }

@@ -3,9 +3,11 @@ import fc from 'fast-check';
 import {
   ForceCurveRecorder,
   forceCurveSidecar,
+  meanShape,
   techniqueByInterval,
   trailingIntensity,
 } from '../../lib/domain/forceCurveTechnique';
+import { FORCE_CURVE_POINT_METRES } from '../../lib/domain/forceCurveGeometry';
 import type { ForceCurveStroke, IntervalBoundary } from '../../lib/types/index';
 
 const LATE = [0, 10, 20, 30, 40, 50, 60, 80, 60, 40, 0];
@@ -120,5 +122,21 @@ describe('forceCurveSidecar (#1137 FR5)', () => {
       { t: 5, distance: 20, curve: [0, 1, 2, 1, 0] },
     ]);
     expect(JSON.parse(JSON.stringify(sidecar))).toEqual(sidecar);
+  });
+});
+
+describe('meanShape (#1109 FR2/FR3)', () => {
+  it('averages each shape measure over the strokes, peak metres only when every stroke knows it', () => {
+    const a = { ...stroke(1, [0, 100, 50, 0]), axis: 'distance' as const };
+    const b = { ...stroke(2, [0, 50, 100, 0]), axis: 'distance' as const };
+    const shape = meanShape([a, b])!;
+    expect(shape.peakPosition).toBeCloseTo(0.5, 9); // 0 and 1 of the two-point drives
+    expect(shape.peakPositionMetres).toBeCloseTo(FORCE_CURVE_POINT_METRES / 2, 9);
+    expect(meanShape([a, stroke(3, [0, 100, 50, 0])])?.peakPositionMetres).toBeUndefined();
+    expect(meanShape([stroke(4, [0, 0])])).toBeNull();
+  });
+
+  it('rides on each interval summary', () => {
+    expect(techniqueByInterval([stroke(1), stroke(2)])[0]?.shape?.peakForce).toBe(80);
   });
 });
