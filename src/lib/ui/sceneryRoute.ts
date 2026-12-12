@@ -202,6 +202,8 @@ export interface SceneryInstance {
   leanRad?: number;
   /** #1194 FR3 — rgb multiplier and strength from OSM `building:colour` (d-osm kit). */
   osmTint?: [number, number, number, number];
+  /** #1194 FR5 — a kit building's facade/roof atlas tiles (`packKitMaterial`). */
+  materialCode?: number;
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */

@@ -124,6 +124,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #846 FR5 — sampled before any discard (uniform control flow); a
   // flat-colour vertex (uv.z 0) keeps its colour.
   let texel = textureSample(albedoTex, albedoSampler, in.uv.xy).rgb;
+  // #1194 FR5 — world-space derivatives for the material atlas's
+  // textureSampleGrad below, taken here in uniform control flow.
+  let dWx = dpdx(in.worldPos);
+  let dWy = dpdy(in.worldPos);
   let textured = in.uv.z > 0.5 && in.uv.z < 1.5;
   var albedo = in.color.rgb * select(vec3<f32>(1.0), texel, textured);
   // #847 FR3/FR4 — a kit tree's leaves (uv.z 2 deciduous, 3 evergreen):
@@ -144,6 +148,33 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let twill = ((cell.x + cell.y) & 3) < 2;
     let k = 0.22 * clamp(1.0 - in.worldDist / 6.0, 0.0, 1.0);
     albedo = albedo * select(1.0 - k, 1.0 + k, twill);
+  }
+  // #1194 FR5 — a kit building or masonry bridge (paint.w > 0; a blade's
+  // paint.x is 0 here) wears the material atlas as detail on its own
+  // colour: walls by a side projection, the roof (faces up) from above.
+  // Glazing keeps its colour, and a bridge's deck (no roof code) too.
+  if (paint.x < 0.5 && paint.w > 0.5 && in.uv.z < 0.5) {
+    let code = u32(paint.w + 0.5);
+    let roofCode = code / 32u;
+    let nW = normalize(in.worldNormal);
+    let up = nW.y > 0.6;
+    let glazing = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+    if (!glazing && (!up || roofCode > 0u)) {
+      let tile = select((code % 32u) - 1u, roofCode - 1u, up);
+      let sideX = abs(nW.x) > abs(nW.z);
+      let p = in.worldPos / KIT_MATERIAL_TILE_M;
+      let gx = dWx / KIT_MATERIAL_TILE_M;
+      let gy = dWy / KIT_MATERIAL_TILE_M;
+      var uv = select(select(p.xy, p.zy, sideX), p.xz, up);
+      var ddx = select(select(gx.xy, gx.zy, sideX), gx.xz, up);
+      var ddy = select(select(gy.xy, gy.zy, sideX), gy.xz, up);
+      // Texture v runs down the wall.
+      uv.y = -uv.y;
+      ddx.y = -ddx.y;
+      ddy.y = -ddy.y;
+      let detail = textureSampleGrad(albedoTex, albedoSampler, kitAtlasUv(tile, uv), ddx / KIT_MATERIAL_GRID, ddy / KIT_MATERIAL_GRID).rgb;
+      albedo = albedo * clamp(detail * KIT_DETAIL_GAIN, vec3<f32>(0.0), vec3<f32>(2.0));
+    }
   }
   let season = u32(vegetation.x + 0.5);
   if (leaf) {
