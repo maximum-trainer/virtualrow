@@ -542,6 +542,13 @@
           <PlaceCaption place={placeCaption} />
 
           <TierDropToast />
+          {#if session.pm5WorkoutNotice}
+            <!-- #1315 FR3 — once, when the PM5 could not take the workout. -->
+            <p class="activity-pm5-notice" role="status" data-testid="pm5-workout-notice">
+              {session.pm5WorkoutNotice}
+              <button type="button" class="activity-pm5-notice-close" aria-label="Dismiss" onclick={() => (session.pm5WorkoutNotice = null)}>✕</button>
+            </p>
+          {/if}
           <RowHud
             paceSecondsPer500={ride.pm5Data?.pace ?? null}
             strokeRate={ride.pm5Data?.cadence ?? null}
@@ -586,6 +593,34 @@
 </main>
 
 <style>
+  /* #1315 FR3 — the PM5 is on Just Row. Top centre, under the start call. */
+  .activity-pm5-notice {
+    position: absolute;
+    top: 4.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: min(90%, 32rem);
+    margin: 0;
+    padding: 0.4rem 0.4rem 0.4rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(10, 14, 20, 0.85);
+    color: #fde68a;
+    font-size: 0.875rem;
+  }
+
+  .activity-pm5-notice-close {
+    min-width: 44px;
+    min-height: 44px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
   /* The "needs WebGPU" screen sits on top of the stage so the specs that
      assert around `.rower3d-canvas-container` still find it, and the
      user still sees the message plus the back link above everything. */
