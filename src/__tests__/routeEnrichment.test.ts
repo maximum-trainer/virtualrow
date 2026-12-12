@@ -324,6 +324,14 @@ describe('route enrichment helpers', () => {
     expect(query).toContain('way["bridge"]');
   });
 
+  it('asks for the roads and railways joined to each bridge deck, for its approach ramps (#1323)', () => {
+    const query = buildOverpassQuery(routeFixture.coordinates);
+
+    expect(query).toContain('node(w.bridges)->.bridgeNodes;');
+    expect(query).toContain('way(bn.bridgeNodes)["highway"]');
+    expect(query).toContain('way(bn.bridgeNodes)["railway"]');
+  });
+
   it('asks for islands, piers and water far enough out for shore detection to reach (#493 FR20)', () => {
     const query = buildOverpassQuery(routeFixture.coordinates);
     const near = buildBoundingBox(routeFixture.coordinates);
@@ -1217,7 +1225,7 @@ describe('route enrichment cache version (#493 D9 b)', () => {
   afterEach(() => localStorage.clear());
 
   it('keys entries under a versioned prefix, so pre-detection water types are refetched', () => {
-    expect(getRouteEnrichmentCacheKey('route-1')).toBe('virtualrow:route-enrichment:v5:route-1');
+    expect(getRouteEnrichmentCacheKey('route-1')).toBe('virtualrow:route-enrichment:v6:route-1');
   });
 
   it('prunes entries written under the old prefix and leaves everything else', () => {
@@ -1225,7 +1233,8 @@ describe('route enrichment cache version (#493 D9 b)', () => {
     localStorage.setItem('virtualrow:route-enrichment:v2:route-2', '{"savedAt":0}');
     localStorage.setItem('virtualrow:route-enrichment:v3:route-3', '{"savedAt":0}');
     localStorage.setItem('virtualrow:route-enrichment:v4:route-5', '{"savedAt":0}');
-    localStorage.setItem('virtualrow:route-enrichment:v5:route-4', '{"savedAt":0}');
+    localStorage.setItem('virtualrow:route-enrichment:v5:route-6', '{"savedAt":0}');
+    localStorage.setItem('virtualrow:route-enrichment:v6:route-4', '{"savedAt":0}');
     localStorage.setItem('virtualrow:unrelated', 'keep me');
 
     new RouteEnrichmentService(createFetchStub().fetch, localStorage);
@@ -1237,7 +1246,9 @@ describe('route enrichment cache version (#493 D9 b)', () => {
     expect(localStorage.getItem('virtualrow:route-enrichment:v3:route-3')).toBeNull();
     // v4 entries mark lake segments the route leaves the water on (#493 FR8).
     expect(localStorage.getItem('virtualrow:route-enrichment:v4:route-5')).toBeNull();
-    expect(localStorage.getItem('virtualrow:route-enrichment:v5:route-4')).not.toBeNull();
+    // v5 entries predate the bridge approaches the ramps follow (#1323).
+    expect(localStorage.getItem('virtualrow:route-enrichment:v5:route-6')).toBeNull();
+    expect(localStorage.getItem('virtualrow:route-enrichment:v6:route-4')).not.toBeNull();
     expect(localStorage.getItem('virtualrow:unrelated')).toBe('keep me');
   });
 

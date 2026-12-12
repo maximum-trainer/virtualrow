@@ -27,8 +27,12 @@ const TIER_MODULE: Readonly<Record<string, string>> = {
   // #1146 — wildlife and the bank-side figure parts.
   w: 'tier_w',
 };
-const moduleForId = (id: string): string =>
-  id.startsWith('d-osm-') ? 'tier_d_osm' : (TIER_MODULE[id.charAt(0)] ?? `unknown tier for ${id}`);
+// #1323 — the bridge approach ramps (c20–c26) are tier C, in a module of their own.
+const moduleForId = (id: string): string => {
+  if (id.startsWith('d-osm-')) return 'tier_d_osm';
+  if (/^c2\d-ramp-/.test(id)) return 'tier_c_ramps';
+  return TIER_MODULE[id.charAt(0)] ?? `unknown tier for ${id}`;
+};
 
 describe('#1141 FR2: the scenery kit is a package by tier', () => {
   it('build_scenery.py is a thin command line over the package', () => {

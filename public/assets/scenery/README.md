@@ -14,7 +14,8 @@ hero landmark register in the appendices is a separate one-off effort.
 scenery/
   tier-a/   Universal rowing furniture (12) — every venue
   tier-b/   Water-edge structures (8) — boathouses, clubhouse, rack, quay, wharf, crane, marina
-  tier-c/   Crossings (8) — arch, concrete, truss, girder, bascule, suspension, lift, cantilever
+  tier-c/   Crossings (8) — arch, concrete, truss, girder, bascule, suspension, lift, cantilever;
+            plus the approach-ramp pieces c20–c26 (#1323): road/rail/foot decks, steps, pier, abutment, embankment
   tier-d/   Regional architecture kits (25) — US / GB / NL / CE / IT
   tier-e/   Vegetation (14) — stylized low-poly trees, reeds, ground
   tier-f/   Generic biome kit (47) — bank edges, landform, scatter, water, infra, backdrop

@@ -184,6 +184,24 @@ export interface Rower3DRoute {
   selfParallel?: Array<[number, number]>;
   /** #742 FR3 — scenery and furniture instances not placed because they stood on the route's water. */
   rejectedOnWater?: number;
+  /** #1323 — each bridge approach ramp the scene placed. */
+  ramps?: Rower3DRamp[];
+  /** #1323 FR6 — scenery and furniture instances not placed because they stood on a ramp. */
+  rejectedOnRamps?: number;
+}
+
+export interface Rower3DRamp {
+  spanId: string;
+  side: 'left' | 'right';
+  kind: string;
+  carriage: string;
+  length: number;
+  gradient: number;
+  deckHeight: number;
+  footHeight: number;
+  steepened: boolean;
+  turnDegrees: number;
+  pieces: number;
 }
 
 export interface Rower3DClearance {
