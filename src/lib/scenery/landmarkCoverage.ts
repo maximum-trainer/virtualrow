@@ -22,7 +22,7 @@ import type { OverpassElement } from '../adapters/routeEnrichmentService';
 import { findCrossings, bridgeKindFromTags, deckUseFromTags, type BridgeKind } from '../utils/bridgeCrossings';
 import { BRIDGE_MODELS } from '../scene/sceneryCrossings';
 import { osmBuildingKitKey } from './osmBuildingKit';
-import { HEIGHT_RATIO_MAX, HEIGHT_RATIO_MIN } from './buildingKit';
+import { HEIGHT_RATIO_MIN, TAGGED_HEIGHT_RATIO_MAX, tagKindWithRoof } from './buildingKit';
 
 /** A feature farther than this from the route is not counted, metres (#1194 FR1). */
 export const NAMED_FEATURE_METRES = 300;
@@ -227,7 +227,7 @@ export const landmarkCoverage = (
 
   const buildingMatch = (tags: Record<string, string>): { model: string; quality: MatchQuality; heightError?: number } => {
     const height = taggedHeightMetres(tags);
-    const key = osmBuildingKitKey({ building: tags['building'] ?? 'yes' }, height ?? 6);
+    const key = osmBuildingKitKey({ building: tagKindWithRoof(tags['building'] ?? 'yes', tags['roof:shape'], height ?? 6) ?? 'yes' }, height ?? 6);
     const specific = tags['building'] !== undefined && !/^(yes|residential)$/.test(tags['building']) && key.profile !== 'residential';
     // A boathouse or chapel drawn as a house is generic however tall it is
     // tagged; a plain `building=yes` tower is typed when its tagged height
@@ -235,7 +235,7 @@ export const landmarkCoverage = (
     const out: { model: string; quality: MatchQuality; heightError?: number } = { model: key.assetId, quality: specific ? 'typed' : 'generic' };
     if (height !== undefined) {
       const authoredH = { small: 5.5, medium: 13, large: 26 }[key.sizeBand];
-      const drawnH = authoredH * Math.min(HEIGHT_RATIO_MAX, Math.max(HEIGHT_RATIO_MIN, height / authoredH));
+      const drawnH = authoredH * Math.min(TAGGED_HEIGHT_RATIO_MAX, Math.max(HEIGHT_RATIO_MIN, height / authoredH));
       out.heightError = Math.round(Math.abs(drawnH - height) * 10) / 10;
       const generic = tags['building'] === undefined || /^(yes|residential|apartments|commercial|office)$/.test(tags['building']);
       if (generic && out.heightError <= height * 0.1) out.quality = 'typed';

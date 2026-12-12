@@ -200,6 +200,8 @@ export interface SceneryInstance {
    * waterline tree whose +Z faces the water leans out over it.
    */
   leanRad?: number;
+  /** #1194 FR3 — rgb multiplier and strength from OSM `building:colour` (d-osm kit). */
+  osmTint?: [number, number, number, number];
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -371,6 +373,12 @@ const osmBuildingToSpec = (
     halfDepth,
     yaw,
     height: osm.heightMeters ?? DEFAULT_OSM_BUILDING_HEIGHT_M,
+    // #1194 FR3 — a tagged height is drawn true; roof shape, colour and
+    // material steer the kit pick and its tint.
+    ...(osm.heightMeters !== undefined ? { heightTagged: true } : {}),
+    ...(osm.roofShape ? { roofShape: osm.roofShape } : {}),
+    ...(osm.colour ? { colour: osm.colour } : {}),
+    ...(osm.material ? { material: osm.material } : {}),
     tagKind: osm.kind,
     profile: osm.kind === 'commercial' || osm.kind === 'retail'
       ? 'commercial'
