@@ -250,6 +250,10 @@ export interface ForceCurveStroke {
   t: number;
   distance: number;
   curve: number[];
+  /** #1109 D1 — what the curve is sampled against; absent on rows before #1109 (time). */
+  axis?: 'distance' | 'time';
+  /** #1109 FR2 — the PM5's drive length for this stroke (0x0035), metres. */
+  driveLength?: number;
 }
 
 /**
