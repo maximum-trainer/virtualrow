@@ -206,6 +206,23 @@ jobs:
           reports=(shards/report-*.json)
           if [ ${#reports[@]} -gt 0 ]; then node scripts/landscape-bundle-report.mjs "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"; fi
 
+      # #1194 FR1 (Dan 12-12: publish from the bake): write the landmark
+      # coverage report from the merged bundles. A top-20 course with a
+      # "missing" landmark (FR4) is flagged as a warning; it never stops the
+      # bundles from publishing.
+      - name: Landmark coverage report (#1194)
+        id: coverage
+        run: |
+          set -u
+          if node scripts/landmark-coverage.mjs "published/${BUNDLE_SCHEMA}" --out landmark-coverage.md --top public/assets/rownative/top-routes.json; then
+            echo "top20=ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Landmark coverage: a top-20 course has a missing landmark (#1194 FR4). See docs/landmark-coverage.md."
+            echo "top20=missing" >> "$GITHUB_OUTPUT"
+          fi
+          test -s landmark-coverage.md
+          cp landmark-coverage.md published/landmark-coverage.md
+
       - name: Commit and push
         id: push
         run: |
@@ -228,3 +245,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy-pages.yml --repo "${{ github.repository }}" --ref main -f skip_regen=true
+
+      # The report also lives in the repo (README links docs/landmark-coverage.md).
+      # It goes to `dev` with [skip ci], like the marketing-shot commit-back, and
+      # reaches `main` at the next promotion. Only when the page changed.
+      - name: Commit the coverage report to dev
+        if: always() && hashFiles('landmark-coverage.md') != ''
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4; do
+            git fetch --depth 1 origin dev
+            git worktree remove --force devtree 2>/dev/null || true
+            git worktree add --detach devtree FETCH_HEAD
+            cp landmark-coverage.md devtree/docs/landmark-coverage.md
+            if git -C devtree diff --quiet -- docs/landmark-coverage.md; then
+              echo "Coverage report unchanged."
+              exit 0
+            fi
+            git -C devtree commit --quiet -m "docs(landmarks): refresh coverage report from the bake (#1194) [skip ci]" -- docs/landmark-coverage.md
+            if git -C devtree push origin HEAD:dev; then exit 0; fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::Could not push docs/landmark-coverage.md to dev after 4 attempts."
+          exit 1
