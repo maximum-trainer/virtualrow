@@ -382,3 +382,20 @@ MODELS.update({
 
 # Models whose LOD1 is authored (`--lod lod1`) rather than simplified from LOD0.
 LOD1_MODELS = {"e30-woodland-block-broadleaved": e30_far, "e31-woodland-block-coniferous": e31_far}
+
+# #1323 — the approach ramps that join a bridge deck to the land.
+from .tier_c_ramps import (  # noqa: E402
+    c20,
+    c21,
+    c22,
+    c23,
+    c24,
+    c25,
+    c26,
+)
+
+MODELS.update({
+    "c20-ramp-road": c20, "c21-ramp-rail": c21, "c22-ramp-foot": c22,
+    "c23-ramp-steps": c23, "c24-ramp-pier": c24, "c25-ramp-abutment": c25,
+    "c26-ramp-embankment": c26,
+})
