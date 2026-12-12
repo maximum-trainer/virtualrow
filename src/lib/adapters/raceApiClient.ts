@@ -1,0 +1,106 @@
+/**
+ * #1143 (RV-24) — the races API on the virtualrow Worker: create a race on
+ * any route, read it, join it. Signed-in rowers only (Dan 12-12): the
+ * intervals.icu bearer is the only auth. Every failure is a tagged Effect
+ * error (#892), never a throw into render.
+ */
+import { Data, Effect } from 'effect';
+import type { MastersCategory, ScullClass } from '../domain/mastersHandicap';
+
+export class RaceAuthRequired extends Data.TaggedError('RaceAuthRequired')<Record<never, never>> {}
+export class RaceUnreachable extends Data.TaggedError('RaceUnreachable')<{ readonly cause: unknown }> {}
+export class RaceRejected extends Data.TaggedError('RaceRejected')<{ readonly status: number; readonly code: string }> {}
+export type RaceApiError = RaceAuthRequired | RaceUnreachable | RaceRejected;
+
+export type RaceKind = 'regatta' | 'head';
+export type RaceState = 'open' | 'racing' | 'finished' | 'abandoned';
+
+export interface RaceEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly scullClass: ScullClass | null;
+  readonly category: MastersCategory | null;
+  readonly lane: number | null;
+  readonly startOrder: number | null;
+  readonly falseStarts: number;
+  readonly excluded: boolean;
+  readonly finishSeconds: number | null;
+  readonly adjustedSeconds: number | null;
+}
+
+export interface Race {
+  readonly id: string;
+  readonly kind: RaceKind;
+  readonly routeId: string;
+  readonly routeName: string;
+  readonly distanceM: number;
+  readonly hostId: string;
+  readonly handicaps: boolean;
+  readonly handicapVersion: string | null;
+  readonly state: RaceState;
+  readonly goAtMs: number | null;
+  readonly entries: readonly RaceEntry[];
+  readonly you: string;
+}
+
+export interface CreateRaceInput {
+  readonly kind: RaceKind;
+  readonly routeId: string;
+  readonly routeName: string;
+  readonly distanceM: number;
+  readonly handicaps: boolean;
+}
+
+export interface JoinRaceInput {
+  readonly displayName?: string;
+  readonly scullClass?: ScullClass;
+  readonly category?: MastersCategory;
+}
+
+export interface RaceApiClient {
+  create(input: CreateRaceInput): Effect.Effect<Race, RaceApiError>;
+  get(raceId: string): Effect.Effect<Race, RaceApiError>;
+  join(raceId: string, input: JoinRaceInput): Effect.Effect<Race, RaceApiError>;
+}
+
+export interface RaceApiClientOptions {
+  readonly baseUrl: string;
+  readonly getToken: () => string | null | Promise<string | null>;
+  readonly fetch?: typeof fetch;
+}
+
+export const createRaceApiClient = (options: RaceApiClientOptions): RaceApiClient => {
+  const base = options.baseUrl.replace(/\/+$/, '');
+  const doFetch = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+
+  const call = (path: string, init: RequestInit): Effect.Effect<Race, RaceApiError> =>
+    Effect.gen(function* () {
+      const token = yield* Effect.promise(async () => options.getToken());
+      if (!token) return yield* Effect.fail(new RaceAuthRequired());
+      const headers = new Headers(init.headers);
+      headers.set('Authorization', `Bearer ${token}`);
+      if (init.body !== undefined) headers.set('Content-Type', 'application/json');
+      const res = yield* Effect.tryPromise({
+        try: () => doFetch(`${base}${path}`, { ...init, headers }),
+        catch: (cause) => new RaceUnreachable({ cause }),
+      });
+      if (res.status === 401) return yield* Effect.fail(new RaceAuthRequired());
+      const body = yield* Effect.tryPromise({
+        try: () => res.json() as Promise<unknown>,
+        catch: (cause) => new RaceUnreachable({ cause }),
+      });
+      if (!res.ok) {
+        const code = body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string'
+          ? (body as { error: string }).error
+          : 'error';
+        return yield* Effect.fail(new RaceRejected({ status: res.status, code }));
+      }
+      return body as Race;
+    });
+
+  return {
+    create: (input) => call('/api/races', { method: 'POST', body: JSON.stringify(input) }),
+    get: (raceId) => call(`/api/races/${encodeURIComponent(raceId)}`, { method: 'GET' }),
+    join: (raceId, input) => call(`/api/races/${encodeURIComponent(raceId)}/entries`, { method: 'POST', body: JSON.stringify(input) }),
+  };
+};

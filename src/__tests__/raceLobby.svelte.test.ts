@@ -1,0 +1,72 @@
+// #1143 — the race lobby: create on the picked route, join with a masters
+// category when handicaps are on, host starts, everyone goes to the water.
+import { fireEvent, render } from '@testing-library/svelte';
+import { Effect } from 'effect';
+import { describe, expect, it, vi } from 'vitest';
+import RaceLobby from '../lib/ui/RaceLobby.svelte';
+import { RaceStore } from '../lib/ui/raceStore.svelte';
+import type { Race, RaceApiClient } from '../lib/adapters/raceApiClient';
+
+const race = (over: Partial<Race> = {}): Race => ({
+  id: 'r1', kind: 'regatta', routeId: 'x', routeName: 'River X', distanceM: 2000, hostId: 'h', handicaps: false,
+  handicapVersion: null, state: 'open', goAtMs: null, entries: [], you: 'me', ...over,
+});
+
+const api = (r: Race): RaceApiClient => ({
+  create: vi.fn(() => Effect.succeed(r)),
+  get: vi.fn(() => Effect.succeed(r)),
+  join: vi.fn(() => Effect.succeed(r)),
+});
+
+const props = (store: RaceStore, over: Record<string, unknown> = {}) => ({
+  store,
+  signedIn: true,
+  route: { id: 'x', name: 'River X' },
+  raceId: null,
+  linkFor: (id: string) => `https://app/race?id=${id}`,
+  defaultName: 'Dan',
+  onRide: vi.fn(),
+  onPickRoute: vi.fn(),
+  ...over,
+});
+
+describe('RaceLobby.svelte (#1143)', () => {
+  it('asks a guest to sign in (Dan 12-12: signed-in rowers only)', () => {
+    const { getByTestId } = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { signedIn: false }));
+    expect(getByTestId('race-sign-in')).toBeTruthy();
+  });
+
+  it('creates a race on the picked route with the chosen format', async () => {
+    const a = api(race());
+    const { getByTestId } = render(RaceLobby, props(new RaceStore({ api: a, connect: null })));
+    await fireEvent.click(getByTestId('race-kind-head'));
+    await fireEvent.click(getByTestId('race-handicaps'));
+    await fireEvent.submit(getByTestId('race-create'));
+    expect(a.create).toHaveBeenCalledWith({ kind: 'head', routeId: 'x', routeName: 'River X', distanceM: 2000, handicaps: true });
+  });
+
+  it('asks for boat and masters category when handicaps are on', async () => {
+    const a = api(race({ handicaps: true, handicapVersion: 'WR 2026' }));
+    const store = new RaceStore({ api: a, connect: null });
+    await store.load('r1');
+    const { getByTestId } = render(RaceLobby, props(store));
+    await fireEvent.change(getByTestId('race-class'), { target: { value: 'W1x' } });
+    await fireEvent.change(getByTestId('race-category'), { target: { value: 'F' } });
+    await fireEvent.submit(getByTestId('race-join'));
+    expect(a.join).toHaveBeenCalledWith('r1', { displayName: 'Dan', scullClass: 'W1x', category: 'F' });
+  });
+
+  it('lets the host start once a crew has joined, and goes to the water on Go', async () => {
+    const entry = { id: 'me', name: 'Me', scullClass: null, category: null, lane: null, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: null, adjustedSeconds: null };
+    const store = new RaceStore({ api: api(race({ hostId: 'me', entries: [entry] })), connect: null });
+    await store.load('r1');
+    const onRide = vi.fn();
+    const startSpy = vi.spyOn(store, 'start');
+    const { getByTestId, rerender } = render(RaceLobby, props(store, { onRide }));
+    await fireEvent.click(getByTestId('race-start'));
+    expect(startSpy).toHaveBeenCalled();
+    store.race = { ...store.race!, goAtMs: 5000 };
+    await rerender(props(store, { onRide }));
+    expect(onRide).toHaveBeenCalled();
+  });
+});

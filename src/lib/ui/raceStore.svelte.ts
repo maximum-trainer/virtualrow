@@ -1,0 +1,262 @@
+/**
+ * #1143 (RV-24) — the race the rower is in: the lobby (create, join), the
+ * live connection, the start on server time, and what the ride needs from
+ * it (where to hold the boat, the opponents in their lanes, standings).
+ *
+ * Dan's decisions (12-12): any route the host picks, signed-in rowers only,
+ * World Rowing masters category picked when joining.
+ */
+import { Effect, Either } from 'effect';
+import { laneOffsets, startPhase, type StartPhase } from '../domain/race';
+import type { RemoteRower } from '../adapters/presenceService';
+import {
+  type CreateRaceInput,
+  type JoinRaceInput,
+  type Race,
+  type RaceApiClient,
+  type RaceApiError,
+} from '../adapters/raceApiClient';
+import type { RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../adapters/raceRoomClient';
+
+export type RaceNotice =
+  | { readonly kind: 'false-start'; readonly mine: boolean; readonly name: string; readonly excluded: boolean }
+  | { readonly kind: 'rejected' }
+  | { readonly kind: 'finished' };
+
+export interface RaceStoreDeps {
+  readonly api: RaceApiClient | null;
+  readonly connect: ((raceId: string) => RaceRoomConnection | null) | null;
+  readonly now?: () => number;
+}
+
+interface CrewTrack {
+  readonly metres: number;
+  readonly atMs: number;
+  readonly speedMps: number;
+}
+
+export const raceErrorMessage = (e: RaceApiError): string => {
+  switch (e._tag) {
+    case 'RaceAuthRequired':
+      return 'Sign in with intervals.icu to race.';
+    case 'RaceUnreachable':
+      return 'The race server could not be reached. Try again in a moment.';
+    case 'RaceRejected':
+      return (
+        {
+          'race-full': 'This race is full.',
+          'race-closed': 'This race has already started.',
+          'unknown-race': 'That race link is not valid.',
+          'category-required': 'Pick your boat and masters category: this race has handicaps on.',
+        }[e.code] ?? 'The race server refused that.'
+      );
+  }
+};
+
+export class RaceStore {
+  readonly #deps: RaceStoreDeps;
+  #conn: RaceRoomConnection | null = null;
+  #tracks = new Map<string, CrewTrack>();
+  #unsubs: (() => void)[] = [];
+
+  race = $state<Race | null>(null);
+  live = $state<RaceRoomState | null>(null);
+  error = $state<string | null>(null);
+  busy = $state(false);
+  notice = $state<RaceNotice | null>(null);
+  /** Server time, refreshed by `tick()` each frame. */
+  serverNowMs = $state(0);
+  /** The rower's monitor metres at their "Go": the boat counts from here. */
+  #baseline: number | null = null;
+
+  constructor(deps: RaceStoreDeps) {
+    this.#deps = deps;
+  }
+
+  get available(): boolean {
+    return this.#deps.api !== null;
+  }
+
+  get isHost(): boolean {
+    return this.race !== null && this.race.hostId === this.race.you;
+  }
+
+  get entered(): boolean {
+    return this.race?.entries.some((e) => e.id === this.race?.you) ?? false;
+  }
+
+  get goAtMs(): number | null {
+    return this.live?.goAtMs ?? this.race?.goAtMs ?? null;
+  }
+
+  /** My own start (head races start 10 s apart). */
+  get myGoAtMs(): number | null {
+    const go = this.goAtMs;
+    if (go === null || !this.race) return null;
+    if (this.race.kind !== 'head') return go;
+    const me = this.live?.crews.find((c) => c.id === this.race?.you);
+    return go + (me?.startOrder ?? 0) * 10_000;
+  }
+
+  get phase(): StartPhase {
+    return startPhase(this.myGoAtMs, this.serverNowMs);
+  }
+
+  /** Seconds to my "Go", while the start is called. */
+  get countdownSeconds(): number | null {
+    const go = this.myGoAtMs;
+    if (go === null || this.serverNowMs >= go) return null;
+    return Math.ceil((go - this.serverNowMs) / 1000);
+  }
+
+  get mine() {
+    return this.live?.crews.find((c) => c.id === this.race?.you) ?? null;
+  }
+
+  async #run<A>(effect: Effect.Effect<A, RaceApiError>): Promise<A | null> {
+    this.busy = true;
+    this.error = null;
+    const out = await Effect.runPromise(Effect.either(effect));
+    this.busy = false;
+    if (Either.isLeft(out)) {
+      this.error = raceErrorMessage(out.left);
+      return null;
+    }
+    return out.right;
+  }
+
+  async create(input: CreateRaceInput): Promise<Race | null> {
+    if (!this.#deps.api) return null;
+    const race = await this.#run(this.#deps.api.create(input));
+    if (race) this.race = race;
+    return race;
+  }
+
+  async load(raceId: string): Promise<Race | null> {
+    if (!this.#deps.api) return null;
+    const race = await this.#run(this.#deps.api.get(raceId));
+    if (race) this.race = race;
+    return race;
+  }
+
+  async join(input: JoinRaceInput): Promise<Race | null> {
+    if (!this.#deps.api || !this.race) return null;
+    const race = await this.#run(this.#deps.api.join(this.race.id, input));
+    if (race) this.race = race;
+    return race;
+  }
+
+  /** Open the live race (host and entrants). Idempotent. */
+  connect(): void {
+    if (this.#conn || !this.race || !this.#deps.connect) return;
+    const conn = this.#deps.connect(this.race.id);
+    if (!conn) return;
+    this.#conn = conn;
+    this.#unsubs.push(
+      conn.onState((s) => this.#onState(s)),
+      conn.onEvent((e) => this.#onEvent(e)),
+    );
+  }
+
+  #now(): number {
+    return this.#deps.now?.() ?? Date.now();
+  }
+
+  /** Keep each crew's speed from successive states, so the engine can glide between them. */
+  #onState(s: RaceRoomState): void {
+    const at = this.#now();
+    for (const c of s.crews) {
+      const prev = this.#tracks.get(c.id);
+      const dt = prev ? (at - prev.atMs) / 1000 : 0;
+      const speed = prev && dt > 0.2 ? Math.max(0, (c.metres - prev.metres) / dt) : (prev?.speedMps ?? 0);
+      if (!prev || prev.metres !== c.metres) this.#tracks.set(c.id, { metres: c.metres, atMs: at, speedMps: c.finishSeconds !== null ? 0 : speed });
+    }
+    this.live = s;
+  }
+
+  #onEvent(e: RaceRoomEvent): void {
+    if (e.kind === 'false-start') {
+      const mine = e.crewId === this.race?.you;
+      const name = this.live?.crews.find((c) => c.id === e.crewId)?.name ?? 'A crew';
+      this.notice = { kind: 'false-start', mine, name, excluded: e.excluded };
+      this.#baseline = null;
+    } else if (e.kind === 'rejected') {
+      this.notice = { kind: 'rejected' };
+    } else if (e.kind === 'race-finished') {
+      this.notice = { kind: 'finished' };
+    }
+  }
+
+  start(): void {
+    if (this.isHost) this.#conn?.start();
+  }
+
+  /** Call each frame: refreshes server time. */
+  tick(): void {
+    if (this.#conn) this.serverNowMs = this.#conn.serverNow();
+  }
+
+  /**
+   * Feed a monitor reading: sent to the server (which judges it), and the
+   * local baseline is held at the last reading before my "Go".
+   */
+  reading(monitorMetres: number, paceSPer500: number | null): void {
+    if (!this.#conn) return;
+    this.tick();
+    const go = this.myGoAtMs;
+    if (go === null || this.serverNowMs < go) this.#baseline = monitorMetres;
+    else if (this.#baseline === null) this.#baseline = monitorMetres;
+    this.#conn.sendReading(monitorMetres, paceSPer500);
+  }
+
+  /** The boat's metres along the course: held at the start until "Go". */
+  boatMetres(monitorMetres: number): number {
+    const go = this.myGoAtMs;
+    if (go === null || this.serverNowMs < go || this.#baseline === null) return 0;
+    return Math.max(0, monitorMetres - this.#baseline);
+  }
+
+  get holdBoat(): boolean {
+    const go = this.myGoAtMs;
+    return go === null || this.serverNowMs < go || this.mine?.excluded === true;
+  }
+
+  /**
+   * The other crews as remote rowers for the engine, each in its drawn lane
+   * relative to mine. `waterWidthM` squeezes the lanes onto a narrow river.
+   */
+  opponents(waterWidthM: number | null): RemoteRower[] {
+    const live = this.live;
+    const race = this.race;
+    if (!live || !race) return [];
+    const lanes = race.kind === 'regatta' ? laneOffsets(Math.max(1, live.crews.length), waterWidthM) : [];
+    const me = live.crews.find((c) => c.id === race.you);
+    const myOffset = me?.lane ? (lanes[me.lane - 1] ?? 0) : 0;
+    return live.crews
+      .filter((c) => c.id !== race.you && !c.excluded)
+      .map((c, i): RemoteRower => {
+        const track = this.#tracks.get(c.id);
+        return {
+          playerId: c.id,
+          displayName: c.name,
+          routeId: race.routeId,
+          distanceM: Math.min(race.distanceM, track?.metres ?? c.metres),
+          speedMps: track?.speedMps ?? 0,
+          laneOffsetM: race.kind === 'regatta' && c.lane ? (lanes[c.lane - 1] ?? 0) - myOffset : (i % 2 === 0 ? 1 : -1) * 4,
+          tClient: track?.atMs ?? this.#now(),
+          tReceived: track?.atMs ?? this.#now(),
+        };
+      });
+  }
+
+  leave(): void {
+    for (const u of this.#unsubs) u();
+    this.#unsubs = [];
+    this.#conn?.close();
+    this.#conn = null;
+    this.#baseline = null;
+    this.#tracks.clear();
+    this.live = null;
+    this.notice = null;
+  }
+}

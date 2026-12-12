@@ -1,0 +1,109 @@
+// #1143 — the race store: lobby, start on server time, the boat held until Go,
+// opponents in their lanes.
+import { Effect } from 'effect';
+import { describe, expect, it, vi } from 'vitest';
+import { RaceStore } from '../lib/ui/raceStore.svelte';
+import { RaceRejected, type Race, type RaceApiClient } from '../lib/adapters/raceApiClient';
+import type { RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../lib/adapters/raceRoomClient';
+
+const race = (over: Partial<Race> = {}): Race => ({
+  id: 'r1', kind: 'regatta', routeId: 'x', routeName: 'X', distanceM: 2000, hostId: 'me', handicaps: false,
+  handicapVersion: null, state: 'open', goAtMs: null, entries: [{ id: 'me', name: 'Me', scullClass: null, category: null, lane: null, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: null, adjustedSeconds: null }], you: 'me', ...over,
+});
+
+const api = (r: Race = race()): RaceApiClient => ({
+  create: vi.fn(() => Effect.succeed(r)),
+  get: vi.fn(() => Effect.succeed(r)),
+  join: vi.fn(() => Effect.succeed(r)),
+});
+
+const conn = () => {
+  let server = 0;
+  const states: ((s: RaceRoomState) => void)[] = [];
+  const events: ((e: RaceRoomEvent) => void)[] = [];
+  const c: RaceRoomConnection & { push: (s: Partial<RaceRoomState>) => void; emit: (e: RaceRoomEvent) => void; setServer: (t: number) => void } = {
+    onState: (l) => (states.push(l), () => undefined),
+    onEvent: (l) => (events.push(l), () => undefined),
+    serverNow: () => server,
+    clockErrorMs: () => 10,
+    sendReading: vi.fn(),
+    start: vi.fn(),
+    close: vi.fn(),
+    push: (s) => states.forEach((l) => l({ serverMs: server, goAtMs: null, finished: false, crews: [], standings: [], ...s })),
+    emit: (e) => events.forEach((l) => l(e)),
+    setServer: (t) => (server = t),
+  };
+  return c;
+};
+
+const crew = (id: string, lane: number, metres = 0) => ({ id, name: id, lane, startOrder: null, metres, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false });
+
+describe('RaceStore (#1143)', () => {
+  it('creates a race and knows the host', async () => {
+    const store = new RaceStore({ api: api(), connect: null });
+    await store.create({ kind: 'regatta', routeId: 'x', routeName: 'X', distanceM: 2000, handicaps: false });
+    expect(store.isHost).toBe(true);
+    expect(store.entered).toBe(true);
+  });
+
+  it('shows a plain message when the server refuses', async () => {
+    const a = api();
+    a.join = vi.fn(() => Effect.fail(new RaceRejected({ status: 409, code: 'race-full' })));
+    const store = new RaceStore({ api: a, connect: null });
+    await store.load('r1');
+    await store.join({});
+    expect(store.error).toBe('This race is full.');
+  });
+
+  it('holds the boat until Go on server time, then counts from the start', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 10_000, crews: [crew('me', 1)] });
+    c.setServer(8_000);
+    store.reading(50, null);
+    expect(store.phase).toBe('attention');
+    expect(store.holdBoat).toBe(true);
+    expect(store.boatMetres(50)).toBe(0);
+    c.setServer(12_000);
+    store.reading(62, 110);
+    expect(store.holdBoat).toBe(false);
+    expect(store.boatMetres(62)).toBe(12);
+    expect(c.sendReading).toHaveBeenCalledWith(62, 110);
+  });
+
+  it('only the host can start', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(race({ hostId: 'other' })), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    store.start();
+    expect(c.start).not.toHaveBeenCalled();
+  });
+
+  it('places opponents in their lanes relative to mine, squeezed onto narrow water', async () => {
+    const c = conn();
+    let now = 0;
+    const store = new RaceStore({ api: api(), connect: () => c, now: () => now });
+    await store.load('r1');
+    store.connect();
+    c.push({ crews: [crew('me', 1), crew('b', 2, 100), crew('c', 3, 90)] });
+    now = 1000;
+    c.push({ crews: [crew('me', 1), crew('b', 2, 105), crew('c', 3, 94)] });
+    const open = store.opponents(null);
+    expect(open.map((o) => o.laneOffsetM)).toEqual([8, 16]);
+    expect(open[0]!.speedMps).toBeCloseTo(5, 6);
+    expect(store.opponents(20).map((o) => o.laneOffsetM)).toEqual([7, 14]);
+  });
+
+  it('turns a false start into a notice', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ crews: [crew('me', 1)] });
+    c.emit({ kind: 'false-start', crewId: 'me', count: 1, excluded: false, goAtMs: 20_000 });
+    expect(store.notice).toEqual({ kind: 'false-start', mine: true, name: 'me', excluded: false });
+  });
+});

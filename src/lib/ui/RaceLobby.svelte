@@ -1,0 +1,160 @@
+<!--
+  RaceLobby (#1143, RV-24). Create a regatta or head race on the route you
+  have picked (Dan 12-12: any route), share its link, join it (signed-in
+  rowers only; the masters category is picked here when handicaps are on),
+  and, as host, call the start. Once "Go" is set, `onRide` takes everyone to
+  the row screen, where the start is called on server time.
+-->
+<script lang="ts">
+  import { MASTERS_CATEGORIES, CATEGORY_AGES, type MastersCategory, type ScullClass } from '../domain/mastersHandicap';
+  import { RACE_DEFAULT_METRES, MAX_LANES } from '../domain/race';
+  import type { RaceKind } from '../adapters/raceApiClient';
+  import type { RaceStore } from './raceStore.svelte';
+
+  interface Props {
+    store: RaceStore;
+    signedIn: boolean;
+    /** The route the rower has picked on the Routes screen, if any. */
+    route: { id: string; name: string } | null;
+    /** The race id from the link, if the rower followed one. */
+    raceId: string | null;
+    /** Where the race link points (this page, with ?id=). */
+    linkFor: (raceId: string) => string;
+    defaultName: string;
+    onRide: () => void;
+    onPickRoute: () => void;
+  }
+
+  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute }: Props = $props();
+
+  let kind = $state<RaceKind>('regatta');
+  let distanceM = $state(RACE_DEFAULT_METRES);
+  let handicaps = $state(false);
+  let displayName = $state('');
+  let scullClass = $state<ScullClass>('M1x');
+  let category = $state<MastersCategory>('A');
+  let copied = $state(false);
+
+  $effect(() => {
+    if (raceId && signedIn && store.race?.id !== raceId) void store.load(raceId);
+  });
+  $effect(() => {
+    if (store.race && signedIn) store.connect();
+  });
+  // Everyone goes to the water once the host has called the start.
+  $effect(() => {
+    if (store.goAtMs !== null && store.entered) onRide();
+  });
+
+  const create = async () => {
+    if (!route) return;
+    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps });
+  };
+
+  const join = async () => {
+    await store.join({
+      displayName: displayName.trim() || defaultName,
+      ...(store.race?.handicaps ? { scullClass, category } : {}),
+    });
+  };
+
+  const copyLink = async () => {
+    if (!store.race) return;
+    try {
+      await navigator.clipboard.writeText(linkFor(store.race.id));
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  };
+</script>
+
+<section class="race-lobby" data-testid="race-lobby">
+  <h1>Race</h1>
+  {#if !store.available}
+    <p class="race-lobby-note" data-testid="race-unavailable">Racing needs the VirtualRow server, which this build does not have.</p>
+  {:else if !signedIn}
+    <p class="race-lobby-note" data-testid="race-sign-in">Sign in with intervals.icu to create or join a race.</p>
+  {:else if !store.race}
+    <form class="race-lobby-form" data-testid="race-create" onsubmit={(e) => (e.preventDefault(), void create())}>
+      <p>
+        Course:
+        {#if route}
+          <strong data-testid="race-route">{route.name}</strong>
+        {:else}
+          <button type="button" class="race-lobby-link" onclick={onPickRoute}>pick a route first</button>
+        {/if}
+      </p>
+      <fieldset>
+        <legend>Format</legend>
+        <label><input type="radio" bind:group={kind} value="regatta" data-testid="race-kind-regatta" /> Regatta: up to {MAX_LANES} lanes, side by side</label>
+        <label><input type="radio" bind:group={kind} value="head" data-testid="race-kind-head" /> Head race: crews start 10 s apart, fastest time wins</label>
+      </fieldset>
+      <label>Distance (m) <input type="number" min="100" max="42195" step="100" bind:value={distanceM} data-testid="race-distance" /></label>
+      <label><input type="checkbox" bind:checked={handicaps} data-testid="race-handicaps" /> World Rowing masters handicaps</label>
+      <button type="submit" class="btn-primary" disabled={!route || store.busy} data-testid="race-create-submit">Create race</button>
+    </form>
+  {:else}
+    {@const race = store.race}
+    <div class="race-lobby-race" data-testid="race-details">
+      <h2>{race.kind === 'regatta' ? 'Regatta' : 'Head race'} · {race.distanceM.toLocaleString()} m · {race.routeName}</h2>
+      {#if race.handicaps}<p class="race-lobby-note">Handicaps: {race.handicapVersion}</p>{/if}
+      <p>
+        <button type="button" onclick={() => void copyLink()} data-testid="race-copy-link">Copy race link</button>
+        {#if copied}<span role="status">Copied</span>{/if}
+      </p>
+      <ol class="race-lobby-entries" data-testid="race-entries">
+        {#each race.entries as entry (entry.id)}
+          <li>
+            {entry.name}{entry.id === race.you ? ' (you)' : ''}
+            {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}</span>{/if}
+          </li>
+        {:else}
+          <li class="race-lobby-note">No crews yet.</li>
+        {/each}
+      </ol>
+      {#if race.state === 'open' && !store.entered}
+        <form class="race-lobby-form" data-testid="race-join" onsubmit={(e) => (e.preventDefault(), void join())}>
+          <label>Name <input type="text" maxlength="40" placeholder={defaultName} bind:value={displayName} data-testid="race-name" /></label>
+          {#if race.handicaps}
+            <label>Boat
+              <select bind:value={scullClass} data-testid="race-class">
+                <option value="M1x">Men's single (M1x)</option>
+                <option value="W1x">Women's single (W1x)</option>
+              </select>
+            </label>
+            <label>Masters category
+              <select bind:value={category} data-testid="race-category">
+                {#each MASTERS_CATEGORIES as c (c)}
+                  <option value={c}>{c} ({CATEGORY_AGES[c].from}–{CATEGORY_AGES[c].to})</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+          <button type="submit" class="btn-primary" disabled={store.busy} data-testid="race-join-submit">Join race</button>
+        </form>
+      {/if}
+      {#if store.isHost && race.state === 'open'}
+        <button type="button" class="btn-primary" disabled={race.entries.length === 0} onclick={() => store.start()} data-testid="race-start">
+          Start the race
+        </button>
+        <p class="race-lobby-note">Everyone goes to the start; "Attention" is called, then "Go" on the server's clock. Rowing before "Go" is a false start: two and you are out.</p>
+      {:else if race.state === 'open'}
+        <p class="race-lobby-note" data-testid="race-waiting">Waiting for the host to start the race.</p>
+      {/if}
+    </div>
+  {/if}
+  {#if store.error}<p class="race-lobby-error" role="alert" data-testid="race-error">{store.error}</p>{/if}
+</section>
+
+<style>
+  .race-lobby { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .race-lobby-form { display: flex; flex-direction: column; gap: 0.6rem; }
+  .race-lobby-form fieldset { display: flex; flex-direction: column; gap: 0.3rem; border: 1px solid var(--border-color, #2a2f36); border-radius: 8px; padding: 0.6rem 0.8rem; }
+  .race-lobby-form input[type='number'], .race-lobby-form input[type='text'], .race-lobby-form select { margin-left: 0.4rem; min-height: 32px; }
+  .race-lobby-note { opacity: 0.85; font-size: 0.9rem; margin: 0; }
+  .race-lobby-error { color: #f87171; margin: 0; }
+  .race-lobby-entries { margin: 0; padding-left: 1.4rem; }
+  .race-lobby-cat { margin-left: 0.4rem; font-size: 0.8rem; opacity: 0.8; }
+  .race-lobby-link { background: none; border: none; color: var(--color-primary, #60a5fa); text-decoration: underline; cursor: pointer; padding: 0; }
+</style>
