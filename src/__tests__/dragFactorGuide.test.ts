@@ -7,25 +7,36 @@ import {
   adviseDragFactor,
   dragFactorCategoryFor,
   DRAG_FACTOR_RANGES,
+  DRAG_FACTOR_CATEGORIES,
+  isDragFactorCategory,
   type DragFactorCategory,
 } from '../lib/domain/dragFactorGuide';
 
 describe('drag factor guide (#1147 FR2)', () => {
   it('picks the category from the profile gender', () => {
-    expect(dragFactorCategoryFor('male')).toBe('men');
-    expect(dragFactorCategoryFor('female')).toBe('women');
+    expect(dragFactorCategoryFor('male')).toBe('heavyweight-men');
+    expect(dragFactorCategoryFor('female')).toBe('heavyweight-women');
     expect(dragFactorCategoryFor(undefined)).toBe('general');
     expect(dragFactorCategoryFor(null)).toBe('general');
   });
 
+  it('offers every category in the picker, lightweights 5 below heavyweights', () => {
+    expect(DRAG_FACTOR_CATEGORIES.map((c) => c.id).sort()).toEqual(Object.keys(DRAG_FACTOR_RANGES).sort());
+    expect(DRAG_FACTOR_RANGES['lightweight-men'].max).toBe(DRAG_FACTOR_RANGES['heavyweight-men'].max - 5);
+    expect(DRAG_FACTOR_RANGES['lightweight-women'].max).toBe(DRAG_FACTOR_RANGES['heavyweight-women'].max - 5);
+    expect(isDragFactorCategory('junior')).toBe(true);
+    expect(isDragFactorCategory('men')).toBe(false);
+    expect(isDragFactorCategory('toString')).toBe(false);
+  });
+
   it('says in range, low or high with the range and a one-line explanation', () => {
-    const ok = adviseDragFactor(135, 'men');
+    const ok = adviseDragFactor(135, 'heavyweight-men');
     expect(ok.status).toBe('in-range');
-    expect(ok.summary).toBe('Recommended 130–140 for men: in range');
+    expect(ok.summary).toBe('Recommended 130–140 for heavyweight men: in range');
     expect(ok.explanation).toMatch(/flywheel/);
     expect(ok.explanation.includes('\n')).toBe(false);
-    expect(adviseDragFactor(110, 'women').status).toBe('low');
-    expect(adviseDragFactor(110, 'women').summary).toMatch(/open the damper/);
+    expect(adviseDragFactor(110, 'heavyweight-women').status).toBe('low');
+    expect(adviseDragFactor(110, 'heavyweight-women').summary).toMatch(/open the damper/);
     expect(adviseDragFactor(150, 'general').status).toBe('high');
     expect(adviseDragFactor(150, 'general').summary).toMatch(/close the damper/);
   });
@@ -34,7 +45,7 @@ describe('drag factor guide (#1147 FR2)', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 255 }),
-        fc.constantFrom<DragFactorCategory>('men', 'women', 'general'),
+        fc.constantFrom<DragFactorCategory>(...DRAG_FACTOR_CATEGORIES.map((c) => c.id)),
         (df, cat) => {
           const { min, max } = DRAG_FACTOR_RANGES[cat];
           const { status } = adviseDragFactor(df, cat);

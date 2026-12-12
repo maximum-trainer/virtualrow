@@ -11,7 +11,16 @@
 -->
 <script lang="ts">
   import { bluetoothService } from '../adapters/bluetoothService';
-  import { adviseDragFactor, dragFactorCategoryFor, DRAG_FACTOR_EXPLANATION, DRAG_FACTOR_RANGES } from '../domain/dragFactorGuide';
+  import {
+    adviseDragFactor,
+    dragFactorCategoryFor,
+    isDragFactorCategory,
+    DRAG_FACTOR_CATEGORIES,
+    DRAG_FACTOR_EXPLANATION,
+    DRAG_FACTOR_RANGES,
+    type DragFactorCategory,
+  } from '../domain/dragFactorGuide';
+  import { loadDragFactorCategory, saveDragFactorCategory } from './dragFactorCategoryStore';
 
   interface DragFactorSource {
     on(event: string, listener: (data: unknown) => void): void;
@@ -31,8 +40,17 @@
   let { gender, lastDragFactor = null, pollMs = 4000, service = bluetoothService }: Props = $props();
 
   let liveDragFactor = $state<number | null>(null);
+  // The rower's own pick (saved on this device) wins over the gender seed.
+  let picked = $state<DragFactorCategory | null>(loadDragFactorCategory());
 
-  const category = $derived(dragFactorCategoryFor(gender));
+  const category = $derived(picked ?? dragFactorCategoryFor(gender));
+
+  function pick(event: Event): void {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (!isDragFactorCategory(value)) return;
+    picked = value;
+    saveDragFactorCategory(value);
+  }
   const shown = $derived(liveDragFactor ?? lastDragFactor ?? null);
   const advice = $derived(shown !== null ? adviseDragFactor(shown, category) : null);
   const range = $derived(DRAG_FACTOR_RANGES[category]);
@@ -68,6 +86,14 @@
     </p>
   {/if}
   <p class="drag-factor-explanation">{DRAG_FACTOR_EXPLANATION}</p>
+  <label class="drag-factor-category">
+    <span>Range for</span>
+    <select value={category} onchange={pick} data-testid="drag-factor-category">
+      {#each DRAG_FACTOR_CATEGORIES as option (option.id)}
+        <option value={option.id}>{option.label}</option>
+      {/each}
+    </select>
+  </label>
 </div>
 
 <style>
@@ -99,6 +125,17 @@
   .drag-factor-hint[data-status='low'] .drag-factor-summary,
   .drag-factor-hint[data-status='high'] .drag-factor-summary {
     color: var(--color-accent-yellow);
+  }
+  .drag-factor-category {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-top: var(--space-xs, 4px);
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+  }
+  .drag-factor-category select {
+    font: inherit;
   }
   .drag-factor-explanation {
     margin: var(--space-xs, 4px) 0 0;
