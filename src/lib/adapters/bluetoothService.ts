@@ -7,6 +7,7 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { readPm5DragFactor, type Pm5ControlIo } from './pm5DragFactorReader';
 import {
   BleReconnectController,
   type ReconnectEnvironment,
@@ -161,6 +162,8 @@ export class Concept2BluetoothService {
       recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
       this.userInitiatedDisconnect = false;
       this.emit('connected', { deviceName: this.pm5Wrapper?.device?.name || 'PM5' });
+      // #1147 FR2 — the drag factor before the row, not only at its end.
+      void this.readDragFactor();
 
       return true;
     } catch (error) {
@@ -414,6 +417,39 @@ export class Concept2BluetoothService {
   }
 
   // Note: Raw DataView parsing is left in for legacy fallback but pm5-base provides parsed events
+
+  /**
+   * #1147 FR2 — ask the PM5 for its drag factor over CSAFE (control
+   * transmit CE060021 / receive CE060022) and emit `drag-factor` with the
+   * answer. Resolves `null` when the PM5 cannot say yet (flywheel not spun
+   * since power-on, no control service, timeout). The Row screen calls this
+   * again while the rower sets the damper.
+   */
+  async readDragFactor(): Promise<number | null> {
+    const wrapper = this.pm5Wrapper;
+    if (!wrapper?._getCharacteristic) return null;
+    const control = { id: 'ce060020-43e5-11e4-916c-0800200c9a66' };
+    const io: Pm5ControlIo = {
+      write: async (bytes) => {
+        const tx = await wrapper._getCharacteristic!({ id: 'ce060021-43e5-11e4-916c-0800200c9a66', service: control });
+        await tx.writeValue(bytes);
+      },
+      subscribe: async (listener) => {
+        const rx = await wrapper._getCharacteristic!({ id: 'ce060022-43e5-11e4-916c-0800200c9a66', service: control });
+        const handler = (event: Event): void => {
+          const value = (event.target as unknown as BluetoothRemoteGATTCharacteristic).value;
+          if (value) listener(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+        };
+        rx.addEventListener('characteristicvaluechanged', handler);
+        await rx.startNotifications();
+        return () =>
+          (rx as unknown as EventTarget).removeEventListener('characteristicvaluechanged', handler);
+      },
+    };
+    const dragFactor = await readPm5DragFactor(io);
+    if (dragFactor !== null) this.emit('drag-factor', { dragFactor, source: 'csafe' });
+    return dragFactor;
+  }
 
   async sendCommand(command: string, params?: unknown[]): Promise<void> {
     // Use transmitter if available
