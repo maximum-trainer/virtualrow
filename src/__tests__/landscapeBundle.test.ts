@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUNDLE_DROPPED_TAG_PREFIXES,
+  LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES,
   LANDSCAPE_BUNDLE_MAX_AGE_MS,
   LANDSCAPE_BUNDLE_SCHEMA_VERSION,
   landscapeBundleBaseUrl,
+  landscapeBundleBudgetGzBytes,
   landscapeBundleUrl,
   parseLandscapeBundle,
   slimOverpassElements,
@@ -132,5 +134,17 @@ describe('landscape bundle URLs (#1181)', () => {
 
   it('looks under the root on a root build', () => {
     expect(landscapeBundleUrl('142', '/')).toBe('/landscape/v1/142.json');
+  });
+});
+
+describe('landscapeBundleBudgetGzBytes (Dan 12-12: Charles gets 800 kB)', () => {
+  it('gives course 142 (Charles) 800 kB gzipped', () => {
+    expect(landscapeBundleBudgetGzBytes('142')).toBe(800 * 1024);
+  });
+
+  it('keeps every other course on the 400 kB default', () => {
+    expect(LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES).toBe(400 * 1024);
+    expect(landscapeBundleBudgetGzBytes('1')).toBe(LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES);
+    expect(landscapeBundleBudgetGzBytes('1420')).toBe(LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES);
   });
 });
