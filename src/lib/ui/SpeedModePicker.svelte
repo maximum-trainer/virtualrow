@@ -21,15 +21,15 @@
   ];
 </script>
 
-<fieldset class="speed-mode-picker" data-testid="route-config-speed-mode">
-  <legend class="speed-mode-picker-legend">Boat speed</legend>
-  <div class="speed-mode-picker-options" role="radiogroup" aria-label="Boat speed">
+<fieldset class="speed-mode-picker route-option-picker" data-testid="route-config-speed-mode">
+  <legend class="speed-mode-picker-legend route-option-picker__legend">Boat speed</legend>
+  <div class="speed-mode-picker-options route-option-picker__options" role="radiogroup" aria-label="Boat speed">
     {#each OPTIONS as option (option.value)}
       <button
         type="button"
         role="radio"
         aria-checked={mode === option.value}
-        class="speed-mode-picker-option{mode === option.value ? ' is-selected' : ''}"
+        class="speed-mode-picker-option route-option-picker__option{mode === option.value ? ' is-selected' : ''}"
         data-testid={`speed-mode-option-${option.value}`}
         onclick={() => onModeChange(option.value)}
       >
@@ -60,31 +60,6 @@
 </fieldset>
 
 <style>
-  /* Matches the dialog's own fieldsets (Direction, Ghost rowers). */
-  .speed-mode-picker {
-    margin: 0;
-    border: 1px solid var(--border-color, #2a2f36);
-    border-radius: var(--radius-control, 6px);
-    padding: 0.75rem 1rem;
-  }
-  .speed-mode-picker-legend {
-    padding: 0 0.4rem;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--color-text-secondary, #a7adb3);
-  }
-  .speed-mode-picker-options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .speed-mode-picker-option {
-    padding: 0.4rem 0.7rem;
-    border-radius: var(--radius-control, 6px);
-    border: 1px solid var(--border-color, #2a2f36);
-    background: var(--color-bg-card, #0f1114);
-    color: inherit;
-    cursor: pointer;
-    font-size: 0.9rem;
-  }
-  .speed-mode-picker-option.is-selected { border-color: var(--color-primary, #1a73e8); font-weight: 600; }
   .speed-mode-picker-factor { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; font-size: 0.875rem; }
   .speed-mode-picker-factor input { width: 4.5rem; min-height: 32px; }
   .speed-mode-picker-note { margin: 0.4rem 0 0; font-size: 0.8rem; opacity: 0.85; }

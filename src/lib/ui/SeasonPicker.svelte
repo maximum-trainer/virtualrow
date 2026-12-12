@@ -23,15 +23,15 @@
     c === 'auto' ? 'Auto' : c.charAt(0).toUpperCase() + c.slice(1);
 </script>
 
-<fieldset class="season-picker" data-testid="route-config-season">
-  <legend class="season-picker-legend">Season</legend>
-  <div class="season-picker-options" role="radiogroup" aria-label="Season">
+<fieldset class="season-picker route-option-picker" data-testid="route-config-season">
+  <legend class="season-picker-legend route-option-picker__legend">Season</legend>
+  <div class="season-picker-options route-option-picker__options" role="radiogroup" aria-label="Season">
     {#each SEASON_CHOICES as option (option)}
       <button
         type="button"
         role="radio"
         aria-checked={choice === option}
-        class="season-picker-option{choice === option ? ' is-selected' : ''}"
+        class="season-picker-option route-option-picker__option{choice === option ? ' is-selected' : ''}"
         data-testid={`season-option-${option}`}
         onclick={() => onChange(option)}
       >
@@ -45,25 +45,8 @@
 </fieldset>
 
 <style>
-  .season-picker-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-  .season-picker-option {
-    padding: 0.4rem 0.7rem;
-    border-radius: var(--radius-control, 6px);
-    border: 1px solid var(--border-color, #2a2f36);
-    background: var(--color-bg-card, #0f1114);
-    color: inherit;
-    cursor: pointer;
-    font-size: 0.9rem;
-  }
-  .season-picker-option.is-selected {
-    border-color: var(--color-accent, #4ea1ff);
-    background: var(--color-accent-dim, #16314a);
-  }
   .season-picker-resolved {
-    color: var(--color-text-secondary, #a7adb3);
+    font-weight: 400;
+    opacity: 0.8;
   }
 </style>
