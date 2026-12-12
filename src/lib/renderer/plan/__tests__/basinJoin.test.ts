@@ -267,3 +267,81 @@ describe('the scull\'s turn stays on the basin (#1183 FR6)', () => {
     }
   });
 });
+
+/**
+ * The water's vertex shader lifts every vertex by its own wave height
+ * (`water.wgsl` vs_main). A vertex lying on another triangle's open edge (a
+ * T-junction) then leaves that edge's straight line and opens a slit, and the
+ * ground plane, drawn first with no depth test, shows through it: the grass
+ * strip across the river on the start line (Dan, 12 Dec). The disc's fan
+ * centre sat on the strip's end row that way.
+ */
+describe('the water stays closed when its vertices move (no T-junctions)', () => {
+  const tJunctions = (positions: Float32Array, indices: ArrayLike<number>): string[] => {
+    const key = (v: number) => `${Math.round(at(positions, v * 3) * 1e3)},${Math.round(at(positions, v * 3 + 2) * 1e3)}`;
+    const ids = new Map<string, number>();
+    const pts: Array<[number, number]> = [];
+    const weld = (v: number): number => {
+      const k = key(v);
+      let id = ids.get(k);
+      if (id === undefined) {
+        id = pts.length;
+        ids.set(k, id);
+        pts.push([at(positions, v * 3), at(positions, v * 3 + 2)]);
+      }
+      return id;
+    };
+    const edges = new Map<string, number>();
+    for (let k = 0; k < indices.length; k += 3) {
+      const tri = [weld(at(indices, k)), weld(at(indices, k + 1)), weld(at(indices, k + 2))];
+      for (let e = 0; e < 3; e += 1) {
+        const a = tri[e] ?? 0;
+        const b = tri[(e + 1) % 3] ?? 0;
+        if (a === b) continue;
+        const ek = a < b ? `${a}-${b}` : `${b}-${a}`;
+        edges.set(ek, (edges.get(ek) ?? 0) + 1);
+      }
+    }
+    const found: string[] = [];
+    for (const [ek, count] of edges) {
+      if (count !== 1) continue;
+      const [a, b] = ek.split('-').map(Number) as [number, number];
+      const [ax, az] = pts[a] ?? [0, 0];
+      const [bx, bz] = pts[b] ?? [0, 0];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (!(len > 1e-6)) continue;
+      pts.forEach(([px, pz], id) => {
+        if (id === a || id === b) return;
+        const along = ((px - ax) * (bx - ax) + (pz - az) * (bz - az)) / (len * len);
+        if (along <= 1e-6 || along >= 1 - 1e-6) return;
+        const off = Math.abs((px - ax) * (bz - az) - (pz - az) * (bx - ax)) / len;
+        if (off < 1e-3) found.push(`vertex ${id} on open edge ${ek}`);
+      });
+    }
+    return found;
+  };
+
+  it.each([
+    ['straight', straight(), symmetric(20)],
+    ['bend, asymmetric', bending(), varying],
+  ] as const)('%s: no vertex of the strip or either basin sits on an open edge', (_name, curve, edges) => {
+    const water = appendBasinDiscsToStrip(buildWaterStrip(curve, { edgesForProgress: edges }), curve, { edgesForProgress: edges });
+    expect(tJunctions(water.positions, water.indices)).toEqual([]);
+  });
+
+  it('reads the closing triangle as open water across the diameter, like the strip\'s end row, not a foam line', () => {
+    const basin: BasinFootprint = { center: vec3(0, 0, 0), radius: 12, tangentAngle: 0, outwardAngle: 0 };
+    const { shore, indices } = buildBasinDisc(basin, { segments: 8 });
+    const n = indices.length;
+    // The last triangle: centre, then the two diameter ends.
+    expect(at(indices, n - 3)).toBe(0);
+    const a = at(indices, n - 1);
+    const b = at(indices, n - 2);
+    const mid = Math.min((at(shore, a * 2) + at(shore, b * 2)) / 2, (at(shore, a * 2 + 1) + at(shore, b * 2 + 1)) / 2);
+    // The strip's end row, (0, w) to (w, 0), is w/2 = radius from shore half way across.
+    expect(mid).toBeCloseTo(12);
+    // Each end is still on the shore.
+    expect(Math.min(at(shore, a * 2), at(shore, a * 2 + 1))).toBe(0);
+    expect(Math.min(at(shore, b * 2), at(shore, b * 2 + 1))).toBe(0);
+  });
+});
