@@ -135,6 +135,17 @@ describe('waterline margin on the bank (#1184 FR3)', () => {
     }
   });
 
+  it('lays fringe pieces square along the bank at one size, so joints overlap (laptop review)', () => {
+    // A straight test course runs along −Z: square along the bank (model X
+    // along world Z, as the station bank-edge pieces lie) is a yaw of ±π/2.
+    const pieces = placed.filter((p) => p.id === 'f03-bank-reed-margin');
+    expect(pieces.length).toBeGreaterThan(10);
+    for (const p of pieces) {
+      expect(Math.abs(Math.cos(p.rotationY))).toBeLessThan(1e-6);
+      expect(p.scale).toBeCloseTo(pieces[0]?.scale ?? NaN, 12);
+    }
+  });
+
   it('leans some bank trees out over the water, without adding trees', () => {
     const leaning = placed.filter((p) => p.leanRad);
     expect(leaning.length).toBeGreaterThan(5);

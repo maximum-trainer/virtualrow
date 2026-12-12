@@ -125,7 +125,7 @@ export const SCENERY_FOOTPRINTS: Readonly<Record<string, SceneryModelFootprint>>
   'e31-woodland-block-coniferous': { minX: -24.6166, maxX: 22.9659, minZ: -24.0707, maxZ: 22.7335, extentX: 47.5825, extentZ: 46.8042, radius: 23.7913, centreX: -0.8253, centreZ: -0.6686 },
   'f01-bank-earth-cut': { minX: -4, maxX: 4, minZ: -1.5002, maxZ: 1.5002, extentX: 8, extentZ: 3.0003, radius: 4, centreX: 0, centreZ: 0 },
   'f02-bank-shingle-shelf': { minX: -4, maxX: 4, minZ: -2.9998, maxZ: 3.15, extentX: 8, extentZ: 6.1499, radius: 4, centreX: 0, centreZ: 0.0751 },
-  'f03-bank-reed-margin': { minX: -4, maxX: 4, minZ: -2.4998, maxZ: 2.4998, extentX: 8, extentZ: 4.9997, radius: 4, centreX: 0, centreZ: 0 },
+  'f03-bank-reed-margin': { minX: -4.2, maxX: 4.2, minZ: -2.5002, maxZ: 2.5002, extentX: 8.4, extentZ: 5.0005, radius: 4.2, centreX: 0, centreZ: 0 },
   'f04-bank-masonry-wall': { minX: -4, maxX: 4, minZ: -1.2301, maxZ: 0.5, extentX: 8, extentZ: 1.7302, radius: 4, centreX: 0, centreZ: -0.3651 },
   'f05-bank-sheet-piling': { minX: -4.2401, maxX: 4.2401, minZ: -0.2998, maxZ: 0.2998, extentX: 8.4801, extentZ: 0.5996, radius: 4.2401, centreX: 0, centreZ: 0 },
   'f06-bank-sand-shelf': { minX: -4, maxX: 4, minZ: -4, maxZ: 4, extentX: 8, extentZ: 8, radius: 4, centreX: 0, centreZ: 0 },

@@ -1,5 +1,5 @@
 {
-  "totalBytes": 12513728,
+  "totalBytes": 12668236,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -3079,24 +3079,24 @@
     },
     "f03-bank-reed-margin": {
       "path": "assets/scenery/tier-f/f03-bank-reed-margin.glb",
-      "bytes": 239396,
-      "triangles": 732,
+      "bytes": 393904,
+      "triangles": 896,
       "compressed": true,
       "footprint": {
-        "minX": -4,
-        "maxX": 4,
-        "minZ": -2.4998,
-        "maxZ": 2.4998,
-        "extentX": 8,
-        "extentZ": 4.9997,
-        "radius": 4,
+        "minX": -4.2,
+        "maxX": 4.2,
+        "minZ": -2.5002,
+        "maxZ": 2.5002,
+        "extentX": 8.4,
+        "extentZ": 5.0005,
+        "radius": 4.2,
         "centreX": 0,
         "centreZ": 0
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-f/f03-bank-reed-margin.lod0_hq.glb",
-        "bytes": 239396,
-        "triangles": 732
+        "bytes": 20860,
+        "triangles": 1040
       }
     },
     "f04-bank-masonry-wall": {
