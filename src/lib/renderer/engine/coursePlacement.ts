@@ -29,6 +29,7 @@ import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
+import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { SILHOUETTE_STRENGTH, silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette';
 import type { TelemetryHandles } from './telemetry';
@@ -183,7 +184,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   let rejectedOnWater = input.rejectedOnWater;
   let rejectedOnRamps = 0;
   const ramps = input.ramps;
-  const onRamps = (x: number, z: number): boolean => ramps?.footprint.contains(x, z) ?? false;
+  const onRamps = (x: number, z: number, margin = 0): boolean => ramps?.footprint.contains(x, z, margin) ?? false;
   const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
   const { composed, composedFurniture } = composeCourseExtras(opts, totalDistanceMeters, placementsRegistry);
   const furniture: FurniturePlacement[] = placeFurniture({
@@ -318,7 +319,11 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
         rejectedOnWater += 1;
         continue;
       }
-      if (!onWaterByDesign && onRamps(inst.position[0], inst.position[2])) {
+      // #1323 FR6 — by the instance's own footprint, so a building whose
+      // centre stands just off a ramp doesn't poke through its slope.
+      const rampMargin = (SCENERY_FOOTPRINTS[group.id]?.radius ?? 0)
+        * Math.max(inst.scaleXZ?.[0] ?? inst.scale, inst.scaleXZ?.[1] ?? inst.scale) / ASSET_SCALE;
+      if (!onWaterByDesign && onRamps(inst.position[0], inst.position[2], rampMargin)) {
         rejectedOnRamps += 1;
         continue;
       }
