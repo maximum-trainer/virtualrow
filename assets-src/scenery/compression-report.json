@@ -1005,8 +1005,8 @@
     },
     "e07-eastern-white-pine": {
       "path": "public/assets/scenery/tier-e/e07-eastern-white-pine.glb",
-      "bytesBefore": 76000,
-      "bytesAfter": 96352,
+      "bytesBefore": 76072,
+      "bytesAfter": 96504,
       "trianglesBefore": 2630,
       "trianglesAfter": 1786,
       "bounds": [
@@ -1022,8 +1022,8 @@
     },
     "e08-scots-pine": {
       "path": "public/assets/scenery/tier-e/e08-scots-pine.glb",
-      "bytesBefore": 85128,
-      "bytesAfter": 97676,
+      "bytesBefore": 85092,
+      "bytesAfter": 97712,
       "trianglesBefore": 2952,
       "trianglesAfter": 2132,
       "bounds": [
@@ -1039,8 +1039,8 @@
     },
     "e09-alder-scrub": {
       "path": "public/assets/scenery/tier-e/e09-alder-scrub.glb",
-      "bytesBefore": 223288,
-      "bytesAfter": 116804,
+      "bytesBefore": 223352,
+      "bytesAfter": 117032,
       "trianglesBefore": 7694,
       "trianglesAfter": 4856,
       "bounds": [
@@ -1056,17 +1056,17 @@
     },
     "e10-italian-cypress": {
       "path": "public/assets/scenery/tier-e/e10-italian-cypress.glb",
-      "bytesBefore": 40084,
-      "bytesAfter": 85468,
-      "trianglesBefore": 1336,
-      "trianglesAfter": 800,
+      "bytesBefore": 36116,
+      "bytesAfter": 87364,
+      "trianglesBefore": 1152,
+      "trianglesAfter": 738,
       "bounds": [
-        -1298.384033203125,
+        -1329.7132568359375,
         0,
-        -1299.595947265625,
-        1300,
+        -1408.1624755859375,
+        1375.013671875,
         15000,
-        1299.595947265625
+        1420.940185546875
       ],
       "simplified": true,
       "boundsDrift": 0
@@ -2212,54 +2212,54 @@
     },
     "scull-female": {
       "path": "public/assets/boat/scull-female.glb",
-      "bytesBefore": 2010992,
-      "bytesAfter": 553208,
-      "trianglesBefore": 97170,
-      "trianglesAfter": 71583,
+      "bytesBefore": 1249024,
+      "bytesAfter": 300988,
+      "trianglesBefore": 52980,
+      "trianglesAfter": 41444,
       "bounds": [
-        -2.7655477063589258,
-        -0.1099807173013687,
+        -2.7568652966993117,
+        -0.1602365831929371,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         0.9873001575469967,
         4.0500001907348615
       ],
       "simplified": true,
-      "boundsDrift": 0.00045
+      "boundsDrift": 0.00892
     },
     "scull-male": {
       "path": "public/assets/boat/scull-male.glb",
-      "bytesBefore": 2043472,
-      "bytesAfter": 556476,
-      "trianglesBefore": 99022,
-      "trianglesAfter": 72079,
+      "bytesBefore": 1281464,
+      "bytesAfter": 302728,
+      "trianglesBefore": 54832,
+      "trianglesAfter": 41782,
       "bounds": [
-        -2.7655477063589258,
-        -0.1099807173013687,
+        -2.7568652966993117,
+        -0.1602365831929371,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         1.0294739007949827,
         4.0500001907348615
       ],
       "simplified": true,
-      "boundsDrift": 0.00045
+      "boundsDrift": 0.00892
     },
     "scull": {
       "path": "public/assets/boat/scull.glb",
-      "bytesBefore": 1009444,
-      "bytesAfter": 181792,
-      "trianglesBefore": 52446,
-      "trianglesAfter": 32122,
+      "bytesBefore": 247228,
+      "bytesAfter": 62088,
+      "trianglesBefore": 8256,
+      "trianglesAfter": 5594,
       "bounds": [
-        -2.7655477063589258,
-        -0.1099807173013687,
+        -2.7568652966993117,
+        -0.1602365831929371,
         -4.0500001907348615,
-        2.7655477063589258,
-        0.5104956101321425,
+        2.7568652966993117,
+        0.5105369343100109,
         4.0500001907348615
       ],
       "simplified": true,
-      "boundsDrift": 0.00045
+      "boundsDrift": 0.00892
     },
     "d-gb-07-small-shop": {
       "path": "public/assets/scenery/tier-d/d-gb-07-small-shop.glb",
@@ -4235,8 +4235,8 @@
     },
     "e28-mediterranean-stone-pine": {
       "path": "public/assets/scenery/tier-e/e28-mediterranean-stone-pine.glb",
-      "bytesBefore": 81036,
-      "bytesAfter": 97300,
+      "bytesBefore": 80968,
+      "bytesAfter": 97340,
       "trianglesBefore": 2796,
       "trianglesAfter": 2046,
       "bounds": [
@@ -5019,8 +5019,8 @@
     },
     "e07-eastern-white-pine.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e07-eastern-white-pine.lod0_hq.glb",
-      "bytesBefore": 683624,
-      "bytesAfter": 215696,
+      "bytesBefore": 683396,
+      "bytesAfter": 214640,
       "trianglesBefore": 25862,
       "trianglesAfter": 25862,
       "bounds": [
@@ -5036,10 +5036,10 @@
     },
     "e08-scots-pine.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e08-scots-pine.lod0_hq.glb",
-      "bytesBefore": 888340,
-      "bytesAfter": 260828,
-      "trianglesBefore": 32338,
-      "trianglesAfter": 31994,
+      "bytesBefore": 888420,
+      "bytesAfter": 261444,
+      "trianglesBefore": 32336,
+      "trianglesAfter": 31996,
       "bounds": [
         -5402.08935546875,
         -68.79529571533203,
@@ -5054,10 +5054,10 @@
     },
     "e09-alder-scrub.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e09-alder-scrub.lod0_hq.glb",
-      "bytesBefore": 3462280,
-      "bytesAfter": 300080,
+      "bytesBefore": 3461828,
+      "bytesAfter": 300536,
       "trianglesBefore": 123316,
-      "trianglesAfter": 33142,
+      "trianglesAfter": 33152,
       "bounds": [
         -3358.01171875,
         0,
@@ -5072,17 +5072,17 @@
     },
     "e10-italian-cypress.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e10-italian-cypress.lod0_hq.glb",
-      "bytesBefore": 356908,
-      "bytesAfter": 155572,
-      "trianglesBefore": 12596,
-      "trianglesAfter": 12596,
+      "bytesBefore": 400344,
+      "bytesAfter": 162964,
+      "trianglesBefore": 14362,
+      "trianglesAfter": 14362,
       "bounds": [
-        -1300,
-        0,
-        -1300,
-        1300,
+        -1339.472412109375,
+        -91.88172149658203,
+        -1454.431396484375,
+        1386.8070068359375,
         15000,
-        1300
+        1436.7449951171875
       ],
       "simplified": false,
       "boundsDrift": 0
@@ -5278,10 +5278,10 @@
     },
     "e28-mediterranean-stone-pine.lod0_hq": {
       "path": "public/assets/scenery/tier-e/e28-mediterranean-stone-pine.lod0_hq.glb",
-      "bytesBefore": 814940,
-      "bytesAfter": 249440,
-      "trianglesBefore": 29704,
-      "trianglesAfter": 29704,
+      "bytesBefore": 812636,
+      "bytesAfter": 248604,
+      "trianglesBefore": 29618,
+      "trianglesAfter": 29618,
       "bounds": [
         -6473.91748046875,
         -67.82792663574219,
@@ -5313,15 +5313,15 @@
     },
     "scull-female.lod0_hq": {
       "path": "public/assets/boat/scull-female.lod0_hq.glb",
-      "bytesBefore": 2866732,
-      "bytesAfter": 658560,
-      "trianglesBefore": 139762,
-      "trianglesAfter": 139762,
+      "bytesBefore": 2898696,
+      "bytesAfter": 665956,
+      "trianglesBefore": 140176,
+      "trianglesAfter": 140176,
       "bounds": [
-        -2.7655477063589258,
+        -2.7568652966993117,
         -0.18500000238418451,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         0.9873001575469967,
         4.081999778747557
       ],
@@ -5330,15 +5330,15 @@
     },
     "scull-male.lod0_hq": {
       "path": "public/assets/boat/scull-male.lod0_hq.glb",
-      "bytesBefore": 2899216,
-      "bytesAfter": 670532,
-      "trianglesBefore": 141614,
-      "trianglesAfter": 141614,
+      "bytesBefore": 2931132,
+      "bytesAfter": 678044,
+      "trianglesBefore": 142028,
+      "trianglesAfter": 142028,
       "bounds": [
-        -2.7655477063589258,
+        -2.7568652966993117,
         -0.18500000238418451,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         1.0294739007949827,
         4.081999778747557
       ],
@@ -5347,15 +5347,15 @@
     },
     "scull.lod0_hq": {
       "path": "public/assets/boat/scull.lod0_hq.glb",
-      "bytesBefore": 1865028,
-      "bytesAfter": 410360,
-      "trianglesBefore": 95038,
-      "trianglesAfter": 95038,
+      "bytesBefore": 1896852,
+      "bytesAfter": 417744,
+      "trianglesBefore": 95452,
+      "trianglesAfter": 95452,
       "bounds": [
-        -2.7655477063589258,
+        -2.7568652966993117,
         -0.18500000238418451,
         -4.0500001907348615,
-        2.7655477063589258,
+        2.7568652966993117,
         0.51447616596775,
         4.081999778747557
       ],
@@ -10368,9 +10368,9 @@
     },
     "e31-woodland-block-coniferous": {
       "path": "public/assets/scenery/tier-e/e31-woodland-block-coniferous.glb",
-      "bytesBefore": 69836,
-      "bytesAfter": 39628,
-      "trianglesBefore": 1738,
+      "bytesBefore": 71496,
+      "bytesAfter": 41364,
+      "trianglesBefore": 1744,
       "trianglesAfter": 1408,
       "bounds": [
         -24616.59765625,
@@ -10379,6 +10379,40 @@
         22965.921875,
         27561.927734375,
         22734.05859375
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "a13-finish-gantry-leg": {
+      "path": "public/assets/scenery/tier-a/a13-finish-gantry-leg.glb",
+      "bytesBefore": 135520,
+      "bytesAfter": 143724,
+      "trianglesBefore": 870,
+      "trianglesAfter": 864,
+      "bounds": [
+        -550,
+        -1.2212453270876722e-13,
+        -549.9999999999999,
+        550,
+        6359.999999999998,
+        550
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "a14-finish-gantry-beam": {
+      "path": "public/assets/scenery/tier-a/a14-finish-gantry-beam.glb",
+      "bytesBefore": 185012,
+      "bytesAfter": 197336,
+      "trianglesBefore": 844,
+      "trianglesAfter": 827,
+      "bounds": [
+        -2520,
+        6324.999999999998,
+        -424.99999999999847,
+        2511.294677734375,
+        7294.999999999998,
+        425.0000000000015
       ],
       "simplified": true,
       "boundsDrift": 0

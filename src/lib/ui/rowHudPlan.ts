@@ -16,8 +16,41 @@
  * screen the row ends at.
  */
 
-/** A number the strip can show. The keys, not the labels — those are below. */
-export type HudMetric = 'split' | 'spm' | 'power' | 'hr' | 'distance' | 'time';
+/**
+ * A number the strip can show. The keys, not the labels — those are below.
+ *
+ * #1138 FR2 added average split, distance remaining, time remaining,
+ * projected finish and metres per stroke. Everything a rower can pick is on
+ * this union; the stored configuration is keyed on these strings, and a
+ * stored key the union no longer names is dropped on load.
+ */
+export type HudMetric =
+  | 'split'
+  | 'avgSplit'
+  | 'spm'
+  | 'power'
+  | 'hr'
+  | 'distance'
+  | 'distanceRemaining'
+  | 'time'
+  | 'timeRemaining'
+  | 'projectedFinish'
+  | 'metresPerStroke';
+
+/** Every metric the tile picker lists, in the order a rower scans it. */
+export const ALL_HUD_METRICS: readonly HudMetric[] = [
+  'split',
+  'avgSplit',
+  'spm',
+  'power',
+  'hr',
+  'distance',
+  'distanceRemaining',
+  'time',
+  'timeRemaining',
+  'projectedFinish',
+  'metresPerStroke',
+];
 
 /**
  * The narrowest stage that still fits six tiles.
@@ -28,8 +61,12 @@ export type HudMetric = 'split' | 'spm' | 'power' | 'hr' | 'distance' | 'time';
  */
 export const WIDE_HUD_MIN_PX = 900;
 
-/** Everything, in the order a rower scans it: pace first, time last. */
-const WIDE: readonly HudMetric[] = ['split', 'spm', 'power', 'hr', 'distance', 'time'];
+/** Up to six wide tiles, up to four narrow ones (#1138 FR2). */
+export const WIDE_TILE_LIMIT = 6;
+export const NARROW_TILE_LIMIT = 4;
+
+/** The default six, in the order a rower scans them. Unchanged by #1138 FR4. */
+export const DEFAULT_WIDE: readonly HudMetric[] = ['split', 'spm', 'power', 'hr', 'distance', 'time'];
 
 /**
  * The four that survive a phone.
@@ -38,10 +75,53 @@ const WIDE: readonly HudMetric[] = ['split', 'spm', 'power', 'hr', 'distance', '
  * that the split says better, and time because a rower on a phone is looking at
  * the boat, not clock-watching - and both are on the summary.
  */
-const NARROW: readonly HudMetric[] = ['split', 'spm', 'hr', 'distance'];
+export const DEFAULT_NARROW: readonly HudMetric[] = ['split', 'spm', 'hr', 'distance'];
 
-export const metricTiles = (viewportWidth: number): readonly HudMetric[] =>
-  viewportWidth >= WIDE_HUD_MIN_PX ? WIDE : NARROW;
+/**
+ * A metric list the rower has configured. `null` means "use the default for
+ * this width".
+ */
+export interface HudLayout {
+  readonly wide: readonly HudMetric[] | null;
+  readonly narrow: readonly HudMetric[] | null;
+}
+
+/**
+ * The tiles to render at `viewportWidth`. Falls back to the default when the
+ * layout has nothing configured for this width.
+ */
+export const metricTiles = (
+  viewportWidth: number,
+  layout: HudLayout = { wide: null, narrow: null },
+): readonly HudMetric[] => {
+  if (viewportWidth >= WIDE_HUD_MIN_PX) {
+    return layout.wide && layout.wide.length > 0 ? layout.wide : DEFAULT_WIDE;
+  }
+  return layout.narrow && layout.narrow.length > 0 ? layout.narrow : DEFAULT_NARROW;
+};
+
+/**
+ * Cap a tile list at the configured maximum, after dropping unknown keys and
+ * removing duplicates. Used by the preference store on load and by the
+ * picker on save.
+ */
+export const sanitiseTileList = (
+  input: readonly string[],
+  limit: number,
+): HudMetric[] => {
+  const allowed = new Set<HudMetric>(ALL_HUD_METRICS);
+  const seen = new Set<HudMetric>();
+  const out: HudMetric[] = [];
+  for (const raw of input) {
+    if (!allowed.has(raw as HudMetric)) continue;
+    const metric = raw as HudMetric;
+    if (seen.has(metric)) continue;
+    seen.add(metric);
+    out.push(metric);
+    if (out.length >= limit) break;
+  }
+  return out;
+};
 
 /**
  * What each tile is called on screen, and what it is measured in.
@@ -57,12 +137,46 @@ export const metricTiles = (viewportWidth: number): readonly HudMetric[] =>
  */
 export const HUD_METRIC_LABEL: Record<HudMetric, string> = {
   split: 'Split (/500m)',
+  avgSplit: 'Avg Split (/500m)',
   spm: 'SPM',
   power: 'Power (W)',
   hr: 'Heart Rate (bpm)',
   distance: 'Meters',
+  distanceRemaining: 'Meters remaining',
   time: 'Time',
+  timeRemaining: 'Time remaining',
+  projectedFinish: 'Projected finish',
+  metresPerStroke: 'Meters/stroke',
 };
+
+/**
+ * The labels a phone shows (#1251 FR4). A half-width tile on a 320 px phone
+ * holds about thirteen characters of 12-13 px uppercase on one line; "Heart
+ * Rate (bpm)" ran to three, broken inside "(bpm)". The split keeps its full
+ * label: it fits, and it is the one every spec and rower looks for.
+ */
+export const HUD_METRIC_SHORT_LABEL: Record<HudMetric, string> = {
+  split: 'Split (/500m)',
+  avgSplit: 'Avg /500m',
+  spm: 'SPM',
+  power: 'Watts',
+  hr: 'HR (bpm)',
+  distance: 'Meters',
+  distanceRemaining: 'Meters left',
+  time: 'Time',
+  timeRemaining: 'Time left',
+  projectedFinish: 'Finish (proj)',
+  metresPerStroke: 'm/stroke',
+};
+
+/**
+ * The label a tile shows at `viewportWidth`: short wherever the four-tile
+ * narrow set shows (below `WIDE_HUD_MIN_PX`), since a landscape phone's
+ * one-row strip gives each tile ~100px and "Heart Rate (bpm)" ran to three
+ * lines there (iPhone 14 landscape, #1251).
+ */
+export const hudMetricLabel = (metric: HudMetric, viewportWidth: number): string =>
+  viewportWidth < WIDE_HUD_MIN_PX ? HUD_METRIC_SHORT_LABEL[metric] : HUD_METRIC_LABEL[metric];
 
 /** A DOM rectangle, in CSS px, as `getBoundingClientRect` reports it. */
 export interface HudRect {
@@ -110,5 +224,44 @@ export const hudInsetsFromRects = (stage: HudRect, panels: readonly HudRect[]): 
  */
 export const COMPACT_HUD_MAX_STAGE_PX = 800;
 
-export const isCompactHud = (stageHeight: number): boolean =>
-  stageHeight > 0 && stageHeight < COMPACT_HUD_MAX_STAGE_PX;
+/**
+ * The phone breakpoint, matching `@media (max-width: 599px)` in `RowHud.css`
+ * (#1251). Below it the tiles go 2x2 and take their short labels.
+ */
+export const PHONE_HUD_MAX_PX = 600;
+
+/**
+ * Whether the strip lies down to one row (#733 FR4).
+ *
+ * Only on a stage that is short *and* wide (#1251 FR1). Every portrait phone
+ * has a stage under 800 px, and compacting there put four tiles and three
+ * buttons in one ~330 px row: 45 px tiles, labels one letter per line.
+ */
+export const isCompactHud = (stageHeight: number, stageWidth: number): boolean =>
+  stageHeight > 0 && stageHeight < COMPACT_HUD_MAX_STAGE_PX && stageWidth >= PHONE_HUD_MAX_PX;
+
+/**
+ * Whether the workout block shows as one line (#1251 D2): wherever the strip
+ * compacts, and on any phone-width stage, where the full panel with its
+ * timeline cannot fit above a 2x2 strip.
+ */
+export const isCondensedWorkout = (stageHeight: number, stageWidth: number): boolean =>
+  isCompactHud(stageHeight, stageWidth) || (stageWidth > 0 && stageWidth < PHONE_HUD_MAX_PX);
+
+/**
+ * How far up the stage the bottom stack (the strip and the gap / lap chips
+ * above it) reaches, in CSS px (#1251 FR3). The workout block sits on this
+ * rather than on the `--row-hud-strip-height` guess, which a phone's real
+ * strip never matched. Hidden (zero-size) panels are ignored; the result is
+ * clamped to the stage.
+ */
+export const bottomStackHeight = (stage: HudRect, panels: readonly HudRect[]): number => {
+  const height = stage.bottom - stage.top;
+  let top = stage.bottom;
+  for (const p of panels) {
+    if (p.right - p.left <= 0 || p.bottom - p.top <= 0) continue;
+    if (p.bottom <= stage.top || p.top >= stage.bottom) continue;
+    top = Math.min(top, Math.max(p.top, stage.top));
+  }
+  return Math.max(0, Math.min(height, stage.bottom - top));
+};

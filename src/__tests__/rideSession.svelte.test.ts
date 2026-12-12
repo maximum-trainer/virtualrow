@@ -7,6 +7,7 @@ const localStore = vi.hoisted(() => ({
   saveCompletedSession: vi.fn(),
   markSessionUploaded: vi.fn(),
   loadSessions: vi.fn(() => [] as unknown[]),
+  loadBestSessionOnRoute: vi.fn(async () => null as unknown),
 }));
 vi.mock('../lib/adapters/localStorageWorkoutStore', () => localStore);
 
@@ -18,10 +19,11 @@ import type {
   RideSessionAuth,
 } from '../lib/ui/rideSession.svelte';
 import type { PM5Data, WaterRoute, WorkoutSession } from '../lib/types/index';
+import { ReadingNormaliser, type RowReading } from '../lib/domain/rowReading';
 import type { GhostChoice } from '../lib/ui/ghostChoice';
 import type { RowerType, SessionState } from '../lib/ui/sessionStore.svelte';
 
-/** A reactive stand-in for the slice of SessionStore the ride store reads. */
+/** A rune-tracked stand-in for the slice of SessionStore the ride store reads. */
 class SessionStub implements RideSessionSession {
   activeRowerType = $state<RowerType>('pm5');
   isDemoMode = $state(false);
@@ -31,7 +33,13 @@ class SessionStub implements RideSessionSession {
   ftmsConnected = $state(false);
   hrConnected = $state(true);
   ghostChoice = $state<GhostChoice>({ kind: 'none' });
-  currentWorkout = { stop: vi.fn(), tick: vi.fn(), speedFactor: undefined as number | undefined };
+  currentWorkout = {
+    stop: vi.fn(),
+    tick: vi.fn(),
+    speedFactor: undefined as number | undefined,
+    progress: null,
+    isRunning: false as boolean,
+  };
   get selectedRowerConnected(): boolean {
     return this.activeRowerType === 'pm5' ? this.pm5Connected : this.ftmsConnected;
   }
@@ -85,6 +93,7 @@ function setup(
     route?: WaterRoute | null;
     session?: Partial<WorkoutSession>;
     auth?: RideSessionAuth;
+    deps?: Partial<RideSessionDeps>;
   } = {},
 ) {
   const session = new SessionStub();
@@ -101,16 +110,31 @@ function setup(
   } as unknown as WorkoutSession;
   if (over.session) current = { ...current, ...over.session } as WorkoutSession;
 
+  // #1121 — the ride session reads session-relative readings from the
+  // service. The mock keeps a normaliser so `getLatestReading` stays in
+  // step with the stream the test emits.
+  //
+  // Primed with a (0 s, 0 m) frame so the first packet a test emits is
+  // interpreted as session-relative from zero (what a fresh PM5 connection
+  // starts at). Tests that need the mid-piece-connect semantics prime their
+  // own normaliser.
+  const normaliser = new ReadingNormaliser();
+  normaliser.next({ elapsedTime: 0, distance: 0 });
+  let latestReading: RowReading | null = null;
   const deps: Partial<RideSessionDeps> = {
     workoutService: {
-      updateSessionWithPM5Data: vi.fn(),
+      updateSessionWithPM5Data: vi.fn((data: PM5Data) => {
+        latestReading = normaliser.next(data);
+      }),
       updateSessionHeartRate: vi.fn(),
       getCurrentSession: vi.fn(() => current),
+      getLatestReading: vi.fn(() => latestReading),
       pauseSession: vi.fn(),
       resumeSession: vi.fn(),
       endSession: vi.fn(() => current),
       setLoopActive: vi.fn(),
       setReversibleActive: vi.fn(),
+      updateWorkoutProgress: vi.fn(),
     },
     bluetoothService: pm5,
     ftmsBluetoothService: ftms,
@@ -119,6 +143,7 @@ function setup(
     heartRateSimulator: { stop: vi.fn() },
     raf: (cb) => cb(), // run the deferred update synchronously
     now: () => 0,
+    ...over.deps,
   };
   const auth: RideSessionAuth = over.auth ?? { user: null, isAuthenticated: false };
   const ride = new RideSessionStore(session, routes, deps, auth);
@@ -198,7 +223,7 @@ describe('RideSessionStore', () => {
     const stop = $effect.root(() => {
       hr.emit('heartRate', { bpm: 142 });
       flushSync();
-      expect(deps.workoutService.updateSessionHeartRate).toHaveBeenCalledWith(142);
+      expect(deps.workoutService.updateSessionHeartRate).toHaveBeenCalledWith(142, 'strap');
       expect(ride.heartRateSamples).toHaveLength(1);
       expect(ride.latestHeartRate).toBe(142);
     });
@@ -458,6 +483,13 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
+  it('frame() tells the engine when a structured workout runs, for the coach launch (#1146 FR4)', () => {
+    const { ride, session } = setup({ route: route(2) });
+    expect(ride.frame().structuredWorkout).toBe(false);
+    session.currentWorkout.isRunning = true;
+    expect(ride.frame().structuredWorkout).toBe(true);
+  });
+
   it('turns around instead of lapping when the target outruns an open route (#748)', () => {
     const { ride } = setup({ route: route(2) });
     ride.setLoop({ enabled: true, target: { kind: 'distance', value: 5000 } });
@@ -573,6 +605,129 @@ describe('RideSessionStore', () => {
       localStore.markSessionUploaded.mockClear();
       localStore.loadSessions.mockClear();
       localStore.loadSessions.mockReturnValue([]);
+    });
+
+    // #1187 FR7 — the session telemetry carries what the row cost to draw.
+    it('ships the row\'s tier, render scale, governor steps and frame times', () => {
+      const completed = {
+        id: 's7',
+        isGuest: false,
+        distance: 2000,
+        duration: 0,
+        rowerType: 'pm5',
+        routeId: 'charles',
+        routeName: 'Charles River',
+        startTime: new Date(1_000),
+        endTime: new Date(61_000),
+      } as unknown as WorkoutSession;
+      const ship = vi.fn(() => true);
+      const rowPerformance = {
+        begin: vi.fn(),
+        read: vi.fn(() => ({
+          tier: 'medium' as const,
+          renderScale: 0.85,
+          governorSteps: 1,
+          frames: 3600,
+          frameP50Ms: 16.75,
+          frameP95Ms: 33.25,
+          gpuP95Ms: 29.5,
+          tierDropDue: false,
+        })),
+      };
+      const { ride } = setup({ auth: athlete, session: completed, deps: { shipGameSession: ship, rowPerformance } });
+      ride.onStarted(completed);
+      expect(rowPerformance.begin).toHaveBeenCalledTimes(1);
+      ride.endWorkout();
+      expect(ship).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 's7',
+          tier: 'medium',
+          renderScale: 0.85,
+          governorSteps: 1,
+          frameP50Ms: 16.75,
+          frameP95Ms: 33.25,
+          gpuP95Ms: 29.5,
+        }),
+      );
+    });
+
+    // #1187 FR5 — the governor's last step: the next row on auto starts a tier lower.
+    it('demotes the auto tier when the governor ran out of steps during the row', () => {
+      const completed = {
+        id: 's9',
+        isGuest: false,
+        distance: 2000,
+        duration: 0,
+        rowerType: 'pm5',
+        routeId: 'charles',
+        routeName: 'Charles River',
+        startTime: new Date(1_000),
+        endTime: new Date(61_000),
+      } as unknown as WorkoutSession;
+      const demoteAutoTier = vi.fn();
+      const summary = {
+        tier: 'medium' as const,
+        renderScale: 0.7,
+        governorSteps: 3,
+        frames: 3600,
+        frameP50Ms: 40,
+        frameP95Ms: 50,
+        gpuP95Ms: 45,
+        tierDropDue: true,
+      };
+      const { ride } = setup({
+        auth: athlete,
+        session: completed,
+        deps: { shipGameSession: vi.fn(() => true), rowPerformance: { begin: vi.fn(), read: () => summary }, demoteAutoTier },
+      });
+      ride.endWorkout();
+      expect(demoteAutoTier).toHaveBeenCalledWith('medium');
+    });
+
+    it('leaves the auto tier alone when the row held its budget', () => {
+      const completed = { id: 's10', isGuest: false, distance: 0, duration: 0, startTime: new Date(1), endTime: new Date(2) } as unknown as WorkoutSession;
+      const demoteAutoTier = vi.fn();
+      const summary = {
+        tier: 'medium' as const,
+        renderScale: 1,
+        governorSteps: 0,
+        frames: 10,
+        frameP50Ms: 16,
+        frameP95Ms: 17,
+        gpuP95Ms: 9,
+        tierDropDue: false,
+      };
+      const { ride } = setup({
+        auth: athlete,
+        session: completed,
+        deps: { shipGameSession: vi.fn(() => true), rowPerformance: { begin: vi.fn(), read: () => summary }, demoteAutoTier },
+      });
+      ride.endWorkout();
+      expect(demoteAutoTier).not.toHaveBeenCalled();
+    });
+
+    it('ships a null tier and no frame times when the engine drew nothing', () => {
+      const completed = {
+        id: 's8',
+        isGuest: false,
+        distance: 0,
+        duration: 0,
+        rowerType: 'pm5',
+        routeId: null,
+        routeName: null,
+        startTime: new Date(1_000),
+        endTime: new Date(2_000),
+      } as unknown as WorkoutSession;
+      const ship = vi.fn(() => true);
+      const { ride } = setup({
+        auth: athlete,
+        session: completed,
+        deps: { shipGameSession: ship, rowPerformance: { begin: vi.fn(), read: () => null } },
+      });
+      ride.endWorkout();
+      expect(ship).toHaveBeenCalledWith(
+        expect.objectContaining({ tier: null, renderScale: null, frameP95Ms: null, gpuP95Ms: null }),
+      );
     });
 
     it('keeps a signed-in row for the summary and stores it locally (AC6.1)', () => {
@@ -713,7 +868,7 @@ describe('RideSessionStore', () => {
       stop();
     });
 
-    it('resolves "best" to a recorded ghost from the signed-in user\'s history', () => {
+    it('resolves "best" to a recorded ghost from the signed-in user\'s history', async () => {
       const athlete: RideSessionAuth = {
         user: { id: 'u1', email: 'r@x' } as unknown as RideSessionAuth['user'],
         isAuthenticated: true,
@@ -722,25 +877,35 @@ describe('RideSessionStore', () => {
         { t: 0, distance: 0 },
         { t: 60, distance: 200 },
       ];
-      localStore.loadSessions.mockReturnValueOnce([
-        {
-          id: 'past',
-          routeId: 'r1',
-          averagePace: 150,
-          samples,
-          isActive: false,
-          isGuest: false,
-        } as unknown,
-      ]);
+      // #1131: the engine now reads the best row through the async hydration
+      // helper, which combines the localStorage summary with the IDB streams.
+      localStore.loadBestSessionOnRoute.mockResolvedValueOnce({
+        id: 'past',
+        routeId: 'r1',
+        averagePace: 150,
+        samples,
+        isActive: false,
+        isGuest: false,
+      } as unknown);
       const { ride } = setup({ auth: athlete });
+      let extrasLater: readonly unknown[] = [];
       const stop = $effect.root(() => {
         ride.setGhostSlots([{ kind: 'none' }, { kind: 'best' }]);
         flushSync();
-        const extras = ride.extraGhostSources;
-        expect(extras).toHaveLength(1);
-        expect(extras[0]).toMatchObject({ kind: 'recorded' });
+        // First read starts hydration and sees nothing (the IDB round-trip
+        // is still in flight).
+        expect(ride.extraGhostSources).toEqual([]);
       });
+      // Flush the microtask queue so the hydration promise resolves.
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      const stop2 = $effect.root(() => {
+        flushSync();
+        extrasLater = ride.extraGhostSources;
+      });
+      expect(extrasLater).toHaveLength(1);
+      expect(extrasLater[0]).toMatchObject({ kind: 'recorded' });
       stop();
+      stop2();
     });
   });
 });

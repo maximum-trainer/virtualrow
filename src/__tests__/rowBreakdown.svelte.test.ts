@@ -3,7 +3,7 @@ import { render, screen, within, waitFor, fireEvent } from '@testing-library/sve
 import type { ActivitySample, WorkoutSession } from '../lib/types/index';
 
 // Chart.js needs a real 2D canvas context jsdom does not provide; stub it to a
-// no-op the same way the React suite stubbed react-chartjs-2's Line, so the
+// no-op the same way the pre-#542 suite stubbed the old Chart.js wrapper's Line, so the
 // test exercises the breakdown's own markup, not the charting engine.
 vi.mock('chart.js', () => {
   class Chart {
@@ -50,7 +50,7 @@ const samples = (metres: number): ActivitySample[] =>
 const session = (overrides: Partial<WorkoutSession> = {}): WorkoutSession => ({
   id: 's-1',
   routeId: 'r1',
-  routeName: 'Willowbrook River',
+  routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
   startTime: new Date('2026-03-14T08:00:00Z'),
   duration: 500,
   distance: 2000,
@@ -92,7 +92,7 @@ describe('RowBreakdown', () => {
   it('compares the average split with the best on this route', () => {
     render(RowBreakdown, { session: session({ averagePace: 123 }), personalBest: 125 });
     const pb = screen.getByTestId('row-pb');
-    expect(pb.textContent).toContain('Personal best 2:05/500m');
+    expect(pb.textContent).toContain('Personal best 2:05.0/500m');
     expect(pb.textContent).toContain('−0:02 today');
     expect(pb.getAttribute('data-trend')).toBe('faster');
   });
@@ -142,7 +142,7 @@ describe('RowBreakdown', () => {
       expect(blob).toBeInstanceOf(Blob);
       expect((blob as Blob).type).toBe('image/png');
       expect(type).toBe('image/png');
-      expect(name).toBe('willowbrook-river-2026-03-14.png');
+      expect(name).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.png');
     });
   });
 });

@@ -25,6 +25,14 @@ following named nodes for animation binding:
 | `Rower_LeftLeg` | Left leg chain root |
 | `Rower_RightLeg` | Right leg chain root |
 | `Seat` | Sliding seat (Z-axis travel) |
+| `Track_L` / `Track_R` | Slide tracks under the seat (#1142 FR2) |
+| `FootStretcher` | Angled foot plate, on `Stretcher_Bar_L` / `_R` (#1142 FR2) |
+| `Monitor_Body` / `Monitor_Screen` / `Monitor_Stem` | Stroke coach on the stretcher; the engine gives `Monitor_Screen` a live split/rate texture (#1142 FR5) |
+
+The oars carry `<Side>Oar_Shaft` (carbon loom, woven in the shader) and
+`<Side>Oar_Blade` (a 48 × 23 cm hatchet spoon whose club colours, pattern and
+accent are painted per boat, #1142 FR1/FR3). Each `<Side>Rigger` is one half of
+a back-mounted wing rigger (`<Side>Rig_Stay1..5`) plus its `<Side>Gate`.
 
 ## Bounding Box Requirements
 
@@ -65,7 +73,7 @@ it, facing the stern (#721). The script authors the rig facing +Z and turns the
 `scull` node half a turn about Y on export; `crewStroke.ts` poses the crew in
 that authored rig frame and converts with `scullPartTransform`.
 
-`src/components/rower3d/boatComponents.tsx` renders the crewed GLB via the new
+`src/lib/scene/boatComponents.tsx` renders the crewed GLB via the new
 `GltfScull` component, which `BoatKinematicController` uses in place of the
 procedural `RowingScull`. The procedural boat is retained as the `<Suspense>`
 fallback (shown while the GLB loads or if it fails) and is still used directly

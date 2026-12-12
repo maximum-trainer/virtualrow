@@ -107,6 +107,14 @@ describe('RouteMap.svelte', () => {
       } as DOMRect);
     });
 
+    it('labels the named bridges and rowing clubs (#1146 FR6)', () => {
+      render(RouteMap, {
+        route: route(LINE),
+        places: [{ name: 'Weeks Footbridge', kind: 'bridge', fraction: 0.5, lat: 51.51, lng: -0.09 }],
+      });
+      expect(document.querySelector('.route-map')?.getAttribute('data-labels')).toBe('Start|Finish|Weeks Footbridge');
+    });
+
     it('draws the route line and start/end markers', () => {
       render(RouteMap, { route: route(LINE) });
       expect(ctx.clearRect).toHaveBeenCalled();

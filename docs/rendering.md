@@ -47,6 +47,35 @@ Scene assets under `public/assets/scenery/` and `public/assets/boat/` are genera
 
 OSM buildings are not extruded — they draw from the `tier-d-osm/` profile-and-size-band kit ([#890](https://github.com/maximum-trainer/virtualrow/issues/890) FR3).
 
+## Wind and water state (#1146)
+
+The rower picks a water state in Route config: **Flat** (the default, today's water with a light breeze), **Light chop** or **Headwind chop**. `src/lib/domain/waterState.ts` holds the presets; each sets:
+
+| | Flat | Light chop | Headwind chop |
+|---|---:|---:|---:|
+| `windStrength` (crown, reed and flag sway, 0..1) | 0.25 | 0.55 | 1 |
+| `waveSlopeScale` (every wave train) | 1 | 1.35 | 1.7 |
+| `chopScale` (extra on the short trains and the detail octave) | 1 | 1.8 | 2.6 |
+| `sprayScale` (oar-splash drops per burst) | 1 | 1.5 | 2.2 |
+| `headwindMps` (wind against the boat) | 0 | 0 | 6 |
+
+Flat is the identity for the water, so visual baselines recorded before #1146 still hold for the water surface.
+
+- **Sway** (`plan/sceneryWind.ts`, FR1): the scenery-mesh vertex stage moves leaf-flagged vertices of tree crowns, whole reeds and grass, and flags (by distance from the pole). Each mesh's kind comes from its kit id (`swayKindFor`). Shadows come from the static cache and do not sway; the amplitudes (≤ 0.3 m on a 15 m crown) keep that invisible.
+- **Waves** (`plan/waterWaves.ts`, FR5): `waterSlope(p, t, dist, wave, chop)` weighs train *i* by `wave · (1 + (chop − 1) · i / 11)`, longest first.
+- **Erg mode is cosmetic.** Nothing here touches the boat's speed.
+- **On-water mode (#1145)** applies `onWaterSpeedFactor(stillAirSpeedMps, headwindMps)`: at the rower's fixed power, `P = a·v³ + b·(v + w)²·v` with air drag `b` at `AIR_DRAG_SHARE` (10 %) of the still-air resistance. It is 1 in still air, below 1 into a headwind, above 1 with a tailwind, and never reverses the boat; a 6 m/s headwind costs a 4 m/s single about 16 % of its speed. #1146 states it, and #1145 wires it into the mode.
+
+Test seams: `window.__ROWER3D_WATER_STATE` (the state in force) and, in test mode, `window.__ROWER3D_SET_WATER_STATE(state)`.
+
+## Life on the water (#1146)
+
+- **Ducks and swans** (FR2): `scenery/wildlife.ts` plans seeded groups per route (one to four mallards, or a pair of swans, about every 180 m, 2 to 13 m off the line) and steps a pure scatter sim. Once the boat is within 15 m, a bird swims away from the boat's line (a duck at 2.6 m/s, a swan at 1.3 m/s), stops at the water's edge, and settles 40 m after the boat has passed. `engine/wildlifeScene.ts` draws the birds from 220 m ahead to 80 m behind as dynamic `tier-w` kit meshes (`w01-mallard-duck`, `w02-mute-swan`). Telemetry is `__ROWER3D_WILDLIFE`; in test mode, `__ROWER3D_PLACE_BIRD(kind, aheadM, lateralM)` places a bird.
+- **Coach launch** (FR4): during a structured workout (`RideFrame.structuredWorkout`), the `a08-umpire-launch` kit holds station 10 m off the stroke side, which is port (the negative `placeBoat` lateral; it flips on a turned-around row). It motors up from 35 m behind when the workout starts, follows on a speed-limited spring capped at 9 m/s, and drops back out of sight when the workout ends. Telemetry is `__ROWER3D_COACH_LAUNCH`.
+- **Towpath figures** (FR3): the scenery Overpass query also asks for `highway=footway|path|cycleway` within 80 m of the route. `utils/towpaths.ts` reduces those ways to a strip with one character per 25 m per bank (`-` means no path; `a`..`z` is a footpath and `A`..`Z` a cycleway, in 3 m steps of offset from the route line). The strip is stored as `RouteEnrichmentData.towpaths` and reaches the engine as `towpathForProgress`. `scenery/towpathFigures.ts` seeds about one figure per 110 m of path: walkers, runners (club rowers on a land run, in rowing kit) and cyclists, mostly cyclists on a cycleway. Each figure walks its path and turns back where the path ends. The pose is in `scenery/figurePose.ts` (walk, jog, cycle, carry and stand gaits as joint angles). Dan chose multi-part rigid limbs, so `engine/figuresScene.ts` draws each figure from the `tier-w` parts `w03`..`w09` (three torsos, a head, an arm, a thigh and a shin, each with its origin at its joint), plus `w10-bicycle`, posed on the CPU every frame. Figures stand past the drawn water's edge, on the bank's relief. The nearest figures from 160 m ahead to 60 m behind are drawn: 12 at medium, 24 at high, 32 at extra-high, and none below medium. Telemetry is `__ROWER3D_FIGURES`.
+- **Real names** (FR6): bridges are named from OSM `bridge:name` or `name` (`Crossing.name`). Rowing clubs come from the scenery query's `nwr["sport"~"rowing"]` within the 300 m corridor (`utils/rowingClubs.ts`, stored as `RouteEnrichmentData.rowingClubs`). `scenery/namedPlaces.ts` merges the two into one list. As Dan chose (12-11), the row page shows `PlaceCaption.svelte` from 150 m before a named place to 30 m after it, and `RouteMap` labels every name.
+- **Boathouse activity** (FR7): the start is a club when the venue kit puts a boathouse or club building within 250 m of the start line, or when OSM has a named rowing club there (`scenery/startVenue.ts`). The landing stage then comes alive. Two scullers carry their boats along it, a coach waves the crews out and a member walks up from the boathouse; all four are anchored figures in `figuresScene` and are drawn at every tier. A pontoon (`a03`), a moored launch (`a08`) and a boat rack (`b04`) are added to the course furniture. `__ROWER3D_FIGURES.startVenue` names the club.
+
 ## Performance tiers
 
 `src/lib/renderer/devicePerformanceProbe.ts` picks a tier at startup:
@@ -86,7 +115,7 @@ Three complementary tiers (see [agents.md §2 — engine tests](../agents.md#2-t
 - Live under `playwright/tests/visual/` with PNGs in `__snapshots__/`.
 - Recorded only on the Linux/SwiftShader GPU runner. Never from a developer GPU, never from Windows or macOS.
 - Flow: open a PR, add the `visual-baseline` label → the `visual` job re-records, commits "chore(visual): refresh baselines [skip ci]" back to the PR branch, then re-compares. Hold the merge until that commit lands.
-- Freeze the scene with `window.__ROWER3D_FREEZE` (`src/components/rower3d/sceneFreeze.ts`) — it pins the clock, the boat's progress along the route, and the stroke cycle. Anything new that animates must read its time through `useAnimationFrame` or `frozenClock`.
+- Freeze the scene with `window.__ROWER3D_FREEZE` (`src/lib/scene/sceneFreeze.ts`) — it pins the clock, the boat's progress along the route, and the stroke cycle. Anything new that animates must read its time through `useAnimationFrame` or `frozenClock`.
 
 ## Known traps
 

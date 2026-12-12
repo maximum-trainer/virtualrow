@@ -93,6 +93,11 @@ export interface BuildingTierCaps {
    *  stroke. Pairs with the hull wake pass. Off on `basic`, on from
    *  `low` upward — the sim is tiny (~16 particles per second). */
   drawOarSplash: boolean;
+  /** #1165 — recovery drips: a short trail of droplets falling from each
+   *  blade tip while it is out of the water on the recovery. Reuses the
+   *  oar-splash pool and pass. Off on `basic` + `low`; on from `medium`
+   *  upward (the AC gates these tiers explicitly). */
+  drawRecoveryDrips: boolean;
   /** #894 FR1 — the boat's wake rings tilt the water. Medium and up. */
   drawWaterWake: boolean;
   /** #894 FR3 — sun glitter: a tight specular sparkle on the water. Medium and up. */
@@ -180,6 +185,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: false,
     drawWakeParticles: false,
     drawOarSplash: false,
+    drawRecoveryDrips: false,
     drawWaterWake: false,
     drawWaterGlitter: false,
     drawWaterSsr: false,
@@ -218,6 +224,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawRecoveryDrips: false,
     drawWaterWake: false,
     drawWaterGlitter: false,
     drawWaterSsr: false,
@@ -256,9 +263,10 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawRecoveryDrips: true,
     drawWaterWake: true,
     drawWaterGlitter: true,
-    drawWaterSsr: false,
+    drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 1024,
     maxBuildingsPerSegment: 16,
@@ -294,9 +302,10 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawRecoveryDrips: true,
     drawWaterWake: true,
     drawWaterGlitter: true,
-    drawWaterSsr: false,
+    drawWaterSsr: true,
     drawSkyModel: true,
     polygonWaterMaxVertices: 2048,
     maxBuildingsPerSegment: 32,
@@ -332,6 +341,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawRainOverlay: true,
     drawWakeParticles: true,
     drawOarSplash: true,
+    drawRecoveryDrips: true,
     drawWaterWake: true,
     drawWaterGlitter: true,
     drawWaterSsr: true,
@@ -365,3 +375,16 @@ export const chromaticAberrationEnabled = (caps: Pick<BuildingTierCaps, 'drawChr
   caps.drawChromaticAberration ||
   !!(globalThis as unknown as { window?: { __VIRTUALROW_CHROMATIC_ABERRATION?: boolean } }).window
     ?.__VIRTUALROW_CHROMATIC_ABERRATION;
+
+/**
+ * #1187 — whether there is a tier below this one for the GPU governor to ask the
+ * next row for. An unknown tier reads as the default, as {@link tierCapsFor} does.
+ */
+/** #1149 — the tier a scene draws at: a known tier as given, else the default. */
+export const resolvedTier = (tier: string | undefined): PerformanceTier =>
+  tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier) ? (tier as PerformanceTier) : DEFAULT_TIER;
+
+export const hasLowerTier = (tier: string | undefined): boolean => {
+  const known = tier !== undefined && (KNOWN_TIERS as readonly string[]).includes(tier);
+  return KNOWN_TIERS.indexOf(known ? (tier as PerformanceTier) : DEFAULT_TIER) > 0;
+};

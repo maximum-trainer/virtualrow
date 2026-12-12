@@ -1,0 +1,109 @@
+// #1141 FR1 — asset loading and streaming split out of `rideScene.ts`: the
+// start set the first frame waits for, the per-frame registration and the
+// failures it reports.
+import { describe, expect, it, vi } from 'vitest';
+import { makeMockDevice } from '../../__tests__/_mockWebGPU';
+import { mat4 } from '../../math/mat4';
+import { RouteCurve } from '../../math/curve';
+import { vec3 } from '../../math/vec3';
+import type { FrameUniforms } from '../frameGraph';
+import { FLEET_INSTANCE_CAPACITY } from '../../passes/boat';
+import {
+  SHADOW_NEUTRAL_MODEL_IDS,
+  createSceneryStreaming,
+  scullInstanceCount,
+  type DecodedSceneryLods,
+  type SceneryStreamingDeps,
+} from '../assetStreaming';
+import { createCameraRig } from '../camera';
+import { createPlacement } from '../characterPlacement';
+import { MAX_EXTRA_GHOSTS } from '../scullPosing';
+import { createTelemetry, releaseTelemetry } from '../telemetry';
+
+const at = (x: number, z: number) => {
+  const m = mat4();
+  m[12] = x;
+  m[14] = z;
+  return m;
+};
+
+const streaming = (models: Record<string, [number, number][]>, failing: ReadonlySet<string> = new Set()) => {
+  const telemetry = createTelemetry(() => undefined);
+  const registerSceneryModel = vi.fn();
+  const setInstances = vi.fn();
+  const loadSceneryModel = vi.fn(async (id: string) => {
+    if (failing.has(id)) throw new Error('404');
+    return {} as DecodedSceneryLods;
+  });
+  const deps: SceneryStreamingDeps = {
+    device: makeMockDevice(),
+    telemetry,
+    sceneryMeshPass: { setInstances, unregister: () => true } as unknown as SceneryStreamingDeps['sceneryMeshPass'],
+    loader: { loadSceneryModel, registerSceneryModel },
+    routeCurve: new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -3000)], false),
+    totalDistanceMeters: 3000,
+    sceneryInstanceMats: new Map(Object.entries(models).map(([id, xs]) => [id, xs.map(([x, z]) => at(x, z))])),
+    sceneryInstancesFor: (id) => [at(0, id.length)],
+    boatPlacement: createPlacement(),
+    cameraRig: createCameraRig(),
+    frame: { time: 0, fog: new Float32Array([0.001, 0.0005, 0, 0]) } as unknown as FrameUniforms,
+    viewSize: () => ({ width: 800, height: 600 }),
+    testMode: false,
+    waterCurveSource: [[0, 0, 0], [0, 0, -3000]],
+  };
+  return { telemetry, registerSceneryModel, setInstances, loadSceneryModel, s: createSceneryStreaming(deps) };
+};
+
+const hooks = { isDisposed: () => false, firstFrameDrawn: () => false };
+
+describe('scull instances', () => {
+  it('hold the player, slot 0, the extra ghosts, and the fleet only where it rows', () => {
+    expect(scullInstanceCount(0)).toBe(2 + MAX_EXTRA_GHOSTS);
+    expect(scullInstanceCount(3)).toBe(2 + MAX_EXTRA_GHOSTS + FLEET_INSTANCE_CAPACITY);
+  });
+
+  it('small course props cast no shadow (#688)', () => {
+    expect(SHADOW_NEUTRAL_MODEL_IDS.has('a01-buoy-lane-sphere')).toBe(true);
+    expect(SHADOW_NEUTRAL_MODEL_IDS.has('a06-finish-tower')).toBe(false);
+  });
+});
+
+describe('createSceneryStreaming', () => {
+  it('registers the models near the start before the first frame, and leaves the far ones', async () => {
+    const t = streaming({ 'a06-finish-tower': [[5, -50]], 'b01-boathouse-new-england': [[20, -2900]] });
+    const status = await t.s.startLoading(null, hooks);
+    expect(status).not.toBe('failed');
+    expect(t.registerSceneryModel).toHaveBeenCalledWith('a06-finish-tower', expect.anything());
+    expect(t.registerSceneryModel).not.toHaveBeenCalledWith('b01-boathouse-new-england', expect.anything());
+    expect(t.s.sceneryLoaded.has('a06-finish-tower')).toBe(true);
+    expect(t.telemetry.scenery.nearStartIds).toContain('a06-finish-tower');
+    releaseTelemetry();
+  });
+
+  it('reports a start model that fails to load, rather than swallowing it', async () => {
+    const t = streaming({ 'a06-finish-tower': [[5, -50]] }, new Set(['a06-finish-tower']));
+    await t.s.startLoading(null, hooks);
+    expect(t.telemetry.scenery.failedIds).toEqual(['a06-finish-tower']);
+    expect(t.telemetry.scenery.failed).toBe(1);
+    releaseTelemetry();
+  });
+
+  it('hands back the speed it was given, for the wake fallback (#1166)', () => {
+    const t = streaming({});
+    expect(t.s.speed()).toBe(0);
+    t.s.setSpeed(4.2);
+    expect(t.s.speed()).toBe(4.2);
+    releaseTelemetry();
+  });
+
+  it('a model decoded after the first frame registers on a later frame, with a fade', async () => {
+    const t = streaming({ 'a06-finish-tower': [[5, -50]] });
+    await t.s.startLoading(null, { isDisposed: () => false, firstFrameDrawn: () => true });
+    expect(t.registerSceneryModel).not.toHaveBeenCalled();
+    t.s.stepFrame(0, false);
+    expect(t.telemetry.scenery.frame).toBe(1);
+    expect(t.registerSceneryModel).toHaveBeenCalledWith('a06-finish-tower', expect.anything(), 0);
+    expect(t.telemetry.scenery.reveals.map((r) => r.id)).toEqual(['a06-finish-tower']);
+    releaseTelemetry();
+  });
+});

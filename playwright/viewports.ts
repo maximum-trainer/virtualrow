@@ -14,6 +14,9 @@ import type { Project } from '@playwright/test';
 export const RESPONSIVE_VIEWPORTS = [
   { name: 'phone-portrait', width: 375, height: 667 },
   { name: 'phone-small', width: 320, height: 568 },
+  // #1251 — a current phone: tall enough that the stage is ~650px, which is
+  // where the compact one-row HUD used to squeeze four tiles into 45px columns.
+  { name: 'phone-modern', width: 393, height: 852 },
   { name: 'phone-landscape', width: 812, height: 375 },
   { name: 'tablet-portrait', width: 768, height: 1024 },
   { name: 'tablet-landscape', width: 1024, height: 768 },

@@ -43,6 +43,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/passes/boat.ts', role: 'kit', reason: 'Draws the scull and crew from the boat GLBs; fleet placeholder slots follow #577 / #713, remote-rower slots follow #438 FR4.' },
   { file: 'src/lib/renderer/passes/clouds.ts', role: 'effect', reason: 'Cloud layer over the sky.' },
   { file: 'src/lib/renderer/passes/oarSplashParticles.ts', role: 'effect', reason: 'Oar splash particles.' },
+  { file: 'src/lib/renderer/passes/puddleDecals.ts', role: 'effect', reason: 'Puddle ring decals at the oar extraction points (#1164).' },
   { file: 'src/lib/renderer/passes/rainOverlay.ts', role: 'effect', reason: 'Full-screen rain overlay.' },
   { file: 'src/lib/renderer/passes/sceneryCull.ts', role: 'infrastructure', reason: 'GPU instance cull writing indirect draw arguments.' },
   { file: 'src/lib/renderer/passes/sceneryMesh.ts', role: 'kit', reason: 'The kit mesh pass every authored scene object is drawn through.' },
@@ -62,6 +63,7 @@ export const GEOMETRY_ALLOWLIST: readonly GeometryAllowlistEntry[] = [
   { file: 'src/lib/renderer/plan/islandLand.ts', role: 'exception', reason: 'Geographic island land inside mapped lakes (#890 FR10).' },
   { file: 'src/lib/renderer/plan/lakeShore.ts', role: 'exception', reason: 'Geographic lake shore ring (#890 FR10).' },
   { file: 'src/lib/renderer/plan/ringBankStrip.ts', role: 'exception', reason: 'Geographic bank ring around a lap course (#890 FR10).' },
+  { file: 'src/lib/renderer/plan/scullNodeMerge.ts', role: 'kit', reason: 'Merges the scull GLB primitives of each node into one mesh (#1187).' },
   { file: 'src/lib/renderer/plan/waterPolygon.ts', role: 'exception', reason: 'Triangulates mapped water polygons (#890 FR10).' },
   { file: 'src/lib/renderer/plan/waterStrip.ts', role: 'exception', reason: 'Geographic water strip along the course (#890 FR10).' },
 ];

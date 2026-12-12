@@ -170,6 +170,50 @@ describe('createRegistrationQueue', () => {
     expect(q.drainOne(() => { throw new Error('nothing waits'); })).toBe(false);
     expect(q.pending).toBe(0);
   });
+
+  // #1189 FR4 — time-slice registrations to a wall-clock budget so a
+  // backlog catches up (25 models at HEAD before the first frame) without
+  // eating the tier budget.
+  it('drainBudget drains items while an injected clock stays under budget', () => {
+    const q = createRegistrationQueue<string>();
+    for (const id of ['a', 'b', 'c', 'd', 'e']) q.push(id);
+    let t = 0;
+    const now = () => t;
+    const done: string[] = [];
+    // Each call to register costs 0.5 ms of the injected clock; budget 2 ms
+    // → 4 items drained, the fifth one left for next frame.
+    const drained = q.drainBudget(
+      (id) => {
+        done.push(id);
+        t += 0.5;
+      },
+      2,
+      now,
+    );
+    expect(done).toEqual(['a', 'b', 'c', 'd']);
+    expect(drained).toBe(4);
+    expect(q.pending).toBe(1);
+  });
+
+  it('drainBudget drains at least one item even on a slow registration, so the queue never starves', () => {
+    const q = createRegistrationQueue<string>();
+    q.push('slow');
+    q.push('next');
+    let t = 0;
+    const now = () => t;
+    const done: string[] = [];
+    const drained = q.drainBudget(
+      (id) => {
+        done.push(id);
+        t += 5; // past the 2 ms budget on its own
+      },
+      2,
+      now,
+    );
+    expect(done).toEqual(['slow']);
+    expect(drained).toBe(1);
+    expect(q.pending).toBe(1);
+  });
 });
 
 // #736 VP-18 FR2 — the stream looks again only when its answer can change.
@@ -252,9 +296,26 @@ describe('per-kind look-ahead (#726 FR7)', () => {
     expect(streamLookaheadFloorFor('a01-buoy-lane-sphere')).toBe(600);
     expect(streamLookaheadFloorFor('b01-boathouse-new-england')).toBe(800);
     expect(streamLookaheadFloorFor('d-gb-02-church-square-tower')).toBe(800);
-    for (const id of ['f45-treeline-strip', 'f46-hill-ridge-far', 'f47-skyline-strip', 'f10-ridge-rolling-meadow', 'f11-hillside-wooded', 'f12-bluff-steep', 'g03-islet']) {
+    for (const id of ['f45-treeline-strip', 'f46-hill-ridge-far', 'f47-skyline-strip', 'f10-ridge-rolling-meadow', 'f11-hillside-wooded', 'f12-bluff-steep', 'g01-islet-small', 'g06-outcrop', 'g09-woodland-block']) {
       expect(streamLookaheadFloorFor(id), id).toBe(3000);
     }
+  });
+
+  // #1189 FR1 — spans (bridges `c*`, mid-span `g02`–`g05`) and named
+  // landmarks (`l-*`, `r-*`) are seen from well downstream on a straight,
+  // so they get a 1.5 km floor. The AC's test-case table pins this out.
+  it('looks 1500 m ahead for bridges, mid-size spans and named landmarks (#1189 FR1)', () => {
+    expect(streamLookaheadFloorFor('c01-pedestrian-bridge')).toBe(1500);
+    expect(streamLookaheadFloorFor('c04-stone-arch')).toBe(1500);
+    expect(streamLookaheadFloorFor('g02-dam-concrete')).toBe(1500);
+    expect(streamLookaheadFloorFor('g05-weir-stepped')).toBe(1500);
+    expect(streamLookaheadFloorFor('l-barnes-railway-bridge')).toBe(1500);
+    expect(streamLookaheadFloorFor('r-142-weeks-footbridge')).toBe(1500);
+  });
+
+  it('keeps the plain floor for small furniture and trees (#1189 FR1)', () => {
+    expect(streamLookaheadFloorFor('a07-start-dock')).toBe(600);
+    expect(streamLookaheadFloorFor('e04-english-oak')).toBe(600);
   });
 
   it('requests each model once its nearest instance is inside the window for its kind', () => {

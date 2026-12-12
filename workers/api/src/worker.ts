@@ -5,6 +5,7 @@ import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
 import { getStats, ingestGameSession, runGameSessionsRetention } from './gameTelemetry';
+import { getTopRoutes } from './topRoutes';
 import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
 import { handleC2Proxy } from './c2Proxy';
 import { getPresenceCounts } from './presence/counts';
@@ -168,6 +169,13 @@ export function createHandler(deps: HandlerDeps) {
         return Response.json({ error: 'rate-limited' }, { status: 429, headers: { 'Retry-After': '60' } });
       }
       return ingestGameSession(env.DB, request, deps.now());
+    }
+
+    if (url.pathname === '/api/routes/top') {
+      if (request.method !== 'GET') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, OPTIONS' } });
+      }
+      return getTopRoutes(env.DB, url, deps.now());
     }
 
     if (url.pathname === '/api/telemetry/stats') {

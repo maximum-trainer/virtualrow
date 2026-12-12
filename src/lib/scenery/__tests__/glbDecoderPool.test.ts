@@ -34,7 +34,7 @@ describe('createGlbDecoderPool (inline fallback)', () => {
     const decoded = await pool.decode(
       'a01-buoy-lane-sphere',
       '/assets/scenery/tier-a/a01-buoy-lane-sphere.glb',
-      false,
+      'none',
     );
     expect(decoded.positions.length).toBeGreaterThan(0);
     expect(decoded.normals.length).toBe(decoded.positions.length);
@@ -48,8 +48,8 @@ describe('createGlbDecoderPool (inline fallback)', () => {
     // Pick any tier-a asset — the gain path is independent of the tier,
     // scaleMeshColors just multiplies RGB. Compare un-gained vs gained.
     const url = '/assets/scenery/tier-a/a01-buoy-lane-sphere.glb';
-    const plain = await pool.decode('x', url, false);
-    const gained = await pool.decode('y', url, true);
+    const plain = await pool.decode('x', url, 'none');
+    const gained = await pool.decode('y', url, 'vegetation');
     expect(gained.colors.length).toBe(plain.colors.length);
     // Spot-check: RGB channels are scaled by the gain, alpha is preserved.
     for (let i = 0; i + 3 < plain.colors.length; i += 4) {
@@ -79,7 +79,7 @@ describe('createGlbDecoderPool (inline fallback)', () => {
     const pool = createGlbDecoderPool({
       fetchImpl: async () => new Response(null, { status: 404 }),
     });
-    await expect(pool.decode('missing', '/any', false)).rejects.toThrow(/404/);
+    await expect(pool.decode('missing', '/any', 'none')).rejects.toThrow(/404/);
   });
 });
 
@@ -94,7 +94,7 @@ describe('createGlbDecoderPool (worker-backed)', () => {
     const decoded = await pool.decode(
       'a01-buoy-lane-sphere',
       '/assets/scenery/tier-a/a01-buoy-lane-sphere.glb',
-      false,
+      'none',
     );
     expect(decoded.positions.length).toBeGreaterThan(0);
     expect(decoded.colors.length).toBe((decoded.positions.length / 3) * 4);
@@ -119,7 +119,7 @@ describe('createGlbDecoderPool (worker-backed)', () => {
     const pool = createGlbDecoderPool({
       workerFactory: () => new ThrowingWorker(),
     });
-    await expect(pool.decode('x', '/assets/scenery/tier-a/anything.glb', false)).rejects.toThrow();
+    await expect(pool.decode('x', '/assets/scenery/tier-a/anything.glb', 'none')).rejects.toThrow();
     pool.dispose();
   });
 });
@@ -156,12 +156,12 @@ class StubWorker implements Worker {
       })();
       return;
     }
-    const req = message as { requestId: number; id: string; url: string; applyVegetationGain: boolean };
+    const req = message as { requestId: number; id: string; url: string; look: 'none' | 'vegetation' | 'tier-f' };
     void (async () => {
       try {
         const bytes = readAsset(req.url.split('/assets/scenery/')[1]);
         const { decodeSceneryGlb } = await import('../glbDecodeWorker');
-        const decoded = await decodeSceneryGlb(bytes, req.applyVegetationGain);
+        const decoded = await decodeSceneryGlb(bytes, req.look);
         const data = {
           type: 'ok' as const,
           requestId: req.requestId,
@@ -218,7 +218,7 @@ describe('glbDecoderPool / glbDecodeWorker carry kit textures (#846 FR5)', () =>
     const bytes = texturedWallGlb();
     const fetchImpl = (async () => new Response(new Uint8Array(bytes))) as unknown as typeof fetch;
     const pool = createGlbDecoderPool({ fetchImpl });
-    const decoded = await pool.decode('house', '/kit/house.glb', false);
+    const decoded = await pool.decode('house', '/kit/house.glb', 'none');
     expect(decoded.uvs).toHaveLength(8 * 3);
     expect(decoded.uvs[2]).toBe(1);
     expect(decoded.albedo?.uri).toBe('wall_brick.ktx2');
@@ -234,7 +234,7 @@ describe('glbDecoderPool / glbDecodeWorker carry kit textures (#846 FR5)', () =>
         if (type === 'message') handler = h;
       },
       postMessage: async (req: { requestId: number; id: string }) => {
-        const d = await decodeSceneryGlb(bytes, false);
+        const d = await decodeSceneryGlb(bytes, 'none');
         handler!({
           data: {
             type: 'ok', requestId: req.requestId, id: req.id,
@@ -246,7 +246,7 @@ describe('glbDecoderPool / glbDecodeWorker carry kit textures (#846 FR5)', () =>
       terminate: () => undefined,
     } as unknown as Worker;
     const pool = createGlbDecoderPool({ workerFactory: () => fakeWorker });
-    const decoded = await pool.decode('house', '/kit/house.glb', false);
+    const decoded = await pool.decode('house', '/kit/house.glb', 'none');
     expect(decoded.uvs[0]).toBe(0);
     expect(decoded.uvs[2]).toBe(1);
     expect(decoded.albedo?.uri).toBe('wall_brick.ktx2');
@@ -256,8 +256,8 @@ describe('glbDecoderPool / glbDecodeWorker carry kit textures (#846 FR5)', () =>
 describe('glbDecodeWorker trees (#847 FR3, FR4)', () => {
   it('flags an evergreen kit tree by its id and a deciduous one otherwise', async () => {
     const pool = createGlbDecoderPool({ fetchImpl: fetchFromDisk });
-    const pine = await pool.decode('e08-scots-pine', '/assets/scenery/tier-e/e08-scots-pine.glb', true);
-    const oak = await pool.decode('e04-english-oak', '/assets/scenery/tier-e/e04-english-oak.glb', true);
+    const pine = await pool.decode('e08-scots-pine', '/assets/scenery/tier-e/e08-scots-pine.glb', 'vegetation');
+    const oak = await pool.decode('e04-english-oak', '/assets/scenery/tier-e/e04-english-oak.glb', 'vegetation');
     const codes = (uvs: Float32Array) => new Set(Array.from({ length: uvs.length / 3 }, (_, v) => uvs[v * 3 + 2]));
     expect(codes(pine.uvs).has(3)).toBe(true);
     expect(codes(oak.uvs).has(2)).toBe(true);

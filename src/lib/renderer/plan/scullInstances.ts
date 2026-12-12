@@ -9,7 +9,14 @@
  * swing, so the ghost rows exactly the way the player does.
  */
 
-import { mat4, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
+import {
+  mat4,
+  mat4FromRotationX,
+  mat4FromRotationY,
+  mat4Identity,
+  mat4Multiply,
+  type Mat4,
+} from '../math/mat4';
 import { scullPartTransform, type CrewStrokePose } from './crewStroke';
 
 export interface ScullPrimitive {
@@ -28,9 +35,31 @@ export interface ScullPose {
   /** Oar sweep, radians (from `oarSweep`). */
   readonly sweep: number;
   readonly stroke: CrewStrokePose;
+  /**
+   * #1129 FR1 — oar-height rotation about the pin's fore-aft axis
+   * (radians). Positive lifts the port blade and drops the starboard
+   * blade by the same magnitude; the per-oar sign flip lands here, so
+   * both spoons leave and enter the water together. Optional, defaults
+   * to 0 (the pre-#1129 behaviour).
+   */
+  readonly bladeHeightRad?: number;
+  /**
+   * #1129 FR2 — feather rotation about the oar shaft (radians). 0 =
+   * square (drive), π/2 = fully feathered (recovery). Optional, defaults
+   * to 0 so an older caller still gets a square blade.
+   */
+  readonly featherRad?: number;
 }
 
-const scratch = { swing: mat4(), toPivot: mat4(), fromPivot: mat4(), rot: mat4(), tmp: mat4() };
+const scratch = {
+  swing: mat4(),
+  toPivot: mat4(),
+  fromPivot: mat4(),
+  rot: mat4(),
+  tmp: mat4(),
+  tmp2: mat4(),
+  height: mat4(),
+};
 
 /** One primitive's world matrix for a boat in `pose`, written into `out`. */
 export const scullPrimitiveTransform = (out: Mat4, prim: ScullPrimitive, pose: ScullPose): Mat4 => {
@@ -51,6 +80,19 @@ export const scullPrimitiveTransform = (out: Mat4, prim: ScullPrimitive, pose: S
     k.fromPivot[14] = pz;
     mat4Multiply(k.tmp, k.toPivot, prim.nodeWorld);
     mat4Multiply(k.swing, k.rot, k.tmp);
+    // #1129 — stack the blade-height rotation (about the pin's fore-aft
+    // axis, +X in scull-local space) under the pin so the spoon lifts
+    // and drops through the stroke. The per-oar sign flip of the sweep
+    // is already applied; the height rotation uses the same sign so
+    // both spoons travel the same way through the water.
+    const bladeHeight = pose.bladeHeightRad ?? 0;
+    if (bladeHeight !== 0) {
+      mat4FromRotationX(k.height, bladeHeight * sign);
+      mat4Multiply(k.tmp2, k.height, k.swing);
+      // k.swing ← k.tmp2 (reuse the handle so the rest of the function
+      // keeps reading from `k.swing` below).
+      for (let i = 0; i < 16; i++) k.swing[i] = k.tmp2[i] as number;
+    }
     mat4Multiply(k.tmp, k.fromPivot, k.swing);
     return mat4Multiply(out, pose.boatTrs, k.tmp);
   }

@@ -11,13 +11,17 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: var(--row-hud-strip-height, 0);
+  /* On the strip and its chips as measured (#1251 FR3); the CSS guess is
+     only the first frame's. */
+  bottom: var(--row-hud-stack-height, var(--row-hud-strip-height, 0));
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 10px 16px;
   min-height: 120px;
-  background: rgba(0, 0, 0, 0.55);
+  /* 0.8, not 0.55 (#1251 FR5): at 0.55 over the brightest water the
+     "Ease off" amber read 2.1:1 and the muted labels 2.8:1. */
+  background: rgba(10, 14, 20, 0.8);
   color: #f7f9fb;
   backdrop-filter: blur(4px);
   z-index: 2;
@@ -30,7 +34,7 @@
   padding: 0;
   margin: 0;
   list-style: none;
-  height: 12px;
+  height: 14px;
 }
 
 .workout-block-timeline-step {
@@ -41,9 +45,9 @@
   min-width: 6px;
   height: 100%;
   border-radius: 3px;
-  opacity: 0.55;
+  opacity: 0.85;
   color: #0b0f14;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   transition: opacity 200ms ease-out;
 }
@@ -102,8 +106,8 @@
 }
 
 .workout-block-type {
-  font-size: 11px;
-  color: rgba(247, 249, 251, 0.7);
+  font-size: 12px;
+  color: rgba(247, 249, 251, 0.85);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -124,7 +128,7 @@
 .workout-block-compliance[data-compliance='too-fast'] { color: #ffb057; }
 .workout-block-compliance[data-compliance='too-slow'] { color: #f88; }
 .workout-block-compliance[data-compliance='off-target'] { color: #f88; }
-.workout-block-compliance[data-compliance='untargeted'] { color: rgba(247, 249, 251, 0.6); }
+.workout-block-compliance[data-compliance='untargeted'] { color: rgba(247, 249, 251, 0.75); }
 
 .workout-block-done {
   margin: 0;
@@ -134,10 +138,10 @@
 }
 
 .workout-block-tile-label {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: rgba(247, 249, 251, 0.7);
+  color: rgba(247, 249, 251, 0.85);
 }
 
 .workout-block-tile-prescribed {
@@ -153,7 +157,7 @@
 }
 
 .workout-block-tile-actual[data-has-target='false'] {
-  color: rgba(247, 249, 251, 0.6);
+  color: rgba(247, 249, 251, 0.75);
 }
 
 @media (max-width: 640px) {
@@ -184,17 +188,20 @@
   color: rgba(247, 249, 251, 0.75);
 }
 
+/* Marked by a dashed edge rather than the 0.72 opacity it used to carry,
+   which took its text under 4.5:1 over bright water (#1251 FR5). */
 .workout-block-card--demo {
-  opacity: 0.72;
+  outline: 1px dashed rgba(247, 249, 251, 0.55);
+  outline-offset: -1px;
 }
 
-/* --- compact (#733 VP-15 FR4) ------------------------------------------------
-   On a stage shorter than 800px the block becomes one line: the zone, the
+/* --- condensed (#733 VP-15 FR4, #1251 D2) -----------------------------------
+   On a short wide stage, and on any phone, the block becomes one line: the zone, the
    step's name, the target pace against the live one, and the time remaining.
    The timeline, the step type, the elapsed time and the power tile go; they
    are all on the full panel on a taller screen and on the summary after. The
    "Sample workout" prefix and the demo card stay: they say what this row is. */
-.activity-route-stage--compact-hud .workout-block-panel {
+.activity-route-stage--condensed-workout .workout-block-panel {
   flex-direction: row;
   align-items: center;
   gap: 8px;
@@ -202,20 +209,20 @@
   padding: 4px 12px;
 }
 
-.activity-route-stage--compact-hud .workout-block-timeline,
-.activity-route-stage--compact-hud .workout-block-type,
-.activity-route-stage--compact-hud .workout-block-timing > span:first-child,
-.activity-route-stage--compact-hud .workout-block-tile[data-metric='power'],
-.activity-route-stage--compact-hud .workout-block-tile-label {
+.activity-route-stage--condensed-workout .workout-block-timeline,
+.activity-route-stage--condensed-workout .workout-block-type,
+.activity-route-stage--condensed-workout .workout-block-timing > span:first-child,
+.activity-route-stage--condensed-workout .workout-block-tile[data-metric='power'],
+.activity-route-stage--condensed-workout .workout-block-tile-label {
   display: none;
 }
 
-.activity-route-stage--compact-hud .workout-block-sample-prefix {
+.activity-route-stage--condensed-workout .workout-block-sample-prefix {
   margin: 0;
   white-space: nowrap;
 }
 
-.activity-route-stage--compact-hud .workout-block-body {
+.activity-route-stage--condensed-workout .workout-block-body {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -223,28 +230,68 @@
   min-width: 0;
 }
 
-.activity-route-stage--compact-hud .workout-block-card,
-.activity-route-stage--compact-hud .workout-block-tile {
+.activity-route-stage--condensed-workout .workout-block-card,
+.activity-route-stage--condensed-workout .workout-block-tile {
   flex-direction: row;
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
 }
 
-.activity-route-stage--compact-hud .workout-block-card {
+.activity-route-stage--condensed-workout .workout-block-card {
   flex: 1 1 auto;
 }
 
-.activity-route-stage--compact-hud .workout-block-card-head,
-.activity-route-stage--compact-hud .workout-block-timing {
+.activity-route-stage--condensed-workout .workout-block-card-head,
+.activity-route-stage--condensed-workout .workout-block-timing {
   display: flex;
   align-items: center;
   gap: 8px;
   white-space: nowrap;
 }
 
-.activity-route-stage--compact-hud .workout-block-compliance,
-.activity-route-stage--compact-hud .workout-block-done {
+.activity-route-stage--condensed-workout .workout-block-compliance,
+.activity-route-stage--condensed-workout .workout-block-done {
   margin: 0;
   white-space: nowrap;
+}
+
+/* --- phones (#1251 D2) ---------------------------------------------------------
+   One line holds the current block, its target and what is left of it. The
+   live pace is the split tile right below, and the demo chip at the top of the
+   stage already says this is a sample, so neither repeats here. */
+@media (max-width: 599px) {
+  .activity-route-stage--condensed-workout .workout-block-sample-prefix,
+  .activity-route-stage--condensed-workout .workout-block-zone,
+  .activity-route-stage--condensed-workout .workout-block-tile-actual,
+  .activity-route-stage--condensed-workout .workout-block-tile[data-metric='rate'] {
+    display: none;
+  }
+
+  .activity-route-stage--condensed-workout .workout-block-panel {
+    padding: 2px var(--space-sm);
+  }
+
+  .activity-route-stage--condensed-workout .workout-block-card-head {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .activity-route-stage--condensed-workout .workout-block-card {
+    min-width: 0;
+    padding: 2px 6px;
+  }
+
+  .activity-route-stage--condensed-workout .workout-block-tile {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+  }
+
+  .activity-route-stage--condensed-workout .workout-block-tile-prescribed {
+    font-size: 14px;
+  }
+
+  .activity-route-stage--condensed-workout .workout-block-compliance {
+    display: none;
+  }
 }

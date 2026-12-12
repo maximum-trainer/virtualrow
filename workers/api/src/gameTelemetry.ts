@@ -19,6 +19,12 @@
 //     deployEnv: 'production' | 'dev' | 'local' | null,
 //     anonUserId: string | null,
 //     outcome: 'completed' | 'abandoned' | 'disconnected',
+//     // #1187 FR7 — optional; older clients omit them.
+//     renderScale?: number | null,     (0.25..1)
+//     governorSteps?: integer | null,  (0..1000)
+//     frameP50Ms?: number | null,      (0..10000)
+//     frameP95Ms?: number | null,      (0..10000)
+//     gpuP95Ms?: number | null,        (0..10000)
 //   }
 
 const DAY_MS = 86_400_000;
@@ -54,6 +60,11 @@ export interface GameSessionIn {
   deployEnv: string | null;
   anonUserId: string | null;
   outcome: string;
+  renderScale: number | null;
+  governorSteps: number | null;
+  frameP50Ms: number | null;
+  frameP95Ms: number | null;
+  gpuP95Ms: number | null;
 }
 
 const bad = (error: string) => Response.json({ error }, { status: 400 });
@@ -67,6 +78,13 @@ function nonNegInt(value: unknown, max: number): number | null {
   const n = Math.trunc(value);
   if (n < 0 || n > max) return null;
   return n;
+}
+
+/** A finite number in [min, max]; `undefined` for a bad value, `null` for absent. */
+function optionalNumber(value: unknown, min: number, max: number): number | null | undefined {
+  if (value == null) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) return undefined;
+  return value;
 }
 
 function parse(body: Record<string, unknown>): GameSessionIn | string {
@@ -98,6 +116,17 @@ function parse(body: Record<string, unknown>): GameSessionIn | string {
   const selectedDurationS = body.selectedDurationS == null ? null : nonNegInt(body.selectedDurationS, 48 * 3600);
   if (body.selectedDurationS != null && selectedDurationS == null) return 'invalid selectedDurationS';
 
+  const renderScale = optionalNumber(body.renderScale, 0.25, 1);
+  if (renderScale === undefined) return 'invalid renderScale';
+  const governorSteps = optionalNumber(body.governorSteps, 0, 1000);
+  if (governorSteps === undefined || (governorSteps !== null && !Number.isInteger(governorSteps))) {
+    return 'invalid governorSteps';
+  }
+  const frameP50Ms = optionalNumber(body.frameP50Ms, 0, 10_000);
+  const frameP95Ms = optionalNumber(body.frameP95Ms, 0, 10_000);
+  const gpuP95Ms = optionalNumber(body.gpuP95Ms, 0, 10_000);
+  if (frameP50Ms === undefined || frameP95Ms === undefined || gpuP95Ms === undefined) return 'invalid frame time';
+
   return {
     id: body.id,
     startedAt,
@@ -113,6 +142,11 @@ function parse(body: Record<string, unknown>): GameSessionIn | string {
     deployEnv,
     anonUserId: shortString(body.anonUserId, 64),
     outcome: body.outcome,
+    renderScale,
+    governorSteps,
+    frameP50Ms,
+    frameP95Ms,
+    gpuP95Ms,
   };
 }
 
@@ -137,8 +171,9 @@ export async function ingestGameSession(db: D1Database, request: Request, now: n
       `INSERT INTO game_sessions (
         id, received_at, started_at, ended_at, elapsed_ms,
         route_id, route_name, selected_duration_s, player_count,
-        device_kind, device_label, tier, deploy_env, anon_user_id, outcome
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        device_kind, device_label, tier, deploy_env, anon_user_id, outcome,
+        render_scale, governor_steps, frame_p50_ms, frame_p95_ms, gpu_p95_ms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO NOTHING`,
     )
     .bind(
@@ -157,6 +192,11 @@ export async function ingestGameSession(db: D1Database, request: Request, now: n
       parsed.deployEnv,
       parsed.anonUserId,
       parsed.outcome,
+      parsed.renderScale,
+      parsed.governorSteps,
+      parsed.frameP50Ms,
+      parsed.frameP95Ms,
+      parsed.gpuP95Ms,
     )
     .run();
 

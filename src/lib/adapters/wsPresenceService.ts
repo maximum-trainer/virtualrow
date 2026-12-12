@@ -15,6 +15,7 @@ import {
   PresenceAuthFailed,
   PresenceOffline,
   type PresenceAppearance,
+  type PresenceBoat,
   type PresenceAuth,
   type PresenceError,
   type PresenceSession,
@@ -389,7 +390,22 @@ const asAppearance = (raw: unknown): PresenceAppearance | null => {
   if (typeof hatStyle === 'string' && hatStyle.length > 0 && hatStyle.length <= APPEARANCE_ID_MAX) {
     out = { ...out, hatStyle };
   }
+  const boat = asBoat(v['boat']);
+  if (boat) out = { ...out, boat };
   return out;
+};
+
+/** #1142 FR3 / FR4 — a peer's hull and blades; anything malformed is dropped, not the rower. */
+const asBoat = (raw: unknown): PresenceBoat | null => {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const v = raw as Record<string, unknown>;
+  const hull = asRgb(v['hull']);
+  const blade = asRgb(v['blade']);
+  const bladeAccent = asRgb(v['bladeAccent']);
+  const bladePattern = v['bladePattern'];
+  if (!hull || !blade || !bladeAccent) return null;
+  if (typeof bladePattern !== 'string' || bladePattern.length === 0 || bladePattern.length > APPEARANCE_ID_MAX) return null;
+  return { hull, blade, bladeAccent, bladePattern };
 };
 
 /** 0–359 tint the local rower broadcasts for others. Matches `remoteBoatTint`. */

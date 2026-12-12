@@ -2,6 +2,7 @@
   "_about": "Seconds each (project, spec file) took on its first attempt on windows-latest, the slowest runner. scripts/e2e-shards.mjs packs CI shards by these. Refresh when a spec's cost changes a lot; a spec missing here is weighed at DEFAULT_UNIT_SECONDS. Baseline from run 35855541966 on main (858b45b); shipping-scene, shipping-scene-contrast, intervals-login and load-todays-workout added from later observations (#445) after shard 3 timed out on their default weight. lake-offline (#493 AC8) measured at 70 s locally on Linux/SwiftShader and weighed at 3x for Windows.",
   "seconds": {
     "default:activity-upload.spec.ts": 86,
+    "default:demo-route-charles.spec.ts": 45,
     "default:auth.spec.ts": 20,
     "default:profile-page.spec.ts": 25,
     "default:crash-detection.spec.ts": 31,
@@ -28,14 +29,12 @@
     "default:ride-loop.spec.ts": 90,
     "default:intervals-login.spec.ts": 20,
     "default:intervals-login-failure.spec.ts": 45,
-    "default:kml-projection.spec.ts": 23,
     "default:lake-offline.spec.ts": 210,
     "default:load-todays-workout.spec.ts": 20,
     "default:login-integration.spec.ts": 8,
     "default:oar-clearance.spec.ts": 124,
     "default:pm5-power.spec.ts": 20,
     "default:quality-tier-endurance.spec.ts": 136,
-    "default:route-import-render.spec.ts": 26,
     "default:route-loading-progress.spec.ts": 127,
     "default:route-performance-budgets.spec.ts": 479,
     "default:route-performance.spec.ts": 168,
@@ -46,7 +45,6 @@
     "default:webgpu-cam-heading.spec.ts": 15,
     "default:webgpu-route-rebuild.spec.ts": 20,
     "default:rownative-course-import.spec.ts": 9,
-    "default:rownative-track-attach.spec.ts": 7,
     "default:rownative-challenges-flow.spec.ts": 20,
     "default:webgpu-boat-shell-failure.spec.ts": 15,
     "default:rownative-track-geometry.spec.ts": 28,
@@ -64,6 +62,7 @@
     "desktop:responsive.spec.ts": 150,
     "laptop:responsive.spec.ts": 97,
     "phone-landscape:responsive.spec.ts": 61,
+    "phone-modern:responsive.spec.ts": 125,
     "phone-portrait:responsive.spec.ts": 125,
     "phone-small:responsive.spec.ts": 129,
     "short-wide:responsive.spec.ts": 59,
@@ -80,6 +79,7 @@
     "default:webgpu-antialias.spec.ts": 60,
     "default:webgpu-water-shadow.spec.ts": 60,
     "default:webgpu-scenery-kit-budgets.spec.ts": 20,
-    "default:browser-back-forward.spec.ts": 20
+    "default:browser-back-forward.spec.ts": 20,
+    "default:landscape-bundles.spec.ts": 60
   }
 }

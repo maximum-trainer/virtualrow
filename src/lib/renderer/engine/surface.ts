@@ -62,6 +62,12 @@ export interface Rower3DSurface {
   width: number;
   height: number;
   antialias: AntialiasMode;
+  /** #1187 FR5 — the render scale drawn now (the governor's, mid-ramp included). */
+  renderScale: number;
+  /** #1187 FR5 — the governor's steps this row, cascades shed, and whether the next row drops a tier. */
+  governorSteps: number;
+  cascadesShed: number;
+  tierDropDue: boolean;
 }
 
 /**

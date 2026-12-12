@@ -47,11 +47,51 @@ export interface WaterPass extends Pass {
   setReflectionInputs(colour: GPUTextureView, depth: GPUTextureView): void;
 }
 
-/** #894 — `WaterFx` in `water.wgsl`: flags, then the wake trail. */
-export const WATER_FX_FLOATS = 4 + WAKE_TRAIL_POINTS * 4;
+/**
+ * #894 / #1134 — `WaterFx` in `water.wgsl`: flags, then the per-type body
+ * tint (rgb multiplier + still-water flag in w), then the wake trail.
+ */
+export const WATER_FX_FLOATS = 4 /* flags */ + 4 /* tint */ + WAKE_TRAIL_POINTS * 4 + 4 /* finish */ + 4 /* finishBand */;
+
+/** #1183 FR4 — depth of the chequered band before the finish line, metres. */
+export const FINISH_BAND_DEPTH_M = 5;
+/** #1183 D2 — side of one red or white square, metres. */
+export const FINISH_BAND_CELL_M = 1;
+
+/** #1183 FR4 — the finish line the water paints its chequered band before. */
+export interface FinishLineFx {
+  /** A point on the line (the route's end), scene XZ. */
+  x: number;
+  z: number;
+  /** Unit course direction across the line, scene XZ. */
+  dirX: number;
+  dirZ: number;
+}
 
 export const createWaterFxBuffer = (device: GPUDevice): GPUBuffer =>
   device.createBuffer({ label: 'water-fx', size: WATER_FX_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+
+/** #1134 FR4 — per-type look passed to `packWaterFx`. */
+export interface WaterTypeFx {
+  /** Body-colour multiplier (component-wise). */
+  tint: readonly [number, number, number];
+  /** 1 for still-water types (lake, reservoir, open water) — suppresses the shore foam (FR3). */
+  still: 0 | 1;
+}
+
+/** The pre-#1134 default: no tint, moving water, so the shore foam still shows. */
+export const DEFAULT_WATER_TYPE_FX: WaterTypeFx = { tint: [1, 1, 1], still: 0 };
+
+/** #1183 FR4 — the finish line at the route's end, or null without a route. */
+export const finishLineFor = (curve: RouteCurve | null): FinishLineFx | null => {
+  if (!curve || curve.length < 2) return null;
+  const { position, tangent } = curve.sample(1);
+  const tx = tangent[0] ?? 0;
+  const tz = tangent[2] ?? 0;
+  const len = Math.hypot(tx, tz);
+  if (!(len > 0)) return null;
+  return { x: position[0] ?? 0, z: position[2] ?? 0, dirX: tx / len, dirZ: tz / len };
+};
 
 /** Packs the tier's water effects and the boat's wake trail into `out` (`WATER_FX_FLOATS` long). */
 export const packWaterFx = (
@@ -61,12 +101,27 @@ export const packWaterFx = (
   trail: WakeTrail,
   now: number,
   reflections = false,
+  type: WaterTypeFx = DEFAULT_WATER_TYPE_FX,
+  finish: FinishLineFx | null = null,
 ): Float32Array => {
   out[0] = wake ? 1 : 0;
   out[1] = glitter ? 1 : 0;
   out[2] = reflections ? 1 : 0;
   out[3] = 0;
-  packWakeTrail(trail, now, out, 4);
+  out[4] = type.tint[0];
+  out[5] = type.tint[1];
+  out[6] = type.tint[2];
+  out[7] = type.still;
+  packWakeTrail(trail, now, out, 8);
+  const f = 8 + WAKE_TRAIL_POINTS * 4;
+  out[f] = finish?.x ?? 0;
+  out[f + 1] = finish?.z ?? 0;
+  out[f + 2] = finish?.dirX ?? 0;
+  out[f + 3] = finish?.dirZ ?? 0;
+  out[f + 4] = FINISH_BAND_DEPTH_M;
+  out[f + 5] = FINISH_BAND_CELL_M;
+  out[f + 6] = finish ? 1 : 0;
+  out[f + 7] = 0;
   return out;
 };
 
@@ -145,7 +200,7 @@ export const createWaterPass = async ({
   // #748 FR1 / D2-a — turning basins drawn as discs appended to the same
   // water-strip buffers. One `drawIndexed` covers strip + both basins.
   const stripOnly = buildWaterStrip(curve, { edgesForProgress });
-  const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null);
+  const geom = appendBasinDiscsToStrip(stripOnly, curve ?? null, edgesForProgress ? { edgesForProgress } : {});
   const positionBuffer = device.createBuffer({
     label: 'water-pos',
     size: geom.positions.byteLength,

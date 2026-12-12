@@ -123,12 +123,13 @@ describe('attach', () => {
     expect(renderer).not.toBeNull();
     renderer._frameOnce();
     // sky, clouds, bank, scenery, water, boat, sceneryMesh, wake,
-    // oarSplash (#890 FR3 retired the dedicated buildings pass — the
-    // kit-mesh pass now draws every building, so the colour-pass count
-    // drops by one). Rain overlay is opt-in (default off) and is not
-    // counted here. #731 FR3 — plus the MSAA depth resolve at medium
-    // (the test tier).
-    expect(renderer._telemetry.renderStats.draws).toBe(10);
+    // oarSplash, puddleDecals (#1164). (#890 FR3 retired the dedicated
+    // buildings pass — the kit-mesh pass now draws every building, so
+    // the colour-pass count drops by one.) Rain overlay is opt-in
+    // (default off) and is not counted here. #731 FR3 — plus the MSAA
+    // depth resolve at medium (the test tier). #1134 FR1 — plus the
+    // water SSR capture, which is on from medium upward.
+    expect(renderer._telemetry.renderStats.draws).toBe(12);
     renderer.dispose();
   });
 
@@ -243,7 +244,8 @@ describe('attach', () => {
   });
 
   // #726 VP-08 FR3 — a model streamed in mid-ride starts its fade on the
-  // frame it registers (reveal alpha 0) and is fully drawn 1.5 s later.
+  // frame it registers (reveal alpha 0) and is fully drawn after
+  // `SCENERY_REVEAL_SECONDS` (4 s after #1189 FR2).
   it('reports each streamed model\'s reveal on __ROWER3D_SCENERY', async () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
@@ -322,15 +324,19 @@ describe('attach', () => {
         // Nearest instance 150 m in: inside the first-frame window
         // (#957 FR5, `FIRST_FRAME_LOOKAHEAD_METERS`).
         { id: 'b04-boat-rack-outdoor', instances: [{ position: [30, 0, -2000], rotationY: 0, scale: 1 }, { position: [30, 0, -150], rotationY: 0, scale: 1 }] },
-        // 580 m in: inside the stream look-ahead but outside the first-frame
-        // window — streams in during the first frames rather than blocking.
+        // 580 m straight ahead: past the near window but in the start
+        // camera's view, so it is awaited too (#1221).
         { id: 'b05-quay-wall-stone', instances: [{ position: [-30, 0, -580], rotationY: 0, scale: 1 }] },
-        // 1.5 km in: streams in later.
-        { id: 'b02-boathouse-uk-victorian', instances: [{ position: [-30, 0, -1500], rotationY: 0, scale: 1 }] },
+        // 1.7 km in: past the ground haze, hidden at the start; streams later.
+        { id: 'b02-boathouse-uk-victorian', instances: [{ position: [-30, 0, -1700], rotationY: 0, scale: 1 }] },
+        // 300 m along but 400 m off to the side: inside the stream look-ahead,
+        // outside the start frustum — streams in during the first frames.
+        { id: 'b01-boathouse-new-england', instances: [{ position: [-400, 0, -300], rotationY: 0, scale: 1 }] },
       ],
     };
     type Scenery = {
       nearStartIds: string[];
+      startVisibleIds: string[];
       registeredAtFirstFrame: string[] | null;
       reveals: { id: string }[];
     };
@@ -346,8 +352,11 @@ describe('attach', () => {
         // The engine's own course furniture at the start is in the first-frame
         // window too. b04's nearest instance is 150 m in; b05 at 580 m streams.
         expect(scenery.nearStartIds).toContain('b04-boat-rack-outdoor');
-        expect(scenery.nearStartIds, 'b05 at 580 m streams, it is not first-frame').not.toContain('b05-quay-wall-stone');
-        expect(scenery.nearStartIds).not.toContain('b02-boathouse-uk-victorian');
+        // #1221 — what the start camera sees is awaited, not a fixed 200 m.
+        expect(scenery.startVisibleIds, 'b05 at 580 m straight ahead is in view').toContain('b05-quay-wall-stone');
+        expect(scenery.nearStartIds).toContain('b05-quay-wall-stone');
+        expect(scenery.nearStartIds, 'b02 past the ground haze is hidden').not.toContain('b02-boathouse-uk-victorian');
+        expect(scenery.nearStartIds, 'b01 off to the side is outside the frustum').not.toContain('b01-boathouse-new-england');
         // #957 FR5 — the first-frame set must be resident; streamed near
         // models may also arrive in time, so this is a superset check.
         for (const id of scenery.nearStartIds) expect(scenery.registeredAtFirstFrame ?? []).toContain(id);
@@ -361,10 +370,10 @@ describe('attach', () => {
       }
     });
 
-    // #957 FR5 — a model inside the stream look-ahead but outside the
-    // first-frame window streams in during the first frames rather than
+    // #957 FR5 / #1221 — a model inside the stream look-ahead but outside
+    // the start camera's view streams in during the first frames rather than
     // holding up attach().
-    it('streams a near-start model past the first-frame window (#957 FR5)', async () => {
+    it('streams a near-start model the start camera cannot see (#957 FR5, #1221)', async () => {
       const original = globalThis.fetch;
       globalThis.fetch = await serve();
       try {
@@ -373,14 +382,14 @@ describe('attach', () => {
         };
         const scenery = renderer._telemetry.scenery;
         // Give the streamed fetches a few frames to land.
-        for (let i = 0; i < 20 && !scenery.reveals.some((r) => r.id === 'b05-quay-wall-stone'); i += 1) {
+        for (let i = 0; i < 20 && !scenery.reveals.some((r) => r.id === 'b01-boathouse-new-england'); i += 1) {
           renderer._frameOnce();
           await new Promise((r) => setTimeout(r, 5));
         }
         expect(
           scenery.reveals.map((r) => r.id),
-          'b05 at 580 m fades in once streamed',
-        ).toContain('b05-quay-wall-stone');
+          'b01 off to the side fades in once streamed',
+        ).toContain('b01-boathouse-new-england');
         renderer.dispose();
       } finally {
         globalThis.fetch = original;
@@ -458,6 +467,67 @@ describe('attach', () => {
         // this just checks the start loader doesn't fail without a stake.
         expect(without._telemetry.scenery.nearStartIds).toBeDefined();
         without.dispose();
+      } finally {
+        globalThis.fetch = original;
+      }
+    });
+
+    // #1221 — a start that sees dozens of models still keeps inside the
+    // #287 / #870 FR5 host cap (~20 GLB fetches at once).
+    it('keeps a large start set inside the host fetch cap (#1221, #287)', async () => {
+      const original = globalThis.fetch;
+      const { readFileSync } = await import('node:fs');
+      const { resolve } = await import('node:path');
+      const bytes = readFileSync(resolve(process.cwd(), 'public/assets/scenery/tier-a/a01-buoy-lane-sphere.glb'));
+      let inFlight = 0;
+      let peak = 0;
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+        if (!url.includes('/assets/scenery/') || !url.endsWith('.glb')) return new Response(null, { status: 404 });
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setTimeout(r, 2));
+        inFlight -= 1;
+        return new Response(bytes);
+      }) as typeof fetch;
+      try {
+        const many = {
+          ...route,
+          sceneryGlbs: Array.from({ length: 40 }, (_, i) => ({
+            id: `b9${String(i).padStart(2, '0')}-test-model`,
+            instances: [{ position: [i % 2 ? 40 : -40, 0, -(100 + i * 30)] as [number, number, number], rotationY: 0, scale: 1 }],
+          })),
+        };
+        const renderer = (await attach(makeMockCanvas(), { testMode: true, route: many })) as unknown as WithTest & {
+          _telemetry: { scenery: Scenery };
+        };
+        expect(renderer._telemetry.scenery.startVisibleIds.length, 'most of the 40 are in view').toBeGreaterThan(20);
+        for (let i = 0; i < 40 && inFlight > 0; i += 1) await new Promise((r) => setTimeout(r, 5));
+        expect(peak).toBeLessThanOrEqual(20);
+        renderer.dispose();
+      } finally {
+        globalThis.fetch = original;
+      }
+    });
+
+    // #1221 — the loading bar counts the start models in: 0 of n first, then
+    // one step per model, ending at n of n before the phase settles.
+    it('counts the start models in for the loading bar (#1221)', async () => {
+      const original = globalThis.fetch;
+      globalThis.fetch = await serve();
+      const counts: [string, number, number][] = [];
+      try {
+        const renderer = (await attach(makeMockCanvas(), {
+          testMode: true,
+          route,
+          onLoadCount: (phase: string, done: number, total: number) => counts.push([phase, done, total]),
+        })) as unknown as WithTest & { _telemetry: { scenery: Scenery } };
+        const total = renderer._telemetry.scenery.nearStartIds.length;
+        expect(total).toBeGreaterThan(0);
+        expect(counts[0]).toEqual(['scenery-near', 0, total]);
+        expect(counts[counts.length - 1]).toEqual(['scenery-near', total, total]);
+        expect(counts.map(([, d]) => d)).toEqual([...Array(total + 1).keys()]);
+        renderer.dispose();
       } finally {
         globalThis.fetch = original;
       }
@@ -591,7 +661,8 @@ describe('conditions (#730 VP-12)', () => {
   it('applies the conditions passed at attach (FR1)', async () => {
     const renderer = (await attach(makeMockCanvas(), { testMode: true, conditions: 'dusk' })) as unknown as WithTest;
     expect(published()?.name).toBe('dusk');
-    expect(published()?.sunElevationDeg).toBe(4);
+    // #1133 RV-14 lowered dusk from 4° to 2°.
+    expect(published()?.sunElevationDeg).toBe(2);
     renderer.dispose();
   });
 
@@ -638,6 +709,261 @@ describe('conditions (#730 VP-12)', () => {
     // An unknown value is ignored rather than resetting the sky.
     renderer.setConditions('noon');
     expect(published()?.name).toBe('overcast');
+    renderer.dispose();
+  });
+});
+
+describe('water state (#1146 FR1/FR5)', () => {
+  type Water = { name: string; windStrength: number; waveScale: number; chopScale: number; sprayScale: number; updates: number };
+  const published = (): Water | undefined =>
+    (globalThis as unknown as { window?: Record<string, unknown> }).window?.['__ROWER3D_WATER_STATE'] as Water | undefined;
+
+  it('starts in Flat: a light breeze, waves and spray as shipped (Dan, 12-11)', async () => {
+    const renderer = (await attach(makeMockCanvas(), { testMode: true })) as unknown as WithTest;
+    expect(published()).toMatchObject({ name: 'flat', waveScale: 1, chopScale: 1, sprayScale: 1 });
+    expect(published()?.windStrength).toBeGreaterThan(0);
+    renderer.dispose();
+    expect(published()).toBeUndefined();
+  });
+
+  it('applies the state passed at attach and switches live; an unknown value is ignored', async () => {
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, waterState: 'light-chop' })) as unknown as WithTest & {
+      setWaterState(s: unknown): void;
+    };
+    expect(published()?.name).toBe('light-chop');
+    renderer.setWaterState('headwind-chop');
+    renderer._frameOnce();
+    expect(published()).toMatchObject({ name: 'headwind-chop', windStrength: 1 });
+    expect(published()?.chopScale).toBeGreaterThan(1);
+    renderer.setWaterState('storm');
+    expect(published()?.name).toBe('headwind-chop');
+    renderer.dispose();
+  });
+
+  it('exposes a test seam to switch the state mid-row', async () => {
+    const renderer = (await attach(makeMockCanvas(), { testMode: true })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    (w['__ROWER3D_SET_WATER_STATE'] as (s: string) => void)('light-chop');
+    expect(published()?.name).toBe('light-chop');
+    renderer.dispose();
+  });
+});
+
+describe('Scenario: Birds scatter, in the running scene (#1146 FR2)', () => {
+  type Wild = { total: number; scattered: number; near: { kind: string; d: number; gapM: number; mode: string }[] };
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+
+  it('Given a duck 20 m ahead on the course line, When the boat is within 15 m, Then the duck moves away within 1 s', async () => {
+    let metres = 500;
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: () => ({
+        paceSPer500: 120,
+        distanceMeters: metres,
+        cadence: 24,
+        isPlaying: true,
+        holdBoat: false,
+        finished: false,
+        intensityFactor: 1,
+        elapsedSeconds: 60,
+        ghost: null,
+      }),
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    const wild = (): Wild => w['__ROWER3D_WILDLIFE'] as Wild;
+    // Settle the boat on its distance, then clear the planned birds around it.
+    for (let i = 0; i < 30; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    (w['__ROWER3D_PLACE_BIRD'] as (k: string, a: number, l: number) => void)('duck', 20, 0);
+    let enteredAt = -1;
+    let d = 0;
+    for (let i = 0; i < 600; i += 1) {
+      clock += 1000 / 60;
+      metres += 4 / 60;
+      renderer._frameOnce();
+      const placed = wild().near.find((n) => n.kind === 'duck' && Math.abs(n.d) < 6 && n.mode !== 'idle') ?? wild().near.find((n) => n.kind === 'duck' && Math.abs(n.d) < 0.01);
+      if (enteredAt < 0 && placed && placed.gapM <= 15) enteredAt = clock;
+      if (enteredAt >= 0 && clock >= enteredAt + 1000) {
+        d = placed?.d ?? 0;
+        break;
+      }
+    }
+    expect(enteredAt).toBeGreaterThan(0);
+    expect(Math.abs(d)).toBeGreaterThan(1);
+    renderer.dispose();
+    expect(w['__ROWER3D_WILDLIFE']).toBeUndefined();
+  });
+});
+
+describe('towpath figures (#1146 FR3)', () => {
+  type Figures = { total: number; drawn: number; parts: number; near: { kind: string; s: number; d: number; phase: number }[] };
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+
+  const frame = () => ({
+    paceSPer500: 120, distanceMeters: 300, cadence: 24, isPlaying: true, holdBoat: false,
+    finished: false, intensityFactor: 1, elapsedSeconds: 60, ghost: null,
+  });
+  const towpathForProgress = (_p: number, side: 'left' | 'right') => (side === 'right' ? { offsetMeters: 24, kind: 'foot' as const } : null);
+
+  it('Scenario: on a route with a towpath, people walk the bank at tier medium, off the water', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      route: { pools: [], totalDistanceMeters: 4000, towpathForProgress },
+      getFrame: frame,
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    const figs = (): Figures => w['__ROWER3D_FIGURES'] as Figures;
+    for (let i = 0; i < 10; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    expect(figs().total).toBeGreaterThan(5);
+    expect(figs().drawn).toBeGreaterThan(0);
+    expect(figs().parts).toBeGreaterThanOrEqual(figs().drawn * 8);
+    const first = { ...figs().near[0]! };
+    // On the right bank (placeBoat's + side), past the water's edge.
+    expect(first.d).toBeGreaterThan(11);
+    for (let i = 0; i < 120; i += 1) { clock += 1000 / 30; renderer._frameOnce(); }
+    const moved = figs().near.find((n) => n.kind === first.kind && Math.abs(n.d - first.d) < 2 && n.s !== first.s);
+    expect(moved).toBeDefined();
+    renderer.dispose();
+    expect(w['__ROWER3D_FIGURES']).toBeUndefined();
+  });
+
+  it('draws nobody at tier low', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'low',
+      route: { pools: [], totalDistanceMeters: 4000, towpathForProgress },
+      getFrame: frame,
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    for (let i = 0; i < 5; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    expect((w['__ROWER3D_FIGURES'] as Figures).drawn).toBe(0);
+    renderer.dispose();
+  });
+});
+
+describe('Scenario: Start venue is alive (#1146 FR7)', () => {
+  type Figures = {
+    drawn: number;
+    near: { kind: string; s: number; d: number; phase: number; gapM: number }[];
+    startVenue: { name: string; side: string; source: string } | null;
+  };
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+
+  const countdown = () => ({
+    paceSPer500: 0, distanceMeters: 0, cadence: 0, isPlaying: false, holdBoat: true,
+    finished: false, intensityFactor: 1, elapsedSeconds: 0, ghost: null,
+  });
+
+  it('Given a route whose start venue is a rowing club, Then at least two animated figures are within 50 m of the start line during the countdown', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'low',
+      route: {
+        pools: [],
+        totalDistanceMeters: 4000,
+        rowingClubs: [{ name: 'Test Rowing Club', alongMeters: 80, side: 'right', offsetMeters: 40, lat: 0, lng: 0 }],
+      },
+      getFrame: countdown,
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    const figs = (): Figures => w['__ROWER3D_FIGURES'] as Figures;
+    for (let i = 0; i < 5; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    expect(figs().startVenue).toEqual({ name: 'Test Rowing Club', side: 'right', source: 'osm' });
+    const before = figs().near.filter((n) => n.gapM <= 50).map((n) => ({ ...n }));
+    expect(before.length).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < 30; i += 1) { clock += 1000 / 30; renderer._frameOnce(); }
+    const after = figs().near.filter((n) => n.gapM <= 50);
+    const animated = after.filter((n) => !before.some((b) => b.kind === n.kind && b.s === n.s && b.phase === n.phase));
+    expect(animated.length).toBeGreaterThanOrEqual(2);
+    renderer.dispose();
+  });
+
+  it('a start with no club has no venue people', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: countdown,
+    })) as unknown as WithTest;
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    for (let i = 0; i < 3; i += 1) { clock += 16.7; renderer._frameOnce(); }
+    expect((w['__ROWER3D_FIGURES'] as Figures).startVenue).toBeNull();
+    expect((w['__ROWER3D_FIGURES'] as Figures).drawn).toBe(0);
+    renderer.dispose();
+  });
+});
+
+describe('coach launch (#1146 FR4)', () => {
+  type Launch = { visible: boolean; lateral: number; gapM: number };
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+  const frameAt = (metres: number, structuredWorkout: boolean) => ({
+    paceSPer500: 120,
+    distanceMeters: metres,
+    cadence: 24,
+    isPlaying: true,
+    holdBoat: false,
+    finished: false,
+    intensityFactor: 1,
+    elapsedSeconds: 60,
+    ghost: null,
+    structuredWorkout,
+  });
+
+  it('shadows the boat 10 m off the stroke side during a structured workout, and not on a free row', async () => {
+    let metres = 300;
+    let workout = false;
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: () => frameAt(metres, workout),
+    })) as unknown as WithTest;
+    const launch = (): Launch =>
+      (globalThis as unknown as { window: Record<string, unknown> }).window['__ROWER3D_COACH_LAUNCH'] as Launch;
+    for (let i = 0; i < 60; i += 1) { clock += 1000 / 60; metres += 4 / 60; renderer._frameOnce(); }
+    expect(launch().visible).toBe(false);
+    workout = true;
+    for (let i = 0; i < 60 * 20; i += 1) { clock += 1000 / 60; metres += 4 / 60; renderer._frameOnce(); }
+    expect(launch().visible).toBe(true);
+    // Port: the side opposite placeBoat's positive lateral offset.
+    expect(launch().lateral).toBe(-10);
+    expect(Math.abs(launch().gapM)).toBeLessThan(8);
     renderer.dispose();
   });
 });
@@ -716,7 +1042,11 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
     [768, 1024],
     [844, 390],
   ];
-  const VIEWS = ['chase', 'side', 'bow', 'high'] as const;
+  // #1136 — `cockpit` is a point-of-view from inside the hull looking astern,
+  // so the boat is behind the eye and there is no screen-space boat box to
+  // frame against the HUD clear-rect. The other four views are the external
+  // framing views #937 exercises.
+  const VIEWS = ['chase', 'side', 'bow', 'stern', 'high'] as const;
 
   for (const [w, h] of VIEWPORTS) {
     for (const view of VIEWS) {
@@ -748,6 +1078,13 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
         };
         const b = boat.screenBounds as Rect;
         const r = boat.clearRect;
+        if (view === 'stern') {
+          // The stern view is a close-up on the sculler (Dan, 11 Dec): the
+          // rower is in frame, the blades spill past the edges by design.
+          expect(b, 'rower on screen').not.toBeNull();
+          renderer.dispose();
+          return;
+        }
         if (view === 'bow') {
           // The bow view is a point-of-view shot from ahead of the bow,
           // looking down the course: the boat is behind the camera by
@@ -767,11 +1104,53 @@ describe('the boat is never behind the HUD (#733 FR3)', () => {
   }
 });
 
+// #1136 FR1 (Dan, 12-11: "Keep chase, amend the AC") — the default chase
+// already makes the boat the subject: with oars it spans at least 15% of the
+// canvas height at 1600x900 (measured 30% with the HUD, 49% without), and
+// it stays clear of the HUD.
+describe('the chase camera makes the boat the subject (#1136 FR1)', () => {
+  type Rect = { left: number; top: number; right: number; bottom: number };
+  for (const bottomShare of [0, 0.4]) {
+    it(`1600x900, HUD inset ${bottomShare * 100}%: boat box is at least 15% of the height, clear of the HUD`, async () => {
+      const canvas = makeMockCanvas();
+      Object.assign(canvas, { width: 1600, height: 900, clientWidth: 1600, clientHeight: 900 });
+      const renderer = (await attach(canvas, {
+        testMode: true,
+        viewportInsets: { top: 0, right: 0, bottom: Math.round(900 * bottomShare), left: 0 },
+        getFrame: () => ({
+          paceSPer500: 120,
+          distanceMeters: 40,
+          cadence: 24,
+          isPlaying: true,
+          holdBoat: false,
+          finished: false,
+          intensityFactor: 1,
+          elapsedSeconds: 10,
+          ghost: null,
+          view: 'chase',
+        }),
+      })) as unknown as WithTest;
+      for (let i = 0; i < 90; i++) renderer._frameOnce();
+      const boat = (globalThis as unknown as { window: Record<string, unknown> }).window['__ROWER3D_BOAT'] as {
+        screenBounds: Rect | null;
+        clearRect: Rect;
+      };
+      const b = boat.screenBounds as Rect;
+      const share = (b.bottom - b.top) / 900;
+      expect(share).toBeGreaterThanOrEqual(0.15);
+      const r = boat.clearRect;
+      expect(b.top).toBeGreaterThanOrEqual(r.top);
+      expect(b.bottom).toBeLessThanOrEqual(r.bottom);
+      renderer.dispose();
+    });
+  }
+});
+
 // #728 VP-10 FR1/FR3 — with the scull GLB loaded, the race ghost is drawn
 // from it (not the placeholder), a full 7 m lane to port, rowing at its
 // own pace-derived rate.
 describe('the race ghost rows the scull GLB (#728)', () => {
-  it('draws the ghost from the scull at its own cadence, 7 m to port', async () => {
+  it('draws the ghost from the scull at its own cadence, 8 m to port (#1135 FR2)', async () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const bytes = readFileSync(resolve(process.cwd(), 'public/assets/boat/scull-male.glb'));
@@ -807,7 +1186,7 @@ describe('the race ghost rows the scull GLB (#728)', () => {
       expect(g.active).toBe(true);
       expect(g.model).toBe('scull');
       expect(g.cadenceSpm).toBeCloseTo(28, 6);
-      expect(g.lane).toBe(-7);
+      expect(g.lane).toBe(-8);
       // FR2 spec seam: in test mode the ghost can be left out of a frame,
       // so a spec can diff it against the water behind it.
       const hide = (globalThis as unknown as Record<string, unknown>)['__ROWER3D_HIDE_GHOST'] as (h: boolean) => void;
@@ -879,9 +1258,26 @@ describe('the race ghost rows the scull GLB (#728)', () => {
     expect((globalThis as unknown as Record<string, unknown>)['__ROWER3D_HOLD_FRAME']).toBeUndefined();
   });
 
-  // #724 VP-06 — the Willowbrook arches cross the river, and the high
+  // #1165 — the GPU drips spec draws one held frame with and without the
+  // recovery drips, so the seam counts the beads in the air and retires them.
+  it('exposes __ROWER3D_DRIPS in test mode and removes it on dispose', async () => {
+    const canvas = makeMockCanvas();
+    const renderer = (await attach(canvas, { testMode: true })) as unknown as WithTest;
+    renderer._frameOnce();
+    const drips = (globalThis as unknown as Record<string, unknown>)['__ROWER3D_DRIPS'] as {
+      airborne: () => number;
+      clear: () => void;
+    };
+    expect(drips.airborne()).toBe(0);
+    drips.clear();
+    expect(drips.airborne()).toBe(0);
+    renderer.dispose();
+    expect((globalThis as unknown as Record<string, unknown>)['__ROWER3D_DRIPS']).toBeUndefined();
+  });
+
+  // #724 VP-06 — the Charles arches cross the river, and the high
   // camera stays under the deck while it is beneath one.
-  it('fits the Willowbrook bridges and keeps the high camera under their decks', async () => {
+  it('fits the Charles bridges and keeps the high camera under their decks', async () => {
     const canvas = makeMockCanvas();
     const routeMeters = 6000;
     const renderer = (await attach(canvas, {
@@ -1193,5 +1589,186 @@ describe('far shadow cascades redraw less often (#727 FR2)', () => {
   it('draws every cascade every frame at extra-high', async () => {
     const { drawn, cascades } = await drawnPerFrame('extra-high');
     expect(drawn.every((n) => n === cascades)).toBe(true);
+  });
+});
+
+describe('static shadows are cached (#1187 FR3)', () => {
+  type Shadowed = WithTest & {
+    _telemetry: { shadows: { cascades: number; cascadesDrawn?: number; staticCascadesDrawn?: number; draws: number; staticDraws?: number } };
+  };
+  const frameAt = (distanceMeters: number, holdBoat: boolean) => () => ({
+    paceSPer500: 120,
+    distanceMeters,
+    cadence: 24,
+    isPlaying: !holdBoat,
+    holdBoat,
+    finished: false,
+    intensityFactor: 1,
+    elapsedSeconds: 30,
+    ghost: null,
+  });
+
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+  });
+
+  it('Scenario: the boat held still for 60 frames draws static casters on at most 2 of them', async () => {
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: frameAt(100, true),
+    })) as unknown as Shadowed;
+    let framesWithStatic = 0;
+    let cascadesDrawn = 0;
+    for (let i = 0; i < 60; i++) {
+      renderer._frameOnce();
+      clock += 33;
+      if ((renderer._telemetry.shadows.staticCascadesDrawn ?? 0) > 0) framesWithStatic += 1;
+      cascadesDrawn += renderer._telemetry.shadows.cascadesDrawn ?? 0;
+    }
+    expect(framesWithStatic).toBeLessThanOrEqual(2);
+    // The movers are still drawn into every due cascade.
+    expect(cascadesDrawn).toBeGreaterThanOrEqual(60);
+    renderer.dispose();
+  });
+
+  it('redraws a cascade\'s static casters once the boat has rowed past its margin', async () => {
+    let distance = 100;
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      route: { pools: [], totalDistanceMeters: 4000 },
+      getFrame: () => frameAt(distance, false)(),
+    })) as unknown as Shadowed;
+    let staticCascades = 0;
+    for (let i = 0; i < 120; i++) {
+      distance += 2;
+      clock += 33;
+      renderer._frameOnce();
+      staticCascades += renderer._telemetry.shadows.staticCascadesDrawn ?? 0;
+    }
+    // 240 m: the near cascade re-centres many times, the far ones a few, but
+    // far fewer than the 120 + 60 + 30 redraws the cadence alone would do.
+    expect(staticCascades).toBeGreaterThan(3);
+    expect(staticCascades).toBeLessThan(120);
+    renderer.dispose();
+  });
+});
+
+describe('GPU-time governor (#1187 FR5)', () => {
+  type Gov = WithTest & {
+    _telemetry: {
+      surface: { width: number; renderScale: number; governorSteps: number; cascadesShed: number; tierDropDue: boolean };
+      shadows: { cascades: number };
+    };
+  };
+  const rowing = () => ({
+    paceSPer500: 120,
+    distanceMeters: 100,
+    cadence: 24,
+    isPlaying: true,
+    holdBoat: false,
+    finished: false,
+    intensityFactor: 1,
+    elapsedSeconds: 30,
+    ghost: null,
+  });
+  const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+  let clock = 0;
+  let realNow: () => number;
+  beforeEach(() => {
+    clock = 1_000;
+    realNow = performance.now.bind(performance);
+    performance.now = () => clock;
+    w['__PLAYWRIGHT_TESTING'] = true;
+  });
+  afterEach(() => {
+    performance.now = realNow;
+    delete w['__PLAYWRIGHT_TESTING'];
+    delete w['__ROWER3D_FORCE_GPU_MS'];
+  });
+  const rowFor = (renderer: Gov, ms: number) => {
+    for (let t = 0; t < ms; t += 16.7) {
+      clock += 16.7;
+      renderer._frameOnce();
+    }
+  };
+
+  it('Scenario: 40 ms of GPU at scale 1.0 is drawn at 0.85 or lower after 5 s, with no tier change yet', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 40;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    const fullWidth = renderer._telemetry.surface.width;
+    rowFor(renderer, 5_400);
+    expect(renderer._telemetry.surface.renderScale).toBeLessThanOrEqual(0.85);
+    expect(renderer._telemetry.surface.width).toBeLessThan(fullWidth);
+    // The tier changes on the next row, never this one: the scene is not rebuilt mid-row.
+    expect(renderer._telemetry.surface.governorSteps).toBeGreaterThan(0);
+    renderer.dispose();
+  });
+
+  it('sheds the far cascade after the scale steps, then asks for a tier on the next row', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 40;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    // The probe takes 40 ms straight to 0.7 at ~2.5 s; 5 s later the cascade goes.
+    rowFor(renderer, 8_000);
+    expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.cascadesShed).toBe(1);
+    expect(renderer._telemetry.shadows.cascades).toBe(2);
+    rowFor(renderer, 5_200);
+    // Shedding saved nothing (the forced GPU time did not move), so it is put back.
+    expect(renderer._telemetry.surface.cascadesShed).toBe(0);
+    expect(renderer._telemetry.surface.tierDropDue).toBe(true);
+    renderer.dispose();
+  });
+
+  it('Scenario: the warm-up probe finds 30 ms over budget, so the next row on auto starts a tier lower', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 30;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    rowFor(renderer, 3_000);
+    // Straight to the scale whose pixel cost fits, without waiting out a 5 s window.
+    expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.tierDropDue).toBe(true);
+    renderer.dispose();
+  });
+
+  it('reports the warm-up cost to the ride page once, for the tier probe (#1187 FR6)', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 30;
+    const costs: { p95Ms: number | null; budgetMs: number }[] = [];
+    const renderer = (await attach(makeMockCanvas(), {
+      testMode: true,
+      tier: 'medium',
+      getFrame: rowing,
+      onWarmupCost: (c) => costs.push(c),
+    })) as unknown as Gov;
+    rowFor(renderer, 6_000);
+    expect(costs).toHaveLength(1);
+    expect(costs[0]?.p95Ms).toBe(30);
+    renderer.dispose();
+  });
+
+  it('at basic, the lowest tier, scales down but never flags a tier drop', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 30;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'basic', getFrame: rowing })) as unknown as Gov;
+    rowFor(renderer, 20_000);
+    expect(renderer._telemetry.surface.renderScale).toBe(0.7);
+    expect(renderer._telemetry.surface.tierDropDue).toBe(false);
+    renderer.dispose();
+  });
+
+  it('leaves a frame inside its budget at full scale', async () => {
+    w['__ROWER3D_FORCE_GPU_MS'] = 8;
+    const renderer = (await attach(makeMockCanvas(), { testMode: true, tier: 'medium', getFrame: rowing })) as unknown as Gov;
+    rowFor(renderer, 12_000);
+    expect(renderer._telemetry.surface.renderScale).toBe(1);
+    expect(renderer._telemetry.surface.governorSteps).toBe(0);
+    renderer.dispose();
   });
 });

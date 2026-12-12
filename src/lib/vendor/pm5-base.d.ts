@@ -39,6 +39,11 @@ export interface PM5MessageData {
   strokeCount?: number;
   /** Drag factor average, from end-of-workout-summary (0x0039). Dimensionless uint8. #999 FR3 follow-up. */
   dragFactor?: number;
+  /**
+   * Raw bytes of one 0x003D force-curve notification (#1137 FR1). The adapter
+   * feeds this through `ForceCurveAssembler` to rebuild the per-stroke curve.
+   */
+  forceCurvePacket?: Uint8Array;
   /** Interval count, from additional-status2 (0x0033). #999 FR1. */
   intervalCount?: number;
   /** Cumulative calories, from additional-status2. #999 FR1. */
@@ -106,6 +111,7 @@ export default class PM5 {
       | 'stroke-data'
       | 'additional-stroke-data'
       | 'end-of-workout-summary'
+      | 'force-curve'
       | 'disconnect'
       | string,
     callback: (event: PM5Event) => void,

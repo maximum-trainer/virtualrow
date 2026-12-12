@@ -12,6 +12,7 @@ import type { FrameContext, Pass } from '../engine/frameGraph';
 import type { Mat4 } from '../math/mat4';
 import sceneryMeshWgsl from './sceneryMesh.wgsl?raw';
 import { VEGETATION_WGSL } from '../../scenery/vegetationPalette';
+import { BLADE_PATTERN_WGSL } from '../../domain/bladePattern';
 import type { ShadowResources } from './bank';
 import {
   AERIAL_FOG_WGSL,
@@ -24,15 +25,33 @@ import {
 import { defaultLightingUniformBuffer } from '../engine/uniforms';
 import { buildCellLayout, frustumPlanes, maxScale, meshRadius, visibleRuns, type CellLayout } from '../plan/instanceCells';
 import { ALWAYS_REVEALED, packRevealUniform, SCENERY_REVEAL_UNIFORM_BYTES } from './sceneryReveal';
+import { SCENERY_SWAY_WGSL, SWAY_KIND_CODE, swayKindFor, type SwayKind } from '../plan/sceneryWind';
+import { WATER_STATE_PARAMS } from '../../domain/waterState';
 import { renderPipelineAsync } from '../engine/pipelineAsync';
 import { sceneMultisample } from '../engine/msaa';
 
 /**
- * One instance record: a mat4 model, a tint vec4 and an effect vec4
- * (#728 VP-10, #713 D3a), 24 floats = 96 B. Mirrors `SceneryInstance`
- * in `sceneryMesh.wgsl` and `sceneryMeshDepth.wgsl`.
+ * #1146 FR1 — bytes of a mesh's uniform at group 1 binding 2: the #726
+ * reveal vec4 then the motion vec4 (`MeshParams` in the WGSL).
  */
-export const SCENERY_INSTANCE_BYTES = 96;
+export const SCENERY_MESH_PARAMS_BYTES = SCENERY_REVEAL_UNIFORM_BYTES + 16;
+
+/** Pack a mesh's {reveal, motion} uniform. `motion.x` is the sway kind's code. */
+export const packMeshParams = (revealAt: number, drawDistance: number, sway: SwayKind): Float32Array => {
+  const out = new Float32Array(SCENERY_MESH_PARAMS_BYTES / 4);
+  packRevealUniform(revealAt, out.subarray(0, 4), drawDistance);
+  out[4] = SWAY_KIND_CODE[sway];
+  return out;
+};
+
+
+/**
+ * One instance record: a mat4 model, a tint vec4, an effect vec4
+ * (#728 VP-10, #713 D3a) and a paint vec4 (#1142 FR3: blade pattern code
+ * and two packed sRGB colours), 28 floats = 112 B. Mirrors
+ * `SceneryInstance` in `sceneryMesh.wgsl` and `sceneryMeshDepth.wgsl`.
+ */
+export const SCENERY_INSTANCE_BYTES = 112;
 const FLOATS_PER_INSTANCE = SCENERY_INSTANCE_BYTES / 4;
 
 /**
@@ -52,6 +71,11 @@ export interface SceneryInstanceStyle {
   readonly flat?: number;
   /** Share (0..1) of the distance haze it takes; 1, the default, is all of it. */
   readonly haze?: number;
+  /**
+   * #1142 FR3 — a scull's blade paint: [pattern code (0 none), base sRGB
+   * packed, accent sRGB packed, 0]. Read only by blade vertices (uv.z 4).
+   */
+  readonly paint?: readonly [number, number, number, number] | undefined;
 }
 
 export type SceneryInstance = Mat4 | SceneryInstanceStyle;
@@ -100,6 +124,12 @@ export interface SceneryMeshInput {
    */
   castsShadow?: boolean;
   /**
+   * #1187 FR3 — a mesh whose instances move every frame (the scull, the
+   * ghost, the fleet). The shadow stage draws it into the atlas every frame;
+   * every other caster is static and drawn once into the static shadow cache.
+   */
+  dynamic?: boolean;
+  /**
    * #726 FR3 — frame time (seconds, `frame.time`) the model became
    * available. Its instances fade in over `SCENERY_REVEAL_SECONDS` from
    * then. Omit it for a mesh that should draw fully from its first frame
@@ -127,6 +157,12 @@ export interface SceneryMeshInput {
   drawDistanceMetres?: number;
   /** #725 FR7 — metres from the camera beyond which it casts no shadow; 0 or absent for no limit. */
   shadowDistanceMetres?: number;
+  /**
+   * #1146 FR1 — how the mesh moves in the wind. Omitted, the kit id picks
+   * it (`swayKindFor`): reeds and grass sway whole, flags flutter, and
+   * every other mesh sways only the vertices the decoder flagged as leaves.
+   */
+  sway?: SwayKind;
   /**
    * #727 FR4 — the model's LOD1, drawn (and cast) for the cells further
    * than {@link SCENERY_LOD1_METRES} from the eye. Same instances, lighter
@@ -226,6 +262,10 @@ interface InstanceGroup {
 
 interface RegisteredMesh {
   id: string;
+  /** #1149 — the LOD0's bounding radius about its origin, for caster boxes. */
+  casterRadius: number;
+  /** #1149 — world box of the current instances, padded by radius × scale; null with none. */
+  casterBox: Float32Array | null;
   positionBuffer: GPUBuffer;
   normalBuffer: GPUBuffer;
   colorBuffer: GPUBuffer;
@@ -260,6 +300,8 @@ interface RegisteredMesh {
   translucentBindGroup: GPUBindGroup;
   /** #688 — included in the shadow-depth iteration; defaults to true. */
   castsShadow: boolean;
+  /** #1187 FR3 — moves every frame; never in the static shadow cache. */
+  dynamic: boolean;
   /** #727 — null for a mesh drawn whole every frame. */
   cull: MeshCull | null;
   /** #727 FR4 — the LOD1 geometry, or null. */
@@ -305,6 +347,9 @@ export interface SceneryMeshFrameStats {
   residentBytes: number;
 }
 
+/** #1187 FR3 — which shadow casters to visit: all, the static ones (cached), or the dynamic ones (every frame). */
+export type ShadowCasterKind = 'all' | 'static' | 'dynamic';
+
 export interface SceneryMeshPass extends Pass {
   /** #737 FR2 — this frame's counts, reset at the start of every `encode`. */
   readonly stats: SceneryMeshFrameStats;
@@ -349,6 +394,9 @@ export interface SceneryMeshPass extends Pass {
    * and `b > r * 2`) baked into the GLB material.
    */
   setWindowGlow(glow: number): void;
+  /** #1146 FR1 — the water state's wind strength, 0..1, for the sway. */
+  setWindStrength(wind: number): void;
+  readonly windStrength: number;
   readonly meshCount: number;
   /**
    * Iterate every registered mesh with a non-zero instance count. The
@@ -385,7 +433,21 @@ export interface SceneryMeshPass extends Pass {
   forEachShadowCasterIn(
     viewProj: Mat4,
     cb: (snapshot: SceneryMeshSnapshot, runs: Uint32Array, runCount: number) => void,
+    which?: ShadowCasterKind,
   ): void;
+  /**
+   * #1187 FR3 — bumped whenever a static shadow caster is registered,
+   * dropped or given new instances: the static shadow cache is stale.
+   */
+  readonly staticCasterVersion: number;
+  /**
+   * #1149 — whether any static caster change after `version` happened where
+   * `touches` says it matters. Each change is visited with the world box it
+   * spans (`[minX, minY, minZ, maxX, maxY, maxZ]`), or null when unknown; a
+   * `version` older than the kept history counts as changed. Lets the static
+   * shadow cache keep a cascade a far-off change cannot reach.
+   */
+  staticCastersChangedSince(version: number, touches: (box: Float32Array | null) => boolean): boolean;
   /**
    * #727 FR3 — drop a mesh and free its GPU buffers; it can be registered
    * again later. Meshes in an instance group cannot be dropped.
@@ -450,7 +512,8 @@ export const createSceneryMeshPass = async ({
   // used by the shader as `shade *= mix(1.0, ao, aoStrength)`; a vertex
   // whose source GLB lacks a baked `_AO` reads 1.0 from the shared default
   // buffer, so this is a no-op until the kit rungs are re-baked.
-  const vegetationUniform = new Float32Array([season, 0, AO_STRENGTH_DEFAULT, 0]);
+  // #1146 FR1 — w: the wind strength; a pass starts in Flat's breeze.
+  const vegetationUniform = new Float32Array([season, 0, AO_STRENGTH_DEFAULT, WATER_STATE_PARAMS.flat.windStrength]);
   const vegetationBuffer = device.createBuffer({
     label: 'sceneryMesh-vegetation',
     size: 16,
@@ -460,7 +523,7 @@ export const createSceneryMeshPass = async ({
   const module = device.createShaderModule({
     label: 'sceneryMesh',
     // #725 FR6 — the shared aerial fog, in the sky's horizon colour.
-    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + sceneryMeshWgsl,
+    code: sceneryShadowWgsl(receiveShadows) + lightingBindingWgsl(1) + SKY_COLOUR_WGSL + AERIAL_FOG_WGSL + HORIZON_HAZE_WGSL + VEGETATION_WGSL + SCENERY_SWAY_WGSL + BLADE_PATTERN_WGSL + sceneryMeshWgsl,
   });
   const vertexBuffers: GPUVertexBufferLayout[] = [
     { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
@@ -721,6 +784,55 @@ export const createSceneryMeshPass = async ({
     };
   };
 
+  // #1187 FR3 — the static shadow cache's staleness counter. #1149 — each
+  // bump keeps the box it spans, so a cascade it cannot reach stays cached.
+  let staticCasterVersion = 0;
+  const CASTER_HISTORY = 64;
+  const casterHistory: { version: number; box: Float32Array | null }[] = [];
+  const noteCasterChange = (mesh: { castsShadow: boolean; dynamic: boolean }, box: Float32Array | null): void => {
+    if (!mesh.castsShadow || mesh.dynamic) return;
+    staticCasterVersion += 1;
+    casterHistory.push({ version: staticCasterVersion, box });
+    if (casterHistory.length > CASTER_HISTORY) casterHistory.shift();
+  };
+  const staticCastersChangedSince = (version: number, touches: (box: Float32Array | null) => boolean): boolean => {
+    if (version >= staticCasterVersion) return false;
+    const oldest = casterHistory[0];
+    if (!oldest || oldest.version > version + 1) return true;
+    for (const change of casterHistory) {
+      if (change.version <= version) continue;
+      if (change.box === null || touches(change.box)) return true;
+    }
+    return false;
+  };
+  /** World box of `instances` (translation ± radius × scale), or null for none. */
+  const instancesBox = (instances: readonly SceneryInstance[], count: number, radius: number): Float32Array | null => {
+    if (count === 0) return null;
+    const box = new Float32Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+    for (let i = 0; i < count; i += 1) {
+      const inst = instances[i];
+      if (inst === undefined) continue;
+      const m = isStyled(inst) ? inst.model : inst;
+      const r = radius * maxScale(m) + 1;
+      const x = m[12] ?? 0, y = m[13] ?? 0, z = m[14] ?? 0;
+      if (x - r < box[0]!) box[0] = x - r;
+      if (y - r < box[1]!) box[1] = y - r;
+      if (z - r < box[2]!) box[2] = z - r;
+      if (x + r > box[3]!) box[3] = x + r;
+      if (y + r > box[4]!) box[4] = y + r;
+      if (z + r > box[5]!) box[5] = z + r;
+    }
+    return box;
+  };
+  const unionBox = (a: Float32Array | null, b: Float32Array | null): Float32Array | null => {
+    if (!a) return b;
+    if (!b) return a;
+    return new Float32Array([
+      Math.min(a[0]!, b[0]!), Math.min(a[1]!, b[1]!), Math.min(a[2]!, b[2]!),
+      Math.max(a[3]!, b[3]!), Math.max(a[4]!, b[4]!), Math.max(a[5]!, b[5]!),
+    ]);
+  };
+
   const register = (input: SceneryMeshInput): void => {
     if (registry.has(input.id)) return;
     const lod0 = createGeometry(
@@ -778,10 +890,14 @@ export const createSceneryMeshPass = async ({
         });
     const revealBuffer = device.createBuffer({
       label: `sceneryMesh:${input.id}-reveal`,
-      size: SCENERY_REVEAL_UNIFORM_BYTES,
+      size: SCENERY_MESH_PARAMS_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(revealBuffer, 0, packRevealUniform(input.revealAt ?? ALWAYS_REVEALED, undefined, input.drawDistanceMetres ?? 0) as BufferSource);
+    device.queue.writeBuffer(
+      revealBuffer,
+      0,
+      packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.drawDistanceMetres ?? 0, input.sway ?? swayKindFor(input.id)) as BufferSource,
+    );
     const meshEntries: GPUBindGroupEntry[] = [
       { binding: 1, resource: { buffer: instanceBuffer, offset: instanceOffset, size: instanceSize } },
       { binding: 2, resource: { buffer: revealBuffer } },
@@ -817,6 +933,9 @@ export const createSceneryMeshPass = async ({
       bindGroup,
       translucentBindGroup,
       castsShadow: input.castsShadow ?? true,
+      dynamic: input.dynamic === true,
+      casterRadius: meshRadius(input.positions),
+      casterBox: null,
       cull:
         input.cullCellMetres && !group
           ? { cellMetres: input.cullCellMetres, drawDistance: Math.max(0, input.drawDistanceMetres ?? 0), shadowDistance: Math.max(0, input.shadowDistanceMetres ?? 0), radius: meshRadius(input.positions), layout: null, runs: new Uint32Array(0), farRuns: new Uint32Array(0) }
@@ -825,9 +944,10 @@ export const createSceneryMeshPass = async ({
       lod0_hq,
       hqCastsShadow: input.hqCastsShadow ?? true,
       hqRuns: new Uint32Array(0),
-      bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_REVEAL_UNIFORM_BYTES,
+      bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_MESH_PARAMS_BYTES,
     });
     residentBytes += registry.get(input.id)!.bytes;
+    // #1149 — a mesh with no instances yet casts nothing: no cache change.
   };
 
   const setAlbedo = (id: string, texture: GPUTexture | null): void => {
@@ -850,6 +970,13 @@ export const createSceneryMeshPass = async ({
     const mesh = registry.get(id);
     if (!mesh) return;
     const count = Math.min(instances.length, mesh.maxInstances);
+    if (mesh.castsShadow && !mesh.dynamic) {
+      // #1149 — where the casters were and where they are now.
+      const box = instancesBox(instances, count, mesh.casterRadius);
+      const changed = unionBox(mesh.casterBox, box);
+      mesh.casterBox = box;
+      if (changed) noteCasterChange(mesh, changed);
+    }
     mesh.instanceCount = count;
     mesh.translucentCount = 0;
     // #727 FR1 — a culled mesh stores its instances cell by cell.
@@ -884,6 +1011,7 @@ export const createSceneryMeshPass = async ({
         slot[21] = inst.rim ?? 0;
         slot[22] = inst.flat ?? 0;
         slot[23] = inst.haze ?? 1;
+        if (inst.paint) slot.set(inst.paint, 24);
         mesh.translucent[i] = alpha < 1 ? 1 : 0;
       } else {
         slot.set(inst, 0);
@@ -1066,10 +1194,11 @@ export const createSceneryMeshPass = async ({
         eyeSet = true;
       }
     },
-    forEachShadowCasterIn(viewProj, cb) {
+    forEachShadowCasterIn(viewProj, cb, which = 'all') {
       frustumPlanes(viewProj, cascadePlanes);
       for (const mesh of registry.values()) {
         if (mesh.instanceCount === 0 || !mesh.castsShadow) continue;
+        if (which !== 'all' && mesh.dynamic !== (which === 'dynamic')) continue;
         if (splitsLod(mesh)) {
           // #973 FR5 — HQ casters cover the innermost 40 m when the mesh has one.
           if (splitsHq(mesh)) {
@@ -1088,9 +1217,14 @@ export const createSceneryMeshPass = async ({
         cb(snapshotOf(mesh), runs, count);
       }
     },
+    get staticCasterVersion() {
+      return staticCasterVersion;
+    },
+    staticCastersChangedSince,
     unregister(id: string) {
       const mesh = registry.get(id);
       if (!mesh || mesh.group) return false;
+      if (mesh.casterBox) noteCasterChange(mesh, mesh.casterBox);
       destroyMesh(mesh);
       residentBytes -= mesh.bytes;
       registry.delete(id);
@@ -1107,6 +1241,13 @@ export const createSceneryMeshPass = async ({
       vegetationUniform[0] = next;
       device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
     },
+    setWindStrength(wind: number) {
+      const clamped = Math.min(1, Math.max(0, Number.isFinite(wind) ? wind : 0));
+      if (vegetationUniform[3] === clamped) return;
+      vegetationUniform[3] = clamped;
+      device.queue.writeBuffer(vegetationBuffer, 0, vegetationUniform as BufferSource);
+    },
+    get windStrength() { return vegetationUniform[3] ?? 0; },
     setWindowGlow(glow: number) {
       const clamped = Math.max(0, glow);
       if (vegetationUniform[1] === clamped) return;

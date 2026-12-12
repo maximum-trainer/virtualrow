@@ -1,4 +1,4 @@
-import { MIN_NAVIGABLE_WIDTH_METERS } from '../../components/rower3d/navigableWidth';
+import { MIN_NAVIGABLE_WIDTH_METERS } from '../scene/navigableWidth';
 import type { Coordinate, WaterRoute } from '../types/index';
 import {
   calculateBearing,
@@ -21,6 +21,10 @@ export type EnrichmentPhase = 'water' | 'scenery';
  */
 export const ELEVATION_API_URL = 'https://api.open-meteo.com/v1/elevation';
 import { findCrossings, type Crossing } from '../utils/bridgeCrossings';
+import { loadDemoRouteEnrichmentInputs } from './demoRouteBundle';
+import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
+import { coordinatesKey, type LandscapeBundleV1 } from './landscapeBundle';
+import { landscapeBundleLoader, type LandscapeBundleSource } from './landscapeBundleLoader';
 import { mapOsmTagsToSceneryProfile } from '../utils/sceneryFromTags';
 import { SHORE_RAY_LIMIT_METERS, type DetectedSample } from '../utils/shoreDetection';
 import type { RouteWaterClass } from '../utils/waterClassification';
@@ -35,6 +39,7 @@ import {
 export { ISLAND_RELATION_MAX_MEMBERS };
 import { LAKE_POLYGON_STORE_VERTICES, lakePolygonsForTier, type LakePolygon } from '../utils/lakePolygons';
 import { SCENE_SCALE } from '../utils/worldScale';
+import { createRouteDistanceIndex } from '../domain/routeDistanceIndex';
 import { resolveWaterType } from '../scenery/waterType';
 
 export const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
@@ -60,6 +65,14 @@ const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v5:`;
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
 import { shoreBiomesAlong, type ShoreBiomeStrip } from '../utils/shoreBiomes';
+import { hasTowpath, towpathsAlong, type TowpathStrip } from '../utils/towpaths';
+import { rowingClubsAlong, type RowingClub } from '../utils/rowingClubs';
+import { readOverpassElements } from './overpassReply';
+import {
+  profileAt,
+  seededBiomeScheduleFor,
+  type BiomeReach,
+} from './seededBiomeSchedule';
 
 export type WaterBodyType =
   | 'river'
@@ -146,6 +159,18 @@ export interface RouteEnrichmentData {
    */
   shoreBiomes?: ShoreBiomeStrip;
   /**
+   * #1146 FR3 — the OSM footway, path or cycleway on each bank every 25 m
+   * (`utils/towpaths.ts`), where the bank-side figures walk and ride.
+   * Absent when neither bank has one, on fallback data and on entries cached
+   * before it existed: no figures then.
+   */
+  towpaths?: TowpathStrip;
+  /**
+   * #1146 FR6 / FR7 — the named rowing clubs (OSM `sport=rowing`) within
+   * 300 m of the route, in route order. Absent when there are none.
+   */
+  rowingClubs?: RowingClub[];
+  /**
    * Where `elevations` came from. `'unavailable'` means the elevation lookup
    * failed and the profile is flat zeros while everything else (water shape,
    * shore widths, land use, buildings, crossings) is real OSM data. Absent on
@@ -159,10 +184,21 @@ export interface RouteEnrichmentData {
    */
   enrichmentSource?: EnrichmentSource;
   fetchedAt: number;
-  source: 'network' | 'cache' | 'fallback';
+  /**
+   * #1181 — a course over 20 km whose bundle is baked in 5 km chunks: how
+   * many chunks of scenery were still on their way when this was built.
+   * The caller asks again once they are in; such a result is not cached.
+   */
+  bundleChunksPending?: number;
+  /** `'bundle'`: water and scenery came from the course's pre-baked landscape bundle (#1181). */
+  source: 'network' | 'cache' | 'fallback' | 'bundle';
 }
 
-export type EnrichmentSource = 'osm' | 'osm-no-elevation' | 'fallback';
+/**
+ * `'bundle'` (#1181) is real OSM data with real elevations, read from the
+ * course's pre-baked bundle rather than asked of Overpass live.
+ */
+export type EnrichmentSource = 'osm' | 'osm-no-elevation' | 'fallback' | 'bundle';
 
 /** #741 FR1 — which of the three an enrichment is, whether or not it carries the field. */
 export const enrichmentSourceOf = (data: RouteEnrichmentData): EnrichmentSource => {
@@ -233,10 +269,6 @@ export interface OverpassElement {
     role: string;
     geometry?: OverpassGeometryPoint[];
   }>;
-}
-
-interface OverpassResponse {
-  elements?: OverpassElement[];
 }
 
 interface ElevationResponse {
@@ -531,6 +563,8 @@ const bboxString = (bounds: BoundingBox) =>
 
 /** #741 FR4 — the building corridor: the route buffered by this, not its bounding box. */
 export const SCENERY_CORRIDOR_METERS = 300;
+/** #1146 FR3 — paths further out than this are not the river's towpath. */
+export const TOWPATH_CORRIDOR_METERS = 150;
 const CORRIDOR_SPACING_METERS = 100;
 const CORRIDOR_MAX_POINTS = 200;
 
@@ -585,7 +619,9 @@ export const buildOverpassWaterQuery = (coordinates: Coordinate[]) =>
  */
 export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
   const bbox = bboxString(buildBoundingBox(coordinates));
-  const corridor = `around:${SCENERY_CORRIDOR_METERS},${corridorPolyline(coordinates)}`;
+  const polyline = corridorPolyline(coordinates);
+  const corridor = `around:${SCENERY_CORRIDOR_METERS},${polyline}`;
+  const towpathCorridor = `around:${TOWPATH_CORRIDOR_METERS},${polyline}`;
   return `
 [out:json][timeout:30];
 (
@@ -593,6 +629,10 @@ export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
   relation["building"](${corridor});
   // Bridges over the route, for Tier C placement (#232).
   way["bridge"](${corridor});
+  // Towpaths beside the route, for the bank-side figures (#1146 FR3).
+  way["highway"~"^(footway|path|cycleway)$"](${towpathCorridor});
+  // Rowing clubs by the water, named on the ride and alive at the start (#1146 FR6, FR7).
+  nwr["sport"~"rowing"](${corridor});
   way["landuse"](${bbox});
   relation["landuse"](${bbox});
   way["natural"](${bbox});
@@ -742,8 +782,7 @@ const BIOME_TAG_PROFILES: Record<string, SceneryProfile> = {
 
 /**
  * #712 FR4 / Phase 2 — default on. The fallback schedule is a strict
- * superset: routes without `sceneryOverrides` and with zero or one biome tag
- * read identically to today's single-tag fallback (AC7). Set
+ * superset: routes with zero or one biome tag read identically to today's single-tag fallback (AC7). Set
  * `globalThis.__VIRTUALROW_RICH_BIOMES = false` from a test or a repro to
  * force the legacy single-profile behaviour.
  */
@@ -753,20 +792,25 @@ const isRichBiomesEnabled = (): boolean => {
 };
 
 /**
- * #712 FR3 phase 1 — return the per-segment profile for `startMeters..endMeters`.
+ * #712 FR3 / #1184 FR2 — return the per-segment profile for `startMeters..endMeters`.
  *
- * Priority:
- *   1. `route.sceneryOverrides` entry that intersects the mid-point of the
- *      segment (curator wins).
- *   2. Tag-ordered schedule: biome tags in `route.tags` split the route into
- *      equal distance bands, in tag order.
- *   3. `inferFallbackSceneryProfile(route)` — today's single-tag result.
+ * Priority (#1203 retired the demo-only `sceneryOverrides` step):
+ *   1. {@link seededBiomeScheduleFor} — reaches of 300-900 m drawn from a
+ *      six-biome pool, seeded by route id. Any biome tags on the route go
+ *      first in the pool so a curator's tags still influence the mix,
+ *      without forcing one equal-split band per tag.
+ *   2. `inferFallbackSceneryProfile(route)` — today's single-tag result,
+ *      used only when the rich-biomes flag is explicitly off.
  *
- * Steps 1 and 2 only run when `__VIRTUALROW_RICH_BIOMES === true`, so Phase 1
- * ships with no behaviour change until the flag is turned on. The returned
- * profile is always a valid `SceneryProfile`, falling through to step 3 for
- * any gap in overrides or an empty biome-tag list.
+ * Step 1 (`__VIRTUALROW_RICH_BIOMES !== false`, default on) replaces the
+ * #712 phase-1 equal-tag-bands behaviour: 1–2 km bands on a 7 km route
+ * left the middle distance looking the same at 500 m as at 6 000 m
+ * (#1184). Seeded-by-route-id keeps the sequence deterministic so
+ * Playwright baselines reproduce.
  */
+const scheduleCache = new Map<string, readonly BiomeReach[]>();
+export const resetSeededBiomeScheduleCache = (): void => scheduleCache.clear();
+
 export const fallbackProfileForSegment = (
   route: WaterRoute,
   startMeters: number,
@@ -775,14 +819,18 @@ export const fallbackProfileForSegment = (
 ): SceneryProfile => {
   if (!isRichBiomesEnabled()) return inferFallbackSceneryProfile(route);
   const mid = (startMeters + endMeters) / 2;
-  const override = route.sceneryOverrides?.find(
-    (o) => mid >= o.fromMeters && mid < o.toMeters,
-  );
-  if (override) return override.profile;
-  const biomes = route.tags.map((t) => BIOME_TAG_PROFILES[t]).filter((p): p is SceneryProfile => !!p);
-  if (biomes.length > 0 && totalDistance > 0) {
-    const band = Math.min(biomes.length - 1, Math.floor((mid / totalDistance) * biomes.length));
-    return biomes[band];
+  if (totalDistance > 0) {
+    const key = `${route.id}|${Math.round(totalDistance)}`;
+    let schedule = scheduleCache.get(key);
+    if (!schedule) {
+      const tagBiomes = route.tags
+        .map((t) => BIOME_TAG_PROFILES[t])
+        .filter((p): p is SceneryProfile => !!p);
+      schedule = seededBiomeScheduleFor(route.id, totalDistance, tagBiomes);
+      scheduleCache.set(key, schedule);
+    }
+    const profile = profileAt(schedule, mid);
+    if (profile) return profile;
   }
   return inferFallbackSceneryProfile(route);
 };
@@ -947,12 +995,10 @@ const serializeWithinBudget = (savedAt: number, data: RouteEnrichmentData, route
   let json = serialize(data);
   if (json.length <= ROUTE_ENRICHMENT_STORAGE_BUDGET) return json;
 
-  const metres = (a: Coordinate, b: Coordinate) =>
-    Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
-  const distanceToRoute = (vertices: Coordinate[]) =>
-    route.length === 0 || vertices.length === 0
-      ? 0
-      : Math.min(...vertices.map((vertex) => Math.min(...route.map((point) => metres(vertex, point)))));
+  // #1149 — a grid index, not every vertex against every route point: the
+  // brute force was two-thirds of a 4x-throttled boot on the Charles demo.
+  const routeIndex = createRouteDistanceIndex(route);
+  const distanceToRoute = (vertices: Coordinate[]) => routeIndex.distanceTo(vertices);
 
   // #1040 FR7 — on a route with hundreds of OSM buildings (`osm/61.json`
   // after the building-rich re-record), the lake trim below leaves the
@@ -1470,6 +1516,7 @@ export class RouteEnrichmentService {
   private readonly storage: Storage | null;
   private readonly detect: RouteDetectionRunner;
   private readonly waterCache: OverpassWaterCache;
+  private readonly bundles: LandscapeBundleSource | null;
   private readonly inflight = new Map<string, Promise<RouteEnrichmentData>>();
 
   constructor(
@@ -1484,11 +1531,15 @@ export class RouteEnrichmentService {
     // #752 FR3: the water answers shared with the waterway walk. Each
     // instance has its own unless it is handed the app's shared one.
     waterCache: OverpassWaterCache = new OverpassWaterCache(),
+    // #1181 — the catalogue course's pre-baked bundle, read before Overpass.
+    // Off unless handed one, so tests and the bake script stay live-only.
+    bundles: LandscapeBundleSource | null = null,
   ) {
     this.fetchImpl = fetchImpl;
     this.storage = storage;
     this.detect = detect;
     this.waterCache = waterCache;
+    this.bundles = bundles;
     this.pruneOldCacheVersions();
   }
 
@@ -1602,8 +1653,10 @@ export class RouteEnrichmentService {
       if (!response.ok) {
         throw new Error(`Overpass request failed with HTTP ${response.status}`);
       }
-      const payload = (await Promise.race([response.json(), timeout])) as OverpassResponse;
-      return payload.elements ?? [];
+      // #1233 FR1 — a 200 carrying a "runtime error" remark, or a body that
+      // is not Overpass JSON, throws here: `postOverpass` then tries the
+      // mirror, and a failure is never cached as "no water" or "no buildings".
+      return await Promise.race([readOverpassElements(response), timeout]);
     } finally {
       clearTimeout(timer);
     }
@@ -1649,7 +1702,10 @@ export class RouteEnrichmentService {
     // already looking at to the generic tag-derived profile.
     const staleCachedData = cached.data;
 
-    const inflightRequest = this.inflight.get(route.id);
+    // #1181 — keyed by the line too: a course whose gate chain is replaced
+    // by its traced line mid-request must not be handed the old line's answer.
+    const inflightKey = `${route.id}|${coordinatesKey(route.coordinates)}`;
+    const inflightRequest = this.inflight.get(inflightKey);
     if (inflightRequest) {
       return inflightRequest;
     }
@@ -1664,35 +1720,80 @@ export class RouteEnrichmentService {
         fallback ??= createFallbackRouteEnrichment(route);
         return fallback;
       };
+      // Two independent upstreams, settled independently. Elevation only
+      // drives bank relief; Overpass carries the water shape, shore widths,
+      // land use, buildings and crossings. The public OpenTopoData endpoint
+      // sends no CORS headers, so in a browser the elevation call rejects on
+      // every route, and a single `Promise.all` used to let that rejection
+      // discard a perfectly good Overpass answer (every imported course then
+      // rendered as the same fallback canal). An Overpass failure still
+      // falls through to the catch below: without it there is nothing real
+      // to draw.
+      //
+      // #1181 FR3 — the elevation request lives outside the try block so a
+      // water-query failure does not throw its answer away. When Overpass
+      // falls over on both instances but Open-Meteo succeeds, the fallback
+      // enrichment carries the real elevations, so the horizon still shows
+      // the route's real relief rather than a flat profile.
+      //
+      // #1203 — the demo's elevations come from its bundle. When the bundle
+      // is missing the demo falls back without touching the network.
+      const isDemo = route.id === DEMO_ROUTE_ID;
+      const demoInputs = isDemo ? await loadDemoRouteEnrichmentInputs(route.coordinates) : null;
+      if (isDemo && !demoInputs) return getFallback();
+      // #1181 FR1/FR2 — a catalogue course reads its pre-baked bundle first.
+      // Only a bundle baked from this exact line is used; anything else
+      // (missing, stale, another line) goes live as before.
+      const bundleInputs = isDemo ? null : await this.bundleInputsFor(route);
+      const bundledElevations =
+        bundleInputs && bundleInputs.elevation.length === route.coordinates.length
+          ? bundleInputs.elevation
+          : null;
+      const elevationRequest: Promise<{ ok: boolean; values: number[] }> = demoInputs
+        ? Promise.resolve({
+            ok: true,
+            values: normalizeElevations(demoInputs.elevation, route.coordinates.length),
+          })
+        : bundledElevations
+          ? Promise.resolve({
+              ok: true,
+              values: normalizeElevations(bundledElevations, route.coordinates.length),
+            })
+          : this.fetchElevations(route.coordinates).then(
+            (values) => ({ ok: true, values }),
+            () => ({ ok: false, values: normalizeElevations([], route.coordinates.length) }),
+          );
       try {
-        // Two independent upstreams, settled independently. Elevation only
-        // drives bank relief; Overpass carries the water shape, shore widths,
-        // land use, buildings and crossings. The public OpenTopoData endpoint
-        // sends no CORS headers, so in a browser the elevation call rejects on
-        // every route, and a single `Promise.all` used to let that rejection
-        // discard a perfectly good Overpass answer (every imported course then
-        // rendered as the same fallback canal). An Overpass failure still
-        // falls through to the catch below: without it there is nothing real
-        // to draw.
-        const elevationRequest = this.fetchElevations(route.coordinates).then(
-          (values) => ({ ok: true as const, values }),
-          () => ({ ok: false as const, values: normalizeElevations([], route.coordinates.length) }),
-        );
-        // #741 FR4 — two Overpass queries, one at a time as its usage policy
-        // asks: the water first (small, and without it there is nothing real
-        // to draw, so its failure still falls back), then the buildings and
-        // land use. A scenery failure keeps the real water, and is not cached
-        // so the next selection asks again.
-        onPhase?.('water');
-        const waterElements = await this.waterElements(route.coordinates);
-        onPhase?.('scenery');
-        const scenery = await this.postOverpass(
-          buildOverpassSceneryQuery(route.coordinates),
-          OVERPASS_SCENERY_TIMEOUT_MS,
-        ).then(
-          (list) => ({ ok: true as const, list }),
-          () => ({ ok: false as const, list: [] as OverpassElement[] }),
-        );
+        // #1203 — the bundled demo route reads OSM water and scenery from
+        // same-origin JSON baked by `.github/workflows/osm-fixtures.yml`, so a
+        // guest never reaches Overpass for it.
+        let waterElements: OverpassElement[];
+        let chunksPending = 0;
+        let scenery: { ok: true; list: OverpassElement[] } | { ok: false; list: OverpassElement[] };
+        if (demoInputs) {
+          waterElements = demoInputs.water;
+          scenery = { ok: true as const, list: demoInputs.scenery };
+        } else if (bundleInputs) {
+          waterElements = bundleInputs.water;
+          scenery = { ok: true as const, list: bundleInputs.scenery };
+          chunksPending = bundleInputs.chunksPending;
+        } else {
+          // #741 FR4 — two Overpass queries, one at a time as its usage policy
+          // asks: the water first (small, and without it there is nothing real
+          // to draw, so its failure still falls back), then the buildings and
+          // land use. A scenery failure keeps the real water, and is not cached
+          // so the next selection asks again.
+          onPhase?.('water');
+          waterElements = await this.waterElements(route.coordinates);
+          onPhase?.('scenery');
+          scenery = await this.postOverpass(
+            buildOverpassSceneryQuery(route.coordinates),
+            OVERPASS_SCENERY_TIMEOUT_MS,
+          ).then(
+            (list) => ({ ok: true as const, list }),
+            () => ({ ok: false as const, list: [] as OverpassElement[] }),
+          );
+        }
         const elevationResult = await elevationRequest;
         const elements = mergeOverpassElements(waterElements, scenery.list);
         const elevations = elevationResult.values;
@@ -1729,6 +1830,9 @@ export class RouteEnrichmentService {
           routeId: route.id,
           halfWidthMeters: (segmentProfiles[0]?.waterWidthMeters ?? getFallback().waterWidthMeters) / 2,
         });
+        // #1146 FR3 — the towpath on each bank, for the walkers and cyclists.
+        const towpaths = towpathsAlong(route.coordinates, elements);
+        const rowingClubs = rowingClubsAlong(route.coordinates, elements);
         const enrichment: RouteEnrichmentData = {
           routeId: route.id,
           elevations,
@@ -1736,6 +1840,8 @@ export class RouteEnrichmentService {
           crossings: findCrossings(route.coordinates, nearElements),
           ...(buildings.length > 0 ? { buildings } : {}),
           shoreBiomes,
+          ...(hasTowpath(towpaths) ? { towpaths } : {}),
+          ...(rowingClubs.length > 0 ? { rowingClubs } : {}),
           waterBodyType: resolvedWaterBodyType,
           waterWidthMeters,
           ...getWaterAppearance(resolvedWaterBodyType),
@@ -1749,23 +1855,58 @@ export class RouteEnrichmentService {
             lakeLandSamples(segmentRanges, detection.samples, lakeIds),
           ),
           elevationSource: elevationResult.ok ? 'network' : 'unavailable',
-          enrichmentSource: elevationResult.ok ? 'osm' : 'osm-no-elevation',
+          enrichmentSource: !elevationResult.ok ? 'osm-no-elevation' : bundleInputs ? 'bundle' : 'osm',
           fetchedAt: Date.now(),
-          source: 'network',
+          source: bundleInputs ? 'bundle' : 'network',
+          ...(chunksPending > 0 ? { bundleChunksPending: chunksPending } : {}),
         };
-        if (scenery.ok) {
+        if (scenery.ok && chunksPending === 0) {
           saveCachedRouteEnrichment(route.id, enrichment, this.storage, route.coordinates);
         }
         return enrichment;
       } catch {
-        return staleCachedData ?? getFallback();
+        if (staleCachedData) return staleCachedData;
+        // #1181 FR3 — merge the independent elevation answer into the
+        // synthetic fallback so a Charles-style row with Overpass down still
+        // gets its real relief profile, even though the water shape and
+        // buildings are the generic ones.
+        const elevationResult = await elevationRequest;
+        const base = getFallback();
+        if (!elevationResult.ok) return base;
+        return {
+          ...base,
+          elevations: elevationResult.values,
+          elevationSource: 'network' as const,
+        };
       }
     })().finally(() => {
-      this.inflight.delete(route.id);
+      this.inflight.delete(inflightKey);
     });
 
-    this.inflight.set(route.id, request);
+    this.inflight.set(inflightKey, request);
     return request;
+  }
+
+  /** #1181 — the bundle's water, scenery and elevations when it was baked from this route's line. */
+  private async bundleInputsFor(
+    route: WaterRoute,
+  ): Promise<(LandscapeBundleV1 & { chunksPending: number }) | null> {
+    const bundles = this.bundles;
+    if (!bundles || route.source !== 'rownative' || !route.externalId) return null;
+    try {
+      const { bundle } = await bundles.load(route.externalId);
+      if (!bundle || bundle.coordinatesKey !== coordinatesKey(route.coordinates)) return null;
+      if (!bundle.chunks?.length) return { ...bundle, chunksPending: 0 };
+      // A course over 20 km: its scenery is in 5 km chunks. Draw with what
+      // is in (at least the first stretch, asked for now); the caller asks
+      // again once the rest has streamed in.
+      const ready = bundles.readyChunks?.(bundle) ?? bundle.chunks.map(() => null);
+      if (!ready[0]) ready[0] = (await bundles.loadChunk?.(bundle, 0)) ?? null;
+      const scenery = ready.flatMap((chunk) => chunk?.scenery ?? []);
+      return { ...bundle, scenery, chunksPending: ready.filter((chunk) => !chunk).length };
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -1774,4 +1915,5 @@ export const routeEnrichmentService = new RouteEnrichmentService(
   undefined,
   undefined,
   overpassWaterCache,
+  landscapeBundleLoader,
 );

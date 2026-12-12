@@ -53,6 +53,8 @@ export interface CascadeData {
   viewProj: Mat4;
   /** Half-side of the cascade's orthographic volume in world units. */
   radius: number;
+  /** #1187 FR3 — world-space centre of the slice's bounding sphere (before the texel snap). */
+  centre: Vec3;
 }
 
 export interface ComputedCascades {
@@ -142,6 +144,7 @@ const mat4Ortho = (
 const emptyCascade = (): CascadeData => ({
   viewProj: mat4Identity(mat4()),
   radius: 0,
+  centre: new Float32Array(3) as Vec3,
 });
 
 /** #736 — scratch shared by every `computeCascades` call; nothing outlives one. */
@@ -166,6 +169,170 @@ const setCorner = (c: Vec3, camPos: Vec3, fx: number, fy: number, fz: number): v
   c[0] = camPos[0] + camRight[0] * fx + camUp[0] * fy + camForward[0] * fz;
   c[1] = camPos[1] + camRight[1] * fx + camUp[1] * fy + camForward[1] * fz;
   c[2] = camPos[2] + camRight[2] * fx + camUp[2] * fy + camForward[2] * fz;
+};
+
+/**
+ * The light's orthographic view-projection around a sphere: looking along
+ * `lightDir` (unit) from `radius + 10` up-light of `centre`, texel-snapped to a
+ * `tileTexels` grid so adjacent frames align. The volume runs 50 m past the
+ * sphere so a caster or receiver just outside it still lands in the map.
+ */
+const fitLightOrtho = (
+  out: Mat4,
+  centre: Vec3,
+  radius: number,
+  lightDir: Vec3,
+  lightUp: Vec3,
+  tileTexels: number,
+): Mat4 => {
+  const cxw = centre[0], cyw = centre[1], czw = centre[2];
+  const texelsPerUnit = tileTexels / (2 * radius);
+  scratch.eye[0] = cxw - lightDir[0] * (radius + 10);
+  scratch.eye[1] = cyw - lightDir[1] * (radius + 10);
+  scratch.eye[2] = czw - lightDir[2] * (radius + 10);
+  scratch.centre[0] = cxw;
+  scratch.centre[1] = cyw;
+  scratch.centre[2] = czw;
+  const lightView = mat4Identity(scratch.lightView);
+  mat4LookAt(lightView, scratch.eye, scratch.centre, lightUp);
+  // Snap origin to texel grid in light view space.
+  const originLightX = lightView[0] * cxw + lightView[4] * cyw + lightView[8] * czw + lightView[12];
+  const originLightY = lightView[1] * cxw + lightView[5] * cyw + lightView[9] * czw + lightView[13];
+  const snappedX = Math.round(originLightX * texelsPerUnit) / texelsPerUnit;
+  const snappedY = Math.round(originLightY * texelsPerUnit) / texelsPerUnit;
+  lightView[12] += snappedX - originLightX;
+  lightView[13] += snappedY - originLightY;
+
+  const lightProj = mat4Identity(scratch.lightProj);
+  // The eye sits `radius + 10` up-light of the centre, so the sphere spans
+  // view depths 10 .. 2*radius + 10.
+  mat4Ortho(lightProj, -radius, radius, -radius, radius, 0, 2 * radius + 60);
+  return mat4Multiply(mat4Identity(out), lightProj, lightView);
+};
+
+/** The light basis for `lightDirection`, in the shared scratch. */
+const lightBasis = (lightDirection: ArrayLike<number>): void => {
+  const { lightDir, tmpUp, lightRight, lightUp } = scratch;
+  lightDir[0] = lightDirection[0] ?? 0;
+  lightDir[1] = lightDirection[1] ?? 0;
+  lightDir[2] = lightDirection[2] ?? 0;
+  normalize3(lightDir, lightDir);
+  tmpUp[0] = 0;
+  tmpUp[1] = Math.abs(lightDir[1]) > 0.95 ? 0 : 1;
+  tmpUp[2] = Math.abs(lightDir[1]) > 0.95 ? 1 : 0;
+  cross3(lightRight, lightDir, tmpUp);
+  normalize3(lightRight, lightRight);
+  cross3(lightUp, lightRight, lightDir);
+  normalize3(lightUp, lightUp);
+};
+
+/**
+ * #1187 FR3 — the static shadow cache. Static casters (bank, kit scenery) are
+ * drawn into a cascade once, with the cascade widened by this fraction of its
+ * radius, and reused while the slice the camera needs still fits inside: a
+ * boat held still never redraws them, a moving one only when it nears the
+ * cached edge. The price is this much softer shadow per cascade.
+ */
+export const STATIC_CACHE_MARGIN = 0.15;
+
+/** One cascade's cached static draw: the sphere and light it was drawn for. */
+export interface StaticCascadeCache {
+  valid: boolean;
+  readonly centre: Vec3;
+  radius: number;
+  readonly lightDir: Vec3;
+  /** The static casters' version when drawn (`SceneryMeshPass.staticCasterVersion`). */
+  version: number;
+  readonly viewProj: Mat4;
+}
+
+export const createStaticCascadeCache = (): StaticCascadeCache => ({
+  valid: false,
+  centre: new Float32Array(3) as Vec3,
+  radius: 0,
+  lightDir: new Float32Array(3) as Vec3,
+  version: -1,
+  viewProj: mat4Identity(mat4()),
+});
+
+/** Cosine of the sun moving under ~0.25° — conditions changes, not float noise. */
+const SAME_LIGHT_COS = 0.99999;
+
+/**
+ * Whether `cache` still covers the slice `need` (a computed cascade) under
+ * `lightDirection` with the static casters at `version`, and is no more than
+ * twice the margin wider than it.
+ */
+export const staticCacheHolds = (
+  cache: StaticCascadeCache,
+  need: Pick<CascadeData, 'centre' | 'radius'>,
+  lightDirection: ArrayLike<number>,
+  version: number,
+): boolean => {
+  if (!cache.valid || cache.version !== version) return false;
+  const lx = lightDirection[0] ?? 0, ly = lightDirection[1] ?? 0, lz = lightDirection[2] ?? 0;
+  const ll = Math.hypot(lx, ly, lz) || 1;
+  const cos = (lx * cache.lightDir[0] + ly * cache.lightDir[1] + lz * cache.lightDir[2]) / ll;
+  if (cos < SAME_LIGHT_COS) return false;
+  // A slice that has shrunk well inside the cache (a first frame fitted on a
+  // wider view) refits, or every texel stays that much coarser for good.
+  if (cache.radius > need.radius * (1 + 2 * STATIC_CACHE_MARGIN)) return false;
+  const d = Math.hypot(need.centre[0] - cache.centre[0], need.centre[1] - cache.centre[1], need.centre[2] - cache.centre[2]);
+  return d + need.radius <= cache.radius;
+};
+
+/** Padding, in metres, for texel snapping of the cached cascade's light box. */
+const COVER_PAD_M = 2;
+
+/**
+ * #1149 — whether a static caster change inside world box `box`
+ * (`[minX, minY, minZ, maxX, maxY, maxZ]`) can draw into `cache`. The cached
+ * cascade draws only what falls inside its light-space square (centre ±
+ * radius across the light), so a box whose projection across the light
+ * misses that square cannot change it, however near or far along the light.
+ * An invalid cache is redrawn anyway, so it "covers" everything.
+ */
+export const staticCacheCovers = (cache: StaticCascadeCache, box: ArrayLike<number>): boolean => {
+  if (!cache.valid) return true;
+  lightBasis(cache.lightDir);
+  const { lightRight, lightUp } = scratch;
+  const r = cache.radius + COVER_PAD_M;
+  let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = (corner & 1 ? box[3] : box[0]) ?? 0;
+    const y = (corner & 2 ? box[4] : box[1]) ?? 0;
+    const z = (corner & 4 ? box[5] : box[2]) ?? 0;
+    const dx = x - cache.centre[0], dy = y - cache.centre[1], dz = z - cache.centre[2];
+    const pr = dx * lightRight[0] + dy * lightRight[1] + dz * lightRight[2];
+    const pu = dx * lightUp[0] + dy * lightUp[1] + dz * lightUp[2];
+    if (pr < minR) minR = pr;
+    if (pr > maxR) maxR = pr;
+    if (pu < minU) minU = pu;
+    if (pu > maxU) maxU = pu;
+  }
+  return maxR >= -r && minR <= r && maxU >= -r && minU <= r;
+};
+
+/** Re-centre `cache` on `need`, widened by {@link STATIC_CACHE_MARGIN}, and fit its matrix. */
+export const refitStaticCascadeCache = (
+  cache: StaticCascadeCache,
+  need: Pick<CascadeData, 'centre' | 'radius'>,
+  lightDirection: ArrayLike<number>,
+  version: number,
+  tileTexels: number,
+): StaticCascadeCache => {
+  lightBasis(lightDirection);
+  cache.centre[0] = need.centre[0];
+  cache.centre[1] = need.centre[1];
+  cache.centre[2] = need.centre[2];
+  cache.radius = Math.ceil(need.radius * (1 + STATIC_CACHE_MARGIN) * 16) / 16;
+  cache.lightDir[0] = scratch.lightDir[0];
+  cache.lightDir[1] = scratch.lightDir[1];
+  cache.lightDir[2] = scratch.lightDir[2];
+  cache.version = version;
+  cache.valid = true;
+  fitLightOrtho(cache.viewProj, cache.centre, cache.radius, scratch.lightDir, scratch.lightUp, tileTexels);
+  return cache;
 };
 
 /** A result `computeCascades` can fill in place, frame after frame (#736). */
@@ -279,38 +446,10 @@ export const computeCascades = (
       if (d > radius) radius = d;
     }
     radius = Math.ceil(radius * 16) / 16;
-
-    // Texel-grid snap: project centroid onto the light's XY plane and
-    // round to the atlas tile's texel size, so adjacent frames align.
-    const texelsPerUnit = config.tileTexels / (2 * radius);
-    scratch.eye[0] = cxw - lightDir[0] * (radius + 10);
-    scratch.eye[1] = cyw - lightDir[1] * (radius + 10);
-    scratch.eye[2] = czw - lightDir[2] * (radius + 10);
-    scratch.centre[0] = cxw;
-    scratch.centre[1] = cyw;
-    scratch.centre[2] = czw;
-    const lightView = mat4Identity(scratch.lightView);
-    mat4LookAt(lightView, scratch.eye, scratch.centre, lightUp);
-    // Snap origin to texel grid in light view space.
-    const originLightX = lightView[0] * cxw + lightView[4] * cyw + lightView[8] * czw + lightView[12];
-    const originLightY = lightView[1] * cxw + lightView[5] * cyw + lightView[9] * czw + lightView[13];
-    const snappedX = Math.round(originLightX * texelsPerUnit) / texelsPerUnit;
-    const snappedY = Math.round(originLightY * texelsPerUnit) / texelsPerUnit;
-    const dxs = snappedX - originLightX;
-    const dys = snappedY - originLightY;
-    lightView[12] += dxs;
-    lightView[13] += dys;
-
-    const lightProj = mat4Identity(scratch.lightProj);
-    // The light eye sits `radius + 10` up-light of the centroid, so the
-    // sphere spans view depths 10 .. 2*radius + 10. Start at the eye and run
-    // 50 m past the sphere so a caster or receiver just outside it still
-    // lands in the map.
-    const zNear = 0;
-    const zFar = 2 * radius + 60;
-    mat4Ortho(lightProj, -radius, radius, -radius, radius, zNear, zFar);
-
-    mat4Multiply(mat4Identity(dst.viewProj), lightProj, lightView);
+    dst.centre[0] = cxw;
+    dst.centre[1] = cyw;
+    dst.centre[2] = czw;
+    fitLightOrtho(dst.viewProj, dst.centre, radius, lightDir, lightUp, config.tileTexels);
     dst.radius = radius;
   }
   out.length = 4;

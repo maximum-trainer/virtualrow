@@ -11,7 +11,7 @@ import {
   REAL_SUN_MIN_ELEVATION_DEG,
   isLightingConditions,
 } from '../conditionsLighting';
-import { CONDITIONS, type Conditions } from '../../../../components/rower3d/conditions';
+import { CONDITIONS, type Conditions } from '../../../scene/conditions';
 
 const len = (v: readonly number[]): number => Math.hypot(v[0], v[1], v[2]);
 const sameDir = (a: readonly number[], b: readonly number[]): number => {
@@ -68,14 +68,26 @@ describe('conditionsToFrameLighting (#730 FR2)', () => {
     expect(l.fogTint).not.toEqual(m.fogTint);
   });
 
-  it('ports the legacy sun elevations (themeConfig presets)', () => {
-    expect(conditionsToFrameLighting('dawn').sunElevationDeg).toBe(8);
-    expect(conditionsToFrameLighting('golden').sunElevationDeg).toBe(12);
+  it('sets the elevations #1133 (RV-14) asks for', () => {
+    expect(conditionsToFrameLighting('dawn').sunElevationDeg).toBe(4);
+    expect(conditionsToFrameLighting('golden').sunElevationDeg).toBe(8);
+    expect(conditionsToFrameLighting('dusk').sunElevationDeg).toBe(2);
     expect(conditionsToFrameLighting('overcast').sunElevationDeg).toBe(40);
-    expect(conditionsToFrameLighting('dusk').sunElevationDeg).toBe(4);
-    // Midday keeps the engine's tuned sun, which sits within 1.5° of the
-    // legacy 55°.
+    // Midday keeps the engine's tuned sun so the shipped visual baselines
+    // stay valid (`isMidday` branch in `conditionsLighting.ts`).
     expect(conditionsToFrameLighting('midday').sunElevationDeg).toBeCloseTo(53.9, 1);
+  });
+
+  it('low-sun presets cast long raking shadows (AC "Long shadows at dawn")', () => {
+    // A 10 m tree's shadow length = 10 / tan(elevation). The scenario asks
+    // for at least 100 m at dawn; the three low-sun presets all clear it.
+    for (const c of ['dawn', 'golden', 'dusk'] as const) {
+      const l = conditionsToFrameLighting(c);
+      const shadow = 10 / Math.tan((l.sunElevationDeg * Math.PI) / 180);
+      expect(shadow).toBeGreaterThan(70);
+    }
+    const dawnShadow = 10 / Math.tan((conditionsToFrameLighting('dawn').sunElevationDeg * Math.PI) / 180);
+    expect(dawnShadow).toBeGreaterThanOrEqual(100);
   });
 
   it('derives the sun direction from the elevation it reports (FR3: shadows use the same sun)', () => {
@@ -115,6 +127,50 @@ describe('conditionsToFrameLighting (#730 FR2)', () => {
   it('thickens the fog where the legacy preset pulls it in', () => {
     expect(conditionsToFrameLighting('overcast').fogDensityScale).toBeCloseTo(2, 6);
     expect(conditionsToFrameLighting('dawn').fogDensityScale).toBeGreaterThan(1);
+  });
+
+  it('pairwise distinguishable (#1133 AC): mean lum ≥ 8% or mean hue ≥ 10°', () => {
+    // A proxy for the "frozen baseline frame" assertion: compute the mean
+    // luminance and mean hue of each preset's three ambient-channel colours
+    // (horizon warm + horizon cool + zenith) and require every pair to
+    // differ by at least 8% in luminance or 10° in hue. The real frame
+    // check lives in the Playwright visual baseline; this guards the
+    // numbers that drive it.
+    const lum = (rgb: readonly number[]): number =>
+      0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    const hueDeg = (rgb: readonly number[]): number => {
+      const r = rgb[0], g = rgb[1], b = rgb[2];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      if (max === min) return 0;
+      let h: number;
+      const d = max - min;
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+      return h < 0 ? h + 360 : h;
+    };
+    const meanRgb = (l: ReturnType<typeof conditionsToFrameLighting>): [number, number, number] => [
+      (l.skyZenith[0] + l.skyHorizonCool[0] + l.skyHorizonWarm[0]) / 3,
+      (l.skyZenith[1] + l.skyHorizonCool[1] + l.skyHorizonWarm[1]) / 3,
+      (l.skyZenith[2] + l.skyHorizonCool[2] + l.skyHorizonWarm[2]) / 3,
+    ];
+    const hueDelta = (a: number, b: number): number => {
+      const d = Math.abs(a - b) % 360;
+      return d > 180 ? 360 - d : d;
+    };
+    for (let i = 0; i < CONDITIONS.length; i++) {
+      for (let j = i + 1; j < CONDITIONS.length; j++) {
+        const a = meanRgb(conditionsToFrameLighting(CONDITIONS[i] as Conditions));
+        const b = meanRgb(conditionsToFrameLighting(CONDITIONS[j] as Conditions));
+        const dLum = Math.abs(lum(a) - lum(b)) / Math.max(lum(a), lum(b));
+        const dHue = hueDelta(hueDeg(a), hueDeg(b));
+        expect(
+          dLum >= 0.08 || dHue >= 10,
+          `${CONDITIONS[i]} vs ${CONDITIONS[j]} too similar: ΔL=${(dLum * 100).toFixed(1)}%, Δh=${dHue.toFixed(1)}°`,
+        ).toBe(true);
+      }
+    }
   });
 
   it('adds a low-sun glint on the water, never at Midday or under cloud', () => {
@@ -183,5 +239,15 @@ describe('withRealSun (#893 FR3)', () => {
     expect(l.sunElevationDeg).toBeCloseTo(REAL_SUN_MIN_ELEVATION_DEG, 6);
     expect(Math.abs(l.sunAzimuthDeg)).toBeCloseTo(180, 6);
     expect(Math.hypot(...l.sunDir)).toBeCloseTo(1, 6);
+  });
+});
+
+describe('#1133 FR3 dawn ground mist', () => {
+  it('only Dawn lays mist on the water', () => {
+    expect(conditionsToFrameLighting('dawn').mistDensity).toBeGreaterThan(0);
+    for (const c of ['midday', 'golden', 'overcast', 'dusk'] as const) {
+      expect(conditionsToFrameLighting(c).mistDensity).toBe(0);
+    }
+    expect(DEFAULT_FRAME_LIGHTING.mistDensity).toBe(0);
   });
 });

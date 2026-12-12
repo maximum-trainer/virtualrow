@@ -110,16 +110,16 @@ species heights in #216 and kept boolean-free so they stay light for instancing.
 
 The GLBs are wired to the enrichment enums the scene already produces:
 
-- `src/components/rower3d/sceneryAssets.ts` — the **selection logic**: maps
+- `src/lib/scene/sceneryAssets.ts` — the **selection logic**: maps
   `SceneryProfile` and `WaterBodyType` to model ids (the issue's selection
   matrix), plus `resolveSceneryModels()` / `collectSceneryPaths()` and the
   `isGlbSceneryEnabled()` flag. Pure and unit-tested
   (`src/__tests__/sceneryAssets.test.ts`).
-- `src/components/rower3d/sceneryModels.tsx` — `SceneryModels`, which loads the
+- `src/lib/scene/sceneryModels.tsx` — `SceneryModels`, which loads the
   resolved GLBs with drei `useGLTF` and places cloned instances along the route
   curve (per-segment profile) or in bands on the flat path.
 - `src/components/Rower3D.tsx` — renders `SceneryModels` on the default
-  (`willowbrook`) theme, inside a `<Suspense>` boundary.
+  (`demo`) theme, inside a `<Suspense>` boundary.
 
 **Opt-in for now.** These models are un-decimated and add draw calls to an
 already heavy post-processed scene, which can exhaust the WebGL context, so the

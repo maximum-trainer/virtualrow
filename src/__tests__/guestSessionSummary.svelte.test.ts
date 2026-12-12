@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/svelte';
 import type { WorkoutSession } from '../lib/types/index';
 
-// Chart.js needs a real 2D context jsdom lacks; stub it like the React suite
-// stubbed react-chartjs-2's Line, so the test exercises the summary's markup.
+// Chart.js needs a real 2D context jsdom lacks; stub it like the pre-#542 suite
+// stubbed the old Chart.js wrapper's Line, so the test exercises the summary's markup.
 vi.mock('chart.js', () => {
   class Chart {
     static register() {}
@@ -28,7 +28,7 @@ function makeSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
   return {
     id: 's1',
     routeId: '1',
-    routeName: 'Willowbrook River',
+    routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
     startTime: new Date('2026-01-02T10:00:00Z'),
     endTime: new Date('2026-01-02T10:20:00Z'),
     duration: 1200,

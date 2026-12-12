@@ -3,6 +3,13 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '../fixtures/crash-watch';
 import { expectSceneAlive } from '../utils/scene-health';
+import { auditHud } from '../utils/hud-layout';
+
+/**
+ * #1251 FR1 — the most of a portrait phone's stage the strip may take. Above
+ * this the boat is behind the numbers.
+ */
+const PHONE_STRIP_SHARE_MAX = 0.4;
 
 /**
  * Issue #195 — the layout clips instead of degrading outside ~1280x720.
@@ -323,6 +330,40 @@ test.describe('responsive layout', () => {
     expect(hud.labels, 'the split is the one number that must always be there').toContain(
       'Split (/500m)',
     );
+
+    // #1251 — and the numbers can be read, not just found. Checked on the row
+    // that is already running for the same reason as the strip above. Polled:
+    // the values arrive, and the panels move to make room for them, over the
+    // first second or two.
+    const portraitPhone = (page.viewportSize()?.width ?? 0) < 600;
+    await expect
+      .poll(
+        async () => {
+          const audit = await auditHud(page);
+          return {
+            truncatedValues: audit.truncatedValues,
+            brokenLabels: audit.brokenLabels,
+            overlaps: audit.overlaps,
+            textBelow11: audit.textBelow11,
+            hudTextBelow12: audit.hudTextBelow12,
+            lowContrast: audit.lowContrast,
+            stripOverBudget:
+              portraitPhone && audit.strip.share > PHONE_STRIP_SHARE_MAX
+                ? `strip is ${audit.strip.height}px, ${Math.round(audit.strip.share * 100)}% of a ${audit.stage.height}px stage`
+                : null,
+          };
+        },
+        { timeout: 15_000, message: 'the row HUD is not readable at this viewport (#1251)' },
+      )
+      .toEqual({
+        truncatedValues: [],
+        brokenLabels: [],
+        overlaps: [],
+        textBelow11: [],
+        hudTextBelow12: [],
+        lowContrast: [],
+        stripOverBudget: null,
+      });
 
     await expectHitTestable(page, '.btn-end-workout', 'End Workout');
     // DOM click: the WebGL canvas can still intercept pointer events in

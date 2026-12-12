@@ -1,8 +1,8 @@
 // ============================================================================
 // SHELL ↔ ENGINE RENDER-STATS SEAM (#542 P1)
 //
-// The React debug panel read the scene's per-frame cost from
-// `src/components/rower3d/{sceneStats,glContext}.ts`, which belong to the R3F
+// The pre-#542 debug panel read the scene's per-frame cost from
+// `src/lib/scene/{sceneStats,glContext}.ts`, which belong to the R3F
 // scene tree the Svelte shell must not reach into (AC3). This is the read side
 // the panel needs, re-homed into the framework-free renderer layer:
 //
@@ -14,11 +14,11 @@
 // `Rower3DRenderStats`); it does not feed these yet. So `readRenderStats()`
 // returns `null`, and the panel renders its "the 3D scene has not drawn a
 // frame" branch until the engine wires its stats through here — the same seam
-// pattern as `getFrame` for the boat/ghost. Keeping the exact React shapes
+// pattern as `getFrame` for the boat/ghost. Keeping the exact pre-#542 shapes
 // means the panel's DOM stays byte-identical (AC2).
 // ============================================================================
 
-import type { GPUBackend, PerformanceMode } from '../../components/rower3d/constants';
+import type { GPUBackend, PerformanceMode } from '../scene/constants';
 
 /** How stale a sample has to be before the render loop counts as stopped. */
 export const STALL_THRESHOLD_MS = 2000;
@@ -40,6 +40,10 @@ export interface RenderStats extends RenderStatsContext {
   drawing: 'webgl' | 'webgpu' | 'unknown';
   /** Draw calls issued for the previous frame, all passes included. */
   drawCalls: number;
+  /** #1187 FR1 — of `drawCalls`, the shadow cascades' draws. */
+  shadowDrawCalls?: number;
+  /** #1187 FR1 — median GPU frame time over the last couple of seconds. */
+  gpuMs?: number;
   /** Triangles submitted for the previous frame. */
   triangles: number;
   /** When the sample was taken, for spotting a stalled render loop. */

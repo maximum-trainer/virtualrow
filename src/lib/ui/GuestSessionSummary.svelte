@@ -2,12 +2,12 @@
   GuestSessionSummary (issue #221, ported to Svelte for #542 P1). The
   end-of-session summary for a guest (or a signed-out demo): the copy is about
   what signing in would have kept. No upload — a guest has nothing to save to.
-  DOM, class names and copy kept verbatim vs the React component so the
+  DOM, class names and copy kept verbatim vs the pre-#542 component so the
   Playwright guest-summary selectors keep resolving.
 -->
 <script lang="ts">
   import type { WorkoutSession } from '../types/index';
-  import { formatPace } from '../utils/formatters';
+  import { formatSplitTenths } from '../utils/formatters';
   import RowBreakdown from './RowBreakdown.svelte';
   import './GuestSessionSummary.css';
 
@@ -86,7 +86,7 @@
       </div>
       <div class="guest-stat">
         <span class="guest-stat-label">Avg Pace</span>
-        <span class="guest-stat-value">{formatPace(session.averagePace)}<span class="guest-stat-unit">/500m</span></span>
+        <span class="guest-stat-value">{formatSplitTenths(session.averagePace)}<span class="guest-stat-unit">/500m</span></span>
       </div>
       <div class="guest-stat">
         <span class="guest-stat-label">Calories</span>

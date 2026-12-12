@@ -2,29 +2,19 @@
 // no wide stretch of horizon is bare sky over flat grass.
 import { describe, expect, it } from 'vitest';
 import { toEngineRoute } from '../../ui/sceneryRoute';
-import { willowbrookRiverCoordinates } from '../../../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../../../components/rower3d/sceneryTrack';
-import { routeTotalDistanceMeters } from '../../utils/geoUtils';
-import type { WaterRoute } from '../../types';
+import { DEMO_ROUTE_ID } from '../../../data/demoRouteCoordinates';
+import { RouteService } from '../../adapters/routeService';
+import { createFallbackRouteEnrichment } from '../../adapters/routeEnrichmentService';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
 import { ASSET_SCALE, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement';
 import { BUILT_IN_FOOTPRINT_LOOKUP } from '../sceneryFootprints';
 import { BACKDROP_DRAW_METRES, sceneryCastsShadowFor } from '../../renderer/plan/sceneryDrawDistance';
 
-const willowbrook: WaterRoute = {
-  id: WILLOWBROOK_ROUTE_ID,
-  name: 'Willowbrook River',
-  description: '',
-  distance: routeTotalDistanceMeters(willowbrookRiverCoordinates) / 1000,
-  difficulty: 'easy',
-  location: 'Willowbrook Valley',
-  coordinates: willowbrookRiverCoordinates,
-  elevationGain: 0,
-  estimatedTime: 0,
-  tags: [],
-  createdAt: new Date('2026-01-01'),
-};
+// The demo route as any other route renders it before its map data lands
+// (#1203: no authored track): the seeded fallback biomes.
+const demoRoute = new RouteService().getRouteById(DEMO_ROUTE_ID)!;
+const demoEnrichment = createFallbackRouteEnrichment(demoRoute);
 
 /** Models that put something on the horizon. */
 const HORIZON = /^f(10|11|12|13|45|46|47)-/;
@@ -72,7 +62,7 @@ const widestBareDegrees = (eye: [number, number], pieces: Piece[], water: [numbe
 };
 
 describe('far-backdrop ring (#725 FR4)', () => {
-  const route = toEngineRoute(willowbrook, null, 'medium')!;
+  const route = toEngineRoute(demoRoute, demoEnrichment, 'medium')!;
   const pieces = (route.sceneryGlbs ?? [])
     .filter((g) => HORIZON.test(g.id))
     .flatMap((g) => {

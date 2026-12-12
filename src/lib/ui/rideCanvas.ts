@@ -28,7 +28,7 @@
  * `src/lib/renderer/engine/camera.ts`'s `CameraView` without a hard import so
  * the seam stays framework-free.
  */
-export type RideCameraView = 'chase' | 'side' | 'bow' | 'high';
+export type RideCameraView = 'chase' | 'side' | 'bow' | 'stern' | 'high' | 'cockpit';
 
 export interface RideFrame {
   /** Current split, seconds per 500 m, or null before the first stroke. */
@@ -46,20 +46,22 @@ export interface RideFrame {
   readonly intensityFactor: number;
   /** The row's clock in seconds, used to place the ghost. */
   readonly elapsedSeconds: number;
+  /** #1146 FR4 — a structured workout is running: the coach launch shows. */
+  readonly structuredWorkout?: boolean;
   /**
    * What this row is rowed against (#338), or null when rowing alone. A plain
-   * discriminated union (pace / recorded) from `components/rower3d/ghost`.
+   * discriminated union (pace / recorded) from `lib/scene/ghost`.
    */
   readonly ghost: unknown;
   /**
    * #970 — ghost rowers from slots 1..N, each resolved to a `GhostSource`
-   * the engine imports from `components/rower3d/ghost`. Typed as `unknown`
+   * the engine imports from `lib/scene/ghost`. Typed as `unknown`
    * here so the seam stays framework-free. Optional and backward-compat:
    * an engine that ignores it just draws slot 0.
    */
   readonly extraGhosts?: readonly unknown[];
   /**
-   * Which camera view the rig uses this frame (#328, restored post-React
+   * Which camera view the rig uses this frame (#328, restored post-#542
    * cutover). Optional: the engine defaults to chase.
    */
   readonly view?: RideCameraView;
@@ -76,6 +78,26 @@ export interface RideFrame {
    * one yet.
    */
   readonly startDirection?: 1 | -1;
+  /**
+   * #1128 — PM5 stroke-data timings (seconds), when present. The engine
+   * uses their ratio to warp the stroke phase for a more natural drive /
+   * recovery rhythm. Absent on the FTMS path and before the first PM5
+   * stroke-data frame arrives; the engine falls back to a rate curve.
+   */
+  readonly driveTimeSeconds?: number;
+  readonly strokeRecoveryTimeSeconds?: number;
+  /**
+   * #1191 FR3 — wall-clock elapsed for the ghost, in seconds. Decoupled
+   * from `elapsedSeconds` (which uses the PM5's erg clock) so the ghost
+   * does not wait when the rower rests in Just Row. Absent on pre-#1191
+   * shells; the engine falls back to `elapsedSeconds` (old behaviour).
+   */
+  readonly ghostElapsedSeconds?: number;
+  /**
+   * #1191 FR6 — per-slot label text; the engine floats a chip over
+   * each nearby ghost in its slot hue.
+   */
+  readonly ghostLabels?: readonly (string | null)[];
 }
 
 /** Options the shell passes the engine when it starts a ride. */
@@ -123,16 +145,32 @@ export interface RideRendererOptions {
    */
   readonly conditions?: string;
   /**
+   * #1146 FR1/FR5 — the rower's water state (`flat` | `light-chop` |
+   * `headwind-chop`). Omitted = Flat: today's water with a light breeze.
+   */
+  readonly waterState?: string;
+  /**
    * #728 VP-10 FR2 — the engine reports where the race ghost's marker goes
    * (CSS px over the canvas, and the gap in metres) whenever it moves, and
    * null when it hides (ghost within 30 m, off screen, or none).
    */
   readonly onGhostMarker?: (marker: RideGhostMarker | null) => void;
   /**
+   * #1191 FR6 — per-slot ghost labels (pace or "Best 14 Nov") the host
+   * floats over the canvas when a ghost is within 150 m. Each label
+   * carries the slot hue from #1135 as a CSS colour, so the host paints
+   * the chip without reaching into style tables.
+   */
+  readonly onGhostLabels?: (labels: readonly RideGhostLabel[]) => void;
+  /**
    * #726 VP-08 FR1 — each engine load phase as it settles, for the
    * loading bar.
    */
   readonly onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
+  /** #1221 — a counted load phase's progress (`scenery-near`: start models in, of how many). */
+  readonly onLoadCount?: (phase: string, done: number, total: number) => void;
+  /** #1187 FR6 — this tier's warm-up GPU p95 at full scale and its budget, once per scene. */
+  readonly onWarmupCost?: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => void;
   /**
    * #803 — true while the host's loading screen still covers the canvas.
    * The engine keeps drawing behind it, and reports ready only once it has
@@ -194,6 +232,19 @@ export interface RideGhostMarker {
   readonly ahead: boolean;
 }
 
+/**
+ * #1191 FR6 — one floating ghost label. `slot` is 0 for the HUD ghost
+ * and 1..N for extras; `color` is a CSS colour the host can paint
+ * straight into the chip's border/background.
+ */
+export interface RideGhostLabel {
+  readonly slot: number;
+  readonly x: number;
+  readonly y: number;
+  readonly text: string;
+  readonly color: string;
+}
+
 /** A running renderer. The host calls {@link dispose} when the ride unmounts. */
 export interface RideRenderer {
   /** Release GPU resources and listeners. Must be idempotent. */
@@ -210,6 +261,8 @@ export interface RideRenderer {
    * frame, with no reattach. Optional so a test fake can skip it.
    */
   setConditions?(conditions: string): void;
+  /** #1146 FR1/FR5 — switch the water state on the next frame, no reattach. */
+  setWaterState?(state: string): void;
   /**
    * #733 VP-15 — the HUD's covered area changed (resize, fullscreen, the
    * workout panel showing or hiding). Reframes on the next frame, no

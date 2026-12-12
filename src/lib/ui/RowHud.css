@@ -51,11 +51,13 @@
 }
 
 /* --- the corner actions ---------------------------------------------------
-   Left of the minimap, which keeps its own top-right corner. */
+   Top-left (#1251 FR2). Left of the minimap they sat on the centred demo chip
+   at every width up to a laptop's; the top-left corner has been empty since
+   the route panel left it (#1006). */
 .row-hud-actions {
   position: absolute;
   top: var(--space-lg);
-  right: calc(var(--space-lg) + clamp(120px, 22%, 280px) + var(--space-sm));
+  left: var(--space-lg);
   display: flex;
   gap: var(--space-xs);
 }
@@ -106,7 +108,12 @@
   padding: var(--space-sm) calc(var(--space-md) + env(safe-area-inset-right, 0px))
     calc(var(--space-md) + env(safe-area-inset-bottom, 0px))
     calc(var(--space-md) + env(safe-area-inset-left, 0px));
-  background: linear-gradient(180deg, rgba(10, 14, 20, 0) 0%, rgba(10, 14, 20, 0.72) 38%);
+  /* #1136 RV-17 FR2 — the HUD overlays the canvas with a bottom scrim, not
+     a solid strip. A longer, lighter fade (0 → 0.55 over 70% of the strip)
+     keeps the water visible under the tiles while still giving the numbers
+     enough contrast (the tiles carry their own 0.7 panel, so this scrim is
+     background, not the contrast surface). */
+  background: linear-gradient(180deg, rgba(10, 14, 20, 0) 0%, rgba(10, 14, 20, 0.55) 70%);
 }
 
 .row-hud .activity-stats-grid {
@@ -148,7 +155,11 @@
      the brightest water. */
   color: rgba(255, 255, 255, 0.92);
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  /* Whole words only (#1251 FR4). `anywhere` let a 45px tile break "SPLIT"
+     one letter per line; a label too long for its tile is fixed by the short
+     phone labels (`hudMetricLabel`), not by cutting words. */
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .row-hud .activity-stat-value {
@@ -199,32 +210,88 @@
 }
 
 /* --- phones ---------------------------------------------------------------
-   Four tiles, and they wrap to 2x2 rather than shrinking to four unreadable
-   columns. `metricTiles` has already dropped power and time by this width. */
+   The rower's picked tiles (#1251 D1, up to four), two to a row rather than
+   shrinking to unreadable columns, and the three controls in one row under
+   them. The strip sizes itself to that: the old 18rem band was taller than the
+   tiles needed and took most of a small phone's stage. The workout block and
+   the camera button stack on the strip's measured top
+   (`--row-hud-stack-height`, #1251 FR3), so nothing needs the guess.
+
+   Budget (#1251 FR1): at most 40% of the stage on a 320x568 phone. Two tile
+   rows at 13px labels and 28px values plus a 44px control row is ~150px. */
 @media (max-width: 599px) {
-  /* Two rows of tiles and two of controls, so the band is taller. */
   .activity-route-stage {
-    --row-hud-strip-height: 18rem;
+    --row-hud-strip-height: 9.5rem;
+  }
+
+  .row-hud-strip {
+    min-height: 0;
+    gap: var(--space-xs);
+    padding: 0 calc(var(--space-sm) + env(safe-area-inset-right, 0px))
+      calc(var(--space-xs) + env(safe-area-inset-bottom, 0px))
+      calc(var(--space-sm) + env(safe-area-inset-left, 0px));
   }
 
   .row-hud .activity-stats-grid {
     grid-auto-flow: row;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2xs);
+  }
+
+  /* One tile takes the row; a third tile takes the second row on its own
+     rather than leaving a hole beside it. */
+  .row-hud .activity-stats-grid[data-count='1'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row-hud .activity-stats-grid[data-count='3'] > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .row-hud .activity-stat-card {
+    padding: 2px var(--space-xs);
+  }
+
+  .row-hud .activity-stat-label {
+    font-size: 0.8125rem;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+  }
+
+  .row-hud .activity-stat-value {
+    font-size: 1.75rem;
+    line-height: 1.05;
   }
 
   .row-hud .activity-controls {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: var(--space-xs);
   }
 
+  /* Three across. "End Workout" wraps to two lines inside its button on the
+     narrowest phones rather than pushing the row onto a second line. */
   .row-hud .btn-activity-control {
-    flex: 1 1 40%;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 var(--space-xs);
+    font-size: 0.875rem;
+    line-height: 1.1;
   }
 
-  /* The minimap is not there to be shared with at this width, so the button
-     takes the corner. */
+  /* Top-left, clear of the minimap and the attribution under it. Icon-only:
+     the view's name is in the button's label for a screen reader and on the
+     V key, and the pill with it did not fit beside a 120px minimap. */
   .row-hud-actions {
-    right: var(--space-sm);
-    top: calc(var(--space-sm) + clamp(120px, 22%, 280px) * 17 / 25 + var(--space-sm));
+    top: var(--space-sm);
+    left: var(--space-sm);
+  }
+
+  .btn-hud-camera-label {
+    display: none;
+  }
+
+  .btn-hud-camera {
+    padding: 0;
   }
 }
 
@@ -251,9 +318,17 @@
       calc(var(--space-sm) + env(safe-area-inset-left, 0px));
   }
 
+  /* One row, also on a phone under 600px wide turned on its side, where the
+     2x2 phone grid above would otherwise follow it into landscape. */
   .row-hud .activity-stats-grid {
     flex: 1 1 auto;
     min-width: 0;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+
+  .row-hud .activity-stats-grid[data-count='3'] > :last-child {
+    grid-column: auto;
   }
 
   /* The one place the 32px floor gives way: 180px of stage cannot hold a
@@ -291,13 +366,50 @@
   .activity-route-stage .btn-camera-view {
     z-index: 26;
   }
+
+  /* The strip sizes itself; the workout block stacks on its measured top
+     (#1251 FR3), so the 5.5rem band no longer has to be reserved. */
+  .row-hud-strip {
+    min-height: 0;
+  }
+
+  /* The minimap is ~108px wide here, and its credits under it made a card
+     taller than the stage. They sit to its left instead, in the free band
+     between the demo chip and the map (#1251 FR2). */
+  .activity-route-stage .activity-map-overlay {
+    overflow: visible;
+  }
+
+  .activity-route-stage .activity-map-overlay .route-map-container {
+    border-radius: var(--radius-inset);
+  }
+
+  .activity-route-stage .activity-map-overlay .landscape-attribution {
+    position: absolute;
+    top: 0;
+    right: calc(100% + var(--space-xs));
+    width: max-content;
+    /* Its share and the demo chip's (40vw, App.css) leave a gap between them
+       at every landscape phone width, WebKit's wider type included. */
+    max-width: min(18rem, 30vw);
+    border-radius: var(--radius-control);
+    background: rgba(10, 14, 20, 0.8);
+  }
+
+  /* Top-left, as on a portrait phone (#1251 FR2): beside the minimap it sat
+     on the centred demo chip. */
+  .row-hud-actions {
+    top: var(--space-sm);
+    left: var(--space-sm);
+  }
 }
 
 /* The camera rig's own control sits bottom-left, where the strip now is
    (#328). Lifted clear of it rather than moved, because bottom-left beside the
    other stage controls is still where it belongs. */
+/* On the strip's measured top where the page has measured it (#1251 FR3). */
 .activity-route-stage .btn-camera-view {
-  bottom: calc(var(--space-sm) + var(--row-hud-strip-height, 9.5rem));
+  bottom: calc(var(--space-sm) + var(--row-hud-stack-height, var(--row-hud-strip-height, 9.5rem)));
 }
 
 /* --- fullscreen -----------------------------------------------------------
@@ -341,7 +453,7 @@
 }
 
 .row-hud-gap-label {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: #cbd5e1;
 }
 
@@ -373,7 +485,7 @@
 }
 
 .row-hud-lap-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: #cbd5e1;
 }
 
@@ -389,6 +501,7 @@
 }
 
 .activity-route-stage--compact-hud .row-hud-strip {
+  min-height: 0;
   flex-direction: row;
   align-items: flex-end;
   gap: var(--space-xs);

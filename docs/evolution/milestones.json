@@ -1,0 +1,202 @@
+{
+  "$comment": "Source of docs/evolution.html, 'How VirtualRow grew' (#1257, D2-a). Add an era here at each dev→main promotion that ships a headline feature (D3-a), drop its screenshot into docs/evolution/ as YYYY-MM-<what>.png (≤ 300 KB, alt text required), then rebuild (the prerendered route src/routes/(site)/site/evolution reads it). Issue numbers become links to GitHub issues.",
+  "title": "How VirtualRow grew",
+  "description": "From a July proof of concept to real courses, real hardware and live rowers: how VirtualRow got here, with a screenshot from every era.",
+  "intro": "VirtualRow started as a weekend prototype and became a rowing app. Each era below shows what the app looked like at the time and what it gave rowers. For every individual change, see the <a href=\"/virtualrow/changelog.html\">change log</a>.",
+  "compare": {
+    "title": "Same rower, same water, one year apart",
+    "shots": [
+      {
+        "file": "2025-11-rower.png",
+        "label": "Nov 2025",
+        "alt": "November 2025 prototype: a rower on a flat blue river between pine trees, with the PM5 panel beside it"
+      },
+      {
+        "file": "2026-07-rower.png",
+        "label": "July 2026",
+        "alt": "July 2026 proof of concept: a single scull on the grey-green Willowbrook River with a route map inset"
+      },
+      {
+        "file": "2026-09-rower.png",
+        "label": "September 2026",
+        "alt": "September 2026: the llm-cad sculler on a shimmering blue river lined with trees"
+      },
+      {
+        "file": "2026-12-live-rowers.png",
+        "label": "December 2026",
+        "alt": "December 2026: a scull in the WebGPU engine with other live rowers ahead"
+      }
+    ]
+  },
+  "eras": [
+    {
+      "id": "prologue",
+      "name": "Prologue",
+      "dates": "Nov – Dec 2025",
+      "headline": "A first prototype: a rower, a river and a Bluetooth connection.",
+      "features": [
+        "Connect a Concept2 PM5 straight from the browser over Bluetooth.",
+        "Row a handful of hand-built rivers and lakes, Venice, Henley, the Thames, Bled and the Charles among them.",
+        "A PM5 simulator so you could try it without an erg."
+      ],
+      "links": [
+        35
+      ],
+      "shots": [
+        {
+          "file": "2025-11-rower.png",
+          "alt": "November 2025 prototype: a rower on a flat blue river between pine trees, with the PM5 panel and simulator on the left"
+        }
+      ]
+    },
+    {
+      "id": "poc",
+      "name": "Proof of concept",
+      "dates": "May – July 2026",
+      "headline": "Real courses, your training plan and more rowers.",
+      "features": [
+        "FTMS rowing machines as well as the PM5, and your own KML routes.",
+        "A guest mode, so anyone could open it and row.",
+        "Sign in with intervals.icu and row the workout your plan has for today, with an in-row interval display.",
+        "Import rownative.icu courses, with scenery generated along the bank.",
+        "The Willowbrook River demo route."
+      ],
+      "links": [
+        44,
+        45,
+        71,
+        168,
+        151,
+        171
+      ],
+      "shots": [
+        {
+          "file": "2026-07-rower.png",
+          "alt": "July 2026: a single scull on the Willowbrook River with the route map in the corner"
+        },
+        {
+          "file": "2026-07-route-selection.png",
+          "alt": "July 2026: the start screen with Concept2 PM5 and heart-rate monitor connect buttons"
+        }
+      ]
+    },
+    {
+      "id": "september",
+      "name": "A real rowing product",
+      "dates": "September 2026",
+      "headline": "Every row recorded, uploaded and worth chasing.",
+      "features": [
+        "Try it with no hardware at all, on any screen size.",
+        "rownative courses by ID or link, drawn in their real shape.",
+        "Every row saved as a real FIT file and uploaded to intervals.icu; follow a structured workout, not just read it.",
+        "A hand-modelled scenery kit, a proper single scull and male and female rowers.",
+        "A ghost pace boat to race, a post-row summary with splits and a share card, stroke sound and time of day."
+      ],
+      "links": [
+        196,
+        192,
+        216,
+        338,
+        337,
+        346
+      ],
+      "shots": [
+        {
+          "file": "2026-09-rower.png",
+          "alt": "September 2026: the modelled sculler on a blue river lined with trees"
+        },
+        {
+          "file": "2026-09-row-setup.png",
+          "alt": "September 2026: row setup with PM5 or FTMS, heart rate, and race-a-pace-boat options beside the route map"
+        }
+      ]
+    },
+    {
+      "id": "october",
+      "name": "Rebuilt on WebGPU",
+      "dates": "October 2026",
+      "headline": "A ground-up rebuild on a faster engine.",
+      "features": [
+        "Choose how your rower looks.",
+        "Real lake outlines on imported courses.",
+        "The whole app rebuilt on a hand-written WebGPU engine, previewed side by side and switched over on 31 October."
+      ],
+      "links": [
+        474,
+        493,
+        542,
+        625
+      ],
+      "shots": [
+        {
+          "file": "2026-10-rower-dawn.png",
+          "alt": "October 2026: dawn on the river in the last build before the WebGPU switch-over"
+        }
+      ]
+    },
+    {
+      "id": "november",
+      "name": "The visual push",
+      "dates": "November 2026",
+      "headline": "Water that looks like water, and a whole world of courses.",
+      "features": [
+        "A detailed rower you can make male or female, and camera views you switch with V.",
+        "Your rows and settings saved to the cloud.",
+        "A world map of rownative courses with \"routes in this area\".",
+        "Haze, smoother edges, land cover, hills, real buildings and turning basins at each end of a course."
+      ],
+      "links": [
+        672,
+        632,
+        670,
+        822,
+        739,
+        941,
+        748
+      ],
+      "shots": [
+        {
+          "file": "2026-11-rower-golden.png",
+          "alt": "November 2026: the first WebGPU marketing shot, a scull at golden hour with the workout panel below"
+        }
+      ]
+    },
+    {
+      "id": "now",
+      "name": "Now",
+      "dates": "December 2026",
+      "headline": "Row with others, keep every stroke, on the Charles.",
+      "features": [
+        "Stroke-by-stroke PM5 data in your FIT file, and push rows to your Concept2 Logbook.",
+        "Live rowers: see other VirtualRow rowers on the same course.",
+        "Phones and tablets, and the screen stays awake while you row.",
+        "Seasonal trees and grass, a finish gantry and 500 m marks.",
+        "The Head of the Charles course as the demo, and a stern camera."
+      ],
+      "links": [
+        999,
+        438,
+        1083,
+        1045,
+        1150,
+        1185,
+        1183,
+        1203
+      ],
+      "shots": [
+        {
+          "file": "2026-12-live-rowers.png",
+          "alt": "December 2026: live rowers sharing the river"
+        },
+        {
+          "file": "2026-12-row-screen.png",
+          "alt": "December 2026: the row screen with split, rate, power, heart rate and distance along the bottom"
+        },
+        {
+          "file": "2026-12-charles-extra-high.png",
+          "alt": "December 2026: the Charles River demo at extra-high graphics"
+        }
+      ]
+    }
+  ]
+}

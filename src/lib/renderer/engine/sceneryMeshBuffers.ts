@@ -44,7 +44,28 @@ export interface MergedSceneryMesh {
    * slot 4; the shader applies `color *= mix(1.0, ao, aoStrength)`.
    */
   ao: Float32Array;
+  /**
+   * #1185 FR2 — one byte per vertex: what its primitive's material was
+   * tagged by the asset pipeline. {@link LEAF_ROLE_LEAF}, {@link LEAF_ROLE_WOOD},
+   * or {@link LEAF_ROLE_UNKNOWN} where it says neither.
+   */
+  leafRoles: Uint8Array;
 }
+
+export const LEAF_ROLE_UNKNOWN = 0;
+export const LEAF_ROLE_LEAF = 1;
+export const LEAF_ROLE_WOOD = 2;
+
+/**
+ * #1185 FR2 — is vertex `v` foliage? The pipeline's tag when there is one;
+ * the authored colour only for a material it did not tag.
+ */
+const isLeafVertex = (roles: Uint8Array | undefined, v: number, c: readonly [number, number, number]): boolean => {
+  const role = roles?.[v] ?? LEAF_ROLE_UNKNOWN;
+  if (role === LEAF_ROLE_LEAF) return true;
+  if (role === LEAF_ROLE_WOOD) return false;
+  return isLeafColour(c);
+};
 
 /**
  * Brightness gain applied to the tier-E vegetation GLBs' albedos.
@@ -65,6 +86,19 @@ export interface MergedSceneryMesh {
  * blanket gain would blow out.
  */
 export const VEGETATION_ALBEDO_GAIN = 3.5;
+
+/**
+ * #1132 — brightness lift applied to tier-F distant-landscape GLBs' non-leaf
+ * vertices (rock, scree, ridge, skyline-strip). Mirrors the tier-E problem:
+ * the kit authored physically-correct linear albedos for stone and soil
+ * (around 0.05–0.20) that ACES tone-mapping crushes to a muddy, blotchy
+ * read against the sky. A milder gain than tier-E's 3.5× is used because
+ * tier-F mixes in bright surfaces (snowcap, white walls on far villages)
+ * that would otherwise clip. Leaf-coloured vertices on tier-F treelines
+ * take the same `crownColour` treatment as tier-E instead, so a hillside-
+ * wooded GLB reads consistently with the near trees.
+ */
+export const TIER_F_ROCK_GAIN = 1.8;
 
 /**
  * Scale a merged mesh's per-vertex RGB by `gain`, leaving alpha untouched.
@@ -93,17 +127,45 @@ export const vegetationLook = (
   colors: Float32Array,
   uvs: Float32Array,
   evergreen: boolean,
+  roles?: Uint8Array,
 ): { colors: Float32Array; uvs: Float32Array } => {
   const outColors = new Float32Array(colors.length);
   const outUvs = new Float32Array(uvs);
   const code = evergreen ? LEAF_CODE_EVERGREEN : LEAF_CODE_DECIDUOUS;
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
     const c: [number, number, number] = [colors[v * 4], colors[v * 4 + 1], colors[v * 4 + 2]];
-    const leaf = isLeafColour(c);
+    const leaf = isLeafVertex(roles, v, c);
     const out = leaf ? crownColour(c) : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
     outColors.set(out, v * 4);
     outColors[v * 4 + 3] = colors[v * 4 + 3];
     if (leaf) outUvs[v * 3 + 2] = code;
+  }
+  return { colors: outColors, uvs: outUvs };
+};
+
+/**
+ * #1132 — tier-F distant-landscape look: leaf vertices (treelines, wooded
+ * hillsides) take the {@link crownColour} treatment so they read like the
+ * near trees; non-leaf vertices (stone, scree, snowcap) get
+ * {@link TIER_F_ROCK_GAIN}. The leaf vertices are also tagged
+ * `LEAF_CODE_DECIDUOUS` in the third UV lane so the vegetation shader
+ * applies its seasonal jitter and rim-light paths, keeping foliage look
+ * continuous across the LOD seam between tier-E and tier-F. Pure.
+ */
+export const tierFLook = (
+  colors: Float32Array,
+  uvs: Float32Array,
+  roles?: Uint8Array,
+): { colors: Float32Array; uvs: Float32Array } => {
+  const outColors = new Float32Array(colors.length);
+  const outUvs = new Float32Array(uvs);
+  for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
+    const c: [number, number, number] = [colors[v * 4], colors[v * 4 + 1], colors[v * 4 + 2]];
+    const leaf = isLeafVertex(roles, v, c);
+    const out = leaf ? crownColour(c) : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
+    outColors.set(out, v * 4);
+    outColors[v * 4 + 3] = colors[v * 4 + 3];
+    if (leaf) outUvs[v * 3 + 2] = LEAF_CODE_DECIDUOUS;
   }
   return { colors: outColors, uvs: outUvs };
 };
@@ -129,6 +191,7 @@ export const mergeSceneryPrimitives = (
   // that carry a baked `_AO` attribute overwrite their slice below.
   const ao = new Float32Array(vertexCount);
   ao.fill(1);
+  const leafRoles = new Uint8Array(vertexCount);
   const textured = primitives.find((p) => p.baseColorTexture && p.uvs);
   // 16-bit indices overflow once the merged model passes 65 536 vertices, so
   // widen if any primitive already needs 32-bit or the merged count demands it.
@@ -168,13 +231,16 @@ export const mergeSceneryPrimitives = (
     if (p.ao && p.ao.length === primVerts) {
       ao.set(p.ao, vertBase);
     }
+    if (p.leafRole) {
+      leafRoles.fill(p.leafRole === 'leaf' ? LEAF_ROLE_LEAF : LEAF_ROLE_WOOD, vertBase, vertBase + primVerts);
+    }
     pOff += p.positions.length;
     nOff += p.normals.length;
     iOff += p.indices.length;
     vertBase += primVerts;
   }
 
-  const merged: MergedSceneryMesh = { positions, normals, indices, colors, uvs, ao };
+  const merged: MergedSceneryMesh = { positions, normals, indices, colors, uvs, ao, leafRoles };
   if (textured) {
     merged.albedo = textured.baseColorTexture;
     if (textured.normalTexture) merged.normalMap = textured.normalTexture;

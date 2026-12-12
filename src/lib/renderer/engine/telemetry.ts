@@ -196,7 +196,7 @@ export interface Rower3DClearance {
 
 /**
  * Compatible shape with today's `publishFoliage` writes in
- * `src/components/rower3d/foliageComponents.tsx` (`trees`, `meshes`, `drawn`).
+ * `src/lib/scene/foliageComponents.tsx` (`trees`, `meshes`, `drawn`).
  */
 export interface Rower3DFoliage {
   trees: number;
@@ -204,6 +204,12 @@ export interface Rower3DFoliage {
   drawn: number;
   /** #870 — foliage draw calls this frame: only pools in view and in range. */
   draws: number;
+  /** #1184 FR6 — far-LOD tree instances drawn; 0 until the far LOD lands (FR1). */
+  farDrawn: number;
+  /** #1184 FR6 — distinct foliage species with a tree drawn this frame. */
+  speciesDrawn: number;
+  /** #1184 FR6 — scenery profile of the bank at the boat; null off a scenery route. */
+  biome: string | null;
 }
 
 /**
@@ -227,6 +233,18 @@ export interface Rower3DSceneryReveal {
   registeredAt: number;
   /** Fade progress this frame, 0..1, before the per-instance distance skip. */
   revealAlpha: number;
+  /** #1189 FR6 — distance (m) from the camera to the nearest instance at reveal. */
+  distanceMeters?: number;
+  /** #1189 FR6 — true when the nearest instance was inside the camera frustum at reveal. */
+  inFrustum?: boolean;
+  /** #1189 FR6 — linear fog transmittance at `distanceMeters`, 0..1. */
+  fogTransmittance?: number;
+  /**
+   * #1189 FR6 — true when the model was drawn visibly at reveal (in frustum,
+   * fog ≥ 5 %, inside draw distance). The AC counts the reveals with this
+   * flag set after the first frame as `visibleReveals`.
+   */
+  visibleAtReveal?: boolean;
 }
 
 export interface Rower3DScenery {
@@ -250,8 +268,27 @@ export interface Rower3DScenery {
   frame: number;
   /** #726 FR3 — models streamed in mid-ride, in registration order. */
   reveals: Rower3DSceneryReveal[];
-  /** #726 FR1 — models with an instance inside the start window. */
+  /**
+   * #1189 FR6 — reveals in `reveals` with `visibleAtReveal` set, counted
+   * across the whole session (not just the current frame). The AC
+   * `visibleReveals is 0 after the first rendered frame` reads this.
+   * A reveal whose visibility is not yet known (no camera data yet) does
+   * not count.
+   */
+  visibleReveals: number;
+  /**
+   * #726 FR1 / #1221 — the models awaited before the first frame: an
+   * instance inside the near start window, or visible from the start pose.
+   */
   nearStartIds: string[];
+  /** #1221 (#1189 FR3) — models visible from the start pose (frustum, fog, draw distance). */
+  startVisibleIds: string[];
+  /**
+   * #1222 (#1189 FR5) — scenery pipelines compiled synchronously after
+   * loading (a texture upload in a format the warm-up did not cover). 0 on a
+   * healthy row: every variant is compiled with `createRenderPipelineAsync`.
+   */
+  lateShaderCompiles: number;
   /** #726 FR1 — models registered when the first frame was drawn; null before it. */
   registeredAtFirstFrame: string[] | null;
   /**
@@ -293,7 +330,7 @@ export interface Rower3DComposedPlacement {
   modelId: string;
   source: 'tier-r' | 'hand-authored' | 'synthetic';
   side: 'left' | 'right' | 'centre';
-  kind: 'buoy' | 'furniture' | 'span';
+  kind: 'buoy' | 'furniture' | 'span' | 'overhead';
   /** Fraction of the route, [0, 1]. */
   progress: number;
   /** World X, Z of the resolved instance. */
@@ -303,6 +340,19 @@ export interface Rower3DComposedPlacement {
   distanceAlongRouteMeters: number | null;
   /** Tier-r only — the registry's authored lateral offset. `null` when unset. */
   lateralOffsetMeters: number | null;
+  /**
+   * #1182 FR6 — placement class relative to the water: `bank`,
+   * `waterside`, `afloat` or `bank-edge`. Spans and buoys read as
+   * `bank` for shape convenience and are excluded from the #1182
+   * clearance checks via `kind`.
+   */
+  placement: 'bank' | 'waterside' | 'afloat' | 'bank-edge';
+  /**
+   * #1182 FR6 — the perpendicular distance from the item's river-side
+   * edge to the waterline, in metres. Positive = inner face past the
+   * waterline on land; negative = inner face reaches into the water.
+   */
+  distanceToWaterlineMeters: number;
 }
 
 /** #886 FR5, FR6 — `__ROWER3D_SCENERY.grounding`. */
@@ -377,8 +427,8 @@ export interface Rower3DBuildings {
   /** #765 FR10 — town skyline strips and landmark models placed from the map. */
   skylineInstances: number;
   landmarks: number;
-  /** #765 FR10 — where the built form came from: network, cache or unavailable. */
-  source: 'network' | 'cache' | 'unavailable';
+  /** #765 FR10 — where the built form came from: network, cache, the course's bundle (#1181) or unavailable. */
+  source: 'network' | 'cache' | 'bundle' | 'unavailable';
   /** #846 FR1 — the wall and roof materials bound: KTX2, PNG, or the flat placeholder until one loads. */
   materials: 'ktx2' | 'png' | 'placeholder';
 }
@@ -435,6 +485,9 @@ export interface Rower3DCrew {
   strokePhase: number;
   amplitude: number;
   rowers: number;
+  /** #1142 FR5 — what the stroke coach on the stretcher shows now. */
+  monitorSplit: string;
+  monitorRate: string;
 }
 
 /**
@@ -451,6 +504,8 @@ export interface Rower3DGhostMetersHandle {
   strokePhase?: number;
   /** #728 FR3 — the ghost's lateral offset, metres (negative = port). */
   lane?: number;
+  /** #1191 FR7 — the lane misses the water even at 5.5 m: no hull is drawn. */
+  markerOnly?: boolean;
   /** #728 FR2 — the marker over a ghost more than 30 m away, or null. */
   marker?: { x: number; y: number; meters: number; ahead: boolean } | null;
   /** #728 FR2 — the ghost's CSS-px box on the canvas, or null. */
@@ -509,6 +564,52 @@ export interface Rower3DConditions {
   updates: number;
 }
 
+/** #1146 FR1/FR5 — `__ROWER3D_WATER_STATE`: the water state in force. */
+export interface Rower3DWaterState {
+  name: string;
+  windStrength: number;
+  waveScale: number;
+  chopScale: number;
+  sprayScale: number;
+  updates: number;
+}
+
+/** #1146 FR2 — `__ROWER3D_WILDLIFE`: the ducks and swans. */
+export interface Rower3DWildlife {
+  total: number;
+  drawn: number;
+  scattered: number;
+  /** Bird kit GLBs that failed to load (they stay undrawn). */
+  kitFailed: number;
+  near: { kind: string; s: number; d: number; mode: string; gapM: number }[];
+}
+
+/** #1146 FR3 / FR7 — `__ROWER3D_FIGURES`: the people on the towpaths and at the start venue. */
+export interface Rower3DFigures {
+  /** Figures on the route. */
+  total: number;
+  /** Figures drawn this frame (none below tier medium). */
+  drawn: number;
+  /** Part instances drawn this frame (torso, head, limbs, bikes, boats). */
+  parts: number;
+  /** Figure kit GLBs that failed to load. */
+  kitFailed: number;
+  /** Drawn figures, nearest the boat first. */
+  near: { kind: string; s: number; d: number; phase: number; gapM: number }[];
+  /** #1146 FR7 — the club at the start, when there is one. */
+  startVenue: { name: string; side: 'left' | 'right'; source: 'venue-kit' | 'osm' } | null;
+}
+
+/** #1146 FR4 — `__ROWER3D_COACH_LAUNCH`: the coach launch. */
+export interface Rower3DCoachLaunch {
+  visible: boolean;
+  s: number;
+  lateral: number;
+  /** Metres ahead (+) or behind (−) the boat, along the course. */
+  gapM: number;
+  kitFailed: boolean;
+}
+
 export interface TelemetryHandles {
   renderStats: Rower3DRenderStats;
   frameStats: Rower3DFrameStats;
@@ -538,6 +639,10 @@ export interface TelemetryHandles {
   speed: Rower3DSpeedHandle;
   banner: Rower3DBanner;
   conditions: Rower3DConditions;
+  waterState: Rower3DWaterState;
+  wildlife: Rower3DWildlife;
+  figures: Rower3DFigures;
+  coachLaunch: Rower3DCoachLaunch;
   /** #731 VP-13 FR4 — `__ROWER3D_SURFACE`: CSS and backing size, scale, AA. */
   surface: Rower3DSurface;
 }
@@ -545,7 +650,7 @@ export interface TelemetryHandles {
 // Keep this a mutable record view of `window`: on `main` these globals carry
 // WebGL-flavoured shapes from `src/lib/types/index.ts`; the engine's shapes
 // land here as the P1/P2 cutover removes the three scene. Using a record view
-// avoids a declaration-merging duel between the two shapes while the React
+// avoids a declaration-merging duel between the two shapes while the pre-#542
 // scene is still on the branch.
 type Win = Record<string, unknown>;
 
@@ -586,11 +691,23 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     framePacing: { samples: 0, p50: 0, p95: 0, p99: 0, max: 0, over25ms: 0, over50ms: 0, longestStallMs: 0 },
     camera: { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0, fov: 58 },
     contextState: { kind: 'pending', backend: 'none' },
-    surface: { cssWidth: 0, cssHeight: 0, devicePixelRatio: 1, scale: 1, width: 0, height: 0, antialias: 'none' },
+    surface: {
+      cssWidth: 0,
+      cssHeight: 0,
+      devicePixelRatio: 1,
+      scale: 1,
+      width: 0,
+      height: 0,
+      antialias: 'none',
+      renderScale: 1,
+      governorSteps: 0,
+      cascadesShed: 0,
+      tierDropDue: false,
+    },
     pos: { x: 0, y: 0, z: 0, progress: 0 },
     route: { hasCurve: false, totalDistance: 0, curveLength: 0 },
     clearance: { min: 0, samples: 0, current: null, oarReachM: OAR_REACH_METRES },
-    foliage: { trees: 0, meshes: 0, drawn: 0, draws: 0 },
+    foliage: { trees: 0, meshes: 0, drawn: 0, draws: 0, farDrawn: 0, speciesDrawn: 0, biome: null },
     scenery: {
       pools: [],
       dispatchCount: 0,
@@ -604,7 +721,10 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       failedIds: [],
       frame: 0,
       reveals: [],
+      visibleReveals: 0,
       nearStartIds: [],
+      startVisibleIds: [],
+      lateShaderCompiles: 0,
       registeredAtFirstFrame: null,
       composed: [],
     },
@@ -650,7 +770,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
       screenBounds: null,
       clearRect: { left: 0, top: 0, right: 0, bottom: 0 },
     },
-    crew: { cadenceSpm: 0, strokePhase: 0, amplitude: 0, rowers: 1 },
+    crew: { cadenceSpm: 0, strokePhase: 0, amplitude: 0, rowers: 1, monitorSplit: '', monitorRate: '' },
     ghostMeters: { value: 0, active: false },
     // #986 — four scratch handles so a test harness can read slot 1..4
      // without caring whether the engine rendered them this frame. The
@@ -660,6 +780,10 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     fleet: { model: 'none', members: [] },
     speed: { value: 0 },
     banner: { visible: false, message: '', variant: '' },
+    coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false },
+    wildlife: { total: 0, drawn: 0, scattered: 0, kitFailed: 0, near: [] },
+    figures: { total: 0, drawn: 0, parts: 0, kitFailed: 0, near: [], startVenue: null },
+    waterState: { name: 'flat', windStrength: 0, waveScale: 1, chopScale: 1, sprayScale: 1, updates: 0 },
     conditions: {
       name: 'default',
       sunElevationDeg: 0,
@@ -710,6 +834,10 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     // banner. The engine owns the message copy (D2-a).
     w['__ROWER3D_BANNER'] = handles.banner;
     w['__ROWER3D_CONDITIONS'] = handles.conditions;
+    w['__ROWER3D_WATER_STATE'] = handles.waterState;
+    w['__ROWER3D_WILDLIFE'] = handles.wildlife;
+    w['__ROWER3D_FIGURES'] = handles.figures;
+    w['__ROWER3D_COACH_LAUNCH'] = handles.coachLaunch;
   }
   return handles;
 };
@@ -799,6 +927,12 @@ export const releaseTelemetry = (handles?: TelemetryHandles): void => {
     '__ROWER3D_BANNER',
     '__ROWER3D_CONDITIONS',
     '__ROWER3D_SET_CONDITIONS',
+    '__ROWER3D_WATER_STATE',
+    '__ROWER3D_SET_WATER_STATE',
+    '__ROWER3D_WILDLIFE',
+    '__ROWER3D_PLACE_BIRD',
+    '__ROWER3D_FIGURES',
+    '__ROWER3D_COACH_LAUNCH',
   ]) {
     delete w[key];
   }

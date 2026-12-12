@@ -5,19 +5,19 @@
  * the half-circle flush with the end of the channel so the banks meet
  * the diameter.
  *
- * Geometry (#1033 D "Reuse a02 buoy, R=20m"):
- *   - The disc is centred on the terminus itself, straight edge
- *     perpendicular to the route tangent. The two ends of the diameter
- *     meet the left/right bank strips (`WATER_HALF_WIDTH_M`).
+ * Geometry (#1033, #1183 D6):
+ *   - The straight edge is the river's waterline across the terminus,
+ *     perpendicular to the route tangent, so its two ends are the bank
+ *     strips' last inner vertices and the diameter is the river's width
+ *     there. The disc is centred on that waterline's midpoint.
  *   - The curved rim extends into the half-plane on the far side of the
  *     finish line (`outwardAngle` on the basin footprint); for the finish
  *     basin the outward direction is +tangent, for the start basin −tangent.
- *   - The buoy (`a02-buoy-turn-cylinder`) sits in the middle of the
- *     half-disc, `BASIN_BUOY_OFFSET_M` out from the terminus along
+ *   - The buoy (`a02-buoy-turn-cylinder`) sits out from the terminus along
  *     `outwardAngle` (`basinBuoyPosition`). The scull leaves the terminus,
- *     loops round it at `BASIN_TURN_RADIUS_M` and comes back to the
- *     terminus heading the other way (`basinTurn.ts`). The whole turn
- *     stays inside the half-disc.
+ *     loops round it and comes back to the terminus heading the other way
+ *     (`basinTurn.ts`). `basinTurnFor` sizes buoy and loop so the whole
+ *     turn stays inside the smaller half-disc.
  *
  * `buildBasinDisc` emits the half-disc as a centred fan over `[outwardAngle
  * − π/2, outwardAngle + π/2]`, packed with the same vertex layout as
@@ -27,29 +27,35 @@
 
 import { RouteCurve } from '../math/curve';
 import { vec3, type Vec3 } from '../math/vec3';
-import { WATER_SURFACE_Y, type WaterStripGeometry } from './waterStrip';
+import { DEFAULT_WATER_HALF_WIDTH_M, WATER_SURFACE_Y, type WaterEdges, type WaterStripGeometry } from './waterStrip';
 
 /**
- * #1033 D ("R=20m") — half-disc radius chosen to match the default water
- * channel half-width, so the two ends of the diameter meet the bank strips
- * seamlessly. Was 25 m under #748 (full disc one radius past the terminus).
+ * Radius of a basin when the route carries no water edges: half the default
+ * channel width, so the diameter still meets the bank strips. #1183 D6 (Dan,
+ * 11 Dec): every basin's diameter matches the river's own width at its end
+ * of the course (`basinsForCurve`), so this is a fallback only.
  */
-export const BASIN_RADIUS_M = 20;
+export const BASIN_RADIUS_M = DEFAULT_WATER_HALF_WIDTH_M;
 
-/** How far into the half-disc the turning buoy sits: its middle. */
-export const BASIN_BUOY_OFFSET_M = BASIN_RADIUS_M / 2;
+/** How far into the half-disc the turning buoy sits on a full-size basin. */
+export const BASIN_BUOY_OFFSET_M = 10;
 
-/** Radius of the scull's loop round the buoy. Buoy offset + loop radius
- *  (15 m) and the loop's width (±5 m) stay inside the 20 m half-disc. */
+/** Radius of the scull's loop round the buoy on a full-size basin. Buoy
+ *  offset + loop radius (15 m) and the loop's width (±5 m) stay inside a
+ *  20 m half-disc; a smaller basin scales both down (`basinTurnFor`). */
 export const BASIN_TURN_RADIUS_M = 5;
 
 /** Default rim resolution for the basin half-disc. 32 keeps the arc smooth
  * at 20 m radius without blowing the water pass index budget. */
 export const DEFAULT_BASIN_SEGMENTS = 32;
 
+/** Ends of the course closer than this are the same point: a lap, no basin. */
+const LOOP_ENDS_METRES = 1;
+
 export interface BasinFootprint {
-  /** Disc centre on the water plane (Y = `WATER_SURFACE_Y`). Under #1033
-   *  this is the terminus itself — the midpoint of the straight edge. */
+  /** Disc centre on the water plane (Y = `WATER_SURFACE_Y`): the midpoint of
+   *  the river's waterline across the terminus (#1183), which is the
+   *  terminus itself when the two banks are equally far from the route. */
   center: Vec3;
   radius: number;
   /** Route heading at the terminus, radians, `atan2(tangentX, tangentZ)`. */
@@ -61,54 +67,89 @@ export interface BasinFootprint {
    * extends backwards beyond the start line).
    */
   outwardAngle: number;
+  /** The route's own end point, where the scull starts its turn and the
+   *  buoy is measured from. Omitted → `center`. */
+  terminus?: Vec3;
 }
 
-export interface BasinsForRouteOptions {
+export interface TerminusBasins {
+  start: BasinFootprint;
+  finish: BasinFootprint;
+}
+
+export interface BasinsForCurveOptions {
+  /** Per-progress shore widths, as given to the water strip. Omitted →
+   *  symmetric `DEFAULT_WATER_HALF_WIDTH_M`, the strip's own default. */
+  edgesForProgress?: (progress: number) => WaterEdges;
+  /** Forces one radius on both basins (smoke pages and tests). */
   radius?: number;
+  /** A lap course: no basins. */
   closed?: boolean;
 }
 
+const terminusBasin = (
+  curve: RouteCurve,
+  t: 0 | 1,
+  edges: WaterEdges,
+  radius: number | undefined,
+): BasinFootprint => {
+  const s = curve.sample(t);
+  const len = Math.hypot(s.tangent[0], s.tangent[2]) || 1;
+  const tx = s.tangent[0] / len;
+  const tz = s.tangent[2] / len;
+  // The water strip's perpendicular (tangent × up): its left vertex sits at
+  // `position − perp·left`, its right at `position + perp·right`.
+  const perpX = -tz;
+  const perpZ = tx;
+  const shift = (edges.right - edges.left) / 2;
+  const angle = s.angle ?? Math.atan2(tx, tz);
+  return {
+    center: vec3(s.position[0] + perpX * shift, WATER_SURFACE_Y, s.position[2] + perpZ * shift),
+    radius: radius ?? Math.max(0, (edges.left + edges.right) / 2),
+    tangentAngle: angle,
+    outwardAngle: t === 0 ? angle + Math.PI : angle,
+    terminus: vec3(s.position[0], WATER_SURFACE_Y, s.position[2]),
+  };
+};
+
 /**
- * Two basins per route, one at each terminus. On a closed loop the start and
- * finish share a terminus; the two basins coincide and callers de-duplicate
- * by comparing centres.
+ * #1183 FR1 / D6 — the two half-disc basins of a course. Each diameter is
+ * the river's own waterline across its terminus, so the bank strips end on
+ * the diameter's two ends and the rim leaves the bank tangentially: no gap,
+ * no overlap, no square shoulders. Null on a lap course (the two ends meet)
+ * or a curve too short to have ends.
+ */
+export const basinsForCurve = (
+  curve: RouteCurve | null,
+  options: BasinsForCurveOptions = {},
+): TerminusBasins | null => {
+  if (!curve || curve.length < 2 || options.closed) return null;
+  const a = curve.sample(0).position;
+  const b = curve.sample(1).position;
+  const ax = a[0];
+  const az = a[2];
+  if (Math.hypot(b[0] - ax, b[2] - az) < LOOP_ENDS_METRES) return null;
+  const edgesAt = options.edgesForProgress
+    ?? ((): WaterEdges => ({ left: DEFAULT_WATER_HALF_WIDTH_M, right: DEFAULT_WATER_HALF_WIDTH_M }));
+  return {
+    start: terminusBasin(curve, 0, edgesAt(0), options.radius),
+    finish: terminusBasin(curve, 1, edgesAt(1), options.radius),
+  };
+};
+
+export type BasinsForRouteOptions = BasinsForCurveOptions;
+
+/**
+ * Two basins per route, one at each terminus, from the route's control
+ * points. A lap course (or a degenerate route) gets zero-radius basins,
+ * which every consumer skips.
  */
 export const basinsForRoute = (
   points: readonly Vec3[],
   options: BasinsForRouteOptions = {},
-): { start: BasinFootprint; finish: BasinFootprint } => {
-  const radius = options.radius ?? BASIN_RADIUS_M;
-  if (points.length < 2) {
-    return {
-      start: zeroBasin(),
-      finish: zeroBasin(),
-    };
-  }
-  const curve = new RouteCurve(points, options.closed ?? false);
-  const startSample = curve.sample(0);
-  const finishSample = curve.sample(1);
-  // #1033 — each basin is centred on its terminus itself (the midpoint of
-  // the straight edge of the half-disc). The curved rim extends in the
-  // half-plane away from the route: −tangent at the start, +tangent at the
-  // finish.
-  const startAngle = startSample.angle ?? 0;
-  const finishAngle = finishSample.angle ?? 0;
-  const startCenter = vec3(startSample.position[0], WATER_SURFACE_Y, startSample.position[2]);
-  const finishCenter = vec3(finishSample.position[0], WATER_SURFACE_Y, finishSample.position[2]);
-  return {
-    start: {
-      center: startCenter,
-      radius,
-      tangentAngle: startAngle,
-      outwardAngle: startAngle + Math.PI,
-    },
-    finish: {
-      center: finishCenter,
-      radius,
-      tangentAngle: finishAngle,
-      outwardAngle: finishAngle,
-    },
-  };
+): TerminusBasins => {
+  const curve = points.length >= 2 ? new RouteCurve(points, options.closed ?? false) : null;
+  return basinsForCurve(curve, options) ?? { start: zeroBasin(), finish: zeroBasin() };
 };
 
 const zeroBasin = (): BasinFootprint => ({
@@ -118,15 +159,46 @@ const zeroBasin = (): BasinFootprint => ({
   outwardAngle: 0,
 });
 
-/** Where the basin's turning buoy sits: `BASIN_BUOY_OFFSET_M` along the
- *  outward direction from the terminus. Not on the terminus itself, where
- *  it sat under the boat's start pose and was never seen. */
-export const basinBuoyPosition = (basin: BasinFootprint): Vec3 =>
-  vec3(
-    basin.center[0] + Math.sin(basin.outwardAngle) * Math.min(BASIN_BUOY_OFFSET_M, basin.radius),
+/** Room the scull has for its turn: the basin's radius less how far the
+ *  terminus sits off the disc's centre (an asymmetric river). */
+const turnRoom = (basin: BasinFootprint): number => {
+  const t = basin.terminus ?? basin.center;
+  return basin.radius - Math.hypot(t[0] - basin.center[0], t[2] - basin.center[2]);
+};
+
+export interface BasinTurnSize {
+  /** Buoy distance out from the terminus, metres. */
+  offset: number;
+  /** Radius of the scull's loop round the buoy, metres. */
+  radius: number;
+}
+
+/**
+ * #1183 FR6 — the turn that fits both basins: full size (buoy 10 m out,
+ * 5 m loop) where there is room, else scaled so the whole teardrop stays
+ * within 3/4 of the room the smaller basin leaves.
+ */
+export const basinTurnFor = (basins: TerminusBasins | null): BasinTurnSize => {
+  if (!basins) return { offset: BASIN_BUOY_OFFSET_M, radius: BASIN_TURN_RADIUS_M };
+  const room = Math.max(0, Math.min(turnRoom(basins.start), turnRoom(basins.finish)));
+  if (!(room > 0)) return { offset: BASIN_BUOY_OFFSET_M, radius: BASIN_TURN_RADIUS_M };
+  return {
+    offset: Math.min(BASIN_BUOY_OFFSET_M, room / 2),
+    radius: Math.min(BASIN_TURN_RADIUS_M, room / 4),
+  };
+};
+
+/** Where the basin's turning buoy sits: `offset` out along the outward
+ *  direction from the terminus (the centre of the scull's loop). */
+export const basinBuoyPosition = (basin: BasinFootprint, offset = BASIN_BUOY_OFFSET_M): Vec3 => {
+  const t = basin.terminus ?? basin.center;
+  const d = Math.min(offset, basin.radius);
+  return vec3(
+    t[0] + Math.sin(basin.outwardAngle) * d,
     WATER_SURFACE_Y,
-    basin.center[2] + Math.cos(basin.outwardAngle) * Math.min(BASIN_BUOY_OFFSET_M, basin.radius),
+    t[2] + Math.cos(basin.outwardAngle) * d,
   );
+};
 
 export interface BuildBasinDiscOptions {
   /** Rim subdivisions; default 32. */
@@ -184,7 +256,10 @@ export const buildBasinDisc = (
     positions[o + 1] = WATER_SURFACE_Y;
     positions[o + 2] = z;
     const s = (i + 1) * 2;
-    shore[s] = basin.radius * 2;
+    // #1183 FR2 — the rim is the shore: 0 m to it, so the water shader's
+    // `min(shore.x, shore.y)` foam band and near-bank tint run round the
+    // basin as they do along the river's banks.
+    shore[s] = 0;
     shore[s + 1] = basin.radius * 2;
   }
 
@@ -208,35 +283,12 @@ export const buildBasinDisc = (
 export const appendBasinDiscsToStrip = (
   strip: WaterStripGeometry,
   curve: RouteCurve | null,
-  options: { radius?: number; segments?: number; closed?: boolean } = {},
+  options: BasinsForCurveOptions & { segments?: number } = {},
 ): WaterStripGeometry => {
-  if (!curve || curve.length < 2) return strip;
-  // Pull the terminus tangents + positions off the existing curve sample so
-  // we don't rebuild it. basinsForRoute expects control points, so sample
-  // the curve directly instead.
-  const radius = options.radius ?? BASIN_RADIUS_M;
-  const startSample = curve.sample(0);
-  const finishSample = curve.sample(1);
-  const startAngle = startSample.angle ?? 0;
-  const finishAngle = finishSample.angle ?? 0;
-  // #1033 — half-disc centred on the terminus (midpoint of the straight
-  // edge), curved rim extending outward: back along −tangent at the start,
-  // forward along +tangent at the finish.
-  const start: BasinFootprint = {
-    center: vec3(startSample.position[0], WATER_SURFACE_Y, startSample.position[2]),
-    radius,
-    tangentAngle: startAngle,
-    outwardAngle: startAngle + Math.PI,
-  };
-  const finish: BasinFootprint = {
-    center: vec3(finishSample.position[0], WATER_SURFACE_Y, finishSample.position[2]),
-    radius,
-    tangentAngle: finishAngle,
-    outwardAngle: finishAngle,
-  };
-  const startDisc = buildBasinDisc(start, { segments: options.segments });
-  const finishDisc = buildBasinDisc(finish, { segments: options.segments });
-
+  const basins = basinsForCurve(curve, options);
+  if (!basins) return strip;
+  const startDisc = buildBasinDisc(basins.start, { segments: options.segments });
+  const finishDisc = buildBasinDisc(basins.finish, { segments: options.segments });
   const stripVerts = strip.positions.length / 3;
   const startVerts = startDisc.positions.length / 3;
   const finishVerts = finishDisc.positions.length / 3;

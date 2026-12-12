@@ -9,7 +9,7 @@
   Row screen passes just `route`; `highlightMode` / `progressPercent` are used
   by the workout activity-map overlay in a later slice. DOM, class names and
   the drawing are kept verbatim so the specs that assert around the map keep
-  passing; the React memo becomes `$derived` and the draw/resize effects become
+  passing; the pre-#542 memo becomes `$derived` and the draw/resize effects become
   `$effect`s.
 
   #738: the drawing lives in `routeMapDraw.ts`. With no tile source (by
@@ -21,6 +21,7 @@
   import { latLngToMeters } from '../utils/geoUtils';
   import { drawRouteMap } from './routeMapDraw';
   import type { WaterRoute } from '../types/index';
+  import type { NamedPlace } from '../scenery/namedPlaces';
   import './RouteMap.css';
 
   interface Props {
@@ -28,9 +29,11 @@
     highlightMode?: boolean;
     /** 0-100, percentage of route completed. */
     progressPercent?: number;
+    /** #1146 FR6 — named bridges and rowing clubs to label. */
+    places?: readonly NamedPlace[];
   }
 
-  let { route, highlightMode, progressPercent }: Props = $props();
+  let { route, highlightMode, progressPercent, places = [] }: Props = $props();
 
   let canvas = $state<HTMLCanvasElement | undefined>(undefined);
   // Rendered canvas size, kept in state so the draw effect re-runs on resize.
@@ -45,6 +48,7 @@
         points: [] as { x: number; y: number }[],
         bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0, width: 0, height: 0 },
         landLegs: [] as { from: { x: number; y: number }; to: { x: number; y: number } }[],
+        placePoints: [] as { x: number; y: number; name: string }[],
       };
     }
 
@@ -78,13 +82,15 @@
       to: toMetres(crossing.to),
     }));
 
-    return { points: meterPoints, bounds: { minX, maxX, minY, maxY, width, height }, landLegs };
+    const placePoints = places.map((p) => ({ ...toMetres(p), name: p.name }));
+
+    return { points: meterPoints, bounds: { minX, maxX, minY, maxY, width, height }, landLegs, placePoints };
   });
 
   // Draw the route on canvas.
   $effect(() => {
     const el = canvas;
-    const { points, bounds, landLegs } = projection;
+    const { points, bounds, landLegs, placePoints } = projection;
     // Track these so the draw re-runs when they change.
     void canvasSize;
     const progress = progressPercent;
@@ -112,6 +118,7 @@
       progressPercent: progress,
       highlightMode: highlight,
       landLegs,
+      places: placePoints,
     });
   });
 

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '../../fixtures/crash-watch';
 import {
   installRideHarness,
+  pinGpuGovernor,
   pinTier,
   startDemoRide,
   waitForRideOutcome,
@@ -14,7 +15,7 @@ import {
  * basin disc. The basins only render when the row is configured to turn
  * around at the terminus (`turnsAround` in `rideLoop.ts`), which requires an
  * open route plus a loop of kind `free` / `time` / `distance > route`. The
- * demo row on Willowbrook is open, so seeding `virtualrow:ride-loop` with
+ * demo row on Charles is open, so seeding `virtualrow:ride-loop` with
  * `{ enabled: true, kind: 'free' }` before boot takes the engine's
  * `reversible` option on at attach time (`rideSession.turnAround`), and the
  * basin disc is drawn from `basinFootprint.ts` (#748 D2-a).
@@ -37,8 +38,13 @@ test.use({
     ...(process.env.PW_LOCAL_CHROME ? { executablePath: process.env.PW_LOCAL_CHROME } : {}),
     args: [
       '--enable-unsafe-webgpu',
-      '--enable-features=Vulkan',
-      '--use-angle=vulkan',
+      // The T4 / nvidia GPU runners (#671) need Vulkan + ANGLE's Vulkan backend
+      // to see WebGPU. Windows has no Vulkan ICD by default and declining the
+      // adapter breaks local recording from Dan's laptop (#1135, 2026-12-10),
+      // so gate these two flags to Linux.
+      ...(process.platform === 'linux'
+        ? ['--enable-features=Vulkan', '--use-angle=vulkan']
+        : []),
       '--no-sandbox',
       '--disable-dev-shm-usage',
     ],
@@ -122,11 +128,12 @@ async function hideOverlays(page: Page): Promise<void> {
 }
 
 for (const tier of TIERS) {
-  test(`willowbrook start basin at ${tier} renders the turning disc`, async ({ page }) => {
+  test(`demo start basin at ${tier} renders the turning disc`, async ({ page }) => {
     test.slow();
 
     await page.setViewportSize({ width: 1280, height: 720 });
     await installRideHarness(page);
+    await pinGpuGovernor(page);
     await pinTier(page, tier);
     await seedTurnaroundLoop(page);
     await seedOverheadCamera(page);

@@ -49,6 +49,30 @@ describe('Canvas3DHost', () => {
     expect(onLoadPhase).toHaveBeenCalledWith('crew', 'done');
   });
 
+  // #1187 FR6 — the ride page's tier probe hears each scene's warm-up cost.
+  it('forwards the warm-up cost to onWarmupCost', async () => {
+    const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
+    const onWarmupCost = vi.fn();
+    render(Canvas3DHost, { attach, onWarmupCost });
+    await Promise.resolve();
+    attach.mock.calls[0][1]!.onWarmupCost!({ p95Ms: 12, budgetMs: 16.7 });
+    expect(onWarmupCost).toHaveBeenCalledWith({ p95Ms: 12, budgetMs: 16.7 });
+  });
+
+  it('drops a warm-up cost from a scene that has been replaced', async () => {
+    const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
+    const onWarmupCost = vi.fn();
+    const { rerender } = render(Canvas3DHost, { attach, onWarmupCost, route: { id: 'a' }, tier: 'medium', rebuildOnRouteChange: true });
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    await rerender({ attach, onWarmupCost, route: { id: 'b' }, tier: 'low', rebuildOnRouteChange: true });
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(attach).toHaveBeenCalledTimes(2);
+    attach.mock.calls[0][1]!.onWarmupCost!({ p95Ms: 30, budgetMs: 16.7 });
+    expect(onWarmupCost).not.toHaveBeenCalled();
+    attach.mock.calls[1][1]!.onWarmupCost!({ p95Ms: 14, budgetMs: 16.7 });
+    expect(onWarmupCost).toHaveBeenCalledWith({ p95Ms: 14, budgetMs: 16.7 });
+  });
+
   it('passes the loading-screen check through to the engine (#803)', async () => {
     const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
     const loadingOverlayShown = vi.fn(() => true);
@@ -92,7 +116,7 @@ describe('Canvas3DHost', () => {
     ).toBe('unavailable');
   });
 
-  // The React scene took `enrichment` as a prop, so OSM water shape, shore
+  // The pre-#542 scene took `enrichment` as a prop, so OSM water shape, shore
   // widths and buildings re-dressed the course whenever they arrived
   // (Rower3D.tsx's `useMemo(..., [enrichment])` chain). The Svelte host
   // attached once in `onMount` and never looked at `route` again, so a rower
@@ -307,6 +331,31 @@ describe('Canvas3DHost', () => {
       await flush();
       expect(attach).toHaveBeenCalledTimes(1);
       expect(setConditions).toHaveBeenLastCalledWith('dusk');
+    });
+  });
+
+  // #1146 FR1/FR5 — the water state reaches the engine at attach and live.
+  describe('waterState', () => {
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    };
+
+    it('passes the water state to attach', async () => {
+      const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
+      render(Canvas3DHost, { attach, waterState: 'light-chop' });
+      await flush();
+      expect(attach.mock.calls[0][1]).toMatchObject({ waterState: 'light-chop' });
+    });
+
+    it('switches the running scene on change without reattaching', async () => {
+      const setWaterState = vi.fn();
+      const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn(), setWaterState }));
+      const { rerender } = render(Canvas3DHost, { attach, waterState: 'flat' });
+      await flush();
+      await rerender({ attach, waterState: 'headwind-chop' });
+      await flush();
+      expect(attach).toHaveBeenCalledTimes(1);
+      expect(setWaterState).toHaveBeenLastCalledWith('headwind-chop');
     });
   });
 

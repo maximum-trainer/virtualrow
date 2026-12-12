@@ -4,11 +4,11 @@
  * engine falls back to a canned chase camera for the smoke pages where
  * `getFrame` is absent.
  *
- * `ghost` is `GhostSource` from `src/components/rower3d/ghost.ts`; the
+ * `ghost` is `GhostSource` from `src/lib/scene/ghost.ts`; the
  * engine uses `ghostDistanceAt(ghost, elapsedSeconds)` to place the ghost.
  */
 
-import type { GhostSource } from '../../../components/rower3d/ghost';
+import type { GhostSource } from '../../scene/ghost';
 import type { CameraView } from './camera';
 
 export interface RideFrame {
@@ -31,8 +31,13 @@ export interface RideFrame {
    */
   extraGhosts?: readonly GhostSource[];
   /**
+   * #1146 FR4 — a structured workout is running: the coach launch shadows
+   * the boat. Optional; absent is a free row.
+   */
+  structuredWorkout?: boolean;
+  /**
    * Which of the four camera views the rig renders this frame (#328, restored
-   * post-React cutover). Optional for backward-compat: the smoke pages pass
+   * post-#542 cutover). Optional for backward-compat: the smoke pages pass
    * no frame and the engine falls back to the chase camera.
    */
   view?: CameraView;
@@ -48,4 +53,28 @@ export interface RideFrame {
    * and the engine defaults to +1.
    */
   startDirection?: 1 | -1;
+  /**
+   * #1128 — per-stroke drive and recovery times from the PM5 (0x0035, in
+   * seconds). The engine uses their ratio to warp the stroke phase so the
+   * drive is short and the recovery long, matching real sculling. Absent on
+   * the FTMS path and on pre-#1128 shells; the engine then falls back to a
+   * rate-curve derived driveFraction.
+   */
+  driveTimeSeconds?: number;
+  strokeRecoveryTimeSeconds?: number;
+  /**
+   * #1191 FR3 — the ghost's own clock, in seconds since the first stroke,
+   * minus explicit pauses (Pause button, BLE reconnect gap). Decoupled
+   * from `elapsedSeconds` so the ghost does not wait when the PM5 clock
+   * stops while the rower rests in Just Row. Absent on pre-#1191 shells;
+   * the engine then falls back to `elapsedSeconds` (old behaviour).
+   */
+  ghostElapsedSeconds?: number;
+  /**
+   * #1191 FR6 — one short label per ghost slot (index 0 is the HUD
+   * ghost, 1..N are extras), shown floating above the hull when the
+   * player is close enough to read it. Null, undefined, or an empty
+   * string mean no label for that slot. Optional on pre-#1191 shells.
+   */
+  ghostLabels?: readonly (string | null | undefined)[];
 }

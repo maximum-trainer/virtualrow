@@ -1,25 +1,24 @@
 import { waterBodyFromName } from '../utils/waterBodyFromName';
 import type { WaterRoute, Coordinate, RouteFormData } from '../types/index';
-import { WILLOWBROOK_ROUTE_ID } from '../../components/rower3d/sceneryTrack';
 import {
-  willowbrookRiverCoordinates,
-} from '../../data/seedRouteCoordinates';
+  DEMO_ROUTE_GEOMETRY,
+  DEMO_ROUTE_ID,
+  DEMO_ROUTE_NAME,
+  DEMO_ROUTE_RN_ID,
+  DEMO_ROUTE_RN_DISTANCE_M,
+} from '../../data/demoRouteCoordinates';
 import {
-  exceedsDropAllowance,
-  parseKMLCoordinateList,
-  type ParsedCoordinateList,
   polylineLengthMeters,
   resampleCoordinates,
 } from '../utils/coordinateUtils';
-import { parseGeoJsonTrack, parseGpxTrack } from '../utils/trackParsers';
-import { routeTotalDistanceMeters } from '../utils/geoUtils';
 import type { GeometrySource } from '../types/index';
+import { difficultyFromDistanceKm } from '../domain/routeTimeEstimate';
 
 /**
  * Maximum spacing between consecutive points on an imported route.
  *
- * Matches the bundled Willowbrook demo route (~50 m between points), which is
- * the density the 3D camera and progress tracking were tuned against.
+ * Matches the bundled demo route (~50 m between points), which is the
+ * density the 3D camera and progress tracking were tuned against.
  * rownative courses arrive as start/finish gate centroids — sometimes only two
  * points for a 5 km course — so they are densified to this before reaching the
  * engine. See issue #189.
@@ -51,20 +50,6 @@ export const GEOMETRY_SOURCE_TAG_PREFIX = 'geometry:';
  */
 export const DISTANCE_DISCREPANCY_THRESHOLD = 0.10;
 
-/** A parsed KML placemark with its coordinate sequence, ready to import as a route. */
-export interface KMLImportCandidate {
-  name: string;
-  description: string;
-  coordinates: Coordinate[];
-  /**
-   * Coordinates that were present in the file but unusable. Zero for a clean
-   * import; a small number means the file had junk rows that were skipped. An
-   * import where these exceed MAX_DROPPED_POINT_RATIO is refused outright, so
-   * this never reports a majority of the track (#191, KV-2).
-   */
-  droppedPoints: number;
-}
-
 export interface RownativeRouteImportData {
   id: string;
   name: string;
@@ -81,19 +66,6 @@ export interface RownativeRouteImportData {
   /** #753 FR1: gate centres where the course turns back. */
   stakeTurns?: Coordinate[];
 }
-
-/**
- * Discriminated union returned by importRouteFromKML:
- * - success: exactly one route was found and created
- * - error: the file could not be parsed or contained no valid routes
- * - selectionRequired: multiple placemarks found; caller must let the user choose one
- *   via finalizeKMLImport()
- */
-export type KMLImportResult =
-  | { status: 'success'; route: WaterRoute }
-  | { status: 'error'; error: string }
-  | { status: 'selectionRequired'; candidates: KMLImportCandidate[] };
-
 
 // Data service for water routes
 /**
@@ -123,7 +95,7 @@ const rownativeGeometryFields = (
   // and the engine's own total, and rounding to 10 m cannot do that. Cards
   // format it for display.
   const distanceKm = Math.round(polylineLengthMeters(data.coordinates)) / 1000;
-  const difficulty: WaterRoute['difficulty'] = distanceKm < 4 ? 'easy' : distanceKm < 7 ? 'moderate' : 'hard';
+  const difficulty: WaterRoute['difficulty'] = difficultyFromDistanceKm(distanceKm);
   const normalizedStatus = data.status?.trim().toLowerCase();
   const sourceTag = normalizedStatus ? `status:${normalizedStatus}` : undefined;
   const isGateChain = data.geometrySource === 'gate-chain';
@@ -157,42 +129,45 @@ export class RouteService {
   }
 
   private initializeMockRoutes(): void {
-    // Initialize with the single built-in demo route; additional rownative routes
-    // are still added dynamically via importRouteFromRownative().
+    // #1203 — the one built-in route is rownative course 142 (Charles River,
+    // DeWolfe to Soldiers Field Rev F), bundled so guests never reach the
+    // network. Its line is the one a signed-in import resolves
+    // (scripts/bake-demo-route-geometry.ts runs that import), and every field
+    // an import derives from a line — the 50 m resampling, distance, time,
+    // difficulty and tags — comes from the same rownativeGeometryFields, so
+    // the demo renders by the rules of a logged-in import of the course.
+    const line = DEMO_ROUTE_GEOMETRY;
+    const derived = rownativeGeometryFields({
+      id: DEMO_ROUTE_RN_ID,
+      name: DEMO_ROUTE_NAME,
+      coordinates: line.coordinates,
+      geometrySource: line.geometrySource,
+      ...(line.status ? { status: line.status } : {}),
+    });
     this.routes = [
       {
-        // Shared with the authored scenery track, which keys off this id (#232).
-        id: WILLOWBROOK_ROUTE_ID,
-        name: 'Willowbrook River',
-        description: 'A scenic journey down the meandering Willowbrook River. Begin in the forested highlands, glide through open wildflower meadows, navigate the rocky narrows, pass the quaint village waterfront, and finish where the river opens into a tranquil lake delta. The landscape transforms dramatically as you progress downstream.',
-        // Measured from the coordinates rather than stated. It said 5.0 while
-        // the 100 fixes below trace 6.71 km, so the card a rower reads before
-        // starting understated the row by a third and the time estimate
-        // derived from it was wrong by the same margin.
-        distance: Math.round(routeTotalDistanceMeters(willowbrookRiverCoordinates)) / 1000,
-        difficulty: 'easy',
-        location: 'Willowbrook Valley',
-        coordinates: willowbrookRiverCoordinates,
-        elevationGain: 15, // Gentle downhill flow
-        estimatedTime: Math.round(
-          (routeTotalDistanceMeters(willowbrookRiverCoordinates) / 1000 / 3.5) * 60,
-        ),
-        tags: ['river', 'scenic', 'nature', 'varied-terrain', 'beginner-friendly', 'forest', 'meadow', 'village', 'lake'],
-        // #712 FR4 — authored biome schedule so the ride shows the narrative the
-        // description already sells, independent of whether Overpass is reachable.
-        // Bands match the five section comments in `seedRouteCoordinates.ts`:
-        // section 1 (forest headwaters) / 2 (open meadows) / 3 (rocky narrows) /
-        // 4 (village waterfront) / 5 (lake delta). Measured route length is
-        // ~6710 m; the last band's `toMeters` is set generously so a future
-        // length tweak still lands in the final band.
-        sceneryOverrides: [
-          { fromMeters: 0, toMeters: 1340, profile: 'forest-medium' },
-          { fromMeters: 1340, toMeters: 2680, profile: 'farmland' },
-          { fromMeters: 2680, toMeters: 4020, profile: 'scrub' },
-          { fromMeters: 4020, toMeters: 5360, profile: 'village' },
-          { fromMeters: 5360, toMeters: 100_000, profile: 'wetland' },
-        ],
-        createdAt: new Date('2024-12-07'),
+        // Kept as '1' so persisted guest sessions still resolve.
+        id: DEMO_ROUTE_ID,
+        name: DEMO_ROUTE_NAME,
+        description:
+          'The Charles River course from the DeWolfe boathouse to the Soldiers Field posts, upriver past the Harvard business school bank and under Weeks Bridge. Bundled with the app so it rows without an account. (rownative course ' +
+          DEMO_ROUTE_RN_ID +
+          ')',
+        distance: derived.distanceKm,
+        difficulty: derived.difficulty,
+        location: 'Charles River, Boston, MA',
+        coordinates: derived.coordinates,
+        elevationGain: 0,
+        estimatedTime: derived.estimatedTimeMin,
+        tags: derived.tags,
+        source: 'rownative',
+        externalId: DEMO_ROUTE_RN_ID,
+        externalDistanceMeters: DEMO_ROUTE_RN_DISTANCE_M,
+        geometrySource: line.geometrySource,
+        ...(line.geometryWarnings.length ? { geometryWarnings: [...line.geometryWarnings] } : {}),
+        ...(line.landCrossings.length ? { landCrossings: [...line.landCrossings] } : {}),
+        ...(line.stakeTurns.length ? { stakeTurns: [...line.stakeTurns] } : {}),
+        createdAt: new Date('2026-12-10'),
       },
     ];
   }
@@ -252,218 +227,9 @@ export class RouteService {
     return newRoute;
   }
 
-  // Parse GPX XML into coordinates (trkpt or rtept)
-  private parseGPX(gpxXml: string): Coordinate[] {
-    try {
-      return parseGpxTrack(gpxXml).coordinates;
-    } catch {
-      return [];
-    }
-  }
-
-  // Parse GeoJSON string into coordinates (LineString / MultiLineString)
-  private parseGeoJSON(geojsonStr: string): Coordinate[] {
-    try {
-      return parseGeoJsonTrack(geojsonStr).coordinates;
-    } catch {
-      return [];
-    }
-  }
-
-  // Import route from a GPX string with metadata
-  importRouteFromGPX(gpxXml: string, meta: { name: string; difficulty: 'easy' | 'moderate' | 'hard'; location?: string; tags?: string[]; imageUrl?: string }): WaterRoute | undefined {
-    const coords = this.parseGPX(gpxXml);
-    if (coords.length === 0) return undefined;
-    
-    const routeData: RouteFormData = {
-      name: meta.name,
-      description: meta.name,
-      location: meta.location || 'Imported',
-      difficulty: meta.difficulty,
-      coordinates: coords,
-      tags: meta.tags || [],
-      imageUrl: meta.imageUrl,
-    };
-    return this.createRoute(routeData);
-  }
-
-  // Import route from a GeoJSON string
-  importRouteFromGeoJSON(geojsonStr: string, meta: { name: string; difficulty: 'easy' | 'moderate' | 'hard'; location?: string; tags?: string[]; imageUrl?: string }): WaterRoute | undefined {
-    const coords = this.parseGeoJSON(geojsonStr);
-    if (coords.length < 2) return undefined;
-    
-    const routeData: RouteFormData = {
-      name: meta.name,
-      description: meta.name,
-      location: meta.location || 'Imported',
-      difficulty: meta.difficulty,
-      coordinates: coords,
-      tags: meta.tags || [],
-      imageUrl: meta.imageUrl,
-    };
-    return this.createRoute(routeData);
-  }
-
   private calculateRouteDistance(coordinates: Coordinate[]): number {
     // One geodesic for the whole app (issue #194 R-9) — see distanceBetweenMeters.
     return parseFloat((polylineLengthMeters(coordinates) / 1000).toFixed(1));
-  }
-
-  // ── KML import ──────────────────────────────────────────────────────────
-
-  /**
-   * Parse the text content of a KML <coordinates> element.
-   *
-   * Each tuple is "lng,lat[,alt]"; altitude is ignored. Tuples that are not
-   * finite numbers or fall outside WGS-84 bounds are dropped and counted — the
-   * caller refuses the import if too many of them are (#191, KV-2).
-   */
-  private parseKMLCoordinates(text: string): ParsedCoordinateList {
-    return parseKMLCoordinateList(text);
-  }
-
-  /**
-   * Parse a KML 2.2 file and return import candidates.
-   * Each Placemark containing at least one LineString becomes one candidate.
-   *
-   * - Single candidate  → status 'success', route created immediately.
-   * - Multiple candidates → status 'selectionRequired'; call finalizeKMLImport() after the
-   *   user has chosen.
-   * - Parse/validation failure → status 'error'.
-   */
-  importRouteFromKML(
-    kmlString: string,
-    meta: {
-      name?: string;
-      difficulty?: 'easy' | 'moderate' | 'hard';
-      location?: string;
-      tags?: string[];
-    }
-  ): KMLImportResult {
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(kmlString, 'application/xml');
-
-      // DOMParser returns a parseerror element instead of throwing
-      if (doc.getElementsByTagName('parsererror').length > 0) {
-        return { status: 'error', error: 'Invalid XML: the file could not be parsed.' };
-      }
-
-      const root = doc.documentElement;
-      if (!root || root.localName.toLowerCase() !== 'kml') {
-        return { status: 'error', error: 'Not a KML file: the root element must be <kml>.' };
-      }
-
-      // Document-level fallback name/description (used when Placemark has none)
-      const docEl = doc.getElementsByTagNameNS('*', 'Document')[0];
-      const docName = docEl?.getElementsByTagNameNS('*', 'name')[0]?.textContent?.trim() ?? '';
-      const docDesc = docEl?.getElementsByTagNameNS('*', 'description')[0]?.textContent?.trim() ?? '';
-
-      const placemarkEls = Array.from(doc.getElementsByTagNameNS('*', 'Placemark'));
-      if (placemarkEls.length === 0) {
-        return { status: 'error', error: 'No <Placemark> elements found in the KML file.' };
-      }
-
-      const candidates: KMLImportCandidate[] = [];
-
-      for (const placemark of placemarkEls) {
-        const lineStrings = Array.from(placemark.getElementsByTagNameNS('*', 'LineString'));
-        if (lineStrings.length === 0) continue;
-
-        const name =
-          placemark.getElementsByTagNameNS('*', 'name')[0]?.textContent?.trim() ||
-          docName ||
-          meta.name ||
-          'KML Route';
-        const description =
-          placemark.getElementsByTagNameNS('*', 'description')[0]?.textContent?.trim() ||
-          docDesc ||
-          '';
-
-        // Merge coordinates from all LineStrings within this single Placemark
-        const coords: Coordinate[] = [];
-        let dropped = 0;
-        let total = 0;
-        for (const ls of lineStrings) {
-          const coordsText =
-            ls.getElementsByTagNameNS('*', 'coordinates')[0]?.textContent ?? '';
-          const parsed = this.parseKMLCoordinates(coordsText);
-          coords.push(...parsed.coordinates);
-          dropped += parsed.dropped;
-          total += parsed.total;
-        }
-
-        // A file this broken is not the file the user meant. Importing the
-        // readable tenth of it as though it were the whole route is worse than
-        // saying so.
-        if (exceedsDropAllowance({ coordinates: coords, dropped, total })) {
-          return {
-            status: 'error',
-            error:
-              `Could not read ${dropped} of ${total} coordinates in "${name}". ` +
-              'They are malformed or outside valid latitude/longitude range, ' +
-              'which usually means the file is truncated or in a different ' +
-              'coordinate system.',
-          };
-        }
-
-        if (coords.length >= 2) {
-          candidates.push({ name, description, coordinates: coords, droppedPoints: dropped });
-        }
-      }
-
-      if (candidates.length === 0) {
-        return {
-          status: 'error',
-          error:
-            'No valid route found in the KML file. Each <LineString> must contain at least 2 coordinate points with valid lat/lng values.',
-        };
-      }
-
-      if (candidates.length === 1) {
-        const route = this.createRoute({
-          name: meta.name || candidates[0].name,
-          description: candidates[0].description,
-          location: meta.location || 'Imported',
-          difficulty: meta.difficulty || 'moderate',
-          coordinates: candidates[0].coordinates,
-          tags: meta.tags ?? ['imported', 'kml'],
-          source: 'imported',
-        });
-        return { status: 'success', route };
-      }
-
-      return { status: 'selectionRequired', candidates };
-    } catch (e) {
-      return {
-        status: 'error',
-        error: 'Failed to parse KML file: ' + (e instanceof Error ? e.message : String(e)),
-      };
-    }
-  }
-
-  /**
-   * Create a WaterRoute from a KML candidate selected by the user after a
-   * selectionRequired result.
-   */
-  finalizeKMLImport(
-    candidate: KMLImportCandidate,
-    meta: {
-      name?: string;
-      difficulty?: 'easy' | 'moderate' | 'hard';
-      location?: string;
-      tags?: string[];
-    }
-  ): WaterRoute {
-    return this.createRoute({
-      name: meta.name || candidate.name,
-      description: candidate.description,
-      location: meta.location || 'Imported',
-      difficulty: meta.difficulty || 'moderate',
-      coordinates: candidate.coordinates,
-      tags: meta.tags ?? ['imported', 'kml'],
-      source: 'imported',
-    });
   }
 
   /** Find a previously imported route by its originating rownative course id. */
@@ -504,6 +270,10 @@ export class RouteService {
     update: Pick<RownativeRouteImportData, 'coordinates' | 'geometrySource' | 'geometryWarnings'>
       & Pick<WaterRoute, 'landCrossings'>,
   ): WaterRoute | undefined {
+    // The bundled demo route is pinned (#1203): even though it carries
+    // source='rownative' + externalId='142' so the signed-in picker can find it,
+    // its geometry is baked into the app and must not be swapped in place.
+    if (routeId === DEMO_ROUTE_ID) return undefined;
     const route = this.routes.find((r) => r.id === routeId);
     if (!route || route.source !== 'rownative' || update.coordinates.length < 2) return undefined;
     const status = route.tags.find((t) => t.startsWith('status:'))?.slice('status:'.length);

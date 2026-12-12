@@ -28,8 +28,9 @@ interface GltfNode {
 }
 
 interface GltfJson {
-  meshes?: Array<{ primitives?: Array<{ attributes?: Record<string, number> }> }>;
+  meshes?: Array<{ primitives?: Array<{ attributes?: Record<string, number>; indices?: number }> }>;
   accessors?: Array<{
+    count?: number;
     type?: string;
     componentType?: number;
     normalized?: boolean;
@@ -359,4 +360,22 @@ const measureSubtrees = (
   return measured
     ? { min, max, x: max[0] - min[0], y: max[1] - min[1], z: max[2] - min[2] }
     : null;
+};
+
+/**
+ * #1142 FR2 — triangles a GLB draws: every primitive of every mesh a node
+ * uses, counted once per node that uses it (indices, else positions, / 3).
+ */
+export const glbTriangleCount = (glb: Buffer): number => {
+  const json = parseGlbJson(glb);
+  let total = 0;
+  for (const node of json.nodes ?? []) {
+    if (node.mesh === undefined) continue;
+    for (const prim of json.meshes?.[node.mesh]?.primitives ?? []) {
+      const accessor = prim.indices ?? prim.attributes?.['POSITION'];
+      const count = accessor === undefined ? 0 : (json.accessors?.[accessor]?.count ?? 0);
+      total += Math.floor(count / 3);
+    }
+  }
+  return total;
 };

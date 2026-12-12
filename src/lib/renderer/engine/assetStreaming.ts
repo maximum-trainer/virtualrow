@@ -1,0 +1,768 @@
+/**
+ * #1141 FR1 — the scene's asset loading and streaming: the scull GLBs (one
+ * mesh per articulated node), the scenery kit GLBs (decoded off-thread, then
+ * registered with the kit-mesh pass inside a per-frame budget), the stream
+ * plan that fetches models as the boat nears them and frees the ones it has
+ * left, and the start set the first frame waits for.
+ *
+ * Split out of `rideScene.ts`. `createSceneryLoader` is built once the
+ * passes exist; `createSceneryStreaming` once the course is placed. Both run
+ * in the same order, and on the same frames, as the single-file scene did.
+ */
+
+/// <reference types="@webgpu/types" />
+
+import { mat4, mat4Identity, type Mat4 } from '../math/mat4';
+import type { RouteCurve } from '../math/curve';
+import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
+import type { SceneryInstance, SceneryMeshPass } from '../passes/sceneryMesh';
+import { revealAlpha, computeRevealVisibility } from '../passes/sceneryReveal';
+import {
+  classifyPaintSlot,
+  tintPrimitiveColors,
+  isCrewNodeVisible,
+  type CrewPalette,
+} from '../plan/crewPalette';
+import { INSTANCE_CELL_METRES } from '../plan/instanceCells';
+import { sceneryCastsShadowFor, sceneryDrawDistanceFor, sceneryShadowDistanceFor } from '../plan/sceneryDrawDistance';
+import { mergeNodeGeometry } from '../plan/scullNodeMerge';
+import { bladeUvs, carbonUvs, screenUvs } from '../plan/scullSurfaceUvs';
+import {
+  createStrokeMonitor,
+  MONITOR_HEIGHT,
+  MONITOR_WIDTH,
+  rasterStrokeMonitor,
+  STROKE_MONITOR_NODE,
+  strokeMonitorReadout,
+} from '../plan/strokeMonitor';
+import {
+  createGlbDecoderPool,
+  type GlbDecoderPool,
+  type GlbDecoderPoolOptions,
+} from '../../scenery/glbDecoderPool';
+import GlbDecodeWorker from '../../scenery/glbDecodeWorker?worker';
+import type { SceneryLook } from '../../scenery/glbDecodeWorker';
+import { silhouetteBaseId, silhouetteRowOf } from '../../scenery/distantSilhouettes';
+import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
+import { assetUrl } from '../../utils/assetUrl';
+import { loadSceneryManifest } from '../../utils/sceneryManifest';
+import type { CameraRigState } from './camera';
+import type { PlacementState } from './characterPlacement';
+import type { FrameUniforms } from './frameGraph';
+import { loadKitAlbedo } from './kitTextureLoader';
+import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
+import { emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
+import { sceneryFolderFor } from './sceneryFolder';
+import {
+  createRegistrationQueue,
+  FIRST_FRAME_LOOKAHEAD_METERS,
+  planSceneryStream,
+  sceneryModelsToLoad,
+  sceneryModelsToUnload,
+  SCENERY_REGISTER_BUDGET_MS,
+  streamLookaheadMeters,
+  streamNeedsRecheck,
+  type SceneryStreamEntry,
+  type StreamLook,
+  type CurveDistanceSample,
+} from './sceneryStreamPlan';
+import { MAX_EXTRA_GHOSTS, scullInstance, type BoatScullPrimitive } from './scullPosing';
+import { sceneryVisibleFromPose, type StartPose } from './startVisibility';
+import type { Rower3DSceneryReveal, TelemetryHandles } from './telemetry';
+import { lateMipPipelineCompiles } from './textures';
+import type { BuildingTierCaps } from './tierCaps';
+
+/**
+ * #726 FR1 — how long the start waits for the scenery near it. A model that
+ * is still loading after this streams in later with the FR3 fade, so a slow
+ * network costs a fade, not a stuck loading bar.
+ */
+export const START_SCENERY_TIMEOUT_MS = 20_000;
+
+/** The player's scull: one mesh id per node, `boat-scull:<n>`. */
+export const BOAT_SCULL_PREFIX = 'boat-scull';
+/** #713 D2a — the other crew's scull, drawn only for fleet members. */
+export const BOAT_SCULL_ALT_PREFIX = 'boat-scull-alt';
+export const COURSE_FURNITURE_MAX_INSTANCES = 1024;
+
+/**
+ * #688 — the sceneryMeshPass's shadow-depth loop iterates every
+ * registered mesh with instances; small props (buoys, flagpoles,
+ * distance markers, bank railings) drop tiny, invisible-at-tier shadows
+ * whose depth raster outweighs the visual benefit. Flag them here so
+ * the pass skips them in `forEachActiveShadowCaster` while still
+ * drawing them in the lit colour pass.
+ */
+export const SHADOW_NEUTRAL_MODEL_IDS: ReadonlySet<string> = new Set<string>([
+  'a01-buoy-lane-sphere',
+  'a02-buoy-turn-cylinder',
+  'a07-distance-marker-post',
+  'a11-bank-railing',
+  'a12-regatta-flagpole',
+]);
+
+/**
+ * Build the default scenery decoder options: a Worker factory in the browser,
+ * none in SSR / jsdom tests (the pool falls back to the inline decoder).
+ */
+export const defaultSceneryDecoderOptions = (): GlbDecoderPoolOptions => {
+  if (typeof Worker === 'undefined') return {};
+  return {
+    workerFactory: () => new GlbDecodeWorker({ name: 'scenery-decode' }),
+  };
+};
+
+/** How many instances a scull mesh holds: player, slot-0 ghost, extra ghosts, and the fleet where drawn. */
+export const scullInstanceCount = (fleetCount: number): number =>
+  2 + MAX_EXTRA_GHOSTS + (fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0);
+
+export type DecodedScenery = Awaited<ReturnType<GlbDecoderPool['decode']>>;
+export type DecodedSceneryLods = DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery };
+
+export interface SceneryLoaderDeps {
+  device: GPUDevice;
+  sceneryMeshPass: SceneryMeshPass;
+  tierCaps: Pick<BuildingTierCaps, 'fleetCount' | 'drawSceneryHq' | 'shadowSceneryHq'>;
+  glbDecoderPool?: GlbDecoderPoolOptions | undefined;
+  /** The player's palette now (the picker can change it mid-row). */
+  appearance: () => CrewPalette;
+}
+
+export type SceneryLoader = ReturnType<typeof createSceneryLoader>;
+
+export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
+  const { device, sceneryMeshPass, tierCaps } = deps;
+  const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
+  const boatScullMeshIds: string[] = [];
+  const boatScullPrimitives: BoatScullPrimitive[] = [];
+  const boatScullAltPrimitives: BoatScullPrimitive[] = [];
+  // #1142 FR5 — the stroke coach's live screen: one small texture the
+  // player's monitor samples, rewritten when the readout changes.
+  const strokeMonitorMeshIds: string[] = [];
+  const strokeMonitor = createStrokeMonitor();
+  const strokeMonitorTexture: GPUTexture | null = (() => {
+    try {
+      return device.createTexture({
+        label: 'stroke-monitor',
+        size: { width: MONITOR_WIDTH, height: MONITOR_HEIGHT },
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+    } catch {
+      return null;
+    }
+  })();
+  const writeStrokeMonitor = (pixels: Uint8Array): void => {
+    if (!strokeMonitorTexture) return;
+    device.queue.writeTexture?.(
+      { texture: strokeMonitorTexture },
+      pixels as BufferSource,
+      { bytesPerRow: MONITOR_WIDTH * 4 },
+      { width: MONITOR_WIDTH, height: MONITOR_HEIGHT },
+    );
+  };
+  writeStrokeMonitor(rasterStrokeMonitor(strokeMonitorReadout(Number.NaN, Number.NaN)));
+  // The fetch + GLB decode + primitive merge all run off-thread in a Worker
+  // pool so the main thread only pays for the final GPU buffer upload. On a
+  // tier-E tree the decode step was taking long enough to drop a frame each
+  // time new chunks streamed in; moving it to a worker removes that hitch.
+  // In SSR and jsdom tests the pool falls back to an inline decode, so the
+  // renderer behaves exactly as before where `Worker` is not available.
+  const decoderPool: GlbDecoderPool = createGlbDecoderPool(
+    deps.glbDecoderPool ?? defaultSceneryDecoderOptions(),
+  );
+
+  /**
+   * Load one crew's scull GLB and register each primitive as a mesh id
+   * under `prefix`. `paint` applies the player's palette to the crew
+   * slots; the fleet's other-crew scull keeps its authored colours.
+   */
+  const loadScull = async (
+    crewName: 'male' | 'female',
+    prefix: string,
+    out: BoatScullPrimitive[],
+    paint: boolean,
+  ): Promise<void> => {
+  try {
+    const crewGlb = crewName === 'female' ? 'scull-female.glb' : 'scull-male.glb';
+    // #729 FR4 — fetched and decoded in the decoder pool's worker, like the
+    // scenery kit, so the main thread only registers the buffers.
+    {
+      const model = await decoderPool.decodeModel(assetUrl(`/assets/boat/${crewGlb}`), {
+        preserveNodeTransforms: true,
+      });
+      // #1187 — one mesh per articulated node, not one per GLB primitive.
+      // glTF splits the scull into a primitive per material (251 of them),
+      // and each was its own draw in the lit pass, in every shadow cascade,
+      // and again for the ghost and the fleet: ~670 lit draws and ~460 shadow
+      // draws a cascade at medium. A node's primitives share its transform,
+      // its picker slot and its visibility, and the colour is per vertex
+      // anyway, so they merge into one mesh with nothing lost (56 nodes).
+      const byNode = new Map<string, number[]>();
+      for (let i = 0; i < model.primitives.length; i += 1) {
+        const prim = model.primitives[i]!;
+        const key = `${prim.nodeName ?? ''}|${prim.groupName ?? ''}`;
+        const list = byNode.get(key);
+        if (list) list.push(i);
+        else byNode.set(key, [i]);
+      }
+      // #736 — every node of this scull shares one instance buffer, so
+      // a frame uploads the whole boat (player, ghost, fleet) in one write.
+      sceneryMeshPass.reserveInstanceGroup(prefix, byNode.size, SCULL_INSTANCES);
+      let nodeIndex = 0;
+      for (const members of byNode.values()) {
+        const parts = members.map((m) => model.primitives[m]).filter((p) => p !== undefined);
+        const prim = parts[0];
+        if (!prim) continue;
+        const i = nodeIndex;
+        nodeIndex += 1;
+        const id = `${prefix}:${i}`;
+        // Each node is one picker slot (or none). Prefer the leaf node name
+        // (e.g. `Torso_Spine_part`) and fall back to the articulated group
+        // (`LeftOar`) when the loader only kept the latter.
+        const slotKey = prim.nodeName ?? prim.groupName;
+        const slot = slotKey ? classifyPaintSlot(slotKey) : undefined;
+        const merged = mergeNodeGeometry(parts);
+        // #1142 — blade, loom and stroke-coach coordinates for the shader.
+        const pivotPoint: [number, number, number] | undefined = prim.pivotWorldMatrix
+          ? [prim.pivotWorldMatrix[12] ?? 0, prim.pivotWorldMatrix[13] ?? 0, prim.pivotWorldMatrix[14] ?? 0]
+          : undefined;
+        const surface: BoatScullPrimitive['surface'] =
+          slot === 'oarBlade' ? 'blade' : slotKey === STROKE_MONITOR_NODE ? 'monitor' : undefined;
+        const nodeMatrix = prim.nodeWorldMatrix;
+        const surfaceUvs = !nodeMatrix
+          ? undefined
+          : surface === 'blade' && pivotPoint
+            ? bladeUvs(merged.positions, nodeMatrix, pivotPoint)
+            : slot === 'oarShaft' && pivotPoint
+              ? carbonUvs(merged.positions, nodeMatrix, pivotPoint)
+              : surface === 'monitor'
+                ? screenUvs(merged.positions, merged.normals, nodeMatrix)
+                : undefined;
+        // GLB primitives today ship one scalar baseColor per primitive; the
+        // engine fans each out over its own vertices in one per-vertex buffer
+        // so a palette change can rewrite the same bytes. Cached so a reset
+        // to default is one writeBuffer with no second GLB fetch.
+        const authoredColors = merged.colors;
+        // Apply the initial appearance up-front so attach(..., { appearance })
+        // skips a first-frame flash of the baked colour.
+        const initialColors = slot && paint
+          ? tintPrimitiveColors(authoredColors, slot, deps.appearance())
+          : authoredColors;
+        sceneryMeshPass.register({
+          id,
+          positions: merged.positions,
+          normals: merged.normals,
+          indices: merged.indices,
+          baseColor: prim.baseColor,
+          colors: initialColors,
+          // #728 FR1 / #713: the player, the race ghost, the fleet.
+          maxInstances: SCULL_INSTANCES,
+          instanceGroup: { name: prefix, index: i },
+          // #1187 FR3 — moves every frame: shadowed outside the static cache.
+          dynamic: true,
+          ...(surfaceUvs ? { uvs: surfaceUvs } : {}),
+        });
+        if (paint) boatScullMeshIds.push(id);
+        // #1142 FR5 — the stroke coach's live screen.
+        if (surface === 'monitor' && paint) {
+          strokeMonitorMeshIds.push(id);
+          if (strokeMonitorTexture) sceneryMeshPass.setAlbedo(id, strokeMonitorTexture);
+        }
+        const nodeWorld = mat4();
+        if (prim.nodeWorldMatrix) {
+          for (let k = 0; k < 16; k += 1) nodeWorld[k] = prim.nodeWorldMatrix[k]!;
+        } else {
+          mat4Identity(nodeWorld);
+        }
+        let pivotWorld: Mat4 | undefined;
+        if (prim.pivotWorldMatrix) {
+          pivotWorld = mat4();
+          for (let k = 0; k < 16; k += 1) pivotWorld[k] = prim.pivotWorldMatrix[k]!;
+        }
+        out.push({
+          id,
+          nodeWorld,
+          // Absent rather than `undefined` where the node has none (#892).
+          ...(prim.groupName !== undefined ? { group: prim.groupName } : {}),
+          ...(pivotWorld !== undefined ? { pivotWorld } : {}),
+          slot,
+          ...(slotKey !== undefined ? { nodeName: slotKey } : {}),
+          ...(surface ? { surface } : {}),
+          playerPainted: { model: mat4(), paint: undefined },
+          authoredColors,
+          visible: isCrewNodeVisible(slotKey, deps.appearance()),
+          instances: [],
+          player: mat4(),
+          ghost: scullInstance(),
+          extraGhosts: Array.from({ length: MAX_EXTRA_GHOSTS }, () => scullInstance()),
+          fleet: [],
+          remoteFleet: [],
+        });
+      }
+    }
+  } catch { /* scull GLB load failed — the old baked boat remains as fallback */ }
+  };
+  /**
+   * Fetch and decode one scenery GLB off-thread. Registration (the GPU
+   * buffers) happens later, one model per frame (#726 FR5).
+   */
+  const loadSceneryModel = async (id: string): Promise<DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery }> => {
+    // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
+    const base = silhouetteBaseId(id);
+    const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
+    const folder = sceneryFolderFor(base);
+    const look: SceneryLook = folder === 'tier-e' ? 'vegetation' : folder === 'tier-f' ? 'tier-f' : 'none';
+    // Decode + merge off-thread. Tier-E vegetation is lifted inside the
+    // worker via `VEGETATION_ALBEDO_GAIN` (#847), tier-F distant landscape
+    // via `TIER_F_ROCK_GAIN` and the shared `crownColour` on its leaf
+    // vertices (#1132), so the main thread never touches the raw colour
+    // buffer; the other tiers pass through unchanged.
+    // #727 FR4 — and its LOD1 after, when the manifest lists one. An
+    // LOD1 that fails to load only costs the distant cells their saving.
+    // #908 — LOD1 is fetched AFTER LOD0, not alongside: each model took
+    // two of the start loader's in-flight slots, pushing a short row past
+    // the #287 host cap of ~20 to 503s and failed ids.
+    const manifest = await loadSceneryManifest();
+    const entry = manifest?.models[base];
+    const hasLod = !!entry?.lod1;
+    // #973 FR4 — HQ is loaded only on tiers whose cap enables it
+    // (`drawSceneryHq`, high / extra-high), only for models the manifest
+    // lists one for. Fetched sequentially AFTER LOD0 and LOD1 so the
+    // first-frame path (`#908`) is unchanged.
+    const hasHq = !!entry?.lod0_hq && tierCaps.drawSceneryHq;
+    const decoded = await decoderPool.decode(id, url, look);
+    const lod1 = hasLod
+      ? await decoderPool
+          .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${folder}/${base}.lod1.glb`), look)
+          .catch(() => undefined)
+      : undefined;
+    const lod0_hq = hasHq
+      ? await decoderPool
+          .decode(
+            `${id}.lod0_hq`,
+            assetUrl(`/assets/scenery/${folder}/${base}.lod0_hq.glb`),
+            look,
+          )
+          .catch(() => undefined)
+      : undefined;
+    const out: DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery } = { ...decoded };
+    if (lod1) out.lod1 = lod1;
+    if (lod0_hq) out.lod0_hq = lod0_hq;
+    return out;
+  };
+  /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
+  const kitTextures: GPUTexture[] = [];
+  let kitTexturesReleased = false;
+  const registerSceneryModel = (id: string, decoded: DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery }, revealAt?: number): void => {
+    // #846 FR5 — a model whose material points at a texture draws with it
+    // once it has loaded; until then (and if it never does) its flat colour.
+    if (decoded.albedo) {
+      const glbUrl = assetUrl(`/assets/scenery/${sceneryFolderFor(silhouetteBaseId(id))}/${silhouetteBaseId(id)}.glb`);
+      void loadKitAlbedo(device, glbUrl, decoded.albedo).then((texture) => {
+        if (!texture) return;
+        if (kitTexturesReleased) {
+          texture.destroy();
+          return;
+        }
+        kitTextures.push(texture);
+        sceneryMeshPass.setAlbedo(id, texture);
+      });
+    }
+    sceneryMeshPass.register({
+      id,
+      positions: decoded.positions,
+      normals: decoded.normals,
+      indices: decoded.indices,
+      colors: decoded.colors,
+      // #846 FR5 / #847 FR3 — UVs for a textured model, leaf codes for a tree.
+      ...(decoded.albedo || sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.uvs } : {}),
+      ...(decoded.albedo ? { textured: true } : {}),
+      baseColor: decoded.baseColor,
+      maxInstances: COURSE_FURNITURE_MAX_INSTANCES,
+      castsShadow: !SHADOW_NEUTRAL_MODEL_IDS.has(id) && sceneryCastsShadowFor(id),
+      // #727 FR1/FR2 — drawn only where in view, and per shadow cascade.
+      cullCellMetres: INSTANCE_CELL_METRES,
+      // #725 FR7 — small detail and kit trees only near the camera.
+      drawDistanceMetres: sceneryDrawDistanceFor(id),
+      shadowDistanceMetres: sceneryShadowDistanceFor(id),
+      ...(revealAt !== undefined ? { revealAt } : {}),
+      // #727 FR4 — drawn for the cells beyond 120 m.
+      ...(decoded.lod1
+        ? {
+            lod1: {
+              positions: decoded.lod1.positions,
+              normals: decoded.lod1.normals,
+              indices: decoded.lod1.indices,
+              colors: decoded.lod1.colors,
+              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod1.uvs } : {}),
+            },
+          }
+        : {}),
+      // #973 FR5 — drawn for the cells inside 40 m on high / extra-high.
+      ...(decoded.lod0_hq
+        ? {
+            hqCastsShadow: tierCaps.shadowSceneryHq,
+            lod0_hq: {
+              positions: decoded.lod0_hq.positions,
+              normals: decoded.lod0_hq.normals,
+              indices: decoded.lod0_hq.indices,
+              colors: decoded.lod0_hq.colors,
+              ...(sceneryFolderFor(id) === 'tier-e' ? { uvs: decoded.lod0_hq.uvs } : {}),
+            },
+          }
+        : {}),
+    });
+  };
+  const dispose = (): void => {
+    decoderPool.dispose();
+    kitTexturesReleased = true;
+    for (const texture of kitTextures) texture.destroy();
+    strokeMonitorTexture?.destroy();
+  };
+  return {
+    boatScullMeshIds,
+    boatScullPrimitives,
+    boatScullAltPrimitives,
+    strokeMonitorMeshIds,
+    strokeMonitor,
+    writeStrokeMonitor,
+    loadScull,
+    loadSceneryModel,
+    registerSceneryModel,
+    dispose,
+  };
+};
+
+export interface SceneryStreamingDeps {
+  device: GPUDevice;
+  telemetry: TelemetryHandles;
+  sceneryMeshPass: SceneryMeshPass;
+  loader: Pick<SceneryLoader, 'loadSceneryModel' | 'registerSceneryModel'>;
+  routeCurve: RouteCurve;
+  totalDistanceMeters: number;
+  sceneryInstanceMats: Map<string, Mat4[]>;
+  sceneryInstancesFor: (id: string) => SceneryInstance[];
+  boatPlacement: PlacementState;
+  cameraRig: CameraRigState;
+  /** The frame uniforms: the reveal reads the clock and the fog. */
+  frame: FrameUniforms;
+  /** The canvas's CSS size now. */
+  viewSize: () => { width: number; height: number };
+  testMode: boolean;
+  /** The route's racing-line points, for the scenery-clearance seam. */
+  waterCurveSource: ReadonlyArray<readonly [number, number, number]>;
+}
+
+export interface StartLoadHooks {
+  isDisposed: () => boolean;
+  firstFrameDrawn: () => boolean;
+  onLoadCount?: ((phase: 'scenery-near', done: number, total: number) => void) | undefined;
+}
+
+export type SceneryStreaming = ReturnType<typeof createSceneryStreaming>;
+
+export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
+  const {
+    device,
+    telemetry,
+    sceneryMeshPass,
+    routeCurve,
+    totalDistanceMeters,
+    sceneryInstanceMats,
+    sceneryInstancesFor,
+    boatPlacement,
+    cameraRig,
+    frame,
+  } = deps;
+  const { loadSceneryModel, registerSceneryModel } = deps.loader;
+  // Progressive loading plan: sample the route for along-route distances, work
+  // out where each model first appears, and load models as the boat comes
+  // within the look-ahead window (driven from the frame loop below).
+  const SCENERY_STREAM_SAMPLES = 128;
+  const SCENERY_MAX_PER_TICK = 3;
+  const streamSamples: CurveDistanceSample[] = [];
+  for (let i = 0; i <= SCENERY_STREAM_SAMPLES; i += 1) {
+    const p = i / SCENERY_STREAM_SAMPLES;
+    const cp = routeCurve.sample(p);
+    streamSamples.push({
+      position: [cp.position[0]!, cp.position[1]!, cp.position[2]!],
+      distanceMeters: p * totalDistanceMeters,
+    });
+  }
+  const sceneryPlan = planSceneryStream(
+    [...sceneryInstanceMats].map(([id, mats]) => ({
+      id,
+      instancePositions: mats.map((m) => [m[12], m[13], m[14]] as [number, number, number]),
+    })),
+    streamSamples,
+  );
+  const sceneryLoaded = new Set<string>();
+  // #1189 FR6 — reveal visibility reads each model's instanceXZ at register.
+  // Populated from the plan so the registration path is O(1) per model.
+  const entryById = new Map<string, SceneryStreamEntry>();
+  for (const entry of sceneryPlan) entryById.set(entry.id, entry);
+  // #761 — scenery clearance from the centreline, re-measured whenever a
+  // model is registered (instances are static once drawn). Test mode only.
+  const sceneryClearance = emptySceneryClearance();
+  let sceneryClearanceMeasuredAt = -1;
+  const sceneryFailed = (id: string): boolean => telemetry.scenery.failedIds.includes(id);
+  const sceneryLoading = new Set<string>();
+  const sceneryRegistrations = createRegistrationQueue<{ id: string; decoded: DecodedScenery }>();
+  // #726 FR2 — the window follows the boat's speed (the previous frame's).
+  let streamSpeedMps = 0;
+  // #736 FR2 — the planner asks both sets directly, no merged copy a frame.
+  const sceneryKnown = { has: (id: string) => sceneryLoaded.has(id) || sceneryLoading.has(id) };
+  let lastStream: StreamLook | null = null;
+  const streamScenery = (boatDistanceMeters: number, loop: boolean): void => {
+    const lookahead = streamLookaheadMeters(streamSpeedMps);
+    // #736 FR2 — nothing in flight and the boat barely moved: same answer.
+    if (!streamNeedsRecheck(lastStream, boatDistanceMeters, lookahead, loop, sceneryLoading.size > 0)) return;
+    if (lastStream) {
+      lastStream.meters = boatDistanceMeters;
+      lastStream.horizon = boatDistanceMeters + lookahead;
+      lastStream.loop = loop;
+    } else {
+      lastStream = { meters: boatDistanceMeters, horizon: boatDistanceMeters + lookahead, loop };
+    }
+    const pending = sceneryModelsToLoad(
+      sceneryPlan,
+      sceneryKnown,
+      boatDistanceMeters,
+      lookahead,
+      SCENERY_MAX_PER_TICK,
+      // #647 FR6 — looping walks the stream plan torus-style so the first
+      // tiles of the route are already loaded when the boat crosses the seam.
+      loop ? { loopRouteMeters: totalDistanceMeters } : undefined,
+    );
+    // #727 FR3 — free the models the boat has left behind. A looping row
+    // comes back to them, so it keeps everything.
+    if (!loop) {
+      const gone = sceneryModelsToUnload(
+        sceneryPlan,
+        sceneryLoaded,
+        boatDistanceMeters,
+        lookahead,
+        boatPlacement.world[0]!,
+        boatPlacement.world[2]!,
+      );
+      for (const id of gone) {
+        if (sceneryFailed(id) || !sceneryMeshPass.unregister(id)) continue;
+        sceneryLoaded.delete(id);
+        telemetry.scenery.unloaded += 1;
+      }
+      if (gone.length > 0) telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
+    }
+    for (const id of pending) {
+      sceneryLoading.add(id);
+      void loadSceneryModel(id)
+        .then((decoded) => {
+          sceneryRegistrations.push({ id, decoded });
+        })
+        .catch(() => {
+          // #726 FR6 — a fetch or decode failure leaves the model out and is
+          // reported, rather than swallowed.
+          sceneryLoading.delete(id);
+          sceneryLoaded.add(id);
+          if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
+          telemetry.scenery.failed = telemetry.scenery.failedIds.length;
+        });
+    }
+  };
+  /**
+   * #1189 FR6 — a model's reveal visibility at register time, from the
+   * previous frame's camera (the current frame's is set later). The
+   * nearest instance to the eye drives it; the camera forward comes from
+   * `(lookAt - eye)` on the XZ plane. Null before the camera has run.
+   */
+  const revealVisibilityFor = (entry: SceneryStreamEntry | undefined) => {
+    if (!entry?.instanceXZ || !cameraRig.initialised) return null;
+    const eye = cameraRig.applied.position;
+    const look = cameraRig.applied.lookAt;
+    const fx = look[0]! - eye[0]!;
+    const fz = look[2]! - eye[2]!;
+    if (fx === 0 && fz === 0) return null;
+    const fovY = (cameraRig.applied.fov * Math.PI) / 180;
+    const { width, height } = deps.viewSize();
+    // Horizontal half-FOV from the vertical FOV and the viewport aspect.
+    const aspect = height > 0 && width > 0 ? width / height : 1;
+    const halfFovX = Math.atan(Math.tan(fovY / 2) * Math.max(1, aspect));
+    return computeRevealVisibility({
+      eyeX: eye[0]!,
+      eyeZ: eye[2]!,
+      forwardX: fx,
+      forwardZ: fz,
+      halfFovRadians: halfFovX,
+      fogDensity: frame.fog[1]!,
+      fogExempt: !!silhouetteRowOf(entry.id),
+      instanceXZ: entry.instanceXZ,
+      drawDistance: sceneryDrawDistanceFor(entry.id),
+    });
+  };
+  /**
+   * #1189 FR4 — register as many decoded models this frame as fit the GPU
+   * buffer-creation budget, instead of exactly one. 2 ms keeps the stream
+   * catching up on a backlog (the first second recorded 25 models at HEAD,
+   * then one per frame for 11 frames) without eating the tier frame budget.
+   */
+  const registerNextScenery = (): void => {
+    sceneryRegistrations.drainBudget(({ id, decoded }) => {
+      // #726 FR3 — fade it in from this frame rather than pop it in.
+      registerSceneryModel(id, decoded, frame.time);
+      const vis = revealVisibilityFor(entryById.get(id));
+      const reveal = {
+        id,
+        registeredAtFrame: telemetry.scenery.frame,
+        registeredAt: frame.time,
+        revealAlpha: 0,
+      } as Rower3DSceneryReveal;
+      if (vis) {
+        reveal.distanceMeters = vis.distanceMeters;
+        reveal.inFrustum = vis.inFrustum;
+        reveal.fogTransmittance = vis.fogTransmittance;
+        reveal.visibleAtReveal = vis.visibleAtReveal;
+        if (vis.visibleAtReveal) telemetry.scenery.visibleReveals += 1;
+      }
+      telemetry.scenery.reveals.push(reveal);
+      sceneryMeshPass.setInstances(id, sceneryInstancesFor(id));
+      sceneryLoading.delete(id);
+      sceneryLoaded.add(id);
+      telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
+    }, SCENERY_REGISTER_BUDGET_MS);
+    // #1222 — a texture format nobody warmed compiles at upload; count it.
+    telemetry.scenery.lateShaderCompiles = lateMipPipelineCompiles(device);
+  };
+
+
+  /** #761 — test mode: re-measure the scenery clearance when the loaded set changed. */
+  const measureClearance = (): void => {
+    if (deps.testMode && sceneryLoaded.size !== sceneryClearanceMeasuredAt) {
+      sceneryClearanceMeasuredAt = sceneryLoaded.size;
+      measureSceneryClearance(sceneryClearance, deps.waterCurveSource, sceneryLoaded, sceneryInstanceMats, sceneryFailed);
+    }
+  };
+
+  /** One frame's streaming: reveal fades, the registration budget, the clearance seam, then the look-ahead fetches. */
+  const stepFrame = (boatDistanceMeters: number, loop: boolean): void => {
+    telemetry.scenery.frame += 1;
+    for (const r of telemetry.scenery.reveals) {
+      if (r.revealAlpha < 1) r.revealAlpha = revealAlpha(frame.time, r.registeredAt, 0);
+    }
+    registerNextScenery();
+    measureClearance();
+    streamScenery(boatDistanceMeters, loop);
+  };
+
+  /**
+   * #726 FR1 / FR7, #957 FR5, #1221 — load the start set the first frame
+   * waits for, then trickle the rest of the near window through the stream.
+   * Resolves with the `scenery-near` load phase's status.
+   */
+  const startLoading = async (startPose: StartPose | null, hooks: StartLoadHooks): Promise<'done' | 'streaming' | 'failed'> => {
+    const startVisibleIds = startPose
+      ? sceneryVisibleFromPose(sceneryPlan, startPose, {
+        drawDistanceFor: sceneryDrawDistanceFor,
+        radiusFor: (id) => footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP),
+        fogExemptFor: (id) => !!silhouetteRowOf(id),
+      })
+      : [];
+    const nearWindowIds = sceneryModelsToLoad(
+      sceneryPlan,
+      new Set(),
+      0,
+      FIRST_FRAME_LOOKAHEAD_METERS,
+      Infinity,
+      { kindFloors: false },
+    );
+    const firstFrameIds = [...new Set([...nearWindowIds, ...startVisibleIds])];
+    telemetry.scenery.startVisibleIds = startVisibleIds;
+    const streamedNearIds = sceneryModelsToLoad(
+      sceneryPlan,
+      new Set(firstFrameIds),
+      0,
+      streamLookaheadMeters(0),
+      Infinity,
+      { kindFloors: false },
+    );
+    telemetry.scenery.nearStartIds = firstFrameIds;
+    // #287 / #870 FR5 — a static host answers 503 past ~20 GLB fetches at
+    // once; firstFrameIds is small enough to stay well inside the cap, and
+    // streamedNearIds trickles through `streamScenery`'s own loop below.
+    for (const id of firstFrameIds) sceneryLoading.add(id);
+    // #1221 — the start set is larger now, so the streamed-near models wait
+    // for it to settle and then go through the same limiter: the two never
+    // hold more than START_FETCH_CONCURRENCY host fetches between them (#287).
+    for (const id of streamedNearIds) sceneryLoading.add(id);
+    const streamNearStart = (): void => {
+      void mapWithLimit(streamedNearIds, START_FETCH_CONCURRENCY, async (id) => {
+        if (hooks.isDisposed()) return;
+        try {
+          const decoded = await loadSceneryModel(id);
+          if (!hooks.isDisposed()) sceneryRegistrations.push({ id, decoded });
+        } catch {
+          sceneryLoading.delete(id);
+          sceneryLoaded.add(id);
+          if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
+          telemetry.scenery.failed = telemetry.scenery.failedIds.length;
+        }
+      });
+    };
+    // #1221 — the loading bar counts the start models in.
+    let startSettled = 0;
+    hooks.onLoadCount?.('scenery-near', 0, firstFrameIds.length);
+    const nearStart = mapWithLimit(
+      firstFrameIds,
+      START_FETCH_CONCURRENCY,
+      async (id) => {
+        try {
+          const decoded = await loadSceneryModel(id);
+          if (hooks.isDisposed()) return;
+          if (hooks.firstFrameDrawn()) {
+            sceneryRegistrations.push({ id, decoded });
+            return;
+          }
+          registerSceneryModel(id, decoded);
+          sceneryMeshPass.setInstances(id, sceneryInstancesFor(id));
+          sceneryLoading.delete(id);
+          sceneryLoaded.add(id);
+          telemetry.scenery.registered = sceneryLoaded.size - telemetry.scenery.failed;
+        } catch {
+          sceneryLoading.delete(id);
+          sceneryLoaded.add(id);
+          if (!telemetry.scenery.failedIds.includes(id)) telemetry.scenery.failedIds.push(id);
+          telemetry.scenery.failed = telemetry.scenery.failedIds.length;
+        } finally {
+          startSettled += 1;
+          if (!hooks.isDisposed()) hooks.onLoadCount?.('scenery-near', startSettled, firstFrameIds.length);
+        }
+      },
+    ).then(() => {
+      streamNearStart();
+      return (streamedNearIds.length > 0 ? 'streaming' : 'done') as 'streaming' | 'done';
+    });
+    let startTimer: ReturnType<typeof setTimeout> | undefined;
+    const nearStatus = await Promise.race([
+      nearStart,
+      new Promise<'failed'>((resolve) => {
+        startTimer = setTimeout(() => resolve('failed'), START_SCENERY_TIMEOUT_MS);
+      }),
+    ]);
+    clearTimeout(startTimer);
+    return nearStatus;
+  };
+
+  return {
+    sceneryLoaded,
+    sceneryClearance,
+    stepFrame,
+    startLoading,
+    /** #726 FR2 — the window follows the boat's speed (the previous frame's). */
+    setSpeed(speedMps: number): void {
+      streamSpeedMps = speedMps;
+    },
+    /** #1166 — last frame's measured travel, the wake's fallback speed. */
+    speed(): number {
+      return streamSpeedMps;
+    },
+  };
+};
