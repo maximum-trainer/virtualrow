@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { buildC2Payload, C2PushService } from '../lib/adapters/c2PushService';
+import { buildC2Payload, C2PushService, forceAnalysisComment } from '../lib/adapters/c2PushService';
 import type { WorkoutSession, ActivitySample } from '../lib/types/index';
 
 /**
@@ -129,5 +129,26 @@ describe('C2PushService.push', () => {
     const result = await svc.push(sampleSession(), 'c2-access');
     expect(result.status).toBe('error');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// #1109 FR5 / D4 — the Logbook takes no force curves, so the shape goes in the comment.
+describe('force analysis in the Logbook comment (#1109 AC4)', () => {
+  const curve = [0, 0, 100, 250, 350, 400, 380, 300, 250, 150, 80, 20, 0, 0];
+  const forceCurves = Array.from({ length: 12 }, (_, i) => ({ t: i * 2.5, distance: i * 10, curve, axis: 'distance' as const }));
+
+  it('adds one line of mean curve-shape measures to the comment', () => {
+    const payload = buildC2Payload(sampleSession({ forceCurves }));
+    const [first, line] = (payload.comments ?? '').split('\n');
+    expect(first).toMatch(/^VirtualRow — /);
+    expect(line).toBe(
+      'Force analysis, 12 strokes: peak 400 N, average 228 N, rectangle index 57%, ' +
+        'peak at 33% of the drive (9 cm), catch gradient 22%, finish plateau 22%.',
+    );
+  });
+
+  it('adds nothing for a row without curves (FTMS)', () => {
+    expect(forceAnalysisComment({})).toBe('');
+    expect(buildC2Payload(sampleSession()).comments).not.toContain('\n');
   });
 });
