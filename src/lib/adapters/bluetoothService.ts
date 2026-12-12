@@ -1,4 +1,4 @@
-import type { PM5Data } from '../types/index';
+import type { PM5Data, StructuredWorkout } from '../types/index';
 import type PM5Type from '../vendor/pm5-base.js';
 import type { PM5Message } from '../vendor/pm5-base.js';
 import {
@@ -8,6 +8,7 @@ import {
   type BleStep,
 } from './bleConnectTelemetry';
 import { readPm5DragFactor, type Pm5ControlIo } from './pm5DragFactorReader';
+import { programPm5Workout, type Pm5ProgramResult } from './pm5WorkoutProgram';
 import {
   BleReconnectController,
   type ReconnectEnvironment,
@@ -426,10 +427,32 @@ export class Concept2BluetoothService {
    * again while the rower sets the damper.
    */
   async readDragFactor(): Promise<number | null> {
+    const io = this.controlIo();
+    if (!io) return null;
+    const dragFactor = await readPm5DragFactor(io);
+    if (dragFactor !== null) this.emit('drag-factor', { dragFactor, source: 'csafe' });
+    return dragFactor;
+  }
+
+  /**
+   * #1315 FR1 — program the connected PM5 with a structured workout over
+   * CSAFE, so the monitor's own intervals match the app's. Resolves
+   * `{ ok: false, reason }` when there is no control channel, the plan is
+   * one the PM5 cannot take, or the PM5 refuses; the row then carries on
+   * as Just Row (FR3). Never throws.
+   */
+  async programWorkout(workout: StructuredWorkout): Promise<Pm5ProgramResult> {
+    const io = this.controlIo();
+    if (!io) return { ok: false, reason: 'the PM5 has no control channel' };
+    return programPm5Workout(io, workout);
+  }
+
+  /** CSAFE over the PM Control Service: write CE060021, listen on CE060022. */
+  private controlIo(): Pm5ControlIo | null {
     const wrapper = this.pm5Wrapper;
     if (!wrapper?._getCharacteristic) return null;
     const control = { id: 'ce060020-43e5-11e4-916c-0800200c9a66' };
-    const io: Pm5ControlIo = {
+    return {
       write: async (bytes) => {
         const tx = await wrapper._getCharacteristic!({ id: 'ce060021-43e5-11e4-916c-0800200c9a66', service: control });
         await tx.writeValue(bytes);
@@ -446,9 +469,6 @@ export class Concept2BluetoothService {
           (rx as unknown as EventTarget).removeEventListener('characteristicvaluechanged', handler);
       },
     };
-    const dragFactor = await readPm5DragFactor(io);
-    if (dragFactor !== null) this.emit('drag-factor', { dragFactor, source: 'csafe' });
-    return dragFactor;
   }
 
   async sendCommand(command: string, params?: unknown[]): Promise<void> {

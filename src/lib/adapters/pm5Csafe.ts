@@ -100,3 +100,129 @@ export const parseDragFactorResponse = (raw: Uint8Array): number | null => {
   if (!data || data.length < 1) return null;
   return data[0] ?? null;
 };
+
+// ---------------------------------------------------------------------------
+// #1315 FR2 — programming a workout.
+//
+// From the "Concept2 PM CSAFE Communication Definition" rev 0.31: the C2
+// proprietary long set-configuration commands, the Response Format (Tables
+// 8-9) and the Proprietary CSAFE Workout Configuration samples (pp. 80-95),
+// which `pm5Csafe.workout.test.ts` replays byte for byte. Configuration
+// commands ride in the 0x76 wrapper (SET PM configuration), as the samples
+// send them. A long command is `[id, byteCount, ...data]`; values are MSB
+// first. A frame is at most 120 bytes, flags, checksum and stuffing included.
+// ---------------------------------------------------------------------------
+
+/** C2 proprietary wrapper: SET PM configuration. */
+export const CSAFE_SETPMCFG = 0x76;
+
+export const CSAFE_MAX_FRAME_BYTES = 120;
+
+/** C2 proprietary long set-configuration commands. */
+export const CsafePm = {
+  setWorkoutType: 0x01,
+  setWorkoutDuration: 0x03,
+  setRestDuration: 0x04,
+  setSplitDuration: 0x05,
+  setTargetPaceTime: 0x06,
+  setScreenState: 0x13,
+  configureWorkout: 0x14,
+  setIntervalType: 0x17,
+  setWorkoutIntervalCount: 0x18,
+} as const;
+
+/** Workout Type (Appendix A). */
+export const WorkoutType = {
+  justRowSplits: 0x01,
+  fixedDistSplits: 0x03,
+  fixedTimeSplits: 0x05,
+  fixedTimeInterval: 0x06,
+  fixedDistInterval: 0x07,
+  variableInterval: 0x08,
+} as const;
+
+/** Interval Type (Appendix A). */
+export const IntervalType = { time: 0x00, distance: 0x01 } as const;
+
+/** Workout Duration identifier (Appendix A). Time is in 0.01 s, distance in metres. */
+export const DurationType = { time: 0x00, calories: 0x40, distance: 0x80, wattMinutes: 0xc0 } as const;
+
+/** Screen Type and Screen Value (Workout) (Appendix A). */
+export const ScreenType = { workout: 0x01 } as const;
+export const ScreenValueWorkout = { prepareToRowWorkout: 0x01, terminateWorkout: 0x02 } as const;
+
+const checkByte = (n: number): number => {
+  if (!Number.isInteger(n) || n < 0 || n > 0xff) throw new RangeError(`CSAFE: ${n} is not a byte`);
+  return n;
+};
+
+const uint16 = (n: number): number[] => {
+  if (!Number.isInteger(n) || n < 0 || n > 0xffff) throw new RangeError(`CSAFE: ${n} is not a uint16`);
+  return [(n >> 8) & 0xff, n & 0xff];
+};
+
+const uint32 = (n: number): number[] => {
+  if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) throw new RangeError(`CSAFE: ${n} is not a uint32`);
+  return [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+};
+
+/** A long command: id (0x00-0x7F), data byte count, data. */
+export function longCommand(id: number, data: readonly number[]): number[] {
+  if (!Number.isInteger(id) || id < 0 || id > 0x7f) throw new RangeError('CSAFE: long command ids are 0x00-0x7F');
+  return [id, checkByte(data.length), ...data.map(checkByte)];
+}
+
+/** Wrap C2 proprietary commands in 0x76 (SET PM configuration). */
+export const pmConfig = (commands: readonly number[]): number[] => longCommand(CSAFE_SETPMCFG, commands);
+
+export const setWorkoutType = (type: number): number[] => longCommand(CsafePm.setWorkoutType, [type]);
+
+export const setWorkoutDuration = (type: number, value: number): number[] =>
+  longCommand(CsafePm.setWorkoutDuration, [type, ...uint32(value)]);
+
+export const setSplitDuration = (type: number, value: number): number[] =>
+  longCommand(CsafePm.setSplitDuration, [type, ...uint32(value)]);
+
+/** Rest in whole seconds. */
+export const setRestDuration = (seconds: number): number[] =>
+  longCommand(CsafePm.setRestDuration, uint16(seconds));
+
+/** Target pace per 500 m in 0.01 s. */
+export const setTargetPaceTime = (centiseconds: number): number[] =>
+  longCommand(CsafePm.setTargetPaceTime, uint32(centiseconds));
+
+export const setIntervalType = (type: number): number[] => longCommand(CsafePm.setIntervalType, [type]);
+
+/** Zero-based interval number. */
+export const setWorkoutIntervalCount = (index: number): number[] =>
+  longCommand(CsafePm.setWorkoutIntervalCount, [index]);
+
+/** Programming mode enable. */
+export const configureWorkout = (): number[] => longCommand(CsafePm.configureWorkout, [0x01]);
+
+export const setScreenState = (type: number, value: number): number[] =>
+  longCommand(CsafePm.setScreenState, [type, value]);
+
+export type CsafeFrameStatus = 'ok' | 'reject' | 'bad' | 'not-ready';
+
+/**
+ * The Previous Frame Status bits (0x30) of a response's status byte: how
+ * the PM took the frame it is answering. A rejected workout configuration
+ * is aborted whole. `null` when the bytes are not one valid frame, so a
+ * garbled read never reads as "ok".
+ */
+export function parseFrameStatus(raw: Uint8Array): CsafeFrameStatus | null {
+  const contents = unframeCsafe(raw);
+  const status = contents?.[0];
+  if (status === undefined) return null;
+  switch (status & 0x30) {
+    case 0x00:
+      return 'ok';
+    case 0x10:
+      return 'reject';
+    case 0x20:
+      return 'bad';
+    default:
+      return 'not-ready';
+  }
+}
