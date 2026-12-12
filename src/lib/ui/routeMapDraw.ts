@@ -153,6 +153,40 @@ const haloText = (
   ctx.fillText(text, x, y);
 };
 
+/** A label's box on the canvas, centred on x with its baseline at y. */
+export interface LabelBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Rough text width: canvas measureText is not reliable before fonts load, and this keeps tests deterministic. */
+export const estimateLabelWidth = (text: string, fontPx: number): number => text.length * fontPx * 0.56;
+
+const overlaps = (a: LabelBox, b: LabelBox, gap: number): boolean =>
+  Math.abs(a.x - b.x) * 2 < a.width + b.width + gap * 2 && Math.abs(a.y - b.y) * 2 < a.height + b.height + gap * 2;
+
+/**
+ * #1144 — which candidate labels fit: in order, a label is kept only if its box
+ * clears every label already kept (and the `taken` boxes, e.g. Start/Finish)
+ * and stays on the canvas. The rest still get their dot, just no text.
+ */
+export const fitLabels = (
+  candidates: readonly LabelBox[],
+  taken: readonly LabelBox[],
+  canvas: { width: number; height: number },
+  gap = 2,
+): boolean[] => {
+  const kept: LabelBox[] = [...taken];
+  return candidates.map((c) => {
+    const inside = c.x - c.width / 2 >= 0 && c.x + c.width / 2 <= canvas.width && c.y - c.height >= 0 && c.y <= canvas.height;
+    if (!inside || kept.some((k) => overlaps(c, k, gap))) return false;
+    kept.push(c);
+    return true;
+  });
+};
+
 const marker = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string) => {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -250,15 +284,34 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
   }
 
   // #1146 FR6 — the named bridges and clubs: a small dot and the name.
-  for (const place of input.places ?? []) {
-    const p = toCanvas(place.x, place.y);
+  // #1144 — names that would collide with one already drawn (or with
+  // Start/Finish) are left off, so a dense stretch stays readable on a phone.
+  const placeFontPx = highlightMode ? 9 : 11;
+  const labelFontPx = highlightMode ? 10 : 12;
+  const endBox = (text: string, x: number, y: number): LabelBox => ({ x, y: y - 12, width: estimateLabelWidth(text, labelFontPx), height: labelFontPx });
+  const taken: LabelBox[] = labels.length === 1
+    ? [endBox(labels[0]!, start.x, start.y)]
+    : [endBox('Start', start.x, start.y), endBox('Finish', end.x, end.y)];
+  const placeList = (input.places ?? []).map((place) => ({ place, p: toCanvas(place.x, place.y) }));
+  const fits = fitLabels(
+    placeList.map(({ place, p }) => ({
+      x: p.x,
+      y: p.y + (highlightMode ? 11 : 14),
+      width: estimateLabelWidth(place.name, placeFontPx),
+      height: placeFontPx,
+    })),
+    taken,
+    { width, height },
+  );
+  placeList.forEach(({ place, p }, i) => {
     ctx.beginPath();
     ctx.arc(p.x, p.y, highlightMode ? 2.5 : 3.5, 0, Math.PI * 2);
     ctx.fillStyle = '#1e293b';
     ctx.fill();
-    haloText(ctx, place.name, p.x, p.y + (highlightMode ? 11 : 14), highlightMode ? '9px sans-serif' : '11px sans-serif');
+    if (!fits[i]) return;
+    haloText(ctx, place.name, p.x, p.y + (highlightMode ? 11 : 14), `${placeFontPx}px sans-serif`);
     labels.push(place.name);
-  }
+  });
 
   // The rower's position.
   if (splitIndex > 0) {

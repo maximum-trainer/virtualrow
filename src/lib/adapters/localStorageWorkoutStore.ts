@@ -22,6 +22,7 @@
  * to IndexedDB, and the legacy key is removed (#1131 FR3). Idempotent: the
  * second call is a no-op.
  */
+import { clearProgress } from './progressStore';
 import { Effect, Either } from 'effect';
 import type {
   HeartRateSample,
@@ -397,6 +398,8 @@ export function clearSessions(userId: string): void {
   } catch {
     // Ignore storage errors on clear.
   }
+  // #1144: PBs are personal data too.
+  clearProgress(userId);
   const summaries = loadSummariesFromLocalStorage(userId);
   for (const s of summaries) {
     void Effect.runPromise(Effect.either(streamsPort.delete(s.id)));
