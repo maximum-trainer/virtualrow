@@ -27,7 +27,7 @@
 export const LBF_TO_N = 4.4482216;
 
 /** Handle travel per `0x0043` point: 3.5/3 inch on RowErg models B–D (Concept2, CSAFE def rev 0.36). */
-export const FORCE_CURVE_POINT_METRES = (3.5 / 3) * 0.0254;
+export { FORCE_CURVE_POINT_METRES } from '../domain/forceCurveGeometry';
 
 export interface ForceCurvePacket {
   /** Packets in the whole curve, 1..15. */
