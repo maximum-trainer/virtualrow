@@ -188,7 +188,7 @@ describe('scenery palette conformance (#1132 FR5)', () => {
   it('every tier-e material has a role: a tagged tree part or non-tree ground cover', () => {
     const untagged: string[] = [];
     for (const file of walk(path.join(SCENERY, 'tier-e'))) {
-      const id = path.basename(file).replace(/(\.lod1|\.lod0_hq)?\.glb$/, '');
+      const id = path.basename(file).replace(/(\.lod1|\.lod0_hq|\.far)?\.glb$/, '');
       if (NON_TREE_IDS.includes(id)) continue;
       for (const m of readGltfJson(fs.readFileSync(file))?.materials ?? []) {
         if (!/^(leaf|bark|trunk):/.test(m.name ?? '')) untagged.push(`${path.basename(file)} ${m.name ?? '(unnamed)'}`);

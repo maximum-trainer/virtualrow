@@ -81,7 +81,8 @@ const shippedModels = (): string[] =>
               (file) =>
                 file.endsWith('.glb') &&
                 !file.endsWith('.lod1.glb') &&
-                !file.endsWith('.lod0_hq.glb'),
+                !file.endsWith('.lod0_hq.glb') &&
+                !file.endsWith('.far.glb'),
             )
             .map((file) => path.join(tier, file)),
         )

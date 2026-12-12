@@ -875,6 +875,84 @@ describe('culling by cell (#727)', () => {
     expect(p.unregister('hull')).toBe(false);
     expect(p.meshCount).toBe(1);
   });
+
+  // #1184 FR1 — a kit tree's far rung draws past the mesh distance.
+  const withFar = (drawMetres = 1500) => ({
+    ...withLod(),
+    drawDistanceMetres: 400,
+    far: {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]),
+      normals: new Float32Array(12).fill(0),
+      indices: new Uint16Array([0, 1, 2, 2, 1, 3, 0, 2, 1, 0, 3, 1, 1, 2, 3]),
+      startMetres: 320,
+      drawMetres,
+    },
+  });
+
+  it('draws the far rung for trees between the mesh fade and the far distance, and counts them (#1184 FR1)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withFar());
+    // Near (LOD0), mid (LOD1), in the cross-fade (LOD1 + far), far only, past the far distance.
+    p.setInstances('tree', [at(0, -50), at(0, -200), at(0, -360), at(0, -1200), at(0, -1900)]);
+    p.setView(lookingNorth(), [0, 0, 0]);
+    const { drawIndexed } = encodeAll(p);
+    const byIndexCount = new Map<number, number>();
+    for (const c of drawIndexed.mock.calls) byIndexCount.set(c[0] as number, (byIndexCount.get(c[0] as number) ?? 0) + (c[1] as number));
+    expect(byIndexCount.get(6)).toBe(1); // LOD0
+    expect(byIndexCount.get(3)).toBe(2); // LOD1 out to 400 m
+    expect(byIndexCount.get(15)).toBe(2); // far rung: 360 m (cross-fade) and 1 200 m
+    expect(p.stats.farInstances).toBe(2);
+  });
+
+  it('casts no shadow from the far rung (#1184 FR1)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withFar());
+    p.setInstances('tree', [at(0, -50), at(0, -1200)]);
+    p.setView(lookingNorth(), [0, 0, 0]);
+    const seen: number[] = [];
+    p.forEachShadowCasterIn(lookingNorth(), (m) => seen.push(m.indexCount));
+    expect(seen).not.toContain(15);
+  });
+
+  it('writes the far rung its own fade-in band, from the mesh fade to the mesh distance (#1184 FR1)', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withFar(2000));
+    const params = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .map((c) => c[2])
+      .filter((d): d is Float32Array => d instanceof Float32Array && d.length === 8);
+    const farParams = params.find((d) => d[5] === 320);
+    expect(farParams).toBeDefined();
+    expect(farParams![6]).toBe(400);
+    expect(farParams![3]).toBe(2000);
+  });
+
+  it('frees the far rung on unregister and draws none without one (#1184 FR1)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withLod());
+    p.setInstances('tree', [at(0, -1200)]);
+    p.setView(lookingNorth(), [0, 0, 0]);
+    encodeAll(p);
+    expect(p.stats.farInstances).toBe(0);
+    const before = (device.createBuffer as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    p.register({ ...withFar(), id: 'oak' });
+    const mockOf = device.createBuffer as unknown as { mock: { results: { value: GPUBuffer }[]; calls: [GPUBufferDescriptor][] } };
+    const created = mockOf.mock.results.slice(before).map((r) => r.value);
+    const labels = mockOf.mock.calls.slice(before).map((c) => c[0].label);
+    expect(p.unregister('oak')).toBe(true);
+    const destroyed = created.filter((b) => (b.destroy as unknown as { mock: { calls: unknown[] } }).mock.calls.length > 0);
+    // Shared fallbacks (zero UVs, unit AO) outlive any one mesh.
+    expect(labels.filter((l, i) => l?.startsWith('sceneryMesh:oak') && !destroyed.includes(created[i]!))).toEqual([]);
+    expect(labels).toContain('sceneryMesh:oak-far-pos');
+  });
+
+  it('dithers the far rung in on the pixels its near rung dithered out (#1184 FR1)', () => {
+    expect(sceneryMeshWgsl).toContain('let fadeIn = meshParams.motion.yz;');
+    expect(sceneryMeshWgsl).toContain('if (noise >= revealA || (1.0 - noise) > fadeInA) {');
+  });
 });
 
 describe('kit textures (#846 FR5)', () => {

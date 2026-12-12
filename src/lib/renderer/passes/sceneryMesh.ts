@@ -36,11 +36,22 @@ import { sceneMultisample } from '../engine/msaa';
  */
 export const SCENERY_MESH_PARAMS_BYTES = SCENERY_REVEAL_UNIFORM_BYTES + 16;
 
-/** Pack a mesh's {reveal, motion} uniform. `motion.x` is the sway kind's code. */
-export const packMeshParams = (revealAt: number, drawDistance: number, sway: SwayKind): Float32Array => {
+/**
+ * Pack a mesh's {reveal, motion} uniform. `motion.x` is the sway kind's code;
+ * `motion.y..z` (#1184 FR1) the metres over which a far rung dithers IN,
+ * complementary to its near rung dithering out (0, 0 for none).
+ */
+export const packMeshParams = (
+  revealAt: number,
+  drawDistance: number,
+  sway: SwayKind,
+  fadeIn: readonly [number, number] = [0, 0],
+): Float32Array => {
   const out = new Float32Array(SCENERY_MESH_PARAMS_BYTES / 4);
   packRevealUniform(revealAt, out.subarray(0, 4), drawDistance);
   out[4] = SWAY_KIND_CODE[sway];
+  out[5] = fadeIn[0];
+  out[6] = fadeIn[1];
   return out;
 };
 
@@ -199,6 +210,21 @@ export interface SceneryMeshInput {
    * without paying for it a second time in every shadow cascade.
    */
   hqCastsShadow?: boolean;
+  /**
+   * #1184 FR1 — a kit tree's far rung (`<id>.far.glb`), drawn for the cells
+   * between `far.startMetres` and `far.drawMetres` from the eye: it dithers
+   * in where the mesh dithers out and out at its own limit. Casts no shadow.
+   * Only used with `cullCellMetres`.
+   */
+  far?: {
+    positions: Float32Array;
+    normals: Float32Array;
+    indices: Uint16Array | Uint32Array;
+    colors?: Float32Array;
+    uvs?: Float32Array;
+    startMetres: number;
+    drawMetres: number;
+  };
 }
 
 /** #727 FR4 — horizontal metres from the eye beyond which a cell draws LOD1. */
@@ -232,6 +258,16 @@ interface MeshGeometry {
   indexCount: number;
   /** GPU bytes held. */
   bytes: number;
+}
+
+/** #1184 FR1 — a registered far rung. */
+interface FarRung {
+  geometry: MeshGeometry;
+  revealBuffer: GPUBuffer;
+  bindGroup: GPUBindGroup;
+  startMetres: number;
+  drawMetres: number;
+  runs: Uint32Array;
 }
 
 /** #727 — per-mesh culling state: the cell layout and a scratch run list. */
@@ -315,6 +351,8 @@ interface RegisteredMesh {
   hqCastsShadow: boolean;
   /** #973 — pre-sized runs buffer for the HQ near slice (0..40 m). */
   hqRuns: Uint32Array;
+  /** #1184 FR1 — the far tree rung, its own params/bind group and runs, or null. */
+  far: FarRung | null;
   /** #727 FR5 — GPU bytes this mesh holds (not counting a shared group buffer). */
   bytes: number;
 }
@@ -348,6 +386,8 @@ export interface SceneryMeshFrameStats {
   /** #727 FR5 — meshes registered (resident) this frame, and the GPU bytes they hold. */
   residentMeshes: number;
   residentBytes: number;
+  /** #1184 FR1/FR6 — far-rung tree instances drawn this frame. */
+  farInstances: number;
 }
 
 /** #1187 FR3 — which shadow casters to visit: all, the static ones (cached), or the dynamic ones (every frame). */
@@ -940,6 +980,41 @@ export const createSceneryMeshPass = async ({
       { binding: 4, resource: albedoSampler },
     ];
     const { bindGroup, translucentBindGroup } = meshBindGroups(input.id, meshEntries, null);
+    // #1184 FR1 — the far rung shares the instances, with its own fade.
+    let far: FarRung | null = null;
+    if (input.far && input.cullCellMetres && !group && input.far.drawMetres > input.far.startMetres) {
+      const geometry = createGeometry(
+        `sceneryMesh:${input.id}-far`,
+        input.far.positions,
+        input.far.normals,
+        input.far.indices,
+        input.baseColor,
+        input.far.colors,
+        input.far.uvs,
+        undefined,
+      );
+      const farReveal = device.createBuffer({
+        label: `sceneryMesh:${input.id}-far-reveal`,
+        size: SCENERY_MESH_PARAMS_BYTES,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      device.queue.writeBuffer(
+        farReveal,
+        0,
+        packMeshParams(input.revealAt ?? ALWAYS_REVEALED, input.far.drawMetres, 'none', [
+          input.far.startMetres,
+          input.drawDistanceMetres ?? input.far.startMetres,
+        ]) as BufferSource,
+      );
+      far = {
+        geometry,
+        revealBuffer: farReveal,
+        bindGroup: meshBindGroups(`${input.id}-far`, [meshEntries[0]!, { binding: 2, resource: { buffer: farReveal } }, meshEntries[2]!], null).bindGroup,
+        startMetres: input.far.startMetres,
+        drawMetres: input.far.drawMetres,
+        runs: new Uint32Array(0),
+      };
+    }
     registry.set(input.id, {
       id: input.id,
       positionBuffer,
@@ -980,7 +1055,10 @@ export const createSceneryMeshPass = async ({
       lod0_hq,
       hqCastsShadow: input.hqCastsShadow ?? true,
       hqRuns: new Uint32Array(0),
-      bytes: lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_MESH_PARAMS_BYTES,
+      far,
+      bytes:
+        lod0.bytes + (lod1?.bytes ?? 0) + (lod0_hq?.bytes ?? 0) + (group ? 0 : instanceSize) + SCENERY_MESH_PARAMS_BYTES +
+        (far ? far.geometry.bytes + SCENERY_MESH_PARAMS_BYTES : 0),
     });
     residentBytes += registry.get(input.id)!.bytes;
     // #1149 — a mesh with no instances yet casts nothing: no cache change.
@@ -1037,6 +1115,7 @@ export const createSceneryMeshPass = async ({
       mesh.cull.runs = new Uint32Array(mesh.cull.layout.cells.length * 2);
       mesh.cull.farRuns = new Uint32Array(mesh.cull.layout.cells.length * 2);
       if (mesh.lod0_hq) mesh.hqRuns = new Uint32Array(mesh.cull.layout.cells.length * 2);
+      if (mesh.far) mesh.far.runs = new Uint32Array(mesh.cull.layout.cells.length * 2);
       order = mesh.cull.layout.order;
     }
     for (let i = 0; i < count; i += 1) {
@@ -1085,7 +1164,7 @@ export const createSceneryMeshPass = async ({
   };
 
   let residentBytes = 0;
-  const stats: SceneryMeshFrameStats = { draws: 0, instances: 0, triangles: 0, residentMeshes: 0, residentBytes: 0 };
+  const stats: SceneryMeshFrameStats = { draws: 0, instances: 0, triangles: 0, residentMeshes: 0, residentBytes: 0, farInstances: 0 };
   // #727 FR1 — this frame's view frustum, once `setView` has been called.
   const viewPlanes = new Float32Array(24);
   let viewSet = false;
@@ -1111,13 +1190,26 @@ export const createSceneryMeshPass = async ({
     mesh: RegisteredMesh,
     planes: Float32Array | null,
     forShadow = false,
-    side: 'all' | 'near' | 'far' | 'near-hq' = 'all',
+    side: 'all' | 'near' | 'far' | 'near-hq' | 'far-rung' = 'all',
   ): { runs: Uint32Array; count: number } => {
     if (!mesh.cull?.layout || !planes) {
       wholeRun[0] = 0;
       wholeRun[1] = mesh.instanceCount;
       runResult.runs = wholeRun;
       runResult.count = 1;
+      return runResult;
+    }
+    // #1184 FR1 — the far rung's own band, from where the mesh starts to fade.
+    if (side === 'far-rung') {
+      if (!mesh.far || !eyeSet) {
+        runResult.count = 0;
+        return runResult;
+      }
+      runResult.runs = mesh.far.runs;
+      nearLimit.maxDistance = mesh.far.drawMetres;
+      nearLimit.minDistance = mesh.far.startMetres;
+      runResult.count = visibleRuns(mesh.cull.layout, planes, runResult.runs, nearLimit);
+      nearLimit.minDistance = undefined;
       return runResult;
     }
     const limit = eyeSet ? (forShadow ? mesh.cull.shadowDistance : mesh.cull.drawDistance) : 0;
@@ -1181,6 +1273,14 @@ export const createSceneryMeshPass = async ({
       mesh.lod0_hq.colorBuffer.destroy();
       mesh.lod0_hq.indexBuffer.destroy();
     }
+    if (mesh.far) {
+      mesh.far.geometry.positionBuffer.destroy();
+      mesh.far.geometry.normalBuffer.destroy();
+      mesh.far.geometry.colorBuffer.destroy();
+      mesh.far.geometry.uvBuffer?.destroy();
+      mesh.far.geometry.indexBuffer.destroy();
+      mesh.far.revealBuffer.destroy();
+    }
   };
   const draw = (
     pass: GPURenderPassEncoder,
@@ -1192,6 +1292,23 @@ export const createSceneryMeshPass = async ({
     stats.draws += 1;
     stats.instances += count;
     stats.triangles += Math.floor(mesh.indexCount / 3) * count;
+  };
+
+  /** #1184 FR1 — draw a tree's far rung over its own band (no shadow, no translucency). */
+  const drawFarRung = (
+    pass: GPURenderPassEncoder,
+    mesh: RegisteredMesh,
+    bindMesh: (geometry: Omit<MeshGeometry, 'bytes' | 'colorByteLength' | 'indexCount'>, bindGroup: GPUBindGroup) => void,
+  ): void => {
+    if (!mesh.far || !mesh.cull?.layout) return;
+    const band = runsIn(mesh, viewPlanes, false, 'far-rung');
+    if (band.count === 0) return;
+    bindMesh(mesh.far.geometry, mesh.far.bindGroup);
+    for (let r = 0; r < band.count; r += 1) {
+      const count = band.runs[r * 2 + 1]!;
+      draw(pass, mesh.far.geometry, count, band.runs[r * 2]);
+      stats.farInstances += count;
+    }
   };
 
   /** Draw each run of instances whose translucent flag equals `want`. */
@@ -1343,6 +1460,7 @@ export const createSceneryMeshPass = async ({
     encode(ctx: FrameContext) {
       stats.draws = 0;
       stats.instances = 0;
+      stats.farInstances = 0;
       stats.triangles = 0;
       stats.residentMeshes = registry.size;
       stats.residentBytes = residentBytes;
@@ -1419,13 +1537,16 @@ export const createSceneryMeshPass = async ({
               bindMesh(mesh.lod1!, mesh.bindGroup);
               for (let r = 0; r < far.count; r += 1) draw(pass, mesh.lod1!, far.runs[r * 2 + 1], far.runs[r * 2]);
             }
+            drawFarRung(pass, mesh, bindMesh);
             continue;
           }
           // #727 FR1 — only the cells in view.
           const { runs, count } = runsIn(mesh, viewSet ? viewPlanes : null);
-          if (count === 0) continue;
-          bindMesh(mesh, mesh.bindGroup);
-          for (let r = 0; r < count; r += 1) draw(pass, mesh, runs[r * 2 + 1], runs[r * 2]);
+          if (count > 0) {
+            bindMesh(mesh, mesh.bindGroup);
+            for (let r = 0; r < count; r += 1) draw(pass, mesh, runs[r * 2 + 1], runs[r * 2]);
+          }
+          if (viewSet) drawFarRung(pass, mesh, bindMesh);
           continue;
         }
         bindMesh(mesh, mesh.bindGroup);

@@ -36,6 +36,7 @@
         "footprint": { "$ref": "#/definitions/footprint" },
         "lod1": { "$ref": "#/definitions/lod1" },
         "lod0_hq": { "$ref": "#/definitions/lod0_hq" },
+        "far": { "$ref": "#/definitions/far" },
         "span": { "$ref": "#/definitions/span" }
       }
     },
@@ -103,6 +104,20 @@
         "path": {
           "type": "string",
           "pattern": "^assets/(scenery|boat)/[a-z0-9/-]+\\.lod0_hq\\.glb$"
+        },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "triangles": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "far": {
+      "description": "The far tree rung (#1184 FR1): a ~26-triangle crown + trunk baked by `scripts/build-scenery-far.mjs` beside a tier-e tree, drawn from where the mesh fades out to 1 500 m (medium) / 2 000 m (high, extra-high).",
+      "type": "object",
+      "required": ["path", "bytes", "triangles"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^assets/scenery/tier-e/[a-z0-9-]+\\.far\\.glb$"
         },
         "bytes": { "type": "integer", "minimum": 1 },
         "triangles": { "type": "integer", "minimum": 1 }
