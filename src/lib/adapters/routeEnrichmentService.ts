@@ -136,6 +136,11 @@ export interface RouteEnrichmentData {
    */
   waterDetection?: WaterDetectionSummary;
   /**
+   * #1297 — the water is real but the buildings and land-use query failed,
+   * so the banks are bare. Never cached; the row screen offers Retry.
+   */
+  sceneryUnavailable?: true;
+  /**
    * The lake a lake or reservoir route is on, drawn by its real outline
    * (#493 Phase 3, D2 a): the rings around the route with their islands, and
    * the one height its flat surface sits at (D11 a). Absent on every other
@@ -235,7 +240,26 @@ export interface WaterDetectionSummary {
 interface CachedRouteEnrichment {
   savedAt: number;
   data: RouteEnrichmentData;
+  /**
+   * #1297 — set on records written since #1233, whose Overpass answers were
+   * checked for a timeout remark. An unstamped record may hold a timeout read
+   * as an empty answer, so it is refreshed (or, when empty, ignored).
+   */
+  overpassCheck?: number;
 }
+
+/** #1297 — the stamp on records whose Overpass answers were checked (#1233). */
+export const ROUTE_ENRICHMENT_OVERPASS_CHECK = 1;
+
+/**
+ * #1297 — what an Overpass timeout read as an empty answer leaves behind: a
+ * live OSM result with no water under the route, no buildings and no crossings.
+ */
+const looksLikeEmptyOverpassAnswer = (data: RouteEnrichmentData): boolean =>
+  data.source !== 'fallback'
+  && (data.waterDetection?.water ?? 0) === 0
+  && !(data.buildings?.length)
+  && !(data.crossings?.length);
 
 interface BoundingBox {
   minLat: number;
@@ -991,7 +1015,11 @@ const LAKE_STORE_FLOOR_VERTICES = 256;
  */
 const serializeWithinBudget = (savedAt: number, data: RouteEnrichmentData, route: Coordinate[]) => {
   const serialize = (candidate: RouteEnrichmentData) =>
-    JSON.stringify({ savedAt, data: candidate } satisfies CachedRouteEnrichment);
+    JSON.stringify({
+      savedAt,
+      data: candidate,
+      overpassCheck: ROUTE_ENRICHMENT_OVERPASS_CHECK,
+    } satisfies CachedRouteEnrichment);
   let json = serialize(data);
   if (json.length <= ROUTE_ENRICHMENT_STORAGE_BUDGET) return json;
 
@@ -1056,7 +1084,11 @@ export const loadCachedRouteEnrichment = (
     if (!parsed?.data || typeof parsed.savedAt !== 'number') {
       return { data: null, stale: false };
     }
-    const stale = Date.now() - parsed.savedAt > ROUTE_ENRICHMENT_CACHE_TTL_MS;
+    const checked = parsed.overpassCheck === ROUTE_ENRICHMENT_OVERPASS_CHECK;
+    if (!checked && looksLikeEmptyOverpassAnswer(parsed.data)) {
+      return { data: null, stale: false };
+    }
+    const stale = !checked || Date.now() - parsed.savedAt > ROUTE_ENRICHMENT_CACHE_TTL_MS;
     return {
       data: {
         ...parsed.data,
@@ -1678,6 +1710,10 @@ export class RouteEnrichmentService {
       });
     }
     const elements = await this.postOverpass(buildOverpassWaterQuery(coordinates), OVERPASS_WATER_TIMEOUT_MS);
+    // #1297 — every rowing course has some water around it. An answer with
+    // none is a failure, so the row screen says so and offers Retry, and
+    // nothing is kept to leave the route bare on the next visit.
+    if (elements.length === 0) throw new Error('Overpass found no water around the route');
     this.waterCache.store(wide, elements);
     return elements;
   }
@@ -1859,6 +1895,7 @@ export class RouteEnrichmentService {
           fetchedAt: Date.now(),
           source: bundleInputs ? 'bundle' : 'network',
           ...(chunksPending > 0 ? { bundleChunksPending: chunksPending } : {}),
+          ...(scenery.ok ? {} : { sceneryUnavailable: true as const }),
         };
         if (scenery.ok && chunksPending === 0) {
           saveCachedRouteEnrichment(route.id, enrichment, this.storage, route.coordinates);
