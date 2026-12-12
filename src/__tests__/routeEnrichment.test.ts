@@ -542,7 +542,7 @@ describe('RouteEnrichmentService', () => {
         lng: -0.11,
       })),
     };
-    const stub = createFetchStub({ elements: [] });
+    const stub = createFetchStub();
     const service = new RouteEnrichmentService(stub.fetch, localStorage);
 
     const enrichment = await service.enrichRoute(longRoute);
@@ -787,6 +787,8 @@ describe('RouteEnrichmentService', () => {
         ]);
         expect(enrichment.source).toBe('network');
         expect(enrichment.waterWidthMeters).toBe(14);
+        // #1297 — and says so, so the row screen offers Retry.
+        expect(enrichment.sceneryUnavailable).toBe(true);
         expect(localStorage.getItem(getRouteEnrichmentCacheKey(routeFixture.id))).toBeNull();
       });
 
@@ -1366,5 +1368,79 @@ describe('#493 Phase 3 lake outline in enrichment (FR1, FR2, D2 a, D11 a)', () =
     expect(lakeSurfaceFor('reservoir', polygons, coordinates, [10, 30, 90], []).lakes?.elevationMeters).toBe(30);
     expect(lakeSurfaceFor('river', polygons, coordinates, [10, 30, 90], [])).toEqual({});
     expect(lakeSurfaceFor('lake', [], coordinates, [10, 30, 90], [])).toEqual({});
+  });
+});
+
+/**
+ * #1297 — a record written before #1233 may hold an Overpass timeout read as
+ * an empty answer: no water, no buildings, no crossings. Production and dev
+ * share one origin, so one build's record is the other's too. Records are now
+ * stamped; an unstamped one is refreshed, and an unstamped empty one is never
+ * drawn or kept as the stand-in when the refresh fails.
+ */
+describe('records written before the Overpass check (#1297)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  const key = getRouteEnrichmentCacheKey(routeFixture.id);
+  const writeLegacy = (data: RouteEnrichmentData) =>
+    localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
+  const emptyOsmRecord = (): RouteEnrichmentData => ({
+    ...createFallbackRouteEnrichment(routeFixture),
+    source: 'network',
+    enrichmentSource: 'osm',
+    waterDetection: {
+      shares: { water: 0, land: 0, unknown: 1 } as never,
+      water: 0,
+      land: 0,
+      unknown: routeFixture.coordinates.length,
+    },
+  });
+
+  it('stamps what it saves, and trusts a stamped record', () => {
+    saveCachedRouteEnrichment(routeFixture.id, emptyOsmRecord(), localStorage);
+    expect(JSON.parse(localStorage.getItem(key) ?? '{}').overpassCheck).toBe(1);
+    expect(loadCachedRouteEnrichment(routeFixture.id, localStorage).stale).toBe(false);
+  });
+
+  it('reads an unstamped record with real water as stale, so it is refreshed', () => {
+    writeLegacy({
+      ...emptyOsmRecord(),
+      waterDetection: { shares: {} as never, water: 3, land: 0, unknown: 1 },
+    });
+    const cached = loadCachedRouteEnrichment(routeFixture.id, localStorage);
+    expect(cached.data).not.toBeNull();
+    expect(cached.stale).toBe(true);
+  });
+
+  it('reads an unstamped empty record as a miss', () => {
+    writeLegacy(emptyOsmRecord());
+    expect(loadCachedRouteEnrichment(routeFixture.id, localStorage)).toEqual({ data: null, stale: false });
+  });
+
+  it('asks Overpass again for a route whose cached record is unstamped and empty', async () => {
+    writeLegacy(emptyOsmRecord());
+    const stub = createFetchStub();
+    const enrichment = await new RouteEnrichmentService(stub.fetch, localStorage).enrichRoute(routeFixture);
+    expect(stub.overpassCalls().length).toBeGreaterThan(0);
+    expect(enrichment.source).toBe('network');
+    expect(enrichment.waterBodyType).toBe('canal');
+    expect(JSON.parse(localStorage.getItem(key) ?? '{}').overpassCheck).toBe(1);
+  });
+
+  it('shows the fallback, not the empty record, when that refresh fails', async () => {
+    writeLegacy(emptyOsmRecord());
+    const stub = createFetchStub({ overpassStatus: 504 });
+    const enrichment = await new RouteEnrichmentService(stub.fetch, localStorage).enrichRoute(routeFixture);
+    expect(enrichmentSourceOf(enrichment)).toBe('fallback');
+  });
+
+  it('falls back, uncached, when the water query finds nothing at all', async () => {
+    const stub = createFetchStub({
+      overpassBody: (_url, query) => (query.includes('"building"') ? undefined : { elements: [] }),
+    });
+    const enrichment = await new RouteEnrichmentService(stub.fetch, localStorage).enrichRoute(routeFixture);
+    expect(enrichmentSourceOf(enrichment)).toBe('fallback');
+    expect(localStorage.getItem(key)).toBeNull();
   });
 });

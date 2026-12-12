@@ -446,6 +446,26 @@ describe('RoutesStore map data for the demo route and guests', () => {
     expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
   });
 
+  // #1297 — a deep-linked course imported while the catalogue was still
+  // empty: syncDefaults returned before it learned who is signed in, so the
+  // next run (the catalogue now holds the course) must bring the map data in.
+  it('enriches a course imported before the store knew the athlete (#1297)', () => {
+    const catalogue: WaterRoute[] = [];
+    const services = stubServices(catalogue);
+    const store = new RoutesStore(services);
+    store.load();
+    store.syncDefaults('user-1', false);
+    catalogue.push(route('42'));
+    store.routeImported(catalogue[0]!);
+    expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
+    store.syncDefaults('user-1', false);
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
+    expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ id: '42' }),
+      expect.any(Function),
+    );
+  });
+
   it('skips a course whose waterway is still being walked (#1181)', async () => {
     const services = {
       ...stubServices([route('a'), route('b')]),
