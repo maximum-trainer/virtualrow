@@ -231,6 +231,46 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
+  it('#1147 FR4 — the HR chart reads a bounded window of the last 120 samples', () => {
+    const { ride, hr, setCurrent } = setup();
+    const teardown = ride.init();
+    const samples: { bpm: number; timestamp: Date }[] = [];
+    setCurrent({ distance: 0, duration: 0, heartRateSamples: samples } as unknown as WorkoutSession);
+
+    const stop = $effect.root(() => {
+      for (let i = 0; i < 300; i++) {
+        samples.push({ bpm: 100 + (i % 80), timestamp: new Date(i * 1000) });
+        hr.emit('heartRate', { bpm: 100 + (i % 80) });
+      }
+      flushSync();
+      expect(ride.heartRateSamples).toHaveLength(120);
+      expect(ride.heartRateSamples[0]).toEqual(samples[180]);
+      expect(ride.heartRateSamples[119]).toEqual(samples[299]);
+      expect(ride.latestHeartRate).toBe(samples[299]!.bpm);
+    });
+    stop();
+    teardown();
+  });
+
+  it('#1147 FR4 — the HR window starts again when a new session begins', () => {
+    const { ride, hr, setCurrent } = setup();
+    const teardown = ride.init();
+    const first = [{ bpm: 150, timestamp: new Date() }, { bpm: 151, timestamp: new Date() }];
+    setCurrent({ distance: 0, duration: 0, heartRateSamples: first } as unknown as WorkoutSession);
+    const stop = $effect.root(() => {
+      hr.emit('heartRate', { bpm: 151 });
+      flushSync();
+      expect(ride.heartRateSamples).toHaveLength(2);
+      const second = [{ bpm: 90, timestamp: new Date() }];
+      setCurrent({ distance: 0, duration: 0, heartRateSamples: second } as unknown as WorkoutSession);
+      hr.emit('heartRate', { bpm: 90 });
+      flushSync();
+      expect(ride.heartRateSamples.map((s) => s.bpm)).toEqual([90]);
+    });
+    stop();
+    teardown();
+  });
+
   it('derives elapsed time, stroke intensity and progress from the packet', () => {
     const { ride, session, pm5 } = setup({ route: route(2) });
     const teardown = ride.init();

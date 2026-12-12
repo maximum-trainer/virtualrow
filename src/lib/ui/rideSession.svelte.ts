@@ -17,6 +17,7 @@
  * (defaulting to the production singletons) so a test drives the pipeline with
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
+import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession } from '../types/index';
 import type { RowReading } from '../domain/rowReading';
 import { bluetoothService } from '../adapters/bluetoothService';
@@ -174,7 +175,11 @@ export class RideSessionStore {
    */
   reading = $state<RowReading | null>(null);
   currentSession = $state<WorkoutSession | null>(null);
+  /** #1147 FR4 — the live HR chart's window: the last {@link HR_CHART_WINDOW} samples. */
   heartRateSamples = $state<HeartRateSample[]>([]);
+  #hrWindow = new RingBuffer<HeartRateSample>(HR_CHART_WINDOW);
+  /** How many of the session's samples are already in the window. */
+  #hrSeen = 0;
   strokeAt = $state<number | null>(null);
   finish = $state<{ distanceMeters: number; elapsedMs: number } | null>(null);
   activityElapsedMs = $state(0);
@@ -542,10 +547,7 @@ export class RideSessionStore {
       } finally {
         this.#hrProcessing = false;
       }
-      this.#deps.raf(() => {
-        const session = this.#deps.workoutService.getCurrentSession();
-        this.heartRateSamples = session?.heartRateSamples ? [...session.heartRateSamples] : [];
-      });
+      this.#deps.raf(() => this.#syncHeartRateWindow());
     };
 
     this.#deps.bluetoothService.on('data', onPm5);
@@ -611,11 +613,36 @@ export class RideSessionStore {
       this.reading = null;
       this.currentSession = null;
       this.heartRateSamples = [];
+      this.#hrWindow.clear();
+      this.#hrSeen = 0;
       this.startSequence.reset();
       // Reset the sampler back to linear so the next row starts fresh.
       this.#deps.workoutService.setLoopActive(false);
       this.#deps.workoutService.setReversibleActive(false);
     }
+  }
+
+  /**
+   * #1147 FR4 — copy only the beats that arrived since the last sync into a
+   * fixed 120-sample ring buffer, and publish that window. Each beat used to
+   * copy the session's whole sample array into Svelte state: O(n) per beat,
+   * so an hour's row copied ~3,600 samples on every beat by its end.
+   */
+  #syncHeartRateWindow(): void {
+    const samples = this.#deps.workoutService.getCurrentSession()?.heartRateSamples ?? [];
+    if (samples.length < this.#hrSeen) {
+      // A new session (or a reset one) — start the window again.
+      this.#hrWindow.clear();
+      this.#hrSeen = 0;
+    }
+    // Only the newest `capacity` matter if many arrived at once.
+    const from = Math.max(this.#hrSeen, samples.length - this.#hrWindow.capacity);
+    for (let i = from; i < samples.length; i++) {
+      const sample = samples[i];
+      if (sample) this.#hrWindow.push(sample);
+    }
+    this.#hrSeen = samples.length;
+    this.heartRateSamples = this.#hrWindow.toArray();
   }
 
   /** Seed the recording session when it starts (App's sessionStarted listener). */
@@ -890,8 +917,7 @@ export class RideSessionStore {
 
       if (!this.#session.sessionActive) return;
       if (latest.heartRate) {
-        const updated = this.#deps.workoutService.getCurrentSession();
-        this.heartRateSamples = updated?.heartRateSamples ? [...updated.heartRateSamples] : [];
+        this.#syncHeartRateWindow();
       }
       // Read straight from the service so mutated distance/duration are current.
       const latestSession = this.#deps.workoutService.getCurrentSession();
