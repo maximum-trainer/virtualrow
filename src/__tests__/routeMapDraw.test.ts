@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   distanceTicks,
   drawRouteMap,
+  fitLabels,
   niceScaleMetres,
   polylineLength,
   ROUTE_MAP_COLOURS,
@@ -197,5 +198,28 @@ describe('niceScaleMetres (#1006 item 2)', () => {
     expect(niceScaleMetres(0)).toBe(1);
     expect(niceScaleMetres(-1)).toBe(1);
     expect(niceScaleMetres(Number.NaN)).toBe(1);
+  });
+});
+
+describe('label fitting (#1144: dense journey labels stay readable)', () => {
+  const box = (x: number, y: number, width = 40) => ({ x, y, width, height: 10 });
+
+  it('keeps labels in order and drops ones that collide with a kept label', () => {
+    expect(fitLabels([box(50, 50), box(60, 52), box(150, 50)], [], { width: 300, height: 200 })).toEqual([true, false, true]);
+  });
+
+  it('drops a label that collides with Start/Finish or runs off the canvas', () => {
+    expect(fitLabels([box(50, 50), box(295, 100)], [box(55, 50)], { width: 300, height: 200 })).toEqual([false, false]);
+  });
+
+  it('draws every dot but only the names that fit on a small map', () => {
+    const r = recorder();
+    const places = Array.from({ length: 12 }, (_, i) => ({ x: 1000 + i * 20, y: 0, name: `Sight number ${i}` }));
+    drawRouteMap(r.ctx, { points: COURSE, bounds: boundsOf(COURSE), width: 200, height: 150, places });
+    const named = r.texts().filter((t) => String(t).startsWith('Sight number'));
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.length).toBeLessThan(12);
+    const dots = r.calls.filter((c) => c.op === 'arc').length;
+    expect(dots).toBeGreaterThanOrEqual(12);
   });
 });
