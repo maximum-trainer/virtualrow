@@ -18,15 +18,15 @@
   let { choice, resolved, onChange }: Props = $props();
 </script>
 
-<fieldset class="conditions-picker">
-  <legend class="conditions-picker-legend">Conditions</legend>
-  <div class="conditions-picker-options" role="radiogroup" aria-label="Conditions">
+<fieldset class="conditions-picker route-option-picker">
+  <legend class="conditions-picker-legend route-option-picker__legend">Conditions</legend>
+  <div class="conditions-picker-options route-option-picker__options" role="radiogroup" aria-label="Conditions">
     <button
       type="button"
       role="radio"
       aria-checked={choice === 'auto'}
       title="Light the scene for the time of day it is"
-      class="conditions-picker-option{choice === 'auto' ? ' is-selected' : ''}"
+      class="conditions-picker-option route-option-picker__option{choice === 'auto' ? ' is-selected' : ''}"
       onclick={() => onChange('auto')}
     >
       My clock
@@ -45,7 +45,7 @@
         type="button"
         role="radio"
         aria-checked={choice === condition}
-        class="conditions-picker-option{choice === condition ? ' is-selected' : ''}"
+        class="conditions-picker-option route-option-picker__option{choice === condition ? ' is-selected' : ''}"
         onclick={() => onChange(condition)}
       >
         {conditionsLabel(condition)}
