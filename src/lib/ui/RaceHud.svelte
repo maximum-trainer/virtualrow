@@ -1,0 +1,133 @@
+<!--
+  RaceHud (#1143, RV-24) — the race on the row screen: the start call
+  ("Attention…", then "Go!" on server time), false-start warnings, the live
+  order with gaps in seconds and metres (FR2), and the result, handicapped
+  when the race has handicaps on (FR4). Reads the RaceStore; draws nothing
+  outside a race.
+-->
+<script lang="ts">
+  import { toTenths } from '../domain/race';
+  import { handicapLabel } from '../domain/mastersHandicap';
+  import type { RaceStore } from './raceStore.svelte';
+
+  interface Props {
+    store: RaceStore;
+  }
+
+  let { store }: Props = $props();
+
+  const formatTime = (s: number): string => {
+    const t = toTenths(s);
+    const m = Math.floor(t / 60);
+    const rest = (t - m * 60).toFixed(1).padStart(4, '0');
+    return `${m}:${rest}`;
+  };
+
+  const rows = $derived.by(() => {
+    const live = store.live;
+    if (!live) return [];
+    return live.standings.map((st) => {
+      const crew = live.crews.find((c) => c.id === st.id);
+      return { ...st, crew, mine: st.id === store.race?.you };
+    });
+  });
+  const goShownUntil = $derived((store.myGoAtMs ?? 0) + 1500);
+</script>
+
+{#if store.race && store.live}
+  {#if store.mine?.excluded}
+    <p class="race-call race-call--out" role="alert" data-testid="race-excluded">Excluded: two false starts</p>
+  {:else if store.phase === 'waiting' && store.myGoAtMs !== null}
+    <p class="race-call" role="status" data-testid="race-call">Go to the start · {store.countdownSeconds}</p>
+  {:else if store.phase === 'attention'}
+    <p class="race-call race-call--attention" role="status" data-testid="race-call">Attention…</p>
+  {:else if store.phase === 'go' && store.serverNowMs < goShownUntil}
+    <p class="race-call race-call--go" role="status" data-testid="race-call">Go!</p>
+  {/if}
+
+  {#if store.notice?.kind === 'false-start' && !store.live.finished}
+    <p class="race-notice" role="alert" data-testid="race-false-start">
+      {store.notice.mine ? 'False start: you moved before Go.' : `False start: ${store.notice.name}.`}
+      {store.notice.excluded ? 'Excluded.' : 'The start is called again.'}
+    </p>
+  {/if}
+
+  <aside class="race-standings" data-testid="race-standings" aria-label="Race standings">
+    <h2>{store.live.finished ? 'Result' : 'Race'}</h2>
+    <ol>
+      {#each rows as row (row.id)}
+        <li class:race-standings-mine={row.mine} data-testid="race-standing">
+          <span class="race-standings-pos">{row.position ?? '–'}</span>
+          <span class="race-standings-name">{row.crew?.name ?? row.id}{row.crew?.lane ? ` · L${row.crew.lane}` : ''}</span>
+          <span class="race-standings-gap">
+            {#if row.crew?.excluded}
+              excl.
+            {:else if row.crew?.finishSeconds != null}
+              {formatTime(store.race.handicaps && row.crew.adjustedSeconds != null ? row.crew.adjustedSeconds : row.crew.finishSeconds)}
+            {:else if row.position === 1}
+              {Math.round(row.crew?.metres ?? 0)} m
+            {:else}
+              +{row.gapSeconds != null ? toTenths(row.gapSeconds).toFixed(1) : '–'} s · {Math.round(row.gapMetres)} m
+            {/if}
+          </span>
+        </li>
+      {/each}
+    </ol>
+    {#if store.live.finished && store.race.handicaps}
+      <p class="race-standings-note" data-testid="race-handicap-note">Handicapped: {handicapLabel(store.race.distanceM)}</p>
+    {/if}
+  </aside>
+{/if}
+
+<style>
+  .race-call {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    margin: 0;
+    padding: 10px 24px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.75);
+    color: #fff;
+    font-size: 28px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .race-call--attention { color: #fde68a; }
+  .race-call--go { color: #86efac; font-size: 40px; }
+  .race-call--out { color: #fca5a5; }
+  .race-notice {
+    position: absolute;
+    top: 4.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    margin: 0;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(127, 29, 29, 0.85);
+    color: #fff;
+    font-size: 14px;
+  }
+  .race-standings {
+    position: absolute;
+    top: 56px;
+    left: 16px;
+    z-index: 24;
+    min-width: 12rem;
+    max-width: min(18rem, 45%);
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #fff;
+    font-size: 13px;
+  }
+  .race-standings h2 { margin: 0 0 4px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
+  .race-standings ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+  .race-standings li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; }
+  .race-standings-mine { color: #fde68a; font-weight: 600; }
+  .race-standings-gap { font-variant-numeric: tabular-nums; }
+  .race-standings-note { margin: 4px 0 0; font-size: 11px; opacity: 0.8; }
+</style>

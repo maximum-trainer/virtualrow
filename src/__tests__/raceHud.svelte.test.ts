@@ -1,0 +1,69 @@
+// #1143 — the race on the row screen: start call, false starts, standings, result.
+import { render } from '@testing-library/svelte';
+import { Effect } from 'effect';
+import { describe, expect, it, vi } from 'vitest';
+import RaceHud from '../lib/ui/RaceHud.svelte';
+import { RaceStore } from '../lib/ui/raceStore.svelte';
+import type { Race } from '../lib/adapters/raceApiClient';
+import type { RaceRoomState } from '../lib/adapters/raceRoomClient';
+
+const race = (over: Partial<Race> = {}): Race => ({
+  id: 'r1', kind: 'regatta', routeId: 'x', routeName: 'X', distanceM: 1000, hostId: 'h', handicaps: false,
+  handicapVersion: null, state: 'racing', goAtMs: 10_000, entries: [], you: 'me', ...over,
+});
+const crew = (id: string, over: Partial<RaceRoomState['crews'][number]> = {}) => ({ id, name: id.toUpperCase(), lane: 1, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, ...over });
+
+const storeWith = async (live: Partial<RaceRoomState>, serverNow: number, r: Race = race()) => {
+  const store = new RaceStore({ api: { create: vi.fn(), get: vi.fn(() => Effect.succeed(r)), join: vi.fn() }, connect: null });
+  await store.load('r1');
+  store.live = { serverMs: serverNow, goAtMs: 10_000, finished: false, crews: [], standings: [], ...live };
+  store.serverNowMs = serverNow;
+  return store;
+};
+
+describe('RaceHud.svelte (#1143)', () => {
+  it('calls Attention before Go and Go! at the start', async () => {
+    const s = await storeWith({ crews: [crew('me')] }, 8_000);
+    const a = render(RaceHud, { store: s });
+    expect(a.getByTestId('race-call').textContent).toContain('Attention');
+    a.unmount();
+    s.serverNowMs = 10_200;
+    expect(render(RaceHud, { store: s }).getByTestId('race-call').textContent).toContain('Go!');
+  });
+
+  it('shows positions with gaps in seconds and metres (FR2)', async () => {
+    const s = await storeWith(
+      {
+        crews: [crew('me', { metres: 480 }), crew('b', { metres: 500, lane: 2 })],
+        standings: [
+          { id: 'b', position: 1, gapMetres: 0, gapSeconds: 0 },
+          { id: 'me', position: 2, gapMetres: 20, gapSeconds: 4.04 },
+        ],
+      },
+      110_000,
+    );
+    const rows = render(RaceHud, { store: s }).getAllByTestId('race-standing');
+    expect(rows[0]!.textContent).toContain('500 m');
+    expect(rows[1]!.textContent).toContain('+4.0 s · 20 m');
+  });
+
+  it('shows handicapped finish times and cites the table (FR4)', async () => {
+    const s = await storeWith(
+      {
+        finished: true,
+        crews: [crew('me', { metres: 1000, finishSeconds: 230, adjustedSeconds: 210.65 })],
+        standings: [{ id: 'me', position: 1, gapMetres: 0, gapSeconds: 0 }],
+      },
+      300_000,
+      race({ handicaps: true }),
+    );
+    const view = render(RaceHud, { store: s });
+    expect(view.getByTestId('race-standing').textContent).toContain('3:30.7');
+    expect(view.getByTestId('race-handicap-note').textContent).toContain('World Rowing');
+  });
+
+  it('says when the rower is excluded', async () => {
+    const s = await storeWith({ crews: [crew('me', { excluded: true, falseStarts: 2 })] }, 9_000);
+    expect(render(RaceHud, { store: s }).getByTestId('race-excluded')).toBeTruthy();
+  });
+});

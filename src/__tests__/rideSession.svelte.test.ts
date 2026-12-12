@@ -636,6 +636,30 @@ describe('RideSessionStore', () => {
     expect(deps.pm5Simulator.removeListener).toHaveBeenCalledOnce();
   });
 
+  it('#1143 frame() lets a race hold the boat until Go and count from the start, without ghosts', () => {
+    const { ride, session, pm5 } = setup({ route: route(2) });
+    const teardown = ride.init();
+    session.sessionActive = true;
+    session.sessionState = 'active';
+    const stop = $effect.root(() => {
+      pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
+      flushSync();
+      ride.raceLink = { holdBoat: true, boatMetres: (m) => Math.max(0, m - 250) };
+      let f = ride.frame();
+      expect(f.holdBoat).toBe(true);
+      expect(f.distanceMeters).toBe(50);
+      expect(f.ghost).toBeNull();
+      expect(f.extraGhosts).toEqual([]);
+      ride.raceLink = { holdBoat: false, boatMetres: (m) => m - 250 };
+      f = ride.frame();
+      expect(f.holdBoat).toBe(false);
+      ride.raceLink = null;
+      expect(ride.frame().distanceMeters).toBe(300);
+    });
+    stop();
+    teardown();
+  });
+
   it('frame() snapshots the live row state for the engine seam', () => {
     const { ride, session, pm5 } = setup({ route: route(2) });
     const teardown = ride.init();
