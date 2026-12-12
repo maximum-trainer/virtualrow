@@ -10,6 +10,7 @@ import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
 import {
   BOAT_OAR_HALF_SPAN_METRES,
+  LANDMARK_SPAN_SCALE_MAX,
   MIN_OPENING_WIDTH_METRES,
   MIN_UNDERSIDE_METRES,
   SPAN_SCALE_MAX,
@@ -229,6 +230,43 @@ describe('#724 FR2 — placeFurniture lays the Charles arch across the river', (
       extras: [{ id: 'c01-bridge-arch-masonry', progress: 0.5, side: 'left', kind: 'span' }],
     });
     expect(placements.filter((p) => p.kind === 'span')).toHaveLength(0);
+  });
+});
+
+describe('#1344 — a real-world landmark span stretches to the banks', () => {
+  // The Charles demo at the Weeks Footbridge: the OSM strip puts the waterline
+  // ~54 m either side (a generic c02 fitted there at 1.397), wider than the
+  // footbridge's 56 m model reaches at SPAN_SCALE_MAX.
+  const weeks = { id: 'r-142-weeks-footbridge', centre: [0, -500] as const, tangent: [0, -1] as const, leftHalfWidth: 53.9, rightHalfWidth: 53.9 };
+
+  it('an ordinary request is swapped for a generic kit bridge', () => {
+    expect(placeSpan(weeks)?.id).toBe('c02-bridge-road-concrete');
+  });
+
+  it('the landmark keeps its own model, scaled past SPAN_SCALE_MAX, with an opening over the line', () => {
+    const placed = placeSpan({ ...weeks, maxScale: LANDMARK_SPAN_SCALE_MAX });
+    expect(placed?.id).toBe('r-142-weeks-footbridge');
+    expect(placed!.scale).toBeGreaterThan(SPAN_SCALE_MAX);
+    expect(placed!.scale).toBeLessThanOrEqual(LANDMARK_SPAN_SCALE_MAX);
+    expect(placed!.ceiling).toBeGreaterThanOrEqual(MIN_UNDERSIDE_METRES);
+  });
+
+  it('the landmark cap does not loosen the fallbacks', () => {
+    // Too wide even for the landmark: the fallbacks are tried at their own cap.
+    const placed = placeSpan({ ...weeks, leftHalfWidth: 70, rightHalfWidth: 70, maxScale: LANDMARK_SPAN_SCALE_MAX });
+    expect(placed?.id).toBe('c08-bridge-cantilever');
+    expect(placed!.scale).toBeLessThanOrEqual(SPAN_SCALE_MAX);
+  });
+
+  it('placeFurniture passes the landmark cap through for a landmark span', () => {
+    const at = (landmark: boolean) => placeFurniture({
+      curve: straight,
+      routeMeters: 1000,
+      shoreHalfWidth: () => 53.9,
+      extras: [{ id: 'r-142-weeks-footbridge' as never, progress: 0.5, side: 'left', kind: 'span', ...(landmark ? { landmark } : {}) }],
+    }).find((p) => p.kind === 'span')?.id;
+    expect(at(false)).toBe('c02-bridge-road-concrete');
+    expect(at(true)).toBe('r-142-weeks-footbridge');
   });
 });
 

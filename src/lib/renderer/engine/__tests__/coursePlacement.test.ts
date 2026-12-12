@@ -204,6 +204,36 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('keeps a tier-r span as its own landmark model where a kit bridge would stand in (#1344)', () => {
+    const telemetry = createTelemetry(() => undefined);
+    placeCourse(
+      input({
+        telemetry,
+        opts: { route: sceneryRoute({ courseId: '142' }) as never, routeId: 'charles' },
+        // The OSM strip's waterline at the Weeks Footbridge on the Charles demo.
+        waterEdgesForProgress: () => ({ left: 53.9, right: 53.9 }) as never,
+        placementsRegistry: {
+          $schemaVersion: 2,
+          placements: {
+            '142': [{
+              modelId: 'r-142-weeks-footbridge',
+              assetPath: '/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb',
+              distanceAlongRouteMeters: 1000,
+              bankSide: 'centre',
+              lateralOffsetMeters: 0,
+              orientationDegrees: 0,
+              scale: 1.5,
+            }],
+          },
+        } as never,
+      }),
+    );
+    const weeks = telemetry.scenery.composed.find((p) => p.modelId === 'r-142-weeks-footbridge');
+    expect(weeks?.kind).toBe('span');
+    expect((telemetry.route.spans ?? []).some((s) => s.id === 'r-142-weeks-footbridge')).toBe(true);
+    releaseTelemetry();
+  });
+
   it('has no ceiling anywhere on a course without bridges', () => {
     const course = placeCourse(input());
     fc.assert(
