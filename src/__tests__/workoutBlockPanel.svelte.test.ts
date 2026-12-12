@@ -271,3 +271,75 @@ describe('WorkoutBlockPanel', () => {
     ).toBeTruthy();
   });
 });
+
+describe('WorkoutBlockPanel — #1139 live rate and rest HR', () => {
+  const rated = segment({ id: 'r', description: 'UT2', targetRateMin: 18, targetRateMax: 20 });
+
+  it('FR2: shows the live rate beside the "r18–20" band', () => {
+    const { container } = render(WorkoutBlockPanel, {
+      props: {
+        workout: workout([rated]),
+        segments: [rated],
+        progress: progress({ currentSegment: rated }),
+        currentPaceSecondsPer500: 125,
+        currentPowerWatts: 150,
+        currentRateSpm: 19.4,
+        deviceConnected: true,
+      },
+    });
+    const tile = container.querySelector('.workout-block-tile[data-metric="rate"]') as HTMLElement;
+    expect(tile.querySelector('.workout-block-tile-prescribed')?.textContent).toBe('r18–20');
+    expect(tile.querySelector('.workout-block-tile-actual')?.textContent?.trim()).toBe('r19');
+  });
+
+  it('FR2: shows a dash for the live rate before the first stroke', () => {
+    const { container } = render(WorkoutBlockPanel, {
+      props: {
+        workout: workout([rated]),
+        segments: [rated],
+        progress: progress({ currentSegment: rated }),
+        currentPaceSecondsPer500: null,
+        currentPowerWatts: null,
+        currentRateSpm: null,
+        deviceConnected: true,
+      },
+    });
+    const tile = container.querySelector('.workout-block-tile[data-metric="rate"]') as HTMLElement;
+    expect(tile.querySelector('.workout-block-tile-actual')?.textContent?.trim()).toBe('—');
+  });
+
+  it('FR3: shows heart rate beside the rest countdown', () => {
+    const rest = segment({ id: 'z', type: 'rest', duration: 60, intensity: 'recovery' });
+    const { container } = render(WorkoutBlockPanel, {
+      props: {
+        workout: workout([rest]),
+        segments: [rest],
+        progress: progress({ currentSegment: rest, restSecondsRemaining: 42 }),
+        currentPaceSecondsPer500: null,
+        currentPowerWatts: null,
+        currentHeartRate: 151,
+        deviceConnected: true,
+      },
+    });
+    const hr = container.querySelector('.workout-block-tile[data-metric="rest-hr"]') as HTMLElement;
+    expect(hr).not.toBeNull();
+    expect(hr.querySelector('.workout-block-tile-actual')?.textContent?.trim()).toBe('151 bpm');
+    const cd = container.querySelector('.workout-block-tile[data-metric="rest-countdown"]') as HTMLElement;
+    expect(cd.querySelector('.workout-block-tile-actual')?.textContent?.trim()).toBe('0:42');
+  });
+
+  it('FR3: no heart-rate tile on a work segment', () => {
+    const { container } = render(WorkoutBlockPanel, {
+      props: {
+        workout: workout([rated]),
+        segments: [rated],
+        progress: progress({ currentSegment: rated }),
+        currentPaceSecondsPer500: 125,
+        currentPowerWatts: 150,
+        currentHeartRate: 140,
+        deviceConnected: true,
+      },
+    });
+    expect(container.querySelector('.workout-block-tile[data-metric="rest-hr"]')).toBeNull();
+  });
+});
