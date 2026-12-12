@@ -242,4 +242,19 @@ describe('RouteConfigDialog (#955)', () => {
     await fireEvent.click(sw!);
     expect(onSoundToggle).toHaveBeenCalledWith(true);
   });
+
+  it('#1145 FR2 — shows the Boat speed picker when given a mode, and reports picks', async () => {
+    const onSpeedModeChange = vi.fn();
+    const { getByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ speedMode: 'erg', classFactor: 0.86, onSpeedModeChange, onClassFactorChange: vi.fn() }),
+    );
+    await fireEvent.click(getByTestId('speed-mode-option-on-water'));
+    expect(onSpeedModeChange).toHaveBeenCalledWith('on-water');
+  });
+
+  it('#1145 FR2 — leaves the Boat speed picker out without a mode', () => {
+    const { queryByTestId } = render(RouteConfigDialog, defaultProps());
+    expect(queryByTestId('route-config-speed-mode')).toBeNull();
+  });
 });
