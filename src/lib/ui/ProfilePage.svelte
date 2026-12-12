@@ -111,7 +111,7 @@
     <a class="profile-page__back" href={backHref}>← Back to Row</a>
     <h1 id="profile-heading" class="profile-page__title">Profile</h1>
     <!-- #1144: PBs, calendar and the Thames journey live on their own page. -->
-    <a class="profile-page__back" data-testid="profile-progress-link" href={`${backHref.replace(/\/$/, '')}/progress`}>Your progress →</a>
+    <a class="profile-page__progress" data-testid="profile-progress-link" href={`${backHref.replace(/\/$/, '')}/progress`}>Your progress →</a>
   </header>
 
   <section
