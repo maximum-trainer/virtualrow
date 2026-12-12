@@ -12,7 +12,7 @@ name: Landscape bundles (#1181)
 # deploy-pages.yml copies that branch into the site on every deploy, at
 # /virtualrow/landscape/. After publishing, this workflow re-runs the deploy.
 #
-# Weekly, incremental: a course is re-baked when its rownative file changed or
+# Daily at 00:00 UTC, incremental: a course is re-baked when its rownative file changed or
 # its bundle is over 30 days old (FR7: monthly refresh, client limit 180 days).
 # Run it by hand (Actions → Landscape bundles → Run workflow, on main) for a
 # full rebuild (`force`) or a few courses (`courses`). On a pull request that
@@ -21,8 +21,8 @@ name: Landscape bundles (#1181)
 
 on:
   schedule:
-    # Mondays 03:23 UTC, clear of the nightly rownative index refresh (04:47).
-    - cron: '23 3 * * 1'
+    # Daily 00:00 UTC (Dan 12-12), clear of the nightly rownative index refresh (04:47).
+    - cron: '0 0 * * *'
   workflow_dispatch:
     inputs:
       courses:

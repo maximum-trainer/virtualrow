@@ -62,3 +62,35 @@ describe('MapDataUnavailableNotice (#1181 FR4)', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * #1297 — real water, but the buildings and land-use query failed: the rower
+ * sees a bare river and is told why, with the same Retry.
+ */
+describe('MapDataUnavailableNotice, scenery only (#1297)', () => {
+  it('says the buildings and land are missing and offers Retry', async () => {
+    const onRetry = vi.fn();
+    render(MapDataUnavailableNotice, {
+      isFallback: false,
+      isSceneryMissing: true,
+      isLoading: false,
+      hasStarted: false,
+      onRetry,
+    });
+    expect(screen.getByText(/buildings and land unavailable/i)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the full fallback message in charge when both apply', () => {
+    render(MapDataUnavailableNotice, {
+      isFallback: true,
+      isSceneryMissing: true,
+      isLoading: false,
+      hasStarted: false,
+      onRetry: () => {},
+    });
+    expect(screen.getByText(/map data unavailable/i)).toBeTruthy();
+    expect(screen.queryByText(/buildings and land unavailable/i)).toBeNull();
+  });
+});

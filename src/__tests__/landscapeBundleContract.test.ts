@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
-  LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES,
+  landscapeBundleBudgetGzBytes,
   landscapeBundleChunkUrl,
   landscapeBundleUrl,
   parseLandscapeBundleChunk,
@@ -16,7 +16,7 @@ import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
  * #1181 test case 5 — the published bundle for course 142 (Charles River,
  * DeWolfe to Soldiers Field) carries what a central-Boston row needs: at
  * least one bridge, at least a hundred buildings and a closed water polygon,
- * inside the 400 kB gzipped budget (test case 6).
+ * inside its gzipped budget (test case 6; 800 kB for 142, Dan 12-12).
  *
  * Opt-in. `LANDSCAPE_BUNDLE_DIR` reads a freshly baked folder (the bake
  * workflow runs this before it publishes); `LANDSCAPE_BUNDLE_URL` reads the
@@ -65,7 +65,7 @@ describe.skipIf(!dir && !site)(`landscape bundle contract, course ${courseId} (#
 
   it('is a current v1 bundle with the Charles River in it, inside the budget', async () => {
     const text = await readBundle();
-    expect(gzipSync(text).length).toBeLessThanOrEqual(LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES);
+    expect(gzipSync(text).length).toBeLessThanOrEqual(landscapeBundleBudgetGzBytes(courseId));
 
     const parsed = parseLandscapeBundle(JSON.parse(text) as unknown, courseId);
     if (!parsed.ok) throw new Error(`bundle rejected: ${parsed.reason}`);
@@ -75,7 +75,7 @@ describe.skipIf(!dir && !site)(`landscape bundle contract, course ${courseId} (#
     let scenery = bundle.scenery;
     for (const ref of bundle.chunks ?? []) {
       const chunkText = await readBundle(ref.index);
-      expect(gzipSync(chunkText).length).toBeLessThanOrEqual(LANDSCAPE_BUNDLE_BUDGET_GZ_BYTES);
+      expect(gzipSync(chunkText).length).toBeLessThanOrEqual(landscapeBundleBudgetGzBytes(courseId));
       const chunk = parseLandscapeBundleChunk(JSON.parse(chunkText) as unknown, bundle, ref.index);
       if (!chunk.ok) throw new Error(`chunk ${ref.index} rejected: ${chunk.reason}`);
       scenery = [...scenery, ...chunk.chunk.scenery];
