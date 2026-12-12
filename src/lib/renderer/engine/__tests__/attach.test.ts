@@ -1710,16 +1710,20 @@ describe('static shadows are cached (#1187 FR3)', () => {
       getFrame: () => frameAt(distance, false)(),
     })) as unknown as Shadowed;
     let staticCascades = 0;
-    for (let i = 0; i < 120; i++) {
+    // #1186 — the landscape chase sits lower and farther back, so the near
+    // slice spans more water: row long enough for the boat (which closes on
+    // the reported distance at its own pace) to cross several margins.
+    const frames = 480;
+    for (let i = 0; i < frames; i++) {
       distance += 2;
       clock += 33;
       renderer._frameOnce();
       staticCascades += renderer._telemetry.shadows.staticCascadesDrawn ?? 0;
     }
-    // 240 m: the near cascade re-centres many times, the far ones a few, but
-    // far fewer than the 120 + 60 + 30 redraws the cadence alone would do.
+    // The near cascade re-centres many times, the far ones a few, but far
+    // fewer than the redraw a frame the cadence alone would do.
     expect(staticCascades).toBeGreaterThan(3);
-    expect(staticCascades).toBeLessThan(120);
+    expect(staticCascades).toBeLessThan(frames / 4);
     renderer.dispose();
   });
 });
