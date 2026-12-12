@@ -70,6 +70,8 @@ export interface RideFrame {
    * the engine then falls back to `elapsedSeconds` (old behaviour).
    */
   ghostElapsedSeconds?: number;
+  /** #1139 FR3 — yaw the hull swings off line during a structured rest. */
+  restYawRad?: number;
   /**
    * #1191 FR6 — one short label per ghost slot (index 0 is the HUD
    * ghost, 1..N are extras), shown floating above the hull when the
