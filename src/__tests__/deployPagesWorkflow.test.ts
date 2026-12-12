@@ -118,6 +118,20 @@ describe('the dev push run reports the real deploy (#1177 FR4)', () => {
     expect(redispatch).toContain('select(.createdAt >= ');
   });
 
+  it('finds the run by the title run-name gives it', () => {
+    // 12-12: the filter looked for "(<id>)" while run-name writes
+    // "(dev redeploy <id>)", so the wait never matched and every dev push
+    // went red although the dispatched deploy passed.
+    const format = /format\('([^']*\{0\}[^']*)', inputs\.dispatch_id\)/.exec(workflow)?.[1];
+    expect(format).toBeDefined();
+    const id = '48957094944-1';
+    const title = format!.replace('{0}', id);
+    const suffix = /endswith\(\\"([^\\]*)\\"\)/.exec(redispatch)?.[1];
+    expect(suffix).toBeDefined();
+    expect(title.endsWith(suffix!.replace('$DISPATCH_ID', id))).toBe(true);
+    expect(suffix!.replace('$DISPATCH_ID', id)).toContain(id);
+  });
+
   it('waits for that run and fails when it fails', () => {
     expect(redispatch).toMatch(/gh run watch "\$\{?run_id\}?" .*--exit-status/);
   });
