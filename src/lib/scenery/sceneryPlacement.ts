@@ -26,7 +26,7 @@ import {
   type SceneryProfile,
 } from '../adapters/routeEnrichmentService';
 import { seededRandom } from './seededRandom';
-import { marginItems, marginKindFor, planMargin } from './waterlineMargin';
+import { marginItems, marginKindFor, planMargin, REED_MARGIN_ID } from './waterlineMargin';
 import { placementRecipeFor } from './placementRecipes';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { keepClearHalfWidth } from './laneClearance';
@@ -310,10 +310,13 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
     // a piece near the water stands lower than one up the bank.
     const y = cat === 'surface' ? 0.15 : py * bankReliefRamp(Math.abs(offset) - halfWidth);
     const faceWater = sign < 0 ? Math.PI / 2 : -Math.PI / 2;
+    // A reed-fringe piece lies square and full size wherever it lands, so it
+    // lines up with the margin's own fringe (#1184 FR3 laptop review).
+    const fringe = id === REED_MARGIN_ID;
     const rotationY = CATEGORY_FACE[cat]
-      ? baseRot + faceWater + (seededRandom(seed + 2) - 0.5) * 0.4
+      ? baseRot + faceWater + (fringe ? 0 : (seededRandom(seed + 2) - 0.5) * 0.4)
       : seededRandom(seed + 2) * Math.PI * 2;
-    const scale = ASSET_SCALE * (cat === 'trees' ? bankTreeScale(seededRandom(seed + 3)) : 0.8 + seededRandom(seed + 3) * 0.5);
+    const scale = ASSET_SCALE * (cat === 'trees' ? bankTreeScale(seededRandom(seed + 3)) : fringe ? 1 : 0.8 + seededRandom(seed + 3) * 0.5);
     out.push({ id, position: [x, y, z], rotationY, scale, progress: t, footing: footingOf(cat), category: cat });
   };
 
@@ -540,8 +543,16 @@ const marginPlacements = (
     const tree = item.leanRad > 0;
     // Toward the water from this bank is −sign × perp.
     const towardWater = Math.atan2(-sign * px, -sign * pz);
-    const rotationY = tree ? towardWater : towardWater + Math.PI / 2 + (seededRandom(item.seed + 2) - 0.5) * 0.3;
-    const scale = ASSET_SCALE * (tree ? bankTreeScale(seededRandom(item.seed + 3)) : 0.9 + seededRandom(item.seed + 3) * 0.3);
+    // A yaw of towardWater runs a piece's long (model X) axis along the bank,
+    // as the station bank-edge pieces do; the old extra quarter turn laid
+    // every 8 m fringe piece across the bank, pointing at the water. Fringe
+    // pieces lie square at one size so neighbours overlap without a step at
+    // each joint (laptop review, 12-12); clumps and trees keep their jitter.
+    const fringe = item.id === REED_MARGIN_ID;
+    const rotationY = tree
+      ? towardWater
+      : towardWater + (fringe ? 0 : (seededRandom(item.seed + 2) - 0.5) * 0.3);
+    const scale = ASSET_SCALE * (tree ? bankTreeScale(seededRandom(item.seed + 3)) : fringe ? 1 : 0.9 + seededRandom(item.seed + 3) * 0.3);
     out.push({
       id: item.id as SceneryModelId,
       position: [x, y, z],
@@ -600,6 +611,7 @@ export const placeAtProgress = (args: {
   const relief = getTerrainReliefForProgress(args.terrain ?? buildTerrainProfile(enrichment?.elevations, curve.lengthMeters), t);
   const baseRot = Math.atan2(sample.tangent[0], sample.tangent[2]);
   const faceWater = sign < 0 ? Math.PI / 2 : -Math.PI / 2;
+  const fringe = id === REED_MARGIN_ID;
   return {
     id,
     position: [
@@ -607,8 +619,10 @@ export const placeAtProgress = (args: {
       relief * bankReliefRamp(Math.abs(offset) - halfWidth),
       sample.position[2] + (perpZ / perpLen) * offset,
     ],
-    rotationY: CATEGORY_FACE[cat] ? baseRot + faceWater + (seededRandom(seed + 2) - 0.5) * 0.4 : seededRandom(seed + 2) * Math.PI * 2,
-    scale: ASSET_SCALE * (cat === 'trees' ? bankTreeScale(seededRandom(seed + 3)) : 0.8 + seededRandom(seed + 3) * 0.5),
+    rotationY: CATEGORY_FACE[cat]
+      ? baseRot + faceWater + (fringe ? 0 : (seededRandom(seed + 2) - 0.5) * 0.4)
+      : seededRandom(seed + 2) * Math.PI * 2,
+    scale: ASSET_SCALE * (cat === 'trees' ? bankTreeScale(seededRandom(seed + 3)) : fringe ? 1 : 0.8 + seededRandom(seed + 3) * 0.5),
     progress: t,
     footing: footingOf(cat),
     category: cat,
