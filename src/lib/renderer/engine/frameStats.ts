@@ -141,8 +141,9 @@ export const createFrameStats = (deps: FrameStatsDeps) => {
     // hidden tab restarts the clocks, so it steps by nothing.
     telemetry.frameStats.simDtMs = resuming ? 0 : Math.min(realDtMs, SIM_DT_CLAMP_MS);
     if (!resuming && realDtMs > 0) recordFrameDt(pacing, realDtMs);
-    summariseFramePacing(pacing, telemetry.framePacing);
     telemetry.frameStats.cpuMs = now() - cpuStart;
+    // #1149 — telemetry, not frame cost: summarised after `cpuMs` is taken.
+    summariseFramePacing(pacing, telemetry.framePacing);
     // #584 AC3: the GPU-side frame time, read back one frame behind by the
     // timer's bracket passes. Stays 0 when the adapter has no `timestamp-query`.
     telemetry.frameStats.gpuMs = gpuTimer?.gpuMs ?? 0;
