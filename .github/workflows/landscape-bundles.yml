@@ -37,6 +37,8 @@ on:
     paths:
       - 'scripts/bake-landscape-bundles.ts'
       - 'src/lib/adapters/landscapeBundle.ts'
+      - 'scripts/landscapeBundlePack.ts'
+      - 'src/__tests__/landscapeBundleContract.test.ts'
       - '.github/workflows/landscape-bundles.yml'
 
 permissions:

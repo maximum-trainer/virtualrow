@@ -235,6 +235,47 @@ export const slimOverpassElements = (elements: readonly OverpassElement[]): Over
     return slim;
   });
 
+/** Scene points, heights and the terrain lattice keep a tenth of a metre. */
+const tenth = (value: number): number => Math.round(value * 10) / 10;
+const tenthPoints = <P extends readonly [number, number]>(points: readonly P[]): Array<[number, number]> =>
+  points.map(([x, z]) => [tenth(x), tenth(z)]);
+
+/**
+ * #1181 — the landscape record with its scene points, heights and terrain
+ * lattice rounded to 0.1 m. Unrounded float32 and projected doubles print
+ * as 17 digits each; since #1233 a city course's record holds thousands of
+ * footprints, which put course 142 at twice the bundle budget.
+ */
+export const slimLandscapeRecord = (record: SerializedLandscapeRecord): SerializedLandscapeRecord => {
+  const { elevation, landCover, built, ...rest } = record;
+  const nullable = (v: number | null) => (v === null ? null : tenth(v));
+  return {
+    ...rest,
+    ...(elevation
+      ? { elevation: { ...elevation, heights: elevation.heights.map(nullable), water: elevation.water.map(nullable) } }
+      : {}),
+    ...(landCover ? { landCover: landCover.map((f) => ({ ...f, points: tenthPoints(f.points) })) } : {}),
+    ...(built
+      ? {
+          built: {
+            footprints: built.footprints.map((f) => ({
+              ...f,
+              ...(f.heightM !== undefined ? { heightM: tenth(f.heightM) } : {}),
+              points: tenthPoints(f.points),
+            })),
+            places: built.places.map((p) => ({ ...p, x: tenth(p.x), z: tenth(p.z) })),
+            landmarks: built.landmarks.map((l) => ({
+              ...l,
+              x: tenth(l.x),
+              z: tenth(l.z),
+              ...(l.heightM !== undefined ? { heightM: tenth(l.heightM) } : {}),
+            })),
+          },
+        }
+      : {}),
+  };
+};
+
 /** Why the client set a bundle aside (test cases 2–4 and the edge cases). */
 export type LandscapeBundleRejection =
   | 'missing'

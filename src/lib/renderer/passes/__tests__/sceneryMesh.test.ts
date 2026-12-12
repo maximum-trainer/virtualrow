@@ -563,8 +563,9 @@ describe('instance groups', () => {
     const [buffer, offset, data] = calls.at(-1) as [GPUBuffer, number, Float32Array];
     expect(buffer).toBe(groupBuffer);
     expect(offset).toBe(0);
-    // 2 instances × 112 B = 224 B, padded to the 256 B storage-offset alignment.
-    expect(data.byteLength).toBe(3 * 256);
+    // Slots are 2 instances × 112 B = 224 B, padded to the 256 B storage-offset
+    // alignment; #1149 — the write stops after the last instance set.
+    expect(data.byteLength).toBe(2 * 256 + SCENERY_INSTANCE_BYTES);
     for (let i = 0; i < 3; i += 1) expect(data[(i * 256) / 4 + 12]).toBe(i + 1);
 
     // Each mesh binds its own slot of the shared buffer.
@@ -578,6 +579,34 @@ describe('instance groups', () => {
     // Nothing changed since: the next flush writes nothing.
     p.flushInstanceGroups();
     expect(calls.length - before).toBe(1);
+  });
+
+  it('writes only the span touched since the last flush, and skips empty-to-empty updates (#1149)', async () => {
+    const { p, calls } = await setup();
+    p.reserveInstanceGroup('scull', 3, 2);
+    for (let i = 0; i < 3; i += 1) {
+      p.register({ ...makeInput({ id: `g:${i}` }), instanceGroup: { name: 'scull', index: i } });
+    }
+    for (let i = 0; i < 3; i += 1) p.setInstances(`g:${i}`, [mat4Identity(mat4())]);
+    p.flushInstanceGroups();
+    const before = calls.length;
+    // Only the middle slot moves.
+    const m = mat4Identity(mat4());
+    m[12] = 7;
+    p.setInstances('g:1', [m]);
+    p.flushInstanceGroups();
+    expect(calls.length - before).toBe(1);
+    const [, offset, data] = calls.at(-1) as [GPUBuffer, number, Float32Array];
+    expect(offset).toBe(256);
+    expect(data.byteLength).toBe(SCENERY_INSTANCE_BYTES);
+    expect(data[12]).toBe(7);
+    // A slot emptied writes its old span once (zeros), then empty-to-empty is a no-op.
+    p.setInstances('g:2', []);
+    p.flushInstanceGroups();
+    expect(calls.length - before).toBe(2);
+    p.setInstances('g:2', []);
+    p.flushInstanceGroups();
+    expect(calls.length - before).toBe(2);
   });
 
   it('reports each grouped mesh with its own byte range for the shadow pass', async () => {
@@ -600,6 +629,25 @@ describe('instance groups', () => {
     p.reserveInstanceGroup('scull', 1, 2);
     expect(() => p.register({ ...makeInput({ id: 'x' }), instanceGroup: { name: 'scull', index: 1 } })).toThrow(/no slot 1/);
     expect(() => p.register({ ...makeInput({ id: 'y' }), instanceGroup: { name: 'missing', index: 0 } })).toThrow(/missing/);
+  });
+});
+
+describe('vertex bindings (#1149)', () => {
+  it('binds the shared default UV and AO buffers once per pass, not once per mesh', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    for (const id of ['a', 'b', 'c']) {
+      p.register(makeInput({ id }));
+      p.setInstances(id, [mat4Identity(mat4())]);
+    }
+    const parts = makePass();
+    p.encode({ encoder: { beginRenderPass: vi.fn(() => parts.pass) }, swapView: {}, depthView: {} } as unknown as Parameters<typeof p.encode>[0]);
+    const slots = (parts.setVertexBuffer.mock.calls as [number, GPUBuffer][]).map(([slot]) => slot);
+    // Positions, normals and colours are per mesh; UV (3) and AO (4) are the shared defaults.
+    expect(slots.filter((s) => s === 0)).toHaveLength(3);
+    expect(slots.filter((s) => s === 3)).toHaveLength(1);
+    expect(slots.filter((s) => s === 4)).toHaveLength(1);
+    expect(parts.drawIndexed).toHaveBeenCalledTimes(3);
   });
 });
 

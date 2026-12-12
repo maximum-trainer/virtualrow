@@ -49,9 +49,11 @@ export interface ShadowFramePayload {
   /**
    * #727 FR2: `refresh: false` keeps the cascade's tile as last drawn (the
    * caller then keeps feeding the lit passes the matrix it was drawn with).
-   * Absent means redraw.
+   * Absent means redraw. #1149: with `staticRedraw: false`, `staticAdd`
+   * names kit meshes that just got their first instances; only they are
+   * drawn into the kept static tile, on top of what it holds.
    */
-  cascades: { viewProj: Mat4; refresh?: boolean; staticRedraw?: boolean }[];
+  cascades: { viewProj: Mat4; refresh?: boolean; staticRedraw?: boolean; staticAdd?: ReadonlySet<string> | null }[];
   cascadeCount: number;
 }
 
@@ -469,7 +471,12 @@ export const createShadowStage = async (
       // draw per run of each registered caster inside the cascade; per-mesh
       // instance-buffer bind groups are cached lazily since GLBs register
       // asynchronously after `attach`. #688 skips shadow-neutral props.
-      const drawSceneryMeshes = (pass: GPURenderPassEncoder, i: number, which: ShadowCasterKind): void => {
+      const drawSceneryMeshes = (
+        pass: GPURenderPassEncoder,
+        i: number,
+        which: ShadowCasterKind,
+        only?: ReadonlySet<string>,
+      ): void => {
         if (!sceneryMesh || !sceneryMeshPass || !sceneryMeshCascadeBindGroups[i]) return;
         pass.setPipeline(sceneryMesh.pipeline);
         pass.setBindGroup(0, sceneryMeshCascadeBindGroups[i]);
@@ -500,7 +507,7 @@ export const createShadowStage = async (
             triangleCount += (m.indexCount / 3) * n;
             instanceCount += n;
           }
-        }, which);
+        }, which, only);
       };
 
       const drawCharacters = (pass: GPURenderPassEncoder, i: number): void => {
@@ -562,6 +569,23 @@ export const createShadowStage = async (
             sp.end();
             staticCascadesDrawn += 1;
             staticDraws += drawCount - before;
+          } else {
+            // #1149 — a mesh that just got its first casters goes on top of
+            // the kept tile: no clear, nothing else redrawn.
+            const added = payload.cascades[i]?.staticAdd;
+            if (added && added.size > 0) {
+              const before = drawCount;
+              const ap = ctx.encoder.beginRenderPass({
+                label: `shadow-static-add:${i}`,
+                colorAttachments: [],
+                depthStencilAttachment: { view: staticView, depthLoadOp: 'load', depthStoreOp: 'store' },
+              });
+              ap.setViewport(vx, vy, vw, vh, 0, 1);
+              ap.setScissorRect(vx, vy, vw, vh);
+              drawSceneryMeshes(ap, i, 'static', added);
+              ap.end();
+              staticDraws += drawCount - before;
+            }
           }
           const pass = ctx.encoder.beginRenderPass({
             label: `shadow-cascade:${i}`,
