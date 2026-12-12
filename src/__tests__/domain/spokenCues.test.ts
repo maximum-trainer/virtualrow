@@ -65,8 +65,14 @@ describe('stepSpokenCues', () => {
     }));
     expect(step.utterances).toHaveLength(1);
     expect(step.utterances[0]).toContain('five hundred');
-    expect(step.utterances[0]).toContain('one');
-    expect(step.utterances[0]).toContain('fifty');
+    // The issue's acceptance text, verbatim.
+    expect(step.utterances[0]).toContain('one fifty-eight');
+  });
+
+  it('hyphenates compound numbers, as written English does', () => {
+    expect(spokenSplit(141)).toBe('two twenty-one');
+    expect(spokenDistance(1750)).toBe('one thousand seven hundred fifty');
+    expect(spokenSplit(93)).toBe('one thirty-three');
   });
 
   it('coalesces missed markers if a frame spans several', () => {
@@ -113,6 +119,33 @@ describe('stepSpokenCues', () => {
     }));
     expect(step.utterances).toEqual(['Interval 2']);
     expect(step.state.intervalWarned).toBe(false);
+  });
+
+  it('starts over for a second row on the same screen', () => {
+    let state = stepSpokenCues(initialSpokenCueState(), idle({ startPhase: 'countdown' })).state;
+    state = stepSpokenCues(state, idle({ startPhase: 'rowing', distanceMetres: 1010, splitSecondsPer500: 120 })).state;
+    expect(state.lastSplitMarker).toBe(2);
+    // The session resets: the start sequence is idle and the distance is 0.
+    state = stepSpokenCues(state, idle({ startPhase: 'idle' })).state;
+    expect(state).toEqual(initialSpokenCueState());
+    const again = stepSpokenCues(state, idle({ startPhase: 'countdown' }));
+    expect(again.utterances).toEqual(['Attention… Go']);
+    const marker = stepSpokenCues(again.state, idle({ startPhase: 'rowing', distanceMetres: 501, splitSecondsPer500: 120 }));
+    expect(marker.utterances).toEqual(['five hundred, two flat']);
+  });
+
+  it('does not start over on an idle phase with metres still on the clock', () => {
+    let state = stepSpokenCues(initialSpokenCueState(), idle({ startPhase: 'countdown' })).state;
+    state = stepSpokenCues(state, idle({ startPhase: 'rowing', distanceMetres: 1010, splitSecondsPer500: 120 })).state;
+    const paused = stepSpokenCues(state, idle({ startPhase: 'idle', distanceMetres: 1010 }));
+    expect(paused.utterances).toEqual([]);
+    expect(paused.state.lastSplitMarker).toBe(2);
+  });
+
+  it('starts over when the distance falls back without a start sequence', () => {
+    const rowed = stepSpokenCues(initialSpokenCueState(), idle({ distanceMetres: 1200, splitSecondsPer500: 120 }));
+    const reset = stepSpokenCues(rowed.state, idle({ distanceMetres: 3 }));
+    expect(reset.state.lastSplitMarker).toBe(0);
   });
 
   it('respects the compliance cooldown', () => {
