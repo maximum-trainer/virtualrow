@@ -130,6 +130,7 @@ docs/
 - [docs/landmark-coverage.md](docs/landmark-coverage.md) — how true each catalogue course's bridges and landmarks are (#1194, generated from the landscape bundles)
 - [docs/deploy.md](docs/deploy.md) — `dev` + `main` Pages / Worker / D1 topology, branch rules
 - [docs/observability.md](docs/observability.md) — telemetry → triage → issue workflow
+- [docs/races.md](docs/races.md) — regattas and head races: lane draw, synchronised start, false starts, World Rowing masters handicaps (#1143)
 - [docs/d1.md](docs/d1.md) — Cloudflare D1 operations reference
 - [DEVELOPMENT.md](DEVELOPMENT.md) — day-to-day development details
 
