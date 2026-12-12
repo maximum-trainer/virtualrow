@@ -107,7 +107,14 @@ describe('#1323 planCourseRamps', () => {
       opts: {
         route: {
           ...crossingsRoute,
-          sceneryGlbs: [{ id: 'f37-park-bench', instances: [{ position: [x, 0, z], rotationY: 0, scale: 0.001 }] }],
+          sceneryGlbs: [
+            { id: 'f37-park-bench', instances: [{ position: [x, 0, z], rotationY: 0, scale: 0.001 }] },
+            // Centre 3 m outside the ramp's keep-out, but its own footprint reaches in.
+            {
+              id: 'b01-boathouse-new-england',
+              instances: [{ position: [x, 0, z + right.footprint.halfWidth + 3], rotationY: 0, scale: 0.001 }],
+            },
+          ],
         },
         routeId: 'ramp-test',
       },
@@ -122,8 +129,9 @@ describe('#1323 planCourseRamps', () => {
       ramps,
     });
     expect(course.sceneryInstanceMats.get('f37-park-bench') ?? []).toHaveLength(0);
+    expect(course.sceneryInstanceMats.get('b01-boathouse-new-england') ?? []).toHaveLength(0);
     expect(course.sceneryInstanceMats.get('c26-ramp-embankment')).toHaveLength(2);
-    expect(telemetry.route.rejectedOnRamps).toBe(1);
+    expect(telemetry.route.rejectedOnRamps).toBe(2);
     expect(telemetry.route.ramps).toHaveLength(2);
     expect(telemetry.route.ramps![0]!.gradient).toBeCloseTo(0.06, 2);
     releaseTelemetry();
