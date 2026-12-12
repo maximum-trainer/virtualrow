@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   landscapeBundleBudgetGzBytes,
@@ -11,6 +10,8 @@ import {
   parseLandscapeBundle,
 } from '../lib/adapters/landscapeBundle';
 import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
+// The bake's own measure (gzip level 9), so the contract and the packer agree on the budget.
+import { gzBytes } from '../../scripts/landscapeBundlePack';
 
 /**
  * #1181 test case 5 — the published bundle for course 142 (Charles River,
@@ -65,7 +66,7 @@ describe.skipIf(!dir && !site)(`landscape bundle contract, course ${courseId} (#
 
   it('is a current v1 bundle with the Charles River in it, inside the budget', async () => {
     const text = await readBundle();
-    expect(gzipSync(text).length).toBeLessThanOrEqual(landscapeBundleBudgetGzBytes(courseId));
+    expect(gzBytes(text)).toBeLessThanOrEqual(landscapeBundleBudgetGzBytes(courseId));
 
     const parsed = parseLandscapeBundle(JSON.parse(text) as unknown, courseId);
     if (!parsed.ok) throw new Error(`bundle rejected: ${parsed.reason}`);
@@ -75,7 +76,7 @@ describe.skipIf(!dir && !site)(`landscape bundle contract, course ${courseId} (#
     let scenery = bundle.scenery;
     for (const ref of bundle.chunks ?? []) {
       const chunkText = await readBundle(ref.index);
-      expect(gzipSync(chunkText).length).toBeLessThanOrEqual(landscapeBundleBudgetGzBytes(courseId));
+      expect(gzBytes(chunkText)).toBeLessThanOrEqual(landscapeBundleBudgetGzBytes(courseId));
       const chunk = parseLandscapeBundleChunk(JSON.parse(chunkText) as unknown, bundle, ref.index);
       if (!chunk.ok) throw new Error(`chunk ${ref.index} rejected: ${chunk.reason}`);
       scenery = [...scenery, ...chunk.chunk.scenery];
