@@ -21,6 +21,11 @@
      * course it claims to be.
      */
     isFallback: boolean;
+    /**
+     * #1297 — the water is real but the buildings and land-use query failed,
+     * so the banks are bare. A quieter message, the same Retry.
+     */
+    isSceneryMissing?: boolean;
     /** The enrichment request is in flight; suppress the notice. */
     isLoading: boolean;
     /** The row has started; the notice has no place over the row. */
@@ -28,14 +33,18 @@
     /** Fired by the Retry control. */
     onRetry: () => void;
   }
-  let { isFallback, isLoading, hasStarted, onRetry }: Props = $props();
-  const visible = $derived(isFallback && !isLoading && !hasStarted);
+  let { isFallback, isSceneryMissing = false, isLoading, hasStarted, onRetry }: Props = $props();
+  const visible = $derived((isFallback || isSceneryMissing) && !isLoading && !hasStarted);
 </script>
 
 {#if visible}
   <div class="map-data-unavailable" role="status" aria-live="polite" data-testid="map-data-unavailable">
     <p class="map-data-unavailable__message">
-      Map data unavailable: rowing with simple scenery.
+      {#if isFallback}
+        Map data unavailable: rowing with simple scenery.
+      {:else}
+        Buildings and land unavailable: rowing with the river only.
+      {/if}
     </p>
     <button type="button" class="map-data-unavailable__retry" onclick={onRetry}>
       Retry

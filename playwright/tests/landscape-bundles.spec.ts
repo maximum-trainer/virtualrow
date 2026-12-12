@@ -183,4 +183,41 @@ test.describe('#1181 — landscape bundles', () => {
     await notice.getByRole('button', { name: /retry/i }).dispatchEvent('click');
     await expect.poll(() => served.bundleRequests, { timeout: 10_000 }).toBeGreaterThan(before);
   });
+
+  // #1297 — before #1233 an Overpass timeout was read as an empty answer and
+  // kept for 7 days: water, buildings and land all missing, and no notice,
+  // because the record claimed to be real OSM. Production and dev share one
+  // origin, so such a record outlives the fix. It must not be drawn.
+  test('LB-3: an empty record from before the Overpass check is not trusted', async ({ page }) => {
+    // An imported course gets its id at import, so the record is planted for
+    // whichever route asks: any route-enrichment read that finds nothing
+    // stored is answered with what a pre-#1233 timeout left behind.
+    await page.addInitScript(() => {
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (this: Storage, key: string) {
+        const stored = read.call(this, key);
+        const id = /^virtualrow:route-enrichment:v5:(.+)$/.exec(key)?.[1];
+        if (stored !== null || !id) return stored;
+        return JSON.stringify({
+          savedAt: Date.now(),
+          data: {
+            routeId: id,
+            elevations: [],
+            segmentProfiles: [],
+            waterBodyType: 'river',
+            waterWidthMeters: 40,
+            source: 'network',
+            enrichmentSource: 'osm',
+            waterDetection: { shares: {}, water: 0, land: 0, unknown: 10 },
+          },
+        });
+      };
+    });
+    await openCharles(page, () => false);
+    await startRow(page);
+    // Asked again (Overpass is down here), so the rower is told and offered Retry.
+    const notice = page.getByTestId('map-data-unavailable');
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await expect(notice).toContainText(/map data unavailable/i);
+  });
 });
