@@ -146,3 +146,41 @@ export const BUILDING_PALETTE_WGSL = [
   array('PALETTE_ACCENT', (e) => e.accent),
   '',
 ].join('\n');
+
+/** #1194 FR3 — the colours OSM `building:colour` names most, sRGB 0..255. */
+const OSM_COLOUR_NAMES: Readonly<Record<string, readonly [number, number, number]>> = {
+  white: [240, 238, 232], cream: [238, 228, 200], beige: [215, 200, 170], ivory: [236, 232, 214],
+  grey: [150, 150, 150], gray: [150, 150, 150], lightgrey: [200, 200, 200], lightgray: [200, 200, 200],
+  darkgrey: [90, 90, 90], darkgray: [90, 90, 90], silver: [190, 192, 196], black: [45, 45, 45],
+  red: [160, 60, 50], maroon: [110, 40, 35], brown: [125, 85, 60], tan: [200, 170, 130],
+  yellow: [225, 200, 120], orange: [210, 130, 70], pink: [220, 170, 165],
+  blue: [90, 120, 160], green: [100, 130, 90],
+};
+
+/** Authored kit walls sit around this linear luminance: the multiplier's reference. */
+const KIT_WALL_LINEAR = 0.35;
+/** How far the shader moves a wall toward an OSM-tagged colour (0..1). */
+export const OSM_COLOUR_TINT_STRENGTH = 0.8;
+
+const srgbToLinear = (c: number): number => {
+  const v = c / 255;
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+};
+
+/**
+ * #1194 FR3 — the per-instance multiplier for an OSM `building:colour`
+ * (`#rgb`, `#rrggbb` or a common name), as `[r, g, b, strength]` for the
+ * #942 multiplicative tint; null when the value is not a colour we read.
+ */
+export const osmColourTint = (value: string): [number, number, number, number] | null => {
+  const v = value.trim().toLowerCase().replace(/[\s_-]/g, '');
+  let rgb: readonly [number, number, number] | undefined = OSM_COLOUR_NAMES[v];
+  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/.exec(v)?.[1];
+  if (!rgb && hex) {
+    const full = hex.length === 3 ? [...hex].map((ch) => ch + ch).join('') : hex;
+    rgb = [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16)) as unknown as [number, number, number];
+  }
+  if (!rgb) return null;
+  const m = rgb.map((c) => Math.min(2.5, Math.max(0.2, srgbToLinear(c) / KIT_WALL_LINEAR)));
+  return [m[0]!, m[1]!, m[2]!, OSM_COLOUR_TINT_STRENGTH];
+};

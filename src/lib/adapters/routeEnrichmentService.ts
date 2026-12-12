@@ -220,6 +220,10 @@ export interface OsmBuilding {
   heightMeters?: number;
   /** The raw `building` tag value — handy for optional palette picking. */
   kind?: string;
+  /** #1194 FR3 — `roof:shape`, `building:colour`, `building:material` when tagged. */
+  roofShape?: string;
+  colour?: string;
+  material?: string;
 }
 
 export interface LakeSurface {
@@ -908,19 +912,26 @@ export const buildingsFromElements = (
     if (!points || points.length < 3) return [];
     return points.map((p) => ({ lat: p.lat, lng: p.lon }));
   };
+  // #1194 FR3 — the look OSM tags, carried to the kit chooser when present.
+  const lookOf = (tags: Record<string, string> | undefined) => {
+    const roofShape = tags?.['roof:shape'];
+    const colour = tags?.['building:colour'] ?? tags?.['colour'];
+    const material = tags?.['building:material'];
+    return { ...(roofShape ? { roofShape } : {}), ...(colour ? { colour } : {}), ...(material ? { material } : {}) };
+  };
   const out: OsmBuilding[] = [];
   for (const element of elements) {
     const kind = element.tags?.building;
     if (!kind) continue;
     if (element.type === 'way') {
       const footprint = toFootprint(element.geometry);
-      if (footprint.length >= 3) out.push({ footprint, heightMeters: parseHeight(element.tags), kind });
+      if (footprint.length >= 3) out.push({ footprint, heightMeters: parseHeight(element.tags), kind, ...lookOf(element.tags) });
     } else if (element.type === 'relation') {
       for (const member of element.members ?? []) {
         if (member.role !== 'outer') continue;
         const footprint = toFootprint(member.geometry);
         if (footprint.length >= 3) {
-          out.push({ footprint, heightMeters: parseHeight(element.tags), kind });
+          out.push({ footprint, heightMeters: parseHeight(element.tags), kind, ...lookOf(element.tags) });
         }
       }
     }

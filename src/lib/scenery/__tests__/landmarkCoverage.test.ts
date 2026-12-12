@@ -72,8 +72,8 @@ describe('landmarkCoverage', () => {
       ['tower', 'missing'],
     ]);
     expect(counts).toEqual({ authored: 0, typed: 2, generic: 1, missing: 1 });
-    // 45 m against the large band (26 m × at most 1.6 = 41.6 m).
-    expect(features[2]!.heightErrorMetres).toBeCloseTo(3.4, 1);
+    // A tagged 45 m is drawn 45 m (#1194 FR3); a 100 m tower tops out at 26 × 3 = 78 m.
+    expect(features[2]!.heightErrorMetres).toBe(0);
   });
 
   it('counts a building the bundle trimmed as missing', () => {

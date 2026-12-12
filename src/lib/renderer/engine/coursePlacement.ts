@@ -200,6 +200,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
   // #1183 D3 — the start, finish and distance buoys' colours, by instance.
   const furnitureTints = new Map<Mat4, readonly [number, number, number]>();
+  // #1194 FR3 — a building whose OSM `building:colour` is tagged wears it.
+  const osmColourTints = new Map<Mat4, readonly [number, number, number, number]>();
   const ASSET_SCALE = 0.001;
   for (const place of furniture) {
     // #742 FR3 — bank furniture on another leg's water is not placed.
@@ -346,6 +348,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       t[14] = inst.position[2];
       mat4Multiply(trs, t, rot);
       mats.push(trs);
+      if (inst.osmTint) osmColourTints.set(trs, inst.osmTint);
     }
     routeGlbInstanceMats.set(group.id, mats);
   }
@@ -417,6 +420,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     // Negative `tint.a` is the shader's signal (sceneryMesh.wgsl).
     if (id.startsWith('d-osm-')) {
       return mats.map((model) => {
+        const tagged = osmColourTints.get(model);
+        if (tagged) return { model, tint: [tagged[0], tagged[1], tagged[2], -tagged[3]] as const };
         const tint = osmBuildingTintFor(buildingIdFor({ x: model[12]!, z: model[14]! }));
         return {
           model,
