@@ -284,6 +284,7 @@
     { view: 'routes', label: 'Row', href: `${base}/` },
     { view: 'route-search', label: 'Routes', href: `${base}/search` },
     { view: 'challenges', label: 'Challenges', href: `${base}/challenges` },
+    { view: 'progress', label: 'Progress', href: `${base}/progress` },
     // #1143 — regattas and head races.
     { view: 'race', label: 'Race', href: `${base}/race` },
   ] as const;
@@ -294,6 +295,7 @@
     if (path === `${base}/search` || path === `${base}/search/`) return 'route-search';
     if (path === `${base}/challenges` || path === `${base}/challenges/`) return 'challenges';
     if (path === `${base}/profile` || path === `${base}/profile/`) return 'profile';
+    if (path === `${base}/progress` || path === `${base}/progress/`) return 'progress';
     if (path === `${base}/race` || path === `${base}/race/`) return 'race';
     return 'routes';
   });
@@ -348,6 +350,7 @@
       onSaved={(id) => ride.sessionSaved(id)}
       isDemo={ride.completedSessionWasDemo}
       personalBest={ride.completedSessionBest}
+      progress={ride.completedProgress}
       ghost={ride.completedGhost}
       routeGeometrySource={routes.selectedRoute?.geometrySource}
       challengeStandingLine={standing ? formatChallengeStandingLine(standing) : null}
