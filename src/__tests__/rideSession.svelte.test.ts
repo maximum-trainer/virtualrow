@@ -231,6 +231,46 @@ describe('RideSessionStore', () => {
     teardown();
   });
 
+  it('#1147 FR4 — the HR chart reads a bounded window of the last 120 samples', () => {
+    const { ride, hr, setCurrent } = setup();
+    const teardown = ride.init();
+    const samples: { bpm: number; timestamp: Date }[] = [];
+    setCurrent({ distance: 0, duration: 0, heartRateSamples: samples } as unknown as WorkoutSession);
+
+    const stop = $effect.root(() => {
+      for (let i = 0; i < 300; i++) {
+        samples.push({ bpm: 100 + (i % 80), timestamp: new Date(i * 1000) });
+        hr.emit('heartRate', { bpm: 100 + (i % 80) });
+      }
+      flushSync();
+      expect(ride.heartRateSamples).toHaveLength(120);
+      expect(ride.heartRateSamples[0]).toEqual(samples[180]);
+      expect(ride.heartRateSamples[119]).toEqual(samples[299]);
+      expect(ride.latestHeartRate).toBe(samples[299]!.bpm);
+    });
+    stop();
+    teardown();
+  });
+
+  it('#1147 FR4 — the HR window starts again when a new session begins', () => {
+    const { ride, hr, setCurrent } = setup();
+    const teardown = ride.init();
+    const first = [{ bpm: 150, timestamp: new Date() }, { bpm: 151, timestamp: new Date() }];
+    setCurrent({ distance: 0, duration: 0, heartRateSamples: first } as unknown as WorkoutSession);
+    const stop = $effect.root(() => {
+      hr.emit('heartRate', { bpm: 151 });
+      flushSync();
+      expect(ride.heartRateSamples).toHaveLength(2);
+      const second = [{ bpm: 90, timestamp: new Date() }];
+      setCurrent({ distance: 0, duration: 0, heartRateSamples: second } as unknown as WorkoutSession);
+      hr.emit('heartRate', { bpm: 90 });
+      flushSync();
+      expect(ride.heartRateSamples.map((s) => s.bpm)).toEqual([90]);
+    });
+    stop();
+    teardown();
+  });
+
   it('derives elapsed time, stroke intensity and progress from the packet', () => {
     const { ride, session, pm5 } = setup({ route: route(2) });
     const teardown = ride.init();
@@ -528,6 +568,35 @@ describe('RideSessionStore', () => {
     ride.activityElapsedMs = 5000;
     ride.resetWorkout();
     expect(ride.activityElapsedMs).toBe(0);
+  });
+
+  it('#1147 FR1 — pause, resume and end send FTMS Control Point commands', () => {
+    const ftmsControl = {
+      pauseRow: vi.fn(async () => 'success'),
+      resumeRow: vi.fn(async () => 'success'),
+      stopRow: vi.fn(async () => 'success'),
+    };
+    const { ride, session, ftms } = setup();
+    Object.assign(ftms, ftmsControl);
+    session.activeRowerType = 'ftms';
+    ride.pauseWorkout();
+    ride.resumeWorkout();
+    ride.endWorkout();
+    expect(ftmsControl.pauseRow).toHaveBeenCalledTimes(1);
+    expect(ftmsControl.resumeRow).toHaveBeenCalledTimes(1);
+    expect(ftmsControl.stopRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1147 FR1 — a PM5 or demo row sends no FTMS control', () => {
+    const stopRow = vi.fn(async () => 'success');
+    const { ride, session, ftms } = setup();
+    Object.assign(ftms, { pauseRow: stopRow, resumeRow: stopRow, stopRow });
+    ride.pauseWorkout();
+    ride.endWorkout();
+    session.activeRowerType = 'ftms';
+    session.isDemoMode = true;
+    ride.pauseWorkout();
+    expect(stopRow).not.toHaveBeenCalled();
   });
 
   it('ending a demo row stops the simulators', () => {

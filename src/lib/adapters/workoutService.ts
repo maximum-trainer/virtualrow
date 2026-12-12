@@ -9,6 +9,7 @@ import type {
 import { ActivitySampler } from './activitySampler';
 import { ReadingNormaliser, type RowReading } from '../domain/rowReading';
 import { testSeamsEnabled } from '../deployEnv';
+import { csvDocument } from '../domain/csv';
 
 /** Minimum distance delta in meters between recorded splits. */
 export const SPLIT_DISTANCE_METERS = 500;
@@ -119,7 +120,9 @@ export class WorkoutService {
     routeCoordinates?: Coordinate[],
   ): WorkoutSession {
     const session: WorkoutSession = {
-      id: Date.now().toString(),
+      // #1147 FR4 — two sessions started in the same millisecond (a quick
+      // restart, a test) used to share an id.
+      id: crypto.randomUUID(),
       routeId,
       routeName,
       startTime: new Date(),
@@ -532,10 +535,9 @@ export class WorkoutService {
         s.heartRateMax ?? this.computeMaxHR(s) ?? '',
       ]);
 
-    return [
-      headers.join(','),
-      ...rows.map((row) => row.join(',')),
-    ].join('\n');
+    // #1147 FR3 — RFC 4180: a route named "Henley, Temple Island" used to
+    // split into two columns. Fields are quoted where needed, records CRLF.
+    return csvDocument([headers, ...rows]);
   }
 
   private computeAverageHR(session: WorkoutSession): number | undefined {
