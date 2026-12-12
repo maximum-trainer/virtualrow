@@ -18,6 +18,7 @@
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
 import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
+import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession } from '../types/index';
 import type { RowReading } from '../domain/rowReading';
 import { bluetoothService } from '../adapters/bluetoothService';
@@ -127,7 +128,12 @@ export interface RideSessionDeps {
   > &
     Partial<Pick<typeof workoutService, 'setEnrichmentSource'>>;
   bluetoothService: RowerEventSource;
-  ftmsBluetoothService: RowerEventSource;
+  /**
+   * #1147 FR1 — the FTMS rower also takes Control Point commands: pause,
+   * resume and stop follow the row. Optional so a test stub can leave them out.
+   */
+  ftmsBluetoothService: RowerEventSource &
+    Partial<Pick<FTMSBluetoothService, 'pauseRow' | 'resumeRow' | 'stopRow'>>;
   heartRateBluetoothService: RowerEventSource;
   pm5Simulator: Pick<typeof pm5Simulator, 'addListener' | 'removeListener' | 'stop'>;
   heartRateSimulator: Pick<typeof heartRateSimulator, 'stop'>;
@@ -710,6 +716,19 @@ export class RideSessionStore {
     // seeds `#ghostTickAt` fresh, so the paused interval is lost.
     this.#ghostTickAt = null;
     this.#deps.workoutService.pauseSession();
+    this.#ftmsControl((ftms) => ftms.pauseRow?.());
+  }
+
+  /**
+   * #1147 FR1 — send a Control Point command when a real FTMS rower drives
+   * the row. Fire-and-forget: a rower without a control point answers
+   * `'unavailable'` and the row carries on exactly as before.
+   */
+  #ftmsControl(
+    command: (ftms: RideSessionDeps['ftmsBluetoothService']) => Promise<unknown> | undefined,
+  ): void {
+    if (this.#session.activeRowerType !== 'ftms' || this.#session.isDemoMode) return;
+    void command(this.#deps.ftmsBluetoothService)?.catch(() => undefined);
   }
 
   resumeWorkout(): void {
@@ -717,6 +736,7 @@ export class RideSessionStore {
     // Fresh tick anchor: the first active interval adds `now - now = 0`.
     this.#ghostTickAt = Date.now();
     this.#deps.workoutService.resumeSession();
+    this.#ftmsControl((ftms) => ftms.resumeRow?.());
   }
 
   /** Reset the live metrics but keep the session (App `handleResetWorkout`). */
@@ -745,6 +765,7 @@ export class RideSessionStore {
     this.#strokeSeen = false;
     this.strokeAt = null;
     const completed = this.#deps.workoutService.endSession();
+    this.#ftmsControl((ftms) => ftms.stopRow?.());
     this.#session.currentWorkout.stop();
     const wasDemo = this.#session.isDemoMode;
     this.completedSessionWasDemo = wasDemo;

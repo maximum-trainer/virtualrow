@@ -117,6 +117,26 @@ describe('SessionStore', () => {
     expect(deps.audioService.setVolume).toHaveBeenCalledWith(0.7);
   });
 
+  it('#1147 FR1 — starting a row on an FTMS rower resets and starts it', () => {
+    const beginRow = vi.fn(async () => ({ reset: 'success' as const, start: 'success' as const }));
+    (deps.ftmsBluetoothService as unknown as { beginRow: typeof beginRow }).beginRow = beginRow;
+    store.setActiveRowerType('ftms');
+    store.ftmsConnected = true;
+    store.hrConnected = true;
+    store.startWorkout(route(), false);
+    expect(beginRow).toHaveBeenCalledTimes(1);
+    expect(deps.workoutService.startSession).toHaveBeenCalled();
+  });
+
+  it('#1147 FR1 — a PM5 row never sends FTMS control', () => {
+    const beginRow = vi.fn(async () => ({ reset: 'success' as const, start: 'success' as const }));
+    (deps.ftmsBluetoothService as unknown as { beginRow: typeof beginRow }).beginRow = beginRow;
+    store.pm5Connected = true;
+    store.hrConnected = true;
+    store.startWorkout(route(), false);
+    expect(beginRow).not.toHaveBeenCalled();
+  });
+
   it('does not start a workout until both devices are connected', () => {
     const stop = $effect.root(() => {
       store.init();
