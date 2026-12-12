@@ -179,9 +179,11 @@ function mapRateBand(step: IntervalsWorkoutStep): { min?: number; max?: number }
 function buildBlocks(steps: IntervalsWorkoutStep[]): IntervalBlock[] {
   const blocks = flattenSteps(steps)
     .map((step, index) => {
-      const durationSec = Math.max(0, Math.round(step.duration ?? 0));
-      // #1139 FR6 — a distance step (500mtr) has no duration of its own.
-      const distanceM = durationSec > 0 ? 0 : Math.max(0, Math.round(step.distance ?? 0));
+      // #1139 FR6 — a distance step (500mtr) ends on metres. intervals.icu
+      // also writes its own `duration` estimate on it (180 s for 500 m,
+      // seen live 2026-12-12), which must not turn it into a timed block.
+      const distanceM = Math.max(0, Math.round(step.distance ?? 0));
+      const durationSec = distanceM > 0 ? 0 : Math.max(0, Math.round(step.duration ?? 0));
       if (durationSec <= 0 && distanceM <= 0) return null;
       const targetPace = typeof step.target_pace === 'number' && step.target_pace > 0
         ? step.target_pace
