@@ -10569,6 +10569,76 @@
       ],
       "simplified": true,
       "boundsDrift": 0
+    },
+    "c09-bridge-suspension-road": {
+      "path": "public/assets/scenery/tier-c/c09-bridge-suspension-road.glb",
+      "bytesBefore": 879452,
+      "bytesAfter": 178544,
+      "trianglesBefore": 23444,
+      "trianglesAfter": 18650,
+      "bounds": [
+        -70160.53125,
+        -1.6431300764452317e-12,
+        -7399.999999999998,
+        70160.53125,
+        32175.156249999993,
+        7400.0000000000055
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "c09-bridge-suspension-road.lod0_hq": {
+      "path": "public/assets/scenery/tier-c/c09-bridge-suspension-road.lod0_hq.glb",
+      "bytesBefore": 3004832,
+      "bytesAfter": 147132,
+      "trianglesBefore": 94508,
+      "trianglesAfter": 32086,
+      "bounds": [
+        -70160.734375,
+        -1.6431300764452317e-12,
+        -7399.999999999998,
+        70160.734375,
+        32175.156249999993,
+        7400.0000000000055
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
+    },
+    "c10-bridge-cable-stayed": {
+      "path": "public/assets/scenery/tier-c/c10-bridge-cable-stayed.glb",
+      "bytesBefore": 353044,
+      "bytesAfter": 85360,
+      "trianglesBefore": 9036,
+      "trianglesAfter": 7200,
+      "bounds": [
+        -60000,
+        -1.4210854715202004e-12,
+        -6399.999999999998,
+        60000,
+        33999.99999999999,
+        6400.0000000000055
+      ],
+      "simplified": true,
+      "boundsDrift": 0
+    },
+    "c10-bridge-cable-stayed.lod0_hq": {
+      "path": "public/assets/scenery/tier-c/c10-bridge-cable-stayed.lod0_hq.glb",
+      "bytesBefore": 1167408,
+      "bytesAfter": 154684,
+      "trianglesBefore": 36252,
+      "trianglesAfter": 32012,
+      "bounds": [
+        -60000,
+        -1.4210854715202004e-12,
+        -6399.999999999998,
+        60000,
+        33999.99999999999,
+        6400.0000000000055
+      ],
+      "simplified": false,
+      "hqCapped": true,
+      "boundsDrift": 0
     }
   }
 }
