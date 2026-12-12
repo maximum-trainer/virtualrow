@@ -19,17 +19,17 @@
     data-testid="on-water-chip"
     title="The boat moves at an estimate of single-scull speed on water. Your logged distance stays on the erg."
   >
-    On-water estimate · {Math.round(share * 100)}% of erg speed
+    <span class="on-water-chip-long">On-water estimate · {Math.round(share * 100)}% of erg speed</span>
+    <span class="on-water-chip-short">On-water {Math.round(share * 100)}%</span>
   </p>
 {/if}
 
 <style>
+  /* Sits in the HUD's corner-actions row, after Camera and Fullscreen. */
   .on-water-chip {
-    position: absolute;
-    top: 16px;
-    left: 16px;
-    z-index: 25;
+    align-self: center;
     margin: 0;
+    white-space: nowrap;
     padding: 4px 10px;
     border-radius: 999px;
     background: rgba(15, 23, 42, 0.7);
@@ -37,5 +37,11 @@
     font-size: 12px;
     font-weight: 600;
     pointer-events: none;
+  }
+  .on-water-chip-short { display: none; }
+  /* Phones: the short form, so it clears the minimap on the right. */
+  @media (max-width: 719px) {
+    .on-water-chip-long { display: none; }
+    .on-water-chip-short { display: inline; }
   }
 </style>

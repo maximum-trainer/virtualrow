@@ -219,3 +219,17 @@ describe('RowHud.svelte', () => {
   });
 });
 
+
+describe('RowHud on-water chip (#1145)', () => {
+  it('sits in the corner-actions row in On-water mode, so the buttons never cover it', () => {
+    const { container } = render(RowHud, props({ onWaterShare: 0.86 }));
+    const chip = container.querySelector('[data-testid="on-water-chip"]');
+    expect(chip?.parentElement?.classList.contains('row-hud-actions')).toBe(true);
+    expect(chip?.textContent).toContain('86%');
+  });
+
+  it('shows no chip in Erg mode', () => {
+    const { container } = render(RowHud, props());
+    expect(container.querySelector('[data-testid="on-water-chip"]')).toBeNull();
+  });
+});
