@@ -238,6 +238,8 @@ export const createFrameStats = (deps: FrameStatsDeps) => {
     // until the first read lands.
     telemetry.foliage.drawn = treesRead ? treesDrawn : meshes === 0 ? 0 : -1;
     telemetry.foliage.speciesDrawn = speciesDrawnOf(telemetry.scenery.pools);
+    // #1184 FR1/FR6 — kit trees drawn as their far rung this frame.
+    telemetry.foliage.farDrawn = sceneryMeshPass.stats.farInstances ?? 0;
   };
 
   return {

@@ -24,7 +24,14 @@ import {
   type CrewPalette,
 } from '../plan/crewPalette';
 import { INSTANCE_CELL_METRES } from '../plan/instanceCells';
-import { sceneryCastsShadowFor, sceneryDrawDistanceFor, sceneryShadowDistanceFor } from '../plan/sceneryDrawDistance';
+import {
+  TREE_DRAW_METRES,
+  sceneryCastsShadowFor,
+  sceneryDrawDistanceAt,
+  sceneryDrawDistanceFor,
+  sceneryShadowDistanceFor,
+  treeDistancesFor,
+} from '../plan/sceneryDrawDistance';
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
 import { bladeUvs, carbonUvs, screenUvs } from '../plan/scullSurfaceUvs';
 import {
@@ -117,12 +124,14 @@ export const scullInstanceCount = (fleetCount: number): number =>
   2 + MAX_EXTRA_GHOSTS + (fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0);
 
 export type DecodedScenery = Awaited<ReturnType<GlbDecoderPool['decode']>>;
-export type DecodedSceneryLods = DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery };
+export type DecodedSceneryLods = DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery; far?: DecodedScenery };
 
 export interface SceneryLoaderDeps {
   device: GPUDevice;
   sceneryMeshPass: SceneryMeshPass;
-  tierCaps: Pick<BuildingTierCaps, 'fleetCount' | 'drawSceneryHq' | 'shadowSceneryHq'>;
+  tierCaps: Pick<BuildingTierCaps, 'fleetCount' | 'drawSceneryHq' | 'shadowSceneryHq' | 'farTreeMetres'>;
+  /** #1184 FR7 — the View distance tier, which scales how far kit trees draw. */
+  distanceTier?: string | undefined;
   glbDecoderPool?: GlbDecoderPoolOptions | undefined;
   /** The player's palette now (the picker can change it mid-row). */
   appearance: () => CrewPalette;
@@ -132,6 +141,9 @@ export type SceneryLoader = ReturnType<typeof createSceneryLoader>;
 
 export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
   const { device, sceneryMeshPass, tierCaps } = deps;
+  // #1184 FR1/FR7 — how far kit trees draw as meshes and as their far rung.
+  const treeDistances = treeDistancesFor(tierCaps.farTreeMetres, deps.distanceTier);
+  const drawDistanceFor = (id: string): number => sceneryDrawDistanceAt(id, deps.distanceTier);
   const SCULL_INSTANCES = scullInstanceCount(tierCaps.fleetCount);
   const boatScullMeshIds: string[] = [];
   const boatScullPrimitives: BoatScullPrimitive[] = [];
@@ -307,7 +319,7 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
    * Fetch and decode one scenery GLB off-thread. Registration (the GPU
    * buffers) happens later, one model per frame (#726 FR5).
    */
-  const loadSceneryModel = async (id: string): Promise<DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery }> => {
+  const loadSceneryModel = async (id: string): Promise<DecodedSceneryLods> => {
     // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
     const base = silhouetteBaseId(id);
     const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
@@ -346,15 +358,22 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           )
           .catch(() => undefined)
       : undefined;
-    const out: DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery } = { ...decoded };
+    // #1184 FR1 — a kit tree's far rung, on tiers that draw one; fetched
+    // last (it is a couple of KB) so the first frame is unchanged.
+    const hasFar = !!entry?.far && treeDistances.farMetres > 0 && sceneryDrawDistanceFor(base) === TREE_DRAW_METRES;
+    const far = hasFar
+      ? await decoderPool.decode(`${id}.far`, assetUrl(`/assets/scenery/${folder}/${base}.far.glb`), look).catch(() => undefined)
+      : undefined;
+    const out: DecodedSceneryLods = { ...decoded };
     if (lod1) out.lod1 = lod1;
     if (lod0_hq) out.lod0_hq = lod0_hq;
+    if (far) out.far = far;
     return out;
   };
   /** #846 FR5 — kit albedo textures loaded for the models that name one; destroyed with the scene. */
   const kitTextures: GPUTexture[] = [];
   let kitTexturesReleased = false;
-  const registerSceneryModel = (id: string, decoded: DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery }, revealAt?: number): void => {
+  const registerSceneryModel = (id: string, decoded: DecodedSceneryLods, revealAt?: number): void => {
     // #846 FR5 — a model whose material points at a texture draws with it
     // once it has loaded; until then (and if it never does) its flat colour.
     if (decoded.albedo) {
@@ -384,8 +403,22 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       // #727 FR1/FR2 — drawn only where in view, and per shadow cascade.
       cullCellMetres: INSTANCE_CELL_METRES,
       // #725 FR7 — small detail and kit trees only near the camera.
-      drawDistanceMetres: sceneryDrawDistanceFor(id),
+      drawDistanceMetres: drawDistanceFor(id),
       shadowDistanceMetres: sceneryShadowDistanceFor(id),
+      // #1184 FR1 — the far rung, from where the mesh fades out to the tier's far distance.
+      ...(decoded.far && treeDistances.farMetres > 0
+        ? {
+            far: {
+              positions: decoded.far.positions,
+              normals: decoded.far.normals,
+              indices: decoded.far.indices,
+              colors: decoded.far.colors,
+              uvs: decoded.far.uvs,
+              startMetres: treeDistances.farStartMetres,
+              drawMetres: treeDistances.farMetres,
+            },
+          }
+        : {}),
       ...(revealAt !== undefined ? { revealAt } : {}),
       // #727 FR4 — drawn for the cells beyond 120 m.
       ...(decoded.lod1
@@ -420,7 +453,12 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     for (const texture of kitTextures) texture.destroy();
     strokeMonitorTexture?.destroy();
   };
+  /** #1184 FR1 — how far a model draws at all: a kit tree to its far rung on tiers that draw one. */
+  const visibleDistanceFor = (id: string): number =>
+    treeDistances.farMetres > 0 && sceneryDrawDistanceFor(id) === TREE_DRAW_METRES ? treeDistances.farMetres : drawDistanceFor(id);
   return {
+    drawDistanceFor,
+    visibleDistanceFor,
     boatScullMeshIds,
     boatScullPrimitives,
     boatScullAltPrimitives,
@@ -438,7 +476,7 @@ export interface SceneryStreamingDeps {
   device: GPUDevice;
   telemetry: TelemetryHandles;
   sceneryMeshPass: SceneryMeshPass;
-  loader: Pick<SceneryLoader, 'loadSceneryModel' | 'registerSceneryModel'>;
+  loader: Pick<SceneryLoader, 'loadSceneryModel' | 'registerSceneryModel'> & Partial<Pick<SceneryLoader, 'drawDistanceFor' | 'visibleDistanceFor'>>;
   routeCurve: RouteCurve;
   totalDistanceMeters: number;
   sceneryInstanceMats: Map<string, Mat4[]>;
@@ -596,7 +634,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
       fogDensity: frame.fog[1]!,
       fogExempt: !!silhouetteRowOf(entry.id),
       instanceXZ: entry.instanceXZ,
-      drawDistance: sceneryDrawDistanceFor(entry.id),
+      drawDistance: (deps.loader.visibleDistanceFor ?? sceneryDrawDistanceFor)(entry.id),
     });
   };
   /**
@@ -735,7 +773,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   const startLoading = async (startPose: StartPose | null, hooks: StartLoadHooks): Promise<'done' | 'streaming' | 'failed'> => {
     const startVisibleIds = startPose
       ? sceneryVisibleFromPose(sceneryPlan, startPose, {
-        drawDistanceFor: sceneryDrawDistanceFor,
+        drawDistanceFor: deps.loader.drawDistanceFor ?? sceneryDrawDistanceFor,
         radiusFor: (id) => footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP),
         fogExemptFor: (id) => !!silhouetteRowOf(id),
       })

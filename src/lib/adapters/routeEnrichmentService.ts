@@ -1192,7 +1192,57 @@ export interface TerrainProfile {
 /** A route with no usable elevation data renders exactly as it did before. */
 export const FLAT_TERRAIN_PROFILE: TerrainProfile = { relief: [], rangeMeters: 0 };
 
+/**
+ * #1184 FR5 — half the height range of the procedural bank relief, metres:
+ * a route with no elevation data gets land that rolls ±1.5 m about a 1.5 m
+ * mean (0–3 m above the flat bank), so the bank strip is not a plane. The
+ * ±8 m by 400 m part of FR5 waits for land past the 60 m strip (#762, Dan
+ * 12-12).
+ */
+export const PROCEDURAL_RELIEF_METRES = 1.5;
+/** The procedural relief is sampled this often along the route, metres. */
+export const PROCEDURAL_RELIEF_SAMPLE_METRES = 10;
+/** Its two swells, metres: a long rise and fall with a shorter one on it. */
+const PROCEDURAL_RELIEF_WAVES: ReadonlyArray<readonly [wavelength: number, weight: number, phase: number]> = [
+  [230, 0.6, 1.3],
+  [97, 0.4, 4.1],
+];
+
+/**
+ * #1184 FR5 — gentle procedural relief for a route `lengthMetres` long:
+ * a function of metres along the route only, so every caller that knows
+ * the route's length reads the same land. Pure.
+ */
+export const proceduralTerrainProfile = (lengthMetres: number): TerrainProfile => {
+  if (!(lengthMetres > 0)) return FLAT_TERRAIN_PROFILE;
+  const n = Math.max(2, Math.ceil(lengthMetres / PROCEDURAL_RELIEF_SAMPLE_METRES) + 1);
+  const relief = Array.from({ length: n }, (_, i) => {
+    const along = (i / (n - 1)) * lengthMetres;
+    let swell = 0;
+    for (const [wavelength, weight, phase] of PROCEDURAL_RELIEF_WAVES) {
+      swell += weight * Math.sin((2 * Math.PI * along) / wavelength + phase);
+    }
+    return PROCEDURAL_RELIEF_METRES * (1 + swell);
+  });
+  return { relief, rangeMeters: 0 };
+};
+
+/**
+ * The land's height along the route from its elevation samples. With no
+ * usable relief in them, a caller that passes the route's `lengthMetres`
+ * gets {@link proceduralTerrainProfile} (#1184 FR5); one that does not
+ * (far landforms, which stand past the bank strip on the flat ground
+ * plane) gets {@link FLAT_TERRAIN_PROFILE}.
+ */
 export const buildTerrainProfile = (
+  elevations: ReadonlyArray<number> | undefined | null,
+  lengthMetres?: number,
+): TerrainProfile => {
+  const measured = measuredTerrainProfile(elevations);
+  return measured.relief.length === 0 && lengthMetres !== undefined ? proceduralTerrainProfile(lengthMetres) : measured;
+};
+
+const measuredTerrainProfile = (
   elevations: ReadonlyArray<number> | undefined | null,
 ): TerrainProfile => {
   if (!elevations || elevations.length === 0) return FLAT_TERRAIN_PROFILE;
