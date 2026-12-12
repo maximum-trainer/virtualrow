@@ -4,6 +4,9 @@ import {
   COACH_LAUNCH_LATERAL_M,
   COACH_LAUNCH_MAX_SPEED_MPS,
   COACH_LAUNCH_LEAD_M,
+  COACH_STATION_M,
+  LAUNCH_COCKPIT_M,
+  coachYawToBoat,
   createCoachLaunch,
   stepCoachLaunch,
 } from '../coachLaunch';
@@ -114,5 +117,34 @@ describe('RideFrame.structuredWorkout (#1146 FR4)', () => {
     const workout: Pick<RideFrame, 'structuredWorkout'> = { structuredWorkout: true };
     stepCoachLaunch(st, !!workout.structuredWorkout, 0, 1, DT);
     expect(st.visible).toBe(true);
+  });
+
+  it('#1324: the coach stands inside the cockpit, on its floor, aft of the helm and clear of the benches', () => {
+    const [x, y, z] = COACH_STATION_M;
+    expect(x).toBeGreaterThan(0.05);
+    expect(x).toBeLessThan(1.25);
+    expect(y).toBe(LAUNCH_COCKPIT_M.floorY);
+    expect(Math.abs(z)).toBeLessThan(LAUNCH_COCKPIT_M.zHalf - 0.25);
+  });
+
+  it('Law (#1324): the coach turns to face the boat, which is always off the starboard side, so the yaw never wraps', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: 5000, noNaN: true }),
+        fc.double({ min: -60, max: 60, noNaN: true }),
+        fc.constantFrom<1 | -1>(1, -1),
+        (boatS, gap, direction) => {
+          const st = { visible: true, s: boatS + gap, d: -direction * COACH_LAUNCH_LATERAL_M, speed: 0 };
+          const yaw = coachYawToBoat(st, boatS, direction);
+          expect(yaw).toBeGreaterThan(0);
+          expect(yaw).toBeLessThan(Math.PI);
+          // Rebuild the boat's position in the launch frame from the yaw: it lies along the coach's facing.
+          const ahead = (boatS - st.s) * direction - COACH_STATION_M[0];
+          const across = -st.d * direction - COACH_STATION_M[2];
+          const err = Math.abs(Math.atan2(across * Math.cos(yaw) - ahead * Math.sin(yaw), ahead * Math.cos(yaw) + across * Math.sin(yaw)));
+          expect(err).toBeLessThan(1e-9);
+        },
+      ),
+    );
   });
 });

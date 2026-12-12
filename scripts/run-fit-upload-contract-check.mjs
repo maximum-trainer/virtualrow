@@ -13,18 +13,27 @@
 // it against what the app's adapter reads (scripts/intervals-workout-contract.mjs),
 // deleting the event in a `finally`.
 //
+// #1137 — a third leg uploads `pm5-force-curve.fit`, a PM5 row carrying the
+// RITA rowing standard's force curves (developer field 60), then downloads
+// the original file intervals.icu kept and checks the standard's application
+// id is still in it, so the curves survive the upload.
+//
 // Opt-in: does nothing unless `INTERVALS_ICU_CONTRACT_CHECK=1`. Missing env
 // vars past that point are a hard error, not a silent skip: the operator
 // asked for a live check.
 // ============================================================================
 
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runRv20WorkoutContract } from './intervals-workout-contract.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/sample-session.fit');
+const CURVE_FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/pm5-force-curve.fit');
+/** The RITA rowing standard's application id, uuid5(NAMESPACE_DNS, "rowingdata"). */
+const RITA_APPLICATION_ID = Buffer.from('89e861586d475c989d467d29437f27b9', 'hex');
 const WORKOUT_FIXTURE = resolve(HERE, '..', 'src/__tests__/fixtures/intervals-icu/rv20-rate-cap-4x500.event.json');
 const BASE_URL = 'https://intervals.icu';
 
@@ -40,8 +49,8 @@ function basicAuthHeader(apiKey) {
   return `Basic ${Buffer.from(`API_KEY:${apiKey}`).toString('base64')}`;
 }
 
-async function uploadFixture(athleteId, apiKey, externalId) {
-  const bytes = readFileSync(FIXTURE);
+async function uploadFixture(athleteId, apiKey, externalId, fixture = FIXTURE) {
+  const bytes = readFileSync(fixture);
   const params = new URLSearchParams({
     name: 'VirtualRow contract check',
     description: 'Automated FIT upload contract check — safe to delete.',
@@ -77,6 +86,45 @@ async function deleteActivity(apiKey, activityId) {
   });
   if (!response.ok && response.status !== 404) {
     throw new Error(`delete failed: ${response.status} ${response.statusText}`);
+  }
+}
+
+/**
+ * Download the original file intervals.icu stored for an activity (gzipped or
+ * not). Returns null when the endpoint is not available, so the check reports
+ * that instead of failing on it.
+ */
+async function downloadOriginal(apiKey, activityId) {
+  const url = `${BASE_URL}/api/v1/activity/${encodeURIComponent(activityId)}/file`;
+  const response = await fetch(url, { headers: { Authorization: basicAuthHeader(apiKey) } });
+  if (!response.ok) return null;
+  const bytes = Buffer.from(await response.arrayBuffer());
+  return bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
+}
+
+/** Upload the force-curve fixture, check the curves came through, delete it. */
+async function forceCurveLeg(athleteId, apiKey) {
+  let activityId = null;
+  try {
+    activityId = await uploadFixture(athleteId, apiKey, `virtualrow-contract-curves-${Date.now()}`, CURVE_FIXTURE);
+    console.log(`force-curve upload ok: activity id ${activityId}`);
+    const original = await downloadOriginal(apiKey, activityId);
+    if (!original) {
+      console.warn('force-curve check: original file download not available, upload accepted only');
+    } else if (!original.includes(RITA_APPLICATION_ID)) {
+      throw new Error('the stored original file lost the rowing standard developer fields');
+    } else {
+      console.log(`force-curve check ok: stored original keeps the rowing standard fields (${original.length} bytes)`);
+    }
+  } finally {
+    if (activityId) {
+      try {
+        await deleteActivity(apiKey, activityId);
+        console.log(`delete ok: activity id ${activityId}`);
+      } catch (err) {
+        console.warn(`cleanup: could not delete activity ${activityId}: ${safeErrorMessage(err)}`);
+      }
+    }
   }
 }
 
@@ -129,6 +177,9 @@ async function main() {
       }
     }
   }
+
+  // #1137 — force curves in the FIT survive the upload.
+  await forceCurveLeg(athleteId, apiKey);
 
   // #1139 FR6 — the predefined test workout round trip.
   const workout = JSON.parse(readFileSync(WORKOUT_FIXTURE, 'utf8'));

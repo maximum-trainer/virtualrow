@@ -33,6 +33,12 @@ export interface BridgeSpanProfile {
   start: number;
   length: number;
   openings: readonly BridgeOpening[];
+  /**
+   * #1323 — deck-top height (model space, scene metres) 0.75 m in from each
+   * end of the long axis, start end first: where an approach ramp meets it.
+   * Absent when the generator's ray met nothing on the centreline.
+   */
+  deck?: readonly number[];
 }
 
 export const SPAN_SCALE_MIN = 0.75;

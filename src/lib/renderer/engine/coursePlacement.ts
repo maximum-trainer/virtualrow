@@ -23,7 +23,7 @@ import {
 } from '../../scenery/courseFurniture';
 import { composePlacementsForRoute } from '../../scenery/placementsForRoute';
 import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
-import type { BridgeKind } from '../../utils/bridgeCrossings';
+import type { Crossing } from '../../utils/bridgeCrossings';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
@@ -32,6 +32,7 @@ import { SILHOUETTE_STRENGTH, silhouetteRowOf } from '../../scenery/distantSilho
 import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette';
 import type { TelemetryHandles } from './telemetry';
 import { isSceneryRoute, turnBuoysOf } from './rideSceneTypes';
+import type { CourseRamps } from './courseRamps';
 
 /** The kit's course models: every scene registers them, whether a route places one or not. */
 export const COURSE_FURNITURE_MODELS: readonly SceneryModelId[] = [
@@ -89,6 +90,8 @@ export interface CoursePlacementInput {
    * (the start venue's pontoon, moored launch and boat rack at a club start).
    */
   extraFurniture?: (composed: readonly { modelId: string; progress: number; bankSide: 'left' | 'right' | 'centre' }[]) => Furniture[];
+  /** #1323 — the bridge approach ramps (`planCourseRamps`): drawn, and kept clear of other scenery. */
+  ramps?: CourseRamps;
 }
 
 export interface CoursePlacement {
@@ -101,21 +104,19 @@ export interface CoursePlacement {
   rejectedOnWater: number;
 }
 
-export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
-  const {
-    opts,
-    routeCurve,
-    totalDistanceMeters,
-    waterEdgesForProgress,
-    rejectOnWater,
-    basinBuoyPlacements,
-    placementsRegistry,
-    telemetry,
-  } = input;
-  let rejectedOnWater = input.rejectedOnWater;
-  const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
+/**
+ * #1323 — the per-route placements (tier-r, hand-authored, synthetic bridges
+ * from the OSM crossings), composed and normalised to `Furniture` for
+ * `placeFurniture`. Shared by `placeCourse` and the bridge-ramp planner
+ * (`courseRamps.ts`), which needs the same spans before the scene's pools.
+ */
+export const composeCourseExtras = (
+  opts: CoursePlacementInput['opts'],
+  totalDistanceMeters: number,
+  placementsRegistry: RoutePlacementsRegistry,
+) => {
   const routeCrossings = isSceneryRoute(opts.route) && opts.route.crossings
-    ? (opts.route.crossings as readonly { progress: number; kind: BridgeKind }[])
+    ? (opts.route.crossings as readonly Crossing[])
     : [];
   const syntheticExtras = synthesisePlacementsForRoute({
     routeId: opts.routeId,
@@ -164,6 +165,26 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     };
   });
 
+  return { composed, composedFurniture, crossings: routeCrossings };
+};
+
+export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
+  const {
+    opts,
+    routeCurve,
+    totalDistanceMeters,
+    waterEdgesForProgress,
+    rejectOnWater,
+    basinBuoyPlacements,
+    placementsRegistry,
+    telemetry,
+  } = input;
+  let rejectedOnWater = input.rejectedOnWater;
+  let rejectedOnRamps = 0;
+  const ramps = input.ramps;
+  const onRamps = (x: number, z: number): boolean => ramps?.footprint.contains(x, z) ?? false;
+  const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
+  const { composed, composedFurniture } = composeCourseExtras(opts, totalDistanceMeters, placementsRegistry);
   const furniture: FurniturePlacement[] = placeFurniture({
     curve: routeCurve,
     routeMeters: totalDistanceMeters,
@@ -185,6 +206,11 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     // Spans and buoys belong on the water.
     if (place.kind === 'furniture' && rejectOnWater.contains(place.position[0], place.position[2])) {
       rejectedOnWater += 1;
+      continue;
+    }
+    // #1323 FR6 — nor bank furniture standing where a bridge ramp runs.
+    if (place.kind === 'furniture' && place.placement === 'bank' && onRamps(place.position[0], place.position[2])) {
+      rejectedOnRamps += 1;
       continue;
     }
     const trs = mat4();
@@ -272,6 +298,10 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   // boathouse and distance posts whenever a route group for the same id
   // came in through `composePlacementsForRoute`.
   const courseFurnitureInstanceMats = new Map<string, Mat4[]>(byModel);
+  // #1323 — the ramps' kit pieces join the course furniture.
+  for (const [id, mats] of ramps?.instanceMats ?? []) {
+    courseFurnitureInstanceMats.set(id, [...(courseFurnitureInstanceMats.get(id) ?? []), ...mats]);
+  }
   const routeGlbInstanceMats = new Map<string, Mat4[]>();
   for (const group of sceneryGlbList) {
     const mats: Mat4[] = [];
@@ -281,6 +311,10 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     for (const inst of group.instances) {
       if (!onWaterByDesign && rejectOnWater.contains(inst.position[0], inst.position[2], GLB_WATER_MARGIN_METRES)) {
         rejectedOnWater += 1;
+        continue;
+      }
+      if (!onWaterByDesign && onRamps(inst.position[0], inst.position[2])) {
+        rejectedOnRamps += 1;
         continue;
       }
       const trs = mat4();
@@ -339,6 +373,20 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       }))),
   ];
   telemetry.route.rejectedOnWater = rejectedOnWater;
+  telemetry.route.rejectedOnRamps = rejectedOnRamps;
+  telemetry.route.ramps = (ramps?.plans ?? []).map((plan) => ({
+    spanId: plan.spanId,
+    side: plan.side,
+    kind: plan.kind,
+    carriage: plan.carriage,
+    length: Math.round(plan.length * 10) / 10,
+    gradient: Math.round(plan.gradient * 1000) / 1000,
+    deckHeight: Math.round(plan.deckHeight * 100) / 100,
+    footHeight: Math.round(plan.footHeight * 100) / 100,
+    steepened: plan.steepened,
+    turnDegrees: plan.turnDegrees,
+    pieces: plan.pieces.length,
+  }));
   telemetry.route.spans = bridgeSpans.map((span) => ({
     id: span.id,
     x: span.position[0],

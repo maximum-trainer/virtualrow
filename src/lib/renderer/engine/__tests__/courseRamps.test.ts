@@ -1,0 +1,131 @@
+// #1323 — the course's bridge approach ramps: planned from the same spans the
+// scene places, turned into kit instances, and kept clear of other scenery.
+import { describe, expect, it } from 'vitest';
+import { RouteCurve } from '../../math/curve';
+import { vec3 } from '../../math/vec3';
+import type { RoutePlacementsRegistry } from '../../../scenery/routePlacements';
+import { planCourseRamps, rampPieceMatrix, NO_RAMPS, type CourseRampsInput } from '../courseRamps';
+import { placeCourse } from '../coursePlacement';
+import { createTelemetry, releaseTelemetry } from '../telemetry';
+import type { RampPiece } from '../../../scenery/bridgeRamps';
+
+const EMPTY_REGISTRY: RoutePlacementsRegistry = { $schemaVersion: 2, placements: {} };
+const LENGTH = 2000;
+const HALF_WIDTH = 20;
+const straight = (): RouteCurve => new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -LENGTH)], false);
+/** The river: 20 m either side of the racing line, which runs down -Z. */
+const water = { contains: (x: number) => Math.abs(x) < HALF_WIDTH };
+
+const route = (crossings: unknown[]) => ({
+  pools: [],
+  curvePoints: [[0, 0, 0], [0, 0, -LENGTH]] as [number, number, number][],
+  crossings,
+});
+
+const input = (over: Partial<CourseRampsInput> = {}): CourseRampsInput => ({
+  opts: { route: route([{ progress: 0.5, kind: 'road', carriage: 'road' }]), routeId: 'ramp-test' },
+  routeCurve: straight(),
+  totalDistanceMeters: LENGTH,
+  waterEdgesForProgress: () => ({ left: HALF_WIDTH, right: HALF_WIDTH }),
+  reliefForProgress: () => 0,
+  water,
+  placementsRegistry: EMPTY_REGISTRY,
+  ...over,
+});
+
+const apply = (m: Float32Array, p: readonly [number, number, number]) => [
+  m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!,
+  m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!,
+  m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!,
+];
+
+describe('#1323 rampPieceMatrix', () => {
+  const piece = (over: Partial<RampPiece> = {}): RampPiece => ({
+    id: 'c20-ramp-road', role: 'deck-slope', position: [10, 5, -3], rotationY: 0,
+    scaleX: 1, scaleY: 1, scaleZ: 1, shear: 0, ...over,
+  });
+
+  it('maps authored millimetres to metres at the position', () => {
+    const [x, y, z] = apply(rampPieceMatrix(piece()), [1000, 2000, 3000]);
+    expect(x).toBeCloseTo(11, 5);
+    expect(y).toBeCloseTo(7, 5);
+    expect(z).toBeCloseTo(0, 5);
+  });
+
+  it('turns model +X to (cos, -sin) like every other kit instance', () => {
+    const [x, , z] = apply(rampPieceMatrix(piece({ position: [0, 0, 0], rotationY: Math.PI / 2 })), [1000, 0, 0]);
+    expect(x).toBeCloseTo(0, 5);
+    expect(z).toBeCloseTo(-1, 5);
+  });
+
+  it('stretches each axis and shears height along the length', () => {
+    const m = rampPieceMatrix(piece({ position: [0, 0, 0], scaleX: 10, scaleY: 2, scaleZ: 0.5, shear: -0.06 }));
+    // The far end of a 10 m piece, stretched to 100 m, drops 3 m at 6%.
+    const [x, y] = apply(m, [5000, 0, 0]);
+    expect(x).toBeCloseTo(50, 4);
+    expect(y).toBeCloseTo(-3, 4);
+    expect(apply(m, [0, 1000, 0])[1]).toBeCloseTo(2, 5);
+    expect(apply(m, [0, 0, 1000])[2]).toBeCloseTo(0.5, 5);
+  });
+});
+
+describe('#1323 planCourseRamps', () => {
+  it('plans none on a route that is not a scenery route', () => {
+    expect(planCourseRamps(input({ opts: { route: undefined, routeId: 'x' } }))).toBe(NO_RAMPS);
+  });
+
+  it('puts a ramp on each bank of an OSM crossing, as kit instances', () => {
+    const ramps = planCourseRamps(input());
+    expect(ramps.plans.map((p) => p.side).sort()).toEqual(['left', 'right']);
+    expect(ramps.instanceMats.get('c20-ramp-road')!.length).toBe(6);
+    expect(ramps.instanceMats.get('c25-ramp-abutment')!.length).toBe(2);
+    expect(ramps.instanceMats.get('c26-ramp-embankment')!.length).toBe(2);
+  });
+
+  it('carries the crossing’s mapped approach through to the plan', () => {
+    const ramps = planCourseRamps(input({
+      opts: {
+        route: route([{
+          progress: 0.5, kind: 'road', carriage: 'foot',
+          approaches: [{ side: 'right', kind: 'steps', turnDegrees: 0, lengthMetres: 20 }],
+        }]),
+        routeId: 'ramp-test',
+      },
+    }));
+    expect(ramps.plans.find((p) => p.side === 'right')!.kind).toBe('steps');
+    expect(ramps.plans.every((p) => p.carriage === 'foot')).toBe(true);
+  });
+
+  it('keeps other scenery off the ramps and publishes them', () => {
+    const ramps = planCourseRamps(input());
+    const right = ramps.plans.find((p) => p.side === 'right')!;
+    const [x, z] = [right.footprint.cx, right.footprint.cz];
+    expect(ramps.footprint.contains(x, z)).toBe(true);
+    const telemetry = createTelemetry(() => undefined);
+    const crossingsRoute = route([{ progress: 0.5, kind: 'road', carriage: 'road' }]);
+    const course = placeCourse({
+      opts: {
+        route: {
+          ...crossingsRoute,
+          sceneryGlbs: [{ id: 'f37-park-bench', instances: [{ position: [x, 0, z], rotationY: 0, scale: 0.001 }] }],
+        },
+        routeId: 'ramp-test',
+      },
+      routeCurve: straight(),
+      totalDistanceMeters: LENGTH,
+      waterEdgesForProgress: () => ({ left: HALF_WIDTH, right: HALF_WIDTH }),
+      rejectOnWater: water,
+      basinBuoyPlacements: [],
+      placementsRegistry: EMPTY_REGISTRY,
+      telemetry,
+      rejectedOnWater: 0,
+      ramps,
+    });
+    expect(course.sceneryInstanceMats.get('f37-park-bench') ?? []).toHaveLength(0);
+    expect(course.sceneryInstanceMats.get('c26-ramp-embankment')).toHaveLength(2);
+    expect(telemetry.route.rejectedOnRamps).toBe(1);
+    expect(telemetry.route.ramps).toHaveLength(2);
+    expect(telemetry.route.ramps![0]!.gradient).toBeCloseTo(0.06, 2);
+    releaseTelemetry();
+  });
+});

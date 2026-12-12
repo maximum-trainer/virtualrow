@@ -184,6 +184,24 @@ export interface Rower3DRoute {
   selfParallel?: Array<[number, number]>;
   /** #742 FR3 — scenery and furniture instances not placed because they stood on the route's water. */
   rejectedOnWater?: number;
+  /** #1323 — each bridge approach ramp the scene placed. */
+  ramps?: Rower3DRamp[];
+  /** #1323 FR6 — scenery and furniture instances not placed because they stood on a ramp. */
+  rejectedOnRamps?: number;
+}
+
+export interface Rower3DRamp {
+  spanId: string;
+  side: 'left' | 'right';
+  kind: string;
+  carriage: string;
+  length: number;
+  gradient: number;
+  deckHeight: number;
+  footHeight: number;
+  steepened: boolean;
+  turnDegrees: number;
+  pieces: number;
 }
 
 export interface Rower3DClearance {
@@ -613,6 +631,8 @@ export interface Rower3DCoachLaunch {
   /** Metres ahead (+) or behind (−) the boat, along the course. */
   gapM: number;
   kitFailed: boolean;
+  /** #1324 — the coach aboard: drawn this frame, and how far it faces off the boat, degrees. */
+  coach: { drawn: boolean; facingErrorDeg: number };
 }
 
 export interface TelemetryHandles {
@@ -785,7 +805,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     fleet: { model: 'none', members: [] },
     speed: { value: 0 },
     banner: { visible: false, message: '', variant: '' },
-    coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false },
+    coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false, coach: { drawn: false, facingErrorDeg: 0 } },
     wildlife: { total: 0, drawn: 0, scattered: 0, kitFailed: 0, near: [] },
     figures: { total: 0, drawn: 0, parts: 0, kitFailed: 0, near: [], startVenue: null },
     waterState: { name: 'flat', windStrength: 0, waveScale: 1, chopScale: 1, sprayScale: 1, updates: 0 },
