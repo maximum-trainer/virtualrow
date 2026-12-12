@@ -146,3 +146,54 @@ describe('RowBreakdown', () => {
     });
   });
 });
+
+// #1137 FR4/FR5 — technique section from the row's PM5 force curves.
+describe('RowBreakdown technique (#1137)', () => {
+  beforeEach(() => download.mockReset());
+
+  const at70 = [0, 10, 20, 30, 40, 50, 60, 100, 50, 20, 0]; // peak at 70% of the drive
+  const strokes = Array.from({ length: 20 }, (_, i) => ({ t: i * 2.5, distance: i * 10, curve: at70 }));
+
+  it('shows nothing for an FTMS row (no curves)', () => {
+    render(RowBreakdown, { session: session() });
+    expect(screen.queryByTestId('technique-breakdown')).toBeNull();
+  });
+
+  it('AC: 20 strokes peaking at 70% put the "peak force late" note in the summary', () => {
+    render(RowBreakdown, { session: session({ forceCurves: strokes }) });
+    const section = screen.getByTestId('technique-breakdown');
+    expect(within(section).getByText('Whole row')).toBeTruthy();
+    expect(within(section).getByText('20 strokes')).toBeTruthy();
+    expect(within(section).getByTestId('technique-peak-position').textContent).toBe('70% of the drive');
+    expect(within(section).getByText(/^Peak force late/)).toBeTruthy();
+  });
+
+  it('gives one card per work interval, rest left out', () => {
+    render(RowBreakdown, {
+      session: session({
+        forceCurves: strokes,
+        intervalBoundaries: [
+          { time: 20, distance: 80, intensity: 'active' },
+          { time: 30, distance: 90, intensity: 'rest' },
+        ],
+      }),
+    });
+    const cards = screen.getAllByTestId('technique-interval');
+    expect(cards.map((c) => c.querySelector('.technique-interval-label')?.textContent)).toEqual([
+      'Interval 1',
+      'Interval 2',
+    ]);
+  });
+
+  it('downloads the curves as a JSON sidecar (FR5)', async () => {
+    render(RowBreakdown, { session: session({ forceCurves: strokes }) });
+    await fireEvent.click(screen.getByRole('button', { name: /force curves/i }));
+    expect(download).toHaveBeenCalledTimes(1);
+    const [content, mime, name] = download.mock.calls[0] as [string, string, string];
+    expect(mime).toBe('application/json');
+    expect(name).toMatch(/force-curves\.json$/);
+    const parsed = JSON.parse(content) as { format: string; strokes: unknown[] };
+    expect(parsed.format).toBe('virtualrow-force-curves');
+    expect(parsed.strokes).toHaveLength(20);
+  });
+});

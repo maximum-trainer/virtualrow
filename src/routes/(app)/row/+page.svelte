@@ -39,6 +39,7 @@
   import { observeHudInsets } from '$lib/ui/hudInsets';
   import { isCompactHud, isCondensedWorkout, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
   import { hudLayoutPreferenceStore } from '$lib/adapters/hudLayoutPreferenceStore';
+  import { forceCurvePanelPreferenceStore } from '$lib/adapters/forceCurvePanelPreferenceStore';
   import { spokenCuesPreferenceStore } from '$lib/adapters/spokenCuesPreferenceStore';
   import { spokenCuesService } from '$lib/adapters/spokenCuesService';
   import {
@@ -342,6 +343,10 @@
     return off;
   });
 
+  // #1137 FR2 — the force-curve panel on a phone is the rower's opt-in.
+  let forceCurveOnPhones = $state(forceCurvePanelPreferenceStore.showOnPhones());
+  $effect(() => forceCurvePanelPreferenceStore.subscribe((next) => (forceCurveOnPhones = next)));
+
   // Ride loop target in the HUD-friendly `distance | time | null` shape.
   // #1138 FR2 — a free row and a route row have no finish-line projection.
   const hudTarget = $derived.by<
@@ -555,6 +560,8 @@
             layout={hudLayout}
             target={hudTarget}
             totalStrokes={ride.pm5Data?.strokeCount ?? null}
+            forceCurve={ride.pm5Data?.forceCurve ?? null}
+            {forceCurveOnPhones}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(

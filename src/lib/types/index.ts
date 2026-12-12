@@ -232,6 +232,24 @@ export interface WorkoutSession {
    * `fallback` (the generic scenery). The last value seen during the row.
    */
   enrichmentSource?: 'osm' | 'osm-no-elevation' | 'fallback' | 'bundle';
+  /**
+   * #1137 FR4/FR5 — one entry per PM5 stroke whose 0x003D force curve
+   * arrived while the row was running. Absent on FTMS rows and on PM5 rows
+   * whose monitor never sent a curve. Kept with the row's streams in
+   * IndexedDB, never in the localStorage summary.
+   */
+  forceCurves?: ForceCurveStroke[];
+}
+
+/**
+ * #1137 — one stroke's force curve as it was recorded: when the curve
+ * completed (session-relative seconds and metres) and its samples in
+ * Newtons, in the PM5's own point count.
+ */
+export interface ForceCurveStroke {
+  t: number;
+  distance: number;
+  curve: number[];
 }
 
 /**
@@ -290,6 +308,8 @@ export interface WorkoutStreams {
   splits: Split[];
   intervalBoundaries?: IntervalBoundary[];
   workoutProgress?: WorkoutProgress;
+  /** #1137 FR5 — the row's per-stroke force curves (PM5 only). */
+  forceCurves?: ForceCurveStroke[];
 }
 
 // Individual split data (500m segments typical for rowing)

@@ -158,3 +158,21 @@ describe('SettingsPanel laptop tiles (#1138 FR2)', () => {
     }
   });
 });
+
+describe('SettingsPanel force-curve toggle (#1137 FR2)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('offers the phone opt-in, off by default, and saves it', async () => {
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+    });
+    const toggle = screen.getByLabelText(/show the force curve on a phone/i) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    await fireEvent.click(toggle);
+    flushSync();
+    expect(localStorage.getItem('virtualrow:forceCurveOnPhones')).toBe('true');
+  });
+});

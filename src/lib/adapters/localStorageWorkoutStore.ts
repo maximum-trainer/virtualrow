@@ -142,6 +142,7 @@ export function streamsOf(session: WorkoutSession): WorkoutStreams {
   if (session.heartRateMax !== undefined) streams.heartRateMax = session.heartRateMax;
   if (session.intervalBoundaries !== undefined) streams.intervalBoundaries = session.intervalBoundaries;
   if (session.workoutProgress !== undefined) streams.workoutProgress = session.workoutProgress;
+  if (session.forceCurves !== undefined) streams.forceCurves = session.forceCurves;
   return streams;
 }
 
@@ -291,6 +292,7 @@ export async function loadBestSessionOnRoute(
     if (streams.workoutProgress !== undefined) {
       session.workoutProgress = streams.workoutProgress;
     }
+    if (streams.forceCurves !== undefined) session.forceCurves = streams.forceCurves;
   }
   return session;
 }
