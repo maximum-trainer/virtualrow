@@ -20,7 +20,7 @@
  */
 import type { WaterRoute } from '../types/index';
 import { bluetoothService } from '../adapters/bluetoothService';
-import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
+import { ftmsBluetoothService, type FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import { workoutService } from '../adapters/workoutService';
 import { audioService } from '../adapters/audioService';
@@ -41,7 +41,8 @@ interface EventService {
 /** The plain singletons the store drives (not part of the DI `Services` bundle). */
 export interface SessionStoreDeps {
   bluetoothService: EventService;
-  ftmsBluetoothService: EventService;
+  /** #1147 FR1 — `beginRow` resets and starts an FTMS rower that supports it. */
+  ftmsBluetoothService: EventService & Partial<Pick<FTMSBluetoothService, 'beginRow'>>;
   heartRateBluetoothService: EventService;
   workoutService: Pick<typeof workoutService, 'startSession' | 'getCurrentSession'>;
   audioService: Pick<typeof audioService, 'getVolume' | 'setVolume' | 'enable' | 'disable'>;
@@ -216,6 +217,13 @@ export class SessionStore {
     this.#starting = true;
     try {
       if (!route || !this.selectedRowerConnected || !this.hrConnected) return;
+      // #1147 FR1 — an FTMS rower with a control point is reset and started
+      // so the new row reads from 0 m. Fire-and-forget: the normaliser
+      // rebases on the reset frame, and a rower without control rows as
+      // before.
+      if (this.activeRowerType === 'ftms') {
+        void this.#deps.ftmsBluetoothService.beginRow?.().catch(() => undefined);
+      }
       this.#deps.workoutService.startSession(
         route.id,
         route.name,

@@ -37,6 +37,7 @@
   import { StartGate } from '$lib/ui/startGate.svelte';
   import { debugPreferencesStore } from '$lib/adapters/debugPreferencesStore';
   import BluetoothDevice from '$lib/ui/BluetoothDevice.svelte';
+  import { lastDragFactorFor } from '$lib/ui/lastDragFactor';
   import FTMSDevice from '$lib/ui/FTMSDevice.svelte';
   import HeartRateMonitor from '$lib/ui/HeartRateMonitor.svelte';
   import RouteMap from '$lib/ui/RouteMap.svelte';
@@ -128,7 +129,7 @@
         </button>
       </div>
       {#if session.activeRowerType === 'pm5'}
-        <BluetoothDevice />
+        <BluetoothDevice gender={auth.user?.gender} lastDragFactor={lastDragFactorFor(auth.user?.id)} />
       {:else}
         <FTMSDevice />
       {/if}
