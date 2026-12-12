@@ -8,6 +8,11 @@
 // created activity in a `finally` (D2(a), D3(a), D7(a)). Bypasses the CORS
 // proxy — Node has no cross-origin constraint.
 //
+// #1139 FR6 — a second leg pushes the predefined RV-20 test workout as a
+// planned event, reads back the workout_doc intervals.icu built and checks
+// it against what the app's adapter reads (scripts/intervals-workout-contract.mjs),
+// deleting the event in a `finally`.
+//
 // Opt-in: does nothing unless `INTERVALS_ICU_CONTRACT_CHECK=1`. Missing env
 // vars past that point are a hard error, not a silent skip: the operator
 // asked for a live check.
@@ -16,9 +21,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runRv20WorkoutContract } from './intervals-workout-contract.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/sample-session.fit');
+const WORKOUT_FIXTURE = resolve(HERE, '..', 'src/__tests__/fixtures/intervals-icu/rv20-rate-cap-4x500.event.json');
 const BASE_URL = 'https://intervals.icu';
 
 /** Never log the secret — no `Bearer <token>`, no `Basic <base64>`, no query. */
@@ -73,6 +80,27 @@ async function deleteActivity(apiKey, activityId) {
   }
 }
 
+/** An authenticated JSON call under /api/v1/athlete/{id}, for the workout leg. */
+function athleteRequest(athleteId, apiKey) {
+  return async (method, path, body) => {
+    const url = `${BASE_URL}/api/v1/athlete/${encodeURIComponent(athleteId)}${path}`;
+    const response = await fetch(url, {
+      method,
+      headers: {
+        Authorization: basicAuthHeader(apiKey),
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      throw new Error(`${method} events failed: ${response.status} ${response.statusText} — ${text.slice(0, 200)}`);
+    }
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  };
+}
+
 async function main() {
   if (process.env.INTERVALS_ICU_CONTRACT_CHECK !== '1') {
     console.log('skipped: set INTERVALS_ICU_CONTRACT_CHECK=1 to enable');
@@ -101,6 +129,18 @@ async function main() {
       }
     }
   }
+
+  // #1139 FR6 — the predefined test workout round trip.
+  const workout = JSON.parse(readFileSync(WORKOUT_FIXTURE, 'utf8'));
+  const problems = await runRv20WorkoutContract(
+    workout,
+    athleteRequest(athleteId, apiKey),
+    (line) => console.log(line),
+  );
+  if (problems.length > 0) {
+    throw new Error(`RV-20 workout_doc does not match the fixture:\n- ${problems.join('\n- ')}`);
+  }
+  console.log('workout contract ok: RV-20 workout_doc matches the fixture');
   return 0;
 }
 
