@@ -37,6 +37,9 @@ npm run test:visual      # Visual baselines (#340). Compares one frozen frame pe
                          #   recorded on Linux/SwiftShader in CI, never from a local
                          #   GPU — put the `visual-baseline` label on the PR and
                          #   commit the artifact the `visual` job uploads.
+                         #   GPU CI jobs (webgpu-engine, visual, marketing regen)
+                         #   run only for main and are off until 2027-01-01
+                         #   (`gpu-gate` job); verify GPU work on the laptop.
 npm run test:visual:update # Re-record those baselines (CI only, see above)
 npm run verify           # Lint + type-check + strict-typing ratchet + full unit suite (what pre-push runs)
 npm run verify:strict    # #892 strict-typing ratchet only (tsconfig.strict.json)
