@@ -94,7 +94,12 @@ export interface Rower3DCamera {
   lookX: number;
   lookY: number;
   lookZ: number;
+  /** Vertical field of view the frame was drawn with, degrees. */
   fov: number;
+  /** #1186 FR5 — the vertical angle across the whole canvas, degrees (`fov` spans the clear stage). */
+  fovV: number;
+  /** #1186 FR5 — the horizontal angle across the canvas, degrees. */
+  fovH: number;
   /** #724 FR4 — the bridge-deck underside over the camera; null in open sky. */
   ceiling?: number | null;
 }
@@ -689,7 +694,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     renderStats,
     frameStats: { frame: 0, dtMs: 0, simDtMs: 0, gpuMs: 0, cpuMs: 0 },
     framePacing: { samples: 0, p50: 0, p95: 0, p99: 0, max: 0, over25ms: 0, over50ms: 0, longestStallMs: 0 },
-    camera: { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0, fov: 58 },
+    camera: { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0, fov: 58, fovV: 58, fovH: 58 },
     contextState: { kind: 'pending', backend: 'none' },
     surface: {
       cssWidth: 0,

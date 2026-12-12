@@ -25,7 +25,7 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
  * spec asserts the fallback instead.
  */
 
-type W = Window & { __ROWER3D_CAMERA?: { fov: number }; __ROWER3D_FORCE_RENDER?: () => void };
+type W = Window & { __ROWER3D_CAMERA?: { fov: number; fovH?: number }; __ROWER3D_FORCE_RENDER?: () => void };
 
 test('the FOV holds steady through 20 s of rowing', async ({ page }) => {
   test.slow();
@@ -45,15 +45,16 @@ test('the FOV holds steady through 20 s of rowing', async ({ page }) => {
   // then 20 s sampled.
   const samples = await page.evaluate(
     () =>
-      new Promise<{ t: number; fov: number }[]>((resolve) => {
+      new Promise<{ t: number; fov: number; fovH: number }[]>((resolve) => {
         const w = window as W;
-        const out: { t: number; fov: number }[] = [];
+        const out: { t: number; fov: number; fovH: number }[] = [];
         const t0 = performance.now();
         const tick = (now: number) => {
           w.__ROWER3D_FORCE_RENDER?.();
           const t = now - t0;
           const fov = w.__ROWER3D_CAMERA?.fov;
-          if (t >= 10_000 && typeof fov === 'number') out.push({ t, fov });
+          const fovH = w.__ROWER3D_CAMERA?.fovH ?? Number.NaN;
+          if (t >= 10_000 && typeof fov === 'number') out.push({ t, fov, fovH });
           if (t < 30_000) requestAnimationFrame(tick);
           else resolve(out);
         };
@@ -61,10 +62,12 @@ test('the FOV holds steady through 20 s of rowing', async ({ page }) => {
       }),
   );
   expect(samples.length, 'frames were drawn').toBeGreaterThan(100);
-  // The boat is moving, so the speed coupling has opened the lens past its
-  // 58 degree base: the steadiness below is the filter's, not a pinned FOV.
-  const widest = Math.max(...samples.map((s) => s.fov));
-  expect(widest, 'the FOV follows speed at all').toBeGreaterThan(58.5);
+  // #1186 FR1/FR2 — the lens is set horizontally (75°) and opens only on a
+  // push above the rolling minute, so a steady demo row holds near 75°.
+  const widestH = Math.max(...samples.map((s) => s.fovH));
+  const narrowestH = Math.min(...samples.map((s) => s.fovH));
+  expect(narrowestH, 'horizontal FOV under the 75° rule').toBeGreaterThanOrEqual(73);
+  expect(widestH, 'horizontal FOV no wider than the rule plus the 4° push').toBeLessThanOrEqual(79 + 0.5);
   let worst = 0;
   for (let i = 0; i < samples.length; i += 1) {
     let lo = samples[i].fov;
