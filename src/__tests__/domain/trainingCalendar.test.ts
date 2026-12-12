@@ -26,6 +26,14 @@ describe('weeklyTotals', () => {
     expect(weeks.get('2026-W52')?.metres).toBe(5000);
   });
 
+  it('shows planned workouts but never counts them', () => {
+    const planned: CalendarRow = { ...row(2026, 12, 15, 12), id: 'plan', planned: true };
+    expect(weeklyTotals([row(2026, 12, 14, 6), planned]).get('2026-W51')?.metres).toBe(6000);
+    const cal = monthCalendar(2026, 12, [planned]);
+    expect(cal.total.rows).toBe(0);
+    expect(cal.weeks.flatMap((w) => w.days).find((d) => d.date === '2026-12-15')?.rows[0]?.id).toBe('plan');
+  });
+
   it('law: the week totals add up to the total of all rows', () => {
     fc.assert(
       fc.property(
