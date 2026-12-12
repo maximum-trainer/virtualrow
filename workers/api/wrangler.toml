@@ -26,9 +26,18 @@ migrations_dir = "../../db/migrations"
 name = "ROUTE_ROOM"
 class_name = "RouteRoom"
 
+# #1143 — one Durable Object per race (start sequence, readings, results).
+[[durable_objects.bindings]]
+name = "RACE_ROOM"
+class_name = "RaceRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RouteRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RaceRoom"]
 
 # #421: daily telemetry retention (see src/telemetry.ts runRetention).
 [triggers]
@@ -53,9 +62,17 @@ migrations_dir = "../../db/migrations"
 name = "ROUTE_ROOM"
 class_name = "RouteRoom"
 
+[[env.dev.durable_objects.bindings]]
+name = "RACE_ROOM"
+class_name = "RaceRoom"
+
 [[env.dev.migrations]]
 tag = "v1"
 new_sqlite_classes = ["RouteRoom"]
+
+[[env.dev.migrations]]
+tag = "v2"
+new_sqlite_classes = ["RaceRoom"]
 
 [env.production]
 name = "virtualrow-api"
@@ -73,6 +90,14 @@ migrations_dir = "../../db/migrations"
 name = "ROUTE_ROOM"
 class_name = "RouteRoom"
 
+[[env.production.durable_objects.bindings]]
+name = "RACE_ROOM"
+class_name = "RaceRoom"
+
 [[env.production.migrations]]
 tag = "v1"
 new_sqlite_classes = ["RouteRoom"]
+
+[[env.production.migrations]]
+tag = "v2"
+new_sqlite_classes = ["RaceRoom"]
