@@ -46,6 +46,7 @@
     stepSpokenCues,
     type SpokenCueState,
   } from '$lib/domain/spokenCues';
+  import { spokenCompliancePrompt, spokenInterval } from '$lib/domain/spokenCueWorkout';
   import { paletteFromPreference, presenceAppearanceFromPreference } from '$lib/renderer/plan/crewPalette';
   import { createPresencePublisher } from '$lib/adapters/presencePublisher';
   import { presenceService, type RemoteRower } from '$lib/adapters/presenceService';
@@ -393,13 +394,16 @@
           return 'idle';
       }
     })();
+    const split = ride.pm5Data?.pace ?? null;
+    // A finished workout keeps its last progress so "Workout complete" can go out.
+    const workoutProgress = workout.current ? workout.progress : null;
     const next = stepSpokenCues(spokenCueState, {
       nowMs: Date.now(),
       distanceMetres: ride.currentSession?.distance ?? 0,
-      splitSecondsPer500: ride.pm5Data?.pace ?? null,
-      compliancePrompt: null,
+      splitSecondsPer500: split,
+      compliancePrompt: workout.isRunning ? spokenCompliancePrompt(workoutProgress) : null,
       startPhase: phaseLabel,
-      interval: null,
+      interval: spokenInterval(workoutProgress, workout.segments, split),
     });
     spokenCueState = next.state;
     for (const text of next.utterances) spokenCuesService.speak(text);

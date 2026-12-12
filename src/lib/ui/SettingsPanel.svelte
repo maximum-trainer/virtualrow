@@ -13,6 +13,7 @@
   import { spokenCuesPreferenceStore } from '../adapters/spokenCuesPreferenceStore';
   import { spokenCuesService } from '../adapters/spokenCuesService';
   import HudTilePicker from './HudTilePicker.svelte';
+  import { WIDE_HUD_MIN_PX } from './rowHudPlan';
   import './SettingsPanel.css';
 
   interface Props {
@@ -40,6 +41,11 @@
   // svelte-ignore state_referenced_locally
   let enabled = $state(crashReportsPreferenceStore.isEnabled());
   let whatsInExpanded = $state(false);
+  // #1138 FR2 — the laptop tiles open on a laptop-wide screen; on a phone they
+  // wait behind a button so the phone's own picker is the one in view.
+  let laptopTilesOpen = $state(
+    typeof window !== 'undefined' && window.innerWidth >= WIDE_HUD_MIN_PX,
+  );
 
   // Keep the UI in step with external writes (AC8).
   $effect(() => crashReportsPreferenceStore.subscribe((next) => (enabled = next)));
@@ -166,6 +172,23 @@
       <section class="settings-section" aria-labelledby="settings-phone-tiles-title">
         <h3 id="settings-phone-tiles-title">Phone tiles</h3>
         <HudTilePicker />
+      </section>
+
+      <!-- #1138 FR2 — the rower picks the laptop tiles (the wide layout). -->
+      <section class="settings-section" aria-labelledby="settings-laptop-tiles-title">
+        <h3 id="settings-laptop-tiles-title">Laptop tiles</h3>
+        {#if laptopTilesOpen}
+          <HudTilePicker size="wide" />
+        {:else}
+          <button
+            type="button"
+            class="settings-explain-toggle"
+            aria-expanded="false"
+            onclick={() => (laptopTilesOpen = true)}
+          >
+            Choose the laptop tiles
+          </button>
+        {/if}
       </section>
 
       <!-- #1138 — spoken cues (default off). -->
