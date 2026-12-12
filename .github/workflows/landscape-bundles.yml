@@ -40,6 +40,8 @@ on:
       - 'scripts/landscapeBundlePack.ts'
       - 'src/__tests__/landscapeBundleContract.test.ts'
       - '.github/workflows/landscape-bundles.yml'
+      - 'scripts/landmark-coverage.mjs'
+      - 'src/lib/scenery/landmarkCoverage.ts'
 
 permissions:
   contents: read
@@ -82,6 +84,14 @@ jobs:
       - name: Summarize
         if: always()
         run: node scripts/landscape-bundle-report.mjs out/report.json >> "$GITHUB_STEP_SUMMARY"
+
+      # #1194: the coverage report on the two check courses, so a change to
+      # the bake or the report shows its output before it reaches main.
+      - name: Landmark coverage on the check courses (#1194)
+        if: always()
+        run: |
+          node scripts/landmark-coverage.mjs out/${{ env.BUNDLE_SCHEMA }} --out out/landmark-coverage.md
+          sed -n '1,40p' out/landmark-coverage.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         if: always()
