@@ -1,5 +1,5 @@
 {
-  "totalBytes": 12945664,
+  "totalBytes": 13313112,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -836,6 +836,112 @@
         "path": "assets/scenery/tier-c/c08-bridge-cantilever.lod0_hq.glb",
         "bytes": 80860,
         "triangles": 14068
+      }
+    },
+    "c09-bridge-suspension-road": {
+      "path": "assets/scenery/tier-c/c09-bridge-suspension-road.glb",
+      "bytes": 246888,
+      "triangles": 18650,
+      "compressed": true,
+      "footprint": {
+        "minX": -70.1605,
+        "maxX": 70.1605,
+        "minZ": -7.4004,
+        "maxZ": 7.4004,
+        "extentX": 140.321,
+        "extentZ": 14.8008,
+        "radius": 70.1605,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "span": {
+        "axis": "x",
+        "start": -70.1605,
+        "length": 140.321,
+        "openings": [
+          {
+            "centre": -60.6605,
+            "width": 19,
+            "underside": 9.4
+          },
+          {
+            "centre": 0.0895,
+            "width": 97.5,
+            "underside": 9.4
+          },
+          {
+            "centre": 60.8395,
+            "width": 19,
+            "underside": 9.4
+          }
+        ],
+        "deck": [
+          10.6,
+          10.6
+        ]
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-c/c09-bridge-suspension-road.lod1.glb",
+        "bytes": 48960,
+        "triangles": 5906
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c09-bridge-suspension-road.lod0_hq.glb",
+        "bytes": 168860,
+        "triangles": 32086
+      }
+    },
+    "c10-bridge-cable-stayed": {
+      "path": "assets/scenery/tier-c/c10-bridge-cable-stayed.glb",
+      "bytes": 120560,
+      "triangles": 7200,
+      "compressed": true,
+      "footprint": {
+        "minX": -60,
+        "maxX": 60,
+        "minZ": -6.399,
+        "maxZ": 6.399,
+        "extentX": 120,
+        "extentZ": 12.7979,
+        "radius": 60,
+        "centreX": 0,
+        "centreZ": 0
+      },
+      "span": {
+        "axis": "x",
+        "start": -60,
+        "length": 120,
+        "openings": [
+          {
+            "centre": -51.75,
+            "width": 16.5,
+            "underside": 9.3
+          },
+          {
+            "centre": 0,
+            "width": 81,
+            "underside": 9.3
+          },
+          {
+            "centre": 51.75,
+            "width": 16.5,
+            "underside": 9.3
+          }
+        ],
+        "deck": [
+          10.7,
+          10.7
+        ]
+      },
+      "lod1": {
+        "path": "assets/scenery/tier-c/c10-bridge-cable-stayed.lod1.glb",
+        "bytes": 105380,
+        "triangles": 2284
+      },
+      "lod0_hq": {
+        "path": "assets/scenery/tier-c/c10-bridge-cable-stayed.lod0_hq.glb",
+        "bytes": 177040,
+        "triangles": 32012
       }
     },
     "c20-ramp-road": {
