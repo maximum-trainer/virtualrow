@@ -130,6 +130,15 @@ class ByteWriter {
     this.bytes.push(...values);
   }
 
+  /**
+   * Append a whole byte array. Not `push(...bytes)`: spreading a long row's
+   * body (100 kB and more once force curves ride along) into one call
+   * overflows the call stack.
+   */
+  append(bytes: Uint8Array): void {
+    for (const byte of bytes) this.bytes.push(byte);
+  }
+
   /** Write `value` as `size` little-endian bytes. */
   pushInt(value: number, size: number): void {
     // Wrap into the unsigned range first, so sint32 two's-complement falls out.
@@ -940,9 +949,9 @@ function withHeaderAndCrc(body: Uint8Array): Uint8Array {
   const headerBytes = header.toUint8Array();
 
   const file = new ByteWriter();
-  file.push(...headerBytes);
+  file.append(headerBytes);
   file.pushInt(fitCrc(headerBytes), 2);
-  file.push(...body);
+  file.append(body);
   file.pushInt(fitCrc(file.toUint8Array()), 2);
   return file.toUint8Array();
 }
