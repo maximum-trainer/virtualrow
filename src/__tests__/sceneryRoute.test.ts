@@ -250,7 +250,7 @@ describe('toEngineRoute bank profiles (#725 FR5)', () => {
 });
 
 describe('toEngineRoute land relief (#745 FR1)', () => {
-  it('hands the bank the relief from the enrichment\'s elevations, and nothing on flat water', () => {
+  it('hands the bank the relief from the enrichment\'s elevations', () => {
     const base = makeRoute();
     const enrichment = {
       waterWidthMeters: 40, segmentProfiles: [], elevations: [0, 100], buildings: null, crossings: null, waterBodyType: 'river',
@@ -258,7 +258,16 @@ describe('toEngineRoute land relief (#745 FR1)', () => {
     const route = toEngineRoute(base, enrichment);
     expect(route?.reliefForProgress?.(0)).toBe(0);
     expect(route?.reliefForProgress?.(1)).toBeCloseTo(2);
-    expect(toEngineRoute(base)?.reliefForProgress).toBeUndefined();
+  });
+
+  it('rolls the bank ±1.5 m about 1.5 m where there are no elevations (#1184 FR5)', () => {
+    const relief = toEngineRoute(makeRoute())?.reliefForProgress;
+    expect(relief).toBeDefined();
+    const heights = Array.from({ length: 401 }, (_, i) => relief!(i / 400));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...heights)).toBeLessThanOrEqual(3);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(1.5);
+    expect(toEngineRoute(makeRoute())?.reliefForProgress?.(0.37)).toBe(relief!(0.37));
   });
 });
 

@@ -57,6 +57,13 @@ const shapeProblems = (id: string, m: SceneryManifestEntry): string[] => {
     if (m.lod0_hq.triangles < m.triangles) problems.push(`${id}: lod0_hq triangles < lod0`);
     if (m.lod1 && m.lod1.triangles > m.triangles) problems.push(`${id}: lod1 triangles > lod0`);
   }
+  if (m.far) {
+    // #1184 FR1 — the far tree rung: beside its model, a crown of at most 24 triangles plus a trunk.
+    if (m.far.path !== m.path.replace(/\.glb$/, '.far.glb')) problems.push(`${id}: far path`);
+    if (!isCount(m.far.bytes) || !isCount(m.far.triangles)) problems.push(`${id}: far counts`);
+    if (m.far.triangles > 32) problems.push(`${id}: far rung has ${m.far.triangles} triangles (cap 32)`);
+    if (m.far.triangles > (m.lod1?.triangles ?? m.triangles)) problems.push(`${id}: far triangles > lod1`);
+  }
   return problems;
 };
 
@@ -71,7 +78,7 @@ describe('scenery manifest shape (#891 AC4)', () => {
 
   it('lists exactly the GLBs on disk, at their size on disk', () => {
     const listed = entries
-      .flatMap(([, m]) => [m.path, ...(m.lod1 ? [m.lod1.path] : []), ...(m.lod0_hq ? [m.lod0_hq.path] : [])])
+      .flatMap(([, m]) => [m.path, ...(m.lod1 ? [m.lod1.path] : []), ...(m.lod0_hq ? [m.lod0_hq.path] : []), ...(m.far ? [m.far.path] : [])])
       .sort();
     expect(listed).toEqual(glbsOnDisk());
     for (const [id, m] of entries) {

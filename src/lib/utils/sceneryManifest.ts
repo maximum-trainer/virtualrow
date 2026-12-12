@@ -54,6 +54,8 @@ export interface SceneryManifestEntry {
    * models have one; others draw the same LOD0 at every near distance.
    */
   lod0_hq?: { path: string; bytes: number; triangles: number };
+  /** #1184 FR1 — the far tree rung (`build-scenery-far.mjs`), drawn past the mesh distance. */
+  far?: { path: string; bytes: number; triangles: number };
 }
 
 export interface SceneryManifest {

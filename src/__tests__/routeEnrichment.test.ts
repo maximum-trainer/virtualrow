@@ -22,6 +22,10 @@ import {
   TERRAIN_RELIEF_SCALE,
   buildBoundingBox,
   buildTerrainProfile,
+  FLAT_TERRAIN_PROFILE,
+  proceduralTerrainProfile,
+  PROCEDURAL_RELIEF_METRES,
+  PROCEDURAL_RELIEF_SAMPLE_METRES,
   calculateBearingDeltaForSegments,
   createFallbackRouteEnrichment,
   elementsNearRoute,
@@ -394,6 +398,22 @@ describe('terrain relief (#202)', () => {
     expect(profile.relief).toEqual([]);
     expect(profile.rangeMeters).toBe(0);
     expect(getTerrainReliefForProgress(profile, 0.5)).toBe(0);
+  });
+
+  it('rolls ±1.5 m about 1.5 m with no elevations when the route length is known (#1184 FR5)', () => {
+    const profile = buildTerrainProfile([0, 0, 0], 3000);
+    expect(profile.relief.length).toBe(3000 / PROCEDURAL_RELIEF_SAMPLE_METRES + 1);
+    expect(Math.min(...profile.relief)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...profile.relief)).toBeLessThanOrEqual(2 * PROCEDURAL_RELIEF_METRES + 1e-9);
+    // Within any 400 m the land rises and falls by more than a metre.
+    for (let i = 0; i + 40 < profile.relief.length; i += 40) {
+      const w = profile.relief.slice(i, i + 41);
+      expect(Math.max(...w) - Math.min(...w)).toBeGreaterThan(1);
+    }
+    expect(buildTerrainProfile(null, 3000)).toEqual(profile);
+    expect(proceduralTerrainProfile(0)).toBe(FLAT_TERRAIN_PROFILE);
+    // Measured elevations still win.
+    expect(buildTerrainProfile([0, 100], 3000).relief).toEqual(buildTerrainProfile([0, 100]).relief);
   });
 
   it('anchors relief to the route minimum rather than sea level', () => {

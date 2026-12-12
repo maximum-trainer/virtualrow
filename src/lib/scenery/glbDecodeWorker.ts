@@ -94,7 +94,7 @@ export const modelTransferables = (model: GlbModel): ArrayBuffer[] => {
  * model's species. #1185 — the HQ rung used to miss the evergreen list, so a
  * close-up pine thinned like an oak in winter.
  */
-export const kitBaseId = (id: string): string => id.replace(/\.(lod1|lod0_hq)$/, '');
+export const kitBaseId = (id: string): string => id.replace(/\.(lod1|lod0_hq|far)$/, '');
 
 export const decodeSceneryGlb = async (
   bytes: Uint8Array,

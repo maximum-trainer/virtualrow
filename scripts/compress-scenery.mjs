@@ -50,7 +50,8 @@ const glbsUnder = (dir) => {
     .readdirSync(absolute, { recursive: true })
     .map((entry) => path.join(absolute, entry.toString()))
     // #727 FR4 — LOD1s are made from the compressed model, never re-compressed.
-    .filter((file) => file.toLowerCase().endsWith('.glb') && !file.toLowerCase().endsWith('.lod1.glb'))
+    // #1184 FR1 — far rungs are baked tiny and left as they are.
+    .filter((file) => file.toLowerCase().endsWith('.glb') && !file.toLowerCase().endsWith('.lod1.glb') && !file.toLowerCase().endsWith('.far.glb'))
     .sort();
 };
 

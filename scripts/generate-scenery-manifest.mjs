@@ -43,7 +43,9 @@ const glbsUnder = (dir) => {
       (entry) =>
         entry.toLowerCase().endsWith('.glb') &&
         !entry.toLowerCase().endsWith('.lod1.glb') &&
-        !entry.toLowerCase().endsWith('.lod0_hq.glb'),
+        !entry.toLowerCase().endsWith('.lod0_hq.glb') &&
+        // #1184 FR1 — and the far rung (`.far.glb`).
+        !entry.toLowerCase().endsWith('.far.glb'),
     )
     .map((entry) => path.join(dir, entry).split(path.sep).join('/'))
     .sort();
@@ -309,6 +311,13 @@ async function main() {
     if (fs.existsSync(hqFile)) {
       const hq = await io.read(hqFile);
       models[id].lod0_hq = { path: hqRelative, bytes: fs.statSync(hqFile).size, triangles: trianglesIn(hq) };
+    }
+    // #1184 FR1 — the far tree rung, if `build-scenery-far.mjs` baked one.
+    const farRelative = relative.replace(/\.glb$/i, '.far.glb');
+    const farFile = path.join(PUBLIC, farRelative);
+    if (fs.existsSync(farFile)) {
+      const far = await io.read(farFile);
+      models[id].far = { path: farRelative, bytes: fs.statSync(farFile).size, triangles: trianglesIn(far) };
     }
   }
 

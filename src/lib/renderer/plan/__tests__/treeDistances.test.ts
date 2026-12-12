@@ -1,0 +1,65 @@
+import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
+import {
+  TREE_CROSSFADE_SHARE,
+  TREE_DRAW_METRES,
+  sceneryDrawDistanceAt,
+  sceneryDrawDistanceFor,
+  treeDistancesFor,
+  viewDistanceScaleFor,
+} from '../sceneryDrawDistance';
+import { tierCapsFor } from '../../engine/tierCaps';
+
+/**
+ * #1184 FR1 / FR7 — kit trees draw as meshes to 400 m and as their far rung
+ * to 1 500 m (medium) / 2 000 m (high, extra-high); the View distance
+ * setting scales both by × 0.6 / 1 / 1.4. Density is unchanged (Dan, 12-12).
+ */
+const TIERS = ['basic', 'low', 'medium', 'high', 'extra-high'] as const;
+
+describe('tree draw distances (#1184 FR1/FR7)', () => {
+  it('gives the far rung 1 500 m on medium and 2 000 m on high and extra-high, none below', () => {
+    expect(TIERS.map((t) => tierCapsFor(t).farTreeMetres)).toEqual([0, 0, 1500, 2000, 2000]);
+    expect(treeDistancesFor(1500, 'medium')).toEqual({ meshMetres: 400, farMetres: 1500, farStartMetres: 320 });
+    expect(treeDistancesFor(2000, 'high').farMetres).toBeCloseTo(2800);
+    expect(treeDistancesFor(0, 'extra-high').farMetres).toBe(0);
+  });
+
+  it('scales by the View distance: × 0.6 / 1 / 1.4', () => {
+    expect(TIERS.map(viewDistanceScaleFor)).toEqual([0.6, 0.6, 1, 1.4, 1.4]);
+    expect(viewDistanceScaleFor(undefined)).toBe(1);
+    expect(treeDistancesFor(1500, 'basic')).toEqual({ meshMetres: 240, farMetres: 900, farStartMetres: 192 });
+  });
+
+  it('starts the far rung where the mesh begins to fade, and never ends it before the mesh', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 4000 }), fc.constantFrom(undefined, ...TIERS), (far, distance) => {
+        const d = treeDistancesFor(far, distance);
+        expect(d.meshMetres).toBeCloseTo(TREE_DRAW_METRES * viewDistanceScaleFor(distance));
+        if (far === 0) {
+          expect(d.farMetres).toBe(0);
+          expect(d.farStartMetres).toBe(0);
+        } else {
+          expect(d.farMetres).toBeGreaterThanOrEqual(d.meshMetres);
+          expect(d.farStartMetres).toBeCloseTo(d.meshMetres * (1 - TREE_CROSSFADE_SHARE));
+        }
+      }),
+    );
+  });
+
+  it('is monotone in the View distance tier', () => {
+    const order = TIERS.map((t) => treeDistancesFor(2000, t));
+    for (let i = 1; i < order.length; i += 1) {
+      expect(order[i]!.meshMetres).toBeGreaterThanOrEqual(order[i - 1]!.meshMetres);
+      expect(order[i]!.farMetres).toBeGreaterThanOrEqual(order[i - 1]!.farMetres);
+    }
+  });
+
+  it('scales only kit trees: detail, landforms and furniture keep their distances', () => {
+    expect(sceneryDrawDistanceAt('e04-english-oak', 'high')).toBeCloseTo(560);
+    expect(sceneryDrawDistanceAt('e04-english-oak', undefined)).toBe(400);
+    for (const id of ['a01-buoy-racing', 'f46-hill-ridge-far', 'e13-mown-bank-grass', 'e30-woodland-block-broadleaved']) {
+      expect(sceneryDrawDistanceAt(id, 'basic')).toBe(sceneryDrawDistanceFor(id));
+    }
+  });
+});

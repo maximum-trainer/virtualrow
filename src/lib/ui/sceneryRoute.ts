@@ -195,6 +195,11 @@ export interface SceneryInstance {
    * Used to clamp a building's authored height to the size band's range.
    */
   scaleY?: number;
+  /**
+   * #1184 FR3 — tilt about the model's own X axis after `rotationY`, so a
+   * waterline tree whose +Z faces the water leans out over it.
+   */
+  leanRad?: number;
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -486,11 +491,15 @@ export const toEngineRoute = (
           ? enrichment.elevations
           : null,
   });
+  // #1184 FR5 — the scene curve's length, so the bank strip and the
+  // placements read the same procedural relief.
+  let sceneCurveMetres: number | undefined;
   if (curvePoints.length >= 2) {
     const curve = new RouteCurve(
       curvePoints.map(([x, y, z]) => vec3(x, y, z)),
       isClosedLoop,
     );
+    sceneCurveMetres = curve.lengthMeters;
     const trees = layoutFoliage({
       curve,
       enrichment: layoutEnrichment,
@@ -618,7 +627,7 @@ export const toEngineRoute = (
       crossings: layoutEnrichment?.crossings ?? null,
       routeMeters: totalDistanceMeters,
     });
-    const terrain = buildTerrainProfile(layoutEnrichment?.elevations);
+    const terrain = buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres);
     // On a coastal course a bank structure on the sea side has no bank to stand on.
     // A boathouse or finish tower moves to the land; buoys and bridges stay put.
     const sidedRequests = landSide
@@ -764,7 +773,12 @@ export const toEngineRoute = (
     }
     for (const p of [...bank, ...structures]) {
       const list = grouped.get(p.id) ?? [];
-      list.push({ position: p.position, rotationY: p.rotationY, scale: p.scale });
+      list.push({
+        position: p.position,
+        rotationY: p.rotationY,
+        scale: p.scale,
+        ...(p.leanRad ? { leanRad: p.leanRad } : {}),
+      });
       grouped.set(p.id, list);
     }
     sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({ id, instances }));
@@ -796,7 +810,7 @@ export const toEngineRoute = (
   // #753 FR1 — stake turns, projected like the lakes (same origin, same scale).
   const turnBuoys = originCoord ? turnBuoysInScene(route.stakeTurns, originCoord) : [];
   // #745 FR1 — the land rises and falls with the route's elevations.
-  const routeTerrain = buildTerrainProfile(layoutEnrichment?.elevations);
+  const routeTerrain = buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres);
   // #764 — the map's land cover: the ground's class mask, and treelines on
   // the real woods beside the course (lakes count as water in the mask).
   const fromLandscape = landscapeScenery(
