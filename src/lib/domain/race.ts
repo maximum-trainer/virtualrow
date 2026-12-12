@@ -1,0 +1,263 @@
+/**
+ * #1143 (RV-24) — race formats: regatta lanes, a synchronised start, false
+ * starts, interpolated finishes, live standings, head-race staggered starts
+ * and the server's impossible-pace check. Pure: the Worker (server
+ * authority, FR5) and the client both run these, so both agree.
+ *
+ * Dan's decisions (12-12): any route the host picks (2,000 m default),
+ * signed-in rowers only, World Rowing masters handicaps picked per entry.
+ */
+
+export const RACE_DEFAULT_METRES = 2000;
+export const MAX_LANES = 6;
+/** FR3 — head-race crews start 10 s apart. */
+export const HEAD_START_INTERVAL_S = 10;
+/** "Attention" is called this long before "Go". */
+export const ATTENTION_LEAD_MS = 3000;
+/** FR1 — rowing more than this between "Attention" and "Go" is a false start. */
+export const FALSE_START_METRES = 1;
+/** FR1 — two false starts exclude the crew. */
+export const FALSE_STARTS_TO_EXCLUDE = 2;
+/** Lane spacing on open water; it narrows to fit a narrow river. */
+export const PREFERRED_LANE_SPACING_M = 8;
+/** Water kept clear between the outer lanes and the bank. */
+export const LANE_BANK_MARGIN_M = 3;
+/** The narrowest spacing that still keeps two sculls (blade tip to tip ~ 3 m) apart. */
+export const MIN_LANE_SPACING_M = 3.5;
+
+/**
+ * FR5 — the fastest pace a reading may show: the 2,000 m indoor world record
+ * (5:35.8, Dunkley-Smith 2018) plus 5 %.
+ */
+export const ERG_WORLD_RECORD_2K_S = 335.8;
+export const MAX_PLAUSIBLE_SPEED_MPS = (2000 / ERG_WORLD_RECORD_2K_S) * 1.05;
+
+// ---------------------------------------------------------------- lanes
+
+/** A 32-bit FNV-1a hash of a string, for a reproducible draw seed. */
+export const hashSeed = (text: string): number => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+};
+
+const mulberry32 = (seed: number): (() => number) => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+/**
+ * FR1 — draw lanes 1..n for up to six entrants. The same race id and the
+ * same entrants always draw the same lanes, wherever it runs.
+ */
+export const drawLanes = (entrantIds: readonly string[], raceId: string): ReadonlyMap<string, number> => {
+  const ids = [...new Set(entrantIds)].sort().slice(0, MAX_LANES);
+  const rand = mulberry32(hashSeed(raceId));
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+  }
+  return new Map(ids.map((id, i) => [id, i + 1]));
+};
+
+/**
+ * Sideways offsets (metres, lane 1 most negative) for `lanes` lanes on water
+ * `waterWidthM` wide: 8 m apart on open water, squeezed to fit a narrow
+ * river (Dan 12-12: any route), never closer than MIN_LANE_SPACING_M.
+ */
+export const laneOffsets = (lanes: number, waterWidthM: number | null): number[] => {
+  const n = Math.max(1, Math.min(MAX_LANES, Math.floor(lanes)));
+  if (n === 1) return [0];
+  const fit = waterWidthM !== null && Number.isFinite(waterWidthM)
+    ? (waterWidthM - 2 * LANE_BANK_MARGIN_M) / (n - 1)
+    : PREFERRED_LANE_SPACING_M;
+  const spacing = Math.max(MIN_LANE_SPACING_M, Math.min(PREFERRED_LANE_SPACING_M, fit));
+  return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * spacing);
+};
+
+// ---------------------------------------------------------------- clock
+
+/** One clock probe: client send/receive times and the server's time, all ms. */
+export interface ClockProbe {
+  readonly sentMs: number;
+  readonly serverMs: number;
+  readonly receivedMs: number;
+}
+
+/**
+ * Server time minus client time, from the probe with the shortest round
+ * trip (the NTP rule: its midpoint is the tightest bound). The skew it
+ * leaves is at most half that round trip.
+ */
+export const estimateClockOffset = (probes: readonly ClockProbe[]): { offsetMs: number; errorMs: number } | null => {
+  let best: ClockProbe | null = null;
+  for (const p of probes) {
+    if (p.receivedMs < p.sentMs) continue;
+    if (!best || p.receivedMs - p.sentMs < best.receivedMs - best.sentMs) best = p;
+  }
+  if (!best) return null;
+  const rtt = best.receivedMs - best.sentMs;
+  return { offsetMs: best.serverMs - (best.sentMs + rtt / 2), errorMs: rtt / 2 };
+};
+
+export type StartPhase = 'waiting' | 'attention' | 'go';
+
+/** Where the start sequence is at server time `serverNowMs`, for a "Go" at `goAtServerMs`. */
+export const startPhase = (goAtServerMs: number | null, serverNowMs: number): StartPhase => {
+  if (goAtServerMs === null) return 'waiting';
+  if (serverNowMs >= goAtServerMs) return 'go';
+  return serverNowMs >= goAtServerMs - ATTENTION_LEAD_MS ? 'attention' : 'waiting';
+};
+
+// ---------------------------------------------------------------- false starts
+
+export interface FalseStartState {
+  readonly falseStarts: number;
+  /** Metres on the monitor when "Attention" was called. */
+  readonly attentionMetres: number | null;
+  /** A false start already counted for this start attempt. */
+  readonly flagged: boolean;
+}
+
+export const FALSE_START_INITIAL: FalseStartState = { falseStarts: 0, attentionMetres: null, flagged: false };
+
+export type StartVerdict = 'ok' | 'warning' | 'excluded';
+
+export const startVerdict = (s: FalseStartState): StartVerdict =>
+  s.falseStarts >= FALSE_STARTS_TO_EXCLUDE ? 'excluded' : s.falseStarts > 0 ? 'warning' : 'ok';
+
+/**
+ * FR1 — fold one reading into the false-start state. Moving more than
+ * FALSE_START_METRES after "Attention" and before "Go" counts once per start
+ * attempt; `restart` (the host re-calls the start) clears the attempt but
+ * keeps the count.
+ */
+export const observeStart = (
+  s: FalseStartState,
+  phase: StartPhase,
+  metres: number,
+  restart = false,
+): FalseStartState => {
+  const base = restart ? { ...s, attentionMetres: null, flagged: false } : s;
+  if (phase !== 'attention') return phase === 'waiting' ? { ...base, attentionMetres: null, flagged: false } : base;
+  if (base.attentionMetres === null) return { ...base, attentionMetres: metres };
+  if (!base.flagged && metres - base.attentionMetres > FALSE_START_METRES) {
+    return { ...base, falseStarts: base.falseStarts + 1, flagged: true };
+  }
+  return base;
+};
+
+// ---------------------------------------------------------------- finishes and standings
+
+export interface RaceSample {
+  /** Seconds since this crew's start. */
+  readonly t: number;
+  readonly metres: number;
+}
+
+/**
+ * FR2 — the time the crew crossed `distance`, interpolated between the two
+ * readings either side (RV-06's rule), or null if it has not got there.
+ */
+export const interpolatedFinish = (samples: readonly RaceSample[], distance: number): number | null => {
+  for (let i = 0; i < samples.length; i++) {
+    const b = samples[i]!;
+    if (b.metres < distance) continue;
+    if (i === 0) return b.t;
+    const a = samples[i - 1]!;
+    const span = b.metres - a.metres;
+    return span > 0 ? a.t + ((distance - a.metres) / span) * (b.t - a.t) : b.t;
+  }
+  return null;
+};
+
+/** Seconds rounded to the 0.1 s a result shows. */
+export const toTenths = (seconds: number): number => Math.round(seconds * 10) / 10;
+
+export interface CrewProgress {
+  readonly id: string;
+  /** Metres rowed now. */
+  readonly metres: number;
+  /** Interpolated finish seconds since this crew's start, once finished. */
+  readonly finishSeconds: number | null;
+  /** Head race: seconds after the first crew's start that this crew started. */
+  readonly startOffsetSeconds?: number;
+  readonly excluded?: boolean;
+}
+
+export interface Standing {
+  readonly id: string;
+  readonly position: number | null;
+  readonly gapMetres: number;
+  readonly gapSeconds: number | null;
+}
+
+/**
+ * FR2 — live order: finished crews by finish time, then the rest by metres;
+ * excluded crews last without a position. Gaps are to the leader: seconds
+ * between finish times once both finished, otherwise metres turned into
+ * seconds at the leader's average speed.
+ */
+export const standings = (crews: readonly CrewProgress[], leaderElapsedSeconds: number | null): Standing[] => {
+  const racing = crews.filter((c) => !c.excluded);
+  const sorted = [...racing].sort((a, b) => {
+    if (a.finishSeconds !== null && b.finishSeconds !== null) return a.finishSeconds - b.finishSeconds;
+    if (a.finishSeconds !== null) return -1;
+    if (b.finishSeconds !== null) return 1;
+    return b.metres - a.metres;
+  });
+  const leader = sorted[0];
+  const leaderSpeed = leader
+    ? leader.finishSeconds !== null && leader.finishSeconds > 0
+      ? leader.metres / leader.finishSeconds
+      : leaderElapsedSeconds && leaderElapsedSeconds > 0
+        ? leader.metres / leaderElapsedSeconds
+        : null
+    : null;
+  const ranked = sorted.map((c, i): Standing => {
+    const gapMetres = leader ? Math.max(0, leader.metres - c.metres) : 0;
+    const gapSeconds = leader?.finishSeconds != null && c.finishSeconds !== null
+      ? c.finishSeconds - leader.finishSeconds
+      : leaderSpeed && leaderSpeed > 0
+        ? gapMetres / leaderSpeed
+        : null;
+    return { id: c.id, position: i + 1, gapMetres, gapSeconds };
+  });
+  const out = crews.filter((c) => c.excluded).map((c): Standing => ({ id: c.id, position: null, gapMetres: 0, gapSeconds: null }));
+  return [...ranked, ...out];
+};
+
+/** FR3 — the head-race start offset of the crew `order` places down the start list (0 first). */
+export const headStartOffsetSeconds = (order: number): number => Math.max(0, Math.floor(order)) * HEAD_START_INTERVAL_S;
+
+// ---------------------------------------------------------------- server pace check
+
+export type PaceCheck = { readonly ok: true } | { readonly ok: false; readonly reason: 'pace' | 'distance' | 'backwards' };
+
+/**
+ * FR5 — reject a reading that shows an impossible pace (faster than the erg
+ * world record + 5 %), either on the monitor's own pace or in the metres it
+ * covered since the last accepted reading. `previous` is null for the first.
+ */
+export const checkReading = (
+  previous: RaceSample | null,
+  next: RaceSample,
+  paceSPer500: number | null,
+): PaceCheck => {
+  if (paceSPer500 !== null && paceSPer500 > 0 && 500 / paceSPer500 > MAX_PLAUSIBLE_SPEED_MPS) return { ok: false, reason: 'pace' };
+  if (!previous) return next.metres <= MAX_PLAUSIBLE_SPEED_MPS * Math.max(next.t, 1) ? { ok: true } : { ok: false, reason: 'distance' };
+  if (next.metres < previous.metres) return { ok: false, reason: 'backwards' };
+  const dt = next.t - previous.t;
+  // Readings arrive about once a second; allow one second of slack for jitter.
+  if (next.metres - previous.metres > MAX_PLAUSIBLE_SPEED_MPS * (Math.max(dt, 0) + 1)) return { ok: false, reason: 'distance' };
+  return { ok: true };
+};

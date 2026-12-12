@@ -1,0 +1,224 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+  ATTENTION_LEAD_MS,
+  FALSE_START_INITIAL,
+  MAX_LANES,
+  MAX_PLAUSIBLE_SPEED_MPS,
+  MIN_LANE_SPACING_M,
+  PREFERRED_LANE_SPACING_M,
+  checkReading,
+  drawLanes,
+  estimateClockOffset,
+  headStartOffsetSeconds,
+  interpolatedFinish,
+  laneOffsets,
+  observeStart,
+  standings,
+  startPhase,
+  startVerdict,
+  toTenths,
+  type FalseStartState,
+  type StartPhase,
+} from '../../lib/domain/race';
+
+describe('#1143 FR1 lane draw', () => {
+  it('gives each of up to six entrants a distinct lane 1..n, reproducibly', () => {
+    fc.assert(
+      fc.property(fc.uniqueArray(fc.string({ minLength: 1 }), { maxLength: 10 }), fc.string(), (ids, raceId) => {
+        const a = drawLanes(ids, raceId);
+        const b = drawLanes([...ids].reverse(), raceId);
+        expect([...a.entries()].sort()).toEqual([...b.entries()].sort());
+        const lanes = [...a.values()].sort((x, y) => x - y);
+        expect(lanes).toEqual(Array.from({ length: Math.min(ids.length, MAX_LANES) }, (_, i) => i + 1));
+      }),
+    );
+  });
+
+  it('draws differently for different races', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const draws = new Set(['r1', 'r2', 'r3', 'r4', 'r5'].map((r) => [...drawLanes(ids, r).entries()].join()));
+    expect(draws.size).toBeGreaterThan(1);
+  });
+});
+
+describe('#1143 lane offsets fit the water (Dan 12-12: any route)', () => {
+  it('are centred, evenly spaced, 8 m on open water and never under the minimum', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 6 }), fc.option(fc.double({ min: 5, max: 500, noNaN: true })), (n, width) => {
+        const o = laneOffsets(n, width);
+        expect(o).toHaveLength(n);
+        expect(o.reduce((s, x) => s + x, 0)).toBeCloseTo(0, 6);
+        for (let i = 1; i < o.length; i++) {
+          const gap = o[i]! - o[i - 1]!;
+          expect(gap).toBeGreaterThanOrEqual(MIN_LANE_SPACING_M - 1e-9);
+          expect(gap).toBeLessThanOrEqual(PREFERRED_LANE_SPACING_M + 1e-9);
+        }
+      }),
+    );
+  });
+
+  it('squeezes six lanes onto a 30 m river', () => {
+    const o = laneOffsets(6, 30);
+    expect(o[5]! - o[0]!).toBeCloseTo(24, 6);
+  });
+});
+
+describe('#1143 FR1 synchronised start', () => {
+  it('estimates the offset within half the shortest round trip', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: -1e7, max: 1e7 }),
+        fc.array(fc.record({ send: fc.integer({ min: 0, max: 1e6 }), up: fc.integer({ min: 1, max: 300 }), down: fc.integer({ min: 1, max: 300 }) }), { minLength: 1, maxLength: 8 }),
+        (offset, probes) => {
+          const est = estimateClockOffset(probes.map((p) => ({ sentMs: p.send, serverMs: p.send + p.up + offset, receivedMs: p.send + p.up + p.down })));
+          expect(est).not.toBeNull();
+          expect(Math.abs(est!.offsetMs - offset)).toBeLessThanOrEqual(est!.errorMs + 1e-9);
+        },
+      ),
+    );
+  });
+
+  it('AC: three clients on a 100 ms round trip each fire Go within 100 ms of server time', () => {
+    const go = 1_000_000;
+    const clients = [
+      { offset: 5_000, up: 20, down: 80 },
+      { offset: -12_345, up: 50, down: 50 },
+      { offset: 0, up: 90, down: 10 },
+    ];
+    for (const c of clients) {
+      const est = estimateClockOffset([{ sentMs: 0, serverMs: c.up + c.offset, receivedMs: c.up + c.down }])!;
+      // The client fires when its local clock plus the estimate reaches Go.
+      const localFire = go - est.offsetMs;
+      const serverAtFire = localFire + c.offset;
+      expect(Math.abs(serverAtFire - go)).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('calls Attention before Go', () => {
+    expect(startPhase(null, 5)).toBe('waiting');
+    expect(startPhase(10_000, 10_000 - ATTENTION_LEAD_MS - 1)).toBe('waiting');
+    expect(startPhase(10_000, 10_000 - ATTENTION_LEAD_MS)).toBe('attention');
+    expect(startPhase(10_000, 10_000)).toBe('go');
+  });
+});
+
+describe('#1143 FR1 false starts', () => {
+  const run = (steps: [StartPhase, number, boolean?][]): FalseStartState =>
+    steps.reduce((s, [p, m, r]) => observeStart(s, p, m, r), FALSE_START_INITIAL);
+
+  it('sitting still through Attention is fine', () => {
+    expect(startVerdict(run([['attention', 0], ['attention', 0.5], ['go', 3]]))).toBe('ok');
+  });
+
+  it('rowing before Go warns once per attempt, and two attempts exclude', () => {
+    const once = run([['attention', 0], ['attention', 4], ['attention', 9]]);
+    expect(startVerdict(once)).toBe('warning');
+    const twice = [['attention', 10, true], ['attention', 14]] as [StartPhase, number, boolean?][];
+    expect(startVerdict(twice.reduce((s, [p, m, r]) => observeStart(s, p, m, r), once))).toBe('excluded');
+  });
+
+  it('never decreases the count', () => {
+    fc.assert(
+      fc.property(fc.array(fc.tuple(fc.constantFrom<StartPhase>('waiting', 'attention', 'go'), fc.double({ min: 0, max: 50, noNaN: true }), fc.boolean())), (steps) => {
+        let s = FALSE_START_INITIAL;
+        for (const [p, m, r] of steps) {
+          const next = observeStart(s, p, m, r);
+          expect(next.falseStarts).toBeGreaterThanOrEqual(s.falseStarts);
+          expect(next.falseStarts - s.falseStarts).toBeLessThanOrEqual(1);
+          s = next;
+        }
+      }),
+    );
+  });
+});
+
+describe('#1143 FR2 interpolated finish', () => {
+  it('AC: crossing 2000 m between readings at 419.6 s and 420.1 s interpolates to 0.1 s', () => {
+    const t = interpolatedFinish(
+      [
+        { t: 419.1, metres: 1997.2 },
+        { t: 419.6, metres: 1999.0 },
+        { t: 420.1, metres: 2001.0 },
+      ],
+      2000,
+    );
+    expect(t).not.toBeNull();
+    expect(toTenths(t!)).toBe(419.9);
+  });
+
+  it('lies between the straddling readings', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1000, noNaN: true }), fc.double({ min: 0.1, max: 5, noNaN: true }), fc.double({ min: 0.01, max: 10, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (t0, dt, dm, f) => {
+        const d = 2000;
+        const a = { t: t0, metres: d - f * dm };
+        const b = { t: t0 + dt, metres: d - f * dm + dm };
+        const x = interpolatedFinish([a, b], d)!;
+        expect(x).toBeGreaterThanOrEqual(a.t - 1e-9);
+        expect(x).toBeLessThanOrEqual(b.t + 1e-9);
+      }),
+    );
+  });
+
+  it('is null short of the line', () => {
+    expect(interpolatedFinish([{ t: 1, metres: 10 }], 2000)).toBeNull();
+  });
+});
+
+describe('#1143 FR2 standings', () => {
+  it('orders finishers by time, then by metres, excluded last', () => {
+    const s = standings(
+      [
+        { id: 'slow', metres: 1800, finishSeconds: null },
+        { id: 'b', metres: 2000, finishSeconds: 421.3 },
+        { id: 'a', metres: 2000, finishSeconds: 419.9 },
+        { id: 'x', metres: 1950, finishSeconds: null, excluded: true },
+      ],
+      430,
+    );
+    expect(s.map((r) => r.id)).toEqual(['a', 'b', 'slow', 'x']);
+    expect(s[1]!.gapSeconds).toBeCloseTo(1.4, 6);
+    expect(s[2]!.gapMetres).toBe(200);
+    expect(s[3]!.position).toBeNull();
+  });
+
+  it('positions run 1..n with non-negative gaps', () => {
+    fc.assert(
+      fc.property(fc.array(fc.double({ min: 0, max: 2000, noNaN: true }), { minLength: 1, maxLength: 6 }), (ms) => {
+        const s = standings(ms.map((m, i) => ({ id: String(i), metres: m, finishSeconds: null })), 300);
+        expect(s.map((r) => r.position)).toEqual(ms.map((_, i) => i + 1));
+        for (const r of s) expect(r.gapMetres).toBeGreaterThanOrEqual(0);
+      }),
+    );
+  });
+});
+
+describe('#1143 FR3 head race', () => {
+  it('starts crews 10 s apart', () => {
+    expect([0, 1, 2, 5].map(headStartOffsetSeconds)).toEqual([0, 10, 20, 50]);
+  });
+});
+
+describe('#1143 FR5 impossible pace', () => {
+  it('rejects a pace faster than the world record + 5 %', () => {
+    expect(checkReading(null, { t: 1, metres: 3 }, 79).ok).toBe(false);
+    expect(checkReading(null, { t: 1, metres: 3 }, 84).ok).toBe(true);
+  });
+
+  it('rejects metres that jump faster than that between readings, or go backwards', () => {
+    const prev = { t: 100, metres: 500 };
+    expect(checkReading(prev, { t: 101, metres: 505 }, 100)).toEqual({ ok: true });
+    expect(checkReading(prev, { t: 101, metres: 540 }, 100)).toEqual({ ok: false, reason: 'distance' });
+    expect(checkReading(prev, { t: 101, metres: 490 }, 100)).toEqual({ ok: false, reason: 'backwards' });
+  });
+
+  it('accepts any reading at or under the limit', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1000, noNaN: true }), fc.double({ min: 0.2, max: 5, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (t, dt, f) => {
+        const prev = { t, metres: 1000 };
+        const next = { t: t + dt, metres: 1000 + f * MAX_PLAUSIBLE_SPEED_MPS * dt };
+        expect(checkReading(prev, next, 500 / (f * MAX_PLAUSIBLE_SPEED_MPS + 0.01) + 0.5).ok).toBe(true);
+      }),
+    );
+  });
+});
