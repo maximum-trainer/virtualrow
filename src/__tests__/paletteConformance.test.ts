@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+// @ts-expect-error — build scripts, plain ESM with no types.
+import { ROLE_CAPPED_BIOMES } from '../../scripts/snap-scenery-palette.mjs';
+// @ts-expect-error — build scripts, plain ESM with no types.
+import { NON_TREE_IDS } from '../../scripts/tag-leaf-materials.mjs';
 
 /**
  * #1132 FR5 — every GLB material under `public/assets/scenery/**` and
@@ -10,10 +14,12 @@ import path from 'node:path';
  * `node scripts/cluster-scenery-palette.mjs`.
  *
  * The lint pins today's authored palette and surfaces the offending GLB and
- * material by name when a new or edited kit drifts past ΔE 3. Palette shrink
- * work (FR2's ≤24-per-biome target) proceeds in follow-on PRs; this spec
- * only asserts the ΔE 3 cover, which is green by construction when
- * palette.json is regenerated after any kit change.
+ * material by name when a new or edited kit drifts past ΔE 3.
+ *
+ * FR2's ≤24 swatches per biome is a hard gate (Dan, 12-12) for every biome
+ * except tier-e, whose trees are capped by role (leaf / bark / trunk) and
+ * keep their species colours. `scripts/snap-scenery-palette.mjs` (in
+ * `build:assets`) holds the kits to it.
  */
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -38,6 +44,9 @@ interface Palette {
   readonly biomes: Readonly<Record<string, Biome>>;
 }
 
+/** Biomes capped by role, not by swatch count (Dan, 12-12): trees keep species colours. */
+const ROLE_CAPPED: readonly string[] = ROLE_CAPPED_BIOMES as string[];
+
 const palette = JSON.parse(fs.readFileSync(PALETTE, 'utf8')) as Palette;
 
 const walk = (dir: string): string[] => {
@@ -52,7 +61,18 @@ const walk = (dir: string): string[] => {
   return out;
 };
 
-const readGltfJson = (bytes: Buffer): { materials?: { pbrMetallicRoughness?: { baseColorFactor?: number[] } }[] } | null => {
+interface GltfMaterial {
+  name?: string;
+  extras?: { leaf?: unknown };
+  pbrMetallicRoughness?: {
+    baseColorFactor?: number[];
+    baseColorTexture?: unknown;
+    metallicFactor?: number;
+    roughnessFactor?: number;
+  };
+}
+
+const readGltfJson = (bytes: Buffer): { materials?: GltfMaterial[] } | null => {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (dv.getUint32(0, true) !== 0x46546c67) return null;
   const len = dv.getUint32(12, true);
@@ -155,5 +175,46 @@ describe('scenery palette conformance (#1132 FR5)', () => {
       );
     }
     expect(misses).toEqual([]);
+  });
+
+  it('every biome but tier-e holds 24 swatches or fewer (#1132 FR2, hard cap)', () => {
+    const over = Object.entries(palette.biomes)
+      .filter(([biome, entry]) => !ROLE_CAPPED.includes(biome) && entry.swatchCount > palette.maxPerBiome)
+      .map(([biome, entry]) => `${biome}: ${entry.swatchCount}`);
+    expect(palette.maxPerBiome).toBe(24);
+    expect(over, 'run node scripts/snap-scenery-palette.mjs, then cluster-scenery-palette.mjs').toEqual([]);
+  });
+
+  it('every tier-e material has a role: a tagged tree part or non-tree ground cover', () => {
+    const untagged: string[] = [];
+    for (const file of walk(path.join(SCENERY, 'tier-e'))) {
+      const id = path.basename(file).replace(/(\.lod1|\.lod0_hq)?\.glb$/, '');
+      if (NON_TREE_IDS.includes(id)) continue;
+      for (const m of readGltfJson(fs.readFileSync(file))?.materials ?? []) {
+        if (!/^(leaf|bark|trunk):/.test(m.name ?? '')) untagged.push(`${path.basename(file)} ${m.name ?? '(unnamed)'}`);
+      }
+    }
+    expect(untagged).toEqual([]);
+  });
+
+  it('distant landscape (tier-f) carries no texture: no halftone on the hills (#1132 FR3)', () => {
+    const textured = walk(path.join(SCENERY, 'tier-f')).filter((file) =>
+      (readGltfJson(fs.readFileSync(file))?.materials ?? []).some((m) => m.pbrMetallicRoughness?.baseColorTexture),
+    );
+    expect(textured.map((f) => path.basename(f))).toEqual([]);
+  });
+
+  it('scenery metalness is binary and dielectric roughness is in [0.4, 1] (#1132 guide)', () => {
+    const bad: string[] = [];
+    for (const file of walk(SCENERY)) {
+      for (const m of readGltfJson(fs.readFileSync(file))?.materials ?? []) {
+        const pbr = m.pbrMetallicRoughness ?? {};
+        const metal = pbr.metallicFactor;
+        const rough = pbr.roughnessFactor ?? 1;
+        if (metal !== 0 && metal !== 1) bad.push(`${path.relative(ROOT, file)} ${m.name ?? ''} metallic ${String(metal)}`);
+        else if (metal === 0 && (rough < 0.4 || rough > 1)) bad.push(`${path.relative(ROOT, file)} ${m.name ?? ''} roughness ${rough}`);
+      }
+    }
+    expect(bad.slice(0, 10)).toEqual([]);
   });
 });

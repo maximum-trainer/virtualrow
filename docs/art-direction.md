@@ -48,29 +48,35 @@ Each biome's swatches are a ΔE 3 cover of every authored `baseColorFactor`
 across its GLBs; the conformance lint (`paletteConformance.test.ts`) fails
 if a kit material drifts past ΔE 3 of its nearest swatch.
 
-FR2's target of **≤24 swatches per biome** is the aspirational shape, not
-a pass/fail gate on day one. Today's clustered counts are:
+**≤24 swatches per biome is a hard gate** (Dan, 2026-12-12) for every
+biome except tier-e. `scripts/snap-scenery-palette.mjs` (run by
+`npm run build:assets`, before the palette is re-clustered) merges a
+biome's nearest colours, keeping the more-used one, until 24 or fewer
+remain, and rewrites each material to its swatch. The lint fails if any
+biome but tier-e goes past 24. Counts after the first snap:
 
-| Biome | Role | Materials | Swatches | Target |
+| Biome | Role | Materials | Swatches | Largest shift (ΔE) |
 |---|---|---:|---:|---:|
-| `boat` | Shell, oars, rigger, decals | 74 | 15 | ≤24 |
-| `tier-a` | Course furniture (buoys, docks, finish tower) | — | 31 | ≤24 |
-| `tier-b` | Boathouses and quays | — | 30 | ≤24 |
-| `tier-c` | Bridges and crossings | 55 | 22 | ≤24 |
-| `tier-d` | Authored urban buildings | — | 47 | ≤24 |
-| `tier-d-osm` | OSM-sourced extrusions | 197 | 23 | ≤24 |
-| `tier-e` | Vegetation (trees, shrubs, reeds) | — | 92 | ≤24 ✦ |
-| `tier-f` | Distant landscape (hills, rocks) | — | 56 | ≤24 |
-| `tier-g` | Towers, chimneys, masts | 91 | 21 | ≤24 |
-| `tier-l` | Fleet decals, lane markers | 18 | 8 | ≤24 |
-| `tier-m` | Mountains | 54 | 21 | ≤24 |
-| `tier-r` | Route-specific landmarks | — | 36 | ≤24 |
+| `boat` | Shell, oars, rigger, decals | 91 | 18 | — |
+| `tier-a` | Course furniture (buoys, docks, finish tower) | 126 | 24 | 6.0 |
+| `tier-b` | Boathouses and quays | 83 | 24 | 4.1 |
+| `tier-c` | Bridges and crossings | 55 | 22 | — |
+| `tier-d` | Authored urban buildings | 241 | 24 | 14.4 |
+| `tier-d-osm` | OSM-sourced buildings | 197 | 23 | — |
+| `tier-e` | Vegetation (trees, shrubs, reeds) | 483 | 94 | capped by role ✦ |
+| `tier-f` | Distant landscape (hills, rocks, banks) | 239 | 24 | 14.8 |
+| `tier-g` | Towers, chimneys, masts | 91 | 21 | — |
+| `tier-l` | Fleet decals, lane markers | 18 | 8 | — |
+| `tier-m` | Mountains | 54 | 21 | — |
+| `tier-r` | Route-specific landmarks | 1534 | 24 | 6.3 |
+| `tier-w` | Waterside furniture | 48 | 19 | — |
 
-✦ Tier-e is dominated by per-species leaf and bark variants the
-`vegetationPalette.ts` (#847) seasonal rules already bring to one display-
-referred brightness; the swatch count reflects species diversity, not
-palette sprawl. The ≤24 target for tier-e is met by swatch role (leaf,
-bark, twig, blossom, ground-litter) rather than by exact count.
+✦ Tier-e keeps its per-species leaf and bark colours, which the
+`vegetationPalette.ts` (#847) seasonal rules and #1185's season pass bring
+to one display-referred brightness. It is capped by **role** instead: every
+tree material is tagged `leaf:`, `bark:` or `trunk:` (`tag-leaf-materials.mjs`),
+and the only untagged tier-e kits are the ground covers (reeds, mown grass,
+leaf litter). The lint checks both.
 
 ### Material rules
 
@@ -78,14 +84,17 @@ The grounded-natural look is a PBR scene, so every GLB complies with:
 
 - **Metalness is binary.** 0 for stone, brick, wood, fabric, paint and
   foliage; 1 for steel, aluminium, brass, chrome. No fractional metals.
-  Where a kit today ships `metallicFactor=1.0` on a non-metal material (the
-  audit flags several in tier-a/b/c/d/g — carried over from pre-#542
-  authoring), the follow-on pass drops it to 0.
+  The kit used to omit `metallicFactor`, which glTF reads as 1.0 (metal);
+  the snap step now writes an explicit 0 on every scenery material (the
+  kit authors no metals) and the lint keeps it binary. The engine's
+  scenery pass does not read metalness or roughness today, so this is
+  file hygiene for any future PBR path, not a visible change.
 - **Roughness is in [0.4, 1.0] for all dielectrics.** The engine's
   tone-mapped specular highlights read as plastic below 0.3; polished
   surfaces (glass, varnished wood) use 0.4–0.6, matte surfaces 0.8–1.0.
   Metals use 0.2–0.5.
-- **No procedural halftone or dot texture on terrain or hills.** The sky
+- **No procedural halftone or dot texture on terrain or hills.** The lint
+  fails if any tier-f GLB carries a base-colour texture. The sky
   dome's horizon stays a smooth vertical gradient driven by the condition
   preset; distant hills draw from `tier-f` GLB or `tier-m` kits, not from a
   patterned shader fallback. (The retained exceptions are the geographic
@@ -128,11 +137,7 @@ a biome, open a follow-up to collapse swatches rather than relax the lint.
 
 ## Follow-on work
 
-- Repaint tier-e per-species variants into a ≤24-swatch leaf/bark/twig
-  palette (largest reduction).
-- Flip `metallicFactor` from 1.0 → 0.0 on the non-metal materials the
-  audit flagged in tier-a/b/c/d/g (clusterer script lists them when run
-  with `--audit`; see the audit script output).
+- Photogrammetry-grade foliage once #762 lands height-mapped ground.
 - Marketing before/after for each condition preset (midday, golden, dawn,
   overcast) on Dan's laptop, attached to the PR that closes #1132.
 
