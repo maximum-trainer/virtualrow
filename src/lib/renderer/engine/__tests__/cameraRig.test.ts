@@ -7,7 +7,10 @@ import {
   STERN_CAMERA_BACK_METRES,
   STERN_CAMERA_FOV,
   VIEW_BLEND_SECONDS,
+  CHASE_PITCH_RATIO,
   bendSignFromTangents,
+  chaseBackMetres,
+  rideFovV,
   createCameraRig,
   portraitFov,
   stepCameraRig,
@@ -20,6 +23,10 @@ import { vec3 } from '../../math/vec3';
 
 const DT = 1 / 60;
 const tangent = vec3(1, 0, 0);
+// #1186 — on the 16:9 canvas these drive, the chase frames for the
+// horizontal-rule FOV (about 47° up) and sits back to match.
+const FOV_16_9 = rideFovV(0, 16 / 9);
+const BACK = chaseBackMetres(FOV_16_9);
 
 interface Drive {
   x: number;
@@ -58,10 +65,10 @@ describe('camera rig state (#735 VP-17)', () => {
   it('starts on the rig target rather than easing in from the origin', () => {
     const rig = createCameraRig();
     const applied = step(rig, { x: 500, speed: 0 });
-    expect(applied.position[0]).toBeCloseTo(500 - 7, 5);
-    expect(applied.position[1]).toBeCloseTo(2.6, 5);
+    expect(applied.position[0]).toBeCloseTo(500 - BACK, 3);
+    expect(applied.position[1]).toBeCloseTo(BACK * CHASE_PITCH_RATIO, 4);
     expect(applied.lookAt[0]).toBeCloseTo(500, 5);
-    expect(applied.fov).toBeCloseTo(BASE_FOV, 5);
+    expect(applied.fov).toBeCloseTo(FOV_16_9, 5);
   });
 
   it('Scenario: a distance correction does not jolt the view', () => {
@@ -109,7 +116,8 @@ describe('camera rig state (#735 VP-17)', () => {
       expect(rig.applied.fov - prev).toBeLessThanOrEqual(FOV_MAX_RATE_DEG_PER_S * DT + 1e-9);
       prev = rig.applied.fov;
     }
-    expect(prev).toBeGreaterThan(BASE_FOV);
+    // A push from rest opens the zoom: wider than the zoom-free angle.
+    expect(prev).toBeGreaterThan(FOV_16_9);
   });
 
   it('is frame-rate independent and clamps dt to 100 ms', () => {
@@ -131,25 +139,34 @@ describe('camera rig state (#735 VP-17)', () => {
   });
 
   it('lags a moving boat by about speed x tau, and half that with reduced motion', () => {
+    // The high view: the landscape chase pulls its target in by this lag
+    // (#1186 FR3), so it would hide what is measured here.
     const normal = createCameraRig();
     const reduced = createCameraRig();
     let x = 0;
     for (let i = 0; i < 600; i += 1) {
       x += 4 * DT;
-      step(normal, { x, speed: 4 });
-      step(reduced, { x, speed: 4, reducedMotion: true });
+      step(normal, { x, speed: 4, view: 'high' });
+      step(reduced, { x, speed: 4, view: 'high', reducedMotion: true });
     }
-    const lag = x - 7 - normal.applied.position[0];
-    const lagReduced = x - 7 - reduced.applied.position[0];
+    const lag = x - 18 - normal.applied.position[0];
+    const lagReduced = x - 18 - reduced.applied.position[0];
     expect(lag).toBeCloseTo(4 * POSITION_TAU, 1);
     expect(lagReduced).toBeCloseTo(lag / 2, 1);
   });
 
-  it('pins FOV to the base under prefers-reduced-motion', () => {
+  it('holds the landscape chase at its framed distance at speed (#1186 FR3)', () => {
+    const rig = createCameraRig();
+    step(rig, { x: 0, speed: 4 });
+    const x = rowSteady(rig, 0, 4, 10);
+    expect(x - rig.applied.position[0]).toBeCloseTo(BACK, 1);
+  });
+
+  it('pins FOV to the zoom-free angle under prefers-reduced-motion', () => {
     const rig = createCameraRig();
     rowSteady(rig, 0, 0, 0.1);
     for (let i = 0; i < 300; i += 1) step(rig, { x: i, speed: 6, reducedMotion: true });
-    expect(rig.applied.fov).toBe(BASE_FOV);
+    expect(rig.applied.fov).toBeCloseTo(FOV_16_9, 9);
   });
 
   it('widens the FOV for a portrait canvas', () => {
@@ -194,14 +211,14 @@ describe('camera rig state (#735 VP-17)', () => {
       aspect: 16 / 9,
       snap: true,
     });
-    expect(rig.applied.position[0]).toBeCloseTo(30 - 7, 6);
+    expect(rig.applied.position[0]).toBeCloseTo(30 - BACK, 6);
   });
 
   it('snaps rather than sweeping when the boat jumps far (restart, new route)', () => {
     const rig = createCameraRig();
     rowSteady(rig, 0, 4, 2);
     step(rig, { x: 5000, speed: 0 });
-    expect(rig.applied.position[0]).toBeCloseTo(5000 - 7, 5);
+    expect(rig.applied.position[0]).toBeCloseTo(5000 - BACK, 2);
   });
 });
 

@@ -671,8 +671,12 @@ declare global {
       position: [number, number, number];
       /** Which of the rig's views the camera is looking through (#328). */
       view?: string;
-      /** Field of view in degrees, after the speed coupling and aspect (#328). */
+      /** Vertical field of view in degrees, after the push zoom and aspect (#328, #1186). */
       fov?: number;
+      /** #1186 FR5 — vertical angle across the whole canvas, degrees (`fov` spans the clear stage). */
+      fovV?: number;
+      /** #1186 FR5 — horizontal angle across the canvas, degrees. */
+      fovH?: number;
     };
     /** Upper-arm angle through the stroke, published under automation (#273). */
     __ROWER3D_ARM_ANGLE?: number;

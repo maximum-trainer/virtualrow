@@ -35,6 +35,15 @@ export const STERN_CAMERA_LOOK_HEIGHT_METRES = 0.75;
  */
 export const STERN_CAMERA_FOV = 38;
 
+/** #1186 FR4 — side camera height above the waterline. */
+export const SIDE_CAMERA_UP_METRES = 2.2;
+/** #1186 FR4 — side camera's distance out from the boat on open water. */
+export const SIDE_CAMERA_OFFSET_METRES = 12;
+/** #1186 FR4 — the side camera keeps this far inside the water's edge. */
+export const SIDE_CAMERA_BANK_MARGIN_METRES = 2;
+/** #1186 FR4 — closer than this the boat overfills the side view; try the other side. */
+export const SIDE_CAMERA_MIN_OFFSET_METRES = 5;
+
 interface ViewOffset {
   back: number;
   up: number;
@@ -53,8 +62,14 @@ interface ViewOffset {
 }
 
 const OFFSETS: Record<CameraView, ViewOffset> = {
+  // The compact chase offset: portrait canvases and callers that give no
+  // aspect. A landscape canvas derives its distance from the field of view
+  // instead (#1186 FR3, `chaseBackMetres`), keeping this height-to-distance
+  // ratio.
   chase: { back: 7, up: 2.6, side: 0, ahead: 0 },
-  side: { back: 0, up: 3, side: 12, ahead: 0 },
+  // #1186 FR4 — 2.2 m up, and over the water: `sideOffsetMetres` pulls it in
+  // from 12 m when the near bank is closer than that.
+  side: { back: 0, up: SIDE_CAMERA_UP_METRES, side: SIDE_CAMERA_OFFSET_METRES, ahead: 0 },
   bow: { back: -(BOW_METRES + 0.8), up: 1.1, side: 0, ahead: 30 },
   stern: {
     back: STERN_CAMERA_BACK_METRES,
@@ -106,9 +121,57 @@ export const COCKPIT_HIDDEN_NODE = /^(Torso_|Neck$|Head|Hair_|Hat_)/;
 export const hiddenInCockpit = (nodeName: string | undefined): boolean =>
   nodeName !== undefined && COCKPIT_HIDDEN_NODE.test(nodeName);
 
+/**
+ * The widest vertical field of view a landscape canvas gets (#1186 FR1), and
+ * the base the portrait widening starts from. Before #1186 this was the
+ * vertical angle on every canvas, which on the 2.37:1 row stage was a 114°
+ * horizontal view.
+ */
 export const BASE_FOV = 58;
-export const FOV_SPEED_RANGE = 10;
-export const FOV_FULL_SPEED = 5;
+/** #1186 FR1 — landscape field of view is set horizontally, at this. */
+export const TARGET_FOV_H = 75;
+/** #1186 FR1 — the vertical field of view a landscape canvas never goes under. */
+export const MIN_FOV_V = 32;
+/** #1186 FR1 — ... and never over. */
+export const MAX_FOV_V = BASE_FOV;
+/**
+ * #1186 FR2 — the push zoom: at most this many degrees, added to the
+ * horizontal field of view (the vertical base in portrait).
+ */
+export const PUSH_ZOOM_MAX_DEG = 4;
+/** #1186 FR2 — speed above the rolling average that opens the full push zoom. */
+export const PUSH_FULL_MPS = 0.6;
+/** #1186 FR2 — the rolling average the push is measured against. */
+export const SPEED_AVERAGE_SECONDS = 60;
+/**
+ * #1186 FR2 — under this the boat is at rest. The first
+ * {@link SPEED_AVERAGE_SECONDS} of rowing after rest are a warm-up in which
+ * the average follows the speed (no zoom): pulling away is not a push, and a
+ * minute that still holds the start would read the first strokes at pace as
+ * one.
+ */
+export const REST_SPEED_MPS = 0.5;
+/** #1186 test case 5 — a canvas resize eases the field of view over this long. */
+export const ASPECT_BLEND_SECONDS = 0.5;
+/**
+ * #1186 FR3 — landscape chase distance is this over tan(fovV / 2), which
+ * puts the boat with its oars at 15-20% of the stage height at any aspect:
+ * about 16.5% on the 2.37:1 stage, 17% at 16:9 and 18% from 4:3 down,
+ * measured against `BOAT_FOOTPRINT` (`ghostOverlays.ts`) at
+ * {@link CHASE_PITCH_DEG}. That is about 18 m back on the 2.37:1 stage,
+ * 14 m at 16:9 and 10.6 m from 4:3 down; the target comes in by the follow
+ * lag (`chaseLagMetres`), so the share holds at any speed.
+ */
+export const CHASE_FRAMING_K = 5.9;
+/**
+ * #1186 "verticals stay vertical enough" — the landscape chase looks down at
+ * this angle. Lean at the frame edge is about atan(tan(fovH / 2) x
+ * tan(pitch)): 9° keeps a post at the 75° edge under 8° (the compact
+ * offset's 20° leaned it about 15°).
+ */
+export const CHASE_PITCH_DEG = 9;
+/** The landscape chase camera's height over its distance back. */
+export const CHASE_PITCH_RATIO = Math.tan((CHASE_PITCH_DEG * Math.PI) / 180);
 export const POSITION_TAU = 0.35;
 export const LOOK_AT_TAU = 0.2;
 
@@ -130,6 +193,34 @@ export interface RigInput {
    * it. Zero or missing means "no bob", which is also the reduced-motion path.
    */
   strokePhase?: number;
+  /**
+   * Canvas width / height. Given, the target's FOV and the chase distance
+   * follow the #1186 rules for it; omitted, the compact chase offset and
+   * `BASE_FOV` are used (a portrait canvas uses those too).
+   */
+  aspect?: number;
+  /**
+   * Width over the height the vertical FOV spans: the clear rect's height
+   * when HUD insets apply (`projectionWithInsets`). Defaults to `aspect`.
+   */
+  stageAspect?: number;
+  /**
+   * The vertical FOV the chase distance is framed for (#1186 FR3). The rig
+   * passes its eased, zoom-free value; omitted, it follows `aspect`.
+   */
+  chaseFovV?: number;
+  /**
+   * #1186 FR3 — how far the damped follow will trail the chase target
+   * (speed x `POSITION_TAU`); the target sits that much closer, so the boat
+   * keeps its share of the stage at any speed. The rig passes it.
+   */
+  chaseLagMetres?: number;
+  /**
+   * #1186 FR4 — water either side of the boat at its progress (metres,
+   * `left` on the -perp side, `right` on +perp, as `buildWaterStrip`).
+   * Keeps the side camera over the water.
+   */
+  waterEdges?: { left: number; right: number };
 }
 
 /** How far under a bridge deck the camera keeps (#724 FR4). */
@@ -138,17 +229,129 @@ export const CEILING_CLEARANCE_METRES = 1;
 export interface RigTarget {
   position: Vec3;
   lookAt: Vec3;
+  /**
+   * Vertical field of view the projection uses, degrees: it spans the stage
+   * (the clear rect above the HUD, `projectionWithInsets`).
+   */
   fov: number;
+  /** #1186 FR5 — the vertical angle across the whole canvas, degrees. */
+  fovV: number;
+  /** #1186 FR5 — the horizontal angle across the canvas, degrees. */
+  fovH: number;
 }
+
+const clamp = (v: number, lo: number, hi: number): number =>
+  v < lo ? lo : v > hi ? hi : v;
+
+const DEG = Math.PI / 180;
+
+/** The horizontal angle a vertical FOV covers at `aspect`. */
+export const horizontalFov = (fovVDeg: number, aspect: number): number =>
+  (2 * Math.atan(Math.tan((fovVDeg * DEG) / 2) * aspect)) / DEG;
 
 export const createRigTarget = (): RigTarget => ({
   position: vec3(),
   lookAt: vec3(),
   fov: BASE_FOV,
+  fovV: BASE_FOV,
+  fovH: horizontalFov(BASE_FOV, 16 / 9),
 });
 
-const clamp = (v: number, lo: number, hi: number): number =>
-  v < lo ? lo : v > hi ? hi : v;
+/**
+ * #1186 FR1 — the vertical FOV for a horizontal one on a landscape canvas,
+ * clamped to [`MIN_FOV_V`, `MAX_FOV_V`]: 75° across is about 36° up a
+ * 2.37:1 canvas, 47° up 16:9, and the 58° cap from about 4:3 down.
+ */
+export const verticalFovForHorizontal = (fovHDeg: number, aspect: number): number => {
+  const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+  const v = (2 * Math.atan(Math.tan((fovHDeg * DEG) / 2) / a)) / DEG;
+  return clamp(v, MIN_FOV_V, MAX_FOV_V);
+};
+
+/**
+ * The vertical angle the whole canvas covers when the stage (the clear rect
+ * under HUD insets, `stageAspect` = width / clear height) spans `stageFovV`
+ * (`effectiveFovY`).
+ */
+export const canvasFovV = (stageFovV: number, aspect: number, stageAspect: number): number =>
+  stageAspect > aspect
+    ? (2 * Math.atan(Math.tan((stageFovV * DEG) / 2) * (stageAspect / aspect))) / DEG
+    : stageFovV;
+
+/** The stage angle that makes the whole canvas cover `canvasFov` (inverse of `canvasFovV`). */
+export const stageFovV = (canvasFov: number, aspect: number, stageAspect: number): number =>
+  stageAspect > aspect
+    ? (2 * Math.atan(Math.tan((canvasFov * DEG) / 2) * (aspect / stageAspect))) / DEG
+    : canvasFov;
+
+/**
+ * #1186 FR1/FR2 — the vertical angle across the whole canvas for a ride
+ * view: the horizontal rule on a landscape canvas (75° across, plus `zoom`),
+ * today's portrait widening on a portrait one.
+ */
+export const rideCanvasFovV = (zoom: number, aspect: number, stageAspect: number = aspect): number =>
+  Number.isFinite(aspect) && aspect > 0 && aspect < 1
+    ? canvasFovV(portraitFov(BASE_FOV + zoom, aspect), aspect, stageAspect)
+    : verticalFovForHorizontal(TARGET_FOV_H + zoom, aspect);
+
+/**
+ * The projection's vertical FOV for a ride view (it spans the stage). A
+ * portrait canvas keeps today's `portraitFov` as the projection angle.
+ */
+export const rideFovV = (zoom: number, aspect: number, stageAspect: number = aspect): number =>
+  Number.isFinite(aspect) && aspect > 0 && aspect < 1
+    ? portraitFov(BASE_FOV + zoom, aspect)
+    : stageFovV(rideCanvasFovV(zoom, aspect, stageAspect), aspect, stageAspect);
+
+/**
+ * The projection's vertical FOV for `view`: a fixed-FOV close-up keeps its
+ * own angle (widened in portrait), every other view follows `rideFovV`.
+ */
+export const viewFovV = (view: CameraView, zoom: number, aspect: number, stageAspect: number = aspect): number => {
+  const fixed = (OFFSETS[view] ?? OFFSETS.chase).fov;
+  return fixed !== undefined ? portraitFov(fixed, aspect) : rideFovV(zoom, aspect, stageAspect);
+};
+
+/**
+ * #1186 FR3 — the vertical FOV the chase distance frames: the whole canvas,
+ * zoom-free. The #1136 FR1 target is a share of the canvas height, HUD band
+ * included.
+ */
+export const chaseFramingFovV = (aspect: number, stageAspect: number = aspect): number =>
+  rideCanvasFovV(0, aspect, stageAspect);
+
+/** #1186 FR3 — chase distance back from the boat for a vertical FOV. */
+export const chaseBackMetres = (fovVDeg: number): number =>
+  CHASE_FRAMING_K / Math.tan((clamp(fovVDeg, 1, 170) * DEG) / 2);
+
+/** #1186 FR5 — fill `fovV`/`fovH` (whole canvas) from the projection's `fov` (stage). */
+const writeCanvasAngles = (out: RigTarget, aspect: number, stageAspect: number): void => {
+  out.fovV = canvasFovV(out.fov, aspect, stageAspect);
+  out.fovH = horizontalFov(out.fovV, aspect);
+};
+
+const isLandscape = (aspect: number | undefined): aspect is number =>
+  aspect !== undefined && Number.isFinite(aspect) && aspect >= 1;
+
+/**
+ * #1186 FR4 — signed side-camera offset (+ on the +perp side). Keeps
+ * `SIDE_CAMERA_BANK_MARGIN_METRES` inside the water on the preferred side,
+ * moving to the other side when the preferred one has less than
+ * `SIDE_CAMERA_MIN_OFFSET_METRES` of room and the other has more.
+ */
+export const sideOffsetMetres = (
+  preferredSign: number,
+  edges: { left: number; right: number } | undefined,
+): number => {
+  const sign = preferredSign < 0 ? -1 : 1;
+  if (!edges) return sign * SIDE_CAMERA_OFFSET_METRES;
+  const room = (s: number): number =>
+    (s > 0 ? edges.right : edges.left) - SIDE_CAMERA_BANK_MARGIN_METRES;
+  let chosen = sign;
+  if (room(sign) < SIDE_CAMERA_MIN_OFFSET_METRES && room(-sign) > room(sign)) chosen = -sign;
+  const offset = clamp(room(chosen), 0, SIDE_CAMERA_OFFSET_METRES);
+  return chosen * offset;
+};
 
 /**
  * #1136 FR3 — cockpit bob as a function of slide phase. Zero on reduced motion.
@@ -164,9 +367,30 @@ export const cockpitBobMetres = (strokePhase: number, reducedMotion: boolean): n
 };
 
 export const cameraTarget = (
-  { boat, tangent, velocityMps, view, bendSign, reducedMotion = false, ceilingAt, strokePhase = 0 }: RigInput,
+  {
+    boat,
+    tangent,
+    view,
+    bendSign,
+    reducedMotion = false,
+    ceilingAt,
+    strokePhase = 0,
+    aspect,
+    stageAspect,
+    chaseFovV,
+    chaseLagMetres = 0,
+    waterEdges,
+  }: RigInput,
   out: RigTarget,
 ): RigTarget => {
+  // #1186 FR1/FR2 — the target carries the zoom-free FOV for its canvas; the
+  // push zoom needs speed history, which only the rig (`stepCameraRig`) has.
+  const fovAspect = aspect !== undefined && Number.isFinite(aspect) && aspect > 0 ? aspect : undefined;
+  const fovStage = stageAspect ?? fovAspect;
+  out.fov = fovAspect !== undefined
+    ? viewFovV(view, 0, fovAspect, fovStage)
+    : (OFFSETS[view] ?? OFFSETS.chase).fov ?? BASE_FOV;
+  writeCanvasAngles(out, fovAspect ?? 16 / 9, fovStage ?? fovAspect ?? 16 / 9);
   if (view === 'cockpit') {
     // #1136 FR3 — eye at the sculler's head, looking astern over the stern
     // deck. "Astern" (the direction the sculler faces) is `-tangent`.
@@ -187,22 +411,32 @@ export const cameraTarget = (
       boat[1] + COCKPIT_LOOK_HEIGHT_METRES,
       boat[2] - tangent[2] * COCKPIT_LOOK_METRES,
     );
-    out.fov = reducedMotion
-      ? BASE_FOV
-      : BASE_FOV + FOV_SPEED_RANGE * clamp(velocityMps / FOV_FULL_SPEED, 0, 1);
     return out;
   }
 
   const offset = OFFSETS[view] ?? OFFSETS.chase;
   const perpX = -tangent[2];
   const perpZ = tangent[0];
-  const side = offset.side * (bendSign === 0 ? 1 : Math.sign(bendSign));
+  const side = view === 'side'
+    ? sideOffsetMetres(bendSign === 0 ? 1 : Math.sign(bendSign), waterEdges)
+    : offset.side * (bendSign === 0 ? 1 : Math.sign(bendSign));
+  // #1186 FR3 — on a landscape canvas the chase distance follows the field
+  // of view so the boat keeps the same share of the stage.
+  const chaseFov = view === 'chase'
+    ? chaseFovV ?? (isLandscape(fovAspect) ? chaseFramingFovV(fovAspect, fovStage) : undefined)
+    : undefined;
+  const framedBack = chaseFov !== undefined ? chaseBackMetres(chaseFov) : offset.back;
+  // Height follows the framed distance, so the trailed camera keeps the pitch.
+  const up = chaseFov !== undefined ? framedBack * CHASE_PITCH_RATIO : offset.up;
+  const back = chaseFov !== undefined
+    ? Math.max(framedBack / 2, framedBack - Math.max(0, chaseLagMetres))
+    : offset.back;
 
   vec3Set(
     out.position,
-    boat[0] - tangent[0] * offset.back + perpX * side,
-    boat[1] + offset.up,
-    boat[2] - tangent[2] * offset.back + perpZ * side,
+    boat[0] - tangent[0] * back + perpX * side,
+    boat[1] + up,
+    boat[2] - tangent[2] * back + perpZ * side,
   );
   if (ceilingAt) {
     const ceiling = ceilingAt(out.position[0], out.position[2]) - CEILING_CLEARANCE_METRES;
@@ -221,12 +455,6 @@ export const cameraTarget = (
     boat[1] + (offset.lookUp ?? 0),
     boat[2] + tangent[2] * offset.ahead,
   );
-  out.fov = offset.fov !== undefined
-    ? offset.fov
-    : reducedMotion
-    ? BASE_FOV
-    : BASE_FOV + FOV_SPEED_RANGE * clamp(velocityMps / FOV_FULL_SPEED, 0, 1);
-
   return out;
 };
 
@@ -268,9 +496,9 @@ export const dampedFollowOffset = (
 // be this frame; the rig below follows it, so a late distance sample or a
 // tangent change eases in instead of jolting the whole view.
 
-/** Speed low-pass time constant feeding the FOV (FR2). */
+/** Speed low-pass time constant feeding the push zoom (#735 FR2). */
 export const FOV_SPEED_TAU = 1.5;
-/** The FOV never moves faster than this (FR2). */
+/** The FOV never moves faster than this (#735 FR2). */
 export const FOV_MAX_RATE_DEG_PER_S = 4;
 /** A V-key view switch blends over this long (FR1). */
 export const VIEW_BLEND_SECONDS = 0.4;
@@ -282,11 +510,100 @@ export const CAMERA_SNAP_METRES = 50;
 export interface CameraStepInput extends RigInput {
   /** Seconds since the last step; clamped to {@link MAX_CAMERA_DT}. */
   dt: number;
-  /** Canvas width / height, for the portrait widening (FR3). */
+  /** Canvas width / height: the horizontal rule, and the portrait widening (FR3). */
   aspect: number;
   /** Jump straight to the target this frame (a spec's seek is a teleport). */
   snap?: boolean;
 }
+
+/**
+ * #1186 FR2 — the rower's rolling average speed over the last
+ * {@link SPEED_AVERAGE_SECONDS}: one-second buckets, so a minute of history
+ * is 60 numbers and no allocation per frame.
+ */
+interface SpeedAverage {
+  readonly buckets: Float64Array;
+  /** Next bucket to overwrite. */
+  index: number;
+  /** Full buckets held, up to `buckets.length`. */
+  filled: number;
+  /** Speed x seconds in the bucket being filled, and its seconds. */
+  partialSum: number;
+  partialSeconds: number;
+  /** Seconds rowed since the boat was last at rest (the warm-up clock). */
+  rowingSeconds: number;
+}
+
+const createSpeedAverage = (): SpeedAverage => ({
+  buckets: new Float64Array(SPEED_AVERAGE_SECONDS),
+  index: 0,
+  filled: 0,
+  partialSum: 0,
+  partialSeconds: 0,
+  rowingSeconds: 0,
+});
+
+/**
+ * Seed the history with a minute at `speed`. A seek or first frame at a
+ * rowing speed counts as warmed up; at rest the warm-up starts again.
+ */
+const resetSpeedAverage = (avg: SpeedAverage, speed: number): void => {
+  avg.buckets.fill(speed);
+  avg.index = 0;
+  avg.filled = avg.buckets.length;
+  avg.partialSum = 0;
+  avg.partialSeconds = 0;
+  avg.rowingSeconds = speed >= REST_SPEED_MPS ? SPEED_AVERAGE_SECONDS : 0;
+};
+
+const addSpeedSample = (avg: SpeedAverage, speed: number, dt: number): void => {
+  if (speed < REST_SPEED_MPS) {
+    resetSpeedAverage(avg, speed);
+    return;
+  }
+  if (avg.rowingSeconds < SPEED_AVERAGE_SECONDS) {
+    // Warm-up: the average is the speed, and real history starts from it.
+    avg.rowingSeconds += dt;
+    avg.buckets.fill(speed);
+    avg.filled = avg.buckets.length;
+    avg.partialSum = 0;
+    avg.partialSeconds = 0;
+    return;
+  }
+  let remaining = dt;
+  while (remaining > 0) {
+    const take = Math.min(remaining, 1 - avg.partialSeconds);
+    avg.partialSum += speed * take;
+    avg.partialSeconds += take;
+    remaining -= take;
+    if (avg.partialSeconds >= 1 - 1e-9) {
+      avg.buckets[avg.index] = avg.partialSum / avg.partialSeconds;
+      avg.index = (avg.index + 1) % avg.buckets.length;
+      avg.filled = Math.min(avg.buckets.length, avg.filled + 1);
+      avg.partialSum = 0;
+      avg.partialSeconds = 0;
+    }
+  }
+};
+
+/** Mean speed over the held window (the full buckets plus the one filling). */
+const speedAverageOf = (avg: SpeedAverage): number => {
+  let sum = avg.partialSum;
+  let seconds = avg.partialSeconds;
+  for (let i = 0; i < avg.filled; i += 1) {
+    sum += avg.buckets[i] ?? 0;
+    seconds += 1;
+  }
+  return seconds > 0 ? sum / seconds : 0;
+};
+
+/**
+ * #1186 FR2 — the push zoom for a filtered speed against the rolling
+ * average: zero when cruising or slowing, {@link PUSH_ZOOM_MAX_DEG} at
+ * {@link PUSH_FULL_MPS} above it.
+ */
+export const pushZoomDeg = (filteredSpeed: number, averageSpeed: number): number =>
+  PUSH_ZOOM_MAX_DEG * clamp((filteredSpeed - averageSpeed) / PUSH_FULL_MPS, 0, 1);
 
 export interface CameraRigState {
   /** What the renderer uses this frame. */
@@ -299,12 +616,24 @@ export interface CameraRigState {
   readonly blendFrom: { position: Vec3; lookAt: Vec3 };
   blendElapsed: number;
   filteredSpeed: number;
-  /** Rate-limited landscape FOV, before the portrait widening. */
-  fov: number;
-  /** Landscape FOV on screen when the last V switch began (blend start). */
+  /** #1186 FR2 — the rolling average the push zoom measures against. */
+  readonly speedAverage: SpeedAverage;
+  /** #1186 FR2 — rate-limited push zoom, degrees. */
+  zoom: number;
+  /** Vertical FOV on screen when the last V switch began (blend start). */
   fovBlendFrom: number;
-  /** Landscape FOV drawn last frame, before the portrait widening. */
+  /** Vertical FOV drawn last frame. */
   lastFov: number;
+  /** #1186 case 5 — the canvas and stage aspects, eased across a resize. */
+  readonly aspectBlend: {
+    fromAspect: number;
+    fromStage: number;
+    toAspect: number;
+    toStage: number;
+    elapsed: number;
+    aspect: number;
+    stage: number;
+  };
 }
 
 export const createCameraRig = (): CameraRigState => ({
@@ -316,9 +645,11 @@ export const createCameraRig = (): CameraRigState => ({
   blendFrom: { position: vec3(), lookAt: vec3() },
   blendElapsed: VIEW_BLEND_SECONDS,
   filteredSpeed: 0,
-  fov: BASE_FOV,
+  speedAverage: createSpeedAverage(),
+  zoom: 0,
   fovBlendFrom: BASE_FOV,
   lastFov: BASE_FOV,
+  aspectBlend: { fromAspect: 1, fromStage: 1, toAspect: 1, toStage: 1, elapsed: ASPECT_BLEND_SECONDS, aspect: 1, stage: 1 },
 });
 
 const smoothstep = (t: number): number => {
@@ -329,6 +660,33 @@ const smoothstep = (t: number): number => {
 const distanceBetween = (a: Vec3, b: Vec3): number =>
   Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
+const ASPECT_EPSILON = 1e-4;
+
+const finiteAspect = (a: number | undefined, fallback: number): number =>
+  a !== undefined && Number.isFinite(a) && a > 0 ? a : fallback;
+
+/** Ease the rig's aspects towards this frame's canvas over {@link ASPECT_BLEND_SECONDS}. */
+const stepAspect = (rig: CameraRigState, aspect: number, stage: number, dt: number, snap: boolean): void => {
+  const b = rig.aspectBlend;
+  if (snap) {
+    b.fromAspect = b.toAspect = b.aspect = aspect;
+    b.fromStage = b.toStage = b.stage = stage;
+    b.elapsed = ASPECT_BLEND_SECONDS;
+    return;
+  }
+  if (Math.abs(aspect - b.toAspect) > ASPECT_EPSILON || Math.abs(stage - b.toStage) > ASPECT_EPSILON) {
+    b.fromAspect = b.aspect;
+    b.fromStage = b.stage;
+    b.toAspect = aspect;
+    b.toStage = stage;
+    b.elapsed = 0;
+  }
+  b.elapsed = Math.min(ASPECT_BLEND_SECONDS, b.elapsed + dt);
+  const s = smoothstep(b.elapsed / ASPECT_BLEND_SECONDS);
+  b.aspect = b.fromAspect + (b.toAspect - b.fromAspect) * s;
+  b.stage = b.fromStage + (b.toStage - b.fromStage) * s;
+};
+
 /**
  * Advance the camera one frame towards this frame's rig target and return
  * the camera to draw with (`rig.applied`).
@@ -336,25 +694,38 @@ const distanceBetween = (a: Vec3, b: Vec3): number =>
 export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigTarget => {
   const reducedMotion = input.reducedMotion ?? false;
   const dt = clamp(Number.isFinite(input.dt) ? input.dt : 0, 0, MAX_CAMERA_DT);
-  // The target's FOV is ignored, except for a view with a fixed FOV (the
-  // stern close-up): the rig derives its own from filtered speed.
-  cameraTarget(input, rig.target);
-  const viewOffset = OFFSETS[input.view] ?? OFFSETS.chase;
-  const fixedFov = viewOffset.fov;
   const speed = Math.max(0, Number.isFinite(input.velocityMps) ? input.velocityMps : 0);
+  const canvasAspect = finiteAspect(input.aspect, 16 / 9);
+  const stageAspect = finiteAspect(input.stageAspect, canvasAspect);
+
+  // The aspect eases before the target is placed, because the chase distance
+  // follows it: a resize glides the camera in or out instead of cutting.
+  stepAspect(rig, canvasAspect, stageAspect, dt, !rig.initialised || input.snap === true);
+  const { aspect, stage } = rig.aspectBlend;
+  const chaseFovV = isLandscape(aspect) ? chaseFramingFovV(aspect, stage) : undefined;
+  const placeTarget = (chaseLagMetres: number): void => {
+    cameraTarget({ ...input, aspect, stageAspect: stage, chaseFovV, chaseLagMetres }, rig.target);
+  };
+  // The follow trails by about speed x tau (half with reduced motion).
+  placeTarget(rig.initialised ? rig.filteredSpeed * POSITION_TAU * (reducedMotion ? 0.5 : 1) : 0);
+  const viewOffset = OFFSETS[input.view] ?? OFFSETS.chase;
 
   const snap =
     !rig.initialised ||
     input.snap === true || distanceBetween(rig.damped.position, rig.target.position) > CAMERA_SNAP_METRES;
   if (snap) {
+    // A snapped camera has no follow lag yet, so nothing to pull in for.
+    placeTarget(0);
     vec3Copy(rig.damped.position, rig.target.position);
     vec3Copy(rig.damped.lookAt, rig.target.lookAt);
     rig.blendElapsed = VIEW_BLEND_SECONDS;
     rig.filteredSpeed = speed;
-    rig.fov = reducedMotion ? BASE_FOV : fovForSpeed(speed);
+    // A seek or a first frame starts with no push: a minute at this speed.
+    resetSpeedAverage(rig.speedAverage, speed);
+    rig.zoom = 0;
     rig.view = input.view;
     rig.initialised = true;
-    rig.fovBlendFrom = fixedFov ?? rig.fov;
+    rig.fovBlendFrom = viewFovV(input.view, 0, aspect, stage);
   } else {
     if (input.view !== rig.view) {
       rig.fovBlendFrom = rig.lastFov;
@@ -377,12 +748,13 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
     rig.blendElapsed = Math.min(VIEW_BLEND_SECONDS, rig.blendElapsed + dt);
 
     rig.filteredSpeed += (speed - rig.filteredSpeed) * (1 - Math.exp(-dt / FOV_SPEED_TAU));
-    const wanted = reducedMotion ? BASE_FOV : fovForSpeed(rig.filteredSpeed);
+    addSpeedSample(rig.speedAverage, rig.filteredSpeed, dt);
     if (reducedMotion) {
-      rig.fov = BASE_FOV;
+      rig.zoom = 0;
     } else {
+      const wanted = pushZoomDeg(rig.filteredSpeed, speedAverageOf(rig.speedAverage));
       const maxStep = FOV_MAX_RATE_DEG_PER_S * dt;
-      rig.fov += clamp(wanted - rig.fov, -maxStep, maxStep);
+      rig.zoom += clamp(wanted - rig.zoom, -maxStep, maxStep);
     }
   }
 
@@ -397,15 +769,13 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
   }
   // A V switch into or out of a fixed-FOV view eases the FOV over the same
   // blend as the position, so it neither cuts nor crawls at the 4°/s cap.
-  const viewFov = fixedFov ?? rig.fov;
-  const landscapeFov = rig.fovBlendFrom + (viewFov - rig.fovBlendFrom) * s;
-  rig.lastFov = landscapeFov;
-  rig.applied.fov = portraitFov(landscapeFov, input.aspect);
+  const viewFov = viewFovV(input.view, rig.zoom, aspect, stage);
+  const fov = rig.fovBlendFrom + (viewFov - rig.fovBlendFrom) * s;
+  rig.lastFov = fov;
+  rig.applied.fov = fov;
+  writeCanvasAngles(rig.applied, aspect, stage);
   return rig.applied;
 };
-
-const fovForSpeed = (speed: number): number =>
-  BASE_FOV + FOV_SPEED_RANGE * clamp(speed / FOV_FULL_SPEED, 0, 1);
 
 /** A bend smaller than this (tangent change, unit vectors) keeps the side. */
 export const BEND_SIGN_THRESHOLD = 0.02;
