@@ -123,3 +123,11 @@ describe('the budget reaches the landscape footprints (#1181)', () => {
     expect(withinBudget(doc, route)).toEqual({ doc, trimmed: 0 });
   });
 });
+
+describe('the bake and the contract measure alike (#1181)', () => {
+  it('reads a file at the default zlib level, as the contract does', async () => {
+    const { gzipSync } = await import('node:zlib');
+    const text = serializeBundleFile(bundle(slimLandscapeRecord(record(500))));
+    expect(gzBytes(text)).toBe(gzipSync(text).length);
+  });
+});
