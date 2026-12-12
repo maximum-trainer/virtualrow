@@ -1245,7 +1245,7 @@ describe('route enrichment cache version (#493 D9 b)', () => {
   afterEach(() => localStorage.clear());
 
   it('keys entries under a versioned prefix, so pre-detection water types are refetched', () => {
-    expect(getRouteEnrichmentCacheKey('route-1')).toBe('virtualrow:route-enrichment:v6:route-1');
+    expect(getRouteEnrichmentCacheKey('route-1')).toBe('virtualrow:route-enrichment:v7:route-1');
   });
 
   it('prunes entries written under the old prefix and leaves everything else', () => {
@@ -1254,7 +1254,8 @@ describe('route enrichment cache version (#493 D9 b)', () => {
     localStorage.setItem('virtualrow:route-enrichment:v3:route-3', '{"savedAt":0}');
     localStorage.setItem('virtualrow:route-enrichment:v4:route-5', '{"savedAt":0}');
     localStorage.setItem('virtualrow:route-enrichment:v5:route-6', '{"savedAt":0}');
-    localStorage.setItem('virtualrow:route-enrichment:v6:route-4', '{"savedAt":0}');
+    localStorage.setItem('virtualrow:route-enrichment:v6:route-5', '{"savedAt":0}');
+    localStorage.setItem('virtualrow:route-enrichment:v7:route-4', '{"savedAt":0}');
     localStorage.setItem('virtualrow:unrelated', 'keep me');
 
     new RouteEnrichmentService(createFetchStub().fetch, localStorage);
@@ -1268,7 +1269,9 @@ describe('route enrichment cache version (#493 D9 b)', () => {
     expect(localStorage.getItem('virtualrow:route-enrichment:v4:route-5')).toBeNull();
     // v5 entries predate the bridge approaches the ramps follow (#1323).
     expect(localStorage.getItem('virtualrow:route-enrichment:v5:route-6')).toBeNull();
-    expect(localStorage.getItem('virtualrow:route-enrichment:v6:route-4')).not.toBeNull();
+    // v6 entries predate the roof, colour and span fields (#1194).
+    expect(localStorage.getItem('virtualrow:route-enrichment:v6:route-5')).toBeNull();
+    expect(localStorage.getItem('virtualrow:route-enrichment:v7:route-4')).not.toBeNull();
     expect(localStorage.getItem('virtualrow:unrelated')).toBe('keep me');
   });
 
