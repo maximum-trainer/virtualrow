@@ -59,6 +59,7 @@ import {
   type OverpassElement,
 } from '../src/lib/adapters/routeEnrichmentService';
 import type { Coordinate } from '../src/lib/types/index';
+import { anchorsForCourse, landmarkCoverage, type CoverageReport } from '../src/lib/scenery/landmarkCoverage';
 
 const ROOT = process.cwd();
 const COURSE_BASE_URL = 'https://raw.githubusercontent.com/rownative/courses/main/courses';
@@ -170,7 +171,14 @@ interface CourseReport {
   landscape?: { elevation: string; landCover: number; built: number } | null;
   elevation?: boolean;
   seconds?: number;
+  /** #1194 FR1 — named features within 300 m and how the scene draws each. */
+  coverage?: CoverageReport['counts'];
 }
+
+/** #1194 FR1 — the authored venue models, for the coverage report. */
+const placementsRegistry = JSON.parse(readFileSync('public/assets/scenery/route-placements.json', 'utf8')) as Parameters<
+  typeof anchorsForCourse
+>[0];
 
 const readExisting = (courseId: string): LandscapeBundleV1 | null => {
   if (!existingDir) return null;
@@ -291,7 +299,11 @@ const bakeCourse = async (courseId: string): Promise<CourseReport> => {
     landscape: landscape.record ? slimLandscapeRecord(serializeLandscapeRecord(landscape.record)) : null,
   };
   const packed = packBundle(baked, line.coordinates, { budget: landscapeBundleBudgetGzBytes(courseId) });
-  const bundle = packed.head;
+  // #1194 FR1 — graded against what the packed bundle kept (a trimmed building is missing).
+  const drawnIds = new Set([packed.head, ...packed.chunks].flatMap((doc) => doc.scenery.map((e) => `${e.type}/${e.id ?? '?'}`)));
+  const coverage = landmarkCoverage(line.coordinates, scenery, anchorsForCourse(placementsRegistry, courseId), drawnIds);
+  console.log(`    coverage: ${Object.entries(coverage.counts).map(([q, n]) => `${n} ${q}`).join(', ')}`);
+  const bundle: LandscapeBundleV1 = { ...packed.head, coverage };
   const trimmed = packed.trimmed;
   const text = serializeBundleFile(bundle);
   mkdirSync(outDir, { recursive: true });
@@ -319,6 +331,7 @@ const bakeCourse = async (courseId: string): Promise<CourseReport> => {
     landscape: landscape.summary,
     elevation: elevation.length === line.coordinates.length,
     seconds: Math.round((Date.now() - started) / 1000),
+    coverage: coverage.counts,
   };
 };
 
