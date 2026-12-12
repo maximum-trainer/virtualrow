@@ -21,6 +21,7 @@
   import { getServices } from './servicesContext';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
   import { formatPaceTenths } from '../utils/formatters';
+  import { computeWorkAverages } from '../domain/workoutWorkAverages';
   import RowBreakdown from './RowBreakdown.svelte';
   import GhostVerdict from './GhostVerdict.svelte';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
@@ -162,6 +163,10 @@
   const canUpload = $derived(auth.isAuthenticated && !isDemo && !session.isGuest);
   const hasSamples = $derived(session.samples.length > 0);
   const averagePower = $derived(averageOf(session.samples, (s) => s.power));
+  // #1139 FR4 — a structured workout with rests reports work averages over
+  // the active laps only, and the rest apart from them.
+  const hasRest = $derived((session.intervalBoundaries ?? []).some((b) => b.intensity === 'rest'));
+  const work = $derived(hasRest ? computeWorkAverages(session) : null);
   const isSaved = $derived(save.phase === 'saved');
 
   async function handleSave() {
@@ -279,6 +284,20 @@
         <div class="session-stat">
           <span class="session-stat-label">Avg Power</span>
           <span class="session-stat-value">{averagePower}<span class="session-stat-unit">W</span></span>
+        </div>
+      {/if}
+      {#if work}
+        <div class="session-stat" data-testid="session-summary-work-pace">
+          <span class="session-stat-label">Work Pace</span>
+          <span class="session-stat-value">{formatPaceTenths(work.averagePace ?? null)}</span>
+        </div>
+        <div class="session-stat" data-testid="session-summary-work-distance">
+          <span class="session-stat-label">Work Distance</span>
+          <span class="session-stat-value">{(work.distance / 1000).toFixed(2)} km</span>
+        </div>
+        <div class="session-stat" data-testid="session-summary-rest">
+          <span class="session-stat-label">Rest</span>
+          <span class="session-stat-value">{formatDuration(work.restDuration)} · {Math.round(work.restDistance)} m</span>
         </div>
       {/if}
       {#if laps !== null && laps >= 1}
