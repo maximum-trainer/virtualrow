@@ -99,6 +99,7 @@ export interface SceneryRoute {
       scaleXZ?: [number, number];
       /** #890 FR3 — optional vertical scale (overrides `scale` on Y). */
       scaleY?: number;
+      leanRad?: number;
     }>;
   }>;
   /**

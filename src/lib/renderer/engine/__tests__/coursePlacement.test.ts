@@ -111,6 +111,36 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('leans a waterline tree toward the side its +Z faces (#1184 FR3)', () => {
+    const lean = 0.25;
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              {
+                id: 'e01-oak-mature-summer',
+                instances: [
+                  { position: [10, 0, -50], rotationY: Math.PI / 2, scale: 1, leanRad: lean },
+                  { position: [10, 0, -60], rotationY: Math.PI / 2, scale: 1 },
+                ],
+              },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [leaning, upright] = course.sceneryInstanceMats.get('e01-oak-mature-summer')!;
+    // Column 1 is where the model's +Y ends up. Facing +X (yaw π/2), the
+    // leaning tree's top tips toward +X by sin(lean); the upright one stays.
+    expect(leaning![4]).toBeCloseTo(Math.sin(lean), 5);
+    expect(leaning![5]).toBeCloseTo(Math.cos(lean), 5);
+    expect(leaning![6]).toBeCloseTo(0, 5);
+    expect([upright![4], upright![5], upright![6]].map((v) => Math.round(v * 1e5) / 1e5)).toEqual([0, 1, 0]);
+    releaseTelemetry();
+  });
+
   it('draws a distant silhouette darker, not hazed away', () => {
     const course = placeCourse(
       input({

@@ -43,6 +43,8 @@ export const sceneryDrawDistanceFor = (id: string): number => {
   // Scrub is understory, not a tree: low and dense, so it counts as detail.
   if (/^e\d\d-/.test(id) && !/reed|grass|litter|scrub/.test(id)) return TREE_DRAW_METRES;
   if (/scrub/.test(id)) return DETAIL_DRAW_METRES;
+  // #1184 FR3 — the waterline reed fringe is long but low: ground detail.
+  if (id === 'f03-bank-reed-margin') return DETAIL_DRAW_METRES;
   return footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP) <= DETAIL_MAX_RADIUS_METRES ? DETAIL_DRAW_METRES : 0;
 };
 

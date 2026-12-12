@@ -195,6 +195,11 @@ export interface SceneryInstance {
    * Used to clamp a building's authored height to the size band's range.
    */
   scaleY?: number;
+  /**
+   * #1184 FR3 — tilt about the model's own X axis after `rotationY`, so a
+   * waterline tree whose +Z faces the water leans out over it.
+   */
+  leanRad?: number;
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -764,7 +769,12 @@ export const toEngineRoute = (
     }
     for (const p of [...bank, ...structures]) {
       const list = grouped.get(p.id) ?? [];
-      list.push({ position: p.position, rotationY: p.rotationY, scale: p.scale });
+      list.push({
+        position: p.position,
+        rotationY: p.rotationY,
+        scale: p.scale,
+        ...(p.leanRad ? { leanRad: p.leanRad } : {}),
+      });
       grouped.set(p.id, list);
     }
     sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({ id, instances }));
