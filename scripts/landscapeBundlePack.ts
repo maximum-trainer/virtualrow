@@ -23,7 +23,9 @@ import { latLngToMeters } from '../src/lib/utils/geoUtils';
 import type { Coordinate } from '../src/lib/types/index';
 
 export const serializeBundleFile = (doc: unknown): string => `${JSON.stringify(doc)}\n`;
-export const gzBytes = (text: string): number => gzipSync(text, { level: 9 }).length;
+// The default zlib level, as the contract test measures it: a level-9
+// reading is ~4% smaller and let a 405 kB file through as 396 kB (#1181).
+export const gzBytes = (text: string): number => gzipSync(text).length;
 
 const metres = (a: Coordinate, b: Coordinate) =>
   Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
