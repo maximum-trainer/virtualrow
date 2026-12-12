@@ -18,7 +18,7 @@ import type {
   RideSessionDeps,
   RideSessionAuth,
 } from '../lib/ui/rideSession.svelte';
-import type { PM5Data, WaterRoute, WorkoutSession } from '../lib/types/index';
+import type { PM5Data, WaterRoute, WorkoutProgress, WorkoutSession } from '../lib/types/index';
 import { ReadingNormaliser, type RowReading } from '../lib/domain/rowReading';
 import type { GhostChoice } from '../lib/ui/ghostChoice';
 import type { RowerType, SessionState } from '../lib/ui/sessionStore.svelte';
@@ -37,7 +37,7 @@ class SessionStub implements RideSessionSession {
     stop: vi.fn(),
     tick: vi.fn(),
     speedFactor: undefined as number | undefined,
-    progress: null,
+    progress: null as WorkoutProgress | null,
     isRunning: false as boolean,
   };
   get selectedRowerConnected(): boolean {
@@ -586,6 +586,93 @@ describe('RideSessionStore', () => {
     });
     stop();
     teardown();
+  });
+
+  describe('#1139 FR3 — structured rest (D1: drift to a stop, rest metres off course)', () => {
+    const resting = { currentSegment: { type: 'rest' } } as unknown as WorkoutProgress;
+    const working = { currentSegment: { type: 'work' } } as unknown as WorkoutProgress;
+
+    it('frame() holds the boat within a drift of the rest start while the PM5 keeps counting', () => {
+      const { ride, session, pm5 } = setup({ route: route(5) });
+      const teardown = ride.init();
+      session.sessionActive = true;
+      session.sessionState = 'active';
+      session.currentWorkout.isRunning = true;
+      const stop = $effect.root(() => {
+        session.currentWorkout.progress = working;
+        pm5.emit('data', packet({ distance: 96, elapsedTime: 24, pace: 125 }));
+        pm5.emit('data', packet({ distance: 100, elapsedTime: 25, pace: 125 }));
+        session.currentWorkout.progress = resting;
+        for (let t = 26; t <= 60; t++) {
+          pm5.emit('data', packet({ distance: 100 + (t - 25) * 3, elapsedTime: t }));
+        }
+        flushSync();
+        const d = ride.frame().distanceMeters!;
+        // 4 m/s into the rest glides about v0·τ ≈ 4.3 m, not the 105 PM5 metres.
+        expect(d).toBeGreaterThan(100);
+        expect(d).toBeLessThan(106);
+        expect(ride.restDistanceMeters).toBeGreaterThan(95);
+        // Back to work: the boat moves on from where it stopped.
+        session.currentWorkout.progress = working;
+        pm5.emit('data', packet({ distance: 225, elapsedTime: 61 }));
+        flushSync();
+        expect(ride.frame().distanceMeters! - d).toBeCloseTo(20, 6);
+      });
+      stop();
+      teardown();
+    });
+
+    it('frame() swings the boat slightly off line during a rest and straightens it after', () => {
+      let nowMs = 0;
+      const { ride, session, pm5 } = setup({ route: route(5), deps: { now: () => nowMs } });
+      const teardown = ride.init();
+      session.sessionActive = true;
+      session.sessionState = 'active';
+      session.currentWorkout.isRunning = true;
+      const stop = $effect.root(() => {
+        session.currentWorkout.progress = working;
+        pm5.emit('data', packet({ distance: 100, elapsedTime: 25 }));
+        flushSync();
+        expect(ride.frame().restYawRad ?? 0).toBe(0);
+        session.currentWorkout.progress = resting;
+        pm5.emit('data', packet({ distance: 101, elapsedTime: 26 }));
+        nowMs = 30_000;
+        const yaw = ride.frame().restYawRad ?? 0;
+        expect(yaw).toBeGreaterThan(0.05);
+        expect(yaw).toBeLessThanOrEqual(0.1);
+        session.currentWorkout.progress = working;
+        pm5.emit('data', packet({ distance: 102, elapsedTime: 56 }));
+        expect(ride.frame().restYawRad ?? 0).toBeCloseTo(yaw, 6);
+        nowMs = 40_000;
+        expect(ride.frame().restYawRad ?? 0).toBeLessThan(0.001);
+      });
+      stop();
+      teardown();
+    });
+
+    it('the ghost waits: its clock does not advance during a rest', () => {
+      vi.useFakeTimers();
+      try {
+        const { ride, session } = setup();
+        session.sessionActive = true;
+        session.sessionState = 'active';
+        session.currentWorkout.isRunning = true;
+        session.currentWorkout.progress = working;
+        ride.setActive(true);
+        vi.advanceTimersByTime(10_000);
+        const before = ride.ghostElapsedMs;
+        expect(before).toBeGreaterThan(9_000);
+        session.currentWorkout.progress = resting;
+        vi.advanceTimersByTime(60_000);
+        expect(ride.ghostElapsedMs - before).toBeLessThan(300);
+        session.currentWorkout.progress = working;
+        vi.advanceTimersByTime(5_000);
+        expect(ride.ghostElapsedMs - before).toBeGreaterThan(4_500);
+        ride.setActive(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('onStarted seeds the recording session before the first packet', () => {

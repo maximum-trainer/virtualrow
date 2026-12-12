@@ -179,6 +179,7 @@ const copyRideFrame = (dst: RideFrame, src: RideFrame): RideFrame => {
   dst.ghost = src.ghost;
   dst.view = src.view;
   dst.loop = src.loop;
+  dst.restYawRad = src.restYawRad; // #1139 FR3
   return dst;
 };
 

@@ -19,6 +19,8 @@
  */
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession } from '../types/index';
 import type { RowReading } from '../domain/rowReading';
+import { createRestCourseTracker, type RestCourseReading } from '../domain/restCourseDistance';
+import { restYawRad, restYawRecoveryRad } from '../domain/restBoatSpeed';
 import { bluetoothService } from '../adapters/bluetoothService';
 import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
@@ -186,6 +188,21 @@ export class RideSessionStore {
    * moving. Pauses (Pause button, BLE reconnect gaps) freeze it.
    */
   ghostElapsedMs = $state(0);
+  /**
+   * #1139 FR3 (D1) — metres along the course. Equal to the reading's metres
+   * until a structured rest: then the boat drifts to a stop while the PM5
+   * keeps counting, and those rest metres stay off the course. `null` before
+   * the first reading.
+   */
+  courseMeters = $state<number | null>(null);
+  /** #1139 FR4 — PM5 metres counted during rests, reported apart from work. */
+  restDistanceMeters = $state(0);
+  #restCourse = createRestCourseTracker();
+  #pendingCourse: RestCourseReading | null = null;
+  // #1139 FR3 — wall-clock marks for the hull's swing into and out of a rest.
+  #restStartedAtMs: number | null = null;
+  #restEndedAtMs: number | null = null;
+  #restYawAtEnd = 0;
   // Tracks the wall-clock timestamp of the last `ghostElapsedMs` tick so
   // a pause only loses the frames between its press and resume.
   #ghostTickAt: number | null = null;
@@ -458,7 +475,8 @@ export class RideSessionStore {
     // #1121 — session-relative distance: on a mid-piece PM5 connect the ghost
     // should sit 12.5 m ahead for a 2:00 pace rower who has just covered 10 m,
     // not 1262.5 m ahead because the raw PM5 distance starts at 1250 m.
-    const rowerMeters = (this.reading?.d as number | undefined) ?? 0;
+    // #1139 FR3 — course metres, so rest metres don't close the gap.
+    const rowerMeters = this.courseMeters ?? (this.reading?.d as number | undefined) ?? 0;
     const started = this.workoutElapsedTimeMs > 0 && rowerMeters > 0;
     // #1191 FR3 — ghost gap reads the wall-clock elapsed, not the PM5
     // elapsed, so resting in Just Row still widens the gap.
@@ -589,7 +607,8 @@ export class RideSessionStore {
         // only when the session is active. A paused session leaves
         // `#ghostTickAt` null, so the gap between pause and resume is
         // skipped.
-        if (this.#session.sessionState === 'active') {
+        // #1139 FR3 — the ghost waits through a structured rest.
+        if (this.#session.sessionState === 'active' && !this.#isResting()) {
           const last = this.#ghostTickAt ?? now;
           this.ghostElapsedMs += Math.max(0, now - last);
           this.#ghostTickAt = now;
@@ -608,6 +627,13 @@ export class RideSessionStore {
       this.strokeAt = null;
       this.finish = null;
       this.pm5Data = null;
+      this.#restCourse.reset();
+      this.#pendingCourse = null;
+      this.#restStartedAtMs = null;
+      this.#restEndedAtMs = null;
+      this.#restYawAtEnd = 0;
+      this.courseMeters = null;
+      this.restDistanceMeters = 0;
       this.reading = null;
       this.currentSession = null;
       this.heartRateSamples = [];
@@ -802,7 +828,8 @@ export class RideSessionStore {
     const r = this.reading;
     return {
       paceSPer500: (r?.pace as number | undefined) ?? null,
-      distanceMeters: (r?.d as number | undefined) ?? null,
+      // #1139 FR3 — course metres: a structured rest drifts the boat to a stop.
+      distanceMeters: this.courseMeters ?? (r?.d as number | undefined) ?? null,
       cadence: (r?.spm as number | undefined) ?? null,
       isPlaying: this.#session.sessionActive && this.#session.sessionState === 'active',
       holdBoat: this.startSequence.holdBoat,
@@ -823,6 +850,8 @@ export class RideSessionStore {
       // #1191 FR6 — per-slot label text; the engine pairs each with its
       // slot hue and floats a chip over each ghost within 150 m.
       ghostLabels: this.#ghostLabels,
+      // #1139 FR3 — the hull swings slightly off line while it rests.
+      restYawRad: this.#restYaw(this.#deps.now()),
       // A turn-around row is not a wrap: the engine's basin traversal moves
       // the boat, so the seam teleport stays off (#748).
       loop: this.effectiveLoop.enabled && !this.turnAround,
@@ -857,6 +886,15 @@ export class RideSessionStore {
     const reading = this.#deps.workoutService.getLatestReading();
     if (reading) {
       this.#session.currentWorkout.tick(reading);
+      // #1139 FR3 — fed on every reading (not in rAF, which coalesces them)
+      // after `tick`, so the rest flag is the segment this reading is in.
+      const resting = this.#isResting();
+      this.#pendingCourse = this.#restCourse.update(
+        reading.d as number,
+        reading.t as number,
+        resting,
+      );
+      this.#trackRestYaw(resting);
       if (this.#session.currentWorkout.progress) {
         this.#deps.workoutService.updateWorkoutProgress(
           this.#session.currentWorkout.progress,
@@ -887,6 +925,10 @@ export class RideSessionStore {
       // just mirrors the latest reading into rune-tracked state so the HUD
       // catches up within one frame of the tab becoming visible again.
       this.reading = this.#deps.workoutService.getLatestReading();
+      if (this.#pendingCourse) {
+        this.courseMeters = this.#pendingCourse.courseDistance;
+        this.restDistanceMeters = this.#pendingCourse.restDistance;
+      }
 
       if (!this.#session.sessionActive) return;
       if (latest.heartRate) {
@@ -920,7 +962,8 @@ export class RideSessionStore {
 
     const targetMeters = finishDistanceMeters(loop, routeDistanceMeters);
     const targetSeconds = finishTimeSeconds(loop);
-    const distanceMeters = latest.d as number;
+    // #1139 FR3 — the boat reaches the line on course metres, not PM5 metres.
+    const distanceMeters = this.courseMeters ?? (latest.d as number);
     const elapsedSeconds = (latest.t as number) ?? (latestSession?.duration ?? 0);
 
     const hitsDistance =
@@ -937,6 +980,34 @@ export class RideSessionStore {
       elapsedMs: elapsedSeconds * 1000,
     };
     this.#finishTimer = setTimeout(() => this.endWorkout(), FINISH_BANNER_MS);
+  }
+
+  /** #1139 FR3 — the hull's yaw off the course line at wall-clock `nowMs`. */
+  #restYaw(nowMs: number): number {
+    if (this.#restStartedAtMs !== null) return restYawRad((nowMs - this.#restStartedAtMs) / 1000);
+    if (this.#restEndedAtMs !== null) {
+      return restYawRecoveryRad(this.#restYawAtEnd, (nowMs - this.#restEndedAtMs) / 1000);
+    }
+    return 0;
+  }
+
+  /** Mark a rest's start and end on the wall clock, as readings cross them. */
+  #trackRestYaw(resting: boolean): void {
+    const nowMs = this.#deps.now();
+    if (resting && this.#restStartedAtMs === null) {
+      this.#restStartedAtMs = nowMs;
+      this.#restEndedAtMs = null;
+    } else if (!resting && this.#restStartedAtMs !== null) {
+      this.#restYawAtEnd = this.#restYaw(nowMs);
+      this.#restStartedAtMs = null;
+      this.#restEndedAtMs = nowMs;
+    }
+  }
+
+  /** #1139 FR3 — a structured workout is running and its current segment is a rest. */
+  #isResting(): boolean {
+    const w = this.#session.currentWorkout;
+    return w.isRunning === true && w.progress?.currentSegment.type === 'rest';
   }
 
   #stopActivityTimer(): void {

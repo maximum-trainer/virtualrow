@@ -236,6 +236,8 @@ export const placeBoat = (
   } else if (direction === -1) {
     yaw += Math.PI;
   }
+  // #1139 FR3 — on a structured rest the hull swings slightly off line.
+  if (!onBasinArc && frame?.restYawRad) yaw += frame.restYawRad;
   // #571 boat lean: curvature roll flips with the direction so a right-
   // handed bend read forward reads the same mirror-way back (AC5).
   const curvature = onBasinArc ? 0 : routeCurvatureAt(curve, progress, total) * direction;

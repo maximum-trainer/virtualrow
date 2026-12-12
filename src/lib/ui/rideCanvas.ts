@@ -98,6 +98,11 @@ export interface RideFrame {
    * each nearby ghost in its slot hue.
    */
   readonly ghostLabels?: readonly (string | null)[];
+  /**
+   * #1139 FR3 — yaw in radians the hull swings off the course line during a
+   * structured rest (and while it straightens after). Absent or 0 when rowing.
+   */
+  readonly restYawRad?: number;
 }
 
 /** Options the shell passes the engine when it starts a ride. */
