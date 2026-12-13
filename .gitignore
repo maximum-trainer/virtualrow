@@ -118,6 +118,17 @@ tools/sample-session*
 # Repository hygiene (#1363). `src/__tests__/repoHygiene.test.ts` fails if any of
 # these is ever tracked.
 # Python bytecode and tool caches (scenery generator, llm-cad helpers)
+# Vendored skills from MaximumTrainer/agent-skills (skill-exchange keeps the
+# manifest) are shared too.
+!.claude/skills/
+screenshots/webgpu-rower/t000.png
+screenshots/webgpu-rower/t040.png
+screenshots/webgpu-rower/t080.png
+screenshots/webgpu-rower/t120.png
+screenshots/webgpu-rower/t160.png
+screenshots/webgpu-rower/t200.png
+screenshots/webgpu-rower/t240.png
+scripts/screenshot-webgpu-rower.mjs
 __pycache__/
 *.py[cod]
 .venv/

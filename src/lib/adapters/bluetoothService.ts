@@ -7,6 +7,7 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { pm5MessageToData } from './pm5MessageMap';
 import { readPm5DragFactor, type Pm5ControlIo } from './pm5DragFactorReader';
 import { programPm5Workout, type Pm5ProgramResult } from './pm5WorkoutProgram';
 import {
@@ -382,14 +383,9 @@ export class Concept2BluetoothService {
   private handlePM5Message(msg: PM5Message): void {
     try {
       const data = msg && msg.data ? msg.data : {};
-      const parsed: Partial<PM5Data> = {};
-      // Map pm5-base fields to pm5Data
-      if (data.currentPace != null) parsed.pace = Number(data.currentPace); // seconds per 500m
-      else if (data.averagePace != null) parsed.pace = Number(data.averagePace);
-      if (data.elapsedTime != null) parsed.elapsedTime = Number(data.elapsedTime);
-      if (data.distance != null) parsed.distance = Number(data.distance);
-      if (data.strokeRate != null) parsed.cadence = Number(data.strokeRate);
-      if (data.heartRate != null) parsed.heartRate = Number(data.heartRate);
+      // Stateless wire-to-domain fields live in `pm5MessageMap.ts`, so the
+      // #1124 replay harness walks recordings through the same mapping.
+      const parsed: Partial<PM5Data> = pm5MessageToData(data, msg?.type);
       // #1178 FR1 — `PM5Data.power` is stroke power only. 0x0033's
       // averagePower is the running workout mean; coalescing the two meant
       // the HUD showed the session average most of the time and only
@@ -411,29 +407,6 @@ export class Concept2BluetoothService {
         parsed.power = 0;
         parsed.powerStale = true;
       }
-      if (data.averagePower != null) parsed.averagePower = Number(data.averagePower);
-      if (data.splitIntervalAvgPower != null) {
-        parsed.splitAvgPower = Number(data.splitIntervalAvgPower);
-      }
-      if (data.splitIntervalAvgPace != null) {
-        parsed.splitAvgPace = Number(data.splitIntervalAvgPace);
-      }
-      // Per-stroke mechanics from characteristic 0x0035 (#999 FR1). Each field
-      // is only set when the frame carries it, so the FTMS path (which only
-      // delivers rolled-up metrics) never writes `undefined` into these slots.
-      if (data.driveLength != null) parsed.driveLength = Number(data.driveLength);
-      if (data.driveTime != null) parsed.driveTime = Number(data.driveTime);
-      if (data.strokeRecoveryTime != null) parsed.strokeRecoveryTime = Number(data.strokeRecoveryTime);
-      if (data.strokeDistance != null) parsed.strokeDistance = Number(data.strokeDistance);
-      if (data.peakDriveForce != null) parsed.peakDriveForce = Number(data.peakDriveForce);
-      if (data.averageDriveForce != null) parsed.averageDriveForce = Number(data.averageDriveForce);
-      if (data.workPerStroke != null) parsed.workPerStroke = Number(data.workPerStroke);
-      if (data.strokeCount != null) parsed.strokeCount = Number(data.strokeCount);
-      if (data.totalCalories != null) parsed.calories = Number(data.totalCalories);
-      // End-of-workout drag factor (0x0039). Only arrives when the PM5
-      // finalises a row, so the field is undefined for the whole stream
-      // except for one frame at the end. See pm5-base.js (#999 FR3).
-      if (data.dragFactor != null) parsed.dragFactor = Number(data.dragFactor);
       // Per-stroke force curve (0x003D). Each 0x003D notification is one
       // packet of a multi-packet frame; the assembler emits the completed
       // curve when every sequence has arrived (#1137 FR1).
