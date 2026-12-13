@@ -97,10 +97,6 @@ vite.config.ts.timestamp-*
 *.swo
 *~
 
-# Rust/Wasm crate build output
-crates/*/target
-src/wasm-pkg/*.wasm
-
 .copilot-specs-cache/
 
 # FIT structural-gate JAR is kept out of the repo (Garmin licence — issue #446, D5(a)).
@@ -116,12 +112,31 @@ tools/sample-session*
 # are how a review starts from what the last one learned rather than scratch.
 !.claude/agents/
 !.claude/agents/*.md
-screenshots/webgpu-rower/t000.png
-screenshots/webgpu-rower/t040.png
-screenshots/webgpu-rower/t080.png
-screenshots/webgpu-rower/t120.png
-screenshots/webgpu-rower/t160.png
-screenshots/webgpu-rower/t200.png
-screenshots/webgpu-rower/t240.png
-scripts/screenshot-webgpu-rower.mjs
+# Vendored shared skills (skill-exchange) are tracked too.
+!.claude/skills/
+
+# Repository hygiene (#1363). `src/__tests__/repoHygiene.test.ts` fails if any of
+# these is ever tracked.
+# Python bytecode and tool caches (scenery generator, llm-cad helpers)
 __pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+# Scenery generator previews: re-created on every run, never committed
+assets-src/scenery/renders/
+# Local screenshots and scratch output from ad-hoc scripts
+/screenshots/
+/tmp/
+# Merge and patch leftovers
+*.orig
+*.rej
+*.patch
+# Archives: skills and bundles are vendored as folders, never zips
+*.zip
+# Vite / Wrangler local state
+.vite/
+.dev.vars
+# Windows
+desktop.ini
