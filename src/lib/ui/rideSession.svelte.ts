@@ -138,7 +138,7 @@ export interface RideSessionDeps {
     | 'setReversibleActive'
     | 'updateWorkoutProgress'
   > &
-    Partial<Pick<typeof workoutService, 'setEnrichmentSource'>>;
+    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection'>>;
   bluetoothService: RowerEventSource;
   /**
    * #1147 FR1 — the FTMS rower also takes Control Point commands: pause,
@@ -736,6 +736,8 @@ export class RideSessionStore {
   /** #955 D8 — set the starting direction committed by the config dialog. */
   setDirection(direction: RouteDirection): void {
     this.direction = direction;
+    // The recorded GPS trace starts where the boat does.
+    this.#deps.workoutService.setStartDirection?.(direction === 'reverse' ? -1 : 1);
   }
 
   /** #955 D3 — commit the ghost slots from the config dialog. */

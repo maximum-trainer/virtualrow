@@ -112,3 +112,17 @@ describe('ghost pose scratch wiring (slot 0 vs slots 1..N)', () => {
     expect(scratchOf('extraGhostPoseArgs')).toBe('extraGhost');
   });
 });
+
+// Route-combination check (12-13): on a reverse row every ghost set off from
+// the route start and rowed the other way. The draw loop needs a GPU, so the
+// wiring is pinned at source: slot 0 and the extras share one options object,
+// and it carries the frame's starting direction.
+describe('ghost placement follows a reverse start', () => {
+  const source = readFileSync(path.join(__dirname, '..', 'scullPosing.ts'), 'utf8');
+  it('passes the frame startDirection to placeGhost for every slot', () => {
+    const opts = /const ghostPlacementOpts = \{([\s\S]*?)\} as const;/.exec(source)?.[1] ?? '';
+    expect(opts).toMatch(/rideFrame\?\.startDirection === -1/);
+    expect(source.match(/= placeGhost\(/g)?.length).toBe(2);
+    expect(source.match(/ghostPlacementOpts,\n\s*\);/g)?.length).toBe(2);
+  });
+});
