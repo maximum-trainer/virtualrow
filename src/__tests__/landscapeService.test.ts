@@ -229,9 +229,10 @@ describe('LandscapeService.load (FR1, FR3, FR6)', () => {
       expect(landscape.landCover.source).toBe('network');
       expect(landscape.landCover.count).toBe(1);
       expect(landscape.built.source).toBe('network');
-      // #1327 FR4 — the three queries start on first, second, first in turn;
-      // the two that start on the timing-out first server move to second.
-      expect(urls.filter((u) => u.includes('first'))).toHaveLength(2);
+      // #1327 FR4 — the queries take turns to start, but the timing-out
+      // first server cools down after its one failure, so the third query
+      // starts on second too: first is asked once, second three times.
+      expect(urls.filter((u) => u.includes('first'))).toHaveLength(1);
       expect(urls.filter((u) => u.includes('second'))).toHaveLength(3);
       const record = await cache.get(landscape.key);
       expect(record?.landCover).toHaveLength(1);

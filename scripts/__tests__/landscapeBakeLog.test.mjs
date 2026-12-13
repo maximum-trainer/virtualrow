@@ -22,6 +22,7 @@ describe('recording a failed request', () => {
   it('names the source of each kind of request', () => {
     expect(classifySource(KUMI)).toBe('overpass');
     expect(classifySource(DE)).toBe('overpass');
+    expect(classifySource('https://maps.vk.com/osm/tools/overpass/api/interpreter')).toBe('overpass');
     expect(classifySource(METEO)).toBe('open-meteo');
     expect(classifySource(COURSE)).toBe('rownative');
     expect(classifySource('not a url')).toBe('other');

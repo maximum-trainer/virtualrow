@@ -169,6 +169,9 @@ jobs:
           echo "courses=$(node scripts/landscape-catalogue-diff.mjs catalogue-before.json public/assets/rownative/rownative-index.json)" >> "$GITHUB_OUTPUT"
 
       - name: Bake
+        env:
+          # #1327 — Geofabrik's paid Overpass joins the rotation only when this secret is set.
+          OVERPASS_GEOFABRIK_KEY: ${{ secrets.OVERPASS_GEOFABRIK_KEY }}
         run: |
           set -eu
           args="--shard ${{ matrix.shard }}/8 --out out/${BUNDLE_SCHEMA} --existing existing/${BUNDLE_SCHEMA} --report out/report-${{ matrix.shard }}.json"

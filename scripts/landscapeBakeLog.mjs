@@ -17,7 +17,8 @@ export const classifySource = (url) => {
   } catch {
     return 'other';
   }
-  if (/overpass/i.test(host)) return 'overpass';
+  // VK Maps serves Overpass under a path (maps.vk.com/osm/tools/overpass/), not a host name.
+  if (/overpass/i.test(host) || /\/overpass\//i.test(String(url))) return 'overpass';
   if (/open-meteo/i.test(host)) return 'open-meteo';
   if (/raw\.githubusercontent\.com$|github\.com$/i.test(host) || /rownative/i.test(String(url))) return 'rownative';
   return 'other';
