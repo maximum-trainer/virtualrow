@@ -95,6 +95,23 @@ describe('WorkoutService work-only totals', () => {
     expect(split?.time).toBeCloseTo(150.3, 1);
   });
 
+  it('closes the interval split when the adapter reuses one mutable PM5Data object', () => {
+    // The live BLE adapter merges every characteristic into one PM5Data and
+    // hands the same object over each time; the previous reading's raw view
+    // is that object too, so "was it resting before?" must be kept apart.
+    const svc = new WorkoutService();
+    svc.startSession('r', 'R');
+    const live: PM5Data = reading(0, 0);
+    svc.updateSessionWithPM5Data(live);
+    Object.assign(live, { elapsedTime: 150.25, distance: 499.9, resting: false });
+    svc.updateSessionWithPM5Data(live);
+    Object.assign(live, { elapsedTime: 150.75, distance: 501.9, resting: true });
+    svc.updateSessionWithPM5Data(live);
+    const [split] = svc.getCurrentSession()!.splits;
+    expect(split?.distance).toBe(500);
+    expect(split?.time).toBeCloseTo(150.3, 1);
+  });
+
   it('never counts more than the device reported, whatever mix of work and rest', () => {
     fc.assert(
       fc.property(
