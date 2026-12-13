@@ -86,6 +86,17 @@ describe('#1363 repository hygiene', () => {
     }
   });
 
+  it('no workflow names a retired branch or a deleted path', () => {
+    const workflows = tracked.filter((p) => /^\.github\/workflows\/.+\.ya?ml$/.test(p));
+    expect(workflows.length).toBeGreaterThan(0);
+    const stale = [['next', 'svelte-webgpu'].join('/'), ['prompts', 'rower-generation'].join('/')];
+    const hits = workflows.flatMap((w) => {
+      const text = readFileSync(resolve(ROOT, w), 'utf8');
+      return stale.filter((s) => text.includes(s)).map((s) => `${w}: ${s}`);
+    });
+    expect(hits).toEqual([]);
+  });
+
   it('the website history page keeps every image its milestones name', () => {
     const milestones = readFileSync(resolve(ROOT, 'docs/evolution/milestones.json'), 'utf8');
     const images = [...milestones.matchAll(/"([^"]+\.png)"/g)].map((m) => m[1]);
