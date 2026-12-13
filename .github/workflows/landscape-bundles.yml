@@ -114,7 +114,7 @@ jobs:
 
       - name: Summarize
         if: always()
-        run: node scripts/landscape-bundle-report.mjs out/report.json >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/landscape-bundle-report.mjs out/report.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Dan 12-13: what the error-log issue would say for these two courses.
       # A PR never writes the issue.

@@ -252,10 +252,11 @@ export class LocalOsmSource {
       renameSync(partial, raw);
     }
     const megabytes = Math.round(statSync(raw).size / 1e6);
+    const downloaded = Date.now();
     await this.#options.run(this.#options.osmium, ['tags-filter', '--overwrite', '-o', filtered, raw, ...OSM_FILTER_EXPRESSIONS]);
     rmSync(raw, { force: true });
     this.#options.log(
-      `    [geofabrik] ${region.id}: ${megabytes} MB downloaded, ${Math.round(statSync(filtered).size / 1e6)} MB after filtering (${Math.round((Date.now() - started) / 1000)} s)`,
+      `    [geofabrik] ${region.id}: ${megabytes} MB downloaded (${Math.round((downloaded - started) / 1000)} s), ${Math.round(statSync(filtered).size / 1e6)} MB after filtering (${Math.round((Date.now() - downloaded) / 1000)} s)`,
     );
     return filtered;
   }
