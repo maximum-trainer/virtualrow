@@ -1,9 +1,10 @@
 name: CI (Svelte + WebGPU)
 
 # #542 AC12 cutover: this is now the CI for `main` (the WebGPU engine is the
-# app). It still gates the epic branch `next/svelte-webgpu` while that branch
-# is wound down. It replaced the React-era `Playwright E2E Tests` workflow
-# (`playwright-e2e-clean.yml`), retired with the React scene at the cutover.
+# app), and of `dev` since the #1047 split. The epic branch it once also gated
+# (pre-#542 cutover) is gone; its triggers were dropped in #1363. It replaced
+# the pre-#542 `Playwright E2E Tests` workflow (`playwright-e2e-clean.yml`),
+# retired with that scene at the cutover.
 #   * `preflight` runs lint, build, unit suite, shuffled run, coverage gate.
 #   * `smoke` boots the SvelteKit scaffold.
 #   * Mutation testing moved out to its own scheduled workflow,
@@ -26,9 +27,9 @@ name: CI (Svelte + WebGPU)
 
 on:
   push:
-    branches: [ main, dev, next/svelte-webgpu ]
+    branches: [ main, dev ]
   pull_request:
-    branches: [ main, dev, next/svelte-webgpu ]
+    branches: [ main, dev ]
     # Default types are [opened, synchronize, reopened]; `labeled` is added so
     # that applying the `visual-baseline` label after a PR is opened re-triggers
     # CI with the label visible to the visual job's `if:` condition. Without
