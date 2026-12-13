@@ -116,6 +116,7 @@ Three complementary tiers (see [agents.md §2 — engine tests](../agents.md#2-t
 - Recorded only on the Linux/SwiftShader GPU runner. Never from a developer GPU, never from Windows or macOS.
 - Flow: open a PR, add the `visual-baseline` label → the `visual` job re-records, commits "chore(visual): refresh baselines [skip ci]" back to the PR branch, then re-compares. Hold the merge until that commit lands.
 - Freeze the scene with `window.__ROWER3D_FREEZE` (`src/lib/scene/sceneFreeze.ts`) — it pins the clock, the boat's progress along the route, and the stroke cycle. Anything new that animates must read its time through `useAnimationFrame` or `frozenClock`.
+- Move the boat to a point on the route with `window.__ROWER3D_SEEK_METERS(m)` (test mode only; `null` hands the boat back to the erg). Do not fake a position with a PM5 distance jump: a frame whose time or distance goes backwards and then forwards is read as a device reset, and `ReadingNormaliser` (`src/lib/domain/rowReading.ts`, #1121) carries the totals forward, so the boat lands somewhere else (#1361).
 
 ## Known traps
 
