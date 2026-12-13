@@ -626,3 +626,48 @@ describe('characterPlacement', () => {
     expect(strokeAmplitude(makeFrame({ intensityFactor: Number.NaN }))).toBe(1);
   });
 });
+
+// Dan 12-13: on a double-length (out-and-back) row the scull rows round the
+// buoy in each end's half-disc and always faces the way it is going, from
+// whichever end it starts. Walk a whole cycle (both basins) on a bending
+// route, forward and reverse, and check the hull against its own motion.
+describe('out-and-back: the hull faces its travel round both buoys', () => {
+  const bending = new RouteCurve(
+    Array.from({ length: 41 }, (_, i) => vec3(30 * Math.sin(i / 8), 0, -i * 25)),
+    false,
+  );
+  const L = bending.lengthMeters;
+
+  for (const startDirection of [1, -1] as const) {
+    it(`${startDirection === 1 ? 'forward' : 'reverse'} start`, () => {
+      const phases = new Set<string>();
+      let prev: { x: number; z: number; heading: number } | null = null;
+      let worst = 1;
+      let maxTurnPerStep = 0;
+      for (let d = 0.25; d <= 2 * L + 2 * BASIN_TURN_LENGTH_M + 1; d += 0.25) {
+        const p = placeBoat(createPlacement(), bending, makeFrame({ distanceMeters: d, startDirection }), L, L, 0, {
+          reversible: true,
+        });
+        const x = p.world[0]!;
+        const z = p.world[2]!;
+        if (p.progress === 1 || p.progress === 0) phases.add(`basin@${p.progress}`);
+        if (prev) {
+          const step = Math.hypot(x - prev.x, z - prev.z);
+          if (step > 0.05) {
+            const cos = ((x - prev.x) * Math.sin(p.heading) + (z - prev.z) * Math.cos(p.heading)) / step;
+            worst = Math.min(worst, cos);
+          }
+          const turn = Math.abs(Math.atan2(Math.sin(p.heading - prev.heading), Math.cos(p.heading - prev.heading)));
+          maxTurnPerStep = Math.max(maxTurnPerStep, turn);
+        }
+        prev = { x, z, heading: p.heading };
+      }
+      // Both ends' basins were rowed.
+      expect(phases).toEqual(new Set(['basin@1', 'basin@0']));
+      // Bow first the whole way: never more than ~45° off its own track.
+      expect(worst).toBeGreaterThan(0.7);
+      // And no snap: a quarter metre never turns the hull more than ~4°.
+      expect(maxTurnPerStep).toBeLessThan((4 * Math.PI) / 180);
+    });
+  }
+});
