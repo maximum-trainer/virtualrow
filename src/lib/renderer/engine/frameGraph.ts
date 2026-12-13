@@ -15,6 +15,7 @@
 /// <reference types="@webgpu/types" />
 
 import type { Mat4 } from '../math/mat4';
+import { testSeamsEnabled } from '../../deployEnv';
 import type { GpuFrameTimer } from './gpuFrameTimer';
 
 /** Shared uniform block uploaded once per frame. */
@@ -97,6 +98,17 @@ export const MAX_FRAMES_IN_FLIGHT = 3;
  */
 export const FRAME_IN_FLIGHT_TIMEOUT_MS = 250;
 
+/**
+ * Test seam (#1184): `window.__ROWER3D_MAX_FRAMES_IN_FLIGHT = n` overrides the
+ * cap for a laptop sweep. 0 turns it off. Read each frame, test seams only.
+ */
+export const MAX_FRAMES_IN_FLIGHT_KEY = '__ROWER3D_MAX_FRAMES_IN_FLIGHT';
+export const maxFramesInFlight = (win: unknown = globalThis.window): number => {
+  if (!testSeamsEnabled(win)) return MAX_FRAMES_IN_FLIGHT;
+  const v = (win as Record<string, unknown>)[MAX_FRAMES_IN_FLIGHT_KEY];
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : MAX_FRAMES_IN_FLIGHT;
+};
+
 export interface FrameGraph {
   readonly passes: readonly Pass[];
   /**
@@ -148,7 +160,8 @@ export const createFrameGraph = (
     busy(nowMs) {
       // Drop frames that have outlived the timeout: they no longer hold a slot.
       while (inFlight.length > 0 && nowMs - inFlight[0]! > FRAME_IN_FLIGHT_TIMEOUT_MS) inFlight.shift();
-      return inFlight.length >= MAX_FRAMES_IN_FLIGHT;
+      const cap = maxFramesInFlight();
+      return cap > 0 && inFlight.length >= cap;
     },
     run(device, swapView, depthView, width, height, frame, outputView) {
       if (disposed) return;

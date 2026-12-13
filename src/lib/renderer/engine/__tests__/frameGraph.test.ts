@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createFrameGraph, FRAME_IN_FLIGHT_TIMEOUT_MS, MAX_FRAMES_IN_FLIGHT, type FrameUniforms, type Pass } from '../frameGraph';
+import {
+  createFrameGraph,
+  FRAME_IN_FLIGHT_TIMEOUT_MS,
+  MAX_FRAMES_IN_FLIGHT,
+  MAX_FRAMES_IN_FLIGHT_KEY,
+  maxFramesInFlight,
+  type FrameUniforms,
+  type Pass,
+} from '../frameGraph';
 import type { GpuFrameTimer } from '../gpuFrameTimer';
 import { mat4 } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
@@ -155,5 +163,14 @@ describe('frames in flight (#1184 / #1146)', () => {
     const graph = createFrameGraph([]);
     for (let i = 0; i < MAX_FRAMES_IN_FLIGHT + 2; i += 1) graph.run(device, view, view, 4, 4, frame());
     expect(graph.busy(0)).toBe(false);
+  });
+});
+
+describe('frames-in-flight test seam (#1184)', () => {
+  it('reads an override only where test seams are on, and 0 turns the cap off', () => {
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 5 })).toBe(5);
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 0 })).toBe(0);
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 'x' })).toBe(MAX_FRAMES_IN_FLIGHT);
+    expect(maxFramesInFlight({ [MAX_FRAMES_IN_FLIGHT_KEY]: 5 })).toBe(MAX_FRAMES_IN_FLIGHT);
   });
 });
