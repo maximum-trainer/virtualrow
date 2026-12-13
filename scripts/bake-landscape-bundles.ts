@@ -7,11 +7,14 @@
 //     --shard 3/8             bake the 3rd of 8 equal slices of that list
 //     --out DIR               where to write <id>.json (default
 //                             dist/landscape-bundles/v1)
-//     --existing DIR          bundles already published: a course whose
-//                             source is unchanged and whose bundle is younger
-//                             than --max-age-days is skipped
-//     --max-age-days 30       re-bake anything older than this (FR7: monthly)
-//     --force                 re-bake every course regardless
+//     --existing DIR          bundles already published (and their index.json).
+//                             The daily refresh (Dan 12-13) then bakes, in
+//                             order: new courses, courses with no published
+//                             bundle, edited courses. A course refreshed in the
+//                             past --fresh-days is left out, and an unchanged
+//                             course keeps its bundle.
+//     --fresh-days 90         how recent a refresh leaves a course out
+//     --force                 re-bake every course regardless, in catalogue order
 //     --report FILE           write the per-course report as JSON
 //
 // For each course this runs the app's own code, exactly as a signed-in import
@@ -42,6 +45,7 @@ import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import type { WaterwayPathProvider } from '../src/lib/adapters/rownativeGeometry';
 import { gzBytes, packBundle, serializeBundleFile } from './landscapeBundlePack';
 import {
+  LANDSCAPE_BUNDLE_MAX_AGE_DAYS,
   LANDSCAPE_BUNDLE_SCHEMA_VERSION,
   coordinatesKey,
   landscapeBundleBudgetGzBytes,
@@ -60,11 +64,11 @@ import {
 import type { Coordinate } from '../src/lib/types/index';
 import { anchorsForCourse, landmarkCoverage, type CoverageReport } from '../src/lib/scenery/landmarkCoverage';
 import { bakeError, pushBakeError } from './landscapeBakeLog.mjs';
+import { REFRESH_FRESH_DAYS, refreshPlan, type PublishedBundle } from './landscapeCatalogue.mjs';
 
 const ROOT = process.cwd();
 const COURSE_BASE_URL = 'https://raw.githubusercontent.com/rownative/courses/main/courses';
 const USER_AGENT = 'virtualrow-landscape-bake (github.com/maximum-trainer/virtualrow)';
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 // ── arguments ─────────────────────────────────────────────────────────────
 
@@ -77,7 +81,7 @@ const flag = (name: string): boolean => argv.includes(`--${name}`);
 
 const outDir = option('out') ?? join(ROOT, `dist/landscape-bundles/v${LANDSCAPE_BUNDLE_SCHEMA_VERSION}`);
 const existingDir = option('existing');
-const maxAgeDays = Number(option('max-age-days') ?? '30');
+const freshDays = Number(option('fresh-days') ?? String(REFRESH_FRESH_DAYS));
 const force = flag('force');
 const reportPath = option('report');
 
@@ -87,14 +91,18 @@ const catalogue = (): string[] => {
   return rows.map((row) => row.id).filter((id): id is string => typeof id === 'string');
 };
 
-const selectCourses = (): string[] => {
+const requestedCourses = (): string[] => {
   const listed = option('courses');
-  const all = listed ? listed.split(',').map((s) => s.trim()).filter(Boolean) : catalogue();
+  return listed ? listed.split(',').map((s) => s.trim()).filter(Boolean) : catalogue();
+};
+
+/** This shard's slice of an ordered list: every count-th entry, so each shard gets its share of each priority. */
+const shardSlice = <T>(items: readonly T[]): T[] => {
   const shard = option('shard');
-  if (!shard) return all;
+  if (!shard) return [...items];
   const [index, count] = shard.split('/').map(Number);
   if (!index || !count || index < 1 || index > count) throw new Error(`bad --shard ${shard}`);
-  return all.filter((_, i) => i % count === index - 1);
+  return items.filter((_, i) => i % count === index - 1);
 };
 
 // ── network, with the retries a busy Overpass needs ───────────────────────
@@ -295,17 +303,23 @@ const loadLandscape = async (coordinates: Coordinate[]) => {
   return { record: null, summary: null };
 };
 
-const bakeCourse = async (courseId: string): Promise<CourseReport> => {
-  const started = Date.now();
-  const response = await namedFetch(`${COURSE_BASE_URL}/${encodeURIComponent(courseId)}.json`);
-  if (!response.ok) return { courseId, status: 'failed', reason: `course file HTTP ${response.status}` };
-  const courseRaw = await response.text();
-  const sourceSha = createHash('sha256').update(courseRaw).digest('hex').slice(0, 16);
+const shaOf = (courseRaw: string): string => createHash('sha256').update(courseRaw).digest('hex').slice(0, 16);
 
-  const existing = readExisting(courseId);
-  if (!force && existing && existing.sourceSha === sourceSha && Date.now() - Date.parse(existing.bakedAt) < maxAgeDays * DAY_MS) {
-    return { courseId, status: 'skipped', reason: `unchanged, baked ${existing.bakedAt}` };
+/** The course file, or its HTTP status when the mirror would not serve it. */
+const fetchCourseFile = async (courseId: string): Promise<{ raw: string } | { status: number }> => {
+  const response = await namedFetch(`${COURSE_BASE_URL}/${encodeURIComponent(courseId)}.json`);
+  return response.ok ? { raw: await response.text() } : { status: response.status };
+};
+
+const bakeCourse = async (courseId: string, prefetched?: string): Promise<CourseReport> => {
+  const started = Date.now();
+  let courseRaw = prefetched;
+  if (courseRaw === undefined) {
+    const file = await fetchCourseFile(courseId);
+    if (!('raw' in file)) return { courseId, status: 'failed', reason: `course file HTTP ${file.status}` };
+    courseRaw = file.raw;
   }
+  const sourceSha = shaOf(courseRaw);
 
   stage = 'line';
   console.log(`  [line] import + waterway walk…`);
@@ -381,16 +395,62 @@ const bakeCourse = async (courseId: string): Promise<CourseReport> => {
 
 // ── run ───────────────────────────────────────────────────────────────────
 
-const courses = selectCourses();
-console.log(`baking ${courses.length} course(s) into ${outDir}${existingDir ? ` (existing: ${existingDir})` : ''}`);
+/** The ids the last published index.json listed, bundled or missing; null when there is none. */
+const knownCourses = (): string[] | null => {
+  if (!existingDir) return null;
+  const path = join(existingDir, 'index.json');
+  if (!existsSync(path)) return null;
+  try {
+    const index = JSON.parse(readFileSync(path, 'utf8')) as { courses?: Record<string, unknown>; missing?: Record<string, unknown> };
+    return [...Object.keys(index.courses ?? {}), ...Object.keys(index.missing ?? {})];
+  } catch {
+    return null;
+  }
+};
+
+const requested = requestedCourses();
 const reports: CourseReport[] = [];
+const prefetched = new Map<string, string>();
+let courses: string[];
+if (force) {
+  courses = shardSlice(requested);
+} else {
+  // Dan 12-13 — read every requested course file once to see which changed,
+  // then refresh new → unpublished → edited, leaving out recent refreshes.
+  const published: Record<string, PublishedBundle> = {};
+  const sourceShas: Record<string, string> = {};
+  for (const courseId of requested) {
+    const existing = readExisting(courseId);
+    if (existing) published[courseId] = { bakedAt: existing.bakedAt, sourceSha: existing.sourceSha };
+    try {
+      const file = await fetchCourseFile(courseId);
+      if ('raw' in file) {
+        prefetched.set(courseId, file.raw);
+        sourceShas[courseId] = shaOf(file.raw);
+      }
+    } catch {
+      // Unreadable now: a course with no bundle is still tried, and its bake reports why.
+    }
+  }
+  const plan = refreshPlan({ catalogue: requested, published, known: knownCourses(), sourceShas, freshDays, staleDays: LANDSCAPE_BUNDLE_MAX_AGE_DAYS - 30 });
+  const reasons = new Map(plan.order.map(({ id, reason }) => [id, reason]));
+  courses = shardSlice(plan.order.map(({ id }) => id));
+  const mine = new Set(shardSlice(requested));
+  for (const [courseId, reason] of Object.entries(plan.omitted)) {
+    if (mine.has(courseId)) reports.push({ courseId, status: 'skipped', reason });
+  }
+  const tally = (r: string) => plan.order.filter((o) => o.reason === r).length;
+  console.log(`refresh plan: ${tally('new')} new, ${tally('unpublished')} unpublished, ${tally('edited')} edited, ${tally('stale')} stale; ${Object.keys(plan.omitted).length} left out`);
+  for (const courseId of courses) console.log(`  ${courseId}: ${reasons.get(courseId)}`);
+}
+console.log(`baking ${courses.length} course(s) into ${outDir}${existingDir ? ` (existing: ${existingDir})` : ''}`);
 for (const [i, courseId] of courses.entries()) {
   console.log(`[${i + 1}/${courses.length}] course ${courseId}`);
   let report: CourseReport;
   courseErrors = [];
   stage = 'course file';
   try {
-    report = await bakeCourse(courseId);
+    report = await bakeCourse(courseId, prefetched.get(courseId));
   } catch (error) {
     report = { courseId, status: 'failed', reason: String(error) };
   }

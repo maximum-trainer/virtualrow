@@ -50,3 +50,59 @@ export const prunableFiles = (fileNames, catalogue) => {
     return match !== null && match[1] !== 'index' && !keep.has(match[1]);
   });
 };
+
+/** Dan 12-13 — a course whose bundle was refreshed this recently is left out of the daily refresh. */
+export const REFRESH_FRESH_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Dan 12-13 — what the daily job refreshes, in order:
+ *   1. new courses (no bundle, and the last published index did not know them),
+ *   2. courses with no published bundle (known, but never baked or failed),
+ *   3. edited courses (bundle from an older version of the course file).
+ * A course refreshed in the past REFRESH_FRESH_DAYS is omitted. An unchanged
+ * course keeps its bundle until it is `staleDays` old: then it is refreshed
+ * last of all (4.), so it never reaches the client's 180-day limit
+ * (LANDSCAPE_BUNDLE_MAX_AGE_DAYS), past which the app ignores a bundle.
+ *
+ * `published`: id → { bakedAt, sourceSha } of the bundles already published.
+ * `known`: ids the last published index listed (bundled or missing), or null
+ * when there is no index yet. `sourceShas`: id → sha of today's course file
+ * (absent when the file could not be read).
+ */
+/** Refresh an unchanged bundle this old: 30 days inside the client's 180-day limit. */
+export const REFRESH_STALE_DAYS = 150;
+
+export const refreshPlan = ({ catalogue, published, known, sourceShas, now = Date.now(), freshDays = REFRESH_FRESH_DAYS, staleDays = REFRESH_STALE_DAYS }) => {
+  const knownSet = known ? new Set(known) : null;
+  const buckets = { new: [], unpublished: [], edited: [], stale: [] };
+  const omitted = {};
+  for (const id of catalogue) {
+    const bundle = published[id];
+    if (!bundle) {
+      buckets[knownSet && !knownSet.has(id) ? 'new' : 'unpublished'].push(id);
+      continue;
+    }
+    const sha = sourceShas[id];
+    const baked = Date.parse(bundle.bakedAt);
+    const ageDays = Number.isFinite(baked) ? (now - baked) / DAY_MS : Infinity;
+    if (sha !== undefined && sha !== bundle.sourceSha && ageDays >= freshDays) {
+      buckets.edited.push(id);
+    } else if (ageDays >= staleDays) {
+      buckets.stale.push(id);
+    } else if (sha === undefined) {
+      omitted[id] = 'course file unreadable, bundle kept';
+    } else if (sha === bundle.sourceSha) {
+      omitted[id] = 'unchanged';
+    } else {
+      omitted[id] = `refreshed ${bundle.bakedAt}, within ${freshDays} days`;
+    }
+  }
+  const order = [
+    ...buckets.new.map((id) => ({ id, reason: 'new' })),
+    ...buckets.unpublished.map((id) => ({ id, reason: 'unpublished' })),
+    ...buckets.edited.map((id) => ({ id, reason: 'edited' })),
+    ...buckets.stale.map((id) => ({ id, reason: 'stale' })),
+  ];
+  return { order, omitted };
+};

@@ -20,3 +20,19 @@ export function missingBundles(
   reports?: readonly BakeReport[],
 ): Record<string, string>;
 export function prunableFiles(fileNames: readonly string[], catalogue: readonly string[]): string[];
+export const REFRESH_FRESH_DAYS: number;
+export const REFRESH_STALE_DAYS: number;
+export interface PublishedBundle {
+  readonly bakedAt: string;
+  readonly sourceSha: string;
+}
+export type RefreshReason = 'new' | 'unpublished' | 'edited' | 'stale';
+export function refreshPlan(input: {
+  readonly catalogue: readonly string[];
+  readonly published: Readonly<Record<string, PublishedBundle>>;
+  readonly known: readonly string[] | null;
+  readonly sourceShas: Readonly<Record<string, string>>;
+  readonly now?: number;
+  readonly freshDays?: number;
+  readonly staleDays?: number;
+}): { order: { id: string; reason: RefreshReason }[]; omitted: Record<string, string> };
