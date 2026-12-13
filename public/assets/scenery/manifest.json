@@ -6795,8 +6795,8 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-r/142/r-142-weeks-footbridge.lod1.glb",
-        "bytes": 55104,
-        "triangles": 5576
+        "bytes": 29700,
+        "triangles": 2368
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/142/r-142-weeks-footbridge.lod0_hq.glb",
@@ -7686,8 +7686,8 @@
       },
       "lod1": {
         "path": "assets/scenery/tier-r/166/r-166-weeks-footbridge.lod1.glb",
-        "bytes": 55104,
-        "triangles": 5576
+        "bytes": 29700,
+        "triangles": 2368
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/166/r-166-weeks-footbridge.lod0_hq.glb",

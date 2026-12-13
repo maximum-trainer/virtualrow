@@ -64,7 +64,9 @@ def weeks_deck(x):
     return WEEKS_DECK_CROWN - x * x / (2 * WEEKS_DECK_RADIUS)
 
 
-def _along(x0, x1, step=2_500):
+def _along(x0, x1, step=None):
+    # LOD1 is seen from beyond 120 m: a 7 m chord sags < 15 mm on the deck curve.
+    step = step or (7_000 if LOD == "lod1" else 2_500)
     n = max(1, math.ceil((x1 - x0) / step))
     return [x0 + (x1 - x0) * i / n for i in range(n + 1)]
 
@@ -111,7 +113,7 @@ def _archivolt(x0, x1, crown, depth):
 
 
 def _medallion(x, z, r, depth):
-    return (cq.Workplane("XZ").center(x, z).polygon(24, 2 * r)
+    return (cq.Workplane("XZ").center(x, z).polygon(12 if LOD == "lod1" else 24, 2 * r)
             .extrude(depth).translate((0, depth / 2, 0)))
 
 
@@ -154,6 +156,9 @@ def weeks_footbridge():
     for s in (-1, 1):
         pier = s * (WEEKS_PIER_IN + WEEKS_PIER_OUT) / 2
         for x, z, r in ((pier, 3_400, 1_350), (s * 45_600, 2_350, 900)):   # state seal / VERITAS; plain roundel
+            if LOD == "lod1":     # rim and face merge at range: one roundel
+                seals.append(_medallion(x, z, r, trim + 80).val())
+                continue
             rim = _medallion(x, z, r, trim + 160).cut(_medallion(x, z, r - 220, trim + 200))
             stone.append(rim.val())
             seals.append(_medallion(x, z, r - 220, trim + 80).val())
@@ -162,11 +167,12 @@ def weeks_footbridge():
 
     # Water stain on the plinths.
     stain = []
-    for a, b in ((WEEKS_PIER_IN, WEEKS_PIER_OUT), (WEEKS_ABUTMENT, WEEKS_ABUTMENT + 1_500)):
+    for a, b in () if LOD == "lod1" else ((WEEKS_PIER_IN, WEEKS_PIER_OUT), (WEEKS_ABUTMENT, WEEKS_ABUTMENT + 1_500)):
         for s in (-1, 1):
             lo, hi = sorted((s * a, s * b))
             stain.append(box(hi - lo + 2 * WEEKS_PROUD + 40, trim + 40, 400, ((lo + hi) / 2, 0, 200)))
-    p.append((_compound(stain), WEEKS_STAIN))
+    if stain:
+        p.append((_compound(stain), WEEKS_STAIN))
 
     # Paving on the walk.
     p.append((_band(-WEEKS_HALF_LENGTH, WEEKS_HALF_LENGTH, 0, 40, W - 800), WEEKS_GRANITE))
@@ -217,8 +223,11 @@ def weeks_footbridge():
             base = weeks_deck(x) + 1_350
             top = weeks_deck(x) + WEEKS_RAIL_TOP + WEEKS_LAMP_ABOVE_RAIL - 300
             posts.append(box(160, 160, top - base, (x, y, (base + top) / 2)))
-            globes.append(cq.Workplane("XY").workplane(offset=top).center(x, y)
-                          .polygon(12, 560).extrude(500).val())
+            if LOD == "lod1":
+                globes.append(box(500, 500, 500, (x, y, top + 250)))
+            else:
+                globes.append(cq.Workplane("XY").workplane(offset=top).center(x, y)
+                              .polygon(12, 560).extrude(500).val())
     p.append((_compound(posts), WEEKS_IRON))
     p.append((_compound(globes), WEEKS_GLOBE))
 
