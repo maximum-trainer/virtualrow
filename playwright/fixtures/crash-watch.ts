@@ -59,7 +59,7 @@ const readTelemetry = async (page: Page): Promise<TelemetryEvent[]> => {
  * `enrichmentOffline` fixture). Exported for a spec that opens its own context.
  */
 export const blockEnrichmentHosts = () => {
-  const ENRICHMENT_HOSTS = /^https:\/\/(overpass-api\.de|overpass\.kumi\.systems|api\.open-meteo\.com|api\.opentopodata\.org)\//;
+  const ENRICHMENT_HOSTS = /^https:\/\/(overpass-api\.de|overpass\.kumi\.systems|maps\.vk\.com\/osm\/tools\/overpass|overpass\.atownsend\.org\.uk|overpass\.geofabrik\.de|api\.open-meteo\.com|api\.opentopodata\.org)\//;
   const scope = window as unknown as { __E2E_ENRICHMENT_NETWORK?: boolean; __E2E_ENRICHMENT_REFUSED?: string[] };
   const realFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
