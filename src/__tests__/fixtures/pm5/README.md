@@ -37,19 +37,13 @@ A `golden-*.json` next to each recording carries the expectations derived from t
 
 ## Recording a real session
 
-The synthetic file in this folder is a placeholder. The test is only meaningful against a real capture.
+The synthetic file in this folder is a placeholder. The test is only meaningful against a real capture. The step-by-step runbook lives on issue #1124; the short version:
 
-On a machine that can talk to the PM5 over Web Bluetooth (Chrome on Windows / macOS / Linux):
+1. Serve the recorder: `npx vite tools/pm5-recorder --port 5174`, open `http://localhost:5174` in Chrome (Web Bluetooth needs `localhost` or `https://`).
+2. On the PM5, set up **Variable Intervals**: 500 m with 1:00 rest, 500 m with the shortest rest the monitor allows, 230 m. A programmed workout stops counting when its last interval ends, so the 230 m tail has to be its own interval.
+3. Click **Connect PM5** *before* you start rowing, so the opening frames carry `distance = 0` (`WorkoutService` takes the first distance it sees as its offset).
+4. Row the workout, then click **Stop and download** while the PM5 shows the end-of-row screen. Save as `recorded-2x500-60rest-230tail.json` in this folder.
+5. Copy the PM5's end-of-row numbers into `golden-2x500-60rest-230tail.json` (`session` block) and the recording's `summary` block.
+6. `npx vitest run pm5ReplaySession`. The harness prefers `recorded-*` over `synthetic-*` automatically.
 
-1. Open `tools/pm5-recorder/index.html` (served via `npx http-server tools/pm5-recorder` or any static host — Web Bluetooth needs `https://` or `http://localhost`).
-2. Click **Connect PM5** and pick the ergometer.
-3. Set up a 2 × 500 m workout with a 60 s rest on the PM5 and start rowing when prompted.
-4. Row the piece. Row an extra ~230 m after the planned finish so the tail is captured.
-5. Click **Stop and download** when the PM5 shows the end-of-row screen. Save the JSON as `recorded-2x500-60rest-230tail.json` in this folder.
-6. Copy the PM5's own numbers off the end-of-row screen into `golden-2x500-60rest-230tail.json` (`summary` block + `session` block).
-7. Delete the synthetic pair.
-8. Re-run `npx vitest run pm5ReplaySession` — it should pass.
-
-The recorder subscribes to every rowing characteristic the harness understands and records each notification's bytes with its `performance.now()` offset, so the resulting file replays cycle-accurate through the pipeline.
-
-**Record from before the row starts.** `WorkoutService` captures the first distance it sees as its PM5 offset and subtracts it from every later reading (the PM5 never resets to zero). Click **Connect PM5** on the recorder *before* you start rowing so the opening frames carry `distance = 0`; otherwise the replayed distance comes out short by whatever the PM5 was showing at connect time.
+The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036` and `0x0039` and records each notification's bytes with its `performance.now()` offset.
