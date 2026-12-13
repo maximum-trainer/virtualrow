@@ -46,6 +46,8 @@ export default defineConfig({
         '--enable-features=Vulkan',
         '--no-sandbox',
         '--disable-dev-shm-usage',
+        // Laptop free-running switches, see EXTRA_CHROME_ARGS in engineRide.ts.
+        ...(process.env.PW_EXTRA_CHROME_ARGS ?? '').split(/\s+/).filter((a) => a.length > 0),
       ],
     },
     screenshot: 'only-on-failure',
