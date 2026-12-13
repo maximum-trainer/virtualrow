@@ -23,7 +23,7 @@
  */
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dequantize } from '@gltf-transform/functions';
+import { dequantize, meshopt, quantize } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -281,6 +281,10 @@ const main = async () => {
       continue;
     }
     written += 1;
+    // Meshopt-encoded like every other shipped rung (compress-scenery.mjs,
+    // build-scenery-lod.mjs): the short-row budget spec (#870) fails any GLB
+    // without EXT_meshopt_compression, and the loader expects it.
+    await far.transform(quantize({ quantizeGeneric: 8 }), meshopt({ encoder: MeshoptEncoder }));
     if (!dryRun) await io.write(path.join(TIER_E, `${id}${FAR_SUFFIX}`), far);
   }
   console.log(`build-scenery-far: ${written} far rung(s) ${dryRun ? 'would be ' : ''}written; no leaves: ${skipped.join(', ') || 'none'}`);
