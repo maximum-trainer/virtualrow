@@ -18,7 +18,6 @@ export default defineConfig([
     'test-results',
     'playwright-report',
     '.claude',
-    'src/wasm-pkg',
     // #588 FR4: StrykerJS sandbox copies the whole tree with `@ts-nocheck`
     // headers; those are tooling-generated and must not be linted.
     '.stryker-tmp',
