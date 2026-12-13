@@ -20,6 +20,13 @@ name: Landscape bundles (#1181)
 # docs/landscape-bundles.md is the reference.
 
 on:
+  # #1327 FR2 — a catalogue change reaching main bakes exactly the added and
+  # edited courses without waiting for 00:00 UTC; removed ones are pruned at
+  # publish (FR3).
+  push:
+    branches: [main]
+    paths:
+      - 'public/assets/rownative/rownative-index.json'
   schedule:
     # Daily 00:00 UTC (Dan 12-12), clear of the nightly rownative index refresh (04:47).
     - cron: '0 0 * * *'
@@ -44,6 +51,10 @@ on:
       - '.github/workflows/landscape-bundles.yml'
       - 'scripts/landmark-coverage.mjs'
       - 'src/lib/scenery/landmarkCoverage.ts'
+      - 'src/lib/adapters/overpassEndpoints.ts'
+      - 'scripts/landscapeCatalogue.mjs'
+      - 'scripts/landscape-bundle-index.mjs'
+      - 'scripts/landscape-catalogue-diff.mjs'
 
 permissions:
   contents: read
@@ -142,10 +153,28 @@ jobs:
             git archive FETCH_HEAD | tar -x -C existing
           fi
 
+      # #1327 FR2 — on a catalogue push, only the courses it added or edited.
+      - name: Courses the catalogue change asks for
+        id: changed
+        if: github.event_name == 'push'
+        run: |
+          set -eu
+          before="${{ github.event.before }}"
+          if [ -n "$before" ] && [ "$before" != "0000000000000000000000000000000000000000" ] && git fetch --depth 1 origin "$before" 2>/dev/null; then
+            git show "$before:public/assets/rownative/rownative-index.json" > catalogue-before.json 2>/dev/null || echo '[]' > catalogue-before.json
+          else
+            echo '[]' > catalogue-before.json
+          fi
+          echo "courses=$(node scripts/landscape-catalogue-diff.mjs catalogue-before.json public/assets/rownative/rownative-index.json)" >> "$GITHUB_OUTPUT"
+
       - name: Bake
         run: |
           set -eu
           args="--shard ${{ matrix.shard }}/8 --out out/${BUNDLE_SCHEMA} --existing existing/${BUNDLE_SCHEMA} --max-age-days 30 --report out/report-${{ matrix.shard }}.json"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            if [ -z "${{ steps.changed.outputs.courses }}" ]; then echo "The catalogue change added or edited no course: nothing to bake."; exit 0; fi
+            args="$args --courses ${{ steps.changed.outputs.courses }}"
+          fi
           if [ -n "${{ inputs.courses }}" ]; then args="$args --courses ${{ inputs.courses }}"; fi
           if [ "${{ inputs.force }}" = "true" ]; then args="$args --force"; fi
           npx vite-node scripts/bake-landscape-bundles.ts -- $args
@@ -205,7 +234,10 @@ jobs:
           set -eu
           mkdir -p "published/${BUNDLE_SCHEMA}"
           if [ -d "shards/${BUNDLE_SCHEMA}" ]; then cp shards/${BUNDLE_SCHEMA}/*.json "published/${BUNDLE_SCHEMA}/" 2>/dev/null || true; fi
-          node scripts/landscape-bundle-index.mjs "published/${BUNDLE_SCHEMA}"
+          # #1327 FR1 / FR3 — prune courses that left the catalogue, and name
+          # every catalogue course that still has no bundle, with the reason.
+          shopt -s nullglob
+          node scripts/landscape-bundle-index.mjs "published/${BUNDLE_SCHEMA}" --catalogue public/assets/rownative/rownative-index.json --prune --reports shards/report-*.json
           cat > published/README.md <<'EOF'
           # Landscape bundles (#1181)
 
