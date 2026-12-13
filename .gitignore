@@ -116,6 +116,9 @@ tools/sample-session*
 # are how a review starts from what the last one learned rather than scratch.
 !.claude/agents/
 !.claude/agents/*.md
+# Vendored skills from MaximumTrainer/agent-skills (skill-exchange keeps the
+# manifest) are shared too.
+!.claude/skills/
 screenshots/webgpu-rower/t000.png
 screenshots/webgpu-rower/t040.png
 screenshots/webgpu-rower/t080.png
