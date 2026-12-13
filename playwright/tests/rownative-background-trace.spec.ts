@@ -8,6 +8,7 @@ import { test, expect, type Page } from '../fixtures/crash-watch';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { isOverpassUrl } from './helpers/overpass';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mockBluetoothPath = path.resolve(__dirname, '../mock-bluetooth.js');
@@ -55,7 +56,7 @@ async function bootstrap(page: Page, overpass: 'river' | 'busy') {
   await page.route('**/rownative.icu/api/**', (route) => route.abort());
   // The browser checks CORS on a fulfilled cross-origin answer too.
   const headers = { 'Access-Control-Allow-Origin': '*' };
-  await page.route((url) => url.hostname === 'overpass-api.de', async (route) => {
+  await page.route((url) => isOverpassUrl(url), async (route) => {
     if (overpass === 'busy') {
       await route.fulfill({ status: 502, contentType: 'text/plain', headers, body: 'at capacity' });
       return;
