@@ -1424,7 +1424,7 @@ export const createRideScene = async (
   };
   let firstFrameDrawn = false;
   const frameOnce = (force = false): void => {
-    if (!force && graph.busy(performance.now())) return; // #1184 — GPU still holds 2 frames.
+    if (!force && graph.busy(performance.now())) return; // #1184 — the GPU queue is full.
     drawFrame();
     if (firstFrameDrawn || disposed) return;
     firstFrameDrawn = true;

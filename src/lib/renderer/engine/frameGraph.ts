@@ -82,10 +82,15 @@ export interface Pass {
  * one. With vsync off (the laptop's free-running pacing run, 300–400 fps on a
  * 30 Hz panel) nothing else holds the CPU back, so the swap chain's present
  * queue filled about once a second and Chrome's GPU process blocked in
- * Present for 50–270 ms. Two in flight keeps the GPU fed without letting
- * frames pile up behind it. At vsync it never triggers.
+ * Present for 50–270 ms. At vsync it never triggers.
+ *
+ * Three, not two: Chrome reports `onSubmittedWorkDone` 16–20 ms after a
+ * frame's submit, even when the GPU finished it in 1–3 ms. With two in
+ * flight, every other frame waited on that report, and free-run p95 rose
+ * to ~20 ms at every tier (laptop, 13 Dec 2026). The cap is there to stop
+ * a runaway queue, not to pace frames.
  */
-export const MAX_FRAMES_IN_FLIGHT = 2;
+export const MAX_FRAMES_IN_FLIGHT = 3;
 /**
  * A frame whose `onSubmittedWorkDone` hasn't resolved after this long stops
  * counting, so a promise that never settles can't freeze the row.
