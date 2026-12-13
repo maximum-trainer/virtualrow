@@ -282,6 +282,11 @@ class PM5 {
     const data = {
       elapsedTime: (v[o + 0] + (v[o + 1] << 8) + (v[o + 2] << 16)) * 0.01,
       distance: (v[o + 3] + (v[o + 4] << 8) + (v[o + 5] << 16)) * 0.1,
+      // Concept2 BT spec: byte 7 interval type (2 = rest), byte 8 workout
+      // state (3 = interval rest). On an interval workout elapsed time and
+      // distance are per interval and keep counting into the rest (#1124).
+      intervalType: v[o + 7],
+      workoutState: v[o + 8],
       strokeState: v[o + 10],
     };
     return data;
