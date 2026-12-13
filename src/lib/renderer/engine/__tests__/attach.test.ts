@@ -76,7 +76,7 @@ describe('attach', () => {
     const drained = renderer._liveDevice.__log.drainedAfterSubmits;
     expect(drained.length).toBeGreaterThanOrEqual(2);
     expect(drained[0]).toBeGreaterThanOrEqual(1);
-    expect(drained[1]).toBeGreaterThan(drained[0]);
+    expect(drained[1]).toBeGreaterThan(drained[0]!);
     renderer.dispose();
   });
 
@@ -294,8 +294,8 @@ describe('attach', () => {
       }
       expect(scenery.reveals.map((r) => r.id)).toEqual(['b04-boat-rack-outdoor']);
       const reveal = scenery.reveals[0];
-      expect(reveal.registeredAtFrame).toBe(scenery.frame);
-      expect(reveal.revealAlpha).toBe(0);
+      expect(reveal!.registeredAtFrame).toBe(scenery.frame);
+      expect(reveal!.revealAlpha).toBe(0);
       expect(scenery.registered).toBeGreaterThanOrEqual(1);
       renderer.dispose();
     } finally {
@@ -1467,7 +1467,7 @@ describe('the fleet rows the scull GLB (#713)', () => {
       // #713 D5a — each member wears its own kit, never the player's (default navy) top.
       const navy = DEFAULT_CREW_PALETTE.top;
       for (const m of fleet.members) {
-        expect(Math.hypot(m.kit.top[0] - navy[0], m.kit.top[1] - navy[1], m.kit.top[2] - navy[2])).toBeGreaterThan(0.05);
+        expect(Math.hypot(m.kit.top[0]! - navy[0], m.kit.top[1]! - navy[1], m.kit.top[2]! - navy[2])).toBeGreaterThan(0.05);
         expect(['short', 'long', 'buzz', 'bun']).toContain(m.kit.hairstyle);
         expect(['none', 'cap', 'visor', 'beanie']).toContain(m.kit.hat);
       }

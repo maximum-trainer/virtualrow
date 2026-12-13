@@ -131,9 +131,9 @@ describe('mergeSceneryPrimitives', () => {
     expect(lifted[3]).toBe(1);
     expect(lifted[7]).toBe(1);
     // Leaf stays greenest channel; trunk stays reddest — hue is preserved.
-    expect(lifted[1]).toBeGreaterThan(lifted[0]);
-    expect(lifted[1]).toBeGreaterThan(lifted[2]);
-    expect(lifted[4]).toBeGreaterThan(lifted[5]);
+    expect(lifted[1]).toBeGreaterThan(lifted[0]!);
+    expect(lifted[1]).toBeGreaterThan(lifted[2]!);
+    expect(lifted[4]).toBeGreaterThan(lifted[5]!);
     // The gain actually brightens (so trees aren't crushed to near-black).
     expect(VEGETATION_ALBEDO_GAIN).toBeGreaterThan(1);
     // Original buffer is untouched (pure).
@@ -182,7 +182,7 @@ describe('vegetationLook (#847 FR3, FR5)', () => {
     const look = vegetationLook(colors, uvs, false);
     expect(Array.from(look.colors.slice(0, 3))).toEqual([0.102, 0.068, 0.042].map((c) => Math.fround(c) * VEGETATION_ALBEDO_GAIN).map(Math.fround));
     const crown = crownColour([colors[4], colors[5], colors[6]]);
-    for (let c = 0; c < 3; c += 1) expect(look.colors[4 + c]).toBeCloseTo(crown[c], 5);
+    for (let c = 0; c < 3; c += 1) expect(look.colors[4 + c]).toBeCloseTo(crown[c]!, 5);
     expect(look.uvs[2]).toBe(0);
     expect(look.uvs[5]).toBe(LEAF_CODE_DECIDUOUS);
     expect(vegetationLook(colors, uvs, true).uvs[5]).toBe(LEAF_CODE_EVERGREEN);
@@ -201,7 +201,7 @@ describe('tierFLook (#1132)', () => {
       [0.165, 0.09, 0.05].map((c) => Math.fround(c) * TIER_F_ROCK_GAIN).map(Math.fround),
     );
     const crown = crownColour([colors[4], colors[5], colors[6]]);
-    for (let c = 0; c < 3; c += 1) expect(look.colors[4 + c]).toBeCloseTo(crown[c], 5);
+    for (let c = 0; c < 3; c += 1) expect(look.colors[4 + c]).toBeCloseTo(crown[c]!, 5);
     expect(look.uvs[2]).toBe(0);
     expect(look.uvs[5]).toBe(LEAF_CODE_DECIDUOUS);
   });

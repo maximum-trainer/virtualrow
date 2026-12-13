@@ -69,14 +69,14 @@ describe('RowBreakdown', () => {
     render(RowBreakdown, { session: session() });
     const table = screen.getByRole('table', { name: 'Splits' });
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual([
+    expect(rows.map((r) => within(r).getAllByRole('cell')[0]!.textContent)).toEqual([
       '500 m',
       '1 000 m',
       '1 500 m',
       '2 000 m',
     ]);
-    expect(within(rows[0]).getByText('2:05')).toBeTruthy();
-    expect(within(rows[0]).getByText('26')).toBeTruthy();
+    expect(within(rows[0]!).getByText('2:05')).toBeTruthy();
+    expect(within(rows[0]!).getByText('26')).toBeTruthy();
   });
 
   it('draws the row as a chart', () => {

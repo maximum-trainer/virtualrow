@@ -72,7 +72,7 @@ describe('buildingMaterialFor (#846 FR8)', () => {
       street.map((id) => {
         const slot = buildingPaletteFor(id, 'residential');
         const m = buildingMaterialFor(id);
-        return `${slot}:${BUILDING_MATERIAL_SLICES[0].facades[m.facade]}:${BUILDING_MATERIAL_SLICES[0].roofs[m.roof]}`;
+        return `${slot}:${BUILDING_MATERIAL_SLICES[0]!.facades[m.facade]}:${BUILDING_MATERIAL_SLICES[0]!.roofs[m.roof]}`;
       }),
     );
     expect(looks.size).toBeGreaterThanOrEqual(4);

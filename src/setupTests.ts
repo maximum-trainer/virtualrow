@@ -21,8 +21,8 @@ class MockIntersectionObserver implements IntersectionObserver {
   disconnect(): void {}
   takeRecords(): IntersectionObserverEntry[] { return []; }
 }
-(globalThis as Record<string, unknown>).ResizeObserver = MockResizeObserver;
-(globalThis as Record<string, unknown>).IntersectionObserver = MockIntersectionObserver;
+(globalThis as Record<string, unknown>)['ResizeObserver'] = MockResizeObserver;
+(globalThis as Record<string, unknown>)['IntersectionObserver'] = MockIntersectionObserver;
 
 // Some jsdom builds expose `localStorage` as a bare object with no Storage
 // methods, so anything that persists state throws on first use. Node 22+ also

@@ -48,7 +48,7 @@ describe('biomeForTags fallback chain (#712 FR7)', () => {
     expect(log).toHaveBeenCalledTimes(1);
     biomeForTags({ natural: 'glacier' }, 'route-2', log);
     expect(log).toHaveBeenCalledTimes(2);
-    expect(log.mock.calls[0][0]).toContain('natural=glacier');
+    expect(log.mock.calls[0]![0]).toContain('natural=glacier');
   });
 
   it('is the bank default with none of its keys', () => {

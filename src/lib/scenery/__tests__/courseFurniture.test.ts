@@ -330,8 +330,8 @@ describe('#909 — placeFurniture honours authored offset, orientation and scale
     const buoy = buoys[buoys.length - 1];
     expect(buoy).toBeDefined();
     // Still on the lane, not 160 m out; tangent-aligned; no scale override.
-    expect(Math.abs(buoy.position[0])).toBeLessThan(10);
-    expect(buoy.rotationY).toBeCloseTo(Math.PI, 6);
-    expect(buoy.scale).toBeUndefined();
+    expect(Math.abs(buoy!.position[0])).toBeLessThan(10);
+    expect(buoy!.rotationY).toBeCloseTo(Math.PI, 6);
+    expect(buoy!.scale).toBeUndefined();
   });
 });

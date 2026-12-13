@@ -43,7 +43,7 @@ describe('GhostPicker.svelte', () => {
       bestPace: 120,
     });
     const radios = container.querySelectorAll('input[type="radio"][name="ghost"]');
-    await fireEvent.change(radios[1]);
+    await fireEvent.change(radios[1]!);
     expect(onChange).toHaveBeenCalledWith({ kind: 'best' });
   });
 

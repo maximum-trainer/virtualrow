@@ -18,9 +18,9 @@ const FOV = (55 * Math.PI) / 180;
 
 /** Project a view-space point and return CSS-px screen coordinates. */
 const toScreen = (proj: Float32Array, p: [number, number, number], w: number, h: number): [number, number] => {
-  const cx = proj[0] * p[0] + proj[4] * p[1] + proj[8] * p[2] + proj[12];
-  const cy = proj[1] * p[0] + proj[5] * p[1] + proj[9] * p[2] + proj[13];
-  const cw = proj[3] * p[0] + proj[7] * p[1] + proj[11] * p[2] + proj[15];
+  const cx = proj[0]! * p[0] + proj[4]! * p[1] + proj[8]! * p[2] + proj[12]!;
+  const cy = proj[1]! * p[0] + proj[5]! * p[1] + proj[9]! * p[2] + proj[13]!;
+  const cw = proj[3]! * p[0] + proj[7]! * p[1] + proj[11]! * p[2] + proj[15]!;
   return [((cx / cw + 1) / 2) * w, ((1 - cy / cw) / 2) * h];
 };
 

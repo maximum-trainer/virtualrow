@@ -30,7 +30,7 @@ describe('paintFoliageAtlas (#917 FR1)', () => {
     const atlas = paintFoliageAtlas(layerSize);
     const s = 2;
     const v = 3;
-    const base = paintFoliage(FOLIAGE_SHAPES[s], tile, v);
+    const base = paintFoliage(FOLIAGE_SHAPES[s]!, tile, v);
 
     const layerStride = layerSize * layerSize * 4;
     const rowStride = layerSize * 4;
@@ -42,7 +42,7 @@ describe('paintFoliageAtlas (#917 FR1)', () => {
     for (let y = 0; y < tile; y += 1) {
       const srcOff = y * tile * 4;
       const dstOff = layer * layerStride + (dstY0 + y) * rowStride + dstX0 * 4;
-      expect([...atlas.mips[0].pixels.subarray(dstOff, dstOff + tile * 4)]).toEqual(
+      expect([...atlas.mips[0]!.pixels.subarray(dstOff, dstOff + tile * 4)]).toEqual(
         [...base.subarray(srcOff, srcOff + tile * 4)],
       );
     }
@@ -52,10 +52,10 @@ describe('paintFoliageAtlas (#917 FR1)', () => {
     const atlas = paintFoliageAtlas(layerSize);
     const s = 2;
     const v = 3;
-    const base = paintFoliage(FOLIAGE_SHAPES[s], tile, v);
+    const base = paintFoliage(FOLIAGE_SHAPES[s]!, tile, v);
     const mip1Tile = buildFoliageMips(base, tile)[0];
-    const mipLayerSize = atlas.mips[1].size;
-    const mipTile = mip1Tile.size;
+    const mipLayerSize = atlas.mips[1]!.size;
+    const mipTile = mip1Tile!.size;
     expect(mipTile).toBe(mipLayerSize / FOLIAGE_VARIANT_GRID);
 
     const qx = v & 1;
@@ -68,8 +68,8 @@ describe('paintFoliageAtlas (#917 FR1)', () => {
     for (let y = 0; y < mipTile; y += 1) {
       const srcOff = y * mipTile * 4;
       const dstOff = layer * layerStride + (dstY0 + y) * rowStride + dstX0 * 4;
-      expect([...atlas.mips[1].pixels.subarray(dstOff, dstOff + mipTile * 4)]).toEqual(
-        [...mip1Tile.pixels.subarray(srcOff, srcOff + mipTile * 4)],
+      expect([...atlas.mips[1]!.pixels.subarray(dstOff, dstOff + mipTile * 4)]).toEqual(
+        [...mip1Tile!.pixels.subarray(srcOff, srcOff + mipTile * 4)],
       );
     }
   });
@@ -77,7 +77,7 @@ describe('paintFoliageAtlas (#917 FR1)', () => {
   it('paints on the calling thread when no worker is available', async () => {
     const painter = createFoliageAtlasPainter({});
     const atlas = await painter.paint(layerSize);
-    expect(atlas.mips[0].pixels.length).toBe(layerSize * layerSize * 4 * layers);
+    expect(atlas.mips[0]!.pixels.length).toBe(layerSize * layerSize * 4 * layers);
     painter.dispose();
   });
 

@@ -23,7 +23,7 @@ describe('HeartRateBluetoothService', () => {
     // @ts-expect-error access private for test injection
     svc.handleHRNotification({ target: { value: buildHRMeasurement(72) } } as unknown as Event);
     expect(listener).toHaveBeenCalled();
-    const callArg = listener.mock.calls[0][0];
+    const callArg = listener.mock.calls[0]![0];
     expect(callArg.bpm).toBe(72);
   });
 
@@ -35,7 +35,7 @@ describe('HeartRateBluetoothService', () => {
     // @ts-expect-error private access for controlled test
     svc.handleHRNotification({ target: { value: buildHRMeasurement(140, true) } } as unknown as Event);
     expect(listener).toHaveBeenCalled();
-    expect(listener.mock.calls[0][0].bpm).toBe(140);
+    expect(listener.mock.calls[0]![0].bpm).toBe(140);
   });
 
   it('stores samples and enforces length cap', () => {

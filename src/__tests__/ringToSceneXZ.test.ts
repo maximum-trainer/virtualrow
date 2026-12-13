@@ -17,8 +17,8 @@ describe('ringToSceneXZ', () => {
       [origin, { lat: 51.51, lng: -0.1 }, { lat: 51.5, lng: -0.09 }],
       origin,
     );
-    expect(p.x).toBeCloseTo(0, 6);
-    expect(p.z).toBeCloseTo(0, 6);
+    expect(p!.x).toBeCloseTo(0, 6);
+    expect(p!.z).toBeCloseTo(0, 6);
   });
 
   it('places a point ~111m north of origin at a NEGATIVE Z (−Z = north)', () => {
@@ -27,8 +27,8 @@ describe('ringToSceneXZ', () => {
     const [, p] = ringToSceneXZ([origin, north, { lat: 51.5, lng: -0.099 }], origin);
     // 0.001° latitude ≈ 111.3 m. Scaled by SCENE_SCALE.
     const expected = -111.3 * SCENE_SCALE;
-    expect(p.z).toBeCloseTo(expected, 0);
-    expect(p.x).toBeCloseTo(0, 0);
+    expect(p!.z).toBeCloseTo(expected, 0);
+    expect(p!.x).toBeCloseTo(0, 0);
   });
 
   it('returns [] for a ring shorter than 3 vertices', () => {

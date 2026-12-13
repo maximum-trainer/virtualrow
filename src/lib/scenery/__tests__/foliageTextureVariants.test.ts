@@ -25,7 +25,7 @@ const hash = (pixels: Uint8ClampedArray): string => {
   // string; any single-pixel change produces a different string.
   let acc = 2166136261 >>> 0;
   for (let i = 0; i < pixels.length; i += 1) {
-    acc = Math.imul(acc, 16777619) ^ pixels[i];
+    acc = Math.imul(acc, 16777619) ^ pixels[i]!;
   }
   return (acc >>> 0).toString(16);
 };

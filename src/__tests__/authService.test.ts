@@ -50,7 +50,7 @@ async function readAuthCookiePayload() {
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
+    binary += String.fromCharCode(bytes[i]!);
   }
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
@@ -559,7 +559,7 @@ describe('AuthService', () => {
       await service.handleCallback('auth-code', 'valid-state');
       const parsed = JSON.parse(sessionStorage.getItem('vr_auth_user')!) as Record<string, unknown>;
       expect(parsed).not.toHaveProperty('gender');
-      expect(parsed.id).toBe('i123');
+      expect(parsed['id']).toBe('i123');
       expect(service.getUser()?.gender).toBe('female');
       const cookie = await readAuthCookiePayload();
       expect(cookie?.user.gender).toBe('female');
@@ -849,7 +849,7 @@ describe('AuthService', () => {
       expect(result?.id).toBe('i777');
       expect(result?.name).toBe('Current Rower');
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(fetchMock.mock.calls[1][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/0`);
+      expect(fetchMock.mock.calls[1]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/0`);
       expect(service.getLastError()).toBeNull();
     });
 
@@ -868,8 +868,8 @@ describe('AuthService', () => {
       expect(result).not.toBeNull();
       expect(result?.id).toBe('i777');
       expect(fetchMock).toHaveBeenCalledTimes(3);
-      expect(fetchMock.mock.calls[1][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/777`);
-      expect(fetchMock.mock.calls[2][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/i777`);
+      expect(fetchMock.mock.calls[1]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/777`);
+      expect(fetchMock.mock.calls[2]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/i777`);
     });
 
     it('succeeds immediately with numeric athlete_id when numeric path works', async () => {
@@ -883,7 +883,7 @@ describe('AuthService', () => {
 
       expect(result).not.toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(fetchMock.mock.calls[1][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/777`);
+      expect(fetchMock.mock.calls[1]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/777`);
     });
 
     it('does NOT fall back to /proxy/api/v1/athlete when athlete-specific endpoint returns 405', async () => {
@@ -914,8 +914,8 @@ describe('AuthService', () => {
 
       expect(result).not.toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(3);
-      expect(fetchMock.mock.calls[1][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/777`);
-      expect(fetchMock.mock.calls[2][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/i777`);
+      expect(fetchMock.mock.calls[1]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/777`);
+      expect(fetchMock.mock.calls[2]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/i777`);
     });
 
     it('returns null when both numeric and i-prefixed paths fail', async () => {
@@ -1012,7 +1012,7 @@ describe('AuthService', () => {
       expect(cookiePayload?.expiresAt).toBeGreaterThan(Date.now());
       // The profile request URL must include the athlete_id — verifying the
       // token → profile handoff worked end-to-end
-      expect(fetchMock.mock.calls[1][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/${returnedAthleteId}`);
+      expect(fetchMock.mock.calls[1]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/${returnedAthleteId}`);
       // No user-facing error must be set
       expect(service.getLastError()).toBeNull();
     });
@@ -1056,8 +1056,8 @@ describe('AuthService', () => {
       expect(cookiePayload?.user.id).toBe(iPrefixedAthleteId);
       // Verify the profile request sequence: first numeric, then i-prefixed
       expect(fetchMock).toHaveBeenCalledTimes(3);
-      expect(fetchMock.mock.calls[1][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/${numericAthleteId}`);
-      expect(fetchMock.mock.calls[2][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/${iPrefixedAthleteId}`);
+      expect(fetchMock.mock.calls[1]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/${numericAthleteId}`);
+      expect(fetchMock.mock.calls[2]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/${iPrefixedAthleteId}`);
       expect(service.getLastError()).toBeNull();
     });
 
@@ -1090,7 +1090,7 @@ describe('AuthService', () => {
       expect(cookiePayload?.athleteId).toBe(resolvedAthleteId);
       expect(cookiePayload?.user.id).toBe(resolvedAthleteId);
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(fetchMock.mock.calls[1][0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/0`);
+      expect(fetchMock.mock.calls[1]![0]).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/0`);
       expect(service.getLastError()).toBeNull();
     });
   });

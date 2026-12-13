@@ -131,7 +131,7 @@ describe('recorded real landscapes (#762 AC-R2)', () => {
         closest = Math.min(closest, d);
         if (d <= WATER_FLAT_M) {
           near += 1;
-          expect(Math.abs(h), `course ${r.courseId} (${col},${row})`).toBeLessThanOrEqual(2);
+          expect(Math.abs(h!), `course ${r.courseId} (${col},${row})`).toBeLessThanOrEqual(2);
         }
       }
     }

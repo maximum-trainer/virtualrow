@@ -98,9 +98,9 @@ describe('scenery manifest schema (#891 FR6 / AC6)', () => {
     expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#');
     expect(schema.type).toBe('object');
     expect(schema.required).toEqual(['totalBytes', 'models']);
-    expect(schema.definitions?.entry).toBeDefined();
-    expect(schema.definitions?.footprint).toBeDefined();
-    expect(schema.definitions?.lod1).toBeDefined();
+    expect(schema.definitions?.['entry']).toBeDefined();
+    expect(schema.definitions?.['footprint']).toBeDefined();
+    expect(schema.definitions?.['lod1']).toBeDefined();
   });
 
   it('the shipped manifest validates against the schema', () => {

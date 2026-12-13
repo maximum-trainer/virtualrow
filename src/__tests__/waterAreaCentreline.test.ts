@@ -85,7 +85,7 @@ describe('deriveAreaCentreline', () => {
 });
 
 describe('parseWaterAreas', () => {
-  const geom = (r: WaterRing) => [...r, r[0]].map((c) => ({ lat: c.lat, lon: c.lng }));
+  const geom = (r: WaterRing) => [...r, r[0]].map((c) => ({ lat: c!.lat, lon: c!.lng }));
 
   it('reads closed ways as rings and drops open ones', () => {
     const rings = parseWaterAreas([

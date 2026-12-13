@@ -172,8 +172,8 @@ describe('createSceneryMeshPass', () => {
     // One drawIndexed per registered-with-instances mesh.
     expect(drawIndexed).toHaveBeenCalledTimes(2);
     // 3 indices per mesh, 2 instances for buoy, 1 for post.
-    expect(drawIndexed.mock.calls[0][1]).toBe(2);
-    expect(drawIndexed.mock.calls[1][1]).toBe(1);
+    expect(drawIndexed.mock.calls[0]![1]).toBe(2);
+    expect(drawIndexed.mock.calls[1]![1]).toBe(1);
     expect(end).toHaveBeenCalled();
   });
 
@@ -232,7 +232,7 @@ describe('createSceneryMeshPass', () => {
       swapView: {},
       depthView: {},
     } as unknown as Parameters<typeof p.encode>[0]);
-    expect(drawIndexed.mock.calls[0][0]).toBe(3);
+    expect(drawIndexed.mock.calls[0]![0]).toBe(3);
   });
 
   it('uploads a supplied per-vertex colour buffer verbatim', async () => {
@@ -368,14 +368,14 @@ describe('createSceneryMeshPass', () => {
       p.register(makeInput({ id: 'boathouse', revealAt: 42.5 }));
       const w = revealWrites(queue);
       expect(w).toHaveLength(1);
-      expect(Array.from(w[0][2]).slice(0, 4)).toEqual([42.5, SCENERY_REVEAL_SECONDS, SCENERY_VISIBILITY_METRES, 0]);
+      expect(Array.from(w[0]![2]).slice(0, 4)).toEqual([42.5, SCENERY_REVEAL_SECONDS, SCENERY_VISIBILITY_METRES, 0]);
     });
 
     it('draws a mesh registered without revealAt at full opacity from the first frame', async () => {
       const { device, queue } = makeDevice();
       const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
       p.register(makeInput({ id: 'boat' }));
-      expect(revealWrites(queue)[0][2][0]).toBe(ALWAYS_REVEALED);
+      expect(revealWrites(queue)[0]![2][0]).toBe(ALWAYS_REVEALED);
     });
 
     it('destroys the reveal buffer on dispose', async () => {
@@ -445,18 +445,18 @@ describe('createSceneryMeshPass', () => {
       ]);
       const w = writes(queue).slice(before);
       expect(w).toHaveLength(1);
-      expect(w[0][1]).toBe(0);
+      expect(w[0]![1]).toBe(0);
       const both = copies[copies.length - 1];
-      expect(both.length).toBe(2 * 28);
+      expect(both!.length).toBe(2 * 28);
       // An unstyled instance keeps its authored colour, fully opaque, unpainted.
       // fx.w is the share of the distance haze it takes: all of it by default.
-      expect(Array.from(both.slice(16, 28))).toEqual([0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0]);
-      expect(Array.from(both.slice(28 + 16, 28 + 24)).map((v) => Number(v.toFixed(3)))).toEqual([0.6, 1, 0.3, 1, 0.6, 0.8, 1, 1]);
+      expect(Array.from(both!.slice(16, 28))).toEqual([0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0]);
+      expect(Array.from(both!.slice(28 + 16, 28 + 24)).map((v) => Number(v.toFixed(3)))).toEqual([0.6, 1, 0.3, 1, 0.6, 0.8, 1, 1]);
       p.setInstances('hull', [{ model: mat4Identity(mat4()), tint: [0, 0, 0, 1], haze: 0 }]);
-      expect(copies[copies.length - 1][23]).toBe(0);
+      expect(copies[copies.length - 1]![23]).toBe(0);
       // #1142 FR3 — a blade's paint rides in the fourth vec4, exactly.
       p.setInstances('hull', [{ model: mat4Identity(mat4()), paint: [2, 0x1f4d35, 0xf2f2f0, 0] }]);
-      expect(Array.from(copies[copies.length - 1].slice(24, 28))).toEqual([2, 0x1f4d35, 0xf2f2f0, 0]);
+      expect(Array.from(copies[copies.length - 1]!.slice(24, 28))).toEqual([2, 0x1f4d35, 0xf2f2f0, 0]);
     });
 
     it('draws opaque instances first and translucent ones after, with their own pipeline', async () => {
@@ -477,7 +477,7 @@ describe('createSceneryMeshPass', () => {
         [1, 1], // oar: ghost
       ]);
       expect(setPipeline).toHaveBeenCalledTimes(2);
-      expect(setPipeline.mock.calls[0][0]).not.toBe(setPipeline.mock.calls[1][0]);
+      expect(setPipeline.mock.calls[0]![0]).not.toBe(setPipeline.mock.calls[1]![0]);
     });
 
     it('builds the translucent pipeline with alpha blending and no depth write', async () => {
@@ -487,7 +487,7 @@ describe('createSceneryMeshPass', () => {
       const translucent = descs.find((d) => d.label === 'sceneryMesh-translucent');
       expect(translucent).toBeDefined();
       expect(translucent!.depthStencil?.depthWriteEnabled).toBe(false);
-      expect((translucent!.fragment!.targets as GPUColorTargetState[])[0].blend?.color.dstFactor).toBe('one-minus-src-alpha');
+      expect((translucent!.fragment!.targets as GPUColorTargetState[])[0]!.blend?.color.dstFactor).toBe('one-minus-src-alpha');
     });
 
     it('skips the translucent pipeline when nothing is translucent', async () => {
@@ -548,7 +548,7 @@ describe('instance groups', () => {
     }
     const groupBuffer = (device.createBuffer as unknown as { mock: { results: { value: GPUBuffer }[] } }).mock.results
       .map((r) => r.value)
-      .find((_, k) => ((device.createBuffer as unknown as { mock: { calls: [GPUBufferDescriptor][] } }).mock.calls[k][0].label === 'sceneryMesh:scull-inst'));
+      .find((_, k) => ((device.createBuffer as unknown as { mock: { calls: [GPUBufferDescriptor][] } }).mock.calls[k]![0].label === 'sceneryMesh:scull-inst'));
     expect(groupBuffer).toBeDefined();
 
     const before = calls.length;
@@ -572,7 +572,7 @@ describe('instance groups', () => {
     const entries = bindGroups
       .map((d) => d as GPUBindGroupDescriptor)
       .filter((d) => /^sceneryMesh:g:\d-bg$/.test(d.label ?? ''))
-      .map((d) => (Array.from(d.entries)[0].resource as GPUBufferBinding));
+      .map((d) => (Array.from(d.entries)[0]!.resource as GPUBufferBinding));
     expect(entries.map((e) => e.offset)).toEqual([0, 256, 512]);
     expect(entries.every((e) => e.buffer === groupBuffer && e.size === 2 * SCENERY_INSTANCE_BYTES)).toBe(true);
 
@@ -663,7 +663,7 @@ describe('shadow receive (#734 FR4)', () => {
   it('samples the shadow atlas at group 2 with a normal offset when receiving', async () => {
     const { device } = makeDevice();
     await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), receiveShadows: true });
-    const code = (device.createShaderModule as unknown as { mock: { calls: [{ code: string }][] } }).mock.calls[0][0].code;
+    const code = (device.createShaderModule as unknown as { mock: { calls: [{ code: string }][] } }).mock.calls[0]![0].code;
     expect(code).toContain('@group(2) @binding(1) var shadowAtlas: texture_depth_2d;');
     expect(code).not.toContain('@group(1) @binding(1) var shadowAtlas');
     expect(code).toMatch(/fn sceneryShadow\([^)]*\) -> f32 \{\s*return sampleShadow\(worldPos \+ n \* 0\.080, viewZ\);/);
@@ -674,7 +674,7 @@ describe('shadow receive (#734 FR4)', () => {
   it('keeps basic/low as before: no atlas, every point fully lit', async () => {
     const { device } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
-    const code = (device.createShaderModule as unknown as { mock: { calls: [{ code: string }][] } }).mock.calls[0][0].code;
+    const code = (device.createShaderModule as unknown as { mock: { calls: [{ code: string }][] } }).mock.calls[0]![0].code;
     expect(code).not.toContain('shadowAtlas');
     expect(code).toMatch(/fn sceneryShadow\([^)]*\) -> f32 \{\s*return 1\.0;/);
     expect(p.receivesShadows).toBe(false);
@@ -694,7 +694,7 @@ describe('shadow receive (#734 FR4)', () => {
     p.setShadow(shadow);
     const shadowGroups = (bindGroups as GPUBindGroupDescriptor[]).filter((d) => String(d.label).includes('shadow'));
     expect(shadowGroups.map((d) => d.label)).toEqual(['sceneryMesh-shadow', 'sceneryMesh-translucent-shadow']);
-    expect([...shadowGroups[0].entries].map((e) => e.binding)).toEqual([0, 1, 2]);
+    expect([...shadowGroups[0]!.entries].map((e) => e.binding)).toEqual([0, 1, 2]);
     const { setBindGroup, drawIndexed } = encodeWith(p);
     expect(drawIndexed).toHaveBeenCalled();
     // Opaque pipeline and translucent pipeline each set group 2.
@@ -739,14 +739,14 @@ describe('culling by cell (#727)', () => {
     // Stored cell by cell: the two ahead are contiguous.
     const written = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)![2] as Float32Array;
     const zs = [0, 1, 2, 3].map((k) => written[k * 28 + 14]);
-    expect(zs.slice(0, 2).every((z) => z < 0) || zs.slice(2).every((z) => z < 0)).toBe(true);
+    expect(zs.slice(0, 2).every((z) => z! < 0) || zs.slice(2).every((z) => z! < 0)).toBe(true);
     // No view yet: everything.
     expect(encodeAll(p).drawIndexed.mock.calls.map((c) => c[1])).toEqual([4]);
     p.setView(lookingNorth());
     const { drawIndexed } = encodeAll(p);
     expect(drawIndexed).toHaveBeenCalledTimes(1);
-    expect(drawIndexed.mock.calls[0][1]).toBe(2);
-    expect(zs[drawIndexed.mock.calls[0][4]]).toBeLessThan(0);
+    expect(drawIndexed.mock.calls[0]![1]).toBe(2);
+    expect(zs[drawIndexed.mock.calls[0]![4]]).toBeLessThan(0);
     expect(p.stats.instances).toBe(2);
   });
 
@@ -764,7 +764,7 @@ describe('culling by cell (#727)', () => {
     expect(seen.find(([id]) => id === 'buoy-ish')?.[1]).toEqual([0, 1]);
     // Looking south instead (z mirrored): the tree behind is now in view.
     const south = lookingNorth();
-    south[8] = -south[8]; south[10] = -south[10]; south[11] = 1;
+    south[8] = -south[8]!; south[10] = -south[10]!; south[11] = 1;
     const seenSouth: string[] = [];
     p.forEachShadowCasterIn(south, (m) => seenSouth.push(m.id));
     expect(seenSouth).toContain('tree');

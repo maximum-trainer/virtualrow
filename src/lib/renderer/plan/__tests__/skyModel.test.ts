@@ -10,9 +10,9 @@ import {
 
 /** CIE76 colour difference between two linear-sRGB colours. */
 const lab = ([r, g, b]: readonly number[]): [number, number, number] => {
-  const x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
-  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  const z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const x = (0.4124 * r! + 0.3576 * g! + 0.1805 * b!) / 0.95047;
+  const y = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  const z = (0.0193 * r! + 0.1192 * g! + 0.9505 * b!) / 1.08883;
   const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
   return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
 };
@@ -42,8 +42,8 @@ describe('skyRadianceAt (#893 FR1, AC2)', () => {
     const mid = skyRadianceAt(skyModelStateFor(61 * RAD), 40 * RAD, 50 * RAD);
     const hi = skyRadianceAt(skyModelStateFor(62 * RAD), 40 * RAD, 50 * RAD);
     for (let c = 0; c < 3; c += 1) {
-      expect(mid[c]).toBeGreaterThanOrEqual(Math.min(lo[c], hi[c]) - 1e-9);
-      expect(mid[c]).toBeLessThanOrEqual(Math.max(lo[c], hi[c]) + 1e-9);
+      expect(mid[c]).toBeGreaterThanOrEqual(Math.min(lo[c]!, hi[c]!) - 1e-9);
+      expect(mid[c]).toBeLessThanOrEqual(Math.max(lo[c]!, hi[c]!) + 1e-9);
     }
   });
 });
@@ -73,6 +73,6 @@ describe('skyRadiance (#893 FR1)', () => {
     const out = new Float32Array(SKY_MODEL_FLOATS);
     packSkyModel(skyModelStateFor(45 * RAD), out);
     const state = skyModelStateFor(45 * RAD);
-    for (let c = 0; c < 3; c += 1) for (let i = 0; i < 10; i += 1) expect(out[c * 10 + i]).toBeCloseTo(state[c][i], 4);
+    for (let c = 0; c < 3; c += 1) for (let i = 0; i < 10; i += 1) expect(out[c * 10 + i]).toBeCloseTo(state[c]![i]!, 4);
   });
 });

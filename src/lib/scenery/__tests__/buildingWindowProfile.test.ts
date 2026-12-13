@@ -22,7 +22,7 @@ describe('classifyWindowCell per palette profile', () => {
   it('clamps paletteIndex into [0, 3] rather than reading past the table', () => {
     // Index 42 behaves like the fallback (idx 3).
     for (const [p, y] of [[0, 2.5], [1.1, 2.5], [0, 0.5], [5, 9]]) {
-      expect(classifyWindowCell(42, p, y)).toBe(classifyWindowCell(3, p, y));
+      expect(classifyWindowCell(42, p!, y!)).toBe(classifyWindowCell(3, p!, y!));
     }
   });
 

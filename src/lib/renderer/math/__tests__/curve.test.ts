@@ -31,7 +31,7 @@ describe('RouteCurve', () => {
     expect(c.length).toBe(4);
     const s = c.sample(1);
     // At t=1 we are back at the start of a closed loop.
-    expect(Math.hypot(s.position[0], s.position[2])).toBeLessThan(0.1);
+    expect(Math.hypot(s.position[0]!, s.position[2]!)).toBeLessThan(0.1);
   });
 
   it('approximates the length of a straight segment', () => {
@@ -76,7 +76,7 @@ describe('RouteCurve', () => {
       let prev = c.sample(0).position[2];
       for (let i = 1; i <= 20; i += 1) {
         const z = c.sample(i / 20).position[2];
-        steps.push(Math.abs(z - prev));
+        steps.push(Math.abs(z! - prev!));
         prev = z;
       }
       const min = Math.min(...steps);

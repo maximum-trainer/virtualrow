@@ -104,9 +104,9 @@ describe('river guides (#745 FR3)', () => {
     expect(guides.left.length).toBe(guides.centre.length);
     // Measured edges: 10 m to the left (−x on a course heading −z), 30 m right.
     for (let i = 0; i < guides.centre.length; i++) {
-      expect(guides.centre[i].x).toBeCloseTo(0, 3);
-      expect(guides.left[i].x).toBeCloseTo(-10, 3);
-      expect(guides.right[i].x).toBeCloseTo(30, 3);
+      expect(guides.centre[i]!.x).toBeCloseTo(0, 3);
+      expect(guides.left[i]!.x).toBeCloseTo(-10, 3);
+      expect(guides.right[i]!.x).toBeCloseTo(30, 3);
     }
     const mesh = buildWaterDebugMesh({ shorelines: [], islands: [], onLandSamples: [], riverGuides: guides });
     expect(mesh.vertexCount).toBe(3 * (guides.centre.length - 1) * 2);

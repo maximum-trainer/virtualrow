@@ -141,7 +141,7 @@ describe('placement clearance property (#723 FR1/FR2/FR3, #760)', () => {
             let bestT = 0;
             let bestDist = Infinity;
             for (let i = 0; i <= SAMPLES; i += 1) {
-              const d = Math.hypot(inst.position[0] - scanX[i], inst.position[2] - scanZ[i]);
+              const d = Math.hypot(inst.position[0] - scanX[i]!, inst.position[2] - scanZ[i]!);
               if (d < bestDist) {
                 bestDist = d;
                 bestT = i / SAMPLES;
@@ -151,14 +151,14 @@ describe('placement clearance property (#723 FR1/FR2/FR3, #760)', () => {
             // Right-hand perpendicular (tangent × up for u=(0,1,0) is
             // (-tz, 0, tx); the placement convention treats negative perp
             // dot as 'left' and positive as 'right').
-            const perpX = -sNearest.tangent[2];
+            const perpX = -sNearest.tangent[2]!;
             const perpZ = sNearest.tangent[0];
-            const perpLen = Math.hypot(perpX, perpZ) || 1;
+            const perpLen = Math.hypot(perpX, perpZ!) || 1;
             const px = perpX / perpLen;
-            const pz = perpZ / perpLen;
+            const pz = perpZ! / perpLen;
             const offsetFromCentre =
-              (inst.position[0] - sNearest.position[0]) * px +
-              (inst.position[2] - sNearest.position[2]) * pz;
+              (inst.position[0] - sNearest.position[0]!) * px +
+              (inst.position[2] - sNearest.position[2]!) * pz;
             // #725 — past either end of the course the nearest sample is the
             // end point, whose perpendicular says nothing about the lane: an
             // item behind the start line is measured by its straight distance.

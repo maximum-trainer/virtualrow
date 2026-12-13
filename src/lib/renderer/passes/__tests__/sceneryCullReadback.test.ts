@@ -24,7 +24,7 @@ describe('sceneryCull indirect args (#737 FR4)', () => {
     const culler = await createSceneryCuller(device);
     culler.attach(pool, { indexCount: 6, baseVertex: 0, firstIndex: 0 });
     const usage = usages['cull-indirect:foliage:2'];
-    expect(usage & GPUBufferUsage.INDIRECT).toBeTruthy();
-    expect(usage & GPUBufferUsage.COPY_SRC).toBeTruthy();
+    expect(usage! & GPUBufferUsage.INDIRECT).toBeTruthy();
+    expect(usage! & GPUBufferUsage.COPY_SRC).toBeTruthy();
   });
 });

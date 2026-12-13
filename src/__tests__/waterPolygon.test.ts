@@ -92,7 +92,7 @@ describe('buildPolygonWater (AC14: flat Y)', () => {
     const ys = new Set<number>();
     for (let i = 0; i < positions.length; i += 3) {
       expect(positions[i + 1]).toBeCloseTo(WATER_SURFACE_Y, 6);
-      ys.add(positions[i + 1]);
+      ys.add(positions[i + 1]!);
     }
     expect(ys.size).toBe(1);
   });
@@ -109,7 +109,7 @@ describe('buildPolygonWater (AC14: flat Y)', () => {
     const ys = new Set<number>();
     for (let i = 0; i < positions.length; i += 3) {
       expect(positions[i + 1]).toBeCloseTo(WATER_SURFACE_Y, 6);
-      ys.add(positions[i + 1]);
+      ys.add(positions[i + 1]!);
     }
     expect(ys.size).toBe(1);
     // Something was triangulated.

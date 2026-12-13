@@ -18,7 +18,7 @@ const translate = (x: number, y: number, z: number): Mat4 => {
 const hull: ScullPrimitive = { nodeWorld: translate(0, 0.1, 0), nodeName: 'Hull' };
 const oar: ScullPrimitive = { nodeWorld: translate(1.5, 0.3, 0), group: 'LeftOar', pivotWorld: translate(0.8, 0.3, 0) };
 
-const close = (a: Mat4, b: Mat4) => Array.from(a).forEach((v, i) => expect(v).toBeCloseTo(b[i], 5));
+const close = (a: Mat4, b: Mat4) => Array.from(a).forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 5));
 
 describe('scullPrimitiveTransform', () => {
   it('places the ghost as the player moved rigidly to the ghost\'s spot, when both share a pose', () => {
@@ -42,9 +42,9 @@ describe('scullPrimitiveTransform', () => {
     // The pivot stays put: the node-local point under the pivot (0.7 m
     // inboard of the oar's node) lands on the pivot whatever the sweep.
     const apply = (m: Mat4, [x, y, z]: number[]) => [
-      m[0] * x + m[4] * y + m[8] * z + m[12],
-      m[1] * x + m[5] * y + m[9] * z + m[13],
-      m[2] * x + m[6] * y + m[10] * z + m[14],
+      m[0]! * x! + m[4]! * y! + m[8]! * z! + m[12]!,
+      m[1]! * x! + m[5]! * y! + m[9]! * z! + m[13]!,
+      m[2]! * x! + m[6]! * y! + m[10]! * z! + m[14]!,
     ];
     for (const m of [at0, at]) {
       const [x, y, z] = apply(m, [-0.7, 0, 0]);
@@ -53,12 +53,12 @@ describe('scullPrimitiveTransform', () => {
       expect(z).toBeCloseTo(0, 5);
     }
     // The blade end moves.
-    expect(apply(at, [0, 0, 0])[2]).not.toBeCloseTo(apply(at0, [0, 0, 0])[2], 3);
+    expect(apply(at, [0, 0, 0])[2]).not.toBeCloseTo(apply(at0, [0, 0, 0])[2]!, 3);
     const right = { ...oar, group: 'RightOar' };
     const r = scullPrimitiveTransform(mat4(), right, { boatTrs: boat, sweep: 0.4, stroke });
     const expected = mat4FromRotationY(mat4(), -0.4);
-    expect(r[0]).toBeCloseTo(expected[0], 5);
-    expect(r[2]).toBeCloseTo(expected[2], 5);
+    expect(r[0]).toBeCloseTo(expected[0]!, 5);
+    expect(r[2]).toBeCloseTo(expected[2]!, 5);
   });
 });
 
@@ -81,7 +81,7 @@ describe('scullPrimitiveTransform with blade height (#1129)', () => {
       featherRad: 0,
     });
     const applyY = (m: Mat4, [x, y, z]: number[]) =>
-      m[1] * x + m[5] * y + m[9] * z + m[13];
+      m[1]! * x! + m[5]! * y! + m[9]! * z! + m[13]!;
     // Pivot stays put (node-local (-0.7, 0, 0) lands on the pivot).
     expect(applyY(tilted, [-0.7, 0, 0])).toBeCloseTo(applyY(flat, [-0.7, 0, 0]), 5);
     // A point off the pivot's Z axis (blade end at local +Z) now sits at a

@@ -46,7 +46,7 @@ describe('makeRepositoryDispatchTransport (#473 Phase 3, FR5)', () => {
     expect(body.client_payload).toEqual({ payload });
     expect(Object.keys(body.client_payload).length).toBeLessThanOrEqual(10);
     const headers = init?.headers as Record<string, string>;
-    expect(headers.Authorization).toBe('Bearer ghp_fake-token');
+    expect(headers['Authorization']).toBe('Bearer ghp_fake-token');
     expect(headers['Content-Type']).toBe('application/json');
   });
 

@@ -68,7 +68,7 @@ describe('starting the telemetry log', () => {
 
     expect(error, 'an uncaught error went unrecorded').toBeTruthy();
     expect(error!.detail).toMatchObject({ message: 'boom from nowhere' });
-    expect(error!.detail?.source).toBe('app.js:12:3');
+    expect(error!.detail?.['source']).toBe('app.js:12:3');
   });
 
   it('records a rejection nobody handled', () => {

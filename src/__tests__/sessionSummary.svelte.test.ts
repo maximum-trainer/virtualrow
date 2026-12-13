@@ -327,7 +327,7 @@ describe('SessionSummary (issue #221, R4)', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: /download \.fit/i }));
     await waitFor(() => expect(trigger).toHaveBeenCalledTimes(1));
-    const downloadedBytes = trigger.mock.calls[0][0] as Uint8Array;
+    const downloadedBytes = trigger.mock.calls[0]![0] as Uint8Array;
 
     expect(downloadedBytes).toBeInstanceOf(Uint8Array);
     expect(downloadedBytes.byteLength).toBe(uploadedBytes.byteLength);

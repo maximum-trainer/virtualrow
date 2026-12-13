@@ -35,7 +35,7 @@ describe('bank relief (#745 FR1)', () => {
     const verts = geom.positions.length / 3;
     const ys = (col: number) => {
       const out: number[] = [];
-      for (let v = 0; v < verts; v++) if (v % cols === col) out.push(geom.positions[v * 3 + 1]);
+      for (let v = 0; v < verts; v++) if (v % cols === col) out.push(geom.positions[v * 3 + 1]!);
       return out;
     };
     // The waterline row stays on the water; the outer row climbs the whole rise.
@@ -44,14 +44,14 @@ describe('bank relief (#745 FR1)', () => {
     expect(yRange(ys(cols - 1))).toBeCloseTo(expected, 3);
     const water = buildWaterStrip(curve, {});
     const wy: number[] = [];
-    for (let v = 0; v < water.positions.length / 3; v++) wy.push(water.positions[v * 3 + 1]);
+    for (let v = 0; v < water.positions.length / 3; v++) wy.push(water.positions[v * 3 + 1]!);
     expect(yRange(wy)).toBe(0);
   });
 
   it('stays flat with no elevations', () => {
     const geom = buildBankStrips({ curve, footprint: null });
     const ys: number[] = [];
-    for (let v = 0; v < geom.positions.length / 3; v++) ys.push(geom.positions[v * 3 + 1]);
+    for (let v = 0; v < geom.positions.length / 3; v++) ys.push(geom.positions[v * 3 + 1]!);
     expect(yRange(ys)).toBe(0);
   });
 
@@ -59,7 +59,7 @@ describe('bank relief (#745 FR1)', () => {
     const terrain = buildTerrainProfile([0, 2000]);
     const geom = buildBankStrips({ curve, footprint: null, reliefForProgress: (t) => getTerrainReliefForProgress(terrain, t) });
     let top = -Infinity;
-    for (let v = 0; v < geom.positions.length / 3; v++) top = Math.max(top, geom.positions[v * 3 + 1]);
+    for (let v = 0; v < geom.positions.length / 3; v++) top = Math.max(top, geom.positions[v * 3 + 1]!);
     expect(top).toBeCloseTo(WATER_SURFACE_Y + BANK_LIFT_METRES + MAX_TERRAIN_RELIEF_SCENE_UNITS, 3);
   });
 });

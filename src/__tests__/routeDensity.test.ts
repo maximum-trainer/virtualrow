@@ -17,8 +17,8 @@ const routeOf = (file: string): Coordinate[] => JSON.parse(readFileSync(join(DIR
 const lengthOf = (c: Coordinate[]) =>
   c.slice(1).reduce((m, p, i) => {
     const a = c[i];
-    const dy = (p.lat - a.lat) * 111_320;
-    const dx = (p.lng - a.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+    const dy = (p.lat - a!.lat) * 111_320;
+    const dx = (p.lng - a!.lng) * 111_320 * Math.cos((a!.lat * Math.PI) / 180);
     return m + Math.hypot(dx, dy);
   }, 0);
 

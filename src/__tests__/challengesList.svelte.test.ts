@@ -88,16 +88,16 @@ describe('ChallengesList.svelte', () => {
     );
 
     const cards = container.querySelectorAll('[data-testid="challenge-card"]');
-    expect(cards[0].getAttribute('data-challenge-id')).toBe('a');
-    expect(cards[0].querySelector('[data-testid="challenge-handicap"]')).not.toBeNull();
-    expect(cards[0].querySelector('[data-testid="challenge-results-count"]')?.textContent)
+    expect(cards[0]!.getAttribute('data-challenge-id')).toBe('a');
+    expect(cards[0]!.querySelector('[data-testid="challenge-handicap"]')).not.toBeNull();
+    expect(cards[0]!.querySelector('[data-testid="challenge-results-count"]')?.textContent)
       .toContain('12 results');
 
     // 1-result card uses the singular form.
-    expect(cards[1].querySelector('[data-testid="challenge-results-count"]')?.textContent)
+    expect(cards[1]!.querySelector('[data-testid="challenge-results-count"]')?.textContent)
       .toContain('1 result');
     // No handicap badge on the second card.
-    expect(cards[1].querySelector('[data-testid="challenge-handicap"]')).toBeNull();
+    expect(cards[1]!.querySelector('[data-testid="challenge-handicap"]')).toBeNull();
   });
 
   it('switches the active filter and re-fetches once per status (AC1.4 / AC2.1)', async () => {
@@ -152,7 +152,7 @@ describe('ChallengesList.svelte', () => {
 
     await fireEvent.click(container.querySelector('[data-testid="challenge-row-button"]')!);
     expect(onRowChallenge).toHaveBeenCalledTimes(1);
-    expect(onRowChallenge.mock.calls[0][0]).toMatchObject({ id: 'row-me' });
+    expect(onRowChallenge.mock.calls[0]![0]).toMatchObject({ id: 'row-me' });
   });
 
   it('shows an inline "course missing from mirror" message when Row returns false (AC3.3)', async () => {
@@ -225,11 +225,11 @@ describe('ChallengesList leaderboard panel (#415 Phase 3)', () => {
 
     const rows = container.querySelectorAll('[data-testid="leaderboard-row"]');
     // AC4.2: raceable flag drives presentation; the pending row has no Race button.
-    expect(rows[0].getAttribute('data-raceable')).toBe('true');
-    expect(rows[0].querySelector('[data-testid="leaderboard-race-button"]')).not.toBeNull();
-    expect(rows[1].getAttribute('data-raceable')).toBe('false');
-    expect(rows[1].querySelector('[data-testid="leaderboard-race-button"]')).toBeNull();
-    expect(rows[1].querySelector('[data-testid="leaderboard-row-status"]')?.textContent)
+    expect(rows[0]!.getAttribute('data-raceable')).toBe('true');
+    expect(rows[0]!.querySelector('[data-testid="leaderboard-race-button"]')).not.toBeNull();
+    expect(rows[1]!.getAttribute('data-raceable')).toBe('false');
+    expect(rows[1]!.querySelector('[data-testid="leaderboard-race-button"]')).toBeNull();
+    expect(rows[1]!.querySelector('[data-testid="leaderboard-row-status"]')?.textContent)
       .toContain('pending');
   });
 
@@ -322,7 +322,7 @@ describe('ChallengesList leaderboard panel (#415 Phase 3)', () => {
     );
 
     expect(onRaceResult).toHaveBeenCalledTimes(1);
-    expect(onRaceResult.mock.calls[0][0]).toMatchObject({ id: 'enschede' });
-    expect(onRaceResult.mock.calls[0][1]).toMatchObject({ displayName: 'Sander Roosendaal' });
+    expect(onRaceResult.mock.calls[0]![0]).toMatchObject({ id: 'enschede' });
+    expect(onRaceResult.mock.calls[0]![1]).toMatchObject({ displayName: 'Sander Roosendaal' });
   });
 });

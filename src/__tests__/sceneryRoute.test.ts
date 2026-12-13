@@ -282,8 +282,8 @@ describe('turn buoys (#753 FR1)', () => {
     expect(route?.turnBuoys).toHaveLength(1);
     const [buoy] = route!.turnBuoys!;
     // ~1.11 km north is -z in scene space; no east offset.
-    expect(buoy.x).toBeCloseTo(0, 3);
-    expect(buoy.z).toBeLessThan(-1000);
+    expect(buoy!.x).toBeCloseTo(0, 3);
+    expect(buoy!.z).toBeLessThan(-1000);
     expect(turnBuoysInScene([{ lat: 0.01, lng: 0 }], { lat: 0, lng: 0 })).toEqual([buoy]);
   });
 

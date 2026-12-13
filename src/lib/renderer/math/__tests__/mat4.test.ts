@@ -15,9 +15,9 @@ describe('mat4FromRotationZ (#571 boat roll axis)', () => {
   it('maps (1, 0, 0) to (0, 1, 0) at +π/2 (right-hand rule about +Z)', () => {
     const m = mat4FromRotationZ(mat4(), Math.PI / 2);
     // Column-major: m applied to (1,0,0,1) via m[col*4+row].
-    const x = m[0] * 1 + m[4] * 0 + m[8] * 0;
-    const y = m[1] * 1 + m[5] * 0 + m[9] * 0;
-    const z = m[2] * 1 + m[6] * 0 + m[10] * 0;
+    const x = m[0]! * 1 + m[4]! * 0 + m[8]! * 0;
+    const y = m[1]! * 1 + m[5]! * 0 + m[9]! * 0;
+    const z = m[2]! * 1 + m[6]! * 0 + m[10]! * 0;
     expect(x).toBeCloseTo(0, 10);
     expect(y).toBeCloseTo(1, 10);
     expect(z).toBeCloseTo(0, 10);
@@ -25,9 +25,9 @@ describe('mat4FromRotationZ (#571 boat roll axis)', () => {
 
   it('leaves +Z unchanged (the rotation axis)', () => {
     const m = mat4FromRotationZ(mat4(), 0.7);
-    const x = m[0] * 0 + m[4] * 0 + m[8] * 1;
-    const y = m[1] * 0 + m[5] * 0 + m[9] * 1;
-    const z = m[2] * 0 + m[6] * 0 + m[10] * 1;
+    const x = m[0]! * 0 + m[4]! * 0 + m[8]! * 1;
+    const y = m[1]! * 0 + m[5]! * 0 + m[9]! * 1;
+    const z = m[2]! * 0 + m[6]! * 0 + m[10]! * 1;
     expect(x).toBeCloseTo(0, 10);
     expect(y).toBeCloseTo(0, 10);
     expect(z).toBeCloseTo(1, 10);

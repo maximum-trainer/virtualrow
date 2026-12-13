@@ -501,13 +501,13 @@ describe('RouteEnrichmentService', () => {
 
     expect(stub.elevationCalls()).toHaveLength(1);
     expect(stub.overpassCalls()).toHaveLength(2);
-    expect(stub.overpassCalls()[0].method).toBe('POST');
+    expect(stub.overpassCalls()[0]!.method).toBe('POST');
     expect(first.source).toBe('network');
     expect(first.elevations).toEqual([5, 6, 7, 8]);
     expect(first.waterBodyType).toBe('canal');
     // #712 FR2: `landuse=forest` detected land now reads as `woodland` (was `forest`).
-    expect(first.segmentProfiles[0].sceneryProfile).toBe('woodland');
-    expect(first.segmentProfiles[0].waterWidthMeters).toBe(14);
+    expect(first.segmentProfiles[0]!.sceneryProfile).toBe('woodland');
+    expect(first.segmentProfiles[0]!.waterWidthMeters).toBe(14);
     expect(first.segmentProfiles.length).toBeGreaterThan(0);
     expect(second.source).toBe('cache');
   });
@@ -543,11 +543,11 @@ describe('RouteEnrichmentService', () => {
     const enrichment = await service.enrichRoute(routeFixture);
 
     expect(detect).toHaveBeenCalledTimes(1);
-    expect(detect.mock.calls[0][0].coordinates).toEqual(routeFixture.coordinates);
-    expect(detect.mock.calls[0][0].coastlineBounds).toBeDefined();
+    expect(detect.mock.calls[0]![0].coordinates).toEqual(routeFixture.coordinates);
+    expect(detect.mock.calls[0]![0].coastlineBounds).toBeDefined();
     expect(enrichment.waterDetection).toEqual({
-      shares: (await detect.mock.results[0].value).detected.shares,
-      ...(await detect.mock.results[0].value).summary,
+      shares: (await detect.mock.results[0]!.value).detected.shares,
+      ...(await detect.mock.results[0]!.value).summary,
     });
   });
 
@@ -610,7 +610,7 @@ describe('RouteEnrichmentService', () => {
     const requests = stub.elevationCalls();
     expect(requests.length).toBeGreaterThan(0);
     expect(ELEVATION_API_URL).toBe('https://api.open-meteo.com/v1/elevation');
-    const params = new URL(requests[0]).searchParams;
+    const params = new URL(requests[0]!).searchParams;
     const lats = params.get('latitude')!.split(',').map(Number);
     const lngs = params.get('longitude')!.split(',').map(Number);
     expect(lats).toEqual(routeFixture.coordinates.map((c) => c.lat));
@@ -686,9 +686,9 @@ describe('RouteEnrichmentService', () => {
 
       const calls = stub.overpassCalls();
       expect(calls.map((c) => c.url)).toEqual([OVERPASS_API_URL, OVERPASS_API_URL]);
-      expect(calls[0].query).toContain('way["waterway"]');
-      expect(calls[0].query).not.toContain('"building"');
-      expect(calls[1].query).toContain('way["building"](around:');
+      expect(calls[0]!.query).toContain('way["waterway"]');
+      expect(calls[0]!.query).not.toContain('"building"');
+      expect(calls[1]!.query).toContain('way["building"](around:');
       for (const call of calls) expect(call.query).toContain('out geom qt;');
       expect(enrichment.enrichmentSource).toBe('osm');
       expect(enrichmentSourceOf(enrichment)).toBe('osm');
@@ -934,7 +934,7 @@ describe('RouteEnrichmentService', () => {
       expect(polyline.length % 2).toBe(0);
       expect(polyline.length / 2).toBeLessThanOrEqual(200);
       expect(polyline.slice(0, 2)).toEqual([51.5, -0.1]);
-      expect(polyline.slice(-2)).toEqual([route[2000].lat, -0.1]);
+      expect(polyline.slice(-2)).toEqual([route[2000]!.lat, -0.1]);
       expect(corridorPolyline([])).toBe('');
     });
 
@@ -1045,7 +1045,7 @@ describe('RouteEnrichmentService', () => {
     expect(enrichment.source).toBe('network');
     // Network data wins over the stale entry.
     expect(enrichment.waterBodyType).toBe('canal');
-    expect(enrichment.segmentProfiles[0].waterWidthMeters).toBe(14);
+    expect(enrichment.segmentProfiles[0]!.waterWidthMeters).toBe(14);
     expect(service.readCached(routeFixture.id).stale).toBe(false);
   });
 
@@ -1197,10 +1197,10 @@ describe('RouteEnrichmentService reads the water type from OSM detection (#493 D
     const enrichment = await service.enrichRoute(routeFixture);
 
     const [first] = enrichment.segmentProfiles;
-    expect(first.leftShoreMeters).toBeGreaterThan(50);
-    expect(first.rightShoreMeters).toBeGreaterThan(50);
-    expect(first.waterWidthMeters).toBeCloseTo(first.leftShoreMeters! + first.rightShoreMeters!, 6);
-    expect(enrichment.waterWidthMeters).toBe(first.waterWidthMeters);
+    expect(first!.leftShoreMeters).toBeGreaterThan(50);
+    expect(first!.rightShoreMeters).toBeGreaterThan(50);
+    expect(first!.waterWidthMeters).toBeCloseTo(first!.leftShoreMeters! + first!.rightShoreMeters!, 6);
+    expect(enrichment.waterWidthMeters).toBe(first!.waterWidthMeters);
   });
 
   it('reads a bare natural=water from the waterway line through it', async () => {
@@ -1365,7 +1365,7 @@ describe('#493 Phase 3 lake outline in enrichment (FR1, FR2, D2 a, D11 a)', () =
     expect(enrichment.waterBodyType).toBe('lake');
     expect(enrichment.lakes?.polygons).toHaveLength(1);
     expect(enrichment.lakes?.polygons[0]).toMatchObject({ featureId: 'relation/77', name: 'Test Water' });
-    expect(enrichment.lakes?.polygons[0].inner).toHaveLength(1);
+    expect(enrichment.lakes?.polygons[0]!.inner).toHaveLength(1);
     expect(enrichment.lakes?.elevationMeters).toBe(6.5);
     expect(enrichment.segmentProfiles.every((profile) => profile.onLake)).toBe(true);
 
