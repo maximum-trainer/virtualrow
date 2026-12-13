@@ -100,9 +100,21 @@ with the #741 FR5 cross-fade. Retry asks for the chunks again too.
 
 ## When it runs
 
-- **Daily**, 00:00 UTC, on `main` (Dan, 12-12). Incremental: a course is
-  re-baked when its rownative file changed or its bundle is more than 30 days
-  old, so each bundle is rebuilt about monthly.
+- **Daily**, 00:00 UTC, on `main` (Dan, 12-12). Incremental, in this order
+  (Dan, 12-13; `refreshPlan` in `scripts/landscapeCatalogue.mjs`):
+  1. **new courses**: no bundle, and the last published `index.json` did not
+     list them;
+  2. **courses with no published bundle**: listed before as missing (never
+     baked, or a bake failed);
+  3. **edited courses**: the rownative file's sha256 differs from the bundle's
+     `sourceSha`.
+
+  A course whose bundle was refreshed in the past **90 days** is left out, even
+  if it was edited. An unchanged course keeps its bundle; once that bundle is
+  150 days old it is refreshed last of all, so it never reaches the client's
+  180-day limit (`LANDSCAPE_BUNDLE_MAX_AGE_DAYS`). The run log prints the plan,
+  and every course left out is in the shard report as `skipped` with its
+  reason. `force` re-bakes everything in catalogue order.
 - **On a catalogue change** (#1327 FR2): a push to `main` that changes
   `public/assets/rownative/rownative-index.json` bakes exactly the courses it
   added or edited (`scripts/landscape-catalogue-diff.mjs`), without waiting
