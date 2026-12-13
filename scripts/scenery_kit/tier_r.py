@@ -27,7 +27,7 @@ import math
 
 import cadquery as cq
 
-from .config import HQ
+from .config import HQ, LOD
 from .palette import (
     WEEKS_BRICK,
     WEEKS_GLOBE,
@@ -179,12 +179,18 @@ def weeks_footbridge():
     rail_y = W / 2 - 200
     balustrade = []
     balusters = []
+    screens = []
     for y in (-rail_y, rail_y):
         balustrade.append(_band(-WEEKS_OBELISK_X, WEEKS_OBELISK_X, 0, 200, 400, y).val())
         balustrade.append(_band(-WEEKS_OBELISK_X, WEEKS_OBELISK_X, WEEKS_RAIL_TOP - 150, WEEKS_RAIL_TOP, 420, y).val())
         for x in pedestal_x:
             balustrade.append(box(1_300, 460, 1_350, (x, y, weeks_deck(x) + 675)))
         balustrade.append(_band(-panel, panel, 0, WEEKS_RAIL_TOP, 380, y).val())
+        if LOD == "lod1":
+            # Past 120 m single balusters break into a crawling dotted line:
+            # the authored LOD1 draws the run as a shadowed screen.
+            screens.append(_band(-WEEKS_OBELISK_X, WEEKS_OBELISK_X, 200, WEEKS_RAIL_TOP - 150, 200, y).val())
+            continue
         # Balusters on 420 mm centres: octagons in HQ, square in LOD0, which is
         # the rung seen from the water (the chase camera has the parapet in
         # frame only from ~40 m out, where HQ hands over).
@@ -199,6 +205,8 @@ def weeks_footbridge():
                     balusters.append(box(170, 170, 750, (x, y, z + 375)))
             x += 420
     p.append((_compound(balustrade + balusters), WEEKS_LIMESTONE))
+    if screens:
+        p.append((_compound(screens), WEEKS_GRANITE))
 
     # Lamps (2015 on): a black post and white globe on each pier and abutment pedestal.
     posts, globes = [], []
