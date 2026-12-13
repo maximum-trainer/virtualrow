@@ -287,7 +287,12 @@ export const placeBoat = (
   mat4Multiply(out.modelMatrix, trans, rot);
 
   out.progress = progress;
-  out.distanceMeters = Math.max(0, frame.distanceMeters);
+  // #1361 — a plain (non-lap, non-turnaround) row has nowhere to go past
+  // its end: report the route length, as the ghost does (#1191 FR4), so a
+  // reset carry on the erg can't run the boat's metres past the course.
+  out.distanceMeters = !lapRow && !reversible
+    ? Math.min(Math.max(0, frame.distanceMeters), total)
+    : Math.max(0, frame.distanceMeters);
   out.heading = yaw + yawDelta;
   out.direction = direction;
   // `world` stays on the un-offset smoothed path — the chase camera, wake

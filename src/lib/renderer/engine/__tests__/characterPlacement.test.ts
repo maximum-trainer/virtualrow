@@ -113,6 +113,19 @@ describe('characterPlacement', () => {
     expect(out.progress).toBe(1);
   });
 
+  // #1361 — a device-reset carry can push the erg's metres past the route.
+  // The boat stops at the route end, and the distance it reports (telemetry,
+  // ghost gap) stops there with it instead of running on.
+  it('reports no more than the route length on a plain row past the end', () => {
+    const curve = straightCurve();
+    const out = createPlacement();
+    placeBoat(out, curve, makeFrame({ distanceMeters: 5797 }), 1000, 200);
+    expect(out.progress).toBe(1);
+    expect(out.distanceMeters).toBe(1000);
+    placeBoat(out, curve, makeFrame({ distanceMeters: 5797, startDirection: -1 }), 1000, 200);
+    expect(out.distanceMeters).toBe(1000);
+  });
+
   // #647 FR3 — looping wraps progress mod 1 rather than clamping at 1, so the
   // boat continues from the start of the route into the next lap.
   it('wraps progress when the frame is in loop mode', () => {

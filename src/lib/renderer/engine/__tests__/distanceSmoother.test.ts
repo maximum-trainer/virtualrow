@@ -109,4 +109,17 @@ describe('distanceSmoother', () => {
     expect(s.value).toBe(7);
     expect(s.update(7, true, 2016)).toBeCloseTo(7, 5);
   });
+
+  // #1361 — a device-reset carry lands as one huge step (2,000 m in 1 s).
+  // The extrapolation must not treat that step as a speed and run the boat
+  // a further 1.5 x 2,000 m past the erg's own distance.
+  it('never extrapolates a jump faster than a scull can row', () => {
+    const s = createDistanceSmoother();
+    s.update(0, true, 0);
+    s.update(2300, true, 1000);
+    let shown = 0;
+    for (let t = 1016; t <= 4000; t += 16) shown = s.update(2300, true, t);
+    expect(shown).toBeLessThanOrEqual(2300 + 15);
+    expect(shown).toBeGreaterThan(2290);
+  });
 });
