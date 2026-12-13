@@ -408,21 +408,31 @@ const GPU_READING_GAP_MS = 3_000;
 /**
  * A frame every 50 ms leaves a laptop GPU idling: on the RTX 2070 Max-Q the
  * driver held P8 / 300 MHz through every reading (laptop, 13 Dec 2026),
- * while the frame-pacing spec's continuous loop ran at P0 / ~1,335 MHz.
- * Before each reading, draw back to back for this long so the driver clocks
- * up (Dan, 13 Dec 2026: "Warm up in the test").
+ * while the frame-pacing spec's free-running loop ran at P0 / ~1,335 MHz.
+ * Before each reading, draw as fast as the engine accepts frames for this
+ * long so the driver clocks up (Dan, 13 Dec 2026: "Warm up in the test").
+ * One frame per animation frame (3 s at vsync) only reached P5, ~400-900 MHz
+ * (laptop round 10), so the loop is not tied to vsync: it yields through a
+ * MessageChannel, and the engine's frames-in-flight cap (#1378) keeps the
+ * GPU queue bounded.
  */
-const GPU_WARM_UP_MS = 3_000;
+const GPU_WARM_UP_MS = 5_000;
 
 async function warmGpu(page: Page): Promise<void> {
-  // One frame per animation frame, inside the page: no round trip between them.
   await page.evaluate(async (ms) => {
     const w = window as unknown as { __ROWER3D_FORCE_RENDER?: () => void };
+    const channel = new MessageChannel();
+    const yieldOnce = () =>
+      new Promise<void>((resolve) => {
+        channel.port1.onmessage = () => resolve();
+        channel.port2.postMessage(null);
+      });
     const end = performance.now() + ms;
     while (performance.now() < end) {
       w.__ROWER3D_FORCE_RENDER?.();
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await yieldOnce();
     }
+    channel.port1.close();
   }, GPU_WARM_UP_MS);
 }
 
