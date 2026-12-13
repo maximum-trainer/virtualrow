@@ -10,6 +10,7 @@ import {
   saveCachedRouteEnrichment,
   type RouteEnrichmentData,
   OVERPASS_API_URL,
+  OVERPASS_MIRROR_URL,
   RouteEnrichmentService,
   type OverpassElement,
 } from '../lib/adapters/routeEnrichmentService';
@@ -45,7 +46,8 @@ const memoryStorage = (): Storage => {
 const fixtureFetch = (fixture: OsmFixture, calls: string[] = []) =>
   (async (input: RequestInfo | URL) => {
     calls.push(String(input));
-    const body = String(input).startsWith(OVERPASS_API_URL)
+    // #1327 — either Overpass endpoint can take the first try.
+    const body = [OVERPASS_API_URL, OVERPASS_MIRROR_URL].some((u) => String(input).startsWith(u))
       ? { elements: fixture.elements }
       : { results: fixture.route.map(() => ({ elevation: 4 })) };
     return new Response(JSON.stringify(body), { status: 200 });
