@@ -606,7 +606,12 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     // still lands on the bank is a marker only.
     const ghostLanes = ghostLanesFor(1 + Math.min(extraGhostCap, extraGhostSources.length));
     const ghostLane0 = ghostLanes.slots[0];
-    const ghostPlacementOpts = { reversible: !!opts.reversible, basinTurn } as const;
+    // A reverse row's ghosts set off from the route end with the rower.
+    const ghostPlacementOpts = {
+      reversible: !!opts.reversible,
+      basinTurn,
+      ...(rideFrame?.startDirection === -1 ? { startDirection: -1 as const } : {}),
+    } as const;
     const ghostInfo = placeGhost(
       ghostPlacement,
       routeCurve,
