@@ -15,7 +15,7 @@
  *              only places and tall landmarks (FR5).
  */
 import type { Coordinate } from '../types/index';
-import { OVERPASS_ENDPOINTS, createOverpassRotation, type OverpassRotation } from './overpassEndpoints';
+import { OVERPASS_SERVERS, createOverpassRotation, type OverpassRotation, type OverpassServer } from './overpassEndpoints';
 import { latLngToMeters } from '../utils/geoUtils';
 import { simplifyCoordinates } from '../utils/coordinateUtils';
 import { joinIntoRings } from '../utils/osmWaterMask';
@@ -624,7 +624,7 @@ export class LandscapeService {
   private readonly requestGapMs: number;
   private readonly layerBudgetMs: number;
   private readonly publish: boolean;
-  private readonly overpassUrls: readonly string[];
+  private readonly overpassUrls: readonly (string | OverpassServer)[];
   private readonly overpassRotation: OverpassRotation;
   private readonly overpassTimeoutS: number;
 
@@ -638,8 +638,8 @@ export class LandscapeService {
     this.requestGapMs = options.requestGapMs ?? ELEVATION_REQUEST_GAP_MS;
     this.layerBudgetMs = options.layerBudgetMs ?? LANDSCAPE_LAYER_BUDGET_MS;
     this.publish = options.publish ?? true;
-    this.overpassUrls = options.overpassUrls ?? OVERPASS_ENDPOINTS;
-    // #1327 FR4 — each query starts on the next endpoint in turn.
+    this.overpassUrls = options.overpassUrls ?? OVERPASS_SERVERS;
+    // #1327 FR4 — each query starts on the next eligible server in turn.
     this.overpassRotation = createOverpassRotation(this.overpassUrls);
     this.overpassTimeoutS = options.overpassTimeoutS ?? OVERPASS_QUERY_TIMEOUT_S;
   }
@@ -797,7 +797,7 @@ export class LandscapeService {
   /** FR6 — the endpoints in turn, up to three tries, inside the layer's budget. */
   private async postOverpass(query: string, deadline: number): Promise<OverpassElement[]> {
     let lastError: unknown = new Error('Overpass: no endpoint');
-    const order = this.overpassRotation.next();
+    const order = this.overpassRotation.next(query);
     if (order.length === 0) throw lastError;
     for (let attempt = 0; attempt < LANDSCAPE_MAX_ATTEMPTS; attempt += 1) {
       const url = order[attempt % order.length] as string;
@@ -812,7 +812,13 @@ export class LandscapeService {
           deadline,
         );
         try {
-          return await readOverpassElements(response);
+          const elements = await readOverpassElements(response);
+          // #1327 FR4 — a regional mirror's empty answer may only mean "not my region".
+          if (elements.length === 0 && !this.overpassRotation.trustsEmpty(url)) {
+            throw new RetryableError('empty answer from a regional mirror', null);
+          }
+          this.overpassRotation.report(url, true);
+          return elements;
         } catch (error) {
           // #1233 FR1 — a 200 that is really a failure ("runtime error:
           // Query timed out", or an HTML page from a mirror) goes through
@@ -822,6 +828,7 @@ export class LandscapeService {
         }
       } catch (error) {
         lastError = error;
+        this.overpassRotation.report(url, false);
         if (!(error instanceof RetryableError)) throw error;
         if (!(await this.backoff(error, attempt, deadline))) break;
       }

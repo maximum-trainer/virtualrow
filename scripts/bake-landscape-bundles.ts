@@ -39,7 +39,7 @@ import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProv
 import { WaterwayPathCache } from '../src/lib/adapters/waterwayPathCache';
 import { LandscapeService, OVERPASS_BAKE_TIMEOUT_S } from '../src/lib/adapters/landscapeService';
 import { readOverpassElements } from '../src/lib/adapters/overpassReply';
-import { OVERPASS_ENDPOINTS, createOverpassRotation } from '../src/lib/adapters/overpassEndpoints';
+import { OVERPASS_SERVERS, createOverpassRotation, geofabrikServer } from '../src/lib/adapters/overpassEndpoints';
 import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landscapeCache';
 import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import type { WaterwayPathProvider } from '../src/lib/adapters/rownativeGeometry';
@@ -114,8 +114,12 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 interface BakeError { source: string; endpoint: string; status?: number; message: string; stage?: string }
 let courseErrors: BakeError[] = [];
 let stage = '';
+const geofabrikKey = process.env['OVERPASS_GEOFABRIK_KEY']?.trim();
+/** Never print the Geofabrik account key in a log. */
+const redactKey = (url: string): string => (geofabrikKey ? url.split(encodeURIComponent(geofabrikKey)).join('<key>').split(geofabrikKey).join('<key>') : url);
+// The Geofabrik key is part of its URL: keep it out of the report and the public log issue.
 const recordError = (url: string, status: number | undefined, message: string) =>
-  pushBakeError(courseErrors, bakeError({ url, status, message, stage }) as BakeError);
+  pushBakeError(courseErrors, bakeError({ url: redactKey(url), status, message, stage }) as BakeError);
 
 /** Every request the app's code makes, named as a browser would name itself (Overpass refuses bare Node). */
 const namedFetch: typeof fetch = async (input, init) => {
@@ -139,12 +143,16 @@ const namedFetch: typeof fetch = async (input, init) => {
   }
 };
 
-// #1327 FR4 (Dan 12-13) — kumi and overpass-api.de take the first try in
-// turn, one query to the next; a failure moves straight to the other.
-const overpassRotation = createOverpassRotation(OVERPASS_ENDPOINTS);
+// #1327 FR4 (Dan 12-13) — the public servers take the first try in turn,
+// one query to the next; a failure moves straight to the next server and
+// cools the failed one down. Geofabrik's paid server joins only when its key
+// is set (repo secret OVERPASS_GEOFABRIK_KEY), and the UK mirror only for
+// courses in Britain and Ireland.
+const overpassRotation = createOverpassRotation(geofabrikKey ? [...OVERPASS_SERVERS, geofabrikServer(geofabrikKey)] : OVERPASS_SERVERS);
+console.log(`Overpass servers: ${OVERPASS_SERVERS.length}${geofabrikKey ? ' + Geofabrik' : ''}`);
 
 const postOverpass = async (query: string): Promise<OverpassElement[]> => {
-  const order = overpassRotation.next();
+  const order = overpassRotation.next(query);
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     for (const url of order) {
       try {
@@ -156,22 +164,29 @@ const postOverpass = async (query: string): Promise<OverpassElement[]> => {
         // #1233 — a 200 can still be a server-side timeout: the shared
         // reader throws for it, and the catch below tries the next server.
         if (response.ok) {
+          let elements: OverpassElement[];
           try {
-            return await readOverpassElements(response);
+            elements = await readOverpassElements(response);
           } catch (error) {
             // A 200 that is not the answer (#1233): log what it said.
             recordError(url, response.status, String(error));
             throw error;
           }
+          // A regional mirror's empty answer may only mean "not my region".
+          if (elements.length === 0 && !overpassRotation.trustsEmpty(url)) throw new Error('empty answer from a regional mirror');
+          overpassRotation.report(url, true);
+          return elements;
         }
-        console.warn(`    ${url} HTTP ${response.status} (attempt ${attempt})`);
+        overpassRotation.report(url, false);
+        console.warn(`    ${redactKey(url)} HTTP ${response.status} (attempt ${attempt})`);
       } catch (error) {
-        console.warn(`    ${url} failed: ${String(error)} (attempt ${attempt})`);
+        overpassRotation.report(url, false);
+        console.warn(`    ${redactKey(url)} failed: ${String(error)} (attempt ${attempt})`);
       }
     }
     await pause(attempt * 15_000);
   }
-  throw new Error('Overpass failed on both endpoints three times');
+  throw new Error(`Overpass failed on all ${order.length} servers three times`);
 };
 
 const fetchElevations = async (coordinates: Coordinate[]): Promise<Array<number | null>> => {

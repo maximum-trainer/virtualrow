@@ -1717,20 +1717,27 @@ export class RouteEnrichmentService {
   }
 
   /**
-   * #741 FR4 — one Overpass query, on one endpoint and then, once, on the
-   * other. #1327 FR4: the first try alternates between them from one query
-   * to the next. Each try is cut off after `timeoutMs` whether or not the
+   * #741 FR4 — one Overpass query, on one endpoint and then, once each, on
+   * the others. #1327 FR4: the first try round-robins from one query to the
+   * next, and a server that just failed is asked last. Each try is cut off after `timeoutMs` whether or not the
    * fetch honours the abort.
    */
   private readonly overpassRotation: OverpassRotation = createOverpassRotation();
 
   private async postOverpass(query: string, timeoutMs: number): Promise<OverpassElement[]> {
     let lastError: unknown = null;
-    for (const url of this.overpassRotation.next()) {
+    for (const url of this.overpassRotation.next(query)) {
       try {
-        return await this.postOverpassOnce(url, query, timeoutMs);
+        const elements = await this.postOverpassOnce(url, query, timeoutMs);
+        // #1327 FR4 — a regional mirror's empty answer may only mean "not my region".
+        if (elements.length === 0 && !this.overpassRotation.trustsEmpty(url)) {
+          throw new Error('empty answer from a regional mirror');
+        }
+        this.overpassRotation.report(url, true);
+        return elements;
       } catch (error) {
         lastError = error;
+        this.overpassRotation.report(url, false);
         debugLog(`[route-enrichment] Overpass ${url} failed: ${String(error)}`);
       }
     }
