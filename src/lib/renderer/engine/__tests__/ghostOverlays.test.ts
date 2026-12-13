@@ -84,3 +84,36 @@ describe('createGhostOverlays', () => {
     releaseTelemetry();
   });
 });
+
+// #438 FR5 (Dan 12-13: chips like the ghost labels).
+describe('remote rower name chips', () => {
+  const remoteScene = (sources: { playerId: string; displayName: string; distanceM: number; alpha: number; z: number }[]) => {
+    const telemetry = createTelemetry(() => undefined);
+    const boat = createPlacement();
+    const onRemoteLabels = vi.fn();
+    const overlays = createGhostOverlays({
+      telemetry,
+      opts: { onRemoteLabels },
+      boatPlacement: boat,
+      ghostPlacement: createPlacement(),
+      extraGhostPlacements: [],
+      remoteLabels: () =>
+        sources.map((s) => ({ ...s, world: new Float32Array([6, 0, s.z]) })),
+    });
+    return { overlays, onRemoteLabels };
+  };
+
+  it('chips each remote boat within 200 m, "Guest" for an anonymous one, and nothing past 200 m', () => {
+    const { overlays, onRemoteLabels } = remoteScene([
+      { playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40 },
+      { playerId: 'b', displayName: '', distanceM: 80, alpha: 1, z: -80 },
+      { playerId: 'c', displayName: 'Far', distanceM: 260, alpha: 1, z: -260 },
+    ]);
+    overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
+    overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
+    expect(onRemoteLabels).toHaveBeenCalledTimes(1);
+    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; text: string; opacity: number }[];
+    expect(labels.map((l) => [l.id, l.text, l.opacity])).toEqual([['a', 'Ada', 1], ['b', 'Guest', 1]]);
+    releaseTelemetry();
+  });
+});

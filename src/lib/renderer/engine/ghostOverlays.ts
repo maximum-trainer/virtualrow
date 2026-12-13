@@ -13,6 +13,8 @@ import { clearRect, projectedBounds, type ViewportInsets } from '../math/project
 import { ghostLabel, ghostMarker, type GhostLabel, type GhostMarker } from '../plan/ghostStyle';
 import { ghostLabelColorForSlot } from '../plan/ghostStylePerSlot';
 import { gapMeters } from '../../scene/ghost';
+import { remoteRowerLabel, type RemoteRowerLabel } from '../plan/remoteRowerLabel';
+import type { RemoteLabelSource } from './scullPosing';
 import type { PlacementState } from './characterPlacement';
 import type { RideFrame } from './rideFrame';
 import type { RideSceneOpts } from './rideSceneTypes';
@@ -36,16 +38,19 @@ const BOAT_FOOTPRINT: readonly (readonly [number, number, number])[] = [
 
 export interface GhostOverlaysDeps {
   telemetry: TelemetryHandles;
-  opts: Pick<RideSceneOpts, 'onGhostMarker' | 'onGhostLabels'>;
+  opts: Pick<RideSceneOpts, 'onGhostMarker' | 'onGhostLabels' | 'onRemoteLabels'>;
   boatPlacement: PlacementState;
   ghostPlacement: PlacementState;
   extraGhostPlacements: readonly PlacementState[];
+  /** #438 FR5 — the remote boats drawn this frame. */
+  remoteLabels?: () => readonly RemoteLabelSource[];
 }
 
 export const createGhostOverlays = (deps: GhostOverlaysDeps) => {
   const { telemetry, opts, boatPlacement, ghostPlacement, extraGhostPlacements } = deps;
   let ghostMarkerKey = '';
   let ghostLabelsKey = '';
+  let remoteLabelsKey = '';
   const ghostLabelsScratch: GhostLabel[] = [];
 
   const update = (
@@ -154,6 +159,29 @@ export const createGhostOverlays = (deps: GhostOverlaysDeps) => {
       if (lKey !== ghostLabelsKey) {
         ghostLabelsKey = lKey;
         opts.onGhostLabels(ghostLabelsScratch.slice());
+      }
+    }
+    // #438 FR5 (Dan 12-13: chips like the ghost labels) — a name chip over
+    // each remote boat within ~200 m, fading with distance and stale-ness.
+    if (opts.onRemoteLabels && deps.remoteLabels) {
+      const out: RemoteRowerLabel[] = [];
+      for (const src of deps.remoteLabels()) {
+        const lbl = remoteRowerLabel({
+          playerId: src.playerId,
+          displayName: src.displayName,
+          world: [src.world[0]!, src.world[1]!, src.world[2]!],
+          gapMeters: boatPlacement.distanceMeters - src.distanceM,
+          alpha: src.alpha,
+          viewProj,
+          width,
+          height,
+        });
+        if (lbl) out.push(lbl);
+      }
+      const rKey = out.map((l) => `${l.id}:${Math.round(l.x)},${Math.round(l.y)}:${Math.round(l.opacity * 20)}:${l.text}`).join('|');
+      if (rKey !== remoteLabelsKey) {
+        remoteLabelsKey = rKey;
+        opts.onRemoteLabels(out);
       }
     }
   };

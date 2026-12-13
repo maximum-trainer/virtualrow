@@ -921,7 +921,7 @@ export const createRideScene = async (
   });
   const { ghostPlacement, extraGhostPlacements } = posing;
   // #1141 FR1 — the boats' screen boxes, the ghost marker and labels (`ghostOverlays.ts`).
-  const overlays = createGhostOverlays({ telemetry, opts, boatPlacement, ghostPlacement, extraGhostPlacements });
+  const overlays = createGhostOverlays({ telemetry, opts, boatPlacement, ghostPlacement, extraGhostPlacements, remoteLabels: () => posing.remoteLabels() });
   const start = now();
   let disposed = false;
   // #1146 — the life's kits load once `disposed` exists (the callbacks read it).
