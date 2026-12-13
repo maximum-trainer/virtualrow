@@ -2148,7 +2148,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e01-london-plane-autumn.far.glb",
-        "bytes": 2508,
+        "bytes": 3896,
         "triangles": 26
       }
     },
@@ -2180,7 +2180,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e01-london-plane.far.glb",
-        "bytes": 2512,
+        "bytes": 3896,
         "triangles": 26
       }
     },
@@ -2212,7 +2212,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e02-weeping-willow-autumn.far.glb",
-        "bytes": 2524,
+        "bytes": 3888,
         "triangles": 26
       }
     },
@@ -2244,7 +2244,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e02-weeping-willow.far.glb",
-        "bytes": 2528,
+        "bytes": 3892,
         "triangles": 26
       }
     },
@@ -2271,7 +2271,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar-autumn.far.glb",
-        "bytes": 2508,
+        "bytes": 3900,
         "triangles": 26
       }
     },
@@ -2298,7 +2298,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e03-lombardy-poplar.far.glb",
-        "bytes": 2516,
+        "bytes": 3904,
         "triangles": 26
       }
     },
@@ -2330,7 +2330,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e04-english-oak-autumn.far.glb",
-        "bytes": 2512,
+        "bytes": 3896,
         "triangles": 26
       }
     },
@@ -2362,7 +2362,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e04-english-oak.far.glb",
-        "bytes": 2508,
+        "bytes": 3876,
         "triangles": 26
       }
     },
@@ -2389,7 +2389,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e05-red-maple-autumn.far.glb",
-        "bytes": 2504,
+        "bytes": 3900,
         "triangles": 26
       }
     },
@@ -2416,7 +2416,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e05-red-maple.far.glb",
-        "bytes": 2508,
+        "bytes": 3896,
         "triangles": 26
       }
     },
@@ -2448,7 +2448,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e06-white-birch-autumn.far.glb",
-        "bytes": 2520,
+        "bytes": 3908,
         "triangles": 26
       }
     },
@@ -2480,7 +2480,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e06-white-birch.far.glb",
-        "bytes": 2516,
+        "bytes": 3908,
         "triangles": 26
       }
     },
@@ -2512,7 +2512,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e07-eastern-white-pine.far.glb",
-        "bytes": 2496,
+        "bytes": 3848,
         "triangles": 26
       }
     },
@@ -2544,7 +2544,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e08-scots-pine.far.glb",
-        "bytes": 2508,
+        "bytes": 3896,
         "triangles": 26
       }
     },
@@ -2625,7 +2625,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e10-italian-cypress.far.glb",
-        "bytes": 2508,
+        "bytes": 3852,
         "triangles": 26
       }
     },
@@ -2674,7 +2674,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e12-pollarded-willow.far.glb",
-        "bytes": 2528,
+        "bytes": 3916,
         "triangles": 26
       }
     },
@@ -2750,7 +2750,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e15-palm.far.glb",
-        "bytes": 2512,
+        "bytes": 3900,
         "triangles": 26
       }
     },
@@ -2782,7 +2782,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e16-european-beech-autumn.far.glb",
-        "bytes": 2504,
+        "bytes": 3892,
         "triangles": 26
       }
     },
@@ -2814,7 +2814,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e16-european-beech.far.glb",
-        "bytes": 2504,
+        "bytes": 3892,
         "triangles": 26
       }
     },
@@ -2846,7 +2846,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut-autumn.far.glb",
-        "bytes": 2500,
+        "bytes": 3896,
         "triangles": 26
       }
     },
@@ -2878,7 +2878,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e17-horse-chestnut.far.glb",
-        "bytes": 2504,
+        "bytes": 3896,
         "triangles": 26
       }
     },
@@ -2910,7 +2910,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e18-lime-linden-autumn.far.glb",
-        "bytes": 2512,
+        "bytes": 3900,
         "triangles": 26
       }
     },
@@ -2942,7 +2942,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e18-lime-linden.far.glb",
-        "bytes": 2508,
+        "bytes": 3900,
         "triangles": 26
       }
     },
@@ -2974,7 +2974,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e19-silver-birch-autumn.far.glb",
-        "bytes": 2516,
+        "bytes": 3904,
         "triangles": 26
       }
     },
@@ -3006,7 +3006,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e19-silver-birch.far.glb",
-        "bytes": 2516,
+        "bytes": 3900,
         "triangles": 26
       }
     },
@@ -3033,7 +3033,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e20-field-maple-autumn.far.glb",
-        "bytes": 2508,
+        "bytes": 3900,
         "triangles": 26
       }
     },
@@ -3060,7 +3060,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e20-field-maple.far.glb",
-        "bytes": 2516,
+        "bytes": 3908,
         "triangles": 26
       }
     },
@@ -3119,7 +3119,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e24-american-sycamore-autumn.far.glb",
-        "bytes": 2500,
+        "bytes": 3900,
         "triangles": 26
       }
     },
@@ -3151,7 +3151,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e24-american-sycamore.far.glb",
-        "bytes": 2516,
+        "bytes": 3892,
         "triangles": 26
       }
     },
@@ -3183,7 +3183,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e27-live-oak.far.glb",
-        "bytes": 2536,
+        "bytes": 3904,
         "triangles": 26
       }
     },
@@ -3215,7 +3215,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e28-mediterranean-stone-pine.far.glb",
-        "bytes": 2512,
+        "bytes": 3912,
         "triangles": 26
       }
     },
@@ -3247,7 +3247,7 @@
       },
       "far": {
         "path": "assets/scenery/tier-e/e29-olive.far.glb",
-        "bytes": 2504,
+        "bytes": 3904,
         "triangles": 26
       }
     },
