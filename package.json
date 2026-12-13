@@ -91,7 +91,7 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^7.2.2",
-    "vitest": "^3.2.7",
+    "vitest": "^5.1.2",
     "wait-on": "^9.5.1",
     "wgsl_reflect": "^1.6.0",
     "ws": "^8.23.2"
