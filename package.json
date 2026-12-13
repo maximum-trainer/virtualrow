@@ -44,7 +44,7 @@
     "prepare": "node scripts/install-hooks.mjs",
     "hooks:install": "node scripts/install-hooks.mjs",
     "hooks:uninstall": "git config --unset core.hooksPath",
-    "verify": "npm run lint && npx tsc --noEmit -p tsconfig.app.json && node scripts/strict-ratchet.mjs && npx vitest run",
+    "verify": "npm run lint && npx tsc --noEmit -p tsconfig.app.json && node scripts/strict-ratchet.mjs && node scripts/lint-ratchet.mjs && npx vitest run",
     "verify:strict": "node scripts/strict-ratchet.mjs",
     "verify:staged": "node scripts/tdd-guard.mjs",
     "db:migrate": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --local",

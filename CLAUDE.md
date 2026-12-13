@@ -94,6 +94,7 @@ playwright/        E2E tests, mock BLE, WebSocket simulators, marketing-shot def
 
 - **Outside-in TDD**: write the failing test first, then make it pass, then refactor.
 - **Ports over classes**: components depend on port types via `useServices()`, never on concrete service classes.
+- **No casts or `await` in new production code (#892)**: ESLint bans `as` (except `as const`) and `await` outside `src/lib/entry/**`; today's offenders are allow-listed in `ratchet/lint-allowlist.json`, which only shrinks (`scripts/lint-ratchet.mjs`). Return an `Effect` and run it through `runEffect`.
 - **`ParsedCoordinateList`**: all track parsers return `{ coordinates, dropped, total }`, not bare arrays.
 - **Coordinate order**: internal = `{ lat, lng }`, GeoJSON export = `[lng, lat]` per RFC 7946.
 - **Coverage ratchets up**: raise thresholds in `vitest.config.ts` when your change improves coverage. Never lower them.

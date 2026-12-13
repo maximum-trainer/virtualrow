@@ -2,6 +2,12 @@ import js from '@eslint/js'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import { readFileSync } from 'node:fs'
+
+// #892 AC2/AC9: files that held an `as` cast or an `await` on 13 Dec 2026.
+// The list may only shrink; scripts/lint-ratchet.mjs fails on a stale entry.
+const lintAllowlist = JSON.parse(readFileSync(new URL('./ratchet/lint-allowlist.json', import.meta.url), 'utf8'))
+const TEST_FILES = ['src/**/__tests__/**', 'src/**/*.test.ts', 'src/**/*.spec.ts', 'src/setupTests.ts']
 
 export default defineConfig([
   // Only ever lint what git tracks. Build output, coverage reports and
@@ -55,6 +61,37 @@ export default defineConfig([
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
+    },
+  },
+
+  // #892 FR2/AC2: no type assertions in production code. `as const` is fine;
+  // a cast that must stay carries an eslint-disable line with its reason.
+  // Tests may cast stubs (FR2's allow-list).
+  {
+    files: ['src/**/*.ts'],
+    ignores: [...TEST_FILES, ...lintAllowlist.asCasts],
+    rules: {
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+    },
+  },
+
+  // #892 FR3/AC9 (D3-a): no `await` outside the interop shim in
+  // src/lib/entry/**. Adapters return Effect; the UI runs them via runEffect.
+  {
+    files: ['src/**/*.ts'],
+    ignores: [...TEST_FILES, 'src/lib/entry/**', ...lintAllowlist.await],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'AwaitExpression',
+          message: '#892 D3-a: return an Effect and run it through src/lib/entry/runEffect.ts instead of awaiting here.',
+        },
+        {
+          selector: 'ForOfStatement[await=true]',
+          message: '#892 D3-a: return an Effect and run it through src/lib/entry/runEffect.ts instead of `for await` here.',
+        },
+      ],
     },
   },
 
