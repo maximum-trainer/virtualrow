@@ -16,6 +16,12 @@
 //     --fresh-days 90         how recent a refresh leaves a course out
 //     --force                 re-bake every course regardless, in catalogue order
 //     --report FILE           write the per-course report as JSON
+//     --osm-source SOURCE     geofabrik (default): answer the Overpass queries
+//                             from Geofabrik extracts cut with osmium, and ask
+//                             a live Overpass server only for what that cannot
+//                             answer. overpass: live servers only, as before.
+//     --osm-cache DIR         where the Geofabrik downloads and extracts go
+//                             (default .osm-cache)
 //
 // For each course this runs the app's own code, exactly as a signed-in import
 // then a row of that course would: RownativeService imports the course file
@@ -26,10 +32,19 @@
 // raw answers are slimmed (landscapeBundle.ts) and written as one JSON file
 // per course, the schema in src/lib/adapters/landscapeBundle.ts.
 //
-// Overpass and Open-Meteo are proxy-denied from the cloud session and the
-// laptop RC VM, so this runs on GitHub Actions:
+// Dan 12-13 (Overpass fallback, option 1): the public Overpass servers are
+// often down or refusing, so by default every Overpass query (the waterway
+// walk's, the enrichment's two, the landscape's three) is answered from the
+// OSM data itself: the Geofabrik extract of the course's region, filtered and
+// cut with osmium and evaluated locally (scripts/osmLocal/). Same OSM data,
+// at most a day old, no rate limit. A query the local path cannot answer
+// (no osmium, no region, a download failing) still goes to the live rotation.
+//
+// Geofabrik, Overpass and Open-Meteo are proxy-denied from the cloud session
+// and the laptop RC VM, so this runs on GitHub Actions:
 // .github/workflows/landscape-bundles.yml. See docs/landscape-bundles.md.
 
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -64,6 +79,7 @@ import {
 import type { Coordinate } from '../src/lib/types/index';
 import { anchorsForCourse, landmarkCoverage, type CoverageReport } from '../src/lib/scenery/landmarkCoverage';
 import { bakeError, pushBakeError } from './landscapeBakeLog.mjs';
+import { LocalOsmError, LocalOsmSource } from './osmLocal/localOsmSource';
 import { REFRESH_FRESH_DAYS, refreshPlan, type PublishedBundle } from './landscapeCatalogue.mjs';
 
 const ROOT = process.cwd();
@@ -84,6 +100,9 @@ const existingDir = option('existing');
 const freshDays = Number(option('fresh-days') ?? String(REFRESH_FRESH_DAYS));
 const force = flag('force');
 const reportPath = option('report');
+const osmSource = option('osm-source') ?? 'geofabrik';
+if (osmSource !== 'geofabrik' && osmSource !== 'overpass') throw new Error(`bad --osm-source ${osmSource}`);
+const osmCacheDir = option('osm-cache') ?? join(ROOT, '.osm-cache');
 
 const catalogue = (): string[] => {
   const raw = JSON.parse(readFileSync(join(ROOT, 'public/assets/rownative/rownative-index.json'), 'utf8')) as unknown;
@@ -121,8 +140,8 @@ const redactKey = (url: string): string => (geofabrikKey ? url.split(encodeURICo
 const recordError = (url: string, status: number | undefined, message: string) =>
   pushBakeError(courseErrors, bakeError({ url: redactKey(url), status, message, stage }) as BakeError);
 
-/** Every request the app's code makes, named as a browser would name itself (Overpass refuses bare Node). */
-const namedFetch: typeof fetch = async (input, init) => {
+/** A request with the bake's own name (Overpass refuses bare Node), its failures recorded for the log. */
+const plainFetch: typeof fetch = async (input, init) => {
   const headers = new Headers(init?.headers);
   headers.set('User-Agent', USER_AGENT);
   const url = input instanceof Request ? input.url : String(input);
@@ -143,6 +162,67 @@ const namedFetch: typeof fetch = async (input, init) => {
   }
 };
 
+// ── Overpass from Geofabrik extracts (Dan 12-13, option 1) ────────────────
+
+const osmiumWorks = (() => {
+  if (osmSource !== 'geofabrik') return false;
+  try {
+    execFileSync('osmium', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    console.warn('::warning::osmium is not installed: every Overpass query goes to the live servers. Install osmium-tool.');
+    return false;
+  }
+})();
+const localOsm = osmiumWorks ? new LocalOsmSource({ cacheDir: osmCacheDir, fetchImpl: plainFetch, log: (m) => console.log(m) }) : null;
+console.log(`OSM source: ${localOsm ? `Geofabrik extracts (cache ${osmCacheDir}), live Overpass for the rest` : 'live Overpass'}`);
+
+/** Per course: how many Overpass queries the extracts answered, how many went live, and from which regions. */
+let osmTally = { geofabrik: 0, overpass: 0, regions: new Set<string>() };
+
+const overpassQueryOf = (url: string, init: RequestInit | undefined): string | null => {
+  if (!/overpass|\/interpreter/i.test(url) || typeof init?.body !== 'string') return null;
+  const match = /(?:^|&)data=([^&]*)/.exec(init.body);
+  return match ? decodeURIComponent((match[1] ?? '').replace(/\+/g, ' ')) : null;
+};
+
+/** The query answered from the extracts, or null to ask a live server (the reason goes in the error log). */
+/** Queries the extracts could not answer this course: their retries go straight to the live servers. */
+let localRefused = new Set<string>();
+
+const answerLocally = async (query: string): Promise<OverpassElement[] | null> => {
+  if (!localOsm || localRefused.has(query)) return null;
+  try {
+    const answer = await localOsm.answer(query);
+    osmTally.geofabrik += 1;
+    osmTally.regions.add(answer.region);
+    return answer.elements as OverpassElement[];
+  } catch (error) {
+    const url = error instanceof LocalOsmError ? error.url : 'osmium:query';
+    localRefused.add(query);
+    recordError(url, undefined, `Geofabrik path: ${String(error)}`);
+    console.warn(`    [geofabrik] ${String(error)}: asking a live Overpass server`);
+    return null;
+  }
+};
+
+/** Every request the app's code makes. An Overpass query is answered from the extracts first. */
+const namedFetch: typeof fetch = async (input, init) => {
+  const url = input instanceof Request ? input.url : String(input);
+  const query = overpassQueryOf(url, init);
+  if (query !== null) {
+    const elements = await answerLocally(query);
+    if (elements) {
+      return new Response(JSON.stringify({ version: 0.6, generator: 'virtualrow bake: Geofabrik extract', elements }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    osmTally.overpass += 1;
+  }
+  return plainFetch(input, init);
+};
+
 // #1327 FR4 (Dan 12-13) — the public servers take the first try in turn,
 // one query to the next; a failure moves straight to the next server and
 // cools the failed one down. Geofabrik's paid server joins only when its key
@@ -152,11 +232,14 @@ const overpassRotation = createOverpassRotation(geofabrikKey ? [...OVERPASS_SERV
 console.log(`Overpass servers: ${OVERPASS_SERVERS.length}${geofabrikKey ? ' + Geofabrik' : ''}`);
 
 const postOverpass = async (query: string): Promise<OverpassElement[]> => {
+  const local = await answerLocally(query);
+  if (local) return local;
+  osmTally.overpass += 1;
   const order = overpassRotation.next(query);
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     for (const url of order) {
       try {
-        const response = await namedFetch(url, {
+        const response = await plainFetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
           body: `data=${encodeURIComponent(query)}`,
@@ -234,6 +317,8 @@ interface CourseReport {
   coverage?: CoverageReport['counts'];
   /** Dan 12-13 — the failed requests behind a failure or a gap, for the error log issue. */
   errors?: BakeError[];
+  /** Dan 12-13 (option 1) — Overpass queries answered from Geofabrik extracts, and sent to live servers. */
+  osm?: { geofabrik: number; overpass: number; regions: string[] };
 }
 
 /** #1194 FR1 — the authored venue models, for the coverage report. */
@@ -463,6 +548,8 @@ for (const [i, courseId] of courses.entries()) {
   console.log(`[${i + 1}/${courses.length}] course ${courseId}`);
   let report: CourseReport;
   courseErrors = [];
+  osmTally = { geofabrik: 0, overpass: 0, regions: new Set() };
+  localRefused = new Set();
   stage = 'course file';
   try {
     report = await bakeCourse(courseId, prefetched.get(courseId));
@@ -470,6 +557,10 @@ for (const [i, courseId] of courses.entries()) {
     report = { courseId, status: 'failed', reason: String(error) };
   }
   if (courseErrors.length > 0 && report.status !== 'skipped') report = { ...report, errors: courseErrors };
+  if (osmTally.geofabrik + osmTally.overpass > 0) {
+    report = { ...report, osm: { geofabrik: osmTally.geofabrik, overpass: osmTally.overpass, regions: [...osmTally.regions] } };
+    console.log(`  Overpass queries: ${osmTally.geofabrik} from Geofabrik (${[...osmTally.regions].join(', ') || '-'}), ${osmTally.overpass} live`);
+  }
   if (report.status === 'failed') console.warn(`  ::warning::course ${courseId} failed: ${report.reason}`);
   else console.log(`  ${report.status}${report.gzBytes ? `, ${Math.round(report.gzBytes / 1024)} kB gzipped` : ''}`);
   reports.push(report);
