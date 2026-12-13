@@ -26,6 +26,8 @@
   import { journeyMapPercent, journeyPlaces, journeyRoute } from './journeyMap';
   import { formatPieceResult, formatTenths } from './progressFormat';
   import RouteMap from './RouteMap.svelte';
+  import RankingsPanel from './RankingsPanel.svelte';
+  import { RankingsService } from '../adapters/rankingsService';
   import type { WorkoutSummary } from '../types';
   import './ProgressPage.css';
 
@@ -39,6 +41,8 @@
   }
 
   const calendarAuth: CalendarAuth = authService;
+  // #1337 — opt-in rankings, through the Worker (hidden on a build without one).
+  const rankings = new RankingsService({ getAccessToken: () => authService.getAccessToken() });
 
   let {
     backHref,
@@ -142,6 +146,15 @@
       </table>
       <p class="progress-note">Including the best stretch inside longer rows.</p>
     </section>
+
+    {#if rankings.available}
+      <RankingsPanel
+        service={rankings}
+        bests={record?.bests ?? []}
+        loadSamples={async (id) => (await loadSessionStreams(id))?.samples ?? null}
+        defaultName={auth.user?.name ?? ''}
+      />
+    {/if}
 
     <section class="progress-section" aria-labelledby="progress-calendar">
       <div class="progress-calendar__bar">
