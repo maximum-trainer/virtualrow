@@ -10,7 +10,7 @@ const camera = () => {
   return { proj, viewProj };
 };
 /** NDC depth of a point `d` metres in front of the camera. */
-const ndcAt = (proj: Float32Array, d: number) => -proj[10] + proj[14] / d;
+const ndcAt = (proj: Float32Array, d: number) => -proj[10]! + proj[14]! / d;
 
 describe('waterSsr (#894 FR4)', () => {
   it('reads back the distance an NDC depth stands for', () => {
@@ -31,7 +31,7 @@ describe('waterSsr (#894 FR4)', () => {
     const p: [number, number, number] = [0, 0, -12];
     const toP = [p[0] - 0, p[1] - 1.5, p[2] - 0];
     const l = Math.hypot(...toP);
-    const r: [number, number, number] = [toP[0] / l, -toP[1] / l, toP[2] / l]; // mirrored in the water
+    const r: [number, number, number] = [toP[0]! / l, -toP[1]! / l, toP[2]! / l]; // mirrored in the water
     const hit = ssrMarch(p, r, viewProj, proj, wall);
     expect(hit).not.toBeNull();
     expect(hit!.weight).toBeGreaterThan(0);

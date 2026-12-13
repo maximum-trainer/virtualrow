@@ -25,7 +25,7 @@ describe('planWoodlandTrees (#764 FR5)', () => {
       expect(Math.abs(t.z)).toBeLessThanOrEqual(200);
     }
     // Nearest first.
-    expect(trees[0].distance).toBeLessThanOrEqual(trees[trees.length - 1].distance);
+    expect(trees[0]!.distance).toBeLessThanOrEqual(trees[trees.length - 1]!.distance);
   });
 
   it('plants at the profile density', () => {

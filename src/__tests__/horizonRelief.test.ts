@@ -47,16 +47,16 @@ describe('horizonProfile (#763 FR1)', () => {
     const profile = horizonProfile(grid(ridge), 0, 0);
     expect(profile).toHaveLength(72);
     const east = profile[18];
-    expect(east.bearingDeg).toBe(90);
-    expect(east.distance).toBeGreaterThan(900);
-    expect(east.distance).toBeLessThan(1100);
-    expect(east.angleDeg).toBeCloseTo(11.3, 0);
-    expect(profile[54].angleDeg).toBeLessThan(0.01);
+    expect(east!.bearingDeg).toBe(90);
+    expect(east!.distance).toBeGreaterThan(900);
+    expect(east!.distance).toBeLessThan(1100);
+    expect(east!.angleDeg).toBeCloseTo(11.3, 0);
+    expect(profile[54]!.angleDeg).toBeLessThan(0.01);
   });
 
   it('ignores ground nearer than 300 m', () => {
     const profile = horizonProfile(grid((x) => (Math.abs(x - 200) < 60 ? 100 : 0)), 0, 0);
-    expect(profile[18].angleDeg).toBe(0);
+    expect(profile[18]!.angleDeg).toBe(0);
   });
 });
 
@@ -117,8 +117,8 @@ describe('planHorizonRelief (#763)', () => {
     expect(plan.placements.some((p) => p.x > 300)).toBe(true);
     expect(plan.placements.some((p) => p.x < -300)).toBe(true);
     const profile = horizonProfile(valley, 0, 0);
-    expect(profile[18].angleDeg).toBeGreaterThan(5);
-    expect(profile[54].angleDeg).toBeGreaterThan(5);
+    expect(profile[18]!.angleDeg).toBeGreaterThan(5);
+    expect(profile[54]!.angleDeg).toBeGreaterThan(5);
   });
 
   it('is placed once per route in world space (FR4, AC: hills do not move)', () => {

@@ -34,7 +34,7 @@ describe('boatMeshLoader', () => {
     expect(baked.indexCount).toBe(procedural.indexCount);
     expect(baked.vertices.length).toBe(baked.vertexCount * BOAT_FLOATS_PER_VERTEX);
     for (let i = 0; i < baked.vertices.length; i++) {
-      expect(baked.vertices[i]).toBeCloseTo(procedural.vertices[i], 6);
+      expect(baked.vertices[i]).toBeCloseTo(procedural.vertices[i]!, 6);
     }
     for (let i = 0; i < baked.indexCount; i++) {
       expect(baked.indices[i]).toBe(procedural.indices[i]);

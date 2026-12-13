@@ -90,7 +90,7 @@ describe('characterPlacement', () => {
     // And the roll stays reasonable — the clamp allows up to 8°, so sin(8°)
     // is the ceiling with a small floating-point buffer.
     const maxSinRoll = Math.sin((8 * Math.PI) / 180);
-    expect(Math.abs(out.modelMatrix[1])).toBeLessThanOrEqual(maxSinRoll + 1e-5);
+    expect(Math.abs(out.modelMatrix[1]!)).toBeLessThanOrEqual(maxSinRoll + 1e-5);
   });
 
   it('lifts the boat above the water surface so the hull keeps a freeboard', () => {
@@ -296,7 +296,7 @@ describe('characterPlacement', () => {
         const boat = createPlacement();
         placeBoat(boat, curve, makeFrame({ distanceMeters: d }), 200, 200, 0, { reversible: true, basinTurn });
         // The finish basin is centred on (0, −200), radius 6 m, outward −Z.
-        expect(Math.hypot(boat.world[0], boat.world[2] + 200)).toBeLessThanOrEqual(6);
+        expect(Math.hypot(boat.world[0]!, boat.world[2]! + 200)).toBeLessThanOrEqual(6);
         expect(boat.world[2]).toBeLessThanOrEqual(-200 + 1e-3);
       }
       const ghost = createPlacement();
@@ -414,7 +414,7 @@ describe('characterPlacement', () => {
       expect(reverse.direction).toBe(-1);
       // Lateral offset sign flips in world X so the ghost that sat to port
       // forward stays to port reverse.
-      expect(Math.sign(forward.world[0])).not.toBe(Math.sign(reverse.world[0]));
+      expect(Math.sign(forward.world[0]!)).not.toBe(Math.sign(reverse.world[0]!));
     });
 
     it('holdBoat and loop still override reversible (NFR2); a finished row holds where it stopped', () => {
@@ -457,8 +457,8 @@ describe('characterPlacement', () => {
       expect(out.renderOffsetX).toBeCloseTo(0, 10);
       expect(out.renderOffsetZ).toBeCloseTo(0, 10);
       // Straight route down -z: the model matrix translation matches `world`.
-      expect(out.modelMatrix[12]).toBeCloseTo(out.world[0], 10);
-      expect(out.modelMatrix[14]).toBeCloseTo(out.world[2], 10);
+      expect(out.modelMatrix[12]).toBeCloseTo(out.world[0]!, 10);
+      expect(out.modelMatrix[14]).toBeCloseTo(out.world[2]!, 10);
     });
 
     it('offsets the rendered XZ along the tangent but keeps `world` on the smoothed path (FR1/FR5)', () => {
@@ -484,7 +484,7 @@ describe('characterPlacement', () => {
       // Tangent along -z → surge shifts the model matrix 2 m down -z,
       // and `world` stays at the un-offset smoothed position (what the
       // chase camera and wake/scenery streaming read).
-      expect(out.modelMatrix[14] - out.world[2]).toBeCloseTo(-2, 6);
+      expect(out.modelMatrix[14]! - out.world[2]!).toBeCloseTo(-2, 6);
       expect(out.renderOffsetZ).toBeCloseTo(-2, 6);
       expect(out.world[2]).toBeCloseTo(-100, 6);
     });
@@ -598,7 +598,7 @@ describe('characterPlacement', () => {
       // bounded by 2.5°, inside the AC4 ±(2° + ε) band.
       const localYx = out.modelMatrix[1];
       const localYy = out.modelMatrix[5];
-      const rollMagnitude = Math.abs(Math.atan2(localYx, localYy));
+      const rollMagnitude = Math.abs(Math.atan2(localYx!, localYy!));
       expect(rollMagnitude).toBeLessThanOrEqual((2.5 * Math.PI) / 180 + 1e-6);
     });
 

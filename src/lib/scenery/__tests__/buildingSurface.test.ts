@@ -14,12 +14,12 @@ import { BUILDING_DETAIL_GAIN, BUILDING_DETAIL_MEAN } from '../buildingMaterials
 import { conditionsToFrameLighting } from '../../renderer/plan/conditionsLighting';
 import { conditionsForHour, CONDITIONS } from '../../scene/conditions';
 
-const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const lum = ([r, g, b]: readonly number[]) => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 const unit = (v: readonly number[]) => {
   const l = Math.hypot(...v);
   return v.map((x) => x / l);
 };
-const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 
 
 describe('glazingColour (#846 FR4)', () => {
@@ -29,13 +29,13 @@ describe('glazingColour (#846 FR4)', () => {
     const normal = [0, 0, 1]; // south (+Z)
     // The rower on the water 30 m off, eye 1.5 m up, looking at a window 4 m up.
     const view = unit([0, 4 - 1.5, -30]);
-    const reflected = [view[0], view[1], -view[2]];
+    const reflected = [view[0], view[1], -view[2]!];
     // The shader's sky toward the reflected ray: mostly horizon this low.
-    const s = Math.sqrt(Math.max(reflected[1], 0));
+    const s = Math.sqrt(Math.max(reflected[1]!, 0));
     const warmShare = Math.max(0, Math.min(1, dot(unit([sun[0], 0, sun[2]]), unit([reflected[0], 0, reflected[2]])) * 0.5 + 0.5));
-    const horizon = l.skyHorizonCool.map((c, i) => c + (l.skyHorizonWarm[i] - c) * warmShare * Math.max(sun[1], 0));
-    const zenith = [0.08, 0.13, 0.26].map((c, i) => c + (l.skyZenith[i] - c) * Math.min(1, sun[1]));
-    const sky = horizon.map((c, i) => c + (zenith[i] - c) * s) as [number, number, number];
+    const horizon = l.skyHorizonCool.map((c, i) => c + (l.skyHorizonWarm[i]! - c) * warmShare * Math.max(sun[1]!, 0));
+    const zenith = [0.08, 0.13, 0.26].map((c, i) => c + (l.skyZenith[i]! - c) * Math.min(1, sun[1]!));
+    const sky = horizon.map((c, i) => c + (zenith[i]! - c) * s) as [number, number, number];
     const pane = glazingColour(sky, -dot(view, normal), dot(reflected, sun));
 
     // The wall's mean: palette × detail (mean 0.5 by construction) × gain.

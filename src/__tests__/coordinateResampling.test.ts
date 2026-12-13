@@ -9,7 +9,7 @@ import type { Coordinate } from '../lib/types/index';
 const maxGap = (coords: Coordinate[]) => {
   let max = 0;
   for (let i = 0; i < coords.length - 1; i++) {
-    max = Math.max(max, distanceBetweenMeters(coords[i], coords[i + 1]));
+    max = Math.max(max, distanceBetweenMeters(coords[i]!, coords[i + 1]!));
   }
   return max;
 };
@@ -72,8 +72,8 @@ describe('resampleCoordinates', () => {
     for (const original of coords) {
       expect(result).toContainEqual(original);
     }
-    expect(result.indexOf(coords[0])).toBeLessThan(result.indexOf(coords[1]));
-    expect(result.indexOf(coords[1])).toBeLessThan(result.indexOf(coords[2]));
+    expect(result.indexOf(coords[0]!)).toBeLessThan(result.indexOf(coords[1]!));
+    expect(result.indexOf(coords[1]!)).toBeLessThan(result.indexOf(coords[2]!));
   });
 
   it('does not invent bends — interpolated points stay on the source segment', () => {
@@ -112,7 +112,7 @@ describe('resampleCoordinates', () => {
       { lat: 42.24, lng: -71.81 },
       { lat: 42.24 + 0.04766, lng: -71.81 },
     ];
-    const span = distanceBetweenMeters(gates[0], gates[1]);
+    const span = distanceBetweenMeters(gates[0]!, gates[1]!);
     expect(span).toBeGreaterThan(5250);
     expect(span).toBeLessThan(5350);
 

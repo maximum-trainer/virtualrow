@@ -69,7 +69,7 @@ describe('#577 createFleet — deterministic layout', () => {
     const b = createFleet({ count: 4, routeMeters: 6_000, routeId: 'hocr' });
     // Crew assignments and lane order come from the seed; at least
     // one member should diverge between the two routes.
-    const differ = a.members.some((m, i) => m.crew !== b.members[i].crew);
+    const differ = a.members.some((m, i) => m.crew !== b.members[i]!.crew);
     expect(differ).toBe(true);
   });
 
@@ -97,9 +97,9 @@ describe('#577 advanceFleet — cruise + window respawn (D4c, D5b)', () => {
     const dt = 1.0;
     const next = advanceFleet(state, 5_000 + NOMINAL_CRUISE_MPS * dt, dt);
     for (let i = 0; i < next.members.length; i += 1) {
-      const delta = next.members[i].distanceMeters - beforeDistances[i];
+      const delta = next.members[i]!.distanceMeters - beforeDistances[i]!;
       // #728 FR5: each member rows at its own share of the pace.
-      expect(delta).toBeCloseTo(NOMINAL_CRUISE_MPS * next.members[i].speedFactor * dt, 3);
+      expect(delta).toBeCloseTo(NOMINAL_CRUISE_MPS * next.members[i]!.speedFactor * dt, 3);
     }
   });
 
@@ -218,7 +218,7 @@ describe('#577 D6b fleetPaletteIndexForColor — map the player top to a palette
   it('returns the exact palette index for an exact palette entry', () => {
     for (let i = 0; i < FLEET_HULL_PALETTE.length; i += 1) {
       const c = FLEET_HULL_PALETTE[i];
-      const rgba: [number, number, number, number] = [c[0], c[1], c[2], 1];
+      const rgba: [number, number, number, number] = [c![0], c![1], c![2], 1];
       expect(fleetPaletteIndexForColor(rgba)).toBe(i);
     }
   });
@@ -236,9 +236,9 @@ describe('#577 D6b fleetPaletteIndexForColor — map the player top to a palette
     // lands on the excluded index.
     for (let playerIndex = 0; playerIndex < FLEET_HULL_PALETTE.length; playerIndex += 1) {
       const playerTop: [number, number, number, number] = [
-        FLEET_HULL_PALETTE[playerIndex][0],
-        FLEET_HULL_PALETTE[playerIndex][1],
-        FLEET_HULL_PALETTE[playerIndex][2],
+        FLEET_HULL_PALETTE[playerIndex]![0],
+        FLEET_HULL_PALETTE[playerIndex]![1],
+        FLEET_HULL_PALETTE[playerIndex]![2],
         1,
       ];
       const excludeIndex = fleetPaletteIndexForColor(playerTop);
@@ -355,8 +355,8 @@ describe('#728 FR4 no spawning in view', () => {
     let jumps = 0;
     for (const { state, player } of frames) {
       for (let i = 0; i < state.members.length; i += 1) {
-        const a = prev.members[i].distanceMeters;
-        const b = state.members[i].distanceMeters;
+        const a = prev.members[i]!.distanceMeters;
+        const b = state.members[i]!.distanceMeters;
         if (Math.abs(relativeTo(b, a, state.routeMeters)) <= 15) continue;
         jumps += 1;
         const rel = relativeTo(b, player, state.routeMeters);
@@ -399,15 +399,15 @@ describe('#728 FR5 per-member speeds', () => {
     const start = createFleet({ count: 4, routeMeters: 20_000, playerStartMeters: 1_000 });
     expect(start.paceMps).toBe(NOMINAL_CRUISE_MPS);
     const frames = row(start, 1_000, () => 5, 120);
-    expect(frames[frames.length - 1].state.paceMps).toBeCloseTo(5, 1);
+    expect(frames[frames.length - 1]!.state.paceMps).toBeCloseTo(5, 1);
     // Rolling, not instant: one second in it has barely moved.
-    expect(frames[59].state.paceMps).toBeLessThan(4.2);
+    expect(frames[59]!.state.paceMps).toBeLessThan(4.2);
   });
 
   it('keeps the pace through a stop rather than dropping to zero', () => {
     const start = createFleet({ count: 4, routeMeters: 20_000, playerStartMeters: 1_000 });
     const frames = row(start, 1_000, () => 0, 30);
-    expect(frames[frames.length - 1].state.paceMps).toBe(NOMINAL_CRUISE_MPS);
+    expect(frames[frames.length - 1]!.state.paceMps).toBe(NOMINAL_CRUISE_MPS);
   });
 
   it('ignores a jump in the player distance (a seek), which is not a pace', () => {
@@ -423,8 +423,8 @@ describe('#728 FR5 per-member speeds', () => {
     let gained = 0;
     let lost = 0;
     for (let i = 0; i < start.members.length; i += 1) {
-      const before = relativeTo(start.members[i].distanceMeters, 5_000, 20_000);
-      const after = relativeTo(end.state.members[i].distanceMeters, end.player, 20_000);
+      const before = relativeTo(start.members[i]!.distanceMeters, 5_000, 20_000);
+      const after = relativeTo(end!.state.members[i]!.distanceMeters, end!.player, 20_000);
       if (Math.abs(after - before) > 50) continue; // respawned
       if (after > before + 1) gained += 1;
       if (after < before - 1) lost += 1;

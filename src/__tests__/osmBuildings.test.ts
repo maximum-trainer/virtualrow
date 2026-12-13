@@ -19,9 +19,9 @@ describe('buildingsFromElements', () => {
       },
     ]);
     expect(buildings).toHaveLength(1);
-    expect(buildings[0].kind).toBe('house');
-    expect(buildings[0].heightMeters).toBe(6); // 2 levels × 3 m
-    expect(buildings[0].footprint).toHaveLength(5);
+    expect(buildings[0]!.kind).toBe('house');
+    expect(buildings[0]!.heightMeters).toBe(6); // 2 levels × 3 m
+    expect(buildings[0]!.footprint).toHaveLength(5);
   });
 
   it('prefers the `height` tag over `building:levels` when both are present', () => {
@@ -34,7 +34,7 @@ describe('buildingsFromElements', () => {
         ],
       },
     ]);
-    expect(b.heightMeters).toBe(12.5);
+    expect(b!.heightMeters).toBe(12.5);
   });
 
   it('leaves heightMeters undefined when neither tag parses', () => {
@@ -47,7 +47,7 @@ describe('buildingsFromElements', () => {
         ],
       },
     ]);
-    expect(b.heightMeters).toBeUndefined();
+    expect(b!.heightMeters).toBeUndefined();
   });
 
   it('extracts outer rings from `relation["building"]`', () => {
@@ -76,7 +76,7 @@ describe('buildingsFromElements', () => {
       },
     ]);
     expect(buildings).toHaveLength(1);
-    expect(buildings[0].kind).toBe('commercial');
+    expect(buildings[0]!.kind).toBe('commercial');
   });
 
   it('carries roof shape, colour and material when tagged (#1194 FR3)', () => {
@@ -143,8 +143,8 @@ describe('toEngineRoute surfaces OSM buildings as d-osm kit instances (#890 FR3)
     expect(houseMedium, 'house 8 m → medium kit').toBeDefined();
     expect(houseMedium!.instances.length).toBeGreaterThan(0);
     const inst = houseMedium!.instances[0];
-    expect(inst.scaleXZ ?? [1, 1]).toHaveLength(2);
-    expect(inst.scaleY ?? 1).toBeGreaterThan(0);
+    expect(inst!.scaleXZ ?? [1, 1]).toHaveLength(2);
+    expect(inst!.scaleY ?? 1).toBeGreaterThan(0);
   });
 
   it('tints a building OSM colours and marks a tagged height (#1194 FR3)', () => {

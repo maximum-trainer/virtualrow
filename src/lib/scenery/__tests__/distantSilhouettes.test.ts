@@ -40,8 +40,8 @@ const toRoute = ([x, , z]: readonly number[]): number => {
   for (let i = 1; i < pts.length; i += 1) {
     const [ax, az] = pts[i - 1];
     const [bx, bz] = pts[i];
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
-    best = Math.min(best, Math.hypot(x - (ax + (bx - ax) * t), z - (az + (bz - az) * t)));
+    const t = Math.max(0, Math.min(1, ((x! - ax) * (bx - ax) + (z! - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+    best = Math.min(best, Math.hypot(x! - (ax + (bx - ax) * t), z! - (az + (bz - az) * t)));
   }
   return best;
 };

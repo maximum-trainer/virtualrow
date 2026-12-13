@@ -84,16 +84,16 @@ describe('#493 lake outline storage budget (NFR3, AC10)', () => {
     expect(cached.segmentProfiles).toHaveLength(enrichment.segmentProfiles.length);
     cached.segmentProfiles.forEach((segment, index) => {
       const original = enrichment.segmentProfiles[index];
-      expect(segment.treeDensity).toBe(original.treeDensity);
-      expect(segment.vegetationDensity).toBe(original.vegetationDensity);
-      expect(segment.buildingDensity).toBe(original.buildingDensity);
-      expect(segment.objectScale).toBe(original.objectScale);
-      expect(segment.dragMultiplier).toBe(original.dragMultiplier);
-      expect(segment.onLake).toBe(original.onLake);
-      expect(segment.waterWidthMeters).toBeCloseTo(original.waterWidthMeters, 1);
-      expect(segment.bearing).toBeCloseTo(original.bearing, 2);
-      if (typeof original.leftShoreMeters === 'number') expect(segment.leftShoreMeters).toBeCloseTo(original.leftShoreMeters, 1);
-      else expect(segment.leftShoreMeters).toBe(original.leftShoreMeters);
+      expect(segment.treeDensity).toBe(original!.treeDensity);
+      expect(segment.vegetationDensity).toBe(original!.vegetationDensity);
+      expect(segment.buildingDensity).toBe(original!.buildingDensity);
+      expect(segment.objectScale).toBe(original!.objectScale);
+      expect(segment.dragMultiplier).toBe(original!.dragMultiplier);
+      expect(segment.onLake).toBe(original!.onLake);
+      expect(segment.waterWidthMeters).toBeCloseTo(original!.waterWidthMeters, 1);
+      expect(segment.bearing).toBeCloseTo(original!.bearing, 2);
+      if (typeof original!.leftShoreMeters === 'number') expect(segment.leftShoreMeters).toBeCloseTo(original!.leftShoreMeters, 1);
+      else expect(segment.leftShoreMeters).toBe(original!.leftShoreMeters);
     });
   });
 

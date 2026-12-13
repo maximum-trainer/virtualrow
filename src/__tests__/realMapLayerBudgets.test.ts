@@ -68,7 +68,7 @@ describe('the dense landscape fixture (#885 FR1)', () => {
     // Grid point nearest the course start (scene 0, 0).
     const col = Math.round((0 - grid.originX) / grid.stepX);
     const row = Math.round((0 - grid.originZ) / grid.stepZ);
-    expect(Math.abs(grid.heights[row * grid.cols + col])).toBeLessThanOrEqual(2);
+    expect(Math.abs(grid.heights[row * grid.cols + col]!)).toBeLessThanOrEqual(2);
   });
 
   it('returns null for a course too short to lay anything along', () => {

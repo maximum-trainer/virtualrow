@@ -71,7 +71,7 @@ describe('describeLoadProgress', () => {
     const state = describeLoadProgress(done());
 
     expect(state.percent).toBe(0);
-    expect(state.phase).toBe(LOAD_PHASES[0].label);
+    expect(state.phase).toBe(LOAD_PHASES[0]!.label);
     expect(state.complete).toBe(false);
   });
 
@@ -84,7 +84,7 @@ describe('describeLoadProgress', () => {
   it('names what it is waiting for now, not what it just finished', () => {
     const state = describeLoadProgress(done('scene'));
 
-    expect(state.phase).toBe(LOAD_PHASES[1].label);
+    expect(state.phase).toBe(LOAD_PHASES[1]!.label);
   });
 
   it('reaches exactly 100 when every phase is done, and says so', () => {

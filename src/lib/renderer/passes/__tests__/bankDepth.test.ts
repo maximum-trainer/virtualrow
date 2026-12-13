@@ -84,9 +84,9 @@ describe('bankDepth on a climbing bank (#745 FR1)', () => {
     const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -200)], false);
     await createBankDepthPipeline(d, { curve, footprint: null, reliefForProgress: () => 3 });
     const write = d.queue.writeBuffer as unknown as ReturnType<typeof vi.fn>;
-    const positions = write.mock.calls[0][2] as Float32Array;
+    const positions = write.mock.calls[0]![2] as Float32Array;
     let top = -Infinity;
-    for (let i = 1; i < positions.length; i += 3) top = Math.max(top, positions[i]);
+    for (let i = 1; i < positions.length; i += 3) top = Math.max(top, positions[i]!);
     expect(top).toBeGreaterThan(2.9);
   });
 });

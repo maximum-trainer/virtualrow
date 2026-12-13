@@ -123,7 +123,7 @@ describe('route-placements parser (#449 AC6)', () => {
         ],
       },
     });
-    expect(parsed.placements['course-ok'][0].modelId).toBe('r-course-ok-landmark');
+    expect(parsed.placements['course-ok']![0]!.modelId).toBe('r-course-ok-landmark');
   });
 
   it('rejects a placement with the wrong assetPath prefix', () => {
@@ -173,6 +173,6 @@ describe('route-placements parser (#449 AC6)', () => {
     });
     const list = placementsForRoute(parsed, 'course-a');
     expect(list.length).toBe(1);
-    expect(list[0].modelId).toBe('r-course-a-landmark');
+    expect(list[0]!.modelId).toBe('r-course-a-landmark');
   });
 });

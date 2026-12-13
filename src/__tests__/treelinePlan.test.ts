@@ -36,7 +36,7 @@ describe('planTreelines (#764 FR4)', () => {
         expect(strip.distance).toBeCloseTo(353, 0);
       }
       const zs = plan.instances.map((s) => s.z).sort((a, b) => a - b);
-      expect(zs[1] - zs[0]).toBeCloseTo(TREELINE_STRIP_M, 0);
+      expect(zs[1]! - zs[0]!).toBeCloseTo(TREELINE_STRIP_M, 0);
     }
   });
 

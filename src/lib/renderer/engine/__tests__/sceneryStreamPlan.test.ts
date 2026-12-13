@@ -32,9 +32,9 @@ describe('planSceneryStream', () => {
       samples,
     );
     expect(plan.map((e) => e.id)).toEqual(['bank-edge', 'mid-dock', 'finish-tower']);
-    expect(plan[0].triggerDistanceMeters).toBe(0);
-    expect(plan[1].triggerDistanceMeters).toBe(500);
-    expect(plan[2].triggerDistanceMeters).toBe(1000);
+    expect(plan[0]!.triggerDistanceMeters).toBe(0);
+    expect(plan[1]!.triggerDistanceMeters).toBe(500);
+    expect(plan[2]!.triggerDistanceMeters).toBe(1000);
   });
 
   it('measures horizontal distance only (ignores Y height)', () => {
@@ -42,12 +42,12 @@ describe('planSceneryStream', () => {
       [{ id: 'hilltop', instancePositions: [[0, 999, -300]] }],
       samples,
     );
-    expect(plan[0].triggerDistanceMeters).toBe(300);
+    expect(plan[0]!.triggerDistanceMeters).toBe(300);
   });
 
   it('with no curve samples, everything triggers at 0 so nothing is deferred', () => {
     const plan = planSceneryStream([{ id: 'x', instancePositions: [[1, 2, 3]] }], []);
-    expect(plan[0].triggerDistanceMeters).toBe(0);
+    expect(plan[0]!.triggerDistanceMeters).toBe(0);
   });
 });
 

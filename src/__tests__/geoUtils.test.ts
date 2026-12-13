@@ -102,8 +102,8 @@ describe('geoUtils', () => {
       ];
       const segments = segmentRoute(coords, 50); // 50m segments
       expect(segments).toHaveLength(1);
-      expect(segments[0].startIndex).toBe(0);
-      expect(segments[0].endIndex).toBe(1);
+      expect(segments[0]!.startIndex).toBe(0);
+      expect(segments[0]!.endIndex).toBe(1);
     });
 
     it('handles single coordinate', () => {
@@ -128,8 +128,8 @@ describe('geoUtils', () => {
       const segments = segmentRoute(coords, 50);
 
       for (let i = 1; i < segments.length; i++) {
-        const prevEnd = segments[i - 1].endIndex;
-        const currStart = segments[i].startIndex;
+        const prevEnd = segments[i - 1]!.endIndex;
+        const currStart = segments[i]!.startIndex;
         expect(currStart).toBe(prevEnd);
       }
     });
@@ -158,7 +158,7 @@ describe('geoUtils', () => {
 
       // Last segment should end at the last coordinate
       const lastSegment = segments[segments.length - 1];
-      expect(lastSegment.endIndex).toBe(coords.length - 1);
+      expect(lastSegment!.endIndex).toBe(coords.length - 1);
     });
   });
 });

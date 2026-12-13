@@ -51,13 +51,13 @@ const widestBareDegrees = (eye: [number, number], pieces: Piece[], water: [numbe
   if (spans.length === 0) return 360;
   spans.sort((u, v) => u[0] - v[0]);
   let widest = 0;
-  let reach = spans[0][1];
+  let reach = spans[0]![1];
   for (const [lo, hi] of spans) {
     if (lo > reach) widest = Math.max(widest, lo - reach);
     reach = Math.max(reach, hi);
   }
   // Wrap-around gap from the last span back to the first.
-  widest = Math.max(widest, spans[0][0] + 2 * Math.PI - reach);
+  widest = Math.max(widest, spans[0]![0] + 2 * Math.PI - reach);
   return (widest * 180) / Math.PI;
 };
 
@@ -97,7 +97,7 @@ describe('far-backdrop ring (#725 FR4)', () => {
     }
     for (const [t, dir] of [[0, -1], [0.999, 1]] as const) {
       curve.sample(t, s);
-      for (let m = 10; m <= SEEN_TO_METRES; m += 10) water.push([s.position[0] + dir * s.tangent[0] * m, s.position[2] + dir * s.tangent[2] * m]);
+      for (let m = 10; m <= SEEN_TO_METRES; m += 10) water.push([s.position[0]! + dir * s.tangent[0]! * m, s.position[2]! + dir * s.tangent[2]! * m]);
     }
     const gaps: string[] = [];
     let widest = 0;

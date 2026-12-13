@@ -59,9 +59,9 @@ describe('RoutesStore and the background waterway lookup (#750)', () => {
   it('shows a route as tracing until its lookup settles (FR3)', () => {
     const { store, emit } = setup([route('a')]);
     emit({ kind: 'tracing', routeId: 'a' });
-    expect(store.routeTracing.a).toBe(true);
+    expect(store.routeTracing['a']).toBe(true);
     emit({ kind: 'settled', routeId: 'a' });
-    expect(store.routeTracing.a).toBe(false);
+    expect(store.routeTracing['a']).toBe(false);
   });
 
   it('reloads the list and re-reads the map data when a line is replaced (FR2, FR7)', () => {
@@ -75,7 +75,7 @@ describe('RoutesStore and the background waterway lookup (#750)', () => {
     emit({ kind: 'replaced', route: { ...a, geometrySource: 'osm-derived' } as WaterRoute });
 
     expect(enrichment.clearCache).toHaveBeenCalledWith('a');
-    expect(store.routeEnrichments.a).toBeUndefined();
+    expect(store.routeEnrichments['a']).toBeUndefined();
     expect(store.selectedRoute?.geometrySource).toBe('osm-derived');
     expect(enrichment.enrichRoute).toHaveBeenCalledTimes(1);
   });

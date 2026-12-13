@@ -27,7 +27,7 @@ describe('boatMesh', () => {
 
   it('bones are tagged within the declared bone count', () => {
     for (let i = 0; i < mesh.vertexCount; i++) {
-      const bone = Math.round(mesh.vertices[i * BOAT_FLOATS_PER_VERTEX + 6]);
+      const bone = Math.round(mesh.vertices[i * BOAT_FLOATS_PER_VERTEX + 6]!);
       expect(bone).toBeGreaterThanOrEqual(0);
       expect(bone).toBeLessThan(BOAT_BONE_COUNT);
     }
@@ -36,7 +36,7 @@ describe('boatMesh', () => {
   it('uses all four bones', () => {
     const bones = new Set<number>();
     for (let i = 0; i < mesh.vertexCount; i++) {
-      bones.add(Math.round(mesh.vertices[i * BOAT_FLOATS_PER_VERTEX + 6]));
+      bones.add(Math.round(mesh.vertices[i * BOAT_FLOATS_PER_VERTEX + 6]!));
     }
     expect(bones).toContain(BOAT_BONE_HULL);
     expect(bones).toContain(BOAT_BONE_TORSO);

@@ -12,8 +12,8 @@ const read = (f: string) => readFileSync(join(passesDir, f), 'utf8');
 
 beforeAll(() => {
   const g = globalThis as unknown as Record<string, Record<string, number>>;
-  g.GPUBufferUsage = { VERTEX: 32, INDEX: 16, UNIFORM: 64, COPY_DST: 8 };
-  g.GPUTextureUsage = { TEXTURE_BINDING: 4, COPY_DST: 2 };
+  g['GPUBufferUsage'] = { VERTEX: 32, INDEX: 16, UNIFORM: 64, COPY_DST: 8 };
+  g['GPUTextureUsage'] = { TEXTURE_BINDING: 4, COPY_DST: 2 };
 });
 
 interface PipelineDesc {
@@ -97,7 +97,7 @@ describe('bank pass draws the land out to the horizon (#725, #755)', () => {
     expect(modules[0]).toContain('fn horizonAlpha(');
     expect(modules[0]).toContain('fn vs_ground(');
     for (const p of pipelines) {
-      expect((p as unknown as { fragment: { targets: { blend?: unknown }[] } }).fragment.targets[0].blend)
+      expect((p as unknown as { fragment: { targets: { blend?: unknown }[] } }).fragment.targets[0]!.blend)
         .toEqual(HORIZON_BLEND);
     }
     expect(read('water.wgsl')).toContain('horizonAlpha(');
@@ -126,8 +126,8 @@ describe('ground cover by biome (#725 FR5)', () => {
     const bank = pipelines.find((p) => p.label === 'bank') as unknown as {
       vertex: { buffers: { arrayStride: number; attributes: { shaderLocation: number; format: string }[] }[] };
     };
-    expect(bank.vertex.buffers[2].arrayStride).toBe(BANK_BIOME_WEIGHTS * 4);
-    expect(bank.vertex.buffers[2].attributes.map((a) => a.format)).toEqual(['float32x4', 'float32']);
+    expect(bank.vertex.buffers[2]!.arrayStride).toBe(BANK_BIOME_WEIGHTS * 4);
+    expect(bank.vertex.buffers[2]!.attributes.map((a) => a.format)).toEqual(['float32x4', 'float32']);
     const { ctx } = makeCtx();
     pass.encode(ctx);
     for (const name of ['marsh', 'scrub', 'green', 'woodland', 'meadow', 'fields']) {

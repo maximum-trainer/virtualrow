@@ -84,8 +84,8 @@ describe('placement recipes (#725 FR2)', () => {
       return { profile: band.profile, perKm: n / (km - 0.2) };
     });
     for (let i = 1; i < bands.length; i++) {
-      const [a, b] = [bands[i - 1].perKm, bands[i].perKm];
-      expect(Math.max(a, b) / Math.min(a, b), `${bands[i - 1].profile} ${a.toFixed(1)}/km vs ${bands[i].profile} ${b.toFixed(1)}/km`).toBeGreaterThanOrEqual(1.3);
+      const [a, b] = [bands[i - 1]!.perKm, bands[i]!.perKm];
+      expect(Math.max(a, b) / Math.min(a, b), `${bands[i - 1]!.profile} ${a.toFixed(1)}/km vs ${bands[i]!.profile} ${b.toFixed(1)}/km`).toBeGreaterThanOrEqual(1.3);
     }
   });
 

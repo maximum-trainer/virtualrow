@@ -15,7 +15,7 @@ import { expectLandscapePortContract } from './helpers/landscapePortContract';
  * `npm run test:contract:landscape`. The cloud sandbox cannot reach either
  * host; run it from a desktop or an Actions runner.
  */
-const enabled = process.env.LANDSCAPE_CONTRACT_CHECK === '1';
+const enabled = process.env['LANDSCAPE_CONTRACT_CHECK'] === '1';
 
 /**
  * Overpass answers 406 to Node's anonymous default user agent; a browser

@@ -125,8 +125,8 @@ describe('findCrossings', () => {
     const crossings = findCrossings(route, [bridgeAt(51.501, { railway: 'rail' })]);
 
     expect(crossings).toHaveLength(1);
-    expect(crossings[0].kind).toBe('rail');
-    expect(crossings[0].progress).toBeCloseTo(0.5, 1);
+    expect(crossings[0]!.kind).toBe('rail');
+    expect(crossings[0]!.progress).toBeCloseTo(0.5, 1);
   });
 
   it('ignores bridges that are in the bounding box but not over this water', () => {

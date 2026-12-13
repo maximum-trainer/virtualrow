@@ -57,15 +57,15 @@ const rasterise = (bin: ArrayBuffer): Uint8Array => {
   };
   for (let i = 0; i < indexCount; i += 3) {
     const i0 = indices[i], i1 = indices[i + 1], i2 = indices[i + 2];
-    const b0 = vertices[i0 * BOAT_FLOATS_PER_VERTEX + 6] | 0;
-    const b1 = vertices[i1 * BOAT_FLOATS_PER_VERTEX + 6] | 0;
-    const b2 = vertices[i2 * BOAT_FLOATS_PER_VERTEX + 6] | 0;
+    const b0 = vertices[i0! * BOAT_FLOATS_PER_VERTEX + 6]! | 0;
+    const b1 = vertices[i1! * BOAT_FLOATS_PER_VERTEX + 6]! | 0;
+    const b2 = vertices[i2! * BOAT_FLOATS_PER_VERTEX + 6]! | 0;
     // Skip hull triangles (bone 0) — the only ones not weighted to the
     // body. Keep triangles that are entirely body (worth bitmasking).
     if (b0 === 0 || b1 === 0 || b2 === 0) continue;
-    const [ax, ay] = toPx(vertices[i0 * BOAT_FLOATS_PER_VERTEX], vertices[i0 * BOAT_FLOATS_PER_VERTEX + 1]);
-    const [bx, by] = toPx(vertices[i1 * BOAT_FLOATS_PER_VERTEX], vertices[i1 * BOAT_FLOATS_PER_VERTEX + 1]);
-    const [cx, cy] = toPx(vertices[i2 * BOAT_FLOATS_PER_VERTEX], vertices[i2 * BOAT_FLOATS_PER_VERTEX + 1]);
+    const [ax, ay] = toPx(vertices[i0! * BOAT_FLOATS_PER_VERTEX]!, vertices[i0! * BOAT_FLOATS_PER_VERTEX + 1]!);
+    const [bx, by] = toPx(vertices[i1! * BOAT_FLOATS_PER_VERTEX]!, vertices[i1! * BOAT_FLOATS_PER_VERTEX + 1]!);
+    const [cx, cy] = toPx(vertices[i2! * BOAT_FLOATS_PER_VERTEX]!, vertices[i2! * BOAT_FLOATS_PER_VERTEX + 1]!);
     const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
     const maxX = Math.min(SIZE - 1, Math.ceil(Math.max(ax, bx, cx)));
     const minY = Math.max(0, Math.floor(Math.min(ay, by, cy)));

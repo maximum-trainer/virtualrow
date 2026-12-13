@@ -31,11 +31,11 @@ describe('demoIntervalWorkout (#472 FR1)', () => {
     // and cooldown are only strictly equal when total * scale rounds cleanly.
     // Any route length may leave ±a few metres of drift; the template-ratio
     // intent is preserved as long as warmup and cooldown stay close.
-    expect(Math.abs((warmup.distance ?? 0) - (cooldown.distance ?? 0))).toBeLessThanOrEqual(5);
-    expect(firstWork.distance ?? 0).toBeGreaterThan(firstRest.distance ?? 0);
+    expect(Math.abs((warmup!.distance ?? 0) - (cooldown!.distance ?? 0))).toBeLessThanOrEqual(5);
+    expect(firstWork!.distance ?? 0).toBeGreaterThan(firstRest!.distance ?? 0);
     // Template ratio is 750 : 250 = 3 : 1.
-    const workM = firstWork.distance ?? 0;
-    const restM = firstRest.distance ?? 1;
+    const workM = firstWork!.distance ?? 0;
+    const restM = firstRest!.distance ?? 1;
     expect(workM / restM).toBeCloseTo(3, 1);
   });
 

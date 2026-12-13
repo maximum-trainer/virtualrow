@@ -163,8 +163,8 @@ describe('sceneryPass', () => {
       pools,
     });
     expect(pass.telemetry.pools.length).toBe(3);
-    expect(pass.telemetry.pools[0].kind).toBe('foliage');
-    expect(pass.telemetry.pools[0].instanceCount).toBe(32);
+    expect(pass.telemetry.pools[0]!.kind).toBe('foliage');
+    expect(pass.telemetry.pools[0]!.instanceCount).toBe(32);
     pass.encode(makeFrameCtx(device));
     expect(pass.telemetry.dispatchCount).toBe(3);
     expect(pass.telemetry.drawCount).toBe(3);

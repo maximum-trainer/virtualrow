@@ -43,8 +43,8 @@ describe('scenery cull parity', () => {
       const kernelLike: number[] = [];
       const n = Math.floor(pool.positions.length / 3);
       for (let i = 0; i < n; i += 1) {
-        const dx = pool.positions[i * 3] - boat.x;
-        const dz = pool.positions[i * 3 + 2] - boat.z;
+        const dx = pool.positions[i * 3]! - boat.x;
+        const dz = pool.positions[i * 3 + 2]! - boat.z;
         if (dx * dx + dz * dz <= 120 * 120) kernelLike.push(i);
       }
       expect(Math.abs(survivors.length - kernelLike.length)).toBeLessThanOrEqual(2);
@@ -62,11 +62,11 @@ describe('scenery cull parity', () => {
       chunkCount: 1,
       perChunk: 40,
     })[0];
-    const count = Math.floor(pool.positions.length / 3);
+    const count = Math.floor(pool!.positions.length / 3);
     const radii = new Float32Array(count);
     radii.fill(2);
 
-    const survivors = frustumCullRef(pool.positions, radii, planes);
+    const survivors = frustumCullRef(pool!.positions, radii, planes);
     // Everything in front of the camera along -Z should pass; everything
     // past the far plane shouldn't. The exact count depends on the smoke
     // positions, so assert the sanity bounds.

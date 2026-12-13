@@ -53,7 +53,7 @@ describe('postFxMath', () => {
     ] as const) {
       const out = sampleLut(neutralLut, rgb);
       for (let i = 0; i < 3; i += 1) {
-        expect(Math.abs(out[i] - rgb[i])).toBeLessThan(1.5 / 255);
+        expect(Math.abs(out[i]! - rgb[i]!)).toBeLessThan(1.5 / 255);
       }
     }
   });
@@ -89,7 +89,7 @@ describe('postFxMath', () => {
     const noBloom = composite(scene, [0, 0, 0], neutralLut, [0.5, 0.5]);
     const withBloom = composite(scene, [1, 1, 1], neutralLut, [0.5, 0.5], { bloomStrength: 0.5 });
     for (let i = 0; i < 3; i += 1) {
-      expect(withBloom[i]).toBeGreaterThan(noBloom[i]);
+      expect(withBloom[i]).toBeGreaterThan(noBloom[i]!);
     }
   });
 

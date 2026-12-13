@@ -24,10 +24,10 @@ const recorder = () => {
         calls.push({
           op: prop,
           args,
-          fillStyle: target.fillStyle,
-          strokeStyle: target.strokeStyle,
-          lineWidth: target.lineWidth as number,
-          font: target.font as string,
+          fillStyle: target['fillStyle'],
+          strokeStyle: target['strokeStyle'],
+          lineWidth: target['lineWidth'] as number,
+          font: target['font'] as string,
         });
       };
     },

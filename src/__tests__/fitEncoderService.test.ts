@@ -52,10 +52,10 @@ describe('fitEncoderService (issue #221, R2)', () => {
 
     expect(decoded.records).toHaveLength(session.samples.length);
     const [sessionMesg] = decoded.sessions;
-    expect(sessionMesg.totalDistance).toBeCloseTo(session.distance, 2);
-    expect(sessionMesg.totalElapsedTime).toBeCloseTo(session.duration, 3);
-    expect(sessionMesg.totalTimerTime).toBeCloseTo(session.duration, 3);
-    expect(sessionMesg.sport).toBe('rowing');
+    expect(sessionMesg!.totalDistance).toBeCloseTo(session.distance, 2);
+    expect(sessionMesg!.totalElapsedTime).toBeCloseTo(session.duration, 3);
+    expect(sessionMesg!.totalTimerTime).toBeCloseTo(session.duration, 3);
+    expect(sessionMesg!.sport).toBe('rowing');
   });
 
   it('honours the FIT scale=100 on every distance (AC2.2)', () => {
@@ -64,14 +64,14 @@ describe('fitEncoderService (issue #221, R2)', () => {
     // round-trip through the SDK is what proves it did not.
     const session = makeSession({ distance: 2345.67 });
     const decoded = decode(encodeSession(session));
-    expect(decoded.sessions[0].totalDistance).toBeCloseTo(2345.67, 2);
+    expect(decoded.sessions[0]!.totalDistance).toBeCloseTo(2345.67, 2);
     expect(decoded.records.at(-1)?.distance).toBeCloseTo(session.samples.at(-1)!.distance, 2);
   });
 
   it('is rowing on an indoor rower, and nothing else, anywhere (AC2.3)', () => {
     const decoded = decode(encodeSession(makeSession()));
-    expect(decoded.sessions[0].sport).toBe('rowing');
-    expect(decoded.sessions[0].subSport).toBe('indoorRowing');
+    expect(decoded.sessions[0]!.sport).toBe('rowing');
+    expect(decoded.sessions[0]!.subSport).toBe('indoorRowing');
     expect(decoded.json).not.toMatch(/cycling|running/i);
   });
 
@@ -79,13 +79,13 @@ describe('fitEncoderService (issue #221, R2)', () => {
     const session = makeSession();
     const [first] = decode(encodeSession(session)).records;
 
-    expect(new Date(first.timestamp as Date).toISOString()).toBe(START.toISOString());
+    expect(new Date(first!.timestamp as Date).toISOString()).toBe(START.toISOString());
 
     // Positions decode as raw semicircles: degrees × 2^31 / 180.
     const toSemicircles = (degrees: number) => (degrees * 2 ** 31) / 180;
-    expect(Math.abs(first.positionLat! - toSemicircles(session.samples[0].lat!))).toBeLessThanOrEqual(1);
-    expect(Math.abs(first.positionLong! - toSemicircles(session.samples[0].lng!))).toBeLessThanOrEqual(1);
-    expect(Number.isInteger(first.positionLat)).toBe(true);
+    expect(Math.abs(first!.positionLat! - toSemicircles(session.samples[0]!.lat!))).toBeLessThanOrEqual(1);
+    expect(Math.abs(first!.positionLong! - toSemicircles(session.samples[0]!.lng!))).toBeLessThanOrEqual(1);
+    expect(Number.isInteger(first!.positionLat)).toBe(true);
   });
 
   it('anchors the FIT epoch at 1989-12-31T00:00:00Z (AC2.4)', () => {
@@ -100,7 +100,7 @@ describe('fitEncoderService (issue #221, R2)', () => {
     })));
 
     expect(decoded.records.every((record) => record.heartRate === undefined)).toBe(true);
-    expect(decoded.sessions[0].avgHeartRate).toBeUndefined();
+    expect(decoded.sessions[0]!.avgHeartRate).toBeUndefined();
     // A row at 0 bpm is the failure this guards against.
     expect(decoded.json).not.toMatch(/"heartRate":0/);
   });
@@ -131,13 +131,13 @@ describe('fitEncoderService (issue #221, R2)', () => {
     // 132), falling back to the split snapshot when the lap's window has no
     // samples (second and third laps here, at HR 131 and 132).
     expect(decoded.laps.map((lap) => lap.avgHeartRate)).toEqual([132, 131, 132]);
-    expect(decoded.sessions[0].numLaps).toBe(3);
+    expect(decoded.sessions[0]!.numLaps).toBe(3);
   });
 
   it('writes a single lap covering the row when no split was reached (AC2.6)', () => {
     const decoded = decode(encodeSession(makeSession()));
     expect(decoded.laps).toHaveLength(1);
-    expect(decoded.laps[0].totalDistance).toBeCloseTo(36, 2);
+    expect(decoded.laps[0]!.totalDistance).toBeCloseTo(36, 2);
   });
 
   it('brackets the records with timer start and stop events', () => {
@@ -147,10 +147,10 @@ describe('fitEncoderService (issue #221, R2)', () => {
 
   it('identifies the file and the activity', () => {
     const decoded = decode(encodeSession(makeSession()));
-    expect(decoded.fileIds[0].type).toBe('activity');
-    expect(decoded.fileIds[0].serialNumber).toBe(1773475200000 % 2 ** 32);
-    expect(decoded.activities[0].numSessions).toBe(1);
-    expect(decoded.activities[0].totalTimerTime).toBeCloseTo(10, 3);
+    expect(decoded.fileIds[0]!.type).toBe('activity');
+    expect(decoded.fileIds[0]!.serialNumber).toBe(1773475200000 % 2 ** 32);
+    expect(decoded.activities[0]!.numSessions).toBe(1);
+    expect(decoded.activities[0]!.totalTimerTime).toBeCloseTo(10, 3);
   });
 
   it('is a pure function — the same session encodes to the same bytes (AC2.7)', () => {
@@ -193,7 +193,7 @@ describe('fitEncoderService (issue #221, R2)', () => {
 
     const sampleCount = 60;
     const samples: ActivitySample[] = Array.from({ length: sampleCount }, (_, t) => {
-      const distance = (t * total) / (sampleCount - 1);
+      const distance = (t * total!) / (sampleCount - 1);
       const { lat, lng } = interpolateAlong(route, distance, cumulative);
       return makeSample(t, { distance, lat, lng });
     });
@@ -210,9 +210,9 @@ describe('fitEncoderService (issue #221, R2)', () => {
     expect(decoded.records.every((record) => record.positionLat !== undefined && record.positionLong !== undefined)).toBe(true);
     for (let i = 0; i < decoded.records.length; i++) {
       const sample = samples[i];
-      const expected = interpolateAlong(route, sample.distance, cumulative);
-      expect(Math.abs(decoded.records[i].positionLat! - toSemicircles(expected.lat))).toBeLessThanOrEqual(1);
-      expect(Math.abs(decoded.records[i].positionLong! - toSemicircles(expected.lng))).toBeLessThanOrEqual(1);
+      const expected = interpolateAlong(route, sample!.distance, cumulative);
+      expect(Math.abs(decoded.records[i]!.positionLat! - toSemicircles(expected.lat))).toBeLessThanOrEqual(1);
+      expect(Math.abs(decoded.records[i]!.positionLong! - toSemicircles(expected.lng))).toBeLessThanOrEqual(1);
     }
   });
 });

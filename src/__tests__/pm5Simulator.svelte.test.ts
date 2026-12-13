@@ -70,7 +70,7 @@ describe('PM5Simulator', () => {
     await fireEvent.click(screen.getByText('▶ Start Simulator'));
     pm5Simulator.updateSettings.mockClear();
     const [paceRange] = screen.getAllByRole('slider');
-    await fireEvent.input(paceRange, { target: { value: '140' } });
+    await fireEvent.input(paceRange!, { target: { value: '140' } });
     expect(pm5Simulator.updateSettings).toHaveBeenCalledWith({ pace: 140 });
   });
 

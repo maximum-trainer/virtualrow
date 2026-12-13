@@ -57,8 +57,8 @@ describe('layoutReeds / layoutRocks (#591-fu)', () => {
     const b = layoutReeds({ curve });
     expect(a.length).toBe(b.length);
     for (let i = 0; i < a.length; i += 1) {
-      expect(a[i].position).toEqual(b[i].position);
-      expect(a[i].progress).toBeCloseTo(b[i].progress, 10);
+      expect(a[i]!.position).toEqual(b[i]!.position);
+      expect(a[i]!.progress).toBeCloseTo(b[i]!.progress, 10);
     }
   });
 

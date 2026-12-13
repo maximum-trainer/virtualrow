@@ -99,7 +99,7 @@ describe('RowerAppearancePicker.svelte', () => {
     const swatches = topRow.querySelectorAll('.rower-appearance-swatch');
     const target = TOP_PALETTE.find((o) => o.id !== DEFAULT_ROWER_APPEARANCE.top)!;
     const index = TOP_PALETTE.findIndex((o) => o.id === target.id);
-    await fireEvent.click(swatches[index]);
+    await fireEvent.click(swatches[index]!);
     expect(onChange).toHaveBeenCalledWith('top', target.id);
   });
 

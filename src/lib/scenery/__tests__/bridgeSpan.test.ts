@@ -72,10 +72,10 @@ describe('#724 FR1 — every bridge model carries a span profile', () => {
 
   it('records the c01 arch: long in X, three arches, the middle one 13 m wide and 5.15 m high', () => {
     const c01 = BRIDGE_SPANS['c01-bridge-arch-masonry'];
-    expect(c01.axis).toBe('x');
-    expect(c01.length).toBeCloseTo(60, 1);
-    expect(c01.openings).toHaveLength(3);
-    expect(c01.openings[1]).toEqual({ centre: 0, width: 13, underside: 5.15 });
+    expect(c01!.axis).toBe('x');
+    expect(c01!.length).toBeCloseTo(60, 1);
+    expect(c01!.openings).toHaveLength(3);
+    expect(c01!.openings[1]).toEqual({ centre: 0, width: 13, underside: 5.15 });
   });
 });
 
@@ -144,8 +144,8 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
             throw new Error(`${id} was not placed on a 20 m river`);
           }
           const profile = BRIDGE_SPANS[placed.id];
-          const tLen = Math.hypot(at.tangent[0], at.tangent[2]);
-          const tangent: [number, number] = [at.tangent[0] / tLen, at.tangent[2] / tLen];
+          const tLen = Math.hypot(at.tangent[0]!, at.tangent[2]!);
+          const tangent: [number, number] = [at.tangent[0]! / tLen, at.tangent[2]! / tLen];
           // FR2: the long axis is within 2° of the perpendicular.
           expect(degreesOffPerpendicular(spanAxisWorld(placed), tangent)).toBeLessThan(2);
           // FR3: scale clamped; the racing line passes through the opening
@@ -153,9 +153,9 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
           expect(placed.scale).toBeGreaterThanOrEqual(SPAN_SCALE_MIN);
           expect(placed.scale).toBeLessThanOrEqual(SPAN_SCALE_MAX);
           const axis = spanAxisWorld(placed);
-          const along = ((at.position[0] - placed.position[0]) * axis[0]
-            + (at.position[2] - placed.position[2]) * axis[1]) / placed.scale;
-          const opening = profile.openings.find(
+          const along = ((at.position[0]! - placed.position[0]) * axis[0]
+            + (at.position[2]! - placed.position[2]) * axis[1]) / placed.scale;
+          const opening = profile!.openings.find(
             (o) => Math.abs(along - o.centre) <= o.width / 2,
           );
           expect(opening, 'racing line inside an opening').toBeDefined();
@@ -170,8 +170,8 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
           expect(opening!.underside * placed.scale).toBeGreaterThanOrEqual(headroom - 1e-9);
           expect(placed.ceiling).toBeCloseTo(opening!.underside * placed.scale, 6);
           // Both abutments past the banks.
-          expect((profile.start + profile.length - along) * placed.scale).toBeGreaterThan(10);
-          expect((along - profile.start) * placed.scale).toBeGreaterThan(10);
+          expect((profile!.start + profile!.length - along) * placed.scale).toBeGreaterThan(10);
+          expect((along - profile!.start) * placed.scale).toBeGreaterThan(10);
         });
       }
     }
@@ -340,7 +340,7 @@ describe('#724 FR5 — OSM crossings and landmark bridges take the same path', (
     ]);
     expect(placements).toHaveLength(3);
     // The truss is too low to row under, so a fallback stands in.
-    expect(placements[1].id).not.toBe('c03-bridge-truss-steel');
+    expect(placements[1]!.id).not.toBe('c03-bridge-truss-steel');
     for (const p of placements) {
       expect(degreesOffPerpendicular(spanAxisWorld(p), [0, -1])).toBeLessThan(2);
       expect(p.scale / ASSET_SCALE).toBeGreaterThanOrEqual(SPAN_SCALE_MIN);

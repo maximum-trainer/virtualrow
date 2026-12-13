@@ -58,16 +58,16 @@ describe('ChallengesService.listChallenges', () => {
 
     const [c] = await service.listChallenges('active');
 
-    expect(c.id).toBe('test-challenge-enschede');
-    expect(c.courseId).toBe('273');
-    expect(c.distanceMeters).toBe(1044);
-    expect(c.rowStart).toBeInstanceOf(Date);
-    expect(c.rowStart.toISOString()).toBe('2026-11-01T06:00:00.000Z');
-    expect(c.hasHandicap).toBe(false);
-    expect(c.resultsCount).toBe(12);
+    expect(c!.id).toBe('test-challenge-enschede');
+    expect(c!.courseId).toBe('273');
+    expect(c!.distanceMeters).toBe(1044);
+    expect(c!.rowStart).toBeInstanceOf(Date);
+    expect(c!.rowStart.toISOString()).toBe('2026-11-01T06:00:00.000Z');
+    expect(c!.hasHandicap).toBe(false);
+    expect(c!.resultsCount).toBe(12);
     // null-valued optional fields survive unchanged, not coerced to defaults.
-    expect(c.organizerName).toBeNull();
-    expect(c.notes).toBeNull();
+    expect(c!.organizerName).toBeNull();
+    expect(c!.notes).toBeNull();
   });
 
   it('fetches rownative.icu, not an arbitrary host (AC1.6)', async () => {
@@ -144,7 +144,7 @@ describe('ChallengesService.listChallenges', () => {
 
     const list = await service.listChallenges('active');
     expect(list).toHaveLength(1);
-    expect(list[0].id).toBe(liveChallenge.id);
+    expect(list[0]!.id).toBe(liveChallenge.id);
   });
 });
 
@@ -164,10 +164,10 @@ describe('ChallengesService.challengeResults', () => {
     const results = await service.challengeResults('test-challenge-enschede');
 
     expect(results.map((r) => r.rank)).toEqual([1, 2, 3]);
-    expect(results[0].rawTimeSeconds).toBe(278.0);
+    expect(results[0]!.rawTimeSeconds).toBe(278.0);
     // Optional fields come through verbatim.
-    expect(results[0].correctedTimeSeconds).toBeNull();
-    expect(results[0].points).toBeNull();
+    expect(results[0]!.correctedTimeSeconds).toBeNull();
+    expect(results[0]!.points).toBeNull();
   });
 
   it('caches per-challenge (AC1.4) and URL-encodes the id', async () => {
@@ -178,7 +178,7 @@ describe('ChallengesService.challengeResults', () => {
     await service.challengeResults('weird id/with slash');
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(fetchImpl.mock.calls[0][0]).toBe(
+    expect(fetchImpl.mock.calls[0]![0]).toBe(
       'https://rownative.icu/api/challenges/weird%20id%2Fwith%20slash/results',
     );
   });

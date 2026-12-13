@@ -75,7 +75,7 @@ describe('HD rower (#672)', () => {
     const hand = readGlbWorldBounds(boat(file), (n) => n === 'RightHand');
     const knee = readGlbWorldBounds(boat(file), (n) => n === 'RightKnee');
     // Facing the stern (#721), "past the knees" is further toward -Z.
-    expect(hand!.min[2]).toBeLessThan(knee!.min[2]);
+    expect(hand!.min[2]).toBeLessThan(knee!.min[2]!);
   });
 
   it('builds the male broader across the shoulders than the female (AC3)', () => {

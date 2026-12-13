@@ -90,9 +90,9 @@ describe('WorkoutBlockPanel', () => {
     const current = container.querySelectorAll('.workout-block-timeline-step.is-current');
     expect(current).toHaveLength(1);
     // The second segment is current (index 1).
-    expect(steps[1].classList.contains('is-current')).toBe(true);
-    expect(steps[1].getAttribute('aria-current')).toBe('step');
-    expect(steps[0].getAttribute('aria-current')).toBeNull();
+    expect(steps[1]!.classList.contains('is-current')).toBe(true);
+    expect(steps[1]!.getAttribute('aria-current')).toBe('step');
+    expect(steps[0]!.getAttribute('aria-current')).toBeNull();
 
     // The timeline is a labelled ordered list.
     expect(container.querySelector('ol.workout-block-timeline')?.getAttribute('aria-label')).toBe(

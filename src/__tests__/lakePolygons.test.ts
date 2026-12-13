@@ -33,7 +33,7 @@ const feature = (id: string, outer: Coordinate[], inner: Coordinate[][] = []): M
   polygons: [{ outer, inner }],
 });
 
-const closed = (ring: Coordinate[]) => ring[0].lat === ring[ring.length - 1].lat && ring[0].lng === ring[ring.length - 1].lng;
+const closed = (ring: Coordinate[]) => ring[0]!.lat === ring[ring.length - 1]!.lat && ring[0]!.lng === ring[ring.length - 1]!.lng;
 
 describe('#493 Phase 3 lake outlines', () => {
   it('clips a ring to a box, closed, with the box edge where it was cut', () => {
@@ -62,9 +62,9 @@ describe('#493 Phase 3 lake outlines', () => {
     const near = box(10, 10, 30, 30);
     const far = box(800, 800, 820, 820);
     const [lake] = lakePolygonsFor([feature('relation/1', box(-1000, -1000, 1000, 1000), [near, far])], bounds(-200, -200, 200, 200));
-    expect(lake.featureId).toBe('relation/1');
-    expect(lake.inner).toHaveLength(1);
-    expect(Math.max(...lake.outer.map((point) => point.lng / M))).toBeCloseTo(200, 1);
+    expect(lake!.featureId).toBe('relation/1');
+    expect(lake!.inner).toHaveLength(1);
+    expect(Math.max(...lake!.outer.map((point) => point.lng / M))).toBeCloseTo(200, 1);
   });
 
   it('shares the vertex budget across rings and rounds coordinates', () => {
@@ -74,8 +74,8 @@ describe('#493 Phase 3 lake outlines', () => {
     };
     const lakes = lakePolygonsFor([feature('way/1', wiggly(3000, 500), [wiggly(800, 50)])], bounds(-1000, -1000, 1000, 1000), 600);
     expect(vertexCount(lakes)).toBeLessThanOrEqual(600);
-    expect(lakes[0].inner).toHaveLength(1);
-    expect(lakes[0].outer.every(({ lat, lng }) => Number(lat.toFixed(7)) === lat && Number(lng.toFixed(7)) === lng)).toBe(true);
+    expect(lakes[0]!.inner).toHaveLength(1);
+    expect(lakes[0]!.outer.every(({ lat, lng }) => Number(lat.toFixed(7)) === lat && Number(lng.toFixed(7)) === lng)).toBe(true);
   });
 
   it('keeps the closed ways of a relation whose outline was cut off, and drops the open pieces (D4 c)', () => {
@@ -109,8 +109,8 @@ describe('#493 Phase 3 lakes on the reference courses (D2 a)', () => {
   it('keeps Lake Quinsigamond for course 1, with its islands, inside the storage budget', () => {
     const { lakes } = detect(1);
     expect(new Set(lakes.map((lake) => lake.featureId))).toEqual(new Set(['relation/1272518']));
-    expect(lakes[0].name).toBe('Lake Quinsigamond');
-    expect(lakes[0].inner.length).toBeGreaterThan(0);
+    expect(lakes[0]!.name).toBe('Lake Quinsigamond');
+    expect(lakes[0]!.inner.length).toBeGreaterThan(0);
     expect(vertexCount(lakes)).toBeLessThanOrEqual(LAKE_POLYGON_STORE_VERTICES);
   });
 

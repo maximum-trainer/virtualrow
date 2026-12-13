@@ -366,7 +366,7 @@ describe('RoutesStore prefetch (#741 FR6)', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
 
     const run = store.prefetchEnrichments(immediate);
     await settle();
@@ -395,7 +395,7 @@ describe('RoutesStore enrichment phase (#741 FR5)', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
 
     expect(store.routeEnrichmentPhase['a']).toBe('water');
     expect(enrichmentStatusCopy(store.routeEnrichmentPhase['a'])).toBe('Reading the water…');
@@ -415,7 +415,7 @@ describe('RoutesStore map data for the demo route and guests', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete(null);
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
     expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
     expect(store.selectedRouteEnrichmentLoading).toBe(false);
   });
@@ -425,14 +425,14 @@ describe('RoutesStore map data for the demo route and guests', () => {
 
     const guestStore = new RoutesStore(services);
     guestStore.load();
-    guestStore.selectRoute(guestStore.routes[0]);
+    guestStore.selectRoute(guestStore.routes[0]!);
     expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
 
     const signedInServices = stubServices([route('1')]);
     const signedIn = new RoutesStore(signedInServices);
     signedIn.load();
     signedIn.setAthlete('user-1');
-    signedIn.selectRoute(signedIn.routes[0]);
+    signedIn.selectRoute(signedIn.routes[0]!);
     expect(signedInServices.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
   });
 
@@ -440,7 +440,7 @@ describe('RoutesStore map data for the demo route and guests', () => {
     const services = stubServices([route('7')]);
     const store = new RoutesStore(services);
     store.load();
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
     expect(services.routeEnrichmentService.enrichRoute).not.toHaveBeenCalled();
     store.setAthlete('user-1');
     expect(services.routeEnrichmentService.enrichRoute).toHaveBeenCalledTimes(1);
@@ -516,8 +516,8 @@ describe('RoutesStore landscape', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
+    store.selectRoute(store.routes[0]!);
     expect(load).toHaveBeenCalledTimes(1);
     expect(load).toHaveBeenCalledWith(coords);
     await Promise.resolve();
@@ -529,13 +529,13 @@ describe('RoutesStore landscape', () => {
     const guest = withLandscape([route('7', { coordinates: coords })]);
     const guestStore = new RoutesStore(guest.services);
     guestStore.load();
-    guestStore.selectRoute(guestStore.routes[0]);
+    guestStore.selectRoute(guestStore.routes[0]!);
 
     const bare = withLandscape([route('7')]);
     const bareStore = new RoutesStore(bare.services);
     bareStore.load();
     bareStore.setAthlete('user-1');
-    bareStore.selectRoute(bareStore.routes[0]);
+    bareStore.selectRoute(bareStore.routes[0]!);
 
     expect(guest.load).not.toHaveBeenCalled();
     expect(bare.load).not.toHaveBeenCalled();
@@ -543,7 +543,7 @@ describe('RoutesStore landscape', () => {
     const none = new RoutesStore(stubServices([route('7', { coordinates: coords })]));
     none.load();
     none.setAthlete('user-1');
-    expect(() => none.selectRoute(none.routes[0])).not.toThrow();
+    expect(() => none.selectRoute(none.routes[0]!)).not.toThrow();
   });
 
   // #1181 — a catalogue course's landscape from its pre-baked bundle.
@@ -559,7 +559,7 @@ describe('RoutesStore landscape', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
     await vi.waitFor(() => expect(load).toHaveBeenCalled());
     expect(bundles.load).toHaveBeenCalledWith('142');
     expect(load).toHaveBeenCalledWith(
@@ -573,7 +573,7 @@ describe('RoutesStore landscape', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
     await vi.waitFor(() => expect(load).toHaveBeenCalled());
     expect(load).toHaveBeenCalledWith(coords);
   });
@@ -583,7 +583,7 @@ describe('RoutesStore landscape', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
     store.retryEnrichment(store.routes[0]!);
     expect(bundles.forget).toHaveBeenCalledWith('142');
@@ -600,7 +600,7 @@ describe('RoutesStore landscape', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
     await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual(full));
     expect(loadAllChunks).toHaveBeenCalledTimes(1);
     expect(enrichRoute).toHaveBeenCalledTimes(2);
@@ -615,7 +615,7 @@ describe('RoutesStore landscape', () => {
     const store = new RoutesStore(services);
     store.load();
     store.setAthlete('user-1');
-    store.selectRoute(store.routes[0]);
+    store.selectRoute(store.routes[0]!);
     await vi.waitFor(() => expect(store.routeEnrichments['7']).toEqual({ source: 'bundle' }));
     await Promise.resolve();
     expect(loadAllChunks).not.toHaveBeenCalled();
@@ -665,7 +665,7 @@ describe('RoutesStore landscape', () => {
       const demo = withLandscape([route('1', { coordinates: coords })]);
       const demoStore = new RoutesStore(demo.services);
       demoStore.load();
-      demoStore.selectRoute(demoStore.routes[0]);
+      demoStore.selectRoute(demoStore.routes[0]!);
       await vi.waitFor(() => expect(demo.load).toHaveBeenCalled());
       expect(demo.load).toHaveBeenCalledWith(
         coords,

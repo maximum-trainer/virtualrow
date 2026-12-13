@@ -53,9 +53,9 @@ describe('createGlbDecoderPool (inline fallback)', () => {
     expect(gained.colors.length).toBe(plain.colors.length);
     // Spot-check: RGB channels are scaled by the gain, alpha is preserved.
     for (let i = 0; i + 3 < plain.colors.length; i += 4) {
-      expect(gained.colors[i]).toBeCloseTo(plain.colors[i] * VEGETATION_ALBEDO_GAIN, 5);
-      expect(gained.colors[i + 1]).toBeCloseTo(plain.colors[i + 1] * VEGETATION_ALBEDO_GAIN, 5);
-      expect(gained.colors[i + 2]).toBeCloseTo(plain.colors[i + 2] * VEGETATION_ALBEDO_GAIN, 5);
+      expect(gained.colors[i]).toBeCloseTo(plain.colors[i]! * VEGETATION_ALBEDO_GAIN, 5);
+      expect(gained.colors[i + 1]).toBeCloseTo(plain.colors[i + 1]! * VEGETATION_ALBEDO_GAIN, 5);
+      expect(gained.colors[i + 2]).toBeCloseTo(plain.colors[i + 2]! * VEGETATION_ALBEDO_GAIN, 5);
       expect(gained.colors[i + 3]).toBe(plain.colors[i + 3]);
     }
   });
@@ -110,7 +110,7 @@ describe('createGlbDecoderPool (worker-backed)', () => {
     const model = await pool.decodeModel('/assets/boat/scull-male.glb', { preserveNodeTransforms: true });
     expect(worker.requests.map((r) => r.type)).toEqual(['decode-model']);
     expect(model.primitives.length).toBeGreaterThan(1);
-    expect(model.primitives[0].positions).toBeInstanceOf(Float32Array);
+    expect(model.primitives[0]!.positions).toBeInstanceOf(Float32Array);
     expect(model.primitives.every((p) => p.nodeWorldMatrix instanceof Float32Array)).toBe(true);
     pool.dispose();
   });
@@ -148,7 +148,7 @@ class StubWorker implements Worker {
       const req = message as { requestId: number; url: string; preserveNodeTransforms: boolean };
       void (async () => {
         const bytes = new Uint8Array(
-          readFileSync(path.join(process.cwd(), 'public/assets/boat', req.url.split('/assets/boat/')[1])),
+          readFileSync(path.join(process.cwd(), 'public/assets/boat', req.url.split('/assets/boat/')[1]!)),
         );
         const { decodeModelGlb } = await import('../glbDecodeWorker');
         const model = await decodeModelGlb(bytes, req.preserveNodeTransforms);
@@ -159,7 +159,7 @@ class StubWorker implements Worker {
     const req = message as { requestId: number; id: string; url: string; look: 'none' | 'vegetation' | 'tier-f' };
     void (async () => {
       try {
-        const bytes = readAsset(req.url.split('/assets/scenery/')[1]);
+        const bytes = readAsset(req.url.split('/assets/scenery/')[1]!);
         const { decodeSceneryGlb } = await import('../glbDecodeWorker');
         const decoded = await decodeSceneryGlb(bytes, req.look);
         const data = {

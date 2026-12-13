@@ -105,7 +105,7 @@ describe('simplifyPolygon', () => {
     const out = simplifyPolygon(polygon, 20);
     expect(out.outer.length).toBe(20);
     expect(out.holes).toBe(holes);
-    expect(out.holes[0].length).toBe(32);
+    expect(out.holes[0]!.length).toBe(32);
   });
 
   it('returns the same reference when nothing needed simplifying', () => {
@@ -146,7 +146,7 @@ describe('simplifyPolygons', () => {
     const polys = [{ outer: circle(5), holes: [] }, { outer: circle(80), holes: [] }];
     const out = simplifyPolygons(polys, 32);
     expect(out).not.toBe(polys);
-    expect(out[0].outer.length).toBe(5);
-    expect(out[1].outer.length).toBe(32);
+    expect(out[0]!.outer.length).toBe(5);
+    expect(out[1]!.outer.length).toBe(32);
   });
 });

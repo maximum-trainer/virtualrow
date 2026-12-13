@@ -33,8 +33,8 @@ const report: { models: Record<string, ReportEntry> } = JSON.parse(fs.readFileSy
 
 /** The largest movement of any corner, relative to the model's longest side. */
 const drift = (before: number[], after: number[]): number => {
-  const span = Math.max(...[0, 1, 2].map((axis) => Math.abs(before[axis + 3] - before[axis])), 1e-6);
-  return Math.max(...before.map((value, i) => Math.abs(value - after[i]) / span));
+  const span = Math.max(...[0, 1, 2].map((axis) => Math.abs(before[axis + 3]! - before[axis]!)), 1e-6);
+  return Math.max(...before.map((value, i) => Math.abs(value - after[i]!) / span));
 };
 
 describe('the compressed models', () => {
@@ -48,7 +48,7 @@ describe('the compressed models', () => {
 
     for (const [id, entry] of Object.entries(report.models)) {
       const document = await io.read(path.join(ROOT, entry.path));
-      const { min, max } = getBounds(document.getRoot().listScenes()[0]);
+      const { min, max } = getBounds(document.getRoot().listScenes()[0]!);
       const moved_by = drift(entry.bounds, [...min, ...max]);
       if (moved_by > 0.02) moved.push(`${id} (${(moved_by * 100).toFixed(1)}%)`);
     }

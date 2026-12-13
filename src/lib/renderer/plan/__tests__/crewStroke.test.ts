@@ -23,9 +23,9 @@ import {
 const CREWS = ['male', 'female'] as const;
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const apply = (m: Float32Array, p: Vec3): Vec3 => [
-  m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
-  m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
-  m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+  m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!,
+  m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!,
+  m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!,
 ];
 const isIdentity = (m: Float32Array) =>
   Array.from(m).every((v, i) => Math.abs(v - (i % 5 === 0 ? 1 : 0)) < 1e-4);
@@ -197,9 +197,9 @@ describe('bladeSpoonPoint (#1165)', () => {
         const g = [grip[0] - gate[0], grip[2] - gate[2]];
         const b = [spoon[0] - gate[0], spoon[2] - gate[2]];
         // Anti-parallel in plan view.
-        const cosAngle = (g[0] * b[0] + g[1] * b[1]) / (Math.hypot(g[0], g[1]) * Math.hypot(b[0], b[1]));
+        const cosAngle = (g[0]! * b[0]! + g[1]! * b[1]!) / (Math.hypot(g[0]!, g[1]!) * Math.hypot(b[0]!, b[1]!));
         expect(cosAngle).toBeCloseTo(-1, 6);
-        expect(Math.hypot(b[0], b[1])).toBeCloseTo(SPOON_CENTRE_RADIUS_M, 6);
+        expect(Math.hypot(b[0]!, b[1]!)).toBeCloseTo(SPOON_CENTRE_RADIUS_M, 6);
       }
     }
   });

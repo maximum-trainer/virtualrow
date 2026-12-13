@@ -49,29 +49,29 @@ describe('splitsFrom', () => {
 
     expect(splits.map((s) => s.meters)).toEqual([500, 1000, 1500, 2000]);
     const total = splits.reduce((sum, s) => sum + s.seconds, 0);
-    expect(Math.abs(total - samples[samples.length - 1].t)).toBeLessThanOrEqual(1);
+    expect(Math.abs(total - samples[samples.length - 1]!.t)).toBeLessThanOrEqual(1);
   });
 
   it('gives each split its pace per 500 m and the averages rowed inside it', () => {
     const [first, , , last] = splitsFrom(twoKm());
-    expect(first.paceSPer500).toBeCloseTo(125, 0);
-    expect(first.spm).toBe(24);
-    expect(last.spm).toBe(28);
-    expect(last.paceSPer500).toBeLessThan(first.paceSPer500);
-    expect(first.watts).toBe(180);
-    expect(first.hr).toBeGreaterThanOrEqual(140);
+    expect(first!.paceSPer500).toBeCloseTo(125, 0);
+    expect(first!.spm).toBe(24);
+    expect(last!.spm).toBe(28);
+    expect(last!.paceSPer500).toBeLessThan(first!.paceSPer500);
+    expect(first!.watts).toBe(180);
+    expect(first!.hr).toBeGreaterThanOrEqual(140);
   });
 
   it('keeps the part-split a row ends on, measured as the part it is', () => {
     const samples = twoKm().filter((s) => s.distance <= 1700);
     const splits = splitsFrom(samples);
     const last = splits[splits.length - 1];
-    const ended = samples[samples.length - 1].distance;
+    const ended = samples[samples.length - 1]!.distance;
     expect(splits).toHaveLength(4);
-    expect(last.meters).toBe(ended);
-    expect(last.length).toBeCloseTo(ended - 1500, 9);
+    expect(last!.meters).toBe(ended);
+    expect(last!.length).toBeCloseTo(ended - 1500, 9);
     // Pace is still per 500 m, not per the 200 m rowed.
-    expect(last.paceSPer500).toBeGreaterThan(100);
+    expect(last!.paceSPer500).toBeGreaterThan(100);
   });
 
   it('counts a sample past a boundary in the split it was rowed in, not the one before', () => {

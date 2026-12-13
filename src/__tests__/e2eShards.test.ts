@@ -88,7 +88,7 @@ describe('planShards', () => {
 
   it('weighs a spec it has no measurement for at the default, rather than as free', () => {
     const shards = planShards([unit('default', 'brand-new.spec.ts')], {}, 2);
-    expect(shards[0].seconds).toBe(DEFAULT_UNIT_SECONDS);
+    expect(shards[0]!.seconds).toBe(DEFAULT_UNIT_SECONDS);
   });
 
   it('leaves a shard empty rather than inventing work when there are more shards than units', () => {
@@ -103,7 +103,7 @@ describe('planShards', () => {
     };
     const measuredUnits = Object.keys(measured.seconds).map((key) => {
       const [project, file] = key.split(':');
-      return unit(project, file);
+      return unit(project!, file!);
     });
     const shards = planShards(measuredUnits, measured.seconds, 12);
     const total = Object.values(measured.seconds).reduce((a, b) => a + b, 0);
@@ -151,6 +151,6 @@ describe('shardArguments', () => {
     const [pattern] = shardArguments({ units: [unit('default', 'a.spec.ts')], seconds: 0 }).filter(
       (a) => a.startsWith('/'),
     );
-    expect(new RegExp(pattern.slice(1, -1)).test('/x/aXspecXts')).toBe(false);
+    expect(new RegExp(pattern!.slice(1, -1)).test('/x/aXspecXts')).toBe(false);
   });
 });

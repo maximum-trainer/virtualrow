@@ -70,7 +70,7 @@ describe('the wake trail (#894 FR1)', () => {
     for (let i = 0; i < WAKE_TRAIL_POINTS; i += 1) {
       const age = out[i * 4 + 2];
       expect(age).toBeGreaterThanOrEqual(0);
-      expect(out[i * 4 + 3]).toBe(age < WAKE_DECAY_SECONDS ? 1 : 0);
+      expect(out[i * 4 + 3]).toBe(age! < WAKE_DECAY_SECONDS ? 1 : 0);
     }
   });
 

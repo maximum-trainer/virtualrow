@@ -24,9 +24,9 @@ describe('routeCurvePoints (#570 AC2)', () => {
       { lat: 51.5, lng: -0.099 },
     ]);
     expect(points.length).toBeGreaterThanOrEqual(2);
-    expect(points[0][0]).toBeCloseTo(0, 6);
-    expect(points[0][1]).toBe(0);
-    expect(points[0][2]).toBeCloseTo(0, 6);
+    expect(points[0]![0]).toBeCloseTo(0, 6);
+    expect(points[0]![1]).toBe(0);
+    expect(points[0]![2]).toBeCloseTo(0, 6);
   });
 
   it('maps east to +X with Z≈0 (one unit = one metre)', () => {
@@ -36,9 +36,9 @@ describe('routeCurvePoints (#570 AC2)', () => {
       { lat: 0, lng: 0.001 },
     ]);
     const last = points[points.length - 1];
-    expect(last[0]).toBeGreaterThan(100);
-    expect(last[0]).toBeLessThan(120);
-    expect(last[2]).toBeCloseTo(0, 3);
+    expect(last![0]).toBeGreaterThan(100);
+    expect(last![0]).toBeLessThan(120);
+    expect(last![2]).toBeCloseTo(0, 3);
     expect(points.every((p) => p[1] === 0)).toBe(true);
   });
 
@@ -48,8 +48,8 @@ describe('routeCurvePoints (#570 AC2)', () => {
       { lat: 0.001, lng: 0 },
     ]);
     const last = points[points.length - 1];
-    expect(last[2]).toBeLessThan(-100);
-    expect(last[0]).toBeCloseTo(0, 3);
+    expect(last![2]).toBeLessThan(-100);
+    expect(last![0]).toBeCloseTo(0, 3);
   });
 
   it('densifies a long straight leg onto the resolution grid', () => {
@@ -61,7 +61,7 @@ describe('routeCurvePoints (#570 AC2)', () => {
     expect(points.length).toBeGreaterThan(5);
     // X increases monotonically along a due-east leg.
     for (let i = 1; i < points.length; i++) {
-      expect(points[i][0]).toBeGreaterThanOrEqual(points[i - 1][0]);
+      expect(points[i]![0]).toBeGreaterThanOrEqual(points[i - 1]![0]);
     }
   });
 });
@@ -110,7 +110,7 @@ describe('route points through the engine curve', () => {
       let travelled = 0;
       for (let j = 1; j <= SUB; j += 1) {
         const p = sampleAt((i - 1 + j / SUB) / n).position;
-        travelled += Math.hypot(p[0] - prev[0], p[2] - prev[2]);
+        travelled += Math.hypot(p[0]! - prev[0]!, p[2]! - prev[2]!);
         prev = [p[0], p[1], p[2]];
       }
       out.push(travelled);

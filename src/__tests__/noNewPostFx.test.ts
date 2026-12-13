@@ -50,11 +50,11 @@ const importedNames = (contents: string, module: string): Set<string> => {
     'g',
   );
   for (const match of contents.matchAll(pattern)) {
-    for (const chunk of match[1].split(',')) {
+    for (const chunk of match[1]!.split(',')) {
       const name = chunk
         .trim()
         .replace(/^type\s+/, '')
-        .split(/\s+as\s+/)[0]
+        .split(/\s+as\s+/)[0]!
         .trim();
       if (name) names.add(name);
     }

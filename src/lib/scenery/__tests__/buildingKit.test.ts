@@ -158,7 +158,7 @@ describe('longAxisYaw (#890 FR3)', () => {
     const sin = Math.sin(theta);
     const corners: Array<[number, number]> = [
       [ long, short], [-long, short], [-long, -short], [ long, -short],
-    ].map(([x, z]) => [cos * x - sin * z, sin * x + cos * z] as [number, number]);
+    ].map(([x, z]) => [cos * x! - sin * z!, sin * x! + cos * z!] as [number, number]);
     expect(longAxisYaw(corners)).toBeCloseTo(theta, 2);
   });
 
@@ -191,7 +191,7 @@ describe('applyMaxBuildingsPerSegment / rankBuildingsByVisibility (unchanged aft
     ];
     const kept = rankBuildingsByVisibility(mixed, course, 1);
     expect(kept).toHaveLength(1);
-    expect(kept[0].height).toBe(60);
+    expect(kept[0]!.height).toBe(60);
   });
 });
 

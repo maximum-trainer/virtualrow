@@ -16,13 +16,13 @@ import {
   type WaterShadeInput,
 } from '../waterWaves';
 
-const luma = (c: readonly number[]): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 
 const shade = (cam: readonly [number, number, number], x: number, z: number): Omit<WaterShadeInput, 'specular'> & { specular: number } => {
   const d = [cam[0] - x, cam[1], cam[2] - z];
-  const l = Math.hypot(d[0], d[1], d[2]);
+  const l = Math.hypot(d[0]!, d[1]!, d[2]!);
   return {
-    toCamera: [d[0] / l, d[1] / l, d[2] / l],
+    toCamera: [d[0]! / l, d[1]! / l, d[2]! / l],
     sunDir: [0.3, 0.8, -0.52],
     body: [0.05, 0.16, 0.2],
     horizon: [0.72, 0.8, 0.86],
@@ -48,10 +48,10 @@ describe('water wave trains (#734 FR1)', () => {
     expect(WATER_WAVE_TRAINS.length).toBeGreaterThanOrEqual(4);
     const angles = [...WATER_WAVE_TRAINS.map((w) => w.angle), WATER_DETAIL_OCTAVE.angle];
     for (let a = 0; a < angles.length; a += 1) {
-      expect(Math.abs(Math.sin(angles[a]))).toBeGreaterThan(0.05);
-      expect(Math.abs(Math.cos(angles[a]))).toBeGreaterThan(0.05);
+      expect(Math.abs(Math.sin(angles[a]!))).toBeGreaterThan(0.05);
+      expect(Math.abs(Math.cos(angles[a]!))).toBeGreaterThan(0.05);
       for (let b = a + 1; b < angles.length; b += 1) {
-        expect(Math.abs(Math.sin(angles[a] - angles[b]))).toBeGreaterThan(0.05);
+        expect(Math.abs(Math.sin(angles[a]! - angles[b]!))).toBeGreaterThan(0.05);
       }
     }
   });
@@ -136,11 +136,11 @@ describe('water body brightness (#734 vs #732 FR4)', () => {
         const ripple = 0.5 + 0.5 * Math.sin(x * 0.6) * Math.cos(z * 0.5);
         const secondary = 0.5 + 0.5 * Math.sin(x * 0.11) * Math.cos(z * 0.09);
         const t = Math.min(1, Math.max(0, ripple * 0.85 + secondary * 0.3 - 0.15));
-        for (let i = 0; i < 3; i += 1) mean[i] += deep[i] + (shallow[i] - deep[i]) * t;
+        for (let i = 0; i < 3; i += 1) mean[i]! += deep[i]! + (shallow[i]! - deep[i]!) * t;
         n += 1;
       }
     }
-    const luma = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const luma = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
     const old = luma(mean.map((v) => v / n));
     expect(Math.abs(luma(WATER_BODY_COLOUR) / old - 1)).toBeLessThan(0.05);
   });

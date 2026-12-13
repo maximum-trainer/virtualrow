@@ -49,12 +49,12 @@ describe('findLandCrossings (#752 FR1)', () => {
     );
 
     expect(crossings).toHaveLength(1);
-    expect(crossings![0].fromGate).toBe('Start');
-    expect(crossings![0].toGate).toBe('Finish');
-    expect(crossings![0].metres).toBeGreaterThan(280);
-    expect(crossings![0].metres).toBeLessThan(320);
-    expect(crossings![0].from).toEqual(at(0, 300));
-    expect(crossings![0].to).toEqual(at(400, 300));
+    expect(crossings![0]!.fromGate).toBe('Start');
+    expect(crossings![0]!.toGate).toBe('Finish');
+    expect(crossings![0]!.metres).toBeGreaterThan(280);
+    expect(crossings![0]!.metres).toBeLessThan(320);
+    expect(crossings![0]!.from).toEqual(at(0, 300));
+    expect(crossings![0]!.to).toEqual(at(400, 300));
   });
 
   it('leaves legs on the water alone, and a graze under the threshold', () => {
@@ -90,7 +90,7 @@ describe('findLandCrossings (#752 FR1)', () => {
       [line],
     );
     expect(across).toHaveLength(1);
-    expect(across![0].metres).toBeGreaterThan(500);
+    expect(across![0]!.metres).toBeGreaterThan(500);
   });
 
   it('judges nothing without water data', () => {

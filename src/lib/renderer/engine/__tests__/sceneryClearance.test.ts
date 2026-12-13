@@ -122,7 +122,7 @@ describe('__ROWER3D_SCENERY_CLEARANCE on the demo route', () => {
     // Serve the kit GLBs from public/, so the scenery really registers.
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
-      const path = resolve(process.cwd(), 'public', url.replace(/^.*?\/assets\//, 'assets/').split('?')[0]);
+      const path = resolve(process.cwd(), 'public', url.replace(/^.*?\/assets\//, 'assets/').split('?')[0]!);
       return existsSync(path) && /\/assets\//.test(url) ? new Response(readFileSync(path)) : new Response(null, { status: 404 });
     }) as typeof fetch;
   });

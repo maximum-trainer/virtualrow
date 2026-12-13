@@ -52,8 +52,8 @@ describe('bridgeParallelLegs (#742 FR2)', () => {
     for (let o = 0; o < bank.indices.length; o += 3) {
       const [i0, i1, i2] = [bank.indices[o], bank.indices[o + 1], bank.indices[o + 2]];
       if (i0 === i1 && i1 === i2) continue;
-      const cx = (bank.positions[i0 * 3] + bank.positions[i1 * 3] + bank.positions[i2 * 3]) / 3;
-      const cz = (bank.positions[i0 * 3 + 2] + bank.positions[i1 * 3 + 2] + bank.positions[i2 * 3 + 2]) / 3;
+      const cx = (bank.positions[i0! * 3]! + bank.positions[i1! * 3]! + bank.positions[i2! * 3]!) / 3;
+      const cz = (bank.positions[i0! * 3 + 2]! + bank.positions[i1! * 3 + 2]! + bank.positions[i2! * 3 + 2]!) / 3;
       const between = cx > 12 && cx < 48 && cz < -100 && cz > -900;
       expect(between, `bank triangle at (${cx.toFixed(1)}, ${cz.toFixed(1)})`).toBe(false);
     }
@@ -67,7 +67,7 @@ describe('bridgeParallelLegs (#742 FR2)', () => {
     const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
     for (let m = 0; m <= length; m += 10) {
       curve.sample(m / length, sample);
-      expect(surfaceAt(water, undefined, sample.position[0], sample.position[2]), `at ${m} m`).toBe('water');
+      expect(surfaceAt(water, undefined, sample.position[0]!, sample.position[2]!), `at ${m} m`).toBe('water');
     }
   });
 
@@ -168,11 +168,11 @@ describe('bridgeParallelLegs against a brute-force search', () => {
     for (let i = 0; i < n; i += 1) {
       const e = lopsided(i / divisions);
       const [lx, lz, rx, rz] = [p[i * 6], p[i * 6 + 2], p[i * 6 + 3], p[i * 6 + 5]];
-      const len = Math.hypot(rx - lx, rz - lz);
-      u.push([(rx - lx) / len, (rz - lz) / len]);
+      const len = Math.hypot(rx! - lx!, rz! - lz!);
+      u.push([(rx! - lx!) / len, (rz! - lz!) / len]);
       const f = e.left / (e.left + e.right);
-      c.push([lx + (rx - lx) * f, lz + (rz - lz) * f]);
-      along.push(i === 0 ? 0 : along[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]));
+      c.push([lx! + (rx! - lx!) * f, lz! + (rz! - lz!) * f]);
+      along.push(i === 0 ? 0 : along[i - 1]! + Math.hypot(c[i]![0] - c[i - 1]![0], c[i]![1] - c[i - 1]![1]));
       widest = Math.max(widest, e.left, e.right);
     }
     const window = gap + 2 * widest;
@@ -182,16 +182,16 @@ describe('bridgeParallelLegs against a brute-force search', () => {
       const res = { left: e.left, right: e.right };
       for (const side of [-1, 1]) {
         const edge = side < 0 ? e.left : e.right;
-        const [dx, dz] = [u[i][0] * side, u[i][1] * side];
+        const [dx, dz] = [u[i]![0] * side, u[i]![1] * side];
         let best = Infinity;
         for (let j = 0; j < divisions; j += 1) {
-          if (Math.min(Math.abs(along[j] - along[i]), Math.abs(along[j + 1] - along[i])) < window) continue;
+          if (Math.min(Math.abs(along[j]! - along[i]!), Math.abs(along[j + 1]! - along[i]!)) < window) continue;
           for (const o of [0, 3]) {
             const [ax, az, bx, bz] = [p[j * 6 + o], p[j * 6 + o + 2], p[(j + 1) * 6 + o], p[(j + 1) * 6 + o + 2]];
-            const [ex, ez] = [bx - ax, bz - az];
+            const [ex, ez] = [bx! - ax!, bz! - az!];
             const den = dx * ez - dz * ex;
             if (Math.abs(den) < 1e-12) continue;
-            const [wx, wz] = [ax - c[i][0], az - c[i][1]];
+            const [wx, wz] = [ax! - c[i]![0], az! - c[i]![1]];
             const t = (wx * ez - wz * ex) / den;
             const s = (wx * dz - wz * dx) / den;
             if (s >= 0 && s <= 1 && t > 0 && t <= edge + gap) best = Math.min(best, t);

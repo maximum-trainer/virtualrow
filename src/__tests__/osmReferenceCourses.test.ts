@@ -99,7 +99,7 @@ describe('#493 OSM reference courses (FR21)', () => {
       const island = mask.land.find((feature) =>
         feature.polygons.some((polygon) => pointInPolygon(sample.coordinate, polygon)),
       );
-      expect(island?.tags.natural).toBe('bare_rock');
+      expect(island?.tags['natural']).toBe('bare_rock');
     }
   });
 

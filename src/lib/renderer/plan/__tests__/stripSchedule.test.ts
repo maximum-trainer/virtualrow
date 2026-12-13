@@ -38,9 +38,9 @@ const turnDegrees = (curve: RouteCurve, ts: Float64Array) => {
   const p = Array.from(ts, (t) => { curve.sample(t, s); return [s.position[0], s.position[2]]; });
   let max = 0;
   for (let i = 2; i < p.length; i++) {
-    const a = [p[i - 1][0] - p[i - 2][0], p[i - 1][1] - p[i - 2][1]];
-    const b = [p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]];
-    const cos = (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b));
+    const a = [p[i - 1]![0]! - p[i - 2]![0]!, p[i - 1]![1]! - p[i - 2]![1]!];
+    const b = [p[i]![0]! - p[i - 1]![0]!, p[i]![1]! - p[i - 1]![1]!];
+    const cos = (a[0]! * b[0]! + a[1]! * b[1]!) / (Math.hypot(...a) * Math.hypot(...b));
     max = Math.max(max, (Math.acos(Math.min(1, cos)) * 180) / Math.PI);
   }
   return max;
@@ -59,7 +59,7 @@ describe('adaptive strip rows (#745 FR4)', () => {
     const ts = stripSchedule(straight(6000));
     expect(ts[0]).toBe(0);
     expect(ts[ts.length - 1]).toBe(1);
-    for (let i = 1; i < ts.length; i++) expect(ts[i]).toBeGreaterThan(ts[i - 1]);
+    for (let i = 1; i < ts.length; i++) expect(ts[i]).toBeGreaterThan(ts[i - 1]!);
     expect(ts.length - 1).toBe(Math.ceil(6000 / TARGET_METRES_BETWEEN_ROWS));
   });
 
@@ -81,8 +81,8 @@ describe('adaptive strip rows (#745 FR4)', () => {
     // The left bank's waterline column sits on the water's left edge, row by row.
     for (let r = 0; r < rows; r += 7) {
       const b = r * BANK_COLUMNS.length;
-      expect(bank.positions[b * 3]).toBeCloseTo(water.positions[r * 6], 3);
-      expect(bank.positions[b * 3 + 2]).toBeCloseTo(water.positions[r * 6 + 2], 3);
+      expect(bank.positions[b * 3]).toBeCloseTo(water.positions[r * 6]!, 3);
+      expect(bank.positions[b * 3 + 2]).toBeCloseTo(water.positions[r * 6 + 2]!, 3);
     }
   });
 
@@ -104,8 +104,8 @@ describe('adaptive strip rows (#745 FR4)', () => {
     }
     let turned = 0;
     for (let i = 1; i < probes; i += 1) {
-      const a = Math.atan2(p[3 * i + 1] - p[3 * i - 2], p[3 * i] - p[3 * i - 3]);
-      const b = Math.atan2(p[3 * i + 4] - p[3 * i + 1], p[3 * i + 3] - p[3 * i]);
+      const a = Math.atan2(p[3 * i + 1]! - p[3 * i - 2]!, p[3 * i]! - p[3 * i - 3]!);
+      const b = Math.atan2(p[3 * i + 4]! - p[3 * i + 1]!, p[3 * i + 3]! - p[3 * i]!);
       let d = Math.abs(b - a);
       if (d > Math.PI) d = 2 * Math.PI - d;
       turned += (d * 180) / Math.PI;

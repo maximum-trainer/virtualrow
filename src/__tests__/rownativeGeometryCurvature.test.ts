@@ -29,7 +29,7 @@ const gate = (name: string, order: number, x: number, y: number, width = 30) => 
     [width / 2, 5],
     [-width / 2, 5],
   ].map(([dx, dy]) => {
-    const c = at(x + dx, y + dy);
+    const c = at(x + dx!, y + dy!);
     return { lat: c.lat, lon: c.lng };
   }),
 });
@@ -42,7 +42,7 @@ const course = (...polygons: ReturnType<typeof gate>[]): RownativeCourseGeometry
 const sharpestTurnDegrees = (line: Coordinate[]): number => {
   let worst = 0;
   for (let i = 1; i < line.length - 1; i += 1) {
-    let d = bearingRadians(line[i], line[i + 1]) - bearingRadians(line[i - 1], line[i]);
+    let d = bearingRadians(line[i]!, line[i + 1]!) - bearingRadians(line[i - 1]!, line[i]!);
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
     worst = Math.max(worst, Math.abs((d * 180) / Math.PI));
@@ -85,7 +85,7 @@ describe('gate-chain courses', () => {
     expect(sharpestTurnDegrees(resolved.coordinates)).toBeLessThanOrEqual(16);
     // Out and back is 3 km plus the turn; not a fillet that cuts the stake off.
     expect(polylineLengthMeters(resolved.coordinates)).toBeGreaterThan(3000);
-    expect(projectPointOntoPolyline(resolved.gates[1], resolved.coordinates).offsetMeters).toBeLessThanOrEqual(20.5);
+    expect(projectPointOntoPolyline(resolved.gates[1]!, resolved.coordinates).offsetMeters).toBeLessThanOrEqual(20.5);
   });
 
   // #753 FR1: the stake is where a turn buoy goes.
@@ -109,7 +109,7 @@ describe('the waterway provider seam', () => {
     await resolveCourseGeometry(input, { osmProvider: { findPath } });
 
     expect(findPath).toHaveBeenCalledTimes(1);
-    const extents = findPath.mock.calls[0][1]?.gateExtentsMeters;
+    const extents = findPath.mock.calls[0]![1]?.gateExtentsMeters;
     expect(extents).toHaveLength(2);
     expect(extents![0]).toBeGreaterThan(20);
     expect(extents![0]).toBeLessThan(30);
@@ -157,16 +157,16 @@ describe('a stake race on a river (#751 FR3/FR4/FR5)', () => {
 
     expect(result.source).toBe('osm-derived');
     const yOf = (c: Coordinate) => (c.lat - ORIGIN.lat) * M_PER_DEG_LAT;
-    const top = result.coordinates.reduce((best, p, i) => (yOf(p) > yOf(result.coordinates[best]) ? i : best), 0);
+    const top = result.coordinates.reduce((best, p, i) => (yOf(p) > yOf(result.coordinates[best]!) ? i : best), 0);
     const outbound = result.coordinates.slice(0, top + 1);
     // Sample the return every 10 m: its long straight has no vertices of its own.
     const returnLeg = result.coordinates.slice(top);
     const samples: Coordinate[] = [];
     for (let i = 0; i + 1 < returnLeg.length; i++) {
-      for (let t = 0; t < 1; t += 10 / Math.max(10, Math.abs(yOf(returnLeg[i + 1]) - yOf(returnLeg[i])))) {
+      for (let t = 0; t < 1; t += 10 / Math.max(10, Math.abs(yOf(returnLeg[i + 1]!) - yOf(returnLeg[i]!)))) {
         samples.push({
-          lat: returnLeg[i].lat + (returnLeg[i + 1].lat - returnLeg[i].lat) * t,
-          lng: returnLeg[i].lng + (returnLeg[i + 1].lng - returnLeg[i].lng) * t,
+          lat: returnLeg[i]!.lat + (returnLeg[i + 1]!.lat - returnLeg[i]!.lat) * t,
+          lng: returnLeg[i]!.lng + (returnLeg[i + 1]!.lng - returnLeg[i]!.lng) * t,
         });
       }
     }

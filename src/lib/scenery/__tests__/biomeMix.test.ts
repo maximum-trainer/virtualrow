@@ -39,7 +39,7 @@ describe('#686 D3b — SCENERY_PROFILES biomeMix', () => {
         expect(
           first,
           `${name}: expected first weight ${first} > weight[${i}] ${mix[i]}`,
-        ).toBeGreaterThan(mix[i]);
+        ).toBeGreaterThan(mix[i]!);
       }
     }
   });
@@ -53,7 +53,7 @@ describe('#686 D3b — SCENERY_PROFILES biomeMix', () => {
       const mix = profile.trees.biomeMix;
       if (!mix || mix.length <= 1) continue;
       const total = mix.reduce((a, b) => a + b, 0);
-      const dominantPct = (mix[0] / total) * 100;
+      const dominantPct = (mix[0]! / total) * 100;
       expect(dominantPct, `${name}: dominant pct ${dominantPct.toFixed(1)} %`).toBeLessThanOrEqual(90);
     }
   });
@@ -91,7 +91,7 @@ describe('#686 D3b — pickWeightedSpecies algorithm', () => {
       // Deterministic draw sweep over [0, 1) — covers the full
       // cumulative range uniformly without needing a PRNG.
       const draw = (i + 0.5) / N;
-      counts[pickWeightedSpecies('residential', speciesTypes, choices, draw)] += 1;
+      counts[pickWeightedSpecies('residential', speciesTypes, choices, draw)]! += 1;
     }
     const pct = counts.map((c) => (c / N) * 100);
     expect(pct[0]).toBeGreaterThanOrEqual(58);
@@ -117,7 +117,7 @@ describe('#686 D3b — pickWeightedSpecies algorithm', () => {
         choicesU,
         (i + 0.5) / N,
       );
-      counts[pick] += 1;
+      counts[pick]! += 1;
     }
     // Uniform over two choices → roughly 50 / 50.
     expect(counts[0]).toBe(500);
