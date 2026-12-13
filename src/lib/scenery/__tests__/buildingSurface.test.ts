@@ -29,10 +29,10 @@ describe('glazingColour (#846 FR4)', () => {
     const normal = [0, 0, 1]; // south (+Z)
     // The rower on the water 30 m off, eye 1.5 m up, looking at a window 4 m up.
     const view = unit([0, 4 - 1.5, -30]);
-    const reflected = [view[0], view[1], -view[2]!];
+    const reflected = [view[0]!, view[1]!, -view[2]!];
     // The shader's sky toward the reflected ray: mostly horizon this low.
     const s = Math.sqrt(Math.max(reflected[1]!, 0));
-    const warmShare = Math.max(0, Math.min(1, dot(unit([sun[0], 0, sun[2]]), unit([reflected[0], 0, reflected[2]])) * 0.5 + 0.5));
+    const warmShare = Math.max(0, Math.min(1, dot(unit([sun[0]!, 0, sun[2]!]), unit([reflected[0]!, 0, reflected[2]!])) * 0.5 + 0.5));
     const horizon = l.skyHorizonCool.map((c, i) => c + (l.skyHorizonWarm[i]! - c) * warmShare * Math.max(sun[1]!, 0));
     const zenith = [0.08, 0.13, 0.26].map((c, i) => c + (l.skyZenith[i]! - c) * Math.min(1, sun[1]!));
     const sky = horizon.map((c, i) => c + (zenith[i]! - c) * s) as [number, number, number];

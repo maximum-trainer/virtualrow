@@ -77,8 +77,8 @@ describe('buildWaterStrip', () => {
       expect([indices[3], indices[4], indices[5]]).toEqual([1, 3, 2]);
       // Different output than a null-curve smoke run would produce.
       const smoke = buildWaterStrip(null, { divisions: 4, halfWidth: 20, length: 200 });
-      expect(sKey([positions[0]], [positions[1]], [positions[2]]))
-        .toBe(sKey([smoke.positions[0]], [smoke.positions[1]], [smoke.positions[2]]));
+      expect(sKey([positions[0]!], [positions[1]!], [positions[2]!]))
+        .toBe(sKey([smoke.positions[0]!], [smoke.positions[1]!], [smoke.positions[2]!]));
     });
 
     it('applies asymmetric per-progress widths from edgesForProgress', () => {

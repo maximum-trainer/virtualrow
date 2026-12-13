@@ -14,7 +14,7 @@ const lake: LakeOutline = { outer: square(-200, -200, 200, 200), holes: [square(
 
 type Tri = [[number, number, number], [number, number, number], [number, number, number]];
 const triangles = (g: ReturnType<typeof buildLakeShore>): Tri[] => {
-  const v = (i: number): [number, number, number] => [g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]];
+  const v = (i: number): [number, number, number] => [g.positions[i * 3]!, g.positions[i * 3 + 1]!, g.positions[i * 3 + 2]!];
   const out: Tri[] = [];
   for (let t = 0; t < g.indices.length; t += 3) out.push([v(g.indices[t]!), v(g.indices[t + 1]!), v(g.indices[t + 2]!)]);
   return out;

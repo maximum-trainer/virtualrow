@@ -117,7 +117,7 @@ interface MessageSet {
    * See issue #999 FR3 — intervals.icu reads these for the drive-mechanics
    * fields the PM5 broadcasts but FIT has no native slot for.
    */
-  devFields?: DevFieldSpec[];
+  devFields?: DevFieldSpec[] | undefined;
 }
 
 // ── Byte assembly ───────────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ function fitCrc(bytes: Uint8Array): number {
   for (const byte of bytes) {
     for (const nibble of [byte & 0x0f, (byte >> 4) & 0x0f]) {
       const carry = CRC_TABLE[crc & 0x0f];
-      crc = ((crc >> 4) & 0x0fff) ^ carry ^ CRC_TABLE[nibble];
+      crc = ((crc >> 4) & 0x0fff) ^ carry! ^ CRC_TABLE[nibble]!;
     }
   }
   return crc;
@@ -213,7 +213,7 @@ function averageOf(
 function writeMessageSet(writer: ByteWriter, set: MessageSet, devRows: DevRow[] = []): void {
   writeDefinition(writer, 0, set);
   for (let i = 0; i < set.rows.length; i++) {
-    writeData(writer, 0, set, set.rows[i], devRows[i]);
+    writeData(writer, 0, set, set.rows[i]!, devRows[i]);
   }
 }
 
@@ -246,7 +246,7 @@ function writeData(
 ): void {
   writer.push(local); // data message header
   row.forEach((value, j) => {
-    const { type, scale } = set.fields[j];
+    const { type, scale } = set.fields[j]!;
     const stored = value === undefined ? type.invalid : Math.round(value * (scale ?? 1));
     writer.pushInt(stored, type.size);
   });
@@ -604,13 +604,13 @@ interface Lap {
   endTime: Date;
   elapsedSeconds: number;
   distance: number;
-  pace?: number;
-  power?: number;
-  heartRate?: number;
+  pace?: number | undefined;
+  power?: number | undefined;
+  heartRate?: number | undefined;
   /** Strokes taken on this lap (issue #999 FR3 / D4(b) — FIT native field). */
-  totalStrokes?: number;
+  totalStrokes?: number | undefined;
   /** #1125 FR4 — `active` or `rest` on a structured-workout lap; absent on 500 m splits. */
-  intensity?: 'active' | 'rest';
+  intensity?: 'active' | 'rest' | undefined;
 }
 
 /**
@@ -622,10 +622,10 @@ interface Lap {
 function strokesBetween(samples: ActivitySample[], fromT: number, toT: number): number | undefined {
   const inWindow = samples.filter((s) => s.strokeCount !== undefined && s.t <= toT && s.t > fromT);
   if (inWindow.length === 0) return undefined;
-  const last = inWindow[inWindow.length - 1].strokeCount!;
+  const last = inWindow[inWindow.length - 1]!.strokeCount!;
   // The sample just before the window, if any, sets the floor. If none, use 0.
   const before = samples.filter((s) => s.strokeCount !== undefined && s.t <= fromT);
-  const first = before.length > 0 ? before[before.length - 1].strokeCount! : 0;
+  const first = before.length > 0 ? before[before.length - 1]!.strokeCount! : 0;
   return Math.max(0, last - first);
 }
 
@@ -646,10 +646,10 @@ function timeWeightedMean(
   let weightedSum = 0;
   let totalWeight = 0;
   for (let i = 0; i < inWindow.length; i++) {
-    const value = pick(inWindow[i]);
+    const value = pick(inWindow[i]!);
     if (value === undefined || !Number.isFinite(value)) continue;
-    const prevT = i === 0 ? fromT : inWindow[i - 1].t;
-    const weight = Math.max(0, inWindow[i].t - prevT);
+    const prevT = i === 0 ? fromT : inWindow[i - 1]!.t;
+    const weight = Math.max(0, inWindow[i]!.t - prevT);
     weightedSum += value * weight;
     totalWeight += weight;
   }

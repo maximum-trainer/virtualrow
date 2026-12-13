@@ -25,35 +25,35 @@ export const vec3Set = (out: Vec3, x: number, y: number, z: number): Vec3 => {
 };
 
 export const vec3Copy = (out: Vec3, a: Vec3): Vec3 => {
-  out[0] = a[0];
-  out[1] = a[1];
-  out[2] = a[2];
+  out[0] = a[0]!;
+  out[1] = a[1]!;
+  out[2] = a[2]!;
   return out;
 };
 
 export const vec3Add = (out: Vec3, a: Vec3, b: Vec3): Vec3 => {
-  out[0] = a[0] + b[0];
-  out[1] = a[1] + b[1];
-  out[2] = a[2] + b[2];
+  out[0] = a[0]! + b[0]!;
+  out[1] = a[1]! + b[1]!;
+  out[2] = a[2]! + b[2]!;
   return out;
 };
 
 export const vec3Sub = (out: Vec3, a: Vec3, b: Vec3): Vec3 => {
-  out[0] = a[0] - b[0];
-  out[1] = a[1] - b[1];
-  out[2] = a[2] - b[2];
+  out[0] = a[0]! - b[0]!;
+  out[1] = a[1]! - b[1]!;
+  out[2] = a[2]! - b[2]!;
   return out;
 };
 
 export const vec3Scale = (out: Vec3, a: Vec3, s: number): Vec3 => {
-  out[0] = a[0] * s;
-  out[1] = a[1] * s;
-  out[2] = a[2] * s;
+  out[0] = a[0]! * s;
+  out[1] = a[1]! * s;
+  out[2] = a[2]! * s;
   return out;
 };
 
 export const vec3Dot = (a: Vec3, b: Vec3): number =>
-  a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 
 export const vec3Cross = (out: Vec3, a: Vec3, b: Vec3): Vec3 => {
   const ax = a[0];
@@ -62,14 +62,14 @@ export const vec3Cross = (out: Vec3, a: Vec3, b: Vec3): Vec3 => {
   const bx = b[0];
   const by = b[1];
   const bz = b[2];
-  out[0] = ay * bz - az * by;
-  out[1] = az * bx - ax * bz;
-  out[2] = ax * by - ay * bx;
+  out[0] = ay! * bz! - az! * by!;
+  out[1] = az! * bx! - ax! * bz!;
+  out[2] = ax! * by! - ay! * bx!;
   return out;
 };
 
 export const vec3LengthSq = (a: Vec3): number =>
-  a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
+  a[0]! * a[0]! + a[1]! * a[1]! + a[2]! * a[2]!;
 
 export const vec3Length = (a: Vec3): number => Math.sqrt(vec3LengthSq(a));
 
@@ -82,16 +82,16 @@ export const vec3Normalize = (out: Vec3, a: Vec3): Vec3 => {
     return out;
   }
   const inv = 1 / len;
-  out[0] = a[0] * inv;
-  out[1] = a[1] * inv;
-  out[2] = a[2] * inv;
+  out[0] = a[0]! * inv;
+  out[1] = a[1]! * inv;
+  out[2] = a[2]! * inv;
   return out;
 };
 
 export const vec3Lerp = (out: Vec3, a: Vec3, b: Vec3, t: number): Vec3 => {
-  out[0] = a[0] + (b[0] - a[0]) * t;
-  out[1] = a[1] + (b[1] - a[1]) * t;
-  out[2] = a[2] + (b[2] - a[2]) * t;
+  out[0] = a[0]! + (b[0]! - a[0]!) * t;
+  out[1] = a[1]! + (b[1]! - a[1]!) * t;
+  out[2] = a[2]! + (b[2]! - a[2]!) * t;
   return out;
 };
 
@@ -112,9 +112,9 @@ export const vec3Damp = (
 };
 
 export const vec3DistanceSq = (a: Vec3, b: Vec3): number => {
-  const dx = a[0] - b[0];
-  const dy = a[1] - b[1];
-  const dz = a[2] - b[2];
+  const dx = a[0]! - b[0]!;
+  const dy = a[1]! - b[1]!;
+  const dz = a[2]! - b[2]!;
   return dx * dx + dy * dy + dz * dz;
 };
 

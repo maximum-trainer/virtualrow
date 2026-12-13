@@ -20,12 +20,12 @@ export const extractFrustum = (out: FrustumPlanes, viewProj: Mat4): FrustumPlane
     out[i * 4 + 3] = d * invLen;
   };
   // Row = column of column-major m: left/right/bottom/top/near/far.
-  setPlane(0, m[3] + m[0], m[7] + m[4], m[11] + m[8], m[15] + m[12]);
-  setPlane(1, m[3] - m[0], m[7] - m[4], m[11] - m[8], m[15] - m[12]);
-  setPlane(2, m[3] + m[1], m[7] + m[5], m[11] + m[9], m[15] + m[13]);
-  setPlane(3, m[3] - m[1], m[7] - m[5], m[11] - m[9], m[15] - m[13]);
-  setPlane(4, m[3] + m[2], m[7] + m[6], m[11] + m[10], m[15] + m[14]);
-  setPlane(5, m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14]);
+  setPlane(0, m[3]! + m[0]!, m[7]! + m[4]!, m[11]! + m[8]!, m[15]! + m[12]!);
+  setPlane(1, m[3]! - m[0]!, m[7]! - m[4]!, m[11]! - m[8]!, m[15]! - m[12]!);
+  setPlane(2, m[3]! + m[1]!, m[7]! + m[5]!, m[11]! + m[9]!, m[15]! + m[13]!);
+  setPlane(3, m[3]! - m[1]!, m[7]! - m[5]!, m[11]! - m[9]!, m[15]! - m[13]!);
+  setPlane(4, m[3]! + m[2]!, m[7]! + m[6]!, m[11]! + m[10]!, m[15]! + m[14]!);
+  setPlane(5, m[3]! - m[2]!, m[7]! - m[6]!, m[11]! - m[10]!, m[15]! - m[14]!);
   return out;
 };
 
@@ -41,7 +41,7 @@ export const sphereInFrustum = (
     const b = planes[i * 4 + 1];
     const c = planes[i * 4 + 2];
     const d = planes[i * 4 + 3];
-    if (a * cx + b * cy + c * cz + d < -radius) return false;
+    if (a! * cx + b! * cy + c! * cz + d! < -radius) return false;
   }
   return true;
 };

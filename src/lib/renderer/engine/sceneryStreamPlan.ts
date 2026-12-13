@@ -115,10 +115,10 @@ const hasInstanceWithin = (entry: SceneryStreamEntry, from: number, to: number):
   let hi = d.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (d[mid] < from) lo = mid + 1;
+    if (d[mid]! < from) lo = mid + 1;
     else hi = mid;
   }
-  return lo < d.length && d[lo] <= to;
+  return lo < d.length && d[lo]! <= to;
 };
 
 /** Horizontal (x,z) distance-along-route of the sample nearest `pos`. */
@@ -323,8 +323,8 @@ export const sceneryModelsToUnload = (
     let close = false;
     const xz = entry.instanceXZ;
     for (let i = 0; i < xz.length; i += 2) {
-      const dx = xz[i] - boatX;
-      const dz = xz[i + 1] - boatZ;
+      const dx = xz[i]! - boatX;
+      const dz = xz[i + 1]! - boatZ;
       if (dx * dx + dz * dz <= near2) {
         close = true;
         break;

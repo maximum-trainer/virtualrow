@@ -119,13 +119,13 @@ export const thinToCeiling = (
   const stride = placements.length / ceiling;
   const kept: Placement[] = [];
   for (let i = 0; kept.length < ceiling && Math.floor(i * stride) < placements.length; i += 1) {
-    kept.push(placements[Math.floor(i * stride)]);
+    kept.push(placements[Math.floor(i * stride)]!);
   }
   return kept;
 };
 
 export const pick = (ids: SceneryModelId[], seed: number): SceneryModelId | null =>
-  ids.length === 0 ? null : ids[Math.floor(seededRandom(seed) * ids.length)];
+  ids.length === 0 ? null : ids[Math.floor(seededRandom(seed) * ids.length)]!;
 
 /** Mirror of `src/lib/scene/sceneryPlacement.ts`'s `SCENERY_BUDGET`. */
 export type PerformanceMode = 'basic' | 'low' | 'medium' | 'high' | 'extra-high';
@@ -354,15 +354,15 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
       const t = i / stepCount;
       curve.sample(Math.min(0.999, t), sample);
       // Left-hand perpendicular (tangent × up) = (−tz, 0, tx).
-      const perpX = -sample.tangent[2];
+      const perpX = -sample.tangent[2]!;
       const perpZ = sample.tangent[0];
-      const perpLen = Math.hypot(perpX, perpZ) || 1;
+      const perpLen = Math.hypot(perpX, perpZ!) || 1;
       const px = perpX / perpLen;
-      const pz = perpZ / perpLen;
+      const pz = perpZ! / perpLen;
       const tx = sample.tangent[0];
       const tz = sample.tangent[2];
       const y = getTerrainReliefForProgress(terrain, t);
-      const baseRot = Math.atan2(sample.tangent[0], sample.tangent[2]);
+      const baseRot = Math.atan2(sample.tangent[0]!, sample.tangent[2]!);
       for (const sign of [-1, 1]) {
         const profile = getSegmentSceneryProfile(enrichment, t, sideOfOffset(sign));
         const resolved = resolvedByProfile.get(profile) ?? fallback;
@@ -376,7 +376,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
           for (let k = 0; k < n; k++) {
             seed += 5;
             const along = (seededRandom(seed + 4) - 0.5) * stepMetres;
-            fn(cat, sign, t, sample.position[0] + tx * along, sample.position[2] + tz * along, px, pz, y, baseRot, seed, resolved);
+            fn(cat, sign, t, sample.position[0]! + tx! * along, sample.position[2]! + tz! * along, px, pz, y, baseRot, seed, resolved);
           }
         };
         putN('trees', due(sign, 'trees', recipe.treesPer100m), putTree);
@@ -385,7 +385,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
         putN('surface', due(sign, 'surface', recipe.surfacePer100m), put);
         putN('furniture', dueEvery(sign, 'furniture', recipe.furnitureEveryMetres), put);
         putN('buildings', dueEvery(sign, 'buildings', recipe.buildingsEveryMetres), put);
-        if (i % landformEvery === 0 && sign < 0) { seed += 5; put('landform', sign, t, sample.position[0], sample.position[2], px, pz, y, baseRot, seed, resolved); }
+        if (i % landformEvery === 0 && sign < 0) { seed += 5; put('landform', sign, t, sample.position[0]!, sample.position[2]!, px, pz, y, baseRot, seed, resolved); }
         // #725 FR4 — the far ring, on both banks.
         if (sign === wantSign) {
           const halfWidth = waterHalfWidthAt(enrichment, t, sideOfOffset(sign));
@@ -397,7 +397,7 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
               const faceWater = sign < 0 ? Math.PI / 2 : -Math.PI / 2;
               out.push({
                 id,
-                position: [sample.position[0] + tx * along + px * offset, y, sample.position[2] + tz * along + pz * offset],
+                position: [sample.position[0]! + tx! * along + px * offset, y, sample.position[2]! + tz! * along + pz * offset],
                 rotationY: baseRot + faceWater + (seededRandom(seed + 2) - 0.5) * 0.3,
                 scale: ASSET_SCALE * (0.9 + seededRandom(seed + 3) * 0.4),
                 progress: t,
@@ -418,17 +418,17 @@ export const computePlacements = (input: PlacementInput): Placement[] => {
       curve.sample(t, sample);
       const tx = sample.tangent[0];
       const tz = sample.tangent[2];
-      const len = Math.hypot(tx, tz) || 1;
-      const px = -tz / len;
-      const pz = tx / len;
-      const baseRot = Math.atan2(tx, tz);
+      const len = Math.hypot(tx!, tz!) || 1;
+      const px = -tz! / len;
+      const pz = tx! / len;
+      const baseRot = Math.atan2(tx!, tz!);
       const halfWidth = waterHalfWidthAt(enrichment, t, side);
       for (let m = RING_RIDGE_EVERY_METRES / 2; m <= RING_PAST_END_METRES; m += RING_RIDGE_EVERY_METRES) {
         seed += 5;
         const offset = wantSign * (Math.max(RING_NEAR_METRES + RING_DEPTH_METRES * 0.5, halfWidth + RING_BANK_CLEAR_METRES) + seededRandom(seed + 1) * RING_DEPTH_METRES);
         out.push({
           id: RING_RIDGE_ID,
-          position: [sample.position[0] + (dir * tx * m) / len + px * offset, 0, sample.position[2] + (dir * tz * m) / len + pz * offset],
+          position: [sample.position[0]! + (dir * tx! * m) / len + px * offset, 0, sample.position[2]! + (dir * tz! * m) / len + pz * offset],
           rotationY: baseRot + (wantSign < 0 ? Math.PI / 2 : -Math.PI / 2) + (seededRandom(seed + 2) - 0.5) * 0.3,
           scale: ASSET_SCALE * (0.9 + seededRandom(seed + 3) * 0.4),
           progress: t,
@@ -565,16 +565,16 @@ const marginPlacements = (
     curve.sample(t, sample);
     const tx = sample.tangent[0];
     const tz = sample.tangent[2];
-    const tl = Math.hypot(tx, tz) || 1;
-    const px = -tz / tl;
-    const pz = tx / tl;
+    const tl = Math.hypot(tx!, tz!) || 1;
+    const px = -tz! / tl;
+    const pz = tx! / tl;
     const halfWidth = waterHalfWidthAt(enrichment, t, side);
     const radius = footprintRadiusFor(item.id as SceneryModelId, footprintLookup);
     const range = placementOffsetRange('bankEdge', halfWidth, radius, bandsClearOf(halfWidth).bankEdge[1]);
     if (!range) continue;
     const offset = sign * (range.inner + item.inset * Math.min(2, range.outer - range.inner));
-    const x = sample.position[0] + px * offset;
-    const z = sample.position[2] + pz * offset;
+    const x = sample.position[0]! + px * offset;
+    const z = sample.position[2]! + pz * offset;
     const y = getTerrainReliefForProgress(terrain, t) * bankReliefRamp(Math.abs(offset) - halfWidth);
     const tree = item.leanRad > 0;
     // Toward the water from this bank is −sign × perp.
@@ -628,9 +628,9 @@ export const placeAtProgress = (args: {
   const { curve, enrichment = null, side, cat, t, seed } = args;
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   curve.sample(Math.min(0.999, Math.max(0, t)), sample);
-  const perpX = -sample.tangent[2];
+  const perpX = -sample.tangent[2]!;
   const perpZ = sample.tangent[0];
-  const perpLen = Math.hypot(perpX, perpZ) || 1;
+  const perpLen = Math.hypot(perpX, perpZ!) || 1;
   const sign = side === 'left' ? -1 : 1;
   const profile = getSegmentSceneryProfile(enrichment, t, side);
   const resolved = args.resolvedByProfile.get(profile) ?? args.resolvedByProfile.get('fallback') ?? args.resolvedByProfile.values().next().value;
@@ -645,15 +645,15 @@ export const placeAtProgress = (args: {
   const range = { inner, outer: Math.max(inner, Math.min(band.outer, args.maxOffset ?? Infinity)) };
   const offset = sign * (range.inner + seededRandom(seed + 1) * (range.outer - range.inner));
   const relief = getTerrainReliefForProgress(args.terrain ?? buildTerrainProfile(enrichment?.elevations, curve.lengthMeters), t);
-  const baseRot = Math.atan2(sample.tangent[0], sample.tangent[2]);
+  const baseRot = Math.atan2(sample.tangent[0]!, sample.tangent[2]!);
   const faceWater = sign < 0 ? Math.PI / 2 : -Math.PI / 2;
   const fringe = id === REED_MARGIN_ID;
   return {
     id,
     position: [
-      sample.position[0] + (perpX / perpLen) * offset,
+      sample.position[0]! + (perpX / perpLen) * offset,
       relief * bankReliefRamp(Math.abs(offset) - halfWidth),
-      sample.position[2] + (perpZ / perpLen) * offset,
+      sample.position[2]! + (perpZ! / perpLen) * offset,
     ],
     rotationY: CATEGORY_FACE[cat]
       ? baseRot + faceWater + (fringe ? 0 : (seededRandom(seed + 2) - 0.5) * 0.4)

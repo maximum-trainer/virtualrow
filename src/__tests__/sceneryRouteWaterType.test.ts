@@ -208,8 +208,8 @@ describe('a coastal course has land on one side (#755 FR4)', () => {
     let best = Infinity;
     let sign = 0;
     for (let i = 0; i + 1 < line.length; i += 1) {
-      const [ax, , az] = line[i];
-      const [bx, , bz] = line[i + 1];
+      const [ax, , az] = line[i]!;
+      const [bx, , bz] = line[i + 1]!;
       const dx = bx - ax;
       const dz = bz - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));

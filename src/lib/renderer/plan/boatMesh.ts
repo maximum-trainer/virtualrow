@@ -110,12 +110,12 @@ export const buildBoatMesh = (): BoatMeshBuffers => {
     const b = corners[quad[1]];
     const c = corners[quad[2]];
     const d = corners[quad[3]];
-    const ux = b[0] - a[0];
-    const uy = b[1] - a[1];
-    const uz = b[2] - a[2];
-    const vx = c[0] - a[0];
-    const vy = c[1] - a[1];
-    const vz = c[2] - a[2];
+    const ux = b![0] - a![0];
+    const uy = b![1] - a![1];
+    const uz = b![2] - a![2];
+    const vx = c![0] - a![0];
+    const vy = c![1] - a![1];
+    const vz = c![2] - a![2];
     let nx = uy * vz - uz * vy;
     let ny = uz * vx - ux * vz;
     let nz = ux * vy - uy * vx;
@@ -125,7 +125,7 @@ export const buildBoatMesh = (): BoatMeshBuffers => {
     nz /= len;
     const base = verts.length / BOAT_FLOATS_PER_VERTEX;
     for (const corner of [a, b, c, d]) {
-      push(verts, corner[0], corner[1], corner[2], nx, ny, nz);
+      push(verts, corner![0], corner![1], corner![2], nx, ny, nz);
     }
     // Bone + weight fill in the output buffer after `push` reserved slots.
     const perVertex = BOAT_FLOATS_PER_VERTEX;

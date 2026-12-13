@@ -129,7 +129,7 @@ describe('#493 lake outline storage budget (NFR3, AC10)', () => {
         const angle = (index / vertices) * 2 * Math.PI;
         return { lat: lat + 0.01 * Math.sin(angle) * (1 + 0.1 * Math.sin(7 * angle)), lng: lng + 0.01 * Math.cos(angle) };
       });
-      return [...ring, ring[0]];
+      return [...ring, ring[0]!];
     };
     const lake = (id: number, lat: number, vertices: number): LakePolygon => ({ featureId: `way/${id}`, outer: square(lat, 0, vertices), inner: [] });
     const route: Coordinate[] = [{ lat: 0, lng: 0 }, { lat: 0.001, lng: 0 }];

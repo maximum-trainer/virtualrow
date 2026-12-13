@@ -94,10 +94,10 @@ const writeBoatUniforms = (
   inputs: BoatDrawInputs,
 ): void => {
   uniformScratch.set(inputs.model, 0);
-  uniformScratch[16] = inputs.tintRGBA[0];
-  uniformScratch[17] = inputs.tintRGBA[1];
-  uniformScratch[18] = inputs.tintRGBA[2];
-  uniformScratch[19] = inputs.tintRGBA[3];
+  uniformScratch[16] = inputs.tintRGBA[0]!;
+  uniformScratch[17] = inputs.tintRGBA[1]!;
+  uniformScratch[18] = inputs.tintRGBA[2]!;
+  uniformScratch[19] = inputs.tintRGBA[3]!;
   uniformScratch[20] = inputs.ghost ? 1 : 0;
   uniformScratch[21] = 0;
   uniformScratch[22] = 0;
@@ -112,7 +112,7 @@ const writeBoatSkin = (
 ): void => {
   for (let i = 0; i < BOAT_BONE_COUNT; i++) {
     const src = bones[i];
-    skinScratch.set(src, i * 16);
+    skinScratch.set(src!, i * 16);
   }
   device.queue.writeBuffer(buf, 0, skinScratch as BufferSource);
 };
@@ -289,7 +289,7 @@ export const createBoatPass = async (opts: BoatPassOptions): Promise<BoatPass> =
       }
       const visible = Math.max(0, Math.min(FLEET_INSTANCE_CAPACITY, fleetVisibleCount.value | 0));
       for (let i = 0; i < visible; i += 1) {
-        pass.setBindGroup(2, fleet[i].bindGroup);
+        pass.setBindGroup(2, fleet[i]!.bindGroup);
         pass.drawIndexed(mesh.indexCount);
       }
       // #438 FR4 — remote rowers, same pipeline and mesh as the local
@@ -299,7 +299,7 @@ export const createBoatPass = async (opts: BoatPassOptions): Promise<BoatPass> =
         Math.min(REMOTE_FLEET_INSTANCE_CAPACITY, remoteFleetVisibleCount.value | 0),
       );
       for (let i = 0; i < remoteVisible; i += 1) {
-        pass.setBindGroup(2, remoteFleet[i].bindGroup);
+        pass.setBindGroup(2, remoteFleet[i]!.bindGroup);
         pass.drawIndexed(mesh.indexCount);
       }
       pass.end();

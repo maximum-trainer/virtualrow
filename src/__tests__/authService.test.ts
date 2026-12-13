@@ -815,7 +815,7 @@ describe('AuthService', () => {
       const result = await service.handleCallback('auth-code', 'valid-state');
 
       expect(result).not.toBeNull();
-      const [profileUrl, profileInit] = fetchMock.mock.calls[1];
+      const [profileUrl, profileInit] = fetchMock.mock.calls[1]!;
       // URL: must target the athlete-specific proxy path
       expect(profileUrl).toBe(`${PROXY_BASE}${ICU_PROFILE_PATH}/i777`);
       // Authorization header must be present and constructed by authService.

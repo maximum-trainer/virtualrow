@@ -19,7 +19,7 @@ const wobblyRing = (n: number, radius: number, cx = 0, cy = 0, wobble = 0.08): C
     const r = radius * (1 + wobble * Math.sin(index * 7.3) * Math.cos(index * 2.1));
     return at(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
   });
-  return [...ring, ring[0]];
+  return [...ring, ring[0]!];
 };
 
 const lake = (): LakePolygon[] => [
@@ -73,7 +73,7 @@ describe('#493 Phase 4 lake outline detail per tier (FR9)', () => {
       const x = -1000 + (index / 2999) * 2000;
       return at(x, -1000 + 40 * Math.sin(index * 1.7) * Math.sin(index * 0.37));
     });
-    const outer = [...north, ...south, north[0]];
+    const outer = [...north, ...south, north[0]!];
     const original: LakePolygon[] = [{ featureId: 'way/3', outer, inner: [] }];
     const route = Array.from({ length: 81 }, (_, index) => at(-800 + index * 20, 990));
 

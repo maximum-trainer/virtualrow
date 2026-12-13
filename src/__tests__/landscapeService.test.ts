@@ -352,7 +352,7 @@ describe('LandscapeService.load (FR1, FR3, FR6)', () => {
   it('resolves with every layer unavailable for a route without two points', async () => {
     const calls: Calls = { elevation: [], overpass: [] };
     const { service: s } = service(fakeFetch(calls), { publish: true });
-    for (const coords of [[], [COURSE[0]]]) {
+    for (const coords of [[], [COURSE[0]!]]) {
       const landscape = await s.load(coords);
       expect(landscape.elevation.source).toBe('unavailable');
       expect(landscape.built.source).toBe('unavailable');

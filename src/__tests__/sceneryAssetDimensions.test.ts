@@ -154,8 +154,8 @@ describe('every model is built to the size it was specified at', () => {
     const footprintActual = [actual.x, actual.y].sort((a, b) => a - b);
 
     const checks: Array<[string, number, number]> = [
-      ['footprint (short side)', footprintSpec[0], footprintActual[0]],
-      ['footprint (long side)', footprintSpec[1], footprintActual[1]],
+      ['footprint (short side)', footprintSpec[0]!, footprintActual[0]!],
+      ['footprint (long side)', footprintSpec[1]!, footprintActual[1]!],
     ];
     // A bare "dia" gives no separate height to check.
     if (spec.kind !== 'diameter') checks.push(['height', spec.z, actual.z]);

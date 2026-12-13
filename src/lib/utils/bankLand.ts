@@ -26,7 +26,7 @@ const extentOf = (ring: Coordinate[]): MaskBounds => ({
 
 const ringArea = (ring: Coordinate[]) =>
   Math.abs(
-    ring.slice(1).reduce((sum, point, index) => sum + ring[index].lng * point.lat - point.lng * ring[index].lat, 0),
+    ring.slice(1).reduce((sum, point, index) => sum + ring[index]!.lng * point.lat - point.lng * ring[index]!.lat, 0),
   ) / 2;
 
 /** Every closed land-use area that maps to a scenery profile. */

@@ -68,12 +68,12 @@ function pushRing(out: number[], ring: Vec2XZ[], colour: RGB) {
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i];
     const b = ring[(i + 1) % ring.length];
-    pushLine(out, a, b, colour);
+    pushLine(out, a!, b!, colour);
   }
 }
 
 function pushPolyline(out: number[], points: Vec2XZ[], colour: RGB) {
-  for (let i = 0; i + 1 < points.length; i++) pushLine(out, points[i], points[i + 1], colour);
+  for (let i = 0; i + 1 < points.length; i++) pushLine(out, points[i]!, points[i + 1]!, colour);
 }
 
 /**
@@ -93,9 +93,9 @@ export const buildRiverGuides = (
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   for (let r = 0; r < rows; r++) {
     curve.sample(rows === 1 ? 0 : r / (rows - 1), sample);
-    g.centre.push({ x: sample.position[0], z: sample.position[2] });
-    g.left.push({ x: positions[r * 6], z: positions[r * 6 + 2] });
-    g.right.push({ x: positions[r * 6 + 3], z: positions[r * 6 + 5] });
+    g.centre.push({ x: sample.position[0]!, z: sample.position[2]! });
+    g.left.push({ x: positions[r * 6]!, z: positions[r * 6 + 2]! });
+    g.right.push({ x: positions[r * 6 + 3]!, z: positions[r * 6 + 5]! });
   }
   return g;
 };

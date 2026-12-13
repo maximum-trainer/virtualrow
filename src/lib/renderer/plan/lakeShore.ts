@@ -42,7 +42,7 @@ export interface LakeShoreGeometry {
 export interface LakeShoreOptions {
   width?: number;
   /** Water the band must not cover (the route's ribbon, the lakes). Tested at each triangle's centre. */
-  onWater?: (x: number, z: number) => boolean;
+  onWater?: ((x: number, z: number) => boolean) | undefined;
 }
 
 type Ring = ReadonlyArray<{ x: number; z: number }>;
@@ -53,7 +53,7 @@ const signedArea = (ring: Ring): number => {
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i];
     const b = ring[(i + 1) % ring.length];
-    s += a.x * b.z - b.x * a.z;
+    s += a!.x * b!.z - b!.x * a!.z;
   }
   return s;
 };
@@ -63,7 +63,7 @@ const perimeter = (ring: Ring): number => {
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i];
     const b = ring[(i + 1) % ring.length];
-    p += Math.hypot(b.x - a.x, b.z - a.z);
+    p += Math.hypot(b!.x - a!.x, b!.z - a!.z);
   }
   return p;
 };
@@ -71,14 +71,14 @@ const perimeter = (ring: Ring): number => {
 /** Drops a closing repeat of the first point and cuts long edges into {@link SHORE_SEGMENT_METRES} pieces. */
 const open = (ring: Ring): Ring => {
   const n0 = ring.length;
-  const closed = n0 > 1 && ring[0].x === ring[n0 - 1].x && ring[0].z === ring[n0 - 1].z;
+  const closed = n0 > 1 && ring[0]!.x === ring[n0 - 1]!.x && ring[0]!.z === ring[n0 - 1]!.z;
   const pts = closed ? ring.slice(0, -1) : ring;
   const out: { x: number; z: number }[] = [];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i];
     const b = pts[(i + 1) % pts.length];
-    const pieces = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / SHORE_SEGMENT_METRES));
-    for (let k = 0; k < pieces; k++) out.push({ x: a.x + ((b.x - a.x) * k) / pieces, z: a.z + ((b.z - a.z) * k) / pieces });
+    const pieces = Math.max(1, Math.ceil(Math.hypot(b!.x - a!.x, b!.z - a!.z) / SHORE_SEGMENT_METRES));
+    for (let k = 0; k < pieces; k++) out.push({ x: a!.x + ((b!.x - a!.x) * k) / pieces, z: a!.z + ((b!.z - a!.z) * k) / pieces });
   }
   return out;
 };
@@ -103,8 +103,8 @@ class Builder {
       const prev = ring[(i + n - 1) % n];
       const cur = ring[i];
       const next = ring[(i + 1) % n];
-      const n1 = edgeNormal(prev, cur, wind * outward);
-      const n2 = edgeNormal(cur, next, wind * outward);
+      const n1 = edgeNormal(prev!, cur!, wind * outward);
+      const n2 = edgeNormal(cur!, next!, wind * outward);
       let mx = n1[0] + n2[0];
       let mz = n1[1] + n2[1];
       const ml = Math.hypot(mx, mz);
@@ -112,7 +112,7 @@ class Builder {
       // Miter: hold the band's width along both edges, up to a limit.
       const cos = Math.max(1 / MITER_LIMIT, mx * n2[0] + mz * n2[1]);
       const reach = width / cos;
-      this.positions.push(cur.x, y, cur.z, cur.x + mx * reach, y, cur.z + mz * reach);
+      this.positions.push(cur!.x, y, cur!.z, cur!.x + mx * reach, y, cur!.z + mz * reach);
       this.sides.push(0, 0, 0, width);
     }
     for (let i = 0; i < n; i++) {
@@ -127,14 +127,14 @@ class Builder {
 
   private tri(i0: number, i1: number, i2: number, onWater?: (x: number, z: number) => boolean): void {
     const p = this.positions;
-    const cx = (p[i0 * 3] + p[i1 * 3] + p[i2 * 3]) / 3;
-    const cz = (p[i0 * 3 + 2] + p[i1 * 3 + 2] + p[i2 * 3 + 2]) / 3;
+    const cx = (p[i0 * 3]! + p[i1 * 3]! + p[i2 * 3]!) / 3;
+    const cz = (p[i0 * 3 + 2]! + p[i1 * 3 + 2]! + p[i2 * 3 + 2]!) / 3;
     if (onWater?.(cx, cz)) return;
     // Wind to face the sky (cull is off, but the depth and tests read it).
-    const ux = p[i1 * 3] - p[i0 * 3];
-    const uz = p[i1 * 3 + 2] - p[i0 * 3 + 2];
-    const vx = p[i2 * 3] - p[i0 * 3];
-    const vz = p[i2 * 3 + 2] - p[i0 * 3 + 2];
+    const ux = p[i1 * 3]! - p[i0 * 3]!;
+    const uz = p[i1 * 3 + 2]! - p[i0 * 3 + 2]!;
+    const vx = p[i2 * 3]! - p[i0 * 3]!;
+    const vz = p[i2 * 3 + 2]! - p[i0 * 3 + 2]!;
     // y of (u × v) is uz*vx - ux*vz. A corner of a narrow band can fold two
     // inner points together: that triangle has no area and is left out.
     const ny = uz * vx - ux * vz;

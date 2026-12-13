@@ -22,7 +22,7 @@ export const isClosedRoute = (route: Pick<WaterRoute, 'coordinates'>): boolean =
   if (coords.length < 4) return false;
   const first = coords[0];
   const last = coords[coords.length - 1];
-  return distanceBetweenLatLng(first.lat, first.lng, last.lat, last.lng) <= LOOP_CLOSURE_TOLERANCE_METERS;
+  return distanceBetweenLatLng(first!.lat, first!.lng, last!.lat, last!.lng) <= LOOP_CLOSURE_TOLERANCE_METERS;
 };
 
 export type RideLoopTargetKind = 'route' | 'distance' | 'time' | 'free';

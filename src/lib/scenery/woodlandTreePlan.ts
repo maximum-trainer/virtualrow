@@ -61,8 +61,8 @@ const WOODLAND = new Set(['wood', 'forest']);
 const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean => {
   let inside = false;
   for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
-    const [xa, za] = ring[a];
-    const [xb, zb] = ring[b];
+    const [xa, za] = ring[a]!;
+    const [xb, zb] = ring[b]!;
     if (za > z !== zb > z && x < xa + ((z - za) * (xb - xa)) / (zb - za)) inside = !inside;
   }
   return inside;
@@ -132,12 +132,12 @@ export const planWoodlandTrees = ({ features, course, density, regionTrees, max,
         const distance = nearestOnCourse([...course], x, z).distance;
         if (distance > WOODLAND_TREE_REACH_M || distance < WOODLAND_TREE_CLEAR_M) continue;
         const id = models[Math.floor(hash(i, j, 3) * models.length) % models.length];
-        const scaleEntry = scaleEntryFor(id, warned);
+        const scaleEntry = scaleEntryFor(id!, warned);
         // Centred jitter in [-1, 1], keyed by (routeId, i, j, speciesId).
         // Salt 5 keeps compatibility with the pre-#965 jitter stream.
         const jitterUnit = seededByRoute(routeId, i, j, 5) * 2 - 1;
         trees.push({
-          id,
+          id: id!,
           x,
           z,
           yaw: hash(i, j, 4) * Math.PI * 2,

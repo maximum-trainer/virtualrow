@@ -146,14 +146,14 @@ export const buildLandCoverMask = (input: LandCoverMaskInput): LandCoverMask => 
       // Scanline: the ring's crossings of this row, sorted.
       const xs: number[] = [];
       for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
-        const [xa, za] = ring[a];
-        const [xb, zb] = ring[b];
+        const [xa, za] = ring[a]!;
+        const [xb, zb] = ring[b]!;
         if (za > z !== zb > z) xs.push(xa + ((z - za) * (xb - xa)) / (zb - za));
       }
       xs.sort((p, q) => p - q);
       for (let k = 0; k + 1 < xs.length; k += 2) {
-        const from = Math.max(i0, Math.ceil((xs[k] - minX) / texelM - 0.5));
-        const to = Math.min(i1, Math.floor((xs[k + 1] - minX) / texelM - 0.5));
+        const from = Math.max(i0, Math.ceil((xs[k]! - minX) / texelM - 0.5));
+        const to = Math.min(i1, Math.floor((xs[k + 1]! - minX) / texelM - 0.5));
         for (let i = from; i <= to; i += 1) paint(j * width + i, cls);
       }
     }
@@ -166,8 +166,8 @@ export const buildLandCoverMask = (input: LandCoverMaskInput): LandCoverMask => 
   const hedgeCells = new Uint8Array(cellsX * cellsZ);
   const drawLine = (points: ScenePoint[], cls: LandCoverClassId) => {
     for (let s = 1; s < points.length; s += 1) {
-      const [x0, z0] = points[s - 1];
-      const [x1, z1] = points[s];
+      const [x0, z0] = points[s - 1]!;
+      const [x1, z1] = points[s]!;
       const length = Math.hypot(x1 - x0, z1 - z0);
       hedgeMetres += length;
       const steps = Math.max(1, Math.ceil(length / (texelM * 0.5)));
@@ -239,7 +239,7 @@ const markRealHedgeReach = (data: Uint8Array, width: number, height: number, tex
   for (let j = 0; j < height; j += 1) {
     const row = Math.floor(j / HEDGE_CELL_TEXELS) * cellsX;
     for (let i = 0; i < width; i += 1) {
-      if (near[row + Math.floor(i / HEDGE_CELL_TEXELS)]) data[j * width + i] |= REAL_HEDGE_NEAR_BIT;
+      if (near[row + Math.floor(i / HEDGE_CELL_TEXELS)]) data[j * width + i]! |= REAL_HEDGE_NEAR_BIT;
     }
   }
 };
@@ -251,8 +251,8 @@ const coastSegments = (features: LandCoverFeature[]): Segment[] => {
   for (const f of features) {
     if (f.kind !== 'coastline' || f.shape !== 'line') continue;
     for (let s = 1; s < f.points.length; s += 1) {
-      const [x0, z0] = f.points[s - 1];
-      const [x1, z1] = f.points[s];
+      const [x0, z0] = f.points[s - 1]!;
+      const [x1, z1] = f.points[s]!;
       if (x0 !== x1 || z0 !== z1) segments.push([x0, z0, x1, z1]);
     }
   }
@@ -289,11 +289,11 @@ const nearestSide = (segments: readonly Segment[], x: number, z: number): { d2: 
   let side = 0;
   for (const seg of segments) {
     segmentSide(seg, x, z, scratch);
-    if (scratch[0] < best - 1e-6) {
-      best = scratch[0];
-      side = scratch[1];
-    } else if (scratch[0] <= best + 1e-6 && Math.abs(scratch[1]) > Math.abs(side)) {
-      side = scratch[1];
+    if (scratch[0]! < best - 1e-6) {
+      best = scratch[0]!;
+      side = scratch[1]!;
+    } else if (scratch[0]! <= best + 1e-6 && Math.abs(scratch[1]!) > Math.abs(side)) {
+      side = scratch[1]!;
     }
   }
   return { d2: best, side };
@@ -383,7 +383,7 @@ const paintSea = (
           for (const k of through.get(z * cellsX + x) ?? []) near.add(k);
         }
       }
-      const candidates = [...near].map((k) => segments[k]);
+      const candidates = [...near].map((k) => segments[k]!);
       const i0 = cx * HEDGE_CELL_TEXELS;
       const j0 = cz * HEDGE_CELL_TEXELS;
       const i1 = Math.min(width, i0 + HEDGE_CELL_TEXELS);
@@ -410,17 +410,17 @@ const paintSea = (
   // Every other cell takes the side of the band it is reached from first.
   for (let q = 0; q < queue.length; q += 1) {
     const key = queue[q];
-    const kx = key % cellsX;
-    const kz = (key - kx) / cellsX;
+    const kx = key! % cellsX;
+    const kz = (key! - kx) / cellsX;
     const neighbours = [
-      kx > 0 ? key - 1 : -1,
-      kx < cellsX - 1 ? key + 1 : -1,
-      kz > 0 ? key - cellsX : -1,
-      kz < cellsZ - 1 ? key + cellsX : -1,
+      kx > 0 ? key! - 1 : -1,
+      kx < cellsX - 1 ? key! + 1 : -1,
+      kz > 0 ? key! - cellsX : -1,
+      kz < cellsZ - 1 ? key! + cellsX : -1,
     ];
     for (const n of neighbours) {
       if (n < 0 || label[n]) continue;
-      label[n] = label[key];
+      label[n] = label[key!]!;
       queue.push(n);
       if (label[n] === 2) fillCell(n % cellsX, Math.floor(n / cellsX));
     }
@@ -433,7 +433,7 @@ export const realHedgeNear = (mask: LandCoverMask, x: number, z: number): boolea
   const i = Math.floor((x - mask.originX) / mask.texelM);
   const j = Math.floor((z - mask.originZ) / mask.texelM);
   if (i < 0 || j < 0 || i >= mask.width || j >= mask.height) return false;
-  return (mask.data[j * mask.width + i] & REAL_HEDGE_NEAR_BIT) !== 0;
+  return (mask.data[j * mask.width + i]! & REAL_HEDGE_NEAR_BIT) !== 0;
 };
 
 /** The class at world (x, z); unknown outside the mask. */
@@ -441,6 +441,6 @@ export const classAt = (mask: LandCoverMask, x: number, z: number): LandCoverCla
   const i = Math.floor((x - mask.originX) / mask.texelM);
   const j = Math.floor((z - mask.originZ) / mask.texelM);
   if (i < 0 || j < 0 || i >= mask.width || j >= mask.height) return LandCoverClass.unknown;
-  return (mask.data[j * mask.width + i] & 0x0f) as LandCoverClassId;
+  return (mask.data[j * mask.width + i]! & 0x0f) as LandCoverClassId;
 };
 
