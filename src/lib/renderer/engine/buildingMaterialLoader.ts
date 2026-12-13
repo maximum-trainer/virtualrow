@@ -63,7 +63,7 @@ export const createPlaceholderBuildingMaterials = (device: GPUDevice): BuildingM
 });
 
 const bc7Array = (device: GPUDevice, label: string, srgb: boolean, layers: readonly Ktx2Decoded[]): { texture: GPUTexture; bytes: number } => {
-  const { width, height } = layers[0];
+  const { width, height } = layers[0]!;
   const mipLevelCount = Math.min(...layers.map((l) => l.levels.length));
   const texture = device.createTexture({
     label,
@@ -95,7 +95,7 @@ const bc7Array = (device: GPUDevice, label: string, srgb: boolean, layers: reado
 };
 
 const rgba8Array = (device: GPUDevice, label: string, srgb: boolean, layers: readonly ImageBitmap[]): { texture: GPUTexture; bytes: number } => {
-  const { width, height } = layers[0];
+  const { width, height } = layers[0]!;
   const format: GPUTextureFormat = srgb ? 'rgba8unorm-srgb' : 'rgba8unorm';
   const mipLevelCount = mipLevelCountFor(width, height);
   const texture = device.createTexture({

@@ -26,7 +26,7 @@ export function routeTotalDistanceMeters(coords: Array<{lat:number, lng:number}>
   for (let i = 1; i < coords.length; i++) {
     const a = coords[i-1];
     const b = coords[i];
-    total += distanceBetweenLatLng(a.lat, a.lng, b.lat, b.lng);
+    total += distanceBetweenLatLng(a!.lat, a!.lng, b!.lat, b!.lng);
   }
   return total;
 }
@@ -66,7 +66,7 @@ export function segmentRoute(
   for (let i = 1; i < coords.length; i++) {
     const prev = coords[i - 1];
     const curr = coords[i];
-    const segmentDist = distanceBetweenLatLng(prev.lat, prev.lng, curr.lat, curr.lng);
+    const segmentDist = distanceBetweenLatLng(prev!.lat, prev!.lng, curr!.lat, curr!.lng);
     currentSegmentDistance += segmentDist;
 
     if (currentSegmentDistance >= segmentLengthMeters) {

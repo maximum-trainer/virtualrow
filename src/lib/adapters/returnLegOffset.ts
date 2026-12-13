@@ -32,15 +32,15 @@ const samples = (line: Coordinate[]): Coordinate[] => {
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i];
     const b = line[i + 1];
-    const { toLocal } = localFrame(a);
-    const v = toLocal(b);
+    const { toLocal } = localFrame(a!);
+    const v = toLocal(b!);
     const steps = Math.max(1, Math.ceil(Math.hypot(v.x, v.y) / RETRACE_SAMPLE_M));
     for (let k = 0; k < steps; k++) {
       const t = k / steps;
-      out.push({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t });
+      out.push({ lat: a!.lat + (b!.lat - a!.lat) * t, lng: a!.lng + (b!.lng - a!.lng) * t });
     }
   }
-  if (line.length > 0) out.push(line[line.length - 1]);
+  if (line.length > 0) out.push(line[line.length - 1]!);
   return out;
 };
 
@@ -56,8 +56,8 @@ export const retracesLeg = (outbound: Coordinate[], back: Coordinate[]): boolean
 const rightNormal = (pts: { x: number; y: number }[], i: number) => {
   const a = pts[Math.max(0, i - 1)];
   const b = pts[Math.min(pts.length - 1, i + 1)];
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
+  const dx = b!.x - a!.x;
+  const dy = b!.y - a!.y;
   const len = Math.hypot(dx, dy) || 1;
   return { x: dy / len, y: -dx / len };
 };
@@ -69,7 +69,7 @@ const rightNormal = (pts: { x: number; y: number }[], i: number) => {
  */
 export const gateSide = (leg: Coordinate[], gates: readonly Coordinate[]): 1 | -1 => {
   if (leg.length < 2) return 1;
-  const { toLocal } = localFrame(leg[0]);
+  const { toLocal } = localFrame(leg[0]!);
   const pts = leg.map(toLocal);
   let sum = 0;
   for (const gate of gates) {
@@ -106,37 +106,37 @@ export const offsetLeg = (
   if (leg.length < 2 || distanceMeters <= 0) return leg;
   const along = cumulativeLengths(leg);
   const total = along[along.length - 1];
-  const taper = Math.min(OFFSET_TAPER_M, total / 3);
+  const taper = Math.min(OFFSET_TAPER_M, total! / 3);
   if (taper <= 0) return leg;
 
   // Put a vertex where each taper ends, so a long straight segment still
   // carries the full offset through its middle.
-  const knots = [...new Set([easeStart ? taper : 0, easeEnd ? total - taper : total])]
-    .filter((d) => d > 0 && d < total);
+  const knots = [...new Set([easeStart ? taper : 0, easeEnd ? total! - taper : total])]
+    .filter((d) => d! > 0 && d! < total!);
   const dense: Coordinate[] = [];
   const denseAlong: number[] = [];
   for (let i = 0; i < leg.length; i++) {
     if (i > 0) {
       for (const d of knots) {
-        if (d > along[i - 1] && d < along[i]) {
-          const t = (d - along[i - 1]) / (along[i] - along[i - 1]);
+        if (d! > along[i - 1]! && d! < along[i]!) {
+          const t = (d! - along[i - 1]!) / (along[i]! - along[i - 1]!);
           dense.push({
-            lat: leg[i - 1].lat + (leg[i].lat - leg[i - 1].lat) * t,
-            lng: leg[i - 1].lng + (leg[i].lng - leg[i - 1].lng) * t,
+            lat: leg[i - 1]!.lat + (leg[i]!.lat - leg[i - 1]!.lat) * t,
+            lng: leg[i - 1]!.lng + (leg[i]!.lng - leg[i - 1]!.lng) * t,
           });
-          denseAlong.push(d);
+          denseAlong.push(d!);
         }
       }
     }
-    dense.push(leg[i]);
-    denseAlong.push(along[i]);
+    dense.push(leg[i]!);
+    denseAlong.push(along[i]!);
   }
 
-  const { toLocal, toCoordinate } = localFrame(dense[0]);
+  const { toLocal, toCoordinate } = localFrame(dense[0]!);
   const pts = dense.map(toLocal);
   return pts.map((p, i) => {
     const s = denseAlong[i];
-    const ease = Math.min(1, easeStart ? s / taper : 1, easeEnd ? (total - s) / taper : 1);
+    const ease = Math.min(1, easeStart ? s! / taper : 1, easeEnd ? (total! - s!) / taper : 1);
     const n = rightNormal(pts, i);
     const shift = side * distanceMeters * ease;
     return toCoordinate({ x: p.x + n.x * shift, y: p.y + n.y * shift });

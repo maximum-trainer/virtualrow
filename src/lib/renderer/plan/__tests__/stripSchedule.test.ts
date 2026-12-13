@@ -100,7 +100,7 @@ describe('adaptive strip rows (#745 FR4)', () => {
     const sample = { position: vec3(), tangent: vec3(), angle: 0 };
     for (let i = 0; i <= probes; i += 1) {
       curve.sample(i / probes, sample);
-      p.set([sample.position[0], sample.position[2], 0], 3 * i);
+      p.set([sample.position[0]!, sample.position[2]!, 0], 3 * i);
     }
     let turned = 0;
     for (let i = 1; i < probes; i += 1) {

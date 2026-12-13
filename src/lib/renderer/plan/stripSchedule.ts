@@ -70,8 +70,8 @@ export const stripSchedule = (curve: RouteCurve): Float64Array => {
   for (let i = 1; i <= probes; i++) {
     const at = i / probes;
     curve.sample(at, s);
-    const dx = s.position[0] - px;
-    const dz = s.position[2] - pz;
+    const dx = s.position[0]! - px!;
+    const dz = s.position[2]! - pz!;
     const step = Math.hypot(dx, dz);
     let turn = 0;
     const prev = Math.hypot(cdx, cdz);
@@ -92,10 +92,10 @@ export const stripSchedule = (curve: RouteCurve): Float64Array => {
   let k = 1;
   for (let r = 1; r < rows; r++) {
     const target = (running * r) / rows;
-    while (k < probes && cost[k] < target) k++;
-    const span = cost[k] - cost[k - 1];
-    const blend = span > 0 ? (target - cost[k - 1]) / span : 0;
-    out[r] = t[k - 1] + (t[k] - t[k - 1]) * blend;
+    while (k < probes && cost[k]! < target) k++;
+    const span = cost[k]! - cost[k - 1]!;
+    const blend = span > 0 ? (target - cost[k - 1]!) / span : 0;
+    out[r] = t[k - 1]! + (t[k]! - t[k - 1]!) * blend;
   }
   out[rows] = 1;
   cache.set(curve, out);

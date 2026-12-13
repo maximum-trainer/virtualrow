@@ -34,7 +34,7 @@ describe('Canvas3DHost', () => {
     await Promise.resolve();
 
     expect(attach).toHaveBeenCalledTimes(1);
-    const [canvasArg, optsArg] = attach.mock.calls[0];
+    const [canvasArg, optsArg] = attach.mock.calls[0]!;
     expect(canvasArg).toBe(container.querySelector('canvas.rower3d-canvas'));
     expect(optsArg).toMatchObject({ tier: 'high', route: { id: 'r1' }, testMode: true });
   });
@@ -240,7 +240,7 @@ describe('Canvas3DHost', () => {
         const mine = disposes[call];
         call += 1;
         return new Promise((resolve) => {
-          resolvers.push(() => resolve({ dispose: mine }));
+          resolvers.push(() => resolve({ dispose: mine! }));
         });
       });
 
@@ -250,16 +250,16 @@ describe('Canvas3DHost', () => {
         rebuildOnRouteChange: true,
       });
       await flush();
-      resolvers[0]();
+      resolvers[0]!();
       await flush();
       await rerender({ attach, route: { id: 'b' }, rebuildOnRouteChange: true });
       await flush();
       await rerender({ attach, route: { id: 'c' }, rebuildOnRouteChange: true });
       await flush();
       // 'c' resolves before 'b': 'b' is stale when it lands and must be dropped.
-      resolvers[2]();
+      resolvers[2]!();
       await flush();
-      resolvers[1]();
+      resolvers[1]!();
       await flush();
       // 'a' goes once 'c' has faded in over it (#741 FR5).
       await new Promise((r) => setTimeout(r, CROSSFADE_MS + 20));

@@ -44,7 +44,7 @@ export interface SpriteQuadUv {
  * to u in [0, 1] about the card's full width and v is `1 - local.y`.
  */
 export const spriteQuadUv = (vi: number): SpriteQuadUv => {
-  const [x, y, z] = QUAD_VERTS[QUAD_INDICES[vi]];
+  const [x, y, z] = QUAD_VERTS[QUAD_INDICES[vi]!]!;
   // One of local.x or local.z is 0 for every vertex (see QUAD_VERTS), so
   // their sum collapses to whichever axis the quad actually varies in.
   return { u: (x + z) / QUAD_WIDTH + 0.5, v: 1 - y };

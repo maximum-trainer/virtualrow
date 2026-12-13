@@ -101,8 +101,8 @@ export const heightAt = (grid: ElevationGrid, x: number, z: number): number => {
   const tc = fc - c0;
   const tr = fr - r0;
   const at = (c: number, r: number) => grid.heights[r * grid.cols + c];
-  const top = at(c0, r0) * (1 - tc) + at(c0 + 1, r0) * tc;
-  const bottom = at(c0, r0 + 1) * (1 - tc) + at(c0 + 1, r0 + 1) * tc;
+  const top = at(c0, r0)! * (1 - tc) + at(c0 + 1, r0)! * tc;
+  const bottom = at(c0, r0 + 1)! * (1 - tc) + at(c0 + 1, r0 + 1)! * tc;
   return top * (1 - tr) + bottom * tr;
 };
 
@@ -135,8 +135,8 @@ const stationsAlong = (course: readonly ScenePoint[]): Array<{ x: number; z: num
   let along = 0;
   let next = 0;
   for (let k = 1; k < course.length; k += 1) {
-    const [x0, z0] = course[k - 1];
-    const [x1, z1] = course[k];
+    const [x0, z0] = course[k - 1]!;
+    const [x1, z1] = course[k]!;
     const len = Math.hypot(x1 - x0, z1 - z0);
     while (len > 0 && next <= along + len) {
       const t = (next - along) / len;
@@ -145,7 +145,7 @@ const stationsAlong = (course: readonly ScenePoint[]): Array<{ x: number; z: num
     }
     along += len;
   }
-  if (out.length === 0 && course.length > 0) out.push({ x: course[0][0], z: course[0][1], along: 0 });
+  if (out.length === 0 && course.length > 0) out.push({ x: course[0]![0], z: course[0]![1], along: 0 });
   return out;
 };
 
@@ -161,11 +161,11 @@ export const ridgeRuns = (profile: readonly HorizonSample[]): HorizonSample[][] 
   for (let k = 0; k < n; k += 1) {
     const s = profile[(start + k) % n];
     if (high[(start + k) % n] && run.length < RELIEF_RUN_MAX_BEARINGS) {
-      run.push(s);
+      run.push(s!);
       continue;
     }
     if (run.length > 0) runs.push(run);
-    run = high[(start + k) % n] ? [s] : [];
+    run = high[(start + k) % n] ? [s!] : [];
   }
   if (run.length > 0) runs.push(run);
   return runs;
@@ -184,8 +184,8 @@ const nearestOnCourse = (
   let best = { distance: Infinity, along: 0, side: 'left' as 'left' | 'right' };
   let along = 0;
   for (let k = 1; k < course.length; k += 1) {
-    const [x0, z0] = course[k - 1];
-    const [x1, z1] = course[k];
+    const [x0, z0] = course[k - 1]!;
+    const [x1, z1] = course[k]!;
     const dx = x1 - x0;
     const dz = z1 - z0;
     const len = Math.hypot(dx, dz);
@@ -203,8 +203,8 @@ const nearestOnCourse = (
 const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean => {
   let inside = false;
   for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
-    const [xa, za] = ring[a];
-    const [xb, zb] = ring[b];
+    const [xa, za] = ring[a]!;
+    const [xb, zb] = ring[b]!;
     if (za > z !== zb > z && x < xa + ((z - za) * (xb - xa)) / (zb - za)) inside = !inside;
   }
   return inside;
@@ -244,7 +244,7 @@ export const reliefFootprint = (p: Pick<ReliefPlacement, 'id' | 'x' | 'z' | 'yaw
   const corners: ScenePoint[] = [[p.x, p.z]];
   for (const [u, v] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     // Local +Z is (sin yaw, cos yaw) in the scene.
-    corners.push([p.x + u * hl * ax + v * hd * Math.sin(p.yaw), p.z + u * hl * az + v * hd * Math.cos(p.yaw)]);
+    corners.push([p.x + u! * hl * ax + v! * hd * Math.sin(p.yaw), p.z + u! * hl * az + v! * hd * Math.cos(p.yaw)]);
   }
   return corners;
 };
@@ -283,13 +283,13 @@ export interface HorizonReliefInput {
   /** Lakes and other water areas, world XZ. */
   water?: readonly ScenePoint[][];
   /** #886 FR1 — the bank that is land on a coastal or one-sided course; landforms stand only there. */
-  landSide?: 'left' | 'right';
+  landSide?: 'left' | 'right' | undefined;
   /**
    * #886 FR2 — the water's half-width (metres) on `side` at `along` metres down
    * the course. A landform stays this plus `RELIEF_BANK_MARGIN_M` back, so a
    * canal keeps its hills close and a lake pushes them out to the horizon.
    */
-  halfWidthAt?: (along: number, side: 'left' | 'right') => number;
+  halfWidthAt?: ((along: number, side: 'left' | 'right') => number) | undefined;
 }
 
 /** FR1-FR4, FR6, FR7 — the landforms the route's horizon calls for; null with no elevation data (FR8). */

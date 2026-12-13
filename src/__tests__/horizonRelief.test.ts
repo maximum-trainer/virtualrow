@@ -265,8 +265,8 @@ describe('planHorizonRelief on recorded real terrain (#763 ACs)', { timeout: 30_
   };
   /** Which side of the start-finish line a point is on. */
   const sideOf = (course: ScenePoint[], x: number, z: number) => {
-    const [ax, az] = course[0];
-    const [bx, bz] = course[course.length - 1];
+    const [ax, az] = course[0]!;
+    const [bx, bz] = course[course.length - 1]!;
     return Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax));
   };
 
@@ -281,7 +281,7 @@ describe('planHorizonRelief on recorded real terrain (#763 ACs)', { timeout: 30_
     expect(left).toBeGreaterThan(20);
     expect(right).toBeGreaterThan(20);
     // Half-way down the loch the hills stand above both shores.
-    const [mx, mz] = course[Math.floor(course.length / 2)];
+    const [mx, mz] = course[Math.floor(course.length / 2)]!;
     const profile = horizonProfile(grid, mx, mz);
     const peak = (from: number, to: number) => Math.max(...profile.filter((s) => s.bearingDeg >= from && s.bearingDeg <= to).map((s) => s.angleDeg));
     expect(peak(90, 160)).toBeGreaterThan(5);
@@ -299,7 +299,7 @@ describe('planHorizonRelief on recorded real terrain (#763 ACs)', { timeout: 30_
       expect(p.id).toBe('f10-ridge-rolling-meadow');
       expect(RELIEF_MODELS[p.id].top * p.scale).toBeLessThan(25);
     }
-    const [mx, mz] = course[Math.floor(course.length / 2)];
+    const [mx, mz] = course[Math.floor(course.length / 2)]!;
     for (const s of horizonProfile(grid, mx, mz)) expect(s.angleDeg).toBeLessThan(0.5);
   });
 });

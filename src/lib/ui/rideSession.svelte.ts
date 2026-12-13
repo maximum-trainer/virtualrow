@@ -95,7 +95,7 @@ export interface RideSessionSession {
     stop(): void;
     tick(reading: RowReading): void;
     /** The structured workout's speed factor, undefined for a free row. */
-    readonly speedFactor?: number;
+    readonly speedFactor?: number | undefined;
     /** Progress snapshot read after `tick`, so the ride mirrors it onto the session (#1125 FR4). */
     readonly progress: WorkoutProgress | null;
     /** #1146 FR4 — a structured workout is running (the coach launch shows). Optional for test fakes. */
@@ -286,7 +286,7 @@ export class RideSessionStore {
 
   readonly latestHeartRate = $derived(
     this.heartRateSamples.length > 0
-      ? this.heartRateSamples[this.heartRateSamples.length - 1].bpm
+      ? this.heartRateSamples[this.heartRateSamples.length - 1]!.bpm
       : (this.pm5Data?.heartRate ?? null),
   );
   readonly workoutElapsedTimeMs = $derived(
@@ -440,8 +440,8 @@ export class RideSessionStore {
     const out: GhostSource[] = [];
     for (let i = 1; i < slots.length; i += 1) {
       const slot = slots[i];
-      if (slot.kind === 'pace') out.push(paceGhost(slot.paceSPer500));
-      else if (slot.kind === 'best' && best?.samples && best.samples.length > 1) {
+      if (slot!.kind === 'pace') out.push(paceGhost(slot!.paceSPer500));
+      else if (slot!.kind === 'best' && best?.samples && best.samples.length > 1) {
         out.push(recordedGhost(best.samples));
       }
     }
@@ -472,8 +472,8 @@ export class RideSessionStore {
     else out.push(null);
     for (let i = 1; i < this.ghostSlots.length; i += 1) {
       const slot = this.ghostSlots[i];
-      if (slot.kind === 'pace') out.push(slot.displayName ?? formatSplit(slot.paceSPer500));
-      else if (slot.kind === 'best') out.push('Your best');
+      if (slot!.kind === 'pace') out.push(slot!.displayName ?? formatSplit(slot!.paceSPer500));
+      else if (slot!.kind === 'best') out.push('Your best');
       else out.push(null);
     }
     return out;

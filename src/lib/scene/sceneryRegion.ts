@@ -58,5 +58,5 @@ export const resolveRegion = (coordinates?: Coordinate[] | null): SceneryRegion 
   if (usable.length === 0) return null;
 
   const midpoint = usable[Math.floor(usable.length / 2)];
-  return REGION_ORDER.find((region) => contains(SCENERY_REGIONS[region], midpoint)) ?? null;
+  return REGION_ORDER.find((region) => contains(SCENERY_REGIONS[region], midpoint!)) ?? null;
 };

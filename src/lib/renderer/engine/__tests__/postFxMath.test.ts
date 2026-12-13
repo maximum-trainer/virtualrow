@@ -67,8 +67,8 @@ describe('postFxMath', () => {
     swapped.set(original);
     for (let i = 0; i < swapped.length; i += 4) {
       const r = swapped[i];
-      swapped[i] = swapped[i + 1];
-      swapped[i + 1] = r;
+      swapped[i] = swapped[i + 1]!;
+      swapped[i + 1] = r!;
     }
     const lut: Lut3D = { pixels: swapped, size };
     const out = sampleLut(lut, [1.0, 0.0, 0.5]);

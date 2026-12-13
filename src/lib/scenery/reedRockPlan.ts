@@ -56,7 +56,7 @@ const PROP_BAND_OUTER = 10;
 
 export interface ReedRockLayoutInput {
   curve: RouteCurve | null;
-  enrichment?: RouteEnrichmentData | null;
+  enrichment?: RouteEnrichmentData | null | undefined;
 }
 
 const sideOf = (offset: number): 'left' | 'right' => (offset < 0 ? 'left' : 'right');
@@ -90,17 +90,17 @@ const placeOne = (
   // per-instance roll so the sprinkle thins instead of a hard cap.
   if (draw(3) > density) return null;
   const sample = curve.sample(Math.min(0.999, t));
-  const px = -sample.tangent[2];
+  const px = -sample.tangent[2]!;
   const pz = sample.tangent[0];
-  const perpLen = Math.hypot(px, pz) || 1;
+  const perpLen = Math.hypot(px, pz!) || 1;
   const perpX = px / perpLen;
-  const perpZ = pz / perpLen;
+  const perpZ = pz! / perpLen;
   const halfWidth = waterHalfWidthAt(enrichment, t, sideOf(sign));
   const near = halfWidth + SCENERY_WATER_MARGIN_METRES + PROP_BAND_INNER;
   const far = near + (PROP_BAND_OUTER - PROP_BAND_INNER);
   const offset = near + draw(4) * (far - near);
-  const x = sample.position[0] + perpX * sign * offset;
-  const z = sample.position[2] + perpZ * sign * offset;
+  const x = sample.position[0]! + perpX * sign * offset;
+  const z = sample.position[2]! + perpZ * sign * offset;
   const sway = Math.PI * 2 * draw(5);
   // length is unused in the position math but kept in the signature so
   // callers can log/debug how spread the layout went.

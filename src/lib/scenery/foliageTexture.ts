@@ -278,7 +278,7 @@ export const paintFoliage = (
         const falloff = 1 - (dx * dx + dy * dy) - 0.35 * (grain - 0.5);
         if (falloff <= 0) continue;
         const i = (y * size + x) * 4;
-        pixels[i + 3] = Math.max(pixels[i + 3], Math.round(255 * Math.min(1, falloff * 1.6)));
+        pixels[i + 3] = Math.max(pixels[i + 3]!, Math.round(255 * Math.min(1, falloff * 1.6)));
         if (falloff < PAINT_OVER) continue;
         const lit = 1 - 0.22 * dy;
         const luma = Math.round(255 * blob.tone * (0.88 + 0.12 * falloff) * lit * (0.8 + 0.3 * grain));

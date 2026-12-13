@@ -69,10 +69,10 @@ export const nearestOnPolyline = (
   let bestProgress = 0;
   let walked = 0;
   for (let i = 0; i + 1 < points.length; i += 1) {
-    const ax = points[i][0];
-    const az = points[i][2];
-    const dx = points[i + 1][0] - ax;
-    const dz = points[i + 1][2] - az;
+    const ax = points[i]![0];
+    const az = points[i]![2];
+    const dx = points[i + 1]![0] - ax;
+    const dz = points[i + 1]![2] - az;
     const len2 = dx * dx + dz * dz;
     const len = Math.sqrt(len2);
     const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
@@ -83,7 +83,7 @@ export const nearestOnPolyline = (
     }
     walked += len;
   }
-  if (points.length === 1) return { distance: Math.hypot(x - points[0][0], z - points[0][2]), progress: 0 };
+  if (points.length === 1) return { distance: Math.hypot(x - points[0]![0], z - points[0]![2]), progress: 0 };
   return { distance: best, progress: bestProgress };
 };
 
@@ -124,7 +124,7 @@ export const addSceneryClearance = (
     if (!mats || mats.length === 0) continue;
     const radius = footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP);
     for (const m of mats) {
-      const near = nearestOnPolyline(centreline, m[12], m[14]);
+      const near = nearestOnPolyline(centreline, m[12]!, m[14]!);
       const edge = near.distance - radius;
       out.samples += 1;
       if (out.min === null || edge < out.min) {

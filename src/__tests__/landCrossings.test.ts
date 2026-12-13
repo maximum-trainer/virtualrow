@@ -20,7 +20,7 @@ const geom = (points: [number, number][]) =>
 const area = (...points: [number, number][]) => ({
   type: 'way',
   tags: { natural: 'water', water: 'river' },
-  geometry: geom([...points, points[0]]),
+  geometry: geom([...points, points[0]!]),
 });
 
 /**

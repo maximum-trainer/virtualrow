@@ -12,6 +12,9 @@
   // (The fourth, `noImplicitOverride`, has zero fallout and lives in
   // tsconfig.app.json directly.)
   //
+  // 13 Dec 2026: the ratchet reached zero and tsconfig.app.json now sets all
+  // three flags itself, so this config only backs scripts/strict-ratchet.mjs.
+  //
   // What CI checks: `tsc --noEmit -p tsconfig.strict.json` MUST stay green.
   // The ratchet in ratchet/strict-typing.json names every file that is not yet
   // strict; `scripts/strict-ratchet.mjs` fails CI if a non-listed file has new

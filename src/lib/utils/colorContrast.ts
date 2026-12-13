@@ -36,8 +36,8 @@ export const parseHexColor = (hex: string): Rgb => {
   if (!match) throw new Error(`Not a #RRGGBB hex colour: ${hex}`);
   const value = match[1];
   return [
-    parseInt(value.slice(0, 2), 16),
-    parseInt(value.slice(2, 4), 16),
-    parseInt(value.slice(4, 6), 16),
+    parseInt(value!.slice(0, 2), 16),
+    parseInt(value!.slice(2, 4), 16),
+    parseInt(value!.slice(4, 6), 16),
   ];
 };

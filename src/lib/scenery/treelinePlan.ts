@@ -43,23 +43,23 @@ const WOODLAND = new Set(['wood', 'forest']);
 export const signedArea = (ring: ScenePoint[]): number => {
   let sum = 0;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    sum += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+    sum += ring[j]![0] * ring[i]![1] - ring[i]![0] * ring[j]![1];
   }
   return sum / 2;
 };
 
 export const nearestOnCourse = (course: ScenePoint[], x: number, z: number): { point: ScenePoint; distance: number } => {
-  let best: ScenePoint = course[0];
+  let best: ScenePoint = course[0]!;
   let bestD = Infinity;
   for (let i = 0; i < course.length; i += 1) {
     const a = course[i];
     const b = course[Math.min(i + 1, course.length - 1)];
-    const dx = b[0] - a[0];
-    const dz = b[1] - a[1];
+    const dx = b![0] - a![0];
+    const dz = b![1] - a![1];
     const len2 = dx * dx + dz * dz;
-    const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / len2)) : 0;
-    const px = a[0] + t * dx;
-    const pz = a[1] + t * dz;
+    const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - a![0]) * dx + (z - a![1]) * dz) / len2)) : 0;
+    const px = a![0] + t * dx;
+    const pz = a![1] + t * dz;
     const d = Math.hypot(x - px, z - pz);
     if (d < bestD) {
       bestD = d;
@@ -87,7 +87,7 @@ const stripsAlong = (
 ) => {
   const out: TreelineInstance[] = [];
   // Walk the chain as one polyline, cutting it into 100 m pieces.
-  const points: Array<{ p: ScenePoint; inward: ScenePoint }> = [{ p: chain[0].a, inward: chain[0].inward }];
+  const points: Array<{ p: ScenePoint; inward: ScenePoint }> = [{ p: chain[0]!.a, inward: chain[0]!.inward }];
   for (const edge of chain) points.push({ p: edge.b, inward: edge.inward });
   const total = chain.reduce((sum, e) => sum + Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]), 0);
   const at = (s: number): { p: ScenePoint; inward: ScenePoint } => {
@@ -100,7 +100,7 @@ const stripsAlong = (
       }
       left -= len;
     }
-    return points[points.length - 1];
+    return points[points.length - 1]!;
   };
   for (let start = 0; start < total; start += layout.stripM) {
     const end = Math.min(total, start + layout.stripM);
@@ -132,16 +132,16 @@ export const stripsOnFacingEdges = (
   // Each edge, with its inward unit normal, and whether it faces the course.
   const edges = open.map((a, i) => {
     const b = open[(i + 1) % open.length];
-    const dx = b[0] - a[0];
-    const dz = b[1] - a[1];
+    const dx = b![0] - a[0];
+    const dz = b![1] - a[1];
     const len = Math.hypot(dx, dz) || 1;
     // Outward normal of an anticlockwise ring is (dz, -dx).
     const out: ScenePoint = ccw ? [dz / len, -dx / len] : [-dz / len, dx / len];
-    const mx = (a[0] + b[0]) / 2;
-    const mz = (a[1] + b[1]) / 2;
+    const mx = (a[0] + b![0]) / 2;
+    const mz = (a[1] + b![1]) / 2;
     const c = nearestOnCourse(course, mx, mz).point;
     const faces = out[0] * (c[0] - mx) + out[1] * (c[1] - mz) > 0;
-    return { a, b, inward: [-out[0], -out[1]] as ScenePoint, faces };
+    return { a, b: b!, inward: [-out[0], -out[1]] as ScenePoint, faces };
   });
 
   // Chains of consecutive facing edges, starting after a non-facing one so
@@ -151,8 +151,8 @@ export const stripsOnFacingEdges = (
   let chain: typeof edges = [];
   for (let k = 1; k <= edges.length; k += 1) {
     const edge = edges[(firstAway + k) % edges.length];
-    if (edge.faces) {
-      chain.push(edge);
+    if (edge!.faces) {
+      chain.push(edge!);
       continue;
     }
     if (chain.length > 0) instances.push(...stripsAlong(chain, course, layout));
@@ -172,7 +172,7 @@ export const planTreelines = (
 
   for (const wood of woods) {
     const ring = wood.points;
-    const closed = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1];
+    const closed = ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1];
     const open = closed ? ring.slice(0, -1) : ring;
     if (open.length < 3) continue;
     const area = signedArea(open);

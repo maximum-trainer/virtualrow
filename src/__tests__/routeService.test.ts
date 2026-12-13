@@ -300,7 +300,7 @@ describe('rownative stake turns (#753 FR1)', () => {
     const routes = new RouteService();
     const line = [{ lat: 52, lng: 0 }, { lat: 52.01, lng: 0 }, { lat: 52, lng: 0.0005 }];
     const staked = routes.importRouteFromRownative({
-      id: '233', name: 'HOTS Stake Race', country: 'US', coordinates: line, geometrySource: 'gate-chain', stakeTurns: [line[1]],
+      id: '233', name: 'HOTS Stake Race', country: 'US', coordinates: line, geometrySource: 'gate-chain', stakeTurns: [line[1]!],
     });
     expect(staked.stakeTurns).toEqual([line[1]]);
     const plain = routes.importRouteFromRownative({

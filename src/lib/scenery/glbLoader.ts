@@ -38,7 +38,7 @@ const GL_BYTE = 5120;
 export interface GlbTextureRef {
   /** Relative to the GLB's own URL. */
   uri?: string;
-  mimeType?: string;
+  mimeType?: string | undefined;
   /** Embedded image bytes (a `bufferView` image). */
   bytes?: Uint8Array;
 }
@@ -60,7 +60,7 @@ export interface GlbPrimitive {
    * out animated parts (e.g. `LeftOar`, `RightOar`). Present only when the
    * loader was called with `preserveNodeTransforms: true`.
    */
-  nodeName?: string;
+  nodeName?: string | undefined;
   /**
    * Column-major 4x4 world matrix (parent chain accumulated). Present only
    * when `preserveNodeTransforms: true`; the vertices in `positions` are in
@@ -233,7 +233,7 @@ const normalizeDequantize = (componentType: number, value: number): number => {
 
 /** Reads up to 4 bytes little-endian starting at `offset`. */
 const readU32 = (buf: Uint8Array, offset: number): number =>
-  buf[offset] | (buf[offset + 1] << 8) | (buf[offset + 2] << 16) | (buf[offset + 3] << 24);
+  buf[offset]! | (buf[offset + 1]! << 8) | (buf[offset + 2]! << 16) | (buf[offset + 3]! << 24);
 
 /**
  * Parse the GLB container; returns the JSON chunk as text and the BIN chunk
@@ -252,7 +252,7 @@ export const parseGlbContainer = (
   if (version !== 2) throw new Error(`unsupported GLB version ${version}`);
 
   const jsonLen = readU32(buf, 12);
-  const jsonType = String.fromCharCode(buf[16], buf[17], buf[18], buf[19]);
+  const jsonType = String.fromCharCode(buf[16]!, buf[17]!, buf[18]!, buf[19]!);
   if (jsonType !== 'JSON') throw new Error(`expected JSON chunk, got "${jsonType}"`);
   const jsonBytes = buf.subarray(20, 20 + jsonLen);
   const json = JSON.parse(new TextDecoder().decode(jsonBytes)) as GltfJson;
@@ -260,10 +260,10 @@ export const parseGlbContainer = (
   const binOffset = 20 + jsonLen;
   const binLen = readU32(buf, binOffset);
   const binType = String.fromCharCode(
-    buf[binOffset + 4],
-    buf[binOffset + 5],
-    buf[binOffset + 6],
-    buf[binOffset + 7],
+    buf[binOffset + 4]!,
+    buf[binOffset + 5]!,
+    buf[binOffset + 6]!,
+    buf[binOffset + 7]!,
   );
   if (binType !== 'BIN\0') throw new Error(`expected BIN chunk, got "${binType}"`);
   const bin = buf.subarray(binOffset + 8, binOffset + 8 + binLen);
@@ -308,7 +308,7 @@ const readFloatVecs = (
   bv: GltfBufferView,
   components: number,
 ): Float32Array => {
-  const perElement = BYTES_PER_COMPONENT[accessor.componentType] * components;
+  const perElement = BYTES_PER_COMPONENT[accessor.componentType]! * components;
   const stride =
     bv.extensions?.EXT_meshopt_compression?.byteStride ?? bv.byteStride ?? perElement;
   const start = accessor.byteOffset ?? 0;
@@ -317,7 +317,7 @@ const readFloatVecs = (
   for (let i = 0; i < accessor.count; i += 1) {
     const base = start + i * stride;
     for (let c = 0; c < components; c += 1) {
-      const off = base + c * BYTES_PER_COMPONENT[accessor.componentType];
+      const off = base + c * BYTES_PER_COMPONENT[accessor.componentType]!;
       let raw: number;
       switch (accessor.componentType) {
         case GL_FLOAT: raw = view.getFloat32(off, true); break;
@@ -348,7 +348,7 @@ const readIndices = (
   const use32 = accessor.componentType === GL_UNSIGNED_INT;
   const out = use32 ? new Uint32Array(accessor.count) : new Uint16Array(accessor.count);
   for (let i = 0; i < accessor.count; i += 1) {
-    const off = start + i * stride;
+    const off = start + i * stride!;
     switch (accessor.componentType) {
       case GL_UNSIGNED_BYTE: out[i] = view.getUint8(off); break;
       case GL_UNSIGNED_SHORT: out[i] = view.getUint16(off, true); break;
@@ -372,10 +372,10 @@ const mul4 = (out: Float64Array, a: Float64Array, b: Float64Array): Float64Array
   for (let i = 0; i < 4; i += 1) {
     for (let j = 0; j < 4; j += 1) {
       r[j * 4 + i] =
-        a[0 * 4 + i] * b[j * 4 + 0] +
-        a[1 * 4 + i] * b[j * 4 + 1] +
-        a[2 * 4 + i] * b[j * 4 + 2] +
-        a[3 * 4 + i] * b[j * 4 + 3];
+        a[0 * 4 + i]! * b[j * 4 + 0]! +
+        a[1 * 4 + i]! * b[j * 4 + 1]! +
+        a[2 * 4 + i]! * b[j * 4 + 2]! +
+        a[3 * 4 + i]! * b[j * 4 + 3]!;
     }
   }
   out.set(r);
@@ -387,53 +387,53 @@ const nodeMatrix = (node: GltfNode): Float64Array => {
   const m = identity4();
   // T * R * S, applied right-to-left so a point is scaled, rotated, translated.
   if (node.scale) {
-    m[0] = node.scale[0];
-    m[5] = node.scale[1];
-    m[10] = node.scale[2];
+    m[0] = node.scale[0]!;
+    m[5] = node.scale[1]!;
+    m[10] = node.scale[2]!;
   }
   if (node.rotation) {
     const [x, y, z, w] = node.rotation;
     // Quat → rotation matrix (right-hand, column-major).
     const r = new Float64Array(16);
-    r[0] = 1 - 2 * (y * y + z * z);
-    r[1] = 2 * (x * y + z * w);
-    r[2] = 2 * (x * z - y * w);
-    r[4] = 2 * (x * y - z * w);
-    r[5] = 1 - 2 * (x * x + z * z);
-    r[6] = 2 * (y * z + x * w);
-    r[8] = 2 * (x * z + y * w);
-    r[9] = 2 * (y * z - x * w);
-    r[10] = 1 - 2 * (x * x + y * y);
+    r[0] = 1 - 2 * (y! * y! + z! * z!);
+    r[1] = 2 * (x! * y! + z! * w!);
+    r[2] = 2 * (x! * z! - y! * w!);
+    r[4] = 2 * (x! * y! - z! * w!);
+    r[5] = 1 - 2 * (x! * x! + z! * z!);
+    r[6] = 2 * (y! * z! + x! * w!);
+    r[8] = 2 * (x! * z! + y! * w!);
+    r[9] = 2 * (y! * z! - x! * w!);
+    r[10] = 1 - 2 * (x! * x! + y! * y!);
     r[15] = 1;
     mul4(m, r, m);
   }
   if (node.translation) {
-    m[12] = node.translation[0];
-    m[13] = node.translation[1];
-    m[14] = node.translation[2];
+    m[12] = node.translation[0]!;
+    m[13] = node.translation[1]!;
+    m[14] = node.translation[2]!;
   }
   return m;
 };
 
 /** Transform a point (x,y,z,1) by a column-major mat4, in place via index. */
 const transformPoint = (m: Float64Array, x: number, y: number, z: number, out: Float32Array, i: number): void => {
-  const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+  const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
   const iw = w !== 0 ? 1 / w : 1;
-  out[i] = (m[0] * x + m[4] * y + m[8] * z + m[12]) * iw;
-  out[i + 1] = (m[1] * x + m[5] * y + m[9] * z + m[13]) * iw;
-  out[i + 2] = (m[2] * x + m[6] * y + m[10] * z + m[14]) * iw;
+  out[i] = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) * iw;
+  out[i + 1] = (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) * iw;
+  out[i + 2] = (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!) * iw;
 };
 
 /** Transform a direction (ignoring translation) by a column-major mat4. */
 const transformDir = (m: Float64Array, x: number, y: number, z: number, out: Float32Array, i: number): void => {
-  out[i] = m[0] * x + m[4] * y + m[8] * z;
-  out[i + 1] = m[1] * x + m[5] * y + m[9] * z;
-  out[i + 2] = m[2] * x + m[6] * y + m[10] * z;
+  out[i] = m[0]! * x + m[4]! * y + m[8]! * z;
+  out[i + 1] = m[1]! * x + m[5]! * y + m[9]! * z;
+  out[i + 2] = m[2]! * x + m[6]! * y + m[10]! * z;
   // Renormalize so unit normals stay unit after a scaled transform.
-  const len = Math.hypot(out[i], out[i + 1], out[i + 2]) || 1;
+  const len = Math.hypot(out[i], out[i + 1]!, out[i + 2]!) || 1;
   out[i] /= len;
-  out[i + 1] /= len;
-  out[i + 2] /= len;
+  out[i + 1]! /= len;
+  out[i + 2]! /= len;
 };
 
 /**
@@ -464,7 +464,7 @@ export const loadGlb = async (
   // Decode each buffer view we need, caching the decoded bytes.
   const bvCache = new Map<number, Promise<Uint8Array>>();
   const getBv = (i: number): Promise<Uint8Array> => {
-    if (!bvCache.has(i)) bvCache.set(i, bufferViewBytes(json.bufferViews[i], bin));
+    if (!bvCache.has(i)) bvCache.set(i, bufferViewBytes(json.bufferViews[i]!, bin));
     return bvCache.get(i)!;
   };
 
@@ -497,12 +497,12 @@ export const loadGlb = async (
     pivotMatrix?: Float64Array,
   ): Promise<void> => {
     const mesh = json.meshes[meshIndex];
-    for (const prim of mesh.primitives) {
+    for (const prim of mesh!.primitives) {
       if ((prim.mode ?? 4) !== 4) {
         throw new Error(`unsupported primitive mode ${prim.mode}`);
       }
-      const posIdx = prim.attributes.POSITION;
-      const nrmIdx = prim.attributes.NORMAL;
+      const posIdx = prim.attributes['POSITION'];
+      const nrmIdx = prim.attributes['NORMAL'];
       if (posIdx === undefined || nrmIdx === undefined) {
         throw new Error('primitive missing POSITION or NORMAL');
       }
@@ -513,19 +513,19 @@ export const loadGlb = async (
       const posAcc = json.accessors[posIdx];
       const nrmAcc = json.accessors[nrmIdx];
       const idxAcc = json.accessors[prim.indices];
-      const posBv = json.bufferViews[posAcc.bufferView!];
-      const nrmBv = json.bufferViews[nrmAcc.bufferView!];
-      const idxBv = json.bufferViews[idxAcc.bufferView!];
+      const posBv = json.bufferViews[posAcc!.bufferView!];
+      const nrmBv = json.bufferViews[nrmAcc!.bufferView!];
+      const idxBv = json.bufferViews[idxAcc!.bufferView!];
 
       const [posBytes, nrmBytes, idxBytes] = await Promise.all([
-        getBv(posAcc.bufferView!),
-        getBv(nrmAcc.bufferView!),
-        getBv(idxAcc.bufferView!),
+        getBv(posAcc!.bufferView!),
+        getBv(nrmAcc!.bufferView!),
+        getBv(idxAcc!.bufferView!),
       ]);
 
-      const rawPositions = readFloatVecs(posBytes, posAcc, posBv, 3);
-      const rawNormals = readFloatVecs(nrmBytes, nrmAcc, nrmBv, 3);
-      const indices = readIndices(idxBytes, idxAcc, idxBv);
+      const rawPositions = readFloatVecs(posBytes, posAcc!, posBv!, 3);
+      const rawNormals = readFloatVecs(nrmBytes, nrmAcc!, nrmBv!, 3);
+      const indices = readIndices(idxBytes, idxAcc!, idxBv!);
 
       let positions: Float32Array;
       let normals: Float32Array;
@@ -538,10 +538,10 @@ export const loadGlb = async (
         // model's AABB still reflects world extents.
         for (let i = 0; i < rawPositions.length; i += 3) {
           const tx = new Float32Array(3);
-          transformPoint(worldMatrix, rawPositions[i], rawPositions[i + 1], rawPositions[i + 2], tx, 0);
+          transformPoint(worldMatrix, rawPositions[i]!, rawPositions[i + 1]!, rawPositions[i + 2]!, tx, 0);
           for (let c = 0; c < 3; c += 1) {
-            if (tx[c] < bounds.min[c]) bounds.min[c] = tx[c];
-            if (tx[c] > bounds.max[c]) bounds.max[c] = tx[c];
+            if (tx[c]! < bounds.min[c]!) bounds.min[c] = tx[c]!;
+            if (tx[c]! > bounds.max[c]!) bounds.max[c] = tx[c]!;
           }
         }
       } else {
@@ -550,12 +550,12 @@ export const loadGlb = async (
         positions = new Float32Array(rawPositions.length);
         normals = new Float32Array(rawNormals.length);
         for (let i = 0; i < rawPositions.length; i += 3) {
-          transformPoint(worldMatrix, rawPositions[i], rawPositions[i + 1], rawPositions[i + 2], positions, i);
-          transformDir(worldMatrix, rawNormals[i], rawNormals[i + 1], rawNormals[i + 2], normals, i);
+          transformPoint(worldMatrix, rawPositions[i]!, rawPositions[i + 1]!, rawPositions[i + 2]!, positions, i);
+          transformDir(worldMatrix, rawNormals[i]!, rawNormals[i + 1]!, rawNormals[i + 2]!, normals, i);
           for (let c = 0; c < 3; c += 1) {
             const v = positions[i + c];
-            if (v < bounds.min[c]) bounds.min[c] = v;
-            if (v > bounds.max[c]) bounds.max[c] = v;
+            if (v! < bounds.min[c]!) bounds.min[c] = v!;
+            if (v! > bounds.max[c]!) bounds.max[c] = v!;
           }
         }
       }
@@ -569,22 +569,22 @@ export const loadGlb = async (
 
       const primitive: GlbPrimitive = { positions, normals, indices, baseColor };
       // #846 FR5 — UVs and the material's images.
-      const uvIdx = prim.attributes.TEXCOORD_0;
+      const uvIdx = prim.attributes['TEXCOORD_0'];
       if (uvIdx !== undefined) {
         const uvAcc = json.accessors[uvIdx];
-        primitive.uvs = readFloatVecs(await getBv(uvAcc.bufferView!), uvAcc, json.bufferViews[uvAcc.bufferView!], 2);
+        primitive.uvs = readFloatVecs(await getBv(uvAcc!.bufferView!), uvAcc!, json.bufferViews[uvAcc!.bufferView!]!, 2);
       }
       // #1040 FR1 — baked per-vertex ambient occlusion in the `_AO` custom
       // attribute. Scalar unsigned byte, normalized to [0, 1]: 1.0 means
       // fully open, 0.0 fully occluded. Older rungs omit it; the shader
       // path defaults to 1.0 so this is purely additive.
-      const aoIdx = prim.attributes._AO;
+      const aoIdx = prim.attributes['_AO'];
       if (aoIdx !== undefined) {
         const aoAcc = json.accessors[aoIdx];
         primitive.ao = readFloatVecs(
-          await getBv(aoAcc.bufferView!),
-          aoAcc,
-          json.bufferViews[aoAcc.bufferView!],
+          await getBv(aoAcc!.bufferView!),
+          aoAcc!,
+          json.bufferViews[aoAcc!.bufferView!]!,
           1,
         );
       }
@@ -599,12 +599,12 @@ export const loadGlb = async (
         primitive.nodeName = nodeName;
         // Convert the walked Float64 matrix to Float32 for upload.
         const m32 = new Float32Array(16);
-        for (let i = 0; i < 16; i += 1) m32[i] = worldMatrix[i];
+        for (let i = 0; i < 16; i += 1) m32[i] = worldMatrix[i]!;
         primitive.nodeWorldMatrix = m32;
         if (groupName && pivotMatrix) {
           primitive.groupName = groupName;
           const p32 = new Float32Array(16);
-          for (let i = 0; i < 16; i += 1) p32[i] = pivotMatrix[i];
+          for (let i = 0; i < 16; i += 1) p32[i] = pivotMatrix[i]!;
           primitive.pivotWorldMatrix = p32;
         }
       }

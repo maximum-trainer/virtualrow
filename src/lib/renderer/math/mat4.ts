@@ -59,40 +59,40 @@ export const mat4Perspective = (
 };
 
 export const mat4LookAt = (out: Mat4, eye: Vec3, center: Vec3, up: Vec3): Mat4 => {
-  const fx = center[0] - eye[0];
-  const fy = center[1] - eye[1];
-  const fz = center[2] - eye[2];
+  const fx = center[0]! - eye[0]!;
+  const fy = center[1]! - eye[1]!;
+  const fz = center[2]! - eye[2]!;
   const flen = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1;
   const fXn = fx / flen;
   const fYn = fy / flen;
   const fZn = fz / flen;
 
   const f = new Float32Array([fXn, fYn, fZn]);
-  const u = new Float32Array([up[0], up[1], up[2]]);
+  const u = new Float32Array([up[0]!, up[1]!, up[2]!]);
   const s = new Float32Array(3);
   vec3Cross(s, f, u);
   vec3Normalize(s, s);
   const uTrue = new Float32Array(3);
   vec3Cross(uTrue, s, f);
 
-  out[0] = s[0];
-  out[1] = uTrue[0];
-  out[2] = -f[0];
+  out[0] = s[0]!;
+  out[1] = uTrue[0]!;
+  out[2] = -f[0]!;
   out[3] = 0;
 
-  out[4] = s[1];
-  out[5] = uTrue[1];
-  out[6] = -f[1];
+  out[4] = s[1]!;
+  out[5] = uTrue[1]!;
+  out[6] = -f[1]!;
   out[7] = 0;
 
-  out[8] = s[2];
-  out[9] = uTrue[2];
-  out[10] = -f[2];
+  out[8] = s[2]!;
+  out[9] = uTrue[2]!;
+  out[10] = -f[2]!;
   out[11] = 0;
 
-  out[12] = -(s[0] * eye[0] + s[1] * eye[1] + s[2] * eye[2]);
-  out[13] = -(uTrue[0] * eye[0] + uTrue[1] * eye[1] + uTrue[2] * eye[2]);
-  out[14] = f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2];
+  out[12] = -(s[0]! * eye[0]! + s[1]! * eye[1]! + s[2]! * eye[2]!);
+  out[13] = -(uTrue[0]! * eye[0]! + uTrue[1]! * eye[1]! + uTrue[2]! * eye[2]!);
+  out[14] = f[0]! * eye[0]! + f[1]! * eye[1]! + f[2]! * eye[2]!;
   out[15] = 1;
   return out;
 };
@@ -155,10 +155,10 @@ export const mat4Multiply = (out: Mat4, a: Mat4, b: Mat4): Mat4 => {
     const b1 = b[i * 4 + 1];
     const b2 = b[i * 4 + 2];
     const b3 = b[i * 4 + 3];
-    out[i * 4] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
-    out[i * 4 + 1] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
-    out[i * 4 + 2] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
-    out[i * 4 + 3] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+    out[i * 4] = b0! * a00! + b1! * a10! + b2! * a20! + b3! * a30!;
+    out[i * 4 + 1] = b0! * a01! + b1! * a11! + b2! * a21! + b3! * a31!;
+    out[i * 4 + 2] = b0! * a02! + b1! * a12! + b2! * a22! + b3! * a32!;
+    out[i * 4 + 3] = b0! * a03! + b1! * a13! + b2! * a23! + b3! * a33!;
   }
   return out;
 };

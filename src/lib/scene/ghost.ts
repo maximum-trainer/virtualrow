@@ -65,7 +65,7 @@ const lastSampleAt = (samples: ActivitySample[], seconds: number): number => {
   let found = -1;
   while (low <= high) {
     const mid = (low + high) >> 1;
-    if (samples[mid].t <= seconds) {
+    if (samples[mid]!.t <= seconds) {
       found = mid;
       low = mid + 1;
     } else {
@@ -103,11 +103,11 @@ export const ghostDistanceAt = (
   const b = samples[index + 1];
   // Past the last sample the ghost has finished; it does not keep rowing up
   // the bank while the rower still on the water catches up.
-  if (!b) return cap(a.distance);
+  if (!b) return cap(a!.distance);
 
-  const span = b.t - a.t;
+  const span = b.t - a!.t;
   if (span <= 0) return cap(b.distance);
-  return cap(a.distance + ((b.distance - a.distance) * (elapsedSeconds - a.t)) / span);
+  return cap(a!.distance + ((b.distance - a!.distance) * (elapsedSeconds - a!.t)) / span);
 };
 
 /**
@@ -187,12 +187,12 @@ export const ghostFinishSeconds = (ghost: GhostSource, meters: number): number |
 
   const { samples } = ghost;
   for (let i = 0; i < samples.length; i += 1) {
-    if (samples[i].distance < meters) continue;
+    if (samples[i]!.distance < meters) continue;
     const a = samples[i - 1];
-    if (!a) return samples[i].t;
-    const span = samples[i].distance - a.distance;
-    if (span <= 0) return samples[i].t;
-    return a.t + ((meters - a.distance) * (samples[i].t - a.t)) / span;
+    if (!a) return samples[i]!.t;
+    const span = samples[i]!.distance - a.distance;
+    if (span <= 0) return samples[i]!.t;
+    return a.t + ((meters - a.distance) * (samples[i]!.t - a.t)) / span;
   }
   return null;
 };
@@ -296,7 +296,7 @@ export interface GhostCandidate {
   readonly routeId: string;
   readonly averagePace: number;
   readonly isActive: boolean;
-  readonly isGuest?: boolean;
+  readonly isGuest?: boolean | undefined;
   /** #1131: present on summaries. Falls back to `samples.length` for legacy records. */
   readonly sampleCount?: number;
   readonly samples?: { readonly length: number };

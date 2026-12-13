@@ -12,7 +12,7 @@ const at = (x: number, y: number) => toCoordinate({ x, y });
 
 const ringOf = (points: Array<[number, number]>) => {
   const ring = points.map(([x, y]) => at(x, y));
-  return [...ring, ring[0]].map(({ lat, lng }) => ({ lat, lon: lng }));
+  return [...ring, ring[0]!].map(({ lat, lng }) => ({ lat, lon: lng }));
 };
 
 const way = (id: number, points: Array<[number, number]>, tags: Record<string, string>): OverpassElement => ({

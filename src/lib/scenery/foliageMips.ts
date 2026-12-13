@@ -42,7 +42,7 @@ const boxFilterStep = (src: Uint8ClampedArray, srcSize: number): FoliageMip => {
       const i11 = (sy1 * srcSize + sx1) * 4;
       const o = (y * dstSize + x) * 4;
       for (let c = 0; c < 4; c += 1) {
-        dst[o + c] = Math.round((src[i00 + c] + src[i01 + c] + src[i10 + c] + src[i11 + c]) / 4);
+        dst[o + c] = Math.round((src[i00 + c]! + src[i01 + c]! + src[i10 + c]! + src[i11 + c]!) / 4);
       }
     }
   }

@@ -7,7 +7,7 @@ const parents = Object.entries(BIOME_MAP).filter(([tag]) => tag.endsWith('=*'));
 const bagFor = (tag: string): Record<string, string> => {
   const [key, value] = tag.split('=');
   // A wetland subtype is only ever mapped on a natural=wetland area.
-  return key === 'wetland' ? { natural: 'wetland', wetland: value } : { [key]: value };
+  return key === 'wetland' ? { natural: 'wetland', wetland: value! } : { [key!]: value! };
 };
 
 beforeEach(() => resetBiomeLog());

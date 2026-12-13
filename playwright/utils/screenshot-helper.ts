@@ -169,7 +169,7 @@ export async function captureGameplayCanvas(
  * `captureErrorEvidence` below always runs, and the config still keeps a
  * screenshot, a video and a trace of anything that goes red.
  */
-const captureEvidenceWanted = () => process.env.CAPTURE_TEST_EVIDENCE === '1';
+const captureEvidenceWanted = () => process.env['CAPTURE_TEST_EVIDENCE'] === '1';
 
 /**
  * Captures a screenshot with a descriptive name based on test context

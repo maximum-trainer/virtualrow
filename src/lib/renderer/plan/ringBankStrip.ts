@@ -46,19 +46,19 @@ export function buildRingBankStrip(
     const next = ring[(i + 1) % n];
     // Edge direction and left-hand (outside, for a CCW ring) perpendicular
     // in XZ. (dx, dz) → outward normal is (dz, -dx).
-    const dx = next.x - curr.x;
-    const dz = next.z - curr.z;
+    const dx = next!.x - curr!.x;
+    const dz = next!.z - curr!.z;
     const len = Math.hypot(dx, dz) || 1;
     const nx = dz / len;
     const nz = -dx / len;
     // Inner vertex (on the shoreline) and outer vertex (outwardMeters away).
     const inner = i * 6;
-    positions[inner] = curr.x;
+    positions[inner] = curr!.x;
     positions[inner + 1] = BANK_SURFACE_Y;
-    positions[inner + 2] = curr.z;
-    positions[inner + 3] = curr.x + nx * outwardMeters;
+    positions[inner + 2] = curr!.z;
+    positions[inner + 3] = curr!.x + nx * outwardMeters;
     positions[inner + 4] = BANK_SURFACE_Y;
-    positions[inner + 5] = curr.z + nz * outwardMeters;
+    positions[inner + 5] = curr!.z + nz * outwardMeters;
   }
 
   // Each ring edge is one quad: (inner_i, outer_i, inner_(i+1), outer_(i+1)).

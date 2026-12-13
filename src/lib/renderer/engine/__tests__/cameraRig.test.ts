@@ -96,7 +96,7 @@ describe('camera rig state (#735 VP-17)', () => {
     const spikes = [5.1, 7.1, 13.4];
     for (let i = 0; i < 20 * 60; i += 1) {
       let speed = 4.09 + 0.1 * ((i * 7919) % 11) / 10;
-      if (i % 120 === 60) speed = spikes[(i / 120) % 3 | 0];
+      if (i % 120 === 60) speed = spikes[(i / 120) % 3 | 0]!;
       x += speed * DT;
       step(rig, { x, speed });
       fovs.push(rig.applied.fov);

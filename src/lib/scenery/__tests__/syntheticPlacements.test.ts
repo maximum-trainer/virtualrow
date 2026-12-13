@@ -62,7 +62,7 @@ describe('#691 synthesisePlacementsForRoute — bridges', () => {
     expect(out).toHaveLength(kinds.length);
     // Each emitted modelId is the one the kind map names.
     for (let i = 0; i < kinds.length; i += 1) {
-      expect(out[i]!.modelId).toBe(BRIDGE_MODEL_FOR_KIND[kinds[i]]);
+      expect(out[i]!.modelId).toBe(BRIDGE_MODEL_FOR_KIND[kinds[i]!]);
     }
   });
 

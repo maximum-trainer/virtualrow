@@ -208,9 +208,9 @@ export const placeBoat = (
     && (traversal.phase === 'finish-basin' || traversal.phase === 'start-basin');
 
   const point = curve.sample(progress, placeScratch.point);
-  const tangentLen = Math.hypot(point.tangent[0], point.tangent[2]) || 1;
-  const tx = point.tangent[0] / tangentLen;
-  const tz = point.tangent[2] / tangentLen;
+  const tangentLen = Math.hypot(point.tangent[0]!, point.tangent[2]!) || 1;
+  const tx = point.tangent[0]! / tangentLen;
+  const tz = point.tangent[2]! / tangentLen;
   // Perpendicular to tangent in XZ ('left-hand': tangent × up for +Y).
   // Lateral offset flips under direction = −1 so the ghost that sat port
   // of the forward boat stays port of the reverse boat (AC5 mirror).
@@ -232,8 +232,8 @@ export const placeBoat = (
     const ox = tx * sign;
     const oz = tz * sign;
     const pose = basinTurnPoseAt((traversal.basinAngle / Math.PI) * turnLength, turnOffset, turnRadius);
-    worldX = point.position[0] + ox * pose.forward - oz * pose.lateral;
-    worldZ = point.position[2] + oz * pose.forward + ox * pose.lateral;
+    worldX = point.position[0]! + ox * pose.forward - oz * pose.lateral;
+    worldZ = point.position[2]! + oz * pose.forward + ox * pose.lateral;
     const dx = ox * pose.dirForward - oz * pose.dirLateral;
     const dz = oz * pose.dirForward + ox * pose.dirLateral;
     basinYaw = Math.atan2(dx, dz);
@@ -282,8 +282,8 @@ export const placeBoat = (
   } else {
     mat4Multiply(rot, rotY, rotZ);
   }
-  const translateY = onBasinArc ? WATER_SURFACE_Y + BOAT_HEIGHT_Y : point.position[1] + BOAT_HEIGHT_Y;
-  makeTranslation(trans, worldX + px + surgeX, translateY, worldZ + pz + surgeZ);
+  const translateY = onBasinArc ? WATER_SURFACE_Y + BOAT_HEIGHT_Y : point.position[1]! + BOAT_HEIGHT_Y;
+  makeTranslation(trans, worldX! + px + surgeX, translateY, worldZ! + pz + surgeZ);
   mat4Multiply(out.modelMatrix, trans, rot);
 
   out.progress = progress;
@@ -298,9 +298,9 @@ export const placeBoat = (
   // `world` stays on the un-offset smoothed path — the chase camera, wake
   // trail and scenery streaming read it, and FR5 pins them to the mean so
   // the boat surges within the frame (#1167 FR1 / FR5).
-  out.world[0] = worldX + px;
+  out.world[0] = worldX! + px;
   out.world[1] = translateY;
-  out.world[2] = worldZ + pz;
+  out.world[2] = worldZ! + pz;
   out.renderOffsetX = surgeX;
   out.renderOffsetZ = surgeZ;
   return out;

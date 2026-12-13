@@ -59,9 +59,9 @@ export interface BuildingSpec {
   /** Height in metres from `y = 0` upward. */
   height: number;
   /** Four-palette profile — kit falls back to it when no tag kind is given. */
-  profile?: BuildingProfile;
+  profile?: BuildingProfile | undefined;
   /** OSM `building=*` tag value, when the spec was built from an OSM footprint. */
-  tagKind?: string;
+  tagKind?: string | undefined;
   /** Yaw of the footprint's long axis (radians against +X). 0 for AABB facades. */
   yaw?: number;
   /** Stable id for #846's palette variant pick; absent → centre-keyed. */
@@ -276,15 +276,15 @@ export const rankBuildingsByVisibility = (
   if (perKm <= 0 || specs.length === 0) return [];
   let lengthM = 0;
   for (let k = 1; k < course.length; k += 1) {
-    lengthM += Math.hypot(course[k][0] - course[k - 1][0], course[k][1] - course[k - 1][1]);
+    lengthM += Math.hypot(course[k]![0] - course[k - 1]![0], course[k]![1] - course[k - 1]![1]);
   }
   const budget = Math.max(1, Math.round((perKm * Math.max(lengthM, 1000)) / 1000));
   if (specs.length <= budget) return [...specs];
   const distanceTo = (x: number, z: number): number => {
     let best = Infinity;
     for (let k = 0; k < course.length; k += 1) {
-      const [x0, z0] = course[k];
-      const [x1, z1] = course[Math.min(k + 1, course.length - 1)];
+      const [x0, z0] = course[k]!;
+      const [x1, z1] = course[Math.min(k + 1, course.length - 1)]!;
       const dx = x1 - x0;
       const dz = z1 - z0;
       const len2 = dx * dx + dz * dz;

@@ -108,7 +108,7 @@ export const buildingVertex = (
   vi: number,
   b: { halfX: number; halfZ: number; height: number; flat: boolean },
 ): [number, number, number] => {
-  const [xc, zc, yc] = BUILDING_RECIPE[vi];
+  const [xc, zc, yc] = BUILDING_RECIPE[vi]!;
   const eave = b.flat ? 0 : EAVE_M;
   const inset = b.flat ? PARAPET_INSET_M : 0;
   const ridgeX = b.flat ? 0 : Math.max(b.halfX - b.halfZ, 0);
@@ -120,7 +120,7 @@ export const buildingVertex = (
   };
   const top = b.height + (b.flat ? PARAPET_M : 0);
   const y = [0, top, b.height, b.height + (b.flat ? 0 : roofRise(b.halfX, b.halfZ)), top][yc];
-  return [horiz(xc, b.halfX, ridgeX), y, horiz(zc, b.halfZ, ridgeZ)];
+  return [horiz(xc, b.halfX, ridgeX), y!, horiz(zc, b.halfZ, ridgeZ)];
 };
 
 /**

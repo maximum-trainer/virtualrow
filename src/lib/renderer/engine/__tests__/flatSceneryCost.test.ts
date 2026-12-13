@@ -44,7 +44,7 @@ afterEach(() => {
 
 const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)];
+  return s[Math.floor(s.length / 2)]!;
 };
 
 describe('flat scenery cost along Charles (#727)', () => {

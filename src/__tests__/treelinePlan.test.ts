@@ -10,7 +10,7 @@ const square = (cx: number, cz: number, half: number, clockwise = false): SceneP
     [cx - half, cz + half],
   ];
   if (clockwise) ring.reverse();
-  return [...ring, ring[0]];
+  return [...ring, ring[0]!];
 };
 /** A straight north-south course through the origin, 4 km long. */
 const COURSE: ScenePoint[] = Array.from({ length: 41 }, (_, i) => [0, -2000 + i * 100]);

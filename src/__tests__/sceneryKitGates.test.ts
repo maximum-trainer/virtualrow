@@ -125,7 +125,7 @@ const licensedPaths = (markdown: string): { path: string; thirdParty: boolean }[
   const thirdPartyAt = markdown.indexOf('## Third party');
   const rows: { path: string; thirdParty: boolean }[] = [];
   for (const match of markdown.matchAll(/^\|\s*`(public\/[^`]+)`/gm)) {
-    rows.push({ path: match[1], thirdParty: thirdPartyAt >= 0 && (match.index ?? 0) > thirdPartyAt });
+    rows.push({ path: match[1]!, thirdParty: thirdPartyAt >= 0 && (match.index ?? 0) > thirdPartyAt });
   }
   return rows;
 };

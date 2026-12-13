@@ -130,7 +130,7 @@ export class WorkoutProgressController {
     this.progress = {
       workoutId: workout.id,
       currentSegmentIndex: 0,
-      currentSegment: this.segments[0],
+      currentSegment: this.segments[0]!,
       segmentElapsedTime: 0,
       segmentProgress: 0,
       totalElapsedTime: 0,

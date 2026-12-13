@@ -330,7 +330,7 @@ describe('activity sampler (issue #221, R1)', () => {
       svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
       svc.setStartDirection(-1);
       svc.setReversibleActive(true);
-      const samples = rowAt(svc, [0, L, 1.25 * L!, 2 * L!]);
+      const samples = rowAt(svc, [0, L!, 1.25 * L!, 2 * L!]);
       expect(samples[0]!.lng).toBeCloseTo(ROUTE[1]!.lng, 6);
       expect(samples[1]!.lng).toBeCloseTo(ROUTE[0]!.lng, 6);
       expect(samples[2]!.lng).toBeCloseTo(interpolateAlong(ROUTE, 0.25 * L!, cumulative).lng, 6);

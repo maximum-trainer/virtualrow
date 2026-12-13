@@ -94,9 +94,9 @@ const terminusBasin = (
   radius: number | undefined,
 ): BasinFootprint => {
   const s = curve.sample(t);
-  const len = Math.hypot(s.tangent[0], s.tangent[2]) || 1;
-  const tx = s.tangent[0] / len;
-  const tz = s.tangent[2] / len;
+  const len = Math.hypot(s.tangent[0]!, s.tangent[2]!) || 1;
+  const tx = s.tangent[0]! / len;
+  const tz = s.tangent[2]! / len;
   // The water strip's perpendicular (tangent × up): its left vertex sits at
   // `position − perp·left`, its right at `position + perp·right`.
   const perpX = -tz;
@@ -104,7 +104,7 @@ const terminusBasin = (
   const shift = (edges.right - edges.left) / 2;
   const angle = s.angle ?? Math.atan2(tx, tz);
   return {
-    center: vec3(s.position[0] + perpX * shift, WATER_SURFACE_Y, s.position[2] + perpZ * shift),
+    center: vec3(s.position[0]! + perpX * shift, WATER_SURFACE_Y, s.position[2]! + perpZ * shift),
     radius: radius ?? Math.max(0, (edges.left + edges.right) / 2),
     tangentAngle: angle,
     outwardAngle: t === 0 ? angle + Math.PI : angle,
@@ -128,7 +128,7 @@ export const basinsForCurve = (
   const b = curve.sample(1).position;
   const ax = a[0];
   const az = a[2];
-  if (Math.hypot(b[0] - ax, b[2] - az) < LOOP_ENDS_METRES) return null;
+  if (Math.hypot(b[0]! - ax!, b[2]! - az!) < LOOP_ENDS_METRES) return null;
   const edgesAt = options.edgesForProgress
     ?? ((): WaterEdges => ({ left: DEFAULT_WATER_HALF_WIDTH_M, right: DEFAULT_WATER_HALF_WIDTH_M }));
   return {
@@ -163,7 +163,7 @@ const zeroBasin = (): BasinFootprint => ({
  *  terminus sits off the disc's centre (an asymmetric river). */
 const turnRoom = (basin: BasinFootprint): number => {
   const t = basin.terminus ?? basin.center;
-  return basin.radius - Math.hypot(t[0] - basin.center[0], t[2] - basin.center[2]);
+  return basin.radius - Math.hypot(t[0]! - basin.center[0]!, t[2]! - basin.center[2]!);
 };
 
 export interface BasinTurnSize {
@@ -194,15 +194,15 @@ export const basinBuoyPosition = (basin: BasinFootprint, offset = BASIN_BUOY_OFF
   const t = basin.terminus ?? basin.center;
   const d = Math.min(offset, basin.radius);
   return vec3(
-    t[0] + Math.sin(basin.outwardAngle) * d,
+    t[0]! + Math.sin(basin.outwardAngle) * d,
     WATER_SURFACE_Y,
-    t[2] + Math.cos(basin.outwardAngle) * d,
+    t[2]! + Math.cos(basin.outwardAngle) * d,
   );
 };
 
 export interface BuildBasinDiscOptions {
   /** Rim subdivisions; default 32. */
-  segments?: number;
+  segments?: number | undefined;
 }
 
 export interface BasinDiscGeometry {
@@ -232,9 +232,9 @@ export const buildBasinDisc = (
   const positions = new Float32Array(vertexCount * 3);
   const shore = new Float32Array(vertexCount * 2);
 
-  positions[0] = basin.center[0];
+  positions[0] = basin.center[0]!;
   positions[1] = WATER_SURFACE_Y;
-  positions[2] = basin.center[2];
+  positions[2] = basin.center[2]!;
   shore[0] = basin.radius;
   shore[1] = basin.radius;
 
@@ -250,8 +250,8 @@ export const buildBasinDisc = (
   for (let i = 0; i < rimVerts; i += 1) {
     const t = segments === 0 ? 0 : i / segments;
     const theta = start + (end - start) * t;
-    const x = basin.center[0] + Math.sin(theta) * basin.radius;
-    const z = basin.center[2] + Math.cos(theta) * basin.radius;
+    const x = basin.center[0]! + Math.sin(theta) * basin.radius;
+    const z = basin.center[2]! + Math.cos(theta) * basin.radius;
     const o = (i + 1) * 3;
     positions[o] = x;
     positions[o + 1] = WATER_SURFACE_Y;
@@ -337,12 +337,12 @@ export const appendBasinDiscsToStrip = (
   const indices = new Uint16Array(totalIndices);
   indices.set(strip.indices, 0);
   for (let i = 0; i < startDisc.indices.length; i += 1) {
-    indices[strip.indices.length + i] = startDisc.indices[i] + stripVerts;
+    indices[strip.indices.length + i] = startDisc.indices[i]! + stripVerts;
   }
   const base = strip.indices.length + startDisc.indices.length;
   const finishOffset = stripVerts + startVerts;
   for (let i = 0; i < finishDisc.indices.length; i += 1) {
-    indices[base + i] = finishDisc.indices[i] + finishOffset;
+    indices[base + i] = finishDisc.indices[i]! + finishOffset;
   }
   return { positions, shore, indices };
 };

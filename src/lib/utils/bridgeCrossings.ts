@@ -150,7 +150,7 @@ const MAX_CROSSING_METERS = 120;
 const NOT_A_BRIDGE = new Set(['no', 'false', '0']);
 
 const isBridge = (tags: Record<string, string> | undefined): boolean => {
-  const value = tags?.bridge;
+  const value = tags?.['bridge'];
   return typeof value === 'string' && value !== '' && !NOT_A_BRIDGE.has(value.toLowerCase());
 };
 
@@ -188,10 +188,10 @@ const nearestPoint = (route: Coordinate[], centre: Coordinate) => {
 
   for (let index = 0; index < route.length; index += 1) {
     const point = route[index];
-    if (Math.abs(point.lat - centre.lat) > LAT_WINDOW) continue;
-    if (Math.abs(point.lng - centre.lng) > lngWindow) continue;
+    if (Math.abs(point!.lat - centre.lat) > LAT_WINDOW) continue;
+    if (Math.abs(point!.lng - centre.lng) > lngWindow) continue;
 
-    const metres = distanceBetweenLatLng(point.lat, point.lng, centre.lat, centre.lng);
+    const metres = distanceBetweenLatLng(point!.lat, point!.lng, centre.lat, centre.lng);
     if (metres < best.metres) best = { metres, index };
   }
 
@@ -213,14 +213,14 @@ const spansRoute = (route: Coordinate[], element: OverpassElement, index: number
 
   const a = route[Math.max(0, index - 1)];
   const b = route[Math.min(route.length - 1, index + 1)];
-  const hx = b.lng - a.lng;
-  const hy = b.lat - a.lat;
+  const hx = b!.lng - a!.lng;
+  const hy = b!.lat - a!.lat;
   if (hx === 0 && hy === 0) return false;
 
   let sawLeft = false;
   let sawRight = false;
   for (const p of points) {
-    const cross = hx * (p.lat - a.lat) - hy * (p.lon - a.lng);
+    const cross = hx * (p.lat - a!.lat) - hy * (p.lon - a!.lng);
     if (cross > 0) sawLeft = true;
     else if (cross < 0) sawRight = true;
     if (sawLeft && sawRight) return true;

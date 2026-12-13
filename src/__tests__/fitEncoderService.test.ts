@@ -201,7 +201,7 @@ describe('fitEncoderService (issue #221, R2)', () => {
 
     const decoded = decode(encodeSession(makeSession({
       samples,
-      distance: total,
+      distance: total!,
       duration: sampleCount,
       endTime: new Date(START.getTime() + sampleCount * 1000),
     })));

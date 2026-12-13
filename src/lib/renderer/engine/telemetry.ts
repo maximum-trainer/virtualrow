@@ -136,7 +136,7 @@ export interface Rower3DContextState {
    */
   kind: 'pending' | 'ready' | 'lost' | 'unavailable';
   backend: 'webgpu' | 'webgl' | 'none';
-  reason?: string;
+  reason?: string | undefined;
   /**
    * #1003 — the init step in flight while `kind === 'pending'` or `'lost'`
    * (during a reattach). Cleared when `kind` reaches `'ready'`. Lets a

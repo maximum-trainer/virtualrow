@@ -189,17 +189,17 @@ export const planDistantSilhouettes = (args: {
       const sign = sides[(i + (row === 'far' ? 1 : 0)) % sides.length];
       const tx = sample.tangent[0];
       const tz = sample.tangent[2];
-      const len = Math.hypot(tx, tz) || 1;
-      const px = -tz / len;
-      const pz = tx / len;
-      const off = sign * distance * (0.9 + h('d') * 0.2);
+      const len = Math.hypot(tx!, tz!) || 1;
+      const px = -tz! / len;
+      const pz = tx! / len;
+      const off = sign! * distance * (0.9 + h('d') * 0.2);
       const along = (h('a') - 0.5) * distance * 0.5;
       const id = models[Math.floor(h('m') * models.length)];
       out.push({
         id: `${id}${SILHOUETTE_SUFFIX[row]}`,
-        position: [sample.position[0] + px * off + (tx / len) * along, 0, sample.position[2] + pz * off + (tz / len) * along],
+        position: [sample.position[0]! + px * off + (tx! / len) * along, 0, sample.position[2]! + pz * off + (tz! / len) * along],
         // Face the course, give or take.
-        rotationY: Math.atan2(tx, tz) + (sign < 0 ? Math.PI / 2 : -Math.PI / 2) + (h('r') - 0.5) * 0.5,
+        rotationY: Math.atan2(tx!, tz!) + (sign! < 0 ? Math.PI / 2 : -Math.PI / 2) + (h('r') - 0.5) * 0.5,
         scale: scale * (0.85 + h('s') * 0.3),
         progress: t,
       });

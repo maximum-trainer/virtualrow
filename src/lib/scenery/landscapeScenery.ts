@@ -106,13 +106,13 @@ export const coastLandSide = (
   let seaRight = 0;
   let stations = 0;
   for (let k = 0; k < curvePoints.length; k += 1) {
-    const [ax, , az] = curvePoints[Math.max(0, k - 1)];
-    const [bx, , bz] = curvePoints[Math.min(curvePoints.length - 1, k + 1)];
+    const [ax, , az] = curvePoints[Math.max(0, k - 1)]!;
+    const [bx, , bz] = curvePoints[Math.min(curvePoints.length - 1, k + 1)]!;
     const len = Math.hypot(bx - ax, bz - az);
     if (len === 0) continue;
     const tx = (bx - ax) / len;
     const tz = (bz - az) / len;
-    const [x, , z] = curvePoints[k];
+    const [x, , z] = curvePoints[k]!;
     // The left bank is where the bank strip's perp (−tz, tx) is negative.
     const left = seawardOfCoast(features, x + tz * COAST_PROBE_M, z - tx * COAST_PROBE_M);
     const right = seawardOfCoast(features, x - tz * COAST_PROBE_M, z + tx * COAST_PROBE_M);

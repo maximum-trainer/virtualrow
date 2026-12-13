@@ -66,7 +66,7 @@ function renderPanel(over: PanelOverrides = {}) {
     segment({ id: 'b', description: 'Hard', targetPaceMin: 110, targetPaceMax: 115, targetPower: 240 }),
     segment({ id: 'c', description: 'Cool down', type: 'cooldown', intensity: 'zone1' }),
   ];
-  const prog = over.progress ?? progress({ currentSegmentIndex: 1, currentSegment: segments[1] });
+  const prog = over.progress ?? progress({ currentSegmentIndex: 1, currentSegment: segments[1]! });
   return render(WorkoutBlockPanel, {
     props: {
       workout: over.workout ?? workout(segments),

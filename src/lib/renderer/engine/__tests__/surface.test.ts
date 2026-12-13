@@ -130,7 +130,7 @@ describe('observeCanvasSize (FR2)', () => {
 });
 
 describe('the engine sizes its canvas by the dpr (FR1, FR4)', () => {
-  const g = globalThis as unknown as { devicePixelRatio?: number; __ROWER3D_SURFACE?: unknown };
+  const g = globalThis as unknown as { devicePixelRatio?: number | undefined; __ROWER3D_SURFACE?: unknown };
   let dpr: number | undefined;
   beforeEach(() => {
     installGPUStub(makeMockGPU(makeMockAdapter()));

@@ -57,25 +57,25 @@ export const routeFrame = (coordinates: Coordinate[]): RouteFrame | null => {
   const origin = usable[0];
   const simplified = simplifyCoordinates(usable, LANDSCAPE_ROUTE_TOLERANCE_M);
   return {
-    origin,
+    origin: origin!,
     simplified,
-    points: simplified.map((c) => latLngToMeters(c.lat, c.lng, origin.lat, origin.lng)),
+    points: simplified.map((c) => latLngToMeters(c.lat, c.lng, origin!.lat, origin!.lng)),
   };
 };
 
 /** Shortest distance (m) from local point (x, y) to the course polyline. */
 export const distanceToCourse = (frame: RouteFrame, x: number, y: number): number => {
   const pts = frame.points;
-  if (pts.length === 1) return Math.hypot(x - pts[0].x, y - pts[0].y);
+  if (pts.length === 1) return Math.hypot(x - pts[0]!.x, y - pts[0]!.y);
   let best = Infinity;
   for (let i = 1; i < pts.length; i += 1) {
     const a = pts[i - 1];
     const b = pts[i];
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
+    const dx = b!.x - a!.x;
+    const dy = b!.y - a!.y;
     const len2 = dx * dx + dy * dy;
-    const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / len2)) : 0;
-    const d = Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+    const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - a!.x) * dx + (y - a!.y) * dy) / len2)) : 0;
+    const d = Math.hypot(x - (a!.x + t * dx), y - (a!.y + t * dy));
     if (d < best) best = d;
   }
   return best;
@@ -169,7 +169,7 @@ export const planElevationLattice = (
   // Estimate the rung from the buffer's area, then step up until it fits.
   let length = 0;
   for (let i = 1; i < frame.points.length; i += 1) {
-    length += Math.hypot(frame.points[i].x - frame.points[i - 1].x, frame.points[i].y - frame.points[i - 1].y);
+    length += Math.hypot(frame.points[i]!.x - frame.points[i - 1]!.x, frame.points[i]!.y - frame.points[i - 1]!.y);
   }
   const area = 2 * reachM * length + Math.PI * reachM * reachM;
   let rung = Math.max(0, Math.floor(Math.log(area / (maxPoints * LANDSCAPE_GRID_MIN_SPACING_M ** 2)) / Math.log(2)));

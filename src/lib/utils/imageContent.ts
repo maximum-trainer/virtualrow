@@ -58,17 +58,17 @@ export const describeImageContent = ({ width, height, pixels }: RgbImage): Image
       const r = pixels[i];
       const g = pixels[i + 1];
       const b = pixels[i + 2];
-      const key = (r << 16) | (g << 8) | b;
+      const key = (r! << 16) | (g! << 8) | b!;
       counts.set(key, (counts.get(key) ?? 0) + 1);
 
       if (x + 1 < width) {
         const j = i + 3;
-        horizontal += Math.abs(luma(r, g, b) - luma(pixels[j], pixels[j + 1], pixels[j + 2]));
+        horizontal += Math.abs(luma(r!, g!, b!) - luma(pixels[j]!, pixels[j + 1]!, pixels[j + 2]!));
         horizontalPairs += 1;
       }
       if (y + 1 < height) {
         const j = i + width * 3;
-        vertical += Math.abs(luma(r, g, b) - luma(pixels[j], pixels[j + 1], pixels[j + 2]));
+        vertical += Math.abs(luma(r!, g!, b!) - luma(pixels[j]!, pixels[j + 1]!, pixels[j + 2]!));
         verticalPairs += 1;
       }
     }

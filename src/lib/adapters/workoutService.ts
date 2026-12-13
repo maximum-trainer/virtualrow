@@ -237,7 +237,7 @@ export class WorkoutService {
       this.currentSession.heartRateAvg = Math.round(timeWeightedMeanBpm(samples));
       this.currentSession.heartRateMax = samples.reduce(
         (m, v) => (v.bpm > m ? v.bpm : m),
-        samples[0].bpm,
+        samples[0]!.bpm,
       );
     }
 
@@ -614,7 +614,7 @@ export class WorkoutService {
   private computeMaxHR(session: WorkoutSession): number | undefined {
     const samples = session.heartRateSamples || [];
     if (samples.length === 0) return undefined;
-    return samples.reduce((m, s) => (s.bpm > m ? s.bpm : m), samples[0].bpm);
+    return samples.reduce((m, s) => (s.bpm > m ? s.bpm : m), samples[0]!.bpm);
   }
 }
 

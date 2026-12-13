@@ -46,7 +46,7 @@ export const upsampleRouteCoordinates = (
   if (coordinates.length < 2 || minResolutionMeters <= 0) return coordinates;
 
   const spans = coordinates.slice(0, -1).map((coord, index) =>
-    distanceBetweenLatLng(coord.lat, coord.lng, coordinates[index + 1].lat, coordinates[index + 1].lng),
+    distanceBetweenLatLng(coord.lat, coord.lng, coordinates[index + 1]!.lat, coordinates[index + 1]!.lng),
   );
 
   const tangentAt = (index: number, spanMeters: number): Coordinate => {
@@ -56,38 +56,38 @@ export const upsampleRouteCoordinates = (
     if (index === 0 || index === coordinates.length - 1) {
       const from = index === 0 ? coordinates[0] : previous;
       const to = index === 0 ? next : coordinates[index];
-      return { lat: to.lat - from.lat, lng: to.lng - from.lng };
+      return { lat: to!.lat - from!.lat, lng: to!.lng - from!.lng };
     }
 
     const before = spans[index - 1];
     const after = spans[index];
-    const neighbourhood = before + after;
+    const neighbourhood = before! + after!;
     const weight = neighbourhood > 0 ? spanMeters / neighbourhood : 0.5;
 
-    return { lat: (next.lat - previous.lat) * weight, lng: (next.lng - previous.lng) * weight };
+    return { lat: (next!.lat - previous!.lat) * weight, lng: (next!.lng - previous!.lng) * weight };
   };
 
   const upsampled: Coordinate[] = [];
   for (let index = 0; index < coordinates.length - 1; index++) {
     const start = coordinates[index];
     const end = coordinates[index + 1];
-    upsampled.push(start);
+    upsampled.push(start!);
 
     const segmentDistance = spans[index];
-    const subdivisions = Math.ceil(segmentDistance / minResolutionMeters);
+    const subdivisions = Math.ceil(segmentDistance! / minResolutionMeters);
     if (subdivisions <= 1) continue;
 
-    const startTangent = tangentAt(index, segmentDistance);
-    const endTangent = tangentAt(index + 1, segmentDistance);
+    const startTangent = tangentAt(index, segmentDistance!);
+    const endTangent = tangentAt(index + 1, segmentDistance!);
     for (let step = 1; step < subdivisions; step++) {
       const t = step / subdivisions;
       upsampled.push({
-        lat: cubicHermite(start.lat, end.lat, startTangent.lat, endTangent.lat, t),
-        lng: cubicHermite(start.lng, end.lng, startTangent.lng, endTangent.lng, t),
+        lat: cubicHermite(start!.lat, end!.lat, startTangent.lat, endTangent.lat, t),
+        lng: cubicHermite(start!.lng, end!.lng, startTangent.lng, endTangent.lng, t),
       });
     }
   }
-  upsampled.push(coordinates[coordinates.length - 1]);
+  upsampled.push(coordinates[coordinates.length - 1]!);
   return upsampled;
 };
 
@@ -111,7 +111,7 @@ export const routeCurvePoints = (
 
   const origin = dense[0];
   return dense.map((coord) => {
-    const meters = latLngToMeters(coord.lat, coord.lng, origin.lat, origin.lng);
+    const meters = latLngToMeters(coord.lat, coord.lng, origin!.lat, origin!.lng);
     return [meters.x * sceneScale, 0, -meters.y * sceneScale] as [number, number, number];
   });
 };

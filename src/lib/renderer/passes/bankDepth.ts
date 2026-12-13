@@ -29,13 +29,13 @@ export interface BankDepthOptions {
   /** Route curve for the strip to follow (must match the lit bank pass). */
   curve?: RouteCurve | null;
   /** Same per-progress shore widths the lit bank pass uses. */
-  edgesForProgress?: (progress: number) => WaterEdges;
+  edgesForProgress?: ((progress: number) => WaterEdges) | undefined;
   /** #742 — the same water footprint the lit bank pass gives way to. */
-  footprint?: WaterFootprint | null;
+  footprint?: WaterFootprint | null | undefined;
   /** #755 FR4 — the same one-sided land as the lit bank pass. */
-  landSide?: 'left' | 'right';
+  landSide?: 'left' | 'right' | undefined;
   /** #745 FR1 — the route's land relief, so the bank casts from where it is drawn. */
-  reliefForProgress?: (progress: number) => number;
+  reliefForProgress?: ((progress: number) => number) | undefined;
 }
 
 export const createBankDepthPipeline = async (

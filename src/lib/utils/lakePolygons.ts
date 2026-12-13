@@ -33,8 +33,8 @@ export const LAKE_POLYGON_STORE_VERTICES = 2048;
 
 /** A ring is closed: its last vertex repeats its first. */
 const closeRing = (ring: Coordinate[]) =>
-  ring.length > 0 && (ring[0].lat !== ring[ring.length - 1].lat || ring[0].lng !== ring[ring.length - 1].lng)
-    ? [...ring, ring[0]]
+  ring.length > 0 && (ring[0]!.lat !== ring[ring.length - 1]!.lat || ring[0]!.lng !== ring[ring.length - 1]!.lng)
+    ? [...ring, ring[0]!]
     : ring;
 
 type Edge = 'minLat' | 'maxLat' | 'minLng' | 'maxLng';
@@ -71,9 +71,9 @@ export const clipRingToBox = (ring: Coordinate[], box: MaskBounds): Coordinate[]
     const next: Coordinate[] = [];
     points.forEach((current, index) => {
       const previous = points[(index + points.length - 1) % points.length];
-      const currentIn = insideEdge(current, edge, box);
-      if (currentIn !== insideEdge(previous, edge, box)) next.push(crossing(previous, current, edge, box));
-      if (currentIn) next.push(current);
+      const currentIn = insideEdge(current!, edge, box);
+      if (currentIn !== insideEdge(previous!, edge, box)) next.push(crossing(previous!, current!, edge, box));
+      if (currentIn) next.push(current!);
     });
     points = next;
   }
@@ -110,7 +110,7 @@ export const simplifyRing = (
   };
   const areaAt = (index: number) => {
     const [before, after] = [open[neighbour(index, -1)], open[neighbour(index, 1)]];
-    return pinned(before, open[index], after) ? Infinity : triangleArea(before, open[index], after);
+    return pinned(before!, open[index]!, after!) ? Infinity : triangleArea(before!, open[index]!, after!);
   };
   const areas = open.map((_, index) => areaAt(index));
 
@@ -119,7 +119,7 @@ export const simplifyRing = (
   for (let remaining = open.length; remaining > target; remaining--) {
     let smallest = -1;
     for (let index = 0; index < open.length; index++) {
-      if (kept[index] && (smallest === -1 || areas[index] < areas[smallest])) smallest = index;
+      if (kept[index] && (smallest === -1 || areas[index]! < areas[smallest]!)) smallest = index;
     }
     if (areas[smallest] === Infinity) break;
     kept[smallest] = false;
@@ -221,12 +221,12 @@ const distanceToTriangle = (p: Point, a: Point, b: Point, c: Point) => {
  */
 const routeShoreGuard = (lakes: LakePolygon[], route: Coordinate[]) => {
   if (route.length === 0) return undefined;
-  const toMetres = localMetres(route[0]);
+  const toMetres = localMetres(route[0]!);
   const rings = lakes.flatMap((lake) => [lake.outer, ...lake.inner]).map((ring) => ring.map(toMetres));
   const samples = route.map(toMetres).map((point) => {
     let shore = Infinity;
     for (const ring of rings) {
-      for (let index = 0; index + 1 < ring.length; index++) shore = Math.min(shore, distanceToSegment(point, ring[index], ring[index + 1]));
+      for (let index = 0; index + 1 < ring.length; index++) shore = Math.min(shore, distanceToSegment(point, ring[index]!, ring[index + 1]!));
     }
     return { point, shore };
   });

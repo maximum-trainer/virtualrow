@@ -854,7 +854,7 @@ describe('culling by cell (#727)', () => {
     p.setView(lookingNorth(), [0, 0, 0]);
     const seen: [number, number][] = [];
     p.forEachShadowCasterIn(lookingNorth(), (m, runs, n) => {
-      for (let r = 0; r < n; r += 1) seen.push([m.indexCount, runs[r * 2 + 1]]);
+      for (let r = 0; r < n; r += 1) seen.push([m.indexCount, runs[r * 2 + 1]!]);
     });
     expect(seen.sort()).toEqual([[3, 1], [6, 1]]);
     const created = (device.createBuffer as unknown as { mock: { results: { value: GPUBuffer }[] } }).mock.results.map(

@@ -109,7 +109,7 @@ export const createGpuFrameTimer = (device: GPUDevice): GpuFrameTimer | null => 
           try {
             // Copy out before unmap; the mapped range is detached on unmap.
             const stamps = new BigUint64Array(readBuffer.getMappedRange().slice(0));
-            const delta = stamps[1] - stamps[0];
+            const delta = stamps[1]! - stamps[0]!;
             // Timestamps are nanoseconds. Guard against a zero/negative delta
             // from an unwritten query or counter wrap.
             if (delta > 0n) gpuMs = Number(delta) / 1e6;

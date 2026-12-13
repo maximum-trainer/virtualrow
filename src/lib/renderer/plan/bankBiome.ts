@@ -77,7 +77,7 @@ export const writeBiomeWeights = (
     const f = (s / (BLEND_SAMPLES - 1)) * 2 - 1;
     const t = Math.max(0, Math.min(1, progress + f * windowProgress));
     const slot = BANK_BIOME_SLOTS.indexOf(bankBiomeFor(profileAt(t)) as Exclude<BankBiome, 'meadow'>);
-    if (slot >= 0) out[offset + slot] += 1 / BLEND_SAMPLES;
+    if (slot >= 0) out[offset + slot]! += 1 / BLEND_SAMPLES;
   }
 };
 

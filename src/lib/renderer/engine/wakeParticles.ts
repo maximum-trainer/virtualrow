@@ -192,8 +192,8 @@ const ageAll = (state: WakeState, dt: number): void => {
   for (let i = 0; i < state.size; i += 1) {
     const base = i * stride;
     const lifetime = pool[base + 4];
-    if (lifetime <= 0) continue; // never spawned
-    pool[base + 3] += d; // age
+    if (lifetime! <= 0) continue; // never spawned
+    pool[base + 3]! += d; // age
   }
 };
 
@@ -345,8 +345,8 @@ export const activeWakeCount = (state: WakeState): number => {
   for (let i = 0; i < state.size; i += 1) {
     const base = i * stride;
     const lifetime = state.pool[base + 4];
-    if (lifetime <= 0) continue;
-    if (state.pool[base + 3] < lifetime) n += 1;
+    if (lifetime! <= 0) continue;
+    if (state.pool[base + 3]! < lifetime!) n += 1;
   }
   return n;
 };

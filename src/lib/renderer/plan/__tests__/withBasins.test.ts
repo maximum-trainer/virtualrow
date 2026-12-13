@@ -12,8 +12,8 @@ describe('withBasins (#748 FR2, #1033 — half-disc centred on terminus)', () =>
   const base = routeWaterFootprint(strip);
   const { start, finish } = basinsForRoute(pts);
   const augmented = withBasins(base, [
-    { centerX: start.center[0], centerZ: start.center[2], radius: start.radius },
-    { centerX: finish.center[0], centerZ: finish.center[2], radius: finish.radius },
+    { centerX: start.center[0]!, centerZ: start.center[2]!, radius: start.radius },
+    { centerX: finish.center[0]!, centerZ: finish.center[2]!, radius: finish.radius },
   ]);
 
   it('passes through the base footprint unchanged on the route', () => {

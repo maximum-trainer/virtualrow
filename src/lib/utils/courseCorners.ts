@@ -107,10 +107,10 @@ export interface StakeTurn {
 export function stakeTurns(chain: readonly Coordinate[]): StakeTurn[] {
   if (chain.length < 3) return [];
   const origin = chain[0];
-  const lngScale = METERS_PER_DEGREE_LAT * Math.max(0.01, Math.cos(origin.lat * RAD));
+  const lngScale = METERS_PER_DEGREE_LAT * Math.max(0.01, Math.cos(origin!.lat * RAD));
   const toLocal = (c: Coordinate): Vec => ({
-    x: (c.lng - origin.lng) * lngScale,
-    y: (c.lat - origin.lat) * METERS_PER_DEGREE_LAT,
+    x: (c.lng - origin!.lng) * lngScale,
+    y: (c.lat - origin!.lat) * METERS_PER_DEGREE_LAT,
   });
   const pts = chain.map(toLocal);
   const turnBetween = (a: Vec, b: Vec, c: Vec, d: Vec): number => {
@@ -120,15 +120,15 @@ export function stakeTurns(chain: readonly Coordinate[]): StakeTurn[] {
   const threshold = STAKE_TURN_THRESHOLD_DEG * RAD;
   const out: StakeTurn[] = [];
   for (let i = 1; i < pts.length - 1; i += 1) {
-    if (turnBetween(pts[i - 1], pts[i], pts[i], pts[i + 1]) > threshold) {
-      out.push({ gates: [i], centre: { lat: chain[i].lat, lng: chain[i].lng } });
+    if (turnBetween(pts[i - 1]!, pts[i]!, pts[i]!, pts[i + 1]!) > threshold) {
+      out.push({ gates: [i], centre: { lat: chain[i]!.lat, lng: chain[i]!.lng } });
       continue;
     }
-    const pair = i + 2 < pts.length && len(sub(pts[i + 1], pts[i])) < STAKE_PAIR_MAX_GAP_M;
-    if (pair && turnBetween(pts[i - 1], pts[i], pts[i + 1], pts[i + 2]) > threshold) {
+    const pair = i + 2 < pts.length && len(sub(pts[i + 1]!, pts[i]!)) < STAKE_PAIR_MAX_GAP_M;
+    if (pair && turnBetween(pts[i - 1]!, pts[i]!, pts[i + 1]!, pts[i + 2]!) > threshold) {
       out.push({
         gates: [i, i + 1],
-        centre: { lat: (chain[i].lat + chain[i + 1].lat) / 2, lng: (chain[i].lng + chain[i + 1].lng) / 2 },
+        centre: { lat: (chain[i]!.lat + chain[i + 1]!.lat) / 2, lng: (chain[i]!.lng + chain[i + 1]!.lng) / 2 },
       });
       i += 1;
     }
@@ -164,34 +164,34 @@ export function roundCourseCorners(
   // A local tangent plane about the chain's first point: at course scale
   // (tens of kilometres at most) the error is far below a boat length.
   const origin = chain[0];
-  const lngScale = METERS_PER_DEGREE_LAT * Math.max(0.01, Math.cos(origin.lat * RAD));
+  const lngScale = METERS_PER_DEGREE_LAT * Math.max(0.01, Math.cos(origin!.lat * RAD));
   const toLocal = (c: Coordinate): Vec => ({
-    x: (c.lng - origin.lng) * lngScale,
-    y: (c.lat - origin.lat) * METERS_PER_DEGREE_LAT,
+    x: (c.lng - origin!.lng) * lngScale,
+    y: (c.lat - origin!.lat) * METERS_PER_DEGREE_LAT,
   });
   const toCoordinate = (v: Vec): Coordinate => ({
-    lat: origin.lat + v.y / METERS_PER_DEGREE_LAT,
-    lng: origin.lng + v.x / lngScale,
+    lat: origin!.lat + v.y / METERS_PER_DEGREE_LAT,
+    lng: origin!.lng + v.x / lngScale,
   });
 
   const pts = chain.map(toLocal);
-  const out: Coordinate[] = [chain[0]];
+  const out: Coordinate[] = [chain[0]!];
   let changed = false;
 
   for (let i = 1; i < pts.length - 1; i += 1) {
     const a = pts[i - 1];
     const b = pts[i];
     const c = pts[i + 1];
-    const legIn = len(sub(b, a));
-    const legOut = len(sub(c, b));
+    const legIn = len(sub(b!, a!));
+    const legOut = len(sub(c!, b!));
     const shorter = Math.min(legIn, legOut);
-    const dIn = unit(sub(b, a));
-    const dOut = unit(sub(c, b));
+    const dIn = unit(sub(b!, a!));
+    const dOut = unit(sub(c!, b!));
     const turn = Math.acos(Math.max(-1, Math.min(1, dot(dIn, dOut))));
 
     const tracedVertex = shorter < MIN_LEG_FOR_ROUNDING_M && turn < TRACED_LINE_MAX_TURN_DEG * RAD;
     if (shorter <= 0 || tracedVertex || turn < MIN_TURN_DEG * RAD) {
-      out.push(chain[i]);
+      out.push(chain[i]!);
       continue;
     }
     changed = true;
@@ -207,7 +207,7 @@ export function roundCourseCorners(
         shorter * STAKE_MAX_LEG_SHARE,
       );
       const entry = scale(rotate(dIn, (-side * Math.PI) / 2), radius);
-      for (const p of arc(b, entry, side * turn)) out.push(toCoordinate(p));
+      for (const p of arc(b!, entry, side * turn)) out.push(toCoordinate(p));
       continue;
     }
 
@@ -222,12 +222,12 @@ export function roundCourseCorners(
     const wanted = Math.min(FILLET_MAX_RADIUS_M, cutLimitedRadius);
     const tangent = Math.min(wanted * Math.tan(half), maxTangent);
     const radius = tangent / Math.tan(half);
-    const start = sub(b, scale(dIn, tangent));
+    const start = sub(b!, scale(dIn, tangent));
     const centre = add(start, scale(rotate(dIn, (side * Math.PI) / 2), radius));
     for (const p of arc(centre, sub(start, centre), side * turn)) out.push(toCoordinate(p));
   }
 
   if (!changed) return chain;
-  out.push(chain[chain.length - 1]);
+  out.push(chain[chain.length - 1]!);
   return out;
 }

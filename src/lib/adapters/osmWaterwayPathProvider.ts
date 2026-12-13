@@ -152,7 +152,7 @@ interface OverpassWay {
 
 /** #751: a water area (bank outline), not a line to walk. */
 const isWaterArea = (element: OverpassWay): boolean =>
-  element?.tags?.natural === 'water' || element?.tags?.waterway === 'riverbank';
+  element?.tags?.['natural'] === 'water' || element?.tags?.['waterway'] === 'riverbank';
 
 /**
  * #752 FR3: what this provider reads out of the shared water answer, which is
@@ -161,7 +161,7 @@ const isWaterArea = (element: OverpassWay): boolean =>
  */
 const isWalkableWater = (element: OverpassWay): boolean =>
   isWaterArea(element)
-  || (element?.type !== 'relation' && WATERWAY_CLASSES.test(element?.tags?.waterway ?? ''));
+  || (element?.type !== 'relation' && WATERWAY_CLASSES.test(element?.tags?.['waterway'] ?? ''));
 
 interface OverpassResponse {
   elements?: OverpassWay[];
@@ -203,8 +203,8 @@ function buildGraph(ways: OverpassWay[]): WaterwayGraph {
       .filter((point) => Number.isFinite(point?.lat) && Number.isFinite(point?.lon))
       .map((point) => ({ lat: point.lat, lng: point.lon }));
     for (let i = 0; i < geometry.length - 1; i++) {
-      link(geometry[i], geometry[i + 1]);
-      edges.push([geometry[i], geometry[i + 1]]);
+      link(geometry[i]!, geometry[i + 1]!);
+      edges.push([geometry[i]!, geometry[i + 1]!]);
     }
   }
 
@@ -449,7 +449,7 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
     const stakeGates = new Set(stakeTurns(gates).flatMap((stake) => stake.gates));
     const derived: { coordinates: Coordinate[]; halfWidths: number[] }[] = [];
     for (let i = 0; i < gates.length - 1; i++) {
-      const leg = deriveAreaCentreline(gates[i], gates[i + 1], rings);
+      const leg = deriveAreaCentreline(gates[i]!, gates[i + 1]!, rings);
       if (!leg) return null;
       derived.push(leg);
     }
@@ -464,14 +464,14 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
       let leg = legs[i];
       if (returning[i]) {
         // #751 FR3 on a derived centreline: the width is measured, not guessed.
-        const widths = [...derived[i].halfWidths].sort((x, y) => x - y);
+        const widths = [...derived[i]!.halfWidths].sort((x, y) => x - y);
         const width = 2 * (widths[Math.floor(widths.length / 2)] ?? UNKNOWN_WATER_WIDTH_M / 2);
-        leg = offsetLeg(leg, returnLegOffsetMeters(width), side, {
+        leg = offsetLeg(leg!, returnLegOffsetMeters(width), side, {
           easeStart: !stakeGates.has(i) && !returning[i - 1],
           easeEnd: !stakeGates.has(i + 1) && !returning[i + 1],
         });
       }
-      full = full.concat(full.length > 0 ? leg.slice(1) : leg);
+      full = full.concat((full.length > 0 ? leg!.slice(1) : leg)!);
     }
     return full.length >= 2 && OsmWaterwayPathProvider.withinTotalDetour(gates, full) ? full : null;
   }
@@ -503,16 +503,16 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
     // longer than the straight line between two gates has left this water.
     const legs: Coordinate[][] = [];
     for (let i = 0; i < snaps.length - 1; i++) {
-      const chord = distanceBetweenMeters(gates[i], gates[i + 1]);
-      const leg = snaps[i].key === snaps[i + 1].key
-        ? [snaps[i].point]
-        : shortestPath(graph, snaps[i].key, snaps[i + 1].key);
+      const chord = distanceBetweenMeters(gates[i]!, gates[i + 1]!);
+      const leg = snaps[i]!.key === snaps[i + 1]!.key
+        ? [snaps[i]!.point]
+        : shortestPath(graph, snaps[i]!.key, snaps[i + 1]!.key);
       if (!leg) return null;
       const allowed =
         chord * MAX_LEG_DETOUR_RATIO
         + LEG_DETOUR_SLACK_M
-        + snaps[i].distanceMeters
-        + snaps[i + 1].distanceMeters;
+        + snaps[i]!.distanceMeters
+        + snaps[i + 1]!.distanceMeters;
       if (polylineLengthMeters(leg) > allowed) return null;
       legs.push(leg);
     }
@@ -520,7 +520,7 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
     // Stitch the legs, sending the line out to any gate that sits well off the
     // centreline. The walk either side is trimmed back by the gate's offset so
     // the run-in is a diagonal, not a spike out and back along the same line.
-    const offCentre = (index: number): boolean => snaps[index].distanceMeters > ON_CENTRELINE_M;
+    const offCentre = (index: number): boolean => snaps[index]!.distanceMeters > ON_CENTRELINE_M;
     // #751 FR4: at a stake the line leaves the centreline for the gate centre,
     // so roundCourseCorners can draw the turn as an arc round it.
     // A stake laid as a pair of gates is crossed gate to gate (#751 FR4).
@@ -531,7 +531,7 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
     const runsIn = (index: number): boolean => offCentre(index) || isStake(index);
     const runIn = (index: number, legLength: number): number =>
       Math.min(
-        Math.max(snaps[index].distanceMeters, isStake(index) ? STAKE_RUN_IN_M : 0),
+        Math.max(snaps[index]!.distanceMeters, isStake(index) ? STAKE_RUN_IN_M : 0),
         legLength * RUN_IN_MAX_LEG_SHARE,
       );
     const returning = legs.map((leg, i) => i > 0 && !pairedStake(i) && retracesLeg(legs.slice(0, i).flat(), leg));
@@ -540,18 +540,18 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
     const side = firstBack < 0
       ? 1
       : gateSide(legs.slice(firstBack).flat(), gates.slice(firstBack + 1).filter((_, k) => returning[firstBack + k]));
-    let full: Coordinate[] = runsIn(0) ? [gates[0]] : [];
+    let full: Coordinate[] = runsIn(0) ? [gates[0]!] : [];
     for (let i = 0; i < legs.length; i++) {
       if (pairedStake(i)) {
-        full.push(gates[i + 1]);
+        full.push(gates[i + 1]!);
         continue;
       }
       let leg = legs[i];
-      const legLength = polylineLengthMeters(leg);
+      const legLength = polylineLengthMeters(leg!);
       const trimStart = runsIn(i) ? runIn(i, legLength) : 0;
       const trimEnd = runsIn(i + 1) ? runIn(i + 1, legLength) : 0;
-      if (leg.length >= 2 && (trimStart > 0 || trimEnd > 0)) {
-        leg = slicePolyline(leg, trimStart, legLength - trimEnd);
+      if (leg!.length >= 2 && (trimStart > 0 || trimEnd > 0)) {
+        leg = slicePolyline(leg!, trimStart, legLength - trimEnd);
       }
       // #751 FR3: a leg back along the water already rowed moves over to its
       // own side, and stays there through any gate on the way back.
@@ -560,15 +560,15 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
           options.gateExtentsMeters?.[i] ?? 0,
           options.gateExtentsMeters?.[i + 1] ?? 0,
         ) || UNKNOWN_WATER_WIDTH_M;
-        leg = offsetLeg(leg, returnLegOffsetMeters(width), side, {
+        leg = offsetLeg(leg!, returnLegOffsetMeters(width), side, {
           easeStart: !isStake(i) && !returning[i - 1],
           easeEnd: !isStake(i + 1) && !returning[i + 1],
         });
       }
       const last = full[full.length - 1];
-      const fresh = last && leg[0] && vertexKey(last) === vertexKey(leg[0]) ? leg.slice(1) : leg;
-      full = full.concat(fresh);
-      if (runsIn(i + 1)) full.push(gates[i + 1]);
+      const fresh = last && leg![0] && vertexKey(last) === vertexKey(leg![0]) ? leg!.slice(1) : leg;
+      full = full.concat(fresh!);
+      if (runsIn(i + 1)) full.push(gates[i + 1]!);
     }
     if (full.length < 2) return null;
 

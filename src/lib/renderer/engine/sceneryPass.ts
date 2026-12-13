@@ -68,7 +68,7 @@ export interface SceneryPassOptions {
    */
   sproutUniforms: GPUBuffer;
   /** #725 FR6 — the conditions block, for the shared fog's horizon colour; midday when absent. */
-  lightingUniforms?: GPUBuffer;
+  lightingUniforms?: GPUBuffer | undefined;
   pools: InstancePool[];
   /**
    * Maximum distance from the camera at which a pool instance is drawn.
@@ -236,22 +236,22 @@ export const createSceneryPass = async (opts: SceneryPassOptions): Promise<Scene
       const camZ = ctx.frame.camPos[2];
       for (let i = 0; i < resources.length; i += 1) {
         const r = resources[i];
-        const b = r.pool.bounds;
+        const b = r!.pool.bounds;
         const reach = maxDistance + b.radius;
-        const dx = b.cx - camX;
-        const dy = b.cy - camY;
-        const dz = b.cz - camZ;
+        const dx = b.cx - camX!;
+        const dy = b.cy - camY!;
+        const dz = b.cz - camZ!;
         const inRange = dx * dx + dy * dy + dz * dz <= reach * reach;
         visible[i] = inRange && sphereInFrustum(planes, b.cx, b.cy, b.cz, b.radius) ? 1 : 0;
         if (!visible[i]) continue;
-        r.cull.writeUniforms({
+        r!.cull.writeUniforms({
           planes,
-          camX: ctx.frame.camPos[0],
-          camY: ctx.frame.camPos[1],
-          camZ: ctx.frame.camPos[2],
+          camX: ctx.frame.camPos[0]!,
+          camY: ctx.frame.camPos[1]!,
+          camZ: ctx.frame.camPos[2]!,
           maxDistance,
         });
-        r.cull.dispatch(ctx.encoder);
+        r!.cull.dispatch(ctx.encoder);
         telemetry.dispatchCount += 1;
       }
 
@@ -272,11 +272,11 @@ export const createSceneryPass = async (opts: SceneryPassOptions): Promise<Scene
       for (let i = 0; i < resources.length; i += 1) {
         if (!visible[i]) continue;
         const r = resources[i];
-        pass.setBindGroup(1, r.bindGroup);
-        pass.drawIndirect(r.cull.indirect, 0);
+        pass.setBindGroup(1, r!.bindGroup);
+        pass.drawIndirect(r!.cull.indirect, 0);
         telemetry.drawCount += 1;
         telemetry.spriteDraws += 1;
-        if (r.pool.kind === 'foliage') telemetry.foliageDraws = (telemetry.foliageDraws ?? 0) + 1;
+        if (r!.pool.kind === 'foliage') telemetry.foliageDraws = (telemetry.foliageDraws ?? 0) + 1;
       }
       pass.end();
 
@@ -307,7 +307,7 @@ export const createSceneryPass = async (opts: SceneryPassOptions): Promise<Scene
             for (let i = 0; i < counts.length; i += 1) {
               const entry = telemetry.pools[i];
               // A pool skipped at the copy kept an older cull's count.
-              if (entry) entry.drawn = readVisible[i] ? counts[i] : 0;
+              if (entry) entry.drawn = (readVisible[i] ? counts[i] : 0)!;
             }
           } finally {
             if (!disposed) drawnRead.unmap();

@@ -45,7 +45,7 @@ const same = (a: Coordinate, b: Coordinate): boolean =>
   Math.abs(a.lat - b.lat) < 1e-9 && Math.abs(a.lng - b.lng) < 1e-9;
 
 const closeRing = (points: Coordinate[]): WaterRing | null => {
-  if (points.length < 4 || !same(points[0], points[points.length - 1])) return null;
+  if (points.length < 4 || !same(points[0]!, points[points.length - 1]!)) return null;
   return points.slice(0, -1);
 };
 
@@ -56,13 +56,13 @@ const joinMembers = (pieces: Coordinate[][]): WaterRing[] => {
   while (open.length > 0) {
     let line = open.shift()!;
     let grew = true;
-    while (!same(line[0], line[line.length - 1]) && grew) {
+    while (!same(line[0]!, line[line.length - 1]!) && grew) {
       grew = false;
       for (let i = 0; i < open.length; i++) {
         const piece = open[i];
         const end = line[line.length - 1];
-        if (same(piece[0], end)) line = line.concat(piece.slice(1));
-        else if (same(piece[piece.length - 1], end)) line = line.concat([...piece].reverse().slice(1));
+        if (same(piece![0]!, end!)) line = line.concat(piece!.slice(1));
+        else if (same(piece![piece!.length - 1]!, end!)) line = line.concat([...piece!].reverse().slice(1));
         else continue;
         open.splice(i, 1);
         grew = true;
@@ -124,7 +124,7 @@ export const insideRing = (p: Vec, ring: readonly Vec[]): boolean => {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i];
     const b = ring[j];
-    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    if ((a!.y > p.y) !== (b!.y > p.y) && p.x < ((b!.x - a!.x) * (p.y - a!.y)) / (b!.y - a!.y) + a!.x) inside = !inside;
   }
   return inside;
 };
@@ -134,11 +134,11 @@ const distanceToRing = (p: Vec, ring: readonly Vec[]): number => {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[j];
     const b = ring[i];
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
+    const dx = b!.x - a!.x;
+    const dy = b!.y - a!.y;
     const span = dx * dx + dy * dy;
-    const t = span > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / span)) : 0;
-    best = Math.min(best, Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y));
+    const t = span > 0 ? Math.max(0, Math.min(1, ((p.x - a!.x) * dx + (p.y - a!.y) * dy) / span)) : 0;
+    best = Math.min(best, Math.hypot(a!.x + dx * t - p.x, a!.y + dy * t - p.y));
   }
   return best;
 };
@@ -149,13 +149,13 @@ const crossings = (p: Vec, n: Vec, ring: readonly Vec[]): number[] => {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[j];
     const b = ring[i];
-    const ex = b.x - a.x;
-    const ey = b.y - a.y;
+    const ex = b!.x - a!.x;
+    const ey = b!.y - a!.y;
     const denom = n.x * ey - n.y * ex;
     if (Math.abs(denom) < 1e-12) continue;
     // Solve p + n·t = a + e·s.
-    const t = ((a.x - p.x) * ey - (a.y - p.y) * ex) / denom;
-    const s = ((a.x - p.x) * n.y - (a.y - p.y) * n.x) / denom;
+    const t = ((a!.x - p.x) * ey - (a!.y - p.y) * ex) / denom;
+    const s = ((a!.x - p.x) * n.y - (a!.y - p.y) * n.x) / denom;
     if (s >= 0 && s < 1) out.push(t);
   }
   return out.sort((x, y) => x - y);
@@ -198,8 +198,8 @@ export const deriveAreaCentreline = (
       // Water lies between the 1st and 2nd crossing, the 3rd and 4th, ...
       let best: [number, number] | null = null;
       for (let k = 0; k + 1 < ts.length; k += 2) {
-        const mid = (ts[k] + ts[k + 1]) / 2;
-        if (!best || Math.abs(mid) < Math.abs((best[0] + best[1]) / 2)) best = [ts[k], ts[k + 1]];
+        const mid = (ts[k]! + ts[k + 1]!) / 2;
+        if (!best || Math.abs(mid) < Math.abs((best[0] + best[1]) / 2)) best = [ts[k]!, ts[k + 1]!];
       }
       if (!best) {
         ok = false;
@@ -221,7 +221,7 @@ export const deriveAreaCentreline = (
     // Every step between points stays on the water.
     for (let i = 0; i + 1 < points.length && ok; i++) {
       for (const f of [0.25, 0.5, 0.75]) {
-        const q = { x: points[i].x + (points[i + 1].x - points[i].x) * f, y: points[i].y + (points[i + 1].y - points[i].y) * f };
+        const q = { x: points[i]!.x + (points[i + 1]!.x - points[i]!.x) * f, y: points[i]!.y + (points[i + 1]!.y - points[i]!.y) * f };
         if (!insideRing(q, local)) {
           ok = false;
           break;

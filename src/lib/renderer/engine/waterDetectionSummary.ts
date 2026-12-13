@@ -60,7 +60,7 @@ export const publishWaterDetectionSummary = (summary: WaterDetectionSummary): vo
 
 export const clearWaterDetectionSummary = (): void => {
   if (typeof window === 'undefined') return;
-  (window as unknown as { __ROWER3D_WATER_DETECTION?: WaterDetectionSummary })
+  (window as unknown as { __ROWER3D_WATER_DETECTION?: WaterDetectionSummary | undefined })
     .__ROWER3D_WATER_DETECTION = undefined;
 };
 

@@ -300,7 +300,7 @@ export const createRideScene = async (
     stripEdgesForProgress ? { edgesForProgress: stripEdgesForProgress } : {},
   );
   const basinList = basinFootprints ? [basinFootprints.start, basinFootprints.finish] : [];
-  const basinOutlines = basinList.map((b) => ({ centerX: b.center[0], centerZ: b.center[2], radius: b.radius }));
+  const basinOutlines = basinList.map((b) => ({ centerX: b.center[0]!, centerZ: b.center[2]!, radius: b.radius }));
   // #1183 FR6 — the scull's turn, sized to fit the smaller basin.
   const basinTurn = basinTurnFor(basinFootprints);
   // The turning buoy sits at the centre of the scull's loop, out from the
@@ -1080,7 +1080,7 @@ export const createRideScene = async (
     // same for its own particle pool using the same threshold.
     const wakeBx = boatPlacement.world[0];
     const wakeBz = boatPlacement.world[2];
-    uniforms.snapWakeTrail(wakeBx, wakeBz);
+    uniforms.snapWakeTrail(wakeBx!, wakeBz!);
     // #1166 (#1129 FR7) — the bow wave and stern wash scale with boat
     // speed: emission rate, spread and height all follow
     // `bowWaveIntensity`, 0 at rest and full at 2:00 pace. The speed is the
@@ -1088,8 +1088,8 @@ export const createRideScene = async (
     const wakeIntensity = bowWaveIntensity(wakeSpeedMps(rideFrame?.paceSPer500 ?? 0, streaming.speed()));
     updateWake(
       wakeState,
-      wakeBx,
-      wakeBz,
+      wakeBx!,
+      wakeBz!,
       boatPlacement.heading,
       wakeMoving,
       wakeDt,
@@ -1097,7 +1097,7 @@ export const createRideScene = async (
     );
     lastWakeTime = frame.time;
     // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
-    uniforms.writeWaterFx(wakeMoving, wakeBx, wakeBz, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity);
+    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity);
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by
@@ -1115,13 +1115,13 @@ export const createRideScene = async (
     posing.poseFleet(frame, rideFrame);
     posing.poseRemoteFleet(frame);
 
-    telemetry.boat.x = boatPlacement.world[0];
-    telemetry.boat.y = boatPlacement.world[1];
-    telemetry.boat.z = boatPlacement.world[2];
+    telemetry.boat.x = boatPlacement.world[0]!;
+    telemetry.boat.y = boatPlacement.world[1]!;
+    telemetry.boat.z = boatPlacement.world[2]!;
     // #742 FR6 — the surface under the hull, every frame.
-    telemetry.clearance.surface = surfaceAt(routeWater, surfaceLakes, boatPlacement.world[0], boatPlacement.world[2]);
+    telemetry.clearance.surface = surfaceAt(routeWater, surfaceLakes, boatPlacement.world[0]!, boatPlacement.world[2]!);
     // #737 FR4 — blade clearance against the ribbon's nearer shore.
-    recordClearance(telemetry.clearance, routeWater.shoreDistance(boatPlacement.world[0], boatPlacement.world[2]));
+    recordClearance(telemetry.clearance, routeWater.shoreDistance(boatPlacement.world[0]!, boatPlacement.world[2]!));
     telemetry.boat.heading = boatPlacement.heading;
     telemetry.boat.distanceMeters = boatPlacement.distanceMeters;
     telemetry.boat.progress = boatPlacement.progress;
@@ -1151,9 +1151,9 @@ export const createRideScene = async (
     speedMps = frozenVelocity(freeze, speedMps);
     publishSpeedMps(telemetry, speedMps);
     streaming.setSpeed(speedMps);
-    telemetry.pos.x = boatPlacement.world[0];
-    telemetry.pos.y = boatPlacement.world[1];
-    telemetry.pos.z = boatPlacement.world[2];
+    telemetry.pos.x = boatPlacement.world[0]!;
+    telemetry.pos.y = boatPlacement.world[1]!;
+    telemetry.pos.z = boatPlacement.world[2]!;
     telemetry.pos.progress = boatPlacement.progress;
     telemetry.crew.cadenceSpm = Math.max(0, rideFrame?.cadence ?? 0);
     telemetry.crew.strokePhase = phase;
@@ -1174,13 +1174,13 @@ export const createRideScene = async (
     posing.publishGhostTelemetry();
 
     const { camBoat, camTangent, camSample, up } = frameScratch;
-    camBoat[0] = boatPlacement.world[0];
-    camBoat[1] = boatPlacement.world[1];
-    camBoat[2] = boatPlacement.world[2];
+    camBoat[0] = boatPlacement.world[0]!;
+    camBoat[1] = boatPlacement.world[1]!;
+    camBoat[2] = boatPlacement.world[2]!;
     routeCurve.sample(boatPlacement.progress, camSample);
-    camTangent[0] = camSample.tangent[0];
-    camTangent[1] = camSample.tangent[1];
-    camTangent[2] = camSample.tangent[2];
+    camTangent[0] = camSample.tangent[0]!;
+    camTangent[1] = camSample.tangent[1]!;
+    camTangent[2] = camSample.tangent[2]!;
     // FR5 — the side camera sits on the outside of the bend 30 m ahead.
     {
       const lengthM = routeCurve.lengthMeters;
@@ -1235,18 +1235,18 @@ export const createRideScene = async (
 
     stats.record(realDtMs, resuming, cpuStart);
     telemetry.foliage.biome = profileForProgressAtBoat?.(boatPlacement.progress, 'left') ?? null;
-    telemetry.camera.x = eye[0];
-    telemetry.camera.y = eye[1];
-    telemetry.camera.z = eye[2];
-    telemetry.camera.lookX = target[0];
-    telemetry.camera.lookY = target[1];
-    telemetry.camera.lookZ = target[2];
+    telemetry.camera.x = eye[0]!;
+    telemetry.camera.y = eye[1]!;
+    telemetry.camera.z = eye[2]!;
+    telemetry.camera.lookX = target[0]!;
+    telemetry.camera.lookY = target[1]!;
+    telemetry.camera.lookZ = target[2]!;
     telemetry.camera.fov = cameraRig.applied.fov;
     // #1186 FR5 — both angles, so a spec can hold the horizontal rule.
     telemetry.camera.fovV = cameraRig.applied.fovV;
     telemetry.camera.fovH = cameraRig.applied.fovH;
     {
-      const ceiling = ceilingAt(eye[0], eye[2]);
+      const ceiling = ceilingAt(eye[0]!, eye[2]!);
       telemetry.camera.ceiling = Number.isFinite(ceiling) ? ceiling : null;
     }
   };
@@ -1413,12 +1413,12 @@ export const createRideScene = async (
       createRigTarget(),
     );
     return {
-      eyeX: target.position[0],
-      eyeZ: target.position[2],
-      forwardX: target.lookAt[0] - target.position[0],
-      forwardZ: target.lookAt[2] - target.position[2],
+      eyeX: target.position[0]!,
+      eyeZ: target.position[2]!,
+      forwardX: target.lookAt[0]! - target.position[0]!,
+      forwardZ: target.lookAt[2]! - target.position[2]!,
       halfFovRadians: (Math.max(target.fovV, target.fovH) * Math.PI) / 360,
-      fogDensity: frame.fog[1],
+      fogDensity: frame.fog[1]!,
       farPlane: CAMERA_FAR_M,
     };
   };

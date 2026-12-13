@@ -21,9 +21,9 @@ interface BootCrashOptions {
   /** The scheduler to defer the report onto. Tests pass a synchronous shim. */
   schedule?: (callback: () => void) => void;
   /** `VITE_BUILD_SHA` injection, so the browser reports which commit crashed. */
-  buildSha?: string;
+  buildSha?: string | undefined;
   /** The resolved performance tier at this moment. */
-  performanceMode?: PerformanceMode;
+  performanceMode?: PerformanceMode | undefined;
   /** The signed-in athlete's intervals.icu id when known (D2 = b). */
   intervalsIcuAthleteId?: string | null;
   /** FR9: the store that remembers "a report was sent" for the banner. */
@@ -87,8 +87,8 @@ const firstErrorSummary = (
     (event) => event.kind === 'error' || event.kind === 'unhandled-rejection',
   );
   if (!errorEvent || !errorEvent.detail) return null;
-  const message = typeof errorEvent.detail.message === 'string' ? errorEvent.detail.message : '';
-  const source = typeof errorEvent.detail.source === 'string' ? errorEvent.detail.source : null;
+  const message = typeof errorEvent.detail['message'] === 'string' ? errorEvent.detail['message'] : '';
+  const source = typeof errorEvent.detail['source'] === 'string' ? errorEvent.detail['source'] : null;
   if (!message) return null;
   return { message, firstFrame: source };
 };
@@ -148,8 +148,8 @@ export const checkBootCrash = (
 interface BoundaryReportOptions {
   /** Short name of the rung that caught, e.g. "Canvas3D" or "scene content". */
   boundary: string;
-  buildSha?: string;
-  performanceMode?: PerformanceMode;
+  buildSha?: string | undefined;
+  performanceMode?: PerformanceMode | undefined;
   intervalsIcuAthleteId?: string | null;
 }
 

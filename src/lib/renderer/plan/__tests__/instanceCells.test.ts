@@ -23,7 +23,7 @@ describe('visibleRuns near and far of a distance (#727 FR4)', () => {
   const zOf = (runs: Uint32Array, n: number) => {
     const out: number[] = [];
     for (let r = 0; r < n; r += 1) {
-      for (let k = 0; k < runs[r * 2 + 1]!; k += 1) out.push([-50, -400, -900][layout.order[runs[r * 2]! + k]]);
+      for (let k = 0; k < runs[r * 2 + 1]!; k += 1) out.push([-50, -400, -900][layout.order[runs[r * 2]! + k]!]!);
     }
     return out.sort((a, b) => a - b);
   };

@@ -36,7 +36,7 @@ interface ShoreArea {
 }
 
 const areaOf = (ring: Coordinate[]) =>
-  Math.abs(ring.slice(1).reduce((sum, p, i) => sum + ring[i].lng * p.lat - p.lng * ring[i].lat, 0)) / 2;
+  Math.abs(ring.slice(1).reduce((sum, p, i) => sum + ring[i]!.lng * p.lat - p.lng * ring[i]!.lat, 0)) / 2;
 
 /** The closed land areas that carry a biome, from an Overpass response. */
 export const buildShoreAreas = (elements: readonly OverpassElement[], routeId = ''): ShoreArea[] =>
@@ -108,7 +108,7 @@ export const shoreBiomesAlong = (
   const half = options.halfWidthMeters ?? 20;
   if (route.length < 2) return { stepMeters: step, left: '', right: '' };
   const areas = buildShoreAreas(elements, options.routeId);
-  const { toMetres, toCoordinate } = localProjection(route[0]);
+  const { toMetres, toCoordinate } = localProjection(route[0]!);
   const points = route.map(toMetres);
   const length = routeLength(points);
   const sorted = [...samples].sort((a, b) => a.distanceMeters - b.distanceMeters);

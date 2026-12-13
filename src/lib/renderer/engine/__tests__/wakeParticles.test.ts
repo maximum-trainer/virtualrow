@@ -26,7 +26,7 @@ const live = (s: ReturnType<typeof createWakeState>) => {
   for (let i = 0; i < s.size; i += 1) {
     const b = i * F;
     if (s.pool[b + 4]! > 0 && s.pool[b + 3]! < s.pool[b + 4]!) {
-      out.push({ x: s.pool[b], y: s.pool[b + 1], z: s.pool[b + 2], age: s.pool[b + 3] });
+      out.push({ x: s.pool[b]!, y: s.pool[b + 1]!, z: s.pool[b + 2]!, age: s.pool[b + 3]! });
     }
   }
   return out;

@@ -46,7 +46,7 @@ export function cumulativeLengths(line: Coordinate[]): number[] {
   const cumulative = new Array<number>(line.length);
   cumulative[0] = 0;
   for (let i = 1; i < line.length; i++) {
-    cumulative[i] = cumulative[i - 1] + distanceBetweenMeters(line[i - 1], line[i]);
+    cumulative[i] = cumulative[i - 1]! + distanceBetweenMeters(line[i - 1]!, line[i]!);
   }
   return cumulative;
 }
@@ -66,11 +66,11 @@ export function projectPointOntoPolyline(point: Coordinate, line: Coordinate[]):
   if (line.length === 0) throw new Error('Cannot project onto an empty polyline.');
   if (line.length === 1) {
     return {
-      offsetMeters: distanceBetweenMeters(point, line[0]),
+      offsetMeters: distanceBetweenMeters(point, line[0]!),
       segmentIndex: 0,
       segmentFraction: 0,
       alongMeters: 0,
-      point: line[0],
+      point: line[0]!,
     };
   }
 
@@ -79,9 +79,9 @@ export function projectPointOntoPolyline(point: Coordinate, line: Coordinate[]):
 
   for (let i = 0; i < line.length - 1; i++) {
     const origin = line[i];
-    const end = toLocalMeters(line[i + 1], origin);
-    const target = toLocalMeters(point, origin);
-    const segmentLength = distanceBetweenMeters(origin, line[i + 1]);
+    const end = toLocalMeters(line[i + 1]!, origin!);
+    const target = toLocalMeters(point, origin!);
+    const segmentLength = distanceBetweenMeters(origin!, line[i + 1]!);
     const lengthSquared = end.x * end.x + end.y * end.y;
     const raw = lengthSquared === 0 ? 0 : (target.x * end.x + target.y * end.y) / lengthSquared;
     const fraction = Math.min(1, Math.max(0, raw));
@@ -93,7 +93,7 @@ export function projectPointOntoPolyline(point: Coordinate, line: Coordinate[]):
         segmentIndex: i,
         segmentFraction: fraction,
         alongMeters: travelled + fraction * segmentLength,
-        point: lerp(origin, line[i + 1], fraction),
+        point: lerp(origin!, line[i + 1]!, fraction),
       };
     }
     travelled += segmentLength;
@@ -111,7 +111,7 @@ export function projectPointOntoPolyline(point: Coordinate, line: Coordinate[]):
  */
 export function isClosedLoop(line: Coordinate[], epsilonMeters: number): boolean {
   if (line.length < 2) return false;
-  return distanceBetweenMeters(line[0], line[line.length - 1]) <= epsilonMeters;
+  return distanceBetweenMeters(line[0]!, line[line.length - 1]!) <= epsilonMeters;
 }
 
 /** The point `alongMeters` into `line`, clamped to its two ends. */
@@ -121,14 +121,14 @@ export function interpolateAlong(
   cumulative: number[] = cumulativeLengths(line),
 ): Coordinate {
   const total = cumulative[cumulative.length - 1];
-  if (alongMeters <= 0) return line[0];
-  if (alongMeters >= total) return line[line.length - 1];
+  if (alongMeters <= 0) return line[0]!;
+  if (alongMeters >= total!) return line[line.length - 1]!;
 
   let i = 1;
-  while (i < cumulative.length - 1 && cumulative[i] < alongMeters) i++;
-  const segmentLength = cumulative[i] - cumulative[i - 1];
-  const fraction = segmentLength === 0 ? 0 : (alongMeters - cumulative[i - 1]) / segmentLength;
-  return lerp(line[i - 1], line[i], fraction);
+  while (i < cumulative.length - 1 && cumulative[i]! < alongMeters) i++;
+  const segmentLength = cumulative[i]! - cumulative[i - 1]!;
+  const fraction = segmentLength === 0 ? 0 : (alongMeters - cumulative[i - 1]!) / segmentLength;
+  return lerp(line[i - 1]!, line[i]!, fraction);
 }
 
 /**
@@ -138,17 +138,17 @@ export function interpolateAlong(
 export function slicePolyline(line: Coordinate[], fromMeters: number, toMeters: number): Coordinate[] {
   const cumulative = cumulativeLengths(line);
   const total = cumulative[cumulative.length - 1];
-  const from = Math.min(Math.max(0, fromMeters), total);
-  const to = Math.min(Math.max(from, toMeters), total);
+  const from = Math.min(Math.max(0, fromMeters), total!);
+  const to = Math.min(Math.max(from, toMeters), total!);
 
   const sliced: Coordinate[] = [interpolateAlong(line, from, cumulative)];
   for (let i = 0; i < line.length; i++) {
-    if (cumulative[i] > from && cumulative[i] < to) sliced.push(line[i]);
+    if (cumulative[i]! > from && cumulative[i]! < to) sliced.push(line[i]!);
   }
   sliced.push(interpolateAlong(line, to, cumulative));
 
   // Interpolated endpoints can coincide with the vertex they sit on.
-  return sliced.filter((point, index) => index === 0 || distanceBetweenMeters(sliced[index - 1], point) > 1e-6);
+  return sliced.filter((point, index) => index === 0 || distanceBetweenMeters(sliced[index - 1]!, point) > 1e-6);
 }
 
 /** The same polyline walked in the opposite direction. */
@@ -167,9 +167,9 @@ export function reversePolyline(line: Coordinate[]): Coordinate[] {
 export function rotateLoopToStart(line: Coordinate[], fromMeters: number): Coordinate[] {
   const cumulative = cumulativeLengths(line);
   const total = cumulative[cumulative.length - 1];
-  const tail = slicePolyline(line, fromMeters, total);
+  const tail = slicePolyline(line, fromMeters, total!);
   const head = slicePolyline(line, 0, fromMeters);
-  const joined = distanceBetweenMeters(tail[tail.length - 1], head[0]) < 1 ? head.slice(1) : head;
+  const joined = distanceBetweenMeters(tail[tail.length - 1]!, head[0]!) < 1 ? head.slice(1) : head;
   return [...tail, ...joined];
 }
 
@@ -178,7 +178,7 @@ export function maxVertexExtentMeters(vertices: Coordinate[]): number {
   let extent = 0;
   for (let i = 0; i < vertices.length; i++) {
     for (let j = i + 1; j < vertices.length; j++) {
-      const separation = distanceBetweenMeters(vertices[i], vertices[j]);
+      const separation = distanceBetweenMeters(vertices[i]!, vertices[j]!);
       if (separation > extent) extent = separation;
     }
   }

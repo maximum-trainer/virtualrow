@@ -458,7 +458,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
         const pass = encoder.beginRenderPass({
           label: 'bloom-down-0',
           colorAttachments: [
-            { view: dstMip.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
+            { view: dstMip!.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
           ],
         });
         pass.setPipeline(bloomDownPipeline);
@@ -469,11 +469,11 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       }
       writeDownUniforms(false);
       for (let i = 1; i < bloomMips.length; i += 1) {
-        const bind = (bloomDownBinds[i] ??= buildDownBind(bloomMips[i - 1].view));
+        const bind = (bloomDownBinds[i] ??= buildDownBind(bloomMips[i - 1]!.view));
         const pass = encoder.beginRenderPass({
           label: `bloom-down-${i}`,
           colorAttachments: [
-            { view: bloomMips[i].view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
+            { view: bloomMips[i]!.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
           ],
         });
         pass.setPipeline(bloomDownPipeline);
@@ -486,10 +486,10 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
       // Up pyramid: additive-blend each smaller mip into the next-larger mip.
       writeUpUniforms(1.0);
       for (let i = bloomMips.length - 1; i > 0; i -= 1) {
-        const bind = (bloomUpBinds[i] ??= buildUpBind(bloomMips[i].view));
+        const bind = (bloomUpBinds[i] ??= buildUpBind(bloomMips[i]!.view));
         const pass = encoder.beginRenderPass({
           label: `bloom-up-${i}`,
-          colorAttachments: [{ view: bloomMips[i - 1].view, loadOp: 'load', storeOp: 'store' }],
+          colorAttachments: [{ view: bloomMips[i - 1]!.view, loadOp: 'load', storeOp: 'store' }],
         });
         pass.setPipeline(bloomUpPipeline);
         pass.setBindGroup(0, bind);
@@ -564,14 +564,14 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
         entries: [
           { binding: 0, resource: currentInputs.sceneView },
           { binding: 1, resource: linearSampler },
-          { binding: 2, resource: exposureViews[previousIndex] },
+          { binding: 2, resource: exposureViews[previousIndex]! },
           { binding: 3, resource: { buffer: meterUniforms } },
         ],
       }));
       const pass = encoder.beginRenderPass({
         label: 'luminance',
         colorAttachments: [
-          { view: exposureViews[exposureIndex], loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
+          { view: exposureViews[exposureIndex]!, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
         ],
       });
       pass.setPipeline(luminancePipeline);
@@ -584,7 +584,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
     // Composite. Reads scene + brightest bloom mip (level 0) + LUT + AO +
     // the 1×1 log-luminance texture written above (#574).
     {
-      const bloomView = caps.bloom && bloomMips.length > 0 ? bloomMips[0].view : currentInputs.sceneView;
+      const bloomView = caps.bloom && bloomMips.length > 0 ? bloomMips[0]!.view : currentInputs.sceneView;
       const aoView = ssaoBlurTarget?.view ?? ssaoTarget?.view ?? lutView; // LUT view as a fallback when SSAO off
       const bind = (compositeBinds[exposureIndex] ??= device.createBindGroup({
         layout: compositePipeline.getBindGroupLayout(0),
@@ -595,7 +595,7 @@ export const createPostFx = async (opts: PostFxOptions): Promise<PostFxHandle> =
           { binding: 3, resource: lutView },
           { binding: 4, resource: aoView },
           { binding: 5, resource: { buffer: compositeUniforms } },
-          { binding: 6, resource: exposureViews[exposureIndex] },
+          { binding: 6, resource: exposureViews[exposureIndex]! },
         ],
       }));
       // The frame's last stop before FXAA, or the swap chain when it is off.

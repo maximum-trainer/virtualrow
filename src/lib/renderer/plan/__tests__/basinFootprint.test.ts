@@ -121,7 +121,7 @@ describe('buildBasinDisc (#1033 — half-disc fan)', () => {
     expect(merged.indices.length).toBe(24 + 54);
     let maxIndex = 0;
     for (let i = 0; i < merged.indices.length; i += 1) {
-      if (merged.indices[i]! > maxIndex) maxIndex = merged.indices[i];
+      if (merged.indices[i]! > maxIndex) maxIndex = merged.indices[i]!;
     }
     expect(maxIndex).toBe(expectedVerts - 1);
   });

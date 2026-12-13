@@ -54,7 +54,7 @@ function buildSegments(targetTotalMeters: number): WorkoutSegment[] {
   const scale = targetTotalMeters / TEMPLATE_TOTAL_M;
   const scaled = SEGMENT_TEMPLATE.map((t) => Math.round(t.meters * scale));
   const drift = Math.round(targetTotalMeters) - scaled.reduce((s, m) => s + m, 0);
-  scaled[scaled.length - 1] += drift;
+  scaled[scaled.length - 1]! += drift;
   return SEGMENT_TEMPLATE.map((t, i) => ({
     id: `${DEMO_WORKOUT_ID}-seg-${i}`,
     order: i,
