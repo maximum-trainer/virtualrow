@@ -60,6 +60,7 @@ import {
 } from '../src/lib/adapters/routeEnrichmentService';
 import type { Coordinate } from '../src/lib/types/index';
 import { anchorsForCourse, landmarkCoverage, type CoverageReport } from '../src/lib/scenery/landmarkCoverage';
+import { bakeError, pushBakeError } from './landscapeBakeLog.mjs';
 
 const ROOT = process.cwd();
 const COURSE_BASE_URL = 'https://raw.githubusercontent.com/rownative/courses/main/courses';
@@ -101,11 +102,34 @@ const selectCourses = (): string[] => {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Dan 12-13 — every failed request of the course being baked, for the error
+// log issue (scripts/landscapeBakeLog.mjs). Reset per course.
+interface BakeError { source: string; endpoint: string; status?: number; message: string; stage?: string }
+let courseErrors: BakeError[] = [];
+let stage = '';
+const recordError = (url: string, status: number | undefined, message: string) =>
+  pushBakeError(courseErrors, bakeError({ url, status, message, stage }) as BakeError);
+
 /** Every request the app's code makes, named as a browser would name itself (Overpass refuses bare Node). */
 const namedFetch: typeof fetch = async (input, init) => {
   const headers = new Headers(init?.headers);
   headers.set('User-Agent', USER_AGENT);
-  return fetch(input, { ...init, headers });
+  const url = input instanceof Request ? input.url : String(input);
+  try {
+    const response = await fetch(input, { ...init, headers });
+    if (!response.ok) {
+      const snippet = await response.clone().text().then((t) => t.replace(/\s+/g, ' ').slice(0, 160), () => '');
+      recordError(url, response.status, `HTTP ${response.status}${snippet ? `: ${snippet}` : ''}`);
+    } else if (/overpass/i.test(url) && !/json/i.test(response.headers.get('content-type') ?? '')) {
+      // kumi's "no database" page is a 200 in XML/HTML: the app reads it as a failure.
+      const snippet = await response.clone().text().then((t) => t.replace(/\s+/g, ' ').slice(0, 160), () => '');
+      recordError(url, response.status, `non-JSON reply (${response.headers.get('content-type') ?? 'no content-type'}): ${snippet}`);
+    }
+    return response;
+  } catch (error) {
+    recordError(url, undefined, String((error as { cause?: unknown })?.cause ?? error));
+    throw error;
+  }
 };
 
 const postOverpass = async (query: string): Promise<OverpassElement[]> => {
@@ -119,7 +143,15 @@ const postOverpass = async (query: string): Promise<OverpassElement[]> => {
         });
         // #1233 — a 200 can still be a server-side timeout: the shared
         // reader throws for it, and the catch below tries the next server.
-        if (response.ok) return await readOverpassElements(response);
+        if (response.ok) {
+          try {
+            return await readOverpassElements(response);
+          } catch (error) {
+            // A 200 that is not the answer (#1233): log what it said.
+            recordError(url, response.status, String(error));
+            throw error;
+          }
+        }
         console.warn(`    ${url} HTTP ${response.status} (attempt ${attempt})`);
       } catch (error) {
         console.warn(`    ${url} failed: ${String(error)} (attempt ${attempt})`);
@@ -173,6 +205,8 @@ interface CourseReport {
   seconds?: number;
   /** #1194 FR1 — named features within 300 m and how the scene draws each. */
   coverage?: CoverageReport['counts'];
+  /** Dan 12-13 — the failed requests behind a failure or a gap, for the error log issue. */
+  errors?: BakeError[];
 }
 
 /** #1194 FR1 — the authored venue models, for the coverage report. */
@@ -269,20 +303,26 @@ const bakeCourse = async (courseId: string): Promise<CourseReport> => {
     return { courseId, status: 'skipped', reason: `unchanged, baked ${existing.bakedAt}` };
   }
 
+  stage = 'line';
   console.log(`  [line] import + waterway walk…`);
   const line = await importLine(courseId, courseRaw);
   console.log(`    ${line.geometrySource}, ${line.coordinates.length} points${line.waterway ? ', traced' : ''}`);
   await pause(5_000);
+  stage = 'water';
   console.log(`  [water]…`);
   const water = await postOverpass(buildOverpassWaterQuery(line.coordinates));
   await pause(5_000);
+  stage = 'scenery';
   console.log(`  [scenery]…`);
   const scenery = await postOverpass(buildOverpassSceneryQuery(line.coordinates));
+  stage = 'elevation';
   console.log(`  [elevation]…`);
   const elevation = await fetchElevations(line.coordinates).catch((error: unknown) => {
     console.warn(`    ::warning::course ${courseId}: no elevation (${String(error)})`);
+    recordError(ELEVATION_API_URL, undefined, `no elevation: ${String(error)}`);
     return [] as Array<number | null>;
   });
+  stage = 'landscape';
   console.log(`  [landscape]…`);
   const landscape = await loadLandscape(line.coordinates);
 
@@ -343,11 +383,14 @@ const reports: CourseReport[] = [];
 for (const [i, courseId] of courses.entries()) {
   console.log(`[${i + 1}/${courses.length}] course ${courseId}`);
   let report: CourseReport;
+  courseErrors = [];
+  stage = 'course file';
   try {
     report = await bakeCourse(courseId);
   } catch (error) {
     report = { courseId, status: 'failed', reason: String(error) };
   }
+  if (courseErrors.length > 0 && report.status !== 'skipped') report = { ...report, errors: courseErrors };
   if (report.status === 'failed') console.warn(`  ::warning::course ${courseId} failed: ${report.reason}`);
   else console.log(`  ${report.status}${report.gzBytes ? `, ${Math.round(report.gzBytes / 1024)} kB gzipped` : ''}`);
   reports.push(report);
