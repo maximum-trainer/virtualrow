@@ -117,3 +117,19 @@ describe('building material atlas (#1194 FR5)', () => {
     expect(usesBuildingAtlas('e01-london-plane')).toBe(false);
   });
 });
+
+describe('HQ rung requests (#870 FR4)', () => {
+  it('asks for HQ only for models with an instance near the route, never for silhouettes', async () => {
+    const t = streaming({
+      'e04-english-oak': [[20, -40]],
+      'f10-ridge-rolling-meadow': [[600, -60]],
+      'f10-ridge-rolling-meadow@far': [[20, -60]],
+    });
+    await t.s.startLoading(null, hooks);
+    await Promise.resolve();
+    const hqFor = new Map(t.loadSceneryModel.mock.calls.map((c) => [c[0], (c as unknown as [string, { hq?: boolean }])[1]?.hq]));
+    expect(hqFor.get('e04-english-oak')).toBe(true);
+    expect(hqFor.get('f10-ridge-rolling-meadow')).toBe(false);
+    expect(hqFor.get('f10-ridge-rolling-meadow@far')).toBe(false);
+  });
+});

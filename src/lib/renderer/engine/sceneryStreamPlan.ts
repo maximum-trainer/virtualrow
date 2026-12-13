@@ -10,6 +10,9 @@
  * boat's distance and a look-ahead window, decide which models to load next.
  */
 
+import { silhouetteRowOf } from '../../scenery/distantSilhouettes';
+import { SCENERY_LOD0_HQ_METRES } from '../plan/sceneryLod';
+
 export interface CurveDistanceSample {
   /** A point on the route curve in world space. */
   position: readonly [number, number, number];
@@ -36,6 +39,12 @@ export interface SceneryStreamEntry {
   instanceXZ?: Float32Array;
   /** #726 FR7 — the shortest look-ahead this model's kind is requested at, metres. */
   lookaheadFloorMeters?: number;
+  /**
+   * #870 FR4 — the horizontal distance (m) from the route line to this
+   * model's nearest instance. It decides whether the model's `lod0_hq` rung
+   * can ever be drawn, so whether it's worth fetching.
+   */
+  nearestLateralMeters?: number;
 }
 
 /** #726 FR7 — the far silhouettes: horizon strips, landforms, distant islets and the woodland blocks. */
@@ -132,6 +141,48 @@ const nearestDistanceMeters = (
   return bestDist;
 };
 
+/** Horizontal (x,z) distance from `pos` to the polyline through `samples`. */
+export const lateralDistanceMeters = (
+  pos: readonly [number, number, number],
+  samples: readonly CurveDistanceSample[],
+): number => {
+  if (samples.length === 0) return Infinity;
+  let best = Infinity;
+  for (let i = 0; i < samples.length; i += 1) {
+    const a = samples[i]!.position;
+    const b = (samples[i + 1] ?? samples[i]!).position;
+    const ex = b[0] - a[0];
+    const ez = b[2] - a[2];
+    const len2 = ex * ex + ez * ez;
+    const t = len2 > 0 ? Math.min(1, Math.max(0, ((pos[0] - a[0]) * ex + (pos[2] - a[2]) * ez) / len2)) : 0;
+    const dx = a[0] + ex * t - pos[0];
+    const dz = a[2] + ez * t - pos[2];
+    const d = dx * dx + dz * dz;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+};
+
+/**
+ * #870 FR4 — how far off the route line a model's nearest instance may sit
+ * and still be fetched with its HQ rung. HQ draws only for cells within
+ * {@link SCENERY_LOD0_HQ_METRES} of the camera; the camera rides at most a
+ * few metres off the line (side view), so 15 m of margin covers it.
+ */
+export const SCENERY_HQ_FETCH_LATERAL_METRES = SCENERY_LOD0_HQ_METRES + 15;
+
+/**
+ * #870 FR4 — fetch this model's `lod0_hq` rung? Not for a distant
+ * silhouette (`…@far`/`…@mid`, drawn far beyond the HQ ring), nor for a
+ * model whose every instance is too far off the route for the camera ever
+ * to come within the HQ ring. A plan entry without the lateral reads yes.
+ */
+export const wantsHqRung = (id: string, entry: Pick<SceneryStreamEntry, 'nearestLateralMeters'> | undefined): boolean => {
+  if (silhouetteRowOf(id)) return false;
+  const lateral = entry?.nearestLateralMeters;
+  return lateral === undefined || lateral <= SCENERY_HQ_FETCH_LATERAL_METRES;
+};
+
 /**
  * Build the per-model trigger distances, ascending. A model with no instances
  * never triggers (Infinity) since there is nothing to draw.
@@ -142,6 +193,7 @@ export const planSceneryStream = (
 ): SceneryStreamEntry[] => {
   const entries = groups.map((g) => {
     let trigger = Infinity;
+    let lateral = Infinity;
     const distances = new Float64Array(g.instancePositions.length);
     const xz = new Float32Array(g.instancePositions.length * 2);
     g.instancePositions.forEach((p, i) => {
@@ -150,6 +202,8 @@ export const planSceneryStream = (
       xz[i * 2] = p[0];
       xz[i * 2 + 1] = p[2];
       if (d < trigger) trigger = d;
+      const side = lateralDistanceMeters(p, samples);
+      if (side < lateral) lateral = side;
     });
     distances.sort();
     return {
@@ -158,6 +212,7 @@ export const planSceneryStream = (
       instanceDistances: distances,
       instanceXZ: xz,
       lookaheadFloorMeters: streamLookaheadFloorFor(g.id),
+      nearestLateralMeters: lateral,
     };
   });
   entries.sort((a, b) => a.triggerDistanceMeters - b.triggerDistanceMeters);
