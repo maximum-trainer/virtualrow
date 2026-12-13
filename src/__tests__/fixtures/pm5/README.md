@@ -10,16 +10,15 @@ A `golden-*.json` next to each recording carries the expectations derived from t
 {
   "label": "2x500m-60s-rest-230tail",   // short, used as routeId in startSession
   "description": "...",
-  "recordedAt": "2026-12-09T20:00:00Z",
-  "synthetic": true,                     // true = hand-authored, false = real
+  "recordedAt": "2026-12-13T08:00:00Z",
   "summary": {
-    "totalDistance": 1230,               // metres, from the PM5 end-of-row screen
-    "totalErgTime": 226,                 // seconds moving (rest excluded)
-    "averagePace500": 91.87,             // s per 500 m
+    "totalDistance": 1230,               // work metres, from the PM5 / Logbook
+    "totalErgTime": 351.7,               // work seconds (rest excluded)
+    "averagePace500": 142.9,             // s per 500 m
     "intervals": [
-      { "distance": 500, "time": 90, "pace": 90 },
-      { "distance": 500, "time": 90, "pace": 90 },
-      { "distance": 230, "time": 46, "pace": 100 }
+      { "distance": 500, "time": 150.3, "pace": 150.3 },
+      { "distance": 500, "time": 133.3, "pace": 133.3 },
+      { "distance": 230, "time": 68.1, "pace": 148.0 }
     ]
   },
   "frames": [
@@ -37,13 +36,21 @@ A `golden-*.json` next to each recording carries the expectations derived from t
 
 ## Recording a real session
 
-The synthetic file in this folder is a placeholder. The test is only meaningful against a real capture. The step-by-step runbook lives on issue #1124; the short version:
+`recorded-2x500-60rest-230tail.json` is Dan's real row of 2026-12-13 (drag factor 97). To record another, the step-by-step runbook lives on issue #1124; the short version:
 
 1. Serve the recorder: `npx vite tools/pm5-recorder --port 5174`, open `http://localhost:5174` in Chrome (Web Bluetooth needs `localhost` or `https://`).
 2. On the PM5, set up **Variable Intervals**: 500 m with 1:00 rest, 500 m with the shortest rest the monitor allows, 230 m. A programmed workout stops counting when its last interval ends, so the 230 m tail has to be its own interval.
 3. Click **Connect PM5** *before* you start rowing, so the opening frames carry `distance = 0` (`WorkoutService` takes the first distance it sees as its offset).
 4. Row the workout, then click **Stop and download** while the PM5 shows the end-of-row screen. Save as `recorded-2x500-60rest-230tail.json` in this folder.
 5. Copy the PM5's end-of-row numbers into `golden-2x500-60rest-230tail.json` (`session` block) and the recording's `summary` block.
-6. `npx vitest run pm5ReplaySession`. The harness prefers `recorded-*` over `synthetic-*` automatically.
+6. `npx vitest run pm5ReplaySession`.
 
 The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036` and `0x0039` and records each notification's bytes with its `performance.now()` offset.
+
+## What the real PM5 does (2026-12-13 capture)
+
+- `0x0031` elapsed time and distance reset to 0 at the start of each interval; `ReadingNormaliser` rebases them so session totals keep rising.
+- `0x0031` byte 8 is the workout state: 3 = interval rest. During rest the PM5 keeps counting metres (16 m here) and about 5 s, which it leaves out of its totals. The app does the same: session distance, duration and splits are work only, while the live reading (and so the boat) still follows the rest metres.
+- The last work frame of a 500 m interval reads 499.9 m; the next is already rest. A split boundary within 1 m when rest begins closes at the interval end.
+- `0x0039` carries workout totals including rest (1,246 m); only its drag factor is used.
+- `0x0033` bytes 14-16 carry the PM5's own last interval time in 0.1 s (1503 = 150.3 s).

@@ -1,29 +1,29 @@
 {
-  "fixture": "2x500m-60s-rest-230tail",
-  "source": "synthetic (issue #1124 placeholder)",
+  "fixture": "2x500-60rest-230tail",
+  "source": "real PM5, Concept2 Logbook result of the same row (2026-12-13): work 1,230 m in 5:51.7, rest 1:00 / 16 m, overall 1,246 m in 6:51.7",
   "session": {
     "distance": 1230,
-    "duration": 226,
-    "averagePace500": 91.87,
+    "duration": 351.7,
+    "averagePace500": 142.9,
     "averagePace500Tolerance": 0.2,
     "intervals": [
       {
         "distance": 500,
-        "time": 90,
-        "pace": 90
+        "time": 150.3,
+        "pace": 150.3
       },
       {
         "distance": 500,
-        "time": 90,
-        "pace": 90
+        "time": 133.3,
+        "pace": 133.3
       },
       {
         "distance": 230,
-        "time": 46,
-        "pace": 100
+        "time": 68.1,
+        "pace": 148.0
       }
     ],
-    "dragFactor": 128
+    "dragFactor": 97
   },
   "fit": {
     "sport": "rowing",

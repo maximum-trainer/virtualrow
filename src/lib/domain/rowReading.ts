@@ -50,6 +50,8 @@ export interface RawReading {
   peakDriveForce?: number;
   averageDriveForce?: number;
   workPerStroke?: number;
+  /** PM5 says this reading is in an interval's rest (workout state 3). #1124. */
+  resting?: boolean;
   dragFactor?: number;
   averagePace?: number;
   intervals?: number;

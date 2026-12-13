@@ -7,13 +7,12 @@
 // `fitEncoderService` — and asserts the numbers match the monitor's own
 // end-of-row summary.
 //
-// Fixtures live in `src/__tests__/fixtures/pm5/`; see the README there for the
-// schema and the recording procedure. The synthetic placeholder is good
-// enough to shake the harness out while a real recording is being captured;
-// the test logs a `console.info` when running against it so a reader knows.
+// The fixture is a real PM5 capture (2026-12-13) and the golden is that row's
+// Concept2 Logbook result; see `fixtures/pm5/README.md` and the runbook on
+// issue #1124 for how to record another.
 // =============================================================================
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { Decoder, Stream } from '@garmin/fitsdk';
@@ -24,17 +23,8 @@ import {
 
 const FIXTURE_DIR = resolve(__dirname, 'fixtures/pm5');
 
-/**
- * The preferred fixture is a real PM5 capture (`recorded-*.json`); the
- * synthetic placeholder covers the harness while a real one is being made.
- * Whichever is present is what the test runs against.
- */
-function loadRecording(name: string): { recording: PM5Recording; synthetic: boolean } {
-  const real = resolve(FIXTURE_DIR, `recorded-${name}.json`);
-  const synthetic = resolve(FIXTURE_DIR, `synthetic-${name}.json`);
-  const path = existsSync(real) ? real : synthetic;
-  const recording = JSON.parse(readFileSync(path, 'utf8')) as PM5Recording;
-  return { recording, synthetic: recording.synthetic === true };
+function loadRecording(name: string): PM5Recording {
+  return JSON.parse(readFileSync(resolve(FIXTURE_DIR, `recorded-${name}.json`), 'utf8')) as PM5Recording;
 }
 
 interface Golden {
@@ -87,20 +77,12 @@ function decodeFit(bytes: Uint8Array) {
 const FIXTURE = '2x500-60rest-230tail';
 
 describe('#1124 RV-05: end-to-end PM5 replay', () => {
-  const { recording, synthetic } = loadRecording(FIXTURE);
+  const recording = loadRecording(FIXTURE);
   const golden = loadGolden(FIXTURE);
 
-  if (synthetic) {
-    // Flagged once per suite so a reader knows the test is running against
-    // the hand-authored placeholder; swap in a real PM5 capture to tighten
-    // the gate (see `fixtures/pm5/README.md`).
-    console.info(
-      `[#1124] pm5ReplaySession running against SYNTHETIC fixture (${recording.label}); ` +
-        `swap for a real PM5 recording to turn this into the full gate.`,
-    );
-  }
-
   describe('Scenario 1: the app agrees with the monitor', () => {
+    // The real row: the PM5 logs 1,230 m / 351.7 s of work plus 16 m and
+    // ~5 s of rest; totals are work only, like the PM5 (Dan, 2026-12-13).
     it('session distance matches the PM5 summary within 1 m', () => {
       const { session } = replaySession(recording);
       expect(session.distance).toBeGreaterThanOrEqual(golden.session.distance - 1);

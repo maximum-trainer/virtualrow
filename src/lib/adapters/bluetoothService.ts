@@ -385,7 +385,7 @@ export class Concept2BluetoothService {
       const data = msg && msg.data ? msg.data : {};
       // Stateless wire-to-domain fields live in `pm5MessageMap.ts`, so the
       // #1124 replay harness walks recordings through the same mapping.
-      const parsed: Partial<PM5Data> = pm5MessageToData(data);
+      const parsed: Partial<PM5Data> = pm5MessageToData(data, msg?.type);
       // #1178 FR1 — `PM5Data.power` is stroke power only. 0x0033's
       // averagePower is the running workout mean; coalescing the two meant
       // the HUD showed the session average most of the time and only

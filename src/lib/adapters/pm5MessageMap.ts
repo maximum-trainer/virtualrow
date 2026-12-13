@@ -11,6 +11,9 @@
 import type { PM5MessageData } from '../vendor/pm5-base.js';
 import type { PM5Data } from '../types/index';
 
+/** Concept2 BT spec workout state for an interval's rest period. */
+export const PM5_WORKOUT_STATE_INTERVAL_REST = 3;
+
 /**
  * Translate a PM5 wrapper field bag (whatever subset of fields the frame type
  * carried) to the partial `PM5Data` the app merges into its running state.
@@ -19,9 +22,20 @@ import type { PM5Data } from '../types/index';
  * written when present. `Concept2BluetoothService.handlePM5Message` calls it, then adds the
  * stateful parts (stale stroke power, force-curve assembly).
  */
-export function pm5MessageToData(data: PM5MessageData | undefined | null): Partial<PM5Data> {
+export function pm5MessageToData(
+  data: PM5MessageData | undefined | null,
+  type?: string,
+): Partial<PM5Data> {
   const parsed: Partial<PM5Data> = {};
   if (!data) return parsed;
+
+  // 0x0039 carries the workout's totals, not a live reading. On an interval
+  // workout the live frames reset to 0 each interval, so merging the totals
+  // read as a jump of every earlier interval's metres and time (#1124).
+  if (type === 'end-of-workout-summary') {
+    if (data.dragFactor != null) parsed.dragFactor = Number(data.dragFactor);
+    return parsed;
+  }
 
   if (data.currentPace != null) parsed.pace = Number(data.currentPace);
   else if (data.averagePace != null) parsed.pace = Number(data.averagePace);
@@ -45,5 +59,8 @@ export function pm5MessageToData(data: PM5MessageData | undefined | null): Parti
   if (data.strokeCount != null) parsed.strokeCount = Number(data.strokeCount);
   if (data.totalCalories != null) parsed.calories = Number(data.totalCalories);
   if (data.dragFactor != null) parsed.dragFactor = Number(data.dragFactor);
+  if (data.workoutState != null) {
+    parsed.resting = Number(data.workoutState) === PM5_WORKOUT_STATE_INTERVAL_REST;
+  }
   return parsed;
 }
