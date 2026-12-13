@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createFrameGraph, type FrameUniforms, type Pass } from '../frameGraph';
+import {
+  createFrameGraph,
+  FRAME_IN_FLIGHT_TIMEOUT_MS,
+  MAX_FRAMES_IN_FLIGHT,
+  MAX_FRAMES_IN_FLIGHT_KEY,
+  maxFramesInFlight,
+  type FrameUniforms,
+  type Pass,
+} from '../frameGraph';
 import type { GpuFrameTimer } from '../gpuFrameTimer';
 import { mat4 } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
@@ -110,5 +118,59 @@ describe('frameGraph', () => {
     expect(seen[0]?.[0]).toBeCloseTo(0.018, 6);
     expect(seen[0]?.[1]).toBeCloseTo(0.006, 6);
     graph.dispose();
+  });
+});
+
+describe('frames in flight (#1184 / #1146)', () => {
+  /** A device whose GPU finishes each frame only when the test says so. */
+  const slowGpu = () => {
+    const device = makeMockDevice();
+    const done: (() => void)[] = [];
+    (device.queue as unknown as { onSubmittedWorkDone: () => Promise<undefined> }).onSubmittedWorkDone = () =>
+      new Promise<undefined>((resolve) => done.push(() => resolve(undefined)));
+    return { device, finishOldest: () => done.shift()?.() };
+  };
+  const view = {} as GPUTextureView;
+
+  it(`is busy once ${MAX_FRAMES_IN_FLIGHT} submitted frames are still on the GPU, and frees a slot when one finishes`, async () => {
+    const now = 0;
+    const { device, finishOldest } = slowGpu();
+    const graph = createFrameGraph([], null, () => now);
+    expect(graph.busy(now)).toBe(false);
+    for (let i = 1; i < MAX_FRAMES_IN_FLIGHT; i += 1) {
+      graph.run(device, view, view, 4, 4, frame());
+      expect(graph.busy(now)).toBe(false);
+    }
+    graph.run(device, view, view, 4, 4, frame());
+    expect(graph.busy(now)).toBe(true);
+    finishOldest();
+    await Promise.resolve();
+    expect(graph.busy(now)).toBe(false);
+  });
+
+  it('stops counting a frame the GPU never reports done, so the row cannot freeze', () => {
+    const now = 0;
+    const { device } = slowGpu();
+    const graph = createFrameGraph([], null, () => now);
+    for (let i = 0; i < MAX_FRAMES_IN_FLIGHT; i += 1) graph.run(device, view, view, 4, 4, frame());
+    expect(graph.busy(now + FRAME_IN_FLIGHT_TIMEOUT_MS)).toBe(true);
+    expect(graph.busy(now + FRAME_IN_FLIGHT_TIMEOUT_MS + 1)).toBe(false);
+  });
+
+  it('never holds back a device without onSubmittedWorkDone', () => {
+    const device = makeMockDevice();
+    delete (device.queue as unknown as { onSubmittedWorkDone?: unknown }).onSubmittedWorkDone;
+    const graph = createFrameGraph([]);
+    for (let i = 0; i < MAX_FRAMES_IN_FLIGHT + 2; i += 1) graph.run(device, view, view, 4, 4, frame());
+    expect(graph.busy(0)).toBe(false);
+  });
+});
+
+describe('frames-in-flight test seam (#1184)', () => {
+  it('reads an override only where test seams are on, and 0 turns the cap off', () => {
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 5 })).toBe(5);
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 0 })).toBe(0);
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 'x' })).toBe(MAX_FRAMES_IN_FLIGHT);
+    expect(maxFramesInFlight({ [MAX_FRAMES_IN_FLIGHT_KEY]: 5 })).toBe(MAX_FRAMES_IN_FLIGHT);
   });
 });

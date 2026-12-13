@@ -1344,7 +1344,7 @@ export const createRideScene = async (
       // #807 — draw a frame and sample its pixels from the GPU.
       (globalThis as unknown as Record<string, unknown>)[READ_PIXELS_KEY] = (grid = 20, minBrightness = 15) => {
         const result = pixelProbe!.request(grid, minBrightness);
-        frameOnce();
+        frameOnce(true);
         return result;
       };
       (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY] = setConditions;
@@ -1423,7 +1423,8 @@ export const createRideScene = async (
     };
   };
   let firstFrameDrawn = false;
-  const frameOnce = (): void => {
+  const frameOnce = (force = false): void => {
+    if (!force && graph.busy(performance.now())) return; // #1184 — the GPU queue is full.
     drawFrame();
     if (firstFrameDrawn || disposed) return;
     firstFrameDrawn = true;
