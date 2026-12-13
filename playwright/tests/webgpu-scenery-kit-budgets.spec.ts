@@ -52,8 +52,16 @@ const GEOMETRY_BUDGET_BYTES = 80 * 1024 * 1024;
 const FOREST_DRAW_BUDGET: Record<'basic' | 'medium', number> = { basic: 8, medium: 8 };
 /** #287: GLB fetches in flight at once before a static host answers 503. */
 const MAX_GLB_IN_FLIGHT = 20;
-/** #332: what a short row may download in scenery models. */
+/** #332: what a short row may download in scenery models (base, LOD1 and far rungs). */
 const GLB_BYTES_BUDGET = 4 * 1024 * 1024;
+/**
+ * #870 / #973 (Dan, 13 Dec 2026): the near-detail `.lod0_hq.glb` files that
+ * only high and extra-high fetch have their own allowance. The 4 MiB cap
+ * predates the HQ rung. On the laptop (13 Dec 2026), the start window's
+ * base models came to ~2.5 MB and its 21 HQ files to 2.1 MB.
+ */
+const HQ_GLB_BYTES_BUDGET = 2.5 * 1024 * 1024;
+const isHqGlb = (url: string): boolean => /\.lod0_hq\.glb(\?|$)/.test(url);
 
 const METERS_PER_DEGREE_LAT = 111_195;
 
@@ -217,17 +225,22 @@ test('a short row fetches a few compressed models, a few at a time (#870 FR4, FR
   }
 
   const total = glbs.reduce((sum, glb) => sum + glb.bytes, 0);
+  const hqTotal = glbs.filter((glb) => isHqGlb(glb.url)).reduce((sum, glb) => sum + glb.bytes, 0);
+  const baseTotal = total - hqTotal;
   const scenery = await readScenery(page);
   testInfo.annotations.push({
     type: 'kit-download',
-    description: `${glbs.length} GLBs, ${(total / 1024 / 1024).toFixed(2)} MB, peak ${peak} in flight`,
+    description: `${glbs.length} GLBs, ${(total / 1024 / 1024).toFixed(2)} MB (base ${(baseTotal / 1024 / 1024).toFixed(2)}, HQ ${(hqTotal / 1024 / 1024).toFixed(2)}), peak ${peak} in flight`,
   });
 
   expect(glbs.length, 'the row downloaded no kit models').toBeGreaterThan(0);
   expect(scenery?.failedIds ?? [], 'kit models that failed to load').toEqual([]);
   expect(peak, `${peak} GLB fetches in flight at once`).toBeLessThanOrEqual(MAX_GLB_IN_FLIGHT);
-  expect(total, `the row pulled ${(total / 1024 / 1024).toFixed(2)} MB of scenery`).toBeLessThanOrEqual(
+  expect(baseTotal, `the row pulled ${(baseTotal / 1024 / 1024).toFixed(2)} MB of base scenery models`).toBeLessThanOrEqual(
     GLB_BYTES_BUDGET,
+  );
+  expect(hqTotal, `the row pulled ${(hqTotal / 1024 / 1024).toFixed(2)} MB of HQ models`).toBeLessThanOrEqual(
+    HQ_GLB_BYTES_BUDGET,
   );
 
   // Every model is meshopt-encoded. A GLB lists its extensions in the JSON
