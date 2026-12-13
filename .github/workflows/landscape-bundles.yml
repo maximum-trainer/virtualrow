@@ -12,8 +12,9 @@ name: Landscape bundles (#1181)
 # deploy-pages.yml copies that branch into the site on every deploy, at
 # /virtualrow/landscape/. After publishing, this workflow re-runs the deploy.
 #
-# Daily at 00:00 UTC, incremental: a course is re-baked when its rownative file changed or
-# its bundle is over 30 days old (FR7: monthly refresh, client limit 180 days).
+# Daily at 00:00 UTC, incremental (Dan 12-13): new courses first, then courses with no
+# published bundle, then edited courses. A course refreshed in the past 90 days is left
+# out; an unchanged bundle is refreshed last once it is 150 days old (client limit 180).
 # Run it by hand (Actions → Landscape bundles → Run workflow, on main) for a
 # full rebuild (`force`) or a few courses (`courses`). On a pull request that
 # touches the bake, it bakes a few courses as a check and publishes nothing.
@@ -170,7 +171,7 @@ jobs:
       - name: Bake
         run: |
           set -eu
-          args="--shard ${{ matrix.shard }}/8 --out out/${BUNDLE_SCHEMA} --existing existing/${BUNDLE_SCHEMA} --max-age-days 30 --report out/report-${{ matrix.shard }}.json"
+          args="--shard ${{ matrix.shard }}/8 --out out/${BUNDLE_SCHEMA} --existing existing/${BUNDLE_SCHEMA} --report out/report-${{ matrix.shard }}.json"
           if [ "${{ github.event_name }}" = "push" ]; then
             if [ -z "${{ steps.changed.outputs.courses }}" ]; then echo "The catalogue change added or edited no course: nothing to bake."; exit 0; fi
             args="$args --courses ${{ steps.changed.outputs.courses }}"
