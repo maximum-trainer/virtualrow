@@ -39,6 +39,8 @@ on:
       - 'src/lib/adapters/landscapeBundle.ts'
       - 'scripts/landscapeBundlePack.ts'
       - 'src/__tests__/landscapeBundleContract.test.ts'
+      - 'scripts/landscapeBakeLog.mjs'
+      - 'scripts/landscape-bake-issue-log.mjs'
       - '.github/workflows/landscape-bundles.yml'
       - 'scripts/landmark-coverage.mjs'
       - 'src/lib/scenery/landmarkCoverage.ts'
@@ -84,6 +86,14 @@ jobs:
       - name: Summarize
         if: always()
         run: node scripts/landscape-bundle-report.mjs out/report.json >> "$GITHUB_STEP_SUMMARY"
+
+      # Dan 12-13: what the error-log issue would say for these two courses.
+      # A PR never writes the issue.
+      - name: Error log preview
+        if: always() && hashFiles('out/report.json') != ''
+        run: |
+          node scripts/landscape-bake-issue-log.mjs --courses-only 142,1 --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --body out/bake-log.md --comment out/bake-run.md out/report.json
+          { echo; cat out/bake-run.md; } >> "$GITHUB_STEP_SUMMARY"
 
       # #1194: the coverage report on the two check courses, so a change to
       # the bake or the report shows its output before it reaches main.
@@ -158,6 +168,8 @@ jobs:
     permissions:
       contents: write
       actions: write
+      # Dan 12-13: the bake error log issue.
+      issues: write
     steps:
       - uses: actions/checkout@v7
 
@@ -215,6 +227,36 @@ jobs:
           shopt -s nullglob
           reports=(shards/report-*.json)
           if [ ${#reports[@]} -gt 0 ]; then node scripts/landscape-bundle-report.mjs "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      # Dan 12-13: every failed request to rownative, Overpass and Open-Meteo
+      # goes into one issue (label landscape-bake-log) for investigation. The
+      # body is rewritten each run with what is wrong now (courses with no
+      # bundle, bundles baked incomplete, errors grouped); each run also
+      # comments its own summary. Never blocks the publish.
+      - name: Update the bake error log issue
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          shopt -s nullglob
+          reports=(shards/report-*.json)
+          if [ ${#reports[@]} -eq 0 ]; then echo "No shard reports: nothing to log."; exit 0; fi
+          node scripts/landscape-bake-issue-log.mjs --index "published/${BUNDLE_SCHEMA}/index.json" --run-url "$RUN_URL" --body bake-log.md --comment bake-run.md "${reports[@]}"
+          label=landscape-bake-log
+          if ! gh api "repos/${GITHUB_REPOSITORY}/labels/${label}" >/dev/null 2>&1; then
+            gh api "repos/${GITHUB_REPOSITORY}/labels" -f name="$label" -f color=d93f0b -f description="Landscape bundle bake errors (#1181)" >/dev/null
+          fi
+          number=$(gh api "repos/${GITHUB_REPOSITORY}/issues?labels=${label}&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            number=$(gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="Landscape bake error log" -F body=@bake-log.md -f "labels[]=${label}" --jq .number)
+          else
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${number}" -F body=@bake-log.md >/dev/null
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${number}/comments" -F body=@bake-run.md >/dev/null
+          echo "Error log: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/issues/${number}" >> "$GITHUB_STEP_SUMMARY"
 
       # #1194 FR1 (Dan 12-12: publish from the bake): write the landmark
       # coverage report from the merged bundles. A top-20 course with a

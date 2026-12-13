@@ -142,6 +142,30 @@ landmarks out to 2 km), and the bakes ask the server for `[timeout:180]`
 (`OVERPASS_BAKE_TIMEOUT_S`) where a browser asks for 40 s, so dense city
 centres such as Boston's bake their skyline.
 
+### The error log issue (Dan, 12-13)
+
+Every request the bake makes that fails, to the rownative mirror, Overpass or
+Open-Meteo, is recorded on the course's report (`errors`: source, endpoint,
+HTTP status, message and the bake stage). This covers a thrown fetch (with
+its cause, e.g. `getaddrinfo ENOTFOUND`), an HTTP error with the start of its
+body, and an Overpass 200 that is not the answer (kumi's XML "no database"
+page, a `runtime error` remark).
+
+The publish job turns the shards' reports into one GitHub issue labelled
+`landscape-bake-log` (`scripts/landscape-bake-issue-log.mjs`, pure logic in
+`scripts/landscapeBakeLog.mjs`):
+
+- the **body** is rewritten each run with what is wrong now: catalogue
+  courses with no bundle (with their last error), bundles this run baked
+  incomplete (no elevation, empty land cover or built form), published
+  bundles with no elevation (from `index.json`), and this run's errors
+  grouped by source, endpoint and message;
+- each run adds a **comment** with its counts and failed courses.
+
+Close the issue once the log is empty; the next run with errors opens a new
+one. A PR's bake check prints the same comment in its job summary and never
+writes the issue.
+
 ## Checking a bundle
 
 ```bash
