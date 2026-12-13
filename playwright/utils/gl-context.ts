@@ -68,7 +68,7 @@ export const restoreContext = (page: Page): Promise<boolean> =>
  * `expectSceneAlive` asks each canvas whether its context is lost, and
  * RouteMap re-asks its own canvas for a 2D context about once a second.
  */
-export const countContextsFrom = (page: Page): Promise<void> =>
+export const countContextsFrom = (page: Page): Promise<unknown> =>
   page.addInitScript(() => {
     window.__TEST_CTX_LOG = [];
     const seen = new WeakMap<HTMLCanvasElement, Set<string>>();
