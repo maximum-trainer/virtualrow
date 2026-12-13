@@ -141,6 +141,7 @@ function setup(
       endSession: vi.fn(() => current),
       setLoopActive: vi.fn(),
       setReversibleActive: vi.fn(),
+      setStartDirection: vi.fn(),
       updateWorkoutProgress: vi.fn(),
     },
     bluetoothService: pm5,
@@ -495,6 +496,14 @@ describe('RideSessionStore', () => {
     // A `route` target over the same route is one lap and never turns around.
     ride.setLoop({ enabled: true, target: { kind: 'route' } });
     expect(deps.workoutService.setReversibleActive).toHaveBeenLastCalledWith(false);
+  });
+
+  it('setDirection tells the sampler, so a reverse row records from the route end (#955)', () => {
+    const { ride, deps } = setup({ route: route(2) });
+    ride.setDirection('reverse');
+    expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(-1);
+    ride.setDirection('forward');
+    expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(1);
   });
 
   it('completedLaps reports whole laps on the row the summary shows (#647 D7)', () => {
