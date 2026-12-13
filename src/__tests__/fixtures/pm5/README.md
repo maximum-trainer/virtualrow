@@ -45,7 +45,7 @@ A `golden-*.json` next to each recording carries the expectations derived from t
 5. Copy the PM5's end-of-row numbers into `golden-2x500-60rest-230tail.json` (`session` block) and the recording's `summary` block.
 6. `npx vitest run pm5ReplaySession`.
 
-The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036` and `0x0039` and records each notification's bytes with its `performance.now()` offset.
+The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036`, `0x0039`, and since #1137 the force curves `0x003D` and `0x0043` and records each notification's bytes with its `performance.now()` offset.
 
 ## What the real PM5 does (2026-12-13 capture)
 
@@ -54,3 +54,7 @@ The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036` and 
 - The last work frame of a 500 m interval reads 499.9 m; the next is already rest. A split boundary within 1 m when rest begins closes at the interval end.
 - `0x0039` carries workout totals including rest (1,246 m); only its drag factor is used.
 - `0x0033` bytes 14-16 carry the PM5's own last interval time in 0.1 s (1503 = 150.3 s).
+
+## Force curves (#1137)
+
+`pm5ReplayForceCurve.test.ts` reassembles every `0x003D` curve in any `recorded-*.json` with the app's own decoder and checks each has the PM5's declared point count and a peak within 2% of the stroke's `peakDriveForce` (`0x0035`). It skips until a recording has `0x003D` frames: the 2026-12-13 capture predates the recorder change. Any short row will do (20 strokes is plenty), saved as `recorded-force-curve.json`.
