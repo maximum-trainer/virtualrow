@@ -86,7 +86,7 @@ export const queryBounds = (query: string): OverpassBounds | null => {
   };
   for (const match of query.matchAll(/around:\s*([-\d.,\s]+)/g)) {
     const numbers = (match[1]?.match(NUMBER) ?? []).map(Number).slice(1);
-    for (let i = 0; i + 1 < numbers.length; i += 2) add(numbers[i] as number, numbers[i + 1] as number);
+    for (let i = 0; i + 1 < numbers.length; i += 2) add(numbers[i]!, numbers[i + 1]!);
   }
   for (const match of query.matchAll(/\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/g)) {
     add(Number(match[1]), Number(match[2]));
