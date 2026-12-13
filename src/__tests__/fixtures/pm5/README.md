@@ -54,3 +54,7 @@ The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036` and 
 - The last work frame of a 500 m interval reads 499.9 m; the next is already rest. A split boundary within 1 m when rest begins closes at the interval end.
 - `0x0039` carries workout totals including rest (1,246 m); only its drag factor is used.
 - `0x0033` bytes 14-16 carry the PM5's own last interval time in 0.1 s (1503 = 150.3 s).
+
+## Playwright variant
+
+`playwright/tests/pm5-replay.spec.ts` sends the same recording through the WebSocket simulator (`pm5-raw` messages, 20x speed) into the running app, so the browser path (mock BLE, `pm5-base`, `Concept2BluetoothService`, `WorkoutService`) is checked against the same golden. It found a bug the Vitest harness could not: the live adapter reuses one mutable `PM5Data`, so the previous reading's `raw` is the current one.

@@ -95,6 +95,9 @@ export class WorkoutService {
   private restSeconds = 0;
   private lastWorkDistance = 0;
   private lastWorkTimeSec = 0;
+  // Kept as a value: the live adapter hands over one mutable PM5Data, so the
+  // previous reading's `raw` is the same object as this one's.
+  private lastResting = false;
 
   /**
    * Tell the sampler whether the current row is intentionally looping (#647
@@ -174,6 +177,7 @@ export class WorkoutService {
     this.restSeconds = 0;
     this.lastWorkDistance = 0;
     this.lastWorkTimeSec = 0;
+    this.lastResting = false;
     this.isPaused = false;
     this.sampler.start(routeCoordinates);
     session.samples = this.sampler.getSamples();
@@ -245,6 +249,7 @@ export class WorkoutService {
     this.restSeconds = 0;
     this.lastWorkDistance = 0;
     this.lastWorkTimeSec = 0;
+    this.lastResting = false;
     this.isPaused = false;
     try {
       if (typeof window !== 'undefined') {
@@ -333,8 +338,9 @@ export class WorkoutService {
     const previousTimeSec = this.lastWorkTimeSec;
     this.lastWorkDistance = sessionDistance;
     this.lastWorkTimeSec = workTimeSec;
-    const intervalEnded =
-      reading.raw.resting === true && previousReading != null && previousReading.raw.resting !== true;
+    const resting = reading.raw.resting === true;
+    const intervalEnded = resting && previousReading != null && !this.lastResting;
+    this.lastResting = resting;
     const splitReach = this.currentSession.distance + (intervalEnded ? INTERVAL_END_SNAP_METRES : 0);
     while (true) {
       const lastSplit = this.currentSession.splits[this.currentSession.splits.length - 1];
