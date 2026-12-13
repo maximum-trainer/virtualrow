@@ -77,7 +77,7 @@ describe('ChallengesService.listChallenges', () => {
     await service.listChallenges('upcoming');
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    const [url] = fetchImpl.mock.calls[0];
+    const [url] = fetchImpl.mock.calls[0]!;
     expect(url).toBe('https://rownative.icu/api/challenges?status=upcoming');
   });
 

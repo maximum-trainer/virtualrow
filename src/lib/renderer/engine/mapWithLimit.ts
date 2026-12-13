@@ -9,7 +9,7 @@ export const mapWithLimit = async <T>(items: readonly T[], limit: number, fn: (i
     while (next < items.length) {
       const item = items[next];
       next += 1;
-      await fn(item);
+      await fn(item!);
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));

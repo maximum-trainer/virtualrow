@@ -92,11 +92,11 @@ export const distanceTicks = (points: readonly MetrePoint[], stepM: number): Dis
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
-    const seg = Math.hypot(b.x - a.x, b.y - a.y);
+    const seg = Math.hypot(b!.x - a!.x, b!.y - a!.y);
     if (seg <= 0) continue;
     while (travelled + seg > next) {
       const t = (next - travelled) / seg;
-      ticks.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, km: next / 1000 });
+      ticks.push({ x: a!.x + (b!.x - a!.x) * t, y: a!.y + (b!.y - a!.y) * t, km: next / 1000 });
       next += stepM;
     }
     travelled += seg;
@@ -107,7 +107,7 @@ export const distanceTicks = (points: readonly MetrePoint[], stepM: number): Dis
 export const polylineLength = (points: readonly MetrePoint[]): number => {
   let total = 0;
   for (let i = 1; i < points.length; i++) {
-    total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    total += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
   }
   return total;
 };
@@ -124,8 +124,8 @@ const tracePath = (
   to = pts.length - 1,
 ) => {
   ctx.beginPath();
-  ctx.moveTo(pts[from].x, pts[from].y);
-  for (let i = from + 1; i <= to; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.moveTo(pts[from]!.x, pts[from]!.y);
+  for (let i = from + 1; i <= to; i++) ctx.lineTo(pts[i]!.x, pts[i]!.y);
 };
 
 const strokeLine = (ctx: CanvasRenderingContext2D, colour: string, width: number) => {
@@ -270,16 +270,16 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
   // Start and finish.
   const start = px[0];
   const end = px[last];
-  marker(ctx, end.x, end.y, 8, ROUTE_MAP_COLOURS.finish);
-  marker(ctx, start.x, start.y, 8, ROUTE_MAP_COLOURS.start);
+  marker(ctx, end!.x, end!.y, 8, ROUTE_MAP_COLOURS.finish);
+  marker(ctx, start!.x, start!.y, 8, ROUTE_MAP_COLOURS.start);
   const labelFont = highlightMode ? 'bold 10px sans-serif' : 'bold 12px sans-serif';
   const labels: string[] = [];
-  if (Math.hypot(end.x - start.x, end.y - start.y) < SHARED_LABEL_PX) {
-    haloText(ctx, 'Start / Finish', start.x, start.y - 12, labelFont);
+  if (Math.hypot(end!.x - start!.x, end!.y - start!.y) < SHARED_LABEL_PX) {
+    haloText(ctx, 'Start / Finish', start!.x, start!.y - 12, labelFont);
     labels.push('Start / Finish');
   } else {
-    haloText(ctx, 'Start', start.x, start.y - 12, labelFont);
-    haloText(ctx, 'Finish', end.x, end.y - 12, labelFont);
+    haloText(ctx, 'Start', start!.x, start!.y - 12, labelFont);
+    haloText(ctx, 'Finish', end!.x, end!.y - 12, labelFont);
     labels.push('Start', 'Finish');
   }
 
@@ -290,8 +290,8 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
   const labelFontPx = highlightMode ? 10 : 12;
   const endBox = (text: string, x: number, y: number): LabelBox => ({ x, y: y - 12, width: estimateLabelWidth(text, labelFontPx), height: labelFontPx });
   const taken: LabelBox[] = labels.length === 1
-    ? [endBox(labels[0]!, start.x, start.y)]
-    : [endBox('Start', start.x, start.y), endBox('Finish', end.x, end.y)];
+    ? [endBox(labels[0]!, start!.x, start!.y)]
+    : [endBox('Start', start!.x, start!.y), endBox('Finish', end!.x, end!.y)];
   const placeList = (input.places ?? []).map((place) => ({ place, p: toCanvas(place.x, place.y) }));
   const fits = fitLabels(
     placeList.map(({ place, p }) => ({
@@ -316,9 +316,9 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
   // The rower's position.
   if (splitIndex > 0) {
     const current = px[splitIndex];
-    marker(ctx, current.x, current.y, 10, '#fbbf24');
+    marker(ctx, current!.x, current!.y, 10, '#fbbf24');
     ctx.beginPath();
-    ctx.arc(current.x, current.y, 4, 0, Math.PI * 2);
+    ctx.arc(current!.x, current!.y, 4, 0, Math.PI * 2);
     ctx.fillStyle = '#f59e0b';
     ctx.fill();
   }

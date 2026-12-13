@@ -158,7 +158,7 @@ describe('drawRouteMap (#738)', () => {
 // #752 FR2: a leg of a gates-only course that crosses land is drawn dashed.
 describe('drawRouteMap land crossings (#752 FR2)', () => {
   it('draws each land-crossing leg dashed in the warning colour, then clears the dash', () => {
-    const r = draw(COURSE, { landLegs: [{ from: COURSE[0], to: COURSE[1] }] });
+    const r = draw(COURSE, { landLegs: [{ from: COURSE[0]!, to: COURSE[1]! }] });
     const dashes = r.calls.filter((c) => c.op === 'setLineDash');
     expect(dashes.map((c) => (c.args[0] as number[]).length > 0)).toEqual([true, false]);
     const dashed = r.calls.filter((c) => c.op === 'stroke' && c.strokeStyle === ROUTE_MAP_COLOURS.landCrossing);

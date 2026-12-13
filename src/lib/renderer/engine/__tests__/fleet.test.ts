@@ -193,14 +193,14 @@ describe('#577 D6b fleetHullTintFor — per-member palette variation', () => {
     const seed = excluded; // seed % 8 = 3
     const tint = fleetHullTintFor(seed, excluded);
     const expected = FLEET_HULL_PALETTE[(excluded + 1) % FLEET_HULL_PALETTE.length];
-    expect(Array.from(tint)).toEqual(Array.from(expected));
+    expect(Array.from(tint)).toEqual(Array.from(expected!));
   });
 
   it('leaves non-matching seeds unaffected by the exclusion', () => {
     const excluded = 3;
     const seed = 5; // 5 % 8 = 5, not excluded
     const tint = fleetHullTintFor(seed, excluded);
-    expect(Array.from(tint)).toEqual(Array.from(FLEET_HULL_PALETTE[5]));
+    expect(Array.from(tint)).toEqual(Array.from(FLEET_HULL_PALETTE[5]!));
   });
 
   it('a fleet of 8 gets 8 distinct hull tints across common routeIds', () => {
@@ -218,7 +218,7 @@ describe('#577 D6b fleetPaletteIndexForColor — map the player top to a palette
   it('returns the exact palette index for an exact palette entry', () => {
     for (let i = 0; i < FLEET_HULL_PALETTE.length; i += 1) {
       const c = FLEET_HULL_PALETTE[i];
-      const rgba: [number, number, number, number] = [c![0], c![1], c![2], 1];
+      const rgba: [number, number, number, number] = [c![0]!, c![1]!, c![2]!, 1];
       expect(fleetPaletteIndexForColor(rgba)).toBe(i);
     }
   });
@@ -236,16 +236,16 @@ describe('#577 D6b fleetPaletteIndexForColor — map the player top to a palette
     // lands on the excluded index.
     for (let playerIndex = 0; playerIndex < FLEET_HULL_PALETTE.length; playerIndex += 1) {
       const playerTop: [number, number, number, number] = [
-        FLEET_HULL_PALETTE[playerIndex]![0],
-        FLEET_HULL_PALETTE[playerIndex]![1],
-        FLEET_HULL_PALETTE[playerIndex]![2],
+        FLEET_HULL_PALETTE[playerIndex]![0]!,
+        FLEET_HULL_PALETTE[playerIndex]![1]!,
+        FLEET_HULL_PALETTE[playerIndex]![2]!,
         1,
       ];
       const excludeIndex = fleetPaletteIndexForColor(playerTop);
       expect(excludeIndex).toBe(playerIndex);
       for (let seed = 0; seed < FLEET_HULL_PALETTE.length; seed += 1) {
         const tint = fleetHullTintFor(seed, excludeIndex);
-        expect(Array.from(tint)).not.toEqual(Array.from(FLEET_HULL_PALETTE[playerIndex]));
+        expect(Array.from(tint)).not.toEqual(Array.from(FLEET_HULL_PALETTE[playerIndex]!));
       }
     }
   });

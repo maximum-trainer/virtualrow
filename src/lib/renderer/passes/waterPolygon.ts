@@ -82,7 +82,7 @@ function tessellateAll(
     positionChunks.push(mesh.positions);
     const offsetIndices = new Uint32Array(mesh.indices.length);
     for (let i = 0; i < mesh.indices.length; i++) {
-      offsetIndices[i] = mesh.indices[i] + vertexOffset;
+      offsetIndices[i] = mesh.indices[i]! + vertexOffset;
     }
     indexChunks.push(offsetIndices);
     vertexOffset += mesh.positions.length / 3;

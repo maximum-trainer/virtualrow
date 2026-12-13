@@ -24,7 +24,7 @@ const fakeFetch = (async (input: RequestInfo | URL) => {
     const n = new URL(url).searchParams.get('latitude')!.split(',').length;
     return json({ elevation: Array.from({ length: n }, () => 1) });
   }
-  const { lat, lng } = route[0];
+  const { lat, lng } = route[0]!;
   const square = (d: number) => [
     { lat: lat + d, lon: lng + d },
     { lat: lat + d, lon: lng + 2 * d },

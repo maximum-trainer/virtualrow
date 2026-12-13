@@ -55,11 +55,11 @@ export const DEFAULT_BLADE_ACCENT = 'white';
 
 /** #650 FR8 — the authored scull colours: the first option of each boat palette. */
 export const DEFAULT_SCULL_APPEARANCE: Record<BoatSlot, string> = {
-  hull: BOAT_SLOT_PALETTE.hull[0].id,
-  hullUnderside: BOAT_SLOT_PALETTE.hullUnderside[0].id,
-  riggers: BOAT_SLOT_PALETTE.riggers[0].id,
-  oarShaft: BOAT_SLOT_PALETTE.oarShaft[0].id,
-  oarBlade: BOAT_SLOT_PALETTE.oarBlade[0].id,
+  hull: BOAT_SLOT_PALETTE.hull[0]!.id,
+  hullUnderside: BOAT_SLOT_PALETTE.hullUnderside[0]!.id,
+  riggers: BOAT_SLOT_PALETTE.riggers[0]!.id,
+  oarShaft: BOAT_SLOT_PALETTE.oarShaft[0]!.id,
+  oarBlade: BOAT_SLOT_PALETTE.oarBlade[0]!.id,
 };
 
 /** The baked-in look (`scripts/build_crew.py:54`) — unchanged on a cold load (D7). */

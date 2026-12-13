@@ -138,7 +138,7 @@ describe('RowBreakdown', () => {
       await fireEvent.click(screen.getByRole('button', { name: /share/i }));
 
       await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
-      const [blob, type, name] = download.mock.calls[0];
+      const [blob, type, name] = download.mock.calls[0]!;
       expect(blob).toBeInstanceOf(Blob);
       expect((blob as Blob).type).toBe('image/png');
       expect(type).toBe('image/png');

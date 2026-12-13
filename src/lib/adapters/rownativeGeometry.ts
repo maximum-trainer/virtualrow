@@ -229,7 +229,7 @@ function centroid(points: Coordinate[]): Coordinate | null {
 /** Drop a polygon's repeated closing vertex so vertex counts are comparable. */
 function dropClosingVertex(vertices: Coordinate[]): Coordinate[] {
   const last = vertices.length - 1;
-  if (last > 0 && vertices[0].lat === vertices[last].lat && vertices[0].lng === vertices[last].lng) {
+  if (last > 0 && vertices[0]!.lat === vertices[last]!.lat && vertices[0]!.lng === vertices[last]!.lng) {
     return vertices.slice(0, last);
   }
   return vertices;
@@ -313,7 +313,7 @@ function cyclicAscendingCount(orders: number[]): number {
   if (orders.length < 2) return 0;
   let ascending = 0;
   for (let i = 0; i < orders.length; i++) {
-    if (orders[(i + 1) % orders.length] > orders[i]) ascending++;
+    if (orders[(i + 1) % orders.length]! > orders[i]!) ascending++;
   }
   return ascending;
 }
@@ -563,7 +563,7 @@ async function resolveLine(
     if (passing.length > 0) {
       const [best] = passing;
       for (const other of evaluated) {
-        if (other.candidate === best.candidate) continue;
+        if (other.candidate === best!.candidate) continue;
         warnings.push(
           other.fit.ok
             ? `Ignored alternative traced path "${other.candidate.name}".`
@@ -571,9 +571,9 @@ async function resolveLine(
         );
       }
       return {
-        coordinates: best.fit.coordinates,
+        coordinates: best!.fit.coordinates,
         source: 'polygon-path',
-        confidence: confidenceFor(best.fit.meanOffsetMeters),
+        confidence: confidenceFor(best!.fit.meanOffsetMeters),
         gates: gateCenters,
         warnings,
       };

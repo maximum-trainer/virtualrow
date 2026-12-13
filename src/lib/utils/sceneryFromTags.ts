@@ -55,45 +55,45 @@ const RESIDENTIAL_BUILDINGS = new Set([
 export const mapOsmTagsToSceneryProfile = (
   tags: Record<string, string> = {},
 ): SceneryProfile => {
-  if (tags.landuse === 'forest' || tags.natural === 'wood') {
-    return tags.leaf_type === 'needleleaved' ? 'forest-high' : 'woodland';
+  if (tags['landuse'] === 'forest' || tags['natural'] === 'wood') {
+    return tags['leaf_type'] === 'needleleaved' ? 'forest-high' : 'woodland';
   }
-  if (SCRUB_NATURAL.has(tags.natural ?? '') || SCRUB_LANDUSE.has(tags.landuse ?? '')) {
+  if (SCRUB_NATURAL.has(tags['natural'] ?? '') || SCRUB_LANDUSE.has(tags['landuse'] ?? '')) {
     return 'scrub';
   }
-  if (tags.natural === 'beach' || tags.natural === 'sand') return 'beach';
-  if (tags.natural === 'wetland') return 'wetland';
+  if (tags['natural'] === 'beach' || tags['natural'] === 'sand') return 'beach';
+  if (tags['natural'] === 'wetland') return 'wetland';
 
-  if (tags.place === 'city') return 'small-city';
-  if (tags.place === 'town' || tags.place === 'suburb') return 'town';
-  if (tags.place === 'village' || tags.place === 'hamlet') return 'village';
+  if (tags['place'] === 'city') return 'small-city';
+  if (tags['place'] === 'town' || tags['place'] === 'suburb') return 'town';
+  if (tags['place'] === 'village' || tags['place'] === 'hamlet') return 'village';
 
   if (
-    tags.landuse === 'residential' ||
-    RESIDENTIAL_BUILDINGS.has(tags.building ?? '')
+    tags['landuse'] === 'residential' ||
+    RESIDENTIAL_BUILDINGS.has(tags['building'] ?? '')
   ) {
     return 'residential';
   }
 
-  if (tags.landuse === 'commercial' || tags.landuse === 'industrial') {
+  if (tags['landuse'] === 'commercial' || tags['landuse'] === 'industrial') {
     return 'commercial';
   }
 
-  if (PARKLAND.has(tags.leisure ?? '') || PARKLAND_LANDUSE.has(tags.landuse ?? '')) {
+  if (PARKLAND.has(tags['leisure'] ?? '') || PARKLAND_LANDUSE.has(tags['landuse'] ?? '')) {
     return 'parkland';
   }
 
-  if (tags.landuse === 'orchard' || tags.landuse === 'vineyard') return 'orchard';
+  if (tags['landuse'] === 'orchard' || tags['landuse'] === 'vineyard') return 'orchard';
 
   if (
-    tags.landuse === 'farmland' ||
-    tags.landuse === 'grass' ||
-    tags.landuse === 'meadow'
+    tags['landuse'] === 'farmland' ||
+    tags['landuse'] === 'grass' ||
+    tags['landuse'] === 'meadow'
   ) {
     return 'farmland';
   }
 
-  if (tags.building) return 'commercial';
+  if (tags['building']) return 'commercial';
 
   return 'fallback';
 };

@@ -23,13 +23,13 @@ export interface CachedElevation {
 export interface LandscapeRecord {
   key: string;
   savedAt: number;
-  usedAt?: number;
-  bytes?: number;
-  elevation?: CachedElevation;
-  landCover?: LandCoverFeature[];
-  built?: BuiltForm;
+  usedAt?: number | undefined;
+  bytes?: number | undefined;
+  elevation?: CachedElevation | undefined;
+  landCover?: LandCoverFeature[] | undefined;
+  built?: BuiltForm | undefined;
   /** #1233 AC3 — set on records written once Overpass failure remarks are recognised. */
-  overpassCheck?: number;
+  overpassCheck?: number | undefined;
 }
 
 /** The storage the cache sits on: IndexedDB in the browser, a Map in tests. */

@@ -247,17 +247,17 @@ const rotationX = (rad: number): number[] => {
 };
 
 const mul3 = (r: number[], v: Vec3): Vec3 => [
-  r[0] * v[0] + r[1] * v[1] + r[2] * v[2],
-  r[3] * v[0] + r[4] * v[1] + r[5] * v[2],
-  r[6] * v[0] + r[7] * v[1] + r[8] * v[2],
+  r[0]! * v[0] + r[1]! * v[1] + r[2]! * v[2],
+  r[3]! * v[0] + r[4]! * v[1] + r[5]! * v[2],
+  r[6]! * v[0] + r[7]! * v[1] + r[8]! * v[2],
 ];
 
 /** The affine map p -> to + R (p - from), as a column-major mat4. */
 const pivotMatrix = (r: number[], from: Vec3, to: Vec3): Float32Array => {
   const m = identity();
-  m[0] = r[0]; m[4] = r[1]; m[8] = r[2];
-  m[1] = r[3]; m[5] = r[4]; m[9] = r[5];
-  m[2] = r[6]; m[6] = r[7]; m[10] = r[8];
+  m[0] = r[0]!; m[4] = r[1]!; m[8] = r[2]!;
+  m[1] = r[3]!; m[5] = r[4]!; m[9] = r[5]!;
+  m[2] = r[6]!; m[6] = r[7]!; m[10] = r[8]!;
   const t = sub(to, mul3(r, from));
   m[12] = t[0]; m[13] = t[1]; m[14] = t[2];
   return m;
@@ -351,7 +351,7 @@ const conjugateHalfTurnY = (m: Float32Array): Float32Array => {
   const sign = [-1, 1, -1, 1];
   for (let col = 0; col < 4; col += 1) {
     for (let row = 0; row < 4; row += 1) {
-      out[col * 4 + row] = sign[row] * m[col * 4 + row] * sign[col];
+      out[col * 4 + row] = sign[row]! * m[col * 4 + row]! * sign[col]!;
     }
   }
   return out;

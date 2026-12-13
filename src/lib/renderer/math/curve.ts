@@ -62,7 +62,7 @@ export class RouteCurve {
     if (closed && points.length >= 4) {
       const first = points[0];
       const last = points[points.length - 1];
-      const gap = Math.hypot(last[0] - first[0], last[1] - first[1], last[2] - first[2]);
+      const gap = Math.hypot(last![0]! - first![0]!, last![1]! - first![1]!, last![2]! - first![2]!);
       this.pts = gap <= CLOSED_LOOP_DUPLICATE_TOLERANCE ? points.slice(0, -1) : points;
     } else {
       this.pts = points;
@@ -78,7 +78,7 @@ export class RouteCurve {
   get lengthMeters(): number {
     if (this.pts.length < 2) return 0;
     const table = this.lengthTable();
-    return table[table.length - 1];
+    return table[table.length - 1]!;
   }
 
   /**
@@ -107,19 +107,19 @@ export class RouteCurve {
     const table = this.lengthTable();
     const last = table.length - 1;
     const total = table[last];
-    if (!(total > 0)) return t;
-    const wanted = t * total;
+    if (!(total! > 0)) return t;
+    const wanted = t * total!;
     let low = 0;
     let high = last;
     while (low < high) {
       const mid = (low + high) >> 1;
-      if (table[mid] < wanted) low = mid + 1;
+      if (table[mid]! < wanted) low = mid + 1;
       else high = mid;
     }
     const upper = Math.max(1, low);
     const lower = upper - 1;
-    const span = table[upper] - table[lower];
-    const within = span > 0 ? (wanted - table[lower]) / span : 0;
+    const span = table[upper]! - table[lower]!;
+    const within = span > 0 ? (wanted - table[lower]!) / span : 0;
     return (lower + within) / last;
   }
 
@@ -140,7 +140,7 @@ export class RouteCurve {
     let total = 0;
     for (let i = 1; i <= samples; i += 1) {
       this.sampleUniform(i / samples, s);
-      total += Math.hypot(s.position[0] - px, s.position[1] - py, s.position[2] - pz);
+      total += Math.hypot(s.position[0]! - px!, s.position[1]! - py!, s.position[2]! - pz!);
       table[i] = total;
       px = s.position[0];
       py = s.position[1];
@@ -169,9 +169,9 @@ export class RouteCurve {
       return target;
     }
     if (n === 1) {
-      target.position[0] = this.pts[0][0];
-      target.position[1] = this.pts[0][1];
-      target.position[2] = this.pts[0][2];
+      target.position[0] = this.pts[0]![0]!;
+      target.position[1] = this.pts[0]![1]!;
+      target.position[2] = this.pts[0]![2]!;
       vec3Set(target.tangent, 0, 0, -1);
       target.angle = 0;
       return target;
@@ -197,9 +197,9 @@ export class RouteCurve {
     const b2 = -1.5 * ttt + 2 * tt + 0.5 * localT;
     const b3 = 0.5 * ttt - 0.5 * tt;
 
-    target.position[0] = b0 * p0[0] + b1 * p1[0] + b2 * p2[0] + b3 * p3[0];
-    target.position[1] = b0 * p0[1] + b1 * p1[1] + b2 * p2[1] + b3 * p3[1];
-    target.position[2] = b0 * p0[2] + b1 * p1[2] + b2 * p2[2] + b3 * p3[2];
+    target.position[0] = b0 * p0[0]! + b1 * p1[0]! + b2 * p2[0]! + b3 * p3[0]!;
+    target.position[1] = b0 * p0[1]! + b1 * p1[1]! + b2 * p2[1]! + b3 * p3[1]!;
+    target.position[2] = b0 * p0[2]! + b1 * p1[2]! + b2 * p2[2]! + b3 * p3[2]!;
 
     // Tangent from derivative of the basis.
     const d0 = -1.5 * tt + 2 * localT - 0.5;
@@ -207,9 +207,9 @@ export class RouteCurve {
     const d2 = -4.5 * tt + 4 * localT + 0.5;
     const d3 = 1.5 * tt - localT;
 
-    target.tangent[0] = d0 * p0[0] + d1 * p1[0] + d2 * p2[0] + d3 * p3[0];
-    target.tangent[1] = d0 * p0[1] + d1 * p1[1] + d2 * p2[1] + d3 * p3[1];
-    target.tangent[2] = d0 * p0[2] + d1 * p1[2] + d2 * p2[2] + d3 * p3[2];
+    target.tangent[0] = d0 * p0[0]! + d1 * p1[0]! + d2 * p2[0]! + d3 * p3[0]!;
+    target.tangent[1] = d0 * p0[1]! + d1 * p1[1]! + d2 * p2[1]! + d3 * p3[1]!;
+    target.tangent[2] = d0 * p0[2]! + d1 * p1[2]! + d2 * p2[2]! + d3 * p3[2]!;
     vec3Normalize(target.tangent, target.tangent);
 
     target.angle = Math.atan2(target.tangent[0], target.tangent[2]);
@@ -229,27 +229,27 @@ export class RouteCurve {
   private get(index: number): Vec3 {
     const n = this.pts.length;
     if (this.closed) {
-      return this.pts[((index % n) + n) % n];
+      return this.pts[((index % n) + n) % n]!;
     }
     if (index < 0) {
       // Mirror the second point across the first for a plausible virtual endpoint.
       const first = this.pts[0];
       const second = this.pts[1] ?? first;
       const out = this.beforeStart;
-      out[0] = 2 * first[0] - second[0];
-      out[1] = 2 * first[1] - second[1];
-      out[2] = 2 * first[2] - second[2];
+      out[0] = 2 * first![0]! - second![0]!;
+      out[1] = 2 * first![1]! - second![1]!;
+      out[2] = 2 * first![2]! - second![2]!;
       return out;
     }
     if (index >= n) {
       const last = this.pts[n - 1];
       const prev = this.pts[n - 2] ?? last;
       const out = this.pastEnd;
-      out[0] = 2 * last[0] - prev[0];
-      out[1] = 2 * last[1] - prev[1];
-      out[2] = 2 * last[2] - prev[2];
+      out[0] = 2 * last![0]! - prev![0]!;
+      out[1] = 2 * last![1]! - prev![1]!;
+      out[2] = 2 * last![2]! - prev![2]!;
       return out;
     }
-    return this.pts[index];
+    return this.pts[index]!;
   }
 }

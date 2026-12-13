@@ -16,7 +16,7 @@ import {
   crashReportsPreferenceStore,
   type CrashReportsPreferenceStore,
 } from './crashReportsPreferenceStore';
-import { CRASH_PAYLOAD_SCHEMA_VERSION, type CrashPayload } from '../types/crashPayload';
+import { CRASH_PAYLOAD_SCHEMA_VERSION, type CrashPayload, type CrashPayloadInput } from '../types/crashPayload';
 import { makeRepositoryDispatchTransport } from './crashReportTransport';
 
 /** localStorage key for the per-signature last-sent timestamps (FR7). */
@@ -256,7 +256,7 @@ export class CrashReporterService {
    * Returns a verdict so the caller can log the drop reason locally without
    * waiting on an unrelated network call.
    */
-  async reportCrash(input: Partial<CrashPayload>): Promise<ReportResult> {
+  async reportCrash(input: CrashPayloadInput): Promise<ReportResult> {
     try {
       if (!this.preferences.isEnabled()) {
         return { submitted: false, reason: 'opted-out' };
@@ -297,7 +297,7 @@ export class CrashReporterService {
       const attempts = 1 + this.retryDelaysMs.length;
       for (let i = 0; i < attempts; i += 1) {
         if (i > 0) {
-          await this.sleepFn(this.retryDelaysMs[i - 1]);
+          await this.sleepFn(this.retryDelaysMs[i - 1]!);
         }
         try {
           await this.transport(payload);

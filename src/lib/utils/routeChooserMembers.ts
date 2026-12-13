@@ -67,7 +67,7 @@ export function chooserMembersForCluster(
   if (members.length < 2) return null;
   for (let i = 0; i < members.length; i++) {
     for (let j = i + 1; j < members.length; j++) {
-      if (distanceBetweenMeters(members[i].centre, members[j].centre) > RADIUS_M) return null;
+      if (distanceBetweenMeters(members[i]!.centre, members[j]!.centre) > RADIUS_M) return null;
     }
   }
   return sortMembers(members);

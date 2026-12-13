@@ -117,8 +117,8 @@ const ageAll = (state: OarSplashState, dt: number): void => {
   const pool = state.pool;
   for (let i = 0; i < state.size; i += 1) {
     const base = i * stride;
-    if (pool[base + 4] <= 0) continue;
-    pool[base + 3] += d;
+    if (pool[base + 4]! <= 0) continue;
+    pool[base + 3]! += d;
   }
 };
 
@@ -336,10 +336,10 @@ export const airborneOarDripCount = (state: OarSplashState): number => {
   for (let i = 0; i < state.size; i += 1) {
     const base = i * stride;
     const life = pool[base + 4];
-    if (life <= 0 || pool[base + 8] !== OAR_SPLASH_KIND_DRIP) continue;
+    if (life! <= 0 || pool[base + 8] !== OAR_SPLASH_KIND_DRIP) continue;
     const age = pool[base + 3];
-    if (age >= life) continue;
-    const y = pool[base + 1] - 0.5 * GRAVITY_DRIP_MPS2 * age * age;
+    if (age! >= life!) continue;
+    const y = pool[base + 1]! - 0.5 * GRAVITY_DRIP_MPS2 * age! * age!;
     if (y > WATER_SURFACE_Y) n += 1;
   }
   return n;
@@ -359,8 +359,8 @@ export const activeOarSplashCount = (state: OarSplashState): number => {
   const stride = OAR_SPLASH_FLOATS_PER_PARTICLE;
   for (let i = 0; i < state.size; i += 1) {
     const base = i * stride;
-    if (state.pool[base + 4] <= 0) continue;
-    if (state.pool[base + 3] < state.pool[base + 4]) n += 1;
+    if (state.pool[base + 4]! <= 0) continue;
+    if (state.pool[base + 3]! < state.pool[base + 4]!) n += 1;
   }
   return n;
 };

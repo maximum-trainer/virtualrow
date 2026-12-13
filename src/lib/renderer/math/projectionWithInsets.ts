@@ -111,10 +111,10 @@ export const projectedBounds = (
   let bottom = -Infinity;
   const m = viewProj;
   for (const [x, y, z] of points) {
-    const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
     if (!(w > 1e-6)) return null;
-    const nx = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w;
-    const ny = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w;
+    const nx = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w;
+    const ny = (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w;
     const sx = ((nx + 1) / 2) * width;
     const sy = ((1 - ny) / 2) * height;
     left = Math.min(left, sx);

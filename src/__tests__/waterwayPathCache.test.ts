@@ -44,8 +44,8 @@ describe('waterway path cache (#750 FR6)', () => {
     const shared = new WaterwayPathCache(() => storage, () => 0);
     const findPath = vi.fn().mockResolvedValue(PATH);
     const provider = cachedWaterwayProvider({ findPath }, '171', shared);
-    expect(await provider.findPath([PATH[0], PATH[2]])).toEqual(PATH);
-    expect(await provider.findPath([PATH[0], PATH[2]])).toEqual(PATH);
+    expect(await provider.findPath([PATH[0]!, PATH[2]!])).toEqual(PATH);
+    expect(await provider.findPath([PATH[0]!, PATH[2]!])).toEqual(PATH);
     expect(findPath).toHaveBeenCalledTimes(1);
     expect(cache.get('171')).toBeNull();
   });
@@ -55,8 +55,8 @@ describe('waterway path cache (#750 FR6)', () => {
     const cache = new WaterwayPathCache(() => storage, () => 0);
     const findPath = vi.fn().mockResolvedValue(null);
     const provider = cachedWaterwayProvider({ findPath }, '5', cache);
-    expect(await provider.findPath([PATH[0], PATH[2]])).toBeNull();
-    expect(await provider.findPath([PATH[0], PATH[2]])).toBeNull();
+    expect(await provider.findPath([PATH[0]!, PATH[2]!])).toBeNull();
+    expect(await provider.findPath([PATH[0]!, PATH[2]!])).toBeNull();
     expect(findPath).toHaveBeenCalledTimes(2);
   });
 });

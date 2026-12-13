@@ -134,10 +134,10 @@ const speciesFor = (
 ): number[] => {
   const named = new Set(SCENERY_PROFILES[profile].trees.species);
   const all = speciesTypes.map((_, i) => i);
-  const byName = all.filter((i) => named.has(speciesTypes[i]));
+  const byName = all.filter((i) => named.has(speciesTypes[i]!));
   if (byName.length > 0) return byName;
   const shapes = new Set([...named].map(foliageShapeFor));
-  const byShape = all.filter((i) => shapes.has(foliageShapeFor(speciesTypes[i])));
+  const byShape = all.filter((i) => shapes.has(foliageShapeFor(speciesTypes[i]!)));
   return byShape.length > 0 ? byShape : all;
 };
 
@@ -166,7 +166,7 @@ export const pickWeightedSpecies = (
   const profileSpecies = SCENERY_PROFILES[profile].trees.species;
   const mix = SCENERY_PROFILES[profile].trees.biomeMix;
   if (!mix || mix.length !== profileSpecies.length) {
-    return choices[Math.floor(draw * choices.length)];
+    return choices[Math.floor(draw * choices.length)]!;
   }
   // Translate each resolved choice into the weight for its species
   // name on the profile's own list. A choice whose species name isn't
@@ -174,18 +174,18 @@ export const pickWeightedSpecies = (
   // if every weight is zero we fall back to uniform.
   const weights = choices.map((i) => {
     const name = speciesTypes[i];
-    const idx = profileSpecies.indexOf(name);
-    return idx >= 0 ? Math.max(0, mix[idx]) : 0;
+    const idx = profileSpecies.indexOf(name!);
+    return idx >= 0 ? Math.max(0, mix[idx]!) : 0;
   });
   const total = weights.reduce((a, b) => a + b, 0);
-  if (total <= 0) return choices[Math.floor(draw * choices.length)];
+  if (total <= 0) return choices[Math.floor(draw * choices.length)]!;
   let acc = 0;
   const pick = draw * total;
   for (let i = 0; i < weights.length; i += 1) {
-    acc += weights[i];
-    if (pick < acc) return choices[i];
+    acc += weights[i]!;
+    if (pick < acc) return choices[i]!;
   }
-  return choices[choices.length - 1];
+  return choices[choices.length - 1]!;
 };
 
 const SHAPE_HEIGHT: Record<FoliageShape, number> = {
@@ -234,22 +234,22 @@ export const layoutFoliage = ({
       const curveSample = curve.sample(t);
       // tangent × up with up = (0, 1, 0) → perp = (−tz, 0, tx). Matches
       // `crossVectors(tangent, UP)` in the pre-#542 scene's `foliagePlan.ts`.
-      const px = -curveSample.tangent[2];
+      const px = -curveSample.tangent[2]!;
       const pz = curveSample.tangent[0];
-      const perpLen = Math.hypot(px, pz) || 1;
+      const perpLen = Math.hypot(px, pz!) || 1;
       const perpX = px / perpLen;
-      const perpZ = pz / perpLen;
+      const perpZ = pz! / perpLen;
       const offset =
         spriteInnerOffset(waterHalfWidthAt(enrichment, t, sideOf(side))) +
         FOLIAGE_BAND_DEPTH_METRES * Math.pow(draw(3), FRONT_BIAS);
-      const x = curveSample.position[0] + perpX * side * offset;
-      const z = curveSample.position[2] + perpZ * side * offset;
+      const x = curveSample.position[0]! + perpX * side * offset;
+      const z = curveSample.position[2]! + perpZ * side * offset;
       if (!clearOfHouses(x, z)) continue;
 
       const choices = speciesFor(profile, speciesTypes);
       const pick = pickWeightedSpecies(profile, speciesTypes, choices, draw(4));
       const [scaleMin, scaleMax] = scaleRange;
-      const shape = foliageShapeFor(speciesTypes[pick]);
+      const shape = foliageShapeFor(speciesTypes[pick]!);
       sample.position = [x, 0, z];
       trees.push({
         position: [x, 0, z],
@@ -306,37 +306,37 @@ export const batchFoliagePools = (
   const buckets: FoliageTree[][] = Array.from({ length: speciesCount * chunkCount }, () => []);
   for (const tree of trees) {
     const ch = Math.min(chunkCount - 1, Math.max(0, Math.floor(tree.progress * chunkCount)));
-    buckets[indexFor(tree.species, ch)].push(tree);
+    buckets[indexFor(tree.species, ch)]!.push(tree);
   }
 
   const pools: PoolInput[] = [];
   for (let s = 0; s < speciesCount; s += 1) {
     for (let c = 0; c < chunkCount; c += 1) {
       const own = buckets[indexFor(s, c)];
-      if (own.length === 0) continue;
-      const positions = new Float32Array(own.length * 3);
-      const metadata = new Uint32Array(own.length);
+      if (own!.length === 0) continue;
+      const positions = new Float32Array(own!.length * 3);
+      const metadata = new Uint32Array(own!.length);
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, sumY = 0, maxHeight = 0;
-      for (let i = 0; i < own.length; i += 1) {
-        const t = own[i];
-        positions[i * 3 + 0] = t.position[0];
-        positions[i * 3 + 1] = t.position[1];
-        positions[i * 3 + 2] = t.position[2];
+      for (let i = 0; i < own!.length; i += 1) {
+        const t = own![i];
+        positions[i * 3 + 0] = t!.position[0];
+        positions[i * 3 + 1] = t!.position[1];
+        positions[i * 3 + 2] = t!.position[2];
         // Match `buildSmokeFoliagePools`'s metadata packing (top 16 = sway
         // seed, bottom 16 = species) so the GPU-side sway + species-index
         // code paths see what they already know how to read.
-        const sway = (Math.floor(t.yaw * 10430.218) & 0xffff) >>> 0;
+        const sway = (Math.floor(t!.yaw * 10430.218) & 0xffff) >>> 0;
         metadata[i] = ((sway << 16) | (s & 0xffff)) >>> 0;
-        if (t.position[0] < minX) minX = t.position[0];
-        if (t.position[0] > maxX) maxX = t.position[0];
-        if (t.position[2] < minZ) minZ = t.position[2];
-        if (t.position[2] > maxZ) maxZ = t.position[2];
-        sumY += t.position[1];
-        if (t.height > maxHeight) maxHeight = t.height;
+        if (t!.position[0] < minX) minX = t!.position[0];
+        if (t!.position[0] > maxX) maxX = t!.position[0];
+        if (t!.position[2] < minZ) minZ = t!.position[2];
+        if (t!.position[2] > maxZ) maxZ = t!.position[2];
+        sumY += t!.position[1];
+        if (t!.height > maxHeight) maxHeight = t!.height;
       }
       const cx = (minX + maxX) / 2;
       const cz = (minZ + maxZ) / 2;
-      const cy = sumY / own.length;
+      const cy = sumY / own!.length;
       const half = Math.max(maxX - cx, maxZ - cz);
       const radius = Math.hypot(half, maxHeight) + maxHeight;
       const bounds: PoolBounds = { cx, cy, cz, radius };

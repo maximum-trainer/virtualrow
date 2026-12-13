@@ -41,7 +41,7 @@ export interface BuildWaterStripOptions {
    * the shell to feed `routeEnrichmentService.getWaterEdgesSceneUnitsForProgress`
    * so the strip tracks measured OSM shore distances per segment.
    */
-  edgesForProgress?: (progress: number) => WaterEdges;
+  edgesForProgress?: ((progress: number) => WaterEdges) | undefined;
   halfWidth?: number;
   /** Fallback length when `curve` is null (straight ribbon only). */
   length?: number;
@@ -91,20 +91,20 @@ export const buildWaterStrip = (
     const perp = vec3();
     for (let i = 0; i <= divisions; i += 1) {
       const t = schedule ? schedule[i] : i / divisions;
-      curve.sample(t, sample);
+      curve.sample(t!, sample);
       // Left-hand perpendicular = tangent × up, normalised.
-      perp[0] = sample.tangent[1] * UP[2] - sample.tangent[2] * UP[1];
-      perp[1] = sample.tangent[2] * UP[0] - sample.tangent[0] * UP[2];
-      perp[2] = sample.tangent[0] * UP[1] - sample.tangent[1] * UP[0];
+      perp[0] = sample.tangent[1]! * UP[2]! - sample.tangent[2]! * UP[1]!;
+      perp[1] = sample.tangent[2]! * UP[0]! - sample.tangent[0]! * UP[2]!;
+      perp[2] = sample.tangent[0]! * UP[1]! - sample.tangent[1]! * UP[0]!;
       vec3Normalize(perp, perp);
-      const { left, right } = edgesForProgress(t);
+      const { left, right } = edgesForProgress(t!);
       const o = i * 6;
-      positions[o] = sample.position[0] - perp[0] * left;
+      positions[o] = sample.position[0]! - perp[0] * left;
       positions[o + 1] = WATER_SURFACE_Y;
-      positions[o + 2] = sample.position[2] - perp[2] * left;
-      positions[o + 3] = sample.position[0] + perp[0] * right;
+      positions[o + 2] = sample.position[2]! - perp[2] * left;
+      positions[o + 3] = sample.position[0]! + perp[0] * right;
       positions[o + 4] = WATER_SURFACE_Y;
-      positions[o + 5] = sample.position[2] + perp[2] * right;
+      positions[o + 5] = sample.position[2]! + perp[2] * right;
       setShore(i, left + right);
     }
   } else {
