@@ -38,6 +38,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTestRoute } from './helpers/loadTestRoute';
+import { isOverpassUrl } from './helpers/overpass';
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
@@ -358,6 +359,10 @@ async function rowWithLandscape(
 ): Promise<RealMapReading | null> {
   await pinTier(page, tier);
   await signInWithLandscape(page, fixture);
+  // The landscape comes from the fixture. Live Overpass is refused at once:
+  // the demo button waits for the route's enrichment, and a slow server in
+  // the round robin (#1327) must not decide whether the row starts in 15 s.
+  await page.route((url) => isOverpassUrl(url), (route) => route.abort('internetdisconnected'));
   if ((await rowGeneratedCourse(page, name, coordinates)) !== 'ready') {
     await declined(page);
     return null;
