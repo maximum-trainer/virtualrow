@@ -19,12 +19,12 @@ export interface Bounds {
 }
 
 interface GltfNode {
-  mesh?: number;
-  children?: number[];
-  matrix?: number[];
-  translation?: number[];
-  rotation?: number[];
-  scale?: number[];
+  mesh?: number | undefined;
+  children?: number[] | undefined;
+  matrix?: number[] | undefined;
+  translation?: number[] | undefined;
+  rotation?: number[] | undefined;
+  scale?: number[] | undefined;
 }
 
 interface GltfJson {
@@ -104,17 +104,17 @@ export const readGlbBounds = (glb: Buffer): Bounds | null => {
 
   for (const mesh of gltf.meshes ?? []) {
     for (const primitive of mesh.primitives ?? []) {
-      const accessor = accessors[primitive.attributes?.POSITION ?? -1];
+      const accessor = accessors[primitive.attributes?.['POSITION'] ?? -1];
       if (!accessor?.min || !accessor?.max) continue;
       measured = true;
       for (let axis = 0; axis < 3; axis += 1) {
-        min[axis] = Math.min(min[axis], dequantize(accessor, accessor.min[axis]));
-        max[axis] = Math.max(max[axis], dequantize(accessor, accessor.max[axis]));
+        min[axis] = Math.min(min[axis]!, dequantize(accessor, accessor.min[axis]!));
+        max[axis] = Math.max(max[axis]!, dequantize(accessor, accessor.max[axis]!));
       }
     }
   }
 
-  return measured ? { x: max[0] - min[0], y: max[1] - min[1], z: max[2] - min[2] } : null;
+  return measured ? { x: max[0]! - min[0]!, y: max[1]! - min[1]!, z: max[2]! - min[2]! } : null;
 };
 
 export type DimKind = 'box' | 'diameter' | 'diameter-height';
@@ -140,9 +140,9 @@ export const parseDeclaredDims = (label: string): DeclaredDims | null => {
   const diameter = text.match(/dia\s*([\d.]+)\s*(?:x\s*([\d.]+)\s*)?(mm|m)\b/);
   if (diameter) {
     const unit = diameter[3];
-    const d = toMillimetres(Number(diameter[1]), unit);
+    const d = toMillimetres(Number(diameter[1]), unit!);
     if (diameter[2]) {
-      const h = toMillimetres(Number(diameter[2]), unit);
+      const h = toMillimetres(Number(diameter[2]), unit!);
       return { x: d, y: d, z: h, kind: 'diameter-height' };
     }
     return { x: d, y: d, z: d, kind: 'diameter' };
@@ -152,16 +152,16 @@ export const parseDeclaredDims = (label: string): DeclaredDims | null => {
   if (triple) {
     const unit = triple[4];
     return {
-      x: toMillimetres(Number(triple[1]), unit),
-      y: toMillimetres(Number(triple[2]), unit),
-      z: toMillimetres(Number(triple[3]), unit),
+      x: toMillimetres(Number(triple[1]), unit!),
+      y: toMillimetres(Number(triple[2]), unit!),
+      z: toMillimetres(Number(triple[3]), unit!),
       kind: 'box',
     };
   }
 
   const span = text.match(/span\s*([\d.]+)\s*(mm|m)\b/);
   if (span) {
-    const length = toMillimetres(Number(span[1]), span[2]);
+    const length = toMillimetres(Number(span[1]), span[2]!);
     return { x: length, y: 0, z: 0, kind: 'box' };
   }
 
@@ -196,8 +196,8 @@ export const compareDims = (
   const horizontalActual = [actual.x, actual.y].sort((a, b) => a - b);
 
   const ratios: Array<{ axis: 'x' | 'y' | 'z'; ratio: number }> = [
-    { axis: 'x', ratio: ratioOf(horizontalDeclared[0], horizontalActual[0]) },
-    { axis: 'y', ratio: ratioOf(horizontalDeclared[1], horizontalActual[1]) },
+    { axis: 'x', ratio: ratioOf(horizontalDeclared[0]!, horizontalActual[0]!) },
+    { axis: 'y', ratio: ratioOf(horizontalDeclared[1]!, horizontalActual[1]!) },
   ];
 
   // A bare "dia" gives no separate height to check against.
@@ -231,7 +231,7 @@ const multiply = (a: Matrix, b: Matrix): Matrix => {
   for (let col = 0; col < 4; col += 1) {
     for (let row = 0; row < 4; row += 1) {
       let sum = 0;
-      for (let k = 0; k < 4; k += 1) sum += a[k * 4 + row] * b[col * 4 + k];
+      for (let k = 0; k < 4; k += 1) sum += a[k * 4 + row]! * b[col * 4 + k]!;
       out[col * 4 + row] = sum;
     }
   }
@@ -246,23 +246,23 @@ const localMatrix = (node: GltfNode): Matrix => {
   const [qx, qy, qz, qw] = node.rotation ?? [0, 0, 0, 1];
   const [sx, sy, sz] = node.scale ?? [1, 1, 1];
 
-  const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
-  const xx = qx * x2, xy = qx * y2, xz = qx * z2;
-  const yy = qy * y2, yz = qy * z2, zz = qz * z2;
-  const wx = qw * x2, wy = qw * y2, wz = qw * z2;
+  const x2 = qx! + qx!, y2 = qy! + qy!, z2 = qz! + qz!;
+  const xx = qx! * x2, xy = qx! * y2, xz = qx! * z2;
+  const yy = qy! * y2, yz = qy! * z2, zz = qz! * z2;
+  const wx = qw! * x2, wy = qw! * y2, wz = qw! * z2;
 
   return [
-    (1 - (yy + zz)) * sx, (xy + wz) * sx, (xz - wy) * sx, 0,
-    (xy - wz) * sy, (1 - (xx + zz)) * sy, (yz + wx) * sy, 0,
-    (xz + wy) * sz, (yz - wx) * sz, (1 - (xx + yy)) * sz, 0,
-    tx, ty, tz, 1,
+    (1 - (yy + zz)) * sx!, (xy + wz) * sx!, (xz - wy) * sx!, 0,
+    (xy - wz) * sy!, (1 - (xx + zz)) * sy!, (yz + wx) * sy!, 0,
+    (xz + wy) * sz!, (yz - wx) * sz!, (1 - (xx + yy)) * sz!, 0,
+    tx!, ty!, tz!, 1,
   ];
 };
 
 const transformPoint = (m: Matrix, [x, y, z]: number[]): number[] => [
-  m[0] * x + m[4] * y + m[8] * z + m[12],
-  m[1] * x + m[5] * y + m[9] * z + m[13],
-  m[2] * x + m[6] * y + m[10] * z + m[14],
+  m[0]! * x! + m[4]! * y! + m[8]! * z! + m[12]!,
+  m[1]! * x! + m[5]! * y! + m[9]! * z! + m[13]!,
+  m[2]! * x! + m[6]! * y! + m[10]! * z! + m[14]!,
 ];
 
 export interface WorldBounds extends Bounds {
@@ -333,20 +333,20 @@ const measureSubtrees = (
     const mesh = node.mesh != null ? gltf.meshes?.[node.mesh] : undefined;
     if (mesh && included) {
       for (const primitive of mesh.primitives ?? []) {
-        const accessor = accessors[primitive.attributes?.POSITION ?? -1];
+        const accessor = accessors[primitive.attributes?.['POSITION'] ?? -1];
         if (!accessor?.min || !accessor?.max) continue;
         measured = true;
         // Every corner: a rotation turns the box, and only the corners bound it.
         for (let corner = 0; corner < 8; corner += 1) {
           const local = [
-            dequantize(accessor, corner & 1 ? accessor.max[0] : accessor.min[0]),
-            dequantize(accessor, corner & 2 ? accessor.max[1] : accessor.min[1]),
-            dequantize(accessor, corner & 4 ? accessor.max[2] : accessor.min[2]),
+            dequantize(accessor, (corner & 1 ? accessor.max[0] : accessor.min[0])!),
+            dequantize(accessor, (corner & 2 ? accessor.max[1] : accessor.min[1])!),
+            dequantize(accessor, (corner & 4 ? accessor.max[2] : accessor.min[2])!),
           ];
           const point = transformPoint(world, local);
           for (let axis = 0; axis < 3; axis += 1) {
-            min[axis] = Math.min(min[axis], point[axis]);
-            max[axis] = Math.max(max[axis], point[axis]);
+            min[axis] = Math.min(min[axis]!, point[axis]!);
+            max[axis] = Math.max(max[axis]!, point[axis]!);
           }
         }
       }
@@ -358,7 +358,7 @@ const measureSubtrees = (
   for (const root of roots) visit(root, IDENTITY, false);
 
   return measured
-    ? { min, max, x: max[0] - min[0], y: max[1] - min[1], z: max[2] - min[2] }
+    ? { min, max, x: max[0]! - min[0]!, y: max[1]! - min[1]!, z: max[2]! - min[2]! }
     : null;
 };
 

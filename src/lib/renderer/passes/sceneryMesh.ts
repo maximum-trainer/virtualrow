@@ -1116,12 +1116,12 @@ export const createSceneryMeshPass = async ({
       const lodRadii = lodReach !== null ? new Float32Array(count) : undefined;
       for (let i = 0; i < count; i += 1) {
         const inst = instances[i];
-        const m = isStyled(inst) ? inst.model : inst;
-        positions[i * 3] = m[12];
-        positions[i * 3 + 1] = m[13];
-        positions[i * 3 + 2] = m[14];
-        radii[i] = mesh.cull.radius * maxScale(m);
-        if (lodRadii && lodReach !== null) lodRadii[i] = lodReach * maxScale(m);
+        const m = isStyled(inst!) ? inst.model : inst;
+        positions[i * 3] = m![12]!;
+        positions[i * 3 + 1] = m![13]!;
+        positions[i * 3 + 2] = m![14]!;
+        radii[i] = mesh.cull.radius * maxScale(m!);
+        if (lodRadii && lodReach !== null) lodRadii[i] = lodReach * maxScale(m!);
       }
       mesh.cull.layout = buildCellLayout(positions, radii, mesh.cull.cellMetres, lodRadii);
       mesh.cull.runs = new Uint32Array(mesh.cull.layout.cells.length * 2);
@@ -1131,12 +1131,12 @@ export const createSceneryMeshPass = async ({
       order = mesh.cull.layout.order;
     }
     for (let i = 0; i < count; i += 1) {
-      const inst = instances[order ? order[i] : i];
+      const inst = instances[(order ? order[i] : i)!];
       const o = i * FLOATS_PER_INSTANCE;
       // #1149 — written in place, no per-instance subarray.
       const slot = mesh.staging;
       slot.fill(0, o, o + FLOATS_PER_INSTANCE);
-      if (isStyled(inst)) {
+      if (isStyled(inst!)) {
         slot.set(inst.model, o);
         if (inst.tint) slot.set(inst.tint, o + 16);
         const alpha = inst.alpha ?? 1;
@@ -1147,12 +1147,12 @@ export const createSceneryMeshPass = async ({
         if (inst.paint) slot.set(inst.paint, o + 24);
         mesh.translucent[i] = alpha < 1 ? 1 : 0;
       } else {
-        slot.set(inst, o);
+        slot.set(inst!, o);
         slot[o + 20] = 1;
         slot[o + 23] = 1;
         mesh.translucent[i] = 0;
       }
-      mesh.translucentCount += mesh.translucent[i];
+      mesh.translucentCount += mesh.translucent[i]!;
     }
     // #736 — a grouped mesh goes up with the rest of its group.
     if (mesh.group) {
@@ -1182,7 +1182,7 @@ export const createSceneryMeshPass = async ({
   let viewSet = false;
   const cascadePlanes = new Float32Array(24);
   // #725 FR7 — the eye, for meshes with a draw distance.
-  const nearLimit: { x: number; z: number; maxDistance: number; minDistance?: number; lodBox?: boolean } = { x: 0, z: 0, maxDistance: 0 };
+  const nearLimit: { x: number; z: number; maxDistance: number; minDistance?: number | undefined; lodBox?: boolean } = { x: 0, z: 0, maxDistance: 0 };
   let eyeSet = false;
   const wholeRun = new Uint32Array(2);
   const runResult: { runs: Uint32Array; count: number } = { runs: wholeRun, count: 0 };
@@ -1369,8 +1369,8 @@ export const createSceneryMeshPass = async ({
       frustumPlanes(viewProj, viewPlanes);
       viewSet = true;
       if (eye) {
-        nearLimit.x = eye[0];
-        nearLimit.z = eye[2];
+        nearLimit.x = eye[0]!;
+        nearLimit.z = eye[2]!;
         eyeSet = true;
       }
     },
@@ -1538,19 +1538,19 @@ export const createSceneryMeshPass = async ({
               const hq = runsIn(mesh, viewPlanes, false, 'near-hq');
               if (hq.count > 0) {
                 bindMesh(mesh.lod0_hq!, mesh.bindGroup);
-                for (let r = 0; r < hq.count; r += 1) draw(pass, mesh.lod0_hq!, hq.runs[r * 2 + 1], hq.runs[r * 2]);
+                for (let r = 0; r < hq.count; r += 1) draw(pass, mesh.lod0_hq!, hq.runs[r * 2 + 1]!, hq.runs[r * 2]);
               }
             }
             // #727 FR4 — LOD0 for the near cells, LOD1 for the far ones.
             const near = runsIn(mesh, viewPlanes, false, 'near');
             if (near.count > 0) {
               bindMesh(mesh, mesh.bindGroup);
-              for (let r = 0; r < near.count; r += 1) draw(pass, mesh, near.runs[r * 2 + 1], near.runs[r * 2]);
+              for (let r = 0; r < near.count; r += 1) draw(pass, mesh, near.runs[r * 2 + 1]!, near.runs[r * 2]);
             }
             const far = runsIn(mesh, viewPlanes, false, 'far');
             if (far.count > 0) {
               bindMesh(mesh.lod1!, mesh.bindGroup);
-              for (let r = 0; r < far.count; r += 1) draw(pass, mesh.lod1!, far.runs[r * 2 + 1], far.runs[r * 2]);
+              for (let r = 0; r < far.count; r += 1) draw(pass, mesh.lod1!, far.runs[r * 2 + 1]!, far.runs[r * 2]);
             }
             drawFarRung(pass, mesh, bindMesh);
             continue;
@@ -1559,7 +1559,7 @@ export const createSceneryMeshPass = async ({
           const { runs, count } = runsIn(mesh, viewSet ? viewPlanes : null);
           if (count > 0) {
             bindMesh(mesh, mesh.bindGroup);
-            for (let r = 0; r < count; r += 1) draw(pass, mesh, runs[r * 2 + 1], runs[r * 2]);
+            for (let r = 0; r < count; r += 1) draw(pass, mesh, runs[r * 2 + 1]!, runs[r * 2]);
           }
           if (viewSet) drawFarRung(pass, mesh, bindMesh);
           continue;

@@ -65,7 +65,7 @@ const emptySummary = (): FramePacingSummary => ({
 
 /** Nearest-rank percentile of the first `n` sorted values. */
 const rank = (sorted: Float64Array, n: number, p: number): number =>
-  sorted[Math.min(n - 1, Math.max(0, Math.ceil((p / 100) * n) - 1))];
+  sorted[Math.min(n - 1, Math.max(0, Math.ceil((p / 100) * n) - 1))]!;
 
 /** Summarise the window into `out` (or a new object) and return it. */
 export const summariseFramePacing = (
@@ -88,9 +88,9 @@ export const summariseFramePacing = (
       continue;
     }
     const v = pacing.ring[i];
-    sorted[i] = v;
-    if (v > 25) over25 += 1;
-    if (v > 50) over50 += 1;
+    sorted[i] = v!;
+    if (v! > 25) over25 += 1;
+    if (v! > 50) over50 += 1;
   }
   // In place, so a summary every frame allocates nothing; the unused tail
   // sorts to the end as +Infinity.
@@ -98,7 +98,7 @@ export const summariseFramePacing = (
   out.p50 = rank(sorted, n, 50);
   out.p95 = rank(sorted, n, 95);
   out.p99 = rank(sorted, n, 99);
-  out.max = sorted[n - 1];
+  out.max = sorted[n - 1]!;
   out.over25ms = over25;
   out.over50ms = over50;
   return out;

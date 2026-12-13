@@ -134,8 +134,8 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
           const at = curve.sample(progress);
           const placed = placeSpan({
             id,
-            centre: [at.position[0], at.position[2]],
-            tangent: [at.tangent[0], at.tangent[2]],
+            centre: [at.position[0]!, at.position[2]!],
+            tangent: [at.tangent[0]!, at.tangent[2]!],
             leftHalfWidth: 10,
             rightHalfWidth: 10,
           });

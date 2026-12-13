@@ -39,8 +39,8 @@ const timeAt = (a: ActivitySample, b: ActivitySample, metres: number): number =>
 export const splitsFrom = (samples: ActivitySample[], every = 500): Split[] => {
   if (samples.length < 2 || every <= 0) return [];
   const splits: Split[] = [];
-  let startMetres = samples[0].distance;
-  let startTime = samples[0].t;
+  let startMetres = samples[0]!.distance;
+  let startTime = samples[0]!.t;
   let inside: ActivitySample[] = [];
 
   const close = (endMetres: number, endTime: number) => {
@@ -65,19 +65,19 @@ export const splitsFrom = (samples: ActivitySample[], every = 500): Split[] => {
     const b = samples[i];
     // Every boundary this step crossed, in case one step spans more than one.
     let boundary = (Math.floor(startMetres / every) + 1) * every;
-    while (b.distance >= boundary) {
+    while (b!.distance >= boundary) {
       // A sample belongs to the split it was taken in: one exactly on the
       // boundary ends this split, one past it starts the next, and is added
       // below once this one is closed.
-      if (b.distance === boundary) inside.push(b);
-      close(boundary, timeAt(a, b, boundary));
+      if (b!.distance === boundary) inside.push(b!);
+      close(boundary, timeAt(a!, b!, boundary));
       boundary += every;
     }
-    if (b.distance > startMetres) inside.push(b);
+    if (b!.distance > startMetres) inside.push(b!);
   }
 
   const last = samples[samples.length - 1];
-  if (last.distance - startMetres >= MIN_PART_SPLIT_METERS) close(last.distance, last.t);
+  if (last!.distance - startMetres >= MIN_PART_SPLIT_METERS) close(last!.distance, last!.t);
   return splits;
 };
 

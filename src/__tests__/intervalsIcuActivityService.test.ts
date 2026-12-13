@@ -103,7 +103,7 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
 
     await upload(service, makeSession(), makeAuth());
 
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0]!;
     const requested = new URL(url as string);
     expect(requested.pathname).toBe(new URL(`${PROXY_BASE}/api/v1/athlete/0/activities`).pathname);
     expect(requested.searchParams.get('external_id')).toBe('virtualrow-1773475200000');

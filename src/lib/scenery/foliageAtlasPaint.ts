@@ -79,15 +79,15 @@ export const paintFoliageAtlas = (layerSize: number): FoliageAtlas => {
       const qx = v & 1;
       const qy = (v >> 1) & 1;
       // Base mip: paint the variant and blit into its quadrant.
-      const base = paintFoliage(FOLIAGE_SHAPES[shape], tileSize, v);
-      blitTile(mips[0].pixels, layerSize, layer, base, tileSize, qx * tileSize, qy * tileSize);
+      const base = paintFoliage(FOLIAGE_SHAPES[shape]!, tileSize, v);
+      blitTile(mips[0]!.pixels, layerSize, layer, base, tileSize, qx * tileSize, qy * tileSize);
       // Mips 1..: downsample per-tile so each mip of this variant sits
       // in a 2×2 quadrant of its mip level, with no cross-tile bleed.
       const chain = buildFoliageMips(base, tileSize);
       for (let m = 0; m < chain.length && m + 1 < mips.length; m += 1) {
         const level = mips[m + 1];
-        const mipTile = chain[m].size;
-        blitTile(level.pixels, level.size, layer, chain[m].pixels, mipTile, qx * mipTile, qy * mipTile);
+        const mipTile = chain[m]!.size;
+        blitTile(level!.pixels, level!.size, layer, chain[m]!.pixels, mipTile, qx * mipTile, qy * mipTile);
       }
     }
   }

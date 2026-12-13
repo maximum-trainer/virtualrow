@@ -182,18 +182,18 @@ export interface RigInput {
   velocityMps: number;
   view: CameraView;
   bendSign: number;
-  reducedMotion?: boolean;
+  reducedMotion?: boolean | undefined;
   /**
    * #724 VP-06 FR4 — the deck underside over world (x, z), +Infinity in
    * open sky. The camera stays `CEILING_CLEARANCE_METRES` below it.
    */
-  ceilingAt?: (x: number, z: number) => number;
+  ceilingAt?: ((x: number, z: number) => number) | undefined;
   /**
    * #1136 FR3 — the sculler's stroke phase in [0, 1), from `telemetry.crew`.
    * The cockpit view couples a small vertical bob to it; other views ignore
    * it. Zero or missing means "no bob", which is also the reduced-motion path.
    */
-  strokePhase?: number;
+  strokePhase?: number | undefined;
   /**
    * Canvas width / height. Given, the target's FOV and the chase distance
    * follow the #1186 rules for it; omitted, the compact chase offset and
@@ -209,7 +209,7 @@ export interface RigInput {
    * The vertical FOV the chase distance is framed for (#1186 FR3). The rig
    * passes its eased, zoom-free value; omitted, it follows `aspect`.
    */
-  chaseFovV?: number;
+  chaseFovV?: number | undefined;
   /**
    * #1186 FR3 — how far the damped follow will trail the chase target
    * (speed x `POSITION_TAU`); the target sits that much closer, so the boat
@@ -221,7 +221,7 @@ export interface RigInput {
    * `left` on the -perp side, `right` on +perp, as `buildWaterStrip`).
    * Keeps the side camera over the water.
    */
-  waterEdges?: { left: number; right: number };
+  waterEdges?: { left: number; right: number } | undefined;
 }
 
 /** How far under a bridge deck the camera keeps (#724 FR4). */
@@ -398,25 +398,25 @@ export const cameraTarget = (
     const bob = cockpitBobMetres(strokePhase, reducedMotion);
     vec3Set(
       out.position,
-      boat[0],
-      boat[1] + COCKPIT_EYE_HEIGHT_METRES + bob,
-      boat[2],
+      boat[0]!,
+      boat[1]! + COCKPIT_EYE_HEIGHT_METRES + bob,
+      boat[2]!,
     );
     if (ceilingAt) {
-      const ceiling = ceilingAt(out.position[0], out.position[2]) - CEILING_CLEARANCE_METRES;
-      if (ceiling < out.position[1]) out.position[1] = ceiling;
+      const ceiling = ceilingAt(out.position[0]!, out.position[2]!) - CEILING_CLEARANCE_METRES;
+      if (ceiling < out.position[1]!) out.position[1] = ceiling;
     }
     vec3Set(
       out.lookAt,
-      boat[0] - tangent[0] * COCKPIT_LOOK_METRES,
-      boat[1] + COCKPIT_LOOK_HEIGHT_METRES,
-      boat[2] - tangent[2] * COCKPIT_LOOK_METRES,
+      boat[0]! - tangent[0]! * COCKPIT_LOOK_METRES,
+      boat[1]! + COCKPIT_LOOK_HEIGHT_METRES,
+      boat[2]! - tangent[2]! * COCKPIT_LOOK_METRES,
     );
     return out;
   }
 
   const offset = OFFSETS[view] ?? OFFSETS.chase;
-  const perpX = -tangent[2];
+  const perpX = -tangent[2]!;
   const perpZ = tangent[0];
   const side = view === 'side'
     ? sideOffsetMetres(bendSign === 0 ? 1 : Math.sign(bendSign), waterEdges)
@@ -435,13 +435,13 @@ export const cameraTarget = (
 
   vec3Set(
     out.position,
-    boat[0] - tangent[0] * back + perpX * side,
-    boat[1] + up,
-    boat[2] - tangent[2] * back + perpZ * side,
+    boat[0]! - tangent[0]! * back + perpX * side,
+    boat[1]! + up,
+    boat[2]! - tangent[2]! * back + perpZ! * side,
   );
   if (ceilingAt) {
-    const ceiling = ceilingAt(out.position[0], out.position[2]) - CEILING_CLEARANCE_METRES;
-    if (ceiling < out.position[1]) out.position[1] = ceiling;
+    const ceiling = ceilingAt(out.position[0]!, out.position[2]!) - CEILING_CLEARANCE_METRES;
+    if (ceiling < out.position[1]!) out.position[1] = ceiling;
   }
   // #937 — look at the hull waterline, not the deck-top. `BOAT_FOOTPRINT`'s
   // lowest boat-local y is 0 (hull/blade tips); aligning the lookAt there
@@ -452,9 +452,9 @@ export const cameraTarget = (
   // on a 844x390-style short landscape stage crossed into the HUD band.
   vec3Set(
     out.lookAt,
-    boat[0] + tangent[0] * offset.ahead,
-    boat[1] + (offset.lookUp ?? 0),
-    boat[2] + tangent[2] * offset.ahead,
+    boat[0]! + tangent[0]! * offset.ahead,
+    boat[1]! + (offset.lookUp ?? 0),
+    boat[2]! + tangent[2]! * offset.ahead,
   );
   return out;
 };
@@ -466,7 +466,7 @@ export const portraitFov = (baseFov: number, aspect: number): number => {
 
 export const nextView = (view: CameraView): CameraView => {
   const index = CAMERA_VIEWS.indexOf(view);
-  return CAMERA_VIEWS[(index + 1) % CAMERA_VIEWS.length] ?? CAMERA_VIEWS[0];
+  return (CAMERA_VIEWS[(index + 1) % CAMERA_VIEWS.length] ?? CAMERA_VIEWS[0])!;
 };
 
 export const isCameraView = (value: unknown): value is CameraView =>
@@ -486,9 +486,9 @@ export const dampedFollowOffset = (
   out: Vec3,
 ): Vec3 => {
   vec3Damp(offset, offset, targetOffset, tau, dt);
-  out[0] = boat[0] + offset[0];
-  out[1] = boat[1] + offset[1];
-  out[2] = boat[2] + offset[2];
+  out[0] = boat[0]! + offset[0]!;
+  out[1] = boat[1]! + offset[1]!;
+  out[2] = boat[2]! + offset[2]!;
   return out;
 };
 
@@ -659,7 +659,7 @@ const smoothstep = (t: number): number => {
 };
 
 const distanceBetween = (a: Vec3, b: Vec3): number =>
-  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
 const ASPECT_EPSILON = 1e-4;
 
@@ -765,8 +765,8 @@ export const stepCameraRig = (rig: CameraRigState, input: CameraStepInput): RigT
   if (input.ceilingAt) {
     // The damped camera trails its target, so it can still be where the
     // target was before the deck: keep it under the deck too (#724 FR4).
-    const ceiling = input.ceilingAt(rig.applied.position[0], rig.applied.position[2]) - CEILING_CLEARANCE_METRES;
-    if (ceiling < rig.applied.position[1]) rig.applied.position[1] = ceiling;
+    const ceiling = input.ceilingAt(rig.applied.position[0]!, rig.applied.position[2]!) - CEILING_CLEARANCE_METRES;
+    if (ceiling < rig.applied.position[1]!) rig.applied.position[1] = ceiling;
   }
   // A V switch into or out of a fixed-FOV view eases the FOV over the same
   // blend as the position, so it neither cuts nor crawls at the 4°/s cap.
@@ -788,9 +788,9 @@ export const BEND_SIGN_THRESHOLD = 0.02;
  * swap sides on every wiggle.
  */
 export const bendSignFromTangents = (t0: Vec3, t1: Vec3, previous: number): number => {
-  const perpX = -t0[2];
+  const perpX = -t0[2]!;
   const perpZ = t0[0];
-  const turn = (t1[0] - t0[0]) * perpX + (t1[2] - t0[2]) * perpZ;
+  const turn = (t1[0]! - t0[0]!) * perpX + (t1[2]! - t0[2]!) * perpZ!;
   if (Math.abs(turn) < BEND_SIGN_THRESHOLD) return previous;
   return turn > 0 ? -1 : 1;
 };
@@ -817,7 +817,7 @@ export const waterEdgesAtBoat = (
   tangent: Vec3,
   out: { left: number; right: number },
 ): { left: number; right: number } => {
-  const lateral = (boat[0] - centre[0]) * -tangent[2] + (boat[2] - centre[2]) * tangent[0];
+  const lateral = (boat[0]! - centre[0]!) * -tangent[2]! + (boat[2]! - centre[2]!) * tangent[0]!;
   out.left = edges.left + lateral;
   out.right = edges.right - lateral;
   return out;

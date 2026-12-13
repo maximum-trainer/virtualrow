@@ -111,7 +111,7 @@ describe('route points through the engine curve', () => {
       for (let j = 1; j <= SUB; j += 1) {
         const p = sampleAt((i - 1 + j / SUB) / n).position;
         travelled += Math.hypot(p[0]! - prev[0]!, p[2]! - prev[2]!);
-        prev = [p[0], p[1], p[2]];
+        prev = [p[0]!, p[1]!, p[2]!];
       }
       out.push(travelled);
     }

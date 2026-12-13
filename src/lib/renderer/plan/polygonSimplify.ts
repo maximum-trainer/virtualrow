@@ -47,7 +47,7 @@ export function simplifyRing(ring: Vec2XZ[], maxVertices: number): Vec2XZ[] {
       const prev = points[(i - 1 + points.length) % points.length];
       const cur = points[i];
       const next = points[(i + 1) % points.length];
-      const area = triangleArea(prev, cur, next);
+      const area = triangleArea(prev!, cur!, next!);
       // Strict less-than keeps the lower index on ties — determinism.
       if (area < worstArea) {
         worstArea = area;

@@ -22,7 +22,7 @@ export interface Polygon {
 export interface MaskFeature {
   /** `way/123` or `relation/456`, so a result can be traced back to OSM. */
   id: string;
-  name?: string;
+  name?: string | undefined;
   tags: Record<string, string>;
   polygons: Polygon[];
 }
@@ -53,7 +53,7 @@ const LAND_IN_WATER_TAGS: ReadonlyArray<readonly [string, ReadonlyArray<string>]
 const matches = (
   table: ReadonlyArray<readonly [string, ReadonlyArray<string>]>,
   tags: Record<string, string>,
-) => table.some(([key, values]) => values.includes(tags[key]));
+) => table.some(([key, values]) => values.includes(tags[key]!));
 
 /** D16 (b): lakes, river areas, reservoirs, basins, bays, straits and docks. */
 export const isWaterArea = (tags: Record<string, string> = {}): boolean =>
@@ -70,8 +70,8 @@ export const pointInRing = (point: Coordinate, ring: Coordinate[]): boolean => {
     const a = ring[i];
     const b = ring[j];
     const crosses =
-      a.lat > point.lat !== b.lat > point.lat &&
-      point.lng < ((b.lng - a.lng) * (point.lat - a.lat)) / (b.lat - a.lat) + a.lng;
+      a!.lat > point.lat !== b!.lat > point.lat &&
+      point.lng < ((b!.lng - a!.lng) * (point.lat - a!.lat)) / (b!.lat - a!.lat) + a!.lng;
     if (crosses) inside = !inside;
   }
   return inside;
@@ -82,7 +82,7 @@ export const pointInPolygon = (point: Coordinate, polygon: Polygon): boolean =>
 
 const sameVertex = (a: Coordinate, b: Coordinate) => a.lat === b.lat && a.lng === b.lng;
 
-const isClosed = (ring: Coordinate[]) => ring.length >= 4 && sameVertex(ring[0], ring[ring.length - 1]);
+const isClosed = (ring: Coordinate[]) => ring.length >= 4 && sameVertex(ring[0]!, ring[ring.length - 1]!);
 
 /**
  * Join way segments end to end into closed rings. A large lake's outline is
@@ -100,12 +100,12 @@ export const joinIntoRings = (segments: Coordinate[][]): Coordinate[][] => {
       grew = false;
       const end = chain[chain.length - 1];
       const index = pending.findIndex(
-        (segment) => sameVertex(segment[0], end) || sameVertex(segment[segment.length - 1], end),
+        (segment) => sameVertex(segment[0]!, end!) || sameVertex(segment[segment.length - 1]!, end!),
       );
       if (index === -1) break;
       const [next] = pending.splice(index, 1);
-      const oriented = sameVertex(next[0], end) ? next : [...next].reverse();
-      chain.push(...oriented.slice(1));
+      const oriented = sameVertex(next![0]!, end!) ? next : [...next!].reverse();
+      chain.push(...oriented!.slice(1));
       grew = true;
     }
     if (isClosed(chain)) rings.push(chain);
@@ -137,7 +137,7 @@ const discAround = (centre: Coordinate, radiusMeters: number): Coordinate[] => {
     const angle = (index / DISC_VERTICES) * Math.PI * 2;
     return { lat: centre.lat + latRadius * Math.sin(angle), lng: centre.lng + lngRadius * Math.cos(angle) };
   });
-  return [...ring, ring[0]];
+  return [...ring, ring[0]!];
 };
 
 const NODE_RADIUS: Record<string, number> = {
@@ -148,7 +148,7 @@ const NODE_RADIUS: Record<string, number> = {
 /** The polygons an element describes: a closed way, a multipolygon's rings, or an island node's disc. */
 export const polygonsFromElement = (element: OverpassElement): Polygon[] => {
   if (element.type === 'node') {
-    const radius = NODE_RADIUS[element.tags?.place ?? ''];
+    const radius = NODE_RADIUS[element.tags?.['place'] ?? ''];
     return radius && Number.isFinite(element.lat) && Number.isFinite(element.lon)
       ? [{ outer: discAround({ lat: element.lat!, lng: element.lon! }, radius), inner: [] }]
       : [];
@@ -170,7 +170,7 @@ export const polygonsFromElement = (element: OverpassElement): Polygon[] => {
 
   const polygons: Polygon[] = ringsFor('outer').map((outer) => ({ outer, inner: [] }));
   for (const hole of ringsFor('inner')) {
-    polygons.find((polygon) => pointInRing(hole[0], polygon.outer))?.inner.push(hole);
+    polygons.find((polygon) => pointInRing(hole[0]!, polygon.outer))?.inner.push(hole);
   }
   return polygons;
 };
@@ -179,7 +179,7 @@ const toFeature = (element: OverpassElement): MaskFeature | null => {
   const polygons = polygonsFromElement(element);
   if (polygons.length === 0) return null;
   const tags = element.tags ?? {};
-  return { id: `${element.type}/${element.id}`, name: tags.name, tags, polygons };
+  return { id: `${element.type}/${element.id}`, name: tags['name'], tags, polygons };
 };
 
 const byId = (a: MaskFeature, b: MaskFeature) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -213,7 +213,7 @@ const joinDirected = (segments: Coordinate[][]): Coordinate[][] => {
     joined = false;
     for (const chain of chains) {
       if (isClosed(chain)) continue;
-      const next = chains.find((other) => other !== chain && sameVertex(other[0], chain[chain.length - 1]));
+      const next = chains.find((other) => other !== chain && sameVertex(other[0]!, chain[chain.length - 1]!));
       if (next) {
         chain.push(...next.slice(1));
         chains.splice(chains.indexOf(next), 1);
@@ -227,7 +227,7 @@ const joinDirected = (segments: Coordinate[][]): Coordinate[][] => {
 
 /** Twice the signed area in lng/lat: positive when the ring runs anticlockwise. */
 const signedArea = (ring: Coordinate[]) =>
-  ring.slice(1).reduce((sum, b, index) => sum + ring[index].lng * b.lat - b.lng * ring[index].lat, 0);
+  ring.slice(1).reduce((sum, b, index) => sum + ring[index]!.lng * b.lat - b.lng * ring[index]!.lat, 0);
 
 const inside = (point: Coordinate, box: MaskBounds) =>
   point.lat > box.minLat && point.lat < box.maxLat && point.lng > box.minLng && point.lng < box.maxLng;
@@ -264,17 +264,17 @@ const lerp = (a: Coordinate, b: Coordinate, t: number): Coordinate => ({
 
 /** Pieces of a chain inside the box, each entering and leaving through the edge; `null` if one ends inside. */
 const piecesInside = (chain: Coordinate[], box: MaskBounds): Coordinate[][] | null => {
-  if (inside(chain[0], box) || inside(chain[chain.length - 1], box)) return null;
+  if (inside(chain[0]!, box) || inside(chain[chain.length - 1]!, box)) return null;
   const pieces: Coordinate[][] = [];
   let current: Coordinate[] | null = null;
   for (let index = 1; index < chain.length; index++) {
     const a = chain[index - 1];
     const b = chain[index];
-    const clip = clipSegment(a, b, box);
+    const clip = clipSegment(a!, b!, box);
     if (!clip) continue;
     const [t0, t1] = clip;
-    if (!current) current = [lerp(a, b, t0)];
-    current.push(lerp(a, b, t1));
+    if (!current) current = [lerp(a!, b!, t0)];
+    current.push(lerp(a!, b!, t1));
     if (t1 < 1) {
       pieces.push(current);
       current = null;
@@ -300,7 +300,7 @@ const perimeterPosition = (point: Coordinate, box: MaskBounds): number => {
     (box.maxLng - point.lng) / width,
     (point.lat - box.minLat) / height,
   ][edge];
-  return (edge + Math.min(Math.max(along, 0), 0.999999)) % 4;
+  return (edge + Math.min(Math.max(along!, 0), 0.999999)) % 4;
 };
 
 const cornersOf = (box: MaskBounds): Coordinate[] => [
@@ -321,8 +321,8 @@ const seaRings = (pieces: Coordinate[][], box: MaskBounds): Coordinate[][] => {
   const corners = cornersOf(box);
   const unused = pieces.map((points) => ({
     points,
-    entry: perimeterPosition(points[0], box),
-    exit: perimeterPosition(points[points.length - 1], box),
+    entry: perimeterPosition(points[0]!, box),
+    exit: perimeterPosition(points[points.length - 1]!, box),
   }));
   const rings: Coordinate[][] = [];
 
@@ -337,21 +337,21 @@ const seaRings = (pieces: Coordinate[][], box: MaskBounds): Coordinate[][] => {
       );
       const gap = clockwiseGap(exit, next.entry);
       for (let corner = Math.floor(exit) + 1; corner <= exit + gap; corner++) {
-        if (corner < exit + gap) ring.push(corners[corner % 4]);
+        if (corner < exit + gap) ring.push(corners[corner % 4]!);
       }
       if (next === start) break;
       ring.push(...next.points);
       exit = next.exit;
       unused.splice(unused.indexOf(next), 1);
     }
-    ring.push(ring[0]);
+    ring.push(ring[0]!);
     rings.push(ring);
   }
   return rings;
 };
 
 const coastlineFeatures = (elements: OverpassElement[], box: MaskBounds | undefined): WaterMask => {
-  const coastWays = elements.filter((element) => element.type === 'way' && element.tags?.natural === 'coastline');
+  const coastWays = elements.filter((element) => element.type === 'way' && element.tags?.['natural'] === 'coastline');
   if (!box || coastWays.length === 0) return { water: [], land: [] };
 
   const chains = joinDirected(coastWays.map((element) => toCoordinates(element.geometry)));
@@ -362,7 +362,7 @@ const coastlineFeatures = (elements: OverpassElement[], box: MaskBounds | undefi
 
   const flat = pieces.flat() as Coordinate[][];
   const boxCorners = cornersOf(box);
-  const sea = flat.length > 0 ? seaRings(flat, box) : islands.length > 0 ? [[...boxCorners, boxCorners[0]]] : [];
+  const sea = flat.length > 0 ? seaRings(flat, box) : islands.length > 0 ? [[...boxCorners, boxCorners[0]!]] : [];
   const tags = { natural: 'coastline' };
   return {
     water: sea.map((outer, index) => ({ id: `coastline/sea${index}`, name: 'Sea', tags, polygons: [{ outer, inner: [] }] })),

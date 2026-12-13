@@ -26,24 +26,24 @@ export const skyModelStateFor = (elevationRad: number): SkyModelState => {
   const f = Math.max(0, Math.min(ROWS.length - 1, elevationRad / STEP_RAD));
   const i = Math.min(ROWS.length - 2, Math.floor(f));
   const t = f - i;
-  const lerp = (c: number) => ROWS[i][c].map((v, k) => v + (ROWS[i + 1][c][k] - v) * t);
+  const lerp = (c: number) => ROWS[i]![c]!.map((v, k) => v + (ROWS[i + 1]![c]![k]! - v) * t);
   return [lerp(0), lerp(1), lerp(2)];
 };
 
 const internal = (c: readonly number[], theta: number, gamma: number): number => {
   const cosG = Math.cos(gamma);
-  const expM = Math.exp(c[4] * gamma);
+  const expM = Math.exp(c[4]! * gamma);
   const rayM = cosG * cosG;
-  const mieM = (1 + cosG * cosG) / Math.pow(1 + c[8] * c[8] - 2 * c[8] * cosG, 1.5);
+  const mieM = (1 + cosG * cosG) / Math.pow(1 + c[8]! * c[8]! - 2 * c[8]! * cosG, 1.5);
   const zenith = Math.sqrt(Math.cos(theta));
-  return (1 + c[0] * Math.exp(c[1] / (Math.cos(theta) + 0.01))) * (c[2] + c[3] * expM + c[5] * rayM + c[6] * mieM + c[7] * zenith);
+  return (1 + c[0]! * Math.exp(c[1]! / (Math.cos(theta) + 0.01))) * (c[2]! + c[3]! * expM + c[5]! * rayM + c[6]! * mieM + c[7]! * zenith);
 };
 
 /** Radiance (model units, linear RGB) at view zenith `theta` and view-to-sun angle `gamma`, radians. */
 export const skyRadianceAt = (state: SkyModelState, theta: number, gamma: number): [number, number, number] => [
-  internal(state[0], theta, gamma) * state[0][9],
-  internal(state[1], theta, gamma) * state[1][9],
-  internal(state[2], theta, gamma) * state[2][9],
+  internal(state[0], theta, gamma) * state[0][9]!,
+  internal(state[1], theta, gamma) * state[1][9]!,
+  internal(state[2], theta, gamma) * state[2][9]!,
 ];
 
 /** Radiance seen along unit `viewDir` with the sun towards unit `sunDir` (y up). Below the horizon reads the horizon. */
@@ -61,7 +61,7 @@ export const SKY_MODEL_FLOATS = 32;
 
 /** Packs `state` as the shader reads it: channel r's ten values, then g's, then b's. */
 export const packSkyModel = (state: SkyModelState, out: Float32Array, offset = 0): Float32Array => {
-  for (let c = 0; c < 3; c += 1) for (let i = 0; i < 10; i += 1) out[offset + c * 10 + i] = state[c][i];
+  for (let c = 0; c < 3; c += 1) for (let i = 0; i < 10; i += 1) out[offset + c * 10 + i] = state[c]![i]!;
   out[offset + 30] = 0;
   out[offset + 31] = 0;
   return out;

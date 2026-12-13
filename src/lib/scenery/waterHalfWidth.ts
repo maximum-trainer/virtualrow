@@ -32,8 +32,8 @@ export const waterHalfWidthAt = (
   const lower = profiles[Math.floor(scaled)];
   const upper = profiles[Math.min(lastIndex, Math.floor(scaled) + 1)];
   const blend = scaled - Math.floor(scaled);
-  const lo = (side === 'left' ? lower.leftShoreMeters : lower.rightShoreMeters) ?? 0;
-  const hi = (side === 'left' ? upper.leftShoreMeters : upper.rightShoreMeters) ?? 0;
+  const lo = (side === 'left' ? lower!.leftShoreMeters : lower!.rightShoreMeters) ?? 0;
+  const hi = (side === 'left' ? upper!.leftShoreMeters : upper!.rightShoreMeters) ?? 0;
   const meters = lo + (hi - lo) * blend;
   return Number.isFinite(meters) && meters > 0 ? meters : DEFAULT_WATER_WIDTH_METERS / 2;
 };

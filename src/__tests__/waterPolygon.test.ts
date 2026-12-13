@@ -52,10 +52,10 @@ describe('earClip (simple polygons)', () => {
     expect(tris.length % 3).toBe(0);
     let areaSum = 0;
     for (let i = 0; i < tris.length; i += 3) {
-      const a = L[tris[i]];
-      const b = L[tris[i + 1]];
-      const c = L[tris[i + 2]];
-      areaSum += 0.5 * ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x));
+      const a = L[tris[i]!];
+      const b = L[tris[i + 1]!];
+      const c = L[tris[i + 2]!];
+      areaSum += 0.5 * ((b!.x - a!.x) * (c!.z - a!.z) - (b!.z - a!.z) * (c!.x - a!.x));
     }
     expect(areaSum).toBeCloseTo(12, 2);
   });
@@ -72,10 +72,10 @@ describe('earClip (simple polygons)', () => {
     expect(tris.length).toBe(9); // 3 triangles × 3 indices
     let areaSum = 0;
     for (let i = 0; i < tris.length; i += 3) {
-      const a = pent[tris[i]];
-      const b = pent[tris[i + 1]];
-      const c = pent[tris[i + 2]];
-      areaSum += 0.5 * ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x));
+      const a = pent[tris[i]!];
+      const b = pent[tris[i + 1]!];
+      const c = pent[tris[i + 2]!];
+      areaSum += 0.5 * ((b!.x - a!.x) * (c!.z - a!.z) - (b!.z - a!.z) * (c!.x - a!.x));
     }
     // Expected pentagon area via shoelace.
     expect(areaSum).toBeCloseTo(Math.abs(signedArea(pent)), 2);

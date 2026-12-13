@@ -31,9 +31,9 @@ export function buildIslandLand(ring: Vec2XZ[]): IslandLandMesh {
   const y = WATER_SURFACE_Y + ISLAND_SURFACE_Y_OFFSET;
   const positions = new Float32Array(normalised.length * 3);
   for (let i = 0; i < normalised.length; i++) {
-    positions[i * 3] = normalised[i].x;
+    positions[i * 3] = normalised[i]!.x;
     positions[i * 3 + 1] = y;
-    positions[i * 3 + 2] = normalised[i].z;
+    positions[i * 3 + 2] = normalised[i]!.z;
   }
   return { positions, indices: new Uint32Array(triangles) };
 }
@@ -51,7 +51,7 @@ export function buildIslandsMesh(islands: Vec2XZ[][]): IslandLandMesh {
     if (mesh.indices.length === 0) continue;
     metaPositions.push(mesh.positions);
     const offset = new Uint32Array(mesh.indices.length);
-    for (let i = 0; i < mesh.indices.length; i++) offset[i] = mesh.indices[i] + vertexOffset;
+    for (let i = 0; i < mesh.indices.length; i++) offset[i] = mesh.indices[i]! + vertexOffset;
     metaIndices.push(offset);
     vertexOffset += mesh.positions.length / 3;
   }

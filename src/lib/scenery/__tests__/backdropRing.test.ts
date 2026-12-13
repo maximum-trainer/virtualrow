@@ -93,7 +93,7 @@ describe('far-backdrop ring (#725 FR4)', () => {
     const water: [number, number][] = [];
     for (let m = 0; m <= length; m += 10) {
       curve.sample(Math.min(0.999, m / length), s);
-      water.push([s.position[0], s.position[2]]);
+      water.push([s.position[0]!, s.position[2]!]);
     }
     for (const [t, dir] of [[0, -1], [0.999, 1]] as const) {
       curve.sample(t, s);
@@ -103,7 +103,7 @@ describe('far-backdrop ring (#725 FR4)', () => {
     let widest = 0;
     for (let m = 0; m <= length; m += 250) {
       curve.sample(Math.min(0.999, m / length), s);
-      const g = widestBareDegrees([s.position[0], s.position[2]], pieces, water);
+      const g = widestBareDegrees([s.position[0]!, s.position[2]!], pieces, water);
       widest = Math.max(widest, g);
       gaps.push(`${m} m: ${g.toFixed(0)}`);
     }
@@ -121,7 +121,7 @@ describe('far-backdrop ring (#725 FR4)', () => {
     const course: [number, number][] = [];
     for (let m = 0; m <= length; m += 10) {
       curve.sample(Math.min(0.999, m / length), s);
-      course.push([s.position[0], s.position[2]]);
+      course.push([s.position[0]!, s.position[2]!]);
     }
     const tooNear: string[] = [];
     for (const g of route.sceneryGlbs ?? []) {

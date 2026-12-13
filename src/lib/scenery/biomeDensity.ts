@@ -116,6 +116,6 @@ export const meanDensity = (tile: Uint8Array | Uint8ClampedArray, size: number):
   let sum = 0;
   const stride = tile.length === size * size ? 1 : 4;
   const count = size * size;
-  for (let i = 0; i < count; i += 1) sum += tile[i * stride];
+  for (let i = 0; i < count; i += 1) sum += tile[i * stride]!;
   return sum / 255 / count;
 };

@@ -50,7 +50,7 @@ describe('#493 Phase 3 lake outlines', () => {
 
   it('simplifies a ring to a vertex budget, closed and in order', () => {
     const circle = Array.from({ length: 400 }, (_, i) => at(100 * Math.cos((i / 400) * 2 * Math.PI), 100 * Math.sin((i / 400) * 2 * Math.PI)));
-    const ring = [...circle, circle[0]];
+    const ring = [...circle, circle[0]!];
     const slim = simplifyRing(ring, 50);
     expect(slim.length).toBeLessThanOrEqual(50);
     expect(closed(slim)).toBe(true);
@@ -70,7 +70,7 @@ describe('#493 Phase 3 lake outlines', () => {
   it('shares the vertex budget across rings and rounds coordinates', () => {
     const wiggly = (n: number, r: number) => {
       const ring = Array.from({ length: n }, (_, i) => at(r * Math.cos((i / n) * 2 * Math.PI) * (1 + 0.05 * (i % 2)), r * Math.sin((i / n) * 2 * Math.PI)));
-      return [...ring, ring[0]];
+      return [...ring, ring[0]!];
     };
     const lakes = lakePolygonsFor([feature('way/1', wiggly(3000, 500), [wiggly(800, 50)])], bounds(-1000, -1000, 1000, 1000), 600);
     expect(vertexCount(lakes)).toBeLessThanOrEqual(600);

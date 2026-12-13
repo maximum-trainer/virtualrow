@@ -76,18 +76,18 @@ export interface BuildBankStripsOptions {
    * Per-progress shore widths (scene units). Bank's inner edge sits at
    * these values; outer edge is `inner + bankWidth`. Omitted → symmetric.
    */
-  edgesForProgress?: (progress: number) => WaterEdges;
+  edgesForProgress?: ((progress: number) => WaterEdges) | undefined;
   /**
    * #742 FR1 — the route's water, to sink bank vertices lying on it (another
    * leg's ribbon). Defaults to the water strip built from the same curve and
    * edges; pass null to keep every bank vertex up.
    */
-  footprint?: WaterFootprint | null;
+  footprint?: WaterFootprint | null | undefined;
   /**
    * #755 FR4 — a coastal course has land on one side only: the strip on the
    * other (sea) side is not emitted. Omitted → both banks.
    */
-  landSide?: 'left' | 'right';
+  landSide?: 'left' | 'right' | undefined;
   /**
    * #725 FR5 — each bank's scenery profile along the route. Given, the strips
    * carry per-vertex biome weights (`biomes`) blended over
@@ -95,13 +95,13 @@ export interface BuildBankStripsOptions {
    */
   profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
   /** #725 FR10 — the shoreline biome at a progress on a side (grass when omitted). */
-  shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
+  shoreForProgress?: ((progress: number, side: 'left' | 'right') => ShoreBiome) | undefined;
   /**
    * #745 FR1 — the route's land relief (scene units above the flat bank) at a
    * progress. The bank climbs to it over its first metres ({@link bankReliefAt}).
    * Omitted → flat.
    */
-  reliefForProgress?: (progress: number) => number;
+  reliefForProgress?: ((progress: number) => number) | undefined;
   /**
    * The half-disc turning basin at each terminus (`basinsForCurve`). Given,
    * the land wraps round each basin in a half-ring `bankWidth` wide whose
@@ -132,7 +132,7 @@ export const buildBankStrips = (
   // stay one polyline; an explicit count keeps even spacing.
   const schedule = options.divisions === undefined && curve && curve.length >= 2 ? stripSchedule(curve) : null;
   const divisions = schedule ? schedule.length - 1 : Math.max(2, options.divisions ?? defaultDivisions);
-  const rowT = (i: number): number => (schedule ? schedule[i] : i / divisions);
+  const rowT = (i: number): number => (schedule ? schedule[i]! : i / divisions);
   const edgesForProgress = options.edgesForProgress
     ?? ((_t: number): WaterEdges => ({ left: waterHalfWidth, right: waterHalfWidth }));
 
@@ -142,7 +142,7 @@ export const buildBankStrips = (
     if (!curve || curve.length < 2) return false;
     const a = curve.sample(0);
     const b = curve.sample(1);
-    return Math.hypot(a.position[0] - b.position[0], a.position[2] - b.position[2]) < 1;
+    return Math.hypot(a.position[0]! - b.position[0]!, a.position[2]! - b.position[2]!) < 1;
   })();
   const basins = curve && curve.length >= 2 && !isLoop && options.landSide === undefined
     ? options.basins ?? null
@@ -177,12 +177,12 @@ export const buildBankStrips = (
       const s = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
       curve.sample(t, s);
       const perp = vec3();
-      perp[0] = s.tangent[1] * UP[2] - s.tangent[2] * UP[1];
-      perp[1] = s.tangent[2] * UP[0] - s.tangent[0] * UP[2];
-      perp[2] = s.tangent[0] * UP[1] - s.tangent[1] * UP[0];
+      perp[0] = s.tangent[1]! * UP[2]! - s.tangent[2]! * UP[1]!;
+      perp[1] = s.tangent[2]! * UP[0]! - s.tangent[0]! * UP[2]!;
+      perp[2] = s.tangent[0]! * UP[1]! - s.tangent[1]! * UP[0]!;
       vec3Normalize(perp, perp);
-      out.x = s.position[0];
-      out.z = s.position[2];
+      out.x = s.position[0]!;
+      out.z = s.position[2]!;
       out.perpX = perp[0];
       out.perpZ = perp[2];
     } else {
@@ -200,8 +200,8 @@ export const buildBankStrips = (
   let written = 0;
   const emit = (i0: number, i1: number, i2: number): void => {
     if (footprint !== null) {
-      const cx = (positions[i0 * 3] + positions[i1 * 3] + positions[i2 * 3]) / 3;
-      const cz = (positions[i0 * 3 + 2] + positions[i1 * 3 + 2] + positions[i2 * 3 + 2]) / 3;
+      const cx = (positions[i0 * 3]! + positions[i1 * 3]! + positions[i2 * 3]!) / 3;
+      const cz = (positions[i0 * 3 + 2]! + positions[i1 * 3 + 2]! + positions[i2 * 3 + 2]!) / 3;
       if (footprint.contains(cx, cz)) {
         droppedTriangles += 1;
         return;
@@ -228,7 +228,7 @@ export const buildBankStrips = (
       if (shoreForProgress) writeShoreWeights(shoreForProgress(t, sideName), shoreRow);
       const relief = options.reliefForProgress ? options.reliefForProgress(t) : 0;
       for (let c = 0; c < columns; c += 1) {
-        const out = shore + bankWidth * BANK_COLUMNS[c];
+        const out = shore + bankWidth * BANK_COLUMNS[c]!;
         const x = sample.x + sample.perpX * sign * out;
         const z = sample.z + sample.perpZ * sign * out;
         // #742 FR1: a bank vertex on the route's water (another leg) sinks
@@ -238,12 +238,12 @@ export const buildBankStrips = (
         const v = vertOffset + i * columns + c;
         positions[v * 3] = x;
         positions[v * 3 + 1] = WATER_SURFACE_Y
-          + (sunk ? -BANK_SUNK_METRES : BANK_LIFT_METRES + bankReliefAt(relief, bankWidth * BANK_COLUMNS[c]));
+          + (sunk ? -BANK_SUNK_METRES : BANK_LIFT_METRES + bankReliefAt(relief, bankWidth * BANK_COLUMNS[c]!));
         positions[v * 3 + 2] = z;
         // (sign, shoreDistMetres): bank.wgsl mixes grass vs earth /
         // wet-shore vs lush-mid off the distance from the waterline.
         sides[v * 2] = sign;
-        sides[v * 2 + 1] = bankWidth * BANK_COLUMNS[c];
+        sides[v * 2 + 1] = bankWidth * BANK_COLUMNS[c]!;
         if (biomes) biomes.set(row, v * BANK_BIOME_WEIGHTS);
         if (shores) shores.set(shoreRow, v * SHORE_WEIGHTS);
       }
@@ -294,7 +294,7 @@ export const buildBankStrips = (
       writeShoreWeights(shoreForProgress(t, 'right'), shoreRight);
     }
     // Which half of the ring lies on the route's left (−perp) side.
-    const perpX = -s.tangent[2];
+    const perpX = -s.tangent[2]!;
     const perpZ = s.tangent[0];
     for (let i = 0; i <= APRON_SEGMENTS; i += 1) {
       const theta = outward - Math.PI / 2 + (Math.PI * i) / APRON_SEGMENTS;
@@ -302,11 +302,11 @@ export const buildBankStrips = (
       const dz = Math.cos(theta);
       // The left strip lies at −perp (`writeStrip(-1)`), so a rim point with a
       // negative perp component is on the left bank.
-      const sign: 1 | -1 = dx * perpX + dz * perpZ < 0 ? -1 : 1;
+      const sign: 1 | -1 = dx * perpX + dz * perpZ! < 0 ? -1 : 1;
       for (let c = 0; c < columns; c += 1) {
-        const dist = bankWidth * BANK_COLUMNS[c];
-        const x = cx + dx * (apronRadius + dist);
-        const z = cz + dz * (apronRadius + dist);
+        const dist = bankWidth * BANK_COLUMNS[c]!;
+        const x = cx! + dx * (apronRadius + dist);
+        const z = cz! + dz * (apronRadius + dist);
         const sunk = footprint !== null && footprint.contains(x, z);
         if (sunk) sunkVertices += 1;
         const v = vertOffset + i * columns + c;

@@ -32,7 +32,7 @@ describe('captureTestEvidence', () => {
     await captureTestEvidence({ screenshot } as unknown as Page, info(), '09 workout in progress');
 
     expect(screenshot).toHaveBeenCalledTimes(1);
-    const [options] = screenshot.mock.calls[0];
+    const [options] = screenshot.mock.calls[0]!;
     expect(options.fullPage).toBe(true);
     expect(options.path).toMatch(/^\/tmp\/out\/09-workout-in-progress-\d+\.png$/);
   });

@@ -123,8 +123,8 @@ describe('placement clearance property (#723 FR1/FR2/FR3, #760)', () => {
         const scanZ = new Float64Array(SAMPLES + 1);
         for (let i = 0; i <= SAMPLES; i += 1) {
           const s = sampleAt(i / SAMPLES);
-          scanX[i] = s.position[0];
-          scanZ[i] = s.position[2];
+          scanX[i] = s.position[0]!;
+          scanZ[i] = s.position[2]!;
         }
         const routeWater = routeWaterFootprint(buildWaterStrip(curve, { edgesForProgress: legs.edgesForProgress }));
         for (const group of engineRoute.sceneryGlbs ?? []) {

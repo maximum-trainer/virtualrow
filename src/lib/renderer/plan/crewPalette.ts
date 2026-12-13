@@ -331,9 +331,9 @@ const HAT_NODE = /^Hat_(Cap|Visor|Beanie)(_|$)/;
 export const isCrewNodeVisible = (nodeName: string | undefined, palette: CrewPalette): boolean => {
   if (!nodeName) return true;
   const hair = HAIR_NODE.exec(nodeName);
-  if (hair) return hair[1].toLowerCase() === (palette.hairstyle ?? 'short');
+  if (hair) return hair[1]!.toLowerCase() === (palette.hairstyle ?? 'short');
   const hat = HAT_NODE.exec(nodeName);
-  if (hat) return hat[1].toLowerCase() === (palette.hatStyle ?? 'none');
+  if (hat) return hat[1]!.toLowerCase() === (palette.hatStyle ?? 'none');
   return true;
 };
 

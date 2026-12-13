@@ -23,9 +23,13 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
 
-    /* #892 Phase 1: zero-fallout strict flag; the other three live in
-       tsconfig.strict.json behind the ratchet in ratchet/strict-typing.json. */
-    "noImplicitOverride": true
+    /* #892 FR1: the full strict set. The ratchet in
+       ratchet/strict-typing.json reached zero on 13 Dec 2026, so the three
+       flags that lived only in tsconfig.strict.json now apply to every build. */
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true
   },
   "include": ["src"]
 }

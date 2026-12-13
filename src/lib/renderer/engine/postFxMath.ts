@@ -72,7 +72,7 @@ export const sampleLut = (lut: Lut3D, rgb: Vec3): Vec3 => {
       const px = zi * n + xi; // slice offset
       const py = yi;
       const i = (py * (n * n) + px) * 4;
-      return [lut.pixels[i] / 255, lut.pixels[i + 1] / 255, lut.pixels[i + 2] / 255];
+      return [lut.pixels[i]! / 255, lut.pixels[i + 1]! / 255, lut.pixels[i + 2]! / 255];
     };
     const a = fetch(xL, yL);
     const b = fetch(xH, yL);
@@ -286,7 +286,7 @@ export const fxaa = (img: (x: number, y: number) => Vec3, x: number, y: number):
     const c = img(x0, y0 + 1);
     const d = img(x0 + 1, y0 + 1);
     const mix = (i: number): number =>
-      a[i] * (1 - tx) * (1 - ty) + b[i] * tx * (1 - ty) + c[i] * (1 - tx) * ty + d[i] * tx * ty;
+      a[i]! * (1 - tx) * (1 - ty) + b[i]! * tx * (1 - ty) + c[i]! * (1 - tx) * ty + d[i]! * tx * ty;
     return [mix(0), mix(1), mix(2)];
   };
   const luma = (c: Vec3): number => Math.sqrt(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]);
@@ -311,7 +311,7 @@ export const fxaa = (img: (x: number, y: number) => Vec3, x: number, y: number):
   const rgbA: Vec3 = [0.5 * (p[0] + q[0]), 0.5 * (p[1] + q[1]), 0.5 * (p[2] + q[2])];
   const r = at(-0.5);
   const s = at(0.5);
-  const rgbB: Vec3 = [0, 1, 2].map((i) => rgbA[i] * 0.5 + 0.25 * (r[i] + s[i])) as unknown as Vec3;
+  const rgbB: Vec3 = [0, 1, 2].map((i) => rgbA[i]! * 0.5 + 0.25 * (r[i]! + s[i]!)) as unknown as Vec3;
   const lB = luma(rgbB);
   return lB < lMin || lB > lMax ? rgbA : rgbB;
 };

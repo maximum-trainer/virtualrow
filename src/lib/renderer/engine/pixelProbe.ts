@@ -64,7 +64,7 @@ export const samplePixelGrid = (
       const o = y * bytesPerRow + x * BYTES_PER_TEXEL;
       total += 1;
       // RGBA or BGRA: the sum of the colour channels is the same either way.
-      if (bytes[o] + bytes[o + 1] + bytes[o + 2] >= minBrightness) nonBlank += 1;
+      if (bytes[o]! + bytes[o + 1]! + bytes[o + 2]! >= minBrightness) nonBlank += 1;
     }
   }
   return { total, nonBlank };
@@ -88,7 +88,7 @@ export const frameQuality = (
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const o = y * bytesPerRow + x * BYTES_PER_TEXEL;
-      const l = 0.2126 * bytes[o + r] + 0.7152 * bytes[o + 1] + 0.0722 * bytes[o + b];
+      const l = 0.2126 * bytes[o + r]! + 0.7152 * bytes[o + 1]! + 0.0722 * bytes[o + b]!;
       luma[y * width + x] = l;
       sum += l;
     }
@@ -101,15 +101,15 @@ export const frameQuality = (
     for (let x = 1; x < width - 1; x += 1) {
       const i = y * width + x;
       const c = luma[i];
-      const lap = luma[i - 1] + luma[i + 1] + luma[i - width] + luma[i + width] - 4 * c;
+      const lap = luma[i - 1]! + luma[i + 1]! + luma[i - width]! + luma[i + width]! - 4 * c!;
       lapSum += lap;
       lapSq += lap * lap;
       n += 1;
-      const grad = Math.max(Math.abs(luma[i + 1] - luma[i - 1]), Math.abs(luma[i + width] - luma[i - width]));
+      const grad = Math.max(Math.abs(luma[i + 1]! - luma[i - 1]!), Math.abs(luma[i + width]! - luma[i - width]!));
       if (grad >= EDGE_GRADIENT) {
         const o = y * bytesPerRow + x * BYTES_PER_TEXEL;
         const g = bytes[o + 1];
-        fringe.push(Math.max(Math.abs(bytes[o + r] - g), Math.abs(bytes[o + b] - g)));
+        fringe.push(Math.max(Math.abs(bytes[o + r]! - g!), Math.abs(bytes[o + b]! - g!)));
       }
     }
   }
@@ -118,7 +118,7 @@ export const frameQuality = (
   return {
     meanLuma: width * height > 0 ? sum / (width * height) : 0,
     laplacianVariance: n > 0 ? lapSq / n - mean * mean : 0,
-    edgeFringe: fringe.length > 0 ? fringe[Math.min(fringe.length - 1, Math.floor(fringe.length * 0.99))] : 0,
+    edgeFringe: (fringe.length > 0 ? fringe[Math.min(fringe.length - 1, Math.floor(fringe.length * 0.99))] : 0)!,
     edgePixels: fringe.length,
   };
 };
