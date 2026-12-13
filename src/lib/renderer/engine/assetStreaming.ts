@@ -65,6 +65,7 @@ import { loadSceneryManifest } from '../../utils/sceneryManifest';
 import type { CameraRigState } from './camera';
 import type { PlacementState } from './characterPlacement';
 import type { FrameUniforms } from './frameGraph';
+import { createDecodeReuse } from './decodeReuse';
 import { loadKitAlbedo } from './kitTextureLoader';
 import { START_FETCH_CONCURRENCY, mapWithLimit } from './mapWithLimit';
 import { addSceneryClearance, emptySceneryClearance, measureSceneryClearance } from './sceneryClearance';
@@ -75,6 +76,7 @@ import {
   planSceneryStream,
   sceneryModelsToLoad,
   sceneryModelsToUnload,
+  wantsHqRung,
   SCENERY_REGISTER_BUDGET_MS,
   streamLookaheadMeters,
   streamNeedsRecheck,
@@ -335,7 +337,9 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
    * Fetch and decode one scenery GLB off-thread. Registration (the GPU
    * buffers) happens later, one model per frame (#726 FR5).
    */
-  const loadSceneryModel = async (id: string): Promise<DecodedSceneryLods> => {
+  // #870 FR4 — a model and its silhouettes share one GLB: fetch it once.
+  const decodeOnce = createDecodeReuse((key: string, url: string, look: SceneryLook) => decoderPool.decode(key, url, look));
+  const loadSceneryModel = async (id: string, opts: { hq?: boolean } = {}): Promise<DecodedSceneryLods> => {
     // #725 FR9 — a distant silhouette (`…@far`, `…@mid`) is its kit model's GLB.
     const base = silhouetteBaseId(id);
     const url = assetUrl(`/assets/scenery/${sceneryFolderFor(base)}/${base}.glb`);
@@ -358,27 +362,24 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
     // (`drawSceneryHq`, high / extra-high), only for models the manifest
     // lists one for. Fetched sequentially AFTER LOD0 and LOD1 so the
     // first-frame path (`#908`) is unchanged.
-    const hasHq = !!entry?.lod0_hq && tierCaps.drawSceneryHq;
-    const decoded = await decoderPool.decode(id, url, look);
+    // #870 FR4 — and only when the caller says the HQ ring can reach it
+    // (`wantsHqRung`: not a silhouette, an instance near the route).
+    const hasHq = !!entry?.lod0_hq && tierCaps.drawSceneryHq && opts.hq !== false;
+    const decoded = await decodeOnce(id, url, look);
     const lod1 = hasLod
-      ? await decoderPool
-          .decode(`${id}.lod1`, assetUrl(`/assets/scenery/${folder}/${base}.lod1.glb`), look)
+      ? await decodeOnce(`${id}.lod1`, assetUrl(`/assets/scenery/${folder}/${base}.lod1.glb`), look)
           .catch(() => undefined)
       : undefined;
     const lod0_hq = hasHq
-      ? await decoderPool
-          .decode(
-            `${id}.lod0_hq`,
-            assetUrl(`/assets/scenery/${folder}/${base}.lod0_hq.glb`),
-            look,
-          )
-          .catch(() => undefined)
+      ? await decodeOnce(`${id}.lod0_hq`, assetUrl(`/assets/scenery/${folder}/${base}.lod0_hq.glb`), look).catch(
+          () => undefined,
+        )
       : undefined;
     // #1184 FR1 — a kit tree's far rung, on tiers that draw one; fetched
     // last (it is a couple of KB) so the first frame is unchanged.
     const hasFar = !!entry?.far && treeDistances.farMetres > 0 && sceneryDrawDistanceFor(base) === TREE_DRAW_METRES;
     const far = hasFar
-      ? await decoderPool.decode(`${id}.far`, assetUrl(`/assets/scenery/${folder}/${base}.far.glb`), look).catch(() => undefined)
+      ? await decodeOnce(`${id}.far`, assetUrl(`/assets/scenery/${folder}/${base}.far.glb`), look).catch(() => undefined)
       : undefined;
     const out: DecodedSceneryLods = { ...decoded };
     if (lod1) out.lod1 = lod1;
@@ -584,6 +585,8 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
   // Populated from the plan so the registration path is O(1) per model.
   const entryById = new Map<string, SceneryStreamEntry>();
   for (const entry of sceneryPlan) entryById.set(entry.id, entry);
+  // #870 FR4 — fetch a model's HQ rung only where the HQ ring can reach it.
+  const loadModel = (id: string): Promise<DecodedScenery> => loadSceneryModel(id, { hq: wantsHqRung(id, entryById.get(id)) });
   // #761 — scenery clearance from the centreline, re-measured whenever a
   // model is registered (instances are static once drawn). Test mode only.
   const sceneryClearance = emptySceneryClearance();
@@ -637,7 +640,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
     }
     for (const id of pending) {
       sceneryLoading.add(id);
-      void loadSceneryModel(id)
+      void loadModel(id)
         .then((decoded) => {
           sceneryRegistrations.push({ id, decoded });
         })
@@ -853,7 +856,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
       void mapWithLimit(streamedNearIds, START_FETCH_CONCURRENCY, async (id) => {
         if (hooks.isDisposed()) return;
         try {
-          const decoded = await loadSceneryModel(id);
+          const decoded = await loadModel(id);
           if (!hooks.isDisposed()) sceneryRegistrations.push({ id, decoded });
         } catch {
           sceneryLoading.delete(id);
@@ -871,7 +874,7 @@ export const createSceneryStreaming = (deps: SceneryStreamingDeps) => {
       START_FETCH_CONCURRENCY,
       async (id) => {
         try {
-          const decoded = await loadSceneryModel(id);
+          const decoded = await loadModel(id);
           if (hooks.isDisposed()) return;
           if (hooks.firstFrameDrawn()) {
             sceneryRegistrations.push({ id, decoded });

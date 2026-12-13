@@ -12,7 +12,11 @@ import {
   STREAM_RECHECK_METERS,
   streamNeedsRecheck,
   streamLookaheadFloorFor,
+  lateralDistanceMeters,
+  wantsHqRung,
+  SCENERY_HQ_FETCH_LATERAL_METRES,
 } from '../sceneryStreamPlan';
+import { SCENERY_LOD0_HQ_METRES } from '../../plan/sceneryLod';
 
 // A straight 1000 m route sampled every 100 m along +Z... actually -Z, but the
 // planner only cares about horizontal distance to each sample, so lay them on Z.
@@ -338,5 +342,33 @@ describe('FIRST_FRAME_LOOKAHEAD_METERS (#957 FR5)', () => {
   it('is smaller than the full stream look-ahead floor', () => {
     expect(FIRST_FRAME_LOOKAHEAD_METERS).toBeLessThan(SCENERY_LOOKAHEAD_FLOOR_METRES);
     expect(FIRST_FRAME_LOOKAHEAD_METERS).toBeGreaterThan(0);
+  });
+});
+
+describe('HQ rung fetch (#870 FR4)', () => {
+  it('measures each model nearest instance off the route line, between samples too', () => {
+    // Halfway between the 0 m and 100 m samples, 30 m off the line.
+    expect(lateralDistanceMeters([30, 0, -50], samples)).toBeCloseTo(30, 6);
+    const plan = planSceneryStream(
+      [
+        { id: 'e04-english-oak', instancePositions: [[90, 0, -200], [25, 0, -450]] },
+        { id: 'f10-ridge-rolling-meadow', instancePositions: [[400, 0, -300]] },
+      ],
+      samples,
+    );
+    const byId = new Map(plan.map((e) => [e.id, e]));
+    expect(byId.get('e04-english-oak')?.nearestLateralMeters).toBeCloseTo(25, 6);
+    expect(byId.get('f10-ridge-rolling-meadow')?.nearestLateralMeters).toBeCloseTo(400, 6);
+  });
+
+  it('fetches HQ only where the HQ ring can reach an instance, and never for a silhouette', () => {
+    expect(wantsHqRung('e04-english-oak', { nearestLateralMeters: 25 })).toBe(true);
+    expect(wantsHqRung('e04-english-oak', { nearestLateralMeters: SCENERY_HQ_FETCH_LATERAL_METRES })).toBe(true);
+    expect(wantsHqRung('f46-hill-ridge-far', { nearestLateralMeters: SCENERY_HQ_FETCH_LATERAL_METRES + 1 })).toBe(false);
+    expect(wantsHqRung('f46-hill-ridge-far@far', { nearestLateralMeters: 0 })).toBe(false);
+    expect(wantsHqRung('f12-bluff-steep@mid', undefined)).toBe(false);
+    // No plan entry or no lateral: keep the old behaviour.
+    expect(wantsHqRung('a08-umpire-launch', undefined)).toBe(true);
+    expect(SCENERY_HQ_FETCH_LATERAL_METRES).toBeGreaterThan(SCENERY_LOD0_HQ_METRES);
   });
 });
