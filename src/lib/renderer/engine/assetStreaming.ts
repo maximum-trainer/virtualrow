@@ -26,6 +26,13 @@ import {
   type CrewPalette,
 } from '../plan/crewPalette';
 import { INSTANCE_CELL_METRES } from '../plan/instanceCells';
+import { sceneryLodReachFor } from '../plan/sceneryLod';
+
+/** #1358 — `{ lodReachMetres }` for a model that splits its LOD at its pivot, else nothing. */
+const lodReachInput = (id: string): { lodReachMetres?: number } => {
+  const reach = sceneryLodReachFor(id);
+  return reach === undefined ? {} : { lodReachMetres: reach };
+};
 import {
   TREE_DRAW_METRES,
   sceneryCastsShadowFor,
@@ -431,6 +438,8 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
       // #725 FR7 — small detail and kit trees only near the camera.
       drawDistanceMetres: drawDistanceFor(id),
       shadowDistanceMetres: sceneryShadowDistanceFor(id),
+      // #1358 — a long bridge splits its LOD rungs at its centre.
+      ...lodReachInput(id),
       // #1184 FR1 — the far rung, from where the mesh fades out to the tier's far distance.
       ...(decoded.far && treeDistances.farMetres > 0
         ? {
