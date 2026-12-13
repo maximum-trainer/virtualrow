@@ -46,6 +46,10 @@ echo "── strict-typing ratchet (#892)"
 node scripts/strict-ratchet.mjs
 
 echo ""
+echo "── lint allow-list ratchet (#892 AC2/AC9)"
+node scripts/lint-ratchet.mjs
+
+echo ""
 echo "── build"
 npm run build
 
