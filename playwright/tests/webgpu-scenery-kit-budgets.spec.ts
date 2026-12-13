@@ -381,8 +381,8 @@ async function rowWithLandscape(
   return readRealMap(page);
 }
 
-/** #885 FR5 — the GPU frame time with every layer present, median of 30 frames. */
-async function gpuMedian(page: Page): Promise<number | null> {
+/** #885 FR5 — one reading: the median GPU frame time of 30 frames with every layer present. */
+async function gpuReading(page: Page): Promise<number | null> {
   const samples: number[] = [];
   for (let i = 0; i < 35; i += 1) {
     await forceRender(page);
@@ -391,6 +391,25 @@ async function gpuMedian(page: Page): Promise<number | null> {
     if (i >= 5 && gpuMs > 0) samples.push(gpuMs);
   }
   return samples.length > 0 ? median(samples) : null;
+}
+
+/**
+ * Laptop GPUs change clock state between readings: on unchanged code one
+ * reading of terrain 180 came to 6.3 ms and the next to 15.8 ms (13 Dec 2026).
+ * The budget holds the median of three readings, a few seconds apart (Dan,
+ * 13 Dec 2026).
+ */
+const GPU_READINGS = 3;
+const GPU_READING_GAP_MS = 3_000;
+
+async function gpuMedian(page: Page): Promise<number | null> {
+  const readings: number[] = [];
+  for (let i = 0; i < GPU_READINGS; i += 1) {
+    if (i > 0) await page.waitForTimeout(GPU_READING_GAP_MS);
+    const reading = await gpuReading(page);
+    if (reading !== null) readings.push(reading);
+  }
+  return readings.length > 0 ? median(readings) : null;
 }
 
 /** Each layer's count against the budget the plans read (#885 FR2, FR3, FR4, FR6). */
