@@ -95,6 +95,17 @@ export interface Pass {
  */
 export const MAX_FRAMES_IN_FLIGHT = 8;
 /**
+ * #1184 — the cap while a burst starts. When the loop goes from drawing on
+ * demand (or not at all) to drawing every frame, up to 8 frames reached the
+ * GPU in ~30 ms, DXGI's present queue filled, and Present blocked for
+ * ~250-490 ms on the 10th frame (laptop trace, 13 Dec 2026). The first
+ * {@link WARM_UP_FRAMES} frames after a gap of {@link WARM_UP_GAP_MS} run at
+ * this lower cap, so the queue fills gradually.
+ */
+export const WARM_UP_FRAMES_IN_FLIGHT = 2;
+export const WARM_UP_FRAMES = 30;
+export const WARM_UP_GAP_MS = 100;
+/**
  * A frame whose `onSubmittedWorkDone` hasn't resolved after this long stops
  * counting, so a promise that never settles can't freeze the row.
  */
@@ -144,10 +155,15 @@ export const createFrameGraph = (
   let disposed = false;
   // Submit times of the frames still on the GPU, oldest first.
   const inFlight: number[] = [];
+  // Frames drawn since the last gap of WARM_UP_GAP_MS or more.
+  let burstFrames = 0;
+  let lastSubmitAt = -Infinity;
   const track = (device: GPUDevice): void => {
     const queue = device.queue as Partial<Pick<GPUQueue, 'onSubmittedWorkDone'>>;
     if (typeof queue.onSubmittedWorkDone !== 'function') return;
     const at = clock();
+    burstFrames = at - lastSubmitAt >= WARM_UP_GAP_MS ? 1 : burstFrames + 1;
+    lastSubmitAt = at;
     inFlight.push(at);
     const settle = (): void => {
       const i = inFlight.indexOf(at);
@@ -162,8 +178,10 @@ export const createFrameGraph = (
     busy(nowMs) {
       // Drop frames that have outlived the timeout: they no longer hold a slot.
       while (inFlight.length > 0 && nowMs - inFlight[0]! > FRAME_IN_FLIGHT_TIMEOUT_MS) inFlight.shift();
-      const cap = maxFramesInFlight();
-      return cap > 0 && inFlight.length >= cap;
+      const full = maxFramesInFlight();
+      if (full <= 0) return false;
+      const warming = burstFrames < WARM_UP_FRAMES || nowMs - lastSubmitAt >= WARM_UP_GAP_MS;
+      return inFlight.length >= (warming ? Math.min(full, WARM_UP_FRAMES_IN_FLIGHT) : full);
     },
     run(device, swapView, depthView, width, height, frame, outputView) {
       if (disposed) return;
