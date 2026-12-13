@@ -42,12 +42,10 @@ import { SCENE_SCALE } from '../utils/worldScale';
 import { createRouteDistanceIndex } from '../domain/routeDistanceIndex';
 import { resolveWaterType } from '../scenery/waterType';
 
-export const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
-/**
- * #741 FR4 — the public mirror each Overpass query is retried on, once, when
- * the main instance fails, times out or is rate-limited.
- */
-export const OVERPASS_MIRROR_URL = 'https://overpass.kumi.systems/api/interpreter';
+// #1327 FR4 — the endpoints live in one shared list; re-exported for the
+// scripts and tests that import them from here.
+import { OVERPASS_API_URL, OVERPASS_MIRROR_URL, createOverpassRotation, type OverpassRotation } from './overpassEndpoints';
+export { OVERPASS_API_URL, OVERPASS_MIRROR_URL };
 /** #741 FR4 — client-side limits per query; the server's own `[timeout:]` is a little under each. */
 export const OVERPASS_WATER_TIMEOUT_MS = 20_000;
 export const OVERPASS_SCENERY_TIMEOUT_MS = 40_000;
@@ -1719,13 +1717,16 @@ export class RouteEnrichmentService {
   }
 
   /**
-   * #741 FR4 — one Overpass query, on the main instance and then, once, on
-   * the mirror. Each try is cut off after `timeoutMs` whether or not the
+   * #741 FR4 — one Overpass query, on one endpoint and then, once, on the
+   * other. #1327 FR4: the first try alternates between them from one query
+   * to the next. Each try is cut off after `timeoutMs` whether or not the
    * fetch honours the abort.
    */
+  private readonly overpassRotation: OverpassRotation = createOverpassRotation();
+
   private async postOverpass(query: string, timeoutMs: number): Promise<OverpassElement[]> {
     let lastError: unknown = null;
-    for (const url of [OVERPASS_API_URL, OVERPASS_MIRROR_URL]) {
+    for (const url of this.overpassRotation.next()) {
       try {
         return await this.postOverpassOnce(url, query, timeoutMs);
       } catch (error) {

@@ -15,14 +15,13 @@
  *              only places and tall landmarks (FR5).
  */
 import type { Coordinate } from '../types/index';
+import { OVERPASS_ENDPOINTS, createOverpassRotation, type OverpassRotation } from './overpassEndpoints';
 import { latLngToMeters } from '../utils/geoUtils';
 import { simplifyCoordinates } from '../utils/coordinateUtils';
 import { joinIntoRings } from '../utils/osmWaterMask';
 import {
   ELEVATION_API_URL,
   ELEVATION_BATCH_LIMIT,
-  OVERPASS_API_URL,
-  OVERPASS_MIRROR_URL,
   buildingsFromElements,
   corridorPolyline,
   type OverpassElement,
@@ -625,7 +624,8 @@ export class LandscapeService {
   private readonly requestGapMs: number;
   private readonly layerBudgetMs: number;
   private readonly publish: boolean;
-  private readonly overpassUrls: string[];
+  private readonly overpassUrls: readonly string[];
+  private readonly overpassRotation: OverpassRotation;
   private readonly overpassTimeoutS: number;
 
   constructor(options: LandscapeServiceOptions = {}) {
@@ -638,7 +638,9 @@ export class LandscapeService {
     this.requestGapMs = options.requestGapMs ?? ELEVATION_REQUEST_GAP_MS;
     this.layerBudgetMs = options.layerBudgetMs ?? LANDSCAPE_LAYER_BUDGET_MS;
     this.publish = options.publish ?? true;
-    this.overpassUrls = options.overpassUrls ?? [OVERPASS_API_URL, OVERPASS_MIRROR_URL];
+    this.overpassUrls = options.overpassUrls ?? OVERPASS_ENDPOINTS;
+    // #1327 FR4 — each query starts on the next endpoint in turn.
+    this.overpassRotation = createOverpassRotation(this.overpassUrls);
     this.overpassTimeoutS = options.overpassTimeoutS ?? OVERPASS_QUERY_TIMEOUT_S;
   }
 
@@ -795,8 +797,10 @@ export class LandscapeService {
   /** FR6 — the endpoints in turn, up to three tries, inside the layer's budget. */
   private async postOverpass(query: string, deadline: number): Promise<OverpassElement[]> {
     let lastError: unknown = new Error('Overpass: no endpoint');
+    const order = this.overpassRotation.next();
+    if (order.length === 0) throw lastError;
     for (let attempt = 0; attempt < LANDSCAPE_MAX_ATTEMPTS; attempt += 1) {
-      const url = this.overpassUrls[attempt % this.overpassUrls.length];
+      const url = order[attempt % order.length] as string;
       try {
         const response = await this.request(
           url,
