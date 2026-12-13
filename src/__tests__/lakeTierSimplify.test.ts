@@ -33,7 +33,7 @@ const shoreDistance = (point: Coordinate, lakes: LakePolygon[]) => {
   let best = Infinity;
   for (const ring of lakes.flatMap((polygon) => [polygon.outer, ...polygon.inner])) {
     for (let index = 0; index + 1 < ring.length; index++) {
-      const [ax, ay, bx, by] = [ring[index].lng / M, ring[index].lat / M, ring[index + 1].lng / M, ring[index + 1].lat / M];
+      const [ax, ay, bx, by] = [ring[index]!.lng / M, ring[index]!.lat / M, ring[index + 1]!.lng / M, ring[index + 1]!.lat / M];
       const dx = bx - ax;
       const dy = by - ay;
       const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
@@ -51,7 +51,7 @@ describe('#493 Phase 4 lake outline detail per tier (FR9)', () => {
   it.each(ALL_PERFORMANCE_MODES)('keeps the %s tier inside its cap', (mode) => {
     const slimmed = lakePolygonsForTier(lake(), LAKE_VERTEX_CAP[mode], []);
     expect(vertexCount(slimmed)).toBeLessThanOrEqual(LAKE_VERTEX_CAP[mode]);
-    expect(slimmed[0].inner).toHaveLength(1);
+    expect(slimmed[0]!.inner).toHaveLength(1);
   });
 
   it('gives the same outline every time for the same tier', () => {

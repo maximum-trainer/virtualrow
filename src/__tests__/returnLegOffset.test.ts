@@ -55,8 +55,8 @@ describe('offsetLeg', () => {
     const shifted = offsetLeg(back, 12, 1);
     const pts = shifted.map(toLocal);
     // Ends stay where they were.
-    expect(pts[0].x).toBeCloseTo(0, 3);
-    expect(pts[pts.length - 1].x).toBeCloseTo(0, 3);
+    expect(pts[0]!.x).toBeCloseTo(0, 3);
+    expect(pts[pts.length - 1]!.x).toBeCloseTo(0, 3);
     // The middle is 12 m to the right of a southbound leg: west.
     const middle = pts.filter((p) => p.y > 100 && p.y < 900);
     expect(middle.length).toBeGreaterThan(0);
@@ -73,9 +73,9 @@ describe('offsetLeg', () => {
 
   it('starts at the full offset when the leg leaves a stake (#751 FR4)', () => {
     const pts = offsetLeg(back, 12, 1, { easeStart: false }).map(toLocal);
-    expect(pts[0].x).toBeCloseTo(-12, 1);
-    expect(pts[0].y).toBeCloseTo(1000, 1);
-    expect(pts[pts.length - 1].x).toBeCloseTo(0, 3);
+    expect(pts[0]!.x).toBeCloseTo(-12, 1);
+    expect(pts[0]!.y).toBeCloseTo(1000, 1);
+    expect(pts[pts.length - 1]!.x).toBeCloseTo(0, 3);
   });
 
   it('can hold the offset to the end too', () => {

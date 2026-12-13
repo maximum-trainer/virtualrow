@@ -72,12 +72,12 @@ describe('route chooser pop-up (#822 FR2-FR6)', () => {
     const [first, second] = items(container);
 
     expect(document.activeElement).toBe(first);
-    await fireEvent.keyDown(first, { key: 'ArrowDown' });
+    await fireEvent.keyDown(first!, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(second);
-    await fireEvent.keyDown(second, { key: 'ArrowDown' });
+    await fireEvent.keyDown(second!, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(first);
 
-    await fireEvent.click(second);
+    await fireEvent.click(second!);
     expect(onRownativeSelect).toHaveBeenCalledWith(expect.objectContaining({ id: '175' }));
     expect(popup(container)).toBeNull();
   });
@@ -87,7 +87,7 @@ describe('route chooser pop-up (#822 FR2-FR6)', () => {
     const cluster = container.querySelector('[data-testid="route-cluster"]')!;
 
     await fireEvent.click(cluster);
-    await fireEvent.keyDown(items(container)[0], { key: 'Escape' });
+    await fireEvent.keyDown(items(container)[0]!, { key: 'Escape' });
     expect(popup(container)).toBeNull();
 
     await fireEvent.click(cluster);

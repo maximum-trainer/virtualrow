@@ -24,7 +24,7 @@ describe('bank shoreline band (#725 FR10)', () => {
   });
 
   it('reads sand lighter than gravel, gravel lighter than rock', () => {
-    const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const lum = ([r, g, b]: readonly number[]) => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     expect(lum(SHORE_ALBEDO.sand)).toBeGreaterThan(lum(SHORE_ALBEDO.gravel));
     expect(lum(SHORE_ALBEDO.gravel)).toBeGreaterThan(lum(SHORE_ALBEDO.rock));
   });

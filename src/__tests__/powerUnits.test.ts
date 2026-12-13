@@ -74,15 +74,15 @@ describe('power means the same thing whichever rower is connected (#306)', () =>
   it('reads PM5 stroke power out of the frame it actually arrives on', () => {
     const data = extractStrokeData(buildAdditionalStrokeData(STEADY_WATTS));
 
-    expect(data.strokePower, 'PM5 stroke power was not parsed').toBe(STEADY_WATTS);
+    expect(data['strokePower'], 'PM5 stroke power was not parsed').toBe(STEADY_WATTS);
   });
 
   it('reads PM5 power in watts, with no multiplier applied', () => {
     // The field the wrapper used to be asked for - averagePower - never
     // existed, so a scaling error here would read as plausibly-wrong watts
     // rather than as an obvious zero. Two values, so a factor cannot hide.
-    expect(extractStrokeData(buildAdditionalStrokeData(1)).strokePower).toBe(1);
-    expect(extractStrokeData(buildAdditionalStrokeData(999)).strokePower).toBe(999);
+    expect(extractStrokeData(buildAdditionalStrokeData(1))['strokePower']).toBe(1);
+    expect(extractStrokeData(buildAdditionalStrokeData(999))['strokePower']).toBe(999);
   });
 
   it('reads the elapsed time from the same frame in seconds', () => {
@@ -90,7 +90,7 @@ describe('power means the same thing whichever rower is connected (#306)', () =>
     // would still pass and the power assertions above would not.
     const data = extractStrokeData(buildAdditionalStrokeData(STEADY_WATTS, 90));
 
-    expect(data.elapsedTime).toBeCloseTo(90, 5);
+    expect(data['elapsedTime']).toBeCloseTo(90, 5);
   });
 
   it('FTMS reports the same watts from its own wire format', () => {
@@ -111,6 +111,6 @@ describe('power means the same thing whichever rower is connected (#306)', () =>
       .parseRowerData(buildRowerData(0x0001 | 0x0020, u16le(STEADY_WATTS)));
     const pm5 = extractStrokeData(buildAdditionalStrokeData(STEADY_WATTS));
 
-    expect(pm5.strokePower).toBe(ftms.power);
+    expect(pm5['strokePower']).toBe(ftms.power);
   });
 });

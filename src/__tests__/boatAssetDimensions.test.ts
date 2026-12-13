@@ -102,8 +102,8 @@ describe('the rig matches how a single is set up', () => {
     // Most of a cleaver's face is below the loom, so the shaft sits at the
     // surface when the blade is buried: the blade's centre is under the
     // shaft's, by more than a fifth of its width.
-    const bladeMid = (blade!.min[1] + blade!.max[1]) / 2;
-    const shaftMid = (shaft!.min[1] + shaft!.max[1]) / 2;
+    const bladeMid = (blade!.min[1]! + blade!.max[1]!) / 2;
+    const shaftMid = (shaft!.min[1]! + shaft!.max[1]!) / 2;
     expect(shaftMid - bladeMid).toBeGreaterThan(blade!.y / 5);
   });
 
@@ -122,7 +122,7 @@ describe('the rig matches how a single is set up', () => {
 
     // The scull is turned to face the stern (#721), so the right oar's
     // outboard end is world -X.
-    expect(blade!.min[0]).toBeCloseTo(oar!.min[0], 2);
+    expect(blade!.min[0]).toBeCloseTo(oar!.min[0]!, 2);
   });
 });
 

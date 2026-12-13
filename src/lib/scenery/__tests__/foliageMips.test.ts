@@ -25,9 +25,9 @@ describe('buildFoliageMips (#719 VP-01 FR3)', () => {
     ]);
     const mips = buildFoliageMips(base, 2);
     expect(mips).toHaveLength(1);
-    expect(mips[0].size).toBe(1);
+    expect(mips[0]!.size).toBe(1);
     // Mean of each channel across the 2×2 input.
-    expect(Array.from(mips[0].pixels)).toEqual([70, 80, 90, 100]);
+    expect(Array.from(mips[0]!.pixels)).toEqual([70, 80, 90, 100]);
   });
 
   it('preserves a uniform alpha channel across every mip level', () => {

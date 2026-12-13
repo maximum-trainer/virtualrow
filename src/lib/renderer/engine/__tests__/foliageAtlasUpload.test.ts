@@ -19,7 +19,7 @@ describe('uploadFoliageAtlas (#729 FR2)', () => {
     expect(writeTexture).toHaveBeenCalledTimes(3);
     expect(writeTexture.mock.calls[1]).toEqual([
       { texture, origin: { x: 0, y: 0, z: 0 }, mipLevel: 1 },
-      atlas.mips[1].pixels,
+      atlas.mips[1]!.pixels,
       { bytesPerRow: 8, rowsPerImage: 2 },
       { width: 2, height: 2, depthOrArrayLayers: 3 },
     ]);

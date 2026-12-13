@@ -79,9 +79,9 @@ describe('camera rig state (#735 VP-17)', () => {
     x += 1.5;
     step(rig, { x, speed: 1.5 / DT });
     const moved = Math.hypot(
-      rig.applied.position[0] - before.pos[0],
-      rig.applied.position[1] - before.pos[1],
-      rig.applied.position[2] - before.pos[2],
+      rig.applied.position[0]! - before.pos[0]!,
+      rig.applied.position[1]! - before.pos[1]!,
+      rig.applied.position[2]! - before.pos[2]!,
     );
     expect(moved).toBeLessThan(0.25);
     expect(Math.abs(rig.applied.fov - before.fov)).toBeLessThan(0.1);
@@ -127,7 +127,7 @@ describe('camera rig state (#735 VP-17)', () => {
     step(at30, { x: 0, speed: 0 });
     for (let i = 0; i < 60; i += 1) step(at60, { x: 10, speed: 0, dt: 1 / 60 });
     for (let i = 0; i < 30; i += 1) step(at30, { x: 10, speed: 0, dt: 1 / 30 });
-    expect(at60.applied.position[0]).toBeCloseTo(at30.applied.position[0], 6);
+    expect(at60.applied.position[0]).toBeCloseTo(at30.applied.position[0]!, 6);
 
     const clamped = createCameraRig();
     const reference = createCameraRig();
@@ -135,7 +135,7 @@ describe('camera rig state (#735 VP-17)', () => {
     step(reference, { x: 0, speed: 0 });
     step(clamped, { x: 10, speed: 0, dt: 5 });
     step(reference, { x: 10, speed: 0, dt: 0.1 });
-    expect(clamped.applied.position[0]).toBeCloseTo(reference.applied.position[0], 9);
+    expect(clamped.applied.position[0]).toBeCloseTo(reference.applied.position[0]!, 9);
   });
 
   it('lags a moving boat by about speed x tau, and half that with reduced motion', () => {
@@ -149,8 +149,8 @@ describe('camera rig state (#735 VP-17)', () => {
       step(normal, { x, speed: 4, view: 'high' });
       step(reduced, { x, speed: 4, view: 'high', reducedMotion: true });
     }
-    const lag = x - 18 - normal.applied.position[0];
-    const lagReduced = x - 18 - reduced.applied.position[0];
+    const lag = x - 18 - normal.applied.position[0]!;
+    const lagReduced = x - 18 - reduced.applied.position[0]!;
     expect(lag).toBeCloseTo(4 * POSITION_TAU, 1);
     expect(lagReduced).toBeCloseTo(lag / 2, 1);
   });
@@ -159,7 +159,7 @@ describe('camera rig state (#735 VP-17)', () => {
     const rig = createCameraRig();
     step(rig, { x: 0, speed: 4 });
     const x = rowSteady(rig, 0, 4, 10);
-    expect(x - rig.applied.position[0]).toBeCloseTo(BACK, 1);
+    expect(x - rig.applied.position[0]!).toBeCloseTo(BACK, 1);
   });
 
   it('pins FOV to the zoom-free angle under prefers-reduced-motion', () => {
@@ -182,7 +182,7 @@ describe('camera rig state (#735 VP-17)', () => {
     const chase = [...rig.applied.position];
     step(rig, { x: 0, speed: 0, view: 'high' });
     // One frame in: still close to where the chase camera was.
-    expect(Math.abs(rig.applied.position[0] - chase[0])).toBeLessThan(1);
+    expect(Math.abs(rig.applied.position[0]! - chase[0]!)).toBeLessThan(1);
     for (let t = 0; t < VIEW_BLEND_SECONDS + 3; t += DT) step(rig, { x: 0, speed: 0, view: 'high' });
     expect(rig.applied.position[0]).toBeCloseTo(-18, 1);
     expect(rig.applied.position[1]).toBeCloseTo(9, 1);
@@ -264,7 +264,7 @@ describe('stern close-up (Dan, 11 Dec)', () => {
       step(rig, { x, speed: 9, view: 'stern' });
     }
     const cam = step(rig, { x, speed: 9, view: 'stern' });
-    expect(x - cam.position[0]).toBeCloseTo(STERN_CAMERA_BACK_METRES, 2);
+    expect(x - cam.position[0]!).toBeCloseTo(STERN_CAMERA_BACK_METRES, 2);
     expect(cam.lookAt[0]).toBeCloseTo(x, 2);
   });
 

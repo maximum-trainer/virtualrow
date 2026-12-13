@@ -32,7 +32,7 @@ const base = course277 as unknown as RownativeCourseGeometryInput & { path: Rown
 function shiftedPath(metres: number): RownativeCoursePolygonPoint[] {
   const first = base.path[0];
   const last = base.path[base.path.length - 1];
-  const heading = bearingRadians({ lat: first.lat, lng: first.lon }, { lat: last.lat, lng: last.lon });
+  const heading = bearingRadians({ lat: first!.lat, lng: first!.lon }, { lat: last!.lat, lng: last!.lon });
   const left = heading - Math.PI / 2;
   const dNorth = Math.cos(left) * metres;
   const dEast = Math.sin(left) * metres;
@@ -72,7 +72,7 @@ describe('upstream course path (#747)', () => {
     const resolved = await resolveCourseGeometry(withPath([...base.path].reverse()));
 
     expect(resolved.source).toBe('path');
-    expect(resolved.coordinates[0]).toEqual({ lat: base.path[0].lat, lng: base.path[0].lon });
+    expect(resolved.coordinates[0]).toEqual({ lat: base.path[0]!.lat, lng: base.path[0]!.lon });
   });
 
   it('refuses a path 400 m off, says "Course path ignored" and names the Finish gate', async () => {

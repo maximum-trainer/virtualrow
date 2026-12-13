@@ -45,13 +45,13 @@ const declaredByModel = (): Map<string, string> => {
   for (const chunk of source.split(/^def /m).slice(1)) {
     const name = chunk.match(/^(\w+)\(\):/);
     const declared = chunk.match(/return\s+"[a-z][a-z0-9-]*"\s*,\s*"([^"]*)"/);
-    if (name && declared) dimsByFunction.set(name[1], declared[1]);
+    if (name && declared) dimsByFunction.set(name[1]!, declared[1]!);
   }
 
   const byModel = new Map<string, string>();
   for (const [, id, fn] of source.matchAll(/"([a-z0-9][a-z0-9-]+)"\s*:\s*(\w+)\s*[,}]/g)) {
-    const dims = dimsByFunction.get(fn);
-    if (dims) byModel.set(id, dims);
+    const dims = dimsByFunction.get(fn!);
+    if (dims) byModel.set(id!, dims);
   }
   return byModel;
 };

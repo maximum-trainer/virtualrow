@@ -38,7 +38,7 @@ const misplacedOptions = (file: string): string[] => {
     ) {
       const second = node.arguments[1];
       const looksLikeOptions =
-        ts.isObjectLiteralExpression(second) &&
+        ts.isObjectLiteralExpression(second!) &&
         second.properties.some(
           (p) => p.name !== undefined && ts.isIdentifier(p.name) && OPTION_KEYS.has(p.name.text),
         );

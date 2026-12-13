@@ -19,8 +19,8 @@ describe('buildGroundPlane', () => {
     expect(GROUND_HALF_EXTENT_M).toBeGreaterThanOrEqual(CAMERA_FAR_M);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (let i = 0; i < g.positions.length; i += 3) {
-      minX = Math.min(minX, g.positions[i]); maxX = Math.max(maxX, g.positions[i]);
-      minZ = Math.min(minZ, g.positions[i + 2]); maxZ = Math.max(maxZ, g.positions[i + 2]);
+      minX = Math.min(minX, g.positions[i]!); maxX = Math.max(maxX, g.positions[i]!);
+      minZ = Math.min(minZ, g.positions[i + 2]!); maxZ = Math.max(maxZ, g.positions[i + 2]!);
     }
     expect(minX).toBe(-GROUND_HALF_EXTENT_M);
     expect(maxX).toBe(GROUND_HALF_EXTENT_M);
@@ -31,14 +31,14 @@ describe('buildGroundPlane', () => {
   it('is camera-relative: offsets only, centred on the origin', () => {
     const g = buildGroundPlane();
     let sx = 0, sz = 0;
-    for (let i = 0; i < g.positions.length; i += 3) { sx += g.positions[i]; sz += g.positions[i + 2]; }
+    for (let i = 0; i < g.positions.length; i += 3) { sx += g.positions[i]!; sz += g.positions[i + 2]!; }
     expect(sx).toBe(0);
     expect(sz).toBe(0);
   });
 
   it('lies at the height of the bank strips so the two join without a step', () => {
     const bank = buildBankStrips();
-    expect(GROUND_SURFACE_Y).toBeCloseTo(bank.positions[1], 6);
+    expect(GROUND_SURFACE_Y).toBeCloseTo(bank.positions[1]!, 6);
     const g = buildGroundPlane();
     for (let i = 1; i < g.positions.length; i += 3) expect(g.positions[i]).toBe(GROUND_SURFACE_Y);
   });

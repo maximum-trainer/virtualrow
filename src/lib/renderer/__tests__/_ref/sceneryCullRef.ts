@@ -25,8 +25,8 @@ export const distanceCullRef = (input: SceneryCullInput): number[] => {
   const n = Math.floor(input.positions.length / 3);
   const survivors: number[] = [];
   for (let i = 0; i < n; i += 1) {
-    const dx = input.positions[i * 3 + 0] - input.boat.x;
-    const dz = input.positions[i * 3 + 2] - input.boat.z;
+    const dx = input.positions[i * 3 + 0]! - input.boat.x;
+    const dz = input.positions[i * 3 + 2]! - input.boat.z;
     if (dx * dx + dz * dz > rangeSquared) continue;
     survivors.push(i);
   }
@@ -55,7 +55,7 @@ export const frustumCullRef = (
       const b = planes[p * 4 + 1];
       const c = planes[p * 4 + 2];
       const d = planes[p * 4 + 3];
-      if (a * cx + b * cy + c * cz + d < -r) continue outer;
+      if (a! * cx! + b! * cy! + c! * cz! + d! < -r!) continue outer;
     }
     survivors.push(i);
   }

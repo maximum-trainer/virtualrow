@@ -30,7 +30,7 @@ describe('clusterRoutePins', () => {
     );
     const clusters = result.filter((e) => e.kind === 'cluster');
     expect(clusters).toHaveLength(1);
-    expect(clusters[0].routeIds.sort()).toEqual(['a', 'b', 'c']);
+    expect(clusters[0]!.routeIds.sort()).toEqual(['a', 'b', 'c']);
   });
 
   it('separates clusters that sit far apart even at a wide zoom', () => {
@@ -51,7 +51,7 @@ describe('clusterRoutePins', () => {
     const empty: WaterRoute = { ...route('x', 0, 0), coordinates: [] };
     const result = clusterRoutePins([empty, route('a', 51, -1)], 10);
     expect(result).toHaveLength(1);
-    expect(result[0].kind).toBe('pin');
+    expect(result[0]!.kind).toBe('pin');
   });
 
   it('includes rownative preview pins alongside routes (#822)', () => {
@@ -77,7 +77,7 @@ describe('clusterRoutePins', () => {
       [{ id: 'rn-77', lat: 48, lng: 2 }],
     );
     expect(result).toHaveLength(1);
-    expect(result[0].kind).toBe('pin');
+    expect(result[0]!.kind).toBe('pin');
   });
 
   it('clusters routes and rownative previews together, with both id lists (#822)', () => {

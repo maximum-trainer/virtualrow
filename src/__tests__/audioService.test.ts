@@ -122,7 +122,7 @@ describe('sound before it is switched on', () => {
     audio.setVolume(0.4);
     await audio.enable();
 
-    expect(fake.gains[0].gain.value).toBeCloseTo(0.4, 6);
+    expect(fake.gains[0]!.gain.value).toBeCloseTo(0.4, 6);
   });
 });
 
@@ -167,9 +167,9 @@ describe('sound once it is switched on', () => {
     await audio.enable();
 
     audio.splash(0.2);
-    const gentle = fake.gains[fake.gains.length - 1].gain.value;
+    const gentle = fake.gains[fake.gains.length - 1]!.gain.value;
     audio.splash(1);
-    const hard = fake.gains[fake.gains.length - 1].gain.value;
+    const hard = fake.gains[fake.gains.length - 1]!.gain.value;
 
     expect(hard).toBeGreaterThan(gentle);
   });
@@ -191,7 +191,7 @@ describe('sound once it is switched on', () => {
 
     audio.setVolume(0.25);
 
-    expect(fake.gains[0].gain.value).toBeCloseTo(0.25, 6);
+    expect(fake.gains[0]!.gain.value).toBeCloseTo(0.25, 6);
     expect(audio.getVolume()).toBeCloseTo(0.25, 6);
   });
 
@@ -214,7 +214,7 @@ describe('the water bed', () => {
 
     audio.startWater();
 
-    const source = fake.ctx.createBufferSource.mock.results[0].value;
+    const source = fake.ctx.createBufferSource.mock.results[0]!.value;
     expect(source.loop).toBe(true);
     expect(fake.started).toContain('bufferSource');
   });
