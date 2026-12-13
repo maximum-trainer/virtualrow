@@ -4,6 +4,9 @@ import {
   FRAME_IN_FLIGHT_TIMEOUT_MS,
   MAX_FRAMES_IN_FLIGHT,
   MAX_FRAMES_IN_FLIGHT_KEY,
+  WARM_UP_FRAMES,
+  WARM_UP_FRAMES_IN_FLIGHT,
+  WARM_UP_GAP_MS,
   maxFramesInFlight,
   type FrameUniforms,
   type Pass,
@@ -132,28 +135,54 @@ describe('frames in flight (#1184 / #1146)', () => {
   };
   const view = {} as GPUTextureView;
 
-  it(`is busy once ${MAX_FRAMES_IN_FLIGHT} submitted frames are still on the GPU, and frees a slot when one finishes`, async () => {
-    const now = 0;
-    const { device, finishOldest } = slowGpu();
-    const graph = createFrameGraph([], null, () => now);
-    expect(graph.busy(now)).toBe(false);
-    for (let i = 1; i < MAX_FRAMES_IN_FLIGHT; i += 1) {
-      graph.run(device, view, view, 4, 4, frame());
-      expect(graph.busy(now)).toBe(false);
+  /** Draw `n` frames 1 ms apart that the GPU finishes at once: a running row. */
+  const warm = async (graph: ReturnType<typeof createFrameGraph>, gpu: ReturnType<typeof slowGpu>, clock: { now: number }, n: number) => {
+    for (let i = 0; i < n; i += 1) {
+      graph.run(gpu.device, view, view, 4, 4, frame());
+      gpu.finishOldest();
+      await Promise.resolve();
+      clock.now += 1;
     }
-    graph.run(device, view, view, 4, 4, frame());
-    expect(graph.busy(now)).toBe(true);
-    finishOldest();
+  };
+
+  it(`once running, is busy at ${MAX_FRAMES_IN_FLIGHT} frames on the GPU and frees a slot when one finishes`, async () => {
+    const clock = { now: 0 };
+    const gpu = slowGpu();
+    const graph = createFrameGraph([], null, () => clock.now);
+    await warm(graph, gpu, clock, WARM_UP_FRAMES);
+    for (let i = 1; i < MAX_FRAMES_IN_FLIGHT; i += 1) {
+      graph.run(gpu.device, view, view, 4, 4, frame());
+      expect(graph.busy(clock.now)).toBe(false);
+    }
+    graph.run(gpu.device, view, view, 4, 4, frame());
+    expect(graph.busy(clock.now)).toBe(true);
+    gpu.finishOldest();
     await Promise.resolve();
-    expect(graph.busy(now)).toBe(false);
+    expect(graph.busy(clock.now)).toBe(false);
+  });
+
+  it(`holds ${WARM_UP_FRAMES_IN_FLIGHT} in flight for the first ${WARM_UP_FRAMES} frames of a burst, and again after a gap`, async () => {
+    const clock = { now: 0 };
+    const gpu = slowGpu();
+    const graph = createFrameGraph([], null, () => clock.now);
+    for (let i = 0; i < WARM_UP_FRAMES_IN_FLIGHT; i += 1) graph.run(gpu.device, view, view, 4, 4, frame());
+    expect(graph.busy(clock.now)).toBe(true);
+    for (let i = 0; i < WARM_UP_FRAMES_IN_FLIGHT; i += 1) gpu.finishOldest();
+    await Promise.resolve();
+    await warm(graph, gpu, clock, WARM_UP_FRAMES);
+    for (let i = 0; i < WARM_UP_FRAMES_IN_FLIGHT; i += 1) graph.run(gpu.device, view, view, 4, 4, frame());
+    expect(graph.busy(clock.now)).toBe(false);
+    // An idle gap: the next burst warms up again.
+    expect(graph.busy(clock.now + WARM_UP_GAP_MS)).toBe(true);
   });
 
   it('stops counting a frame the GPU never reports done, so the row cannot freeze', () => {
     const now = 0;
     const { device } = slowGpu();
     const graph = createFrameGraph([], null, () => now);
-    for (let i = 0; i < MAX_FRAMES_IN_FLIGHT; i += 1) graph.run(device, view, view, 4, 4, frame());
-    expect(graph.busy(now + FRAME_IN_FLIGHT_TIMEOUT_MS)).toBe(true);
+    for (let i = 0; i < WARM_UP_FRAMES_IN_FLIGHT; i += 1) graph.run(device, view, view, 4, 4, frame());
+    expect(graph.busy(now + 1)).toBe(true);
+    // Past the timeout the stuck frames free their slots; the gap means warm-up, but nothing is in flight.
     expect(graph.busy(now + FRAME_IN_FLIGHT_TIMEOUT_MS + 1)).toBe(false);
   });
 
