@@ -85,13 +85,15 @@ export interface Pass {
  * queue filled about once a second and Chrome's GPU process blocked in
  * Present for 50–270 ms. At vsync it never triggers.
  *
- * Three, not two: Chrome reports `onSubmittedWorkDone` 16–20 ms after a
- * frame's submit, even when the GPU finished it in 1–3 ms. With two in
- * flight, every other frame waited on that report, and free-run p95 rose
- * to ~20 ms at every tier (laptop, 13 Dec 2026). The cap is there to stop
- * a runaway queue, not to pace frames.
+ * Eight: Chrome reports `onSubmittedWorkDone` 16–20 ms after a frame's
+ * submit, even when the GPU finished in 1–3 ms, so a small cap paces frames
+ * on that report. Laptop sweep (13 Dec 2026, RTX 2070, low tier, free-run):
+ * caps of 2–6 held p95 at ~20 ms. 8 gave p95 4.6–7.5 ms (uncapped: ~3.7 ms)
+ * with no frame over 50 ms in four rows. At 10 and above, the Present-queue
+ * hitches came back. The cap is there to stop a runaway queue, not to pace
+ * frames.
  */
-export const MAX_FRAMES_IN_FLIGHT = 3;
+export const MAX_FRAMES_IN_FLIGHT = 8;
 /**
  * A frame whose `onSubmittedWorkDone` hasn't resolved after this long stops
  * counting, so a promise that never settles can't freeze the row.
