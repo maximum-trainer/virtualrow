@@ -60,8 +60,11 @@ import { stakeTurns } from '../utils/courseCorners';
 import { gateSide, offsetLeg, retracesLeg, returnLegOffsetMeters } from './returnLegOffset';
 import { deriveAreaCentreline, parseWaterAreas, straightOnWater } from './waterAreaCentreline';
 import { OverpassWaterCache, buildWaterQueryForBox, type WaterBox } from './overpassWaterCache';
+import { createOverpassRotation } from './overpassEndpoints';
 
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+// #1327 FR4 — the waterway walk shares the round robin of every other
+// Overpass client (it used to ask overpass-api.de alone).
+const sharedOverpassRotation = createOverpassRotation();
 
 /** Waterway classes a rowing course can plausibly follow. */
 const WATERWAY_CLASSES = /^(river|canal|stream|tidal_channel|fairway)$/;
@@ -384,16 +387,30 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
         });
       });
 
+    const rotation = sharedOverpassRotation;
+    const order = rotation.next(query);
     let response: Response | undefined;
+    let url = '';
     try {
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-        response = await this.fetchImpl(OVERPASS_URL, {
-          method: 'POST',
-          body: `data=${encodeURIComponent(query)}`,
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          signal: controller.signal,
-        });
-        if (response?.ok || !RETRYABLE_STATUS.has(response?.status ?? 0) || attempt === MAX_ATTEMPTS) break;
+        url = order[(attempt - 1) % order.length] ?? '';
+        try {
+          response = await this.fetchImpl(url, {
+            method: 'POST',
+            body: `data=${encodeURIComponent(query)}`,
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            signal: controller.signal,
+          });
+        } catch (error) {
+          // A server that cannot be reached (refused, or IPv6 only): the next one.
+          if (controller.signal.aborted || attempt === MAX_ATTEMPTS) throw error;
+          rotation.report(url, false);
+          response = undefined;
+          continue;
+        }
+        if (response?.ok) break;
+        rotation.report(url, false);
+        if (!RETRYABLE_STATUS.has(response?.status ?? 0) || attempt === MAX_ATTEMPTS) break;
         await pause(this.retryDelayMs * attempt);
       }
     } finally {
@@ -401,7 +418,14 @@ export class OsmWaterwayPathProvider implements WaterwayPathProvider {
     }
     if (!response?.ok) return null;
     const payload = await response.json() as OverpassResponse;
-    return Array.isArray(payload?.elements) ? payload.elements : [];
+    const elements = Array.isArray(payload?.elements) ? payload.elements : [];
+    // A regional mirror's empty answer may only mean "not my region": decline, and the walk falls back.
+    if (elements.length === 0 && !rotation.trustsEmpty(url)) {
+      rotation.report(url, false);
+      return null;
+    }
+    rotation.report(url, true);
+    return elements;
   }
 
   /** The whole path is neither a long detour nor shorter than the gate chain (FR5). */

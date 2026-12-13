@@ -158,11 +158,29 @@ find nothing to re-bake finish in about 10 minutes.
 ### Which Overpass server (#1327 FR4, Dan 12-13)
 
 `src/lib/adapters/overpassEndpoints.ts` holds the one list every Overpass
-client uses: `overpass.kumi.systems`, then `overpass-api.de` (Dan chose these
-two, no third server). The bake, `RouteEnrichmentService` and
-`LandscapeService` each take their endpoints from a rotation: query N starts
-on server N mod 2 and a failure moves straight to the other, so neither server
-takes every first try. Retries and back-off are unchanged.
+client uses (Dan, 12-13: more servers, round robin so none is overloaded):
+
+| Server | Coverage | Notes |
+|---|---|---|
+| `overpass.kumi.systems` | global | |
+| `overpass-api.de` | global | FOSSGIS main instance: < 10,000 queries / 1 GB a day |
+| `maps.vk.com/osm/tools/overpass/api/` | global | VK Maps (formerly maps.mail.ru) |
+| `overpass.atownsend.org.uk/api/` | Britain and Ireland | one small VM, **IPv6 only**: GitHub-hosted runners have no IPv6, so from the bake it fails fast and cools down; browsers on IPv6 reach it |
+| `overpass.geofabrik.de/<key>/api/` | global | **paid**: bake only, and only when the `OVERPASS_GEOFABRIK_KEY` repo secret is set (the key never reaches the browser or the logs) |
+
+The bake, the waterway walk (`OsmWaterwayPathProvider`), `RouteEnrichmentService`
+and `LandscapeService` share one rotation each:
+
+- query N starts on eligible server N mod k, and a failure moves straight to
+  the next, so no server takes every first try;
+- a server that failed (HTTP error, unreachable, timeout, a 200 that is not
+  the answer) cools down for 2 minutes: it goes to the back of every order
+  until then;
+- a regional mirror is offered only for a query whose area (read from its
+  `around:` polylines and boxes) lies wholly inside its region, and an empty
+  answer from it is treated as a failure, so the next server is asked.
+
+Retries and back-off are unchanged.
 
 ### Overpass failures that answer 200 (#1233)
 
