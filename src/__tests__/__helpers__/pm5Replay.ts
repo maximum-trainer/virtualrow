@@ -49,6 +49,16 @@ const SHORT_CODE_TO_UUID: Readonly<Record<string, string>> = {
   '0x0039': PM5_CHARACTERISTICS.endOfWorkoutSummary,
 };
 
+/** The pm5-base event type each characteristic's listener reports. */
+const MESSAGE_TYPE_BY_UUID: Readonly<Record<string, string>> = {
+  [PM5_CHARACTERISTICS.generalStatus]: 'general-status',
+  [PM5_CHARACTERISTICS.additionalStatus]: 'additional-status',
+  [PM5_CHARACTERISTICS.additionalStatus2]: 'additional-status2',
+  [PM5_CHARACTERISTICS.strokeData]: 'stroke-data',
+  [PM5_CHARACTERISTICS.additionalStrokeData]: 'additional-stroke-data',
+  [PM5_CHARACTERISTICS.endOfWorkoutSummary]: 'end-of-workout-summary',
+};
+
 /** One raw PM5 BLE notification, as recorded over a real session. */
 export interface PM5RecordingFrame {
   /** Seconds from the start of the recording to when this notification arrived. */
@@ -217,7 +227,7 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
 
   for (const frame of frames) {
     const fields = parseFrame(frame, parser);
-    const partial = pm5MessageToData(fields);
+    const partial = pm5MessageToData(fields, MESSAGE_TYPE_BY_UUID[resolveCharacteristicUuid(frame.char)]);
     if (partial.distance == null || partial.elapsedTime == null) {
       // Not every frame carries distance+elapsedTime together (e.g. an
       // end-of-workout summary carries them; a stroke-data without them
