@@ -62,12 +62,11 @@ describe('far tree rung (#1184 FR1)', () => {
     expect(missing).toEqual([]);
   });
 
-  it('ships meshopt-compressed like every other kit model (#870 short-row budget)', () => {
-    const uncompressed = fs
-      .readdirSync(TIER_E)
-      .filter((f) => f.endsWith('.far.glb'))
-      .filter((f) => !JSON.stringify(readJson(path.join(TIER_E, f))).includes('EXT_meshopt_compression'));
-    expect(uncompressed).toEqual([]);
+  it('ships raw and small: meshopt would make a 26-triangle rung bigger (#870)', () => {
+    const files = fs.readdirSync(TIER_E).filter((f) => f.endsWith('.far.glb'));
+    const heavy = files.filter((f) => fs.statSync(path.join(TIER_E, f)).size > 3 * 1024);
+    expect(files.length).toBeGreaterThan(20);
+    expect(heavy).toEqual([]);
   });
 
   it('is a crown of at most 24 triangles plus a trunk', () => {

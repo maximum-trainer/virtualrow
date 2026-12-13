@@ -62,6 +62,7 @@ const GLB_BYTES_BUDGET = 4 * 1024 * 1024;
  */
 const HQ_GLB_BYTES_BUDGET = 2.5 * 1024 * 1024;
 const isHqGlb = (url: string): boolean => /\.lod0_hq\.glb(\?|$)/.test(url);
+const isFarGlb = (url: string): boolean => /\.far\.glb(\?|$)/.test(url);
 
 const METERS_PER_DEGREE_LAT = 111_195;
 
@@ -244,9 +245,11 @@ test('a short row fetches a few compressed models, a few at a time (#870 FR4, FR
   );
 
   // Every model is meshopt-encoded. A GLB lists its extensions in the JSON
-  // chunk, so this reads the bytes that arrived, not the manifest.
+  // chunk, so this reads the bytes that arrived, not the manifest. The far
+  // tree rungs (#1184 FR1, ~26 triangles, ~2.5 KB) ship raw: meshopt's
+  // per-buffer headers make them 55% bigger (Dan, 13 Dec 2026).
   const uncompressed: string[] = [];
-  for (const glb of glbs) {
+  for (const glb of glbs.filter((g) => !isFarGlb(g.url))) {
     const body = await (await page.request.get(glb.url)).body();
     const json = body.subarray(20, 20 + body.readUInt32LE(12)).toString('utf8');
     if (!json.includes('EXT_meshopt_compression')) uncompressed.push(glb.url.split('/').pop()!);
