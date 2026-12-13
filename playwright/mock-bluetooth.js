@@ -144,11 +144,34 @@
     return characteristic;
   }
 
+  /** Recorded short code -> the window global holding that characteristic (#1124). */
+  const PM5_RAW_CHARS = {
+    '0x0031': '__pm5CharGeneral',
+    '0x0032': '__pm5CharAdditional',
+    '0x0033': '__pm5CharAdditional2',
+    '0x0035': '__pm5CharStrokeData',
+    '0x0036': '__pm5CharStroke',
+    '0x0039': '__pm5CharEndOfWorkout',
+    '0x003d': '__pm5CharForceCurve',
+  };
+
+  function hexToDataView(hex) {
+    const bytes = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(2 * i, 2 * i + 2), 16);
+    return new DataView(bytes.buffer);
+  }
+
   function handleSimulatorMessage(msg) {
     if (msg.type === 'pm5') {
       if (window.__pm5CharGeneral) window.__pm5CharGeneral._dispatch(buildPM5GeneralDataView(msg.payload));
       if (window.__pm5CharAdditional) window.__pm5CharAdditional._dispatch(buildPM5AdditionalDataView(msg.payload));
       if (window.__pm5CharStroke) window.__pm5CharStroke._dispatch(buildPM5AdditionalStrokeDataView(msg.payload));
+    } else if (msg.type === 'pm5-raw') {
+      // #1124: a recorded PM5 notification, bytes as the monitor sent them,
+      // to the characteristic it came from. The replay spec sends a real row.
+      const target = PM5_RAW_CHARS[String(msg.char).toLowerCase()];
+      const ch = target ? window[target] : undefined;
+      if (ch) ch._dispatch(hexToDataView(String(msg.hex)));
     } else if (msg.type === 'ftms') {
       const dv = buildFTMSDataView(msg.payload);
       if (window.__ftmsChar) window.__ftmsChar._dispatch(dv);
@@ -188,6 +211,12 @@
   if (!window.__pm5CharGeneral) window.__pm5CharGeneral = createCharacteristic('pm5-general');
   if (!window.__pm5CharAdditional) window.__pm5CharAdditional = createCharacteristic('pm5-additional');
   if (!window.__pm5CharStroke) window.__pm5CharStroke = createCharacteristic('pm5-additional-stroke');
+  // #1124: the rest of the PM5 rowing characteristics a recorded row carries,
+  // each its own object so pm5-base's extractor for it sees only its bytes.
+  if (!window.__pm5CharAdditional2) window.__pm5CharAdditional2 = createCharacteristic('pm5-additional2');
+  if (!window.__pm5CharStrokeData) window.__pm5CharStrokeData = createCharacteristic('pm5-stroke-data');
+  if (!window.__pm5CharEndOfWorkout) window.__pm5CharEndOfWorkout = createCharacteristic('pm5-end-of-workout');
+  if (!window.__pm5CharForceCurve) window.__pm5CharForceCurve = createCharacteristic('pm5-force-curve');
   if (!window.__pm5CharMux) window.__pm5CharMux = createCharacteristic('pm5-mux');
   // Keep __pm5Char as an alias to the multiplexed char for backward compatibility
   if (!window.__pm5Char) window.__pm5Char = window.__pm5CharMux;
@@ -240,6 +269,10 @@
                     if (uuidMatches(charUuid, 'ce060031')) return window.__pm5CharGeneral;
                     if (uuidMatches(charUuid, 'ce060032')) return window.__pm5CharAdditional;
                     if (uuidMatches(charUuid, 'ce060036')) return window.__pm5CharStroke;
+                    if (uuidMatches(charUuid, 'ce060033')) return window.__pm5CharAdditional2;
+                    if (uuidMatches(charUuid, 'ce060035')) return window.__pm5CharStrokeData;
+                    if (uuidMatches(charUuid, 'ce060039')) return window.__pm5CharEndOfWorkout;
+                    if (uuidMatches(charUuid, 'ce06003d')) return window.__pm5CharForceCurve;
                     if (uuidMatches(charUuid, 'ce060080')) return window.__pm5CharMux;
                     return window.__pm5CharMux;
                   }
