@@ -101,6 +101,14 @@ export class WorkoutService {
   }
 
   /**
+   * Tell the sampler the row's starting direction (#955), so a reverse row's
+   * GPS trace starts at the route's end and walks it backwards.
+   */
+  setStartDirection(direction: 1 | -1): void {
+    this.sampler.setStartDirection(direction);
+  }
+
+  /**
    * #1181 FR4 — record what the row's scenery is built from, so the summary
    * says whether the rower saw the course's real map. The last call wins: a
    * Retry or a late answer during the row replaces the earlier source.

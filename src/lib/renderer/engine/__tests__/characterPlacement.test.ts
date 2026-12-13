@@ -125,13 +125,74 @@ describe('characterPlacement', () => {
     expect(out.distanceMeters).toBe(2500);
   });
 
-  it('loop mode defers to holdBoat and finished', () => {
+  it('loop mode defers to holdBoat, and a finished lap row holds where it stopped', () => {
     const curve = straightCurve();
     const out = createPlacement();
     placeBoat(out, curve, makeFrame({ distanceMeters: 2500, loop: true, holdBoat: true }), 1000, 200);
     expect(out.progress).toBe(0);
+    // A distance / time target ends mid-lap: the boat stays there instead of
+    // jumping to the route's last point under the finish banner.
     placeBoat(out, curve, makeFrame({ distanceMeters: 2500, loop: true, finished: true }), 1000, 200);
-    expect(out.progress).toBe(1);
+    expect(out.progress).toBeCloseTo(0.5, 5);
+  });
+
+  // Route-combination check (thread 12-13): reverse rows and finished
+  // out-and-back rows placed the boat somewhere it never rowed.
+  describe('reverse starts and finishes', () => {
+    it('holds a reverse start at the route end during the countdown, facing back up the route', () => {
+      const curve = straightCurve();
+      const fwd = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: 1 }), 1000, 200);
+      const out = placeBoat(createPlacement(), curve, makeFrame({ holdBoat: true, distanceMeters: 0, startDirection: -1 }), 1000, 200);
+      expect(out.progress).toBe(1);
+      expect(out.direction).toBe(-1);
+      expect(Math.cos(out.heading - fwd.heading)).toBeCloseTo(-1, 5);
+      // First stroke: no jump.
+      const first = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: 1, startDirection: -1 }), 1000, 200);
+      expect(Math.abs(first.world[2]! - out.world[2]!)).toBeLessThan(1);
+    });
+
+    it('rows a reverse lap row (target shorter than the route) from the end, bow first', () => {
+      const curve = straightCurve();
+      const a = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: 100, loop: true, startDirection: -1 }), 1000, 200);
+      const b = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: 300, loop: true, startDirection: -1 }), 1000, 200);
+      expect(a.progress).toBeCloseTo(0.9, 5);
+      expect(b.progress).toBeCloseTo(0.7, 5);
+      expect(b.direction).toBe(-1);
+      // The hull points the way it moves.
+      const dx = b.world[0]! - a.world[0]!;
+      const dz = b.world[2]! - a.world[2]!;
+      expect(dx * Math.sin(b.heading) + dz * Math.cos(b.heading)).toBeGreaterThan(0);
+    });
+
+    it('keeps a finished reverse row on its finish line (the route start)', () => {
+      const curve = straightCurve();
+      const out = placeBoat(createPlacement(), curve, makeFrame({ finished: true, distanceMeters: 1000, startDirection: -1 }), 1000, 200);
+      expect(out.progress).toBe(0);
+      expect(out.direction).toBe(-1);
+      // A smoothed distance a hair past the line still holds on it.
+      const past = placeBoat(createPlacement(), curve, makeFrame({ finished: true, distanceMeters: 1004, startDirection: -1 }), 1000, 200);
+      expect(past.progress).toBe(0);
+    });
+
+    it('keeps a finished out-and-back row where it stopped, not at the far end', () => {
+      const curve = straightCurve();
+      const basinM = BASIN_TURN_LENGTH_M;
+      const d = 2 * 1000 + basinM - 40;
+      const rowing = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: d }), 1000, 200, 0, { reversible: true });
+      const done = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: d, finished: true }), 1000, 200, 0, { reversible: true });
+      expect(done.progress).toBeCloseTo(rowing.progress, 5);
+      expect(done.progress).toBeLessThan(0.1);
+    });
+
+    it('races a reverse row\'s ghost from the route end too', () => {
+      const curve = straightCurve();
+      const out = createPlacement();
+      const info = placeGhost(out, curve, paceGhost(120), 60, 1000, 200, 0, { startDirection: -1 });
+      // 60 s at 2:00/500 m = 250 m from the end.
+      expect(info?.metres).toBeCloseTo(250, 0);
+      expect(out.progress).toBeCloseTo(0.75, 2);
+      expect(out.direction).toBe(-1);
+    });
   });
 
   it('places the ghost from ghostDistanceAt with a pace ghost', () => {
@@ -343,7 +404,7 @@ describe('characterPlacement', () => {
       expect(Math.sign(forward.world[0])).not.toBe(Math.sign(reverse.world[0]));
     });
 
-    it('holdBoat / finished / loop still override reversible (NFR2)', () => {
+    it('holdBoat and loop still override reversible (NFR2); a finished row holds where it stopped', () => {
       const curve = straightCurve();
       const held = createPlacement();
       placeBoat(
@@ -367,8 +428,11 @@ describe('characterPlacement', () => {
         0,
         { reversible: true },
       );
-      expect(finished.progress).toBe(1);
-      expect(finished.direction).toBe(1);
+      // Finishing an out-and-back row used to pin the boat to the route's far
+      // end under the finish banner; it stays where the target fell.
+      const rowing = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: 1000 }), 200, 200, 0, { reversible: true });
+      expect(finished.progress).toBeCloseTo(rowing.progress, 9);
+      expect(finished.direction).toBe(rowing.direction);
     });
   });
 

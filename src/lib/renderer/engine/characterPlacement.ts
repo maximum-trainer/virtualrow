@@ -154,39 +154,56 @@ export const placeBoat = (
   const turnRadius = options.basinTurn?.radius ?? BASIN_TURN_RADIUS_M;
   const turnLength = basinTurnLength(turnOffset, turnRadius);
 
-  // #748 FR3 — reverse-traversal state machine. Only active past the
-  // terminus when `reversible` is on and no holdBoat/finished/loop pin
-  // overrides it. The basin phases place the boat on the disc's rim; the
-  // route phases use the signed direction for yaw and lateral sign.
-  const reversible = options.reversible === true
-    && !frame.holdBoat && !frame.finished && !frame.loop;
+  // #748 FR3 — reverse-traversal state machine. Active past the terminus
+  // when `reversible` is on and the row is not a lap row. The basin phases
+  // place the boat on the disc's rim; the route phases use the signed
+  // direction for yaw and lateral sign.
+  //
   // #955 — a reverse starting direction offsets the traversal cycle by a
   // half so the boat sets off from the route's end and rows back toward
   // its start. The engine picks it up here through the RideFrame.
+  //
+  // The countdown (`holdBoat`) is the traversal at 0 m, so a reverse start
+  // waits at the route's end, not its start. A finished row holds where it
+  // stopped: a reverse row on its own finish line (the route start), an
+  // out-and-back or lap row wherever its target fell. Only a plain forward
+  // row pins to the route's end, which is its finish line.
   const startDir: 1 | -1 = frame.startDirection === -1 ? -1 : 1;
-  const traversal: BasinTraversal | null = reversible || startDir === -1
-    ? basinTraversalAt(frame.distanceMeters, total, turnLength / Math.PI, startDir)
+  const lapRow = !!frame.loop;
+  const reversible = options.reversible === true && !lapRow;
+  const rowedM = frame.holdBoat ? 0 : frame.distanceMeters;
+  const traversal: BasinTraversal | null = !lapRow && (reversible || startDir === -1)
+    ? basinTraversalAt(
+      // A plain reverse row ends on the route start: a smoothed distance a
+      // hair past it must not swing the boat into the start basin.
+      frame.finished && !reversible ? Math.min(rowedM, total) : rowedM,
+      total,
+      turnLength / Math.PI,
+      startDir,
+    )
     : null;
 
   let progress: number;
-  if (frame.holdBoat) progress = 0;
-  else if (frame.finished) progress = 1;
-  else if (frame.loop) {
+  if (lapRow) {
     // #647 FR3: looping wraps the boat back to the start of the route when it
     // reaches the finish, so the rower can keep going. The seam is a single
-    // `progress 1 → 0` boundary; `routeCurve.sample(0)` and `.sample(1)`
-    // agree for a closed route and are within a hair of each other otherwise.
-    const raw = frame.distanceMeters / total;
+    // `progress 1 → 0` boundary (`0 → 1` rowed in reverse); `routeCurve.sample(0)`
+    // and `.sample(1)` agree for a closed route and are within a hair of each
+    // other otherwise.
+    const raw = rowedM / total;
     const wrapped = raw - Math.floor(raw);
-    progress = wrapped < 0 ? wrapped + 1 : wrapped;
+    const lap = wrapped < 0 ? wrapped + 1 : wrapped;
+    progress = startDir === -1 ? (rowedM > 0 ? 1 - lap : 1) : lap;
   } else if (traversal) {
     progress = traversal.routeProgress;
+  } else if (frame.finished) {
+    progress = 1;
   } else {
-    const raw = frame.distanceMeters / total;
+    const raw = rowedM / total;
     progress = Math.max(0, Math.min(1, raw));
   }
 
-  const direction: 1 | -1 = traversal ? traversal.direction : 1;
+  const direction: 1 | -1 = traversal ? traversal.direction : lapRow ? startDir : 1;
   const onBasinArc = traversal
     && (traversal.phase === 'finish-basin' || traversal.phase === 'start-basin');
 
@@ -304,7 +321,7 @@ export const placeGhost = (
   totalLengthMeters: number,
   curveLengthMetres: number,
   lateralOffsetX: number,
-  options: { reversible?: boolean; basinTurn?: BasinTurnSize } = {},
+  options: { reversible?: boolean; basinTurn?: BasinTurnSize; startDirection?: 1 | -1 } = {},
 ): { metres: number; finished: boolean } | null => {
   if (!ghost || !curve) return null;
   const reversible = options.reversible === true;
@@ -326,6 +343,8 @@ export const placeGhost = (
     intensityFactor: 0,
     elapsedSeconds,
     ghost: null,
+    // A reverse row's ghosts set off from the route end with the rower.
+    ...(options.startDirection === -1 ? { startDirection: -1 as const } : {}),
   };
   placeBoat(out, curve, synthetic, totalLengthMeters, curveLengthMetres, lateralOffsetX, {
     reversible,
