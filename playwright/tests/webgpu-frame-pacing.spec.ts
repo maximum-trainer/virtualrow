@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/crash-watch';
 import {
+  FREE_RUNNING,
   GPU_RIDE_LAUNCH_OPTIONS,
   installRideHarness,
   pinTier,
@@ -37,9 +38,21 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
  *
  * GPU runner only; without a hardware adapter the engine declines and the
  * spec asserts the fallback instead.
+ *
+ * Which checks run (#1184 / #1146, Dan's decision 13 Dec 2026):
+ *   - at vsync (CI, and by default): all three;
+ *   - free-running (`PW_EXTRA_CHROME_ARGS` holds `--disable-gpu-vsync`): p95
+ *     only. Free-running overfills the swap chain's present queue, and the
+ *     hitches that causes are Chrome's, not the engine's;
+ *   - `PW_PACING_CHECKS=hitches`: the 50 ms and stall checks only, for a
+ *     vsync run on a display slower than the tier's p95 budget (the laptop's
+ *     30 Hz panel), where p95 measures the panel.
+ * The checks that are skipped are still recorded as annotations.
  */
 
 const ROW_MS = 90_000;
+const CHECK_P95 = process.env.PW_PACING_CHECKS !== 'hitches';
+const CHECK_HITCHES = !FREE_RUNNING;
 const SETTLE_MS = 5_000;
 
 type Pacing = { samples: number; p50: number; p95: number; p99: number; max: number; over25ms: number; over50ms: number; longestStallMs: number };
@@ -98,8 +111,19 @@ for (const tier of TIERS) {
     expect(result.pacing, '__ROWER3D_FRAME_PACING is published').not.toBeNull();
     const pacing = result.pacing!;
     expect(pacing.samples, 'the pacing window is full').toBe(600);
-    expect(pacing.p95, `p95 frame interval (ms) against the ${tier} budget`).toBeLessThanOrEqual(RENDER_BUDGET[tier].p95Ms);
-    expect(result.slow, 'frames over 50 ms after the first 5 s').toEqual([]);
-    expect(result.stall.ms, `longest frame interval in the row (ms), at ${result.stall.atMs} ms`).toBeLessThan(100);
+    test.info().annotations.push({
+      type: 'frame-pacing-checks',
+      description: `p95 ${CHECK_P95 ? 'checked' : 'recorded only'}; hitches ${
+        CHECK_HITCHES ? 'checked' : 'recorded only (free-running)'
+      }: ${result.slow.length} frames over 50 ms, longest ${Math.round(result.stall.ms)} ms`,
+    });
+    expect(CHECK_P95 || CHECK_HITCHES, 'PW_PACING_CHECKS=hitches while free-running checks nothing').toBe(true);
+    if (CHECK_P95) {
+      expect(pacing.p95, `p95 frame interval (ms) against the ${tier} budget`).toBeLessThanOrEqual(RENDER_BUDGET[tier].p95Ms);
+    }
+    if (CHECK_HITCHES) {
+      expect(result.slow, 'frames over 50 ms after the first 5 s').toEqual([]);
+      expect(result.stall.ms, `longest frame interval in the row (ms), at ${result.stall.atMs} ms`).toBeLessThan(100);
+    }
   });
 }

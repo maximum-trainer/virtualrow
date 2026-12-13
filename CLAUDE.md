@@ -32,6 +32,10 @@ npx playwright test --config=playwright/playwright.config.ts --project=default p
                          #   Needs a hardware GPU (declines elsewhere). Telemetry
                          #   is per frame; cumulative counts are the total* fields.
                          #   `?review=1` lets the engine render on SwiftShader.
+                         #   On a laptop, run it twice: free-running
+                         #   (PW_EXTRA_CHROME_ARGS="--disable-gpu-vsync --disable-frame-rate-limit")
+                         #   checks p95 only; at vsync with PW_PACING_CHECKS=hitches
+                         #   checks the 50 ms / stall limits (#1184, #1146).
 npm run test:visual      # Visual baselines (#340). Compares one frozen frame per
                          #   tier/viewport with a committed PNG. Baselines are
                          #   recorded on Linux/SwiftShader in CI, never from a local

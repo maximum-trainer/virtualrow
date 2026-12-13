@@ -41,6 +41,16 @@ export const EXTRA_CHROME_ARGS: string[] = (process.env.PW_EXTRA_CHROME_ARGS ?? 
   .split(/\s+/)
   .filter((arg) => arg.length > 0);
 
+/**
+ * #1184 / #1146 (Dan, 13 Dec 2026) — true when the extra switches turn vsync
+ * off. Free-running at 300–400 fps against a 30 Hz panel fills DXGI's present
+ * queue about once a second, and Chrome's GPU process then blocks in Present
+ * for 50–270 ms (laptop traces). Those hitches come from the measurement, not
+ * the engine, so the frame-pacing spec checks only p95 while free-running and
+ * leaves the hitch checks to a run at vsync.
+ */
+export const FREE_RUNNING = EXTRA_CHROME_ARGS.includes('--disable-gpu-vsync');
+
 export const GPU_RIDE_LAUNCH_OPTIONS = {
   // Local escape hatch: point at a system Chromium when the repo's pinned
   // Playwright browser build isn't installed (e.g. a dev box or a cloud
