@@ -45,7 +45,7 @@ A `golden-*.json` next to each recording carries the expectations derived from t
 5. Copy the PM5's end-of-row numbers into `golden-2x500-60rest-230tail.json` (`session` block) and the recording's `summary` block.
 6. `npx vitest run pm5ReplaySession`.
 
-The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036` and `0x0039` and records each notification's bytes with its `performance.now()` offset.
+The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036`, `0x0039`, and since #1137 the force curves `0x003D` and `0x0043` and records each notification's bytes with its `performance.now()` offset.
 
 ## What the real PM5 does (2026-12-13 capture)
 
@@ -58,3 +58,7 @@ The recorder subscribes to `0x0031`, `0x0032`, `0x0033`, `0x0035`, `0x0036` and 
 ## Playwright variant
 
 `playwright/tests/pm5-replay.spec.ts` sends the same recording through the WebSocket simulator (`pm5-raw` messages, 20x speed) into the running app, so the browser path (mock BLE, `pm5-base`, `Concept2BluetoothService`, `WorkoutService`) is checked against the same golden. It found a bug the Vitest harness could not: the live adapter reuses one mutable `PM5Data`, so the previous reading's `raw` is the current one.
+
+## Force curves (#1137)
+
+`pm5ReplayForceCurve.test.ts` reassembles every `0x003D` curve in any `recorded-*.json` with the app's own decoder and checks each has the PM5's declared point count and a peak within 2% of the stroke's `peakDriveForce` (`0x0035`). It skips until a recording has `0x003D` frames: the 2026-12-13 capture predates the recorder change. Any short row will do (20 strokes is plenty), saved as `recorded-force-curve.json`.
