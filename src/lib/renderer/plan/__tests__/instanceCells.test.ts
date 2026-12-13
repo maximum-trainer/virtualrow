@@ -43,3 +43,42 @@ describe('visibleRuns near and far of a distance (#727 FR4)', () => {
     expect(zOf(far, f)).toEqual([-400]);
   });
 });
+
+// #1358 — a 110 m bridge has a 55 m bounding radius, so its cell box reaches
+// 55 m towards the eye and the 120 m LOD split landed ~190 m from the bridge.
+// An LOD reach measures the split from a smaller box round the pivots.
+describe('visibleRuns LOD split with an LOD reach (#1358)', () => {
+  const positions = new Float32Array([0, 0, -150]);
+  const planes = frustumPlanes(lookingNorth(), new Float32Array(24));
+
+  it('without one, a 55 m radius pulls the instance into the near side at 150 m', () => {
+    const layout = buildCellLayout(positions, new Float32Array([55]), 120);
+    const runs = new Uint32Array(2);
+    expect(visibleRuns(layout, planes, runs, { x: 0, z: 0, maxDistance: 120, lodBox: true })).toBe(1);
+  });
+
+  it('with reach 0, the split measures from the pivot: far side at 150 m', () => {
+    const layout = buildCellLayout(positions, new Float32Array([55]), 120, new Float32Array([0]));
+    const near = new Uint32Array(2);
+    const far = new Uint32Array(2);
+    expect(visibleRuns(layout, planes, near, { x: 0, z: 0, maxDistance: 120, lodBox: true })).toBe(0);
+    expect(visibleRuns(layout, planes, far, { x: 0, z: 0, maxDistance: 0, minDistance: 120, lodBox: true })).toBe(1);
+  });
+
+  it('keeps the grown box for frustum and plain draw-distance tests', () => {
+    const layout = buildCellLayout(positions, new Float32Array([55]), 120, new Float32Array([0]));
+    expect(layout.cells[0]?.min[2]).toBe(-205);
+    expect(layout.cells[0]?.lodMin?.[2]).toBe(-150);
+    const runs = new Uint32Array(2);
+    expect(visibleRuns(layout, planes, runs, { x: 0, z: 0, maxDistance: 120 })).toBe(1);
+  });
+
+  it('near and far sides stay complementary at every distance', () => {
+    for (let z = -60; z >= -400; z -= 7) {
+      const layout = buildCellLayout(new Float32Array([0, 0, z]), new Float32Array([55]), 120, new Float32Array([0]));
+      const a = visibleRuns(layout, planes, new Uint32Array(2), { x: 0, z: 0, maxDistance: 120, lodBox: true });
+      const b = visibleRuns(layout, planes, new Uint32Array(2), { x: 0, z: 0, maxDistance: 0, minDistance: 120, lodBox: true });
+      expect(a + b).toBe(1);
+    }
+  });
+});

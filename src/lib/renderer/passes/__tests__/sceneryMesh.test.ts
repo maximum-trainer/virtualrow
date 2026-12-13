@@ -826,6 +826,26 @@ describe('culling by cell (#727)', () => {
     expect(encodeAll(p).drawIndexed.mock.calls.map((c) => c[0])).toEqual([6]);
   });
 
+  // #1358 — a 110 m bridge: its radius grows the cell box 55 m towards the
+  // eye, so at 150 m it still drew LOD0; an LOD reach of 0 splits at its pivot.
+  it('splits a long model at its pivot when it has an LOD reach of 0 (#1358)', async () => {
+    const long = (lodReachMetres?: number) => ({
+      ...withLod(),
+      positions: new Float32Array([-55, 0, 0, 55, 0, 0, 0, 6, 0]),
+      ...(lodReachMetres !== undefined ? { lodReachMetres } : {}),
+    });
+    const drawn = async (lodReachMetres?: number): Promise<number[]> => {
+      const { device } = makeDevice();
+      const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+      p.register(long(lodReachMetres));
+      p.setInstances('tree', [at(0, -150)]);
+      p.setView(lookingNorth(), [0, 0, 0]);
+      return encodeAll(p).drawIndexed.mock.calls.map((c) => c[0] as number);
+    };
+    expect(await drawn()).toEqual([6]);
+    expect(await drawn(0)).toEqual([3]);
+  });
+
   it('casts the far cells\' shadows from LOD1 too, and frees LOD1 on unregister (FR4)', async () => {
     const { device } = makeDevice();
     const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });

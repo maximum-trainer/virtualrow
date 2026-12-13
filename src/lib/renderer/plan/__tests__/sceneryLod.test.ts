@@ -110,3 +110,17 @@ describe('#973 pickSceneryLod', () => {
     );
   });
 });
+
+describe('sceneryLodReachFor (#1358)', () => {
+  it('measures the Weeks Footbridge LOD split from its centre', async () => {
+    const { sceneryLodReachFor } = await import('../sceneryLod');
+    expect(sceneryLodReachFor('r-142-weeks-footbridge')).toBe(0);
+    expect(sceneryLodReachFor('r-166-weeks-footbridge')).toBe(0);
+  });
+
+  it('leaves every other model on its bounding radius', async () => {
+    const { sceneryLodReachFor } = await import('../sceneryLod');
+    expect(sceneryLodReachFor('c01-bridge-stone-arch')).toBeUndefined();
+    expect(sceneryLodReachFor('e01-london-plane')).toBeUndefined();
+  });
+});
