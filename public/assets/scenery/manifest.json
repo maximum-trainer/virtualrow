@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13402188,
+  "totalBytes": 13498476,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6753,8 +6753,8 @@
     },
     "r-142-weeks-footbridge": {
       "path": "assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
-      "bytes": 55096,
-      "triangles": 5544,
+      "bytes": 103240,
+      "triangles": 9680,
       "compressed": true,
       "footprint": {
         "minX": -55.05,
@@ -7639,8 +7639,8 @@
     },
     "r-166-weeks-footbridge": {
       "path": "assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
-      "bytes": 55096,
-      "triangles": 5544,
+      "bytes": 103240,
+      "triangles": 9680,
       "compressed": true,
       "footprint": {
         "minX": -55.05,

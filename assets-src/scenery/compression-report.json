@@ -3334,10 +3334,10 @@
     },
     "r-142-weeks-footbridge": {
       "path": "public/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
-      "bytesBefore": 864240,
-      "bytesAfter": 48536,
-      "trianglesBefore": 5576,
-      "trianglesAfter": 5544,
+      "bytesBefore": 2004736,
+      "bytesAfter": 88528,
+      "trianglesBefore": 9712,
+      "trianglesAfter": 9680,
       "bounds": [
         -55050,
         -9.281464485866309e-13,
@@ -4405,10 +4405,10 @@
     },
     "r-166-weeks-footbridge": {
       "path": "public/assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
-      "bytesBefore": 864240,
-      "bytesAfter": 48536,
-      "trianglesBefore": 5576,
-      "trianglesAfter": 5544,
+      "bytesBefore": 2004736,
+      "bytesAfter": 88528,
+      "trianglesBefore": 9712,
+      "trianglesAfter": 9680,
       "bounds": [
         -55050,
         -9.281464485866309e-13,
