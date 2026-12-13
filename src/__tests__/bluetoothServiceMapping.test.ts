@@ -238,11 +238,9 @@ describe('Concept2BluetoothService maps every pm5-base field to the right PM5Dat
       ...u24(6000), 0, ...u16(220), ...u16(350), ...u16(0), ...u16(0), ...u16(0), 0, 0, 0,
     ]) });
     // End-of-workout summary carries its OWN distance field (bytes 7-9 of
-    // 0x0039): the parser maps it to `data.distance` and the service
-    // overwrites PM5Data.distance with it. A real summary reports the final
-    // total, so we feed 500 m here to match the live stream's distance; a
-    // zero would clobber the live value and the downstream WorkoutService's
-    // `Math.max(session.distance, adjustedDistance)` would be the only guard.
+    // 0x0039). #1124: those are workout TOTALS (work + rest), so only the
+    // drag factor is mapped; distance stays the last live value, here the
+    // stroke-data frame's 100 m.
     const final = dispatch(svc, { type: 'end-of-workout-summary', data: parseEndOfWorkoutSummary([
       0, 0, 0, 0, 0, 0, 0,
       ...u24(5000),  // final distance 500.0 m (uint24, 0.1 m units)
@@ -252,7 +250,7 @@ describe('Concept2BluetoothService maps every pm5-base field to the right PM5Dat
     ]) });
 
     expect(final).toMatchObject({
-      distance: 500,
+      distance: 100,          // last live frame (stroke-data); 0x0039 totals are not mapped (#1124)
       pace: 120,              // currentPace from additional-status
       cadence: 24,
       heartRate: 140,         // additional-status' hr; end-of-workout.endingHeartRate is NOT mapped to heartRate
@@ -265,11 +263,10 @@ describe('Concept2BluetoothService maps every pm5-base field to the right PM5Dat
     });
   });
 
-  it('end-of-workout-summary.distance overwrites PM5Data.distance (downstream Math.max guards this)', () => {
-    // Pinning the current behaviour so a future rename or guard added here is
-    // deliberate. WorkoutService.updateSessionWithPM5Data clamps session
-    // distance with Math.max, so an early zero summary does not actually
-    // regress the saved activity — but PM5Data itself is unguarded.
+  it('end-of-workout-summary totals leave the live PM5Data.distance alone (#1124)', () => {
+    // A real 2x500 m r1:00 + 230 m row sent 1,246 m (work + rest) in 0x0039;
+    // merged into the live reading it doubled the session distance. Only the
+    // drag factor is taken from the summary now.
     const svc = new Concept2BluetoothService();
     dispatch(svc, { type: 'general-status', data: parseGeneralStatus([...u24(6000), ...u24(5000), 0, 0, 0, 0, 0]) });
     expect(svc.getPM5Data().distance).toBe(500);
@@ -277,7 +274,7 @@ describe('Concept2BluetoothService maps every pm5-base field to the right PM5Dat
     dispatch(svc, { type: 'end-of-workout-summary', data: parseEndOfWorkoutSummary([
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ]) });
-    expect(svc.getPM5Data().distance).toBe(0);
+    expect(svc.getPM5Data().distance).toBe(500);
   });
 
   it('a frame with no recognised fields leaves PM5Data untouched', () => {

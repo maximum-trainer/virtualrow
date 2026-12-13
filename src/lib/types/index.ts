@@ -331,6 +331,8 @@ export interface PM5Data {
   pace?: number; // seconds per 500m (optional, may not always be available)
   distance: number; // in meters
   elapsedTime: number; // seconds since the row began (PM5 centiseconds x 0.01; FTMS whole seconds)
+  /** PM5 says this reading is in an interval's rest (workout state 3). #1124. */
+  resting?: boolean;
   power?: number; // watts
   cadence?: number; // strokes per minute
   heartRate?: number;

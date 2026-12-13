@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PM5 session recorder — #1124</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; padding: 0 1rem; }
+    button { padding: 0.5rem 1rem; font-size: 1rem; margin-right: 0.5rem; }
+    #log { white-space: pre-wrap; background: Canvas; border: 1px solid GrayText; padding: 0.5rem; height: 20rem; overflow: auto; font-family: ui-monospace, monospace; font-size: 12px; }
+    label { display: block; margin: 0.5rem 0; }
+    input { width: 100%; box-sizing: border-box; padding: 0.25rem; font-family: inherit; font-size: inherit; }
+  </style>
+</head>
+<body>
+  <h1>PM5 session recorder</h1>
+  <p>Captures raw PM5 BLE characteristic notifications into the JSON fixture format <code>src/__tests__/fixtures/pm5/</code> expects. Chrome only, over <code>https://</code> or <code>http://localhost</code>. See <code>src/__tests__/fixtures/pm5/README.md</code> for the full procedure.</p>
+
+  <label>Label <input id="label" value="2x500m-60s-rest-230tail" /></label>
+  <label>Description <input id="desc" placeholder="monitor, firmware, rower, date" /></label>
+
+  <p>
+    <button id="connect">Connect PM5</button>
+    <button id="stop" disabled>Stop and download</button>
+  </p>
+
+  <div id="log"></div>
+
+  <script type="module">
+    const SERVICE_ROWING = 'ce060030-43e5-11e4-916c-0800200c9a66';
+    const CHARS = [
+      { uuid: 'ce060031-43e5-11e4-916c-0800200c9a66', short: '0x0031' },
+      { uuid: 'ce060032-43e5-11e4-916c-0800200c9a66', short: '0x0032' },
+      { uuid: 'ce060033-43e5-11e4-916c-0800200c9a66', short: '0x0033' },
+      { uuid: 'ce060035-43e5-11e4-916c-0800200c9a66', short: '0x0035' },
+      { uuid: 'ce060036-43e5-11e4-916c-0800200c9a66', short: '0x0036' },
+      { uuid: 'ce060039-43e5-11e4-916c-0800200c9a66', short: '0x0039' },
+    ];
+
+    const log = (msg) => {
+      const el = document.getElementById('log');
+      el.textContent += msg + '\n';
+      el.scrollTop = el.scrollHeight;
+    };
+
+    let device = null;
+    let t0 = 0;
+    const frames = [];
+
+    const bytesToHex = (buf) => {
+      const view = new Uint8Array(buf);
+      let out = '';
+      for (const b of view) out += b.toString(16).padStart(2, '0');
+      return out;
+    };
+
+    document.getElementById('connect').onclick = async () => {
+      try {
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: ['ce060000-43e5-11e4-916c-0800200c9a66'] }],
+          optionalServices: [SERVICE_ROWING],
+        });
+        log(`connected to ${device.name}`);
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_ROWING);
+        t0 = performance.now();
+        frames.length = 0;
+        for (const { uuid, short } of CHARS) {
+          try {
+            const char = await service.getCharacteristic(uuid);
+            await char.startNotifications();
+            char.addEventListener('characteristicvaluechanged', (e) => {
+              const t = (performance.now() - t0) / 1000;
+              const hex = bytesToHex(e.target.value.buffer);
+              frames.push({ t: Number(t.toFixed(3)), char: short, hex });
+            });
+            log(`subscribed ${short}`);
+          } catch (err) {
+            log(`skip ${short}: ${err.message}`);
+          }
+        }
+        document.getElementById('stop').disabled = false;
+      } catch (err) {
+        log(`connect failed: ${err.message}`);
+      }
+    };
+
+    document.getElementById('stop').onclick = () => {
+      const fixture = {
+        label: document.getElementById('label').value || 'pm5-session',
+        description: document.getElementById('desc').value || '',
+        recordedAt: new Date().toISOString(),
+        synthetic: false,
+        summary: {
+          totalDistance: 0,
+          totalErgTime: 0,
+          averagePace500: 0,
+          intervals: [],
+        },
+        frames,
+      };
+      const blob = new Blob([JSON.stringify(fixture, null, 2) + '\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${fixture.label}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      log(`saved ${frames.length} frames; fill in summary.* from the PM5 end-of-row screen`);
+    };
+  </script>
+</body>
+</html>

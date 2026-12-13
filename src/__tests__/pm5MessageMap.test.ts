@@ -1,0 +1,35 @@
+import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
+import { pm5MessageToData } from '../lib/adapters/pm5MessageMap';
+
+// #1124: a real PM5 interval row (2 × 500 m + 230 m) replayed as 2,246 m /
+// 640 s because the end-of-workout summary's workout totals (1,230 m,
+// 351.7 s) were merged into the live reading after interval 3 had reset to
+// 0 and reached 230 m — a +1,000 m / +283 s jump.
+describe('pm5MessageToData', () => {
+  it('takes only the drag factor from an end-of-workout summary', () => {
+    const parsed = pm5MessageToData(
+      { elapsedTime: 351.7, distance: 1230, dragFactor: 97, avgStrokeRate: 35 },
+      'end-of-workout-summary',
+    );
+    expect(parsed).toEqual({ dragFactor: 97 });
+  });
+
+  it('keeps elapsed time and distance from a live status frame', () => {
+    const parsed = pm5MessageToData({ elapsedTime: 68.09, distance: 230 }, 'general-status');
+    expect(parsed).toEqual({ elapsedTime: 68.09, distance: 230 });
+  });
+
+  it('never lets a summary frame move distance or time, whatever its totals', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: 1e6, noNaN: true }),
+        fc.double({ min: 0, max: 1e5, noNaN: true }),
+        (distance, elapsedTime) => {
+          const parsed = pm5MessageToData({ distance, elapsedTime }, 'end-of-workout-summary');
+          return parsed.distance === undefined && parsed.elapsedTime === undefined;
+        },
+      ),
+    );
+  });
+});
