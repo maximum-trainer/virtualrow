@@ -179,30 +179,26 @@ def weeks_footbridge():
     rail_y = W / 2 - 200
     balustrade = []
     balusters = []
-    screens = []
     for y in (-rail_y, rail_y):
         balustrade.append(_band(-WEEKS_OBELISK_X, WEEKS_OBELISK_X, 0, 200, 400, y).val())
         balustrade.append(_band(-WEEKS_OBELISK_X, WEEKS_OBELISK_X, WEEKS_RAIL_TOP - 150, WEEKS_RAIL_TOP, 420, y).val())
         for x in pedestal_x:
             balustrade.append(box(1_300, 460, 1_350, (x, y, weeks_deck(x) + 675)))
         balustrade.append(_band(-panel, panel, 0, WEEKS_RAIL_TOP, 380, y).val())
-        if HQ:   # octagonal balusters near the camera
-            x = -WEEKS_OBELISK_X + 210
-            while x < WEEKS_OBELISK_X:
-                if abs(x) > panel and all(abs(x - px) > 800 for px in pedestal_x):
-                    z = weeks_deck(x) + 200
+        # Balusters on 420 mm centres: octagons in HQ, square in LOD0, which is
+        # the rung seen from the water (the chase camera has the parapet in
+        # frame only from ~40 m out, where HQ hands over).
+        x = -WEEKS_OBELISK_X + 210
+        while x < WEEKS_OBELISK_X:
+            if abs(x) > panel and all(abs(x - px) > 800 for px in pedestal_x):
+                z = weeks_deck(x) + 200
+                if HQ:
                     balusters.append(cq.Workplane("XY").workplane(offset=z).center(x, y)
                                      .polygon(8, 180).extrude(750).val())
-                x += 420
-        else:
-            # Beyond the near cone a baluster is a pixel: the run between plinth
-            # and rail reads as a shadowed screen, one recessed panel per side
-            # (CadQuery writes a primitive per face, so 800 balusters would
-            # cost the LOD0 file megabytes).
-            screens.append(_band(-WEEKS_OBELISK_X, WEEKS_OBELISK_X, 200, WEEKS_RAIL_TOP - 150, 200, y).val())
+                else:
+                    balusters.append(box(170, 170, 750, (x, y, z + 375)))
+            x += 420
     p.append((_compound(balustrade + balusters), WEEKS_LIMESTONE))
-    if screens:
-        p.append((_compound(screens), WEEKS_GRANITE))
 
     # Lamps (2015 on): a black post and white globe on each pier and abutment pedestal.
     posts, globes = [], []
