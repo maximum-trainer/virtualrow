@@ -129,8 +129,10 @@ describe('frames in flight (#1184 / #1146)', () => {
     const { device, finishOldest } = slowGpu();
     const graph = createFrameGraph([], null, () => now);
     expect(graph.busy(now)).toBe(false);
-    graph.run(device, view, view, 4, 4, frame());
-    expect(graph.busy(now)).toBe(false);
+    for (let i = 1; i < MAX_FRAMES_IN_FLIGHT; i += 1) {
+      graph.run(device, view, view, 4, 4, frame());
+      expect(graph.busy(now)).toBe(false);
+    }
     graph.run(device, view, view, 4, 4, frame());
     expect(graph.busy(now)).toBe(true);
     finishOldest();
@@ -142,8 +144,7 @@ describe('frames in flight (#1184 / #1146)', () => {
     const now = 0;
     const { device } = slowGpu();
     const graph = createFrameGraph([], null, () => now);
-    graph.run(device, view, view, 4, 4, frame());
-    graph.run(device, view, view, 4, 4, frame());
+    for (let i = 0; i < MAX_FRAMES_IN_FLIGHT; i += 1) graph.run(device, view, view, 4, 4, frame());
     expect(graph.busy(now + FRAME_IN_FLIGHT_TIMEOUT_MS)).toBe(true);
     expect(graph.busy(now + FRAME_IN_FLIGHT_TIMEOUT_MS + 1)).toBe(false);
   });
@@ -152,7 +153,7 @@ describe('frames in flight (#1184 / #1146)', () => {
     const device = makeMockDevice();
     delete (device.queue as unknown as { onSubmittedWorkDone?: unknown }).onSubmittedWorkDone;
     const graph = createFrameGraph([]);
-    for (let i = 0; i < 5; i += 1) graph.run(device, view, view, 4, 4, frame());
+    for (let i = 0; i < MAX_FRAMES_IN_FLIGHT + 2; i += 1) graph.run(device, view, view, 4, 4, frame());
     expect(graph.busy(0)).toBe(false);
   });
 });
