@@ -13,6 +13,7 @@ import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
 export { RaceRoom } from './race/raceRoom';
 import { RACE_ID, createRace, getRace, joinRace } from './race/races';
+import { deleteMembership, getMembership, getTable, putMembership, submitEntry } from './rankings';
 
 export interface Env {
   DB: D1Database;
@@ -182,6 +183,22 @@ export function createHandler(deps: HandlerDeps) {
       if (!raceId && !sub && request.method === 'POST') return createRace(env.DB, userId, request, now);
       if (raceId && !sub && request.method === 'GET') return getRace(env.DB, userId, raceId);
       if (raceId && sub === '/entries' && request.method === 'POST') return joinRace(env.DB, userId, athlete.name, raceId, request, now);
+      return new Response('Method Not Allowed', { status: 405 });
+    }
+
+    // #1337 — rankings: the table is public; opting in and submitting need a sign-in.
+    if (url.pathname === '/api/rankings' && request.method === 'GET') return getTable(env.DB, url);
+    if (url.pathname === '/api/rankings/me' || url.pathname === '/api/rankings/entries') {
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const now = deps.now();
+      const userId = await upsertUser(env.DB, athlete, now);
+      if (url.pathname === '/api/rankings/entries') {
+        return request.method === 'POST' ? submitEntry(env.DB, userId, request, now) : new Response('Method Not Allowed', { status: 405 });
+      }
+      if (request.method === 'GET') return getMembership(env.DB, userId);
+      if (request.method === 'PUT') return putMembership(env.DB, userId, request, now);
+      if (request.method === 'DELETE') return deleteMembership(env.DB, userId);
       return new Response('Method Not Allowed', { status: 405 });
     }
 
