@@ -16,6 +16,7 @@ import {
   type GlbDecodeRequest,
   type GlbDecodeResponse,
   type GlbModelRequest,
+  type SceneryLook,
 } from './glbDecodeWorker';
 import type { GlbModel, GlbTextureRef } from './glbLoader';
 
@@ -33,7 +34,7 @@ export interface DecodedScenery {
 }
 
 export interface GlbDecoderPool {
-  decode(id: string, url: string, applyVegetationGain: boolean): Promise<DecodedScenery>;
+  decode(id: string, url: string, look: SceneryLook): Promise<DecodedScenery>;
   /**
    * #729 FR4 — fetch and decode a whole model off the main thread, with its
    * primitives kept apart (the scull: oars and crew articulate).
@@ -113,8 +114,8 @@ const createWorkerPool = (factory: () => Worker): GlbDecoderPool => {
     });
 
   return {
-    async decode(id, url, applyVegetationGain) {
-      const msg = await request((requestId) => ({ type: 'decode', requestId, id, url, applyVegetationGain }));
+    async decode(id, url, look) {
+      const msg = await request((requestId) => ({ type: 'decode', requestId, id, url, look }));
       if (msg.type !== 'ok') throw new Error(`unexpected decode response: ${msg.type}`);
       return {
         positions: new Float32Array(msg.positions),
@@ -146,12 +147,12 @@ const createWorkerPool = (factory: () => Worker): GlbDecoderPool => {
 const createInlinePool = (fetchImpl?: typeof fetch): GlbDecoderPool => {
   const doFetch = fetchImpl ?? (typeof fetch !== 'undefined' ? fetch : undefined);
   return {
-    async decode(_id, url, applyVegetationGain) {
+    async decode(_id, url, look) {
       if (!doFetch) throw new Error('fetch is not available for inline GLB decode');
       const res = await doFetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const bytes = new Uint8Array(await res.arrayBuffer());
-      return decodeSceneryGlb(bytes, applyVegetationGain, _id);
+      return decodeSceneryGlb(bytes, look, _id);
     },
     async decodeModel(url, { preserveNodeTransforms }) {
       if (!doFetch) throw new Error('fetch is not available for inline GLB decode');

@@ -78,7 +78,7 @@
   }
 
   let canvasEl = $state<HTMLDivElement | undefined>(undefined);
-  // Non-reactive holder for the live MapLibre instance (React's mapInstanceRef).
+  // Untracked holder for the live MapLibre instance (the pre-#542 scene's mapInstanceRef).
   let mapInstanceRef: {
     flyTo: (opts: { center: [number, number]; zoom: number; animate?: boolean }) => void;
   } | null = null;
@@ -138,7 +138,7 @@
   // fall through to the SVG fallback. The module is imported dynamically so the
   // Routes screen bundle stays light (NFR3 of #505).
   $effect(() => {
-    // Read the reactive deps synchronously so the effect re-runs on pin changes.
+    // Read the rune-tracked deps synchronously so the effect re-runs on pin changes.
     const currentPins = pins;
     const currentPreviews = previewPins;
     const useBundled = bundledBasemap;

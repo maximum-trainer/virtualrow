@@ -12,7 +12,8 @@ name: CI (Svelte + WebGPU)
 #   * `e2e-shards` runs the Playwright specs that pass on SwiftShader today
 #     (the "software-adapter"-safe subset defined in playwright.config.next.ts).
 #   * `webgpu-engine` runs the engine smokes against the shared canvas on the
-#     self-hosted `linux-nvidia-gpu-runner` (kill-switch: repo var
+#     self-hosted `linux-nvidia-gpu-runner`, for main only and not before
+#     2027-01-01 (`gpu-gate`; kill-switch: repo var
 #     `GPU_RUNNER_DISABLED=true`); see the job comment below. The dedicated
 #     `gpu-smoke` adapter-prober that preceded it was retired at the AC12
 #     cutover — the engine smoke covers the real-GPU path end-to-end, and the
@@ -202,6 +203,36 @@ jobs:
           path: playwright-report
           retention-days: 7
 
+  # Dan, 2026-12-12: the real-GPU jobs (`webgpu-engine`, `visual`) run only
+  # for `main` (pushes to main and dev -> main promotion PRs), and stay off
+  # entirely until GPU_JOBS_FROM (UTC). GitHub expressions cannot read the
+  # date, so this cheap job decides and the GPU jobs read its output. The
+  # `GPU_RUNNER_DISABLED` repo variable is still honoured on top of this.
+  gpu-gate:
+    name: GPU jobs gate (main only, from 2027-01-01)
+    runs-on: ubuntu-24.04
+    outputs:
+      enabled: ${{ steps.decide.outputs.enabled }}
+    steps:
+      - id: decide
+        env:
+          GPU_JOBS_FROM: '20270101'
+          IS_MAIN: ${{ github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+          RUNNER_OFF: ${{ vars.GPU_RUNNER_DISABLED == 'true' }}
+        run: |
+          today=$(date -u +%Y%m%d)
+          enabled=true
+          if [ "$IS_MAIN" != "true" ]; then
+            echo "::notice::GPU jobs run only for main; skipping on $GITHUB_REF."; enabled=false
+          fi
+          if [ "$today" -lt "$GPU_JOBS_FROM" ]; then
+            echo "::notice::GPU jobs disabled until $GPU_JOBS_FROM (today $today)."; enabled=false
+          fi
+          if [ "$RUNNER_OFF" = "true" ]; then
+            echo "::notice::GPU_RUNNER_DISABLED is set."; enabled=false
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+
   webgpu-engine:
     # #550 D8-b: the engine's Playwright smokes, run on the self-hosted
     # `linux-nvidia-gpu-runner` (same runner as gpu-smoke). Now that a real
@@ -210,8 +241,8 @@ jobs:
     # Gated by the same `GPU_RUNNER_DISABLED` kill-switch so it skips (rather
     # than hangs) when the runner is deliberately offline.
     name: WebGPU engine smoke (#550)
-    needs: preflight
-    if: ${{ vars.GPU_RUNNER_DISABLED != 'true' }}
+    needs: [preflight, gpu-gate]
+    if: ${{ needs.gpu-gate.outputs.enabled == 'true' }}
     runs-on: linux-nvidia-gpu-runner
     continue-on-error: false
     env:
@@ -299,10 +330,10 @@ jobs:
     # `visual-baseline` label — the label gates re-record pushes so a
     # routine PR cannot accidentally overwrite committed baselines.
     name: Visual baselines (#588 FR9)
-    needs: preflight
+    needs: [preflight, gpu-gate]
     if: >-
       ${{
-        vars.GPU_RUNNER_DISABLED != 'true' &&
+        needs.gpu-gate.outputs.enabled == 'true' &&
         (
           github.event_name == 'push' ||
           (github.event_name == 'pull_request' &&

@@ -22,7 +22,7 @@ describe('db/migrations', () => {
 
   it('records the latest schema version', () => {
     const row = db.prepare("SELECT value FROM _meta WHERE key = 'schema_version'").get() as { value: string };
-    expect(row.value).toBe('4');
+    expect(row.value).toBe('5');
   });
 
   it('creates the #37 tables and indexes', () => {
@@ -94,6 +94,30 @@ describe('db/migrations', () => {
         "INSERT INTO user_profile (user_id, presence, updated_at) VALUES ('u1', '{broken', 0)",
       ),
     ).toThrow(/CHECK/);
+  });
+
+  // #1202: the generic file-import flow was removed, and migration 0007
+  // rebuilt the routes table so its `source` CHECK no longer admits
+  // 'gpx' or 'kml'.
+  it("refuses a route with source 'gpx' or 'kml' (#1202)", () => {
+    db.exec("INSERT INTO users (id, intervals_icu_id, created_at, updated_at) VALUES ('u1', 'i1', 0, 0)");
+    expect(() =>
+      db.exec(
+        "INSERT INTO routes (id, user_id, name, coordinates, source, created_at) VALUES ('r1', 'u1', 'x', '[]', 'gpx', 0)",
+      ),
+    ).toThrow(/CHECK/);
+    expect(() =>
+      db.exec(
+        "INSERT INTO routes (id, user_id, name, coordinates, source, created_at) VALUES ('r2', 'u1', 'x', '[]', 'kml', 0)",
+      ),
+    ).toThrow(/CHECK/);
+    // rownative and builtin still go in.
+    db.exec(
+      "INSERT INTO routes (id, user_id, name, coordinates, source, created_at) VALUES ('r3', 'u1', 'x', '[]', 'rownative', 0)",
+    );
+    db.exec(
+      "INSERT INTO routes (id, user_id, name, coordinates, source, created_at) VALUES ('r4', 'u1', 'x', '[]', 'builtin', 0)",
+    );
   });
 
   it('upserts route_presence_counts and rejects negative counts', () => {

@@ -6,7 +6,7 @@
  * Vite / Rollup split this off into its own JS chunk — the test suite's
  * bundle check reads the Vite manifest to prove it.
  *
- * The transcoder itself is vendored from three.js at
+ * The transcoder itself is vendored (via the pre-#542 build) at
  * `public/assets/basis/basis_transcoder.{js,wasm}` (Khronos' reference build;
  * the three bundle is just a convenient source, no three code is pulled in).
  * We inject it as a classic `<script>` tag, which lets the Emscripten module

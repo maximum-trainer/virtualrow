@@ -116,6 +116,17 @@ describe('frame loop allocations (#736)', () => {
     // default under the full parallel pre-push suite.
   }, 30_000);
 
+  it('a steady-state frame builds no bind groups (#1149: 13 a frame in post-fx at low)', async () => {
+    const renderer = await attachRowing();
+    for (let i = 0; i < 30; i += 1) renderer._frameOnce();
+    const create = vi.spyOn(renderer._liveDevice, 'createBindGroup');
+    for (let i = 0; i < 60; i += 1) renderer._frameOnce();
+    const made = create.mock.calls.length;
+    create.mockRestore();
+    expect(made).toBe(0);
+    renderer.dispose();
+  }, 30_000);
+
   it('uploads the scull in at most two writes a frame', async () => {
     const renderer = await attachRowing();
     for (let i = 0; i < 5; i += 1) renderer._frameOnce();

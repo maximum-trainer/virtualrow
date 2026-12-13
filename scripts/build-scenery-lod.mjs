@@ -77,7 +77,7 @@ const modelsUnder = (dir) =>
     // which has no LOD1 variant — including it here produced orphan
     // `*.lod0_hq.lod1.glb` files that failed `sceneryKitGates` (see
     // #1014 for the cleanup; this filter is the upstream fix).
-    .filter((file) => file.endsWith('.glb') && !file.endsWith(LOD_SUFFIX) && !file.endsWith('.lod0_hq.glb'))
+    .filter((file) => file.endsWith('.glb') && !file.endsWith(LOD_SUFFIX) && !file.endsWith('.lod0_hq.glb') && !file.endsWith('.far.glb'))
     .sort();
 
 async function main() {

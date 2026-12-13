@@ -191,20 +191,33 @@ describe('workout progression (#445, ported from #67)', () => {
 
   describe('compliance', () => {
     it('marks a pace out of band as off-target with a direction', () => {
+      // #1127 FR4 — compliance reads a rolling mean of the last four strokes,
+      // so a single stroke doesn't settle the judgement any more; feed four
+      // strokes of the same pace to assert the direction.
       const c = start([
         segment({ order: 0, duration: 60, targetPaceMin: 110, targetPaceMax: 120 }),
       ]);
-      const tooFast = c.update(reading(1, 5, { pace: 100 }));
+      let tooFast = c.getProgress();
+      for (let i = 1; i <= 4; i++) {
+        tooFast = c.update(reading(i, i * 5, { pace: 100, strokeCount: i }));
+      }
       expect(tooFast.isOnTarget).toBe(false);
       expect(tooFast.deviationPercent).toBeGreaterThan(0); // "faster" -> positive
-      const tooSlow = c.update(reading(2, 10, { pace: 140 }));
+
+      const c2 = start([
+        segment({ order: 0, duration: 60, targetPaceMin: 110, targetPaceMax: 120 }),
+      ]);
+      let tooSlow = c2.getProgress();
+      for (let i = 1; i <= 4; i++) {
+        tooSlow = c2.update(reading(i, i * 5, { pace: 140, strokeCount: i }));
+      }
       expect(tooSlow.isOnTarget).toBe(false);
       expect(tooSlow.deviationPercent).toBeLessThan(0);
     });
 
     it('leaves an untargeted segment as isOnTarget: true', () => {
       const c = start([segment({ order: 0, duration: 60 })]);
-      expect(c.update(reading(1, 5, { pace: 120 })).isOnTarget).toBe(true);
+      expect(c.update(reading(1, 5, { pace: 120, strokeCount: 1 })).isOnTarget).toBe(true);
     });
   });
 });

@@ -17,8 +17,11 @@
  * (defaulting to the production singletons) so a test drives the pipeline with
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
-import type { PM5Data, HeartRateSample, WaterRoute, WorkoutSession } from '../types/index';
+import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
+import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
+import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession } from '../types/index';
 import type { RowReading } from '../domain/rowReading';
+import { restYawRad, restYawRecoveryRad } from '../domain/restBoatSpeed';
 import { bluetoothService } from '../adapters/bluetoothService';
 import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
@@ -31,17 +34,25 @@ import {
   ghostDistanceAt,
   ghostFinishSeconds,
   gapMeters,
+  gapSeconds,
   recordedGhost,
-  bestRowOnRoute,
   type GhostSource,
-} from '../../components/rower3d/ghost';
+} from '../scene/ghost';
 import { bestPaceOnRoute } from '../utils/sessionSummary';
 import {
   saveCompletedSession,
   markSessionUploaded,
   loadSessions,
+  loadBestSessionOnRoute,
+  loadSessionStreams,
+  loadSummaries,
 } from '../adapters/localStorageWorkoutStore';
+import { OnWaterRide, storedOnWaterSettings, type OnWaterSettings } from './onWaterRide';
+import { progressForFinishedRow } from './progressOnFinish';
+import type { RowProgress } from '../adapters/progressStore';
 import { shipGameSession, type DeviceKind } from '../adapters/gameSessionTelemetry';
+import { beginRowPerformance, readRowPerformance, type RowPerformanceSummary } from '../renderer/rowPerformance';
+import { demoteAutoTier } from '../adapters/autoTierStore';
 import { StartSequenceStore, isStrokeReading } from './startSequence.svelte';
 import type { SessionState, RowerType } from './sessionStore.svelte';
 import type { GhostChoice } from './ghostChoice';
@@ -85,6 +96,10 @@ export interface RideSessionSession {
     tick(reading: RowReading): void;
     /** The structured workout's speed factor, undefined for a free row. */
     readonly speedFactor?: number;
+    /** Progress snapshot read after `tick`, so the ride mirrors it onto the session (#1125 FR4). */
+    readonly progress: WorkoutProgress | null;
+    /** #1146 FR4 — a structured workout is running (the coach launch shows). Optional for test fakes. */
+    readonly isRunning?: boolean;
   };
 }
 
@@ -103,6 +118,12 @@ export interface RideSessionAuth {
   readonly isAuthenticated: boolean;
 }
 
+/** #1143 — what the ride needs from a race (RaceStore implements it). */
+export interface RaceRideLink {
+  readonly holdBoat: boolean;
+  boatMetres(monitorMetres: number): number;
+}
+
 export interface RideSessionDeps {
   workoutService: Pick<
     typeof workoutService,
@@ -115,15 +136,30 @@ export interface RideSessionDeps {
     | 'endSession'
     | 'setLoopActive'
     | 'setReversibleActive'
-  >;
+    | 'updateWorkoutProgress'
+  > &
+    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection'>>;
   bluetoothService: RowerEventSource;
-  ftmsBluetoothService: RowerEventSource;
+  /**
+   * #1147 FR1 — the FTMS rower also takes Control Point commands: pause,
+   * resume and stop follow the row. Optional so a test stub can leave them out.
+   */
+  ftmsBluetoothService: RowerEventSource &
+    Partial<Pick<FTMSBluetoothService, 'pauseRow' | 'resumeRow' | 'stopRow'>>;
   heartRateBluetoothService: RowerEventSource;
   pm5Simulator: Pick<typeof pm5Simulator, 'addListener' | 'removeListener' | 'stop'>;
   heartRateSimulator: Pick<typeof heartRateSimulator, 'stop'>;
   /** Frame scheduler, injected so a test runs the deferred updates synchronously. */
   raf: (cb: () => void) => void;
   now: () => number;
+  /** #1086 — the session beacon, injected so a test can read what it sends. */
+  shipGameSession: typeof shipGameSession;
+  /** #1187 FR7 — what the row cost to draw: begun with the row, read at its end. */
+  rowPerformance: { begin(): void; read(): RowPerformanceSummary | null };
+  /** #1187 FR5 — start the next `auto` row a tier below this one. */
+  demoteAutoTier: (from: RowPerformanceSummary['tier']) => void;
+  /** #1145 — Erg / On-water mode, factor and headwind (the stored choices by default). */
+  onWaterSettings: () => OnWaterSettings;
 }
 
 const defaultDeps = (): RideSessionDeps => ({
@@ -138,6 +174,10 @@ const defaultDeps = (): RideSessionDeps => ({
       ? (cb) => void requestAnimationFrame(() => cb())
       : (cb) => void setTimeout(cb, 0),
   now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+  shipGameSession,
+  rowPerformance: { begin: beginRowPerformance, read: readRowPerformance },
+  demoteAutoTier: (from) => demoteAutoTier(from),
+  onWaterSettings: storedOnWaterSettings,
 });
 
 export class RideSessionStore {
@@ -156,10 +196,29 @@ export class RideSessionStore {
    */
   reading = $state<RowReading | null>(null);
   currentSession = $state<WorkoutSession | null>(null);
+  /** #1147 FR4 — the live HR chart's window: the last {@link HR_CHART_WINDOW} samples. */
   heartRateSamples = $state<HeartRateSample[]>([]);
+  #hrWindow = new RingBuffer<HeartRateSample>(HR_CHART_WINDOW);
+  /** How many of the session's samples are already in the window. */
+  #hrSeen = 0;
   strokeAt = $state<number | null>(null);
   finish = $state<{ distanceMeters: number; elapsedMs: number } | null>(null);
   activityElapsedMs = $state(0);
+  /**
+   * #1191 FR3 — the ghost's wall-clock elapsed, in milliseconds, since
+   * the row started. Unlike `workoutElapsedTimeMs` (which reads the PM5's
+   * `reading.t` when a PM5 is connected), this clock does not stop when
+   * the flywheel does: a rower resting in Just Row keeps their ghost
+   * moving. Pauses (Pause button, BLE reconnect gaps) freeze it.
+   */
+  ghostElapsedMs = $state(0);
+  // #1139 FR3 — wall-clock marks for the hull's swing into and out of a rest.
+  #restStartedAtMs: number | null = null;
+  #restEndedAtMs: number | null = null;
+  #restYawAtEnd = 0;
+  // Tracks the wall-clock timestamp of the last `ghostElapsedMs` tick so
+  // a pause only loses the frames between its press and resume.
+  #ghostTickAt: number | null = null;
 
   // The row just finished, held so the post-finish summary can show it over
   // the Routes screen (App's completedSession / guestCompletedSession). A
@@ -169,6 +228,12 @@ export class RideSessionStore {
   completedSession = $state<WorkoutSession | null>(null);
   guestCompletedSession = $state<WorkoutSession | null>(null);
   completedSessionWasDemo = $state(false);
+  /** #1145 — On-water mode: the scene's metres and the ghost race, never the log. */
+  readonly #onWater = new OnWaterRide();
+  /** #1145 FR2 — the HUD's "on-water estimate" label: the share of erg speed, or null in Erg mode. */
+  onWaterShare = $state<number | null>(null);
+  /** #1144 — PBs and Thames stages the signed-in row just finished set (summary toasts). */
+  completedProgress = $state<RowProgress | null>(null);
   /**
    * The challenge this row is being rowed against (#415 Phase 4). Set by
    * the Challenges screen's "Row this course" / "Race this time" buttons;
@@ -210,7 +275,7 @@ export class RideSessionStore {
 
   readonly startSequence = new StartSequenceStore();
 
-  // Plain (non-reactive) guards mirroring App's refs.
+  // Plain (untracked) guards mirroring App's refs.
   #strokeSeen = false;
   #finishing = false;
   #pending: PM5Data | null = null;
@@ -328,13 +393,50 @@ export class RideSessionStore {
    * selected route (null when there is no best row to copy, or the user is
    * not signed in).
    */
+  /**
+   * #1131 — the hydrated best row for the current route, loaded from
+   * localStorage (summary) + IndexedDB (streams). Null until the async
+   * hydration arrives, so `extraGhostSources` falls back to empty rather
+   * than putting a stationary scull on the water.
+   */
+  #bestRowHydrated = $state<WorkoutSession | null>(null);
+  /** The user+route the hydrated row belongs to, as `${userId}:${routeId}`. */
+  #bestRowHydratedKey = $state<string | null>(null);
+  /** Inflight hydration so repeated derived reads coalesce to one IDB round-trip. */
+  #bestRowHydrationKey: string | null = null;
+
+  /** Kick off a hydration pass if the user/route has changed since the last one. */
+  #hydrateBestRowIfNeeded(userId: string, routeId: string): void {
+    const key = `${userId}:${routeId}`;
+    if (this.#bestRowHydratedKey === key || this.#bestRowHydrationKey === key) return;
+    this.#bestRowHydrationKey = key;
+    void loadBestSessionOnRoute(userId, routeId).then((best) => {
+      // Guard against a race: a later route change wins.
+      if (this.#bestRowHydrationKey !== key) return;
+      this.#bestRowHydratedKey = key;
+      this.#bestRowHydrated = best;
+    });
+  }
+
+  /**
+   * #970 — ghost rowers from slots 1..N resolved to `GhostSource`s, in order.
+   * Slot 0 feeds `ghostSource` and the HUD; these only reach the engine as
+   * extra sculls. `kind: 'none'` drops out; `kind: 'pace'` maps to a pace
+   * ghost; `kind: 'best'` reads the signed-in athlete's best row on the
+   * selected route (null when there is no best row to copy, or the user is
+   * not signed in).
+   */
   readonly extraGhostSources = $derived.by<readonly GhostSource[]>(() => {
     const slots = this.ghostSlots;
     if (slots.length <= 1) return [];
     const route = this.#routes.selectedRoute;
     const user = this.#auth.user;
-    const history = user && route ? loadSessions(user.id) : null;
-    const best = history && route ? bestRowOnRoute(history, route.id) : null;
+    const needsBest = slots.slice(1).some((slot) => slot.kind === 'best');
+    if (needsBest && user && route) {
+      this.#hydrateBestRowIfNeeded(user.id, route.id);
+    }
+    const expectedKey = user && route ? `${user.id}:${route.id}` : null;
+    const best = this.#bestRowHydratedKey === expectedKey ? this.#bestRowHydrated : null;
     const out: GhostSource[] = [];
     for (let i = 1; i < slots.length; i += 1) {
       const slot = slots[i];
@@ -354,6 +456,35 @@ export class RideSessionStore {
   });
 
   /**
+   * #1191 FR6 — one short label per ghost slot, for the engine to float
+   * over each near-enough hull in the slot's hue. Slot 0 is the HUD
+   * ghost; slots 1..N are the extras from the route-config dialog.
+   *
+   * Paces render as "2:00" (compact, fits a chip); a "best" slot
+   * borrows the HUD label for slot 0 and reads "your best" for extras
+   * when a best has no recorded date (today's dataset).
+   */
+  readonly #ghostLabels = $derived.by<readonly (string | null)[]>(() => {
+    const out: (string | null)[] = [];
+    const slot0 = this.#session.ghostChoice;
+    if (slot0.kind === 'pace') out.push(slot0.displayName ?? formatSplit(slot0.paceSPer500));
+    else if (slot0.kind === 'best') out.push('Your best');
+    else out.push(null);
+    for (let i = 1; i < this.ghostSlots.length; i += 1) {
+      const slot = this.ghostSlots[i];
+      if (slot.kind === 'pace') out.push(slot.displayName ?? formatSplit(slot.paceSPer500));
+      else if (slot.kind === 'best') out.push('Your best');
+      else out.push(null);
+    }
+    return out;
+  });
+
+  /** FR6 seam: exposed for Canvas3DHost to forward to the engine. */
+  get ghostLabels(): readonly (string | null)[] {
+    return this.#ghostLabels;
+  }
+
+  /**
    * The gap to the ghost for the HUD (#338). Null until the row has actually
    * started — two boats on the line have no gap worth reading.
    */
@@ -363,12 +494,32 @@ export class RideSessionStore {
     // #1121 — session-relative distance: on a mid-piece PM5 connect the ghost
     // should sit 12.5 m ahead for a 2:00 pace rower who has just covered 10 m,
     // not 1262.5 m ahead because the raw PM5 distance starts at 1250 m.
-    const rowerMeters = (this.reading?.d as number | undefined) ?? 0;
-    const started = this.workoutElapsedTimeMs > 0 && rowerMeters > 0;
+    const ergMeters = (this.reading?.d as number | undefined) ?? 0;
+    // #1145 — in On-water mode the race is on the water: the boat's
+    // on-water metres against the ghost put on the water the same way.
+    const onWater = this.#deps.onWaterSettings();
+    const rowerMeters = onWater.mode === 'on-water' ? this.#onWaterMetres(ergMeters, onWater) : ergMeters;
+    const started = this.workoutElapsedTimeMs > 0 && ergMeters > 0;
+    // #1191 FR3 — ghost gap reads the wall-clock elapsed, not the PM5
+    // elapsed, so resting in Just Row still widens the gap.
+    // #1191 FR4 — cap the ghost's metres at the route length so the HUD
+    // gap freezes at the finishing margin once the ghost has finished.
+    const routeMetres = (this.#routes.selectedRoute?.distance ?? 0) * 1000;
+    const ghostMetres = ghostDistanceAt(
+      this.#onWater.ghost(ghost, onWater) ?? ghost,
+      this.ghostElapsedMs / 1000,
+      routeMetres > 0 ? routeMetres : Infinity,
+    );
+    const metres = started ? gapMeters(rowerMeters, ghostMetres) : null;
+    // #1191 FR5 — the same gap in seconds, from the rower's current speed
+    // (500 / pace). Null before the first reading or at a dead stop; the
+    // HUD then shows the distance alone.
+    const paceSPer500 = this.reading?.pace;
+    const speedMps = paceSPer500 && paceSPer500 > 0 ? 500 / paceSPer500 : 0;
+    const seconds = metres !== null ? gapSeconds(metres, speedMps) : null;
     return {
-      gapMeters: started
-        ? gapMeters(rowerMeters, ghostDistanceAt(ghost, this.workoutElapsedTimeMs / 1000))
-        : null,
+      gapMeters: metres,
+      gapSeconds: seconds,
       label: this.#ghostLabel,
     };
   });
@@ -427,14 +578,11 @@ export class RideSessionStore {
       if (this.#hrProcessing) return;
       this.#hrProcessing = true;
       try {
-        this.#deps.workoutService.updateSessionHeartRate(bpm);
+        this.#deps.workoutService.updateSessionHeartRate(bpm, 'strap');
       } finally {
         this.#hrProcessing = false;
       }
-      this.#deps.raf(() => {
-        const session = this.#deps.workoutService.getCurrentSession();
-        this.heartRateSamples = session?.heartRateSamples ? [...session.heartRateSamples] : [];
-      });
+      this.#deps.raf(() => this.#syncHeartRateWindow());
     };
 
     this.#deps.bluetoothService.on('data', onPm5);
@@ -469,21 +617,43 @@ export class RideSessionStore {
     if (active) {
       if (this.#activityTimer !== null) return;
       const startTime = Date.now();
+      this.ghostElapsedMs = 0;
+      this.#ghostTickAt = startTime;
       this.#activityTimer = setInterval(() => {
-        this.activityElapsedMs = Date.now() - startTime;
+        const now = Date.now();
+        this.activityElapsedMs = now - startTime;
+        // #1191 FR3 — advance the ghost clock by the elapsed real time
+        // only when the session is active. A paused session leaves
+        // `#ghostTickAt` null, so the gap between pause and resume is
+        // skipped.
+        // #1139 FR3 — the ghost waits through a structured rest.
+        if (this.#session.sessionState === 'active' && !this.#isResting()) {
+          const last = this.#ghostTickAt ?? now;
+          this.ghostElapsedMs += Math.max(0, now - last);
+          this.#ghostTickAt = now;
+        } else {
+          this.#ghostTickAt = null;
+        }
       }, 250);
     } else {
       this.#stopActivityTimer();
       this.#clearFinishTimer();
       this.activityElapsedMs = 0;
+      this.ghostElapsedMs = 0;
+      this.#ghostTickAt = null;
       this.#strokeSeen = false;
       this.#finishing = false;
       this.strokeAt = null;
       this.finish = null;
       this.pm5Data = null;
+      this.#restStartedAtMs = null;
+      this.#restEndedAtMs = null;
+      this.#restYawAtEnd = 0;
       this.reading = null;
       this.currentSession = null;
       this.heartRateSamples = [];
+      this.#hrWindow.clear();
+      this.#hrSeen = 0;
       this.startSequence.reset();
       // Reset the sampler back to linear so the next row starts fresh.
       this.#deps.workoutService.setLoopActive(false);
@@ -491,9 +661,33 @@ export class RideSessionStore {
     }
   }
 
+  /**
+   * #1147 FR4 — copy only the beats that arrived since the last sync into a
+   * fixed 120-sample ring buffer, and publish that window. Each beat used to
+   * copy the session's whole sample array into Svelte state: O(n) per beat,
+   * so an hour's row copied ~3,600 samples on every beat by its end.
+   */
+  #syncHeartRateWindow(): void {
+    const samples = this.#deps.workoutService.getCurrentSession()?.heartRateSamples ?? [];
+    if (samples.length < this.#hrSeen) {
+      // A new session (or a reset one) — start the window again.
+      this.#hrWindow.clear();
+      this.#hrSeen = 0;
+    }
+    // Only the newest `capacity` matter if many arrived at once.
+    const from = Math.max(this.#hrSeen, samples.length - this.#hrWindow.capacity);
+    for (let i = from; i < samples.length; i++) {
+      const sample = samples[i];
+      if (sample) this.#hrWindow.push(sample);
+    }
+    this.#hrSeen = samples.length;
+    this.heartRateSamples = this.#hrWindow.toArray();
+  }
+
   /** Seed the recording session when it starts (App's sessionStarted listener). */
   onStarted(session: WorkoutSession | null): void {
     this.currentSession = session ?? null;
+    if (session) this.#deps.rowPerformance.begin();
   }
 
   /**
@@ -524,6 +718,11 @@ export class RideSessionStore {
     this.#deps.workoutService.setReversibleActive(this.turnAround);
   }
 
+  /** #1181 FR4 — tell the recording what the scenery is built from (last value wins). */
+  recordEnrichmentSource(source: NonNullable<WorkoutSession['enrichmentSource']>): void {
+    this.#deps.workoutService.setEnrichmentSource?.(source);
+  }
+
   /** Convenience: flip the loop toggle without touching the target. */
   setLoopEnabled(enabled: boolean): void {
     this.setLoop((prev) => ({ ...prev, enabled }));
@@ -537,6 +736,8 @@ export class RideSessionStore {
   /** #955 D8 — set the starting direction committed by the config dialog. */
   setDirection(direction: RouteDirection): void {
     this.direction = direction;
+    // The recorded GPS trace starts where the boat does.
+    this.#deps.workoutService.setStartDirection?.(direction === 'reverse' ? -1 : 1);
   }
 
   /** #955 D3 — commit the ghost slots from the config dialog. */
@@ -546,17 +747,38 @@ export class RideSessionStore {
 
   pauseWorkout(): void {
     this.#session.sessionState = 'paused';
+    // #1191 FR3 — freeze the ghost clock on pause. The next active tick
+    // seeds `#ghostTickAt` fresh, so the paused interval is lost.
+    this.#ghostTickAt = null;
     this.#deps.workoutService.pauseSession();
+    this.#ftmsControl((ftms) => ftms.pauseRow?.());
+  }
+
+  /**
+   * #1147 FR1 — send a Control Point command when a real FTMS rower drives
+   * the row. Fire-and-forget: a rower without a control point answers
+   * `'unavailable'` and the row carries on exactly as before.
+   */
+  #ftmsControl(
+    command: (ftms: RideSessionDeps['ftmsBluetoothService']) => Promise<unknown> | undefined,
+  ): void {
+    if (this.#session.activeRowerType !== 'ftms' || this.#session.isDemoMode) return;
+    void command(this.#deps.ftmsBluetoothService)?.catch(() => undefined);
   }
 
   resumeWorkout(): void {
     this.#session.sessionState = 'active';
+    // Fresh tick anchor: the first active interval adds `now - now = 0`.
+    this.#ghostTickAt = Date.now();
     this.#deps.workoutService.resumeSession();
+    this.#ftmsControl((ftms) => ftms.resumeRow?.());
   }
 
   /** Reset the live metrics but keep the session (App `handleResetWorkout`). */
   resetWorkout(): void {
     this.activityElapsedMs = 0;
+    this.ghostElapsedMs = 0;
+    this.#ghostTickAt = this.#session.sessionState === 'active' ? Date.now() : null;
   }
 
   /**
@@ -578,6 +800,7 @@ export class RideSessionStore {
     this.#strokeSeen = false;
     this.strokeAt = null;
     const completed = this.#deps.workoutService.endSession();
+    this.#ftmsControl((ftms) => ftms.stopRow?.());
     this.#session.currentWorkout.stop();
     const wasDemo = this.#session.isDemoMode;
     this.completedSessionWasDemo = wasDemo;
@@ -600,7 +823,11 @@ export class RideSessionStore {
             : 'unknown';
       const startedAt = completed.startTime.getTime();
       const endedAt = completed.endTime ? completed.endTime.getTime() : this.#deps.now();
-      shipGameSession({
+      const perf = this.#deps.rowPerformance.read();
+      // #1187 FR5 — the governor spent its cheaper steps: the next row on
+      // `auto` starts a tier lower rather than rebuilding this one mid-row.
+      if (perf?.tierDropDue) this.#deps.demoteAutoTier(perf.tier);
+      this.#deps.shipGameSession({
         id: completed.id,
         startedAt,
         endedAt,
@@ -611,8 +838,13 @@ export class RideSessionStore {
         playerCount: 1,
         deviceKind,
         deviceLabel: null,
-        tier: null,
+        tier: perf?.tier ?? null,
         outcome: 'completed',
+        renderScale: perf ? perf.renderScale : null,
+        governorSteps: perf ? perf.governorSteps : null,
+        frameP50Ms: perf ? perf.frameP50Ms : null,
+        frameP95Ms: perf ? perf.frameP95Ms : null,
+        gpuP95Ms: perf ? perf.gpuP95Ms : null,
       });
     } catch (err) {
       console.warn('[RideSession] game-telemetry ship failed:', err);
@@ -623,7 +855,22 @@ export class RideSessionStore {
       return;
     }
 
-    if (this.#auth.user) saveCompletedSession(this.#auth.user.id, completed, { isDemo: wasDemo });
+    this.completedProgress = null;
+    const user = this.#auth.user;
+    if (user) {
+      saveCompletedSession(user.id, completed, { isDemo: wasDemo });
+      // #1144: a demo row is not saved, so it sets no PB and opens no stage.
+      if (!wasDemo) {
+        void progressForFinishedRow(user.id, completed, {
+          loadSummaries,
+          loadSamples: async (id) => (await loadSessionStreams(id))?.samples ?? null,
+        })
+          .then((progress) => {
+            if (this.completedSession?.id === completed.id) this.completedProgress = progress;
+          })
+          .catch((err: unknown) => console.warn('[RideSession] progress update failed:', err));
+      }
+    }
     this.completedSession = completed;
   }
 
@@ -638,6 +885,7 @@ export class RideSessionStore {
   /** Dismiss the signed-in summary (App `handleSessionDone`); the shell is already on Routes. */
   sessionDone(): void {
     this.completedSession = null;
+    this.completedProgress = null;
     this.challengeInProgress = null;
   }
 
@@ -646,31 +894,79 @@ export class RideSessionStore {
     this.guestCompletedSession = null;
   }
 
+  /** #1145 — the boat's on-water metres for the ghost gap (the frame keeps the odometer current). */
+  #onWaterMetres(ergMeters: number, settings: OnWaterSettings): number {
+    const last = this.#onWater.lastMetres;
+    return last !== null && settings.mode === 'on-water' ? last : ergMeters * settings.classFactor;
+  }
+
   /** The per-frame snapshot the engine pulls through the canvas seam. */
+  /**
+   * #1143 — the race this ride is part of, if any. While set, the race holds
+   * the boat at the start until "Go" on server time and counts metres from
+   * there; the solo 3-2-1 and the ghosts stand aside.
+   */
+  raceLink: RaceRideLink | null = null;
+
   frame(): RideFrame {
     // #1121 — the engine reads session-relative distance from the reading,
     // so the boat position and the ghost gap use the same offset-free metres.
     const r = this.reading;
+    // #1145 — On-water mode moves the boat at the on-water share of erg
+    // speed; Erg mode passes the reading through. The log never sees this.
+    // #1143 — a race is on erg metres for everyone, so it bypasses On-water.
+    const race = this.raceLink;
+    const metres = (r?.d as number | undefined) ?? null;
+    const onWater = race ? { ...this.#deps.onWaterSettings(), mode: 'erg' as const } : this.#deps.onWaterSettings();
+    const scene = this.#onWater.scene(metres, (r?.pace as number | undefined) ?? null, onWater);
+    const share = onWater.mode === 'on-water' ? scene.share : null;
+    if (share !== this.onWaterShare && (share === null || this.onWaterShare === null || Math.abs(share - this.onWaterShare) > 0.005)) {
+      this.onWaterShare = share;
+    }
     return {
-      paceSPer500: (r?.pace as number | undefined) ?? null,
-      distanceMeters: (r?.d as number | undefined) ?? null,
+      paceSPer500: scene.paceSPer500,
+      // #1139 D1 (Dan 12-12) — the boat keeps following PM5 metres on a rest.
+      distanceMeters: race && metres !== null ? race.boatMetres(metres) : scene.metres,
       cadence: (r?.spm as number | undefined) ?? null,
       isPlaying: this.#session.sessionActive && this.#session.sessionState === 'active',
-      holdBoat: this.startSequence.holdBoat,
+      holdBoat: race ? race.holdBoat : this.startSequence.holdBoat,
       finished: this.finish !== null,
       // The structured workout's speed factor, 1 for a free row (App `intensityFactor`).
       intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
+      // #1146 FR4 — the coach launch shadows a structured workout.
+      structuredWorkout: this.#session.currentWorkout.isRunning === true,
       elapsedSeconds: this.workoutElapsedTimeMs / 1000,
-      ghost: this.ghostSource,
+      // #1191 FR3 — wall-clock ghost elapsed, not the PM5's. A rest in
+      // Just Row leaves the HUD elapsed frozen but still moves the ghost.
+      ghostElapsedSeconds: this.ghostElapsedMs / 1000,
+      ghost: race ? null : this.#onWater.ghost(this.ghostSource, onWater),
       // #970 — slots 1..N as resolved ghost sources, for the engine to draw
       // alongside slot 0 as extra sculls. The HUD gap-to-ghost stays on slot
       // 0 (`ghostSource` above) by design.
-      extraGhosts: this.extraGhostSources,
+      extraGhosts: race
+        ? []
+        : onWater.mode === 'on-water'
+          ? this.extraGhostSources.map((g) => this.#onWater.ghost(g, onWater) ?? g)
+          : this.extraGhostSources,
+      // #1191 FR6 — per-slot label text; the engine pairs each with its
+      // slot hue and floats a chip over each ghost within 150 m.
+      ghostLabels: this.#ghostLabels,
+      // #1139 FR3 — the hull swings slightly off line while it rests.
+      restYawRad: this.#restYaw(this.#deps.now()),
       // A turn-around row is not a wrap: the engine's basin traversal moves
       // the boat, so the seam teleport stays off (#748).
       loop: this.effectiveLoop.enabled && !this.turnAround,
       // #955 FR4 — the route-config dialog's direction choice.
       startDirection: this.direction === 'reverse' ? -1 : 1,
+      // #1128 — pass PM5 stroke-data timings through to the engine so the
+      // oar warp uses the rower's own drive/recovery ratio when available.
+      // Absent on FTMS; the engine falls back to a rate curve then.
+      ...(r?.raw?.driveTime !== undefined
+        ? { driveTimeSeconds: r.raw.driveTime }
+        : {}),
+      ...(r?.raw?.strokeRecoveryTime !== undefined
+        ? { strokeRecoveryTimeSeconds: r.raw.strokeRecoveryTime }
+        : {}),
     };
   }
 
@@ -679,6 +975,28 @@ export class RideSessionStore {
     // #1121 — the service's normaliser owns the offsets, so every reader of
     // `getLatestReading()` sees the same session-relative view.
     this.#deps.workoutService.updateSessionWithPM5Data(data);
+
+    // #1180 FR1 — structured-workout progression runs synchronously with
+    // each reading, not inside rAF. rAF does not fire while the tab is
+    // hidden or the window is minimised, so segments stopped advancing
+    // while the erg kept counting and FIT interval boundaries were
+    // stamped at the reading rAF resumed on, not at the crossing itself.
+    // The controller now loops through every segment the reading crosses
+    // (#1180 FR3) and reports the interpolated boundaries, which
+    // updateWorkoutProgress records on the session.
+    const reading = this.#deps.workoutService.getLatestReading();
+    if (reading) {
+      this.#session.currentWorkout.tick(reading);
+      // #1139 FR3 — the hull's rest swing is marked on every reading (not in
+      // rAF, which coalesces them), after `tick` so it sees this reading's segment.
+      const resting = this.#isResting();
+      this.#trackRestYaw(resting);
+      if (this.#session.currentWorkout.progress) {
+        this.#deps.workoutService.updateWorkoutProgress(
+          this.#session.currentWorkout.progress,
+        );
+      }
+    }
 
     // The first stroke starts the countdown from a timer, not from the frame
     // below: a software renderer draws about a frame a second.
@@ -699,21 +1017,20 @@ export class RideSessionStore {
       if (!latest) return;
 
       this.pm5Data = latest;
-      const reading = this.#deps.workoutService.getLatestReading();
-      this.reading = reading;
-      // Advance the structured workout, if one is running; no-op for a free row.
-      if (reading) this.#session.currentWorkout.tick(reading);
+      // #1180 FR5 — progress was already advanced in the data path; rAF
+      // just mirrors the latest reading into rune-tracked state so the HUD
+      // catches up within one frame of the tab becoming visible again.
+      this.reading = this.#deps.workoutService.getLatestReading();
 
       if (!this.#session.sessionActive) return;
       if (latest.heartRate) {
-        const updated = this.#deps.workoutService.getCurrentSession();
-        this.heartRateSamples = updated?.heartRateSamples ? [...updated.heartRateSamples] : [];
+        this.#syncHeartRateWindow();
       }
       // Read straight from the service so mutated distance/duration are current.
       const latestSession = this.#deps.workoutService.getCurrentSession();
       this.currentSession = latestSession ? { ...latestSession } : null;
 
-      this.#maybeFinish(reading, latestSession);
+      this.#maybeFinish(this.reading, latestSession);
     });
   }
 
@@ -753,6 +1070,34 @@ export class RideSessionStore {
       elapsedMs: elapsedSeconds * 1000,
     };
     this.#finishTimer = setTimeout(() => this.endWorkout(), FINISH_BANNER_MS);
+  }
+
+  /** #1139 FR3 — the hull's yaw off the course line at wall-clock `nowMs`. */
+  #restYaw(nowMs: number): number {
+    if (this.#restStartedAtMs !== null) return restYawRad((nowMs - this.#restStartedAtMs) / 1000);
+    if (this.#restEndedAtMs !== null) {
+      return restYawRecoveryRad(this.#restYawAtEnd, (nowMs - this.#restEndedAtMs) / 1000);
+    }
+    return 0;
+  }
+
+  /** Mark a rest's start and end on the wall clock, as readings cross them. */
+  #trackRestYaw(resting: boolean): void {
+    const nowMs = this.#deps.now();
+    if (resting && this.#restStartedAtMs === null) {
+      this.#restStartedAtMs = nowMs;
+      this.#restEndedAtMs = null;
+    } else if (!resting && this.#restStartedAtMs !== null) {
+      this.#restYawAtEnd = this.#restYaw(nowMs);
+      this.#restStartedAtMs = null;
+      this.#restEndedAtMs = nowMs;
+    }
+  }
+
+  /** #1139 FR3 — a structured workout is running and its current segment is a rest. */
+  #isResting(): boolean {
+    const w = this.#session.currentWorkout;
+    return w.isRunning === true && w.progress?.currentSegment.type === 'rest';
   }
 
   #stopActivityTimer(): void {

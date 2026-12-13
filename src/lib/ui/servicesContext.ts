@@ -1,7 +1,7 @@
 /**
  * Svelte services context (#542 P1, FR2).
  *
- * Replaces the React `ServicesContext` / `useServices()` pair. The root shell
+ * Replaces the pre-#542 `ServicesContext` / `useServices()` pair. The root shell
  * calls {@link setServices} once during init with the production
  * {@link defaultServices} bundle (or a partial override); any descendant
  * resolves the bundle with {@link getServices}. Both must be called during a
@@ -9,7 +9,7 @@
  *
  * `getServices` falls back to `defaultServices` when no provider is mounted,
  * so a component rendered in isolation (a test that does not wrap its tree)
- * still resolves the production ports — the same safety net the React
+ * still resolves the production ports — the same safety net the pre-#542
  * `useContext(ServicesContext)` default gave.
  */
 import { getContext, setContext } from 'svelte';

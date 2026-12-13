@@ -108,8 +108,10 @@ def strut(p1, p2, r):
 # --- palette ---
 DECK="#E8E4D8"; UNDER="#1E2A33"; COCK="#2A2A28"
 SEAT="#3E4348"; RAIL="#C8CCD0"; GATE="#1A1A1A"
-OAR_SHAFT="#F2F2F0"; OAR_BLADE="#C8102E"
+OAR_BLADE="#C8102E"
 GRIP="#2E6B4A"; SHOE="#22262A"; BOWBALL="#F2F2F0"
+# #1142 FR5 — stroke coach housing and its reflective LCD.
+MONITOR="#1C1E21"; LCD="#C9D1C4"
 HQ = LOD == "hq"
 
 # Pivot offset from hull centre (right side; mirror X for left). The gate sits
@@ -133,11 +135,37 @@ GATE_OFFSET = 0.80
 # scull is rowed with, and the blades swept correspondingly wide.
 OAR_INBOARD = 0.88
 OAR_OUTBOARD = 1.98
-# Cleaver blades for sculling are about 46 cm long and 17-18 cm across; 25 cm
-# is a sweep blade, which is a different oar entirely.
-BLADE_LENGTH = 0.46
-BLADE_WIDTH = 0.18
-BLADE_THICKNESS = 0.05
+# #1142 FR1 — hatchet (cleaver) sculling blades: an asymmetric spoon about
+# 0.48 m along the oar and 0.23 m across, most of it below the shaft line so
+# the loom sits at the surface when the blade is buried. The pre-#1142 model
+# was a 46 x 18 cm rectangle, which read as a flat red paddle from the chase
+# camera. Blade width is the vertical measure while the blade is squared.
+BLADE_LENGTH = 0.48
+BLADE_WIDTH = 0.23
+BLADE_THICKNESS = 0.014
+# Outline in (along the blade from the throat, up from the shaft line), metres:
+# the top edge runs nearly straight from the throat to the tip, the bottom
+# edge starts further out and bellies down, the tip is near-square. Measured
+# by `boatAssetDimensions.test.ts` (#1142 AC "Blade dimensions").
+HATCHET_OUTLINE = (
+    (0.000, 0.018), (0.120, 0.042), (0.300, 0.056), (0.455, 0.060),
+    (0.480, 0.040), (0.480, -0.130), (0.462, -0.162), (0.400, -0.170),
+    (0.260, -0.160), (0.150, -0.120), (0.060, -0.060), (0.000, -0.016),
+)
+# #1142 FR1 — the loom is carbon; `oarShaft` picks still recolour it (#650).
+OAR_SHAFT = "#2B2D30"
+
+
+def hatchet_blade(sign):
+    """#1142 FR1 — the hatchet spoon in the oar's frame: x along the oar
+    (outboard is +X for the right oar), y up, thin in z. The tip sits at the
+    oar's outboard end."""
+    x0 = OAR_OUTBOARD - BLADE_LENGTH
+    pts = [(sign * (x0 + u), v) for (u, v) in HATCHET_OUTLINE]
+    if sign < 0:
+        pts = list(reversed(pts))
+    wp = cq.Workplane("XY").workplane(offset=-BLADE_THICKNESS / 2)
+    return wp.polyline(pts).close().extrude(BLADE_THICKNESS).val()
 
 
 def oar_assembly(name, sign):
@@ -146,25 +174,16 @@ def oar_assembly(name, sign):
     the scene rotates it about Y."""
     a = cq.Assembly(name=name)
     # loom: handle inboard (-X) to blade outboard (+X), through the gate at x=0
-    shaft_end = OAR_OUTBOARD - BLADE_LENGTH * 0.55   # the loom runs into the blade throat
+    shaft_end = OAR_OUTBOARD - BLADE_LENGTH * 0.85   # the loom runs into the blade throat
     shaft = strut((sign*-OAR_INBOARD, 0, 0), (sign*shaft_end, 0, 0), 0.018)
     a.add(shaft, name=f"{name}_Shaft", color=col(OAR_SHAFT))
-    # Spoon, squared — the working position, and the only one this model can
-    # hold: the scene sweeps each oar about Y and never rolls it, so whatever
-    # the blade is built at is what a rower sees through the whole drive.
-    #
-    # Length runs along the oar (X), width is the vertical measure (Y), and the
-    # spoon is thin fore-aft (Z). These arrived as (thickness, width, length),
-    # which gave a blade 5 cm along the oar and 46 cm fore-aft: a fin lying
-    # along the boat, which is what read as the wrong angle (#232).
-    blade = box(BLADE_LENGTH, BLADE_WIDTH, 0.012 if HQ else BLADE_THICKNESS,
-                (sign*(OAR_OUTBOARD - BLADE_LENGTH / 2), 0, 0))
-    a.add(blade, name=f"{name}_Blade", color=col(OAR_BLADE))
+    # Spoon, squared — the working position. The scene sweeps each oar about Y
+    # and rolls it about its own axis to feather (#1129), so the blade is built
+    # squared: length along the oar (X), width standing up (Y), thin fore-aft
+    # (Z) (#232). #1142 FR1: an asymmetric hatchet outline, not a rectangle.
+    a.add(hatchet_blade(sign), name=f"{name}_Blade", color=col(OAR_BLADE))
     if HQ:
-        # A real spoon is a thin shell on a spine, with a sleeve and button at
-        # the gate and a rubber grip on the handle.
-        a.add(strut((sign*(shaft_end - 0.02), 0, 0), (sign*(OAR_OUTBOARD - 0.03), 0, 0), 0.011),
-              name=f"{name}_Blade_part", color=col(OAR_BLADE))
+        # A sleeve and button at the gate and a rubber grip on the handle.
         a.add(strut((sign*-0.12, 0, 0), (sign*0.14, 0, 0), 0.024), name=f"{name}_Sleeve", color=col(GATE))
         a.add(strut((sign*-0.035, 0, 0), (sign*-0.02, 0, 0), 0.04), name=f"{name}_Button", color=col(GATE))
         a.add(strut((sign*-OAR_INBOARD, 0, 0), (sign*-(OAR_INBOARD - 0.13), 0, 0), 0.022),
@@ -188,7 +207,25 @@ def scull_hull():
     a.add(ellipsoid(0.135, 0.06, 3.9, (0, -0.05, 0)), name="Hull_Underside", color=col(UNDER))
     # open cockpit recess amidships
     a.add(box(0.16, 0.02, 1.2, (0, 0.11, 0.0)), name="Cockpit", color=col(COCK))
-    a.add(box(0.02, 0.05, 0.30, (0, 0.13, 0.95)), name="FootStretcher", color=col(GATE))
+    # #1142 FR2 — the foot-stretcher: an angled foot plate on two bars to the
+    # gunwales. The plate stands where the rower's shoes are (crew_body.py).
+    a.add(box(0.26, 0.20, 0.012, (0, 0.20, 0.99)).rotate((0, 0.20, 0.99), (1, 0.20, 0.99), -42),
+          name="FootStretcher", color=col(GATE))
+    for side, sx in (("L", -1), ("R", 1)):
+        a.add(strut((sx * 0.125, 0.10, 0.90), (sx * 0.125, 0.27, 1.06), 0.008),
+              name=f"Stretcher_Bar_{side}", color=col(RAIL))
+    # #1142 FR5 — the stroke coach, a SpeedCoach-sized monitor on a stem from
+    # the top of the foot plate, its screen turned up toward the rower's eye.
+    # `Monitor_Screen` is its own node so the engine can give it a live
+    # texture (uv computed at load, `strokeMonitor.ts`).
+    mon_c = (0.0, 0.40, 0.95)
+    monitor_tilt = 35
+    a.add(strut((0, 0.28, 1.05), (mon_c[0], mon_c[1] - 0.03, mon_c[2] + 0.02), 0.008), name="Monitor_Stem", color=col(GATE))
+    a.add(box(0.13, 0.08, 0.028, mon_c).rotate(mon_c, (mon_c[0] + 1, mon_c[1], mon_c[2]), monitor_tilt),
+          name="Monitor_Body", color=col(MONITOR))
+    screen_c = (mon_c[0], mon_c[1], mon_c[2] - 0.0145)
+    a.add(box(0.10, 0.058, 0.002, screen_c).rotate(mon_c, (mon_c[0] + 1, mon_c[1], mon_c[2]), monitor_tilt),
+          name="Monitor_Screen", color=col(LCD))
     # sliding seat
     seat = cq.Assembly(name="Seat")
     seat.add(box(0.28, 0.03, 0.30, (0, 0.18, 0.0)), name="Seat_Pan", color=col(SEAT))
@@ -198,29 +235,39 @@ def scull_hull():
         for i, (sx, sz) in enumerate(((-0.11, 0.1), (0.11, 0.1), (-0.11, -0.1), (0.11, -0.1))):
             seat.add(strut((sx - 0.012, 0.15, sz), (sx + 0.012, 0.15, sz), 0.022), name=f"Seat_Wheel{i+1}", color=col(GATE))
     a.add(seat)
+    # #1142 FR2 — the slide: two tracks the seat wheels run on.
+    for side, sx in (("L", -0.11), ("R", 0.11)):
+        a.add(box(0.02, 0.012, 0.78, (sx, 0.128, 0.12)), name=f"Track_{side}", color=col(RAIL))
     if HQ:
-        # The fittings a sculler sees from the seat: slide tracks, shoes on the
-        # stretcher, the breakwater and bow number, the bow ball and the fin.
+        # The fittings a sculler sees from the seat: shoes on the stretcher,
+        # the breakwater and bow number, the bow ball and the fin.
         for side, sx in (("L", -0.11), ("R", 0.11)):
-            a.add(box(0.02, 0.012, 0.78, (sx, 0.128, 0.12)), name=f"Track_{side}", color=col(RAIL))
             a.add(box(0.09, 0.05, 0.25, (sx * 0.7, 0.17, 0.87)).rotate((sx * 0.7, 0.17, 0.87), (sx * 0.7 + 1, 0.17, 0.87), -42),
                   name=f"Shoe_{side}", color=col(SHOE))
-        a.add(box(0.26, 0.20, 0.012, (0, 0.20, 0.99)).rotate((0, 0.20, 0.99), (1, 0.20, 0.99), -42),
-              name="StretcherBoard", color=col(GATE))
         for side, sx in (("L", -1), ("R", 1)):
             a.add(strut((0, 0.125, -0.95), (sx * 0.125, 0.105, -0.66), 0.006), name=f"Breakwater_{side}", color=col(RAIL))
         a.add(box(0.11, 0.09, 0.004, (0, 0.165, -2.95)), name="BowNumber", color=col(BOWBALL))
         a.add(cq.Workplane("XY").sphere(0.022).val().translate((0, 0.02, -4.06)), name="BowBall", color=col(BOWBALL))
         a.add(box(0.004, 0.10, 0.16, (0, -0.135, 2.75)), name="Fin", color=col(GATE))
-    # riggers: from the hull side out to the gate, which is where the oar pivots
+    # #1142 FR2 — a back-mounted wing rigger: one tube arching behind the
+    # slide from gate to gate, on a foot at each gunwale, with a brace from
+    # each gate forward to the hull. Replaces the two straight stays a side.
+    # Each half is its side's rigger node, so the picker's `riggers` slot and
+    # the node contract (`LeftRigger`/`RightRigger`) are unchanged.
     ox, oy, oz = OARLOCK
+    wing_z = -0.55
     for side, s in (("Left", -1), ("Right", 1)):
         rig = cq.Assembly(name=f"{side}Rigger")
-        rig.add(strut((s*0.13, 0.08, oz), (s*GATE_OFFSET, oy, oz), 0.02), name=f"{side}Rig_Stay1", color=col(RAIL))
-        rig.add(strut((s*0.13, 0.14, oz-0.22), (s*GATE_OFFSET, oy, oz), 0.02), name=f"{side}Rig_Stay2", color=col(RAIL))
+        wing = [(s * GATE_OFFSET, oy, oz), (s * 0.62, oy - 0.03, 0.14),
+                (s * 0.36, oy - 0.07, wing_z + 0.06), (0.0, oy - 0.09, wing_z)]
+        for k in range(len(wing) - 1):
+            rig.add(strut(wing[k], wing[k + 1], 0.016), name=f"{side}Rig_Stay{k + 1}", color=col(RAIL))
+        rig.add(strut((s * 0.36, oy - 0.07, wing_z + 0.06), (s * 0.13, 0.10, wing_z + 0.06), 0.012),
+                name=f"{side}Rig_Stay4", color=col(RAIL))
+        rig.add(strut((s * GATE_OFFSET, oy, oz), (s * 0.13, 0.10, oz + 0.20), 0.010),
+                name=f"{side}Rig_Stay5", color=col(RAIL))
         rig.add(cyl(0.03, 0.10, (s*GATE_OFFSET, oy-0.05, oz)), name=f"{side}Gate", color=col(GATE))
         if HQ:
-            rig.add(strut((s*0.12, 0.10, oz+0.30), (s*GATE_OFFSET, oy, oz), 0.012), name=f"{side}Rig_Stay3", color=col(RAIL))
             rig.add(strut((s*GATE_OFFSET, oy-0.06, oz), (s*GATE_OFFSET, oy+0.11, oz), 0.007), name=f"{side}Gate_Pin", color=col(RAIL))
         a.add(rig)
     # oars, each placed at its gate

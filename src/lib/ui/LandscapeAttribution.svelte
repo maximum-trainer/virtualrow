@@ -15,9 +15,15 @@
 {/if}
 
 <style>
+  /* A strip under the minimap, inside its card (#1251 FR4/FR5): 12px on the
+     card's own dark ground, where 11.2px at 0.75 opacity over the map tiles
+     could not be read. */
   .landscape-attribution {
-    margin: 0.25rem 0 0;
-    font-size: 0.7rem;
-    opacity: 0.75;
+    order: 1;
+    margin: 0;
+    padding: 2px 6px;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    color: rgba(255, 255, 255, 0.92);
   }
 </style>

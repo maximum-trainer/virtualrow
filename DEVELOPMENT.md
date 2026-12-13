@@ -123,7 +123,7 @@ hot path.
   `virtualrow:camera-view`.
 - Post-processing (ACES tone mapping, SSAO, DOF, bloom) is tier-gated —
   SSAO/DOF are extra-high only. Tier detection lives in
-  `src/components/rower3d/devicePerformanceProbe.ts`.
+  `src/lib/scene/devicePerformanceProbe.ts`.
 
 ### HUD and metrics
 
@@ -220,7 +220,7 @@ documented in the ENGINE SCENE-OBJECT RULE in [CLAUDE.md](CLAUDE.md).
 ### Sky and lighting
 
 Sky, sun direction and ambient lighting are driven procedurally by
-`src/components/rower3d/conditions.ts` and the engine's sky pass
+`src/lib/scene/conditions.ts` and the engine's sky pass
 (`src/lib/renderer/plan/skyDome.ts`). There are no HDR environment-map
 presets any more — the pre-#542 `@react-three/drei` `city`/`sunset`/
 `dawn`/`night` presets went with the React scene.
@@ -298,11 +298,12 @@ definition with segments.
 ### Modifying 3D Scenery
 
 Scenery is driven by two layers that live together under
-`src/components/rower3d/` and `src/lib/renderer/plan/`:
+`src/lib/scene/` and `src/lib/renderer/plan/`:
 
 - **Configuration** (framework-free TypeScript): `sceneryConfig.ts`,
   `segmentScenery.ts`, `sceneryClearance.ts`, `sceneryRegion.ts`,
-  `sceneryTrack.ts`, `sceneryAssets.ts`.
+  `sceneryAssets.ts`. Every route, the bundled demo included, takes its
+  per-segment profiles from enrichment (#1203 retired the authored track).
 - **GLB authoring**: `scripts/build_scenery.py` builds kit models via
   the llm-cad MCP server; the output lands under
   `public/assets/scenery/tier-*/`.
@@ -459,7 +460,37 @@ https://<org>.github.io/virtualrow/
 
 ### Updating the landing page
 
-Edit `docs/index.html` — it is a self-contained static file with no build step.
+The site is built with the app (#1258 D1-b, #1257). Do not edit HTML under
+`docs/` for these pages: the deploy writes it.
+
+| Published page | Prerendered route | Copy |
+|---|---|---|
+| `/virtualrow/` (`index.html`) | `src/routes/(site)/site/` | `docs/site/content.json` |
+| `/virtualrow/developers.html` | `src/routes/(site)/site/developers/` | `docs/site/content.json` (`developers`) |
+| `/virtualrow/evolution.html` | `src/routes/(site)/site/evolution/` | `docs/evolution/milestones.json` + `docs/evolution/*.png` |
+| `/virtualrow/changelog.html` | (not a route) `scripts/build-changelog.mjs` | `git log` |
+
+The routes live in the `(site)` route group, which prerenders them with
+`ssr = true, csr = false`: plain static HTML, no SvelteKit client. The app's
+own routes are in the `(app)` group (client-rendered SPA). `npm run build`
+writes the pages to `build/site.html` and `build/site/*.html`; the deploy's
+"Publish the marketing site" step (`scripts/publish-site.mjs`) copies them to
+the Pages root after the marketing-shot overlay, makes the WebP derivatives in
+`docs/site/img/`, and fails if a picture's size no longer matches its page.
+Locally, `npm run dev` serves them at `/virtualrow/app/site` (links point at
+the published root, `/virtualrow/…`).
+
+Facts the code owns are filled in at build time, never typed into the copy
+(`src/lib/site/siteContent.ts`): `{courseCount}` / `{courseCountries}` from
+`public/assets/rownative/rownative-index.json`, `{tierCount}` / `{tierList}`
+from `KNOWN_TIERS`, `{demoRouteName}` / `{demoRouteKm}` from
+`src/data/demoRouteCoordinates.ts`. `src/__tests__/marketingSite.svelte.test.ts`
+renders each page from its real load and holds it to #1258/#1257.
+
+**New era on the evolution page (#1257 D3-a):** at a dev→main promotion that
+ships a headline feature, add an entry to `docs/evolution/milestones.json` and
+its screenshot as `docs/evolution/YYYY-MM-<what>.png` (≤ 300 KB, with alt
+text).
 
 ### Published marketing screenshots (#648)
 
@@ -489,8 +520,9 @@ artifact.
 Adding a new shot or changing an existing one is a two-step edit:
 
 1. Add or edit the entry in `playwright/visual/marketing-shots.ts`.
-2. Add or update the `<img>` tag in `docs/index.html` to reference the new
-   filename.
+2. Add or update the shot in `docs/site/content.json` (`gallery.shots`, or
+   `hero.image`). A `-canvas.png` name shows the
+   canvas-only crop the regen writes beside each shot.
 
 Both land in the same PR. The next `main` deploy regenerates against the new
 config, and the published site shows the new image.

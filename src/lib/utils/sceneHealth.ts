@@ -52,7 +52,7 @@ export interface SceneObservation {
    *
    * Asked of the live canvas rather than taken from
    * `window.__ROWER3D_WEBGL_LOST`, which is global and outlives the canvas that
-   * set it: React mounts the Canvas twice under StrictMode, and a discarded
+   * set it: a framework can mount the canvas twice, and a discarded
    * first canvas losing its context left that flag true for the rest of the
    * session even though the canvas on screen was fine.
    */
@@ -91,7 +91,7 @@ export const describeSceneHealth = ({
     return { alive: false, reason: 'there is no canvas in the 3D container' };
   }
   // The canvas on screen is the one most recently mounted; anything before it
-  // is a mount React discarded, and its released context says nothing about
+  // is a discarded mount, and its released context says nothing about
   // what the rower is looking at. Reducing the array with `some` put back the
   // very fault that asking a canvas instead of the global flag was meant to fix
   // (#299).

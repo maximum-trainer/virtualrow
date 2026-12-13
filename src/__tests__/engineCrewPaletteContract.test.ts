@@ -1,7 +1,7 @@
 /**
  * Engine crew-palette slot contract (#578 AC4 / D7-a).
  *
- * Pins the engine's palette slot set to the React path's
+ * Pins the engine's palette slot set to the pre-#542 path's
  * `SLOT_NODE_PATTERNS`. The GLB generator in `scripts/build_crew.py`
  * authors every clothing / hair / hat primitive against these node
  * names; renaming or removing one has to land in both the generator and
@@ -15,11 +15,11 @@
 import { describe, expect, it } from 'vitest';
 import { CREW_SLOT_PATTERNS, type CrewSlot } from '../lib/renderer/plan/crewPalette';
 
-// Mirror constant from `src/components/rower3d/rowerAppearance.ts`
+// Mirror constant from `src/lib/scene/rowerAppearance.ts`
 // SLOT_NODE_PATTERNS. Repeated here as a plain data literal so the
-// contract test depends on nothing but the React path's regex shape.
+// contract test depends on nothing but the pre-#542 path's regex shape.
 // A pattern change on either side forces an edit here and on the engine.
-const REACT_SLOT_PATTERNS: Record<CrewSlot, RegExp> = {
+const LEGACY_SLOT_PATTERNS: Record<CrewSlot, RegExp> = {
   top: /^(Torso_Spine|Torso_Shoulders)_part$/,
   shorts: /^(Left|Right)Thigh_part$/,
   shoes: /^(Left|Right)Foot_part$/,
@@ -38,9 +38,9 @@ describe('engine crew-palette slot contract (#578 AC4)', () => {
     ]);
   });
 
-  it('matches every node name the React path recolours', () => {
+  it('matches every node name the pre-#542 path recolours', () => {
     // Sample a representative name per slot pattern. If the generator
-    // renames one of these, both the React and engine regexes have to
+    // renames one of these, both the legacy and engine regexes have to
     // follow — this test fails until they do.
     const sampleNames: Record<CrewSlot, readonly string[]> = {
       top: ['Torso_Spine_part', 'Torso_Shoulders_part'],
@@ -57,8 +57,8 @@ describe('engine crew-palette slot contract (#578 AC4)', () => {
     for (const slot of Object.keys(sampleNames) as CrewSlot[]) {
       for (const name of sampleNames[slot]) {
         expect(CREW_SLOT_PATTERNS[slot].test(name)).toBe(true);
-        // And the React regex still matches it too.
-        expect(REACT_SLOT_PATTERNS[slot].test(name)).toBe(true);
+        // And the pre-#542 regex still matches it too.
+        expect(LEGACY_SLOT_PATTERNS[slot].test(name)).toBe(true);
       }
     }
   });
@@ -72,9 +72,9 @@ describe('engine crew-palette slot contract (#578 AC4)', () => {
     }
   });
 
-  it('is identical to the React path pattern (source strings match)', () => {
+  it('is identical to the pre-#542 path pattern (source strings match)', () => {
     for (const slot of Object.keys(CREW_SLOT_PATTERNS) as CrewSlot[]) {
-      expect(CREW_SLOT_PATTERNS[slot].source).toBe(REACT_SLOT_PATTERNS[slot].source);
+      expect(CREW_SLOT_PATTERNS[slot].source).toBe(LEGACY_SLOT_PATTERNS[slot].source);
     }
   });
 });

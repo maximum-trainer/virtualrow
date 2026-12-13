@@ -100,30 +100,41 @@ describe('Concept2BluetoothService maps every pm5-base field to the right PM5Dat
     expect(dispatch(svc, { type: 'additional-stroke-data', data: parsed }).strokeCount).toBe(7);
   });
 
-  it('additional-status2: averagePower (not strokePower) feeds PM5Data.power', () => {
-    // 17 bytes, elapsed 0, interval 0, avg power 220, total cals 350, rest zero.
-    const parsed = parseAdditionalStatus2([...u24(0), 0, ...u16(220), ...u16(350), ...u16(0), ...u16(0), ...u16(0), 0, 0, 0]);
+  it('additional-status2 feeds averagePower, splitAvgPower, splitAvgPace (not power); #1178 FR1/FR2', () => {
+    // 17 bytes, elapsed 0, interval 0, avg power 220, total cals 350, split
+    // pace 125.00 s, split power 240, zeros for the rest.
+    const parsed = parseAdditionalStatus2([
+      ...u24(0),
+      0,
+      ...u16(220),
+      ...u16(350),
+      ...u16(12500),
+      ...u16(240),
+      ...u16(0),
+      0,
+      0,
+      0,
+    ]);
     expect(parsed.averagePower).toBe(220);
     expect(parsed.totalCalories).toBe(350);
 
     const svc = new Concept2BluetoothService();
     const data = dispatch(svc, { type: 'additional-status2', data: parsed });
 
-    expect(data.power).toBe(220);
+    // #1178 FR1 — 0x0033 never writes `power`; FR2 — its averages live on
+    // their own fields.
+    expect(data.power).toBe(0);
+    expect(data.averagePower).toBe(220);
+    expect(data.splitAvgPower).toBe(240);
+    expect(data.splitAvgPace).toBeCloseTo(125, 5);
     expect(data.calories).toBe(350);
   });
 
-  it('averagePower beats strokePower within a single frame', () => {
-    // Comment in bluetoothService: "a real average beats an instantaneous
-    // reading where both are present". Each incoming frame makes that choice
-    // independently — this is not a cross-frame rule, so a later strokePower
-    // frame will still overwrite a prior averagePower. That is the current
-    // contract; `Split.power` and `session.avgPower` already come from
-    // averages the sampler aggregates, so the HUD can tolerate the latest
-    // instantaneous value here.
+  it('a single frame with both averagePower and strokePower picks stroke power; #1178 FR1', () => {
     const svc = new Concept2BluetoothService();
     dispatch(svc, { type: 'multiplexed-information', data: { averagePower: 200, strokePower: 180 } });
-    expect(svc.getPM5Data().power, 'average must win when both are in one frame').toBe(200);
+    expect(svc.getPM5Data().power, 'stroke power is the live value').toBe(180);
+    expect(svc.getPM5Data().averagePower, 'average goes to its own field').toBe(200);
   });
 
   it('additional-status: currentPace (seconds) feeds PM5Data.pace', () => {
@@ -245,7 +256,8 @@ describe('Concept2BluetoothService maps every pm5-base field to the right PM5Dat
       pace: 120,              // currentPace from additional-status
       cadence: 24,
       heartRate: 140,         // additional-status' hr; end-of-workout.endingHeartRate is NOT mapped to heartRate
-      power: 220,             // averagePower from additional-status2 wins over stroke's 180 (within that frame)
+      power: 180,             // #1178 FR1: stroke power is the live value; averagePower lives on its own field
+      averagePower: 220,      // #1178 FR2: 0x0033 averagePower reaches its own slot
       calories: 350,
       strokeCount: 42,
       driveLength: expect.closeTo(0.52, 5) as unknown as number,

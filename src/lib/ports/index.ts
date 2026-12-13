@@ -24,6 +24,7 @@ import type { AuthService } from '../adapters/authService';
 import type { RownativeService } from '../adapters/rownativeService';
 import type { RouteEnrichmentService } from '../adapters/routeEnrichmentService';
 import type { LandscapeService } from '../adapters/landscapeService';
+import type { LandscapeBundleLoader } from '../adapters/landscapeBundleLoader';
 import type { IntervalsIcuActivityService } from '../adapters/intervalsIcuActivityService';
 import type * as FitEncoderModule from '../adapters/fitEncoderService';
 import type { IntervalsIcuWorkoutService } from '../adapters/intervalsIcuWorkoutService';
@@ -84,10 +85,6 @@ export type RoutePort = Pick<
   | 'createRoute'
   | 'updateRoute'
   | 'deleteRoute'
-  | 'importRouteFromGPX'
-  | 'importRouteFromGeoJSON'
-  | 'importRouteFromKML'
-  | 'finalizeKMLImport'
   | 'importRouteFromRownative'
   | 'findRouteByRownativeId'
 >;
@@ -151,9 +148,6 @@ export type RownativePort = Pick<
   | 'importCourseById'
   | 'resolveCourseId'
   | 'fetchCourseGeometry'
-  | 'attachTrack'
-  | 'detachTrack'
-  | 'attachedTrack'
   | 'onGeometryEvent'
   | 'isTracing'
   | 'geometrySettled'
@@ -180,6 +174,10 @@ export type RouteEnrichmentPort = Pick<
  * came from the network, the cache, or is unavailable.
  */
 export type LandscapePort = Pick<LandscapeService, 'load'>;
+
+/** #1181 — a catalogue course's pre-baked landscape bundle; `forget` for Retry. */
+export type LandscapeBundlePort = Pick<LandscapeBundleLoader, 'load' | 'forget'> &
+  Partial<Pick<LandscapeBundleLoader, 'loadAllChunks'>>;
 
 /**
  * Port for uploading a completed row to intervals.icu (issue #221, R3).
@@ -229,7 +227,7 @@ export type AudioPort = Pick<
  * Port for crash telemetry submission (issue #473).
  *
  * The service owns redaction, dedupe, rate limits and the (stubbed in
- * Phase 1) transport. Call-sites — boot (FR1) and the two React error
+ * Phase 1) transport. Call-sites — boot (FR1) and the two error
  * boundaries (FR2) — depend only on this port so a Phase 3 transport
  * swap does not touch them.
  */
@@ -262,7 +260,7 @@ export type RowerAppearancePort = Pick<RowerAppearanceService, 'read' | 'write'>
 /**
  * Port for the signed-out demo-route placeholder workout (#472 FR2).
  *
- * Returns a bundled `StructuredWorkout` so a guest on the Willowbrook demo
+ * Returns a bundled `StructuredWorkout` so a guest on the Charles demo
  * route sees the block-strip overlay without an intervals.icu round-trip.
  * The port exists so unit tests and the Playwright signed-out smoke can
  * swap the demo workout for a stub through the DI, rather than monkey-patch
@@ -301,7 +299,7 @@ export type PresenceCountsPort = Pick<PresenceCountsService, 'fetchCounts'>;
 
 /**
  * Aggregate of every port the app composition root needs. Consumed by the
- * React `ServicesProvider` and the `useServices()` hook.
+ * pre-#542 `ServicesProvider` and the `useServices()` hook.
  */
 export interface Services {
   workoutService: WorkoutPort;
@@ -315,6 +313,8 @@ export interface Services {
   routeEnrichmentService: RouteEnrichmentPort;
   /** #762 — optional so a test bundle without it simply never loads a landscape. */
   landscapeService?: LandscapePort;
+  /** #1181 — optional: without it every route's landscape is asked of the live services. */
+  landscapeBundles?: LandscapeBundlePort;
   intervalsIcuActivityService: ActivityUploadPort;
   rowerTargets: RowerTargetPort;
   audioService: AudioPort;

@@ -1,7 +1,7 @@
 /**
  * Shared bank-surface albedo atlas for the bank pass (#591-fu P0b).
  *
- * The React scene's `bankTriplanar.glsl` samples two triplanar textures —
+ * The pre-#542 scene's `bankTriplanar.glsl` samples two triplanar textures —
  * grass and earth — then blends them by surface slope and distance to the
  * water edge. The WebGPU bank is a flat strip, so slope is a constant, but
  * the distance-to-water blend is what gives Biketerra's lakeside its

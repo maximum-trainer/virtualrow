@@ -9,13 +9,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 const loadConstants = async (opts: {
   playwright?: boolean;
   shipping?: boolean;
-}): Promise<typeof import('../components/rower3d/constants')> => {
+}): Promise<typeof import('../lib/scene/constants')> => {
   if (opts.playwright) window.__PLAYWRIGHT_TESTING = true;
   else delete window.__PLAYWRIGHT_TESTING;
   if (opts.shipping) window.__VIRTUALROW_SHIPPING_SCENE = true;
   else delete window.__VIRTUALROW_SHIPPING_SCENE;
   vi.resetModules();
-  return import('../components/rower3d/constants');
+  return import('../lib/scene/constants');
 };
 
 describe('wantsShippingScene / dropForCost (#419)', () => {

@@ -1,17 +1,12 @@
-import { willowbrookRiverCoordinates } from '../../data/seedRouteCoordinates';
+import { DEMO_ROUTE_ID, demoRouteCoordinates } from '../../data/demoRouteCoordinates';
 import { routeTotalDistanceMeters } from '../utils/geoUtils';
 import type { StructuredWorkout, WorkoutSegment } from '../types';
 
 export const DEMO_WORKOUT_ID = 'demo-5k-intervals';
 export const DEMO_WORKOUT_NAME = 'Sample workout';
 
-/**
- * Route id of the Willowbrook demo route (also hard-coded at
- * `routesStore.svelte.ts:29` and `routeService.ts` route catalogue entry id
- * `'1'`). Kept beside the demo workout so the Phase-2 auto-seed guard reads
- * one constant; a follow-up can dedupe the call-sites against this one.
- */
-export const DEMO_ROUTE_ID = '1';
+/** Route id of the bundled demo route (single source: src/data/demoRouteCoordinates.ts). */
+export { DEMO_ROUTE_ID };
 
 type Template = Readonly<{
   type: WorkoutSegment['type'];
@@ -72,7 +67,7 @@ function buildSegments(targetTotalMeters: number): WorkoutSegment[] {
   }));
 }
 
-const DEMO_ROUTE_TOTAL_M = routeTotalDistanceMeters(willowbrookRiverCoordinates);
+const DEMO_ROUTE_TOTAL_M = routeTotalDistanceMeters(demoRouteCoordinates);
 
 /**
  * The placeholder interval workout (#472 FR1).

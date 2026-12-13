@@ -188,3 +188,32 @@ describe('vegetationLook (#847 FR3, FR5)', () => {
     expect(vegetationLook(colors, uvs, true).uvs[5]).toBe(LEAF_CODE_EVERGREEN);
   });
 });
+
+describe('tierFLook (#1132)', () => {
+  it('lifts a rock vertex by TIER_F_ROCK_GAIN and brings a treeline vertex to the species crown', async () => {
+    const { tierFLook, TIER_F_ROCK_GAIN } = await import('../sceneryMeshBuffers');
+    const { crownColour, LEAF_CODE_DECIDUOUS } = await import('../../../scenery/vegetationPalette');
+    // vertex 0 = scree (red-brown, isLeafColour === false); vertex 1 = treeline leaf
+    const colors = new Float32Array([0.165, 0.09, 0.05, 1, 0.09, 0.22, 0.05, 1]);
+    const uvs = new Float32Array(6);
+    const look = tierFLook(colors, uvs);
+    expect(Array.from(look.colors.slice(0, 3))).toEqual(
+      [0.165, 0.09, 0.05].map((c) => Math.fround(c) * TIER_F_ROCK_GAIN).map(Math.fround),
+    );
+    const crown = crownColour([colors[4], colors[5], colors[6]]);
+    for (let c = 0; c < 3; c += 1) expect(look.colors[4 + c]).toBeCloseTo(crown[c], 5);
+    expect(look.uvs[2]).toBe(0);
+    expect(look.uvs[5]).toBe(LEAF_CODE_DECIDUOUS);
+  });
+
+  it('preserves alpha and is pure (new buffer, inputs unchanged)', async () => {
+    const { tierFLook } = await import('../sceneryMeshBuffers');
+    const colors = new Float32Array([0.1, 0.1, 0.1, 0.5]);
+    const uvs = new Float32Array(3);
+    const inputCopy = new Float32Array(colors);
+    const look = tierFLook(colors, uvs);
+    expect(Array.from(colors)).toEqual(Array.from(inputCopy));
+    expect(look.colors).not.toBe(colors);
+    expect(look.colors[3]).toBe(0.5);
+  });
+});

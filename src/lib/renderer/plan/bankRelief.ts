@@ -1,10 +1,10 @@
 /**
  * #745 VP-25 FR1 — the bank rises and falls with the route's real elevation
  * (`getTerrainReliefForProgress`, already clamped to
- * `MAX_TERRAIN_RELIEF_SCENE_UNITS` by `buildTerrainProfile`), as the React
+ * `MAX_TERRAIN_RELIEF_SCENE_UNITS` by `buildTerrainProfile`), as the pre-#542
  * scene's banks did. Water stays flat.
  *
- * The React bank was one quad across, waterline to reach, so it ramped the
+ * The pre-#542 bank was one quad across, waterline to reach, so it ramped the
  * whole width. The engine's bank is 60 m of land with kit props standing on
  * it, so it climbs from the waterline over a short embankment and then holds
  * the relief: a prop placed at the relief height stands on the ground

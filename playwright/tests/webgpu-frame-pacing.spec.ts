@@ -8,7 +8,7 @@ import {
   assertWellFormedDecline,
 } from './helpers/engineRide';
 import { RENDER_BUDGET } from '../../src/lib/renderer/renderBudget';
-import type { PerformanceMode } from '../../src/components/rower3d/constants';
+import type { PerformanceMode } from '../../src/lib/scene/constants';
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 

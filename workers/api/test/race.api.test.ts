@@ -1,0 +1,81 @@
+// #1143 — race REST: create, read, join. Signed-in only (Dan 12-12).
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHandler, type Env } from '../src/worker';
+import { migratedDb } from './helpers/sqliteD1';
+
+const TOKENS: Record<string, { id: string; name: string; email: string }> = {
+  host: { id: '1', name: 'Hana', email: 'h@example.test' },
+  a: { id: '2', name: 'Ada', email: 'a@example.test' },
+};
+
+let env: Env;
+let handler: ReturnType<typeof createHandler>;
+
+const call = (path: string, init: { method?: string; token?: string; body?: unknown } = {}) => {
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  if (init.token) headers.set('Authorization', `Bearer ${init.token}`);
+  return handler.fetch(
+    new Request(`https://api.test${path}`, {
+      method: init.method ?? 'GET',
+      headers,
+      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    }),
+    env,
+  );
+};
+
+beforeEach(() => {
+  env = { DB: migratedDb().d1 };
+  handler = createHandler({ fetchAthlete: vi.fn(async (t: string) => TOKENS[t] ?? null), now: () => 5_000 });
+});
+
+const create = async (body: unknown = { routeId: 'rownative-142', routeName: 'Head of the Charles' }) => {
+  const res = await call('/api/races', { method: 'POST', token: 'host', body });
+  return { res, race: (await res.json()) as { id: string; distanceM: number; handicaps: boolean; handicapVersion: string | null; entries: { name: string; category: string | null }[]; you: string; hostId: string } };
+};
+
+describe('#1143 races API', () => {
+  it('refuses a guest', async () => {
+    expect((await call('/api/races', { method: 'POST', body: { routeId: 'x' } })).status).toBe(401);
+  });
+
+  it('creates a 2,000 m regatta on the host’s route by default', async () => {
+    const { res, race } = await create();
+    expect(res.status).toBe(201);
+    expect(race.distanceM).toBe(2000);
+    expect(race.hostId).toBe(race.you);
+    expect(race.handicaps).toBe(false);
+  });
+
+  it('rejects a bad route, kind or distance', async () => {
+    expect((await create({ routeId: '../etc' })).res.status).toBe(400);
+    expect((await create({ routeId: 'r', kind: 'sprint' })).res.status).toBe(400);
+    expect((await create({ routeId: 'r', distanceM: 50 })).res.status).toBe(400);
+  });
+
+  it('lets a signed-in rower join with a category, required when handicaps are on', async () => {
+    const { race } = await create({ routeId: 'r', handicaps: true });
+    expect(race.handicapVersion).toContain('World Rowing');
+    const bare = await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: {} });
+    expect(bare.status).toBe(400);
+    const ok = await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: { scullClass: 'W1x', category: 'F' } });
+    expect(ok.status).toBe(201);
+    const view = (await ok.json()) as { entries: { name: string; category: string }[] };
+    expect(view.entries).toEqual([expect.objectContaining({ name: 'Ada', category: 'F' })]);
+    const read = await call(`/api/races/${race.id}`, { token: 'host' });
+    expect(((await read.json()) as { entries: unknown[] }).entries).toHaveLength(1);
+  });
+
+  it('caps a regatta at six lanes', async () => {
+    const { race } = await create();
+    for (let i = 0; i < 6; i++) {
+      TOKENS[`r${i}`] = { id: `10${i}`, name: `R${i}`, email: `r${i}@example.test` };
+      expect((await call(`/api/races/${race.id}/entries`, { method: 'POST', token: `r${i}`, body: {} })).status).toBe(201);
+    }
+    expect((await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: {} })).status).toBe(409);
+  });
+
+  it('404s an unknown race', async () => {
+    expect((await call('/api/races/00000000-0000-0000-0000-000000000000', { token: 'a' })).status).toBe(404);
+  });
+});

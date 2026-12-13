@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Coordinate } from '../lib/types/index';
-import { ALL_PERFORMANCE_MODES, LAKE_VERTEX_CAP } from '../components/rower3d/constants';
+import { ALL_PERFORMANCE_MODES, LAKE_VERTEX_CAP } from '../lib/scene/constants';
 import { lakePolygonsForTier, vertexCount, type LakePolygon } from '../lib/utils/lakePolygons';
 
 /**

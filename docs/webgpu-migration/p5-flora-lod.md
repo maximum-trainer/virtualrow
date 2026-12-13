@@ -60,7 +60,7 @@ cross-fade on both passes keeps the handoff soft at any tier.
 The atlas is a 512 × 512 PNG with the three foliage shapes
 (`broadleaf`, `conifer`, `willow`) stacked as 170-px rows. The painter is a
 Node port of the three-side `paintFoliage` in
-`src/components/rower3d/foliageTexture.ts` — same seeded clumps, same trunk,
+`src/lib/scene/foliageTexture.ts` — same seeded clumps, same trunk,
 same grey-shaded tones that species colour multiplies in the material.
 
 Two scripts own the pipeline:

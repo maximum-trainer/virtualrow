@@ -1,9 +1,12 @@
 <!--
   RownativeRouteImport — add a rownative.icu course (#542 P1, Routes screen).
-  Port of the React RownativeRouteImport.tsx: same DOM, class names, aria,
+  Port of the pre-#542 RownativeRouteImport.tsx: same DOM, class names, aria,
   placeholders and copy so the course-import Playwright specs keep passing.
   Reads services from the Svelte services context; the CSS is imported verbatim
   and stays global.
+
+  #1202: the per-course "attach a track" affordance was removed along with the
+  generic file-import picker. Routes come from rownative.icu as-is.
 -->
 <script lang="ts">
   import { getServices } from './servicesContext';
@@ -14,26 +17,7 @@
   import type { WaterRoute } from '../types/index';
   import './RownativeRouteImport.css';
 
-  /** What the file picker offers, and what parseTrackFile can actually read. */
-  const TRACK_FILE_TYPES = '.gpx,.kml,.geojson,.json';
-
   const MAX_RESULTS = 30;
-
-  /**
-   * Read a picked file as text.
-   *
-   * `FileReader` rather than `file.text()`, which is the same choice App.tsx
-   * made for the route-import input: it is what every browser this app supports
-   * has, and jsdom implements it, so a component test exercises the real path
-   * instead of a polyfill.
-   */
-  const readFileAsText = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-      reader.onload = () => resolve(String(reader.result ?? ''));
-      reader.readAsText(file);
-    });
 
   interface Props {
     onRouteImported: (route: WaterRoute) => void;
@@ -56,78 +40,6 @@
   /** #747 FR4 — list only the courses that row a traced path. */
   let tracedOnly = $state(false);
   let importingId = $state<string | null>(null);
-
-  // A rownative course file describes gates, not a path, so 34 of them render
-  // as straight lines until someone who has rowed the course attaches a track.
-  // Everything needed for that existed and none of it was reachable (#313).
-  let attachBusyId = $state<string | null>(null);
-  let attachError = $state<{ courseId: string; message: string } | null>(null);
-  /** Course id to attached file name, so the list can show what is on each. */
-  let attached = $state<Record<string, string>>({});
-  // Not reactive: just a handle per course input so a repeat pick re-fires.
-  const fileInputs: Record<string, HTMLInputElement | null> = {};
-
-  /** Capture each per-course file input so its value can be reset after use. */
-  function registerInput(node: HTMLInputElement, courseId: string) {
-    fileInputs[courseId] = node;
-    return {
-      destroy() {
-        if (fileInputs[courseId] === node) delete fileInputs[courseId];
-      },
-    };
-  }
-
-  /** What the store says right now, preferring anything this session changed. */
-  function attachedFileName(courseId: string): string | null {
-    if (courseId in attached) return attached[courseId] || null;
-    return rownativeService.attachedTrack(courseId)?.fileName ?? null;
-  }
-
-  async function handleAttachFile(courseId: string, file: File) {
-    attachError = null;
-    attachBusyId = courseId;
-    try {
-      const { track, route } = await rownativeService.attachTrack(
-        courseId,
-        file.name,
-        await readFileAsText(file),
-      );
-      attached = { ...attached, [courseId]: track.fileName };
-      notice = `${track.fileName} attached — ${route.name} now follows your track.`;
-      onRouteImported(route);
-    } catch (e) {
-      // The parser and the gate check both explain themselves, naming the
-      // formats read or the gate missed and by how far. Neither is improved by
-      // being replaced with "could not attach".
-      attachError = {
-        courseId,
-        message: e instanceof Error ? e.message : 'That file could not be attached.',
-      };
-    } finally {
-      attachBusyId = null;
-      // So picking the same file twice in a row still fires a change event.
-      const input = fileInputs[courseId];
-      if (input) input.value = '';
-    }
-  }
-
-  async function handleDetach(courseId: string) {
-    attachError = null;
-    attachBusyId = courseId;
-    try {
-      const route = await rownativeService.detachTrack(courseId);
-      attached = { ...attached, [courseId]: '' };
-      notice = `Track removed — ${route.name} is back to its own geometry.`;
-      onRouteImported(route);
-    } catch (e) {
-      attachError = {
-        courseId,
-        message: e instanceof Error ? e.message : 'That track could not be removed.',
-      };
-    } finally {
-      attachBusyId = null;
-    }
-  }
 
   async function importCourseId(courseId: string) {
     const existing = routeService.findRouteByRownativeId(courseId);
@@ -324,52 +236,6 @@
                 <span class="rownative-result-busy" role="status">Importing…</span>
               {/if}
             </button>
-
-            <!-- Attaching a track is what turns a gates-only course from
-                 straight lines into the river it actually is, so the control
-                 sits on the course rather than behind a separate screen. -->
-            <div class="rownative-attach">
-              <label class="rownative-attach-label">
-                <span>{attachedFileName(course.id) ? 'Replace track' : 'Attach track'}</span>
-                <input
-                  type="file"
-                  accept={TRACK_FILE_TYPES}
-                  class="rownative-attach-input"
-                  aria-label={`Attach a track to ${course.name}`}
-                  disabled={attachBusyId !== null}
-                  use:registerInput={course.id}
-                  onchange={(e) => {
-                    const file = e.currentTarget.files?.[0];
-                    if (file) void handleAttachFile(course.id, file);
-                  }}
-                />
-              </label>
-
-              {#if attachedFileName(course.id)}
-                <span class="rownative-attach-current">{attachedFileName(course.id)}</span>
-                <button
-                  type="button"
-                  class="rownative-attach-remove"
-                  aria-label={`Remove the track attached to ${course.name}`}
-                  disabled={attachBusyId !== null}
-                  onclick={() => void handleDetach(course.id)}
-                >
-                  Remove
-                </button>
-              {/if}
-
-              {#if attachBusyId === course.id}
-                <span class="rownative-attach-busy" role="status">
-                  Checking against the course gates…
-                </span>
-              {/if}
-            </div>
-
-            {#if attachError?.courseId === course.id}
-              <p class="import-error rownative-attach-error" role="alert">
-                ⚠ {attachError.message}
-              </p>
-            {/if}
           </li>
         {/each}
       </ul>

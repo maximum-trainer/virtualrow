@@ -340,7 +340,6 @@ describe('RownativeService', () => {
     const service = new RownativeService(
       vi.fn(async () => jsonResponse(file)) as unknown as typeof fetch,
       (data) => isolated.importRouteFromRownative(data),
-      undefined,
       null,
     );
     const route = await service.importCourseById('233');
@@ -395,10 +394,10 @@ describe('RownativeService', () => {
         fetchFor(river) as unknown as typeof fetch,
         (data) => isolated.importRouteFromRownative(data),
         undefined,
-        undefined,
         {
-          replaceGeometry: (id, update) => isolated.replaceRownativeGeometry(id, update),
-          findRoute: (id) => isolated.getRouteById(id),
+          replaceGeometry: (id: string, update: Parameters<typeof isolated.replaceRownativeGeometry>[1]) =>
+            isolated.replaceRownativeGeometry(id, update),
+          findRoute: (id: string) => isolated.getRouteById(id),
           pathCache: new WaterwayPathCache(() => null),
         },
       );
@@ -436,10 +435,10 @@ describe('RownativeService', () => {
         fetchFor({ elements: [lake(51.998, 52.0045), lake(52.0135, 52.02)] }) as unknown as typeof fetch,
         (data) => isolated.importRouteFromRownative(data),
         undefined,
-        undefined,
         {
-          replaceGeometry: (id, update) => isolated.replaceRownativeGeometry(id, update),
-          findRoute: (id) => isolated.getRouteById(id),
+          replaceGeometry: (id: string, update: Parameters<typeof isolated.replaceRownativeGeometry>[1]) =>
+            isolated.replaceRownativeGeometry(id, update),
+          findRoute: (id: string) => isolated.getRouteById(id),
           pathCache: new WaterwayPathCache(() => null),
         },
       );
@@ -474,7 +473,6 @@ describe('RownativeService', () => {
       const service = new RownativeService(
         fetchMock as unknown as typeof fetch,
         (data) => isolated.importRouteFromRownative(data),
-        undefined,
         null,
       );
       const [found] = await service.searchCourses('bend');

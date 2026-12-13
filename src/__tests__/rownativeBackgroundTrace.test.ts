@@ -56,11 +56,11 @@ const setup = (provider: WaterwayPathProvider, name?: string) => {
   const service = new RownativeService(
     fetchMock as unknown as typeof fetch,
     (data) => routes.importRouteFromRownative(data),
-    { getCoordinates: () => null } as unknown as ConstructorParameters<typeof RownativeService>[2],
     provider,
     {
-      replaceGeometry: (id, update) => routes.replaceRownativeGeometry(id, update),
-      findRoute: (id) => routes.getRouteById(id),
+      replaceGeometry: (id: string, update: Parameters<typeof routes.replaceRownativeGeometry>[1]) =>
+        routes.replaceRownativeGeometry(id, update),
+      findRoute: (id: string) => routes.getRouteById(id),
       pathCache: cache,
     },
   );

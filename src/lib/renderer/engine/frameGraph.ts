@@ -31,6 +31,12 @@ export interface FrameUniforms {
    * the uniform-buffer size does not change. Optional — callers that don't
    * set it pack zero and the cloud shader reads a static sky. */
   wind?: Float32Array; // vec2 (x, z)
+  /** #1146 FR1 — 0..1, the water state's breeze. */
+  windStrength?: number;
+  /** #1146 FR5 — the water state's slope scale on every wave train (1 = Flat). */
+  waveScale?: number;
+  /** #1146 FR5 — the water state's extra on the short trains (1 = Flat). */
+  chopScale?: number;
 }
 
 export interface FrameContext {

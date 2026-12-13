@@ -4,7 +4,7 @@
  * This file is the one place that marries three things that previously stood
  * alone: the `sceneTelemetryLog` recovered from `sessionStorage`, the pure
  * `describeCrashEvidence` verdict, and the `CrashReporterPort`. Call-sites
- * (boot, the two React error boundaries) depend only on this file so the
+ * (boot, the two error boundaries) depend only on this file so the
  * Phase 3 transport swap does not touch them (NFR3).
  *
  * All work is deferred and swallowing: a crash reporter that itself crashes,
@@ -14,7 +14,7 @@ import type { CrashReporterPort } from '../ports';
 import { describeCrashEvidence } from './crashEvidence';
 import { readTelemetry, formatTelemetry } from './sceneTelemetryLog';
 import type { CrashPayload } from '../types/crashPayload';
-import type { PerformanceMode } from '../../components/rower3d/constants';
+import type { PerformanceMode } from '../scene/constants';
 import { crashBannerStore, type CrashBannerStore } from '../adapters/crashBannerStore';
 
 interface BootCrashOptions {

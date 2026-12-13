@@ -73,8 +73,10 @@ describe('boatRollRadians', () => {
   it('is POSITIVE for negative (right) curvature — mirrored lean into a right turn', () => {
     expect(boatRollRadians(-0.05)).toBeGreaterThan(0);
   });
-  it('asymptotes to ±maxRollRadians, never exceeds it', () => {
-    const max = (8 * Math.PI) / 180;
+  it('asymptotes to ±maxRollRadians, never exceeds it (#1130 FR4: 2° cap)', () => {
+    // #1130 FR4 lowered the default cap from 8° to 2°. A sculler keeps
+    // the boat level; 8° is a shell about to capsize, not a shell turning.
+    const max = (2 * Math.PI) / 180;
     for (const k of [-10, -1, -0.5, 0.5, 1, 10, 1000]) {
       expect(Math.abs(boatRollRadians(k))).toBeLessThanOrEqual(max + 1e-9);
     }

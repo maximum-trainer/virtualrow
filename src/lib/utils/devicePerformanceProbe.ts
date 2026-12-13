@@ -43,8 +43,8 @@ import {
   describeUnmaskedRenderer,
   recommendPerformanceMode,
 } from './gpuUtils';
-import type { PerformanceMode } from '../../components/rower3d/constants';
-import type { RenderCapabilities } from '../../components/rower3d/sceneQuality';
+import type { PerformanceMode } from '../scene/constants';
+import type { RenderCapabilities } from '../scene/sceneQuality';
 
 /** localStorage key for the cached probe result. See D3. */
 export const DEVICE_PERFORMANCE_STORAGE_KEY = 'virtualrow:device-performance:v1';
@@ -321,7 +321,7 @@ const runBenchmark = (
  *
  * Pure in its options: pass stable overrides (clock, storage, context, draw
  * frame) for test determinism; omit them for the real environment. The hook
- * {@link ./../hooks/useDevicePerformance.ts} is the thin React wrapper.
+ * {@link ./../hooks/useDevicePerformance.ts} was the thin pre-#542 wrapper.
  */
 export function runDeviceProbe(
   options: DevicePerformanceProbeOptions = {},

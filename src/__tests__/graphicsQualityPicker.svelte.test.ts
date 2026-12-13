@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import GraphicsQualityPicker from '../lib/ui/GraphicsQualityPicker.svelte';
 
 /**
- * Ported from the React graphicsQualityPicker test for #542 P1. DOM, roles,
+ * Ported from the pre-#542 graphicsQualityPicker test for #542 P1. DOM, roles,
  * titles and copy are verbatim, so the assertions carry over unchanged.
  */
 describe('GraphicsQualityPicker', () => {

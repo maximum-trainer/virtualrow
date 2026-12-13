@@ -10,16 +10,18 @@
 // adapter and callers that depend on the port stay unchanged.
 // ============================================================================
 
-import type { AppearanceSlot, BoatSlot, HairstyleId, HatId } from '../../components/rower3d/rowerAppearance';
+import type { AppearanceSlot, BoatSlot, HairstyleId, HatId } from '../scene/rowerAppearance';
+import { isBladePattern, type BladePatternId } from '../domain/bladePattern';
 import {
   BOAT_SLOTS,
   BOAT_SLOT_PALETTE,
+  OAR_BLADE_PALETTE,
   TOP_PALETTE,
   SHORTS_PALETTE,
   SHOES_PALETTE,
   HAIR_PALETTE,
   HAT_PALETTE,
-} from '../../components/rower3d/rowerAppearance';
+} from '../scene/rowerAppearance';
 
 export const ROWER_APPEARANCE_STORAGE_KEY = 'virtualrow:appearance:v2';
 /** The pre-#650 key: rower slots only. Read once, lifted onto v2, then removed. */
@@ -42,7 +44,14 @@ export interface RowerAppearancePreference {
   riggers: string;
   oarShaft: string;
   oarBlade: string;
+  /** #1142 FR3 — club blades: the pattern, and its accent (an `OAR_BLADE_PALETTE` id) over `oarBlade`. */
+  bladePattern: BladePatternId;
+  bladeAccent: string;
 }
+
+/** #1142 FR3 — a plain blade until the rower picks a pattern; white is the commonest accent. */
+export const DEFAULT_BLADE_PATTERN: BladePatternId = 'plain';
+export const DEFAULT_BLADE_ACCENT = 'white';
 
 /** #650 FR8 — the authored scull colours: the first option of each boat palette. */
 export const DEFAULT_SCULL_APPEARANCE: Record<BoatSlot, string> = {
@@ -63,6 +72,8 @@ export const DEFAULT_ROWER_APPEARANCE: RowerAppearancePreference = {
   hat: 'none',
   hatColor: 'black',
   ...DEFAULT_SCULL_APPEARANCE,
+  bladePattern: DEFAULT_BLADE_PATTERN,
+  bladeAccent: DEFAULT_BLADE_ACCENT,
 };
 
 const idSet = (palette: readonly { id: string }[]): Set<string> =>
@@ -72,6 +83,7 @@ const TOP_IDS = idSet(TOP_PALETTE);
 const SHORTS_IDS = idSet(SHORTS_PALETTE);
 const SHOES_IDS = idSet(SHOES_PALETTE);
 const HAIR_IDS = idSet(HAIR_PALETTE);
+const BLADE_ACCENT_IDS = idSet(OAR_BLADE_PALETTE);
 const HAT_COLOR_IDS = idSet(HAT_PALETTE);
 const HAIRSTYLES = new Set<HairstyleId>(['short', 'long', 'buzz', 'bun']);
 const HATS = new Set<HatId>(['none', 'cap', 'visor', 'beanie']);
@@ -96,6 +108,11 @@ export const sanitizeAppearance = (value: unknown): RowerAppearancePreference =>
         ? raw.hatColor
         : DEFAULT_ROWER_APPEARANCE.hatColor,
     ...sanitizeBoat(raw),
+    bladePattern: isBladePattern(raw.bladePattern) ? raw.bladePattern : DEFAULT_BLADE_PATTERN,
+    bladeAccent:
+      typeof raw.bladeAccent === 'string' && BLADE_ACCENT_IDS.has(raw.bladeAccent)
+        ? raw.bladeAccent
+        : DEFAULT_BLADE_ACCENT,
   };
 };
 

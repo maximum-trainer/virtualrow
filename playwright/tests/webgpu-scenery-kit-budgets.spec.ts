@@ -37,6 +37,7 @@ import { GPU_MS_BUDGET, median } from './helpers/gpuBudget';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadTestRoute } from './helpers/loadTestRoute';
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
@@ -85,21 +86,11 @@ const readResidentMeshBytes = (page: Page): Promise<number> =>
       ?.residentMeshBytes ?? 0,
   );
 
-/** Import a generated course from a GeoJSON file and start a demo row on it. */
+/** Load a generated course through the test seam and start a demo row on it. */
 async function rowGeneratedCourse(page: Page, name: string, coordinates: number[][]): Promise<'ready' | 'fallback'> {
   await installRideHarness(page);
   await page.goto('./');
-  await page.getByRole('button', { name: 'Routes', exact: true }).click();
-  await page.getByRole('button', { name: /import a file/i }).click();
-  await page.getByLabel('Route name').fill(name);
-  await page.locator('.route-import input[type="file"]').setInputFiles({
-    name: `${name}.geojson`,
-    mimeType: 'application/geo+json',
-    buffer: Buffer.from(
-      JSON.stringify({ type: 'Feature', properties: { name }, geometry: { type: 'LineString', coordinates } }),
-    ),
-  });
-  await expect(page.locator('.route-map-info-overlay h2')).toContainText(name, { timeout: 30_000 });
+  await loadTestRoute(page, name, coordinates);
   await page.getByRole('button', { name: 'Row', exact: true }).click();
   await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
   await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click());

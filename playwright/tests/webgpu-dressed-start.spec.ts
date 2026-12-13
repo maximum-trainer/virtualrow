@@ -29,7 +29,12 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
  */
 
 type W = Window & {
-  __ROWER3D_SCENERY?: { nearStartIds: string[]; registeredAtFirstFrame: string[] | null; failedIds: string[] };
+  __ROWER3D_SCENERY?: {
+    nearStartIds: string[];
+    startVisibleIds: string[];
+    registeredAtFirstFrame: string[] | null;
+    failedIds: string[];
+  };
   __BAR_SEEN?: { now: number; text: string }[];
 };
 
@@ -79,4 +84,13 @@ test('the first frame holds every model near the start, after the loading bar', 
   const values = seen.map((s) => s.now);
   for (let i = 1; i < values.length; i += 1) expect(values[i], 'the bar never goes back').toBeGreaterThanOrEqual(values[i - 1]);
   expect(values[values.length - 1], 'the bar reached its end before it went').toBe(100);
+  // #1221 (#1189 FR3) — the start awaits what the start camera sees, and the
+  // bar counts those models in.
+  const counted = seen
+    .map((s) => /^Placing the scenery \((\d+) of (\d+)\)$/.exec(s.text))
+    .filter((m): m is RegExpExecArray => m !== null);
+  expect(counted.length, 'the bar showed the start-model count').toBeGreaterThan(0);
+  expect(Number(counted[counted.length - 1]![2]), 'the count is the awaited start set').toBe(scenery.nearStartIds.length);
+  for (const id of scenery.startVisibleIds) expect(scenery.nearStartIds, `${id} in view at the start is awaited`).toContain(id);
+  expect(scenery.failedIds, 'no start model failed (no 503 past the host cap)').toEqual([]);
 });

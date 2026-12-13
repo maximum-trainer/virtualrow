@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chromaticAberrationEnabled, tierCapsFor } from '../tierCaps';
+import { chromaticAberrationEnabled, hasLowerTier, tierCapsFor } from '../tierCaps';
 
 // Full-shape expected caps for each tier so a new flag is caught in one
 // place rather than drifting between the implementation and the test.
@@ -19,12 +19,14 @@ const basic = {
   drawSsao: false,
   drawDof: false,
   drawSceneryHq: false,
+  farTreeMetres: 0,
   shadowSceneryHq: false,
   drawAutoExposure: false,
   drawChromaticAberration: false,
   drawRainOverlay: false,
   drawWakeParticles: false,
   drawOarSplash: false,
+  drawRecoveryDrips: false,
   drawWaterWake: false,
   drawWaterGlitter: false,
   drawWaterSsr: false,
@@ -57,12 +59,14 @@ const low = {
   drawSsao: false,
   drawDof: false,
   drawSceneryHq: false,
+  farTreeMetres: 0,
   shadowSceneryHq: false,
   drawAutoExposure: false,
   drawChromaticAberration: false,
   drawRainOverlay: true,
   drawWakeParticles: true,
   drawOarSplash: true,
+  drawRecoveryDrips: false,
   drawWaterWake: false,
   drawWaterGlitter: false,
   drawWaterSsr: false,
@@ -95,15 +99,17 @@ const medium = {
   drawSsao: false,
   drawDof: false,
   drawSceneryHq: false,
+  farTreeMetres: 1500,
   shadowSceneryHq: false,
   drawAutoExposure: false,
   drawChromaticAberration: false,
   drawRainOverlay: true,
   drawWakeParticles: true,
   drawOarSplash: true,
+  drawRecoveryDrips: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
-  drawWaterSsr: false,
+  drawWaterSsr: true,
   drawSkyModel: true,
   polygonWaterMaxVertices: 1024,
   maxBuildingsPerSegment: 16,
@@ -133,15 +139,17 @@ const high = {
   drawSsao: true,
   drawDof: false,
   drawSceneryHq: true,
+  farTreeMetres: 2000,
   shadowSceneryHq: false,
   drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: true,
   drawWakeParticles: true,
   drawOarSplash: true,
+  drawRecoveryDrips: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
-  drawWaterSsr: false,
+  drawWaterSsr: true,
   drawSkyModel: true,
   polygonWaterMaxVertices: 2048,
   maxBuildingsPerSegment: 32,
@@ -171,12 +179,14 @@ const extraHigh = {
   drawSsao: true,
   drawDof: true,
   drawSceneryHq: true,
+  farTreeMetres: 2000,
   shadowSceneryHq: true,
   drawAutoExposure: true,
   drawChromaticAberration: false,
   drawRainOverlay: true,
   drawWakeParticles: true,
   drawOarSplash: true,
+  drawRecoveryDrips: true,
   drawWaterWake: true,
   drawWaterGlitter: true,
   drawWaterSsr: true,
@@ -237,6 +247,15 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     }
   });
 
+  it('recovery drips are off on basic + low and on from medium upward (#1165 FR5)', () => {
+    for (const t of ['basic', 'low'] as const) {
+      expect(tierCapsFor(t).drawRecoveryDrips, t).toBe(false);
+    }
+    for (const t of ['medium', 'high', 'extra-high'] as const) {
+      expect(tierCapsFor(t).drawRecoveryDrips, t).toBe(true);
+    }
+  });
+
   it('flora + scenery shadow casts turn on at medium and stay on above (#591-fu P1c)', () => {
     for (const t of ['basic', 'low'] as const) {
       expect(tierCapsFor(t).castFloraShadows, t).toBe(false);
@@ -245,6 +264,15 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     for (const t of ['medium', 'high', 'extra-high'] as const) {
       expect(tierCapsFor(t).castFloraShadows, t).toBe(true);
       expect(tierCapsFor(t).castSceneryShadows, t).toBe(true);
+    }
+  });
+
+  it('water reflections (SSR) turn on at medium and stay on above (#1134 FR1)', () => {
+    for (const t of ['basic', 'low'] as const) {
+      expect(tierCapsFor(t).drawWaterSsr, t).toBe(false);
+    }
+    for (const t of ['medium', 'high', 'extra-high'] as const) {
+      expect(tierCapsFor(t).drawWaterSsr, t).toBe(true);
     }
   });
 
@@ -279,5 +307,28 @@ describe('tierCaps (P6 D8 + P7 D9 + P8 D8)', () => {
     for (const t of ['low', 'medium', 'high', 'extra-high'] as const) {
       expect(tierCapsFor(t).drawWakeParticles, t).toBe(true);
     }
+  });
+});
+
+describe('hasLowerTier (#1187)', () => {
+  it('is false only at basic, the floor of the ladder', () => {
+    expect(hasLowerTier('basic')).toBe(false);
+    for (const tier of ['low', 'medium', 'high', 'extra-high']) expect(hasLowerTier(tier)).toBe(true);
+  });
+
+  it('reads an unknown or missing tier as the default', () => {
+    expect(hasLowerTier(undefined)).toBe(true);
+    expect(hasLowerTier('ultra')).toBe(true);
+  });
+});
+
+describe('resolvedTier (#1149)', () => {
+  it('keeps a known tier and falls back to the default for anything else', async () => {
+    const { resolvedTier } = await import('../tierCaps');
+    const { DEFAULT_TIER } = await import('../shadowConfig');
+    expect(resolvedTier('high')).toBe('high');
+    expect(resolvedTier('basic')).toBe('basic');
+    expect(resolvedTier(undefined)).toBe(DEFAULT_TIER);
+    expect(resolvedTier('ultra')).toBe(DEFAULT_TIER);
   });
 });

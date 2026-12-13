@@ -6,7 +6,7 @@ import { ftmsRowerTargetService } from '../lib/adapters/ftmsRowerTargetService';
 import { pm5RowerTargetService } from '../lib/adapters/pm5RowerTargetService';
 
 // #542 P1 (F2): the production services bundle and the rower-target picker,
-// lifted framework-free out of the old React `useServices.ts`. The Svelte
+// lifted framework-free out of the old pre-#542 `useServices.ts`. The Svelte
 // shell consumes these through the services context.
 describe('services bundle', () => {
   it('wires every port in the Services bundle', () => {

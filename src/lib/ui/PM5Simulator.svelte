@@ -1,7 +1,7 @@
 <!--
   PM5Simulator (ported to Svelte for #542 P1). Drives the app without a real
   PM5 rowing machine by feeding the shared `pm5Simulator` service. DOM, class
-  names and copy kept verbatim vs the React component so the Playwright
+  names and copy kept verbatim vs the pre-#542 component so the Playwright
   selectors keep resolving.
 -->
 <script lang="ts">

@@ -7,7 +7,7 @@
  * `BUILDING_SURFACE_WGSL`, which `buildings.wgsl` calls. The functions are
  * never called at render time; they pin the shader's numbers in tests.
  */
-import type { Conditions } from '../../components/rower3d/conditions';
+import type { Conditions } from '../scene/conditions';
 
 type Rgb = readonly [number, number, number];
 

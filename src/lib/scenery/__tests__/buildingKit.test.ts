@@ -17,9 +17,12 @@ import {
   HEIGHT_RATIO_MIN,
   longAxisYaw,
   rankBuildingsByVisibility,
+  tagKindWithRoof,
   type BuildingSpec,
 } from '../buildingKit';
 import type { FootprintLookup } from '../sceneryFootprints';
+import { kitMaterialFor, packKitMaterial } from '../buildingMaterials';
+import { buildingIdFor } from '../buildingPalette';
 import type { SceneryModelFootprint } from '../../utils/sceneryManifest';
 
 /** The authored footprint `buildingSpecsToSceneryGlbs` reads to compute scaleXZ. */
@@ -189,5 +192,51 @@ describe('applyMaxBuildingsPerSegment / rankBuildingsByVisibility (unchanged aft
     const kept = rankBuildingsByVisibility(mixed, course, 1);
     expect(kept).toHaveLength(1);
     expect(kept[0].height).toBe(60);
+  });
+});
+
+describe('OSM look on the kit pick (#1194 FR3)', () => {
+  const LOOKUP: FootprintLookup = (id) => (id === 'd-osm-residential-large' ? fp(24, 25) : KIT_LOOKUP(id));
+  const scaledHeight = (spec: BuildingSpec) => {
+    const { assetId, instance } = buildingSpecToKitInstance(spec, LOOKUP);
+    const authored = { small: 5.5, medium: 13, large: 26 }[assetId.split('-').pop() as 'small' | 'medium' | 'large'];
+    return { assetId, instance, height: authored * instance.scaleY };
+  };
+
+  it('draws a tagged 45 m building with a 600 m² footprint at 45 m ± 10 %, footprint ± 20 % (test case 2)', () => {
+    // 24.5 × 24.5 m ≈ 600 m².
+    const spec: BuildingSpec = { x: 0, z: 0, halfWidth: 12.25, halfDepth: 12.25, height: 45, tagKind: 'yes', heightTagged: true };
+    const { instance, height } = scaledHeight(spec);
+    expect(Math.abs(height - 45) / 45).toBeLessThanOrEqual(0.1);
+    const area = 24 * instance.scaleXZ[0] * 25 * instance.scaleXZ[1];
+    expect(Math.abs(area - 600) / 600).toBeLessThanOrEqual(0.2);
+    // A 78 m tower is drawn 78 m too, where an untagged guess stays clamped.
+    expect(scaledHeight({ ...spec, height: 78 }).height).toBeCloseTo(78, 0);
+    expect(scaledHeight({ ...spec, height: 78, heightTagged: false }).height).toBeCloseTo(26 * HEIGHT_RATIO_MAX, 3);
+  });
+
+  it('keeps a bare building=yes on its size band as today (test case 3)', () => {
+    expect(buildingKitKeyForSpec({ x: 0, z: 0, halfWidth: 4, halfDepth: 4, height: 6, tagKind: 'yes' }).assetId).toBe('d-osm-residential-small');
+  });
+
+  it('reads a generic footprint\'s kind from its roof, never overriding a specific tag', () => {
+    expect(tagKindWithRoof('yes', 'flat', 15)).toBe('apartments');
+    expect(tagKindWithRoof('yes', 'gabled', 6)).toBe('house');
+    expect(tagKindWithRoof('church', 'gabled', 6)).toBe('church');
+    expect(tagKindWithRoof('yes', 'dome', 6)).toBe('yes');
+    expect(buildingKitKeyForSpec({ x: 0, z: 0, halfWidth: 4, halfDepth: 4, height: 6, tagKind: 'yes', roofShape: 'hipped' }).assetId).toBe('d-osm-house-small');
+  });
+
+  it('carries an OSM building:colour as the instance tint', () => {
+    const { instance } = buildingSpecToKitInstance({ x: 0, z: 0, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house', colour: 'red' }, KIT_LOOKUP);
+    expect(instance.osmTint).toBeDefined();
+    expect(instance.osmTint![0]).toBeGreaterThan(instance.osmTint![2]);
+    expect(buildingSpecToKitInstance({ x: 0, z: 0, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house' }, KIT_LOOKUP).instance.osmTint).toBeUndefined();
+  });
+
+  it('gives every kit building a facade and roof from the material atlas (#1194 FR5)', () => {
+    const brick = buildingSpecToKitInstance({ x: 0, z: 0, halfWidth: 4, halfDepth: 3, height: 5, tagKind: 'house', material: 'brick' }, KIT_LOOKUP);
+    expect(brick.instance.materialCode).toBe(packKitMaterial(kitMaterialFor({ profile: 'house', id: buildingIdFor({ x: 0, z: 0 }), material: 'brick' })));
+    expect((brick.instance.materialCode! % 32) - 1).toBe(0);
   });
 });

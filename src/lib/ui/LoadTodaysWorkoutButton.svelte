@@ -5,7 +5,7 @@
   Renders, for a signed-in athlete, a "Load today's workout" button that fetches
   today's first rowing event and hands it back through `onLoad`, plus a date
   input (today ± 14 days) that lists the matches on another day. Guests see
-  nothing (the Row screen only mounts this when authenticated). The React
+  nothing (the Row screen only mounts this when authenticated). The pre-#542
   hooks become local `$state` and plain async functions; markup, class names
   and copy are kept verbatim.
 -->

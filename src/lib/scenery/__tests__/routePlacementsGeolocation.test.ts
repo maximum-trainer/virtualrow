@@ -75,7 +75,7 @@ describe('tier-r placement geolocation (real courses)', () => {
   const registry = loadRegistry();
   const index = loadIndex();
 
-  it('every tier-r route id matches a known rownative course (or the Willowbrook demo)', () => {
+  it('every tier-r route id matches a known rownative course (or the Charles demo)', () => {
     const unknown: string[] = [];
     for (const routeId of Object.keys(registry.placements)) {
       if (routeId === '1') continue;

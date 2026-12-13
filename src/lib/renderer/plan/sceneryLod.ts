@@ -11,7 +11,7 @@
  * `lod0_hq`, everything else draws LOD0. Not every model has every rung; the
  * caller passes `availableRungs` and gets back a rung that is actually loaded.
  */
-import type { PerformanceMode } from '../../../components/rower3d/constants';
+import type { PerformanceMode } from '../../scene/constants';
 
 /** #727 FR4 — metres from the eye beyond which a cell draws LOD1. */
 export const SCENERY_LOD1_METRES = 120;

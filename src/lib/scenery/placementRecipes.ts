@@ -9,7 +9,7 @@
  * Rates are at medium; other tiers scale them by station density
  * ({@link tierDensityFactor}).
  */
-import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
+import { SCENERY_PROFILES } from '../scene/sceneryConfig';
 import type { SceneryProfile } from '../adapters/routeEnrichmentService';
 
 export interface PlacementRecipe {

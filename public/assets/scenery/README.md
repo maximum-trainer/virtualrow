@@ -14,7 +14,8 @@ hero landmark register in the appendices is a separate one-off effort.
 scenery/
   tier-a/   Universal rowing furniture (12) — every venue
   tier-b/   Water-edge structures (8) — boathouses, clubhouse, rack, quay, wharf, crane, marina
-  tier-c/   Crossings (8) — arch, concrete, truss, girder, bascule, suspension, lift, cantilever
+  tier-c/   Crossings (8) — arch, concrete, truss, girder, bascule, suspension, lift, cantilever;
+            plus the approach-ramp pieces c20–c26 (#1323): road/rail/foot decks, steps, pier, abutment, embankment
   tier-d/   Regional architecture kits (25) — US / GB / NL / CE / IT
   tier-e/   Vegetation (14) — stylized low-poly trees, reeds, ground
   tier-f/   Generic biome kit (47) — bank edges, landform, scatter, water, infra, backdrop
@@ -110,16 +111,16 @@ species heights in #216 and kept boolean-free so they stay light for instancing.
 
 The GLBs are wired to the enrichment enums the scene already produces:
 
-- `src/components/rower3d/sceneryAssets.ts` — the **selection logic**: maps
+- `src/lib/scene/sceneryAssets.ts` — the **selection logic**: maps
   `SceneryProfile` and `WaterBodyType` to model ids (the issue's selection
   matrix), plus `resolveSceneryModels()` / `collectSceneryPaths()` and the
   `isGlbSceneryEnabled()` flag. Pure and unit-tested
   (`src/__tests__/sceneryAssets.test.ts`).
-- `src/components/rower3d/sceneryModels.tsx` — `SceneryModels`, which loads the
+- `src/lib/scene/sceneryModels.tsx` — `SceneryModels`, which loads the
   resolved GLBs with drei `useGLTF` and places cloned instances along the route
   curve (per-segment profile) or in bands on the flat path.
 - `src/components/Rower3D.tsx` — renders `SceneryModels` on the default
-  (`willowbrook`) theme, inside a `<Suspense>` boundary.
+  (`demo`) theme, inside a `<Suspense>` boundary.
 
 **Opt-in for now.** These models are un-decimated and add draw calls to an
 already heavy post-processed scene, which can exhaust the WebGL context, so the

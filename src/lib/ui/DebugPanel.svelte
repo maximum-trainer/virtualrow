@@ -3,7 +3,7 @@
   rendered globally behind the 🐛 toggle: Session override, Graphics tier, the
   PM5 and Heart-Rate simulators, scene Overlays, the render-stats table, the
   scene-telemetry log and the live PM5 / Route / App-state read-outs. DOM, class
-  names, ids and copy are kept verbatim vs the React block so the Playwright
+  names, ids and copy are kept verbatim vs the pre-#542 block so the Playwright
   selectors keep resolving (AC2).
 
   The render-stats table reads the shell↔engine `renderStats` seam. The new
@@ -14,8 +14,12 @@
 -->
 <script lang="ts">
   import type { PM5Data, HeartRateSample } from '../types/index';
-  import type { PerformanceMode } from '../../components/rower3d/constants';
+  import type { PerformanceMode } from '../scene/constants';
   import { debugPreferencesStore } from '../adapters/debugPreferencesStore';
+  import {
+    pm5WorkoutProgrammingEnabled,
+    setPm5WorkoutProgrammingEnabled,
+  } from '../adapters/pm5WorkoutProgrammingFlag';
   import { readTelemetry, telemetryAsText, clearTelemetry } from '../utils/sceneTelemetryLog';
   import { RENDER_BUDGET, overBudget } from '../renderer/renderBudget';
   import { RenderStatsReadingStore } from './renderStatsReading.svelte';
@@ -70,6 +74,8 @@
   );
   // Lake outlines (#493 NFR7), persisted like the demo override.
   let lakeOutlines = $state(debugPreferencesStore.getLakeOutlines());
+  // #1315 FR1 — off by default until checked on a real PM5.
+  let pm5ProgramWorkout = $state(pm5WorkoutProgrammingEnabled());
   // Water-detection diagnostics overlay (#493 FR22 / AC23). The engine reads
   // `__VIRTUALROW_WATER_DEBUG`; the preference mirrors it on reload.
   let waterDebug = $state(debugPreferencesStore.getWaterDebug());
@@ -215,6 +221,19 @@
       <label class="debug-toggle-row">
         <input
           type="checkbox"
+          data-testid="debug-pm5-program-workout"
+          checked={pm5ProgramWorkout}
+          onchange={(e) => {
+            const next = e.currentTarget.checked;
+            pm5ProgramWorkout = next;
+            setPm5WorkoutProgrammingEnabled(next);
+          }}
+        />
+        <span>Program the PM5 with the loaded workout (#1315)</span>
+      </label>
+      <label class="debug-toggle-row">
+        <input
+          type="checkbox"
           checked={waterDebug}
           onchange={(e) => {
             const next = e.currentTarget.checked;
@@ -245,6 +264,21 @@
                   ?.drawCalls ?? '—'}</td
               >
             </tr>
+            {#if stats.shadowDrawCalls !== undefined}
+              <tr
+                class={overBudget(stats.performanceMode as PerformanceMode, {
+                  shadowDrawCalls: stats.shadowDrawCalls,
+                }).length
+                  ? 'debug-over-budget'
+                  : undefined}
+              >
+                <td>of which shadows:</td>
+                <td data-testid="debug-shadow-draws"
+                  >{stats.shadowDrawCalls} / {RENDER_BUDGET[stats.performanceMode as PerformanceMode]
+                    ?.shadowDrawCalls ?? '—'}</td
+                >
+              </tr>
+            {/if}
             <tr
               class={overBudget(stats.performanceMode as PerformanceMode, {
                 triangles: stats.triangles,
@@ -271,6 +305,19 @@
                 >{stats.p95Ms?.toFixed(1) ?? 'N/A'} / {RENDER_BUDGET[
                   stats.performanceMode as PerformanceMode
                 ]?.p95Ms ?? '—'}</td
+              >
+            </tr>
+            <tr
+              class={overBudget(stats.performanceMode as PerformanceMode, { gpuMs: stats.gpuMs })
+                .length
+                ? 'debug-over-budget'
+                : undefined}
+            >
+              <td>GPU median (ms):</td>
+              <td data-testid="debug-gpu-ms"
+                >{stats.gpuMs?.toFixed(1) ?? 'N/A'} / {RENDER_BUDGET[
+                  stats.performanceMode as PerformanceMode
+                ]?.gpuMs ?? '—'}</td
               >
             </tr>
             <tr><td>Drawing with:</td><td>{stats.drawing}</td></tr>

@@ -1,13 +1,13 @@
 /**
  * Shader-grass enable predicate (#496 Phase 2) ported from
- * `src/components/rower3d/canvasSurface.ts` `drawsShaderGrass` /
+ * `src/lib/scene/canvasSurface.ts` `drawsShaderGrass` /
  * `isShaderGrassEnabled`. Decides whether the bank pass should mount its
  * biome-density grass modulation on a given tier, honouring the global
  * `window.__VIRTUALROW_SHADER_GRASS = false` kill switch.
  *
  * Three-free so the renderer can import it directly, and separated from the
- * React copy so the two engines can't drift. The predicate shape (medium+,
- * default on) matches React's Phase 2 state.
+ * pre-#542 copy so the two engines can't drift. The predicate shape (medium+,
+ * default on) matches the pre-#542 scene's Phase 2 state.
  */
 import type { PerformanceMode } from '../../scenery/sceneryPlacement';
 
@@ -32,7 +32,7 @@ export const isShaderGrassEnabled = (mode: PerformanceMode): boolean => {
  * the two lowest tiers / when the kill switch is set, so the pass can keep
  * its pipeline but skip the chunk at the shader level; a smaller value on
  * medium than on high so a weaker rig gets a lighter touch of the biome
- * tint, matching the tier scaling React's #496 Phase 2 rolls out through
+ * tint, matching the tier scaling the pre-#542 scene's #496 Phase 2 rolls out through
  * `densityScale`.
  */
 export const shaderGrassStrengthFor = (mode: PerformanceMode): number => {

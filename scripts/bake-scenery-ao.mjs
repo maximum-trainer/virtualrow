@@ -57,7 +57,7 @@ const glbsUnder = (dir) =>
     .flatMap((entry) => {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) return glbsUnder(full);
-      return entry.name.endsWith('.glb') && !entry.name.endsWith('.lod1.glb') ? [full] : [];
+      return entry.name.endsWith('.glb') && !entry.name.endsWith('.lod1.glb') && !entry.name.endsWith('.far.glb') ? [full] : [];
     })
     .sort();
 

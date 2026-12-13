@@ -1,7 +1,7 @@
 // Bank pass (#550 FR7, #559 lit receiver): draws the two riverside strips.
 // P2 ports the ground *colour* of `bankMaterial.ts` — procedural ground
 // with a mild noise band along the water edge. P5 ported the per-biome
-// density tile from React's `bankTriplanar.glsl` `grassDensityModulation`
+// density tile from the pre-#542 scene's `bankTriplanar.glsl` `grassDensityModulation`
 // chunk: `grassTile` carries a baked density field (R channel) and
 // `grass.strength` scales how much it biases the colour, so a lusher
 // biome reads lusher at the ride-view camera; `strength = 0` on tiers
@@ -25,7 +25,9 @@ struct Frame {
 struct Grass {
   strength: f32,
   tileMetres: f32,
-  _pad: vec2<f32>,
+  // #1185 FR6 — the row's season (0 spring .. 3 winter), as the trees take it.
+  season: f32,
+  _pad: f32,
   // Linear-space mean of the grass half of the atlas. Far ground uses it in
   // place of the tile, which has no mips and would shimmer at distance.
   grassMean: vec3<f32>,
@@ -63,6 +65,7 @@ struct Lighting {
   sunDisc: vec4<f32>,      // rgb disc colour, w exposureBias (postFx)
   cloudTint: vec4<f32>,    // rgb, w cloudCover
   waterTint: vec4<f32>,    // rgb, w fogDensityScale (CPU-side)
+  mist: vec4<f32>,         // #1133 FR3: density, band top (m)
 };
 @group(0) @binding(1) var<uniform> lighting: Lighting;
 @group(2) @binding(0) var<uniform> grass: Grass;
@@ -354,7 +357,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let paletteNoise = mix(hash12(floor(in.worldXZ * 2.0)), 0.5, speckleFar);
   let paletteTint = mix(baseGreen, baseDry, paletteNoise * 0.4);
 
-  // #591-fu P0b: triplanar albedo port of React `bankTriplanar.glsl`'s
+  // #591-fu P0b: triplanar albedo port of pre-#542 `bankTriplanar.glsl`'s
   // grass/earth blend. Both tiles live in one atlas (grass left, earth
   // right); UVs tile every ~4 m so bricks of grass and earth don't
   // register as a seamless carpet.
@@ -374,7 +377,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let grassTex = textureSample(bankAtlas, bankAtlasSampler, grassUv).rgb;
   let earthTex = textureSample(bankAtlas, bankAtlasSampler, earthUv).rgb;
 
-  // Shore mix: 0 at the water edge, 1 by ~2.5 m out — matches React's
+  // Shore mix: 0 at the water edge, 1 by ~2.5 m out — matches the pre-#542 scene's
   // `smoothstep(0.0, 2.5, vBankShoreDist)`. Near the shore the ground
   // reads as wet earth; past the band it reads as lush grass.
   let shoreDist = in.side.y;
@@ -414,7 +417,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   albedo = mix(albedo, mix(grass.grassMean, albedo, ground.a) * ground.rgb, groundW);
   // Palette-tint the albedo so a residential profile keeps the warm
   // sandstone tone and a wetland reads cool/green, same way the
-  // triplanar tile is multiplied by `diffuseColor.rgb` on the React side.
+  // triplanar tile is multiplied by `diffuseColor.rgb` on the pre-#542 side.
   albedo = albedo * paletteTint * 1.6;
 
   // #725 FR10 — the shoreline material along the water's edge: sand, reed,
@@ -436,7 +439,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     albedo = mix(albedo, material, shoreSum);
   }
 
-  // Macro-scale lushness noise (React's `bankMacroNoise`): a 64 m-grid
+  // Macro-scale lushness noise (the pre-#542 scene's `bankMacroNoise`): a 64 m-grid
   // light/dark modulation so a long bank doesn't read as a repeating
   // 4 m stamp. Keeps near-camera texel density but adds metres-scale
   // variation.
@@ -451,6 +454,8 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let density = mix(textureSample(grassTile, grassSampler, densityUv).r, 0.5, farTex);
   let boost = mix(1.0, 0.72 + 0.56 * density, grass.strength);
   col = col * boost;
+  // #1185 FR6 — the grass and bank follow the season the trees are in.
+  col = seasonalGround(col, u32(grass.season + 0.5));
 
   // #591-fu P2a: sky/ground hemisphere ambient + half-lambert, mirroring
   // the term `floraSolid.wgsl` and `sceneryMesh.wgsl` already use. The
@@ -469,7 +474,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // #730: the conditions tint the ambient and the sun; both are exactly 1
   // at Midday, so the shade below is the pre-#730 value there.
   let ambient = mix(vec3<f32>(0.22, 0.20, 0.18), vec3<f32>(0.42, 0.46, 0.52), sky) * lighting.ambient.rgb;
-  var lit = sampleShadow(in.worldPos, in.viewZ);
+  // #1185 FR7 — a soft-edged shadow, held to GROUND_SHADOW_STRENGTH so the
+  // shade under a tree is not black.
+  var lit = mix(1.0, sampleShadowSoft(in.worldPos, in.viewZ), GROUND_SHADOW_STRENGTH);
   // #730 FR4: Overcast softens the shadow; strength 1 leaves it untouched.
   if (lighting.sun.w < 1.0) {
     lit = mix(1.0, lit, lighting.sun.w);

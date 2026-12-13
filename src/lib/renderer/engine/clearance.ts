@@ -4,7 +4,7 @@
  * on `__ROWER3D_CLEARANCE`. Negative means a blade is over the bank.
  */
 
-import { OAR_REACH_METERS } from '../../../components/rower3d/navigableWidth';
+import { OAR_REACH_METERS } from '../../scene/navigableWidth';
 import type { Rower3DClearance } from './telemetry';
 
 /** Centreline to blade tip, rigged (the same number `navigableWidth` floors the channel with). */

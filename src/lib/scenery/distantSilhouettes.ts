@@ -83,6 +83,41 @@ export const MOUNTAIN_CATALOGUE: readonly string[] = [
   'm-09',
 ];
 
+/**
+ * #1181 FR6 — the authored mountains stand only where the real land rises
+ * at least this far (metres). Anywhere else, and wherever there is no
+ * relief data at all, the far row is low rolling hills.
+ */
+export const MOUNTAIN_RELIEF_MIN_M = 300;
+
+/** #1181 FR6 — the far row without real relief: low rolling hills, never `m-*`. */
+export const FALLBACK_FAR_ROW_MODELS: readonly string[] = ['f10-ridge-rolling-meadow', 'f46-hill-ridge-far'];
+
+/**
+ * #1181 FR6 — the real relief around a route, metres: the highest ground in
+ * the landscape's elevation grid (already measured above the water) or the
+ * rise along the route's own elevation profile, whichever is greater. Null
+ * when there is neither, so the caller cannot mistake "no data" for "flat".
+ */
+export const realReliefMeters = (args: {
+  /** Grid heights above the water (#762), or null without elevation data. */
+  gridHeights?: ArrayLike<number> | null;
+  /** The route's elevation profile (#745), or null when it is not real. */
+  routeElevations?: readonly number[] | null;
+}): number | null => {
+  let relief: number | null = null;
+  const heights = args.gridHeights;
+  if (heights) {
+    for (let i = 0; i < heights.length; i += 1) {
+      const h = heights[i];
+      if (h !== undefined && Number.isFinite(h)) relief = Math.max(relief ?? 0, h);
+    }
+  }
+  const profile = (args.routeElevations ?? []).filter((v) => Number.isFinite(v));
+  if (profile.length > 1) relief = Math.max(relief ?? 0, Math.max(...profile) - Math.min(...profile));
+  return relief;
+};
+
 export const silhouetteFamilyFor = (profile: SceneryProfile): keyof typeof SILHOUETTE_CATALOGUE => {
   if (['forest', 'woodland', 'forest-medium', 'forest-high', 'orchard'].includes(profile)) return 'wooded';
   if (['residential', 'commercial', 'village', 'town', 'small-city'].includes(profile)) return 'built';
@@ -117,6 +152,12 @@ export const planDistantSilhouettes = (args: {
   landSide?: 'left' | 'right' | null;
   /** Base asset scale of a kit model (`ASSET_SCALE`). */
   assetScale: number;
+  /**
+   * #1181 FR6 — the real relief around the route ({@link realReliefMeters}).
+   * Below {@link MOUNTAIN_RELIEF_MIN_M}, or null, the far row is low rolling
+   * hills instead of the mountain kit.
+   */
+  reliefMeters?: number | null;
 }): SilhouettePlacement[] => {
   const { routeId, curve, mode, dominantProfile, assetScale } = args;
   // #957 FR2 — the far row draws authored mountains (m-01…m-09); the mid
@@ -125,15 +166,20 @@ export const planDistantSilhouettes = (args: {
   const hillModels = args.routeModels && args.routeModels.length > 0
     ? args.routeModels
     : SILHOUETTE_CATALOGUE[silhouetteFamilyFor(dominantProfile)];
+  const mountainous = (args.reliefMeters ?? 0) >= MOUNTAIN_RELIEF_MIN_M;
   const mountainModels = args.routeModels && args.routeModels.length > 0
     ? args.routeModels
-    : MOUNTAIN_CATALOGUE;
+    : mountainous
+      ? MOUNTAIN_CATALOGUE
+      : FALLBACK_FAR_ROW_MODELS;
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   const out: SilhouettePlacement[] = [];
   for (const row of silhouetteRowsFor(mode)) {
     const distance = row === 'far' ? FAR_ROW_M : MID_ROW_M;
     const ownModels = Boolean(args.routeModels && args.routeModels.length > 0);
-    const scale = (row === 'mid' ? MID_ROW_SCALE : ownModels ? FAR_ROW_SCALE : MOUNTAIN_ROW_SCALE) * assetScale;
+    // Rolling hills on the far row are drawn at the mid row's scale: low.
+    const scale =
+      (row === 'mid' || (!ownModels && !mountainous) ? MID_ROW_SCALE : ownModels ? FAR_ROW_SCALE : MOUNTAIN_ROW_SCALE) * assetScale;
     const models = row === 'far' ? mountainModels : hillModels;
     for (let i = 0; i < SILHOUETTES_PER_ROW; i += 1) {
       const h = (k: string) => floorHash(`${routeId}|silhouette|${row}|${i}|${k}`);

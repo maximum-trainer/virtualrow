@@ -44,6 +44,14 @@ describe('#691 synthesisePlacementsForRoute — bridges', () => {
     expect(out.every((p) => p.scale === 1)).toBe(true);
   });
 
+  it('draws a suspension or cable-stayed crossing with its own long-span model (#1194 FR2)', () => {
+    const out = synthesisePlacementsForRoute({
+      routeId: 'r',
+      crossings: [{ progress: 0.3, kind: 'suspension' }, { progress: 0.6, kind: 'cable-stayed' }],
+    });
+    expect(out.map((p) => p.modelId)).toEqual(['c09-bridge-suspension-road', 'c10-bridge-cable-stayed']);
+  });
+
   it('covers every BridgeKind in the model map', () => {
     const kinds = Object.keys(BRIDGE_MODEL_FOR_KIND) as (keyof typeof BRIDGE_MODEL_FOR_KIND)[];
     const crossings: Crossing[] = kinds.map((kind, i) => ({

@@ -17,6 +17,7 @@
  *   [8..11]  kind (drop / ring), seed, _pad, _pad
  */
 
+import { bladeHeightMeters } from '../plan/oarBlade';
 import { WATER_SURFACE_Y } from '../plan/waterStrip';
 
 export const OAR_SPLASH_FLOATS_PER_PARTICLE = 12;
@@ -31,6 +32,30 @@ export const OAR_SPLASH_HEIGHT_METRES = -0.05; // where a drop leaves the water
 
 export const OAR_SPLASH_KIND_DROP = 0;
 export const OAR_SPLASH_KIND_RING = 1;
+/** #1165: recovery drip. Falls straight down from the blade tip under
+ *  gravity (no initial upward kick) and hides once it reaches the water. */
+export const OAR_SPLASH_KIND_DRIP = 2;
+
+/** #1165: lifetime of a single recovery drip. A bead falls the 0.12 m of
+ *  blade clearance in ~0.16 s and is hidden there; this is the headroom. */
+export const OAR_DRIP_LIFETIME_SEC = 0.25;
+/** #1165: one emission every 0.04 s during the recovery (25 Hz). The first
+ *  cut emitted every 0.08 s — two beads in the air per blade, which the
+ *  laptop GPU check (12-11) could not see as a trail. */
+export const OAR_DRIP_INTERVAL_SEC = 0.04;
+/** #1165: beads per blade per emission, spread along the spoon. */
+export const OAR_DRIPS_PER_BLADE = 2;
+/** #1165: how far a bead may leave from the spoon centre (half the 0.46 m
+ *  spoon length, so it comes off the blade rather than the air beside it). */
+export const OAR_DRIP_SPREAD_METRES = 0.2;
+/** #1165: bead radius. Inside the FR4 splash-drop range (0.06–0.14 m). */
+export const OAR_DRIP_SIZE_METRES = 0.07;
+/** #1165: vertical stretch of the bead billboard so it reads as a falling
+ *  streak (mirror: DRIP_STREAK). Size × streak stays under the drop cap. */
+export const OAR_DRIP_STREAK = 1.8;
+/** #1165: drip peak opacity (mirror: DRIP_PEAK_ALPHA). Splash drops use 0.5
+ *  with a squared falloff; a lone bead needs a fuller core to be seen. */
+export const OAR_DRIP_PEAK_ALPHA = 0.85;
 
 /** FR4: drop radius cap (the issue's 0.3 m ceiling, with headroom). */
 export const OAR_SPLASH_DROP_MAX_SIZE_METRES = 0.14;
@@ -58,6 +83,14 @@ export interface OarSplashState {
    *  finish (0.5) crossings between frames. */
   lastPhase: number;
   spawnCount: number;
+  /** #1165: seconds accumulated towards the next recovery drip emission.
+   *  One counter covers both blades — they emit together. */
+  dripAccumSec: number;
+  /**
+   * #1146 FR5 — the water state's spray multiplier on drops per burst. 1 is
+   * Flat (today's spray); chop throws more water off the blades.
+   */
+  sprayScale: number;
 }
 
 export const createOarSplashState = (
@@ -70,7 +103,13 @@ export const createOarSplashState = (
   cursor: 0,
   lastPhase: 0,
   spawnCount: 0,
+  dripAccumSec: 0,
+  sprayScale: 1,
 });
+
+/** #1146 FR5 — drops one blade throws at a catch or finish, for a spray scale. */
+export const dropsPerBurst = (sprayScale: number): number =>
+  Math.max(1, Math.round(OAR_SPLASH_DROPS_PER_BLADE * (Number.isFinite(sprayScale) && sprayScale > 0 ? sprayScale : 1)));
 
 const ageAll = (state: OarSplashState, dt: number): void => {
   const d = dt > 0 ? dt : 0;
@@ -140,7 +179,8 @@ const burstAt = (
   centreZ: number,
   perp: { x: number; z: number },
 ): void => {
-  for (let i = 0; i < OAR_SPLASH_DROPS_PER_BLADE; i += 1) {
+  const drops = dropsPerBurst(state.sprayScale);
+  for (let i = 0; i < drops; i += 1) {
     // Spread drops in a tight patch around the blade tip.
     const seed = state.spawnCount + i * 0.37;
     const x = centreX + (jitter(seed) - 0.5) * 0.3;
@@ -197,6 +237,121 @@ export const updateOarSplash = (
     burstAt(state, stbdBladeX, stbdBladeZ, stbd);
   }
   state.lastPhase = strokePhase;
+};
+
+/** #1165 — the two spoon centres in world space (x, z), from the oar sweep. */
+export interface OarDripTips {
+  portX: number;
+  portZ: number;
+  stbdX: number;
+  stbdZ: number;
+}
+
+const GRAVITY_DRIP_MPS2 = 9.8;
+
+/**
+ * #1165 — one recovery drip at a world-space spoon. Beads go straight down
+ * under gravity from the blade's current height; left behind in world space
+ * as the boat runs on, they trail aft of the blade. The shader hides each
+ * once it reaches the water.
+ */
+const spawnDrip = (
+  state: OarSplashState,
+  centreX: number,
+  centreZ: number,
+  launchY: number,
+): void => {
+  const seed = state.spawnCount * 0.37;
+  // Scatter within a disc of OAR_DRIP_SPREAD_METRES over the spoon.
+  const r = Math.sqrt(jitter(seed)) * OAR_DRIP_SPREAD_METRES * 0.999;
+  const a = jitter(seed + 1) * Math.PI * 2;
+  const base = state.cursor * OAR_SPLASH_FLOATS_PER_PARTICLE;
+  state.pool[base + 0] = centreX + Math.cos(a) * r;
+  state.pool[base + 1] = launchY;
+  state.pool[base + 2] = centreZ + Math.sin(a) * r;
+  state.pool[base + 3] = 0;
+  state.pool[base + 4] = OAR_DRIP_LIFETIME_SEC;
+  state.pool[base + 5] = OAR_DRIP_SIZE_METRES * (0.8 + 0.4 * jitter(seed + 2));
+  state.pool[base + 6] = 0; // no lateral drift
+  state.pool[base + 7] = 0;
+  state.pool[base + 8] = OAR_SPLASH_KIND_DRIP;
+  state.pool[base + 9] = (state.spawnCount * 0.618034) % 1;
+  state.pool[base + 10] = 0;
+  state.pool[base + 11] = 0;
+  state.cursor = (state.cursor + 1) % state.size;
+  state.spawnCount += 1;
+};
+
+/**
+ * #1165 — emit recovery drips from each spoon while the blade is out of the
+ * water (`warpedPhase` in (0.5, 1)) and the boat is being rowed
+ * (`strokeAmp > 0`). The shared pool is already aged by `updateOarSplash`,
+ * so this call only spawns.
+ *
+ * Gated by caller: pass `enabled = false` on tier basic / low to skip
+ * emission entirely (the AC requires no drips below medium).
+ */
+export const updateOarDrips = (
+  state: OarSplashState,
+  tips: OarDripTips,
+  warpedPhase: number,
+  strokeAmp: number,
+  enabled: boolean,
+  dt: number,
+): void => {
+  if (!enabled || strokeAmp <= 0 || !(dt > 0)) {
+    state.dripAccumSec = 0;
+    return;
+  }
+  const p = warpedPhase - Math.floor(warpedPhase);
+  // AC: only during recovery (warpedPhase > 0.5). bladeHeightMeters is
+  // negative on the drive (blade buried), so this also filters that case.
+  if (p <= 0.5) {
+    state.dripAccumSec = 0;
+    return;
+  }
+  const height = bladeHeightMeters(warpedPhase);
+  // Only drip while the blade is actually above water — the extraction
+  // ramp and the drop-in before the catch both cross through zero.
+  if (height <= 0) {
+    state.dripAccumSec = 0;
+    return;
+  }
+  state.dripAccumSec += dt;
+  const launchY = WATER_SURFACE_Y + height;
+  while (state.dripAccumSec >= OAR_DRIP_INTERVAL_SEC) {
+    state.dripAccumSec -= OAR_DRIP_INTERVAL_SEC;
+    for (let i = 0; i < OAR_DRIPS_PER_BLADE; i += 1) {
+      spawnDrip(state, tips.portX, tips.portZ, launchY);
+      spawnDrip(state, tips.stbdX, tips.stbdZ, launchY);
+    }
+  }
+};
+
+/** #1165 — drips still above the water (the shader draws exactly these). */
+export const airborneOarDripCount = (state: OarSplashState): number => {
+  let n = 0;
+  const stride = OAR_SPLASH_FLOATS_PER_PARTICLE;
+  const pool = state.pool;
+  for (let i = 0; i < state.size; i += 1) {
+    const base = i * stride;
+    const life = pool[base + 4];
+    if (life <= 0 || pool[base + 8] !== OAR_SPLASH_KIND_DRIP) continue;
+    const age = pool[base + 3];
+    if (age >= life) continue;
+    const y = pool[base + 1] - 0.5 * GRAVITY_DRIP_MPS2 * age * age;
+    if (y > WATER_SURFACE_Y) n += 1;
+  }
+  return n;
+};
+
+/** #1165 test seam — retire every drip, leaving splashes and rings alone. */
+export const clearOarDrips = (state: OarSplashState): void => {
+  const stride = OAR_SPLASH_FLOATS_PER_PARTICLE;
+  for (let i = 0; i < state.size; i += 1) {
+    const base = i * stride;
+    if (state.pool[base + 8] === OAR_SPLASH_KIND_DRIP) state.pool[base + 4] = 0;
+  }
 };
 
 export const activeOarSplashCount = (state: OarSplashState): number => {

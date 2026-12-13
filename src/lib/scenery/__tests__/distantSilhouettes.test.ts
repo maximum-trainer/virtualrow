@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
 import {
+  FALLBACK_FAR_ROW_MODELS,
   FAR_ROW_M,
+  MID_ROW_SCALE,
+  MOUNTAIN_RELIEF_MIN_M,
+  realReliefMeters,
   MID_ROW_M,
   MOUNTAIN_ROW_SCALE,
   MOUNTAIN_CATALOGUE,
@@ -21,8 +25,13 @@ import { streamLookaheadFloorFor } from '../../renderer/engine/sceneryStreamPlan
 import sceneryMeshWgsl from '../../renderer/passes/sceneryMesh.wgsl?raw';
 
 const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -3000), vec3(500, 0, -6000)], false);
-const plan = (routeId = 'seeded', mode: 'medium' | 'low' | 'extra-high' = 'medium', profile = 'woodland' as const) =>
-  planDistantSilhouettes({ routeId, curve, mode, dominantProfile: profile, assetScale: 0.001 });
+// A mountainous course (#1181 FR6: the mountain kit needs ≥ 300 m of real relief).
+const plan = (
+  routeId = 'seeded',
+  mode: 'medium' | 'low' | 'extra-high' = 'medium',
+  profile = 'woodland' as const,
+  reliefMeters: number | null = 600,
+) => planDistantSilhouettes({ routeId, curve, mode, dominantProfile: profile, assetScale: 0.001, reliefMeters });
 
 /** Distance from a point to the route polyline, metres (XZ). */
 const toRoute = ([x, , z]: readonly number[]): number => {
@@ -131,5 +140,29 @@ describe('the mountain kit on the far row', () => {
   it('leaves the far models a route brings itself at the far-row scale', () => {
     const own = planDistantSilhouettes({ routeId: 'seeded', curve, mode: 'medium', dominantProfile: 'woodland', assetScale: 0.001, routeModels: ['r-1-ridge'] });
     for (const p of own.filter((q) => silhouetteRowOf(q.id) === 'far')) expect(p.scale / 0.001).toBeGreaterThan(3);
+  });
+});
+
+describe('the fallback horizon (#1181 FR6)', () => {
+  it('draws low rolling hills, never mountains, without relief data', () => {
+    const far = plan('seeded', 'medium', 'woodland', null).filter((p) => silhouetteRowOf(p.id) === 'far');
+    expect(far.length).toBe(SILHOUETTES_PER_ROW);
+    for (const p of far) {
+      expect(FALLBACK_FAR_ROW_MODELS).toContain(silhouetteBaseId(p.id));
+      expect(p.scale / 0.001).toBeLessThanOrEqual(MID_ROW_SCALE * 1.15);
+    }
+  });
+
+  it('needs at least 300 m of real relief for the mountain kit', () => {
+    const isMountain = (p: { id: string }) => MOUNTAIN_CATALOGUE.includes(silhouetteBaseId(p.id));
+    expect(plan('seeded', 'medium', 'woodland', MOUNTAIN_RELIEF_MIN_M - 1).some(isMountain)).toBe(false);
+    expect(plan('seeded', 'medium', 'woodland', MOUNTAIN_RELIEF_MIN_M).filter((p) => silhouetteRowOf(p.id) === 'far').every(isMountain)).toBe(true);
+  });
+
+  it('reads relief from the elevation grid and the route profile, and null without either', () => {
+    expect(realReliefMeters({})).toBeNull();
+    expect(realReliefMeters({ gridHeights: new Float32Array([1, Number.NaN, 420, 12]) })).toBe(420);
+    expect(realReliefMeters({ routeElevations: [10, 15, 340] })).toBe(330);
+    expect(realReliefMeters({ gridHeights: [40], routeElevations: [0, 10] })).toBe(40);
   });
 });

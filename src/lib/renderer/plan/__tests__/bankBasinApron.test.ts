@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildBankStrips } from '../bankStrip';
-import { BASIN_RADIUS_M } from '../basinFootprint';
+import { BASIN_RADIUS_M, basinsForCurve } from '../basinFootprint';
 import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 
 const at = (a: ArrayLike<number>, i: number): number => a[i] ?? Number.NaN;
+
+const withBasins = (curve: RouteCurve): ReturnType<typeof buildBankStrips> =>
+  buildBankStrips({ curve, footprint: null, basins: basinsForCurve(curve) });
 
 const straight = (): RouteCurve => new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -100), vec3(0, 0, -200)], false);
 
@@ -29,7 +32,7 @@ const landBeyond = (geom: ReturnType<typeof buildBankStrips>, x: number, z: numb
 describe('bank land round the turning basins', () => {
   it('carries the ground on past both ends of the course', () => {
     const without = buildBankStrips({ curve: straight(), footprint: null });
-    const withApron = buildBankStrips({ curve: straight(), footprint: null, basinRadius: BASIN_RADIUS_M });
+    const withApron = withBasins(straight());
     // Before the start (+Z) and past the finish (−Z), out to the bank's width.
     expect(landBeyond(without, 0, 0, -1, 80)).toBe(0);
     expect(landBeyond(without, 0, -200, 1, 80)).toBe(0);
@@ -38,7 +41,7 @@ describe('bank land round the turning basins', () => {
   });
 
   it('leaves the half-disc itself as water', () => {
-    const geom = buildBankStrips({ curve: straight(), footprint: null, basinRadius: BASIN_RADIUS_M });
+    const geom = withBasins(straight());
     const p = geom.positions;
     for (let k = 0; k < geom.indices.length; k += 3) {
       let cx = 0;
@@ -54,7 +57,7 @@ describe('bank land round the turning basins', () => {
   });
 
   it('meets the bank strips without a gap where the ring ends', () => {
-    const geom = buildBankStrips({ curve: straight(), footprint: null, basinRadius: BASIN_RADIUS_M });
+    const geom = withBasins(straight());
     const p = geom.positions;
     const has = (x: number, z: number): number => {
       let count = 0;
@@ -73,10 +76,10 @@ describe('bank land round the turning basins', () => {
   it('adds none on a closed loop or a one-sided coast', () => {
     const loop = new RouteCurve([vec3(0, 0, 0), vec3(100, 0, 0), vec3(100, 0, -100), vec3(0, 0, -100)], true);
     const plain = buildBankStrips({ curve: loop, footprint: null });
-    const withApron = buildBankStrips({ curve: loop, footprint: null, basinRadius: BASIN_RADIUS_M });
+    const withApron = buildBankStrips({ curve: loop, footprint: null, basins: basinsForCurve(loop) });
     expect(withApron.positions.length).toBe(plain.positions.length);
     const coastPlain = buildBankStrips({ curve: straight(), footprint: null, landSide: 'left' });
-    const coast = buildBankStrips({ curve: straight(), footprint: null, landSide: 'left', basinRadius: BASIN_RADIUS_M });
+    const coast = buildBankStrips({ curve: straight(), footprint: null, landSide: 'left', basins: basinsForCurve(straight()) });
     expect(coast.positions.length).toBe(coastPlain.positions.length);
   });
 });

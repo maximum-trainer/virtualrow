@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveSceneQuality } from '../components/rower3d/sceneQuality';
+import { resolveSceneQuality } from '../lib/scene/sceneQuality';
 
 /** An Intel integrated GPU, as reported through ANGLE on Windows. */
 const INTEGRATED = {

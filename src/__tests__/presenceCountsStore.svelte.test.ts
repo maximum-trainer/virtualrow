@@ -36,16 +36,16 @@ describe('PresenceCountsStore', () => {
   });
 
   it('starts idle, fetches immediately on bind, exposes counts', async () => {
-    const port = portEmitting([{ routeId: 'willowbrook', count: 3, updatedAtMs: 1000 }]);
+    const port = portEmitting([{ routeId: 'demo', count: 3, updatedAtMs: 1000 }]);
     const store = new PresenceCountsStore({ port, now: () => 1500 });
     expect(store.status.kind).toBe('idle');
     store.bind();
     await vi.runOnlyPendingTimersAsync();
     flushSync();
     expect(store.status.kind).toBe('ok');
-    const entry = store.countFor('willowbrook');
+    const entry = store.countFor('demo');
     expect(entry).toEqual({
-      routeId: 'willowbrook',
+      routeId: 'demo',
       count: 3,
       updatedAtMs: 1000,
       status: 'fresh',
@@ -53,12 +53,12 @@ describe('PresenceCountsStore', () => {
   });
 
   it('marks a row older than STALE_THRESHOLD_MS as stale (AC6 "no data" vs "0")', async () => {
-    const port = portEmitting([{ routeId: 'willowbrook', count: 0, updatedAtMs: 1000 }]);
+    const port = portEmitting([{ routeId: 'demo', count: 0, updatedAtMs: 1000 }]);
     const store = new PresenceCountsStore({ port, now: () => 1000 + STALE_THRESHOLD_MS + 1 });
     store.bind();
     await vi.runOnlyPendingTimersAsync();
     flushSync();
-    const entry = store.countFor('willowbrook');
+    const entry = store.countFor('demo');
     expect(entry?.count).toBe(0);
     expect(entry?.status).toBe('stale');
   });

@@ -29,9 +29,6 @@ function stubServices(): Partial<Services> {
       getCourseIndex: vi.fn(async () => []),
       importCourse: vi.fn(async () => ROUTE),
       fetchCourseGeometry: vi.fn(async () => []),
-      attachTrack: vi.fn(),
-      detachTrack: vi.fn(),
-      attachedTrack: vi.fn(() => null),
     } as unknown as Services['rownativeService'],
     routeService: {
       findRouteByRownativeId: vi.fn(() => undefined),

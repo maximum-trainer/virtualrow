@@ -5,7 +5,7 @@ import { routeTotalDistanceMeters } from '../lib/utils/geoUtils';
 /**
  * A route must be as long as it says it is.
  *
- * The bundled Willowbrook route was described as "A scenic 5km journey" and
+ * The bundled Charles route was described as "A scenic 5km journey" and
  * carried `distance: 5.0`, while its 100 coordinates trace 6.71 km. The card a
  * rower reads before starting said 5.00 km and 86 min; the boat then rowed 34%
  * further than that, and the estimate was wrong by the same margin.

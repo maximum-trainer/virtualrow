@@ -14,5 +14,5 @@ export const sceneryFolderFor = (id: string): string => {
   // by its whole id shape, so another id starting with `m` still falls back.
   if (/^m-\d+$/.test(id)) return 'tier-m';
   const prefix = id[0]?.toLowerCase() ?? 'a';
-  return `tier-${'abcdefgl'.includes(prefix) ? prefix : 'a'}`;
+  return `tier-${'abcdefglw'.includes(prefix) ? prefix : 'a'}`;
 };

@@ -87,4 +87,21 @@ describe('parsePublish', () => {
   ])('rejects appearance with %s', (_label, bad) => {
     expect(parsePublish({ ...base, appearance: bad })).toBeNull();
   });
+
+  // #1142 FR3 / FR4 — the boat (hull, club blades) travels too.
+  const boat = { hull: [0.9, 0.4, 0.1], blade: [0.12, 0.3, 0.2], bladeAccent: [0.95, 0.95, 0.94], bladePattern: 'tipBand' };
+
+  it('carries a boat block through to the roster', () => {
+    expect(parsePublish({ ...base, appearance: { ...appearance, boat } })).toEqual({ ...base, appearance: { ...appearance, boat } });
+  });
+
+  it.each([
+    ['missing hull', { ...boat, hull: undefined }],
+    ['blade out of range', { ...boat, blade: [2, 0, 0] }],
+    ['accent tuple short', { ...boat, bladeAccent: [1, 1] }],
+    ['pattern not a string', { ...boat, bladePattern: 3 }],
+    ['pattern too long', { ...boat, bladePattern: 'x'.repeat(64) }],
+  ])('rejects a boat with %s', (_label, bad) => {
+    expect(parsePublish({ ...base, appearance: { ...appearance, boat: bad } })).toBeNull();
+  });
 });

@@ -5,7 +5,7 @@
 
 /// <reference types="@webgpu/types" />
 
-import { BASIN_RADIUS_M } from '../plan/basinFootprint';
+import { basinsForCurve } from '../plan/basinFootprint';
 import type { RouteCurve } from '../math/curve';
 import { buildBankStrips, indexUpload } from '../plan/bankStrip';
 import type { WaterFootprint } from '../plan/waterFootprint';
@@ -69,7 +69,7 @@ export const createBankDepthPipeline = async (
     footprint: options.footprint,
     landSide: options.landSide,
     reliefForProgress: options.reliefForProgress,
-    basinRadius: BASIN_RADIUS_M,
+    basins: basinsForCurve(options.curve ?? null, options.edgesForProgress ? { edgesForProgress: options.edgesForProgress } : {}),
   });
   const positions = device.createBuffer({
     label: 'bankDepth-pos',

@@ -5,7 +5,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
+  /* Above the app header (1200). At 100 the header covered the top of a tall
+     panel on a landscape phone, close button included (#1251). */
+  z-index: 1300;
 }
 
 .settings-panel {

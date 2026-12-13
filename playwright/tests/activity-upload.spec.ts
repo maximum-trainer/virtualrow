@@ -167,7 +167,7 @@ test.describe('activity upload to intervals.icu (issue #221)', () => {
 
     const summary = page.locator('.session-summary-modal');
     await expect(summary.getByRole('heading', { name: /workout complete/i })).toBeVisible();
-    await expect(summary).toContainText('Willowbrook River');
+    await expect(summary).toContainText('Charles River - DeWolfe to Soldiers Field Rev F');
     await expect(summary.locator('.session-stat')).not.toHaveCount(0);
 
     // The row itself under the totals (#337): the chart is a real canvas, and

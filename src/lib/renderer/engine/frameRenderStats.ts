@@ -11,7 +11,7 @@
  * which is what the perf specs read.
  */
 
-import type { PerformanceMode } from '../../../components/rower3d/constants';
+import type { PerformanceMode } from '../../scene/constants';
 import type { RenderStats } from '../renderStats';
 import type { FramePacingSummary } from './framePacing';
 import type { Rower3DRenderGroup, Rower3DRenderGroups, Rower3DRenderStats } from './telemetry';
@@ -106,6 +106,8 @@ export interface PanelStatsInput {
   pacing: FramePacingSummary;
   tier: string | undefined;
   now: number;
+  /** #1187 FR1 — median GPU frame time over a recent window; 0 when unmeasured. */
+  gpuMedianMs?: number;
 }
 
 /**
@@ -120,7 +122,9 @@ export const writePanelStats = (out: RenderStats, input: PanelStatsInput): void 
     ? (input.tier as PerformanceMode)
     : 'medium';
   out.drawCalls = input.stats.drawCalls;
+  out.shadowDrawCalls = input.stats.shadowDraws;
   out.triangles = input.stats.triangles;
+  out.gpuMs = input.gpuMedianMs !== undefined && input.gpuMedianMs > 0 ? input.gpuMedianMs : undefined;
   const measured = input.pacing.samples > 0 && input.pacing.p50 > 0;
   out.fps = measured ? 1000 / input.pacing.p50 : undefined;
   out.p95Ms = measured ? input.pacing.p95 : undefined;

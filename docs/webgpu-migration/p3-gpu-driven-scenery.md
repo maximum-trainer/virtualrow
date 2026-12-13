@@ -1,7 +1,7 @@
 # P3 — GPU-driven scenery (compute cull + indirect draws)
 
 Lands the WebGPU scenery pipeline behind the P2 frame graph. Replaces the
-three scene's CPU `cullTo` (`src/components/rower3d/foliageComponents.tsx`)
+three scene's CPU `cullTo` (`src/lib/scene/foliageComponents.tsx`)
 with a per-pool compute kernel that writes a compact instance list, consumed
 by `drawIndirect`.
 

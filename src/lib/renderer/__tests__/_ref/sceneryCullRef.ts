@@ -1,6 +1,6 @@
 /**
  * Three-free port of `compactVisible` from
- * `src/components/rower3d/foliagePlan.ts` (#555 D6-a). The P3 compute kernel
+ * `src/lib/scene/foliagePlan.ts` (#555 D6-a). The P3 compute kernel
  * replicates this same xz-distance test, so the parity test can drive both
  * paths on the same inputs and compare the surviving counts.
  *

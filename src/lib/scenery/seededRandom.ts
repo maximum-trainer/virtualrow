@@ -1,6 +1,6 @@
 /**
  * Deterministic seeded PRNG, byte-identical to
- * `src/components/rower3d/helpers.ts`'s `seededRandom`. Lives here so the
+ * `src/lib/scene/helpers.ts`'s `seededRandom`. Lives here so the
  * scenery port is three-free (`helpers.ts` imports three for other utilities).
  */
 export const seededRandom = (seed: number): number => {

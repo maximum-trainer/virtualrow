@@ -1,6 +1,6 @@
 /**
  * Which of the four camera views the rower is looking through, and remembering
- * it (#328). Svelte-runes port of the retired React `useCameraView` hook.
+ * it (#328). Svelte-runes port of the retired pre-#542 `useCameraView` hook.
  *
  * The key and the storage live together because they are one decision: a view
  * that cycles but is forgotten on reload is worse than no cycling at all, and

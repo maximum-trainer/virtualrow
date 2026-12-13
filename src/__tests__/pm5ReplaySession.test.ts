@@ -162,15 +162,20 @@ describe('#1124 RV-05: end-to-end PM5 replay', () => {
       }
     });
 
-    it('FIT lap distances drop the tail until RV-06 lands (#1123 dependency)', () => {
-      // FIT lap distances should sum to the full session distance. Today the
-      // encoder emits one lap per Split, which drops the trailing < 500 m
-      // piece. When #1123 (RV-06) lands, flip this to assert the sum is
-      // within golden.fit.lapMetresTolerance of session.distance.
+    it('FIT lap distances sum to the session distance within 1 m', () => {
       const { session, fit } = replaySession(recording);
       const { laps } = decodeFit(fit);
       const summed = laps.reduce((acc, lap) => acc + (lap.totalDistance ?? 0), 0);
-      expect(summed).toBeLessThan(session.distance - golden.fit.lapMetresTolerance);
+      expect(Math.abs(summed - session.distance)).toBeLessThanOrEqual(
+        golden.fit.lapMetresTolerance,
+      );
+    });
+
+    it('no FIT lap has zero elapsed time', () => {
+      const { fit } = replaySession(recording);
+      const { laps } = decodeFit(fit);
+      expect(laps.length).toBeGreaterThan(0);
+      for (const lap of laps) expect(lap.totalElapsedTime ?? 0).toBeGreaterThan(0);
     });
   });
 });

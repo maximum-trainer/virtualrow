@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findCrossings, bridgeKindFromTags } from '../lib/utils/bridgeCrossings';
+import { findCrossings, bridgeKindFromTags, bridgeNameFromTags } from '../lib/utils/bridgeCrossings';
 import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 
 /** A straight run of route points heading north, ~11 m apart. */
@@ -112,5 +112,28 @@ describe('findCrossings — separating neighbours', () => {
     const progresses = findCrossings(route, elements).map((c) => c.progress);
 
     expect(progresses).toEqual([...progresses].sort((a, b) => a - b));
+  });
+});
+
+describe('bridge names (#1146 FR6)', () => {
+  it('reads bridge:name first, then name, and nothing from a blank', () => {
+    expect(bridgeNameFromTags({ 'bridge:name': 'Weeks Footbridge', name: 'Weeks Bridge path' })).toBe('Weeks Footbridge');
+    expect(bridgeNameFromTags({ name: 'Anderson Memorial Bridge' })).toBe('Anderson Memorial Bridge');
+    expect(bridgeNameFromTags({ name: '  ' })).toBeUndefined();
+    expect(bridgeNameFromTags(undefined)).toBeUndefined();
+  });
+
+  it('carries the name on the crossing, and keeps it when two ways of one bridge merge', () => {
+    const route = routeNorth();
+    const at = route[50]!;
+    const [named] = findCrossings(route, [bridgeAcross(at.lat, at.lng, { name: 'Weeks Footbridge' })]);
+    expect(named?.name).toBe('Weeks Footbridge');
+    const merged = findCrossings(route, [
+      bridgeAcross(at.lat, at.lng),
+      bridgeAcross(at.lat + 0.00002, at.lng, { name: 'Weeks Footbridge' }),
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.name).toBe('Weeks Footbridge');
+    expect(findCrossings(route, [bridgeAcross(at.lat, at.lng)])[0]).not.toHaveProperty('name');
   });
 });

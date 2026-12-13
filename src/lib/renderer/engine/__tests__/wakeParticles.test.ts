@@ -207,4 +207,24 @@ describe('wakeParticles (#571 water-wake slice)', () => {
       expect(p.z).toBeCloseTo(sternZ, 5);
     }
   });
+
+  it('#1190 FR4: a jump bigger than the interpolation threshold clears every live particle from the old row', () => {
+    const s = createWakeState();
+    // Row for a few frames to build up a trail at the origin.
+    for (let i = 0; i < 20; i += 1) {
+      updateWake(s, 0, i * 0.1, 0, true, WAKE_SPAWN_INTERVAL_SEC_DEFAULT);
+    }
+    expect(activeWakeCount(s)).toBeGreaterThan(5);
+    // One big jump (loop wrap, Reset, BLE rebase) with no travel on the
+    // following frame: no particle is left on the old track.
+    updateWake(s, 0, 10_000, 0, true, 0.016);
+    const old = live(s).filter((p) => Math.abs(p.z) < 50);
+    expect(old).toHaveLength(0);
+    // And the very next spawn arrives at the new stern, not along the gap.
+    updateWake(s, 0, 10_000, 0, true, WAKE_SPAWN_INTERVAL_SEC_DEFAULT);
+    const sternZ = 10_000 + WAKE_STERN_OFFSET_METRES;
+    for (const p of live(s)) {
+      expect(p.z).toBeCloseTo(sternZ, 1);
+    }
+  });
 });

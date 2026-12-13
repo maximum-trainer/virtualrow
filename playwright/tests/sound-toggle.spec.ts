@@ -105,19 +105,19 @@ test('a demo row with the Sound switch on produces a live audio graph', async ({
 
   // The RouteConfigDialog's list on /search is gated on auth OR the
   // Playwright flag, so a guest with the flag set sees the route list and
-  // can open the dialog for Willowbrook (the signed-out demo route).
+  // can open the dialog for Charles (the signed-out demo route).
   await page.addInitScript(() => {
     (window as unknown as { __PLAYWRIGHT_TESTING?: boolean }).__PLAYWRIGHT_TESTING = true;
   });
   await page.goto('./search');
 
-  // Open the RouteConfigDialog for the Willowbrook demo route.
-  const willowbrookTitle = page
+  // Open the RouteConfigDialog for the Charles demo route.
+  const demoTitle = page
     .getByTestId('route-item-title')
-    .filter({ hasText: /Willowbrook/i })
+    .filter({ hasText: /Charles/i })
     .first();
-  await expect(willowbrookTitle).toBeVisible({ timeout: 15_000 });
-  await willowbrookTitle.click();
+  await expect(demoTitle).toBeVisible({ timeout: 15_000 });
+  await demoTitle.click();
 
   const dialog = page.getByTestId('route-config-dialog');
   await expect(dialog).toBeVisible({ timeout: 15_000 });

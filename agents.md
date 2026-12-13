@@ -4,7 +4,7 @@ This document defines the codebase architecture and the implementation disciplin
 
 ## What this is
 
-A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu (via its public GitHub mirror) or from user-imported GPX/KML/GeoJSON files.
+A browser-based rowing simulator. A rower connects a Concept2 PM5 or FTMS-compatible ergometer and a heart-rate strap via Web Bluetooth, picks a water course, and rows it in a real-time 3D scene. Courses come from rownative.icu via its public GitHub mirror (the generic GPX/KML/GeoJSON file picker was removed in #1202).
 
 Stack: Svelte 5 + SvelteKit 2 (adapter-static), TypeScript (strict, ratcheted — see `tsconfig.strict.json`), Vite 7, a hand-written WebGPU engine (WGSL compute + render, no third-party 3D framework) under `src/lib/renderer/`, Effect-TS 3 at the adapter boundary, MapLibre GL, Chart.js, Cloudflare Workers + D1 for persistence (`workers/api/`, see [docs/d1.md](docs/d1.md)), intervals.icu OAuth 2.0 PKCE via a CORS proxy Worker, Vitest 3 (jsdom, + `fast-check` property tests), Playwright. The pre-#542 React + Three.js / React Three Fiber scene was retired on 2026-10-31 (§3D scene composition below) — the engine is now the live renderer.
 
@@ -41,7 +41,7 @@ A `Services` aggregate interface gathers all ports. Real service instances are i
 | PM5 BLE | `bluetoothService` | Wraps vendored `pm5-base.js`; parses general/additional/multiplexed status into `PM5Data` |
 | FTMS BLE | `ftmsBluetoothService` | Standard FTMS 0x1826 rower; parses bitfield Rower Data into the same `PM5Data` shape |
 | Heart rate BLE | `heartRateBluetoothService` | HR Service 0x180D; ring buffer of 1200 samples; exposes `simulateSample()` for test injection |
-| Route catalogue | `routeService` | In-memory `WaterRoute[]`; imports from GPX/GeoJSON/KML/rownative; calculates polyline distance |
+| Route catalogue | `routeService` | In-memory `WaterRoute[]`; imports from rownative.icu; calculates polyline distance |
 | Route enrichment | `routeEnrichmentService` | Fetches elevations (Open-Meteo) and land-use (Overpass), each settled on its own (#741 FR1); builds 50m segment profiles; caches in localStorage with 7-day TTL |
 | Rownative courses | `rownativeService` + `rownativeGeometry` | Fetches from GitHub mirror; resolves geometry via precedence chain (track → path → polygon-path → osm-derived → gate-chain); validates against gate centroids. `track` is a rower-attached track, held to the strict 40 m gate rule. `path` is the course file's own `path` field (rownative/courses#23, in the mirror since 2026-09-14), held to upstream's rule (within 250 m of each gate, or the gate's extent if larger) and rowed whole; when it is refused, the route card says "Course path ignored" and names the gate (#747). `osm-derived` walks OSM waterway centrelines between the gates (`osmWaterwayPathProvider`, on by default since #743, skipped for lakes); the gate chain has its turns rounded by `utils/courseCorners` |
 | Workout sessions | `workoutService` + `activitySampler` | Session lifecycle, PM5 data accumulation, 500m splits, HR samples, the 1 Hz activity stream, CSV/JSON export |
@@ -68,9 +68,22 @@ BLE characteristic notification
 
 Since the #542 cutover the live app is a hand-written WebGPU engine on SvelteKit; the React/three.js scene described below is retained as historical reference but no longer ships. The engine composes passes in `src/lib/renderer/engine/rideScene.ts` and reads route data from `src/lib/ui/sceneryRoute.ts`.
 
+`rideScene.ts` is the wiring: it builds the passes and calls its modules once a frame, in a fixed order (#1141). Keep it under 1,500 lines (`src/__tests__/rideSceneSplit.test.ts`) and put new logic in the module it belongs to, each with its own tests under `engine/__tests__/`:
+
+- `scullPosing.ts`: the player's stroke, the race ghosts, the fleet and remote rowers, and the scull primitives' per-instance transforms.
+- `frameUniforms.ts`: the frame, lighting, sky, water-effect, sprout and shadow-cascade uniforms and their writers.
+- `assetStreaming.ts`: the scull and scenery GLB loaders, the stream plan, the per-frame registration budget and the start set.
+- `coursePlacement.ts`: furniture, buoys and route GLB groups placed into instance matrices, and the bridge ceilings.
+- `renderTargets.ts`: the canvas's CSS and backing size and the HDR/depth/MSAA targets.
+- `frameStats.ts`: the GPU-time governor, pacing, render stats and the row's frame record.
+- `ghostOverlays.ts`: the boats' screen boxes, the ghost marker and the ghost labels.
+- `rideSceneTypes.ts`: `RideSceneOpts`, `RideSceneHandle` and `SceneryRoute`.
+
+Modules take their dependencies as one object at creation and plain arguments per frame, so a frame allocates nothing (`frameAllocations.test.ts`).
+
 #### Prefer real-world 3D models in source control over procedural geometry (#623, #627, #957)
 
-The default for any new scene object is an **authored 3D model committed to the repository** — a GLB under `public/assets/scenery/tier-*/*.glb` or `public/assets/boat/*.glb`, built from a reproducible CadQuery recipe under `scripts/` (see `scripts/build_scenery.py`, #449) or an llm-cad export, and drawn by `sceneryMeshPass`. Reach for a real model before writing WGSL or TypeScript that assembles triangles at runtime: a committed GLB is versioned, shadowed, LOD-managed, meshopt-compressed and visually reviewable in isolation, while procedural geometry is none of those things and has repeatedly been the source of visual regressions.
+The default for any new scene object is an **authored 3D model committed to the repository** — a GLB under `public/assets/scenery/tier-*/*.glb` or `public/assets/boat/*.glb`, built from a reproducible CadQuery recipe under `scripts/` (see `scripts/build_scenery.py`, #449: the command line over the `scripts/scenery_kit/` package, one module per kit tier, #1141 FR2) or an llm-cad export, and drawn by `sceneryMeshPass`. Reach for a real model before writing WGSL or TypeScript that assembles triangles at runtime: a committed GLB is versioned, shadowed, LOD-managed, meshopt-compressed and visually reviewable in isolation, while procedural geometry is none of those things and has repeatedly been the source of visual regressions.
 
 Concretely:
 
@@ -84,7 +97,7 @@ If a PR introduces runtime-synthesised triangles for anything that is not on the
 
 #### Rower and boat appearance (#474, #578, #650)
 
-The Profile page's picker (`src/lib/ui/RowerAppearancePicker.svelte`) has two groups. **Rower**: top, shorts, shoes, hair, hairstyle, hat, hat colour. **Boat**: `hull` (deck), `hullUnderside`, `riggers` (the rigger stays, not the gates), `oarShaft` and `oarBlade`. Each colour slot is a curated palette in `src/components/rower3d/rowerAppearance.ts`, not a free hex picker. The first option of every boat palette is the colour `scripts/build_crew.py` authors, so an untouched picker draws the shipped scull.
+The Profile page's picker (`src/lib/ui/RowerAppearancePicker.svelte`) has two groups. **Rower**: top, shorts, shoes, hair, hairstyle, hat, hat colour. **Boat**: `hull` (deck), `hullUnderside`, `riggers` (the rigger stays, not the gates), `oarShaft` and `oarBlade`. Each colour slot is a curated palette in `src/lib/scene/rowerAppearance.ts`, not a free hex picker. The first option of every boat palette is the colour `scripts/build_crew.py` authors, so an untouched picker draws the shipped scull.
 
 The engine recolours authored GLB primitives only (`plan/crewPalette.ts`: `classifyPaintSlot`, `tintPrimitiveColors`); boat colours are decoded from sRGB to linear to match the GLB. A boat option that would need new geometry (a stripe, a two-tone hull) goes into `scripts/build_crew.py` first. The fleet keeps the authored riggers and oars and its own hull colours. The preference is stored under `virtualrow:appearance:v2` (a v1 choice is lifted on first read) and syncs across devices through the Worker for signed-in athletes ([docs/d1.md](docs/d1.md)).
 
@@ -182,7 +195,7 @@ See §6 for the full gate and its escape hatches.
   on SwiftShader (surfaces Dawn errors — no pixels) assembled with
   `vite-node`; and real-GPU Playwright specs on the Linux T4 runner
   (`next-branch-ci.yml`, see §8) for the pixel-level invariants.
-- Framework-free scene configuration under `src/components/rower3d/`
+- Framework-free scene configuration under `src/lib/scene/`
   (`sceneryConfig`, `rowerAppearance`, `conditions`, …) is covered as
   plain Vitest, since it imports no WebGPU and no Svelte.
 
@@ -203,7 +216,7 @@ See §6 for the full gate and its escape hatches.
   request, let the `visual` job re-record and then re-compare, and commit the
   PNGs it uploads as an artifact.
 - The scene holds still for the camera via `window.__ROWER3D_FREEZE`
-  (`src/components/rower3d/sceneFreeze.ts`), which pins the clock, the boat's
+  (`src/lib/renderer/engine/sceneFreeze.ts`), which pins the clock, the boat's
   progress along the route and the stroke cycle. Anything new that animates
   should read its time through `useAnimationFrame` or `frozenClock`, or it will
   be the one thing in a frozen frame that still moves.
@@ -238,8 +251,6 @@ See §6 for the full gate and its escape hatches.
 
 - **Coordinate order is [lng, lat] in GeoJSON** (RFC 7946) and `{ lat, lng }` in internal `Coordinate` types. Never mix them. Exporters must flip; importers must flip back.
 
-- **Track parsers return `ParsedCoordinateList`** (`{ coordinates, dropped, total }`), not bare arrays. The drop allowance (one point or 10% of total, whichever is larger) is checked in `parseTrackFile` and applies uniformly to GPX, KML, and GeoJSON.
-
 - **Coverage thresholds ratchet.** When your change improves coverage, raise the thresholds in `vitest.config.ts` to the new floor. Never lower them to make a PR pass.
   The one exception is removing a `coverage.exclude` entry: that puts unmeasured code into the denominator, so the ratio can fall while the
   amount of tested code rises. Pin the newly measured file with a per-file threshold so the trade cannot be made twice, and say in the config
@@ -253,7 +264,7 @@ See §6 for the full gate and its escape hatches.
 
 - **Pure domain, effectful adapters (#892 Phase 1 → Phase 4).** `src/lib/domain/` is reserved for total, referentially transparent TypeScript. No `effect` import, no `async`, no I/O. Ports in `src/lib/ports/` state the shape of the world; adapters in `src/lib/adapters/` (named `services/` before Phase 2) implement them against the real world. From Phase 2 on, adapters return `Effect<A, TaggedError, R>` rather than `Promise<T>` and never throw across a port boundary; `async/await` survives only in a thin interop shim at UI entry points. The reference adapter is `intervalsIcuActivityService.uploadActivity`: copy its shape (one `Data.TaggedError` per failure the caller handles differently, `Effect.tryPromise` around the I/O, nothing runs until the Effect is run). UI code runs an Effect through `runEither` in `src/lib/entry/runEffect.ts` and branches on the `Either`; it never `await`s an adapter directly. The engine render loop, WGSL and per-frame hot paths under `src/lib/renderer/` are out of scope — Effect is not for per-frame work.
 
-- **Property-based tests per domain law.** Every module in `src/lib/domain/` names the laws its callers depend on and tests them with `fast-check` under a fixed seed, so a regression gives a reproducible shrunken counter-example. The exemplar is `src/__tests__/domain/parsedCoordinateList.property.test.ts`, which checks the `coordinates.length + dropped === total` law against `parseKMLCoordinateList`. Each port with a contract has `src/__tests__/contracts/<Port>.contract.ts`, a `describe…Contract(name, adapter)` function holding the laws every adapter of that port must meet, and a `.test.ts` beside it that runs the contract against each adapter. A new adapter for the port is registered there, not given its own copy of the tests. `FitEncoderPort.contract.ts` is the first: fast-check sessions, read back by Garmin's own decoder.
+- **Property-based tests per domain law.** Every module in `src/lib/domain/` names the laws its callers depend on and tests them with `fast-check` under a fixed seed, so a regression gives a reproducible shrunken counter-example. Each port with a contract has `src/__tests__/contracts/<Port>.contract.ts`, a `describe…Contract(name, adapter)` function holding the laws every adapter of that port must meet, and a `.test.ts` beside it that runs the contract against each adapter. A new adapter for the port is registered there, not given its own copy of the tests. `FitEncoderPort.contract.ts` is the first: fast-check sessions, read back by Garmin's own decoder.
 
 ### 5. Commit discipline
 

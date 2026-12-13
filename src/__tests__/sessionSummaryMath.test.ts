@@ -30,7 +30,7 @@ const twoKm = (): ActivitySample[] => {
 const session = (overrides: Partial<WorkoutSession> = {}): WorkoutSession => ({
   id: 's-now',
   routeId: 'r1',
-  routeName: 'Willowbrook River',
+  routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
   startTime: new Date('2026-03-14T08:00:00Z'),
   duration: 492,
   distance: 2000,
@@ -165,7 +165,7 @@ describe('chartSeries', () => {
 describe('the share card', () => {
   it('says the route, the distance, the time and the average split', () => {
     expect(shareCardLines(session())).toEqual({
-      title: 'Willowbrook River',
+      title: 'Charles River - DeWolfe to Soldiers Field Rev F',
       headline: '2 000 m in 8:12',
       detail: '2:03/500m average',
     });
@@ -184,6 +184,6 @@ describe('the share card', () => {
 
     expect(SHARE_CARD_SIZE).toEqual({ width: 1200, height: 630 });
     const drawn = fillText.mock.calls.map((c) => c[0]);
-    expect(drawn).toEqual(expect.arrayContaining(['Willowbrook River', '2 000 m in 8:12', '2:03/500m average']));
+    expect(drawn).toEqual(expect.arrayContaining(['Charles River - DeWolfe to Soldiers Field Rev F', '2 000 m in 8:12', '2:03/500m average']));
   });
 });

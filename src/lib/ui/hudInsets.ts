@@ -8,10 +8,20 @@
  * fullscreen changes. Reports only when the insets or the stage height
  * actually change; the height drives the compact HUD (FR4).
  */
-import { hudInsetsFromRects, type HudInsets, type HudRect } from './rowHudPlan';
+import { bottomStackHeight, hudInsetsFromRects, type HudInsets, type HudRect } from './rowHudPlan';
 
 /** The panels that sit over the 3D view. Existing class names (FR5). */
 export const HUD_OCCLUDER_SELECTOR = '.row-hud-strip, .workout-block-panel, .row-hud-gap, .row-hud-lap';
+
+/** The panels the workout block stacks on (#1251 FR3): the strip and its chips. */
+export const HUD_BOTTOM_STACK_SELECTOR = '.row-hud-strip, .row-hud-gap, .row-hud-lap';
+
+/** The stage's size and how far up it the bottom stack reaches, in CSS px. */
+export interface HudStageMetrics {
+  readonly width: number;
+  readonly height: number;
+  readonly bottomStack: number;
+}
 
 const toRect = (el: Element): HudRect => {
   const r = el.getBoundingClientRect();
@@ -20,7 +30,7 @@ const toRect = (el: Element): HudRect => {
 
 export const observeHudInsets = (
   stage: HTMLElement,
-  onChange: (insets: HudInsets, stageHeight: number) => void,
+  onChange: (insets: HudInsets, stage: HudStageMetrics) => void,
 ): (() => void) => {
   let last = '';
   let stopped = false;
@@ -49,11 +59,18 @@ export const observeHudInsets = (
     rebind(panels);
     const stageRect = toRect(stage);
     const insets = hudInsetsFromRects(stageRect, panels.map(toRect));
-    const stageHeight = stageRect.bottom - stageRect.top;
-    const key = `${insets.top},${insets.right},${insets.bottom},${insets.left},${stageHeight}`;
+    const metrics: HudStageMetrics = {
+      width: stageRect.right - stageRect.left,
+      height: stageRect.bottom - stageRect.top,
+      bottomStack: bottomStackHeight(
+        stageRect,
+        panels.filter((p) => p.matches(HUD_BOTTOM_STACK_SELECTOR)).map(toRect),
+      ),
+    };
+    const key = `${insets.top},${insets.right},${insets.bottom},${insets.left},${metrics.width},${metrics.height},${metrics.bottomStack}`;
     if (key === last) return;
     last = key;
-    onChange(insets, stageHeight);
+    onChange(insets, metrics);
   }
 
   resize?.observe(stage);

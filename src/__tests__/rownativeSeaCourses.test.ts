@@ -34,7 +34,6 @@ const setup = (file: unknown, provider: WaterwayPathProvider) => {
   const service = new RownativeService(
     fetchMock as unknown as typeof fetch,
     (data) => routes.importRouteFromRownative(data),
-    { getCoordinates: () => null } as unknown as ConstructorParameters<typeof RownativeService>[2],
     provider,
   );
   return { service, fetchMock };

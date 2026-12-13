@@ -243,20 +243,14 @@ describe('toEngineRouteCached (#729 FR3)', () => {
 });
 
 describe('toEngineRoute bank profiles (#725 FR5)', () => {
-  it('hands the bank pass each bank\'s authored profile along Willowbrook', () => {
-    const route = toEngineRoute(makeRoute({ id: '1' }));
-    expect(route?.profileForProgress?.(0.1, 'left')).toBe('forest');
-    expect(route?.profileForProgress?.(0.3, 'right')).toBe('farmland');
-    expect(route?.profileForProgress?.(0.9, 'left')).toBe('wetland');
-  });
-
-  it('falls back with no track and no enrichment', () => {
+  it('falls back with no enrichment, the demo included (#1203: no authored track)', () => {
     expect(toEngineRoute(makeRoute())?.profileForProgress?.(0.5, 'left')).toBe('fallback');
+    expect(toEngineRoute(makeRoute({ id: '1' }))?.profileForProgress?.(0.5, 'left')).toBe('fallback');
   });
 });
 
 describe('toEngineRoute land relief (#745 FR1)', () => {
-  it('hands the bank the relief from the enrichment\'s elevations, and nothing on flat water', () => {
+  it('hands the bank the relief from the enrichment\'s elevations', () => {
     const base = makeRoute();
     const enrichment = {
       waterWidthMeters: 40, segmentProfiles: [], elevations: [0, 100], buildings: null, crossings: null, waterBodyType: 'river',
@@ -264,7 +258,16 @@ describe('toEngineRoute land relief (#745 FR1)', () => {
     const route = toEngineRoute(base, enrichment);
     expect(route?.reliefForProgress?.(0)).toBe(0);
     expect(route?.reliefForProgress?.(1)).toBeCloseTo(2);
-    expect(toEngineRoute(base)?.reliefForProgress).toBeUndefined();
+  });
+
+  it('rolls the bank ±1.5 m about 1.5 m where there are no elevations (#1184 FR5)', () => {
+    const relief = toEngineRoute(makeRoute())?.reliefForProgress;
+    expect(relief).toBeDefined();
+    const heights = Array.from({ length: 401 }, (_, i) => relief!(i / 400));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...heights)).toBeLessThanOrEqual(3);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(1.5);
+    expect(toEngineRoute(makeRoute())?.reliefForProgress?.(0.37)).toBe(relief!(0.37));
   });
 });
 
@@ -615,5 +618,45 @@ describe('toEngineRoute shoreline biomes (#725 FR10)', () => {
     expect(route?.shoreForProgress?.(0.1, 'right')).toBe('reed');
     expect(route?.shoreForProgress?.(0.9, 'right')).toBe('rock');
     expect(toEngineRoute(base)?.shoreForProgress).toBeUndefined();
+  });
+});
+
+describe('toEngineRoute towpaths (#1146 FR3)', () => {
+  it('hands the engine the towpath on each bank, and none without it', () => {
+    const base = makeRoute();
+    const enrichment = {
+      waterWidthMeters: 40, segmentProfiles: [], elevations: [], buildings: null, crossings: null, waterBodyType: 'river',
+      towpaths: { stepMeters: 25, left: 'hh--', right: '--KK' },
+      rowingClubs: [{ name: 'Club', alongMeters: 50, side: 'left', offsetMeters: 30, lat: 0, lng: 0 }],
+    } as unknown as Parameters<typeof toEngineRoute>[1];
+    const route = toEngineRoute(base, enrichment);
+    expect(route?.towpathForProgress?.(0.1, 'left')).toEqual({ offsetMeters: 21, kind: 'foot' });
+    expect(route?.towpathForProgress?.(0.9, 'left')).toBeNull();
+    expect(route?.towpathForProgress?.(0.1, 'right')).toBeNull();
+    expect(route?.towpathForProgress?.(1, 'right')).toEqual({ offsetMeters: 30, kind: 'cycle' });
+    expect(toEngineRoute(base)?.towpathForProgress).toBeUndefined();
+    // #1146 FR7 — the rowing clubs ride along, for a club start.
+    expect(route?.rowingClubs?.map((c) => c.name)).toEqual(['Club']);
+    expect(toEngineRoute(base)?.rowingClubs).toBeUndefined();
+  });
+});
+
+describe('the fallback horizon (#1181 FR6)', () => {
+  const route = makeRoute({
+    coordinates: Array.from({ length: 30 }, (_, i) => ({ lat: 42.36, lng: -71.12 + i * 0.001 })),
+  });
+  const farIds = (r: ReturnType<typeof toEngineRoute>) =>
+    (r?.sceneryGlbs ?? []).filter((g) => g.id.endsWith('@far') && g.instances.length > 0).map((g) => g.id);
+
+  it('has no mountain silhouettes without relief data (an imported file with every map service down)', () => {
+    const ids = farIds(toEngineRoute(route, null, 'medium'));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.some((id) => id.startsWith('m-'))).toBe(false);
+  });
+
+  it('keeps the mountains where the real route climbs 300 m or more', () => {
+    const elevations = route.coordinates.map((_, i) => i * 15);
+    const enrichment = { routeId: 'r1', elevations, elevationSource: 'network', source: 'network', segmentProfiles: [] } as never;
+    expect(farIds(toEngineRoute(route, enrichment, 'medium')).some((id) => id.startsWith('m-'))).toBe(true);
   });
 });

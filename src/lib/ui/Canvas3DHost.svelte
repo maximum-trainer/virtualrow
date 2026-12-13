@@ -10,7 +10,7 @@
   edits this file — it implements `attach` in its own package and the ride view
   passes it in.
 
-  The DOM mirrors the React `Rower3D` container: the `.rower3d-fallback-marker`
+  The DOM mirrors the pre-#542 `Rower3D` container: the `.rower3d-fallback-marker`
   and `.rower3d-gpu-backend` markers and the camera-view control are kept so
   the non-3D specs that assert around the canvas keep passing.
 -->
@@ -21,6 +21,7 @@
     RideRenderer,
     RideFrame,
     RideGhostMarker,
+    RideGhostLabel,
     RideRendererOptions,
     RideViewportInsets,
   } from './rideCanvas';
@@ -80,6 +81,17 @@
      * reattach. Omitted = the engine default.
      */
     conditions?: string;
+    /**
+     * #1185 FR5 — resolved season ('spring' | 'summer' | 'autumn' | 'winter')
+     * for this row. The shell resolves `auto` from today and the route's lat;
+     * omitted = the engine default (summer).
+     */
+    season?: string;
+    /**
+     * #1146 FR1/FR5 — the rower's water state. Passed at attach; a later
+     * change goes through `handle.setWaterState`. Omitted = Flat.
+     */
+    waterState?: string;
     /** #893 FR3 — towards the real sun for this row; passed at attach. Omitted = each preset's own sun. */
     sun?: readonly [number, number, number];
     /** #542 AC11: notify the ride view when the backend state changes so it
@@ -87,8 +99,12 @@
     onBackend?: (backend: CanvasBackend) => void;
     /** #726 VP-08 FR1 — the current scene's load phases, as they settle. */
     onLoadPhase?: (phase: string, status: 'done' | 'failed' | 'streaming') => void;
+    /** #1221 — a counted load phase's progress, as it moves. */
+    onLoadCount?: (phase: string, done: number, total: number) => void;
     /** #803 — true while the page's loading screen covers the canvas. */
     loadingOverlayShown?: () => boolean;
+    /** #1187 FR6 — the current scene's warm-up GPU cost, once, for the tier probe. */
+    onWarmupCost?: RideRendererOptions['onWarmupCost'];
     /**
      * #748 FR3 — turn around through the finish basin instead of jumping
      * to the start. The ride session derives it from the loop target
@@ -97,7 +113,7 @@
     reversible?: boolean;
     /**
      * Rebuild the scene when `route` becomes a different object after the
-     * first attach. The React scene took enrichment as a prop, so OSM water
+     * first attach. The pre-#542 scene took enrichment as a prop, so OSM water
      * shape, shore widths and buildings re-dressed the course whenever they
      * arrived; this host attached once and never looked again, so a rower who
      * started before the Overpass answer (about 30 s on the live deploy) kept
@@ -125,9 +141,13 @@
     appearancePatch,
     viewportInsets,
     conditions,
+    season,
+    waterState,
     sun,
     onBackend,
     onLoadPhase,
+    onLoadCount,
+    onWarmupCost,
     loadingOverlayShown,
     rebuildOnRouteChange = false,
     reversible = false,
@@ -152,6 +172,13 @@
     liveHandle.setConditions?.(next);
   });
 
+  // #1146 FR1/FR5 — forward water-state changes the same way.
+  $effect(() => {
+    const next = waterState;
+    if (!next || !liveHandle) return;
+    liveHandle.setWaterState?.(next);
+  });
+
   // #733 VP-15 FR1 — forward the HUD's covered area as it changes.
   $effect(() => {
     const next = viewportInsets;
@@ -173,6 +200,9 @@
   let backend = $state<CanvasBackend>('stub');
   // #728 VP-10 FR2 — the race ghost's marker, as the engine last placed it.
   let ghostMarker = $state<RideGhostMarker | null>(null);
+  // #1191 FR6 — per-slot labels for every ghost within 150 m, drawn as
+  // small chips over the canvas.
+  let ghostLabels = $state<readonly RideGhostLabel[]>([]);
 
   const setBackend = (next: CanvasBackend, reason?: string): void => {
     const changed = backend !== next;
@@ -224,16 +254,31 @@
           crew,
           appearance,
           conditions,
+          season,
+          waterState,
           sun,
           viewportInsets,
           reversible,
           onGhostMarker: (m: RideGhostMarker | null) => {
             if (mine === generation) ghostMarker = m;
           },
+          onGhostLabels: (ls: readonly RideGhostLabel[]) => {
+            if (mine === generation) ghostLabels = ls;
+          },
           onLoadPhase: (phase: string, status: 'done' | 'failed' | 'streaming') => {
             if (mine === generation) onLoadPhase?.(phase, status);
           },
+          onLoadCount: (phase: string, done: number, total: number) => {
+            if (mine === generation) onLoadCount?.(phase, done, total);
+          },
           ...(loadingOverlayShown ? { loadingOverlayShown } : {}),
+          ...(onWarmupCost
+            ? {
+                onWarmupCost: (cost: { readonly p95Ms: number | null; readonly budgetMs: number }) => {
+                  if (mine === generation) onWarmupCost(cost);
+                },
+              }
+            : {}),
           ...(publishLocalPresence ? { publishLocalPresence } : {}),
           ...(remoteRowersSource ? { remoteRowersSource } : {}),
         }),
@@ -256,6 +301,7 @@
 
   const releaseCurrent = (): void => {
     ghostMarker = null;
+    ghostLabels = [];
     currentHandle?.dispose();
     currentHandle = null;
     liveHandle = null;
@@ -363,6 +409,19 @@
       Ghost {ghostMarker.meters} m
     </div>
   {/if}
+
+  <!-- #1191 FR6 — one chip per near-enough ghost, in its slot hue. -->
+  {#each ghostLabels as label (label.slot)}
+    <div
+      class="ghost-label"
+      data-slot={label.slot}
+      data-testid="ghost-label"
+      style="left: {label.x}px; top: {label.y}px; --ghost-slot-color: {label.color};"
+      aria-hidden="true"
+    >
+      {label.text}
+    </div>
+  {/each}
 
   {#if backend !== 'live'}
     <!-- P1 stub: the engine track replaces this with real frames. Kept out of

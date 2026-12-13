@@ -85,7 +85,7 @@ export class RownativeDeepLinkRunner {
    * Import the deep-linked course once the app is ready, then hand the route to
    * `onRouteLoaded`. Idempotent: a deep link that lands while auth is still
    * resolving is imported the first time `ready` turns true (RS-5). Safe to call
-   * from a reactive effect.
+   * from a rune-tracked effect.
    */
   run(ready: boolean, onRouteLoaded: (route: WaterRoute) => void): void {
     const courseId = this.#pendingCourseId;

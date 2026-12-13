@@ -37,6 +37,7 @@ struct Lighting {
   sunDisc: vec4<f32>,      // rgb disc colour, w exposureBias (postFx)
   cloudTint: vec4<f32>,    // rgb, w cloudCover
   waterTint: vec4<f32>,    // rgb, w fogDensityScale (CPU-side)
+  mist: vec4<f32>,         // #1133 FR3: density, band top (m)
 };
 @group(0) @binding(1) var<uniform> lighting: Lighting;
 
@@ -87,9 +88,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // UV scroll driven by `frame.wind.xy * frame.time` (#567 "Animated
   // cloud flow"). A zero wind leaves the sky static; otherwise the whole
   // cloud field drifts in that direction at a rate proportional to the
-  // wind magnitude.
-  let scroll = frame.wind.xy * frame.time;
-  let uv = in.ndc * vec2<f32>(2.0, 1.0) + scroll;
+  // wind magnitude. #1133 RV-14 (FR4): wrap `time` into a bounded window
+  // (noise period 1024) so the UV never grows large enough for float
+  // precision to shear the band into visible parallelograms.
+  let scroll = frame.wind.xy * (frame.time - floor(frame.time / 1024.0) * 1024.0);
+  // #1133 RV-14 (FR4): isotropic UV — the former `* vec2(2.0, 1.0)` stretched
+  // noise contours horizontally, so with a tight cover band they read as
+  // parallelograms in the top of the frame.
+  let uv = in.ndc + scroll;
 
   // Two-octave value noise, lightly ridged.
   let n1 = valueNoise(uv * 2.5);

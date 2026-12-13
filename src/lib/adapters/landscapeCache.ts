@@ -28,6 +28,8 @@ export interface LandscapeRecord {
   elevation?: CachedElevation;
   landCover?: LandCoverFeature[];
   built?: BuiltForm;
+  /** #1233 AC3 — set on records written once Overpass failure remarks are recognised. */
+  overpassCheck?: number;
 }
 
 /** The storage the cache sits on: IndexedDB in the browser, a Map in tests. */

@@ -1,0 +1,67 @@
+// #1141 FR1 — the canvas sizing and render targets split out of
+// `rideScene.ts`: CSS vs backing size, the MSAA pair, and the rebuild when
+// the governor's scale or the CSS box changes.
+import { describe, expect, it, vi } from 'vitest';
+import { makeMockCanvas, makeMockDevice } from '../../__tests__/_mockWebGPU';
+import { createRenderTargets } from '../renderTargets';
+import { createTelemetry, releaseTelemetry } from '../telemetry';
+
+const build = (tier: 'basic' | 'medium' = 'medium') => {
+  const device = makeMockDevice();
+  const canvas = makeMockCanvas(device);
+  const telemetry = createTelemetry(() => undefined);
+  const targets = createRenderTargets({ canvas, device, format: 'rgba16float', telemetry, opts: { tier } });
+  return { device, canvas, telemetry, targets };
+};
+
+describe('createRenderTargets', () => {
+  it('takes the canvas’s CSS size, and sizes its backing store from it', () => {
+    const { canvas, targets } = build();
+    expect([targets.width, targets.height]).toEqual([320, 240]);
+    expect([canvas.width, canvas.height]).toEqual([targets.pixelWidth, targets.pixelHeight]);
+    targets.dispose();
+    releaseTelemetry();
+  });
+
+  it('draws into a 4x MSAA pair at medium, and straight into the HDR target at basic', () => {
+    const medium = build('medium');
+    expect(medium.targets.multisampled).toBe(true);
+    expect(medium.device.__log.createdTextures.some((t) => t.label === 'scene-hdr-msaa' && t.sampleCount === 4)).toBe(true);
+    medium.targets.dispose();
+    const basic = build('basic');
+    expect(basic.targets.multisampled).toBe(false);
+    basic.targets.dispose();
+    releaseTelemetry();
+  });
+
+  it('rebuilds the targets at the governor’s scale and hands them to post-fx', async () => {
+    const { targets, telemetry } = build();
+    const setInputs = vi.fn();
+    await targets.createResolvePass();
+    targets.connect({ setInputs });
+    expect(setInputs).toHaveBeenCalledTimes(1);
+    const full = targets.pixelWidth;
+    targets.resize(0.5, () => undefined);
+    expect(targets.pixelWidth).toBe(Math.max(1, Math.round(full * 0.5)));
+    expect(telemetry.surface.width).toBe(targets.pixelWidth);
+    expect(setInputs).toHaveBeenCalledTimes(2);
+    // Same size again: nothing is rebuilt.
+    targets.resize(0.5, () => undefined);
+    expect(setInputs).toHaveBeenCalledTimes(2);
+    targets.dispose();
+    releaseTelemetry();
+  });
+
+  it('asks the governor to re-read the cost when the CSS box changes, not on the first frame', () => {
+    const { canvas, targets } = build();
+    const onCssResize = vi.fn();
+    targets.resize(1, onCssResize);
+    expect(onCssResize).not.toHaveBeenCalled();
+    (canvas as unknown as { clientWidth: number }).clientWidth = 640;
+    targets.resize(1, onCssResize);
+    expect(onCssResize).toHaveBeenCalledTimes(1);
+    expect(targets.width).toBe(640);
+    targets.dispose();
+    releaseTelemetry();
+  });
+});

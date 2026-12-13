@@ -33,7 +33,7 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 type Reveal = { id: string; registeredAtFrame: number; registeredAt: number; revealAlpha: number };
 type W = Window & {
   __ROWER3D_ROUTE?: { totalDistance: number };
-  __ROWER3D_SCENERY?: { frame: number; reveals?: Reveal[] };
+  __ROWER3D_SCENERY?: { frame: number; reveals?: Reveal[]; lateShaderCompiles?: number };
   __ROWER3D_SEEK_METERS?: (metres: number | null) => void;
   __ROWER3D_FORCE_RENDER?: () => void;
 };
@@ -78,8 +78,9 @@ test('models streamed in mid-ride start their fade on the frame they appear', as
     expect(seen.alpha, `${id} on the frame it registered`).toBeLessThan(0.1);
   }
 
-  // Each fade completes: 1.5 s later every model is fully drawn.
-  await page.waitForTimeout(1_700);
+  // Each fade completes: SCENERY_REVEAL_SECONDS (4 s since #1189 FR2) later
+  // every model is fully drawn.
+  await page.waitForTimeout(4_200);
   await forceRender(page);
   const alphas = await page.evaluate(() =>
     ((window as W).__ROWER3D_SCENERY?.reveals ?? []).map((r) => [r.id, r.revealAlpha] as const),
@@ -87,4 +88,8 @@ test('models streamed in mid-ride start their fade on the frame they appear', as
   for (const [id, alpha] of alphas) {
     if (firstSeen.has(id)) expect(alpha, `${id} fully revealed`).toBe(1);
   }
+  // #1222 (#1189 FR5) — every model streamed in, and no scenery pipeline was
+  // compiled on the way: the warm-up covered every variant.
+  const late = await page.evaluate(() => (window as W).__ROWER3D_SCENERY?.lateShaderCompiles ?? null);
+  expect(late, 'scenery pipelines compiled mid-row').toBe(0);
 });

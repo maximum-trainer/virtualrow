@@ -52,8 +52,8 @@ describe('RouteCurve', () => {
     expect(c.sample(2).position[0]).toBeGreaterThan(9);
   });
 
-  // --- Arc-length parameterisation (ported from the React scene's
-  // `getCurveDistances` + `distanceToProgress`, src/components/rower3d/curve.ts
+  // --- Arc-length parameterisation (ported from the pre-#542 scene's
+  // `getCurveDistances` + `distanceToProgress`, src/lib/scene/curve.ts
   // before #542). `progress` is a fraction of the route's LENGTH, so the boat
   // covers equal metres for equal progress however unevenly the control points
   // are spaced.

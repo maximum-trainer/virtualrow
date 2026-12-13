@@ -39,6 +39,15 @@ export interface PresenceAppearance {
   readonly hat: readonly [number, number, number];
   readonly hairstyle?: string;
   readonly hatStyle?: string;
+  /** #1142 FR3 / FR4 — hull and club blades, sRGB 0..1, pattern id opaque. */
+  readonly boat?: PresenceBoat;
+}
+
+export interface PresenceBoat {
+  readonly hull: readonly [number, number, number];
+  readonly blade: readonly [number, number, number];
+  readonly bladeAccent: readonly [number, number, number];
+  readonly bladePattern: string;
 }
 
 export interface ServerRoster {
@@ -119,7 +128,25 @@ const parseAppearance = (raw: unknown): PresenceAppearance | null => {
     if (typeof hatStyle !== 'string' || hatStyle.length === 0 || hatStyle.length > MAX_ID_LENGTH) return null;
     out = { ...out, hatStyle };
   }
+  const boat = v['boat'];
+  if (boat !== undefined) {
+    const parsed = parseBoat(boat);
+    if (parsed === null) return null;
+    out = { ...out, boat: parsed };
+  }
   return out;
+};
+
+const parseBoat = (raw: unknown): PresenceBoat | null => {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const v = raw as Record<string, unknown>;
+  const hull = parseRgb(v['hull']);
+  const blade = parseRgb(v['blade']);
+  const bladeAccent = parseRgb(v['bladeAccent']);
+  const bladePattern = v['bladePattern'];
+  if (!hull || !blade || !bladeAccent) return null;
+  if (typeof bladePattern !== 'string' || bladePattern.length === 0 || bladePattern.length > MAX_ID_LENGTH) return null;
+  return { hull, blade, bladeAccent, bladePattern };
 };
 
 const parseRgb = (raw: unknown): readonly [number, number, number] | null => {

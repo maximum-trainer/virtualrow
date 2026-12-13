@@ -15,7 +15,12 @@ export const segmentHasTarget = (segment: WorkoutSegment): boolean =>
   (segment.targetPaceMin !== undefined && segment.targetPaceMax !== undefined) ||
   segment.targetPower !== undefined ||
   (segment.targetHeartRateMin !== undefined && segment.targetHeartRateMax !== undefined) ||
-  segment.cadence !== undefined;
+  segment.cadence !== undefined ||
+  (segment.targetRateMin !== undefined && segment.targetRateMax !== undefined);
+
+/** #1139 FR3 — rest segments drift to a stop and are excluded from work averages. */
+export const isRestSegment = (segment: WorkoutSegment | undefined): boolean =>
+  segment?.type === 'rest';
 
 /**
  * What the compliance indicator should say.
@@ -25,13 +30,21 @@ export const segmentHasTarget = (segment: WorkoutSegment): boolean =>
  * light a green "on target" for a workout that never asked for anything.
  * `off-target` covers being outside a target whose direction is unknown.
  */
-export type ComplianceState = 'untargeted' | 'on-target' | 'too-fast' | 'too-slow' | 'off-target';
+export type ComplianceState =
+  | 'untargeted'
+  | 'settling'
+  | 'on-target'
+  | 'too-fast'
+  | 'too-slow'
+  | 'off-target';
 
 export const complianceOf = (
   progress: Pick<WorkoutProgress, 'isOnTarget' | 'deviationPercent'>,
   segment: WorkoutSegment,
 ): ComplianceState => {
   if (!segmentHasTarget(segment)) return 'untargeted';
+  // #1179 FR4 — null is the settling state, not "on target".
+  if (progress.isOnTarget === null) return 'settling';
   if (progress.isOnTarget) return 'on-target';
 
   const deviation = progress.deviationPercent ?? 0;
@@ -43,6 +56,7 @@ export const complianceOf = (
 /** Human-readable copy for each compliance state. */
 export const COMPLIANCE_LABELS: Record<ComplianceState, string> = {
   untargeted: 'No target',
+  settling: 'Settling…',
   'on-target': 'On target',
   'too-fast': 'Ease off',
   'too-slow': 'Push on',
@@ -135,8 +149,67 @@ export const describeTargets = (segment: WorkoutSegment): string => {
   if (segment.cadence !== undefined) {
     parts.push(`${segment.cadence} spm`);
   }
+  if (segment.targetRateMin !== undefined && segment.targetRateMax !== undefined) {
+    parts.push(formatRateBand(segment.targetRateMin, segment.targetRateMax));
+  }
 
   return parts.length > 0 ? parts.join(' · ') : 'No target';
+};
+
+/**
+ * #1139 FR2 — the rate band the HUD shows next to the live rate.
+ * Rendered as `r18–20` when the ends differ, `r20` when they match.
+ */
+export const formatRateBand = (min: number, max: number): string => {
+  const lo = Math.round(min);
+  const hi = Math.round(max);
+  return lo === hi ? `r${lo}` : `r${lo}–${hi}`;
+};
+
+/**
+ * #1139 FR2 — label that names the metric to correct. The compliance state
+ * ("too-fast" / "too-slow") says which direction, this says which lever.
+ * Takes the per-metric deviations so a segment with a pace band and a rate
+ * band gets the label that matches whichever metric is actually off.
+ */
+export type ComplianceMetric = 'pace' | 'power' | 'hr' | 'rate';
+
+export const dominantMetric = (
+  deviations: WorkoutProgress['deviations'],
+): ComplianceMetric | undefined => {
+  if (!deviations) return undefined;
+  let best: ComplianceMetric | undefined;
+  let bestMag = 0;
+  for (const [metric, value] of Object.entries(deviations) as Array<[ComplianceMetric, number]>) {
+    if (typeof value !== 'number') continue;
+    const mag = Math.abs(value);
+    if (mag > bestMag) {
+      bestMag = mag;
+      best = metric;
+    }
+  }
+  return best;
+};
+
+/**
+ * #1139 FR2 acceptance — rate cap: label says "Rate down" when the rolling
+ * mean is above the band, "Rate up" when below. Pace and power still use
+ * the generic "Ease off" / "Push on" from {@link COMPLIANCE_LABELS}.
+ */
+export const complianceLabel = (
+  state: ComplianceState,
+  progress: Pick<WorkoutProgress, 'deviations'>,
+): string => {
+  if (state === 'too-fast' || state === 'too-slow') {
+    const metric = dominantMetric(progress.deviations);
+    if (metric === 'rate') {
+      return state === 'too-fast' ? 'Rate down' : 'Rate up';
+    }
+    if (metric === 'hr') {
+      return state === 'too-fast' ? 'Ease off (HR)' : 'Push on (HR)';
+    }
+  }
+  return COMPLIANCE_LABELS[state];
 };
 
 /**

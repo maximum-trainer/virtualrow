@@ -17,7 +17,7 @@ export class HeartRateBluetoothService {
   private hrChar: BluetoothRemoteGATTCharacteristic | null = null;
   private listeners: Map<string, EventCallback[]> = new Map();
   private samples: HeartRateSample[] = [];
-  // Suppress spurious disconnect calls (e.g. React event replay) for a short window after connect
+  // Suppress spurious disconnect calls (e.g. a replayed event) for a short window after connect
   private suppressDisconnectUntil = 0;
   private readonly DISCONNECT_SUPPRESSION_MS = 2000;
 
@@ -68,7 +68,7 @@ export class HeartRateBluetoothService {
   }
 
   async disconnect() {
-    // Suppress spurious disconnects fired shortly after connecting (e.g. React event replay)
+    // Suppress spurious disconnects fired shortly after connecting (e.g. a replayed event)
     if (performance.now() < this.suppressDisconnectUntil) return;
     try {
       if (this.hrChar) await this.hrChar.stopNotifications();

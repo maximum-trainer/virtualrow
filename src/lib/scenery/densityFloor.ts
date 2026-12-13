@@ -15,7 +15,7 @@
  */
 import type { PerformanceMode } from './sceneryPlacement';
 import type { ShoreBiome } from './biomeMap';
-import type { SceneryModelId } from '../../components/rower3d/sceneryAssets';
+import type { SceneryModelId } from '../scene/sceneryAssets';
 
 export interface DensityFloor {
   /** At least one tree every this many metres of each bank. */

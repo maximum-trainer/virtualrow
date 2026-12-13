@@ -210,6 +210,17 @@ export async function installRideHarness(page: Page): Promise<void> {
 }
 
 /**
+ * #1187 — pin the GPU governor (#1246) at render scale 1.0 for a visual
+ * baseline: the engine reads 1 ms of GPU per frame, so it never steps the
+ * render scale or tier mid-capture. `__ROWER3D_FREEZE` does not cover it.
+ */
+export async function pinGpuGovernor(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __ROWER3D_FORCE_GPU_MS?: number }).__ROWER3D_FORCE_GPU_MS = 1;
+  });
+}
+
+/**
  * Boot the app and start a demo row — the shortest path to a live `/row`
  * session with no device wiring. The demo button is present under
  * `__PLAYWRIGHT_TESTING`; `startDemo` fakes the rower connection and starts the
@@ -221,9 +232,15 @@ export async function startDemoRide(
   opts: {
     /** Runs once the demo button is there, before the click (#729: hover first). */
     beforeClick?: (page: Page) => Promise<void>;
+    /**
+     * Skip the `goto('./')` and start from the page already loaded. A
+     * full reload drops in-memory choices the route dialog committed
+     * (the ghost choice), so a dialog → ride case must stay in-app.
+     */
+    inApp?: boolean;
   } = {},
 ): Promise<void> {
-  await page.goto('./');
+  if (!opts.inApp) await page.goto('./');
   // #1006 item 5 — the route name/location moved to a floating overlay
   // on the map container; wait on that instead of the retired right-panel
   // header that used to live in `.route-info-overlay`.
@@ -231,38 +248,6 @@ export async function startDemoRide(
   await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
   await opts.beforeClick?.(page);
   // Click through evaluate so the 3D canvas never intercepts the pointer.
-  await page.evaluate(() => {
-    (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click();
-  });
-  await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
-  await page.waitForSelector('.rower3d-canvas-container canvas', { timeout: 20_000, state: 'attached' });
-}
-
-/**
- * Import a route file through the Routes screen and start a demo row on it.
- * Asserts the import lands back on the Row screen with the route selected
- * (`.route-map-info-overlay h2` names it) before starting the row. Leaves the page
- * on `/row` with the canvas host mounted, like {@link startDemoRide}.
- */
-export async function startImportedFileRide(
-  page: Page,
-  route: { name: string; fileName: string; mimeType: string; buffer: Buffer },
-): Promise<void> {
-  await page.goto('./');
-  await page.getByRole('button', { name: 'Routes', exact: true }).click();
-  await page.getByRole('button', { name: /import a file/i }).click();
-  await page.getByLabel('Route name').fill(route.name);
-  await page.locator('.route-import input[type="file"]').setInputFiles({
-    name: route.fileName,
-    mimeType: route.mimeType,
-    buffer: route.buffer,
-  });
-  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 30_000 });
-  const selected = await page.locator('.route-map-info-overlay h2').innerText();
-  if (!selected.includes(route.name)) {
-    throw new Error(`imported "${route.name}" but the Row screen shows "${selected}"`);
-  }
-  await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
   await page.evaluate(() => {
     (document.querySelector('.btn-try-demo') as HTMLButtonElement | null)?.click();
   });

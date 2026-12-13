@@ -8,7 +8,7 @@ import {
   oarAngleFor,
 } from '../fleetKit';
 import { hexToRgba } from '../crewPalette';
-import { TOP_PALETTE } from '../../../../components/rower3d/rowerAppearance';
+import { TOP_PALETTE } from '../../../scene/rowerAppearance';
 import { DEFAULT_SCULL_APPEARANCE } from '../../../adapters/rowerAppearanceService';
 
 const seeds = Array.from({ length: 64 }, (_, i) => ((i + 1) * 2654435761) >>> 0);
@@ -67,8 +67,24 @@ describe('fleetKitPreference (#713 D5a)', () => {
     }
   });
 
-  it('keeps the authored riggers and oars whatever the player paints (#650)', () => {
-    for (const seed of seeds.slice(0, 8)) expect(fleetKitPreference(seed)).toMatchObject(DEFAULT_SCULL_APPEARANCE);
+  it('keeps the authored hull, riggers and looms whatever the player paints (#650)', () => {
+    const authored: Partial<typeof DEFAULT_SCULL_APPEARANCE> = { ...DEFAULT_SCULL_APPEARANCE };
+    delete authored.oarBlade;
+    for (const seed of seeds.slice(0, 8)) expect(fleetKitPreference(seed)).toMatchObject(authored);
+  });
+
+  it('rows each club in its own blades: seeded base, pattern and accent (#1142 FR3)', () => {
+    const looks = new Set(
+      seeds.map((seed) => {
+        const p = fleetKitPreference(seed);
+        return `${p.oarBlade}/${p.bladePattern}/${p.bladeAccent}`;
+      }),
+    );
+    expect(looks.size).toBeGreaterThan(seeds.length / 2);
+    for (const seed of seeds.slice(0, 8)) {
+      expect(fleetKitPreference(seed)).toEqual(fleetKitPreference(seed));
+      expect(fleetKitFor(seed).bladePaint?.[0]).toBeGreaterThanOrEqual(1);
+    }
   });
 
   it('turns into the engine palette the picker would give', () => {

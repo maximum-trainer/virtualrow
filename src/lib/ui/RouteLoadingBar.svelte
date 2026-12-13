@@ -26,9 +26,9 @@
 
   const boatMissing = $derived(progress.failed.includes('boat'));
 
-  // Held true only on the not-complete → complete transition (as the React
+  // Held true only on the not-complete → complete transition (as the pre-#542
   // component set it from a wasComplete flip), then released by the timer
-  // below. A plain let, not reactive, so the effect does not re-run on it.
+  // below. A plain let, not tracked, so the effect does not re-run on it.
   // svelte-ignore state_referenced_locally
   let prevComplete = progress.complete;
   let held = $state(false);

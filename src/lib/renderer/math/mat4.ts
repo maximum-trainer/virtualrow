@@ -97,6 +97,24 @@ export const mat4LookAt = (out: Mat4, eye: Vec3, center: Vec3, up: Vec3): Mat4 =
   return out;
 };
 
+/** Rotation about +X (right-hand rule, column-major). Used by #1129 blade
+ * height — the pin's fore-aft axis in scull-local space is +X (hull
+ * centreline runs along +Z, oars swing in the Y plane), so a rotation
+ * about +X lifts a port oar's spoon up and a starboard oar's spoon down
+ * at the same magnitude. */
+export const mat4FromRotationX = (out: Mat4, radians: number): Mat4 => {
+  const c = Math.cos(radians);
+  const s = Math.sin(radians);
+  out.fill(0);
+  out[0] = 1;
+  out[5] = c;
+  out[6] = s;
+  out[9] = -s;
+  out[10] = c;
+  out[15] = 1;
+  return out;
+};
+
 export const mat4FromRotationY = (out: Mat4, radians: number): Mat4 => {
   const c = Math.cos(radians);
   const s = Math.sin(radians);

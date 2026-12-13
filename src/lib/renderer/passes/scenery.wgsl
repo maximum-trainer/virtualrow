@@ -216,9 +216,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // #847 FR4 — winter thins a deciduous crown. Conifers (species 2),
   // conifer-sparse (3) and palm (5) keep theirs year-round.
   let evergreen = in.species == 2u || in.species == 3u || in.species == 5u;
+  // #1185 — by cells of the card (twig clusters), not per screen pixel,
+  // which drew as a dotted screen door.
   if (u32(season.x + 0.5) == 3u && !evergreen) {
-    let px = floor(in.pos.xy);
-    if (fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y)) > WINTER_LEAF_SHARE) { discard; }
+    let cell = vec3<f32>(floor(in.uv * 7.0), floor(in.tintSeed * 97.0));
+    if (fract(sin(dot(cell, vec3<f32>(127.1, 269.5, 311.7))) * 43758.5453) > WINTER_LEAF_SHARE) { discard; }
   }
   let sun = normalize(frame.sunDir);
   let shade = clamp(dot(in.normal, sun) * 0.5 + 0.6, 0.3, 1.0);

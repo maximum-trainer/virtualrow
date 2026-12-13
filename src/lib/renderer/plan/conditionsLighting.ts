@@ -4,7 +4,7 @@
  *
  * The picker (`useConditions.svelte.ts`) resolves `auto` against the clock
  * and hands the engine one of the five legacy presets. Their numbers live in
- * `components/rower3d/conditions.ts`, applied over `SCENE_CONFIG`; this file
+ * `lib/scene/conditions.ts`, applied over `SCENE_CONFIG`; this file
  * does not author a second set. It reads each preset *relative to Midday*:
  * a sun colour, ambient, fog colour or intensity becomes a ratio against
  * Midday's, and the shaders multiply their existing constants by it.
@@ -24,8 +24,8 @@ import {
   CONDITIONS,
   applyConditions,
   type Conditions,
-} from '../../../components/rower3d/conditions';
-import { SCENE_CONFIG, type SceneConfig } from '../../../components/rower3d/themeConfig';
+} from '../../scene/conditions';
+import { SCENE_CONFIG, type SceneConfig } from '../../scene/themeConfig';
 import type { Vec3 } from '../engine/postFxMath';
 
 export type LightingConditions = Conditions;
@@ -67,7 +67,18 @@ export interface FrameLighting {
   readonly shadowStrength: number;
   /** Stops added before tone-mapping. */
   readonly exposureBias: number;
+  /**
+   * #1133 FR3 — ground mist over the water, per metre of view distance
+   * inside the 0-{@link MIST_BAND_TOP_M} m band. 0 means none (every preset
+   * but Dawn). Drawn at tier >= medium only (`applyFog`).
+   */
+  readonly mistDensity: number;
 }
+
+/** #1133 FR3 — the top of the ground-mist band, metres above the water. */
+export const MIST_BAND_TOP_M = 3;
+/** #1133 FR3 — Dawn's mist density per metre (about half-opaque by 100 m). */
+export const DAWN_MIST_DENSITY = 0.02;
 
 /** The sun `rideScene.ts` shipped with before conditions reached it. */
 export const ENGINE_DEFAULT_SUN_DIR: Vec3 = [0.3, 0.8, 0.5];
@@ -180,6 +191,7 @@ const build = (name: Conditions): FrameLighting => {
     shadowStrength: overcast ? OVERCAST_SHADOW_STRENGTH : 1,
     // `0 -` keeps Midday at +0 rather than -0.
     exposureBias: 0 - EXPOSURE_PER_SUN_HALVING * Math.log2(intensity),
+    mistDensity: name === 'dawn' ? DAWN_MIST_DENSITY : 0,
   };
 };
 

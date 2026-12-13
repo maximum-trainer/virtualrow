@@ -120,7 +120,7 @@ top of the 114 already built — everything else in the register is placement.
 The scene already reserves a slot for a rigged sculling boat with an animated
 rower: [`public/assets/boat/README.md`](../boat/README.md) defines the required
 node names and bounds, and the procedural `RowingScull` in
-`src/components/rower3d/boatComponents.tsx` defines the motion these nodes must
+`src/lib/scene/boatComponents.tsx` defines the motion these nodes must
 support. Build to that contract exactly.
 
 **Authored in METRES** (not mm): the boat loader consumes the GLB at true scale,

@@ -1,3 +1,5 @@
+import { RENDER_BUDGET } from '../../../src/lib/renderer/renderBudget';
+
 /**
  * Absolute `gpuMs` caps per tier (#588 FR10, D9-b), shared by
  * `webgpu-perf-budget.spec.ts` and `webgpu-scenery-kit-budgets.spec.ts`
@@ -11,9 +13,10 @@
  * and bump the cap by one notch — never silently retire a failure.
  */
 export const GPU_MS_BUDGET: Record<'basic' | 'medium' | 'extra-high', number> = {
-  basic: 6,
-  medium: 12,
-  'extra-high': 24,
+  // #1187 FR1 — one table: the caps live in `RENDER_BUDGET[tier].gpuMs`.
+  basic: RENDER_BUDGET.basic.gpuMs,
+  medium: RENDER_BUDGET.medium.gpuMs,
+  'extra-high': RENDER_BUDGET['extra-high'].gpuMs,
 };
 
 export const median = (xs: readonly number[]): number => {

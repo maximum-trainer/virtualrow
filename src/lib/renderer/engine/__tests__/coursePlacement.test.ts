@@ -1,0 +1,246 @@
+// #1141 FR1 — the course placement that moved out of `rideScene.ts`:
+// furniture, buoys and route GLB groups turned into instance matrices once
+// per scene, with the bridge ceilings and per-instance styles the passes read.
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { RouteCurve } from '../../math/curve';
+import { vec3 } from '../../math/vec3';
+import type { RoutePlacementsRegistry } from '../../../scenery/routePlacements';
+import { COURSE_FURNITURE_MODELS, placeCourse, type CoursePlacementInput } from '../coursePlacement';
+import { createTelemetry, releaseTelemetry } from '../telemetry';
+
+const EMPTY_REGISTRY: RoutePlacementsRegistry = { $schemaVersion: 2, placements: {} };
+const NO_WATER = { contains: () => false };
+
+const straight = (metres: number): RouteCurve =>
+  new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -metres)], false);
+
+const input = (over: Partial<CoursePlacementInput> = {}): CoursePlacementInput => {
+  const telemetry = createTelemetry(() => undefined);
+  return {
+    opts: { route: undefined, routeId: 'test-route' },
+    routeCurve: straight(2000),
+    totalDistanceMeters: 2000,
+    waterEdgesForProgress: undefined,
+    rejectOnWater: NO_WATER,
+    basinBuoyPlacements: [],
+    placementsRegistry: EMPTY_REGISTRY,
+    telemetry,
+    rejectedOnWater: 0,
+    ...over,
+  };
+};
+
+/** A scenery route with the fields `isSceneryRoute` checks for. */
+const sceneryRoute = (extra: Record<string, unknown>) => ({ pools: [], ...extra });
+
+describe('placeCourse', () => {
+  it('places the extra furniture it is handed, given the composed placements (#1146 FR7)', () => {
+    let seen: readonly unknown[] | null = null;
+    const course = placeCourse(
+      input({
+        extraFurniture: (composed) => {
+          seen = composed;
+          return [{ id: 'b04-boat-rack-outdoor' as never, progress: 0.02, side: 'left', kind: 'furniture' }];
+        },
+      }),
+    );
+    expect(seen).not.toBeNull();
+    expect(course.sceneryInstanceMats.get('b04-boat-rack-outdoor')?.length).toBe(1);
+    releaseTelemetry();
+  });
+
+  it('registers every course model, and places the finish tower on a plain course', () => {
+    const course = placeCourse(input());
+    for (const id of COURSE_FURNITURE_MODELS) expect(course.sceneryInstanceMats.has(id)).toBe(true);
+    expect(course.sceneryInstanceMats.get('a06-finish-tower')!.length).toBeGreaterThan(0);
+    releaseTelemetry();
+  });
+
+  it('adds a turn buoy at each stake and in each basin, at the asset scale', () => {
+    const base = placeCourse(input()).sceneryInstanceMats.get('a02-buoy-turn-cylinder')!.length;
+    const course = placeCourse(
+      input({
+        opts: { route: sceneryRoute({ turnBuoys: [{ x: 5, z: -100 }] }), routeId: 'test-route' },
+        basinBuoyPlacements: [
+          [1, 0, 2],
+          [3, 0, -1998],
+        ],
+      }),
+    );
+    const buoys = course.sceneryInstanceMats.get('a02-buoy-turn-cylinder')!;
+    expect(buoys.length).toBe(base + 3);
+    const stake = buoys.find((m) => m[12] === 5 && m[14] === -100)!;
+    expect(stake[0]).toBeCloseTo(0.001);
+    releaseTelemetry();
+  });
+
+  it('takes bank furniture standing on the water out, and counts it', () => {
+    const telemetry = createTelemetry(() => undefined);
+    const dry = placeCourse(input({ telemetry }));
+    const wet = placeCourse(input({ telemetry, rejectOnWater: { contains: () => true }, rejectedOnWater: 4 }));
+    expect(wet.rejectedOnWater).toBeGreaterThan(4);
+    expect(telemetry.route.rejectedOnWater).toBe(wet.rejectedOnWater);
+    const count = (c: typeof dry) => [...c.sceneryInstanceMats.values()].reduce((n, m) => n + m.length, 0);
+    expect(count(wet)).toBeLessThan(count(dry));
+    releaseTelemetry();
+  });
+
+  it('turns a route GLB group into one matrix per instance, scaled on its own axes', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              {
+                id: 'd-osm-house-small',
+                instances: [{ position: [10, 0, -50], rotationY: 0, scale: 1, scaleXZ: [2, 3], scaleY: 4 }],
+              },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [m] = course.sceneryInstanceMats.get('d-osm-house-small')!;
+    expect([m![0], m![5], m![10], m![12], m![14]]).toEqual([2, 4, 3, 10, -50]);
+    // #942 — a d-osm kit building carries its own multiplicative tint.
+    const [styled] = course.sceneryInstancesFor('d-osm-house-small');
+    expect(ArrayBuffer.isView(styled)).toBe(false);
+    expect((styled as { tint: readonly number[] }).tint[3]).toBeLessThan(0);
+    releaseTelemetry();
+  });
+
+  it('tints a building with its OSM colour instead of the hashed variant (#1194 FR3)', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              {
+                id: 'd-osm-house-small',
+                instances: [
+                  { position: [10, 0, -50], rotationY: 0, scale: 1, osmTint: [1.5, 0.4, 0.3, 0.8] },
+                  { position: [30, 0, -50], rotationY: 0, scale: 1 },
+                ],
+              },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [tagged, hashed] = course.sceneryInstancesFor('d-osm-house-small') as unknown as { tint: readonly number[] }[];
+    expect(tagged!.tint).toEqual([1.5, 0.4, 0.3, -0.8]);
+    expect(hashed!.tint[0]).not.toBe(1.5);
+    releaseTelemetry();
+  });
+
+  it('carries a building\'s atlas tiles in its paint lane, and clads a masonry bridge (#1194 FR5)', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              { id: 'd-osm-house-small', instances: [{ position: [10, 0, -50], rotationY: 0, scale: 1, materialCode: 65 }] },
+              { id: 'c01-bridge-arch-masonry', instances: [{ position: [0, 0, -300], rotationY: 0, scale: 1 }] },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [house] = course.sceneryInstancesFor('d-osm-house-small') as unknown as { paint: readonly number[] }[];
+    expect(house!.paint).toEqual([0, 0, 0, 65]);
+    const [bridge] = course.sceneryInstancesFor('c01-bridge-arch-masonry') as unknown as { paint: readonly number[] }[];
+    expect(bridge!.paint[3]).toBeGreaterThan(0);
+    expect(Math.floor(bridge!.paint[3]! / 32)).toBe(0);
+    releaseTelemetry();
+  });
+
+  it('leans a waterline tree toward the side its +Z faces (#1184 FR3)', () => {
+    const lean = 0.25;
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              {
+                id: 'e01-oak-mature-summer',
+                instances: [
+                  { position: [10, 0, -50], rotationY: Math.PI / 2, scale: 1, leanRad: lean },
+                  { position: [10, 0, -60], rotationY: Math.PI / 2, scale: 1 },
+                ],
+              },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [leaning, upright] = course.sceneryInstanceMats.get('e01-oak-mature-summer')!;
+    // Column 1 is where the model's +Y ends up. Facing +X (yaw π/2), the
+    // leaning tree's top tips toward +X by sin(lean); the upright one stays.
+    expect(leaning![4]).toBeCloseTo(Math.sin(lean), 5);
+    expect(leaning![5]).toBeCloseTo(Math.cos(lean), 5);
+    expect(leaning![6]).toBeCloseTo(0, 5);
+    expect([upright![4], upright![5], upright![6]].map((v) => Math.round((v ?? NaN) * 1e5) / 1e5)).toEqual([0, 1, 0]);
+    releaseTelemetry();
+  });
+
+  it('draws a distant silhouette darker, not hazed away', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [{ id: 'f01-hill-rolling@far', instances: [{ position: [0, 0, -900], rotationY: 0, scale: 1 }] }],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [styled] = course.sceneryInstancesFor('f01-hill-rolling@far');
+    expect((styled as { haze: number }).haze).toBeLessThan(0);
+    releaseTelemetry();
+  });
+
+  it('keeps a tier-r span as its own landmark model where a kit bridge would stand in (#1344)', () => {
+    const telemetry = createTelemetry(() => undefined);
+    placeCourse(
+      input({
+        telemetry,
+        opts: { route: sceneryRoute({ courseId: '142' }) as never, routeId: 'charles' },
+        // The OSM strip's waterline at the Weeks Footbridge on the Charles demo.
+        waterEdgesForProgress: () => ({ left: 53.9, right: 53.9 }) as never,
+        placementsRegistry: {
+          $schemaVersion: 2,
+          placements: {
+            '142': [{
+              modelId: 'r-142-weeks-footbridge',
+              assetPath: '/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb',
+              distanceAlongRouteMeters: 1000,
+              bankSide: 'centre',
+              lateralOffsetMeters: 0,
+              orientationDegrees: 0,
+              scale: 1.5,
+            }],
+          },
+        } as never,
+      }),
+    );
+    const weeks = telemetry.scenery.composed.find((p) => p.modelId === 'r-142-weeks-footbridge');
+    expect(weeks?.kind).toBe('span');
+    expect((telemetry.route.spans ?? []).some((s) => s.id === 'r-142-weeks-footbridge')).toBe(true);
+    releaseTelemetry();
+  });
+
+  it('has no ceiling anywhere on a course without bridges', () => {
+    const course = placeCourse(input());
+    fc.assert(
+      fc.property(fc.double({ min: -500, max: 500, noNaN: true }), fc.double({ min: -2000, max: 0, noNaN: true }), (x, z) => {
+        expect(Number.isFinite(course.ceilingAt(x, z))).toBe(false);
+      }),
+    );
+    releaseTelemetry();
+  });
+});

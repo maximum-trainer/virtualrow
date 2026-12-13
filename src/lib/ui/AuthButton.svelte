@@ -1,5 +1,5 @@
 <!--
-  AuthButton — sign in / user menu (#542 P1, F4). Port of the React
+  AuthButton — sign in / user menu (#542 P1, F4). Port of the pre-#542
   AuthButton.tsx: same DOM, class names, aria attributes and copy, so the auth
   Playwright specs keep passing. Reads auth state from the Svelte auth context;
   the CSS file is imported verbatim and stays global.

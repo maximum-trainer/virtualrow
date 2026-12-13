@@ -3,7 +3,7 @@ import {
   SCENERY_REGIONS,
   resolveRegion,
   type SceneryRegion,
-} from '../components/rower3d/sceneryRegion';
+} from '../lib/scene/sceneryRegion';
 
 /** Real rowing water, one per region the Tier D kit covers. */
 const VENUES: Array<[string, SceneryRegion, { lat: number; lng: number }]> = [

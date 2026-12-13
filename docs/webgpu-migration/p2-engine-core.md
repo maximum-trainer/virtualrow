@@ -11,7 +11,7 @@ post-processing) layer onto this skeleton.
 
 - **Math layer** (`src/lib/renderer/math/`, D1-c): hand-rolled
   `vec3` / `mat4` / `quat` / `curve` (three-free port of
-  `src/components/rower3d/curve.ts`) / `frustum`. No `three` import under
+  `src/lib/scene/curve.ts`) / `frustum`. No `three` import under
   `src/lib/renderer/`; the ESLint rule in `eslint.config.js` enforces it.
 - **Device layer** (`src/lib/renderer/engine/device.ts`): request adapter +
   device; reject software adapters (SwiftShader / llvmpipe / Microsoft Basic

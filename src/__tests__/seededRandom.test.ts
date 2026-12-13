@@ -41,7 +41,7 @@ describe('hashRouteId (#965 FR4)', () => {
   });
 
   it('differs between different route ids most of the time', () => {
-    const ids = ['boston', 'loch-ness', 'stonehaven', 'henley', 'willowbrook'];
+    const ids = ['boston', 'loch-ness', 'stonehaven', 'henley', 'demo'];
     const seeds = new Set(ids.map(hashRouteId));
     expect(seeds.size).toBe(ids.length);
   });

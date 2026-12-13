@@ -1,6 +1,6 @@
 /**
  * The rower's choice of conditions, remembered (issue #346) — Svelte-runes port
- * of the React `useConditions` hook.
+ * of the pre-#542 `useConditions` hook.
  *
  * `auto` matches their own clock, which is the default: someone rowing at six
  * in the morning gets a dawn without opening a menu. The presets are them
@@ -8,16 +8,16 @@
  *
  * The resolution of `auto` and the derived `sceneConfig` are `$derived`, so
  * they recompute when the choice changes (not on a timer) — matching the
- * React `useMemo([choice])`, which deliberately does not relight mid-row.
+ * pre-#542 `useMemo([choice])`, which deliberately does not relight mid-row.
  */
 import {
   CONDITIONS,
   applyConditions,
   conditionsForHour,
   type Conditions,
-} from '../../components/rower3d/conditions';
-import { SCENE_CONFIG, type SceneConfig } from '../../components/rower3d/themeConfig';
-import { IS_TEST_MODE } from '../../components/rower3d/constants';
+} from '../scene/conditions';
+import { SCENE_CONFIG, type SceneConfig } from '../scene/themeConfig';
+import { IS_TEST_MODE } from '../scene/constants';
 
 export type ConditionsChoice = 'auto' | Conditions;
 
@@ -39,7 +39,7 @@ const readStored = (): ConditionsChoice => {
 /**
  * What `auto` means right now. Under automation it means midday, not the
  * runner's clock, so visual baselines and contrast checks are not a function
- * of the hour CI happened to start (mirrors the React hook).
+ * of the hour CI happened to start (mirrors the pre-#542 hook).
  */
 const resolveAuto = (): Conditions =>
   IS_TEST_MODE ? 'midday' : conditionsForHour(new Date().getHours());

@@ -110,3 +110,87 @@ describe('SettingsPanel (#473)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+/**
+ * #1138 FR2 — Settings carries a laptop tile picker beside #1251's phone one.
+ * On a phone it waits behind a button, so the phone's own picker is the only
+ * list of tiles on screen (and MP-7's `value="hr"` box stays unique).
+ */
+describe('SettingsPanel laptop tiles (#1138 FR2)', () => {
+  const originalWidth = window.innerWidth;
+  const setWidth = (w: number) => Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const renderPanel = () =>
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+    });
+
+  it('shows both pickers on a laptop-wide screen', () => {
+    setWidth(1280);
+    try {
+      renderPanel();
+      expect(screen.getByRole('heading', { name: 'Laptop tiles' })).toBeTruthy();
+      expect(screen.getAllByRole('checkbox', { name: 'Avg Split (/500m)' }).length).toBe(2);
+    } finally {
+      setWidth(originalWidth);
+    }
+  });
+
+  it('keeps the laptop picker behind a button on a phone', () => {
+    setWidth(390);
+    try {
+      renderPanel();
+      expect(screen.getAllByRole('checkbox', { name: 'Avg Split (/500m)' }).length).toBe(1);
+      const more = screen.getByRole('button', { name: /laptop tiles/i });
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(more);
+      flushSync();
+      expect(screen.getAllByRole('checkbox', { name: 'Avg Split (/500m)' }).length).toBe(2);
+    } finally {
+      setWidth(originalWidth);
+    }
+  });
+});
+
+describe('SettingsPanel force-curve toggle (#1137 FR2)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('offers the phone opt-in, off by default, and saves it', async () => {
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+    });
+    const toggle = screen.getByLabelText(/show the force curve on a phone/i) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    await fireEvent.click(toggle);
+    flushSync();
+    expect(localStorage.getItem('virtualrow:forceCurveOnPhones')).toBe('true');
+  });
+});
+
+// #1109 D5 — force-curve recording, on by default, switched off in Settings.
+describe('SettingsPanel force-curve recording (#1109 D5)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('is on by default and stores the switch', async () => {
+    render(SettingsPanel, {
+      isOpen: true,
+      onClose: () => {},
+      crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+      intervalsIcuAthleteId: null,
+    });
+    const toggle = screen.getByLabelText(/record force curves/i) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    await fireEvent.click(toggle);
+    expect(localStorage.getItem('virtualrow:forceCurveCapture')).toBe('false');
+  });
+});

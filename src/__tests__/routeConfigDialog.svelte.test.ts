@@ -54,6 +54,9 @@ const defaultProps = (over: Record<string, unknown> = {}) => ({
   conditionsChoice: 'auto' as const,
   conditionsResolved: 'midday' as const,
   onConditionsChange: vi.fn(),
+  seasonChoice: 'auto' as const,
+  seasonResolved: 'summer' as const,
+  onSeasonChange: vi.fn(),
   soundEnabled: false,
   soundVolume: 0.5,
   onSoundToggle: vi.fn(),
@@ -168,6 +171,16 @@ describe('RouteConfigDialog (#955)', () => {
     expect(onSlotCountChange).toHaveBeenLastCalledWith(1);
   });
 
+  it('#1185 FR5 — the Season radios fire onSeasonChange with the picked choice', async () => {
+    const onSeasonChange = vi.fn();
+    const { getByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ onSeasonChange }),
+    );
+    await fireEvent.click(getByTestId('season-option-winter'));
+    expect(onSeasonChange).toHaveBeenCalledWith('winter');
+  });
+
   it('FR5 — "▶ Row this route" commits direction + ghost slots to the ride session', async () => {
     const ride = stubRide();
     const onCommit = vi.fn();
@@ -228,5 +241,20 @@ describe('RouteConfigDialog (#955)', () => {
     expect(sw).not.toBeNull();
     await fireEvent.click(sw!);
     expect(onSoundToggle).toHaveBeenCalledWith(true);
+  });
+
+  it('#1145 FR2 — shows the Boat speed picker when given a mode, and reports picks', async () => {
+    const onSpeedModeChange = vi.fn();
+    const { getByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ speedMode: 'erg', classFactor: 0.86, onSpeedModeChange, onClassFactorChange: vi.fn() }),
+    );
+    await fireEvent.click(getByTestId('speed-mode-option-on-water'));
+    expect(onSpeedModeChange).toHaveBeenCalledWith('on-water');
+  });
+
+  it('#1145 FR2 — leaves the Boat speed picker out without a mode', () => {
+    const { queryByTestId } = render(RouteConfigDialog, defaultProps());
+    expect(queryByTestId('route-config-speed-mode')).toBeNull();
   });
 });

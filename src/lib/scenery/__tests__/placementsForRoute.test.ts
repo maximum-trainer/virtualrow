@@ -40,7 +40,7 @@ const hand = (overrides: Partial<Furniture>[]): Furniture[] =>
 describe('#692 composePlacementsForRoute — precedence', () => {
   it('prefers tier-r when it has entries for the route', () => {
     const out = composePlacementsForRoute({
-      routeId: 'willowbrook',
+      routeId: 'demo',
       courseId: '901',
       routeMeters: 6_000,
       tierR: tierR('901', [{ distanceAlongRouteMeters: 3_000 }]),
@@ -55,7 +55,7 @@ describe('#692 composePlacementsForRoute — precedence', () => {
   it('falls through to hand-authored when tier-r is empty for the route', () => {
     // tier-r has entries for *another* route but not this one.
     const out = composePlacementsForRoute({
-      routeId: 'willowbrook',
+      routeId: 'demo',
       routeMeters: 6_000,
       tierR: tierR('other-route', [{ distanceAlongRouteMeters: 100 }]),
       handAuthored: hand([{ progress: 0.7 }, { progress: 0.9, side: 'right' }]),
@@ -71,7 +71,7 @@ describe('#692 composePlacementsForRoute — precedence', () => {
       { modelId: 'syn2', progress: 0.6, bankSide: 'right', scale: 1.2, source: 'synthetic' },
     ];
     const out = composePlacementsForRoute({
-      routeId: 'willowbrook',
+      routeId: 'demo',
       routeMeters: 6_000,
       tierR: emptyRegistry,
       handAuthored: [],
@@ -82,7 +82,7 @@ describe('#692 composePlacementsForRoute — precedence', () => {
   });
 
   it('keys tier-r on the rownative course id, never the app route id (#449 AC9)', () => {
-    // The Willowbrook demo's app id is '1', and so is rownative course 1
+    // The Charles demo's app id is '1', and so is rownative course 1
     // (Lake Quinsigamond): the demo keeps its own extras.
     const registry = tierR('1', [{ distanceAlongRouteMeters: 40 }]);
     const demo = composePlacementsForRoute({

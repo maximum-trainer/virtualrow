@@ -1,6 +1,6 @@
 /**
  * #496 AC4 — the biome-density grass contribution is a shader output of the
- * bank pass, not a per-blade instanced mesh. The React scene's
+ * bank pass, not a per-blade instanced mesh. The pre-#542 scene's
  * `GRASS_MAX = 80` InstancedMesh was retired at the #542 cutover; this spec
  * is a filesystem regression guard so a future "add grass instances back"
  * stands out at review.

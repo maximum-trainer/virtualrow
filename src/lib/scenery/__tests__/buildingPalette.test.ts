@@ -9,6 +9,7 @@ import {
   buildingPaletteFor,
   hashBuildingId,
   osmBuildingTintFor,
+  osmColourTint,
 } from '../buildingPalette';
 
 const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -138,5 +139,26 @@ describe('buildingIdFor (#846 FR8, NFR3)', () => {
   it('keys a building without one by its footprint centre, stable to the decimetre', () => {
     expect(buildingIdFor({ x: 12.31, z: -40.02 })).toBe(buildingIdFor({ x: 12.29, z: -39.98 }));
     expect(buildingIdFor({ x: 12.3, z: -40 })).not.toBe(buildingIdFor({ x: 12.3, z: -60 }));
+  });
+});
+
+describe('osmColourTint (#1194 FR3)', () => {
+  it('reads hex and common names, and nothing else', () => {
+    expect(osmColourTint('#ffffff')).not.toBeNull();
+    expect(osmColourTint('fff')).toEqual(osmColourTint('#ffffff'));
+    expect(osmColourTint('Light Grey')).toEqual(osmColourTint('lightgrey'));
+    expect(osmColourTint('sort of mauve')).toBeNull();
+  });
+
+  it('darkens a black wall and brightens a white one, within bounds', () => {
+    const black = osmColourTint('black')!;
+    const white = osmColourTint('white')!;
+    expect(black[0]).toBeLessThan(1);
+    expect(white[0]).toBeGreaterThan(1);
+    for (const v of [...black.slice(0, 3), ...white.slice(0, 3)]) {
+      expect(v).toBeGreaterThanOrEqual(0.2);
+      expect(v).toBeLessThanOrEqual(2.5);
+    }
+    expect(white[3]).toBeGreaterThan(0);
   });
 });

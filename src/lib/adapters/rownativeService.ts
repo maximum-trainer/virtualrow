@@ -5,23 +5,18 @@ import { overpassWaterCache } from './overpassWaterCache';
 import { findLandCrossings } from './landCrossings';
 import type { Coordinate, LandCrossing, WaterRoute } from '../types/index';
 import { routeService, type RownativeRouteImportData } from './routeService';
+import { DEMO_ROUTE_ID } from '../../data/demoRouteCoordinates';
 import {
   resolveCourseGeometry,
   classifyPolygons,
-  fitCandidateToGates,
   type RownativeCourseGeometryInput,
   type RownativeCoursePolygon,
   type WaterwayPathProvider,
 } from './rownativeGeometry';
-import {
-  trackAttachmentStore,
-  type TrackAttachmentStore,
-  type AttachedTrack,
-} from './trackAttachmentStore';
-import { parseTrackFile } from '../utils/trackParsers';
 import { readBundledIndex, type RownativeBundledCourse } from './rownativeBundledIndex';
 import { assetUrl } from '../utils/assetUrl';
 import { cachedWaterwayProvider, waterwayPathCache, type WaterwayPathCache } from './waterwayPathCache';
+import { bundledWaterwayProvider, landscapeBundleLoader, type LandscapeBundleSource } from './landscapeBundleLoader';
 
 export type { RownativeBundledCourse } from './rownativeBundledIndex';
 
@@ -98,7 +93,7 @@ export type RownativeGeometryEvent =
   | { kind: 'replaced'; route: WaterRoute }
   | { kind: 'settled'; routeId: string };
 
-type GeometryUpdate = Pick<RownativeRouteImportData, 'coordinates' | 'geometrySource' | 'geometryWarnings'>
+export type GeometryUpdate = Pick<RownativeRouteImportData, 'coordinates' | 'geometrySource' | 'geometryWarnings'>
   & Pick<WaterRoute, 'landCrossings'>;
 
 export interface RownativeServiceOptions {
@@ -108,6 +103,11 @@ export interface RownativeServiceOptions {
   findRoute?: (routeId: string) => WaterRoute | undefined;
   /** Where found waterway paths are kept per course (#750 FR6). */
   pathCache?: WaterwayPathCache;
+  /**
+   * #1181 — pre-baked landscape bundles: a course's traced centreline is read
+   * from its bundle before the waterway is walked live. Off unless given.
+   */
+  bundles?: LandscapeBundleSource | null;
 }
 
 /** #747 FR3: only the refusals of a real line are worth showing a rower. */
@@ -156,7 +156,6 @@ export class RownativeService {
   private bundledIndexPromises = new Map<string, Promise<RownativeBundledCourse[]>>();
   private readonly fetchImpl: typeof fetch;
   private readonly importRoute: (data: RownativeRouteImportData) => WaterRoute;
-  private readonly tracks: TrackAttachmentStore;
   /**
    * OSM waterway provider (issue #194 R-12, enabled by #743).
    *
@@ -170,6 +169,7 @@ export class RownativeService {
   private readonly replaceGeometry: (routeId: string, update: GeometryUpdate) => WaterRoute | undefined;
   private readonly findRoute: (routeId: string) => WaterRoute | undefined;
   private readonly pathCache: WaterwayPathCache;
+  private readonly bundles: LandscapeBundleSource | null;
   /** #750: lookups running in the background, by route id. */
   private readonly tracing = new Map<string, Promise<void>>();
   /** #750 FR4: lines found while their route was being rowed, by route id. */
@@ -184,17 +184,16 @@ export class RownativeService {
     // reject with "Illegal invocation". Injected test doubles are unaffected.
     fetchImpl: typeof fetch = (input, init) => globalThis.fetch(input, init),
     importRoute: (data: RownativeRouteImportData) => WaterRoute = (data) => routeService.importRouteFromRownative(data),
-    tracks: TrackAttachmentStore = trackAttachmentStore,
     osmProvider: WaterwayPathProvider | null | undefined = undefined,
     options: RownativeServiceOptions = {},
   ) {
     this.fetchImpl = fetchImpl;
     this.importRoute = importRoute;
-    this.tracks = tracks;
     this.osmProvider = osmProvider === undefined ? new OsmWaterwayPathProvider(fetchImpl) : osmProvider;
     this.replaceGeometry = options.replaceGeometry ?? ((id, update) => routeService.replaceRownativeGeometry(id, update));
     this.findRoute = options.findRoute ?? ((id) => routeService.getRouteById(id));
     this.pathCache = options.pathCache ?? waterwayPathCache;
+    this.bundles = options.bundles ?? null;
   }
 
   /** Listen for background geometry changes (#750). Returns an unsubscribe. */
@@ -235,6 +234,10 @@ export class RownativeService {
    * whatever it found, or null when it is not a rownative river course.
    */
   async refreshGeometry(routeId: string): Promise<WaterRoute | null> {
+    // The bundled demo route (#1203) carries source='rownative' + externalId='142'
+    // so the signed-in picker finds it, but its geometry is pinned at build time
+    // and the per-user "Refresh geometry" button does not reach it.
+    if (routeId === DEMO_ROUTE_ID) return null;
     const route = this.findRoute(routeId);
     if (!route || route.source !== 'rownative' || !route.externalId) return null;
     const provider = this.providerFor(route.name);
@@ -266,6 +269,12 @@ export class RownativeService {
     }
   }
 
+  /** The walk for one course: its bundle's line (#1181), then the kept path, then live. */
+  private waterwayProviderFor(provider: WaterwayPathProvider, courseId: string): WaterwayPathProvider {
+    const cached = cachedWaterwayProvider(provider, courseId, this.pathCache);
+    return this.bundles ? bundledWaterwayProvider(cached, courseId, this.bundles) : cached;
+  }
+
   private applyGeometry(routeId: string, update: GeometryUpdate): void {
     const route = this.replaceGeometry(routeId, update);
     if (route) this.emit({ kind: 'replaced', route });
@@ -282,8 +291,7 @@ export class RownativeService {
     const run = (async () => {
       try {
         const geometry = await resolveCourseGeometry(course, {
-          attachedTrack: this.tracks.getCoordinates(courseId),
-          osmProvider: cachedWaterwayProvider(provider, courseId, this.pathCache),
+          osmProvider: this.waterwayProviderFor(provider, courseId),
         });
         if (geometry.coordinates.length < 2) return;
         // #752 FR1: the lookup declined, so the straight lines stand. Say
@@ -493,64 +501,11 @@ export class RownativeService {
   /**
    * Load a course's raw geometry without importing it.
    *
-   * The track-attach flow uses this to check a file against that course's own
-   * gates before storing it, so a track for the wrong water is refused up front.
+   * Still used by callers that want to inspect gate placements without
+   * creating a route (smoke pages, tests).
    */
   async fetchCourseGeometry(rawId: string): Promise<RownativeCourseGeometryInput> {
     return this.fetchCourseDetail(this.resolveCourseId(rawId));
-  }
-
-  /** The track a rower has attached to this course, or null. */
-  attachedTrack(rawId: string): AttachedTrack | null {
-    try {
-      return this.tracks.get(this.resolveCourseId(rawId));
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Attach a rower's own track to a course, if it is a track of that course.
-   *
-   * Every piece of this already existed and none of it was reachable: the
-   * parser, the gate check, the store and the geometry resolver were all
-   * written for a flow with no entrance (#313). This is the entrance.
-   *
-   * Nothing is stored until the file has parsed *and* passed the course's own
-   * gates, so a rejected file cannot cost the rower the track they already had.
-   * The course is re-imported afterwards because attaching changes the route
-   * they row, and returning both keeps the caller from having to know that.
-   */
-  async attachTrack(
-    rawId: string,
-    fileName: string,
-    fileContents: string,
-  ): Promise<{ track: AttachedTrack; route: WaterRoute }> {
-    const courseId = this.resolveCourseId(rawId);
-
-    // Throws TrackParseError naming the formats it reads, which is the message
-    // the UI shows unchanged.
-    const parsed = parseTrackFile(fileName, fileContents);
-
-    const detail = await this.fetchCourseDetail(courseId);
-    const { gates } = classifyPolygons(detail);
-    const fit = fitCandidateToGates(parsed.coordinates, gates);
-    if (!fit.ok) throw fit.error;
-
-    // The fitted line, not the raw file: oriented Start-before-Finish and
-    // trimmed to the part between them, which is what the resolver would do
-    // with it anyway and what the rower's distance is measured from.
-    const track = this.tracks.set(courseId, fileName, fit.coordinates);
-    const route = await this.importCourseDetail(detail, { id: courseId });
-    return { track, route };
-  }
-
-  /** Drop a course's attached track and re-import it from the next source. */
-  async detachTrack(rawId: string): Promise<WaterRoute> {
-    const courseId = this.resolveCourseId(rawId);
-    this.tracks.remove(courseId);
-    const detail = await this.fetchCourseDetail(courseId);
-    return this.importCourseDetail(detail, { id: courseId });
   }
 
   private async fetchCourseDetail(courseId: string): Promise<RownativeCourseFile> {
@@ -607,7 +562,6 @@ export class RownativeService {
     // take half a minute; the course is in My routes on its gate chain (or
     // its own line) at once, and the lookup refines it in the background.
     const geometry = await resolveCourseGeometry(course, {
-      attachedTrack: this.tracks.getCoordinates(courseId),
       osmProvider: null,
     });
 
@@ -640,6 +594,6 @@ export class RownativeService {
 export const rownativeService = new RownativeService(
   undefined,
   undefined,
-  undefined,
   new OsmWaterwayPathProvider((input, init) => globalThis.fetch(input, init), { waterCache: overpassWaterCache }),
+  { bundles: landscapeBundleLoader },
 );

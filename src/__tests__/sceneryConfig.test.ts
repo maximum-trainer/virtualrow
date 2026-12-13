@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   SCENERY_PROFILES,
   type SceneryProfileConfig,
-} from '../components/rower3d/sceneryConfig';
+} from '../lib/scene/sceneryConfig';
 import {
   getSegmentSceneryProfile,
   BASE_BUILDING_HEIGHT,
-} from '../components/rower3d/segmentScenery';
+} from '../lib/scene/segmentScenery';
 import type { SceneryProfile } from '../lib/adapters/routeEnrichmentService';
 import type { RouteEnrichmentData } from '../lib/adapters/routeEnrichmentService';
 

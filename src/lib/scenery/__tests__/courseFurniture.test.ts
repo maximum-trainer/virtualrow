@@ -1,66 +1,82 @@
-// #689 — courseFurniture now places lane buoys every 250 m on both
-// sides, inclusive of the start and finish lines. Companion to the
-// #688 shadow-caster exemption that keeps the extra buoy meshes out
-// of the shadow-depth pass.
+// #1183 (RV2-07) — the course is marked at its ends and every 500 m: an
+// orange start line, a blue/green/yellow/red finish line, a gantry and a
+// tower on each bank at the finish, a stakeboat each side at the start, a
+// bank board plus a white buoy pair at each 500 m. The full-width rows of
+// lane buoys every 250 m (#689) are gone.
 
 import { describe, expect, it } from 'vitest';
 import {
   courseFurniture,
+  DISTANCE_BUOY_COLOURS,
   DISTANCE_POST_INTERVAL_METERS,
-  LANE_BUOY_INTERVAL_METERS,
-  MAX_LANE_BUOY_SLOTS,
+  FINISH_BUOY_COLOURS,
+  GANTRY_TILE_METRES,
+  LINE_BUOY_SPACING_METRES,
   placeFurniture,
   routeExtras,
+  START_BUOY_COLOURS,
+  BUOY_LANE_HALF_WIDTH_METRES,
 } from '../courseFurniture';
-import type { RouteCurve } from '../../renderer/math/curve';
+import { keepClearHalfWidth } from '../laneClearance';
+import { RouteCurve } from '../../renderer/math/curve';
+import { vec3 } from '../../renderer/math/vec3';
 
-describe('#689 courseFurniture — 250 m lane-buoy cadence', () => {
-  it('exposes the 250 m lane-buoy cadence and the 500-slot safety cap', () => {
-    expect(LANE_BUOY_INTERVAL_METERS).toBe(250);
-    expect(DISTANCE_POST_INTERVAL_METERS).toBe(500);
-    expect(MAX_LANE_BUOY_SLOTS).toBe(500);
-  });
+/** A straight 2 km course along −Z. */
+const straight = (): RouteCurve => new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -2000)], false);
 
+describe('#1183 courseFurniture — start, finish and distance marks', () => {
   it('places a flagpole on each bank at start and finish', () => {
     const items = courseFurniture(2000);
-    const startFlags = items.filter(
-      (it) => it.id === 'a12-regatta-flagpole' && it.progress === 0,
-    );
-    const finishFlags = items.filter(
-      (it) => it.id === 'a12-regatta-flagpole' && it.progress === 1,
-    );
+    const startFlags = items.filter((it) => it.id === 'a12-regatta-flagpole' && it.progress === 0);
+    const finishFlags = items.filter((it) => it.id === 'a12-regatta-flagpole' && it.progress === 1);
     expect(startFlags.map((it) => it.side).sort()).toEqual(['left', 'right']);
     expect(finishFlags.map((it) => it.side).sort()).toEqual(['left', 'right']);
   });
 
-  it('places lane buoys every 250 m on both sides, inclusive of start and finish', () => {
-    const items = courseFurniture(2000);
-    const buoys = items.filter((it) => it.kind === 'buoy');
-    // 2000 / 250 = 8 slots → 9 progress points (0, 0.125, 0.25, …, 1.0)
-    // × 2 sides = 18 buoys.
-    expect(buoys).toHaveLength(18);
-    const bySide = new Map<string, number[]>([
-      ['left', []],
-      ['right', []],
-    ]);
-    for (const b of buoys) bySide.get(b.side)?.push(b.progress);
-    const left = bySide.get('left')!.sort((a, b) => a - b);
-    const right = bySide.get('right')!.sort((a, b) => a - b);
-    expect(left).toEqual(right);
-    const expected = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
-    expect(left.map((p) => Number(p.toFixed(6)))).toEqual(expected);
+  it('drops the 250 m full-width buoy rows: buoys only at the ends and with each distance board (FR5)', () => {
+    const items = courseFurniture(6000);
+    const buoyProgress = new Set(
+      items.filter((it) => it.kind === 'buoy' || it.kind === 'buoy-line').map((it) => Number(it.progress.toFixed(6))),
+    );
+    const boards = items.filter((it) => it.id === 'a07-distance-marker-post').map((it) => Number(it.progress.toFixed(6)));
+    expect([...buoyProgress].sort((x, y) => x - y)).toEqual([0, ...boards, 1].sort((x, y) => x - y));
+    // 250 m marks are gone.
+    expect(buoyProgress.has(Number((250 / 6000).toFixed(6)))).toBe(false);
   });
 
-  it('places the right number of buoys on a 6 km route', () => {
-    // Willowbrook demo-adjacent: 6 000 / 250 = 24 slots → 25 progress
-    // points × 2 sides = 50 buoys. The scene reads as a marked rowing
-    // lane for the whole route, not just the two ends.
-    const items = courseFurniture(6_000);
-    const buoys = items.filter((it) => it.kind === 'buoy');
-    expect(buoys).toHaveLength(50);
-    // Start and finish still land at the extremes.
-    expect(buoys.some((b) => b.progress === 0 && b.side === 'left')).toBe(true);
-    expect(buoys.some((b) => b.progress === 1 && b.side === 'right')).toBe(true);
+  it('puts a bank board every 500 m (D4) with a white buoy pair at the lane edge', () => {
+    const items = courseFurniture(2000);
+    const boards = items.filter((it) => it.id === 'a07-distance-marker-post');
+    expect(boards.map((b) => b.progress)).toEqual([0.25, 0.5, 0.75]);
+    expect(DISTANCE_POST_INTERVAL_METERS).toBe(500);
+    for (const b of boards) {
+      const pair = items.filter((it) => it.kind === 'buoy' && it.progress === b.progress);
+      expect(pair.map((it) => it.side).sort()).toEqual(['left', 'right']);
+      for (const buoy of pair) expect(buoy.colours).toBe(DISTANCE_BUOY_COLOURS);
+    }
+  });
+
+  it('marks the start with an orange buoy line each side and a stakeboat each side (D3, FR4)', () => {
+    const items = courseFurniture(2000);
+    const lines = items.filter((it) => it.kind === 'buoy-line' && it.progress === 0);
+    expect(lines.map((it) => it.side).sort()).toEqual(['left', 'right']);
+    for (const l of lines) expect(l.colours).toBe(START_BUOY_COLOURS);
+    const stakeboats = items.filter((it) => it.id === 'a05-stakeboat-platform' && it.progress === 0);
+    expect(stakeboats.map((it) => it.side).sort()).toEqual(['left', 'right']);
+  });
+
+  it('marks the finish with a blue/green/yellow/red line, the gantry and a tower on each bank (D1, D3)', () => {
+    const items = courseFurniture(2000);
+    const lines = items.filter((it) => it.kind === 'buoy-line' && it.progress === 1);
+    expect(lines.map((it) => it.side).sort()).toEqual(['left', 'right']);
+    for (const l of lines) expect(l.colours).toBe(FINISH_BUOY_COLOURS);
+    expect(FINISH_BUOY_COLOURS).toHaveLength(4);
+    const legs = items.filter((it) => it.id === 'a13-finish-gantry-leg');
+    expect(legs.map((it) => it.side).sort()).toEqual(['left', 'right']);
+    expect(items.filter((it) => it.id === 'a14-finish-gantry-beam' && it.kind === 'overhead')).toHaveLength(1);
+    const towers = items.filter((it) => it.id === 'a06-finish-tower');
+    expect(towers.map((it) => it.side).sort()).toEqual(['left', 'right']);
+    for (const t of towers) expect(t.progress).toBe(1);
   });
 
   it('does not place anything on a zero-length route', () => {
@@ -69,32 +85,76 @@ describe('#689 courseFurniture — 250 m lane-buoy cadence', () => {
     expect(courseFurniture(Number.NaN)).toEqual([]);
   });
 
-  it('keeps the distance-post cadence and the finish tower untouched', () => {
-    const items = courseFurniture(2000);
-    const posts = items.filter((it) => it.id === 'a07-distance-marker-post');
-    expect(posts).toHaveLength(4);
-    for (const p of posts) {
-      expect(p.side).toBe('left');
-      expect(p.kind).toBe('furniture');
+  it('keeps an absurdly long course bounded', () => {
+    const items = courseFurniture(1_000_000);
+    expect(items.filter((it) => it.kind === 'buoy').length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe('#1183 placeFurniture — lines, gantry and towers on the water', () => {
+  const place = (halfWidth: number) =>
+    placeFurniture({ curve: straight(), routeMeters: 2000, shoreHalfWidth: () => halfWidth });
+
+  it.each([10, 20, 45])('lays each line from the lane edge to near the bank (half-width %d m)', (h) => {
+    const placed = place(h);
+    for (const progress of [0, 1]) {
+      for (const side of ['left', 'right'] as const) {
+        const offsets = placed
+          .filter((p) => p.id === 'a01-buoy-lane-sphere' && p.progress === progress && p.side === side)
+          .map((p) => Math.abs(p.position[0]))
+          .sort((a, b) => a - b);
+        expect(offsets.length).toBeGreaterThan(0);
+        expect(offsets[0]).toBeCloseTo(Math.min(BUOY_LANE_HALF_WIDTH_METRES, h - 1));
+        // The gap for the boat stays open: nothing inside the lane edge.
+        expect(offsets[0]).toBeGreaterThanOrEqual(Math.min(BUOY_LANE_HALF_WIDTH_METRES, h - 1) - 1e-6);
+        for (const o of offsets) expect(o).toBeLessThan(h);
+        for (let k = 1; k < offsets.length; k += 1) {
+          expect((offsets[k] ?? 0) - (offsets[k - 1] ?? 0)).toBeCloseTo(LINE_BUOY_SPACING_METRES);
+        }
+      }
     }
-    const towers = items.filter((it) => it.id === 'a06-finish-tower');
-    expect(towers).toHaveLength(1);
-    expect(towers[0].progress).toBe(1);
-    expect(towers[0].side).toBe('right');
   });
 
-  it('caps the two-sided buoy count under the pool budget on an absurdly long route', () => {
-    // A 1 000 km route at 250 m cadence would be 4 001 slots × 2 sides
-    // = 8 002 instances, way past the engine's 1024 pool. The stride-
-    // widening keeps the slot count ≤ MAX_LANE_BUOY_SLOTS so each
-    // model's instance buffer stays well inside the cap.
-    const items = courseFurniture(1_000_000);
-    const buoys = items.filter((it) => it.kind === 'buoy');
-    expect(buoys.length).toBeLessThanOrEqual(MAX_LANE_BUOY_SLOTS * 2);
-    // Start and finish still exist at the extremes even after stride
-    // widening.
-    expect(buoys.some((b) => b.progress === 0 && b.side === 'left')).toBe(true);
-    expect(buoys.some((b) => b.progress === 1 && b.side === 'right')).toBe(true);
+  it('colours the finish line blue, green, yellow, red outward and the start line orange', () => {
+    const placed = place(20);
+    const finish = placed
+      .filter((p) => p.id === 'a01-buoy-lane-sphere' && p.progress === 1 && p.side === 'right')
+      .sort((a, b) => a.position[0] - b.position[0]);
+    finish.forEach((b, k) => expect(b.tint).toBe(FINISH_BUOY_COLOURS[k % 4]));
+    const start = placed.filter((p) => p.id === 'a01-buoy-lane-sphere' && p.progress === 0);
+    for (const b of start) expect(b.tint).toBe(START_BUOY_COLOURS[0]);
+  });
+
+  it('spans the gantry beam leg to leg over the finish line, outside the racing corridor', () => {
+    const placed = place(20);
+    const legs = placed.filter((p) => p.id === 'a13-finish-gantry-leg');
+    expect(legs).toHaveLength(2);
+    for (const leg of legs) {
+      // AC "Finish is marked": within 2 m of progress 1.0, outside the corridor.
+      expect(Math.abs(leg.position[2] + 2000)).toBeLessThan(2);
+      expect(Math.abs(leg.position[0])).toBeGreaterThan(keepClearHalfWidth());
+      expect(Math.abs(leg.position[0])).toBeGreaterThan(20);
+    }
+    const span = Math.abs(legs[0]!.position[0] - legs[1]!.position[0]);
+    const tiles = placed.filter((p) => p.id === 'a14-finish-gantry-beam');
+    expect(tiles.length).toBe(Math.round(span / GANTRY_TILE_METRES));
+    const covered = tiles.reduce((sum, t) => sum + GANTRY_TILE_METRES * (t.scaleX ?? 1), 0);
+    expect(covered).toBeCloseTo(span);
+    for (const t of tiles) {
+      expect(t.kind).toBe('overhead');
+      expect(Math.abs(t.position[2] + 2000)).toBeLessThan(1e-3);
+    }
+  });
+
+  it('stands each finish tower on the line behind its gantry leg', () => {
+    const placed = place(20);
+    for (const side of ['left', 'right'] as const) {
+      const leg = placed.find((p) => p.id === 'a13-finish-gantry-leg' && p.side === side)!;
+      const tower = placed.find((p) => p.id === 'a06-finish-tower' && p.side === side)!;
+      expect(Math.abs(tower.position[0])).toBeGreaterThan(Math.abs(leg.position[0]) + 1);
+      expect(Math.sign(tower.position[0])).toBe(Math.sign(leg.position[0]));
+      expect(Math.abs(tower.position[2] + 2000)).toBeLessThan(2);
+    }
   });
 });
 
@@ -106,11 +166,11 @@ describe('#690 routeExtras — hand-authored per-route placements', () => {
     expect(routeExtras('some-unregistered-route')).toEqual([]);
   });
 
-  it('returns the Willowbrook demo extras for route id "1"', () => {
+  it('returns the Charles demo extras for route id "1"', () => {
     const extras = routeExtras('1');
     expect(extras.length).toBeGreaterThan(0);
     const ids = new Set(extras.map((e) => e.id));
-    // The Willowbrook author plot (see ROUTE_EXTRAS in courseFurniture.ts).
+    // The Charles author plot (see ROUTE_EXTRAS in courseFurniture.ts).
     expect(ids.has('b01-boathouse-new-england')).toBe(true);
     expect(ids.has('a03-pontoon-floating-dock')).toBe(true);
     expect(ids.has('c01-bridge-arch-masonry')).toBe(true);
@@ -118,7 +178,7 @@ describe('#690 routeExtras — hand-authored per-route placements', () => {
     expect(ids.has('b03-clubhouse-modern')).toBe(true);
   });
 
-  it('every Willowbrook extra sits inside [0, 1] progress and uses a bank side', () => {
+  it('every Charles extra sits inside [0, 1] progress and uses a bank side', () => {
     const extras = routeExtras('1');
     for (const extra of extras) {
       expect(extra.progress).toBeGreaterThanOrEqual(0);
@@ -263,7 +323,7 @@ describe('#909 — placeFurniture honours authored offset, orientation and scale
         },
       ],
     });
-    // The 250-m cadence also plants buoys; pick the authored one at 0.5.
+    // The 500 m board's buoy pair also lands at 0.5; pick the authored one.
     const buoys = placements.filter(
       (p) => p.id === 'a01-buoy-lane-sphere' && p.progress === 0.5 && p.side === 'right',
     );

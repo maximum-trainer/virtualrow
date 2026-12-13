@@ -21,7 +21,7 @@ describe('crew models under the deploy base', () => {
     // with the base in place.
     vi.stubEnv('BASE_URL', DEPLOY_BASE);
     vi.resetModules();
-    const { CREW_URL, crewModelUrl } = await import('../components/rower3d/crewModel');
+    const { CREW_URL, crewModelUrl } = await import('../lib/scene/crewModel');
 
     expect(CREW_URL.male).toBe('/virtualrow/app/assets/boat/scull-male.glb');
     expect(CREW_URL.female).toBe('/virtualrow/app/assets/boat/scull-female.glb');
@@ -31,7 +31,7 @@ describe('crew models under the deploy base', () => {
   it('is unchanged on a root deployment', async () => {
     vi.stubEnv('BASE_URL', '/');
     vi.resetModules();
-    const { CREW_URL } = await import('../components/rower3d/crewModel');
+    const { CREW_URL } = await import('../lib/scene/crewModel');
 
     expect(CREW_URL.male).toBe('/assets/boat/scull-male.glb');
   });
@@ -46,7 +46,7 @@ describe('scenery models under the deploy base', () => {
   it('prefixes every scenery path with the base', async () => {
     vi.stubEnv('BASE_URL', DEPLOY_BASE);
     vi.resetModules();
-    const { sceneryAssetPath } = await import('../components/rower3d/sceneryAssets');
+    const { sceneryAssetPath } = await import('../lib/scene/sceneryAssets');
 
     expect(sceneryAssetPath('e04-english-oak')).toBe(
       '/virtualrow/app/assets/scenery/tier-e/e04-english-oak.glb',
@@ -63,8 +63,8 @@ describe('every asset URL the app can build is a file that ships', () => {
   it('resolves each scenery and crew URL to a file in public/', async () => {
     vi.stubEnv('BASE_URL', DEPLOY_BASE);
     vi.resetModules();
-    const assets = await import('../components/rower3d/sceneryAssets');
-    const { CREW_URL } = await import('../components/rower3d/crewModel');
+    const assets = await import('../lib/scene/sceneryAssets');
+    const { CREW_URL } = await import('../lib/scene/crewModel');
 
     // Every id the tables can yield, from the tables themselves — so a model
     // added to a kit is covered without touching this test.
@@ -85,7 +85,7 @@ describe('every asset URL the app can build is a file that ships', () => {
 
     // One-off structures are constructible URLs too, and are not in any kit.
     // #542 AC1: the Svelte port lives in `src/lib/scenery/sceneryStructures.ts`
-    // now; the three.js version it replaced is gone.
+    // now; the pre-#542 version it replaced is gone.
     const structures = await import('../lib/scenery/sceneryStructures');
     [...structures.COURSE_FURNITURE.start, ...structures.COURSE_FURNITURE.finish].forEach((id) =>
       ids.add(id),

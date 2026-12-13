@@ -82,10 +82,19 @@ export const routeCurvatureAt = (
  * `gain = 60 m` makes a 1°/m bend (sharp for a river) roll by ~45° * tanh,
  * clamped to a maximum of 8° so even very tight corners don't tip over.
  */
+/**
+ * Default cap on the turn-induced roll in radians. Was 8° (#571); lowered
+ * to 2° for #1130 FR4 because 8° is a shell about to flip, not a shell
+ * turning. A sculler keeps the boat level; the small added stroke-synced
+ * balance roll in `boatMotion.boatBalanceRollRadians` carries the "the
+ * boat breathes" feel without pushing the hull into capsize territory.
+ */
+export const DEFAULT_MAX_ROLL_RADIANS = (2 * Math.PI) / 180;
+
 export const boatRollRadians = (
   curvature: number,
   gainMetres = 60,
-  maxRollRadians = (8 * Math.PI) / 180,
+  maxRollRadians = DEFAULT_MAX_ROLL_RADIANS,
 ): number => {
   if (!Number.isFinite(curvature) || curvature === 0) return 0;
   const soft = Math.atan(curvature * gainMetres);

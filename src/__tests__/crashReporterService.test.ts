@@ -179,10 +179,10 @@ describe('crashReporterService (#473)', () => {
 
   it('derives a stable signature from message + frame + UA prefix', () => {
     const sig = buildSignature({
-      errorSummary: { message: 'cannot read x', firstFrame: 'at useFrame' },
+      errorSummary: { message: 'cannot read x', firstFrame: 'at drawFrame' },
       userAgent: 'Mozilla/5.0 (X11; Linux)',
     });
-    expect(sig).toBe('cannot read x|at useFrame|Mozilla/5.0');
+    expect(sig).toBe('cannot read x|at drawFrame|Mozilla/5.0');
   });
 });
 

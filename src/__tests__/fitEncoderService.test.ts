@@ -126,7 +126,11 @@ describe('fitEncoderService (issue #221, R2)', () => {
     expect(decoded.laps).toHaveLength(3);
     expect(decoded.laps.map((lap) => Math.round(lap.totalDistance!))).toEqual([500, 500, 500]);
     expect(decoded.laps.map((lap) => lap.messageIndex)).toEqual([0, 1, 2]);
-    expect(decoded.laps.map((lap) => lap.avgHeartRate)).toEqual([130, 131, 132]);
+    // #1125 FR3 — lap HR is a time-weighted average over the lap's samples
+    // (the fixture's samples cover t=0..9 at HR=132, so the first lap reads
+    // 132), falling back to the split snapshot when the lap's window has no
+    // samples (second and third laps here, at HR 131 and 132).
+    expect(decoded.laps.map((lap) => lap.avgHeartRate)).toEqual([132, 131, 132]);
     expect(decoded.sessions[0].numLaps).toBe(3);
   });
 

@@ -15,6 +15,7 @@
  */
 
 import { GROUND_HAZE_END_M, GROUND_HAZE_START_M } from '../plan/groundPlane';
+import { MIST_BAND_TOP_M } from '../plan/conditionsLighting';
 import { WATER_BODY_COLOUR, WATER_F0, WATER_SPECULAR_POWER, waterSlopeWgsl } from '../plan/waterWaves';
 
 /**
@@ -52,6 +53,13 @@ struct ShadowUniforms {
  *
  * Uses hardware PCF via `textureSampleCompareLevel` (D4-a).
  */
+/**
+ * #1185 FR7 — the most a tree's shadow darkens the grass and bank: a fully
+ * shadowed ground fragment keeps 35 % of its direct sun, so a shadow reads
+ * as shade on a bright day rather than a black hole under the crown.
+ */
+export const GROUND_SHADOW_STRENGTH = 0.65;
+
 export const SAMPLE_SHADOW_WGSL = /* wgsl */ `
 fn shadowAtlasUv(index: u32, lightUv: vec2<f32>) -> vec2<f32> {
   // atlas layout: tiles arranged horizontally; tileSize texels each.
@@ -61,6 +69,13 @@ fn shadowAtlasUv(index: u32, lightUv: vec2<f32>) -> vec2<f32> {
 }
 
 fn sampleCascade(index: u32, worldPos: vec3<f32>) -> f32 {
+  return sampleCascadeKernel(index, worldPos, 0);
+}
+
+// #1185 FR7 — taps 0 is the one hardware-PCF tap; 1 averages a 3x3 of
+// them a texel apart, whose 2x2 bilinear footprints give a 2-3 texel
+// penumbra. Offsets stay inside the cascade's own tile of the atlas.
+fn sampleCascadeKernel(index: u32, worldPos: vec3<f32>, taps: i32) -> f32 {
   let clip = shadows.cascadeViewProj[index] * vec4<f32>(worldPos, 1.0);
   // Expect orthographic — w is 1.
   let proj = clip.xyz / clip.w;
@@ -76,10 +91,38 @@ fn sampleCascade(index: u32, worldPos: vec3<f32>) -> f32 {
   // already produces 0..1 (see mat4Ortho in cascadedShadows.ts), so there is
   // no GL-style remap here.
   let refDepth = proj.z - 0.0025;
-  return textureSampleCompareLevel(shadowAtlas, shadowCmp, atlasUv, refDepth);
+  if (taps == 0) {
+    return textureSampleCompareLevel(shadowAtlas, shadowCmp, atlasUv, refDepth);
+  }
+  let texel = vec2<f32>(1.0 / max(shadows.atlasWidth, 1.0), 1.0 / max(shadows.tileSize, 1.0));
+  let tiles = f32(max(shadows.cascadeCount, 1u));
+  let uMin = f32(index) / tiles + texel.x;
+  let uMax = (f32(index) + 1.0) / tiles - texel.x;
+  var sum = 0.0;
+  for (var dy = -1; dy <= 1; dy = dy + 1) {
+    for (var dx = -1; dx <= 1; dx = dx + 1) {
+      let uv = atlasUv + vec2<f32>(f32(dx), f32(dy)) * texel;
+      sum = sum + textureSampleCompareLevel(
+        shadowAtlas, shadowCmp,
+        vec2<f32>(clamp(uv.x, uMin, uMax), clamp(uv.y, texel.y, 1.0 - texel.y)),
+        refDepth,
+      );
+    }
+  }
+  return sum / 9.0;
 }
 
 fn sampleShadow(worldPos: vec3<f32>, viewSpaceZ: f32) -> f32 {
+  return sampleShadowKernel(worldPos, viewSpaceZ, 0);
+}
+
+// #1185 FR7 — the soft variant the ground takes. Shadows are drawn only at
+// medium and up, so it costs nothing below that.
+fn sampleShadowSoft(worldPos: vec3<f32>, viewSpaceZ: f32) -> f32 {
+  return sampleShadowKernel(worldPos, viewSpaceZ, 1);
+}
+
+fn sampleShadowKernel(worldPos: vec3<f32>, viewSpaceZ: f32, taps: i32) -> f32 {
   if (shadows.cascadeCount == 0u) {
     return 1.0;
   }
@@ -91,7 +134,7 @@ fn sampleShadow(worldPos: vec3<f32>, viewSpaceZ: f32) -> f32 {
       break;
     }
   }
-  let lit = sampleCascade(idx, worldPos);
+  let lit = sampleCascadeKernel(idx, worldPos, taps);
   // Soft handoff into the next cascade.
   if (idx + 1u < shadows.cascadeCount) {
     let splitHere = shadows.cascadeSplits[idx];
@@ -100,7 +143,7 @@ fn sampleShadow(worldPos: vec3<f32>, viewSpaceZ: f32) -> f32 {
     let blendStart = splitHere - span * (1.0 - shadows.cascadeBlendStartRatio);
     if (viewSpaceZ > blendStart) {
       let t = (viewSpaceZ - blendStart) / (splitHere - blendStart);
-      let litNext = sampleCascade(idx + 1u, worldPos);
+      let litNext = sampleCascadeKernel(idx + 1u, worldPos, taps);
       return mix(lit, litNext, clamp(t, 0.0, 1.0));
     }
   }
@@ -178,8 +221,56 @@ export const AERIAL_FOG_MAX = 0.55;
 export const AERIAL_FOG_DENSITY_PER_FOG_Y = 1.2;
 
 /** CPU mirror of `aerialFogAmount` in {@link AERIAL_FOG_WGSL}. */
+/** #1133 FR3 — the most ground mist hides, so the far water still reads. */
+export const GROUND_MIST_MAX = 0.75;
+
+/**
+ * #1133 FR3 — Dawn's ground mist: thickest at the water, gone at
+ * `MIST_BAND_TOP_M`, building with horizontal distance. Mirrors
+ * `groundMistAmount` in {@link AERIAL_FOG_WGSL}.
+ */
+export const groundMistAmount = (distMetres: number, fragY: number, density: number): number => {
+  if (density <= 0) return 0;
+  const t = Math.min(Math.max(fragY / MIST_BAND_TOP_M, 0), 1);
+  const band = 1 - t * t * (3 - 2 * t);
+  if (band <= 0) return 0;
+  return GROUND_MIST_MAX * band * (1 - Math.exp(-Math.max(distMetres, 0) * density));
+};
+
 export const aerialFogAmount = (distMetres: number, fogY: number): number =>
   AERIAL_FOG_MAX * (1 - Math.exp(-Math.max(distMetres - AERIAL_FOG_START_M, 0) * fogY * AERIAL_FOG_DENSITY_PER_FOG_Y));
+
+/** CPU mirror of `horizonAlpha` in {@link HORIZON_HAZE_WGSL}. */
+export const horizonAlpha = (distMetres: number): number => {
+  const t = Math.max(0, Math.min(1, (distMetres - GROUND_HAZE_START_M) / (GROUND_HAZE_END_M - GROUND_HAZE_START_M)));
+  const h = t * t * (3 - 2 * t);
+  return 1 - h * h;
+};
+
+/**
+ * #1221 / #1189 FR6 — how much of a kit model's own colour survives to the
+ * screen at `distMetres`, as `sceneryMesh.wgsl` draws it: the ground haze
+ * (`horizonAlpha`) times what the aerial fog leaves. `fogY` is `frame.fog.y`.
+ * 1 near the camera, 0 at `GROUND_HAZE_END_M` and beyond.
+ */
+export const sceneryFogTransmittance = (distMetres: number, fogY: number): number =>
+  horizonAlpha(distMetres) * (1 - aerialFogAmount(distMetres, fogY));
+
+/**
+ * #1221 — the distance at which {@link sceneryFogTransmittance} falls to
+ * `threshold`: past it, a kit model is lost in the haze. Bisection; the curve
+ * falls monotonically from 1 to 0 by `GROUND_HAZE_END_M`.
+ */
+export const sceneryFogVisibleMeters = (fogY: number, threshold: number): number => {
+  let lo = 0;
+  let hi = GROUND_HAZE_END_M;
+  for (let i = 0; i < 40; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (sceneryFogTransmittance(mid, fogY) >= threshold) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+};
 
 /** The #730 conditions block, for passes that did not declare it themselves. */
 export const LIGHTING_STRUCT_WGSL = /* wgsl */ `
@@ -192,6 +283,7 @@ struct Lighting {
   sunDisc: vec4<f32>,
   cloudTint: vec4<f32>,
   waterTint: vec4<f32>,
+  mist: vec4<f32>,
 };
 `;
 
@@ -210,9 +302,20 @@ const AERIAL_FOG_DENSITY_PER_FOG_Y: f32 = ${AERIAL_FOG_DENSITY_PER_FOG_Y.toFixed
 fn aerialFogAmount(dist: f32) -> f32 {
   return AERIAL_FOG_MAX * (1.0 - exp(-max(dist - AERIAL_FOG_START_M, 0.0) * frame.fog.y * AERIAL_FOG_DENSITY_PER_FOG_Y));
 }
+const GROUND_MIST_MAX: f32 = ${GROUND_MIST_MAX.toFixed(3)};
+// #1133 FR3 — ground mist in the 0..lighting.mist.y band; lighting.mist.x is
+// the density per metre (0 except Dawn).
+fn groundMistAmount(dist: f32, fragY: f32) -> f32 {
+  if (lighting.mist.x <= 0.0) {
+    return 0.0;
+  }
+  let band = 1.0 - smoothstep(0.0, lighting.mist.y, fragY);
+  return GROUND_MIST_MAX * band * (1.0 - exp(-max(dist, 0.0) * lighting.mist.x));
+}
 fn applyFog(col: vec3<f32>, toFrag: vec3<f32>) -> vec3<f32> {
   let f = aerialFogAmount(length(toFrag.xz));
-  if (f <= 0.0) {
+  // Near fragments skip the fog, unless (medium and up) Dawn's mist reaches them.
+  if (f <= 0.0 && (frame.fog.w < 0.5 || lighting.mist.x <= 0.0)) {
     return col;
   }
   let dir = normalize(vec3<f32>(toFrag.x, 0.0, toFrag.z) + vec3<f32>(1e-5, 0.0, 0.0));
@@ -230,7 +333,11 @@ fn applyFog(col: vec3<f32>, toFrag: vec3<f32>) -> vec3<f32> {
   let toward = max(dot(dir, normalize(vec3<f32>(s.x, 0.0, s.z) + vec3<f32>(1e-5, 0.0, 0.0))), 0.0);
   let mie = pow(toward, 8.0) * (1.0 - clamp(s.y * 2.0, 0.0, 1.0)) * 0.35;
   let inscatter = horizon + lighting.horizonWarm.rgb * mie;
-  return mix(col, inscatter, fc);
+  let fogged = mix(col, inscatter, fc);
+  // #1133 FR3 — Dawn's mist lies on the water: a pale, sun-warmed veil.
+  let mist = groundMistAmount(length(toFrag.xz), frame.camPos.y + toFrag.y);
+  let mistColour = mix(lighting.horizonCool.rgb, lighting.horizonWarm.rgb, 0.35 + mie);
+  return mix(fogged, mistColour, mist);
 }
 `;
 

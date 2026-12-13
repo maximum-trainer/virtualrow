@@ -4,6 +4,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { useSimServer, releaseSimServer, emitPm5 } from '../utils/sim-server';
 import { describeSceneHealth } from '../../src/lib/utils/sceneHealth';
+import { loadTestRoute } from './helpers/loadTestRoute';
 
 /**
  * Issue #301 — find out whether the tab really does die on a heavy traverse.
@@ -62,19 +63,6 @@ function serpentineCourse(points: number, lengthMeters: number, bends: number) {
   });
 }
 
-function geoJsonFile(name: string, coordinates: number[][]) {
-  return {
-    name: `${name}.geojson`,
-    mimeType: 'application/geo+json',
-    buffer: Buffer.from(
-      JSON.stringify({
-        type: 'Feature',
-        properties: { name },
-        geometry: { type: 'LineString', coordinates },
-      }),
-    ),
-  };
-}
 
 async function waitForDeviceConnected(page: Page, label: string) {
   await page.waitForFunction(
@@ -110,13 +98,7 @@ test('a 20 km course of 2000 points survives a heavy harness (#301)', async ({ p
   await page.goto('./');
 
   const name = 'Heavy Stress Course';
-  await page.getByRole('button', { name: 'Routes', exact: true }).click();
-  await page.getByRole('button', { name: /import a file/i }).click();
-  await page.getByLabel('Route name').fill(name);
-  await page
-    .locator('.route-import input[type="file"]')
-    .setInputFiles(geoJsonFile(name, serpentineCourse(POINTS, LENGTH_METERS, BENDS)));
-  await expect(page.locator('.route-map-info-overlay h2')).toContainText(name, { timeout: 60_000 });
+  await loadTestRoute(page, name, serpentineCourse(POINTS, LENGTH_METERS, BENDS), 60_000);
 
   await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');

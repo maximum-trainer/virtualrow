@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CREW_RIGS,
   OAR_RIG,
+  SPOON_CENTRE_RADIUS_M,
+  bladeSpoonPoint,
   catchSweep,
   crewPartTransform,
   crewStrokePose,
@@ -177,5 +179,37 @@ describe('crew stroke rig', () => {
     const scullElbow = apply(scullPartTransform('LeftArm_Upper', pose)!, rigToScull(r.elbow));
     expect(dist(scullElbow, rigToScull(rigElbow))).toBeLessThan(1e-5);
     expect(scullPartTransform('Hull', pose)).toBeUndefined();
+  });
+});
+
+/**
+ * #1165 — recovery drips leave the spoon, so the engine needs the spoon's
+ * position in scull space at any sweep. It sits on the far side of the gate
+ * from the hand, along the same shaft.
+ */
+describe('bladeSpoonPoint (#1165)', () => {
+  it.each(CREWS)('%s: the spoon is opposite the grip through the gate at every sweep', (crew) => {
+    for (const side of ['left', 'right'] as const) {
+      const gate: Vec3 = side === 'left' ? [-OAR_RIG.gate[0], OAR_RIG.gate[1], OAR_RIG.gate[2]] : OAR_RIG.gate;
+      for (const sweep of sweeps(crew)) {
+        const grip = gripPoint(crew, side, sweep);
+        const spoon = bladeSpoonPoint(side, sweep);
+        const g = [grip[0] - gate[0], grip[2] - gate[2]];
+        const b = [spoon[0] - gate[0], spoon[2] - gate[2]];
+        // Anti-parallel in plan view.
+        const cosAngle = (g[0] * b[0] + g[1] * b[1]) / (Math.hypot(g[0], g[1]) * Math.hypot(b[0], b[1]));
+        expect(cosAngle).toBeCloseTo(-1, 6);
+        expect(Math.hypot(b[0], b[1])).toBeCloseTo(SPOON_CENTRE_RADIUS_M, 6);
+      }
+    }
+  });
+
+  it('sits outboard, inside the rigged blade reach (2.78 m)', () => {
+    const left = bladeSpoonPoint('left', 0);
+    const right = bladeSpoonPoint('right', 0);
+    expect(left[0]).toBeLessThan(-2.3);
+    expect(right[0]).toBeGreaterThan(2.3);
+    expect(Math.abs(left[0])).toBeLessThan(2.78);
+    expect(left[2]).toBeCloseTo(right[2], 9);
   });
 });

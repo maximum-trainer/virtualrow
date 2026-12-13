@@ -8,11 +8,12 @@ struct SceneryMeshDepth {
   viewProj: mat4x4<f32>,
 };
 @group(0) @binding(0) var<uniform> cascade: SceneryMeshDepth;
-// The lit pass's 96 B instance record (#728); depth reads only `model`.
+// The lit pass's 112 B instance record (#728, #1142); depth reads only `model`.
 struct SceneryInstance {
   model: mat4x4<f32>,
   tint: vec4<f32>,
   fx: vec4<f32>,
+  paint: vec4<f32>,
 };
 @group(1) @binding(0) var<storage, read> instances: array<SceneryInstance>;
 

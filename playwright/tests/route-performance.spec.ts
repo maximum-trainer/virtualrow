@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
+import { loadTestRoute } from './helpers/loadTestRoute';
 
 /**
  * Issue #224 — the scene has to come up quickly whatever route is loaded, and
@@ -57,19 +58,6 @@ function loopCourse(points: number, radiusMeters: number) {
   });
 }
 
-function geoJsonFile(name: string, coordinates: number[][]) {
-  return {
-    name: `${name}.geojson`,
-    mimeType: 'application/geo+json',
-    buffer: Buffer.from(
-      JSON.stringify({
-        type: 'Feature',
-        properties: { name },
-        geometry: { type: 'LineString', coordinates },
-      }),
-    ),
-  };
-}
 
 async function waitForDeviceConnected(page: Page, deviceLabel: string) {
   await page.waitForFunction(
@@ -102,16 +90,7 @@ async function rowGeneratedCourse(
 
   await page.goto('./');
 
-  await page.getByRole('button', { name: 'Routes', exact: true }).click();
-  await page.getByRole('button', { name: /import a file/i }).click();
-  await page.getByLabel('Route name').fill(routeName);
-  await page
-    .locator('.route-import input[type="file"]')
-    .setInputFiles(geoJsonFile(routeName, coordinates));
-
-  await expect(page.locator('.route-map-info-overlay h2')).toContainText(routeName, {
-    timeout: 30_000,
-  });
+  await loadTestRoute(page, routeName, coordinates);
 
   await page.getByRole('button', { name: 'Connect PM5', exact: true }).click();
   await waitForDeviceConnected(page, 'Concept2 PM5');

@@ -1,8 +1,8 @@
 /**
  * The audio subscribers that turn a Sound-switched-on row into something you
- * can hear (#884, restoring #339's wiring after the React → SvelteKit cutover).
+ * can hear (#884, restoring #339's wiring after the pre-#542 → SvelteKit cutover).
  *
- * The React port of #339 carried three hooks and an effect: `useStrokeAudio`
+ * The pre-#542 port of #339 carried three hooks and an effect: `useStrokeAudio`
  * played a splash on each catch and finish, `useRaceCues` chirped the
  * countdown / "Row!" / finish, and `App.tsx` kept the water bed looping while
  * sound was on AND a workout was active. #542 P1 ported `AudioService` and
@@ -12,12 +12,12 @@
  * The three jobs live in one store so the layout owns one lifecycle:
  *   - Water bed: start / stop on `soundEnabled && sessionActive`.
  *   - Race cues: countdown number, go transition, finish, with the mid-row
- *     remount guard the React hook had.
+ *     remount guard the pre-#542 hook had.
  *   - Stroke splashes: driven by a local {@link StrokeClockState} keyed off the
  *     rower's cadence, firing on wrap-crossings so a 60 fps drive makes one
  *     splash, not forty (the same reason `useStrokeAudio` acted on transitions).
  *
- * Reduced motion suppresses the stroke splashes (#344), as the React hook did;
+ * Reduced motion suppresses the stroke splashes (#344), as the pre-#542 hook did;
  * the countdown and finish cues still play, because a countdown you cannot
  * hear is a countdown you have to watch for.
  */
@@ -106,7 +106,7 @@ export class SoundSubscriptions {
   // Water-bed lifecycle (App's `useEffect` on soundEnabled && isWorkoutActive).
   #waterOn = false;
 
-  // Race-cue state (React `useRaceCues`).
+  // Race-cue state (pre-#542 `useRaceCues`).
   #lastCount: number | null = null;
   #lastPhase: StartPhase | null = null;
   #announcedGo = false;

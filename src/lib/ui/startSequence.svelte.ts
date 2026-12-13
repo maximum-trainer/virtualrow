@@ -9,9 +9,9 @@
  * that noticed it — a software renderer draws about a frame a second, and a
  * count that waits for a frame starts a second late.
  *
- * The React hook derived the phase during render and scheduled the steps in an
+ * The pre-#542 hook derived the phase during render and scheduled the steps in an
  * effect keyed on the count. Here the owner calls {@link setInputs} from an
- * `$effect` whenever its reactive inputs change; the transition runs
+ * `$effect` whenever its rune-tracked inputs change; the transition runs
  * synchronously and the steps are scheduled with timers that a later input
  * change cancels. This keeps the store testable without a component (fake
  * timers + direct calls), mirroring the Row-screen stores.
@@ -23,7 +23,7 @@ export type { StartPhase };
 /**
  * Whether a reading from the erg is of someone rowing. A PM5 at rest reports
  * no stroke rate and no power; the first stroke gives it both. (Ported from
- * useStartSequence so this store pulls in no React.)
+ * useStartSequence so this store pulls in no UI framework.)
  */
 export const isStrokeReading = (
   data: { cadence?: number; power?: number } | null | undefined,

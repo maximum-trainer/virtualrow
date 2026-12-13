@@ -119,4 +119,8 @@ describe('canRefreshGeometry (#750 FR5)', () => {
     expect(canRefreshGeometry(route('a', { source: undefined }))).toBe(false);
     expect(canRefreshGeometry(route('a', { name: 'Lake Regatta' }))).toBe(false);
   });
+
+  it('is never offered for the bundled demo route, whose line is pinned (#1203)', () => {
+    expect(canRefreshGeometry(route('1', { externalId: '142' }))).toBe(false);
+  });
 });
