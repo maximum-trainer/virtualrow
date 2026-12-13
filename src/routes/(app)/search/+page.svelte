@@ -45,6 +45,9 @@
   import { sharedSpeedModeStore } from '$lib/ui/speedModeStore.svelte';
   import RownativeRouteImport from '$lib/ui/RownativeRouteImport.svelte';
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
+  import RoutePresenceCount from '$lib/ui/RoutePresenceCount.svelte';
+  import { PresenceCountsStore } from '$lib/ui/presenceCountsStore.svelte';
+  import { presenceCountsService } from '$lib/adapters/presenceCountsService';
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
   import type { RownativePreviewInput } from '$lib/utils/routePinClusters';
   import { routesInView, type MapView } from '$lib/utils/routesInView';
@@ -74,6 +77,14 @@
   // #1146 FR5 — the water state, persisted; Flat by default.
   const waterStateStore = sharedWaterStateStore();
   const speedModeStore = sharedSpeedModeStore();
+
+  // #438 FR6 — live rower counts per route, polled every 15 s while this
+  // screen is open and stopped when it leaves. Built with the presence flag
+  // (NFR6) or when a port is injected (tests); otherwise no request is made.
+  const presenceOn = typeof __VR_PRESENCE__ !== 'undefined' && __VR_PRESENCE__;
+  const countsPort = services.presenceCountsService ?? (presenceOn ? presenceCountsService : null);
+  const presenceCounts = countsPort ? new PresenceCountsStore({ port: countsPort }) : null;
+  $effect(() => presenceCounts?.bind());
 
   // The route whose config dialog is open (null when the dialog is closed).
   let dialogRoute = $state<WaterRoute | null>(null);
@@ -345,6 +356,10 @@
                 <span>{formatRouteDistanceKm(route.distance)}</span>
                 <span>•</span>
                 <span>{routeTimeText(route.distance)}</span>
+                {#if presenceCounts}
+                  <span>•</span>
+                  <RoutePresenceCount store={presenceCounts} routeId={route.id} />
+                {/if}
                 {#if extNote}
                   <span>•</span>
                   <span class="route-item-external-distance">{extNote}</span>
