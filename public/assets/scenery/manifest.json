@@ -1,5 +1,5 @@
 {
-  "totalBytes": 13389508,
+  "totalBytes": 13402188,
   "models": {
     "a01-buoy-lane-sphere": {
       "path": "assets/scenery/tier-a/a01-buoy-lane-sphere.glb",
@@ -6753,8 +6753,8 @@
     },
     "r-142-weeks-footbridge": {
       "path": "assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
-      "bytes": 48756,
-      "triangles": 4776,
+      "bytes": 55096,
+      "triangles": 5544,
       "compressed": true,
       "footprint": {
         "minX": -55.05,
@@ -6795,8 +6795,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/142/r-142-weeks-footbridge.lod0_hq.glb",
-        "bytes": 218284,
-        "triangles": 21232
+        "bytes": 178532,
+        "triangles": 17576
       }
     },
     "r-143-champlain-canal-riprap-bank": {
@@ -7639,8 +7639,8 @@
     },
     "r-166-weeks-footbridge": {
       "path": "assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
-      "bytes": 48756,
-      "triangles": 4776,
+      "bytes": 55096,
+      "triangles": 5544,
       "compressed": true,
       "footprint": {
         "minX": -55.05,
@@ -7681,8 +7681,8 @@
       },
       "lod0_hq": {
         "path": "assets/scenery/tier-r/166/r-166-weeks-footbridge.lod0_hq.glb",
-        "bytes": 218284,
-        "triangles": 21232
+        "bytes": 178532,
+        "triangles": 17576
       }
     },
     "r-168-fish-creek-hardwood-treeline": {

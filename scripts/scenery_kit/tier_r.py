@@ -139,8 +139,9 @@ def weeks_footbridge():
         body = body.cut(_arch_void(x0, x1, crown, W + 400))
     p.append((body, WEEKS_BRICK))
 
-    # Limestone: archivolts, keystones, cornice, plinths, medallions.
+    # Limestone: archivolts, keystones, cornice, plinths, medallion rims.
     stone = []
+    seals = []
     for x0, x1, crown in arches:
         stone.append(_archivolt(x0, x1, crown, trim).val())
         cx = (x0 + x1) / 2
@@ -152,9 +153,12 @@ def weeks_footbridge():
             stone.append(box(hi - lo + 2 * WEEKS_PROUD, trim, WEEKS_SPRING, ((lo + hi) / 2, 0, WEEKS_SPRING / 2)))
     for s in (-1, 1):
         pier = s * (WEEKS_PIER_IN + WEEKS_PIER_OUT) / 2
-        stone.append(_medallion(pier, 3_400, 1_350, trim + 80).val())        # state seal / VERITAS
-        stone.append(_medallion(s * 45_600, 2_350, 900, trim + 80).val())     # plain abutment roundel
+        for x, z, r in ((pier, 3_400, 1_350), (s * 45_600, 2_350, 900)):   # state seal / VERITAS; plain roundel
+            rim = _medallion(x, z, r, trim + 160).cut(_medallion(x, z, r - 220, trim + 200))
+            stone.append(rim.val())
+            seals.append(_medallion(x, z, r - 220, trim + 80).val())
     p.append((_compound(stone), WEEKS_LIMESTONE))
+    p.append((_compound(seals), WEEKS_GRANITE))     # the carved faces read darker than the rims
 
     # Water stain on the plinths.
     stain = []
@@ -183,13 +187,13 @@ def weeks_footbridge():
             balustrade.append(box(1_300, 460, 1_350, (x, y, weeks_deck(x) + 675)))
         balustrade.append(_band(-panel, panel, 0, WEEKS_RAIL_TOP, 380, y).val())
         if HQ:   # octagonal balusters near the camera
-            x = -WEEKS_OBELISK_X + 150
+            x = -WEEKS_OBELISK_X + 210
             while x < WEEKS_OBELISK_X:
                 if abs(x) > panel and all(abs(x - px) > 800 for px in pedestal_x):
                     z = weeks_deck(x) + 200
                     balusters.append(cq.Workplane("XY").workplane(offset=z).center(x, y)
-                                     .polygon(8, 190).extrude(750).val())
-                x += 300
+                                     .polygon(8, 180).extrude(750).val())
+                x += 420
         else:
             # Beyond the near cone a baluster is a pixel: the run between plinth
             # and rail reads as a shadowed screen, one recessed panel per side

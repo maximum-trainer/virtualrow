@@ -363,9 +363,11 @@ KIT_WOOD_HEX = {WOOD_TRUNK_BROAD, WOOD_TRUNK_CONIFER, WOOD_SHADE}
 
 # Weeks Footbridge (tier-r, measured 12-13): Harvard red-brown brick, pale
 # Indiana limestone trim, granite obelisks, black lamp posts with white
-# globes. Each is the `srgbHex` of an existing tier-r swatch in palette.json
-# (the exporter linearises), so the ≤24-colour snap moves no other model.
-WEEKS_BRICK = "#B28678"
+# globes. All but the brick are the `srgbHex` of an existing tier-r swatch in
+# palette.json (the exporter linearises), so the ≤24-colour snap leaves them
+# be; the brick is darker and redder than any swatch (the laptop render of the
+# nearest one read salmon against the photos' #7a4a40).
+WEEKS_BRICK = "#956256"
 WEEKS_LIMESTONE = "#CCC7BE"
 WEEKS_STAIN = "#585149"
 WEEKS_GRANITE = "#A29F9B"

@@ -3334,10 +3334,10 @@
     },
     "r-142-weeks-footbridge": {
       "path": "public/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb",
-      "bytesBefore": 748696,
-      "bytesAfter": 42552,
-      "trianglesBefore": 4808,
-      "trianglesAfter": 4776,
+      "bytesBefore": 864240,
+      "bytesAfter": 48536,
+      "trianglesBefore": 5576,
+      "trianglesAfter": 5544,
       "bounds": [
         -55050,
         -9.281464485866309e-13,
@@ -4405,10 +4405,10 @@
     },
     "r-166-weeks-footbridge": {
       "path": "public/assets/scenery/tier-r/166/r-166-weeks-footbridge.glb",
-      "bytesBefore": 748696,
-      "bytesAfter": 42552,
-      "trianglesBefore": 4808,
-      "trianglesAfter": 4776,
+      "bytesBefore": 864240,
+      "bytesAfter": 48536,
+      "trianglesBefore": 5576,
+      "trianglesAfter": 5544,
       "bounds": [
         -55050,
         -9.281464485866309e-13,
@@ -9059,10 +9059,10 @@
     },
     "r-142-weeks-footbridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/142/r-142-weeks-footbridge.lod0_hq.glb",
-      "bytesBefore": 3820720,
-      "bytesAfter": 186148,
-      "trianglesBefore": 21232,
-      "trianglesAfter": 21232,
+      "bytesBefore": 3061128,
+      "bytesAfter": 153484,
+      "trianglesBefore": 17576,
+      "trianglesAfter": 17576,
       "bounds": [
         -55050,
         -9.281464485866309e-13,
@@ -9535,10 +9535,10 @@
     },
     "r-166-weeks-footbridge.lod0_hq": {
       "path": "public/assets/scenery/tier-r/166/r-166-weeks-footbridge.lod0_hq.glb",
-      "bytesBefore": 3820720,
-      "bytesAfter": 186148,
-      "trianglesBefore": 21232,
-      "trianglesAfter": 21232,
+      "bytesBefore": 3061128,
+      "bytesAfter": 153484,
+      "trianglesBefore": 17576,
+      "trianglesAfter": 17576,
       "bounds": [
         -55050,
         -9.281464485866309e-13,
