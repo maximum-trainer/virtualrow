@@ -1,7 +1,7 @@
 // #1181 / Dan 12-13 — the landscape bake's error log.
 //
-// Every request the bake makes to Overpass, Open-Meteo or the rownative
-// mirror that fails (HTTP error, thrown fetch, a 200 that is not the answer)
+// Every request the bake makes to Overpass, Geofabrik, Open-Meteo or the
+// rownative mirror (and every osmium step) that fails (HTTP error, thrown fetch, a 200 that is not the answer)
 // is recorded on the course's report. After a run, the publish job turns the
 // shards' reports into one GitHub issue (label `landscape-bake-log`): its body
 // is the current list of problems to investigate, and each run adds a comment.
@@ -11,6 +11,8 @@
 
 /** Where a request went, as the log groups it. */
 export const classifySource = (url) => {
+  // Dan 12-13 (option 1): the local osmium steps of the Geofabrik extract path.
+  if (/^osmium:/i.test(String(url))) return 'osmium';
   let host = '';
   try {
     host = new URL(String(url)).host;
@@ -20,12 +22,14 @@ export const classifySource = (url) => {
   // VK Maps serves Overpass under a path (maps.vk.com/osm/tools/overpass/), not a host name.
   if (/overpass/i.test(host) || /\/overpass\//i.test(String(url))) return 'overpass';
   if (/open-meteo/i.test(host)) return 'open-meteo';
+  if (/(^|\.)geofabrik\.de$/i.test(host)) return 'geofabrik';
   if (/raw\.githubusercontent\.com$|github\.com$/i.test(host) || /rownative/i.test(String(url))) return 'rownative';
   return 'other';
 };
 
 /** Host and path of a URL, without its query (Open-Meteo puts hundreds of coordinates there). */
 export const endpointOf = (url) => {
+  if (/^osmium:/i.test(String(url))) return String(url);
   try {
     const u = new URL(String(url));
     return `${u.host}${u.pathname}`;

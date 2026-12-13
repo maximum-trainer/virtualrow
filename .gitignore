@@ -151,3 +151,6 @@ assets-src/scenery/renders/
 .dev.vars
 # Windows
 desktop.ini
+
+# Geofabrik downloads and osmium extracts of the landscape bake (scripts/osmLocal)
+.osm-cache/
