@@ -29,6 +29,7 @@ import { WorkoutService } from '../../lib/adapters/workoutService';
 import { WorkoutProgressController } from '../../lib/utils/workoutProgress';
 import { encodeSession } from '../../lib/adapters/fitEncoderService';
 import { ReadingNormaliser } from '../../lib/domain/rowReading';
+import { ForceCurveAssembler, decodeForceCurvePacket } from '../../lib/adapters/forceCurveAssembler';
 
 /** PM5 rowing-service characteristic UUIDs we accept in a recording. */
 export const PM5_CHARACTERISTICS = {
@@ -38,7 +39,16 @@ export const PM5_CHARACTERISTICS = {
   strokeData: 'ce060035-43e5-11e4-916c-0800200c9a66',
   additionalStrokeData: 'ce060036-43e5-11e4-916c-0800200c9a66',
   endOfWorkoutSummary: 'ce060039-43e5-11e4-916c-0800200c9a66',
+  /** #1137: per-stroke force curve, force against time. */
+  forceCurve: 'ce06003d-43e5-11e4-916c-0800200c9a66',
+  /** #1109: force against handle travel (2026 firmware). */
+  forceCurveDistance: 'ce060043-43e5-11e4-916c-0800200c9a66',
 } as const;
+
+const FORCE_CURVE_UUIDS: readonly string[] = [
+  PM5_CHARACTERISTICS.forceCurve,
+  PM5_CHARACTERISTICS.forceCurveDistance,
+];
 
 const SHORT_CODE_TO_UUID: Readonly<Record<string, string>> = {
   '0x0031': PM5_CHARACTERISTICS.generalStatus,
@@ -47,6 +57,8 @@ const SHORT_CODE_TO_UUID: Readonly<Record<string, string>> = {
   '0x0035': PM5_CHARACTERISTICS.strokeData,
   '0x0036': PM5_CHARACTERISTICS.additionalStrokeData,
   '0x0039': PM5_CHARACTERISTICS.endOfWorkoutSummary,
+  '0x003d': PM5_CHARACTERISTICS.forceCurve,
+  '0x0043': PM5_CHARACTERISTICS.forceCurveDistance,
 };
 
 /** The pm5-base event type each characteristic's listener reports. */
@@ -226,6 +238,9 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
   let lastPm5Data: PM5Data | null = null;
 
   for (const frame of frames) {
+    // Force-curve packets are reassembled per stroke (see
+    // forceCurvesFromRecording); they carry no distance or time.
+    if (FORCE_CURVE_UUIDS.includes(resolveCharacteristicUuid(frame.char))) continue;
     const fields = parseFrame(frame, parser);
     const partial = pm5MessageToData(fields, MESSAGE_TYPE_BY_UUID[resolveCharacteristicUuid(frame.char)]);
     if (partial.distance == null || partial.elapsedTime == null) {
@@ -275,4 +290,51 @@ export function replaySession(recording: PM5Recording, opts: ReplayOptions = {})
 
   const fit = encodeSession(ended);
   return { session: ended, progress: lastProgress, fit };
+}
+
+/** One stroke's force curve from a recording, next to the PM5's own stroke figures. */
+export interface RecordedForceCurve {
+  /** When the curve's last packet arrived, seconds from the recording start. */
+  readonly t: number;
+  /** Points the PM5 declared across the curve's packets (the header word counts). */
+  readonly declaredPoints: number;
+  /** The reassembled curve, Newtons. */
+  readonly curve: readonly number[];
+  /** peakDriveForce (N) from the 0x0035 stroke-data frame nearest in time, if any. */
+  readonly peakDriveForce: number | null;
+}
+
+/**
+ * #1137: reassemble every 0x003D curve in a recording with the app's own
+ * decoder and assembler, and pair each with the nearest 0x0035 stroke-data
+ * frame so a test can compare the curve's peak with the PM5's peak force.
+ */
+export function forceCurvesFromRecording(recording: PM5Recording): RecordedForceCurve[] {
+  const parser = makeParser();
+  const frames = [...recording.frames].sort((a, b) => a.t - b.t);
+  const strokes: { t: number; peak: number }[] = [];
+  for (const frame of frames) {
+    if (resolveCharacteristicUuid(frame.char) !== PM5_CHARACTERISTICS.strokeData) continue;
+    const peak = parseFrame(frame, parser).peakDriveForce;
+    if (typeof peak === 'number' && peak > 0) strokes.push({ t: frame.t, peak });
+  }
+
+  const assembler = new ForceCurveAssembler();
+  const out: RecordedForceCurve[] = [];
+  let declared = 0;
+  for (const frame of frames) {
+    if (resolveCharacteristicUuid(frame.char) !== PM5_CHARACTERISTICS.forceCurve) continue;
+    const packet = decodeForceCurvePacket(hexToBytes(frame.hex));
+    if (!packet) continue;
+    const headerWords = (hexToBytes(frame.hex)[0] ?? 0) & 0x0f;
+    declared = packet.sequence === 0 ? headerWords : declared + headerWords;
+    const curve = assembler.ingest(packet);
+    if (!curve) continue;
+    let nearest: { t: number; peak: number } | null = null;
+    for (const s of strokes) {
+      if (!nearest || Math.abs(s.t - frame.t) < Math.abs(nearest.t - frame.t)) nearest = s;
+    }
+    out.push({ t: frame.t, declaredPoints: declared, curve, peakDriveForce: nearest?.peak ?? null });
+  }
+  return out;
 }
