@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "writtenAt": "2026-12-13T08:02:47.232Z",
+ "writtenAt": "2026-12-13T12:38:08.289Z",
  "courses": {
   "1": {
    "bakedAt": "2026-12-12T13:40:20.674Z",
@@ -8,6 +8,14 @@
    "bytes": 1716207,
    "gzBytes": 328258,
    "waterway": true,
+   "landscape": true
+  },
+  "3": {
+   "bakedAt": "2026-12-13T11:30:32.351Z",
+   "sourceSha": "28ce195a46be5937",
+   "bytes": 512751,
+   "gzBytes": 102061,
+   "waterway": false,
    "landscape": true
   },
   "4": {
@@ -26,11 +34,27 @@
    "waterway": true,
    "landscape": true
   },
+  "6": {
+   "bakedAt": "2026-12-13T12:10:45.331Z",
+   "sourceSha": "914e9e76a7d630e1",
+   "bytes": 1527359,
+   "gzBytes": 257049,
+   "waterway": true,
+   "landscape": true
+  },
   "7": {
    "bakedAt": "2026-12-12T15:18:34.149Z",
    "sourceSha": "b31e1ca48668e89e",
    "bytes": 1912743,
    "gzBytes": 358521,
+   "waterway": true,
+   "landscape": true
+  },
+  "8": {
+   "bakedAt": "2026-12-13T12:10:14.373Z",
+   "sourceSha": "5d60a69cd1a16cfa",
+   "bytes": 1096758,
+   "gzBytes": 219962,
    "waterway": true,
    "landscape": true
   },
@@ -214,11 +238,27 @@
     "buildings": 2202
    }
   },
+  "37": {
+   "bakedAt": "2026-12-13T11:50:37.777Z",
+   "sourceSha": "1dabaa9cb770d50a",
+   "bytes": 899762,
+   "gzBytes": 176314,
+   "waterway": false,
+   "landscape": true
+  },
   "41": {
    "bakedAt": "2026-12-12T17:07:39.642Z",
    "sourceSha": "dceb4ea2165bb35b",
    "bytes": 626394,
    "gzBytes": 116196,
+   "waterway": true,
+   "landscape": true
+  },
+  "42": {
+   "bakedAt": "2026-12-13T11:37:29.629Z",
+   "sourceSha": "cbeaf1f11ed6d4d5",
+   "bytes": 642202,
+   "gzBytes": 118343,
    "waterway": true,
    "landscape": true
   },
@@ -260,6 +300,17 @@
    "waterway": false,
    "landscape": true
   },
+  "49": {
+   "bakedAt": "2026-12-13T12:02:38.669Z",
+   "sourceSha": "241c3c09236c0df3",
+   "bytes": 2384354,
+   "gzBytes": 408939,
+   "waterway": true,
+   "landscape": true,
+   "trimmed": {
+    "buildings": 914
+   }
+  },
   "50": {
    "bakedAt": "2026-12-12T17:14:55.379Z",
    "sourceSha": "5bafaf85460ee726",
@@ -267,6 +318,17 @@
    "gzBytes": 220131,
    "waterway": true,
    "landscape": true
+  },
+  "51": {
+   "bakedAt": "2026-12-13T11:44:52.956Z",
+   "sourceSha": "ab46e6a4ee693915",
+   "bytes": 2777329,
+   "gzBytes": 532892,
+   "waterway": true,
+   "landscape": true,
+   "trimmed": {
+    "buildings": 3903
+   }
   },
   "56": {
    "bakedAt": "2026-12-12T15:11:11.750Z",
@@ -286,6 +348,14 @@
    "trimmed": {
     "buildings": 2741
    }
+  },
+  "58": {
+   "bakedAt": "2026-12-13T11:17:44.330Z",
+   "sourceSha": "68d6ebfea66fa529",
+   "bytes": 646355,
+   "gzBytes": 130432,
+   "waterway": true,
+   "landscape": true
   },
   "61": {
    "bakedAt": "2026-12-13T07:30:09.264Z",
@@ -309,6 +379,14 @@
     "buildings": 2383
    }
   },
+  "67": {
+   "bakedAt": "2026-12-13T12:00:28.445Z",
+   "sourceSha": "368abf12c3a4c4c3",
+   "bytes": 1483974,
+   "gzBytes": 285619,
+   "waterway": false,
+   "landscape": true
+  },
   "69": {
    "bakedAt": "2026-12-12T15:18:27.953Z",
    "sourceSha": "4940b11dec5fcd6a",
@@ -331,6 +409,14 @@
    "bytes": 249544,
    "gzBytes": 51620,
    "waterway": false,
+   "landscape": true
+  },
+  "73": {
+   "bakedAt": "2026-12-13T12:19:44.750Z",
+   "sourceSha": "d987f8e975d91ec7",
+   "bytes": 1336329,
+   "gzBytes": 250047,
+   "waterway": true,
    "landscape": true
   },
   "78": {
@@ -373,11 +459,27 @@
    "waterway": false,
    "landscape": true
   },
+  "88": {
+   "bakedAt": "2026-12-13T12:30:28.505Z",
+   "sourceSha": "1eaa696a6a6712c5",
+   "bytes": 908694,
+   "gzBytes": 135256,
+   "waterway": false,
+   "landscape": true
+  },
   "90": {
    "bakedAt": "2026-12-12T17:29:51.261Z",
    "sourceSha": "a4bcde91a0c4017c",
    "bytes": 1653884,
    "gzBytes": 309680,
+   "waterway": true,
+   "landscape": true
+  },
+  "93": {
+   "bakedAt": "2026-12-13T12:17:42.023Z",
+   "sourceSha": "69f1c4d36a50013c",
+   "bytes": 92967,
+   "gzBytes": 16294,
    "waterway": true,
    "landscape": true
   },
@@ -407,6 +509,14 @@
    "trimmed": {
     "buildings": 2383
    }
+  },
+  "99": {
+   "bakedAt": "2026-12-13T12:37:13.298Z",
+   "sourceSha": "21b970579eff19cb",
+   "bytes": 1319702,
+   "gzBytes": 248976,
+   "waterway": false,
+   "landscape": true
   },
   "102": {
    "bakedAt": "2026-12-12T13:40:20.349Z",
@@ -554,6 +664,17 @@
    "landscape": true,
    "trimmed": {
     "buildings": 3737
+   }
+  },
+  "147": {
+   "bakedAt": "2026-12-13T11:21:42.306Z",
+   "sourceSha": "944ffc8a1009ab1b",
+   "bytes": 2442194,
+   "gzBytes": 409526,
+   "waterway": true,
+   "landscape": true,
+   "trimmed": {
+    "buildings": 614
    }
   },
   "149": {
@@ -740,6 +861,14 @@
    "bytes": 826766,
    "gzBytes": 163561,
    "waterway": false,
+   "landscape": true
+  },
+  "194": {
+   "bakedAt": "2026-12-13T11:29:12.090Z",
+   "sourceSha": "6ffc9f2709fb8ea0",
+   "bytes": 1177022,
+   "gzBytes": 230226,
+   "waterway": true,
    "landscape": true
   },
   "195": {
@@ -944,6 +1073,14 @@
    "waterway": true,
    "landscape": true
   },
+  "232": {
+   "bakedAt": "2026-12-13T11:12:57.378Z",
+   "sourceSha": "fb2f230198e3acb6",
+   "bytes": 781189,
+   "gzBytes": 155147,
+   "waterway": false,
+   "landscape": true
+  },
   "233": {
    "bakedAt": "2026-12-12T16:01:36.977Z",
    "sourceSha": "bd1b5b4aaa502c0d",
@@ -974,6 +1111,14 @@
     "buildings": 316
    }
   },
+  "238": {
+   "bakedAt": "2026-12-13T11:09:41.983Z",
+   "sourceSha": "049aa9e3f53af7fc",
+   "bytes": 508784,
+   "gzBytes": 104046,
+   "waterway": false,
+   "landscape": true
+  },
   "243": {
    "bakedAt": "2026-12-13T06:39:19.436Z",
    "sourceSha": "bf02d529b271b291",
@@ -995,6 +1140,14 @@
    "sourceSha": "cb235b77c0269e59",
    "bytes": 941450,
    "gzBytes": 168426,
+   "waterway": true,
+   "landscape": true
+  },
+  "247": {
+   "bakedAt": "2026-12-13T11:22:33.993Z",
+   "sourceSha": "47bee64a584f2277",
+   "bytes": 1126476,
+   "gzBytes": 217850,
    "waterway": true,
    "landscape": true
   },
@@ -1025,6 +1178,14 @@
     "buildings": 2034
    }
   },
+  "256": {
+   "bakedAt": "2026-12-13T11:09:15.807Z",
+   "sourceSha": "0114e2e2c5892df1",
+   "bytes": 920811,
+   "gzBytes": 168735,
+   "waterway": false,
+   "landscape": true
+  },
   "257": {
    "bakedAt": "2026-12-12T14:52:06.451Z",
    "sourceSha": "9d92d7f8672bb1d9",
@@ -1043,6 +1204,44 @@
    "landscape": true,
    "trimmed": {
     "buildings": 3345
+   }
+  },
+  "259": {
+   "bakedAt": "2026-12-13T11:31:08.635Z",
+   "sourceSha": "923ec506f13e5b0a",
+   "bytes": 823016,
+   "gzBytes": 159742,
+   "waterway": false,
+   "landscape": true
+  },
+  "260": {
+   "bakedAt": "2026-12-13T11:40:37.278Z",
+   "sourceSha": "5b46fb1078aab8b4",
+   "bytes": 2319470,
+   "gzBytes": 409293,
+   "waterway": true,
+   "landscape": true,
+   "trimmed": {
+    "buildings": 9504
+   }
+  },
+  "261": {
+   "bakedAt": "2026-12-13T11:15:00.155Z",
+   "sourceSha": "1df2eccecd11f112",
+   "bytes": 862353,
+   "gzBytes": 164583,
+   "waterway": true,
+   "landscape": true
+  },
+  "262": {
+   "bakedAt": "2026-12-13T11:08:34.305Z",
+   "sourceSha": "e8696586089c39cd",
+   "bytes": 6172100,
+   "gzBytes": 1036993,
+   "waterway": true,
+   "landscape": true,
+   "trimmed": {
+    "buildings": 4293
    }
   },
   "263": {
@@ -1078,6 +1277,17 @@
     "buildings": 1963
    }
   },
+  "266": {
+   "bakedAt": "2026-12-13T11:37:15.071Z",
+   "sourceSha": "3a38d940151ed69a",
+   "bytes": 4384345,
+   "gzBytes": 746471,
+   "waterway": true,
+   "landscape": true,
+   "trimmed": {
+    "buildings": 9491
+   }
+  },
   "267": {
    "bakedAt": "2026-12-12T17:06:29.628Z",
    "sourceSha": "24f0572ab08b26f2",
@@ -1098,6 +1308,17 @@
    "landscape": true,
    "trimmed": {
     "buildings": 4106
+   }
+  },
+  "269": {
+   "bakedAt": "2026-12-13T11:24:04.562Z",
+   "sourceSha": "a12ab566203c3fad",
+   "bytes": 2136337,
+   "gzBytes": 408308,
+   "waterway": true,
+   "landscape": true,
+   "trimmed": {
+    "buildings": 3450
    }
   },
   "270": {
@@ -1132,6 +1353,14 @@
    "sourceSha": "18efe41d75042583",
    "bytes": 843019,
    "gzBytes": 158019,
+   "waterway": true,
+   "landscape": true
+  },
+  "276": {
+   "bakedAt": "2026-12-13T11:44:10.750Z",
+   "sourceSha": "d8d06ffdbf712c3f",
+   "bytes": 502792,
+   "gzBytes": 88376,
    "waterway": true,
    "landscape": true
   }
