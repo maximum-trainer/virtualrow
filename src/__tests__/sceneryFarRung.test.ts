@@ -62,6 +62,14 @@ describe('far tree rung (#1184 FR1)', () => {
     expect(missing).toEqual([]);
   });
 
+  it('ships meshopt-compressed like every other kit model (#870 short-row budget)', () => {
+    const uncompressed = fs
+      .readdirSync(TIER_E)
+      .filter((f) => f.endsWith('.far.glb'))
+      .filter((f) => !JSON.stringify(readJson(path.join(TIER_E, f))).includes('EXT_meshopt_compression'));
+    expect(uncompressed).toEqual([]);
+  });
+
   it('is a crown of at most 24 triangles plus a trunk', () => {
     for (const id of mainTrees) {
       const file = path.join(TIER_E, `${id}.far.glb`);
