@@ -49,7 +49,11 @@
     "verify:staged": "node scripts/tdd-guard.mjs",
     "db:migrate": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --local",
     "db:migrate:remote": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --remote",
-    "db:create-migration": "cd workers/api && npx wrangler d1 migrations create virtualrow-dev"
+    "db:create-migration": "cd workers/api && npx wrangler d1 migrations create virtualrow-dev",
+    "audit:scenery-palette": "node scripts/audit-scenery-palette.mjs",
+    "build:scenery-hq": "node scripts/build-scenery-hq-from-mesh.mjs",
+    "record:biome-fixtures": "vite-node scripts/record-biome-fixtures.ts",
+    "record:osm-buildings": "node scripts/record-osm-buildings.mjs"
   },
   "dependencies": {
     "chart.js": "^4.5.1",

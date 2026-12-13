@@ -4,9 +4,8 @@ name: llm-cad rowers (monthly)
 #
 # The CadQuery scaffold in `scripts/build_crew.py` and the box-baker in
 # `scripts/build-boat-mesh.mjs` are deterministic — the LLM step is scoped
-# to proportion tuning (per `prompts/rower-generation/README.md`), bounded
-# by the baker's inline min/max asserts. On a run with the API key set,
-# this workflow regenerates both bins, diffs them, and opens a PR via
+# to proportion tuning, bounded by the baker's inline min/max asserts. On a
+# run with the API key set, this workflow regenerates both bins, diffs them, and opens a PR via
 # `peter-evans/create-pull-request` with the `rower-generation` label.
 # Without the key the step emits a note to the step summary and the
 # workflow succeeds — the convention from the project's other optional
@@ -131,7 +130,6 @@ jobs:
 
             Reference style: `${{ inputs.style || 'biketerra' }}`.
             Baker: `npm run build:crew` (`scripts/build-boat-mesh.mjs`).
-            Prompt bundle: `prompts/rower-generation/`.
 
             The engine's contract test (`src/__tests__/engineCrewMeshContract.test.ts`)
             gates the regenerate against the AC3 width ratio and the NFR2 size cap;
