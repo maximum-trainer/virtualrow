@@ -685,7 +685,8 @@ describe('RouteEnrichmentService', () => {
       const enrichment = await service.enrichRoute(routeFixture);
 
       const calls = stub.overpassCalls();
-      expect(calls.map((c) => c.url)).toEqual([OVERPASS_API_URL, OVERPASS_API_URL]);
+      // #1327 FR4 — the first try alternates: water on kumi, scenery on the main instance.
+      expect(calls.map((c) => c.url)).toEqual([OVERPASS_MIRROR_URL, OVERPASS_API_URL]);
       expect(calls[0]!.query).toContain('way["waterway"]');
       expect(calls[0]!.query).not.toContain('"building"');
       expect(calls[1]!.query).toContain('way["building"](around:');
@@ -737,14 +738,16 @@ describe('RouteEnrichmentService', () => {
       expect(enrichment.towpaths).toBeUndefined();
     });
 
-    it('retries a failed query once on the mirror', async () => {
+    it('retries a failed query once on the other endpoint', async () => {
       const stub = createFetchStub({ primaryStatus: 504 });
       const service = new RouteEnrichmentService(stub.fetch, localStorage);
 
       const enrichment = await service.enrichRoute(routeFixture);
 
+      // Water starts on kumi and gets its answer; scenery starts on the
+      // failing main instance and moves to kumi (#1327 FR4).
       expect(stub.overpassCalls().map((c) => c.url)).toEqual([
-        OVERPASS_API_URL, OVERPASS_MIRROR_URL, OVERPASS_API_URL, OVERPASS_MIRROR_URL,
+        OVERPASS_MIRROR_URL, OVERPASS_API_URL, OVERPASS_MIRROR_URL,
       ]);
       expect(enrichment.source).toBe('network');
       expect(enrichment.waterBodyType).toBe('canal');
@@ -776,7 +779,7 @@ describe('RouteEnrichmentService', () => {
         const enrichment = await service.enrichRoute(routeFixture);
 
         expect(stub.overpassCalls().map((c) => c.url)).toEqual([
-          OVERPASS_API_URL, OVERPASS_MIRROR_URL, OVERPASS_API_URL, OVERPASS_MIRROR_URL,
+          OVERPASS_MIRROR_URL, OVERPASS_API_URL, OVERPASS_MIRROR_URL,
         ]);
         expect(enrichment.source).toBe('network');
         expect(enrichment.waterBodyType).toBe('canal');
@@ -811,7 +814,7 @@ describe('RouteEnrichmentService', () => {
         const enrichment = await service.enrichRoute(routeFixture);
 
         expect(stub.overpassCalls().map((c) => c.url)).toEqual([
-          OVERPASS_API_URL, OVERPASS_API_URL, OVERPASS_MIRROR_URL,
+          OVERPASS_MIRROR_URL, OVERPASS_API_URL, OVERPASS_MIRROR_URL,
         ]);
         expect(enrichment.source).toBe('network');
         expect(enrichment.waterWidthMeters).toBe(14);

@@ -36,6 +36,7 @@ import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProv
 import { WaterwayPathCache } from '../src/lib/adapters/waterwayPathCache';
 import { LandscapeService, OVERPASS_BAKE_TIMEOUT_S } from '../src/lib/adapters/landscapeService';
 import { readOverpassElements } from '../src/lib/adapters/overpassReply';
+import { OVERPASS_ENDPOINTS, createOverpassRotation } from '../src/lib/adapters/overpassEndpoints';
 import { LandscapeCache, memoryLandscapeStore } from '../src/lib/adapters/landscapeCache';
 import { serializeLandscapeRecord } from '../src/lib/adapters/demoRouteBundle';
 import type { WaterwayPathProvider } from '../src/lib/adapters/rownativeGeometry';
@@ -51,8 +52,6 @@ import {
 } from '../src/lib/adapters/landscapeBundle';
 import {
   ELEVATION_API_URL,
-  OVERPASS_API_URL,
-  OVERPASS_MIRROR_URL,
   buildOverpassSceneryQuery,
   buildOverpassWaterQuery,
   splitCoordinatesIntoElevationBatches,
@@ -132,9 +131,14 @@ const namedFetch: typeof fetch = async (input, init) => {
   }
 };
 
+// #1327 FR4 (Dan 12-13) — kumi and overpass-api.de take the first try in
+// turn, one query to the next; a failure moves straight to the other.
+const overpassRotation = createOverpassRotation(OVERPASS_ENDPOINTS);
+
 const postOverpass = async (query: string): Promise<OverpassElement[]> => {
+  const order = overpassRotation.next();
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    for (const url of [OVERPASS_API_URL, OVERPASS_MIRROR_URL]) {
+    for (const url of order) {
       try {
         const response = await namedFetch(url, {
           method: 'POST',

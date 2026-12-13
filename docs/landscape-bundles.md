@@ -103,6 +103,11 @@ with the #741 FR5 cross-fade. Retry asks for the chunks again too.
 - **Daily**, 00:00 UTC, on `main` (Dan, 12-12). Incremental: a course is
   re-baked when its rownative file changed or its bundle is more than 30 days
   old, so each bundle is rebuilt about monthly.
+- **On a catalogue change** (#1327 FR2): a push to `main` that changes
+  `public/assets/rownative/rownative-index.json` bakes exactly the courses it
+  added or edited (`scripts/landscape-catalogue-diff.mjs`), without waiting
+  for 00:00 UTC. A course that left the catalogue loses its bundle and chunks
+  at publish (FR3).
 - **By hand**: Actions → *Landscape bundles (#1181)* → Run workflow, on
   `main`. `courses` bakes a few ids; `force` re-bakes even unchanged courses.
 - **On a pull request** that touches the bake: bakes courses 142 and 1 as a
@@ -115,7 +120,9 @@ promotion.
 
 The catalogue is split into 8 shards, at most 4 baking at once. Each shard
 asks Overpass one query at a time with pauses between. The publish job
-merges what the shards baked into the branch, writes `index.json`, checks
+merges what the shards baked into the branch, prunes courses that left the
+catalogue, writes `index.json` (with `missing`: every established catalogue
+course that has no bundle, and the bake's reason, #1327 FR1), checks
 test case 5 on course 142 (at least one bridge, at least 100 buildings, a
 closed water polygon, inside the budget), pushes, and re-runs
 `deploy-pages.yml`. A course that fails keeps its previous bundle.
@@ -127,6 +134,23 @@ bundles branch as `landmark-coverage.md` (served at
 `docs/landmark-coverage.md` on `dev` in a `[skip ci]` commit, which reaches
 `main` at the next promotion (Dan, 12-12). A top-20 course with a missing
 landmark (FR4) shows as a run warning and never blocks publishing.
+
+Only `established` courses are baked, as the app lists (#1327 D3). A course
+with no bundle is not skipped, so a failed course is retried on the next run.
+
+**Run time** (#1327 FR5): the first full bake of the catalogue, run
+48980330977 on 12 Dec 2026, took 3 h 58 min (13:33 to 17:31 UTC) for 166
+courses, inside the 300-minute shard timeout. Incremental daily runs that
+find nothing to re-bake finish in about 10 minutes.
+
+### Which Overpass server (#1327 FR4, Dan 12-13)
+
+`src/lib/adapters/overpassEndpoints.ts` holds the one list every Overpass
+client uses: `overpass.kumi.systems`, then `overpass-api.de` (Dan chose these
+two, no third server). The bake, `RouteEnrichmentService` and
+`LandscapeService` each take their endpoints from a rotation: query N starts
+on server N mod 2 and a failure moves straight to the other, so neither server
+takes every first try. Retries and back-off are unchanged.
 
 ### Overpass failures that answer 200 (#1233)
 
