@@ -32,6 +32,9 @@ for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== '
       gzBytes: gzipSync(text).length,
       waterway: bundle.waterway !== null,
       landscape: bundle.landscape !== null,
+      // Dan 12-13: a bundle baked while Open-Meteo was down has none, and the
+      // client then asks Open-Meteo live. The error log lists them.
+      elevation: Array.isArray(bundle.elevation) && bundle.elevation.length > 0,
       ...(bundle.trimmed ? { trimmed: bundle.trimmed } : {}),
       ...(bundle.chunks ? { chunks: chunkCount(bundle.courseId) } : {}),
     };
