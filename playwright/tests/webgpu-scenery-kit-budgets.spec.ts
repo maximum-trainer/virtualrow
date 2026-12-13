@@ -405,10 +405,32 @@ async function gpuReading(page: Page): Promise<number | null> {
 const GPU_READINGS = 3;
 const GPU_READING_GAP_MS = 3_000;
 
+/**
+ * A frame every 50 ms leaves a laptop GPU idling: on the RTX 2070 Max-Q the
+ * driver held P8 / 300 MHz through every reading (laptop, 13 Dec 2026),
+ * while the frame-pacing spec's continuous loop ran at P0 / ~1,335 MHz.
+ * Before each reading, draw back to back for this long so the driver clocks
+ * up (Dan, 13 Dec 2026: "Warm up in the test").
+ */
+const GPU_WARM_UP_MS = 3_000;
+
+async function warmGpu(page: Page): Promise<void> {
+  // One frame per animation frame, inside the page: no round trip between them.
+  await page.evaluate(async (ms) => {
+    const w = window as unknown as { __ROWER3D_FORCE_RENDER?: () => void };
+    const end = performance.now() + ms;
+    while (performance.now() < end) {
+      w.__ROWER3D_FORCE_RENDER?.();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }, GPU_WARM_UP_MS);
+}
+
 async function gpuMedian(page: Page): Promise<number | null> {
   const readings: number[] = [];
   for (let i = 0; i < GPU_READINGS; i += 1) {
     if (i > 0) await page.waitForTimeout(GPU_READING_GAP_MS);
+    await warmGpu(page);
     const reading = await gpuReading(page);
     if (reading !== null) readings.push(reading);
   }
