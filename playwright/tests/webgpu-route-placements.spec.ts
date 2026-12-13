@@ -23,6 +23,7 @@ import {
   startDemoRide,
   waitForRideOutcome,
 } from './helpers/engineRide';
+import { isOverpassUrl } from './helpers/overpass';
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
@@ -49,9 +50,8 @@ async function rowRownativeCourse(page: Page, id: string, tierR: string[]): Prom
     route.fulfill({ status: 200, contentType: 'application/json', body: rownativeCourse(id) }),
   );
   await page.route('**/rownative.icu/api/**', (route) => route.abort());
-  const overpassHosts = new Set(['overpass-api.de', 'overpass.kumi.systems']);
   await page.route(
-    (url) => overpassHosts.has(url.hostname),
+    (url) => isOverpassUrl(url),
     (route) =>
       route.fulfill({
         status: 200,
