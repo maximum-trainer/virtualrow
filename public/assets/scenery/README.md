@@ -26,8 +26,9 @@ scenery/
                  scripts/generate-scenery-manifest.mjs (issue #332)
 ```
 
-Multi-view PNG previews of each model live in `assets-src/scenery/renders/`,
-beside the STEP files. They were in here until issue #332: vite copies `public/`
+Multi-view PNG previews of each model are written to `assets-src/scenery/renders/`,
+beside the STEP files. That folder is gitignored (#1363): the generator re-creates
+the previews on every run, so they are not committed. They were in here until issue #332: vite copies `public/`
 into `dist/` verbatim, so 133 previews - 39 MB, referenced by nothing in the app
 - were published to every browser that loaded one 90 kB tree.
 
