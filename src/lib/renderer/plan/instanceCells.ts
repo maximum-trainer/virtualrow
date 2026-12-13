@@ -25,6 +25,12 @@ export interface InstanceCell {
   /** World-space box of the cell's instances, grown by the model's radius. */
   min: [number, number, number];
   max: [number, number, number];
+  /**
+   * #1358 — the box an LOD split measures from, when the model has an LOD
+   * reach smaller than its radius (a long bridge). Absent: `min`/`max`.
+   */
+  lodMin?: [number, number, number];
+  lodMax?: [number, number, number];
 }
 
 export interface CellLayout {
@@ -40,11 +46,14 @@ export interface CellLayout {
  * Bin instances into cells. `positions` holds each instance's world
  * translation (x, y, z interleaved); `radii[i]` is how far its model reaches
  * from that point (the mesh's bounding radius times the instance's scale).
+ * `lodRadii`, when given, grows a second box per cell that LOD splits measure
+ * from instead (#1358).
  */
 export const buildCellLayout = (
   positions: ArrayLike<number>,
   radii: ArrayLike<number>,
   cellMetres = INSTANCE_CELL_METRES,
+  lodRadii?: ArrayLike<number>,
 ): CellLayout => {
   const n = radii.length;
   const keys = new Map<string, number[]>();
@@ -64,15 +73,24 @@ export const buildCellLayout = (
   let k = 0;
   for (const list of keys.values()) {
     const cell: InstanceCell = { first: k, count: list.length, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+    const lodMin: [number, number, number] = [Infinity, Infinity, Infinity];
+    const lodMax: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     for (const i of list) {
       order[k] = i;
       k += 1;
       const r = radii[i];
+      const lr = lodRadii ? lodRadii[i] : r;
       for (let a = 0; a < 3; a += 1) {
         const p = positions[i * 3 + a];
         cell.min[a] = Math.min(cell.min[a], p - r);
         cell.max[a] = Math.max(cell.max[a], p + r);
+        lodMin[a] = Math.min(lodMin[a], p - lr);
+        lodMax[a] = Math.max(lodMax[a], p + lr);
       }
+    }
+    if (lodRadii) {
+      cell.lodMin = lodMin;
+      cell.lodMax = lodMax;
     }
     for (let a = 0; a < 3; a += 1) {
       min[a] = Math.min(min[a], cell.min[a]);
@@ -141,6 +159,11 @@ export interface NearLimit {
    * skipped: the far side of an LOD split. Absent for none.
    */
   minDistance?: number;
+  /**
+   * #1358 — this is an LOD split: measure from each cell's LOD box where it
+   * has one. Near and far sides of one split must agree on this.
+   */
+  lodBox?: boolean;
 }
 
 /** Horizontal distance from (x, z) to a box, 0 inside it. */
@@ -162,7 +185,10 @@ export const visibleRuns = (
   for (const cell of layout.cells) {
     if (boxOutsideFrustum(planes, cell.min, cell.max)) continue;
     if (ranged) {
-      const d = boxGroundDistance(near.x, near.z, cell.min, cell.max);
+      const d =
+        near.lodBox && cell.lodMin && cell.lodMax
+          ? boxGroundDistance(near.x, near.z, cell.lodMin, cell.lodMax)
+          : boxGroundDistance(near.x, near.z, cell.min, cell.max);
       if (d > maxDistance || d <= minDistance) continue;
     }
     const last = runs - 1;

@@ -167,6 +167,12 @@ export interface SceneryMeshInput {
    * 0 or absent draws it at any distance.
    */
   drawDistanceMetres?: number;
+  /**
+   * #1358 — how far from each instance's pivot (before scale) the LOD splits
+   * measure; omitted, the model's bounding radius. A long bridge passes 0 so
+   * its 120 m handover is 120 m from its centre, not from its far-reaching box.
+   */
+  lodReachMetres?: number;
   /** #725 FR7 — metres from the camera beyond which it casts no shadow; 0 or absent for no limit. */
   shadowDistanceMetres?: number;
   /**
@@ -280,6 +286,8 @@ interface MeshCull {
   shadowDistance: number;
   /** The model's reach from its pivot, before instance scale. */
   radius: number;
+  /** #1358 — the reach LOD splits measure from, before scale; null for `radius`. */
+  lodReach: number | null;
   layout: CellLayout | null;
   runs: Uint32Array;
   /** #727 FR4 — scratch runs for the LOD1 side of a split. */
@@ -1050,7 +1058,7 @@ export const createSceneryMeshPass = async ({
       casterBox: null,
       cull:
         input.cullCellMetres && !group
-          ? { cellMetres: input.cullCellMetres, drawDistance: Math.max(0, input.drawDistanceMetres ?? 0), shadowDistance: Math.max(0, input.shadowDistanceMetres ?? 0), radius: meshRadius(input.positions), layout: null, runs: new Uint32Array(0), farRuns: new Uint32Array(0) }
+          ? { cellMetres: input.cullCellMetres, drawDistance: Math.max(0, input.drawDistanceMetres ?? 0), shadowDistance: Math.max(0, input.shadowDistanceMetres ?? 0), radius: meshRadius(input.positions), lodReach: input.lodReachMetres ?? null, layout: null, runs: new Uint32Array(0), farRuns: new Uint32Array(0) }
           : null,
       lod1,
       lod0_hq,
@@ -1104,6 +1112,8 @@ export const createSceneryMeshPass = async ({
     if (mesh.cull) {
       const positions = new Float32Array(count * 3);
       const radii = new Float32Array(count);
+      const lodReach = mesh.cull.lodReach;
+      const lodRadii = lodReach !== null ? new Float32Array(count) : undefined;
       for (let i = 0; i < count; i += 1) {
         const inst = instances[i];
         const m = isStyled(inst) ? inst.model : inst;
@@ -1111,8 +1121,9 @@ export const createSceneryMeshPass = async ({
         positions[i * 3 + 1] = m[13];
         positions[i * 3 + 2] = m[14];
         radii[i] = mesh.cull.radius * maxScale(m);
+        if (lodRadii && lodReach !== null) lodRadii[i] = lodReach * maxScale(m);
       }
-      mesh.cull.layout = buildCellLayout(positions, radii, mesh.cull.cellMetres);
+      mesh.cull.layout = buildCellLayout(positions, radii, mesh.cull.cellMetres, lodRadii);
       mesh.cull.runs = new Uint32Array(mesh.cull.layout.cells.length * 2);
       mesh.cull.farRuns = new Uint32Array(mesh.cull.layout.cells.length * 2);
       if (mesh.lod0_hq) mesh.hqRuns = new Uint32Array(mesh.cull.layout.cells.length * 2);
@@ -1171,7 +1182,7 @@ export const createSceneryMeshPass = async ({
   let viewSet = false;
   const cascadePlanes = new Float32Array(24);
   // #725 FR7 — the eye, for meshes with a draw distance.
-  const nearLimit: { x: number; z: number; maxDistance: number; minDistance?: number } = { x: 0, z: 0, maxDistance: 0 };
+  const nearLimit: { x: number; z: number; maxDistance: number; minDistance?: number; lodBox?: boolean } = { x: 0, z: 0, maxDistance: 0 };
   let eyeSet = false;
   const wholeRun = new Uint32Array(2);
   const runResult: { runs: Uint32Array; count: number } = { runs: wholeRun, count: 0 };
@@ -1217,6 +1228,8 @@ export const createSceneryMeshPass = async ({
     runResult.runs =
       side === 'far' ? mesh.cull.farRuns : side === 'near-hq' ? mesh.hqRuns : mesh.cull.runs;
     const hqSplit = splitsHq(mesh);
+    // #1358 — the rung sides of a split measure from the LOD box.
+    nearLimit.lodBox = side !== 'all';
     if (side === 'near-hq') {
       nearLimit.maxDistance = limit > 0 ? Math.min(limit, SCENERY_LOD0_HQ_METRES) : SCENERY_LOD0_HQ_METRES;
       nearLimit.minDistance = undefined;
@@ -1236,6 +1249,7 @@ export const createSceneryMeshPass = async ({
     }
     runResult.count = visibleRuns(mesh.cull.layout, planes, runResult.runs, nearLimit);
     nearLimit.minDistance = undefined;
+    nearLimit.lodBox = false;
     return runResult;
   };
   // One reused snapshot object, so the per-cascade walk allocates nothing.
