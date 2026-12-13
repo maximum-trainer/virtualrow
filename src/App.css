@@ -1418,6 +1418,24 @@ body {
   z-index: 5;
 }
 
+/* #438 FR5 — remote rower name chip (≤ 200 m), the ghost chip's shape in
+   a neutral white rim so a live rower never reads as a ghost. */
+.rower3d-canvas-container .remote-rower-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid #f3f8ec;
+  background: rgb(10 15 20 / 70%);
+  color: #f3f8ec;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+
 /* #1006 item 5 — .activity-route-summary (the top-left route panel on the
    ride view) retired; the name + location moved to the floating overlay
    on the Row home screen's map. The landscape attribution now sits with

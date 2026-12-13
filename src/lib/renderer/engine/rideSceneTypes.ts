@@ -24,6 +24,7 @@ import type { RideFrame } from './rideFrame';
 import type { GhostLabel, GhostMarker } from '../plan/ghostStyle';
 import type { ViewportInsets } from '../math/projectionWithInsets';
 import type { RemoteRower } from '../../adapters/presenceService';
+import type { RemoteRowerLabel } from '../plan/remoteRowerLabel';
 import type { ProbeResult } from '../plan/gpuGovernor';
 import type { LightingConditions } from '../plan/conditionsLighting';
 import type { GlbDecoderPoolOptions } from '../../scenery/glbDecoderPool';
@@ -246,6 +247,11 @@ export interface RideSceneOpts {
    * pre-#1191 hosts (the engine then skips the projection work).
    */
   onGhostLabels?: (labels: readonly GhostLabel[]) => void;
+  /**
+   * #438 FR5 — a name chip per remote rower within ~200 m (Dan 12-13: drawn
+   * like the ghost labels). Called with the current list when it changes.
+   */
+  onRemoteLabels?: (labels: readonly RemoteRowerLabel[]) => void;
   /**
    * #726 VP-08 FR1 — called once per load phase as it settles, so the
    * host's loading bar shows real progress. `frame` comes last: the first

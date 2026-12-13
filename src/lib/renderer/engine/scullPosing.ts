@@ -58,6 +58,15 @@ import { REMOTE_FLEET_CAPACITY, planRemoteBoatFleet, strokePhaseAt } from '../pl
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
 import type { RemoteRower } from '../../adapters/presenceService';
+
+/** #438 FR5 — one remote hull this frame, as the name chip needs it. */
+export interface RemoteLabelSource {
+  playerId: string;
+  displayName: string;
+  distanceM: number;
+  alpha: number;
+  readonly world: Float32Array;
+}
 import {
   GHOST_LANE_OFFSET_M,
   ghostStroke,
@@ -456,6 +465,15 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     () => new Float32Array(3),
   );
   const remoteFleetHeadings = new Float32Array(REMOTE_FLEET_CAPACITY);
+  // #438 FR5 — this frame's remote boats for the name chips (ghostOverlays).
+  const remoteLabelSources: RemoteLabelSource[] = Array.from({ length: REMOTE_FLEET_CAPACITY }, (_, i) => ({
+    playerId: '',
+    displayName: '',
+    distanceM: 0,
+    alpha: 0,
+    world: remoteFleetWorlds[i]!,
+  }));
+  let remoteLabelCount = 0;
   const remoteFleetScullTrs: Mat4[] = Array.from({ length: REMOTE_FLEET_CAPACITY }, () => mat4());
   // #1083 — scratch hull-tint buffer the primitive-tint lookup reads from.
   const remoteFleetTintScratch = new Float32Array(3);
@@ -1250,6 +1268,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       testRosterSource,
     );
     let remoteFleetSlotCount = 0;
+    remoteLabelCount = 0;
     let remoteFleetPlanThisFrame: ReturnType<typeof planRemoteBoatFleet> | null = null;
     if (rowersSource) {
       const roster = rowersSource();
@@ -1298,6 +1317,20 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     // to a billboard. The pass pushes scull-primitive instances into the
     // same arrays the local scull uses; `scullLoaded` is still required
     // because the arrays live on each scull primitive.
+    // #438 FR5 — name + place of each remote hull written this frame.
+    if (remoteFleetPlanThisFrame) {
+      const slots = remoteFleetPlanThisFrame.slots;
+      for (let i = 0; i < remoteFleetSlotCount && i < remoteLabelSources.length; i += 1) {
+        const slot = slots[i];
+        const src = remoteLabelSources[i];
+        if (!slot || !src) continue;
+        src.playerId = slot.playerId;
+        src.displayName = slot.displayName;
+        src.distanceM = slot.distanceM;
+        src.alpha = slot.alpha;
+        remoteLabelCount = i + 1;
+      }
+    }
     if (scullLoaded && remoteFleetPlanThisFrame && remoteFleetSlotCount > 0) {
       const nowMsRemote = now();
       const slots = remoteFleetPlanThisFrame.slots;
@@ -1382,6 +1415,10 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     extraGhostPlacements,
     /** The player's stroke clock (its smoothed cadence goes out with presence). */
     strokeClock,
+    /** #438 FR5 — the remote boats drawn this frame, for their name chips. */
+    remoteLabels(): readonly RemoteLabelSource[] {
+      return remoteLabelSources.slice(0, remoteLabelCount);
+    },
     get scullLoaded(): boolean {
       return scullLoadedNow;
     },
