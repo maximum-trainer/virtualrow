@@ -406,3 +406,14 @@ MODELS.update({
     "c23-ramp-steps": c23, "c24-ramp-pier": c24, "c25-ramp-abutment": c25,
     "c26-ramp-embankment": c26,
 })
+
+# Hand-measured real-world landmarks that replace a generated tier-r model.
+from .tier_r import (  # noqa: E402
+    weeks_footbridge,
+    weeks_footbridge_166,
+)
+
+MODELS.update({
+    "r-142-weeks-footbridge": weeks_footbridge,
+    "r-166-weeks-footbridge": weeks_footbridge_166,
+})

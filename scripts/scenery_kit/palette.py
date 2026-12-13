@@ -360,3 +360,14 @@ WOOD_SHADE = "#060604"
 
 # #1185 FR2 — flat colours in a tier-e tree that are wood, not leaf.
 KIT_WOOD_HEX = {WOOD_TRUNK_BROAD, WOOD_TRUNK_CONIFER, WOOD_SHADE}
+
+# Weeks Footbridge (tier-r, measured 12-13): Harvard red-brown brick, pale
+# Indiana limestone trim, granite obelisks, black lamp posts with white
+# globes. Each is the `srgbHex` of an existing tier-r swatch in palette.json
+# (the exporter linearises), so the ≤24-colour snap moves no other model.
+WEEKS_BRICK = "#B28678"
+WEEKS_LIMESTONE = "#CCC7BE"
+WEEKS_STAIN = "#585149"
+WEEKS_GRANITE = "#A29F9B"
+WEEKS_IRON = "#585149"
+WEEKS_GLOBE = "#F8F7F3"
