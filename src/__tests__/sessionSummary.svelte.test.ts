@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/svelte';
 
-// Chart.js needs a real 2D context jsdom lacks; stub it like the React suite
-// stubbed react-chartjs-2's Line, so the test exercises the summary's markup.
+// Chart.js needs a real 2D context jsdom lacks; stub it like the pre-#542 suite
+// stubbed the old Chart.js wrapper's Line, so the test exercises the summary's markup.
 vi.mock('chart.js', () => {
   class Chart {
     static register() {}
@@ -35,7 +35,7 @@ import type { ActivitySample, AuthUser, GeometrySource, WorkoutSession } from '.
 /**
  * The signed-in end-of-session summary (issue #221, R4) and the rule that a
  * guest or demo row never reaches the upload (R5). Ported to Svelte for #542
- * P1. Auth + services come through the harness fixture, mirroring the React
+ * P1. Auth + services come through the harness fixture, mirroring the pre-#542
  * suite's AuthContext.Provider + ServicesProvider.
  */
 
@@ -56,7 +56,7 @@ function makeSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
   return {
     id: 's-1',
     routeId: 'r1',
-    routeName: 'Willowbrook River',
+    routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
     startTime: new Date('2026-03-14T08:00:00Z'),
     endTime: new Date('2026-03-14T08:21:14Z'),
     duration: 1274,
@@ -142,7 +142,7 @@ describe('SessionSummary (issue #221, R4)', () => {
     renderSummary();
 
     expect(screen.getByRole('heading', { name: /workout complete/i })).toBeTruthy();
-    expect(screen.getByText('Willowbrook River')).toBeTruthy();
+    expect(screen.getByText('Charles River - DeWolfe to Soldiers Field Rev F')).toBeTruthy();
     const totals = within(document.querySelector('.session-summary-stats') as HTMLElement);
     expect(totals.getByText('5.00 km')).toBeTruthy();
     expect(totals.getByText('21:14')).toBeTruthy();
@@ -210,7 +210,7 @@ describe('SessionSummary (issue #221, R4)', () => {
 
     await waitFor(() => expect(click).toHaveBeenCalled());
     const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement;
-    expect(anchor.download).toBe('willowbrook-river-2026-03-14.fit');
+    expect(anchor.download).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.fit');
   });
 
   it('dismisses with Done whether or not the row was saved (AC4.5)', async () => {
@@ -510,5 +510,58 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     expect(err.textContent).toContain('Logbook rejected it.');
     // intervals.icu save line still appears — this is a chained push, not a replacement.
     expect(screen.getByText(/Saved to intervals\.icu/i)).toBeTruthy();
+  });
+});
+
+describe('SessionSummary — #1139 FR4 work averages exclude rest', () => {
+  // 4 × 500 m at 1:50 with 1:00 rests; the PM5 counted 30 m in each rest.
+  const boundaries = (() => {
+    const out: { time: number; distance: number; intensity: 'active' | 'rest' }[] = [];
+    let t = 0;
+    let d = 0;
+    for (let i = 0; i < 4; i++) {
+      t += 110;
+      d += 500;
+      out.push({ time: t, distance: d, intensity: 'active' });
+      if (i < 3) {
+        t += 60;
+        d += 30;
+        out.push({ time: t, distance: d, intensity: 'rest' });
+      }
+    }
+    return out;
+  })();
+
+  it('AC "Rest excluded": shows work pace from the 4 work pieces only, and rest separately', () => {
+    renderSummary({
+      session: makeSession({ distance: 2090, duration: 620, averagePace: 148.3, intervalBoundaries: boundaries }),
+    });
+    const work = screen.getByTestId('session-summary-work-pace');
+    expect(work.textContent).toContain('1:50.0/500m');
+    const workDistance = screen.getByTestId('session-summary-work-distance');
+    expect(workDistance.textContent).toContain('2.00 km');
+    const rest = screen.getByTestId('session-summary-rest');
+    expect(rest.textContent).toContain('3:00');
+    expect(rest.textContent).toContain('90 m');
+  });
+
+  it('shows no work/rest split for a row without rests', () => {
+    renderSummary();
+    expect(screen.queryByTestId('session-summary-work-pace')).toBeNull();
+    expect(screen.queryByTestId('session-summary-rest')).toBeNull();
+  });
+
+  it('#1144 shows the PB toast for a row that set a PB', () => {
+    render(Harness, {
+      session: makeSession(),
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      progress: {
+        improved: [{ pieceId: '2k', seconds: 430, metres: 2000, sessionId: 's', achievedAt: 0, startSeconds: 0, previousSeconds: 432.4 }],
+        unlocked: [],
+      },
+    });
+    expect(screen.getByTestId('pb-toast-2k').textContent).toContain('7:10.0');
   });
 });

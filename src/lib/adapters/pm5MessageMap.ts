@@ -16,8 +16,8 @@ import type { PM5Data } from '../types/index';
  * carried) to the partial `PM5Data` the app merges into its running state.
  *
  * Pure and total: every field is copied under the invariant that it is only
- * written when present. The function mirrors `handlePM5Message` in
- * `bluetoothService.ts:181` field-for-field; keep the two in lockstep.
+ * written when present. `Concept2BluetoothService.handlePM5Message` calls it, then adds the
+ * stateful parts (stale stroke power, force-curve assembly).
  */
 export function pm5MessageToData(data: PM5MessageData | undefined | null): Partial<PM5Data> {
   const parsed: Partial<PM5Data> = {};
@@ -29,8 +29,12 @@ export function pm5MessageToData(data: PM5MessageData | undefined | null): Parti
   if (data.distance != null) parsed.distance = Number(data.distance);
   if (data.strokeRate != null) parsed.cadence = Number(data.strokeRate);
   if (data.heartRate != null) parsed.heartRate = Number(data.heartRate);
-  if (data.averagePower != null) parsed.power = Number(data.averagePower);
-  else if (data.strokePower != null) parsed.power = Number(data.strokePower);
+  // #1178: `power` is stroke power only; the stale-power fallback needs a
+  // clock, so `Concept2BluetoothService` owns it on top of this mapping.
+  if (data.strokePower != null) parsed.power = Number(data.strokePower);
+  if (data.averagePower != null) parsed.averagePower = Number(data.averagePower);
+  if (data.splitIntervalAvgPower != null) parsed.splitAvgPower = Number(data.splitIntervalAvgPower);
+  if (data.splitIntervalAvgPace != null) parsed.splitAvgPace = Number(data.splitIntervalAvgPace);
   if (data.driveLength != null) parsed.driveLength = Number(data.driveLength);
   if (data.driveTime != null) parsed.driveTime = Number(data.driveTime);
   if (data.strokeRecoveryTime != null) parsed.strokeRecoveryTime = Number(data.strokeRecoveryTime);

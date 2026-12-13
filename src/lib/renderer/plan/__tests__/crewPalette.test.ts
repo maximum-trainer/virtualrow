@@ -133,8 +133,8 @@ describe('crewPalette paletteFromPreference', () => {
 });
 
 describe('crewPalette CREW_SLOT_PATTERNS', () => {
-  it('mirrors every key the React path recoloured', () => {
-    // The React SLOT_NODE_PATTERNS in rowerAppearance.ts has exactly these
+  it('mirrors every key the pre-#542 path recoloured', () => {
+    // The SLOT_NODE_PATTERNS in rowerAppearance.ts has exactly these
     // five keys; a build that renames one has to land in both.
     expect(Object.keys(CREW_SLOT_PATTERNS).sort()).toEqual([
       'hair',
@@ -182,5 +182,41 @@ describe('crewPalette isCrewNodeVisible (#672)', () => {
     const palette = paletteFromPreference({ ...DEFAULT_ROWER_APPEARANCE, hairstyle: 'bun', hat: 'beanie' });
     expect(palette.hairstyle).toBe('bun');
     expect(palette.hatStyle).toBe('beanie');
+  });
+});
+
+// #1142 FR3 / FR4 — the boat travels with the rower, and comes back as the same paint.
+describe('club blades over presence (#1142)', () => {
+  it('publishes the hull and club blades, and a peer paints exactly what was published', async () => {
+    const { presenceAppearanceFromPreference, crewPaletteFromPresence, paletteFromPreference, srgbToLinear } = await import(
+      '../crewPalette'
+    );
+    const { DEFAULT_ROWER_APPEARANCE } = await import('../../../adapters/rowerAppearanceService');
+    const { packSrgb, hexToSrgb } = await import('../../../domain/bladePattern');
+    const pref = {
+      ...DEFAULT_ROWER_APPEARANCE,
+      hull: 'racing-green',
+      oarBlade: 'racing-green',
+      bladePattern: 'tipBand' as const,
+      bladeAccent: 'white',
+    };
+    const sent = presenceAppearanceFromPreference(pref, 'female');
+    expect(sent.crew).toBe('female');
+    expect(sent.boat).toEqual({
+      hull: hexToSrgb('#1F4D35'),
+      blade: hexToSrgb('#1F4D35'),
+      bladeAccent: hexToSrgb('#F2F2F0'),
+      bladePattern: 'tipBand',
+    });
+    const seen = crewPaletteFromPresence(sent);
+    expect(seen.bladePaint).toEqual([2, packSrgb(hexToSrgb('#1F4D35')), packSrgb(hexToSrgb('#F2F2F0')), 0]);
+    expect(seen.bladePaint).toEqual(paletteFromPreference(pref).bladePaint);
+    expect(seen.hull![0]).toBeCloseTo(srgbToLinear(0x1f / 255), 6);
+    // An unknown pattern from a newer client draws plain, not nothing.
+    expect(crewPaletteFromPresence({ ...sent, boat: { ...sent.boat!, bladePattern: 'tartan' } }).bladePaint![0]).toBe(1);
+    // No boat sent (an older client): the engine keeps its fallback.
+    const older = { ...sent };
+    delete older.boat;
+    expect(crewPaletteFromPresence(older).bladePaint).toBeUndefined();
   });
 });

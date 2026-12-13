@@ -38,6 +38,7 @@ import {
   type ElevationLattice,
   type RouteFrame,
 } from './landscapeArea';
+import { OverpassReplyError, readOverpassElements } from './overpassReply';
 import { LandscapeCache, createLandscapeCache, type CachedElevation, type LandscapeRecord } from './landscapeCache';
 
 /** FR5 — building footprints are kept only this close to the course. */
@@ -46,6 +47,17 @@ export const BUILT_FOOTPRINT_REACH_M = 600;
 export const LANDSCAPE_LAYER_BUDGET_MS = 45_000;
 /** FR6 — tries per request on a 429 / 502 / 503 / 504 or a dropped connection. */
 export const LANDSCAPE_MAX_ATTEMPTS = 3;
+/** #1233 D1 — the server-side `[timeout:N]` a browser asks for; it fits the 45 s layer budget. */
+export const OVERPASS_QUERY_TIMEOUT_S = 40;
+/** #1233 D1 — what the GitHub bakes ask for: they have minutes to spare, a browser does not. */
+export const OVERPASS_BAKE_TIMEOUT_S = 180;
+/**
+ * #1233 AC3 — stamped on every record written once Overpass failure remarks
+ * are recognised. A record without it may hold an empty land-cover or built
+ * layer that was really a timed-out query, so those empty layers are asked
+ * for again. Non-empty layers are kept: a timeout reply carries no elements.
+ */
+export const LANDSCAPE_RECORD_OVERPASS_CHECK = 1;
 /** FR3b — at most one elevation call per second. */
 export const ELEVATION_REQUEST_GAP_MS = 1000;
 /** FR4 — land-cover outlines are simplified at this tolerance. */
@@ -59,7 +71,8 @@ const WATER_SAMPLES_MAX = 200;
 const WATER_SAMPLE_STEP_M = 100;
 const RETRYABLE = new Set([429, 502, 503, 504]);
 
-export type LandscapeSource = 'network' | 'cache' | 'unavailable';
+/** #1181 — `bundle`: from the course's pre-baked landscape bundle. */
+export type LandscapeSource = 'network' | 'cache' | 'bundle' | 'unavailable';
 
 export interface LandscapeLayer<T> {
   source: LandscapeSource;
@@ -240,10 +253,10 @@ const NATURAL_PATTERN = [...NATURAL_COVER].join('|');
 const LANDUSE_PATTERN = [...LANDUSE_COVER].join('|');
 
 /** FR4 — one Overpass query for the land cover within `LANDSCAPE_REACH_M`. */
-export const buildLandCoverQuery = (coordinates: Coordinate[]): string => {
+export const buildLandCoverQuery = (coordinates: Coordinate[], timeoutS = OVERPASS_QUERY_TIMEOUT_S): string => {
   const around = `around:${LANDSCAPE_REACH_M},${corridorPolyline(coordinates)}`;
   return `
-[out:json][timeout:40];
+[out:json][timeout:${timeoutS}];
 (
   way["natural"~"^(${NATURAL_PATTERN})$"](${around});
   relation["natural"~"^(${NATURAL_PATTERN})$"](${around});
@@ -321,15 +334,30 @@ export const landmarkKindOf = (tags: Record<string, string> | undefined): Landma
 };
 
 /** FR5 — footprints within 600 m; places and landmarks out to the far plane. */
-export const buildBuiltFormQuery = (coordinates: Coordinate[]): string => {
-  const polyline = corridorPolyline(coordinates);
-  const near = `around:${BUILT_FOOTPRINT_REACH_M},${polyline}`;
-  const far = `around:${LANDSCAPE_REACH_M},${polyline}`;
+/**
+ * #1233 D1 — the built form is asked for in two parts, one after the other:
+ * the footprints within 600 m (heavy in a city centre), then the places and
+ * landmarks out to `LANDSCAPE_REACH_M`. A dense city whose footprints time
+ * out still gets its skyline landmarks, and the reverse.
+ */
+export const buildBuiltFootprintQuery = (coordinates: Coordinate[], timeoutS = OVERPASS_QUERY_TIMEOUT_S): string => {
+  const near = `around:${BUILT_FOOTPRINT_REACH_M},${corridorPolyline(coordinates)}`;
   return `
-[out:json][timeout:40];
+[out:json][timeout:${timeoutS}];
 (
   way["building"](${near});
   relation["building"](${near});
+);
+out geom qt;
+`;
+};
+
+/** #1233 D1 — the places and landmarks part of the built form. */
+export const buildBuiltLandmarkQuery = (coordinates: Coordinate[], timeoutS = OVERPASS_QUERY_TIMEOUT_S): string => {
+  const far = `around:${LANDSCAPE_REACH_M},${corridorPolyline(coordinates)}`;
+  return `
+[out:json][timeout:${timeoutS}];
+(
   node["place"~"^(city|town|village|hamlet)$"](${far});
   nwr["man_made"~"^(tower|chimney|mast|lighthouse|water_tower)$"](${far});
   nwr["building"~"^(church|cathedral)$"](${far});
@@ -517,6 +545,36 @@ export const elevationGridFrom = (
   };
 };
 
+/** #1233 D1 — the two built-form answers as one list, each element once. */
+const mergeElements = (a: OverpassElement[], b: OverpassElement[]): OverpassElement[] => {
+  const seen = new Set<string>();
+  const out: OverpassElement[] = [];
+  for (const element of [...a, ...b]) {
+    const id = `${element.type}/${element.id}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(element);
+  }
+  return out;
+};
+
+/**
+ * #1233 AC3 — a record written before failure remarks were recognised may
+ * hold an empty land-cover or built layer that was really a timed-out
+ * query. Drop those so they are asked for again; keep everything else. An
+ * offline load has no network to ask, so it keeps the record as it is.
+ */
+export const withoutSuspectEmptyLayers = (record: LandscapeRecord, offline = false): LandscapeRecord => {
+  if (offline || record.overpassCheck === LANDSCAPE_RECORD_OVERPASS_CHECK) return record;
+  const { landCover, built, ...rest } = record;
+  const builtEmpty = built !== undefined && built.footprints.length + built.places.length + built.landmarks.length === 0;
+  return {
+    ...rest,
+    ...(landCover !== undefined && landCover.length > 0 ? { landCover } : {}),
+    ...(built !== undefined && !builtEmpty ? { built } : {}),
+  };
+};
+
 // ── transport (FR6) ───────────────────────────────────────────────────────
 
 class RetryableError extends Error {
@@ -539,6 +597,24 @@ export interface LandscapeServiceOptions {
   /** FR9 — publish `window.__ROWER3D_LANDSCAPE`. */
   publish?: boolean;
   overpassUrls?: string[];
+  /** #1233 D1 — the server-side Overpass `[timeout:N]`; the bakes pass `OVERPASS_BAKE_TIMEOUT_S`. */
+  overpassTimeoutS?: number;
+}
+
+/**
+ * #1203 — `offline` builds the landscape from `record` alone and never asks
+ * the network: the bundled demo route's landscape, baked on a GitHub runner.
+ * A record for other coordinates (a stale bake) is ignored.
+ */
+export interface LandscapeLoadOptions {
+  offline?: boolean;
+  record?: LandscapeRecord | null;
+  /**
+   * #1181 — `record` is the course's pre-baked landscape bundle: its layers
+   * are reported as `bundle`, a layer it lacks comes from the cache or the
+   * network as usual, and nothing the bundle supplied is asked for again.
+   */
+  bundled?: boolean;
 }
 
 export class LandscapeService {
@@ -550,6 +626,7 @@ export class LandscapeService {
   private readonly layerBudgetMs: number;
   private readonly publish: boolean;
   private readonly overpassUrls: string[];
+  private readonly overpassTimeoutS: number;
 
   constructor(options: LandscapeServiceOptions = {}) {
     // Through an arrow: a bare `fetch` called with the service as receiver
@@ -562,10 +639,12 @@ export class LandscapeService {
     this.layerBudgetMs = options.layerBudgetMs ?? LANDSCAPE_LAYER_BUDGET_MS;
     this.publish = options.publish ?? true;
     this.overpassUrls = options.overpassUrls ?? [OVERPASS_API_URL, OVERPASS_MIRROR_URL];
+    this.overpassTimeoutS = options.overpassTimeoutS ?? OVERPASS_QUERY_TIMEOUT_S;
   }
 
   /** FR1 — never rejects; each layer says where it came from. */
-  async load(routeCoordinates: Coordinate[]): Promise<Landscape> {
+  async load(routeCoordinates: Coordinate[], options: LandscapeLoadOptions = {}): Promise<Landscape> {
+    const offline = options.offline === true;
     const frame = routeFrame(routeCoordinates ?? []);
     const key = landscapeKey(frame);
     const landscape: Landscape = {
@@ -580,43 +659,59 @@ export class LandscapeService {
       return landscape;
     }
 
-    const record = await this.readCache(key);
+    const supplied = options.record?.key === key ? options.record : undefined;
+    const record = offline ? supplied : await this.readCache(key);
     // `savedAt` is stamped by the cache when the record is written.
-    const stored: LandscapeRecord = record ?? { key, savedAt: 0 };
+    const stored: LandscapeRecord = withoutSuspectEmptyLayers({ ...(record ?? { key, savedAt: 0 }) }, offline);
+    // #1181 — the bundle's layers win over the cache's; the cache and the
+    // network fill only what the bake did not get.
+    const fromBundle = new Set<'elevation' | 'landCover' | 'built'>();
+    if (options.bundled && supplied) {
+      const bundle = withoutSuspectEmptyLayers({ ...supplied }, offline);
+      if (bundle.elevation) {
+        stored.elevation = bundle.elevation;
+        fromBundle.add('elevation');
+      }
+      if (bundle.landCover) {
+        stored.landCover = bundle.landCover;
+        fromBundle.add('landCover');
+      }
+      if (bundle.built) {
+        stored.built = bundle.built;
+        fromBundle.add('built');
+      }
+    }
+    const kept = (layer: 'elevation' | 'landCover' | 'built'): LandscapeSource =>
+      fromBundle.has(layer) ? 'bundle' : 'cache';
 
     await Promise.all([
-      this.elevationLayer(frame, stored).then((layer) => {
+      this.elevationLayer(frame, stored, offline, kept('elevation')).then((layer) => {
         landscape.elevation = layer;
         this.report(landscape);
       }),
       this.overpassLayer(
         stored.landCover,
-        () => buildLandCoverQuery(frame.simplified),
+        () => buildLandCoverQuery(frame.simplified, this.overpassTimeoutS),
         (elements) => landCoverFromElements(elements, frame.origin),
         (features) => features.length,
         (features) => {
           stored.landCover = features;
         },
+        offline,
+        kept('landCover'),
       ).then((layer) => {
         landscape.landCover = layer;
         this.report(landscape);
       }),
-      this.overpassLayer(
-        stored.built,
-        () => buildBuiltFormQuery(frame.simplified),
-        (elements) => builtFormFromElements(elements, frame),
-        (built) => built.footprints.length + built.places.length + built.landmarks.length,
-        (built) => {
-          stored.built = built;
-        },
-      ).then((layer) => {
+      this.builtLayer(frame, stored, offline, kept('built')).then((layer) => {
         landscape.built = layer;
         this.report(landscape);
       }),
     ]);
 
     const fetched = [landscape.elevation, landscape.landCover, landscape.built].some((l) => l.source === 'network');
-    if (this.cache && fetched) {
+    if (this.cache && fetched && !offline) {
+      stored.overpassCheck = LANDSCAPE_RECORD_OVERPASS_CHECK;
       await this.cache.put(stored).catch(() => undefined);
     }
     return landscape;
@@ -648,8 +743,11 @@ export class LandscapeService {
     parse: (elements: OverpassElement[]) => T,
     count: (data: T) => number,
     keep: (data: T) => void,
+    offline = false,
+    cachedSource: LandscapeSource = 'cache',
   ): Promise<LandscapeLayer<T>> {
-    if (cached !== undefined) return { source: 'cache', ms: 0, count: count(cached), data: cached };
+    if (cached !== undefined) return { source: cachedSource, ms: 0, count: count(cached), data: cached };
+    if (offline) return unavailable(0);
     const started = this.now();
     const deadline = started + this.layerBudgetMs;
     try {
@@ -660,6 +758,38 @@ export class LandscapeService {
     } catch {
       return unavailable(this.now() - started);
     }
+  }
+
+  /**
+   * #1233 D1 — the built form from its two queries, asked one after the
+   * other as the Overpass usage policy asks. Both answered: the layer is
+   * kept for the cache. One answered: what it brought is drawn this time
+   * but not kept, so a truncated skyline never passes for a complete one
+   * and the next load asks again. Neither: unavailable (FR3).
+   */
+  private async builtLayer(
+    frame: RouteFrame,
+    stored: LandscapeRecord,
+    offline: boolean,
+    cachedSource: LandscapeSource,
+  ): Promise<LandscapeLayer<BuiltForm>> {
+    const count = (built: BuiltForm) => built.footprints.length + built.places.length + built.landmarks.length;
+    const cached = stored.built;
+    if (cached !== undefined) return { source: cachedSource, ms: 0, count: count(cached), data: cached };
+    if (offline) return unavailable(0);
+    const started = this.now();
+    const deadline = started + this.layerBudgetMs;
+    const ask = (query: string) =>
+      this.postOverpass(query, deadline).then(
+        (elements) => elements,
+        () => null,
+      );
+    const near = await ask(buildBuiltFootprintQuery(frame.simplified, this.overpassTimeoutS));
+    const far = await ask(buildBuiltLandmarkQuery(frame.simplified, this.overpassTimeoutS));
+    if (near === null && far === null) return unavailable(this.now() - started);
+    const data = builtFormFromElements(mergeElements(near ?? [], far ?? []), frame);
+    if (near !== null && far !== null) stored.built = data;
+    return { source: 'network', ms: this.now() - started, count: count(data), data };
   }
 
   /** FR6 — the endpoints in turn, up to three tries, inside the layer's budget. */
@@ -677,8 +807,15 @@ export class LandscapeService {
           },
           deadline,
         );
-        const payload = (await response.json()) as { elements?: OverpassElement[] };
-        return payload.elements ?? [];
+        try {
+          return await readOverpassElements(response);
+        } catch (error) {
+          // #1233 FR1 — a 200 that is really a failure ("runtime error:
+          // Query timed out", or an HTML page from a mirror) goes through
+          // the same retry and failover as a 504.
+          if (error instanceof OverpassReplyError) throw new RetryableError(error.message, null);
+          throw error;
+        }
       } catch (error) {
         lastError = error;
         if (!(error instanceof RetryableError)) throw error;
@@ -732,7 +869,12 @@ export class LandscapeService {
   }
 
   /** FR3 / FR3b / FR3d — sequential calls, resumed from a partly cached grid. */
-  private async elevationLayer(frame: RouteFrame, stored: LandscapeRecord): Promise<LandscapeLayer<ElevationGrid>> {
+  private async elevationLayer(
+    frame: RouteFrame,
+    stored: LandscapeRecord,
+    offline = false,
+    cachedSource: LandscapeSource = 'cache',
+  ): Promise<LandscapeLayer<ElevationGrid>> {
     const started = this.now();
     const deadline = started + this.layerBudgetMs;
     const lattice = planElevationLattice(frame);
@@ -772,7 +914,7 @@ export class LandscapeService {
     }
 
     let fetchedAny = false;
-    for (let start = 0; start < wanted.length; start += ELEVATION_BATCH_LIMIT) {
+    for (let start = 0; start < wanted.length && !offline; start += ELEVATION_BATCH_LIMIT) {
       if (start > 0) {
         if (this.now() + this.requestGapMs >= deadline) break;
         await this.sleep(this.requestGapMs);
@@ -790,9 +932,9 @@ export class LandscapeService {
     const grid = elevationGridFrom(cached, lattice, frame, samples);
     if (!grid) return unavailable(this.now() - started);
     const count = grid.heights.reduce((n, h) => (Number.isFinite(h) ? n + 1 : n), 0);
-    const source: LandscapeSource = wanted.length === 0 ? 'cache' : fetchedAny ? 'network' : 'cache';
+    const source: LandscapeSource = fetchedAny ? 'network' : cachedSource;
     if (count === 0) return unavailable(this.now() - started);
-    return { source, ms: source === 'cache' ? 0 : this.now() - started, count, data: grid };
+    return { source, ms: source === 'network' ? this.now() - started : 0, count, data: grid };
   }
 
   private async fetchElevationBatch(points: Coordinate[], deadline: number): Promise<Array<number | null> | null> {
@@ -846,7 +988,12 @@ const recordedLandscape = (
 };
 
 export const offlineLandscapeService = {
-  load: async (routeCoordinates: Coordinate[]): Promise<Landscape> => {
+  load: async (routeCoordinates: Coordinate[], options: LandscapeLoadOptions = {}): Promise<Landscape> => {
+    // #1181 — a course's pre-baked bundle is static data on the app's own
+    // origin, so a spec that serves one sees it drawn, network or not.
+    if (options.bundled && options.record) {
+      return new LandscapeService({ cache: null }).load(routeCoordinates, { offline: true, bundled: true, record: options.record });
+    }
     const key = landscapeKey(routeFrame(routeCoordinates ?? []));
     const origin = routeCoordinates?.[0] ?? null;
     const requested =

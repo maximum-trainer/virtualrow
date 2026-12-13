@@ -22,7 +22,7 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
  *   Then no single non-DC peak holds more than 8% of the spectral energy
  *
  * Scenario: the rower is shaded under a bridge
- *   Given the boat frozen directly beneath the Willowbrook bridge deck at tier medium
+ *   Given the boat frozen directly beneath the Charles bridge deck at tier medium
  *   Then the mean luma of the hull pixels is <= 0.6x its value 30 m before the bridge
  *
  * The spectrum is `latticePeakShare` (rows detrended for the distance
@@ -141,7 +141,7 @@ test('Scenario: no lattice — the open water from the high camera has no domina
   test.slow();
   if (!(await start(page, 'high'))) return;
   const route = await page.evaluate(() => (window as W).__ROWER3D_ROUTE);
-  // Between the two Willowbrook arches (15% and later): open river.
+  // Between the two Charles arches (15% and later): open river.
   await seek(page, 0.3 * (route?.totalDistance ?? 0));
   const boat = await page.evaluate(() => (window as W).__ROWER3D_BOAT?.screenBounds ?? null);
   expect(boat, 'boat on screen').toBeTruthy();
@@ -167,7 +167,7 @@ test('Scenario: the rower is shaded under a bridge', async ({ page }) => {
   if (!(await start(page, 'chase'))) return;
   const route = await page.evaluate(() => (window as W).__ROWER3D_ROUTE);
   const arches = (route?.spans ?? []).filter((s) => s.id === 'c01-bridge-arch-masonry');
-  expect(arches.length, 'the Willowbrook arches are placed').toBeGreaterThan(0);
+  expect(arches.length, 'the Charles arches are placed').toBeGreaterThan(0);
   // The first arch is at 15% of the route (webgpu-bridge-traverse.spec.ts).
   // Walk the boat through it a metre at a time; the darkest hull is where
   // it sits in the deck's shadow.

@@ -4,8 +4,8 @@ import {
   MIN_NAVIGABLE_WIDTH_METERS,
   navigableWaterWidthMeters,
   bladeClearanceMeters,
-} from '../components/rower3d/navigableWidth';
-import { SCENE_SCALE } from '../components/rower3d/constants';
+} from '../lib/scene/navigableWidth';
+import { SCENE_SCALE } from '../lib/scene/constants';
 
 /**
  * A rigged single sculls with its blades 2.78 m either side of the centreline —

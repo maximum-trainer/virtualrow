@@ -65,16 +65,26 @@ const ROUTE = {
   tags: ['river'],
 } as unknown as WaterRoute;
 
-/** Counts the Overpass water queries; answers everything else empty. */
+/** A river along the gates: every water area has some water in it (#1297). */
+const RIVER = {
+  type: 'way',
+  id: 1,
+  tags: { waterway: 'river' },
+  bounds: { minlat: 51.536, minlon: -0.901, maxlat: 51.548, maxlon: -0.9 },
+  geometry: GATES.map(({ lat, lng }) => ({ lat, lon: lng })),
+};
+
+/** Counts the Overpass water queries; answers the water with one river and everything else empty. */
 function countingFetch() {
   const calls = { water: 0, scenery: 0 };
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes('interpreter')) {
       const query = decodeURIComponent(String(init?.body ?? ''));
-      if (query.includes('"place"~"^(island|islet)$"')) calls.water += 1;
+      const water = query.includes('"place"~"^(island|islet)$"');
+      if (water) calls.water += 1;
       else calls.scenery += 1;
-      return new Response(JSON.stringify({ elements: [] }), { status: 200 });
+      return new Response(JSON.stringify({ elements: water ? [RIVER] : [] }), { status: 200 });
     }
     return new Response(JSON.stringify({ elevation: GATES.map(() => 10) }), { status: 200 });
   }) as typeof fetch;

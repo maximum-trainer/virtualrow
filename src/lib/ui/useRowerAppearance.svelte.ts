@@ -1,10 +1,10 @@
 /**
  * The rower's clothing/hair/hat choices, remembered (issue #474) — Svelte-runes
- * port of the React `useRowerAppearance` hook.
+ * port of the pre-#542 `useRowerAppearance` hook.
  *
  * Backed by the framework-free `rowerAppearanceService`, so the stored shape is
  * the same one the (future) scene reads. The scene-side `resolveAppearanceColors`
- * is deliberately NOT pulled in here — it is three.js code that lands with the
+ * is deliberately NOT pulled in here — it is pre-#542 renderer code that lands with the
  * workout/scene slice.
  */
 import { createDefaultRowerAppearanceService } from '../adapters/profileSync';

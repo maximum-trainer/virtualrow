@@ -111,8 +111,8 @@ describe('waterBodyFromName', () => {
 
   describe('unknown', () => {
     it('returns unknown when nothing matches (AC1.4)', () => {
-      expect(waterBodyFromName('Willowbrook River')).toBe('river'); // sanity
-      expect(waterBodyFromName('Willowbrook Course')).toBe('unknown');
+      expect(waterBodyFromName('Charles River - DeWolfe to Soldiers Field Rev F')).toBe('river'); // sanity
+      expect(waterBodyFromName('Charles Course')).toBe('unknown');
       expect(waterBodyFromName('Championship Course')).toBe('unknown');
     });
 

@@ -55,6 +55,14 @@ const characteristics = {
     // dimensionless), which FIT has no native slot for and intervals.icu
     // shows on the row's summary (issue #999 FR3 follow-up).
     endOfWorkoutSummary: { id: 'ce060039-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+    // Force Curve (0x003D). The PM5 sends the per-stroke force curve across
+    // several notifications here. Byte 0 encodes total packets (high nibble)
+    // and this packet's sequence (low nibble); byte 1 is the sample count;
+    // bytes 2..N are uint8 force samples in 0.1 lbf. The adapter reassembles
+    // the stream and emits the completed stroke curve (issue #1137 FR1).
+    forceCurve: { id: 'ce06003d-43e5-11e4-916c-0800200c9a66', service: services.rowing },
+    // #1109 FR1 — force against handle travel, sent by 2026 firmware after 0x003D.
+    forceCurveDistance: { id: 'ce060043-43e5-11e4-916c-0800200c9a66', service: services.rowing },
   },
 };
 
@@ -115,6 +123,10 @@ class PM5 {
         return this._addAdditionalStrokeData();
       case 'end-of-workout-summary':
         return this._addEndOfWorkoutSummary();
+      case 'force-curve':
+        return this._addForceCurve();
+      case 'force-curve-distance':
+        return this._addForceCurveDistance();
       default:
         return Promise.resolve();
     }
@@ -138,6 +150,10 @@ class PM5 {
         return this._removeAdditionalStrokeData();
       case 'end-of-workout-summary':
         return this._removeEndOfWorkoutSummary();
+      case 'force-curve':
+        return this._removeForceCurve();
+      case 'force-curve-distance':
+        return this._removeForceCurveDistance();
       default:
         return Promise.resolve();
     }
@@ -239,6 +255,18 @@ class PM5 {
   }
   _removeEndOfWorkoutSummary() {
     return this._teardownCharacteristicValueListener(characteristics.rowingService.endOfWorkoutSummary, this._cbEndOfWorkoutSummary);
+  }
+  _addForceCurve() {
+    return this._setupCharacteristicValueListener(characteristics.rowingService.forceCurve, this._cbForceCurve);
+  }
+  _removeForceCurve() {
+    return this._teardownCharacteristicValueListener(characteristics.rowingService.forceCurve, this._cbForceCurve);
+  }
+  _addForceCurveDistance() {
+    return this._setupCharacteristicValueListener(characteristics.rowingService.forceCurveDistance, this._cbForceCurveDistance);
+  }
+  _removeForceCurveDistance() {
+    return this._teardownCharacteristicValueListener(characteristics.rowingService.forceCurveDistance, this._cbForceCurveDistance);
   }
   _addMultiplexedInformationListener() {
     return this._setupCharacteristicValueListener(characteristics.rowingService.multiplexedInformation, this._cbMultiplexedInformation);
@@ -446,6 +474,29 @@ class PM5 {
   _cbEndOfWorkoutSummary(monitor, e, multiplexed = false) {
     const event = { type: multiplexed ? 'multiplexed-information' : 'end-of-workout-summary', source: monitor, raw: e.target.value, data: monitor._extractEndOfWorkoutSummary(e, multiplexed) };
     monitor.eventTarget.dispatchEvent(event);
+  }
+
+  /**
+   * One force-curve notification (0x003D, or 0x0043 for the distance
+   * channel). Byte 0 carries the packet count (high nibble) and the 16-bit
+   * points in this packet (low nibble); byte 1 is the sequence number; then
+   * uint16 points, LSB first, in pounds-force. Reassembly and units are the
+   * adapter's `ForceCurveAssembler` (#1137 FR1, #1109 FR1); the wrapper only
+   * exposes the raw bytes.
+   */
+  _extractForceCurve(e) {
+    return { forceCurvePacket: new Uint8Array(e.target.value.buffer) };
+  }
+
+  _cbForceCurve(monitor, e) {
+    const event = { type: 'force-curve', source: monitor, raw: e.target.value, data: monitor._extractForceCurve(e) };
+    monitor.eventTarget.dispatchEvent(event);
+  }
+
+  _cbForceCurveDistance(monitor, e) {
+    const v = e.target.value;
+    const data = { forceCurveDistancePacket: new Uint8Array(v.buffer, v.byteOffset, v.byteLength) };
+    monitor.eventTarget.dispatchEvent({ type: 'force-curve-distance', source: monitor, raw: v, data });
   }
 
   // Expose a helper to write to the control transmit characteristic

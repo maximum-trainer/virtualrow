@@ -23,6 +23,20 @@ export interface PresenceAppearance {
   readonly hat: readonly [number, number, number];
   readonly hairstyle?: string;
   readonly hatStyle?: string;
+  /** #1142 FR3 / FR4 — the rower's hull and club blades. */
+  readonly boat?: PresenceBoat;
+}
+
+/**
+ * #1142 FR3 / FR4 — a rower's boat over the wire: sRGB channels in 0..1 for
+ * the hull and the blade's base and accent, and the blade pattern id
+ * (`BLADE_PATTERNS`; an unknown one draws plain).
+ */
+export interface PresenceBoat {
+  readonly hull: readonly [number, number, number];
+  readonly blade: readonly [number, number, number];
+  readonly bladeAccent: readonly [number, number, number];
+  readonly bladePattern: string;
 }
 
 /** A rower we've heard from on this route. */
@@ -42,6 +56,11 @@ export interface RemoteRower {
   readonly driveRatio?: number;
   /** #1083 D5 — the rower's own kit + crew. */
   readonly appearance?: PresenceAppearance;
+  /**
+   * #1143 — a race opponent's lane, as sideways metres from the local boat.
+   * Unset for live presence rowers, which the engine staggers by slot.
+   */
+  readonly laneOffsetM?: number;
   /** Monotonic client clock at publish (ms). */
   readonly tClient: number;
   /** Local clock when this update was received (ms). */

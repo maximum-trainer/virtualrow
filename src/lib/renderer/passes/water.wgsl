@@ -14,6 +14,13 @@ struct Frame {
   _pad1: f32,
   fog: vec4<f32>,
   time: f32,
+  // #1146 FR1/FR5 — the water state: the breeze in the scenery (unused
+  // here), the slope scale of every wave train and the extra on the short
+  // ones. Flat packs (_, 1, 1): today's surface. In what was the implicit
+  // padding before the trailing vec3, so the struct stays 272 B.
+  windStrength: f32,
+  waveScale: f32,
+  chopScale: f32,
   _pad2: vec3<f32>,
 };
 
@@ -33,30 +40,57 @@ struct Lighting {
   sunDisc: vec4<f32>,      // rgb disc colour, w exposureBias (postFx)
   cloudTint: vec4<f32>,    // rgb, w cloudCover
   waterTint: vec4<f32>,    // rgb, w fogDensityScale (CPU-side)
+  mist: vec4<f32>,         // #1133 FR3: density, band top (m)
 };
 @group(0) @binding(1) var<uniform> lighting: Lighting;
 
-// #894 — what the boat and the tier add to the surface. Mirrors
-// `packWaterFx` in `passes/water.ts`. `flags.x` wake on (FR1), `flags.y`
-// glitter on (FR3), `flags.z` reflections on (FR4); `trail` is the boat's
-// last positions, newest first:
+// #894 / #1134 — what the boat, the tier and the water type add to the
+// surface. Mirrors `packWaterFx` in `passes/water.ts`. `flags.x` wake on
+// (FR1), `flags.y` glitter on (FR3), `flags.z` reflections on (FR4);
+// `tint.rgb` is the per-type body-colour multiplier (#1134 FR4) and
+// `tint.w` is 1 for still-water types (no shore foam, #1134 FR3);
+// `trail` is the boat's last positions, newest first:
 // x, z, age (s), live (0 or 1).
+// #1183 FR4 / D2 — `finish` is the finish line: a point on it (xy) and the
+// course direction across it (zw); `finishBand` is the chequered band's
+// depth before the line (x), its square size (y) and on/off (z).
 struct WaterFx {
   flags: vec4<f32>,
+  tint: vec4<f32>,
   trail: array<vec4<f32>, 8>,
+  finish: vec4<f32>,
+  finishBand: vec4<f32>,
 };
+
+// #1183 D2 — red/white chequer, linear rgb (the kit's BUOY_RED and WHITE).
+const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
+const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
+const FINISH_MAX_ACROSS_M = 150.0;
+
+// 1 on the band's red squares, 0 on its white, -1 off the band.
+fn finishChequer(p: vec2<f32>) -> f32 {
+  if (fx.finishBand.z < 0.5) { return -1.0; }
+  let d = p - fx.finish.xy;
+  let along = dot(d, fx.finish.zw);
+  let across = dot(d, vec2<f32>(-fx.finish.w, fx.finish.z));
+  if (along < -fx.finishBand.x || along > 0.0 || abs(across) > FINISH_MAX_ACROSS_M) { return -1.0; }
+  let cell = floor(vec2<f32>(along, across) / fx.finishBand.y);
+  return abs(cell.x + cell.y) % 2.0;
+}
 @group(0) @binding(2) var<uniform> fx: WaterFx;
 // #894 FR4 — the frame so far, for the reflections (`waterSsrCapture`); a
 // 1×1 stand-in where the tier draws none.
 @group(2) @binding(0) var ssrColour: texture_2d<f32>;
 @group(2) @binding(1) var ssrDepth: texture_2d<f32>;
 
-// #894 FR1 — the summed height of the live wake rings at `p`.
+// #894 FR1 — the summed height of the live wake rings at `p`. #1166: `w`
+// is each ring's height multiplier from the boat speed when it was laid
+// (0 for an empty or expired slot).
 fn wakeField(p: vec2<f32>) -> f32 {
   var h = 0.0;
   for (var i = 0u; i < 8u; i = i + 1u) {
     let s = fx.trail[i];
-    if (s.w > 0.5) { h = h + wakeHeight(p - s.xy, s.z); }
+    if (s.w > 0.0) { h = h + s.w * wakeHeight(p - s.xy, s.z); }
   }
   return h;
 }
@@ -105,7 +139,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let toCam = frame.camPos - in.worldPos;
   let camDist = length(toCam.xz);
   let v = normalize(toCam);
-  var g = waterSlope(in.worldXZ, frame.time, camDist);
+  var g = waterSlope(in.worldXZ, frame.time, camDist, frame.waveScale, frame.chopScale);
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
   if (fx.flags.x > 0.5 && camDist < 120.0) {
     let e = 0.15;
@@ -119,8 +153,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   if (lighting.sun.w < 1.0) {
     lit = mix(1.0, lit, lighting.sun.w);
   }
-  // Light scattered up out of the water; a shadow dims it, not the sky it reflects.
-  let body = WATER_BODY * lighting.waterTint.rgb * (0.7 + 0.3 * lit);
+  // #1135 RV-16 FR3 — fade shadows on water at grazing angles so a low
+  // sun doesn't stretch a near-black streak across the surface. Below
+  // N·L = 0.15 the shadow melts into the water; smoothstep to full
+  // strength by 0.3. `lit` is 1 - shadow, so the fade lifts lit back
+  // toward 1 when the sun is too low to project a clean shadow.
+  {
+    let nDotL = clamp(dot(n, normalize(frame.sunDir)), 0.0, 1.0);
+    let grazing = smoothstep(0.15, 0.3, nDotL);
+    lit = mix(1.0, lit, grazing);
+  }
+  // Light scattered up out of the water; a shadow dims it, not the sky
+  // it reflects. #1134 FR4 — the per-type tint (`fx.tint.rgb`) nudges the
+  // base body for each WaterBodyType (river keeps multiplier 1 so the
+  // river baseline is unchanged).
+  let body = WATER_BODY * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
   let nv = clamp(dot(n, v), 0.0, 1.0);
   let r = reflect(-v, n);
   let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));
@@ -130,8 +177,21 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   var reflected = sky;
   if (fx.flags.z > 0.5 && camDist < 400.0) {
     let hit = ssrHit(in.worldPos, normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
-    reflected = mix(sky, hit.rgb, hit.a);
+    // #1190 FR1 — on a water fragment close to a bank the reflected ray is
+    // almost sure to strike the canopy right above that bank, which the
+    // SSR has no way to tie to the waterline: the hit reads as a floating
+    // dark blob on open water. Fade the SSR contribution out over the
+    // first 3 m of shore distance, so near-bank water uses the sky and
+    // only open water keeps the mirror.
+    let nearBank = min(in.shore.x, in.shore.y);
+    let ssrGuard = smoothstep(0.5, 3.0, nearBank);
+    reflected = mix(sky, hit.rgb, hit.a * ssrGuard);
   }
+  // #1190 FR2 — a reflection must never read darker than 0.5× the local
+  // water colour, so a shadowed canopy pixel can't paint an inky patch.
+  // Clamp the per-channel reflected colour to that floor; the sky it fades
+  // into is already brighter so the clamp only ever bites on hits.
+  reflected = max(reflected, body * 0.5);
   var col = mix(body, reflected, fresnel);
   // The sun's lobe: none under Overcast (sunDisc 0), brighter for a low
   // sun (waterSpecular, the #730 glint), always masked by the shadow.
@@ -153,9 +213,24 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
       * smoothstep(6.0, 16.0, camDist) * (1.0 - smoothstep(60.0, 220.0, camDist));
     col = col + vec3<f32>(1.0, 0.97, 0.9) * lighting.sun.rgb * spark * 2.0;
   }
-  // #894 FR2 — foam along the bank, broken up so it is not a ruled line.
-  let foam = shoreFoam(min(in.shore.x, in.shore.y)) * (0.55 + 0.45 * glitterHash(floor(in.worldXZ / 0.2)));
+  // #894 FR2 / #1134 FR3 / #1190 FR5 — foam along the bank, broken up so
+  // it is not a ruled line. On still water (lake, reservoir, open water:
+  // `fx.tint.w ≈ 1`) there is no foam line; the shore reads through the
+  // fresnel-body mix alone, as the review asked. The per-cell hash drives
+  // both the band's width (via `jitteredShoreFoam`) and a brightness
+  // speckle on top, so no camera sees a faceted edge.
+  let foamCell = glitterHash(floor(in.worldXZ / 0.2));
+  let foam = (1.0 - fx.tint.w)
+    * jitteredShoreFoam(min(in.shore.x, in.shore.y), foamCell)
+    * (0.55 + 0.45 * foamCell);
   col = mix(col, vec3<f32>(0.86, 0.9, 0.92) * (0.6 + 0.4 * lit) * lighting.ambient.rgb, foam);
+  // #1183 FR4 — the finish line's chequered band, painted on the water so it
+  // rides the waves; the surface's own sheen still shows a little through.
+  let chequer = finishChequer(in.worldXZ);
+  if (chequer >= 0.0) {
+    let paint = select(FINISH_WHITE, FINISH_RED, chequer > 0.5) * (0.6 + 0.4 * lit) * lighting.ambient.rgb;
+    col = mix(col, paint, 0.8);
+  }
   // FR3: dissolve into the sky at the horizon in step with the land
   // (HORIZON_HAZE_WGSL), so the far waterline is soft.
   return vec4<f32>(applyFog(col, in.worldPos - frame.camPos), horizonAlpha(camDist));

@@ -26,8 +26,11 @@ struct Frame {
 // mix factor applied as `shade *= mix(1.0, ao, aoStrength)`. Vertices
 // whose source GLB does not carry a baked `_AO` read 1.0 from the
 // shared default buffer, so z has no effect on unbaked kit rungs.
+// w (#1146 FR1): the water state's wind strength, 0..1, for the sway.
 @group(0) @binding(2) var<uniform> vegetation: vec4<f32>;
-// One record per instance (96 B, `SCENERY_INSTANCE_BYTES`). `tint.rgb` is
+// One record per instance (112 B, `SCENERY_INSTANCE_BYTES`). #1142 FR3 —
+// `paint.x` is a scull blade's pattern code (0 none), `paint.y` its base and
+// `paint.z` its accent colour, packed sRGB (`bladePattern.ts`). `tint.rgb` is
 // the colour, `tint.a` how far the authored colour moves to it; `fx.x` is
 // the opacity, `fx.y` a lime fresnel rim, `fx.z` how flat (unshaded) the
 // tint is, `fx.w` the share of the distance haze it takes. The race ghost (#728 FR2) and the fleet's hulls (#713 D3a) set them;
@@ -36,12 +39,20 @@ struct SceneryInstance {
   model: mat4x4<f32>,
   tint: vec4<f32>,
   fx: vec4<f32>,
+  paint: vec4<f32>,
 };
 @group(1) @binding(1) var<storage, read> instances: array<SceneryInstance>;
 // #726 VP-08 FR3 — per mesh: x the frame time it was registered, y the fade
 // length in seconds, z the visibility distance beyond which there is no
 // fade (`sceneryReveal.ts` holds the same curve on the CPU).
-@group(1) @binding(2) var<uniform> reveal: vec4<f32>;
+// #1146 FR1 — `motion.x` the mesh's sway kind (0 none, 1 crown, 2 plant,
+// 3 flag; `plan/sceneryWind.ts`); y..z (#1184 FR1) a far rung's fade-in
+// band in metres (0 for none); w reserved.
+struct MeshParams {
+  reveal: vec4<f32>,
+  motion: vec4<f32>,
+};
+@group(1) @binding(2) var<uniform> meshParams: MeshParams;
 // #846 FR5 — the mesh's albedo texture (1×1 white for a flat-colour mesh);
 // a vertex samples it where its `uv.z` is 1.
 @group(1) @binding(3) var albedoTex: texture_2d<f32>;
@@ -76,8 +87,24 @@ struct VsOut {
 @vertex
 fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   let model = instances[ii].model;
-  let world = model * vec4<f32>(in.position, 1.0);
-  let n = (model * vec4<f32>(in.normal, 0.0)).xyz;
+  let foot = model[3].xyz;
+  let seed = treeSeed(foot.x, foot.z);
+  // #1146 FR1 — crowns, reeds and flags sway in the wind. A leaf is a
+  // vertex the decoder coded 2 (deciduous) or 3 (evergreen) in uv.z.
+  let leafVertex = in.uv.z > 1.5 && in.uv.z < 3.5;
+  let rest = model * vec4<f32>(in.position, 1.0);
+  let world = vec4<f32>(rest.xyz + scenerySway(meshParams.motion.x, vegetation.w, frame.time, rest.xyz, foot, leafVertex, seed), 1.0);
+  // #1323 — normals by the cofactor of the model's 3x3, not the model
+  // itself: a ramp piece is stretched in height and sheared to its slope,
+  // and only the inverse-transpose keeps its faces lit the way they face.
+  // Same direction as `model * n` for a rotation with a uniform scale.
+  let c0 = model[0].xyz;
+  let c1 = model[1].xyz;
+  let c2 = model[2].xyz;
+  // The cofactor is det · inverse-transpose: fold the determinant's sign
+  // back in so a mirrored instance's normals still face out.
+  let det = dot(c0, cross(c1, c2));
+  let n = mat3x3<f32>(cross(c1, c2), cross(c2, c0), cross(c0, c1)) * in.normal * select(1.0, -1.0, det < 0.0);
 
   var out: VsOut;
   out.clip = frame.viewProj * world;
@@ -90,7 +117,7 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   out.worldPos = world.xyz;
   out.viewZ = -(frame.view * world).z;
   out.uv = in.uv;
-  out.treeSeed = treeSeed(model[3].x, model[3].z);
+  out.treeSeed = seed;
   out.ao = in.ao;
   return out;
 }
@@ -100,37 +127,88 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #846 FR5 — sampled before any discard (uniform control flow); a
   // flat-colour vertex (uv.z 0) keeps its colour.
   let texel = textureSample(albedoTex, albedoSampler, in.uv.xy).rgb;
+  // #1194 FR5 — world-space derivatives for the material atlas's
+  // textureSampleGrad below, taken here in uniform control flow.
+  let dWx = dpdx(in.worldPos);
+  let dWy = dpdy(in.worldPos);
   let textured = in.uv.z > 0.5 && in.uv.z < 1.5;
   var albedo = in.color.rgb * select(vec3<f32>(1.0), texel, textured);
   // #847 FR3/FR4 — a kit tree's leaves (uv.z 2 deciduous, 3 evergreen):
   // the species crown, nudged per tree, in the season.
-  let leaf = in.uv.z > 1.5;
-  let evergreen = in.uv.z > 2.5;
+  let leaf = in.uv.z > 1.5 && in.uv.z < 3.5;
+  let evergreen = leaf && in.uv.z > 2.5;
+  // #1142 FR3 — a scull blade (uv.z 4, uv.xy along / across the spoon)
+  // wears its instance's club colours: base, accent and pattern.
+  let paint = instances[in.instance].paint;
+  if (in.uv.z > 3.5 && in.uv.z < 4.5 && paint.x > 0.5) {
+    let accent = bladeAccentAt(u32(paint.x + 0.5), in.uv.xy);
+    albedo = select(unpackSrgbLinear(paint.y), unpackSrgbLinear(paint.z), accent);
+  }
+  // #1142 FR1 — a carbon loom (uv.z 5, uv.xy along / around the shaft in
+  // weave cells): a 2/2 twill, faded out before it can alias.
+  if (in.uv.z > 4.5 && in.uv.z < 5.5) {
+    let cell = vec2<i32>(floor(in.uv.xy));
+    let twill = ((cell.x + cell.y) & 3) < 2;
+    let k = 0.22 * clamp(1.0 - in.worldDist / 6.0, 0.0, 1.0);
+    albedo = albedo * select(1.0 - k, 1.0 + k, twill);
+  }
+  // #1194 FR5 — a kit building or masonry bridge (paint.w > 0; a blade's
+  // paint.x is 0 here) wears the material atlas as detail on its own
+  // colour: walls by a side projection, the roof (faces up) from above.
+  // Glazing keeps its colour, and a bridge's deck (no roof code) too.
+  if (paint.x < 0.5 && paint.w > 0.5 && in.uv.z < 0.5) {
+    let code = u32(paint.w + 0.5);
+    let roofCode = code / 32u;
+    let nW = normalize(in.worldNormal);
+    let up = nW.y > 0.6;
+    let glazing = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+    if (!glazing && (!up || roofCode > 0u)) {
+      let tile = select((code % 32u) - 1u, roofCode - 1u, up);
+      let sideX = abs(nW.x) > abs(nW.z);
+      let p = in.worldPos / KIT_MATERIAL_TILE_M;
+      let gx = dWx / KIT_MATERIAL_TILE_M;
+      let gy = dWy / KIT_MATERIAL_TILE_M;
+      var uv = select(select(p.xy, p.zy, sideX), p.xz, up);
+      var ddx = select(select(gx.xy, gx.zy, sideX), gx.xz, up);
+      var ddy = select(select(gy.xy, gy.zy, sideX), gy.xz, up);
+      // Texture v runs down the wall.
+      uv.y = -uv.y;
+      ddx.y = -ddx.y;
+      ddy.y = -ddy.y;
+      let detail = textureSampleGrad(albedoTex, albedoSampler, kitAtlasUv(tile, uv), ddx / KIT_MATERIAL_GRID, ddy / KIT_MATERIAL_GRID).rgb;
+      albedo = albedo * clamp(detail * KIT_DETAIL_GAIN, vec3<f32>(0.0), vec3<f32>(2.0));
+    }
+  }
   let season = u32(vegetation.x + 0.5);
   if (leaf) {
     albedo = seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen);
-    // Winter thins a deciduous crown to a few clinging leaves.
-    if (season == 3u && !evergreen) {
-      let px = floor(in.clip.xy);
-      if (fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y)) > WINTER_LEAF_SHARE) {
-        discard;
-      }
+    // Winter thins a deciduous crown to twig clusters. #1185: by world-space
+    // cell, not per screen pixel (which drew a dotted screen door), filling
+    // back to a twig haze with distance.
+    if (season == 3u && !evergreen && !winterLeafKept(in.worldPos, in.worldDist)) {
+      discard;
     }
   }
   // #726 FR3 — a model streamed in mid-ride dithers in over `reveal.y`
   // seconds instead of popping in at full opacity. Interleaved gradient
   // noise on the pixel picks which fragments survive, so the opaque pass
   // keeps writing depth and needs no sorting.
+  let reveal = meshParams.reveal;
   var revealA = select(clamp((frame.time - reveal.x) / reveal.y, 0.0, 1.0), 1.0, in.worldDist > reveal.z);
   // #725 FR7 — small detail is drawn only to `reveal.w` metres, and
   // dithers out over the last fifth of that rather than popping.
   if (reveal.w > 0.0) {
     revealA = min(revealA, clamp((reveal.w - in.worldDist) / (0.2 * reveal.w), 0.0, 1.0));
   }
-  if (revealA < 1.0) {
+  // #1184 FR1 — a far tree rung dithers IN over [motion.y, motion.z], on the
+  // pixels its near rung has already dithered out (the inverted noise), so
+  // the switch neither doubles nor thins the crown.
+  let fadeIn = meshParams.motion.yz;
+  let fadeInA = select(1.0, clamp((in.worldDist - fadeIn.x) / max(fadeIn.y - fadeIn.x, 1e-3), 0.0, 1.0), fadeIn.y > 0.0);
+  if (revealA < 1.0 || fadeInA < 1.0) {
     let px = floor(in.clip.xy);
     let noise = fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
-    if (noise >= revealA) {
+    if (noise >= revealA || (1.0 - noise) > fadeInA) {
       discard;
     }
   }
@@ -152,7 +230,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // unbaked kit rung reads 1.0 from the shared default buffer and
   // `mix(1, 1, k) == 1`, so nothing changes until the kit is re-baked.
   let aoMul = mix(1.0, clamp(in.ao, 0.0, 1.0), clamp(vegetation.z, 0.0, 1.0));
-  let shade = (ambient + halfLambert * halfLambert * 0.75 * sunLit) * aoMul;
+  // #1185 — a crown passes light: its own shadow and the ground-facing
+  // ambient are softened, with a floor (`foliageShade`).
+  let shade = select(ambient + halfLambert * halfLambert * 0.75 * sunLit, foliageShade(n.y, halfLambert, sunLit), leaf) * aoMul;
   let inst = instances[in.instance];
   var lit = albedo * shade;
   // #890 FR3 / #846 FR9 — a d-osm kit building's windows carry the sentinel
@@ -172,10 +252,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let warm = vec3<f32>(1.0, 0.85, 0.55);
     lit = lit + warm * dusk * 0.55;
   }
-  if (leaf) {
+  // #1185 — a bare winter crown is twigs: no cool shade tint or sky rim,
+  // which turned the warm twig brown a blue-grey on the laptop.
+  let bare = leaf && season == 3u && !evergreen;
+  if (leaf && !bare) {
     // #847 FR5 — the crown's shaded side turns cooler, not only darker;
     // FR10 — a soft rim where the crown meets the sky.
-    lit = shadeCrown(lit, 1.0 - halfLambert * sunLit);
+    lit = shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH));
     let nDotV = dot(n, normalize(in.toCamera));
     lit = lit + albedo * vec3<f32>(1.15, 1.2, 0.85) * rimLight(abs(nDotV)) * shade;
   }

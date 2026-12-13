@@ -18,7 +18,7 @@ function makeSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
   return {
     id: '1773475200000',
     routeId: 'r1',
-    routeName: 'Willowbrook River',
+    routeName: 'Charles River - DeWolfe to Soldiers Field Rev F',
     startTime: new Date('2026-03-14T08:00:00Z'),
     endTime: new Date('2026-03-14T08:21:14Z'),
     duration: 1274,
@@ -107,7 +107,7 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
     const requested = new URL(url as string);
     expect(requested.pathname).toBe(new URL(`${PROXY_BASE}/api/v1/athlete/0/activities`).pathname);
     expect(requested.searchParams.get('external_id')).toBe('virtualrow-1773475200000');
-    expect(requested.searchParams.get('name')).toBe('Willowbrook River');
+    expect(requested.searchParams.get('name')).toBe('Charles River - DeWolfe to Soldiers Field Rev F');
     expect(requested.searchParams.get('description')).toContain('VirtualRow');
 
     expect((init as RequestInit).method).toBe('POST');
@@ -116,7 +116,7 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
     const body = (init as RequestInit).body as FormData;
     expect(body).toBeInstanceOf(FormData);
     const file = body.get('file') as File;
-    expect(file.name).toBe('willowbrook-river-2026-03-14.fit');
+    expect(file.name).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.fit');
   });
 
   it('never sets Content-Type itself, so the multipart boundary survives', async () => {

@@ -10,15 +10,23 @@
   under it, and the fullscreen button in the corner. Which tiles appear is
   `metricTiles`, because it is a judgement about legibility rather than a list.
 
-  DOM, class names and copy are kept verbatim vs the React component so the
+  DOM, class names and copy are kept verbatim vs the pre-#542 component so the
   Playwright selectors keep resolving (AC2).
 -->
 <script lang="ts">
-  import { metricTiles, HUD_METRIC_LABEL, type HudMetric } from './rowHudPlan';
+  import OnWaterChip from './OnWaterChip.svelte';
+  import { metricTiles, hudMetricLabel, type HudLayout, type HudMetric } from './rowHudPlan';
   import { formatSplit, formatTime } from '../utils/formatters';
-  import { formatGap } from '../../components/rower3d/ghost';
+  import {
+    averageSplitSecondsPer500,
+    metresPerStroke as metresPerStrokeFn,
+    projectedFinishMs,
+  } from '../domain/projectedFinish';
+  import { formatGap, formatGapWithTime } from '../scene/ghost';
   import type { FullscreenControl } from './fullscreenControl';
   import type { CameraView } from './cameraView.svelte';
+  import ForceCurvePanel from './ForceCurvePanel.svelte';
+  import { forceCurvePanelVisible } from '../adapters/forceCurvePanelPreferenceStore';
   import './RowHud.css';
 
   interface Props {
@@ -40,7 +48,7 @@
      * is null until the row starts, when two boats on the line have no gap
      * between them worth reading.
      */
-    ghost?: { gapMeters: number | null; label: string } | null;
+    ghost?: { gapMeters: number | null; gapSeconds?: number | null; label: string } | null;
     /**
      * Lap tracking for a looped route (#647 FR4). `currentLap` is 1-indexed
      * and `completed` is the floor of distance ÷ route length. When
@@ -54,6 +62,30 @@
      * corner shows the fullscreen button alone.
      */
     camera?: { readonly view: CameraView; cycle: () => void } | null;
+    /**
+     * #1138 — rower-configurable tile layout. When null or empty for a given
+     * width the default list for that width is shown (FR4).
+     */
+    layout?: HudLayout | null;
+    /**
+     * #1138 — target the row is being measured against, for distance-remaining,
+     * time-remaining and projected finish. Null on a free row.
+     */
+    target?:
+      | { readonly kind: 'distance'; readonly metres: number }
+      | { readonly kind: 'time'; readonly ms: number }
+      | null;
+    /** #1138 — stroke count since the start, for metres-per-stroke. */
+    totalStrokes?: number | null;
+    /**
+     * #1137 FR2 — the latest PM5 stroke's force curve (Newtons). Null on
+     * FTMS and before the first curve; the panel then stays hidden.
+     */
+    forceCurve?: readonly number[] | null;
+    /** #1137 FR2 — the rower opted in to the panel on a phone (Dan 12-12). */
+    forceCurveOnPhones?: boolean;
+    /** #1145 — the on-water share of erg speed, or null in Erg mode (no chip). */
+    onWaterShare?: number | null;
   }
 
   let {
@@ -72,13 +104,28 @@
     ghost = null,
     lap = null,
     camera = null,
+    layout = null,
+    target = null,
+    totalStrokes = null,
+    forceCurve = null,
+    forceCurveOnPhones = false,
+    onWaterShare = null,
   }: Props = $props();
+
+  // The page's PM5 frame may or may not repeat the curve between strokes;
+  // the panel keeps the last one either way, so it never blinks out.
+  let latestCurve = $state.raw<readonly number[] | null>(null);
+  $effect(() => {
+    if (forceCurve && forceCurve.length > 0) latestCurve = forceCurve;
+  });
 
   const CAMERA_VIEW_LABEL: Record<CameraView, string> = {
     chase: 'Chase',
     side: 'Side',
     bow: 'Bow',
+    stern: 'Stern',
     high: 'High',
+    cockpit: 'Cockpit',
   };
 
   /**
@@ -136,6 +183,10 @@
     switch (metric) {
       case 'split':
         return formatSplit(paceSecondsPer500);
+      case 'avgSplit': {
+        const avg = averageSplitSecondsPer500(elapsedMs, distanceMeters);
+        return formatSplit(avg);
+      }
       case 'spm':
         return `${strokeRate ?? '--'}`;
       case 'power':
@@ -144,12 +195,37 @@
         return `${heartRate ?? '--'}`;
       case 'distance':
         return `${Math.round(distanceMeters)}`;
+      case 'distanceRemaining': {
+        if (!target || target.kind !== 'distance') return '--';
+        return `${Math.max(0, Math.round(target.metres - distanceMeters))}`;
+      }
       case 'time':
         return formatTime(elapsedMs);
+      case 'timeRemaining': {
+        if (!target || target.kind !== 'time') return '--';
+        return formatTime(Math.max(0, target.ms - elapsedMs));
+      }
+      case 'projectedFinish': {
+        if (!target || target.kind !== 'distance') return '--';
+        const avg = averageSplitSecondsPer500(elapsedMs, distanceMeters);
+        const projected = projectedFinishMs({
+          elapsedMs,
+          distanceMetres: distanceMeters,
+          targetMetres: target.metres,
+          averageSplitSecondsPer500: avg,
+        });
+        return projected === null ? '--' : formatTime(projected);
+      }
+      case 'metresPerStroke': {
+        const mps = metresPerStrokeFn(distanceMeters, totalStrokes ?? 0);
+        return mps === null ? '--' : mps.toFixed(1);
+      }
     }
   };
 
-  const tiles = $derived(metricTiles(width));
+  const tiles = $derived(metricTiles(width, layout ?? { wide: null, narrow: null }));
+
+  const showForceCurve = $derived(forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones));
 
   const gapLead = (gapMeters: number): 'level' | 'ahead' | 'behind' =>
     Math.abs(gapMeters) < 1 ? 'level' : gapMeters > 0 ? 'ahead' : 'behind';
@@ -180,7 +256,17 @@
     >
       <span aria-hidden="true">{fullscreen.active ? '⤡' : '⛶'}</span>
     </button>
+    <!-- #1145 — beside the corner actions, so nothing covers it. -->
+    <OnWaterChip share={onWaterShare} />
   </div>
+
+  {#if showForceCurve}
+    <!-- #1137 FR2 — live force curve, under the corner actions. Only a PM5
+         sends curves, so FTMS rows never show it. -->
+    <div class="row-hud-force-curve">
+      <ForceCurvePanel curve={latestCurve} />
+    </div>
+  {/if}
 
   {#if lap && lap.completed > 0}
     <!-- #647 FR4 — lap badge on a looped row. Hidden on a non-looped row so
@@ -195,7 +281,14 @@
     <!-- The lead is in the sign as well as in the colour (#344): a rower who
          cannot tell the greens from the reds reads the same thing. -->
     <p class="row-hud-gap" data-lead={gapLead(ghost.gapMeters)}>
-      <span class="row-hud-gap-value">{formatGap(ghost.gapMeters)}</span>{' '}
+      <!-- #1191 FR5 — "+12 m · 2.9 s". Seconds collapse out when the rower
+           is at a dead stop; `formatGap` is the compatible fallback the
+           Playwright specs still match on. -->
+      <span class="row-hud-gap-value">{
+        ghost.gapSeconds != null
+          ? formatGapWithTime(ghost.gapMeters, ghost.gapSeconds)
+          : formatGap(ghost.gapMeters)
+      }</span>{' '}
       <span class="row-hud-gap-label">on {ghost.label}</span>
     </p>
   {/if}
@@ -205,10 +298,10 @@
          tiles moved and were restyled; they are still the same six numbers,
          and everything that reads them - a rower's eye included - should not
          have to be retaught where they are. -->
-    <div class="activity-stats-grid">
+    <div class="activity-stats-grid" data-count={tiles.length}>
       {#each tiles as metric (metric)}
-        <div class="activity-stat-card">
-          <span class="activity-stat-label">{HUD_METRIC_LABEL[metric]}</span>
+        <div class="activity-stat-card" data-metric={metric}>
+          <span class="activity-stat-label">{hudMetricLabel(metric, width)}</span>
           <span class="activity-stat-value">{valueFor(metric)}</span>
         </div>
       {/each}

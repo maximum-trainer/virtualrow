@@ -18,7 +18,7 @@
  *   re-acquires when the tab becomes visible again, so a backgrounded
  *   row that comes back to the foreground still keeps the screen on.
  *
- * Wired from `src/routes/+layout.svelte` onto the existing
+ * Wired from `src/routes/(app)/+layout.svelte` onto the existing
  * `virtualrow:sessionStarted` / `virtualrow:sessionEnded` window events so
  * the lifecycle matches an active rowing session exactly: no lock on the
  * landing page, route selection, profile or summary review.

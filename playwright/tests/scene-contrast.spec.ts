@@ -408,7 +408,7 @@ for (const tier of ['basic', 'medium', 'extra-high'] as const) {
  * The property is gated, deterministically, by the committed visual baselines.
  * They are captured from a frozen scene, so they do not have this variance,
  * and the water going flat is exactly the change they catch: turning it on
- * moved `willowbrook-low-1280x720` by 7,448 pixels and grew the file from
+ * moved `charles-low-1280x720` by 7,448 pixels and grew the file from
  * 49 KB to 177 KB. Turning it off again would move it back.
  */
 

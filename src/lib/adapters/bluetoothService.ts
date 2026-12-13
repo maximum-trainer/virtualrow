@@ -1,4 +1,4 @@
-import type { PM5Data } from '../types/index';
+import type { PM5Data, StructuredWorkout } from '../types/index';
 import type PM5Type from '../vendor/pm5-base.js';
 import type { PM5Message } from '../vendor/pm5-base.js';
 import {
@@ -8,6 +8,24 @@ import {
   type BleStep,
 } from './bleConnectTelemetry';
 import { pm5MessageToData } from './pm5MessageMap';
+import { readPm5DragFactor, type Pm5ControlIo } from './pm5DragFactorReader';
+import { programPm5Workout, type Pm5ProgramResult } from './pm5WorkoutProgram';
+import {
+  BleReconnectController,
+  type ReconnectEnvironment,
+  type ReconnectInfo,
+  type ReconnectState,
+} from './bleReconnect';
+import { ForceCurveAssembler, decodeForceCurvePacket } from './forceCurveAssembler';
+import { ForceCurveChannels, type ChosenForceCurve } from './forceCurveChannels';
+import { readForceCurveByCommand } from './pm5ForceCurveReader';
+import { forceCurveCapturePreferenceStore } from './forceCurveCapturePreferenceStore';
+
+/**
+ * #1109 D1 — ask the PM5 for each stroke's curve by command once this many
+ * strokes have gone by with no curve on either notification channel.
+ */
+export const COMMAND_CURVE_AFTER_STROKES = 3;
 
 /**
  * Infer which BLE sub-step failed inside pm5-base, which does its own
@@ -31,12 +49,15 @@ type PM5Constructor = new (
   cb_message: (msg: PM5Message) => void
 ) => PM5Type;
 
+/** #1178 FR3 — stroke power is held this long after the last stroke. */
+const STROKE_POWER_STALE_MS = 6000;
+
 export class Concept2BluetoothService {
   private device: BluetoothDevice | null = null;
   private txChar: BluetoothRemoteGATTCharacteristic | null = null;
   private pm5Wrapper: PM5Type | null = null;
   private listeners: Map<string, Array<(data: unknown) => void>> = new Map();
-  // Suppress spurious disconnect calls (e.g. React event replay) for a short window after connect
+  // Suppress spurious disconnect calls (e.g. a replayed event) for a short window after connect
   private suppressDisconnectUntil = 0;
   private readonly DISCONNECT_SUPPRESSION_MS = 2000;
   private pm5Data: PM5Data = {
@@ -48,6 +69,34 @@ export class Concept2BluetoothService {
     heartRate: 0,
     calories: 0,
   };
+  private userInitiatedDisconnect = false;
+  private reconnect: BleReconnectController;
+  private forceCurveAssembler = new ForceCurveAssembler();
+  /** #1109 FR1 — the 0x0043 channel (force against handle travel). */
+  private forceCurveDistanceAssembler = new ForceCurveAssembler();
+  private forceCurveChannels = new ForceCurveChannels((c) => this.applyForceCurve(c));
+  private lastStrokeCount: number | null = null;
+  private strokesWithoutCurve = 0;
+  private commandCurveBusy = false;
+  private readonly now: () => number;
+  /** #1178 FR3 — when the last 0x0036 stroke power arrived, or null before the first stroke. */
+  private lastStrokePowerAtMs: number | null = null;
+
+  constructor(reconnectEnv?: Partial<ReconnectEnvironment>) {
+    this.now = reconnectEnv?.now ?? (() => Date.now());
+    const env: ReconnectEnvironment = {
+      attemptReconnect: async (attempt) => this.attemptReconnect(attempt),
+      now: this.now,
+      setTimeout:
+        reconnectEnv?.setTimeout ??
+        ((fn, ms) => globalThis.setTimeout(fn, ms) as unknown),
+      clearTimeout:
+        reconnectEnv?.clearTimeout ??
+        ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>)),
+      onStateChange: (state, info) => this.handleReconnectState(state, info),
+    };
+    this.reconnect = new BleReconnectController('pm5', env);
+  }
 
   async connect(): Promise<boolean> {
     const startedAt = performance.now();
@@ -113,6 +162,11 @@ export class Concept2BluetoothService {
       // developer field `drag_factor` on the session message so intervals.icu
       // shows it on the row summary (issue #999 FR3 follow-up).
       await this.pm5Wrapper.addEventListener('end-of-workout-summary', (e) => this.handlePM5Message({ type: 'end-of-workout-summary', data: e.data }));
+      // Force curve — characteristic 0x003D. Multi-packet per stroke; the
+      // adapter reassembles the curve and the UI reads it off `PM5Data`
+      // (issue #1137 FR1).
+      await this.pm5Wrapper.addEventListener('force-curve', (e) => this.handlePM5Message({ type: 'force-curve', data: e.data }));
+      await this.addForceCurveDistanceListener(this.pm5Wrapper);
 
       // Listen for disconnect events from the device
       await this.pm5Wrapper.addEventListener('disconnect', () => {
@@ -124,7 +178,10 @@ export class Concept2BluetoothService {
       // handlers receiving the first data frames immediately after connection are in place.
       this.suppressDisconnectUntil = performance.now() + this.DISCONNECT_SUPPRESSION_MS;
       recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
+      this.userInitiatedDisconnect = false;
       this.emit('connected', { deviceName: this.pm5Wrapper?.device?.name || 'PM5' });
+      // #1147 FR2 — the drag factor before the row, not only at its end.
+      void this.readDragFactor();
 
       return true;
     } catch (error) {
@@ -153,8 +210,10 @@ export class Concept2BluetoothService {
   }
 
   async disconnect(): Promise<void> {
-    // Suppress spurious disconnects fired shortly after connecting (e.g. React event replay)
+    // Suppress spurious disconnects fired shortly after connecting (e.g. a replayed event)
     if (performance.now() < this.suppressDisconnectUntil) return;
+    this.userInitiatedDisconnect = true;
+    this.reconnect.stop();
     try {
       if (this.pm5Wrapper) {
         await this.pm5Wrapper.doDisconnect();
@@ -170,29 +229,294 @@ export class Concept2BluetoothService {
     if (!this.device && !this.pm5Wrapper) {
       return;
     }
-    
+
     console.log('Handling PM5 disconnect');
-    this.device = null;
     this.txChar = null;
+
+    if (this.userInitiatedDisconnect) {
+      this.device = null;
+      this.pm5Wrapper = null;
+      this.emit('disconnected', { userInitiated: true });
+      return;
+    }
+
+    // #1126 FR1 — keep the BluetoothDevice reference so auto-reconnect can
+    // reattach without a picker. The wrapper is dropped (its idObjectMap
+    // has been cleared by the gattserverdisconnected handler in pm5-base),
+    // and attemptReconnect builds a fresh wrapper around the same device.
     this.pm5Wrapper = null;
-    this.emit('disconnected', {});
+    if (this.device) {
+      this.reconnect.start();
+    } else {
+      this.emit('disconnected', {});
+    }
+  }
+
+  private async attemptReconnect(attempt: number): Promise<boolean> {
+    if (!this.device) return false;
+    const startedAt = performance.now();
+    try {
+      // Reconnect to the same GATT server we picked originally — no picker.
+      await this.device.gatt?.connect();
+
+      const pm5Module = await import('../vendor/pm5-base.js');
+      const PM5 = (pm5Module.default ?? pm5Module) as PM5Constructor;
+      // Build a fresh wrapper over the existing device so the subscription
+      // routine is identical to the first-time connect. The wrapper's own
+      // `connect()` re-prompts; `_initWithDevice` (a project-local path we
+      // avoid) would skip it, but we just reuse the device reference.
+      const wrapper = new PM5(
+        () => this.emit('connecting', {}),
+        () => { /* deferred */ },
+        () => this.handleDisconnect(),
+        (msg: PM5Message) => this.handlePM5Message(msg),
+      );
+      // Hand the wrapper our already-open connection; pm5-base's own
+      // registration path is server-driven, so planting device + server
+      // lets _getCharacteristic reach the live GATT without another picker.
+      (wrapper as unknown as { device: BluetoothDevice; server: BluetoothRemoteGATTServer | null }).device = this.device;
+      (wrapper as unknown as { server: BluetoothRemoteGATTServer | null }).server = this.device.gatt ?? null;
+      this.pm5Wrapper = wrapper;
+
+      await this.registerPm5Listeners(wrapper);
+
+      recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
+      this.emit('reconnected', {
+        deviceName: this.device.name ?? 'PM5',
+        attempt,
+      });
+      this.emit('connected', { deviceName: this.device.name ?? 'PM5' });
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      recordBleConnectError({
+        role: 'pm5',
+        step: inferPm5Step(message),
+        error,
+        elapsedMs: performance.now() - startedAt,
+      });
+      return false;
+    }
+  }
+
+  /**
+   * #1109 FR1 — subscribe to 0x0043 (force against handle travel). PM5s on
+   * firmware before March 2026, or on the oldest range (≤ v39), have no such
+   * characteristic: the connection carries on with 0x003D alone.
+   */
+  private async addForceCurveDistanceListener(wrapper: PM5Type): Promise<void> {
+    this.forceCurveChannels.reset();
+    this.forceCurveAssembler.reset();
+    this.forceCurveDistanceAssembler.reset();
+    this.strokesWithoutCurve = 0;
+    this.lastStrokeCount = null;
+    try {
+      await wrapper.addEventListener('force-curve-distance', (e) =>
+        this.handlePM5Message({ type: 'force-curve-distance', data: e.data }),
+      );
+    } catch {
+      // Older firmware: no 0x0043.
+    }
+  }
+
+  private async registerPm5Listeners(wrapper: PM5Type): Promise<void> {
+    await wrapper.addEventListener('additional-status', (e) =>
+      this.handlePM5Message({ type: 'additional-status', data: e.data }),
+    );
+    await wrapper.addEventListener('general-status', (e) =>
+      this.handlePM5Message({ type: 'general-status', data: e.data }),
+    );
+    await wrapper.addEventListener('additional-stroke-data', (e) =>
+      this.handlePM5Message({ type: 'additional-stroke-data', data: e.data }),
+    );
+    await wrapper.addEventListener('stroke-data', (e) =>
+      this.handlePM5Message({ type: 'stroke-data', data: e.data }),
+    );
+    await wrapper.addEventListener('additional-status2', (e) =>
+      this.handlePM5Message({ type: 'additional-status2', data: e.data }),
+    );
+    await wrapper.addEventListener('end-of-workout-summary', (e) =>
+      this.handlePM5Message({ type: 'end-of-workout-summary', data: e.data }),
+    );
+    await wrapper.addEventListener('force-curve', (e) =>
+      this.handlePM5Message({ type: 'force-curve', data: e.data }),
+    );
+    await this.addForceCurveDistanceListener(wrapper);
+    await wrapper.addEventListener('disconnect', () => {
+      this.handleDisconnect();
+    });
+  }
+
+  private handleReconnectState(state: ReconnectState, info: ReconnectInfo): void {
+    if (state === 'reconnecting') {
+      this.emit('reconnecting', {
+        role: 'pm5',
+        attempt: info.attempt,
+        elapsedMs: info.elapsedMs,
+        nextAttemptAt: info.nextAttemptAt,
+      });
+    } else if (state === 'giveup') {
+      this.device = null;
+      this.pm5Wrapper = null;
+      this.emit('reconnect-giveup', { role: 'pm5', elapsedMs: info.elapsedMs });
+      this.emit('disconnected', {});
+    }
+  }
+
+  retryReconnectNow(): void {
+    this.reconnect.tryNow();
+  }
+
+  cancelReconnect(): void {
+    this.userInitiatedDisconnect = true;
+    this.reconnect.stop();
+    this.device = null;
+    this.pm5Wrapper = null;
+    this.emit('disconnected', { userInitiated: true });
+  }
+
+  getReconnectState(): ReconnectState {
+    return this.reconnect.getState();
   }
 
 
   private handlePM5Message(msg: PM5Message): void {
     try {
-      // The field-by-field mapping lives in `pm5MessageMap.ts` so the #1124
-      // replay harness walks real PM5 recordings through the same wire-to-
-      // domain translation as the live Bluetooth path.
-      const parsed = pm5MessageToData(msg?.data);
+      const data = msg && msg.data ? msg.data : {};
+      // Stateless wire-to-domain fields live in `pm5MessageMap.ts`, so the
+      // #1124 replay harness walks recordings through the same mapping.
+      const parsed: Partial<PM5Data> = pm5MessageToData(data);
+      // #1178 FR1 — `PM5Data.power` is stroke power only. 0x0033's
+      // averagePower is the running workout mean; coalescing the two meant
+      // the HUD showed the session average most of the time and only
+      // flicked to stroke power once per stroke (every 2+ s at 24 spm).
+      // Interval power after a rest was especially wrong — a 350 W stroke
+      // read as the session's 180 W average, creeping up.
+      // averagePower / splitAvgPower / splitAvgPace live on their own
+      // fields now (FR2).
+      if (data.strokePower != null) {
+        parsed.power = Number(data.strokePower);
+        parsed.powerStale = false;
+        this.lastStrokePowerAtMs = this.now();
+      } else if (
+        this.lastStrokePowerAtMs !== null &&
+        this.now() - this.lastStrokePowerAtMs > STROKE_POWER_STALE_MS
+      ) {
+        // #1178 FR3 — the rower has stopped: the stream records 0 W and the
+        // HUD shows "--" rather than holding the last stroke forever.
+        parsed.power = 0;
+        parsed.powerStale = true;
+      }
+      // Per-stroke force curve (0x003D). Each 0x003D notification is one
+      // packet of a multi-packet frame; the assembler emits the completed
+      // curve when every sequence has arrived (#1137 FR1).
+      // #1109 D1: 0x0043 (distance) wins over 0x003D (time) for the same
+      // stroke; `ForceCurveChannels` holds a time curve briefly to see.
+      if (data.forceCurvePacket instanceof Uint8Array) {
+        const packet = decodeForceCurvePacket(data.forceCurvePacket);
+        const completed = packet ? this.forceCurveAssembler.ingest(packet) : null;
+        if (completed) this.forceCurveChannels.time(completed);
+      }
+      if (data.forceCurveDistancePacket instanceof Uint8Array) {
+        const packet = decodeForceCurvePacket(data.forceCurveDistancePacket);
+        const completed = packet ? this.forceCurveDistanceAssembler.ingest(packet) : null;
+        if (completed) this.forceCurveChannels.distance(completed);
+      }
       Object.assign(this.pm5Data, parsed);
       this.emit('data', this.pm5Data);
+      if (parsed.strokeCount != null && parsed.strokeCount !== this.lastStrokeCount) {
+        this.lastStrokeCount = parsed.strokeCount;
+        this.onNewStroke();
+      }
     } catch (e) {
       console.warn('Error handling PM5 message', e);
     }
   }
 
+  /** A stroke's curve, from whichever channel won (#1109 D1). */
+  private applyForceCurve(chosen: ChosenForceCurve): void {
+    this.strokesWithoutCurve = 0;
+    this.pm5Data.forceCurve = chosen.curve;
+    this.pm5Data.forceCurveAxis = chosen.axis;
+    this.emit('forceCurve', { curve: chosen.curve, axis: chosen.axis, source: chosen.source });
+    this.emit('data', this.pm5Data);
+  }
+
+  /**
+   * #1109 D1, third source: a PM5 that has sent no curve notification for
+   * {@link COMMAND_CURVE_AFTER_STROKES} strokes is asked for each stroke's
+   * curve over CSAFE, while recording is on (D5). One read at a time.
+   */
+  private onNewStroke(): void {
+    if (this.forceCurveChannels.receivingNotifications) return;
+    this.strokesWithoutCurve += 1;
+    if (this.strokesWithoutCurve < COMMAND_CURVE_AFTER_STROKES) return;
+    if (this.commandCurveBusy || !forceCurveCapturePreferenceStore.get()) return;
+    const io = this.controlIo();
+    if (!io) return;
+    this.commandCurveBusy = true;
+    void readForceCurveByCommand(io)
+      .then((curve) => {
+        if (curve) this.forceCurveChannels.command(curve);
+      })
+      .finally(() => {
+        this.commandCurveBusy = false;
+      });
+  }
+
   // Note: Raw DataView parsing is left in for legacy fallback but pm5-base provides parsed events
+
+  /**
+   * #1147 FR2 — ask the PM5 for its drag factor over CSAFE (control
+   * transmit CE060021 / receive CE060022) and emit `drag-factor` with the
+   * answer. Resolves `null` when the PM5 cannot say yet (flywheel not spun
+   * since power-on, no control service, timeout). The Row screen calls this
+   * again while the rower sets the damper.
+   */
+  async readDragFactor(): Promise<number | null> {
+    const io = this.controlIo();
+    if (!io) return null;
+    const dragFactor = await readPm5DragFactor(io);
+    if (dragFactor !== null) this.emit('drag-factor', { dragFactor, source: 'csafe' });
+    return dragFactor;
+  }
+
+  /**
+   * #1315 FR1 — program the connected PM5 with a structured workout over
+   * CSAFE, so the monitor's own intervals match the app's. Resolves
+   * `{ ok: false, reason }` when there is no control channel, the plan is
+   * one the PM5 cannot take, or the PM5 refuses; the row then carries on
+   * as Just Row (FR3). Never throws.
+   */
+  async programWorkout(workout: StructuredWorkout): Promise<Pm5ProgramResult> {
+    const io = this.controlIo();
+    if (!io) return { ok: false, reason: 'the PM5 has no control channel' };
+    return programPm5Workout(io, workout);
+  }
+
+  /** CSAFE over the PM Control Service: write CE060021, listen on CE060022. */
+  private controlIo(): Pm5ControlIo | null {
+    const wrapper = this.pm5Wrapper;
+    if (!wrapper?._getCharacteristic) return null;
+    const control = { id: 'ce060020-43e5-11e4-916c-0800200c9a66' };
+    return {
+      write: async (bytes) => {
+        const tx = await wrapper._getCharacteristic!({ id: 'ce060021-43e5-11e4-916c-0800200c9a66', service: control });
+        await tx.writeValue(bytes);
+      },
+      subscribe: async (listener) => {
+        const rx = await wrapper._getCharacteristic!({ id: 'ce060022-43e5-11e4-916c-0800200c9a66', service: control });
+        const handler = (event: Event): void => {
+          const value = (event.target as unknown as BluetoothRemoteGATTCharacteristic).value;
+          if (value) listener(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+        };
+        rx.addEventListener('characteristicvaluechanged', handler);
+        await rx.startNotifications();
+        return () =>
+          (rx as unknown as EventTarget).removeEventListener('characteristicvaluechanged', handler);
+      },
+    };
+  }
 
   async sendCommand(command: string, params?: unknown[]): Promise<void> {
     // Use transmitter if available

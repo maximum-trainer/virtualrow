@@ -33,10 +33,36 @@ export interface BridgeSpanProfile {
   start: number;
   length: number;
   openings: readonly BridgeOpening[];
+  /**
+   * #1323 — deck-top height (model space, scene metres) 0.75 m in from each
+   * end of the long axis, start end first: where an approach ramp meets it.
+   * Absent when the generator's ray met nothing on the centreline.
+   */
+  deck?: readonly number[];
 }
 
 export const SPAN_SCALE_MIN = 0.75;
 export const SPAN_SCALE_MAX = 1.6;
+/**
+ * #1344 — the cap for a real-world landmark span (a tier-r venue anchor such
+ * as the Weeks Footbridge). The bridge is really there, so it may grow past
+ * `SPAN_SCALE_MAX` to meet a waterline the OSM strip draws wide at a bend,
+ * rather than be swapped for a generic kit bridge. Fallbacks keep the
+ * ordinary cap.
+ */
+export const LANDMARK_SPAN_SCALE_MAX = 2.25;
+/**
+ * Spans modelled to the real bridge's measured dimensions (hand-built in
+ * `scripts/scenery_kit/tier_r.py`). Their arches are as low and narrow as
+ * the real ones, so they are scaled only to meet the banks: never up to the
+ * kit's headroom and width minimums, which would make the real bridge a
+ * third bigger than it is. The scull passes under the real arches; the
+ * camera ducks under the fitted ceiling (#724).
+ */
+export const AS_BUILT_SPAN_IDS: ReadonlySet<string> = new Set([
+  'r-142-weeks-footbridge',
+  'r-166-weeks-footbridge',
+]);
 export const MIN_OPENING_WIDTH_METRES = 15;
 export const MIN_UNDERSIDE_METRES = 4.5;
 /** How far each abutment reaches past the waterline. */
@@ -71,6 +97,8 @@ export const fitBridgeSpan = (
   profile: BridgeSpanProfile,
   leftHalfWidth: number,
   rightHalfWidth: number,
+  maxScale: number = SPAN_SCALE_MAX,
+  asBuilt = false,
 ): SpanFit | null => {
   const bank = Math.max(leftHalfWidth, rightHalfWidth, 0) + ABUTMENT_OVERLAP_METRES;
   const end = profile.start + profile.length;
@@ -78,13 +106,15 @@ export const fitBridgeSpan = (
   for (const opening of profile.openings) {
     const arm = Math.min(end - opening.centre, opening.centre - profile.start);
     if (arm <= 0 || opening.width <= 0 || opening.underside <= 0) continue;
-    const needed = Math.max(
-      SPAN_SCALE_MIN,
-      MIN_UNDERSIDE_METRES / opening.underside,
-      MIN_OPENING_WIDTH_METRES / opening.width,
-      bank / arm,
-    );
-    if (needed > SPAN_SCALE_MAX) continue;
+    const needed = asBuilt
+      ? bank / arm
+      : Math.max(
+        SPAN_SCALE_MIN,
+        MIN_UNDERSIDE_METRES / opening.underside,
+        MIN_OPENING_WIDTH_METRES / opening.width,
+        bank / arm,
+      );
+    if (needed > maxScale) continue;
     const scale = Math.max(needed, 1);
     if (
       !best
@@ -105,6 +135,8 @@ export interface SpanPlacementInput {
   tangent: readonly [number, number];
   leftHalfWidth: number;
   rightHalfWidth: number;
+  /** #1344 — the cap for the requested model only; fallbacks keep `SPAN_SCALE_MAX`. */
+  maxScale?: number;
   spans?: Readonly<Record<string, BridgeSpanProfile>>;
   fallbacks?: readonly string[];
 }
@@ -137,6 +169,7 @@ export const placeSpan = ({
   tangent,
   leftHalfWidth,
   rightHalfWidth,
+  maxScale = SPAN_SCALE_MAX,
   spans = BRIDGE_SPANS,
   fallbacks = SPAN_FALLBACK_MODELS,
 }: SpanPlacementInput): SpanPlacement | null => {
@@ -144,7 +177,14 @@ export const placeSpan = ({
   for (const candidate of [id, ...fallbacks.filter((f) => f !== id)]) {
     const profile = spans[candidate];
     if (!profile) continue;
-    const fit = fitBridgeSpan(profile, leftHalfWidth, rightHalfWidth);
+    const own = candidate === id;
+    const fit = fitBridgeSpan(
+      profile,
+      leftHalfWidth,
+      rightHalfWidth,
+      own ? maxScale : SPAN_SCALE_MAX,
+      own && AS_BUILT_SPAN_IDS.has(candidate),
+    );
     if (!fit) continue;
     // rotY(heading) already turns model X across the river; a Z-long
     // model needs the extra quarter turn.

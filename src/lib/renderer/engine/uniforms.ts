@@ -30,7 +30,7 @@
 
 import type { Mat4 } from '../math/mat4';
 import type { FrameUniforms } from './frameGraph';
-import { DEFAULT_FRAME_LIGHTING, type FrameLighting } from '../plan/conditionsLighting';
+import { DEFAULT_FRAME_LIGHTING, MIST_BAND_TOP_M, type FrameLighting } from '../plan/conditionsLighting';
 
 export const FRAME_UNIFORMS_FLOATS = 68;
 export const FRAME_UNIFORMS_BYTES = FRAME_UNIFORMS_FLOATS * 4;
@@ -116,7 +116,7 @@ export const packSproutUniforms = (
 
 /** Per-tier sprout fade window metres (D6-b). Pre-#591 the solid near-tree
  * mesh faded out between ~6 and 15 m, which made the whole visible bank
- * read as sprite cards and lost most of each tree's silhouette. React's
+ * read as sprite cards and lost most of each tree's silhouette. the pre-#542 scene's
  * scene has no sprite handoff at all — its trees draw as real geometry
  * to the clipping plane — so the WebGPU hybrid LOD has to push the solid
  * `far` well past the bank's own distance (~10–30 m from the chase
@@ -188,7 +188,13 @@ export const packFrameUniforms = (
   out[58] = frame.fog[2];
   out[59] = frame.fog[3];
   out[60] = frame.time;
-  // 61,62,63 pad (vec3 alignment before the trailing vec3 slot).
+  // #1146 FR1/FR5 — the water state, in what was padding before the
+  // trailing vec3 slot. A shader that declares `time, _pad2: vec3` ignores
+  // them; `water.wgsl` reads them by name. Unset packs Flat: no breeze in
+  // the uniform (the scenery pass carries its own), waves as shipped.
+  out[61] = frame.windStrength ?? 0;
+  out[62] = frame.waveScale ?? 1;
+  out[63] = frame.chopScale ?? 1;
   // #567 "Animated cloud flow": wind.xy lands in the trailing vec3 slot
   // (bytes 256..263). Shaders that still declare it as `_pad2` ignore it;
   // `clouds.wgsl` renames the field to `wind` and reads it.
@@ -214,8 +220,9 @@ export const packFrameUniforms = (
  *  20  sunDiscColour.rgb              exposureBias (read by postFx, not WGSL)
  *  24  cloudTint.rgb                  cloudCover
  *  28  waterTint.rgb                  fogDensityScale (applied to frame.fog)
+ *  32  mist: density, bandTop, 0, 0   (#1133 FR3 ground mist)
  */
-export const LIGHTING_UNIFORMS_FLOATS = 32;
+export const LIGHTING_UNIFORMS_FLOATS = 36;
 export const LIGHTING_UNIFORMS_BYTES = LIGHTING_UNIFORMS_FLOATS * 4;
 
 export const createLightingUniformBuffer = (device: GPUDevice): GPUBuffer =>
@@ -254,5 +261,6 @@ export const packFrameLighting = (
   put(20, l.sunDiscColour, l.exposureBias);
   put(24, l.cloudTint, l.cloudCover);
   put(28, l.waterTint, l.fogDensityScale);
+  put(32, [l.mistDensity, MIST_BAND_TOP_M, 0], 0);
   return out;
 };

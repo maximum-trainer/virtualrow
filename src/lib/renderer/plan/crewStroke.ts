@@ -24,7 +24,7 @@
  * Pure and GPU-free.
  */
 
-import type { Crew } from '../../../components/rower3d/crewModel';
+import type { Crew } from '../../scene/crewModel';
 
 export type Vec3 = readonly [number, number, number];
 export type Side = 'left' | 'right';
@@ -143,6 +143,35 @@ export const gripPoint = (crew: Crew, side: Side, sweep: number): Vec3 => {
   const c = Math.cos(a);
   const s = Math.sin(a);
   return [gate[0] + c * gx, gate[1] + gy, gate[2] - s * gx];
+};
+
+/**
+ * #1165 — horizontal distance from the gate to the centre of the spoon. The
+ * kit oar's blade node sits 1.75 m out along the shaft (the spoon runs to the
+ * 1.98 m tip, `OAR_REACH_METERS`), and the shaft droops by `OAR_RIG.droopDeg`.
+ */
+export const SPOON_CENTRE_RADIUS_M = 1.75 * Math.cos((OAR_RIG.droopDeg * Math.PI) / 180);
+const SPOON_DROP_M = 1.75 * Math.sin((OAR_RIG.droopDeg * Math.PI) / 180);
+
+/**
+ * #1165 — the spoon centre in scull space at an oar sweep, at rest height
+ * (the blade-height lift of #1129 is applied separately). The spoon lies on
+ * the far side of the gate from the grip, on the same shaft.
+ */
+/** A writable point, for the per-frame callers that reuse one. */
+export type MutVec3 = [number, number, number];
+
+export const bladeSpoonPoint = (side: Side, sweep: number, out: MutVec3 = [0, 0, 0]): MutVec3 => {
+  // No allocation: the engine calls this every frame.
+  const outboard = side === 'left' ? -1 : 1;
+  const bx = outboard * SPOON_CENTRE_RADIUS_M;
+  const a = sweep * oarSign(side);
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  out[0] = outboard * OAR_RIG.gate[0] + c * bx;
+  out[1] = OAR_RIG.gate[1] - SPOON_DROP_M;
+  out[2] = OAR_RIG.gate[2] - s * bx;
+  return out;
 };
 
 /** The sweep at which the grip is under the authored (catch) hand. */

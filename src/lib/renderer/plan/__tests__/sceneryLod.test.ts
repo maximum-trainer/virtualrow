@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import type { PerformanceMode } from '../../../../components/rower3d/constants';
+import type { PerformanceMode } from '../../../scene/constants';
 import {
   pickSceneryLod,
   SCENERY_LOD0_HQ_METRES,

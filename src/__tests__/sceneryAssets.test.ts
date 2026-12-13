@@ -8,7 +8,7 @@ import {
   SCENERY_PROFILE_MODELS,
   WATER_BODY_MODELS,
   TREE_SPECIES_MODELS,
-} from '../components/rower3d/sceneryAssets';
+} from '../lib/scene/sceneryAssets';
 import type {
   SceneryProfile,
   WaterBodyType,
@@ -178,7 +178,7 @@ describe('collectSceneryPaths', () => {
 });
 
 // #542 AC1 — the "no module-scope `useGLTF.preload`" rule the next block used
-// to pin was a React/three.js contract on the deleted `sceneryModels.tsx`.
+// to pin was a pre-#542 contract on the deleted `sceneryModels.tsx`.
 // The WebGPU engine builds its scenery pools lazily per route (see
 // `src/lib/renderer/engine/rideScene.ts`), so there is no module-load fetch
-// to catch any more. Spec removed with the React tree.
+// to catch any more. Spec removed with the pre-#542 tree.

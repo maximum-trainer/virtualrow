@@ -160,6 +160,11 @@ describe('the engine sizes its canvas by the dpr (FR1, FR4)', () => {
       width: 640,
       height: 480,
       antialias: tierCapsFor('high').antialias,
+      // #1187 FR5 — the governor has taken no step yet.
+      renderScale: 1,
+      governorSteps: 0,
+      cascadesShed: 0,
+      tierDropDue: false,
     });
     // The window grows: the backing store follows, from the CSS size.
     (canvas as unknown as { clientWidth: number }).clientWidth = 400;

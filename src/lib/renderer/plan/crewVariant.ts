@@ -1,20 +1,20 @@
 /**
  * Which crewed scull the WebGPU engine should draw for an athlete (#578 FR1/FR3).
  *
- * The React side had this logic in `src/components/rower3d/crewModel.ts` since
+ * The pre-#542 side had this logic in `src/lib/scene/crewModel.ts` since
  * #229 / #232 / #443; the engine imported the same helpers through its options,
  * which left the "who picks the gender" rule split between the shell and the
  * engine. The plan layer re-exports a thin, GPU-free resolver so the engine
- * owns its own policy and a seam test can pin it without touching the React
+ * owns its own policy and a seam test can pin it without touching the pre-#542
  * tree.
  *
  * Pure + synchronous: callers (the shell today, a future per-session chooser
  * tomorrow) can pass through whatever profile/preference pair they have and
  * take the returned enum as truth.
  */
-import { resolveCrew as resolveCrewReact, type Crew } from '../../../components/rower3d/crewModel';
+import { resolveCrew as resolveCrewModel, type Crew } from '../../scene/crewModel';
 
-export type { Crew } from '../../../components/rower3d/crewModel';
+export type { Crew } from '../../scene/crewModel';
 
 /**
  * Pick the engine's crew model.
@@ -26,4 +26,4 @@ export type { Crew } from '../../../components/rower3d/crewModel';
 export const resolveCrewVariant = (
   gender?: 'male' | 'female' | null,
   preference: 'auto' | Crew = 'auto',
-): Crew => resolveCrewReact(gender, preference);
+): Crew => resolveCrewModel(gender, preference);

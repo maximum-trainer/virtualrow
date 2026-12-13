@@ -59,4 +59,15 @@ describe('FTMSSimulator', () => {
     expect(mocks.ftmsSimulator.stop).toHaveBeenCalled();
     expect(onDisconnected).toHaveBeenCalled();
   });
+
+  // Reported bug: closing the debug panel mid-row unmounted this component
+  // and tore down the running FTMS simulator, which froze HUD distance
+  // (pace/cadence/power kept ticking from the last payload because the
+  // simulator was gone, but `pm5Data.distance` stopped growing).
+  it('does not stop the running simulator when the component unmounts', () => {
+    mocks.ftmsSimulator.isRunning.mockReturnValue(true);
+    const { unmount } = render(FTMSSimulator, {});
+    unmount();
+    expect(mocks.ftmsSimulator.stop).not.toHaveBeenCalled();
+  });
 });

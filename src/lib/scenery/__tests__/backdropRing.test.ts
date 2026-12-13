@@ -2,29 +2,19 @@
 // no wide stretch of horizon is bare sky over flat grass.
 import { describe, expect, it } from 'vitest';
 import { toEngineRoute } from '../../ui/sceneryRoute';
-import { willowbrookRiverCoordinates } from '../../../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../../../components/rower3d/sceneryTrack';
-import { routeTotalDistanceMeters } from '../../utils/geoUtils';
-import type { WaterRoute } from '../../types';
+import { DEMO_ROUTE_ID } from '../../../data/demoRouteCoordinates';
+import { RouteService } from '../../adapters/routeService';
+import { createFallbackRouteEnrichment } from '../../adapters/routeEnrichmentService';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
-import { ASSET_SCALE, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement';
+import { ASSET_SCALE, RING_IDS, RING_NEAR_METRES, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement';
 import { BUILT_IN_FOOTPRINT_LOOKUP } from '../sceneryFootprints';
 import { BACKDROP_DRAW_METRES, sceneryCastsShadowFor } from '../../renderer/plan/sceneryDrawDistance';
 
-const willowbrook: WaterRoute = {
-  id: WILLOWBROOK_ROUTE_ID,
-  name: 'Willowbrook River',
-  description: '',
-  distance: routeTotalDistanceMeters(willowbrookRiverCoordinates) / 1000,
-  difficulty: 'easy',
-  location: 'Willowbrook Valley',
-  coordinates: willowbrookRiverCoordinates,
-  elevationGain: 0,
-  estimatedTime: 0,
-  tags: [],
-  createdAt: new Date('2026-01-01'),
-};
+// The demo route as any other route renders it before its map data lands
+// (#1203: no authored track): the seeded fallback biomes.
+const demoRoute = new RouteService().getRouteById(DEMO_ROUTE_ID)!;
+const demoEnrichment = createFallbackRouteEnrichment(demoRoute);
 
 /** Models that put something on the horizon. */
 const HORIZON = /^f(10|11|12|13|45|46|47)-/;
@@ -72,7 +62,7 @@ const widestBareDegrees = (eye: [number, number], pieces: Piece[], water: [numbe
 };
 
 describe('far-backdrop ring (#725 FR4)', () => {
-  const route = toEngineRoute(willowbrook, null, 'medium')!;
+  const route = toEngineRoute(demoRoute, demoEnrichment, 'medium')!;
   const pieces = (route.sceneryGlbs ?? [])
     .filter((g) => HORIZON.test(g.id))
     .flatMap((g) => {
@@ -118,5 +108,29 @@ describe('far-backdrop ring (#725 FR4)', () => {
       gaps.push(`${m} m: ${g.toFixed(0)}`);
     }
     expect(widest, gaps.join(', ')).toBeLessThan(15);
+  });
+
+  // #1323 follow-up — the pale "dome" by the Charles demo's second bridge was
+  // a far ridge thrown 300 m off one station that landed ~150 m from the
+  // river where it bends back. A ring piece keeps its distance from the
+  // whole course, not only from the station that placed it.
+  it('no ring piece stands nearer the course than the ring allows, even on a bend', () => {
+    const curve = new RouteCurve(route.curvePoints!.map(([x, y, z]) => vec3(x, y, z)), route.isClosedLoop ?? false);
+    const length = curve.lengthMeters;
+    const s = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+    const course: [number, number][] = [];
+    for (let m = 0; m <= length; m += 10) {
+      curve.sample(Math.min(0.999, m / length), s);
+      course.push([s.position[0], s.position[2]]);
+    }
+    const tooNear: string[] = [];
+    for (const g of route.sceneryGlbs ?? []) {
+      if (!RING_IDS.has(g.id)) continue;
+      for (const i of g.instances) {
+        const d = Math.min(...course.map(([x, z]) => Math.hypot(i.position[0] - x, i.position[2] - z)));
+        if (d < RING_NEAR_METRES - 40) tooNear.push(`${g.id} ${d.toFixed(0)} m`);
+      }
+    }
+    expect(tooNear).toEqual([]);
   });
 });

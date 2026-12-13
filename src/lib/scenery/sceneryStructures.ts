@@ -1,9 +1,9 @@
 /**
- * Three-free port of `src/components/rower3d/sceneryStructures.ts`.
+ * Three-free port of `src/lib/scene/sceneryStructures.ts`.
  *
  * Course-level structures (bridges, boathouses, finish tower, buoys and
  * liveried landmarks) placed as `Placement`s on the engine's `RouteCurve`.
- * Reuses the React tree's `COURSE_FURNITURE`, `LIVERIED_LANDMARKS`,
+ * Reuses the pre-#542 tree's `COURSE_FURNITURE`, `LIVERIED_LANDMARKS`,
  * `KIND_OFFSET`/`KIND_SCALE`/`KIND_SPANS_WATER`/`KIND_FLOATS` directly
  * (that file is three-free data).
  */
@@ -19,10 +19,9 @@ import {
   type RouteEnrichmentData,
   type TerrainProfile,
 } from '../adapters/routeEnrichmentService';
-import type { SceneryModelId } from '../../components/rower3d/sceneryAssets';
-import { bridgeModelFor } from '../../components/rower3d/sceneryCrossings';
+import type { SceneryModelId } from '../scene/sceneryAssets';
+import { bridgeModelFor } from '../scene/sceneryCrossings';
 import { ASSET_SCALE, type Placement } from './sceneryPlacement';
-import { courseFurniture } from './courseFurniture';
 import { waterHalfWidthAt } from './waterHalfWidth';
 import { placeSpan } from './bridgeSpan';
 import { keepClearHalfWidth } from './laneClearance';
@@ -86,19 +85,17 @@ const LANDMARK_RADIUS_METERS = 1500;
  *  accounting for its own footprint radius. */
 const BANK_FOOTING_MARGIN_METRES = 1;
 
-export const courseStructures = (routeMeters?: number): StructureRequest[] => [
+export const courseStructures = (_routeMeters?: number): StructureRequest[] => [
   ...COURSE_FURNITURE.start.map((id, i) => ({
     id, progress: 0.02 + i * 0.012, kind: 'furniture' as const,
   })),
   ...COURSE_FURNITURE.finish.map((id, i) => ({
     id, progress: 0.98 - i * 0.012, kind: 'furniture' as const,
   })),
-  ...courseFurniture(routeMeters ?? 0).map((f) => ({
-    id: f.id as SceneryModelId,
-    progress: f.progress,
-    kind: (f.kind === 'buoy' ? 'buoy' : 'furniture') as StructureKind,
-    side: f.side,
-  })),
+  // #1183 — the course marks themselves (buoys, boards, gantry, towers,
+  // stakeboats) are placed once, by `placeFurniture` in the engine; listing
+  // them here as well drew each a second time at the structure offsets, and
+  // could not express a buoy line or the tiled gantry beam.
 ];
 
 /**
@@ -107,7 +104,7 @@ export const courseStructures = (routeMeters?: number): StructureRequest[] => [
  * within `LANDMARK_RADIUS_METERS` of their canonical lat/lng. The
  * `rideScene` loader resolves `l-*` ids to `public/assets/scenery/
  * tier-l/<id>.glb` via `tierFolderFor`, parses via `glbLoader.loadGlb`
- * (meshopt + mesh-quantization decode, hand-written, no three.js), and
+ * (meshopt + mesh-quantization decode, hand-written, no third-party 3D library), and
  * registers the result with the sceneryMesh pass just like a bridge or
  * boathouse. `landmarkGlb.test.ts` guards the loader → budget → bounds
  * contract end-to-end.

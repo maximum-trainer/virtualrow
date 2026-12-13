@@ -1,7 +1,7 @@
 <!--
   Test fixture (#542 session-summary slice): provides the auth and services
   context SessionSummary reads, then renders it with the given props. Mirrors
-  the React suite's renderSummary wrapper (AuthContext.Provider +
+  the pre-#542 suite's renderSummary wrapper (AuthContext.Provider +
   ServicesProvider). Lives under src/__tests__ (coverage-excluded).
 -->
 <script lang="ts">
@@ -18,6 +18,11 @@
   import type { C2PushPreferenceStore } from '../../lib/adapters/c2PushPreferenceStore';
   import type { C2AuthService } from '../../lib/adapters/c2AuthService';
   import type { C2PushResult } from '../../lib/adapters/c2PushService';
+  import type {
+    WorkoutStoreSaveFailure,
+    onSaveFailure,
+    saveCompletedSession,
+  } from '../../lib/adapters/localStorageWorkoutStore';
 
   interface Props {
     session: WorkoutSession;
@@ -25,6 +30,7 @@
     onSaved?: (activityId: string) => void;
     isDemo?: boolean;
     personalBest?: number | null;
+    progress?: import('../../lib/adapters/progressStore').RowProgress | null;
     ghost?: { seconds: number | null; label: string } | null;
     routeGeometrySource?: GeometrySource;
     challengeStandingLine?: string | null;
@@ -36,6 +42,10 @@
     c2Preference?: C2PushPreferenceStore;
     c2Auth?: C2AuthService;
     c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
+    /** #1170 — storage-save-failure wiring. */
+    subscribeSaveFailures?: typeof onSaveFailure;
+    retrySave?: typeof saveCompletedSession;
+    reportCrash?: (input: { kind: 'storage.save.failed' }) => void;
   }
 
   let {
@@ -44,6 +54,7 @@
     onSaved,
     isDemo,
     personalBest,
+    progress = null,
     ghost,
     routeGeometrySource,
     challengeStandingLine,
@@ -52,6 +63,9 @@
     c2Preference,
     c2Auth,
     c2Push,
+    subscribeSaveFailures,
+    retrySave,
+    reportCrash,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
@@ -76,10 +90,14 @@
   {onSaved}
   {isDemo}
   {personalBest}
+  {progress}
   {ghost}
   {routeGeometrySource}
   {challengeStandingLine}
   c2Preference={c2Preference}
   c2Auth={c2Auth}
   c2Push={c2Push}
+  subscribeSaveFailures={subscribeSaveFailures}
+  retrySave={retrySave}
+  reportCrash={reportCrash}
 />

@@ -288,7 +288,7 @@ describe('sprite flora seasons (#847 FR4, FR6)', () => {
     // #917 FR3 — the evergreen check now covers conifer (2),
     // conifer-sparse (3) and palm (5). `in.species == 2u` is the
     // conifer branch of that check, kept for backwards compatibility
-    // with the old `species == 1u` test anchor on React.
+    // with the old `species == 1u` test anchor on the pre-#542 scene.
     expect(sceneryWgsl).toContain('in.species == 2u');
     expect(sceneryWgsl).toContain('WINTER_LEAF_SHARE');
     const device = makeMockDevice();

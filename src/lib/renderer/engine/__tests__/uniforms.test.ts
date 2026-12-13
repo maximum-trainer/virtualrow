@@ -3,6 +3,7 @@ import { makeMockDevice } from '../../__tests__/_mockWebGPU';
 import { createFrameUniformBuffer, FRAME_UNIFORMS_FLOATS, packFrameUniforms } from '../uniforms';
 import { mat4 } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
+import type { FrameUniforms } from '../frameGraph';
 
 const buildFrame = () => ({
   view: mat4(),
@@ -54,8 +55,9 @@ describe('frame lighting uniforms (#730 VP-12)', () => {
   it('packs the default lighting as identity multipliers in std140 vec4 slots', async () => {
     const { packFrameLighting, LIGHTING_UNIFORMS_FLOATS, LIGHTING_UNIFORMS_BYTES } = await import('../uniforms');
     const { DEFAULT_FRAME_LIGHTING } = await import('../../plan/conditionsLighting');
-    expect(LIGHTING_UNIFORMS_FLOATS).toBe(32);
-    expect(LIGHTING_UNIFORMS_BYTES).toBe(128);
+    // #1133 FR3 grew the block by one vec4 (mist).
+    expect(LIGHTING_UNIFORMS_FLOATS).toBe(36);
+    expect(LIGHTING_UNIFORMS_BYTES).toBe(144);
     const p = Array.from(packFrameLighting(DEFAULT_FRAME_LIGHTING)).map((x) => Math.round(x * 1e6) / 1e6);
     // sun.rgb, shadowStrength
     expect(p.slice(0, 4)).toEqual([1, 1, 1, 1]);
@@ -73,6 +75,16 @@ describe('frame lighting uniforms (#730 VP-12)', () => {
     expect(p.slice(24, 28)).toEqual([1, 1, 1, 0.38]);
     // waterTint.rgb, fogDensityScale
     expect(p.slice(28, 32)).toEqual([1, 1, 1, 1]);
+    // #1133 FR3 mist: density (none at midday), band top, unused
+    expect(p.slice(32, 36)).toEqual([0, 3, 0, 0]);
+  });
+
+  it('packs Dawn with ground mist in its own vec4 (#1133 FR3)', async () => {
+    const { packFrameLighting } = await import('../uniforms');
+    const { conditionsToFrameLighting } = await import('../../plan/conditionsLighting');
+    const p = packFrameLighting(conditionsToFrameLighting('dawn'));
+    expect(p[32]).toBeGreaterThan(0);
+    expect(p[33]).toBe(3);
   });
 
   it('packs Overcast with the sun disc off and softened shadows', async () => {
@@ -81,5 +93,23 @@ describe('frame lighting uniforms (#730 VP-12)', () => {
     const p = packFrameLighting(conditionsToFrameLighting('overcast'));
     expect(p[3]).toBeCloseTo(0.35, 6);
     expect(p[7]).toBe(0);
+  });
+});
+
+describe('water state in the frame uniform (#1146 FR1/FR5)', () => {
+  it('packs Flat (no wind, waves as shipped) when FrameUniforms omits it', () => {
+    const packed = packFrameUniforms(buildFrame());
+    expect([packed[61], packed[62], packed[63]]).toEqual([0, 1, 1]);
+  });
+
+  it('packs windStrength, waveScale and chopScale into what was padding after time', () => {
+    const frame: FrameUniforms = { ...buildFrame(), windStrength: 1, waveScale: 1.7, chopScale: 2.6 };
+    const packed = packFrameUniforms(frame);
+    expect(packed[61]).toBe(1);
+    expect(packed[62]).toBeCloseTo(1.7, 6);
+    expect(packed[63]).toBeCloseTo(2.6, 6);
+    // Nothing else moved.
+    expect(packed[60]).toBe(42);
+    expect(packed.length).toBe(FRAME_UNIFORMS_FLOATS);
   });
 });

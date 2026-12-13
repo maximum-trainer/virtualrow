@@ -47,6 +47,11 @@ export class ActivitySampler {
    * `distance`. Takes precedence over `loopActive` when both are set.
    */
   private reversibleActive = false;
+  /**
+   * #955 — the row's starting direction. A reverse row sets off from the
+   * route's last point and walks it backwards, so its GPS trace does too.
+   */
+  private startDirection: 1 | -1 = 1;
 
   /** Begin a new series. A route of fewer than two points yields samples with no position. */
   start(routeCoordinates: Coordinate[] = []): void {
@@ -74,6 +79,11 @@ export class ActivitySampler {
    */
   setReversibleActive(active: boolean): void {
     this.reversibleActive = active;
+  }
+
+  /** Set the row's starting direction (#955): −1 walks the route from its end. */
+  setStartDirection(direction: 1 | -1): void {
+    this.startDirection = direction === -1 ? -1 : 1;
   }
 
   /**
@@ -146,14 +156,22 @@ export class ActivitySampler {
     // a row configured as `{ loop.enabled: true, kind: 'free' }` on an open
     // route (`turnsAround === true`) records the reverse leg as the route
     // walked backwards, not teleported.
+    //
+    // A reverse start (#955) reads the same mapping from the route's end:
+    // the folded / wrapped / clamped position is measured back from L.
     const L = this.routeTotalMetres;
+    const reverse = this.startDirection === -1 && L > 0;
     if (this.reversibleActive && L > 0) {
       const period = 2 * L;
       const folded = ((distance % period) + period) % period;
       const effective = folded <= L ? folded : period - folded;
-      return interpolateAlong(this.route, effective, this.routeCumulative);
+      return interpolateAlong(this.route, reverse ? L - effective : effective, this.routeCumulative);
     }
     const wrap = (this.routeIsLoop || this.loopActive) && L > 0;
+    if (reverse) {
+      const along = wrap ? ((distance % L) + L) % L : Math.min(Math.max(distance, 0), L);
+      return interpolateAlong(this.route, L - along, this.routeCumulative);
+    }
     const effective = wrap
       ? ((distance % L) + L) % L
       : distance;

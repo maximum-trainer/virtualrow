@@ -14,6 +14,8 @@
 
 /// <reference types="@webgpu/types" />
 
+import { renderPipelineAsync } from './pipelineAsync';
+
 export interface EngineTexture {
   texture: GPUTexture;
   view: GPUTextureView;
@@ -176,15 +178,105 @@ export const uploadBc7 = (
   return makeHandle(texture, width, height, mipLevelCount, format);
 };
 
+const MIPGEN_WGSL = /* wgsl */ `
+  struct VSOut { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
+  @vertex fn vs(@builtin(vertex_index) vi: u32) -> VSOut {
+    var p = array<vec2<f32>, 3>(
+      vec2<f32>(-1.0, -3.0),
+      vec2<f32>(-1.0,  1.0),
+      vec2<f32>( 3.0,  1.0),
+    );
+    var out: VSOut;
+    let xy = p[vi];
+    out.pos = vec4<f32>(xy, 0.0, 1.0);
+    out.uv = vec2<f32>((xy.x + 1.0) * 0.5, 1.0 - (xy.y + 1.0) * 0.5);
+    return out;
+  }
+  @group(0) @binding(0) var src: texture_2d<f32>;
+  @group(0) @binding(1) var samp: sampler;
+  @fragment fn fs(in: VSOut) -> @location(0) vec4<f32> {
+    return textureSample(src, samp, in.uv);
+  }
+`;
+
+/**
+ * #1222 (#1189 FR5) — the mip-generation pipelines of one device, one per
+ * target format. Every kit texture that streamed in mid-row used to compile
+ * a fresh shader and pipeline with the synchronous entry point, which Chrome
+ * compiles on the GPU process's main thread, in line with the frame.
+ */
+interface MipPipelines {
+  module: GPUShaderModule | null;
+  byFormat: Map<GPUTextureFormat, GPURenderPipeline>;
+  /** Pipelines that had to be compiled synchronously, at upload. */
+  late: number;
+}
+
+const mipPipelinesByDevice = new WeakMap<GPUDevice, MipPipelines>();
+
+const mipPipelinesOf = (device: GPUDevice): MipPipelines => {
+  let entry = mipPipelinesByDevice.get(device);
+  if (!entry) {
+    entry = { module: null, byFormat: new Map(), late: 0 };
+    mipPipelinesByDevice.set(device, entry);
+  }
+  return entry;
+};
+
+const mipDescriptor = (entry: MipPipelines, device: GPUDevice, format: GPUTextureFormat): GPURenderPipelineDescriptor => {
+  entry.module ??= device.createShaderModule({ label: 'mipgen', code: MIPGEN_WGSL });
+  return {
+    label: `mipgen-${format}`,
+    layout: 'auto',
+    vertex: { module: entry.module, entryPoint: 'vs' },
+    fragment: { module: entry.module, entryPoint: 'fs', targets: [{ format }] },
+    primitive: { topology: 'triangle-list' },
+  };
+};
+
+/** The formats kit and building textures upload as (`uploadFromImageBitmap`, `rgba8Array`). */
+export const MIP_FORMATS: readonly GPUTextureFormat[] = ['rgba8unorm-srgb', 'rgba8unorm'];
+
+/**
+ * #1222 — compile the mip-generation pipeline for each of `formats` off the
+ * GPU process's main thread (`createRenderPipelineAsync`), during loading, so
+ * a texture that streams in mid-row compiles nothing.
+ */
+export const warmMipPipelines = async (
+  device: GPUDevice,
+  formats: readonly GPUTextureFormat[] = MIP_FORMATS,
+): Promise<void> => {
+  const entry = mipPipelinesOf(device);
+  await Promise.all(
+    formats
+      .filter((format) => !entry.byFormat.has(format))
+      .map(async (format) => {
+        const pipeline = await renderPipelineAsync(device, mipDescriptor(entry, device, format));
+        entry.byFormat.set(format, pipeline);
+      }),
+  );
+};
+
+/** #1222 telemetry — mip pipelines `device` had to compile at upload because they were not warmed. */
+export const lateMipPipelineCompiles = (device: GPUDevice): number => mipPipelinesByDevice.get(device)?.late ?? 0;
+
+const mipPipelineFor = (device: GPUDevice, format: GPUTextureFormat): GPURenderPipeline => {
+  const entry = mipPipelinesOf(device);
+  const cached = entry.byFormat.get(format);
+  if (cached) return cached;
+  const pipeline = device.createRenderPipeline(mipDescriptor(entry, device, format));
+  entry.byFormat.set(format, pipeline);
+  entry.late += 1;
+  return pipeline;
+};
+
 /**
  * Generate mip levels 1..N on the GPU using a tiny vs/fs pipeline per level
  * (D5-a of #562). Writes `mipLevelCount - 1` levels; the base level must
  * already be uploaded.
  *
- * The pipeline + sampler are not cached — mipmap generation runs once per
- * upload and the cost of recreating the pipeline is negligible against the
- * texture upload itself. If mipmap generation becomes a hot path, cache in
- * a module-level map keyed by `format`.
+ * #1222 — the pipeline is made once per device and format, and warmed during
+ * loading by {@link warmMipPipelines}.
  */
 export const generateMips = (
   device: GPUDevice,
@@ -197,36 +289,7 @@ export const generateMips = (
   layer?: number,
 ): void => {
   if (mipLevelCount <= 1) return;
-  const module = device.createShaderModule({
-    label: 'mipgen',
-    code: `
-      struct VSOut { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
-      @vertex fn vs(@builtin(vertex_index) vi: u32) -> VSOut {
-        var p = array<vec2<f32>, 3>(
-          vec2<f32>(-1.0, -3.0),
-          vec2<f32>(-1.0,  1.0),
-          vec2<f32>( 3.0,  1.0),
-        );
-        var out: VSOut;
-        let xy = p[vi];
-        out.pos = vec4<f32>(xy, 0.0, 1.0);
-        out.uv = vec2<f32>((xy.x + 1.0) * 0.5, 1.0 - (xy.y + 1.0) * 0.5);
-        return out;
-      }
-      @group(0) @binding(0) var src: texture_2d<f32>;
-      @group(0) @binding(1) var samp: sampler;
-      @fragment fn fs(in: VSOut) -> @location(0) vec4<f32> {
-        return textureSample(src, samp, in.uv);
-      }
-    `,
-  });
-  const pipeline = device.createRenderPipeline({
-    label: 'mipgen',
-    layout: 'auto',
-    vertex: { module, entryPoint: 'vs' },
-    fragment: { module, entryPoint: 'fs', targets: [{ format }] },
-    primitive: { topology: 'triangle-list' },
-  });
+  const pipeline = mipPipelineFor(device, format);
   const sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
   const encoder = device.createCommandEncoder({ label: 'mipgen' });
   let w = width;

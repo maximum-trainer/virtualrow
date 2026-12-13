@@ -109,3 +109,105 @@ fn materialAtlasUv(roof: bool, tile: u32, uv: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(select(0.0, 0.5, roof), f32(tile) * 0.5) + fract(uv) * 0.5;
 }
 `;
+
+/**
+ * #1194 FR5 (Dan, 12-12: a tiled texture per material) — the four slices
+ * laid out as one 2D atlas for the kit-mesh pass: slice `s` fills quadrant
+ * (s mod 2, s div 2) of a 2×2 grid, so the atlas is a 4×4 grid of 256-texel
+ * tiles. A kit building (`d-osm-*`) or masonry bridge samples it
+ * triplanar in world space, `BUILDING_MATERIAL_TILE_M` to a tile, as
+ * detail on its own colour (walls on the sides, roof on top).
+ */
+export const MATERIAL_ATLAS_GRID = 4;
+
+const tileOf = (slice: number, roof: boolean, tile: 0 | 1): number =>
+  ((slice >> 1) * 2 + tile) * MATERIAL_ATLAS_GRID + (slice & 1) * 2 + (roof ? 1 : 0);
+
+/** Atlas tile index (row-major in the 4×4 grid) of each material, first slice that carries it. */
+export const MATERIAL_ATLAS_TILE: Readonly<Record<FacadeMaterial | RoofMaterial, number>> = (() => {
+  const out: Partial<Record<FacadeMaterial | RoofMaterial, number>> = {};
+  BUILDING_MATERIAL_SLICES.forEach((slice, s) => {
+    slice.facades.forEach((m, t) => { out[m] ??= tileOf(s, false, t as 0 | 1); });
+    slice.roofs.forEach((m, t) => { out[m] ??= tileOf(s, true, t as 0 | 1); });
+  });
+  return out as Record<FacadeMaterial | RoofMaterial, number>;
+})();
+
+const FACADE_FROM_OSM: Readonly<Record<string, FacadeMaterial>> = {
+  brick: 'brick', bricks: 'brick',
+  stone: 'stone', sandstone: 'stone', limestone: 'stone', granite: 'stone', masonry: 'stone',
+  wood: 'timber', timber: 'timber', timber_framing: 'timber',
+  glass: 'glass-office',
+  concrete: 'concrete', reinforced_concrete: 'concrete', cement_block: 'concrete',
+  plaster: 'render', render: 'render', stucco: 'render',
+  metal: 'corrugated', steel: 'corrugated', metal_plates: 'corrugated',
+};
+const ROOF_FROM_OSM: Readonly<Record<string, RoofMaterial>> = {
+  roof_tiles: 'tile', tile: 'tile', tiles: 'tile', clay: 'tile',
+  slate: 'slate', stone: 'slate',
+  metal: 'metal-sheet', metal_sheet: 'metal-sheet', copper: 'metal-sheet', tin: 'metal-sheet',
+  concrete: 'flat-membrane', tar_paper: 'flat-membrane', asphalt: 'flat-membrane', gravel: 'flat-membrane', grass: 'flat-membrane',
+};
+
+/** Each kit profile's facades and roofs, picked between by the building's id hash. */
+const PROFILE_LOOK: Readonly<Record<string, { facades: readonly FacadeMaterial[]; roofs: readonly RoofMaterial[] }>> = {
+  house: { facades: ['brick', 'render', 'timber'], roofs: ['tile', 'slate'] },
+  residential: { facades: ['brick', 'render'], roofs: ['tile', 'slate'] },
+  apartments: { facades: ['brick', 'concrete', 'render'], roofs: ['flat-membrane'] },
+  commercial: { facades: ['stone', 'glass-office', 'render'], roofs: ['flat-membrane', 'slate'] },
+  industrial: { facades: ['concrete', 'corrugated'], roofs: ['metal-sheet', 'flat-membrane'] },
+  church: { facades: ['stone', 'brick'], roofs: ['slate'] },
+};
+
+export interface KitMaterialLook {
+  readonly facade: FacadeMaterial;
+  readonly roof: RoofMaterial | null;
+}
+
+/**
+ * #1194 FR5 — what a kit building is clad in: OSM `building:material` /
+ * `roof:material` where tagged, a flat roof's membrane where `roof:shape`
+ * says flat, otherwise its profile's options picked by the id hash.
+ */
+export const kitMaterialFor = (args: {
+  profile: string;
+  id: number;
+  material?: string | undefined;
+  roofMaterial?: string | undefined;
+  roofShape?: string | undefined;
+}): KitMaterialLook => {
+  const look = PROFILE_LOOK[args.profile] ?? PROFILE_LOOK['residential']!;
+  const h = hashBuildingId(args.id);
+  const facade = FACADE_FROM_OSM[(args.material ?? '').toLowerCase()] ?? look.facades[h % look.facades.length]!;
+  const roof =
+    ROOF_FROM_OSM[(args.roofMaterial ?? '').toLowerCase()] ??
+    (args.roofShape === 'flat' ? 'flat-membrane' : look.roofs[(h >>> 4) % look.roofs.length]!);
+  return { facade, roof };
+};
+
+/** Kit bridges clad in the atlas (#1194 FR5): masonry and concrete decks; steel stays flat colour. */
+export const BRIDGE_MATERIAL: Readonly<Record<string, FacadeMaterial>> = {
+  'c01-bridge-arch-masonry': 'stone',
+  'c02-bridge-road-concrete': 'concrete',
+  'c04-bridge-rail-girder': 'stone',
+};
+
+/**
+ * The instance's `paint.w` lane: 1 + facade tile + 32 × (1 + roof tile),
+ * roof 0 for none (a bridge deck keeps its colour). 0 means no material.
+ */
+export const packKitMaterial = (look: KitMaterialLook): number =>
+  1 + MATERIAL_ATLAS_TILE[look.facade] + 32 * (look.roof ? 1 + MATERIAL_ATLAS_TILE[look.roof] : 0);
+
+/** The shader's unpacking of {@link packKitMaterial}, and the atlas lookup. */
+export const KIT_MATERIAL_WGSL = /* wgsl */ `
+const KIT_MATERIAL_TILE_M: f32 = ${BUILDING_MATERIAL_TILE_M.toFixed(3)};
+const KIT_MATERIAL_GRID: f32 = ${MATERIAL_ATLAS_GRID.toFixed(1)};
+// Detail averages BUILDING_DETAIL_MEAN: dividing by it keeps the kit colour's brightness.
+const KIT_DETAIL_GAIN: f32 = ${(1 / BUILDING_DETAIL_MEAN).toFixed(3)};
+// Atlas UV of tile \`tile\` (row-major) at wrapped UV \`uv\`.
+fn kitAtlasUv(tile: u32, uv: vec2<f32>) -> vec2<f32> {
+  let cell = vec2<f32>(f32(tile % 4u), f32(tile / 4u));
+  return (cell + fract(uv)) / KIT_MATERIAL_GRID;
+}
+`;

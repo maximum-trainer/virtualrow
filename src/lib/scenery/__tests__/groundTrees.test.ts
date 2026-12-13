@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { liftTreesOverLandforms, type SceneryGlbGroup } from '../groundTrees';
 import type { ReliefPlacement } from '../horizonRelief';
-import type { SceneryModelId } from '../../../components/rower3d/sceneryAssets';
+import type { SceneryModelId } from '../../scene/sceneryAssets';
 
 /**
  * #886 FR4 — bank-strip kit trees stand on the kit landforms that cover

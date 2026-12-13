@@ -4,7 +4,7 @@
   SVG markers so the device Playwright specs keep passing; the CSS is imported
   verbatim and stays global.
 
-  Like the React panel it owns nothing but its own display: the workout pipeline
+  Like the pre-#542 panel it owns nothing but its own display: the workout pipeline
   subscribes to `bluetoothService` from the shell session store (see the ported
   `useRowerServiceEvents`), where the subscription survives the switch to the
   workout view, so no data/connection callbacks are reintroduced here.
@@ -12,7 +12,17 @@
 <script lang="ts">
   import type { BluetoothDeviceState, PM5Data } from '../types/index';
   import { bluetoothService } from '../adapters/bluetoothService';
+  import DragFactorHint from './DragFactorHint.svelte';
   import './BluetoothDevice.css';
+
+  interface Props {
+    /** #1147 FR2 — picks the recommended drag factor range. */
+    gender?: 'male' | 'female' | undefined;
+    /** #1147 FR2 — the last saved row's drag factor, shown until the PM5 answers. */
+    lastDragFactor?: number | null;
+  }
+
+  let { gender, lastDragFactor = null }: Props = $props();
 
   let deviceState = $state<BluetoothDeviceState>({ isConnected: false });
   let isConnecting = $state(false);
@@ -155,6 +165,10 @@
         </div>
       {/if}
     </div>
+  {/if}
+
+  {#if deviceState.isConnected}
+    <DragFactorHint {gender} {lastDragFactor} />
   {/if}
 
   {#if deviceState.error}

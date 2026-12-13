@@ -18,7 +18,7 @@ describe('the summary of a row shorter than one split', () => {
   });
 
   it('reports the average pace the rower actually held', () => {
-    const session = workoutService.startSession('route-1', 'Willowbrook River');
+    const session = workoutService.startSession('route-1', 'Charles River - DeWolfe to Soldiers Field Rev F');
     expect(session).toBeTruthy();
 
     // 100 m in 24 seconds is 4.17 m/s, which is 2:00 per 500 m.

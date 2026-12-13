@@ -19,7 +19,7 @@ describe('RouteThumbnail.svelte', () => {
     });
     const placeholder = container.querySelector('.route-thumbnail--placeholder');
     expect(placeholder).not.toBeNull();
-    // The incoming class is threaded through, as React did.
+    // The incoming class is threaded through, as the pre-#542 component did.
     expect(placeholder!.classList.contains('route-item-thumbnail')).toBe(true);
     expect(container.querySelector('svg.route-thumbnail')).toBeNull();
   });

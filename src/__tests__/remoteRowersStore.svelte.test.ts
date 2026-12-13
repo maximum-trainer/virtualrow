@@ -9,7 +9,7 @@ import {
 } from '../lib/adapters/presenceService';
 import { RemoteRowersStore } from '../lib/ui/remoteRowersStore.svelte';
 
-const ROUTE = 'willowbrook';
+const ROUTE = 'demo';
 
 const anonAuth: PresenceAuth = {
   getAccessToken: () => null,

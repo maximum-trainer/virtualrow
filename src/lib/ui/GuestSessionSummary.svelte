@@ -2,7 +2,7 @@
   GuestSessionSummary (issue #221, ported to Svelte for #542 P1). The
   end-of-session summary for a guest (or a signed-out demo): the copy is about
   what signing in would have kept. No upload — a guest has nothing to save to.
-  DOM, class names and copy kept verbatim vs the React component so the
+  DOM, class names and copy kept verbatim vs the pre-#542 component so the
   Playwright guest-summary selectors keep resolving.
 -->
 <script lang="ts">

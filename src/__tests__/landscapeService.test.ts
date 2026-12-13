@@ -1,18 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BUILT_FOOTPRINT_REACH_M,
+  LANDSCAPE_RECORD_OVERPASS_CHECK,
   LandscapeService,
-  buildBuiltFormQuery,
+  OVERPASS_BAKE_TIMEOUT_S,
+  buildBuiltFootprintQuery,
+  buildBuiltLandmarkQuery,
   buildLandCoverQuery,
   builtFormFromElements,
   landCoverFromElements,
   landCoverKindOf,
   landmarkKindOf,
   landscapeKey,
+  offlineLandscapeService as offlineLandscape,
   waterSamplesFor,
 } from '../lib/adapters/landscapeService';
 import { LandscapeCache, memoryLandscapeStore } from '../lib/adapters/landscapeCache';
 import { distanceToCourse, routeFrame } from '../lib/adapters/landscapeArea';
+import { deserializeLandscapeRecord, serializeLandscapeRecord } from '../lib/adapters/demoRouteBundle';
 import type { OverpassElement } from '../lib/adapters/routeEnrichmentService';
 
 // A 2 km east-west course on a reservoir 280 m above sea level.
@@ -196,8 +201,126 @@ describe('LandscapeService.load (FR1, FR3, FR6)', () => {
     const { service: s } = service(fetchImpl, { overpassUrls: ['https://first/api', 'https://second/api'] });
     const landscape = await s.load(COURSE);
     expect(landscape.landCover.source).toBe('network');
-    expect(landscape.built.source).toBe('unavailable');
-    expect(urls.filter((u) => u.includes('second'))).toHaveLength(2);
+    // #1233 D1 — the landmarks query got the 400; the footprints still landed.
+    expect(landscape.built.source).toBe('network');
+    expect(landscape.built.data!.landmarks.map((l) => l.kind)).toEqual(['church']);
+    expect(urls.filter((u) => u.includes('second'))).toHaveLength(3);
+  });
+
+  describe('a 200 that is really a timeout (#1233)', () => {
+    const TIMED_OUT = 'runtime error: Query timed out in "query" at line 3 after 41 seconds.';
+    const ENDPOINTS = { overpassUrls: ['https://first/api', 'https://second/api'] };
+
+    it('retries a timeout remark on the mirror and keeps the mirror\'s answer', async () => {
+      const calls: Calls = { elevation: [], overpass: [] };
+      const base = fakeFetch(calls);
+      const urls: string[] = [];
+      const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (!url.includes('open-meteo')) {
+          urls.push(url);
+          if (url.includes('first')) return json({ elements: [], remark: TIMED_OUT });
+        }
+        return base(input, init);
+      }) as unknown as typeof fetch;
+      const cache = new LandscapeCache(memoryLandscapeStore());
+      const { service: s } = service(fetchImpl, { ...ENDPOINTS, cache });
+      const landscape = await s.load(COURSE);
+      expect(landscape.landCover.source).toBe('network');
+      expect(landscape.landCover.count).toBe(1);
+      expect(landscape.built.source).toBe('network');
+      expect(urls.filter((u) => u.includes('first'))).toHaveLength(3);
+      expect(urls.filter((u) => u.includes('second'))).toHaveLength(3);
+      const record = await cache.get(landscape.key);
+      expect(record?.landCover).toHaveLength(1);
+      expect(record?.overpassCheck).toBe(LANDSCAPE_RECORD_OVERPASS_CHECK);
+    });
+
+    it('reports a layer unavailable, and caches none of it, when every try times out', async () => {
+      const calls: Calls = { elevation: [], overpass: [] };
+      const fetchImpl = fakeFetch(calls, { overpass: () => json({ elements: [], remark: TIMED_OUT }) });
+      const cache = new LandscapeCache(memoryLandscapeStore());
+      const { service: s } = service(fetchImpl, { ...ENDPOINTS, cache });
+      const landscape = await s.load(COURSE);
+      expect(landscape.elevation.source).toBe('network');
+      expect(landscape.landCover.source).toBe('unavailable');
+      expect(landscape.built.source).toBe('unavailable');
+      // Three tries for land cover and for each built query.
+      expect(calls.overpass).toHaveLength(9);
+      const record = await cache.get(landscape.key);
+      expect(record?.elevation).toBeDefined();
+      expect(record?.landCover).toBeUndefined();
+      expect(record?.built).toBeUndefined();
+
+      // The next load asks again, and gets the real layers.
+      const again: Calls = { elevation: [], overpass: [] };
+      const { service: next } = service(fakeFetch(again), { ...ENDPOINTS, cache });
+      const second = await next.load(COURSE);
+      expect(again.overpass).toHaveLength(3);
+      expect(second.landCover.source).toBe('network');
+      expect(second.built.source).toBe('network');
+    });
+
+    it('treats a truncated answer (elements plus a timeout remark) and a non-JSON page as failures', async () => {
+      const calls: Calls = { elevation: [], overpass: [] };
+      const page = {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        json: async () => JSON.parse('<html>busy</html>'),
+      } as unknown as Response;
+      let n = 0;
+      const fetchImpl = fakeFetch(calls, {
+        overpass: () => ((n += 1) % 2 === 1 ? json({ elements: [WOOD, CHURCH], remark: TIMED_OUT }) : page),
+      });
+      const cache = new LandscapeCache(memoryLandscapeStore());
+      const { service: s } = service(fetchImpl, { ...ENDPOINTS, cache });
+      const landscape = await s.load(COURSE);
+      expect(landscape.landCover.source).toBe('unavailable');
+      expect(landscape.built.source).toBe('unavailable');
+      const record = await cache.get(landscape.key);
+      expect(record?.landCover).toBeUndefined();
+      expect(record?.built).toBeUndefined();
+    });
+
+    it('keeps elements beside an informational remark, and caches a real empty answer (AC2)', async () => {
+      const calls: Calls = { elevation: [], overpass: [] };
+      const fetchImpl = fakeFetch(calls, {
+        overpass: (body) =>
+          body.includes('barrier')
+            ? json({ elements: [], remark: 'runtime remark: nothing to report' })
+            : json({ elements: [CHURCH], remark: 'informational' }),
+      });
+      const cache = new LandscapeCache(memoryLandscapeStore());
+      const { service: s } = service(fetchImpl, { cache });
+      const landscape = await s.load(COURSE);
+      expect(calls.overpass).toHaveLength(3);
+      expect(landscape.landCover).toMatchObject({ source: 'network', count: 0 });
+      expect(landscape.built.source).toBe('network');
+      const record = await cache.get(landscape.key);
+      expect(record?.landCover).toEqual([]);
+
+      const again: Calls = { elevation: [], overpass: [] };
+      const { service: next } = service(fakeFetch(again), { cache });
+      const second = await next.load(COURSE);
+      expect(again.overpass).toHaveLength(0);
+      expect(second.landCover).toMatchObject({ source: 'cache', count: 0 });
+    });
+
+    it('draws a skyline whose landmarks timed out, but does not keep it (D1)', async () => {
+      const calls: Calls = { elevation: [], overpass: [] };
+      const fetchImpl = fakeFetch(calls, {
+        overpass: (body) => (body.includes('place') ? json({ elements: [], remark: TIMED_OUT }) : null),
+      });
+      const cache = new LandscapeCache(memoryLandscapeStore());
+      const { service: s } = service(fetchImpl, { ...ENDPOINTS, cache });
+      const landscape = await s.load(COURSE);
+      expect(landscape.built.source).toBe('network');
+      expect(landscape.built.count).toBeGreaterThan(0);
+      const record = await cache.get(landscape.key);
+      expect(record?.landCover).toHaveLength(1);
+      expect(record?.built).toBeUndefined();
+    });
   });
 
   it('treats a dropped connection as retryable and resolves when every try fails', async () => {
@@ -255,7 +378,137 @@ describe('LandscapeService.load (FR1, FR3, FR6)', () => {
   });
 });
 
+describe('an offline load from a baked record (#1203)', () => {
+  const bake = async () => {
+    const store = memoryLandscapeStore();
+    const { service: s } = service(fakeFetch({ elevation: [], overpass: [] }), { cache: new LandscapeCache(store) });
+    const online = await s.load(COURSE);
+    const [record] = await store.all();
+    // Through JSON, as the bundle ships it.
+    return { online, record: deserializeLandscapeRecord(JSON.parse(JSON.stringify(serializeLandscapeRecord(record!)))) };
+  };
+
+  it('builds every layer from the record with no request, and matches the online load', async () => {
+    const { online, record } = await bake();
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls));
+    const offline = await s.load(COURSE, { offline: true, record });
+    expect(calls.elevation.length + calls.overpass.length).toBe(0);
+    expect(offline.elevation.source).toBe('cache');
+    expect(offline.landCover.source).toBe('cache');
+    expect(offline.built.source).toBe('cache');
+    expect(Array.from(offline.elevation.data!.heights)).toEqual(Array.from(online.elevation.data!.heights));
+    expect(offline.built.data).toEqual(online.built.data);
+  });
+
+  it('asks nothing without a record, or with one baked for another course', async () => {
+    const { record } = await bake();
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls));
+    const none = await s.load(COURSE, { offline: true, record: null });
+    const stale = await s.load(COURSE, { offline: true, record: { ...record, key: 'another-course' } });
+    expect(calls.elevation.length + calls.overpass.length).toBe(0);
+    for (const l of [none, stale]) {
+      expect(l.landCover.source).toBe('unavailable');
+      expect(l.built.source).toBe('unavailable');
+      expect(l.elevation.source).not.toBe('network');
+    }
+  });
+});
+
+describe('a load from a course\'s landscape bundle (#1181)', () => {
+  const bake = async () => {
+    const store = memoryLandscapeStore();
+    const { service: s } = service(fakeFetch({ elevation: [], overpass: [] }), { cache: new LandscapeCache(store) });
+    await s.load(COURSE);
+    const [record] = await store.all();
+    return deserializeLandscapeRecord(JSON.parse(JSON.stringify(serializeLandscapeRecord(record!))));
+  };
+
+  it('labels every layer bundle and asks nothing, online', async () => {
+    const record = await bake();
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls), { cache: new LandscapeCache(memoryLandscapeStore()) });
+    const landscape = await s.load(COURSE, { record, bundled: true });
+    expect(calls.elevation.length + calls.overpass.length).toBe(0);
+    expect(landscape.elevation.source).toBe('bundle');
+    expect(landscape.landCover.source).toBe('bundle');
+    expect(landscape.built.source).toBe('bundle');
+  });
+
+  it('asks the network only for a layer the bundle lacks', async () => {
+    const record = await bake();
+    delete record.built;
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls), { cache: new LandscapeCache(memoryLandscapeStore()) });
+    const landscape = await s.load(COURSE, { record, bundled: true });
+    expect(calls.elevation).toHaveLength(0);
+    expect(calls.overpass.length).toBeGreaterThan(0);
+    expect(landscape.landCover.source).toBe('bundle');
+    expect(landscape.built.source).toBe('network');
+  });
+
+  it('draws the bundle in e2e builds, which never touch the network', async () => {
+    const record = await bake();
+    const landscape = await offlineLandscape.load(COURSE, { record, bundled: true });
+    expect(landscape.built.source).toBe('bundle');
+    expect(landscape.built.count).toBeGreaterThan(0);
+  });
+});
+
 describe('the landscape cache in use (FR7, FR3d)', () => {
+  // #1233 AC3 — a record cached before failure remarks were recognised may
+  // hold an empty layer that was really a timed-out query. It recovers on
+  // the first visit: empty land cover and built form are asked for again,
+  // everything else is kept, and the rewritten record is stamped.
+  it('asks again for an empty layer in a record written before #1233, and keeps the rest', async () => {
+    const store = memoryLandscapeStore();
+    const cache = new LandscapeCache(store);
+    const first: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(first), { cache });
+    const fresh = await s.load(COURSE);
+    const record = (await cache.get(fresh.key))!;
+    await store.put({
+      ...record,
+      landCover: [],
+      built: { footprints: [], places: [], landmarks: [] },
+      overpassCheck: undefined,
+    });
+
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: again } = service(fakeFetch(calls), { cache });
+    const recovered = await again.load(COURSE);
+    expect(calls.elevation).toHaveLength(0);
+    expect(calls.overpass).toHaveLength(3);
+    expect(recovered.elevation.source).toBe('cache');
+    expect(recovered.landCover).toMatchObject({ source: 'network', count: 1 });
+    expect(recovered.built.source).toBe('network');
+    expect((await cache.get(fresh.key))?.overpassCheck).toBe(LANDSCAPE_RECORD_OVERPASS_CHECK);
+
+    // A non-empty layer in an old record is kept: a timeout carries no elements.
+    const stamped = (await cache.get(fresh.key))!;
+    await store.put({ ...stamped, overpassCheck: undefined });
+    const none: Calls = { elevation: [], overpass: [] };
+    const { service: third } = service(fakeFetch(none), { cache });
+    const kept = await third.load(COURSE);
+    expect(none.overpass).toHaveLength(0);
+    expect(kept.landCover.source).toBe('cache');
+  });
+
+  it('keeps an empty layer in a stamped record: a real empty answer stays cached', async () => {
+    const store = memoryLandscapeStore();
+    const cache = new LandscapeCache(store);
+    const { service: s } = service(fakeFetch({ elevation: [], overpass: [] }), { cache });
+    const fresh = await s.load(COURSE);
+    const record = (await cache.get(fresh.key))!;
+    await store.put({ ...record, landCover: [] });
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: again } = service(fakeFetch(calls), { cache });
+    const second = await again.load(COURSE);
+    expect(calls.overpass).toHaveLength(0);
+    expect(second.landCover).toMatchObject({ source: 'cache', count: 0 });
+  });
+
   it('answers a second row on the same route from the cache, with no request', async () => {
     const calls: Calls = { elevation: [], overpass: [] };
     const cache = new LandscapeCache(memoryLandscapeStore());
@@ -405,11 +658,30 @@ describe('built form (FR5)', () => {
     expect(landmarkKindOf(undefined)).toBeNull();
   });
 
-  it('asks for footprints within 600 m and only places and landmarks beyond', () => {
-    const q = buildBuiltFormQuery(COURSE);
-    expect(q).toContain(`way["building"](around:${BUILT_FOOTPRINT_REACH_M},`);
-    expect(q).toContain('node["place"~"^(city|town|village|hamlet)$"](around:2000,');
-    expect(q).toContain('(if: number(t["height"]) > 30)');
+  it('asks for footprints within 600 m and only places and landmarks beyond, in two queries (#1233 D1)', () => {
+    const near = buildBuiltFootprintQuery(COURSE);
+    const far = buildBuiltLandmarkQuery(COURSE);
+    expect(near).toContain(`way["building"](around:${BUILT_FOOTPRINT_REACH_M},`);
+    expect(near).not.toContain('place');
+    expect(far).toContain('node["place"~"^(city|town|village|hamlet)$"](around:2000,');
+    expect(far).toContain('(if: number(t["height"]) > 30)');
+    expect(far).not.toContain(`way["building"](around`);
+    for (const q of [near, far, buildLandCoverQuery(COURSE)]) expect(q).toContain('[timeout:40]');
+    for (const q of [
+      buildBuiltFootprintQuery(COURSE, OVERPASS_BAKE_TIMEOUT_S),
+      buildBuiltLandmarkQuery(COURSE, OVERPASS_BAKE_TIMEOUT_S),
+      buildLandCoverQuery(COURSE, OVERPASS_BAKE_TIMEOUT_S),
+    ]) {
+      expect(q).toContain('[timeout:180]');
+    }
+  });
+
+  it('asks the server for the bake timeout when the service is built for a bake', async () => {
+    const calls: Calls = { elevation: [], overpass: [] };
+    const { service: s } = service(fakeFetch(calls), { overpassTimeoutS: OVERPASS_BAKE_TIMEOUT_S });
+    await s.load(COURSE);
+    expect(calls.overpass).toHaveLength(3);
+    for (const body of calls.overpass) expect(body).toContain('[timeout:180]');
   });
 
   it('keeps no footprint further than 600 m from the course (AC: city payload is bounded)', () => {

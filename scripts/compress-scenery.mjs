@@ -50,7 +50,8 @@ const glbsUnder = (dir) => {
     .readdirSync(absolute, { recursive: true })
     .map((entry) => path.join(absolute, entry.toString()))
     // #727 FR4 — LOD1s are made from the compressed model, never re-compressed.
-    .filter((file) => file.toLowerCase().endsWith('.glb') && !file.toLowerCase().endsWith('.lod1.glb'))
+    // #1184 FR1 — far rungs are baked tiny and left as they are.
+    .filter((file) => file.toLowerCase().endsWith('.glb') && !file.toLowerCase().endsWith('.lod1.glb') && !file.toLowerCase().endsWith('.far.glb'))
     .sort();
 };
 
@@ -88,6 +89,16 @@ const trianglesIn = (document) =>
  * detail parts are faceted prisms and survive. Boats are exempt.
  */
 const HQ_TRIANGLE_CEILING = 32_000;
+/**
+ * A LOD0 with more primitives than this is joined per material before it is
+ * simplified. CadQuery writes a primitive per B-rep face, and a large
+ * hand-built landmark (the Weeks Footbridge, ~1,300 faces) is then mostly
+ * accessor overhead: its file came out four times its HQ rung. The engine
+ * merges per node at load (#1187), so nothing it draws changes.
+ */
+const LOD0_JOIN_PRIMITIVES = 256;
+const primitivesIn = (document) =>
+  document.getRoot().listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().length, 0);
 
 const isCompressed = (document) =>
   document
@@ -122,7 +133,8 @@ async function main() {
 
     const previous = report.models[id];
     const isHq = file.toLowerCase().endsWith('.lod0_hq.glb');
-    const capped = isHq && !file.includes(path.join('assets', 'boat'));
+    const isBoat = file.includes(path.join('assets', 'boat'));
+    const capped = isHq && !isBoat;
     // Never below the LOD0 it replaces: the HQ rung must be the richer one.
     const lod0File = file.replace(/.lod0_hq.glb$/i, '.glb');
     const ceiling =
@@ -173,6 +185,14 @@ async function main() {
       await document.transform(
         dedup(),
         prune(),
+        // #1142 — CadQuery writes a primitive per B-rep face, and each costs
+        // accessors and JSON: a hatchet blade's 14 faces were ~6 KB a blade.
+        // A boat's primitives that share a material are joined within their
+        // own mesh (named nodes and meshes kept), so the node tree the engine
+        // animates is unchanged; it merges per node at load anyway (#1187).
+        ...(isBoat
+          ? [join({ keepMeshes: true, keepNamed: true })]
+          : primitivesIn(document) > LOD0_JOIN_PRIMITIVES ? [join()] : []),
         weld(),
         simplify({ simplifier: MeshoptSimplifier, ratio: 0.6, error: 0.001 }),
       );

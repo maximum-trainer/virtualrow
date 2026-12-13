@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { getWaterWidthSceneUnitsForProgress } from '../lib/adapters/routeEnrichmentService';
 import type { RouteSegmentEnrichment } from '../lib/adapters/routeEnrichmentService';
-import { OAR_REACH_METERS, bladeClearanceMeters } from '../components/rower3d/navigableWidth';
-import { SCENE_SCALE } from '../components/rower3d/constants';
+import { OAR_REACH_METERS, bladeClearanceMeters } from '../lib/scene/navigableWidth';
+import { SCENE_SCALE } from '../lib/scene/constants';
 
 /**
  * The blades reach 2.78 m either side of the centreline. The boat sits on the

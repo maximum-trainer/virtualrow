@@ -122,4 +122,21 @@ describe('writePanelStats', () => {
     expect(out.p95Ms).toBeUndefined();
     expect(out.performanceMode).toBe('medium');
   });
+
+  // #1187 FR1 — the panel shows shadow draws and GPU time against the tier.
+  it('hands the panel the shadow draws and the median GPU time', () => {
+    const s = fresh();
+    assembleRenderStats(s, inputs());
+    const out = emptyPanelStats();
+    writePanelStats(out, { stats: s, pacing, tier: 'medium', now: 1, gpuMedianMs: 14.5 });
+    expect(out.shadowDrawCalls).toBe(6);
+    expect(out.gpuMs).toBe(14.5);
+    expect(overBudget('medium', { gpuMs: out.gpuMs })).toEqual(['gpuMs']);
+  });
+
+  it('leaves GPU time out when the adapter has no timestamp-query', () => {
+    const out = emptyPanelStats();
+    writePanelStats(out, { stats: fresh(), pacing, tier: 'medium', now: 1, gpuMedianMs: 0 });
+    expect(out.gpuMs).toBeUndefined();
+  });
 });

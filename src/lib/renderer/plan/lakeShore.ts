@@ -2,16 +2,16 @@
  * #745 VP-25 FR2 — the shore of a drawn lake. Where the polygon water is on
  * (#493), the bank strips laid along the racing line give way to the lake
  * (#742 FR5), and until now nothing took their place: the lake met the flat
- * ground plane with no shoreline. This is the React scene's lake land
+ * ground plane with no shoreline. This is the pre-#542 scene's lake land
  * (`lakeGeometry.ts` `createLakeLandGeometry`, retired at the cutover) for
  * the engine: a band of bank running out from each outer shore, and in from
  * each island's, drawn by the bank pass so it carries the same wet-earth edge,
  * grass and biome ground as the strips.
  *
- * Flat at the strips' height (the React bank climbed 1.5 m; the engine's land
+ * Flat at the strips' height (the pre-#542 bank climbed 1.5 m; the engine's land
  * beyond the bank is a flat plane, which a raised band would only stand
  * proud of). Where the route's own ribbon runs into or out of the lake the
- * band opens (the React scene's `ribbonClearings`): any band triangle on the
+ * band opens (the pre-#542 scene's `ribbonClearings`): any band triangle on the
  * ribbon's water, or on the lake, is left out.
  *
  * A geographic surface like `bankStrip`, inside the #623 exception.
@@ -20,7 +20,7 @@ import { BANK_LIFT_METRES } from './bankStrip';
 import { WATER_SURFACE_Y } from './waterStrip';
 import type { LakeOutline } from './waterFootprint';
 
-/** How far the band runs out from the shore, in metres (the React bank's width). */
+/** How far the band runs out from the shore, in metres (the pre-#542 bank's width). */
 export const LAKE_SHORE_WIDTH_METRES = 30;
 /** An island's band is held to this share of its inradius, so a small island keeps a middle. */
 export const ISLAND_BAND_SHARE = 0.5;

@@ -1,7 +1,7 @@
 /**
  * The decision function behind the demo-route auto-seed effect (#472 Phase 2).
  *
- * A guest who lands on the Willowbrook demo route gets the bundled
+ * A guest who lands on the Charles demo route gets the bundled
  * `demoIntervalWorkout` seeded into `CurrentWorkoutStore` so `WorkoutBlockPanel`
  * paints the block-image on the first frame (FR3). The checks around that seed
  * — don't seed on another route, don't seed for a signed-in rower, don't

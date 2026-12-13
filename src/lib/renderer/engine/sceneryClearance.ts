@@ -11,6 +11,7 @@
 import { keepClearHalfWidth } from '../../scenery/laneClearance';
 import { BUILT_IN_FOOTPRINT_LOOKUP, footprintRadiusFor } from '../../scenery/sceneryFootprints';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
+import { RAMP_MODELS } from '../../scenery/bridgeRamps';
 
 /**
  * Same allowance as the placement property test (`clearanceProperty.test.ts`):
@@ -33,7 +34,10 @@ export const onWaterByDesign = (id: string): boolean =>
   /buoy/.test(id) ||
   id.startsWith('a03-pontoon') ||
   id.startsWith('a07-distance-marker') ||
-  id.startsWith('a12-regatta-flagpole');
+  id.startsWith('a12-regatta-flagpole') ||
+  // #1323 — a bridge's approach ramps belong to the bridge: they start at
+  // its abutment on the bank, so the corridor measure doesn't apply.
+  RAMP_MODELS.includes(id);
 
 export interface SceneryClearance {
   /** Drawn instances measured (on-water-by-design models excluded). */
@@ -98,6 +102,21 @@ export const measureSceneryClearance = (
   out.min = null;
   out.minId = null;
   out.minProgress = null;
+  return addSceneryClearance(out, centreline, drawn, instances, skip);
+};
+
+/**
+ * #1149 — fold more drawn models into a measurement without starting over.
+ * Re-measuring every instance each time one model loaded cost ~100 ms of
+ * `nearestOnPolyline` at 4x CPU in the frame after it, in test mode.
+ */
+export const addSceneryClearance = (
+  out: SceneryClearance,
+  centreline: readonly (readonly [number, number, number])[],
+  drawn: Iterable<string>,
+  instances: ReadonlyMap<string, readonly Float32Array[]>,
+  skip: (id: string) => boolean = () => false,
+): SceneryClearance => {
   if (centreline.length === 0) return out;
   for (const id of drawn) {
     if (onWaterByDesign(id) || skip(id)) continue;

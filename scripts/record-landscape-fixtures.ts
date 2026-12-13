@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Coordinate } from '../src/lib/types/index';
-import { LandscapeService } from '../src/lib/adapters/landscapeService';
+import { LandscapeService, OVERPASS_BAKE_TIMEOUT_S } from '../src/lib/adapters/landscapeService';
 import { resolveCourseGeometry, type RownativeCourseGeometryInput } from '../src/lib/adapters/rownativeGeometry';
 import { OsmWaterwayPathProvider } from '../src/lib/adapters/osmWaterwayPathProvider';
 
@@ -37,7 +37,12 @@ for (const id of ids) {
   const course = JSON.parse(readFileSync(join(FIXTURES, 'rownative', `${id}.json`), 'utf8')) as RownativeCourseGeometryInput;
   const { route, source } = await routeFor(id, course);
   console.log(`${id}: route ${route.length} points from ${source}`);
-  const service = new LandscapeService({ cache: null, publish: false, layerBudgetMs: 30 * 60_000 });
+  const service = new LandscapeService({
+    cache: null,
+    publish: false,
+    layerBudgetMs: 30 * 60_000,
+    overpassTimeoutS: OVERPASS_BAKE_TIMEOUT_S,
+  });
   const landscape = await service.load(route);
   const grid = landscape.elevation.data;
   if (!grid) {

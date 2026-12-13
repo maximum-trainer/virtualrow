@@ -9,9 +9,9 @@
   enter a real training log, so a signed-in demo keeps the download and loses
   the Save button.
 
-  DOM, class names, data-testids and copy kept verbatim vs the React component
+  DOM, class names, data-testids and copy kept verbatim vs the pre-#542 component
   so the Playwright session-summary selectors keep resolving. Auth and services
-  come from context (the React useAuth / useServices).
+  come from context (the auth and services contexts).
 -->
 <script lang="ts">
   import type { ActivitySample, GeometrySource, WorkoutSession } from '../types/index';
@@ -21,6 +21,9 @@
   import { getServices } from './servicesContext';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
   import { formatPaceTenths } from '../utils/formatters';
+  import ProgressToasts from './ProgressToasts.svelte';
+  import type { RowProgress } from '../adapters/progressStore';
+  import { computeWorkAverages } from '../domain/workoutWorkAverages';
   import RowBreakdown from './RowBreakdown.svelte';
   import GhostVerdict from './GhostVerdict.svelte';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
@@ -28,6 +31,13 @@
   import { getC2AuthService, type C2AuthService } from '../adapters/c2AuthService';
   import { readApiBaseUrl } from '../adapters/apiBaseUrl';
   import { authService as defaultAuthService } from '../adapters/authService';
+  import {
+    onSaveFailure as defaultOnSaveFailure,
+    saveCompletedSession as defaultSaveCompletedSession,
+    type WorkoutStoreSaveFailure,
+  } from '../adapters/localStorageWorkoutStore';
+  import { crashReporterService } from '../adapters/crashReporterService';
+  import { onDestroy } from 'svelte';
   import './SessionSummary.css';
 
   interface Props {
@@ -43,6 +53,8 @@
      * a first row (#337). Left out, the comparison is not shown.
      */
     personalBest?: number | null;
+    /** #1144 — PBs and Thames stages this row set; null until computed. */
+    progress?: RowProgress | null;
     /**
      * The boat this row was raced against (#338): how long it took to the same
      * distance, and what it was. Left out, no race is reported.
@@ -72,6 +84,22 @@
     c2Auth?: C2AuthService;
     /** Injected in tests to stub the Concept2 push. */
     c2Push?: { push: (session: WorkoutSession, accessToken: string | null) => Promise<C2PushResult> };
+    /**
+     * #1170 FR1 — subscribe to persistence failures emitted by the local
+     * workout store. Defaults to the module singleton; tests swap in a
+     * controllable source.
+     */
+    subscribeSaveFailures?: typeof defaultOnSaveFailure;
+    /**
+     * #1170 FR3 — retry the persistence call. Defaults to the module's
+     * `saveCompletedSession`; tests pass a spy.
+     */
+    retrySave?: typeof defaultSaveCompletedSession;
+    /**
+     * #1170 FR4 — report the failure through the crash reporter. Defaults
+     * to the module singleton; tests pass a spy.
+     */
+    reportCrash?: (input: { kind: 'storage.save.failed' }) => void;
   }
 
   let {
@@ -80,6 +108,7 @@
     onSaved,
     isDemo,
     personalBest,
+    progress = null,
     ghost,
     routeGeometrySource,
     challengeStandingLine,
@@ -87,6 +116,11 @@
     c2Preference = c2PushPreferenceStore,
     c2Auth = getC2AuthService(() => defaultAuthService.getAccessToken()),
     c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
+    subscribeSaveFailures = defaultOnSaveFailure,
+    retrySave = defaultSaveCompletedSession,
+    reportCrash = (input) => {
+      void crashReporterService.reportCrash(input);
+    },
   }: Props = $props();
 
   /** Where the save has got to. */
@@ -134,6 +168,10 @@
   const canUpload = $derived(auth.isAuthenticated && !isDemo && !session.isGuest);
   const hasSamples = $derived(session.samples.length > 0);
   const averagePower = $derived(averageOf(session.samples, (s) => s.power));
+  // #1139 FR4 — a structured workout with rests reports work averages over
+  // the active laps only, and the rest apart from them.
+  const hasRest = $derived((session.intervalBoundaries ?? []).some((b) => b.intensity === 'rest'));
+  const work = $derived(hasRest ? computeWorkAverages(session) : null);
   const isSaved = $derived(save.phase === 'saved');
 
   async function handleSave() {
@@ -185,6 +223,28 @@
     const bytes = await encode(session);
     triggerBlobDownload(bytes as BlobPart, 'application/octet-stream', activityFileName(session));
   }
+
+  // #1170 FR1/FR4: watch for storage failures for this session and light the
+  // banner. The listener forwards one crash telemetry per failure (FR4 /
+  // "exactly once per failure") and ignores failures for other sessions —
+  // the store is a module singleton shared across the app.
+  let storageFailure = $state<WorkoutStoreSaveFailure | null>(null);
+  // svelte-ignore state_referenced_locally
+  const unsubscribeSaveFailures = subscribeSaveFailures((failure) => {
+    if (failure.sessionId !== session.id) return;
+    storageFailure = failure;
+    reportCrash({ kind: 'storage.save.failed' });
+  });
+  onDestroy(() => {
+    unsubscribeSaveFailures();
+  });
+
+  function handleRetrySave(): void {
+    if (!storageFailure) return;
+    const failure = storageFailure;
+    storageFailure = null;
+    retrySave(failure.userId, session, { isDemo: isDemo ?? false });
+  }
 </script>
 
 <div class="session-summary-backdrop" role="dialog" aria-modal="true" aria-labelledby="session-summary-title">
@@ -231,6 +291,20 @@
           <span class="session-stat-value">{averagePower}<span class="session-stat-unit">W</span></span>
         </div>
       {/if}
+      {#if work}
+        <div class="session-stat" data-testid="session-summary-work-pace">
+          <span class="session-stat-label">Work Pace</span>
+          <span class="session-stat-value">{formatPaceTenths(work.averagePace ?? null)}</span>
+        </div>
+        <div class="session-stat" data-testid="session-summary-work-distance">
+          <span class="session-stat-label">Work Distance</span>
+          <span class="session-stat-value">{(work.distance / 1000).toFixed(2)} km</span>
+        </div>
+        <div class="session-stat" data-testid="session-summary-rest">
+          <span class="session-stat-label">Rest</span>
+          <span class="session-stat-value">{formatDuration(work.restDuration)} · {Math.round(work.restDistance)} m</span>
+        </div>
+      {/if}
       {#if laps !== null && laps >= 1}
         <div class="session-stat" data-testid="session-summary-laps">
           <span class="session-stat-label">Laps</span>
@@ -238,6 +312,8 @@
         </div>
       {/if}
     </div>
+
+    <ProgressToasts {progress} />
 
     <!-- The race first: it is the question the row was rowed to (#338). -->
     {#if ghost}
@@ -258,6 +334,39 @@
     {/if}
 
     <RowBreakdown {session} {personalBest} />
+
+    {#if storageFailure}
+      <!--
+        #1170 FR1 — non-dismissable banner shown when the row did not reach
+        local storage. Download FIT falls back to the in-memory session, and
+        Retry replays the save through the store (FR2 / FR3).
+      -->
+      <div
+        class="session-summary-storage-failure"
+        role="alert"
+        data-testid="session-summary-storage-failure"
+      >
+        <p class="session-summary-storage-failure-message">This row wasn't saved.</p>
+        <div class="session-summary-storage-failure-actions">
+          <button
+            class="btn btn-session-download"
+            onclick={handleDownload}
+            type="button"
+            data-testid="session-summary-storage-failure-download"
+          >
+            Download FIT
+          </button>
+          <button
+            class="btn btn-session-retry"
+            onclick={handleRetrySave}
+            type="button"
+            data-testid="session-summary-storage-failure-retry"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    {/if}
 
     {#if save.phase === 'error'}
       <p class="session-summary-error" role="alert">{save.message}</p>

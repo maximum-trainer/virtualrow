@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { useSimServer, releaseSimServer, emitPm5 } from '../utils/sim-server';
 import { expectSceneAlive } from '../utils/scene-health';
 import { describeSceneHealth } from '../../src/lib/utils/sceneHealth';
+import { loadTestRoute } from './helpers/loadTestRoute';
 
 /**
  * Issue #272 - row a route from one end to the other, and see what breaks.
@@ -106,19 +107,6 @@ function serpentineCourse(points: number, lengthMeters: number, bends: number) {
   });
 }
 
-function geoJsonFile(name: string, coordinates: number[][]) {
-  return {
-    name: `${name}.geojson`,
-    mimeType: 'application/geo+json',
-    buffer: Buffer.from(
-      JSON.stringify({
-        type: 'Feature',
-        properties: { name },
-        geometry: { type: 'LineString', coordinates },
-      }),
-    ),
-  };
-}
 
 interface Sample {
   progress: number;
@@ -433,13 +421,7 @@ test('a long route is rowed from start to finish (#272)', async ({ page }) => {
   await page.goto('./');
 
   const name = 'Endurance Long Course';
-  await page.getByRole('button', { name: 'Routes', exact: true }).click();
-  await page.getByRole('button', { name: /import a file/i }).click();
-  await page.getByLabel('Route name').fill(name);
-  await page
-    .locator('.route-import input[type="file"]')
-    .setInputFiles(geoJsonFile(name, serpentineCourse(1_000, LONG_ROUTE_METERS, 12)));
-  await expect(page.locator('.route-map-info-overlay h2')).toContainText(name, { timeout: 30_000 });
+  await loadTestRoute(page, name, serpentineCourse(1_000, LONG_ROUTE_METERS, 12));
 
   await connectHardwareAndStart(page);
   await expectSceneAlive(page, 'the long route');

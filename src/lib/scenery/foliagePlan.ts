@@ -1,15 +1,15 @@
 /**
- * Three-free port of the parts of `src/components/rower3d/foliagePlan.ts`
+ * Three-free port of the parts of `src/lib/scene/foliagePlan.ts`
  * that produce foliage placements for the WebGPU engine's foliage pools.
  *
- * Where the React version returns a `FoliageTree[]` and a THREE-based batcher
+ * Where the pre-#542 version returns a `FoliageTree[]` and a THREE-based batcher
  * for an InstancedMesh, this one skips the matrix build (the engine's
  * instance pools pack centres only + a species/sway metadata u32) and emits
  * one `PoolInput` per (species, chunk). It walks the route the same way:
  * one slot per `FOLIAGE_SLOT_METRES` on each bank, plants with a chance that
  * follows the segment's scenery profile, offsets each tree past the water
  * line + a seeded depth into the band behind. It uses the same `seededRandom`
- * so a route+seed produces the same slot decisions as the React layout — the
+ * so a route+seed produces the same slot decisions as the pre-#542 layout — the
  * parity test asserts the slot/species/x/z decisions line up.
  *
  * Per-tree height and yaw aren't carried on the GPU side (the engine's
@@ -21,9 +21,8 @@
 
 import type { RouteCurve } from '../renderer/math/curve';
 import type { PoolInput, PoolBounds } from '../renderer/plan/instancePools';
-import { SCENERY_PROFILES } from '../../components/rower3d/sceneryConfig';
-import { getSegmentSceneryProfile } from '../../components/rower3d/segmentScenery';
-import type { SceneryTrack } from '../../components/rower3d/sceneryTrack';
+import { SCENERY_PROFILES } from '../scene/sceneryConfig';
+import { getSegmentSceneryProfile } from '../scene/segmentScenery';
 import {
   getWaterEdgesSceneUnitsForProgress,
   type RouteEnrichmentData,
@@ -42,6 +41,14 @@ export const FOLIAGE_BAND_DEPTH_METRES = 60;
  */
 export const SPRITE_NEAR_LIMIT_METRES = 120;
 export const FOLIAGE_BUILDING_CLEARANCE_METRES = 10;
+/**
+ * #1182 FR5 — minimum horizontal distance between a tree/ground-cover
+ * instance and any course-furniture footprint edge. A tree closer than
+ * this to a boathouse, pontoon or stakeboat is dropped, so a conifer
+ * can't stand through the wall of the left-bank building the issue
+ * called out.
+ */
+export const TREE_FURNITURE_MIN_CLEARANCE_METRES = 1;
 const FRONT_BIAS = 1.8;
 export const SCENERY_WATER_MARGIN_METRES = 2;
 
@@ -97,7 +104,6 @@ export interface FoliageTree {
 export interface FoliageLayoutInput {
   curve: RouteCurve | null;
   enrichment?: RouteEnrichmentData | null;
-  track?: SceneryTrack | null;
   /** The species the scene knows about; by convention, FOLIAGE_SHAPES as strings. */
   speciesTypes: readonly string[];
   avoid?: readonly { x: number; z: number }[];
@@ -195,13 +201,12 @@ const SHAPE_HEIGHT: Record<FoliageShape, number> = {
 
 /**
  * Plant both banks of a route, deterministically. Matches the slot/side/seed
- * schedule of `src/components/rower3d/foliagePlan.ts` `layoutFoliage` so the
- * parity test can diff tree-by-tree against the React originals.
+ * schedule of `src/lib/scene/foliagePlan.ts` `layoutFoliage` so the
+ * parity test can diff tree-by-tree against the pre-#542 originals.
  */
 export const layoutFoliage = ({
   curve,
   enrichment,
-  track = null,
   speciesTypes,
   avoid = [],
 }: FoliageLayoutInput): FoliageTree[] => {
@@ -221,14 +226,14 @@ export const layoutFoliage = ({
 
       const metres = (slot + 0.5 + (draw(1) - 0.5) * 0.8) * FOLIAGE_SLOT_METRES;
       const t = Math.min(1, metres / length);
-      const rawProfile = getSegmentSceneryProfile(enrichment, t, track, sideOf(side));
+      const rawProfile = getSegmentSceneryProfile(enrichment, t, sideOf(side));
       const profile: SceneryProfile = SCENERY_PROFILES[rawProfile] ? rawProfile : 'fallback';
       const { density, scaleRange } = SCENERY_PROFILES[profile].trees;
       if (draw(2) >= plantingChance(density)) continue;
 
       const curveSample = curve.sample(t);
       // tangent × up with up = (0, 1, 0) → perp = (−tz, 0, tx). Matches
-      // `crossVectors(tangent, UP)` in React's `foliagePlan.ts`.
+      // `crossVectors(tangent, UP)` in the pre-#542 scene's `foliagePlan.ts`.
       const px = -curveSample.tangent[2];
       const pz = curveSample.tangent[0];
       const perpLen = Math.hypot(px, pz) || 1;
@@ -256,6 +261,32 @@ export const layoutFoliage = ({
     }
   }
   return trees;
+};
+
+/**
+ * #1182 FR5 — drop any ground-cover instance (tree, reed, rock)
+ * whose centre is within `minClearance + footprintRadius` of any
+ * furniture footprint. Buoys are on the water lane and spans are the
+ * river's own crossings; neither counts against a bank tree, so a
+ * caller may pre-filter them out.
+ *
+ * Each footprint carries its model-space XZ radius so a wide
+ * clubhouse pushes trees further back than a slender flagpole does.
+ */
+export const filterTreesByFurnitureClearance = <T extends { position: [number, number, number] }>(
+  trees: readonly T[],
+  furniture: readonly { x: number; z: number; radius: number }[],
+  minClearance: number = TREE_FURNITURE_MIN_CLEARANCE_METRES,
+): T[] => {
+  if (furniture.length === 0) return [...trees];
+  return trees.filter((t) => {
+    const tx = t.position[0];
+    const tz = t.position[2];
+    for (const f of furniture) {
+      if (Math.hypot(tx - f.x, tz - f.z) < f.radius + minClearance) return false;
+    }
+    return true;
+  });
 };
 
 /**

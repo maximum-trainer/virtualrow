@@ -344,7 +344,8 @@ describe('createSceneryMeshPass', () => {
     type Desc = { entries: { binding: number; resource: { buffer: unknown } }[] };
     const revealWrites = (queue: GPUQueue) =>
       (queue.writeBuffer as unknown as { mock: { calls: [GPUBuffer, number, Float32Array][] } }).mock.calls.filter(
-        ([, , data]) => data instanceof Float32Array && data.length === 4 && data[1] === SCENERY_REVEAL_SECONDS,
+        // #1146 FR1 — the reveal vec4 is followed by the motion vec4.
+        ([, , data]) => data instanceof Float32Array && data.length === 8 && data[1] === SCENERY_REVEAL_SECONDS,
       );
 
     it('binds one reveal uniform at binding 2 in both bind groups', async () => {
@@ -367,7 +368,7 @@ describe('createSceneryMeshPass', () => {
       p.register(makeInput({ id: 'boathouse', revealAt: 42.5 }));
       const w = revealWrites(queue);
       expect(w).toHaveLength(1);
-      expect(Array.from(w[0][2])).toEqual([42.5, SCENERY_REVEAL_SECONDS, SCENERY_VISIBILITY_METRES, 0]);
+      expect(Array.from(w[0][2]).slice(0, 4)).toEqual([42.5, SCENERY_REVEAL_SECONDS, SCENERY_VISIBILITY_METRES, 0]);
     });
 
     it('draws a mesh registered without revealAt at full opacity from the first frame', async () => {
@@ -392,7 +393,8 @@ describe('createSceneryMeshPass', () => {
     });
 
     it('the fragment shader dithers instances out until their reveal alpha reaches 1', () => {
-      expect(sceneryMeshWgsl).toMatch(/@group\(1\)\s*@binding\(2\)\s*var<uniform>\s*reveal\s*:\s*vec4<f32>/);
+      expect(sceneryMeshWgsl).toMatch(/@group\(1\)\s*@binding\(2\)\s*var<uniform>\s*meshParams\s*:\s*MeshParams/);
+      expect(sceneryMeshWgsl).toMatch(/let reveal = meshParams\.reveal;/);
       expect(sceneryMeshWgsl).toMatch(/frame\.time\s*-\s*reveal\.x/);
       expect(sceneryMeshWgsl).toMatch(/in\.worldDist\s*>\s*reveal\.z/);
       expect(sceneryMeshWgsl).toMatch(/discard/);
@@ -426,8 +428,8 @@ describe('createSceneryMeshPass', () => {
       return m;
     };
 
-    it('packs a model, a tint and an effect vec4 per instance (96 B)', async () => {
-      expect(SCENERY_INSTANCE_BYTES).toBe(96);
+    it('packs a model, a tint, an effect and a paint vec4 per instance (112 B)', async () => {
+      expect(SCENERY_INSTANCE_BYTES).toBe(112);
       const { device, queue } = makeDevice();
       const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
       p.register(makeInput({ id: 'hull', maxInstances: 2 }));
@@ -445,13 +447,16 @@ describe('createSceneryMeshPass', () => {
       expect(w).toHaveLength(1);
       expect(w[0][1]).toBe(0);
       const both = copies[copies.length - 1];
-      expect(both.length).toBe(2 * 24);
-      // An unstyled instance keeps its authored colour, fully opaque.
+      expect(both.length).toBe(2 * 28);
+      // An unstyled instance keeps its authored colour, fully opaque, unpainted.
       // fx.w is the share of the distance haze it takes: all of it by default.
-      expect(Array.from(both.slice(16, 24))).toEqual([0, 0, 0, 0, 1, 0, 0, 1]);
-      expect(Array.from(both.slice(24 + 16, 24 + 24)).map((v) => Number(v.toFixed(3)))).toEqual([0.6, 1, 0.3, 1, 0.6, 0.8, 1, 1]);
+      expect(Array.from(both.slice(16, 28))).toEqual([0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0]);
+      expect(Array.from(both.slice(28 + 16, 28 + 24)).map((v) => Number(v.toFixed(3)))).toEqual([0.6, 1, 0.3, 1, 0.6, 0.8, 1, 1]);
       p.setInstances('hull', [{ model: mat4Identity(mat4()), tint: [0, 0, 0, 1], haze: 0 }]);
       expect(copies[copies.length - 1][23]).toBe(0);
+      // #1142 FR3 — a blade's paint rides in the fourth vec4, exactly.
+      p.setInstances('hull', [{ model: mat4Identity(mat4()), paint: [2, 0x1f4d35, 0xf2f2f0, 0] }]);
+      expect(Array.from(copies[copies.length - 1].slice(24, 28))).toEqual([2, 0x1f4d35, 0xf2f2f0, 0]);
     });
 
     it('draws opaque instances first and translucent ones after, with their own pipeline', async () => {
@@ -495,9 +500,9 @@ describe('createSceneryMeshPass', () => {
       expect(drawIndexed.mock.calls.map((c) => c[1])).toEqual([2]);
     });
 
-    it('reads the same 96 B instance record in the lit and the shadow shaders', () => {
+    it('reads the same 112 B instance record in the lit and the shadow shaders', () => {
       for (const src of [sceneryMeshWgsl, sceneryMeshDepthWgsl]) {
-        expect(src).toMatch(/struct SceneryInstance\s*\{[^}]*model:\s*mat4x4<f32>[^}]*tint:\s*vec4<f32>[^}]*fx:\s*vec4<f32>/);
+        expect(src).toMatch(/struct SceneryInstance\s*\{[^}]*model:\s*mat4x4<f32>[^}]*tint:\s*vec4<f32>[^}]*fx:\s*vec4<f32>[^}]*paint:\s*vec4<f32>/);
         expect(src).toMatch(/array<SceneryInstance>/);
       }
     });
@@ -508,6 +513,15 @@ describe('createSceneryMeshPass', () => {
       // fresnel^4: the rim stays on the silhouette, off the hull's sides.
       expect(sceneryMeshWgsl).toMatch(/pow\([^;]*abs\(dot\(n, v\)\)[^;]*,\s*4\.0\)/);
       expect(sceneryMeshWgsl).toMatch(/inst\.fx\.x/);
+    });
+
+    it('paints a blade from its instance paint, and weaves a carbon loom (#1142)', () => {
+      expect(sceneryMeshWgsl).toMatch(/in\.uv\.z > 3\.5 && in\.uv\.z < 4\.5 && paint\.x > 0\.5/);
+      expect(sceneryMeshWgsl).toMatch(/bladeAccentAt\(u32\(paint\.x \+ 0\.5\), in\.uv\.xy\)/);
+      expect(sceneryMeshWgsl).toMatch(/unpackSrgbLinear\(paint\.y\)[^;]*unpackSrgbLinear\(paint\.z\)/);
+      expect(sceneryMeshWgsl).toMatch(/in\.uv\.z > 4\.5 && in\.uv\.z < 5\.5/);
+      // Leaves stay uv.z 2 and 3, so a blade or loom is never read as a crown.
+      expect(sceneryMeshWgsl).toMatch(/let leaf = in\.uv\.z > 1\.5 && in\.uv\.z < 3\.5;/);
     });
 
     it('scales the distance haze by the instance share, so the ghost can opt out', () => {
@@ -549,8 +563,9 @@ describe('instance groups', () => {
     const [buffer, offset, data] = calls.at(-1) as [GPUBuffer, number, Float32Array];
     expect(buffer).toBe(groupBuffer);
     expect(offset).toBe(0);
-    // 2 instances × 96 B = 192 B, padded to the 256 B storage-offset alignment.
-    expect(data.byteLength).toBe(3 * 256);
+    // Slots are 2 instances × 112 B = 224 B, padded to the 256 B storage-offset
+    // alignment; #1149 — the write stops after the last instance set.
+    expect(data.byteLength).toBe(2 * 256 + SCENERY_INSTANCE_BYTES);
     for (let i = 0; i < 3; i += 1) expect(data[(i * 256) / 4 + 12]).toBe(i + 1);
 
     // Each mesh binds its own slot of the shared buffer.
@@ -564,6 +579,34 @@ describe('instance groups', () => {
     // Nothing changed since: the next flush writes nothing.
     p.flushInstanceGroups();
     expect(calls.length - before).toBe(1);
+  });
+
+  it('writes only the span touched since the last flush, and skips empty-to-empty updates (#1149)', async () => {
+    const { p, calls } = await setup();
+    p.reserveInstanceGroup('scull', 3, 2);
+    for (let i = 0; i < 3; i += 1) {
+      p.register({ ...makeInput({ id: `g:${i}` }), instanceGroup: { name: 'scull', index: i } });
+    }
+    for (let i = 0; i < 3; i += 1) p.setInstances(`g:${i}`, [mat4Identity(mat4())]);
+    p.flushInstanceGroups();
+    const before = calls.length;
+    // Only the middle slot moves.
+    const m = mat4Identity(mat4());
+    m[12] = 7;
+    p.setInstances('g:1', [m]);
+    p.flushInstanceGroups();
+    expect(calls.length - before).toBe(1);
+    const [, offset, data] = calls.at(-1) as [GPUBuffer, number, Float32Array];
+    expect(offset).toBe(256);
+    expect(data.byteLength).toBe(SCENERY_INSTANCE_BYTES);
+    expect(data[12]).toBe(7);
+    // A slot emptied writes its old span once (zeros), then empty-to-empty is a no-op.
+    p.setInstances('g:2', []);
+    p.flushInstanceGroups();
+    expect(calls.length - before).toBe(2);
+    p.setInstances('g:2', []);
+    p.flushInstanceGroups();
+    expect(calls.length - before).toBe(2);
   });
 
   it('reports each grouped mesh with its own byte range for the shadow pass', async () => {
@@ -586,6 +629,25 @@ describe('instance groups', () => {
     p.reserveInstanceGroup('scull', 1, 2);
     expect(() => p.register({ ...makeInput({ id: 'x' }), instanceGroup: { name: 'scull', index: 1 } })).toThrow(/no slot 1/);
     expect(() => p.register({ ...makeInput({ id: 'y' }), instanceGroup: { name: 'missing', index: 0 } })).toThrow(/missing/);
+  });
+});
+
+describe('vertex bindings (#1149)', () => {
+  it('binds the shared default UV and AO buffers once per pass, not once per mesh', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    for (const id of ['a', 'b', 'c']) {
+      p.register(makeInput({ id }));
+      p.setInstances(id, [mat4Identity(mat4())]);
+    }
+    const parts = makePass();
+    p.encode({ encoder: { beginRenderPass: vi.fn(() => parts.pass) }, swapView: {}, depthView: {} } as unknown as Parameters<typeof p.encode>[0]);
+    const slots = (parts.setVertexBuffer.mock.calls as [number, GPUBuffer][]).map(([slot]) => slot);
+    // Positions, normals and colours are per mesh; UV (3) and AO (4) are the shared defaults.
+    expect(slots.filter((s) => s === 0)).toHaveLength(3);
+    expect(slots.filter((s) => s === 3)).toHaveLength(1);
+    expect(slots.filter((s) => s === 4)).toHaveLength(1);
+    expect(parts.drawIndexed).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -643,7 +705,7 @@ describe('shadow receive (#734 FR4)', () => {
     expect(sceneryMeshWgsl).toContain('let sunLit = sceneryShadow(in.worldPos, in.viewZ, n);');
     // #1040 FR1 — shade fold includes a per-vertex AO multiplier; the
     // ambient + sun composition is unchanged.
-    expect(sceneryMeshWgsl).toContain('(ambient + halfLambert * halfLambert * 0.75 * sunLit)');
+    expect(sceneryMeshWgsl).toContain('select(ambient + halfLambert * halfLambert * 0.75 * sunLit, foliageShade(n.y, halfLambert, sunLit), leaf)');
   });
 });
 
@@ -676,7 +738,7 @@ describe('culling by cell (#727)', () => {
     p.setInstances('tree', [at(0, -50), at(0, 600), at(5, -60), at(5, 700)]);
     // Stored cell by cell: the two ahead are contiguous.
     const written = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)![2] as Float32Array;
-    const zs = [0, 1, 2, 3].map((k) => written[k * 24 + 14]);
+    const zs = [0, 1, 2, 3].map((k) => written[k * 28 + 14]);
     expect(zs.slice(0, 2).every((z) => z < 0) || zs.slice(2).every((z) => z < 0)).toBe(true);
     // No view yet: everything.
     expect(encodeAll(p).drawIndexed.mock.calls.map((c) => c[1])).toEqual([4]);
@@ -813,6 +875,84 @@ describe('culling by cell (#727)', () => {
     expect(p.unregister('hull')).toBe(false);
     expect(p.meshCount).toBe(1);
   });
+
+  // #1184 FR1 — a kit tree's far rung draws past the mesh distance.
+  const withFar = (drawMetres = 1500) => ({
+    ...withLod(),
+    drawDistanceMetres: 400,
+    far: {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]),
+      normals: new Float32Array(12).fill(0),
+      indices: new Uint16Array([0, 1, 2, 2, 1, 3, 0, 2, 1, 0, 3, 1, 1, 2, 3]),
+      startMetres: 320,
+      drawMetres,
+    },
+  });
+
+  it('draws the far rung for trees between the mesh fade and the far distance, and counts them (#1184 FR1)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withFar());
+    // Near (LOD0), mid (LOD1), in the cross-fade (LOD1 + far), far only, past the far distance.
+    p.setInstances('tree', [at(0, -50), at(0, -200), at(0, -360), at(0, -1200), at(0, -1900)]);
+    p.setView(lookingNorth(), [0, 0, 0]);
+    const { drawIndexed } = encodeAll(p);
+    const byIndexCount = new Map<number, number>();
+    for (const c of drawIndexed.mock.calls) byIndexCount.set(c[0] as number, (byIndexCount.get(c[0] as number) ?? 0) + (c[1] as number));
+    expect(byIndexCount.get(6)).toBe(1); // LOD0
+    expect(byIndexCount.get(3)).toBe(2); // LOD1 out to 400 m
+    expect(byIndexCount.get(15)).toBe(2); // far rung: 360 m (cross-fade) and 1 200 m
+    expect(p.stats.farInstances).toBe(2);
+  });
+
+  it('casts no shadow from the far rung (#1184 FR1)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withFar());
+    p.setInstances('tree', [at(0, -50), at(0, -1200)]);
+    p.setView(lookingNorth(), [0, 0, 0]);
+    const seen: number[] = [];
+    p.forEachShadowCasterIn(lookingNorth(), (m) => seen.push(m.indexCount));
+    expect(seen).not.toContain(15);
+  });
+
+  it('writes the far rung its own fade-in band, from the mesh fade to the mesh distance (#1184 FR1)', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withFar(2000));
+    const params = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .map((c) => c[2])
+      .filter((d): d is Float32Array => d instanceof Float32Array && d.length === 8);
+    const farParams = params.find((d) => d[5] === 320);
+    expect(farParams).toBeDefined();
+    expect(farParams![6]).toBe(400);
+    expect(farParams![3]).toBe(2000);
+  });
+
+  it('frees the far rung on unregister and draws none without one (#1184 FR1)', async () => {
+    const { device } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    p.register(withLod());
+    p.setInstances('tree', [at(0, -1200)]);
+    p.setView(lookingNorth(), [0, 0, 0]);
+    encodeAll(p);
+    expect(p.stats.farInstances).toBe(0);
+    const before = (device.createBuffer as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    p.register({ ...withFar(), id: 'oak' });
+    const mockOf = device.createBuffer as unknown as { mock: { results: { value: GPUBuffer }[]; calls: [GPUBufferDescriptor][] } };
+    const created = mockOf.mock.results.slice(before).map((r) => r.value);
+    const labels = mockOf.mock.calls.slice(before).map((c) => c[0].label);
+    expect(p.unregister('oak')).toBe(true);
+    const destroyed = created.filter((b) => (b.destroy as unknown as { mock: { calls: unknown[] } }).mock.calls.length > 0);
+    // Shared fallbacks (zero UVs, unit AO) outlive any one mesh.
+    expect(labels.filter((l, i) => l?.startsWith('sceneryMesh:oak') && !destroyed.includes(created[i]!))).toEqual([]);
+    expect(labels).toContain('sceneryMesh:oak-far-pos');
+  });
+
+  it('dithers the far rung in on the pixels its near rung dithered out (#1184 FR1)', () => {
+    expect(sceneryMeshWgsl).toContain('let fadeIn = meshParams.motion.yz;');
+    expect(sceneryMeshWgsl).toContain('if (noise >= revealA || (1.0 - noise) > fadeInA) {');
+  });
 });
 
 describe('kit textures (#846 FR5)', () => {
@@ -861,19 +1001,55 @@ describe('kit trees (#847 FR3, FR4, FR5, FR10)', () => {
     const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
     // #1040 FR1 — the pass rewrites one (season, 0, aoStrength, 0)
     // array in place; aoStrength is `AO_STRENGTH_DEFAULT` (0.75) at
-    // construction, and setSeason only rewrites the first slot.
-    const first = writes.find((c) => Array.from(c[2] as Float32Array).join() === '2,0,0.75,0')![2];
+    // construction, and setSeason only rewrites the first slot. #1146 FR1:
+    // w is the wind strength, Flat's breeze (0.25) until told otherwise.
+    const first = writes.find((c) => Array.from(c[2] as Float32Array).join() === '2,0,0.75,0.25')![2];
     const count = () => writes.filter((c) => c[2] === first).length;
     expect(count()).toBe(1);
     p.setSeason(3);
     p.setSeason(3);
     expect(count()).toBe(2);
-    expect(Array.from(first as Float32Array)).toEqual([3, 0, 0.75, 0]);
+    expect(Array.from(first as Float32Array)).toEqual([3, 0, 0.75, 0.25]);
+  });
+
+  it('carries the water state\'s wind strength in vegetation.w (#1146 FR1)', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer(), season: 1 });
+    const writes = (queue.writeBuffer as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    const veg = writes.find((c) => Array.from(c[2] as Float32Array).join() === '1,0,0.75,0.25')![2] as Float32Array;
+    expect(p.windStrength).toBe(0.25);
+    p.setWindStrength(1);
+    p.setWindStrength(1);
+    expect(writes.filter((c) => c[2] === veg).length).toBe(2);
+    expect(veg[3]).toBe(1);
+    p.setWindStrength(7);
+    expect(p.windStrength).toBe(1);
+    p.setWindStrength(-1);
+    expect(p.windStrength).toBe(0);
+  });
+
+  it('sways leaf vertices, reeds and flags in the vertex stage (#1146 FR1)', () => {
+    expect(sceneryMeshWgsl).toContain('scenerySway(meshParams.motion.x, vegetation.w, frame.time, rest.xyz, foot, leafVertex, seed)');
+  });
+
+  it('registers each mesh with the sway kind its kit id implies (#1146 FR1)', async () => {
+    const { device, queue } = makeDevice();
+    const p = await createSceneryMeshPass({ device, format: 'bgra8unorm', frameUniforms: makeBuffer() });
+    const motionFor = (id: string): number => {
+      const calls = (queue.writeBuffer as unknown as { mock: { calls: [GPUBuffer, number, Float32Array][] } }).mock.calls;
+      const before = calls.length;
+      p.register(makeInput({ id }));
+      const params = calls.slice(before).find(([, , d]) => d instanceof Float32Array && d.length === 8);
+      return params![2][4]!;
+    };
+    expect(motionFor('e11-reed-bed-clump')).toBe(2);
+    expect(motionFor('a12-regatta-flagpole')).toBe(3);
+    expect(motionFor('e04-english-oak')).toBe(1);
   });
 
   it('jitters, seasons, cools and rims the leaves the decoder flagged', () => {
     expect(sceneryMeshWgsl).toContain('seasonalCrown(jitterCrown(albedo, in.treeSeed), season, in.treeSeed, evergreen)');
-    expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * sunLit)');
+    expect(sceneryMeshWgsl).toContain('shadeCrown(lit, 1.0 - halfLambert * mix(1.0, sunLit, FOLIAGE_SHADOW_STRENGTH))');
     expect(sceneryMeshWgsl).toContain('rimLight(abs(nDotV))');
   });
 });

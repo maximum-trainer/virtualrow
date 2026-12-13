@@ -24,7 +24,8 @@ import {
   fleetWaterHalfWidth,
   type FleetState,
 } from '../fleet';
-import { GHOST_LANE_OFFSET_M } from '../../../../components/rower3d/ghost';
+import { GHOST_LANE_OFFSET_M } from '../../../scene/ghost';
+import { MIN_NEAR_LANE_SPACING_M } from '../../plan/cameraNearFade';
 
 describe('#577 createFleet — deterministic layout', () => {
   it('returns an empty fleet on count 0', () => {
@@ -58,13 +59,13 @@ describe('#577 createFleet — deterministic layout', () => {
   });
 
   it('is deterministic for a given (routeId, count)', () => {
-    const a = createFleet({ count: 4, routeMeters: 6_000, routeId: 'willowbrook' });
-    const b = createFleet({ count: 4, routeMeters: 6_000, routeId: 'willowbrook' });
+    const a = createFleet({ count: 4, routeMeters: 6_000, routeId: 'charles-142' });
+    const b = createFleet({ count: 4, routeMeters: 6_000, routeId: 'charles-142' });
     expect(a.members).toEqual(b.members);
   });
 
   it("diverges for different routeIds (so each route has its own pack)", () => {
-    const a = createFleet({ count: 4, routeMeters: 6_000, routeId: 'willowbrook' });
+    const a = createFleet({ count: 4, routeMeters: 6_000, routeId: 'charles-142' });
     const b = createFleet({ count: 4, routeMeters: 6_000, routeId: 'hocr' });
     // Crew assignments and lane order come from the seed; at least
     // one member should diverge between the two routes.
@@ -203,7 +204,7 @@ describe('#577 D6b fleetHullTintFor — per-member palette variation', () => {
   });
 
   it('a fleet of 8 gets 8 distinct hull tints across common routeIds', () => {
-    const state = createFleet({ count: 8, routeMeters: 6_000, routeId: 'willowbrook' });
+    const state = createFleet({ count: 8, routeMeters: 6_000, routeId: 'charles-142' });
     const tints = state.members.map((m) => Array.from(fleetHullTintFor(m.seed)).join(','));
     const unique = new Set(tints);
     // 8 palette entries + deterministic seeds → at least 6 distinct colours
@@ -281,16 +282,17 @@ describe('#728 FR3 lanes', () => {
   const BLADE_TIP_M = 2.9;
 
   it('puts the ghost a full lane from the player, with 1 m between blade tips', () => {
-    expect(GHOST_LANE_OFFSET_M).toBeGreaterThanOrEqual(7);
+    // #1135 FR2 / D1135-b (Dan 12-11): every lane 8 m, not only near the camera.
+    expect(GHOST_LANE_OFFSET_M).toBe(MIN_NEAR_LANE_SPACING_M);
     expect(GHOST_LANE_OFFSET_M - 2 * BLADE_TIP_M).toBeGreaterThanOrEqual(1);
   });
 
-  it('keeps every fleet lane at least 7 m from the player, the ghost and each other', () => {
+  it('keeps every fleet lane at least 8 m from the player, the ghost and each other (#1135 FR2)', () => {
     const state = createFleet({ count: 8, routeMeters: 6_000 });
     const lanes = [0, -GHOST_LANE_OFFSET_M, ...state.members.map((m) => m.laneOffsetMeters)];
     for (let i = 0; i < lanes.length; i += 1) {
       for (let j = i + 1; j < lanes.length; j += 1) {
-        expect(Math.abs(lanes[i] - lanes[j])).toBeGreaterThanOrEqual(7);
+        expect(Math.abs(lanes[i]! - lanes[j]!)).toBeGreaterThanOrEqual(MIN_NEAR_LANE_SPACING_M);
       }
     }
   });
@@ -314,7 +316,8 @@ describe('#728 FR3 lanes', () => {
   it('reads each bank on its own side: positive lanes against the right bank, negative against the left', () => {
     const state = createFleet({ count: 8, routeMeters: 6_000, waterHalfWidth: { left: 31, right: 9 } });
     const lanes = state.members.map((m) => m.laneOffsetMeters);
-    expect(lanes).toEqual([7, -14, -21, -28]);
+    // Right bank 9 m: an 8 m lane would sit within 2 m of it, so none.
+    expect(lanes).toEqual([-16, -24]);
   });
 });
 
@@ -369,7 +372,7 @@ describe('#728 FR4 no spawning in view', () => {
   };
 
   it('respawns only where the boat cannot be seen, over a 5 minute row with surges and a stop', () => {
-    const start = createFleet({ count: 8, routeMeters: 20_000, routeId: 'willowbrook', playerStartMeters: 1_000 });
+    const start = createFleet({ count: 8, routeMeters: 20_000, routeId: 'charles-142', playerStartMeters: 1_000 });
     // Steady, then a sprint, then stopped for a minute: the fleet keeps
     // rowing and cycles off the front.
     const pace = (t: number) => (t < 120 ? 4 : t < 180 ? 5.5 : t < 240 ? 0 : 3.6);
@@ -381,7 +384,7 @@ describe('#728 FR4 no spawning in view', () => {
 
 describe('#728 FR5 per-member speeds', () => {
   it('gives each member its own speed within ±8% of the pace, some faster and some slower', () => {
-    const state = createFleet({ count: 8, routeMeters: 6_000, routeId: 'willowbrook' });
+    const state = createFleet({ count: 8, routeMeters: 6_000, routeId: 'charles-142' });
     expect(FLEET_SPEED_SPREAD).toBe(0.08);
     const f = state.members.map((m) => m.speedFactor);
     for (const k of f) {
@@ -414,7 +417,7 @@ describe('#728 FR5 per-member speeds', () => {
   });
 
   it('lets the player overtake slower boats and watch faster ones pull away, without teleports', () => {
-    const start = createFleet({ count: 8, routeMeters: 20_000, routeId: 'willowbrook', playerStartMeters: 5_000 });
+    const start = createFleet({ count: 8, routeMeters: 20_000, routeId: 'charles-142', playerStartMeters: 5_000 });
     const frames = row(start, 5_000, () => 4, 60);
     const end = frames[frames.length - 1];
     let gained = 0;

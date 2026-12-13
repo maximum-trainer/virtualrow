@@ -7,7 +7,7 @@
  * now means Phase 2 can call `reportCrash` on boot and from the error
  * boundary without touching call-sites again.
  *
- * The service never throws into a React render path or the physics loop
+ * The service never throws into a render path or the physics loop
  * (NFR2): every public method catches, every write to storage catches, every
  * transport failure is swallowed into `getLastSubmissionError()`.
  */

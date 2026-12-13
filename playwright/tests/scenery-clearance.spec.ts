@@ -15,7 +15,7 @@ test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
  * #761 (VP-05 follow-up) — no drawn scenery model intrudes on the racing
  * corridor anywhere on the demo route.
  *
- * Scenario: the whole of Willowbrook is clear of scenery
+ * Scenario: the whole of Charles is clear of scenery
  *   Given a forced-frame traverse of the demo route, start to finish
  *   Then at every step `__ROWER3D_SCENERY_CLEARANCE.min` (centreline to the
  *     nearest drawn footprint edge, buoys, bridges, pontoon, flagpoles and

@@ -1,5 +1,5 @@
 // #745 VP-25 FR4 — strip rows follow the route's detail, not a fixed 10 m.
-// Intent ported from the React scene's routeStripGeometry / curve tests:
+// Intent ported from the pre-#542 scene's routeStripGeometry / curve tests:
 // more geometry on a longer route, bounded at both ends, and bends earn rows.
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,8 +15,8 @@ import { buildBankStrips, BANK_COLUMNS } from '../bankStrip';
 import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 import { toEngineRoute } from '../../../ui/sceneryRoute';
-import { willowbrookRiverCoordinates } from '../../../../data/seedRouteCoordinates';
-import { WILLOWBROOK_ROUTE_ID } from '../../../../components/rower3d/sceneryTrack';
+import { demoRouteCoordinates } from '../../../../data/demoRouteCoordinates';
+import { DEMO_ROUTE_ID } from '../../../../data/demoRouteCoordinates';
 import type { WaterRoute } from '../../../types';
 
 const straight = (metres: number) => new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -metres)]);
@@ -86,13 +86,34 @@ describe('adaptive strip rows (#745 FR4)', () => {
     }
   });
 
-  it('does not raise the demo route\'s strip triangles', () => {
+  it('spends the demo route\'s rows on its length and its bends, nothing more (#1203)', () => {
+    // The demo is now the OSM-traced Charles, which bends: rows above the
+    // straight-water count must be paid for by turning, one per
+    // MAX_TURN_PER_ROW_DEGREES, and a straight course still saves rows.
     const route = toEngineRoute({
-      id: WILLOWBROOK_ROUTE_ID, name: 'Willowbrook', description: '', distance: 6.7, difficulty: 'easy', location: '',
-      coordinates: willowbrookRiverCoordinates, elevationGain: 0, estimatedTime: 0, tags: [], createdAt: new Date('2026-01-01'),
+      id: DEMO_ROUTE_ID, name: 'Charles', description: '', distance: 4.7, difficulty: 'easy', location: '',
+      coordinates: demoRouteCoordinates, elevationGain: 0, estimatedTime: 0, tags: [], createdAt: new Date('2026-01-01'),
     } as WaterRoute);
     const curve = new RouteCurve(route!.curvePoints!.map(([x, y, z]) => vec3(x, y, z)));
-    const before = defaultStripDivisions(curve);
-    expect(stripSchedule(curve).length - 1).toBeLessThanOrEqual(before);
+    const probes = 4000;
+    const p = new Float64Array(3 * (probes + 1));
+    const sample = { position: vec3(), tangent: vec3(), angle: 0 };
+    for (let i = 0; i <= probes; i += 1) {
+      curve.sample(i / probes, sample);
+      p.set([sample.position[0], sample.position[2], 0], 3 * i);
+    }
+    let turned = 0;
+    for (let i = 1; i < probes; i += 1) {
+      const a = Math.atan2(p[3 * i + 1] - p[3 * i - 2], p[3 * i] - p[3 * i - 3]);
+      const b = Math.atan2(p[3 * i + 4] - p[3 * i + 1], p[3 * i + 3] - p[3 * i]);
+      let d = Math.abs(b - a);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      turned += (d * 180) / Math.PI;
+    }
+    const rows = stripSchedule(curve).length - 1;
+    const budget = adaptiveSegmentCount(curve.approximateLength(64)) + Math.ceil(turned / MAX_TURN_PER_ROW_DEGREES);
+    expect(rows).toBeLessThanOrEqual(budget);
+    const flat = straight(curve.approximateLength(64));
+    expect(stripSchedule(flat).length - 1).toBeLessThanOrEqual(defaultStripDivisions(flat));
   });
 });

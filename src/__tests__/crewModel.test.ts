@@ -5,7 +5,7 @@ import {
   resolveCrew,
   crewModelUrl,
   CREW_URL,
-} from '../components/rower3d/crewModel';
+} from '../lib/scene/crewModel';
 import { genderFromSex } from '../lib/adapters/authService';
 
 /** Map a public URL ("/assets/…") to its file on disk under public/. */
