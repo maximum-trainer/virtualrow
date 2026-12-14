@@ -2,6 +2,7 @@
 // opponents in their lanes.
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
+import { REGATTA_COLOURS, hexToSrgb01 } from '../lib/scene/raceColours';
 import { RaceStore } from '../lib/ui/raceStore.svelte';
 import { smoothRemoteRower } from '../lib/renderer/plan/remoteBoats';
 import { planRemoteBoatFleet } from '../lib/renderer/plan/remoteBoatFleet';
@@ -134,6 +135,28 @@ describe('RaceStore (#1143)', () => {
     expect(b!.speedMps).toBe(4.4);
     expect(b!.tReceived).toBe(4_800);
     expect(b!.distanceM).toBe(100);
+  });
+
+  it('#1409 (RR-12) Scenario: six-lane regatta — six hulls in six colours, mine included, own blades kept', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    const c3 = [0.5, 0.5, 0.5] as const;
+    const boat = { hull: c3, blade: [0.9, 0.1, 0.1] as const, bladeAccent: c3, bladePattern: 'plain' };
+    const crews = ['me', 'b', 'c', 'd', 'e', 'f'].map((id, i) => ({
+      ...crew(id, i + 1, 10),
+      ...(id === 'b' ? { appearance: { crew: 'male', top: c3, shorts: c3, shoes: c3, hair: c3, hat: c3, boat } } : {}),
+    }));
+    c.push({ goAtMs: 0, crews });
+    const opponents = store.opponents();
+    const colours = [store.myColour, ...opponents.map((o) => o.raceColour)];
+    expect(new Set(colours).size).toBe(6);
+    expect(colours).toEqual([...REGATTA_COLOURS]);
+    const b = opponents.find((o) => o.playerId === 'b')!;
+    expect(b.appearance?.boat?.hull).toEqual(hexToSrgb01(REGATTA_COLOURS[1]));
+    expect(b.appearance?.boat?.blade).toEqual([0.9, 0.1, 0.1]);
+    expect(store.colourOf('f')).toBe(REGATTA_COLOURS[5]);
   });
 
   it('#1404 Scenario: six lanes on 60 m water — every boat 3 m inside the edge, the same fleet from lane 1 and lane 6', async () => {

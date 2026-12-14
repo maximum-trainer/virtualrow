@@ -49,7 +49,7 @@
     type SpokenCueState,
   } from '$lib/domain/spokenCues';
   import { spokenCompliancePrompt, spokenInterval } from '$lib/domain/spokenCueWorkout';
-  import { paletteFromPreference, presenceAppearanceFromPreference } from '$lib/renderer/plan/crewPalette';
+  import { paletteFromPreference, presenceAppearanceFromPreference, withRaceHull } from '$lib/renderer/plan/crewPalette';
   import { createPresencePublisher } from '$lib/adapters/presencePublisher';
   import { presenceService, type RemoteRower } from '$lib/adapters/presenceService';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
@@ -90,8 +90,9 @@
   // $derived wraps the current palette in a new object so Canvas3DHost's
   // $effect fires on each edit even when the palette object identity
   // would otherwise be reused.
+  // #1409 (RR-12) FR5 — in a race my hull is my lane colour.
   const appearancePatch = $derived({
-    palette: paletteFromPreference(rowerAppearance.appearance),
+    palette: withRaceHull(paletteFromPreference(rowerAppearance.appearance), sharedRaceStore().myColour),
   });
 
   // #730 VP-12 — the rower's Dawn / Midday / Golden hour / Overcast / Dusk

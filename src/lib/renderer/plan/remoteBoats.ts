@@ -37,6 +37,8 @@ export interface SmoothedRemoteRower {
   readonly laneOffsetM?: number;
   /** #1407 (RR-10) FR6 — a race crew over the line. */
   readonly finished?: boolean;
+  /** #1409 (RR-12) — the crew's race colour. */
+  readonly raceColour?: string;
   /** #1407 FR5 — draw the rower at every distance. */
   readonly alwaysRower?: boolean;
   readonly ageMs: number;
@@ -99,6 +101,7 @@ export const smoothRemoteRower = (
     ...(rower.appearance === undefined ? {} : { appearance: rower.appearance }),
     ...(rower.laneOffsetM === undefined ? {} : { laneOffsetM: rower.laneOffsetM }),
     ...(rower.finished === true ? { finished: true } : {}),
+    ...(rower.raceColour === undefined ? {} : { raceColour: rower.raceColour }),
     ...(rower.alwaysRower === true ? { alwaysRower: true } : {}),
     ageMs,
     visibility,
