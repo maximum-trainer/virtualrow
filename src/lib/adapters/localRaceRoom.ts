@@ -95,6 +95,8 @@ interface LocalRace {
 interface BotState {
   readonly config: BotConfig;
   monitorMetres: number;
+  /** #1407 (RR-10) FR1 — where the bot is in its stroke, [0, 1). */
+  strokePhase: number;
   silentUntilMs: number;
   disconnected: boolean;
 }
@@ -195,6 +197,8 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
         speed = FALSE_START_SPEED_MPS;
       }
       bot.monitorMetres += speed * (BOT_INTERVAL_MS / 1000);
+      const rowing = speed > 0;
+      if (rowing) bot.strokePhase = (bot.strokePhase + (bot.config.spm / 60) * (BOT_INTERVAL_MS / 1000)) % 1;
       if (script.disconnectAtM !== undefined && !bot.disconnected && raceMetres >= script.disconnectAtM) {
         bot.disconnected = true;
         bot.silentUntilMs = t + (script.disconnectForS ?? 10) * 1000;
@@ -202,7 +206,12 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
       if (t < bot.silentUntilMs) continue;
       const metres = bot.monitorMetres;
       const pace = speed > 0 ? 500 / speed : null;
-      later(() => step(r, id, { kind: 'reading', metres, paceSPer500: pace }), random() * jitterMs);
+      // #1407 FR1 — a rowing bot sends its stroke like a real crew's monitor.
+      const stroke = rowing ? { spm: bot.config.spm, strokePhase: bot.strokePhase, driveRatio: 0.4 } : undefined;
+      later(
+        () => step(r, id, { kind: 'reading', metres, paceSPer500: pace, ...(stroke ? { stroke } : {}) }),
+        random() * jitterMs,
+      );
     }
   };
 
@@ -244,7 +253,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
           maxCrews: input.maxCrews ?? null,
           session: newSession({ raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId }, entries),
           entries,
-          bots: new Map(bots.map((b, i) => [`bot:${i + 1}`, { config: b, monitorMetres: 0, silentUntilMs: 0, disconnected: false }])),
+          bots: new Map(bots.map((b, i) => [`bot:${i + 1}`, { config: b, monitorMetres: 0, strokePhase: 0, silentUntilMs: 0, disconnected: false }])),
           states: new Set(),
           events: new Set(),
           timer: null,
@@ -303,11 +312,11 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
       status: () => (open ? 'open' : 'closed'),
       onStatus: () => () => undefined,
       refusal: () => null,
-      sendReading(metres, paceSPer500) {
+      sendReading(metres, paceSPer500, stroke) {
         const t = now();
         if (!open || t - lastReadingAt < READING_INTERVAL_MS) return;
         lastReadingAt = t;
-        step(r, youId, { kind: 'reading', metres, paceSPer500 });
+        step(r, youId, { kind: 'reading', metres, paceSPer500, ...(stroke ? { stroke } : {}) });
       },
       start: () => {
         if (open) step(r, youId, { kind: 'start' });

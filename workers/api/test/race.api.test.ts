@@ -93,6 +93,17 @@ describe('#1143 races API', () => {
     expect(((await create({ routeId: 'r' })).race as unknown as { maxCrews: number | null }).maxCrews).toBeNull();
   });
 
+  it('#1407 (RR-10) FR2 — a crew joins with its kit, which the entry keeps; a malformed kit is refused', async () => {
+    const { race } = await create({ routeId: 'r' });
+    const kit = { crew: 'male', top: [0, 0.2, 0.8], shorts: [0, 0, 0], shoes: [1, 1, 1], hair: [0.1, 0.1, 0.1], hat: [1, 1, 1] };
+    const bad = await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: { appearance: { crew: 'robot' } } });
+    expect(bad.status).toBe(400);
+    const ok = await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: { appearance: kit } });
+    expect(ok.status).toBe(201);
+    const got = (await ok.json()) as { entries: { appearance?: unknown }[] };
+    expect(got.entries[0]!.appearance).toEqual(kit);
+  });
+
   it('404s an unknown race', async () => {
     expect((await call('/api/races/00000000-0000-0000-0000-000000000000', { token: 'a' })).status).toBe(404);
   });

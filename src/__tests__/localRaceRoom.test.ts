@@ -91,6 +91,24 @@ describe('localRaceRoom live race', () => {
     world.stop();
   });
 
+  it('#1407 (RR-10) FR1 — the bots and you send a stroke the others row to', () => {
+    const world = make([bot('A', 5)]);
+    const race = createAndJoin(world, 'regatta', 500);
+    const conn = world.connect(race.id)!;
+    const states: RaceRoomState[] = [];
+    conn.onState((s) => states.push(s));
+    vi.advanceTimersByTime(1);
+    conn.start();
+    const go = states.at(-1)!.goAtMs!;
+    vi.advanceTimersByTime(go - Date.now() + 3000);
+    conn.sendReading(12, 119, { spm: 24, strokePhase: 0.25, driveRatio: 0.4 });
+    vi.advanceTimersByTime(1000);
+    const last = states.at(-1)!;
+    expect(last.crews.find((c) => c.name === 'A')!.stroke).toMatchObject({ spm: 30, driveRatio: 0.4 });
+    expect(last.crews.find((c) => c.name === 'Me')!.stroke).toMatchObject({ spm: 24, strokePhase: 0.25 });
+    world.stop();
+  });
+
   it('a scripted false start is judged by the real rules', () => {
     const world = make([bot('Jumpy', 5, { falseStart: true })]);
     const race = createAndJoin(world);

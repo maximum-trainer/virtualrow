@@ -371,7 +371,8 @@ const asRgb = (v: unknown): readonly [number, number, number] | null => {
   return [r, g, b];
 };
 
-const asAppearance = (raw: unknown): PresenceAppearance | null => {
+/** #1407 (RR-10) — also reads the kits a race snapshot carries. */
+export const asAppearance = (raw: unknown): PresenceAppearance | null => {
   if (typeof raw !== 'object' || raw === null) return null;
   const v = raw as Record<string, unknown>;
   if (v['crew'] !== 'male' && v['crew'] !== 'female') return null;

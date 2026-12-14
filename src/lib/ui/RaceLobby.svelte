@@ -12,6 +12,7 @@
   import { MASTERS_CATEGORIES, CATEGORY_AGES, type MastersCategory, type ScullClass } from '../domain/mastersHandicap';
   import { RACE_DEFAULT_METRES, MAX_LANES } from '../domain/race';
   import type { RaceKind } from '../adapters/raceApiClient';
+  import type { PresenceAppearance } from '../adapters/presenceService';
   import type { RaceStore } from './raceStore.svelte';
   import RaceResults from './RaceResults.svelte';
 
@@ -34,9 +35,12 @@
     lanesFor?: ((distanceM: number) => number) | undefined;
     /** #1403 FR6 — open another race (the one "Row it again" made, or the one announced). */
     onOpenRace?: ((raceId: string) => void) | undefined;
+    /** #1407 (RR-10) FR5 — my kit, crew and boat, so the others see me as I am. */
+    appearance?: PresenceAppearance | undefined;
   }
 
-  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace }: Props = $props();
+  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, appearance }: Props =
+    $props();
 
   let kind = $state<RaceKind>('regatta');
   let distanceM = $state(RACE_DEFAULT_METRES);
@@ -72,6 +76,7 @@
     await store.join({
       displayName: displayName.trim() || defaultName,
       ...(store.race?.handicaps ? { scullClass, category } : {}),
+      ...(appearance ? { appearance } : {}),
     });
   };
 

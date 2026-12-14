@@ -54,7 +54,7 @@ import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
-import { REMOTE_FLEET_CAPACITY, planRemoteBoatFleet, strokePhaseAt } from '../plan/remoteBoatFleet';
+import { REMOTE_FLEET_CAPACITY, planRemoteBoatFleet } from '../plan/remoteBoatFleet';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
 import type { RemoteRower } from '../../adapters/presenceService';
@@ -97,7 +97,13 @@ import {
 import { updateOarDrips, updateOarSplash, type OarDripTips, type OarSplashState } from './oarSplashParticles';
 import { pickRemoteRowersSource } from './pickRemoteRowersSource';
 import { updatePuddleDecals, type PuddleDecalState } from './puddleDecals';
-import { createPresenceLanes, makeRemoteFleetBones, makeRemoteFleetPlacements, writeRemoteFleet } from './remoteFleetWriter';
+import {
+  createPresenceLanes,
+  makeRemoteFleetBones,
+  makeRemoteFleetPlacements,
+  remoteSlotSweep,
+  writeRemoteFleet,
+} from './remoteFleetWriter';
 import type { RideFrame } from './rideFrame';
 import { frozenStrokeCycle, type SceneFreeze } from './sceneFreeze';
 import { createStrokeClock, resetStrokeClock, stepStrokeClock } from './strokeClock';
@@ -1372,8 +1378,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         const trs = scullBoatTrs(remoteFleetScullTrs[i]!, world, heading);
         // #1083 D4 — advance each slot's phase at frame time so two rowers
         // at different rates visibly stroke out of unison.
-        const phase = strokePhaseAt(slot, nowMsRemote);
-        const sweep = oarSweep(primCrew, phase, 1);
+        // #1407 (RR-10) FR6 — a crew over the line sits easy.
+        const sweep = remoteSlotSweep(primCrew, slot, nowMsRemote);
         const pose = scullPoseScratch.remoteFleet;
         pose.boatTrs = trs;
         pose.sweep = sweep;

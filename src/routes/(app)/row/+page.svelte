@@ -314,6 +314,8 @@
     });
   });
   const publishLocalPresence = $derived((update: RideLocalPresenceUpdate) => {
+    // #1407 (RR-10) FR1 — the race room hears my stroke with each reading.
+    if (racing) race.noteStroke(update);
     const routeId = routes.selectedRoute?.id;
     const p = presencePublisher;
     if (!routeId || !p) return;

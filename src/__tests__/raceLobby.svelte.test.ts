@@ -90,6 +90,17 @@ describe('RaceLobby.svelte (#1143)', () => {
     expect(a.join).toHaveBeenCalledWith('r1', { displayName: 'Dan', scullClass: 'W1x', category: 'F' });
   });
 
+  it('#1407 (RR-10) FR5 — joins with my kit, crew and boat so the others see me as I am', async () => {
+    const a = api(race());
+    const store = new RaceStore({ api: a, connect: null });
+    await store.load('r1');
+    const c3 = [0.1, 0.2, 0.3] as const;
+    const appearance = { crew: 'female' as const, top: c3, shorts: c3, shoes: c3, hair: c3, hat: c3 };
+    const { getByTestId } = render(RaceLobby, props(store, { appearance }));
+    await fireEvent.submit(getByTestId('race-join'));
+    expect(a.join).toHaveBeenCalledWith('r1', { displayName: 'Dan', appearance });
+  });
+
   it('lets the host start once a crew has joined, and goes to the water on Go', async () => {
     const entry = { id: 'me', name: 'Me', scullClass: null, category: null, lane: null, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: null, adjustedSeconds: null };
     const store = new RaceStore({ api: api(race({ hostId: 'me', entries: [entry] })), connect: null });

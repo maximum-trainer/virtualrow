@@ -293,3 +293,24 @@ describe('#1405 (RR-08) head race ordered on time at the marks', () => {
     expect(s.crews.find((c) => c.id === second)!.marks[0]).toBeCloseTo(50, 6);
   });
 });
+
+describe('#1407 (RR-10) stroke and kit relayed to the other crews', () => {
+  it('FR1 — a reading’s stroke rate, phase and drive ratio reach the snapshot, timed on the server', () => {
+    let s = roomStep(base(), 'h', { kind: 'start' }, 0).session;
+    const go = s.goAtMs!;
+    s = roomStep(s, 'a', { kind: 'reading', metres: 0, paceSPer500: null }, go - 100).session;
+    const out = roomStep(s, 'a', { kind: 'reading', metres: 5, paceSPer500: 100, stroke: { spm: 34, strokePhase: 0.25, driveRatio: 0.35 } }, go + 1000);
+    const crew = out.session.crews.find((c) => c.id === 'a')!;
+    expect(crew.stroke).toEqual({ spm: 34, strokePhase: 0.25, driveRatio: 0.35, atMs: go + 1000 });
+    const snap = snapshot(out.session, go + 1500);
+    expect(snap.crews.find((c) => c.id === 'a')!.stroke).toEqual({ spm: 34, strokePhase: 0.25, driveRatio: 0.35, atMs: go + 1000 });
+    expect(snap.crews.find((c) => c.id === 'b')!.stroke).toBeNull();
+  });
+
+  it('FR2 — the kit rides only on the snapshots that ask for it', () => {
+    const kit = { crew: 'female', top: [1, 0, 0] };
+    const s = newSession({ raceId: 'r', kind: 'regatta', distanceM: 2000, handicaps: false, hostId: 'h' }, [{ id: 'a', name: 'Ada', scullClass: null, category: null, appearance: kit }]);
+    expect(snapshot(s, 0).crews[0]!.appearance).toBeUndefined();
+    expect(snapshot(s, 0, undefined, { appearance: true }).crews[0]!.appearance).toEqual(kit);
+  });
+});

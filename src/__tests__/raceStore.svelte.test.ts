@@ -90,7 +90,7 @@ describe('RaceStore (#1143)', () => {
     store.reading(62, 110);
     expect(store.holdBoat).toBe(false);
     expect(store.boatMetres(62)).toBe(12);
-    expect(c.sendReading).toHaveBeenCalledWith(62, 110);
+    expect(c.sendReading).toHaveBeenCalledWith(62, 110, undefined);
   });
 
   it('only the host can start', async () => {
@@ -328,6 +328,20 @@ describe('RaceStore (#1143)', () => {
     expect(store.race?.id).toBe(next.id);
   });
 
+  it('#1407 (RR-10) FR5 — "Row it again" keeps my kit on the new entry', async () => {
+    const c3 = [0.1, 0.2, 0.3] as const;
+    const kit = { crew: 'female' as const, top: c3, shorts: c3, shoes: c3, hair: c3, hat: c3 };
+    const old = race({ state: 'finished' });
+    const a = api({ ...old, entries: old.entries.map((e) => ({ ...e, appearance: kit })) });
+    const store = new RaceStore({ api: a, connect: () => conn() });
+    await store.load('r1');
+    const next = race({ id: '00000000-0000-4000-8000-0000000000ab' });
+    a.create = vi.fn(() => Effect.succeed(next));
+    a.join = vi.fn(() => Effect.succeed(next));
+    await store.again();
+    expect(a.join).toHaveBeenCalledWith(next.id, { displayName: 'Me', appearance: kit });
+  });
+
   it('#1403 FR6 — hears the next race from the old room', async () => {
     const c = conn();
     const store = new RaceStore({ api: api(), connect: () => c });
@@ -337,4 +351,61 @@ describe('RaceStore (#1143)', () => {
     c.push({ finished: true, nextRaceId: 'n1' });
     expect(store.nextRaceId).toBe('n1');
   });
+
+  it('#1407 (RR-10) FR1 — a reading carries the last stroke the engine reported', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    store.noteStroke({ strokeRate: 32, strokePhase: 0.3, driveRatio: 0.38 });
+    store.reading(10, 105);
+    expect(c.sendReading).toHaveBeenLastCalledWith(10, 105, { spm: 32, strokePhase: 0.3, driveRatio: 0.38 });
+    store.noteStroke({});
+    store.reading(12, 105);
+    expect(c.sendReading).toHaveBeenLastCalledWith(12, 105, undefined);
+  });
+
+  it('#1407 Scenario: opponent rating 34 — drawn at 34 spm, phase carried to the listing', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c, now: () => 5000 });
+    await store.load('r1');
+    store.connect();
+    c.push({ serverMs: 10_500, goAtMs: 0, crews: [crew('me', 1), { ...crew('b', 2, 100), stroke: { spm: 34, strokePhase: 0.1, driveRatio: 0.4, atMs: 10_000 } }] });
+    const [b] = store.opponents(null);
+    expect(b!.strokeRate).toBe(34);
+    expect(b!.driveRatio).toBe(0.4);
+    // 0.5 s at 34 spm is 0.283 of a stroke.
+    expect(b!.strokePhase).toBeCloseTo(0.1 + (34 / 60) * 0.5, 6);
+  });
+
+  it('#1407 FR4 — no rate yet: the rate the crew’s speed implies, not 14', async () => {
+    const c = conn();
+    let now = 0;
+    const store = new RaceStore({ api: api(), connect: () => c, now: () => now });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 100)] });
+    now = 1000;
+    c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 105)] });
+    const [b] = store.opponents(null);
+    // 5 m/s is a 1:40 split: 32 spm on the Concept2 rate curve.
+    expect(b!.strokeRate).toBe(32);
+  });
+
+  it('#1407 FR2, FR5, FR6 — the kit from the room, a rower at any distance, and a finished crew sitting easy', async () => {
+    const kit = { crew: 'female', top: [1, 0, 0], shorts: [0, 0, 0], shoes: [1, 1, 1], hair: [0, 0, 0], hat: [0, 0, 1] };
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 0, crews: [crew('me', 1), { ...crew('b', 2, 100), appearance: kit }, { ...crew('c', 3, 2000), finishSeconds: 380 }] });
+    // A later snapshot without kits keeps the one heard.
+    c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 110), { ...crew('c', 3, 2000), finishSeconds: 380 }] });
+    const [b, done] = store.opponents(null);
+    expect(b!.appearance).toEqual(kit);
+    expect(b!.alwaysRower).toBe(true);
+    expect(b!.finished ?? false).toBe(false);
+    expect(done!.finished).toBe(true);
+  });
 });
+

@@ -6,6 +6,7 @@
  */
 import { Data, Effect } from 'effect';
 import type { MastersCategory, ScullClass } from '../domain/mastersHandicap';
+import type { PresenceAppearance } from './presenceService';
 
 export class RaceAuthRequired extends Data.TaggedError('RaceAuthRequired')<Record<never, never>> {}
 export class RaceUnreachable extends Data.TaggedError('RaceUnreachable')<{ readonly cause: unknown }> {}
@@ -30,6 +31,8 @@ export interface RaceEntry {
   readonly status?: 'finished' | 'dns' | 'dnf' | 'excluded' | null;
   /** #1401 (RR-04) FR3 — the result is unverified. */
   readonly underReview?: boolean;
+  /** #1407 (RR-10) FR2 — the kit the crew joined with. */
+  readonly appearance?: PresenceAppearance;
 }
 
 export interface Race {
@@ -63,6 +66,8 @@ export interface JoinRaceInput {
   readonly displayName?: string;
   readonly scullClass?: ScullClass;
   readonly category?: MastersCategory;
+  /** #1407 FR2 — the rower's kit, hull and blades, so the other crews draw them. */
+  readonly appearance?: PresenceAppearance;
 }
 
 export interface RaceApiClient {

@@ -8,7 +8,9 @@
  */
 import { Effect, Either } from 'effect';
 import { MAX_HEAD_ENTRIES, MAX_LANES, laneOffsets, startPhase, type StartPhase } from '../domain/race';
-import type { RemoteRower } from '../adapters/presenceService';
+import type { PresenceAppearance, RemoteRower } from '../adapters/presenceService';
+import { asAppearance } from '../adapters/wsPresenceService';
+import { cadenceForPace } from '../domain/concept2';
 import {
   type CreateRaceInput,
   type JoinRaceInput,
@@ -29,7 +31,7 @@ export interface LobbyCrew {
   readonly connected: boolean | null;
   readonly mine: boolean;
 }
-import type { RaceConnectionStatus, RaceRefusal, RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../adapters/raceRoomClient';
+import type { RaceConnectionStatus, RaceRefusal, RaceRoomConnection, RaceRoomEvent, RaceRoomState, RaceStrokeInput } from '../adapters/raceRoomClient';
 
 export type RaceNotice =
   | { readonly kind: 'false-start'; readonly mine: boolean; readonly name: string; readonly excluded: boolean }
@@ -61,6 +63,8 @@ export const RACE_LINGER_MS = 60_000;
 
 /** #1400 FR3 — the most a race opponent is dead-reckoned past its last sample. */
 export const RACE_MAX_EXTRAPOLATION_MS = 1500;
+
+const wrap01 = (x: number): number => x - Math.floor(x);
 
 export const raceErrorMessage = (e: RaceApiError): string => {
   switch (e._tag) {
@@ -97,6 +101,12 @@ export class RaceStore {
   #listedAtMs = 0;
   #unsubs: (() => void)[] = [];
   #linger: ReturnType<typeof setTimeout> | null = null;
+  /** #1407 (RR-10) FR2 — each crew's kit, as the room last carried it. */
+  #kits = new Map<string, PresenceAppearance>();
+  /** #1407 FR1 — the stroke the engine last reported for my boat. */
+  #stroke: RaceStrokeInput | undefined = undefined;
+  /** Server time of the last room state (the stroke phases are carried to it). */
+  #listedServerMs = 0;
 
   race = $state<Race | null>(null);
   live = $state<RaceRoomState | null>(null);
@@ -300,7 +310,12 @@ export class RaceStore {
     // A crew that rowed the old race is entered in the new one as it was.
     const me = old.entries.find((e) => e.id === old.you);
     const join: JoinRaceInput | null = me
-      ? { displayName: me.name, ...(me.scullClass ? { scullClass: me.scullClass } : {}), ...(me.category ? { category: me.category } : {}) }
+      ? {
+          displayName: me.name,
+          ...(me.scullClass ? { scullClass: me.scullClass } : {}),
+          ...(me.category ? { category: me.category } : {}),
+          ...(me.appearance ? { appearance: me.appearance } : {}),
+        }
       : null;
     const made = Effect.flatMap(api.create(input), (next) => (join ? api.join(next.id, join) : Effect.succeed(next)));
     const announced = Effect.tap(made, (next) => Effect.sync(() => this.#conn?.announce(next.id)));
@@ -349,6 +364,11 @@ export class RaceStore {
         this.#tracks.set(c.id, { ...prev, speedMps: 0 });
       }
     }
+    for (const c of s.crews) {
+      const kit = c.appearance === undefined ? null : asAppearance(c.appearance);
+      if (kit) this.#kits.set(c.id, kit);
+    }
+    this.#listedServerMs = s.serverMs;
     this.live = s;
   }
 
@@ -414,7 +434,19 @@ export class RaceStore {
     const go = this.myGoAtMs;
     if (go === null || this.serverNowMs < go) this.#baseline = monitorMetres;
     else if (this.#baseline === null) this.#baseline = monitorMetres;
-    this.#conn.sendReading(monitorMetres, paceSPer500);
+    this.#conn.sendReading(monitorMetres, paceSPer500, this.#stroke);
+  }
+
+  /**
+   * #1407 FR1 — the engine's per-frame stroke for my boat (rate, phase and
+   * drive ratio), sent with the next reading so the other crews see it.
+   */
+  noteStroke(update: { readonly strokeRate?: number; readonly strokePhase?: number; readonly driveRatio?: number }): void {
+    const { strokeRate, strokePhase, driveRatio } = update;
+    this.#stroke =
+      strokeRate !== undefined && strokePhase !== undefined && driveRatio !== undefined
+        ? { spm: strokeRate, strokePhase, driveRatio }
+        : undefined;
   }
 
   /** The boat's metres along the course: held at the start until "Go". */
@@ -461,12 +493,31 @@ export class RaceStore {
         // #1400 FR4 — a crew held at the start sits on the line, still.
         const crewGo = go === null ? null : go + (race.kind === 'head' ? (c.startOrder ?? 0) * 10_000 : 0);
         const held = crewGo === null || serverNow < crewGo;
+        const speedMps = held ? 0 : (track?.speedMps ?? 0);
+        const kit = this.#kits.get(c.id);
+        // #1407 FR1, FR4 — the crew's own rate and phase (carried to the listing),
+        // else the rate its speed implies.
+        const stroke = c.stroke ?? null;
+        const strokeFields = stroke
+          ? {
+              strokeRate: stroke.spm,
+              strokePhase: wrap01(stroke.strokePhase + (stroke.spm / 60) * Math.max(0, this.#listedServerMs - stroke.atMs) / 1000),
+              driveRatio: stroke.driveRatio,
+            }
+          : speedMps > 0
+            ? { strokeRate: cadenceForPace(500 / speedMps) }
+            : {};
         return {
           playerId: c.id,
           displayName: c.name,
           routeId: race.routeId,
           distanceM: held ? 0 : Math.min(race.distanceM, track?.metres ?? c.metres),
-          speedMps: held ? 0 : (track?.speedMps ?? 0),
+          speedMps,
+          ...strokeFields,
+          ...(kit ? { appearance: kit } : {}),
+          // #1407 FR5, FR6.
+          alwaysRower: true,
+          ...(c.finishSeconds !== null ? { finished: true } : {}),
           laneOffsetM: race.kind === 'regatta' && c.lane ? (lanes[c.lane - 1] ?? 0) : (i % 2 === 0 ? 1 : -1) * 4,
           tClient: track?.atMs ?? this.#now(),
           tReceived: track?.atMs ?? this.#now(),
@@ -487,6 +538,8 @@ export class RaceStore {
     this.#conn = null;
     this.#baseline = null;
     this.#tracks.clear();
+    this.#kits.clear();
+    this.#stroke = undefined;
     this.live = null;
     this.notice = null;
     this.connection = null;

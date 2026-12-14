@@ -10,6 +10,7 @@ import {
   isMastersCategory,
   isScullClass,
 } from '../../../../src/lib/domain/mastersHandicap';
+import { parseAppearance, type PresenceAppearance } from '../presence/wireFormat';
 
 export type RaceKind = 'regatta' | 'head';
 export type RaceState = 'open' | 'racing' | 'finished' | 'abandoned';
@@ -49,6 +50,8 @@ export interface EntryRow {
   status?: string | null;
   /** #1401 — 1 when the result is unverified. */
   under_review?: number;
+  /** #1407 (RR-10) FR2 — the crew's kit as JSON, NULL for none. */
+  appearance?: string | null;
 }
 
 export interface RaceView {
@@ -72,6 +75,8 @@ export interface RaceView {
 export interface EntryView {
   id: string;
   name: string;
+  /** #1407 FR2 — the crew's kit, absent when it joined without one. */
+  appearance?: PresenceAppearance;
   scullClass: string | null;
   category: string | null;
   lane: number | null;
@@ -121,7 +126,22 @@ export const entryView = (e: EntryRow): EntryView => ({
   adjustedSeconds: e.adjusted_s,
   status: isEntryStatus(e.status) ? e.status : null,
   underReview: e.under_review === 1,
+  ...entryAppearance(e),
 });
+
+/** #1407 FR2 — the stored kit, re-validated on the way out (null and junk read as none). */
+export const appearanceOf = (e: Pick<EntryRow, 'appearance'>): PresenceAppearance | null => {
+  if (!e.appearance) return null;
+  try {
+    return parseAppearance(JSON.parse(e.appearance));
+  } catch {
+    return null;
+  }
+};
+const entryAppearance = (e: EntryRow): { appearance?: PresenceAppearance } => {
+  const a = appearanceOf(e);
+  return a ? { appearance: a } : {};
+};
 
 export async function loadRace(db: D1Database, raceId: string): Promise<{ race: RaceRow; entries: EntryRow[] } | null> {
   const race = await db.prepare('SELECT * FROM races WHERE id = ?').bind(raceId).first<RaceRow>();
@@ -204,15 +224,19 @@ export async function joinRace(db: D1Database, userId: string, fallbackName: str
   if (loaded.race.handicaps === 1 && (scullClass === null || category === null)) {
     return Response.json({ error: 'category-required' }, { status: 400 });
   }
+  // #1407 FR2 — the kit the other crews will see, in the presence wire shape.
+  const rawAppearance = body['appearance'] ?? null;
+  const appearance = rawAppearance === null ? null : parseAppearance(rawAppearance);
+  if (rawAppearance !== null && appearance === null) return Response.json({ error: 'invalid-appearance' }, { status: 400 });
   const already = loaded.entries.some((e) => e.user_id === userId);
   const cap = Math.min(loaded.race.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES, loaded.race.max_crews ?? Infinity);
   if (!already && loaded.entries.length >= cap) return Response.json({ error: 'race-full' }, { status: 409 });
   await db
     .prepare(
-      'INSERT INTO race_entries (race_id, user_id, display_name, scull_class, category, joined_at) VALUES (?, ?, ?, ?, ?, ?) ' +
-        'ON CONFLICT(race_id, user_id) DO UPDATE SET display_name = excluded.display_name, scull_class = excluded.scull_class, category = excluded.category',
+      'INSERT INTO race_entries (race_id, user_id, display_name, scull_class, category, joined_at, appearance) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(race_id, user_id) DO UPDATE SET display_name = excluded.display_name, scull_class = excluded.scull_class, category = excluded.category, appearance = excluded.appearance',
     )
-    .bind(raceId, userId, cleanName(body['displayName'], fallbackName), scullClass, category, now)
+    .bind(raceId, userId, cleanName(body['displayName'], fallbackName), scullClass, category, now, appearance ? JSON.stringify(appearance) : null)
     .run();
   const after = await loadRace(db, raceId);
   return Response.json(view(after!.race, after!.entries, userId), { status: already ? 200 : 201 });
