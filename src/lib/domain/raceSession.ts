@@ -13,6 +13,7 @@ import {
   SUSTAINED_WINDOW_S,
   headStartOffsetSeconds,
   interpolatedFinish,
+  markCrossings,
   observeStart,
   standings,
   startPhase,
@@ -56,6 +57,8 @@ export interface CrewState extends CrewEntry {
   recent: RaceSample[];
   /** #1401 FR3 — faster than record pace + 5 % on average: result unverified. */
   underReview: boolean;
+  /** #1405 (RR-08) FR1 — own-time seconds at each 250 m mark passed. */
+  marks: number[];
 }
 
 export interface RaceSession {
@@ -109,6 +112,7 @@ export const newSession = (
     outcome: null,
     recent: [],
     underReview: false,
+    marks: [],
   })),
 });
 
@@ -126,6 +130,7 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
     outcome: c.outcome ?? null,
     recent: c.recent ?? [],
     underReview: c.underReview ?? false,
+    marks: c.marks ?? [],
   })),
 });
 
@@ -282,6 +287,8 @@ export const applyReading = (
     lastAcceptedMs: moved ? nowMs : crew.lastAcceptedMs,
     recent,
     underReview: crew.underReview || flagged,
+    // #1405 FR1 — the time at every 250 m mark this reading carried the crew past.
+    marks: [...crew.marks, ...markCrossings(crew.last, sample, s.distanceM, crew.marks.length)],
   };
   if (sample.metres >= s.distanceM) {
     const finish = interpolatedFinish(crew.last ? [crew.last, sample] : [sample], s.distanceM) ?? sample.t;
@@ -357,14 +364,20 @@ export const snapshot = (s: RaceSession, nowMs: number, connected?: ReadonlySet<
     nextRaceId: s.nextRaceId,
     crews,
     standings: standings(
-      crews.map((c) => ({
-        id: c.id,
-        metres: Math.min(c.metres, s.distanceM),
-        finishSeconds: s.handicaps && c.adjustedSeconds !== null ? c.adjustedSeconds : c.finishSeconds,
-        excluded: c.excluded,
-        outcome: c.outcome,
-      })),
+      s.crews.map((c) => {
+        const start = crewStartMs(s, c);
+        return {
+          id: c.id,
+          metres: Math.max(0, c.last?.metres ?? 0),
+          finishSeconds: s.handicaps && c.adjustedSeconds !== null ? c.adjustedSeconds : c.finishSeconds,
+          excluded: c.excluded,
+          outcome: c.outcome,
+          marks: c.marks,
+          elapsedSeconds: start !== null && nowMs > start ? (nowMs - start) / 1000 : null,
+        };
+      }),
       elapsed,
+      { head: s.kind === 'head', distanceM: s.distanceM },
     ),
   };
 };

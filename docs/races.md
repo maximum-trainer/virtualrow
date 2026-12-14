@@ -95,6 +95,10 @@ A crew held at the start sits at 0 m until its own "Go". The room reports
 `connected` per crew (its open sockets) and re-broadcasts on every open and
 close; a disconnected crew is drawn at half alpha, in place.
 
+## Head-race order (#1405, RR-08)
+
+In a head race each crew's metres count from its own start, 10 s apart, so metres do not say who is ahead. The room records each crew's own-time seconds at every 250 m mark (`markCrossings`, interpolated between readings). Crews that are off are ordered by their time at the furthest mark they have all passed; before the first common mark, by average speed since their own start; crews still waiting for their start come last. The HUD shows head-race gaps as "+12.0 s on time at 750 m". Regattas still order by metres. Gaps never count metres rowed past the line.
+
 ## Lanes on the real water (#1404, RR-07)
 
 - Every boat rows in its own drawn lane, yours included: the lane plan is centred on the course line and is the same on every client (`laneOffsets`, `RaceStore.laneOffsetM`, `RideFrame.laneOffsetM`; the chase camera follows the boat into its lane). Head races and solo rides stay on the line.

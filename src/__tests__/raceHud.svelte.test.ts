@@ -123,4 +123,21 @@ describe('RaceHud.svelte (#1143)', () => {
     await fireEvent.click(w.getByTestId('race-results-open'));
     expect(onResults).toHaveBeenCalledOnce();
   });
+
+  it('#1405 (RR-08) FR3 — head-race gaps say "on time" and the mark', async () => {
+    const s = await storeWith(
+      {
+        crews: [crew('me', { metres: 330, startOrder: 0 }), crew('a', { metres: 360, startOrder: 1 })],
+        standings: [
+          { id: 'a', position: 1, gapMetres: 0, gapSeconds: 0 },
+          { id: 'me', position: 2, gapMetres: 30, gapSeconds: 12, gapAtM: 250 },
+        ],
+      },
+      90_000,
+      race({ kind: 'head' }),
+    );
+    const v = render(RaceHud, { store: s });
+    expect(v.getByTestId('race-gap-time').textContent).toBe('+12.0 s on time at 250 m');
+  });
 });
+
