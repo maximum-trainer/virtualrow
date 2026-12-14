@@ -69,6 +69,7 @@
   import { captionAt, namedPlacesForRoute } from '$lib/scenery/namedPlaces';
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
+  import { raceFinishText } from '$lib/domain/race';
   import RowHud from '$lib/ui/RowHud.svelte';
   import TierDropToast from '$lib/ui/TierDropToast.svelte';
   import WebGpuUnsupported from '$lib/ui/WebGpuUnsupported.svelte';
@@ -588,6 +589,9 @@
 
           {#if ride.finish}
             <FinishBanner distanceMeters={ride.finish.distanceMeters} elapsedMs={ride.finish.elapsedMs} />
+          {:else if race.myResult}
+            <!-- #1410 (RR-13) FR4 — over the race line: the room's time and place. -->
+            <FinishBanner distanceMeters={race.race?.distanceM ?? 0} elapsedMs={race.myResult.finishSeconds * 1000} raceResult={raceFinishText(race.myResult)} />
           {:else if !raceLinked}
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}

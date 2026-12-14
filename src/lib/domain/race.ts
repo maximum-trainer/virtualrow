@@ -470,3 +470,41 @@ export const checkReading = (
   if (next.metres - previous.metres > PEAK_SPEED_MPS * (Math.max(dt, 0) + 1)) return { ok: false, reason: 'distance' };
   return { ok: true };
 };
+
+/** #1410 (RR-13) FR4 — how far the boat runs on past the line before it stops, metres. */
+export const WIND_DOWN_M = 50;
+
+/**
+ * #1410 FR4 — where the boat is drawn once it is over the line: it eases to a
+ * stop `WIND_DOWN_M` past the finish, however far the monitor goes on.
+ * Monotone, continuous at the line, never past `distanceM + WIND_DOWN_M`.
+ */
+export const windDownMetres = (rawMetres: number, distanceM: number): number => {
+  if (!(rawMetres > distanceM)) return rawMetres;
+  return distanceM + WIND_DOWN_M * (1 - Math.exp(-(rawMetres - distanceM) / WIND_DOWN_M));
+};
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st. */
+export const ordinal = (n: number): string => {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const last = n % 10;
+  const suffix = teen ? 'th' : last === 1 ? 'st' : last === 2 ? 'nd' : last === 3 ? 'rd' : 'th';
+  return `${n}${suffix}`;
+};
+
+/** A race time in tenths: 7:41.3. */
+export const formatRaceTime = (seconds: number): string => {
+  const t = toTenths(seconds);
+  const m = Math.floor(t / 60);
+  return `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`;
+};
+
+/** #1410 FR4 — the finish banner's line: "2nd, 7:41.3, +4.2 s" (the winner shows no gap). */
+export const raceFinishText = (result: { place: number | null; finishSeconds: number; gapSeconds: number | null }): string => {
+  const parts = [
+    ...(result.place !== null ? [ordinal(result.place)] : []),
+    formatRaceTime(result.finishSeconds),
+    ...(result.gapSeconds !== null && result.gapSeconds > 0 ? [`+${toTenths(result.gapSeconds).toFixed(1)} s`] : []),
+  ];
+  return parts.join(', ');
+};

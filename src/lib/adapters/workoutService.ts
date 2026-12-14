@@ -7,6 +7,7 @@ import type {
   Split,
   WorkoutProgress,
   WorkoutSession,
+  RaceSegment,
 } from '../types/index';
 import { ActivitySampler } from './activitySampler';
 import { ReadingNormaliser, type RowReading } from '../domain/rowReading';
@@ -133,6 +134,11 @@ export class WorkoutService {
    */
   setEnrichmentSource(source: NonNullable<WorkoutSession['enrichmentSource']>): void {
     if (this.currentSession?.isActive) this.currentSession.enrichmentSource = source;
+  }
+
+  /** #1410 (RR-13) FR5 — the race rowed in this session names the row and becomes a lap. */
+  setRace(segment: RaceSegment): void {
+    if (this.currentSession?.isActive) this.currentSession.race = segment;
   }
 
   /**

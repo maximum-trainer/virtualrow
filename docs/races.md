@@ -139,6 +139,25 @@ takes my colour too, and a crew that sent its own blades keeps them. The
 standings, the lobby (once lanes are drawn), the results table and the name chip
 over each boat show the same colour. See [art-direction.md](art-direction.md#race-colours-1409).
 
+## The course on the water (#1410, RR-13)
+
+A race must fit its route: the lobby shows the route's length, refuses a longer
+distance and offers the route's length instead, and the Worker refuses
+`distance-exceeds-route` (it stores the route length, migration
+`0014_race_route_length.sql`). While racing, the engine marks the race's own
+course in place of the route's start and finish (`raceCourseFurniture`): the
+start at 0 m, the finish line, gantry, towers and flagpoles at the race
+distance (the water's finish band too), a distance board every 500 m (every
+250 m for 1,000 m or less) and, in a regatta, kit buoys between neighbouring
+lanes every 12.5 m: red over the first and last 250 m, white between (at most
+200 a line, so a long course spaces them out). A head race has no lane buoys.
+The course is read when the scene is built.
+
+Over the line the banner shows the room's place, time and gap ("2nd, 7:41.3,
++4.2 s") and the finish horn sounds once. The boat eases to a stop 50 m past the line.
+The saved row is named "Race: <route> <distance> m, <place> of <n>" and the race
+is a lap of its own in the FIT file (the paddle before it, the race, the row after it).
+
 ## After the finish (#1403, RR-06)
 
 - The lobby sends a crew to the water only while the race is on and that crew has not finished, been excluded or been judged DNS / DNF. Opening the link of a finished race shows its result instead.
