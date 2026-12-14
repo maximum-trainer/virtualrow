@@ -270,3 +270,26 @@ describe('#1403 (RR-06) FR6 — "Row it again" is announced in the old room', ()
     expect(roomStep(off, 'h', { kind: 'announce', raceId: off.raceId }, 1).session).toBe(off);
   });
 });
+
+describe('#1405 (RR-08) head race ordered on time at the marks', () => {
+  it('Scenario: faster crew starts second — A first, B at +12.0 s at 250 m', () => {
+    let s = startRace(base({ kind: 'head' }), 0);
+    const go = s.goAtMs!;
+    const first = s.crews.find((c) => c.startOrder === 0)!.id;
+    const second = s.crews.find((c) => c.startOrder === 1)!.id;
+    s = applyReading(s, first, go - 100, 0, null).session;
+    s = applyReading(s, second, go - 100, 0, null).session;
+    // B (first off) rows 4.03 m/s: 250 m at 62 s of its own time.
+    const vB = 250 / 62;
+    // A (10 s later) rows 5 m/s: 250 m at 50 s.
+    for (let t = 1; t <= 80; t++) {
+      s = applyReading(s, first, go + t * 1000, vB * t, 124).session;
+      if (t > 10) s = applyReading(s, second, go + t * 1000, 5 * (t - 10), 100).session;
+    }
+    const snap = snapshot(s, go + 80_000);
+    expect(snap.standings.map((x) => x.id)).toEqual([second, first]);
+    expect(snap.standings[1]!.gapSeconds).toBeCloseTo(12, 1);
+    expect(snap.standings[1]!.gapAtM).toBe(250);
+    expect(s.crews.find((c) => c.id === second)!.marks[0]).toBeCloseTo(50, 6);
+  });
+});
