@@ -105,6 +105,11 @@ export class RaceStore {
   notice = $state<RaceNotice | null>(null);
   /** #1399 FR4 — the live connection's state; the HUD shows "Reconnecting…" while it is not open. */
   connection = $state<RaceConnectionStatus | null>(null);
+  /**
+   * #1404 (RR-07) FR3 — the water width over the race course, in metres,
+   * measured by the row page from the route's water edges (null: unknown).
+   */
+  waterWidthM = $state<number | null>(null);
   /** Server time, refreshed by `tick()` each frame. */
   serverNowMs = $state(0);
   /** The rower's monitor metres at their "Go": the boat counts from here. */
@@ -208,7 +213,9 @@ export class RaceStore {
 
   /** #1402 FR5 — how many crews the race takes. */
   get capacity(): number {
-    return this.race?.kind === 'head' ? MAX_HEAD_ENTRIES : MAX_LANES;
+    const format = this.race?.kind === 'head' ? MAX_HEAD_ENTRIES : MAX_LANES;
+    // #1404 (RR-07) FR4 — a narrow river takes fewer lanes.
+    return Math.min(format, this.race?.maxCrews ?? format);
   }
 
   get mine() {
@@ -282,7 +289,14 @@ export class RaceStore {
     const api = this.#deps.api;
     const old = this.race;
     if (!api || !old) return Promise.resolve(null);
-    const input: CreateRaceInput = { kind: old.kind, routeId: old.routeId, routeName: old.routeName, distanceM: old.distanceM, handicaps: old.handicaps };
+    const input: CreateRaceInput = {
+      kind: old.kind,
+      routeId: old.routeId,
+      routeName: old.routeName,
+      distanceM: old.distanceM,
+      handicaps: old.handicaps,
+      ...(old.maxCrews ? { maxCrews: old.maxCrews } : {}),
+    };
     // A crew that rowed the old race is entered in the new one as it was.
     const me = old.entries.find((e) => e.id === old.you);
     const join: JoinRaceInput | null = me
@@ -410,6 +424,19 @@ export class RaceStore {
     return Math.max(0, monitorMetres - this.#baseline);
   }
 
+  /**
+   * #1404 FR1 — where my boat rows: my drawn lane's offset from the course
+   * line (regatta), 0 for a head race or before lanes are drawn.
+   */
+  get laneOffsetM(): number {
+    const live = this.live;
+    const race = this.race;
+    if (!live || !race || race.kind !== 'regatta') return 0;
+    const lane = this.mine?.lane ?? null;
+    if (lane === null) return 0;
+    return laneOffsets(Math.max(1, live.crews.length), this.waterWidthM)[lane - 1] ?? 0;
+  }
+
   get holdBoat(): boolean {
     const go = this.myGoAtMs;
     return go === null || this.serverNowMs < go || this.mine?.excluded === true || (this.mine?.outcome ?? null) !== null;
@@ -419,13 +446,12 @@ export class RaceStore {
    * The other crews as remote rowers for the engine, each in its drawn lane
    * relative to mine. `waterWidthM` squeezes the lanes onto a narrow river.
    */
-  opponents(waterWidthM: number | null): RemoteRower[] {
+  opponents(waterWidthM: number | null = this.waterWidthM): RemoteRower[] {
     const live = this.live;
     const race = this.race;
     if (!live || !race) return [];
+    // #1404 FR2 — each lane at its own offset from the course line, the same on every client.
     const lanes = race.kind === 'regatta' ? laneOffsets(Math.max(1, live.crews.length), waterWidthM) : [];
-    const me = live.crews.find((c) => c.id === race.you);
-    const myOffset = me?.lane ? (lanes[me.lane - 1] ?? 0) : 0;
     const go = this.goAtMs;
     const serverNow = Math.max(this.serverNowMs, this.#conn?.serverNow() ?? 0);
     return live.crews
@@ -441,7 +467,7 @@ export class RaceStore {
           routeId: race.routeId,
           distanceM: held ? 0 : Math.min(race.distanceM, track?.metres ?? c.metres),
           speedMps: held ? 0 : (track?.speedMps ?? 0),
-          laneOffsetM: race.kind === 'regatta' && c.lane ? (lanes[c.lane - 1] ?? 0) - myOffset : (i % 2 === 0 ? 1 : -1) * 4,
+          laneOffsetM: race.kind === 'regatta' && c.lane ? (lanes[c.lane - 1] ?? 0) : (i % 2 === 0 ? 1 : -1) * 4,
           tClient: track?.atMs ?? this.#now(),
           tReceived: track?.atMs ?? this.#now(),
           // #1400 FR1, FR3, FR5.

@@ -102,7 +102,7 @@ describe('RaceStore (#1143)', () => {
     expect(c.start).not.toHaveBeenCalled();
   });
 
-  it('places opponents in their lanes relative to mine, squeezed onto narrow water', async () => {
+  it('#1404 (RR-07) FR1, FR2 — every boat, mine included, at its own lane from the course line, squeezed onto narrow water', async () => {
     const c = conn();
     let now = 0;
     const store = new RaceStore({ api: api(), connect: () => c, now: () => now });
@@ -112,9 +112,38 @@ describe('RaceStore (#1143)', () => {
     now = 1000;
     c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 105), crew('c', 3, 94)] });
     const open = store.opponents(null);
-    expect(open.map((o) => o.laneOffsetM)).toEqual([8, 16]);
+    expect(open.map((o) => o.laneOffsetM)).toEqual([0, 8]);
+    expect(store.laneOffsetM).toBe(-8);
     expect(open[0]!.speedMps).toBeCloseTo(5, 6);
-    expect(store.opponents(20).map((o) => o.laneOffsetM)).toEqual([7, 14]);
+    expect(store.opponents(20).map((o) => o.laneOffsetM)).toEqual([0, 7]);
+    // The width the row page measured is the default.
+    store.waterWidthM = 20;
+    expect(store.laneOffsetM).toBe(-7);
+    expect(store.opponents().map((o) => o.laneOffsetM)).toEqual([0, 7]);
+  });
+
+  it('#1404 Scenario: six lanes on 60 m water — every boat 3 m inside the edge, the same fleet from lane 1 and lane 6', async () => {
+    const seats = async (me: string) => {
+      const c = conn();
+      const store = new RaceStore({ api: api(race({ you: me })), connect: () => c });
+      await store.load('r1');
+      store.connect();
+      store.waterWidthM = 60;
+      c.push({ goAtMs: 0, crews: ['l1', 'l2', 'l3', 'l4', 'l5', 'l6'].map((id, i) => crew(id, i + 1)) });
+      return [store.laneOffsetM, ...store.opponents().map((o) => o.laneOffsetM ?? 0)].sort((a, b) => a - b);
+    };
+    const fromLane1 = await seats('l1');
+    const fromLane6 = await seats('l6');
+    expect(fromLane1).toEqual(fromLane6);
+    expect(fromLane1).toHaveLength(6);
+    for (const x of fromLane1) expect(Math.abs(x)).toBeLessThanOrEqual(30 - 3);
+  });
+
+  it('#1404 FR6 — a head race and a solo ride keep the boat on the course line', async () => {
+    const store = new RaceStore({ api: api(race({ kind: 'head' })), connect: null });
+    expect(store.laneOffsetM).toBe(0);
+    await store.load('r1');
+    expect(store.laneOffsetM).toBe(0);
   });
 
   it('turns a false start into a notice', async () => {
@@ -194,7 +223,7 @@ describe('RaceStore (#1143)', () => {
     expect(plan.slots).toHaveLength(1);
     expect(plan.slots[0]!.alpha).toBe(1);
     expect(plan.slots[0]!.distanceM).toBe(0);
-    expect(opp[0]!.laneOffsetM).toBe(8);
+    expect(opp[0]!.laneOffsetM).toBe(4);
   });
 
   it('#1400 Scenario: opponent stops — 8 s later it is drawn within 2 m of 105 m', async () => {

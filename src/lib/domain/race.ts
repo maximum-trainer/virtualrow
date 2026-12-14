@@ -145,11 +145,55 @@ export const drawLanes = (entrantIds: readonly string[], raceId: string): Readon
 export const laneOffsets = (lanes: number, waterWidthM: number | null): number[] => {
   const n = Math.max(1, Math.min(MAX_LANES, Math.floor(lanes)));
   if (n === 1) return [0];
-  const fit = waterWidthM !== null && Number.isFinite(waterWidthM)
-    ? (waterWidthM - 2 * LANE_BANK_MARGIN_M) / (n - 1)
-    : PREFERRED_LANE_SPACING_M;
-  const spacing = Math.max(MIN_LANE_SPACING_M, Math.min(PREFERRED_LANE_SPACING_M, fit));
+  const known = waterWidthM !== null && Number.isFinite(waterWidthM);
+  const fit = known ? Math.max(0, waterWidthM - 2 * LANE_BANK_MARGIN_M) / (n - 1) : PREFERRED_LANE_SPACING_M;
+  // #1404 (RR-07) FR5 — the bank wins over the minimum spacing: more crews
+  // than `lanesThatFit` sit closer together, never on the bank. The lobby caps
+  // a regatta at `lanesThatFit`, so that only happens on a narrowing reach.
+  const spacing = Math.min(PREFERRED_LANE_SPACING_M, n <= lanesThatFit(waterWidthM) ? Math.max(MIN_LANE_SPACING_M, fit) : fit);
   return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * spacing);
+};
+
+/**
+ * #1404 FR4 — how many lanes fit side by side on water this wide, at
+ * MIN_LANE_SPACING_M with LANE_BANK_MARGIN_M clear of each bank. Unknown
+ * width (no map data) is open water.
+ */
+export const lanesThatFit = (waterWidthM: number | null): number => {
+  if (waterWidthM === null || !Number.isFinite(waterWidthM)) return MAX_LANES;
+  const usable = waterWidthM - 2 * LANE_BANK_MARGIN_M;
+  if (usable < MIN_LANE_SPACING_M) return 1;
+  return Math.min(MAX_LANES, Math.floor(usable / MIN_LANE_SPACING_M + 1e-9) + 1);
+};
+
+/** Samples over the course for `courseWaterWidthM`. */
+export const COURSE_WIDTH_SAMPLES = 64;
+
+/**
+ * #1404 FR3 — the water width the lanes are fitted to: over the race's own
+ * stretch of the route (`courseFraction` of it from the start), the 10th
+ * percentile of each bank's distance from the course line, so a long narrow
+ * reach counts but a single bridge arch does not empty the river (the same
+ * rule as the solo fleet, #728). Lanes are centred on the course line, so
+ * the nearer bank counts on both sides. Null when the route has no edges.
+ */
+export const courseWaterWidthM = (
+  edgesAt: ((progress: number) => { readonly left: number; readonly right: number }) | undefined,
+  courseFraction: number,
+  samples = COURSE_WIDTH_SAMPLES,
+): number | null => {
+  if (!edgesAt) return null;
+  const span = Math.max(0, Math.min(1, courseFraction));
+  const left: number[] = [];
+  const right: number[] = [];
+  for (let i = 0; i < samples; i++) {
+    const e = edgesAt(((i + 0.5) / samples) * span);
+    if (Number.isFinite(e.left)) left.push(e.left);
+    if (Number.isFinite(e.right)) right.push(e.right);
+  }
+  if (left.length === 0 || right.length === 0) return null;
+  const p10 = (xs: number[]): number => xs.sort((a, b) => a - b)[Math.floor(xs.length * 0.1)] ?? 0;
+  return 2 * Math.min(p10(left), p10(right));
 };
 
 // ---------------------------------------------------------------- clock
