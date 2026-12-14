@@ -84,6 +84,7 @@
               {:else}
                 {formatTime(row.crew.finishSeconds)}
               {/if}
+              {#if row.crew.underReview}<span class="race-standings-raw" data-testid="race-unverified" title="Faster than the world record pace on average: under review">unverified</span>{/if}
             {:else if row.position === 1}
               {Math.round(row.crew?.metres ?? 0)} m
             {:else}
