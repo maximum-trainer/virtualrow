@@ -9,6 +9,7 @@
 import { Effect, Either } from 'effect';
 import { MAX_HEAD_ENTRIES, MAX_LANES, laneOffsets, startPhase, type StartPhase } from '../domain/race';
 import { hexToSrgb01, raceColour } from '../scene/raceColours';
+import type { RideRaceCourse } from './rideCanvas';
 import type { PresenceAppearance, RemoteRower } from '../adapters/presenceService';
 import { asAppearance } from '../adapters/wsPresenceService';
 import { cadenceForPace } from '../domain/concept2';
@@ -497,6 +498,19 @@ export class RaceStore {
   get myColour(): string | null {
     const race = this.race;
     return race && this.live && this.entered ? this.colourOf(race.you) : null;
+  }
+
+  /**
+   * #1410 (RR-13) FR2, FR3, FR6 — the course the engine marks while I race:
+   * the race distance, and in a regatta each lane's centre on this water.
+   */
+  get course(): RideRaceCourse | null {
+    const live = this.live;
+    const race = this.race;
+    if (!live || !race || !this.entered) return null;
+    return race.kind === 'regatta'
+      ? { distanceM: race.distanceM, kind: 'regatta', laneCentresM: laneOffsets(Math.max(1, live.crews.length), this.waterWidthM) }
+      : { distanceM: race.distanceM, kind: 'head' };
   }
 
   get holdBoat(): boolean {

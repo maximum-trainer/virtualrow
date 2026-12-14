@@ -9,6 +9,7 @@
 
 /// <reference types="@webgpu/types" />
 
+import type { RaceCourse } from '../../scenery/courseFurniture';
 import type { TowpathSample } from '../../utils/towpaths';
 import type { RowingClub } from '../../utils/rowingClubs';
 import type { PoolInput } from '../plan/instancePools';
@@ -275,6 +276,8 @@ export interface RideSceneOpts {
    * behind the `__VR_PRESENCE__` flag; absent in dev/tests.
    */
   remoteRowersSource?: () => readonly RemoteRower[];
+  /** #1410 (RR-13) FR2, FR3 — the race being rowed, marked on the water in place of the route's start and finish. */
+  raceCourse?: RaceCourse | undefined;
   /**
    * #1083 Phase 4 — called once per rendered frame with the local rower's
    * telemetry: distance, speed, stroke rate and stroke phase. The shell's

@@ -202,6 +202,16 @@ export interface RideRendererOptions {
    * wires the real `presenceService` session here.
    */
   readonly remoteRowersSource?: () => readonly RideRemoteRowerSnapshot[];
+  /** #1410 (RR-13) — the race being rowed: its start, boards, lane buoys and finish. */
+  readonly raceCourse?: RideRaceCourse | undefined;
+}
+
+/** #1410 (RR-13) — a race's course on its route (the engine's `RaceCourse`). */
+export interface RideRaceCourse {
+  readonly distanceM: number;
+  readonly kind: 'regatta' | 'head';
+  /** Regatta: each lane's centre, signed metres from the course line. */
+  readonly laneCentresM?: readonly number[];
 }
 
 /** #1083 — per-frame presence payload the engine hands the publisher. */

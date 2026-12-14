@@ -99,6 +99,11 @@ export interface Furniture {
    */
   lateralOffsetMeters?: number;
   /**
+   * #1410 (RR-13) FR3 — a race's lane buoy only: its distance from the
+   * course line on its side (a lane boundary). Not taken from route data.
+   */
+  laneBuoyOffsetMeters?: number;
+  /**
    * #909 — bank-furniture only: extra yaw (radians) added to the
    * bank-facing orientation. Ignored for buoys (which track the tangent)
    * and spans (which are fitted across the river).
@@ -271,6 +276,83 @@ export const courseFurniture = (
   ];
 };
 
+/** #1410 (RR-13) — the race a course is marked for. */
+export interface RaceCourse {
+  readonly distanceM: number;
+  readonly kind: 'regatta' | 'head';
+  /**
+   * Regatta only: each lane's centre, signed metres from the course line
+   * (`laneOffsets`, the same convention the boats use). Buoys run between
+   * neighbouring lanes.
+   */
+  readonly laneCentresM?: readonly number[];
+}
+
+/** #1410 FR2 — distance boards every 500 m of the race, 250 m for 1,000 m or less. */
+export const raceBoardIntervalM = (distanceM: number): number => (distanceM <= 1000 ? 250 : 500);
+/** #1410 FR3 — the lane buoys' spacing along the course, metres. */
+export const LANE_BUOY_SPACING_METRES = 12.5;
+/** #1410 FR3 — the most buoys in one lane line: a long course spaces them out. */
+export const MAX_LANE_BUOYS_PER_LINE = 200;
+/** #1410 FR3 — the red stretch at each end of the course, metres. */
+export const LANE_BUOY_RED_METRES = 250;
+export const LANE_BUOY_RED: BuoyColour = linear(0xd8282b);
+export const LANE_BUOY_WHITE: BuoyColour = linear(0xf2f2f0);
+
+/**
+ * #1410 (RR-13) FR2, FR3, FR6 — the marks of a race course on its route: the
+ * start at 0 m, the finish set (buoy line, gantry, towers, flagpoles) at the
+ * race distance, a distance board and white buoy pair every 500 m (250 m
+ * for a short race), and in a regatta a line of small buoys between
+ * neighbouring lanes every 12.5 m: red over the first and last 250 m, white
+ * between. A head race has no lanes. Progress is the fraction of the route.
+ */
+export const raceCourseFurniture = (routeMeters: number, race: RaceCourse): Furniture[] => {
+  if (!Number.isFinite(routeMeters) || routeMeters <= 0 || !(race.distanceM > 0)) return [];
+  const distance = Math.min(race.distanceM, routeMeters);
+  const at = (metres: number): number => metres / routeMeters;
+  const interval = raceBoardIntervalM(distance);
+  const boards: Furniture[] = [];
+  for (let m = interval; m < distance - 1; m += interval) {
+    boards.push({ id: POST, progress: at(m), side: 'left', kind: 'furniture' });
+    boards.push(...buoyPair(at(m), DISTANCE_BUOY_COLOURS));
+  }
+  const lanes: Furniture[] = [];
+  const centres = race.kind === 'regatta' ? [...(race.laneCentresM ?? [])].sort((a, b) => a - b) : [];
+  const spacing = Math.max(LANE_BUOY_SPACING_METRES, distance / MAX_LANE_BUOYS_PER_LINE);
+  for (let i = 1; i < centres.length; i += 1) {
+    const edge = (centres[i - 1]! + centres[i]!) / 2;
+    const side: 'left' | 'right' = edge < 0 ? 'left' : 'right';
+    for (let m = 0; m <= distance + 1e-6; m += spacing) {
+      const red = m < LANE_BUOY_RED_METRES || m > distance - LANE_BUOY_RED_METRES;
+      lanes.push({
+        id: BUOY,
+        progress: at(m),
+        side,
+        kind: 'buoy',
+        laneBuoyOffsetMeters: Math.abs(edge),
+        colours: [red ? LANE_BUOY_RED : LANE_BUOY_WHITE],
+      });
+    }
+  }
+  const finish = at(distance);
+  return [
+    ...flagLine(0),
+    ...buoyLine(0, START_BUOY_COLOURS),
+    { id: STAKEBOAT, progress: 0, side: 'left', kind: 'furniture' },
+    { id: STAKEBOAT, progress: 0, side: 'right', kind: 'furniture' },
+    ...boards,
+    ...lanes,
+    ...buoyLine(finish, FINISH_BUOY_COLOURS),
+    { id: GANTRY_LEG, progress: finish, side: 'left', kind: 'furniture' },
+    { id: GANTRY_LEG, progress: finish, side: 'right', kind: 'furniture' },
+    { id: GANTRY_BEAM, progress: finish, side: 'left', kind: 'overhead' },
+    { id: TOWER, progress: finish, side: 'left', kind: 'furniture', beyond: GANTRY_LEG },
+    { id: TOWER, progress: finish, side: 'right', kind: 'furniture', beyond: GANTRY_LEG },
+    ...flagLine(finish),
+  ];
+};
+
 /**
  * A placed furniture item in world space, ready for the engine's instanced-
  * mesh registry (lands with the engine-side pass). Position comes from the
@@ -338,6 +420,8 @@ export interface PlaceFurnitureInput {
   /** #723 FR3 — per-model XZ footprint radius lookup. When null, a per-tier
    *  fallback keeps the keep-clear maths safe. */
   footprintLookup?: FootprintLookup | null;
+  /** #1410 (RR-13) FR2 — a race's course marks in place of the route's own (`raceCourseFurniture`). */
+  course?: readonly Furniture[] | undefined;
 }
 
 export const placeFurniture = ({
@@ -346,13 +430,14 @@ export const placeFurniture = ({
   shoreHalfWidth,
   routeId,
   extras,
+  course,
   footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP,
 }: PlaceFurnitureInput): FurniturePlacement[] => {
   const defaults = (_t: number, _side: 'left' | 'right'): number => 10;
   const shore = shoreHalfWidth ?? defaults;
   const corridor = keepClearHalfWidth();
   const items: Furniture[] = [
-    ...courseFurniture(routeMeters, routeId),
+    ...(course ?? courseFurniture(routeMeters, routeId)),
     ...(extras ?? []),
   ];
   const out: FurniturePlacement[] = [];
@@ -431,7 +516,7 @@ export const placeFurniture = ({
       });
     };
     if (f.kind === 'buoy') {
-      buoyAt(BUOY_LANE_HALF_WIDTH_METRES, f.colours?.[0]);
+      buoyAt(f.laneBuoyOffsetMeters ?? BUOY_LANE_HALF_WIDTH_METRES, f.colours?.[0]);
       continue;
     }
     // #1183 D3 — a start or finish line: buoys from the lane edge out to

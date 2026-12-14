@@ -83,9 +83,10 @@ export interface WaterTypeFx {
 export const DEFAULT_WATER_TYPE_FX: WaterTypeFx = { tint: [1, 1, 1], still: 0 };
 
 /** #1183 FR4 — the finish line at the route's end, or null without a route. */
-export const finishLineFor = (curve: RouteCurve | null): FinishLineFx | null => {
+export const finishLineFor = (curve: RouteCurve | null, progress = 1): FinishLineFx | null => {
   if (!curve || curve.length < 2) return null;
-  const { position, tangent } = curve.sample(1);
+  // #1410 (RR-13) — a race's finish sits at its distance, not the route end.
+  const { position, tangent } = curve.sample(Math.min(1, Math.max(0, progress)));
   const tx = tangent[0] ?? 0;
   const tz = tangent[2] ?? 0;
   const len = Math.hypot(tx, tz);

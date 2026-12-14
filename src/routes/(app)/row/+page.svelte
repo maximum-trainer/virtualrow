@@ -543,6 +543,7 @@
             loadingOverlayShown={() => stageEl?.querySelector('.route-loading-bar') != null}
             {publishLocalPresence}
             {remoteRowersSource}
+            raceCourse={race.course ?? undefined}
           />
 
           {#if workout.current && workout.progress}

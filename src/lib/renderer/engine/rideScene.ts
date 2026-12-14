@@ -839,7 +839,10 @@ export const createRideScene = async (
   telemetry.route.selfParallel = parallelLegs.selfParallel;
 
   // #1183 FR4 — the finish line the water paints its red/white band before.
-  const finishLineFx = finishLineFor(routeCurve);
+  const finishLineFx = finishLineFor(
+    routeCurve,
+    opts.raceCourse && totalDistanceMeters > 0 ? opts.raceCourse.distanceM / totalDistanceMeters : 1,
+  );
   // #1141 FR1 — the furniture, buoys and route GLBs, placed (`coursePlacement.ts`).
   const course = placeCourse({
     opts,
@@ -854,6 +857,8 @@ export const createRideScene = async (
     rejectedOnWater,
     // #1146 FR7 — a club at the start: its people, pontoon, launch and racks.
     extraFurniture: (composed) => sceneLife.startVenueFurniture(composed),
+    // #1410 (RR-13) — a race marks its own course.
+    raceCourse: opts.raceCourse,
   });
   rejectedOnWater = course.rejectedOnWater;
   const { sceneryInstanceMats, sceneryInstancesFor, ceilingAt } = course;
