@@ -27,16 +27,44 @@ once. The lobby lists crews from the live room when connected, with
 "connected" / "not connected" per crew and the count against the cap ("4 of 6
 lanes"), and follows the live state (open, racing, finished, abandoned).
 
-## The start (FR1)
+## The start (FR1, #1411 RR-14)
 
-The host presses **Start the race**. The server sets "Go" 5 s ahead on its own
-clock. Each app probes the server clock over the race connection (the NTP rule:
-the probe with the shortest round trip wins), so "Go" fires within half that
-round trip of server time. A 100 ms round trip gives at most 50 ms of skew.
+**Ready first.** An entrant presses **Go to the start** in the lobby and goes
+to the water. Once the race connection is open, the monitor is connected and
+the engine has loaded the start area (or given up after 20 s and streams the
+rest), the app tells the room `ready`. The lobby and the row screen show a
+ready mark per crew. The host's **Start the race** (in the lobby or on the
+water) needs two ready crews, or one when only one is entered, and names
+the crews that are not ready. Crews not ready when the host starts are **DNS**
+and take no lane. (A room that has heard no `ready` from anyone, an app from
+before RR-14, starts every crew as before.)
 
-"Attention" is called 3 s before "Go". Moving more than 1 m between
-"Attention" and "Go" is a **false start**: the start is called again for
-everyone and the crew gets a warning. A second false start **excludes** the crew.
+**The sequence**, on the server's clock: 10 s **"Go to the start"** (a
+countdown), then **"Attention"** with a red light, then **"Go"** with a green
+light after an interval the server draws from 2.0 to 4.0 s. The calls are
+spoken as well. Clients are told "Attention" at the start but "Go" only as it
+is set: the snapshot (and the races API) carry `goAtMs: null` until then, and
+the room's alarm wakes at "Go" to tell everyone in one message. Each app probes
+the server clock over the race connection (the NTP rule: the probe with the
+shortest round trip wins), so the calls land within half that round trip of
+server time.
+
+**False starts.** Moving more than 1 m between "Attention" and "Go" is a false
+start. So is a first reading after "Go" that shows more metres than a standing
+start allows: ½ × 4 m/s² × t² + 1 m (3 m at 1 s), which catches a crew that
+went between two readings. Either way the start is called again for everyone
+("Attention" 2 s later, "Go" the same interval after it, every crew's metres
+counted afresh) and the crew gets a warning. A second false start **excludes**
+the crew. Head races have no recall.
+
+**Recall and host hand-over.** Until "Go" the host can **call the crews back**:
+the start is cancelled with no penalty and the race is open again. If the
+host's connection has been closed for 30 s before the start, the earliest
+entrant still connected becomes host (stored in D1).
+
+**Stake-boats.** In a regatta every lane has a stake-boat
+(`a05-stakeboat-platform`) behind its start, at the stern of the boat held
+there.
 
 ## During the race (FR2, FR5)
 

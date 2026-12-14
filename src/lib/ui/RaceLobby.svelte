@@ -154,6 +154,12 @@
                   {entry.connected ? 'connected' : 'not connected'}
                 </span>
               {/if}
+              {#if entry.ready !== null && store.state === 'open'}
+                <!-- #1411 (RR-14) FR1 — monitor connected and course loaded on the water. -->
+                <span class="race-lobby-status" class:race-lobby-status--on={entry.ready} data-testid="race-entry-ready">
+                  {entry.ready ? 'ready' : 'not ready'}
+                </span>
+              {/if}
             </li>
           {/each}
         </ol>
@@ -181,13 +187,29 @@
           <button type="submit" class="btn-primary" disabled={store.busy} data-testid="race-join-submit">Join race</button>
         </form>
       {/if}
+      {#if store.state === 'open' && store.entered && store.mine?.ready !== true}
+        <!-- #1411 FR1 — a crew is ready once it is on the water with its monitor on and the course loaded. -->
+        <button type="button" class="btn-primary" onclick={onRide} data-testid="race-go-to-start">Go to the start</button>
+        <p class="race-lobby-note">Your crew shows as ready once your monitor is connected and the course has loaded on the water.</p>
+      {/if}
       {#if store.isHost && store.state === 'open'}
-        <button type="button" class="btn-primary" disabled={store.crews.length === 0} onclick={() => store.start()} data-testid="race-start">
+        <button type="button" class="btn-primary" disabled={!store.canStart} onclick={() => store.start()} data-testid="race-start">
           Start the race
         </button>
-        <p class="race-lobby-note">Everyone goes to the start; "Attention" is called, then "Go" on the server's clock. Rowing before "Go" is a false start: two and you are out.</p>
+        {#if store.notReadyCrews.length > 0}
+          <!-- #1411 FR2 — the host sees who is not ready; they do not start (DNS). -->
+          <p class="race-lobby-note" role="status" data-testid="race-not-ready">
+            Not ready: {store.notReadyCrews.map((c) => (c.mine ? `${c.name} (you)` : c.name)).join(', ')}.
+            {store.canStart ? 'Start now and they do not start (DNS).' : 'Two crews must be ready to start.'}
+          </p>
+        {/if}
+        <p class="race-lobby-note">Ten seconds to go to the start, then "Attention", then "Go" two to four seconds later on the server's clock. Rowing before "Go" is a false start: two and you are out.</p>
       {:else if store.state === 'open'}
         <p class="race-lobby-note" data-testid="race-waiting">Waiting for the host to start the race.</p>
+      {/if}
+      {#if store.isHost && store.state === 'racing' && store.goAtMs === null && store.started}
+        <!-- #1411 FR7 — called back before "Go", no penalty. -->
+        <button type="button" class="race-lobby-link" onclick={() => store.recall()} data-testid="race-recall">Call the crews back</button>
       {/if}
       {#if store.isHost && (store.state === 'open' || store.state === 'racing')}
         <button type="button" class="race-lobby-link" onclick={() => store.abandon()} data-testid="race-abandon">Call the race off</button>

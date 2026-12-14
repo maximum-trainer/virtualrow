@@ -7,7 +7,10 @@ import {
   DNF_SILENCE_MS,
   DNS_AFTER_MS,
   FALSE_START_INITIAL,
+  GO_TO_START_MS,
   checkReading,
+  clampGoInterval,
+  isFlyingStart,
   drawLanes,
   failsSustained,
   SUSTAINED_WINDOW_S,
@@ -28,8 +31,16 @@ import {
 } from './race';
 import { adjustedSeconds, isMastersCategory, isScullClass } from './mastersHandicap';
 
-/** "Go" comes this long after the host presses Start: 2 s to settle, then the 3 s "Attention". */
-export const START_LEAD_MS = ATTENTION_LEAD_MS + 2000;
+/**
+ * #1411 (RR-14) FR3 — "Go" comes this long after the host presses Start with
+ * the default interval: 10 s "Go to the start", then "Attention", then "Go"
+ * 2–4 s later (3 s by default).
+ */
+export const START_LEAD_MS = GO_TO_START_MS + ATTENTION_LEAD_MS;
+/** A re-called start (false start): "Attention" again this long after the recall. */
+export const RECALL_LEAD_MS = 2000;
+/** #1411 FR8 — the host's socket closed this long before the start hands the race on. */
+export const HOST_AWAY_MS = 30_000;
 
 export interface CrewEntry {
   readonly id: string;
@@ -79,6 +90,8 @@ export interface CrewState extends CrewEntry {
   speedMps: number;
   /** #1408 FR1 — server time of the last accepted sample. */
   sampleAtMs: number | null;
+  /** #1411 FR1 — socket open, monitor connected and course loaded, as the crew reported. */
+  ready: boolean;
 }
 
 export interface RaceSession {
@@ -86,8 +99,16 @@ export interface RaceSession {
   readonly kind: 'regatta' | 'head';
   readonly distanceM: number;
   readonly handicaps: boolean;
-  readonly hostId: string;
+  /** #1411 FR8 — changes hands when the host is away before the start. */
+  hostId: string;
+  /** Server time of "Go"; clients see it only once it has passed (#1411 FR3). */
   goAtMs: number | null;
+  /** #1411 FR3 — server time "Attention" is called; null before the start. */
+  attentionAtMs: number | null;
+  /** #1411 FR3 — the interval from "Attention" to "Go" the room chose. */
+  goIntervalMs: number;
+  /** #1411 FR8 — since when the host has had no socket open, before the start. */
+  hostAwaySinceMs: number | null;
   crews: CrewState[];
   finished: boolean;
   /** #1398 FR6 — the host called the race off. */
@@ -97,7 +118,8 @@ export interface RaceSession {
 }
 
 export type RaceEvent =
-  | { kind: 'false-start'; crewId: string; count: number; excluded: boolean; goAtMs: number | null }
+  /** `goAtMs` is the internal "Go" for D1; the room broadcasts it as null (#1411 FR3). */
+  | { kind: 'false-start'; crewId: string; count: number; excluded: boolean; goAtMs: number | null; attentionAtMs: number | null }
   | { kind: 'rejected'; crewId: string; reason: 'pace' | 'distance' | 'backwards' }
   | { kind: 'finish'; crewId: string; finishSeconds: number; adjustedSeconds: number | null }
   | { kind: 'race-finished' }
@@ -106,7 +128,11 @@ export type RaceEvent =
   | { kind: 'race-abandoned' }
   | { kind: 'under-review'; crewId: string }
   /** #1403 FR6 — `by` created the next race with the same settings. */
-  | { kind: 'next-race'; raceId: string; by: string };
+  | { kind: 'next-race'; raceId: string; by: string }
+  /** #1411 FR7 — the host called the crews back before "Go"; no penalty. */
+  | { kind: 'recalled' }
+  /** #1411 FR8 — the host was away 30 s before the start: `hostId` hosts now. */
+  | { kind: 'host-changed'; hostId: string };
 
 export const newSession = (
   race: { raceId: string; kind: 'regatta' | 'head'; distanceM: number; handicaps: boolean; hostId: string },
@@ -114,6 +140,9 @@ export const newSession = (
 ): RaceSession => ({
   ...race,
   goAtMs: null,
+  attentionAtMs: null,
+  goIntervalMs: ATTENTION_LEAD_MS,
+  hostAwaySinceMs: null,
   finished: false,
   abandoned: false,
   nextRaceId: null,
@@ -136,6 +165,7 @@ export const newSession = (
     stroke: null,
     speedMps: 0,
     sampleAtMs: null,
+    ready: false,
   })),
 });
 
@@ -147,6 +177,10 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
   ...s,
   abandoned: s.abandoned ?? false,
   nextRaceId: s.nextRaceId ?? null,
+  // #1411 — a race started before RR-14 had "Attention" 3 s before "Go".
+  attentionAtMs: s.attentionAtMs ?? (s.goAtMs === null ? null : s.goAtMs - ATTENTION_LEAD_MS),
+  goIntervalMs: s.goIntervalMs ?? ATTENTION_LEAD_MS,
+  hostAwaySinceMs: s.hostAwaySinceMs ?? null,
   crews: s.crews.map((c) => ({
     ...c,
     lastAcceptedMs: c.lastAcceptedMs ?? null,
@@ -157,6 +191,7 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
     stroke: c.stroke ?? null,
     speedMps: c.speedMps ?? 0,
     sampleAtMs: c.sampleAtMs ?? null,
+    ready: c.ready ?? false,
   })),
 });
 
@@ -164,18 +199,85 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
 export const crewStartMs = (s: RaceSession, c: CrewState): number | null =>
   s.goAtMs === null ? null : s.goAtMs + (s.kind === 'head' ? headStartOffsetSeconds(c.startOrder ?? 0) * 1000 : 0);
 
+/** #1411 FR1, FR2 — ready as reported, with a socket open (when the room knows). */
+export const isReady = (c: CrewState, connected?: ReadonlySet<string>): boolean =>
+  c.ready && (connected === undefined || connected.has(c.id));
+
 /**
  * The host starts the race: lanes are drawn (regatta) or the start order set
- * by the draw (head), and "Go" is set START_LEAD_MS ahead on server time.
+ * by the draw (head), "Attention" is called GO_TO_START_MS ahead on server
+ * time and "Go" `intervalMs` (2–4 s, chosen by the room) after it.
+ *
+ * #1411 FR2 — only ready crews take part: the rest are DNS and take no lane.
+ * While no crew has reported ready (a client from before RR-14) every crew
+ * races, as before.
  */
-export const startRace = (s: RaceSession, nowMs: number): RaceSession => {
+export const startRace = (
+  s: RaceSession,
+  nowMs: number,
+  intervalMs: number = ATTENTION_LEAD_MS,
+  connected?: ReadonlySet<string>,
+): RaceSession => {
   if (s.goAtMs !== null) return s;
-  const draw = drawLanes(s.crews.map((c) => c.id), s.raceId);
-  const crews = s.crews.map((c) => {
+  const anyReady = s.crews.some((c) => isReady(c, connected));
+  const racing = (c: CrewState): boolean => !anyReady || isReady(c, connected);
+  const draw = drawLanes(s.crews.filter(racing).map((c) => c.id), s.raceId);
+  const crews = s.crews.map((c): CrewState => {
+    if (!racing(c)) return { ...c, lane: null, startOrder: null, outcome: 'dns' };
     const n = draw.get(c.id) ?? null;
     return s.kind === 'regatta' ? { ...c, lane: n } : { ...c, startOrder: n === null ? null : n - 1 };
   });
-  return { ...s, crews, goAtMs: nowMs + START_LEAD_MS };
+  const interval = clampGoInterval(intervalMs);
+  const attentionAtMs = nowMs + GO_TO_START_MS;
+  return { ...s, crews, attentionAtMs, goAtMs: attentionAtMs + interval, goIntervalMs: interval, hostAwaySinceMs: null };
+};
+
+/**
+ * #1411 FR7 — the host calls the crews back before "Go": the start is
+ * cancelled without a penalty (a false start already counted stays), the
+ * lanes and the not-ready DNS are undone, and the host may start again.
+ */
+export const recallStart = (s: RaceSession, nowMs: number): RaceSession => {
+  if (s.goAtMs === null || nowMs >= s.goAtMs || s.finished || s.abandoned) return s;
+  return {
+    ...s,
+    goAtMs: null,
+    attentionAtMs: null,
+    crews: s.crews.map((c) => ({
+      ...c,
+      lane: null,
+      startOrder: null,
+      outcome: null,
+      baseline: null,
+      falseStart: observeStart(c.falseStart, 'waiting', 0, true),
+    })),
+  };
+};
+
+/**
+ * A re-called start after a false start: "Attention" again RECALL_LEAD_MS
+ * from now and "Go" the room's interval after it. Every crew's race metres
+ * start over from its next reading; the offender keeps its warning.
+ */
+const recalled = (s: RaceSession, crews: readonly CrewState[], nowMs: number): RaceSession => {
+  const attentionAtMs = nowMs + RECALL_LEAD_MS;
+  return {
+    ...s,
+    attentionAtMs,
+    goAtMs: attentionAtMs + s.goIntervalMs,
+    crews: crews.map((c) => ({
+      ...c,
+      falseStart: observeStart(c.falseStart, 'waiting', 0, true),
+      baseline: null,
+      last: null,
+      lastAcceptedMs: null,
+      recent: [],
+      marks: [],
+      speedMps: 0,
+      sampleAtMs: null,
+    })),
+    finished: crews.every((c) => c.excluded),
+  };
 };
 
 /** #1398 FR5 — done: finished, excluded, DNS or DNF. */
@@ -234,9 +336,15 @@ export const checkDeadlines = (s: RaceSession, nowMs: number): { session: RaceSe
  * #1398 FR4 — the next moment a clock runs out, for the room's alarm, or
  * null when nothing is pending.
  */
-export const nextDeadlineMs = (s: RaceSession): number | null => {
-  if (s.goAtMs === null || s.finished || s.abandoned) return null;
+export const nextDeadlineMs = (s: RaceSession, nowMs?: number): number | null => {
+  if (s.finished || s.abandoned) return null;
+  // #1411 FR8 — before the start, the host hand-over is the only clock.
+  if (s.goAtMs === null) return s.hostAwaySinceMs === null ? null : s.hostAwaySinceMs + HOST_AWAY_MS;
   let next = raceClosesAtMs(s);
+  // #1411 FR3 — wake for "Attention" and "Go", so every client hears "Go" as it is set.
+  for (const t of [s.attentionAtMs, s.goAtMs]) {
+    if (t !== null && nowMs !== undefined && t > nowMs && (next === null || t < next)) next = t;
+  }
   for (const c of s.crews) {
     if (crewDone(c)) continue;
     const start = crewStartMs(s, c);
@@ -249,6 +357,25 @@ export const nextDeadlineMs = (s: RaceSession): number | null => {
 
 /** #1398 FR6 — the host calls an open or running race off. */
 export const abandonRace = (s: RaceSession): RaceSession => (s.finished || s.abandoned ? s : { ...s, abandoned: true });
+
+/** A false start by `crewId` (already counted in `crews`): the start is re-called for everyone. */
+const falseStart = (
+  s: RaceSession,
+  crews: readonly CrewState[],
+  crewId: string,
+  count: number,
+  nowMs: number,
+  monitorMetres: number,
+): { session: RaceSession; events: RaceEvent[] } => {
+  const session = recalled(s, crews, nowMs);
+  // The offender's monitor now is where its next start counts from.
+  session.crews = session.crews.map((c) => (c.id === crewId ? { ...c, baseline: monitorMetres } : c));
+  const offender = session.crews.find((c) => c.id === crewId);
+  return {
+    session,
+    events: [{ kind: 'false-start', crewId, count, excluded: offender?.excluded ?? false, goAtMs: session.goAtMs, attentionAtMs: session.attentionAtMs }],
+  };
+};
 
 /** Fold one monitor reading into the race at server time `nowMs`. */
 export const applyReading = (
@@ -268,25 +395,17 @@ export const applyReading = (
   const start = crewStartMs(s, crew);
   const events: RaceEvent[] = [];
   const crews = [...s.crews];
-  let goAtMs = s.goAtMs;
 
   // Before this crew's "Go": watch for a false start, keep the baseline current.
   if (start === null || nowMs < start) {
     let next: CrewState = { ...crew, baseline: monitorMetres };
     if (s.kind === 'regatta' && start !== null) {
-      const phase: StartPhase = startPhase(start, nowMs);
+      const phase: StartPhase = startPhase(start, nowMs, s.attentionAtMs);
       const fs = observeStart(crew.falseStart, phase, monitorMetres);
       if (fs.falseStarts > crew.falseStart.falseStarts) {
-        const excluded = startVerdict(fs) === 'excluded';
-        next = { ...next, falseStart: fs, excluded };
         // FR1 — the start is re-called for everyone; the offender carries a warning.
-        goAtMs = nowMs + START_LEAD_MS;
-        for (let i = 0; i < crews.length; i++) {
-          const c = i === idx ? next : crews[i]!;
-          crews[i] = { ...c, falseStart: observeStart(c.falseStart, 'waiting', monitorMetres, true) };
-        }
-        events.push({ kind: 'false-start', crewId, count: fs.falseStarts, excluded, goAtMs });
-        return { session: { ...s, crews, goAtMs, finished: crews.every((c) => c.excluded) }, events };
+        crews[idx] = { ...next, falseStart: fs, excluded: startVerdict(fs) === 'excluded' };
+        return falseStart(s, crews, crewId, fs.falseStarts, nowMs, monitorMetres);
       }
       next = { ...next, falseStart: fs };
     }
@@ -300,6 +419,14 @@ export const applyReading = (
   if (!check.ok) {
     crews[idx] = { ...crew, baseline, rejected: crew.rejected + 1 };
     return { session: { ...s, crews }, events: [{ kind: 'rejected', crewId, reason: check.reason }] };
+  }
+  // #1411 FR5 — the first good reading after "Go" must not show more than a
+  // standing start allows: a crew that went between two readings is caught.
+  // (A reading no boat could row is rejected above, not called a false start.)
+  if (s.kind === 'regatta' && crew.last === null && crew.baseline !== null && isFlyingStart(sample.t, sample.metres)) {
+    const fs: FalseStartState = { ...crew.falseStart, falseStarts: crew.falseStart.falseStarts + 1, flagged: true };
+    crews[idx] = { ...crew, falseStart: fs, excluded: startVerdict(fs) === 'excluded' };
+    return falseStart(s, crews, crewId, fs.falseStarts, nowMs, monitorMetres);
   }
   // #1398 FR2 — only a reading that moves the boat resets the DNF clock, so a
   // crew that stops rowing with its monitor still talking is DNF too.
@@ -359,12 +486,19 @@ export interface CrewSnapshot {
   sampleAtMs: number | null;
   /** #1407 FR2 — the crew's kit; only on a snapshot that carries kits (a new socket, a new entry). */
   appearance?: unknown;
+  /** #1411 FR1 — ready for the start (and connected). */
+  ready: boolean;
 }
 
 export interface RaceSnapshot {
   kind: 'state';
   serverMs: number;
+  /** #1411 FR3 — "Go", only once it is set (null until then, also while "Attention" is up). */
   goAtMs: number | null;
+  /** #1411 FR3 — "Attention", known from the start: "Go to the start" runs until then. */
+  attentionAtMs: number | null;
+  /** #1411 FR8 — who hosts now. */
+  hostId: string;
   finished: boolean;
   /** #1398 FR6. */
   abandoned: boolean;
@@ -401,13 +535,16 @@ export const snapshot = (
     stroke: c.stroke,
     speedMps: c.finishSeconds !== null || c.outcome !== null ? 0 : c.speedMps,
     sampleAtMs: c.sampleAtMs,
+    ready: isReady(c, connected),
     ...(options.appearance && c.appearance !== undefined && c.appearance !== null ? { appearance: c.appearance } : {}),
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;
   return {
     kind: 'state',
     serverMs: nowMs,
-    goAtMs: s.goAtMs,
+    goAtMs: s.goAtMs !== null && nowMs >= s.goAtMs ? s.goAtMs : null,
+    attentionAtMs: s.attentionAtMs,
+    hostId: s.hostId,
     finished: s.finished,
     abandoned: s.abandoned,
     nextRaceId: s.nextRaceId,
@@ -433,12 +570,41 @@ export const snapshot = (
 
 // ---------------------------------------------------------------- the room
 
+/** #1411 FR3 — a broadcast false start never tells "Go" ahead of time. */
+const hideGo = (e: RaceEvent): RaceEvent => (e.kind === 'false-start' ? { ...e, goAtMs: null } : e);
+
+/**
+ * #1411 FR8 — before the start, a host with no socket open for HOST_AWAY_MS
+ * hands the race to the earliest entrant who is connected. Only the room
+ * knows who is connected; without that set nothing changes.
+ */
+export const handOver = (
+  s: RaceSession,
+  nowMs: number,
+  connected?: ReadonlySet<string>,
+): { session: RaceSession; events: RaceEvent[] } => {
+  if (connected === undefined || s.goAtMs !== null || s.finished || s.abandoned) {
+    return { session: s.hostAwaySinceMs === null || connected === undefined ? s : { ...s, hostAwaySinceMs: null }, events: [] };
+  }
+  if (connected.has(s.hostId)) return { session: s.hostAwaySinceMs === null ? s : { ...s, hostAwaySinceMs: null }, events: [] };
+  if (s.hostAwaySinceMs === null) return { session: { ...s, hostAwaySinceMs: nowMs }, events: [] };
+  if (nowMs < s.hostAwaySinceMs + HOST_AWAY_MS) return { session: s, events: [] };
+  const heir = s.crews.find((c) => c.id !== s.hostId && connected.has(c.id));
+  if (!heir) return { session: s, events: [] };
+  return { session: { ...s, hostId: heir.id, hostAwaySinceMs: null }, events: [{ kind: 'host-changed', hostId: heir.id }] };
+};
+
 /** A race id as the API mints them (a UUID): nothing else is announced. */
 export const RACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A race-room message that changes the race (clock probes are answered apart). */
 export type RoomInput =
-  | { readonly kind: 'start' }
+  /** #1411 FR3 — the room (never the client) chooses the "Attention" to "Go" interval. */
+  | { readonly kind: 'start'; readonly intervalMs?: number }
+  /** #1411 FR1 — the crew's socket, monitor and course are ready. */
+  | { readonly kind: 'ready' }
+  /** #1411 FR7 — the host calls the crews back before "Go". */
+  | { readonly kind: 'recall' }
   /** #1398 FR4 — the room's alarm: judge the clocks only. */
   | { readonly kind: 'tick' }
   /** #1398 FR6 — the host calls the race off. */
@@ -484,8 +650,10 @@ export const roomStep = (
 ): RoomStep => {
   // #1398 — every message (and the alarm) first judges the clocks.
   const judged = checkDeadlines(s0, nowMs);
-  const s = judged.session;
-  const pending: RaceEvent[] = [...judged.events];
+  // #1411 FR8 — and who hosts, before the start.
+  const handed = handOver(judged.session, nowMs, connected);
+  const s = handed.session;
+  const pending: RaceEvent[] = [...judged.events, ...handed.events];
   const result = (session: RaceSession, events: readonly RaceEvent[], started = false, toSender: readonly RaceEvent[] = []): RoomStep => {
     if (session === s0) return UNCHANGED(s0);
     const all = [...pending, ...events];
@@ -494,7 +662,7 @@ export const roomStep = (
       events: all,
       started,
       toSender,
-      broadcast: [...all.filter((e) => e.kind !== 'rejected'), snapshot(session, nowMs, connected)],
+      broadcast: [...all.filter((e) => e.kind !== 'rejected').map(hideGo), snapshot(session, nowMs, connected)],
     };
   };
   if (input.kind === 'tick') return result(s, []);
@@ -509,9 +677,25 @@ export const roomStep = (
     if (!member || !over || !RACE_ID.test(input.raceId) || input.raceId === s.raceId) return result(s, []);
     return result({ ...s, nextRaceId: input.raceId }, [{ kind: 'next-race', raceId: input.raceId, by: userId }]);
   }
+  if (input.kind === 'ready') {
+    const idx = s.crews.findIndex((c) => c.id === userId);
+    const crew = s.crews[idx];
+    if (!crew || crew.ready || s.goAtMs !== null || s.finished || s.abandoned) return result(s, []);
+    const crews = [...s.crews];
+    crews[idx] = { ...crew, ready: true };
+    return result({ ...s, crews }, []);
+  }
+  if (input.kind === 'recall') {
+    if (userId !== s.hostId) return result(s, []);
+    const back = recallStart(s, nowMs);
+    return back === s ? result(s, []) : result(back, [{ kind: 'recalled' }]);
+  }
   if (input.kind === 'start') {
     if (userId !== s.hostId || s.goAtMs !== null || s.crews.length === 0 || s.abandoned) return result(s, []);
-    return result(startRace(s, nowMs), [], true);
+    const started = startRace(s, nowMs, input.intervalMs, connected);
+    // #1411 FR2 — the crews left out for not being ready are DNS.
+    const dns = started.crews.filter((c, i) => c.outcome === 'dns' && s.crews[i]?.outcome !== 'dns');
+    return result(started, dns.map((c): RaceEvent => ({ kind: 'dns', crewId: c.id })), true);
   }
   const { session, events } = applyReading(s, userId, nowMs, input.metres, input.paceSPer500, input.stroke);
   return result(session, events.filter((e) => e.kind !== 'rejected'), false, events.filter((e) => e.kind === 'rejected'));
