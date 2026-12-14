@@ -204,13 +204,18 @@ export class RaceStore {
     return live ? live.goAtMs : (this.race?.goAtMs ?? null);
   }
 
-  /** My own start (head races start 10 s apart). */
+  /** My own start (head races start 10 s apart; #1413 a pursuit by allowance). */
   get myGoAtMs(): number | null {
     const go = this.goAtMs;
     if (go === null || !this.race) return null;
-    if (this.race.kind !== 'head') return go;
     const me = this.live?.crews.find((c) => c.id === this.race?.you);
-    return go + (me?.startOrder ?? 0) * 10_000;
+    return go + this.#startOffsetMs(me ?? null);
+  }
+
+  /** #1413 FR3 — a crew's own start after "Go": the room's figure, else the head-race order. */
+  #startOffsetMs(c: { readonly startOrder: number | null; readonly startOffsetMs?: number } | null): number {
+    if (c?.startOffsetMs !== undefined) return c.startOffsetMs;
+    return this.race?.kind === 'head' ? (c?.startOrder ?? 0) * 10_000 : 0;
   }
 
   get phase(): StartPhase {
@@ -557,6 +562,22 @@ export class RaceStore {
    * #1409 (RR-12) — a crew's race colour (`#RRGGBB`): by lane in a regatta, by
    * start order in a head race; null before the draw.
    */
+  /**
+   * #1413 (RR-16) FR6 — a crew's handicap allowance over the race in seconds,
+   * as the room computes it; null without handicaps, before the room has said,
+   * or when it is 0 (scratch).
+   */
+  allowanceOf(crewId: string): number | null {
+    if (!this.race?.handicaps) return null;
+    const a = this.live?.crews.find((c) => c.id === crewId)?.allowanceSeconds;
+    return a !== undefined && a > 0 ? a : null;
+  }
+
+  /** #1413 FR2 — the live order is on adjusted time (handicaps on, not a pursuit start). */
+  get adjustedOrder(): boolean {
+    return this.race?.handicaps === true && this.race.pursuit !== true;
+  }
+
   colourOf(crewId: string): string | null {
     const race = this.race;
     if (!race) return null;
@@ -652,7 +673,7 @@ export class RaceStore {
       .map((c, i): RemoteRower => {
         const track = this.#tracks.get(c.id);
         // #1400 FR4 — a crew held at the start sits on the line, still.
-        const crewGo = go === null ? null : go + (race.kind === 'head' ? (c.startOrder ?? 0) * 10_000 : 0);
+        const crewGo = go === null ? null : go + this.#startOffsetMs(c);
         const held = crewGo === null || serverNow < crewGo;
         const speedMps = held ? 0 : (track?.speedMps ?? 0);
         const colour = this.colourOf(c.id);
