@@ -10,7 +10,7 @@
 
 import { loadRace, recordCrew, recordGoAt, recordStart, recordState } from './races';
 import { newSession, nextDeadlineMs, upgradeSession, roomStep, snapshot, type CrewState, type RaceEvent, type RaceSession, type RoomInput } from './raceSession';
-import type { EntryStatus } from './races';
+import { appearanceOf, type EntryStatus } from './races';
 
 export interface RaceRoomEnv {
   DB?: D1Database;
@@ -27,7 +27,7 @@ export type RaceClientMessage =
   | { kind: 'start' }
   | { kind: 'abandon' }
   | { kind: 'announce'; raceId: string }
-  | { kind: 'reading'; metres: number; paceSPer500: number | null };
+  | { kind: 'reading'; metres: number; paceSPer500: number | null; stroke?: { spm: number; strokePhase: number; driveRatio: number } };
 
 export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
   if (!v || typeof v !== 'object') return null;
@@ -39,12 +39,24 @@ export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
   if (m['kind'] === 'announce' && typeof m['raceId'] === 'string') return { kind: 'announce', raceId: m['raceId'] };
   if (m['kind'] === 'reading' && typeof m['metres'] === 'number' && Number.isFinite(m['metres']) && m['metres'] >= 0) {
     const pace = m['paceSPer500'];
-    return { kind: 'reading', metres: m['metres'], paceSPer500: typeof pace === 'number' && Number.isFinite(pace) ? pace : null };
+    const reading = { kind: 'reading' as const, metres: m['metres'], paceSPer500: typeof pace === 'number' && Number.isFinite(pace) ? pace : null };
+    // #1407 (RR-10) FR1 — the stroke, when all three fields are sane; else the reading alone.
+    const spm = m['spm'];
+    const phase = m['strokePhase'];
+    const drive = m['driveRatio'];
+    const sane =
+      typeof spm === 'number' && Number.isFinite(spm) && spm >= 0 && spm <= MAX_RELAYED_SPM &&
+      typeof phase === 'number' && Number.isFinite(phase) && phase >= 0 && phase < 1 &&
+      typeof drive === 'number' && Number.isFinite(drive) && drive > 0 && drive < 1;
+    return sane ? { ...reading, stroke: { spm, strokePhase: phase, driveRatio: drive } } : reading;
   }
   return null;
 };
 
 const SESSION_KEY = 'session';
+
+/** #1407 FR1 — no erg is rated faster than this. */
+const MAX_RELAYED_SPM = 60;
 
 const upgraded = (client: WebSocket, protocol: string | null): Response => {
   const headers = new Headers();
@@ -108,7 +120,8 @@ export class RaceRoom {
   /** #1402 FR1 — the entries changed in D1: reload them (before the start) and broadcast. */
   async entriesChanged(raceId: string): Promise<void> {
     const session = await this.#loadSession(raceId);
-    if (session) this.#broadcast(snapshot(session, this.#now(), this.#connected()));
+    // #1407 FR2 — a new entry brings a kit: this snapshot carries every crew's.
+    if (session) this.#broadcast(snapshot(session, this.#now(), this.#connected(), { appearance: true }));
   }
 
   /** Test seam: accept a crew (or the host) into the room. */
@@ -120,8 +133,9 @@ export class RaceRoom {
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     server.serializeAttachment({ userId, raceId } satisfies Attachment);
     this.#state.acceptWebSocket(server, [userId]);
-    // #1400 (RR-03) FR5 — everyone hears who is connected.
-    this.#broadcast(snapshot(session, this.#now(), this.#connected()));
+    // #1400 (RR-03) FR5 — everyone hears who is connected; #1407 FR2 — and the
+    // new socket hears every crew's kit (once per connection).
+    this.#broadcast(snapshot(session, this.#now(), this.#connected(), { appearance: true }));
     return client;
   }
 
@@ -241,7 +255,7 @@ export class RaceRoom {
         handicaps: loaded.race.handicaps === 1,
         hostId: loaded.race.host_user_id,
       },
-      loaded.entries.map((e) => ({ id: e.user_id, name: e.display_name, scullClass: e.scull_class, category: e.category })),
+      loaded.entries.map((e) => ({ id: e.user_id, name: e.display_name, scullClass: e.scull_class, category: e.category, appearance: appearanceOf(e) })),
     );
     // #1398 FR6 — an open race the host called off stays off.
     const session = loaded.race.state === 'abandoned' ? { ...fresh, abandoned: true } : fresh;

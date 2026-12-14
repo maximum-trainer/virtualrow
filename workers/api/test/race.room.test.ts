@@ -207,6 +207,37 @@ describe('#1143 RaceRoom', () => {
     expect(host.frames('state').at(-1)!['nextRaceId']).toBe(next);
   });
 
+  it('#1407 (RR-10) FR1 — relays a reading’s stroke; a malformed stroke is dropped, the reading kept', async () => {
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    const ada = await join(r, state, 'a');
+    await say(r, host, { kind: 'start' });
+    const go = now + START_LEAD_MS;
+    now = go - 100;
+    await say(r, ada, { kind: 'reading', metres: 0, paceSPer500: null });
+    now = go + 1000;
+    await say(r, ada, { kind: 'reading', metres: 5, paceSPer500: 100, spm: 34, strokePhase: 0.5, driveRatio: 0.4 });
+    const crew = () => (host.frames('state').at(-1)!['crews'] as Record<string, unknown>[]).find((c) => c['id'] === 'a')!;
+    expect(crew()['stroke']).toEqual({ spm: 34, strokePhase: 0.5, driveRatio: 0.4, atMs: now });
+    now = go + 2000;
+    await say(r, ada, { kind: 'reading', metres: 10, paceSPer500: 100, spm: 400, strokePhase: 7, driveRatio: -1 });
+    expect(crew()['metres']).toBe(10);
+    expect((crew()['stroke'] as { atMs: number }).atMs).toBe(go + 1000);
+  });
+
+  it('#1407 FR2 — a new socket hears every crew’s kit; ordinary updates leave it out', async () => {
+    const kit = { crew: 'female', top: [1, 0, 0], shorts: [0, 0, 0], shoes: [1, 1, 1], hair: [0.2, 0.1, 0], hat: [0, 0, 1] };
+    raw.prepare('UPDATE race_entries SET appearance = ? WHERE user_id = ?').run(JSON.stringify(kit), 'a');
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    const ada = (host.frames('state').at(-1)!['crews'] as Record<string, unknown>[]).find((c) => c['id'] === 'a')!;
+    expect(ada['appearance']).toEqual(kit);
+    const adaWs = await join(r, state, 'a');
+    await say(r, host, { kind: 'start' });
+    const after = (adaWs.frames('state').at(-1)!['crews'] as Record<string, unknown>[]).find((c) => c['id'] === 'a')!;
+    expect(after['appearance']).toBeUndefined();
+  });
+
   it('#1399 FR2 — refuses a socket with a 44xx close code the client will not retry', async () => {
     const pairs: FakeSocket[][] = [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

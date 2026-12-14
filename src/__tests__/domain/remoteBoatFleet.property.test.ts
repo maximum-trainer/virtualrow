@@ -34,6 +34,30 @@ describe('planRemoteBoatFleet', () => {
     expect(plan.slots[0]!.laneOffsetM).toBe(8);
   });
 
+  it('#1407 (RR-10) Scenario: opponent rating 34 — one stroke cycle takes 1.76 s', () => {
+    const plan = planRemoteBoatFleet(
+      [{ playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 10, speedMps: 5, tClient: 0, tReceived: 0, strokeRate: 34, strokePhase: 0, driveRatio: 0.4 }],
+      0,
+      0,
+    );
+    const slot = plan.slots[0]!;
+    const cycleMs = 60_000 / slot.strokeRateSpm;
+    expect(cycleMs / 1000).toBeCloseTo(1.76, 1);
+    expect(strokePhaseAt(slot, cycleMs * 0.999)).toBeGreaterThan(0.99);
+  });
+
+  it('#1407 FR5 — a race opponent keeps its rower beyond the billboard distance; a live rower does not', () => {
+    const far = { playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 120, speedMps: 5, tClient: 0, tReceived: 0 };
+    expect(planRemoteBoatFleet([far], 0, 0).slots[0]!.useBillboard).toBe(true);
+    expect(planRemoteBoatFleet([{ ...far, alwaysRower: true }], 0, 0).slots[0]!.useBillboard).toBe(false);
+  });
+
+  it('#1407 FR6 — a finished race crew sits easy', () => {
+    const done = { playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 2000, speedMps: 0, tClient: 0, tReceived: 0, finished: true };
+    expect(planRemoteBoatFleet([done], 0, 0).slots[0]!.easy).toBe(true);
+    expect(planRemoteBoatFleet([{ ...done, finished: false }], 0, 0).slots[0]!.easy).toBe(false);
+  });
+
   it('never exceeds REMOTE_FLEET_CAPACITY', () => {
     fc.assert(
       fc.property(fc.array(arbRower, { maxLength: 80 }), fc.integer({ min: 0, max: 10_000 }), (rowers, local) => {

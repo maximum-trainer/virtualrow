@@ -11,11 +11,24 @@
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
   import { raceLanesFor } from '$lib/ui/raceWater';
+  import { CrewPreferenceStore } from '$lib/ui/useCrewPreference.svelte';
+  import { RowerAppearanceStore } from '$lib/ui/useRowerAppearance.svelte';
+  import { resolveCrew } from '$lib/scene/crewModel';
+  import { presenceAppearanceFromPreference } from '$lib/renderer/plan/crewPalette';
 
   const auth = getAuth();
   const routes = getRoutesStore();
   const store = sharedRaceStore();
   const raceId = $derived(page.url.searchParams.get('id'));
+  // #1407 (RR-10) FR5 — the others see my kit, crew and boat, as on the row screen.
+  const crewPreference = new CrewPreferenceStore();
+  const rowerAppearance = new RowerAppearanceStore();
+  const appearance = $derived(
+    presenceAppearanceFromPreference(
+      rowerAppearance.appearance,
+      resolveCrew(auth.user?.gender ?? null, crewPreference.preference) === 'female' ? 'female' : 'male',
+    ),
+  );
 
   const ride = () => {
     const race = store.race;
@@ -44,4 +57,5 @@
   onPickRoute={() => void goto(`${base}/search`)}
   lanesFor={(d) => raceLanesFor(routes.selectedRoute, routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] : null, d)}
   onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
+  {appearance}
 />

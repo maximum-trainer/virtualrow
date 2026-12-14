@@ -18,7 +18,9 @@ import { mat4 } from '../math/mat4';
 import { BOAT_BONE_COUNT } from '../plan/boatMesh';
 import type { BoatInstance } from '../passes/boat';
 import type { RemoteFleetPlan } from '../plan/remoteBoatFleet';
-import { REMOTE_FLEET_CAPACITY } from '../plan/remoteBoatFleet';
+import { REMOTE_FLEET_CAPACITY, strokePhaseAt, type RemoteBoatSlot } from '../plan/remoteBoatFleet';
+import { oarSweep } from '../plan/crewStroke';
+import type { Crew } from '../../scene/crewModel';
 import { GHOST_LANE_OFFSET_M } from '../../scene/ghost';
 import { LANE_BANK_CLEARANCE_M } from './fleet';
 
@@ -134,6 +136,13 @@ export const createPresenceLanes = (pitch = GHOST_LANE_OFFSET_M, bankClearance =
 };
 
 export type PresenceLanes = ReturnType<typeof createPresenceLanes>;
+
+/**
+ * #1083 D4 / #1407 (RR-10) FR6 — a remote slot's oar angle at `nowMs`: its
+ * own stroke cycle, or the idle midway rest once the crew is over the line.
+ */
+export const remoteSlotSweep = (crew: Crew, slot: RemoteBoatSlot, nowMs: number): number =>
+  oarSweep(crew, strokePhaseAt(slot, nowMs), slot.easy ? 0 : 1);
 
 /**
  * Write the plan into `boatPass.remoteFleet`. Returns the number of slots

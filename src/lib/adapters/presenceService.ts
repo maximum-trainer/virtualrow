@@ -75,6 +75,10 @@ export interface RemoteRower {
   readonly maxExtrapolationMs?: number;
   /** #1400 FR5 — the room reports this crew's socket closed: drawn at half alpha, in place. */
   readonly disconnected?: boolean;
+  /** #1407 (RR-10) FR6 — a race crew over the line: it sits easy, no stroke cycle. */
+  readonly finished?: boolean;
+  /** #1407 FR5 — a race opponent keeps its rower at every distance (no hull-only boats). */
+  readonly alwaysRower?: boolean;
 }
 
 /** What the local rower publishes. The server derives `playerId` from the auth. */

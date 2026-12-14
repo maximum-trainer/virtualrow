@@ -45,6 +45,10 @@ export interface RaceCrewSnapshot {
   readonly connected?: boolean;
   /** #1401 (RR-04) FR3 — faster than record pace on average: result unverified. */
   readonly underReview?: boolean;
+  /** #1407 (RR-10) FR1 — the crew's last reported stroke, at server time `atMs`. */
+  readonly stroke?: (RaceStrokeInput & { readonly atMs: number }) | null;
+  /** #1407 FR2 — the crew's kit, on the snapshots that carry kits; read it with `asAppearance`. */
+  readonly appearance?: unknown;
 }
 
 export interface RaceRoomState {
@@ -57,6 +61,13 @@ export interface RaceRoomState {
   readonly nextRaceId?: string | null;
   readonly crews: readonly RaceCrewSnapshot[];
   readonly standings: readonly Standing[];
+}
+
+/** #1407 FR1 — the stroke a reading carries. */
+export interface RaceStrokeInput {
+  readonly spm: number;
+  readonly strokePhase: number;
+  readonly driveRatio: number;
 }
 
 export type RaceRoomEvent =
@@ -92,7 +103,8 @@ export interface RaceRoomConnection {
   serverNow(): number;
   /** Half the best probe's round trip: the most the start can be off by. */
   clockErrorMs(): number | null;
-  sendReading(metres: number, paceSPer500: number | null): void;
+  /** #1407 (RR-10) FR1 — `stroke` is the monitor's rate, the stroke phase and the drive ratio at this reading. */
+  sendReading(metres: number, paceSPer500: number | null, stroke?: RaceStrokeInput): void;
   /** #1399 FR4 — where the socket is: the HUD says "Reconnecting…" while it is not open. */
   status(): RaceConnectionStatus;
   /** #1399 FR4 — listen for status changes. */
@@ -128,7 +140,7 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
   let offset: { offsetMs: number; errorMs: number } | null = null;
   let lastReadingAt = -Infinity;
   /** #1399 FR3 — the latest reading, re-sent at once after a reconnect. */
-  let latest: { metres: number; paceSPer500: number | null } | null = null;
+  let latest: { metres: number; paceSPer500: number | null; spm?: number; strokePhase?: number; driveRatio?: number } | null = null;
   let closed = false;
   let status: RaceConnectionStatus = 'connecting';
   let refusal: RaceRefusal | null = null;
@@ -236,12 +248,12 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
     refusal: () => refusal,
     serverNow: () => now() + (offset?.offsetMs ?? 0),
     clockErrorMs: () => offset?.errorMs ?? null,
-    sendReading(metres, paceSPer500) {
-      latest = { metres, paceSPer500 };
+    sendReading(metres, paceSPer500, stroke) {
+      latest = { metres, paceSPer500, ...(stroke ?? {}) };
       const t = now();
       if (t - lastReadingAt < READING_INTERVAL_MS || socket.readyState !== 1) return;
       lastReadingAt = t;
-      send({ kind: 'reading', metres, paceSPer500 });
+      send({ kind: 'reading', ...latest });
     },
     start: () => send({ kind: 'start' }),
     abandon: () => send({ kind: 'abandon' }),
