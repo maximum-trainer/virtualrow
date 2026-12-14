@@ -319,3 +319,22 @@ describe('#1430 (RR-15a) open races and scheduled starts', () => {
     expect(getByTestId('race-scheduled-in').textContent).toBe('1:15');
   });
 });
+
+describe('RaceLobby.svelte — regatta events (#1431, RR-15b)', () => {
+  it('names the round of an event race and links back to the event', async () => {
+    const store = new RaceStore({ api: api(race({ event: { id: 'e1', round: 'heat', index: 1 } })), connect: null });
+    await store.load('r1');
+    const onOpenEvent = vi.fn();
+    const v = render(RaceLobby, props(store, { onOpenEvent }));
+    expect(v.getByTestId('race-event-round').textContent).toContain('Heat 2 of a regatta event');
+    await fireEvent.click(v.getByTestId('race-event-open'));
+    expect(onOpenEvent).toHaveBeenCalledWith('e1');
+  });
+
+  it('offers an event with heats from the create form', async () => {
+    const onOpenEvent = vi.fn();
+    const v = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { onOpenEvent }));
+    await fireEvent.click(v.getByTestId('race-event-create'));
+    expect(onOpenEvent).toHaveBeenCalledWith(null);
+  });
+});

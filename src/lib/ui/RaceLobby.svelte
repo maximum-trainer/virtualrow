@@ -15,6 +15,7 @@
   import type { PresenceAppearance } from '../adapters/presenceService';
   import type { RaceStore } from './raceStore.svelte';
   import RaceResults from './RaceResults.svelte';
+  import { roundLabel } from '../adapters/regattaEventClient';
 
   interface Props {
     store: RaceStore;
@@ -35,6 +36,8 @@
     lanesFor?: ((distanceM: number) => number) | undefined;
     /** #1403 FR6 — open another race (the one "Row it again" made, or the one announced). */
     onOpenRace?: ((raceId: string) => void) | undefined;
+    /** #1431 (RR-15b) — open a regatta event (null: the event list page, to create one). */
+    onOpenEvent?: ((eventId: string | null) => void) | undefined;
     /** #1407 (RR-10) FR5 — my kit, crew and boat, so the others see me as I am. */
     appearance?: PresenceAppearance | undefined;
     /** #1413 (RR-16) FR5 — the rower's birth year, where their profile has it: suggests the category. */
@@ -43,7 +46,7 @@
     now?: (() => number) | undefined;
   }
 
-  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, appearance, birthYear = null, now = () => Date.now() }: Props =
+  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onOpenEvent, appearance, birthYear = null, now = () => Date.now() }: Props =
     $props();
 
   let kind = $state<RaceKind>('regatta');
@@ -198,10 +201,25 @@
       {/if}
       <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong || startInPast} data-testid="race-create-submit">Create race</button>
     </form>
+    {#if onOpenEvent}
+      <!-- #1431 (RR-15b) — more than six crews race heats to a six-lane final. -->
+      <p class="race-lobby-note">
+        More than {MAX_LANES} crews?
+        <button type="button" class="race-lobby-link" onclick={() => onOpenEvent(null)} data-testid="race-event-create">Run a regatta event with heats and a final</button>
+      </p>
+    {/if}
   {:else}
     {@const race = store.race}
     <div class="race-lobby-race" data-testid="race-details">
       <h2>{race.kind === 'regatta' ? 'Regatta' : 'Head race'} · {race.distanceM.toLocaleString()} m · {race.routeName}</h2>
+      {#if race.event}
+        <!-- #1431 — a round of a regatta event: lanes were drawn with the round. -->
+        {@const ev = race.event}
+        <p class="race-lobby-note" data-testid="race-event-round">
+          {roundLabel(ev.round, ev.index, ev.round === 'final' ? 1 : 2)} of a regatta event
+          {#if onOpenEvent}· <button type="button" class="race-lobby-link" onclick={() => onOpenEvent(ev.id)} data-testid="race-event-open">see every round</button>{/if}
+        </p>
+      {/if}
       {#if race.handicaps}<p class="race-lobby-note">Handicaps: {race.handicapVersion}</p>{/if}
       {#if store.scheduledAtMs !== null && store.scheduledInSeconds !== null}
         <!-- #1430 FR2 — the room starts it itself at this time. -->
