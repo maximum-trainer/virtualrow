@@ -19,6 +19,8 @@ import { BOAT_BONE_COUNT } from '../plan/boatMesh';
 import type { BoatInstance } from '../passes/boat';
 import type { RemoteFleetPlan } from '../plan/remoteBoatFleet';
 import { REMOTE_FLEET_CAPACITY } from '../plan/remoteBoatFleet';
+import { GHOST_LANE_OFFSET_M } from '../../scene/ghost';
+import { LANE_BANK_CLEARANCE_M } from './fleet';
 
 /** The subset of `BoatPass` the writer touches. */
 export interface RemoteFleetTarget {
@@ -69,15 +71,69 @@ export const makeRemoteFleetBones = (): Mat4[] =>
   Array.from({ length: BOAT_BONE_COUNT }, () => mat4());
 
 /**
- * One row of extra lane offset per rank — same shape the local fleet uses,
- * kept short so remote boats stay within the river ribbon on narrow routes.
- * Pattern: 0, +Δ, -Δ, +2Δ, -2Δ, …
+ * #1406 (RR-09) FR1 — the fallback lane for a slot with no assigned lane:
+ * never the player's own line. A scull's blades reach ~2.9 m off its
+ * centreline, so lanes sit a full `GHOST_LANE_OFFSET_M` (8 m) apart, as
+ * the placeholder fleet's do. Pattern: +Δ, −Δ, +2Δ, −2Δ, …
  */
-export const laneOffsetForRemoteSlot = (slot: number, step = 2.2): number => {
-  if (slot === 0) return 0;
-  const magnitude = Math.ceil(slot / 2) * step;
-  return slot % 2 === 1 ? magnitude : -magnitude;
+export const laneOffsetForRemoteSlot = (slot: number, step = GHOST_LANE_OFFSET_M): number => {
+  const magnitude = (Math.floor(slot / 2) + 1) * step;
+  return slot % 2 === 0 ? magnitude : -magnitude;
 };
+
+/** Lanes already in use: `hard` never shared (the race ghosts), `soft` shared only when nothing else fits (placeholder boats). */
+export interface TakenLanes {
+  readonly hard: readonly number[];
+  readonly soft: readonly number[];
+}
+
+/** How many lanes out each side a live rower may be given. */
+const PRESENCE_LANES_PER_SIDE = 12;
+
+/**
+ * #1406 FR1–FR4 — a lane per live rower, kept while it stays in the roster
+ * so boats do not swap sides as the proximity order changes (FR3). Lanes are
+ * ±8 m apart and never the player's own line (FR1); a lane whose centre is
+ * closer than `LANE_BANK_CLEARANCE_M` to its bank is skipped (FR2); the race
+ * ghosts' lanes are never taken and the placeholder fleet's only when no
+ * other lane fits (FR4). With more rowers than lanes, the least-used lane is
+ * shared (the rowers are at different distances). Water too narrow for any
+ * lane puts the rower one pitch out on the wider side.
+ */
+export const createPresenceLanes = (pitch = GHOST_LANE_OFFSET_M, bankClearance = LANE_BANK_CLEARANCE_M) => {
+  const held = new Map<string, number>();
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < pitch / 2;
+  return {
+    assign(
+      ids: readonly string[],
+      water: { readonly left: number; readonly right: number } | undefined,
+      taken: TakenLanes,
+    ): ReadonlyMap<string, number> {
+      const fits = (x: number): boolean => (water ? (x > 0 ? water.right - x : water.left + x) >= bankClearance : true);
+      const candidates: number[] = [];
+      for (let k = 1; k <= PRESENCE_LANES_PER_SIDE; k++) candidates.push(k * pitch, -k * pitch);
+      const usable = candidates.filter((x) => fits(x) && !taken.hard.some((h) => near(h, x)));
+      const roster = new Set(ids);
+      for (const id of [...held.keys()]) if (!roster.has(id)) held.delete(id);
+      // FR3 — a rower keeps a lane that is still usable.
+      for (const [id, x] of [...held]) if (!usable.includes(x)) held.delete(id);
+      const load = (x: number): number => [...held.values()].filter((y) => y === x).length;
+      for (const id of ids) {
+        if (held.has(id)) continue;
+        const free = usable.find((x) => load(x) === 0 && !taken.soft.some((f) => near(f, x)));
+        const lane =
+          free ??
+          (usable.length > 0
+            ? usable.reduce((best, x) => (load(x) < load(best) ? x : best), usable[0] ?? pitch)
+            : water && water.left > water.right ? -pitch : pitch);
+        held.set(id, lane);
+      }
+      return new Map(held);
+    },
+  };
+};
+
+export type PresenceLanes = ReturnType<typeof createPresenceLanes>;
 
 /**
  * Write the plan into `boatPass.remoteFleet`. Returns the number of slots
@@ -93,15 +149,18 @@ export const writeRemoteFleet = (opts: {
   plan: RemoteFleetPlan;
   elapsedSeconds: number;
   placeBoat: RemotePlaceBoat;
+  /** #1406 FR3 — each live rower's own lane (`createPresenceLanes`), by player id. */
+  laneFor?: ((playerId: string) => number | undefined) | undefined;
 }): number => {
-  const { device, boatPass, placements, bones, plan, elapsedSeconds, placeBoat } = opts;
+  const { device, boatPass, placements, bones, plan, elapsedSeconds, placeBoat, laneFor } = opts;
   const count = Math.min(plan.slots.length, boatPass.remoteFleet.length, placements.length);
   const tint = new Float32Array(4);
   for (let i = 0; i < count; i += 1) {
     const slot = plan.slots[i]!;
     const placement = placements[i]!;
-    // #1143 — a race opponent sits in its drawn lane; presence rowers stagger by slot.
-    placement.laneOffsetMeters = slot.laneOffsetM ?? laneOffsetForRemoteSlot(i);
+    // #1143 — a race opponent sits in its drawn lane; a live rower in the lane
+    // it holds (#1406), else the slot fallback, never the player's own line.
+    placement.laneOffsetMeters = slot.laneOffsetM ?? laneFor?.(slot.playerId) ?? laneOffsetForRemoteSlot(i);
     placeBoat(placement, slot.distanceM, elapsedSeconds, placement.laneOffsetMeters);
     tint[0] = slot.tintRGBA[0];
     tint[1] = slot.tintRGBA[1];
