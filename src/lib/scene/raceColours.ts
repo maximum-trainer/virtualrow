@@ -32,7 +32,7 @@ export const HEAD_RACE_COLOURS = [
 
 /** The crew's race colour (`#RRGGBB`): by lane in a regatta, by start order in a head race. */
 export const raceColour = (
-  kind: 'regatta' | 'head',
+  kind: 'regatta' | 'head' | 'trial',
   crew: { readonly lane: number | null; readonly startOrder: number | null },
 ): string | null => {
   if (kind === 'regatta') return crew.lane !== null && crew.lane >= 1 ? (REGATTA_COLOURS[(crew.lane - 1) % REGATTA_COLOURS.length] ?? null) : null;

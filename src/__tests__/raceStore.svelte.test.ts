@@ -630,3 +630,56 @@ describe('#1430 (RR-15a) scheduled start and open races', () => {
     expect(store.openRaces).toEqual([open]);
   });
 });
+
+describe('RaceStore — time trials (#1433, RR-15d)', () => {
+  const trialRace = (closesAtMs: number | null = 9_000_000) => race({ kind: 'trial', closesAtMs, entries: [...race().entries, { ...race().entries[0]!, id: 'b', name: 'B' }] });
+
+  it('one ready crew may start a trial (FR3)', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(trialRace()), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ crews: [{ ...crew('me', 0), lane: null, ready: true }, { ...crew('b', 0), lane: null, ready: false }] });
+    expect(store.canStart).toBe(true);
+  });
+
+  it('one at a time: no boats drawn, my start waits until I am ready, then counts to my own "Go" (FR1, FR2)', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(trialRace()), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    const other = { ...crew('b', 0, 300), lane: null, startOffsetMs: 0 };
+    c.push({ goAtMs: 10_000, attentionAtMs: 7_000, closesAtMs: 9_000_000, crews: [{ ...crew('me', 0), lane: null, ready: false, awaitingStart: true }, other] });
+    c.setServer(60_000);
+    store.tick();
+    expect(store.opponents()).toEqual([]);
+    expect(store.awaitingMyStart).toBe(true);
+    expect(store.closesAtMs).toBe(9_000_000);
+    expect(store.myGoAtMs).toBeNull();
+    expect(store.phase).toBe('waiting');
+    expect(store.countdownSeconds).toBeNull();
+    expect(store.holdBoat).toBe(true);
+    store.ready();
+    expect(c.ready).toHaveBeenCalledTimes(1);
+    // The room gives me my own start, 63 s after the trial's "Go".
+    c.push({ goAtMs: 10_000, attentionAtMs: 7_000, closesAtMs: 9_000_000, crews: [{ ...crew('me', 0), lane: null, ready: true, awaitingStart: false, startOffsetMs: 63_000 }, other] });
+    store.tick();
+    expect(store.myGoAtMs).toBe(73_000);
+    expect(store.countdownSeconds).toBe(13);
+    c.setServer(71_000);
+    store.tick();
+    expect(store.phase).toBe('attention');
+    c.setServer(73_100);
+    store.tick();
+    expect(store.phase).toBe('go');
+  });
+
+  it('a trial course has no lanes', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(trialRace(null)), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ crews: [{ ...crew('me', 0), lane: null }] });
+    expect(store.course).toEqual({ distanceM: 2000, kind: 'head' });
+  });
+});

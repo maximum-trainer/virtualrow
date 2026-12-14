@@ -345,3 +345,35 @@ describe('RaceLobby.svelte — My races (#1432, RR-15c)', () => {
     expect(v.getByTestId('race-my-races').getAttribute('href')).toBe('/race/mine');
   });
 });
+
+describe('RaceLobby.svelte — time trials (#1433, RR-15d)', () => {
+  it('creates a one-at-a-time trial with its closing time, refusing one in the past', async () => {
+    const a = api(race());
+    const now = () => Date.UTC(2026, 11, 14, 12, 0);
+    const v = render(RaceLobby, props(new RaceStore({ api: a, connect: null }), { now }));
+    await fireEvent.click(v.getByTestId('race-kind-trial'));
+    await fireEvent.click(v.getByTestId('race-trial-solo'));
+    expect(v.getByTestId('race-closes-bad')).toBeTruthy();
+    expect((v.getByTestId('race-create-submit') as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.input(v.getByTestId('race-closes-at'), { target: { value: '2026-12-14T18:00' } });
+    expect(v.queryByTestId('race-closes-bad')).toBeNull();
+    await fireEvent.submit(v.getByTestId('race-create'));
+    expect(a.create).toHaveBeenCalledWith({ kind: 'trial', routeId: 'x', routeName: 'River X', distanceM: 2000, handicaps: false, closesAtMs: new Date('2026-12-14T18:00').getTime() });
+  });
+
+  it('creates an all-at-once trial without a closing time', async () => {
+    const a = api(race());
+    const v = render(RaceLobby, props(new RaceStore({ api: a, connect: null })));
+    await fireEvent.click(v.getByTestId('race-kind-trial'));
+    await fireEvent.submit(v.getByTestId('race-create'));
+    expect(a.create).toHaveBeenCalledWith({ kind: 'trial', routeId: 'x', routeName: 'River X', distanceM: 2000, handicaps: false });
+  });
+
+  it('says what a trial is in the race details', async () => {
+    const store = new RaceStore({ api: api(race({ kind: 'trial', closesAtMs: Date.UTC(2026, 11, 14, 18, 0) })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store));
+    expect(v.getByText(/Time trial · 2,000 m · River X/)).toBeTruthy();
+    expect(v.getByTestId('race-trial-note').textContent).toContain('One at a time');
+  });
+});

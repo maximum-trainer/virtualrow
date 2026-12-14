@@ -192,7 +192,20 @@ export class RaceStore {
   /** #1411 FR2 — two ready crews start a race (one, when only one is entered). */
   get canStart(): boolean {
     const entered = this.crews.length;
-    return this.isHost && this.state === 'open' && entered > 0 && this.readyCrews.length >= Math.min(2, entered);
+    // #1433 (RR-15d) FR3 — one ready crew starts a time trial.
+    const needed = this.race?.kind === 'trial' ? 1 : Math.min(2, entered);
+    return this.isHost && this.state === 'open' && entered > 0 && this.readyCrews.length >= needed;
+  }
+
+  /** #1433 FR2 — my crew is in a one-at-a-time trial and has not had its own start yet. */
+  get awaitingMyStart(): boolean {
+    const you = this.race?.you;
+    return this.live?.crews.find((c) => c.id === you)?.awaitingStart === true;
+  }
+
+  /** #1433 FR2 — a one-at-a-time trial's closing time, from the room, else the API. */
+  get closesAtMs(): number | null {
+    return this.live?.closesAtMs ?? this.race?.closesAtMs ?? null;
   }
 
   get entered(): boolean {
@@ -210,7 +223,7 @@ export class RaceStore {
   /** My own start (head races start 10 s apart; #1413 a pursuit by allowance). */
   get myGoAtMs(): number | null {
     const go = this.goAtMs;
-    if (go === null || !this.race) return null;
+    if (go === null || !this.race || this.awaitingMyStart) return null;
     const me = this.live?.crews.find((c) => c.id === this.race?.you);
     return go + this.#startOffsetMs(me ?? null);
   }
@@ -224,7 +237,9 @@ export class RaceStore {
   get phase(): StartPhase {
     const go = this.myGoAtMs;
     // A head crew after the first has its "Attention" 3 s before its own start.
-    if (go !== null) return startPhase(go, this.serverNowMs, this.race?.kind === 'head' ? null : this.attentionAtMs);
+    // #1433 FR2 — a trial crew on its own start likewise.
+    if (go !== null) return startPhase(go, this.serverNowMs, this.race?.kind === 'head' || go !== this.goAtMs ? null : this.attentionAtMs);
+    if (this.awaitingMyStart) return 'waiting';
     // #1411 FR3 — "Go" is not told until it is set: "Attention" holds till then.
     const attention = this.attentionAtMs;
     return attention !== null && this.serverNowMs >= attention ? 'attention' : 'waiting';
@@ -238,6 +253,7 @@ export class RaceStore {
     const now = this.serverNowMs;
     const go = this.myGoAtMs;
     if (go !== null) return now >= go || this.phase === 'attention' ? null : Math.ceil((go - now) / 1000);
+    if (this.awaitingMyStart) return null;
     const attention = this.attentionAtMs;
     if (attention === null || now >= attention) return null;
     return Math.ceil((attention - now) / 1000);
@@ -520,7 +536,8 @@ export class RaceStore {
    * Sent while the room has not marked me ready; nothing once the start is called.
    */
   ready(): void {
-    if (!this.entered || this.started || this.connection !== 'open' || this.mine?.ready === true) return;
+    // #1433 FR2 — in a one-at-a-time trial "ready" after the start asks for my own start.
+    if (!this.entered || (this.started && !this.awaitingMyStart) || this.connection !== 'open' || (this.mine?.ready === true && !this.awaitingMyStart)) return;
     this.#conn?.ready();
   }
 
@@ -691,7 +708,8 @@ export class RaceStore {
   opponents(waterWidthM: number | null = this.waterWidthM): RemoteRower[] {
     const live = this.live;
     const race = this.race;
-    if (!live || !race) return [];
+    // #1433 FR1 — a time trial draws no other boat on anyone's water.
+    if (!live || !race || race.kind === 'trial') return [];
     // #1404 FR2 — each lane at its own offset from the course line, the same on every client.
     const lanes = race.kind === 'regatta' ? laneOffsets(Math.max(1, live.crews.length), waterWidthM) : [];
     const go = this.goAtMs;
