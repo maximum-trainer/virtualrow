@@ -35,6 +35,9 @@
 </script>
 
 {#if store.race && store.live}
+  {#if store.reconnecting}
+    <p class="race-notice race-notice--link" role="status" data-testid="race-reconnecting">Reconnecting… your strokes still count once the race hears you again.</p>
+  {/if}
   {#if store.mine?.excluded}
     <p class="race-call race-call--out" role="alert" data-testid="race-excluded">Excluded: two false starts</p>
   {:else if store.phase === 'waiting' && store.myGoAtMs !== null}

@@ -4,7 +4,7 @@ import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 import { RaceStore } from '../lib/ui/raceStore.svelte';
 import { RaceRejected, type Race, type RaceApiClient } from '../lib/adapters/raceApiClient';
-import type { RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../lib/adapters/raceRoomClient';
+import type { RaceConnectionStatus, RaceRefusal, RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../lib/adapters/raceRoomClient';
 
 const race = (over: Partial<Race> = {}): Race => ({
   id: 'r1', kind: 'regatta', routeId: 'x', routeName: 'X', distanceM: 2000, hostId: 'me', handicaps: false,
@@ -21,7 +21,15 @@ const conn = () => {
   let server = 0;
   const states: ((s: RaceRoomState) => void)[] = [];
   const events: ((e: RaceRoomEvent) => void)[] = [];
-  const c: RaceRoomConnection & { push: (s: Partial<RaceRoomState>) => void; emit: (e: RaceRoomEvent) => void; setServer: (t: number) => void } = {
+  const statusListeners: ((s: RaceConnectionStatus) => void)[] = [];
+  let status: RaceConnectionStatus = 'open';
+  let refused: RaceRefusal | null = null;
+  const c: RaceRoomConnection & {
+    push: (s: Partial<RaceRoomState>) => void;
+    emit: (e: RaceRoomEvent) => void;
+    setServer: (t: number) => void;
+    setStatus: (s: RaceConnectionStatus, r?: RaceRefusal | null) => void;
+  } = {
     onState: (l) => (states.push(l), () => undefined),
     onEvent: (l) => (events.push(l), () => undefined),
     serverNow: () => server,
@@ -30,6 +38,14 @@ const conn = () => {
     start: vi.fn(),
     abandon: vi.fn(),
     close: vi.fn(),
+    status: () => status,
+    onStatus: (l) => (statusListeners.push(l), () => undefined),
+    refusal: () => refused,
+    setStatus: (next: RaceConnectionStatus, refusal: RaceRefusal | null = null) => {
+      status = next;
+      refused = refusal;
+      statusListeners.forEach((l) => l(next));
+    },
     push: (s) => states.forEach((l) => l({ serverMs: server, goAtMs: null, finished: false, crews: [], standings: [], ...s })),
     emit: (e) => events.forEach((l) => l(e)),
     setServer: (t) => (server = t),
@@ -136,6 +152,24 @@ describe('RaceStore (#1143)', () => {
     expect(store.notice).toEqual({ kind: 'abandoned' });
     store.abandon();
     expect(c.abandon).toHaveBeenCalledOnce();
+  });
+
+  it('#1399 — follows the connection: reconnecting while it is down, an error and a fresh connect after a refusal', async () => {
+    const c = conn();
+    const second = conn();
+    const make = vi.fn().mockReturnValueOnce(c).mockReturnValueOnce(second);
+    const store = new RaceStore({ api: api(), connect: make });
+    await store.load('r1');
+    store.connect();
+    expect(store.reconnecting).toBe(false);
+    c.setStatus('reconnecting');
+    expect(store.reconnecting).toBe(true);
+    c.setStatus('open');
+    expect(store.reconnecting).toBe(false);
+    c.setStatus('closed', 'not-entered');
+    expect(store.error).toBe('You are not entered in this race.');
+    store.connect();
+    expect(make).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -200,3 +200,15 @@ describe('#1398 (RR-01) DNS, DNF, time limit and abandon', () => {
     expect(tick.broadcast.map((f) => f.kind)).toEqual(['dns', 'dns', 'race-finished', 'state']);
   });
 });
+
+describe('#1399 (RR-02) FR5 — the reading after a gap', () => {
+  it('accepts a 20 s gap rowed at 5 m/s', () => {
+    const s = startRace(base(), 0);
+    const go = s.goAtMs!;
+    let t = applyReading(s, 'a', go - 100, 0, null).session;
+    t = applyReading(t, 'a', go + 10_000, 50, 100).session;
+    const after = applyReading(t, 'a', go + 30_000, 150, 100);
+    expect(after.events).toEqual([]);
+    expect(after.session.crews.find((c) => c.id === 'a')!.last).toEqual({ t: 30, metres: 150 });
+  });
+});

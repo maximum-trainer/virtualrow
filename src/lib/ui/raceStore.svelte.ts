@@ -16,7 +16,7 @@ import {
   type RaceApiClient,
   type RaceApiError,
 } from '../adapters/raceApiClient';
-import type { RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../adapters/raceRoomClient';
+import type { RaceConnectionStatus, RaceRefusal, RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../adapters/raceRoomClient';
 
 export type RaceNotice =
   | { readonly kind: 'false-start'; readonly mine: boolean; readonly name: string; readonly excluded: boolean }
@@ -58,6 +58,15 @@ export const raceErrorMessage = (e: RaceApiError): string => {
   }
 };
 
+/** #1399 (RR-02) FR2 — what to tell the rower when the room refuses the socket. */
+export const raceRefusalMessage = (r: RaceRefusal): string =>
+  ({
+    unauthorized: 'Your sign-in has expired. Sign in again to race.',
+    'not-entered': 'You are not entered in this race.',
+    'unknown-race': 'That race no longer exists.',
+    refused: 'The race server refused the connection.',
+  })[r];
+
 export class RaceStore {
   #deps = $state.raw<RaceStoreDeps>({ api: null, connect: null });
   #conn: RaceRoomConnection | null = null;
@@ -69,6 +78,8 @@ export class RaceStore {
   error = $state<string | null>(null);
   busy = $state(false);
   notice = $state<RaceNotice | null>(null);
+  /** #1399 FR4 — the live connection's state; the HUD shows "Reconnecting…" while it is not open. */
+  connection = $state<RaceConnectionStatus | null>(null);
   /** Server time, refreshed by `tick()` each frame. */
   serverNowMs = $state(0);
   /** The rower's monitor metres at their "Go": the boat counts from here. */
@@ -174,9 +185,11 @@ export class RaceStore {
     const conn = this.#deps.connect(this.race.id);
     if (!conn) return;
     this.#conn = conn;
+    this.connection = conn.status();
     this.#unsubs.push(
       conn.onState((s) => this.#onState(s)),
       conn.onEvent((e) => this.#onEvent(e)),
+      conn.onStatus((s) => this.#onStatus(s)),
     );
   }
 
@@ -194,6 +207,23 @@ export class RaceStore {
       if (!prev || prev.metres !== c.metres) this.#tracks.set(c.id, { metres: c.metres, atMs: at, speedMps: c.finishSeconds !== null ? 0 : speed });
     }
     this.live = s;
+  }
+
+  #onStatus(s: RaceConnectionStatus): void {
+    this.connection = s;
+    const refused = this.#conn?.refusal() ?? null;
+    if (s === 'closed' && refused) {
+      // FR2 — the room refused us: say why, and let a later connect() try afresh.
+      this.error = raceRefusalMessage(refused);
+      for (const u of this.#unsubs) u();
+      this.#unsubs = [];
+      this.#conn = null;
+    }
+  }
+
+  /** #1399 FR4 — the server cannot hear this rower right now. */
+  get reconnecting(): boolean {
+    return this.#conn !== null && (this.connection === 'reconnecting' || this.connection === 'connecting');
   }
 
   #onEvent(e: RaceRoomEvent): void {
@@ -290,5 +320,6 @@ export class RaceStore {
     this.#tracks.clear();
     this.live = null;
     this.notice = null;
+    this.connection = null;
   }
 }

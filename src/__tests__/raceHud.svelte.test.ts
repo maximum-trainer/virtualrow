@@ -101,5 +101,15 @@ describe('RaceHud.svelte (#1143)', () => {
     expect(v.getByTestId('race-abandoned')).toBeTruthy();
     expect(v.getByRole('heading').textContent).toBe('Abandoned');
   });
+
+  it('#1399 FR4 — says "Reconnecting…" while the race cannot hear me', async () => {
+    const s = await storeWith({ crews: [crew('me')] }, 20_000);
+    const v = render(RaceHud, { store: s });
+    expect(v.queryByTestId('race-reconnecting')).toBeNull();
+    v.unmount();
+    vi.spyOn(s, 'reconnecting', 'get').mockReturnValue(true);
+    const w = render(RaceHud, { store: s });
+    expect(w.getByTestId('race-reconnecting').textContent).toContain('Reconnecting');
+  });
 });
 

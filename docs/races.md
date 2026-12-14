@@ -55,6 +55,17 @@ between the two readings either side of the line and shown to 0.1 s.
 - The host can call an open or running race off (**Call the race off** in the
   lobby, message `{kind:'abandon'}`), which writes `abandoned`.
 
+## Dropped connections (#1399, RR-02)
+
+The race connection reconnects after any unexpected close, backing off 0.5 s,
+1 s, 2 s, 4 s and then every 5 s until the rower leaves. On each new socket it
+probes the clock again and sends the latest monitor reading at once; the
+server's distance check scales with the time since the last accepted reading,
+so the gap is accepted. The HUD shows "Reconnecting…" meanwhile. The room
+refuses a socket by accepting it and closing with a 44xx code (4401 signed
+out, 4403 not entered, 4404 unknown race); the client stops retrying and
+says why.
+
 ## Handicaps (FR4)
 
 Source: *World Rowing Masters Handicaps Calculator* (Handicaps_final.pdf, 11 May
