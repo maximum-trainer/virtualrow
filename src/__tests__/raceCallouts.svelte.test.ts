@@ -44,6 +44,11 @@ describe('StartCallout.svelte', () => {
 });
 
 describe('FinishBanner.svelte', () => {
+  it('#1410 (RR-13) FR4 — a race finish shows the room\'s place, time and gap', () => {
+    render(FinishBanner, { distanceMeters: 2000, elapsedMs: 461_300, raceResult: '2nd, 7:41.3, +4.2 s' });
+    expect(screen.getByTestId('finish-banner').textContent?.replace(/\s+/g, ' ').trim()).toBe('Finished — 2nd, 7:41.3, +4.2 s');
+  });
+
   it('shows the distance grouped by thousands and the elapsed time', () => {
     render(FinishBanner, { distanceMeters: 2000, elapsedMs: 8 * 60_000 + 12_000 });
     const banner = screen.getByTestId('finish-banner');

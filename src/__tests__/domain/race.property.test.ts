@@ -18,6 +18,11 @@ import {
   laneOffsets,
   markCrossings,
   averageSpeed,
+  windDownMetres,
+  WIND_DOWN_M,
+  raceFinishText,
+  ordinal,
+  formatRaceTime,
   HEAD_MARK_INTERVAL_M,
   lanesThatFit,
   courseWaterWidthM,
@@ -483,5 +488,28 @@ describe('averageSpeed (#1408 RR-11 FR1)', () => {
     );
     expect(averageSpeed(3, { t: 5, metres: 10 }, { t: 5, metres: 20 })).toBe(3);
     expect(averageSpeed(3, null, { t: 1, metres: 4 })).toBe(0);
+  });
+});
+
+describe('#1410 (RR-13) FR4 — the finish', () => {
+  it('the boat eases to a stop 50 m past the line: monotone, continuous, bounded', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 100, max: 10_000, noNaN: true }), fc.double({ min: 0, max: 20_000, noNaN: true }), fc.double({ min: 0, max: 500, noNaN: true }), (d, a, step) => {
+        const x = windDownMetres(a, d);
+        const y = windDownMetres(a + step, d);
+        return y >= x - 1e-9 && x <= d + WIND_DOWN_M + 1e-9 && (a > d || x === a);
+      }),
+    );
+    expect(windDownMetres(2000, 2000)).toBe(2000);
+    expect(windDownMetres(2000.001, 2000)).toBeCloseTo(2000.001, 3);
+    expect(windDownMetres(1_000_000, 2000)).toBeCloseTo(2050, 6);
+  });
+
+  it('names the place, the time in tenths and the gap: "2nd, 7:41.3, +4.2 s"', () => {
+    expect(raceFinishText({ place: 2, finishSeconds: 461.3, gapSeconds: 4.2 })).toBe('2nd, 7:41.3, +4.2 s');
+    expect(raceFinishText({ place: 1, finishSeconds: 457.1, gapSeconds: 0 })).toBe('1st, 7:37.1');
+    expect(raceFinishText({ place: null, finishSeconds: 65, gapSeconds: null })).toBe('1:05.0');
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st', '111th']);
+    expect(formatRaceTime(59.96)).toBe('1:00.0');
   });
 });

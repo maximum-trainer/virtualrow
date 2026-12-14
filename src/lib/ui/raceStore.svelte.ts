@@ -7,9 +7,10 @@
  * World Rowing masters category picked when joining.
  */
 import { Effect, Either } from 'effect';
-import { MAX_HEAD_ENTRIES, MAX_LANES, laneOffsets, startPhase, type StartPhase } from '../domain/race';
+import { MAX_HEAD_ENTRIES, MAX_LANES, laneOffsets, startPhase, windDownMetres, type StartPhase } from '../domain/race';
 import { hexToSrgb01, raceColour } from '../scene/raceColours';
 import type { RideRaceCourse } from './rideCanvas';
+import type { RaceSegment } from '../types';
 import type { PresenceAppearance, RemoteRower } from '../adapters/presenceService';
 import { asAppearance } from '../adapters/wsPresenceService';
 import { cadenceForPace } from '../domain/concept2';
@@ -464,7 +465,9 @@ export class RaceStore {
   boatMetres(monitorMetres: number): number {
     const go = this.myGoAtMs;
     if (go === null || this.serverNowMs < go || this.#baseline === null) return 0;
-    return Math.max(0, monitorMetres - this.#baseline);
+    const raw = Math.max(0, monitorMetres - this.#baseline);
+    // #1410 (RR-13) FR4 — over the line the boat eases to a stop 50 m on.
+    return this.race ? windDownMetres(raw, this.race.distanceM) : raw;
   }
 
   /**
@@ -511,6 +514,50 @@ export class RaceStore {
     return race.kind === 'regatta'
       ? { distanceM: race.distanceM, kind: 'regatta', laneCentresM: laneOffsets(Math.max(1, live.crews.length), this.waterWidthM) }
       : { distanceM: race.distanceM, kind: 'head' };
+  }
+
+  /**
+   * #1410 FR4 — my result, once the room has timed me over the line: place
+   * (null while it is not yet known), crews in the race, time and gap.
+   */
+  get myResult(): { place: number | null; of: number; finishSeconds: number; gapSeconds: number | null } | null {
+    const live = this.live;
+    const me = this.mine;
+    if (!live || !me || me.finishSeconds === null) return null;
+    const standing = live.standings.find((s) => s.id === me.id);
+    return {
+      place: standing?.position ?? null,
+      of: live.crews.length,
+      finishSeconds: me.finishSeconds,
+      gapSeconds: standing?.gapSeconds ?? null,
+    };
+  }
+
+  #segment: RaceSegment | null = null;
+
+  /**
+   * #1410 (RR-13) FR5 — once I am timed over the line, the race inside my row:
+   * its start and finish on the row's clock (`sessionSeconds` is the row's
+   * elapsed time now) and monitor metres, and the row's new name. Worked out
+   * once and kept.
+   */
+  raceSegment(sessionSeconds: number): RaceSegment | null {
+    if (this.#segment) return this.#segment;
+    const result = this.myResult;
+    const race = this.race;
+    const go = this.myGoAtMs;
+    if (!result || !race || go === null || this.#baseline === null) return null;
+    const serverNow = Math.max(this.serverNowMs, this.#conn?.serverNow() ?? 0);
+    const startSeconds = Math.max(0, sessionSeconds - Math.max(0, serverNow - go) / 1000);
+    const place = result.place !== null ? `, ${result.place} of ${result.of}` : '';
+    this.#segment = {
+      title: `Race: ${race.routeName} ${race.distanceM.toLocaleString('en-GB')} m${place}`,
+      startSeconds,
+      startDistance: this.#baseline,
+      endSeconds: startSeconds + result.finishSeconds,
+      endDistance: this.#baseline + race.distanceM,
+    };
+    return this.#segment;
   }
 
   get holdBoat(): boolean {
@@ -588,6 +635,7 @@ export class RaceStore {
     this.#tracks.clear();
     this.#kits.clear();
     this.#stroke = undefined;
+    this.#segment = null;
     this.live = null;
     this.notice = null;
     this.connection = null;

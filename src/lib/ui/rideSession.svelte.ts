@@ -19,7 +19,7 @@
  */
 import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
-import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession } from '../types/index';
+import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession, RaceSegment } from '../types/index';
 import type { RowReading } from '../domain/rowReading';
 import { restYawRad, restYawRecoveryRad } from '../domain/restBoatSpeed';
 import { bluetoothService } from '../adapters/bluetoothService';
@@ -124,6 +124,8 @@ export interface RaceRideLink {
   /** #1404 (RR-07) FR1 — my lane's offset from the course line, metres. */
   readonly laneOffsetM: number;
   boatMetres(monitorMetres: number): number;
+  /** #1410 (RR-13) FR5 — the race inside this row, once I am timed over the line. */
+  raceSegment?(sessionSeconds: number): RaceSegment | null;
 }
 
 export interface RideSessionDeps {
@@ -140,7 +142,7 @@ export interface RideSessionDeps {
     | 'setReversibleActive'
     | 'updateWorkoutProgress'
   > &
-    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection'>>;
+    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection' | 'setRace'>>;
   bluetoothService: RowerEventSource;
   /**
    * #1147 FR1 — the FTMS rower also takes Control Point commands: pause,
@@ -1034,6 +1036,11 @@ export class RideSessionStore {
       const latestSession = this.#deps.workoutService.getCurrentSession();
       this.currentSession = latestSession ? { ...latestSession } : null;
 
+      // #1410 (RR-13) FR5 — the race rowed in this session names it and becomes a lap.
+      const t: unknown = this.reading?.t;
+      const elapsed = typeof t === 'number' ? t : latestSession?.duration;
+      const segment = elapsed === undefined ? null : (this.raceLink?.raceSegment?.(elapsed) ?? null);
+      if (segment && latestSession?.race !== segment) this.#deps.workoutService.setRace?.(segment);
       this.#maybeFinish(this.reading, latestSession);
     });
   }

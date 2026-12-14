@@ -142,6 +142,7 @@ function setup(
       setLoopActive: vi.fn(),
       setReversibleActive: vi.fn(),
       setStartDirection: vi.fn(),
+      setRace: vi.fn(),
       updateWorkoutProgress: vi.fn(),
     },
     bluetoothService: pm5,
@@ -675,6 +676,27 @@ describe('RideSessionStore', () => {
       expect(ride.frame().distanceMeters).toBe(300);
       // FR6 — a solo ride stays on the course line.
       expect(ride.frame().laneOffsetM ?? 0).toBe(0);
+    });
+    stop();
+    teardown();
+  });
+
+  it('#1410 (RR-13) FR5 — once the race times me over the line, the row records the race', () => {
+    const { ride, session, pm5, deps } = setup({ route: route(3) });
+    const teardown = ride.init();
+    session.sessionActive = true;
+    session.sessionState = 'active';
+    const segment = { title: 'Race: R 2,000 m, 1 of 2', startSeconds: 10, startDistance: 50, endSeconds: 450, endDistance: 2050 };
+    const raceSegment = vi.fn((t: number) => (t >= 460 ? segment : null));
+    const stop = $effect.root(() => {
+      ride.raceLink = { holdBoat: false, boatMetres: (m) => m, laneOffsetM: 0, raceSegment };
+      pm5.emit('data', packet({ distance: 1000, pace: 118, cadence: 26, elapsedTime: 240 }));
+      flushSync();
+      expect(deps.workoutService!.setRace).not.toHaveBeenCalled();
+      pm5.emit('data', packet({ distance: 2060, pace: 118, cadence: 26, elapsedTime: 460 }));
+      flushSync();
+      expect(raceSegment).toHaveBeenLastCalledWith(460);
+      expect(deps.workoutService!.setRace).toHaveBeenCalledWith(segment);
     });
     stop();
     teardown();

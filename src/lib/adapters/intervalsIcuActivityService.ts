@@ -89,7 +89,8 @@ function activityUrl(activityId: string): string {
 
 function uploadUrl(session: WorkoutSession): string {
   const params = new URLSearchParams({
-    name: session.routeName,
+    // #1410 (RR-13) FR5 — a race names the activity.
+    name: session.race?.title ?? session.routeName,
     description: `Rowed in VirtualRow on ${session.routeName}.`,
     external_id: externalId(session),
   });

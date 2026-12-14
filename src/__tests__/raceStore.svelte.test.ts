@@ -176,6 +176,56 @@ describe('RaceStore (#1143)', () => {
     expect(head.course).toEqual({ distanceM: 1000, kind: 'head' });
   });
 
+  it('#1410 (RR-13) FR4 — my result from the room, and the boat eases to a stop 50 m past the line', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(race({ distanceM: 2000 })), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.setServer(20_000);
+    c.push({ goAtMs: 10_000, crews: [crew('me', 1, 1990), crew('b', 2, 2000)] });
+    expect(store.myResult).toBeNull();
+    c.push({
+      goAtMs: 10_000,
+      crews: [{ ...crew('me', 1, 2000), finishSeconds: 461.3 }, { ...crew('b', 2, 2000), finishSeconds: 457.1 }],
+      standings: [
+        { id: 'b', position: 1, gapMetres: 0, gapSeconds: 0 },
+        { id: 'me', position: 2, gapMetres: 0, gapSeconds: 4.2 },
+      ],
+    });
+    expect(store.myResult).toEqual({ place: 2, of: 2, finishSeconds: 461.3, gapSeconds: 4.2 });
+    // The baseline is the monitor at "Go" (0 here): past the line the boat stops 50 m on.
+    store.reading(0, null);
+    expect(store.boatMetres(1990)).toBe(1990);
+    expect(store.boatMetres(5000)).toBeLessThanOrEqual(2050);
+    expect(store.boatMetres(5000)).toBeGreaterThan(2049);
+  });
+
+  it('#1410 (RR-13) FR5 — the race inside my row: its lap on the row\'s clock and metres, and the row\'s name', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(race({ distanceM: 2000, routeName: 'Charles' })), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.setServer(5_000);
+    c.push({ goAtMs: 10_000, crews: [crew('me', 1), crew('b', 2)] });
+    store.reading(300, null); // held at the start: the baseline is the monitor's 300 m
+    expect(store.raceSegment(100)).toBeNull();
+    c.setServer(10_000 + 462_000);
+    c.push({
+      goAtMs: 10_000,
+      crews: [{ ...crew('me', 1, 2000), finishSeconds: 461.3 }, crew('b', 2, 1900)],
+      standings: [
+        { id: 'me', position: 1, gapMetres: 0, gapSeconds: 0 },
+        { id: 'b', position: 2, gapMetres: 100, gapSeconds: 20 },
+      ],
+    });
+    const seg = store.raceSegment(600)!;
+    expect(seg).toEqual({ title: 'Race: Charles 2,000 m, 1 of 2', startSeconds: 138, startDistance: 300, endSeconds: 138 + 461.3, endDistance: 2300 });
+    // Worked out once and kept.
+    expect(store.raceSegment(700)).toBe(seg);
+    store.leave();
+    expect(store.raceSegment(700)).toBeNull();
+  });
+
   it('#1404 Scenario: six lanes on 60 m water — every boat 3 m inside the edge, the same fleet from lane 1 and lane 6', async () => {
     const seats = async (me: string) => {
       const c = conn();
