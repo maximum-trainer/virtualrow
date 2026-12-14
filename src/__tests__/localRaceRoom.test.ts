@@ -46,6 +46,12 @@ describe('localRaceRoom API', () => {
     expect(createAndJoin(world, 'head').entries).toHaveLength(20);
   });
 
+  it('#1410 (RR-13) FR1 — refuses a race longer than its route, like the server', () => {
+    const world = make([]);
+    const out = Effect.runSync(Effect.either(world.api.create({ kind: 'regatta', routeId: 'r1', routeName: 'River', distanceM: 8000, handicaps: false, routeLengthM: 6000 })));
+    expect(out._tag).toBe('Left');
+  });
+
   it('refuses an unknown race like the server does', () => {
     const world = make([]);
     const out = Effect.runSync(Effect.either(world.api.get('nope')));

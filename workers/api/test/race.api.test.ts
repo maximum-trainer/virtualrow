@@ -93,6 +93,17 @@ describe('#1143 races API', () => {
     expect(((await create({ routeId: 'r' })).race as unknown as { maxCrews: number | null }).maxCrews).toBeNull();
   });
 
+  it('#1410 (RR-13) FR1 — a race longer than its route is refused; the route length is kept', async () => {
+    const over = await create({ routeId: 'r', distanceM: 8000, routeLengthM: 6000 });
+    expect(over.res.status).toBe(400);
+    expect(over.race).toEqual({ error: 'distance-exceeds-route', routeLengthM: 6000 });
+    const ok = await create({ routeId: 'r', distanceM: 6000, routeLengthM: 6000.4 });
+    expect(ok.res.status).toBe(201);
+    expect((ok.race as unknown as { routeLengthM: number | null }).routeLengthM).toBe(6000);
+    expect((await create({ routeId: 'r', routeLengthM: -5 })).res.status).toBe(400);
+    expect(((await create({ routeId: 'r' })).race as unknown as { routeLengthM: number | null }).routeLengthM).toBeNull();
+  });
+
   it('#1407 (RR-10) FR2 — a crew joins with its kit, which the entry keeps; a malformed kit is refused', async () => {
     const { race } = await create({ routeId: 'r' });
     const kit = { crew: 'male', top: [0, 0.2, 0.8], shorts: [0, 0, 0], shoes: [1, 1, 1], hair: [0.1, 0.1, 0.1], hat: [1, 1, 1] };

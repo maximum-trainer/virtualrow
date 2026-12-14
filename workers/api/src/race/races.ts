@@ -31,6 +31,8 @@ export interface RaceRow {
   created_at: number;
   /** #1404 (RR-07) FR4 — the lanes that fit the route, NULL for the format's limit. */
   max_crews?: number | null;
+  /** #1410 (RR-13) FR1 — the route's length as the host's client measured it, metres. */
+  route_length_m?: number | null;
 }
 
 export interface EntryRow {
@@ -68,6 +70,8 @@ export interface RaceView {
   entries: EntryView[];
   /** #1404 FR4 — the most crews this race takes, null for the format's limit. */
   maxCrews: number | null;
+  /** #1410 (RR-13) FR1. */
+  routeLengthM: number | null;
   /** The caller's own crew id, so the client can find itself. */
   you: string;
 }
@@ -166,6 +170,7 @@ const view = (race: RaceRow, entries: EntryRow[], you: string): RaceView => ({
   goAtMs: race.go_at_ms,
   entries: entries.map(entryView),
   maxCrews: race.max_crews ?? null,
+  routeLengthM: race.route_length_m ?? null,
   you,
 });
 
@@ -181,6 +186,15 @@ export async function createRace(db: D1Database, userId: string, request: Reques
   if (typeof distance !== 'number' || !Number.isInteger(distance) || distance < 100 || distance > 42195) {
     return Response.json({ error: 'invalid-distance' }, { status: 400 });
   }
+  // #1410 FR1 — the course must fit the route: no finish out past its end.
+  const rawLength = body['routeLengthM'] ?? null;
+  if (rawLength !== null && (typeof rawLength !== 'number' || !Number.isFinite(rawLength) || rawLength < 100 || rawLength > 1_000_000)) {
+    return Response.json({ error: 'invalid-route-length' }, { status: 400 });
+  }
+  const routeLength = rawLength === null ? null : Math.floor(rawLength);
+  if (routeLength !== null && distance > routeLength) {
+    return Response.json({ error: 'distance-exceeds-route', routeLengthM: routeLength }, { status: 400 });
+  }
   const handicaps = body['handicaps'] === true;
   // #1404 FR4 — the host's client measured the lanes that fit the route.
   const maxCrews = body['maxCrews'] ?? null;
@@ -191,9 +205,9 @@ export async function createRace(db: D1Database, userId: string, request: Reques
   const id = crypto.randomUUID();
   await db
     .prepare(
-      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews, route_length_m) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
-    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews)
+    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews, routeLength)
     .run();
   const loaded = await loadRace(db, id);
   return Response.json(view(loaded!.race, loaded!.entries, userId), { status: 201 });
