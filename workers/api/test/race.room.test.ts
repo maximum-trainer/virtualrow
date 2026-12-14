@@ -228,5 +228,17 @@ describe('#1143 RaceRoom', () => {
       globalThis.Response = RealResponse;
     }
   });
+
+  it('#1400 FR5 — reports who is connected, on open and on close', async () => {
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    const crewOf = (ws: FakeSocket) => (ws.frames('state').at(-1)!['crews'] as { id: string; connected: boolean }[])[0]!;
+    expect(crewOf(host)).toMatchObject({ id: 'a', connected: false });
+    const ada = await join(r, state, 'a');
+    expect(crewOf(host)).toMatchObject({ id: 'a', connected: true });
+    ada.close();
+    await r.webSocketClose(ada as unknown as WebSocket, 1006, '');
+    expect(crewOf(host)).toMatchObject({ id: 'a', connected: false });
+  });
 });
 

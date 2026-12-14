@@ -277,6 +277,8 @@ export interface CrewSnapshot {
   excluded: boolean;
   /** #1398 — DNS / DNF, or null. */
   outcome: CrewOutcome | null;
+  /** #1400 (RR-03) FR5 — the crew has a socket open to the room. */
+  connected: boolean;
 }
 
 export interface RaceSnapshot {
@@ -294,7 +296,7 @@ export interface RaceSnapshot {
  * FR2 — the live picture for every client. With handicaps on, finished
  * crews are ordered by adjusted time (FR4).
  */
-export const snapshot = (s: RaceSession, nowMs: number): RaceSnapshot => {
+export const snapshot = (s: RaceSession, nowMs: number, connected?: ReadonlySet<string>): RaceSnapshot => {
   const crews = s.crews.map((c): CrewSnapshot => ({
     id: c.id,
     name: c.name,
@@ -306,6 +308,7 @@ export const snapshot = (s: RaceSession, nowMs: number): RaceSnapshot => {
     falseStarts: c.falseStart.falseStarts,
     excluded: c.excluded,
     outcome: c.outcome,
+    connected: connected === undefined || connected.has(c.id),
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;
   return {
@@ -360,7 +363,14 @@ const UNCHANGED = (s: RaceSession): RoomStep => ({ session: s, events: [], start
  * the host may start; a rejected reading is told to its sender alone; every
  * change is followed by a fresh snapshot for everyone.
  */
-export const roomStep = (s0: RaceSession, userId: string, input: RoomInput, nowMs: number): RoomStep => {
+export const roomStep = (
+  s0: RaceSession,
+  userId: string,
+  input: RoomInput,
+  nowMs: number,
+  /** #1400 FR5 — the crews with a socket open, for the snapshot. */
+  connected?: ReadonlySet<string>,
+): RoomStep => {
   // #1398 — every message (and the alarm) first judges the clocks.
   const judged = checkDeadlines(s0, nowMs);
   const s = judged.session;
@@ -373,7 +383,7 @@ export const roomStep = (s0: RaceSession, userId: string, input: RoomInput, nowM
       events: all,
       started,
       toSender,
-      broadcast: [...all.filter((e) => e.kind !== 'rejected'), snapshot(session, nowMs)],
+      broadcast: [...all.filter((e) => e.kind !== 'rejected'), snapshot(session, nowMs, connected)],
     };
   };
   if (input.kind === 'tick') return result(s, []);
