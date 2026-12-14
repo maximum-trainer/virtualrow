@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "writtenAt": "2026-12-14T20:21:19.171Z",
+ "writtenAt": "2026-12-14T23:19:28.117Z",
  "catalogue": 166,
  "courses": {
   "1": {
@@ -823,206 +823,203 @@
    "elevation": true
   },
   "156": {
-   "bakedAt": "2026-12-13T07:08:58.527Z",
+   "bakedAt": "2026-12-14T20:31:54.770Z",
    "sourceSha": "cf0d302e9da05199",
-   "bytes": 232865,
-   "gzBytes": 47988,
+   "bytes": 239295,
+   "gzBytes": 48945,
    "waterway": true,
    "landscape": true,
    "elevation": true
   },
   "163": {
-   "bakedAt": "2026-12-12T16:01:15.001Z",
+   "bakedAt": "2026-12-14T20:28:59.879Z",
    "sourceSha": "746f3e10b3a1bb0d",
-   "bytes": 536978,
-   "gzBytes": 118688,
+   "bytes": 220483,
+   "gzBytes": 46351,
+   "waterway": false,
+   "landscape": true,
+   "elevation": true
+  },
+  "164": {
+   "bakedAt": "2026-12-14T20:26:55.607Z",
+   "sourceSha": "a986ee3a1aae372d",
+   "bytes": 1480018,
+   "gzBytes": 268725,
    "waterway": false,
    "landscape": true,
    "elevation": false
   },
-  "164": {
-   "bakedAt": "2026-12-12T16:02:49.430Z",
-   "sourceSha": "a986ee3a1aae372d",
-   "bytes": 1520612,
-   "gzBytes": 276126,
+  "166": {
+   "bakedAt": "2026-12-14T20:28:01.869Z",
+   "sourceSha": "aff5571dd27250e2",
+   "bytes": 1720220,
+   "gzBytes": 286054,
+   "waterway": false,
+   "landscape": true,
+   "elevation": true
+  },
+  "168": {
+   "bakedAt": "2026-12-14T21:06:36.317Z",
+   "sourceSha": "d05480dea08a019b",
+   "bytes": 166077,
+   "gzBytes": 34640,
    "waterway": true,
    "landscape": true,
    "elevation": true
   },
-  "166": {
-   "bakedAt": "2026-12-12T14:08:01.575Z",
-   "sourceSha": "aff5571dd27250e2",
-   "bytes": 2402121,
-   "gzBytes": 403331,
-   "waterway": true,
-   "landscape": true,
-   "elevation": false,
-   "trimmed": {
-    "buildings": 2377
-   }
-  },
-  "168": {
-   "bakedAt": "2026-12-12T14:06:43.823Z",
-   "sourceSha": "d05480dea08a019b",
-   "bytes": 146840,
-   "gzBytes": 30208,
-   "waterway": true,
-   "landscape": true,
-   "elevation": false
-  },
   "170": {
-   "bakedAt": "2026-12-12T14:10:21.973Z",
+   "bakedAt": "2026-12-14T20:53:11.821Z",
    "sourceSha": "b1704c235a98d7cc",
-   "bytes": 773169,
-   "gzBytes": 155246,
-   "waterway": true,
+   "bytes": 777944,
+   "gzBytes": 156643,
+   "waterway": false,
    "landscape": true,
    "elevation": true
   },
   "171": {
-   "bakedAt": "2026-12-12T15:21:54.823Z",
+   "bakedAt": "2026-12-14T20:57:30.080Z",
    "sourceSha": "a6173c92615fb10b",
-   "bytes": 1739343,
-   "gzBytes": 322442,
+   "bytes": 1761699,
+   "gzBytes": 327659,
    "waterway": false,
    "landscape": true,
-   "elevation": false
+   "elevation": true
   },
   "172": {
-   "bakedAt": "2026-12-13T07:14:00.544Z",
+   "bakedAt": "2026-12-14T21:19:43.011Z",
    "sourceSha": "913336f500d15d4a",
-   "bytes": 1594069,
-   "gzBytes": 304056,
+   "bytes": 1560257,
+   "gzBytes": 305242,
    "waterway": true,
    "landscape": true,
    "elevation": true
   },
   "173": {
-   "bakedAt": "2026-12-12T16:08:22.417Z",
+   "bakedAt": "2026-12-14T20:34:25.919Z",
    "sourceSha": "fd6d3f9e5ac56ac2",
-   "bytes": 883905,
-   "gzBytes": 158884,
-   "waterway": false,
-   "landscape": true,
-   "elevation": true
-  },
-  "174": {
-   "bakedAt": "2026-12-12T16:10:22.359Z",
-   "sourceSha": "d5434de034974c18",
-   "bytes": 888368,
-   "gzBytes": 160355,
+   "bytes": 1156379,
+   "gzBytes": 223754,
    "waterway": true,
    "landscape": true,
-   "elevation": true
+   "elevation": false
+  },
+  "174": {
+   "bakedAt": "2026-12-14T20:32:42.293Z",
+   "sourceSha": "d5434de034974c18",
+   "bytes": 1111864,
+   "gzBytes": 221492,
+   "waterway": true,
+   "landscape": true,
+   "elevation": false
   },
   "177": {
-   "bakedAt": "2026-12-12T14:02:31.473Z",
+   "bakedAt": "2026-12-14T20:29:09.204Z",
    "sourceSha": "36444d5e1b91f34c",
-   "bytes": 747492,
-   "gzBytes": 140621,
+   "bytes": 758443,
+   "gzBytes": 140635,
    "waterway": false,
    "landscape": true,
-   "elevation": true
+   "elevation": false
   },
   "178": {
-   "bakedAt": "2026-12-12T14:15:18.116Z",
+   "bakedAt": "2026-12-14T20:30:51.039Z",
    "sourceSha": "433229fe619784eb",
-   "bytes": 761884,
-   "gzBytes": 142160,
+   "bytes": 769174,
+   "gzBytes": 144326,
    "waterway": false,
    "landscape": true,
    "elevation": true
   },
   "179": {
-   "bakedAt": "2026-12-12T15:27:20.089Z",
+   "bakedAt": "2026-12-14T21:19:32.011Z",
    "sourceSha": "e9e7fb45315bb1f5",
-   "bytes": 12445353,
-   "gzBytes": 1983567,
-   "waterway": false,
-   "landscape": true,
-   "elevation": false,
-   "trimmed": {
-    "buildings": 10580
-   }
-  },
-  "180": {
-   "bakedAt": "2026-12-12T16:18:16.416Z",
-   "sourceSha": "b4f41fcea549c99c",
-   "bytes": 1576784,
-   "gzBytes": 309056,
+   "bytes": 12412641,
+   "gzBytes": 2015813,
    "waterway": false,
    "landscape": true,
    "elevation": true,
+   "trimmed": {
+    "buildings": 10642
+   }
+  },
+  "180": {
+   "bakedAt": "2026-12-14T20:59:54.424Z",
+   "sourceSha": "b4f41fcea549c99c",
+   "bytes": 1598055,
+   "gzBytes": 315158,
+   "waterway": false,
+   "landscape": true,
+   "elevation": false,
    "chunks": 7
   },
   "183": {
-   "bakedAt": "2026-12-12T14:15:06.421Z",
+   "bakedAt": "2026-12-14T21:03:52.694Z",
    "sourceSha": "5f79eac2a11d92ed",
-   "bytes": 585295,
-   "gzBytes": 112584,
+   "bytes": 589159,
+   "gzBytes": 111815,
    "waterway": false,
    "landscape": true,
-   "elevation": true
+   "elevation": false
   },
   "184": {
-   "bakedAt": "2026-12-12T14:08:20.717Z",
+   "bakedAt": "2026-12-14T22:31:29.618Z",
    "sourceSha": "5aedf7368d1c648d",
-   "bytes": 1567630,
-   "gzBytes": 293974,
-   "waterway": false,
+   "bytes": 1633866,
+   "gzBytes": 309939,
+   "waterway": true,
    "landscape": true,
-   "elevation": true
+   "elevation": false
   },
   "186": {
-   "bakedAt": "2026-12-12T14:26:39.518Z",
+   "bakedAt": "2026-12-14T20:39:50.799Z",
    "sourceSha": "8bbc1b54332f0e18",
-   "bytes": 1084998,
-   "gzBytes": 210991,
+   "bytes": 1097621,
+   "gzBytes": 213452,
    "waterway": true,
    "landscape": true,
    "elevation": false
   },
   "188": {
-   "bakedAt": "2026-12-13T06:56:06.119Z",
+   "bakedAt": "2026-12-14T21:42:55.452Z",
    "sourceSha": "a02d8bd1cd295532",
-   "bytes": 556422,
-   "gzBytes": 105320,
+   "bytes": 555587,
+   "gzBytes": 106692,
    "waterway": true,
    "landscape": true,
    "elevation": true
   },
   "193": {
-   "bakedAt": "2026-12-12T16:25:30.214Z",
+   "bakedAt": "2026-12-14T20:32:04.091Z",
    "sourceSha": "25ec454dd23f6eed",
-   "bytes": 826766,
-   "gzBytes": 163561,
-   "waterway": false,
+   "bytes": 786892,
+   "gzBytes": 151678,
+   "waterway": true,
    "landscape": true,
-   "elevation": true
+   "elevation": false
   },
   "194": {
-   "bakedAt": "2026-12-13T11:29:12.090Z",
+   "bakedAt": "2026-12-14T20:34:06.872Z",
    "sourceSha": "6ffc9f2709fb8ea0",
-   "bytes": 1177022,
-   "gzBytes": 230226,
+   "bytes": 1209778,
+   "gzBytes": 234490,
    "waterway": true,
    "landscape": true,
    "elevation": true
   },
   "195": {
-   "bakedAt": "2026-12-12T14:16:24.056Z",
+   "bakedAt": "2026-12-14T21:23:23.441Z",
    "sourceSha": "e7cdad506251c3b6",
-   "bytes": 846463,
-   "gzBytes": 164072,
+   "bytes": 794412,
+   "gzBytes": 161164,
    "waterway": true,
    "landscape": true,
-   "elevation": false
+   "elevation": true
   },
   "196": {
-   "bakedAt": "2026-12-12T14:21:20.939Z",
+   "bakedAt": "2026-12-14T21:04:01.862Z",
    "sourceSha": "60de118295a5c382",
-   "bytes": 844136,
-   "gzBytes": 165273,
+   "bytes": 846676,
+   "gzBytes": 165975,
    "waterway": true,
    "landscape": true,
    "elevation": true
@@ -1037,174 +1034,171 @@
    "elevation": true
   },
   "198": {
-   "bakedAt": "2026-12-13T06:34:34.568Z",
+   "bakedAt": "2026-12-14T22:41:26.613Z",
    "sourceSha": "c68263f9d48bc3c5",
-   "bytes": 1106497,
-   "gzBytes": 209752,
-   "waterway": true,
-   "landscape": true,
-   "elevation": true
-  },
-  "199": {
-   "bakedAt": "2026-12-12T15:38:11.794Z",
-   "sourceSha": "a9d7e0014dc2883e",
-   "bytes": 921116,
-   "gzBytes": 160475,
+   "bytes": 1079821,
+   "gzBytes": 199917,
    "waterway": true,
    "landscape": true,
    "elevation": false
   },
+  "199": {
+   "bakedAt": "2026-12-14T20:46:04.344Z",
+   "sourceSha": "a9d7e0014dc2883e",
+   "bytes": 1148418,
+   "gzBytes": 212196,
+   "waterway": false,
+   "landscape": true,
+   "elevation": false
+  },
   "202": {
-   "bakedAt": "2026-12-13T07:32:14.513Z",
+   "bakedAt": "2026-12-14T21:51:56.036Z",
    "sourceSha": "ecb278cb8ee2b341",
-   "bytes": 2273410,
-   "gzBytes": 398685,
+   "bytes": 2232264,
+   "gzBytes": 404569,
    "waterway": true,
    "landscape": true,
-   "elevation": false,
+   "elevation": true,
    "trimmed": {
-    "buildings": 10026
+    "buildings": 10314
    }
   },
   "204": {
-   "bakedAt": "2026-12-12T16:30:44.689Z",
+   "bakedAt": "2026-12-14T20:39:12.076Z",
    "sourceSha": "2465ddde0d6db119",
-   "bytes": 1346828,
-   "gzBytes": 230367,
+   "bytes": 1354249,
+   "gzBytes": 232511,
    "waterway": true,
    "landscape": true,
    "elevation": false
   },
   "205": {
-   "bakedAt": "2026-12-12T16:22:19.549Z",
+   "bakedAt": "2026-12-14T20:40:25.683Z",
    "sourceSha": "23e4a0d3eeabc25b",
-   "bytes": 2489075,
-   "gzBytes": 418782,
-   "waterway": true,
-   "landscape": true,
-   "elevation": true,
-   "trimmed": {
-    "buildings": 4290
-   }
-  },
-  "209": {
-   "bakedAt": "2026-12-12T14:24:25.807Z",
-   "sourceSha": "e7b8de70624a0325",
-   "bytes": 5549954,
-   "gzBytes": 852132,
+   "bytes": 2526606,
+   "gzBytes": 422253,
    "waterway": false,
    "landscape": true,
    "elevation": false,
    "trimmed": {
-    "buildings": 3488
+    "buildings": 867
+   }
+  },
+  "209": {
+   "bakedAt": "2026-12-14T22:16:32.912Z",
+   "sourceSha": "e7b8de70624a0325",
+   "bytes": 5707497,
+   "gzBytes": 920188,
+   "waterway": false,
+   "landscape": true,
+   "elevation": true,
+   "trimmed": {
+    "buildings": 12684
    }
   },
   "210": {
-   "bakedAt": "2026-12-12T14:21:33.949Z",
+   "bakedAt": "2026-12-14T21:07:42.056Z",
    "sourceSha": "de2e7d557e39dc63",
-   "bytes": 643481,
-   "gzBytes": 131177,
-   "waterway": true,
-   "landscape": true,
-   "elevation": false
-  },
-  "211": {
-   "bakedAt": "2026-12-13T06:40:30.261Z",
-   "sourceSha": "1648ce6140583b67",
-   "bytes": 432721,
-   "gzBytes": 83060,
+   "bytes": 658089,
+   "gzBytes": 136364,
    "waterway": true,
    "landscape": true,
    "elevation": true
   },
+  "211": {
+   "bakedAt": "2026-12-14T21:09:44.286Z",
+   "sourceSha": "1648ce6140583b67",
+   "bytes": 385209,
+   "gzBytes": 68198,
+   "waterway": false,
+   "landscape": true,
+   "elevation": false
+  },
   "212": {
-   "bakedAt": "2026-12-12T15:44:41.580Z",
+   "bakedAt": "2026-12-14T22:42:46.376Z",
    "sourceSha": "ef3234809000a64b",
-   "bytes": 441482,
-   "gzBytes": 83175,
+   "bytes": 402185,
+   "gzBytes": 75808,
    "waterway": true,
    "landscape": true,
    "elevation": false
   },
   "213": {
-   "bakedAt": "2026-12-13T07:38:56.870Z",
+   "bakedAt": "2026-12-14T20:53:13.375Z",
    "sourceSha": "6f35753354564f9d",
-   "bytes": 431873,
-   "gzBytes": 81394,
+   "bytes": 399386,
+   "gzBytes": 70809,
    "waterway": true,
    "landscape": true,
    "elevation": false
   },
   "214": {
-   "bakedAt": "2026-12-12T16:38:03.534Z",
+   "bakedAt": "2026-12-14T21:57:00.513Z",
    "sourceSha": "8794bb357cefc215",
-   "bytes": 2366164,
-   "gzBytes": 409577,
+   "bytes": 2325629,
+   "gzBytes": 406928,
    "waterway": true,
+   "landscape": true,
+   "elevation": true
+  },
+  "215": {
+   "bakedAt": "2026-12-14T20:42:21.017Z",
+   "sourceSha": "c51c602640f44033",
+   "bytes": 2369899,
+   "gzBytes": 409770,
+   "waterway": false,
    "landscape": true,
    "elevation": false,
    "trimmed": {
-    "buildings": 345
-   }
-  },
-  "215": {
-   "bakedAt": "2026-12-12T16:30:12.396Z",
-   "sourceSha": "c51c602640f44033",
-   "bytes": 2362926,
-   "gzBytes": 409550,
-   "waterway": true,
-   "landscape": true,
-   "elevation": true,
-   "trimmed": {
-    "buildings": 75
+    "buildings": 72
    }
   },
   "216": {
-   "bakedAt": "2026-12-12T14:30:50.092Z",
+   "bakedAt": "2026-12-14T20:46:54.097Z",
    "sourceSha": "81e2dba8680b123c",
-   "bytes": 2366163,
-   "gzBytes": 409564,
-   "waterway": true,
+   "bytes": 2365058,
+   "gzBytes": 409756,
+   "waterway": false,
    "landscape": true,
    "elevation": false,
    "trimmed": {
-    "buildings": 345
+    "buildings": 329
    }
   },
   "217": {
-   "bakedAt": "2026-12-12T14:29:59.876Z",
+   "bakedAt": "2026-12-14T23:18:36.566Z",
    "sourceSha": "58ff9d2e056a4177",
-   "bytes": 1077811,
-   "gzBytes": 212486,
-   "waterway": false,
+   "bytes": 1025184,
+   "gzBytes": 205206,
+   "waterway": true,
    "landscape": true,
    "elevation": true
   },
   "218": {
-   "bakedAt": "2026-12-12T14:30:27.545Z",
+   "bakedAt": "2026-12-14T21:16:06.863Z",
    "sourceSha": "3294d07d12f1d1e4",
-   "bytes": 1011494,
-   "gzBytes": 197569,
+   "bytes": 1041835,
+   "gzBytes": 207092,
+   "waterway": false,
+   "landscape": true,
+   "elevation": true
+  },
+  "219": {
+   "bakedAt": "2026-12-14T21:18:01.001Z",
+   "sourceSha": "3fe5879c4636153f",
+   "bytes": 792686,
+   "gzBytes": 132681,
    "waterway": true,
    "landscape": true,
    "elevation": false
   },
-  "219": {
-   "bakedAt": "2026-12-13T06:45:13.100Z",
-   "sourceSha": "3fe5879c4636153f",
-   "bytes": 1029189,
-   "gzBytes": 203257,
+  "227": {
+   "bakedAt": "2026-12-14T22:44:07.344Z",
+   "sourceSha": "1ab781fa58c5365d",
+   "bytes": 899803,
+   "gzBytes": 179217,
    "waterway": true,
    "landscape": true,
-   "elevation": true
-  },
-  "227": {
-   "bakedAt": "2026-12-13T07:42:31.426Z",
-   "sourceSha": "1ab781fa58c5365d",
-   "bytes": 693280,
-   "gzBytes": 118572,
-   "waterway": true,
-   "landscape": false,
    "elevation": false
   },
   "228": {
