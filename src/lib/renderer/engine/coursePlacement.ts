@@ -75,8 +75,13 @@ export const COURSE_FURNITURE_MODELS: readonly SceneryModelId[] = [
   'c08-bridge-cantilever',
 ];
 
+/** #1410 (RR-13) FR2 — how far along the route a race's finish line sits (1 = the route's end). */
+export const raceFinishProgress = (raceCourse: RaceCourse | undefined, totalDistanceMeters: number): number =>
+  raceCourse && totalDistanceMeters > 0 ? Math.min(1, raceCourse.distanceM / totalDistanceMeters) : 1;
+
 export interface CoursePlacementInput {
-  opts: { route?: unknown; routeId?: string | undefined };
+  /** `raceCourse` (#1410, RR-13 FR2, FR3): a race's own start, boards, lane buoys and finish replace the route's marks. */
+  opts: { route?: unknown; routeId?: string | undefined; raceCourse?: RaceCourse | undefined };
   routeCurve: RouteCurve;
   totalDistanceMeters: number;
   waterEdgesForProgress: ((progress: number) => { left: number; right: number }) | undefined;
@@ -96,8 +101,6 @@ export interface CoursePlacementInput {
   extraFurniture?: (composed: readonly { modelId: string; progress: number; bankSide: 'left' | 'right' | 'centre' }[]) => Furniture[];
   /** #1323 — the bridge approach ramps (`planCourseRamps`): drawn, and kept clear of other scenery. */
   ramps?: CourseRamps;
-  /** #1410 (RR-13) FR2, FR3 — a race: its own start, boards, lane buoys and finish replace the route's marks. */
-  raceCourse?: RaceCourse | undefined;
 }
 
 export interface CoursePlacement {
@@ -203,7 +206,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     },
     routeId: opts.routeId ?? null,
     extras: [...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])],
-    ...(input.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, input.raceCourse) } : {}),
+    ...(opts.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, opts.raceCourse) } : {}),
   });
   const byModel = new Map<SceneryModelId, Mat4[]>();
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
