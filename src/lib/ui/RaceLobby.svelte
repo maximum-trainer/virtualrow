@@ -3,13 +3,17 @@
   have picked (Dan 12-12: any route), share its link, join it (signed-in
   rowers only; the masters category is picked here when handicaps are on),
   and, as host, call the start. Once "Go" is set, `onRide` takes everyone to
-  the row screen, where the start is called on server time.
+  the row screen, where the start is called on server time. #1403 (RR-06) —
+  only while the race is on and the rower's crew is not done; a finished or
+  abandoned race, a crew that is done and a host who did not enter see the
+  results table (or the live order) instead.
 -->
 <script lang="ts">
   import { MASTERS_CATEGORIES, CATEGORY_AGES, type MastersCategory, type ScullClass } from '../domain/mastersHandicap';
   import { RACE_DEFAULT_METRES, MAX_LANES } from '../domain/race';
   import type { RaceKind } from '../adapters/raceApiClient';
   import type { RaceStore } from './raceStore.svelte';
+  import RaceResults from './RaceResults.svelte';
 
   interface Props {
     store: RaceStore;
@@ -23,9 +27,11 @@
     defaultName: string;
     onRide: () => void;
     onPickRoute: () => void;
+    /** #1403 FR6 — open another race (the one "Row it again" made, or the one announced). */
+    onOpenRace?: ((raceId: string) => void) | undefined;
   }
 
-  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute }: Props = $props();
+  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, onOpenRace }: Props = $props();
 
   let kind = $state<RaceKind>('regatta');
   let distanceM = $state(RACE_DEFAULT_METRES);
@@ -41,10 +47,13 @@
   $effect(() => {
     if (store.race && signedIn) store.connect();
   });
-  // Everyone goes to the water once the host has called the start.
+  // Every crew still in the race goes to the water once the host has called the start (#1403 FR1).
   $effect(() => {
-    if (store.goAtMs !== null && store.entered) onRide();
+    if (store.state === 'racing' && store.entered && !store.myCrewDone) onRide();
   });
+  const showResults = $derived(
+    store.state === 'finished' || store.state === 'abandoned' || (store.state === 'racing' && (!store.entered || store.myCrewDone)),
+  );
 
   const create = async () => {
     if (!route) return;
@@ -103,7 +112,9 @@
         <button type="button" onclick={() => void copyLink()} data-testid="race-copy-link">Copy race link</button>
         {#if copied}<span role="status">Copied</span>{/if}
       </p>
-      {#if store.crews.length > 0}
+      {#if showResults}
+        <!-- #1403 — the results table below lists the crews. -->
+      {:else if store.crews.length > 0}
         <p class="race-lobby-note" data-testid="race-count">{store.crews.length} of {store.capacity} {race.kind === 'regatta' ? 'lanes' : 'places'}</p>
         <ol class="race-lobby-entries" data-testid="race-entries">
           {#each store.crews as entry (entry.id)}
@@ -153,8 +164,11 @@
       {#if store.isHost && (store.state === 'open' || store.state === 'racing')}
         <button type="button" class="race-lobby-link" onclick={() => store.abandon()} data-testid="race-abandon">Call the race off</button>
       {/if}
-      {#if store.live?.abandoned}
+      {#if store.state === 'abandoned'}
         <p class="race-lobby-note" data-testid="race-abandoned">The host called this race off.</p>
+      {/if}
+      {#if showResults}
+        <RaceResults {store} onOpen={(id) => onOpenRace?.(id)} />
       {/if}
     </div>
   {/if}

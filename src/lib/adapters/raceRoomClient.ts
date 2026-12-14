@@ -53,6 +53,8 @@ export interface RaceRoomState {
   readonly finished: boolean;
   /** #1398 FR6 — the host called the race off. */
   readonly abandoned?: boolean;
+  /** #1403 (RR-06) FR6 — the next race "Row it again" created. */
+  readonly nextRaceId?: string | null;
   readonly crews: readonly RaceCrewSnapshot[];
   readonly standings: readonly Standing[];
 }
@@ -65,7 +67,8 @@ export type RaceRoomEvent =
   | { readonly kind: 'dns'; readonly crewId: string }
   | { readonly kind: 'dnf'; readonly crewId: string }
   | { readonly kind: 'race-abandoned' }
-  | { readonly kind: 'under-review'; readonly crewId: string };
+  | { readonly kind: 'under-review'; readonly crewId: string }
+  | { readonly kind: 'next-race'; readonly raceId: string; readonly by: string };
 
 type WsCtor = new (url: string, protocols?: string | string[]) => WebSocketLike;
 
@@ -99,10 +102,12 @@ export interface RaceRoomConnection {
   start(): void;
   /** #1398 FR6 — the host calls the race off. */
   abandon(): void;
+  /** #1403 FR6 — tell the room the next race's id (after the finish). */
+  announce(raceId: string): void;
   close(): void;
 }
 
-const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned', 'under-review']);
+const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned', 'under-review', 'next-race']);
 
 const isState = (v: Record<string, unknown>): boolean => v['kind'] === 'state' && Array.isArray(v['crews']);
 
@@ -240,6 +245,7 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
     },
     start: () => send({ kind: 'start' }),
     abandon: () => send({ kind: 'abandon' }),
+    announce: (raceId) => send({ kind: 'announce', raceId }),
     close() {
       if (closed) return;
       closed = true;
