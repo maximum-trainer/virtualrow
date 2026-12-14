@@ -1,6 +1,6 @@
 // #1411 (RR-14) FR1, FR4 — the row screen's ready signal and spoken start call.
 import { describe, expect, it } from 'vitest';
-import { crewReady, startCallStage, startCallWords } from '../lib/ui/raceStartCalls';
+import { crewReady, demoHeldForRace, startCallStage, startCallWords } from '../lib/ui/raceStartCalls';
 
 describe('#1411 crewReady (FR1)', () => {
   it('needs the monitor and the start area loaded', () => {
@@ -24,5 +24,18 @@ describe('#1411 the spoken start call (FR4)', () => {
   it('does not shout "Go" at a crew that joins the race already under way', () => {
     expect(startCallWords('none', 'go')).toBeNull();
     expect(startCallWords('to-start', 'none')).toBeNull();
+  });
+});
+
+describe('#1411 FR5 the demo rower sits still until "Go"', () => {
+  it('holds while linked to a race and before my "Go", and after a recall', () => {
+    expect(demoHeldForRace({ linked: true, done: false, phase: 'waiting' })).toBe(true);
+    expect(demoHeldForRace({ linked: true, done: false, phase: 'attention' })).toBe(true);
+    expect(demoHeldForRace({ linked: true, done: false, phase: 'go' })).toBe(false);
+  });
+
+  it('never holds a solo row, or a crew that is done', () => {
+    expect(demoHeldForRace({ linked: false, done: false, phase: 'waiting' })).toBe(false);
+    expect(demoHeldForRace({ linked: true, done: true, phase: 'waiting' })).toBe(false);
   });
 });

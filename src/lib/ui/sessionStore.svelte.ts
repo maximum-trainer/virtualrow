@@ -322,6 +322,16 @@ export class SessionStore {
     }
   }
 
+  /**
+   * #1411 (RR-14) FR5 — a race holds the simulated rower still at the start
+   * until its "Go", as a real crew sits; otherwise the demo would always
+   * false-start. Only a demo row is touched.
+   */
+  holdDemo(held: boolean): void {
+    if (!this.isDemoMode) return;
+    this.#deps.pm5Simulator.updateSettings({ isRowing: !held });
+  }
+
   /** The shell's session bridge calls these on the window session events. */
   onSessionStarted(): void {
     this.sessionActive = true;

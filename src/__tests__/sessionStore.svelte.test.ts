@@ -186,6 +186,17 @@ describe('SessionStore', () => {
     );
   });
 
+  it('#1411 (RR-14) FR5 — a race holds the demo rower still until "Go"; a real monitor is never touched', () => {
+    store.holdDemo(true);
+    expect(deps.pm5Simulator.updateSettings).not.toHaveBeenCalled();
+    store.startDemo(route(), true, true);
+    vi.mocked(deps.pm5Simulator.updateSettings).mockClear();
+    store.holdDemo(true);
+    expect(deps.pm5Simulator.updateSettings).toHaveBeenLastCalledWith({ isRowing: false });
+    store.holdDemo(false);
+    expect(deps.pm5Simulator.updateSettings).toHaveBeenLastCalledWith({ isRowing: true });
+  });
+
   it('starts a demo only when allowed, bringing the simulators up', () => {
     store.startDemo(route(), true, false);
     expect(deps.workoutService.startSession).not.toHaveBeenCalled();
