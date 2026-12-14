@@ -263,7 +263,8 @@
       intensity: ride.strokeIntensity,
       startPhase: ride.startSequence.phase,
       countdown: ride.startSequence.countdown,
-      finished: ride.finish !== null,
+      // #1410 (RR-13) FR4 — my crew over the race line sounds the horn once, too.
+      finished: ride.finish !== null || raceStore.myResult !== null,
     });
   });
 

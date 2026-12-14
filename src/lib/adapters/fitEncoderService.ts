@@ -683,9 +683,17 @@ function buildLaps(session: WorkoutSession): Lap[] {
     !!session.structuredWorkoutId &&
     !!session.intervalBoundaries &&
     session.intervalBoundaries.length > 0;
+  // #1410 (RR-13) FR5 — a race is a lap of its own: the paddle up before it,
+  // the race itself, and the row after it.
+  const race = !useIntervals && session.race && session.race.endSeconds > session.race.startSeconds ? session.race : null;
   const boundaries: Array<{ time: number; distance: number; intensity?: 'active' | 'rest'; snap?: Split }> = useIntervals
     ? session.intervalBoundaries!.map((b) => ({ time: b.time, distance: b.distance, intensity: b.intensity }))
-    : session.splits.map((s) => ({ time: s.time, distance: s.distance, snap: s }));
+    : race
+      ? [
+          ...(race.startSeconds >= 1 ? [{ time: race.startSeconds, distance: race.startDistance }] : []),
+          { time: race.endSeconds, distance: race.endDistance },
+        ]
+      : session.splits.map((s) => ({ time: s.time, distance: s.distance, snap: s }));
 
   if (boundaries.length === 0) {
     return [{
