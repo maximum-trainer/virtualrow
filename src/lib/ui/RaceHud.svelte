@@ -45,6 +45,14 @@
     <p class="race-call race-call--go" role="status" data-testid="race-call">Go!</p>
   {/if}
 
+  {#if store.live.abandoned}
+    <p class="race-notice" role="alert" data-testid="race-abandoned">The host called the race off.</p>
+  {:else if store.notice?.kind === 'out'}
+    <p class="race-notice" role="alert" data-testid="race-out">
+      {store.notice.outcome === 'dns' ? 'Did not start: no reading reached the race in time.' : 'Did not finish: no progress for 60 s.'}
+    </p>
+  {/if}
+
   {#if store.notice?.kind === 'false-start' && !store.live.finished}
     <p class="race-notice" role="alert" data-testid="race-false-start">
       {store.notice.mine ? 'False start: you moved before Go.' : `False start: ${store.notice.name}.`}
@@ -53,7 +61,7 @@
   {/if}
 
   <aside class="race-standings" data-testid="race-standings" aria-label="Race standings">
-    <h2>{store.live.finished ? 'Result' : 'Race'}</h2>
+    <h2>{store.live.abandoned ? 'Abandoned' : store.live.finished ? 'Result' : 'Race'}</h2>
     <ol>
       {#each rows as row (row.id)}
         <li class:race-standings-mine={row.mine} data-testid="race-standing">
@@ -62,6 +70,10 @@
           <span class="race-standings-gap">
             {#if row.crew?.excluded}
               excl.
+            {:else if row.crew?.outcome === 'dnf'}
+              <span data-testid="race-dnf">DNF</span>
+            {:else if row.crew?.outcome === 'dns'}
+              <span data-testid="race-dns">DNS</span>
             {:else if row.crew?.finishSeconds != null}
               {#if store.race.handicaps && row.crew.adjustedSeconds != null}
                 <span data-testid="race-adjusted">{formatTime(row.crew.adjustedSeconds)}</span>

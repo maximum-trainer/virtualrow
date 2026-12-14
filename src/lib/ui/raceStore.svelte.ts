@@ -21,7 +21,10 @@ import type { RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../adapte
 export type RaceNotice =
   | { readonly kind: 'false-start'; readonly mine: boolean; readonly name: string; readonly excluded: boolean }
   | { readonly kind: 'rejected' }
-  | { readonly kind: 'finished' };
+  | { readonly kind: 'finished' }
+  /** #1398 (RR-01) — my crew was judged DNS or DNF. */
+  | { readonly kind: 'out'; readonly outcome: 'dns' | 'dnf' }
+  | { readonly kind: 'abandoned' };
 
 export interface RaceStoreDeps {
   readonly api: RaceApiClient | null;
@@ -204,11 +207,20 @@ export class RaceStore {
       this.notice = { kind: 'rejected' };
     } else if (e.kind === 'race-finished') {
       this.notice = { kind: 'finished' };
+    } else if ((e.kind === 'dns' || e.kind === 'dnf') && e.crewId === this.race?.you) {
+      this.notice = { kind: 'out', outcome: e.kind };
+    } else if (e.kind === 'race-abandoned') {
+      this.notice = { kind: 'abandoned' };
     }
   }
 
   start(): void {
     if (this.isHost) this.#conn?.start();
+  }
+
+  /** #1398 FR6 — the host calls an open or running race off. */
+  abandon(): void {
+    if (this.isHost) this.#conn?.abandon();
   }
 
   /** Call each frame: refreshes server time. */
@@ -238,7 +250,7 @@ export class RaceStore {
 
   get holdBoat(): boolean {
     const go = this.myGoAtMs;
-    return go === null || this.serverNowMs < go || this.mine?.excluded === true;
+    return go === null || this.serverNowMs < go || this.mine?.excluded === true || (this.mine?.outcome ?? null) !== null;
   }
 
   /**
@@ -253,7 +265,7 @@ export class RaceStore {
     const me = live.crews.find((c) => c.id === race.you);
     const myOffset = me?.lane ? (lanes[me.lane - 1] ?? 0) : 0;
     return live.crews
-      .filter((c) => c.id !== race.you && !c.excluded)
+      .filter((c) => c.id !== race.you && !c.excluded && (c.outcome ?? null) === null)
       .map((c, i): RemoteRower => {
         const track = this.#tracks.get(c.id);
         return {

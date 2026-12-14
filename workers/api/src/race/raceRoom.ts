@@ -9,7 +9,8 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { loadRace, recordCrew, recordGoAt, recordStart, recordState } from './races';
-import { newSession, roomStep, snapshot, type RaceEvent, type RaceSession } from './raceSession';
+import { newSession, nextDeadlineMs, upgradeSession, roomStep, snapshot, type CrewState, type RaceEvent, type RaceSession, type RoomInput } from './raceSession';
+import type { EntryStatus } from './races';
 
 export interface RaceRoomEnv {
   DB?: D1Database;
@@ -24,6 +25,7 @@ interface Attachment {
 export type RaceClientMessage =
   | { kind: 'ping'; sentMs: number }
   | { kind: 'start' }
+  | { kind: 'abandon' }
   | { kind: 'reading'; metres: number; paceSPer500: number | null };
 
 export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
@@ -31,6 +33,7 @@ export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
   const m = v as Record<string, unknown>;
   if (m['kind'] === 'ping' && typeof m['sentMs'] === 'number' && Number.isFinite(m['sentMs'])) return { kind: 'ping', sentMs: m['sentMs'] };
   if (m['kind'] === 'start') return { kind: 'start' };
+  if (m['kind'] === 'abandon') return { kind: 'abandon' };
   if (m['kind'] === 'reading' && typeof m['metres'] === 'number' && Number.isFinite(m['metres']) && m['metres'] >= 0) {
     const pace = m['paceSPer500'];
     return { kind: 'reading', metres: m['metres'], paceSPer500: typeof pace === 'number' && Number.isFinite(pace) ? pace : null };
@@ -39,6 +42,10 @@ export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
 };
 
 const SESSION_KEY = 'session';
+
+/** #1398 FR5 — the status D1 keeps per entry. */
+const entryStatus = (c: CrewState): EntryStatus | null =>
+  c.excluded ? 'excluded' : c.finishSeconds !== null ? 'finished' : c.outcome;
 
 export class RaceRoom {
   readonly #state: DurableObjectState;
@@ -108,24 +115,46 @@ export class RaceRoom {
     }
     const session = await this.#loadSession(att.raceId);
     if (!session) return;
-    const step = roomStep(session, att.userId, message, now);
-    if (step.session === session) return;
+    await this.#apply(session, att.userId, message, now, ws);
+  }
+
+  /**
+   * #1398 FR4 — the Durable Object alarm: judge DNS / DNF / the time limit
+   * with no socket open, write the result, and set the next alarm.
+   */
+  async alarm(): Promise<void> {
+    const stored = await this.#state.storage.get<RaceSession>(SESSION_KEY);
+    if (!stored) return;
+    await this.#apply(upgradeSession(stored), '', { kind: 'tick' }, this.#now(), null);
+  }
+
+  async #apply(session: RaceSession, userId: string, message: RoomInput, now: number, ws: WebSocket | null): Promise<void> {
+    const step = roomStep(session, userId, message, now);
+    if (step.session === session) {
+      await this.#arm(session);
+      return;
+    }
     const next = step.session;
     await this.#save(next);
-    if (step.started) {
-      if (this.#env.DB && next.goAtMs !== null) {
-        await recordStart(
-          this.#env.DB,
-          next.raceId,
-          next.goAtMs,
-          next.crews.map((c) => ({ userId: c.id, lane: c.lane, startOrder: c.startOrder })),
-        );
-      }
-    } else {
-      await this.#persist(next, step.events);
+    if (step.started && this.#env.DB && next.goAtMs !== null) {
+      await recordStart(
+        this.#env.DB,
+        next.raceId,
+        next.goAtMs,
+        next.crews.map((c) => ({ userId: c.id, lane: c.lane, startOrder: c.startOrder })),
+      );
     }
-    for (const e of step.toSender) this.#send(ws, e);
+    await this.#persist(next, step.events);
+    await this.#arm(next);
+    if (ws) for (const e of step.toSender) this.#send(ws, e);
     for (const m of step.broadcast) this.#broadcast(m);
+  }
+
+  /** #1398 FR4 — keep one alarm set for the race's next deadline. */
+  async #arm(session: RaceSession): Promise<void> {
+    const at = nextDeadlineMs(session);
+    if (at === null) await this.#state.storage.deleteAlarm();
+    else await this.#state.storage.setAlarm(at);
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
@@ -145,13 +174,14 @@ export class RaceRoom {
   }
 
   async #loadSession(raceId: string): Promise<RaceSession | null> {
-    const stored = await this.#state.storage.get<RaceSession>(SESSION_KEY);
+    const raw = await this.#state.storage.get<RaceSession>(SESSION_KEY);
+    const stored = raw ? upgradeSession(raw) : undefined;
     // Before the start, re-read the entries so late joiners are in the draw.
     if (stored && stored.goAtMs !== null) return stored;
     if (!this.#env.DB) return stored ?? null;
     const loaded = await loadRace(this.#env.DB, raceId);
     if (!loaded) return null;
-    const session = newSession(
+    const fresh = newSession(
       {
         raceId,
         kind: loaded.race.kind,
@@ -161,6 +191,8 @@ export class RaceRoom {
       },
       loaded.entries.map((e) => ({ id: e.user_id, name: e.display_name, scullClass: e.scull_class, category: e.category })),
     );
+    // #1398 FR6 — an open race the host called off stays off.
+    const session = loaded.race.state === 'abandoned' ? { ...fresh, abandoned: true } : fresh;
     await this.#save(session);
     return session;
   }
@@ -178,6 +210,10 @@ export class RaceRoom {
         await recordState(db, session.raceId, 'finished');
         continue;
       }
+      if (e.kind === 'race-abandoned') {
+        await recordState(db, session.raceId, 'abandoned');
+        continue;
+      }
       if (e.kind === 'false-start') await recordGoAt(db, session.raceId, e.goAtMs);
       const crew = session.crews.find((c) => c.id === e.crewId);
       if (!crew) continue;
@@ -186,6 +222,7 @@ export class RaceRoom {
         excluded: crew.excluded,
         finishSeconds: crew.finishSeconds,
         adjustedSeconds: crew.adjustedSeconds,
+        status: entryStatus(crew),
       });
     }
   }

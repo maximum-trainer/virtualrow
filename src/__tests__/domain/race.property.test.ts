@@ -8,6 +8,7 @@ import {
   MIN_LANE_SPACING_M,
   PREFERRED_LANE_SPACING_M,
   checkReading,
+  raceTimeLimitMs,
   drawLanes,
   estimateClockOffset,
   headStartOffsetSeconds,
@@ -218,6 +219,56 @@ describe('#1143 FR5 impossible pace', () => {
         const prev = { t, metres: 1000 };
         const next = { t: t + dt, metres: 1000 + f * MAX_PLAUSIBLE_SPEED_MPS * dt };
         expect(checkReading(prev, next, 500 / (f * MAX_PLAUSIBLE_SPEED_MPS + 0.01) + 0.5).ok).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('#1398 (RR-01) FR7 standings with DNS and DNF', () => {
+  it('places finishers, then racing crews, then DNF, DNS and excluded without positions', () => {
+    const out = standings(
+      [
+        { id: 'x', metres: 300, finishSeconds: null, excluded: true },
+        { id: 's', metres: 0, finishSeconds: null, outcome: 'dns' },
+        { id: 'f', metres: 400, finishSeconds: null, outcome: 'dnf' },
+        { id: 'r', metres: 900, finishSeconds: null },
+        { id: 'w', metres: 2000, finishSeconds: 400 },
+      ],
+      420,
+    );
+    expect(out.map((o) => [o.id, o.position])).toEqual([
+      ['w', 1],
+      ['r', 2],
+      ['f', null],
+      ['s', null],
+      ['x', null],
+    ]);
+  });
+
+  it('law: positions are 1..k for exactly the crews still in the race', () => {
+    const crew = fc.record({
+      metres: fc.nat(3000),
+      finishSeconds: fc.option(fc.double({ min: 1, max: 900, noNaN: true }), { nil: null }),
+      outcome: fc.constantFrom<'dns' | 'dnf' | null>(null, 'dns', 'dnf'),
+      excluded: fc.boolean(),
+    });
+    fc.assert(
+      fc.property(fc.array(crew, { maxLength: 12 }), (cs) => {
+        const out = standings(cs.map((c, i) => ({ id: String(i), ...c })), 100);
+        const inRace = cs.filter((c) => !c.excluded && !c.outcome).length;
+        expect(out).toHaveLength(cs.length);
+        expect(out.slice(0, inRace).map((o) => o.position)).toEqual(Array.from({ length: inRace }, (_, i) => i + 1));
+        expect(out.slice(inRace).every((o) => o.position === null)).toBe(true);
+      }),
+    );
+  });
+
+  it('law: the time limit is at least 10 minutes and allows 2.5 m/s three times over', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 100, max: 42195 }), (d) => {
+        const ms = raceTimeLimitMs(d);
+        expect(ms).toBeGreaterThanOrEqual(600_000);
+        expect(ms).toBeGreaterThanOrEqual((3 * d * 1000) / 2.5 - 1e-6);
       }),
     );
   });

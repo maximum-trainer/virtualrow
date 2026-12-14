@@ -67,4 +67,39 @@ describe('RaceHud.svelte (#1143)', () => {
     const s = await storeWith({ crews: [crew('me', { excluded: true, falseStarts: 2 })] }, 9_000);
     expect(render(RaceHud, { store: s }).getByTestId('race-excluded')).toBeTruthy();
   });
+
+  it('#1398 FR7 — shows DNF and DNS beside the crew, after finishers and before excluded', async () => {
+    const s = await storeWith(
+      {
+        finished: true,
+        crews: [
+          crew('me', { metres: 1000, finishSeconds: 200 }),
+          crew('b', { metres: 300, outcome: 'dnf' }),
+          crew('c', { outcome: 'dns' }),
+          crew('d', { excluded: true }),
+        ],
+        standings: [
+          { id: 'me', position: 1, gapMetres: 0, gapSeconds: null },
+          { id: 'b', position: null, gapMetres: 0, gapSeconds: null },
+          { id: 'c', position: null, gapMetres: 0, gapSeconds: null },
+          { id: 'd', position: null, gapMetres: 0, gapSeconds: null },
+        ],
+      },
+      400_000,
+    );
+    const v = render(RaceHud, { store: s });
+    const rows = v.getAllByTestId('race-standing').map((r) => r.textContent ?? '');
+    expect(rows[1]).toContain('DNF');
+    expect(rows[2]).toContain('DNS');
+    expect(rows[3]).toContain('excl.');
+    expect(v.getByRole('heading').textContent).toBe('Result');
+  });
+
+  it('#1398 FR6 — an abandoned race says so', async () => {
+    const s = await storeWith({ abandoned: true, crews: [crew('me')] }, 20_000);
+    const v = render(RaceHud, { store: s });
+    expect(v.getByTestId('race-abandoned')).toBeTruthy();
+    expect(v.getByRole('heading').textContent).toBe('Abandoned');
+  });
 });
+

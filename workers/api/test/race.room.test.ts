@@ -31,7 +31,10 @@ class FakeState {
   readonly storage = {
     get: async <T>(k: string): Promise<T | undefined> => structuredClone(this.#data.get(k)) as T | undefined,
     put: async (k: string, v: unknown): Promise<void> => void this.#data.set(k, structuredClone(v)),
+    setAlarm: async (at: number): Promise<void> => void (this.alarmAt = at),
+    deleteAlarm: async (): Promise<void> => void (this.alarmAt = null),
   };
+  alarmAt: number | null = null;
   #sockets: FakeSocket[] = [];
   acceptWebSocket(ws: FakeSocket): void {
     this.#sockets.push(ws);
@@ -111,6 +114,11 @@ describe('#1143 RaceRoom', () => {
     const go = now + START_LEAD_MS;
     now = go - 100;
     await say(r, ada, { kind: 'reading', metres: 0, paceSPer500: null });
+    // #1398 — readings keep coming (a 99 s silence would make Ada DNS / DNF).
+    for (let t = 1; t <= 98; t++) {
+      now = go + t * 1000;
+      await say(r, ada, { kind: 'reading', metres: t * 5, paceSPer500: 100 });
+    }
     now = go + 99_000;
     await say(r, ada, { kind: 'reading', metres: 495, paceSPer500: 100 });
     now = go + 100_000;
@@ -126,5 +134,60 @@ describe('#1143 RaceRoom', () => {
     expect(parseClientMessage({ kind: 'reading', metres: -1 })).toBeNull();
     expect(parseClientMessage({ kind: 'reading', metres: 3, paceSPer500: 'x' })).toEqual({ kind: 'reading', metres: 3, paceSPer500: null });
     expect(parseClientMessage({ kind: 'nope' })).toBeNull();
+  });
+
+  it('#1398 Scenario: one crew stops — DNF after 60 s silent, race-finished broadcast, races.state finished', async () => {
+    raw.exec(`INSERT INTO race_entries (race_id, user_id, display_name, joined_at) VALUES ('${RACE}', 'x', 'Xan', 1)`);
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    const ada = await join(r, state, 'a');
+    const xan = await join(r, state, 'x');
+    await say(r, host, { kind: 'start' });
+    const go = now + START_LEAD_MS;
+    now = go - 100;
+    await say(r, ada, { kind: 'reading', metres: 0, paceSPer500: null });
+    await say(r, xan, { kind: 'reading', metres: 0, paceSPer500: null });
+    for (let t = 1; t <= 101; t++) {
+      now = go + t * 1000;
+      await say(r, ada, { kind: 'reading', metres: t * 5, paceSPer500: 100 });
+      if (t === 1) await say(r, xan, { kind: 'reading', metres: 4, paceSPer500: 120 });
+    }
+    // Xan has been silent since go + 1 s: the alarm is set for go + 61 s and has passed.
+    expect(host.frames('finish')).toHaveLength(1);
+    expect(host.frames('dnf')).toEqual([{ kind: 'dnf', crewId: 'x' }]);
+    expect(host.frames('race-finished')).toHaveLength(1);
+    expect((raw.prepare('SELECT state FROM races').get() as { state: string }).state).toBe('finished');
+    expect(raw.prepare("SELECT status FROM race_entries WHERE user_id = 'x'").get()).toEqual({ status: 'dnf' });
+    expect(raw.prepare("SELECT status FROM race_entries WHERE user_id = 'a'").get()).toEqual({ status: 'finished' });
+    expect(state.alarmAt).toBeNull();
+  });
+
+  it('#1398 Scenario: nobody is connected — the alarm closes the race at the time limit and D1 holds the result', async () => {
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    await say(r, host, { kind: 'start' });
+    const go = now + START_LEAD_MS;
+    expect(state.alarmAt).toBe(go + 30_000);
+    for (const ws of state.getWebSockets()) ws.close();
+    now = go + 30_000;
+    await r.alarm();
+    expect((raw.prepare('SELECT state FROM races').get() as { state: string }).state).toBe('finished');
+    expect(raw.prepare("SELECT status FROM race_entries WHERE user_id = 'a'").get()).toEqual({ status: 'dns' });
+    expect(state.alarmAt).toBeNull();
+  });
+
+  it('#1398 FR6 — the host abandons the race; D1 records abandoned', async () => {
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    const ada = await join(r, state, 'a');
+    await say(r, ada, { kind: 'abandon' });
+    expect((raw.prepare('SELECT state FROM races').get() as { state: string }).state).toBe('open');
+    await say(r, host, { kind: 'abandon' });
+    expect(ada.frames('race-abandoned')).toHaveLength(1);
+    expect(ada.frames('state').at(-1)!['abandoned']).toBe(true);
+    expect((raw.prepare('SELECT state FROM races').get() as { state: string }).state).toBe('abandoned');
+    // Re-reading the open race from D1 keeps it off: the host cannot start it.
+    await say(r, host, { kind: 'start' });
+    expect(ada.frames('state').at(-1)!['goAtMs']).toBeNull();
   });
 });

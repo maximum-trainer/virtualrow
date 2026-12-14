@@ -43,6 +43,8 @@ export interface EntryRow {
   finish_s: number | null;
   adjusted_s: number | null;
   joined_at: number;
+  /** #1398 — 'finished' | 'dns' | 'dnf' | 'excluded', NULL while racing. */
+  status?: string | null;
 }
 
 export interface RaceView {
@@ -72,7 +74,12 @@ export interface EntryView {
   excluded: boolean;
   finishSeconds: number | null;
   adjustedSeconds: number | null;
+  /** #1398 — 'finished' | 'dns' | 'dnf' | 'excluded', null while racing. */
+  status: EntryStatus | null;
 }
+
+export type EntryStatus = 'finished' | 'dns' | 'dnf' | 'excluded';
+const isEntryStatus = (v: unknown): v is EntryStatus => v === 'finished' || v === 'dns' || v === 'dnf' || v === 'excluded';
 
 const ROUTE_ID = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/;
 export const RACE_ID = /^[0-9a-f-]{36}$/;
@@ -104,6 +111,7 @@ export const entryView = (e: EntryRow): EntryView => ({
   excluded: e.excluded === 1,
   finishSeconds: e.finish_s,
   adjustedSeconds: e.adjusted_s,
+  status: isEntryStatus(e.status) ? e.status : null,
 });
 
 export async function loadRace(db: D1Database, raceId: string): Promise<{ race: RaceRow; entries: EntryRow[] } | null> {
@@ -215,11 +223,17 @@ export async function recordCrew(
   db: D1Database,
   raceId: string,
   userId: string,
-  outcome: { falseStarts: number; excluded: boolean; finishSeconds: number | null; adjustedSeconds: number | null },
+  outcome: {
+    falseStarts: number;
+    excluded: boolean;
+    finishSeconds: number | null;
+    adjustedSeconds: number | null;
+    status: EntryStatus | null;
+  },
 ): Promise<void> {
   await db
-    .prepare('UPDATE race_entries SET false_starts = ?, excluded = ?, finish_s = ?, adjusted_s = ? WHERE race_id = ? AND user_id = ?')
-    .bind(outcome.falseStarts, outcome.excluded ? 1 : 0, outcome.finishSeconds, outcome.adjustedSeconds, raceId, userId)
+    .prepare('UPDATE race_entries SET false_starts = ?, excluded = ?, finish_s = ?, adjusted_s = ?, status = ? WHERE race_id = ? AND user_id = ?')
+    .bind(outcome.falseStarts, outcome.excluded ? 1 : 0, outcome.finishSeconds, outcome.adjustedSeconds, outcome.status, raceId, userId)
     .run();
 }
 

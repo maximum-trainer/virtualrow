@@ -144,6 +144,12 @@
       {:else if race.state === 'open'}
         <p class="race-lobby-note" data-testid="race-waiting">Waiting for the host to start the race.</p>
       {/if}
+      {#if store.isHost && (race.state === 'open' || race.state === 'racing') && !store.live?.abandoned && !store.live?.finished}
+        <button type="button" class="race-lobby-link" onclick={() => store.abandon()} data-testid="race-abandon">Call the race off</button>
+      {/if}
+      {#if store.live?.abandoned}
+        <p class="race-lobby-note" data-testid="race-abandoned">The host called this race off.</p>
+      {/if}
     </div>
   {/if}
   {#if store.error}<p class="race-lobby-error" role="alert" data-testid="race-error">{store.error}</p>{/if}

@@ -1,6 +1,6 @@
 // #1143 — the live race state machine the RaceRoom runs (FR1–FR5).
 import { describe, expect, it } from 'vitest';
-import { applyReading, newSession, roomStep, snapshot, startRace, START_LEAD_MS, type RaceSession } from '../lib/domain/raceSession';
+import { applyReading, checkDeadlines, newSession, nextDeadlineMs, raceClosesAtMs, roomStep, snapshot, startRace, START_LEAD_MS, type RaceSession } from '../lib/domain/raceSession';
 
 const crews = [
   { id: 'a', name: 'Ada', scullClass: 'M1x', category: 'F' },
@@ -105,5 +105,98 @@ describe('#1414 roomStep (the rules the RaceRoom and the local simulator share)'
     const out = roomStep(s, 'nobody', { kind: 'reading', metres: 1, paceSPer500: null }, 0);
     expect(out.session).toBe(s);
     expect(out.broadcast).toEqual([]);
+  });
+});
+
+describe('#1398 (RR-01) DNS, DNF, time limit and abandon', () => {
+  const started = () => {
+    const s = startRace(base(), 0);
+    const go = s.goAtMs!;
+    // Both crews sit on the start before "Go".
+    let t = applyReading(s, 'a', go - 500, 0, null).session;
+    t = applyReading(t, 'b', go - 500, 0, null).session;
+    return { s: t, go };
+  };
+
+  it('Scenario: one crew stops — B is DNF 60 s after its last reading and the race finishes', () => {
+    const { s, go } = started();
+    let t = applyReading(s, 'a', go + 1000, 5, 100).session;
+    t = applyReading(t, 'b', go + 1000, 5, 100).session;
+    t = applyReading(t, 'a', go + 400_000, 1990, 100).session;
+    const fin = applyReading(t, 'a', go + 402_000, 2002, 100);
+    expect(fin.session.finished).toBe(false);
+    // B's last reading was at go + 1 s: DNF at go + 61 s, judged on the next clock check.
+    const judged = checkDeadlines(fin.session, go + 402_001);
+    expect(judged.events).toEqual([{ kind: 'dnf', crewId: 'b' }, { kind: 'race-finished' }]);
+    expect(judged.session.finished).toBe(true);
+    expect(snapshot(judged.session, go + 402_001).finished).toBe(true);
+  });
+
+  it('a reading inside the 60 s clears the DNF countdown; one that does not move the boat does not', () => {
+    const { s, go } = started();
+    let t = applyReading(s, 'a', go + 1000, 5, 100).session;
+    t = applyReading(t, 'a', go + 50_000, 200, 120).session;
+    expect(checkDeadlines(t, go + 100_000).session.crews.find((c) => c.id === 'a')!.outcome).toBeNull();
+    t = applyReading(t, 'a', go + 100_000, 200, null).session; // stopped, monitor still talking
+    expect(checkDeadlines(t, go + 110_001).session.crews.find((c) => c.id === 'a')!.outcome).toBe('dnf');
+  });
+
+  it('a crew with no accepted reading 30 s after its own Go is DNS', () => {
+    const { s, go } = started();
+    const t = applyReading(s, 'a', go + 1000, 5, 100).session;
+    expect(checkDeadlines(t, go + 29_999).events).toEqual([]);
+    expect(checkDeadlines(t, go + 30_000).events).toEqual([{ kind: 'dns', crewId: 'b' }]);
+    // A late reading from a DNS crew changes nothing.
+    const late = checkDeadlines(t, go + 30_000).session;
+    expect(applyReading(late, 'b', go + 31_000, 5, 100).session).toBe(late);
+  });
+
+  it('head races judge DNS from each crew’s own Go', () => {
+    const s = startRace(base({ kind: 'head' }), 0);
+    const second = s.crews.find((c) => c.startOrder === 1)!;
+    const first = s.crews.find((c) => c.startOrder === 0)!;
+    const t = applyReading(s, first.id, s.goAtMs! + 1000, 5, 100).session;
+    expect(checkDeadlines(t, s.goAtMs! + 35_000).events).toEqual([]);
+    expect(checkDeadlines(t, s.goAtMs! + 40_000).events).toEqual([{ kind: 'dns', crewId: second.id }]);
+  });
+
+  it('the time limit closes the race: max(10 min, 3 × distance / 2.5 m/s) after the last Go', () => {
+    const { s, go } = started();
+    expect(raceClosesAtMs(s)).toBe(go + 2400_000);
+    expect(raceClosesAtMs(startRace(base({ distanceM: 500 }), 0))).toBe(START_LEAD_MS + 600_000);
+    // Both keep rowing slowly but never reach the line.
+    let t = s;
+    for (let ms = 1000; ms <= 2400_000; ms += 30_000) {
+      t = applyReading(t, 'a', go + ms, ms / 1500, 300).session;
+      t = applyReading(t, 'b', go + ms, ms / 1600, 300).session;
+    }
+    const closed = checkDeadlines(t, go + 2400_000);
+    expect(closed.session.finished).toBe(true);
+    expect(closed.session.crews.map((c) => c.outcome)).toEqual(['dnf', 'dnf']);
+  });
+
+  it('nextDeadlineMs is the earliest pending clock, null before the start and after the finish', () => {
+    expect(nextDeadlineMs(base())).toBeNull();
+    const { s, go } = started();
+    expect(nextDeadlineMs(s)).toBe(go + 30_000);
+    const t = applyReading(applyReading(s, 'a', go + 2000, 8, 100).session, 'b', go + 3000, 8, 100).session;
+    expect(nextDeadlineMs(t)).toBe(go + 62_000);
+  });
+
+  it('the host abandons an open or running race; nobody else can', () => {
+    const s = base();
+    expect(roomStep(s, 'a', { kind: 'abandon' }, 0).session).toBe(s);
+    const off = roomStep(s, 'h', { kind: 'abandon' }, 0);
+    expect(off.session.abandoned).toBe(true);
+    expect(off.broadcast[0]).toEqual({ kind: 'race-abandoned' });
+    expect(off.broadcast.at(-1)).toMatchObject({ kind: 'state', abandoned: true });
+    expect(roomStep(off.session, 'h', { kind: 'start' }, 0).session).toBe(off.session);
+  });
+
+  it('the alarm tick judges the clocks and broadcasts only when something changed', () => {
+    const { s, go } = started();
+    expect(roomStep(s, '', { kind: 'tick' }, go + 1000).session).toBe(s);
+    const tick = roomStep(s, '', { kind: 'tick' }, go + 30_000);
+    expect(tick.broadcast.map((f) => f.kind)).toEqual(['dns', 'dns', 'race-finished', 'state']);
   });
 });

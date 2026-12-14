@@ -39,6 +39,22 @@ server rejects a reading faster than the 2,000 m indoor world record + 5 %
 shows positions with gaps in seconds and metres. A finish time is interpolated
 between the two readings either side of the line and shown to 0.1 s.
 
+## When a crew stops, drops out or never shows (#1398, RR-01)
+
+- A crew with no accepted reading 30 s after its own "Go" is **DNS**.
+- A started crew whose boat has not moved for 60 s is **DNF** (a monitor that
+  keeps talking while the rower sits still does not reset the clock).
+- The race closes at `max(10 min, 3 × distance / 2.5 m/s)` after the last
+  crew's "Go"; anyone still out is DNF.
+- The `RaceRoom` keeps a Durable Object alarm set for the next of these
+  deadlines, so a race closes with no socket open. D1 stores each entry's
+  `status` (`finished`, `dns`, `dnf`, `excluded`; migration 0010).
+- The race is finished when every crew is finished, excluded, DNS or DNF. The
+  live order lists DNF then DNS crews after the racing crews, before excluded
+  ones, without positions.
+- The host can call an open or running race off (**Call the race off** in the
+  lobby, message `{kind:'abandon'}`), which writes `abandoned`.
+
 ## Handicaps (FR4)
 
 Source: *World Rowing Masters Handicaps Calculator* (Handicaps_final.pdf, 11 May
