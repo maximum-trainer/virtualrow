@@ -49,7 +49,7 @@
 <RaceLobby
   {store}
   signedIn={auth.isAuthenticated || store.simulated}
-  route={routes.selectedRoute ? { id: routes.selectedRoute.id, name: routes.selectedRoute.name } : null}
+  route={routes.selectedRoute ? { id: routes.selectedRoute.id, name: routes.selectedRoute.name, lengthM: routes.selectedRoute.distance * 1000 } : null}
   {raceId}
   linkFor={(id) => `${page.url.origin}${base}/race?id=${encodeURIComponent(id)}`}
   defaultName={auth.user?.name ?? 'Sculler'}

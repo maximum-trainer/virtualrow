@@ -80,6 +80,19 @@ describe('RaceLobby.svelte (#1143)', () => {
     expect(v.getByTestId('race-count').textContent).toBe('1 of 3 lanes');
   });
 
+  it('#1410 (RR-13) Scenario: distance longer than the route — the lobby refuses and offers the route\'s length', async () => {
+    const a = api(race());
+    const v = render(RaceLobby, props(new RaceStore({ api: a, connect: null }), { route: { id: 'x', name: 'River X', lengthM: 6040 } }));
+    expect(v.getByTestId('race-route-length').textContent).toContain('6,000 m');
+    await fireEvent.input(v.getByTestId('race-distance'), { target: { value: '8000' } });
+    expect(v.getByTestId('race-too-long').textContent).toContain('only 6,000 m');
+    expect((v.getByTestId('race-create-submit') as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(v.getByTestId('race-use-route-length'));
+    expect(v.queryByTestId('race-too-long')).toBeNull();
+    await fireEvent.submit(v.getByTestId('race-create'));
+    expect(a.create).toHaveBeenCalledWith({ kind: 'regatta', routeId: 'x', routeName: 'River X', distanceM: 6000, handicaps: false, routeLengthM: 6040 });
+  });
+
   it('asks for boat and masters category when handicaps are on', async () => {
     const a = api(race({ handicaps: true, handicapVersion: 'WR 2026' }));
     const store = new RaceStore({ api: a, connect: null });

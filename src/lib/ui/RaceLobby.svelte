@@ -20,7 +20,7 @@
     store: RaceStore;
     signedIn: boolean;
     /** The route the rower has picked on the Routes screen, if any. */
-    route: { id: string; name: string } | null;
+    route: { id: string; name: string; lengthM?: number | undefined } | null;
     /** The race id from the link, if the rower followed one. */
     raceId: string | null;
     /** Where the race link points (this page, with ?id=). */
@@ -66,10 +66,15 @@
 
   // #1404 FR4 — a narrow river takes fewer regatta lanes; the race is capped there.
   const lanes = $derived(Math.min(MAX_LANES, lanesFor?.(distanceM) ?? MAX_LANES));
+  // #1410 (RR-13) FR1 — the course must fit the route: offer the route's length instead.
+  const routeMax = $derived(route?.lengthM !== undefined && route.lengthM >= 100 ? Math.floor(route.lengthM / 100) * 100 : null);
+  const tooLong = $derived(routeMax !== null && distanceM > routeMax);
   const create = async () => {
     if (!route) return;
+    if (tooLong) return;
     const capped = kind === 'regatta' && lanes < MAX_LANES ? { maxCrews: lanes } : {};
-    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...capped });
+    const length = route.lengthM !== undefined && route.lengthM >= 100 ? { routeLengthM: Math.floor(route.lengthM) } : {};
+    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...capped, ...length });
   };
 
   const join = async () => {
@@ -103,6 +108,7 @@
         Course:
         {#if route}
           <strong data-testid="race-route">{route.name}</strong>
+          {#if routeMax !== null}<span class="race-lobby-note" data-testid="race-route-length">({routeMax.toLocaleString('en-GB')} m long)</span>{/if}
         {:else}
           <button type="button" class="race-lobby-link" onclick={onPickRoute}>pick a route first</button>
         {/if}
@@ -112,12 +118,18 @@
         <label><input type="radio" bind:group={kind} value="regatta" data-testid="race-kind-regatta" /> Regatta: up to {MAX_LANES} lanes, side by side</label>
         <label><input type="radio" bind:group={kind} value="head" data-testid="race-kind-head" /> Head race: crews start 10 s apart, fastest time wins</label>
       </fieldset>
-      <label>Distance (m) <input type="number" min="100" max="42195" step="100" bind:value={distanceM} data-testid="race-distance" /></label>
+      <label>Distance (m) <input type="number" min="100" max={routeMax ?? 42195} step="100" bind:value={distanceM} data-testid="race-distance" /></label>
+      {#if tooLong && routeMax !== null}
+        <p class="race-lobby-note" role="alert" data-testid="race-too-long">
+          The route is only {routeMax.toLocaleString('en-GB')} m long.
+          <button type="button" class="race-lobby-link" onclick={() => (distanceM = routeMax)} data-testid="race-use-route-length">Race {routeMax.toLocaleString('en-GB')} m</button>
+        </p>
+      {/if}
       {#if kind === 'regatta' && lanes < MAX_LANES}
         <p class="race-lobby-note" data-testid="race-lanes-note">This river takes {lanes} {lanes === 1 ? 'lane' : 'lanes'} over {distanceM.toLocaleString('en-GB')} m.</p>
       {/if}
       <label><input type="checkbox" bind:checked={handicaps} data-testid="race-handicaps" /> World Rowing masters handicaps</label>
-      <button type="submit" class="btn-primary" disabled={!route || store.busy} data-testid="race-create-submit">Create race</button>
+      <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong} data-testid="race-create-submit">Create race</button>
     </form>
   {:else}
     {@const race = store.race}

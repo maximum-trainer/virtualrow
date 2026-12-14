@@ -80,6 +80,7 @@ export const raceErrorMessage = (e: RaceApiError): string => {
           'race-closed': 'This race has already started.',
           'unknown-race': 'That race link is not valid.',
           'category-required': 'Pick your boat and masters category: this race has handicaps on.',
+          'distance-exceeds-route': 'That race is longer than the route. Pick a shorter distance.',
         }[e.code] ?? 'The race server refused that.'
       );
   }
@@ -307,6 +308,7 @@ export class RaceStore {
       distanceM: old.distanceM,
       handicaps: old.handicaps,
       ...(old.maxCrews ? { maxCrews: old.maxCrews } : {}),
+      ...(old.routeLengthM ? { routeLengthM: old.routeLengthM } : {}),
     };
     // A crew that rowed the old race is entered in the new one as it was.
     const me = old.entries.find((e) => e.id === old.you);
