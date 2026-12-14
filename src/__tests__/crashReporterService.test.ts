@@ -145,7 +145,7 @@ describe('crashReporterService (#473)', () => {
     // A cyclic structure would blow up a JSON stringify; the service must
     // still return a result without throwing.
     const cyclic: Record<string, unknown> = { verdict: { crashed: true, reason: 'r' } };
-    cyclic.self = cyclic;
+    cyclic['self'] = cyclic;
     await expect(
       svc.reportCrash(cyclic as unknown as Partial<CrashPayload>),
     ).resolves.toEqual(expect.objectContaining({ submitted: expect.any(Boolean) }));

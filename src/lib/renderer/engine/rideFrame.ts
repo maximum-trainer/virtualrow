@@ -40,13 +40,13 @@ export interface RideFrame {
    * post-#542 cutover). Optional for backward-compat: the smoke pages pass
    * no frame and the engine falls back to the chase camera.
    */
-  view?: CameraView;
+  view?: CameraView | undefined;
   /**
    * The route is being looped (#647). When true, boat placement wraps
    * `distanceMeters` modulo the route length rather than clamping at the
    * finish, so the boat keeps rowing past the end into another lap.
    */
-  loop?: boolean;
+  loop?: boolean | undefined;
   /**
    * #955 D8 — starting direction along the route's canonical coordinate
    * order. +1 forward, -1 reverse. Optional: the smoke pages pass no frame
@@ -70,6 +70,8 @@ export interface RideFrame {
    * the engine then falls back to `elapsedSeconds` (old behaviour).
    */
   ghostElapsedSeconds?: number;
+  /** #1139 FR3 — yaw the hull swings off line during a structured rest. */
+  restYawRad?: number | undefined;
   /**
    * #1191 FR6 — one short label per ghost slot (index 0 is the HUD
    * ghost, 1..N are extras), shown floating above the hull when the

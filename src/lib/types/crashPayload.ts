@@ -107,3 +107,6 @@ export interface CrashPayload {
    */
   authFailure: AuthFailureDetail | null;
 }
+
+/** A partial payload as callers build it: any field may be missing or undefined (#892). */
+export type CrashPayloadInput = { [K in keyof CrashPayload]?: CrashPayload[K] | undefined };

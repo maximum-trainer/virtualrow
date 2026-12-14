@@ -36,6 +36,8 @@ export const BRIDGE_MODEL_FOR_KIND = {
   foot: 'c06-bridge-foot-suspension',
   lift: 'c07-bridge-dutch-lift',
   cantilever: 'c08-bridge-cantilever',
+  suspension: 'c09-bridge-suspension-road',
+  'cable-stayed': 'c10-bridge-cable-stayed',
 } as const;
 
 export interface SyntheticPlacementsInput {

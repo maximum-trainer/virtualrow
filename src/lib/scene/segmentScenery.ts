@@ -25,8 +25,8 @@ export const getSegmentSceneryProfile = (
   const clampedProgress = Math.max(0, Math.min(1, safeProgress));
   const nearestIndex = Math.round(clampedProgress * (segmentProfiles.length - 1));
   const segment = segmentProfiles[Math.min(nearestIndex, segmentProfiles.length - 1)];
-  const own = side === 'left' ? segment.leftSceneryProfile : side === 'right' ? segment.rightSceneryProfile : undefined;
-  return own ?? segment.sceneryProfile;
+  const own = side === 'left' ? segment!.leftSceneryProfile : side === 'right' ? segment!.rightSceneryProfile : undefined;
+  return own ?? segment!.sceneryProfile;
 };
 
 /** Baseline building height in scene units; profile heightRange multiplies this value. */

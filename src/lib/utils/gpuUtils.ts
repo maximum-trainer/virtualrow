@@ -147,7 +147,7 @@ export function describeUnmaskedRenderer(context: unknown): string | null {
 /** What a renderer tells us about the hardware it ended up on. */
 export interface RendererProfile {
   /** `renderer.capabilities.maxTextureSize`, where the backend exposes one. */
-  maxTextureSize?: number;
+  maxTextureSize?: number | undefined;
   /** The unmasked renderer string, where the browser discloses one. */
   renderer?: string | null;
 }

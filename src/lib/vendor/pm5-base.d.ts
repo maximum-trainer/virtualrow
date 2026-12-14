@@ -44,6 +44,12 @@ export interface PM5MessageData {
    * feeds this through `ForceCurveAssembler` to rebuild the per-stroke curve.
    */
   forceCurvePacket?: Uint8Array;
+  /** Raw bytes of one 0x0043 notification: force against handle travel (#1109 FR1). */
+  forceCurveDistancePacket?: Uint8Array;
+  /** Interval type from general-status (0x0031); 2 = rest. #1124. */
+  intervalType?: number;
+  /** Workout state from general-status (0x0031); 3 = interval rest. #1124. */
+  workoutState?: number;
   /** Interval count, from additional-status2 (0x0033). #999 FR1. */
   intervalCount?: number;
   /** Cumulative calories, from additional-status2. #999 FR1. */
@@ -132,6 +138,7 @@ export default class PM5 {
   // Exposed for the parser unit tests (#999 FR1). Not part of the production
   // surface the app calls — subscribe to `stroke-data` / `additional-status2`
   // and read the parsed values from the event payload instead.
+  _extractGeneralStatus(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
   _extractStrokeData(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
   _extractAdditionalStatus2(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;
   _extractEndOfWorkoutSummary(e: { target: { value: DataView } }, multiplexed?: boolean): PM5MessageData;

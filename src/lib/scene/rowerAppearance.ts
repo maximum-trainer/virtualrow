@@ -232,14 +232,14 @@ export const SLOT_PALETTE: Record<Exclude<AppearanceSlot, 'hat'>, readonly Palet
 
 const hexById = (palette: readonly PaletteOption[], id: string): string => {
   const entry = palette.find((option) => option.id === id);
-  return entry ? entry.hex : palette[0].hex;
+  return entry ? entry.hex : palette[0]!.hex;
 };
 
 /** Resolve the hat colour; 'match-top' follows the current top slot. */
 const resolveHatHex = (hatColor: string, topHex: string): string => {
   if (hatColor === 'match-top') return topHex;
   const entry = HAT_PALETTE.find((option) => option.id === hatColor);
-  return entry ? entry.hex : HAT_PALETTE[0].hex;
+  return entry ? entry.hex : HAT_PALETTE[0]!.hex;
 };
 
 export const resolveAppearanceColors = (preference: {

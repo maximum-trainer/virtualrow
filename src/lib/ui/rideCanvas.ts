@@ -98,6 +98,11 @@ export interface RideFrame {
    * each nearby ghost in its slot hue.
    */
   readonly ghostLabels?: readonly (string | null)[];
+  /**
+   * #1139 FR3 — yaw in radians the hull swings off the course line during a
+   * structured rest (and while it straightens after). Absent or 0 when rowing.
+   */
+  readonly restYawRad?: number;
 }
 
 /** Options the shell passes the engine when it starts a ride. */
@@ -162,6 +167,8 @@ export interface RideRendererOptions {
    * the chip without reaching into style tables.
    */
   readonly onGhostLabels?: (labels: readonly RideGhostLabel[]) => void;
+  /** #438 FR5 — remote rowers' name chips (Dan 12-13: like the ghost labels). */
+  readonly onRemoteLabels?: (labels: readonly RideRemoteLabel[]) => void;
   /**
    * #726 VP-08 FR1 — each engine load phase as it settles, for the
    * loading bar.
@@ -243,6 +250,15 @@ export interface RideGhostLabel {
   readonly y: number;
   readonly text: string;
   readonly color: string;
+}
+
+/** #438 FR5 — one remote rower's name chip, in CSS px; `id` is the opaque player id. */
+export interface RideRemoteLabel {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly text: string;
+  readonly opacity: number;
 }
 
 /** A running renderer. The host calls {@link dispose} when the ride unmounts. */

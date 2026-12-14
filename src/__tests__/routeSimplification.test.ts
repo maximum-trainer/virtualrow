@@ -57,7 +57,7 @@ const maxDeviationMeters = (original: Coordinate[], simplified: Coordinate[]): n
       Math.min(
         ...simplified
           .slice(0, -1)
-          .map((start, i) => geodesicDistanceToSegment(point, start, simplified[i + 1])),
+          .map((start, i) => geodesicDistanceToSegment(point, start, simplified[i + 1]!)),
       ),
     ),
   );

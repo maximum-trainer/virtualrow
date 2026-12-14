@@ -65,7 +65,7 @@ describe('LoadTodaysWorkoutButton.svelte', () => {
 
     await fireEvent.click(getByRole('button', { name: "Load today's workout" }));
     await waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1));
-    expect(onLoad.mock.calls[0][0]).toMatchObject({ id: 'a' });
+    expect(onLoad.mock.calls[0]![0]).toMatchObject({ id: 'a' });
   });
 
   it('shows an error when nothing is scheduled for today', async () => {
@@ -127,7 +127,7 @@ describe('LoadTodaysWorkoutButton.svelte', () => {
     expect(pick.textContent).toContain('Row D — easy');
     await fireEvent.click(pick);
     expect(onLoad).toHaveBeenCalledTimes(1);
-    expect(onLoad.mock.calls[0][0]).toMatchObject({ id: 'd' });
+    expect(onLoad.mock.calls[0]![0]).toMatchObject({ id: 'd' });
   });
 
   it('reports a fetch failure', async () => {

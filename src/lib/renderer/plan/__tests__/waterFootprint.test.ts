@@ -66,9 +66,9 @@ describe('poolsOffWater', () => {
     };
     const { pools, rejected } = poolsOffWater([pool], footprint);
     expect(rejected).toBe(2);
-    expect(Array.from(pools[0].positions)).toEqual([20, 0, -50, -20, 0, -60]);
-    expect(Array.from(pools[0].metadata!)).toEqual([1, 3]);
-    expect(pools[0].kind).toBe('foliage');
+    expect(Array.from(pools[0]!.positions)).toEqual([20, 0, -50, -20, 0, -60]);
+    expect(Array.from(pools[0]!.metadata!)).toEqual([1, 3]);
+    expect(pools[0]!.kind).toBe('foliage');
   });
 
   it('returns an untouched pool as it was and drops a pool with nothing left', () => {
@@ -83,7 +83,7 @@ describe('poolsOffWater', () => {
   it('keeps a pool without metadata free of it', () => {
     const pool: { positions: Float32Array; metadata?: Uint32Array } = { positions: new Float32Array([30, 0, -10, 0, 0, -10]) };
     const { pools } = poolsOffWater([pool], footprint);
-    expect(pools[0].metadata).toBeUndefined();
+    expect(pools[0]!.metadata).toBeUndefined();
   });
 });
 
@@ -158,7 +158,7 @@ describe('withLakes', () => {
       for (let i = 0, j = n - 1; i < n; j = i++) {
         const a = outer[i];
         const b = outer[j];
-        if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) hit = !hit;
+        if (a!.z > z !== b!.z > z && x < ((b!.x - a!.x) * (z - a!.z)) / (b!.z - a!.z) + a!.x) hit = !hit;
       }
       return hit;
     };

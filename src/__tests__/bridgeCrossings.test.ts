@@ -37,7 +37,7 @@ describe('findCrossings — which ways count as a bridge', () => {
     const route = routeNorth();
     const at = route[50];
 
-    const crossings = findCrossings(route, [bridgeAcross(at.lat, at.lng, { bridge: 'no' })]);
+    const crossings = findCrossings(route, [bridgeAcross(at!.lat, at!.lng, { bridge: 'no' })]);
 
     expect(crossings).toEqual([]);
   });
@@ -46,9 +46,9 @@ describe('findCrossings — which ways count as a bridge', () => {
     const route = routeNorth();
     const at = route[50];
 
-    expect(findCrossings(route, [bridgeAcross(at.lat, at.lng)])).toHaveLength(1);
+    expect(findCrossings(route, [bridgeAcross(at!.lat, at!.lng)])).toHaveLength(1);
     expect(
-      findCrossings(route, [bridgeAcross(at.lat, at.lng, { bridge: 'viaduct' })]),
+      findCrossings(route, [bridgeAcross(at!.lat, at!.lng, { bridge: 'viaduct' })]),
     ).toHaveLength(1);
   });
 
@@ -62,8 +62,8 @@ describe('findCrossings — which ways count as a bridge', () => {
       tags: { bridge: 'yes', highway: 'primary' },
       // Runs north alongside the route, offset ~70 m east.
       geometry: Array.from({ length: 11 }, (_, i) => ({
-        lat: at.lat - 0.0005 + i * 0.0001,
-        lon: at.lng + 0.001,
+        lat: at!.lat - 0.0005 + i * 0.0001,
+        lon: at!.lng + 0.001,
       })),
     } as OverpassElement;
 
@@ -74,7 +74,7 @@ describe('findCrossings — which ways count as a bridge', () => {
     const route = routeNorth();
     const at = route[50];
 
-    expect(findCrossings(route, [bridgeAcross(at.lat, at.lng)])).toHaveLength(1);
+    expect(findCrossings(route, [bridgeAcross(at!.lat, at!.lng)])).toHaveLength(1);
   });
 });
 
@@ -86,21 +86,21 @@ describe('findCrossings — separating neighbours', () => {
     // 1001 points, so a progress step is 0.001 and 0.008 is representable.
     const route = routeNorth(1001);
     const elements = [500, 508, 516, 524].map((i) =>
-      bridgeAcross(route[i].lat, route[i].lng),
+      bridgeAcross(route[i]!.lat, route[i]!.lng),
     );
 
     const crossings = findCrossings(route, elements);
 
     expect(crossings.length).toBeGreaterThan(1);
     for (let i = 1; i < crossings.length; i += 1) {
-      expect(crossings[i].progress - crossings[i - 1].progress).toBeGreaterThan(0.01);
+      expect(crossings[i]!.progress - crossings[i - 1]!.progress).toBeGreaterThan(0.01);
     }
   });
 
   it('still collapses one structure mapped as several ways', () => {
     const route = routeNorth();
     const at = route[50];
-    const elements = [0, 0.1, 0.2].map((d) => bridgeAcross(at.lat + d * 0.0001, at.lng));
+    const elements = [0, 0.1, 0.2].map((d) => bridgeAcross(at!.lat + d * 0.0001, at!.lng));
 
     expect(findCrossings(route, elements)).toHaveLength(1);
   });

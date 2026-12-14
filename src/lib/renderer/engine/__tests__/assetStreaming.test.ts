@@ -12,6 +12,7 @@ import {
   SHADOW_NEUTRAL_MODEL_IDS,
   createSceneryStreaming,
   scullInstanceCount,
+  usesBuildingAtlas,
   type DecodedSceneryLods,
   type SceneryStreamingDeps,
 } from '../assetStreaming';
@@ -105,5 +106,30 @@ describe('createSceneryStreaming', () => {
     expect(t.registerSceneryModel).toHaveBeenCalledWith('a06-finish-tower', expect.anything(), 0);
     expect(t.telemetry.scenery.reveals.map((r) => r.id)).toEqual(['a06-finish-tower']);
     releaseTelemetry();
+  });
+});
+
+describe('building material atlas (#1194 FR5)', () => {
+  it('binds the atlas on kit buildings and masonry bridges, nothing else', () => {
+    expect(usesBuildingAtlas('d-osm-house-small')).toBe(true);
+    expect(usesBuildingAtlas('c01-bridge-arch-masonry')).toBe(true);
+    expect(usesBuildingAtlas('c03-bridge-truss-steel')).toBe(false);
+    expect(usesBuildingAtlas('e01-london-plane')).toBe(false);
+  });
+});
+
+describe('HQ rung requests (#870 FR4)', () => {
+  it('asks for HQ only for models with an instance near the route, never for silhouettes', async () => {
+    const t = streaming({
+      'e04-english-oak': [[20, -40]],
+      'f10-ridge-rolling-meadow': [[600, -60]],
+      'f10-ridge-rolling-meadow@far': [[20, -60]],
+    });
+    await t.s.startLoading(null, hooks);
+    await Promise.resolve();
+    const hqFor = new Map(t.loadSceneryModel.mock.calls.map((c) => [c[0], (c as unknown as [string, { hq?: boolean }])[1]?.hq]));
+    expect(hqFor.get('e04-english-oak')).toBe(true);
+    expect(hqFor.get('f10-ridge-rolling-meadow')).toBe(false);
+    expect(hqFor.get('f10-ridge-rolling-meadow@far')).toBe(false);
   });
 });

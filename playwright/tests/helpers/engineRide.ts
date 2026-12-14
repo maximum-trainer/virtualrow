@@ -31,6 +31,16 @@ const mockBluetoothPath = path.resolve(__dirname, '../../mock-bluetooth.js');
  * forcing software GL is what keeps the `/smoke/*` specs on the fallback path;
  * these must reach the NVIDIA device when one is present.
  */
+/**
+ * Extra Chrome switches from `PW_EXTRA_CHROME_ARGS` (space-separated). The
+ * laptop uses it to free-run the render loop past its 30 Hz panel
+ * (`--disable-gpu-vsync --disable-frame-rate-limit`), so the frame-pacing and
+ * low-end specs measure the engine rather than the display. Unset in CI.
+ */
+export const EXTRA_CHROME_ARGS: string[] = (process.env.PW_EXTRA_CHROME_ARGS ?? '')
+  .split(/\s+/)
+  .filter((arg) => arg.length > 0);
+
 export const GPU_RIDE_LAUNCH_OPTIONS = {
   // Local escape hatch: point at a system Chromium when the repo's pinned
   // Playwright browser build isn't installed (e.g. a dev box or a cloud
@@ -41,6 +51,7 @@ export const GPU_RIDE_LAUNCH_OPTIONS = {
     '--enable-features=Vulkan',
     '--no-sandbox',
     '--disable-dev-shm-usage',
+    ...EXTRA_CHROME_ARGS,
   ],
 };
 

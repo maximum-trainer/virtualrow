@@ -19,9 +19,9 @@ describe('buildingsFromElements', () => {
       },
     ]);
     expect(buildings).toHaveLength(1);
-    expect(buildings[0].kind).toBe('house');
-    expect(buildings[0].heightMeters).toBe(6); // 2 levels × 3 m
-    expect(buildings[0].footprint).toHaveLength(5);
+    expect(buildings[0]!.kind).toBe('house');
+    expect(buildings[0]!.heightMeters).toBe(6); // 2 levels × 3 m
+    expect(buildings[0]!.footprint).toHaveLength(5);
   });
 
   it('prefers the `height` tag over `building:levels` when both are present', () => {
@@ -34,7 +34,7 @@ describe('buildingsFromElements', () => {
         ],
       },
     ]);
-    expect(b.heightMeters).toBe(12.5);
+    expect(b!.heightMeters).toBe(12.5);
   });
 
   it('leaves heightMeters undefined when neither tag parses', () => {
@@ -47,7 +47,7 @@ describe('buildingsFromElements', () => {
         ],
       },
     ]);
-    expect(b.heightMeters).toBeUndefined();
+    expect(b!.heightMeters).toBeUndefined();
   });
 
   it('extracts outer rings from `relation["building"]`', () => {
@@ -76,7 +76,20 @@ describe('buildingsFromElements', () => {
       },
     ]);
     expect(buildings).toHaveLength(1);
-    expect(buildings[0].kind).toBe('commercial');
+    expect(buildings[0]!.kind).toBe('commercial');
+  });
+
+  it('carries roof shape, colour and material when tagged (#1194 FR3)', () => {
+    const [b] = buildingsFromElements([
+      {
+        type: 'way',
+        tags: { building: 'yes', 'roof:shape': 'gabled', 'building:colour': '#aa3322', 'building:material': 'brick' },
+        geometry: [
+          { lat: 0, lon: 0 }, { lat: 0, lon: 0.0002 }, { lat: 0.0002, lon: 0.0002 }, { lat: 0.0002, lon: 0 },
+        ],
+      },
+    ]);
+    expect(b).toMatchObject({ roofShape: 'gabled', colour: '#aa3322', material: 'brick' });
   });
 
   it('ignores elements with no building tag or no geometry', () => {
@@ -130,8 +143,28 @@ describe('toEngineRoute surfaces OSM buildings as d-osm kit instances (#890 FR3)
     expect(houseMedium, 'house 8 m → medium kit').toBeDefined();
     expect(houseMedium!.instances.length).toBeGreaterThan(0);
     const inst = houseMedium!.instances[0];
-    expect(inst.scaleXZ ?? [1, 1]).toHaveLength(2);
-    expect(inst.scaleY ?? 1).toBeGreaterThan(0);
+    expect(inst!.scaleXZ ?? [1, 1]).toHaveLength(2);
+    expect(inst!.scaleY ?? 1).toBeGreaterThan(0);
+  });
+
+  it('tints a building OSM colours and marks a tagged height (#1194 FR3)', () => {
+    const enrichment = {
+      source: 'overpass' as const, enrichedAt: 0, elevations: [], segmentProfiles: [], waterBodyType: 'river' as const,
+      waterWidthMeters: 20,
+      buildings: [
+        {
+          footprint: [
+            { lat: 51.00005, lng: 0.00005 }, { lat: 51.0001, lng: 0.00005 }, { lat: 51.0001, lng: 0.0001 }, { lat: 51.00005, lng: 0.0001 },
+          ],
+          heightMeters: 8,
+          kind: 'house',
+          colour: 'red',
+        } satisfies OsmBuilding,
+      ],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any;
+    const house = dosmGroups(toEngineRoute(makeRoute(), enrichment)).find((g) => g.id === 'd-osm-house-medium');
+    expect(house?.instances.some((i) => (i.osmTint?.[3] ?? 0) > 0)).toBe(true);
   });
 
   it('drops a building whose footprint is below the min area', () => {

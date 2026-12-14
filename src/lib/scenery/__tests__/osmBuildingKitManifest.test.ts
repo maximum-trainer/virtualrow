@@ -32,7 +32,7 @@ describe('osmBuildingKit <-> tier-d-osm/ (#890 FR3)', () => {
     for (const id of OSM_BUILDING_KIT_IDS) {
       const entry = manifest.models[id];
       expect(entry, id).toBeDefined();
-      expect(entry.path).toBe(`assets/scenery/tier-d-osm/${id}.glb`);
+      expect(entry!.path).toBe(`assets/scenery/tier-d-osm/${id}.glb`);
     }
   });
 });

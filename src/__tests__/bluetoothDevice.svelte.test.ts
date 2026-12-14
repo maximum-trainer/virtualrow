@@ -21,6 +21,7 @@ const { fake } = vi.hoisted(() => {
       },
       connect: vi.fn(async () => true),
       disconnect: vi.fn(async () => {}),
+      readDragFactor: vi.fn(async () => null),
     },
   };
 });
@@ -70,6 +71,17 @@ describe('BluetoothDevice.svelte', () => {
     );
     expect(container.querySelector('.btn-disconnect')).not.toBeNull();
     expect(container.querySelector('.btn-connect')).toBeNull();
+  });
+
+  it('#1147 FR2 — shows the drag factor hint once connected, not before', async () => {
+    const { container } = render(BluetoothDevice, { props: { gender: 'female', lastDragFactor: 124 } });
+    expect(container.querySelector('[data-testid="drag-factor-hint"]')).toBeNull();
+    fake.emit('connected', { deviceName: 'My PM5' });
+    await tick();
+    const hint = container.querySelector('[data-testid="drag-factor-hint"]');
+    expect(hint).not.toBeNull();
+    expect(hint?.querySelector('.drag-factor-value')?.textContent).toBe('124');
+    expect(hint?.textContent).toMatch(/Recommended 120–130 for heavyweight women: in range/);
   });
 
   it('renders the live metrics grid from a data event', async () => {

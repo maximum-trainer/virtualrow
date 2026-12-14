@@ -16,6 +16,10 @@
   import type { PM5Data, HeartRateSample } from '../types/index';
   import type { PerformanceMode } from '../scene/constants';
   import { debugPreferencesStore } from '../adapters/debugPreferencesStore';
+  import {
+    pm5WorkoutProgrammingEnabled,
+    setPm5WorkoutProgrammingEnabled,
+  } from '../adapters/pm5WorkoutProgrammingFlag';
   import { readTelemetry, telemetryAsText, clearTelemetry } from '../utils/sceneTelemetryLog';
   import { RENDER_BUDGET, overBudget } from '../renderer/renderBudget';
   import { RenderStatsReadingStore } from './renderStatsReading.svelte';
@@ -70,6 +74,8 @@
   );
   // Lake outlines (#493 NFR7), persisted like the demo override.
   let lakeOutlines = $state(debugPreferencesStore.getLakeOutlines());
+  // #1315 FR1 — off by default until checked on a real PM5.
+  let pm5ProgramWorkout = $state(pm5WorkoutProgrammingEnabled());
   // Water-detection diagnostics overlay (#493 FR22 / AC23). The engine reads
   // `__VIRTUALROW_WATER_DEBUG`; the preference mirrors it on reload.
   let waterDebug = $state(debugPreferencesStore.getWaterDebug());
@@ -211,6 +217,19 @@
           }}
         />
         <span>Lake outlines</span>
+      </label>
+      <label class="debug-toggle-row">
+        <input
+          type="checkbox"
+          data-testid="debug-pm5-program-workout"
+          checked={pm5ProgramWorkout}
+          onchange={(e) => {
+            const next = e.currentTarget.checked;
+            pm5ProgramWorkout = next;
+            setPm5WorkoutProgrammingEnabled(next);
+          }}
+        />
+        <span>Program the PM5 with the loaded workout (#1315)</span>
       </label>
       <label class="debug-toggle-row">
         <input

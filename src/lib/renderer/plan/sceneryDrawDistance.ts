@@ -43,6 +43,8 @@ export const sceneryDrawDistanceFor = (id: string): number => {
   // Scrub is understory, not a tree: low and dense, so it counts as detail.
   if (/^e\d\d-/.test(id) && !/reed|grass|litter|scrub/.test(id)) return TREE_DRAW_METRES;
   if (/scrub/.test(id)) return DETAIL_DRAW_METRES;
+  // #1184 FR3 — the waterline reed fringe is long but low: ground detail.
+  if (id === 'f03-bank-reed-margin') return DETAIL_DRAW_METRES;
   return footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP) <= DETAIL_MAX_RADIUS_METRES ? DETAIL_DRAW_METRES : 0;
 };
 
@@ -93,3 +95,46 @@ export const sceneryCastsShadowFor = (id: string): boolean =>
   !BACKDROP_STRIP_IDS.has(id) &&
   !(sceneryDrawDistanceFor(id) === DETAIL_DRAW_METRES &&
     footprintRadiusFor(id, BUILT_IN_FOOTPRINT_LOOKUP) < NO_SHADOW_RADIUS_METRES);
+
+/**
+ * #1184 FR7 — the View distance setting scales how far trees draw: × 0.6 on
+ * basic / low, × 1 on medium (and unset), × 1.4 on high / extra-high.
+ */
+export const viewDistanceScaleFor = (distanceTier?: string): number => {
+  switch (distanceTier) {
+    case 'basic':
+    case 'low':
+      return 0.6;
+    case 'high':
+    case 'extra-high':
+      return 1.4;
+    default:
+      return 1;
+  }
+};
+
+/** #1184 FR1 — the share of the mesh distance over which a near tree cross-fades into its far rung (the shader's last fifth). */
+export const TREE_CROSSFADE_SHARE = 0.2;
+
+/**
+ * #1184 FR1/FR7 — how far a kit tree draws as a mesh, and how far as its
+ * far rung (0 for none), given the quality tier's far cap and the View
+ * distance tier. The far rung starts where the mesh begins to fade
+ * (`meshMetres × (1 − TREE_CROSSFADE_SHARE)`) so the two cross-fade, and is
+ * never shorter than the mesh distance. Pure.
+ */
+export const treeDistancesFor = (
+  farTreeMetres: number,
+  distanceTier?: string,
+): { meshMetres: number; farMetres: number; farStartMetres: number } => {
+  const scale = viewDistanceScaleFor(distanceTier);
+  const meshMetres = TREE_DRAW_METRES * scale;
+  const farMetres = farTreeMetres > 0 ? Math.max(farTreeMetres * scale, meshMetres) : 0;
+  return { meshMetres, farMetres, farStartMetres: farMetres > 0 ? meshMetres * (1 - TREE_CROSSFADE_SHARE) : 0 };
+};
+
+/** #1184 FR7 — `sceneryDrawDistanceFor`, with kit trees at the View distance's mesh distance. */
+export const sceneryDrawDistanceAt = (id: string, distanceTier?: string): number => {
+  const base = sceneryDrawDistanceFor(id);
+  return base === TREE_DRAW_METRES ? treeDistancesFor(0, distanceTier).meshMetres : base;
+};

@@ -33,7 +33,7 @@ const FIXTURE_PATH = resolve(__dirname, '__fixtures__/sample-session.fit');
 const LOOP_FIXTURE_PATH = resolve(__dirname, '__fixtures__/loop-route.fit');
 const GATE_CHAIN_FIXTURE_PATH = resolve(__dirname, '__fixtures__/gate-chain.fit');
 
-const UPDATE = process.env.UPDATE_FIT_FIXTURE === '1';
+const UPDATE = process.env['UPDATE_FIT_FIXTURE'] === '1';
 
 const session = buildRealisticSession();
 const encoded = encodeSession(session);
@@ -59,50 +59,50 @@ describe('FIT upload round-trip (issue #446, AC1)', () => {
   const decoded = decode(encoded);
 
   it('is a FIT Activity file', () => {
-    expect(decoded.fileIds[0].type).toBe('activity');
+    expect(decoded.fileIds[0]!.type).toBe('activity');
   });
 
   it('is indoor rowing, and only rowing', () => {
     // intervals.icu reads the sport from the session message, not the file id;
     // a mismatch here would show the row as the wrong sport on the account page.
-    expect(decoded.sessions[0].sport).toBe('rowing');
-    expect(decoded.sessions[0].subSport).toBe('indoorRowing');
+    expect(decoded.sessions[0]!.sport).toBe('rowing');
+    expect(decoded.sessions[0]!.subSport).toBe('indoorRowing');
   });
 
   it('is a manually-created activity', () => {
     // intervals.icu uses activity.type to decide the "source" tag on the row.
     // The Garmin SDK exposes activity.type as `type` on the decoded message.
     const [activity] = decoded.activities;
-    expect(activity.type).toBe('manual');
+    expect(activity!.type).toBe('manual');
   });
 
   it('brackets the record range with a start and stop timer event', () => {
     // A record range without a start/stop pair is a common cause of intervals.icu
     // importing an activity with an empty stream.
     expect(decoded.events).toHaveLength(2);
-    expect(decoded.events[0].event).toBe('timer');
-    expect(decoded.events[0].eventType).toBe('start');
-    expect(decoded.events[1].event).toBe('timer');
-    expect(decoded.events[1].eventType).toBe('stop');
+    expect(decoded.events[0]!.event).toBe('timer');
+    expect(decoded.events[0]!.eventType).toBe('start');
+    expect(decoded.events[1]!.event).toBe('timer');
+    expect(decoded.events[1]!.eventType).toBe('stop');
   });
 
   it('reports elapsed time equal to timer time', () => {
     const [s] = decoded.sessions;
-    expect(s.totalElapsedTime).toBeCloseTo(session.duration, 3);
-    expect(s.totalElapsedTime).toBe(s.totalTimerTime);
+    expect(s!.totalElapsedTime).toBeCloseTo(session.duration, 3);
+    expect(s!.totalElapsedTime).toBe(s!.totalTimerTime);
   });
 
   it('sums lap distances back to the session distance within 1 m', () => {
     const [s] = decoded.sessions;
     const lapSum = decoded.laps.reduce((acc, lap) => acc + (lap.totalDistance ?? 0), 0);
-    expect(Math.abs(lapSum - (s.totalDistance ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs(lapSum - (s!.totalDistance ?? 0))).toBeLessThanOrEqual(1);
   });
 
   it('emits one lap per 500 m split (10 for a 5 km row)', () => {
     // buildRealisticSession has ten 500 m splits — the encoder writes one lap
     // per split (`fitEncoderService.ts:249`) so ten laps sum to 5 km exactly.
     expect(decoded.laps).toHaveLength(10);
-    expect(decoded.sessions[0].numLaps).toBe(10);
+    expect(decoded.sessions[0]!.numLaps).toBe(10);
   });
 
   it('writes record timestamps in monotonically non-decreasing order', () => {
@@ -182,8 +182,8 @@ describe('loop-route FIT fixture (issue #466, AC10 / FR4)', () => {
   });
 
   it('decodes as a valid rowing Activity', () => {
-    expect(decoded.fileIds[0].type).toBe('activity');
-    expect(decoded.sessions[0].sport).toBe('rowing');
+    expect(decoded.fileIds[0]!.type).toBe('activity');
+    expect(decoded.sessions[0]!.sport).toBe('rowing');
   });
 
   it('keeps every record position inside the loop route bounding box', () => {
@@ -235,10 +235,10 @@ describe('reversible-route FIT shape (issue #748, AC7)', () => {
   });
 
   it('decodes as a single Activity file with one session message', () => {
-    expect(decoded.fileIds[0].type).toBe('activity');
+    expect(decoded.fileIds[0]!.type).toBe('activity');
     expect(decoded.sessions).toHaveLength(1);
     expect(decoded.activities).toHaveLength(1);
-    expect(decoded.sessions[0].sport).toBe('rowing');
+    expect(decoded.sessions[0]!.sport).toBe('rowing');
   });
 
   it('writes distance monotonically through the turn-around', () => {
@@ -260,12 +260,12 @@ describe('reversible-route FIT shape (issue #748, AC7)', () => {
     const last = decoded.records[decoded.records.length - 1];
 
     // The midpoint sample is near the far vertex (end of the forward leg).
-    expect(Math.abs(mid.positionLong! - toSemicircles(end.lng))).toBeLessThan(
-      Math.abs(mid.positionLong! - toSemicircles(start.lng)),
+    expect(Math.abs(mid!.positionLong! - toSemicircles(end!.lng))).toBeLessThan(
+      Math.abs(mid!.positionLong! - toSemicircles(start!.lng)),
     );
     // The last sample is near the start vertex (end of the reverse leg).
-    expect(Math.abs(last.positionLong! - toSemicircles(start.lng))).toBeLessThan(
-      Math.abs(last.positionLong! - toSemicircles(end.lng)),
+    expect(Math.abs(last!.positionLong! - toSemicircles(start!.lng))).toBeLessThan(
+      Math.abs(last!.positionLong! - toSemicircles(end!.lng)),
     );
   });
 });
@@ -276,8 +276,8 @@ describe('gate-chain FIT fixture (issue #466, AC10 / FR6)', () => {
   const decoded = decode(bytes);
 
   it('decodes as a valid rowing Activity', () => {
-    expect(decoded.fileIds[0].type).toBe('activity');
-    expect(decoded.sessions[0].sport).toBe('rowing');
+    expect(decoded.fileIds[0]!.type).toBe('activity');
+    expect(decoded.sessions[0]!.sport).toBe('rowing');
   });
 
   it('keeps every record position inside the gate-chain bounding box', () => {

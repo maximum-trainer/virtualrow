@@ -61,8 +61,8 @@ describe('observeHudInsets', () => {
     rect(strip, { left: 0, top: 900, right: 1920, bottom: 1080 });
     document.dispatchEvent(new Event('fullscreenchange'));
     expect(onChange).toHaveBeenCalledTimes(2);
-    expect(onChange.mock.calls[1][0].bottom).toBe(180);
-    expect(onChange.mock.calls[1][1]).toMatchObject({ width: 1920, height: 1080, bottomStack: 180 });
+    expect(onChange.mock.calls[1]![0].bottom).toBe(180);
+    expect(onChange.mock.calls[1]![1]).toMatchObject({ width: 1920, height: 1080, bottomStack: 180 });
     stop();
     stage.remove();
   });

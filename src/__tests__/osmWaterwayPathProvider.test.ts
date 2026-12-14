@@ -218,7 +218,7 @@ describe('OsmWaterwayPathProvider', () => {
 // #751 FR1/FR2/FR5: water mapped only as an area.
 describe('OsmWaterwayPathProvider on water mapped only as an area', () => {
   const area = (...points: [number, number][]) => ({
-    ...way(...points, points[0]),
+    ...way(...points, points[0]!),
     tags: { natural: 'water', water: 'river' },
   });
   /** A river 120 m wide, 2 km long, running east, with no waterway way. */
@@ -277,7 +277,7 @@ describe('OsmWaterwayPathProvider on an out-and-back course', () => {
     });
     expect(path).not.toBeNull();
     // Find the stake, then measure the return half against the outbound half.
-    const stake = path!.reduce((best, p, i) => (yOf(p) > yOf(path![best]) ? i : best), 0);
+    const stake = path!.reduce((best, p, i) => (yOf(p) > yOf(path![best]!) ? i : best), 0);
     const outbound = path!.slice(0, stake + 1);
     const back = path!.slice(stake);
     // Past the eased ends, the return runs parallel: check its vertices there.
@@ -298,7 +298,7 @@ describe('OsmWaterwayPathProvider on an out-and-back course', () => {
     const { provider } = overpass([riverArea]);
     const path = await provider.findPath([at(0, 0), at(0, 2000), at(0, 0)]);
     expect(path).not.toBeNull();
-    const stake = path!.reduce((best, p, i) => (yOf(p) > yOf(path![best]) ? i : best), 0);
+    const stake = path!.reduce((best, p, i) => (yOf(p) > yOf(path![best]!) ? i : best), 0);
     const outbound = path!.slice(0, stake + 1);
     const apart = path!.slice(stake)
       .filter((p) => yOf(p) > 200 && yOf(p) < 1800)
@@ -323,11 +323,11 @@ describe('OsmWaterwayPathProvider at a stake', () => {
     const i = path!.findIndex((p) => Math.abs(p.lat - stake.lat) < 1e-9 && Math.abs(p.lng - stake.lng) < 1e-9);
     expect(i).toBeGreaterThan(0);
     // In: the centreline stops short of the stake by the run-in.
-    expect(yOf(path![i - 1])).toBeCloseTo(2000 - STAKE_RUN_IN_M, 0);
-    expect(Math.abs(xOf(path![i - 1]))).toBeLessThan(0.5);
+    expect(yOf(path![i - 1]!)).toBeCloseTo(2000 - STAKE_RUN_IN_M, 0);
+    expect(Math.abs(xOf(path![i - 1]!))).toBeLessThan(0.5);
     // Out: straight onto the return side, already 12 m over.
-    expect(yOf(path![i + 1])).toBeCloseTo(2000 - STAKE_RUN_IN_M, 0);
-    expect(xOf(path![i + 1])).toBeCloseTo(-12, 0);
+    expect(yOf(path![i + 1]!)).toBeCloseTo(2000 - STAKE_RUN_IN_M, 0);
+    expect(xOf(path![i + 1]!)).toBeCloseTo(-12, 0);
   });
 
   it('gives roundCourseCorners a stake to arc round, not a spike', async () => {

@@ -217,7 +217,14 @@ export const makeMockDevice = (): MockDevice => {
       },
       onSubmittedWorkDone: () => {
         log.drainedAfterSubmits.push(log.submits);
-        return Promise.resolve(undefined);
+        // The mock GPU finishes at once: a thenable that settles in the same
+        // tick, so the frame graph's in-flight cap (#1184) never holds back
+        // a test that draws frames in a synchronous loop.
+        return {
+          then(onDone?: (v: undefined) => unknown) {
+            return Promise.resolve(onDone?.(undefined));
+          },
+        } as unknown as Promise<undefined>;
       },
     } as unknown as GPUQueue,
     label: 'mock-device',

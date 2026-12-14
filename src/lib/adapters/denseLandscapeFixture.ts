@@ -42,8 +42,8 @@ interface Station {
 const stationsAlong = (points: ScenePoint[]): Station[] => {
   const stations: Station[] = [];
   for (let i = 1; i < points.length; i += 1) {
-    const [ax, az] = points[i - 1];
-    const [bx, bz] = points[i];
+    const [ax, az] = points[i - 1]!;
+    const [bx, bz] = points[i]!;
     const len = Math.hypot(bx - ax, bz - az);
     if (len === 0) continue;
     const tx = (bx - ax) / len;
@@ -73,7 +73,7 @@ const block = (s: Station, side: 1 | -1, from: number, across: number, along: nu
     [farX + tx * half, farZ + tz * half],
     [farX - tx * half, farZ - tz * half],
   ];
-  return [...ring, ring[0]];
+  return [...ring, ring[0]!];
 };
 
 const layer = <T>(data: T, count: number): LandscapeLayer<T> => ({ source: 'cache', ms: 0, count, data });
@@ -120,7 +120,7 @@ const builtAlong = (stations: Station[]): BuiltForm => {
       }
       if (i % 3 === 0) {
         const [x, z] = offset(s, side, 700 + (i % 5) * 200);
-        landmarks.push({ kind: LANDMARK_KINDS[i % LANDMARK_KINDS.length], heightM: 35 + (i % 4) * 10, x, z });
+        landmarks.push({ kind: LANDMARK_KINDS[i % LANDMARK_KINDS.length]!, heightM: 35 + (i % 4) * 10, x, z });
       }
     }
   });

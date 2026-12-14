@@ -4,6 +4,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { expectSceneAlive } from '../utils/scene-health';
 import { simPortsForWorker } from '../utils/simPorts';
+import { isOverpassUrl } from './helpers/overpass';
 
 /**
  * #493 AC8 (FR10, NFR5): with Overpass unreachable, a lake row still finishes,
@@ -41,7 +42,6 @@ const SESSIONS_KEY = `virtualrow:sessions:${ATHLETE.id}`;
 /** Every `new Date()` the row makes reads this. */
 const PINNED_TIME = new Date('2026-06-01T07:00:00Z');
 
-const OVERPASS = /overpass-api\.de\/api\/interpreter/;
 const ELEVATION = /api\.opentopodata\.org/;
 
 const ONE_BY_ONE_PNG = Buffer.from(
@@ -108,7 +108,7 @@ async function openLakeOffline(page: Page, lakeOutlines: boolean, traffic: LakeR
   await page.route('**/rawcdn.githack.com/**/*.png', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: ONE_BY_ONE_PNG }),
   );
-  await page.route(OVERPASS, (route) => {
+  await page.route((url) => isOverpassUrl(url), (route) => {
     traffic.overpassAttempts += 1;
     return route.abort('internetdisconnected');
   });
@@ -117,7 +117,7 @@ async function openLakeOffline(page: Page, lakeOutlines: boolean, traffic: LakeR
     return route.abort('internetdisconnected');
   });
   page.on('response', (response) => {
-    if (OVERPASS.test(response.url())) traffic.overpassResponses += 1;
+    if (isOverpassUrl(response.url())) traffic.overpassResponses += 1;
   });
 
   await page.goto(`./?rownativeCourseId=${LAKE_COURSE.id}`);

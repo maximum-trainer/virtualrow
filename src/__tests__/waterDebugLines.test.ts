@@ -41,13 +41,13 @@ describe('buildWaterDebugMesh', () => {
     // Each vertex is 6 floats (xyz + rgb)
     expect(mesh.vertices.length).toBe(48);
     // First vertex colour matches the shoreline colour
-    expectColourCloseTo([mesh.vertices[3], mesh.vertices[4], mesh.vertices[5]], DEBUG_COLOUR_SHORELINE);
+    expectColourCloseTo([mesh.vertices[3]!, mesh.vertices[4]!, mesh.vertices[5]!], DEBUG_COLOUR_SHORELINE);
   });
 
   it('emits island edges in the island colour', () => {
     const mesh = buildWaterDebugMesh({ shorelines: [], islands: [square], onLandSamples: [] });
     expect(mesh.vertexCount).toBe(8);
-    expectColourCloseTo([mesh.vertices[3], mesh.vertices[4], mesh.vertices[5]], DEBUG_COLOUR_ISLAND);
+    expectColourCloseTo([mesh.vertices[3]!, mesh.vertices[4]!, mesh.vertices[5]!], DEBUG_COLOUR_ISLAND);
   });
 
   it('emits two crossed segments per on-land sample in the sample colour', () => {
@@ -58,7 +58,7 @@ describe('buildWaterDebugMesh', () => {
     });
     // One plus-sign = 2 segments = 4 vertex endpoints
     expect(mesh.vertexCount).toBe(4);
-    expectColourCloseTo([mesh.vertices[3], mesh.vertices[4], mesh.vertices[5]], DEBUG_COLOUR_ON_LAND);
+    expectColourCloseTo([mesh.vertices[3]!, mesh.vertices[4]!, mesh.vertices[5]!], DEBUG_COLOUR_ON_LAND);
   });
 
   it('places every vertex at the debug Y just above the water surface', () => {
@@ -104,9 +104,9 @@ describe('river guides (#745 FR3)', () => {
     expect(guides.left.length).toBe(guides.centre.length);
     // Measured edges: 10 m to the left (−x on a course heading −z), 30 m right.
     for (let i = 0; i < guides.centre.length; i++) {
-      expect(guides.centre[i].x).toBeCloseTo(0, 3);
-      expect(guides.left[i].x).toBeCloseTo(-10, 3);
-      expect(guides.right[i].x).toBeCloseTo(30, 3);
+      expect(guides.centre[i]!.x).toBeCloseTo(0, 3);
+      expect(guides.left[i]!.x).toBeCloseTo(-10, 3);
+      expect(guides.right[i]!.x).toBeCloseTo(30, 3);
     }
     const mesh = buildWaterDebugMesh({ shorelines: [], islands: [], onLandSamples: [], riverGuides: guides });
     expect(mesh.vertexCount).toBe(3 * (guides.centre.length - 1) * 2);

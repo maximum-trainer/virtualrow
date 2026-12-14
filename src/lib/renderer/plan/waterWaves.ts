@@ -192,9 +192,9 @@ export const waterColour = (slope: readonly [number, number], s: WaterShadeInput
   const nv = dot(n, v);
   const r: V3 = [2 * nv * n[0] - v[0], 2 * nv * n[1] - v[1], 2 * nv * n[2] - v[2]];
   const e = Math.sqrt(Math.max(0, r[1]));
-  const sky: V3 = [0, 1, 2].map((i) => s.horizon[i] + (s.zenith[i] - s.horizon[i]) * e) as unknown as V3;
+  const sky: V3 = [0, 1, 2].map((i) => s.horizon[i]! + (s.zenith[i]! - s.horizon[i]!) * e) as unknown as V3;
   const fr = fresnel(nv);
   const h = norm([v[0] + s.sunDir[0], v[1] + s.sunDir[1], v[2] + s.sunDir[2]]);
   const lobe = Math.pow(Math.max(0, dot(n, h)), WATER_SPECULAR_POWER) * s.specular;
-  return [0, 1, 2].map((i) => s.body[i] + (sky[i] - s.body[i]) * fr + lobe) as unknown as V3;
+  return [0, 1, 2].map((i) => s.body[i]! + (sky[i]! - s.body[i]!) * fr + lobe) as unknown as V3;
 };

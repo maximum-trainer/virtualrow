@@ -51,14 +51,14 @@ describe('textureSampleLevel on depth textures uses an integer level (#592)', ()
       const calls = [...src.matchAll(/textureSampleLevel\s*\(([^)]*)\)/g)];
       expect(calls.length).toBeGreaterThan(0);
       for (const m of calls) {
-        const parts = m[1].split(',').map((s) => s.trim());
+        const parts = m[1]!.split(',').map((s) => s.trim());
         // level is the last positional arg; depth overloads take 4 args
         // (tex, sampler, coords, level) — array/cube variants take more,
         // but the level is still last.
         const level = parts[parts.length - 1];
         // Reject bare float literals like `0.0`, `1.5`, `-2.0`. Integer
         // literals (`0`, `0i`, `0u`) and non-literal expressions pass.
-        const isFloatLiteral = /^-?\d+\.\d+f?$/.test(level) || /^-?\.\d+f?$/.test(level);
+        const isFloatLiteral = /^-?\d+\.\d+f?$/.test(level!) || /^-?\.\d+f?$/.test(level!);
         expect(isFloatLiteral, `${file}: textureSampleLevel level "${level}" must be an integer for depth textures`).toBe(false);
       }
     });

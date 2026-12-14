@@ -25,6 +25,15 @@ const arbRower = fc.record({
 }) satisfies fc.Arbitrary<RemoteRower>;
 
 describe('planRemoteBoatFleet', () => {
+  it('#1143 carries a race opponent\'s lane offset to its slot', () => {
+    const plan = planRemoteBoatFleet(
+      [{ playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 10, speedMps: 4, tClient: 0, tReceived: 0, laneOffsetM: 8 }],
+      0,
+      0,
+    );
+    expect(plan.slots[0]!.laneOffsetM).toBe(8);
+  });
+
   it('never exceeds REMOTE_FLEET_CAPACITY', () => {
     fc.assert(
       fc.property(fc.array(arbRower, { maxLength: 80 }), fc.integer({ min: 0, max: 10_000 }), (rowers, local) => {

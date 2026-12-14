@@ -53,7 +53,7 @@ export interface PolygonWaterGeometry {
 export function signedArea(ring: Vec2XZ[]): number {
   let a = 0;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    a += (ring[j].x + ring[i].x) * (ring[i].z - ring[j].z);
+    a += (ring[j]!.x + ring[i]!.x) * (ring[i]!.z - ring[j]!.z);
   }
   return a * 0.5;
 }
@@ -80,7 +80,7 @@ function bridgeHole(outer: Vec2XZ[], hole: Vec2XZ[]): Vec2XZ[] {
   // hole side.
   let holeAnchorIdx = 0;
   for (let i = 1; i < hole.length; i++) {
-    if (hole[i].x > hole[holeAnchorIdx].x) holeAnchorIdx = i;
+    if (hole[i]!.x > hole[holeAnchorIdx]!.x) holeAnchorIdx = i;
   }
   const holeAnchor = hole[holeAnchorIdx];
 
@@ -92,8 +92,8 @@ function bridgeHole(outer: Vec2XZ[], hole: Vec2XZ[]): Vec2XZ[] {
   let outerAnchorIdx = 0;
   let bestDist = Infinity;
   for (let i = 0; i < outer.length; i++) {
-    const dx = outer[i].x - holeAnchor.x;
-    const dz = outer[i].z - holeAnchor.z;
+    const dx = outer[i]!.x - holeAnchor!.x;
+    const dz = outer[i]!.z - holeAnchor!.z;
     const d = dx * dx + dz * dz;
     if (d < bestDist) {
       bestDist = d;
@@ -108,13 +108,13 @@ function bridgeHole(outer: Vec2XZ[], hole: Vec2XZ[]): Vec2XZ[] {
   // The duplicated outer-anchor + hole-anchor vertices form a zero-width
   // bridge that ear-clipping treats as a seam.
   const stitched: Vec2XZ[] = [];
-  for (let i = 0; i <= outerAnchorIdx; i++) stitched.push(outer[i]);
+  for (let i = 0; i <= outerAnchorIdx; i++) stitched.push(outer[i]!);
   for (let i = 0; i < hole.length; i++) {
-    stitched.push(hole[(holeAnchorIdx + i) % hole.length]);
+    stitched.push(hole[(holeAnchorIdx + i) % hole.length]!);
   }
-  stitched.push(hole[holeAnchorIdx]);
-  stitched.push(outer[outerAnchorIdx]);
-  for (let i = outerAnchorIdx + 1; i < outer.length; i++) stitched.push(outer[i]);
+  stitched.push(hole[holeAnchorIdx]!);
+  stitched.push(outer[outerAnchorIdx]!);
+  for (let i = outerAnchorIdx + 1; i < outer.length; i++) stitched.push(outer[i]!);
   return stitched;
 }
 
@@ -175,41 +175,41 @@ export function earClip(ring: Vec2XZ[]): number[] {
     safety--;
     const pi = prev[i];
     const ni = next[i];
-    const a = ring[pi];
+    const a = ring[pi!];
     const b = ring[i];
-    const c = ring[ni];
-    const x = cross2(a, b, c);
+    const c = ring[ni!];
+    const x = cross2(a!, b!, c!);
     if (x >= 0) {
       let clear = true;
       if (x > 0) {
         // Only check containment for strictly-convex ears; a zero-area
         // ear from the bridge is always safe to clip.
-        let k = next[ni];
+        let k = next[ni!];
         while (k !== pi) {
-          if (pointInTri(ring[k], a, b, c)) {
+          if (pointInTri(ring[k!]!, a!, b!, c!)) {
             clear = false;
             break;
           }
-          k = next[k];
+          k = next[k!];
         }
       }
       if (clear) {
-        if (x > 0) triangles.push(pi, i, ni);
-        next[pi] = ni;
-        prev[ni] = pi;
+        if (x > 0) triangles.push(pi!, i, ni!);
+        next[pi!] = ni!;
+        prev[ni!] = pi!;
         remaining--;
-        i = pi;
+        i = pi!;
         continue;
       }
     }
-    i = ni;
+    i = ni!;
   }
   // Final triangle.
   if (remaining === 3) {
     const pi = prev[i];
     const ni = next[i];
-    if (cross2(ring[pi], ring[i], ring[ni]) > 0) {
-      triangles.push(pi, i, ni);
+    if (cross2(ring[pi!]!, ring[i]!, ring[ni!]!) > 0) {
+      triangles.push(pi!, i, ni!);
     }
   }
   return triangles;
@@ -245,9 +245,9 @@ export function buildPolygonWater(polygon: PolygonWithHoles): PolygonWaterGeomet
   const triangles = earClip(ring);
   const positions = new Float32Array(ring.length * 3);
   for (let i = 0; i < ring.length; i++) {
-    positions[i * 3] = ring[i].x;
+    positions[i * 3] = ring[i]!.x;
     positions[i * 3 + 1] = WATER_SURFACE_Y;
-    positions[i * 3 + 2] = ring[i].z;
+    positions[i * 3 + 2] = ring[i]!.z;
   }
   const indices = new Uint32Array(triangles);
   return { positions, indices };
@@ -306,13 +306,13 @@ function clipAgainstEdge(ring: Vec2XZ[], p0: Vec2XZ, p1: Vec2XZ): Vec2XZ[] {
   for (let i = 0; i < ring.length; i++) {
     const a = ring[(i - 1 + ring.length) % ring.length];
     const b = ring[i];
-    const aIn = isInside(a, p0, p1);
-    const bIn = isInside(b, p0, p1);
+    const aIn = isInside(a!, p0, p1);
+    const bIn = isInside(b!, p0, p1);
     if (bIn) {
-      if (!aIn) out.push(intersectEdge(a, b, p0, p1));
-      out.push(b);
+      if (!aIn) out.push(intersectEdge(a!, b!, p0, p1));
+      out.push(b!);
     } else if (aIn) {
-      out.push(intersectEdge(a, b, p0, p1));
+      out.push(intersectEdge(a!, b!, p0, p1));
     }
   }
   return out;

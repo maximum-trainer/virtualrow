@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { conditionsToFrameLighting } from '../conditionsLighting';
 import { atmosphereLighting, skyModelExposure } from '../atmosphere';
 
-const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-const warmth = ([r, , b]: readonly number[]) => r / b;
+const lum = ([r, g, b]: readonly number[]) => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+const warmth = ([r, , b]: readonly number[]) => r! / b!;
 
 describe('atmosphereLighting (#893 FR1, FR2)', () => {
   it('keeps the brightness of each preset sky colour on a clear day and takes its hue from the sky model', () => {

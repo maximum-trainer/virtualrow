@@ -72,7 +72,82 @@
         <a href="/virtualrow/evolution.html">How VirtualRow grew</a>
       </p>
     </header>
-    <ol class="list" data-testid="changelog-list"><li class="release" data-kind="direct">
+    <ol class="list" data-testid="changelog-list"><li class="release" data-kind="promotion">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/ded9439275b7c48576dbda96839ccf38129a786c" rel="noreferrer noopener"><code>ded9439</code></a>
+          <time datetime="2026-12-12T09:40:35+00:00">12 Dec 2026</time>
+          <span class="badge">promotion</span>
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1308" rel="noreferrer noopener">PR #1308</a>
+        </div>
+        <ul class="commits"><li>
+                  <span class="commit-title">fix(water): close the basin fan across its diameter so no grass shows on the start line</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/96b9abb6b69f97695700e770b5c84e0d71cfa29b" rel="noreferrer noopener"><code>96b9abb</code></a>
+                </li><li>
+                  <span class="commit-title">fix(scene): coach launch holds out and ahead, whole in the chase view (#1146 FR4)</span>
+                  
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/e5be6c99a083f8242f1eaafa38abb9c8f184f3a2" rel="noreferrer noopener"><code>e5be6c9</code></a>
+                </li><li>
+                  <span class="commit-title">perf(scenery): trim the fixed per-frame instance and bind cost (#1149)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1149" rel="noreferrer noopener">#1149</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/33c34b57f0dd12abdea0f040276901163dfa4638" rel="noreferrer noopener"><code>33c34b5</code></a>
+                </li><li>
+                  <span class="commit-title">perf(engine): take cpuMs before the pacing summary (#1149)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1149" rel="noreferrer noopener">#1149</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/0a39483e332b1bf5d869e98e94f14b017c07741b" rel="noreferrer noopener"><code>0a39483</code></a>
+                </li><li>
+                  <span class="commit-title">test(e2e): low-end pacing counts the ride, not the boot; median p95 of 3 rows (#1149)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1149" rel="noreferrer noopener">#1149</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/b91c6681ba7334d5fef18939e30529aef14d660d" rel="noreferrer noopener"><code>b91c668</code></a>
+                </li><li>
+                  <span class="commit-title">perf(scenery): run the clearance seam in idle time (#1149)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1149" rel="noreferrer noopener">#1149</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/4df180636214031f82a653a61ccf701c77b55a24" rel="noreferrer noopener"><code>4df1806</code></a>
+                </li><li>
+                  <span class="commit-title">perf(shadows): draw a kit mesh&#39;s first casters on top of the kept static tile (#1149)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1149" rel="noreferrer noopener">#1149</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/10c4a7162c76c234ed7680813250d91ad86d1534" rel="noreferrer noopener"><code>10c4a71</code></a>
+                </li><li>
+                  <span class="commit-title">perf(scenery): register streamed models in idle time, not inside the frame (#1149)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1149" rel="noreferrer noopener">#1149</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/f40fd162f6f8a5ffd4654e780b4b4cd26850affa" rel="noreferrer noopener"><code>f40fd16</code></a>
+                </li><li>
+                  <span class="commit-title">perf(scenery): measure only newly loaded models for the clearance seam (#1149)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1149" rel="noreferrer noopener">#1149</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/5c5533ebaee58f84e055d2b8a10e65bbc287444e" rel="noreferrer noopener"><code>5c5533e</code></a>
+                </li><li>
+                  <span class="commit-title">fix(bundles): the course-142 contract measures gzip the way the bake packs (#1181)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1181" rel="noreferrer noopener">#1181</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/efe9671c1eeb964dd8fba5d78bc82359530caacf" rel="noreferrer noopener"><code>efe9671</code></a>
+                </li><li>
+                  <span class="commit-title">fix(landscape): measure bundles at the contract&#39;s gzip level (#1181)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1181" rel="noreferrer noopener">#1181</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/1b2478def2edbd68f76b0f8be062d7b2527ed7bd" rel="noreferrer noopener"><code>1b2478d</code></a>
+                </li><li>
+                  <span class="commit-title">fix(landscape): slim the bundle&#39;s landscape record and trim its footprints (#1181)</span>
+                  <a href="https://github.com/maximum-trainer/virtualrow/pull/1181" rel="noreferrer noopener">#1181</a>
+                  <a class="commit-sha" href="https://github.com/maximum-trainer/virtualrow/commit/4834391f4cb8e21e5c0af3668b40d2e0026ac7ec" rel="noreferrer noopener"><code>4834391</code></a>
+                </li></ul>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/cfb763d4a4fb3e067155bff539e7dd4ac220fd92" rel="noreferrer noopener"><code>cfb763d</code></a>
+          <time datetime="2026-12-12T08:26:10+00:00">12 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1303" rel="noreferrer noopener">PR #1303</a>
+        </div>
+        <p class="direct-title">Promote dev to main (2026-12-12, daily bundle bake) (#1303)</p>
+      </li>
+<li class="release" data-kind="direct">
+        <div class="release-head">
+          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/003c9526c5f214c14b27d05ef9bfa1d3855eb6ec" rel="noreferrer noopener"><code>003c952</code></a>
+          <time datetime="2026-12-12T07:03:57+00:00">12 Dec 2026</time>
+          
+          <a href="https://github.com/maximum-trainer/virtualrow/pull/1260" rel="noreferrer noopener">PR #1260</a>
+        </div>
+        <p class="direct-title">Promote dev to main (2026-12-12) (#1260)</p>
+      </li>
+<li class="release" data-kind="direct">
         <div class="release-head">
           <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/3c463b7b1ff34bbfd1e4471b90e53ceb3a18e73b" rel="noreferrer noopener"><code>3c463b7</code></a>
           <time datetime="2026-12-09T11:18:59+00:00">9 Dec 2026</time>
@@ -2752,15 +2827,6 @@
           <a href="https://github.com/maximum-trainer/virtualrow/pull/673" rel="noreferrer noopener">PR #673</a>
         </div>
         <p class="direct-title">#672 Phase 1: high-definition llm-cad rower, male and female (#673)</p>
-      </li>
-<li class="release" data-kind="direct">
-        <div class="release-head">
-          <a class="sha" href="https://github.com/maximum-trainer/virtualrow/commit/1107628dfa96be0a2b76a6461e05705c21ab397d" rel="noreferrer noopener"><code>1107628</code></a>
-          <time datetime="2026-11-01T18:06:05+00:00">1 Nov 2026</time>
-          
-          <a href="https://github.com/maximum-trainer/virtualrow/pull/664" rel="noreferrer noopener">PR #664</a>
-        </div>
-        <p class="direct-title">#588 FR4 / AC4: StrykerJS mutation testing on every build (D3-a) (#664)</p>
       </li></ol>
     <footer class="foot">
       Generated from <code>git log --first-parent main</code> on every deploy of <code>main</code>.

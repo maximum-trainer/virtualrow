@@ -96,7 +96,7 @@ describe('activity sampler (issue #221, R1)', () => {
 
     const ts = svc.getCurrentSession()!.samples.map((s) => s.t);
     expect(ts).toEqual([0, 1, 2, 10]);
-    expect(ts.every((t, i) => i === 0 || t > ts[i - 1])).toBe(true);
+    expect(ts.every((t, i) => i === 0 || t > ts[i - 1]!)).toBe(true);
   });
 
   it('samples identically for an FTMS rower, the same data path (AC1.3)', () => {
@@ -131,9 +131,9 @@ describe('activity sampler (issue #221, R1)', () => {
     expect(samples.every((s) => s.lat === 51.5)).toBe(true);
     // Longitude advances monotonically and stops well short of the far end.
     const last = samples[samples.length - 1];
-    expect(last.lng!).toBeGreaterThan(ROUTE[0].lng);
-    expect(last.lng!).toBeLessThan(ROUTE[1].lng);
-    expect(samples[0].lng).toBeCloseTo(ROUTE[0].lng, 6);
+    expect(last!.lng!).toBeGreaterThan(ROUTE[0]!.lng);
+    expect(last!.lng!).toBeLessThan(ROUTE[1]!.lng);
+    expect(samples[0]!.lng).toBeCloseTo(ROUTE[0]!.lng, 6);
   });
 
   it('reaches the end of the course only when the whole course is rowed (AC1.6)', () => {
@@ -142,7 +142,7 @@ describe('activity sampler (issue #221, R1)', () => {
     row(svc, 600, 10); // 6 km on a ~2 km course — clamped to the finish
 
     const last = svc.getCurrentSession()!.samples.at(-1)!;
-    expect(last.lng).toBeCloseTo(ROUTE[1].lng, 6);
+    expect(last.lng).toBeCloseTo(ROUTE[1]!.lng, 6);
   });
 
   it('omits position when the session was started without route geometry', () => {
@@ -174,7 +174,7 @@ describe('activity sampler (issue #221, R1)', () => {
     const samples = svc.getCurrentSession()!.samples;
     const past = samples.filter((s) => s.distance > 2010);
     expect(past.length).toBeGreaterThan(0);
-    expect(past.every((s) => Math.abs(s.lng! - ROUTE[1].lng) < 1e-9)).toBe(true);
+    expect(past.every((s) => Math.abs(s.lng! - ROUTE[1]!.lng) < 1e-9)).toBe(true);
   });
 
   it('wraps position modulo the loop length on a closed loop (issue #466, FR4, D1(b))', () => {
@@ -203,8 +203,8 @@ describe('activity sampler (issue #221, R1)', () => {
     // vertex (that would be the open-route clamp behaviour we just left behind).
     const last = samples.at(-1)!;
     const closeToFinalVertex =
-      Math.abs(last.lat! - LOOP[LOOP.length - 1].lat) < 1e-9 &&
-      Math.abs(last.lng! - LOOP[LOOP.length - 1].lng) < 1e-9;
+      Math.abs(last.lat! - LOOP[LOOP.length - 1]!.lat) < 1e-9 &&
+      Math.abs(last.lng! - LOOP[LOOP.length - 1]!.lng) < 1e-9;
     expect(closeToFinalVertex).toBe(false);
 
     // And the exported constant exists so downstream (encoder tests, docs) can
@@ -225,8 +225,8 @@ describe('activity sampler (issue #221, R1)', () => {
     // The last sample should NOT be at the finish vertex; it should be
     // somewhere along the route interior, where distance mod routeMetres lands.
     const atFinal =
-      Math.abs(last.lng! - ROUTE[1].lng) < 1e-6 &&
-      Math.abs(last.lat! - ROUTE[1].lat) < 1e-6;
+      Math.abs(last.lng! - ROUTE[1]!.lng) < 1e-6 &&
+      Math.abs(last.lat! - ROUTE[1]!.lat) < 1e-6;
     expect(atFinal).toBe(false);
   });
 
@@ -237,7 +237,7 @@ describe('activity sampler (issue #221, R1)', () => {
     svc.setLoopActive(false);
     row(svc, 600, 10);
     const last = svc.getCurrentSession()!.samples.at(-1)!;
-    expect(last.lng).toBeCloseTo(ROUTE[1].lng, 6);
+    expect(last.lng).toBeCloseTo(ROUTE[1]!.lng, 6);
   });
 
   it('folds samples back along the route when setReversibleActive(true) is set (#748 AC7)', () => {
@@ -249,10 +249,10 @@ describe('activity sampler (issue #221, R1)', () => {
     const L = cumulative[cumulative.length - 1];
     // Round to a whole second at 10 m/s so the last pm5 packet sits exactly
     // on the distance we compute the fold for.
-    const finalSeconds = Math.round((1.25 * L) / 10); // 1.25 L: past the finish
+    const finalSeconds = Math.round((1.25 * L!) / 10); // 1.25 L: past the finish
     const lastDistance = finalSeconds * 10;
-    const expectFold = interpolateAlong(ROUTE, 2 * L - lastDistance, cumulative);
-    const expectWrap = interpolateAlong(ROUTE, lastDistance - L, cumulative);
+    const expectFold = interpolateAlong(ROUTE, 2 * L! - lastDistance, cumulative);
+    const expectWrap = interpolateAlong(ROUTE, lastDistance - L!, cumulative);
 
     const svc = new WorkoutService();
     svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
@@ -283,7 +283,7 @@ describe('activity sampler (issue #221, R1)', () => {
     const svc = new WorkoutService();
     svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
     svc.setReversibleActive(true);
-    const totalDistance = 2 * L;
+    const totalDistance = 2 * L!;
     const seconds = Math.round(totalDistance / 10);
     for (let t = 0; t <= seconds; t++) {
       svc.updateSessionWithPM5Data({
@@ -297,11 +297,64 @@ describe('activity sampler (issue #221, R1)', () => {
 
     const samples = svc.getCurrentSession()!.samples;
     const last = samples.at(-1)!;
-    expect(last.lng).toBeCloseTo(ROUTE[0].lng, 5);
-    expect(last.lat).toBeCloseTo(ROUTE[0].lat, 5);
+    expect(last.lng).toBeCloseTo(ROUTE[0]!.lng, 5);
+    expect(last.lat).toBeCloseTo(ROUTE[0]!.lat, 5);
     // Distance stayed monotonic through the fold.
-    expect(samples.every((s, i) => i === 0 || s.distance >= samples[i - 1].distance)).toBe(true);
+    expect(samples.every((s, i) => i === 0 || s.distance >= samples[i - 1]!.distance)).toBe(true);
     expect(last.distance).toBeCloseTo(totalDistance, 6);
+  });
+
+  // Route-combination check (12-13): a reverse row (#955) recorded its GPS
+  // trace from the route START, walking forward, so the uploaded activity
+  // showed the wrong end of the water.
+  describe('reverse starting direction', () => {
+    const rowAt = (svc: WorkoutService, distances: number[]) => {
+      distances.forEach((distance, t) => svc.updateSessionWithPM5Data({ distance, elapsedTime: t, pace: 125, power: 180, cadence: 24 }));
+      return svc.getCurrentSession()!.samples;
+    };
+    const cumulative = cumulativeLengths(ROUTE);
+    const L = cumulative[cumulative.length - 1];
+
+    it('walks a reverse row from the route end back toward the start', () => {
+      const svc = new WorkoutService();
+      svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+      svc.setStartDirection(-1);
+      const samples = rowAt(svc, [0, 500, 1000]);
+      expect(samples[0]!.lng).toBeCloseTo(ROUTE[1]!.lng, 6);
+      expect(samples[1]!.lng).toBeCloseTo(interpolateAlong(ROUTE, L! - 500, cumulative).lng, 6);
+      expect(samples[2]!.lng).toBeCloseTo(interpolateAlong(ROUTE, L! - 1000, cumulative).lng, 6);
+    });
+
+    it('turns a reverse out-and-back row round at the route start', () => {
+      const svc = new WorkoutService();
+      svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+      svc.setStartDirection(-1);
+      svc.setReversibleActive(true);
+      const samples = rowAt(svc, [0, L!, 1.25 * L!, 2 * L!]);
+      expect(samples[0]!.lng).toBeCloseTo(ROUTE[1]!.lng, 6);
+      expect(samples[1]!.lng).toBeCloseTo(ROUTE[0]!.lng, 6);
+      expect(samples[2]!.lng).toBeCloseTo(interpolateAlong(ROUTE, 0.25 * L!, cumulative).lng, 6);
+      expect(samples[3]!.lng).toBeCloseTo(ROUTE[1]!.lng, 6);
+    });
+
+    it('laps a reverse lap row from the end each time', () => {
+      const svc = new WorkoutService();
+      svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+      svc.setStartDirection(-1);
+      svc.setLoopActive(true);
+      const samples = rowAt(svc, [0, 0.5 * L!, 1.5 * L!]);
+      expect(samples[0]!.lng).toBeCloseTo(ROUTE[1]!.lng, 6);
+      expect(samples[1]!.lng).toBeCloseTo(interpolateAlong(ROUTE, 0.5 * L!, cumulative).lng, 6);
+      expect(samples[2]!.lng).toBeCloseTo(interpolateAlong(ROUTE, 0.5 * L!, cumulative).lng, 6);
+    });
+
+    it('setStartDirection(1) returns to the forward trace', () => {
+      const svc = new WorkoutService();
+      svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+      svc.setStartDirection(-1);
+      svc.setStartDirection(1);
+      expect(rowAt(svc, [0])[0]!.lng).toBeCloseTo(ROUTE[0]!.lng, 6);
+    });
   });
 
   it('leaves an open route open when the first and last vertices are far apart (issue #466, D1(b))', () => {
@@ -313,9 +366,9 @@ describe('activity sampler (issue #221, R1)', () => {
     row(svc, 600, 10); // 6 km on a 2 km course
 
     const last = svc.getCurrentSession()!.samples.at(-1)!;
-    expect(last.lng).toBeCloseTo(ROUTE[1].lng, 6);
+    expect(last.lng).toBeCloseTo(ROUTE[1]!.lng, 6);
     // A wrap would land near ROUTE[0].lng; we must not be there.
-    expect(Math.abs(last.lng! - ROUTE[0].lng)).toBeGreaterThan(0.01);
+    expect(Math.abs(last.lng! - ROUTE[0]!.lng)).toBeGreaterThan(0.01);
   });
 
   it('reads elapsedTime as seconds, the unit both rowers report', () => {
@@ -328,7 +381,7 @@ describe('activity sampler (issue #221, R1)', () => {
 
     const session = svc.getCurrentSession()!;
     expect(session.duration).toBe(125);
-    expect(session.splits[0].time).toBe(125);
+    expect(session.splits[0]!.time).toBe(125);
     expect(session.samples.map((sample) => sample.t)).toEqual([0, 125]);
   });
 

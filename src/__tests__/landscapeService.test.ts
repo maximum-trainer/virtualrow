@@ -80,7 +80,7 @@ const fakeFetch = (
       const q = new URL(url).searchParams;
       const lats = q.get('latitude')!.split(',').map(Number);
       const lngs = q.get('longitude')!.split(',').map(Number);
-      return json({ elevation: lats.map((lat, i) => terrain(lat, lngs[i])) });
+      return json({ elevation: lats.map((lat, i) => terrain(lat, lngs[i]!)) });
     }
     const body = decodeURIComponent(String(init?.body ?? ''));
     calls.overpass.push(body);
@@ -229,7 +229,10 @@ describe('LandscapeService.load (FR1, FR3, FR6)', () => {
       expect(landscape.landCover.source).toBe('network');
       expect(landscape.landCover.count).toBe(1);
       expect(landscape.built.source).toBe('network');
-      expect(urls.filter((u) => u.includes('first'))).toHaveLength(3);
+      // #1327 FR4 — the queries take turns to start, but the timing-out
+      // first server cools down after its one failure, so the third query
+      // starts on second too: first is asked once, second three times.
+      expect(urls.filter((u) => u.includes('first'))).toHaveLength(1);
       expect(urls.filter((u) => u.includes('second'))).toHaveLength(3);
       const record = await cache.get(landscape.key);
       expect(record?.landCover).toHaveLength(1);
@@ -352,7 +355,7 @@ describe('LandscapeService.load (FR1, FR3, FR6)', () => {
   it('resolves with every layer unavailable for a route without two points', async () => {
     const calls: Calls = { elevation: [], overpass: [] };
     const { service: s } = service(fakeFetch(calls), { publish: true });
-    for (const coords of [[], [COURSE[0]]]) {
+    for (const coords of [[], [COURSE[0]!]]) {
       const landscape = await s.load(coords);
       expect(landscape.elevation.source).toBe('unavailable');
       expect(landscape.built.source).toBe('unavailable');
@@ -372,9 +375,9 @@ describe('LandscapeService.load (FR1, FR3, FR6)', () => {
     const landscape = await s.load(COURSE);
     const published = (window as unknown as { __ROWER3D_LANDSCAPE: Record<string, { source: string; count: number }> })
       .__ROWER3D_LANDSCAPE;
-    expect(published.elevation).toMatchObject({ source: 'network', count: landscape.elevation.count });
-    expect(published.landCover).toMatchObject({ source: 'network', count: 1 });
-    expect(published.built).toMatchObject({ source: 'network', count: 1 });
+    expect(published['elevation']).toMatchObject({ source: 'network', count: landscape.elevation.count });
+    expect(published['landCover']).toMatchObject({ source: 'network', count: 1 });
+    expect(published['built']).toMatchObject({ source: 'network', count: 1 });
   });
 });
 
@@ -622,14 +625,14 @@ describe('land cover (FR4)', () => {
         ],
       },
     ];
-    const features = landCoverFromElements(elements, COURSE[0]);
+    const features = landCoverFromElements(elements, COURSE[0]!);
     expect(features.map((f) => `${f.kind}:${f.shape}`)).toEqual(['wood:polygon', 'tree_row:line', 'forest:polygon']);
     const row = features[1];
-    expect(row.points).toHaveLength(2);
-    expect(row.points[0][1]).toBeCloseTo(-222.6, 0);
+    expect(row!.points).toHaveLength(2);
+    expect(row!.points[0]![1]).toBeCloseTo(-222.6, 0);
     const forest = features[2];
-    expect(forest.points[0]).toEqual(forest.points[forest.points.length - 1]);
-    expect(forest.points.length).toBeGreaterThanOrEqual(4);
+    expect(forest!.points[0]).toEqual(forest!.points[forest!.points.length - 1]);
+    expect(forest!.points.length).toBeGreaterThanOrEqual(4);
   });
 
   it('carries a wood\'s leaf type, and only the known ones (#764 FR5)', () => {
@@ -639,10 +642,10 @@ describe('land cover (FR4)', () => {
         { ...WOOD, tags: { natural: 'wood', leaf_type: 'leafless' } },
         { ...WOOD, tags: { natural: 'wood' } },
       ],
-      COURSE[0],
+      COURSE[0]!,
     );
     expect(features.map((f) => f.leafType)).toEqual(['needleleaved', undefined, undefined]);
-    expect('leafType' in features[2]).toBe(false);
+    expect('leafType' in features[2]!).toBe(false);
   });
 });
 
@@ -714,7 +717,7 @@ describe('built form (FR5)', () => {
     }
     expect(built.places).toEqual([expect.objectContaining({ kind: 'town', name: 'Weir', population: 12000 })]);
     expect(built.landmarks.map((l) => l.kind)).toEqual(['mast', 'tower']);
-    expect(built.landmarks[0].heightM).toBe(80);
+    expect(built.landmarks[0]!.heightM).toBe(80);
   });
 });
 

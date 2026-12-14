@@ -19,7 +19,7 @@ export interface CrashBannerRecord {
   /** When the banner was raised. */
   raisedAt: number;
   /** The signature the viewer dismissed, if they did. */
-  dismissedSignature?: string;
+  dismissedSignature?: string | undefined;
 }
 
 const safeRead = (): CrashBannerRecord | null => {

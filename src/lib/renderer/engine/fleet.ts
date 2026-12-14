@@ -117,9 +117,9 @@ export const fleetPaletteIndexForColor = (
   let bestDist = Infinity;
   for (let i = 0; i < FLEET_HULL_PALETTE.length; i += 1) {
     const c = FLEET_HULL_PALETTE[i];
-    const dr = rgb[0] - c[0];
-    const dg = rgb[1] - c[1];
-    const db = rgb[2] - c[2];
+    const dr = rgb[0] - c![0]!;
+    const dg = rgb[1] - c![1]!;
+    const db = rgb[2] - c![2]!;
     const d = dr * dr + dg * dg + db * db;
     if (d < bestDist) {
       bestDist = d;
@@ -139,9 +139,9 @@ export const fleetHullTintFor = (seed: number, excludeIndex?: number): Float32Ar
     // Nudge to the next entry so the fleet member doesn't wear the
     // player's current top colour. One hop is enough to pick a
     // different hue; a modulo keeps the bounds.
-    return FLEET_HULL_PALETTE[(idx + 1) % FLEET_HULL_PALETTE.length];
+    return FLEET_HULL_PALETTE[(idx + 1) % FLEET_HULL_PALETTE.length]!;
   }
-  return FLEET_HULL_PALETTE[idx];
+  return FLEET_HULL_PALETTE[idx]!;
 };
 
 export interface FleetMember {
@@ -282,7 +282,7 @@ export const fleetWaterHalfWidth = (
   const p10 = (xs: number[]): number => {
     if (xs.length === 0) return fallback;
     xs.sort((a, b) => a - b);
-    return xs[Math.floor(xs.length * 0.1)];
+    return xs[Math.floor(xs.length * 0.1)]!;
   };
   return { left: p10(left), right: p10(right) };
 };
@@ -325,7 +325,7 @@ export const createFleet = (opts: {
     const crew: FleetCrew = hash(seed) < 0.5 ? 'male' : 'female';
     members.push({
       distanceMeters,
-      laneOffsetMeters: lanes[i],
+      laneOffsetMeters: lanes[i]!,
       crew,
       seed,
       speedFactor: 1 + (hash(seed ^ 0x51ed270b) * 2 - 1) * FLEET_SPEED_SPREAD,

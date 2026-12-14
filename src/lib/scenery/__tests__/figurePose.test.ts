@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { FIGURE_GAITS, GAIT_SPEED_MPS, MAX_JOINT_RAD, figurePose, phaseStep, type FigureGait } from '../figurePose';
+import {
+  COACH_CYCLE_S,
+  COACH_MEGAPHONE_RAISED_RAD,
+  COACH_MEGAPHONE_REST_RAD,
+  FIGURE_GAITS,
+  GAIT_SPEED_MPS,
+  MAX_JOINT_RAD,
+  figurePose,
+  phaseStep,
+  type FigureGait,
+} from '../figurePose';
 
 const gait = fc.constantFrom<FigureGait>(...FIGURE_GAITS);
 const phase = fc.double({ min: -50, max: 50, noNaN: true });
@@ -73,6 +83,25 @@ describe('figurePose (#1146 FR3, rigid limbs)', () => {
         expect(step).toBeGreaterThanOrEqual(0);
         if (g === 'stand') expect(step).toBeCloseTo(dt / 4, 9);
         else expect(step).toBeGreaterThan(0 * GAIT_SPEED_MPS[g] - 1e-12);
+      }),
+    );
+  });
+
+  it('#1324: the coach raises the megaphone toward the crew, then rests it, once every 8 s', () => {
+    expect(figurePose('coach', 0.25).shoulderL).toBeCloseTo(COACH_MEGAPHONE_RAISED_RAD, 6);
+    expect(figurePose('coach', 0.75).shoulderL).toBeCloseTo(COACH_MEGAPHONE_REST_RAD, 6);
+    expect(phaseStep('coach', COACH_CYCLE_S)).toBeCloseTo(1, 9);
+  });
+
+  it('Law (#1324): the coach stands braced — feet planted, no stride, the megaphone arm between rest and raised', () => {
+    fc.assert(
+      fc.property(phase, (p) => {
+        const pose = figurePose('coach', p);
+        expect(Math.abs(pose.hipL)).toBeLessThan(0.1);
+        expect(Math.abs(pose.hipR)).toBeLessThan(0.1);
+        expect(pose.kneeL).toBeLessThan(0.2);
+        expect(pose.shoulderL).toBeGreaterThanOrEqual(COACH_MEGAPHONE_REST_RAD - 1e-9);
+        expect(pose.shoulderL).toBeLessThanOrEqual(COACH_MEGAPHONE_RAISED_RAD + 1e-9);
       }),
     );
   });

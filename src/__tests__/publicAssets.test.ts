@@ -42,7 +42,7 @@ describe('GLB preloads', () => {
     // the scene draws.
     const appCode = sources.filter(({ path: p }) => !p.startsWith('src/__tests__/'));
     const orphaned = [...preloaded].filter((url) =>
-      appCode.every(({ text }) => !text.replace(/useGLTF\.preload\([^)]*\)/g, '').includes(url)),
+      appCode.every(({ text }) => !text.replace(/useGLTF\.preload\([^)]*\)/g, '').includes(url!)),
     );
 
     expect(orphaned).toEqual([]);
@@ -51,7 +51,7 @@ describe('GLB preloads', () => {
   it('preloads paths that exist in public/', () => {
     const missing = sourceFiles()
       .flatMap(({ text }) => preloadedUrls(text))
-      .filter((url) => !fs.existsSync(path.join(repoRoot, 'public', url.replace(/^\//, ''))));
+      .filter((url) => !fs.existsSync(path.join(repoRoot, 'public', url!.replace(/^\//, ''))));
 
     expect(missing).toEqual([]);
   });

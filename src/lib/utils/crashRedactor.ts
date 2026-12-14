@@ -16,6 +16,7 @@ import {
   type AuthFailureDetail,
   type CrashKind,
   type CrashPayload,
+  type CrashPayloadInput,
   type CrashErrorSummary,
   type CrashVerdictPayload,
 } from '../types/crashPayload';
@@ -156,7 +157,7 @@ const toAthleteId = (value: unknown): string | null => {
  * Builds a fresh object field by field: nothing from `input` reaches the
  * output except through a typed accessor above.
  */
-export const redactCrashPayload = (input: Partial<CrashPayload>): CrashPayload => {
+export const redactCrashPayload = (input: CrashPayloadInput): CrashPayload => {
   const viewport = (input.viewport ?? {}) as Partial<CrashPayload['viewport']>;
   const telemetryText = toSafeString(input.telemetryText, 16 * 1024);
   return {

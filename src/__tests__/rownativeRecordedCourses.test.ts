@@ -43,14 +43,14 @@ describe('Head of the Cam (rownative 171)', () => {
 
   it('bends with the river: heading changes by more than 60 degrees (#753 acceptance)', async () => {
     const result = await resolve(course171, overpass171);
-    const { toLocal } = localFrame(result.coordinates[0]);
+    const { toLocal } = localFrame(result.coordinates[0]!);
     const headings = sample(result.coordinates, 5).map((s) => toLocal(s.point));
     let min = Infinity;
     let max = -Infinity;
     let unwrapped = 0;
     let previous: number | null = null;
     for (let i = 1; i < headings.length; i++) {
-      const h = Math.atan2(headings[i].y - headings[i - 1].y, headings[i].x - headings[i - 1].x);
+      const h = Math.atan2(headings[i]!.y - headings[i - 1]!.y, headings[i]!.x - headings[i - 1]!.x);
       if (previous !== null) {
         let d = h - previous;
         while (d > Math.PI) d -= 2 * Math.PI;
@@ -68,7 +68,7 @@ describe('Head of the Cam (rownative 171)', () => {
 
   it('keeps every vertex on the Cam', async () => {
     const result = await resolve(course171, overpass171);
-    const river = (overpass171.elements[0].geometry as { lat: number; lon: number }[]).map((p) => ({ lat: p.lat, lng: p.lon }));
+    const river = (overpass171.elements[0]!.geometry as { lat: number; lon: number }[]).map((p) => ({ lat: p.lat, lng: p.lon }));
     for (const p of result.coordinates) expect(projectPointOntoPolyline(p, river).offsetMeters).toBeLessThan(60);
   });
 });
@@ -87,13 +87,13 @@ describe.each([
     const [stake] = stakeTurns(result.gates);
     expect(stake).toBeDefined();
     // Split the line where it passes closest to the stake.
-    const at = projectPointOntoPolyline(stake.centre, result.coordinates).alongMeters;
+    const at = projectPointOntoPolyline(stake!.centre, result.coordinates).alongMeters;
     const samples = sample(result.coordinates);
     const outbound = samples.filter((s) => s.along <= at).map((s) => s.point);
     const back = samples.filter((s) => s.along > at).map((s) => s.point);
     // Where both legs share the water: the return within 150 m of the outbound.
     const shared = back.filter(
-      (p) => distanceBetweenMeters(p, stake.centre) > 80 && projectPointOntoPolyline(p, outbound).offsetMeters < 150,
+      (p) => distanceBetweenMeters(p, stake!.centre) > 80 && projectPointOntoPolyline(p, outbound).offsetMeters < 150,
     );
     expect(shared.length).toBeGreaterThan(20);
     const tooClose = shared.filter((p) => projectPointOntoPolyline(p, outbound).offsetMeters < 8);
@@ -103,14 +103,14 @@ describe.each([
   it('stays on the Seekonk', async () => {
     const result = await resolve(course, overpass233);
     const rings = parseWaterAreas(overpass233.elements as unknown[]);
-    const { toLocal } = localFrame(result.coordinates[0]);
+    const { toLocal } = localFrame(result.coordinates[0]!);
     const seekonk = rings.reduce((a, b) => (a.length > b.length ? a : b)).map(toLocal);
     const inside = (p: { x: number; y: number }) => {
       let r = false;
       for (let i = 0, j = seekonk.length - 1; i < seekonk.length; j = i++) {
         const a = seekonk[i];
         const b = seekonk[j];
-        if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) r = !r;
+        if ((a!.y > p.y) !== (b!.y > p.y) && p.x < ((b!.x - a!.x) * (p.y - a!.y)) / (b!.y - a!.y) + a!.x) r = !r;
       }
       return r;
     };

@@ -100,7 +100,7 @@ export const validateWorkout = (workout: StructuredWorkout): WorkoutValidation =
 export interface WorkoutSummary {
   segmentCount: number;
   totalDurationSec: number;
-  totalDistanceMeters?: number;
+  totalDistanceMeters?: number | undefined;
 }
 
 /** Expand `repeat` into concrete segments, as the service does when running one. */

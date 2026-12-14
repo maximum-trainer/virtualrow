@@ -26,7 +26,7 @@ const at = (x: number, y: number): Coordinate => ({
 const turnsDegrees = (line: Coordinate[]): number[] => {
   const out: number[] = [];
   for (let i = 1; i < line.length - 1; i += 1) {
-    let d = bearingRadians(line[i], line[i + 1]) - bearingRadians(line[i - 1], line[i]);
+    let d = bearingRadians(line[i]!, line[i + 1]!) - bearingRadians(line[i - 1]!, line[i]!);
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
     out.push(Math.abs((d * 180) / Math.PI));
@@ -57,7 +57,7 @@ describe('roundCourseCorners', () => {
     expect(rounded[rounded.length - 1]).toEqual(chain[2]);
     // Still goes past the gate: the fillet may cut at most FILLET_MAX_CUT_M
     // inside the corner, which caps a 90 degree turn at a 36 m radius.
-    const miss = projectPointOntoPolyline(chain[1], rounded).offsetMeters;
+    const miss = projectPointOntoPolyline(chain[1]!, rounded).offsetMeters;
     expect(miss).toBeGreaterThan(5);
     expect(miss).toBeLessThanOrEqual(FILLET_MAX_CUT_M + 0.5);
     // And is slightly shorter than the square corner, never longer.
@@ -114,9 +114,9 @@ describe('roundCourseCorners', () => {
     const rounded = roundCourseCorners(chain);
     const arcPoints = rounded.slice(1, -1);
     // Chord between consecutive arc points on a 60 m circle at <= 15 degrees.
-    const chord = distanceBetweenMeters(arcPoints[0], arcPoints[1]);
+    const chord = distanceBetweenMeters(arcPoints[0]!, arcPoints[1]!);
     const stepDeg = turnsDegrees(rounded)[1];
-    const radius = chord / (2 * Math.sin((stepDeg * Math.PI) / 360));
+    const radius = chord / (2 * Math.sin((stepDeg! * Math.PI) / 360));
     expect(radius).toBeGreaterThan(FILLET_MAX_RADIUS_M - 2);
     expect(radius).toBeLessThan(FILLET_MAX_RADIUS_M + 2);
   });
@@ -125,7 +125,7 @@ describe('roundCourseCorners', () => {
     const chain = [at(0, 0), at(0, 600), at(600, 600)];
     const narrow = roundCourseCorners(chain, { maxCutMeters: [undefined, 8, undefined] });
     const wide = roundCourseCorners(chain, { maxCutMeters: [undefined, 25, undefined] });
-    const cut = (line: Coordinate[]): number => projectPointOntoPolyline(chain[1], line).offsetMeters;
+    const cut = (line: Coordinate[]): number => projectPointOntoPolyline(chain[1]!, line).offsetMeters;
     expect(cut(narrow)).toBeLessThanOrEqual(8.5);
     expect(cut(wide)).toBeGreaterThan(20);
     expect(cut(wide)).toBeLessThanOrEqual(25.5);
@@ -172,9 +172,9 @@ describe('stakeTurnCentres (#753 FR1)', () => {
     const chain = [at(0, 0), at(0, 1000), at(-20, 1000), at(-20, 0)];
     const stakes = stakeTurns(chain);
     expect(stakes).toHaveLength(1);
-    expect(stakes[0].gates).toEqual([1, 2]);
-    expect(stakes[0].centre.lat).toBeCloseTo(at(-10, 1000).lat, 9);
-    expect(stakes[0].centre.lng).toBeCloseTo(at(-10, 1000).lng, 9);
+    expect(stakes[0]!.gates).toEqual([1, 2]);
+    expect(stakes[0]!.centre.lat).toBeCloseTo(at(-10, 1000).lat, 9);
+    expect(stakes[0]!.centre.lng).toBeCloseTo(at(-10, 1000).lng, 9);
   });
 
   it('does not pair gates too far apart to be one stake', () => {

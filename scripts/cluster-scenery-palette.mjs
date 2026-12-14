@@ -9,6 +9,7 @@
 // so one swatch is never a near-duplicate of another.
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { ROLE_CAPPED_BIOMES } from './snap-scenery-palette.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const SCENERY = join(ROOT, 'public/assets/scenery');
@@ -123,7 +124,10 @@ let overflow = false;
 for (const [biome, rows] of [...byBiome.entries()].sort()) {
   const swatches = cluster(rows);
   palette.biomes[biome] = { swatchCount: swatches.length, materialCount: rows.reduce((a, r) => a + r.count, 0), swatches };
-  if (swatches.length > MAX_SWATCHES) {
+  // tier-e is capped by role, not count (Dan, 12-12): report, don't fail.
+  if (swatches.length > MAX_SWATCHES && ROLE_CAPPED_BIOMES.includes(biome)) {
+    console.log(`${biome}: ${swatches.length} swatches (capped by role, not count)`);
+  } else if (swatches.length > MAX_SWATCHES) {
     console.warn(`${biome}: ${swatches.length} swatches (over ${MAX_SWATCHES})`);
     overflow = true;
   } else {

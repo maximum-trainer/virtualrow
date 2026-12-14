@@ -38,7 +38,7 @@ export function distanceBetweenMeters(a: Coordinate, b: Coordinate): number {
 export function polylineLengthMeters(coordinates: Coordinate[]): number {
   let total = 0;
   for (let i = 0; i < coordinates.length - 1; i++) {
-    total += distanceBetweenMeters(coordinates[i], coordinates[i + 1]);
+    total += distanceBetweenMeters(coordinates[i]!, coordinates[i + 1]!);
   }
   return total;
 }
@@ -65,23 +65,23 @@ export function resampleCoordinates(
     return coordinates;
   }
 
-  const result: Coordinate[] = [coordinates[0]];
+  const result: Coordinate[] = [coordinates[0]!];
 
   for (let i = 0; i < coordinates.length - 1; i++) {
     const start = coordinates[i];
     const end = coordinates[i + 1];
-    const gap = distanceBetweenMeters(start, end);
+    const gap = distanceBetweenMeters(start!, end!);
 
     // segments = 1 leaves the pair untouched; > 1 inserts evenly spaced points.
     const segments = Math.ceil(gap / maxGapMeters);
     for (let step = 1; step < segments; step++) {
       const t = step / segments;
       result.push({
-        lat: start.lat + (end.lat - start.lat) * t,
-        lng: start.lng + (end.lng - start.lng) * t,
+        lat: start!.lat + (end!.lat - start!.lat) * t,
+        lng: start!.lng + (end!.lng - start!.lng) * t,
       });
     }
-    result.push(end);
+    result.push(end!);
   }
 
   return result;
@@ -191,12 +191,12 @@ export function simplifyCoordinates(
 function projectToLocalMeters(coordinates: Coordinate[]): Float64Array {
   const metersPerDegree = EARTH_RADIUS_M * DEG_TO_RAD;
   const origin = coordinates[0];
-  const eastScale = metersPerDegree * Math.cos(origin.lat * DEG_TO_RAD);
+  const eastScale = metersPerDegree * Math.cos(origin!.lat * DEG_TO_RAD);
 
   const plane = new Float64Array(coordinates.length * 2);
   coordinates.forEach(({ lat, lng }, index) => {
-    plane[index * 2] = (lng - origin.lng) * eastScale;
-    plane[index * 2 + 1] = (lat - origin.lat) * metersPerDegree;
+    plane[index * 2] = (lng - origin!.lng) * eastScale;
+    plane[index * 2 + 1] = (lat - origin!.lat) * metersPerDegree;
   });
   return plane;
 }
@@ -212,18 +212,18 @@ function squaredDistanceToSegment(
   const py = plane[index * 2 + 1];
   const ax = plane[first * 2];
   const ay = plane[first * 2 + 1];
-  const dx = plane[last * 2] - ax;
-  const dy = plane[last * 2 + 1] - ay;
+  const dx = plane[last * 2]! - ax!;
+  const dy = plane[last * 2 + 1]! - ay!;
 
   const segmentSquared = dx * dx + dy * dy;
   // A degenerate segment — the two ends of a closed loop — leaves the start as
   // the only thing there is to measure against.
   const along =
     segmentSquared > 0
-      ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / segmentSquared))
+      ? Math.min(1, Math.max(0, ((px! - ax!) * dx + (py! - ay!) * dy) / segmentSquared))
       : 0;
 
-  const offX = ax + along * dx - px;
-  const offY = ay + along * dy - py;
+  const offX = ax! + along * dx - px!;
+  const offY = ay! + along * dy - py!;
   return offX * offX + offY * offY;
 }

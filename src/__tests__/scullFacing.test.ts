@@ -14,7 +14,7 @@ const boat = (file: string) => fs.readFileSync(path.join(process.cwd(), 'public/
 const centreZ = (file: string, node: string): number => {
   const b = readGlbWorldBounds(boat(file), (n) => n === node);
   expect(b, `${file}: ${node}`).toBeTruthy();
-  return (b!.min[2] + b!.max[2]) / 2;
+  return (b!.min[2]! + b!.max[2]!) / 2;
 };
 
 describe('the sculler faces the stern (#721 FR1)', () => {

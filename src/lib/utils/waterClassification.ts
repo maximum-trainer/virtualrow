@@ -26,11 +26,11 @@ const METRES_PER_DEGREE = 111_320;
 
 /** The type an area's own tags give it, or `null` for a bare natural=water. */
 export const waterTypeOfArea = ({ tags }: MaskFeature): WaterBodyType | null => {
-  if (tags.natural === 'coastline' || tags.natural === 'bay' || tags.natural === 'strait') return 'open_water';
-  if (tags.waterway === 'riverbank') return 'river';
-  if (tags.waterway === 'dock' || tags.waterway === 'boatyard') return 'canal';
-  if (tags.landuse === 'reservoir' || tags.landuse === 'basin') return 'reservoir';
-  switch (tags.water) {
+  if (tags['natural'] === 'coastline' || tags['natural'] === 'bay' || tags['natural'] === 'strait') return 'open_water';
+  if (tags['waterway'] === 'riverbank') return 'river';
+  if (tags['waterway'] === 'dock' || tags['waterway'] === 'boatyard') return 'canal';
+  if (tags['landuse'] === 'reservoir' || tags['landuse'] === 'basin') return 'reservoir';
+  switch (tags['water']) {
     case 'river':
     case 'oxbow':
       return 'river';
@@ -64,8 +64,8 @@ const distanceToPolylineMeters = (point: Coordinate, line: Array<{ lat: number; 
   });
   let best = Infinity;
   for (let index = 1; index < line.length; index++) {
-    const a = toXY(line[index - 1]);
-    const b = toXY(line[index]);
+    const a = toXY(line[index - 1]!);
+    const b = toXY(line[index]!);
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const lengthSquared = dx * dx + dy * dy;
@@ -78,7 +78,7 @@ const distanceToPolylineMeters = (point: Coordinate, line: Array<{ lat: number; 
 const lineTypeNear = (point: Coordinate, lines: OverpassElement[]): WaterBodyType | null => {
   let best: { type: WaterBodyType; distance: number } | null = null;
   for (const line of lines) {
-    const type = LINE_TYPES[line.tags?.waterway ?? ''];
+    const type = LINE_TYPES[line.tags?.['waterway'] ?? ''];
     if (!type || !line.geometry) continue;
     const distance = distanceToPolylineMeters(point, line.geometry);
     if (distance <= LINE_SEARCH_METERS && (!best || distance < best.distance)) best = { type, distance };
@@ -103,7 +103,7 @@ const sampleType = (
   // OSM's coastline runs up tidal rivers to the tidal limit (the Clyde's reaches
   // Glasgow), so coastline sea with a shore in view on both sides is an estuary:
   // a river. A mapped bay or strait says what it is, however narrow.
-  if (feature.tags.natural === 'coastline' && leftInView && rightInView) return 'river';
+  if (feature.tags['natural'] === 'coastline' && leftInView && rightInView) return 'river';
   return type;
 };
 
@@ -119,7 +119,7 @@ export const classifyDetectedRoute = (
   elements: OverpassElement[],
 ): RouteWaterClass => {
   const features = new Map(mask.water.map((feature) => [feature.id, feature]));
-  const lines = elements.filter((element) => element.type === 'way' && LINE_TYPES[element.tags?.waterway ?? '']);
+  const lines = elements.filter((element) => element.type === 'way' && LINE_TYPES[element.tags?.['waterway'] ?? '']);
   const counts = new Map<WaterBodyType, number>();
   let total = 0;
   for (const sample of samples) {
@@ -132,7 +132,7 @@ export const classifyDetectedRoute = (
   if (total === 0) return { waterBodyType: 'unknown', shares: {} };
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   return {
-    waterBodyType: ranked[0][0],
+    waterBodyType: ranked[0]![0],
     shares: Object.fromEntries(ranked.map(([type, count]) => [type, count / total])),
   };
 };
@@ -146,7 +146,7 @@ const LAKE_TYPES: ReadonlySet<WaterBodyType> = new Set(['lake', 'reservoir']);
  * lake stays one lake however wide it gets. In id order, like the mask.
  */
 export const lakeFeaturesOf = (samples: DetectedSample[], mask: WaterMask, elements: OverpassElement[]): MaskFeature[] => {
-  const lines = elements.filter((element) => element.type === 'way' && LINE_TYPES[element.tags?.waterway ?? '']);
+  const lines = elements.filter((element) => element.type === 'way' && LINE_TYPES[element.tags?.['waterway'] ?? '']);
   const votes = new Map<string, number>();
   for (const sample of samples) {
     if (sample.kind !== 'water' || !sample.featureId) continue;

@@ -27,8 +27,8 @@ export interface RenderStatsContext {
   /** `webgpu` from the engine (#737 FR3); the R3F-era values otherwise. */
   backend: GPUBackend | 'webgpu';
   performanceMode: PerformanceMode;
-  fps?: number;
-  p95Ms?: number;
+  fps?: number | undefined;
+  p95Ms?: number | undefined;
 }
 
 export interface RenderStats extends RenderStatsContext {
@@ -43,7 +43,7 @@ export interface RenderStats extends RenderStatsContext {
   /** #1187 FR1 — of `drawCalls`, the shadow cascades' draws. */
   shadowDrawCalls?: number;
   /** #1187 FR1 — median GPU frame time over the last couple of seconds. */
-  gpuMs?: number;
+  gpuMs?: number | undefined;
   /** Triangles submitted for the previous frame. */
   triangles: number;
   /** When the sample was taken, for spotting a stalled render loop. */
@@ -73,13 +73,13 @@ export interface ContextState {
   powerPreference: PowerPreference;
   antialias: boolean;
   /** Largest device pixel ratio the surface will draw at. */
-  maxDpr?: number;
+  maxDpr?: number | undefined;
   /** True while the context is gone and the scene is not drawing. */
   lost: boolean;
   /** How many times it has been lost this session. */
   losses: number;
-  lostReason?: string;
-  fallbackReason?: string;
+  lostReason?: string | undefined;
+  fallbackReason?: string | undefined;
 }
 
 let state: ContextState | null = null;

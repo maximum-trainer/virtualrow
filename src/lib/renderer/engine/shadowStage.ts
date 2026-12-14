@@ -120,9 +120,9 @@ export interface ShadowStageOptions {
   /** #742 — the water footprint the lit bank pass gives way to. */
   bankFootprint?: WaterFootprint | null;
   /** #755 FR4 — the same one-sided land the lit bank pass draws. */
-  bankLandSide?: 'left' | 'right';
+  bankLandSide?: 'left' | 'right' | undefined;
   /** #745 FR1 — the route's land relief for the bank caster. */
-  bankReliefForProgress?: (progress: number) => number;
+  bankReliefForProgress?: ((progress: number) => number) | undefined;
   /**
    * #591-fu P1c GLB-kit depth cast. When provided and the tier allows,
    * the shadow stage iterates each active registered mesh with
@@ -408,25 +408,25 @@ export const createShadowStage = async (
         if (!cascade || !redraw(i)) continue;
         uniformScratch.set(cascade.viewProj, 0);
         ctx.device.queue.writeBuffer(
-          bankCascadeBuffers[i],
+          bankCascadeBuffers[i]!,
           0,
           uniformScratch as BufferSource,
         );
         ctx.device.queue.writeBuffer(
-          sceneryCascadeBuffers[i],
+          sceneryCascadeBuffers[i]!,
           0,
           uniformScratch as BufferSource,
         );
         if (characters && charactersCascadeBuffers[i]) {
           ctx.device.queue.writeBuffer(
-            charactersCascadeBuffers[i],
+            charactersCascadeBuffers[i]!,
             0,
             uniformScratch as BufferSource,
           );
         }
         if (sceneryMesh && sceneryMeshCascadeBuffers[i]) {
           ctx.device.queue.writeBuffer(
-            sceneryMeshCascadeBuffers[i],
+            sceneryMeshCascadeBuffers[i]!,
             0,
             uniformScratch as BufferSource,
           );
@@ -457,10 +457,10 @@ export const createShadowStage = async (
         for (let p = 0; p < sceneryPoolBindGroups.length; p++) {
           pass.setBindGroup(1, sceneryPoolBindGroups[p]);
           const pool = scenePools[p];
-          pass.draw(12, pool.instanceCount);
+          pass.draw(12, pool!.instanceCount);
           drawCount += 1;
-          triangleCount += (12 / 3) * pool.instanceCount;
-          instanceCount += pool.instanceCount;
+          triangleCount += (12 / 3) * pool!.instanceCount;
+          instanceCount += pool!.instanceCount;
         }
         // #890 FR3 — buildings depth is handled by the kit-mesh depth path
         // (`sceneryMeshDepth`), not a separate prism pass.
@@ -481,7 +481,7 @@ export const createShadowStage = async (
         pass.setPipeline(sceneryMesh.pipeline);
         pass.setBindGroup(0, sceneryMeshCascadeBindGroups[i]);
         // #727 FR2 — only the cells of each mesh inside this cascade.
-        sceneryMeshPass.forEachShadowCasterIn(payload.cascades[i].viewProj, (m, runs, runCount) => {
+        sceneryMeshPass.forEachShadowCasterIn(payload.cascades[i]!.viewProj, (m, runs, runCount) => {
           let cached = sceneryMeshBindGroupCache.get(m.id);
           if (!cached || cached.buffer !== m.instanceBuffer) {
             cached = {
@@ -504,8 +504,8 @@ export const createShadowStage = async (
             const n = runs[r * 2 + 1];
             pass.drawIndexed(m.indexCount, n, 0, 0, first);
             drawCount += 1;
-            triangleCount += (m.indexCount / 3) * n;
-            instanceCount += n;
+            triangleCount += (m.indexCount / 3) * n!;
+            instanceCount += n!;
           }
         }, which, only);
       };

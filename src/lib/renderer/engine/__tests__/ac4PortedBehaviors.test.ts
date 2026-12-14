@@ -212,20 +212,20 @@ describe('AC4 (B) device-lost', () => {
       const canvas1 = makeMockCanvas();
       const renderer1 = await attach(canvas1, { testMode: true });
       expect(renderer1).not.toBeNull();
-      expect(win.__ROWER3D_FORCE_DEVICE_LOST).toBeUndefined();
+      expect(win['__ROWER3D_FORCE_DEVICE_LOST']).toBeUndefined();
       (renderer1 as unknown as WithTest).dispose();
 
       // Set: seam exists and is a function.
-      win.__PLAYWRIGHT_TESTING = true;
+      win['__PLAYWRIGHT_TESTING'] = true;
       const canvas2 = makeMockCanvas();
       const renderer2 = await attach(canvas2, { testMode: true });
       expect(renderer2).not.toBeNull();
-      expect(typeof win.__ROWER3D_FORCE_DEVICE_LOST).toBe('function');
+      expect(typeof win['__ROWER3D_FORCE_DEVICE_LOST']).toBe('function');
       (renderer2 as unknown as WithTest).dispose();
       // Disposed → seam gone.
-      expect(win.__ROWER3D_FORCE_DEVICE_LOST).toBeUndefined();
+      expect(win['__ROWER3D_FORCE_DEVICE_LOST']).toBeUndefined();
     } finally {
-      delete win.__PLAYWRIGHT_TESTING;
+      delete win['__PLAYWRIGHT_TESTING'];
     }
   });
 

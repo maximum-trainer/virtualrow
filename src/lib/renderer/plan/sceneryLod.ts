@@ -19,6 +19,18 @@ export const SCENERY_LOD1_METRES = 120;
 /** #973 FR1 — metres inside which a cell on high / extra-high draws HQ. */
 export const SCENERY_LOD0_HQ_METRES = 40;
 
+/**
+ * #1358 — models whose LOD split measures from their pivot, not from their
+ * bounding radius. The Weeks Footbridge is 110 m long: its 55 m radius grew
+ * its cell box so far that the 120 m handover landed ~190 m from the bridge,
+ * and the balusters shimmered at 100-190 m where the authored LOD1 should
+ * have drawn. The pivot is the bridge's centre over the river.
+ */
+const CENTRE_LOD_MODEL_IDS: ReadonlySet<string> = new Set(['r-142-weeks-footbridge', 'r-166-weeks-footbridge']);
+
+/** The LOD reach (metres, before instance scale) for model `id`; undefined keeps its radius. */
+export const sceneryLodReachFor = (id: string): number | undefined => (CENTRE_LOD_MODEL_IDS.has(id) ? 0 : undefined);
+
 export type SceneryLodRung = 'lod0_hq' | 'lod0' | 'lod1';
 
 /**

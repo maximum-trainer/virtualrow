@@ -23,7 +23,7 @@ const near = (glb: Buffer, node: string, rigP: Vec3, pad: number): boolean => {
   const b = readGlbWorldBounds(glb, (n) => n === node);
   if (!b) return false;
   const p = rigToScull(rigP);
-  return [0, 1, 2].every((i) => p[i] >= b.min[i] - pad && p[i] <= b.max[i] + pad);
+  return [0, 1, 2].every((i) => p[i]! >= b.min[i]! - pad && p[i]! <= b.max[i]! + pad);
 };
 
 interface Node {
@@ -57,8 +57,8 @@ describe('crew stroke rig matches the GLBs', () => {
       expect(n.translation![2]).toBeCloseTo(OAR_RIG.gate[2], 4);
       // A rotation about Z only: the droop.
       const [qx, qy, qz, qw] = n.rotation!;
-      expect(Math.abs(qx) + Math.abs(qy)).toBeLessThan(1e-6);
-      const deg = (2 * Math.atan2(qz, qw) * 180) / Math.PI;
+      expect(Math.abs(qx!) + Math.abs(qy!)).toBeLessThan(1e-6);
+      const deg = (2 * Math.atan2(qz!, qw!) * 180) / Math.PI;
       // The left outboard end (-X) drops for +Z, the right (+X) for -Z.
       expect(deg).toBeCloseTo(-sx * OAR_RIG.droopDeg, 3);
     }

@@ -46,7 +46,8 @@ struct SceneryInstance {
 // length in seconds, z the visibility distance beyond which there is no
 // fade (`sceneryReveal.ts` holds the same curve on the CPU).
 // #1146 FR1 — `motion.x` the mesh's sway kind (0 none, 1 crown, 2 plant,
-// 3 flag; `plan/sceneryWind.ts`); y..w reserved.
+// 3 flag; `plan/sceneryWind.ts`); y..z (#1184 FR1) a far rung's fade-in
+// band in metres (0 for none); w reserved.
 struct MeshParams {
   reveal: vec4<f32>,
   motion: vec4<f32>,
@@ -93,7 +94,17 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   let leafVertex = in.uv.z > 1.5 && in.uv.z < 3.5;
   let rest = model * vec4<f32>(in.position, 1.0);
   let world = vec4<f32>(rest.xyz + scenerySway(meshParams.motion.x, vegetation.w, frame.time, rest.xyz, foot, leafVertex, seed), 1.0);
-  let n = (model * vec4<f32>(in.normal, 0.0)).xyz;
+  // #1323 — normals by the cofactor of the model's 3x3, not the model
+  // itself: a ramp piece is stretched in height and sheared to its slope,
+  // and only the inverse-transpose keeps its faces lit the way they face.
+  // Same direction as `model * n` for a rotation with a uniform scale.
+  let c0 = model[0].xyz;
+  let c1 = model[1].xyz;
+  let c2 = model[2].xyz;
+  // The cofactor is det · inverse-transpose: fold the determinant's sign
+  // back in so a mirrored instance's normals still face out.
+  let det = dot(c0, cross(c1, c2));
+  let n = mat3x3<f32>(cross(c1, c2), cross(c2, c0), cross(c0, c1)) * in.normal * select(1.0, -1.0, det < 0.0);
 
   var out: VsOut;
   out.clip = frame.viewProj * world;
@@ -116,6 +127,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // #846 FR5 — sampled before any discard (uniform control flow); a
   // flat-colour vertex (uv.z 0) keeps its colour.
   let texel = textureSample(albedoTex, albedoSampler, in.uv.xy).rgb;
+  // #1194 FR5 — world-space derivatives for the material atlas's
+  // textureSampleGrad below, taken here in uniform control flow.
+  let dWx = dpdx(in.worldPos);
+  let dWy = dpdy(in.worldPos);
   let textured = in.uv.z > 0.5 && in.uv.z < 1.5;
   var albedo = in.color.rgb * select(vec3<f32>(1.0), texel, textured);
   // #847 FR3/FR4 — a kit tree's leaves (uv.z 2 deciduous, 3 evergreen):
@@ -136,6 +151,33 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let twill = ((cell.x + cell.y) & 3) < 2;
     let k = 0.22 * clamp(1.0 - in.worldDist / 6.0, 0.0, 1.0);
     albedo = albedo * select(1.0 - k, 1.0 + k, twill);
+  }
+  // #1194 FR5 — a kit building or masonry bridge (paint.w > 0; a blade's
+  // paint.x is 0 here) wears the material atlas as detail on its own
+  // colour: walls by a side projection, the roof (faces up) from above.
+  // Glazing keeps its colour, and a bridge's deck (no roof code) too.
+  if (paint.x < 0.5 && paint.w > 0.5 && in.uv.z < 0.5) {
+    let code = u32(paint.w + 0.5);
+    let roofCode = code / 32u;
+    let nW = normalize(in.worldNormal);
+    let up = nW.y > 0.6;
+    let glazing = in.color.b > 0.5 && in.color.b > in.color.r * 2.0;
+    if (!glazing && (!up || roofCode > 0u)) {
+      let tile = select((code % 32u) - 1u, roofCode - 1u, up);
+      let sideX = abs(nW.x) > abs(nW.z);
+      let p = in.worldPos / KIT_MATERIAL_TILE_M;
+      let gx = dWx / KIT_MATERIAL_TILE_M;
+      let gy = dWy / KIT_MATERIAL_TILE_M;
+      var uv = select(select(p.xy, p.zy, sideX), p.xz, up);
+      var ddx = select(select(gx.xy, gx.zy, sideX), gx.xz, up);
+      var ddy = select(select(gy.xy, gy.zy, sideX), gy.xz, up);
+      // Texture v runs down the wall.
+      uv.y = -uv.y;
+      ddx.y = -ddx.y;
+      ddy.y = -ddy.y;
+      let detail = textureSampleGrad(albedoTex, albedoSampler, kitAtlasUv(tile, uv), ddx / KIT_MATERIAL_GRID, ddy / KIT_MATERIAL_GRID).rgb;
+      albedo = albedo * clamp(detail * KIT_DETAIL_GAIN, vec3<f32>(0.0), vec3<f32>(2.0));
+    }
   }
   let season = u32(vegetation.x + 0.5);
   if (leaf) {
@@ -158,10 +200,15 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (reveal.w > 0.0) {
     revealA = min(revealA, clamp((reveal.w - in.worldDist) / (0.2 * reveal.w), 0.0, 1.0));
   }
-  if (revealA < 1.0) {
+  // #1184 FR1 — a far tree rung dithers IN over [motion.y, motion.z], on the
+  // pixels its near rung has already dithered out (the inverted noise), so
+  // the switch neither doubles nor thins the crown.
+  let fadeIn = meshParams.motion.yz;
+  let fadeInA = select(1.0, clamp((in.worldDist - fadeIn.x) / max(fadeIn.y - fadeIn.x, 1e-3), 0.0, 1.0), fadeIn.y > 0.0);
+  if (revealA < 1.0 || fadeInA < 1.0) {
     let px = floor(in.clip.xy);
     let noise = fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
-    if (noise >= revealA) {
+    if (noise >= revealA || (1.0 - noise) > fadeInA) {
       discard;
     }
   }

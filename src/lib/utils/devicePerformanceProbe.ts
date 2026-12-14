@@ -85,7 +85,7 @@ export interface DevicePerformanceResult {
   tier: PerformanceMode;
   source: DevicePerformanceSource;
   capabilities: RenderCapabilities | null;
-  benchmark?: DevicePerformanceBenchmark;
+  benchmark?: DevicePerformanceBenchmark | undefined;
   /** Hash of renderer + `MAX_TEXTURE_SIZE`; stable across runs. */
   fingerprint: string;
 }
@@ -95,7 +95,7 @@ interface CachedEntry {
   fingerprint: string;
   storedAt: number;
   capabilities: RenderCapabilities | null;
-  benchmark?: DevicePerformanceBenchmark;
+  benchmark?: DevicePerformanceBenchmark | undefined;
 }
 
 export interface DevicePerformanceProbeOptions {
@@ -266,8 +266,8 @@ const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0
-    ? (sorted[mid - 1] + sorted[mid]) / 2
-    : sorted[mid];
+    ? (sorted[mid - 1]! + sorted[mid]!) / 2
+    : sorted[mid]!;
 };
 
 const runBenchmark = (
@@ -505,7 +505,7 @@ const publishIfEnabled = (
     options.publishTelemetry ??
     ((payload: DevicePerformanceResult) => {
       if (typeof window === 'undefined') return;
-      (window as unknown as Record<string, unknown>).__VIRTUALROW_DEVICE_PROBE = payload;
+      (window as unknown as Record<string, unknown>)['__VIRTUALROW_DEVICE_PROBE'] = payload;
     });
   try {
     publish(result);

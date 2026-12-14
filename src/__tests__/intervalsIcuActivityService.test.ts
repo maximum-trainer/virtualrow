@@ -103,7 +103,7 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
 
     await upload(service, makeSession(), makeAuth());
 
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0]!;
     const requested = new URL(url as string);
     expect(requested.pathname).toBe(new URL(`${PROXY_BASE}/api/v1/athlete/0/activities`).pathname);
     expect(requested.searchParams.get('external_id')).toBe('virtualrow-1773475200000');
@@ -123,7 +123,7 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
     fetchMock.mockResolvedValue(jsonResponse({ id: 'i1' }));
     await upload(new IntervalsIcuActivityService(), makeSession(), makeAuth());
 
-    const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>;
+    const headers = fetchMock.mock.calls[0]![1].headers as Record<string, string>;
     expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('content-type');
   });
 
@@ -164,7 +164,7 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
 
     expect(auth.refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][1].headers).toMatchObject({ Authorization: 'Bearer token-2' });
+    expect(fetchMock.mock.calls[1]![1].headers).toMatchObject({ Authorization: 'Bearer token-2' });
     expect(result.status).toBe('uploaded');
   });
 

@@ -37,22 +37,28 @@ import {
 export interface RawReading {
   elapsedTime: number;
   distance: number;
-  calories?: number;
-  pace?: number;
-  power?: number;
-  cadence?: number;
-  heartRate?: number;
-  strokeCount?: number;
-  driveLength?: number;
-  driveTime?: number;
-  strokeRecoveryTime?: number;
-  strokeDistance?: number;
-  peakDriveForce?: number;
-  averageDriveForce?: number;
-  workPerStroke?: number;
-  dragFactor?: number;
-  averagePace?: number;
-  intervals?: number;
+  calories?: number | undefined;
+  pace?: number | undefined;
+  power?: number | undefined;
+  cadence?: number | undefined;
+  heartRate?: number | undefined;
+  strokeCount?: number | undefined;
+  driveLength?: number | undefined;
+  driveTime?: number | undefined;
+  strokeRecoveryTime?: number | undefined;
+  strokeDistance?: number | undefined;
+  peakDriveForce?: number | undefined;
+  averageDriveForce?: number | undefined;
+  workPerStroke?: number | undefined;
+  /** PM5 says this reading is in an interval's rest (workout state 3). #1124. */
+  resting?: boolean | undefined;
+  dragFactor?: number | undefined;
+  averagePace?: number | undefined;
+  intervals?: number | undefined;
+  /** #1137 — the latest PM5 stroke's force curve (Newtons), 0x003D. */
+  forceCurve?: readonly number[] | undefined;
+  /** #1109 D1 — `forceCurve`'s axis: handle travel (0x0043) or time. */
+  forceCurveAxis?: 'distance' | 'time' | undefined;
 }
 
 /**
@@ -68,11 +74,11 @@ export interface RowReading {
   readonly t: Seconds;
   readonly d: Metres;
   readonly kcal: Kcal;
-  readonly strokes?: number;
-  readonly pace?: SecondsPer500m;
-  readonly power?: Watts;
-  readonly spm?: Spm;
-  readonly hr?: number;
+  readonly strokes?: number | undefined;
+  readonly pace?: SecondsPer500m | undefined;
+  readonly power?: Watts | undefined;
+  readonly spm?: Spm | undefined;
+  readonly hr?: number | undefined;
   readonly raw: RawReading;
 }
 

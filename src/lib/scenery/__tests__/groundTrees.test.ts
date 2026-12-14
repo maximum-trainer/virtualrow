@@ -32,27 +32,27 @@ describe('liftTreesOverLandforms (#886 FR4)', () => {
   it('lifts a tree whose (x, z) sits under the dome of a kit landform', () => {
     const groups = [makeGroup('e04-english-oak', [[0, 0, 0]])];
     const [lifted] = liftTreesOverLandforms(groups, [bluff], treeIds);
-    expect(lifted.instances[0].position[1]).toBeCloseTo(25, 3);
+    expect(lifted!.instances[0]!.position[1]).toBeCloseTo(25, 3);
   });
 
   it('leaves a tree with (x, z) outside every landform footprint at y=0', () => {
     // 500 m east of the bluff — well outside its ~60 m length.
     const groups = [makeGroup('e08-scots-pine', [[500, 0, 0]])];
     const [lifted] = liftTreesOverLandforms(groups, [bluff], treeIds);
-    expect(lifted.instances[0].position[1]).toBe(0);
+    expect(lifted!.instances[0]!.position[1]).toBe(0);
   });
 
   it('never lowers a tree already above the landform surface', () => {
     const groups = [makeGroup('e04-english-oak', [[0, 50, 0]])];
     const [lifted] = liftTreesOverLandforms(groups, [bluff], treeIds);
-    expect(lifted.instances[0].position[1]).toBe(50);
+    expect(lifted!.instances[0]!.position[1]).toBe(50);
   });
 
   it('leaves non-tree groups untouched', () => {
     const groups = [makeGroup('a01-buoy-lane-sphere', [[0, 0, 0]])];
     const out = liftTreesOverLandforms(groups, [bluff], treeIds);
     expect(out[0]).toBe(groups[0]);
-    expect(out[0].instances[0].position[1]).toBe(0);
+    expect(out[0]!.instances[0]!.position[1]).toBe(0);
   });
 
   it('returns the same group references when there is nothing to lift', () => {

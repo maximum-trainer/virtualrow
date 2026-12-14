@@ -21,10 +21,10 @@ const info = () =>
 
 describe('captureTestEvidence', () => {
   beforeEach(() => {
-    process.env.CAPTURE_TEST_EVIDENCE = '1';
+    process.env['CAPTURE_TEST_EVIDENCE'] = '1';
   });
   afterEach(() => {
-    delete process.env.CAPTURE_TEST_EVIDENCE;
+    delete process.env['CAPTURE_TEST_EVIDENCE'];
   });
 
   it('takes a full-page screenshot into the test output', async () => {
@@ -32,7 +32,7 @@ describe('captureTestEvidence', () => {
     await captureTestEvidence({ screenshot } as unknown as Page, info(), '09 workout in progress');
 
     expect(screenshot).toHaveBeenCalledTimes(1);
-    const [options] = screenshot.mock.calls[0];
+    const [options] = screenshot.mock.calls[0]!;
     expect(options.fullPage).toBe(true);
     expect(options.path).toMatch(/^\/tmp\/out\/09-workout-in-progress-\d+\.png$/);
   });
@@ -56,7 +56,7 @@ describe('captureTestEvidence', () => {
   // The default, and the reason the two cases above have to ask: twenty-two
   // full-page shots over a WebGL canvas, per run, for images nobody opens.
   it('takes nothing at all unless it is asked to', async () => {
-    delete process.env.CAPTURE_TEST_EVIDENCE;
+    delete process.env['CAPTURE_TEST_EVIDENCE'];
     const screenshot = vi.fn().mockResolvedValue(Buffer.from(''));
 
     await captureTestEvidence({ screenshot } as unknown as Page, info(), '09 workout in progress');

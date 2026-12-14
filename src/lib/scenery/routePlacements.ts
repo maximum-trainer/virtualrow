@@ -68,7 +68,7 @@ export const parseRoutePlacements = (value: unknown): RoutePlacementsRegistry =>
     throw new Error('route-placements: root must be an object');
   }
   const root = value as Record<string, unknown>;
-  const version = root.$schemaVersion;
+  const version = root['$schemaVersion'];
   if (
     typeof version !== 'number' ||
     !ROUTE_PLACEMENTS_SCHEMA_VERSIONS.includes(version as RoutePlacementsSchemaVersion)
@@ -77,7 +77,7 @@ export const parseRoutePlacements = (value: unknown): RoutePlacementsRegistry =>
       `route-placements: unsupported $schemaVersion ${String(version)}`,
     );
   }
-  const rawPlacements = root.placements;
+  const rawPlacements = root['placements'];
   if (!rawPlacements || typeof rawPlacements !== 'object' || Array.isArray(rawPlacements)) {
     throw new Error('route-placements: `placements` must be an object');
   }
@@ -235,8 +235,8 @@ const validatePlacement = (routeId: string, index: number, raw: unknown): RouteP
   if (scale <= 0) {
     throw new Error(`route-placements: ${routeId}[${index}].scale must be > 0`);
   }
-  const sourceRun = p.sourceRun;
-  const castsShadowRaw = p.castsShadow;
+  const sourceRun = p['sourceRun'];
+  const castsShadowRaw = p['castsShadow'];
   if (castsShadowRaw !== undefined && typeof castsShadowRaw !== 'boolean') {
     throw new Error(
       `route-placements: ${routeId}[${index}].castsShadow must be a boolean when present`,

@@ -175,18 +175,18 @@ export const packFrameUniforms = (
   out.set(frame.view, 0);
   out.set(frame.proj, 16);
   out.set(frame.viewProj, 32);
-  out[48] = frame.camPos[0];
-  out[49] = frame.camPos[1];
-  out[50] = frame.camPos[2];
+  out[48] = frame.camPos[0]!;
+  out[49] = frame.camPos[1]!;
+  out[50] = frame.camPos[2]!;
   // 51 pad
-  out[52] = frame.sunDir[0];
-  out[53] = frame.sunDir[1];
-  out[54] = frame.sunDir[2];
+  out[52] = frame.sunDir[0]!;
+  out[53] = frame.sunDir[1]!;
+  out[54] = frame.sunDir[2]!;
   // 55 pad
-  out[56] = frame.fog[0];
-  out[57] = frame.fog[1];
-  out[58] = frame.fog[2];
-  out[59] = frame.fog[3];
+  out[56] = frame.fog[0]!;
+  out[57] = frame.fog[1]!;
+  out[58] = frame.fog[2]!;
+  out[59] = frame.fog[3]!;
   out[60] = frame.time;
   // #1146 FR1/FR5 — the water state, in what was padding before the
   // trailing vec3 slot. A shader that declares `time, _pad2: vec3` ignores
@@ -248,9 +248,9 @@ export const packFrameLighting = (
   out = new Float32Array(LIGHTING_UNIFORMS_FLOATS),
 ): Float32Array => {
   const put = (offset: number, rgb: readonly number[], w: number): void => {
-    out[offset] = rgb[0];
-    out[offset + 1] = rgb[1];
-    out[offset + 2] = rgb[2];
+    out[offset] = rgb[0]!;
+    out[offset + 1] = rgb[1]!;
+    out[offset + 2] = rgb[2]!;
     out[offset + 3] = w;
   };
   put(0, l.sun, l.shadowStrength);

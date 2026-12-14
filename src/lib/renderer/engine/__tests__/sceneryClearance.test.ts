@@ -101,6 +101,14 @@ describe('measureSceneryClearance', () => {
     expect(onWaterByDesign('a02-buoy-turn-cylinder')).toBe(true);
   });
 
+  // #1323 — a bridge's approach ramps belong to the bridge.
+  it('counts the bridge approach ramp pieces as part of the bridge', () => {
+    for (const id of ['c20-ramp-road', 'c23-ramp-steps', 'c25-ramp-abutment', 'c26-ramp-embankment']) {
+      expect(onWaterByDesign(id)).toBe(true);
+    }
+    expect(onWaterByDesign('a10-slipway-ramp')).toBe(false);
+  });
+
   it('holds the placement corridor less the bend tolerance', () => {
     expect(sceneryClearanceThreshold()).toBe(keepClearHalfWidth() - 1);
   });
@@ -114,7 +122,7 @@ describe('__ROWER3D_SCENERY_CLEARANCE on the demo route', () => {
     // Serve the kit GLBs from public/, so the scenery really registers.
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
-      const path = resolve(process.cwd(), 'public', url.replace(/^.*?\/assets\//, 'assets/').split('?')[0]);
+      const path = resolve(process.cwd(), 'public', url.replace(/^.*?\/assets\//, 'assets/').split('?')[0]!);
       return existsSync(path) && /\/assets\//.test(url) ? new Response(readFileSync(path)) : new Response(null, { status: 404 });
     }) as typeof fetch;
   });

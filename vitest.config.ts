@@ -57,8 +57,6 @@ export default defineConfig({
         // themselves, but a helper module beside them would otherwise count as
         // app code and flatter the ratio (issue #219).
         'src/__tests__/**',
-        // Generated Wasm bindings — tested through the services that call them.
-        'src/wasm-pkg/**',
         'src/main.tsx',
         'src/lib/types/**',
         // #542 AC1 — the R3F / React component excludes that used to live here

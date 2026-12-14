@@ -109,7 +109,7 @@ describe('osmWaterMask — assembling rings from way segments', () => {
     ]);
     expect(rings).toHaveLength(1);
     expect(rings[0]).toHaveLength(5);
-    expect(rings[0][0]).toEqual(rings[0][rings[0].length - 1]);
+    expect(rings[0]![0]).toEqual(rings[0]![rings[0]!.length - 1]);
   });
 
   it('drops a chain that never closes', () => {
@@ -154,9 +154,9 @@ describe('osmWaterMask — polygons from Overpass elements', () => {
     };
     const polygons = polygonsFromElement(relation);
     expect(polygons).toHaveLength(2);
-    const big = polygons.find((p) => p.outer.length === 5 && p.outer[0].lat === 0);
+    const big = polygons.find((p) => p.outer.length === 5 && p.outer[0]!.lat === 0);
     expect(big?.inner).toEqual([square(1, 1, 1)]);
-    expect(polygons.find((p) => p.outer[0].lat === 10)?.inner).toEqual([]);
+    expect(polygons.find((p) => p.outer[0]!.lat === 10)?.inner).toEqual([]);
   });
 });
 
@@ -169,9 +169,9 @@ describe('osmWaterMask — islets mapped only as a point (D17 c)', () => {
 
     // ~10 m and ~50 m radius in latitude degrees.
     const radiusOf = (ring: Coordinate[]) => Math.max(...ring.map((point) => point.lat - 52)) * 111_320;
-    expect(radiusOf(isletDisc.outer)).toBeCloseTo(ISLET_NODE_RADIUS_METERS, 0);
-    expect(radiusOf(islandDisc.outer)).toBeCloseTo(ISLAND_NODE_RADIUS_METERS, 0);
-    expect(isletDisc.outer[0]).toEqual(isletDisc.outer[isletDisc.outer.length - 1]);
+    expect(radiusOf(isletDisc!.outer)).toBeCloseTo(ISLET_NODE_RADIUS_METERS, 0);
+    expect(radiusOf(islandDisc!.outer)).toBeCloseTo(ISLAND_NODE_RADIUS_METERS, 0);
+    expect(isletDisc!.outer[0]).toEqual(isletDisc!.outer[isletDisc!.outer.length - 1]);
   });
 
   it('counts a point inside the disc as land', () => {

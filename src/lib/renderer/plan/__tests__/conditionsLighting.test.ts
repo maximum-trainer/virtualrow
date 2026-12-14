@@ -13,11 +13,11 @@ import {
 } from '../conditionsLighting';
 import { CONDITIONS, type Conditions } from '../../../scene/conditions';
 
-const len = (v: readonly number[]): number => Math.hypot(v[0], v[1], v[2]);
+const len = (v: readonly number[]): number => Math.hypot(v[0]!, v[1]!, v[2]!);
 const sameDir = (a: readonly number[], b: readonly number[]): number => {
   const la = len(a);
   const lb = len(b);
-  return (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (la * lb);
+  return (a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!) / (la * lb);
 };
 const meanSky = (l: ReturnType<typeof conditionsToFrameLighting>): number =>
   (l.skyZenith[0] + l.skyZenith[1] + l.skyZenith[2] + l.skyHorizonCool[0] + l.skyHorizonCool[1] + l.skyHorizonCool[2]) / 6;
@@ -137,16 +137,16 @@ describe('conditionsToFrameLighting (#730 FR2)', () => {
     // check lives in the Playwright visual baseline; this guards the
     // numbers that drive it.
     const lum = (rgb: readonly number[]): number =>
-      0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+      0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
     const hueDeg = (rgb: readonly number[]): number => {
       const r = rgb[0], g = rgb[1], b = rgb[2];
-      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const max = Math.max(r!, g!, b!), min = Math.min(r!, g!, b!);
       if (max === min) return 0;
       let h: number;
       const d = max - min;
-      if (max === r) h = ((g - b) / d) % 6;
-      else if (max === g) h = (b - r) / d + 2;
-      else h = (r - g) / d + 4;
+      if (max === r) h = ((g! - b!) / d) % 6;
+      else if (max === g) h = (b! - r!) / d + 2;
+      else h = (r! - g!) / d + 4;
       h *= 60;
       return h < 0 ? h + 360 : h;
     };

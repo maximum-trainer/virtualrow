@@ -28,15 +28,15 @@ describe('boatPaint (#571 shell paint variations)', () => {
   it('returns the default off-white for undefined / empty id', () => {
     const def = boatTintFromAthlete(undefined);
     for (let i = 0; i < 4; i += 1) {
-      expect(def[i]).toBeCloseTo(BOAT_TINT_DEFAULT[i], 6);
+      expect(def[i]).toBeCloseTo(BOAT_TINT_DEFAULT[i]!, 6);
     }
     const empty = boatTintFromAthlete('');
     for (let i = 0; i < 4; i += 1) {
-      expect(empty[i]).toBeCloseTo(BOAT_TINT_DEFAULT[i], 6);
+      expect(empty[i]).toBeCloseTo(BOAT_TINT_DEFAULT[i]!, 6);
     }
     const nulled = boatTintFromAthlete(null);
     for (let i = 0; i < 4; i += 1) {
-      expect(nulled[i]).toBeCloseTo(BOAT_TINT_DEFAULT[i], 6);
+      expect(nulled[i]).toBeCloseTo(BOAT_TINT_DEFAULT[i]!, 6);
     }
   });
 
@@ -72,7 +72,7 @@ describe('boatPaint (#571 shell paint variations)', () => {
       const tint = boatTintFromAthlete(id);
       // Float32 round-trip loses a few ulps from the Number palette entry
       // (0.78 → ~0.77999997); 1e-6 is comfortably past that noise.
-      const match = BOAT_PAINT_PALETTE.some((p) => p.every((c, i) => Math.abs(c - tint[i]) < 1e-6));
+      const match = BOAT_PAINT_PALETTE.some((p) => p.every((c, i) => Math.abs(c - tint[i]!) < 1e-6));
       expect(match || id === '').toBe(true);
     }
   });

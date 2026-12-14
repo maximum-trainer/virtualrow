@@ -165,7 +165,7 @@ describe('RouteService.replaceRownativeGeometry (#750 FR2)', () => {
       id: '900',
       name: 'Bend Head',
       country: 'UK',
-      coordinates: [RIVER[0], RIVER[RIVER.length - 1]],
+      coordinates: [RIVER[0]!, RIVER[RIVER.length - 1]!],
       geometrySource: 'gate-chain',
       status: 'established',
     });
@@ -185,6 +185,6 @@ describe('RouteService.replaceRownativeGeometry (#750 FR2)', () => {
     const route = routes.importRouteFromRownative({
       id: '900', name: 'Bend Head', country: 'UK', coordinates: RIVER, geometrySource: 'gate-chain',
     });
-    expect(routes.replaceRownativeGeometry(route.id, { coordinates: [RIVER[0]], geometrySource: 'osm-derived' })).toBeUndefined();
+    expect(routes.replaceRownativeGeometry(route.id, { coordinates: [RIVER[0]!], geometrySource: 'osm-derived' })).toBeUndefined();
   });
 });

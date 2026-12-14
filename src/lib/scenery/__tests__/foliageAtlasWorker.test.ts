@@ -22,7 +22,7 @@ describe('foliageAtlasWorker (#729 FR2 / #917 FR1)', () => {
       expect(postMessage).not.toHaveBeenCalled();
       onMessage!({ data: { type: 'paint', size: 8 } } as MessageEvent);
       expect(postMessage).toHaveBeenCalledOnce();
-      const [reply, transfer] = postMessage.mock.calls[0];
+      const [reply, transfer] = postMessage.mock.calls[0]!;
       expect(reply.type).toBe('ok');
       expect(reply.atlas.layers).toBe(FOLIAGE_SHAPES.length);
       expect(reply.atlas.mips.map((m: { size: number }) => m.size)).toEqual([8, 4, 2, 1]);

@@ -36,7 +36,7 @@ const deref = (sub: Schema): Schema => {
   if (!sub.$ref) return sub;
   const match = /^#\/definitions\/(.+)$/.exec(sub.$ref);
   if (!match) throw new Error(`unsupported ref ${sub.$ref}`);
-  const target = schema.definitions?.[match[1]];
+  const target = schema.definitions?.[match[1]!];
   if (!target) throw new Error(`unknown ref ${sub.$ref}`);
   return target;
 };
@@ -98,9 +98,9 @@ describe('scenery manifest schema (#891 FR6 / AC6)', () => {
     expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#');
     expect(schema.type).toBe('object');
     expect(schema.required).toEqual(['totalBytes', 'models']);
-    expect(schema.definitions?.entry).toBeDefined();
-    expect(schema.definitions?.footprint).toBeDefined();
-    expect(schema.definitions?.lod1).toBeDefined();
+    expect(schema.definitions?.['entry']).toBeDefined();
+    expect(schema.definitions?.['footprint']).toBeDefined();
+    expect(schema.definitions?.['lod1']).toBeDefined();
   });
 
   it('the shipped manifest validates against the schema', () => {
@@ -110,21 +110,21 @@ describe('scenery manifest schema (#891 FR6 / AC6)', () => {
   it('breaks when an entry is missing `bytes` (red test for AC6)', () => {
     const broken = JSON.parse(JSON.stringify(rawManifest)) as { models: Record<string, Record<string, unknown>> };
     const firstId = Object.keys(broken.models)[0];
-    delete broken.models[firstId].bytes;
+    delete broken.models[firstId!]!['bytes'];
     expect(walk(broken, schema, 'manifest')).toContain(`manifest.models.${firstId}: missing required property bytes`);
   });
 
   it('breaks when an entry carries a stray property', () => {
     const broken = JSON.parse(JSON.stringify(rawManifest)) as { models: Record<string, Record<string, unknown>> };
     const firstId = Object.keys(broken.models)[0];
-    broken.models[firstId].unexpectedField = 42;
+    broken.models[firstId!]!['unexpectedField'] = 42;
     expect(walk(broken, schema, 'manifest')).toContain(`manifest.models.${firstId}: unexpected property unexpectedField`);
   });
 
   it('breaks when a path does not match the GLB pattern', () => {
     const broken = JSON.parse(JSON.stringify(rawManifest)) as { models: Record<string, Record<string, unknown>> };
     const firstId = Object.keys(broken.models)[0];
-    broken.models[firstId].path = 'assets/scenery/BAD.gltf';
+    broken.models[firstId!]!['path'] = 'assets/scenery/BAD.gltf';
     expect(walk(broken, schema, 'manifest').some((e) => e.includes('does not match'))).toBe(true);
   });
 });

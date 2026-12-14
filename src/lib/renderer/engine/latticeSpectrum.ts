@@ -27,8 +27,8 @@ export const latticePeakShare = (grid: readonly (readonly number[])[]): number =
     for (let k = 0; k < w; k += 1) {
       for (let x = 0; x < w; x += 1) {
         const a = (-2 * Math.PI * k * x) / w;
-        r[k] += rows[y][x] * Math.cos(a);
-        i[k] += rows[y][x] * Math.sin(a);
+        r[k]! += rows[y]![x]! * Math.cos(a);
+        i[k]! += rows[y]![x]! * Math.sin(a);
       }
     }
     re.push(r);
@@ -44,8 +44,8 @@ export const latticePeakShare = (grid: readonly (readonly number[])[]): number =
         const a = (-2 * Math.PI * ky * y) / h;
         const c = Math.cos(a);
         const s = Math.sin(a);
-        r += re[y][kx] * c - im[y][kx] * s;
-        i += re[y][kx] * s + im[y][kx] * c;
+        r += re[y]![kx]! * c - im[y]![kx]! * s;
+        i += re[y]![kx]! * s + im[y]![kx]! * c;
       }
       const p = r * r + i * i;
       total += p;

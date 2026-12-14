@@ -27,7 +27,7 @@ export const WINDOW_SPECULAR_GAIN = 0.8;
 export const glazingColour = (sky: Rgb, cosView: number, sunLobe: number, sun: Rgb = [1, 1, 1]): [number, number, number] => {
   const f = WINDOW_REFLECT_MIN + (1 - WINDOW_REFLECT_MIN) * Math.pow(1 - Math.max(0, Math.min(1, cosView)), 5);
   const spec = Math.pow(Math.max(0, sunLobe), WINDOW_SPECULAR_POWER) * WINDOW_SPECULAR_GAIN;
-  return [0, 1, 2].map((c) => WINDOW_PANE_DARK[c] + (sky[c] - WINDOW_PANE_DARK[c]) * f + spec * sun[c]) as [number, number, number];
+  return [0, 1, 2].map((c) => WINDOW_PANE_DARK[c]! + (sky[c]! - WINDOW_PANE_DARK[c]!) * f + spec * sun[c]!) as [number, number, number];
 };
 
 /** How dark the grime gets at its worst: albedo × (1 − this). */
@@ -66,13 +66,13 @@ const GLOW_CURVE: readonly (readonly [number, number])[] = [
 export const windowGlowForHour = (hour: number): number => {
   const h = ((hour % 24) + 24) % 24;
   for (let i = 1; i < GLOW_CURVE.length; i += 1) {
-    const [h1, g1] = GLOW_CURVE[i];
+    const [h1, g1] = GLOW_CURVE[i]!;
     if (h <= h1) {
-      const [h0, g0] = GLOW_CURVE[i - 1];
+      const [h0, g0] = GLOW_CURVE[i - 1]!;
       return g0 + ((g1 - g0) * (h - h0)) / (h1 - h0);
     }
   }
-  return GLOW_CURVE[GLOW_CURVE.length - 1][1];
+  return GLOW_CURVE[GLOW_CURVE.length - 1]![1];
 };
 
 /** The hour each conditions preset stands for (inside `conditionsForHour`'s band for it). */

@@ -19,6 +19,15 @@
  */
 import type { ActivitySample, Split, WorkoutSession } from '../types/index';
 import { sessionIdToSerialNumber } from '../utils/exporters';
+import {
+  CURVE_SCALE,
+  RITA_APPLICATION_ID,
+  RITA_FIELD,
+  RITA_PROTOCOL_VERSION,
+  placeForceCurves,
+  storedCurveValue,
+  type RecordCurve,
+} from './fitForceCurves';
 
 /** Seconds between the Unix epoch and the FIT epoch, 1989-12-31T00:00:00Z. */
 export const FIT_EPOCH_OFFSET_SECONDS = 631065600;
@@ -82,10 +91,20 @@ interface DevFieldSpec {
   type: BaseType;
   /** Stored value is `value * scale`, per the field_description. */
   scale?: number;
+  /** Array length, for an array field (the RITA force curve). Absent means one value. */
+  count?: number;
 }
 
 /** A row of values, positionally matching a field list. */
 type Row = Array<number | undefined>;
+
+/** A row of developer-field values; an array field takes an array. */
+type DevRow = Array<number | readonly number[] | undefined>;
+
+/** Bytes one developer field takes on the wire. */
+function devFieldSize(dev: DevFieldSpec): number {
+  return dev.type.size * (dev.count ?? 1);
+}
 
 /** A message ready to write: its definition and one row of values per record. */
 interface MessageSet {
@@ -98,7 +117,7 @@ interface MessageSet {
    * See issue #999 FR3 — intervals.icu reads these for the drive-mechanics
    * fields the PM5 broadcasts but FIT has no native slot for.
    */
-  devFields?: DevFieldSpec[];
+  devFields?: DevFieldSpec[] | undefined;
 }
 
 // ── Byte assembly ───────────────────────────────────────────────────────────
@@ -109,6 +128,15 @@ class ByteWriter {
 
   push(...values: number[]): void {
     this.bytes.push(...values);
+  }
+
+  /**
+   * Append a whole byte array. Not `push(...bytes)`: spreading a long row's
+   * body (100 kB and more once force curves ride along) into one call
+   * overflows the call stack.
+   */
+  append(bytes: Uint8Array): void {
+    for (const byte of bytes) this.bytes.push(byte);
   }
 
   /** Write `value` as `size` little-endian bytes. */
@@ -137,7 +165,7 @@ function fitCrc(bytes: Uint8Array): number {
   for (const byte of bytes) {
     for (const nibble of [byte & 0x0f, (byte >> 4) & 0x0f]) {
       const carry = CRC_TABLE[crc & 0x0f];
-      crc = ((crc >> 4) & 0x0fff) ^ carry ^ CRC_TABLE[nibble];
+      crc = ((crc >> 4) & 0x0fff) ^ carry! ^ CRC_TABLE[nibble]!;
     }
   }
   return crc;
@@ -182,9 +210,17 @@ function averageOf(
  * one triple per developer field (field_number, size, developer_data_index).
  * Each row's `devValues` are written after its normal values in that order.
  */
-function writeMessageSet(writer: ByteWriter, set: MessageSet, devRows: Row[] = []): void {
+function writeMessageSet(writer: ByteWriter, set: MessageSet, devRows: DevRow[] = []): void {
+  writeDefinition(writer, 0, set);
+  for (let i = 0; i < set.rows.length; i++) {
+    writeData(writer, 0, set, set.rows[i]!, devRows[i]);
+  }
+}
+
+/** A definition message for `set` on local message type `local`. */
+function writeDefinition(writer: ByteWriter, local: number, set: Pick<MessageSet, 'globalNum' | 'fields' | 'devFields'>): void {
   const hasDev = (set.devFields?.length ?? 0) > 0;
-  writer.push(hasDev ? 0x60 : 0x40); // definition message, local type 0 (+ dev fields flag)
+  writer.push((hasDev ? 0x60 : 0x40) | local); // definition message (+ dev fields flag)
   writer.push(0x00); // reserved
   writer.push(0x00); // little-endian architecture
   writer.pushInt(set.globalNum, 2);
@@ -195,27 +231,34 @@ function writeMessageSet(writer: ByteWriter, set: MessageSet, devRows: Row[] = [
   if (hasDev) {
     writer.push(set.devFields!.length);
     for (const dev of set.devFields!) {
-      writer.push(dev.num, dev.type.size, dev.devDataIndex);
+      writer.push(dev.num, devFieldSize(dev), dev.devDataIndex);
     }
   }
+}
 
-  for (let i = 0; i < set.rows.length; i++) {
-    const row = set.rows[i];
-    writer.push(0x00); // data message, local type 0
-    row.forEach((value, j) => {
-      const { type, scale } = set.fields[j];
-      const stored = value === undefined ? type.invalid : Math.round(value * (scale ?? 1));
-      writer.pushInt(stored, type.size);
-    });
-    if (hasDev) {
-      const devRow = devRows[i] ?? [];
-      set.devFields!.forEach((dev, j) => {
-        const value = devRow[j];
-        const stored = value === undefined ? dev.type.invalid : Math.round(value * (dev.scale ?? 1));
-        writer.pushInt(stored, dev.type.size);
-      });
+/** One data message on local type `local`, laid out per `set`'s definition. */
+function writeData(
+  writer: ByteWriter,
+  local: number,
+  set: Pick<MessageSet, 'fields' | 'devFields'>,
+  row: Row,
+  devRow: DevRow = [],
+): void {
+  writer.push(local); // data message header
+  row.forEach((value, j) => {
+    const { type, scale } = set.fields[j]!;
+    const stored = value === undefined ? type.invalid : Math.round(value * (scale ?? 1));
+    writer.pushInt(stored, type.size);
+  });
+  set.devFields?.forEach((dev, j) => {
+    const value = devRow[j];
+    const values = Array.isArray(value) ? value : [value as number | undefined];
+    for (let k = 0; k < (dev.count ?? 1); k++) {
+      const v = values[k];
+      const stored = v === undefined ? dev.type.invalid : Math.round(v * (dev.scale ?? 1));
+      writer.pushInt(stored, dev.type.size);
     }
-  }
+  });
 }
 
 /**
@@ -249,7 +292,26 @@ const RECORD_DEV_FIELD = {
   peakDriveForce: 3,    // N  (uint16)
   averageDriveForce: 4, // N  (uint16)
   workPerStroke: 5,     // J  (uint16)
+  // 6 is the session's drag_factor (SESSION_DEV_FIELD).
+  // #1109 D2 — curve shape, on records that carry a RITA curve only.
+  rectangleIndex: 7,    // % (uint8)
+  peakPosition: 8,      // % of the drive (uint8)
+  catchGradient: 9,     // % of the drive (uint8)
+  finishPlateau: 10,    // % of the drive (uint8)
 } as const;
+
+/** #1109 D2 — the four shape measures beside each RITA curve, as whole per cent. */
+const SHAPE_DEV_FIELDS: DevFieldSpec[] = [
+  { num: RECORD_DEV_FIELD.rectangleIndex, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: RECORD_DEV_FIELD.peakPosition, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: RECORD_DEV_FIELD.catchGradient, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+  { num: RECORD_DEV_FIELD.finishPlateau, devDataIndex: 0, type: BASE.uint8, scale: 100 },
+];
+
+function shapeRow(placed: RecordCurve): DevRow {
+  const s = placed.shape;
+  return [s?.rectangleIndex, s?.peakPosition, s?.catchGradient, s?.finishPlateau];
+}
 
 const RECORD_DEV_FIELDS: DevFieldSpec[] = [
   { num: RECORD_DEV_FIELD.driveLength, devDataIndex: 0, type: BASE.uint16, scale: 1000 },
@@ -276,7 +338,71 @@ function withoutEmptyDevFields(fields: DevFieldSpec[], rows: Row[]): { fields: D
   };
 }
 
-function buildRecords(samples: ActivitySample[], startTime: Date): { set: MessageSet; devRows: Row[] } {
+/**
+ * The RITA standard's curve fields on a record (#1137 FIT follow-up). The
+ * curve's values are written already scaled (`storedCurveValue`: N × 10,
+ * negatives to 0, clipped below 65535), so its spec carries no write-time
+ * scale; the field_description still declares scale 10 for readers.
+ */
+function ritaCurveFields(pointCount: number): DevFieldSpec[] {
+  return [
+    { num: RITA_FIELD.handleForceCurve, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16, count: pointCount },
+    { num: RITA_FIELD.abscissaType, devDataIndex: RITA_DEV_INDEX, type: BASE.uint8 },
+    { num: RITA_FIELD.sampleInterval, devDataIndex: RITA_DEV_INDEX, type: BASE.uint16 },
+    { num: RITA_FIELD.pointCount, devDataIndex: RITA_DEV_INDEX, type: BASE.uint8 },
+  ];
+}
+
+function ritaCurveRow(placed: RecordCurve): DevRow {
+  return [
+    placed.curve.map(storedCurveValue),
+    placed.abscissaType,
+    placed.sampleInterval,
+    placed.curve.length,
+  ];
+}
+
+interface BuiltRecords {
+  set: MessageSet;
+  devRows: Row[];
+  /** Curves by record index; empty when the session carries none. */
+  curves: Map<number, RecordCurve>;
+  /** Points per curve in this file (every curve shares the array size). */
+  pointCount: number;
+}
+
+/**
+ * Write the records. Without curves this is one message set. With curves,
+ * records carrying one use a second local message type whose definition adds
+ * the RITA curve fields, so the other records do not carry an empty array.
+ */
+function writeRecords(writer: ByteWriter, built: BuiltRecords): void {
+  if (built.curves.size === 0) {
+    writeMessageSet(writer, built.set, built.devRows);
+    return;
+  }
+  const curveSet = {
+    fields: built.set.fields,
+    devFields: [...(built.set.devFields ?? []), ...SHAPE_DEV_FIELDS, ...ritaCurveFields(built.pointCount)],
+  };
+  writeDefinition(writer, 0, built.set);
+  writeDefinition(writer, 1, { globalNum: MESG.record, ...curveSet });
+  built.set.rows.forEach((row, i) => {
+    const placed = built.curves.get(i);
+    const own: DevRow = built.set.devFields ? (built.devRows[i] ?? []) : [];
+    if (placed) {
+      writeData(writer, 1, curveSet, row, [...own, ...shapeRow(placed), ...ritaCurveRow(placed)]);
+    } else {
+      writeData(writer, 0, built.set, row, own);
+    }
+  });
+}
+
+function buildRecords(
+  samples: ActivitySample[],
+  startTime: Date,
+  forceCurves: WorkoutSession['forceCurves'] = [],
+): BuiltRecords {
   const fields: FieldSpec[] = [
     { num: 253, type: BASE.uint32 },             // timestamp
     { num: 0, type: BASE.sint32 },               // positionLat
@@ -313,7 +439,13 @@ function buildRecords(samples: ActivitySample[], startTime: Date): { set: Messag
     rows: keptRows,
     devFields: devFields.length > 0 ? devFields : undefined,
   };
-  return { set, devRows };
+  const placed = placeForceCurves(samples, forceCurves);
+  return {
+    set,
+    devRows,
+    curves: new Map(placed.map((p) => [p.recordIndex, p])),
+    pointCount: placed[0]?.curve.length ?? 0,
+  };
 }
 
 /**
@@ -331,19 +463,67 @@ const APPLICATION_ID = [
   0x56, 0x52, 0x4f, 0x57, 0x56, 0x49, 0x52, 0x54, 0x55, 0x41, 0x4c, 0x52, 0x4f, 0x57, 0x52, 0x31,
 ] as const;
 
-function writeDeveloperDataId(writer: ByteWriter): void {
-  // Definition message for global 207 (developer_data_id).
+/** Developer data index of the RITA rowing standard's fields; ours are index 0. */
+const RITA_DEV_INDEX = 1;
+
+/**
+ * One developer_data_id message. `application_id` is profile field 1 (it
+ * used to be written as field 3, which collided with developer_data_index
+ * and left readers without the id). `application_version` (field 4) is
+ * written when given: the RITA standard puts its protocol version there.
+ */
+function writeDeveloperDataId(
+  writer: ByteWriter,
+  applicationId: readonly number[] = APPLICATION_ID,
+  devDataIndex = 0,
+  applicationVersion?: number,
+): void {
+  const hasVersion = applicationVersion !== undefined;
   writer.push(0x40, 0x00, 0x00);
   writer.pushInt(MESG.developerDataId, 2);
-  writer.push(2);
-  // application_id: 16× uint8 (base type 0x02, size 1 per element, array wire size 16)
-  writer.push(0x03, 16, 0x02);
-  // developer_data_index: uint8
-  writer.push(3, 1, 0x02);
-  // Data message.
+  writer.push(hasVersion ? 3 : 2);
+  writer.push(1, 16, 0x0d);              // application_id: byte[16]
+  writer.push(3, 1, 0x02);               // developer_data_index: uint8
+  if (hasVersion) writer.push(4, 4, BASE.uint32.id); // application_version: uint32
   writer.push(0x00);
-  for (const b of APPLICATION_ID) writer.push(b);
-  writer.push(0); // developer_data_index 0
+  for (const b of applicationId) writer.push(b);
+  writer.push(devDataIndex);
+  if (hasVersion) writer.pushInt(applicationVersion, 4);
+}
+
+/**
+ * field_description messages for the RITA curve fields, on developer data
+ * index 1. Unlike ours these declare a scale (profile field 6), which the
+ * standard requires for the curve (N × 10).
+ */
+const RITA_DESCRIPTIONS: Array<{ fieldNum: number; baseType: BaseType; name: string; units: string; scale?: number }> = [
+  { fieldNum: RITA_FIELD.handleForceCurve, baseType: BASE.uint16, name: 'HandleForceCurve', units: 'N', scale: CURVE_SCALE },
+  { fieldNum: RITA_FIELD.abscissaType, baseType: BASE.uint8, name: 'InstrokeAbscissaType', units: '' },
+  { fieldNum: RITA_FIELD.sampleInterval, baseType: BASE.uint16, name: 'InstrokeSampleInterval', units: '' },
+  { fieldNum: RITA_FIELD.pointCount, baseType: BASE.uint8, name: 'InstrokePointCount', units: '' },
+];
+
+function writeRitaFieldDescriptions(writer: ByteWriter): void {
+  const NAME_LEN = 24;
+  const UNITS_LEN = 16;
+  writer.push(0x40, 0x00, 0x00);
+  writer.pushInt(MESG.fieldDescription, 2);
+  writer.push(6);
+  writer.push(0, 1, 0x02);              // developer_data_index: uint8
+  writer.push(1, 1, 0x02);              // field_definition_number: uint8
+  writer.push(2, 1, 0x02);              // fit_base_type_id: uint8
+  writer.push(3, NAME_LEN, 0x07);       // field_name: string
+  writer.push(6, 1, 0x02);              // scale: uint8
+  writer.push(8, UNITS_LEN, 0x07);      // units: string
+  for (const description of RITA_DESCRIPTIONS) {
+    writer.push(0x00);
+    writer.push(RITA_DEV_INDEX);
+    writer.push(description.fieldNum);
+    writer.push(description.baseType.id);
+    writer.push(...encodeFitString(description.name, NAME_LEN));
+    writer.push(description.scale ?? BASE.uint8.invalid);
+    writer.push(...encodeFitString(description.units, UNITS_LEN));
+  }
 }
 
 /**
@@ -365,6 +545,10 @@ const RECORD_DEV_DESCRIPTIONS: DevFieldDescription[] = [
   { fieldNum: RECORD_DEV_FIELD.peakDriveForce, baseType: BASE.uint16, name: 'peak_drive_force', units: 'N' },
   { fieldNum: RECORD_DEV_FIELD.averageDriveForce, baseType: BASE.uint16, name: 'average_drive_force', units: 'N' },
   { fieldNum: RECORD_DEV_FIELD.workPerStroke, baseType: BASE.uint16, name: 'work_per_stroke', units: 'J' },
+  { fieldNum: RECORD_DEV_FIELD.rectangleIndex, baseType: BASE.uint8, name: 'rectangle_index', units: '%' },
+  { fieldNum: RECORD_DEV_FIELD.peakPosition, baseType: BASE.uint8, name: 'peak_position', units: '%' },
+  { fieldNum: RECORD_DEV_FIELD.catchGradient, baseType: BASE.uint8, name: 'catch_gradient', units: '%' },
+  { fieldNum: RECORD_DEV_FIELD.finishPlateau, baseType: BASE.uint8, name: 'finish_plateau', units: '%' },
 ];
 
 /**
@@ -420,13 +604,13 @@ interface Lap {
   endTime: Date;
   elapsedSeconds: number;
   distance: number;
-  pace?: number;
-  power?: number;
-  heartRate?: number;
+  pace?: number | undefined;
+  power?: number | undefined;
+  heartRate?: number | undefined;
   /** Strokes taken on this lap (issue #999 FR3 / D4(b) — FIT native field). */
-  totalStrokes?: number;
+  totalStrokes?: number | undefined;
   /** #1125 FR4 — `active` or `rest` on a structured-workout lap; absent on 500 m splits. */
-  intensity?: 'active' | 'rest';
+  intensity?: 'active' | 'rest' | undefined;
 }
 
 /**
@@ -438,10 +622,10 @@ interface Lap {
 function strokesBetween(samples: ActivitySample[], fromT: number, toT: number): number | undefined {
   const inWindow = samples.filter((s) => s.strokeCount !== undefined && s.t <= toT && s.t > fromT);
   if (inWindow.length === 0) return undefined;
-  const last = inWindow[inWindow.length - 1].strokeCount!;
+  const last = inWindow[inWindow.length - 1]!.strokeCount!;
   // The sample just before the window, if any, sets the floor. If none, use 0.
   const before = samples.filter((s) => s.strokeCount !== undefined && s.t <= fromT);
-  const first = before.length > 0 ? before[before.length - 1].strokeCount! : 0;
+  const first = before.length > 0 ? before[before.length - 1]!.strokeCount! : 0;
   return Math.max(0, last - first);
 }
 
@@ -462,10 +646,10 @@ function timeWeightedMean(
   let weightedSum = 0;
   let totalWeight = 0;
   for (let i = 0; i < inWindow.length; i++) {
-    const value = pick(inWindow[i]);
+    const value = pick(inWindow[i]!);
     if (value === undefined || !Number.isFinite(value)) continue;
-    const prevT = i === 0 ? fromT : inWindow[i - 1].t;
-    const weight = Math.max(0, inWindow[i].t - prevT);
+    const prevT = i === 0 ? fromT : inWindow[i - 1]!.t;
+    const weight = Math.max(0, inWindow[i]!.t - prevT);
     weightedSum += value * weight;
     totalWeight += weight;
   }
@@ -725,9 +909,10 @@ export function encodeSession(session: WorkoutSession): Uint8Array {
   // a data message that references a developer field they have not yet seen
   // a field_description for, so all descriptions — record-level and
   // session-level — go in one block right after the file's first timer event.
-  const records = session.samples.length > 0 ? buildRecords(session.samples, start) : null;
+  const records = session.samples.length > 0 ? buildRecords(session.samples, start, session.forceCurves) : null;
   const sessionBuilt = buildSessionMessage(session, start, end, laps.length);
   const recordDevNums = new Set((records?.set.devFields ?? []).map((d) => d.num));
+  if (records && records.curves.size > 0) for (const d of SHAPE_DEV_FIELDS) recordDevNums.add(d.num);
   const sessionDevNums = new Set((sessionBuilt.set.devFields ?? []).map((d) => d.num));
   const descriptions = [
     ...RECORD_DEV_DESCRIPTIONS.filter((d) => recordDevNums.has(d.fieldNum)),
@@ -737,9 +922,13 @@ export function encodeSession(session: WorkoutSession): Uint8Array {
     writeDeveloperDataId(body);
     writeFieldDescriptions(body, descriptions);
   }
+  if (records && records.curves.size > 0) {
+    writeDeveloperDataId(body, RITA_APPLICATION_ID, RITA_DEV_INDEX, RITA_PROTOCOL_VERSION);
+    writeRitaFieldDescriptions(body);
+  }
 
   if (records) {
-    writeMessageSet(body, records.set, records.devRows);
+    writeRecords(body, records);
   }
 
   writeMessageSet(body, {
@@ -784,9 +973,9 @@ function withHeaderAndCrc(body: Uint8Array): Uint8Array {
   const headerBytes = header.toUint8Array();
 
   const file = new ByteWriter();
-  file.push(...headerBytes);
+  file.append(headerBytes);
   file.pushInt(fitCrc(headerBytes), 2);
-  file.push(...body);
+  file.append(body);
   file.pushInt(fitCrc(file.toUint8Array()), 2);
   return file.toUint8Array();
 }

@@ -48,7 +48,7 @@ export const decodePng = (file: Buffer): RgbImage => {
 
   if (bitDepth !== 8) throw new Error(`unsupported PNG bit depth ${bitDepth}`);
   if (interlace !== 0) throw new Error('unsupported interlaced PNG');
-  const channels = CHANNELS[colourType];
+  const channels = CHANNELS[colourType!];
   if (!channels) throw new Error(`unsupported PNG colour type ${colourType}`);
 
   const chunks: Buffer[] = [];
@@ -82,21 +82,21 @@ export const decodePng = (file: Buffer): RgbImage => {
       let value = line[i];
       switch (filter) {
         case 0: break;
-        case 1: value += left; break;
-        case 2: value += up; break;
-        case 3: value += (left + up) >> 1; break;
-        case 4: value += paeth(left, up, upLeft); break;
+        case 1: value! += left!; break;
+        case 2: value! += up!; break;
+        case 3: value! += (left! + up!) >> 1; break;
+        case 4: value! += paeth(left!, up!, upLeft!); break;
         default: throw new Error(`unknown PNG filter ${filter} on row ${y}`);
       }
-      current[i] = value & 0xff;
+      current[i] = value! & 0xff;
     }
 
     for (let x = 0; x < width; x += 1) {
       const from = x * channels;
       const to = (y * width + x) * 3;
-      out[to] = current[from];
-      out[to + 1] = current[from + 1];
-      out[to + 2] = current[from + 2];
+      out[to] = current[from]!;
+      out[to + 1] = current[from + 1]!;
+      out[to + 2] = current[from + 2]!;
     }
     previous = current;
   }

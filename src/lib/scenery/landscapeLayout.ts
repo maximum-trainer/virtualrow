@@ -85,8 +85,8 @@ const getSegmentStyle = (
   const lowerIndex = Math.floor(scaled);
   const upperIndex = Math.min(lastIndex, lowerIndex + 1);
   const blend = scaled - lowerIndex;
-  const lower = densitiesOf(profiles[lowerIndex], side);
-  const upper = densitiesOf(profiles[upperIndex], side);
+  const lower = densitiesOf(profiles[lowerIndex]!, side);
+  const upper = densitiesOf(profiles[upperIndex]!, side);
   return {
     treeDensity: lower.treeDensity + (upper.treeDensity - lower.treeDensity) * blend,
     vegetationDensity: lower.vegetationDensity + (upper.vegetationDensity - lower.vegetationDensity) * blend,
@@ -130,12 +130,12 @@ export const layoutLandscape = ({
   for (let t = 0; t < 1; t += elementSpacing) {
     curve.sample(t, sample);
     // Left-hand perpendicular (tangent × up) — same construction as waterStrip.
-    const perpX = -sample.tangent[2];
+    const perpX = -sample.tangent[2]!;
     const perpZ = sample.tangent[0];
-    const perpLen = Math.hypot(perpX, perpZ) || 1;
+    const perpLen = Math.hypot(perpX, perpZ!) || 1;
     const px = perpX / perpLen;
-    const pz = perpZ / perpLen;
-    const tangentAngle = Math.atan2(sample.tangent[0], sample.tangent[2]);
+    const pz = perpZ! / perpLen;
+    const tangentAngle = Math.atan2(sample.tangent[0]!, sample.tangent[2]!);
 
     const bankLeft = {
       style: getSegmentStyle(enrichment, t, 'left'),
@@ -155,8 +155,8 @@ export const layoutLandscape = ({
 
     const leftRoll = rollSlot(bankLeft.style, elemIdx, 3);
     if (seededRandom(elemIdx * 7 + 4) < placementChance(bankLeft.style) && leftRoll !== 'tree') {
-      const x = sample.position[0] + px * -leftOffset;
-      const z = sample.position[2] + pz * -leftOffset;
+      const x = sample.position[0]! + px * -leftOffset;
+      const z = sample.position[2]! + pz * -leftOffset;
       leftElements.push({
         position: [x, getTerrainReliefForProgress(terrain, t), z],
         type: leftRoll,
@@ -170,8 +170,8 @@ export const layoutLandscape = ({
 
     const rightRoll = rollSlot(bankRight.style, elemIdx, 7);
     if (seededRandom(elemIdx * 7 + 6) < placementChance(bankRight.style) && rightRoll !== 'tree') {
-      const x = sample.position[0] + px * rightOffset;
-      const z = sample.position[2] + pz * rightOffset;
+      const x = sample.position[0]! + px * rightOffset;
+      const z = sample.position[2]! + pz * rightOffset;
       rightElements.push({
         position: [x, getTerrainReliefForProgress(terrain, t), z],
         type: rightRoll,

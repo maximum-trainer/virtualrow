@@ -195,6 +195,15 @@ export interface SceneryInstance {
    * Used to clamp a building's authored height to the size band's range.
    */
   scaleY?: number;
+  /**
+   * #1184 FR3 — tilt about the model's own X axis after `rotationY`, so a
+   * waterline tree whose +Z faces the water leans out over it.
+   */
+  leanRad?: number;
+  /** #1194 FR3 — rgb multiplier and strength from OSM `building:colour` (d-osm kit). */
+  osmTint?: [number, number, number, number];
+  /** #1194 FR5 — a kit building's facade/roof atlas tiles (`packKitMaterial`). */
+  materialCode?: number;
 }
 
 /** All GLB instances for one `SceneryModelId`, so the engine knows what to load. */
@@ -366,6 +375,12 @@ const osmBuildingToSpec = (
     halfDepth,
     yaw,
     height: osm.heightMeters ?? DEFAULT_OSM_BUILDING_HEIGHT_M,
+    // #1194 FR3 — a tagged height is drawn true; roof shape, colour and
+    // material steer the kit pick and its tint.
+    ...(osm.heightMeters !== undefined ? { heightTagged: true } : {}),
+    ...(osm.roofShape ? { roofShape: osm.roofShape } : {}),
+    ...(osm.colour ? { colour: osm.colour } : {}),
+    ...(osm.material ? { material: osm.material } : {}),
     tagKind: osm.kind,
     profile: osm.kind === 'commercial' || osm.kind === 'retail'
       ? 'commercial'
@@ -486,11 +501,15 @@ export const toEngineRoute = (
           ? enrichment.elevations
           : null,
   });
+  // #1184 FR5 — the scene curve's length, so the bank strip and the
+  // placements read the same procedural relief.
+  let sceneCurveMetres: number | undefined;
   if (curvePoints.length >= 2) {
     const curve = new RouteCurve(
       curvePoints.map(([x, y, z]) => vec3(x, y, z)),
       isClosedLoop,
     );
+    sceneCurveMetres = curve.lengthMeters;
     const trees = layoutFoliage({
       curve,
       enrichment: layoutEnrichment,
@@ -513,7 +532,7 @@ export const toEngineRoute = (
       if (!seaSide) return true;
       curve.sample(Math.max(0, Math.min(1, progress)), sideSample);
       // perp = tangent × up = (−tz, 0, tx); negative is the left bank.
-      const s = (x - sideSample.position[0]) * -sideSample.tangent[2] + (z - sideSample.position[2]) * sideSample.tangent[0];
+      const s = (x - sideSample.position[0]!) * -sideSample.tangent[2]! + (z - sideSample.position[2]!) * sideSample.tangent[0]!;
       return (s < 0 ? 'left' : 'right') === landSide;
     };
     const onShore = <T,>(items: readonly T[], at: (item: T) => readonly [number, number], radius?: (item: T) => number): T[] =>
@@ -600,7 +619,7 @@ export const toEngineRoute = (
       const bankObjects: number[] = [];
       for (const t of groundProps) {
         curve.sample(Math.max(0, Math.min(0.999, t.progress)), sideSample);
-        const s = (t.position[0] - sideSample.position[0]) * -sideSample.tangent[2] + (t.position[2] - sideSample.position[2]) * sideSample.tangent[0];
+        const s = (t.position[0] - sideSample.position[0]!) * -sideSample.tangent[2]! + (t.position[2] - sideSample.position[2]!) * sideSample.tangent[0]!;
         if ((s < 0 ? 'left' : 'right') !== side) continue;
         const w = windowOf(t.progress, floorLength);
         if (t.species < FOLIAGE_SHAPES.length) trees[w] = (trees[w] ?? 0) + 1;
@@ -618,7 +637,7 @@ export const toEngineRoute = (
       crossings: layoutEnrichment?.crossings ?? null,
       routeMeters: totalDistanceMeters,
     });
-    const terrain = buildTerrainProfile(layoutEnrichment?.elevations);
+    const terrain = buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres);
     // On a coastal course a bank structure on the sea side has no bank to stand on.
     // A boathouse or finish tower moves to the land; buoys and bridges stay put.
     const sidedRequests = landSide
@@ -659,8 +678,8 @@ export const toEngineRoute = (
       for (const p of bank) {
         if (!ownSide.has(p)) continue;
         const w = windowOf(p.progress, floorLength);
-        if (p.category === 'trees') trees[w] += 1;
-        else if (p.category === 'bankEdge' || p.category === 'scatter') bankObjects[w] += 1;
+        if (p.category === 'trees') trees[w]! += 1;
+        else if (p.category === 'bankEdge' || p.category === 'scatter') bankObjects[w]! += 1;
       }
       const shoreAt = shoreStrip && shoreStrip.left.length > 0
         ? (t: number) => shoreBiomeAt(shoreStrip, side, t * shoreStrip.left.length * shoreStrip.stepMeters)
@@ -686,7 +705,7 @@ export const toEngineRoute = (
         // A window the rules have turned away from in earlier rounds is not
         // tried again: on a lap of a lake that is most of a bank, and
         // retrying it cost several seconds of layout.
-        const givenUp = (w: number) => round >= 1 && (tried[w] ?? 0) > 0 && (refused[w] ?? 0) / tried[w] >= FLOOR_BLOCKED_SHARE;
+        const givenUp = (w: number) => round >= 1 && (tried[w] ?? 0) > 0 && (refused[w] ?? 0) / tried[w]! >= FLOOR_BLOCKED_SHARE;
         treeNeed.forEach((need, w) => {
           if (givenUp(w)) return;
           let misses = 0;
@@ -713,7 +732,7 @@ export const toEngineRoute = (
             // basic/low sprite-card fallback is retired.
             bank.push(p);
             counted.add(p);
-            trees[w] += 1;
+            trees[w]! += 1;
           }
         });
         bankNeed.forEach((need, w) => {
@@ -734,7 +753,7 @@ export const toEngineRoute = (
             }
             misses = 0;
             bank.push(p);
-            bankObjects[w] += 1;
+            bankObjects[w]! += 1;
           }
         });
       }
@@ -764,7 +783,12 @@ export const toEngineRoute = (
     }
     for (const p of [...bank, ...structures]) {
       const list = grouped.get(p.id) ?? [];
-      list.push({ position: p.position, rotationY: p.rotationY, scale: p.scale });
+      list.push({
+        position: p.position,
+        rotationY: p.rotationY,
+        scale: p.scale,
+        ...(p.leanRad ? { leanRad: p.leanRad } : {}),
+      });
       grouped.set(p.id, list);
     }
     sceneryGlbsResult = [...grouped.entries()].map(([id, instances]) => ({ id, instances }));
@@ -796,7 +820,7 @@ export const toEngineRoute = (
   // #753 FR1 — stake turns, projected like the lakes (same origin, same scale).
   const turnBuoys = originCoord ? turnBuoysInScene(route.stakeTurns, originCoord) : [];
   // #745 FR1 — the land rises and falls with the route's elevations.
-  const routeTerrain = buildTerrainProfile(layoutEnrichment?.elevations);
+  const routeTerrain = buildTerrainProfile(layoutEnrichment?.elevations, sceneCurveMetres);
   // #764 — the map's land cover: the ground's class mask, and treelines on
   // the real woods beside the course (lakes count as water in the mask).
   const fromLandscape = landscapeScenery(
@@ -819,7 +843,7 @@ export const toEngineRoute = (
   // elevation data, FR8).
   let courseLengthM = 0;
   for (let k = 1; k < curvePoints.length; k += 1) {
-    courseLengthM += Math.hypot(curvePoints[k][0] - curvePoints[k - 1][0], curvePoints[k][2] - curvePoints[k - 1][2]);
+    courseLengthM += Math.hypot(curvePoints[k]![0] - curvePoints[k - 1]![0], curvePoints[k]![2] - curvePoints[k - 1]![2]);
   }
   // #886 FR1, FR2 — hills only on a one-sided course's land, and back from
   // the water by its own half-width on that bank.

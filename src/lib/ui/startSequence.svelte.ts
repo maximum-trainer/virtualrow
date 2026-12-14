@@ -26,7 +26,7 @@ export type { StartPhase };
  * useStartSequence so this store pulls in no UI framework.)
  */
 export const isStrokeReading = (
-  data: { cadence?: number; power?: number } | null | undefined,
+  data: { cadence?: number | undefined; power?: number | undefined } | null | undefined,
 ): boolean => (data?.cadence ?? 0) > 0 || (data?.power ?? 0) > 0;
 
 export const COUNTDOWN_FROM = 3;

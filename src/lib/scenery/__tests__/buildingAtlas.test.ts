@@ -61,8 +61,8 @@ describe('paintBuildingAtlas (#591-fu P0a)', () => {
     for (let y = 0; y < BUILDING_ATLAS_SIZE; y += 1) {
       for (let x = 0; x < BUILDING_ATLAS_SIZE; x += 1) {
         const i = (y * BUILDING_ATLAS_SIZE + x) * 4;
-        uniqueR.add(pixels[i]);
-        uniqueG.add(pixels[i + 1]);
+        uniqueR.add(pixels[i]!);
+        uniqueG.add(pixels[i + 1]!);
       }
     }
     // A single-colour buffer would have 1 or 2 unique values; a real pattern

@@ -94,7 +94,12 @@ export interface Rower3DCamera {
   lookX: number;
   lookY: number;
   lookZ: number;
+  /** Vertical field of view the frame was drawn with, degrees. */
   fov: number;
+  /** #1186 FR5 — the vertical angle across the whole canvas, degrees (`fov` spans the clear stage). */
+  fovV: number;
+  /** #1186 FR5 — the horizontal angle across the canvas, degrees. */
+  fovH: number;
   /** #724 FR4 — the bridge-deck underside over the camera; null in open sky. */
   ceiling?: number | null;
 }
@@ -131,7 +136,7 @@ export interface Rower3DContextState {
    */
   kind: 'pending' | 'ready' | 'lost' | 'unavailable';
   backend: 'webgpu' | 'webgl' | 'none';
-  reason?: string;
+  reason?: string | undefined;
   /**
    * #1003 — the init step in flight while `kind === 'pending'` or `'lost'`
    * (during a reattach). Cleared when `kind` reaches `'ready'`. Lets a
@@ -179,6 +184,24 @@ export interface Rower3DRoute {
   selfParallel?: Array<[number, number]>;
   /** #742 FR3 — scenery and furniture instances not placed because they stood on the route's water. */
   rejectedOnWater?: number;
+  /** #1323 — each bridge approach ramp the scene placed. */
+  ramps?: Rower3DRamp[];
+  /** #1323 FR6 — scenery and furniture instances not placed because they stood on a ramp. */
+  rejectedOnRamps?: number;
+}
+
+export interface Rower3DRamp {
+  spanId: string;
+  side: 'left' | 'right';
+  kind: string;
+  carriage: string;
+  length: number;
+  gradient: number;
+  deckHeight: number;
+  footHeight: number;
+  steepened: boolean;
+  turnDegrees: number;
+  pieces: number;
 }
 
 export interface Rower3DClearance {
@@ -608,6 +631,8 @@ export interface Rower3DCoachLaunch {
   /** Metres ahead (+) or behind (−) the boat, along the course. */
   gapM: number;
   kitFailed: boolean;
+  /** #1324 — the coach aboard: drawn this frame, and how far it faces off the boat, degrees. */
+  coach: { drawn: boolean; facingErrorDeg: number };
 }
 
 export interface TelemetryHandles {
@@ -689,7 +714,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     renderStats,
     frameStats: { frame: 0, dtMs: 0, simDtMs: 0, gpuMs: 0, cpuMs: 0 },
     framePacing: { samples: 0, p50: 0, p95: 0, p99: 0, max: 0, over25ms: 0, over50ms: 0, longestStallMs: 0 },
-    camera: { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0, fov: 58 },
+    camera: { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0, fov: 58, fovV: 58, fovH: 58 },
     contextState: { kind: 'pending', backend: 'none' },
     surface: {
       cssWidth: 0,
@@ -780,7 +805,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     fleet: { model: 'none', members: [] },
     speed: { value: 0 },
     banner: { visible: false, message: '', variant: '' },
-    coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false },
+    coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false, coach: { drawn: false, facingErrorDeg: 0 } },
     wildlife: { total: 0, drawn: 0, scattered: 0, kitFailed: 0, near: [] },
     figures: { total: 0, drawn: 0, parts: 0, kitFailed: 0, near: [], startVenue: null },
     waterState: { name: 'flat', windStrength: 0, waveScale: 1, chopScale: 1, sprayScale: 1, updates: 0 },

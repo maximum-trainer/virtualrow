@@ -62,7 +62,7 @@ describe('station spacing (#725 FR1)', () => {
 
   it('denser tiers place more per km', () => {
     const counts = (['basic', 'low', 'medium', 'high', 'extra-high'] as const).map((m) => countFor(5, m));
-    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeGreaterThan(counts[i - 1]);
+    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeGreaterThan(counts[i - 1]!);
   });
 
   it('the per-route instance ceiling scales with length', () => {

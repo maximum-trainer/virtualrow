@@ -75,7 +75,7 @@ interface AuthCookiePayload {
 }
 
 function getClientId(): string {
-  const id = import.meta.env.VITE_INTERVALS_CLIENT_ID as string | undefined;
+  const id = import.meta.env['VITE_INTERVALS_CLIENT_ID'] as string | undefined;
   if (!id) {
     throw new Error(
       'VITE_INTERVALS_CLIENT_ID is not set. ' +
@@ -746,7 +746,7 @@ export class AuthService {
   private bytesToBase64Url(bytes: Uint8Array): string {
     const chars: string[] = [];
     for (let i = 0; i < bytes.length; i += 1) {
-      chars.push(String.fromCharCode(bytes[i]));
+      chars.push(String.fromCharCode(bytes[i]!));
     }
     return btoa(chars.join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   }

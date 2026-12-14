@@ -25,8 +25,8 @@ describe('practicalSplits', () => {
   it('is monotonically increasing and ends at far', () => {
     const splits = practicalSplits(0.5, 500, 3, 0.5);
     expect(splits.length).toBe(3);
-    expect(splits[0]).toBeLessThan(splits[1]);
-    expect(splits[1]).toBeLessThan(splits[2]);
+    expect(splits[0]).toBeLessThan(splits[1]!);
+    expect(splits[1]).toBeLessThan(splits[2]!);
     expect(splits[2]).toBeCloseTo(500, 2);
   });
 
@@ -64,9 +64,9 @@ describe('computeCascades', () => {
     const result = computeCascades(cfg);
     expect(result.cascades.length).toBe(4);
     expect(result.splits.length).toBe(3);
-    expect(result.cascades[0].radius).toBeGreaterThan(0);
-    expect(result.cascades[2].radius).toBeGreaterThan(0);
-    expect(result.cascades[3].radius).toBe(0);
+    expect(result.cascades[0]!.radius).toBeGreaterThan(0);
+    expect(result.cascades[2]!.radius).toBeGreaterThan(0);
+    expect(result.cascades[3]!.radius).toBe(0);
   });
 
   // #736 — the frame loop fills one result in place; it must match a fresh one.
@@ -81,8 +81,8 @@ describe('computeCascades', () => {
       reused.cascades.forEach((c, i) => expect(c.viewProj).toBe(mats[i]));
       expect(Array.from(reused.splits)).toEqual(Array.from(fresh.splits));
       for (let i = 0; i < 4; i += 1) {
-        expect(Array.from(reused.cascades[i].viewProj)).toEqual(Array.from(fresh.cascades[i].viewProj));
-        expect(reused.cascades[i].radius).toBe(fresh.cascades[i].radius);
+        expect(Array.from(reused.cascades[i]!.viewProj)).toEqual(Array.from(fresh.cascades[i]!.viewProj));
+        expect(reused.cascades[i]!.radius).toBe(fresh.cascades[i]!.radius);
       }
     }
   });
@@ -90,7 +90,7 @@ describe('computeCascades', () => {
   it('splits are monotonically increasing', () => {
     const result = computeCascades(cfg);
     for (let i = 1; i < result.splits.length; i++) {
-      expect(result.splits[i]).toBeGreaterThan(result.splits[i - 1]);
+      expect(result.splits[i]).toBeGreaterThan(result.splits[i - 1]!);
     }
   });
 
@@ -120,7 +120,7 @@ describe('computeCascades', () => {
       camPos: vec(0.001, 2, 0),
     });
     // Within one texel, the first cascade should be stable or nearly so.
-    const dx = Math.abs(a.cascades[0].viewProj[12] - b.cascades[0].viewProj[12]);
+    const dx = Math.abs(a.cascades[0]!.viewProj[12]! - b.cascades[0]!.viewProj[12]!);
     expect(dx).toBeLessThan(0.5);
   });
 
@@ -132,20 +132,20 @@ describe('computeCascades', () => {
   it('maps the whole light volume, casters above the camera included, into WebGPU depth range [0, 1]', () => {
     const result = computeCascades(cfg);
     const project = (m: Float32Array, x: number, y: number, z: number) =>
-      m[2] * x + m[6] * y + m[10] * z + m[14];
+      m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
     for (let i = 0; i < 3; i++) {
-      const m = result.cascades[i].viewProj as unknown as Float32Array;
-      const mid = i === 0 ? 5 : result.splits[i - 1] + 1;
+      const m = result.cascades[i]!.viewProj as unknown as Float32Array;
+      const mid = i === 0 ? 5 : result.splits[i - 1]! + 1;
       // Ground, eye height, and half a cascade radius up toward the light:
       // a tall tree in a far cascade.
-      for (const y of [0, 2, result.cascades[i].radius * 0.5]) {
+      for (const y of [0, 2, result.cascades[i]!.radius * 0.5]) {
         const depth = project(m, 0, y, -mid);
         expect(depth).toBeGreaterThanOrEqual(0);
         expect(depth).toBeLessThanOrEqual(1);
       }
       // The ground at the far end of the slice, on the side away from the
       // light: the GL form put this past z = 1 and clipped it.
-      const farGround = project(m, 0, 0, -result.splits[i]);
+      const farGround = project(m, 0, 0, -result.splits[i]!);
       expect(farGround).toBeGreaterThanOrEqual(0);
       expect(farGround).toBeLessThanOrEqual(1);
     }
@@ -153,8 +153,8 @@ describe('computeCascades', () => {
 
   it('puts things nearer the light at a smaller depth', () => {
     const result = computeCascades(cfg);
-    const m = result.cascades[0].viewProj as unknown as Float32Array;
-    const depth = (y: number) => m[6] * y + m[10] * -5 + m[14];
+    const m = result.cascades[0]!.viewProj as unknown as Float32Array;
+    const depth = (y: number) => m[6]! * y + m[10]! * -5 + m[14]!;
     expect(depth(10)).toBeLessThan(depth(0));
   });
 });
@@ -276,7 +276,7 @@ describe('the static shadow cache (#1187 FR3)', () => {
         const cache = refitStaticCascadeCache(createStaticCascadeCache(), computeCascades(cfg(0)).cascades[i]!, light, 1, 1024);
         const need = computeCascades(cfg(dx)).cascades[i]!;
         if (!staticCacheHolds(cache, need, light, 1)) return;
-        const d = Math.hypot(need.centre[0] - cache.centre[0], need.centre[1] - cache.centre[1], need.centre[2] - cache.centre[2]);
+        const d = Math.hypot(need.centre[0]! - cache.centre[0]!, need.centre[1]! - cache.centre[1]!, need.centre[2]! - cache.centre[2]!);
         expect(d + need.radius).toBeLessThanOrEqual(cache.radius + 1e-6);
       }),
     );
@@ -301,8 +301,8 @@ describe('staticCacheCovers: whether a caster box can land in a cached cascade (
     // Up-light of the centre: a 300 m-high box straddling the light ray
     // through the centre projects onto it, whatever its footprint.
     const up = 300;
-    const cx = 100 + (light[0] / light[1]) * up;
-    const cz = 0 + (light[2] / light[1]) * up;
+    const cx = 100 + (light[0]! / light[1]!) * up;
+    const cz = 0 + (light[2]! / light[1]!) * up;
     expect(staticCacheCovers(cache, [cx - 2, 0, cz - 2, cx + 2, up, cz + 2])).toBe(true);
   });
 

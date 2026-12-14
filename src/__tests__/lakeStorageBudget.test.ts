@@ -10,6 +10,7 @@ import {
   saveCachedRouteEnrichment,
   type RouteEnrichmentData,
   OVERPASS_API_URL,
+  OVERPASS_MIRROR_URL,
   RouteEnrichmentService,
   type OverpassElement,
 } from '../lib/adapters/routeEnrichmentService';
@@ -45,7 +46,8 @@ const memoryStorage = (): Storage => {
 const fixtureFetch = (fixture: OsmFixture, calls: string[] = []) =>
   (async (input: RequestInfo | URL) => {
     calls.push(String(input));
-    const body = String(input).startsWith(OVERPASS_API_URL)
+    // #1327 — either Overpass endpoint can take the first try.
+    const body = [OVERPASS_API_URL, OVERPASS_MIRROR_URL].some((u) => String(input).startsWith(u))
       ? { elements: fixture.elements }
       : { results: fixture.route.map(() => ({ elevation: 4 })) };
     return new Response(JSON.stringify(body), { status: 200 });
@@ -84,16 +86,16 @@ describe('#493 lake outline storage budget (NFR3, AC10)', () => {
     expect(cached.segmentProfiles).toHaveLength(enrichment.segmentProfiles.length);
     cached.segmentProfiles.forEach((segment, index) => {
       const original = enrichment.segmentProfiles[index];
-      expect(segment.treeDensity).toBe(original.treeDensity);
-      expect(segment.vegetationDensity).toBe(original.vegetationDensity);
-      expect(segment.buildingDensity).toBe(original.buildingDensity);
-      expect(segment.objectScale).toBe(original.objectScale);
-      expect(segment.dragMultiplier).toBe(original.dragMultiplier);
-      expect(segment.onLake).toBe(original.onLake);
-      expect(segment.waterWidthMeters).toBeCloseTo(original.waterWidthMeters, 1);
-      expect(segment.bearing).toBeCloseTo(original.bearing, 2);
-      if (typeof original.leftShoreMeters === 'number') expect(segment.leftShoreMeters).toBeCloseTo(original.leftShoreMeters, 1);
-      else expect(segment.leftShoreMeters).toBe(original.leftShoreMeters);
+      expect(segment.treeDensity).toBe(original!.treeDensity);
+      expect(segment.vegetationDensity).toBe(original!.vegetationDensity);
+      expect(segment.buildingDensity).toBe(original!.buildingDensity);
+      expect(segment.objectScale).toBe(original!.objectScale);
+      expect(segment.dragMultiplier).toBe(original!.dragMultiplier);
+      expect(segment.onLake).toBe(original!.onLake);
+      expect(segment.waterWidthMeters).toBeCloseTo(original!.waterWidthMeters, 1);
+      expect(segment.bearing).toBeCloseTo(original!.bearing, 2);
+      if (typeof original!.leftShoreMeters === 'number') expect(segment.leftShoreMeters).toBeCloseTo(original!.leftShoreMeters, 1);
+      else expect(segment.leftShoreMeters).toBe(original!.leftShoreMeters);
     });
   });
 
@@ -129,7 +131,7 @@ describe('#493 lake outline storage budget (NFR3, AC10)', () => {
         const angle = (index / vertices) * 2 * Math.PI;
         return { lat: lat + 0.01 * Math.sin(angle) * (1 + 0.1 * Math.sin(7 * angle)), lng: lng + 0.01 * Math.cos(angle) };
       });
-      return [...ring, ring[0]];
+      return [...ring, ring[0]!];
     };
     const lake = (id: number, lat: number, vertices: number): LakePolygon => ({ featureId: `way/${id}`, outer: square(lat, 0, vertices), inner: [] });
     const route: Coordinate[] = [{ lat: 0, lng: 0 }, { lat: 0.001, lng: 0 }];

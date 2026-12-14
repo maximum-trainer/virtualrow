@@ -71,13 +71,13 @@ export const scullPrimitiveTransform = (out: Mat4, prim: ScullPrimitive, pose: S
     const py = prim.pivotWorld[13];
     const pz = prim.pivotWorld[14];
     mat4Identity(k.toPivot);
-    k.toPivot[12] = -px;
-    k.toPivot[13] = -py;
-    k.toPivot[14] = -pz;
+    k.toPivot[12] = -px!;
+    k.toPivot[13] = -py!;
+    k.toPivot[14] = -pz!;
     mat4Identity(k.fromPivot);
-    k.fromPivot[12] = px;
-    k.fromPivot[13] = py;
-    k.fromPivot[14] = pz;
+    k.fromPivot[12] = px!;
+    k.fromPivot[13] = py!;
+    k.fromPivot[14] = pz!;
     mat4Multiply(k.tmp, k.toPivot, prim.nodeWorld);
     mat4Multiply(k.swing, k.rot, k.tmp);
     // #1129 — stack the blade-height rotation (about the pin's fore-aft
@@ -110,9 +110,9 @@ export const scullBoatTrs = (out: Mat4, world: ArrayLike<number>, heading: numbe
   const trans = scratch.tmp;
   mat4FromRotationY(rot, heading);
   mat4Identity(trans);
-  trans[12] = world[0];
-  trans[13] = world[1];
-  trans[14] = world[2];
+  trans[12] = world[0]!;
+  trans[13] = world[1]!;
+  trans[14] = world[2]!;
   return mat4Multiply(out, trans, rot);
 };
 

@@ -174,7 +174,7 @@ describe('the hero shows a river with two banks (#290)', () => {
     for (let y = y0; y < image.height; y += 1) {
       for (let x = x0; x < x1; x += 1) {
         const i = (y * image.width + x) * 3;
-        total += image.pixels[i + 1] - image.pixels[i];
+        total += image.pixels[i + 1]! - image.pixels[i]!;
         count += 1;
       }
     }

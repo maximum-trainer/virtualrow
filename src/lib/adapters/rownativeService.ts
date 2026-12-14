@@ -119,7 +119,7 @@ export interface RownativeCourseSummary {
   name: string;
   country: string;
   distanceMeters: number;
-  status?: string;
+  status?: string | undefined;
   /** #747 FR4 — the course file carries a traced path, so it rows its real shape. */
   hasPath: boolean;
 }
@@ -464,7 +464,7 @@ export class RownativeService {
     const hash = url.hash.replace(/^#/, '');
     if (hash) {
       const [hashPath, hashQuery] = hash.split('?');
-      const fromHash = this.extractCourseId(hashPath, new URLSearchParams(hashQuery ?? ''));
+      const fromHash = this.extractCourseId(hashPath!, new URLSearchParams(hashQuery ?? ''));
       if (fromHash) return fromHash;
     }
 
@@ -474,8 +474,8 @@ export class RownativeService {
   private extractCourseId(pathname: string, params: URLSearchParams): string | null {
     const segments = pathname.split('/').filter(Boolean);
     for (let i = 0; i < segments.length - 1; i++) {
-      if (COURSE_URL_PATH_SEGMENTS.has(segments[i].toLowerCase()) && ROUTE_ID_PATTERN.test(segments[i + 1])) {
-        return segments[i + 1];
+      if (COURSE_URL_PATH_SEGMENTS.has(segments[i]!.toLowerCase()) && ROUTE_ID_PATTERN.test(segments[i + 1]!)) {
+        return segments[i + 1]!;
       }
     }
     for (const key of COURSE_URL_ID_PARAM_KEYS) {
@@ -552,7 +552,7 @@ export class RownativeService {
    */
   private async importCourseDetail(
     detail: RownativeCourseFile,
-    fallback: { id: string; name?: string; country?: string; distanceMeters?: number; status?: string },
+    fallback: { id: string; name?: string; country?: string; distanceMeters?: number; status?: string | undefined },
   ): Promise<WaterRoute> {
     const courseId = detail.id || fallback.id;
     const name = detail.name || fallback.name || `Course ${fallback.id}`;

@@ -26,8 +26,8 @@ describe('WorkoutService heart rate integration', () => {
     }
     const samples = svc.getCurrentSession()!.heartRateSamples!;
     expect(samples).toHaveLength(700);
-    expect(samples[0].bpm).toBe(1);
-    expect(samples[samples.length - 1].bpm).toBe(700);
+    expect(samples[0]!.bpm).toBe(1);
+    expect(samples[samples.length - 1]!.bpm).toBe(700);
   });
 
   it('averages over the whole row, not the last ten minutes (issue #221, AC1.4)', () => {
@@ -51,7 +51,7 @@ describe('WorkoutService heart rate integration', () => {
       svc.updateSessionHeartRate(i + 1);
     }
     const samples = svc.getCurrentSession()!.heartRateSamples!;
-    expect(samples.every((s, i) => i === 0 || s.bpm > samples[i - 1].bpm)).toBe(true);
+    expect(samples.every((s, i) => i === 0 || s.bpm > samples[i - 1]!.bpm)).toBe(true);
   });
 
   it('persists heartRateAvg and heartRateMax on endSession', () => {
@@ -91,7 +91,7 @@ describe('WorkoutService heart rate integration', () => {
     const current = svc.getCurrentSession();
     expect(current?.isActive).toBe(true);
     expect(current?.splits.length).toBe(1);
-    expect(current?.splits[0].heartRate).toBe(95);
+    expect(current?.splits[0]!.heartRate).toBe(95);
     expect(current?.heartRateSamples?.length).toBe(2);
   });
 });

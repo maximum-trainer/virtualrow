@@ -57,8 +57,8 @@ describe('RownativeService', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(results).toHaveLength(1);
-    expect(results[0].id).toBe('1');
-    expect(results[0].distanceMeters).toBe(2000);
+    expect(results[0]!.id).toBe('1');
+    expect(results[0]!.distanceMeters).toBe(2000);
   });
 
   it('reads has_path from the index and can search only traced courses (#747 FR4)', async () => {
@@ -107,7 +107,7 @@ describe('RownativeService', () => {
       (data) => isolatedRouteService.importRouteFromRownative(data),
     );
     const [course] = await service.searchCourses('river');
-    const imported = await service.importCourse(course);
+    const imported = await service.importCourse(course!);
 
     expect(imported.source).toBe('rownative');
     // Distance is measured from the geometry, never taken from distance_m (#194 R-5).
@@ -118,11 +118,11 @@ describe('RownativeService', () => {
     // densified in between so the engine gets demo-route resolution (issue #189).
     expect(imported.coordinates.length).toBeGreaterThan(2);
     // Endpoints are the polygon centroids: mean of each gate's three vertices.
-    expect(imported.coordinates[0].lat).toBeCloseTo(52.50333, 4);
-    expect(imported.coordinates[0].lng).toBeCloseTo(13.41, 4);
+    expect(imported.coordinates[0]!.lat).toBeCloseTo(52.50333, 4);
+    expect(imported.coordinates[0]!.lng).toBeCloseTo(13.41, 4);
     const last = imported.coordinates[imported.coordinates.length - 1];
-    expect(last.lat).toBeCloseTo(52.52333, 4);
-    expect(last.lng).toBeCloseTo(13.44, 4);
+    expect(last!.lat).toBeCloseTo(52.52333, 4);
+    expect(last!.lng).toBeCloseTo(13.44, 4);
     expect(isolatedRouteService.getAllRoutes().length).toBe(initialCount + 1);
   });
 
@@ -151,7 +151,7 @@ describe('RownativeService', () => {
     // lookup added by #743 goes to Overpass, not the mirror.)
     const mirrorCalls = fetchMock.mock.calls.filter(([url]) => !String(url).includes('overpass'));
     expect(mirrorCalls).toHaveLength(1);
-    expect(mirrorCalls[0][0]).toContain('/106.json');
+    expect(mirrorCalls[0]![0]).toContain('/106.json');
     expect(route.name).toBe('HOTS Stake Race');
     expect(route.externalDistanceMeters).toBe(4804);
     expect(Math.abs(route.distance * 1000 - polylineLengthMeters(route.coordinates))).toBeLessThan(1);
@@ -252,10 +252,10 @@ describe('RownativeService', () => {
     const route = await service.importCourseById('https://rownative.icu/course/5');
     expect(route.name).toBe('Quinsig S to N');
     expect(route.externalId).toBe('5');
-    expect(fetchMock.mock.calls[0][0]).toContain('/5.json');
+    expect(fetchMock.mock.calls[0]![0]).toContain('/5.json');
     // AC-6: course data comes only from the GitHub mirror.
-    expect(fetchMock.mock.calls[0][0]).toContain('raw.githubusercontent.com/rownative/courses');
-    expect(String(fetchMock.mock.calls[0][0])).not.toContain('rownative.icu/api');
+    expect(fetchMock.mock.calls[0]![0]).toContain('raw.githubusercontent.com/rownative/courses');
+    expect(String(fetchMock.mock.calls[0]![0])).not.toContain('rownative.icu/api');
   });
 
   it('names the course when importCourseById geometry is insufficient', async () => {
@@ -282,7 +282,7 @@ describe('RownativeService', () => {
     const service = new RownativeService(fetchMock as unknown as typeof fetch);
     const [course] = await service.searchCourses('broken');
 
-    await expect(service.importCourse(course)).rejects.toThrow('Broken Course (9) has insufficient coordinate data');
+    await expect(service.importCourse(course!)).rejects.toThrow('Broken Course (9) has insufficient coordinate data');
   });
 
   it('reuses the same in-flight index fetch for concurrent callers', async () => {
@@ -344,7 +344,7 @@ describe('RownativeService', () => {
     );
     const route = await service.importCourseById('233');
     expect(route.stakeTurns).toHaveLength(1);
-    expect(route.stakeTurns![0].lat).toBeCloseTo(42.0135, 4);
+    expect(route.stakeTurns![0]!.lat).toBeCloseTo(42.0135, 4);
   });
 
   describe('gates-only river courses', () => {
@@ -402,7 +402,7 @@ describe('RownativeService', () => {
         },
       );
       const [found] = await service.searchCourses('bend');
-      const imported = await service.importCourse(found);
+      const imported = await service.importCourse(found!);
       // #750 FR1: the import returns on the gate chain, without the lookup.
       expect(imported.geometrySource).toBe('gate-chain');
 
@@ -443,15 +443,15 @@ describe('RownativeService', () => {
         },
       );
       const [found] = await service.searchCourses('bend');
-      const imported = await service.importCourse(found);
+      const imported = await service.importCourse(found!);
       await service.geometrySettled(imported.id);
 
       const route = isolated.getRouteById(imported.id)!;
       expect(route.geometrySource).toBe('gate-chain');
       expect(route.landCrossings).toHaveLength(1);
       expect(route.landCrossings![0]).toMatchObject({ fromGate: 'Start', toGate: 'Finish' });
-      expect(route.landCrossings![0].metres).toBeGreaterThan(950);
-      expect(route.landCrossings![0].metres).toBeLessThan(1050);
+      expect(route.landCrossings![0]!.metres).toBeGreaterThan(950);
+      expect(route.landCrossings![0]!.metres).toBeLessThan(1050);
     });
 
     it('still imports on the gate chain when the map service is down', async () => {
@@ -461,7 +461,7 @@ describe('RownativeService', () => {
         (data) => isolated.importRouteFromRownative(data),
       );
       const [found] = await service.searchCourses('bend');
-      const imported = await service.importCourse(found);
+      const imported = await service.importCourse(found!);
 
       expect(imported.geometrySource).toBe('gate-chain');
       expect(imported.distance).toBeCloseTo(2.0, 1);
@@ -476,7 +476,7 @@ describe('RownativeService', () => {
         null,
       );
       const [found] = await service.searchCourses('bend');
-      const imported = await service.importCourse(found);
+      const imported = await service.importCourse(found!);
 
       expect(imported.geometrySource).toBe('gate-chain');
       expect(fetchMock.mock.calls.some(([u]) => String(u).includes('overpass'))).toBe(false);

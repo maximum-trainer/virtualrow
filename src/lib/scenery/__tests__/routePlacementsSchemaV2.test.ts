@@ -32,8 +32,8 @@ describe('#692 routePlacements schema v2 (castsShadow)', () => {
       placements: { r1: [validEntry()] },
     });
     expect(out.$schemaVersion).toBe(1);
-    expect(out.placements.r1).toHaveLength(1);
-    expect(out.placements.r1[0].castsShadow).toBeUndefined();
+    expect(out.placements['r1']).toHaveLength(1);
+    expect(out.placements['r1']![0]!.castsShadow).toBeUndefined();
   });
 
   it('accepts a v2 payload and carries castsShadow through', () => {
@@ -48,9 +48,9 @@ describe('#692 routePlacements schema v2 (castsShadow)', () => {
       },
     });
     expect(out.$schemaVersion).toBe(2);
-    expect(out.placements.r1[0].castsShadow).toBe(false);
-    expect(out.placements.r1[1].castsShadow).toBe(true);
-    expect(out.placements.r1[2].castsShadow).toBeUndefined();
+    expect(out.placements['r1']![0]!.castsShadow).toBe(false);
+    expect(out.placements['r1']![1]!.castsShadow).toBe(true);
+    expect(out.placements['r1']![2]!.castsShadow).toBeUndefined();
   });
 
   it('rejects an unsupported schema version', () => {

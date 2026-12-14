@@ -59,13 +59,13 @@ const draw = (seed: number, salt: number): number => {
 };
 
 const pick = <T>(options: readonly T[], seed: number, salt: number): T =>
-  options[Math.min(options.length - 1, Math.floor(draw(seed, salt) * options.length))];
+  options[Math.min(options.length - 1, Math.floor(draw(seed, salt) * options.length))]!;
 
 /** Colours closer than this (linear rgb, Euclidean) count as the same. */
 const SAME_COLOUR = 0.05;
 
 const sameColour = (a: readonly number[], b: readonly number[]): boolean =>
-  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < SAME_COLOUR;
+  Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!) < SAME_COLOUR;
 
 /** Hats are the exception, not the rule: about one member in three wears one. */
 const HAT_SHARE = 1 / 3;
@@ -82,7 +82,7 @@ export const fleetKitPreference = (
   let top = TOP_PALETTE[start];
   for (let k = 0; k < TOP_PALETTE.length; k += 1) {
     top = TOP_PALETTE[(start + k) % TOP_PALETTE.length];
-    if (!playerTop || !sameColour(hexToRgba(top.hex), playerTop)) break;
+    if (!playerTop || !sameColour(hexToRgba(top!.hex), playerTop)) break;
   }
   // A club rows in one-piece kit most of the time; a few wear other shorts.
   const shorts = draw(seed, 0x5bd1e995) < 0.75 ? top : pick(TOP_PALETTE, seed, 0x27d4eb2f);
@@ -90,8 +90,8 @@ export const fleetKitPreference = (
     ? pick(HAT_OPTIONS.filter((o) => o.id !== 'none'), seed, 0xd3a2646c).id
     : 'none';
   return {
-    top: top.id,
-    shorts: shorts.id,
+    top: top!.id,
+    shorts: shorts!.id,
     shoes: pick(SHOES_PALETTE, seed, 0xfd7046c5).id,
     hair: pick(HAIR_PALETTE, seed, 0xb55a4f09).id,
     hairstyle: pick(HAIRSTYLE_OPTIONS, seed, 0x85ebca6b).id as HairstyleId,

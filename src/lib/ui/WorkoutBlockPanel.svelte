@@ -42,6 +42,16 @@
     /** Live instantaneous power in watts, or `null` before the first stroke. */
     currentPowerWatts: number | null;
     /**
+     * #1139 FR2 — live stroke rate in spm, shown beside the segment's
+     * "r18–20" band. `null` (the default) before the first stroke.
+     */
+    currentRateSpm?: number | null;
+    /**
+     * #1139 FR3 — live heart rate in bpm, shown beside the rest countdown.
+     * `null` (the default) when no strap is paired.
+     */
+    currentHeartRate?: number | null;
+    /**
      * `false` when the ergometer has dropped out, so progress has stalled. The
      * panel keeps rendering but the compliance badge is hidden so a stale "on
      * target" tick does not read as truth.
@@ -63,6 +73,8 @@
     progress,
     currentPaceSecondsPer500,
     currentPowerWatts,
+    currentRateSpm = null,
+    currentHeartRate = null,
     deviceConnected,
     isDemo = false,
   }: Props = $props();
@@ -104,6 +116,12 @@
 
   const formatPowerValue = (watts: number | null | undefined): string =>
     typeof watts === 'number' && watts > 0 ? `${Math.round(watts)} W` : NO_TARGET_LABEL;
+
+  const formatRateValue = (spm: number | null | undefined): string =>
+    typeof spm === 'number' && spm > 0 ? `r${Math.round(spm)}` : NO_TARGET_LABEL;
+
+  const formatHeartRateValue = (bpm: number | null | undefined): string =>
+    typeof bpm === 'number' && bpm > 0 ? `${Math.round(bpm)} bpm` : NO_TARGET_LABEL;
 
   const formatPaceBand = (min?: number, max?: number): string => {
     if (typeof min === 'number' && typeof max === 'number') {
@@ -249,7 +267,7 @@
           aria-atomic="true"
           data-has-target={hasRateTarget}
         >
-          {NO_TARGET_LABEL}
+          {formatRateValue(currentRateSpm)}
         </span>
       </div>
     {/if}
@@ -265,6 +283,13 @@
         <span class="workout-block-tile-prescribed">Drift</span>
         <span class="workout-block-tile-actual" data-has-target="true">
           {formatSeconds(Math.round(restRemaining))}
+        </span>
+      </div>
+      <div class="workout-block-tile workout-block-tile--rest" data-metric="rest-hr">
+        <span class="workout-block-tile-label">Heart rate</span>
+        <span class="workout-block-tile-prescribed">Recover</span>
+        <span class="workout-block-tile-actual" aria-live="polite" aria-atomic="true" data-has-target="false">
+          {formatHeartRateValue(currentHeartRate)}
         </span>
       </div>
     {/if}

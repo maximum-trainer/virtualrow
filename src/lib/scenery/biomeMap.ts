@@ -120,7 +120,7 @@ export const biomeForTags = (
       logged.add(once);
       log(`[biomeMap] route ${routeId || '?'}: no row for ${key}=${value}; using ${key}=*`);
     }
-    return { ...BIOME_MAP[`${key}=*`], level: 'parent', tag: `${key}=*` };
+    return { ...BIOME_MAP[`${key}=*`]!, level: 'parent', tag: `${key}=*` };
   }
   return { ...BANK_DEFAULT, level: 'default' };
 };

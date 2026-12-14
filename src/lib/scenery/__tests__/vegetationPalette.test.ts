@@ -22,14 +22,14 @@ const WILLOW: [number, number, number] = [0.254, 0.392, 0.107];
 const PLANE: [number, number, number] = [0.076, 0.195, 0.048];
 const BARK: [number, number, number] = [0.102, 0.068, 0.042];
 
-const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const lum = ([r, g, b]: readonly number[]) => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 const srgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
 const hue = ([r, g, b]: readonly number[]): number => {
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
+  const max = Math.max(r!, g!, b!);
+  const min = Math.min(r!, g!, b!);
   const d = max - min;
   if (d === 0) return 0;
-  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const h = max === r ? ((g! - b!) / d) % 6 : max === g ? (b! - r!) / d + 2 : (r! - g!) / d + 4;
   return (h * 60 + 360) % 360;
 };
 const display = (c: readonly number[]) => c.map((v) => srgb(Math.min(1, v)));

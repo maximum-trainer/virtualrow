@@ -49,7 +49,7 @@ const parseGlbJson = (file: string): Gltf => {
 
 /** Returns the primitives of the model whose attributes carry TEXCOORD_0. */
 const texturedPrimitives = (g: Gltf): GltfPrimitive[] =>
-  (g.meshes ?? []).flatMap((m) => m.primitives).filter((p) => p.attributes.TEXCOORD_0 !== undefined);
+  (g.meshes ?? []).flatMap((m) => m.primitives).filter((p) => p.attributes['TEXCOORD_0'] !== undefined);
 
 describe('#916 FR1 — tier-E trunks reference the bark KTX2 set', () => {
   for (const [id, family] of Object.entries(KIT_TREE_BARK)) {

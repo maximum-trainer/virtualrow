@@ -9,10 +9,10 @@ describe('sampledCentreline (#725)', () => {
     const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -500), vec3(0, 0, -1000)]);
     const pts = sampledCentreline(curve);
     expect(pts.length).toBe(Math.ceil(1000 / CENTRELINE_SAMPLE_METRES) + 1);
-    expect(pts[0][2]).toBeCloseTo(0, 3);
-    expect(pts[pts.length - 1][2]).toBeCloseTo(-1000, 1);
+    expect(pts[0]![2]).toBeCloseTo(0, 3);
+    expect(pts[pts.length - 1]![2]).toBeCloseTo(-1000, 1);
     for (let i = 1; i < pts.length; i++) {
-      expect(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2])).toBeLessThanOrEqual(CENTRELINE_SAMPLE_METRES + 0.5);
+      expect(Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![2] - pts[i - 1]![2])).toBeLessThanOrEqual(CENTRELINE_SAMPLE_METRES + 0.5);
     }
   });
 

@@ -124,11 +124,11 @@ export const packWakeTrail = (trail: WakeTrail, now: number, out: Float32Array, 
     }
     const slot = ((trail.next - 1 - i) % WAKE_TRAIL_POINTS + WAKE_TRAIL_POINTS) % WAKE_TRAIL_POINTS;
     const p = slot * TRAIL_STRIDE;
-    const age = Math.max(0, now - trail.points[p + 2]);
-    out[o] = trail.points[p];
-    out[o + 1] = trail.points[p + 1];
+    const age = Math.max(0, now - trail.points[p + 2]!);
+    out[o] = trail.points[p]!;
+    out[o + 1] = trail.points[p + 1]!;
     out[o + 2] = age;
-    out[o + 3] = age < WAKE_DECAY_SECONDS ? trail.points[p + 3] : 0;
+    out[o + 3] = (age < WAKE_DECAY_SECONDS ? trail.points[p + 3] : 0)!;
   }
 };
 

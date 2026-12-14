@@ -163,3 +163,44 @@ def c08():  # steel cantilever 120x12x25
         p.append((strut((0,y,16000),(30000,y,25000),500), CANT_STEEL))
         p.append((strut((30000,y,25000),(60000,y,11000),500), CANT_STEEL))
     return "c","120000 x 12000 x 25000mm",p
+
+def c09():  # road suspension 140x14x32 (#1194 FR2): towers on the banks, deck 10 m up
+    p=[]; L=140000; deckZ=10000; topZ=32000; tx=50000
+    p.append((box(L,14000,1200,(0,0,deckZ)), BR_CONC))                 # deck
+    for x in (-tx,tx):                                                  # portal towers
+        for y in (-6500,6500):
+            p.append((box(2200,1800,topZ,(x,y,topZ/2)), SUSP_TOWER))
+        for z in (deckZ+6000,topZ-1500):
+            p.append((box(2000,13000,1600,(x,0,z)), SUSP_TOWER))
+    for y in (-6500,6500):                                              # main cables + hangers
+        def cz(x):
+            if abs(x)<=tx:
+                return deckZ+2000+(topZ-deckZ-2000)*(x/tx)**2
+            return topZ-(topZ-deckZ-600)*(abs(x)-tx)/(L/2-tx)
+        xs=[-L/2+i*(L/28) for i in range(29)]
+        for a,b in zip(xs,xs[1:]):
+            p.append((strut((a,y,cz(a)),(b,y,cz(b)),220), SUSP_CABLE))
+        for i in range(1,20):
+            x=-tx+i*(2*tx/20)
+            p.append((strut((x,y,deckZ+600),(x,y,cz(x)),70), SUSP_CABLE))
+    for y in (-6900,6900):
+        p.append((box(L,200,1100,(0,y,deckZ+1150)), BR_RAIL))           # parapet rails
+    return "c","140000 x 14000 x 32000mm",p
+
+def c10():  # cable-stayed 120x12x34 (#1194 FR2): one pylon per bank, fan stays
+    p=[]; L=120000; deckZ=10000; topZ=34000; px=42000
+    p.append((box(L,12000,1400,(0,0,deckZ)), BR_CONC))                 # deck
+    for x in (-px,px):                                                  # H pylons
+        for y in (-5600,5600):
+            p.append((box(2000,1600,topZ,(x,y,topZ/2)), BR_CONC))
+        p.append((box(1800,11200,1400,(x,0,deckZ-1500)), BR_CONC))
+    for x0 in (-px,px):                                                 # fan stays both ways
+        for y in (-5600,5600):
+            for k in range(1,7):
+                for d in (-1,1):
+                    xa=x0+d*k*5800
+                    if abs(xa)>L/2-500: continue
+                    p.append((strut((x0,y,topZ-600-k*700),(xa,y,deckZ+700),60), SUSP_CABLE))
+    for y in (-6000,6000):
+        p.append((box(L,200,1100,(0,y,deckZ+1250)), BR_RAIL))
+    return "c","120000 x 12000 x 34000mm",p

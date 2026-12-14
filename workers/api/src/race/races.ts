@@ -1,0 +1,233 @@
+// #1143 (RV-24) — races in D1: create, read, join, and record results.
+// Signed-in rowers only (Dan 12-12): every handler takes the caller's
+// internal user id, resolved by the Worker from the intervals.icu bearer.
+
+import { MAX_LANES, RACE_DEFAULT_METRES } from '../../../../src/lib/domain/race';
+import {
+  HANDICAP_TABLE_VERSION,
+  isMastersCategory,
+  isScullClass,
+} from '../../../../src/lib/domain/mastersHandicap';
+
+export type RaceKind = 'regatta' | 'head';
+export type RaceState = 'open' | 'racing' | 'finished' | 'abandoned';
+
+/** A head race takes more crews than a six-lane regatta. */
+export const MAX_HEAD_ENTRIES = 20;
+const MAX_BODY_BYTES = 4 * 1024;
+
+export interface RaceRow {
+  id: string;
+  kind: RaceKind;
+  route_id: string;
+  route_name: string;
+  distance_m: number;
+  host_user_id: string;
+  handicaps: number;
+  handicap_version: string | null;
+  state: RaceState;
+  go_at_ms: number | null;
+  created_at: number;
+}
+
+export interface EntryRow {
+  race_id: string;
+  user_id: string;
+  display_name: string;
+  scull_class: string | null;
+  category: string | null;
+  lane: number | null;
+  start_order: number | null;
+  false_starts: number;
+  excluded: number;
+  finish_s: number | null;
+  adjusted_s: number | null;
+  joined_at: number;
+}
+
+export interface RaceView {
+  id: string;
+  kind: RaceKind;
+  routeId: string;
+  routeName: string;
+  distanceM: number;
+  hostId: string;
+  handicaps: boolean;
+  handicapVersion: string | null;
+  state: RaceState;
+  goAtMs: number | null;
+  entries: EntryView[];
+  /** The caller's own crew id, so the client can find itself. */
+  you: string;
+}
+
+export interface EntryView {
+  id: string;
+  name: string;
+  scullClass: string | null;
+  category: string | null;
+  lane: number | null;
+  startOrder: number | null;
+  falseStarts: number;
+  excluded: boolean;
+  finishSeconds: number | null;
+  adjustedSeconds: number | null;
+}
+
+const ROUTE_ID = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/;
+export const RACE_ID = /^[0-9a-f-]{36}$/;
+
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return null;
+  try {
+    const v: unknown = JSON.parse(text || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const cleanName = (v: unknown, fallback: string): string => {
+  const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) : '';
+  return s || fallback;
+};
+
+export const entryView = (e: EntryRow): EntryView => ({
+  id: e.user_id,
+  name: e.display_name,
+  scullClass: e.scull_class,
+  category: e.category,
+  lane: e.lane,
+  startOrder: e.start_order,
+  falseStarts: e.false_starts,
+  excluded: e.excluded === 1,
+  finishSeconds: e.finish_s,
+  adjustedSeconds: e.adjusted_s,
+});
+
+export async function loadRace(db: D1Database, raceId: string): Promise<{ race: RaceRow; entries: EntryRow[] } | null> {
+  const race = await db.prepare('SELECT * FROM races WHERE id = ?').bind(raceId).first<RaceRow>();
+  if (!race) return null;
+  const { results } = await db
+    .prepare('SELECT * FROM race_entries WHERE race_id = ? ORDER BY joined_at, user_id')
+    .bind(raceId)
+    .all<EntryRow>();
+  return { race, entries: results };
+}
+
+const view = (race: RaceRow, entries: EntryRow[], you: string): RaceView => ({
+  id: race.id,
+  kind: race.kind,
+  routeId: race.route_id,
+  routeName: race.route_name,
+  distanceM: race.distance_m,
+  hostId: race.host_user_id,
+  handicaps: race.handicaps === 1,
+  handicapVersion: race.handicap_version,
+  state: race.state,
+  goAtMs: race.go_at_ms,
+  entries: entries.map(entryView),
+  you,
+});
+
+/** POST /api/races — the host creates a race on any route (Dan 12-12). */
+export async function createRace(db: D1Database, userId: string, request: Request, now: number): Promise<Response> {
+  const body = await readBody(request);
+  if (!body) return Response.json({ error: 'invalid-body' }, { status: 400 });
+  const kind = body['kind'] ?? 'regatta';
+  if (kind !== 'regatta' && kind !== 'head') return Response.json({ error: 'invalid-kind' }, { status: 400 });
+  const routeId = body['routeId'];
+  if (typeof routeId !== 'string' || !ROUTE_ID.test(routeId)) return Response.json({ error: 'invalid-route' }, { status: 400 });
+  const distance = body['distanceM'] ?? RACE_DEFAULT_METRES;
+  if (typeof distance !== 'number' || !Number.isInteger(distance) || distance < 100 || distance > 42195) {
+    return Response.json({ error: 'invalid-distance' }, { status: 400 });
+  }
+  const handicaps = body['handicaps'] === true;
+  const id = crypto.randomUUID();
+  await db
+    .prepare(
+      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    )
+    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now)
+    .run();
+  const loaded = await loadRace(db, id);
+  return Response.json(view(loaded!.race, loaded!.entries, userId), { status: 201 });
+}
+
+/** GET /api/races/<id>. */
+export async function getRace(db: D1Database, userId: string, raceId: string): Promise<Response> {
+  const loaded = await loadRace(db, raceId);
+  if (!loaded) return Response.json({ error: 'unknown-race' }, { status: 404 });
+  return Response.json(view(loaded.race, loaded.entries, userId));
+}
+
+/**
+ * POST /api/races/<id>/entries — join (or update an entry) while the race
+ * is open. The masters category is picked here (Dan 12-12), and is needed
+ * only when the race has handicaps on.
+ */
+export async function joinRace(db: D1Database, userId: string, fallbackName: string, raceId: string, request: Request, now: number): Promise<Response> {
+  const loaded = await loadRace(db, raceId);
+  if (!loaded) return Response.json({ error: 'unknown-race' }, { status: 404 });
+  if (loaded.race.state !== 'open') return Response.json({ error: 'race-closed' }, { status: 409 });
+  const body = await readBody(request);
+  if (!body) return Response.json({ error: 'invalid-body' }, { status: 400 });
+  const scullClass = body['scullClass'] ?? null;
+  const category = body['category'] ?? null;
+  if (scullClass !== null && !isScullClass(scullClass)) return Response.json({ error: 'invalid-class' }, { status: 400 });
+  if (category !== null && !isMastersCategory(category)) return Response.json({ error: 'invalid-category' }, { status: 400 });
+  if (loaded.race.handicaps === 1 && (scullClass === null || category === null)) {
+    return Response.json({ error: 'category-required' }, { status: 400 });
+  }
+  const already = loaded.entries.some((e) => e.user_id === userId);
+  const cap = loaded.race.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES;
+  if (!already && loaded.entries.length >= cap) return Response.json({ error: 'race-full' }, { status: 409 });
+  await db
+    .prepare(
+      'INSERT INTO race_entries (race_id, user_id, display_name, scull_class, category, joined_at) VALUES (?, ?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(race_id, user_id) DO UPDATE SET display_name = excluded.display_name, scull_class = excluded.scull_class, category = excluded.category',
+    )
+    .bind(raceId, userId, cleanName(body['displayName'], fallbackName), scullClass, category, now)
+    .run();
+  const after = await loadRace(db, raceId);
+  return Response.json(view(after!.race, after!.entries, userId), { status: already ? 200 : 201 });
+}
+
+/** The race room writes the draw and the start when the host starts. */
+export async function recordStart(
+  db: D1Database,
+  raceId: string,
+  goAtMs: number,
+  placings: readonly { userId: string; lane: number | null; startOrder: number | null }[],
+): Promise<void> {
+  await db.prepare("UPDATE races SET state = 'racing', go_at_ms = ? WHERE id = ?").bind(goAtMs, raceId).run();
+  for (const p of placings) {
+    await db
+      .prepare('UPDATE race_entries SET lane = ?, start_order = ? WHERE race_id = ? AND user_id = ?')
+      .bind(p.lane, p.startOrder, raceId, p.userId)
+      .run();
+  }
+}
+
+/** The race room writes each crew's outcome as it happens (FR5: the server's record). */
+export async function recordCrew(
+  db: D1Database,
+  raceId: string,
+  userId: string,
+  outcome: { falseStarts: number; excluded: boolean; finishSeconds: number | null; adjustedSeconds: number | null },
+): Promise<void> {
+  await db
+    .prepare('UPDATE race_entries SET false_starts = ?, excluded = ?, finish_s = ?, adjusted_s = ? WHERE race_id = ? AND user_id = ?')
+    .bind(outcome.falseStarts, outcome.excluded ? 1 : 0, outcome.finishSeconds, outcome.adjustedSeconds, raceId, userId)
+    .run();
+}
+
+/** A re-called start (false start) moves "Go". */
+export async function recordGoAt(db: D1Database, raceId: string, goAtMs: number | null): Promise<void> {
+  await db.prepare('UPDATE races SET go_at_ms = ? WHERE id = ?').bind(goAtMs, raceId).run();
+}
+
+export async function recordState(db: D1Database, raceId: string, state: RaceState): Promise<void> {
+  await db.prepare('UPDATE races SET state = ? WHERE id = ?').bind(state, raceId).run();
+}

@@ -1,0 +1,52 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`bridge ramps on recorded courses (#1323 test case 6) > 'Boston (osm/61)': two ramps per span 1`] = `[]`;
+
+exports[`bridge ramps on recorded courses (#1323 test case 6) > 'Charles demo (rownative 142)': two ramps per span 1`] = `
+[
+  {
+    "carriage": "road",
+    "deck": 11.54,
+    "gradient": 0.06,
+    "kind": "embankment",
+    "length": 193,
+    "pieces": 5,
+    "side": "right",
+    "span": "c01-bridge-arch-masonry",
+    "steepened": false,
+  },
+  {
+    "carriage": "road",
+    "deck": 11.54,
+    "gradient": 0.06,
+    "kind": "embankment",
+    "length": 193,
+    "pieces": 5,
+    "side": "left",
+    "span": "c01-bridge-arch-masonry",
+    "steepened": false,
+  },
+  {
+    "carriage": "road",
+    "deck": 11.54,
+    "gradient": 0.06,
+    "kind": "embankment",
+    "length": 193,
+    "pieces": 5,
+    "side": "right",
+    "span": "c01-bridge-arch-masonry",
+    "steepened": false,
+  },
+  {
+    "carriage": "road",
+    "deck": 11.54,
+    "gradient": 0.06,
+    "kind": "embankment",
+    "length": 193,
+    "pieces": 5,
+    "side": "left",
+    "span": "c01-bridge-arch-masonry",
+    "steepened": false,
+  },
+]
+`;

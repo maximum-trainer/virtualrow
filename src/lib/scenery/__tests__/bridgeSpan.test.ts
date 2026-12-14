@@ -9,7 +9,9 @@ import { describe, expect, it } from 'vitest';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
 import {
+  AS_BUILT_SPAN_IDS,
   BOAT_OAR_HALF_SPAN_METRES,
+  LANDMARK_SPAN_SCALE_MAX,
   MIN_OPENING_WIDTH_METRES,
   MIN_UNDERSIDE_METRES,
   SPAN_SCALE_MAX,
@@ -60,12 +62,20 @@ describe('#724 FR1 — every bridge model carries a span profile', () => {
     expect(fromManifest).toEqual(BRIDGE_SPANS);
   });
 
+  it('records the deck height at each end in bridgeSpans.generated, for the approach ramps (#1323)', () => {
+    // The c02 concrete beam's deck top is 10 m up; the c06 footbridge's 6.15 m.
+    expect(BRIDGE_SPANS['c02-bridge-road-concrete']!.deck).toEqual([10, 10]);
+    expect(BRIDGE_SPANS['c06-bridge-foot-suspension']!.deck).toEqual([6.15, 6.15]);
+    const withDeck = Object.values(BRIDGE_SPANS).filter((s) => s.deck);
+    expect(withDeck.length).toBeGreaterThanOrEqual(Object.keys(BRIDGE_SPANS).length - 2);
+  });
+
   it('records the c01 arch: long in X, three arches, the middle one 13 m wide and 5.15 m high', () => {
     const c01 = BRIDGE_SPANS['c01-bridge-arch-masonry'];
-    expect(c01.axis).toBe('x');
-    expect(c01.length).toBeCloseTo(60, 1);
-    expect(c01.openings).toHaveLength(3);
-    expect(c01.openings[1]).toEqual({ centre: 0, width: 13, underside: 5.15 });
+    expect(c01!.axis).toBe('x');
+    expect(c01!.length).toBeCloseTo(60, 1);
+    expect(c01!.openings).toHaveLength(3);
+    expect(c01!.openings[1]).toEqual({ centre: 0, width: 13, underside: 5.15 });
   });
 });
 
@@ -124,8 +134,8 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
           const at = curve.sample(progress);
           const placed = placeSpan({
             id,
-            centre: [at.position[0], at.position[2]],
-            tangent: [at.tangent[0], at.tangent[2]],
+            centre: [at.position[0]!, at.position[2]!],
+            tangent: [at.tangent[0]!, at.tangent[2]!],
             leftHalfWidth: 10,
             rightHalfWidth: 10,
           });
@@ -134,8 +144,8 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
             throw new Error(`${id} was not placed on a 20 m river`);
           }
           const profile = BRIDGE_SPANS[placed.id];
-          const tLen = Math.hypot(at.tangent[0], at.tangent[2]);
-          const tangent: [number, number] = [at.tangent[0] / tLen, at.tangent[2] / tLen];
+          const tLen = Math.hypot(at.tangent[0]!, at.tangent[2]!);
+          const tangent: [number, number] = [at.tangent[0]! / tLen, at.tangent[2]! / tLen];
           // FR2: the long axis is within 2° of the perpendicular.
           expect(degreesOffPerpendicular(spanAxisWorld(placed), tangent)).toBeLessThan(2);
           // FR3: scale clamped; the racing line passes through the opening
@@ -143,9 +153,9 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
           expect(placed.scale).toBeGreaterThanOrEqual(SPAN_SCALE_MIN);
           expect(placed.scale).toBeLessThanOrEqual(SPAN_SCALE_MAX);
           const axis = spanAxisWorld(placed);
-          const along = ((at.position[0] - placed.position[0]) * axis[0]
-            + (at.position[2] - placed.position[2]) * axis[1]) / placed.scale;
-          const opening = profile.openings.find(
+          const along = ((at.position[0]! - placed.position[0]) * axis[0]
+            + (at.position[2]! - placed.position[2]) * axis[1]) / placed.scale;
+          const opening = profile!.openings.find(
             (o) => Math.abs(along - o.centre) <= o.width / 2,
           );
           expect(opening, 'racing line inside an opening').toBeDefined();
@@ -153,12 +163,15 @@ describe('#724 FR2-FR5 — placeSpan, every bridge model, straight and curved', 
           const clearEachSide = (opening!.width / 2 - Math.abs(along - opening!.centre)) * placed.scale
             - BOAT_OAR_HALF_SPAN_METRES;
           expect(clearEachSide).toBeGreaterThanOrEqual(3);
-          // FR4: headroom at the racing line.
-          expect(opening!.underside * placed.scale).toBeGreaterThanOrEqual(MIN_UNDERSIDE_METRES - 1e-9);
+          // FR4: headroom at the racing line. A bridge modelled as built keeps
+          // its real arches: the generator's opening floor (4.5 m / 1.6) still
+          // holds, the kit's 4.5 m minimum does not.
+          const headroom = AS_BUILT_SPAN_IDS.has(placed.id) ? MIN_UNDERSIDE_METRES / SPAN_SCALE_MAX : MIN_UNDERSIDE_METRES;
+          expect(opening!.underside * placed.scale).toBeGreaterThanOrEqual(headroom - 1e-9);
           expect(placed.ceiling).toBeCloseTo(opening!.underside * placed.scale, 6);
           // Both abutments past the banks.
-          expect((profile.start + profile.length - along) * placed.scale).toBeGreaterThan(10);
-          expect((along - profile.start) * placed.scale).toBeGreaterThan(10);
+          expect((profile!.start + profile!.length - along) * placed.scale).toBeGreaterThan(10);
+          expect((along - profile!.start) * placed.scale).toBeGreaterThan(10);
         });
       }
     }
@@ -224,6 +237,74 @@ describe('#724 FR2 — placeFurniture lays the Charles arch across the river', (
   });
 });
 
+describe('#1344 — a real-world landmark span stretches to the banks', () => {
+  // A generated landmark shorter than its river (the old 56 m Weeks model on
+  // the Charles demo, where the strip puts the waterline ~54 m either side).
+  const SHORT = 'r-1-short-landmark';
+  const spans = { ...BRIDGE_SPANS, [SHORT]: BRIDGE_SPANS['c01-bridge-arch-masonry']! };
+  const short = { id: SHORT, centre: [0, -500] as const, tangent: [0, -1] as const, leftHalfWidth: 53.9, rightHalfWidth: 53.9, spans };
+
+  it('an ordinary request is swapped for a generic kit bridge', () => {
+    expect(placeSpan(short)?.id).toBe('c02-bridge-road-concrete');
+  });
+
+  it('the landmark keeps its own model, scaled past SPAN_SCALE_MAX, with an opening over the line', () => {
+    const placed = placeSpan({ ...short, maxScale: LANDMARK_SPAN_SCALE_MAX });
+    expect(placed?.id).toBe(SHORT);
+    expect(placed!.scale).toBeGreaterThan(SPAN_SCALE_MAX);
+    expect(placed!.scale).toBeLessThanOrEqual(LANDMARK_SPAN_SCALE_MAX);
+    expect(placed!.ceiling).toBeGreaterThanOrEqual(MIN_UNDERSIDE_METRES);
+  });
+
+  it('the landmark cap does not loosen the fallbacks', () => {
+    // Too wide even for the landmark: the fallbacks are tried at their own cap.
+    const placed = placeSpan({ ...short, leftHalfWidth: 70, rightHalfWidth: 70, maxScale: LANDMARK_SPAN_SCALE_MAX });
+    expect(placed?.id).toBe('c08-bridge-cantilever');
+    expect(placed!.scale).toBeLessThanOrEqual(SPAN_SCALE_MAX);
+  });
+
+  it('placeFurniture passes the landmark cap through for a landmark span', () => {
+    const at = (landmark: boolean) => placeFurniture({
+      curve: straight,
+      routeMeters: 1000,
+      shoreHalfWidth: () => 60,
+      extras: [{ id: 'c01-bridge-arch-masonry', progress: 0.5, side: 'left', kind: 'span', ...(landmark ? { landmark } : {}) }],
+    }).find((p) => p.kind === 'span')?.id;
+    expect(at(false)).toBe('c02-bridge-road-concrete');
+    expect(at(true)).toBe('c01-bridge-arch-masonry');
+  });
+});
+
+describe('Weeks Footbridge, modelled as built', () => {
+  const weeks = BRIDGE_SPANS['r-142-weeks-footbridge']!;
+
+  it('is the measured bridge: 110 m end to end, three arches, the centre one over mid-river', () => {
+    expect(weeks.length).toBeGreaterThan(105);
+    expect(weeks.length).toBeLessThan(115);
+    expect(weeks.openings).toHaveLength(3);
+    const centre = weeks.openings.find((o) => Math.abs(o.centre) < 1)!;
+    expect(centre.underside).toBeGreaterThan(3);
+    for (const o of weeks.openings) expect(o.width).toBeGreaterThan(MIN_OPENING_WIDTH_METRES);
+    expect(BRIDGE_SPANS['r-166-weeks-footbridge']).toEqual(weeks);
+  });
+
+  it('on the Charles demo it is scaled only to meet the banks, not to the kit headroom', () => {
+    // The OSM strip's waterline there, ~54 m either side of the line.
+    const placed = placeSpan({
+      id: 'r-142-weeks-footbridge', centre: [0, -500], tangent: [0, -1],
+      leftHalfWidth: 53.9, rightHalfWidth: 53.9, maxScale: LANDMARK_SPAN_SCALE_MAX,
+    });
+    expect(placed?.id).toBe('r-142-weeks-footbridge');
+    expect(placed!.scale).toBeGreaterThanOrEqual(1);
+    expect(placed!.scale).toBeLessThan(1.05);
+  });
+
+  it('a request that is not a landmark still gets the kit minimums', () => {
+    const fit = fitBridgeSpan(weeks, 10, 10);
+    expect(fit!.scale * fit!.opening.underside).toBeGreaterThanOrEqual(MIN_UNDERSIDE_METRES - 1e-9);
+  });
+});
+
 describe('#724 FR4 — spanCeilingAt', () => {
   const placed = placeSpan({
     id: 'c01-bridge-arch-masonry', centre: [0, -500], tangent: [0, -1],
@@ -259,7 +340,7 @@ describe('#724 FR5 — OSM crossings and landmark bridges take the same path', (
     ]);
     expect(placements).toHaveLength(3);
     // The truss is too low to row under, so a fallback stands in.
-    expect(placements[1].id).not.toBe('c03-bridge-truss-steel');
+    expect(placements[1]!.id).not.toBe('c03-bridge-truss-steel');
     for (const p of placements) {
       expect(degreesOffPerpendicular(spanAxisWorld(p), [0, -1])).toBeLessThan(2);
       expect(p.scale / ASSET_SCALE).toBeGreaterThanOrEqual(SPAN_SCALE_MIN);

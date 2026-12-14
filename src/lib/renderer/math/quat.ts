@@ -33,12 +33,12 @@ export const quatFromAxisAngle = (out: Quat, ax: number, ay: number, az: number,
 };
 
 export const quatNormalize = (out: Quat, q: Quat): Quat => {
-  const len = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+  const len = Math.sqrt(q[0]! * q[0]! + q[1]! * q[1]! + q[2]! * q[2]! + q[3]! * q[3]!);
   if (len === 0) return quatIdentity(out);
   const inv = 1 / len;
-  out[0] = q[0] * inv;
-  out[1] = q[1] * inv;
-  out[2] = q[2] * inv;
-  out[3] = q[3] * inv;
+  out[0] = q[0]! * inv;
+  out[1] = q[1]! * inv;
+  out[2] = q[2]! * inv;
+  out[3] = q[3]! * inv;
   return out;
 };

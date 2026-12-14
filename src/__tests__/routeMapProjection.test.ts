@@ -19,8 +19,8 @@ import type { Coordinate, RouteFormData } from '../lib/types/index';
  */
 
 const boundsOf = (coordinates: Coordinate[]): { bounds: RouteMetreBounds; points: { x: number; y: number }[] } => {
-  const originLat = coordinates[0].lat;
-  const originLng = coordinates[0].lng;
+  const originLat = coordinates[0]!.lat;
+  const originLng = coordinates[0]!.lng;
   const points = coordinates.map((c) => {
     const p = latLngToMeters(c.lat, c.lng, originLat, originLng);
     return { x: p.x, y: p.y };
@@ -127,10 +127,10 @@ describe('route map projection (KV-2.3)', () => {
     const { points, bounds } = boundsOf(route.coordinates);
     const { toCanvas, scale } = createRouteMapTransform(bounds, { width: 1200, height: 90 });
 
-    const first = toCanvas(points[0].x, points[0].y);
-    const last = toCanvas(points[points.length - 1].x, points[points.length - 1].y);
-    const metreDx = points[points.length - 1].x - points[0].x;
-    const metreDy = points[points.length - 1].y - points[0].y;
+    const first = toCanvas(points[0]!.x, points[0]!.y);
+    const last = toCanvas(points[points.length - 1]!.x, points[points.length - 1]!.y);
+    const metreDx = points[points.length - 1]!.x - points[0]!.x;
+    const metreDy = points[points.length - 1]!.y - points[0]!.y;
 
     expect(last.x - first.x).toBeCloseTo(metreDx * scale, 4);
     expect(first.y - last.y).toBeCloseTo(metreDy * scale, 4);

@@ -82,7 +82,7 @@ describe('the scene telemetry log', () => {
       'sample',
       'context-lost',
     ]);
-    expect(events[3].detail).toMatchObject({ reason: 'GPU process exited' });
+    expect(events[3]!.detail).toMatchObject({ reason: 'GPU process exited' });
   });
 
   it('survives the reload a renderer crash produces', () => {
@@ -116,7 +116,7 @@ describe('the scene telemetry log', () => {
 
     expect(events.length).toBeLessThanOrEqual(MAX_TELEMETRY_EVENTS);
     // The oldest go first: what broke it is usually near the end.
-    expect(events[events.length - 1].detail).toMatchObject({
+    expect(events[events.length - 1]!.detail).toMatchObject({
       i: MAX_TELEMETRY_EVENTS * 3 - 1,
     });
   });
@@ -197,7 +197,7 @@ describe('the scene telemetry log', () => {
 
     const [, sample] = readTelemetry();
 
-    expect(typeof sample.at).toBe('number');
-    expect(sample.at).toBeGreaterThanOrEqual(0);
+    expect(typeof sample!.at).toBe('number');
+    expect(sample!.at).toBeGreaterThanOrEqual(0);
   });
 });

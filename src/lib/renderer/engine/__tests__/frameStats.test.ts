@@ -69,4 +69,15 @@ describe('createFrameStats', () => {
     expect(onWarmupCost.mock.calls.length).toBeLessThanOrEqual(1);
     releaseTelemetry();
   });
+
+  it('reports the far-rung trees the mesh pass drew as __ROWER3D_FOLIAGE.farDrawn (#1184 FR1/FR6)', () => {
+    const telemetry = createTelemetry(() => undefined);
+    const stats = createFrameStats({ telemetry, opts: { tier: 'medium' }, canShedCascades: true });
+    const t = targets(['sceneryMesh']);
+    (t.sceneryMeshPass.stats as { farInstances: number }).farInstances = 37;
+    stats.bind(t);
+    stats.record(16, false, 0);
+    expect(telemetry.foliage.farDrawn).toBe(37);
+    releaseTelemetry();
+  });
 });

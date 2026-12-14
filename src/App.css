@@ -1418,6 +1418,24 @@ body {
   z-index: 5;
 }
 
+/* #438 FR5 — remote rower name chip (≤ 200 m), the ghost chip's shape in
+   a neutral white rim so a live rower never reads as a ghost. */
+.rower3d-canvas-container .remote-rower-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid #f3f8ec;
+  background: rgb(10 15 20 / 70%);
+  color: #f3f8ec;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+
 /* #1006 item 5 — .activity-route-summary (the top-left route panel on the
    ride view) retired; the name + location moved to the floating overlay
    on the Row home screen's map. The landscape attribution now sits with
@@ -2232,13 +2250,31 @@ body {
    Styled with the graphics tier it sits beside; the two are the same kind of
    decision and should not look like two different kinds of control.
    --------------------------------------------------------------------------- */
-.conditions-picker-options {
+/* #1345 — the Route config dialog's option pickers (Conditions, Season,
+   Water, Boat speed) share one look: the dialog's fieldset frame and the
+   theme's inverted fill for the selected option. */
+.route-option-picker {
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 0.75rem 1rem;
+}
+
+.route-option-picker__legend {
+  padding: 0 0.4rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+}
+
+.route-option-picker__options {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
 }
 
-.conditions-picker-option {
+.route-option-picker__option {
   flex: 1 1 5.5rem;
   /* 44px touch floor (issue #195, Phase 4): a button is measured, not its row. */
   min-height: 44px;
@@ -2252,7 +2288,7 @@ body {
   cursor: pointer;
 }
 
-.conditions-picker-option.is-selected {
+.route-option-picker__option.is-selected {
   background: var(--color-text-primary);
   border-color: var(--color-text-primary);
   color: var(--color-bg-card);

@@ -16,7 +16,7 @@ only for imported files, courses with no bundle, and bundles it cannot use.
 | Index | `…/landscape/v1/index.json`: per course, `bakedAt`, `sourceSha`, size, traced or not. For people and tools; the app never reads it |
 | Stored | the data-only `landscape-bundles` branch (`v1/*.json`). It shares no history with `main` or `dev`: never merge it |
 | Copied into the site | `deploy-pages.yml`, step "Add the landscape bundles", on every deploy (Pages replaces the whole site each time) |
-| Baked by | `.github/workflows/landscape-bundles.yml` → `scripts/bake-landscape-bundles.ts` |
+| Baked by | `.github/workflows/landscape-bundles.yml` → `scripts/bake-landscape-bundles.ts`, OSM from Geofabrik extracts (`scripts/osmLocal/`) |
 | Schema | `src/lib/adapters/landscapeBundle.ts` (`LandscapeBundleV1`) |
 
 ## The schema (v1)
@@ -100,9 +100,26 @@ with the #741 FR5 cross-fade. Retry asks for the chunks again too.
 
 ## When it runs
 
-- **Daily**, 00:00 UTC, on `main` (Dan, 12-12). Incremental: a course is
-  re-baked when its rownative file changed or its bundle is more than 30 days
-  old, so each bundle is rebuilt about monthly.
+- **Daily**, 00:00 UTC, on `main` (Dan, 12-12). Incremental, in this order
+  (Dan, 12-13; `refreshPlan` in `scripts/landscapeCatalogue.mjs`):
+  1. **new courses**: no bundle, and the last published `index.json` did not
+     list them;
+  2. **courses with no published bundle**: listed before as missing (never
+     baked, or a bake failed);
+  3. **edited courses**: the rownative file's sha256 differs from the bundle's
+     `sourceSha`.
+
+  A course whose bundle was refreshed in the past **90 days** is left out, even
+  if it was edited. An unchanged course keeps its bundle; once that bundle is
+  150 days old it is refreshed last of all, so it never reaches the client's
+  180-day limit (`LANDSCAPE_BUNDLE_MAX_AGE_DAYS`). The run log prints the plan,
+  and every course left out is in the shard report as `skipped` with its
+  reason. `force` re-bakes everything in catalogue order.
+- **On a catalogue change** (#1327 FR2): a push to `main` that changes
+  `public/assets/rownative/rownative-index.json` bakes exactly the courses it
+  added or edited (`scripts/landscape-catalogue-diff.mjs`), without waiting
+  for 00:00 UTC. A course that left the catalogue loses its bundle and chunks
+  at publish (FR3).
 - **By hand**: Actions → *Landscape bundles (#1181)* → Run workflow, on
   `main`. `courses` bakes a few ids; `force` re-bakes even unchanged courses.
 - **On a pull request** that touches the bake: bakes courses 142 and 1 as a
@@ -115,10 +132,97 @@ promotion.
 
 The catalogue is split into 8 shards, at most 4 baking at once. Each shard
 asks Overpass one query at a time with pauses between. The publish job
-merges what the shards baked into the branch, writes `index.json`, checks
+merges what the shards baked into the branch, prunes courses that left the
+catalogue, writes `index.json` (with `missing`: every established catalogue
+course that has no bundle, and the bake's reason, #1327 FR1), checks
 test case 5 on course 142 (at least one bridge, at least 100 buildings, a
 closed water polygon, inside the budget), pushes, and re-runs
 `deploy-pages.yml`. A course that fails keeps its previous bundle.
+
+After that, the publish job writes the #1194 landmark coverage report from
+all the published bundles (`scripts/landmark-coverage.mjs`). It goes to the
+bundles branch as `landmark-coverage.md` (served at
+`/virtualrow/landscape/landmark-coverage.md`) and, when it changed, to
+`docs/landmark-coverage.md` on `dev` in a `[skip ci]` commit, which reaches
+`main` at the next promotion (Dan, 12-12). A top-20 course with a missing
+landmark (FR4) shows as a run warning and never blocks publishing.
+
+Only `established` courses are baked, as the app lists (#1327 D3). A course
+with no bundle is not skipped, so a failed course is retried on the next run.
+
+**Run time** (#1327 FR5): the first full bake of the catalogue, run
+48980330977 on 12 Dec 2026, took 3 h 58 min (13:33 to 17:31 UTC) for 166
+courses, inside the 300-minute shard timeout. Incremental daily runs that
+find nothing to re-bake finish in about 10 minutes.
+
+### OSM data from Geofabrik extracts (Dan, 12-13: Overpass fallback, option 1)
+
+The public Overpass servers are often down or refusing. So the bake no longer
+needs one: by default (`--osm-source geofabrik`) every Overpass query it
+makes is answered from the OSM data itself. That covers the waterway walk, the
+water and scenery queries, and the landscape's land cover and two built-form
+queries. The code is in `scripts/osmLocal/`:
+
+1. `overpassLocal.ts` parses the query. It knows exactly the part of Overpass
+   QL the app's query builders use: tag filters, `around:` polylines, boxes,
+   `(w.set)` and `(bn.set)`, the two `if:` conditions, and `out geom`. It
+   throws `UnsupportedOverpassQuery` for anything else, so a query it cannot
+   read goes live and is never answered wrong. `around` matches a way when one
+   of its segments comes within the radius, as Overpass does, not when it only
+   surrounds the line. A union collects named sets too.
+2. `localOsmSource.ts` works out the box the query reaches. If no area loaded
+   for the course covers it, it picks the smallest Geofabrik region holding
+   the box (`geofabrikRegions.ts`, from `download.geofabrik.de/index-v1.json`),
+   for example a US state or an English county. It downloads that region's
+   `.osm.pbf` once per run, keeps only the tags the queries read
+   (`osmium tags-filter`, `OSM_FILTER_EXPRESSIONS`), and cuts the box plus
+   3 km out of it (`osmium extract --strategy smart`, which keeps
+   multipolygons whole, as `out geom` returns them). It reads the cut as OPL
+   (`opl.ts`) and evaluates the query in memory. One cut usually serves the
+   whole course.
+3. The answer goes back to the app's code as an Overpass JSON reply, so the
+   import, enrichment and landscape code runs unchanged.
+
+The data is the same OSM, up to a day old (Geofabrik rebuilds daily), with no
+rate limit. If the local path fails for a query, the query goes to the live
+rotation below and the reason goes in the error log (sources `geofabrik` and
+`osmium`). Failures include osmium missing, no region holding the box, or a
+download failing. Each course's report says how many queries each path
+answered, and from which region (the job summary's "OSM" column).
+`--osm-source overpass` restores the live-only bake. The workflow installs
+`osmium-tool` from Ubuntu's archive, and each shard downloads the regions its
+courses need into `$RUNNER_TEMP/osm`. `src/__tests__/osmLocal.test.ts` pins
+the semantics. It also checks that the tag filter keeps every key the query
+builders filter on, so a new key in a query fails the test until it is added.
+
+### Which Overpass server (#1327 FR4, Dan 12-13)
+
+The fallback when the Geofabrik path above cannot answer a query.
+
+`src/lib/adapters/overpassEndpoints.ts` holds the one list every Overpass
+client uses (Dan, 12-13: more servers, round robin so none is overloaded):
+
+| Server | Coverage | Notes |
+|---|---|---|
+| `overpass.kumi.systems` | global | |
+| `overpass-api.de` | global | FOSSGIS main instance: < 10,000 queries / 1 GB a day |
+| `maps.vk.com/osm/tools/overpass/api/` | global | VK Maps (formerly maps.mail.ru) |
+| `overpass.atownsend.org.uk/api/` | Britain and Ireland | one small VM, **IPv6 only**: GitHub-hosted runners have no IPv6, so from the bake it fails fast and cools down; browsers on IPv6 reach it |
+| `overpass.geofabrik.de/<key>/api/` | global | **paid**: bake only, and only when the `OVERPASS_GEOFABRIK_KEY` repo secret is set (the key never reaches the browser or the logs) |
+
+The bake, the waterway walk (`OsmWaterwayPathProvider`), `RouteEnrichmentService`
+and `LandscapeService` share one rotation each:
+
+- query N starts on eligible server N mod k, and a failure moves straight to
+  the next, so no server takes every first try;
+- a server that failed (HTTP error, unreachable, timeout, a 200 that is not
+  the answer) cools down for 2 minutes: it goes to the back of every order
+  until then;
+- a regional mirror is offered only for a query whose area (read from its
+  `around:` polylines and boxes) lies wholly inside its region, and an empty
+  answer from it is treated as a failure, so the next server is asked.
+
+Retries and back-off are unchanged.
 
 ### Overpass failures that answer 200 (#1233)
 
@@ -133,6 +237,30 @@ live. The built form is two queries (footprints within 600 m, then places and
 landmarks out to 2 km), and the bakes ask the server for `[timeout:180]`
 (`OVERPASS_BAKE_TIMEOUT_S`) where a browser asks for 40 s, so dense city
 centres such as Boston's bake their skyline.
+
+### The error log issue (Dan, 12-13)
+
+Every request the bake makes that fails, to the rownative mirror, Overpass or
+Open-Meteo, is recorded on the course's report (`errors`: source, endpoint,
+HTTP status, message and the bake stage). This covers a thrown fetch (with
+its cause, e.g. `getaddrinfo ENOTFOUND`), an HTTP error with the start of its
+body, and an Overpass 200 that is not the answer (kumi's XML "no database"
+page, a `runtime error` remark).
+
+The publish job turns the shards' reports into one GitHub issue labelled
+`landscape-bake-log` (`scripts/landscape-bake-issue-log.mjs`, pure logic in
+`scripts/landscapeBakeLog.mjs`):
+
+- the **body** is rewritten each run with what is wrong now: catalogue
+  courses with no bundle (with their last error), bundles this run baked
+  incomplete (no elevation, empty land cover or built form), published
+  bundles with no elevation (from `index.json`), and this run's errors
+  grouped by source, endpoint and message;
+- each run adds a **comment** with its counts and failed courses.
+
+Close the issue once the log is empty; the next run with errors opens a new
+one. A PR's bake check prints the same comment in its job summary and never
+writes the issue.
 
 ## Checking a bundle
 

@@ -18,7 +18,7 @@ const chroma = ([r, g, b]: readonly [number, number, number]) => {
 };
 const chromaDistance = (a: BankBiome, b: BankBiome) => {
   const [x, y] = [chroma(BANK_BIOME_TINT[a]), chroma(BANK_BIOME_TINT[b])];
-  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+  return Math.hypot(x[0]! - y[0]!, x[1]! - y[1]!, x[2]! - y[2]!);
 };
 
 describe('bank biome (#725 FR5)', () => {
@@ -45,7 +45,7 @@ describe('bank biome (#725 FR5)', () => {
     const profiles: SceneryProfile[] = ['forest', 'farmland', 'forest', 'residential', 'wetland'];
     const bands = profiles.map((p) => bankBiomeFor(p));
     for (let i = 1; i < bands.length; i++) {
-      expect(chromaDistance(bands[i - 1], bands[i]), `${bands[i - 1]} vs ${bands[i]}`).toBeGreaterThanOrEqual(0.04);
+      expect(chromaDistance(bands[i - 1]!, bands[i]!), `${bands[i - 1]} vs ${bands[i]}`).toBeGreaterThanOrEqual(0.04);
     }
   });
 
@@ -59,7 +59,7 @@ describe('bank biome (#725 FR5)', () => {
     writeBiomeWeights(at, 0.5, 0.01, out);
     expect(out[slot('fields')]).toBeGreaterThan(0.2);
     expect(out[slot('marsh')]).toBeGreaterThan(0.2);
-    expect(out[slot('fields')] + out[slot('marsh')]).toBeCloseTo(1);
+    expect(out[slot('fields')]! + out[slot('marsh')]!).toBeCloseTo(1);
     // Meadow is the remainder: an orchard bank weighs nothing.
     writeBiomeWeights(() => 'orchard', 0.5, 0.01, out);
     expect([...out].every((w) => w === 0)).toBe(true);

@@ -58,7 +58,7 @@ describe('scenery draw distance (#725 FR7)', () => {
     const out = new Uint32Array(layout.cells.length * 2);
     const drawn = (runs: number) => {
       const ids: number[] = [];
-      for (let r = 0; r < runs; r++) for (let k = 0; k < out[r * 2 + 1]; k++) ids.push(layout.order[out[r * 2] + k]);
+      for (let r = 0; r < runs; r++) for (let k = 0; k < out[r * 2 + 1]!; k++) ids.push(layout.order[out[r * 2]! + k]!);
       return ids.sort();
     };
     expect(drawn(visibleRuns(layout, everything, out))).toEqual([0, 1]);

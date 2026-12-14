@@ -48,8 +48,8 @@ describe('#692 composePlacementsForRoute — precedence', () => {
       synthetic: [{ modelId: 'syn', progress: 0.9, bankSide: 'right', scale: 1, source: 'synthetic' }],
     });
     expect(out).toHaveLength(1);
-    expect(out[0].source).toBe('tier-r');
-    expect(out[0].progress).toBeCloseTo(0.5, 2);
+    expect(out[0]!.source).toBe('tier-r');
+    expect(out[0]!.progress).toBeCloseTo(0.5, 2);
   });
 
   it('falls through to hand-authored when tier-r is empty for the route', () => {
@@ -118,10 +118,10 @@ describe('#692 composePlacementsForRoute — precedence', () => {
       ]),
     });
     expect(out).toHaveLength(2);
-    expect(out[0].distanceAlongRouteMeters).toBe(40);
-    expect(out[0].lateralOffsetMeters).toBe(160);
-    expect(out[1].distanceAlongRouteMeters).toBe(2_500);
-    expect(out[1].lateralOffsetMeters).toBe(20);
+    expect(out[0]!.distanceAlongRouteMeters).toBe(40);
+    expect(out[0]!.lateralOffsetMeters).toBe(160);
+    expect(out[1]!.distanceAlongRouteMeters).toBe(2_500);
+    expect(out[1]!.lateralOffsetMeters).toBe(20);
   });
 
   it('#909 AC2 — hand-authored and synthetic placements leave distanceAlongRouteMeters undefined', () => {
@@ -135,8 +135,8 @@ describe('#692 composePlacementsForRoute — precedence', () => {
     const synOut = composePlacementsForRoute({
       routeId: 'r', routeMeters: 1_000, synthetic,
     });
-    expect(handOut[0].distanceAlongRouteMeters).toBeUndefined();
-    expect(synOut[0].distanceAlongRouteMeters).toBeUndefined();
+    expect(handOut[0]!.distanceAlongRouteMeters).toBeUndefined();
+    expect(synOut[0]!.distanceAlongRouteMeters).toBeUndefined();
   });
 
   it('respects a tier-r populated route id with no handAuthored or synthetic supplied', () => {
@@ -147,9 +147,9 @@ describe('#692 composePlacementsForRoute — precedence', () => {
       tierR: tierR('c1', [{ distanceAlongRouteMeters: 500, orientationDegrees: 90, scale: 2 }]),
     });
     expect(out).toHaveLength(1);
-    expect(out[0].progress).toBeCloseTo(0.25, 5);
-    expect(out[0].scale).toBe(2);
-    expect(out[0].rotationY).toBeCloseTo(Math.PI / 2, 5);
+    expect(out[0]!.progress).toBeCloseTo(0.25, 5);
+    expect(out[0]!.scale).toBe(2);
+    expect(out[0]!.rotationY).toBeCloseTo(Math.PI / 2, 5);
   });
 
   it('carries castsShadow through tier-r → composed', () => {
@@ -162,8 +162,8 @@ describe('#692 composePlacementsForRoute — precedence', () => {
         { distanceAlongRouteMeters: 200 }, // undefined falls through
       ]),
     });
-    expect(out[0].castsShadow).toBe(false);
-    expect(out[1].castsShadow).toBeUndefined();
+    expect(out[0]!.castsShadow).toBe(false);
+    expect(out[1]!.castsShadow).toBeUndefined();
   });
 
   it('passes the authored bank side straight through for hand-authored items', () => {
@@ -175,8 +175,8 @@ describe('#692 composePlacementsForRoute — precedence', () => {
       ],
     });
     expect(out).toHaveLength(1);
-    expect(out[0].bankSide).toBe('right');
-    expect(out[0].modelId).toBe('a01-buoy-lane-sphere');
+    expect(out[0]!.bankSide).toBe('right');
+    expect(out[0]!.modelId).toBe('a01-buoy-lane-sphere');
   });
 });
 
@@ -228,7 +228,7 @@ describe('#692 fetchRoutePlacementsRegistry', () => {
     const res = { ok: true, status: 200, json: async () => body } as unknown as Response;
     const fakeFetch = (async () => res) as unknown as typeof fetch;
     const out = await fetchRoutePlacementsRegistry('/base', { fetch: fakeFetch });
-    expect(out.placements.willow).toHaveLength(1);
-    expect(out.placements.willow[0].castsShadow).toBe(false);
+    expect(out.placements['willow']).toHaveLength(1);
+    expect(out.placements['willow']![0]!.castsShadow).toBe(false);
   });
 });

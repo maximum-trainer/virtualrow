@@ -10,7 +10,7 @@ import type { Coordinate } from '../types/index';
  */
 export function routeCentroid(coordinates: readonly Coordinate[]): Coordinate | null {
   if (coordinates.length === 0) return null;
-  if (coordinates.length === 1) return { ...coordinates[0] };
+  if (coordinates.length === 1) return { ...coordinates[0]! };
 
   const toRad = Math.PI / 180;
   const toDeg = 180 / Math.PI;

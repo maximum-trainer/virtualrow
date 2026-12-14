@@ -63,34 +63,34 @@ export interface BankPassOptions {
   /** Biome-density grass modulation. Omitted → chunk off (strength 0, fallback tile). */
   grass?: BankGrassConfig;
   /** #755 FR4 — land on this side only (a coastal course). Omitted → both. */
-  landSide?: 'left' | 'right';
+  landSide?: 'left' | 'right' | undefined;
   /** #742 — the water the bank gives way to (default: the route's own ribbon). */
   footprint?: WaterFootprint | null;
   /**
    * #725 FR5 — each bank's scenery profile along the route, for its ground
    * cover. Omitted → the 'fallback' look (a patchwork of fields) everywhere.
    */
-  profileForProgress?: (progress: number, side: 'left' | 'right') => SceneryProfile;
+  profileForProgress?: ((progress: number, side: 'left' | 'right') => SceneryProfile) | undefined;
   /** #725 FR10 — the shoreline biome at a progress on a side; grass when omitted. */
-  shoreForProgress?: (progress: number, side: 'left' | 'right') => ShoreBiome;
+  shoreForProgress?: ((progress: number, side: 'left' | 'right') => ShoreBiome) | undefined;
   /**
    * #745 FR1 — the route's land relief (scene units above the flat bank) at a
    * progress. The strips climb to it; the ground plane sits at it at the boat.
    * Omitted → flat.
    */
-  reliefForProgress?: (progress: number) => number;
+  reliefForProgress?: ((progress: number) => number) | undefined;
   /**
    * #745 FR2 — drawn lakes, for a shore band round each (`plan/lakeShore.ts`).
    * Omitted or empty → none.
    */
-  lakes?: ReadonlyArray<LakeOutline>;
+  lakes?: ReadonlyArray<LakeOutline> | undefined;
   /** #745 FR2 — water the lake shore must leave open: the route's ribbon and the lakes themselves. */
-  lakeShoreOnWater?: (x: number, z: number) => boolean;
+  lakeShoreOnWater?: ((x: number, z: number) => boolean) | undefined;
   /**
    * #764 FR1/FR2 — the map's land cover as a class mask; the ground takes its
    * class wherever it is known. Omitted → the biome bands alone (FR9).
    */
-  landCover?: LandCoverMask | null;
+  landCover?: LandCoverMask | null | undefined;
   /** #1185 FR6 — the season index (`seasonIndex`) the ground is tinted for; summer when absent. */
   season?: number;
 }
@@ -134,7 +134,7 @@ export const meanLinearGrass = (pixels: Uint8Array): [number, number, number] =>
   for (let y = 0; y < BANK_ATLAS_SIZE; y++) {
     for (let x = 0; x < BANK_ATLAS_SIZE / 2; x++) {
       const i = (y * BANK_ATLAS_SIZE + x) * 4;
-      r += srgbToLinear(pixels[i]); g += srgbToLinear(pixels[i + 1]); b += srgbToLinear(pixels[i + 2]);
+      r += srgbToLinear(pixels[i]!); g += srgbToLinear(pixels[i + 1]!); b += srgbToLinear(pixels[i + 2]!);
       n++;
     }
   }
@@ -424,7 +424,7 @@ export const createBankPass = async ({
       for (let k = 0; k < SAMPLES; k++) {
         for (const side of ['left', 'right'] as const) {
           writeBiomeWeights((t) => profileAt(t, side), (k + 0.5) / SAMPLES, 0, sample);
-          for (let w = 0; w < BANK_BIOME_WEIGHTS; w++) routeMix[w] += sample[w] / (SAMPLES * 2);
+          for (let w = 0; w < BANK_BIOME_WEIGHTS; w++) routeMix[w]! += sample[w]! / (SAMPLES * 2);
         }
       }
       const verts = shore.positions.length / 3;
@@ -464,9 +464,9 @@ export const createBankPass = async ({
     let changed = !groundWritten;
     for (let k = 0; k < BANK_BIOME_WEIGHTS; k++) {
       const w = landSide === 'left' ? sideMix[k] : landSide === 'right' ? sideMix[BANK_BIOME_WEIGHTS + k]
-        : (sideMix[k] + sideMix[BANK_BIOME_WEIGHTS + k]) / 2;
+        : (sideMix[k]! + sideMix[BANK_BIOME_WEIGHTS + k]!) / 2;
       if (w !== groundMix[k]) changed = true;
-      groundMix[k] = w;
+      groundMix[k] = w!;
     }
     const lift = reliefForProgress ? reliefForProgress(p) : 0;
     if (lift !== groundMix[BANK_BIOME_WEIGHTS]) changed = true;

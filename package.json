@@ -11,7 +11,7 @@
     "build:changelog": "node scripts/build-changelog.mjs",
     "prebuild": "node scripts/build-changelog.mjs",
     "build": "tsc -b tsconfig.build.json tsconfig.node.json && vite build",
-    "build:assets": "node scripts/scenery-upright.mjs && node scripts/compress-scenery.mjs && node scripts/bake-scenery-ao.mjs && node scripts/build-scenery-lod.mjs && node scripts/tag-leaf-materials.mjs && node scripts/generate-scenery-manifest.mjs",
+    "build:assets": "node scripts/scenery-upright.mjs && node scripts/compress-scenery.mjs && node scripts/bake-scenery-ao.mjs && node scripts/build-scenery-lod.mjs && node scripts/tag-leaf-materials.mjs && node scripts/build-scenery-far.mjs && node scripts/snap-scenery-palette.mjs && node scripts/cluster-scenery-palette.mjs && node scripts/generate-scenery-manifest.mjs",
     "build:rownative-index": "node --experimental-strip-types scripts/build_rownative_index.mjs",
     "build:boat-mesh": "node scripts/build-boat-mesh.mjs",
     "build:crew": "node scripts/build-boat-mesh.mjs",
@@ -44,12 +44,16 @@
     "prepare": "node scripts/install-hooks.mjs",
     "hooks:install": "node scripts/install-hooks.mjs",
     "hooks:uninstall": "git config --unset core.hooksPath",
-    "verify": "npm run lint && npx tsc --noEmit -p tsconfig.app.json && node scripts/strict-ratchet.mjs && npx vitest run",
+    "verify": "npm run lint && npx tsc --noEmit -p tsconfig.app.json && node scripts/strict-ratchet.mjs && node scripts/lint-ratchet.mjs && npx vitest run",
     "verify:strict": "node scripts/strict-ratchet.mjs",
     "verify:staged": "node scripts/tdd-guard.mjs",
     "db:migrate": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --local",
     "db:migrate:remote": "cd workers/api && npx wrangler d1 migrations apply virtualrow-dev --remote",
-    "db:create-migration": "cd workers/api && npx wrangler d1 migrations create virtualrow-dev"
+    "db:create-migration": "cd workers/api && npx wrangler d1 migrations create virtualrow-dev",
+    "audit:scenery-palette": "node scripts/audit-scenery-palette.mjs",
+    "build:scenery-hq": "node scripts/build-scenery-hq-from-mesh.mjs",
+    "record:biome-fixtures": "vite-node scripts/record-biome-fixtures.ts",
+    "record:osm-buildings": "node scripts/record-osm-buildings.mjs"
   },
   "dependencies": {
     "chart.js": "^4.5.1",
@@ -65,7 +69,7 @@
     "@gltf-transform/core": "^4.5.0",
     "@gltf-transform/extensions": "^4.5.0",
     "@gltf-transform/functions": "^4.5.0",
-    "@playwright/test": "^1.46.0",
+    "@playwright/test": "^1.65.2",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@sveltejs/adapter-static": "^3.0.10",
@@ -94,6 +98,6 @@
     "vitest": "^3.2.7",
     "wait-on": "^9.5.1",
     "wgsl_reflect": "^1.6.0",
-    "ws": "^8.17.0"
+    "ws": "^8.23.2"
   }
 }

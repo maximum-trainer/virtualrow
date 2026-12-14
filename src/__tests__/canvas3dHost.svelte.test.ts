@@ -34,7 +34,7 @@ describe('Canvas3DHost', () => {
     await Promise.resolve();
 
     expect(attach).toHaveBeenCalledTimes(1);
-    const [canvasArg, optsArg] = attach.mock.calls[0];
+    const [canvasArg, optsArg] = attach.mock.calls[0]!;
     expect(canvasArg).toBe(container.querySelector('canvas.rower3d-canvas'));
     expect(optsArg).toMatchObject({ tier: 'high', route: { id: 'r1' }, testMode: true });
   });
@@ -45,7 +45,7 @@ describe('Canvas3DHost', () => {
     const onLoadPhase = vi.fn();
     render(Canvas3DHost, { attach, onLoadPhase });
     await Promise.resolve();
-    attach.mock.calls[0][1]!.onLoadPhase!('crew', 'done');
+    attach.mock.calls[0]![1]!.onLoadPhase!('crew', 'done');
     expect(onLoadPhase).toHaveBeenCalledWith('crew', 'done');
   });
 
@@ -55,7 +55,7 @@ describe('Canvas3DHost', () => {
     const onWarmupCost = vi.fn();
     render(Canvas3DHost, { attach, onWarmupCost });
     await Promise.resolve();
-    attach.mock.calls[0][1]!.onWarmupCost!({ p95Ms: 12, budgetMs: 16.7 });
+    attach.mock.calls[0]![1]!.onWarmupCost!({ p95Ms: 12, budgetMs: 16.7 });
     expect(onWarmupCost).toHaveBeenCalledWith({ p95Ms: 12, budgetMs: 16.7 });
   });
 
@@ -67,9 +67,9 @@ describe('Canvas3DHost', () => {
     await rerender({ attach, onWarmupCost, route: { id: 'b' }, tier: 'low', rebuildOnRouteChange: true });
     for (let i = 0; i < 8; i += 1) await Promise.resolve();
     expect(attach).toHaveBeenCalledTimes(2);
-    attach.mock.calls[0][1]!.onWarmupCost!({ p95Ms: 30, budgetMs: 16.7 });
+    attach.mock.calls[0]![1]!.onWarmupCost!({ p95Ms: 30, budgetMs: 16.7 });
     expect(onWarmupCost).not.toHaveBeenCalled();
-    attach.mock.calls[1][1]!.onWarmupCost!({ p95Ms: 14, budgetMs: 16.7 });
+    attach.mock.calls[1]![1]!.onWarmupCost!({ p95Ms: 14, budgetMs: 16.7 });
     expect(onWarmupCost).toHaveBeenCalledWith({ p95Ms: 14, budgetMs: 16.7 });
   });
 
@@ -78,7 +78,7 @@ describe('Canvas3DHost', () => {
     const loadingOverlayShown = vi.fn(() => true);
     render(Canvas3DHost, { attach, loadingOverlayShown });
     await Promise.resolve();
-    expect(attach.mock.calls[0][1]!.loadingOverlayShown!()).toBe(true);
+    expect(attach.mock.calls[0]![1]!.loadingOverlayShown!()).toBe(true);
     expect(loadingOverlayShown).toHaveBeenCalledOnce();
   });
 
@@ -90,7 +90,7 @@ describe('Canvas3DHost', () => {
     await Promise.resolve();
 
     expect(attach).toHaveBeenCalledTimes(1);
-    expect(attach.mock.calls[0][1]).toMatchObject({ crew: 'female' });
+    expect(attach.mock.calls[0]![1]).toMatchObject({ crew: 'female' });
   });
 
   it('disposes the engine handle when the host unmounts', async () => {
@@ -154,12 +154,12 @@ describe('Canvas3DHost', () => {
         // #741 FR5: built on a second canvas over the first; the old scene
         // keeps drawing while the new one fades in.
         expect(attach).toHaveBeenCalledTimes(2);
-        expect(attach.mock.calls[1][1]).toMatchObject({ route: enriched, tier: 'medium' });
+        expect(attach.mock.calls[1]![1]).toMatchObject({ route: enriched, tier: 'medium' });
         const canvases = container.querySelectorAll('canvas.rower3d-canvas');
         expect(canvases).toHaveLength(2);
-        expect(attach.mock.calls[1][0]).toBe(canvases[1]);
-        expect(canvases[1].classList.contains('rower3d-canvas-incoming')).toBe(true);
-        expect(canvases[1].classList.contains('rower3d-canvas-shown')).toBe(true);
+        expect(attach.mock.calls[1]![0]).toBe(canvases[1]);
+        expect(canvases[1]!.classList.contains('rower3d-canvas-incoming')).toBe(true);
+        expect(canvases[1]!.classList.contains('rower3d-canvas-shown')).toBe(true);
         expect(disposeA).not.toHaveBeenCalled();
 
         await vi.advanceTimersByTimeAsync(CROSSFADE_MS);
@@ -170,7 +170,7 @@ describe('Canvas3DHost', () => {
 
       expect(disposeA).toHaveBeenCalledTimes(1);
       expect(container.querySelectorAll('canvas.rower3d-canvas')).toHaveLength(1);
-      expect(attach.mock.calls[1][0]).toBe(container.querySelector('canvas.rower3d-canvas'));
+      expect(attach.mock.calls[1]![0]).toBe(container.querySelector('canvas.rower3d-canvas'));
       expect(container.querySelector('canvas.rower3d-canvas-incoming')).toBeNull();
       expect(disposeB).not.toHaveBeenCalled();
       expect(
@@ -240,7 +240,7 @@ describe('Canvas3DHost', () => {
         const mine = disposes[call];
         call += 1;
         return new Promise((resolve) => {
-          resolvers.push(() => resolve({ dispose: mine }));
+          resolvers.push(() => resolve({ dispose: mine! }));
         });
       });
 
@@ -250,16 +250,16 @@ describe('Canvas3DHost', () => {
         rebuildOnRouteChange: true,
       });
       await flush();
-      resolvers[0]();
+      resolvers[0]!();
       await flush();
       await rerender({ attach, route: { id: 'b' }, rebuildOnRouteChange: true });
       await flush();
       await rerender({ attach, route: { id: 'c' }, rebuildOnRouteChange: true });
       await flush();
       // 'c' resolves before 'b': 'b' is stale when it lands and must be dropped.
-      resolvers[2]();
+      resolvers[2]!();
       await flush();
-      resolvers[1]();
+      resolvers[1]!();
       await flush();
       // 'a' goes once 'c' has faded in over it (#741 FR5).
       await new Promise((r) => setTimeout(r, CROSSFADE_MS + 20));
@@ -319,7 +319,7 @@ describe('Canvas3DHost', () => {
       const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
       render(Canvas3DHost, { attach, conditions: 'dusk' });
       await flush();
-      expect(attach.mock.calls[0][1]).toMatchObject({ conditions: 'dusk' });
+      expect(attach.mock.calls[0]![1]).toMatchObject({ conditions: 'dusk' });
     });
 
     it('relights the running scene on change without reattaching', async () => {
@@ -344,7 +344,7 @@ describe('Canvas3DHost', () => {
       const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
       render(Canvas3DHost, { attach, waterState: 'light-chop' });
       await flush();
-      expect(attach.mock.calls[0][1]).toMatchObject({ waterState: 'light-chop' });
+      expect(attach.mock.calls[0]![1]).toMatchObject({ waterState: 'light-chop' });
     });
 
     it('switches the running scene on change without reattaching', async () => {
@@ -371,7 +371,7 @@ describe('Canvas3DHost', () => {
       const attach = vi.fn<RideAttach>(() => ({ dispose: vi.fn() }));
       render(Canvas3DHost, { attach, viewportInsets: insets });
       await flush();
-      expect(attach.mock.calls[0][1]).toMatchObject({ viewportInsets: insets });
+      expect(attach.mock.calls[0]![1]).toMatchObject({ viewportInsets: insets });
     });
 
     it('forwards a change to the running scene without reattaching', async () => {
@@ -413,7 +413,7 @@ describe('Canvas3DHost', () => {
       expect(el.style.left).toBe('320px');
       expect(el.style.top).toBe('140px');
       expect(el.textContent).toContain('52 m');
-      expect(el.dataset.ahead).toBe('true');
+      expect(el.dataset['ahead']).toBe('true');
 
       report!(null);
       await flush();

@@ -88,11 +88,11 @@ export const packPoolCentres = (
   const centres = new Float32Array(instanceCount * INSTANCE_STRIDE_FLOATS);
   const meta32 = new Uint32Array(centres.buffer);
   for (let i = 0; i < instanceCount; i += 1) {
-    centres[i * 4 + 0] = positions[i * 3 + 0];
-    centres[i * 4 + 1] = positions[i * 3 + 1];
-    centres[i * 4 + 2] = positions[i * 3 + 2];
+    centres[i * 4 + 0] = positions[i * 3 + 0]!;
+    centres[i * 4 + 1] = positions[i * 3 + 1]!;
+    centres[i * 4 + 2] = positions[i * 3 + 2]!;
     // Reinterpret u32 → the same bit pattern as f32. WGSL bitcast reverses it.
-    meta32[i * 4 + 3] = metadata ? metadata[i] : 0;
+    meta32[i * 4 + 3] = (metadata ? metadata[i] : 0)!;
   }
   return { centres, instanceCount };
 };

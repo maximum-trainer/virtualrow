@@ -42,12 +42,10 @@ import { SCENE_SCALE } from '../utils/worldScale';
 import { createRouteDistanceIndex } from '../domain/routeDistanceIndex';
 import { resolveWaterType } from '../scenery/waterType';
 
-export const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
-/**
- * #741 FR4 — the public mirror each Overpass query is retried on, once, when
- * the main instance fails, times out or is rate-limited.
- */
-export const OVERPASS_MIRROR_URL = 'https://overpass.kumi.systems/api/interpreter';
+// #1327 FR4 — the endpoints live in one shared list; re-exported for the
+// scripts and tests that import them from here.
+import { OVERPASS_API_URL, OVERPASS_MIRROR_URL, createOverpassRotation, type OverpassRotation } from './overpassEndpoints';
+export { OVERPASS_API_URL, OVERPASS_MIRROR_URL };
 /** #741 FR4 — client-side limits per query; the server's own `[timeout:]` is a little under each. */
 export const OVERPASS_WATER_TIMEOUT_MS = 20_000;
 export const OVERPASS_SCENERY_TIMEOUT_MS = 40_000;
@@ -57,10 +55,12 @@ const ROUTE_ENRICHMENT_CACHE_ROOT = 'virtualrow:route-enrichment:';
  * carries the measured shore on each side (FR16) and each bank's land (FR18).
  * v4: a lake route carries its lake's outline (Phase 3) and each segment says
  * whether it is on it. v5: a segment with a sample on land is no longer on the
- * lake, and the lake keeps those samples (Phase 4, FR8).
+ * lake, and the lake keeps those samples (Phase 4, FR8). v6: bridge approaches
+ * (#1323). v7: buildings keep OSM roof shape, colour and material, and
+ * crossings their span (#1194).
  * Entries under the bare root or an older version are pruned on start-up (D9 b).
  */
-const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v5:`;
+const ROUTE_ENRICHMENT_CACHE_PREFIX = `${ROUTE_ENRICHMENT_CACHE_ROOT}v7:`;
 
 export type { SceneryProfile } from '../types/index';
 import type { SceneryProfile } from '../types/index';
@@ -103,21 +103,21 @@ export interface RouteSegmentEnrichment {
    * `SHORE_RAY_LIMIT_METERS`. Absent where nothing was measured, which keeps
    * the water centred on the route at `waterWidthMeters`.
    */
-  leftShoreMeters?: number | null;
-  rightShoreMeters?: number | null;
+  leftShoreMeters?: number | null | undefined;
+  rightShoreMeters?: number | null | undefined;
   /**
    * The land beyond each bank's shore (#493 FR18), where detection found a
    * mapped area there. Absent on a side with none, which then shows
    * `sceneryProfile` like both banks used to.
    */
-  leftSceneryProfile?: SceneryProfile;
-  rightSceneryProfile?: SceneryProfile;
+  leftSceneryProfile?: SceneryProfile | undefined;
+  rightSceneryProfile?: SceneryProfile | undefined;
   /**
    * The segment is on the lake whose outline `RouteEnrichmentData.lakes`
    * carries (#493 Phase 3, D5 a): the lake is drawn there instead of the
    * ribbon. Absent everywhere else.
    */
-  onLake?: true;
+  onLake?: true | undefined;
 }
 
 export interface RouteEnrichmentData {
@@ -126,7 +126,7 @@ export interface RouteEnrichmentData {
   segmentProfiles: RouteSegmentEnrichment[];
   waterBodyType: WaterBodyType;
   /** Bridges over the route, in route order (#232). Absent on cached data written before it existed. */
-  crossings?: Crossing[];
+  crossings?: Crossing[] | undefined;
   waterWidthMeters: number;
   waterColor: string;
   waveIntensity: number;
@@ -134,19 +134,19 @@ export interface RouteEnrichmentData {
    * What OSM detection found along the route (#493 FR22): each water type's share
    * of the on-water samples, and the sample counts. Absent on fallback data.
    */
-  waterDetection?: WaterDetectionSummary;
+  waterDetection?: WaterDetectionSummary | undefined;
   /**
    * #1297 — the water is real but the buildings and land-use query failed,
    * so the banks are bare. Never cached; the row screen offers Retry.
    */
-  sceneryUnavailable?: true;
+  sceneryUnavailable?: true | undefined;
   /**
    * The lake a lake or reservoir route is on, drawn by its real outline
    * (#493 Phase 3, D2 a): the rings around the route with their islands, and
    * the one height its flat surface sits at (D11 a). Absent on every other
    * route, and on a lake route OSM has no outline for.
    */
-  lakes?: LakeSurface;
+  lakes?: LakeSurface | undefined;
   /**
    * OSM buildings near the route (#549 slice 4). Absent on fallback data,
    * on cached entries written before this field, and when Overpass returned
@@ -155,46 +155,46 @@ export interface RouteEnrichmentData {
    * `relation["building"]`; the shell/engine convert to scene metres and
    * build axis-aligned prisms through the `BuildingsPass`.
    */
-  buildings?: OsmBuilding[];
+  buildings?: OsmBuilding[] | undefined;
   /**
    * #725 FR10 — the shoreline biome on each bank every 25 m (grass, reed,
    * gravel, sand, rock; `utils/shoreBiomes.ts`), from the OSM land beside the
    * measured shore. Absent on fallback data and on entries cached before it
    * existed, which draw grass.
    */
-  shoreBiomes?: ShoreBiomeStrip;
+  shoreBiomes?: ShoreBiomeStrip | undefined;
   /**
    * #1146 FR3 — the OSM footway, path or cycleway on each bank every 25 m
    * (`utils/towpaths.ts`), where the bank-side figures walk and ride.
    * Absent when neither bank has one, on fallback data and on entries cached
    * before it existed: no figures then.
    */
-  towpaths?: TowpathStrip;
+  towpaths?: TowpathStrip | undefined;
   /**
    * #1146 FR6 / FR7 — the named rowing clubs (OSM `sport=rowing`) within
    * 300 m of the route, in route order. Absent when there are none.
    */
-  rowingClubs?: RowingClub[];
+  rowingClubs?: RowingClub[] | undefined;
   /**
    * Where `elevations` came from. `'unavailable'` means the elevation lookup
    * failed and the profile is flat zeros while everything else (water shape,
    * shore widths, land use, buildings, crossings) is real OSM data. Absent on
    * entries cached before this field and on the synthetic fallback.
    */
-  elevationSource?: 'network' | 'unavailable';
+  elevationSource?: 'network' | 'unavailable' | undefined;
   /**
    * #741 FR1 — what the scene is built from: real OSM data with elevations,
    * real OSM data on flat terrain, or the synthetic fallback. Read it with
    * `enrichmentSourceOf`, which also covers entries cached before this field.
    */
-  enrichmentSource?: EnrichmentSource;
+  enrichmentSource?: EnrichmentSource | undefined;
   fetchedAt: number;
   /**
    * #1181 — a course over 20 km whose bundle is baked in 5 km chunks: how
    * many chunks of scenery were still on their way when this was built.
    * The caller asks again once they are in; such a result is not cached.
    */
-  bundleChunksPending?: number;
+  bundleChunksPending?: number | undefined;
   /** `'bundle'`: water and scenery came from the course's pre-baked landscape bundle (#1181). */
   source: 'network' | 'cache' | 'fallback' | 'bundle';
 }
@@ -217,9 +217,13 @@ export interface OsmBuilding {
   /** Lat/lng polygon vertices in Overpass order (closed if the source closed). */
   footprint: Coordinate[];
   /** Height in metres from `height` or `building:levels` × 3 m; absent → caller's default. */
-  heightMeters?: number;
+  heightMeters?: number | undefined;
   /** The raw `building` tag value — handy for optional palette picking. */
   kind?: string;
+  /** #1194 FR3 — `roof:shape`, `building:colour`, `building:material` when tagged. */
+  roofShape?: string | undefined;
+  colour?: string | undefined;
+  material?: string | undefined;
 }
 
 export interface LakeSurface {
@@ -284,7 +288,9 @@ export interface OverpassElement {
     maxlat: number;
     maxlon: number;
   };
-  geometry?: OverpassGeometryPoint[];
+  geometry?: OverpassGeometryPoint[] | undefined;
+  /** A way's node ids, parallel to `geometry` under `out geom` (#1323: bridge approaches). */
+  nodes?: number[];
   tags?: Record<string, string>;
   /** Relation members, each with its own geometry under `out geom` (#493). */
   members?: Array<{
@@ -431,11 +437,11 @@ export const splitCoordinatesIntoElevationBatches = (
 export const inferWaterBodyType = (
   tags: Record<string, string> = {},
 ): WaterBodyType => {
-  if (tags.waterway === 'river') return 'river';
-  if (tags.waterway === 'canal') return 'canal';
-  if (tags.waterway === 'stream') return 'stream';
-  if (tags.natural === 'water') {
-    if (tags.water === 'reservoir' || tags.water === 'basin') return 'reservoir';
+  if (tags['waterway'] === 'river') return 'river';
+  if (tags['waterway'] === 'canal') return 'canal';
+  if (tags['waterway'] === 'stream') return 'stream';
+  if (tags['natural'] === 'water') {
+    if (tags['water'] === 'reservoir' || tags['water'] === 'basin') return 'reservoir';
     return 'lake';
   }
   return 'unknown';
@@ -491,7 +497,7 @@ export const calculateBearingDragModifier = (bearingDelta: number) => {
 
 export const calculateBearingDeltaForSegments = (bearings: number[]) =>
   bearings.map((bearing, index) =>
-    index === 0 ? 0 : normalizeBearingDelta(bearings[index - 1], bearing),
+    index === 0 ? 0 : normalizeBearingDelta(bearings[index - 1]!, bearing),
   );
 
 const interpolateCoordinateAtDistance = (
@@ -499,29 +505,29 @@ const interpolateCoordinateAtDistance = (
   distanceMeters: number,
 ): Coordinate => {
   if (coordinates.length === 0) return { lat: 0, lng: 0 };
-  if (coordinates.length === 1 || distanceMeters <= 0) return coordinates[0];
+  if (coordinates.length === 1 || distanceMeters <= 0) return coordinates[0]!;
 
   let travelled = 0;
   for (let index = 1; index < coordinates.length; index++) {
     const start = coordinates[index - 1];
     const end = coordinates[index];
     const segmentDistance = distanceBetweenLatLng(
-      start.lat,
-      start.lng,
-      end.lat,
-      end.lng,
+      start!.lat,
+      start!.lng,
+      end!.lat,
+      end!.lng,
     );
     if (travelled + segmentDistance >= distanceMeters && segmentDistance > 0) {
       const t = (distanceMeters - travelled) / segmentDistance;
       return {
-        lat: start.lat + (end.lat - start.lat) * t,
-        lng: start.lng + (end.lng - start.lng) * t,
+        lat: start!.lat + (end!.lat - start!.lat) * t,
+        lng: start!.lng + (end!.lng - start!.lng) * t,
       };
     }
     travelled += segmentDistance;
   }
 
-  return coordinates[coordinates.length - 1];
+  return coordinates[coordinates.length - 1]!;
 };
 
 export const buildBoundingBox = (
@@ -604,18 +610,18 @@ export const corridorPolyline = (coordinates: Coordinate[]): string => {
   for (let i = 1; i < coordinates.length; i += 1) {
     const a = coordinates[i - 1];
     const b = coordinates[i];
-    total += distanceBetweenLatLng(a.lat, a.lng, b.lat, b.lng);
+    total += distanceBetweenLatLng(a!.lat, a!.lng, b!.lat, b!.lng);
   }
   const spacing = Math.max(CORRIDOR_SPACING_METERS, total / (CORRIDOR_MAX_POINTS - 2));
-  const kept: Coordinate[] = [coordinates[0]];
+  const kept: Coordinate[] = [coordinates[0]!];
   let since = 0;
   for (let i = 1; i < coordinates.length; i += 1) {
     const a = coordinates[i - 1];
     const b = coordinates[i];
-    since += distanceBetweenLatLng(a.lat, a.lng, b.lat, b.lng);
+    since += distanceBetweenLatLng(a!.lat, a!.lng, b!.lat, b!.lng);
     const last = i === coordinates.length - 1;
     if (since >= spacing || last) {
-      kept.push(b);
+      kept.push(b!);
       since = 0;
     }
   }
@@ -651,12 +657,22 @@ export const buildOverpassSceneryQuery = (coordinates: Coordinate[]) => {
 (
   way["building"](${corridor});
   relation["building"](${corridor});
-  // Bridges over the route, for Tier C placement (#232).
-  way["bridge"](${corridor});
+  // Bridges over the route, for Tier C placement (#232), and the roads and
+  // railways that meet each deck, for its approach ramps (#1323).
+  way["bridge"](${corridor})->.bridges;
+  .bridges;
+  node(w.bridges)->.bridgeNodes;
+  way(bn.bridgeNodes)["highway"];
+  way(bn.bridgeNodes)["railway"];
   // Towpaths beside the route, for the bank-side figures (#1146 FR3).
   way["highway"~"^(footway|path|cycleway)$"](${towpathCorridor});
   // Rowing clubs by the water, named on the ride and alive at the start (#1146 FR6, FR7).
   nwr["sport"~"rowing"](${corridor});
+  // Landmarks a rower would name, for the coverage report (#1194 FR1).
+  nwr["man_made"~"^(tower|lighthouse|chimney)$"](${corridor});
+  nwr["historic"](${corridor});
+  nwr["tourism"="attraction"](${corridor});
+  nwr["amenity"="place_of_worship"](${corridor});
   way["landuse"](${bbox});
   relation["landuse"](${bbox});
   way["natural"](${bbox});
@@ -880,12 +896,12 @@ export const buildingsFromElements = (
 ): OsmBuilding[] => {
   const parseHeight = (tags: Record<string, string> | undefined): number | undefined => {
     if (!tags) return undefined;
-    const raw = tags.height ?? tags['building:height'];
+    const raw = tags['height'] ?? tags['building:height'];
     if (raw) {
       const n = Number.parseFloat(raw);
       if (Number.isFinite(n) && n > 0) return n;
     }
-    const levels = tags['building:levels'] ?? tags.levels;
+    const levels = tags['building:levels'] ?? tags['levels'];
     if (levels) {
       const n = Number.parseFloat(levels);
       if (Number.isFinite(n) && n > 0) return n * 3;
@@ -896,19 +912,26 @@ export const buildingsFromElements = (
     if (!points || points.length < 3) return [];
     return points.map((p) => ({ lat: p.lat, lng: p.lon }));
   };
+  // #1194 FR3 — the look OSM tags, carried to the kit chooser when present.
+  const lookOf = (tags: Record<string, string> | undefined) => {
+    const roofShape = tags?.['roof:shape'];
+    const colour = tags?.['building:colour'] ?? tags?.['colour'];
+    const material = tags?.['building:material'];
+    return { ...(roofShape ? { roofShape } : {}), ...(colour ? { colour } : {}), ...(material ? { material } : {}) };
+  };
   const out: OsmBuilding[] = [];
   for (const element of elements) {
-    const kind = element.tags?.building;
+    const kind = element.tags?.['building'];
     if (!kind) continue;
     if (element.type === 'way') {
       const footprint = toFootprint(element.geometry);
-      if (footprint.length >= 3) out.push({ footprint, heightMeters: parseHeight(element.tags), kind });
+      if (footprint.length >= 3) out.push({ footprint, heightMeters: parseHeight(element.tags), kind, ...lookOf(element.tags) });
     } else if (element.type === 'relation') {
       for (const member of element.members ?? []) {
         if (member.role !== 'outer') continue;
         const footprint = toFootprint(member.geometry);
         if (footprint.length >= 3) {
-          out.push({ footprint, heightMeters: parseHeight(element.tags), kind });
+          out.push({ footprint, heightMeters: parseHeight(element.tags), kind, ...lookOf(element.tags) });
         }
       }
     }
@@ -1135,7 +1158,7 @@ export const getDragMultiplierForProgress = (
 
   const lower = segmentProfiles[lowerIndex];
   const upper = segmentProfiles[upperIndex];
-  return lower.dragMultiplier + (upper.dragMultiplier - lower.dragMultiplier) * blend;
+  return lower!.dragMultiplier + (upper!.dragMultiplier - lower!.dragMultiplier) * blend;
 };
 
 // ============================================================================
@@ -1185,7 +1208,57 @@ export interface TerrainProfile {
 /** A route with no usable elevation data renders exactly as it did before. */
 export const FLAT_TERRAIN_PROFILE: TerrainProfile = { relief: [], rangeMeters: 0 };
 
+/**
+ * #1184 FR5 — half the height range of the procedural bank relief, metres:
+ * a route with no elevation data gets land that rolls ±1.5 m about a 1.5 m
+ * mean (0–3 m above the flat bank), so the bank strip is not a plane. The
+ * ±8 m by 400 m part of FR5 waits for land past the 60 m strip (#762, Dan
+ * 12-12).
+ */
+export const PROCEDURAL_RELIEF_METRES = 1.5;
+/** The procedural relief is sampled this often along the route, metres. */
+export const PROCEDURAL_RELIEF_SAMPLE_METRES = 10;
+/** Its two swells, metres: a long rise and fall with a shorter one on it. */
+const PROCEDURAL_RELIEF_WAVES: ReadonlyArray<readonly [wavelength: number, weight: number, phase: number]> = [
+  [230, 0.6, 1.3],
+  [97, 0.4, 4.1],
+];
+
+/**
+ * #1184 FR5 — gentle procedural relief for a route `lengthMetres` long:
+ * a function of metres along the route only, so every caller that knows
+ * the route's length reads the same land. Pure.
+ */
+export const proceduralTerrainProfile = (lengthMetres: number): TerrainProfile => {
+  if (!(lengthMetres > 0)) return FLAT_TERRAIN_PROFILE;
+  const n = Math.max(2, Math.ceil(lengthMetres / PROCEDURAL_RELIEF_SAMPLE_METRES) + 1);
+  const relief = Array.from({ length: n }, (_, i) => {
+    const along = (i / (n - 1)) * lengthMetres;
+    let swell = 0;
+    for (const [wavelength, weight, phase] of PROCEDURAL_RELIEF_WAVES) {
+      swell += weight * Math.sin((2 * Math.PI * along) / wavelength + phase);
+    }
+    return PROCEDURAL_RELIEF_METRES * (1 + swell);
+  });
+  return { relief, rangeMeters: 0 };
+};
+
+/**
+ * The land's height along the route from its elevation samples. With no
+ * usable relief in them, a caller that passes the route's `lengthMetres`
+ * gets {@link proceduralTerrainProfile} (#1184 FR5); one that does not
+ * (far landforms, which stand past the bank strip on the flat ground
+ * plane) gets {@link FLAT_TERRAIN_PROFILE}.
+ */
 export const buildTerrainProfile = (
+  elevations: ReadonlyArray<number> | undefined | null,
+  lengthMetres?: number,
+): TerrainProfile => {
+  const measured = measuredTerrainProfile(elevations);
+  return measured.relief.length === 0 && lengthMetres !== undefined ? proceduralTerrainProfile(lengthMetres) : measured;
+};
+
+const measuredTerrainProfile = (
   elevations: ReadonlyArray<number> | undefined | null,
 ): TerrainProfile => {
   if (!elevations || elevations.length === 0) return FLAT_TERRAIN_PROFILE;
@@ -1222,7 +1295,7 @@ export const getTerrainReliefForProgress = (
 ): number => {
   const relief = profile?.relief;
   if (!relief || relief.length === 0) return 0;
-  if (relief.length === 1) return relief[0];
+  if (relief.length === 1) return relief[0]!;
 
   const safeProgress = Number.isFinite(progress) ? progress : 0;
   const clampedProgress = Math.max(0, Math.min(1, safeProgress));
@@ -1232,13 +1305,13 @@ export const getTerrainReliefForProgress = (
   const upperIndex = Math.min(lastIndex, lowerIndex + 1);
   const blend = scaledIndex - lowerIndex;
 
-  return relief[lowerIndex] + (relief[upperIndex] - relief[lowerIndex]) * blend;
+  return relief[lowerIndex]! + (relief[upperIndex]! - relief[lowerIndex]!) * blend;
 };
 
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1]! + sorted[middle]!) / 2;
 };
 
 /** A side's shore from the on-water samples: their median, or open when most see none. */
@@ -1259,7 +1332,7 @@ const commonestLand = (water: DetectedSample[], side: 'leftLand' | 'rightLand'):
 
 /** The detection samples that fall in segment `index`; the last segment keeps its end. */
 const samplesIn = (segmentProfiles: RouteSegmentEnrichment[], index: number, samples: DetectedSample[]) => {
-  const { startMeters, endMeters } = segmentProfiles[index];
+  const { startMeters, endMeters } = segmentProfiles[index]!;
   const last = index === segmentProfiles.length - 1;
   return samples.filter(
     ({ distanceMeters }) => distanceMeters >= startMeters && (distanceMeters < endMeters || (last && distanceMeters <= endMeters)),
@@ -1324,7 +1397,7 @@ export const applyMeasuredShores = (
       ...(rightSceneryProfile && { rightSceneryProfile }),
       waterWidthMeters:
         leftShoreMeters !== null && rightShoreMeters !== null
-          ? leftShoreMeters + rightShoreMeters
+          ? leftShoreMeters! + rightShoreMeters!
           : profile.waterWidthMeters,
     };
   });
@@ -1352,18 +1425,18 @@ export const lakeSurfaceFor = (
   coordinates.forEach((coordinate, index) => {
     if (index > 0) {
       const previous = coordinates[index - 1];
-      distance += distanceBetweenLatLng(previous.lat, previous.lng, coordinate.lat, coordinate.lng);
+      distance += distanceBetweenLatLng(previous!.lat, previous!.lng, coordinate.lat, coordinate.lng);
     }
     const elevation = elevations[index];
     if (!Number.isFinite(elevation)) return;
     if (lakeSpans.length === 0 || lakeSpans.some((span) => distance >= span.startMeters && distance <= span.endMeters)) {
-      onLake.push(elevation);
+      onLake.push(elevation!);
     }
   });
   return {
     lakes: {
       polygons,
-      elevationMeters: onLake.length > 0 ? median(onLake) : 0,
+      elevationMeters: (onLake.length > 0 ? median(onLake) : 0)!,
       ...(offWater.length > 0 && { offWater }),
     },
   };
@@ -1408,7 +1481,7 @@ export const getWaterEdgesSceneUnitsForProgress = (
   const upper = segmentProfiles[Math.min(lastIndex, Math.floor(scaledIndex) + 1)];
   const blend = scaledIndex - Math.floor(scaledIndex);
   const at = (side: 'leftShoreMeters' | 'rightShoreMeters') =>
-    sideMeters(lower, side) + (sideMeters(upper, side) - sideMeters(lower, side)) * blend;
+    sideMeters(lower!, side) + (sideMeters(upper!, side) - sideMeters(lower!, side)) * blend;
   return { left: clamp(at('leftShoreMeters')), right: clamp(at('rightShoreMeters')) };
 };
 
@@ -1446,7 +1519,7 @@ export const isOnLakeAtProgress = (
 ): boolean => {
   if (!segmentProfiles || segmentProfiles.length === 0) return false;
   const index = Math.round(Math.max(0, Math.min(1, progress)) * (segmentProfiles.length - 1));
-  return segmentProfiles[index].onLake === true;
+  return segmentProfiles[index]!.onLake === true;
 };
 
 /**
@@ -1481,10 +1554,10 @@ const createSegmentProfilesFromFeatures = (
   let dominantWaterBodyType = fallback.waterBodyType;
   let dominantWidth = fallback.waterWidthMeters;
   if (waterFeatures.length > 0) {
-    const tags = waterFeatures[0].tags ?? {};
+    const tags = waterFeatures[0]!.tags ?? {};
     dominantWaterBodyType = inferWaterBodyType(tags);
     dominantWidth =
-      parseWidthMeters(tags.width) ?? getDefaultWaterWidthMeters(dominantWaterBodyType);
+      parseWidthMeters(tags['width']) ?? getDefaultWaterWidthMeters(dominantWaterBodyType);
   }
 
   for (let index = 0; index < segmentCount; index++) {
@@ -1506,14 +1579,14 @@ const createSegmentProfilesFromFeatures = (
     const nearestWaterFeature = findNearestFeature(midpoint, waterFeatures);
     const sceneryProfile = nearestLandFeature
       ? mapOsmTagsToSceneryProfile(nearestLandFeature.tags)
-      : fallback.segmentProfiles[Math.min(index, fallback.segmentProfiles.length - 1)]
+      : fallback.segmentProfiles[Math.min(index, fallback.segmentProfiles.length - 1)]!
           .sceneryProfile;
     const profileConfig = SCENERY_PROFILE_CONFIG[sceneryProfile];
     const waterBodyType = nearestWaterFeature
       ? inferWaterBodyType(nearestWaterFeature.tags)
       : dominantWaterBodyType;
     const widthMeters = nearestWaterFeature
-      ? parseWidthMeters(nearestWaterFeature.tags?.width) ??
+      ? parseWidthMeters(nearestWaterFeature.tags?.['width']) ??
         getDefaultWaterWidthMeters(waterBodyType)
       : dominantWidth;
 
@@ -1644,17 +1717,27 @@ export class RouteEnrichmentService {
   }
 
   /**
-   * #741 FR4 — one Overpass query, on the main instance and then, once, on
-   * the mirror. Each try is cut off after `timeoutMs` whether or not the
+   * #741 FR4 — one Overpass query, on one endpoint and then, once each, on
+   * the others. #1327 FR4: the first try round-robins from one query to the
+   * next, and a server that just failed is asked last. Each try is cut off after `timeoutMs` whether or not the
    * fetch honours the abort.
    */
+  private readonly overpassRotation: OverpassRotation = createOverpassRotation();
+
   private async postOverpass(query: string, timeoutMs: number): Promise<OverpassElement[]> {
     let lastError: unknown = null;
-    for (const url of [OVERPASS_API_URL, OVERPASS_MIRROR_URL]) {
+    for (const url of this.overpassRotation.next(query)) {
       try {
-        return await this.postOverpassOnce(url, query, timeoutMs);
+        const elements = await this.postOverpassOnce(url, query, timeoutMs);
+        // #1327 FR4 — a regional mirror's empty answer may only mean "not my region".
+        if (elements.length === 0 && !this.overpassRotation.trustsEmpty(url)) {
+          throw new Error('empty answer from a regional mirror');
+        }
+        this.overpassRotation.report(url, true);
+        return elements;
       } catch (error) {
         lastError = error;
+        this.overpassRotation.report(url, false);
         debugLog(`[route-enrichment] Overpass ${url} failed: ${String(error)}`);
       }
     }
@@ -1848,7 +1931,7 @@ export class RouteEnrichmentService {
         const waterFeatures = nearElements.filter(
           (element) => inferWaterBodyType(element.tags) !== 'unknown',
         );
-        const nearestWaterFeature = findNearestFeature(route.coordinates[0], waterFeatures);
+        const nearestWaterFeature = findNearestFeature(route.coordinates[0]!, waterFeatures);
         const waterBodyType =
           detected.waterBodyType !== 'unknown'
             ? detected.waterBodyType

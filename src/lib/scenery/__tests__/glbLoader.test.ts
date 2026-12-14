@@ -21,9 +21,9 @@ describe('loadGlb', () => {
     const model = await loadGlb(bytes);
     expect(model.primitives.length).toBeGreaterThan(0);
     const prim = model.primitives[0];
-    expect(prim.positions.length).toBeGreaterThan(0);
-    expect(prim.normals.length).toBe(prim.positions.length);
-    expect(prim.indices.length % 3).toBe(0);
+    expect(prim!.positions.length).toBeGreaterThan(0);
+    expect(prim!.normals.length).toBe(prim!.positions.length);
+    expect(prim!.indices.length % 3).toBe(0);
     // After node-transform baking the extents should be in a sane real-space
     // range (metres-ish), not the raw int16 quantised range (−32767..32767).
     const absMax = Math.max(
@@ -33,7 +33,7 @@ describe('loadGlb', () => {
     expect(absMax).toBeGreaterThan(0.05);
     expect(absMax).toBeLessThan(500);
     // Base colour is in [0,1].
-    for (const c of prim.baseColor) {
+    for (const c of prim!.baseColor) {
       expect(c).toBeGreaterThanOrEqual(0);
       expect(c).toBeLessThanOrEqual(1);
     }
@@ -85,7 +85,7 @@ describe('loadGlb', () => {
   it('rejects a GLB whose primitives use a non-triangle mode', async () => {
     const bytes = read('tier-a/a01-buoy-lane-sphere.glb');
     const { json, bin } = parseGlbContainer(bytes);
-    json.meshes[0].primitives[0].mode = 1; // LINES
+    json.meshes[0]!.primitives[0]!.mode = 1; // LINES
     const patched = encodeGlb(json, bin);
     await expect(loadGlb(patched)).rejects.toThrow(/unsupported primitive mode/);
   });
@@ -93,7 +93,7 @@ describe('loadGlb', () => {
   it('throws if a primitive drops POSITION or NORMAL', async () => {
     const bytes = read('tier-a/a01-buoy-lane-sphere.glb');
     const { json, bin } = parseGlbContainer(bytes);
-    delete json.meshes[0].primitives[0].attributes.NORMAL;
+    delete json.meshes[0]!.primitives[0]!.attributes['NORMAL'];
     const patched = encodeGlb(json, bin);
     await expect(loadGlb(patched)).rejects.toThrow(/missing POSITION or NORMAL/);
   });
@@ -101,7 +101,7 @@ describe('loadGlb', () => {
   it('throws on a non-indexed primitive', async () => {
     const bytes = read('tier-a/a01-buoy-lane-sphere.glb');
     const { json, bin } = parseGlbContainer(bytes);
-    delete json.meshes[0].primitives[0].indices;
+    delete json.meshes[0]!.primitives[0]!.indices;
     const patched = encodeGlb(json, bin);
     await expect(loadGlb(patched)).rejects.toThrow(/non-indexed/);
   });
@@ -109,10 +109,10 @@ describe('loadGlb', () => {
   it('defaults the material base colour to white when the primitive has none', async () => {
     const bytes = read('tier-a/a01-buoy-lane-sphere.glb');
     const { json, bin } = parseGlbContainer(bytes);
-    delete json.meshes[0].primitives[0].material;
+    delete json.meshes[0]!.primitives[0]!.material;
     const patched = encodeGlb(json, bin);
     const model = await loadGlb(patched);
-    expect(model.primitives[0].baseColor).toEqual([1, 1, 1, 1]);
+    expect(model.primitives[0]!.baseColor).toEqual([1, 1, 1, 1]);
   });
 
   it('decodes a hand-built GLB with uncompressed FLOAT positions (no meshopt / no normalize)', async () => {
@@ -152,9 +152,9 @@ describe('loadGlb', () => {
     expect(model.primitives.length).toBe(1);
     const prim = model.primitives[0];
     // Raw path: positions come back as what was written (identity node transform).
-    expect([prim.positions[0], prim.positions[1], prim.positions[2]]).toEqual([0, 0, 0]);
-    expect([prim.positions[3], prim.positions[4], prim.positions[5]]).toEqual([1, 0, 0]);
-    expect(prim.indices.length).toBe(3);
+    expect([prim!.positions[0], prim!.positions[1], prim!.positions[2]]).toEqual([0, 0, 0]);
+    expect([prim!.positions[3], prim!.positions[4], prim!.positions[5]]).toEqual([1, 0, 0]);
+    expect(prim!.indices.length).toBe(3);
     expect(model.bounds.min[0]).toBe(0);
     expect(model.bounds.max[0]).toBe(1);
   });
@@ -194,7 +194,7 @@ describe('loadGlb', () => {
     };
     const patched = encodeGlb(json, bin);
     const model = await loadGlb(patched);
-    expect(model.primitives[0].positions[3]).toBeCloseTo(1.0, 4);
+    expect(model.primitives[0]!.positions[3]).toBeCloseTo(1.0, 4);
   });
 
   it('falls back to zero bounds when every mesh is empty', async () => {
@@ -320,11 +320,11 @@ describe('loadGlb', () => {
     const patched = encodeGlb(json, bin);
     const model = await loadGlb(patched);
     const prim = model.primitives[0];
-    expect(prim.ao).toBeInstanceOf(Float32Array);
-    expect(prim.ao!.length).toBe(3);
-    expect(prim.ao![0]).toBeCloseTo(0, 6);
-    expect(prim.ao![1]).toBeCloseTo(127 / 255, 4);
-    expect(prim.ao![2]).toBeCloseTo(1, 6);
+    expect(prim!.ao).toBeInstanceOf(Float32Array);
+    expect(prim!.ao!.length).toBe(3);
+    expect(prim!.ao![0]).toBeCloseTo(0, 6);
+    expect(prim!.ao![1]).toBeCloseTo(127 / 255, 4);
+    expect(prim!.ao![2]).toBeCloseTo(1, 6);
   });
 
   it('#1040 FR1: a GLB without `_AO` returns no `ao` field, so the merge step applies the 1.0 default', async () => {
@@ -357,7 +357,7 @@ describe('loadGlb', () => {
     };
     const patched = encodeGlb(json, bin);
     const model = await loadGlb(patched);
-    expect(model.primitives[0].ao).toBeUndefined();
+    expect(model.primitives[0]!.ao).toBeUndefined();
   });
 
   it('decodes a GLB with no `scene` field by walking every node from identity', async () => {
@@ -405,17 +405,17 @@ describe('loadGlb textures (#846 FR5)', () => {
     const { texturedWallGlb } = await import('./_texturedGlb');
     const model = await loadGlb(texturedWallGlb());
     const [wall, roof] = model.primitives;
-    expect(Array.from(wall.uvs!)).toEqual([0, 1, 1, 1, 1, 0, 0, 0]);
-    expect(wall.baseColorTexture).toEqual({ uri: 'wall_brick.ktx2', mimeType: 'image/ktx2' });
-    expect(roof.uvs).toBeUndefined();
-    expect(roof.baseColorTexture).toBeUndefined();
+    expect(Array.from(wall!.uvs!)).toEqual([0, 1, 1, 1, 1, 0, 0, 0]);
+    expect(wall!.baseColorTexture).toEqual({ uri: 'wall_brick.ktx2', mimeType: 'image/ktx2' });
+    expect(roof!.uvs).toBeUndefined();
+    expect(roof!.baseColorTexture).toBeUndefined();
   });
 
   it('hands back an embedded image as bytes', async () => {
     const { texturedWallGlb } = await import('./_texturedGlb');
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
     const model = await loadGlb(texturedWallGlb({ embedded: png }));
-    expect(Array.from(model.primitives[0].baseColorTexture!.bytes!)).toEqual(Array.from(png));
-    expect(model.primitives[0].baseColorTexture!.mimeType).toBe('image/png');
+    expect(Array.from(model.primitives[0]!.baseColorTexture!.bytes!)).toEqual(Array.from(png));
+    expect(model.primitives[0]!.baseColorTexture!.mimeType).toBe('image/png');
   });
 });

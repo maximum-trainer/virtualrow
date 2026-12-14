@@ -49,7 +49,7 @@ describe('scene-object rule guard (#890 FR9, AC13)', () => {
   });
 
   it('passes the same draw once the file is on the allowlist', () => {
-    const listed = GEOMETRY_ALLOWLIST[0].file;
+    const listed = GEOMETRY_ALLOWLIST[0]!.file;
     expect(sceneObjectViolations([{ file: listed, text: 'pass.draw(3);' }])).toEqual([]);
   });
 

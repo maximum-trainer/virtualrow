@@ -180,16 +180,16 @@ export function buildReversibleRouteSession(): WorkoutSession {
   const route = REVERSIBLE_ROUTE;
   const cumulative = cumulativeLengths(route);
   const legMetres = cumulative[cumulative.length - 1];
-  const totalMetres = Math.round(legMetres * 2); // one forward + one reverse
+  const totalMetres = Math.round(legMetres! * 2); // one forward + one reverse
   const speedMps = 4;
   const totalSeconds = Math.round(totalMetres / speedMps);
   const lapMetres = 500;
 
   const samples: ActivitySample[] = Array.from({ length: totalSeconds }, (_, t) => {
     const distance = t * speedMps;
-    const period = 2 * legMetres;
+    const period = 2 * legMetres!;
     const folded = ((distance % period) + period) % period;
-    const effective = folded <= legMetres ? folded : period - folded;
+    const effective = folded <= legMetres! ? folded : period - folded;
     const { lat, lng } = interpolateAlong(route, effective, cumulative);
     return {
       t,
@@ -242,14 +242,14 @@ export function buildLoopRouteSession(): WorkoutSession {
   const route = LOOP_ROUTE;
   const cumulative = cumulativeLengths(route);
   const loopMetres = cumulative[cumulative.length - 1];
-  const totalMetres = Math.round(loopMetres * 1.5); // one and a half laps
+  const totalMetres = Math.round(loopMetres! * 1.5); // one and a half laps
   const speedMps = 4;
   const totalSeconds = Math.round(totalMetres / speedMps);
   const lapMetres = 500;
 
   const samples: ActivitySample[] = Array.from({ length: totalSeconds }, (_, t) => {
     const distance = t * speedMps;
-    const wrapped = ((distance % loopMetres) + loopMetres) % loopMetres;
+    const wrapped = ((distance % loopMetres!) + loopMetres!) % loopMetres!;
     const { lat, lng } = interpolateAlong(route, wrapped, cumulative);
     return {
       t,
@@ -302,11 +302,11 @@ export function buildGateChainSession(): WorkoutSession {
   const cumulative = cumulativeLengths(route);
   const totalMetres = cumulative[cumulative.length - 1];
   const speedMps = 4;
-  const totalSeconds = Math.round(totalMetres / speedMps);
+  const totalSeconds = Math.round(totalMetres! / speedMps);
   const lapMetres = 500;
 
   const samples: ActivitySample[] = Array.from({ length: totalSeconds }, (_, t) => {
-    const distance = Math.min(t * speedMps, totalMetres);
+    const distance = Math.min(t * speedMps, totalMetres!);
     const { lat, lng } = interpolateAlong(route, distance, cumulative);
     return {
       t,
@@ -320,7 +320,7 @@ export function buildGateChainSession(): WorkoutSession {
     };
   });
 
-  const splitCount = Math.max(1, Math.floor(totalMetres / lapMetres));
+  const splitCount = Math.max(1, Math.floor(totalMetres! / lapMetres));
   const splits: Split[] = Array.from({ length: splitCount }, (_, i) => ({
     distance: (i + 1) * lapMetres,
     time: ((i + 1) * lapMetres) / speedMps,
@@ -337,7 +337,7 @@ export function buildGateChainSession(): WorkoutSession {
     startTime: FIXTURE_START,
     endTime: new Date(FIXTURE_START.getTime() + totalSeconds * 1000),
     duration: totalSeconds,
-    distance: Math.round(totalMetres),
+    distance: Math.round(totalMetres!),
     averagePace: 125,
     calories: 110,
     splits,

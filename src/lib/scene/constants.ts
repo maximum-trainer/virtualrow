@@ -4,7 +4,7 @@ import { readAutoTier } from '../adapters/autoTierStore';
 
 declare global {
   interface Window {
-    __PLAYWRIGHT_TESTING?: boolean;
+    __PLAYWRIGHT_TESTING?: boolean | undefined;
     /**
      * A spec's opt-in to the shipping scene (#419): all the `IS_TEST_MODE`
      * cost gates lift, so the sky PMREM, the water reflection, the wake, the

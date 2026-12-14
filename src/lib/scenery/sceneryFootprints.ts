@@ -41,11 +41,11 @@ export const FALLBACK_RADIUS_BY_PREFIX: Record<string, number> = {
 /** Tier-letter prefix from a model id like `b02-boathouse-uk-victorian` → `b`. */
 export const tierPrefixOf = (modelId: string): string => {
   const match = /^([a-z])\d/.exec(modelId);
-  return match ? match[1] : 'default';
+  return match ? match[1]! : 'default';
 };
 
 export const fallbackRadiusFor = (modelId: string): number =>
-  FALLBACK_RADIUS_BY_PREFIX[tierPrefixOf(modelId)] ?? FALLBACK_RADIUS_BY_PREFIX.default;
+  (FALLBACK_RADIUS_BY_PREFIX[tierPrefixOf(modelId)] ?? FALLBACK_RADIUS_BY_PREFIX['default'])!;
 
 /**
  * Model's footprint radius in scene metres, using the manifest first

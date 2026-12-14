@@ -56,6 +56,11 @@ export interface RemoteRower {
   readonly driveRatio?: number;
   /** #1083 D5 — the rower's own kit + crew. */
   readonly appearance?: PresenceAppearance;
+  /**
+   * #1143 — a race opponent's lane, as sideways metres from the local boat.
+   * Unset for live presence rowers, which the engine staggers by slot.
+   */
+  readonly laneOffsetM?: number;
   /** Monotonic client clock at publish (ms). */
   readonly tClient: number;
   /** Local clock when this update was received (ms). */

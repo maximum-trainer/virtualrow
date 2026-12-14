@@ -12,7 +12,7 @@ import { GHOST_MARKER_MIN_GAP_M, GHOST_SCULL_STYLE, ghostMarker } from '../ghost
 
 const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** WCAG relative luminance of a linear RGB colour. */
-const luminance = ([r, g, b]: readonly number[]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const luminance = ([r, g, b]: readonly number[]): number => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 
 describe('GHOST_SCULL_STYLE', () => {
   it('is solid, with a rim, out of the haze, and holds its colour in any light', () => {
@@ -35,7 +35,7 @@ describe('GHOST_SCULL_STYLE', () => {
     expect(luminance([r, g, b])).toBeLessThanOrEqual(0.02);
     const max = Math.max(r, g, b);
     for (const c of FLEET_HULL_PALETTE) {
-      expect(Math.hypot(r / max - c[0], g / max - c[1], b / max - c[2])).toBeGreaterThan(0.35);
+      expect(Math.hypot(r / max - c[0]!, g / max - c[1]!, b / max - c[2]!)).toBeGreaterThan(0.35);
     }
   });
 
@@ -53,7 +53,7 @@ describe('GHOST_SCULL_STYLE', () => {
   ])('stands off the %s water by at least 3:1 at its opacity, before its rim', (_name, srgb) => {
     const water = (srgb as number[]).map((c) => srgbToLinear(c / 255));
     const a = GHOST_SCULL_STYLE.alpha;
-    const ghost = GHOST_SCULL_STYLE.tint.slice(0, 3).map((c, i) => a * c + (1 - a) * water[i]);
+    const ghost = GHOST_SCULL_STYLE.tint.slice(0, 3).map((c, i) => a * c + (1 - a) * water[i]!);
     const ratio = (luminance(water) + 0.05) / (luminance(ghost) + 0.05);
     // Margin for the rim and the exposure lift the GPU frames show.
     expect(ratio).toBeGreaterThanOrEqual(3.5);

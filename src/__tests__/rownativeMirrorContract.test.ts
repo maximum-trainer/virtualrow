@@ -9,7 +9,7 @@ import { RouteService } from '../lib/adapters/routeService';
  * run with ROWNATIVE_CONTRACT_CHECK=1 (e.g. on a schedule) to catch upstream
  * schema drift in the mirror before users hit it.
  */
-const enabled = process.env.ROWNATIVE_CONTRACT_CHECK === '1';
+const enabled = process.env['ROWNATIVE_CONTRACT_CHECK'] === '1';
 
 /**
  * A mirror course that ships a top-level `path` (issue #208).
@@ -26,10 +26,10 @@ describe.skipIf(!enabled)('rownative mirror contract (live network)', () => {
 
     expect(courses.length).toBeGreaterThan(100);
     const [first] = courses;
-    expect(typeof first.id).toBe('string');
-    expect(typeof first.name).toBe('string');
-    expect(typeof first.country).toBe('string');
-    expect(Number.isFinite(first.distanceMeters)).toBe(true);
+    expect(typeof first!.id).toBe('string');
+    expect(typeof first!.name).toBe('string');
+    expect(typeof first!.country).toBe('string');
+    expect(Number.isFinite(first!.distanceMeters)).toBe(true);
   }, 30_000);
 
   it('a course file still imports into a usable route', async () => {
