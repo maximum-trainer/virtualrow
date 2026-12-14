@@ -16,7 +16,7 @@ interface RaceRoomLike {
   handleUpgrade(userId: string, raceId: string): Promise<unknown>;
   webSocketMessage(ws: unknown, msg: string): Promise<void>;
 }
-type RaceRoomCtor = new (state: unknown, env: Record<string, never>, now: () => number) => RaceRoomLike;
+type RaceRoomCtor = new (state: unknown, env: Record<string, never>, now: () => number, random?: () => number) => RaceRoomLike;
 
 const ROOM_MODULE = '../../../workers/api/src/race/raceRoom';
 const loadRaceRoom = async (): Promise<RaceRoomCtor> => {
@@ -79,9 +79,10 @@ const SCRIPT: Script = [
   [-1500, 'bot:1', 0, null],
   [-1500, 'bot:2', 3, null],
   [-1200, 'h', 10, null],
-  [1000, 'bot:1', 5, 100],
-  [1000, 'bot:2', 7.5, 110],
-  [1100, 'h', 14, 120],
+  // #1411 FR5 — first readings inside a standing start (≤ 3 m at 1 s).
+  [1000, 'bot:1', 2.5, 100],
+  [1000, 'bot:2', 5.5, 110],
+  [1100, 'h', 12.5, 120],
   [2000, 'bot:1', 10, 100],
   [2050, 'bot:2', 12, 110],
   [3000, 'bot:1', 900, 100], // rejected: impossible distance
@@ -104,20 +105,24 @@ const runWorker = async (kind: 'regatta' | 'head'): Promise<Record<string, unkno
   const state = new FakeState();
   // No D1: the room plays the session it holds in storage.
   state.data.set('session', newSession({ raceId: RACE, kind, distanceM: 100, handicaps: false, hostId: 'h' }, ENTRIES));
-  const room = new RaceRoom(state, {}, () => now);
+  // #1411 — the same "Attention" to "Go" interval on both sides (3 s).
+  const room = new RaceRoom(state, {}, () => now, () => 0.5);
   const sockets = new Map<string, FakeSocket>();
   for (const e of ENTRIES) {
     await room.handleUpgrade(e.id, RACE);
     sockets.set(e.id, state.getWebSockets().at(-1)!);
   }
   const say = (id: string, msg: unknown) => room.webSocketMessage(sockets.get(id)!, JSON.stringify(msg));
+  // #1411 FR1 — every crew reports ready (the bench's crews are ready from the start).
+  for (const e of ENTRIES) await say(e.id, { kind: 'ready' });
   await say('h', { kind: 'start' });
   const go = now + START_LEAD_MS;
   for (const [dt, id, metres, pace] of SCRIPT) {
     now = go + dt;
     await say(id, { kind: 'reading', metres, paceSPer500: pace });
   }
-  return sockets.get('h')!.states().slice(1); // drop the greeting before the start
+  // Drop the greeting and the ready marks before the start.
+  return sockets.get('h')!.states().slice(1 + ENTRIES.length);
 };
 
 const runLocal = (kind: 'regatta' | 'head'): Record<string, unknown>[] => {
@@ -128,6 +133,7 @@ const runLocal = (kind: 'regatta' | 'head'): Record<string, unknown>[] => {
     ],
     youId: 'h',
     now: () => now,
+    random: () => 0.5,
     // No bot ticks: the script is the only source of readings.
     setInterval: () => setTimeout(() => undefined, 0),
     clearInterval: () => undefined,

@@ -183,7 +183,7 @@ export function createHandler(deps: HandlerDeps) {
       const now = deps.now();
       const userId = await upsertUser(env.DB, athlete, now);
       if (!raceId && !sub && request.method === 'POST') return createRace(env.DB, userId, request, now);
-      if (raceId && !sub && request.method === 'GET') return getRace(env.DB, userId, raceId);
+      if (raceId && !sub && request.method === 'GET') return getRace(env.DB, userId, raceId, now);
       if (raceId && sub === '/entries' && request.method === 'POST') {
         const res = await joinRace(env.DB, userId, athlete.name, raceId, request, now);
         // #1402 (RR-05) FR1 — tell the room, so the lobby lists the new crew at once.

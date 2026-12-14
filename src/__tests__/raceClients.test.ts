@@ -124,6 +124,14 @@ describe('raceRoomClient (#1143 FR1)', () => {
     expect(ws.sent.filter((m) => m['kind'] === 'reading').map((m) => m['metres'])).toEqual([10, 12]);
     conn.start();
     expect(ws.sent.at(-1)).toEqual({ kind: 'start' });
+    // #1411 (RR-14) FR1, FR7 — ready and the host's recall; FR7/FR8 events reach the store.
+    conn.ready();
+    expect(ws.sent.at(-1)).toEqual({ kind: 'ready' });
+    conn.recall();
+    expect(ws.sent.at(-1)).toEqual({ kind: 'recall' });
+    ws.reply({ kind: 'recalled' });
+    ws.reply({ kind: 'host-changed', hostId: 'b' });
+    expect(events.slice(-2)).toEqual([{ kind: 'recalled' }, { kind: 'host-changed', hostId: 'b' }]);
   });
 });
 

@@ -1,7 +1,8 @@
 // #1143 — the RaceRoom DO: clock probe, host start, readings fan-out, D1 outcome.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RaceRoom, parseClientMessage } from '../src/race/raceRoom';
-import { START_LEAD_MS } from '../src/race/raceSession';
+import { HOST_AWAY_MS, START_LEAD_MS } from '../src/race/raceSession';
+import { GO_INTERVAL_MAX_MS, GO_INTERVAL_MIN_MS, GO_TO_START_MS } from '../../../src/lib/domain/race';
 import { migratedDb } from './helpers/sqliteD1';
 import type { DatabaseSync } from 'node:sqlite';
 
@@ -71,8 +72,9 @@ beforeEach(() => {
 
 const room = () => {
   const state = new FakeState();
+  // #1411 — a fixed "Attention" to "Go" interval (3 s) so "Go" is known to the tests.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const r = new RaceRoom(state as any, { DB: db }, () => now);
+  const r = new RaceRoom(state as any, { DB: db }, () => now, () => 0.5);
   return { r, state };
 };
 
@@ -105,7 +107,9 @@ describe('#1143 RaceRoom', () => {
     await say(r, ada, { kind: 'start' });
     expect(ada.frames('state').at(-1)!['goAtMs']).toBeNull();
     await say(r, host, { kind: 'start' });
-    expect(ada.frames('state').at(-1)!['goAtMs']).toBe(now + START_LEAD_MS);
+    // #1411 FR3 — "Attention" is told; "Go" only once it is set.
+    expect(ada.frames('state').at(-1)!['goAtMs']).toBeNull();
+    expect(ada.frames('state').at(-1)!['attentionAtMs']).toBe(now + GO_TO_START_MS);
     const row = raw.prepare('SELECT state, go_at_ms FROM races WHERE id = ?').get(RACE) as { state: string; go_at_ms: number };
     expect(row).toEqual({ state: 'racing', go_at_ms: now + START_LEAD_MS });
     expect((raw.prepare('SELECT lane FROM race_entries').get() as { lane: number }).lane).toBe(1);
@@ -122,7 +126,8 @@ describe('#1143 RaceRoom', () => {
     // #1398 — readings keep coming (a 99 s silence would make Ada DNS / DNF).
     for (let t = 1; t <= 98; t++) {
       now = go + t * 1000;
-      await say(r, ada, { kind: 'reading', metres: t * 5, paceSPer500: 100 });
+      // #1411 FR5 — 3 m at 1 s: inside a standing start.
+      await say(r, ada, { kind: 'reading', metres: t * 5 - 2, paceSPer500: 100 });
     }
     now = go + 99_000;
     await say(r, ada, { kind: 'reading', metres: 495, paceSPer500: 100 });
@@ -154,8 +159,8 @@ describe('#1143 RaceRoom', () => {
     await say(r, xan, { kind: 'reading', metres: 0, paceSPer500: null });
     for (let t = 1; t <= 101; t++) {
       now = go + t * 1000;
-      await say(r, ada, { kind: 'reading', metres: t * 5, paceSPer500: 100 });
-      if (t === 1) await say(r, xan, { kind: 'reading', metres: 4, paceSPer500: 120 });
+      await say(r, ada, { kind: 'reading', metres: t * 5 - 2, paceSPer500: 100 });
+      if (t === 1) await say(r, xan, { kind: 'reading', metres: 3, paceSPer500: 120 });
     }
     // Xan has been silent since go + 1 s: the alarm is set for go + 61 s and has passed.
     expect(host.frames('finish')).toHaveLength(1);
@@ -172,7 +177,8 @@ describe('#1143 RaceRoom', () => {
     const host = await join(r, state, 'h');
     await say(r, host, { kind: 'start' });
     const go = now + START_LEAD_MS;
-    expect(state.alarmAt).toBe(go + 30_000);
+    // #1411 FR3 — the room wakes for "Attention" first, then "Go", then the DNS clock.
+    expect(state.alarmAt).toBe(now + GO_TO_START_MS);
     for (const ws of state.getWebSockets()) ws.close();
     now = go + 30_000;
     await r.alarm();
@@ -216,12 +222,12 @@ describe('#1143 RaceRoom', () => {
     now = go - 100;
     await say(r, ada, { kind: 'reading', metres: 0, paceSPer500: null });
     now = go + 1000;
-    await say(r, ada, { kind: 'reading', metres: 5, paceSPer500: 100, spm: 34, strokePhase: 0.5, driveRatio: 0.4 });
+    await say(r, ada, { kind: 'reading', metres: 3, paceSPer500: 100, spm: 34, strokePhase: 0.5, driveRatio: 0.4 });
     const crew = () => (host.frames('state').at(-1)!['crews'] as Record<string, unknown>[]).find((c) => c['id'] === 'a')!;
     expect(crew()['stroke']).toEqual({ spm: 34, strokePhase: 0.5, driveRatio: 0.4, atMs: now });
     now = go + 2000;
-    await say(r, ada, { kind: 'reading', metres: 10, paceSPer500: 100, spm: 400, strokePhase: 7, driveRatio: -1 });
-    expect(crew()['metres']).toBe(10);
+    await say(r, ada, { kind: 'reading', metres: 8, paceSPer500: 100, spm: 400, strokePhase: 7, driveRatio: -1 });
+    expect(crew()['metres']).toBe(8);
     expect((crew()['stroke'] as { atMs: number }).atMs).toBe(go + 1000);
   });
 
@@ -289,6 +295,70 @@ describe('#1143 RaceRoom', () => {
     raw.exec(`INSERT INTO race_entries (race_id, user_id, display_name, joined_at) VALUES ('${RACE}', 'x', 'Xan', 1)`);
     await r.entriesChanged(RACE);
     expect((host.frames('state').at(-1)!['crews'] as { id: string }[]).map((c) => c.id)).toEqual(['a', 'x']);
+  });
+
+  describe('#1411 (RR-14) a fair start', () => {
+    it('parses ready and recall; a start never carries the client\'s interval', () => {
+      expect(parseClientMessage({ kind: 'ready' })).toEqual({ kind: 'ready' });
+      expect(parseClientMessage({ kind: 'recall' })).toEqual({ kind: 'recall' });
+      expect(parseClientMessage({ kind: 'start', intervalMs: 2000 })).toEqual({ kind: 'start' });
+    });
+
+    it('the room draws the interval: "Go" 2–4 s after "Attention"', async () => {
+      for (const u of [0, 0.999]) {
+        raw.exec(`UPDATE races SET state = 'open', go_at_ms = NULL`);
+        const state = new FakeState();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const r = new RaceRoom(state as any, { DB: db }, () => now, () => u);
+        const host = await join(r, state, 'h');
+        await say(r, host, { kind: 'start' });
+        const goAt = (raw.prepare('SELECT go_at_ms FROM races').get() as { go_at_ms: number }).go_at_ms;
+        expect(goAt - now - GO_TO_START_MS).toBe(u === 0 ? GO_INTERVAL_MIN_MS : Math.round(GO_INTERVAL_MIN_MS + 0.999 * (GO_INTERVAL_MAX_MS - GO_INTERVAL_MIN_MS)));
+      }
+    });
+
+    it('ready marks survive the re-read of the entries before the start; a not-ready crew is DNS', async () => {
+      raw.exec(`INSERT INTO race_entries (race_id, user_id, display_name, joined_at) VALUES ('${RACE}', 'x', 'Xan', 1)`);
+      const { r, state } = room();
+      const host = await join(r, state, 'h');
+      const ada = await join(r, state, 'a');
+      await join(r, state, 'x');
+      await say(r, ada, { kind: 'ready' });
+      await say(r, host, { kind: 'ping', sentMs: 1 });
+      const crews = () => host.frames('state').at(-1)!['crews'] as Record<string, unknown>[];
+      expect(crews().map((c) => [c['id'], c['ready']])).toEqual([['a', true], ['x', false]]);
+      await say(r, host, { kind: 'start' });
+      expect(host.frames('dns')).toEqual([{ kind: 'dns', crewId: 'x' }]);
+      expect(raw.prepare("SELECT status, lane FROM race_entries WHERE user_id = 'x'").get()).toEqual({ status: 'dns', lane: null });
+    });
+
+    it('FR7 — the host\'s recall opens the race again in D1', async () => {
+      const { r, state } = room();
+      const host = await join(r, state, 'h');
+      const ada = await join(r, state, 'a');
+      await say(r, host, { kind: 'start' });
+      now += 5000;
+      await say(r, host, { kind: 'recall' });
+      expect(ada.frames('recalled')).toHaveLength(1);
+      expect(raw.prepare('SELECT state, go_at_ms FROM races').get()).toEqual({ state: 'open', go_at_ms: null });
+      expect(ada.frames('state').at(-1)!['attentionAtMs']).toBeNull();
+    });
+
+    it('FR8 — the host away 30 s before the start: the earliest entrant hosts, in D1 too', async () => {
+      const { r, state } = room();
+      const host = await join(r, state, 'h');
+      const ada = await join(r, state, 'a');
+      host.close();
+      await r.webSocketClose(host as unknown as WebSocket, 1000, 'bye');
+      expect(state.alarmAt).toBe(now + HOST_AWAY_MS);
+      now += HOST_AWAY_MS;
+      await r.alarm();
+      expect(ada.frames('host-changed')).toEqual([{ kind: 'host-changed', hostId: 'a' }]);
+      expect(ada.frames('state').at(-1)!['hostId']).toBe('a');
+      expect(raw.prepare('SELECT host_user_id FROM races').get()).toEqual({ host_user_id: 'a' });
+      await say(r, ada, { kind: 'start' });
+      expect(ada.frames('state').at(-1)!['attentionAtMs']).toBe(now + GO_TO_START_MS);
+    });
   });
 });
 

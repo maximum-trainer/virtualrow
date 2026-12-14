@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  STAKEBOAT_STERN_METRES,
   courseFurniture,
   DISTANCE_BUOY_COLOURS,
   DISTANCE_POST_INTERVAL_METERS,
@@ -351,7 +352,8 @@ describe('#1410 (RR-13) raceCourseFurniture — the race distance is marked, not
     expect(at('a13-finish-gantry-leg')).toEqual([2000 / 6000, 2000 / 6000]);
     expect(at('a06-finish-tower')).toEqual([2000 / 6000, 2000 / 6000]);
     expect(items.filter((f) => f.kind === 'buoy-line' && f.colours === FINISH_BUOY_COLOURS).map((f) => f.progress)).toEqual([2000 / 6000, 2000 / 6000]);
-    expect(at('a05-stakeboat-platform')).toEqual([0, 0]);
+    // Two afloat beside the start, and (#1411 FR6) one behind each lane.
+    expect(at('a05-stakeboat-platform')).toEqual([0, 0, 0, 0, 0]);
     // Boards every 500 m of the race, none on the finish line.
     expect(at('a07-distance-marker-post').map((p) => Math.round(p * 6000))).toEqual([500, 1000, 1500]);
     const placed = placeFurniture({ curve: sixK(), routeMeters: 6000, shoreHalfWidth: () => 30, course: items });
@@ -396,5 +398,25 @@ describe('#1410 (RR-13) raceCourseFurniture — the race distance is marked, not
   it('caps the course at the route and marks nothing for a broken input', () => {
     expect(raceCourseFurniture(0, { distanceM: 2000, kind: 'head' })).toEqual([]);
     expect(raceCourseFurniture(1500, { distanceM: 2000, kind: 'head' }).find((f) => f.id === 'a13-finish-gantry-leg')!.progress).toBe(1);
+  });
+});
+
+describe('#1411 (RR-14) FR6 — a stake-boat at every regatta lane\'s stern', () => {
+  it('sits on each lane centre, STAKEBOAT_STERN_METRES behind the start line, facing down the course', () => {
+    const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -2000)], false);
+    const course = raceCourseFurniture(2000, { distanceM: 1000, kind: 'regatta', laneCentresM: [-6, 0, 6] });
+    const placed = placeFurniture({ curve, routeMeters: 2000, course }).filter((p) => p.id === 'a05-stakeboat-platform' && p.kind === 'buoy');
+    expect(placed).toHaveLength(3);
+    const xs = placed.map((p) => Math.abs(p.position[0])).sort((a, b) => a - b);
+    expect(xs[0]).toBeCloseTo(0, 6);
+    expect(xs[1]).toBeCloseTo(6, 6);
+    expect(xs[2]).toBeCloseTo(6, 6);
+    // The route runs to -z: behind the start is +z.
+    for (const p of placed) expect(p.position[2]).toBeCloseTo(STAKEBOAT_STERN_METRES, 6);
+  });
+
+  it('a head race has no lane stake-boats', () => {
+    const course = raceCourseFurniture(2000, { distanceM: 1000, kind: 'head' });
+    expect(course.filter((f) => f.id === 'a05-stakeboat-platform' && f.kind === 'buoy')).toEqual([]);
   });
 });

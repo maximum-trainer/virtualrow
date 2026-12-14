@@ -2,6 +2,12 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   ATTENTION_LEAD_MS,
+  GO_INTERVAL_MAX_MS,
+  GO_INTERVAL_MIN_MS,
+  clampGoInterval,
+  goIntervalMs,
+  isFlyingStart,
+  standingStartMaxMetres,
   FALSE_START_INITIAL,
   MAX_LANES,
   PEAK_SPEED_MPS,
@@ -513,3 +519,37 @@ describe('#1410 (RR-13) FR4 — the finish', () => {
     expect(formatRaceTime(59.96)).toBe('1:00.0');
   });
 });
+
+describe('#1411 (RR-14) a start that cannot be anticipated, and a standing start', () => {
+  it('FR3 — the interval to "Go" is always 2.0–4.0 s, whatever the draw', () => {
+    fc.assert(
+      fc.property(fc.double({ noNaN: false }), (u) => {
+        const ms = goIntervalMs(u);
+        return ms >= GO_INTERVAL_MIN_MS && ms <= GO_INTERVAL_MAX_MS;
+      }),
+    );
+    expect(goIntervalMs(0)).toBe(GO_INTERVAL_MIN_MS);
+    expect(goIntervalMs(0.5)).toBe(3000);
+    expect(clampGoInterval(1)).toBe(GO_INTERVAL_MIN_MS);
+    expect(clampGoInterval(Number.NaN)).toBe(ATTENTION_LEAD_MS);
+  });
+
+  it('FR5 — the standing-start law: ½ · 4 m/s² · t² + 1 m; more is a flying start', () => {
+    expect(standingStartMaxMetres(1)).toBe(3);
+    expect(isFlyingStart(1, 6)).toBe(true);
+    expect(isFlyingStart(1, 3)).toBe(false);
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 60, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (t, k) =>
+        // Never a flying start at or under the law; always one past it.
+        !isFlyingStart(t, k * standingStartMaxMetres(t)) && isFlyingStart(t, standingStartMaxMetres(t) + 0.01),
+      ),
+    );
+  });
+
+  it('FR3 — "Attention" from the room\'s time when given, else 3 s before "Go"', () => {
+    expect(startPhase(10_000, 6_500, 6_000)).toBe('attention');
+    expect(startPhase(10_000, 6_500)).toBe('waiting');
+    expect(startPhase(10_000, 10_000, 6_000)).toBe('go');
+  });
+});
+

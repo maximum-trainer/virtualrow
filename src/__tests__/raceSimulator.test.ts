@@ -41,7 +41,9 @@ describe('startSimulatedRace / endSimulatedRace (#1414)', () => {
     vi.advanceTimersByTime(10);
     expect(store.live?.crews).toHaveLength(6);
     store.start();
-    expect(store.goAtMs).not.toBeNull();
+    // #1411 FR3 — the start is called; "Go" is told only once it is set.
+    expect(store.started).toBe(true);
+    expect(store.state).toBe('racing');
 
     endSimulatedRace(store);
     expect(store.simulated).toBe(false);
