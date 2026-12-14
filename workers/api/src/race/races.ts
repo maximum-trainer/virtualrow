@@ -39,6 +39,10 @@ export interface RaceRow {
   public?: number;
   /** #1430 FR2 — server time the room starts the race itself, NULL for a host's start. */
   scheduled_at_ms?: number | null;
+  /** #1431 (RR-15b) FR4 — a race of an event's round. */
+  event_id?: string | null;
+  round?: 'heat' | 'semi' | 'final' | null;
+  round_index?: number | null;
 }
 
 export interface EntryRow {
@@ -84,6 +88,8 @@ export interface RaceView {
   public: boolean;
   /** #1430 FR2 — when the room starts the race itself, null for a host's start. */
   scheduledAtMs: number | null;
+  /** #1431 FR4 — the event, round and race in the round this race is, null for a race of its own. */
+  event: { id: string; round: 'heat' | 'semi' | 'final'; index: number } | null;
   /** The caller's own crew id, so the client can find itself. */
   you: string;
 }
@@ -110,10 +116,10 @@ export interface EntryView {
 export type EntryStatus = 'finished' | 'dns' | 'dnf' | 'excluded';
 const isEntryStatus = (v: unknown): v is EntryStatus => v === 'finished' || v === 'dns' || v === 'dnf' || v === 'excluded';
 
-const ROUTE_ID = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/;
+export const ROUTE_ID = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/;
 export const RACE_ID = /^[0-9a-f-]{36}$/;
 
-async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+export async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   const text = await request.text();
   if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return null;
   try {
@@ -124,7 +130,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
   }
 }
 
-const cleanName = (v: unknown, fallback: string): string => {
+export const cleanName = (v: unknown, fallback: string): string => {
   const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) : '';
   return s || fallback;
 };
@@ -191,6 +197,7 @@ const view = (race: RaceRow, entries: EntryRow[], you: string, now: number): Rac
   pursuit: race.pursuit === 1,
   public: race.public === 1,
   scheduledAtMs: race.state === 'open' ? race.scheduled_at_ms ?? null : null,
+  event: race.event_id && race.round ? { id: race.event_id, round: race.round, index: race.round_index ?? 0 } : null,
   you,
 });
 
@@ -312,6 +319,10 @@ export async function joinRace(db: D1Database, userId: string, fallbackName: str
   const loaded = await loadRace(db, raceId);
   if (!loaded) return Response.json({ error: 'unknown-race' }, { status: 404 });
   if (loaded.race.state !== 'open') return Response.json({ error: 'race-closed' }, { status: 409 });
+  // #1431 FR1 — a round of an event is rowed by the crews the round drew, no one else.
+  if (loaded.race.event_id && !loaded.entries.some((e) => e.user_id === userId)) {
+    return Response.json({ error: 'event-race' }, { status: 403 });
+  }
   const body = await readBody(request);
   if (!body) return Response.json({ error: 'invalid-body' }, { status: 400 });
   const scullClass = body['scullClass'] ?? null;
