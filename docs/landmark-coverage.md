@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 0 authored, 0 typed, 0 generic, 0 missing.
+Totals: 0 authored, 3 typed, 7 generic, 48 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
@@ -53,7 +53,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 49 | Potomac R - 14th St to Key | no bundle or no coverage yet | | | |
 | 50 | Prygl 6k | no bundle or no coverage yet | | | |
 | 51 | Uherské Hradiště | no bundle or no coverage yet | | | |
-| 53 | Kalfje - Hoop | no bundle or no coverage yet | | | |
+| 53 | Kalfje - Hoop | 0 | 3 | 2 | 48 |
 | 56 | WRMR - NBP | no bundle or no coverage yet | | | |
 | 57 | Head of Prague | no bundle or no coverage yet | | | |
 | 58 | Hodonin 1k | no bundle or no coverage yet | | | |
@@ -65,7 +65,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 72 | NBP 2K Sprint | no bundle or no coverage yet | | | |
 | 73 | Battle of the Bridges | no bundle or no coverage yet | | | |
 | 78 | Griggs Reservoir - Bridge to Bridge | no bundle or no coverage yet | | | |
-| 79 | Griggs Reservoir - Timmy to SBC 7k | no bundle or no coverage yet | | | |
+| 79 | Griggs Reservoir - Timmy to SBC 7k | 0 | 0 | 1 | 0 |
 | 80 | Griggs Reservoir - Speakmon Regatta | no bundle or no coverage yet | | | |
 | 84 | Foster City Lagoon - Head of the Lagoon | no bundle or no coverage yet | | | |
 | 85 | Hoover Reservoir 1K - Hoover Resevoir 1K | no bundle or no coverage yet | | | |
@@ -73,14 +73,14 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 88 | Mission Bay GPS Speed Order | no bundle or no coverage yet | | | |
 | 90 | HOTS - June GPS Speed Order - Rev B - HOTS | no bundle or no coverage yet | | | |
 | 93 | Fish Creek 2K | no bundle or no coverage yet | | | |
-| 94 | Fish Creek 1K | no bundle or no coverage yet | | | |
+| 94 | Fish Creek 1K | 0 | 0 | 1 | 0 |
 | 95 | Lake Nockamixon Stake Race | no bundle or no coverage yet | | | |
 | 96 | Lake Nockamixon 6K home | no bundle or no coverage yet | | | |
 | 97 | Charles River - DeWolfe to Soldiers Field - Rev B - DeWolfe to Soldiers Field Rev B | no bundle or no coverage yet | | | |
 | 99 | Lake Quinsigamond - Wormtown Chase | no bundle or no coverage yet | | | |
 | 102 | Fish Creek B2B Rev D | no bundle or no coverage yet | | | |
 | 104 | Seekonk North Stake Race Rev A | no bundle or no coverage yet | | | |
-| 106 | HOTS Stake Race A - HOTS Stake Race | no bundle or no coverage yet | | | |
+| 106 | HOTS Stake Race A - HOTS Stake Race | 0 | 0 | 1 | 0 |
 | 107 | Schuylkill River Sprint | no bundle or no coverage yet | | | |
 | 109 | HOTS Stake Race Rev B | no bundle or no coverage yet | | | |
 | 114 | Head of the Cuyahoga | no bundle or no coverage yet | | | |
@@ -146,12 +146,12 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 219 | Seekonk R - TOTS II Course | no bundle or no coverage yet | | | |
 | 227 | Seekonk R TOTS TT - TOTS TT | no bundle or no coverage yet | | | |
 | 228 | Seekonk R - TOTS II Course | no bundle or no coverage yet | | | |
-| 229 | Seekonk R - TOTS II Course | no bundle or no coverage yet | | | |
+| 229 | Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
 | 230 | Seekonk R - TOTS TT | no bundle or no coverage yet | | | |
 | 231 | Seekonk R - TOTS TT | no bundle or no coverage yet | | | |
 | 232 | HOTS Red Bridge to 18 to Red Bridge - Untitled project | no bundle or no coverage yet | | | |
 | 233 | HOTS Stake race Aug 9 - Untitled project | no bundle or no coverage yet | | | |
-| 234 | HOTS Stake Race 8 2025 - Untitled project | no bundle or no coverage yet | | | |
+| 234 | HOTS Stake Race 8 2025 - Untitled project | 0 | 0 | 1 | 0 |
 | 236 | Tiber Upstream - Head of the Charles | no bundle or no coverage yet | | | |
 | 237 | Tiber Upstream - Head of the Lake | no bundle or no coverage yet | | | |
 | 238 | Tiber Upstream - Tail of the Lake | no bundle or no coverage yet | | | |
@@ -181,4 +181,92 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 272 | Thyro 2k - Voorbij Zwaaikom tot Lonnekerspoorbrug - Thyro 2k - Zwaaikom - Lonnekerspoorbrug | no bundle or no coverage yet | | | |
 | 273 | Twentekanaal 1km | no bundle or no coverage yet | | | |
 | 276 | 2026 RCRC Gold Skiff V2 | no bundle or no coverage yet | | | |
+
+## 53 Kalfje - Hoop
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 430 | historic | Monument Rozenoord | missing |  |  |
+| 901 | historic | way/277316780 | missing |  |  |
+| 982 | bridge | Zuidelijke Ringspoorbaan | typed | c04-bridge-rail-girder |  |
+| 1002 | bridge | Zuidelijke Ringspoorbaan | typed | c04-bridge-rail-girder |  |
+| 1051 | bridge | Ringweg-Zuid | generic | c02-bridge-road-concrete |  |
+| 1064 | historic | Rozenoord | missing |  |  |
+| 1555 | historic | Manfred Langer | missing |  |  |
+| 1772 | rowing-club | Roeivereniging Willem III | missing |  |  |
+| 1819 | rowing-club | Roeivereniging Skøll | missing |  |  |
+| 1905 | rowing-club | Roeivereniging Poseidon | missing |  |  |
+| 2114 | bridge | Utrechtsebrug | generic | c02-bridge-road-concrete |  |
+| 2156 | historic | Martin Luther King | missing |  |  |
+| 2271 | tall-building | way/279859683 | missing |  |  |
+| 2470 | tall-building | way/44898212 | missing |  |  |
+| 2578 | rowing-club | Roeivereniging RIC | missing |  |  |
+| 2634 | tall-building | way/483584092 | missing |  |  |
+| 2660 | tall-building | HAUT | missing |  |  |
+| 2768 | tower | node/599590625 | missing |  |  |
+| 2807 | tall-building | way/548209480 | missing |  |  |
+| 2863 | tall-building | way/279842056 | missing |  |  |
+| 2936 | tower | node/599590627 | missing |  |  |
+| 2958 | tower | node/599589682 | missing |  |  |
+| 3013 | tower | node/599588661 | missing |  |  |
+| 3013 | tower | node/599588680 | missing |  |  |
+| 3013 | tower | Rembrandttoren | missing |  |  |
+| 3026 | tower | node/599590634 | missing |  |  |
+| 3028 | tower | node/599590635 | missing |  |  |
+| 3030 | tall-building | Rivierstaete | missing |  |  |
+| 3034 | tower | node/599588134 | missing |  |  |
+| 3035 | tower | node/599588110 | missing |  |  |
+| 3035 | tower | node/599588135 | missing |  |  |
+| 3037 | tower | node/599590666 | missing |  |  |
+| 3037 | tower | node/599612443 | missing |  |  |
+| 3039 | tower | node/599590667 | missing |  |  |
+| 3158 | tall-building | Leeuwenburg | missing |  |  |
+| 3167 | tower | node/599590626 | missing |  |  |
+| 3341 | bridge | Berlagebrug | typed | c04-bridge-rail-girder |  |
+| 3383 | boathouse | way/976907379 | missing |  |  |
+| 3394 | rowing-club | Roeicentrum Berlagebrug | missing |  |  |
+| 3479 | rowing-club | ASR Nereus | missing |  |  |
+| 3486 | rowing-club | A.S.R. Nereus | missing |  |  |
+| 3737 | historic | 66 van Egters | missing |  |  |
+| 3838 | tall-building | Wibautveste | missing |  |  |
+| 3865 | tall-building | way/278086453 | missing |  |  |
+| 3866 | tower | node/599590713 | missing |  |  |
+| 3867 | tower | node/599590712 | missing |  |  |
+| 4102 | worship | Theosophische Vereniging | missing |  |  |
+| 4159 | tower | node/599588696 | missing |  |  |
+| 4159 | tower | node/599590665 | missing |  |  |
+| 4159 | tower | node/599590705 | missing |  |  |
+| 4159 | tower | node/599590706 | missing |  |  |
+| 4159 | rowing-club | Roeivereniging De Hoop | missing |  |  |
+| 4159 | worship | Arrahman | missing |  |  |
+
+## 79 Griggs Reservoir - Timmy to SBC 7k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1455 | bridge | Hayden Run Road | generic | c02-bridge-road-concrete |  |
+
+## 94 Fish Creek 1K
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1124 | rowing-club | Saratoga Rowing Association | generic | d-osm-residential-small |  |
+
+## 106 HOTS Stake Race A - HOTS Stake Race
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2403 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 229 Seekonk R - TOTS II Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4472 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 234 HOTS Stake Race 8 2025 - Untitled project
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4791 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
 
