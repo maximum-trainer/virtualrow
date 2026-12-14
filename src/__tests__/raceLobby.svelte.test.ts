@@ -77,4 +77,19 @@ describe('RaceLobby.svelte (#1143)', () => {
     await rerender(props(store, { onRide }));
     expect(onRide).toHaveBeenCalled();
   });
+
+  it('#1398 FR6 — the host can call the race off; others cannot', async () => {
+    const hosted = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await hosted.load('r1');
+    const abandon = vi.spyOn(hosted, 'abandon').mockImplementation(() => undefined);
+    const v = render(RaceLobby, props(hosted, { raceId: 'r1' }));
+    await fireEvent.click(v.getByTestId('race-abandon'));
+    expect(abandon).toHaveBeenCalledOnce();
+    v.unmount();
+    const guest = new RaceStore({ api: api(race()), connect: null });
+    await guest.load('r1');
+    const g = render(RaceLobby, props(guest, { raceId: 'r1' }));
+    expect(g.queryByTestId('race-abandon')).toBeNull();
+  });
 });
+

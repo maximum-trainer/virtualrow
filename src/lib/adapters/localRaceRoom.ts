@@ -97,7 +97,8 @@ interface BotState {
 
 const raceIdFor = (n: number): string => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 
-const raceState = (s: RaceSession): RaceState => (s.finished ? 'finished' : s.goAtMs !== null ? 'racing' : 'open');
+const raceState = (s: RaceSession): RaceState =>
+  s.abandoned ? 'abandoned' : s.finished ? 'finished' : s.goAtMs !== null ? 'racing' : 'open';
 
 const entryFor = (s: RaceSession, e: CrewEntry): RaceEntry => {
   const c = s.crews.find((x) => x.id === e.id);
@@ -112,6 +113,7 @@ const entryFor = (s: RaceSession, e: CrewEntry): RaceEntry => {
     excluded: c?.excluded ?? false,
     finishSeconds: c?.finishSeconds ?? null,
     adjustedSeconds: c?.adjustedSeconds ?? null,
+    status: !c ? null : c.excluded ? 'excluded' : c.finishSeconds !== null ? 'finished' : c.outcome,
   };
 };
 
@@ -156,10 +158,12 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     if (userId === youId) emit(r, out.toSender);
     emit(r, out.broadcast);
     if (out.started) startBots(r);
-    if (r.session.finished) stopBots(r);
+    if (r.session.finished || r.session.abandoned) stopBots(r);
   };
 
   const botTick = (r: LocalRace): void => {
+    // #1398 — the room's clocks (DNS, DNF, time limit), as the DO's alarm judges them.
+    step(r, '', { kind: 'tick' });
     const t = now();
     for (const [id, bot] of r.bots) {
       const crew = r.session.crews.find((c) => c.id === id);
@@ -286,6 +290,9 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
       },
       start: () => {
         if (open) step(r, youId, { kind: 'start' });
+      },
+      abandon: () => {
+        if (open) step(r, youId, { kind: 'abandon' });
       },
       close() {
         open = false;

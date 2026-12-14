@@ -25,12 +25,16 @@ export interface RaceCrewSnapshot {
   readonly adjustedSeconds: number | null;
   readonly falseStarts: number;
   readonly excluded: boolean;
+  /** #1398 (RR-01) — did not start / did not finish. */
+  readonly outcome?: 'dns' | 'dnf' | null;
 }
 
 export interface RaceRoomState {
   readonly serverMs: number;
   readonly goAtMs: number | null;
   readonly finished: boolean;
+  /** #1398 FR6 — the host called the race off. */
+  readonly abandoned?: boolean;
   readonly crews: readonly RaceCrewSnapshot[];
   readonly standings: readonly Standing[];
 }
@@ -39,7 +43,10 @@ export type RaceRoomEvent =
   | { readonly kind: 'false-start'; readonly crewId: string; readonly count: number; readonly excluded: boolean; readonly goAtMs: number | null }
   | { readonly kind: 'rejected'; readonly crewId: string; readonly reason: string }
   | { readonly kind: 'finish'; readonly crewId: string; readonly finishSeconds: number; readonly adjustedSeconds: number | null }
-  | { readonly kind: 'race-finished' };
+  | { readonly kind: 'race-finished' }
+  | { readonly kind: 'dns'; readonly crewId: string }
+  | { readonly kind: 'dnf'; readonly crewId: string }
+  | { readonly kind: 'race-abandoned' };
 
 type WsCtor = new (url: string, protocols?: string | string[]) => WebSocketLike;
 
@@ -63,8 +70,12 @@ export interface RaceRoomConnection {
   clockErrorMs(): number | null;
   sendReading(metres: number, paceSPer500: number | null): void;
   start(): void;
+  /** #1398 FR6 — the host calls the race off. */
+  abandon(): void;
   close(): void;
 }
+
+const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned']);
 
 const isState = (v: Record<string, unknown>): boolean => v['kind'] === 'state' && Array.isArray(v['crews']);
 
@@ -118,7 +129,7 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
       for (const l of stateListeners) l(state);
       return;
     }
-    if (m['kind'] === 'false-start' || m['kind'] === 'rejected' || m['kind'] === 'finish' || m['kind'] === 'race-finished') {
+    if (RACE_EVENT_KINDS.has(m['kind'])) {
       for (const l of eventListeners) l(m as unknown as RaceRoomEvent);
     }
   });
@@ -148,6 +159,7 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
       send({ kind: 'reading', metres, paceSPer500 });
     },
     start: () => send({ kind: 'start' }),
+    abandon: () => send({ kind: 'abandon' }),
     close() {
       if (closed) return;
       closed = true;

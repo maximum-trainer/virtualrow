@@ -26,6 +26,8 @@ export interface RaceEntry {
   readonly excluded: boolean;
   readonly finishSeconds: number | null;
   readonly adjustedSeconds: number | null;
+  /** #1398 (RR-01) — 'finished' | 'dns' | 'dnf' | 'excluded', null while racing. */
+  readonly status?: 'finished' | 'dns' | 'dnf' | 'excluded' | null;
 }
 
 export interface Race {

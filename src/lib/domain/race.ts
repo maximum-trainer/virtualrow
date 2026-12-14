@@ -194,7 +194,24 @@ export interface CrewProgress {
   /** Head race: seconds after the first crew's start that this crew started. */
   readonly startOffsetSeconds?: number;
   readonly excluded?: boolean;
+  /** #1398 (RR-01) — did not start / did not finish: placed after the racing crews, without a position. */
+  readonly outcome?: CrewOutcome | null;
 }
+
+/** #1398 (RR-01) — a crew that never started (DNS) or stopped before the line (DNF). */
+export type CrewOutcome = 'dns' | 'dnf';
+
+/** FR1 — a crew with no accepted reading this long after its own "Go" did not start. */
+export const DNS_AFTER_MS = 30_000;
+/** FR2 — a started crew silent this long did not finish. */
+export const DNF_SILENCE_MS = 60_000;
+/** FR3 — the slowest pace the time limit allows for: 2.5 m/s, three times over. */
+export const TIME_LIMIT_SPEED_MPS = 2.5;
+export const TIME_LIMIT_FLOOR_MS = 10 * 60_000;
+
+/** FR3 — the race closes this long after the last crew's "Go": max(10 min, 3 × distance / 2.5 m/s). */
+export const raceTimeLimitMs = (distanceM: number): number =>
+  Math.max(TIME_LIMIT_FLOOR_MS, ((3 * Math.max(0, distanceM)) / TIME_LIMIT_SPEED_MPS) * 1000);
 
 export interface Standing {
   readonly id: string;
@@ -205,12 +222,13 @@ export interface Standing {
 
 /**
  * FR2 — live order: finished crews by finish time, then the rest by metres;
- * excluded crews last without a position. Gaps are to the leader: seconds
+ * DNF then DNS crews after them, and excluded crews last, all without a
+ * position (#1398 FR7). Gaps are to the leader: seconds
  * between finish times once both finished, otherwise metres turned into
  * seconds at the leader's average speed.
  */
 export const standings = (crews: readonly CrewProgress[], leaderElapsedSeconds: number | null): Standing[] => {
-  const racing = crews.filter((c) => !c.excluded);
+  const racing = crews.filter((c) => !c.excluded && !c.outcome);
   const sorted = [...racing].sort((a, b) => {
     if (a.finishSeconds !== null && b.finishSeconds !== null) return a.finishSeconds - b.finishSeconds;
     if (a.finishSeconds !== null) return -1;
@@ -234,8 +252,11 @@ export const standings = (crews: readonly CrewProgress[], leaderElapsedSeconds: 
         : null;
     return { id: c.id, position: i + 1, gapMetres, gapSeconds };
   });
-  const out = crews.filter((c) => c.excluded).map((c): Standing => ({ id: c.id, position: null, gapMetres: 0, gapSeconds: null }));
-  return [...ranked, ...out];
+  const unplaced = (c: CrewProgress): Standing => ({ id: c.id, position: null, gapMetres: 0, gapSeconds: null });
+  const dnf = crews.filter((c) => !c.excluded && c.outcome === 'dnf').map(unplaced);
+  const dns = crews.filter((c) => !c.excluded && c.outcome === 'dns').map(unplaced);
+  const out = crews.filter((c) => c.excluded).map(unplaced);
+  return [...ranked, ...dnf, ...dns, ...out];
 };
 
 /** FR3 — the head-race start offset of the crew `order` places down the start list (0 first). */

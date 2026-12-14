@@ -28,6 +28,7 @@ const conn = () => {
     clockErrorMs: () => 10,
     sendReading: vi.fn(),
     start: vi.fn(),
+    abandon: vi.fn(),
     close: vi.fn(),
     push: (s) => states.forEach((l) => l({ serverMs: server, goAtMs: null, finished: false, crews: [], standings: [], ...s })),
     emit: (e) => events.forEach((l) => l(e)),
@@ -121,4 +122,20 @@ describe('RaceStore (#1143)', () => {
     store.reading(22, 110);
     expect(store.boatMetres(22)).toBe(22);
   });
+
+  it('#1398 — tells me when I am DNF, drops DNS/DNF crews from the water and lets the host abandon', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 0, crews: [crew('me', 1), { ...crew('b', 2), outcome: 'dnf' as const }, crew('x', 3)] });
+    expect(store.opponents(40).map((o) => o.playerId)).toEqual(['x']);
+    c.emit({ kind: 'dnf', crewId: 'me' });
+    expect(store.notice).toEqual({ kind: 'out', outcome: 'dnf' });
+    c.emit({ kind: 'race-abandoned' });
+    expect(store.notice).toEqual({ kind: 'abandoned' });
+    store.abandon();
+    expect(c.abandon).toHaveBeenCalledOnce();
+  });
 });
+
