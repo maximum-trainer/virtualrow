@@ -12,6 +12,7 @@ import { getPresenceCounts } from './presence/counts';
 import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
 export { RaceRoom } from './race/raceRoom';
+import { refuseSocket } from './race/raceRoom';
 import { RACE_ID, createRace, getRace, joinRace } from './race/races';
 import { deleteMembership, getMembership, getTable, putMembership, submitEntry } from './rankings';
 
@@ -166,7 +167,8 @@ export function createHandler(deps: HandlerDeps) {
         if (!env.RACE_ROOM || !raceId || !RACE_ID.test(raceId)) return Response.json({ error: 'races-disabled' }, { status: 503 });
         const { headers, entry } = bearerFromProtocols(request);
         const athlete = await verify(new Request(request.url, { headers }));
-        if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+        // #1399 FR2 — a close code the client reads as "stop retrying, sign in again".
+        if (!athlete) return refuseSocket(4401, 'unauthorized', entry ?? null);
         const userId = await upsertUser(env.DB, athlete, deps.now());
         const stub = env.RACE_ROOM.get(env.RACE_ROOM.idFromName(raceId));
         const roomUrl = new URL('https://race-room.internal/connect');

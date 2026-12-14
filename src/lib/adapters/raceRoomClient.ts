@@ -14,6 +14,20 @@ export const CLOCK_PROBE_INTERVAL_MS = 10_000;
 /** Readings go up at most this often; the monitor reports about once a second. */
 export const READING_INTERVAL_MS = 500;
 const MAX_PROBES_KEPT = 12;
+/** #1399 (RR-02) FR1 — reconnect backoff after an unexpected close, then every 5 s. */
+export const RECONNECT_DELAYS_MS: readonly number[] = [500, 1000, 2000, 4000];
+export const RECONNECT_STEADY_MS = 5000;
+/**
+ * #1399 FR2 — close codes the room uses to refuse a socket (4401
+ * unauthorized, 4403 not entered, 4404 unknown race): retrying cannot help.
+ */
+export const isRefusal = (code: number): boolean => code >= 4400 && code < 4500;
+
+export type RaceConnectionStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
+/** Why the room refused this socket, from its close code. */
+export type RaceRefusal = 'unauthorized' | 'not-entered' | 'unknown-race' | 'refused';
+export const refusalFor = (code: number): RaceRefusal =>
+  code === 4401 ? 'unauthorized' : code === 4403 ? 'not-entered' : code === 4404 ? 'unknown-race' : 'refused';
 
 export interface RaceCrewSnapshot {
   readonly id: string;
@@ -59,6 +73,8 @@ export interface RaceRoomClientOptions {
   readonly now?: () => number;
   readonly setInterval?: (fn: () => void, ms: number) => ReturnType<typeof setInterval>;
   readonly clearInterval?: (h: ReturnType<typeof setInterval>) => void;
+  readonly setTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  readonly clearTimeout?: (h: ReturnType<typeof setTimeout>) => void;
 }
 
 export interface RaceRoomConnection {
@@ -69,6 +85,12 @@ export interface RaceRoomConnection {
   /** Half the best probe's round trip: the most the start can be off by. */
   clockErrorMs(): number | null;
   sendReading(metres: number, paceSPer500: number | null): void;
+  /** #1399 FR4 — where the socket is: the HUD says "Reconnecting…" while it is not open. */
+  status(): RaceConnectionStatus;
+  /** #1399 FR4 — listen for status changes. */
+  onStatus(listener: (s: RaceConnectionStatus) => void): () => void;
+  /** #1399 FR2 — why the room refused the socket, once it has. */
+  refusal(): RaceRefusal | null;
   start(): void;
   /** #1398 FR6 — the host calls the race off. */
   abandon(): void;
@@ -84,62 +106,108 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
   const now = options.now ?? (() => Date.now());
   const every = options.setInterval ?? ((fn, ms) => setInterval(fn, ms));
   const stopEvery = options.clearInterval ?? ((h) => clearInterval(h));
+  const later = options.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
+  const cancel = options.clearTimeout ?? ((h) => clearTimeout(h));
   const base = options.baseUrl.replace(/\/+$/, '').replace(/^http/, 'ws');
-  const socket = new Ws(`${base}/api/races/${encodeURIComponent(options.raceId)}/ws`, [`bearer.${options.token}`]);
+  const url = `${base}/api/races/${encodeURIComponent(options.raceId)}/ws`;
 
   const stateListeners = new Set<(s: RaceRoomState) => void>();
   const eventListeners = new Set<(e: RaceRoomEvent) => void>();
+  const statusListeners = new Set<(s: RaceConnectionStatus) => void>();
   const probes: ClockProbe[] = [];
   let offset: { offsetMs: number; errorMs: number } | null = null;
   let lastReadingAt = -Infinity;
+  /** #1399 FR3 — the latest reading, re-sent at once after a reconnect. */
+  let latest: { metres: number; paceSPer500: number | null } | null = null;
   let closed = false;
+  let status: RaceConnectionStatus = 'connecting';
+  let refusal: RaceRefusal | null = null;
+  let attempt = 0;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let socket: WebSocketLike;
+
+  const setStatus = (next: RaceConnectionStatus): void => {
+    if (next === status) return;
+    status = next;
+    for (const l of [...statusListeners]) l(next);
+  };
 
   const send = (msg: unknown): void => {
     if (closed || socket.readyState !== 1) return;
     try {
       socket.send(JSON.stringify(msg));
     } catch {
-      // closing; the close handler stops everything
+      // closing; the close handler takes over
     }
   };
   const probe = (): void => send({ kind: 'ping', sentMs: now() });
 
-  socket.addEventListener('open', () => {
-    for (let i = 0; i < CLOCK_PROBES_ON_CONNECT; i++) probe();
-  });
+  const open = (): void => {
+    const ws = new Ws(url, [`bearer.${options.token}`]);
+    socket = ws;
+    ws.addEventListener('open', () => {
+      if (ws !== socket || closed) return;
+      attempt = 0;
+      setStatus('open');
+      // FR3 — a fresh clock, and the latest reading straight away.
+      for (let i = 0; i < CLOCK_PROBES_ON_CONNECT; i++) probe();
+      if (latest) {
+        lastReadingAt = now();
+        send({ kind: 'reading', ...latest });
+      }
+    });
+    ws.addEventListener('message', (ev) => {
+      if (ws !== socket || typeof ev.data !== 'string') return;
+      let msg: unknown;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg !== 'object') return;
+      const m = msg as Record<string, unknown>;
+      if (m['kind'] === 'pong' && typeof m['sentMs'] === 'number' && typeof m['serverMs'] === 'number') {
+        probes.push({ sentMs: m['sentMs'], serverMs: m['serverMs'], receivedMs: now() });
+        if (probes.length > MAX_PROBES_KEPT) probes.shift();
+        offset = estimateClockOffset(probes);
+        return;
+      }
+      if (isState(m)) {
+        const state = m as unknown as RaceRoomState;
+        for (const l of stateListeners) l(state);
+        return;
+      }
+      if (RACE_EVENT_KINDS.has(m['kind'])) {
+        for (const l of eventListeners) l(m as unknown as RaceRoomEvent);
+      }
+    });
+    ws.addEventListener('close', (ev) => {
+      if (ws !== socket || closed) return;
+      const code = typeof ev?.code === 'number' ? ev.code : 1006;
+      // FR2 — a refusal stops the retries and says why.
+      if (isRefusal(code)) {
+        refusal = refusalFor(code);
+        closed = true;
+        stopEvery(timer);
+        setStatus('closed');
+        return;
+      }
+      // FR1 — anything else is a blip: back off and open another socket.
+      setStatus('reconnecting');
+      const delay = RECONNECT_DELAYS_MS[attempt] ?? RECONNECT_STEADY_MS;
+      attempt += 1;
+      retry = later(() => {
+        retry = null;
+        if (!closed) open();
+      }, delay);
+    });
+    ws.addEventListener('error', () => {
+      // always followed by 'close'
+    });
+  };
+
+  open();
   const timer = every(probe, CLOCK_PROBE_INTERVAL_MS);
-  socket.addEventListener('message', (ev) => {
-    if (typeof ev.data !== 'string') return;
-    let msg: unknown;
-    try {
-      msg = JSON.parse(ev.data);
-    } catch {
-      return;
-    }
-    if (!msg || typeof msg !== 'object') return;
-    const m = msg as Record<string, unknown>;
-    if (m['kind'] === 'pong' && typeof m['sentMs'] === 'number' && typeof m['serverMs'] === 'number') {
-      probes.push({ sentMs: m['sentMs'], serverMs: m['serverMs'], receivedMs: now() });
-      if (probes.length > MAX_PROBES_KEPT) probes.shift();
-      offset = estimateClockOffset(probes);
-      return;
-    }
-    if (isState(m)) {
-      const state = m as unknown as RaceRoomState;
-      for (const l of stateListeners) l(state);
-      return;
-    }
-    if (RACE_EVENT_KINDS.has(m['kind'])) {
-      for (const l of eventListeners) l(m as unknown as RaceRoomEvent);
-    }
-  });
-  socket.addEventListener('close', () => {
-    closed = true;
-    stopEvery(timer);
-  });
-  socket.addEventListener('error', () => {
-    // always followed by 'close'
-  });
 
   return {
     onState(listener) {
@@ -150,11 +218,18 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
       eventListeners.add(listener);
       return () => eventListeners.delete(listener);
     },
+    onStatus(listener) {
+      statusListeners.add(listener);
+      return () => statusListeners.delete(listener);
+    },
+    status: () => status,
+    refusal: () => refusal,
     serverNow: () => now() + (offset?.offsetMs ?? 0),
     clockErrorMs: () => offset?.errorMs ?? null,
     sendReading(metres, paceSPer500) {
+      latest = { metres, paceSPer500 };
       const t = now();
-      if (t - lastReadingAt < READING_INTERVAL_MS) return;
+      if (t - lastReadingAt < READING_INTERVAL_MS || socket.readyState !== 1) return;
       lastReadingAt = t;
       send({ kind: 'reading', metres, paceSPer500 });
     },
@@ -164,6 +239,8 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
       if (closed) return;
       closed = true;
       stopEvery(timer);
+      if (retry !== null) cancel(retry);
+      setStatus('closed');
       try {
         socket.close(1000, 'left');
       } catch {

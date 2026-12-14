@@ -43,6 +43,26 @@ export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
 
 const SESSION_KEY = 'session';
 
+const upgraded = (client: WebSocket, protocol: string | null): Response => {
+  const headers = new Headers();
+  if (protocol) headers.set('Sec-WebSocket-Protocol', protocol);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return new Response(null, { status: 101, webSocket: client, headers } as any);
+};
+
+/**
+ * #1399 (RR-02) FR2 — refuse a race socket with a close code in 4400–4499
+ * (4401 unauthorized, 4403 not entered, 4404 unknown race), so the client
+ * stops retrying and says why instead of reconnecting for ever.
+ */
+export const refuseSocket = (code: number, reason: string, protocol: string | null): Response => {
+  const pair = new WebSocketPair();
+  const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
+  server.accept();
+  server.close(code, reason);
+  return upgraded(client, protocol);
+};
+
 /** #1398 FR5 — the status D1 keeps per entry. */
 const entryStatus = (c: CrewState): EntryStatus | null =>
   c.excluded ? 'excluded' : c.finishSeconds !== null ? 'finished' : c.outcome;
@@ -67,13 +87,12 @@ export class RaceRoom {
     const raceId = url.searchParams.get('raceId');
     if (!userId || !raceId) return new Response('Bad Request', { status: 400 });
     const client = await this.handleUpgrade(userId, raceId);
-    if (client === 'unknown') return Response.json({ error: 'unknown-race' }, { status: 404 });
-    if (client === 'not-entered') return Response.json({ error: 'not-entered' }, { status: 403 });
-    const headers = new Headers();
     const protocol = request.headers.get('Sec-WebSocket-Protocol');
-    if (protocol) headers.set('Sec-WebSocket-Protocol', protocol);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return new Response(null, { status: 101, webSocket: client, headers } as any);
+    // #1399 (RR-02) FR2 — a browser sees an HTTP refusal only as close 1006,
+    // which it would retry; accept and close with a code it can act on.
+    if (client === 'unknown') return refuseSocket(4404, 'unknown-race', protocol);
+    if (client === 'not-entered') return refuseSocket(4403, 'not-entered', protocol);
+    return upgraded(client, protocol);
   }
 
   /** Test seam: accept a crew (or the host) into the room. */

@@ -12,8 +12,13 @@ class FakeSocket {
   send(msg: string): void {
     this.sent.push(msg);
   }
-  close(): void {
+  closedWith: { code?: number; reason?: string } | null = null;
+  accept(): void {
+    this.readyState = 1;
+  }
+  close(code?: number, reason?: string): void {
     this.readyState = 3;
+    this.closedWith = { code, reason };
   }
   serializeAttachment(v: unknown): void {
     this.#att = v;
@@ -190,4 +195,38 @@ describe('#1143 RaceRoom', () => {
     await say(r, host, { kind: 'start' });
     expect(ada.frames('state').at(-1)!['goAtMs']).toBeNull();
   });
+
+  it('#1399 FR2 — refuses a socket with a 44xx close code the client will not retry', async () => {
+    const pairs: FakeSocket[][] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (globalThis as any).WebSocketPair = class {
+      0 = new FakeSocket();
+      1 = new FakeSocket();
+      constructor() {
+        pairs.push([this[0], this[1]]);
+      }
+    };
+    const RealResponse = globalThis.Response;
+    // Node's Response refuses status 101; the Workers runtime allows it.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (globalThis as any).Response = class {
+      readonly status: number;
+      constructor(_body: unknown, init: { status: number }) {
+        this.status = init.status;
+      }
+      static json = RealResponse.json.bind(RealResponse);
+    };
+    try {
+      const { r } = room();
+      const upgrade = (user: string, race = RACE) =>
+        r.fetch(new Request(`https://race-room.internal/connect?userId=${user}&raceId=${race}`, { headers: { Upgrade: 'websocket' } }));
+      await upgrade('x');
+      expect(pairs.at(-1)![1]!.closedWith).toEqual({ code: 4403, reason: 'not-entered' });
+      await upgrade('a', '99999999-2222-3333-4444-555555555555');
+      expect(pairs.at(-1)![1]!.closedWith).toEqual({ code: 4404, reason: 'unknown-race' });
+    } finally {
+      globalThis.Response = RealResponse;
+    }
+  });
 });
+
