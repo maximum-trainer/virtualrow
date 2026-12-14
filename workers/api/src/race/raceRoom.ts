@@ -26,6 +26,7 @@ export type RaceClientMessage =
   | { kind: 'ping'; sentMs: number }
   | { kind: 'start' }
   | { kind: 'abandon' }
+  | { kind: 'announce'; raceId: string }
   | { kind: 'reading'; metres: number; paceSPer500: number | null };
 
 export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
@@ -34,6 +35,8 @@ export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
   if (m['kind'] === 'ping' && typeof m['sentMs'] === 'number' && Number.isFinite(m['sentMs'])) return { kind: 'ping', sentMs: m['sentMs'] };
   if (m['kind'] === 'start') return { kind: 'start' };
   if (m['kind'] === 'abandon') return { kind: 'abandon' };
+  // #1403 FR6 — the room checks the id's shape (roomStep), not just its type.
+  if (m['kind'] === 'announce' && typeof m['raceId'] === 'string') return { kind: 'announce', raceId: m['raceId'] };
   if (m['kind'] === 'reading' && typeof m['metres'] === 'number' && Number.isFinite(m['metres']) && m['metres'] >= 0) {
     const pace = m['paceSPer500'];
     return { kind: 'reading', metres: m['metres'], paceSPer500: typeof pace === 'number' && Number.isFinite(pace) ? pace : null };
@@ -254,7 +257,7 @@ export class RaceRoom {
     const db = this.#env.DB;
     if (!db) return;
     for (const e of events) {
-      if (e.kind === 'rejected') continue;
+      if (e.kind === 'rejected' || e.kind === 'next-race') continue;
       if (e.kind === 'race-finished') {
         await recordState(db, session.raceId, 'finished');
         continue;

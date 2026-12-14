@@ -311,6 +311,9 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
       abandon: () => {
         if (open) step(r, youId, { kind: 'abandon' });
       },
+      announce: (raceId) => {
+        if (open) step(r, youId, { kind: 'announce', raceId });
+      },
       close() {
         open = false;
         r.youOpen = false;

@@ -47,3 +47,35 @@ test('a simulated six-crew regatta starts, and its standings move', async ({ pag
   const first = await leaderMetres();
   await expect.poll(leaderMetres, { timeout: 10_000, intervals: [500, 1000] }).toBeGreaterThan(first + 5);
 });
+
+test('#1403 (RR-06) a race called off shows its results, and "Row it again" opens a new race', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./');
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
+
+  await click(page, '.btn-debug-toggle');
+  await expect(page.locator('.debug-info-panel')).toBeVisible();
+  await page.locator('.multiplayer-simulator-container .simulator-header').click();
+  await page.getByTestId('race-sim-crews').fill('6');
+  await page.getByTestId('race-sim-distance').fill('500');
+  await page.getByTestId('race-sim-start').click();
+
+  await page.waitForURL(/\/race\?id=/, { timeout: 15_000 });
+  await click(page, '.debug-close-btn');
+  const firstUrl = page.url();
+  await expect(page.getByTestId('race-entries').locator('li')).toHaveCount(6);
+  await page.getByTestId('race-abandon').click();
+
+  // A race that is over shows the results table and does not send the rower to the water.
+  const results = page.getByTestId('race-results');
+  await expect(results.locator('h2')).toHaveText('Results');
+  await expect(page.getByTestId('race-result')).toHaveCount(6);
+  await expect(page).toHaveURL(firstUrl);
+
+  await page.getByTestId('race-again').click();
+  await expect.poll(() => page.url(), { timeout: 10_000 }).not.toBe(firstUrl);
+  await expect(page).toHaveURL(/\/race\?id=/);
+  await expect(page.getByTestId('race-entries').locator('li')).toHaveCount(6);
+  await expect(page.getByTestId('race-start')).toBeEnabled();
+});
+

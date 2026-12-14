@@ -249,3 +249,24 @@ describe('#1401 (RR-04) sprints and the sustained check', () => {
     expect(snapshot(t, go + 40_000).crews.find((c) => c.id === 'a')!.underReview).toBe(true);
   });
 });
+
+describe('#1403 (RR-06) FR6 — "Row it again" is announced in the old room', () => {
+  const NEXT = '00000000-0000-4000-8000-0000000000ff';
+
+  it('a crew or the host announces the next race once this one is over; everyone hears it', () => {
+    const open = base();
+    expect(roomStep(open, 'h', { kind: 'announce', raceId: NEXT }, 0).session).toBe(open);
+    const off = roomStep(open, 'h', { kind: 'abandon' }, 0).session;
+    const out = roomStep(off, 'a', { kind: 'announce', raceId: NEXT }, 10);
+    expect(out.session.nextRaceId).toBe(NEXT);
+    expect(out.broadcast[0]).toEqual({ kind: 'next-race', raceId: NEXT, by: 'a' });
+    expect(out.broadcast.at(-1)).toMatchObject({ kind: 'state', nextRaceId: NEXT });
+  });
+
+  it('refuses a stranger, a malformed id and the race itself', () => {
+    const off = roomStep(base(), 'h', { kind: 'abandon' }, 0).session;
+    expect(roomStep(off, 'nobody', { kind: 'announce', raceId: NEXT }, 1).session).toBe(off);
+    expect(roomStep(off, 'h', { kind: 'announce', raceId: 'javascript:alert(1)' }, 1).session).toBe(off);
+    expect(roomStep(off, 'h', { kind: 'announce', raceId: off.raceId }, 1).session).toBe(off);
+  });
+});

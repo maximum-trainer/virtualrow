@@ -41,4 +41,5 @@
   defaultName={auth.user?.name ?? 'Sculler'}
   onRide={ride}
   onPickRoute={() => void goto(`${base}/search`)}
+  onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
 />

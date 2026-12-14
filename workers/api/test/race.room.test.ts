@@ -196,6 +196,17 @@ describe('#1143 RaceRoom', () => {
     expect(ada.frames('state').at(-1)!['goAtMs']).toBeNull();
   });
 
+  it('#1403 FR6 — "Row it again" announces the next race to everyone in the old room', async () => {
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    const ada = await join(r, state, 'a');
+    await say(r, host, { kind: 'abandon' });
+    const next = '00000000-0000-4000-8000-0000000000aa';
+    await say(r, ada, { kind: 'announce', raceId: next });
+    expect(host.frames('next-race')).toEqual([{ kind: 'next-race', raceId: next, by: 'a' }]);
+    expect(host.frames('state').at(-1)!['nextRaceId']).toBe(next);
+  });
+
   it('#1399 FR2 — refuses a socket with a 44xx close code the client will not retry', async () => {
     const pairs: FakeSocket[][] = [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
