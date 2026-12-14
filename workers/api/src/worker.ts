@@ -13,7 +13,7 @@ import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
 export { RaceRoom } from './race/raceRoom';
 import { refuseSocket } from './race/raceRoom';
-import { RACE_ID, createRace, getRace, joinRace, listOpenRaces } from './race/races';
+import { RACE_ID, createRace, getRace, joinRace, listMyRaces, listOpenRaces } from './race/races';
 import { advanceEvent, createEvent, drawEvent, enterEvent, getEvent } from './race/events';
 import { deleteMembership, getMembership, getTable, putMembership, submitEntry } from './rankings';
 
@@ -169,6 +169,14 @@ export function createHandler(deps: HandlerDeps) {
       // Echo the bearer subprotocol back so the browser handshake completes.
       if (bearerEntry) forwardHeaders.set('Sec-WebSocket-Protocol', bearerEntry);
       return stub.fetch(roomUrl.toString(), { headers: forwardHeaders });
+    }
+
+    // #1432 (RR-15c) FR1 — the signed-in rower's past races.
+    if (url.pathname === '/api/races/mine' && request.method === 'GET') {
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const userId = await upsertUser(env.DB, athlete, deps.now());
+      return listMyRaces(env.DB, userId, url.searchParams.get('page'));
     }
 
     // #1143 — races: signed-in rowers only (Dan 12-12).

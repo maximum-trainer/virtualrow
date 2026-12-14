@@ -38,6 +38,8 @@
     onOpenRace?: ((raceId: string) => void) | undefined;
     /** #1431 (RR-15b) — open a regatta event (null: the event list page, to create one). */
     onOpenEvent?: ((eventId: string | null) => void) | undefined;
+    /** #1432 (RR-15c) — where My races lives. */
+    myRacesHref?: string | undefined;
     /** #1407 (RR-10) FR5 — my kit, crew and boat, so the others see me as I am. */
     appearance?: PresenceAppearance | undefined;
     /** #1413 (RR-16) FR5 — the rower's birth year, where their profile has it: suggests the category. */
@@ -46,7 +48,7 @@
     now?: (() => number) | undefined;
   }
 
-  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onOpenEvent, appearance, birthYear = null, now = () => Date.now() }: Props =
+  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now() }: Props =
     $props();
 
   let kind = $state<RaceKind>('regatta');
@@ -143,6 +145,7 @@
 
 <section class="race-lobby" data-testid="race-lobby">
   <h1>Race</h1>
+  {#if myRacesHref && signedIn}<a class="race-lobby-link" href={myRacesHref} data-testid="race-my-races">My races</a>{/if}
   {#if !store.available}
     <p class="race-lobby-note" data-testid="race-unavailable">Racing needs the VirtualRow server, which this build does not have.</p>
   {:else if !signedIn}
