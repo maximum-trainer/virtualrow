@@ -306,6 +306,37 @@ export interface CrewProgress {
   readonly excluded?: boolean;
   /** #1398 (RR-01) — did not start / did not finish: placed after the racing crews, without a position. */
   readonly outcome?: CrewOutcome | null;
+  /** #1405 (RR-08) FR1 — seconds of own time at each HEAD_MARK_INTERVAL_M mark passed (index 0 is 250 m). */
+  readonly marks?: readonly number[];
+  /** #1405 FR2 — seconds since this crew's own start; null before it. */
+  readonly elapsedSeconds?: number | null;
+}
+
+/** #1405 (RR-08) FR1 — head-race crews are compared on time at every 250 m. */
+export const HEAD_MARK_INTERVAL_M = 250;
+
+/**
+ * #1405 FR1 — the own-time seconds at which a crew passed each mark between
+ * two accepted readings, interpolated; `passed` marks are already recorded.
+ * The line itself is the finish (`interpolatedFinish`), not a mark. The
+ * first reading is measured from the crew's own start (0 m at 0 s).
+ */
+export const markCrossings = (previous: RaceSample | null, next: RaceSample, distanceM: number, passed: number): number[] => {
+  const a = previous ?? { t: 0, metres: 0 };
+  const out: number[] = [];
+  for (let k = passed + 1; k * HEAD_MARK_INTERVAL_M < distanceM && k * HEAD_MARK_INTERVAL_M <= next.metres; k++) {
+    const m = k * HEAD_MARK_INTERVAL_M;
+    const span = next.metres - a.metres;
+    out.push(span > 0 && m > a.metres ? a.t + ((m - a.metres) / span) * (next.t - a.t) : next.t);
+  }
+  return out;
+};
+
+export interface StandingsOptions {
+  /** #1405 — a head race: unfinished crews are compared on time, not metres. */
+  readonly head?: boolean;
+  /** #1405 FR5 — metres past the line never count toward a gap. */
+  readonly distanceM?: number;
 }
 
 /** #1398 (RR-01) — a crew that never started (DNS) or stopped before the line (DNF). */
@@ -328,6 +359,8 @@ export interface Standing {
   readonly position: number | null;
   readonly gapMetres: number;
   readonly gapSeconds: number | null;
+  /** #1405 FR3 — a head-race gap taken on time at this mark (metres); null when estimated from average speeds. */
+  readonly gapAtM?: number | null;
 }
 
 /**
@@ -337,36 +370,60 @@ export interface Standing {
  * between finish times once both finished, otherwise metres turned into
  * seconds at the leader's average speed.
  */
-export const standings = (crews: readonly CrewProgress[], leaderElapsedSeconds: number | null): Standing[] => {
-  const racing = crews.filter((c) => !c.excluded && !c.outcome);
-  const sorted = [...racing].sort((a, b) => {
-    if (a.finishSeconds !== null && b.finishSeconds !== null) return a.finishSeconds - b.finishSeconds;
-    if (a.finishSeconds !== null) return -1;
-    if (b.finishSeconds !== null) return 1;
-    return b.metres - a.metres;
+export const standings = (crews: readonly CrewProgress[], leaderElapsedSeconds: number | null, options: StandingsOptions = {}): Standing[] => {
+  const cap = (m: number): number => (options.distanceM === undefined ? m : Math.min(m, options.distanceM));
+  const racing = crews.filter((c) => !c.excluded && !c.outcome).map((c) => ({ ...c, metres: cap(c.metres) }));
+  const finished = racing.filter((c) => c.finishSeconds !== null).sort((a, b) => (a.finishSeconds ?? 0) - (b.finishSeconds ?? 0));
+  const out = racing.filter((c) => c.finishSeconds === null);
+  // #1405 FR1, FR2 — a head race: crews that are off compared on time at the
+  // furthest mark they have all passed, else on average speed; crews still
+  // waiting for their start go last.
+  const started = (c: CrewProgress): boolean => !options.head || (c.elapsedSeconds ?? 0) > 0;
+  const speed = (c: CrewProgress): number => ((c.elapsedSeconds ?? 0) > 0 ? c.metres / (c.elapsedSeconds ?? 1) : 0);
+  const off = out.filter(started);
+  const common = options.head && off.length > 0 ? Math.min(...off.map((c) => c.marks?.length ?? 0)) : 0;
+  const markTime = (c: CrewProgress): number => c.marks?.[common - 1] ?? Infinity;
+  off.sort((a, b) => {
+    if (!options.head) return b.metres - a.metres;
+    if (common > 0) return markTime(a) - markTime(b) || b.metres - a.metres;
+    return speed(b) - speed(a);
   });
+  const sorted = [...finished, ...off, ...out.filter((c) => !started(c)).sort((a, b) => b.metres - a.metres)];
   const leader = sorted[0];
   const leaderSpeed = leader
     ? leader.finishSeconds !== null && leader.finishSeconds > 0
       ? leader.metres / leader.finishSeconds
-      : leaderElapsedSeconds && leaderElapsedSeconds > 0
-        ? leader.metres / leaderElapsedSeconds
-        : null
+      : options.head && (leader.elapsedSeconds ?? 0) > 0
+        ? speed(leader)
+        : leaderElapsedSeconds && leaderElapsedSeconds > 0
+          ? leader.metres / leaderElapsedSeconds
+          : null
     : null;
   const ranked = sorted.map((c, i): Standing => {
     const gapMetres = leader ? Math.max(0, leader.metres - c.metres) : 0;
-    const gapSeconds = leader?.finishSeconds != null && c.finishSeconds !== null
-      ? c.finishSeconds - leader.finishSeconds
-      : leaderSpeed && leaderSpeed > 0
-        ? gapMetres / leaderSpeed
-        : null;
+    if (leader?.finishSeconds != null && c.finishSeconds !== null) {
+      return { id: c.id, position: i + 1, gapMetres, gapSeconds: c.finishSeconds - leader.finishSeconds };
+    }
+    if (options.head && leader && c !== leader) {
+      const lead = leader.marks?.[common - 1];
+      const mine = c.marks?.[common - 1];
+      if (common > 0 && lead !== undefined && mine !== undefined) {
+        return { id: c.id, position: i + 1, gapMetres, gapSeconds: mine - lead, gapAtM: common * HEAD_MARK_INTERVAL_M };
+      }
+      // FR2 — the time this crew would take over the leader's metres, against the leader's own.
+      const v = speed(c);
+      const leaderTime = leader.finishSeconds ?? leader.elapsedSeconds ?? null;
+      const gapSeconds = v > 0 && leaderTime !== null ? Math.max(0, leader.metres / v - leaderTime) : null;
+      return { id: c.id, position: i + 1, gapMetres, gapSeconds, gapAtM: null };
+    }
+    const gapSeconds = leaderSpeed && leaderSpeed > 0 ? gapMetres / leaderSpeed : null;
     return { id: c.id, position: i + 1, gapMetres, gapSeconds };
   });
   const unplaced = (c: CrewProgress): Standing => ({ id: c.id, position: null, gapMetres: 0, gapSeconds: null });
   const dnf = crews.filter((c) => !c.excluded && c.outcome === 'dnf').map(unplaced);
   const dns = crews.filter((c) => !c.excluded && c.outcome === 'dns').map(unplaced);
-  const out = crews.filter((c) => c.excluded).map(unplaced);
-  return [...ranked, ...dnf, ...dns, ...out];
+  const excluded = crews.filter((c) => c.excluded).map(unplaced);
+  return [...ranked, ...dnf, ...dns, ...excluded];
 };
 
 /** FR3 — the head-race start offset of the crew `order` places down the start list (0 first). */

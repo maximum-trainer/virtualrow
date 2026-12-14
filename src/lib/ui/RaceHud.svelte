@@ -89,6 +89,9 @@
               {#if row.crew.underReview}<span class="race-standings-raw" data-testid="race-unverified" title="Faster than the world record pace on average: under review">unverified</span>{/if}
             {:else if row.position === 1}
               {Math.round(row.crew?.metres ?? 0)} m
+            {:else if store.race.kind === 'head'}
+              <!-- #1405 (RR-08) FR3 — head-race gaps are on time, at the mark they were taken. -->
+              <span data-testid="race-gap-time">+{row.gapSeconds != null ? toTenths(row.gapSeconds).toFixed(1) : '–'} s on time{row.gapAtM ? ` at ${row.gapAtM.toLocaleString('en-GB')} m` : ''}</span>
             {:else}
               +{row.gapSeconds != null ? toTenths(row.gapSeconds).toFixed(1) : '–'} s · {Math.round(row.gapMetres)} m
             {/if}

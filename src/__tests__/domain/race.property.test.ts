@@ -16,6 +16,8 @@ import {
   headStartOffsetSeconds,
   interpolatedFinish,
   laneOffsets,
+  markCrossings,
+  HEAD_MARK_INTERVAL_M,
   lanesThatFit,
   courseWaterWidthM,
   LANE_BANK_MARGIN_M,
@@ -356,3 +358,99 @@ describe('#1398 (RR-01) FR7 standings with DNS and DNF', () => {
     );
   });
 });
+
+describe('#1405 (RR-08) head-race order on time, not metres', () => {
+  it('Scenario: faster crew starts second — placed first on time at the 250 m mark', () => {
+    // B started first; A 10 s later. A reached 250 m in 50 s of its own time, B in 62 s.
+    const out = standings(
+      [
+        { id: 'B', metres: 330, finishSeconds: null, startOffsetSeconds: 0, elapsedSeconds: 80, marks: [62] },
+        { id: 'A', metres: 360, finishSeconds: null, startOffsetSeconds: 10, elapsedSeconds: 70, marks: [50] },
+      ],
+      80,
+      { head: true, distanceM: 2000 },
+    );
+    expect(out.map((s) => [s.id, s.position])).toEqual([['A', 1], ['B', 2]]);
+    expect(out[1]!.gapSeconds).toBeCloseTo(12, 6);
+    expect(out[1]!.gapAtM).toBe(250);
+  });
+
+  it('FR1 — the furthest mark every crew has passed decides, not the leader’s own', () => {
+    const out = standings(
+      [
+        { id: 'A', metres: 800, finishSeconds: null, elapsedSeconds: 160, marks: [50, 100, 150] },
+        { id: 'B', metres: 520, finishSeconds: null, elapsedSeconds: 140, marks: [55, 112] },
+      ],
+      160,
+      { head: true, distanceM: 2000 },
+    );
+    expect(out.map((s) => s.id)).toEqual(['A', 'B']);
+    expect(out[1]!.gapAtM).toBe(500);
+    expect(out[1]!.gapSeconds).toBeCloseTo(12, 6);
+  });
+
+  it('FR2 — before the first common mark, by average speed since each crew’s own start; crews not yet off go last', () => {
+    const out = standings(
+      [
+        { id: 'slow', metres: 120, finishSeconds: null, elapsedSeconds: 30, marks: [] },
+        { id: 'fast', metres: 100, finishSeconds: null, elapsedSeconds: 20, marks: [] },
+        { id: 'waiting', metres: 0, finishSeconds: null, elapsedSeconds: null, marks: [] },
+      ],
+      30,
+      { head: true, distanceM: 2000 },
+    );
+    expect(out.map((s) => s.id)).toEqual(['fast', 'slow', 'waiting']);
+    expect(out[1]!.gapAtM ?? null).toBeNull();
+  });
+
+  it('law — constant paces: the order at the last common mark is the finishing order', () => {
+    fc.assert(
+      fc.property(fc.array(fc.double({ min: 3, max: 6, noNaN: true }), { minLength: 2, maxLength: 6 }), fc.integer({ min: 300, max: 1900 }), (speeds, rowed) => {
+        const crews = speeds.map((v, i) => {
+          const elapsed = rowed / Math.max(...speeds);
+          const metres = v * elapsed;
+          const marks = Array.from({ length: Math.floor(metres / HEAD_MARK_INTERVAL_M) }, (_, k) => ((k + 1) * HEAD_MARK_INTERVAL_M) / v);
+          return { id: String(i), metres, finishSeconds: null, elapsedSeconds: elapsed, startOffsetSeconds: i * 10, marks };
+        });
+        const live = standings(crews, null, { head: true, distanceM: 2000 }).map((s) => s.id);
+        const finish = standings(speeds.map((v, i) => ({ id: String(i), metres: 2000, finishSeconds: 2000 / v })), null).map((s) => s.id);
+        const distinct = new Set(speeds.map((v) => v.toFixed(6))).size === speeds.length;
+        if (distinct) expect(live).toEqual(finish);
+      }),
+    );
+  });
+
+  it('FR4 — a regatta still orders by metres', () => {
+    const out = standings(
+      [
+        { id: 'a', metres: 300, finishSeconds: null, marks: [70] },
+        { id: 'b', metres: 320, finishSeconds: null, marks: [60] },
+      ],
+      70,
+    );
+    expect(out.map((s) => s.id)).toEqual(['b', 'a']);
+  });
+
+  it('FR5 — gaps never count metres rowed past the line', () => {
+    const out = standings(
+      [
+        { id: 'done', metres: 2040, finishSeconds: 400, marks: [] },
+        { id: 'out', metres: 1900, finishSeconds: null, marks: [] },
+      ],
+      410,
+      { distanceM: 2000 },
+    );
+    expect(out[1]!.gapMetres).toBe(100);
+    expect(out[1]!.gapSeconds).toBeCloseTo(20, 6);
+  });
+
+  it('markCrossings — interpolates each 250 m mark between two readings, short of the line', () => {
+    expect(markCrossings({ t: 40, metres: 200 }, { t: 60, metres: 300 }, 2000, 0)).toEqual([50]);
+    expect(markCrossings({ t: 0, metres: 0 }, { t: 100, metres: 600 }, 2000, 0).map((t) => Math.round(t * 1000) / 1000)).toEqual([41.667, 83.333]);
+    expect(markCrossings({ t: 40, metres: 200 }, { t: 60, metres: 300 }, 2000, 1)).toEqual([]);
+    expect(markCrossings({ t: 100, metres: 1900 }, { t: 130, metres: 2050 }, 2000, 7)).toEqual([]);
+    // The first reading: from the crew's own start (0 m at 0 s).
+    expect(markCrossings(null, { t: 60, metres: 260 }, 2000, 0)[0]).toBeCloseTo((250 / 260) * 60, 9);
+  });
+});
+
