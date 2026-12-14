@@ -63,7 +63,7 @@
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
-  import { crewReady, startCallStage, startCallWords, type StartCallStage } from '$lib/ui/raceStartCalls';
+  import { crewReady, demoHeldForRace, startCallStage, startCallWords, type StartCallStage } from '$lib/ui/raceStartCalls';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { raceCourseWidthM } from '$lib/ui/raceWater';
   import PlaceCaption from '$lib/ui/PlaceCaption.svelte';
@@ -381,6 +381,14 @@
       rendererUnavailable: canvasBackend === 'unavailable',
     });
     if (ready && race.mine?.ready !== true) race.ready();
+  });
+  // #1411 FR5 — the demo rower sits still until "Go", so it does not false-start.
+  let demoHeld = false;
+  $effect(() => {
+    const held = session.isDemoMode && demoHeldForRace({ linked: raceLinked, done: race.myCrewDone, phase: race.phase });
+    if (held === demoHeld) return;
+    demoHeld = held;
+    session.holdDemo(held);
   });
   // #1411 FR4 — the starter's call, spoken as well as shown.
   let startCall: StartCallStage = 'none';

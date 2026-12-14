@@ -32,3 +32,11 @@ export const startCallWords = (prev: StartCallStage, next: StartCallStage): stri
   if (next === 'go' && prev === 'attention') return 'Go';
   return null;
 };
+
+/**
+ * #1411 FR5 — a simulated (demo) rower sits still at the start until its own
+ * "Go", and again after a recall, as a real crew does; it rows once the race
+ * is on and stops holding once its crew is done or the race has gone.
+ */
+export const demoHeldForRace = (i: { readonly linked: boolean; readonly done: boolean; readonly phase: StartPhase }): boolean =>
+  i.linked && !i.done && i.phase !== 'go';
