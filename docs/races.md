@@ -95,6 +95,14 @@ A crew held at the start sits at 0 m until its own "Go". The room reports
 `connected` per crew (its open sockets) and re-broadcasts on every open and
 close; a disconnected crew is drawn at half alpha, in place.
 
+## After the finish (#1403, RR-06)
+
+- The lobby sends a crew to the water only while the race is on and that crew has not finished, been excluded or been judged DNS / DNF. Opening the link of a finished race shows its result instead.
+- `/race?id=` for a finished or abandoned race shows the results table (`RaceResults.svelte`, rows from `raceResultRows` in `src/lib/ui/raceResults.ts`): place, crew, lane or start position, boat class and masters category, raw time, adjusted time when handicaps are on, gap to the winner, and status (finished, DNF, DNS, excluded). While the race is on, a host who did not enter, or a crew that is done, sees the same table as the live order.
+- The HUD shows a **Results** button once your crew is done.
+- The store leaves the room when you end the workout, when you open another race, or 60 s after `race-finished` (`RACE_LINGER_MS`). On the row page readings go to the room only from the start to your own finish (`RaceStore.inRace`), so the next solo row gets its 3-2-1 start and sends nothing to the old room.
+- **Row it again** creates a race with the same format, course, distance and handicap setting, enters you as you were, and announces its id in the old room (`{ kind: 'announce', raceId }` → `next-race` event and `nextRaceId` in the snapshot). The other crews see **Join the next race**. Only the host or an entrant can announce, only once the race is over, and only a race id shaped like the API's UUIDs.
+
 ## Handicaps (FR4)
 
 Source: *World Rowing Masters Handicaps Calculator* (Handicaps_final.pdf, 11 May

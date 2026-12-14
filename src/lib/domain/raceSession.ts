@@ -69,6 +69,8 @@ export interface RaceSession {
   finished: boolean;
   /** #1398 FR6 — the host called the race off. */
   abandoned: boolean;
+  /** #1403 (RR-06) FR6 — the race "Row it again" created, announced here. */
+  nextRaceId: string | null;
 }
 
 export type RaceEvent =
@@ -79,7 +81,9 @@ export type RaceEvent =
   | { kind: 'dns'; crewId: string }
   | { kind: 'dnf'; crewId: string }
   | { kind: 'race-abandoned' }
-  | { kind: 'under-review'; crewId: string };
+  | { kind: 'under-review'; crewId: string }
+  /** #1403 FR6 — `by` created the next race with the same settings. */
+  | { kind: 'next-race'; raceId: string; by: string };
 
 export const newSession = (
   race: { raceId: string; kind: 'regatta' | 'head'; distanceM: number; handicaps: boolean; hostId: string },
@@ -89,6 +93,7 @@ export const newSession = (
   goAtMs: null,
   finished: false,
   abandoned: false,
+  nextRaceId: null,
   crews: entries.map((e) => ({
     ...e,
     lane: null,
@@ -114,6 +119,7 @@ export const newSession = (
 export const upgradeSession = (s: RaceSession): RaceSession => ({
   ...s,
   abandoned: s.abandoned ?? false,
+  nextRaceId: s.nextRaceId ?? null,
   crews: s.crews.map((c) => ({
     ...c,
     lastAcceptedMs: c.lastAcceptedMs ?? null,
@@ -316,6 +322,8 @@ export interface RaceSnapshot {
   finished: boolean;
   /** #1398 FR6. */
   abandoned: boolean;
+  /** #1403 FR6. */
+  nextRaceId: string | null;
   crews: CrewSnapshot[];
   standings: Standing[];
 }
@@ -346,6 +354,7 @@ export const snapshot = (s: RaceSession, nowMs: number, connected?: ReadonlySet<
     goAtMs: s.goAtMs,
     finished: s.finished,
     abandoned: s.abandoned,
+    nextRaceId: s.nextRaceId,
     crews,
     standings: standings(
       crews.map((c) => ({
@@ -362,6 +371,9 @@ export const snapshot = (s: RaceSession, nowMs: number, connected?: ReadonlySet<
 
 // ---------------------------------------------------------------- the room
 
+/** A race id as the API mints them (a UUID): nothing else is announced. */
+export const RACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /** A race-room message that changes the race (clock probes are answered apart). */
 export type RoomInput =
   | { readonly kind: 'start' }
@@ -369,6 +381,8 @@ export type RoomInput =
   | { readonly kind: 'tick' }
   /** #1398 FR6 — the host calls the race off. */
   | { readonly kind: 'abandon' }
+  /** #1403 FR6 — a crew or the host created the next race. */
+  | { readonly kind: 'announce'; readonly raceId: string }
   | { readonly kind: 'reading'; readonly metres: number; readonly paceSPer500: number | null };
 
 /** What the room does with one message: the new session and what it sends. */
@@ -420,6 +434,12 @@ export const roomStep = (
     if (userId !== s.hostId) return result(s, []);
     const off = abandonRace(s);
     return off === s ? result(s, []) : result(off, [{ kind: 'race-abandoned' }]);
+  }
+  if (input.kind === 'announce') {
+    const member = userId === s.hostId || s.crews.some((c) => c.id === userId);
+    const over = s.finished || s.abandoned;
+    if (!member || !over || !RACE_ID.test(input.raceId) || input.raceId === s.raceId) return result(s, []);
+    return result({ ...s, nextRaceId: input.raceId }, [{ kind: 'next-race', raceId: input.raceId, by: userId }]);
   }
   if (input.kind === 'start') {
     if (userId !== s.hostId || s.goAtMs !== null || s.crews.length === 0 || s.abandoned) return result(s, []);

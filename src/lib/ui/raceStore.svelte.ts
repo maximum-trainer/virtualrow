@@ -56,6 +56,9 @@ interface CrewTrack {
 
 /** #1400 (RR-03) FR2 — metres unchanged this long means the crew has stopped. */
 export const STOPPED_AFTER_MS = 1500;
+/** #1403 (RR-06) FR4 — how long the room stays open after the race finishes. */
+export const RACE_LINGER_MS = 60_000;
+
 /** #1400 FR3 — the most a race opponent is dead-reckoned past its last sample. */
 export const RACE_MAX_EXTRAPOLATION_MS = 1500;
 
@@ -93,6 +96,7 @@ export class RaceStore {
   /** #1400 FR1 — local time of the last room state (every listed crew is fresh as of then). */
   #listedAtMs = 0;
   #unsubs: (() => void)[] = [];
+  #linger: ReturnType<typeof setTimeout> | null = null;
 
   race = $state<Race | null>(null);
   live = $state<RaceRoomState | null>(null);
@@ -172,7 +176,9 @@ export class RaceStore {
   get state(): RaceState | null {
     const live = this.live;
     if (live) return live.abandoned ? 'abandoned' : live.finished ? 'finished' : live.goAtMs !== null ? 'racing' : 'open';
-    return this.race?.state ?? null;
+    const race = this.race;
+    // #1403 — "Go" is set: the race is on even before the API's state says so.
+    return race ? (race.state === 'open' && race.goAtMs !== null ? 'racing' : race.state) : null;
   }
 
   /**
@@ -209,6 +215,30 @@ export class RaceStore {
     return this.live?.crews.find((c) => c.id === this.race?.you) ?? null;
   }
 
+  /** #1403 (RR-06) FR1 — my crew has finished, been excluded or been judged DNS / DNF. */
+  get myCrewDone(): boolean {
+    const me = this.mine;
+    if (me) return me.finishSeconds !== null || me.excluded || (me.outcome ?? null) !== null;
+    // Not connected yet: the API's entry says.
+    const entry = this.race?.entries.find((e) => e.id === this.race?.you);
+    return entry !== undefined && (entry.finishSeconds !== null || entry.excluded || (entry.status ?? null) !== null);
+  }
+
+  /**
+   * #1403 FR1, FR4 — I am on the water in this race: the start is called,
+   * I am entered and my crew is not done. The row page sends readings, holds
+   * the boat for the start and skips the solo 3-2-1 only while this holds.
+   */
+  get inRace(): boolean {
+    const live = this.live;
+    return live !== null && live.goAtMs !== null && !live.abandoned && !live.finished && this.entered && !this.myCrewDone;
+  }
+
+  /** #1403 FR6 — the race "Row it again" created, as announced in this room. */
+  get nextRaceId(): string | null {
+    return this.live?.nextRaceId ?? null;
+  }
+
   async #run<A>(effect: Effect.Effect<A, RaceApiError>): Promise<A | null> {
     this.busy = true;
     this.error = null;
@@ -230,6 +260,8 @@ export class RaceStore {
 
   async load(raceId: string): Promise<Race | null> {
     if (!this.#deps.api) return null;
+    // #1403 FR4 — opening another race leaves the one in hand.
+    if (this.race && this.race.id !== raceId) this.leave();
     const race = await this.#run(this.#deps.api.get(raceId));
     if (race) this.race = race;
     return race;
@@ -240,6 +272,31 @@ export class RaceStore {
     const race = await this.#run(this.#deps.api.join(this.race.id, input));
     if (race) this.race = race;
     return race;
+  }
+
+  /**
+   * #1403 FR6 — "Row it again": a new race with this one's settings, its id
+   * announced in this room so the other crews can follow, then this room is left.
+   */
+  again(): Promise<Race | null> {
+    const api = this.#deps.api;
+    const old = this.race;
+    if (!api || !old) return Promise.resolve(null);
+    const input: CreateRaceInput = { kind: old.kind, routeId: old.routeId, routeName: old.routeName, distanceM: old.distanceM, handicaps: old.handicaps };
+    // A crew that rowed the old race is entered in the new one as it was.
+    const me = old.entries.find((e) => e.id === old.you);
+    const join: JoinRaceInput | null = me
+      ? { displayName: me.name, ...(me.scullClass ? { scullClass: me.scullClass } : {}), ...(me.category ? { category: me.category } : {}) }
+      : null;
+    const made = Effect.flatMap(api.create(input), (next) => (join ? api.join(next.id, join) : Effect.succeed(next)));
+    const announced = Effect.tap(made, (next) => Effect.sync(() => this.#conn?.announce(next.id)));
+    return this.#run(announced).then((next) => {
+      if (next) {
+        this.leave();
+        this.race = next;
+      }
+      return next;
+    });
   }
 
   /** Open the live race (host and entrants). Idempotent. */
@@ -309,6 +366,9 @@ export class RaceStore {
       this.notice = { kind: 'rejected' };
     } else if (e.kind === 'race-finished') {
       this.notice = { kind: 'finished' };
+      // FR4 — stop listening a minute after the finish.
+      if (this.#linger !== null) clearTimeout(this.#linger);
+      this.#linger = setTimeout(() => this.leave(), RACE_LINGER_MS);
     } else if ((e.kind === 'dns' || e.kind === 'dnf') && e.crewId === this.race?.you) {
       this.notice = { kind: 'out', outcome: e.kind };
     } else if (e.kind === 'race-abandoned') {
@@ -393,6 +453,8 @@ export class RaceStore {
   }
 
   leave(): void {
+    if (this.#linger !== null) clearTimeout(this.#linger);
+    this.#linger = null;
     for (const u of this.#unsubs) u();
     this.#unsubs = [];
     this.#conn?.close();

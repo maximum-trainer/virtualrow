@@ -1,0 +1,99 @@
+<!--
+  RaceResults (#1403, RR-06). The results of a finished or abandoned race
+  (FR2), the live order for a spectator or a crew that is done (FR5), and
+  "Row it again" (FR6): a new race with the same settings, announced in the
+  old room so the other crews can follow its link.
+-->
+<script lang="ts">
+  import { toTenths } from '../domain/race';
+  import { handicapLabel } from '../domain/mastersHandicap';
+  import { raceResultRows, type ResultStatus } from './raceResults';
+  import type { RaceStore } from './raceStore.svelte';
+
+  interface Props {
+    store: RaceStore;
+    /** Open a race by id (the new one, or the one another crew announced). */
+    onOpen: (raceId: string) => void;
+  }
+
+  let { store, onOpen }: Props = $props();
+
+  const formatTime = (s: number): string => {
+    const t = toTenths(s);
+    const m = Math.floor(t / 60);
+    return `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`;
+  };
+  const STATUS_LABEL: Record<ResultStatus, string> = { finished: 'Finished', racing: 'Racing', dnf: 'DNF', dns: 'DNS', excluded: 'Excluded' };
+
+  const race = $derived(store.race);
+  const rows = $derived(race ? raceResultRows(race, store.live) : []);
+  const over = $derived(store.state === 'finished' || store.state === 'abandoned');
+  let again = $state(false);
+
+  const rowAgain = async () => {
+    again = true;
+    const next = await store.again();
+    again = false;
+    if (next) onOpen(next.id);
+  };
+</script>
+
+{#if race}
+  <section class="race-results" data-testid="race-results">
+    <h2>{over ? 'Results' : 'Live order'}</h2>
+    {#if store.state === 'abandoned'}<p class="race-results-note">The host called this race off: the order is where crews stopped.</p>{/if}
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Place</th>
+          <th scope="col">Crew</th>
+          <th scope="col">{race.kind === 'regatta' ? 'Lane' : 'Start'}</th>
+          <th scope="col">Boat</th>
+          <th scope="col">Time</th>
+          {#if race.handicaps}<th scope="col">Adjusted</th>{/if}
+          <th scope="col">Gap</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each rows as row (row.id)}
+          <tr class:race-results-mine={row.mine} data-testid="race-result">
+            <td>{row.place ?? '–'}</td>
+            <td>{row.name}{row.mine ? ' (you)' : ''}</td>
+            <td>{row.lane ?? row.startPosition ?? '–'}</td>
+            <td>{row.boat ?? '–'}</td>
+            <td>
+              {#if row.rawSeconds !== null}{formatTime(row.rawSeconds)}{:else if row.status === 'racing'}{Math.round(row.metres)} m{:else}–{/if}
+              {#if row.unverified}<span class="race-results-flag" title="Faster than the world record pace on average: under review">unverified</span>{/if}
+            </td>
+            {#if race.handicaps}<td>{row.adjustedSeconds !== null ? formatTime(row.adjustedSeconds) : '–'}</td>{/if}
+            <td>{row.gapSeconds !== null && row.gapSeconds > 0 ? `+${toTenths(row.gapSeconds).toFixed(1)} s` : ''}</td>
+            <td>{STATUS_LABEL[row.status]}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if race.handicaps && over}<p class="race-results-note">Handicapped: {handicapLabel(race.distanceM)}</p>{/if}
+    {#if over}
+      <p class="race-results-actions">
+        {#if store.nextRaceId}
+          <button type="button" class="btn-primary" onclick={() => store.nextRaceId && onOpen(store.nextRaceId)} data-testid="race-next">Join the next race</button>
+        {:else if store.available}
+          <button type="button" class="btn-primary" disabled={again || store.busy} onclick={() => void rowAgain()} data-testid="race-again">Row it again</button>
+        {/if}
+      </p>
+    {/if}
+  </section>
+{/if}
+
+<style>
+  .race-results { display: flex; flex-direction: column; gap: 0.5rem; }
+  .race-results h2 { margin: 0; font-size: 1.1rem; }
+  .race-results table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  .race-results th, .race-results td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border-color, #2a2f36); }
+  .race-results th { font-weight: 600; opacity: 0.8; font-size: 0.8rem; }
+  .race-results-mine { color: #fde68a; font-weight: 600; }
+  .race-results-flag { margin-left: 0.3rem; font-size: 0.75rem; opacity: 0.7; }
+  .race-results-note { margin: 0; font-size: 0.85rem; opacity: 0.85; }
+  .race-results-actions { margin: 0.4rem 0 0; }
+</style>

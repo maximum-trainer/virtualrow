@@ -12,9 +12,11 @@
 
   interface Props {
     store: RaceStore;
+    /** #1403 (RR-06) FR3 — open the results table (once my crew is done). */
+    onResults?: (() => void) | undefined;
   }
 
-  let { store }: Props = $props();
+  let { store, onResults }: Props = $props();
 
   const formatTime = (s: number): string => {
     const t = toTenths(s);
@@ -94,6 +96,9 @@
         </li>
       {/each}
     </ol>
+    {#if onResults && store.myCrewDone}
+      <button type="button" class="race-standings-results" onclick={onResults} data-testid="race-results-open">Results</button>
+    {/if}
     {#if store.live.finished && store.race.handicaps}
       <p class="race-standings-note" data-testid="race-handicap-note">Handicapped: {handicapLabel(store.race.distanceM)}</p>
     {/if}
@@ -152,4 +157,5 @@
   .race-standings-gap { font-variant-numeric: tabular-nums; }
   .race-standings-raw { margin-left: 4px; opacity: 0.7; font-size: 11px; }
   .race-standings-note { margin: 4px 0 0; font-size: 11px; opacity: 0.8; }
+  .race-standings-results { margin-top: 6px; min-height: 32px; padding: 4px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer; }
 </style>

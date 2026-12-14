@@ -17,6 +17,7 @@
   import { onDestroy } from 'svelte';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
+  import { goto } from '$app/navigation';
   import { attach } from '$lib/renderer/engine/attach';
   import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
   import { TierProbe } from '$lib/ui/tierProbe.svelte';
@@ -338,9 +339,14 @@
   // the presence roster, it holds the boat until "Go" on server time, and
   // every monitor reading goes to the race room.
   const race = sharedRaceStore();
-  const racing = $derived(race.live !== null);
+  // #1403 (RR-06) FR4 — `racing` (readings to the room, the race's start
+  // call) holds only from the start to my own finish; the race stays linked
+  // (boat metres, opponents, HUD) until the store leaves the room, so the
+  // boat does not jump at the line.
+  const racing = $derived(race.inRace);
+  const raceLinked = $derived(race.live !== null && race.entered);
   $effect(() => {
-    ride.raceLink = racing ? race : null;
+    ride.raceLink = raceLinked ? race : null;
     return () => {
       ride.raceLink = null;
     };
@@ -350,12 +356,23 @@
     if (racing && d) race.reading(ride.currentSession.distance, d.pace ?? null);
   });
   $effect(() => {
-    if (!racing) return;
+    if (!raceLinked) return;
     const timer = setInterval(() => race.tick(), 100);
     return () => clearInterval(timer);
   });
+  // #1403 FR4 — ending the workout leaves the race, so the next row is solo.
+  let wasActive = false;
+  $effect(() => {
+    const active = session.sessionActive;
+    if (wasActive && !active) race.leave();
+    wasActive = active;
+  });
+  const openResults = () => {
+    const id = race.race?.id;
+    if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+  };
   const remoteRowersSource = $derived(() =>
-    racing ? race.opponents(DEFAULT_WATER_HALF_WIDTH_M * 2) : (presenceSession?.snapshot() ?? []),
+    raceLinked ? race.opponents(DEFAULT_WATER_HALF_WIDTH_M * 2) : (presenceSession?.snapshot() ?? []),
   );
 
   // #1138 — HUD layout + target + spoken cues.
@@ -561,10 +578,10 @@
 
           {#if ride.finish}
             <FinishBanner distanceMeters={ride.finish.distanceMeters} elapsedMs={ride.finish.elapsedMs} />
-          {:else if !racing}
+          {:else if !raceLinked}
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}
-          <RaceHud store={race} />
+          <RaceHud store={race} onResults={openResults} />
           <PlaceCaption place={placeCaption} />
 
           <TierDropToast />

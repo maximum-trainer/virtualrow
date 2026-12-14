@@ -39,6 +39,7 @@ const conn = () => {
     sendReading: vi.fn(),
     start: vi.fn(),
     abandon: vi.fn(),
+    announce: vi.fn(),
     close: vi.fn(),
     status: () => status,
     onStatus: (l) => (statusListeners.push(l), () => undefined),
@@ -219,5 +220,92 @@ describe('RaceStore (#1143)', () => {
     c.push({ goAtMs: 0, crews: [crew('me', 1), { ...crew('b', 2, 50), connected: false }, crew('c', 3, 40)] });
     expect(store.opponents(null).map((o) => o.disconnected ?? false)).toEqual([true, false]);
   });
-});
 
+  it('#1403 FR1, FR4 — in the race only from the start to my own finish', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    expect(store.inRace).toBe(false);
+    store.connect();
+    c.push({ goAtMs: null, crews: [crew('me', 1)] });
+    expect(store.inRace).toBe(false);
+    c.push({ goAtMs: 5000, crews: [crew('me', 1)] });
+    expect(store.inRace).toBe(true);
+    expect(store.myCrewDone).toBe(false);
+    c.push({ goAtMs: 5000, crews: [{ ...crew('me', 1, 2000), finishSeconds: 400 }] });
+    expect(store.myCrewDone).toBe(true);
+    expect(store.inRace).toBe(false);
+    c.push({ goAtMs: 5000, crews: [{ ...crew('me', 1, 300), outcome: 'dnf' }] });
+    expect(store.myCrewDone).toBe(true);
+  });
+
+  it('#1403 FR4 — a host who has not entered is never in the race', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(race({ entries: [] })), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 5000, crews: [crew('b', 1)] });
+    expect(store.inRace).toBe(false);
+  });
+
+  it('#1403 FR4 — leaves the room 60 s after the race finishes', async () => {
+    vi.useFakeTimers();
+    try {
+      const c = conn();
+      const store = new RaceStore({ api: api(), connect: () => c });
+      await store.load('r1');
+      store.connect();
+      c.push({ goAtMs: 0, finished: true, crews: [{ ...crew('me', 1, 2000), finishSeconds: 400 }] });
+      c.emit({ kind: 'race-finished' });
+      vi.advanceTimersByTime(59_000);
+      expect(c.close).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1_000);
+      expect(c.close).toHaveBeenCalled();
+      expect(store.live).toBeNull();
+      expect(store.race?.id).toBe('r1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('#1403 FR4 — opening another race leaves the one in hand', async () => {
+    const c = conn();
+    const a = api();
+    const store = new RaceStore({ api: a, connect: () => c });
+    await store.load('r1');
+    store.connect();
+    a.get = vi.fn(() => Effect.succeed(race({ id: 'r2' })));
+    await store.load('r2');
+    expect(c.close).toHaveBeenCalled();
+    expect(store.race?.id).toBe('r2');
+  });
+
+  it('#1403 FR6 — "Row it again" makes the same race, announces it in the old room and moves on', async () => {
+    const c = conn();
+    const a = api(race({ kind: 'head', distanceM: 1000, handicaps: true, state: 'finished' }));
+    const store = new RaceStore({ api: a, connect: () => c });
+    await store.load('r1');
+    store.connect();
+    const next = race({ id: '00000000-0000-4000-8000-0000000000aa', kind: 'head', distanceM: 1000, handicaps: true });
+    a.create = vi.fn(() => Effect.succeed(next));
+    a.join = vi.fn(() => Effect.succeed(next));
+    const made = await store.again();
+    expect(a.create).toHaveBeenCalledWith({ kind: 'head', routeId: 'x', routeName: 'X', distanceM: 1000, handicaps: true });
+    // I rowed the old race, so I am entered in the new one as I was.
+    expect(a.join).toHaveBeenCalledWith(next.id, { displayName: 'Me' });
+    expect(c.announce).toHaveBeenCalledWith(next.id);
+    expect(c.close).toHaveBeenCalled();
+    expect(made?.id).toBe(next.id);
+    expect(store.race?.id).toBe(next.id);
+  });
+
+  it('#1403 FR6 — hears the next race from the old room', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    expect(store.nextRaceId).toBeNull();
+    c.push({ finished: true, nextRaceId: 'n1' });
+    expect(store.nextRaceId).toBe('n1');
+  });
+});

@@ -118,5 +118,38 @@ describe('RaceLobby.svelte (#1143)', () => {
     store.live = { ...store.live, abandoned: true };
     expect(store.state).toBe('abandoned');
   });
-});
 
+  it('#1403 Scenario: opening a finished race — results, and not taken to the row screen', async () => {
+    const me = { id: 'me', name: 'Me', scullClass: null, category: null, lane: 1, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: 400, adjustedSeconds: null, status: 'finished' as const };
+    const store = new RaceStore({ api: api(race({ state: 'finished', goAtMs: 1000, entries: [me] })), connect: null });
+    const onRide = vi.fn();
+    const v = render(RaceLobby, props(store, { raceId: 'r1', onRide }));
+    await vi.waitFor(() => expect(v.getByTestId('race-results')).toBeTruthy());
+    expect(v.getAllByTestId('race-result')).toHaveLength(1);
+    expect(onRide).not.toHaveBeenCalled();
+  });
+
+  it('#1403 FR1 — a race still running that my crew has finished does not send me back to the water', async () => {
+    const me = { id: 'me', name: 'Me', scullClass: null, category: null, lane: 1, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: 400, adjustedSeconds: null };
+    const store = new RaceStore({ api: api(race({ state: 'racing', goAtMs: 1000, entries: [me] })), connect: null });
+    await store.load('r1');
+    const onRide = vi.fn();
+    const v = render(RaceLobby, props(store, { raceId: 'r1', onRide }));
+    await tick();
+    expect(onRide).not.toHaveBeenCalled();
+    expect(v.getByTestId('race-results')).toBeTruthy();
+  });
+
+  it('#1403 FR5 — a host who has not entered watches the live order once the race is on', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await store.load('r1');
+    const onRide = vi.fn();
+    const v = render(RaceLobby, props(store, { raceId: 'r1', onRide }));
+    expect(v.queryByTestId('race-results')).toBeNull();
+    const crew = { id: 'a', name: 'Ada', lane: 1, startOrder: null, metres: 120, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false };
+    store.live = { serverMs: 1, goAtMs: 0, finished: false, crews: [crew], standings: [] };
+    await tick();
+    expect(v.getByTestId('race-results').querySelector('h2')?.textContent).toBe('Live order');
+    expect(onRide).not.toHaveBeenCalled();
+  });
+});

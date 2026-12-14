@@ -1,5 +1,5 @@
 // #1143 — the race on the row screen: start call, false starts, standings, result.
-import { render } from '@testing-library/svelte';
+import { fireEvent, render } from '@testing-library/svelte';
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 import RaceHud from '../lib/ui/RaceHud.svelte';
@@ -111,5 +111,16 @@ describe('RaceHud.svelte (#1143)', () => {
     const w = render(RaceHud, { store: s });
     expect(w.getByTestId('race-reconnecting').textContent).toContain('Reconnecting');
   });
-});
 
+  it('#1403 FR3 — a "Results" button once my crew has finished', async () => {
+    const onResults = vi.fn();
+    const s = await storeWith({ crews: [crew('me', { metres: 600 }), crew('b', { lane: 2 })] }, 60_000);
+    const v = render(RaceHud, { store: s, onResults });
+    expect(v.queryByTestId('race-results-open')).toBeNull();
+    v.unmount();
+    s.live = { ...s.live!, crews: [crew('me', { metres: 1000, finishSeconds: 200 }), crew('b', { lane: 2 })] };
+    const w = render(RaceHud, { store: s, onResults });
+    await fireEvent.click(w.getByTestId('race-results-open'));
+    expect(onResults).toHaveBeenCalledOnce();
+  });
+});
