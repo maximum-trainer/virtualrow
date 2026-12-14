@@ -55,6 +55,7 @@ import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
 import { REMOTE_FLEET_CAPACITY, planRemoteBoatFleet } from '../plan/remoteBoatFleet';
+import { createRemoteSmoother } from '../plan/remoteTrack';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
 import type { RemoteRower } from '../../adapters/presenceService';
@@ -383,6 +384,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
   // #438 FR4 — remote-fleet state. Separate from the placeholder fleet
   // so the pack of synthetic boats keeps rendering when nobody else is
   // on the route. Never written when `remoteRowersSource` is omitted.
+  const remoteSmoother = createRemoteSmoother();
   const remoteFleetPlacements = makeRemoteFleetPlacements();
   // #1406 (RR-09) — each live rower's lane, held while it stays in the roster.
   const presenceLanes = createPresenceLanes();
@@ -1284,7 +1286,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     remoteLabelCount = 0;
     let remoteFleetPlanThisFrame: ReturnType<typeof planRemoteBoatFleet> | null = null;
     if (rowersSource) {
-      const roster = rowersSource();
+      // #1408 (RR-11) — every remote rower glides between its samples.
+      const roster = remoteSmoother.step(rowersSource(), now());
       if (roster.length > 0) {
         remoteFleetPlanThisFrame = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
         // #1406 FR1–FR4 — lanes by player id, off the player's line, inside the

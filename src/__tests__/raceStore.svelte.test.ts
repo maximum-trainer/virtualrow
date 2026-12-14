@@ -122,6 +122,20 @@ describe('RaceStore (#1143)', () => {
     expect(store.opponents().map((o) => o.laneOffsetM)).toEqual([0, 7]);
   });
 
+  it('#1408 (RR-11) FR1, FR4 — takes the room\'s speed and puts its sample time on this clock', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c, now: () => 5_000 });
+    await store.load('r1');
+    store.connect();
+    // The server clock runs 2 s ahead of this one.
+    c.setServer(7_000);
+    c.push({ goAtMs: 0, crews: [crew('me', 1), { ...crew('b', 2, 100), speedMps: 4.4, sampleAtMs: 6_800 }] });
+    const [b] = store.opponents();
+    expect(b!.speedMps).toBe(4.4);
+    expect(b!.tReceived).toBe(4_800);
+    expect(b!.distanceM).toBe(100);
+  });
+
   it('#1404 Scenario: six lanes on 60 m water — every boat 3 m inside the edge, the same fleet from lane 1 and lane 6', async () => {
     const seats = async (me: string) => {
       const c = conn();
