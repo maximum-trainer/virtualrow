@@ -28,6 +28,8 @@ export interface RaceEntry {
   readonly adjustedSeconds: number | null;
   /** #1398 (RR-01) — 'finished' | 'dns' | 'dnf' | 'excluded', null while racing. */
   readonly status?: 'finished' | 'dns' | 'dnf' | 'excluded' | null;
+  /** #1401 (RR-04) FR3 — the result is unverified. */
+  readonly underReview?: boolean;
 }
 
 export interface Race {

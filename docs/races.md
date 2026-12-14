@@ -33,9 +33,20 @@ everyone and the crew gets a warning. A second false start **excludes** the crew
 ## During the race (FR2, FR5)
 
 Every monitor reading goes to the race's `RaceRoom` Durable Object, which
-time-stamps it on server time. Race metres count from each crew's own "Go". The
-server rejects a reading faster than the 2,000 m indoor world record + 5 %
-(about 6.25 m/s), either by its pace or by the metres it covers. The live order
+time-stamps it on server time. Race metres count from each crew's own "Go".
+
+Pace checks (#1401, RR-04):
+
+- **Peak:** a reading faster than 9.0 m/s (a 0:55.6 split), by its pace or by
+  the metres it covers, is dropped, as is one that goes backwards. The PM5
+  pace is per stroke, so starts and finishing bursts run well under a race
+  average; 9.0 m/s is above any recorded erg sprint.
+- **Sustained:** the crew's average over the last 30 s (with at least 10 s of
+  history) is held to the world best pace for the nearest standard distance
+  (100, 500, 1,000, 2,000, 5,000, 6,000, 10,000 m) plus 5 %. A crew that
+  fails it keeps racing, its readings still count, but it is flagged
+  `underReview` and its result is shown "unverified" (`race_entries.under_review`,
+  migration 0011). The record figures and their sources are in `race.ts`. The live order
 shows positions with gaps in seconds and metres. A finish time is interpolated
 between the two readings either side of the line and shown to 0.1 s.
 

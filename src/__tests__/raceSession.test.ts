@@ -212,3 +212,40 @@ describe('#1399 (RR-02) FR5 — the reading after a gap', () => {
     expect(after.session.crews.find((c) => c.id === 'a')!.last).toEqual({ t: 30, metres: 150 });
   });
 });
+
+describe('#1401 (RR-04) sprints and the sustained check', () => {
+  it('Scenario: racing start — 3 strokes in, a 1:15 split is accepted and the metres advance', () => {
+    const s = startRace(base(), 0);
+    const go = s.goAtMs!;
+    let t = applyReading(s, 'a', go - 100, 0, null).session;
+    t = applyReading(t, 'a', go + 1000, 4, 90).session;
+    const out = applyReading(t, 'a', go + 2000, 11, 75);
+    expect(out.events).toEqual([]);
+    expect(out.session.crews.find((c) => c.id === 'a')!.last!.metres).toBe(11);
+  });
+
+  it('a 100 m race rowed in 15 s has its final reading accepted and finishes', () => {
+    const s = startRace(base({ distanceM: 100 }), 0);
+    const go = s.goAtMs!;
+    let t = applyReading(s, 'a', go - 100, 0, null).session;
+    for (let i = 1; i <= 14; i++) t = applyReading(t, 'a', go + i * 1000, i * 6.8, 70).session;
+    const fin = applyReading(t, 'a', go + 15_000, 102, 62);
+    expect(fin.events.map((e) => e.kind)).toContain('finish');
+  });
+
+  it('too fast on average for 30 s: still stored for position, flagged under review once', () => {
+    const s = startRace(base(), 0);
+    const go = s.goAtMs!;
+    let t = applyReading(s, 'a', go - 100, 0, null).session;
+    const flags: string[] = [];
+    for (let i = 1; i <= 40; i++) {
+      const out = applyReading(t, 'a', go + i * 1000, i * 7, 71);
+      flags.push(...out.events.map((e) => e.kind));
+      t = out.session;
+    }
+    expect(flags).toEqual(['under-review']);
+    const a = t.crews.find((c) => c.id === 'a')!;
+    expect(a.last!.metres).toBe(280);
+    expect(snapshot(t, go + 40_000).crews.find((c) => c.id === 'a')!.underReview).toBe(true);
+  });
+});

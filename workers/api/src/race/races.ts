@@ -45,6 +45,8 @@ export interface EntryRow {
   joined_at: number;
   /** #1398 — 'finished' | 'dns' | 'dnf' | 'excluded', NULL while racing. */
   status?: string | null;
+  /** #1401 — 1 when the result is unverified. */
+  under_review?: number;
 }
 
 export interface RaceView {
@@ -76,6 +78,8 @@ export interface EntryView {
   adjustedSeconds: number | null;
   /** #1398 — 'finished' | 'dns' | 'dnf' | 'excluded', null while racing. */
   status: EntryStatus | null;
+  /** #1401 FR3 — the result is unverified. */
+  underReview: boolean;
 }
 
 export type EntryStatus = 'finished' | 'dns' | 'dnf' | 'excluded';
@@ -112,6 +116,7 @@ export const entryView = (e: EntryRow): EntryView => ({
   finishSeconds: e.finish_s,
   adjustedSeconds: e.adjusted_s,
   status: isEntryStatus(e.status) ? e.status : null,
+  underReview: e.under_review === 1,
 });
 
 export async function loadRace(db: D1Database, raceId: string): Promise<{ race: RaceRow; entries: EntryRow[] } | null> {
@@ -229,11 +234,14 @@ export async function recordCrew(
     finishSeconds: number | null;
     adjustedSeconds: number | null;
     status: EntryStatus | null;
+    underReview: boolean;
   },
 ): Promise<void> {
   await db
-    .prepare('UPDATE race_entries SET false_starts = ?, excluded = ?, finish_s = ?, adjusted_s = ?, status = ? WHERE race_id = ? AND user_id = ?')
-    .bind(outcome.falseStarts, outcome.excluded ? 1 : 0, outcome.finishSeconds, outcome.adjustedSeconds, outcome.status, raceId, userId)
+    .prepare(
+      'UPDATE race_entries SET false_starts = ?, excluded = ?, finish_s = ?, adjusted_s = ?, status = ?, under_review = ? WHERE race_id = ? AND user_id = ?',
+    )
+    .bind(outcome.falseStarts, outcome.excluded ? 1 : 0, outcome.finishSeconds, outcome.adjustedSeconds, outcome.status, outcome.underReview ? 1 : 0, raceId, userId)
     .run();
 }
 
