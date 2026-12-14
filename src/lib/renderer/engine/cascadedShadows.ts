@@ -71,19 +71,19 @@ export interface ComputedCascades {
 const EPSILON = 1e-6;
 
 const normalize3 = (out: Vec3, v: Vec3): Vec3 => {
-  const l = Math.hypot(v[0], v[1], v[2]) || 1;
-  out[0] = v[0] / l;
-  out[1] = v[1] / l;
-  out[2] = v[2] / l;
+  const l = Math.hypot(v[0]!, v[1]!, v[2]!) || 1;
+  out[0] = v[0]! / l;
+  out[1] = v[1]! / l;
+  out[2] = v[2]! / l;
   return out;
 };
 
 const cross3 = (out: Vec3, a: Vec3, b: Vec3): Vec3 => {
   const ax = a[0], ay = a[1], az = a[2];
   const bx = b[0], by = b[1], bz = b[2];
-  out[0] = ay * bz - az * by;
-  out[1] = az * bx - ax * bz;
-  out[2] = ax * by - ay * bx;
+  out[0] = ay! * bz! - az! * by!;
+  out[1] = az! * bx! - ax! * bz!;
+  out[2] = ax! * by! - ay! * bx!;
   return out;
 };
 
@@ -166,9 +166,9 @@ const scratch = {
 /** World-space frustum corner at camera-space (fx, fy, fz), using the scratch basis. */
 const setCorner = (c: Vec3, camPos: Vec3, fx: number, fy: number, fz: number): void => {
   const { camRight, camUp, camForward } = scratch;
-  c[0] = camPos[0] + camRight[0] * fx + camUp[0] * fy + camForward[0] * fz;
-  c[1] = camPos[1] + camRight[1] * fx + camUp[1] * fy + camForward[1] * fz;
-  c[2] = camPos[2] + camRight[2] * fx + camUp[2] * fy + camForward[2] * fz;
+  c[0] = camPos[0]! + camRight[0]! * fx + camUp[0]! * fy + camForward[0]! * fz;
+  c[1] = camPos[1]! + camRight[1]! * fx + camUp[1]! * fy + camForward[1]! * fz;
+  c[2] = camPos[2]! + camRight[2]! * fx + camUp[2]! * fy + camForward[2]! * fz;
 };
 
 /**
@@ -187,21 +187,21 @@ const fitLightOrtho = (
 ): Mat4 => {
   const cxw = centre[0], cyw = centre[1], czw = centre[2];
   const texelsPerUnit = tileTexels / (2 * radius);
-  scratch.eye[0] = cxw - lightDir[0] * (radius + 10);
-  scratch.eye[1] = cyw - lightDir[1] * (radius + 10);
-  scratch.eye[2] = czw - lightDir[2] * (radius + 10);
-  scratch.centre[0] = cxw;
-  scratch.centre[1] = cyw;
-  scratch.centre[2] = czw;
+  scratch.eye[0] = cxw! - lightDir[0]! * (radius + 10);
+  scratch.eye[1] = cyw! - lightDir[1]! * (radius + 10);
+  scratch.eye[2] = czw! - lightDir[2]! * (radius + 10);
+  scratch.centre[0] = cxw!;
+  scratch.centre[1] = cyw!;
+  scratch.centre[2] = czw!;
   const lightView = mat4Identity(scratch.lightView);
   mat4LookAt(lightView, scratch.eye, scratch.centre, lightUp);
   // Snap origin to texel grid in light view space.
-  const originLightX = lightView[0] * cxw + lightView[4] * cyw + lightView[8] * czw + lightView[12];
-  const originLightY = lightView[1] * cxw + lightView[5] * cyw + lightView[9] * czw + lightView[13];
+  const originLightX = lightView[0]! * cxw! + lightView[4]! * cyw! + lightView[8]! * czw! + lightView[12]!;
+  const originLightY = lightView[1]! * cxw! + lightView[5]! * cyw! + lightView[9]! * czw! + lightView[13]!;
   const snappedX = Math.round(originLightX * texelsPerUnit) / texelsPerUnit;
   const snappedY = Math.round(originLightY * texelsPerUnit) / texelsPerUnit;
-  lightView[12] += snappedX - originLightX;
-  lightView[13] += snappedY - originLightY;
+  lightView[12]! += snappedX - originLightX;
+  lightView[13]! += snappedY - originLightY;
 
   const lightProj = mat4Identity(scratch.lightProj);
   // The eye sits `radius + 10` up-light of the centre, so the sphere spans
@@ -272,12 +272,12 @@ export const staticCacheHolds = (
   if (!cache.valid || cache.version !== version) return false;
   const lx = lightDirection[0] ?? 0, ly = lightDirection[1] ?? 0, lz = lightDirection[2] ?? 0;
   const ll = Math.hypot(lx, ly, lz) || 1;
-  const cos = (lx * cache.lightDir[0] + ly * cache.lightDir[1] + lz * cache.lightDir[2]) / ll;
+  const cos = (lx * cache.lightDir[0]! + ly * cache.lightDir[1]! + lz * cache.lightDir[2]!) / ll;
   if (cos < SAME_LIGHT_COS) return false;
   // A slice that has shrunk well inside the cache (a first frame fitted on a
   // wider view) refits, or every texel stays that much coarser for good.
   if (cache.radius > need.radius * (1 + 2 * STATIC_CACHE_MARGIN)) return false;
-  const d = Math.hypot(need.centre[0] - cache.centre[0], need.centre[1] - cache.centre[1], need.centre[2] - cache.centre[2]);
+  const d = Math.hypot(need.centre[0]! - cache.centre[0]!, need.centre[1]! - cache.centre[1]!, need.centre[2]! - cache.centre[2]!);
   return d + need.radius <= cache.radius;
 };
 
@@ -302,9 +302,9 @@ export const staticCacheCovers = (cache: StaticCascadeCache, box: ArrayLike<numb
     const x = (corner & 1 ? box[3] : box[0]) ?? 0;
     const y = (corner & 2 ? box[4] : box[1]) ?? 0;
     const z = (corner & 4 ? box[5] : box[2]) ?? 0;
-    const dx = x - cache.centre[0], dy = y - cache.centre[1], dz = z - cache.centre[2];
-    const pr = dx * lightRight[0] + dy * lightRight[1] + dz * lightRight[2];
-    const pu = dx * lightUp[0] + dy * lightUp[1] + dz * lightUp[2];
+    const dx = x - cache.centre[0]!, dy = y - cache.centre[1]!, dz = z - cache.centre[2]!;
+    const pr = dx * lightRight[0]! + dy * lightRight[1]! + dz * lightRight[2]!;
+    const pu = dx * lightUp[0]! + dy * lightUp[1]! + dz * lightUp[2]!;
     if (pr < minR) minR = pr;
     if (pr > maxR) maxR = pr;
     if (pu < minU) minU = pu;
@@ -322,13 +322,13 @@ export const refitStaticCascadeCache = (
   tileTexels: number,
 ): StaticCascadeCache => {
   lightBasis(lightDirection);
-  cache.centre[0] = need.centre[0];
-  cache.centre[1] = need.centre[1];
-  cache.centre[2] = need.centre[2];
+  cache.centre[0] = need.centre[0]!;
+  cache.centre[1] = need.centre[1]!;
+  cache.centre[2] = need.centre[2]!;
   cache.radius = Math.ceil(need.radius * (1 + STATIC_CACHE_MARGIN) * 16) / 16;
-  cache.lightDir[0] = scratch.lightDir[0];
-  cache.lightDir[1] = scratch.lightDir[1];
-  cache.lightDir[2] = scratch.lightDir[2];
+  cache.lightDir[0] = scratch.lightDir[0]!;
+  cache.lightDir[1] = scratch.lightDir[1]!;
+  cache.lightDir[2] = scratch.lightDir[2]!;
   cache.version = version;
   cache.valid = true;
   fitLightOrtho(cache.viewProj, cache.centre, cache.radius, scratch.lightDir, scratch.lightUp, tileTexels);
@@ -367,12 +367,12 @@ export const computeCascades = (
   // camera. Build a stable right/up pair avoiding colinearity with
   // (0, 1, 0).
   const { lightDir, tmpUp, lightRight, lightUp, camForward, camRight, camUp, corners } = scratch;
-  lightDir[0] = config.lightDirection[0];
-  lightDir[1] = config.lightDirection[1];
-  lightDir[2] = config.lightDirection[2];
+  lightDir[0] = config.lightDirection[0]!;
+  lightDir[1] = config.lightDirection[1]!;
+  lightDir[2] = config.lightDirection[2]!;
   normalize3(lightDir, lightDir);
 
-  if (Math.abs(lightDir[1]) > 0.95) {
+  if (Math.abs(lightDir[1]!) > 0.95) {
     tmpUp[0] = 0;
     tmpUp[1] = 0;
     tmpUp[2] = 1;
@@ -408,29 +408,29 @@ export const computeCascades = (
     }
     const splitNear = prevSplit;
     const splitFar = splits[i];
-    prevSplit = splitFar;
+    prevSplit = splitFar!;
 
     // Frustum corners in world space for this slice.
     const yn = halfFovTan * splitNear;
     const xn = yn * config.aspect;
-    const yf = halfFovTan * splitFar;
+    const yf = halfFovTan * splitFar!;
     const xf = yf * config.aspect;
     // 8 corners: near TL/TR/BR/BL, far TL/TR/BR/BL.
-    setCorner(corners[0], camPos, -xn, yn, splitNear);
-    setCorner(corners[1], camPos, xn, yn, splitNear);
-    setCorner(corners[2], camPos, xn, -yn, splitNear);
-    setCorner(corners[3], camPos, -xn, -yn, splitNear);
-    setCorner(corners[4], camPos, -xf, yf, splitFar);
-    setCorner(corners[5], camPos, xf, yf, splitFar);
-    setCorner(corners[6], camPos, xf, -yf, splitFar);
-    setCorner(corners[7], camPos, -xf, -yf, splitFar);
+    setCorner(corners[0]!, camPos, -xn, yn, splitNear);
+    setCorner(corners[1]!, camPos, xn, yn, splitNear);
+    setCorner(corners[2]!, camPos, xn, -yn, splitNear);
+    setCorner(corners[3]!, camPos, -xn, -yn, splitNear);
+    setCorner(corners[4]!, camPos, -xf, yf, splitFar!);
+    setCorner(corners[5]!, camPos, xf, yf, splitFar!);
+    setCorner(corners[6]!, camPos, xf, -yf, splitFar!);
+    setCorner(corners[7]!, camPos, -xf, -yf, splitFar!);
 
     // Centroid for a stable light-view origin.
     let cxw = 0, cyw = 0, czw = 0;
     for (const c of corners) {
-      cxw += c[0];
-      cyw += c[1];
-      czw += c[2];
+      cxw += c[0]!;
+      cyw += c[1]!;
+      czw += c[2]!;
     }
     cxw /= 8;
     cyw /= 8;
@@ -439,9 +439,9 @@ export const computeCascades = (
     // Bounding sphere radius (keeps the cascade stable under camera rotation).
     let radius = 0;
     for (const c of corners) {
-      const dx = c[0] - cxw;
-      const dy = c[1] - cyw;
-      const dz = c[2] - czw;
+      const dx = c[0]! - cxw;
+      const dy = c[1]! - cyw;
+      const dz = c[2]! - czw;
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d > radius) radius = d;
     }

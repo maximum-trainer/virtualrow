@@ -47,14 +47,14 @@ describe('RouteService basic data', () => {
   it('provides only the Charles River demo route', () => {
     const routes = routeService.getAllRoutes();
     expect(routes.length).toBe(1);
-    expect(routes[0].id).toBe('1');
-    expect(routes[0].name).toBe('Charles River - DeWolfe to Soldiers Field Rev F');
+    expect(routes[0]!.id).toBe('1');
+    expect(routes[0]!.name).toBe('Charles River - DeWolfe to Soldiers Field Rev F');
     // ~4.7 km: rownative course 142 as the import resolves it.
-    expect(Math.abs(routes[0].distance - 4.7)).toBeLessThan(0.4);
-    expect(routes[0].tags).toContain('river');
-    expect(routes[0].location).toBe('Charles River, Boston, MA');
-    expect(routes[0].externalId).toBe('142');
-    expect(routes[0].source).toBe('rownative');
+    expect(Math.abs(routes[0]!.distance - 4.7)).toBeLessThan(0.4);
+    expect(routes[0]!.tags).toContain('river');
+    expect(routes[0]!.location).toBe('Charles River, Boston, MA');
+    expect(routes[0]!.externalId).toBe('142');
+    expect(routes[0]!.source).toBe('rownative');
   });
 
   it('ensures Charles River coordinates lie within bounding box', () => {
@@ -218,8 +218,8 @@ describe('RouteService creation & search', () => {
       expect(Number.isNaN(point.lng)).toBe(false);
     }
     // Southern/eastern hemisphere signs must survive the round trip.
-    expect(route.coordinates[0].lat).toBeLessThan(0);
-    expect(route.coordinates[0].lng).toBeGreaterThan(0);
+    expect(route.coordinates[0]!.lat).toBeLessThan(0);
+    expect(route.coordinates[0]!.lng).toBeGreaterThan(0);
   });
 
   /**
@@ -300,7 +300,7 @@ describe('rownative stake turns (#753 FR1)', () => {
     const routes = new RouteService();
     const line = [{ lat: 52, lng: 0 }, { lat: 52.01, lng: 0 }, { lat: 52, lng: 0.0005 }];
     const staked = routes.importRouteFromRownative({
-      id: '233', name: 'HOTS Stake Race', country: 'US', coordinates: line, geometrySource: 'gate-chain', stakeTurns: [line[1]],
+      id: '233', name: 'HOTS Stake Race', country: 'US', coordinates: line, geometrySource: 'gate-chain', stakeTurns: [line[1]!],
     });
     expect(staked.stakeTurns).toEqual([line[1]]);
     const plain = routes.importRouteFromRownative({

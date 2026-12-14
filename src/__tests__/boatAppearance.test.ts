@@ -36,7 +36,7 @@ const glbNodeColours = (file: string): Map<string, number[]> => {
   const out = new Map<string, number[]>();
   for (const node of json.nodes) {
     if (!node.name || node.mesh === undefined) continue;
-    const material = json.meshes[node.mesh].primitives[0]?.material;
+    const material = json.meshes[node.mesh]!.primitives[0]?.material;
     const colour = material === undefined ? undefined : json.materials[material]?.pbrMetallicRoughness?.baseColorFactor;
     if (colour) out.set(node.name, colour);
   }
@@ -65,7 +65,7 @@ describe('boat slots in the scull GLBs (#650 AC2, AC3)', () => {
         const slot = classifyBoatSlot(name);
         if (!slot) continue;
         const drawn = palette[slot]!;
-        for (let c = 0; c < 3; c += 1) expect(drawn[c], `${name}[${c}]`).toBeCloseTo(authored[c], 3);
+        for (let c = 0; c < 3; c += 1) expect(drawn[c], `${name}[${c}]`).toBeCloseTo(authored[c]!, 3);
       }
     });
   }
@@ -77,7 +77,7 @@ describe('boat palettes (#650 FR7 / D9-a)', () => {
       const options = BOAT_SLOT_PALETTE[slot];
       expect(options, slot).toHaveLength(8);
       expect(new Set(options.map((o) => o.id)).size, slot).toBe(8);
-      expect(DEFAULT_SCULL_APPEARANCE[slot]).toBe(options[0].id);
+      expect(DEFAULT_SCULL_APPEARANCE[slot]).toBe(options[0]!.id);
     }
   });
 

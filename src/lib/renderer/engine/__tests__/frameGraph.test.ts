@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { createFrameGraph, type FrameUniforms, type Pass } from '../frameGraph';
+import {
+  createFrameGraph,
+  FRAME_IN_FLIGHT_TIMEOUT_MS,
+  MAX_FRAMES_IN_FLIGHT,
+  MAX_FRAMES_IN_FLIGHT_KEY,
+  WARM_UP_FRAMES,
+  WARM_UP_FRAMES_IN_FLIGHT,
+  WARM_UP_GAP_MS,
+  maxFramesInFlight,
+  type FrameUniforms,
+  type Pass,
+} from '../frameGraph';
 import type { GpuFrameTimer } from '../gpuFrameTimer';
 import { mat4 } from '../../math/mat4';
 import { vec3 } from '../../math/vec3';
@@ -110,5 +121,85 @@ describe('frameGraph', () => {
     expect(seen[0]?.[0]).toBeCloseTo(0.018, 6);
     expect(seen[0]?.[1]).toBeCloseTo(0.006, 6);
     graph.dispose();
+  });
+});
+
+describe('frames in flight (#1184 / #1146)', () => {
+  /** A device whose GPU finishes each frame only when the test says so. */
+  const slowGpu = () => {
+    const device = makeMockDevice();
+    const done: (() => void)[] = [];
+    (device.queue as unknown as { onSubmittedWorkDone: () => Promise<undefined> }).onSubmittedWorkDone = () =>
+      new Promise<undefined>((resolve) => done.push(() => resolve(undefined)));
+    return { device, finishOldest: () => done.shift()?.() };
+  };
+  const view = {} as GPUTextureView;
+
+  /** Draw `n` frames 1 ms apart that the GPU finishes at once: a running row. */
+  const warm = async (graph: ReturnType<typeof createFrameGraph>, gpu: ReturnType<typeof slowGpu>, clock: { now: number }, n: number) => {
+    for (let i = 0; i < n; i += 1) {
+      graph.run(gpu.device, view, view, 4, 4, frame());
+      gpu.finishOldest();
+      await Promise.resolve();
+      clock.now += 1;
+    }
+  };
+
+  it(`once running, is busy at ${MAX_FRAMES_IN_FLIGHT} frames on the GPU and frees a slot when one finishes`, async () => {
+    const clock = { now: 0 };
+    const gpu = slowGpu();
+    const graph = createFrameGraph([], null, () => clock.now);
+    await warm(graph, gpu, clock, WARM_UP_FRAMES);
+    for (let i = 1; i < MAX_FRAMES_IN_FLIGHT; i += 1) {
+      graph.run(gpu.device, view, view, 4, 4, frame());
+      expect(graph.busy(clock.now)).toBe(false);
+    }
+    graph.run(gpu.device, view, view, 4, 4, frame());
+    expect(graph.busy(clock.now)).toBe(true);
+    gpu.finishOldest();
+    await Promise.resolve();
+    expect(graph.busy(clock.now)).toBe(false);
+  });
+
+  it(`holds ${WARM_UP_FRAMES_IN_FLIGHT} in flight for the first ${WARM_UP_FRAMES} frames of a burst, and again after a gap`, async () => {
+    const clock = { now: 0 };
+    const gpu = slowGpu();
+    const graph = createFrameGraph([], null, () => clock.now);
+    for (let i = 0; i < WARM_UP_FRAMES_IN_FLIGHT; i += 1) graph.run(gpu.device, view, view, 4, 4, frame());
+    expect(graph.busy(clock.now)).toBe(true);
+    for (let i = 0; i < WARM_UP_FRAMES_IN_FLIGHT; i += 1) gpu.finishOldest();
+    await Promise.resolve();
+    await warm(graph, gpu, clock, WARM_UP_FRAMES);
+    for (let i = 0; i < WARM_UP_FRAMES_IN_FLIGHT; i += 1) graph.run(gpu.device, view, view, 4, 4, frame());
+    expect(graph.busy(clock.now)).toBe(false);
+    // An idle gap: the next burst warms up again.
+    expect(graph.busy(clock.now + WARM_UP_GAP_MS)).toBe(true);
+  });
+
+  it('stops counting a frame the GPU never reports done, so the row cannot freeze', () => {
+    const now = 0;
+    const { device } = slowGpu();
+    const graph = createFrameGraph([], null, () => now);
+    for (let i = 0; i < WARM_UP_FRAMES_IN_FLIGHT; i += 1) graph.run(device, view, view, 4, 4, frame());
+    expect(graph.busy(now + 1)).toBe(true);
+    // Past the timeout the stuck frames free their slots; the gap means warm-up, but nothing is in flight.
+    expect(graph.busy(now + FRAME_IN_FLIGHT_TIMEOUT_MS + 1)).toBe(false);
+  });
+
+  it('never holds back a device without onSubmittedWorkDone', () => {
+    const device = makeMockDevice();
+    delete (device.queue as unknown as { onSubmittedWorkDone?: unknown }).onSubmittedWorkDone;
+    const graph = createFrameGraph([]);
+    for (let i = 0; i < MAX_FRAMES_IN_FLIGHT + 2; i += 1) graph.run(device, view, view, 4, 4, frame());
+    expect(graph.busy(0)).toBe(false);
+  });
+});
+
+describe('frames-in-flight test seam (#1184)', () => {
+  it('reads an override only where test seams are on, and 0 turns the cap off', () => {
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 5 })).toBe(5);
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 0 })).toBe(0);
+    expect(maxFramesInFlight({ __PLAYWRIGHT_TESTING: true, [MAX_FRAMES_IN_FLIGHT_KEY]: 'x' })).toBe(MAX_FRAMES_IN_FLIGHT);
+    expect(maxFramesInFlight({ [MAX_FRAMES_IN_FLIGHT_KEY]: 5 })).toBe(MAX_FRAMES_IN_FLIGHT);
   });
 });

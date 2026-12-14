@@ -35,3 +35,24 @@ export function restBoatSpeed(startSpeed: number, secondsSinceRestStart: number)
   const t = Math.max(0, secondsSinceRestStart);
   return startSpeed * Math.exp(-t / REST_DECAY_TIME_CONSTANT_SEC);
 }
+
+
+/** #1139 FR3 — how far the hull swings off the course line while it rests (~6°). */
+export const REST_YAW_MAX_RAD = 0.1;
+/** Time constant of the swing into a rest: most of it within ~10 s. */
+export const REST_YAW_TIME_CONSTANT_SEC = 3;
+/** Time constant of straightening up once work resumes: the first strokes. */
+export const REST_YAW_RECOVERY_TIME_CONSTANT_SEC = 1;
+
+/** Yaw in radians `t` seconds into a rest: eases from 0 to {@link REST_YAW_MAX_RAD}. */
+export function restYawRad(secondsIntoRest: number): number {
+  const t = Number.isFinite(secondsIntoRest) ? Math.max(0, secondsIntoRest) : 0;
+  return REST_YAW_MAX_RAD * (1 - Math.exp(-t / REST_YAW_TIME_CONSTANT_SEC));
+}
+
+/** Yaw `t` seconds after a rest ended at `yawAtEnd`: the boat straightens. */
+export function restYawRecoveryRad(yawAtEnd: number, secondsSinceRestEnd: number): number {
+  if (!Number.isFinite(yawAtEnd) || yawAtEnd <= 0) return 0;
+  const t = Number.isFinite(secondsSinceRestEnd) ? Math.max(0, secondsSinceRestEnd) : 0;
+  return yawAtEnd * Math.exp(-t / REST_YAW_RECOVERY_TIME_CONSTANT_SEC);
+}

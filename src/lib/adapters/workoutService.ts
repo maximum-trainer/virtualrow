@@ -1,3 +1,5 @@
+import { ForceCurveRecorder } from '../domain/forceCurveTechnique';
+import { forceCurveCapturePreferenceStore } from './forceCurveCapturePreferenceStore';
 import type {
   Coordinate,
   HeartRateSample,
@@ -9,9 +11,17 @@ import type {
 import { ActivitySampler } from './activitySampler';
 import { ReadingNormaliser, type RowReading } from '../domain/rowReading';
 import { testSeamsEnabled } from '../deployEnv';
+import { csvDocument } from '../domain/csv';
 
 /** Minimum distance delta in meters between recorded splits. */
 export const SPLIT_DISTANCE_METERS = 500;
+/**
+ * #1124 — the PM5 ends a distance interval on a work frame that can read just
+ * short of the target (499.9 m for a 500 m piece); the next frame is rest. A
+ * split boundary this close to the work distance when rest begins is closed
+ * at the interval end, so the split time is the PM5's interval time.
+ */
+export const INTERVAL_END_SNAP_METRES = 1;
 
 /**
  * #1127 FR2 — time-weighted mean bpm over the row. Each sample's weight is
@@ -66,6 +76,8 @@ export class WorkoutService {
   private currentSession: WorkoutSession | null = null;
   private isPaused = false;
   private sampler = new ActivitySampler();
+  /** #1137 — one entry per PM5 stroke curve, on `session.forceCurves`. */
+  private forceCurves = new ForceCurveRecorder();
   /**
    * #1121 — one normaliser per session, so a mid-piece PM5 connect does not
    * launch the ghost 1250 m ahead, a mid-row reset never stalls `distance`,
@@ -75,6 +87,17 @@ export class WorkoutService {
    */
   private normaliser = new ReadingNormaliser();
   private latestReading: RowReading | null = null;
+  // #1124 (Dan 2026-12-13): session totals are work only, like the PM5.
+  // Metres and seconds that arrive on a reading the PM5 marks as interval
+  // rest are kept here and left out of distance, duration and splits; the
+  // live reading still carries them, so the boat follows the PM5 on rest.
+  private restMetres = 0;
+  private restSeconds = 0;
+  private lastWorkDistance = 0;
+  private lastWorkTimeSec = 0;
+  // Kept as a value: the live adapter hands over one mutable PM5Data, so the
+  // previous reading's `raw` is the same object as this one's.
+  private lastResting = false;
 
   /**
    * Tell the sampler whether the current row is intentionally looping (#647
@@ -93,6 +116,14 @@ export class WorkoutService {
    */
   setReversibleActive(active: boolean): void {
     this.sampler.setReversibleActive(active);
+  }
+
+  /**
+   * Tell the sampler the row's starting direction (#955), so a reverse row's
+   * GPS trace starts at the route's end and walks it backwards.
+   */
+  setStartDirection(direction: 1 | -1): void {
+    this.sampler.setStartDirection(direction);
   }
 
   /**
@@ -119,7 +150,9 @@ export class WorkoutService {
     routeCoordinates?: Coordinate[],
   ): WorkoutSession {
     const session: WorkoutSession = {
-      id: Date.now().toString(),
+      // #1147 FR4 — two sessions started in the same millisecond (a quick
+      // restart, a test) used to share an id.
+      id: crypto.randomUUID(),
       routeId,
       routeName,
       startTime: new Date(),
@@ -140,9 +173,15 @@ export class WorkoutService {
     this.currentSession = session;
     this.normaliser.reset();
     this.latestReading = null;
+    this.restMetres = 0;
+    this.restSeconds = 0;
+    this.lastWorkDistance = 0;
+    this.lastWorkTimeSec = 0;
+    this.lastResting = false;
     this.isPaused = false;
     this.sampler.start(routeCoordinates);
     session.samples = this.sampler.getSamples();
+    this.forceCurves.reset();
     this.sessions.push(session);
     try {
       if (typeof window !== 'undefined') {
@@ -198,7 +237,7 @@ export class WorkoutService {
       this.currentSession.heartRateAvg = Math.round(timeWeightedMeanBpm(samples));
       this.currentSession.heartRateMax = samples.reduce(
         (m, v) => (v.bpm > m ? v.bpm : m),
-        samples[0].bpm,
+        samples[0]!.bpm,
       );
     }
 
@@ -206,6 +245,11 @@ export class WorkoutService {
     this.currentSession = null;
     this.normaliser.reset();
     this.latestReading = null;
+    this.restMetres = 0;
+    this.restSeconds = 0;
+    this.lastWorkDistance = 0;
+    this.lastWorkTimeSec = 0;
+    this.lastResting = false;
     this.isPaused = false;
     try {
       if (typeof window !== 'undefined') {
@@ -250,8 +294,14 @@ export class WorkoutService {
       this.updateSessionHeartRate(reading.hr, 'pm5');
     }
 
-    const elapsedSeconds = Math.floor(reading.t as number);
-    const sessionDistance = reading.d as number;
+    const previousReading = this.latestReading;
+    if (reading.raw.resting && previousReading) {
+      this.restMetres += Math.max(0, (reading.d as number) - (previousReading.d as number));
+      this.restSeconds += Math.max(0, (reading.t as number) - (previousReading.t as number));
+    }
+    const workTimeSec = Math.max(0, (reading.t as number) - this.restSeconds);
+    const elapsedSeconds = Math.floor(workTimeSec);
+    const sessionDistance = Math.max(0, (reading.d as number) - this.restMetres);
 
     // The normaliser already clamps; belt-and-braces so a direct
     // `updateSessionWithReading` call with a hand-rolled reading still can
@@ -260,9 +310,20 @@ export class WorkoutService {
     this.currentSession.duration = elapsedSeconds;
     this.currentSession.calories = reading.kcal as number;
 
-    const previousReading = this.latestReading;
     this.latestReading = reading;
     this.sampler.record(reading);
+    // #1137 FR4/FR5 — keep each stroke's force curve (PM5 0x003D) with the
+    // row, stamped where the stroke finished. FTMS readings never carry one.
+    // #1109 D5 — only while recording is on (the default).
+    if (
+      forceCurveCapturePreferenceStore.get() &&
+      this.forceCurves.record(reading.raw.forceCurve, reading.t as number, sessionDistance, {
+        axis: reading.raw.forceCurveAxis,
+        driveLength: reading.raw.driveLength,
+      })
+    ) {
+      this.currentSession.forceCurves = this.forceCurves.getStrokes();
+    }
 
     // Add splits at each 500 m boundary crossed (catch up if we jumped multiple
     // splits). Split pace is the split's own average — (split seconds ÷ split
@@ -273,21 +334,27 @@ export class WorkoutService {
     // A reading at (998 m, 240 s) followed by (1003 m, 241 s) now records
     // split 2 at 240.4 s rather than 241 s, so two splits cannot share a
     // timestamp when one reading crosses two boundaries at once.
-    const previousDistance = (previousReading?.d as number | undefined) ?? 0;
-    const previousTimeSec = (previousReading?.t as number | undefined) ?? 0;
+    const previousDistance = this.lastWorkDistance;
+    const previousTimeSec = this.lastWorkTimeSec;
+    this.lastWorkDistance = sessionDistance;
+    this.lastWorkTimeSec = workTimeSec;
+    const resting = reading.raw.resting === true;
+    const intervalEnded = resting && previousReading != null && !this.lastResting;
+    this.lastResting = resting;
+    const splitReach = this.currentSession.distance + (intervalEnded ? INTERVAL_END_SNAP_METRES : 0);
     while (true) {
       const lastSplit = this.currentSession.splits[this.currentSession.splits.length - 1];
       const lastSplitDistance = lastSplit ? lastSplit.distance : 0;
       const lastSplitTime = lastSplit ? lastSplit.time : 0;
       const nextSplitDistance = lastSplitDistance + SPLIT_DISTANCE_METERS;
-      if (this.currentSession.distance < nextSplitDistance) break;
+      if (splitReach < nextSplitDistance) break;
 
       // Interpolate the crossing time. The guard `distance > previousDistance`
       // covers the first reading of a session and any reading that did not
       // advance (duplicate frames); there we fall back to the current
       // elapsed seconds.
       const currentDistance = this.currentSession.distance;
-      const currentTimeSec = reading.t as number;
+      const currentTimeSec = workTimeSec;
       let crossingTime = currentTimeSec;
       if (currentDistance > previousDistance && nextSplitDistance >= previousDistance) {
         const fraction =
@@ -532,10 +599,9 @@ export class WorkoutService {
         s.heartRateMax ?? this.computeMaxHR(s) ?? '',
       ]);
 
-    return [
-      headers.join(','),
-      ...rows.map((row) => row.join(',')),
-    ].join('\n');
+    // #1147 FR3 — RFC 4180: a route named "Henley, Temple Island" used to
+    // split into two columns. Fields are quoted where needed, records CRLF.
+    return csvDocument([headers, ...rows]);
   }
 
   private computeAverageHR(session: WorkoutSession): number | undefined {
@@ -548,7 +614,7 @@ export class WorkoutService {
   private computeMaxHR(session: WorkoutSession): number | undefined {
     const samples = session.heartRateSamples || [];
     if (samples.length === 0) return undefined;
-    return samples.reduce((m, s) => (s.bpm > m ? s.bpm : m), samples[0].bpm);
+    return samples.reduce((m, s) => (s.bpm > m ? s.bpm : m), samples[0]!.bpm);
   }
 }
 

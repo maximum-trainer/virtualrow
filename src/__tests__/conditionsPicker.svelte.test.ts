@@ -16,7 +16,7 @@ describe('ConditionsPicker.svelte', () => {
     const options = container.querySelectorAll('.conditions-picker-option');
     expect(options).toHaveLength(CONDITIONS.length + 1);
     // auto is selected and shows what the clock resolved to.
-    expect(options[0].getAttribute('aria-checked')).toBe('true');
+    expect(options[0]!.getAttribute('aria-checked')).toBe('true');
     expect(container.querySelector('.conditions-picker-resolved')?.textContent).toContain(
       conditionsLabel('midday'),
     );

@@ -47,16 +47,16 @@ describe('horizonProfile (#763 FR1)', () => {
     const profile = horizonProfile(grid(ridge), 0, 0);
     expect(profile).toHaveLength(72);
     const east = profile[18];
-    expect(east.bearingDeg).toBe(90);
-    expect(east.distance).toBeGreaterThan(900);
-    expect(east.distance).toBeLessThan(1100);
-    expect(east.angleDeg).toBeCloseTo(11.3, 0);
-    expect(profile[54].angleDeg).toBeLessThan(0.01);
+    expect(east!.bearingDeg).toBe(90);
+    expect(east!.distance).toBeGreaterThan(900);
+    expect(east!.distance).toBeLessThan(1100);
+    expect(east!.angleDeg).toBeCloseTo(11.3, 0);
+    expect(profile[54]!.angleDeg).toBeLessThan(0.01);
   });
 
   it('ignores ground nearer than 300 m', () => {
     const profile = horizonProfile(grid((x) => (Math.abs(x - 200) < 60 ? 100 : 0)), 0, 0);
-    expect(profile[18].angleDeg).toBe(0);
+    expect(profile[18]!.angleDeg).toBe(0);
   });
 });
 
@@ -117,8 +117,8 @@ describe('planHorizonRelief (#763)', () => {
     expect(plan.placements.some((p) => p.x > 300)).toBe(true);
     expect(plan.placements.some((p) => p.x < -300)).toBe(true);
     const profile = horizonProfile(valley, 0, 0);
-    expect(profile[18].angleDeg).toBeGreaterThan(5);
-    expect(profile[54].angleDeg).toBeGreaterThan(5);
+    expect(profile[18]!.angleDeg).toBeGreaterThan(5);
+    expect(profile[54]!.angleDeg).toBeGreaterThan(5);
   });
 
   it('is placed once per route in world space (FR4, AC: hills do not move)', () => {
@@ -265,8 +265,8 @@ describe('planHorizonRelief on recorded real terrain (#763 ACs)', { timeout: 30_
   };
   /** Which side of the start-finish line a point is on. */
   const sideOf = (course: ScenePoint[], x: number, z: number) => {
-    const [ax, az] = course[0];
-    const [bx, bz] = course[course.length - 1];
+    const [ax, az] = course[0]!;
+    const [bx, bz] = course[course.length - 1]!;
     return Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax));
   };
 
@@ -281,7 +281,7 @@ describe('planHorizonRelief on recorded real terrain (#763 ACs)', { timeout: 30_
     expect(left).toBeGreaterThan(20);
     expect(right).toBeGreaterThan(20);
     // Half-way down the loch the hills stand above both shores.
-    const [mx, mz] = course[Math.floor(course.length / 2)];
+    const [mx, mz] = course[Math.floor(course.length / 2)]!;
     const profile = horizonProfile(grid, mx, mz);
     const peak = (from: number, to: number) => Math.max(...profile.filter((s) => s.bearingDeg >= from && s.bearingDeg <= to).map((s) => s.angleDeg));
     expect(peak(90, 160)).toBeGreaterThan(5);
@@ -299,7 +299,7 @@ describe('planHorizonRelief on recorded real terrain (#763 ACs)', { timeout: 30_
       expect(p.id).toBe('f10-ridge-rolling-meadow');
       expect(RELIEF_MODELS[p.id].top * p.scale).toBeLessThan(25);
     }
-    const [mx, mz] = course[Math.floor(course.length / 2)];
+    const [mx, mz] = course[Math.floor(course.length / 2)]!;
     for (const s of horizonProfile(grid, mx, mz)) expect(s.angleDeg).toBeLessThan(0.5);
   });
 });

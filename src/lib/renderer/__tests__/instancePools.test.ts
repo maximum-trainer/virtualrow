@@ -82,8 +82,8 @@ describe('instancePools', () => {
     for (const pool of pools) {
       const count = Math.floor(pool.positions.length / 3);
       for (let i = 0; i < count; i += 1) {
-        const dx = pool.positions[i * 3] - pool.bounds.cx;
-        const dz = pool.positions[i * 3 + 2] - pool.bounds.cz;
+        const dx = pool.positions[i * 3]! - pool.bounds.cx;
+        const dz = pool.positions[i * 3 + 2]! - pool.bounds.cz;
         expect(Math.hypot(dx, dz)).toBeLessThanOrEqual(pool.bounds.radius);
       }
     }

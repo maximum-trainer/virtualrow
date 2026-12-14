@@ -7,7 +7,10 @@ import {
   STERN_CAMERA_BACK_METRES,
   STERN_CAMERA_FOV,
   VIEW_BLEND_SECONDS,
+  CHASE_PITCH_RATIO,
   bendSignFromTangents,
+  chaseBackMetres,
+  rideFovV,
   createCameraRig,
   portraitFov,
   stepCameraRig,
@@ -20,6 +23,10 @@ import { vec3 } from '../../math/vec3';
 
 const DT = 1 / 60;
 const tangent = vec3(1, 0, 0);
+// #1186 — on the 16:9 canvas these drive, the chase frames for the
+// horizontal-rule FOV (about 47° up) and sits back to match.
+const FOV_16_9 = rideFovV(0, 16 / 9);
+const BACK = chaseBackMetres(FOV_16_9);
 
 interface Drive {
   x: number;
@@ -58,10 +65,10 @@ describe('camera rig state (#735 VP-17)', () => {
   it('starts on the rig target rather than easing in from the origin', () => {
     const rig = createCameraRig();
     const applied = step(rig, { x: 500, speed: 0 });
-    expect(applied.position[0]).toBeCloseTo(500 - 7, 5);
-    expect(applied.position[1]).toBeCloseTo(2.6, 5);
+    expect(applied.position[0]).toBeCloseTo(500 - BACK, 3);
+    expect(applied.position[1]).toBeCloseTo(BACK * CHASE_PITCH_RATIO, 4);
     expect(applied.lookAt[0]).toBeCloseTo(500, 5);
-    expect(applied.fov).toBeCloseTo(BASE_FOV, 5);
+    expect(applied.fov).toBeCloseTo(FOV_16_9, 5);
   });
 
   it('Scenario: a distance correction does not jolt the view', () => {
@@ -72,9 +79,9 @@ describe('camera rig state (#735 VP-17)', () => {
     x += 1.5;
     step(rig, { x, speed: 1.5 / DT });
     const moved = Math.hypot(
-      rig.applied.position[0] - before.pos[0],
-      rig.applied.position[1] - before.pos[1],
-      rig.applied.position[2] - before.pos[2],
+      rig.applied.position[0]! - before.pos[0]!,
+      rig.applied.position[1]! - before.pos[1]!,
+      rig.applied.position[2]! - before.pos[2]!,
     );
     expect(moved).toBeLessThan(0.25);
     expect(Math.abs(rig.applied.fov - before.fov)).toBeLessThan(0.1);
@@ -89,7 +96,7 @@ describe('camera rig state (#735 VP-17)', () => {
     const spikes = [5.1, 7.1, 13.4];
     for (let i = 0; i < 20 * 60; i += 1) {
       let speed = 4.09 + 0.1 * ((i * 7919) % 11) / 10;
-      if (i % 120 === 60) speed = spikes[(i / 120) % 3 | 0];
+      if (i % 120 === 60) speed = spikes[(i / 120) % 3 | 0]!;
       x += speed * DT;
       step(rig, { x, speed });
       fovs.push(rig.applied.fov);
@@ -109,7 +116,8 @@ describe('camera rig state (#735 VP-17)', () => {
       expect(rig.applied.fov - prev).toBeLessThanOrEqual(FOV_MAX_RATE_DEG_PER_S * DT + 1e-9);
       prev = rig.applied.fov;
     }
-    expect(prev).toBeGreaterThan(BASE_FOV);
+    // A push from rest opens the zoom: wider than the zoom-free angle.
+    expect(prev).toBeGreaterThan(FOV_16_9);
   });
 
   it('is frame-rate independent and clamps dt to 100 ms', () => {
@@ -119,7 +127,7 @@ describe('camera rig state (#735 VP-17)', () => {
     step(at30, { x: 0, speed: 0 });
     for (let i = 0; i < 60; i += 1) step(at60, { x: 10, speed: 0, dt: 1 / 60 });
     for (let i = 0; i < 30; i += 1) step(at30, { x: 10, speed: 0, dt: 1 / 30 });
-    expect(at60.applied.position[0]).toBeCloseTo(at30.applied.position[0], 6);
+    expect(at60.applied.position[0]).toBeCloseTo(at30.applied.position[0]!, 6);
 
     const clamped = createCameraRig();
     const reference = createCameraRig();
@@ -127,29 +135,38 @@ describe('camera rig state (#735 VP-17)', () => {
     step(reference, { x: 0, speed: 0 });
     step(clamped, { x: 10, speed: 0, dt: 5 });
     step(reference, { x: 10, speed: 0, dt: 0.1 });
-    expect(clamped.applied.position[0]).toBeCloseTo(reference.applied.position[0], 9);
+    expect(clamped.applied.position[0]).toBeCloseTo(reference.applied.position[0]!, 9);
   });
 
   it('lags a moving boat by about speed x tau, and half that with reduced motion', () => {
+    // The high view: the landscape chase pulls its target in by this lag
+    // (#1186 FR3), so it would hide what is measured here.
     const normal = createCameraRig();
     const reduced = createCameraRig();
     let x = 0;
     for (let i = 0; i < 600; i += 1) {
       x += 4 * DT;
-      step(normal, { x, speed: 4 });
-      step(reduced, { x, speed: 4, reducedMotion: true });
+      step(normal, { x, speed: 4, view: 'high' });
+      step(reduced, { x, speed: 4, view: 'high', reducedMotion: true });
     }
-    const lag = x - 7 - normal.applied.position[0];
-    const lagReduced = x - 7 - reduced.applied.position[0];
+    const lag = x - 18 - normal.applied.position[0]!;
+    const lagReduced = x - 18 - reduced.applied.position[0]!;
     expect(lag).toBeCloseTo(4 * POSITION_TAU, 1);
     expect(lagReduced).toBeCloseTo(lag / 2, 1);
   });
 
-  it('pins FOV to the base under prefers-reduced-motion', () => {
+  it('holds the landscape chase at its framed distance at speed (#1186 FR3)', () => {
+    const rig = createCameraRig();
+    step(rig, { x: 0, speed: 4 });
+    const x = rowSteady(rig, 0, 4, 10);
+    expect(x - rig.applied.position[0]!).toBeCloseTo(BACK, 1);
+  });
+
+  it('pins FOV to the zoom-free angle under prefers-reduced-motion', () => {
     const rig = createCameraRig();
     rowSteady(rig, 0, 0, 0.1);
     for (let i = 0; i < 300; i += 1) step(rig, { x: i, speed: 6, reducedMotion: true });
-    expect(rig.applied.fov).toBe(BASE_FOV);
+    expect(rig.applied.fov).toBeCloseTo(FOV_16_9, 9);
   });
 
   it('widens the FOV for a portrait canvas', () => {
@@ -165,7 +182,7 @@ describe('camera rig state (#735 VP-17)', () => {
     const chase = [...rig.applied.position];
     step(rig, { x: 0, speed: 0, view: 'high' });
     // One frame in: still close to where the chase camera was.
-    expect(Math.abs(rig.applied.position[0] - chase[0])).toBeLessThan(1);
+    expect(Math.abs(rig.applied.position[0]! - chase[0]!)).toBeLessThan(1);
     for (let t = 0; t < VIEW_BLEND_SECONDS + 3; t += DT) step(rig, { x: 0, speed: 0, view: 'high' });
     expect(rig.applied.position[0]).toBeCloseTo(-18, 1);
     expect(rig.applied.position[1]).toBeCloseTo(9, 1);
@@ -194,14 +211,14 @@ describe('camera rig state (#735 VP-17)', () => {
       aspect: 16 / 9,
       snap: true,
     });
-    expect(rig.applied.position[0]).toBeCloseTo(30 - 7, 6);
+    expect(rig.applied.position[0]).toBeCloseTo(30 - BACK, 6);
   });
 
   it('snaps rather than sweeping when the boat jumps far (restart, new route)', () => {
     const rig = createCameraRig();
     rowSteady(rig, 0, 4, 2);
     step(rig, { x: 5000, speed: 0 });
-    expect(rig.applied.position[0]).toBeCloseTo(5000 - 7, 5);
+    expect(rig.applied.position[0]).toBeCloseTo(5000 - BACK, 2);
   });
 });
 
@@ -247,7 +264,7 @@ describe('stern close-up (Dan, 11 Dec)', () => {
       step(rig, { x, speed: 9, view: 'stern' });
     }
     const cam = step(rig, { x, speed: 9, view: 'stern' });
-    expect(x - cam.position[0]).toBeCloseTo(STERN_CAMERA_BACK_METRES, 2);
+    expect(x - cam.position[0]!).toBeCloseTo(STERN_CAMERA_BACK_METRES, 2);
     expect(cam.lookAt[0]).toBeCloseTo(x, 2);
   });
 

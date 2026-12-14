@@ -59,7 +59,7 @@ describe('RouteOverviewMap.svelte', () => {
 
     await fireEvent.click(ukPin!);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect.mock.calls[0][0]).toMatchObject({ id: 'uk' });
+    expect(onSelect.mock.calls[0]![0]).toMatchObject({ id: 'uk' });
   });
 
   it('#505 AC3 — marks dimmed pins with data-dimmed="true", undimmed with "false"', () => {
@@ -89,7 +89,7 @@ describe('RouteOverviewMap.svelte', () => {
 
     const clusters = container.querySelectorAll('[data-testid="route-cluster"]');
     expect(clusters.length).toBe(1);
-    expect(clusters[0].getAttribute('data-cluster-count')).toBe('2');
+    expect(clusters[0]!.getAttribute('data-cluster-count')).toBe('2');
     expect(container.querySelectorAll('[data-testid="route-pin"]').length).toBe(0);
   });
 
@@ -108,6 +108,6 @@ describe('RouteOverviewMap.svelte', () => {
 
     const rnPins = container.querySelectorAll('[data-testid="route-pin-rownative"]');
     expect(rnPins.length).toBe(2);
-    expect(rnPins[0].getAttribute('data-rownative-id')).toBe('thames');
+    expect(rnPins[0]!.getAttribute('data-rownative-id')).toBe('thames');
   });
 });

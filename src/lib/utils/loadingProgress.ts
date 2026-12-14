@@ -90,7 +90,7 @@ export const describeLoadProgress = (
   return {
     ...(outstanding ? { key: outstanding.key } : {}),
     percent,
-    phase: (outstanding ?? LOAD_PHASES[LOAD_PHASES.length - 1]).label,
+    phase: (outstanding ?? LOAD_PHASES[LOAD_PHASES.length - 1])!.label,
     complete: outstanding === undefined,
     failed: LOAD_PHASES.filter((phase) => failed.has(phase.key) && isKnown(phase.key)).map(
       (phase) => phase.key,

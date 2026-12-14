@@ -93,7 +93,14 @@ describe('slimOverpassElements (#1181 test case 6)', () => {
 
   it('drops the tags nothing reads and keeps every other one', () => {
     const [slim] = slimOverpassElements([way]);
-    expect(slim?.tags).toEqual({ building: 'yes', 'building:levels': '4', height: '12', name: 'Newell Boathouse' });
+    expect(slim?.tags).toEqual({
+      building: 'yes', 'building:levels': '4', height: '12', name: 'Newell Boathouse', 'roof:shape': 'flat',
+    });
+  });
+
+  it('keeps roof and sport tags for the building chooser and coverage report (#1194)', () => {
+    const [slim] = slimOverpassElements([{ type: 'node', id: 1, lat: 0, lon: 0, tags: { sport: 'rowing', 'roof:shape': 'gabled' } }]);
+    expect(slim?.tags).toEqual({ sport: 'rowing', 'roof:shape': 'gabled' });
   });
 
   it('rounds coordinates to six decimals', () => {

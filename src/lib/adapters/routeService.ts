@@ -59,8 +59,8 @@ export interface RownativeRouteImportData {
   /** Where `coordinates` came from. Drives the badge and the outline-only tag. */
   geometrySource: GeometrySource;
   /** rownative's own `distance_m`, kept for display only. */
-  externalDistanceMeters?: number;
-  status?: string;
+  externalDistanceMeters?: number | undefined;
+  status?: string | undefined;
   /** #747 FR3: why a better line was refused, shown on the route card. */
   geometryWarnings?: string[];
   /** #753 FR1: gate centres where the course turns back. */

@@ -54,19 +54,19 @@ const groupByBone = (bin: ArrayBuffer): Map<number, BoneAABB> => {
     const x = vertices[base];
     const y = vertices[base + 1];
     const z = vertices[base + 2];
-    const bone = vertices[base + 6] | 0;
+    const bone = vertices[base + 6]! | 0;
     let entry = out.get(bone);
     if (!entry) {
-      entry = { minX: x, maxX: x, minY: y, maxY: y, minZ: z, maxZ: z, count: 0 };
-      out.set(bone, entry);
+      entry = { minX: x!, maxX: x!, minY: y!, maxY: y!, minZ: z!, maxZ: z!, count: 0 };
+      out.set(bone, entry!);
     }
-    if (x < entry.minX) entry.minX = x;
-    if (x > entry.maxX) entry.maxX = x;
-    if (y < entry.minY) entry.minY = y;
-    if (y > entry.maxY) entry.maxY = y;
-    if (z < entry.minZ) entry.minZ = z;
-    if (z > entry.maxZ) entry.maxZ = z;
-    entry.count += 1;
+    if (x! < entry!.minX) entry!.minX = x!;
+    if (x! > entry!.maxX) entry!.maxX = x!;
+    if (y! < entry!.minY) entry!.minY = y!;
+    if (y! > entry!.maxY) entry!.maxY = y!;
+    if (z! < entry!.minZ) entry!.minZ = z!;
+    if (z! > entry!.maxZ) entry!.maxZ = z!;
+    entry!.count += 1;
   }
   return out;
 };

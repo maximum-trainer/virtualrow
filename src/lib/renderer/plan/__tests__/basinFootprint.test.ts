@@ -121,7 +121,7 @@ describe('buildBasinDisc (#1033 — half-disc fan)', () => {
     expect(merged.indices.length).toBe(24 + 54);
     let maxIndex = 0;
     for (let i = 0; i < merged.indices.length; i += 1) {
-      if (merged.indices[i] > maxIndex) maxIndex = merged.indices[i];
+      if (merged.indices[i]! > maxIndex) maxIndex = merged.indices[i]!;
     }
     expect(maxIndex).toBe(expectedVerts - 1);
   });
@@ -134,13 +134,13 @@ describe('buildBasinDisc (#1033 — half-disc fan)', () => {
     const ci = indices[0];
     const r0 = indices[1];
     const r1 = indices[2];
-    const cx = positions[ci * 3];
-    const cz = positions[ci * 3 + 2];
-    const ax = positions[r0 * 3];
-    const az = positions[r0 * 3 + 2];
-    const bx = positions[r1 * 3];
-    const bz = positions[r1 * 3 + 2];
-    const signedArea = (ax - cx) * (bz - cz) - (az - cz) * (bx - cx);
+    const cx = positions[ci! * 3];
+    const cz = positions[ci! * 3 + 2];
+    const ax = positions[r0! * 3];
+    const az = positions[r0! * 3 + 2];
+    const bx = positions[r1! * 3];
+    const bz = positions[r1! * 3 + 2];
+    const signedArea = (ax! - cx!) * (bz! - cz!) - (az! - cz!) * (bx! - cx!);
     expect(signedArea).toBeLessThan(0);
   });
 
@@ -158,10 +158,10 @@ describe('buildBasinDisc (#1033 — half-disc fan)', () => {
     const lastRimZ = positions[9 * 3 + 2];
     expect(firstRimZ).toBeCloseTo(-300, 3);
     expect(lastRimZ).toBeCloseTo(-300, 3);
-    expect(Math.abs(firstRimX)).toBeCloseTo(20, 3);
-    expect(Math.abs(lastRimX)).toBeCloseTo(20, 3);
+    expect(Math.abs(firstRimX!)).toBeCloseTo(20, 3);
+    expect(Math.abs(lastRimX!)).toBeCloseTo(20, 3);
     // The two ends sit on opposite sides so bank strips at ±halfWidth meet.
-    expect(Math.sign(firstRimX)).not.toBe(Math.sign(lastRimX));
+    expect(Math.sign(firstRimX!)).not.toBe(Math.sign(lastRimX!));
     // The rim's apex (middle vertex) sits one radius south of the terminus.
     expect(positions[(1 + 4) * 3 + 2]).toBeCloseTo(-300 - 20, 3);
   });

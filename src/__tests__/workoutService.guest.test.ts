@@ -12,7 +12,7 @@ describe('WorkoutService guest mode', () => {
 
     const sessions = svc.getAllSessions();
     expect(sessions).toHaveLength(1);
-    expect(sessions[0].routeId).toBe('r1');
+    expect(sessions[0]!.routeId).toBe('r1');
   });
 
   it('stores isGuest flag on the session', () => {

@@ -67,7 +67,7 @@ export const createGrassDensityForProgress = (
     const lower = densities[Math.floor(scaled)];
     const upper = densities[Math.min(lastIndex, Math.floor(scaled) + 1)];
     const blend = scaled - Math.floor(scaled);
-    return lower + (upper - lower) * blend;
+    return lower! + (upper! - lower!) * blend;
   };
 };
 

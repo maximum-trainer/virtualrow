@@ -47,7 +47,7 @@ export const overviewFit = (
 ): OverviewFit | null => {
   const bounds =
     pins.length === 1 && extraPoints.length === 0
-      ? boundsOf(pins[0].route.coordinates)
+      ? boundsOf(pins[0]!.route.coordinates)
       : boundsOf([...pins.map((p) => p.centroid), ...extraPoints]);
   return bounds ? { bounds, padding: 48, maxZoom: OVERVIEW_MAX_ZOOM } : null;
 };

@@ -9,9 +9,10 @@ import {
   buildingPaletteFor,
   hashBuildingId,
   osmBuildingTintFor,
+  osmColourTint,
 } from '../buildingPalette';
 
-const lum = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const lum = ([r, g, b]: readonly number[]) => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 
 describe('BUILDING_PALETTE (#846 FR3, D2-a)', () => {
   it('carries 12 trios, three variants for each of the four profiles, each with an accent', () => {
@@ -35,7 +36,7 @@ describe('BUILDING_PALETTE (#846 FR3, D2-a)', () => {
 
   it('keeps the trim a readable colour of its own, not the wall tint', () => {
     for (const e of BUILDING_PALETTE) {
-      expect(Math.abs(lum(e.accent) - lum(e.wall)) + Math.hypot(...e.accent.map((v, i) => v - e.wall[i]))).toBeGreaterThan(0.12);
+      expect(Math.abs(lum(e.accent) - lum(e.wall)) + Math.hypot(...e.accent.map((v, i) => v - e.wall[i]!))).toBeGreaterThan(0.12);
     }
   });
 
@@ -46,7 +47,7 @@ describe('BUILDING_PALETTE (#846 FR3, D2-a)', () => {
   it('writes the shader arrays from the same table', () => {
     expect(BUILDING_PALETTE_WGSL).toContain('const PALETTE_WALL = array<vec3<f32>, 12>(');
     expect(BUILDING_PALETTE_WGSL).toContain('const PALETTE_ACCENT = array<vec3<f32>, 12>(');
-    const w = BUILDING_PALETTE[4].wall.map((v) => v.toFixed(3)).join(', ');
+    const w = BUILDING_PALETTE[4]!.wall.map((v) => v.toFixed(3)).join(', ');
     expect(BUILDING_PALETTE_WGSL).toContain(`vec3<f32>(${w})`);
   });
 });
@@ -114,9 +115,9 @@ describe('osmBuildingTintFor (#942)', () => {
     // Two adjacent instances of one kit id get different tints.
     for (let i = 1; i < row.length; i += 1) {
       const diff = Math.hypot(
-        row[i].rgb[0] - row[i - 1].rgb[0],
-        row[i].rgb[1] - row[i - 1].rgb[1],
-        row[i].rgb[2] - row[i - 1].rgb[2],
+        row[i]!.rgb[0] - row[i - 1]!.rgb[0],
+        row[i]!.rgb[1] - row[i - 1]!.rgb[1],
+        row[i]!.rgb[2] - row[i - 1]!.rgb[2],
       );
       expect(diff).toBeGreaterThan(0.01);
     }
@@ -138,5 +139,26 @@ describe('buildingIdFor (#846 FR8, NFR3)', () => {
   it('keys a building without one by its footprint centre, stable to the decimetre', () => {
     expect(buildingIdFor({ x: 12.31, z: -40.02 })).toBe(buildingIdFor({ x: 12.29, z: -39.98 }));
     expect(buildingIdFor({ x: 12.3, z: -40 })).not.toBe(buildingIdFor({ x: 12.3, z: -60 }));
+  });
+});
+
+describe('osmColourTint (#1194 FR3)', () => {
+  it('reads hex and common names, and nothing else', () => {
+    expect(osmColourTint('#ffffff')).not.toBeNull();
+    expect(osmColourTint('fff')).toEqual(osmColourTint('#ffffff'));
+    expect(osmColourTint('Light Grey')).toEqual(osmColourTint('lightgrey'));
+    expect(osmColourTint('sort of mauve')).toBeNull();
+  });
+
+  it('darkens a black wall and brightens a white one, within bounds', () => {
+    const black = osmColourTint('black')!;
+    const white = osmColourTint('white')!;
+    expect(black[0]).toBeLessThan(1);
+    expect(white[0]).toBeGreaterThan(1);
+    for (const v of [...black.slice(0, 3), ...white.slice(0, 3)]) {
+      expect(v).toBeGreaterThanOrEqual(0.2);
+      expect(v).toBeLessThanOrEqual(2.5);
+    }
+    expect(white[3]).toBeGreaterThan(0);
   });
 });

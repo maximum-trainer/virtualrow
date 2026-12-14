@@ -1,62 +1,68 @@
 /**
- * Reassembler for the PM5 force-curve characteristic 0x003D (#1137 FR1).
+ * Reassembler for the PM5 force-curve characteristics (#1137 FR1, #1109 FR1).
  *
- * The PM5 sends one stroke across several notifications. Each notification is
- * a `DataView` whose first byte carries a sequence header:
+ * Both force channels use one packet scheme, per Concept2's PM5 Bluetooth
+ * interface definition and the pm5-force-logger reference, which checked it
+ * against a real PM5 (#1109):
  *
- *   byte 0 bits 7..4  — total packets expected for this stroke (0..15)
- *   byte 0 bits 3..0  — this packet's 0-based sequence number (0..15)
- *   byte 1            — number of samples that follow in this packet
- *   byte 2..N         — uint8 samples, each 0.1 pound-force on the wire
+ *   byte 0 bits 7..4  — packets in this stroke's curve (1..15)
+ *   byte 0 bits 3..0  — 16-bit points in this packet (0..9)
+ *   byte 1            — this packet's sequence number, 0 for a curve's first
+ *   byte 2..          — points, least significant byte first, pounds-force
  *
- * The transport does not guarantee ordering across the fabric, so the
- * assembler buffers packets by sequence number and only emits a completed
- * stroke when every sequence from 0 up to (totalPackets - 1) has arrived.
- * A packet whose header disagrees with an in-flight total (the PM5 wraps
- * between strokes) resets the buffer and starts a new stroke.
+ * `0x003D` samples force against time (each reading repeats two or three
+ * times, with leading zeros); `0x0043`, sent by 2026 firmware just after it,
+ * samples force against handle travel, one point per
+ * {@link FORCE_CURVE_POINT_METRES}. The peak of every curve matches the peak
+ * force the PM5 reports for the stroke, which is how the unit (whole
+ * pounds-force) was confirmed.
  *
- * Samples are converted to Newtons (×0.1 lbf × 4.4482216) so callers see SI
- * units everywhere, matching the convention established in #999 FR1 for
- * peak and average drive force.
+ * #1137 first read byte 0's low nibble as the sequence and byte 1 as a count
+ * of uint8 samples in 0.1 lbf; #1109 corrects that against the reference.
+ *
+ * Points are converted to Newtons so callers see SI units everywhere,
+ * matching #999 FR1's peak and average drive force.
  */
 
-const LBF_TO_N = 4.4482216;
-const LBF_PER_UNIT = 0.1;
+export const LBF_TO_N = 4.4482216;
+
+/** Handle travel per `0x0043` point: 3.5/3 inch on RowErg models B–D (Concept2, CSAFE def rev 0.36). */
+export { FORCE_CURVE_POINT_METRES } from '../domain/forceCurveGeometry';
 
 export interface ForceCurvePacket {
-  /** 0..15 inclusive. */
+  /** Packets in the whole curve, 1..15. */
   readonly totalPackets: number;
-  /** 0..15 inclusive. */
+  /** 0 for the curve's first packet. */
   readonly sequence: number;
-  /** Samples in Newtons. */
+  /** Points in Newtons. */
   readonly samples: readonly number[];
 }
 
-/** Decode one 0x003D notification payload into its header + samples. */
+/** Decode one force-curve notification payload into its header + points. */
 export function decodeForceCurvePacket(bytes: Uint8Array): ForceCurvePacket | null {
   if (bytes.length < 2) return null;
   const header = bytes[0] ?? 0;
   const totalPackets = (header >> 4) & 0x0f;
-  const sequence = header & 0x0f;
-  const sampleCount = bytes[1] ?? 0;
+  const words = header & 0x0f;
+  const sequence = bytes[1] ?? 0;
   if (totalPackets === 0) return null;
   if (sequence >= totalPackets) return null;
-  if (sampleCount === 0) {
-    return { totalPackets, sequence, samples: [] };
-  }
-  const end = Math.min(bytes.length, 2 + sampleCount);
   const samples: number[] = [];
-  for (let i = 2; i < end; i++) {
-    const raw = bytes[i] ?? 0;
-    samples.push(raw * LBF_PER_UNIT * LBF_TO_N);
+  for (let k = 0; k < words; k++) {
+    const lo = 2 + 2 * k;
+    if (lo + 1 >= bytes.length) break;
+    const raw = (bytes[lo] ?? 0) | ((bytes[lo + 1] ?? 0) << 8);
+    samples.push(raw * LBF_TO_N);
   }
   return { totalPackets, sequence, samples };
 }
 
 /**
- * Buffers partial force-curve packets. Call `ingest` with each decoded
- * packet; the return value is a completed stroke curve (Newtons) when the
- * last packet arrives, or `null` while packets remain outstanding.
+ * Buffers one stroke's packets. Call `ingest` with each decoded packet; the
+ * return value is the completed curve (Newtons) when its last packet
+ * arrives, or `null` while packets remain outstanding. A sequence-0 packet
+ * always starts a new curve (a stroke cut short is dropped); packets that
+ * arrive before the first sequence-0 one (joined mid-curve) are ignored.
  */
 export class ForceCurveAssembler {
   private totalPackets = 0;
@@ -68,9 +74,11 @@ export class ForceCurveAssembler {
   }
 
   ingest(packet: ForceCurvePacket): readonly number[] | null {
-    if (packet.totalPackets !== this.totalPackets) {
+    if (packet.sequence === 0) {
       this.totalPackets = packet.totalPackets;
       this.slots = new Array<readonly number[] | undefined>(packet.totalPackets);
+    } else if (this.totalPackets === 0 || packet.totalPackets !== this.totalPackets) {
+      return null;
     }
     this.slots[packet.sequence] = packet.samples;
     for (let i = 0; i < this.totalPackets; i++) {

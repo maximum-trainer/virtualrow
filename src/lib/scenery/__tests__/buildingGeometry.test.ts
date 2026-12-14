@@ -39,7 +39,7 @@ describe('building geometry (#846 FR10)', () => {
         if (t.area < 1e-6) continue;
         const out = t.part === Part.Parapet ? [-t.centroid[0], 0, -t.centroid[2]] : [t.centroid[0], 0, t.centroid[2]];
         if (t.part === Part.Wall || t.part === Part.Parapet) {
-          expect(t.n[0] * out[0] + t.n[2] * out[2]).toBeGreaterThan(0);
+          expect(t.n[0] * out[0]! + t.n[2] * out[2]!).toBeGreaterThan(0);
         } else if (t.part === Part.Soffit) {
           expect(t.n[1]).toBeLessThan(0);
         } else {

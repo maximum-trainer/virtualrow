@@ -51,7 +51,7 @@ const FLAG_ID = /flagpole|-flag\b|bunting|banner/;
 
 /** The sway kind for a kit id (its LOD rung suffix ignored). */
 export const swayKindFor = (id: string): SwayKind => {
-  const base = id.replace(/\.(lod1|lod0_hq)$/, '');
+  const base = id.replace(/\.(lod1|lod0_hq|far)$/, '');
   if (FLAG_ID.test(base)) return 'flag';
   if (PLANT_ID.test(base)) return 'plant';
   return 'crown';

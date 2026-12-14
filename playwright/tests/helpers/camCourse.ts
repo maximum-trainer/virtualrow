@@ -7,6 +7,7 @@ import { expect, type Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { isOverpassUrl } from './overpass';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mockBluetoothPath = path.resolve(__dirname, '../../mock-bluetooth.js');
@@ -27,7 +28,7 @@ export async function serveCamCourse(page: Page, overpass: 'recorded' | 'failing
   );
   await page.route('**/rownative.icu/api/**', (route) => route.abort());
   const headers = { 'Access-Control-Allow-Origin': '*' };
-  await page.route((url) => url.hostname === 'overpass-api.de' || url.hostname === 'overpass.kumi.systems', (route) =>
+  await page.route((url) => isOverpassUrl(url), (route) =>
     overpass === 'recorded'
       ? route.fulfill({ status: 200, contentType: 'application/json', headers, body: OVERPASS })
       : route.fulfill({ status: 502, contentType: 'text/plain', headers, body: 'at capacity' }),

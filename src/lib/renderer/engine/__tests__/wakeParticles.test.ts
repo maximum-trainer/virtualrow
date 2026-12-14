@@ -25,8 +25,8 @@ const live = (s: ReturnType<typeof createWakeState>) => {
   const out: { x: number; y: number; z: number; age: number }[] = [];
   for (let i = 0; i < s.size; i += 1) {
     const b = i * F;
-    if (s.pool[b + 4] > 0 && s.pool[b + 3] < s.pool[b + 4]) {
-      out.push({ x: s.pool[b], y: s.pool[b + 1], z: s.pool[b + 2], age: s.pool[b + 3] });
+    if (s.pool[b + 4]! > 0 && s.pool[b + 3]! < s.pool[b + 4]!) {
+      out.push({ x: s.pool[b]!, y: s.pool[b + 1]!, z: s.pool[b + 2]!, age: s.pool[b + 3]! });
     }
   }
   return out;
@@ -173,7 +173,7 @@ describe('wakeParticles (#571 water-wake slice)', () => {
       .sort((a, b) => a - b);
     expect(port.length).toBeGreaterThanOrEqual(4);
     for (let i = 1; i < port.length; i += 1) {
-      expect(port[i] - port[i - 1]).toBeGreaterThanOrEqual(0.25);
+      expect(port[i]! - port[i - 1]!).toBeGreaterThanOrEqual(0.25);
     }
   });
 

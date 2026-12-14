@@ -3,13 +3,13 @@ import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 import { createSceneLife, type SceneLifeModel } from '../sceneLife';
 import { BIRD_KIT_IDS } from '../wildlifeScene';
-import { FIGURE_KIT_IDS } from '../figuresScene';
-import { COACH_LAUNCH_MESH_ID } from '../../plan/coachLaunch';
+import { COACH_FIGURE_KIT_IDS, FIGURE_KIT_IDS } from '../figuresScene';
+import { COACH_LAUNCH_MESH_ID, LAUNCH_COCKPIT_M } from '../../plan/coachLaunch';
 
 const straight = (): RouteCurve => new RouteCurve(Array.from({ length: 21 }, (_, i) => vec3(0, 0, -i * 100)));
 const telemetry = () => ({
   wildlife: { total: 0, drawn: 0, scattered: 0, kitFailed: 0, near: [] },
-  coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false },
+  coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false, coach: { drawn: false, facingErrorDeg: 0 } },
   figures: { total: 0, drawn: 0, parts: 0, kitFailed: 0, near: [], startVenue: null },
 });
 const model: SceneLifeModel = {
@@ -65,5 +65,127 @@ describe('scene life (#1146)', () => {
     life.loadKits(async () => model, { register }, () => true);
     await flush();
     expect(register).not.toHaveBeenCalled();
+  });
+});
+
+describe('the coach in the coach launch (#1324)', () => {
+  type M = Float32Array | number[];
+  const last = (calls: unknown[][], id: string): M[] | undefined => {
+    for (let i = calls.length - 1; i >= 0; i--) if (calls[i]![0] === id) return calls[i]![1] as M[];
+    return undefined;
+  };
+  /** A point (metres, world) in the launch's kit frame, metres. The launch matrix scales mm → m. */
+  const inLaunch = (launch: M, p: readonly [number, number, number]): [number, number, number] => {
+    const d = [p[0] - launch[12]!, p[1] - launch[13]!, p[2] - launch[14]!];
+    const col = (c: number) => (d[0]! * launch[c * 4]! + d[1]! * launch[c * 4 + 1]! + d[2]! * launch[c * 4 + 2]!) / 0.001;
+    return [col(0), col(1), col(2)];
+  };
+  /** A kit point (mm) under a part's instance matrix, in world metres. */
+  const apply = (m: M, x: number, y: number, z: number): [number, number, number] => [
+    m[0]! * x + m[4]! * y + m[8]! * z + m[12]!,
+    m[1]! * x + m[5]! * y + m[9]! * z + m[13]!,
+    m[2]! * x + m[6]! * y + m[10]! * z + m[14]!,
+  ];
+
+  const setup = async (tier = 'basic') => {
+    const t = telemetry();
+    // No towpath: the coach still comes aboard, at any tier.
+    const life = createSceneLife({ routeCurve: straight(), totalDistanceMeters: 2000, routeKey: 'r', tier, telemetry: t });
+    const register = vi.fn();
+    const setInstances = vi.fn();
+    life.loadKits(async () => model, { register }, () => false);
+    await flush();
+    // The launch comes out on the first workout frame; its coach's parts load then.
+    life.update({ time: 0, boatS: 0, direction: 1, structuredWorkout: true, finished: false }, { setInstances });
+    await flush();
+    return { t, life, register, setInstances };
+  };
+
+  it('with nobody on the bank, loads the coach parts only once the launch comes out (#1221 fetch cap)', async () => {
+    const t = telemetry();
+    const life = createSceneLife({ routeCurve: straight(), totalDistanceMeters: 2000, routeKey: 'r', tier: 'basic', telemetry: t });
+    const register = vi.fn();
+    life.loadKits(async () => model, { register }, () => false);
+    await flush();
+    const idsOf = () => register.mock.calls.map((c) => (c[0] as { id: string }).id);
+    expect(idsOf()).not.toContain(FIGURE_KIT_IDS.torsoCoach);
+    life.update({ time: 0, boatS: 0, direction: 1, structuredWorkout: false, finished: false }, { setInstances: vi.fn() });
+    await flush();
+    expect(idsOf()).not.toContain(FIGURE_KIT_IDS.torsoCoach);
+    life.update({ time: 0.1, boatS: 0, direction: 1, structuredWorkout: true, finished: false }, { setInstances: vi.fn() });
+    life.update({ time: 0.2, boatS: 0, direction: 1, structuredWorkout: true, finished: false }, { setInstances: vi.fn() });
+    await flush();
+    const ids = idsOf();
+    expect(ids).toEqual(expect.arrayContaining([...COACH_FIGURE_KIT_IDS]));
+    expect(ids.filter((id) => id === FIGURE_KIT_IDS.torsoCoach)).toHaveLength(1);
+    expect(ids).not.toContain(FIGURE_KIT_IDS.bicycle);
+  });
+
+  it('Scenario: a coach is aboard, feet on the cockpit floor, and rides with the launch', async () => {
+    const { t, life, setInstances } = await setup();
+    let boatS = 400;
+    const torsoInLaunch: [number, number, number][] = [];
+    for (let i = 0; i < 60 * 25; i++) {
+      life.update({ time: i / 60, boatS, direction: 1, structuredWorkout: true, finished: false }, { setInstances });
+      boatS += 4 / 60;
+      if (i % 30 !== 0 || i === 0) continue;
+      const launch = last(setInstances.mock.calls, COACH_LAUNCH_MESH_ID)![0]!;
+      const torsos = last(setInstances.mock.calls, FIGURE_KIT_IDS.torsoCoach)!;
+      expect(torsos).toHaveLength(1);
+      const torso = torsos[0]!;
+      torsoInLaunch.push(inLaunch(launch, [torso[12]!, torso[13]!, torso[14]!]));
+      // Feet: each sole (shin kit z = -430 mm → y = -430) on the cockpit floor.
+      const shins = last(setInstances.mock.calls, FIGURE_KIT_IDS.shin)!;
+      expect(shins).toHaveLength(2);
+      for (const shin of shins) {
+        const [, y] = inLaunch(launch, apply(shin, 0, -430, 0));
+        expect(Math.abs(y - LAUNCH_COCKPIT_M.floorY)).toBeLessThan(0.05);
+      }
+      // The megaphone is in the hand.
+      expect(last(setInstances.mock.calls, FIGURE_KIT_IDS.megaphone)).toHaveLength(1);
+    }
+    expect(t.coachLaunch.coach.drawn).toBe(true);
+    // Inside the cockpit, and in the same place in the hull every frame, while the launch closes from behind.
+    for (const [x, , z] of torsoInLaunch) {
+      expect(x).toBeGreaterThan(LAUNCH_COCKPIT_M.xMin);
+      expect(x).toBeLessThan(LAUNCH_COCKPIT_M.xMax);
+      expect(Math.abs(z)).toBeLessThan(LAUNCH_COCKPIT_M.zHalf);
+    }
+    const first = torsoInLaunch[0]!;
+    for (const p of torsoInLaunch) for (let k = 0; k < 3; k++) expect(Math.abs(p[k]! - first[k]!)).toBeLessThan(0.01);
+  });
+
+  it('Scenario: the coach faces the rower, on a forward row and a turned-around one', async () => {
+    for (const direction of [1, -1] as const) {
+      const { t, life, setInstances } = await setup('medium');
+      let boatS = 1000;
+      for (let i = 0; i < 60 * 25; i++) {
+        life.update({ time: i / 60, boatS, direction, structuredWorkout: true, finished: false }, { setInstances });
+        boatS += direction * 4 / 60;
+        if (i > 60 * 2) expect(t.coachLaunch.coach.facingErrorDeg).toBeLessThan(30);
+      }
+      expect(t.coachLaunch.coach.drawn).toBe(true);
+    }
+  });
+
+  it('Scenario: the coach is hidden with the launch, and is not there on a free row', async () => {
+    const { t, life, setInstances } = await setup();
+    life.update({ time: 0, boatS: 100, direction: 1, structuredWorkout: false, finished: false }, { setInstances });
+    expect(t.coachLaunch.coach.drawn).toBe(false);
+    expect(last(setInstances.mock.calls, FIGURE_KIT_IDS.torsoCoach)).toEqual([]);
+    let boatS = 100;
+    let i = 1;
+    for (; i < 60 * 20; i++) {
+      life.update({ time: i / 60, boatS, direction: 1, structuredWorkout: true, finished: false }, { setInstances });
+      boatS += 4 / 60;
+    }
+    expect(last(setInstances.mock.calls, FIGURE_KIT_IDS.torsoCoach)).toHaveLength(1);
+    for (; i < 60 * 200 && t.coachLaunch.visible; i++) {
+      life.update({ time: i / 60, boatS, direction: 1, structuredWorkout: false, finished: false }, { setInstances });
+      boatS += 4 / 60;
+    }
+    expect(t.coachLaunch.visible).toBe(false);
+    expect(t.coachLaunch.coach.drawn).toBe(false);
+    expect(last(setInstances.mock.calls, FIGURE_KIT_IDS.torsoCoach)).toEqual([]);
   });
 });

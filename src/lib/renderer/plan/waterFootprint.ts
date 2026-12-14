@@ -51,7 +51,7 @@ const insideRing = (px: number, pz: number, ring: readonly number[]): boolean =>
     const zi = ring[i * 2 + 1];
     const xj = ring[j * 2];
     const zj = ring[j * 2 + 1];
-    if (zi > pz !== zj > pz && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) inside = !inside;
+    if (zi! > pz !== zj! > pz && px < ((xj! - xi!) * (pz - zi!)) / (zj! - zi!) + xi!) inside = !inside;
   }
   return inside;
 };
@@ -69,17 +69,17 @@ export const routeWaterFootprint = (
     const a = i * 6;
     const b = (i + 1) * 6;
     // L_i, R_i, R_{i+1}, L_{i+1}
-    const ring = [p[a], p[a + 2], p[a + 3], p[a + 5], p[b + 3], p[b + 5], p[b], p[b + 2]];
+    const ring = [p[a]!, p[a + 2]!, p[a + 3]!, p[a + 5]!, p[b + 3]!, p[b + 5]!, p[b]!, p[b + 2]!];
     const q = rings.push(ring) - 1;
     let minX = Infinity;
     let maxX = -Infinity;
     let minZ = Infinity;
     let maxZ = -Infinity;
     for (let k = 0; k < 8; k += 2) {
-      minX = Math.min(minX, ring[k]);
-      maxX = Math.max(maxX, ring[k]);
-      minZ = Math.min(minZ, ring[k + 1]);
-      maxZ = Math.max(maxZ, ring[k + 1]);
+      minX = Math.min(minX, ring[k]!);
+      maxX = Math.max(maxX, ring[k]!);
+      minZ = Math.min(minZ, ring[k + 1]!);
+      maxZ = Math.max(maxZ, ring[k + 1]!);
     }
     for (let ix = Math.floor(minX / cellMetres); ix <= Math.floor(maxX / cellMetres); ix += 1) {
       for (let iz = Math.floor(minZ / cellMetres); iz <= Math.floor(maxZ / cellMetres); iz += 1) {
@@ -93,8 +93,8 @@ export const routeWaterFootprint = (
   // Only the shorelines count (R_i→R_{i+1}, L_{i+1}→L_i): the cross
   // edges are seams inside the ribbon, not its edge.
   const shoreOf = (x: number, z: number, ring: readonly number[]): number => Math.min(
-    distanceToSegment(x, z, ring[2], ring[3], ring[4], ring[5]),
-    distanceToSegment(x, z, ring[6], ring[7], ring[0], ring[1]),
+    distanceToSegment(x, z, ring[2]!, ring[3]!, ring[4]!, ring[5]!),
+    distanceToSegment(x, z, ring[6]!, ring[7]!, ring[0]!, ring[1]!),
   );
   const shoreDistance = (x: number, z: number): number | null => {
     const list = grid.get(key(Math.floor(x / cellMetres), Math.floor(z / cellMetres)));
@@ -102,8 +102,8 @@ export const routeWaterFootprint = (
     let best: number | null = null;
     for (const q of list) {
       const ring = rings[q];
-      if (!insideRing(x, z, ring)) continue;
-      const near = shoreOf(x, z, ring);
+      if (!insideRing(x, z, ring!)) continue;
+      const near = shoreOf(x, z, ring!);
       if (best === null || near > best) best = near;
     }
     return best;
@@ -135,7 +135,7 @@ export const poolsOffWater = <P extends { positions: Float32Array; metadata?: Ui
     const count = Math.floor(pool.positions.length / 3);
     const keep: number[] = [];
     for (let i = 0; i < count; i += 1) {
-      if (!footprint.contains(pool.positions[i * 3], pool.positions[i * 3 + 2], margin)) keep.push(i);
+      if (!footprint.contains(pool.positions[i * 3]!, pool.positions[i * 3 + 2]!, margin)) keep.push(i);
     }
     rejected += count - keep.length;
     if (keep.length === count) {
@@ -145,7 +145,7 @@ export const poolsOffWater = <P extends { positions: Float32Array; metadata?: Ui
     if (keep.length === 0) continue;
     const positions = new Float32Array(keep.length * 3);
     keep.forEach((i, k) => positions.set(pool.positions.subarray(i * 3, i * 3 + 3), k * 3));
-    const metadata = pool.metadata ? Uint32Array.from(keep, (i) => pool.metadata![i]) : undefined;
+    const metadata = pool.metadata ? Uint32Array.from(keep, (i) => pool.metadata![i]!) : undefined;
     out.push({ ...pool, positions, ...(metadata ? { metadata } : {}) });
   }
   return { pools: out, rejected };
@@ -171,13 +171,13 @@ const ringTest = (rings: ReadonlyArray<LakeRing>): ((x: number, z: number) => bo
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const a = ring[i];
       const b = ring[j];
-      if (a.z === b.z) continue;
-      const lo = Math.floor(Math.min(a.z, b.z) / LAKE_BAND_METRES);
-      const hi = Math.floor(Math.max(a.z, b.z) / LAKE_BAND_METRES);
+      if (a!.z === b!.z) continue;
+      const lo = Math.floor(Math.min(a!.z, b!.z) / LAKE_BAND_METRES);
+      const hi = Math.floor(Math.max(a!.z, b!.z) / LAKE_BAND_METRES);
       for (let k = lo; k <= hi; k += 1) {
         const list = bands.get(k);
-        if (list) list.push(a.x, a.z, b.x, b.z, r);
-        else bands.set(k, [a.x, a.z, b.x, b.z, r]);
+        if (list) list.push(a!.x, a!.z, b!.x, b!.z, r);
+        else bands.set(k, [a!.x, a!.z, b!.x, b!.z, r]);
       }
     }
   });
@@ -191,7 +191,7 @@ const ringTest = (rings: ReadonlyArray<LakeRing>): ((x: number, z: number) => bo
       const az = list[e + 1];
       const bx = list[e + 2];
       const bz = list[e + 3];
-      if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) parity[list[e + 4]] ^= 1;
+      if (az! > z !== bz! > z && x < ((bx! - ax!) * (z - az!)) / (bz! - az!) + ax!) parity[list[e + 4]!]! ^= 1;
     }
     return parity.some((p) => p === 1);
   };

@@ -130,7 +130,7 @@ describe('a lake course looks like a lake before any map data arrives (#755 FR3/
       if (d < LAKE_OPEN_WATER_HALF_WIDTH_METERS) tooClose.push(`${what} ${d.toFixed(0)} m`);
     };
     for (const pool of route.pools) {
-      for (let i = 0; i < pool.positions.length; i += 3) check(`${pool.kind}:${pool.speciesIndex}`, pool.positions[i], pool.positions[i + 2]);
+      for (let i = 0; i < pool.positions.length; i += 3) check(`${pool.kind}:${pool.speciesIndex}`, pool.positions[i]!, pool.positions[i + 2]!);
     }
     let furniture = 0;
     for (const g of route.sceneryGlbs ?? []) {
@@ -189,7 +189,7 @@ describe('a lake course looks like a lake before any map data arrives (#755 FR3/
       if (d < LAKE_OPEN_WATER_HALF_WIDTH_METERS) tooClose.push(`${what} ${d.toFixed(0)} m`);
     };
     for (const pool of route.pools) {
-      for (let i = 0; i < pool.positions.length; i += 3) check(`${pool.kind}:${pool.speciesIndex}`, pool.positions[i], pool.positions[i + 2]);
+      for (let i = 0; i < pool.positions.length; i += 3) check(`${pool.kind}:${pool.speciesIndex}`, pool.positions[i]!, pool.positions[i + 2]!);
     }
     for (const g of route.sceneryGlbs ?? []) {
       if (onWaterByDesign(g.id)) continue;
@@ -208,8 +208,8 @@ describe('a coastal course has land on one side (#755 FR4)', () => {
     let best = Infinity;
     let sign = 0;
     for (let i = 0; i + 1 < line.length; i += 1) {
-      const [ax, , az] = line[i];
-      const [bx, , bz] = line[i + 1];
+      const [ax, , az] = line[i]!;
+      const [bx, , bz] = line[i + 1]!;
       const dx = bx - ax;
       const dz = bz - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
@@ -243,7 +243,7 @@ describe('a coastal course has land on one side (#755 FR4)', () => {
       if (signedOffset(x, z) > 0) seaSide.push(what);
     };
     for (const pool of route.pools) {
-      for (let i = 0; i < pool.positions.length; i += 3) check(pool.kind, pool.positions[i], pool.positions[i + 2]);
+      for (let i = 0; i < pool.positions.length; i += 3) check(pool.kind, pool.positions[i]!, pool.positions[i + 2]!);
     }
     for (const g of route.sceneryGlbs ?? []) {
       if (onWaterByDesign(g.id)) continue;
@@ -255,7 +255,7 @@ describe('a coastal course has land on one side (#755 FR4)', () => {
     const curve = new RouteCurve(line.map(([x, y, z]) => vec3(x, y, z)), false);
     const bank = buildBankStrips({ curve, edgesForProgress: route.waterEdgesForProgress, landSide: route.landSide, footprint: null });
     const signs = new Set<number>();
-    for (const i of bank.indices) signs.add(bank.sides[i * 2]);
+    for (const i of bank.indices) signs.add(bank.sides[i * 2]!);
     expect([...signs]).toEqual([-1]);
   });
 

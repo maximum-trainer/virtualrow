@@ -28,14 +28,14 @@ describe('#455 AC10 — RENDER_BUDGET monotonically widens across the tier ladde
   it('non-decreases on triangles across basic → low → medium → high → extra-high', () => {
     const triangles = TIER_ORDER.map((tier) => RENDER_BUDGET[tier].triangles);
     for (let i = 1; i < triangles.length; i++) {
-      expect(triangles[i]).toBeGreaterThanOrEqual(triangles[i - 1]);
+      expect(triangles[i]).toBeGreaterThanOrEqual(triangles[i - 1]!);
     }
   });
 
   it('non-decreases on p95Ms across basic → low → medium → high → extra-high', () => {
     const p95 = TIER_ORDER.map((tier) => RENDER_BUDGET[tier].p95Ms);
     for (let i = 1; i < p95.length; i++) {
-      expect(p95[i]).toBeGreaterThanOrEqual(p95[i - 1]);
+      expect(p95[i]).toBeGreaterThanOrEqual(p95[i - 1]!);
     }
   });
 

@@ -136,20 +136,37 @@ def f02():
     return "f", "8000 x 6000 x 1000mm (tiles)", parts
 
 def f03():
-    # reed margin
+    # reed margin (#1184 FR3 laptop review): a low sedge mat, not a silt
+    # wedge. The mat rises to 150 mm and tapers to nothing at the water and
+    # the bank side, so pieces read as one fringe whichever way the bank
+    # rolls; it runs 8.4 m so 7 m spacing overlaps every joint. Stems are
+    # a green/tan mix, a few tipped, a third with seed heads. 54 stems
+    # keep the GLB near the old 240 KB (the exporter writes a primitive per face).
     parts=[]
-    silt=(cq.Workplane("YZ").polyline([(0,0),(0,400),(5000,1500),(5000,0),(0,0)]).close()
-          .extrude(8000).translate((-4000,-2500,0)))
-    parts.append((silt, SILT))
-    reeds=None
+    mat=(cq.Workplane("YZ").polyline([(-2500,0),(-1500,120),(1500,150),(2500,0)]).close()
+         .extrude(8400).translate((-4200,0,0)))
+    parts.append((mat, MOSS))
     import random; random.seed(3)
-    for i in range(60):
-        x=random.uniform(-3800,3800); y=random.uniform(-2400,-200)
-        h=random.uniform(1200,1800)
-        r=cq.Workplane("XY").rect(20,20).extrude(h).translate((x,y,300))
-        reeds=r if reeds is None else reeds.union(r)
-    parts.append((reeds, REED))
-    return "f", "8000 x 5000 x 1500mm (tiles)", parts
+    green=None; tan=None; heads=None
+    for i in range(54):
+        x=random.uniform(-4000,4000); y=random.uniform(-2200,1800)
+        h=random.uniform(900,1800)
+        r=cq.Workplane("XY").rect(50,50).extrude(h).translate((x,y,60))
+        tilt=random.uniform(-12,12)
+        if abs(tilt)>4:
+            r=r.rotate((x,y,60),(1,0,0),tilt)
+        if i%3==0:
+            tan=r if tan is None else tan.union(r)
+            hd=cq.Workplane("XY").rect(80,80).workplane(offset=260).rect(14,14).loft().translate((x,y,60+h))
+            if abs(tilt)>4:
+                hd=hd.rotate((x,y,60),(1,0,0),tilt)
+            heads=hd if heads is None else heads.union(hd)
+        else:
+            green=r if green is None else green.union(r)
+    parts.append((green, GRASS))
+    parts.append((tan, REED))
+    parts.append((heads, REED_HEAD))
+    return "f", "8400 x 5000 x 1900mm (tiles)", parts
 
 def f04():
     # masonry canal wall

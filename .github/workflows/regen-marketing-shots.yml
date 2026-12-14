@@ -48,14 +48,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Dan, 2026-12-12: GPU work runs only for `main` and not before
+  # GPU_JOBS_FROM (UTC). A skipped render leaves deploy-pages on its committed
+  # fallback PNGs (#648 FR8 / D5 = b).
+  gpu-gate:
+    name: GPU jobs gate (main only, from 2027-01-01)
+    if: github.event_name != 'pull_request' || github.event.label.name == 'regen-marketing-shots'
+    runs-on: ubuntu-24.04
+    outputs:
+      enabled: ${{ steps.decide.outputs.enabled }}
+    steps:
+      - id: decide
+        env:
+          GPU_JOBS_FROM: '20270101'
+          IS_MAIN: ${{ github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+        run: |
+          today=$(date -u +%Y%m%d)
+          enabled=true
+          if [ "$IS_MAIN" != "true" ]; then
+            echo "::notice::GPU jobs run only for main; skipping."; enabled=false
+          fi
+          if [ "$today" -lt "$GPU_JOBS_FROM" ]; then
+            echo "::notice::GPU jobs disabled until $GPU_JOBS_FROM (today $today)."; enabled=false
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+
   render:
     name: Render marketing screenshots on GPU runner
     # Fires on workflow_call directly, or on a PR being labelled with
     # `regen-marketing-shots` (#648 D10). Gated by the shared kill-switch so
     # the job skips (rather than hangs) when the fleet GPU runner is offline.
+    needs: gpu-gate
     if: >-
       ${{ (github.event_name != 'pull_request'
            || github.event.label.name == 'regen-marketing-shots')
+          && needs.gpu-gate.outputs.enabled == 'true'
           && vars.GPU_RUNNER_DISABLED != 'true' }}
     runs-on: linux-nvidia-gpu-runner
     continue-on-error: false

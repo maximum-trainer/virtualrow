@@ -14,15 +14,15 @@
   let { choice, onChange }: Props = $props();
 </script>
 
-<fieldset class="water-state-picker" data-testid="route-config-water-state">
-  <legend class="water-state-picker-legend">Water</legend>
-  <div class="water-state-picker-options" role="radiogroup" aria-label="Water">
+<fieldset class="water-state-picker route-option-picker" data-testid="route-config-water-state">
+  <legend class="water-state-picker-legend route-option-picker__legend">Water</legend>
+  <div class="water-state-picker-options route-option-picker__options" role="radiogroup" aria-label="Water">
     {#each WATER_STATES as option (option)}
       <button
         type="button"
         role="radio"
         aria-checked={choice === option}
-        class="water-state-picker-option{choice === option ? ' is-selected' : ''}"
+        class="water-state-picker-option route-option-picker__option{choice === option ? ' is-selected' : ''}"
         data-testid={`water-state-option-${option}`}
         onclick={() => onChange(option)}
       >
@@ -32,23 +32,3 @@
   </div>
 </fieldset>
 
-<style>
-  .water-state-picker-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-  .water-state-picker-option {
-    padding: 0.4rem 0.7rem;
-    border-radius: var(--radius-control, 6px);
-    border: 1px solid var(--border-color, #2a2f36);
-    background: var(--color-bg-card, #0f1114);
-    color: inherit;
-    cursor: pointer;
-    font-size: 0.9rem;
-  }
-  .water-state-picker-option.is-selected {
-    border-color: var(--color-accent, #4ea1ff);
-    background: var(--color-accent-dim, #16314a);
-  }
-</style>

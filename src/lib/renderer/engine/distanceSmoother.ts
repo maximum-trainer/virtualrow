@@ -48,6 +48,12 @@ export interface DistanceSmoother {
 const DEFAULT_TAU_SECONDS = 0.18;
 const DEFAULT_MAX_EXTRAP_SAMPLE_INTERVALS = 1.5;
 const MIN_SAMPLE_DT_SECONDS = 1e-3;
+/**
+ * #1361 — the fastest a single scull is ever extrapolated at. Elite 2k pace
+ * is ~6.5 m/s and a sprint start peaks under 8; anything faster between two
+ * samples is a device-reset carry or a seek landing as one step, not speed.
+ */
+export const MAX_EXTRAP_SPEED_MPS = 10;
 
 const finiteOr = (value: number, fallback: number): number =>
   Number.isFinite(value) ? value : fallback;
@@ -96,7 +102,7 @@ export const createDistanceSmoother = (opts: DistanceSmootherOpts = {}): Distanc
     let target: number;
     if (playing) {
       const dtSample = Math.max(MIN_SAMPLE_DT_SECONDS, (sample.t - prevSample.t) / 1000);
-      const sampleSpeed = Math.max(0, (sample.d - prevSample.d) / dtSample);
+      const sampleSpeed = Math.min(MAX_EXTRAP_SPEED_MPS, Math.max(0, (sample.d - prevSample.d) / dtSample));
       const dtSinceSample = Math.max(0, (nowMs - sample.t) / 1000);
       const cappedExtrap = Math.min(dtSinceSample, dtSample * maxExtrap);
       target = sample.d + sampleSpeed * cappedExtrap;

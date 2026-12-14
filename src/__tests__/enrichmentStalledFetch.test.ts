@@ -51,7 +51,7 @@ describe('#493 AC11 — stalled Overpass fetch leaves the tick loop alive', () =
     expect(ticks).toHaveLength(5);
     // Each tick is nominally 16 ms; allow generous slack for a loaded CI box.
     for (let i = 1; i < ticks.length; i += 1) {
-      expect(ticks[i] - ticks[i - 1]).toBeLessThan(200);
+      expect(ticks[i]! - ticks[i - 1]!).toBeLessThan(200);
     }
   });
 });

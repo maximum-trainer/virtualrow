@@ -39,6 +39,7 @@
   import { observeHudInsets } from '$lib/ui/hudInsets';
   import { isCompactHud, isCondensedWorkout, type HudInsets, type HudLayout } from '$lib/ui/rowHudPlan';
   import { hudLayoutPreferenceStore } from '$lib/adapters/hudLayoutPreferenceStore';
+  import { forceCurvePanelPreferenceStore } from '$lib/adapters/forceCurvePanelPreferenceStore';
   import { spokenCuesPreferenceStore } from '$lib/adapters/spokenCuesPreferenceStore';
   import { spokenCuesService } from '$lib/adapters/spokenCuesService';
   import {
@@ -46,6 +47,7 @@
     stepSpokenCues,
     type SpokenCueState,
   } from '$lib/domain/spokenCues';
+  import { spokenCompliancePrompt, spokenInterval } from '$lib/domain/spokenCueWorkout';
   import { paletteFromPreference, presenceAppearanceFromPreference } from '$lib/renderer/plan/crewPalette';
   import { createPresencePublisher } from '$lib/adapters/presencePublisher';
   import { presenceService, type RemoteRower } from '$lib/adapters/presenceService';
@@ -59,6 +61,9 @@
   import WorkoutBlockPanel from '$lib/ui/WorkoutBlockPanel.svelte';
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
+  import RaceHud from '$lib/ui/RaceHud.svelte';
+  import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
+  import { DEFAULT_WATER_HALF_WIDTH_M } from '$lib/renderer/plan/waterStrip';
   import PlaceCaption from '$lib/ui/PlaceCaption.svelte';
   import { captionAt, namedPlacesForRoute } from '$lib/scenery/namedPlaces';
   import StartCallout from '$lib/ui/StartCallout.svelte';
@@ -329,7 +334,29 @@
   });
   // Roster source: the stub snapshot. Replaced by the WS session's snapshot
   // when `__VR_PRESENCE__` is turned on.
-  const remoteRowersSource = $derived(() => presenceSession?.snapshot() ?? []);
+  // #1143 — a live race: its opponents ride in their drawn lanes instead of
+  // the presence roster, it holds the boat until "Go" on server time, and
+  // every monitor reading goes to the race room.
+  const race = sharedRaceStore();
+  const racing = $derived(race.live !== null);
+  $effect(() => {
+    ride.raceLink = racing ? race : null;
+    return () => {
+      ride.raceLink = null;
+    };
+  });
+  $effect(() => {
+    const d = ride.pm5Data;
+    if (racing && d) race.reading(ride.currentSession.distance, d.pace ?? null);
+  });
+  $effect(() => {
+    if (!racing) return;
+    const timer = setInterval(() => race.tick(), 100);
+    return () => clearInterval(timer);
+  });
+  const remoteRowersSource = $derived(() =>
+    racing ? race.opponents(DEFAULT_WATER_HALF_WIDTH_M * 2) : (presenceSession?.snapshot() ?? []),
+  );
 
   // #1138 — HUD layout + target + spoken cues.
   let hudLayout = $state<HudLayout>(hudLayoutPreferenceStore.get());
@@ -340,6 +367,10 @@
     hudLayout = hudLayoutPreferenceStore.get();
     return off;
   });
+
+  // #1137 FR2 — the force-curve panel on a phone is the rower's opt-in.
+  let forceCurveOnPhones = $state(forceCurvePanelPreferenceStore.showOnPhones());
+  $effect(() => forceCurvePanelPreferenceStore.subscribe((next) => (forceCurveOnPhones = next)));
 
   // Ride loop target in the HUD-friendly `distance | time | null` shape.
   // #1138 FR2 — a free row and a route row have no finish-line projection.
@@ -393,13 +424,16 @@
           return 'idle';
       }
     })();
+    const split = ride.pm5Data?.pace ?? null;
+    // A finished workout keeps its last progress so "Workout complete" can go out.
+    const workoutProgress = workout.current ? workout.progress : null;
     const next = stepSpokenCues(spokenCueState, {
       nowMs: Date.now(),
       distanceMetres: ride.currentSession?.distance ?? 0,
-      splitSecondsPer500: ride.pm5Data?.pace ?? null,
-      compliancePrompt: null,
+      splitSecondsPer500: split,
+      compliancePrompt: workout.isRunning ? spokenCompliancePrompt(workoutProgress) : null,
       startPhase: phaseLabel,
-      interval: null,
+      interval: spokenInterval(workoutProgress, workout.segments, split),
     });
     spokenCueState = next.state;
     for (const text of next.utterances) spokenCuesService.speak(text);
@@ -492,6 +526,8 @@
               progress={workout.progress}
               currentPaceSecondsPer500={ride.pm5Data?.pace ?? null}
               currentPowerWatts={ride.pm5Data?.powerStale ? null : (ride.pm5Data?.power ?? null)}
+              currentRateSpm={ride.pm5Data?.cadence ?? null}
+              currentHeartRate={ride.latestHeartRate}
               deviceConnected={session.selectedRowerConnected}
               isDemo={workout.current.id === DEMO_WORKOUT_ID}
             />
@@ -525,12 +561,20 @@
 
           {#if ride.finish}
             <FinishBanner distanceMeters={ride.finish.distanceMeters} elapsedMs={ride.finish.elapsedMs} />
-          {:else}
+          {:else if !racing}
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}
+          <RaceHud store={race} />
           <PlaceCaption place={placeCaption} />
 
           <TierDropToast />
+          {#if session.pm5WorkoutNotice}
+            <!-- #1315 FR3 — once, when the PM5 could not take the workout. -->
+            <p class="activity-pm5-notice" role="status" data-testid="pm5-workout-notice">
+              {session.pm5WorkoutNotice}
+              <button type="button" class="activity-pm5-notice-close" aria-label="Dismiss" onclick={() => (session.pm5WorkoutNotice = null)}>✕</button>
+            </p>
+          {/if}
           <RowHud
             paceSecondsPer500={ride.pm5Data?.pace ?? null}
             strokeRate={ride.pm5Data?.cadence ?? null}
@@ -549,6 +593,9 @@
             layout={hudLayout}
             target={hudTarget}
             totalStrokes={ride.pm5Data?.strokeCount ?? null}
+            forceCurve={ride.pm5Data?.forceCurve ?? null}
+            {forceCurveOnPhones}
+            onWaterShare={ride.onWaterShare}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(
@@ -573,6 +620,34 @@
 </main>
 
 <style>
+  /* #1315 FR3 — the PM5 is on Just Row. Top centre, under the start call. */
+  .activity-pm5-notice {
+    position: absolute;
+    top: 4.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: min(90%, 32rem);
+    margin: 0;
+    padding: 0.4rem 0.4rem 0.4rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(10, 14, 20, 0.85);
+    color: #fde68a;
+    font-size: 0.875rem;
+  }
+
+  .activity-pm5-notice-close {
+    min-width: 44px;
+    min-height: 44px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
   /* The "needs WebGPU" screen sits on top of the stage so the specs that
      assert around `.rower3d-canvas-container` still find it, and the
      user still sees the message plus the back link above everything. */

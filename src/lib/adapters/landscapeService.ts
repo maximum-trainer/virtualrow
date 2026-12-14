@@ -15,14 +15,13 @@
  *              only places and tall landmarks (FR5).
  */
 import type { Coordinate } from '../types/index';
+import { OVERPASS_SERVERS, createOverpassRotation, type OverpassRotation, type OverpassServer } from './overpassEndpoints';
 import { latLngToMeters } from '../utils/geoUtils';
 import { simplifyCoordinates } from '../utils/coordinateUtils';
 import { joinIntoRings } from '../utils/osmWaterMask';
 import {
   ELEVATION_API_URL,
   ELEVATION_BATCH_LIMIT,
-  OVERPASS_API_URL,
-  OVERPASS_MIRROR_URL,
   buildingsFromElements,
   corridorPolyline,
   type OverpassElement,
@@ -133,7 +132,7 @@ export interface LandCoverFeature {
   shape: 'polygon' | 'line';
   points: ScenePoint[];
   /** OSM `leaf_type` on a wood (#764 FR5): which kit trees stand in it. */
-  leafType?: LeafType;
+  leafType?: LeafType | undefined;
 }
 
 export type LeafType = 'broadleaved' | 'needleleaved' | 'mixed';
@@ -241,11 +240,11 @@ const LINE_COVER = new Set<LandCoverKind>(['tree_row', 'hedge', 'coastline']);
 /** FR4 — the land-cover kind an element's tags give, or null. */
 export const landCoverKindOf = (tags: Record<string, string> | undefined): LandCoverKind | null => {
   if (!tags) return null;
-  const natural = tags.natural as LandCoverKind | undefined;
+  const natural = tags['natural'] as LandCoverKind | undefined;
   if (natural && NATURAL_COVER.has(natural)) return natural;
-  const landuse = tags.landuse as LandCoverKind | undefined;
+  const landuse = tags['landuse'] as LandCoverKind | undefined;
   if (landuse && LANDUSE_COVER.has(landuse)) return landuse;
-  if (tags.barrier === 'hedge') return 'hedge';
+  if (tags['barrier'] === 'hedge') return 'hedge';
   return null;
 };
 
@@ -280,7 +279,7 @@ const toScene = (coordinates: Coordinate[], origin: Coordinate): ScenePoint[] =>
   });
 
 const isClosedRing = (ring: Coordinate[]) =>
-  ring.length >= 4 && ring[0].lat === ring[ring.length - 1].lat && ring[0].lng === ring[ring.length - 1].lng;
+  ring.length >= 4 && ring[0]!.lat === ring[ring.length - 1]!.lat && ring[0]!.lng === ring[ring.length - 1]!.lng;
 
 /** FR4 — typed polygons and lines in scene XZ, simplified to 20 m. */
 export const landCoverFromElements = (elements: OverpassElement[], origin: Coordinate): LandCoverFeature[] => {
@@ -295,7 +294,7 @@ export const landCoverFromElements = (elements: OverpassElement[], origin: Coord
   for (const element of elements) {
     const kind = landCoverKindOf(element.tags);
     if (!kind) continue;
-    const leaf = element.tags?.leaf_type;
+    const leaf = element.tags?.['leaf_type'];
     leafType = leaf && LEAF_TYPES.has(leaf) ? (leaf as LeafType) : undefined;
     if (element.type === 'way') {
       const coordinates = toCoordinates(element.geometry);
@@ -323,12 +322,12 @@ const parseMetres = (raw: string | undefined): number | undefined => {
 /** FR5 — the landmark an element's tags make, or null. */
 export const landmarkKindOf = (tags: Record<string, string> | undefined): LandmarkKind | null => {
   if (!tags) return null;
-  const manMade = tags.man_made as LandmarkKind | undefined;
+  const manMade = tags['man_made'] as LandmarkKind | undefined;
   if (manMade && MAN_MADE_LANDMARKS.has(manMade)) return manMade;
-  if (tags.building === 'church' || tags.building === 'cathedral') return tags.building;
-  if (tags.power === 'tower') return 'power_tower';
+  if (tags['building'] === 'church' || tags['building'] === 'cathedral') return tags['building'];
+  if (tags['power'] === 'tower') return 'power_tower';
   if (tags['generator:source'] === 'wind' || tags['generator:method'] === 'wind_turbine') return 'wind_turbine';
-  const height = parseMetres(tags.height);
+  const height = parseMetres(tags['height']);
   if (height !== undefined && height > LANDMARK_MIN_HEIGHT_M) return 'tall';
   return null;
 };
@@ -407,15 +406,15 @@ export const builtFormFromElements = (elements: OverpassElement[], frame: RouteF
     const id = `${element.type}/${element.id ?? ''}`;
     if (element.id !== undefined && seen.has(id)) continue;
     seen.add(id);
-    const place = tags?.place as PlaceKind | undefined;
+    const place = tags?.['place'] as PlaceKind | undefined;
     if (element.type === 'node' && place && PLACE_KINDS.has(place)) {
       const at = centreOf(element);
       if (!at) continue;
-      const [x, z] = toScene([at], origin)[0];
-      const population = tags?.population ? Number.parseInt(tags.population.replace(/[ ,]/g, ''), 10) : NaN;
+      const [x, z] = toScene([at], origin)[0]!;
+      const population = tags?.['population'] ? Number.parseInt(tags['population'].replace(/[ ,]/g, ''), 10) : NaN;
       places.push({
         kind: place,
-        ...(tags?.name ? { name: tags.name } : {}),
+        ...(tags?.['name'] ? { name: tags['name'] } : {}),
         ...(Number.isFinite(population) ? { population } : {}),
         x,
         z,
@@ -426,11 +425,11 @@ export const builtFormFromElements = (elements: OverpassElement[], frame: RouteF
     if (!kind) continue;
     const at = centreOf(element);
     if (!at) continue;
-    const [x, z] = toScene([at], origin)[0];
-    const heightM = parseMetres(tags?.height);
+    const [x, z] = toScene([at], origin)[0]!;
+    const heightM = parseMetres(tags?.['height']);
     landmarks.push({
       kind,
-      ...(tags?.name ? { name: tags.name } : {}),
+      ...(tags?.['name'] ? { name: tags['name'] } : {}),
       ...(heightM !== undefined ? { heightM } : {}),
       x,
       z,
@@ -445,7 +444,7 @@ export const builtFormFromElements = (elements: OverpassElement[], frame: RouteF
 export const waterSamplesFor = (frame: RouteFrame): Coordinate[] => {
   const pts = frame.points;
   let length = 0;
-  for (let i = 1; i < pts.length; i += 1) length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  for (let i = 1; i < pts.length; i += 1) length += Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y);
   const step = Math.max(WATER_SAMPLE_STEP_M, length / (WATER_SAMPLES_MAX - 1));
   const { origin } = frame;
   const cosOrigin = Math.cos((origin.lat * Math.PI) / 180);
@@ -453,22 +452,22 @@ export const waterSamplesFor = (frame: RouteFrame): Coordinate[] => {
     lat: Number((origin.lat + (y / 6378137) * (180 / Math.PI)).toFixed(6)),
     lng: Number((origin.lng + (x / (6378137 * cosOrigin)) * (180 / Math.PI)).toFixed(6)),
   });
-  const out: Coordinate[] = [toLatLng(pts[0].x, pts[0].y)];
+  const out: Coordinate[] = [toLatLng(pts[0]!.x, pts[0]!.y)];
   let carried = 0;
   for (let i = 1; i < pts.length; i += 1) {
     const a = pts[i - 1];
     const b = pts[i];
-    const seg = Math.hypot(b.x - a.x, b.y - a.y);
+    const seg = Math.hypot(b!.x - a!.x, b!.y - a!.y);
     let at = step - carried;
     while (at <= seg && out.length < WATER_SAMPLES_MAX) {
       const t = at / seg;
-      out.push(toLatLng(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+      out.push(toLatLng(a!.x + (b!.x - a!.x) * t, a!.y + (b!.y - a!.y) * t));
       at += step;
     }
     carried = seg - (at - step);
   }
   const end = pts[pts.length - 1];
-  if (out.length < WATER_SAMPLES_MAX && carried > 1) out.push(toLatLng(end.x, end.y));
+  if (out.length < WATER_SAMPLES_MAX && carried > 1) out.push(toLatLng(end!.x, end!.y));
   return out;
 };
 
@@ -478,10 +477,10 @@ const smoothWaterLevels = (levels: Float32Array): Float32Array => {
   for (let i = 0; i < levels.length; i += 1) {
     const window: number[] = [];
     for (let j = Math.max(0, i - 2); j <= Math.min(levels.length - 1, i + 2); j += 1) {
-      if (Number.isFinite(levels[j])) window.push(levels[j]);
+      if (Number.isFinite(levels[j])) window.push(levels[j]!);
     }
     window.sort((a, b) => a - b);
-    out[i] = window.length > 0 ? window[Math.floor(window.length / 2)] : NaN;
+    out[i] = (window.length > 0 ? window[Math.floor(window.length / 2)] : NaN)!;
   }
   return out;
 };
@@ -529,7 +528,7 @@ export const elevationGridFrom = (
           nearest = s;
         }
       }
-      heights[index] = absolute - nearest.level;
+      heights[index] = absolute! - nearest!.level!;
     }
   }
   return {
@@ -625,7 +624,8 @@ export class LandscapeService {
   private readonly requestGapMs: number;
   private readonly layerBudgetMs: number;
   private readonly publish: boolean;
-  private readonly overpassUrls: string[];
+  private readonly overpassUrls: readonly (string | OverpassServer)[];
+  private readonly overpassRotation: OverpassRotation;
   private readonly overpassTimeoutS: number;
 
   constructor(options: LandscapeServiceOptions = {}) {
@@ -638,7 +638,9 @@ export class LandscapeService {
     this.requestGapMs = options.requestGapMs ?? ELEVATION_REQUEST_GAP_MS;
     this.layerBudgetMs = options.layerBudgetMs ?? LANDSCAPE_LAYER_BUDGET_MS;
     this.publish = options.publish ?? true;
-    this.overpassUrls = options.overpassUrls ?? [OVERPASS_API_URL, OVERPASS_MIRROR_URL];
+    this.overpassUrls = options.overpassUrls ?? OVERPASS_SERVERS;
+    // #1327 FR4 — each query starts on the next eligible server in turn.
+    this.overpassRotation = createOverpassRotation(this.overpassUrls);
     this.overpassTimeoutS = options.overpassTimeoutS ?? OVERPASS_QUERY_TIMEOUT_S;
   }
 
@@ -795,11 +797,13 @@ export class LandscapeService {
   /** FR6 — the endpoints in turn, up to three tries, inside the layer's budget. */
   private async postOverpass(query: string, deadline: number): Promise<OverpassElement[]> {
     let lastError: unknown = new Error('Overpass: no endpoint');
+    const order = this.overpassRotation.next(query);
+    if (order.length === 0) throw lastError;
     for (let attempt = 0; attempt < LANDSCAPE_MAX_ATTEMPTS; attempt += 1) {
-      const url = this.overpassUrls[attempt % this.overpassUrls.length];
+      const url = order[attempt % order.length] as string;
       try {
         const response = await this.request(
-          url,
+          url!,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
@@ -808,7 +812,13 @@ export class LandscapeService {
           deadline,
         );
         try {
-          return await readOverpassElements(response);
+          const elements = await readOverpassElements(response);
+          // #1327 FR4 — a regional mirror's empty answer may only mean "not my region".
+          if (elements.length === 0 && !this.overpassRotation.trustsEmpty(url)) {
+            throw new RetryableError('empty answer from a regional mirror', null);
+          }
+          this.overpassRotation.report(url, true);
+          return elements;
         } catch (error) {
           // #1233 FR1 — a 200 that is really a failure ("runtime error:
           // Query timed out", or an HTML page from a mirror) goes through
@@ -818,6 +828,7 @@ export class LandscapeService {
         }
       } catch (error) {
         lastError = error;
+        this.overpassRotation.report(url, false);
         if (!(error instanceof RetryableError)) throw error;
         if (!(await this.backoff(error, attempt, deadline))) break;
       }

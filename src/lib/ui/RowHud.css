@@ -541,3 +541,20 @@
 .activity-route-stage--compact-hud .row-hud-gap-value {
   font-size: 1.125rem;
 }
+
+/* #1137 FR2 — the live force curve. Top-left under the corner actions: the
+   strip owns the bottom, the workout block sits on the strip, and the
+   minimap holds the top-right. */
+.row-hud-force-curve {
+  position: absolute;
+  top: calc(var(--space-lg) + 44px + var(--space-sm));
+  left: var(--space-lg);
+  pointer-events: none;
+}
+
+@media (max-width: 719px) {
+  .row-hud-force-curve {
+    top: calc(var(--space-sm) + 44px + var(--space-xs));
+    left: var(--space-sm);
+  }
+}

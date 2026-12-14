@@ -45,13 +45,13 @@ const declaredByModel = (): Map<string, string> => {
   for (const chunk of source.split(/^def /m).slice(1)) {
     const name = chunk.match(/^(\w+)\(\):/);
     const declared = chunk.match(/return\s+"[a-z][a-z0-9-]*"\s*,\s*"([^"]*)"/);
-    if (name && declared) dimsByFunction.set(name[1], declared[1]);
+    if (name && declared) dimsByFunction.set(name[1]!, declared[1]!);
   }
 
   const byModel = new Map<string, string>();
   for (const [, id, fn] of source.matchAll(/"([a-z0-9][a-z0-9-]+)"\s*:\s*(\w+)\s*[,}]/g)) {
-    const dims = dimsByFunction.get(fn);
-    if (dims) byModel.set(id, dims);
+    const dims = dimsByFunction.get(fn!);
+    if (dims) byModel.set(id!, dims);
   }
   return byModel;
 };
@@ -81,7 +81,8 @@ const shippedModels = (): string[] =>
               (file) =>
                 file.endsWith('.glb') &&
                 !file.endsWith('.lod1.glb') &&
-                !file.endsWith('.lod0_hq.glb'),
+                !file.endsWith('.lod0_hq.glb') &&
+                !file.endsWith('.far.glb'),
             )
             .map((file) => path.join(tier, file)),
         )
@@ -153,8 +154,8 @@ describe('every model is built to the size it was specified at', () => {
     const footprintActual = [actual.x, actual.y].sort((a, b) => a - b);
 
     const checks: Array<[string, number, number]> = [
-      ['footprint (short side)', footprintSpec[0], footprintActual[0]],
-      ['footprint (long side)', footprintSpec[1], footprintActual[1]],
+      ['footprint (short side)', footprintSpec[0]!, footprintActual[0]!],
+      ['footprint (long side)', footprintSpec[1]!, footprintActual[1]!],
     ];
     // A bare "dia" gives no separate height to check.
     if (spec.kind !== 'diameter') checks.push(['height', spec.z, actual.z]);

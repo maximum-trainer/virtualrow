@@ -32,7 +32,7 @@ describe('bark families (#916 FR2)', () => {
 
 describe('kit tree bark mapping (#916 FR2)', () => {
   const kitTreeIds = Object.keys(manifest.models)
-    .filter((id) => manifest.models[id].path.startsWith('assets/scenery/tier-e/'))
+    .filter((id) => manifest.models[id]!.path.startsWith('assets/scenery/tier-e/'))
     .filter((id) => /^e\d/.test(id));
 
   it('covers every tier-e kit tree', () => {

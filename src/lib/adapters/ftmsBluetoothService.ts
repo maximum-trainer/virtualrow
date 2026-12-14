@@ -31,6 +31,22 @@ import {
   type BleStep,
 } from './bleConnectTelemetry';
 import {
+  FITNESS_MACHINE_CONTROL_POINT_CHAR_UUID,
+  FITNESS_MACHINE_FEATURE_CHAR_UUID,
+  NO_FTMS_FEATURES,
+  encodePause,
+  encodeRequestControl,
+  encodeReset,
+  encodeSetTargetPower,
+  encodeSetTargetResistance,
+  encodeStartOrResume,
+  encodeStop,
+  parseControlPointResponse,
+  parseFtmsFeatures,
+  type FtmsFeatures,
+  type FtmsResult,
+} from './ftmsControlPoint';
+import {
   BleReconnectController,
   type ReconnectEnvironment,
   type ReconnectInfo,
@@ -42,6 +58,26 @@ const ROWER_DATA_CHAR_UUID = '00002ad1-0000-1000-8000-00805f9b34fb';
 
 type EventCallback = (data: unknown) => void;
 
+/**
+ * #1147 FR1 — what the connected rower lets the app control. `controlPoint`
+ * is false when the rower has no Fitness Machine Control Point (0x2AD9), in
+ * which case every control call resolves `'unavailable'` without a write.
+ */
+export interface FtmsControlCapabilities {
+  readonly controlPoint: boolean;
+  readonly targetPower: boolean;
+  readonly targetResistance: boolean;
+}
+
+/** How long to wait for a Control Point response indication. */
+export const FTMS_CONTROL_TIMEOUT_MS = 3000;
+
+interface PendingControl {
+  readonly opCode: number;
+  readonly resolve: (result: FtmsResult) => void;
+  readonly timer: ReturnType<typeof setTimeout>;
+}
+
 export class FTMSBluetoothService {
   private device: BluetoothDevice | null = null;
   private rowerCharacteristic: BluetoothRemoteGATTCharacteristic | null = null;
@@ -52,6 +88,13 @@ export class FTMSBluetoothService {
   private readonly DISCONNECT_SUPPRESSION_MS = 2000;
   private userInitiatedDisconnect = false;
   private reconnect: BleReconnectController;
+  // #1147 FR1 — Fitness Machine Control Point state.
+  private controlPointChar: BluetoothRemoteGATTCharacteristic | null = null;
+  private controlPointHandler: ((event: Event) => void) | null = null;
+  private features: FtmsFeatures = NO_FTMS_FEATURES;
+  private controlHeld = false;
+  private pendingControl: PendingControl | null = null;
+  private controlChain: Promise<unknown> = Promise.resolve();
   private latestData: PM5Data = {
     pace: 0,
     distance: 0,
@@ -147,10 +190,12 @@ export class FTMSBluetoothService {
     }
     this.device = null;
     this.rowerCharacteristic = null;
+    this.clearControlState();
   }
 
   private handleDisconnect(): void {
     this.rowerCharacteristic = null;
+    this.clearControlState();
     if (this.userInitiatedDisconnect) {
       this.device = null;
       this.emit('disconnected', { userInitiated: true });
@@ -230,6 +275,200 @@ export class FTMSBluetoothService {
 
     setStep('startNotifications');
     await rowerChar.startNotifications();
+
+    // #1147 FR1 — control is optional; a rower without it still rows.
+    await this.attachControlPoint(service);
+  }
+
+  /**
+   * Discover the Fitness Machine Feature (0x2ACC) and subscribe to the
+   * Control Point (0x2AD9) indications. Any failure leaves the rower
+   * read-only: `getControlCapabilities().controlPoint` stays false.
+   */
+  private async attachControlPoint(service: BluetoothRemoteGATTService): Promise<void> {
+    this.clearControlState();
+    try {
+      const featureChar = await service.getCharacteristic(FITNESS_MACHINE_FEATURE_CHAR_UUID);
+      this.features = parseFtmsFeatures(await featureChar.readValue());
+    } catch {
+      this.features = NO_FTMS_FEATURES;
+    }
+    try {
+      const cp = await service.getCharacteristic(FITNESS_MACHINE_CONTROL_POINT_CHAR_UUID);
+      const handler = (event: Event): void => {
+        const char = event.target as unknown as BluetoothRemoteGATTCharacteristic;
+        if (char.value) this.handleControlPointIndication(char.value);
+      };
+      cp.addEventListener('characteristicvaluechanged', handler);
+      await cp.startNotifications();
+      this.controlPointChar = cp;
+      this.controlPointHandler = handler;
+    } catch {
+      this.controlPointChar = null;
+      this.controlPointHandler = null;
+    }
+  }
+
+  private clearControlState(): void {
+    if (this.controlPointChar && this.controlPointHandler) {
+      try {
+        (this.controlPointChar as unknown as EventTarget).removeEventListener(
+          'characteristicvaluechanged',
+          this.controlPointHandler,
+        );
+      } catch {
+        /* characteristic already gone */
+      }
+    }
+    this.controlPointChar = null;
+    this.controlPointHandler = null;
+    this.controlHeld = false;
+    this.features = NO_FTMS_FEATURES;
+    if (this.pendingControl) {
+      clearTimeout(this.pendingControl.timer);
+      this.pendingControl.resolve('unavailable');
+      this.pendingControl = null;
+    }
+  }
+
+  private handleControlPointIndication(view: DataView): void {
+    const response = parseControlPointResponse(view);
+    const pending = this.pendingControl;
+    if (!response || !pending || response.requestOpCode !== pending.opCode) return;
+    clearTimeout(pending.timer);
+    this.pendingControl = null;
+    pending.resolve(response.result);
+  }
+
+  /**
+   * Write one Control Point command and wait for its response indication.
+   * Commands run one at a time: the spec allows a single outstanding
+   * procedure (FTMS §4.16.1).
+   */
+  private sendControl(payload: Uint8Array<ArrayBuffer>): Promise<FtmsResult> {
+    const run = async (): Promise<FtmsResult> => {
+      const cp = this.controlPointChar;
+      if (!cp) return 'unavailable';
+      const opCode = payload[0] ?? -1;
+      const response = new Promise<FtmsResult>((resolve) => {
+        const timer = setTimeout(() => {
+          if (this.pendingControl?.timer === timer) this.pendingControl = null;
+          resolve('timeout');
+        }, FTMS_CONTROL_TIMEOUT_MS);
+        this.pendingControl = { opCode, resolve, timer };
+      });
+      try {
+        // Control Point writes need a response (FTMS §4.16.1); older
+        // typings and browsers only have `writeValue`, which also responds.
+        const withResponse = (
+          cp as BluetoothRemoteGATTCharacteristic & {
+            writeValueWithResponse?: (value: BufferSource) => Promise<void>;
+          }
+        ).writeValueWithResponse;
+        if (withResponse) await withResponse.call(cp, payload);
+        else await cp.writeValue(payload);
+      } catch {
+        const pending = this.pendingControl;
+        if (pending?.opCode === opCode) {
+          clearTimeout(pending.timer);
+          this.pendingControl = null;
+        }
+        return 'failed';
+      }
+      return response;
+    };
+    const next = this.controlChain.then(run, run);
+    this.controlChain = next.catch(() => undefined);
+    return next;
+  }
+
+  /** Request control once per connection (FTMS §4.16.2.1). */
+  private async ensureControl(): Promise<FtmsResult> {
+    if (!this.controlPointChar) return 'unavailable';
+    if (this.controlHeld) return 'success';
+    const result = await this.sendControl(encodeRequestControl());
+    this.controlHeld = result === 'success';
+    return result;
+  }
+
+  private async controlled(payload: Uint8Array<ArrayBuffer>): Promise<FtmsResult> {
+    const control = await this.ensureControl();
+    if (control !== 'success') return control;
+    const result = await this.sendControl(payload);
+    // A rower that has dropped our control (another app took it) answers
+    // "control not permitted": ask again next time.
+    if (result === 'control-not-permitted') this.controlHeld = false;
+    return result;
+  }
+
+  /** #1147 FR1 — what this rower lets the app control. */
+  getControlCapabilities(): FtmsControlCapabilities {
+    const controlPoint = this.controlPointChar !== null;
+    return {
+      controlPoint,
+      targetPower: controlPoint && this.features.targetPower,
+      targetResistance: controlPoint && this.features.targetResistance,
+    };
+  }
+
+  /**
+   * #1147 FR1 — Reset (0x01). On success the cached reading is zeroed too, so
+   * a frame that leaves a field out cannot carry the last row's distance into
+   * the new one.
+   */
+  async resetRower(): Promise<FtmsResult> {
+    const result = await this.controlled(encodeReset());
+    if (result === 'success') {
+      this.latestData = {
+        pace: 0,
+        distance: 0,
+        elapsedTime: 0,
+        power: 0,
+        cadence: 0,
+        heartRate: 0,
+        calories: 0,
+      };
+    }
+    return result;
+  }
+
+  /**
+   * #1147 FR1 — a new row: request control, reset, then start. Resolves with
+   * each step's result; a rower without a control point answers
+   * `'unavailable'` and rows exactly as before.
+   */
+  async beginRow(): Promise<{ reset: FtmsResult; start: FtmsResult }> {
+    if (!this.controlPointChar) return { reset: 'unavailable', start: 'unavailable' };
+    const reset = await this.resetRower();
+    const start = await this.controlled(encodeStartOrResume());
+    return { reset, start };
+  }
+
+  /** #1147 FR1 — Stop or Pause (0x08, 0x02). */
+  pauseRow(): Promise<FtmsResult> {
+    return this.controlled(encodePause());
+  }
+
+  /** #1147 FR1 — Start or Resume (0x07). */
+  resumeRow(): Promise<FtmsResult> {
+    return this.controlled(encodeStartOrResume());
+  }
+
+  /** #1147 FR1 — Stop or Pause (0x08, 0x01). */
+  stopRow(): Promise<FtmsResult> {
+    return this.controlled(encodeStop());
+  }
+
+  /** #1147 FR1 — Set Target Power (0x05), when the rower advertises it. */
+  async setTargetPower(watts: number): Promise<FtmsResult> {
+    if (!this.getControlCapabilities().targetPower) return 'not-supported';
+    return this.controlled(encodeSetTargetPower(watts));
+  }
+
+  /** #1147 FR1 — Set Target Resistance Level (0x04), when advertised. */
+  async setTargetResistance(level: number): Promise<FtmsResult> {
+    if (!this.getControlCapabilities().targetResistance) return 'not-supported';
+    return this.controlled(encodeSetTargetResistance(level));
   }
 
   private handleReconnectState(state: ReconnectState, info: ReconnectInfo): void {
@@ -243,6 +482,7 @@ export class FTMSBluetoothService {
     } else if (state === 'giveup') {
       this.device = null;
       this.rowerCharacteristic = null;
+      this.clearControlState();
       this.emit('reconnect-giveup', { role: 'ftms', elapsedMs: info.elapsedMs });
       this.emit('disconnected', undefined);
     }
@@ -259,6 +499,7 @@ export class FTMSBluetoothService {
     this.reconnect.stop();
     this.device = null;
     this.rowerCharacteristic = null;
+    this.clearControlState();
     this.emit('disconnected', { userInitiated: true });
   }
 

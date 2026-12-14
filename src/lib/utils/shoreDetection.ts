@@ -109,7 +109,7 @@ interface Segment {
 }
 
 const ringSegments = (ring: Metres[]): Segment[] =>
-  ring.slice(1).map((b, index) => ({ a: ring[index], b }));
+  ring.slice(1).map((b, index) => ({ a: ring[index]!, b }));
 
 const cross = (u: Metres, v: Metres) => u.x * v.y - u.y * v.x;
 
@@ -164,9 +164,9 @@ class SegmentGrid<T> {
     this.entries.forEach(({ segment: { a, b } }, index) => {
       const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)].map((v) => Math.floor(v / GRID_CELL_METERS));
       const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)].map((v) => Math.floor(v / GRID_CELL_METERS));
-      for (let i = x0; i <= x1; i++) {
-        for (let j = y0; j <= y1; j++) {
-          const key = cellKey(i, j);
+      for (let i = x0; i! <= x1!; i!++) {
+        for (let j = y0; j! <= y1!; j!++) {
+          const key = cellKey(i!, j!);
           const bucket = this.cells.get(key);
           if (bucket) bucket.push(index);
           else this.cells.set(key, [index]);
@@ -184,8 +184,8 @@ class SegmentGrid<T> {
     const seen = new Set<number>();
     const [x0, x1] = [point.x - radius, point.x + radius].map((v) => Math.floor(v / GRID_CELL_METERS));
     const [y0, y1] = [point.y - radius, point.y + radius].map((v) => Math.floor(v / GRID_CELL_METERS));
-    for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) for (const index of this.bucket(i, j)) seen.add(index);
-    return [...seen].map((index) => this.entries[index]);
+    for (let i = x0!; i <= x1!; i++) for (let j = y0!; j <= y1!; j++) for (const index of this.bucket(i, j)) seen.add(index);
+    return [...seen].map((index) => this.entries[index]!);
   }
 
   /** Nearest crossing along a unit ray within `limit`, walking cells in order (Amanatides–Woo). */
@@ -206,7 +206,7 @@ class SegmentGrid<T> {
       for (const index of this.bucket(i, j)) {
         if (tested.has(index)) continue;
         tested.add(index);
-        const hit = rayHit(origin, direction, this.entries[index].segment);
+        const hit = rayHit(origin, direction, this.entries[index]!.segment);
         if (hit !== null && hit <= limit && (best === null || hit < best)) best = hit;
       }
       const cellEnd = Math.min(nextX, nextY);
@@ -226,7 +226,7 @@ class SegmentGrid<T> {
 }
 
 export const routeLength = (points: Metres[]) =>
-  points.slice(1).reduce((total, point, index) => total + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0);
+  points.slice(1).reduce((total, point, index) => total + Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y), 0);
 
 /** Position and unit heading at a distance along the route. */
 export const pointAlong = (points: Metres[], distance: number): { position: Metres; heading: Metres } => {
@@ -234,16 +234,16 @@ export const pointAlong = (points: Metres[], distance: number): { position: Metr
   for (let index = 1; index < points.length; index++) {
     const a = points[index - 1];
     const b = points[index];
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const length = Math.hypot(b!.x - a!.x, b!.y - a!.y);
     if (length === 0) continue;
-    const heading = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
+    const heading = { x: (b!.x - a!.x) / length, y: (b!.y - a!.y) / length };
     if (travelled + length >= distance || index === points.length - 1) {
       const t = Math.min(1, Math.max(0, (distance - travelled) / length));
-      return { position: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, heading };
+      return { position: { x: a!.x + (b!.x - a!.x) * t, y: a!.y + (b!.y - a!.y) * t }, heading };
     }
     travelled += length;
   }
-  return { position: points[0], heading: { x: 0, y: 1 } };
+  return { position: points[0]!, heading: { x: 0, y: 1 } };
 };
 
 const sampleDistances = (length: number, spacing: number) => {
@@ -273,7 +273,7 @@ export const detectRoute = (
   options: DetectionOptions = {},
 ): RouteDetection => {
   const { spacingMeters, maxRayMeters, landToleranceMeters, landAt } = { ...DEFAULTS, ...options };
-  const { toMetres, toCoordinate } = localProjection(route[0]);
+  const { toMetres, toCoordinate } = localProjection(route[0]!);
   const points = route.map(toMetres);
 
   // Everything any question below can reach: the route plus a ray's length.

@@ -93,8 +93,8 @@ describe('buildRingBankStrip (FR6)', () => {
       const innerZ = strip.positions[i * 6 + 2];
       const outerX = strip.positions[i * 6 + 3];
       const outerZ = strip.positions[i * 6 + 5];
-      const dInner = Math.hypot(innerX - 5, innerZ - 5);
-      const dOuter = Math.hypot(outerX - 5, outerZ - 5);
+      const dInner = Math.hypot(innerX! - 5, innerZ! - 5);
+      const dOuter = Math.hypot(outerX! - 5, outerZ! - 5);
       expect(dOuter).toBeGreaterThan(dInner);
     }
   });

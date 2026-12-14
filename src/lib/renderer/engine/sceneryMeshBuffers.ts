@@ -34,7 +34,7 @@ export interface MergedSceneryMesh {
    */
   uvs: Float32Array;
   /** #846 FR5, D4-a — the model's albedo (and normal) image, from its first textured primitive. */
-  albedo?: GlbTextureRef;
+  albedo?: GlbTextureRef | undefined;
   normalMap?: GlbTextureRef;
   /**
    * #1040 FR1 — one scalar per vertex of baked ambient occlusion in [0, 1]
@@ -109,10 +109,10 @@ export const TIER_F_ROCK_GAIN = 1.8;
 export const scaleMeshColors = (colors: Float32Array, gain: number): Float32Array => {
   const out = new Float32Array(colors.length);
   for (let i = 0; i + 3 < colors.length; i += 4) {
-    out[i] = colors[i] * gain;
-    out[i + 1] = colors[i + 1] * gain;
-    out[i + 2] = colors[i + 2] * gain;
-    out[i + 3] = colors[i + 3];
+    out[i] = colors[i]! * gain;
+    out[i + 1] = colors[i + 1]! * gain;
+    out[i + 2] = colors[i + 2]! * gain;
+    out[i + 3] = colors[i + 3]!;
   }
   return out;
 };
@@ -133,11 +133,11 @@ export const vegetationLook = (
   const outUvs = new Float32Array(uvs);
   const code = evergreen ? LEAF_CODE_EVERGREEN : LEAF_CODE_DECIDUOUS;
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
-    const c: [number, number, number] = [colors[v * 4], colors[v * 4 + 1], colors[v * 4 + 2]];
+    const c: [number, number, number] = [colors[v * 4]!, colors[v * 4 + 1]!, colors[v * 4 + 2]!];
     const leaf = isLeafVertex(roles, v, c);
     const out = leaf ? crownColour(c) : [c[0] * VEGETATION_ALBEDO_GAIN, c[1] * VEGETATION_ALBEDO_GAIN, c[2] * VEGETATION_ALBEDO_GAIN];
     outColors.set(out, v * 4);
-    outColors[v * 4 + 3] = colors[v * 4 + 3];
+    outColors[v * 4 + 3] = colors[v * 4 + 3]!;
     if (leaf) outUvs[v * 3 + 2] = code;
   }
   return { colors: outColors, uvs: outUvs };
@@ -160,11 +160,11 @@ export const tierFLook = (
   const outColors = new Float32Array(colors.length);
   const outUvs = new Float32Array(uvs);
   for (let v = 0; v * 4 + 3 < colors.length; v += 1) {
-    const c: [number, number, number] = [colors[v * 4], colors[v * 4 + 1], colors[v * 4 + 2]];
+    const c: [number, number, number] = [colors[v * 4]!, colors[v * 4 + 1]!, colors[v * 4 + 2]!];
     const leaf = isLeafVertex(roles, v, c);
     const out = leaf ? crownColour(c) : [c[0] * TIER_F_ROCK_GAIN, c[1] * TIER_F_ROCK_GAIN, c[2] * TIER_F_ROCK_GAIN];
     outColors.set(out, v * 4);
-    outColors[v * 4 + 3] = colors[v * 4 + 3];
+    outColors[v * 4 + 3] = colors[v * 4 + 3]!;
     if (leaf) outUvs[v * 3 + 2] = LEAF_CODE_DECIDUOUS;
   }
   return { colors: outColors, uvs: outUvs };
@@ -207,14 +207,14 @@ export const mergeSceneryPrimitives = (
   for (const p of primitives) {
     positions.set(p.positions, pOff);
     normals.set(p.normals, nOff);
-    for (let i = 0; i < p.indices.length; i += 1) indices[iOff + i] = p.indices[i] + vertBase;
+    for (let i = 0; i < p.indices.length; i += 1) indices[iOff + i] = p.indices[i]! + vertBase;
     const primVerts = p.positions.length / 3;
     // A primitive samples the texture when it points at the model's one
     // albedo image (D4-a: one albedo slot a kit entry).
     if (p.uvs && p.baseColorTexture && textured && sameImage(p.baseColorTexture, textured.baseColorTexture!)) {
       for (let v = 0; v < primVerts; v += 1) {
-        uvs[(vertBase + v) * 3] = p.uvs[v * 2];
-        uvs[(vertBase + v) * 3 + 1] = p.uvs[v * 2 + 1];
+        uvs[(vertBase + v) * 3] = p.uvs[v * 2]!;
+        uvs[(vertBase + v) * 3 + 1] = p.uvs[v * 2 + 1]!;
         uvs[(vertBase + v) * 3 + 2] = 1;
       }
     }

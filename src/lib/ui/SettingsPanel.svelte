@@ -12,7 +12,10 @@
   import { crashReportsPreferenceStore as defaultStore } from '../adapters/crashReportsPreferenceStore';
   import { spokenCuesPreferenceStore } from '../adapters/spokenCuesPreferenceStore';
   import { spokenCuesService } from '../adapters/spokenCuesService';
+  import { forceCurvePanelPreferenceStore } from '../adapters/forceCurvePanelPreferenceStore';
+  import { forceCurveCapturePreferenceStore } from '../adapters/forceCurveCapturePreferenceStore';
   import HudTilePicker from './HudTilePicker.svelte';
+  import { WIDE_HUD_MIN_PX } from './rowHudPlan';
   import './SettingsPanel.css';
 
   interface Props {
@@ -40,6 +43,11 @@
   // svelte-ignore state_referenced_locally
   let enabled = $state(crashReportsPreferenceStore.isEnabled());
   let whatsInExpanded = $state(false);
+  // #1138 FR2 — the laptop tiles open on a laptop-wide screen; on a phone they
+  // wait behind a button so the phone's own picker is the one in view.
+  let laptopTilesOpen = $state(
+    typeof window !== 'undefined' && window.innerWidth >= WIDE_HUD_MIN_PX,
+  );
 
   // Keep the UI in step with external writes (AC8).
   $effect(() => crashReportsPreferenceStore.subscribe((next) => (enabled = next)));
@@ -87,6 +95,25 @@
     } else {
       spokenCuesService.cancel();
     }
+  }
+
+  // #1137 FR2 — the live force curve shows on wide screens by default; on a
+  // phone it takes room the tiles need, so it waits for the rower (Dan 12-12).
+  let forceCurveOnPhones = $state(forceCurvePanelPreferenceStore.showOnPhones());
+  $effect(() => forceCurvePanelPreferenceStore.subscribe((next) => (forceCurveOnPhones = next)));
+
+  function handleForceCurveToggle(next: boolean) {
+    forceCurveOnPhones = next;
+    forceCurvePanelPreferenceStore.setShowOnPhones(next);
+  }
+
+  // #1109 D5 — force-curve recording is on by default (Dan 12-12).
+  let forceCurveCapture = $state(forceCurveCapturePreferenceStore.get());
+  $effect(() => forceCurveCapturePreferenceStore.subscribe((next) => (forceCurveCapture = next)));
+
+  function handleForceCurveCaptureToggle(next: boolean) {
+    forceCurveCapture = next;
+    forceCurveCapturePreferenceStore.set(next);
   }
 
   function handleVoiceChange(uri: string) {
@@ -168,6 +195,23 @@
         <HudTilePicker />
       </section>
 
+      <!-- #1138 FR2 — the rower picks the laptop tiles (the wide layout). -->
+      <section class="settings-section" aria-labelledby="settings-laptop-tiles-title">
+        <h3 id="settings-laptop-tiles-title">Laptop tiles</h3>
+        {#if laptopTilesOpen}
+          <HudTilePicker size="wide" />
+        {:else}
+          <button
+            type="button"
+            class="settings-explain-toggle"
+            aria-expanded="false"
+            onclick={() => (laptopTilesOpen = true)}
+          >
+            Choose the laptop tiles
+          </button>
+        {/if}
+      </section>
+
       <!-- #1138 — spoken cues (default off). -->
       <section class="settings-section" aria-labelledby="settings-cues-title">
         <h3 id="settings-cues-title">Spoken cues</h3>
@@ -198,6 +242,39 @@
             </select>
           </label>
         {/if}
+      </section>
+
+      <!-- #1137 FR2 — live PM5 force curve on a phone (opt-in). -->
+      <section class="settings-section" aria-labelledby="settings-force-curve-title">
+        <h3 id="settings-force-curve-title">Force curve</h3>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            data-testid="settings-force-curve-phones"
+            checked={forceCurveOnPhones}
+            onchange={(e) => handleForceCurveToggle(e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label">Show the force curve on a phone</span>
+        </label>
+        <p class="settings-helper">
+          A Concept2 PM5 sends the shape of every stroke. On a laptop the curve
+          shows during the row; on a phone it takes the room the tiles need, so
+          it is off until you turn it on.
+        </p>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            data-testid="settings-force-curve-capture"
+            checked={forceCurveCapture}
+            onchange={(e) => handleForceCurveCaptureToggle(e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label">Record force curves</span>
+        </label>
+        <p class="settings-helper">
+          Keeps every stroke's curve with the row for the Force analysis in the
+          summary and in the FIT file (a few kilobytes per row). Off, nothing is
+          kept and the PM5 is not asked for curves.
+        </p>
       </section>
     </aside>
   </div>

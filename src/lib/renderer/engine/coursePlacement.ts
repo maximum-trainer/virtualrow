@@ -10,7 +10,8 @@
  * `telemetry.route.spans`), which it writes exactly as the scene did.
  */
 
-import { mat4, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
+import { BRIDGE_MATERIAL, packKitMaterial } from '../../scenery/buildingMaterials';
+import { mat4, mat4FromRotationX, mat4FromRotationY, mat4Identity, mat4Multiply, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import type { SceneryInstance } from '../passes/sceneryMesh';
 import { GLB_WATER_MARGIN_METRES, type WaterFootprint } from '../plan/waterFootprint';
@@ -23,15 +24,17 @@ import {
 } from '../../scenery/courseFurniture';
 import { composePlacementsForRoute } from '../../scenery/placementsForRoute';
 import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
-import type { BridgeKind } from '../../utils/bridgeCrossings';
+import type { Crossing } from '../../utils/bridgeCrossings';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
+import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
 import { SILHOUETTE_STRENGTH, silhouetteRowOf } from '../../scenery/distantSilhouettes';
 import { buildingIdFor, osmBuildingTintFor } from '../../scenery/buildingPalette';
 import type { TelemetryHandles } from './telemetry';
 import { isSceneryRoute, turnBuoysOf } from './rideSceneTypes';
+import type { CourseRamps } from './courseRamps';
 
 /** The kit's course models: every scene registers them, whether a route places one or not. */
 export const COURSE_FURNITURE_MODELS: readonly SceneryModelId[] = [
@@ -89,6 +92,8 @@ export interface CoursePlacementInput {
    * (the start venue's pontoon, moored launch and boat rack at a club start).
    */
   extraFurniture?: (composed: readonly { modelId: string; progress: number; bankSide: 'left' | 'right' | 'centre' }[]) => Furniture[];
+  /** #1323 — the bridge approach ramps (`planCourseRamps`): drawn, and kept clear of other scenery. */
+  ramps?: CourseRamps;
 }
 
 export interface CoursePlacement {
@@ -101,21 +106,19 @@ export interface CoursePlacement {
   rejectedOnWater: number;
 }
 
-export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
-  const {
-    opts,
-    routeCurve,
-    totalDistanceMeters,
-    waterEdgesForProgress,
-    rejectOnWater,
-    basinBuoyPlacements,
-    placementsRegistry,
-    telemetry,
-  } = input;
-  let rejectedOnWater = input.rejectedOnWater;
-  const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
+/**
+ * #1323 — the per-route placements (tier-r, hand-authored, synthetic bridges
+ * from the OSM crossings), composed and normalised to `Furniture` for
+ * `placeFurniture`. Shared by `placeCourse` and the bridge-ramp planner
+ * (`courseRamps.ts`), which needs the same spans before the scene's pools.
+ */
+export const composeCourseExtras = (
+  opts: CoursePlacementInput['opts'],
+  totalDistanceMeters: number,
+  placementsRegistry: RoutePlacementsRegistry,
+) => {
   const routeCrossings = isSceneryRoute(opts.route) && opts.route.crossings
-    ? (opts.route.crossings as readonly { progress: number; kind: BridgeKind }[])
+    ? (opts.route.crossings as readonly Crossing[])
     : [];
   const syntheticExtras = synthesisePlacementsForRoute({
     routeId: opts.routeId,
@@ -154,6 +157,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       progress: p.progress,
       side,
       kind,
+      // #1344 — a tier-r span is the real bridge: let it stretch to the banks.
+      ...(kind === 'span' && p.source === 'tier-r' ? { landmark: true } : {}),
       ...(kind !== 'span' && typeof p.lateralOffsetMeters === 'number'
         ? { lateralOffsetMeters: p.lateralOffsetMeters }
         : {}),
@@ -164,6 +169,26 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     };
   });
 
+  return { composed, composedFurniture, crossings: routeCrossings };
+};
+
+export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
+  const {
+    opts,
+    routeCurve,
+    totalDistanceMeters,
+    waterEdgesForProgress,
+    rejectOnWater,
+    basinBuoyPlacements,
+    placementsRegistry,
+    telemetry,
+  } = input;
+  let rejectedOnWater = input.rejectedOnWater;
+  let rejectedOnRamps = 0;
+  const ramps = input.ramps;
+  const onRamps = (x: number, z: number, margin = 0): boolean => ramps?.footprint.contains(x, z, margin) ?? false;
+  const sceneryGlbList = isSceneryRoute(opts.route) ? opts.route.sceneryGlbs ?? [] : [];
+  const { composed, composedFurniture } = composeCourseExtras(opts, totalDistanceMeters, placementsRegistry);
   const furniture: FurniturePlacement[] = placeFurniture({
     curve: routeCurve,
     routeMeters: totalDistanceMeters,
@@ -179,12 +204,21 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
   // #1183 D3 — the start, finish and distance buoys' colours, by instance.
   const furnitureTints = new Map<Mat4, readonly [number, number, number]>();
+  // #1194 FR3 — a building whose OSM `building:colour` is tagged wears it.
+  const osmColourTints = new Map<Mat4, readonly [number, number, number, number]>();
+  // #1194 FR5 — each building's atlas tiles, carried in its paint lane.
+  const materialCodes = new Map<Mat4, number>();
   const ASSET_SCALE = 0.001;
   for (const place of furniture) {
     // #742 FR3 — bank furniture on another leg's water is not placed.
     // Spans and buoys belong on the water.
     if (place.kind === 'furniture' && rejectOnWater.contains(place.position[0], place.position[2])) {
       rejectedOnWater += 1;
+      continue;
+    }
+    // #1323 FR6 — nor bank furniture standing where a bridge ramp runs.
+    if (place.kind === 'furniture' && place.placement === 'bank' && onRamps(place.position[0], place.position[2])) {
+      rejectedOnRamps += 1;
       continue;
     }
     const trs = mat4();
@@ -272,6 +306,10 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
   // boathouse and distance posts whenever a route group for the same id
   // came in through `composePlacementsForRoute`.
   const courseFurnitureInstanceMats = new Map<string, Mat4[]>(byModel);
+  // #1323 — the ramps' kit pieces join the course furniture.
+  for (const [id, mats] of ramps?.instanceMats ?? []) {
+    courseFurnitureInstanceMats.set(id, [...(courseFurnitureInstanceMats.get(id) ?? []), ...mats]);
+  }
   const routeGlbInstanceMats = new Map<string, Mat4[]>();
   for (const group of sceneryGlbList) {
     const mats: Mat4[] = [];
@@ -283,10 +321,26 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
         rejectedOnWater += 1;
         continue;
       }
+      // #1323 FR6 — by the instance's own footprint, so a building whose
+      // centre stands just off a ramp doesn't poke through its slope.
+      const rampMargin = (SCENERY_FOOTPRINTS[group.id]?.radius ?? 0)
+        * Math.max(inst.scaleXZ?.[0] ?? inst.scale, inst.scaleXZ?.[1] ?? inst.scale) / ASSET_SCALE;
+      if (!onWaterByDesign && onRamps(inst.position[0], inst.position[2], rampMargin)) {
+        rejectedOnRamps += 1;
+        continue;
+      }
       const trs = mat4();
       const rot = mat4();
       const t = mat4();
       mat4FromRotationY(rot, inst.rotationY);
+      if (inst.leanRad) {
+        // #1184 FR3 — a waterline tree leans out over the water: tilt about
+        // its own X axis (its +Z already faces the water) after the yaw.
+        const lean = mat4();
+        const yaw = mat4();
+        mat4FromRotationX(lean, inst.leanRad);
+        mat4Multiply(rot, mat4FromRotationY(yaw, inst.rotationY), lean);
+      }
       // #890 FR3 — a kit building scales its XZ to the real footprint
       // (`scaleXZ`) and its height within the band's authored range
       // (`scaleY`), both applied on top of the rotation so a tilted
@@ -304,6 +358,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       t[14] = inst.position[2];
       mat4Multiply(trs, t, rot);
       mats.push(trs);
+      if (inst.osmTint) osmColourTints.set(trs, inst.osmTint);
+      if (inst.materialCode) materialCodes.set(trs, inst.materialCode);
     }
     routeGlbInstanceMats.set(group.id, mats);
   }
@@ -331,6 +387,20 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       }))),
   ];
   telemetry.route.rejectedOnWater = rejectedOnWater;
+  telemetry.route.rejectedOnRamps = rejectedOnRamps;
+  telemetry.route.ramps = (ramps?.plans ?? []).map((plan) => ({
+    spanId: plan.spanId,
+    side: plan.side,
+    kind: plan.kind,
+    carriage: plan.carriage,
+    length: Math.round(plan.length * 10) / 10,
+    gradient: Math.round(plan.gradient * 1000) / 1000,
+    deckHeight: Math.round(plan.deckHeight * 100) / 100,
+    footHeight: Math.round(plan.footHeight * 100) / 100,
+    steepened: plan.steepened,
+    turnDegrees: plan.turnDegrees,
+    pieces: plan.pieces.length,
+  }));
   telemetry.route.spans = bridgeSpans.map((span) => ({
     id: span.id,
     x: span.position[0],
@@ -352,6 +422,12 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
         return tint ? { model, tint: [tint[0], tint[1], tint[2], 1] as const } : model;
       });
     }
+    // #1194 FR5 — a masonry or concrete kit bridge wears its atlas tile.
+    const bridgeMaterial = BRIDGE_MATERIAL[id];
+    if (bridgeMaterial) {
+      const code = packKitMaterial({ facade: bridgeMaterial, roof: null });
+      return mats.map((model) => ({ model, paint: [0, 0, 0, code] as const }));
+    }
     const row = silhouetteRowOf(id);
     if (row) return mats.map((model) => ({ model, haze: -SILHOUETTE_STRENGTH[row] }));
     // #942 — d-osm kit buildings carry a per-instance multiplicative tint so
@@ -361,10 +437,15 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     // Negative `tint.a` is the shader's signal (sceneryMesh.wgsl).
     if (id.startsWith('d-osm-')) {
       return mats.map((model) => {
+        const code = materialCodes.get(model) ?? 0;
+        const paint = code ? { paint: [0, 0, 0, code] as const } : {};
+        const tagged = osmColourTints.get(model);
+        if (tagged) return { model, tint: [tagged[0], tagged[1], tagged[2], -tagged[3]] as const, ...paint };
         const tint = osmBuildingTintFor(buildingIdFor({ x: model[12]!, z: model[14]! }));
         return {
           model,
           tint: [tint.rgb[0], tint.rgb[1], tint.rgb[2], -tint.strength] as const,
+          ...paint,
         };
       });
     }

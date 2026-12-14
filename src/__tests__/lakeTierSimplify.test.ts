@@ -19,7 +19,7 @@ const wobblyRing = (n: number, radius: number, cx = 0, cy = 0, wobble = 0.08): C
     const r = radius * (1 + wobble * Math.sin(index * 7.3) * Math.cos(index * 2.1));
     return at(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
   });
-  return [...ring, ring[0]];
+  return [...ring, ring[0]!];
 };
 
 const lake = (): LakePolygon[] => [
@@ -33,7 +33,7 @@ const shoreDistance = (point: Coordinate, lakes: LakePolygon[]) => {
   let best = Infinity;
   for (const ring of lakes.flatMap((polygon) => [polygon.outer, ...polygon.inner])) {
     for (let index = 0; index + 1 < ring.length; index++) {
-      const [ax, ay, bx, by] = [ring[index].lng / M, ring[index].lat / M, ring[index + 1].lng / M, ring[index + 1].lat / M];
+      const [ax, ay, bx, by] = [ring[index]!.lng / M, ring[index]!.lat / M, ring[index + 1]!.lng / M, ring[index + 1]!.lat / M];
       const dx = bx - ax;
       const dy = by - ay;
       const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
@@ -51,7 +51,7 @@ describe('#493 Phase 4 lake outline detail per tier (FR9)', () => {
   it.each(ALL_PERFORMANCE_MODES)('keeps the %s tier inside its cap', (mode) => {
     const slimmed = lakePolygonsForTier(lake(), LAKE_VERTEX_CAP[mode], []);
     expect(vertexCount(slimmed)).toBeLessThanOrEqual(LAKE_VERTEX_CAP[mode]);
-    expect(slimmed[0].inner).toHaveLength(1);
+    expect(slimmed[0]!.inner).toHaveLength(1);
   });
 
   it('gives the same outline every time for the same tier', () => {
@@ -73,7 +73,7 @@ describe('#493 Phase 4 lake outline detail per tier (FR9)', () => {
       const x = -1000 + (index / 2999) * 2000;
       return at(x, -1000 + 40 * Math.sin(index * 1.7) * Math.sin(index * 0.37));
     });
-    const outer = [...north, ...south, north[0]];
+    const outer = [...north, ...south, north[0]!];
     const original: LakePolygon[] = [{ featureId: 'way/3', outer, inner: [] }];
     const route = Array.from({ length: 81 }, (_, index) => at(-800 + index * 20, 990));
 

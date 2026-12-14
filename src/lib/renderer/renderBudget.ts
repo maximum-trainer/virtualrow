@@ -170,9 +170,9 @@ export interface RenderCost {
   drawCalls?: number;
   shadowDrawCalls?: number;
   triangles?: number;
-  p95Ms?: number;
+  p95Ms?: number | undefined;
   /** Median GPU frame time. */
-  gpuMs?: number;
+  gpuMs?: number | undefined;
 }
 
 /**

@@ -96,9 +96,22 @@ describe('sessionIdToSerialNumber', () => {
     expect(sessionIdToSerialNumber('1')).toBe(1);
   });
 
-  it('hashes non-numeric IDs by summing UTF-16 code units', () => {
-    // 'abc' = 97 + 98 + 99 = 294
-    expect(sessionIdToSerialNumber('abc')).toBe(294);
+  it('hashes non-numeric IDs with 32-bit FNV-1a (#1147 FR4)', () => {
+    // Published FNV-1a 32-bit test vectors.
+    expect(sessionIdToSerialNumber('a')).toBe(0xe40c292c);
+    expect(sessionIdToSerialNumber('foobar')).toBe(0xbf9cf968);
+  });
+
+  it('gives distinct UUID session ids distinct uint32 serials (#1147 FR4)', () => {
+    const serials = new Set<number>();
+    for (let i = 0; i < 2000; i++) serials.add(sessionIdToSerialNumber(crypto.randomUUID()));
+    // A code-unit sum packed 2000 UUIDs into a few hundred values.
+    expect(serials.size).toBeGreaterThan(1990);
+    for (const s of serials) {
+      expect(Number.isInteger(s)).toBe(true);
+      expect(s).toBeGreaterThanOrEqual(0);
+      expect(s).toBeLessThan(2 ** 32);
+    }
   });
 
   it('is deterministic', () => {

@@ -110,7 +110,8 @@ CAD_OUTPUT_DIR = Path(os.environ.get("SCENERY_CAD_DIR", "./assets-src/scenery"))
 # The multi-view renders are provenance too, and they were the larger half of
 # the problem: 133 PNGs, 39 MB, written beside the GLBs and shipped to every
 # browser that loads one 90 kB model (issue #332). Nothing in the app or the
-# docs ever referenced them.
+# docs ever referenced them. Since #1363 the folder is gitignored: the previews
+# are local review output, re-created on every run, never committed.
 RENDERS_DIR = Path(os.environ.get("SCENERY_RENDERS_DIR", "./assets-src/scenery/renders"))
 
 for d in (OUTPUT_DIR, RENDERS_DIR, CAD_OUTPUT_DIR):

@@ -85,3 +85,31 @@ export const stepCoachLaunch = (
   if ((boatS - st.s) * direction > COACH_LAUNCH_HIDE_BEHIND_M) st.visible = false;
   return st;
 };
+
+/**
+ * #1324 — the coach aboard, standing at the helm.
+ *
+ * Launch kit frame, metres: +X forward, +Y up from the waterline, +Z to
+ * starboard (the a08 recipe in `scripts/scenery_kit/tier_a.py`, stood up by
+ * the GLB export). The cockpit is cut 3.8 × 1.2 m with its floor 0.45 m up;
+ * the helm console is at x ≈ 1.3–1.6 m with the wheel just aft of it, 0.2 m
+ * to starboard. The coach stands behind the wheel, clear of the bench seats
+ * (which end at x = 0.05 m), feet on the cockpit floor.
+ */
+export const LAUNCH_COCKPIT_M = { xMin: -1.9, xMax: 1.9, zHalf: 0.6, floorY: 0.45 } as const;
+export const COACH_STATION_M: readonly [number, number, number] = [0.85, LAUNCH_COCKPIT_M.floorY, 0.2];
+
+/**
+ * The yaw that turns the coach, standing at COACH_STATION_M, to face the
+ * player's boat, in the launch's frame (+ turns forward toward starboard).
+ *
+ * The launch runs on the boat's port side, so the boat is always off its
+ * starboard side and the yaw stays in (0, π): it never wraps, so the coach
+ * turns smoothly as the launch motors up from behind and holds station
+ * ahead. Straight-course geometry: on a bend the error is a few degrees.
+ */
+export const coachYawToBoat = (st: CoachLaunchState, boatS: number, direction: 1 | -1): number => {
+  const ahead = (boatS - st.s) * direction - COACH_STATION_M[0];
+  const across = -st.d * direction - COACH_STATION_M[2];
+  return Math.atan2(across, ahead);
+};

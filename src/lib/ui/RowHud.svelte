@@ -14,6 +14,7 @@
   Playwright selectors keep resolving (AC2).
 -->
 <script lang="ts">
+  import OnWaterChip from './OnWaterChip.svelte';
   import { metricTiles, hudMetricLabel, type HudLayout, type HudMetric } from './rowHudPlan';
   import { formatSplit, formatTime } from '../utils/formatters';
   import {
@@ -24,6 +25,8 @@
   import { formatGap, formatGapWithTime } from '../scene/ghost';
   import type { FullscreenControl } from './fullscreenControl';
   import type { CameraView } from './cameraView.svelte';
+  import ForceCurvePanel from './ForceCurvePanel.svelte';
+  import { forceCurvePanelVisible } from '../adapters/forceCurvePanelPreferenceStore';
   import './RowHud.css';
 
   interface Props {
@@ -74,6 +77,15 @@
       | null;
     /** #1138 — stroke count since the start, for metres-per-stroke. */
     totalStrokes?: number | null;
+    /**
+     * #1137 FR2 — the latest PM5 stroke's force curve (Newtons). Null on
+     * FTMS and before the first curve; the panel then stays hidden.
+     */
+    forceCurve?: readonly number[] | null;
+    /** #1137 FR2 — the rower opted in to the panel on a phone (Dan 12-12). */
+    forceCurveOnPhones?: boolean;
+    /** #1145 — the on-water share of erg speed, or null in Erg mode (no chip). */
+    onWaterShare?: number | null;
   }
 
   let {
@@ -95,7 +107,17 @@
     layout = null,
     target = null,
     totalStrokes = null,
+    forceCurve = null,
+    forceCurveOnPhones = false,
+    onWaterShare = null,
   }: Props = $props();
+
+  // The page's PM5 frame may or may not repeat the curve between strokes;
+  // the panel keeps the last one either way, so it never blinks out.
+  let latestCurve = $state.raw<readonly number[] | null>(null);
+  $effect(() => {
+    if (forceCurve && forceCurve.length > 0) latestCurve = forceCurve;
+  });
 
   const CAMERA_VIEW_LABEL: Record<CameraView, string> = {
     chase: 'Chase',
@@ -203,6 +225,8 @@
 
   const tiles = $derived(metricTiles(width, layout ?? { wide: null, narrow: null }));
 
+  const showForceCurve = $derived(forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones));
+
   const gapLead = (gapMeters: number): 'level' | 'ahead' | 'behind' =>
     Math.abs(gapMeters) < 1 ? 'level' : gapMeters > 0 ? 'ahead' : 'behind';
 </script>
@@ -232,7 +256,17 @@
     >
       <span aria-hidden="true">{fullscreen.active ? '⤡' : '⛶'}</span>
     </button>
+    <!-- #1145 — beside the corner actions, so nothing covers it. -->
+    <OnWaterChip share={onWaterShare} />
   </div>
+
+  {#if showForceCurve}
+    <!-- #1137 FR2 — live force curve, under the corner actions. Only a PM5
+         sends curves, so FTMS rows never show it. -->
+    <div class="row-hud-force-curve">
+      <ForceCurvePanel curve={latestCurve} />
+    </div>
+  {/if}
 
   {#if lap && lap.completed > 0}
     <!-- #647 FR4 — lap badge on a looped row. Hidden on a non-looped row so

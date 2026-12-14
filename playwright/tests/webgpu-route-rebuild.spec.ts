@@ -21,6 +21,7 @@ import {
   readRideTelemetry,
   waitForRideOutcome,
 } from './helpers/engineRide';
+import { isOverpassUrl } from './helpers/overpass';
 
 test.use({ launchOptions: GPU_RIDE_LAUNCH_OPTIONS });
 
@@ -101,8 +102,7 @@ async function bootstrap(page: Page) {
     release = resolve;
   });
   const headers = { 'Access-Control-Allow-Origin': '*' };
-  const overpassHosts = new Set(['overpass-api.de', 'overpass.kumi.systems']);
-  await page.route((url) => overpassHosts.has(url.hostname), async (route) => {
+  await page.route((url) => isOverpassUrl(url), async (route) => {
     requests += 1;
     if (holding || requests > 1) {
       await Promise.race([released, new Promise((resolve) => setTimeout(resolve, HOLD_LIMIT_MS))]);

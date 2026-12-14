@@ -10,7 +10,7 @@ const square = (cx: number, cz: number, half: number, clockwise = false): SceneP
     [cx - half, cz + half],
   ];
   if (clockwise) ring.reverse();
-  return [...ring, ring[0]];
+  return [...ring, ring[0]!];
 };
 /** A straight north-south course through the origin, 4 km long. */
 const COURSE: ScenePoint[] = Array.from({ length: 41 }, (_, i) => [0, -2000 + i * 100]);
@@ -36,7 +36,7 @@ describe('planTreelines (#764 FR4)', () => {
         expect(strip.distance).toBeCloseTo(353, 0);
       }
       const zs = plan.instances.map((s) => s.z).sort((a, b) => a - b);
-      expect(zs[1] - zs[0]).toBeCloseTo(TREELINE_STRIP_M, 0);
+      expect(zs[1]! - zs[0]!).toBeCloseTo(TREELINE_STRIP_M, 0);
     }
   });
 

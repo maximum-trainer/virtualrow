@@ -24,7 +24,8 @@ import {
   mat4Multiply,
 } from '../math/mat4';
 import { vec3 } from '../math/vec3';
-import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget, portraitFov, stepCameraRig } from './camera';
+import { bendSignFromTangents, cameraTarget, createCameraRig, createRigTarget } from './camera';
+import { stageAspectFor, stepCameraRig, waterEdgesAtBoat } from './camera';
 import { type StartPose } from './startVisibility';
 import {
   NO_INSETS,
@@ -133,6 +134,7 @@ import {
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
 import { placeCourse } from './coursePlacement';
+import { planCourseRamps } from './courseRamps';
 import { createFrameUniforms } from './frameUniforms';
 import { createRenderTargets } from './renderTargets';
 import { createFrameStats } from './frameStats';
@@ -179,6 +181,7 @@ const copyRideFrame = (dst: RideFrame, src: RideFrame): RideFrame => {
   dst.ghost = src.ghost;
   dst.view = src.view;
   dst.loop = src.loop;
+  dst.restYawRad = src.restYawRad; // #1139 FR3
   return dst;
 };
 
@@ -297,7 +300,7 @@ export const createRideScene = async (
     stripEdgesForProgress ? { edgesForProgress: stripEdgesForProgress } : {},
   );
   const basinList = basinFootprints ? [basinFootprints.start, basinFootprints.finish] : [];
-  const basinOutlines = basinList.map((b) => ({ centerX: b.center[0], centerZ: b.center[2], radius: b.radius }));
+  const basinOutlines = basinList.map((b) => ({ centerX: b.center[0]!, centerZ: b.center[2]!, radius: b.radius }));
   // #1183 FR6 — the scull's turn, sized to fit the smaller basin.
   const basinTurn = basinTurnFor(basinFootprints);
   // The turning buoy sits at the centre of the scull's loop, out from the
@@ -314,8 +317,24 @@ export const createRideScene = async (
   const surfaceLakes = lakeWater(isSceneryRoute(opts.route) ? opts.route.lakePolygons ?? [] : []);
   let rejectedOnWater = 0;
 
+  const routeCurve = waterCurve;
+  const curveLength = routeCurve.approximateLength(32);
+  const totalDistanceMeters =
+    isSceneryRoute(opts.route) && typeof opts.route.totalDistanceMeters === 'number'
+      ? Math.max(1, opts.route.totalDistanceMeters)
+      : Math.max(1, curveLength);
+  // #685 — the per-route extras' sources (`composePlacementsForRoute`); the
+  // tier-r registry fetch resolves empty on any failure so the engine boots.
+  const placementsRegistry: RoutePlacementsRegistry = await fetchRoutePlacementsRegistry(
+    assetUrl('').replace(/\/$/, ''),
+  );
+  // #1323 — the bridge approach ramps, before the pools so trees keep off them.
+  const ramps = planCourseRamps({
+    opts, routeCurve, totalDistanceMeters, waterEdgesForProgress, reliefForProgress: routeRelief, water: rejectOnWater, placementsRegistry,
+  });
+  const offPools = { contains: (x: number, z: number, m?: number) => rejectOnWater.contains(x, z, m) || ramps.footprint.contains(x, z, m) };
   // D7-a of #555: wire the scenery pass unconditionally.
-  const offWater = poolsOffWater(isSceneryRoute(opts.route) ? opts.route.pools : [], rejectOnWater);
+  const offWater = poolsOffWater(isSceneryRoute(opts.route) ? opts.route.pools : [], offPools);
   rejectedOnWater += offWater.rejected;
   const sceneryPoolInputs: PoolInput[] = offWater.pools;
   // Scenery pool telemetry starts fresh on each scene build so a reattach
@@ -495,8 +514,10 @@ export const createRideScene = async (
     device,
     sceneryMeshPass,
     tierCaps,
+    distanceTier: opts.distanceTier,
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
+    onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },
   });
   const { loadScull, boatScullMeshIds, boatScullPrimitives, boatScullAltPrimitives } = loader;
   const playerCrew: 'male' | 'female' = opts.crew === 'female' ? 'female' : 'male';
@@ -798,12 +819,6 @@ export const createRideScene = async (
   };
   applyWaterState(isWaterState(opts.waterState) ? opts.waterState : DEFAULT_WATER_STATE);
 
-  const routeCurve = waterCurve;
-  const curveLength = routeCurve.approximateLength(32);
-  const totalDistanceMeters =
-    isSceneryRoute(opts.route) && typeof opts.route.totalDistanceMeters === 'number'
-      ? Math.max(1, opts.route.totalDistanceMeters)
-      : Math.max(1, curveLength);
   telemetry.route.hasCurve = true;
   telemetry.route.totalDistance = totalDistanceMeters;
 
@@ -822,17 +837,6 @@ export const createRideScene = async (
   telemetry.route.curveLength = curveLength;
   telemetry.route.selfParallel = parallelLegs.selfParallel;
 
-  // #685 wire-up — compose per-route extras from the three sources
-  // (`composePlacementsForRoute`): tier-r llm-cad (fetched from the
-  // served registry, empty today until #449 populates it), hand-
-  // authored `ROUTE_EXTRAS` (via `routeExtras`), synthetic bridges
-  // from the route's OSM crossings. The winning source feeds
-  // `placeFurniture` as its `extras` list; the function stays purely
-  // generic otherwise. The fetch resolves to an empty registry on a
-  // 404 / parse failure / network error so the engine still boots.
-  const placementsRegistry: RoutePlacementsRegistry = await fetchRoutePlacementsRegistry(
-    assetUrl('').replace(/\/$/, ''),
-  );
   // #1183 FR4 — the finish line the water paints its red/white band before.
   const finishLineFx = finishLineFor(routeCurve);
   // #1141 FR1 — the furniture, buoys and route GLBs, placed (`coursePlacement.ts`).
@@ -844,6 +848,7 @@ export const createRideScene = async (
     rejectOnWater,
     basinBuoyPlacements,
     placementsRegistry,
+    ramps,
     telemetry,
     rejectedOnWater,
     // #1146 FR7 — a club at the start: its people, pontoon, launch and racks.
@@ -857,6 +862,7 @@ export const createRideScene = async (
   const cameraRig = createCameraRig();
   let lastCameraTime = -1;
   let cameraBendSign = 0;
+  const cameraWater = { left: 0, right: 0 };
   const bendAhead = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   const reducedMotionQuery =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -915,7 +921,7 @@ export const createRideScene = async (
   });
   const { ghostPlacement, extraGhostPlacements } = posing;
   // #1141 FR1 — the boats' screen boxes, the ghost marker and labels (`ghostOverlays.ts`).
-  const overlays = createGhostOverlays({ telemetry, opts, boatPlacement, ghostPlacement, extraGhostPlacements });
+  const overlays = createGhostOverlays({ telemetry, opts, boatPlacement, ghostPlacement, extraGhostPlacements, remoteLabels: () => posing.remoteLabels() });
   const start = now();
   let disposed = false;
   // #1146 — the life's kits load once `disposed` exists (the callbacks read it).
@@ -1074,7 +1080,7 @@ export const createRideScene = async (
     // same for its own particle pool using the same threshold.
     const wakeBx = boatPlacement.world[0];
     const wakeBz = boatPlacement.world[2];
-    uniforms.snapWakeTrail(wakeBx, wakeBz);
+    uniforms.snapWakeTrail(wakeBx!, wakeBz!);
     // #1166 (#1129 FR7) — the bow wave and stern wash scale with boat
     // speed: emission rate, spread and height all follow
     // `bowWaveIntensity`, 0 at rest and full at 2:00 pace. The speed is the
@@ -1082,8 +1088,8 @@ export const createRideScene = async (
     const wakeIntensity = bowWaveIntensity(wakeSpeedMps(rideFrame?.paceSPer500 ?? 0, streaming.speed()));
     updateWake(
       wakeState,
-      wakeBx,
-      wakeBz,
+      wakeBx!,
+      wakeBz!,
       boatPlacement.heading,
       wakeMoving,
       wakeDt,
@@ -1091,7 +1097,7 @@ export const createRideScene = async (
     );
     lastWakeTime = frame.time;
     // #894 FR1 — a wake ring every `WAKE_TRAIL_SPACING_M` the boat moves.
-    uniforms.writeWaterFx(wakeMoving, wakeBx, wakeBz, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity);
+    uniforms.writeWaterFx(wakeMoving, wakeBx!, wakeBz!, frame.time, !!waterSsrCapture, finishLineFx, wakeIntensity);
     // Stream scenery that has come within the look-ahead window as the boat
     // advances; already-loaded / in-flight models are skipped.
     // Pass the boat's position along the current lap (already wrapped by
@@ -1109,13 +1115,13 @@ export const createRideScene = async (
     posing.poseFleet(frame, rideFrame);
     posing.poseRemoteFleet(frame);
 
-    telemetry.boat.x = boatPlacement.world[0];
-    telemetry.boat.y = boatPlacement.world[1];
-    telemetry.boat.z = boatPlacement.world[2];
+    telemetry.boat.x = boatPlacement.world[0]!;
+    telemetry.boat.y = boatPlacement.world[1]!;
+    telemetry.boat.z = boatPlacement.world[2]!;
     // #742 FR6 — the surface under the hull, every frame.
-    telemetry.clearance.surface = surfaceAt(routeWater, surfaceLakes, boatPlacement.world[0], boatPlacement.world[2]);
+    telemetry.clearance.surface = surfaceAt(routeWater, surfaceLakes, boatPlacement.world[0]!, boatPlacement.world[2]!);
     // #737 FR4 — blade clearance against the ribbon's nearer shore.
-    recordClearance(telemetry.clearance, routeWater.shoreDistance(boatPlacement.world[0], boatPlacement.world[2]));
+    recordClearance(telemetry.clearance, routeWater.shoreDistance(boatPlacement.world[0]!, boatPlacement.world[2]!));
     telemetry.boat.heading = boatPlacement.heading;
     telemetry.boat.distanceMeters = boatPlacement.distanceMeters;
     telemetry.boat.progress = boatPlacement.progress;
@@ -1145,9 +1151,9 @@ export const createRideScene = async (
     speedMps = frozenVelocity(freeze, speedMps);
     publishSpeedMps(telemetry, speedMps);
     streaming.setSpeed(speedMps);
-    telemetry.pos.x = boatPlacement.world[0];
-    telemetry.pos.y = boatPlacement.world[1];
-    telemetry.pos.z = boatPlacement.world[2];
+    telemetry.pos.x = boatPlacement.world[0]!;
+    telemetry.pos.y = boatPlacement.world[1]!;
+    telemetry.pos.z = boatPlacement.world[2]!;
     telemetry.pos.progress = boatPlacement.progress;
     telemetry.crew.cadenceSpm = Math.max(0, rideFrame?.cadence ?? 0);
     telemetry.crew.strokePhase = phase;
@@ -1168,13 +1174,13 @@ export const createRideScene = async (
     posing.publishGhostTelemetry();
 
     const { camBoat, camTangent, camSample, up } = frameScratch;
-    camBoat[0] = boatPlacement.world[0];
-    camBoat[1] = boatPlacement.world[1];
-    camBoat[2] = boatPlacement.world[2];
+    camBoat[0] = boatPlacement.world[0]!;
+    camBoat[1] = boatPlacement.world[1]!;
+    camBoat[2] = boatPlacement.world[2]!;
     routeCurve.sample(boatPlacement.progress, camSample);
-    camTangent[0] = camSample.tangent[0];
-    camTangent[1] = camSample.tangent[1];
-    camTangent[2] = camSample.tangent[2];
+    camTangent[0] = camSample.tangent[0]!;
+    camTangent[1] = camSample.tangent[1]!;
+    camTangent[2] = camSample.tangent[2]!;
     // FR5 — the side camera sits on the outside of the bend 30 m ahead.
     {
       const lengthM = routeCurve.lengthMeters;
@@ -1186,6 +1192,8 @@ export const createRideScene = async (
     }
     const cameraDt = lastCameraTime < 0 ? 0 : frame.time - lastCameraTime;
     lastCameraTime = frame.time;
+    // #1186 FR4 — water either side of the boat, so the side camera stays over it.
+    waterEdgesAtBoat(stripEdgesForProgress(boatPlacement.progress), camBoat, camSample.position, camTangent, cameraWater);
     stepCameraRig(cameraRig, {
       boat: camBoat,
       tangent: camTangent,
@@ -1195,6 +1203,9 @@ export const createRideScene = async (
       ceilingAt,
       dt: cameraDt,
       aspect: height > 0 ? width / height : 1,
+      // #1186 FR1 — the vertical FOV spans the clear rect under HUD insets.
+      stageAspect: stageAspectFor(width, height, viewportInsets),
+      waterEdges: cameraWater,
       reducedMotion: reducedMotionQuery?.matches ?? false,
       // #1136 FR3 — the cockpit view couples a small head bob to the
       // sculler's slide; other views ignore the field.
@@ -1224,15 +1235,18 @@ export const createRideScene = async (
 
     stats.record(realDtMs, resuming, cpuStart);
     telemetry.foliage.biome = profileForProgressAtBoat?.(boatPlacement.progress, 'left') ?? null;
-    telemetry.camera.x = eye[0];
-    telemetry.camera.y = eye[1];
-    telemetry.camera.z = eye[2];
-    telemetry.camera.lookX = target[0];
-    telemetry.camera.lookY = target[1];
-    telemetry.camera.lookZ = target[2];
+    telemetry.camera.x = eye[0]!;
+    telemetry.camera.y = eye[1]!;
+    telemetry.camera.z = eye[2]!;
+    telemetry.camera.lookX = target[0]!;
+    telemetry.camera.lookY = target[1]!;
+    telemetry.camera.lookZ = target[2]!;
     telemetry.camera.fov = cameraRig.applied.fov;
+    // #1186 FR5 — both angles, so a spec can hold the horizontal rule.
+    telemetry.camera.fovV = cameraRig.applied.fovV;
+    telemetry.camera.fovH = cameraRig.applied.fovH;
     {
-      const ceiling = ceilingAt(eye[0], eye[2]);
+      const ceiling = ceilingAt(eye[0]!, eye[2]!);
       telemetry.camera.ceiling = Number.isFinite(ceiling) ? ceiling : null;
     }
   };
@@ -1330,7 +1344,7 @@ export const createRideScene = async (
       // #807 — draw a frame and sample its pixels from the GPU.
       (globalThis as unknown as Record<string, unknown>)[READ_PIXELS_KEY] = (grid = 20, minBrightness = 15) => {
         const result = pixelProbe!.request(grid, minBrightness);
-        frameOnce();
+        frameOnce(true);
         return result;
       };
       (globalThis as unknown as Record<string, unknown>)[SET_CONDITIONS_KEY] = setConditions;
@@ -1382,24 +1396,35 @@ export const createRideScene = async (
     const ride = opts.getFrame?.() ?? null;
     const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
     routeCurve.sample(0, sample);
+    const aspect = height > 0 ? width / height : 1;
+    const stageAspect = stageAspectFor(width, height, viewportInsets);
+    // #1186 — frame the start pose like the rig's first frame (same FOV and chase distance).
     const target = cameraTarget(
-      { boat: sample.position, tangent: sample.tangent, velocityMps: 0, view: ride?.view ?? 'chase', bendSign: 0, ceilingAt },
+      {
+        boat: sample.position,
+        tangent: sample.tangent,
+        velocityMps: 0,
+        view: ride?.view ?? 'chase',
+        bendSign: 0,
+        ceilingAt,
+        aspect,
+        stageAspect,
+      },
       createRigTarget(),
     );
-    const aspect = height > 0 ? width / height : 1;
-    const fovY = (portraitFov(target.fov, aspect) * Math.PI) / 180;
     return {
-      eyeX: target.position[0],
-      eyeZ: target.position[2],
-      forwardX: target.lookAt[0] - target.position[0],
-      forwardZ: target.lookAt[2] - target.position[2],
-      halfFovRadians: Math.atan(Math.tan(fovY / 2) * Math.max(1, aspect)),
-      fogDensity: frame.fog[1],
+      eyeX: target.position[0]!,
+      eyeZ: target.position[2]!,
+      forwardX: target.lookAt[0]! - target.position[0]!,
+      forwardZ: target.lookAt[2]! - target.position[2]!,
+      halfFovRadians: (Math.max(target.fovV, target.fovH) * Math.PI) / 360,
+      fogDensity: frame.fog[1]!,
       farPlane: CAMERA_FAR_M,
     };
   };
   let firstFrameDrawn = false;
-  const frameOnce = (): void => {
+  const frameOnce = (force = false): void => {
+    if (!force && graph.busy(performance.now())) return; // #1184 — the GPU queue is full.
     drawFrame();
     if (firstFrameDrawn || disposed) return;
     firstFrameDrawn = true;

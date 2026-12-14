@@ -35,6 +35,8 @@ import {
 import type { SceneryGlbGroup, SceneryInstance } from '../ui/sceneryRoute';
 import type { SceneryModelFootprint } from '../utils/sceneryManifest';
 import type { FootprintLookup } from './sceneryFootprints';
+import { buildingIdFor, osmColourTint } from './buildingPalette';
+import { kitMaterialFor, packKitMaterial } from './buildingMaterials';
 
 /** Legacy four-palette profile kept so `BuildingSpec.profile` stays stable. */
 export type BuildingProfile = 'residential' | 'commercial' | 'industrial' | 'fallback';
@@ -57,18 +59,45 @@ export interface BuildingSpec {
   /** Height in metres from `y = 0` upward. */
   height: number;
   /** Four-palette profile — kit falls back to it when no tag kind is given. */
-  profile?: BuildingProfile;
+  profile?: BuildingProfile | undefined;
   /** OSM `building=*` tag value, when the spec was built from an OSM footprint. */
-  tagKind?: string;
+  tagKind?: string | undefined;
   /** Yaw of the footprint's long axis (radians against +X). 0 for AABB facades. */
   yaw?: number;
   /** Stable id for #846's palette variant pick; absent → centre-keyed. */
   id?: number;
+  /** #1194 FR3 — OSM tags the height (`height` / `building:levels`), so it is drawn true. */
+  heightTagged?: boolean;
+  /** #1194 FR3 — OSM `roof:shape`, `building:colour`, `building:material`. */
+  roofShape?: string;
+  colour?: string;
+  material?: string;
 }
 
 /** Height ratio (instance / authored) `scaleY` is clamped to. */
 export const HEIGHT_RATIO_MIN = 0.6;
 export const HEIGHT_RATIO_MAX = 1.6;
+/**
+ * #1194 FR3 — the ceiling when OSM tags the height: a 78 m tower on the
+ * 26 m large band is drawn 78 m, not 42 m. Its footprint still scales to
+ * the real one, so it does not become a shard.
+ */
+export const TAGGED_HEIGHT_RATIO_MAX = 3;
+
+const PITCHED_ROOFS = new Set(['gabled', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'half-hipped', 'saltbox', 'side_hipped']);
+const GENERIC_BUILDING_TAGS = new Set(['yes', 'residential']);
+
+/**
+ * #1194 FR3 — a generic `building=yes|residential` footprint reads its
+ * kind from the roof: a flat roof 10 m or taller is an apartment block, a
+ * pitched roof under 10 m a house. A specific `building=*` keeps its own.
+ */
+export const tagKindWithRoof = (tagKind: string | undefined, roofShape: string | undefined, height: number): string | undefined => {
+  if (!roofShape || (tagKind !== undefined && !GENERIC_BUILDING_TAGS.has(tagKind))) return tagKind;
+  if (roofShape === 'flat' && height >= 10) return 'apartments';
+  if (PITCHED_ROOFS.has(roofShape) && height < 10) return 'house';
+  return tagKind;
+};
 
 /** The four-palette `BuildingSpec.profile` maps onto the six kit profiles. */
 const PROFILE_TO_KIT: Record<BuildingProfile, OsmBuildingProfile> = {
@@ -84,7 +113,8 @@ const PROFILE_TO_KIT: Record<BuildingProfile, OsmBuildingProfile> = {
  * four-palette `profile` onto a kit profile for procedural facades.
  */
 export const buildingKitKeyForSpec = (spec: BuildingSpec): OsmBuildingKitKey => {
-  if (spec.tagKind) return osmBuildingKitKey({ building: spec.tagKind }, spec.height);
+  const tagKind = tagKindWithRoof(spec.tagKind, spec.roofShape, spec.height);
+  if (tagKind) return osmBuildingKitKey({ building: tagKind }, spec.height);
   const profile = PROFILE_TO_KIT[spec.profile ?? 'fallback'];
   const resolved = osmBuildingProfileFor({ building: profile });
   const sizeBand = buildingSizeBandFor(spec.height);
@@ -100,6 +130,10 @@ export interface BuildingKitInstance extends SceneryInstance {
   scale: 1;
   scaleXZ: [number, number];
   scaleY: number;
+  /** #1194 FR3 — rgb multiplier and strength from OSM `building:colour`. */
+  osmTint?: [number, number, number, number];
+  /** #1194 FR5 — the facade and roof atlas tiles (`packKitMaterial`). */
+  materialCode?: number;
 }
 
 const AUTHORED_HALF_X = (fp: SceneryModelFootprint): number => Math.max(1e-3, fp.extentX / 2);
@@ -127,7 +161,15 @@ export const buildingSpecToKitInstance = (
   const scaleX = fp ? clamp(spec.halfWidth / AUTHORED_HALF_X(fp), 0.25, 4) : 1;
   const scaleZ = fp ? clamp(spec.halfDepth / AUTHORED_HALF_Z(fp), 0.25, 4) : 1;
   const authoredH = AUTHORED_HEIGHT_FOR_BAND[key.sizeBand];
-  const scaleY = clamp(Math.max(0.1, spec.height) / authoredH, HEIGHT_RATIO_MIN, HEIGHT_RATIO_MAX);
+  const scaleY = clamp(
+    Math.max(0.1, spec.height) / authoredH,
+    HEIGHT_RATIO_MIN,
+    spec.heightTagged ? TAGGED_HEIGHT_RATIO_MAX : HEIGHT_RATIO_MAX,
+  );
+  const tint = spec.colour ? osmColourTint(spec.colour) : null;
+  const materialCode = packKitMaterial(
+    kitMaterialFor({ profile: key.profile, id: buildingIdFor(spec), material: spec.material, roofShape: spec.roofShape }),
+  );
   return {
     assetId: key.assetId,
     instance: {
@@ -136,6 +178,8 @@ export const buildingSpecToKitInstance = (
       scale: 1,
       scaleXZ: [scaleX, scaleZ],
       scaleY,
+      ...(tint ? { osmTint: tint } : {}),
+      materialCode,
     },
   };
 };
@@ -232,15 +276,15 @@ export const rankBuildingsByVisibility = (
   if (perKm <= 0 || specs.length === 0) return [];
   let lengthM = 0;
   for (let k = 1; k < course.length; k += 1) {
-    lengthM += Math.hypot(course[k][0] - course[k - 1][0], course[k][1] - course[k - 1][1]);
+    lengthM += Math.hypot(course[k]![0] - course[k - 1]![0], course[k]![1] - course[k - 1]![1]);
   }
   const budget = Math.max(1, Math.round((perKm * Math.max(lengthM, 1000)) / 1000));
   if (specs.length <= budget) return [...specs];
   const distanceTo = (x: number, z: number): number => {
     let best = Infinity;
     for (let k = 0; k < course.length; k += 1) {
-      const [x0, z0] = course[k];
-      const [x1, z1] = course[Math.min(k + 1, course.length - 1)];
+      const [x0, z0] = course[k]!;
+      const [x1, z1] = course[Math.min(k + 1, course.length - 1)]!;
       const dx = x1 - x0;
       const dz = z1 - z0;
       const len2 = dx * dx + dz * dz;

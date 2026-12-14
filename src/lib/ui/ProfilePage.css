@@ -16,7 +16,8 @@
   gap: var(--space-xs);
 }
 
-.profile-page__back {
+.profile-page__back,
+.profile-page__progress {
   align-self: flex-start;
   color: var(--color-primary);
   font-size: 0.9rem;
@@ -27,6 +28,8 @@
 }
 
 .profile-page__back:hover,
+.profile-page__progress:hover,
+.profile-page__progress:focus-visible,
 .profile-page__back:focus-visible {
   text-decoration: underline;
 }

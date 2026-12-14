@@ -53,8 +53,8 @@ describe('findCrossings cost', () => {
         type: 'way',
         tags: { bridge: 'yes', railway: 'rail' },
         geometry: [
-          { lat: at.lat, lon: at.lng - 0.0006 },
-          { lat: at.lat, lon: at.lng + 0.0006 },
+          { lat: at!.lat, lon: at!.lng - 0.0006 },
+          { lat: at!.lat, lon: at!.lng + 0.0006 },
         ],
       },
     ];
@@ -62,6 +62,6 @@ describe('findCrossings cost', () => {
     const crossings = findCrossings(route, elements);
 
     expect(crossings).toHaveLength(1);
-    expect(crossings[0].kind).toBe('rail');
+    expect(crossings[0]!.kind).toBe('rail');
   });
 });

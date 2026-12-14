@@ -44,7 +44,7 @@ describe('buildBankStrips', () => {
       // Z at ±(1..157), not along the arc, so test that we're off the Z
       // axis for a non-first column.
       if (i > 0) {
-        expect(Math.hypot(innerX, innerZ)).toBeGreaterThan(5);
+        expect(Math.hypot(innerX!, innerZ!)).toBeGreaterThan(5);
       }
     }
     // Every bank vertex sits at y = WATER_SURFACE_Y + 0.1.
@@ -96,8 +96,8 @@ describe('buildBankStrips on a course that returns beside itself (#742)', () => 
     for (let o = 0; o < bank.indices.length; o += 3) {
       const [i0, i1, i2] = [bank.indices[o], bank.indices[o + 1], bank.indices[o + 2]];
       if (i0 === i1 && i1 === i2) continue; // dropped
-      const cx = (bank.positions[i0 * 3] + bank.positions[i1 * 3] + bank.positions[i2 * 3]) / 3;
-      const cz = (bank.positions[i0 * 3 + 2] + bank.positions[i1 * 3 + 2] + bank.positions[i2 * 3 + 2]) / 3;
+      const cx = (bank.positions[i0! * 3]! + bank.positions[i1! * 3]! + bank.positions[i2! * 3]!) / 3;
+      const cz = (bank.positions[i0! * 3 + 2]! + bank.positions[i1! * 3 + 2]! + bank.positions[i2! * 3 + 2]!) / 3;
       expect(water.contains(cx, cz), `bank triangle at (${cx.toFixed(1)}, ${cz.toFixed(1)})`).toBe(false);
       checked += 1;
     }
@@ -111,7 +111,7 @@ describe('buildBankStrips on a course that returns beside itself (#742)', () => 
     const water = routeWaterFootprint(buildWaterStrip(curve, { edgesForProgress: edges }));
     expect(bank.sunkVertices).toBeGreaterThan(0);
     for (let v = 0; v < bank.positions.length / 3; v += 1) {
-      const onWater = water.contains(bank.positions[v * 3], bank.positions[v * 3 + 2]);
+      const onWater = water.contains(bank.positions[v * 3]!, bank.positions[v * 3 + 2]!);
       expect(bank.positions[v * 3 + 1]).toBeCloseTo(
         onWater ? WATER_SURFACE_Y - BANK_SUNK_METRES : WATER_SURFACE_Y + 0.1,
       );
@@ -184,7 +184,7 @@ describe('buildBankStrips over a drawn lake (#742 FR5)', () => {
     for (let v = 0; v < bank.positions.length / 3; v += 1) {
       const x = bank.positions[v * 3];
       const z = bank.positions[v * 3 + 2];
-      const onLake = water.contains(x, z);
+      const onLake = water.contains(x!, z!);
       expect(bank.positions[v * 3 + 1]).toBeCloseTo(onLake ? WATER_SURFACE_Y - BANK_SUNK_METRES : WATER_SURFACE_Y + 0.1);
     }
     // On the island the bank stands.
@@ -192,7 +192,7 @@ describe('buildBankStrips over a drawn lake (#742 FR5)', () => {
     for (let v = 0; v < bank.positions.length / 3; v += 1) {
       const x = bank.positions[v * 3];
       const z = bank.positions[v * 3 + 2];
-      if (x > 35 && x < 85 && z < -410 && z > -590) {
+      if (x! > 35 && x! < 85 && z! < -410 && z! > -590) {
         islandVerts += 1;
         expect(bank.positions[v * 3 + 1]).toBeCloseTo(WATER_SURFACE_Y + 0.1);
       }
@@ -206,7 +206,7 @@ describe('one-sided land for a coastal course (#755 FR4)', () => {
   const indexedSigns = (landSide?: 'left' | 'right') => {
     const g = buildBankStrips({ curve, landSide, footprint: null });
     const signs = new Set<number>();
-    for (const i of g.indices) signs.add(g.sides[i * 2]);
+    for (const i of g.indices) signs.add(g.sides[i * 2]!);
     return { signs, triangles: g.indices.length / 3 };
   };
   it('emits exactly one bank strip, on the land side', () => {

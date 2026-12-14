@@ -21,6 +21,9 @@
   import { getServices } from './servicesContext';
   import { activityFileName, triggerBlobDownload } from '../utils/exporters';
   import { formatPaceTenths } from '../utils/formatters';
+  import ProgressToasts from './ProgressToasts.svelte';
+  import type { RowProgress } from '../adapters/progressStore';
+  import { computeWorkAverages } from '../domain/workoutWorkAverages';
   import RowBreakdown from './RowBreakdown.svelte';
   import GhostVerdict from './GhostVerdict.svelte';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
@@ -50,6 +53,8 @@
      * a first row (#337). Left out, the comparison is not shown.
      */
     personalBest?: number | null;
+    /** #1144 — PBs and Thames stages this row set; null until computed. */
+    progress?: RowProgress | null;
     /**
      * The boat this row was raced against (#338): how long it took to the same
      * distance, and what it was. Left out, no race is reported.
@@ -103,6 +108,7 @@
     onSaved,
     isDemo,
     personalBest,
+    progress = null,
     ghost,
     routeGeometrySource,
     challengeStandingLine,
@@ -162,6 +168,10 @@
   const canUpload = $derived(auth.isAuthenticated && !isDemo && !session.isGuest);
   const hasSamples = $derived(session.samples.length > 0);
   const averagePower = $derived(averageOf(session.samples, (s) => s.power));
+  // #1139 FR4 — a structured workout with rests reports work averages over
+  // the active laps only, and the rest apart from them.
+  const hasRest = $derived((session.intervalBoundaries ?? []).some((b) => b.intensity === 'rest'));
+  const work = $derived(hasRest ? computeWorkAverages(session) : null);
   const isSaved = $derived(save.phase === 'saved');
 
   async function handleSave() {
@@ -281,6 +291,20 @@
           <span class="session-stat-value">{averagePower}<span class="session-stat-unit">W</span></span>
         </div>
       {/if}
+      {#if work}
+        <div class="session-stat" data-testid="session-summary-work-pace">
+          <span class="session-stat-label">Work Pace</span>
+          <span class="session-stat-value">{formatPaceTenths(work.averagePace ?? null)}</span>
+        </div>
+        <div class="session-stat" data-testid="session-summary-work-distance">
+          <span class="session-stat-label">Work Distance</span>
+          <span class="session-stat-value">{(work.distance / 1000).toFixed(2)} km</span>
+        </div>
+        <div class="session-stat" data-testid="session-summary-rest">
+          <span class="session-stat-label">Rest</span>
+          <span class="session-stat-value">{formatDuration(work.restDuration)} · {Math.round(work.restDistance)} m</span>
+        </div>
+      {/if}
       {#if laps !== null && laps >= 1}
         <div class="session-stat" data-testid="session-summary-laps">
           <span class="session-stat-label">Laps</span>
@@ -288,6 +312,8 @@
         </div>
       {/if}
     </div>
+
+    <ProgressToasts {progress} />
 
     <!-- The race first: it is the question the row was rowed to (#338). -->
     {#if ghost}

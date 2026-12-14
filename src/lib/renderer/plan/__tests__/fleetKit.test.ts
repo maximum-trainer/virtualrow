@@ -22,7 +22,7 @@ describe('fleetStrokeOffsetFor (#577 FR3)', () => {
 
   it('never puts two of an eight-boat fleet on the same beat', () => {
     const offsets = Array.from({ length: 8 }, (_, i) => fleetStrokeOffsetFor(i)).sort((a, b) => a - b);
-    for (let i = 1; i < offsets.length; i += 1) expect(offsets[i] - offsets[i - 1]).toBeGreaterThan(0.05);
+    for (let i = 1; i < offsets.length; i += 1) expect(offsets[i]! - offsets[i - 1]!).toBeGreaterThan(0.05);
   });
 });
 
@@ -88,8 +88,8 @@ describe('fleetKitPreference (#713 D5a)', () => {
   });
 
   it('turns into the engine palette the picker would give', () => {
-    const kit = fleetKitFor(seeds[0]);
-    const pref = fleetKitPreference(seeds[0]);
+    const kit = fleetKitFor(seeds[0]!);
+    const pref = fleetKitPreference(seeds[0]!);
     const topHex = TOP_PALETTE.find((o) => o.id === pref.top)!.hex;
     expect(kit.top).toEqual(hexToRgba(topHex));
     expect(kit.hairstyle).toBe(pref.hairstyle);

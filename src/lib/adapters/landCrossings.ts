@@ -25,7 +25,7 @@ interface Element {
   geometry?: { lat: number; lon: number }[];
 }
 
-const isWaterArea = (e: Element): boolean => e?.tags?.natural === 'water' || e?.tags?.waterway === 'riverbank';
+const isWaterArea = (e: Element): boolean => e?.tags?.['natural'] === 'water' || e?.tags?.['waterway'] === 'riverbank';
 
 /** A gate the leg runs from or to. */
 export interface CrossingGate {
@@ -42,8 +42,8 @@ const distanceToSegment = (p: Vec, a: Vec, b: Vec): number => {
 };
 
 const halfWidth = (tags: Record<string, string> = {}): number => {
-  const width = Number.parseFloat(tags.width ?? '');
-  return Number.isFinite(width) && width > 0 ? width / 2 : HALF_WIDTH_M[tags.waterway ?? ''] ?? 0;
+  const width = Number.parseFloat(tags['width'] ?? '');
+  return Number.isFinite(width) && width > 0 ? width / 2 : HALF_WIDTH_M[tags['waterway'] ?? ''] ?? 0;
 };
 
 /**
@@ -57,7 +57,7 @@ export function findLandCrossings(gates: readonly CrossingGate[], elements: read
   );
   if (water.length === 0 || gates.length < 2) return null;
 
-  const { toLocal } = localFrame(gates[0].center);
+  const { toLocal } = localFrame(gates[0]!.center);
   const rings = parseWaterAreas(water.filter(isWaterArea)).map((ring) => ring.map(toLocal));
   const lines = water
     .filter((e) => !isWaterArea(e))
@@ -67,12 +67,12 @@ export function findLandCrossings(gates: readonly CrossingGate[], elements: read
     }));
   const onWater = (p: Vec): boolean =>
     rings.some((ring) => insideRing(p, ring))
-    || lines.some(({ half, points }) => points.some((q, i) => i > 0 && distanceToSegment(p, points[i - 1], q) <= half));
+    || lines.some(({ half, points }) => points.some((q, i) => i > 0 && distanceToSegment(p, points[i - 1]!, q) <= half));
 
   const crossings: LandCrossing[] = [];
   for (let i = 0; i < gates.length - 1; i++) {
-    const a = toLocal(gates[i].center);
-    const b = toLocal(gates[i + 1].center);
+    const a = toLocal(gates[i]!.center);
+    const b = toLocal(gates[i + 1]!.center);
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     const steps = Math.max(1, Math.round(length / SAMPLE_M));
     let dry = 0;
@@ -83,11 +83,11 @@ export function findLandCrossings(gates: readonly CrossingGate[], elements: read
     const metres = (dry / steps) * length;
     if (metres > LAND_CROSSING_MIN_M) {
       crossings.push({
-        fromGate: gates[i].name,
-        toGate: gates[i + 1].name,
+        fromGate: gates[i]!.name,
+        toGate: gates[i + 1]!.name,
         metres: Math.round(metres),
-        from: gates[i].center,
-        to: gates[i + 1].center,
+        from: gates[i]!.center,
+        to: gates[i + 1]!.center,
       });
     }
   }

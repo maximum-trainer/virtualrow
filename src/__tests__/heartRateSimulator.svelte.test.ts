@@ -76,7 +76,7 @@ describe('HeartRateSimulator', () => {
     render(HeartRateSimulator, {});
     await fireEvent.click(screen.getByText('HR Simulator'));
     const [range] = screen.getAllByRole('slider');
-    await fireEvent.input(range, { target: { value: '150' } });
+    await fireEvent.input(range!, { target: { value: '150' } });
     expect(heartRateSimulator.setBpm).toHaveBeenCalledWith(150);
   });
 

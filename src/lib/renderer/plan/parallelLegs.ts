@@ -43,7 +43,7 @@ export interface BridgeParallelLegsOptions {
   /** Stations: defaults to the water strip's own. */
   divisions?: number;
   /** Whether OSM maps land at scene (x, z): a gap over land is kept. */
-  isLand?: (x: number, z: number) => boolean;
+  isLand?: ((x: number, z: number) => boolean) | undefined;
 }
 
 export interface ParallelLegs {
@@ -104,13 +104,13 @@ export const bridgeParallelLegs = (
     const rx = p[i * 6 + 3];
     const rz = p[i * 6 + 5];
     const span = e.left + e.right;
-    const len = Math.hypot(rx - lx, rz - lz);
-    ux[i] = len > 0 ? (rx - lx) / len : 1;
-    uz[i] = len > 0 ? (rz - lz) / len : 0;
+    const len = Math.hypot(rx! - lx!, rz! - lz!);
+    ux[i] = len > 0 ? (rx! - lx!) / len : 1;
+    uz[i] = len > 0 ? (rz! - lz!) / len : 0;
     const f = span > 0 ? e.left / span : 0.5;
-    cx[i] = lx + (rx - lx) * f;
-    cz[i] = lz + (rz - lz) * f;
-    if (i > 0) along[i] = along[i - 1] + Math.hypot(cx[i] - cx[i - 1], cz[i] - cz[i - 1]);
+    cx[i] = lx! + (rx! - lx!) * f;
+    cz[i] = lz! + (rz! - lz!) * f;
+    if (i > 0) along[i] = along[i - 1]! + Math.hypot(cx[i]! - cx[i - 1]!, cz[i]! - cz[i - 1]!);
     widest = Math.max(widest, e.left, e.right);
   }
   // A leg never meets itself within this much route.
@@ -122,7 +122,7 @@ export const bridgeParallelLegs = (
   const segEnds = (s: number): [number, number, number, number] => {
     const j = s >> 1;
     const o = s & 1 ? 3 : 0;
-    return [p[j * 6 + o], p[j * 6 + o + 2], p[(j + 1) * 6 + o], p[(j + 1) * 6 + o + 2]];
+    return [p[j * 6 + o]!, p[j * 6 + o + 2]!, p[(j + 1) * 6 + o]!, p[(j + 1) * 6 + o + 2]!];
   };
   for (let s = 0; s < divisions * 2; s += 1) {
     const [ax, az, bx, bz] = segEnds(s);
@@ -143,21 +143,21 @@ export const bridgeParallelLegs = (
     stamp += 1;
     const ox = cx[i];
     const oz = cz[i];
-    const ex = ox + dx * reach;
-    const ez = oz + dz * reach;
+    const ex = ox! + dx * reach;
+    const ez = oz! + dz * reach;
     let best = Infinity;
-    for (let ix = Math.floor(Math.min(ox, ex) / CELL_METRES); ix <= Math.floor(Math.max(ox, ex) / CELL_METRES); ix += 1) {
-      for (let iz = Math.floor(Math.min(oz, ez) / CELL_METRES); iz <= Math.floor(Math.max(oz, ez) / CELL_METRES); iz += 1) {
+    for (let ix = Math.floor(Math.min(ox!, ex) / CELL_METRES); ix <= Math.floor(Math.max(ox!, ex) / CELL_METRES); ix += 1) {
+      for (let iz = Math.floor(Math.min(oz!, ez) / CELL_METRES); iz <= Math.floor(Math.max(oz!, ez) / CELL_METRES); iz += 1) {
         const list = grid.get(key(ix, iz));
         if (!list) continue;
         for (const s of list) {
           if (seen[s] === stamp) continue;
           seen[s] = stamp;
           const j = s >> 1;
-          const near = Math.min(Math.abs(along[j] - along[i]), Math.abs(along[j + 1] - along[i]));
+          const near = Math.min(Math.abs(along[j]! - along[i]!), Math.abs(along[j + 1]! - along[i]!));
           if (near < window) continue;
           const [ax, az, bx, bz] = segEnds(s);
-          const t = raySegment(ox, oz, dx, dz, ax, az, bx, bz);
+          const t = raySegment(ox!, oz!, dx, dz, ax, az, bx, bz);
           if (t <= reach && t < best) best = t;
         }
       }
@@ -168,9 +168,9 @@ export const bridgeParallelLegs = (
   const landBetween = (i: number, dx: number, dz: number, from: number, to: number): boolean => {
     if (!options.isLand) return false;
     for (let t = from; t <= to; t += LAND_STEP_METRES) {
-      if (options.isLand(cx[i] + dx * t, cz[i] + dz * t)) return true;
+      if (options.isLand(cx[i]! + dx * t, cz[i]! + dz * t)) return true;
     }
-    return options.isLand(cx[i] + dx * to, cz[i] + dz * to);
+    return options.isLand(cx[i]! + dx * to, cz[i]! + dz * to);
   };
 
   const outLeft = Float64Array.from(left);
@@ -180,12 +180,12 @@ export const bridgeParallelLegs = (
   for (let i = 0; i < stations; i += 1) {
     for (const side of [-1, 1] as const) {
       const edge = side < 0 ? left[i] : right[i];
-      const dx = ux[i] * side;
-      const dz = uz[i] * side;
-      const hit = nearestShore(i, dx, dz, edge + gap);
+      const dx = ux[i]! * side;
+      const dz = uz[i]! * side;
+      const hit = nearestShore(i, dx, dz, edge! + gap);
       if (!Number.isFinite(hit)) continue;
       parallel[i] = 1;
-      if (hit <= edge || landBetween(i, dx, dz, edge, hit)) continue;
+      if (hit <= edge! || landBetween(i, dx, dz, edge!, hit)) continue;
       const widened = hit + PARALLEL_LEG_OVERLAP_METRES;
       if (side < 0) outLeft[i] = widened;
       else outRight[i] = widened;
@@ -207,7 +207,7 @@ export const bridgeParallelLegs = (
     const x = Math.max(0, Math.min(1, progress)) * divisions;
     const i = Math.min(divisions - 1, Math.floor(x));
     const f = x - i;
-    return edges[i] + (edges[i + 1] - edges[i]) * f;
+    return edges[i]! + (edges[i + 1]! - edges[i]!) * f;
   };
   return {
     edgesForProgress: (progress) => ({ left: at(outLeft, progress), right: at(outRight, progress) }),
@@ -230,7 +230,7 @@ export const islandLand = (
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const a = ring[i];
       const b = ring[j];
-      if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+      if (a!.z > z !== b!.z > z && x < ((b!.x - a!.x) * (z - a!.z)) / (b!.z - a!.z) + a!.x) inside = !inside;
     }
     return inside;
   });

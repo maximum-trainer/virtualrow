@@ -72,11 +72,13 @@ describe('attach', () => {
     };
     expect(renderer._telemetry.contextState.kind).toBe('ready');
     // The mock GPU drains instantly, so the warm-up draws two frames and
-    // waits after each one's submit.
-    const drained = renderer._liveDevice.__log.drainedAfterSubmits;
+    // waits after each one's submit. The frame graph also asks after every
+    // submit, for its in-flight cap (#1184), so count distinct submits;
+    // warmUp.test.ts pins the wait itself.
+    const drained = [...new Set(renderer._liveDevice.__log.drainedAfterSubmits)];
     expect(drained.length).toBeGreaterThanOrEqual(2);
     expect(drained[0]).toBeGreaterThanOrEqual(1);
-    expect(drained[1]).toBeGreaterThan(drained[0]);
+    expect(drained[1]).toBeGreaterThan(drained[0]!);
     renderer.dispose();
   });
 
@@ -294,8 +296,8 @@ describe('attach', () => {
       }
       expect(scenery.reveals.map((r) => r.id)).toEqual(['b04-boat-rack-outdoor']);
       const reveal = scenery.reveals[0];
-      expect(reveal.registeredAtFrame).toBe(scenery.frame);
-      expect(reveal.revealAlpha).toBe(0);
+      expect(reveal!.registeredAtFrame).toBe(scenery.frame);
+      expect(reveal!.revealAlpha).toBe(0);
       expect(scenery.registered).toBeGreaterThanOrEqual(1);
       renderer.dispose();
     } finally {
@@ -1467,7 +1469,7 @@ describe('the fleet rows the scull GLB (#713)', () => {
       // #713 D5a — each member wears its own kit, never the player's (default navy) top.
       const navy = DEFAULT_CREW_PALETTE.top;
       for (const m of fleet.members) {
-        expect(Math.hypot(m.kit.top[0] - navy[0], m.kit.top[1] - navy[1], m.kit.top[2] - navy[2])).toBeGreaterThan(0.05);
+        expect(Math.hypot(m.kit.top[0]! - navy[0], m.kit.top[1]! - navy[1], m.kit.top[2]! - navy[2])).toBeGreaterThan(0.05);
         expect(['short', 'long', 'buzz', 'bun']).toContain(m.kit.hairstyle);
         expect(['none', 'cap', 'visor', 'beanie']).toContain(m.kit.hat);
       }
@@ -1710,16 +1712,20 @@ describe('static shadows are cached (#1187 FR3)', () => {
       getFrame: () => frameAt(distance, false)(),
     })) as unknown as Shadowed;
     let staticCascades = 0;
-    for (let i = 0; i < 120; i++) {
+    // #1186 — the landscape chase sits lower and farther back, so the near
+    // slice spans more water: row long enough for the boat (which closes on
+    // the reported distance at its own pace) to cross several margins.
+    const frames = 480;
+    for (let i = 0; i < frames; i++) {
       distance += 2;
       clock += 33;
       renderer._frameOnce();
       staticCascades += renderer._telemetry.shadows.staticCascadesDrawn ?? 0;
     }
-    // 240 m: the near cascade re-centres many times, the far ones a few, but
-    // far fewer than the 120 + 60 + 30 redraws the cadence alone would do.
+    // The near cascade re-centres many times, the far ones a few, but far
+    // fewer than the redraw a frame the cadence alone would do.
     expect(staticCascades).toBeGreaterThan(3);
-    expect(staticCascades).toBeLessThan(120);
+    expect(staticCascades).toBeLessThan(frames / 4);
     renderer.dispose();
   });
 });

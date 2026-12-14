@@ -15,6 +15,7 @@
 /// <reference types="@webgpu/types" />
 
 import type { Mat4 } from '../math/mat4';
+import { testSeamsEnabled } from '../../deployEnv';
 import type { GpuFrameTimer } from './gpuFrameTimer';
 
 /** Shared uniform block uploaded once per frame. */
@@ -77,8 +78,58 @@ export interface Pass {
   dispose(): void;
 }
 
+/**
+ * #1184 / #1146 — frames the engine lets the GPU queue hold before it skips
+ * one. With vsync off (the laptop's free-running pacing run, 300–400 fps on a
+ * 30 Hz panel) nothing else holds the CPU back, so the swap chain's present
+ * queue filled about once a second and Chrome's GPU process blocked in
+ * Present for 50–270 ms. At vsync it never triggers.
+ *
+ * Eight: Chrome reports `onSubmittedWorkDone` 16–20 ms after a frame's
+ * submit, even when the GPU finished in 1–3 ms, so a small cap paces frames
+ * on that report. Laptop sweep (13 Dec 2026, RTX 2070, low tier, free-run):
+ * caps of 2–6 held p95 at ~20 ms. 8 gave p95 4.6–7.5 ms (uncapped: ~3.7 ms)
+ * with no frame over 50 ms in four rows. At 10 and above, the Present-queue
+ * hitches came back. The cap is there to stop a runaway queue, not to pace
+ * frames.
+ */
+export const MAX_FRAMES_IN_FLIGHT = 8;
+/**
+ * #1184 — the cap while a burst starts. When the loop goes from drawing on
+ * demand (or not at all) to drawing every frame, up to 8 frames reached the
+ * GPU in ~30 ms, DXGI's present queue filled, and Present blocked for
+ * ~250-490 ms on the 10th frame (laptop trace, 13 Dec 2026). The first
+ * {@link WARM_UP_FRAMES} frames after a gap of {@link WARM_UP_GAP_MS} run at
+ * this lower cap, so the queue fills gradually.
+ */
+export const WARM_UP_FRAMES_IN_FLIGHT = 2;
+export const WARM_UP_FRAMES = 30;
+export const WARM_UP_GAP_MS = 100;
+/**
+ * A frame whose `onSubmittedWorkDone` hasn't resolved after this long stops
+ * counting, so a promise that never settles can't freeze the row.
+ */
+export const FRAME_IN_FLIGHT_TIMEOUT_MS = 250;
+
+/**
+ * Test seam (#1184): `window.__ROWER3D_MAX_FRAMES_IN_FLIGHT = n` overrides the
+ * cap for a laptop sweep. 0 turns it off. Read each frame, test seams only.
+ */
+export const MAX_FRAMES_IN_FLIGHT_KEY = '__ROWER3D_MAX_FRAMES_IN_FLIGHT';
+export const maxFramesInFlight = (win: unknown = globalThis.window): number => {
+  if (!testSeamsEnabled(win)) return MAX_FRAMES_IN_FLIGHT;
+  const v = (win as Record<string, unknown>)[MAX_FRAMES_IN_FLIGHT_KEY];
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : MAX_FRAMES_IN_FLIGHT;
+};
+
 export interface FrameGraph {
   readonly passes: readonly Pass[];
+  /**
+   * True while {@link MAX_FRAMES_IN_FLIGHT} submitted frames are still on the
+   * GPU (and the oldest is younger than {@link FRAME_IN_FLIGHT_TIMEOUT_MS}):
+   * the caller should skip this frame rather than queue another.
+   */
+  busy(nowMs: number): boolean;
   run(
     device: GPUDevice,
     swapView: GPUTextureView,
@@ -96,11 +147,41 @@ export interface FrameGraph {
  *   passes wrap the pass loop so `gpuMs` can be read back; `null`/omitted
  *   leaves the frame exactly as before.
  */
-export const createFrameGraph = (passes: Pass[], timer?: GpuFrameTimer | null): FrameGraph => {
+export const createFrameGraph = (
+  passes: Pass[],
+  timer?: GpuFrameTimer | null,
+  clock: () => number = () => performance.now(),
+): FrameGraph => {
   let disposed = false;
+  // Submit times of the frames still on the GPU, oldest first.
+  const inFlight: number[] = [];
+  // Frames drawn since the last gap of WARM_UP_GAP_MS or more.
+  let burstFrames = 0;
+  let lastSubmitAt = -Infinity;
+  const track = (device: GPUDevice): void => {
+    const queue = device.queue as Partial<Pick<GPUQueue, 'onSubmittedWorkDone'>>;
+    if (typeof queue.onSubmittedWorkDone !== 'function') return;
+    const at = clock();
+    burstFrames = at - lastSubmitAt >= WARM_UP_GAP_MS ? 1 : burstFrames + 1;
+    lastSubmitAt = at;
+    inFlight.push(at);
+    const settle = (): void => {
+      const i = inFlight.indexOf(at);
+      if (i >= 0) inFlight.splice(i, 1);
+    };
+    queue.onSubmittedWorkDone.call(device.queue).then(settle, settle);
+  };
   return {
     get passes() {
       return passes;
+    },
+    busy(nowMs) {
+      // Drop frames that have outlived the timeout: they no longer hold a slot.
+      while (inFlight.length > 0 && nowMs - inFlight[0]! > FRAME_IN_FLIGHT_TIMEOUT_MS) inFlight.shift();
+      const full = maxFramesInFlight();
+      if (full <= 0) return false;
+      const warming = burstFrames < WARM_UP_FRAMES || nowMs - lastSubmitAt >= WARM_UP_GAP_MS;
+      return inFlight.length >= (warming ? Math.min(full, WARM_UP_FRAMES_IN_FLIGHT) : full);
     },
     run(device, swapView, depthView, width, height, frame, outputView) {
       if (disposed) return;
@@ -126,6 +207,7 @@ export const createFrameGraph = (passes: Pass[], timer?: GpuFrameTimer | null): 
       timer?.writeEnd(encoder, swapView);
       timer?.resolve(encoder);
       device.queue.submit([encoder.finish()]);
+      track(device);
       timer?.readback();
       for (const pass of passes) pass.afterSubmit?.();
     },

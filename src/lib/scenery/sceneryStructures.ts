@@ -149,11 +149,11 @@ export const computeStructurePlacements = (
     const t = Math.max(0, Math.min(0.999, progress));
     curve.sample(t, sample);
     // tangent × up with up=(0,1,0) → (−tz, 0, tx).
-    const perpX = -sample.tangent[2];
+    const perpX = -sample.tangent[2]!;
     const perpZ = sample.tangent[0];
-    const perpLen = Math.hypot(perpX, perpZ) || 1;
+    const perpLen = Math.hypot(perpX, perpZ!) || 1;
     const px = perpX / perpLen;
-    const pz = perpZ / perpLen;
+    const pz = perpZ! / perpLen;
     const spans = KIND_SPANS_WATER[kind];
     if (spans) {
       // #724 VP-06 FR5 — OSM crossings and landmark bridges are fitted
@@ -162,8 +162,8 @@ export const computeStructurePlacements = (
       // banks, swapped or dropped when the model cannot do that.
       const span = placeSpan({
         id,
-        centre: [sample.position[0], sample.position[2]],
-        tangent: [sample.tangent[0], sample.tangent[2]],
+        centre: [sample.position[0]!, sample.position[2]!],
+        tangent: [sample.tangent[0]!, sample.tangent[2]!],
         leftHalfWidth: waterHalfWidthAt(enrichment, t, 'left'),
         rightHalfWidth: waterHalfWidthAt(enrichment, t, 'right'),
       });
@@ -200,8 +200,8 @@ export const computeStructurePlacements = (
     const y = floats ? 0 : getTerrainReliefForProgress(terrain, t) * bankReliefRamp(distance - halfWidth);
     out.push({
       id,
-      position: [sample.position[0] + px * offset, y, sample.position[2] + pz * offset] as [number, number, number],
-      rotationY: Math.atan2(sample.tangent[0], sample.tangent[2]) + (sign * Math.PI) / 2,
+      position: [sample.position[0]! + px * offset, y, sample.position[2]! + pz * offset] as [number, number, number],
+      rotationY: Math.atan2(sample.tangent[0]!, sample.tangent[2]!) + (sign * Math.PI) / 2,
       scale: KIND_SCALE[kind],
       progress: t,
       footing: floats ? ('water' as const) : ('bank' as const),
@@ -215,7 +215,7 @@ export interface RouteStructuresInput {
   hasCurve: boolean;
   coordinates?: Coordinate[] | null;
   crossings?: Crossing[] | null;
-  routeMeters?: number;
+  routeMeters?: number | undefined;
 }
 
 export const routeStructures = ({

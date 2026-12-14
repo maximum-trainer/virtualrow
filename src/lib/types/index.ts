@@ -84,15 +84,15 @@ export interface WaterRoute {
   coordinates: Coordinate[];
   elevationGain: number;
   estimatedTime: number; // in minutes
-  imageUrl?: string;
+  imageUrl?: string | undefined;
   tags: string[];
   createdAt: Date;
   userRating?: number;
-  source?: 'manual' | 'imported' | 'rownative';
+  source?: 'manual' | 'imported' | 'rownative' | undefined;
   /** Identifier of this route in its source system (e.g. a rownative course id). */
-  externalId?: string;
+  externalId?: string | undefined;
   /** How `coordinates` was arrived at. Set for every rownative import. */
-  geometrySource?: GeometrySource;
+  geometrySource?: GeometrySource | undefined;
   /**
    * Distance the source system reports, in metres, kept for display only.
    *
@@ -100,12 +100,12 @@ export interface WaterRoute {
    * can never disagree; rownative's `distance_m` is a straight-line gate chain
    * by definition and is shown alongside ours when the two differ materially.
    */
-  externalDistanceMeters?: number;
+  externalDistanceMeters?: number | undefined;
   /**
    * #747 FR3: why a better line was refused at import, e.g. "Course path
    * ignored: ...". Shown on the route card.
    */
-  geometryWarnings?: string[];
+  geometryWarnings?: string[] | undefined;
   /**
    * #752 FR1: legs of a gates-only course whose straight line crosses land,
    * found against the water fetched for the course. Shown on the route card,
@@ -116,7 +116,7 @@ export interface WaterRoute {
    * #753 FR1: the gate centres where the course turns back (stake races).
    * The engine marks each with a turn buoy.
    */
-  stakeTurns?: Coordinate[];
+  stakeTurns?: Coordinate[] | undefined;
   enrichment?: RouteEnrichmentMetadata; // Optional enrichment metadata
 }
 
@@ -132,26 +132,26 @@ export interface ActivitySample {
   /** Cumulative metres rowed. */
   distance: number;
   /** Seconds per 500 m. */
-  pace?: number;
+  pace?: number | undefined;
   /** Watts. */
-  power?: number;
+  power?: number | undefined;
   /** Strokes per minute. */
-  cadence?: number;
+  cadence?: number | undefined;
   /** Beats per minute. */
-  heartRate?: number;
+  heartRate?: number | undefined;
   /** Position on the route polyline at this distance. */
-  lat?: number;
-  lng?: number;
+  lat?: number | undefined;
+  lng?: number | undefined;
   // #999 FR2 — per-stroke PM5 fields, forwarded into FIT developer fields on
   // the record message. Absent on FTMS rowers and in the second between
   // strokes, which the FIT encoder treats as a hole rather than a zero.
-  driveLength?: number;
-  driveTime?: number;
-  strokeRecoveryTime?: number;
-  peakDriveForce?: number;
-  averageDriveForce?: number;
-  workPerStroke?: number;
-  strokeCount?: number;
+  driveLength?: number | undefined;
+  driveTime?: number | undefined;
+  strokeRecoveryTime?: number | undefined;
+  peakDriveForce?: number | undefined;
+  averageDriveForce?: number | undefined;
+  workPerStroke?: number | undefined;
+  strokeCount?: number | undefined;
 }
 
 // Workout session data
@@ -191,11 +191,11 @@ export interface WorkoutSession {
   heartRateSamples?: HeartRateSample[]; // heart rate samples captured during session
   /** 1 Hz activity stream (issue #221, R1) — what the FIT encoder writes records from. */
   samples: ActivitySample[];
-  heartRateAvg?: number; // persisted average bpm at end of session
-  heartRateMax?: number; // persisted max bpm at end of session
+  heartRateAvg?: number | undefined; // persisted average bpm at end of session
+  heartRateMax?: number | undefined; // persisted max bpm at end of session
   splits: Split[];
   isActive: boolean;
-  structuredWorkoutId?: string; // Optional link to a structured workout
+  structuredWorkoutId?: string | undefined; // Optional link to a structured workout
   workoutProgress?: WorkoutProgress; // Progress through structured workout (if applicable)
   /**
    * #1125 FR4 — recorded as the structured workout advances from one segment
@@ -204,8 +204,8 @@ export interface WorkoutSession {
    * interval) or `rest`. Absent when no structured workout ran.
    */
   intervalBoundaries?: IntervalBoundary[];
-  rowerType?: 'pm5' | 'ftms'; // Which rower device was connected at session start
-  hrConnectedAtStart?: boolean; // Whether HR monitor was connected when session started
+  rowerType?: 'pm5' | 'ftms' | undefined; // Which rower device was connected at session start
+  hrConnectedAtStart?: boolean | undefined; // Whether HR monitor was connected when session started
   /**
    * #1127 FR1 — which device supplied the HR samples on this row. Set the
    * first time a sample is recorded; subsequent samples from the other
@@ -215,7 +215,7 @@ export interface WorkoutSession {
    * fallback when no strap is present.
    */
   hrSource?: 'strap' | 'pm5';
-  isGuest?: boolean; // True for anonymous/guest sessions — excluded from history
+  isGuest?: boolean | undefined; // True for anonymous/guest sessions — excluded from history
   /** intervals.icu activity id, set once the row has been uploaded (issue #221, AC6.2). */
   uploadedActivityId?: string;
   /**
@@ -232,6 +232,28 @@ export interface WorkoutSession {
    * `fallback` (the generic scenery). The last value seen during the row.
    */
   enrichmentSource?: 'osm' | 'osm-no-elevation' | 'fallback' | 'bundle';
+  /**
+   * #1137 FR4/FR5 — one entry per PM5 stroke whose 0x003D force curve
+   * arrived while the row was running. Absent on FTMS rows and on PM5 rows
+   * whose monitor never sent a curve. Kept with the row's streams in
+   * IndexedDB, never in the localStorage summary.
+   */
+  forceCurves?: ForceCurveStroke[];
+}
+
+/**
+ * #1137 — one stroke's force curve as it was recorded: when the curve
+ * completed (session-relative seconds and metres) and its samples in
+ * Newtons, in the PM5's own point count.
+ */
+export interface ForceCurveStroke {
+  t: number;
+  distance: number;
+  curve: number[];
+  /** #1109 D1 — what the curve is sampled against; absent on rows before #1109 (time). */
+  axis?: 'distance' | 'time';
+  /** #1109 FR2 — the PM5's drive length for this stroke (0x0035), metres. */
+  driveLength?: number;
 }
 
 /**
@@ -290,6 +312,8 @@ export interface WorkoutStreams {
   splits: Split[];
   intervalBoundaries?: IntervalBoundary[];
   workoutProgress?: WorkoutProgress;
+  /** #1137 FR5 — the row's per-stroke force curves (PM5 only). */
+  forceCurves?: ForceCurveStroke[];
 }
 
 // Individual split data (500m segments typical for rowing)
@@ -297,22 +321,24 @@ export interface Split {
   distance: number; // in meters
   time: number; // in seconds
   pace: number; // seconds per 500m
-  power?: number; // watts
-  heartRate?: number;
+  power?: number | undefined; // watts
+  heartRate?: number | undefined;
   timestamp: Date;
 }
 
 // PM5 device data
 export interface PM5Data {
-  pace?: number; // seconds per 500m (optional, may not always be available)
+  pace?: number | undefined; // seconds per 500m (optional, may not always be available)
   distance: number; // in meters
   elapsedTime: number; // seconds since the row began (PM5 centiseconds x 0.01; FTMS whole seconds)
-  power?: number; // watts
-  cadence?: number; // strokes per minute
-  heartRate?: number;
-  calories?: number;
+  /** PM5 says this reading is in an interval's rest (workout state 3). #1124. */
+  resting?: boolean;
+  power?: number | undefined; // watts
+  cadence?: number | undefined; // strokes per minute
+  heartRate?: number | undefined;
+  calories?: number | undefined;
   intervals?: number;
-  averagePace?: number;
+  averagePace?: number | undefined;
   // Per-stroke mechanics from PM5 stroke-data (0x0035). Undefined on FTMS or
   // before the first stroke frame arrives (issue #999 FR1).
   /** Drive length in metres. */
@@ -330,7 +356,7 @@ export interface PM5Data {
   /** Work per stroke in Joules. */
   workPerStroke?: number;
   /** Cumulative stroke count reported by the PM5. */
-  strokeCount?: number;
+  strokeCount?: number | undefined;
   /**
    * #1178 FR3 — true once no stroke power has arrived for 6 s: `power` is
    * then 0 for the stream and the HUD shows "--". Undefined before the
@@ -365,6 +391,12 @@ export interface PM5Data {
    * packet arrives, left in place until the next completes. Absent on FTMS.
    */
   forceCurve?: readonly number[];
+  /**
+   * What `forceCurve` is sampled against (#1109 D1): `distance` from 0x0043,
+   * one point per 3.5/3 inch of handle travel; `time` from 0x003D or a CSAFE
+   * read.
+   */
+  forceCurveAxis?: 'distance' | 'time';
 }
 
 // Single heart rate sample captured from BLE Heart Rate Measurement characteristic
@@ -421,14 +453,14 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  avatarUrl?: string;
+  avatarUrl?: string | undefined;
   /**
    * Athlete gender from the intervals.icu profile `sex` field; undefined if
    * unset. When set, this is the authoritative source for the on-screen
    * rower model — the CrewPicker is hidden from that athlete and any stored
    * `virtualrow:crew` value is ignored (issues #232, #443).
    */
-  gender?: 'male' | 'female';
+  gender?: 'male' | 'female' | undefined;
 }
 
 /** OAuth token pair. Access token is memory-only; refresh token in sessionStorage. */
@@ -438,7 +470,7 @@ export interface OAuthTokens {
   expiresIn: number;
   /** Unix timestamp (ms) at which the access token expires */
   expiresAt: number;
-  refreshToken?: string;
+  refreshToken?: string | undefined;
   tokenType: string;
   athleteId: string;
 }
@@ -457,7 +489,7 @@ export interface RouteFormData {
   difficulty: 'easy' | 'moderate' | 'hard';
   coordinates: Coordinate[];
   tags: string[];
-  imageUrl?: string;
+  imageUrl?: string | undefined;
   distanceKm?: number;
   estimatedTimeMin?: number;
   source?: WaterRoute['source'];
@@ -496,21 +528,24 @@ export interface IntervalBlock {
   id: string;
   type: WorkoutSegment['type'];
   label: string;
+  /** Seconds; 0 for a distance block. */
   durationSec: number;
-  targetPowerWatts?: number;
-  targetPaceMin?: number;
-  targetPaceMax?: number;
+  /** #1139 FR6 — metres, for a distance block (intervals.icu `500mtr`). */
+  distanceM?: number;
+  targetPowerWatts?: number | undefined;
+  targetPaceMin?: number | undefined;
+  targetPaceMax?: number | undefined;
   /** #1139 FR1 — strokes-per-minute band from the intervals.icu step. */
   targetRateMin?: number;
   targetRateMax?: number;
-  intensity?: WorkoutSegment['intensity'];
+  intensity?: WorkoutSegment['intensity'] | undefined;
 }
 
 export interface WorkoutPlan {
   id: string;
   name: string;
   summary: string;
-  scheduledDate?: string;
+  scheduledDate?: string | undefined;
   source: 'intervals.icu' | 'manual' | 'imported';
   blocks: IntervalBlock[];
   totalDurationSec: number;
@@ -521,19 +556,19 @@ export interface WorkoutSegment {
   id: string;
   order: number;
   type: 'warmup' | 'work' | 'rest' | 'cooldown' | 'interval';
-  duration?: number; // in seconds (null for distance-based)
-  distance?: number; // in meters (null for time-based)
-  targetPaceMin?: number; // min pace in seconds per 500m
-  targetPaceMax?: number; // max pace in seconds per 500m
-  targetPower?: number; // in watts
+  duration?: number | undefined; // in seconds (null for distance-based)
+  distance?: number | undefined; // in meters (null for time-based)
+  targetPaceMin?: number | undefined; // min pace in seconds per 500m
+  targetPaceMax?: number | undefined; // max pace in seconds per 500m
+  targetPower?: number | undefined; // in watts
   targetHeartRateMin?: number; // in bpm
   targetHeartRateMax?: number; // in bpm
-  intensity?: 'recovery' | 'zone1' | 'zone2' | 'zone3' | 'zone4' | 'zone5' | 'max';
+  intensity?: 'recovery' | 'zone1' | 'zone2' | 'zone3' | 'zone4' | 'zone5' | 'max' | undefined;
   cadence?: number; // target strokes per minute
   /** #1139 FR1 — stroke-rate band, e.g. r18–20 UT2. Judged on a 4-stroke rolling mean. */
-  targetRateMin?: number;
-  targetRateMax?: number;
-  repeat?: number; // number of repetitions
+  targetRateMin?: number | undefined;
+  targetRateMax?: number | undefined;
+  repeat?: number | undefined; // number of repetitions
   description?: string;
 }
 
@@ -589,7 +624,7 @@ export interface WorkoutProgress {
 // Global window extensions used by Playwright E2E tests and dev tooling
 declare global {
   interface Window {
-    __PLAYWRIGHT_TESTING?: boolean;
+    __PLAYWRIGHT_TESTING?: boolean | undefined;
     /**
      * #753 FR5 — let a test-mode row rebuild the scene when late route data
      * lands, as a real row does. Off in test mode otherwise, so a spec still
@@ -671,8 +706,12 @@ declare global {
       position: [number, number, number];
       /** Which of the rig's views the camera is looking through (#328). */
       view?: string;
-      /** Field of view in degrees, after the speed coupling and aspect (#328). */
+      /** Vertical field of view in degrees, after the push zoom and aspect (#328, #1186). */
       fov?: number;
+      /** #1186 FR5 — vertical angle across the whole canvas, degrees (`fov` spans the clear stage). */
+      fovV?: number;
+      /** #1186 FR5 — horizontal angle across the canvas, degrees. */
+      fovH?: number;
     };
     /** Upper-arm angle through the stroke, published under automation (#273). */
     __ROWER3D_ARM_ANGLE?: number;
@@ -889,9 +928,9 @@ declare global {
       id: string;
       name: string;
       distanceKm: number;
-      geometrySource?: GeometrySource;
-      externalDistanceMeters?: number;
-    };
+      geometrySource?: GeometrySource | undefined;
+      externalDistanceMeters?: number | undefined;
+    } | undefined;
     // Auth testing — set by E2E tests to inject a mock authenticated user
     __AUTH_USER?: AuthUser | null;
     __AUTH_TOKENS?: OAuthTokens | null;

@@ -7,7 +7,7 @@ import { RouteService } from '../../adapters/routeService';
 import { createFallbackRouteEnrichment } from '../../adapters/routeEnrichmentService';
 import { RouteCurve } from '../../renderer/math/curve';
 import { vec3 } from '../../renderer/math/vec3';
-import { ASSET_SCALE, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement';
+import { ASSET_SCALE, RING_IDS, RING_NEAR_METRES, RING_RIDGE_ID, RING_SKYLINE_ID } from '../sceneryPlacement';
 import { BUILT_IN_FOOTPRINT_LOOKUP } from '../sceneryFootprints';
 import { BACKDROP_DRAW_METRES, sceneryCastsShadowFor } from '../../renderer/plan/sceneryDrawDistance';
 
@@ -51,13 +51,13 @@ const widestBareDegrees = (eye: [number, number], pieces: Piece[], water: [numbe
   if (spans.length === 0) return 360;
   spans.sort((u, v) => u[0] - v[0]);
   let widest = 0;
-  let reach = spans[0][1];
+  let reach = spans[0]![1];
   for (const [lo, hi] of spans) {
     if (lo > reach) widest = Math.max(widest, lo - reach);
     reach = Math.max(reach, hi);
   }
   // Wrap-around gap from the last span back to the first.
-  widest = Math.max(widest, spans[0][0] + 2 * Math.PI - reach);
+  widest = Math.max(widest, spans[0]![0] + 2 * Math.PI - reach);
   return (widest * 180) / Math.PI;
 };
 
@@ -93,20 +93,44 @@ describe('far-backdrop ring (#725 FR4)', () => {
     const water: [number, number][] = [];
     for (let m = 0; m <= length; m += 10) {
       curve.sample(Math.min(0.999, m / length), s);
-      water.push([s.position[0], s.position[2]]);
+      water.push([s.position[0]!, s.position[2]!]);
     }
     for (const [t, dir] of [[0, -1], [0.999, 1]] as const) {
       curve.sample(t, s);
-      for (let m = 10; m <= SEEN_TO_METRES; m += 10) water.push([s.position[0] + dir * s.tangent[0] * m, s.position[2] + dir * s.tangent[2] * m]);
+      for (let m = 10; m <= SEEN_TO_METRES; m += 10) water.push([s.position[0]! + dir * s.tangent[0]! * m, s.position[2]! + dir * s.tangent[2]! * m]);
     }
     const gaps: string[] = [];
     let widest = 0;
     for (let m = 0; m <= length; m += 250) {
       curve.sample(Math.min(0.999, m / length), s);
-      const g = widestBareDegrees([s.position[0], s.position[2]], pieces, water);
+      const g = widestBareDegrees([s.position[0]!, s.position[2]!], pieces, water);
       widest = Math.max(widest, g);
       gaps.push(`${m} m: ${g.toFixed(0)}`);
     }
     expect(widest, gaps.join(', ')).toBeLessThan(15);
+  });
+
+  // #1323 follow-up — the pale "dome" by the Charles demo's second bridge was
+  // a far ridge thrown 300 m off one station that landed ~150 m from the
+  // river where it bends back. A ring piece keeps its distance from the
+  // whole course, not only from the station that placed it.
+  it('no ring piece stands nearer the course than the ring allows, even on a bend', () => {
+    const curve = new RouteCurve(route.curvePoints!.map(([x, y, z]) => vec3(x, y, z)), route.isClosedLoop ?? false);
+    const length = curve.lengthMeters;
+    const s = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+    const course: [number, number][] = [];
+    for (let m = 0; m <= length; m += 10) {
+      curve.sample(Math.min(0.999, m / length), s);
+      course.push([s.position[0]!, s.position[2]!]);
+    }
+    const tooNear: string[] = [];
+    for (const g of route.sceneryGlbs ?? []) {
+      if (!RING_IDS.has(g.id)) continue;
+      for (const i of g.instances) {
+        const d = Math.min(...course.map(([x, z]) => Math.hypot(i.position[0] - x, i.position[2] - z)));
+        if (d < RING_NEAR_METRES - 40) tooNear.push(`${g.id} ${d.toFixed(0)} m`);
+      }
+    }
+    expect(tooNear).toEqual([]);
   });
 });

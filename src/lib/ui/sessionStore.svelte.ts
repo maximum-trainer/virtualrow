@@ -20,13 +20,14 @@
  */
 import type { WaterRoute } from '../types/index';
 import { bluetoothService } from '../adapters/bluetoothService';
-import { ftmsBluetoothService } from '../adapters/ftmsBluetoothService';
+import { ftmsBluetoothService, type FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
 import { workoutService } from '../adapters/workoutService';
 import { audioService } from '../adapters/audioService';
 import { pm5Simulator } from '../adapters/pm5SimulatorService';
 import { heartRateSimulator } from '../adapters/heartRateSimulatorService';
 import { CurrentWorkoutStore } from './currentWorkout.svelte';
+import { pm5WorkoutProgrammingEnabled } from '../adapters/pm5WorkoutProgrammingFlag';
 import type { GhostChoice } from './ghostChoice';
 
 export type SessionState = 'idle' | 'active' | 'paused';
@@ -40,8 +41,12 @@ interface EventService {
 
 /** The plain singletons the store drives (not part of the DI `Services` bundle). */
 export interface SessionStoreDeps {
-  bluetoothService: EventService;
-  ftmsBluetoothService: EventService;
+  /** #1315 FR1 — `programWorkout` sends the loaded workout to a PM5 over CSAFE. */
+  bluetoothService: EventService & Partial<Pick<typeof bluetoothService, 'programWorkout'>>;
+  /** #1315 FR1 — the default-off flag; injected so a test can turn it on. */
+  pm5WorkoutProgrammingEnabled?: () => boolean;
+  /** #1147 FR1 — `beginRow` resets and starts an FTMS rower that supports it. */
+  ftmsBluetoothService: EventService & Partial<Pick<FTMSBluetoothService, 'beginRow'>>;
   heartRateBluetoothService: EventService;
   workoutService: Pick<typeof workoutService, 'startSession' | 'getCurrentSession'>;
   audioService: Pick<typeof audioService, 'getVolume' | 'setVolume' | 'enable' | 'disable'>;
@@ -51,6 +56,7 @@ export interface SessionStoreDeps {
 
 const defaultDeps = (): SessionStoreDeps => ({
   bluetoothService,
+  pm5WorkoutProgrammingEnabled,
   ftmsBluetoothService,
   heartRateBluetoothService,
   workoutService,
@@ -66,6 +72,11 @@ export class SessionStore {
   // both services stay subscribed so a device left connected on the other tab
   // does not interleave its frames (App.tsx `activeRowerTypeRef`).
   activeRowerType = $state<RowerType>('pm5');
+  /**
+   * #1315 FR3 — said once when the PM5 could not take the loaded workout
+   * and shows Just Row instead. Null otherwise.
+   */
+  pm5WorkoutNotice = $state<string | null>(null);
   pm5Connected = $state(false);
   ftmsConnected = $state(false);
   hrConnected = $state(false);
@@ -216,10 +227,21 @@ export class SessionStore {
     this.#starting = true;
     try {
       if (!route || !this.selectedRowerConnected || !this.hrConnected) return;
+      // #1147 FR1 — an FTMS rower with a control point is reset and started
+      // so the new row reads from 0 m. Fire-and-forget: the normaliser
+      // rebases on the reset frame, and a rower without control rows as
+      // before.
+      if (this.activeRowerType === 'ftms') {
+        void this.#deps.ftmsBluetoothService.beginRow?.().catch(() => undefined);
+      }
+      this.pm5WorkoutNotice = null;
+      this.#programPm5();
       this.#deps.workoutService.startSession(
         route.id,
         route.name,
-        undefined,
+        // #1139 FR4/FR6 — link the loaded structured workout, so the FIT
+        // encoder exports one active/rest lap per interval.
+        this.currentWorkout.current?.id,
         this.activeRowerType,
         this.hrConnected,
         isGuestSession,
@@ -230,6 +252,31 @@ export class SessionStore {
     } finally {
       this.#starting = false;
     }
+  }
+
+  /**
+   * #1315 FR1/FR3 — behind the default-off flag, program a connected PM5
+   * with the loaded structured workout. Fire-and-forget, like the FTMS
+   * `beginRow`: the PM5 waits on its "prepare to row" screen for the first
+   * stroke, and the normaliser rebases on the reset frames. A refusal
+   * leaves the PM5 on Just Row and tells the rower once; the app still runs
+   * the workout either way.
+   */
+  #programPm5(): void {
+    const workout = this.currentWorkout.current;
+    const program = this.#deps.bluetoothService.programWorkout;
+    if (this.activeRowerType !== 'pm5' || !workout || !program) return;
+    if (!(this.#deps.pm5WorkoutProgrammingEnabled?.() ?? false)) return;
+    void program
+      .call(this.#deps.bluetoothService, workout)
+      .then((result) => {
+        if (!result.ok) {
+          this.pm5WorkoutNotice = `Your PM5 is on Just Row: ${result.reason}. The app still runs the workout.`;
+        }
+      })
+      .catch(() => {
+        this.pm5WorkoutNotice = 'Your PM5 is on Just Row. The app still runs the workout.';
+      });
   }
 
   /**

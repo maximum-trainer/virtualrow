@@ -27,7 +27,7 @@ describe('RownativeService.getBundledIndex (#822)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(bundledRownativeIndexUrl());
     expect(rows).toHaveLength(1);
-    expect(rows[0].id).toBe('1');
+    expect(rows[0]!.id).toBe('1');
   });
 
   it('caches on success — a second call does not refetch', async () => {

@@ -17,7 +17,7 @@ import type { RouteCurve } from '../renderer/math/curve';
 import { vec3 } from '../renderer/math/vec3';
 import { WATER_SURFACE_Y } from '../renderer/plan/waterStrip';
 import { BUOY_LANE_HALF_WIDTH_METRES, keepClearHalfWidth } from './laneClearance';
-import { placeSpan } from './bridgeSpan';
+import { LANDMARK_SPAN_SCALE_MAX, placeSpan } from './bridgeSpan';
 import {
   BUILT_IN_FOOTPRINT_LOOKUP,
   footprintRadiusFor,
@@ -111,6 +111,12 @@ export interface Furniture {
    */
   scale?: number;
   /**
+   * #1344 — span only: a real-world landmark (a tier-r venue anchor). It may
+   * grow to `LANDMARK_SPAN_SCALE_MAX` to span the river before a generic
+   * kit bridge stands in for it.
+   */
+  landmark?: boolean;
+  /**
    * #1182 — placement class relative to the water. When omitted the
    * default comes from `defaultPlacementClass(id)` so authored extras
    * and legacy call sites keep working without any explicit tag.
@@ -202,7 +208,7 @@ const ROUTE_EXTRAS: Record<string, readonly Furniture[]> = {
 
 /** Hand-authored per-route additions for the given engine route id. */
 export const routeExtras = (routeId: string | null | undefined): readonly Furniture[] =>
-  routeId && routeId in ROUTE_EXTRAS ? ROUTE_EXTRAS[routeId] : [];
+  routeId && routeId in ROUTE_EXTRAS ? ROUTE_EXTRAS[routeId]! : [];
 
 const buoyPair = (progress: number, colours: readonly BuoyColour[]): Furniture[] => [
   { id: BUOY, progress, side: 'left', kind: 'buoy', colours },
@@ -357,22 +363,23 @@ export const placeFurniture = ({
   const sample = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
   for (const f of items) {
     curve.sample(f.progress, sample);
-    const perpX = -sample.tangent[2];
+    const perpX = -sample.tangent[2]!;
     const perpZ = sample.tangent[0];
-    const perpLen = Math.hypot(perpX, perpZ) || 1;
+    const perpLen = Math.hypot(perpX, perpZ!) || 1;
     const px = perpX / perpLen;
-    const pz = perpZ / perpLen;
-    const tangentAngle = Math.atan2(sample.tangent[0], sample.tangent[2]);
+    const pz = perpZ! / perpLen;
+    const tangentAngle = Math.atan2(sample.tangent[0]!, sample.tangent[2]!);
     if (f.kind === 'span') {
       // #724 VP-06 — a span crosses the river: its long axis turned across
       // the tangent, scaled to the banks, an opening on the racing line.
       // A model that cannot fit is swapped; if none can, nothing is placed.
       const span = placeSpan({
         id: f.id,
-        centre: [sample.position[0], sample.position[2]],
-        tangent: [sample.tangent[0], sample.tangent[2]],
+        centre: [sample.position[0]!, sample.position[2]!],
+        tangent: [sample.tangent[0]!, sample.tangent[2]!],
         leftHalfWidth: shore(f.progress, 'left'),
         rightHalfWidth: shore(f.progress, 'right'),
+        ...(f.landmark ? { maxScale: LANDMARK_SPAN_SCALE_MAX } : {}),
       });
       if (!span) continue;
       out.push({
@@ -410,9 +417,9 @@ export const placeFurniture = ({
       out.push({
         id: f.id,
         position: [
-          sample.position[0] + px * sideSign * offset,
+          sample.position[0]! + px * sideSign * offset,
           0,
-          sample.position[2] + pz * sideSign * offset,
+          sample.position[2]! + pz * sideSign * offset,
         ],
         rotationY: tangentAngle,
         progress: f.progress,
@@ -462,7 +469,7 @@ export const placeFurniture = ({
         const lateral = -left.offset + ((i + 0.5) * span) / tiles;
         out.push({
           id: f.id,
-          position: [sample.position[0] + px * lateral, 0, sample.position[2] + pz * lateral],
+          position: [sample.position[0]! + px * lateral, 0, sample.position[2]! + pz * lateral],
           rotationY: tangentAngle,
           progress: f.progress,
           side: f.side,
@@ -547,9 +554,9 @@ export const placeFurniture = ({
     out.push({
       id: f.id,
       position: [
-        sample.position[0] + px * sideSign * centreOffset,
+        sample.position[0]! + px * sideSign * centreOffset,
         posY,
-        sample.position[2] + pz * sideSign * centreOffset,
+        sample.position[2]! + pz * sideSign * centreOffset,
       ],
       rotationY,
       progress: f.progress,

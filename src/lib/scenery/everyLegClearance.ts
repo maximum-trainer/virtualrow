@@ -35,8 +35,8 @@ export const centrelineIndex = (points: readonly (readonly [number, number, numb
   const grid = new Map<string, number[]>();
   const key = (ix: number, iz: number) => `${ix},${iz}`;
   for (let i = 0; i + 1 < points.length; i += 1) {
-    const [ax, , az] = points[i];
-    const [bx, , bz] = points[i + 1];
+    const [ax, , az] = points[i]!;
+    const [bx, , bz] = points[i + 1]!;
     for (let ix = Math.floor(Math.min(ax, bx) / CELL_METRES); ix <= Math.floor(Math.max(ax, bx) / CELL_METRES); ix += 1) {
       for (let iz = Math.floor(Math.min(az, bz) / CELL_METRES); iz <= Math.floor(Math.max(az, bz) / CELL_METRES); iz += 1) {
         const k = key(ix, iz);
@@ -57,7 +57,7 @@ export const centrelineIndex = (points: readonly (readonly [number, number, numb
           const list = grid.get(key(ix, iz));
           if (!list) continue;
           for (const i of list) {
-            const d = segmentDistance(x, z, points[i][0], points[i][2], points[i + 1][0], points[i + 1][2]);
+            const d = segmentDistance(x, z, points[i]![0], points[i]![2], points[i + 1]![0], points[i + 1]![2]);
             if (d < best) best = d;
           }
         }
@@ -83,7 +83,7 @@ export const sampledCentreline = (curve: {
   const out: [number, number, number][] = [];
   for (let i = 0; i < count; i += 1) {
     const p = curve.sample(i / (count - 1)).position;
-    out.push([p[0], p[1], p[2]]);
+    out.push([p[0]!, p[1]!, p[2]!]);
   }
   return out;
 };

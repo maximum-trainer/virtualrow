@@ -32,7 +32,7 @@ beforeEach(() => {
   // Serve the kit GLBs from public/, so the scenery really registers.
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
-    const path = resolve(process.cwd(), 'public', url.replace(/^.*?\/assets\//, 'assets/').split('?')[0]);
+    const path = resolve(process.cwd(), 'public', url.replace(/^.*?\/assets\//, 'assets/').split('?')[0]!);
     return existsSync(path) && /\/assets\//.test(url) ? new Response(readFileSync(path)) : new Response(null, { status: 404 });
   }) as typeof fetch;
 });
@@ -44,7 +44,7 @@ afterEach(() => {
 
 const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)];
+  return s[Math.floor(s.length / 2)]!;
 };
 
 describe('flat scenery cost along Charles (#727)', () => {
@@ -119,7 +119,7 @@ describe('flat scenery cost along Charles (#727)', () => {
     const early = resident.find((r) => r.at >= 1000)!;
     const late = resident[resident.length - 1];
     expect(early.bytes).toBeGreaterThan(0);
-    expect(late.bytes, `resident bytes: ${resident.map((r) => `${r.at} m ${r.bytes}`).join(', ')}`).toBeLessThanOrEqual(
+    expect(late!.bytes, `resident bytes: ${resident.map((r) => `${r.at} m ${r.bytes}`).join(', ')}`).toBeLessThanOrEqual(
       1.25 * early.bytes,
     );
     expect(renderer._telemetry.scenery.unloaded).toBeGreaterThan(0);

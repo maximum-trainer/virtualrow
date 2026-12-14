@@ -159,7 +159,7 @@ describe('camera rig', () => {
     expect(target.position[0]).toBeLessThan(0);
   });
 
-  it('clamps the fov at speed', () => {
+  it('carries no speed coupling in the target: the push zoom lives in the rig (#1186 FR2)', () => {
     const target = createRigTarget();
     cameraTarget(
       {
@@ -171,8 +171,7 @@ describe('camera rig', () => {
       },
       target,
     );
-    expect(target.fov).toBeGreaterThan(BASE_FOV);
-    expect(target.fov).toBeLessThanOrEqual(BASE_FOV + 11);
+    expect(target.fov).toBe(BASE_FOV);
   });
 
   it('widens the field of view on a portrait aspect', () => {

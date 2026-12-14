@@ -33,7 +33,7 @@ describe('paintBankAtlas (#591-fu P0b)', () => {
       for (let y = 0; y < BANK_ATLAS_SIZE; y += 1) {
         for (let x = xStart; x < xEnd; x += 1) {
           const i = (y * BANK_ATLAS_SIZE + x) * 4;
-          r += pixels[i]; g += pixels[i + 1]; b += pixels[i + 2]; n += 1;
+          r += pixels[i]!; g += pixels[i + 1]!; b += pixels[i + 2]!; n += 1;
         }
       }
       return [r / n, g / n, b / n];
@@ -53,7 +53,7 @@ describe('paintBankAtlas (#591-fu P0b)', () => {
     const uniqueR = new Set<number>();
     for (let y = 0; y < BANK_ATLAS_SIZE; y += 1) {
       for (let x = 0; x < BANK_ATLAS_SIZE; x += 1) {
-        uniqueR.add(pixels[(y * BANK_ATLAS_SIZE + x) * 4]);
+        uniqueR.add(pixels[(y * BANK_ATLAS_SIZE + x) * 4]!);
       }
     }
     expect(uniqueR.size).toBeGreaterThan(30);

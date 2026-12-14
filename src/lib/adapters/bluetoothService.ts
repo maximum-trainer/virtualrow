@@ -1,4 +1,4 @@
-import type { PM5Data } from '../types/index';
+import type { PM5Data, StructuredWorkout } from '../types/index';
 import type PM5Type from '../vendor/pm5-base.js';
 import type { PM5Message } from '../vendor/pm5-base.js';
 import {
@@ -7,6 +7,9 @@ import {
   recordBleConnectSuccess,
   type BleStep,
 } from './bleConnectTelemetry';
+import { pm5MessageToData } from './pm5MessageMap';
+import { readPm5DragFactor, type Pm5ControlIo } from './pm5DragFactorReader';
+import { programPm5Workout, type Pm5ProgramResult } from './pm5WorkoutProgram';
 import {
   BleReconnectController,
   type ReconnectEnvironment,
@@ -14,6 +17,15 @@ import {
   type ReconnectState,
 } from './bleReconnect';
 import { ForceCurveAssembler, decodeForceCurvePacket } from './forceCurveAssembler';
+import { ForceCurveChannels, type ChosenForceCurve } from './forceCurveChannels';
+import { readForceCurveByCommand } from './pm5ForceCurveReader';
+import { forceCurveCapturePreferenceStore } from './forceCurveCapturePreferenceStore';
+
+/**
+ * #1109 D1 — ask the PM5 for each stroke's curve by command once this many
+ * strokes have gone by with no curve on either notification channel.
+ */
+export const COMMAND_CURVE_AFTER_STROKES = 3;
 
 /**
  * Infer which BLE sub-step failed inside pm5-base, which does its own
@@ -60,6 +72,12 @@ export class Concept2BluetoothService {
   private userInitiatedDisconnect = false;
   private reconnect: BleReconnectController;
   private forceCurveAssembler = new ForceCurveAssembler();
+  /** #1109 FR1 — the 0x0043 channel (force against handle travel). */
+  private forceCurveDistanceAssembler = new ForceCurveAssembler();
+  private forceCurveChannels = new ForceCurveChannels((c) => this.applyForceCurve(c));
+  private lastStrokeCount: number | null = null;
+  private strokesWithoutCurve = 0;
+  private commandCurveBusy = false;
   private readonly now: () => number;
   /** #1178 FR3 — when the last 0x0036 stroke power arrived, or null before the first stroke. */
   private lastStrokePowerAtMs: number | null = null;
@@ -148,6 +166,7 @@ export class Concept2BluetoothService {
       // adapter reassembles the curve and the UI reads it off `PM5Data`
       // (issue #1137 FR1).
       await this.pm5Wrapper.addEventListener('force-curve', (e) => this.handlePM5Message({ type: 'force-curve', data: e.data }));
+      await this.addForceCurveDistanceListener(this.pm5Wrapper);
 
       // Listen for disconnect events from the device
       await this.pm5Wrapper.addEventListener('disconnect', () => {
@@ -161,6 +180,8 @@ export class Concept2BluetoothService {
       recordBleConnectSuccess({ role: 'pm5', elapsedMs: performance.now() - startedAt });
       this.userInitiatedDisconnect = false;
       this.emit('connected', { deviceName: this.pm5Wrapper?.device?.name || 'PM5' });
+      // #1147 FR2 — the drag factor before the row, not only at its end.
+      void this.readDragFactor();
 
       return true;
     } catch (error) {
@@ -278,6 +299,26 @@ export class Concept2BluetoothService {
     }
   }
 
+  /**
+   * #1109 FR1 — subscribe to 0x0043 (force against handle travel). PM5s on
+   * firmware before March 2026, or on the oldest range (≤ v39), have no such
+   * characteristic: the connection carries on with 0x003D alone.
+   */
+  private async addForceCurveDistanceListener(wrapper: PM5Type): Promise<void> {
+    this.forceCurveChannels.reset();
+    this.forceCurveAssembler.reset();
+    this.forceCurveDistanceAssembler.reset();
+    this.strokesWithoutCurve = 0;
+    this.lastStrokeCount = null;
+    try {
+      await wrapper.addEventListener('force-curve-distance', (e) =>
+        this.handlePM5Message({ type: 'force-curve-distance', data: e.data }),
+      );
+    } catch {
+      // Older firmware: no 0x0043.
+    }
+  }
+
   private async registerPm5Listeners(wrapper: PM5Type): Promise<void> {
     await wrapper.addEventListener('additional-status', (e) =>
       this.handlePM5Message({ type: 'additional-status', data: e.data }),
@@ -300,6 +341,7 @@ export class Concept2BluetoothService {
     await wrapper.addEventListener('force-curve', (e) =>
       this.handlePM5Message({ type: 'force-curve', data: e.data }),
     );
+    await this.addForceCurveDistanceListener(wrapper);
     await wrapper.addEventListener('disconnect', () => {
       this.handleDisconnect();
     });
@@ -341,14 +383,9 @@ export class Concept2BluetoothService {
   private handlePM5Message(msg: PM5Message): void {
     try {
       const data = msg && msg.data ? msg.data : {};
-      const parsed: Partial<PM5Data> = {};
-      // Map pm5-base fields to pm5Data
-      if (data.currentPace != null) parsed.pace = Number(data.currentPace); // seconds per 500m
-      else if (data.averagePace != null) parsed.pace = Number(data.averagePace);
-      if (data.elapsedTime != null) parsed.elapsedTime = Number(data.elapsedTime);
-      if (data.distance != null) parsed.distance = Number(data.distance);
-      if (data.strokeRate != null) parsed.cadence = Number(data.strokeRate);
-      if (data.heartRate != null) parsed.heartRate = Number(data.heartRate);
+      // Stateless wire-to-domain fields live in `pm5MessageMap.ts`, so the
+      // #1124 replay harness walks recordings through the same mapping.
+      const parsed: Partial<PM5Data> = pm5MessageToData(data, msg?.type);
       // #1178 FR1 — `PM5Data.power` is stroke power only. 0x0033's
       // averagePower is the running workout mean; coalescing the two meant
       // the HUD showed the session average most of the time and only
@@ -370,50 +407,116 @@ export class Concept2BluetoothService {
         parsed.power = 0;
         parsed.powerStale = true;
       }
-      if (data.averagePower != null) parsed.averagePower = Number(data.averagePower);
-      if (data.splitIntervalAvgPower != null) {
-        parsed.splitAvgPower = Number(data.splitIntervalAvgPower);
-      }
-      if (data.splitIntervalAvgPace != null) {
-        parsed.splitAvgPace = Number(data.splitIntervalAvgPace);
-      }
-      // Per-stroke mechanics from characteristic 0x0035 (#999 FR1). Each field
-      // is only set when the frame carries it, so the FTMS path (which only
-      // delivers rolled-up metrics) never writes `undefined` into these slots.
-      if (data.driveLength != null) parsed.driveLength = Number(data.driveLength);
-      if (data.driveTime != null) parsed.driveTime = Number(data.driveTime);
-      if (data.strokeRecoveryTime != null) parsed.strokeRecoveryTime = Number(data.strokeRecoveryTime);
-      if (data.strokeDistance != null) parsed.strokeDistance = Number(data.strokeDistance);
-      if (data.peakDriveForce != null) parsed.peakDriveForce = Number(data.peakDriveForce);
-      if (data.averageDriveForce != null) parsed.averageDriveForce = Number(data.averageDriveForce);
-      if (data.workPerStroke != null) parsed.workPerStroke = Number(data.workPerStroke);
-      if (data.strokeCount != null) parsed.strokeCount = Number(data.strokeCount);
-      if (data.totalCalories != null) parsed.calories = Number(data.totalCalories);
-      // End-of-workout drag factor (0x0039). Only arrives when the PM5
-      // finalises a row, so the field is undefined for the whole stream
-      // except for one frame at the end. See pm5-base.js (#999 FR3).
-      if (data.dragFactor != null) parsed.dragFactor = Number(data.dragFactor);
       // Per-stroke force curve (0x003D). Each 0x003D notification is one
       // packet of a multi-packet frame; the assembler emits the completed
       // curve when every sequence has arrived (#1137 FR1).
+      // #1109 D1: 0x0043 (distance) wins over 0x003D (time) for the same
+      // stroke; `ForceCurveChannels` holds a time curve briefly to see.
       if (data.forceCurvePacket instanceof Uint8Array) {
         const packet = decodeForceCurvePacket(data.forceCurvePacket);
-        if (packet) {
-          const completed = this.forceCurveAssembler.ingest(packet);
-          if (completed) {
-            parsed.forceCurve = completed;
-            this.emit('forceCurve', { curve: completed });
-          }
-        }
+        const completed = packet ? this.forceCurveAssembler.ingest(packet) : null;
+        if (completed) this.forceCurveChannels.time(completed);
+      }
+      if (data.forceCurveDistancePacket instanceof Uint8Array) {
+        const packet = decodeForceCurvePacket(data.forceCurveDistancePacket);
+        const completed = packet ? this.forceCurveDistanceAssembler.ingest(packet) : null;
+        if (completed) this.forceCurveChannels.distance(completed);
       }
       Object.assign(this.pm5Data, parsed);
       this.emit('data', this.pm5Data);
+      if (parsed.strokeCount != null && parsed.strokeCount !== this.lastStrokeCount) {
+        this.lastStrokeCount = parsed.strokeCount;
+        this.onNewStroke();
+      }
     } catch (e) {
       console.warn('Error handling PM5 message', e);
     }
   }
 
+  /** A stroke's curve, from whichever channel won (#1109 D1). */
+  private applyForceCurve(chosen: ChosenForceCurve): void {
+    this.strokesWithoutCurve = 0;
+    this.pm5Data.forceCurve = chosen.curve;
+    this.pm5Data.forceCurveAxis = chosen.axis;
+    this.emit('forceCurve', { curve: chosen.curve, axis: chosen.axis, source: chosen.source });
+    this.emit('data', this.pm5Data);
+  }
+
+  /**
+   * #1109 D1, third source: a PM5 that has sent no curve notification for
+   * {@link COMMAND_CURVE_AFTER_STROKES} strokes is asked for each stroke's
+   * curve over CSAFE, while recording is on (D5). One read at a time.
+   */
+  private onNewStroke(): void {
+    if (this.forceCurveChannels.receivingNotifications) return;
+    this.strokesWithoutCurve += 1;
+    if (this.strokesWithoutCurve < COMMAND_CURVE_AFTER_STROKES) return;
+    if (this.commandCurveBusy || !forceCurveCapturePreferenceStore.get()) return;
+    const io = this.controlIo();
+    if (!io) return;
+    this.commandCurveBusy = true;
+    void readForceCurveByCommand(io)
+      .then((curve) => {
+        if (curve) this.forceCurveChannels.command(curve);
+      })
+      .finally(() => {
+        this.commandCurveBusy = false;
+      });
+  }
+
   // Note: Raw DataView parsing is left in for legacy fallback but pm5-base provides parsed events
+
+  /**
+   * #1147 FR2 — ask the PM5 for its drag factor over CSAFE (control
+   * transmit CE060021 / receive CE060022) and emit `drag-factor` with the
+   * answer. Resolves `null` when the PM5 cannot say yet (flywheel not spun
+   * since power-on, no control service, timeout). The Row screen calls this
+   * again while the rower sets the damper.
+   */
+  async readDragFactor(): Promise<number | null> {
+    const io = this.controlIo();
+    if (!io) return null;
+    const dragFactor = await readPm5DragFactor(io);
+    if (dragFactor !== null) this.emit('drag-factor', { dragFactor, source: 'csafe' });
+    return dragFactor;
+  }
+
+  /**
+   * #1315 FR1 — program the connected PM5 with a structured workout over
+   * CSAFE, so the monitor's own intervals match the app's. Resolves
+   * `{ ok: false, reason }` when there is no control channel, the plan is
+   * one the PM5 cannot take, or the PM5 refuses; the row then carries on
+   * as Just Row (FR3). Never throws.
+   */
+  async programWorkout(workout: StructuredWorkout): Promise<Pm5ProgramResult> {
+    const io = this.controlIo();
+    if (!io) return { ok: false, reason: 'the PM5 has no control channel' };
+    return programPm5Workout(io, workout);
+  }
+
+  /** CSAFE over the PM Control Service: write CE060021, listen on CE060022. */
+  private controlIo(): Pm5ControlIo | null {
+    const wrapper = this.pm5Wrapper;
+    if (!wrapper?._getCharacteristic) return null;
+    const control = { id: 'ce060020-43e5-11e4-916c-0800200c9a66' };
+    return {
+      write: async (bytes) => {
+        const tx = await wrapper._getCharacteristic!({ id: 'ce060021-43e5-11e4-916c-0800200c9a66', service: control });
+        await tx.writeValue(bytes);
+      },
+      subscribe: async (listener) => {
+        const rx = await wrapper._getCharacteristic!({ id: 'ce060022-43e5-11e4-916c-0800200c9a66', service: control });
+        const handler = (event: Event): void => {
+          const value = (event.target as unknown as BluetoothRemoteGATTCharacteristic).value;
+          if (value) listener(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+        };
+        rx.addEventListener('characteristicvaluechanged', handler);
+        await rx.startNotifications();
+        return () =>
+          (rx as unknown as EventTarget).removeEventListener('characteristicvaluechanged', handler);
+      },
+    };
+  }
 
   async sendCommand(command: string, params?: unknown[]): Promise<void> {
     // Use transmitter if available

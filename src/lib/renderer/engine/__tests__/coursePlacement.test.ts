@@ -111,6 +111,83 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('tints a building with its OSM colour instead of the hashed variant (#1194 FR3)', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              {
+                id: 'd-osm-house-small',
+                instances: [
+                  { position: [10, 0, -50], rotationY: 0, scale: 1, osmTint: [1.5, 0.4, 0.3, 0.8] },
+                  { position: [30, 0, -50], rotationY: 0, scale: 1 },
+                ],
+              },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [tagged, hashed] = course.sceneryInstancesFor('d-osm-house-small') as unknown as { tint: readonly number[] }[];
+    expect(tagged!.tint).toEqual([1.5, 0.4, 0.3, -0.8]);
+    expect(hashed!.tint[0]).not.toBe(1.5);
+    releaseTelemetry();
+  });
+
+  it('carries a building\'s atlas tiles in its paint lane, and clads a masonry bridge (#1194 FR5)', () => {
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              { id: 'd-osm-house-small', instances: [{ position: [10, 0, -50], rotationY: 0, scale: 1, materialCode: 65 }] },
+              { id: 'c01-bridge-arch-masonry', instances: [{ position: [0, 0, -300], rotationY: 0, scale: 1 }] },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [house] = course.sceneryInstancesFor('d-osm-house-small') as unknown as { paint: readonly number[] }[];
+    expect(house!.paint).toEqual([0, 0, 0, 65]);
+    const [bridge] = course.sceneryInstancesFor('c01-bridge-arch-masonry') as unknown as { paint: readonly number[] }[];
+    expect(bridge!.paint[3]).toBeGreaterThan(0);
+    expect(Math.floor(bridge!.paint[3]! / 32)).toBe(0);
+    releaseTelemetry();
+  });
+
+  it('leans a waterline tree toward the side its +Z faces (#1184 FR3)', () => {
+    const lean = 0.25;
+    const course = placeCourse(
+      input({
+        opts: {
+          route: sceneryRoute({
+            sceneryGlbs: [
+              {
+                id: 'e01-oak-mature-summer',
+                instances: [
+                  { position: [10, 0, -50], rotationY: Math.PI / 2, scale: 1, leanRad: lean },
+                  { position: [10, 0, -60], rotationY: Math.PI / 2, scale: 1 },
+                ],
+              },
+            ],
+          }),
+          routeId: 'test-route',
+        },
+      }),
+    );
+    const [leaning, upright] = course.sceneryInstanceMats.get('e01-oak-mature-summer')!;
+    // Column 1 is where the model's +Y ends up. Facing +X (yaw π/2), the
+    // leaning tree's top tips toward +X by sin(lean); the upright one stays.
+    expect(leaning![4]).toBeCloseTo(Math.sin(lean), 5);
+    expect(leaning![5]).toBeCloseTo(Math.cos(lean), 5);
+    expect(leaning![6]).toBeCloseTo(0, 5);
+    expect([upright![4], upright![5], upright![6]].map((v) => Math.round((v ?? NaN) * 1e5) / 1e5)).toEqual([0, 1, 0]);
+    releaseTelemetry();
+  });
+
   it('draws a distant silhouette darker, not hazed away', () => {
     const course = placeCourse(
       input({
@@ -124,6 +201,36 @@ describe('placeCourse', () => {
     );
     const [styled] = course.sceneryInstancesFor('f01-hill-rolling@far');
     expect((styled as { haze: number }).haze).toBeLessThan(0);
+    releaseTelemetry();
+  });
+
+  it('keeps a tier-r span as its own landmark model where a kit bridge would stand in (#1344)', () => {
+    const telemetry = createTelemetry(() => undefined);
+    placeCourse(
+      input({
+        telemetry,
+        opts: { route: sceneryRoute({ courseId: '142' }) as never, routeId: 'charles' },
+        // The OSM strip's waterline at the Weeks Footbridge on the Charles demo.
+        waterEdgesForProgress: () => ({ left: 53.9, right: 53.9 }) as never,
+        placementsRegistry: {
+          $schemaVersion: 2,
+          placements: {
+            '142': [{
+              modelId: 'r-142-weeks-footbridge',
+              assetPath: '/assets/scenery/tier-r/142/r-142-weeks-footbridge.glb',
+              distanceAlongRouteMeters: 1000,
+              bankSide: 'centre',
+              lateralOffsetMeters: 0,
+              orientationDegrees: 0,
+              scale: 1.5,
+            }],
+          },
+        } as never,
+      }),
+    );
+    const weeks = telemetry.scenery.composed.find((p) => p.modelId === 'r-142-weeks-footbridge');
+    expect(weeks?.kind).toBe('span');
+    expect((telemetry.route.spans ?? []).some((s) => s.id === 'r-142-weeks-footbridge')).toBe(true);
     releaseTelemetry();
   });
 

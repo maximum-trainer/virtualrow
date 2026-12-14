@@ -35,7 +35,7 @@ describe('buildWaterStrip', () => {
 
   describe('curve-aligned strip', () => {
     const sKey = (xs: number[], ys: number[], zs: number[]) =>
-      xs.map((_, i) => `${xs[i].toFixed(2)}|${ys[i].toFixed(2)}|${zs[i].toFixed(2)}`).join(';');
+      xs.map((_, i) => `${xs[i]!.toFixed(2)}|${ys[i]!.toFixed(2)}|${zs[i]!.toFixed(2)}`).join(';');
 
     it('bends with a curved route — left and right vertices sit perpendicular to the local tangent', () => {
       // 90° arc in the XZ plane around origin at radius 100.
@@ -57,10 +57,10 @@ describe('buildWaterStrip', () => {
         const rz = positions[o + 5];
         // Midpoint of the strip must sit on the curve.
         const smp = curve.sample(i / 8);
-        expect((lx + rx) / 2).toBeCloseTo(smp.position[0], 3);
-        expect((lz + rz) / 2).toBeCloseTo(smp.position[2], 3);
+        expect((lx! + rx!) / 2).toBeCloseTo(smp.position[0]!, 3);
+        expect((lz! + rz!) / 2).toBeCloseTo(smp.position[2]!, 3);
         // Edge-to-edge chord equals full width (= 2 × halfWidth), to within the arc's own curvature error.
-        const chord = Math.hypot(rx - lx, rz - lz);
+        const chord = Math.hypot(rx! - lx!, rz! - lz!);
         expect(chord).toBeGreaterThan(19.9);
         expect(chord).toBeLessThan(20.1);
       }
@@ -77,8 +77,8 @@ describe('buildWaterStrip', () => {
       expect([indices[3], indices[4], indices[5]]).toEqual([1, 3, 2]);
       // Different output than a null-curve smoke run would produce.
       const smoke = buildWaterStrip(null, { divisions: 4, halfWidth: 20, length: 200 });
-      expect(sKey([positions[0]], [positions[1]], [positions[2]]))
-        .toBe(sKey([smoke.positions[0]], [smoke.positions[1]], [smoke.positions[2]]));
+      expect(sKey([positions[0]!], [positions[1]!], [positions[2]!]))
+        .toBe(sKey([smoke.positions[0]!], [smoke.positions[1]!], [smoke.positions[2]!]));
     });
 
     it('applies asymmetric per-progress widths from edgesForProgress', () => {
@@ -90,16 +90,16 @@ describe('buildWaterStrip', () => {
       // At t=0: left=5, right=25 → width 30 but centred around curve midpoint.
       // Perp for a straight −Z curve is (−1, 0, 0): left edge is at +X direction, right at −X.
       // The implementation uses point − perp*left on one side and point + perp*right on the other, so:
-      const chord0 = Math.hypot(positions[3] - positions[0], positions[5] - positions[2]);
+      const chord0 = Math.hypot(positions[3]! - positions[0]!, positions[5]! - positions[2]!);
       expect(chord0).toBeCloseTo(30, 3);
-      const chord1 = Math.hypot(positions[12 + 3] - positions[12], positions[12 + 5] - positions[12 + 2]);
+      const chord1 = Math.hypot(positions[12 + 3]! - positions[12]!, positions[12 + 5]! - positions[12 + 2]!);
       expect(chord1).toBeCloseTo(30, 3);
       // Asymmetric shores shift the water's visible centre off the GPS curve
       // (midpoint = curve + perp * (right − left) / 2), which mirrors
       // routeEnrichmentService.getWaterEdgesSceneUnitsForProgress's intent:
       // the route need not run down the water's middle. At t=0 left=5,
       // right=25, perp = (−1, 0, 0), so midpoint x = +10.
-      expect((positions[0] + positions[3]) / 2).toBeCloseTo(10, 3);
+      expect((positions[0]! + positions[3]!) / 2).toBeCloseTo(10, 3);
     });
   });
 

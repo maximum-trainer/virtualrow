@@ -32,14 +32,14 @@ export const ssrStepDistance = (i: number): number =>
   (SSR_FIRST_STEP_M * (Math.pow(SSR_GROWTH, i + 1) - 1)) / (SSR_GROWTH - 1);
 
 const mulPoint = (m: Mat4, p: Vec3): [number, number, number, number] => [
-  m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
-  m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
-  m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
-  m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15],
+  m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!,
+  m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!,
+  m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!,
+  m[3]! * p[0] + m[7]! * p[1] + m[11]! * p[2] + m[15]!,
 ];
 
 /** Distance in front of the camera for an NDC depth, with WebGPU's 0..1 depth and `proj` (column-major). */
-export const linearDepth = (proj: Mat4, ndcDepth: number): number => proj[14] / (ndcDepth + proj[10]);
+export const linearDepth = (proj: Mat4, ndcDepth: number): number => proj[14]! / (ndcDepth + proj[10]!);
 
 /**
  * March from `origin` along unit `dir`. `sceneDepth(u, v)` is the NDC depth
@@ -59,10 +59,10 @@ export const ssrMarch = (
     const c = mulPoint(viewProj, q);
     if (c[3] <= 1e-4) return null;
     const ndc = [c[0] / c[3], c[1] / c[3], c[2] / c[3]];
-    if (Math.abs(ndc[0]) > 1 || Math.abs(ndc[1]) > 1 || ndc[2] > 1) return null;
-    const u = ndc[0] * 0.5 + 0.5;
-    const v = 0.5 - ndc[1] * 0.5;
-    const behind = linearDepth(proj, ndc[2]) - linearDepth(proj, sceneDepth(u, v));
+    if (Math.abs(ndc[0]!) > 1 || Math.abs(ndc[1]!) > 1 || ndc[2]! > 1) return null;
+    const u = ndc[0]! * 0.5 + 0.5;
+    const v = 0.5 - ndc[1]! * 0.5;
+    const behind = linearDepth(proj, ndc[2]!) - linearDepth(proj, sceneDepth(u, v));
     if (behind > 0 && behind < SSR_THICKNESS_M) {
       const edge = Math.min(u, 1 - u, v, 1 - v) / SSR_EDGE_FADE;
       const weight = Math.max(0, Math.min(1, edge)) * (1 - i / SSR_STEPS);

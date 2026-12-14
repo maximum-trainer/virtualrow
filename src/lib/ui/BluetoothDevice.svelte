@@ -12,7 +12,17 @@
 <script lang="ts">
   import type { BluetoothDeviceState, PM5Data } from '../types/index';
   import { bluetoothService } from '../adapters/bluetoothService';
+  import DragFactorHint from './DragFactorHint.svelte';
   import './BluetoothDevice.css';
+
+  interface Props {
+    /** #1147 FR2 — picks the recommended drag factor range. */
+    gender?: 'male' | 'female' | undefined;
+    /** #1147 FR2 — the last saved row's drag factor, shown until the PM5 answers. */
+    lastDragFactor?: number | null;
+  }
+
+  let { gender, lastDragFactor = null }: Props = $props();
 
   let deviceState = $state<BluetoothDeviceState>({ isConnected: false });
   let isConnecting = $state(false);
@@ -155,6 +165,10 @@
         </div>
       {/if}
     </div>
+  {/if}
+
+  {#if deviceState.isConnected}
+    <DragFactorHint {gender} {lastDragFactor} />
   {/if}
 
   {#if deviceState.error}

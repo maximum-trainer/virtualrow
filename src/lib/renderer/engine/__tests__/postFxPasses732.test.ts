@@ -120,8 +120,8 @@ describe('temporally adapted auto-exposure (#732 FR2)', () => {
     handle.pass.encode(ctxAt(device, 10, []));
     handle.pass.encode(ctxAt(device, 10.5, []));
     expect(writes[0]).toEqual([0, 1]);
-    expect(writes[1][0]).toBeCloseTo(0.5, 6);
-    expect(writes[1][1]).toBe(0);
+    expect(writes[1]![0]).toBeCloseTo(0.5, 6);
+    expect(writes[1]![1]).toBe(0);
     handle.dispose();
   });
 });

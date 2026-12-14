@@ -139,7 +139,7 @@ describe('oarSplashParticles (#571 slice)', () => {
     updateOarSplash(s, 0, 0, 0, 0.05, true, 0.016);
     const stride = OAR_SPLASH_FLOATS_PER_PARTICLE;
     const kinds: number[] = [];
-    for (let i = 0; i < s.spawnCount; i += 1) kinds.push(s.pool[i * stride + 8]);
+    for (let i = 0; i < s.spawnCount; i += 1) kinds.push(s.pool[i * stride + 8]!);
     expect(kinds.filter((k) => k === OAR_SPLASH_KIND_RING)).toHaveLength(2);
     expect(kinds.filter((k) => k === OAR_SPLASH_KIND_DROP)).toHaveLength(OAR_SPLASH_DROPS_PER_BLADE * 2);
     for (let i = 0; i < s.spawnCount; i += 1) {
@@ -166,7 +166,7 @@ describe('oarSplashParticles (#571 slice)', () => {
     const stride = OAR_SPLASH_FLOATS_PER_PARTICLE;
     for (let i = 0; i < s.size; i += 1) {
       const b = i * stride;
-      if (s.pool[b + 4] <= 0 || s.pool[b + 8] !== OAR_SPLASH_KIND_DROP) continue;
+      if (s.pool[b + 4]! <= 0 || s.pool[b + 8] !== OAR_SPLASH_KIND_DROP) continue;
       expect(s.pool[b + 5]).toBeLessThanOrEqual(OAR_SPLASH_DROP_MAX_SIZE_METRES);
     }
   });
@@ -199,7 +199,7 @@ describe('oarSplashParticles — recovery drips (#1165 FR5)', () => {
     let n = 0;
     for (let i = 0; i < s.size; i += 1) {
       const b = i * stride;
-      if (s.pool[b + 4] <= 0) continue;
+      if (s.pool[b + 4]! <= 0) continue;
       if (s.pool[b + 8] === OAR_SPLASH_KIND_DRIP) n += 1;
     }
     return n;
@@ -237,7 +237,7 @@ describe('oarSplashParticles — recovery drips (#1165 FR5)', () => {
       const p = s.pool.subarray(i * stride, (i + 1) * stride);
       expect(p[8]).toBe(OAR_SPLASH_KIND_DRIP);
       expect(p[1]).toBeGreaterThan(WATER_SURFACE_Y);
-      const near = (x: number, z: number) => Math.hypot(p[0] - x, p[2] - z) <= OAR_DRIP_SPREAD_METRES;
+      const near = (x: number, z: number) => Math.hypot(p[0]! - x, p[2]! - z) <= OAR_DRIP_SPREAD_METRES;
       if (near(TIPS.portX, TIPS.portZ)) port += 1;
       else if (near(TIPS.stbdX, TIPS.stbdZ)) stbd += 1;
     }

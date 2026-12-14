@@ -9,13 +9,13 @@ describe('sceneryFootprints.generated mirrors manifest.json', () => {
   const models = (manifest as { models: Record<string, { footprint?: unknown }> }).models;
 
   it('has one entry for every manifest model that carries a footprint', () => {
-    const withFootprint = Object.keys(models).filter((id) => models[id].footprint).sort();
+    const withFootprint = Object.keys(models).filter((id) => models[id]!.footprint).sort();
     expect(Object.keys(SCENERY_FOOTPRINTS).sort()).toEqual(withFootprint);
   });
 
   it('copies each footprint verbatim', () => {
     for (const [id, footprint] of Object.entries(SCENERY_FOOTPRINTS)) {
-      expect(footprint, id).toEqual(models[id].footprint);
+      expect(footprint, id).toEqual(models[id]!.footprint);
     }
   });
 

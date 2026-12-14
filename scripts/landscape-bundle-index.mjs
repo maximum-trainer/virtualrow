@@ -6,15 +6,36 @@
 // rownative file, how big it is on the wire, and whether it has a traced
 // centreline and a landscape record. For people and tools; the app fetches a
 // course's own file and never reads the index.
+//
+// #1327 FR1 / FR3, with `--catalogue <rownative-index.json>`:
+//   - `missing` names every established course with no bundle, and why
+//     (the failure reason from the shard reports passed with `--reports`);
+//   - `--prune` first deletes the bundle and chunks of every course that is
+//     no longer in the catalogue.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const dir = process.argv[2];
-if (!dir) {
-  console.error('usage: node scripts/landscape-bundle-index.mjs <dir>');
+import { catalogueIds, missingBundles, prunableFiles } from './landscapeCatalogue.mjs';
+
+const argv = process.argv.slice(2);
+const dir = argv[0];
+if (!dir || dir.startsWith('--')) {
+  console.error('usage: node scripts/landscape-bundle-index.mjs <dir> [--catalogue <file>] [--prune] [--reports <report.json>...]');
   process.exit(2);
+}
+const flag = (name) => argv.indexOf(name);
+const cataloguePath = flag('--catalogue') > 0 ? argv[flag('--catalogue') + 1] : null;
+const prune = flag('--prune') > 0;
+const reportPaths = flag('--reports') > 0 ? argv.slice(flag('--reports') + 1).filter((a) => !a.startsWith('--')) : [];
+const catalogue = cataloguePath ? catalogueIds(JSON.parse(readFileSync(cataloguePath, 'utf8'))) : null;
+
+// FR3 — a course that left the catalogue takes its bundle and chunks with it.
+if (catalogue && prune) {
+  const gone = prunableFiles(readdirSync(dir), catalogue);
+  for (const name of gone) rmSync(join(dir, name));
+  if (gone.length > 0) console.log(`pruned ${gone.length} file(s) of courses no longer in the catalogue: ${gone.join(', ')}`);
 }
 
 const courses = {};
@@ -32,6 +53,9 @@ for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== '
       gzBytes: gzipSync(text).length,
       waterway: bundle.waterway !== null,
       landscape: bundle.landscape !== null,
+      // Dan 12-13: a bundle baked while Open-Meteo was down has none, and the
+      // client then asks Open-Meteo live. The error log lists them.
+      elevation: Array.isArray(bundle.elevation) && bundle.elevation.length > 0,
       ...(bundle.trimmed ? { trimmed: bundle.trimmed } : {}),
       ...(bundle.chunks ? { chunks: chunkCount(bundle.courseId) } : {}),
     };
@@ -40,5 +64,18 @@ for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== '
   }
 }
 const schemaVersion = Number(/v(\d+)\/?$/.exec(dir)?.[1] ?? 1);
-writeFileSync(join(dir, 'index.json'), `${JSON.stringify({ schemaVersion, writtenAt: new Date().toISOString(), courses }, null, 1)}\n`);
-console.log(`index.json: ${Object.keys(courses).length} course(s)`);
+// FR1 — the catalogue courses with no bundle, each with a reason.
+const reports = reportPaths.flatMap((path) => {
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+});
+const missing = catalogue ? missingBundles(catalogue, Object.keys(courses), reports) : undefined;
+writeFileSync(
+  join(dir, 'index.json'),
+  `${JSON.stringify({ schemaVersion, writtenAt: new Date().toISOString(), ...(catalogue ? { catalogue: catalogue.length } : {}), courses, ...(missing ? { missing } : {}) }, null, 1)}\n`,
+);
+console.log(`index.json: ${Object.keys(courses).length} course(s)${missing ? `, ${Object.keys(missing).length} of ${catalogue.length} catalogue course(s) missing` : ''}`);

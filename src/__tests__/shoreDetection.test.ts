@@ -12,7 +12,7 @@ const at = (x: number, y: number) => toCoordinate({ x, y });
 
 const ringOf = (points: Array<[number, number]>) => {
   const ring = points.map(([x, y]) => at(x, y));
-  return [...ring, ring[0]].map(({ lat, lng }) => ({ lat, lon: lng }));
+  return [...ring, ring[0]!].map(({ lat, lng }) => ({ lat, lon: lng }));
 };
 
 const way = (id: number, points: Array<[number, number]>, tags: Record<string, string>): OverpassElement => ({
@@ -93,8 +93,8 @@ describe('shoreDetection — open water (D20)', () => {
   it('reports no shore on a side where none is within the ray limit', () => {
     const lake = way(2, [[-15, -100], [5000, -100], [5000, 1100], [-15, 1100]], { natural: 'water' });
     const detection = detectRoute(routeUpChannel, buildWaterMask([lake]), { maxRayMeters: 500 });
-    expect(detection.samples[5].leftShoreMeters).toBeCloseTo(15, 0);
-    expect(detection.samples[5].rightShoreMeters).toBeNull();
+    expect(detection.samples[5]!.leftShoreMeters).toBeCloseTo(15, 0);
+    expect(detection.samples[5]!.rightShoreMeters).toBeNull();
   });
 });
 
@@ -134,7 +134,7 @@ describe('shoreDetection — samples on land (D21)', () => {
     const detection = detectRoute(drifting, buildWaterMask([narrow]), { landToleranceMeters: 15 });
     expect(detection.summary.land).toBe(0);
     expect(detection.samples[0]).toMatchObject({ kind: 'water', featureId: 'way/5', driftMeters: expect.any(Number) });
-    expect(detection.samples[0].driftMeters).toBeCloseTo(10, 0);
+    expect(detection.samples[0]!.driftMeters).toBeCloseTo(10, 0);
   });
 
   it('counts a sample past the tolerance as land, with no shore distances', () => {

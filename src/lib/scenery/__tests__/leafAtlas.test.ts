@@ -23,7 +23,7 @@ describe('paintLeafAtlas (#591-fu P1a)', () => {
     const pixels = paintLeafAtlas();
     let low = 0, high = 0;
     for (let i = 3; i < pixels.length; i += 4) {
-      if (pixels[i] < 150) low += 1;
+      if (pixels[i]! < 150) low += 1;
       else high += 1;
     }
     // Both bins should have real counts — alpha varies between leaf
@@ -45,8 +45,8 @@ describe('paintLeafAtlas (#591-fu P1a)', () => {
       for (let y = 0; y < LEAF_ATLAS_SIZE; y += 1) {
         for (let x = xStart; x < xEnd; x += 1) {
           const i = (y * LEAF_ATLAS_SIZE + x) * 4;
-          r += pixels[i];
-          a += pixels[i + 3];
+          r += pixels[i]!;
+          a += pixels[i + 3]!;
           n += 1;
         }
       }

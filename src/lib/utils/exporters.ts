@@ -54,13 +54,21 @@ function escapeXml(value: string): string {
 /**
  * Convert a session ID to a deterministic numeric serial:
  *  - Numeric IDs (e.g. `Date.now()` strings) are parsed as integers.
- *  - Non-numeric IDs are converted by summing UTF-16 code units.
+ *  - Non-numeric IDs (the `crypto.randomUUID()` ids sessions get since
+ *    #1147 FR4) are hashed with 32-bit FNV-1a over their UTF-16 code units.
+ *    A plain sum of code units gave every UUID a serial within a few hundred
+ *    of every other, so two rows' FIT files could share one.
  *
  * Exported separately so callers and tests can verify the mapping.
  */
 export function sessionIdToSerialNumber(id: string): number {
   if (/^\d+$/.test(id)) return parseInt(id, 10);
-  return id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
 }
 
 /** Sanitise a name into a URL-safe slug for filenames. */

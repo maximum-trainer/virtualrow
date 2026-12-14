@@ -23,6 +23,8 @@
   import ConditionsPicker from './ConditionsPicker.svelte';
   import SeasonPicker from './SeasonPicker.svelte';
   import WaterStatePicker from './WaterStatePicker.svelte';
+  import SpeedModePicker from './SpeedModePicker.svelte';
+  import type { SpeedMode } from '../domain/onWaterMode';
   import type { WaterState } from './waterStateStore.svelte';
   import SoundPicker from './SoundPicker.svelte';
   import type { Season, SeasonChoice } from './seasonChoiceStore.svelte';
@@ -64,6 +66,11 @@
      */
     waterStateChoice?: WaterState;
     onWaterStateChange?: (choice: WaterState) => void;
+    /** #1145 FR2 — Erg / On-water boat speed. Omitted hides the picker. */
+    speedMode?: SpeedMode;
+    classFactor?: number;
+    onSpeedModeChange?: (mode: SpeedMode) => void;
+    onClassFactorChange?: (factor: number) => void;
     /** Sound picker: on/off + volume for the row (#1006 item 3). */
     soundEnabled: boolean;
     soundVolume: number;
@@ -101,6 +108,10 @@
     onSeasonChange,
     waterStateChoice = 'flat',
     onWaterStateChange = () => {},
+    speedMode,
+    classFactor = 0.86,
+    onSpeedModeChange = () => {},
+    onClassFactorChange = () => {},
     soundEnabled,
     soundVolume,
     onSoundToggle,
@@ -393,6 +404,12 @@
       <section class="route-config-dialog__section">
         <WaterStatePicker choice={waterStateChoice} onChange={onWaterStateChange} />
       </section>
+
+      {#if speedMode}
+        <section class="route-config-dialog__section">
+          <SpeedModePicker mode={speedMode} {classFactor} onModeChange={onSpeedModeChange} onFactorChange={onClassFactorChange} />
+        </section>
+      {/if}
 
       <section class="route-config-dialog__section">
         <SoundPicker

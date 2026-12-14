@@ -14,14 +14,14 @@ const lake: LakeOutline = { outer: square(-200, -200, 200, 200), holes: [square(
 
 type Tri = [[number, number, number], [number, number, number], [number, number, number]];
 const triangles = (g: ReturnType<typeof buildLakeShore>): Tri[] => {
-  const v = (i: number): [number, number, number] => [g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]];
+  const v = (i: number): [number, number, number] => [g.positions[i * 3]!, g.positions[i * 3 + 1]!, g.positions[i * 3 + 2]!];
   const out: Tri[] = [];
-  for (let t = 0; t < g.indices.length; t += 3) out.push([v(g.indices[t]), v(g.indices[t + 1]), v(g.indices[t + 2])]);
+  for (let t = 0; t < g.indices.length; t += 3) out.push([v(g.indices[t]!), v(g.indices[t + 1]!), v(g.indices[t + 2]!)]);
   return out;
 };
 const covers = (g: ReturnType<typeof buildLakeShore>, x: number, z: number) =>
   triangles(g).some(([a, b, c]) => {
-    const side = (p: number[], q: number[]) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]);
+    const side = (p: number[], q: number[]) => (q[0]! - p[0]!) * (z - p[2]!) - (q[2]! - p[2]!) * (x - p[0]!);
     const [d1, d2, d3] = [side(a, b), side(b, c), side(c, a)];
     return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
   });
@@ -36,7 +36,7 @@ describe('lake shore (#745 FR2)', () => {
       expect(ny).toBeGreaterThan(0);
     }
     let maxX = -Infinity;
-    for (let i = 0; i < shore.positions.length; i += 3) maxX = Math.max(maxX, shore.positions[i]);
+    for (let i = 0; i < shore.positions.length; i += 3) maxX = Math.max(maxX, shore.positions[i]!);
     expect(maxX).toBeCloseTo(200 + LAKE_SHORE_WIDTH_METRES * Math.SQRT2 * Math.SQRT1_2, 0);
     expect(covers(shore, 0, 0)).toBe(false);
     expect(covers(shore, 215, 0)).toBe(true);

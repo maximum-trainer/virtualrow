@@ -65,6 +65,13 @@ export interface BuildingTierCaps {
    */
   drawSceneryHq: boolean;
   /**
+   * #1184 FR1 — metres out to which kit trees draw their far rung
+   * (`<id>.far.glb`) past the mesh distance; 0 draws none. Medium 1 500 m,
+   * high and extra-high 2 000 m. Density stays at today's (Dan, 12-12):
+   * the same placed trees, only drawn further.
+   */
+  farTreeMetres: number;
+  /**
    * Whether the HQ rung also casts shadows. Extra-high only: on `high` the
    * near cells cast from LOD0, which keeps the shadow cost flat along a
    * route (#727) while the lit geometry is still the HQ file.
@@ -179,6 +186,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: false,
     drawDof: false,
     drawSceneryHq: false,
+    farTreeMetres: 0,
     shadowSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
@@ -218,6 +226,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: false,
     drawDof: false,
     drawSceneryHq: false,
+    farTreeMetres: 0,
     shadowSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
@@ -257,6 +266,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: false,
     drawDof: false,
     drawSceneryHq: false,
+    farTreeMetres: 1500,
     shadowSceneryHq: false,
     drawAutoExposure: false,
     drawChromaticAberration: false,
@@ -296,6 +306,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: true,
     drawDof: false,
     drawSceneryHq: true,
+    farTreeMetres: 2000,
     shadowSceneryHq: false,
     drawAutoExposure: true,
     drawChromaticAberration: false,
@@ -335,6 +346,7 @@ const CAPS: Record<PerformanceTier, BuildingTierCaps> = {
     drawSsao: true,
     drawDof: true,
     drawSceneryHq: true,
+    farTreeMetres: 2000,
     shadowSceneryHq: true,
     drawAutoExposure: true,
     drawChromaticAberration: false,

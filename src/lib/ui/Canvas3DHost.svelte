@@ -22,6 +22,7 @@
     RideFrame,
     RideGhostMarker,
     RideGhostLabel,
+    RideRemoteLabel,
     RideRendererOptions,
     RideViewportInsets,
   } from './rideCanvas';
@@ -203,6 +204,7 @@
   // #1191 FR6 — per-slot labels for every ghost within 150 m, drawn as
   // small chips over the canvas.
   let ghostLabels = $state<readonly RideGhostLabel[]>([]);
+  let remoteLabels = $state<readonly RideRemoteLabel[]>([]);
 
   const setBackend = (next: CanvasBackend, reason?: string): void => {
     const changed = backend !== next;
@@ -265,6 +267,9 @@
           onGhostLabels: (ls: readonly RideGhostLabel[]) => {
             if (mine === generation) ghostLabels = ls;
           },
+          onRemoteLabels: (ls: readonly RideRemoteLabel[]) => {
+            if (mine === generation) remoteLabels = ls;
+          },
           onLoadPhase: (phase: string, status: 'done' | 'failed' | 'streaming') => {
             if (mine === generation) onLoadPhase?.(phase, status);
           },
@@ -302,6 +307,7 @@
   const releaseCurrent = (): void => {
     ghostMarker = null;
     ghostLabels = [];
+    remoteLabels = [];
     currentHandle?.dispose();
     currentHandle = null;
     liveHandle = null;
@@ -417,6 +423,18 @@
       data-slot={label.slot}
       data-testid="ghost-label"
       style="left: {label.x}px; top: {label.y}px; --ghost-slot-color: {label.color};"
+      aria-hidden="true"
+    >
+      {label.text}
+    </div>
+  {/each}
+
+  <!-- #438 FR5 — a name chip per remote rower within ~200 m, fading with distance. -->
+  {#each remoteLabels as label (label.id)}
+    <div
+      class="remote-rower-label"
+      data-testid="remote-rower-label"
+      style="left: {label.x}px; top: {label.y}px; opacity: {label.opacity};"
       aria-hidden="true"
     >
       {label.text}

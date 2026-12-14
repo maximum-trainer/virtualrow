@@ -137,15 +137,15 @@ const profileFor = (kind: string): BuildingProfile =>
         : 'fallback';
 
 const openRing = (ring: readonly ScenePoint[]): ScenePoint[] => {
-  const closed = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1];
+  const closed = ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1];
   return closed ? ring.slice(0, -1) : [...ring];
 };
 
 const insideRing = (ring: readonly ScenePoint[], x: number, z: number): boolean => {
   let inside = false;
   for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
-    const [xa, za] = ring[a];
-    const [xb, zb] = ring[b];
+    const [xa, za] = ring[a]!;
+    const [xb, zb] = ring[b]!;
     if (za > z !== zb > z && x < xa + ((z - za) * (xb - xa)) / (zb - za)) inside = !inside;
   }
   return inside;

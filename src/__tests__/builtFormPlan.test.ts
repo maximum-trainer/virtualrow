@@ -95,7 +95,7 @@ describe('planBuiltForm (#765)', () => {
     expect(city).toHaveLength(5);
     expect(city.every((s) => s.scale === 2.5 && Math.abs(s.x - 1800) < 1)).toBe(true);
     // Across the line of sight: local X runs north-south.
-    expect(Math.abs(Math.cos(city[0].yaw))).toBeLessThan(1e-6);
+    expect(Math.abs(Math.cos(city[0]!.yaw))).toBeLessThan(1e-6);
     expect(out.skylines.filter((s) => s.x < 0)).toHaveLength(1);
     // The town inside the near band gets no skyline: its buildings are drawn.
     expect(out.skylines.some((s) => Math.abs(s.x - 300) < 1)).toBe(false);
@@ -114,9 +114,9 @@ describe('planBuiltForm (#765)', () => {
     const out = plan(form({ landmarks: [{ kind: 'church', heightM: 45, x: at[0], z: at[1] }] }));
     expect(out.landmarks).toHaveLength(1);
     const l = out.landmarks[0];
-    expect(Math.hypot(l.x - at[0], l.z - at[1])).toBeLessThan(15);
-    expect(l.id).toBe(LANDMARK_MODELS.church.id);
-    expect(l.scale * LANDMARK_MODELS.church.top).toBeCloseTo(45, 5);
+    expect(Math.hypot(l!.x - at[0], l!.z - at[1])).toBeLessThan(15);
+    expect(l!.id).toBe(LANDMARK_MODELS.church.id);
+    expect(l!.scale * LANDMARK_MODELS.church.top).toBeCloseTo(45, 5);
     expect(out.summary.landmarks).toBe(1);
   });
 
@@ -134,7 +134,7 @@ describe('planBuiltForm (#765)', () => {
       { maxLandmarks: 2 },
     );
     expect(out.landmarks.map((l) => l.kind)).toEqual(['mast', 'water_tower']);
-    expect(out.landmarks[1].height).toBe(LANDMARK_MODELS.water_tower.defaultHeight);
+    expect(out.landmarks[1]!.height).toBe(LANDMARK_MODELS.water_tower.defaultHeight);
   });
 
   it('stands skylines and landmarks on the drawn hills, never above them (FR5)', () => {
@@ -147,7 +147,7 @@ describe('planBuiltForm (#765)', () => {
       { grid, relief: [hill] },
     );
     // On the hill: the terrain's 80 m, under the landform's 120 m top.
-    expect(out.skylines[0].y).toBeCloseTo(80, 5);
+    expect(out.skylines[0]!.y).toBeCloseTo(80, 5);
     expect(out.landmarks.find((l) => l.x > 0)!.y).toBeCloseTo(80, 5);
     // Off any landform: on the flat ground.
     expect(out.landmarks.find((l) => l.x < 0)!.y).toBe(0);

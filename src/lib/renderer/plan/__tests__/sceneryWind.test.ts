@@ -27,6 +27,7 @@ describe('swayKindFor (#1146 FR1)', () => {
     expect(swayKindFor('f20-reed-stand.lod1')).toBe('plant');
     expect(swayKindFor('d-nl-06-reed-bank-edge')).toBe('plant');
     expect(swayKindFor('f18-grass-tuft-clump.lod0_hq')).toBe('plant');
+    expect(swayKindFor('e11-reed-bed-clump.far')).toBe('plant'); // #1184 FR1 far rung suffix
     expect(swayKindFor('r-102-fish-creek-cattail-margin')).toBe('plant');
     expect(swayKindFor('a12-regatta-flagpole')).toBe('flag');
     expect(swayKindFor('e04-english-oak')).toBe('crown');

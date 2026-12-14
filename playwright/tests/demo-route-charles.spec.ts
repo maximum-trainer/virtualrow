@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/crash-watch';
 
+
 /**
  * #1203 — bundled demo route is rownative course 142 (Charles River — DeWolfe
  * to Soldiers Field Rev F). A signed-out guest row must not reach any map /
@@ -15,6 +16,8 @@ import { test, expect } from '../fixtures/crash-watch';
 const FORBIDDEN_HOSTS = [
   /^https:\/\/overpass-api\.de\//,
   /^https:\/\/overpass\.kumi\.systems\//,
+  /^https:\/\/maps\.vk\.com\/osm\/tools\/overpass\//,
+  /^https:\/\/overpass\.atownsend\.org\.uk\//,
   /^https:\/\/api\.open-meteo\.com\//,
   /^https:\/\/api\.opentopodata\.org\//,
   /^https:\/\/tile\.openstreetmap\.org\//,

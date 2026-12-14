@@ -60,16 +60,16 @@ describe('RownativeRouteImport.svelte', () => {
       opts?.tracedOnly ? courses.filter((c) => c.hasPath) : courses,
     );
     const rownative = overrides.rownativeService as unknown as Record<string, unknown>;
-    rownative.searchCourses = search;
-    rownative.getCourseIndex = vi.fn(async () => courses);
+    rownative['searchCourses'] = search;
+    rownative['getCourseIndex'] = vi.fn(async () => courses);
     const { container } = render(RownativeImportHarness, { overrides, onRouteImported: vi.fn() });
 
     await fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     await waitFor(() => expect(container.querySelectorAll('.rownative-result')).toHaveLength(2));
     const chips = container.querySelectorAll('.badge-traced-path');
     expect(chips).toHaveLength(1);
-    expect(chips[0].closest('.rownative-result')?.textContent).toContain('Heerenveen');
-    expect(chips[0].textContent).toContain('traced path');
+    expect(chips[0]!.closest('.rownative-result')?.textContent).toContain('Heerenveen');
+    expect(chips[0]!.textContent).toContain('traced path');
 
     await fireEvent.click(screen.getByLabelText('Only courses with a traced path'));
     await waitFor(() => expect(container.querySelectorAll('.rownative-result')).toHaveLength(1));

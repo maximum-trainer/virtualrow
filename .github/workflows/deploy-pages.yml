@@ -87,7 +87,7 @@ jobs:
           for _ in $(seq 1 30); do
             sleep 10
             if [ "$tagged" = true ]; then
-              filter="[.[] | select(.displayTitle | endswith(\"($DISPATCH_ID)\"))][0].databaseId // empty"
+              filter="[.[] | select(.displayTitle | endswith(\" $DISPATCH_ID)\"))][0].databaseId // empty"
             else
               filter="[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | .[0].databaseId // empty"
             fi

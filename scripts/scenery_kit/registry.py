@@ -22,6 +22,8 @@ from .tier_w import (  # noqa: F401
     w09,
     w10,
     w11,
+    w12,
+    w13,
 )
 from .tier_a import (  # noqa: F401
     a01,
@@ -58,6 +60,8 @@ from .tier_c import (  # noqa: F401
     c06,
     c07,
     c08,
+    c09,
+    c10,
 )
 from .tier_f import (  # noqa: F401
     f01,
@@ -270,6 +274,7 @@ MODELS.update({
     "c03-bridge-truss-steel": c03, "c04-bridge-rail-girder": c04,
     "c05-bridge-bascule": c05, "c06-bridge-foot-suspension": c06,
     "c07-bridge-dutch-lift": c07, "c08-bridge-cantilever": c08,
+    "c09-bridge-suspension-road": c09, "c10-bridge-cable-stayed": c10,
     "f05-bank-sheet-piling": f05, "f06-bank-sand-shelf": f06,
     "f07-bank-boulder-shore": f07, "f08-bank-pile-revetment": f08,
     "f09-bank-concrete-step": f09, "f10-ridge-rolling-meadow": f10,
@@ -378,7 +383,43 @@ MODELS.update({
     "w09-figure-shin": w09,
     "w10-bicycle": w10,
     "w11-scull-carried": w11,
+    "w12-figure-torso-coach": w12,
+    "w13-megaphone": w13,
 })
 
 # Models whose LOD1 is authored (`--lod lod1`) rather than simplified from LOD0.
 LOD1_MODELS = {"e30-woodland-block-broadleaved": e30_far, "e31-woodland-block-coniferous": e31_far}
+
+# #1323 — the approach ramps that join a bridge deck to the land.
+from .tier_c_ramps import (  # noqa: E402
+    c20,
+    c21,
+    c22,
+    c23,
+    c24,
+    c25,
+    c26,
+)
+
+MODELS.update({
+    "c20-ramp-road": c20, "c21-ramp-rail": c21, "c22-ramp-foot": c22,
+    "c23-ramp-steps": c23, "c24-ramp-pier": c24, "c25-ramp-abutment": c25,
+    "c26-ramp-embankment": c26,
+})
+
+# Hand-measured real-world landmarks that replace a generated tier-r model.
+from .tier_r import (  # noqa: E402
+    weeks_footbridge,
+    weeks_footbridge_166,
+)
+
+MODELS.update({
+    "r-142-weeks-footbridge": weeks_footbridge,
+    "r-166-weeks-footbridge": weeks_footbridge_166,
+})
+# Its LOD1 is authored: the simplifier declines it, and past 120 m the
+# balusters shimmer, so the far rung draws the parapet as a screen.
+LOD1_MODELS.update({
+    "r-142-weeks-footbridge": weeks_footbridge,
+    "r-166-weeks-footbridge": weeks_footbridge_166,
+})
