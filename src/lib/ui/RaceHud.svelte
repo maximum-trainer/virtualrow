@@ -43,19 +43,59 @@
   {/if}
   {#if store.mine?.excluded}
     <p class="race-call race-call--out" role="alert" data-testid="race-excluded">Excluded: two false starts</p>
-  {:else if store.phase === 'waiting' && store.myGoAtMs !== null}
+  {:else if store.phase === 'waiting' && store.started}
     <p class="race-call" role="status" data-testid="race-call">Go to the start · {store.countdownSeconds}</p>
   {:else if store.phase === 'attention'}
     <p class="race-call race-call--attention" role="status" data-testid="race-call">Attention…</p>
   {:else if store.phase === 'go' && store.serverNowMs < goShownUntil}
     <p class="race-call race-call--go" role="status" data-testid="race-call">Go!</p>
   {/if}
+  {#if !store.mine?.excluded && (store.phase === 'attention' || (store.phase === 'go' && store.serverNowMs < goShownUntil))}
+    <!-- #1411 (RR-14) FR4 — the start lights: red at "Attention", green at "Go". -->
+    <div class="race-light" data-testid="race-light" data-light={store.phase === 'go' ? 'green' : 'red'} aria-hidden="true">
+      <span class="race-light-lamp race-light-lamp--red" class:race-light-lamp--on={store.phase === 'attention'}></span>
+      <span class="race-light-lamp race-light-lamp--green" class:race-light-lamp--on={store.phase === 'go'}></span>
+    </div>
+  {/if}
+
+  {#if store.state === 'open' && store.entered}
+    <!-- #1411 FR1, FR2 — on the water before the start: who is ready, and the host's Start. -->
+    <div class="race-start-panel" data-testid="race-start-panel">
+      <p class="race-start-count" data-testid="race-ready-count">
+        {store.readyCrews.length} of {store.crews.length} crews ready{store.mine?.ready ? ' · you are ready' : ' · getting you ready…'}
+      </p>
+      {#if store.isHost}
+        <button type="button" class="race-start-button" disabled={!store.canStart} onclick={() => store.start()} data-testid="race-hud-start">Start the race</button>
+        {#if store.notReadyCrews.length > 0}
+          <p class="race-start-note" data-testid="race-hud-not-ready">Not ready: {store.notReadyCrews.map((c) => c.name).join(', ')}</p>
+        {/if}
+      {:else}
+        <p class="race-start-note">Waiting for the host to start the race.</p>
+      {/if}
+    </div>
+  {/if}
+  {#if store.isHost && store.started && store.goAtMs === null && !store.live.finished && !store.live.abandoned}
+    <!-- #1411 FR7 — called back before "Go", no penalty. -->
+    <div class="race-start-panel">
+      <button type="button" class="race-start-button" onclick={() => store.recall()} data-testid="race-hud-recall">Call the crews back</button>
+    </div>
+  {/if}
 
   {#if store.live.abandoned}
     <p class="race-notice" role="alert" data-testid="race-abandoned">The host called the race off.</p>
   {:else if store.notice?.kind === 'out'}
     <p class="race-notice" role="alert" data-testid="race-out">
-      {store.notice.outcome === 'dns' ? 'Did not start: no reading reached the race in time.' : 'Did not finish: no progress for 60 s.'}
+      {store.notice.notReady
+        ? 'Did not start: your crew was not ready when the host started.'
+        : store.notice.outcome === 'dns'
+          ? 'Did not start: no reading reached the race in time.'
+          : 'Did not finish: no progress for 60 s.'}
+    </p>
+  {:else if store.notice?.kind === 'recalled' && !store.started}
+    <p class="race-notice race-notice--link" role="status" data-testid="race-recalled">The host called the crews back. Wait for the start.</p>
+  {:else if store.notice?.kind === 'host-changed'}
+    <p class="race-notice race-notice--link" role="status" data-testid="race-host-changed">
+      {store.notice.mine ? 'The host left: you host this race now.' : `The host left: ${store.notice.name} hosts this race now.`}
     </p>
   {/if}
 
@@ -142,6 +182,43 @@
     color: #fff;
     font-size: 14px;
   }
+  .race-light {
+    position: absolute;
+    top: calc(30% - 76px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    display: flex;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.85);
+    pointer-events: none;
+  }
+  .race-light-lamp { width: 28px; height: 28px; border-radius: 50%; background: #334155; }
+  .race-light-lamp--red.race-light-lamp--on { background: #ef4444; box-shadow: 0 0 14px #ef4444; }
+  .race-light-lamp--green.race-light-lamp--on { background: #22c55e; box-shadow: 0 0 14px #22c55e; }
+  .race-start-panel {
+    position: absolute;
+    top: 7rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.8);
+    color: #fff;
+    font-size: 14px;
+    pointer-events: auto;
+  }
+  .race-start-count, .race-start-note { margin: 0; }
+  .race-start-note { font-size: 12px; opacity: 0.85; }
+  .race-start-button { min-height: 36px; padding: 4px 16px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.5); background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+  .race-start-button:disabled { opacity: 0.5; cursor: not-allowed; }
   .race-standings {
     position: absolute;
     top: 56px;

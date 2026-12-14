@@ -14,8 +14,15 @@ export const MAX_LANES = 6;
 export const MAX_HEAD_ENTRIES = 20;
 /** FR3 — head-race crews start 10 s apart. */
 export const HEAD_START_INTERVAL_S = 10;
-/** "Attention" is called this long before "Go". */
+/** "Attention" is called this long before "Go" when no interval was chosen (the default). */
 export const ATTENTION_LEAD_MS = 3000;
+/** #1411 (RR-14) FR3 — "Go to the start" lasts this long before "Attention". */
+export const GO_TO_START_MS = 10_000;
+/** #1411 FR3 — "Go" follows "Attention" after a server-chosen interval in this range. */
+export const GO_INTERVAL_MIN_MS = 2000;
+export const GO_INTERVAL_MAX_MS = 4000;
+/** #1411 FR5 — the hardest a crew can accelerate from a standing start, m/s². */
+export const STANDING_START_ACCEL = 4;
 /** FR1 — rowing more than this between "Attention" and "Go" is a false start. */
 export const FALSE_START_METRES = 1;
 /** FR1 — two false starts exclude the crew. */
@@ -223,12 +230,42 @@ export const estimateClockOffset = (probes: readonly ClockProbe[]): { offsetMs: 
 
 export type StartPhase = 'waiting' | 'attention' | 'go';
 
-/** Where the start sequence is at server time `serverNowMs`, for a "Go" at `goAtServerMs`. */
-export const startPhase = (goAtServerMs: number | null, serverNowMs: number): StartPhase => {
+/**
+ * Where the start sequence is at server time `serverNowMs`, for a "Go" at
+ * `goAtServerMs`. #1411 FR3 — with `attentionAtServerMs` the "Attention"
+ * starts there (the interval to "Go" varies); without it, ATTENTION_LEAD_MS
+ * before "Go".
+ */
+export const startPhase = (goAtServerMs: number | null, serverNowMs: number, attentionAtServerMs?: number | null): StartPhase => {
   if (goAtServerMs === null) return 'waiting';
   if (serverNowMs >= goAtServerMs) return 'go';
-  return serverNowMs >= goAtServerMs - ATTENTION_LEAD_MS ? 'attention' : 'waiting';
+  const attention = attentionAtServerMs ?? goAtServerMs - ATTENTION_LEAD_MS;
+  return serverNowMs >= attention ? 'attention' : 'waiting';
 };
+
+/**
+ * #1411 FR3 — the interval from "Attention" to "Go" for a uniform random
+ * `u` in [0, 1): GO_INTERVAL_MIN_MS to GO_INTERVAL_MAX_MS, so "Go" cannot
+ * be anticipated. Anything outside [0, 1] (or not a number) is clamped.
+ */
+export const goIntervalMs = (u: number): number => {
+  const k = Number.isFinite(u) ? Math.min(1, Math.max(0, u)) : 0.5;
+  return Math.round(GO_INTERVAL_MIN_MS + k * (GO_INTERVAL_MAX_MS - GO_INTERVAL_MIN_MS));
+};
+
+/** #1411 FR3 — an interval someone else chose, held to the allowed range. */
+export const clampGoInterval = (ms: number): number =>
+  Number.isFinite(ms) ? Math.min(GO_INTERVAL_MAX_MS, Math.max(GO_INTERVAL_MIN_MS, ms)) : ATTENTION_LEAD_MS;
+
+/**
+ * #1411 FR5 — the most metres a crew can show `t` seconds after "Go" from a
+ * standing start: ½·a·t² at STANDING_START_ACCEL, plus FALSE_START_METRES of slack.
+ */
+export const standingStartMaxMetres = (t: number): number =>
+  0.5 * STANDING_START_ACCEL * Math.max(0, t) ** 2 + FALSE_START_METRES;
+
+/** #1411 FR5 — the first reading after "Go" shows more than a standing start allows. */
+export const isFlyingStart = (t: number, metres: number): boolean => metres > standingStartMaxMetres(t);
 
 // ---------------------------------------------------------------- false starts
 

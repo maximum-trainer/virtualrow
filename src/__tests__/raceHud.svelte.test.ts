@@ -156,5 +156,43 @@ describe('RaceHud.svelte (#1143)', () => {
     const v = render(RaceHud, { store: s });
     expect(v.getByTestId('race-gap-time').textContent).toBe('+12.0 s on time at 250 m');
   });
+
+  it('#1411 (RR-14) FR3, FR4 — "Go to the start" counts to Attention; the light is red, then green at Go', async () => {
+    const s = await storeWith({ goAtMs: null, attentionAtMs: 10_000, crews: [crew('me')] }, 4_200);
+    const a = render(RaceHud, { store: s });
+    expect(a.getByTestId('race-call').textContent).toBe('Go to the start · 6');
+    expect(a.queryByTestId('race-light')).toBeNull();
+    a.unmount();
+    s.serverNowMs = 11_000;
+    const b = render(RaceHud, { store: s });
+    expect(b.getByTestId('race-call').textContent).toContain('Attention');
+    expect(b.getByTestId('race-light').dataset['light']).toBe('red');
+    b.unmount();
+    s.live = { ...s.live!, goAtMs: 12_400 };
+    s.serverNowMs = 12_500;
+    expect(render(RaceHud, { store: s }).getByTestId('race-light').dataset['light']).toBe('green');
+  });
+
+  it('#1411 FR1, FR2 — on the water before the start: who is ready, and the host starts from here', async () => {
+    const s = await storeWith(
+      { goAtMs: null, hostId: 'me', crews: [crew('me', { ready: true }), crew('b', { ready: true }), crew('c', { ready: false })] },
+      1_000,
+      race({ state: 'open', goAtMs: null, hostId: 'me', entries: [{ id: 'me', name: 'ME', scullClass: null, category: null, lane: null, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: null, adjustedSeconds: null }] }),
+    );
+    const start = vi.spyOn(s, 'start');
+    const v = render(RaceHud, { store: s });
+    expect(v.getByTestId('race-ready-count').textContent?.trim()).toBe('2 of 3 crews ready · you are ready');
+    expect(v.getByTestId('race-hud-not-ready').textContent).toBe('Not ready: C');
+    await fireEvent.click(v.getByTestId('race-hud-start'));
+    expect(start).toHaveBeenCalled();
+  });
+
+  it('#1411 FR7 — the host can call the crews back while Go is not yet set', async () => {
+    const s = await storeWith({ goAtMs: null, attentionAtMs: 10_000, hostId: 'me', crews: [crew('me')] }, 5_000);
+    const recall = vi.spyOn(s, 'recall');
+    const v = render(RaceHud, { store: s });
+    await fireEvent.click(v.getByTestId('race-hud-recall'));
+    expect(recall).toHaveBeenCalled();
+  });
 });
 

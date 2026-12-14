@@ -40,6 +40,8 @@ const conn = () => {
     clockErrorMs: () => 10,
     sendReading: vi.fn(),
     start: vi.fn(),
+    ready: vi.fn(),
+    recall: vi.fn(),
     abandon: vi.fn(),
     announce: vi.fn(),
     close: vi.fn(),
@@ -93,6 +95,75 @@ describe('RaceStore (#1143)', () => {
     expect(store.holdBoat).toBe(false);
     expect(store.boatMetres(62)).toBe(12);
     expect(c.sendReading).toHaveBeenCalledWith(62, 110, undefined);
+  });
+
+  it('#1411 (RR-14) FR3 — "Go to the start" counts to Attention; Go is unknown until it is set', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: null, attentionAtMs: 10_000, crews: [crew('me', 1)] });
+    c.setServer(1_500);
+    store.tick();
+    expect(store.state).toBe('racing');
+    expect(store.inRace).toBe(true);
+    expect(store.phase).toBe('waiting');
+    expect(store.countdownSeconds).toBe(9);
+    c.setServer(12_000);
+    store.tick();
+    expect(store.phase).toBe('attention');
+    expect(store.countdownSeconds).toBeNull();
+    expect(store.holdBoat).toBe(true);
+    c.push({ goAtMs: 12_500, attentionAtMs: 10_000, crews: [crew('me', 1)] });
+    c.setServer(12_600);
+    store.tick();
+    expect(store.phase).toBe('go');
+    expect(store.holdBoat).toBe(false);
+  });
+
+  it('#1411 FR1 — ready is sent once the socket is open, before the start, until the room marks it', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.ready();
+    expect(c.ready).not.toHaveBeenCalled(); // not connected yet
+    store.connect();
+    c.setStatus('open');
+    c.push({ crews: [{ ...crew('me', 0), ready: false }] });
+    store.ready();
+    expect(c.ready).toHaveBeenCalledTimes(1);
+    c.push({ crews: [{ ...crew('me', 0), ready: true }] });
+    store.ready();
+    expect(c.ready).toHaveBeenCalledTimes(1);
+    expect(store.crews[0]!.ready).toBe(true);
+  });
+
+  it('#1411 FR7 — the host recalls only between the start call and Go; FR8 — the room names the new host', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(race({ hostId: 'other' })), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ attentionAtMs: 5_000, hostId: 'other', crews: [crew('me', 1)] });
+    store.recall();
+    expect(c.recall).not.toHaveBeenCalled();
+    c.push({ attentionAtMs: 5_000, hostId: 'me', crews: [crew('me', 1)] });
+    c.emit({ kind: 'host-changed', hostId: 'me' });
+    expect(store.isHost).toBe(true);
+    expect(store.notice).toEqual({ kind: 'host-changed', mine: true, name: 'me' });
+    store.recall();
+    expect(c.recall).toHaveBeenCalledTimes(1);
+    c.emit({ kind: 'recalled' });
+    expect(store.notice).toEqual({ kind: 'recalled' });
+  });
+
+  it('#1411 FR2 — DNS at the start (before Go) says I was not ready', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ attentionAtMs: 5_000, crews: [crew('me', 0)] });
+    c.emit({ kind: 'dns', crewId: 'me' });
+    expect(store.notice).toEqual({ kind: 'out', outcome: 'dns', notReady: true });
   });
 
   it('only the host can start', async () => {

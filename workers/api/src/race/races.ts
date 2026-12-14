@@ -157,7 +157,7 @@ export async function loadRace(db: D1Database, raceId: string): Promise<{ race: 
   return { race, entries: results };
 }
 
-const view = (race: RaceRow, entries: EntryRow[], you: string): RaceView => ({
+const view = (race: RaceRow, entries: EntryRow[], you: string, now: number): RaceView => ({
   id: race.id,
   kind: race.kind,
   routeId: race.route_id,
@@ -167,7 +167,8 @@ const view = (race: RaceRow, entries: EntryRow[], you: string): RaceView => ({
   handicaps: race.handicaps === 1,
   handicapVersion: race.handicap_version,
   state: race.state,
-  goAtMs: race.go_at_ms,
+  // #1411 (RR-14) FR3 — "Go" is told only as it is set: not ahead through the API either.
+  goAtMs: race.go_at_ms !== null && race.go_at_ms > now ? null : race.go_at_ms,
   entries: entries.map(entryView),
   maxCrews: race.max_crews ?? null,
   routeLengthM: race.route_length_m ?? null,
@@ -210,14 +211,14 @@ export async function createRace(db: D1Database, userId: string, request: Reques
     .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews, routeLength)
     .run();
   const loaded = await loadRace(db, id);
-  return Response.json(view(loaded!.race, loaded!.entries, userId), { status: 201 });
+  return Response.json(view(loaded!.race, loaded!.entries, userId, now), { status: 201 });
 }
 
 /** GET /api/races/<id>. */
-export async function getRace(db: D1Database, userId: string, raceId: string): Promise<Response> {
+export async function getRace(db: D1Database, userId: string, raceId: string, now: number): Promise<Response> {
   const loaded = await loadRace(db, raceId);
   if (!loaded) return Response.json({ error: 'unknown-race' }, { status: 404 });
-  return Response.json(view(loaded.race, loaded.entries, userId));
+  return Response.json(view(loaded.race, loaded.entries, userId, now));
 }
 
 /**
@@ -253,7 +254,7 @@ export async function joinRace(db: D1Database, userId: string, fallbackName: str
     .bind(raceId, userId, cleanName(body['displayName'], fallbackName), scullClass, category, now, appearance ? JSON.stringify(appearance) : null)
     .run();
   const after = await loadRace(db, raceId);
-  return Response.json(view(after!.race, after!.entries, userId), { status: already ? 200 : 201 });
+  return Response.json(view(after!.race, after!.entries, userId, now), { status: already ? 200 : 201 });
 }
 
 /** The race room writes the draw and the start when the host starts. */
@@ -295,6 +296,11 @@ export async function recordCrew(
 }
 
 /** A re-called start (false start) moves "Go". */
+/** #1411 FR8 — the host was away before the start: the race changed hands. */
+export async function recordHost(db: D1Database, raceId: string, hostId: string): Promise<void> {
+  await db.prepare('UPDATE races SET host_user_id = ? WHERE id = ?').bind(hostId, raceId).run();
+}
+
 export async function recordGoAt(db: D1Database, raceId: string, goAtMs: number | null): Promise<void> {
   await db.prepare('UPDATE races SET go_at_ms = ? WHERE id = ?').bind(goAtMs, raceId).run();
 }

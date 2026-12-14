@@ -104,6 +104,11 @@ export interface Furniture {
    */
   laneBuoyOffsetMeters?: number;
   /**
+   * #1411 (RR-14) FR6 — a lane's stake-boat only: metres along the course
+   * from `progress` (negative is behind the start line, at the stern).
+   */
+  alongMeters?: number;
+  /**
    * #909 — bank-furniture only: extra yaw (radians) added to the
    * bank-facing orientation. Ignored for buoys (which track the tangent)
    * and spans (which are fitted across the river).
@@ -182,6 +187,12 @@ const TOWER: SceneryModelId = 'a06-finish-tower';
 const FLAG: SceneryModelId = 'a12-regatta-flagpole';
 const STAKEBOAT: SceneryModelId = 'a05-stakeboat-platform';
 const GANTRY_LEG: SceneryModelId = 'a13-finish-gantry-leg';
+/**
+ * #1411 FR6 — how far behind the start line a lane's stake-boat sits: half
+ * a single scull (8.2 m, centred on the line) plus half the platform's
+ * depth (1.4 m, `sceneryFootprints`), so the stern rests against it.
+ */
+export const STAKEBOAT_STERN_METRES = 4.1 + 0.7;
 const GANTRY_BEAM: SceneryModelId = 'a14-finish-gantry-beam';
 
 /**
@@ -335,12 +346,23 @@ export const raceCourseFurniture = (routeMeters: number, race: RaceCourse): Furn
       });
     }
   }
+  // #1411 (RR-14) FR6 — a stake-boat behind every lane's start, at the stern
+  // of the boat held there (the boat sits centred on the line).
+  const stakeboats: Furniture[] = centres.map((c) => ({
+    id: STAKEBOAT,
+    progress: 0,
+    side: c < 0 ? 'left' : 'right',
+    kind: 'buoy',
+    laneBuoyOffsetMeters: Math.abs(c),
+    alongMeters: -STAKEBOAT_STERN_METRES,
+  }));
   const finish = at(distance);
   return [
     ...flagLine(0),
     ...buoyLine(0, START_BUOY_COLOURS),
     { id: STAKEBOAT, progress: 0, side: 'left', kind: 'furniture' },
     { id: STAKEBOAT, progress: 0, side: 'right', kind: 'furniture' },
+    ...stakeboats,
     ...boards,
     ...lanes,
     ...buoyLine(finish, FINISH_BUOY_COLOURS),
@@ -498,13 +520,14 @@ export const placeFurniture = ({
     const bankFacing = tangentAngle + sideSign * (Math.PI / 2);
 
     // Buoys live on the lane, tangent-aligned, the same as before.
+    const along = f.alongMeters ?? 0;
     const buoyAt = (offset: number, colour: BuoyColour | undefined): void => {
       out.push({
         id: f.id,
         position: [
-          sample.position[0]! + px * sideSign * offset,
+          sample.position[0]! + px * sideSign * offset + sample.tangent[0]! * along,
           0,
-          sample.position[2]! + pz * sideSign * offset,
+          sample.position[2]! + pz * sideSign * offset + sample.tangent[2]! * along,
         ],
         rotationY: tangentAngle,
         progress: f.progress,

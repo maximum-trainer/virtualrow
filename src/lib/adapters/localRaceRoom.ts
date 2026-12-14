@@ -12,7 +12,7 @@
  * Debug only: reached from the 🐛 panel behind `DEBUG_TOOLS` (FR4).
  */
 import { Effect } from 'effect';
-import { MAX_HEAD_ENTRIES, MAX_LANES } from '../domain/race';
+import { MAX_HEAD_ENTRIES, MAX_LANES, goIntervalMs } from '../domain/race';
 import { newSession, roomStep, snapshot, crewStartMs, type CrewEntry, type RaceSession, type RoomInput } from '../domain/raceSession';
 import { HANDICAP_TABLE_VERSION, isMastersCategory, isScullClass } from '../domain/mastersHandicap';
 import { RaceRejected, type Race, type RaceApiClient, type RaceEntry, type RaceState } from './raceApiClient';
@@ -71,6 +71,8 @@ export const LOCAL_YOU_ID = 'local:you';
 export const BOT_INTERVAL_MS = 1000;
 /** A sprint finish lifts the pace by this much. */
 export const SPRINT_FACTOR = 1.12;
+/** #1411 FR5 — a bot picks up speed at this rate off the start (a standing start allows 4 m/s²). */
+const BOT_ACCEL = 2;
 /** A false-starting bot moves off at this speed between "Attention" and "Go". */
 const FALSE_START_SPEED_MPS = 2;
 
@@ -181,6 +183,13 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     // #1398 — the room's clocks (DNS, DNF, time limit), as the DO's alarm judges them.
     step(r, '', { kind: 'tick' });
     const t = now();
+    // #1411 FR1 — a bot in the room is ready for the start (its "course" is loaded).
+    if (r.session.goAtMs === null) {
+      for (const [id, bot] of r.bots) {
+        const crew = r.session.crews.find((c) => c.id === id);
+        if (crew && !crew.ready && t >= bot.silentUntilMs) step(r, id, { kind: 'ready' });
+      }
+    }
     for (const [id, bot] of r.bots) {
       const crew = r.session.crews.find((c) => c.id === id);
       if (!crew || crew.excluded || crew.finishSeconds !== null) continue;
@@ -192,7 +201,9 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
         const stopped = script.stopAtM !== undefined && raceMetres >= script.stopAtM;
         const spread = 1 + bot.config.variability * (random() * 2 - 1);
         const sprint = script.sprintFromM !== undefined && raceMetres >= script.sprintFromM ? SPRINT_FACTOR : 1;
-        speed = stopped ? 0 : Math.max(0, bot.config.paceMps * spread * sprint);
+        // #1411 FR5 — from a standing start, inside what the room allows.
+        const pickUp = BOT_ACCEL * ((t - start) / 1000);
+        speed = stopped ? 0 : Math.min(pickUp, Math.max(0, bot.config.paceMps * spread * sprint));
       } else if (start !== null && script.falseStart && t >= start - 2000) {
         speed = FALSE_START_SPEED_MPS;
       }
@@ -215,6 +226,17 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     }
   };
 
+  /**
+   * #1411 (RR-14) FR1 — on the bench you are ready from the moment your tab
+   * is in the room, so the host can start from the lobby as before; the real
+   * room hears "ready" only from the row screen (course loaded, monitor on).
+   */
+  const readyYou = (r: LocalRace): void => {
+    const s = r.session;
+    const me = s.crews.find((c) => c.id === youId);
+    if (me && !me.ready && s.goAtMs === null) r.session = { ...s, crews: s.crews.map((c) => (c.id === youId ? { ...c, ready: true } : c)) };
+  };
+
   const startBots = (r: LocalRace): void => {
     if (r.timer !== null) return;
     r.timer = every(() => botTick(r), BOT_INTERVAL_MS);
@@ -226,10 +248,13 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
   };
 
   const rebuild = (r: LocalRace): void => {
-    r.session = newSession(
-      { raceId: r.id, kind: r.session.kind, distanceM: r.session.distanceM, handicaps: r.handicaps, hostId: r.session.hostId },
+    const was = r.session;
+    const fresh = newSession(
+      { raceId: r.id, kind: was.kind, distanceM: was.distanceM, handicaps: r.handicaps, hostId: was.hostId },
       r.entries,
     );
+    // #1411 FR1 — a join keeps the others' ready marks.
+    r.session = { ...fresh, crews: fresh.crews.map((c) => ({ ...c, ready: was.crews.find((o) => o.id === c.id)?.ready ?? false })) };
   };
 
   const found = (raceId: string): Effect.Effect<LocalRace, RaceRejected> => {
@@ -254,7 +279,8 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
           routeName: input.routeName,
           handicaps: input.handicaps,
           maxCrews: input.maxCrews ?? null,
-          session: newSession({ raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId }, entries),
+          // #1411 FR1 — the bots are in the room, course "loaded", from the start.
+          session: readyAll(newSession({ raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId }, entries)),
           entries,
           bots: new Map(bots.map((b, i) => [`bot:${i + 1}`, { config: b, monitorMetres: 0, strokePhase: 0, silentUntilMs: 0, disconnected: false }])),
           states: new Set(),
@@ -274,6 +300,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
         if (without.length >= cap) return Effect.fail(new RaceRejected({ status: 409, code: 'race-full' }));
         r.entries = [...without, { id: youId, name: input.displayName ?? options.youName ?? 'You', scullClass: input.scullClass ?? null, category: input.category ?? null }];
         rebuild(r);
+        if (r.youOpen) readyYou(r);
         emit(r, [snapshot(r.session, now(), connectedIn(r))]);
         return Effect.succeed(view(r));
       }),
@@ -286,6 +313,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     let lastReadingAt = -Infinity;
     let open = true;
     r.youOpen = true;
+    readyYou(r);
     // The room greets a new socket with a snapshot, as the Durable Object does.
     later(() => {
       if (open) for (const l of [...mine.states]) l(snapshot(r.session, now(), connectedIn(r)));
@@ -322,7 +350,14 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
         step(r, youId, { kind: 'reading', metres, paceSPer500, ...(stroke ? { stroke } : {}) });
       },
       start: () => {
-        if (open) step(r, youId, { kind: 'start' });
+        // #1411 FR3 — the room draws the interval to "Go", as the Durable Object does.
+        if (open) step(r, youId, { kind: 'start', intervalMs: goIntervalMs(random()) });
+      },
+      ready: () => {
+        if (open) step(r, youId, { kind: 'ready' });
+      },
+      recall: () => {
+        if (open) step(r, youId, { kind: 'recall' });
       },
       abandon: () => {
         if (open) step(r, youId, { kind: 'abandon' });
@@ -359,11 +394,13 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
   };
 };
 
+const readyAll = (s: RaceSession): RaceSession => ({ ...s, crews: s.crews.map((c) => ({ ...c, ready: true })) });
+
 const isSnapshot = (f: unknown): f is RaceRoomState =>
   typeof f === 'object' && f !== null && 'kind' in f && f.kind === 'state';
 
 const isEvent = (f: unknown): f is RaceRoomEvent =>
-  typeof f === 'object' && f !== null && 'kind' in f && (f.kind === 'false-start' || f.kind === 'rejected' || f.kind === 'finish' || f.kind === 'race-finished');
+  typeof f === 'object' && f !== null && 'kind' in f && (f.kind === 'false-start' || f.kind === 'rejected' || f.kind === 'finish' || f.kind === 'race-finished' || f.kind === 'recalled' || f.kind === 'host-changed');
 
 /** #1414 FR2 — what the 🐛 panel's "Simulate a race" asks for. */
 export interface SimulatedRaceSettings {

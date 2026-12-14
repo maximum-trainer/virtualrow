@@ -8,7 +8,8 @@
 
 /// <reference types="@cloudflare/workers-types" />
 
-import { loadRace, recordCrew, recordGoAt, recordStart, recordState } from './races';
+import { loadRace, recordCrew, recordGoAt, recordHost, recordStart, recordState } from './races';
+import { goIntervalMs } from '../../../../src/lib/domain/race';
 import { newSession, nextDeadlineMs, upgradeSession, roomStep, snapshot, type CrewState, type RaceEvent, type RaceSession, type RoomInput } from './raceSession';
 import { appearanceOf, type EntryStatus } from './races';
 
@@ -25,6 +26,8 @@ interface Attachment {
 export type RaceClientMessage =
   | { kind: 'ping'; sentMs: number }
   | { kind: 'start' }
+  | { kind: 'ready' }
+  | { kind: 'recall' }
   | { kind: 'abandon' }
   | { kind: 'announce'; raceId: string }
   | { kind: 'reading'; metres: number; paceSPer500: number | null; stroke?: { spm: number; strokePhase: number; driveRatio: number } };
@@ -33,7 +36,10 @@ export const parseClientMessage = (v: unknown): RaceClientMessage | null => {
   if (!v || typeof v !== 'object') return null;
   const m = v as Record<string, unknown>;
   if (m['kind'] === 'ping' && typeof m['sentMs'] === 'number' && Number.isFinite(m['sentMs'])) return { kind: 'ping', sentMs: m['sentMs'] };
+  // #1411 (RR-14) FR3 — a client never chooses the interval to "Go": any it sends is dropped.
   if (m['kind'] === 'start') return { kind: 'start' };
+  if (m['kind'] === 'ready') return { kind: 'ready' };
+  if (m['kind'] === 'recall') return { kind: 'recall' };
   if (m['kind'] === 'abandon') return { kind: 'abandon' };
   // #1403 FR6 — the room checks the id's shape (roomStep), not just its type.
   if (m['kind'] === 'announce' && typeof m['raceId'] === 'string') return { kind: 'announce', raceId: m['raceId'] };
@@ -78,6 +84,28 @@ export const refuseSocket = (code: number, reason: string, protocol: string | nu
   return upgraded(client, protocol);
 };
 
+/** #1411 FR8 — a uniform random number in [0, 1) from the platform's CSPRNG. */
+const randomUnit = (): number => {
+  const word = new Uint32Array(1);
+  crypto.getRandomValues(word);
+  return (word[0] ?? 0) / 2 ** 32;
+};
+
+/**
+ * #1411 — before the start the entries are re-read from D1 on every message;
+ * what only the room knows (ready marks, false starts counted before a recall,
+ * the host-away clock) carries over for the crews still entered.
+ */
+export const keepRoomState = (stored: RaceSession, reloaded: RaceSession): RaceSession => ({
+  ...reloaded,
+  goIntervalMs: stored.goIntervalMs,
+  hostAwaySinceMs: reloaded.hostId === stored.hostId ? stored.hostAwaySinceMs : null,
+  crews: reloaded.crews.map((c) => {
+    const was = stored.crews.find((o) => o.id === c.id);
+    return was ? { ...c, ready: was.ready, falseStart: was.falseStart, excluded: was.excluded } : c;
+  }),
+});
+
 /** #1398 FR5 — the status D1 keeps per entry. */
 const entryStatus = (c: CrewState): EntryStatus | null =>
   c.excluded ? 'excluded' : c.finishSeconds !== null ? 'finished' : c.outcome;
@@ -86,11 +114,13 @@ export class RaceRoom {
   readonly #state: DurableObjectState;
   readonly #env: RaceRoomEnv;
   readonly #now: () => number;
+  readonly #random: () => number;
 
-  constructor(state: DurableObjectState, env: RaceRoomEnv, now: () => number = () => Date.now()) {
+  constructor(state: DurableObjectState, env: RaceRoomEnv, now: () => number = () => Date.now(), random: () => number = randomUnit) {
     this.#state = state;
     this.#env = env;
     this.#now = now;
+    this.#random = random;
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -165,7 +195,9 @@ export class RaceRoom {
     }
     const session = await this.#loadSession(att.raceId);
     if (!session) return;
-    await this.#apply(session, att.userId, message, now, ws);
+    // #1411 FR3 — the room draws the "Attention" to "Go" interval, 2–4 s.
+    const input: RoomInput = message.kind === 'start' ? { kind: 'start', intervalMs: goIntervalMs(this.#random()) } : message;
+    await this.#apply(session, att.userId, input, now, ws);
   }
 
   /**
@@ -178,11 +210,19 @@ export class RaceRoom {
     await this.#apply(upgradeSession(stored), '', { kind: 'tick' }, this.#now(), null);
   }
 
-  async #apply(session: RaceSession, userId: string, message: RoomInput, now: number, ws: WebSocket | null): Promise<void> {
-    const step = roomStep(session, userId, message, now, this.#connected());
+  /** Run one message through the room's rules; false when nothing changed. */
+  async #apply(
+    session: RaceSession,
+    userId: string,
+    message: RoomInput,
+    now: number,
+    ws: WebSocket | null,
+    connected: ReadonlySet<string> = this.#connected(),
+  ): Promise<boolean> {
+    const step = roomStep(session, userId, message, now, connected);
     if (step.session === session) {
-      await this.#arm(session);
-      return;
+      await this.#arm(session, now);
+      return false;
     }
     const next = step.session;
     await this.#save(next);
@@ -195,14 +235,15 @@ export class RaceRoom {
       );
     }
     await this.#persist(next, step.events);
-    await this.#arm(next);
+    await this.#arm(next, now);
     if (ws) for (const e of step.toSender) this.#send(ws, e);
     for (const m of step.broadcast) this.#broadcast(m);
+    return true;
   }
 
-  /** #1398 FR4 — keep one alarm set for the race's next deadline. */
-  async #arm(session: RaceSession): Promise<void> {
-    const at = nextDeadlineMs(session);
+  /** #1398 FR4 — keep one alarm set for the race's next deadline (#1411: and "Attention", "Go", the host hand-over). */
+  async #arm(session: RaceSession, now: number): Promise<void> {
+    const at = nextDeadlineMs(session, now);
     if (at === null) await this.#state.storage.deleteAlarm();
     else await this.#state.storage.setAlarm(at);
   }
@@ -217,7 +258,10 @@ export class RaceRoom {
     const att = ws.deserializeAttachment() as Attachment | null;
     if (!att) return;
     const session = await this.#loadSession(att.raceId);
-    if (session) this.#broadcast(snapshot(session, this.#now(), this.#connected(ws)), ws);
+    if (!session) return;
+    // #1411 FR8 — a host leaving before the start sets the hand-over clock.
+    const changed = await this.#apply(session, '', { kind: 'tick' }, this.#now(), null, this.#connected(ws));
+    if (!changed) this.#broadcast(snapshot(session, this.#now(), this.#connected(ws)), ws);
   }
 
   /** #1400 FR5 — the users with a socket open, leaving out one that is closing. */
@@ -258,7 +302,8 @@ export class RaceRoom {
       loaded.entries.map((e) => ({ id: e.user_id, name: e.display_name, scullClass: e.scull_class, category: e.category, appearance: appearanceOf(e) })),
     );
     // #1398 FR6 — an open race the host called off stays off.
-    const session = loaded.race.state === 'abandoned' ? { ...fresh, abandoned: true } : fresh;
+    const reloaded = loaded.race.state === 'abandoned' ? { ...fresh, abandoned: true } : fresh;
+    const session = stored ? keepRoomState(stored, reloaded) : reloaded;
     await this.#save(session);
     return session;
   }
@@ -272,6 +317,16 @@ export class RaceRoom {
     if (!db) return;
     for (const e of events) {
       if (e.kind === 'rejected' || e.kind === 'next-race') continue;
+      if (e.kind === 'host-changed') {
+        await recordHost(db, session.raceId, e.hostId);
+        continue;
+      }
+      // #1411 FR7 — called back before "Go": open again, no "Go".
+      if (e.kind === 'recalled') {
+        await recordState(db, session.raceId, 'open');
+        await recordGoAt(db, session.raceId, null);
+        continue;
+      }
       if (e.kind === 'race-finished') {
         await recordState(db, session.raceId, 'finished');
         continue;

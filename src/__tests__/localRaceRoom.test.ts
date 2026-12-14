@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Effect } from 'effect';
 import { createLocalRaceWorld, LOCAL_YOU_ID, simulatedBots, type BotConfig } from '../lib/adapters/localRaceRoom';
 import { START_LEAD_MS } from '../lib/domain/raceSession';
+import { GO_INTERVAL_MAX_MS, GO_INTERVAL_MIN_MS, GO_TO_START_MS } from '../lib/domain/race';
 import type { RaceRoomEvent, RaceRoomState } from '../lib/adapters/raceRoomClient';
 
 const bot = (name: string, paceMps = 5, script: BotConfig['script'] = undefined): BotConfig => ({
@@ -72,15 +73,19 @@ describe('localRaceRoom live race', () => {
     expect(states[0]?.crews).toHaveLength(3);
 
     conn.start();
-    const go = states.at(-1)!.goAtMs!;
-    expect(go).toBe(1_000_001 + START_LEAD_MS);
+    // #1411 FR3 — the room keeps "Go" to itself until it is set.
+    expect(states.at(-1)!.goAtMs).toBeNull();
+    const go = world.session(race.id)!.goAtMs!;
+    expect(go).toBeGreaterThanOrEqual(1_000_001 + GO_TO_START_MS + GO_INTERVAL_MIN_MS);
+    expect(go).toBeLessThanOrEqual(1_000_001 + GO_TO_START_MS + GO_INTERVAL_MAX_MS);
     expect(states.at(-1)!.crews.every((c) => c.lane !== null)).toBe(true);
 
     // You row too, through the same reading path (a 2:00 pace).
     let mine = 0;
-    for (let t = 0; t < 40_000; t += 1000) {
+    for (let t = 0; t < 45_000; t += 1000) {
       vi.advanceTimersByTime(1000);
-      if (Date.now() >= go) mine += 4.2;
+      // #1411 FR5 — a standing start: still at the first reading after Go.
+      if (Date.now() >= go + 1000) mine += 4.2;
       conn.sendReading(mine, 119);
     }
     const last = states.at(-1)!;
@@ -105,7 +110,7 @@ describe('localRaceRoom live race', () => {
     conn.onState((s) => states.push(s));
     vi.advanceTimersByTime(1);
     conn.start();
-    const go = states.at(-1)!.goAtMs!;
+    const go = world.session(race.id)!.goAtMs!;
     vi.advanceTimersByTime(go - Date.now() + 3000);
     conn.sendReading(12, 119, { spm: 24, strokePhase: 0.25, driveRatio: 0.4 });
     vi.advanceTimersByTime(1000);

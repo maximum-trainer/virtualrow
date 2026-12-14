@@ -32,6 +32,8 @@ export const refusalFor = (code: number): RaceRefusal =>
 export interface RaceCrewSnapshot {
   readonly id: string;
   readonly name: string;
+  /** #1411 (RR-14) FR1 — ready for the start, as the room last heard. */
+  readonly ready?: boolean;
   readonly lane: number | null;
   readonly startOrder: number | null;
   readonly metres: number;
@@ -57,7 +59,12 @@ export interface RaceCrewSnapshot {
 
 export interface RaceRoomState {
   readonly serverMs: number;
+  /** #1411 (RR-14) FR3 — "Go", only once it is set. */
   readonly goAtMs: number | null;
+  /** #1411 FR3 — "Attention"; set at the start, "Go to the start" runs until then. */
+  readonly attentionAtMs?: number | null;
+  /** #1411 FR8 — who hosts now (it changes if the host is away before the start). */
+  readonly hostId?: string;
   readonly finished: boolean;
   /** #1398 FR6 — the host called the race off. */
   readonly abandoned?: boolean;
@@ -75,7 +82,7 @@ export interface RaceStrokeInput {
 }
 
 export type RaceRoomEvent =
-  | { readonly kind: 'false-start'; readonly crewId: string; readonly count: number; readonly excluded: boolean; readonly goAtMs: number | null }
+  | { readonly kind: 'false-start'; readonly crewId: string; readonly count: number; readonly excluded: boolean; readonly goAtMs: number | null; readonly attentionAtMs?: number | null }
   | { readonly kind: 'rejected'; readonly crewId: string; readonly reason: string }
   | { readonly kind: 'finish'; readonly crewId: string; readonly finishSeconds: number; readonly adjustedSeconds: number | null }
   | { readonly kind: 'race-finished' }
@@ -83,7 +90,11 @@ export type RaceRoomEvent =
   | { readonly kind: 'dnf'; readonly crewId: string }
   | { readonly kind: 'race-abandoned' }
   | { readonly kind: 'under-review'; readonly crewId: string }
-  | { readonly kind: 'next-race'; readonly raceId: string; readonly by: string };
+  | { readonly kind: 'next-race'; readonly raceId: string; readonly by: string }
+  /** #1411 FR7 — the host called the crews back before "Go". */
+  | { readonly kind: 'recalled' }
+  /** #1411 FR8 — `hostId` hosts now. */
+  | { readonly kind: 'host-changed'; readonly hostId: string };
 
 type WsCtor = new (url: string, protocols?: string | string[]) => WebSocketLike;
 
@@ -116,6 +127,10 @@ export interface RaceRoomConnection {
   /** #1399 FR2 — why the room refused the socket, once it has. */
   refusal(): RaceRefusal | null;
   start(): void;
+  /** #1411 FR1 — this crew's socket, monitor and course are ready. */
+  ready(): void;
+  /** #1411 FR7 — the host calls the crews back before "Go". */
+  recall(): void;
   /** #1398 FR6 — the host calls the race off. */
   abandon(): void;
   /** #1403 FR6 — tell the room the next race's id (after the finish). */
@@ -123,7 +138,7 @@ export interface RaceRoomConnection {
   close(): void;
 }
 
-const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned', 'under-review', 'next-race']);
+const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned', 'under-review', 'next-race', 'recalled', 'host-changed']);
 
 const isState = (v: Record<string, unknown>): boolean => v['kind'] === 'state' && Array.isArray(v['crews']);
 
@@ -260,6 +275,8 @@ export const connectRaceRoom = (options: RaceRoomClientOptions): RaceRoomConnect
       send({ kind: 'reading', ...latest });
     },
     start: () => send({ kind: 'start' }),
+    ready: () => send({ kind: 'ready' }),
+    recall: () => send({ kind: 'recall' }),
     abandon: () => send({ kind: 'abandon' }),
     announce: (raceId) => send({ kind: 'announce', raceId }),
     close() {

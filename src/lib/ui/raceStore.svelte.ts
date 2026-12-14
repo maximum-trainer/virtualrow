@@ -33,6 +33,8 @@ export interface LobbyCrew {
   /** Null when the room has not said (no live connection). */
   readonly connected: boolean | null;
   readonly mine: boolean;
+  /** #1411 (RR-14) FR1 — ready for the start; null when the room has not said. */
+  readonly ready: boolean | null;
 }
 import type { RaceConnectionStatus, RaceRefusal, RaceRoomConnection, RaceRoomEvent, RaceRoomState, RaceStrokeInput } from '../adapters/raceRoomClient';
 
@@ -41,8 +43,13 @@ export type RaceNotice =
   | { readonly kind: 'rejected' }
   | { readonly kind: 'finished' }
   /** #1398 (RR-01) — my crew was judged DNS or DNF. */
-  | { readonly kind: 'out'; readonly outcome: 'dns' | 'dnf' }
-  | { readonly kind: 'abandoned' };
+  /** #1411 FR2 — `notReady`: left out at the start for not being ready. */
+  | { readonly kind: 'out'; readonly outcome: 'dns' | 'dnf'; readonly notReady?: boolean }
+  | { readonly kind: 'abandoned' }
+  /** #1411 FR7 — the host called the crews back before "Go". */
+  | { readonly kind: 'recalled' }
+  /** #1411 FR8 — the host was away: `mine` when I host now. */
+  | { readonly kind: 'host-changed'; readonly mine: boolean; readonly name: string };
 
 export interface RaceStoreDeps {
   readonly api: RaceApiClient | null;
@@ -155,7 +162,34 @@ export class RaceStore {
   }
 
   get isHost(): boolean {
-    return this.race !== null && this.race.hostId === this.race.you;
+    // #1411 FR8 — the room says who hosts now; the API's host until it has.
+    return this.race !== null && (this.live?.hostId ?? this.race.hostId) === this.race.you;
+  }
+
+  /** #1411 FR3 — server time of "Attention", once the start is called. */
+  get attentionAtMs(): number | null {
+    return this.live?.attentionAtMs ?? null;
+  }
+
+  /** #1411 FR3 — the start is called ("Go to the start" or later), though "Go" may not be told yet. */
+  get started(): boolean {
+    return this.goAtMs !== null || this.attentionAtMs !== null;
+  }
+
+  /** #1411 FR1, FR2 — the crews ready for the start. */
+  get readyCrews(): readonly LobbyCrew[] {
+    return this.crews.filter((c) => c.ready === true);
+  }
+
+  /** #1411 FR2 — who is not ready yet (named to the host). */
+  get notReadyCrews(): readonly LobbyCrew[] {
+    return this.crews.filter((c) => c.ready !== true);
+  }
+
+  /** #1411 FR2 — two ready crews start a race (one, when only one is entered). */
+  get canStart(): boolean {
+    const entered = this.crews.length;
+    return this.isHost && this.state === 'open' && entered > 0 && this.readyCrews.length >= Math.min(2, entered);
   }
 
   get entered(): boolean {
@@ -165,7 +199,9 @@ export class RaceStore {
   }
 
   get goAtMs(): number | null {
-    return this.live?.goAtMs ?? this.race?.goAtMs ?? null;
+    // #1411 FR3 — the live room withholds "Go" until it is set: never fall back to the API's.
+    const live = this.live;
+    return live ? live.goAtMs : (this.race?.goAtMs ?? null);
   }
 
   /** My own start (head races start 10 s apart). */
@@ -178,14 +214,25 @@ export class RaceStore {
   }
 
   get phase(): StartPhase {
-    return startPhase(this.myGoAtMs, this.serverNowMs);
+    const go = this.myGoAtMs;
+    // A head crew after the first has its "Attention" 3 s before its own start.
+    if (go !== null) return startPhase(go, this.serverNowMs, this.race?.kind === 'head' ? null : this.attentionAtMs);
+    // #1411 FR3 — "Go" is not told until it is set: "Attention" holds till then.
+    const attention = this.attentionAtMs;
+    return attention !== null && this.serverNowMs >= attention ? 'attention' : 'waiting';
   }
 
-  /** Seconds to my "Go", while the start is called. */
+  /**
+   * Seconds to the next call I can know: "Attention" during "Go to the start"
+   * (#1411 FR3), or my own "Go" when it is told (a head crew after the first).
+   */
   get countdownSeconds(): number | null {
+    const now = this.serverNowMs;
     const go = this.myGoAtMs;
-    if (go === null || this.serverNowMs >= go) return null;
-    return Math.ceil((go - this.serverNowMs) / 1000);
+    if (go !== null) return now >= go || this.phase === 'attention' ? null : Math.ceil((go - now) / 1000);
+    const attention = this.attentionAtMs;
+    if (attention === null || now >= attention) return null;
+    return Math.ceil((attention - now) / 1000);
   }
 
   /**
@@ -194,7 +241,7 @@ export class RaceStore {
    */
   get state(): RaceState | null {
     const live = this.live;
-    if (live) return live.abandoned ? 'abandoned' : live.finished ? 'finished' : live.goAtMs !== null ? 'racing' : 'open';
+    if (live) return live.abandoned ? 'abandoned' : live.finished ? 'finished' : live.goAtMs !== null || (live.attentionAtMs ?? null) !== null ? 'racing' : 'open';
     const race = this.race;
     // #1403 — "Go" is set: the race is on even before the API's state says so.
     return race ? (race.state === 'open' && race.goAtMs !== null ? 'racing' : race.state) : null;
@@ -219,10 +266,11 @@ export class RaceStore {
           category: e?.category ?? null,
           connected: c.connected ?? null,
           mine: c.id === race.you,
+          ready: c.ready ?? null,
         };
       });
     }
-    return race.entries.map((e) => ({ id: e.id, name: e.name, scullClass: e.scullClass, category: e.category, connected: null, mine: e.id === race.you }));
+    return race.entries.map((e) => ({ id: e.id, name: e.name, scullClass: e.scullClass, category: e.category, connected: null, mine: e.id === race.you, ready: null }));
   }
 
   /** #1402 FR5 — how many crews the race takes. */
@@ -252,7 +300,7 @@ export class RaceStore {
    */
   get inRace(): boolean {
     const live = this.live;
-    return live !== null && live.goAtMs !== null && !live.abandoned && !live.finished && this.entered && !this.myCrewDone;
+    return live !== null && this.started && !live.abandoned && !live.finished && this.entered && !this.myCrewDone;
   }
 
   /** #1403 FR6 — the race "Row it again" created, as announced in this room. */
@@ -416,14 +464,36 @@ export class RaceStore {
       if (this.#linger !== null) clearTimeout(this.#linger);
       this.#linger = setTimeout(() => this.leave(), RACE_LINGER_MS);
     } else if ((e.kind === 'dns' || e.kind === 'dnf') && e.crewId === this.race?.you) {
-      this.notice = { kind: 'out', outcome: e.kind };
+      // #1411 FR2 — a DNS before "Go" can only be the start leaving me out.
+      const notReady = e.kind === 'dns' && this.goAtMs === null;
+      this.notice = notReady ? { kind: 'out', outcome: 'dns', notReady } : { kind: 'out', outcome: e.kind };
     } else if (e.kind === 'race-abandoned') {
       this.notice = { kind: 'abandoned' };
+    } else if (e.kind === 'recalled') {
+      this.notice = { kind: 'recalled' };
+    } else if (e.kind === 'host-changed') {
+      const mine = e.hostId === this.race?.you;
+      this.notice = { kind: 'host-changed', mine, name: this.live?.crews.find((c) => c.id === e.hostId)?.name ?? 'Another crew' };
     }
   }
 
   start(): void {
     if (this.isHost) this.#conn?.start();
+  }
+
+  /**
+   * #1411 FR1 — tell the room my crew is ready: the row page calls this once
+   * the socket is open, the monitor connected and the start area loaded.
+   * Sent while the room has not marked me ready; nothing once the start is called.
+   */
+  ready(): void {
+    if (!this.entered || this.started || this.connection !== 'open' || this.mine?.ready === true) return;
+    this.#conn?.ready();
+  }
+
+  /** #1411 FR7 — the host calls the crews back before "Go". */
+  recall(): void {
+    if (this.isHost && this.started && this.goAtMs === null) this.#conn?.recall();
   }
 
   /** #1398 FR6 — the host calls an open or running race off. */

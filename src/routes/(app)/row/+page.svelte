@@ -63,6 +63,7 @@
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
+  import { crewReady, startCallStage, startCallWords, type StartCallStage } from '$lib/ui/raceStartCalls';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { raceCourseWidthM } from '$lib/ui/raceWater';
   import PlaceCaption from '$lib/ui/PlaceCaption.svelte';
@@ -369,6 +370,25 @@
     if (!raceLinked) return;
     const timer = setInterval(() => race.tick(), 100);
     return () => clearInterval(timer);
+  });
+  // #1411 (RR-14) FR1 — on the water before the start: ready once the monitor
+  // is on and the start area has loaded (the store sends it while unmarked).
+  $effect(() => {
+    if (!raceLinked || race.state !== 'open') return;
+    const ready = crewReady({
+      monitorConnected: session.selectedRowerConnected,
+      startAreaLoaded: loadReports.has('scenery-near'),
+      rendererUnavailable: canvasBackend === 'unavailable',
+    });
+    if (ready && race.mine?.ready !== true) race.ready();
+  });
+  // #1411 FR4 — the starter's call, spoken as well as shown.
+  let startCall: StartCallStage = 'none';
+  $effect(() => {
+    const next = raceLinked ? startCallStage(race.started, race.phase) : 'none';
+    const words = startCallWords(startCall, next);
+    startCall = next;
+    if (words) spokenCuesService.speak(words);
   });
   // #1403 FR4 — ending the workout leaves the race, so the next row is solo.
   let wasActive = false;

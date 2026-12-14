@@ -1,6 +1,7 @@
 // #1143 — the live race state machine the RaceRoom runs (FR1–FR5).
 import { describe, expect, it } from 'vitest';
-import { applyReading, checkDeadlines, newSession, nextDeadlineMs, raceClosesAtMs, roomStep, snapshot, startRace, START_LEAD_MS, upgradeSession, type RaceSession } from '../lib/domain/raceSession';
+import { applyReading, checkDeadlines, handOver, HOST_AWAY_MS, newSession, nextDeadlineMs, raceClosesAtMs, recallStart, RECALL_LEAD_MS, roomStep, snapshot, startRace, START_LEAD_MS, upgradeSession, type RaceSession } from '../lib/domain/raceSession';
+import { ATTENTION_LEAD_MS, GO_INTERVAL_MAX_MS, GO_INTERVAL_MIN_MS, GO_TO_START_MS } from '../lib/domain/race';
 
 const crews = [
   { id: 'a', name: 'Ada', scullClass: 'M1x', category: 'F' },
@@ -35,7 +36,8 @@ describe('#1143 race session', () => {
     let r = applyReading(s, 'a', go - 1000, 5, null);
     expect(r.events[0]).toMatchObject({ kind: 'false-start', crewId: 'a', count: 1, excluded: false });
     s = r.session;
-    expect(s.goAtMs).toBe(go - 1000 + START_LEAD_MS);
+    // #1411 — "Attention" again 2 s on, "Go" the room's interval after it.
+    expect(s.goAtMs).toBe(go - 1000 + RECALL_LEAD_MS + ATTENTION_LEAD_MS);
     go = s.goAtMs!;
     s = applyReading(s, 'a', go - 2500, 5, null).session;
     r = applyReading(s, 'a', go - 1000, 12, null);
@@ -85,7 +87,9 @@ describe('#1414 roomStep (the rules the RaceRoom and the local simulator share)'
     const out = roomStep(s, 'h', { kind: 'start' }, 1000);
     expect(out.started).toBe(true);
     expect(out.broadcast).toHaveLength(1);
-    expect(out.broadcast[0]).toMatchObject({ kind: 'state', goAtMs: 1000 + START_LEAD_MS });
+    // #1411 FR3 — "Attention" is told; "Go" only once it is set.
+    expect(out.broadcast[0]).toMatchObject({ kind: 'state', goAtMs: null, attentionAtMs: 1000 + GO_TO_START_MS });
+    expect(out.session.goAtMs).toBe(1000 + START_LEAD_MS);
   });
 
   it('a rejected reading goes to its sender only; a good one is broadcast with a snapshot', () => {
@@ -95,7 +99,7 @@ describe('#1414 roomStep (the rules the RaceRoom and the local simulator share)'
     const bad = roomStep(held, 'a', { kind: 'reading', metres: 900, paceSPer500: null }, go + 1000);
     expect(bad.toSender).toEqual([{ kind: 'rejected', crewId: 'a', reason: 'distance' }]);
     expect(bad.broadcast.map((f) => f.kind)).toEqual(['state']);
-    const ok = roomStep(held, 'a', { kind: 'reading', metres: 5, paceSPer500: 110 }, go + 1000);
+    const ok = roomStep(held, 'a', { kind: 'reading', metres: 3, paceSPer500: 110 }, go + 1000);
     expect(ok.toSender).toEqual([]);
     expect(ok.broadcast.at(-1)).toMatchObject({ kind: 'state' });
   });
@@ -120,8 +124,8 @@ describe('#1398 (RR-01) DNS, DNF, time limit and abandon', () => {
 
   it('Scenario: one crew stops — B is DNF 60 s after its last reading and the race finishes', () => {
     const { s, go } = started();
-    let t = applyReading(s, 'a', go + 1000, 5, 100).session;
-    t = applyReading(t, 'b', go + 1000, 5, 100).session;
+    let t = applyReading(s, 'a', go + 1000, 3, 100).session;
+    t = applyReading(t, 'b', go + 1000, 3, 100).session;
     t = applyReading(t, 'a', go + 400_000, 1990, 100).session;
     const fin = applyReading(t, 'a', go + 402_000, 2002, 100);
     expect(fin.session.finished).toBe(false);
@@ -143,7 +147,7 @@ describe('#1398 (RR-01) DNS, DNF, time limit and abandon', () => {
 
   it('a crew with no accepted reading 30 s after its own Go is DNS', () => {
     const { s, go } = started();
-    const t = applyReading(s, 'a', go + 1000, 5, 100).session;
+    const t = applyReading(s, 'a', go + 1000, 3, 100).session;
     expect(checkDeadlines(t, go + 29_999).events).toEqual([]);
     expect(checkDeadlines(t, go + 30_000).events).toEqual([{ kind: 'dns', crewId: 'b' }]);
     // A late reading from a DNS crew changes nothing.
@@ -218,18 +222,20 @@ describe('#1401 (RR-04) sprints and the sustained check', () => {
     const s = startRace(base(), 0);
     const go = s.goAtMs!;
     let t = applyReading(s, 'a', go - 100, 0, null).session;
-    t = applyReading(t, 'a', go + 1000, 4, 90).session;
-    const out = applyReading(t, 'a', go + 2000, 11, 75);
+    // #1411 FR5 — within what a standing start allows (3 m at 1 s).
+    t = applyReading(t, 'a', go + 1000, 3, 90).session;
+    const out = applyReading(t, 'a', go + 2000, 10, 75);
     expect(out.events).toEqual([]);
-    expect(out.session.crews.find((c) => c.id === 'a')!.last!.metres).toBe(11);
+    expect(out.session.crews.find((c) => c.id === 'a')!.last!.metres).toBe(10);
   });
 
-  it('a 100 m race rowed in 15 s has its final reading accepted and finishes', () => {
+  it('a 100 m race rowed in about 15 s has its final reading accepted and finishes', () => {
     const s = startRace(base({ distanceM: 100 }), 0);
     const go = s.goAtMs!;
     let t = applyReading(s, 'a', go - 100, 0, null).session;
-    for (let i = 1; i <= 14; i++) t = applyReading(t, 'a', go + i * 1000, i * 6.8, 70).session;
-    const fin = applyReading(t, 'a', go + 15_000, 102, 62);
+    // #1411 FR5 — 3 m at 1 s from a standing start, then 6.8 m a second.
+    for (let i = 1; i <= 15; i++) t = applyReading(t, 'a', go + i * 1000, i * 6.8 - 3.8, 70).session;
+    const fin = applyReading(t, 'a', go + 16_000, 105, 62);
     expect(fin.events.map((e) => e.kind)).toContain('finish');
   });
 
@@ -239,13 +245,13 @@ describe('#1401 (RR-04) sprints and the sustained check', () => {
     let t = applyReading(s, 'a', go - 100, 0, null).session;
     const flags: string[] = [];
     for (let i = 1; i <= 40; i++) {
-      const out = applyReading(t, 'a', go + i * 1000, i * 7, 71);
+      const out = applyReading(t, 'a', go + i * 1000, i * 7 - 4, 71);
       flags.push(...out.events.map((e) => e.kind));
       t = out.session;
     }
     expect(flags).toEqual(['under-review']);
     const a = t.crews.find((c) => c.id === 'a')!;
-    expect(a.last!.metres).toBe(280);
+    expect(a.last!.metres).toBe(276);
     expect(snapshot(t, go + 40_000).crews.find((c) => c.id === 'a')!.underReview).toBe(true);
   });
 });
@@ -299,7 +305,7 @@ describe('#1407 (RR-10) stroke and kit relayed to the other crews', () => {
     let s = roomStep(base(), 'h', { kind: 'start' }, 0).session;
     const go = s.goAtMs!;
     s = roomStep(s, 'a', { kind: 'reading', metres: 0, paceSPer500: null }, go - 100).session;
-    const out = roomStep(s, 'a', { kind: 'reading', metres: 5, paceSPer500: 100, stroke: { spm: 34, strokePhase: 0.25, driveRatio: 0.35 } }, go + 1000);
+    const out = roomStep(s, 'a', { kind: 'reading', metres: 3, paceSPer500: 100, stroke: { spm: 34, strokePhase: 0.25, driveRatio: 0.35 } }, go + 1000);
     const crew = out.session.crews.find((c) => c.id === 'a')!;
     expect(crew.stroke).toEqual({ spm: 34, strokePhase: 0.25, driveRatio: 0.35, atMs: go + 1000 });
     const snap = snapshot(out.session, go + 1500);
@@ -320,7 +326,7 @@ describe('#1408 (RR-11) FR1 — the room keeps each crew\'s speed', () => {
     const s = startRace(base(), 0);
     const go = s.goAtMs!;
     let t = applyReading(s, 'a', go - 100, 0, null).session;
-    for (let i = 1; i <= 10; i += 1) t = applyReading(t, 'a', go + i * 1000, 4.5 * i, 111).session;
+    for (let i = 1; i <= 10; i += 1) t = applyReading(t, 'a', go + i * 1000, 4.5 * i - 1.5, 111).session;
     const crew = t.crews.find((c) => c.id === 'a')!;
     expect(crew.speedMps).toBeCloseTo(4.5, 6);
     const snap = snapshot(t, go + 10_500).crews.find((c) => c.id === 'a')!;
@@ -336,5 +342,139 @@ describe('#1408 (RR-11) FR1 — the room keeps each crew\'s speed', () => {
     delete old.sampleAtMs;
     const up = upgradeSession({ ...s, crews: [old as RaceSession['crews'][number]] });
     expect(up.crews[0]).toMatchObject({ speedMps: 0, sampleAtMs: null });
+  });
+});
+
+describe('#1411 (RR-14) a fair start', () => {
+  const three = [
+    { id: 'a', name: 'Ada', scullClass: null, category: null },
+    { id: 'b', name: 'Bo', scullClass: null, category: null },
+    { id: 'c', name: 'Cy', scullClass: null, category: null },
+  ];
+  const fresh = (kind: 'regatta' | 'head' = 'regatta'): RaceSession =>
+    newSession({ raceId: 'race-2', kind, distanceM: 1000, handicaps: false, hostId: 'a' }, three);
+  const all = new Set(['a', 'b', 'c']);
+  const ready = (s: RaceSession, ...ids: string[]): RaceSession =>
+    ids.reduce((acc, id) => roomStep(acc, id, { kind: 'ready' }, 0, all).session, s);
+
+  it('FR1 — a crew reports ready once; the snapshot marks it (connected crews only)', () => {
+    const s = ready(fresh(), 'b');
+    expect(s.crews.find((c) => c.id === 'b')!.ready).toBe(true);
+    expect(roomStep(s, 'b', { kind: 'ready' }, 0, all).session).toBe(s);
+    expect(roomStep(s, 'stranger', { kind: 'ready' }, 0, all).session).toBe(s);
+    expect(snapshot(s, 0, all).crews.map((c) => c.ready)).toEqual([false, true, false]);
+    expect(snapshot(s, 0, new Set(['a'])).crews.find((c) => c.id === 'b')!.ready).toBe(false);
+  });
+
+  it('Scenario: one crew still loading — the host starts without it; it is DNS with no lane (FR2)', () => {
+    const s = ready(fresh(), 'a', 'b');
+    const out = roomStep(s, 'a', { kind: 'start', intervalMs: 2500 }, 1000, all);
+    expect(out.started).toBe(true);
+    expect(out.events).toEqual([{ kind: 'dns', crewId: 'c' }]);
+    const c = out.session.crews.find((x) => x.id === 'c')!;
+    expect(c).toMatchObject({ lane: null, outcome: 'dns' });
+    expect(out.session.crews.filter((x) => x.lane !== null).map((x) => x.lane).sort()).toEqual([1, 2]);
+  });
+
+  it('a crew that is ready but has no socket open is not ready at the start', () => {
+    const s = ready(fresh(), 'a', 'b', 'c');
+    const out = roomStep(s, 'a', { kind: 'start' }, 0, new Set(['a', 'b']));
+    expect(out.session.crews.find((x) => x.id === 'c')!.outcome).toBe('dns');
+  });
+
+  it('FR3 — 10 s "Go to the start", then "Attention", then "Go" 2–4 s later; the client cannot choose', () => {
+    const s = ready(fresh(), 'a', 'b');
+    for (const [asked, used] of [[2500, 2500], [100, GO_INTERVAL_MIN_MS], [99_000, GO_INTERVAL_MAX_MS]] as const) {
+      const out = roomStep(s, 'a', { kind: 'start', intervalMs: asked }, 1000, all).session;
+      expect(out.attentionAtMs).toBe(1000 + GO_TO_START_MS);
+      expect(out.goAtMs).toBe(1000 + GO_TO_START_MS + used);
+    }
+  });
+
+  it('FR3 — "Go" is told only as it is set; the room wakes for "Attention" and "Go"', () => {
+    const s = roomStep(ready(fresh(), 'a', 'b'), 'a', { kind: 'start', intervalMs: 3500 }, 0, all).session;
+    const go = s.goAtMs!;
+    expect(snapshot(s, go - 1).goAtMs).toBeNull();
+    expect(snapshot(s, go - 1).attentionAtMs).toBe(GO_TO_START_MS);
+    expect(snapshot(s, go).goAtMs).toBe(go);
+    expect(nextDeadlineMs(s, 0)).toBe(GO_TO_START_MS);
+    expect(nextDeadlineMs(s, GO_TO_START_MS)).toBe(go);
+  });
+
+  it('FR3 — "Attention" starts at the room\'s attention time, so a move then is a false start', () => {
+    let s = roomStep(ready(fresh(), 'a', 'b'), 'a', { kind: 'start', intervalMs: 4000 }, 0, all).session;
+    const att = s.attentionAtMs!;
+    s = applyReading(s, 'b', att + 100, 0, null).session; // "Attention" (4 s before Go)
+    const r = applyReading(s, 'b', att + 500, 2, null);
+    expect(r.events[0]).toMatchObject({ kind: 'false-start', crewId: 'b', count: 1 });
+    // Broadcast with "Go" withheld, "Attention" told.
+    const out = roomStep(s, 'b', { kind: 'reading', metres: 2, paceSPer500: null }, att + 500, all);
+    expect(out.broadcast[0]).toMatchObject({ kind: 'false-start', goAtMs: null, attentionAtMs: att + 500 + RECALL_LEAD_MS });
+  });
+
+  it('Scenario: flying start — a first reading 1.0 s after Go showing 6 m is a false start (FR5)', () => {
+    let s = roomStep(ready(fresh(), 'a', 'b'), 'a', { kind: 'start' }, 0, all).session;
+    const go = s.goAtMs!;
+    s = applyReading(s, 'a', go - 200, 100, null).session;
+    s = applyReading(s, 'b', go - 200, 50, null).session;
+    s = applyReading(s, 'a', go + 900, 102, 110).session; // 2 m at 0.9 s: fine
+    const r = applyReading(s, 'b', go + 1000, 56, 100);
+    expect(r.events).toEqual([expect.objectContaining({ kind: 'false-start', crewId: 'b', count: 1, excluded: false })]);
+    // The start is called again for everyone: Ada's 2 m no longer count.
+    const a = r.session.crews.find((c) => c.id === 'a')!;
+    expect(a.last).toBeNull();
+    expect(r.session.goAtMs).toBe(go + 1000 + RECALL_LEAD_MS + ATTENTION_LEAD_MS);
+  });
+
+  it('FR5 — a head race has no recall: a fast first reading is not a false start', () => {
+    let s = startRace(fresh('head'), 0);
+    const first = s.crews.find((c) => c.startOrder === 0)!;
+    s = applyReading(s, first.id, s.goAtMs! - 100, 0, null).session;
+    expect(applyReading(s, first.id, s.goAtMs! + 1000, 6, 90).events).toEqual([]);
+  });
+
+  it('FR7 — the host calls the crews back before Go: no penalty, the lanes undone; nobody else can', () => {
+    const s = roomStep(ready(fresh(), 'a', 'b'), 'a', { kind: 'start' }, 0, all).session;
+    expect(roomStep(s, 'b', { kind: 'recall' }, 5000, all).session).toBe(s);
+    const out = roomStep(s, 'a', { kind: 'recall' }, 5000, all);
+    expect(out.events).toEqual([{ kind: 'recalled' }]);
+    expect(out.session).toMatchObject({ goAtMs: null, attentionAtMs: null });
+    expect(out.session.crews.every((c) => c.lane === null && c.outcome === null && c.falseStart.falseStarts === 0)).toBe(true);
+    // After "Go" the start stands.
+    expect(recallStart(s, s.goAtMs!)).toBe(s);
+  });
+
+  it('FR8 — the host away 30 s before the start hands the race to the earliest entrant connected', () => {
+    let s = fresh();
+    const others = new Set(['b', 'c']);
+    s = roomStep(s, '', { kind: 'tick' }, 1000, others).session;
+    expect(s.hostAwaySinceMs).toBe(1000);
+    expect(nextDeadlineMs(s, 1000)).toBe(1000 + HOST_AWAY_MS);
+    expect(handOver(s, 1000 + HOST_AWAY_MS - 1, others).session.hostId).toBe('a');
+    const out = roomStep(s, '', { kind: 'tick' }, 1000 + HOST_AWAY_MS, others);
+    expect(out.events).toEqual([{ kind: 'host-changed', hostId: 'b' }]);
+    expect(snapshot(out.session, 0).hostId).toBe('b');
+    // The new host may start; the old one may not.
+    expect(roomStep(out.session, 'a', { kind: 'start' }, 40_000, others).started).toBe(false);
+    expect(roomStep(out.session, 'b', { kind: 'start' }, 40_000, others).started).toBe(true);
+  });
+
+  it('FR8 — a host back within 30 s keeps the race; after the start nothing changes hands', () => {
+    let s = roomStep(fresh(), '', { kind: 'tick' }, 0, new Set(['b'])).session;
+    s = roomStep(s, '', { kind: 'tick' }, 10_000, all).session;
+    expect(s.hostAwaySinceMs).toBeNull();
+    const started = startRace(ready(fresh(), 'a', 'b'), 0, 3000, all);
+    expect(handOver(started, 60_000, new Set(['b'])).events).toEqual([]);
+  });
+
+  it('a race stored before RR-14 is upgraded: Attention 3 s before its Go', () => {
+    const s = startRace(base(), 0);
+    const legacy: Partial<RaceSession> = { ...s };
+    delete legacy.attentionAtMs;
+    delete legacy.goIntervalMs;
+    delete legacy.hostAwaySinceMs;
+    const up = upgradeSession(legacy as RaceSession);
+    expect(up.attentionAtMs).toBe(s.goAtMs! - ATTENTION_LEAD_MS);
+    expect(up.goIntervalMs).toBe(ATTENTION_LEAD_MS);
   });
 });

@@ -157,12 +157,43 @@ describe('RaceLobby.svelte (#1143)', () => {
     const v = render(RaceLobby, props(store, { raceId: 'r1' }));
     expect(v.getByTestId('race-no-entries')).toBeTruthy();
     expect((v.getByTestId('race-start') as HTMLButtonElement).disabled).toBe(true);
-    const crew = { id: 'a', name: 'Ada', lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, connected: true };
+    const crew = { id: 'a', name: 'Ada', lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, connected: true, ready: true };
     store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [crew], standings: [] };
     await tick();
-    expect(v.getAllByTestId('race-entry').map((e) => e.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Ada connected']);
+    expect(v.getAllByTestId('race-entry').map((e) => e.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Ada connected ready']);
     expect(v.getByTestId('race-count').textContent).toBe('1 of 6 lanes');
     expect((v.getByTestId('race-start') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('#1411 (RR-14) Scenario: one crew still loading — the host is told who is not ready and can start without them', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    const crew = (id: string, name: string, ready: boolean) => ({ id, name, lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, connected: true, ready });
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [crew('a', 'Ada', true), crew('b', 'Bo', true), crew('c', 'Cy', false)], standings: [] };
+    await tick();
+    expect(v.getAllByTestId('race-entry-ready').map((e) => e.textContent?.trim())).toEqual(['ready', 'ready', 'not ready']);
+    expect(v.getByTestId('race-not-ready').textContent?.replace(/\s+/g, ' ').trim()).toBe('Not ready: Cy. Start now and they do not start (DNS).');
+    expect((v.getByTestId('race-start') as HTMLButtonElement).disabled).toBe(false);
+    // One ready crew of three cannot start a race.
+    store.live = { ...store.live, crews: [crew('a', 'Ada', true), crew('b', 'Bo', false), crew('c', 'Cy', false)] };
+    await tick();
+    expect((v.getByTestId('race-start') as HTMLButtonElement).disabled).toBe(true);
+    expect(v.getByTestId('race-not-ready').textContent).toContain('Two crews must be ready to start.');
+  });
+
+  it('#1411 FR1 — an entrant goes to the start before the race is called; FR7 — the host can call the crews back', async () => {
+    const me = { id: 'me', name: 'Me', scullClass: null, category: null, lane: null, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: null, adjustedSeconds: null };
+    const store = new RaceStore({ api: api(race({ hostId: 'me', entries: [me] })), connect: null });
+    await store.load('r1');
+    const onRide = vi.fn();
+    const v = render(RaceLobby, props(store, { raceId: 'r1', onRide }));
+    await fireEvent.click(v.getByTestId('race-go-to-start'));
+    expect(onRide).toHaveBeenCalledTimes(1);
+    expect(v.queryByTestId('race-recall')).toBeNull();
+    store.live = { serverMs: 1, goAtMs: null, attentionAtMs: 10_000, hostId: 'me', finished: false, crews: [], standings: [] };
+    await tick();
+    expect(v.getByTestId('race-recall')).toBeTruthy();
   });
 
   it('#1402 FR4 — the lobby follows the live state: no join form or Start once racing', async () => {

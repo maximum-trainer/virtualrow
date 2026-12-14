@@ -115,6 +115,17 @@ describe('#1143 races API', () => {
     expect(got.entries[0]!.appearance).toEqual(kit);
   });
 
+  it('#1411 (RR-14) FR3 — the API does not tell "Go" before it is set', async () => {
+    const { race } = await create();
+    const db = env.DB;
+    await db.prepare("UPDATE races SET state = 'racing', go_at_ms = ? WHERE id = ?").bind(5_001, race.id).run();
+    const early = (await (await call(`/api/races/${race.id}`, { token: 'a' })).json()) as { goAtMs: number | null };
+    expect(early.goAtMs).toBeNull();
+    await db.prepare('UPDATE races SET go_at_ms = ? WHERE id = ?').bind(5_000, race.id).run();
+    const set = (await (await call(`/api/races/${race.id}`, { token: 'a' })).json()) as { goAtMs: number | null };
+    expect(set.goAtMs).toBe(5_000);
+  });
+
   it('404s an unknown race', async () => {
     expect((await call('/api/races/00000000-0000-0000-0000-000000000000', { token: 'a' })).status).toBe(404);
   });
