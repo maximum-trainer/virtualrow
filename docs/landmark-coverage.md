@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 35 authored, 373 typed, 369 generic, 681 missing.
+Totals: 42 authored, 422 typed, 458 generic, 857 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
@@ -101,50 +101,50 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 150 | Thyro Oefenbaantje | no bundle or no coverage yet | | | |
 | 153 | CharlesSkiff - Rev 4 | no bundle or no coverage yet | | | |
 | 154 | Head of the Red | 0 | 0 | 1 | 0 |
-| 156 | Mini-HOTR | no bundle or no coverage yet | | | |
-| 163 | Kief-Race | no bundle or no coverage yet | | | |
-| 164 | Kraftwerk 6k | no bundle or no coverage yet | | | |
-| 166 | HOCR Rev C - HOCR start finish | no bundle or no coverage yet | | | |
-| 168 | Fish Creek - Head of the Fish | no bundle or no coverage yet | | | |
-| 170 | Thyro Bocht | no bundle or no coverage yet | | | |
-| 171 | Cambridge Cam courses - Head of the Cam | no bundle or no coverage yet | | | |
-| 172 | Cambridge Cam courses - Cantabs Winter Head | no bundle or no coverage yet | | | |
-| 173 | Cambridge Cam courses - H2H 1 | no bundle or no coverage yet | | | |
-| 174 | Cambridge Cam courses - H2H 2 | no bundle or no coverage yet | | | |
+| 156 | Mini-HOTR | 0 | 0 | 1 | 0 |
+| 163 | Kief-Race | 0 | 0 | 0 | 1 |
+| 164 | Kraftwerk 6k | 0 | 0 | 0 | 2 |
+| 166 | HOCR Rev C - HOCR start finish | 0 | 4 | 11 | 1 |
+| 168 | Fish Creek - Head of the Fish | 0 | 0 | 3 | 0 |
+| 170 | Thyro Bocht | 1 | 0 | 1 | 0 |
+| 171 | Cambridge Cam courses - Head of the Cam | 1 | 2 | 3 | 0 |
+| 172 | Cambridge Cam courses - Cantabs Winter Head | 1 | 1 | 4 | 0 |
+| 173 | Cambridge Cam courses - H2H 1 | 1 | 1 | 2 | 0 |
+| 174 | Cambridge Cam courses - H2H 2 | 1 | 1 | 2 | 0 |
 | 175 | Stonehaven Return | no bundle or no coverage yet | | | |
 | 176 | Catterline Return | no bundle or no coverage yet | | | |
-| 177 | CCRC - Catterline to Stonehaven | no bundle or no coverage yet | | | |
-| 178 | CCRC - Stonehaven to Catterline | no bundle or no coverage yet | | | |
-| 179 | CCRC - Castle to Crane | no bundle or no coverage yet | | | |
-| 180 | CCRC - Loch Ness - Ft Augustus | no bundle or no coverage yet | | | |
+| 177 | CCRC - Catterline to Stonehaven | 0 | 2 | 2 | 0 |
+| 178 | CCRC - Stonehaven to Catterline | 0 | 2 | 2 | 0 |
+| 179 | CCRC - Castle to Crane | 0 | 2 | 2 | 50 |
+| 180 | CCRC - Loch Ness - Ft Augustus | 0 | 0 | 0 | 0 |
 | 181 | CCRC - Stonehaven Return | no bundle or no coverage yet | | | |
 | 182 | CCRC - Catterline Return | no bundle or no coverage yet | | | |
-| 183 | Bush R. 2K - Bush R 2K | no bundle or no coverage yet | | | |
-| 184 | Seekonk R HOTS Course | no bundle or no coverage yet | | | |
-| 186 | Seekonk R Henderson to Stadium | no bundle or no coverage yet | | | |
-| 188 | Seekonk R Narrows Southbound | no bundle or no coverage yet | | | |
-| 193 | Tees LSD/SBH Course | no bundle or no coverage yet | | | |
-| 194 | Tyne LDS/SBH | no bundle or no coverage yet | | | |
-| 195 | Wansbeck LDS and SBH 2024 | no bundle or no coverage yet | | | |
-| 196 | Wansbeck LDS/SBH 2024 - Wansbeck LDS and SBH 2024 | no bundle or no coverage yet | | | |
+| 183 | Bush R. 2K - Bush R 2K | 0 | 0 | 0 | 0 |
+| 184 | Seekonk R HOTS Course | 0 | 0 | 5 | 11 |
+| 186 | Seekonk R Henderson to Stadium | 0 | 0 | 0 | 0 |
+| 188 | Seekonk R Narrows Southbound | 0 | 0 | 0 | 0 |
+| 193 | Tees LSD/SBH Course | 0 | 3 | 8 | 1 |
+| 194 | Tyne LDS/SBH | 0 | 4 | 5 | 4 |
+| 195 | Wansbeck LDS and SBH 2024 | 0 | 0 | 2 | 0 |
+| 196 | Wansbeck LDS/SBH 2024 - Wansbeck LDS and SBH 2024 | 0 | 0 | 2 | 0 |
 | 197 | Head of the Schuylkill | no bundle or no coverage yet | | | |
-| 198 | Head of the Schuylkill | no bundle or no coverage yet | | | |
-| 199 | Head of the Schuylkill | no bundle or no coverage yet | | | |
-| 202 | DDS Trial 4k | no bundle or no coverage yet | | | |
-| 204 | Twentsche Winter Wedstrijden (4 km) - Courses | no bundle or no coverage yet | | | |
-| 205 | Thyro 4.000m | no bundle or no coverage yet | | | |
-| 209 | Skiffhead | no bundle or no coverage yet | | | |
-| 210 | Avon Head Long - Avon Head - Long | no bundle or no coverage yet | | | |
-| 211 | Cooper River - Untitled project | no bundle or no coverage yet | | | |
-| 212 | Cooper River - Cooper | no bundle or no coverage yet | | | |
-| 213 | Cooper River Park - Cooper | no bundle or no coverage yet | | | |
-| 214 | Zwolsche Vecht - Zwolsche 3km | no bundle or no coverage yet | | | |
-| 215 | Zwolsche Vecht - Zwolsche 3km rev W | no bundle or no coverage yet | | | |
-| 216 | Zwolsche Vecht - Zwolsche 3km rev M | no bundle or no coverage yet | | | |
-| 217 | Seekonk R TOTS II Cour - Seekonk R - TOTS II Course | no bundle or no coverage yet | | | |
-| 218 | Seekonk R - TOTS II Course | no bundle or no coverage yet | | | |
-| 219 | Seekonk R - TOTS II Course | no bundle or no coverage yet | | | |
-| 227 | Seekonk R TOTS TT - TOTS TT | no bundle or no coverage yet | | | |
+| 198 | Head of the Schuylkill | 1 | 8 | 8 | 14 |
+| 199 | Head of the Schuylkill | 1 | 7 | 9 | 11 |
+| 202 | DDS Trial 4k | 0 | 3 | 4 | 13 |
+| 204 | Twentsche Winter Wedstrijden (4 km) - Courses | 0 | 5 | 3 | 1 |
+| 205 | Thyro 4.000m | 0 | 1 | 1 | 3 |
+| 209 | Skiffhead | 0 | 2 | 2 | 49 |
+| 210 | Avon Head Long - Avon Head - Long | 0 | 1 | 4 | 0 |
+| 211 | Cooper River - Untitled project | 0 | 0 | 0 | 4 |
+| 212 | Cooper River - Cooper | 0 | 0 | 0 | 4 |
+| 213 | Cooper River Park - Cooper | 0 | 0 | 0 | 4 |
+| 214 | Zwolsche Vecht - Zwolsche 3km | 0 | 0 | 0 | 1 |
+| 215 | Zwolsche Vecht - Zwolsche 3km rev W | 0 | 0 | 0 | 1 |
+| 216 | Zwolsche Vecht - Zwolsche 3km rev M | 0 | 0 | 0 | 1 |
+| 217 | Seekonk R TOTS II Cour - Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
+| 218 | Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
+| 219 | Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
+| 227 | Seekonk R TOTS TT - TOTS TT | 0 | 0 | 0 | 0 |
 | 228 | Seekonk R - TOTS II Course | no bundle or no coverage yet | | | |
 | 229 | Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
 | 230 | Seekonk R - TOTS TT | no bundle or no coverage yet | | | |
@@ -1997,6 +1997,497 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 4376 | tower | node/11096173310 | generic | d-osm-residential-small |  |
+
+## 156 Mini-HOTR
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 67 | tower | node/11096173310 | generic | d-osm-residential-small |  |
+
+## 163 Kief-Race
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 416 | rowing-club | Ludwigshafener Ruderverein - Hugo-Rothstein-Gelände | missing |  |  |
+
+## 164 Kraftwerk 6k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Großherzogin Stephanie | missing |  |  |
+| 3925 | historic | node/13834012053 | missing |  |  |
+
+## 166 HOCR Rev C - HOCR start finish
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
+| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
+| 0 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
+| 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
+| 55 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
+| 83 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
+| 154 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
+| 307 | bridge | Reid Overpass | typed | c02-bridge-road-concrete |  |
+| 731 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 882 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 915 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 1201 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 1472 | tower | node/7606355656 | generic | d-osm-residential-small |  |
+| 1979 | worship | Hill Memorial Baptist Church | generic | d-osm-residential-small |  |
+| 2105 | historic | Boston 7 Miles | generic | d-osm-residential-small |  |
+| 2854 | historic | Cambridge Cemetery | missing |  |  |
+
+## 168 Fish Creek - Head of the Fish
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 304 | bridge | Staffords Bridge Road | generic | c02-bridge-road-concrete |  |
+| 329 | rowing-club | Skidmore Boathouse | generic | d-osm-residential-small |  |
+| 3309 | rowing-club | Saratoga Rowing Association | generic | d-osm-residential-small |  |
+
+## 170 Thyro Bocht
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 207 | rowing-club | E.R.V. Thyro | authored | r-146-thyro-boathouse |  |
+| 1052 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+
+## 171 Cambridge Cam courses - Head of the Cam
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | way/4276075 | generic | c02-bridge-road-concrete |  |
+| 1030 | tower | Chesterton Fen radio mast | authored | r-172-ditton-pollard-willows |  |
+| 2139 | worship | Chesterton Methodist Church | typed | d-osm-church-small |  |
+| 2216 | boathouse | way/135991973 | generic | d-osm-residential-small | 0.3 |
+| 2226 | boathouse | way/135991981 | generic | d-osm-residential-small | 0.3 |
+| 2321 | bridge | Green Dragon Bridge | typed | c06-bridge-foot-suspension |  |
+
+## 172 Cambridge Cam courses - Cantabs Winter Head
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | way/4276075 | generic | c02-bridge-road-concrete |  |
+| 1211 | worship | St Mary the Virgin | typed | d-osm-church-small |  |
+| 1221 | historic | node/2217004266 | generic | d-osm-residential-small |  |
+| 1989 | bridge | Abbey-Chesterton Bridge | authored | r-174-chesterton-railway-bridge |  |
+| 2575 | boathouse | way/135991973 | generic | d-osm-residential-small | 0.3 |
+| 2575 | boathouse | way/135991981 | generic | d-osm-residential-small | 0.3 |
+
+## 173 Cambridge Cam courses - H2H 1
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 18 | bridge | Abbey-Chesterton Bridge | authored | r-174-chesterton-railway-bridge |  |
+| 791 | historic | node/2217004266 | generic | d-osm-residential-small |  |
+| 800 | worship | St Mary the Virgin | typed | d-osm-church-small |  |
+| 2011 | bridge | way/4276075 | generic | c02-bridge-road-concrete |  |
+
+## 174 Cambridge Cam courses - H2H 2
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | way/4276075 | generic | c02-bridge-road-concrete |  |
+| 1211 | worship | St Mary the Virgin | typed | d-osm-church-small |  |
+| 1221 | historic | node/2217004266 | generic | d-osm-residential-small |  |
+| 1989 | bridge | Abbey-Chesterton Bridge | authored | r-174-chesterton-railway-bridge |  |
+
+## 177 CCRC - Catterline to Stonehaven
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 723 | historic | Catterline War Memorial | typed | d-osm-church-small |  |
+| 734 | worship | St Philip's Episcopal Church | typed | d-osm-church-small |  |
+| 5852 | historic | Barack Room | generic | d-osm-residential-small |  |
+| 6809 | historic | Stonehaven and District War Memorial | generic | d-osm-residential-small |  |
+
+## 178 CCRC - Stonehaven to Catterline
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 512 | historic | Stonehaven and District War Memorial | generic | d-osm-residential-small |  |
+| 1463 | historic | Barack Room | generic | d-osm-residential-small |  |
+| 6589 | worship | St Philip's Episcopal Church | typed | d-osm-church-small |  |
+| 6599 | historic | Catterline War Memorial | typed | d-osm-church-small |  |
+
+## 179 CCRC - Castle to Crane
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 92 | attraction | Spanish an Bower batteries | missing |  |  |
+| 120 | attraction | Duke of York's Battery | missing |  |  |
+| 145 | attraction | French Prison | missing |  |  |
+| 154 | attraction | White Tower Crag | missing |  |  |
+| 175 | historic | Dumbarton Castle | missing |  |  |
+| 177 | attraction | Duke of Argyll's Battery | missing |  |  |
+| 211 | attraction | Portcullies Arch | missing |  |  |
+| 225 | attraction | Prince of Wales Battery | missing |  |  |
+| 273 | historic | 9th Battalion (The Dunbartonshire) Argyll and Sutherland Highlanders WW1 Memorial | missing |  |  |
+| 276 | attraction | King George's Battery | missing |  |  |
+| 278 | attraction | Spur Battery | missing |  |  |
+| 281 | attraction | Crane bastion | missing |  |  |
+| 1879 | historic | Crannog | missing |  |  |
+| 4107 | historic | Crannog | missing |  |  |
+| 5005 | historic | Blantyre Monument | missing |  |  |
+| 5486 | worship | Bishopton Parish Church | missing |  |  |
+| 7046 | worship | St John Boscos Church | missing |  |  |
+| 7887 | worship | Erskine Parish Church | missing |  |  |
+| 11114 | historic | The Flying Phantom | missing |  |  |
+| 11484 | tower | Blythswood Beacon | missing |  |  |
+| 12070 | bridge | Renfrew-Yoker Bridge | generic | c02-bridge-road-concrete |  |
+| 12764 | historic | Monument Showing Engines of Paddle Steamer Clyde | missing |  |  |
+| 14042 | worship | Masjid Umar | missing |  |  |
+| 15878 | worship | St Paul's RC Church | missing |  |  |
+| 16054 | worship | The Salvation Army - Glasgow West | missing |  |  |
+| 16245 | tall-building | way/193767028 | missing |  |  |
+| 16445 | tower | way/1379424898 | missing |  |  |
+| 17726 | worship | St Anthony's RC Church | missing |  |  |
+| 17737 | historic | Govan Stone 3 | missing |  |  |
+| 17737 | historic | Govan Stone 4 | missing |  |  |
+| 17738 | historic | Govan Stone 2 | missing |  |  |
+| 17739 | historic | Govan Stone 5 | missing |  |  |
+| 17739 | historic | Govan Stone 6 | missing |  |  |
+| 17747 | worship | Govan Old Parish Church | missing |  |  |
+| 17791 | historic | War Memorial | missing |  |  |
+| 17823 | historic | Sir William Pearce | missing |  |  |
+| 17926 | historic | John Aiken Memorial Fountain | missing |  |  |
+| 17953 | historic | node/13988067500 | missing |  |  |
+| 17958 | bridge | Govan-Partick Bridge | typed | c06-bridge-foot-suspension |  |
+| 17960 | historic | Mary Barbour Statue | missing |  |  |
+| 17975 | worship | Govan & Linthouse Parish Church | missing |  |  |
+| 18051 | historic | Glenlee | missing |  |  |
+| 18775 | attraction | The Clydeside Distillery | missing |  |  |
+| 18959 | tower | Glasgow Tower | missing |  |  |
+| 18991 | attraction | node/13261744124 | missing |  |  |
+| 19160 | historic | node/13176762225 | missing |  |  |
+| 19167 | bridge | Millennium Bridge | typed | c06-bridge-foot-suspension |  |
+| 19171 | historic | node/13176762224 | missing |  |  |
+| 19262 | tall-building | Crowne Plaza Hotel | missing |  |  |
+| 19372 | bridge | bell_bridge | generic | c02-bridge-road-concrete |  |
+| 19399 | tall-building | SEC Armadillo | missing |  |  |
+| 19649 | tall-building | QE3 | missing |  |  |
+| 19649 | tall-building | Courtyard by Marriott Glasgow SEC | missing |  |  |
+| 19649 | historic | Finnieston Crane | missing |  |  |
+
+## 184 Seekonk R HOTS Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | way/1304349258 | missing |  |  |
+| 0 | historic | way/1304349262 | missing |  |  |
+| 86 | historic | way/1304349257 | missing |  |  |
+| 233 | historic | way/1304349261 | missing |  |  |
+| 240 | historic | way/1304349263 | missing |  |  |
+| 246 | historic | way/1304349260 | missing |  |  |
+| 247 | historic | way/1304349259 | missing |  |  |
+| 351 | historic | way/609952965 | missing |  |  |
+| 387 | historic | way/1304349256 | missing |  |  |
+| 476 | historic | way/1304349264 | missing |  |  |
+| 618 | historic | way/1304349265 | missing |  |  |
+| 1056 | rowing-club | Marston Boat House | generic | d-osm-residential-medium | 0 |
+| 1145 | bridge | East Providence Expressway | generic | c02-bridge-road-concrete |  |
+| 1172 | bridge | way/49075201 | generic | c10-bridge-cable-stayed |  |
+| 1730 | bridge | way/1416654984 | generic | c02-bridge-road-concrete |  |
+| 2612 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 193 Tees LSD/SBH Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Jubilee Bridge | generic | c02-bridge-road-concrete |  |
+| 2271 | worship | St Peter ad Vincula | typed | d-osm-church-small |  |
+| 4072 | bridge | Surtees Bridge | generic | c02-bridge-road-concrete |  |
+| 4127 | bridge | Tees Valley Line | typed | c04-bridge-rail-girder |  |
+| 4609 | bridge | Victoria Bridge | generic | c02-bridge-road-concrete |  |
+| 4626 | historic | TDC Monolith | missing |  |  |
+| 4626 | historic | Dibbles Bridge Memorial | generic | d-osm-residential-small |  |
+| 4759 | historic | node/3083272437 | generic | d-osm-residential-small |  |
+| 5073 | historic | TDC Monolith | generic | d-osm-residential-small |  |
+| 5099 | bridge | The Teesquay Millennium Footbridge | typed | c06-bridge-foot-suspension |  |
+| 5105 | historic | node/500395584 | generic | d-osm-residential-small | 0 |
+| 5105 | historic | Dodshon’s Fountain | generic | d-osm-residential-small |  |
+
+## 194 Tyne LDS/SBH
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1103 | worship | Kingdom Hall | generic | d-osm-residential-small |  |
+| 1353 | worship | St Cuthbert's Church | typed | d-osm-church-small |  |
+| 1764 | historic | way/270161062 | generic | d-osm-residential-small |  |
+| 1792 | historic | Blaydon Races Monument | missing |  |  |
+| 1792 | historic | way/270162252 | typed | d-osm-industrial-small |  |
+| 4033 | worship | St Michael & All Angels Church | typed | d-osm-church-small |  |
+| 4075 | bridge | Newburn Bridge | generic | c02-bridge-road-concrete |  |
+| 4134 | historic | node/905013509 | typed | d-osm-house-small |  |
+| 4228 | rowing-club | Tyne Rowing Club | generic | d-osm-residential-small |  |
+| 4238 | rowing-club | Tyne United Rowing Club | generic | d-osm-residential-small |  |
+| 4543 | historic | Newburn Ford 1640 | missing |  |  |
+| 4543 | historic | Battle of Newburn Ford 1640 | missing |  |  |
+| 4543 | historic | node/11255233203 | missing |  |  |
+
+## 195 Wansbeck LDS and SBH 2024
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1293 | bridge | West Ford Road | generic | c02-bridge-road-concrete |  |
+| 1567 | rowing-club | Rowing Club | generic | d-osm-residential-small |  |
+
+## 196 Wansbeck LDS/SBH 2024 - Wansbeck LDS and SBH 2024
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1293 | bridge | West Ford Road | generic | c02-bridge-road-concrete |  |
+| 1567 | rowing-club | Rowing Club | generic | d-osm-residential-small |  |
+
+## 198 Head of the Schuylkill
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Charles Brockden Brown Monument | generic | d-osm-residential-small |  |
+| 0 | historic | Gen. Robert Patterson Memorial | missing |  |  |
+| 0 | historic | Widener Family Memorial | missing |  |  |
+| 0 | historic | node/4860593797 | generic | d-osm-residential-small |  |
+| 0 | historic | Berwind Memorial | missing |  |  |
+| 0 | historic | node/6254065799 | missing |  |  |
+| 0 | historic | Laurel Hill Cemetery | missing |  |  |
+| 84 | historic | William J. Mullen Memorial | missing |  |  |
+| 140 | historic | Charles E. Vansant Memorial | missing |  |  |
+| 216 | historic | Gen. John Clifford Pemberton Memorial | missing |  |  |
+| 225 | historic | Helena Schaaff Saunders Memorial | missing |  |  |
+| 576 | bridge | Greenland Drive | authored | r-107-strawberry-mansion-bridge |  |
+| 978 | historic | Laurel Hill Mansion | generic | d-osm-residential-small |  |
+| 1427 | historic | Ormiston Mansion | generic | d-osm-residential-small |  |
+| 1567 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
+| 1704 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
+| 1793 | historic | John B. Kelly | missing |  |  |
+| 1967 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
+| 2359 | historic | George and Meta Conor-Wood Memorial | missing |  |  |
+| 2619 | historic | Cedar Grove | typed | d-osm-residential-medium | 0 |
+| 2937 | historic | Sweetbriar Mansion | typed | d-osm-residential-medium | 0 |
+| 3266 | historic | The Cliffs | typed | d-osm-house-small |  |
+| 3286 | historic | Letitia Street House | typed | d-osm-residential-medium | 0 |
+| 3458 | bridge | Northeast Corridor | typed | c04-bridge-rail-girder |  |
+| 3462 | attraction | Pennsylvania Railroad, Connecting Railway Bridge | missing |  |  |
+| 3595 | bridge | West Girard Avenue | typed | c04-bridge-rail-girder |  |
+| 3685 | attraction | WildWorks Ropes Course | generic | d-osm-residential-small |  |
+| 3826 | historic | Sedgley Porter House | generic | d-osm-residential-small |  |
+| 3828 | historic | James A. Garfield Monument | missing |  |  |
+| 3880 | historic | Ellen Phillips Samuel Memorial | missing |  |  |
+| 3976 | tower | Turtle Rock Light | generic | d-osm-residential-small |  |
+
+## 199 Head of the Schuylkill
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Charles Brockden Brown Monument | generic | d-osm-residential-small |  |
+| 0 | historic | Gen. Robert Patterson Memorial | missing |  |  |
+| 0 | historic | node/4860593797 | generic | d-osm-residential-small |  |
+| 0 | historic | Widener Family Memorial | missing |  |  |
+| 0 | historic | node/6254065799 | missing |  |  |
+| 0 | historic | Laurel Hill Cemetery | missing |  |  |
+| 60 | historic | William J. Mullen Memorial | missing |  |  |
+| 188 | historic | Gen. John Clifford Pemberton Memorial | missing |  |  |
+| 202 | historic | Helena Schaaff Saunders Memorial | missing |  |  |
+| 554 | bridge | Greenland Drive | authored | r-107-strawberry-mansion-bridge |  |
+| 948 | historic | Laurel Hill Mansion | generic | d-osm-residential-small |  |
+| 1259 | historic | Ormiston Mansion | generic | d-osm-residential-small |  |
+| 1552 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
+| 1668 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
+| 1767 | historic | John B. Kelly | missing |  |  |
+| 1901 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
+| 2311 | historic | Mount Pleasant | generic | d-osm-residential-small |  |
+| 2790 | historic | Sweetbriar Mansion | typed | d-osm-residential-medium | 0 |
+| 3120 | historic | The Cliffs | typed | d-osm-house-small |  |
+| 3166 | historic | Letitia Street House | typed | d-osm-residential-medium | 0 |
+| 3301 | bridge | Northeast Corridor | typed | c04-bridge-rail-girder |  |
+| 3351 | attraction | Pennsylvania Railroad, Connecting Railway Bridge | missing |  |  |
+| 3445 | bridge | West Girard Avenue | typed | c04-bridge-rail-girder |  |
+| 3538 | attraction | WildWorks Ropes Course | generic | d-osm-residential-small |  |
+| 3686 | historic | James A. Garfield Monument | missing |  |  |
+| 3742 | historic | Ellen Phillips Samuel Memorial | missing |  |  |
+| 3827 | tower | Turtle Rock Light | generic | d-osm-residential-small |  |
+| 3827 | rowing-club | Sedgeley Club | generic | d-osm-residential-small |  |
+
+## 202 DDS Trial 4k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 5 | attraction | Dynamite Express | missing |  |  |
+| 23 | attraction | Jungle River | generic | d-osm-residential-small |  |
+| 31 | attraction | Grand Prix | missing |  |  |
+| 33 | attraction | Monorail | missing |  |  |
+| 45 | attraction | Zweefmolen | missing |  |  |
+| 53 | attraction | CineMagic 5D | missing |  |  |
+| 58 | attraction | Formule X | missing |  |  |
+| 187 | historic | Folly | missing |  |  |
+| 562 | bridge | Haagweg | typed | c04-bridge-rail-girder |  |
+| 807 | tall-building | way/265066930 | missing |  |  |
+| 922 | historic | Izaak Messcher | missing |  |  |
+| 922 | historic | Debora Carola Messcher | missing |  |  |
+| 923 | historic | Sara Messcher-Swaan | missing |  |  |
+| 1252 | bridge | De Oversteek | typed | c10-bridge-cable-stayed |  |
+| 1310 | tower | node/2964882768 | missing |  |  |
+| 1728 | bridge | way/7478483 | generic | c02-bridge-road-concrete |  |
+| 1776 | bridge | way/7478470 | generic | c02-bridge-road-concrete |  |
+| 1925 | historic | Kilometerpaal 18 | missing |  |  |
+| 2422 | historic | Jaagbrug en rolpaal uit 1894-1895. | generic | d-osm-residential-small |  |
+| 3060 | historic | Kilometerpaal 19 | typed | d-osm-house-small |  |
+
+## 204 Twentsche Winter Wedstrijden (4 km) - Courses
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Sint Annabrug | typed | c06-bridge-foot-suspension |  |
+| 578 | historic | Markegrens | typed | d-osm-house-small |  |
+| 598 | historic | node/1625731820 | typed | d-osm-house-small |  |
+| 1341 | bridge | Vossenbrinkbrug | generic | c02-bridge-road-concrete |  |
+| 1462 | historic | Populierpaal | typed | d-osm-house-small |  |
+| 2655 | historic | node/12864373695 | missing |  |  |
+| 3641 | bridge | Loofriet | generic | c02-bridge-road-concrete |  |
+| 3996 | tower | node/599553623 | typed | d-osm-industrial-small |  |
+| 4131 | rowing-club | TRV Tubantia | generic | d-osm-residential-small |  |
+
+## 205 Thyro 4.000m
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | attraction | Venture River | missing |  |  |
+| 488 | tower | node/1503357053 | missing |  |  |
+| 1028 | tower | node/1503357050 | missing |  |  |
+| 1197 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
+| 5615 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+
+## 209 Skiffhead
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 357 | historic | way/278365633 | missing |  |  |
+| 683 | historic | Wester-Amstel | missing |  |  |
+| 1216 | historic | way/1495453944 | missing |  |  |
+| 2275 | attraction | Rembrandt Hoeve | missing |  |  |
+| 3635 | historic | Monument Rozenoord | missing |  |  |
+| 3965 | historic | way/277316780 | missing |  |  |
+| 4096 | bridge | Zuidelijke Ringspoorbaan | typed | c04-bridge-rail-girder |  |
+| 4128 | bridge | Ringweg-Zuid | generic | c02-bridge-road-concrete |  |
+| 4130 | historic | Rozenoord | missing |  |  |
+| 4585 | historic | Manfred Langer | missing |  |  |
+| 4825 | rowing-club | Roeivereniging Willem III | missing |  |  |
+| 4882 | rowing-club | Roeivereniging Skøll | missing |  |  |
+| 4953 | rowing-club | Roeivereniging Poseidon | missing |  |  |
+| 5123 | bridge | Utrechtsebrug | generic | c02-bridge-road-concrete |  |
+| 5160 | tall-building | way/279859683 | missing |  |  |
+| 5210 | historic | Martin Luther King | missing |  |  |
+| 5513 | rowing-club | Roeivereniging RIC | missing |  |  |
+| 5732 | tall-building | way/548209480 | missing |  |  |
+| 5755 | tall-building | way/279842056 | missing |  |  |
+| 5835 | tower | node/599590627 | missing |  |  |
+| 5857 | tower | node/599589682 | missing |  |  |
+| 5867 | tall-building | Rivierstaete | missing |  |  |
+| 5870 | tower | node/599590634 | missing |  |  |
+| 5872 | tower | node/599590635 | missing |  |  |
+| 5875 | tower | node/599590666 | missing |  |  |
+| 5876 | tower | node/599612443 | missing |  |  |
+| 5878 | tower | node/599590667 | missing |  |  |
+| 5878 | tall-building | Rivierstaete | missing |  |  |
+| 5880 | tower | node/599588110 | missing |  |  |
+| 5880 | tower | node/599588134 | missing |  |  |
+| 5880 | tower | node/599588135 | missing |  |  |
+| 5921 | tower | node/599588661 | missing |  |  |
+| 5921 | tower | node/599588680 | missing |  |  |
+| 5921 | tower | Rembrandttoren | missing |  |  |
+| 5997 | tall-building | Leeuwenburg | missing |  |  |
+| 6003 | tower | node/599590626 | missing |  |  |
+| 6200 | bridge | Berlagebrug | typed | c04-bridge-rail-girder |  |
+| 6244 | rowing-club | Roeicentrum Berlagebrug | missing |  |  |
+| 6247 | boathouse | way/976907379 | missing |  |  |
+| 6335 | rowing-club | ASR Nereus | missing |  |  |
+| 6342 | rowing-club | A.S.R. Nereus | missing |  |  |
+| 6597 | historic | 66 van Egters | missing |  |  |
+| 6689 | tall-building | Wibautveste | missing |  |  |
+| 6716 | tall-building | way/278086453 | missing |  |  |
+| 6723 | tower | node/599590713 | missing |  |  |
+| 6725 | tower | node/599590712 | missing |  |  |
+| 6916 | worship | Theosophische Vereniging | missing |  |  |
+| 6946 | tower | node/599588696 | missing |  |  |
+| 6991 | tower | node/599590665 | missing |  |  |
+| 6991 | tower | node/599590705 | missing |  |  |
+| 6991 | tower | node/599590706 | missing |  |  |
+| 6991 | rowing-club | Roeivereniging De Hoop | missing |  |  |
+| 6991 | worship | Arrahman | missing |  |  |
+
+## 210 Avon Head Long - Avon Head - Long
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 186 | bridge | Newbridge Road | generic | c02-bridge-road-concrete |  |
+| 323 | rowing-club | way/66206177 | generic | d-osm-residential-small |  |
+| 334 | rowing-club | Minerva Bath Rowing Club | generic | d-osm-residential-small |  |
+| 1699 | bridge | Bristol & Bath Railway Path | typed | c06-bridge-foot-suspension |  |
+| 3132 | boathouse | way/102676176 | generic | d-osm-residential-small |  |
+
+## 211 Cooper River - Untitled project
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2007 | historic | Jose Rizal: 1861–1896 | missing |  |  |
+| 2007 | historic | Jose P. Rizal Monument | missing |  |  |
+| 2007 | historic | Bataan Death March Memorial | missing |  |  |
+| 2007 | historic | Victims of Terrorism Memorial | missing |  |  |
+
+## 212 Cooper River - Cooper
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2196 | historic | Jose Rizal: 1861–1896 | missing |  |  |
+| 2199 | historic | Jose P. Rizal Monument | missing |  |  |
+| 2202 | historic | Bataan Death March Memorial | missing |  |  |
+| 2228 | historic | Victims of Terrorism Memorial | missing |  |  |
+
+## 213 Cooper River Park - Cooper
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2135 | historic | Jose Rizal: 1861–1896 | missing |  |  |
+| 2138 | historic | Jose P. Rizal Monument | missing |  |  |
+| 2141 | historic | Bataan Death March Memorial | missing |  |  |
+| 2163 | historic | Victims of Terrorism Memorial | missing |  |  |
+
+## 214 Zwolsche Vecht - Zwolsche 3km
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1061 | historic | Tankkering | missing |  |  |
+
+## 215 Zwolsche Vecht - Zwolsche 3km rev W
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1038 | historic | Tankkering | missing |  |  |
+
+## 216 Zwolsche Vecht - Zwolsche 3km rev M
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1036 | historic | Tankkering | missing |  |  |
+
+## 217 Seekonk R TOTS II Cour - Seekonk R - TOTS II Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4677 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 218 Seekonk R - TOTS II Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4319 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 219 Seekonk R - TOTS II Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4435 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
 
 ## 229 Seekonk R - TOTS II Course
 
