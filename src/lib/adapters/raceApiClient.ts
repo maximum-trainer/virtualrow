@@ -49,6 +49,8 @@ export interface Race {
   readonly entries: readonly RaceEntry[];
   /** #1404 (RR-07) FR4 — the most crews the race takes (lanes that fit the route); null for the format's limit. */
   readonly maxCrews?: number | null;
+  /** #1410 (RR-13) FR1 — the route's length when the race was made, metres. */
+  readonly routeLengthM?: number | null;
   readonly you: string;
 }
 
@@ -60,6 +62,8 @@ export interface CreateRaceInput {
   readonly handicaps: boolean;
   /** #1404 FR4 — cap a regatta at the lanes that fit the route. */
   readonly maxCrews?: number;
+  /** #1410 FR1 — the route's length; the server refuses a longer race. */
+  readonly routeLengthM?: number;
 }
 
 export interface JoinRaceInput {

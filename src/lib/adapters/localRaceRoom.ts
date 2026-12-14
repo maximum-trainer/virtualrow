@@ -239,7 +239,10 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
 
   const api: RaceApiClient = {
     create: (input) =>
-      Effect.sync(() => {
+      // #1410 (RR-13) FR1 — the same refusal as the Worker: no race past the route's end.
+      input.routeLengthM !== undefined && input.distanceM > Math.floor(input.routeLengthM)
+        ? Effect.fail(new RaceRejected({ status: 400, code: 'distance-exceeds-route' }))
+        : Effect.sync(() => {
         made += 1;
         const id = raceIdFor(made);
         const cap = Math.min(input.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES, input.maxCrews ?? Infinity);
@@ -261,7 +264,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
         };
         races.set(id, r);
         return view(r);
-      }),
+          }),
     get: (raceId) => Effect.map(found(raceId), view),
     join: (raceId, input) =>
       Effect.flatMap(found(raceId), (r) => {
