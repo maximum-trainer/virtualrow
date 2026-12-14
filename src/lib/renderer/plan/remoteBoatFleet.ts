@@ -75,8 +75,10 @@ export interface RemoteBoatSlot {
    * prefers this over the deterministic fallback.
    */
   readonly appearance?: PresenceAppearance;
-  /** #1143 — race lane, sideways metres from the local boat; unset = stagger by slot. */
+  /** #1143 / #1404 — race lane, sideways metres from the course line; unset = the live rower's own lane. */
   readonly laneOffsetM?: number;
+  /** #1407 (RR-10) FR6 — a race crew over the line sits easy: blades flat, no stroke cycle. */
+  readonly easy: boolean;
 }
 
 export interface RemoteFleetPlan {
@@ -141,7 +143,9 @@ export const planRemoteBoatFleet = (
       driveRatio,
       tAnchorMs: nowMs - smoothed.ageMs,
       hasPhaseData,
-      useBillboard: visible[i]!.dist > REMOTE_ROWER_BILLBOARD_M,
+      // #1407 FR5 — a race opponent keeps its rower at every distance.
+      useBillboard: smoothed.alwaysRower !== true && visible[i]!.dist > REMOTE_ROWER_BILLBOARD_M,
+      easy: smoothed.finished === true,
       appearanceKey: hashPlayerIdU32(smoothed.playerId),
       ...(smoothed.appearance === undefined ? {} : { appearance: smoothed.appearance }),
       ...(smoothed.laneOffsetM === undefined ? {} : { laneOffsetM: smoothed.laneOffsetM }),

@@ -105,6 +105,20 @@ In a head race each crew's metres count from its own start, 10 s apart, so metre
 - The lanes are fitted to the water over the race's own stretch of the route (`courseWaterWidthM` over `routeWaterEdgesMetres`, in `src/lib/ui/raceWater.ts`): the 10th percentile of each bank's distance from the course line, the nearer bank counted on both sides. A long narrow reach counts; a single bridge arch does not empty the course (the same rule as the solo fleet, #728).
 - No boat is placed closer than 3 m to the bank (`LANE_BANK_MARGIN_M`). `lanesThatFit(width)` is how many lanes fit at 3.5 m spacing; the lobby tells the host ("This river takes 3 lanes over 2,000 m") and the race is created with `maxCrews` (`races.max_crews`, migration 0012), which the join refuses past.
 
+## How opponents row (#1407, RR-10)
+
+Each monitor reading also carries the rower's stroke: rate, where they are in
+the stroke, and drive ratio. The room checks the numbers (0 to 60 spm, a phase
+in [0, 1), a drive ratio between 0 and 1) and drops a bad stroke but keeps the
+reading. Every crew's last stroke goes out in each snapshot, so a crew rating
+34 is drawn at 34. Until a crew has sent a stroke, its rate comes from its speed
+(`cadenceForPace`). Joining a race stores the rower's kit, crew and boat with
+the entry (D1 migration `0013_race_entry_appearance.sql`); a socket receives
+them in its first snapshot and again when the entries change. A race opponent
+keeps a rower at every distance (no empty hulls past 60 m). The scull has no
+far-LOD rig, so it is the full rig throughout. A crew that has finished sits
+easy: oars rest midway and the stroke cycle stops.
+
 ## After the finish (#1403, RR-06)
 
 - The lobby sends a crew to the water only while the race is on and that crew has not finished, been excluded or been judged DNS / DNF. Opening the link of a finished race shows its result instead.

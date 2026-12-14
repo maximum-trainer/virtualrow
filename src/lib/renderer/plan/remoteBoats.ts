@@ -35,6 +35,10 @@ export interface SmoothedRemoteRower {
   readonly appearance?: PresenceAppearance;
   /** #1143 — race lane, sideways metres from the local boat. */
   readonly laneOffsetM?: number;
+  /** #1407 (RR-10) FR6 — a race crew over the line. */
+  readonly finished?: boolean;
+  /** #1407 FR5 — draw the rower at every distance. */
+  readonly alwaysRower?: boolean;
   readonly ageMs: number;
   readonly visibility: RemoteBoatVisibility;
   /** [0, 1]; 1 at age 0, fades linearly from `STALE_AFTER_MS` to `EVICT_AFTER_MS`. */
@@ -94,6 +98,8 @@ export const smoothRemoteRower = (
     ...(rower.driveRatio === undefined ? {} : { driveRatio: rower.driveRatio }),
     ...(rower.appearance === undefined ? {} : { appearance: rower.appearance }),
     ...(rower.laneOffsetM === undefined ? {} : { laneOffsetM: rower.laneOffsetM }),
+    ...(rower.finished === true ? { finished: true } : {}),
+    ...(rower.alwaysRower === true ? { alwaysRower: true } : {}),
     ageMs,
     visibility,
     alpha,

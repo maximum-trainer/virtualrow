@@ -35,6 +35,19 @@ export interface CrewEntry {
   readonly name: string;
   readonly scullClass: string | null;
   readonly category: string | null;
+  /**
+   * #1407 (RR-10) FR2 — the rower's kit, hull and blades as they joined with
+   * it (the presence wire shape, validated by the Worker); opaque here.
+   */
+  readonly appearance?: unknown;
+}
+
+/** #1407 FR1 — the stroke a crew last reported, at server time `atMs`. */
+export interface CrewStroke {
+  readonly spm: number;
+  readonly strokePhase: number;
+  readonly driveRatio: number;
+  readonly atMs: number;
 }
 
 export interface CrewState extends CrewEntry {
@@ -59,6 +72,8 @@ export interface CrewState extends CrewEntry {
   underReview: boolean;
   /** #1405 (RR-08) FR1 — own-time seconds at each 250 m mark passed. */
   marks: number[];
+  /** #1407 FR1 — the stroke of the last accepted reading. */
+  stroke: CrewStroke | null;
 }
 
 export interface RaceSession {
@@ -113,6 +128,7 @@ export const newSession = (
     recent: [],
     underReview: false,
     marks: [],
+    stroke: null,
   })),
 });
 
@@ -131,6 +147,7 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
     recent: c.recent ?? [],
     underReview: c.underReview ?? false,
     marks: c.marks ?? [],
+    stroke: c.stroke ?? null,
   })),
 });
 
@@ -231,6 +248,8 @@ export const applyReading = (
   nowMs: number,
   monitorMetres: number,
   paceSPer500: number | null,
+  /** #1407 FR1 — the stroke the reading reported, if any. */
+  stroke?: Omit<CrewStroke, 'atMs'>,
 ): { session: RaceSession; events: RaceEvent[] } => {
   const idx = s.crews.findIndex((c) => c.id === crewId);
   const crew = s.crews[idx];
@@ -289,6 +308,7 @@ export const applyReading = (
     underReview: crew.underReview || flagged,
     // #1405 FR1 — the time at every 250 m mark this reading carried the crew past.
     marks: [...crew.marks, ...markCrossings(crew.last, sample, s.distanceM, crew.marks.length)],
+    stroke: stroke ? { ...stroke, atMs: nowMs } : crew.stroke,
   };
   if (sample.metres >= s.distanceM) {
     const finish = interpolatedFinish(crew.last ? [crew.last, sample] : [sample], s.distanceM) ?? sample.t;
@@ -320,6 +340,10 @@ export interface CrewSnapshot {
   connected: boolean;
   /** #1401 (RR-04) FR3 — result unverified: faster than record pace on average. */
   underReview: boolean;
+  /** #1407 FR1 — the crew's last reported stroke, null before one. */
+  stroke: CrewStroke | null;
+  /** #1407 FR2 — the crew's kit; only on a snapshot that carries kits (a new socket, a new entry). */
+  appearance?: unknown;
 }
 
 export interface RaceSnapshot {
@@ -339,7 +363,13 @@ export interface RaceSnapshot {
  * FR2 — the live picture for every client. With handicaps on, finished
  * crews are ordered by adjusted time (FR4).
  */
-export const snapshot = (s: RaceSession, nowMs: number, connected?: ReadonlySet<string>): RaceSnapshot => {
+export const snapshot = (
+  s: RaceSession,
+  nowMs: number,
+  connected?: ReadonlySet<string>,
+  /** #1407 FR2 — carry each crew's kit (a new socket, a new entry). */
+  options: { readonly appearance?: boolean } = {},
+): RaceSnapshot => {
   const crews = s.crews.map((c): CrewSnapshot => ({
     id: c.id,
     name: c.name,
@@ -353,6 +383,8 @@ export const snapshot = (s: RaceSession, nowMs: number, connected?: ReadonlySet<
     outcome: c.outcome,
     connected: connected === undefined || connected.has(c.id),
     underReview: c.underReview,
+    stroke: c.stroke,
+    ...(options.appearance && c.appearance !== undefined && c.appearance !== null ? { appearance: c.appearance } : {}),
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;
   return {
@@ -396,7 +428,13 @@ export type RoomInput =
   | { readonly kind: 'abandon' }
   /** #1403 FR6 — a crew or the host created the next race. */
   | { readonly kind: 'announce'; readonly raceId: string }
-  | { readonly kind: 'reading'; readonly metres: number; readonly paceSPer500: number | null };
+  | {
+      readonly kind: 'reading';
+      readonly metres: number;
+      readonly paceSPer500: number | null;
+      /** #1407 FR1 — the stroke on the monitor at this reading. */
+      readonly stroke?: Omit<CrewStroke, 'atMs'>;
+    };
 
 /** What the room does with one message: the new session and what it sends. */
 export interface RoomStep {
@@ -458,6 +496,6 @@ export const roomStep = (
     if (userId !== s.hostId || s.goAtMs !== null || s.crews.length === 0 || s.abandoned) return result(s, []);
     return result(startRace(s, nowMs), [], true);
   }
-  const { session, events } = applyReading(s, userId, nowMs, input.metres, input.paceSPer500);
+  const { session, events } = applyReading(s, userId, nowMs, input.metres, input.paceSPer500, input.stroke);
   return result(session, events.filter((e) => e.kind !== 'rejected'), false, events.filter((e) => e.kind === 'rejected'));
 };

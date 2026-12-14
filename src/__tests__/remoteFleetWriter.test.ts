@@ -6,6 +6,7 @@ import {
   laneOffsetForRemoteSlot,
   makeRemoteFleetBones,
   makeRemoteFleetPlacements,
+  remoteSlotSweep,
   writeRemoteFleet,
   type RemoteFleetTarget,
   type RemotePlaceBoat,
@@ -47,6 +48,7 @@ const slot = (
   hasPhaseData: false,
   useBillboard: false,
   appearanceKey: 0,
+  easy: false,
 });
 
 const identityPlacer: RemotePlaceBoat = (placement, distanceM, _elapsed, lane) => {
@@ -324,3 +326,17 @@ describe('writeRemoteFleet lanes by player (#1406 FR3)', () => {
   });
 });
 
+
+describe('remoteSlotSweep (#1407 RR-10 FR6)', () => {
+  it('strokes while racing and rests at the idle midway once the crew sits easy', () => {
+    const rowing = slot('a', 100);
+    const atCatch = remoteSlotSweep('male', rowing, 0);
+    const atFinish = remoteSlotSweep('male', rowing, 1500); // half a cycle at 20 spm
+    expect(atCatch).not.toBeCloseTo(atFinish, 3);
+    const easy = { ...rowing, easy: true };
+    const restA = remoteSlotSweep('male', easy, 0);
+    const restB = remoteSlotSweep('male', easy, 1500);
+    expect(restA).toBeCloseTo(restB, 9);
+    expect(restA).toBeCloseTo((atCatch + atFinish) / 2, 9);
+  });
+});

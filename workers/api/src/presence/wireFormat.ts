@@ -106,7 +106,8 @@ export function parsePublish(raw: unknown): ClientPublish | null {
 }
 
 const MAX_ID_LENGTH = 32;
-const parseAppearance = (raw: unknown): PresenceAppearance | null => {
+/** #1407 (RR-10) — also validates the kit a crew joins a race with. */
+export const parseAppearance = (raw: unknown): PresenceAppearance | null => {
   if (typeof raw !== 'object' || raw === null) return null;
   const v = raw as Record<string, unknown>;
   const crew = v['crew'];
