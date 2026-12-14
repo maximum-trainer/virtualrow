@@ -127,6 +127,8 @@
     publishLocalPresence?: RideRendererOptions['publishLocalPresence'];
     /** #1083 Phase 4 — remote rowers pulled once per frame, if provided. */
     remoteRowersSource?: RideRendererOptions['remoteRowersSource'];
+    /** #1410 (RR-13) — the race being rowed, read when the scene is built. */
+    raceCourse?: RideRendererOptions['raceCourse'];
   }
 
   let {
@@ -154,6 +156,7 @@
     reversible = false,
     publishLocalPresence,
     remoteRowersSource,
+    raceCourse,
   }: Props = $props();
 
   let liveHandle = $state<RideRenderer | null>(null);
@@ -286,6 +289,7 @@
             : {}),
           ...(publishLocalPresence ? { publishLocalPresence } : {}),
           ...(remoteRowersSource ? { remoteRowersSource } : {}),
+          ...(raceCourse ? { raceCourse } : {}),
         }),
       )
       .then((r) => {

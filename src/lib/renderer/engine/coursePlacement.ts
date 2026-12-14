@@ -17,10 +17,12 @@ import type { SceneryInstance } from '../passes/sceneryMesh';
 import { GLB_WATER_MARGIN_METRES, type WaterFootprint } from '../plan/waterFootprint';
 import {
   placeFurniture,
+  raceCourseFurniture,
   routeExtras,
   type Furniture,
   type FurniturePlacement,
   type SceneryModelId,
+  type RaceCourse,
 } from '../../scenery/courseFurniture';
 import { composePlacementsForRoute } from '../../scenery/placementsForRoute';
 import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
@@ -94,6 +96,8 @@ export interface CoursePlacementInput {
   extraFurniture?: (composed: readonly { modelId: string; progress: number; bankSide: 'left' | 'right' | 'centre' }[]) => Furniture[];
   /** #1323 — the bridge approach ramps (`planCourseRamps`): drawn, and kept clear of other scenery. */
   ramps?: CourseRamps;
+  /** #1410 (RR-13) FR2, FR3 — a race: its own start, boards, lane buoys and finish replace the route's marks. */
+  raceCourse?: RaceCourse | undefined;
 }
 
 export interface CoursePlacement {
@@ -199,6 +203,7 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     },
     routeId: opts.routeId ?? null,
     extras: [...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])],
+    ...(input.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, input.raceCourse) } : {}),
   });
   const byModel = new Map<SceneryModelId, Mat4[]>();
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
