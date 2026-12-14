@@ -1,0 +1,49 @@
+import { test, expect, type Page } from '../fixtures/crash-watch';
+
+/**
+ * #1414 (RR-17) FR5 — a six-boat 500 m regatta played on the local race
+ * simulator from the 🐛 panel, with no API URL and no sign-in: the lobby
+ * lists six crews, the host's start is called, the rower rows the demo
+ * through the same race path, and the standings move as the bots row.
+ *
+ * The later RR issues extend this spec as they land: boats inside the water
+ * (RR-07), six hull colours (RR-12), the finish banner (RR-13) and the
+ * results table (RR-06).
+ */
+
+const click = (page: Page, selector: string) =>
+  page.evaluate((s) => (document.querySelector(s) as HTMLElement | null)?.click(), selector);
+
+test('a simulated six-crew regatta starts, and its standings move', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('./');
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
+
+  await click(page, '.btn-debug-toggle');
+  await expect(page.locator('.debug-info-panel')).toBeVisible();
+  await page.locator('.multiplayer-simulator-container .simulator-header').click();
+  await page.getByTestId('race-sim-crews').fill('6');
+  await page.getByTestId('race-sim-distance').fill('500');
+  await page.getByTestId('race-sim-start').click();
+
+  await page.waitForURL(/\/race\?id=/, { timeout: 15_000 });
+  await click(page, '.debug-close-btn');
+  await expect(page.getByTestId('race-entries').locator('li')).toHaveCount(6);
+  await expect(page.getByTestId('race-start')).toBeEnabled();
+  await page.getByTestId('race-start').click();
+
+  // "Go" is set: everyone is sent to the water, where the rower rows the demo.
+  await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
+  await click(page, '.btn-try-demo');
+  await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
+
+  const standings = page.getByTestId('race-standing');
+  await expect(standings).toHaveCount(6, { timeout: 15_000 });
+  await expect(page.getByTestId('race-call')).toContainText(/Go|Attention|start/, { timeout: 10_000 });
+
+  // The leader's metres grow as the bots row at about 4.5 m/s.
+  const leaderMetres = async () => Number((await standings.first().locator('.race-standings-gap').textContent())?.match(/(\d+) m/)?.[1] ?? 0);
+  await expect.poll(leaderMetres, { timeout: 20_000, intervals: [500, 1000] }).toBeGreaterThan(10);
+  const first = await leaderMetres();
+  await expect.poll(leaderMetres, { timeout: 10_000, intervals: [500, 1000] }).toBeGreaterThan(first + 5);
+});

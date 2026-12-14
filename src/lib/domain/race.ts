@@ -10,6 +10,8 @@
 
 export const RACE_DEFAULT_METRES = 2000;
 export const MAX_LANES = 6;
+/** A head race takes more crews than a six-lane regatta. */
+export const MAX_HEAD_ENTRIES = 20;
 /** FR3 — head-race crews start 10 s apart. */
 export const HEAD_START_INTERVAL_S = 10;
 /** "Attention" is called this long before "Go". */

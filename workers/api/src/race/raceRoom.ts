@@ -9,7 +9,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { loadRace, recordCrew, recordGoAt, recordStart, recordState } from './races';
-import { applyReading, newSession, snapshot, startRace, type RaceEvent, type RaceSession } from './raceSession';
+import { newSession, roomStep, snapshot, type RaceEvent, type RaceSession } from './raceSession';
 
 export interface RaceRoomEnv {
   DB?: D1Database;
@@ -108,30 +108,24 @@ export class RaceRoom {
     }
     const session = await this.#loadSession(att.raceId);
     if (!session) return;
-    if (message.kind === 'start') {
-      if (att.userId !== session.hostId || session.goAtMs !== null || session.crews.length === 0) return;
-      const started = startRace(session, now);
-      await this.#save(started);
-      if (this.#env.DB && started.goAtMs !== null) {
+    const step = roomStep(session, att.userId, message, now);
+    if (step.session === session) return;
+    const next = step.session;
+    await this.#save(next);
+    if (step.started) {
+      if (this.#env.DB && next.goAtMs !== null) {
         await recordStart(
           this.#env.DB,
-          started.raceId,
-          started.goAtMs,
-          started.crews.map((c) => ({ userId: c.id, lane: c.lane, startOrder: c.startOrder })),
+          next.raceId,
+          next.goAtMs,
+          next.crews.map((c) => ({ userId: c.id, lane: c.lane, startOrder: c.startOrder })),
         );
       }
-      this.#broadcast(snapshot(started, now));
-      return;
+    } else {
+      await this.#persist(next, step.events);
     }
-    const { session: next, events } = applyReading(session, att.userId, now, message.metres, message.paceSPer500);
-    if (next === session) return;
-    await this.#save(next);
-    await this.#persist(next, events);
-    for (const e of events) {
-      if (e.kind === 'rejected') this.#send(ws, e);
-      else this.#broadcast(e);
-    }
-    this.#broadcast(snapshot(next, now));
+    for (const e of step.toSender) this.#send(ws, e);
+    for (const m of step.broadcast) this.#broadcast(m);
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
