@@ -1,0 +1,364 @@
+/**
+ * #1414 (RR-17) — a race with no server: the races API and the race room
+ * run in the browser on the real `raceSession` rules (`roomStep`), so the
+ * race screens and the race rendering path can be played by a developer, a
+ * reviewer or CI with no Worker, D1, Durable Object or sign-in (FR1).
+ *
+ * Bots enter with the host and send monitor readings at 1 Hz with jitter
+ * through the same `applyReading` path a real crew's readings take (FR3),
+ * following a pace, a rate, a variability and an optional script (false
+ * start, stop at N m, disconnect for N s, sprint finish: FR2).
+ *
+ * Debug only: reached from the 🐛 panel behind `DEBUG_TOOLS` (FR4).
+ */
+import { Effect } from 'effect';
+import { MAX_HEAD_ENTRIES, MAX_LANES } from '../domain/race';
+import { newSession, roomStep, snapshot, crewStartMs, type CrewEntry, type RaceSession, type RoomInput } from '../domain/raceSession';
+import { HANDICAP_TABLE_VERSION, isMastersCategory, isScullClass } from '../domain/mastersHandicap';
+import { RaceRejected, type Race, type RaceApiClient, type RaceEntry, type RaceState } from './raceApiClient';
+import { READING_INTERVAL_MS, type RaceRoomConnection, type RaceRoomEvent, type RaceRoomState } from './raceRoomClient';
+
+/** A scripted bot's misbehaviour (FR2). Metres are race metres. */
+export interface BotScript {
+  /** Move off between "Attention" and "Go". */
+  readonly falseStart?: boolean;
+  /** Stop rowing here and send no more metres. */
+  readonly stopAtM?: number;
+  /** Go silent here for `disconnectForS` seconds. */
+  readonly disconnectAtM?: number;
+  readonly disconnectForS?: number;
+  /** Lift the pace by SPRINT_FACTOR from here to the line. */
+  readonly sprintFromM?: number;
+}
+
+export interface BotConfig {
+  readonly name: string;
+  /** Average boat speed, m/s. */
+  readonly paceMps: number;
+  /** Stroke rate, strokes a minute. */
+  readonly spm: number;
+  /** Stroke-to-stroke speed spread, as a fraction of the pace (0 = metronome). */
+  readonly variability: number;
+  readonly script?: BotScript;
+}
+
+export interface LocalRaceOptions {
+  readonly bots: readonly BotConfig[];
+  /** The rower at the keyboard: host of every race made here. */
+  readonly youId?: string;
+  readonly youName?: string;
+  /** Most a bot reading is held back on its way to the room, ms. */
+  readonly jitterMs?: number;
+  readonly now?: () => number;
+  readonly random?: () => number;
+  readonly setInterval?: (fn: () => void, ms: number) => ReturnType<typeof setInterval>;
+  readonly clearInterval?: (h: ReturnType<typeof setInterval>) => void;
+  readonly setTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+}
+
+export interface LocalRaceWorld {
+  readonly api: RaceApiClient;
+  readonly connect: (raceId: string) => RaceRoomConnection | null;
+  /** The live session (tests and the contract check read it). */
+  session(raceId: string): RaceSession | null;
+  /** The room's inbox: one message from `userId`, as a bot's or a socket's would arrive. */
+  deliver(raceId: string, userId: string, input: RoomInput): void;
+  /** Stop every bot and drop every listener. */
+  stop(): void;
+}
+
+export const LOCAL_YOU_ID = 'local:you';
+export const BOT_INTERVAL_MS = 1000;
+/** A sprint finish lifts the pace by this much. */
+export const SPRINT_FACTOR = 1.12;
+/** A false-starting bot moves off at this speed between "Attention" and "Go". */
+const FALSE_START_SPEED_MPS = 2;
+
+interface LocalRace {
+  readonly id: string;
+  readonly routeId: string;
+  readonly routeName: string;
+  session: RaceSession;
+  readonly handicaps: boolean;
+  /** Entries before the start, in join order. */
+  entries: CrewEntry[];
+  readonly bots: Map<string, BotState>;
+  readonly states: Set<(s: RaceRoomState) => void>;
+  readonly events: Set<(e: RaceRoomEvent) => void>;
+  timer: ReturnType<typeof setInterval> | null;
+}
+
+interface BotState {
+  readonly config: BotConfig;
+  monitorMetres: number;
+  silentUntilMs: number;
+  disconnected: boolean;
+}
+
+const raceIdFor = (n: number): string => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+
+const raceState = (s: RaceSession): RaceState => (s.finished ? 'finished' : s.goAtMs !== null ? 'racing' : 'open');
+
+const entryFor = (s: RaceSession, e: CrewEntry): RaceEntry => {
+  const c = s.crews.find((x) => x.id === e.id);
+  return {
+    id: e.id,
+    name: e.name,
+    scullClass: isScullClass(e.scullClass) ? e.scullClass : null,
+    category: isMastersCategory(e.category) ? e.category : null,
+    lane: c?.lane ?? null,
+    startOrder: c?.startOrder ?? null,
+    falseStarts: c?.falseStart.falseStarts ?? 0,
+    excluded: c?.excluded ?? false,
+    finishSeconds: c?.finishSeconds ?? null,
+    adjustedSeconds: c?.adjustedSeconds ?? null,
+  };
+};
+
+export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld => {
+  const youId = options.youId ?? LOCAL_YOU_ID;
+  const now = options.now ?? (() => Date.now());
+  const random = options.random ?? Math.random;
+  const every = options.setInterval ?? ((fn, ms) => setInterval(fn, ms));
+  const stopEvery = options.clearInterval ?? ((h) => clearInterval(h));
+  const later = options.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
+  const jitterMs = Math.max(0, options.jitterMs ?? 150);
+  const races = new Map<string, LocalRace>();
+  let made = 0;
+
+  const view = (r: LocalRace): Race => ({
+    id: r.id,
+    kind: r.session.kind,
+    routeId: r.routeId,
+    routeName: r.routeName,
+    distanceM: r.session.distanceM,
+    hostId: r.session.hostId,
+    handicaps: r.handicaps,
+    handicapVersion: r.handicaps ? HANDICAP_TABLE_VERSION : null,
+    state: raceState(r.session),
+    goAtMs: r.session.goAtMs,
+    entries: r.entries.map((e) => entryFor(r.session, e)),
+    you: youId,
+  });
+
+  const emit = (r: LocalRace, frames: readonly unknown[]): void => {
+    for (const f of frames) {
+      if (isSnapshot(f)) for (const l of [...r.states]) l(f);
+      else if (isEvent(f)) for (const l of [...r.events]) l(f);
+    }
+  };
+
+  const step = (r: LocalRace, userId: string, input: RoomInput): void => {
+    const out = roomStep(r.session, userId, input, now());
+    if (out.session === r.session) return;
+    r.session = out.session;
+    // Events meant for the sender reach this tab only when the sender is the rower here.
+    if (userId === youId) emit(r, out.toSender);
+    emit(r, out.broadcast);
+    if (out.started) startBots(r);
+    if (r.session.finished) stopBots(r);
+  };
+
+  const botTick = (r: LocalRace): void => {
+    const t = now();
+    for (const [id, bot] of r.bots) {
+      const crew = r.session.crews.find((c) => c.id === id);
+      if (!crew || crew.excluded || crew.finishSeconds !== null) continue;
+      const start = crewStartMs(r.session, crew);
+      const script = bot.config.script ?? {};
+      const raceMetres = crew.baseline === null ? 0 : bot.monitorMetres - crew.baseline;
+      let speed = 0;
+      if (start !== null && t >= start) {
+        const stopped = script.stopAtM !== undefined && raceMetres >= script.stopAtM;
+        const spread = 1 + bot.config.variability * (random() * 2 - 1);
+        const sprint = script.sprintFromM !== undefined && raceMetres >= script.sprintFromM ? SPRINT_FACTOR : 1;
+        speed = stopped ? 0 : Math.max(0, bot.config.paceMps * spread * sprint);
+      } else if (start !== null && script.falseStart && t >= start - 2000) {
+        speed = FALSE_START_SPEED_MPS;
+      }
+      bot.monitorMetres += speed * (BOT_INTERVAL_MS / 1000);
+      if (script.disconnectAtM !== undefined && !bot.disconnected && raceMetres >= script.disconnectAtM) {
+        bot.disconnected = true;
+        bot.silentUntilMs = t + (script.disconnectForS ?? 10) * 1000;
+      }
+      if (t < bot.silentUntilMs) continue;
+      const metres = bot.monitorMetres;
+      const pace = speed > 0 ? 500 / speed : null;
+      later(() => step(r, id, { kind: 'reading', metres, paceSPer500: pace }), random() * jitterMs);
+    }
+  };
+
+  const startBots = (r: LocalRace): void => {
+    if (r.timer !== null) return;
+    r.timer = every(() => botTick(r), BOT_INTERVAL_MS);
+  };
+  const stopBots = (r: LocalRace): void => {
+    if (r.timer === null) return;
+    stopEvery(r.timer);
+    r.timer = null;
+  };
+
+  const rebuild = (r: LocalRace): void => {
+    r.session = newSession(
+      { raceId: r.id, kind: r.session.kind, distanceM: r.session.distanceM, handicaps: r.handicaps, hostId: r.session.hostId },
+      r.entries,
+    );
+  };
+
+  const found = (raceId: string): Effect.Effect<LocalRace, RaceRejected> => {
+    const r = races.get(raceId);
+    return r ? Effect.succeed(r) : Effect.fail(new RaceRejected({ status: 404, code: 'unknown-race' }));
+  };
+
+  const api: RaceApiClient = {
+    create: (input) =>
+      Effect.sync(() => {
+        made += 1;
+        const id = raceIdFor(made);
+        const cap = input.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES;
+        const bots = options.bots.slice(0, Math.max(0, cap - 1));
+        const entries: CrewEntry[] = bots.map((b, i) => ({ id: `bot:${i + 1}`, name: b.name, scullClass: null, category: null }));
+        const r: LocalRace = {
+          id,
+          routeId: input.routeId,
+          routeName: input.routeName,
+          handicaps: input.handicaps,
+          session: newSession({ raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId }, entries),
+          entries,
+          bots: new Map(bots.map((b, i) => [`bot:${i + 1}`, { config: b, monitorMetres: 0, silentUntilMs: 0, disconnected: false }])),
+          states: new Set(),
+          events: new Set(),
+          timer: null,
+        };
+        races.set(id, r);
+        return view(r);
+      }),
+    get: (raceId) => Effect.map(found(raceId), view),
+    join: (raceId, input) =>
+      Effect.flatMap(found(raceId), (r) => {
+        if (r.session.goAtMs !== null) return Effect.fail(new RaceRejected({ status: 409, code: 'race-closed' }));
+        const cap = r.session.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES;
+        const without = r.entries.filter((e) => e.id !== youId);
+        if (without.length >= cap) return Effect.fail(new RaceRejected({ status: 409, code: 'race-full' }));
+        r.entries = [...without, { id: youId, name: input.displayName ?? options.youName ?? 'You', scullClass: input.scullClass ?? null, category: input.category ?? null }];
+        rebuild(r);
+        emit(r, [snapshot(r.session, now())]);
+        return Effect.succeed(view(r));
+      }),
+  };
+
+  const connect = (raceId: string): RaceRoomConnection | null => {
+    const r = races.get(raceId);
+    if (!r) return null;
+    const mine = { states: new Set<(s: RaceRoomState) => void>(), events: new Set<(e: RaceRoomEvent) => void>() };
+    let lastReadingAt = -Infinity;
+    let open = true;
+    // The room greets a new socket with a snapshot, as the Durable Object does.
+    later(() => {
+      if (open) for (const l of [...mine.states]) l(snapshot(r.session, now()));
+    }, 0);
+    // Bots row from the moment anyone is in the room, so their baselines are set before "Go".
+    if (r.session.goAtMs === null) startBots(r);
+    return {
+      onState(listener) {
+        mine.states.add(listener);
+        r.states.add(listener);
+        return () => {
+          mine.states.delete(listener);
+          r.states.delete(listener);
+        };
+      },
+      onEvent(listener) {
+        mine.events.add(listener);
+        r.events.add(listener);
+        return () => {
+          mine.events.delete(listener);
+          r.events.delete(listener);
+        };
+      },
+      serverNow: () => now(),
+      clockErrorMs: () => 0,
+      sendReading(metres, paceSPer500) {
+        const t = now();
+        if (!open || t - lastReadingAt < READING_INTERVAL_MS) return;
+        lastReadingAt = t;
+        step(r, youId, { kind: 'reading', metres, paceSPer500 });
+      },
+      start: () => {
+        if (open) step(r, youId, { kind: 'start' });
+      },
+      close() {
+        open = false;
+        for (const l of mine.states) r.states.delete(l);
+        for (const l of mine.events) r.events.delete(l);
+        mine.states.clear();
+        mine.events.clear();
+      },
+    };
+  };
+
+  return {
+    api,
+    connect,
+    session: (raceId) => races.get(raceId)?.session ?? null,
+    deliver(raceId, userId, input) {
+      const r = races.get(raceId);
+      if (r) step(r, userId, input);
+    },
+    stop() {
+      for (const r of races.values()) {
+        stopBots(r);
+        r.states.clear();
+        r.events.clear();
+      }
+    },
+  };
+};
+
+const isSnapshot = (f: unknown): f is RaceRoomState =>
+  typeof f === 'object' && f !== null && 'kind' in f && f.kind === 'state';
+
+const isEvent = (f: unknown): f is RaceRoomEvent =>
+  typeof f === 'object' && f !== null && 'kind' in f && (f.kind === 'false-start' || f.kind === 'rejected' || f.kind === 'finish' || f.kind === 'race-finished');
+
+/** #1414 FR2 — what the 🐛 panel's "Simulate a race" asks for. */
+export interface SimulatedRaceSettings {
+  readonly kind: 'regatta' | 'head';
+  readonly distanceM: number;
+  /** Crews including you, 1 to 20 (a regatta takes six). */
+  readonly crews: number;
+  readonly paceMps: number;
+  readonly spm: number;
+  readonly variability: number;
+  /** Bot 1 moves off before "Go". */
+  readonly falseStart: boolean;
+  /** Bot 2 stops at this many metres. */
+  readonly stopAtM: number | null;
+  /** Bot 3 goes silent for this long a third of the way down the course. */
+  readonly disconnectForS: number | null;
+  /** Every bot lifts the pace over the last 250 m (the last quarter of a short race). */
+  readonly sprintFinish: boolean;
+}
+
+export const SIMULATED_CREWS_MAX = 20;
+
+/**
+ * #1414 FR2 — the bots for a simulated race: one fewer than the crews (you
+ * are the last), paces spread 3 % apart around the chosen pace so the field
+ * strings out, and each scripted event given to its own bot.
+ */
+export const simulatedBots = (s: SimulatedRaceSettings): BotConfig[] => {
+  const cap = s.kind === 'regatta' ? MAX_LANES : SIMULATED_CREWS_MAX;
+  const n = Math.max(0, Math.min(cap, Math.floor(s.crews)) - 1);
+  const sprintFromM = s.sprintFinish ? Math.max(0, s.distanceM - Math.min(250, s.distanceM / 4)) : undefined;
+  return Array.from({ length: n }, (_, i): BotConfig => {
+    const paceMps = Math.max(0.5, s.paceMps * (1 + 0.03 * (i - (n - 1) / 2)));
+    const script: BotScript = {
+      ...(s.falseStart && i === 0 ? { falseStart: true } : {}),
+      ...(s.stopAtM !== null && i === 1 ? { stopAtM: s.stopAtM } : {}),
+      ...(s.disconnectForS !== null && i === 2 ? { disconnectAtM: s.distanceM / 3, disconnectForS: s.disconnectForS } : {}),
+      ...(sprintFromM !== undefined ? { sprintFromM } : {}),
+    };
+    return { name: `Bot ${i + 1}`, paceMps, spm: s.spm, variability: Math.max(0, Math.min(0.5, s.variability)), script };
+  });
+};

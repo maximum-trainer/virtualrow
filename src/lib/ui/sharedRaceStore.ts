@@ -5,14 +5,14 @@ import { readApiBaseUrl } from '../adapters/apiBaseUrl';
 import { authService } from '../adapters/authService';
 import { createRaceApiClient } from '../adapters/raceApiClient';
 import { connectRaceRoom } from '../adapters/raceRoomClient';
-import { RaceStore } from './raceStore.svelte';
+import { RaceStore, type RaceStoreDeps } from './raceStore.svelte';
 
 let shared: RaceStore | undefined;
 
-export const sharedRaceStore = (): RaceStore => {
-  if (shared) return shared;
+/** The Worker-backed races API and room, or none in a build without a Worker URL. */
+export const serverRaceDeps = (): RaceStoreDeps => {
   const baseUrl = readApiBaseUrl();
-  shared = new RaceStore({
+  return {
     api: baseUrl ? createRaceApiClient({ baseUrl, getToken: () => authService.getAccessToken() }) : null,
     connect: baseUrl
       ? (raceId) => {
@@ -20,6 +20,10 @@ export const sharedRaceStore = (): RaceStore => {
           return token ? connectRaceRoom({ baseUrl, token, raceId }) : null;
         }
       : null,
-  });
+  };
+};
+
+export const sharedRaceStore = (): RaceStore => {
+  shared ??= new RaceStore(serverRaceDeps());
   return shared;
 };

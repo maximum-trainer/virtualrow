@@ -34,7 +34,7 @@
 
 <RaceLobby
   {store}
-  signedIn={auth.isAuthenticated}
+  signedIn={auth.isAuthenticated || store.simulated}
   route={routes.selectedRoute ? { id: routes.selectedRoute.id, name: routes.selectedRoute.name } : null}
   {raceId}
   linkFor={(id) => `${page.url.origin}${base}/race?id=${encodeURIComponent(id)}`}

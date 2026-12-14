@@ -27,6 +27,8 @@ export interface RaceStoreDeps {
   readonly api: RaceApiClient | null;
   readonly connect: ((raceId: string) => RaceRoomConnection | null) | null;
   readonly now?: () => number;
+  /** #1414 — the race runs in this tab on the local simulator, no server or sign-in. */
+  readonly simulated?: boolean;
 }
 
 interface CrewTrack {
@@ -54,7 +56,7 @@ export const raceErrorMessage = (e: RaceApiError): string => {
 };
 
 export class RaceStore {
-  readonly #deps: RaceStoreDeps;
+  #deps = $state.raw<RaceStoreDeps>({ api: null, connect: null });
   #conn: RaceRoomConnection | null = null;
   #tracks = new Map<string, CrewTrack>();
   #unsubs: (() => void)[] = [];
@@ -75,6 +77,23 @@ export class RaceStore {
 
   get available(): boolean {
     return this.#deps.api !== null;
+  }
+
+  /** #1414 (RR-17) — the race is played on the local simulator. */
+  get simulated(): boolean {
+    return this.#deps.simulated === true;
+  }
+
+  /**
+   * #1414 — swap the server for another (the local race simulator, or back).
+   * Leaves any race in hand first, so nothing is sent to the old room.
+   */
+  useDeps(deps: RaceStoreDeps): void {
+    this.leave();
+    this.race = null;
+    this.error = null;
+    this.busy = false;
+    this.#deps = deps;
   }
 
   get isHost(): boolean {

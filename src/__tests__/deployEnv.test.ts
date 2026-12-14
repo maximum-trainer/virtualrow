@@ -86,6 +86,12 @@ describe('#1047 production bundle check', () => {
     ]);
   });
 
+  it('flags the local race simulator (#1414 RR-17 FR4)', () => {
+    expect(findDebugMarkers([{ path: '_app/immutable/chunks/c.js', text: 'const y="local:you"' }])).toEqual([
+      { path: '_app/immutable/chunks/c.js', marker: 'local:you' },
+    ]);
+  });
+
   it('passes a clean bundle', () => {
     expect(findDebugMarkers([{ path: 'index.html', text: '<div id="app"></div>' }])).toEqual([]);
   });

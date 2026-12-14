@@ -1,0 +1,52 @@
+// #1414 (RR-17) — the 🐛 panel's "Simulate a race" entry: points the shared
+// store at the local simulator, makes and joins the race, and hands back.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/adapters/apiBaseUrl', () => ({ readApiBaseUrl: () => null }));
+vi.mock('../lib/adapters/authService', () => ({ authService: { getAccessToken: () => null } }));
+
+const settings = {
+  kind: 'regatta' as const,
+  distanceM: 500,
+  crews: 6,
+  paceMps: 4.5,
+  spm: 30,
+  variability: 0.05,
+  falseStart: false,
+  stopAtM: null,
+  disconnectForS: null,
+  sprintFinish: false,
+};
+
+afterEach(() => vi.useRealTimers());
+
+describe('startSimulatedRace / endSimulatedRace (#1414)', () => {
+  it('makes a six-crew race the rower hosts, with no server or sign-in, then hands back', async () => {
+    vi.useFakeTimers();
+    const { RaceStore } = await import('../lib/ui/raceStore.svelte');
+    const { serverRaceDeps } = await import('../lib/ui/sharedRaceStore');
+    const { startSimulatedRace, endSimulatedRace } = await import('../lib/entry/raceSimulator');
+    const store = new RaceStore(serverRaceDeps());
+    expect(store.available).toBe(false);
+
+    const id = await startSimulatedRace(store, settings, { id: 'r1', name: 'River' });
+    expect(id).not.toBeNull();
+    expect(store.available).toBe(true);
+    expect(store.simulated).toBe(true);
+    expect(store.isHost).toBe(true);
+    expect(store.entered).toBe(true);
+    expect(store.race?.entries).toHaveLength(6);
+
+    store.connect();
+    vi.advanceTimersByTime(10);
+    expect(store.live?.crews).toHaveLength(6);
+    store.start();
+    expect(store.goAtMs).not.toBeNull();
+
+    endSimulatedRace(store);
+    expect(store.simulated).toBe(false);
+    expect(store.available).toBe(false);
+    expect(store.race).toBeNull();
+    expect(store.live).toBeNull();
+  });
+});

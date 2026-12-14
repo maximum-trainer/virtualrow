@@ -2,7 +2,9 @@
 // Signed-in rowers only (Dan 12-12): every handler takes the caller's
 // internal user id, resolved by the Worker from the intervals.icu bearer.
 
-import { MAX_LANES, RACE_DEFAULT_METRES } from '../../../../src/lib/domain/race';
+import { MAX_HEAD_ENTRIES, MAX_LANES, RACE_DEFAULT_METRES } from '../../../../src/lib/domain/race';
+
+export { MAX_HEAD_ENTRIES };
 import {
   HANDICAP_TABLE_VERSION,
   isMastersCategory,
@@ -12,8 +14,6 @@ import {
 export type RaceKind = 'regatta' | 'head';
 export type RaceState = 'open' | 'racing' | 'finished' | 'abandoned';
 
-/** A head race takes more crews than a six-lane regatta. */
-export const MAX_HEAD_ENTRIES = 20;
 const MAX_BODY_BYTES = 4 * 1024;
 
 export interface RaceRow {
