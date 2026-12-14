@@ -153,6 +153,25 @@ describe('localRaceRoom live race', () => {
   });
 });
 
+describe('localRaceRoom judges DNS and DNF like the room (#1398 RR-01)', () => {
+  it('a bot that stops is DNF 60 s later; you, never rowing, are DNS; the race finishes', () => {
+    const world = make([bot('Stopper', 5, { stopAtM: 20 })]);
+    const race = createAndJoin(world, 'regatta', 2000);
+    const conn = world.connect(race.id)!;
+    const states: RaceRoomState[] = [];
+    conn.onState((s) => states.push(s));
+    conn.start();
+    vi.advanceTimersByTime(START_LEAD_MS + 31_000);
+    expect(states.at(-1)!.crews.find((c) => c.name === 'Me')!.outcome).toBe('dns');
+    vi.advanceTimersByTime(60_000);
+    const last = states.at(-1)!;
+    expect(last.crews.find((c) => c.name === 'Stopper')!.outcome).toBe('dnf');
+    expect(last.finished).toBe(true);
+    expect(Effect.runSync(world.api.get(race.id)).entries.map((e) => e.status)).toEqual(['dnf', 'dns']);
+    world.stop();
+  });
+});
+
 describe('simulatedBots (FR2)', () => {
   const settings = {
     kind: 'regatta' as const,

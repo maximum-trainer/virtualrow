@@ -4,6 +4,8 @@
 
 import {
   ATTENTION_LEAD_MS,
+  DNF_SILENCE_MS,
+  DNS_AFTER_MS,
   FALSE_START_INITIAL,
   checkReading,
   drawLanes,
@@ -13,6 +15,8 @@ import {
   standings,
   startPhase,
   startVerdict,
+  raceTimeLimitMs,
+  type CrewOutcome,
   type FalseStartState,
   type RaceSample,
   type Standing,
@@ -42,6 +46,10 @@ export interface CrewState extends CrewEntry {
   finishSeconds: number | null;
   adjustedSeconds: number | null;
   rejected: number;
+  /** #1398 — server time of the last accepted reading after this crew's "Go". */
+  lastAcceptedMs: number | null;
+  /** #1398 — DNS or DNF, once judged. */
+  outcome: CrewOutcome | null;
 }
 
 export interface RaceSession {
@@ -53,13 +61,18 @@ export interface RaceSession {
   goAtMs: number | null;
   crews: CrewState[];
   finished: boolean;
+  /** #1398 FR6 — the host called the race off. */
+  abandoned: boolean;
 }
 
 export type RaceEvent =
   | { kind: 'false-start'; crewId: string; count: number; excluded: boolean; goAtMs: number | null }
   | { kind: 'rejected'; crewId: string; reason: 'pace' | 'distance' | 'backwards' }
   | { kind: 'finish'; crewId: string; finishSeconds: number; adjustedSeconds: number | null }
-  | { kind: 'race-finished' };
+  | { kind: 'race-finished' }
+  | { kind: 'dns'; crewId: string }
+  | { kind: 'dnf'; crewId: string }
+  | { kind: 'race-abandoned' };
 
 export const newSession = (
   race: { raceId: string; kind: 'regatta' | 'head'; distanceM: number; handicaps: boolean; hostId: string },
@@ -68,6 +81,7 @@ export const newSession = (
   ...race,
   goAtMs: null,
   finished: false,
+  abandoned: false,
   crews: entries.map((e) => ({
     ...e,
     lane: null,
@@ -79,7 +93,19 @@ export const newSession = (
     finishSeconds: null,
     adjustedSeconds: null,
     rejected: 0,
+    lastAcceptedMs: null,
+    outcome: null,
   })),
+});
+
+/**
+ * #1398 — a session stored before RR-01 lacks the DNS/DNF and abandon
+ * fields; fill them so a race in flight at deploy carries on.
+ */
+export const upgradeSession = (s: RaceSession): RaceSession => ({
+  ...s,
+  abandoned: s.abandoned ?? false,
+  crews: s.crews.map((c) => ({ ...c, lastAcceptedMs: c.lastAcceptedMs ?? null, outcome: c.outcome ?? null })),
 });
 
 /** When this crew's own race clock starts (head races start 10 s apart). */
@@ -100,8 +126,77 @@ export const startRace = (s: RaceSession, nowMs: number): RaceSession => {
   return { ...s, crews, goAtMs: nowMs + START_LEAD_MS };
 };
 
-const finishedAll = (crews: readonly CrewState[]): boolean =>
-  crews.length > 0 && crews.every((c) => c.excluded || c.finishSeconds !== null);
+/** #1398 FR5 — done: finished, excluded, DNS or DNF. */
+const crewDone = (c: CrewState): boolean => c.excluded || c.finishSeconds !== null || c.outcome !== null;
+
+const finishedAll = (crews: readonly CrewState[]): boolean => crews.length > 0 && crews.every(crewDone);
+
+/** The last crew's "Go" (head races start 10 s apart), or null before the start. */
+const lastStartMs = (s: RaceSession): number | null => {
+  let last: number | null = null;
+  for (const c of s.crews) {
+    const t = crewStartMs(s, c);
+    if (t !== null && (last === null || t > last)) last = t;
+  }
+  return last;
+};
+
+/** #1398 FR3 — when the race closes, whoever is still out. */
+export const raceClosesAtMs = (s: RaceSession): number | null => {
+  const last = lastStartMs(s);
+  return last === null ? null : last + raceTimeLimitMs(s.distanceM);
+};
+
+/**
+ * #1398 FR1–FR3, FR5 — judge the clocks at server time `nowMs`: a crew with
+ * no accepted reading 30 s after its own "Go" is DNS, a started crew silent
+ * for 60 s is DNF, and at the time limit every crew still out is DNF. The
+ * race is finished once every crew is done.
+ */
+export const checkDeadlines = (s: RaceSession, nowMs: number): { session: RaceSession; events: RaceEvent[] } => {
+  if (s.goAtMs === null || s.finished || s.abandoned) return { session: s, events: [] };
+  const closes = raceClosesAtMs(s);
+  const events: RaceEvent[] = [];
+  const crews = s.crews.map((c): CrewState => {
+    if (crewDone(c)) return c;
+    const start = crewStartMs(s, c);
+    if (start === null) return c;
+    if (c.lastAcceptedMs === null && nowMs >= start + DNS_AFTER_MS) {
+      events.push({ kind: 'dns', crewId: c.id });
+      return { ...c, outcome: 'dns' };
+    }
+    const silent = c.lastAcceptedMs !== null && nowMs >= c.lastAcceptedMs + DNF_SILENCE_MS;
+    if (silent || (closes !== null && nowMs >= closes && nowMs >= start)) {
+      events.push({ kind: c.lastAcceptedMs === null ? 'dns' : 'dnf', crewId: c.id });
+      return { ...c, outcome: c.lastAcceptedMs === null ? 'dns' : 'dnf' };
+    }
+    return c;
+  });
+  if (events.length === 0) return { session: s, events };
+  const finished = finishedAll(crews);
+  if (finished) events.push({ kind: 'race-finished' });
+  return { session: { ...s, crews, finished }, events };
+};
+
+/**
+ * #1398 FR4 — the next moment a clock runs out, for the room's alarm, or
+ * null when nothing is pending.
+ */
+export const nextDeadlineMs = (s: RaceSession): number | null => {
+  if (s.goAtMs === null || s.finished || s.abandoned) return null;
+  let next = raceClosesAtMs(s);
+  for (const c of s.crews) {
+    if (crewDone(c)) continue;
+    const start = crewStartMs(s, c);
+    if (start === null) continue;
+    const t = c.lastAcceptedMs === null ? start + DNS_AFTER_MS : c.lastAcceptedMs + DNF_SILENCE_MS;
+    if (next === null || t < next) next = t;
+  }
+  return next;
+};
+
+/** #1398 FR6 — the host calls an open or running race off. */
+export const abandonRace = (s: RaceSession): RaceSession => (s.finished || s.abandoned ? s : { ...s, abandoned: true });
 
 /** Fold one monitor reading into the race at server time `nowMs`. */
 export const applyReading = (
@@ -113,7 +208,7 @@ export const applyReading = (
 ): { session: RaceSession; events: RaceEvent[] } => {
   const idx = s.crews.findIndex((c) => c.id === crewId);
   const crew = s.crews[idx];
-  if (!crew || crew.excluded || crew.finishSeconds !== null || s.finished || !Number.isFinite(monitorMetres)) {
+  if (!crew || crewDone(crew) || s.finished || s.abandoned || !Number.isFinite(monitorMetres)) {
     return { session: s, events: [] };
   }
   const start = crewStartMs(s, crew);
@@ -152,7 +247,10 @@ export const applyReading = (
     crews[idx] = { ...crew, baseline, rejected: crew.rejected + 1 };
     return { session: { ...s, crews }, events: [{ kind: 'rejected', crewId, reason: check.reason }] };
   }
-  let next: CrewState = { ...crew, baseline, last: sample };
+  // #1398 FR2 — only a reading that moves the boat resets the DNF clock, so a
+  // crew that stops rowing with its monitor still talking is DNF too.
+  const moved = crew.last === null || sample.metres > crew.last.metres;
+  let next: CrewState = { ...crew, baseline, last: sample, lastAcceptedMs: moved ? nowMs : crew.lastAcceptedMs };
   if (sample.metres >= s.distanceM) {
     const finish = interpolatedFinish(crew.last ? [crew.last, sample] : [sample], s.distanceM) ?? sample.t;
     const adjusted = s.handicaps && isScullClass(crew.scullClass) && isMastersCategory(crew.category)
@@ -177,6 +275,8 @@ export interface CrewSnapshot {
   adjustedSeconds: number | null;
   falseStarts: number;
   excluded: boolean;
+  /** #1398 — DNS / DNF, or null. */
+  outcome: CrewOutcome | null;
 }
 
 export interface RaceSnapshot {
@@ -184,6 +284,8 @@ export interface RaceSnapshot {
   serverMs: number;
   goAtMs: number | null;
   finished: boolean;
+  /** #1398 FR6. */
+  abandoned: boolean;
   crews: CrewSnapshot[];
   standings: Standing[];
 }
@@ -203,6 +305,7 @@ export const snapshot = (s: RaceSession, nowMs: number): RaceSnapshot => {
     adjustedSeconds: c.adjustedSeconds,
     falseStarts: c.falseStart.falseStarts,
     excluded: c.excluded,
+    outcome: c.outcome,
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;
   return {
@@ -210,6 +313,7 @@ export const snapshot = (s: RaceSession, nowMs: number): RaceSnapshot => {
     serverMs: nowMs,
     goAtMs: s.goAtMs,
     finished: s.finished,
+    abandoned: s.abandoned,
     crews,
     standings: standings(
       crews.map((c) => ({
@@ -217,6 +321,7 @@ export const snapshot = (s: RaceSession, nowMs: number): RaceSnapshot => {
         metres: Math.min(c.metres, s.distanceM),
         finishSeconds: s.handicaps && c.adjustedSeconds !== null ? c.adjustedSeconds : c.finishSeconds,
         excluded: c.excluded,
+        outcome: c.outcome,
       })),
       elapsed,
     ),
@@ -228,6 +333,10 @@ export const snapshot = (s: RaceSession, nowMs: number): RaceSnapshot => {
 /** A race-room message that changes the race (clock probes are answered apart). */
 export type RoomInput =
   | { readonly kind: 'start' }
+  /** #1398 FR4 — the room's alarm: judge the clocks only. */
+  | { readonly kind: 'tick' }
+  /** #1398 FR6 — the host calls the race off. */
+  | { readonly kind: 'abandon' }
   | { readonly kind: 'reading'; readonly metres: number; readonly paceSPer500: number | null };
 
 /** What the room does with one message: the new session and what it sends. */
@@ -251,19 +360,32 @@ const UNCHANGED = (s: RaceSession): RoomStep => ({ session: s, events: [], start
  * the host may start; a rejected reading is told to its sender alone; every
  * change is followed by a fresh snapshot for everyone.
  */
-export const roomStep = (s: RaceSession, userId: string, input: RoomInput, nowMs: number): RoomStep => {
+export const roomStep = (s0: RaceSession, userId: string, input: RoomInput, nowMs: number): RoomStep => {
+  // #1398 — every message (and the alarm) first judges the clocks.
+  const judged = checkDeadlines(s0, nowMs);
+  const s = judged.session;
+  const pending: RaceEvent[] = [...judged.events];
+  const result = (session: RaceSession, events: readonly RaceEvent[], started = false, toSender: readonly RaceEvent[] = []): RoomStep => {
+    if (session === s0) return UNCHANGED(s0);
+    const all = [...pending, ...events];
+    return {
+      session,
+      events: all,
+      started,
+      toSender,
+      broadcast: [...all.filter((e) => e.kind !== 'rejected'), snapshot(session, nowMs)],
+    };
+  };
+  if (input.kind === 'tick') return result(s, []);
+  if (input.kind === 'abandon') {
+    if (userId !== s.hostId) return result(s, []);
+    const off = abandonRace(s);
+    return off === s ? result(s, []) : result(off, [{ kind: 'race-abandoned' }]);
+  }
   if (input.kind === 'start') {
-    if (userId !== s.hostId || s.goAtMs !== null || s.crews.length === 0) return UNCHANGED(s);
-    const started = startRace(s, nowMs);
-    return { session: started, events: [], started: true, toSender: [], broadcast: [snapshot(started, nowMs)] };
+    if (userId !== s.hostId || s.goAtMs !== null || s.crews.length === 0 || s.abandoned) return result(s, []);
+    return result(startRace(s, nowMs), [], true);
   }
   const { session, events } = applyReading(s, userId, nowMs, input.metres, input.paceSPer500);
-  if (session === s) return UNCHANGED(s);
-  return {
-    session,
-    events,
-    started: false,
-    toSender: events.filter((e) => e.kind === 'rejected'),
-    broadcast: [...events.filter((e) => e.kind !== 'rejected'), snapshot(session, nowMs)],
-  };
+  return result(session, events.filter((e) => e.kind !== 'rejected'), false, events.filter((e) => e.kind === 'rejected'));
 };
