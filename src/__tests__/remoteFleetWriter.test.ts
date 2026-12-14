@@ -1,6 +1,8 @@
 // #438 Phase 2e (FR3, FR4): write a RemoteFleetPlan into BoatPass slots.
+import fc from 'fast-check';
 import { describe, it, expect, vi } from 'vitest';
 import {
+  createPresenceLanes,
   laneOffsetForRemoteSlot,
   makeRemoteFleetBones,
   makeRemoteFleetPlacements,
@@ -239,11 +241,9 @@ describe('writeRemoteFleet with the real placeBoat', () => {
 });
 
 describe('laneOffsetForRemoteSlot', () => {
-  it('centers slot 0 and alternates ± outwards', () => {
-    expect(laneOffsetForRemoteSlot(0)).toBe(0);
-    expect(laneOffsetForRemoteSlot(1)).toBeGreaterThan(0);
-    expect(laneOffsetForRemoteSlot(2)).toBeLessThan(0);
-    expect(Math.abs(laneOffsetForRemoteSlot(3))).toBeGreaterThan(Math.abs(laneOffsetForRemoteSlot(1)));
+  it('#1406 (RR-09) FR1 — never on the player’s line: +8, −8, +16, −16 m', () => {
+    expect([0, 1, 2, 3].map((i) => laneOffsetForRemoteSlot(i))).toEqual([8, -8, 16, -16]);
+    fc.assert(fc.property(fc.integer({ min: 0, max: 40 }), (i) => Math.abs(laneOffsetForRemoteSlot(i)) >= 6));
   });
 
   it('is deterministic (same slot always same offset)', () => {
@@ -252,3 +252,75 @@ describe('laneOffsetForRemoteSlot', () => {
     }
   });
 });
+
+describe('createPresenceLanes (#1406, RR-09)', () => {
+  const wide = { left: 40, right: 40 };
+
+  it('Scenario: one live rower alongside — at least 6 m to one side, and it stays there as the order changes', () => {
+    const lanes = createPresenceLanes();
+    const first = lanes.assign(['ada'], wide, { hard: [], soft: [] }).get('ada')!;
+    expect(Math.abs(first)).toBeGreaterThanOrEqual(6);
+    // A second rower joins nearer the player, then the first is passed: no swap.
+    const both = lanes.assign(['bo', 'ada'], wide, { hard: [], soft: [] });
+    expect(both.get('ada')).toBe(first);
+    expect(both.get('bo')).not.toBe(first);
+    expect(Math.abs(both.get('bo')!)).toBeGreaterThanOrEqual(6);
+  });
+
+  it('FR2 — skips a lane within the bank clearance', () => {
+    const lanes = createPresenceLanes();
+    // Only 9 m of water on the right: +8 m would sit 1 m off the bank.
+    const got = lanes.assign(['a', 'b'], { left: 40, right: 9 }, { hard: [], soft: [] });
+    expect([...got.values()].every((x) => x < 0)).toBe(true);
+    expect(new Set(got.values()).size).toBe(2);
+  });
+
+  it('FR4 — keeps off the ghost’s lane and a placeholder boat’s lane while others are free', () => {
+    const lanes = createPresenceLanes();
+    const got = lanes.assign(['a', 'b'], wide, { hard: [-8], soft: [8] });
+    expect([...got.values()].sort((x, y) => x - y)).toEqual([-16, 16]);
+  });
+
+  it('a rower that leaves frees its lane; one that comes back may get any free lane', () => {
+    const lanes = createPresenceLanes();
+    const a = lanes.assign(['a', 'b'], wide, { hard: [], soft: [] });
+    const freed = a.get('a')!;
+    const next = lanes.assign(['b', 'c'], wide, { hard: [], soft: [] });
+    expect(next.get('b')).toBe(a.get('b'));
+    expect(next.get('c')).toBe(freed);
+  });
+
+  it('law — every rower at least 6 m off the line, inside the banks when any lane fits, and stable across frames', () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.string({ minLength: 1, maxLength: 4 }), { minLength: 1, maxLength: 8 }),
+        fc.double({ min: 10, max: 80, noNaN: true }),
+        fc.double({ min: 10, max: 80, noNaN: true }),
+        (ids, left, right) => {
+          const lanes = createPresenceLanes();
+          const once = lanes.assign(ids, { left, right }, { hard: [], soft: [] });
+          const again = lanes.assign([...ids].reverse(), { left, right }, { hard: [], soft: [] });
+          for (const id of ids) {
+            const x = once.get(id)!;
+            expect(Math.abs(x)).toBeGreaterThanOrEqual(6);
+            expect(x > 0 ? right - x : left + x).toBeGreaterThanOrEqual(2 - 1e-9);
+            expect(again.get(id)).toBe(x);
+          }
+        },
+      ),
+    );
+  });
+});
+
+describe('writeRemoteFleet lanes by player (#1406 FR3)', () => {
+  it('takes each presence rower’s lane from laneFor, not its proximity rank', () => {
+    const boatPass = fakeTarget();
+    const placements = makeRemoteFleetPlacements();
+    const plan: RemoteFleetPlan = { slots: [slot('bo', 10), slot('ada', 20)], droppedPlayerIds: [] };
+    const laneFor = (id: string) => (id === 'ada' ? 8 : -8);
+    writeRemoteFleet({ device, boatPass, placements, bones: makeRemoteFleetBones(), plan, elapsedSeconds: 0, placeBoat: identityPlacer, laneFor });
+    expect(placements[0]!.laneOffsetMeters).toBe(-8);
+    expect(placements[1]!.laneOffsetMeters).toBe(8);
+  });
+});
+
