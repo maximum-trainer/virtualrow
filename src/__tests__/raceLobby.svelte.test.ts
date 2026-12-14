@@ -18,6 +18,7 @@ const api = (r: Race): RaceApiClient => ({
   create: vi.fn(() => Effect.succeed(r)),
   get: vi.fn(() => Effect.succeed(r)),
   join: vi.fn(() => Effect.succeed(r)),
+  listOpen: vi.fn(() => Effect.succeed([])),
 });
 
 const props = (store: RaceStore, over: Record<string, unknown> = {}) => ({
@@ -274,3 +275,47 @@ describe('RaceLobby.svelte (#1143)', () => {
   });
 });
 
+
+describe('#1430 (RR-15a) open races and scheduled starts', () => {
+  const open = { id: 'o1', kind: 'regatta' as const, routeId: 'y', routeName: 'Lake Y', distanceM: 1000, handicaps: false, entries: 2, maxCrews: 6, scheduledAtMs: null };
+
+  it('FR3 — lists the open public races with a Join button that opens the race', async () => {
+    const a = { ...api(race()), listOpen: vi.fn(() => Effect.succeed([open, { ...open, id: 'o2', entries: 6 }])) };
+    const onOpenRace = vi.fn();
+    const { getAllByTestId } = render(RaceLobby, props(new RaceStore({ api: a, connect: null }), { onOpenRace }));
+    await tick();
+    await tick();
+    const rows = getAllByTestId('race-open');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain('Lake Y');
+    expect(rows[0]!.textContent).toContain('2 of 6');
+    const joins = getAllByTestId('race-open-join') as HTMLButtonElement[];
+    expect(joins[1]!.disabled).toBe(true);
+    await fireEvent.click(joins[0]!);
+    expect(onOpenRace).toHaveBeenCalledWith('o1');
+  });
+
+  it('FR1, FR2 — the host can list the race and schedule its start; a time in the past is refused', async () => {
+    const a = api(race());
+    const now = () => new Date('2026-12-14T17:00:00').getTime();
+    const { getByTestId, queryByTestId } = render(RaceLobby, props(new RaceStore({ api: a, connect: null }), { now }));
+    await fireEvent.click(getByTestId('race-public'));
+    await fireEvent.input(getByTestId('race-start-at'), { target: { value: '2026-12-14T16:00' } });
+    expect(getByTestId('race-start-past')).toBeTruthy();
+    expect((getByTestId('race-create-submit') as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.input(getByTestId('race-start-at'), { target: { value: '2026-12-14T18:00' } });
+    expect(queryByTestId('race-start-past')).toBeNull();
+    await fireEvent.submit(getByTestId('race-create'));
+    expect(a.create).toHaveBeenCalledWith(
+      expect.objectContaining({ public: true, scheduledAtMs: new Date('2026-12-14T18:00').getTime() }),
+    );
+  });
+
+  it('FR2 — the lobby counts down to a scheduled start', async () => {
+    const at = 10_000_000;
+    const store = new RaceStore({ api: api(race({ scheduledAtMs: at })), connect: null, now: () => at - 75_000 });
+    await store.load('r1');
+    const { getByTestId } = render(RaceLobby, props(store));
+    expect(getByTestId('race-scheduled-in').textContent).toBe('1:15');
+  });
+});

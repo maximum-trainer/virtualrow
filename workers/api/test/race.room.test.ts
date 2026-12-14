@@ -360,5 +360,45 @@ describe('#1143 RaceRoom', () => {
       expect(ada.frames('state').at(-1)!['attentionAtMs']).toBe(now + GO_TO_START_MS);
     });
   });
-});
 
+  describe('#1430 (RR-15a) FR2 a scheduled start', () => {
+    it('Scenario: a scheduled public race — the alarm calls "Go to the start" with no host action, D1 holds the start', async () => {
+      const at = now + 60_000;
+      raw.exec(`UPDATE races SET public = 1, scheduled_at_ms = ${at}`);
+      raw.exec(`INSERT INTO race_entries (race_id, user_id, display_name, joined_at) VALUES ('${RACE}', 'x', 'Xan', 1)`);
+      const { r, state } = room();
+      // The Worker pokes the room when the race is made: the alarm is set before anyone connects.
+      await r.entriesChanged(RACE);
+      expect(state.alarmAt).toBe(at);
+      const host = await join(r, state, 'h');
+      const ada = await join(r, state, 'a');
+      const xan = await join(r, state, 'x');
+      await say(r, ada, { kind: 'ready' });
+      await say(r, xan, { kind: 'ready' });
+      expect(host.frames('state').at(-1)!['scheduledAtMs']).toBe(at);
+      now = at;
+      await r.alarm();
+      const last = ada.frames('state').at(-1)!;
+      expect(last['attentionAtMs']).toBe(at + GO_TO_START_MS);
+      expect(last['scheduledAtMs']).toBeNull();
+      expect(raw.prepare('SELECT state FROM races').get()).toEqual({ state: 'racing' });
+      expect((raw.prepare("SELECT COUNT(*) AS n FROM race_entries WHERE lane IS NOT NULL").get() as { n: number }).n).toBe(2);
+    });
+
+    it('too few ready at the time: the race stays open, the host is told, D1 drops the schedule', async () => {
+      const at = now + 60_000;
+      raw.exec(`UPDATE races SET scheduled_at_ms = ${at}`);
+      const { r, state } = room();
+      const host = await join(r, state, 'h');
+      const ada = await join(r, state, 'a');
+      await say(r, ada, { kind: 'ready' });
+      expect(state.alarmAt).toBe(at);
+      now = at;
+      await r.alarm();
+      expect(host.frames('schedule-missed')).toEqual([{ kind: 'schedule-missed', readyCrews: 1 }]);
+      expect(raw.prepare('SELECT state, scheduled_at_ms FROM races').get()).toEqual({ state: 'open', scheduled_at_ms: null });
+      await say(r, host, { kind: 'start' });
+      expect(host.frames('state').at(-1)!['attentionAtMs']).toBe(now + GO_TO_START_MS);
+    });
+  });
+});

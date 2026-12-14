@@ -8,7 +8,7 @@
 
 /// <reference types="@cloudflare/workers-types" />
 
-import { loadRace, recordCrew, recordGoAt, recordHost, recordStart, recordState } from './races';
+import { loadRace, recordCrew, recordGoAt, recordHost, recordScheduleMissed, recordStart, recordState } from './races';
 import { goIntervalMs } from '../../../../src/lib/domain/race';
 import { newSession, nextDeadlineMs, upgradeSession, roomStep, snapshot, type CrewState, type RaceEvent, type RaceSession, type RoomInput } from './raceSession';
 import { appearanceOf, type EntryStatus } from './races';
@@ -150,8 +150,11 @@ export class RaceRoom {
   /** #1402 FR1 — the entries changed in D1: reload them (before the start) and broadcast. */
   async entriesChanged(raceId: string): Promise<void> {
     const session = await this.#loadSession(raceId);
+    if (!session) return;
+    // #1430 FR2 — a race made with a schedule is armed here, before anyone connects.
+    await this.#arm(session, this.#now());
     // #1407 FR2 — a new entry brings a kit: this snapshot carries every crew's.
-    if (session) this.#broadcast(snapshot(session, this.#now(), this.#connected(), { appearance: true }));
+    this.#broadcast(snapshot(session, this.#now(), this.#connected(), { appearance: true }));
   }
 
   /** Test seam: accept a crew (or the host) into the room. */
@@ -163,6 +166,7 @@ export class RaceRoom {
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     server.serializeAttachment({ userId, raceId } satisfies Attachment);
     this.#state.acceptWebSocket(server, [userId]);
+    await this.#arm(session, this.#now());
     // #1400 (RR-03) FR5 — everyone hears who is connected; #1407 FR2 — and the
     // new socket hears every crew's kit (once per connection).
     this.#broadcast(snapshot(session, this.#now(), this.#connected(), { appearance: true }));
@@ -207,7 +211,11 @@ export class RaceRoom {
   async alarm(): Promise<void> {
     const stored = await this.#state.storage.get<RaceSession>(SESSION_KEY);
     if (!stored) return;
-    await this.#apply(upgradeSession(stored), '', { kind: 'tick' }, this.#now(), null);
+    // #1430 FR2 — before the start, re-read the entries (a scheduled start draws them all).
+    const session = stored.goAtMs === null ? await this.#loadSession(stored.raceId) : upgradeSession(stored);
+    if (!session) return;
+    // #1411 FR3 — the room draws the "Attention" to "Go" interval for a start it calls itself.
+    await this.#apply(session, '', { kind: 'tick', intervalMs: goIntervalMs(this.#random()) }, this.#now(), null);
   }
 
   /** Run one message through the room's rules; false when nothing changed. */
@@ -299,6 +307,7 @@ export class RaceRoom {
         handicaps: loaded.race.handicaps === 1,
         hostId: loaded.race.host_user_id,
         pursuit: loaded.race.pursuit === 1,
+        scheduledAtMs: loaded.race.state === 'open' ? loaded.race.scheduled_at_ms ?? null : null,
       },
       loaded.entries.map((e) => ({ id: e.user_id, name: e.display_name, scullClass: e.scull_class, category: e.category, appearance: appearanceOf(e) })),
     );
@@ -318,6 +327,10 @@ export class RaceRoom {
     if (!db) return;
     for (const e of events) {
       if (e.kind === 'rejected' || e.kind === 'next-race') continue;
+      if (e.kind === 'schedule-missed') {
+        await recordScheduleMissed(db, session.raceId);
+        continue;
+      }
       if (e.kind === 'host-changed') {
         await recordHost(db, session.raceId, e.hostId);
         continue;
