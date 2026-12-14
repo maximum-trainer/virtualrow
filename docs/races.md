@@ -48,13 +48,34 @@ category A of the same class) over 1000 m. The paper gives 1000 m only, so for
 other distances we scale the allowance by distance (×2 at 2,000 m). This is our
 own convention, and the result says so. Adjusted time = raw time − allowance.
 
+## Playing a race offline (#1414, RR-17)
+
+The 🐛 Debug panel's **Multiplayer Simulator** has a **Simulate a race** form:
+format, distance, crews (1 to 20, you included; a regatta takes six), the bots'
+pace, rate and variability, and scripted events (bot 1 false-starts, bot 2
+stops at N m, bot 3 disconnects for N s a third of the way down, a sprint over
+the last 250 m). It needs no Worker, D1, Durable Object or sign-in.
+
+`src/lib/adapters/localRaceRoom.ts` implements the races API and the race room
+in the browser. Both it and the `RaceRoom` Durable Object run the same pure
+state machine, `src/lib/domain/raceSession.ts`, through `roomStep`, so the
+rules under test are the server's. Bots send readings at 1 Hz with up to
+150 ms of jitter through the same `applyReading` path. The contract test
+`workers/api/test/race.contract.test.ts` checks that both produce the same
+snapshots for the same scripted readings. The simulator is behind
+`DEBUG_TOOLS`; `scripts/check-prod-bundle.mjs` fails a production build that
+still carries it. `playwright/tests/race-simulator.spec.ts` plays a six-crew
+500 m regatta through it.
+
 ## Code
 
 - `src/lib/domain/race.ts`: lanes, clock offset, start phases, false starts,
   interpolated finish, standings, pace check.
 - `src/lib/domain/mastersHandicap.ts`: categories, allowances, adjusted time.
-- `workers/api/src/race/`: races API (`races.ts`), the live state machine
-  (`raceSession.ts`) and the `RaceRoom` Durable Object. D1 migration
+- `src/lib/domain/raceSession.ts`: the live state machine and the room's rules
+  (`roomStep`), shared by the Worker and the local simulator.
+- `workers/api/src/race/`: races API (`races.ts`) and the `RaceRoom` Durable
+  Object. D1 migration
   `db/migrations/0008_races.sql`. The Worker needs the `RACE_ROOM` binding and
   DO migration `v2` (in `wrangler.toml`).
 - `src/lib/adapters/raceApiClient.ts`, `raceRoomClient.ts`;

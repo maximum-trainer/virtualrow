@@ -13,6 +13,8 @@ export const DEBUG_MARKERS = [
   '__TEST_SET_GHOST_CHOICE',
   '__VIRTUALROW_SIMULATE_BOUNDARY__',
   '__TEST_REMOTE_ROWERS',
+  // #1414 (RR-17): the local race simulator's own crew id.
+  'local:you',
 ];
 
 /** @param {{ path: string, text: string }[]} files */

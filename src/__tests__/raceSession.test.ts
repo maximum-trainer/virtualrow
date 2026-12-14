@@ -1,6 +1,6 @@
 // #1143 — the live race state machine the RaceRoom runs (FR1–FR5).
 import { describe, expect, it } from 'vitest';
-import { applyReading, newSession, snapshot, startRace, START_LEAD_MS, type RaceSession } from '../src/race/raceSession';
+import { applyReading, newSession, roomStep, snapshot, startRace, START_LEAD_MS, type RaceSession } from '../lib/domain/raceSession';
 
 const crews = [
   { id: 'a', name: 'Ada', scullClass: 'M1x', category: 'F' },
@@ -75,5 +75,35 @@ describe('#1143 race session', () => {
     const snap = snapshot(done.session, go + 211_000);
     expect(snap.standings[0]!.id).toBe('a');
     expect(done.session.crews.find((c) => c.id === 'a')!.adjustedSeconds).toBeCloseTo(209.5 - 19.35, 6);
+  });
+});
+
+describe('#1414 roomStep (the rules the RaceRoom and the local simulator share)', () => {
+  it('only the host starts, and the start is broadcast as a snapshot', () => {
+    const s = base();
+    expect(roomStep(s, 'a', { kind: 'start' }, 1000).session).toBe(s);
+    const out = roomStep(s, 'h', { kind: 'start' }, 1000);
+    expect(out.started).toBe(true);
+    expect(out.broadcast).toHaveLength(1);
+    expect(out.broadcast[0]).toMatchObject({ kind: 'state', goAtMs: 1000 + START_LEAD_MS });
+  });
+
+  it('a rejected reading goes to its sender only; a good one is broadcast with a snapshot', () => {
+    const s = roomStep(base(), 'h', { kind: 'start' }, 0).session;
+    const go = s.goAtMs!;
+    const held = roomStep(s, 'a', { kind: 'reading', metres: 0, paceSPer500: null }, go - 100).session;
+    const bad = roomStep(held, 'a', { kind: 'reading', metres: 900, paceSPer500: null }, go + 1000);
+    expect(bad.toSender).toEqual([{ kind: 'rejected', crewId: 'a', reason: 'distance' }]);
+    expect(bad.broadcast.map((f) => f.kind)).toEqual(['state']);
+    const ok = roomStep(held, 'a', { kind: 'reading', metres: 5, paceSPer500: 110 }, go + 1000);
+    expect(ok.toSender).toEqual([]);
+    expect(ok.broadcast.at(-1)).toMatchObject({ kind: 'state' });
+  });
+
+  it('a reading that changes nothing sends nothing', () => {
+    const s = base();
+    const out = roomStep(s, 'nobody', { kind: 'reading', metres: 1, paceSPer500: null }, 0);
+    expect(out.session).toBe(s);
+    expect(out.broadcast).toEqual([]);
   });
 });
