@@ -6,8 +6,14 @@ name: Landscape bundles (#1181)
 # (scripts/bake-landscape-bundles.ts). The client reads a course's bundle
 # first and goes to Overpass / Open-Meteo only when it has none it can use.
 #
-# Overpass and Open-Meteo are proxy-denied from the cloud session and the
-# laptop RC VM, so the bake runs here. Bundles live on the data-only
+# OSM data (Dan 12-13, Overpass fallback option 1): the bake answers its
+# Overpass queries from Geofabrik's regional .osm.pbf extracts, filtered and
+# cut per course with osmium (scripts/osmLocal/), so a public Overpass outage
+# no longer stops it. The live Overpass rotation (#1327) is asked only for a
+# query the extracts cannot answer.
+#
+# Geofabrik, Overpass and Open-Meteo are proxy-denied from the cloud session
+# and the laptop RC VM, so the bake runs here. Bundles live on the data-only
 # `landscape-bundles` branch (v<schema>/<id>.json + index.json), and
 # deploy-pages.yml copies that branch into the site on every deploy, at
 # /virtualrow/landscape/. After publishing, this workflow re-runs the deploy.
@@ -53,6 +59,8 @@ on:
       - 'scripts/landmark-coverage.mjs'
       - 'src/lib/scenery/landmarkCoverage.ts'
       - 'src/lib/adapters/overpassEndpoints.ts'
+      - 'scripts/osmLocal/**'
+      - 'scripts/landscape-bundle-report.mjs'
       - 'scripts/landscapeCatalogue.mjs'
       - 'scripts/landscape-bundle-index.mjs'
       - 'scripts/landscape-catalogue-diff.mjs'
@@ -87,8 +95,17 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
 
+      # Dan 12-13 (option 1): osmium cuts each course out of its Geofabrik extract.
+      - name: Install osmium
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends osmium-tool
+          osmium --version | head -1
+
       - name: Bake courses 142 and 1
-        run: npx vite-node scripts/bake-landscape-bundles.ts -- --courses 142,1 --force --out out/${{ env.BUNDLE_SCHEMA }} --report out/report.json
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: npx vite-node scripts/bake-landscape-bundles.ts -- --courses 142,1 --force --out out/${{ env.BUNDLE_SCHEMA }} --report out/report.json --osm-cache "$RUNNER_TEMP/osm"
 
       - name: Contract check on course 142 (#1181 case 5)
         env:
@@ -97,7 +114,7 @@ jobs:
 
       - name: Summarize
         if: always()
-        run: node scripts/landscape-bundle-report.mjs out/report.json >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/landscape-bundle-report.mjs out/report.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Dan 12-13: what the error-log issue would say for these two courses.
       # A PR never writes the issue.
@@ -130,7 +147,9 @@ jobs:
     strategy:
       fail-fast: false
       # Overpass asks for few requests at a time; each runner has its own IP,
-      # and each shard asks one thing at a time with pauses between.
+      # and each shard asks one thing at a time with pauses between. Since the
+      # Geofabrik path (Dan 12-13) Overpass is only the fallback, but Open-Meteo
+      # still wants the same care. Each shard downloads the regions it needs.
       max-parallel: 4
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
@@ -144,6 +163,13 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund --ignore-scripts
+
+      # Dan 12-13 (option 1): osmium cuts each course out of its Geofabrik extract.
+      - name: Install osmium
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends osmium-tool
+          osmium --version | head -1
 
       - name: Fetch the published bundles (to skip unchanged courses)
         run: |
@@ -170,11 +196,13 @@ jobs:
 
       - name: Bake
         env:
+          # An area cut from a city's extract is held in memory while its queries run.
+          NODE_OPTIONS: --max-old-space-size=8192
           # #1327 — Geofabrik's paid Overpass joins the rotation only when this secret is set.
           OVERPASS_GEOFABRIK_KEY: ${{ secrets.OVERPASS_GEOFABRIK_KEY }}
         run: |
           set -eu
-          args="--shard ${{ matrix.shard }}/8 --out out/${BUNDLE_SCHEMA} --existing existing/${BUNDLE_SCHEMA} --report out/report-${{ matrix.shard }}.json"
+          args="--shard ${{ matrix.shard }}/8 --out out/${BUNDLE_SCHEMA} --existing existing/${BUNDLE_SCHEMA} --report out/report-${{ matrix.shard }}.json --osm-cache $RUNNER_TEMP/osm"
           if [ "${{ github.event_name }}" = "push" ]; then
             if [ -z "${{ steps.changed.outputs.courses }}" ]; then echo "The catalogue change added or edited no course: nothing to bake."; exit 0; fi
             args="$args --courses ${{ steps.changed.outputs.courses }}"

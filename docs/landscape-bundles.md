@@ -16,7 +16,7 @@ only for imported files, courses with no bundle, and bundles it cannot use.
 | Index | `…/landscape/v1/index.json`: per course, `bakedAt`, `sourceSha`, size, traced or not. For people and tools; the app never reads it |
 | Stored | the data-only `landscape-bundles` branch (`v1/*.json`). It shares no history with `main` or `dev`: never merge it |
 | Copied into the site | `deploy-pages.yml`, step "Add the landscape bundles", on every deploy (Pages replaces the whole site each time) |
-| Baked by | `.github/workflows/landscape-bundles.yml` → `scripts/bake-landscape-bundles.ts` |
+| Baked by | `.github/workflows/landscape-bundles.yml` → `scripts/bake-landscape-bundles.ts`, OSM from Geofabrik extracts (`scripts/osmLocal/`) |
 | Schema | `src/lib/adapters/landscapeBundle.ts` (`LandscapeBundleV1`) |
 
 ## The schema (v1)
@@ -155,7 +155,49 @@ with no bundle is not skipped, so a failed course is retried on the next run.
 courses, inside the 300-minute shard timeout. Incremental daily runs that
 find nothing to re-bake finish in about 10 minutes.
 
+### OSM data from Geofabrik extracts (Dan, 12-13: Overpass fallback, option 1)
+
+The public Overpass servers are often down or refusing. So the bake no longer
+needs one: by default (`--osm-source geofabrik`) every Overpass query it
+makes is answered from the OSM data itself. That covers the waterway walk, the
+water and scenery queries, and the landscape's land cover and two built-form
+queries. The code is in `scripts/osmLocal/`:
+
+1. `overpassLocal.ts` parses the query. It knows exactly the part of Overpass
+   QL the app's query builders use: tag filters, `around:` polylines, boxes,
+   `(w.set)` and `(bn.set)`, the two `if:` conditions, and `out geom`. It
+   throws `UnsupportedOverpassQuery` for anything else, so a query it cannot
+   read goes live and is never answered wrong. `around` matches a way when one
+   of its segments comes within the radius, as Overpass does, not when it only
+   surrounds the line. A union collects named sets too.
+2. `localOsmSource.ts` works out the box the query reaches. If no area loaded
+   for the course covers it, it picks the smallest Geofabrik region holding
+   the box (`geofabrikRegions.ts`, from `download.geofabrik.de/index-v1.json`),
+   for example a US state or an English county. It downloads that region's
+   `.osm.pbf` once per run, keeps only the tags the queries read
+   (`osmium tags-filter`, `OSM_FILTER_EXPRESSIONS`), and cuts the box plus
+   3 km out of it (`osmium extract --strategy smart`, which keeps
+   multipolygons whole, as `out geom` returns them). It reads the cut as OPL
+   (`opl.ts`) and evaluates the query in memory. One cut usually serves the
+   whole course.
+3. The answer goes back to the app's code as an Overpass JSON reply, so the
+   import, enrichment and landscape code runs unchanged.
+
+The data is the same OSM, up to a day old (Geofabrik rebuilds daily), with no
+rate limit. If the local path fails for a query, the query goes to the live
+rotation below and the reason goes in the error log (sources `geofabrik` and
+`osmium`). Failures include osmium missing, no region holding the box, or a
+download failing. Each course's report says how many queries each path
+answered, and from which region (the job summary's "OSM" column).
+`--osm-source overpass` restores the live-only bake. The workflow installs
+`osmium-tool` from Ubuntu's archive, and each shard downloads the regions its
+courses need into `$RUNNER_TEMP/osm`. `src/__tests__/osmLocal.test.ts` pins
+the semantics. It also checks that the tag filter keeps every key the query
+builders filter on, so a new key in a query fails the test until it is added.
+
 ### Which Overpass server (#1327 FR4, Dan 12-13)
+
+The fallback when the Geofabrik path above cannot answer a query.
 
 `src/lib/adapters/overpassEndpoints.ts` holds the one list every Overpass
 client uses (Dan, 12-13: more servers, round robin so none is overloaded):
