@@ -1,6 +1,6 @@
 // #1143 — the live race state machine the RaceRoom runs (FR1–FR5).
 import { describe, expect, it } from 'vitest';
-import { applyReading, checkDeadlines, handOver, HOST_AWAY_MS, newSession, nextDeadlineMs, raceClosesAtMs, recallStart, RECALL_LEAD_MS, roomStep, snapshot, startRace, START_LEAD_MS, upgradeSession, type RaceSession } from '../lib/domain/raceSession';
+import { addLateCrews, applyReading, minStartCrews, checkDeadlines, handOver, HOST_AWAY_MS, newSession, nextDeadlineMs, raceClosesAtMs, recallStart, RECALL_LEAD_MS, roomStep, snapshot, startRace, START_LEAD_MS, upgradeSession, type RaceSession } from '../lib/domain/raceSession';
 import { ATTENTION_LEAD_MS, GO_INTERVAL_MAX_MS, GO_INTERVAL_MIN_MS, GO_TO_START_MS } from '../lib/domain/race';
 
 const crews = [
@@ -593,5 +593,108 @@ describe('#1431 (RR-15b) lanes from the previous round, and no crew cut from a d
     expect(roomStep(seven, 'h', { kind: 'start' }, 0, new Set(['h'])).started).toBe(false);
     const head = startRace(newSession({ raceId: 'race-1', kind: 'head', distanceM: 2000, handicaps: false, hostId: 'h' }, many), 0);
     expect(head.crews.map((c) => c.startOrder).sort((x, y) => x! - y!)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+  });
+});
+
+describe('#1433 (RR-15d) time trials', () => {
+  const trial = (closesAtMs: number | null = null): RaceSession =>
+    newSession({ raceId: 'race-1', kind: 'trial', distanceM: 1000, handicaps: false, hostId: 'a', closesAtMs }, crews);
+  const ready = (s: RaceSession, id: string, now: number, intervalMs = ATTENTION_LEAD_MS) => roomStep(s, id, { kind: 'ready', intervalMs }, now, new Set(['a', 'b']));
+  /** Row `id` from its own "Go" at a steady speed, finishing 1000 m in `seconds`. */
+  const row = (s0: RaceSession, id: string, goAtMs: number, seconds: number): RaceSession => {
+    let s = applyReading(s0, id, goAtMs - 200, 0, null).session;
+    const pace = (seconds / 1000) * 500;
+    for (let t = 1; t <= Math.ceil(seconds) + 1; t++) {
+      s = applyReading(s, id, goAtMs + t * 1000, Math.min(1010, (1000 / seconds) * t), pace).session;
+    }
+    return s;
+  };
+
+  it('Scenario: two crews, one at a time — A rows 3:40.0, B later 3:38.5: B is first, and no boats were drawn', () => {
+    let s = trial(10_000_000);
+    s = ready(s, 'a', 0).session;
+    const started = roomStep(s, 'a', { kind: 'start', intervalMs: ATTENTION_LEAD_MS }, 1000, new Set(['a', 'b']));
+    expect(started.started).toBe(true);
+    s = started.session;
+    // B was not ready at the start: it waits for its own start, not DNS.
+    expect(s.crews.find((c) => c.id === 'b')).toMatchObject({ outcome: null, lane: null, startOrder: null });
+    const aGo = s.goAtMs!;
+    expect(s.crews.map((c) => c.lane)).toEqual([null, null]);
+    s = row(s, 'a', aGo, 220);
+    expect(s.crews.find((c) => c.id === 'a')!.finishSeconds).toBeCloseTo(220, 1);
+    expect(s.finished).toBe(false);
+    // B turns up later and gets its own "Go to the start", "Attention" and "Go".
+    const later = aGo + 600_000;
+    const own = ready(s, 'b', later);
+    s = own.session;
+    const bGo = s.crews.find((c) => c.id === 'b')!.ownGoAtMs!;
+    expect(bGo).toBe(later + GO_TO_START_MS + ATTENTION_LEAD_MS);
+    const snap = snapshot(s, later, new Set(['a', 'b']));
+    expect(snap.crews.find((c) => c.id === 'b')).toMatchObject({ awaitingStart: false, startOffsetMs: bGo - aGo });
+    s = row(s, 'b', bGo, 218.5);
+    expect(s.finished).toBe(true);
+    const order = snapshot(s, bGo + 300_000).standings;
+    expect(order.map((x) => [x.id, x.position])).toEqual([['b', 1], ['a', 2]]);
+  });
+
+  it('a crew still to start at the closing time is DNS, and a late "ready" is refused', () => {
+    const closes = 500_000;
+    let s = trial(closes);
+    s = ready(s, 'a', 0).session;
+    s = roomStep(s, 'a', { kind: 'start' }, 1000, new Set(['a', 'b'])).session;
+    expect(nextDeadlineMs(s, 2000)).toBeLessThanOrEqual(closes);
+    expect(snapshot(s, 2000).crews.find((c) => c.id === 'b')!.awaitingStart).toBe(true);
+    const judged = checkDeadlines(s, closes);
+    expect(judged.events).toContainEqual({ kind: 'dns', crewId: 'b' });
+    const tooLate = ready(s, 'b', closes + 1);
+    expect(tooLate.session.crews.find((c) => c.id === 'b')!.outcome).toBe('dns');
+  });
+
+  it('a trial rowed all at once starts every ready crew together, with no lanes and no false-start call', () => {
+    let s = trial(null);
+    s = ready(s, 'a', 0).session;
+    s = ready(s, 'b', 0).session;
+    s = roomStep(s, 'a', { kind: 'start' }, 1000, new Set(['a', 'b'])).session;
+    expect(s.crews.map((c) => [c.lane, c.startOrder])).toEqual([[null, null], [null, null]]);
+    const go = s.goAtMs!;
+    s = applyReading(s, 'a', go - 2500, 0, null).session;
+    const early = applyReading(s, 'a', go - 1000, 5, null);
+    expect(early.events).toEqual([]);
+    expect(snapshot(s, go).crews.every((c) => c.startOffsetMs === 0 && !c.awaitingStart)).toBe(true);
+    // "ready" after an all-at-once start changes nothing.
+    expect(ready(s, 'b', go + 1000).session).toBe(s);
+  });
+
+  it('one ready crew may start a time trial, and starts it by schedule too (FR3)', () => {
+    let s = newSession({ raceId: 'race-1', kind: 'trial', distanceM: 1000, handicaps: false, hostId: 'a', scheduledAtMs: 5000 }, crews);
+    s = ready(s, 'a', 0).session;
+    const due = roomStep(s, '', { kind: 'tick', intervalMs: ATTENTION_LEAD_MS }, 5000, new Set(['a', 'b']));
+    expect(due.started).toBe(true);
+  });
+
+  it('crews who enter a one-at-a-time trial after its start join waiting for their own start', () => {
+    let s = trial(1_000_000);
+    s = ready(s, 'a', 0).session;
+    s = roomStep(s, 'a', { kind: 'start' }, 1000, new Set(['a', 'b'])).session;
+    const grown = addLateCrews(s, [...crews, { id: 'c', name: 'Cy', scullClass: null, category: null }]);
+    expect(grown.crews.map((c) => c.id)).toEqual(['a', 'b', 'c']);
+    expect(grown.crews[0]).toBe(s.crews[0]);
+    expect(addLateCrews(grown, crews)).toBe(grown);
+    expect(addLateCrews(startRace(base(), 0), [{ id: 'c', name: 'Cy', scullClass: null, category: null }]).crews).toHaveLength(2);
+  });
+
+  it('a session stored before RR-15d reads as no trial', () => {
+    const stored: Partial<RaceSession> & RaceSession = { ...startRace(base(), 0) };
+    delete stored.closesAtMs;
+    stored.crews = stored.crews.map((c) => {
+      const copy: Partial<typeof c> & typeof c = { ...c };
+      delete copy.ownGoAtMs;
+      return copy;
+    });
+    const up = upgradeSession(stored);
+    expect(up.closesAtMs).toBeNull();
+    expect(up.crews[0]!.ownGoAtMs).toBeNull();
+    expect(minStartCrews('trial')).toBe(1);
+    expect(minStartCrews('regatta')).toBe(2);
   });
 });

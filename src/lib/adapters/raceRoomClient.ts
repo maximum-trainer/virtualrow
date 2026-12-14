@@ -38,6 +38,8 @@ export interface RaceCrewSnapshot {
   readonly startOffsetMs?: number;
   /** #1413 FR6 — the crew's handicap allowance over the race, seconds. */
   readonly allowanceSeconds?: number;
+  /** #1433 (RR-15d) FR2 — a one-at-a-time trial crew still to start: it starts when it reports ready. */
+  readonly awaitingStart?: boolean;
   readonly lane: number | null;
   readonly startOrder: number | null;
   readonly metres: number;
@@ -76,6 +78,8 @@ export interface RaceRoomState {
   readonly nextRaceId?: string | null;
   /** #1430 (RR-15a) FR2 — when the room starts the race itself, null for a host's start. */
   readonly scheduledAtMs?: number | null;
+  /** #1433 FR2 — a one-at-a-time trial's closing time. */
+  readonly closesAtMs?: number | null;
   readonly crews: readonly RaceCrewSnapshot[];
   readonly standings: readonly Standing[];
 }

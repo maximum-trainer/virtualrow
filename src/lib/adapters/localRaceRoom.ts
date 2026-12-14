@@ -13,7 +13,7 @@
  */
 import { Effect } from 'effect';
 import { MAX_HEAD_ENTRIES, MAX_LANES, goIntervalMs } from '../domain/race';
-import { newSession, roomStep, snapshot, crewStartMs, type CrewEntry, type RaceSession, type RoomInput } from '../domain/raceSession';
+import { awaitingOwnStart, newSession, roomStep, snapshot, crewStartMs, type CrewEntry, type RaceSession, type RoomInput } from '../domain/raceSession';
 import { HANDICAP_TABLE_VERSION, isMastersCategory, isScullClass } from '../domain/mastersHandicap';
 import { RaceRejected, type OpenRace, type Race, type RaceApiClient, type RaceEntry, type RaceState } from './raceApiClient';
 import { READING_INTERVAL_MS, type RaceRoomConnection, type RaceRoomEvent, type RaceRoomState } from './raceRoomClient';
@@ -154,6 +154,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     maxCrews: r.maxCrews,
     public: r.listed,
     scheduledAtMs: r.session.goAtMs === null ? r.session.scheduledAtMs : null,
+    closesAtMs: r.session.closesAtMs ?? null,
     you: youId,
   });
 
@@ -193,6 +194,12 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
       for (const [id, bot] of r.bots) {
         const crew = r.session.crews.find((c) => c.id === id);
         if (crew && !crew.ready && t >= bot.silentUntilMs) step(r, id, { kind: 'ready' });
+      }
+    } else {
+      // #1433 (RR-15d) FR2 — a bot still to start in a one-at-a-time trial asks for its own start.
+      for (const [id, bot] of r.bots) {
+        const crew = r.session.crews.find((c) => c.id === id);
+        if (crew && awaitingOwnStart(r.session, crew) && t >= bot.silentUntilMs) step(r, id, { kind: 'ready', intervalMs: goIntervalMs(random()) });
       }
     }
     for (const [id, bot] of r.bots) {
@@ -255,7 +262,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
   const rebuild = (r: LocalRace): void => {
     const was = r.session;
     const fresh = newSession(
-      { raceId: r.id, kind: was.kind, distanceM: was.distanceM, handicaps: r.handicaps, hostId: was.hostId, pursuit: was.pursuit, scheduledAtMs: was.scheduledAtMs },
+      { raceId: r.id, kind: was.kind, distanceM: was.distanceM, handicaps: r.handicaps, hostId: was.hostId, pursuit: was.pursuit, scheduledAtMs: was.scheduledAtMs, closesAtMs: was.closesAtMs ?? null },
       r.entries,
     );
     // #1411 FR1 — a join keeps the others' ready marks.
@@ -287,7 +294,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
           // #1411 FR1 — the bots are in the room, course "loaded", from the start.
           session: readyAll(
             newSession(
-              { raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId, pursuit: input.pursuit === true, scheduledAtMs: input.scheduledAtMs ?? null },
+              { raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId, pursuit: input.pursuit === true, scheduledAtMs: input.scheduledAtMs ?? null, closesAtMs: input.closesAtMs ?? null },
               entries,
             ),
           ),
@@ -384,7 +391,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
         if (open) step(r, youId, { kind: 'start', intervalMs: goIntervalMs(random()) });
       },
       ready: () => {
-        if (open) step(r, youId, { kind: 'ready' });
+        if (open) step(r, youId, { kind: 'ready', intervalMs: goIntervalMs(random()) });
       },
       recall: () => {
         if (open) step(r, youId, { kind: 'recall' });
