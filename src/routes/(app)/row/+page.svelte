@@ -64,7 +64,7 @@
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
-  import { DEFAULT_WATER_HALF_WIDTH_M } from '$lib/renderer/plan/waterStrip';
+  import { raceCourseWidthM } from '$lib/ui/raceWater';
   import PlaceCaption from '$lib/ui/PlaceCaption.svelte';
   import { captionAt, namedPlacesForRoute } from '$lib/scenery/namedPlaces';
   import StartCallout from '$lib/ui/StartCallout.svelte';
@@ -345,6 +345,12 @@
   // boat does not jump at the line.
   const racing = $derived(race.inRace);
   const raceLinked = $derived(race.live !== null && race.entered);
+  // #1404 (RR-07) FR3 — the regatta's lanes fit the water over its course.
+  $effect(() => {
+    const r = race.race;
+    const route = routes.selectedRoute;
+    race.waterWidthM = r && route && route.id === r.routeId ? raceCourseWidthM(route, selectedEnrichment, r.distanceM) : null;
+  });
   $effect(() => {
     ride.raceLink = raceLinked ? race : null;
     return () => {
@@ -372,7 +378,7 @@
     if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
   };
   const remoteRowersSource = $derived(() =>
-    raceLinked ? race.opponents(DEFAULT_WATER_HALF_WIDTH_M * 2) : (presenceSession?.snapshot() ?? []),
+    raceLinked ? race.opponents() : (presenceSession?.snapshot() ?? []),
   );
 
   // #1138 — HUD layout + target + spoken cues.

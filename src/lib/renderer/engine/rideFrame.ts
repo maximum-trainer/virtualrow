@@ -72,6 +72,8 @@ export interface RideFrame {
   ghostElapsedSeconds?: number;
   /** #1139 FR3 — yaw the hull swings off line during a structured rest. */
   restYawRad?: number | undefined;
+  /** #1404 (RR-07) FR1 — the player boat's lane offset from the course line, metres. */
+  laneOffsetM?: number | undefined;
   /**
    * #1191 FR6 — one short label per ghost slot (index 0 is the HUD
    * ghost, 1..N are extras), shown floating above the hull when the

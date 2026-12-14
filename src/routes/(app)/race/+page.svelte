@@ -10,6 +10,7 @@
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
+  import { raceLanesFor } from '$lib/ui/raceWater';
 
   const auth = getAuth();
   const routes = getRoutesStore();
@@ -41,5 +42,6 @@
   defaultName={auth.user?.name ?? 'Sculler'}
   onRide={ride}
   onPickRoute={() => void goto(`${base}/search`)}
+  lanesFor={(d) => raceLanesFor(routes.selectedRoute, routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] : null, d)}
   onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
 />

@@ -38,6 +38,18 @@ describe('characterPlacement', () => {
     expect(out.world[0]).toBe(0);
   });
 
+  it('#1404 (RR-07) FR1 — a lane offset moves the boat across the course, not along it', () => {
+    const curve = straightCurve();
+    const onLine = placeBoat(createPlacement(), curve, makeFrame(), 200, 200, 0);
+    const inLane = placeBoat(createPlacement(), curve, makeFrame(), 200, 200, -8);
+    expect(Math.abs(inLane.world[0]! - onLine.world[0]!)).toBeCloseTo(8, 6);
+    expect(inLane.world[2]).toBeCloseTo(onLine.world[2]!, 6);
+    expect(inLane.distanceMeters).toBe(onLine.distanceMeters);
+    // The same signed offset puts a remote boat on the same side (#1404 FR2).
+    const remote = placeBoat(createPlacement(), curve, makeFrame(), 200, 200, -8);
+    expect(remote.world[0]).toBeCloseTo(inLane.world[0]!, 6);
+  });
+
   it('pins progress to 0 while holdBoat is true', () => {
     const curve = straightCurve();
     const out = createPlacement();

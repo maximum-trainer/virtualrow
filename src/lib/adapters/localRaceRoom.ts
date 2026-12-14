@@ -80,6 +80,8 @@ interface LocalRace {
   readonly routeName: string;
   session: RaceSession;
   readonly handicaps: boolean;
+  /** #1404 FR4 — the lanes that fit the route, null for the format's limit. */
+  readonly maxCrews: number | null;
   /** Entries before the start, in join order. */
   entries: CrewEntry[];
   readonly bots: Map<string, BotState>;
@@ -142,6 +144,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     state: raceState(r.session),
     goAtMs: r.session.goAtMs,
     entries: r.entries.map((e) => entryFor(r.session, e)),
+    maxCrews: r.maxCrews,
     you: youId,
   });
 
@@ -230,7 +233,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
       Effect.sync(() => {
         made += 1;
         const id = raceIdFor(made);
-        const cap = input.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES;
+        const cap = Math.min(input.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES, input.maxCrews ?? Infinity);
         const bots = options.bots.slice(0, Math.max(0, cap - 1));
         const entries: CrewEntry[] = bots.map((b, i) => ({ id: `bot:${i + 1}`, name: b.name, scullClass: null, category: null }));
         const r: LocalRace = {
@@ -238,6 +241,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
           routeId: input.routeId,
           routeName: input.routeName,
           handicaps: input.handicaps,
+          maxCrews: input.maxCrews ?? null,
           session: newSession({ raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId }, entries),
           entries,
           bots: new Map(bots.map((b, i) => [`bot:${i + 1}`, { config: b, monitorMetres: 0, silentUntilMs: 0, disconnected: false }])),
@@ -253,7 +257,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     join: (raceId, input) =>
       Effect.flatMap(found(raceId), (r) => {
         if (r.session.goAtMs !== null) return Effect.fail(new RaceRejected({ status: 409, code: 'race-closed' }));
-        const cap = r.session.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES;
+        const cap = Math.min(r.session.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES, r.maxCrews ?? Infinity);
         const without = r.entries.filter((e) => e.id !== youId);
         if (without.length >= cap) return Effect.fail(new RaceRejected({ status: 409, code: 'race-full' }));
         r.entries = [...without, { id: youId, name: input.displayName ?? options.youName ?? 'You', scullClass: input.scullClass ?? null, category: input.category ?? null }];

@@ -28,6 +28,8 @@ export interface RaceRow {
   state: RaceState;
   go_at_ms: number | null;
   created_at: number;
+  /** #1404 (RR-07) FR4 — the lanes that fit the route, NULL for the format's limit. */
+  max_crews?: number | null;
 }
 
 export interface EntryRow {
@@ -61,6 +63,8 @@ export interface RaceView {
   state: RaceState;
   goAtMs: number | null;
   entries: EntryView[];
+  /** #1404 FR4 — the most crews this race takes, null for the format's limit. */
+  maxCrews: number | null;
   /** The caller's own crew id, so the client can find itself. */
   you: string;
 }
@@ -141,6 +145,7 @@ const view = (race: RaceRow, entries: EntryRow[], you: string): RaceView => ({
   state: race.state,
   goAtMs: race.go_at_ms,
   entries: entries.map(entryView),
+  maxCrews: race.max_crews ?? null,
   you,
 });
 
@@ -157,12 +162,18 @@ export async function createRace(db: D1Database, userId: string, request: Reques
     return Response.json({ error: 'invalid-distance' }, { status: 400 });
   }
   const handicaps = body['handicaps'] === true;
+  // #1404 FR4 — the host's client measured the lanes that fit the route.
+  const maxCrews = body['maxCrews'] ?? null;
+  const formatCap = kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES;
+  if (maxCrews !== null && (typeof maxCrews !== 'number' || !Number.isInteger(maxCrews) || maxCrews < 1 || maxCrews > formatCap)) {
+    return Response.json({ error: 'invalid-max-crews' }, { status: 400 });
+  }
   const id = crypto.randomUUID();
   await db
     .prepare(
-      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
-    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now)
+    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews)
     .run();
   const loaded = await loadRace(db, id);
   return Response.json(view(loaded!.race, loaded!.entries, userId), { status: 201 });
@@ -194,7 +205,7 @@ export async function joinRace(db: D1Database, userId: string, fallbackName: str
     return Response.json({ error: 'category-required' }, { status: 400 });
   }
   const already = loaded.entries.some((e) => e.user_id === userId);
-  const cap = loaded.race.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES;
+  const cap = Math.min(loaded.race.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES, loaded.race.max_crews ?? Infinity);
   if (!already && loaded.entries.length >= cap) return Response.json({ error: 'race-full' }, { status: 409 });
   await db
     .prepare(

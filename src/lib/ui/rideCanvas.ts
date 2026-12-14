@@ -103,6 +103,8 @@ export interface RideFrame {
    * structured rest (and while it straightens after). Absent or 0 when rowing.
    */
   readonly restYawRad?: number;
+  /** #1404 (RR-07) FR1 — the boat's lane offset from the course line, metres (0 solo). */
+  readonly laneOffsetM?: number;
 }
 
 /** Options the shell passes the engine when it starts a ride. */

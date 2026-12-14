@@ -95,6 +95,12 @@ A crew held at the start sits at 0 m until its own "Go". The room reports
 `connected` per crew (its open sockets) and re-broadcasts on every open and
 close; a disconnected crew is drawn at half alpha, in place.
 
+## Lanes on the real water (#1404, RR-07)
+
+- Every boat rows in its own drawn lane, yours included: the lane plan is centred on the course line and is the same on every client (`laneOffsets`, `RaceStore.laneOffsetM`, `RideFrame.laneOffsetM`; the chase camera follows the boat into its lane). Head races and solo rides stay on the line.
+- The lanes are fitted to the water over the race's own stretch of the route (`courseWaterWidthM` over `routeWaterEdgesMetres`, in `src/lib/ui/raceWater.ts`): the 10th percentile of each bank's distance from the course line, the nearer bank counted on both sides. A long narrow reach counts; a single bridge arch does not empty the course (the same rule as the solo fleet, #728).
+- No boat is placed closer than 3 m to the bank (`LANE_BANK_MARGIN_M`). `lanesThatFit(width)` is how many lanes fit at 3.5 m spacing; the lobby tells the host ("This river takes 3 lanes over 2,000 m") and the race is created with `maxCrews` (`races.max_crews`, migration 0012), which the join refuses past.
+
 ## After the finish (#1403, RR-06)
 
 - The lobby sends a crew to the water only while the race is on and that crew has not finished, been excluded or been judged DNS / DNF. Opening the link of a finished race shows its result instead.

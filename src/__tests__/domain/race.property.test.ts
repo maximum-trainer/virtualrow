@@ -16,6 +16,9 @@ import {
   headStartOffsetSeconds,
   interpolatedFinish,
   laneOffsets,
+  lanesThatFit,
+  courseWaterWidthM,
+  LANE_BANK_MARGIN_M,
   observeStart,
   standings,
   startPhase,
@@ -46,7 +49,7 @@ describe('#1143 FR1 lane draw', () => {
 });
 
 describe('#1143 lane offsets fit the water (Dan 12-12: any route)', () => {
-  it('are centred, evenly spaced, 8 m on open water and never under the minimum', () => {
+  it('are centred, evenly spaced, at most 8 m apart, and never under the minimum when the lanes fit', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 6 }), fc.option(fc.double({ min: 5, max: 500, noNaN: true })), (n, width) => {
         const o = laneOffsets(n, width);
@@ -54,11 +57,49 @@ describe('#1143 lane offsets fit the water (Dan 12-12: any route)', () => {
         expect(o.reduce((s, x) => s + x, 0)).toBeCloseTo(0, 6);
         for (let i = 1; i < o.length; i++) {
           const gap = o[i]! - o[i - 1]!;
-          expect(gap).toBeGreaterThanOrEqual(MIN_LANE_SPACING_M - 1e-9);
+          if (n <= lanesThatFit(width)) expect(gap).toBeGreaterThanOrEqual(MIN_LANE_SPACING_M - 1e-9);
           expect(gap).toBeLessThanOrEqual(PREFERRED_LANE_SPACING_M + 1e-9);
         }
       }),
     );
+  });
+
+  it('#1404 (RR-07) FR5 — never put a boat closer to the bank than the margin', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 6 }), fc.double({ min: 0, max: 500, noNaN: true }), (n, width) => {
+        const limit = Math.max(0, width / 2 - LANE_BANK_MARGIN_M);
+        for (const x of laneOffsets(n, width)) expect(Math.abs(x)).toBeLessThanOrEqual(limit + 1e-9);
+      }),
+    );
+  });
+
+  it('#1404 FR4 — lanesThatFit: 3 on a 15 m river, 6 on open water, at least 1, and every fitted lane at the minimum spacing', () => {
+    expect(lanesThatFit(15)).toBe(3);
+    expect(lanesThatFit(60)).toBe(MAX_LANES);
+    expect(lanesThatFit(null)).toBe(MAX_LANES);
+    expect(lanesThatFit(4)).toBe(1);
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 500, noNaN: true }), (width) => {
+        const k = lanesThatFit(width);
+        expect(k).toBeGreaterThanOrEqual(1);
+        expect(k).toBeLessThanOrEqual(MAX_LANES);
+        if (k > 1) expect((k - 1) * MIN_LANE_SPACING_M).toBeLessThanOrEqual(width - 2 * LANE_BANK_MARGIN_M + 1e-9);
+        if (k < MAX_LANES) expect(k * MIN_LANE_SPACING_M).toBeGreaterThan(width - 2 * LANE_BANK_MARGIN_M);
+      }),
+    );
+  });
+
+  it('#1404 FR3 — the course width is the narrow water over the race distance, on the narrower side, not the river beyond', () => {
+    // 60 m wide for the first 40 % of the route, 15 m after it.
+    const edges = (p: number) => (p < 0.4 ? { left: 30, right: 30 } : { left: 7.5, right: 7.5 });
+    expect(courseWaterWidthM(edges, 0.3)).toBe(60);
+    expect(courseWaterWidthM(edges, 1)).toBe(15);
+    // Off-centre water: lanes are centred on the course line, so the narrower side counts twice.
+    expect(courseWaterWidthM(() => ({ left: 10, right: 40 }), 1)).toBe(20);
+    // A single short pinch (a bridge arch) does not empty the course.
+    const pinch = (p: number) => (p > 0.5 && p < 0.52 ? { left: 3, right: 3 } : { left: 30, right: 30 });
+    expect(courseWaterWidthM(pinch, 1)).toBe(60);
+    expect(courseWaterWidthM(undefined, 1)).toBeNull();
   });
 
   it('squeezes six lanes onto a 30 m river', () => {

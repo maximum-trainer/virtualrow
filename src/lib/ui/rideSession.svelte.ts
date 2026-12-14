@@ -121,6 +121,8 @@ export interface RideSessionAuth {
 /** #1143 — what the ride needs from a race (RaceStore implements it). */
 export interface RaceRideLink {
   readonly holdBoat: boolean;
+  /** #1404 (RR-07) FR1 — my lane's offset from the course line, metres. */
+  readonly laneOffsetM: number;
   boatMetres(monitorMetres: number): number;
 }
 
@@ -930,6 +932,8 @@ export class RideSessionStore {
       cadence: (r?.spm as number | undefined) ?? null,
       isPlaying: this.#session.sessionActive && this.#session.sessionState === 'active',
       holdBoat: race ? race.holdBoat : this.startSequence.holdBoat,
+      // #1404 FR1 — a regatta boat rows in its drawn lane; solo stays on the line (FR6).
+      laneOffsetM: race ? race.laneOffsetM : 0,
       finished: this.finish !== null,
       // The structured workout's speed factor, 1 for a free row (App `intensityFactor`).
       intensityFactor: this.#session.currentWorkout.speedFactor ?? 1,
