@@ -3,6 +3,7 @@
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 import { REGATTA_COLOURS, hexToSrgb01 } from '../lib/scene/raceColours';
+import { laneOffsets } from '../lib/domain/race';
 import { RaceStore } from '../lib/ui/raceStore.svelte';
 import { smoothRemoteRower } from '../lib/renderer/plan/remoteBoats';
 import { planRemoteBoatFleet } from '../lib/renderer/plan/remoteBoatFleet';
@@ -157,6 +158,22 @@ describe('RaceStore (#1143)', () => {
     expect(b.appearance?.boat?.hull).toEqual(hexToSrgb01(REGATTA_COLOURS[1]));
     expect(b.appearance?.boat?.blade).toEqual([0.9, 0.1, 0.1]);
     expect(store.colourOf('f')).toBe(REGATTA_COLOURS[5]);
+  });
+
+  it('#1410 (RR-13) FR2, FR6 — the course the engine marks: the race distance, and the regatta lanes on this water', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(race({ distanceM: 2000 })), connect: () => c });
+    await store.load('r1');
+    expect(store.course).toBeNull();
+    store.connect();
+    store.waterWidthM = 60;
+    c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2)] });
+    expect(store.course).toEqual({ distanceM: 2000, kind: 'regatta', laneCentresM: laneOffsets(2, 60) });
+    const head = new RaceStore({ api: api(race({ kind: 'head', distanceM: 1000 })), connect: () => c });
+    await head.load('r1');
+    head.connect();
+    c.push({ goAtMs: 0, crews: [crew('me', 1)] });
+    expect(head.course).toEqual({ distanceM: 1000, kind: 'head' });
   });
 
   it('#1404 Scenario: six lanes on 60 m water — every boat 3 m inside the edge, the same fleet from lane 1 and lane 6', async () => {

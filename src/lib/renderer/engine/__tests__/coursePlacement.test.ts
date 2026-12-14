@@ -57,6 +57,24 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('#1410 (RR-13) — a race marks its own finish at the race distance and buoys its lanes', () => {
+    const towersZ = (c: ReturnType<typeof placeCourse>) =>
+      c.sceneryInstanceMats.get('a06-finish-tower')!.map((m) => m[14]!);
+    const plain = placeCourse(input({ routeCurve: straight(6000), totalDistanceMeters: 6000 }));
+    expect(towersZ(plain).every((z) => z < -5000)).toBe(true);
+    releaseTelemetry();
+    const raced = placeCourse(
+      input({
+        routeCurve: straight(6000),
+        totalDistanceMeters: 6000,
+        raceCourse: { distanceM: 2000, kind: 'regatta', laneCentresM: [-8, 0, 8] },
+      }),
+    );
+    expect(towersZ(raced).every((z) => z > -2100 && z < -1900)).toBe(true);
+    expect(raced.sceneryInstanceMats.get('a01-buoy-lane-sphere')!.length).toBeGreaterThan(plain.sceneryInstanceMats.get('a01-buoy-lane-sphere')!.length + 300);
+    releaseTelemetry();
+  });
+
   it('adds a turn buoy at each stake and in each basin, at the asset scale', () => {
     const base = placeCourse(input()).sceneryInstanceMats.get('a02-buoy-turn-cylinder')!.length;
     const course = placeCourse(
