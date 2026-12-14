@@ -241,4 +241,36 @@ describe('RaceLobby.svelte (#1143)', () => {
     expect(v.getByTestId('race-results').querySelector('h2')?.textContent).toBe('Live order');
     expect(onRide).not.toHaveBeenCalled();
   });
+
+  it('#1413 (RR-16) FR3 — a handicapped regatta can be created with a pursuit start', async () => {
+    const a = api(race());
+    const v = render(RaceLobby, props(new RaceStore({ api: a, connect: null })));
+    expect(v.queryByTestId('race-pursuit')).toBeNull();
+    await fireEvent.click(v.getByTestId('race-handicaps'));
+    await fireEvent.click(v.getByTestId('race-pursuit'));
+    await fireEvent.submit(v.getByTestId('race-create'));
+    expect(a.create).toHaveBeenCalledWith({ kind: 'regatta', routeId: 'x', routeName: 'River X', distanceM: 2000, handicaps: true, pursuit: true });
+  });
+
+  it('#1413 FR1, FR5 — Open (under 27) is offered, and the category is suggested from the birth year', async () => {
+    const store = new RaceStore({ api: api(race({ handicaps: true })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1', birthYear: 1961, now: () => Date.UTC(2026, 11, 14) }));
+    await tick();
+    const select = v.getByTestId('race-category') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)[0]).toBe('Open (under 27)');
+    expect(select.value).toBe('G');
+  });
+
+  it('#1413 FR4 — a handicapped race mixing M1x and W1x says no allowance is applied between the classes', async () => {
+    const entry = (id: string, scullClass: 'M1x' | 'W1x') => ({ id, name: id, scullClass, category: 'B' as const, lane: null, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: null, adjustedSeconds: null });
+    const store = new RaceStore({ api: api(race({ handicaps: true, entries: [entry('a', 'M1x')] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    await tick();
+    expect(v.queryByTestId('race-mixed-classes')).toBeNull();
+    await fireEvent.change(v.getByTestId('race-class'), { target: { value: 'W1x' } });
+    expect(v.getByTestId('race-mixed-classes').textContent).toContain('no allowance is applied between the classes');
+  });
 });
+

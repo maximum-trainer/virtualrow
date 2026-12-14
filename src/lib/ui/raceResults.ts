@@ -5,6 +5,7 @@
  */
 import type { Race, RaceEntry } from '../adapters/raceApiClient';
 import type { RaceCrewSnapshot, RaceRoomState } from '../adapters/raceRoomClient';
+import { crewAllowance } from '../domain/mastersHandicap';
 
 export type ResultStatus = 'finished' | 'racing' | 'dnf' | 'dns' | 'excluded';
 
@@ -19,6 +20,8 @@ export interface ResultRow {
   readonly boat: string | null;
   readonly rawSeconds: number | null;
   readonly adjustedSeconds: number | null;
+  /** #1413 (RR-16) FR6 — the crew's allowance over the race, seconds; null without handicaps. */
+  readonly allowanceSeconds: number | null;
   /** Seconds behind the winner on the time the race is decided on. */
   readonly gapSeconds: number | null;
   /** Metres rowed (for crews still out). */
@@ -56,6 +59,7 @@ export const raceResultRows = (race: Race, live: RaceRoomState | null): ResultRo
       boat: e?.scullClass ? `${e.scullClass}${e.category ? ` ${e.category}` : ''}` : null,
       rawSeconds: raw,
       adjustedSeconds: adjusted,
+      allowanceSeconds: race.handicaps ? (c?.allowanceSeconds ?? crewAllowance(e?.scullClass, e?.category, race.distanceM)) : null,
       metres: raw !== null ? race.distanceM : (c?.metres ?? 0),
       status: statusOf(e, c),
       unverified: (c?.underReview ?? e?.underReview ?? false) === true,

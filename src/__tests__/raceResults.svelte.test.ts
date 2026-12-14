@@ -69,7 +69,8 @@ describe('raceResultRows (#1403 FR2)', () => {
       ['b', 1, 2, 'M1x F', null],
       ['a', 2, 1, 'M1x A', null],
     ]);
-    expect(rows[1]!.gapSeconds).toBe(5);
+    expect(rows[1]!.gapSeconds).toBe(5);    // #1413 (RR-16) FR6 — the allowance beside each crew.
+    expect(rows.map((r) => r.allowanceSeconds)).toEqual([19.35 * 2, 0]);
   });
 
   it('the live room refines the entries: crews still out ranked by metres', () => {

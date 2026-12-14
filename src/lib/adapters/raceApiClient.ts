@@ -51,6 +51,8 @@ export interface Race {
   readonly maxCrews?: number | null;
   /** #1410 (RR-13) FR1 — the route's length when the race was made, metres. */
   readonly routeLengthM?: number | null;
+  /** #1413 (RR-16) FR3 — a handicapped regatta started in pursuit. */
+  readonly pursuit?: boolean;
   readonly you: string;
 }
 
@@ -64,6 +66,8 @@ export interface CreateRaceInput {
   readonly maxCrews?: number;
   /** #1410 FR1 — the route's length; the server refuses a longer race. */
   readonly routeLengthM?: number;
+  /** #1413 FR3 — start a handicapped regatta in pursuit (ignored otherwise). */
+  readonly pursuit?: boolean;
 }
 
 export interface JoinRaceInput {

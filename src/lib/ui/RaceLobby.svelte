@@ -9,7 +9,7 @@
   results table (or the live order) instead.
 -->
 <script lang="ts">
-  import { MASTERS_CATEGORIES, CATEGORY_AGES, type MastersCategory, type ScullClass } from '../domain/mastersHandicap';
+  import { MASTERS_CATEGORIES, categoryForBirthYear, categoryLabel, mixesClasses, type MastersCategory, type ScullClass } from '../domain/mastersHandicap';
   import { RACE_DEFAULT_METRES, MAX_LANES } from '../domain/race';
   import type { RaceKind } from '../adapters/raceApiClient';
   import type { PresenceAppearance } from '../adapters/presenceService';
@@ -37,9 +37,13 @@
     onOpenRace?: ((raceId: string) => void) | undefined;
     /** #1407 (RR-10) FR5 — my kit, crew and boat, so the others see me as I am. */
     appearance?: PresenceAppearance | undefined;
+    /** #1413 (RR-16) FR5 — the rower's birth year, where their profile has it: suggests the category. */
+    birthYear?: number | null | undefined;
+    /** Clock for the category suggestion (the year-of-birth rule). */
+    now?: (() => number) | undefined;
   }
 
-  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, appearance }: Props =
+  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, appearance, birthYear = null, now = () => Date.now() }: Props =
     $props();
 
   let kind = $state<RaceKind>('regatta');
@@ -48,6 +52,19 @@
   let displayName = $state('');
   let scullClass = $state<ScullClass>('M1x');
   let category = $state<MastersCategory>('A');
+  let pursuit = $state(false);
+  // #1413 FR5 — suggest the category from the profile's birth year (age reached this year), once.
+  let suggested = false;
+  $effect(() => {
+    if (suggested || birthYear === null || !Number.isFinite(birthYear)) return;
+    suggested = true;
+    category = categoryForBirthYear(birthYear, now());
+  });
+  // #1413 FR4 — men against women: no allowance between classes (Dan 12-14), said plainly.
+  const mixedClasses = $derived(
+    store.race?.handicaps === true &&
+      mixesClasses([...store.crews.map((c) => c.scullClass), ...(store.entered ? [] : [scullClass])]),
+  );
   let copied = $state(false);
 
   $effect(() => {
@@ -74,7 +91,9 @@
     if (tooLong) return;
     const capped = kind === 'regatta' && lanes < MAX_LANES ? { maxCrews: lanes } : {};
     const length = route.lengthM !== undefined && route.lengthM >= 100 ? { routeLengthM: Math.floor(route.lengthM) } : {};
-    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...capped, ...length });
+    // #1413 FR3 — pursuit only for a handicapped regatta.
+    const chase = handicaps && kind === 'regatta' && pursuit ? { pursuit: true } : {};
+    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...capped, ...length, ...chase });
   };
 
   const join = async () => {
@@ -129,6 +148,9 @@
         <p class="race-lobby-note" data-testid="race-lanes-note">This river takes {lanes} {lanes === 1 ? 'lane' : 'lanes'} over {distanceM.toLocaleString('en-GB')} m.</p>
       {/if}
       <label><input type="checkbox" bind:checked={handicaps} data-testid="race-handicaps" /> World Rowing masters handicaps</label>
+      {#if handicaps && kind === 'regatta'}
+        <label><input type="checkbox" bind:checked={pursuit} data-testid="race-pursuit" /> Pursuit start: the largest allowance starts first, so first across the line wins</label>
+      {/if}
       <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong} data-testid="race-create-submit">Create race</button>
     </form>
   {:else}
@@ -148,7 +170,7 @@
           {#each store.crews as entry (entry.id)}
             <li data-testid="race-entry">
               {#if store.colourOf(entry.id)}<span class="race-swatch" style="background: {store.colourOf(entry.id)};" data-testid="race-swatch" data-colour={store.colourOf(entry.id)} aria-hidden="true"></span>{/if}{entry.name}{entry.mine ? ' (you)' : ''}
-              {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}</span>{/if}
+              {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}{store.allowanceOf(entry.id) ? ` · ${store.allowanceOf(entry.id)!.toFixed(1)} s` : ''}</span>{/if}
               {#if entry.connected !== null}
                 <span class="race-lobby-status" class:race-lobby-status--on={entry.connected} data-testid="race-entry-connected">
                   {entry.connected ? 'connected' : 'not connected'}
@@ -179,13 +201,21 @@
             <label>Masters category
               <select bind:value={category} data-testid="race-category">
                 {#each MASTERS_CATEGORIES as c (c)}
-                  <option value={c}>{c} ({CATEGORY_AGES[c].from}–{CATEGORY_AGES[c].to})</option>
+                  <option value={c}>{categoryLabel(c)}</option>
                 {/each}
               </select>
             </label>
           {/if}
           <button type="submit" class="btn-primary" disabled={store.busy} data-testid="race-join-submit">Join race</button>
         </form>
+      {/if}
+      {#if mixedClasses}
+        <p class="race-lobby-note" role="note" data-testid="race-mixed-classes">
+          This race has men's and women's singles. Each sculler's allowance is against category A of their own class: no allowance is applied between the classes.
+        </p>
+      {/if}
+      {#if race.handicaps && race.pursuit}
+        <p class="race-lobby-note" data-testid="race-pursuit-note">Pursuit start: the largest allowance starts first and the others follow by the difference, so the first boat across the line wins.</p>
       {/if}
       {#if store.state === 'open' && store.entered && store.mine?.ready !== true}
         <!-- #1411 FR1 — a crew is ready once it is on the water with its monitor on and the course loaded. -->

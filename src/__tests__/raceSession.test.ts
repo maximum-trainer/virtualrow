@@ -478,3 +478,43 @@ describe('#1411 (RR-14) a fair start', () => {
     expect(up.goIntervalMs).toBe(ATTENTION_LEAD_MS);
   });
 });
+
+describe('#1413 (RR-16) handicaps in the room', () => {
+  const entries = [
+    { id: 'a', name: 'Ada', scullClass: 'M1x', category: 'A' },
+    { id: 'g', name: 'Gus', scullClass: 'M1x', category: 'G' },
+    { id: 'n', name: 'Nia', scullClass: null, category: null },
+  ];
+  const race = (pursuit = false) => newSession({ raceId: 'race-3', kind: 'regatta', distanceM: 1000, handicaps: true, hostId: 'a', pursuit }, entries);
+
+  it('every finisher gets an adjusted time (off scratch without a category); not clamped at zero', () => {
+    let s = startRace(race(), 0);
+    const go = s.goAtMs!;
+    for (const id of ['a', 'g', 'n']) s = applyReading(s, id, go - 100, 0, null).session;
+    s = applyReading(s, 'n', go + 1000, 2, 100).session;
+    const fin = applyReading(s, 'n', go + 200_000, 1001, 100).session;
+    const n = fin.crews.find((c) => c.id === 'n')!;
+    expect(n.adjustedSeconds).toBe(n.finishSeconds);
+  });
+
+  it('FR6 — the snapshot carries each crew\'s allowance', () => {
+    const snap = snapshot(startRace(race(), 0), 0);
+    expect(snap.crews.map((c) => c.allowanceSeconds)).toEqual([0, 27.42, 0]);
+  });
+
+  it('FR3 — a pursuit regatta starts the largest allowance first; offsets plus allowance are equal', () => {
+    const s = startRace(race(true), 0);
+    expect(s.pursuit).toBe(true);
+    const snap = snapshot(s, 0);
+    const off = (id: string) => snap.crews.find((c) => c.id === id)!.startOffsetMs;
+    expect(off('g')).toBe(0);
+    expect(off('a')).toBe(27_420);
+    expect(off('n')).toBe(27_420);
+  });
+
+  it('FR3 — pursuit is only for handicapped regattas', () => {
+    expect(newSession({ raceId: 'r', kind: 'head', distanceM: 1000, handicaps: true, hostId: 'a', pursuit: true }, entries).pursuit).toBe(false);
+    expect(newSession({ raceId: 'r', kind: 'regatta', distanceM: 1000, handicaps: false, hostId: 'a', pursuit: true }, entries).pursuit).toBe(false);
+  });
+});
+

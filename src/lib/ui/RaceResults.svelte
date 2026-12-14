@@ -50,7 +50,7 @@
           <th scope="col">{race.kind === 'regatta' ? 'Lane' : 'Start'}</th>
           <th scope="col">Boat</th>
           <th scope="col">Time</th>
-          {#if race.handicaps}<th scope="col">Adjusted</th>{/if}
+          {#if race.handicaps}<th scope="col">Allowance</th><th scope="col">Adjusted</th>{/if}
           <th scope="col">Gap</th>
           <th scope="col">Status</th>
         </tr>
@@ -66,7 +66,7 @@
               {#if row.rawSeconds !== null}{formatTime(row.rawSeconds)}{:else if row.status === 'racing'}{Math.round(row.metres)} m{:else}–{/if}
               {#if row.unverified}<span class="race-results-flag" title="Faster than the world record pace on average: under review">unverified</span>{/if}
             </td>
-            {#if race.handicaps}<td>{row.adjustedSeconds !== null ? formatTime(row.adjustedSeconds) : '–'}</td>{/if}
+            {#if race.handicaps}<td data-testid="race-result-allowance">{row.allowanceSeconds !== null ? `${row.allowanceSeconds.toFixed(1)} s` : '–'}</td><td>{row.adjustedSeconds !== null ? formatTime(row.adjustedSeconds) : '–'}</td>{/if}
             <td>{row.gapSeconds !== null && row.gapSeconds > 0 ? `+${toTenths(row.gapSeconds).toFixed(1)} s` : ''}</td>
             <td>{STATUS_LABEL[row.status]}</td>
           </tr>
