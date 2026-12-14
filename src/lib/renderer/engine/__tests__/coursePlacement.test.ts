@@ -6,7 +6,7 @@ import fc from 'fast-check';
 import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 import type { RoutePlacementsRegistry } from '../../../scenery/routePlacements';
-import { COURSE_FURNITURE_MODELS, placeCourse, type CoursePlacementInput } from '../coursePlacement';
+import { COURSE_FURNITURE_MODELS, placeCourse, raceFinishProgress, type CoursePlacementInput } from '../coursePlacement';
 import { createTelemetry, releaseTelemetry } from '../telemetry';
 
 const EMPTY_REGISTRY: RoutePlacementsRegistry = { $schemaVersion: 2, placements: {} };
@@ -67,12 +67,19 @@ describe('placeCourse', () => {
       input({
         routeCurve: straight(6000),
         totalDistanceMeters: 6000,
-        raceCourse: { distanceM: 2000, kind: 'regatta', laneCentresM: [-8, 0, 8] },
+        opts: { route: undefined, routeId: 'test-route', raceCourse: { distanceM: 2000, kind: 'regatta', laneCentresM: [-8, 0, 8] } },
       }),
     );
     expect(towersZ(raced).every((z) => z > -2100 && z < -1900)).toBe(true);
     expect(raced.sceneryInstanceMats.get('a01-buoy-lane-sphere')!.length).toBeGreaterThan(plain.sceneryInstanceMats.get('a01-buoy-lane-sphere')!.length + 300);
     releaseTelemetry();
+  });
+
+  it('#1410 (RR-13) — the water paints its finish band at the race distance, never past the route end', () => {
+    expect(raceFinishProgress(undefined, 6000)).toBe(1);
+    expect(raceFinishProgress({ distanceM: 2000, kind: 'regatta', laneCentresM: [0] }, 6000)).toBeCloseTo(1 / 3);
+    expect(raceFinishProgress({ distanceM: 8000, kind: 'head', laneCentresM: [] }, 6000)).toBe(1);
+    expect(raceFinishProgress({ distanceM: 2000, kind: 'head', laneCentresM: [] }, 0)).toBe(1);
   });
 
   it('adds a turn buoy at each stake and in each basin, at the asset scale', () => {
