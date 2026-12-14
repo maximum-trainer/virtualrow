@@ -408,3 +408,73 @@ export async function recordGoAt(db: D1Database, raceId: string, goAtMs: number 
 export async function recordState(db: D1Database, raceId: string, state: RaceState): Promise<void> {
   await db.prepare('UPDATE races SET state = ? WHERE id = ?').bind(state, raceId).run();
 }
+
+/** #1432 (RR-15c) FR1 — one past race of the signed-in rower. */
+export interface MyRaceView {
+  id: string;
+  kind: RaceKind;
+  routeId: string;
+  routeName: string;
+  distanceM: number;
+  handicaps: boolean;
+  state: RaceState;
+  /** "Go", or when the race was made if it never started, ms. */
+  atMs: number;
+  /** 1.. among the finishers, on the time the race was decided on; null otherwise. */
+  place: number | null;
+  crews: number;
+  finishSeconds: number | null;
+  adjustedSeconds: number | null;
+  status: EntryStatus | null;
+  underReview: boolean;
+}
+
+/** #1432 FR3 — races on a page of My races. */
+export const MY_RACES_PAGE = 50;
+
+/**
+ * #1432 FR1 — GET /api/races/mine?page=N: the races the rower entered that
+ * are over (finished or called off), newest first, 50 a page. The place is
+ * worked out as the results table does (#1403): finishers ordered by the
+ * adjusted time in a handicapped race, by the raw time otherwise.
+ */
+export async function listMyRaces(db: D1Database, userId: string, pageParam: string | null): Promise<Response> {
+  const page = pageParam === null ? 1 : Number(pageParam);
+  if (!Number.isInteger(page) || page < 1 || page > 10_000) return Response.json({ error: 'invalid-page' }, { status: 400 });
+  const decided = (t: string) => `(CASE WHEN r.handicaps = 1 AND ${t}.adjusted_s IS NOT NULL THEN ${t}.adjusted_s ELSE ${t}.finish_s END)`;
+  const { results } = await db
+    .prepare(
+      `SELECT r.id, r.kind, r.route_id, r.route_name, r.distance_m, r.handicaps, r.state, COALESCE(r.go_at_ms, r.created_at) AS at_ms,
+              e.finish_s, e.adjusted_s, e.status, e.under_review,
+              (SELECT COUNT(*) FROM race_entries o WHERE o.race_id = r.id) AS crews,
+              (SELECT COUNT(*) FROM race_entries o WHERE o.race_id = r.id AND o.status = 'finished' AND ${decided('o')} < ${decided('e')}) AS ahead
+       FROM race_entries e JOIN races r ON r.id = e.race_id
+       WHERE e.user_id = ? AND r.state IN ('finished', 'abandoned')
+       ORDER BY at_ms DESC, r.id LIMIT ? OFFSET ?`,
+    )
+    .bind(userId, MY_RACES_PAGE + 1, (page - 1) * MY_RACES_PAGE)
+    .all<{
+      id: string; kind: RaceKind; route_id: string; route_name: string; distance_m: number; handicaps: number; state: RaceState; at_ms: number;
+      finish_s: number | null; adjusted_s: number | null; status: string | null; under_review: number | null; crews: number; ahead: number;
+    }>();
+  const races = results.slice(0, MY_RACES_PAGE).map((r): MyRaceView => {
+    const status = isEntryStatus(r.status) ? r.status : null;
+    return {
+      id: r.id,
+      kind: r.kind,
+      routeId: r.route_id,
+      routeName: r.route_name,
+      distanceM: r.distance_m,
+      handicaps: r.handicaps === 1,
+      state: r.state,
+      atMs: r.at_ms,
+      place: status === 'finished' ? r.ahead + 1 : null,
+      crews: r.crews,
+      finishSeconds: r.finish_s,
+      adjustedSeconds: r.adjusted_s,
+      status,
+      underReview: r.under_review === 1,
+    };
+  });
+  return Response.json({ races, page, nextPage: results.length > MY_RACES_PAGE ? page + 1 : null });
+}

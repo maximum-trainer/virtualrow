@@ -338,3 +338,10 @@ describe('RaceLobby.svelte — regatta events (#1431, RR-15b)', () => {
     expect(onOpenEvent).toHaveBeenCalledWith(null);
   });
 });
+
+describe('RaceLobby.svelte — My races (#1432, RR-15c)', () => {
+  it('links a signed-in rower to My races', () => {
+    const v = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { myRacesHref: '/race/mine' }));
+    expect(v.getByTestId('race-my-races').getAttribute('href')).toBe('/race/mine');
+  });
+});

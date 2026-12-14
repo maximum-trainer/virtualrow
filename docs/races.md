@@ -268,7 +268,7 @@ still carries it. `playwright/tests/race-simulator.spec.ts` plays a six-crew
 
 - A joiner needs the route in their own list (every bundled course is). If they
   don't have it, the lobby asks them to add it on the Routes screen.
-- Results stay in D1. There is no results history page yet.
+- Results stay in D1. My races (`/race/mine`, `GET /api/races/mine`, #1432) lists the rower's races that are over, newest first, 50 a page: place (on the adjusted time when handicaps are on), raw and adjusted time, status, and a link to each results table.
 
 ## Regatta events: heats and finals (#1431, RR-15b)
 
