@@ -7,7 +7,7 @@
  * World Rowing masters category picked when joining.
  */
 import { Effect, Either } from 'effect';
-import { laneOffsets, startPhase, type StartPhase } from '../domain/race';
+import { MAX_HEAD_ENTRIES, MAX_LANES, laneOffsets, startPhase, type StartPhase } from '../domain/race';
 import type { RemoteRower } from '../adapters/presenceService';
 import {
   type CreateRaceInput,
@@ -15,7 +15,20 @@ import {
   type Race,
   type RaceApiClient,
   type RaceApiError,
+  type RaceState,
 } from '../adapters/raceApiClient';
+import type { MastersCategory, ScullClass } from '../domain/mastersHandicap';
+
+/** #1402 (RR-05) — a crew as the lobby lists it. */
+export interface LobbyCrew {
+  readonly id: string;
+  readonly name: string;
+  readonly scullClass: ScullClass | null;
+  readonly category: MastersCategory | null;
+  /** Null when the room has not said (no live connection). */
+  readonly connected: boolean | null;
+  readonly mine: boolean;
+}
 import type { RaceConnectionStatus, RaceRefusal, RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../adapters/raceRoomClient';
 
 export type RaceNotice =
@@ -123,7 +136,9 @@ export class RaceStore {
   }
 
   get entered(): boolean {
-    return this.race?.entries.some((e) => e.id === this.race?.you) ?? false;
+    const you = this.race?.you;
+    if (!you) return false;
+    return (this.race?.entries.some((e) => e.id === you) ?? false) || (this.live?.crews.some((c) => c.id === you) ?? false);
   }
 
   get goAtMs(): number | null {
@@ -148,6 +163,46 @@ export class RaceStore {
     const go = this.myGoAtMs;
     if (go === null || this.serverNowMs >= go) return null;
     return Math.ceil((go - this.serverNowMs) / 1000);
+  }
+
+  /**
+   * #1402 (RR-05) FR4 — the race's state from the live room when connected
+   * (so it moves on at the start, the finish and an abandon), else from the API.
+   */
+  get state(): RaceState | null {
+    const live = this.live;
+    if (live) return live.abandoned ? 'abandoned' : live.finished ? 'finished' : live.goAtMs !== null ? 'racing' : 'open';
+    return this.race?.state ?? null;
+  }
+
+  /**
+   * #1402 FR2, FR3 — who is in the race: the live room's crews when present
+   * (it re-reads entries on every join), else the API's entries.
+   */
+  get crews(): readonly LobbyCrew[] {
+    const race = this.race;
+    if (!race) return [];
+    const byId = new Map(race.entries.map((e) => [e.id, e]));
+    const live = this.live;
+    if (live) {
+      return live.crews.map((c) => {
+        const e = byId.get(c.id);
+        return {
+          id: c.id,
+          name: c.name,
+          scullClass: e?.scullClass ?? null,
+          category: e?.category ?? null,
+          connected: c.connected ?? null,
+          mine: c.id === race.you,
+        };
+      });
+    }
+    return race.entries.map((e) => ({ id: e.id, name: e.name, scullClass: e.scullClass, category: e.category, connected: null, mine: e.id === race.you }));
+  }
+
+  /** #1402 FR5 — how many crews the race takes. */
+  get capacity(): number {
+    return this.race?.kind === 'head' ? MAX_HEAD_ENTRIES : MAX_LANES;
   }
 
   get mine() {
