@@ -79,10 +79,17 @@ export class RaceRoom {
   }
 
   async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    // #1402 (RR-05) FR1 — a join: re-read the entries and show everyone.
+    if (url.pathname === '/entries' && request.method === 'POST') {
+      const raceId = url.searchParams.get('raceId');
+      if (!raceId) return new Response('Bad Request', { status: 400 });
+      await this.entriesChanged(raceId);
+      return new Response(null, { status: 204 });
+    }
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Upgrade Required', { status: 426, headers: { Upgrade: 'websocket' } });
     }
-    const url = new URL(request.url);
     const userId = url.searchParams.get('userId');
     const raceId = url.searchParams.get('raceId');
     if (!userId || !raceId) return new Response('Bad Request', { status: 400 });
@@ -93,6 +100,12 @@ export class RaceRoom {
     if (client === 'unknown') return refuseSocket(4404, 'unknown-race', protocol);
     if (client === 'not-entered') return refuseSocket(4403, 'not-entered', protocol);
     return upgraded(client, protocol);
+  }
+
+  /** #1402 FR1 — the entries changed in D1: reload them (before the start) and broadcast. */
+  async entriesChanged(raceId: string): Promise<void> {
+    const session = await this.#loadSession(raceId);
+    if (session) this.#broadcast(snapshot(session, this.#now(), this.#connected()));
   }
 
   /** Test seam: accept a crew (or the host) into the room. */

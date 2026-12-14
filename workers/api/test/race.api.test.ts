@@ -78,4 +78,20 @@ describe('#1143 races API', () => {
   it('404s an unknown race', async () => {
     expect((await call('/api/races/00000000-0000-0000-0000-000000000000', { token: 'a' })).status).toBe(404);
   });
+
+  it('#1402 FR1 — a join pokes the race room so the lobby updates', async () => {
+    const fetches: string[] = [];
+    env = {
+      ...env,
+      RACE_ROOM: {
+        idFromName: (n: string) => n,
+        get: () => ({ fetch: async (u: string) => (fetches.push(u), new Response(null, { status: 204 })) }),
+      } as unknown as DurableObjectNamespace,
+    };
+    const { race } = await create({ routeId: 'r' });
+    const res = await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: { displayName: 'Ada' } });
+    expect(res.status).toBe(201);
+    expect(fetches).toEqual([`https://race-room.internal/entries?raceId=${race.id}`]);
+  });
 });
+
