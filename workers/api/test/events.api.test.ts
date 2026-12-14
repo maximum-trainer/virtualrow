@@ -42,9 +42,10 @@ const userIdOf = (token: string): string =>
   (raw.prepare('SELECT id FROM users WHERE intervals_icu_id = ?').get(TOKENS[token]!.id) as { id: string }).id;
 
 /** Row a race in D1 as the room records it: crews finish in the order given. */
-const finishRace = (raceId: string, order: readonly string[]) => {
+/** `offset` keeps two races' times apart (a random race id gave ties now and then). */
+const finishRace = (raceId: string, order: readonly string[], offset = 0) => {
   order.forEach((userId, i) => {
-    raw.prepare("UPDATE race_entries SET finish_s = ?, status = 'finished' WHERE race_id = ? AND user_id = ?").run(400 + i * 2 + (raceId.charCodeAt(0) % 3) * 0.1, raceId, userId);
+    raw.prepare("UPDATE race_entries SET finish_s = ?, status = 'finished' WHERE race_id = ? AND user_id = ?").run(400 + i * 2 + offset * 0.1, raceId, userId);
   });
   raw.prepare("UPDATE races SET state = 'finished' WHERE id = ?").run(raceId);
 };
@@ -75,10 +76,10 @@ describe('#1431 (RR-15b) regatta events', () => {
     // The round cannot go on until both heats are rowed.
     expect((await call(`/api/events/${id}/advance`, { method: 'POST', token: 'host' })).body).toEqual({ error: 'round-not-finished' });
     // Each heat finishes in lane order 3, 4, 2, 5, 1: the heat-1 winner is a tenth faster than heat 2's.
-    for (const race of heats.races) {
+    heats.races.forEach((race, k) => {
       const byLane = [...race.crews].sort((a, b) => [3, 4, 2, 5, 1, 6].indexOf(a.lane!) - [3, 4, 2, 5, 1, 6].indexOf(b.lane!));
-      finishRace(race.id, byLane.map((c) => c.id));
-    }
+      finishRace(race.id, byLane.map((c) => c.id), k);
+    });
     const winners = heats.races.map((race) => {
       const time = (raw.prepare('SELECT MIN(finish_s) AS t FROM race_entries WHERE race_id = ?').get(race.id) as { t: number }).t;
       const winner = race.crews.find((c) => c.lane === 3)!.id;
