@@ -66,6 +66,16 @@ refuses a socket by accepting it and closing with a 44xx code (4401 signed
 out, 4403 not entered, 4404 unknown race); the client stops retrying and
 says why.
 
+## Opponents on the water (#1400, RR-03)
+
+A race opponent stays fully drawn while the room lists it: its freshness is the
+time of the last room state, not of its last change in metres. Its speed decays
+to 0 once its metres have not changed for 1.5 s, and dead reckoning adds at
+most 1.5 s past its last sample, so a crew that stops is not drawn gliding on.
+A crew held at the start sits at 0 m until its own "Go". The room reports
+`connected` per crew (its open sockets) and re-broadcasts on every open and
+close; a disconnected crew is drawn at half alpha, in place.
+
 ## Handicaps (FR4)
 
 Source: *World Rowing Masters Handicaps Calculator* (Handicaps_final.pdf, 11 May

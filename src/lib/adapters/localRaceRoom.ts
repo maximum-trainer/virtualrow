@@ -86,6 +86,8 @@ interface LocalRace {
   readonly states: Set<(s: RaceRoomState) => void>;
   readonly events: Set<(e: RaceRoomEvent) => void>;
   timer: ReturnType<typeof setInterval> | null;
+  /** #1400 FR5 — the rower here has the room open. */
+  youOpen: boolean;
 }
 
 interface BotState {
@@ -150,8 +152,17 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     }
   };
 
+  /** #1400 FR5 — you while your socket is open, and every bot not scripted silent. */
+  const connectedIn = (r: LocalRace): Set<string> => {
+    const t = now();
+    const ids = new Set<string>();
+    if (r.youOpen) ids.add(youId);
+    for (const [id, b] of r.bots) if (t >= b.silentUntilMs) ids.add(id);
+    return ids;
+  };
+
   const step = (r: LocalRace, userId: string, input: RoomInput): void => {
-    const out = roomStep(r.session, userId, input, now());
+    const out = roomStep(r.session, userId, input, now(), connectedIn(r));
     if (out.session === r.session) return;
     r.session = out.session;
     // Events meant for the sender reach this tab only when the sender is the rower here.
@@ -233,6 +244,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
           states: new Set(),
           events: new Set(),
           timer: null,
+          youOpen: false,
         };
         races.set(id, r);
         return view(r);
@@ -246,7 +258,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
         if (without.length >= cap) return Effect.fail(new RaceRejected({ status: 409, code: 'race-full' }));
         r.entries = [...without, { id: youId, name: input.displayName ?? options.youName ?? 'You', scullClass: input.scullClass ?? null, category: input.category ?? null }];
         rebuild(r);
-        emit(r, [snapshot(r.session, now())]);
+        emit(r, [snapshot(r.session, now(), connectedIn(r))]);
         return Effect.succeed(view(r));
       }),
   };
@@ -257,9 +269,10 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     const mine = { states: new Set<(s: RaceRoomState) => void>(), events: new Set<(e: RaceRoomEvent) => void>() };
     let lastReadingAt = -Infinity;
     let open = true;
+    r.youOpen = true;
     // The room greets a new socket with a snapshot, as the Durable Object does.
     later(() => {
-      if (open) for (const l of [...mine.states]) l(snapshot(r.session, now()));
+      if (open) for (const l of [...mine.states]) l(snapshot(r.session, now(), connectedIn(r)));
     }, 0);
     // Bots row from the moment anyone is in the room, so their baselines are set before "Go".
     if (r.session.goAtMs === null) startBots(r);
@@ -300,6 +313,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
       },
       close() {
         open = false;
+        r.youOpen = false;
         for (const l of mine.states) r.states.delete(l);
         for (const l of mine.events) r.events.delete(l);
         mine.states.clear();

@@ -104,7 +104,8 @@ export class RaceRoom {
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     server.serializeAttachment({ userId, raceId } satisfies Attachment);
     this.#state.acceptWebSocket(server, [userId]);
-    this.#send(server, snapshot(session, this.#now()));
+    // #1400 (RR-03) FR5 — everyone hears who is connected.
+    this.#broadcast(snapshot(session, this.#now(), this.#connected()));
     return client;
   }
 
@@ -148,7 +149,7 @@ export class RaceRoom {
   }
 
   async #apply(session: RaceSession, userId: string, message: RoomInput, now: number, ws: WebSocket | null): Promise<void> {
-    const step = roomStep(session, userId, message, now);
+    const step = roomStep(session, userId, message, now, this.#connected());
     if (step.session === session) {
       await this.#arm(session);
       return;
@@ -182,6 +183,22 @@ export class RaceRoom {
     } catch {
       // already closed
     }
+    // #1400 FR5 — the others see this crew drop to half alpha.
+    const att = ws.deserializeAttachment() as Attachment | null;
+    if (!att) return;
+    const session = await this.#loadSession(att.raceId);
+    if (session) this.#broadcast(snapshot(session, this.#now(), this.#connected(ws)), ws);
+  }
+
+  /** #1400 FR5 — the users with a socket open, leaving out one that is closing. */
+  #connected(closing?: WebSocket): Set<string> {
+    const ids = new Set<string>();
+    for (const ws of this.#state.getWebSockets()) {
+      if (ws === closing) continue;
+      const att = ws.deserializeAttachment() as Attachment | null;
+      if (att) ids.add(att.userId);
+    }
+    return ids;
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -246,8 +263,8 @@ export class RaceRoom {
     }
   }
 
-  #broadcast(msg: unknown): void {
-    for (const ws of this.#state.getWebSockets()) this.#send(ws, msg);
+  #broadcast(msg: unknown, except?: WebSocket): void {
+    for (const ws of this.#state.getWebSockets()) if (ws !== except) this.#send(ws, msg);
   }
 
   #send(ws: WebSocket, msg: unknown): void {

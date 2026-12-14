@@ -3,6 +3,8 @@
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 import { RaceStore } from '../lib/ui/raceStore.svelte';
+import { smoothRemoteRower } from '../lib/renderer/plan/remoteBoats';
+import { planRemoteBoatFleet } from '../lib/renderer/plan/remoteBoatFleet';
 import { RaceRejected, type Race, type RaceApiClient } from '../lib/adapters/raceApiClient';
 import type { RaceConnectionStatus, RaceRefusal, RaceRoomConnection, RaceRoomEvent, RaceRoomState } from '../lib/adapters/raceRoomClient';
 
@@ -105,9 +107,9 @@ describe('RaceStore (#1143)', () => {
     const store = new RaceStore({ api: api(), connect: () => c, now: () => now });
     await store.load('r1');
     store.connect();
-    c.push({ crews: [crew('me', 1), crew('b', 2, 100), crew('c', 3, 90)] });
+    c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 100), crew('c', 3, 90)] });
     now = 1000;
-    c.push({ crews: [crew('me', 1), crew('b', 2, 105), crew('c', 3, 94)] });
+    c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 105), crew('c', 3, 94)] });
     const open = store.opponents(null);
     expect(open.map((o) => o.laneOffsetM)).toEqual([8, 16]);
     expect(open[0]!.speedMps).toBeCloseTo(5, 6);
@@ -170,6 +172,52 @@ describe('RaceStore (#1143)', () => {
     expect(store.error).toBe('You are not entered in this race.');
     store.connect();
     expect(make).toHaveBeenCalledTimes(2);
+  });
+
+  it('#1400 Scenario: long wait in the lobby — the opponent is drawn in its lane at 0 m with alpha 1', async () => {
+    const c = conn();
+    let now = 0;
+    const store = new RaceStore({ api: api(), connect: () => c, now: () => now });
+    await store.load('r1');
+    store.connect();
+    c.push({ crews: [crew('me', 1), crew('b', 2)] });
+    // 45 s of lobby, the room re-sending its snapshot now and then.
+    for (now = 5000; now <= 45_000; now += 5000) {
+      c.setServer(now);
+      c.push({ crews: [crew('me', 1), crew('b', 2)] });
+    }
+    c.setServer(45_000);
+    c.push({ goAtMs: 50_000, crews: [crew('me', 1), crew('b', 2)] });
+    const opp = store.opponents(null);
+    const plan = planRemoteBoatFleet(opp, 0, now);
+    expect(plan.slots).toHaveLength(1);
+    expect(plan.slots[0]!.alpha).toBe(1);
+    expect(plan.slots[0]!.distanceM).toBe(0);
+    expect(opp[0]!.laneOffsetM).toBe(8);
+  });
+
+  it('#1400 Scenario: opponent stops — 8 s later it is drawn within 2 m of 105 m', async () => {
+    const c = conn();
+    let now = 0;
+    const store = new RaceStore({ api: api(), connect: () => c, now: () => now });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 100)] });
+    now = 1000;
+    c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 105)] });
+    for (now = 2000; now <= 9000; now += 1000) c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 105)] });
+    const drawn = smoothRemoteRower(store.opponents(null)[0]!, 9000);
+    expect(Math.abs(drawn.distanceM - 105)).toBeLessThanOrEqual(2);
+    expect(drawn.alpha).toBe(1);
+  });
+
+  it('#1400 FR5 — a disconnected crew is handed to the engine as disconnected', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 0, crews: [crew('me', 1), { ...crew('b', 2, 50), connected: false }, crew('c', 3, 40)] });
+    expect(store.opponents(null).map((o) => o.disconnected ?? false)).toEqual([true, false]);
   });
 });
 
