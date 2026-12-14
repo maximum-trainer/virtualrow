@@ -61,7 +61,7 @@ in the browser. Both it and the `RaceRoom` Durable Object run the same pure
 state machine, `src/lib/domain/raceSession.ts`, through `roomStep`, so the
 rules under test are the server's. Bots send readings at 1 Hz with up to
 150 ms of jitter through the same `applyReading` path. The contract test
-`workers/api/test/race.contract.test.ts` checks that both produce the same
+`src/__tests__/contracts/raceRoom.contract.test.ts` checks that both produce the same
 snapshots for the same scripted readings. The simulator is behind
 `DEBUG_TOOLS`; `scripts/check-prod-bundle.mjs` fails a production build that
 still carries it. `playwright/tests/race-simulator.spec.ts` plays a six-crew
