@@ -518,3 +518,60 @@ describe('#1413 (RR-16) handicaps in the room', () => {
   });
 });
 
+
+describe('#1430 (RR-15a) FR2 — a scheduled start', () => {
+  const AT = 18 * 3600_000;
+  const three = [...crews, { id: 'c', name: 'Cy', scullClass: 'M1x', category: 'B' }];
+  const scheduled = (): RaceSession =>
+    newSession({ raceId: 'race-1', kind: 'regatta', distanceM: 2000, handicaps: false, hostId: 'h', scheduledAtMs: AT }, three);
+  const everyone = new Set(['h', 'a', 'b', 'c']);
+  const readyAll = (s: RaceSession, ids: readonly string[]): RaceSession =>
+    ids.reduce((acc, id) => roomStep(acc, id, { kind: 'ready' }, AT - 60_000, everyone).session, s);
+
+  it('Scenario: a scheduled public race — "Go to the start" is called at 18:00 with no host action', () => {
+    const s = readyAll(scheduled(), ['a', 'b']);
+    expect(nextDeadlineMs(s, AT - 60_000)).toBe(AT);
+    expect(roomStep(s, '', { kind: 'tick' }, AT - 1, everyone).started).toBe(false);
+    const out = roomStep(s, '', { kind: 'tick', intervalMs: 2500 }, AT, everyone);
+    expect(out.started).toBe(true);
+    expect(out.session.attentionAtMs).toBe(AT + GO_TO_START_MS);
+    expect(out.session.goAtMs).toBe(AT + GO_TO_START_MS + 2500);
+    expect(out.session.scheduledAtMs).toBeNull();
+    // RR-14 rules: the crew that was not ready is DNS and takes no lane.
+    expect(out.events).toEqual([{ kind: 'dns', crewId: 'c' }]);
+    expect(out.session.crews.find((c) => c.id === 'c')!.lane).toBeNull();
+    expect(out.broadcast.at(-1)).toEqual(expect.objectContaining({ kind: 'state', scheduledAtMs: null, goAtMs: null }));
+  });
+
+  it('with fewer than two ready the race stays open, the host is told and can start by hand', () => {
+    const s = readyAll(scheduled(), ['a']);
+    const out = roomStep(s, '', { kind: 'tick' }, AT + 5, everyone);
+    expect(out.started).toBe(false);
+    expect(out.events).toEqual([{ kind: 'schedule-missed', readyCrews: 1 }]);
+    expect(out.session.goAtMs).toBeNull();
+    expect(out.session.scheduledAtMs).toBeNull();
+    expect(nextDeadlineMs(out.session, AT + 5)).toBeNull();
+    expect(roomStep(out.session, '', { kind: 'tick' }, AT + 10, everyone).session).toBe(out.session);
+    expect(roomStep(out.session, 'h', { kind: 'start' }, AT + 20, everyone).started).toBe(true);
+  });
+
+  it('a ready crew must be connected; the room does nothing without the connected set', () => {
+    const s = readyAll(scheduled(), ['a', 'b']);
+    expect(roomStep(s, '', { kind: 'tick' }, AT, new Set(['h', 'a'])).events).toEqual([{ kind: 'schedule-missed', readyCrews: 1 }]);
+    expect(roomStep(s, '', { kind: 'tick' }, AT, undefined).session).toBe(s);
+  });
+
+  it('the host starting early drops the schedule; the snapshot tells it until then', () => {
+    const s = scheduled();
+    expect(snapshot(s, AT - 1000).scheduledAtMs).toBe(AT);
+    const out = roomStep(s, 'h', { kind: 'start' }, AT - 1000, everyone);
+    expect(out.session.scheduledAtMs).toBeNull();
+    expect(roomStep(out.session, '', { kind: 'tick' }, AT, everyone).started).toBe(false);
+  });
+
+  it('a session stored before RR-15a has no schedule', () => {
+    const old: Partial<RaceSession> = { ...scheduled() };
+    delete old.scheduledAtMs;
+    expect(upgradeSession(old as RaceSession).scheduledAtMs).toBeNull();
+  });
+});

@@ -163,3 +163,51 @@ describe('#1143 races API', () => {
   });
 });
 
+
+describe('#1430 (RR-15a) FR1 open public races', () => {
+  it('lists open public races only, with their entries and schedule, and never "Go"', async () => {
+    const listed = (await create({ routeId: 'r1', routeName: 'River', public: true, scheduledAtMs: 9_000 })).race;
+    await create({ routeId: 'r2', routeName: 'Link only' });
+    const later = (await create({ routeId: 'r3', routeName: 'Canal', public: true, kind: 'head' })).race;
+    await call(`/api/races/${listed.id}/entries`, { method: 'POST', token: 'a', body: {} });
+    const res = await call('/api/races?state=open', { token: 'a' });
+    expect(res.status).toBe(200);
+    const { races } = (await res.json()) as { races: Record<string, unknown>[] };
+    expect(races.map((r) => r['id'])).toEqual([listed.id, later.id]);
+    expect(races[0]).toEqual(
+      expect.objectContaining({ routeName: 'River', distanceM: 2000, kind: 'regatta', entries: 1, maxCrews: 6, scheduledAtMs: 9_000 }),
+    );
+    expect(races[1]).toEqual(expect.objectContaining({ kind: 'head', entries: 0, scheduledAtMs: null }));
+    expect(races.every((r) => !('goAtMs' in r))).toBe(true);
+  });
+
+  it('drops a race once it is no longer open', async () => {
+    const { race } = await create({ routeId: 'r1', public: true });
+    const db = (env.DB as unknown as { prepare: (q: string) => { bind: (...a: unknown[]) => { run: () => Promise<unknown> } } });
+    await db.prepare("UPDATE races SET state = 'racing' WHERE id = ?").bind(race.id).run();
+    const { races } = (await (await call('/api/races?state=open', { token: 'a' })).json()) as { races: unknown[] };
+    expect(races).toEqual([]);
+  });
+
+  it('needs a sign-in and state=open', async () => {
+    expect((await call('/api/races?state=open')).status).toBe(401);
+    expect((await call('/api/races', { token: 'a' })).status).toBe(400);
+  });
+
+  it('a race is link-only by default and the view says when it starts', async () => {
+    const plain = (await create()).race as unknown as Record<string, unknown>;
+    expect(plain['public']).toBe(false);
+    expect(plain['scheduledAtMs']).toBeNull();
+    const timed = (await create({ routeId: 'r', public: true, scheduledAtMs: 65_000 })).race as unknown as Record<string, unknown>;
+    expect(timed['public']).toBe(true);
+    expect(timed['scheduledAtMs']).toBe(65_000);
+  });
+
+  it('refuses a start in the past, not a whole millisecond, or more than a month ahead', async () => {
+    for (const scheduledAtMs of [4_000, 5_000, 6_000.5, '6000', 5_000 + 31 * 24 * 3600_000]) {
+      const { res, race } = await create({ routeId: 'r', scheduledAtMs });
+      expect(res.status).toBe(400);
+      expect(race).toEqual({ error: 'invalid-schedule' });
+    }
+  });
+});

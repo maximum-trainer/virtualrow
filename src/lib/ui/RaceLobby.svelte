@@ -53,6 +53,11 @@
   let scullClass = $state<ScullClass>('M1x');
   let category = $state<MastersCategory>('A');
   let pursuit = $state(false);
+  // #1430 (RR-15a) FR1, FR2 — listed publicly (link-only by default) and an optional start time.
+  let listed = $state(false);
+  let startAt = $state('');
+  const scheduledAt = $derived(startAt ? new Date(startAt).getTime() : null);
+  const startInPast = $derived(scheduledAt !== null && (!Number.isFinite(scheduledAt) || scheduledAt <= now()));
   // #1413 FR5 — suggest the category from the profile's birth year (age reached this year), once.
   let suggested = false;
   $effect(() => {
@@ -73,6 +78,23 @@
   $effect(() => {
     if (store.race && signedIn) store.connect();
   });
+  // #1430 FR3 — the open public races, when no race is open here.
+  $effect(() => {
+    if (signedIn && !raceId && !store.race && store.available) void store.loadOpenRaces();
+  });
+  // #1430 FR2 — the countdown to a scheduled start runs on the room's clock.
+  $effect(() => {
+    if (store.scheduledAtMs === null) return;
+    const timer = setInterval(() => store.tick(), 1000);
+    return () => clearInterval(timer);
+  });
+  const clock = (seconds: number): string => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const sec = String(seconds % 60).padStart(2, '0');
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+  };
+  const timeOf = (ms: number): string => new Date(ms).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   // Every crew still in the race goes to the water once the host has called the start (#1403 FR1).
   $effect(() => {
     if (store.state === 'racing' && store.entered && !store.myCrewDone) onRide();
@@ -88,12 +110,13 @@
   const tooLong = $derived(routeMax !== null && distanceM > routeMax);
   const create = async () => {
     if (!route) return;
-    if (tooLong) return;
+    if (tooLong || startInPast) return;
     const capped = kind === 'regatta' && lanes < MAX_LANES ? { maxCrews: lanes } : {};
     const length = route.lengthM !== undefined && route.lengthM >= 100 ? { routeLengthM: Math.floor(route.lengthM) } : {};
     // #1413 FR3 — pursuit only for a handicapped regatta.
     const chase = handicaps && kind === 'regatta' && pursuit ? { pursuit: true } : {};
-    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...capped, ...length, ...chase });
+    const timing = scheduledAt !== null ? { scheduledAtMs: scheduledAt } : {};
+    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...(listed ? { public: true } : {}), ...capped, ...length, ...chase, ...timing });
   };
 
   const join = async () => {
@@ -122,6 +145,21 @@
   {:else if !signedIn}
     <p class="race-lobby-note" data-testid="race-sign-in">Sign in with intervals.icu to create or join a race.</p>
   {:else if !store.race}
+    {#if store.openRaces.length > 0}
+      <!-- #1430 FR3 — races other hosts have listed, with a Join button. -->
+      <section class="race-lobby-open" data-testid="race-open-list">
+        <h2>Open races</h2>
+        <ul>
+          {#each store.openRaces as open (open.id)}
+            <li data-testid="race-open">
+              <span>{open.kind === 'regatta' ? 'Regatta' : 'Head race'} · {open.distanceM.toLocaleString('en-GB')} m · {open.routeName}</span>
+              <span class="race-lobby-note">{open.entries} of {open.maxCrews}{open.handicaps ? ' · handicaps' : ''}{open.scheduledAtMs !== null ? ` · starts ${timeOf(open.scheduledAtMs)}` : ''}</span>
+              <button type="button" onclick={() => onOpenRace?.(open.id)} disabled={open.entries >= open.maxCrews} data-testid="race-open-join">Join</button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     <form class="race-lobby-form" data-testid="race-create" onsubmit={(e) => (e.preventDefault(), void create())}>
       <p>
         Course:
@@ -151,13 +189,32 @@
       {#if handicaps && kind === 'regatta'}
         <label><input type="checkbox" bind:checked={pursuit} data-testid="race-pursuit" /> Pursuit start: the largest allowance starts first, so first across the line wins</label>
       {/if}
-      <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong} data-testid="race-create-submit">Create race</button>
+      <label><input type="checkbox" bind:checked={listed} data-testid="race-public" /> List it in the open races (otherwise only people with the link can join)</label>
+      <label>Start at (optional) <input type="datetime-local" bind:value={startAt} data-testid="race-start-at" /></label>
+      {#if startInPast}
+        <p class="race-lobby-note" role="alert" data-testid="race-start-past">Pick a start time in the future.</p>
+      {:else if scheduledAt !== null}
+        <p class="race-lobby-note" data-testid="race-start-note">The race starts by itself at that time for the crews that are ready (at least two). Until then you can still start it by hand.</p>
+      {/if}
+      <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong || startInPast} data-testid="race-create-submit">Create race</button>
     </form>
   {:else}
     {@const race = store.race}
     <div class="race-lobby-race" data-testid="race-details">
       <h2>{race.kind === 'regatta' ? 'Regatta' : 'Head race'} · {race.distanceM.toLocaleString()} m · {race.routeName}</h2>
       {#if race.handicaps}<p class="race-lobby-note">Handicaps: {race.handicapVersion}</p>{/if}
+      {#if store.scheduledAtMs !== null && store.scheduledInSeconds !== null}
+        <!-- #1430 FR2 — the room starts it itself at this time. -->
+        <p class="race-lobby-countdown" role="timer" data-testid="race-scheduled">
+          Starts {timeOf(store.scheduledAtMs)}, in <strong data-testid="race-scheduled-in">{clock(store.scheduledInSeconds)}</strong>
+        </p>
+      {/if}
+      {#if store.notice?.kind === 'schedule-missed'}
+        <p class="race-lobby-note" role="alert" data-testid="race-schedule-missed">
+          {store.notice.readyCrews === 1 ? 'Only one crew was' : store.notice.readyCrews === 0 ? 'No crew was' : `Only ${store.notice.readyCrews} crews were`} ready at the start time, so the race did not start.
+          {store.isHost ? 'Start it yourself once two crews are ready.' : 'The host can start it once two crews are ready.'}
+        </p>
+      {/if}
       <p>
         <button type="button" onclick={() => void copyLink()} data-testid="race-copy-link">Copy race link</button>
         {#if copied}<span role="status">Copied</span>{/if}
@@ -267,5 +324,9 @@
   .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; border-radius: 2px; border: 1px solid rgba(0, 0, 0, 0.3); vertical-align: -0.05em; }
   .race-lobby-status { margin-left: 0.4rem; font-size: 0.75rem; opacity: 0.6; }
   .race-lobby-status--on { color: #4ade80; opacity: 0.9; }
+  .race-lobby-open ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+  .race-lobby-open li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .race-lobby-open h2 { font-size: 1rem; margin: 0 0 0.4rem; }
+  .race-lobby-countdown { margin: 0; font-variant-numeric: tabular-nums; }
   .race-lobby-link { background: none; border: none; color: var(--color-primary, #60a5fa); text-decoration: underline; cursor: pointer; padding: 0; }
 </style>

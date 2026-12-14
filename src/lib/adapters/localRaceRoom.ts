@@ -15,7 +15,7 @@ import { Effect } from 'effect';
 import { MAX_HEAD_ENTRIES, MAX_LANES, goIntervalMs } from '../domain/race';
 import { newSession, roomStep, snapshot, crewStartMs, type CrewEntry, type RaceSession, type RoomInput } from '../domain/raceSession';
 import { HANDICAP_TABLE_VERSION, isMastersCategory, isScullClass } from '../domain/mastersHandicap';
-import { RaceRejected, type Race, type RaceApiClient, type RaceEntry, type RaceState } from './raceApiClient';
+import { RaceRejected, type OpenRace, type Race, type RaceApiClient, type RaceEntry, type RaceState } from './raceApiClient';
 import { READING_INTERVAL_MS, type RaceRoomConnection, type RaceRoomEvent, type RaceRoomState } from './raceRoomClient';
 
 /** A scripted bot's misbehaviour (FR2). Metres are race metres. */
@@ -84,6 +84,8 @@ interface LocalRace {
   readonly handicaps: boolean;
   /** #1404 FR4 — the lanes that fit the route, null for the format's limit. */
   readonly maxCrews: number | null;
+  /** #1430 FR1 — listed in the open races. */
+  readonly listed: boolean;
   /** Entries before the start, in join order. */
   entries: CrewEntry[];
   readonly bots: Map<string, BotState>;
@@ -150,6 +152,8 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     goAtMs: r.session.goAtMs,
     entries: r.entries.map((e) => entryFor(r.session, e)),
     maxCrews: r.maxCrews,
+    public: r.listed,
+    scheduledAtMs: r.session.goAtMs === null ? r.session.scheduledAtMs : null,
     you: youId,
   });
 
@@ -251,7 +255,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
   const rebuild = (r: LocalRace): void => {
     const was = r.session;
     const fresh = newSession(
-      { raceId: r.id, kind: was.kind, distanceM: was.distanceM, handicaps: r.handicaps, hostId: was.hostId, pursuit: was.pursuit },
+      { raceId: r.id, kind: was.kind, distanceM: was.distanceM, handicaps: r.handicaps, hostId: was.hostId, pursuit: was.pursuit, scheduledAtMs: was.scheduledAtMs },
       r.entries,
     );
     // #1411 FR1 — a join keeps the others' ready marks.
@@ -281,7 +285,13 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
           handicaps: input.handicaps,
           maxCrews: input.maxCrews ?? null,
           // #1411 FR1 — the bots are in the room, course "loaded", from the start.
-          session: readyAll(newSession({ raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId, pursuit: input.pursuit === true }, entries)),
+          session: readyAll(
+            newSession(
+              { raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId, pursuit: input.pursuit === true, scheduledAtMs: input.scheduledAtMs ?? null },
+              entries,
+            ),
+          ),
+          listed: input.public === true,
           entries,
           bots: new Map(bots.map((b, i) => [`bot:${i + 1}`, { config: b, monitorMetres: 0, strokePhase: 0, silentUntilMs: 0, disconnected: false }])),
           states: new Set(),
@@ -290,9 +300,28 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
           youOpen: false,
         };
         races.set(id, r);
+        // #1430 FR2 — the room's clock runs from now, so it can start the race itself.
+        if (r.session.scheduledAtMs !== null) startBots(r);
         return view(r);
           }),
     get: (raceId) => Effect.map(found(raceId), view),
+    // #1430 FR1 — the open races this tab's host listed, as the Worker lists them.
+    listOpen: () =>
+      Effect.sync(() =>
+        [...races.values()]
+          .filter((r) => r.listed && raceState(r.session) === 'open')
+          .map((r): OpenRace => ({
+            id: r.id,
+            kind: r.session.kind,
+            routeId: r.routeId,
+            routeName: r.routeName,
+            distanceM: r.session.distanceM,
+            handicaps: r.handicaps,
+            entries: r.entries.length,
+            maxCrews: Math.min(r.session.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES, r.maxCrews ?? Infinity),
+            scheduledAtMs: r.session.scheduledAtMs,
+          })),
+      ),
     join: (raceId, input) =>
       Effect.flatMap(found(raceId), (r) => {
         if (r.session.goAtMs !== null) return Effect.fail(new RaceRejected({ status: 409, code: 'race-closed' }));

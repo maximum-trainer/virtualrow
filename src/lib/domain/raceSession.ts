@@ -41,6 +41,8 @@ export const START_LEAD_MS = GO_TO_START_MS + ATTENTION_LEAD_MS;
 export const RECALL_LEAD_MS = 2000;
 /** #1411 FR8 — the host's socket closed this long before the start hands the race on. */
 export const HOST_AWAY_MS = 30_000;
+/** #1430 (RR-15a) FR2 — a scheduled race starts itself only with this many ready crews. */
+export const MIN_SCHEDULED_CREWS = 2;
 
 export interface CrewEntry {
   readonly id: string;
@@ -117,6 +119,8 @@ export interface RaceSession {
   abandoned: boolean;
   /** #1403 (RR-06) FR6 — the race "Row it again" created, announced here. */
   nextRaceId: string | null;
+  /** #1430 (RR-15a) FR2 — server time the room starts the race itself; null for a host's start. */
+  scheduledAtMs: number | null;
 }
 
 export type RaceEvent =
@@ -134,14 +138,25 @@ export type RaceEvent =
   /** #1411 FR7 — the host called the crews back before "Go"; no penalty. */
   | { kind: 'recalled' }
   /** #1411 FR8 — the host was away 30 s before the start: `hostId` hosts now. */
-  | { kind: 'host-changed'; hostId: string };
+  | { kind: 'host-changed'; hostId: string }
+  /** #1430 FR2 — the scheduled time came with too few crews ready: the race stays open for the host. */
+  | { kind: 'schedule-missed'; readyCrews: number };
 
 export const newSession = (
-  race: { raceId: string; kind: 'regatta' | 'head'; distanceM: number; handicaps: boolean; hostId: string; pursuit?: boolean },
+  race: {
+    raceId: string;
+    kind: 'regatta' | 'head';
+    distanceM: number;
+    handicaps: boolean;
+    hostId: string;
+    pursuit?: boolean;
+    scheduledAtMs?: number | null;
+  },
   entries: readonly CrewEntry[],
 ): RaceSession => ({
   ...race,
   pursuit: race.pursuit === true && race.handicaps && race.kind === 'regatta',
+  scheduledAtMs: race.scheduledAtMs ?? null,
   goAtMs: null,
   attentionAtMs: null,
   goIntervalMs: ATTENTION_LEAD_MS,
@@ -181,6 +196,7 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
   abandoned: s.abandoned ?? false,
   nextRaceId: s.nextRaceId ?? null,
   pursuit: s.pursuit ?? false,
+  scheduledAtMs: s.scheduledAtMs ?? null,
   // #1411 — a race started before RR-14 had "Attention" 3 s before "Go".
   attentionAtMs: s.attentionAtMs ?? (s.goAtMs === null ? null : s.goAtMs - ATTENTION_LEAD_MS),
   goIntervalMs: s.goIntervalMs ?? ATTENTION_LEAD_MS,
@@ -359,8 +375,11 @@ export const checkDeadlines = (s: RaceSession, nowMs: number): { session: RaceSe
  */
 export const nextDeadlineMs = (s: RaceSession, nowMs?: number): number | null => {
   if (s.finished || s.abandoned) return null;
-  // #1411 FR8 — before the start, the host hand-over is the only clock.
-  if (s.goAtMs === null) return s.hostAwaySinceMs === null ? null : s.hostAwaySinceMs + HOST_AWAY_MS;
+  // #1411 FR8 — before the start, the host hand-over; #1430 FR2 — and a scheduled start.
+  if (s.goAtMs === null) {
+    const due = [s.hostAwaySinceMs === null ? null : s.hostAwaySinceMs + HOST_AWAY_MS, s.scheduledAtMs].filter((t): t is number => t !== null);
+    return due.length === 0 ? null : Math.min(...due);
+  }
   let next = raceClosesAtMs(s);
   // #1411 FR3 — wake for "Attention" and "Go", so every client hears "Go" as it is set.
   for (const t of [s.attentionAtMs, s.goAtMs]) {
@@ -529,6 +548,8 @@ export interface RaceSnapshot {
   abandoned: boolean;
   /** #1403 FR6. */
   nextRaceId: string | null;
+  /** #1430 FR2 — when the room starts the race itself, null for a host's start. */
+  scheduledAtMs: number | null;
   crews: CrewSnapshot[];
   standings: Standing[];
 }
@@ -575,6 +596,7 @@ export const snapshot = (
     finished: s.finished,
     abandoned: s.abandoned,
     nextRaceId: s.nextRaceId,
+    scheduledAtMs: s.goAtMs === null ? s.scheduledAtMs : null,
     crews,
     standings: standings(
       s.crews.map((c) => {
@@ -634,8 +656,8 @@ export type RoomInput =
   | { readonly kind: 'ready' }
   /** #1411 FR7 — the host calls the crews back before "Go". */
   | { readonly kind: 'recall' }
-  /** #1398 FR4 — the room's alarm: judge the clocks only. */
-  | { readonly kind: 'tick' }
+  /** #1398 FR4 — the room's alarm: judge the clocks (#1430: and a scheduled start, with the room's interval). */
+  | { readonly kind: 'tick'; readonly intervalMs?: number }
   /** #1398 FR6 — the host calls the race off. */
   | { readonly kind: 'abandon' }
   /** #1403 FR6 — a crew or the host created the next race. */
@@ -647,6 +669,35 @@ export type RoomInput =
       /** #1407 FR1 — the stroke on the monitor at this reading. */
       readonly stroke?: Omit<CrewStroke, 'atMs'>;
     };
+
+/** #1411 FR2 — the crews a start left out for not being ready are DNS. */
+const newlyDns = (before: RaceSession, after: RaceSession): RaceEvent[] =>
+  after.crews
+    .filter((c, i) => c.outcome === 'dns' && before.crews[i]?.outcome !== 'dns')
+    .map((c): RaceEvent => ({ kind: 'dns', crewId: c.id }));
+
+/**
+ * #1430 (RR-15a) FR2 — at its scheduled time the room starts the race for the
+ * crews that are ready (RR-14 rules: the rest are DNS). With fewer than
+ * MIN_SCHEDULED_CREWS ready the race stays open and the schedule is dropped,
+ * so the host can start it by hand. Only the room knows who is connected;
+ * without that set nothing happens.
+ */
+export const scheduledStart = (
+  s: RaceSession,
+  nowMs: number,
+  intervalMs: number | undefined,
+  connected?: ReadonlySet<string>,
+): { session: RaceSession; events: RaceEvent[]; started: boolean } => {
+  const due = s.scheduledAtMs !== null && nowMs >= s.scheduledAtMs && s.goAtMs === null && !s.finished && !s.abandoned;
+  if (!due || connected === undefined) return { session: s, events: [], started: false };
+  const readyCrews = s.crews.filter((c) => isReady(c, connected)).length;
+  if (readyCrews < MIN_SCHEDULED_CREWS) {
+    return { session: { ...s, scheduledAtMs: null }, events: [{ kind: 'schedule-missed', readyCrews }], started: false };
+  }
+  const started = { ...startRace(s, nowMs, intervalMs, connected), scheduledAtMs: null };
+  return { session: started, events: newlyDns(s, started), started: true };
+};
 
 /** What the room does with one message: the new session and what it sends. */
 export interface RoomStep {
@@ -681,15 +732,17 @@ export const roomStep = (
   const judged = checkDeadlines(s0, nowMs);
   // #1411 FR8 — and who hosts, before the start.
   const handed = handOver(judged.session, nowMs, connected);
-  const s = handed.session;
-  const pending: RaceEvent[] = [...judged.events, ...handed.events];
+  // #1430 FR2 — and a scheduled start that is due.
+  const scheduled = scheduledStart(handed.session, nowMs, input.kind === 'tick' ? input.intervalMs : undefined, connected);
+  const s = scheduled.session;
+  const pending: RaceEvent[] = [...judged.events, ...handed.events, ...scheduled.events];
   const result = (session: RaceSession, events: readonly RaceEvent[], started = false, toSender: readonly RaceEvent[] = []): RoomStep => {
     if (session === s0) return UNCHANGED(s0);
     const all = [...pending, ...events];
     return {
       session,
       events: all,
-      started,
+      started: started || scheduled.started,
       toSender,
       broadcast: [...all.filter((e) => e.kind !== 'rejected').map(hideGo), snapshot(session, nowMs, connected)],
     };
@@ -721,10 +774,8 @@ export const roomStep = (
   }
   if (input.kind === 'start') {
     if (userId !== s.hostId || s.goAtMs !== null || s.crews.length === 0 || s.abandoned) return result(s, []);
-    const started = startRace(s, nowMs, input.intervalMs, connected);
-    // #1411 FR2 — the crews left out for not being ready are DNS.
-    const dns = started.crews.filter((c, i) => c.outcome === 'dns' && s.crews[i]?.outcome !== 'dns');
-    return result(started, dns.map((c): RaceEvent => ({ kind: 'dns', crewId: c.id })), true);
+    const started = { ...startRace(s, nowMs, input.intervalMs, connected), scheduledAtMs: null };
+    return result(started, newlyDns(s, started), true);
   }
   const { session, events } = applyReading(s, userId, nowMs, input.metres, input.paceSPer500, input.stroke);
   return result(session, events.filter((e) => e.kind !== 'rejected'), false, events.filter((e) => e.kind === 'rejected'));

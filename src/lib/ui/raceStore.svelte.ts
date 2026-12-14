@@ -17,6 +17,7 @@ import { cadenceForPace } from '../domain/concept2';
 import {
   type CreateRaceInput,
   type JoinRaceInput,
+  type OpenRace,
   type Race,
   type RaceApiClient,
   type RaceApiError,
@@ -49,7 +50,9 @@ export type RaceNotice =
   /** #1411 FR7 — the host called the crews back before "Go". */
   | { readonly kind: 'recalled' }
   /** #1411 FR8 — the host was away: `mine` when I host now. */
-  | { readonly kind: 'host-changed'; readonly mine: boolean; readonly name: string };
+  | { readonly kind: 'host-changed'; readonly mine: boolean; readonly name: string }
+  /** #1430 (RR-15a) FR2 — the scheduled start found too few crews ready; the host starts by hand. */
+  | { readonly kind: 'schedule-missed'; readonly readyCrews: number };
 
 export interface RaceStoreDeps {
   readonly api: RaceApiClient | null;
@@ -313,6 +316,29 @@ export class RaceStore {
     return this.live?.nextRaceId ?? null;
   }
 
+  /** #1430 FR2 — when the room starts the race itself: the room's word first, then the API's. */
+  get scheduledAtMs(): number | null {
+    if (this.started) return null;
+    const live = this.live?.scheduledAtMs;
+    return live !== undefined ? live : this.race?.scheduledAtMs ?? null;
+  }
+
+  /** #1430 FR2 — whole seconds until the scheduled start on server time (`tick()`), null without one. */
+  get scheduledInSeconds(): number | null {
+    const at = this.scheduledAtMs;
+    const now = this.serverNowMs > 0 ? this.serverNowMs : this.#now();
+    return at === null ? null : Math.max(0, Math.ceil((at - now) / 1000));
+  }
+
+  /** #1430 FR1, FR3 — the open public races, for the Race screen. */
+  openRaces: OpenRace[] = $state([]);
+
+  async loadOpenRaces(): Promise<void> {
+    if (!this.#deps.api) return;
+    const list = await this.#run(this.#deps.api.listOpen());
+    if (list) this.openRaces = list;
+  }
+
   async #run<A>(effect: Effect.Effect<A, RaceApiError>): Promise<A | null> {
     this.busy = true;
     this.error = null;
@@ -479,6 +505,8 @@ export class RaceStore {
     } else if (e.kind === 'host-changed') {
       const mine = e.hostId === this.race?.you;
       this.notice = { kind: 'host-changed', mine, name: this.live?.crews.find((c) => c.id === e.hostId)?.name ?? 'Another crew' };
+    } else if (e.kind === 'schedule-missed') {
+      this.notice = { kind: 'schedule-missed', readyCrews: e.readyCrews };
     }
   }
 

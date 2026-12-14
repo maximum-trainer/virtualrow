@@ -234,3 +234,33 @@ describe('simulatedBots (FR2)', () => {
     expect(bots[3]!.script?.falseStart).toBeUndefined();
   });
 });
+
+describe('#1430 (RR-15a) on the local bench', () => {
+  it('FR1 — lists the open races this tab listed, not the link-only ones', () => {
+    const world = make([bot('A')]);
+    const listed = Effect.runSync(world.api.create({ kind: 'regatta', routeId: 'r1', routeName: 'River', distanceM: 500, handicaps: false, public: true }));
+    Effect.runSync(world.api.create({ kind: 'regatta', routeId: 'r2', routeName: 'Hidden', distanceM: 500, handicaps: false }));
+    expect(listed.public).toBe(true);
+    const open = Effect.runSync(world.api.listOpen());
+    expect(open.map((r) => [r.id, r.routeName, r.entries, r.maxCrews])).toEqual([[listed.id, 'River', 1, 6]]);
+  });
+
+  it('FR2 — the room starts a scheduled race itself for the ready crews, and it leaves the open list', () => {
+    const world = make([bot('A'), bot('B')]);
+    const at = Date.now() + 5_000;
+    const race = Effect.runSync(world.api.create({ kind: 'regatta', routeId: 'r1', routeName: 'River', distanceM: 500, handicaps: false, public: true, scheduledAtMs: at }));
+    expect(race.scheduledAtMs).toBe(at);
+    const conn = world.connect(race.id)!;
+    const states: RaceRoomState[] = [];
+    conn.onState((s) => states.push(s));
+    vi.advanceTimersByTime(4_000);
+    expect(Effect.runSync(world.api.get(race.id)).state).toBe('open');
+    vi.advanceTimersByTime(2_000);
+    expect(world.session(race.id)!.attentionAtMs).not.toBeNull();
+    // "Go to the start" is called within a bot tick of the time, "Attention" 10 s later.
+    expect(world.session(race.id)!.attentionAtMs! - at - GO_TO_START_MS).toBeGreaterThanOrEqual(0);
+    expect(world.session(race.id)!.attentionAtMs! - at - GO_TO_START_MS).toBeLessThan(1_000);
+    expect(Effect.runSync(world.api.listOpen())).toEqual([]);
+    expect(states.at(-1)!.scheduledAtMs).toBeNull();
+  });
+});

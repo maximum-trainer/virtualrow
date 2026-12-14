@@ -53,8 +53,51 @@ export interface Race {
   readonly routeLengthM?: number | null;
   /** #1413 (RR-16) FR3 — a handicapped regatta started in pursuit. */
   readonly pursuit?: boolean;
+  /** #1430 (RR-15a) FR1 — listed in the open races. */
+  readonly public?: boolean;
+  /** #1430 FR2 — when the room starts the race itself, null for a host's start. */
+  readonly scheduledAtMs?: number | null;
   readonly you: string;
 }
+
+/** #1430 FR1 — one open public race in the list (no "Go", no entries' names). */
+export interface OpenRace {
+  readonly id: string;
+  readonly kind: RaceKind;
+  readonly routeId: string;
+  readonly routeName: string;
+  readonly distanceM: number;
+  readonly handicaps: boolean;
+  readonly entries: number;
+  readonly maxCrews: number;
+  readonly scheduledAtMs: number | null;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** #1430 FR1 — read the list defensively: a malformed row is left out, never thrown into render. */
+export const parseOpenRaces = (body: unknown): OpenRace[] => {
+  const rows = isRecord(body) && Array.isArray(body['races']) ? body['races'] : [];
+  const out: OpenRace[] = [];
+  for (const r of rows) {
+    if (!isRecord(r)) continue;
+    const { id, kind, routeId, routeName, distanceM, handicaps, entries, maxCrews, scheduledAtMs } = r;
+    if (typeof id !== 'string' || (kind !== 'regatta' && kind !== 'head') || typeof routeId !== 'string' || typeof routeName !== 'string') continue;
+    if (typeof distanceM !== 'number' || typeof entries !== 'number' || typeof maxCrews !== 'number') continue;
+    out.push({
+      id,
+      kind,
+      routeId,
+      routeName,
+      distanceM,
+      handicaps: handicaps === true,
+      entries,
+      maxCrews,
+      scheduledAtMs: typeof scheduledAtMs === 'number' ? scheduledAtMs : null,
+    });
+  }
+  return out;
+};
 
 export interface CreateRaceInput {
   readonly kind: RaceKind;
@@ -68,6 +111,10 @@ export interface CreateRaceInput {
   readonly routeLengthM?: number;
   /** #1413 FR3 — start a handicapped regatta in pursuit (ignored otherwise). */
   readonly pursuit?: boolean;
+  /** #1430 FR1 — list it in the open races (link-only when absent). */
+  readonly public?: boolean;
+  /** #1430 FR2 — the room starts it itself at this server time. */
+  readonly scheduledAtMs?: number;
 }
 
 export interface JoinRaceInput {
@@ -82,6 +129,8 @@ export interface RaceApiClient {
   create(input: CreateRaceInput): Effect.Effect<Race, RaceApiError>;
   get(raceId: string): Effect.Effect<Race, RaceApiError>;
   join(raceId: string, input: JoinRaceInput): Effect.Effect<Race, RaceApiError>;
+  /** #1430 FR1 — the open public races. */
+  listOpen(): Effect.Effect<OpenRace[], RaceApiError>;
 }
 
 export interface RaceApiClientOptions {
@@ -94,7 +143,7 @@ export const createRaceApiClient = (options: RaceApiClientOptions): RaceApiClien
   const base = options.baseUrl.replace(/\/+$/, '');
   const doFetch = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
 
-  const call = (path: string, init: RequestInit): Effect.Effect<Race, RaceApiError> =>
+  const request = (path: string, init: RequestInit): Effect.Effect<unknown, RaceApiError> =>
     Effect.gen(function* () {
       const token = yield* Effect.promise(async () => options.getToken());
       if (!token) return yield* Effect.fail(new RaceAuthRequired());
@@ -116,12 +165,15 @@ export const createRaceApiClient = (options: RaceApiClientOptions): RaceApiClien
           : 'error';
         return yield* Effect.fail(new RaceRejected({ status: res.status, code }));
       }
-      return body as Race;
+      return body;
     });
+  const call = (path: string, init: RequestInit): Effect.Effect<Race, RaceApiError> =>
+    request(path, init).pipe(Effect.map((body) => body as Race));
 
   return {
     create: (input) => call('/api/races', { method: 'POST', body: JSON.stringify(input) }),
     get: (raceId) => call(`/api/races/${encodeURIComponent(raceId)}`, { method: 'GET' }),
     join: (raceId, input) => call(`/api/races/${encodeURIComponent(raceId)}/entries`, { method: 'POST', body: JSON.stringify(input) }),
+    listOpen: () => request('/api/races?state=open', { method: 'GET' }).pipe(Effect.map(parseOpenRaces)),
   };
 };

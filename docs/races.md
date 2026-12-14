@@ -27,6 +27,12 @@ once. The lobby lists crews from the live room when connected, with
 "connected" / "not connected" per crew and the count against the cap ("4 of 6
 lanes"), and follows the live state (open, racing, finished, abandoned).
 
+## Open races and scheduled starts (#1430, RR-15a)
+
+- A race is **link-only** unless the host ticks "List it in the open races". The Race screen lists open public races (route, distance, format, crews of the cap, start time) with a **Join** button; `GET /api/races?state=open` serves the list, soonest scheduled start first, then the newest. It never carries "Go". An unscheduled race drops off the list after a day, a scheduled one an hour after its time, and any race once it is no longer open.
+- The host may give a **start time** (in the future, at most 30 days ahead). The lobby counts down to it on the room's clock. At that time the room itself calls "Go to the start" for the crews that are ready, under the RR-14 rules: the crews that are not ready are DNS and take no lane. With fewer than **two** ready crews the race stays open, the schedule is dropped (`schedule-missed` event, `races.scheduled_at_ms` cleared) and the host is told to start it by hand. The host can still start earlier by hand, which drops the schedule.
+- The room's alarm is set when the race is made (the Worker pokes the room), so the start needs nobody connected beforehand; the room re-reads the entries from D1 before it starts. Migration `0016_race_public_schedule.sql` adds `races.public` and `races.scheduled_at_ms`.
+
 ## The start (FR1, #1411 RR-14)
 
 **Ready first.** An entrant presses **Go to the start** in the lobby and goes
