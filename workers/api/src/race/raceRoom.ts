@@ -298,6 +298,7 @@ export class RaceRoom {
         distanceM: loaded.race.distance_m,
         handicaps: loaded.race.handicaps === 1,
         hostId: loaded.race.host_user_id,
+        pursuit: loaded.race.pursuit === 1,
       },
       loaded.entries.map((e) => ({ id: e.user_id, name: e.display_name, scullClass: e.scull_class, category: e.category, appearance: appearanceOf(e) })),
     );

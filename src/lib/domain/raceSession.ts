@@ -29,7 +29,7 @@ import {
   type Standing,
   type StartPhase,
 } from './race';
-import { adjustedSeconds, isMastersCategory, isScullClass } from './mastersHandicap';
+import { crewAllowance, pursuitOffsetsSeconds } from './mastersHandicap';
 
 /**
  * #1411 (RR-14) FR3 — "Go" comes this long after the host presses Start with
@@ -99,6 +99,8 @@ export interface RaceSession {
   readonly kind: 'regatta' | 'head';
   readonly distanceM: number;
   readonly handicaps: boolean;
+  /** #1413 (RR-16) FR3 — a handicapped regatta started in pursuit: largest allowance first. */
+  readonly pursuit: boolean;
   /** #1411 FR8 — changes hands when the host is away before the start. */
   hostId: string;
   /** Server time of "Go"; clients see it only once it has passed (#1411 FR3). */
@@ -135,10 +137,11 @@ export type RaceEvent =
   | { kind: 'host-changed'; hostId: string };
 
 export const newSession = (
-  race: { raceId: string; kind: 'regatta' | 'head'; distanceM: number; handicaps: boolean; hostId: string },
+  race: { raceId: string; kind: 'regatta' | 'head'; distanceM: number; handicaps: boolean; hostId: string; pursuit?: boolean },
   entries: readonly CrewEntry[],
 ): RaceSession => ({
   ...race,
+  pursuit: race.pursuit === true && race.handicaps && race.kind === 'regatta',
   goAtMs: null,
   attentionAtMs: null,
   goIntervalMs: ATTENTION_LEAD_MS,
@@ -177,6 +180,7 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
   ...s,
   abandoned: s.abandoned ?? false,
   nextRaceId: s.nextRaceId ?? null,
+  pursuit: s.pursuit ?? false,
   // #1411 — a race started before RR-14 had "Attention" 3 s before "Go".
   attentionAtMs: s.attentionAtMs ?? (s.goAtMs === null ? null : s.goAtMs - ATTENTION_LEAD_MS),
   goIntervalMs: s.goIntervalMs ?? ATTENTION_LEAD_MS,
@@ -195,9 +199,26 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
   })),
 });
 
-/** When this crew's own race clock starts (head races start 10 s apart). */
+/** #1413 — a crew's handicap allowance over this race (0 without handicaps or a category). */
+export const crewAllowanceSeconds = (s: RaceSession, c: CrewEntry): number =>
+  s.handicaps ? crewAllowance(c.scullClass, c.category, s.distanceM) : 0;
+
+/**
+ * How long after "Go" this crew's own race clock starts: head races 10 s
+ * apart; #1413 FR3 — a pursuit regatta by allowance, the largest first.
+ */
+export const crewStartOffsetMs = (s: RaceSession, c: CrewState): number => {
+  if (s.kind === 'head') return headStartOffsetSeconds(c.startOrder ?? 0) * 1000;
+  if (!s.pursuit) return 0;
+  const racing = s.crews.filter((x) => x.lane !== null);
+  const offsets = pursuitOffsetsSeconds(racing.map((x) => crewAllowanceSeconds(s, x)));
+  const i = racing.findIndex((x) => x.id === c.id);
+  return i < 0 ? 0 : Math.round((offsets[i] ?? 0) * 1000);
+};
+
+/** When this crew's own race clock starts. */
 export const crewStartMs = (s: RaceSession, c: CrewState): number | null =>
-  s.goAtMs === null ? null : s.goAtMs + (s.kind === 'head' ? headStartOffsetSeconds(c.startOrder ?? 0) * 1000 : 0);
+  s.goAtMs === null ? null : s.goAtMs + crewStartOffsetMs(s, c);
 
 /** #1411 FR1, FR2 — ready as reported, with a socket open (when the room knows). */
 export const isReady = (c: CrewState, connected?: ReadonlySet<string>): boolean =>
@@ -400,7 +421,7 @@ export const applyReading = (
   if (start === null || nowMs < start) {
     let next: CrewState = { ...crew, baseline: monitorMetres };
     if (s.kind === 'regatta' && start !== null) {
-      const phase: StartPhase = startPhase(start, nowMs, s.attentionAtMs);
+      const phase: StartPhase = startPhase(start, nowMs, start === s.goAtMs ? s.attentionAtMs : null);
       const fs = observeStart(crew.falseStart, phase, monitorMetres);
       if (fs.falseStarts > crew.falseStart.falseStarts) {
         // FR1 — the start is re-called for everyone; the offender carries a warning.
@@ -450,9 +471,9 @@ export const applyReading = (
   };
   if (sample.metres >= s.distanceM) {
     const finish = interpolatedFinish(crew.last ? [crew.last, sample] : [sample], s.distanceM) ?? sample.t;
-    const adjusted = s.handicaps && isScullClass(crew.scullClass) && isMastersCategory(crew.category)
-      ? adjustedSeconds(finish, crew.scullClass, crew.category, s.distanceM)
-      : null;
+    // #1413 — with handicaps on every crew gets an adjusted time (off scratch
+    // without a category), so the order never mixes adjusted and raw times.
+    const adjusted = s.handicaps ? finish - crewAllowanceSeconds(s, crew) : null;
     next = { ...next, finishSeconds: finish, adjustedSeconds: adjusted };
     events.push({ kind: 'finish', crewId, finishSeconds: finish, adjustedSeconds: adjusted });
   }
@@ -488,6 +509,10 @@ export interface CrewSnapshot {
   appearance?: unknown;
   /** #1411 FR1 — ready for the start (and connected). */
   ready: boolean;
+  /** #1413 FR3 — this crew's own start after "Go" (head order, pursuit allowance), ms. */
+  startOffsetMs: number;
+  /** #1413 FR6 — the crew's handicap allowance over the race, seconds (0 without handicaps). */
+  allowanceSeconds: number;
 }
 
 export interface RaceSnapshot {
@@ -536,6 +561,8 @@ export const snapshot = (
     speedMps: c.finishSeconds !== null || c.outcome !== null ? 0 : c.speedMps,
     sampleAtMs: c.sampleAtMs,
     ready: isReady(c, connected),
+    startOffsetMs: crewStartOffsetMs(s, c),
+    allowanceSeconds: crewAllowanceSeconds(s, c),
     ...(options.appearance && c.appearance !== undefined && c.appearance !== null ? { appearance: c.appearance } : {}),
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;
@@ -560,10 +587,12 @@ export const snapshot = (
           outcome: c.outcome,
           marks: c.marks,
           elapsedSeconds: start !== null && nowMs > start ? (nowMs - start) / 1000 : null,
+          creditSeconds: crewAllowanceSeconds(s, c),
         };
       }),
       elapsed,
-      { head: s.kind === 'head', distanceM: s.distanceM },
+      // #1413 FR2 — a pursuit start already gives the allowance on the water.
+      { head: s.kind === 'head', distanceM: s.distanceM, handicapped: s.handicaps && !s.pursuit },
     ),
   };
 };

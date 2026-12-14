@@ -107,7 +107,7 @@
   {/if}
 
   <aside class="race-standings" data-testid="race-standings" aria-label="Race standings">
-    <h2>{store.live.abandoned ? 'Abandoned' : store.live.finished ? 'Result' : 'Race'}</h2>
+    <h2>{store.live.abandoned ? 'Abandoned' : store.live.finished ? 'Result' : 'Race'}{#if store.adjustedOrder && !store.live.finished && !store.live.abandoned}<span class="race-standings-adjusted" data-testid="race-adjusted"> · adjusted</span>{/if}</h2>
     <ol>
       {#each rows as row (row.id)}
         <li class:race-standings-mine={row.mine} data-testid="race-standing">
@@ -134,6 +134,10 @@
             {:else if store.race.kind === 'head'}
               <!-- #1405 (RR-08) FR3 — head-race gaps are on time, at the mark they were taken. -->
               <span data-testid="race-gap-time">+{row.gapSeconds != null ? toTenths(row.gapSeconds).toFixed(1) : '–'} s on time{row.gapAtM ? ` at ${row.gapAtM.toLocaleString('en-GB')} m` : ''}</span>
+            {:else if store.adjustedOrder}
+              <!-- #1413 (RR-16) FR2 — the adjusted gap; the raw gap on the water in smaller type. -->
+              +{row.gapSeconds != null ? toTenths(row.gapSeconds).toFixed(1) : '–'} s
+              <span class="race-standings-raw" data-testid="race-raw-gap">{row.gapMetres < 0 ? `${Math.round(-row.gapMetres)} m ahead` : `${Math.round(row.gapMetres)} m`} raw</span>
             {:else}
               +{row.gapSeconds != null ? toTenths(row.gapSeconds).toFixed(1) : '–'} s · {Math.round(row.gapMetres)} m
             {/if}
@@ -239,6 +243,7 @@
   .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, 0.6); vertical-align: -0.05em; }
   .race-standings-gap { font-variant-numeric: tabular-nums; }
   .race-standings-raw { margin-left: 4px; opacity: 0.7; font-size: 11px; }
+  .race-standings-adjusted { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .race-standings-note { margin: 4px 0 0; font-size: 11px; opacity: 0.8; }
   .race-standings-results { margin-top: 6px; min-height: 32px; padding: 4px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer; }
 </style>

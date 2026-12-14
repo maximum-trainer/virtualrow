@@ -201,7 +201,28 @@ Source: *World Rowing Masters Handicaps Calculator* (Handicaps_final.pdf, 11 May
 the paper's printed 1x tables (men and women, categories A–M, against
 category A of the same class) over 1000 m. The paper gives 1000 m only, so for
 other distances we scale the allowance by distance (×2 at 2,000 m). This is our
-own convention, and the result says so. Adjusted time = raw time − allowance.
+own convention, and the result says so. Adjusted time = raw time − allowance
+(not clamped at zero). A crew with no class or category races off scratch, so
+the finished order never mixes adjusted and raw times.
+
+#1413 (RR-16):
+
+- **Open (under 27)** is a category with allowance 0 in each class. It is
+  stored as no category on the entry and shown as "Open".
+- **Live order on adjusted time.** With handicaps on, the crews still racing
+  are ordered by their deficit in seconds (metres behind the furthest boat at
+  that boat's average speed) less the allowance earned so far, pro rata by
+  distance rowed. The HUD says "adjusted" and shows the raw gap on the water in
+  small type. Head races take the earned allowance off each mark time.
+- **Pursuit start** (optional, handicapped regattas): the largest allowance
+  starts first and the others follow by the difference, so the first boat
+  across the line wins. The live order is then raw metres.
+- **Men against women.** Each allowance is against category A of the rower's
+  own class. A handicapped race that mixes M1x and W1x says plainly in the
+  lobby that no allowance is applied between the classes (Dan 12-14).
+- **Category suggested** from the birth year on the rower's rankings profile,
+  where they have one: masters age is the age reached this calendar year.
+- **Results** show each crew's allowance in seconds.
 
 ## Playing a race offline (#1414, RR-17)
 

@@ -34,6 +34,10 @@ export interface RaceCrewSnapshot {
   readonly name: string;
   /** #1411 (RR-14) FR1 — ready for the start, as the room last heard. */
   readonly ready?: boolean;
+  /** #1413 (RR-16) FR3 — this crew's own start after "Go", ms (head order, pursuit allowance). */
+  readonly startOffsetMs?: number;
+  /** #1413 FR6 — the crew's handicap allowance over the race, seconds. */
+  readonly allowanceSeconds?: number;
   readonly lane: number | null;
   readonly startOrder: number | null;
   readonly metres: number;

@@ -364,6 +364,8 @@ export interface CrewProgress {
   readonly marks?: readonly number[];
   /** #1405 FR2 — seconds since this crew's own start; null before it. */
   readonly elapsedSeconds?: number | null;
+  /** #1413 (RR-16) FR2 — the crew's handicap allowance over the whole race, seconds. */
+  readonly creditSeconds?: number;
 }
 
 /** #1405 (RR-08) FR1 — head-race crews are compared on time at every 250 m. */
@@ -391,7 +393,16 @@ export interface StandingsOptions {
   readonly head?: boolean;
   /** #1405 FR5 — metres past the line never count toward a gap. */
   readonly distanceM?: number;
+  /**
+   * #1413 FR2 — order the crews still racing on adjusted time: each crew's
+   * allowance is credited pro rata by the distance it has rowed.
+   */
+  readonly handicapped?: boolean;
 }
+
+/** #1413 FR2 — the allowance a crew has earned after `metres` of a `distanceM` race. */
+export const creditSoFar = (creditSeconds: number, metres: number, distanceM: number): number =>
+  distanceM > 0 ? creditSeconds * Math.min(1, Math.max(0, metres) / distanceM) : 0;
 
 /** #1398 (RR-01) — a crew that never started (DNS) or stopped before the line (DNF). */
 export type CrewOutcome = 'dns' | 'dnf';
@@ -436,8 +447,18 @@ export const standings = (crews: readonly CrewProgress[], leaderElapsedSeconds: 
   const speed = (c: CrewProgress): number => ((c.elapsedSeconds ?? 0) > 0 ? c.metres / (c.elapsedSeconds ?? 1) : 0);
   const off = out.filter(started);
   const common = options.head && off.length > 0 ? Math.min(...off.map((c) => c.marks?.length ?? 0)) : 0;
-  const markTime = (c: CrewProgress): number => c.marks?.[common - 1] ?? Infinity;
+  const credit = (c: CrewProgress, metres: number): number =>
+    options.handicapped && options.distanceM !== undefined ? creditSoFar(c.creditSeconds ?? 0, metres, options.distanceM) : 0;
+  // #1413 FR2 — a head-race mark time, less the allowance earned by that mark.
+  const markTime = (c: CrewProgress): number => (c.marks?.[common - 1] ?? Infinity) - credit(c, common * HEAD_MARK_INTERVAL_M);
+  // #1413 FR2 — a regatta crew's adjusted deficit: the seconds it trails the
+  // furthest boat at that boat's average speed, less the allowance earned so far.
+  const furthest = Math.max(0, ...out.map((c) => c.metres));
+  const refSpeed = leaderElapsedSeconds && leaderElapsedSeconds > 0 ? furthest / leaderElapsedSeconds : 0;
+  const adjusting = !options.head && options.handicapped === true && refSpeed > 0 && finished.length === 0;
+  const deficit = (c: CrewProgress): number => (furthest - c.metres) / refSpeed - credit(c, c.metres);
   off.sort((a, b) => {
+    if (adjusting) return deficit(a) - deficit(b) || b.metres - a.metres;
     if (!options.head) return b.metres - a.metres;
     if (common > 0) return markTime(a) - markTime(b) || b.metres - a.metres;
     return speed(b) - speed(a);
@@ -455,6 +476,10 @@ export const standings = (crews: readonly CrewProgress[], leaderElapsedSeconds: 
     : null;
   const ranked = sorted.map((c, i): Standing => {
     const gapMetres = leader ? Math.max(0, leader.metres - c.metres) : 0;
+    // #1413 FR2 — adjusted gap in seconds; the raw gap in metres may run the other way.
+    if (adjusting && leader) {
+      return { id: c.id, position: i + 1, gapMetres: leader.metres - c.metres, gapSeconds: deficit(c) - deficit(leader) };
+    }
     if (leader?.finishSeconds != null && c.finishSeconds !== null) {
       return { id: c.id, position: i + 1, gapMetres, gapSeconds: c.finishSeconds - leader.finishSeconds };
     }

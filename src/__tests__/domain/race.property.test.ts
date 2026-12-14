@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   ATTENTION_LEAD_MS,
+  creditSoFar,
   GO_INTERVAL_MAX_MS,
   GO_INTERVAL_MIN_MS,
   clampGoInterval,
@@ -550,6 +551,45 @@ describe('#1411 (RR-14) a start that cannot be anticipated, and a standing start
     expect(startPhase(10_000, 6_500, 6_000)).toBe('attention');
     expect(startPhase(10_000, 6_500)).toBe('waiting');
     expect(startPhase(10_000, 10_000, 6_000)).toBe('go');
+  });
+});
+
+describe('#1413 (RR-16) FR2 — the live order on adjusted time', () => {
+  const G2000 = 2 * 27.42;
+  const race = (elapsed: number) =>
+    standings(
+      [
+        { id: 'A', metres: 1150, finishSeconds: null, creditSeconds: 0 },
+        { id: 'G', metres: 1000, finishSeconds: null, creditSeconds: G2000 },
+      ],
+      elapsed,
+      { distanceM: 2000, handicapped: true },
+    );
+
+  it('Scenario: category G 150 m behind at 1000 m leads when 150 m is worth less than the 27.4 s credited', () => {
+    expect(creditSoFar(G2000, 1000, 2000)).toBeCloseTo(27.42, 9);
+    // 1150 m in 200 s: 150 m is 26.1 s, less than 27.4 s.
+    const fast = race(200);
+    expect(fast.map((x) => x.id)).toEqual(['G', 'A']);
+    expect(fast[1]!.gapSeconds).toBeCloseTo(27.42 - 150 / (1150 / 200), 6);
+    expect(fast[1]!.gapMetres).toBe(-150); // ahead on the water
+    // 1150 m in 240 s: 150 m is 31.3 s, more than 27.4 s.
+    expect(race(240).map((x) => x.id)).toEqual(['A', 'G']);
+  });
+
+  it('without handicaps the order is raw metres', () => {
+    const raw = standings([{ id: 'A', metres: 1150, finishSeconds: null, creditSeconds: 0 }, { id: 'G', metres: 1000, finishSeconds: null, creditSeconds: G2000 }], 200, { distanceM: 2000 });
+    expect(raw.map((x) => x.id)).toEqual(['A', 'G']);
+  });
+
+  it('law: credit grows with distance rowed and is the whole allowance at the line', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 300, noNaN: true }), fc.double({ min: 0, max: 2000, noNaN: true }), fc.double({ min: 0, max: 2000, noNaN: true }), (a, m1, m2) => {
+        const [lo, hi] = m1 <= m2 ? [m1, m2] : [m2, m1];
+        expect(creditSoFar(a, lo, 2000)).toBeLessThanOrEqual(creditSoFar(a, hi, 2000) + 1e-9);
+        expect(creditSoFar(a, 2000, 2000)).toBeCloseTo(a, 9);
+      }),
+    );
   });
 });
 

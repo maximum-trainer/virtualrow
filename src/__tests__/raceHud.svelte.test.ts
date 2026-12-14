@@ -194,5 +194,22 @@ describe('RaceHud.svelte (#1143)', () => {
     await fireEvent.click(v.getByTestId('race-hud-recall'));
     expect(recall).toHaveBeenCalled();
   });
+
+  it('#1413 (RR-16) FR2 — with handicaps the order says "adjusted" and shows the raw gap small', async () => {
+    const s = await storeWith(
+      {
+        crews: [crew('me', { metres: 1150 }), crew('g', { metres: 1000, lane: 2, allowanceSeconds: 54.84 })],
+        standings: [
+          { id: 'g', position: 1, gapMetres: 0, gapSeconds: 0 },
+          { id: 'me', position: 2, gapMetres: -150, gapSeconds: 1.3 },
+        ],
+      },
+      200_000,
+      race({ handicaps: true }),
+    );
+    const v = render(RaceHud, { store: s });
+    expect(v.getByTestId('race-adjusted').textContent).toContain('adjusted');
+    expect(v.getAllByTestId('race-standing')[1]!.textContent?.replace(/\s+/g, ' ')).toContain('+1.3 s 150 m ahead raw');
+  });
 });
 

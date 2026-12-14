@@ -145,6 +145,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
     hostId: r.session.hostId,
     handicaps: r.handicaps,
     handicapVersion: r.handicaps ? HANDICAP_TABLE_VERSION : null,
+    pursuit: r.session.pursuit,
     state: raceState(r.session),
     goAtMs: r.session.goAtMs,
     entries: r.entries.map((e) => entryFor(r.session, e)),
@@ -250,7 +251,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
   const rebuild = (r: LocalRace): void => {
     const was = r.session;
     const fresh = newSession(
-      { raceId: r.id, kind: was.kind, distanceM: was.distanceM, handicaps: r.handicaps, hostId: was.hostId },
+      { raceId: r.id, kind: was.kind, distanceM: was.distanceM, handicaps: r.handicaps, hostId: was.hostId, pursuit: was.pursuit },
       r.entries,
     );
     // #1411 FR1 — a join keeps the others' ready marks.
@@ -280,7 +281,7 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
           handicaps: input.handicaps,
           maxCrews: input.maxCrews ?? null,
           // #1411 FR1 — the bots are in the room, course "loaded", from the start.
-          session: readyAll(newSession({ raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId }, entries)),
+          session: readyAll(newSession({ raceId: id, kind: input.kind, distanceM: input.distanceM, handicaps: input.handicaps, hostId: youId, pursuit: input.pursuit === true }, entries)),
           entries,
           bots: new Map(bots.map((b, i) => [`bot:${i + 1}`, { config: b, monitorMetres: 0, strokePhase: 0, silentUntilMs: 0, disconnected: false }])),
           states: new Set(),

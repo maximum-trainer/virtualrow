@@ -33,6 +33,8 @@ export interface RaceRow {
   max_crews?: number | null;
   /** #1410 (RR-13) FR1 — the route's length as the host's client measured it, metres. */
   route_length_m?: number | null;
+  /** #1413 (RR-16) FR3. */
+  pursuit?: number;
 }
 
 export interface EntryRow {
@@ -72,6 +74,8 @@ export interface RaceView {
   maxCrews: number | null;
   /** #1410 (RR-13) FR1. */
   routeLengthM: number | null;
+  /** #1413 FR3 — a handicapped regatta started in pursuit. */
+  pursuit: boolean;
   /** The caller's own crew id, so the client can find itself. */
   you: string;
 }
@@ -169,9 +173,14 @@ const view = (race: RaceRow, entries: EntryRow[], you: string, now: number): Rac
   state: race.state,
   // #1411 (RR-14) FR3 — "Go" is told only as it is set: not ahead through the API either.
   goAtMs: race.go_at_ms !== null && race.go_at_ms > now ? null : race.go_at_ms,
-  entries: entries.map(entryView),
+  // #1413 FR1 — in a handicapped race an entry with a class and no category is Open.
+  entries: entries.map((e) => {
+    const v = entryView(e);
+    return race.handicaps === 1 && v.scullClass !== null && v.category === null ? { ...v, category: 'Open' } : v;
+  }),
   maxCrews: race.max_crews ?? null,
   routeLengthM: race.route_length_m ?? null,
+  pursuit: race.pursuit === 1,
   you,
 });
 
@@ -197,6 +206,8 @@ export async function createRace(db: D1Database, userId: string, request: Reques
     return Response.json({ error: 'distance-exceeds-route', routeLengthM: routeLength }, { status: 400 });
   }
   const handicaps = body['handicaps'] === true;
+  // #1413 FR3 — pursuit only for a handicapped regatta; ignored otherwise.
+  const pursuit = handicaps && kind === 'regatta' && body['pursuit'] === true;
   // #1404 FR4 — the host's client measured the lanes that fit the route.
   const maxCrews = body['maxCrews'] ?? null;
   const formatCap = kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES;
@@ -206,9 +217,9 @@ export async function createRace(db: D1Database, userId: string, request: Reques
   const id = crypto.randomUUID();
   await db
     .prepare(
-      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews, route_length_m) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews, route_length_m, pursuit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
-    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews, routeLength)
+    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews, routeLength, pursuit ? 1 : 0)
     .run();
   const loaded = await loadRace(db, id);
   return Response.json(view(loaded!.race, loaded!.entries, userId, now), { status: 201 });
@@ -251,7 +262,9 @@ export async function joinRace(db: D1Database, userId: string, fallbackName: str
       'INSERT INTO race_entries (race_id, user_id, display_name, scull_class, category, joined_at, appearance) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
         'ON CONFLICT(race_id, user_id) DO UPDATE SET display_name = excluded.display_name, scull_class = excluded.scull_class, category = excluded.category, appearance = excluded.appearance',
     )
-    .bind(raceId, userId, cleanName(body['displayName'], fallbackName), scullClass, category, now, appearance ? JSON.stringify(appearance) : null)
+    // #1413 (RR-16) FR1 — "Open" is stored as no category (allowance 0): the
+    // column's CHECK predates it, and a rebuild of the table is not worth it.
+    .bind(raceId, userId, cleanName(body['displayName'], fallbackName), scullClass, category === 'Open' ? null : category, now, appearance ? JSON.stringify(appearance) : null)
     .run();
   const after = await loadRace(db, raceId);
   return Response.json(view(after!.race, after!.entries, userId, now), { status: already ? 200 : 201 });

@@ -166,6 +166,18 @@ describe('RaceStore (#1143)', () => {
     expect(store.notice).toEqual({ kind: 'out', outcome: 'dns', notReady: true });
   });
 
+  it('#1413 (RR-16) FR3 — my own start comes from the room (a pursuit start); allowances only with handicaps', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(race({ handicaps: true, pursuit: true })), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.push({ goAtMs: 10_000, crews: [{ ...crew('me', 1), startOffsetMs: 27_420, allowanceSeconds: 0 }, { ...crew('g', 2), startOffsetMs: 0, allowanceSeconds: 54.84 }] });
+    expect(store.myGoAtMs).toBe(37_420);
+    expect(store.allowanceOf('g')).toBe(54.84);
+    expect(store.allowanceOf('me')).toBeNull();
+    expect(store.adjustedOrder).toBe(false); // a pursuit gives the allowance on the water
+  });
+
   it('only the host can start', async () => {
     const c = conn();
     const store = new RaceStore({ api: api(race({ hostId: 'other' })), connect: () => c });

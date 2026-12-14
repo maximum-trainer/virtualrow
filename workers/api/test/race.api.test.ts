@@ -126,6 +126,23 @@ describe('#1143 races API', () => {
     expect(set.goAtMs).toBe(5_000);
   });
 
+  it('#1413 (RR-16) FR3 — a handicapped regatta may start in pursuit; nothing else can', async () => {
+    const on = await create({ routeId: 'rownative-142', routeName: 'X', handicaps: true, pursuit: true });
+    expect((on.race as unknown as { pursuit: boolean }).pursuit).toBe(true);
+    const off = await create({ routeId: 'rownative-142', routeName: 'X', handicaps: false, pursuit: true });
+    expect((off.race as unknown as { pursuit: boolean }).pursuit).toBe(false);
+    const head = await create({ routeId: 'rownative-142', routeName: 'X', kind: 'head', handicaps: true, pursuit: true });
+    expect((head.race as unknown as { pursuit: boolean }).pursuit).toBe(false);
+  });
+
+  it('#1413 FR1 — Open is a category a rower can join with', async () => {
+    const { race } = await create({ routeId: 'rownative-142', routeName: 'X', handicaps: true });
+    const res = await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: { scullClass: 'W1x', category: 'Open' } });
+    expect(res.status).toBe(201);
+    const view = (await res.json()) as { entries: { category: string | null }[] };
+    expect(view.entries[0]!.category).toBe('Open');
+  });
+
   it('404s an unknown race', async () => {
     expect((await call('/api/races/00000000-0000-0000-0000-000000000000', { token: 'a' })).status).toBe(404);
   });
