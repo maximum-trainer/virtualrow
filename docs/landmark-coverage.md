@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 13 authored, 294 typed, 191 generic, 318 missing.
+Totals: 35 authored, 373 typed, 369 generic, 681 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
@@ -57,50 +57,50 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 56 | WRMR - NBP | 0 | 0 | 0 | 0 |
 | 57 | Head of Prague | 1 | 129 | 29 | 46 |
 | 58 | Hodonin 1k | no bundle or no coverage yet | | | |
-| 61 | HOCR Rev C - HOCR with gates | no bundle or no coverage yet | | | |
-| 66 | Charles River GPS Speed Order - DeWolfe to Soldiers Field | no bundle or no coverage yet | | | |
-| 67 | Lake Quinsigamond - South Cove to DRC Docks | no bundle or no coverage yet | | | |
-| 69 | DRC to Regatta Point Sprint - DRC to Regatta Pt Sprint | no bundle or no coverage yet | | | |
-| 71 | NBP 1K Sprint - Rev B - NBP 1K Sprint | no bundle or no coverage yet | | | |
+| 61 | HOCR Rev C - HOCR with gates | 3 | 9 | 25 | 2 |
+| 66 | Charles River GPS Speed Order - DeWolfe to Soldiers Field | 3 | 12 | 25 | 1 |
+| 67 | Lake Quinsigamond - South Cove to DRC Docks | 1 | 0 | 4 | 0 |
+| 69 | DRC to Regatta Point Sprint - DRC to Regatta Pt Sprint | 1 | 0 | 2 | 0 |
+| 71 | NBP 1K Sprint - Rev B - NBP 1K Sprint | 0 | 1 | 0 | 0 |
 | 72 | NBP 2K Sprint | no bundle or no coverage yet | | | |
-| 73 | Battle of the Bridges | no bundle or no coverage yet | | | |
+| 73 | Battle of the Bridges | 0 | 3 | 6 | 2 |
 | 78 | Griggs Reservoir - Bridge to Bridge | no bundle or no coverage yet | | | |
 | 79 | Griggs Reservoir - Timmy to SBC 7k | 0 | 0 | 1 | 0 |
-| 80 | Griggs Reservoir - Speakmon Regatta | no bundle or no coverage yet | | | |
-| 84 | Foster City Lagoon - Head of the Lagoon | no bundle or no coverage yet | | | |
-| 85 | Hoover Reservoir 1K - Hoover Resevoir 1K | no bundle or no coverage yet | | | |
-| 86 | Hoover Reservoir 2K | no bundle or no coverage yet | | | |
-| 88 | Mission Bay GPS Speed Order | no bundle or no coverage yet | | | |
-| 90 | HOTS - June GPS Speed Order - Rev B - HOTS | no bundle or no coverage yet | | | |
-| 93 | Fish Creek 2K | no bundle or no coverage yet | | | |
+| 80 | Griggs Reservoir - Speakmon Regatta | 0 | 0 | 1 | 0 |
+| 84 | Foster City Lagoon - Head of the Lagoon | 0 | 1 | 4 | 0 |
+| 85 | Hoover Reservoir 1K - Hoover Resevoir 1K | 0 | 0 | 1 | 0 |
+| 86 | Hoover Reservoir 2K | 0 | 0 | 1 | 0 |
+| 88 | Mission Bay GPS Speed Order | 0 | 0 | 3 | 0 |
+| 90 | HOTS - June GPS Speed Order - Rev B - HOTS | 0 | 0 | 5 | 11 |
+| 93 | Fish Creek 2K | 0 | 0 | 1 | 0 |
 | 94 | Fish Creek 1K | 0 | 0 | 1 | 0 |
-| 95 | Lake Nockamixon Stake Race | no bundle or no coverage yet | | | |
-| 96 | Lake Nockamixon 6K home | no bundle or no coverage yet | | | |
-| 97 | Charles River - DeWolfe to Soldiers Field - Rev B - DeWolfe to Soldiers Field Rev B | no bundle or no coverage yet | | | |
-| 99 | Lake Quinsigamond - Wormtown Chase | no bundle or no coverage yet | | | |
-| 102 | Fish Creek B2B Rev D | no bundle or no coverage yet | | | |
-| 104 | Seekonk North Stake Race Rev A | no bundle or no coverage yet | | | |
+| 95 | Lake Nockamixon Stake Race | 0 | 0 | 0 | 0 |
+| 96 | Lake Nockamixon 6K home | 0 | 0 | 0 | 0 |
+| 97 | Charles River - DeWolfe to Soldiers Field - Rev B - DeWolfe to Soldiers Field Rev B | 3 | 12 | 25 | 1 |
+| 99 | Lake Quinsigamond - Wormtown Chase | 1 | 1 | 4 | 0 |
+| 102 | Fish Creek B2B Rev D | 0 | 0 | 3 | 0 |
+| 104 | Seekonk North Stake Race Rev A | 0 | 0 | 1 | 0 |
 | 106 | HOTS Stake Race A - HOTS Stake Race | 0 | 0 | 1 | 0 |
-| 107 | Schuylkill River Sprint | no bundle or no coverage yet | | | |
-| 109 | HOTS Stake Race Rev B | no bundle or no coverage yet | | | |
+| 107 | Schuylkill River Sprint | 1 | 2 | 5 | 16 |
+| 109 | HOTS Stake Race Rev B | 0 | 0 | 1 | 0 |
 | 114 | Head of the Cuyahoga | no bundle or no coverage yet | | | |
-| 115 | LOL! - Lake Quinsigamond - Lap of the Lake | no bundle or no coverage yet | | | |
-| 116 | 2K - Lake Quinsigamond - 2K Classic | no bundle or no coverage yet | | | |
-| 117 | 500M - Lake Quinsigmond - 500M | no bundle or no coverage yet | | | |
-| 123 | Hamburg - Fari 4200 Rev A | no bundle or no coverage yet | | | |
-| 124 | Hamburg - Fari 7500 Rev A | no bundle or no coverage yet | | | |
+| 115 | LOL! - Lake Quinsigamond - Lap of the Lake | 1 | 1 | 5 | 0 |
+| 116 | 2K - Lake Quinsigamond - 2K Classic | 3 | 0 | 2 | 0 |
+| 117 | 500M - Lake Quinsigmond - 500M | 1 | 0 | 0 | 0 |
+| 123 | Hamburg - Fari 4200 Rev A | 1 | 22 | 22 | 130 |
+| 124 | Hamburg - Fari 7500 Rev A | 1 | 4 | 9 | 187 |
 | 125 | Cambridge - Head of the Q | no bundle or no coverage yet | | | |
-| 126 | Head of the Pond - Rev A | no bundle or no coverage yet | | | |
-| 140 | Alphen aan den Rijn - Aarkanaal | no bundle or no coverage yet | | | |
-| 141 | House of Wines | no bundle or no coverage yet | | | |
+| 126 | Head of the Pond - Rev A | 0 | 0 | 0 | 0 |
+| 140 | Alphen aan den Rijn - Aarkanaal | 0 | 3 | 0 | 6 |
+| 141 | House of Wines | 0 | 6 | 20 | 3 |
 | 142 | Charles River - DeWolfe to Soldiers Field Rev F | 3 | 10 | 26 | 1 |
-| 143 | Hudson Champlain Head Race | no bundle or no coverage yet | | | |
-| 146 | Thyro | no bundle or no coverage yet | | | |
-| 147 | Thyro Andersom | no bundle or no coverage yet | | | |
-| 149 | Thyro - Titanenbokaal | no bundle or no coverage yet | | | |
+| 143 | Hudson Champlain Head Race | 1 | 0 | 0 | 0 |
+| 146 | Thyro | 0 | 1 | 1 | 2 |
+| 147 | Thyro Andersom | 0 | 1 | 1 | 2 |
+| 149 | Thyro - Titanenbokaal | 1 | 0 | 0 | 0 |
 | 150 | Thyro Oefenbaantje | no bundle or no coverage yet | | | |
 | 153 | CharlesSkiff - Rev 4 | no bundle or no coverage yet | | | |
-| 154 | Head of the Red | no bundle or no coverage yet | | | |
+| 154 | Head of the Red | 0 | 0 | 1 | 0 |
 | 156 | Mini-HOTR | no bundle or no coverage yet | | | |
 | 163 | Kief-Race | no bundle or no coverage yet | | | |
 | 164 | Kraftwerk 6k | no bundle or no coverage yet | | | |
@@ -1138,11 +1138,204 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4919 | bridge | Železniční most | typed | c03-bridge-truss-steel |  |
 | 5007 | historic | node/13471012324 | missing |  |  |
 
+## 61 HOCR Rev C - HOCR with gates
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
+| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
+| 0 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
+| 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
+| 36 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
+| 60 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
+| 209 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
+| 211 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
+| 661 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
+| 749 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
+| 1010 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 1153 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 1217 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 1404 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 1450 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
+| 1486 | historic | Ghost Bike Memorial - Marcia Diehl | missing |  |  |
+| 1501 | bridge | River Street | generic | c02-bridge-road-concrete |  |
+| 1501 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
+| 1845 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 1911 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
+| 2058 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
+| 2117 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
+| 2136 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
+| 2165 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
+| 2304 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
+| 2314 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
+| 2324 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
+| 2653 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
+| 2741 | bridge | North Harvard Street | generic | c02-bridge-road-concrete |  |
+| 2945 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
+| 3121 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
+| 3437 | historic | Longfellow Park | generic | d-osm-residential-small |  |
+| 3447 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
+| 3907 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 3918 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 3949 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 3963 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 4087 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 4710 | historic | Cambridge Cemetery | missing |  |  |
+
+## 66 Charles River GPS Speed Order - DeWolfe to Soldiers Field
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
+| 0 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
+| 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
+| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
+| 24 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
+| 46 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
+| 219 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
+| 272 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
+| 279 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
+| 545 | historic | Christopher Weigl | generic | d-osm-residential-large | 0 |
+| 644 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
+| 780 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
+| 1047 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 1215 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 1286 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 1455 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 1490 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
+| 1518 | historic | Ghost Bike Memorial - Marcia Diehl | typed | d-osm-apartments-small |  |
+| 1540 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
+| 1545 | bridge | way/759650246 | typed | c06-bridge-foot-suspension |  |
+| 1892 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 1943 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
+| 2099 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
+| 2153 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
+| 2168 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
+| 2240 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
+| 2352 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
+| 2367 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
+| 2387 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
+| 2732 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
+| 2817 | bridge | John F. Kennedy Street | generic | c02-bridge-road-concrete |  |
+| 3006 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
+| 3220 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
+| 3513 | historic | Longfellow Park | generic | d-osm-residential-small |  |
+| 3540 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
+| 4012 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 4016 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 4052 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 4072 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 4201 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 4850 | historic | Cambridge Cemetery | missing |  |  |
+
+## 67 Lake Quinsigamond - South Cove to DRC Docks
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2139 | boathouse | way/217232568 | generic | d-osm-residential-small |  |
+| 3146 | bridge | Boston Worcester Turnpike | generic | c02-bridge-road-concrete |  |
+| 3184 | boathouse | way/214163377 | generic | d-osm-residential-small |  |
+| 3638 | tower | node/12282322751 | generic | d-osm-residential-small |  |
+| 4911 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+
+## 69 DRC to Regatta Point Sprint - DRC to Regatta Pt Sprint
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+| 1273 | tower | node/12282322751 | generic | d-osm-residential-small |  |
+| 1588 | boathouse | way/214163377 | generic | d-osm-residential-small |  |
+
+## 71 NBP 1K Sprint - Rev B - NBP 1K Sprint
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1428 | bridge | way/375963617 | typed | c06-bridge-foot-suspension |  |
+
+## 73 Battle of the Bridges
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1808 | bridge | Circus Bridge | generic | c02-bridge-road-concrete |  |
+| 3423 | tower | node/13403499133 | generic | d-osm-residential-small |  |
+| 4463 | bridge | East Venice Avenue | generic | c10-bridge-cable-stayed |  |
+| 4498 | attraction | Venice Train Depot | missing |  |  |
+| 4607 | historic | Gunther Gebel-Williams | missing |  |  |
+| 4716 | tall-building | way/546126806 | typed | d-osm-residential-large | 0 |
+| 4776 | tall-building | way/546126805 | typed | d-osm-residential-large | 0 |
+| 4847 | tall-building | way/546126804 | typed | d-osm-residential-large | 0 |
+| 4992 | attraction | Venice Theatre/Orage Blossom Garage | generic | d-osm-residential-small |  |
+| 4998 | bridge | Tamiami Trail | generic | c02-bridge-road-concrete |  |
+| 5006 | tower | way/974781775 | generic | d-osm-residential-small |  |
+
 ## 79 Griggs Reservoir - Timmy to SBC 7k
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 1455 | bridge | Hayden Run Road | generic | c02-bridge-road-concrete |  |
+
+## 80 Griggs Reservoir - Speakmon Regatta
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 536 | worship | 58 Partners Foundation Church | generic | d-osm-residential-small |  |
+
+## 84 Foster City Lagoon - Head of the Lagoon
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1222 | bridge | Beach Park Boulevard | generic | c02-bridge-road-concrete |  |
+| 2842 | bridge | Shell Boulevard | generic | c02-bridge-road-concrete |  |
+| 2855 | worship | The Church of Jesus Christ of Latter-day Saints | typed | d-osm-church-small |  |
+| 2871 | worship | Central Peninsula Church | generic | d-osm-residential-small |  |
+| 3368 | bridge | Foster City Boulevard | generic | c02-bridge-road-concrete |  |
+
+## 85 Hoover Reservoir 1K - Hoover Resevoir 1K
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Smothers Road | generic | c02-bridge-road-concrete |  |
+
+## 86 Hoover Reservoir 2K
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Smothers Road | generic | c02-bridge-road-concrete |  |
+
+## 88 Mission Bay GPS Speed Order
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 534 | bridge | West Mission Bay Drive | generic | c10-bridge-cable-stayed |  |
+| 1357 | bridge | Ingraham Street | generic | c10-bridge-cable-stayed |  |
+| 4550 | bridge | Ingraham Street | generic | c02-bridge-road-concrete |  |
+
+## 90 HOTS - June GPS Speed Order - Rev B - HOTS
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 14 | historic | way/1304349258 | missing |  |  |
+| 79 | historic | way/1304349257 | missing |  |  |
+| 98 | historic | way/1304349262 | missing |  |  |
+| 113 | historic | way/1304349263 | missing |  |  |
+| 144 | historic | way/1304349261 | missing |  |  |
+| 298 | historic | way/1304349260 | missing |  |  |
+| 320 | historic | way/609952965 | missing |  |  |
+| 325 | historic | way/1304349259 | missing |  |  |
+| 345 | historic | way/1304349256 | missing |  |  |
+| 389 | historic | way/1304349264 | missing |  |  |
+| 411 | historic | way/1304349265 | missing |  |  |
+| 904 | rowing-club | Marston Boat House | generic | d-osm-residential-medium | 0 |
+| 981 | bridge | Iway | generic | c02-bridge-road-concrete |  |
+| 1029 | bridge | way/49075201 | generic | c10-bridge-cable-stayed |  |
+| 1585 | bridge | way/1416654984 | generic | c02-bridge-road-concrete |  |
+| 2399 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 93 Fish Creek 2K
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2149 | rowing-club | Saratoga Rowing Association | generic | d-osm-residential-small |  |
 
 ## 94 Fish Creek 1K
 
@@ -1150,11 +1343,579 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 1124 | rowing-club | Saratoga Rowing Association | generic | d-osm-residential-small |  |
 
+## 97 Charles River - DeWolfe to Soldiers Field - Rev B - DeWolfe to Soldiers Field Rev B
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
+| 0 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
+| 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
+| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
+| 24 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
+| 46 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
+| 219 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
+| 272 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
+| 279 | bridge | Grand Junction Running Track | typed | c04-bridge-rail-girder |  |
+| 545 | historic | Christopher Weigl | generic | d-osm-residential-large | 0 |
+| 644 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
+| 780 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
+| 1047 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 1215 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 1286 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 1455 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 1490 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
+| 1518 | historic | Ghost Bike Memorial - Marcia Diehl | typed | d-osm-apartments-small |  |
+| 1540 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
+| 1545 | bridge | way/759650246 | typed | c06-bridge-foot-suspension |  |
+| 1892 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 1943 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
+| 2099 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
+| 2153 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
+| 2168 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
+| 2240 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
+| 2352 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
+| 2367 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
+| 2387 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
+| 2732 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
+| 2817 | bridge | John F. Kennedy Street | generic | c02-bridge-road-concrete |  |
+| 3006 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
+| 3220 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
+| 3513 | historic | Longfellow Park | generic | d-osm-residential-small |  |
+| 3540 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
+| 4013 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 4016 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 4052 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 4072 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 4201 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 4849 | historic | Cambridge Cemetery | missing |  |  |
+
+## 99 Lake Quinsigamond - Wormtown Chase
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2470 | boathouse | way/217232568 | generic | d-osm-residential-small |  |
+| 3207 | tall-building | Lakeshore Condos | typed | d-osm-residential-large | 0 |
+| 3463 | bridge | Boston Worcester Turnpike | generic | c02-bridge-road-concrete |  |
+| 3507 | boathouse | way/214163377 | generic | d-osm-residential-small |  |
+| 3961 | tower | node/12282322751 | generic | d-osm-residential-small |  |
+| 5247 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+
+## 102 Fish Creek B2B Rev D
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Staffords Bridge Road | generic | c02-bridge-road-concrete |  |
+| 0 | rowing-club | Skidmore Boathouse | generic | d-osm-residential-small |  |
+| 3068 | rowing-club | Saratoga Rowing Association | generic | d-osm-residential-small |  |
+
+## 104 Seekonk North Stake Race Rev A
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2365 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
 ## 106 HOTS Stake Race A - HOTS Stake Race
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 2403 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 107 Schuylkill River Sprint
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | John Francis Marion Memorial | missing |  |  |
+| 0 | historic | Alexander I. Zelenetskii Memorial | missing |  |  |
+| 0 | historic | Henry Charles Lea Memorial | missing |  |  |
+| 0 | historic | Harry Kalas Memorial | missing |  |  |
+| 0 | historic | Robert Cornelius Memorial | missing |  |  |
+| 0 | historic | Gen. George G. Meade Memorial | missing |  |  |
+| 0 | historic | node/6254065799 | missing |  |  |
+| 0 | historic | Laurel Hill Cemetery | missing |  |  |
+| 20 | historic | Berwind Memorial | missing |  |  |
+| 42 | historic | Widener Family Memorial | missing |  |  |
+| 54 | historic | Gen. Robert Patterson Memorial | missing |  |  |
+| 110 | historic | Charles Brockden Brown Monument | generic | d-osm-residential-small |  |
+| 110 | historic | node/4860593797 | generic | d-osm-residential-small |  |
+| 230 | historic | William J. Mullen Memorial | missing |  |  |
+| 280 | historic | Charles E. Vansant Memorial | missing |  |  |
+| 360 | historic | Gen. John Clifford Pemberton Memorial | missing |  |  |
+| 372 | historic | Helena Schaaff Saunders Memorial | missing |  |  |
+| 718 | bridge | Greenland Drive | authored | r-107-strawberry-mansion-bridge |  |
+| 1120 | historic | Laurel Hill Mansion | generic | d-osm-residential-small |  |
+| 1433 | historic | Ormiston Mansion | generic | d-osm-residential-small |  |
+| 1714 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
+| 1849 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
+| 1943 | historic | John B. Kelly | missing |  |  |
+| 2044 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
+
+## 109 HOTS Stake Race Rev B
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2412 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 115 LOL! - Lake Quinsigamond - Lap of the Lake
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1277 | tower | node/12282322751 | generic | d-osm-residential-small |  |
+| 1737 | boathouse | way/214163377 | generic | d-osm-residential-small |  |
+| 1786 | bridge | Boston Worcester Turnpike | generic | c02-bridge-road-concrete |  |
+| 2041 | tall-building | Lakeshore Condos | typed | d-osm-residential-large | 0 |
+| 5906 | boathouse | way/217232568 | generic | d-osm-residential-small |  |
+| 6911 | bridge | Boston Worcester Turnpike | generic | c02-bridge-road-concrete |  |
+| 8690 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+
+## 116 2K - Lake Quinsigamond - 2K Classic
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 19 | bridge | way/1346288855 | authored | r-116-i290-lake-bridge |  |
+| 65 | bridge | way/1346288858 | authored | r-116-i290-lake-bridge |  |
+| 424 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+| 1722 | tower | node/12282322751 | generic | d-osm-residential-small |  |
+| 2040 | boathouse | way/214163377 | generic | d-osm-residential-small |  |
+
+## 117 500M - Lake Quinsigmond - 500M
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 508 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+
+## 123 Hamburg - Fari 4200 Rev A
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Alfred Bielefeld | missing |  |  |
+| 0 | historic | Helene Bielefeld geb. Cohn | missing |  |  |
+| 0 | boathouse | Bootshaus Barmeier | missing |  |  |
+| 0 | historic | Monopteros | generic | d-osm-residential-small |  |
+| 139 | historic | Eva Petersen | missing |  |  |
+| 139 | historic | Friedrich Gevert | missing |  |  |
+| 228 | bridge | Fährhausbrücke | typed | c06-bridge-foot-suspension |  |
+| 312 | bridge | Winterhuder Brücke | generic | c02-bridge-road-concrete |  |
+| 353 | worship | St. Johannis Eppendorf | typed | d-osm-church-small |  |
+| 390 | historic | Marie Kahn geb. Helbing | missing |  |  |
+| 391 | historic | Eva Kahn geb. Lipschitz | missing |  |  |
+| 391 | historic | Ruth Kahn | missing |  |  |
+| 392 | historic | Ingrid Kahn | missing |  |  |
+| 481 | bridge | way/132530657 | typed | c04-bridge-rail-girder |  |
+| 494 | historic | Samuel-Heinicke-Denkmal | missing |  |  |
+| 526 | historic | Dr. Ignatz Stern | missing |  |  |
+| 528 | historic | Emmy Stern geb. Jacoby | missing |  |  |
+| 567 | historic | way/132530634 | generic | d-osm-residential-small |  |
+| 589 | historic | Edith Schneeroff geb. Sisslé | missing |  |  |
+| 589 | historic | Emil Mirabeau | missing |  |  |
+| 590 | historic | Emma Guttmann geb. Stavenhagen | missing |  |  |
+| 590 | historic | Dr. Leo Schneeroff | missing |  |  |
+| 591 | historic | Else Luca geb. Dreyer | missing |  |  |
+| 591 | historic | Rudolf Luca | missing |  |  |
+| 592 | historic | Lucian Luca | missing |  |  |
+| 640 | historic | Moses Horenstein | missing |  |  |
+| 642 | historic | Braina Horenstein geb. Schechter | missing |  |  |
+| 643 | historic | Herta Hammerschlag geb. Magnus | missing |  |  |
+| 643 | historic | Otto Hammerschlag | missing |  |  |
+| 643 | historic | Inge Hammerschlag | missing |  |  |
+| 643 | historic | Ellen Hammerschlag | missing |  |  |
+| 673 | historic | Ilse Windesheim | missing |  |  |
+| 676 | historic | Leonie Windesheim geb. Silberberg | missing |  |  |
+| 717 | bridge | way/22766468 | typed | c04-bridge-rail-girder |  |
+| 890 | historic | Frank Loew | missing |  |  |
+| 890 | historic | Leonore Susi Loew | missing |  |  |
+| 890 | historic | Fritz Loew | missing |  |  |
+| 890 | historic | Margot Loew geb. Stern | missing |  |  |
+| 913 | historic | Emil Hammerschlag | missing |  |  |
+| 913 | historic | Alice Hammerschlag geb. Wagner | missing |  |  |
+| 944 | bridge | Goernebrücke | generic | c02-bridge-road-concrete |  |
+| 987 | historic | Selma Baum geb. Guttmann | typed | d-osm-house-small |  |
+| 1032 | historic | Hermann Feiner | missing |  |  |
+| 1061 | historic | Herbert Kaftal | missing |  |  |
+| 1062 | historic | Gabriele Kaftal | missing |  |  |
+| 1064 | historic | Margharita Kaftal geb. Meier | missing |  |  |
+| 1065 | historic | Hermann Kaftal | missing |  |  |
+| 1066 | historic | way/132694149 | missing |  |  |
+| 1080 | historic | Gabriele Kaftal | missing |  |  |
+| 1115 | historic | way/132646546 | generic | d-osm-residential-small |  |
+| 1148 | historic | Rosalie Arendt | missing |  |  |
+| 1199 | historic | Else Fanny Pels | missing |  |  |
+| 1204 | historic | Eduard Pulvermann | missing |  |  |
+| 1208 | historic | Franz Max Rappolt | typed | d-osm-house-small |  |
+| 1209 | historic | Fritz Rappolt | typed | d-osm-house-small |  |
+| 1210 | historic | Charlotte Rappolt geb. Ehrlich | typed | d-osm-house-small |  |
+| 1238 | historic | Friedrich Stern | missing |  |  |
+| 1239 | historic | Mathilde Stern geb. Grünebaum | missing |  |  |
+| 1240 | historic | Dr. Robert Bachmann | missing |  |  |
+| 1241 | historic | Nelly Juda | missing |  |  |
+| 1275 | historic | way/132694139 | missing |  |  |
+| 1297 | historic | Hertha Lindenberg geb. Caro | missing |  |  |
+| 1299 | historic | Hugo Heimann | missing |  |  |
+| 1340 | boathouse | way/132906178 | missing |  |  |
+| 1376 | historic | Anna Hertz geb. Seligmann | typed | d-osm-apartments-medium | 0 |
+| 1383 | historic | way/61985159 | generic | d-osm-residential-small |  |
+| 1398 | historic | way/61964871 | generic | d-osm-residential-small |  |
+| 1406 | historic | way/61964855 | generic | d-osm-residential-small |  |
+| 1414 | historic | Walter Heinemann | missing |  |  |
+| 1436 | historic | Johanna Fränkel geb. Bleier | missing |  |  |
+| 1439 | historic | Charlotte Haas geb. Fürst | missing |  |  |
+| 1439 | historic | Ellen Haas | missing |  |  |
+| 1440 | historic | Pauline Fürst geb. Flaschner | missing |  |  |
+| 1446 | historic | Felix William Hess | missing |  |  |
+| 1453 | historic | Moritz Nordheim | generic | d-osm-residential-small |  |
+| 1454 | historic | Clara Nordheim | generic | d-osm-residential-small |  |
+| 1455 | historic | Yvonne Mewes | missing |  |  |
+| 1464 | historic | Elsbet Flora Götz | typed | d-osm-apartments-small | 0 |
+| 1469 | bridge | Streekbrücke | generic | c02-bridge-road-concrete |  |
+| 1470 | historic | Friederike Agnes Götz geb. Falk | typed | d-osm-apartments-small | 0 |
+| 1491 | historic | Daniel Münden | missing |  |  |
+| 1491 | historic | Gerhard Münden | missing |  |  |
+| 1492 | historic | Rike Martha Münden geb. Heymann | missing |  |  |
+| 1522 | historic | Anna Lehmann | typed | d-osm-apartments-small | 0 |
+| 1524 | historic | Clara Lehmann | typed | d-osm-apartments-small | 0 |
+| 1524 | historic | Dr. Berthold Jungmann | typed | d-osm-apartments-small | 0 |
+| 1541 | historic | Rosa Seidler geb. Blumenreich | missing |  |  |
+| 1542 | historic | Olga Joseph | missing |  |  |
+| 1543 | historic | way/61964933 | generic | d-osm-residential-small |  |
+| 1544 | historic | Paul Salomon | missing |  |  |
+| 1546 | historic | Lucie Salomon geb. Königswerther | missing |  |  |
+| 1548 | historic | Emil Wolff | missing |  |  |
+| 1564 | historic | Frieda Elias | missing |  |  |
+| 1573 | historic | Dr. Edgar Franck | typed | d-osm-house-medium | 0 |
+| 1594 | historic | Walter Rosenberg | typed | d-osm-apartments-medium | 0 |
+| 1595 | historic | Ruth Rosenberg geb. Kayser | typed | d-osm-apartments-medium | 0 |
+| 1596 | historic | Evelyn Rosenberg | typed | d-osm-apartments-medium | 0 |
+| 1611 | historic | Hermine Hecht | missing |  |  |
+| 1612 | historic | Ernst Rudolf Reiss | missing |  |  |
+| 1612 | historic | Marie May Reiss geb. Lazarus | missing |  |  |
+| 1613 | historic | Elisabeth Lazarus geb. May | missing |  |  |
+| 1613 | historic | Ingeborg Reiss | missing |  |  |
+| 1626 | historic | Gerhard Markus Gottschalk | missing |  |  |
+| 1626 | historic | Kurt Gottschalk | missing |  |  |
+| 1626 | historic | Klaus Brodrecht | missing |  |  |
+| 1634 | historic | way/61964881 | generic | d-osm-residential-small |  |
+| 1653 | historic | Manfred Olschewitz | missing |  |  |
+| 1654 | historic | Charlotte Rosenbacher geb. Bendix | missing |  |  |
+| 1655 | historic | Brunhilde Olschewitz geb. Henner | missing |  |  |
+| 1669 | historic | Mathilde Ascher | missing |  |  |
+| 1724 | historic | Ferdinand Rosenstern | typed | d-osm-apartments-small | 0 |
+| 1725 | historic | Otto Edgar Rosenstern | typed | d-osm-apartments-small | 0 |
+| 1725 | historic | Elsa Rosenstern geb. Lewandowsky | typed | d-osm-apartments-small | 0 |
+| 1728 | historic | Hamburger Gedenktafel - György Ligeti | typed | d-osm-house-small |  |
+| 1729 | historic | Dr. John Rittmeister | missing |  |  |
+| 1731 | historic | Edith Singer | missing |  |  |
+| 1731 | historic | Katharina Cohn geb. Aufrecht | missing |  |  |
+| 1731 | historic | Katharine Tradelius geb. Lappe | missing |  |  |
+| 1759 | historic | Johanna Rappolt | generic | d-osm-residential-small |  |
+| 1759 | historic | Paul Rappolt | generic | d-osm-residential-small |  |
+| 1770 | historic | Gisela Friedheim geb. Leimdörfer | generic | d-osm-residential-small |  |
+| 1770 | historic | Helene Weishut geb. van Osten | generic | d-osm-residential-small |  |
+| 1793 | historic | Rudolf Ladewig | missing |  |  |
+| 1793 | historic | Annemarie Ladewig | missing |  |  |
+| 1793 | historic | Heinemann David | generic | d-osm-residential-small |  |
+| 1794 | historic | Dora David geb. Rosenbaum | generic | d-osm-residential-small |  |
+| 1822 | historic | way/41376316 | generic | d-osm-residential-small |  |
+| 1829 | historic | Louise Hess geb. Mecklenburg | missing |  |  |
+| 1838 | historic | Elisabeth Rebecca Vogel geb.Wolf | missing |  |  |
+| 1854 | historic | Adolf Maass | missing |  |  |
+| 1855 | historic | Käthe Maass geb. Elsbach | missing |  |  |
+| 1878 | historic | Edith Stoppelmann geb. Koppel | missing |  |  |
+| 1879 | historic | Gerhard Stoppelmann | missing |  |  |
+| 1916 | historic | Paul Löwenthal | missing |  |  |
+| 1935 | historic | way/41377214 | missing |  |  |
+| 1936 | historic | Max Bernstein | generic | d-osm-residential-small |  |
+| 1936 | historic | way/41376999 | generic | d-osm-residential-small |  |
+| 1954 | historic | Hagedorn-Gedenkstein | missing |  |  |
+| 1968 | historic | Ilka Feis geb. Hess | missing |  |  |
+| 1970 | bridge | Krugkoppelbrücke | authored | r-123-krugkoppel-bridge |  |
+| 1988 | historic | Erna Simon | missing |  |  |
+| 2041 | historic | Anna Maria Kugelmann geb. Wolff | missing |  |  |
+| 2041 | historic | Robert Kugelmann | missing |  |  |
+| 2042 | historic | Erwin Kugelmann | missing |  |  |
+| 2042 | historic | Maria von Platen-Hallermund geb. Kugelmann | missing |  |  |
+| 2088 | historic | Ivan Fontheim | missing |  |  |
+| 2088 | historic | Laura Mathilde Fontheim geb. Drucker | missing |  |  |
+| 2125 | historic | way/41791766 | missing |  |  |
+| 2149 | historic | Heinrich-Heine-Denkmal | missing |  |  |
+| 2287 | historic | Betty von der Heydt geb. Krim | missing |  |  |
+| 2287 | historic | Auguste Peine geb. Graf | missing |  |  |
+| 2287 | historic | Adolf Peine | missing |  |  |
+| 2289 | historic | Wally Simon geb. Peine | missing |  |  |
+| 2289 | historic | William Simon | missing |  |  |
+| 2364 | historic | way/41395996 | missing |  |  |
+| 2430 | historic | way/60948376 | missing |  |  |
+| 2430 | historic | way/60948388 | missing |  |  |
+| 2634 | rowing-club | Bootshaus Landesinstitut für Lehrerbildung | missing |  |  |
+| 2681 | historic | way/41413539 | missing |  |  |
+| 2719 | rowing-club | Ruder-Gesellschaft HANSA | missing |  |  |
+| 2744 | worship | Imam-Ali-Moschee | missing |  |  |
+| 2821 | historic | Wilhelm Sander | missing |  |  |
+| 2822 | historic | Max Nathan | missing |  |  |
+| 3045 | historic | Gästehaus des Senats | missing |  |  |
+| 3483 | historic | way/41457452 | missing |  |  |
+| 4152 | historic | Dr. Kurt Lisser | missing |  |  |
+| 4180 | historic | Regiments-Kriegerdenkmal 1870/71 des Infanterie-Regiments | missing |  |  |
+| 4180 | historic | Fontenay-Denkmal | missing |  |  |
+| 4979 | historic | Dr. Martin-Heinrich Corten | missing |  |  |
+| 4979 | historic | Franziska Corten geb. Schönfeld | missing |  |  |
+| 4979 | historic | Rosa Corten | missing |  |  |
+| 4979 | historic | Regina Teichner | missing |  |  |
+| 4979 | historic | Dr. Max Abel | missing |  |  |
+| 4979 | rowing-club | Ruder-Club Favorite Hammonia | missing |  |  |
+| 4979 | rowing-club | Der Hamburger und Germania Ruder Club | missing |  |  |
+
+## 124 Hamburg - Fari 7500 Rev A
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Sengelmannbrücke | generic | c02-bridge-road-concrete |  |
+| 48 | tall-building | way/175805408 | missing |  |  |
+| 622 | bridge | Traute-Lafrenz-Brücke | generic | c02-bridge-road-concrete |  |
+| 654 | historic | Hedwig Wohlwill geb. Dehn | missing |  |  |
+| 654 | historic | Dr. Heinrich Wohlwill | missing |  |  |
+| 685 | worship | Martin-Luther-Kirche | missing |  |  |
+| 881 | historic | Wolfgang-Borchert-Siedlung | missing |  |  |
+| 1016 | historic | way/201925663 | missing |  |  |
+| 1127 | historic | Feuer- und Rettungswache Alsterdorf | missing |  |  |
+| 1170 | historic | way/338165398 | missing |  |  |
+| 1205 | historic | way/338165368 | missing |  |  |
+| 1228 | bridge | Dammbrücke | generic | c02-bridge-road-concrete |  |
+| 1705 | rowing-club | Ruderverein Wandsbek | missing |  |  |
+| 1725 | rowing-club | Ruderverein Teichwiesen | missing |  |  |
+| 1992 | bridge | Metzgerbrücke | generic | c02-bridge-road-concrete |  |
+| 2392 | historic | Samuel Rosenbaum | missing |  |  |
+| 2392 | historic | Nanette Rosenbaum geb. Wolf | missing |  |  |
+| 2396 | historic | Cäcilie Bauer geb. Rosenberg | missing |  |  |
+| 2456 | historic | Bruno Meisel | missing |  |  |
+| 2461 | bridge | Deelbögebrücke | generic | c02-bridge-road-concrete |  |
+| 2514 | historic | Jacob Cohn | missing |  |  |
+| 2515 | historic | Julia Cohn geb. Cohen | missing |  |  |
+| 2534 | worship | Jehovas Zeugen | missing |  |  |
+| 2644 | bridge | Güterumgehungsbahn | typed | c04-bridge-rail-girder |  |
+| 2784 | historic | Erna Pauline Stadtaus geb. Worms | missing |  |  |
+| 2846 | historic | Ghost Bike | missing |  |  |
+| 2865 | bridge | Meenkbrücke | generic | c02-bridge-road-concrete |  |
+| 3038 | boathouse | Bootshaus Barmeier | missing |  |  |
+| 3212 | historic | Alfred Bielefeld | missing |  |  |
+| 3212 | historic | Helene Bielefeld geb. Cohn | missing |  |  |
+| 3220 | historic | Monopteros | missing |  |  |
+| 3373 | historic | Eva Petersen | missing |  |  |
+| 3374 | historic | Friedrich Gevert | missing |  |  |
+| 3462 | bridge | Fährhausbrücke | typed | c06-bridge-foot-suspension |  |
+| 3547 | bridge | Winterhuder Brücke | generic | c02-bridge-road-concrete |  |
+| 3587 | worship | St. Johannis Eppendorf | missing |  |  |
+| 3625 | historic | Eva Kahn geb. Lipschitz | missing |  |  |
+| 3625 | historic | Marie Kahn geb. Helbing | missing |  |  |
+| 3626 | historic | Ingrid Kahn | missing |  |  |
+| 3626 | historic | Ruth Kahn | missing |  |  |
+| 3715 | bridge | way/132530657 | typed | c04-bridge-rail-girder |  |
+| 3728 | historic | Samuel-Heinicke-Denkmal | missing |  |  |
+| 3761 | historic | Dr. Ignatz Stern | missing |  |  |
+| 3763 | historic | Emmy Stern geb. Jacoby | missing |  |  |
+| 3801 | historic | way/132530634 | missing |  |  |
+| 3823 | historic | Edith Schneeroff geb. Sisslé | missing |  |  |
+| 3824 | historic | Emma Guttmann geb. Stavenhagen | missing |  |  |
+| 3824 | historic | Dr. Leo Schneeroff | missing |  |  |
+| 3824 | historic | Emil Mirabeau | missing |  |  |
+| 3825 | historic | Else Luca geb. Dreyer | missing |  |  |
+| 3826 | historic | Lucian Luca | missing |  |  |
+| 3826 | historic | Rudolf Luca | missing |  |  |
+| 3877 | historic | Herta Hammerschlag geb. Magnus | missing |  |  |
+| 3877 | historic | Braina Horenstein geb. Schechter | missing |  |  |
+| 3877 | historic | Otto Hammerschlag | missing |  |  |
+| 3877 | historic | Inge Hammerschlag | missing |  |  |
+| 3877 | historic | Moses Horenstein | missing |  |  |
+| 3877 | historic | Ellen Hammerschlag | missing |  |  |
+| 3908 | historic | Ilse Windesheim | missing |  |  |
+| 3910 | historic | Leonie Windesheim geb. Silberberg | missing |  |  |
+| 3952 | bridge | way/22766468 | typed | c04-bridge-rail-girder |  |
+| 4124 | historic | Frank Loew | missing |  |  |
+| 4124 | historic | Fritz Loew | missing |  |  |
+| 4125 | historic | Leonore Susi Loew | missing |  |  |
+| 4125 | historic | Margot Loew geb. Stern | missing |  |  |
+| 4147 | historic | Emil Hammerschlag | missing |  |  |
+| 4147 | historic | Alice Hammerschlag geb. Wagner | missing |  |  |
+| 4178 | bridge | Goernebrücke | generic | c02-bridge-road-concrete |  |
+| 4221 | historic | Selma Baum geb. Guttmann | missing |  |  |
+| 4266 | historic | Hermann Feiner | missing |  |  |
+| 4296 | historic | Herbert Kaftal | missing |  |  |
+| 4298 | historic | Margharita Kaftal geb. Meier | missing |  |  |
+| 4299 | historic | Hermann Kaftal | missing |  |  |
+| 4300 | historic | way/132694149 | missing |  |  |
+| 4315 | historic | Gabriele Kaftal | missing |  |  |
+| 4350 | historic | way/132646546 | missing |  |  |
+| 4382 | historic | Rosalie Arendt | missing |  |  |
+| 4433 | historic | Else Fanny Pels | missing |  |  |
+| 4439 | historic | Eduard Pulvermann | missing |  |  |
+| 4442 | historic | Franz Max Rappolt | missing |  |  |
+| 4444 | historic | Fritz Rappolt | missing |  |  |
+| 4445 | historic | Charlotte Rappolt geb. Ehrlich | missing |  |  |
+| 4472 | historic | Friedrich Stern | missing |  |  |
+| 4473 | historic | Mathilde Stern geb. Grünebaum | missing |  |  |
+| 4474 | historic | Dr. Robert Bachmann | missing |  |  |
+| 4476 | historic | Nelly Juda | missing |  |  |
+| 4509 | historic | way/132694139 | missing |  |  |
+| 4532 | historic | Hertha Lindenberg geb. Caro | missing |  |  |
+| 4533 | historic | Hugo Heimann | missing |  |  |
+| 4575 | boathouse | way/132906178 | missing |  |  |
+| 4610 | historic | Anna Hertz geb. Seligmann | missing |  |  |
+| 4618 | historic | way/61985159 | missing |  |  |
+| 4632 | historic | way/61964871 | missing |  |  |
+| 4640 | historic | way/61964855 | missing |  |  |
+| 4649 | historic | Walter Heinemann | missing |  |  |
+| 4671 | historic | Johanna Fränkel geb. Bleier | missing |  |  |
+| 4673 | historic | Ellen Haas | missing |  |  |
+| 4674 | historic | Charlotte Haas geb. Fürst | missing |  |  |
+| 4674 | historic | Pauline Fürst geb. Flaschner | missing |  |  |
+| 4681 | historic | Felix William Hess | missing |  |  |
+| 4688 | historic | Clara Nordheim | missing |  |  |
+| 4688 | historic | Moritz Nordheim | missing |  |  |
+| 4690 | historic | Yvonne Mewes | missing |  |  |
+| 4699 | historic | Elsbet Flora Götz | missing |  |  |
+| 4704 | bridge | Streekbrücke | generic | c02-bridge-road-concrete |  |
+| 4705 | historic | Friederike Agnes Götz geb. Falk | missing |  |  |
+| 4726 | historic | Rike Martha Münden geb. Heymann | missing |  |  |
+| 4726 | historic | Daniel Münden | missing |  |  |
+| 4726 | historic | Gerhard Münden | missing |  |  |
+| 4757 | historic | Anna Lehmann | missing |  |  |
+| 4759 | historic | Clara Lehmann | missing |  |  |
+| 4759 | historic | Dr. Berthold Jungmann | missing |  |  |
+| 4776 | historic | Olga Joseph | missing |  |  |
+| 4776 | historic | Rosa Seidler geb. Blumenreich | missing |  |  |
+| 4777 | historic | way/61964933 | missing |  |  |
+| 4779 | historic | Paul Salomon | missing |  |  |
+| 4781 | historic | Lucie Salomon geb. Königswerther | missing |  |  |
+| 4782 | historic | Emil Wolff | missing |  |  |
+| 4798 | historic | Frieda Elias | missing |  |  |
+| 4808 | historic | Dr. Edgar Franck | missing |  |  |
+| 4829 | historic | Walter Rosenberg | missing |  |  |
+| 4830 | historic | Ruth Rosenberg geb. Kayser | missing |  |  |
+| 4831 | historic | Evelyn Rosenberg | missing |  |  |
+| 4846 | historic | Hermine Hecht | missing |  |  |
+| 4847 | historic | Ernst Rudolf Reiss | missing |  |  |
+| 4847 | historic | Marie May Reiss geb. Lazarus | missing |  |  |
+| 4848 | historic | Elisabeth Lazarus geb. May | missing |  |  |
+| 4848 | historic | Ingeborg Reiss | missing |  |  |
+| 4861 | historic | Gerhard Markus Gottschalk | missing |  |  |
+| 4861 | historic | Kurt Gottschalk | missing |  |  |
+| 4861 | historic | Klaus Brodrecht | missing |  |  |
+| 4869 | historic | way/61964881 | missing |  |  |
+| 4888 | historic | Manfred Olschewitz | missing |  |  |
+| 4889 | historic | Brunhilde Olschewitz geb. Henner | missing |  |  |
+| 4889 | historic | Charlotte Rosenbacher geb. Bendix | missing |  |  |
+| 4903 | historic | Mathilde Ascher | missing |  |  |
+| 4959 | historic | Ferdinand Rosenstern | missing |  |  |
+| 4959 | historic | Otto Edgar Rosenstern | missing |  |  |
+| 4960 | historic | Elsa Rosenstern geb. Lewandowsky | missing |  |  |
+| 4963 | historic | Hamburger Gedenktafel - György Ligeti | missing |  |  |
+| 4964 | historic | Dr. John Rittmeister | missing |  |  |
+| 4965 | historic | Katharina Cohn geb. Aufrecht | missing |  |  |
+| 4966 | historic | Edith Singer | missing |  |  |
+| 4966 | historic | Katharine Tradelius geb. Lappe | missing |  |  |
+| 4993 | historic | Johanna Rappolt | missing |  |  |
+| 4993 | historic | Paul Rappolt | missing |  |  |
+| 5004 | historic | Helene Weishut geb. van Osten | missing |  |  |
+| 5005 | historic | Gisela Friedheim geb. Leimdörfer | missing |  |  |
+| 5027 | historic | Rudolf Ladewig | missing |  |  |
+| 5027 | historic | Annemarie Ladewig | missing |  |  |
+| 5027 | historic | Heinemann David | missing |  |  |
+| 5028 | historic | Dora David geb. Rosenbaum | missing |  |  |
+| 5057 | historic | way/41376316 | missing |  |  |
+| 5064 | historic | Louise Hess geb. Mecklenburg | missing |  |  |
+| 5073 | historic | Elisabeth Rebecca Vogel geb.Wolf | missing |  |  |
+| 5088 | historic | Adolf Maass | missing |  |  |
+| 5089 | historic | Käthe Maass geb. Elsbach | missing |  |  |
+| 5112 | historic | Edith Stoppelmann geb. Koppel | missing |  |  |
+| 5113 | historic | Gerhard Stoppelmann | missing |  |  |
+| 5150 | historic | Paul Löwenthal | missing |  |  |
+| 5170 | historic | Max Bernstein | missing |  |  |
+| 5170 | historic | way/41376999 | missing |  |  |
+| 5170 | historic | way/41377214 | missing |  |  |
+| 5188 | historic | Hagedorn-Gedenkstein | missing |  |  |
+| 5202 | historic | Ilka Feis geb. Hess | missing |  |  |
+| 5205 | bridge | Krugkoppelbrücke | authored | r-123-krugkoppel-bridge |  |
+| 5223 | historic | Erna Simon | missing |  |  |
+| 5275 | historic | Robert Kugelmann | missing |  |  |
+| 5276 | historic | Anna Maria Kugelmann geb. Wolff | missing |  |  |
+| 5276 | historic | Erwin Kugelmann | missing |  |  |
+| 5277 | historic | Maria von Platen-Hallermund geb. Kugelmann | missing |  |  |
+| 5322 | historic | Ivan Fontheim | missing |  |  |
+| 5323 | historic | Laura Mathilde Fontheim geb. Drucker | missing |  |  |
+| 5359 | historic | way/41791766 | missing |  |  |
+| 5384 | historic | Heinrich-Heine-Denkmal | missing |  |  |
+| 5522 | historic | Betty von der Heydt geb. Krim | missing |  |  |
+| 5522 | historic | Auguste Peine geb. Graf | missing |  |  |
+| 5522 | historic | Adolf Peine | missing |  |  |
+| 5523 | historic | Wally Simon geb. Peine | missing |  |  |
+| 5524 | historic | William Simon | missing |  |  |
+| 5598 | historic | way/41395996 | missing |  |  |
+| 5664 | historic | way/60948376 | missing |  |  |
+| 5665 | historic | way/60948388 | missing |  |  |
+| 5869 | rowing-club | Bootshaus Landesinstitut für Lehrerbildung | missing |  |  |
+| 5915 | historic | way/41413539 | missing |  |  |
+| 5954 | rowing-club | Ruder-Gesellschaft HANSA | missing |  |  |
+| 5978 | worship | Imam-Ali-Moschee | missing |  |  |
+| 6056 | historic | Wilhelm Sander | missing |  |  |
+| 6056 | historic | Max Nathan | missing |  |  |
+| 6279 | historic | Gästehaus des Senats | missing |  |  |
+| 6718 | historic | way/41457452 | missing |  |  |
+| 7386 | historic | Dr. Kurt Lisser | missing |  |  |
+| 7414 | historic | Regiments-Kriegerdenkmal 1870/71 des Infanterie-Regiments | missing |  |  |
+| 7414 | historic | Fontenay-Denkmal | missing |  |  |
+| 8213 | historic | Dr. Martin-Heinrich Corten | missing |  |  |
+| 8213 | historic | Franziska Corten geb. Schönfeld | missing |  |  |
+| 8213 | historic | Rosa Corten | missing |  |  |
+| 8213 | historic | Regina Teichner | missing |  |  |
+| 8213 | historic | Dr. Max Abel | missing |  |  |
+| 8213 | rowing-club | Ruder-Club Favorite Hammonia | missing |  |  |
+| 8213 | rowing-club | Der Hamburger und Germania Ruder Club | missing |  |  |
+
+## 140 Alphen aan den Rijn - Aarkanaal
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | rowing-club | RV Alphen | missing |  |  |
+| 2155 | worship | Aarkerk | missing |  |  |
+| 2213 | bridge | Kerkweg | typed | c05-bridge-bascule |  |
+| 4641 | bridge | Schilkerweg | typed | c05-bridge-bascule |  |
+| 6107 | bridge | Oude Nieuwveenseweg | typed | c05-bridge-bascule |  |
+| 11355 | tower | node/599655604 | missing |  |  |
+| 12779 | tower | node/599519610 | missing |  |  |
+| 12786 | tower | node/599519611 | missing |  |  |
+| 13199 | tower | node/599519609 | missing |  |  |
+
+## 141 House of Wines
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 60 | boathouse | Marietta College Boathouse | generic | d-osm-residential-small |  |
+| 119 | boathouse | way/914517825 | generic | d-osm-residential-small |  |
+| 4200 | tower | way/1133544090 | generic | d-osm-residential-small |  |
+| 5782 | historic | node/13698488508 | missing |  |  |
+| 5788 | historic | Grindstone - Washington Co. Quarry | missing |  |  |
+| 10531 | historic | In Memory of James F. Dunn 1950-2001 | typed | d-osm-industrial-small |  |
+| 10815 | historic | Merydith House | generic | d-osm-residential-small |  |
+| 10830 | historic | "The Vanishing Steam Age" Steam Boat "W. P. Snyder, Jr." | generic | d-osm-residential-small |  |
+| 10847 | historic | way/772764918 | generic | d-osm-residential-small |  |
+| 10863 | historic | Campus Martius | generic | d-osm-residential-small |  |
+| 10873 | historic | Marietta Flood History Markers | generic | d-osm-residential-small |  |
+| 10876 | historic | W. P. Snyder Jr. | generic | d-osm-residential-small |  |
+| 10895 | attraction | Rufus Putnam House | generic | d-osm-residential-small |  |
+| 10900 | historic | The Towboat W. P. Snyder Jr. | generic | d-osm-residential-small |  |
+| 10926 | attraction | Valley Gem Sternwheeler | generic | d-osm-residential-small |  |
+| 10938 | bridge | Washington Street Bridge | generic | c10-bridge-cable-stayed |  |
+| 11023 | historic | Larchmont | typed | d-osm-house-small | 0 |
+| 11050 | historic | node/8713619131 | generic | d-osm-residential-small |  |
+| 11236 | historic | Pratt-McGrirr House | generic | d-osm-residential-small |  |
+| 11256 | historic | node/7212954901 | typed | d-osm-house-small | 0 |
+| 11257 | historic | node/7212954902 | typed | d-osm-house-small | 0 |
+| 11311 | historic | node/8713398852 | generic | d-osm-residential-small |  |
+| 11311 | historic | Marietta Bicentennial Time Capsule | generic | d-osm-residential-small |  |
+| 11311 | historic | Memorial to the Start Westward | generic | d-osm-residential-small |  |
+| 11311 | historic | Bicentennial Pavillon | generic | d-osm-residential-small |  |
+| 11311 | historic | The Holden House / The Shipman House | typed | d-osm-house-small | 0 |
+| 11311 | historic | Start Westward Monument | generic | d-osm-residential-small |  |
+| 11311 | historic | Buckley House | typed | d-osm-residential-small | 0 |
+| 11311 | historic | Veteran's Memorial | missing |  |  |
 
 ## 142 Charles River - DeWolfe to Soldiers Field Rev F
 
@@ -1200,6 +1961,42 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4085 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
 | 4257 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
 | 4927 | historic | Cambridge Cemetery | missing |  |  |
+
+## 143 Hudson Champlain Head Race
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | State Highway 29 | authored | r-143-route-29-schuylerville-bridge |  |
+
+## 146 Thyro
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 316 | tower | node/1503357053 | missing |  |  |
+| 845 | tower | node/1503357050 | missing |  |  |
+| 1016 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
+| 2328 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+
+## 147 Thyro Andersom
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1533 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+| 2846 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
+| 3016 | tower | node/1503357050 | missing |  |  |
+| 3546 | tower | node/1503357053 | missing |  |  |
+
+## 149 Thyro - Titanenbokaal
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 27 | rowing-club | E.R.V. Thyro | authored | r-146-thyro-boathouse |  |
+
+## 154 Head of the Red
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4376 | tower | node/11096173310 | generic | d-osm-residential-small |  |
 
 ## 229 Seekonk R - TOTS II Course
 
