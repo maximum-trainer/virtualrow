@@ -131,11 +131,12 @@ const mulberry32 = (seed: number): (() => number) => {
 };
 
 /**
- * FR1 — draw lanes 1..n for up to six entrants. The same race id and the
- * same entrants always draw the same lanes, wherever it runs.
+ * #1431 (RR-15b) FR3 — the draw order 1..n of any number of entrants (a head
+ * race's start order). The same race id and the same entrants always draw
+ * the same order, wherever it runs.
  */
-export const drawLanes = (entrantIds: readonly string[], raceId: string): ReadonlyMap<string, number> => {
-  const ids = [...new Set(entrantIds)].sort().slice(0, MAX_LANES);
+export const drawOrder = (entrantIds: readonly string[], raceId: string): ReadonlyMap<string, number> => {
+  const ids = [...new Set(entrantIds)].sort();
   const rand = mulberry32(hashSeed(raceId));
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -143,6 +144,14 @@ export const drawLanes = (entrantIds: readonly string[], raceId: string): Readon
   }
   return new Map(ids.map((id, i) => [id, i + 1]));
 };
+
+/**
+ * FR1 — draw lanes 1..n for up to six entrants, reproducibly. #1431 FR3 —
+ * more than MAX_LANES is refused (null), never cut short: a seventh crew
+ * races in a heat (`regatta.ts`), it is not dropped by the draw.
+ */
+export const drawLanes = (entrantIds: readonly string[], raceId: string): ReadonlyMap<string, number> | null =>
+  new Set(entrantIds).size > MAX_LANES ? null : drawOrder(entrantIds, raceId);
 
 /**
  * Sideways offsets (metres, lane 1 most negative) for `lanes` lanes on water

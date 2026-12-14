@@ -12,6 +12,7 @@ import {
   clampGoInterval,
   isFlyingStart,
   drawLanes,
+  drawOrder,
   failsSustained,
   SUSTAINED_WINDOW_S,
   headStartOffsetSeconds,
@@ -54,6 +55,8 @@ export interface CrewEntry {
    * it (the presence wire shape, validated by the Worker); opaque here.
    */
   readonly appearance?: unknown;
+  /** #1431 (RR-15b) FR2 — a round of an event: the lane the previous round earned. */
+  readonly presetLane?: number | null;
 }
 
 /** #1407 FR1 — the stroke a crew last reported, at server time `atMs`. */
@@ -258,7 +261,16 @@ export const startRace = (
   if (s.goAtMs !== null) return s;
   const anyReady = s.crews.some((c) => isReady(c, connected));
   const racing = (c: CrewState): boolean => !anyReady || isReady(c, connected);
-  const draw = drawLanes(s.crews.filter(racing).map((c) => c.id), s.raceId);
+  const field = s.crews.filter(racing);
+  // #1431 (RR-15b) FR2 — a round of an event comes with its lanes drawn by the previous round.
+  const preset = s.kind === 'regatta' && field.length > 0 && field.every((c) => typeof c.presetLane === 'number');
+  const draw = preset
+    ? new Map(field.map((c) => [c.id, c.presetLane ?? 0]))
+    : s.kind === 'regatta'
+      ? drawLanes(field.map((c) => c.id), s.raceId)
+      : drawOrder(field.map((c) => c.id), s.raceId);
+  // #1431 FR3 — more crews than lanes is refused, never cut short.
+  if (draw === null) return s;
   const crews = s.crews.map((c): CrewState => {
     if (!racing(c)) return { ...c, lane: null, startOrder: null, outcome: 'dns' };
     const n = draw.get(c.id) ?? null;
@@ -695,7 +707,9 @@ export const scheduledStart = (
   if (readyCrews < MIN_SCHEDULED_CREWS) {
     return { session: { ...s, scheduledAtMs: null }, events: [{ kind: 'schedule-missed', readyCrews }], started: false };
   }
-  const started = { ...startRace(s, nowMs, intervalMs, connected), scheduledAtMs: null };
+  const drawn = startRace(s, nowMs, intervalMs, connected);
+  if (drawn === s) return { session: { ...s, scheduledAtMs: null }, events: [{ kind: 'schedule-missed', readyCrews }], started: false };
+  const started = { ...drawn, scheduledAtMs: null };
   return { session: started, events: newlyDns(s, started), started: true };
 };
 
@@ -774,7 +788,10 @@ export const roomStep = (
   }
   if (input.kind === 'start') {
     if (userId !== s.hostId || s.goAtMs !== null || s.crews.length === 0 || s.abandoned) return result(s, []);
-    const started = { ...startRace(s, nowMs, input.intervalMs, connected), scheduledAtMs: null };
+    const drawn = startRace(s, nowMs, input.intervalMs, connected);
+    // #1431 FR3 — a field the lanes cannot take is not started.
+    if (drawn === s) return result(s, []);
+    const started = { ...drawn, scheduledAtMs: null };
     return result(started, newlyDns(s, started), true);
   }
   const { session, events } = applyReading(s, userId, nowMs, input.metres, input.paceSPer500, input.stroke);

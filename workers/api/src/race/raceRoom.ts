@@ -309,7 +309,15 @@ export class RaceRoom {
         pursuit: loaded.race.pursuit === 1,
         scheduledAtMs: loaded.race.state === 'open' ? loaded.race.scheduled_at_ms ?? null : null,
       },
-      loaded.entries.map((e) => ({ id: e.user_id, name: e.display_name, scullClass: e.scull_class, category: e.category, appearance: appearanceOf(e) })),
+      loaded.entries.map((e) => ({
+        id: e.user_id,
+        name: e.display_name,
+        scullClass: e.scull_class,
+        category: e.category,
+        appearance: appearanceOf(e),
+        // #1431 (RR-15b) FR2 — a round of an event rows in the lanes the previous round earned.
+        ...(loaded.race.event_id ? { presetLane: e.lane } : {}),
+      })),
     );
     // #1398 FR6 — an open race the host called off stays off.
     const reloaded = loaded.race.state === 'abandoned' ? { ...fresh, abandoned: true } : fresh;

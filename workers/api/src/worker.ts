@@ -14,6 +14,7 @@ export { RouteRoom } from './presence/routeRoom';
 export { RaceRoom } from './race/raceRoom';
 import { refuseSocket } from './race/raceRoom';
 import { RACE_ID, createRace, getRace, joinRace, listOpenRaces } from './race/races';
+import { advanceEvent, createEvent, drawEvent, enterEvent, getEvent } from './race/events';
 import { deleteMembership, getMembership, getTable, putMembership, submitEntry } from './rankings';
 
 export interface Env {
@@ -86,6 +87,8 @@ async function handleHealth(env: Env): Promise<Response> {
 const PROFILE_ROUTE = /^\/api\/profile\/([a-z]+)$/;
 const TOKENS_ROUTE = /^\/api\/tokens\/([a-z0-9]+)$/;
 const RACE_ROUTE = /^\/api\/races(?:\/([0-9a-f-]{36}))?(\/entries|\/ws)?$/;
+// #1431 (RR-15b) — regatta events: heats, semi-finals and finals.
+const EVENT_ROUTE = /^\/api\/events(?:\/([0-9a-f-]{36}))?(\/entries|\/draw|\/advance)?$/;
 
 /** #1430 (RR-15a) FR2 — tell a scheduled race's room about it, so its alarm is set before anyone connects. */
 async function pokeScheduledRoom(rooms: DurableObjectNamespace, created: Response): Promise<void> {
@@ -221,6 +224,23 @@ export function createHandler(deps: HandlerDeps) {
         }
         return res;
       }
+      return new Response('Method Not Allowed', { status: 405 });
+    }
+
+    // #1431 (RR-15b) — regatta events: signed-in rowers only, like races.
+    const eventMatch = EVENT_ROUTE.exec(url.pathname);
+    if (eventMatch) {
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const now = deps.now();
+      const userId = await upsertUser(env.DB, athlete, now);
+      const eventId = eventMatch[1];
+      const sub = eventMatch[2];
+      if (!eventId && !sub && request.method === 'POST') return createEvent(env.DB, userId, request, now);
+      if (eventId && !sub && request.method === 'GET') return getEvent(env.DB, userId, eventId);
+      if (eventId && sub === '/entries' && request.method === 'POST') return enterEvent(env.DB, userId, athlete.name, eventId, request, now);
+      if (eventId && sub === '/draw' && request.method === 'POST') return drawEvent(env.DB, userId, eventId, now);
+      if (eventId && sub === '/advance' && request.method === 'POST') return advanceEvent(env.DB, userId, eventId, now);
       return new Response('Method Not Allowed', { status: 405 });
     }
 
