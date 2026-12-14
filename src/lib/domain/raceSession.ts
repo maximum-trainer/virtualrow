@@ -14,6 +14,7 @@ import {
   headStartOffsetSeconds,
   interpolatedFinish,
   markCrossings,
+  averageSpeed,
   observeStart,
   standings,
   startPhase,
@@ -74,6 +75,10 @@ export interface CrewState extends CrewEntry {
   marks: number[];
   /** #1407 FR1 — the stroke of the last accepted reading. */
   stroke: CrewStroke | null;
+  /** #1408 (RR-11) FR1 — average speed over the accepted samples, ~3 s. */
+  speedMps: number;
+  /** #1408 FR1 — server time of the last accepted sample. */
+  sampleAtMs: number | null;
 }
 
 export interface RaceSession {
@@ -129,6 +134,8 @@ export const newSession = (
     underReview: false,
     marks: [],
     stroke: null,
+    speedMps: 0,
+    sampleAtMs: null,
   })),
 });
 
@@ -148,6 +155,8 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
     underReview: c.underReview ?? false,
     marks: c.marks ?? [],
     stroke: c.stroke ?? null,
+    speedMps: c.speedMps ?? 0,
+    sampleAtMs: c.sampleAtMs ?? null,
   })),
 });
 
@@ -309,6 +318,8 @@ export const applyReading = (
     // #1405 FR1 — the time at every 250 m mark this reading carried the crew past.
     marks: [...crew.marks, ...markCrossings(crew.last, sample, s.distanceM, crew.marks.length)],
     stroke: stroke ? { ...stroke, atMs: nowMs } : crew.stroke,
+    speedMps: averageSpeed(crew.speedMps, crew.last, sample),
+    sampleAtMs: nowMs,
   };
   if (sample.metres >= s.distanceM) {
     const finish = interpolatedFinish(crew.last ? [crew.last, sample] : [sample], s.distanceM) ?? sample.t;
@@ -342,6 +353,10 @@ export interface CrewSnapshot {
   underReview: boolean;
   /** #1407 FR1 — the crew's last reported stroke, null before one. */
   stroke: CrewStroke | null;
+  /** #1408 (RR-11) FR1 — average speed (~3 s), 0 once finished. */
+  speedMps: number;
+  /** #1408 FR1 — server time of the sample `metres` came from. */
+  sampleAtMs: number | null;
   /** #1407 FR2 — the crew's kit; only on a snapshot that carries kits (a new socket, a new entry). */
   appearance?: unknown;
 }
@@ -384,6 +399,8 @@ export const snapshot = (
     connected: connected === undefined || connected.has(c.id),
     underReview: c.underReview,
     stroke: c.stroke,
+    speedMps: c.finishSeconds !== null || c.outcome !== null ? 0 : c.speedMps,
+    sampleAtMs: c.sampleAtMs,
     ...(options.appearance && c.appearance !== undefined && c.appearance !== null ? { appearance: c.appearance } : {}),
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;

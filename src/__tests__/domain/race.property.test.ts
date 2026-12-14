@@ -17,6 +17,7 @@ import {
   interpolatedFinish,
   laneOffsets,
   markCrossings,
+  averageSpeed,
   HEAD_MARK_INTERVAL_M,
   lanesThatFit,
   courseWaterWidthM,
@@ -454,3 +455,33 @@ describe('#1405 (RR-08) head-race order on time, not metres', () => {
   });
 });
 
+
+describe('averageSpeed (#1408 RR-11 FR1)', () => {
+  it('holds a constant speed exactly, is never negative, and ignores a sample out of order', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0.5, max: 8, noNaN: true }),
+        fc.array(fc.double({ min: 0.2, max: 3, noNaN: true }), { minLength: 1, maxLength: 30 }),
+        (v, gaps) => {
+          let t = 0;
+          let last = { t: 0, metres: 0 };
+          let speed = 0;
+          for (const g of gaps) {
+            t += g;
+            const s = { t, metres: v * t };
+            speed = averageSpeed(speed, last, s);
+            last = s;
+          }
+          return Math.abs(speed - v) < 1e-6;
+        },
+      ),
+    );
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 10, noNaN: true }), fc.double({ min: -100, max: 100, noNaN: true }), (prev, m) =>
+        averageSpeed(prev, { t: 5, metres: 50 }, { t: 6, metres: m }) >= 0,
+      ),
+    );
+    expect(averageSpeed(3, { t: 5, metres: 10 }, { t: 5, metres: 20 })).toBe(3);
+    expect(averageSpeed(3, null, { t: 1, metres: 4 })).toBe(0);
+  });
+});

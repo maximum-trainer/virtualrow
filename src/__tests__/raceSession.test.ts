@@ -1,6 +1,6 @@
 // #1143 — the live race state machine the RaceRoom runs (FR1–FR5).
 import { describe, expect, it } from 'vitest';
-import { applyReading, checkDeadlines, newSession, nextDeadlineMs, raceClosesAtMs, roomStep, snapshot, startRace, START_LEAD_MS, type RaceSession } from '../lib/domain/raceSession';
+import { applyReading, checkDeadlines, newSession, nextDeadlineMs, raceClosesAtMs, roomStep, snapshot, startRace, START_LEAD_MS, upgradeSession, type RaceSession } from '../lib/domain/raceSession';
 
 const crews = [
   { id: 'a', name: 'Ada', scullClass: 'M1x', category: 'F' },
@@ -312,5 +312,29 @@ describe('#1407 (RR-10) stroke and kit relayed to the other crews', () => {
     const s = newSession({ raceId: 'r', kind: 'regatta', distanceM: 2000, handicaps: false, hostId: 'h' }, [{ id: 'a', name: 'Ada', scullClass: null, category: null, appearance: kit }]);
     expect(snapshot(s, 0).crews[0]!.appearance).toBeUndefined();
     expect(snapshot(s, 0, undefined, { appearance: true }).crews[0]!.appearance).toEqual(kit);
+  });
+});
+
+describe('#1408 (RR-11) FR1 — the room keeps each crew\'s speed', () => {
+  it('averages the accepted samples over ~3 s and sends it with the sample\'s server time', () => {
+    const s = startRace(base(), 0);
+    const go = s.goAtMs!;
+    let t = applyReading(s, 'a', go - 100, 0, null).session;
+    for (let i = 1; i <= 10; i += 1) t = applyReading(t, 'a', go + i * 1000, 4.5 * i, 111).session;
+    const crew = t.crews.find((c) => c.id === 'a')!;
+    expect(crew.speedMps).toBeCloseTo(4.5, 6);
+    const snap = snapshot(t, go + 10_500).crews.find((c) => c.id === 'a')!;
+    expect(snap.speedMps).toBeCloseTo(4.5, 6);
+    expect(snap.sampleAtMs).toBe(go + 10_000);
+    expect(snapshot(t, go + 10_500).crews.find((c) => c.id === 'b')!.sampleAtMs).toBeNull();
+  });
+
+  it('an old session in a Durable Object is upgraded with no speed yet', () => {
+    const s = startRace(base(), 0);
+    const old: Partial<RaceSession['crews'][number]> = { ...s.crews[0]! };
+    delete old.speedMps;
+    delete old.sampleAtMs;
+    const up = upgradeSession({ ...s, crews: [old as RaceSession['crews'][number]] });
+    expect(up.crews[0]).toMatchObject({ speedMps: 0, sampleAtMs: null });
   });
 });
