@@ -9,53 +9,53 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 3 authored, 13 typed, 33 generic, 49 missing.
+Totals: 13 authored, 294 typed, 191 generic, 318 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | course | name | authored | typed | generic | missing |
 |---|---|---|---|---|---|
-| 1 | Quinsig South to North | no bundle or no coverage yet | | | |
-| 3 | Tail of the Lake | no bundle or no coverage yet | | | |
-| 4 | Head of the Lake | no bundle or no coverage yet | | | |
-| 5 | Quinsig S to N with gates - Quinsig South to North | no bundle or no coverage yet | | | |
-| 6 | Upper Charles Cut to Dam - Upper Charles - Cut to Dam | no bundle or no coverage yet | | | |
-| 7 | Upper Charles Cut to Dam w gates - Upper Charles - Cut to Dam | no bundle or no coverage yet | | | |
-| 8 | Brno - Prygl Rokle - Sirka | no bundle or no coverage yet | | | |
-| 9 | Brno - Prygl Sirka - Rokle | no bundle or no coverage yet | | | |
-| 11 | Brno - Prygl 2k | no bundle or no coverage yet | | | |
-| 12 | Brno - Prygl first 1k | no bundle or no coverage yet | | | |
-| 13 | Brno - Prygl second 1k | no bundle or no coverage yet | | | |
-| 14 | Prague - Primatorky 1k | no bundle or no coverage yet | | | |
-| 15 | Delaware Lambertville 202 to Bridge Street | no bundle or no coverage yet | | | |
-| 17 | Piestany | no bundle or no coverage yet | | | |
-| 18 | Munich Regatta | no bundle or no coverage yet | | | |
-| 19 | Munich 1k | no bundle or no coverage yet | | | |
-| 21 | Naarden - 500m | no bundle or no coverage yet | | | |
-| 22 | Vets HORR - Mortlake to Putney | no bundle or no coverage yet | | | |
-| 23 | The Boat Race - Championship Course | no bundle or no coverage yet | | | |
-| 24 | Textile River Regatta Course | no bundle or no coverage yet | | | |
-| 25 | Merrimack Chase | no bundle or no coverage yet | | | |
-| 26 | Quinsigmond Snake Regatta | no bundle or no coverage yet | | | |
-| 28 | Naarden - 1k | no bundle or no coverage yet | | | |
-| 29 | Naarden - Clubkampioenschappen | no bundle or no coverage yet | | | |
-| 30 | Trafford RC 1000m Time Trial | no bundle or no coverage yet | | | |
-| 32 | Schuylkill 400m Dash | no bundle or no coverage yet | | | |
-| 35 | Nottingham Regatta Lake 1k | no bundle or no coverage yet | | | |
-| 36 | Turin Silver Skiff | no bundle or no coverage yet | | | |
-| 37 | Dorney 2k | no bundle or no coverage yet | | | |
-| 41 | Potomac R - Roos Is Southbound | no bundle or no coverage yet | | | |
-| 42 | Potomac R - Roos Is Northbound | no bundle or no coverage yet | | | |
-| 43 | Wien Regattastrecke Neue Donau 1km | no bundle or no coverage yet | | | |
-| 44 | Carnegie Lake 1k | no bundle or no coverage yet | | | |
-| 47 | Potomac R - Scullers Head | no bundle or no coverage yet | | | |
+| 1 | Quinsig South to North | 3 | 0 | 3 | 0 |
+| 3 | Tail of the Lake | 0 | 0 | 5 | 0 |
+| 4 | Head of the Lake | 0 | 2 | 15 | 5 |
+| 5 | Quinsig S to N with gates - Quinsig South to North | 3 | 1 | 4 | 0 |
+| 6 | Upper Charles Cut to Dam - Upper Charles - Cut to Dam | 0 | 0 | 2 | 4 |
+| 7 | Upper Charles Cut to Dam w gates - Upper Charles - Cut to Dam | 0 | 0 | 2 | 4 |
+| 8 | Brno - Prygl Rokle - Sirka | 0 | 0 | 1 | 0 |
+| 9 | Brno - Prygl Sirka - Rokle | 0 | 0 | 1 | 0 |
+| 11 | Brno - Prygl 2k | 0 | 0 | 1 | 0 |
+| 12 | Brno - Prygl first 1k | 0 | 0 | 0 | 0 |
+| 13 | Brno - Prygl second 1k | 0 | 0 | 1 | 0 |
+| 14 | Prague - Primatorky 1k | 1 | 93 | 19 | 5 |
+| 15 | Delaware Lambertville 202 to Bridge Street | 1 | 1 | 1 | 0 |
+| 17 | Piestany | 0 | 1 | 0 | 0 |
+| 18 | Munich Regatta | 0 | 0 | 5 | 2 |
+| 19 | Munich 1k | 0 | 0 | 3 | 1 |
+| 21 | Naarden - 500m | 0 | 0 | 0 | 1 |
+| 22 | Vets HORR - Mortlake to Putney | 0 | 4 | 5 | 53 |
+| 23 | The Boat Race - Championship Course | 0 | 2 | 1 | 59 |
+| 24 | Textile River Regatta Course | 0 | 0 | 1 | 0 |
+| 25 | Merrimack Chase | 0 | 0 | 2 | 1 |
+| 26 | Quinsigmond Snake Regatta | 1 | 1 | 4 | 0 |
+| 28 | Naarden - 1k | 0 | 1 | 0 | 0 |
+| 29 | Naarden - Clubkampioenschappen | 0 | 2 | 5 | 11 |
+| 30 | Trafford RC 1000m Time Trial | 0 | 0 | 1 | 0 |
+| 32 | Schuylkill 400m Dash | 0 | 2 | 1 | 1 |
+| 35 | Nottingham Regatta Lake 1k | 0 | 0 | 12 | 4 |
+| 36 | Turin Silver Skiff | 0 | 19 | 11 | 10 |
+| 37 | Dorney 2k | 0 | 0 | 0 | 1 |
+| 41 | Potomac R - Roos Is Southbound | 0 | 9 | 2 | 5 |
+| 42 | Potomac R - Roos Is Northbound | 0 | 9 | 2 | 5 |
+| 43 | Wien Regattastrecke Neue Donau 1km | 0 | 0 | 0 | 34 |
+| 44 | Carnegie Lake 1k | 0 | 0 | 0 | 0 |
+| 47 | Potomac R - Scullers Head | 0 | 2 | 5 | 3 |
 | 48 | Potomac R - Key to 14th St | no bundle or no coverage yet | | | |
-| 49 | Potomac R - 14th St to Key | no bundle or no coverage yet | | | |
-| 50 | Prygl 6k | no bundle or no coverage yet | | | |
-| 51 | Uherské Hradiště | no bundle or no coverage yet | | | |
+| 49 | Potomac R - 14th St to Key | 0 | 2 | 6 | 5 |
+| 50 | Prygl 6k | 0 | 0 | 1 | 0 |
+| 51 | Uherské Hradiště | 0 | 1 | 7 | 9 |
 | 53 | Kalfje - Hoop | 0 | 3 | 2 | 48 |
-| 56 | WRMR - NBP | no bundle or no coverage yet | | | |
-| 57 | Head of Prague | no bundle or no coverage yet | | | |
+| 56 | WRMR - NBP | 0 | 0 | 0 | 0 |
+| 57 | Head of Prague | 1 | 129 | 29 | 46 |
 | 58 | Hodonin 1k | no bundle or no coverage yet | | | |
 | 61 | HOCR Rev C - HOCR with gates | no bundle or no coverage yet | | | |
 | 66 | Charles River GPS Speed Order - DeWolfe to Soldiers Field | no bundle or no coverage yet | | | |
@@ -182,6 +182,694 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 273 | Twentekanaal 1km | no bundle or no coverage yet | | | |
 | 276 | 2026 RCRC Gold Skiff V2 | no bundle or no coverage yet | | | |
 
+## 1 Quinsig South to North
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2152 | boathouse | way/217232568 | generic | d-osm-residential-small |  |
+| 3025 | worship | St Anne's Roman Catholic Church | generic | d-osm-residential-small |  |
+| 3728 | tower | node/5623269158 | generic | d-osm-residential-small |  |
+| 4904 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+| 5281 | bridge | way/1346288858 | authored | r-116-i290-lake-bridge |  |
+| 5324 | bridge | way/1346288855 | authored | r-116-i290-lake-bridge |  |
+
+## 3 Tail of the Lake
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | boathouse | way/194311350 | generic | d-osm-residential-small |  |
+| 204 | rowing-club | Lake Union Crew | generic | d-osm-residential-small |  |
+| 754 | tower | way/425465783 | generic | d-osm-residential-small |  |
+| 754 | tower | way/449626310 | generic | d-osm-residential-small |  |
+| 754 | tower | way/449626314 | generic | d-osm-residential-small |  |
+
+## 4 Head of the Lake
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | MV Skansonia | generic | d-osm-residential-small |  |
+| 0 | rowing-club | College Club Seattle | generic | d-osm-residential-small |  |
+| 198 | bridge | Ship Canal Bridge | generic | c09-bridge-suspension-road |  |
+| 272 | rowing-club | George Pocock Memorial Rowing Center | generic | d-osm-residential-small |  |
+| 278 | boathouse | George Pocock Memorial Rowing Center | generic | d-osm-residential-medium | 0 |
+| 405 | tower | way/1306030748 | generic | d-osm-residential-small |  |
+| 515 | boathouse | way/615156118 | generic | d-osm-residential-small | 0.3 |
+| 535 | boathouse | way/615156114 | generic | d-osm-residential-small | 0.3 |
+| 541 | boathouse | way/615156112 | generic | d-osm-residential-small |  |
+| 551 | boathouse | way/615156117 | generic | d-osm-residential-small | 0.3 |
+| 573 | boathouse | way/1019086555 | generic | d-osm-residential-small | 0.3 |
+| 597 | boathouse | way/615156110 | generic | d-osm-residential-small | 0.3 |
+| 606 | boathouse | way/1019086553 | generic | d-osm-residential-small | 0.3 |
+| 847 | boathouse | way/615156126 | generic | d-osm-residential-small |  |
+| 1000 | worship | The Church of Jesus Christ of Latter-day Saints | typed | d-osm-church-small |  |
+| 1457 | historic | Efficiency | missing |  |  |
+| 1460 | historic | Faith | missing |  |  |
+| 1461 | historic | Territorial University Columns | missing |  |  |
+| 1463 | historic | Industry | missing |  |  |
+| 1466 | historic | Loyalty | missing |  |  |
+| 1662 | tower | node/683705273 | typed | d-osm-industrial-small |  |
+| 1955 | boathouse | Conibear Shellhouse Annex | generic | d-osm-residential-small |  |
+
+## 5 Quinsig S to N with gates - Quinsig South to North
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2876 | boathouse | way/217232568 | generic | d-osm-residential-small |  |
+| 3665 | tall-building | Lakeshore Condos | typed | d-osm-residential-large | 0 |
+| 3930 | bridge | Boston Worcester Turnpike | generic | c02-bridge-road-concrete |  |
+| 3988 | boathouse | way/214163377 | generic | d-osm-residential-small |  |
+| 4430 | tower | node/12282322751 | generic | d-osm-residential-small |  |
+| 5741 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+| 6099 | bridge | way/1346288858 | authored | r-116-i290-lake-bridge |  |
+| 6146 | bridge | way/1346288855 | authored | r-116-i290-lake-bridge |  |
+
+## 6 Upper Charles Cut to Dam - Upper Charles - Cut to Dam
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1719 | tower | node/4796548920 | generic | d-osm-residential-small |  |
+| 1856 | historic | way/185915399 | missing |  |  |
+| 2061 | worship | Beth Eden Baptist Church | generic | d-osm-residential-small |  |
+| 2552 | historic | General Nathaniel P. Banks | missing |  |  |
+| 2552 | historic | node/12700774197 | missing |  |  |
+| 2552 | historic | Veterans Circle of Remembrance | missing |  |  |
+
+## 7 Upper Charles Cut to Dam w gates - Upper Charles - Cut to Dam
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1889 | tower | node/4796548920 | generic | d-osm-residential-small |  |
+| 2049 | historic | way/185915399 | missing |  |  |
+| 2103 | bridge | Prospect Street | generic | c02-bridge-road-concrete |  |
+| 2771 | historic | General Nathaniel P. Banks | missing |  |  |
+| 2804 | historic | node/12700774197 | missing |  |  |
+| 2820 | historic | Veterans Circle of Remembrance | missing |  |  |
+
+## 8 Brno - Prygl Rokle - Sirka
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2363 | rowing-club | TJ Lodní sporty Brno | generic | d-osm-residential-small |  |
+
+## 9 Brno - Prygl Sirka - Rokle
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 470 | historic | Brněnská přehrada - památník Františka Šikuly | generic | d-osm-residential-small |  |
+
+## 11 Brno - Prygl 2k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1826 | historic | Brněnská přehrada - památník Františka Šikuly | generic | d-osm-residential-small |  |
+
+## 13 Brno - Prygl second 1k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 460 | rowing-club | TJ Lodní sporty Brno | generic | d-osm-residential-small |  |
+
+## 14 Prague - Primatorky 1k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 12 | tower | node/5110110718 | generic | d-osm-residential-large | 0 |
+| 104 | worship | svatý Vavřinec | generic | d-osm-residential-small | 0 |
+| 112 | historic | node/13470629464 | generic | d-osm-house-small |  |
+| 124 | historic | základy knížecí akropole | generic | d-osm-house-small |  |
+| 135 | historic | Libušina lázeň | generic | d-osm-house-small |  |
+| 141 | historic | node/4429512304 | generic | d-osm-house-small |  |
+| 160 | historic | svatý Vojtěch | generic | d-osm-residential-small | 0 |
+| 160 | historic | Kaple sv. Václava | generic | d-osm-residential-small | 0 |
+| 166 | historic | node/5282230828 | generic | d-osm-house-small |  |
+| 176 | historic | Čertův sloup | generic | d-osm-residential-small | 0 |
+| 178 | historic | zbytky zdiva románského mostu | typed | d-osm-church-medium | 0 |
+| 180 | historic | Vyšehradské hradby | typed | d-osm-church-large | 0 |
+| 180 | historic | Vyšehrad | typed | d-osm-church-large | 0 |
+| 182 | historic | Němcová Božena | typed | d-osm-residential-small | 0.3 |
+| 184 | historic | základy knížecí akropole | generic | d-osm-residential-small | 0 |
+| 185 | historic | Švabinský Max | typed | d-osm-church-large | 0 |
+| 187 | historic | Heyduk Adolf | typed | d-osm-residential-small | 0.3 |
+| 189 | historic | Purkyně Karel | typed | d-osm-church-medium | 0 |
+| 189 | historic | Frič Josef Václav | typed | d-osm-residential-small | 0.3 |
+| 191 | historic | Neruda Jan | missing |  |  |
+| 193 | historic | Památník kněžím, řeholníkům a řeholnicím | typed | d-osm-church-medium | 0 |
+| 197 | historic | zbytky portálu barokní zbrojnice | generic | d-osm-residential-small | 0 |
+| 200 | historic | Mocker Josef | typed | d-osm-church-medium | 0 |
+| 200 | historic | Třebízský Václav Beneš | typed | d-osm-church-large | 0 |
+| 203 | tall-building | way/460016967 | typed | d-osm-church-large | 0 |
+| 209 | historic | Smetana Bedřich | missing |  |  |
+| 212 | worship | svatý Petr a Pavel | typed | d-osm-church-medium | 0 |
+| 213 | historic | Burian Emil František | typed | d-osm-church-medium | 0 |
+| 217 | historic | Slavín | typed | d-osm-residential-small | 0 |
+| 218 | historic | Eliška Přemyslovna | generic | d-osm-residential-small | 0 |
+| 219 | attraction | Vyšehrad | typed | d-osm-church-medium | 0 |
+| 219 | historic | Nezval Víťězslav | typed | d-osm-church-large | 0 |
+| 220 | historic | Peroutka Ferdinand | typed | d-osm-church-medium | 0 |
+| 221 | attraction | Slavín | typed | d-osm-residential-small | 0 |
+| 222 | historic | Čapek Josef | typed | d-osm-residential-small | 0 |
+| 223 | historic | Horáková Milada | typed | d-osm-church-medium | 0 |
+| 223 | historic | node/14083650418 | typed | d-osm-residential-small | 0 |
+| 224 | historic | node/14083654517 | typed | d-osm-residential-small | 0 |
+| 225 | historic | Purkyně Jan Evangelista | typed | d-osm-church-medium | 0 |
+| 228 | historic | Mařák Julius | typed | d-osm-church-medium | 0 |
+| 229 | historic | node/14083649956 | typed | d-osm-church-medium | 0 |
+| 230 | historic | Bass Eduard | typed | d-osm-church-small |  |
+| 231 | historic | Kainar Josef | typed | d-osm-church-small |  |
+| 232 | historic | Ančerl Karel | typed | d-osm-church-medium | 0 |
+| 234 | historic | Hanka Václav | typed | d-osm-church-medium | 0 |
+| 234 | historic | Závada Vilém | typed | d-osm-church-medium | 0 |
+| 235 | historic | Pešek Ladislav | typed | d-osm-church-medium | 0 |
+| 236 | historic | Klos Elmar | typed | d-osm-church-small |  |
+| 237 | historic | Hálek Vítězslav | typed | d-osm-church-large | 0 |
+| 238 | historic | svatá Ludmila | generic | d-osm-residential-small | 0 |
+| 238 | worship | way/459551122 | generic | d-osm-residential-small | 0 |
+| 240 | historic | Hrob nadace Život umělce | typed | d-osm-church-medium | 0 |
+| 240 | historic | Kašpar Adolf | typed | d-osm-church-medium | 0 |
+| 240 | historic | Šámal Přemysl | typed | d-osm-church-medium | 0 |
+| 241 | historic | Menhir | typed | d-osm-residential-small | 0 |
+| 242 | historic | Štěpán Pavel | typed | d-osm-church-medium | 0 |
+| 242 | historic | Slavík Josef | typed | d-osm-church-small |  |
+| 244 | historic | Fibich Zdeněk | typed | d-osm-church-medium | 0 |
+| 244 | historic | Aleš Mikoláš | typed | d-osm-church-small |  |
+| 245 | historic | Majerník Cyprián | typed | d-osm-church-small |  |
+| 246 | historic | Brzobohatý Radoslav | typed | d-osm-church-medium | 0 |
+| 247 | historic | Kohout Jára | typed | d-osm-church-medium | 0 |
+| 248 | historic | Čapek Karel | typed | d-osm-church-small |  |
+| 249 | historic | Rieger František Ladislav | typed | d-osm-church-small |  |
+| 249 | historic | Sucharda Stanislav | typed | d-osm-church-medium | 0 |
+| 249 | historic | Bican Josef | typed | d-osm-church-medium | 0 |
+| 251 | historic | Chittussi Antonín | typed | d-osm-church-small |  |
+| 252 | historic | Teige Karel | typed | d-osm-church-small |  |
+| 252 | historic | relation/422681 | typed | d-osm-residential-small | 0 |
+| 253 | historic | Wiehl Antonín | typed | d-osm-church-small |  |
+| 254 | historic | node/13470622487 | typed | d-osm-residential-small | 0 |
+| 255 | historic | Burian Vlasta | typed | d-osm-church-small |  |
+| 255 | historic | Mácha Karel Hynek | typed | d-osm-church-small |  |
+| 257 | historic | svatý Šebestián | generic | d-osm-residential-small | 0 |
+| 258 | historic | Hrubín František | typed | d-osm-church-small |  |
+| 258 | historic | Heyrovský Jaroslav | typed | d-osm-residential-small | 0 |
+| 259 | historic | Henner Kamil | typed | d-osm-church-small |  |
+| 261 | historic | Matuška Waldemar | typed | d-osm-church-small |  |
+| 263 | historic | Rössler-Ořovský Josef | typed | d-osm-church-small |  |
+| 263 | worship | hřbitovní kaple a kapitulní hrobka | typed | d-osm-church-small |  |
+| 264 | historic | Ráž Vladimír | typed | d-osm-church-small |  |
+| 268 | historic | Svojsík Antonín B. | typed | d-osm-residential-small | 0 |
+| 270 | historic | relation/422909 | typed | d-osm-residential-small | 0 |
+| 271 | historic | Schulz Josef | typed | d-osm-residential-small | 0 |
+| 271 | historic | A. B. Svojsik | typed | d-osm-residential-small | 0 |
+| 272 | historic | Otto Jan | typed | d-osm-residential-small | 0 |
+| 277 | historic | Čech Svatopluk | typed | d-osm-residential-small | 0 |
+| 279 | historic | relation/422910 | typed | d-osm-residential-small | 0 |
+| 280 | historic | node/12843743542 | typed | d-osm-residential-small | 0 |
+| 282 | historic | Dvořák Antonín | typed | d-osm-residential-small | 0 |
+| 282 | historic | Preiss Jaroslav | typed | d-osm-residential-small | 0 |
+| 283 | historic | Jan Krejčí | typed | d-osm-residential-small | 0 |
+| 283 | historic | Blachut Beno | typed | d-osm-residential-small | 0 |
+| 320 | historic | node/14083660292 | typed | d-osm-residential-small | 0 |
+| 348 | historic | Václav Štulc | generic | d-osm-residential-medium | 0 |
+| 366 | historic | svatý Václav | missing |  |  |
+| 497 | historic | Olga Munková | authored | r-14-vysehrad-basilica-on-rock |  |
+| 558 | bridge | Železniční most | typed | c03-bridge-truss-steel |  |
+| 598 | historic | Champion Bicycle J. Kohout Smíchov | typed | d-osm-commercial-large | 0 |
+| 600 | historic | Na paměť podskalských plavců - vorařů | generic | d-osm-residential-medium | 0 |
+| 679 | historic | node/13471013919 | typed | d-osm-residential-large | 0 |
+| 704 | historic | node/13471013326 | typed | d-osm-residential-large | 0 |
+| 748 | historic | node/13470989646 | typed | d-osm-residential-medium | 0 |
+| 756 | historic | Pamětní deska spolku Vltavan v Praze | typed | d-osm-residential-large | 0 |
+| 808 | tower | node/1276837856 | missing |  |  |
+| 817 | historic | Pamětní deska Hynka Mejzlíka | generic | d-osm-residential-large | 0 |
+| 836 | historic | Prof. Jaroslav Heyrovský | typed | d-osm-residential-medium | 0 |
+| 842 | historic | Josef Lada | typed | d-osm-residential-large | 0 |
+| 846 | historic | node/13471014278 | typed | d-osm-residential-large | 0 |
+| 917 | historic | node/13471012339 | typed | d-osm-residential-large | 0 |
+| 918 | historic | Pamětní deska Karla Bacílka | typed | d-osm-residential-large | 0 |
+| 951 | historic | node/13471012496 | typed | d-osm-residential-large | 0 |
+| 952 | historic | node/13471012623 | typed | d-osm-residential-large | 0 |
+| 967 | historic | node/13471010742 | typed | d-osm-residential-large | 0 |
+| 972 | historic | Jiří Wolker | typed | d-osm-residential-medium | 0 |
+| 972 | historic | node/6993692886 | missing |  |  |
+| 972 | historic | node/14083652478 | typed | d-osm-residential-medium | 0 |
+| 972 | historic | Praha svým vítězným synům | typed | d-osm-residential-medium | 0 |
+
+## 15 Delaware Lambertville 202 to Bridge Street
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 41 | bridge | New Hope-Lambertville Toll Bridge | generic | c10-bridge-cable-stayed |  |
+| 1739 | historic | Amwell Lodge No. 12 | typed | d-osm-commercial-medium | 0 |
+| 1742 | bridge | New Hope-Lambertville Bridge | authored | r-15-new-hope-lambertville-truss-bridge |  |
+
+## 17 Piestany
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 867 | rowing-club | Veslársky klub Sĺňava Piešťany | typed | d-osm-residential-small | 0 |
+
+## 18 Munich Regatta
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | tower | Startturm | generic | d-osm-residential-small |  |
+| 508 | tower | 500m Turm | generic | d-osm-residential-small |  |
+| 1009 | tower | 1000m Turm | generic | d-osm-residential-small |  |
+| 1508 | tower | 1500m Turm | generic | d-osm-residential-small |  |
+| 1557 | rowing-club | Regattastrecke Oberschleißheim | missing |  |  |
+| 1582 | rowing-club | Regattastrecke Oberschleißheim | missing |  |  |
+| 2009 | tower | Zielturm | generic | d-osm-residential-small |  |
+
+## 19 Munich 1k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | tower | 1000m Turm | generic | d-osm-residential-small |  |
+| 500 | tower | 1500m Turm | generic | d-osm-residential-small |  |
+| 574 | rowing-club | Regattastrecke Oberschleißheim | missing |  |  |
+| 1022 | tower | Zielturm | generic | d-osm-residential-small |  |
+
+## 21 Naarden - 500m
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 503 | historic | "Forever in our thoughts" | missing |  |  |
+
+## 22 Vets HORR - Mortlake to Putney
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Chiswick Bridge | generic | c02-bridge-road-concrete |  |
+| 23 | historic | University Stone | missing |  |  |
+| 181 | tower | way/1287004505 | missing |  |  |
+| 548 | worship | St Mary Magdalen RC Church | missing |  |  |
+| 551 | worship | St Mary the Virgin | missing |  |  |
+| 562 | historic | Burton Mausoleum | missing |  |  |
+| 1051 | worship | St Michael And All Angels | missing |  |  |
+| 1137 | bridge | Barnes Bridge | typed | c04-bridge-rail-girder |  |
+| 1173 | historic | Ninette de Valois | typed | d-osm-house-small | 0 |
+| 1200 | historic | Gustav Holst | typed | d-osm-house-medium | 0 |
+| 1241 | rowing-club | Emanuel School Boat Club | generic | d-osm-residential-small | 0 |
+| 1257 | rowing-club | Barnes Bridge Ladies Rowing Club | generic | d-osm-residential-small | 0 |
+| 1257 | boathouse | way/506064617 | missing |  |  |
+| 1258 | rowing-club | Cygnet Rowing Club | generic | d-osm-residential-small | 0 |
+| 1609 | historic | King's House Sports Ground | missing |  |  |
+| 2585 | worship | Chiswick Parish Church | missing |  |  |
+| 2740 | historic | Alexander Pope | missing |  |  |
+| 3212 | historic | A P Herbert | missing |  |  |
+| 3236 | historic | Emery Walker | missing |  |  |
+| 3260 | historic | Edward Johnston | missing |  |  |
+| 3319 | worship | Parish church of St Peter | missing |  |  |
+| 3417 | historic | John Colet statue | missing |  |  |
+| 3472 | rowing-club | Sons of the Thames Rowing Club | missing |  |  |
+| 3493 | tower | Race Box | generic | d-osm-residential-small |  |
+| 3534 | historic | Eric Ravilious | missing |  |  |
+| 3559 | boathouse | Latymer Boathouse | missing |  |  |
+| 3652 | rowing-club | Boat House | missing |  |  |
+| 3700 | worship | way/115596284 | missing |  |  |
+| 3724 | historic | Thomas James Cobden-Sanderson | missing |  |  |
+| 3823 | worship | way/115596288 | missing |  |  |
+| 3899 | rowing-club | Furnivall Sculling Club | missing |  |  |
+| 3942 | rowing-club | Auriol Kensington Rowing Club | missing |  |  |
+| 3986 | historic | George Devine | missing |  |  |
+| 4064 | bridge | way/38526078 | typed | c06-bridge-foot-suspension |  |
+| 4071 | attraction | Hammersmith bridge | missing |  |  |
+| 4281 | historic | Lancelot 'Capability' Brown | missing |  |  |
+| 4286 | rowing-club | Fulham Reach Boat Club | missing |  |  |
+| 5241 | historic | Steve Fairbairn Memorial | missing |  |  |
+| 5726 | rowing-club | Barn Elms Boathouse | missing |  |  |
+| 6243 | boathouse | Imperial College Boat Club | missing |  |  |
+| 6274 | boathouse | Thames Rowing Club | missing |  |  |
+| 6306 | boathouse | Vesta Rowing Club | missing |  |  |
+| 6323 | rowing-club | Ranelagh Sailing Club | missing |  |  |
+| 6329 | rowing-club | Westminster School Boat Club | missing |  |  |
+| 6346 | rowing-club | Crabtree Boat Club | missing |  |  |
+| 6354 | rowing-club | Dulwich College Boat Club | missing |  |  |
+| 6364 | historic | The Stables | missing |  |  |
+| 6364 | rowing-club | HSBC Rowing Club | missing |  |  |
+| 6375 | rowing-club | King's College School Boat Club | missing |  |  |
+| 6383 | boathouse | London Rowing Club Annex | missing |  |  |
+| 6437 | historic | Fulham Palace | missing |  |  |
+| 6456 | worship | Fulham Palace Chapel | missing |  |  |
+| 6500 | rowing-club | Putney High School Boat Club | missing |  |  |
+| 6642 | historic | J. R. Ackerley | missing |  |  |
+| 6697 | historic | Spanish Civil War memorial | missing |  |  |
+| 6697 | historic | University Boat Race Stone | missing |  |  |
+| 6697 | historic | node/6681870409 | missing |  |  |
+| 6697 | historic | Fred Russell | missing |  |  |
+| 6697 | worship | All Saints Church | missing |  |  |
+| 6697 | worship | St Mary the Virgin Putney | missing |  |  |
+| 6697 | historic | way/901397235 | missing |  |  |
+| 6697 | historic | All Saints Fulham war memorial | missing |  |  |
+
+## 23 The Boat Race - Championship Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Spanish Civil War memorial | missing |  |  |
+| 0 | historic | University Boat Race Stone | missing |  |  |
+| 0 | historic | node/6681870409 | missing |  |  |
+| 0 | historic | Fred Russell | missing |  |  |
+| 0 | worship | St Mary the Virgin Putney | missing |  |  |
+| 0 | historic | All Saints Fulham war memorial | missing |  |  |
+| 0 | worship | All Saints Church | missing |  |  |
+| 0 | historic | way/901397235 | missing |  |  |
+| 54 | historic | J. R. Ackerley | missing |  |  |
+| 197 | rowing-club | Putney High School Boat Club | missing |  |  |
+| 241 | worship | Fulham Palace Chapel | missing |  |  |
+| 260 | historic | Fulham Palace | missing |  |  |
+| 314 | boathouse | London Rowing Club Annex | missing |  |  |
+| 322 | rowing-club | King's College School Boat Club | missing |  |  |
+| 332 | historic | The Stables | missing |  |  |
+| 332 | rowing-club | HSBC Rowing Club | missing |  |  |
+| 343 | rowing-club | Dulwich College Boat Club | missing |  |  |
+| 351 | rowing-club | Crabtree Boat Club | missing |  |  |
+| 368 | rowing-club | Westminster School Boat Club | missing |  |  |
+| 374 | rowing-club | Ranelagh Sailing Club | missing |  |  |
+| 391 | boathouse | Vesta Rowing Club | missing |  |  |
+| 423 | boathouse | Thames Rowing Club | missing |  |  |
+| 453 | boathouse | Imperial College Boat Club | missing |  |  |
+| 971 | rowing-club | Barn Elms Boathouse | missing |  |  |
+| 1455 | historic | Steve Fairbairn Memorial | missing |  |  |
+| 2410 | rowing-club | Fulham Reach Boat Club | missing |  |  |
+| 2416 | historic | Lancelot 'Capability' Brown | missing |  |  |
+| 2623 | bridge | way/292738369 | typed | c06-bridge-foot-suspension |  |
+| 2625 | attraction | Hammersmith bridge | missing |  |  |
+| 2711 | historic | George Devine | missing |  |  |
+| 2754 | rowing-club | Auriol Kensington Rowing Club | missing |  |  |
+| 2798 | rowing-club | Furnivall Sculling Club | missing |  |  |
+| 2874 | worship | way/115596288 | missing |  |  |
+| 2973 | historic | Thomas James Cobden-Sanderson | missing |  |  |
+| 2997 | worship | way/115596284 | missing |  |  |
+| 3045 | rowing-club | Boat House | missing |  |  |
+| 3138 | boathouse | Latymer Boathouse | missing |  |  |
+| 3162 | historic | Eric Ravilious | missing |  |  |
+| 3204 | tower | Race Box | missing |  |  |
+| 3225 | rowing-club | Sons of the Thames Rowing Club | missing |  |  |
+| 3280 | historic | John Colet statue | missing |  |  |
+| 3377 | worship | Parish church of St Peter | missing |  |  |
+| 3437 | historic | Edward Johnston | missing |  |  |
+| 3461 | historic | Emery Walker | missing |  |  |
+| 3484 | historic | A P Herbert | missing |  |  |
+| 3956 | historic | Alexander Pope | missing |  |  |
+| 4112 | worship | Chiswick Parish Church | missing |  |  |
+| 5088 | historic | King's House Sports Ground | missing |  |  |
+| 5439 | rowing-club | Cygnet Rowing Club | missing |  |  |
+| 5439 | boathouse | way/506064617 | missing |  |  |
+| 5440 | rowing-club | Barnes Bridge Ladies Rowing Club | missing |  |  |
+| 5455 | rowing-club | Emanuel School Boat Club | missing |  |  |
+| 5497 | historic | Gustav Holst | missing |  |  |
+| 5524 | historic | Ninette de Valois | missing |  |  |
+| 5555 | bridge | Barnes Bridge | typed | c04-bridge-rail-girder |  |
+| 5646 | worship | St Michael And All Angels | missing |  |  |
+| 6135 | historic | Burton Mausoleum | missing |  |  |
+| 6146 | worship | St Mary the Virgin | missing |  |  |
+| 6149 | worship | St Mary Magdalen RC Church | missing |  |  |
+| 6516 | tower | way/1287004505 | missing |  |  |
+| 6674 | historic | University Stone | missing |  |  |
+| 6697 | bridge | Chiswick Bridge | generic | c02-bridge-road-concrete |  |
+
+## 24 Textile River Regatta Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4853 | bridge | Rourke Bridge | generic | c02-bridge-road-concrete |  |
+
+## 25 Merrimack Chase
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1084 | bridge | way/9072041 | generic | c02-bridge-road-concrete |  |
+| 1129 | bridge | way/9072042 | generic | c10-bridge-cable-stayed |  |
+| 3645 | historic | Harold R. Rafton Memorial | missing |  |  |
+
+## 26 Quinsigmond Snake Regatta
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1355 | boathouse | way/217232568 | generic | d-osm-residential-small |  |
+| 2112 | tall-building | Lakeshore Condos | typed | d-osm-residential-large | 0 |
+| 2364 | bridge | Boston Worcester Turnpike | generic | c02-bridge-road-concrete |  |
+| 2422 | boathouse | way/214163377 | generic | d-osm-residential-small |  |
+| 2870 | tower | node/12282322751 | generic | d-osm-residential-small |  |
+| 4156 | rowing-club | Donahue Rowing Center | authored | r-115-donahue-rowing-center |  |
+
+## 28 Naarden - 1k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 193 | tower | node/599539895 | typed | d-osm-commercial-small |  |
+
+## 29 Naarden - Clubkampioenschappen
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 196 | tower | node/599641498 | missing |  |  |
+| 236 | bridge | Flevolijn | typed | c04-bridge-rail-girder |  |
+| 348 | tower | node/599539937 | missing |  |  |
+| 601 | bridge | way/438180382 | generic | c02-bridge-road-concrete |  |
+| 710 | bridge | way/481432320 | generic | c02-bridge-road-concrete |  |
+| 961 | bridge | way/272388188 | generic | c02-bridge-road-concrete |  |
+| 2246 | tower | node/599539895 | missing |  |  |
+| 2611 | bridge | way/7035181 | generic | c02-bridge-road-concrete |  |
+| 3064 | tower | node/599539892 | missing |  |  |
+| 3418 | bridge | way/990870676 | typed | c06-bridge-foot-suspension |  |
+| 4029 | tower | node/599641574 | missing |  |  |
+| 4029 | tower | node/599641576 | missing |  |  |
+| 4029 | tower | node/599641577 | missing |  |  |
+| 4030 | tower | node/599539888 | missing |  |  |
+| 4030 | tower | node/599539889 | missing |  |  |
+| 4031 | tower | node/599539883 | missing |  |  |
+| 4031 | tower | node/599539884 | missing |  |  |
+| 4048 | bridge | Meerstraat | generic | c02-bridge-road-concrete |  |
+
+## 30 Trafford RC 1000m Time Trial
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Park Road | generic | c02-bridge-road-concrete |  |
+
+## 32 Schuylkill 400m Dash
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 52 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
+| 188 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
+| 277 | historic | John B. Kelly | missing |  |  |
+| 404 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
+
+## 35 Nottingham Regatta Lake 1k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 783 | rowing-club | Regatta Lake | missing |  |  |
+| 870 | historic | node/5981892267 | missing |  |  |
+| 875 | historic | node/5981892259 | missing |  |  |
+| 877 | historic | Wayne Smith | missing |  |  |
+| 1004 | historic | Wayne Smith | generic | d-osm-residential-small |  |
+| 1004 | boathouse | way/1439423070 | generic | d-osm-residential-small |  |
+| 1004 | boathouse | way/1439423071 | generic | d-osm-residential-small |  |
+| 1004 | boathouse | way/1439423072 | generic | d-osm-residential-small |  |
+| 1004 | boathouse | Regatta Lake Receiption | generic | d-osm-residential-small |  |
+| 1004 | boathouse | University of Nottingham Boat Club | generic | d-osm-residential-small |  |
+| 1004 | boathouse | British Canoeing | generic | d-osm-residential-small |  |
+| 1004 | boathouse | Beckett School | generic | d-osm-residential-small |  |
+| 1004 | boathouse | way/1439423077 | generic | d-osm-residential-small |  |
+| 1004 | boathouse | GB Rowing Performance Academy | generic | d-osm-residential-small |  |
+| 1004 | boathouse | Nottinghamshire County Rowing Associatation | generic | d-osm-residential-small |  |
+| 1004 | boathouse | way/1439423081 | generic | d-osm-residential-small |  |
+
+## 36 Turin Silver Skiff
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | node/9122466419 | missing |  |  |
+| 0 | historic | Umberto Cagni | generic | d-osm-residential-small | 0.3 |
+| 0 | rowing-club | Canottieri Armida | generic | d-osm-residential-small |  |
+| 0 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
+| 230 | worship | Cappella di Santa Chiara | typed | d-osm-church-small |  |
+| 477 | worship | way/1536011943 | typed | d-osm-church-small |  |
+| 955 | bridge | way/1447752298 | typed | c06-bridge-foot-suspension |  |
+| 1349 | historic | Lastra commemorativa ai caduti del Pilonetto | generic | d-osm-residential-small |  |
+| 1639 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 3579 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
+| 7546 | historic | Colonna del Centenario | missing |  |  |
+| 7547 | tall-building | way/660934947 | typed | d-osm-residential-large | 0 |
+| 7554 | tall-building | way/660934946 | typed | d-osm-residential-large | 0 |
+| 7603 | tall-building | way/660934945 | typed | d-osm-residential-large | 0 |
+| 7635 | tall-building | way/660934944 | typed | d-osm-residential-large | 0 |
+| 7655 | tall-building | way/660934943 | typed | d-osm-residential-large | 0 |
+| 7720 | tall-building | way/660699437 | typed | d-osm-residential-large | 0 |
+| 7725 | tall-building | way/660699438 | typed | d-osm-residential-large | 0 |
+| 7843 | historic | Autiere d'Italia | missing |  |  |
+| 8517 | historic | node/11029492150 | generic | d-osm-residential-small |  |
+| 8579 | historic | node/10142667877 | missing |  |  |
+| 8626 | historic | All'Esercito Polacco | missing |  |  |
+| 8901 | worship | Chiesa di San Giovanni Battista | typed | d-osm-church-small |  |
+| 9102 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 9515 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
+| 9528 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
+| 9605 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
+| 9742 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
+| 9785 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
+| 9974 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
+| 10179 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
+| 10185 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
+| 10245 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
+| 10284 | attraction | Panchina degli innamorati | missing |  |  |
+| 10294 | historic | node/3374713718 | generic | d-osm-residential-small |  |
+| 10367 | historic | Al 3° Alpini | missing |  |  |
+| 10387 | historic | Cesare Battisti | missing |  |  |
+| 10689 | historic | node/13283078251 | missing |  |  |
+| 10689 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
+| 10689 | historic | Società Promotrice delle Belle Arti | generic | d-osm-residential-small |  |
+
+## 37 Dorney 2k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1186 | rowing-club | Dorney Lake | missing |  |  |
+
+## 41 Potomac R - Roos Is Southbound
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 75 | tall-building | way/156723057 | typed | d-osm-residential-large | 0 |
+| 114 | tall-building | Potomac Tower | typed | d-osm-commercial-large | 0 |
+| 166 | tall-building | Rosslyn Plaza North | typed | d-osm-commercial-large | 0 |
+| 199 | historic | Nature | missing |  |  |
+| 199 | historic | Manhood | missing |  |  |
+| 219 | tall-building | Normandy House | typed | d-osm-apartments-large | 0 |
+| 234 | tall-building | Rosslyn Plaza Building E | typed | d-osm-commercial-large | 0 |
+| 250 | historic | Youth | missing |  |  |
+| 260 | historic | Theodore Roosevelt Memorial | missing |  |  |
+| 270 | tall-building | Rosslyn Plaza Building D | typed | d-osm-commercial-large | 0 |
+| 288 | tall-building | Rosslyn Plaza Building C | typed | d-osm-commercial-large | 0 |
+| 300 | tall-building | London House | typed | d-osm-apartments-large | 0 |
+| 323 | bridge | way/30908590 | typed | c06-bridge-foot-suspension |  |
+| 324 | historic | The State | missing |  |  |
+| 794 | bridge | Theodore Roosevelt Memorial Bridge | generic | c02-bridge-road-concrete |  |
+| 859 | bridge | Theodore Roosevelt Memorial Bridge | generic | c02-bridge-road-concrete |  |
+
+## 42 Potomac R - Roos Is Northbound
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 44 | bridge | Theodore Roosevelt Memorial Bridge | generic | c02-bridge-road-concrete |  |
+| 95 | bridge | Theodore Roosevelt Memorial Bridge | generic | c02-bridge-road-concrete |  |
+| 595 | bridge | way/30908590 | typed | c06-bridge-foot-suspension |  |
+| 595 | historic | The State | missing |  |  |
+| 618 | tall-building | London House | typed | d-osm-apartments-large | 0 |
+| 631 | tall-building | Rosslyn Plaza Building C | typed | d-osm-commercial-large | 0 |
+| 649 | tall-building | Rosslyn Plaza Building D | typed | d-osm-commercial-large | 0 |
+| 659 | historic | Theodore Roosevelt Memorial | missing |  |  |
+| 669 | historic | Youth | missing |  |  |
+| 684 | tall-building | Rosslyn Plaza Building E | typed | d-osm-commercial-large | 0 |
+| 700 | tall-building | Normandy House | typed | d-osm-apartments-large | 0 |
+| 720 | historic | Nature | missing |  |  |
+| 720 | historic | Manhood | missing |  |  |
+| 752 | tall-building | Rosslyn Plaza North | typed | d-osm-commercial-large | 0 |
+| 805 | tall-building | Potomac Tower | typed | d-osm-commercial-large | 0 |
+| 844 | tall-building | way/156723057 | typed | d-osm-residential-large | 0 |
+
+## 43 Wien Regattastrecke Neue Donau 1km
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | node/6563676482 | missing |  |  |
+| 0 | historic | node/6563727517 | missing |  |  |
+| 0 | historic | node/6563727518 | missing |  |  |
+| 0 | historic | node/6563727519 | missing |  |  |
+| 0 | historic | node/6563727520 | missing |  |  |
+| 0 | historic | node/6563727521 | missing |  |  |
+| 0 | historic | node/6563727522 | missing |  |  |
+| 0 | rowing-club | way/258319289 | missing |  |  |
+| 4 | historic | node/6563676483 | missing |  |  |
+| 9 | historic | node/9366715726 | missing |  |  |
+| 33 | historic | node/9366715729 | missing |  |  |
+| 68 | historic | node/9366715725 | missing |  |  |
+| 240 | historic | node/6563676474 | missing |  |  |
+| 240 | historic | node/6563676479 | missing |  |  |
+| 251 | historic | node/6563676478 | missing |  |  |
+| 259 | historic | node/6563676477 | missing |  |  |
+| 265 | historic | node/6563676476 | missing |  |  |
+| 268 | historic | node/6563676475 | missing |  |  |
+| 285 | historic | node/13674469364 | missing |  |  |
+| 307 | historic | node/6563676480 | missing |  |  |
+| 313 | historic | node/6563676481 | missing |  |  |
+| 320 | historic | node/6563676473 | missing |  |  |
+| 371 | historic | node/13674469363 | missing |  |  |
+| 378 | historic | node/13674469362 | missing |  |  |
+| 452 | historic | node/6563676470 | missing |  |  |
+| 461 | historic | node/6563676471 | missing |  |  |
+| 484 | historic | node/6563676468 | missing |  |  |
+| 494 | historic | node/6563676472 | missing |  |  |
+| 597 | historic | node/9366715734 | missing |  |  |
+| 709 | historic | node/9366715752 | missing |  |  |
+| 759 | historic | node/9366715753 | missing |  |  |
+| 763 | historic | node/8375973772 | missing |  |  |
+| 991 | rowing-club | way/258317432 | missing |  |  |
+| 1007 | attraction | Alter Schiffsanker | missing |  |  |
+
+## 47 Potomac R - Scullers Head
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2565 | historic | Bay-Eva Castle | missing |  |  |
+| 2842 | historic | North Highlands Pet Memorial | missing |  |  |
+| 3594 | rowing-club | Potomac Boat Club | generic | d-osm-residential-small |  |
+| 3679 | bridge | Francis Scott Key Bridge | generic | c02-bridge-road-concrete |  |
+| 4362 | tower | node/14081309292 | generic | d-osm-residential-small |  |
+| 4734 | boathouse | Thompson Boat Center | generic | d-osm-residential-small | 0 |
+| 4744 | attraction | Lock 0 | missing |  |  |
+| 4798 | tall-building | Watergate West | typed | d-osm-apartments-large | 0 |
+| 5115 | tall-building | John F. Kennedy Center for the Performing Arts | typed | d-osm-residential-large | 0 |
+| 5448 | bridge | Theodore Roosevelt Memorial Bridge | generic | c10-bridge-cable-stayed |  |
+
+## 49 Potomac R - 14th St to Key
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 36 | historic | Air Mail Marker | missing |  |  |
+| 569 | historic | Lyndon B. Johnson Memorial | missing |  |  |
+| 1510 | historic | Arlington Memorial Bridge | missing |  |  |
+| 1525 | bridge | Arlington Memorial Bridge | generic | c10-bridge-cable-stayed |  |
+| 1637 | historic | Watergate Steps | missing |  |  |
+| 2188 | bridge | Theodore Roosevelt Memorial Bridge | generic | c10-bridge-cable-stayed |  |
+| 2580 | tall-building | John F. Kennedy Center for the Performing Arts | typed | d-osm-residential-large | 0 |
+| 2897 | tall-building | Watergate West | typed | d-osm-apartments-large | 0 |
+| 2952 | attraction | Lock 0 | missing |  |  |
+| 2994 | boathouse | Thompson Boat Center | generic | d-osm-residential-small | 0 |
+| 3294 | tower | node/14081309292 | generic | d-osm-residential-small |  |
+| 3843 | historic | node/358960253 | generic | d-osm-residential-small |  |
+| 3843 | rowing-club | Potomac Boat Club | generic | d-osm-residential-small |  |
+
+## 50 Prygl 6k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2493 | historic | Brněnská přehrada - památník Františka Šikuly | generic | d-osm-residential-small |  |
+
+## 51 Uherské Hradiště
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 2715 | bridge | way/1364252755 | generic | c02-bridge-road-concrete |  |
+| 4562 | bridge | way/1364252759 | generic | c02-bridge-road-concrete |  |
+| 4963 | tower | node/5985953166 | generic | d-osm-residential-small |  |
+| 5745 | bridge | way/1364252762 | generic | c02-bridge-road-concrete |  |
+| 5984 | historic | Josef Horák | missing |  |  |
+| 5984 | historic | node/13470620532 | missing |  |  |
+| 5984 | historic | node/13470627383 | missing |  |  |
+| 5984 | historic | node/13470627434 | missing |  |  |
+| 5984 | historic | node/13470922298 | generic | d-osm-residential-small | 0.3 |
+| 5984 | historic | node/13470989626 | generic | d-osm-residential-small | 0.3 |
+| 5984 | historic | node/13471011958 | missing |  |  |
+| 5984 | historic | node/13471012443 | missing |  |  |
+| 5984 | historic | Antonín Pachl | typed | d-osm-house-small | 0.3 |
+| 5984 | historic | node/14050687578 | missing |  |  |
+| 5984 | rowing-club | Veslařský klub MORÁVIA | missing |  |  |
+| 5984 | worship | way/40621731 | generic | d-osm-residential-small | 0.3 |
+| 5984 | worship | Zvěstování Panny Marie | missing |  |  |
+
 ## 53 Kalfje - Hoop
 
 | m along | kind | name | quality | model | height error m |
@@ -239,6 +927,216 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4159 | tower | node/599590706 | missing |  |  |
 | 4159 | rowing-club | Roeivereniging De Hoop | missing |  |  |
 | 4159 | worship | Arrahman | missing |  |  |
+
+## 57 Head of Prague
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Pomník obětem 1945 Karel Špirk | missing |  |  |
+| 0 | historic | node/13471012304 | missing |  |  |
+| 9 | worship | Panna Marie Bolestná | missing |  |  |
+| 21 | bridge | way/26226905 | typed | c06-bridge-foot-suspension |  |
+| 31 | historic | node/6003407091 | missing |  |  |
+| 37 | historic | node/13482653926 | missing |  |  |
+| 150 | historic | obětem Květen 1945 | typed | d-osm-residential-medium | 0 |
+| 276 | worship | Sbor ČCE Praha-Braník | generic | d-osm-residential-small | 0.3 |
+| 439 | historic | node/13471012564 | generic | d-osm-residential-small |  |
+| 603 | tower | node/1276841814 | generic | d-osm-residential-small |  |
+| 688 | rowing-club | Veslařský klub Bohemians Praha | typed | d-osm-residential-medium | 0 |
+| 705 | historic | node/13471011612 | typed | d-osm-apartments-medium | 0 |
+| 722 | historic | node/14079539688 | typed | d-osm-apartments-medium | 0 |
+| 760 | historic | node/14079594403 | generic | d-osm-residential-small |  |
+| 769 | historic | Jaroslav Smutný | typed | d-osm-house-medium | 0 |
+| 810 | historic | Karel Klinger | missing |  |  |
+| 811 | historic | František Klinger | missing |  |  |
+| 827 | historic | Karel Klinger | missing |  |  |
+| 829 | historic | František Klinger | missing |  |  |
+| 854 | historic | Panna Maria Svatohorská | typed | d-osm-house-small | 0.3 |
+| 872 | historic | node/9425719766 | typed | d-osm-house-small | 0.3 |
+| 892 | historic | node/7012510025 | typed | d-osm-church-small |  |
+| 926 | worship | svatý Filip a Jakub | typed | d-osm-church-small |  |
+| 950 | historic | svatý Jan Nepomucký | typed | d-osm-church-small |  |
+| 954 | historic | node/8065205151 | typed | d-osm-church-small |  |
+| 981 | historic | 100. km elektrických drah | typed | d-osm-house-small |  |
+| 981 | historic | node/14079590426 | typed | d-osm-house-small |  |
+| 1188 | tall-building | way/379587038 | missing |  |  |
+| 1226 | boathouse | way/1569685835 | generic | d-osm-residential-small |  |
+| 1230 | boathouse | way/1569685836 | generic | d-osm-residential-small |  |
+| 1233 | boathouse | way/1569685837 | generic | d-osm-residential-small |  |
+| 1244 | rowing-club | Veslařský klub Smíchov | typed | d-osm-residential-small | 0.3 |
+| 1288 | bridge | way/1020502661 | typed | c01-bridge-arch-masonry |  |
+| 1466 | rowing-club | Armádní sportovní centrum Dukla | generic | d-osm-residential-medium | 0 |
+| 1495 | tower | way/1154340970 | typed | d-osm-residential-large | 0 |
+| 1588 | historic | node/13909116263 | missing |  |  |
+| 1689 | rowing-club | Český veslařský klub Praha | generic | d-osm-residential-small | 0 |
+| 1788 | rowing-club | Veslařský klub Blesk | generic | d-osm-residential-small | 0 |
+| 2331 | historic | node/13471011534 | typed | d-osm-residential-medium | 0 |
+| 2338 | historic | Konrad Spitz | typed | d-osm-residential-large | 0 |
+| 2338 | historic | Berta Spitzová | typed | d-osm-residential-large | 0 |
+| 2338 | historic | Zita Hoffemannová | typed | d-osm-residential-large | 0 |
+| 2338 | historic | Arnošt Hoffmann | typed | d-osm-residential-large | 0 |
+| 2340 | historic | Kamila Leknerová | typed | d-osm-apartments-large | 0 |
+| 2343 | historic | node/13470624859 | missing |  |  |
+| 2344 | tower | way/388144512 | missing |  |  |
+| 2346 | worship | svatý Michal | missing |  |  |
+| 2352 | historic | node/14417011011 | missing |  |  |
+| 2735 | tower | node/5110110718 | typed | d-osm-residential-small | 0.3 |
+| 2828 | worship | svatý Vavřinec | missing |  |  |
+| 2836 | historic | node/13470629464 | generic | d-osm-house-small |  |
+| 2848 | historic | základy knížecí akropole | generic | d-osm-house-small |  |
+| 2859 | historic | Libušina lázeň | generic | d-osm-house-small |  |
+| 2865 | historic | node/4429512304 | generic | d-osm-house-small |  |
+| 2884 | historic | svatý Vojtěch | missing |  |  |
+| 2884 | historic | Kaple sv. Václava | missing |  |  |
+| 2890 | historic | node/5282230828 | generic | d-osm-house-small |  |
+| 2900 | historic | Čertův sloup | missing |  |  |
+| 2902 | historic | zbytky zdiva románského mostu | typed | d-osm-church-medium | 0 |
+| 2904 | historic | Vyšehradské hradby | typed | d-osm-church-large | 0 |
+| 2904 | historic | Vyšehrad | typed | d-osm-church-large | 0 |
+| 2906 | historic | Němcová Božena | missing |  |  |
+| 2908 | historic | základy knížecí akropole | generic | d-osm-residential-small | 0 |
+| 2909 | historic | Švabinský Max | typed | d-osm-church-large | 0 |
+| 2911 | historic | Heyduk Adolf | missing |  |  |
+| 2913 | historic | Purkyně Karel | typed | d-osm-church-medium | 0 |
+| 2913 | historic | Frič Josef Václav | missing |  |  |
+| 2914 | historic | Neruda Jan | missing |  |  |
+| 2917 | historic | Památník kněžím, řeholníkům a řeholnicím | typed | d-osm-church-medium | 0 |
+| 2921 | historic | zbytky portálu barokní zbrojnice | generic | d-osm-residential-small | 0 |
+| 2924 | historic | Mocker Josef | typed | d-osm-church-medium | 0 |
+| 2924 | historic | Třebízský Václav Beneš | typed | d-osm-church-large | 0 |
+| 2927 | tall-building | way/460016967 | typed | d-osm-church-large | 0 |
+| 2932 | historic | Smetana Bedřich | missing |  |  |
+| 2936 | worship | svatý Petr a Pavel | typed | d-osm-church-medium | 0 |
+| 2937 | historic | Burian Emil František | typed | d-osm-church-medium | 0 |
+| 2941 | historic | Slavín | missing |  |  |
+| 2942 | historic | Eliška Přemyslovna | generic | d-osm-residential-small | 0 |
+| 2943 | attraction | Vyšehrad | typed | d-osm-church-medium | 0 |
+| 2943 | historic | Nezval Víťězslav | typed | d-osm-church-large | 0 |
+| 2944 | historic | Peroutka Ferdinand | typed | d-osm-church-medium | 0 |
+| 2945 | attraction | Slavín | missing |  |  |
+| 2946 | historic | Čapek Josef | missing |  |  |
+| 2947 | historic | Horáková Milada | typed | d-osm-church-medium | 0 |
+| 2947 | historic | node/14083650418 | missing |  |  |
+| 2948 | historic | node/14083654517 | missing |  |  |
+| 2949 | historic | Purkyně Jan Evangelista | typed | d-osm-church-medium | 0 |
+| 2952 | historic | Mařák Julius | typed | d-osm-church-medium | 0 |
+| 2953 | historic | node/14083649956 | typed | d-osm-church-medium | 0 |
+| 2954 | historic | Bass Eduard | typed | d-osm-church-small |  |
+| 2955 | historic | Ančerl Karel | typed | d-osm-church-medium | 0 |
+| 2955 | historic | Kainar Josef | typed | d-osm-church-small |  |
+| 2958 | historic | Hanka Václav | typed | d-osm-church-medium | 0 |
+| 2958 | historic | Závada Vilém | typed | d-osm-church-medium | 0 |
+| 2958 | historic | Pešek Ladislav | typed | d-osm-church-medium | 0 |
+| 2960 | historic | Klos Elmar | typed | d-osm-church-small |  |
+| 2961 | historic | Hálek Vítězslav | typed | d-osm-church-large | 0 |
+| 2962 | historic | svatá Ludmila | generic | d-osm-residential-small | 0 |
+| 2962 | worship | way/459551122 | generic | d-osm-residential-small | 0 |
+| 2963 | historic | Šámal Přemysl | typed | d-osm-church-medium | 0 |
+| 2964 | historic | Hrob nadace Život umělce | typed | d-osm-church-medium | 0 |
+| 2964 | historic | Kašpar Adolf | typed | d-osm-church-medium | 0 |
+| 2965 | historic | Menhir | missing |  |  |
+| 2966 | historic | Štěpán Pavel | typed | d-osm-church-medium | 0 |
+| 2966 | historic | Slavík Josef | typed | d-osm-church-small |  |
+| 2968 | historic | Fibich Zdeněk | typed | d-osm-church-medium | 0 |
+| 2968 | historic | Aleš Mikoláš | typed | d-osm-church-small |  |
+| 2968 | historic | Majerník Cyprián | typed | d-osm-church-small |  |
+| 2970 | historic | Brzobohatý Radoslav | typed | d-osm-church-medium | 0 |
+| 2971 | historic | Kohout Jára | typed | d-osm-church-medium | 0 |
+| 2972 | historic | Bican Josef | typed | d-osm-church-medium | 0 |
+| 2972 | historic | Čapek Karel | typed | d-osm-church-small |  |
+| 2973 | historic | Rieger František Ladislav | typed | d-osm-church-small |  |
+| 2973 | historic | Sucharda Stanislav | typed | d-osm-church-medium | 0 |
+| 2975 | historic | Teige Karel | typed | d-osm-church-small |  |
+| 2975 | historic | Chittussi Antonín | typed | d-osm-church-small |  |
+| 2976 | historic | Wiehl Antonín | typed | d-osm-church-small |  |
+| 2976 | historic | relation/422681 | missing |  |  |
+| 2977 | historic | node/13470622487 | missing |  |  |
+| 2979 | historic | Burian Vlasta | typed | d-osm-church-small |  |
+| 2979 | historic | Mácha Karel Hynek | typed | d-osm-church-small |  |
+| 2980 | historic | svatý Šebestián | generic | d-osm-residential-small | 0 |
+| 2981 | historic | Hrubín František | typed | d-osm-church-small |  |
+| 2981 | historic | Heyrovský Jaroslav | typed | d-osm-residential-small | 0 |
+| 2983 | historic | Henner Kamil | typed | d-osm-church-small |  |
+| 2985 | historic | Matuška Waldemar | typed | d-osm-church-small |  |
+| 2987 | historic | Rössler-Ořovský Josef | typed | d-osm-church-small |  |
+| 2987 | worship | hřbitovní kaple a kapitulní hrobka | typed | d-osm-church-small |  |
+| 2988 | historic | Ráž Vladimír | typed | d-osm-church-small |  |
+| 2992 | historic | Svojsík Antonín B. | typed | d-osm-residential-small | 0 |
+| 2994 | historic | relation/422909 | typed | d-osm-residential-small | 0 |
+| 2995 | historic | Schulz Josef | typed | d-osm-residential-small | 0 |
+| 2995 | historic | Otto Jan | typed | d-osm-residential-small | 0 |
+| 2995 | historic | A. B. Svojsik | typed | d-osm-residential-small | 0 |
+| 3001 | historic | Čech Svatopluk | typed | d-osm-residential-small | 0 |
+| 3002 | historic | relation/422910 | typed | d-osm-residential-small | 0 |
+| 3004 | historic | node/12843743542 | typed | d-osm-residential-small | 0 |
+| 3006 | historic | Dvořák Antonín | typed | d-osm-residential-small | 0 |
+| 3006 | historic | Preiss Jaroslav | typed | d-osm-residential-small | 0 |
+| 3007 | historic | Jan Krejčí | typed | d-osm-residential-small | 0 |
+| 3007 | historic | Blachut Beno | typed | d-osm-residential-small | 0 |
+| 3044 | historic | node/14083660292 | typed | d-osm-residential-small | 0 |
+| 3072 | historic | Václav Štulc | generic | d-osm-residential-medium | 0 |
+| 3090 | historic | svatý Václav | missing |  |  |
+| 3220 | historic | Olga Munková | authored | r-14-vysehrad-basilica-on-rock |  |
+| 3276 | bridge | way/1327852171 | typed | c04-bridge-rail-girder |  |
+| 3324 | historic | Na paměť podskalských plavců - vorařů | generic | d-osm-residential-medium | 0 |
+| 3403 | historic | node/13471013919 | typed | d-osm-residential-large | 0 |
+| 3428 | historic | node/13471013326 | typed | d-osm-residential-large | 0 |
+| 3472 | historic | node/13470989646 | missing |  |  |
+| 3480 | historic | Pamětní deska spolku Vltavan v Praze | typed | d-osm-residential-large | 0 |
+| 3541 | historic | Pamětní deska Hynka Mejzlíka | generic | d-osm-residential-large | 0 |
+| 3559 | historic | Prof. Jaroslav Heyrovský | missing |  |  |
+| 3566 | historic | Josef Lada | typed | d-osm-residential-large | 0 |
+| 3570 | historic | node/13471014278 | typed | d-osm-residential-large | 0 |
+| 3641 | historic | Pamětní deska Karla Bacílka | typed | d-osm-residential-large | 0 |
+| 3641 | historic | node/13471012339 | typed | d-osm-residential-large | 0 |
+| 3675 | historic | node/13471012496 | typed | d-osm-residential-large | 0 |
+| 3676 | historic | node/13471012623 | typed | d-osm-residential-large | 0 |
+| 3690 | historic | node/13471010742 | typed | d-osm-residential-large | 0 |
+| 3851 | historic | Praha svým vítězným synům | typed | d-osm-residential-medium | 0 |
+| 3932 | historic | node/6993692886 | missing |  |  |
+| 3943 | historic | František Palacký | missing |  |  |
+| 3946 | bridge | Palackého most | typed | c01-bridge-arch-masonry |  |
+| 4020 | historic | Judr. Eduard Lederer | typed | d-osm-residential-medium | 0 |
+| 4026 | historic | Benno Vogl | typed | d-osm-residential-medium | 0 |
+| 4027 | historic | Antonie Estreicherová | typed | d-osm-residential-medium | 0 |
+| 4028 | historic | Anna Voglová | typed | d-osm-residential-medium | 0 |
+| 4028 | historic | Jáchym Izák Estreicher | typed | d-osm-residential-medium | 0 |
+| 4028 | historic | Anna Míša Voglová | typed | d-osm-residential-medium | 0 |
+| 4035 | historic | Ilona Kleinová | typed | d-osm-residential-medium | 0 |
+| 4036 | historic | Gideon Klein | typed | d-osm-residential-medium | 0 |
+| 4042 | historic | Dr. Viktor Porges | typed | d-osm-residential-medium | 0 |
+| 4090 | historic | Jaroslav Vrchlický | typed | d-osm-residential-large | 0 |
+| 4090 | historic | Josef Lengsfeld | typed | d-osm-residential-large | 0 |
+| 4090 | historic | Markéta Lengsfeldová | typed | d-osm-residential-large | 0 |
+| 4090 | historic | Jiřina Žofie Neumannová | generic | d-osm-residential-medium | 0 |
+| 4090 | historic | Antonín Neumann | generic | d-osm-residential-medium | 0 |
+| 4090 | historic | Božena Neumannová, roz.Fuchsová | generic | d-osm-residential-medium | 0 |
+| 4090 | historic | Eva Marie Vaňousová, roz.Neumannová | generic | d-osm-residential-medium | 0 |
+| 4090 | tall-building | way/31729988 | missing |  |  |
+| 4091 | historic | Václav Havel | typed | d-osm-residential-large | 0 |
+| 4091 | historic | Benno Nettl | typed | d-osm-residential-large | 0 |
+| 4091 | historic | Mirko Nettl | typed | d-osm-residential-large | 0 |
+| 4091 | historic | Anna Nettlová | typed | d-osm-residential-large | 0 |
+| 4091 | historic | Hana Tesková | typed | d-osm-residential-large | 0 |
+| 4092 | historic | node/14083690632 | typed | d-osm-residential-medium | 0 |
+| 4106 | historic | Malostranská vodárenská věž | missing |  |  |
+| 4111 | rowing-club | Veslařský klub Slavia Praha | generic | d-osm-residential-small | 0 |
+| 4113 | historic | Albert Einstein | typed | d-osm-residential-large | 0 |
+| 4113 | historic | Berta Katzová | typed | d-osm-residential-large | 0 |
+| 4113 | historic | node/13470993065 | typed | d-osm-residential-large | 0 |
+| 4113 | historic | node/13471012607 | typed | d-osm-residential-large | 0 |
+| 4113 | tower | node/14453436311 | missing |  |  |
+| 4113 | tower | node/14453440737 | missing |  |  |
+| 4145 | historic | Ella Párová | typed | d-osm-residential-large | 0 |
+| 4273 | historic | node/13644318102 | missing |  |  |
+| 4431 | historic | Jiří Wolker | typed | d-osm-residential-medium | 0 |
+| 4473 | historic | node/14083652478 | typed | d-osm-residential-medium | 0 |
+| 4569 | tower | node/1276837828 | missing |  |  |
+| 4581 | tower | node/1276838027 | missing |  |  |
+| 4672 | tower | node/1276837856 | missing |  |  |
+| 4883 | historic | Champion Bicycle J. Kohout Smíchov | typed | d-osm-commercial-large | 0 |
+| 4919 | bridge | Železniční most | typed | c03-bridge-truss-steel |  |
+| 5007 | historic | node/13471012324 | missing |  |  |
 
 ## 79 Griggs Reservoir - Timmy to SBC 7k
 
