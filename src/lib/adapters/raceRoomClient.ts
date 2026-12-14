@@ -43,6 +43,8 @@ export interface RaceCrewSnapshot {
   readonly outcome?: 'dns' | 'dnf' | null;
   /** #1400 (RR-03) FR5 — the crew has a socket open to the room. */
   readonly connected?: boolean;
+  /** #1401 (RR-04) FR3 — faster than record pace on average: result unverified. */
+  readonly underReview?: boolean;
 }
 
 export interface RaceRoomState {
@@ -62,7 +64,8 @@ export type RaceRoomEvent =
   | { readonly kind: 'race-finished' }
   | { readonly kind: 'dns'; readonly crewId: string }
   | { readonly kind: 'dnf'; readonly crewId: string }
-  | { readonly kind: 'race-abandoned' };
+  | { readonly kind: 'race-abandoned' }
+  | { readonly kind: 'under-review'; readonly crewId: string };
 
 type WsCtor = new (url: string, protocols?: string | string[]) => WebSocketLike;
 
@@ -99,7 +102,7 @@ export interface RaceRoomConnection {
   close(): void;
 }
 
-const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned']);
+const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned', 'under-review']);
 
 const isState = (v: Record<string, unknown>): boolean => v['kind'] === 'state' && Array.isArray(v['crews']);
 

@@ -4,7 +4,9 @@ import {
   ATTENTION_LEAD_MS,
   FALSE_START_INITIAL,
   MAX_LANES,
-  MAX_PLAUSIBLE_SPEED_MPS,
+  PEAK_SPEED_MPS,
+  failsSustained,
+  sustainedLimitMps,
   MIN_LANE_SPACING_M,
   PREFERRED_LANE_SPACING_M,
   checkReading,
@@ -200,25 +202,65 @@ describe('#1143 FR3 head race', () => {
   });
 });
 
-describe('#1143 FR5 impossible pace', () => {
-  it('rejects a pace faster than the world record + 5 %', () => {
-    expect(checkReading(null, { t: 1, metres: 3 }, 79).ok).toBe(false);
-    expect(checkReading(null, { t: 1, metres: 3 }, 84).ok).toBe(true);
+describe('#1143 FR5 / #1401 (RR-04) FR1 impossible pace', () => {
+  it('Scenario: racing start — a 1:15 split is accepted; impossible sprint — a 0:50 split is rejected', () => {
+    expect(checkReading({ t: 2, metres: 8 }, { t: 3, metres: 14 }, 75)).toEqual({ ok: true });
+    expect(checkReading({ t: 2, metres: 8 }, { t: 3, metres: 14 }, 79)).toEqual({ ok: true });
+    expect(checkReading({ t: 2, metres: 8 }, { t: 3, metres: 14 }, 50)).toEqual({ ok: false, reason: 'pace' });
+    expect(checkReading(null, { t: 1, metres: 3 }, 55)).toEqual({ ok: false, reason: 'pace' });
   });
 
-  it('rejects metres that jump faster than that between readings, or go backwards', () => {
+  it('rejects metres that jump faster than the peak between readings, or go backwards', () => {
     const prev = { t: 100, metres: 500 };
     expect(checkReading(prev, { t: 101, metres: 505 }, 100)).toEqual({ ok: true });
-    expect(checkReading(prev, { t: 101, metres: 540 }, 100)).toEqual({ ok: false, reason: 'distance' });
+    expect(checkReading(prev, { t: 101, metres: 515 }, 100)).toEqual({ ok: true });
+    expect(checkReading(prev, { t: 101, metres: 520 }, 100)).toEqual({ ok: false, reason: 'distance' });
     expect(checkReading(prev, { t: 101, metres: 490 }, 100)).toEqual({ ok: false, reason: 'backwards' });
   });
 
-  it('accepts any reading at or under the limit', () => {
+  it('law: any pace slower than the peak limit is accepted on its own', () => {
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 1000, noNaN: true }), fc.double({ min: 0.2, max: 5, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (t, dt, f) => {
+      fc.property(fc.double({ min: 0, max: 1000, noNaN: true }), fc.double({ min: 0.2, max: 5, noNaN: true }), fc.double({ min: 0, max: 0.999, noNaN: true }), (t, dt, f) => {
         const prev = { t, metres: 1000 };
-        const next = { t: t + dt, metres: 1000 + f * MAX_PLAUSIBLE_SPEED_MPS * dt };
-        expect(checkReading(prev, next, 500 / (f * MAX_PLAUSIBLE_SPEED_MPS + 0.01) + 0.5).ok).toBe(true);
+        const next = { t: t + dt, metres: 1000 + f * PEAK_SPEED_MPS * dt };
+        expect(checkReading(prev, next, 500 / (f * PEAK_SPEED_MPS) ).ok).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('#1401 (RR-04) FR2 sustained limit', () => {
+  it('uses record pace + 5 % at the nearest standard distance', () => {
+    expect(sustainedLimitMps(2000)).toBeCloseTo((2000 / 333.4) * 1.05, 9);
+    expect(sustainedLimitMps(100)).toBeCloseTo((100 / 12.7) * 1.05, 9);
+    expect(sustainedLimitMps(250)).toBeCloseTo(sustainedLimitMps(100), 9);
+    expect(sustainedLimitMps(350)).toBeCloseTo(sustainedLimitMps(500), 9);
+    expect(sustainedLimitMps(42195)).toBeCloseTo(sustainedLimitMps(10000), 9);
+    // A winning 100 m pace (1:05 split, 7.7 m/s) is inside the 100 m limit.
+    expect(sustainedLimitMps(100)).toBeGreaterThan(500 / 65);
+  });
+
+  it('judges the average over the last 30 s, and only with 10 s of history', () => {
+    const at = (speed: number, seconds: number) => Array.from({ length: seconds + 1 }, (_, t) => ({ t, metres: speed * t }));
+    expect(failsSustained(at(6.0, 60), 2000)).toBe(false);
+    expect(failsSustained(at(6.5, 60), 2000)).toBe(true);
+    expect(failsSustained(at(6.5, 8), 2000)).toBe(false);
+    // A finishing burst of 10 strokes at 1:15 after a 6:00 pace does not fail.
+    const burst = [...at(5.55, 50), ...Array.from({ length: 10 }, (_, i) => ({ t: 51 + i, metres: 5.55 * 50 + 6.67 * (i + 1) }))];
+    expect(failsSustained(burst, 2000)).toBe(false);
+  });
+
+  it('law: a crew never faster than the limit is never flagged', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(100, 500, 1000, 2000, 5000, 6000, 10000), fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 1, maxLength: 80 }), (d, fs) => {
+        const lim = sustainedLimitMps(d);
+        let m = 0;
+        const h = [{ t: 0, metres: 0 }];
+        fs.forEach((f, i) => {
+          m += f * lim;
+          h.push({ t: i + 1, metres: m });
+        });
+        expect(failsSustained(h, d)).toBe(false);
       }),
     );
   });
