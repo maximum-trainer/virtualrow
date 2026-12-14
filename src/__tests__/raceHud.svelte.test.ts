@@ -15,7 +15,7 @@ const race = (over: Partial<Race> = {}): Race => ({
 const crew = (id: string, over: Partial<RaceRoomState['crews'][number]> = {}) => ({ id, name: id.toUpperCase(), lane: 1, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, ...over });
 
 const storeWith = async (live: Partial<RaceRoomState>, serverNow: number, r: Race = race()) => {
-  const store = new RaceStore({ api: { create: vi.fn(), get: vi.fn(() => Effect.succeed(r)), join: vi.fn() }, connect: null });
+  const store = new RaceStore({ api: { create: vi.fn(), get: vi.fn(() => Effect.succeed(r)), join: vi.fn(), listOpen: vi.fn(() => Effect.succeed([])) }, connect: null });
   await store.load('r1');
   store.live = { serverMs: serverNow, goAtMs: 10_000, finished: false, crews: [], standings: [], ...live };
   store.serverNowMs = serverNow;

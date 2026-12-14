@@ -74,6 +74,8 @@ export interface RaceRoomState {
   readonly abandoned?: boolean;
   /** #1403 (RR-06) FR6 — the next race "Row it again" created. */
   readonly nextRaceId?: string | null;
+  /** #1430 (RR-15a) FR2 — when the room starts the race itself, null for a host's start. */
+  readonly scheduledAtMs?: number | null;
   readonly crews: readonly RaceCrewSnapshot[];
   readonly standings: readonly Standing[];
 }
@@ -98,7 +100,9 @@ export type RaceRoomEvent =
   /** #1411 FR7 — the host called the crews back before "Go". */
   | { readonly kind: 'recalled' }
   /** #1411 FR8 — `hostId` hosts now. */
-  | { readonly kind: 'host-changed'; readonly hostId: string };
+  | { readonly kind: 'host-changed'; readonly hostId: string }
+  /** #1430 FR2 — the scheduled time came with too few crews ready; the race stays open. */
+  | { readonly kind: 'schedule-missed'; readonly readyCrews: number };
 
 type WsCtor = new (url: string, protocols?: string | string[]) => WebSocketLike;
 
@@ -142,7 +146,7 @@ export interface RaceRoomConnection {
   close(): void;
 }
 
-const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned', 'under-review', 'next-race', 'recalled', 'host-changed']);
+const RACE_EVENT_KINDS: ReadonlySet<unknown> = new Set(['false-start', 'rejected', 'finish', 'race-finished', 'dns', 'dnf', 'race-abandoned', 'under-review', 'next-race', 'recalled', 'host-changed', 'schedule-missed']);
 
 const isState = (v: Record<string, unknown>): boolean => v['kind'] === 'state' && Array.isArray(v['crews']);
 

@@ -35,6 +35,10 @@ export interface RaceRow {
   route_length_m?: number | null;
   /** #1413 (RR-16) FR3. */
   pursuit?: number;
+  /** #1430 (RR-15a) FR1 — 1 when listed in the open races, 0 for link-only. */
+  public?: number;
+  /** #1430 FR2 — server time the room starts the race itself, NULL for a host's start. */
+  scheduled_at_ms?: number | null;
 }
 
 export interface EntryRow {
@@ -76,6 +80,10 @@ export interface RaceView {
   routeLengthM: number | null;
   /** #1413 FR3 — a handicapped regatta started in pursuit. */
   pursuit: boolean;
+  /** #1430 FR1 — listed in the open races. */
+  public: boolean;
+  /** #1430 FR2 — when the room starts the race itself, null for a host's start. */
+  scheduledAtMs: number | null;
   /** The caller's own crew id, so the client can find itself. */
   you: string;
 }
@@ -181,8 +189,61 @@ const view = (race: RaceRow, entries: EntryRow[], you: string, now: number): Rac
   maxCrews: race.max_crews ?? null,
   routeLengthM: race.route_length_m ?? null,
   pursuit: race.pursuit === 1,
+  public: race.public === 1,
+  scheduledAtMs: race.state === 'open' ? race.scheduled_at_ms ?? null : null,
   you,
 });
+
+/** #1430 FR1 — one open public race in the list. "Go" is never in it. */
+export interface OpenRaceView {
+  id: string;
+  kind: RaceKind;
+  routeId: string;
+  routeName: string;
+  distanceM: number;
+  handicaps: boolean;
+  entries: number;
+  maxCrews: number;
+  scheduledAtMs: number | null;
+  createdAt: number;
+}
+
+/** #1430 FR1 — how long an open race with no schedule stays in the list. */
+export const OPEN_RACE_LIST_MS = 24 * 3600_000;
+/** #1430 FR2 — how far ahead a start may be scheduled. */
+export const MAX_SCHEDULE_AHEAD_MS = 30 * 24 * 3600_000;
+const OPEN_LIST_LIMIT = 50;
+
+/**
+ * #1430 FR1 — GET /api/races?state=open: the open public races, soonest
+ * scheduled start first, then the newest. An unscheduled race drops out
+ * after a day, and a scheduled one once its time has passed by an hour
+ * (the room has started it, or told the host it could not).
+ */
+export async function listOpenRaces(db: D1Database, now: number): Promise<Response> {
+  const { results } = await db
+    .prepare(
+      `SELECT r.*, (SELECT COUNT(*) FROM race_entries e WHERE e.race_id = r.id) AS entry_count FROM races r
+       WHERE r.state = 'open' AND r.public = 1
+         AND ((r.scheduled_at_ms IS NULL AND r.created_at >= ?) OR (r.scheduled_at_ms IS NOT NULL AND r.scheduled_at_ms >= ?))
+       ORDER BY r.scheduled_at_ms IS NULL, r.scheduled_at_ms, r.created_at DESC LIMIT ?`,
+    )
+    .bind(now - OPEN_RACE_LIST_MS, now - 3600_000, OPEN_LIST_LIMIT)
+    .all<RaceRow & { entry_count: number }>();
+  const races = results.map((r): OpenRaceView => ({
+    id: r.id,
+    kind: r.kind,
+    routeId: r.route_id,
+    routeName: r.route_name,
+    distanceM: r.distance_m,
+    handicaps: r.handicaps === 1,
+    entries: r.entry_count,
+    maxCrews: Math.min(r.kind === 'regatta' ? MAX_LANES : MAX_HEAD_ENTRIES, r.max_crews ?? Infinity),
+    scheduledAtMs: r.scheduled_at_ms ?? null,
+    createdAt: r.created_at,
+  }));
+  return Response.json({ races });
+}
 
 /** POST /api/races — the host creates a race on any route (Dan 12-12). */
 export async function createRace(db: D1Database, userId: string, request: Request, now: number): Promise<Response> {
@@ -214,12 +275,22 @@ export async function createRace(db: D1Database, userId: string, request: Reques
   if (maxCrews !== null && (typeof maxCrews !== 'number' || !Number.isInteger(maxCrews) || maxCrews < 1 || maxCrews > formatCap)) {
     return Response.json({ error: 'invalid-max-crews' }, { status: 400 });
   }
+  // #1430 FR1 — link-only unless the host lists it.
+  const listed = body['public'] === true;
+  // #1430 FR2 — a scheduled start, in the future and within a month.
+  const scheduledAt = body['scheduledAtMs'] ?? null;
+  if (
+    scheduledAt !== null &&
+    (typeof scheduledAt !== 'number' || !Number.isInteger(scheduledAt) || scheduledAt <= now || scheduledAt > now + MAX_SCHEDULE_AHEAD_MS)
+  ) {
+    return Response.json({ error: 'invalid-schedule' }, { status: 400 });
+  }
   const id = crypto.randomUUID();
   await db
     .prepare(
-      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews, route_length_m, pursuit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews, route_length_m, pursuit, public, scheduled_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
-    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews, routeLength, pursuit ? 1 : 0)
+    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews, routeLength, pursuit ? 1 : 0, listed ? 1 : 0, scheduledAt)
     .run();
   const loaded = await loadRace(db, id);
   return Response.json(view(loaded!.race, loaded!.entries, userId, now), { status: 201 });
@@ -312,6 +383,11 @@ export async function recordCrew(
 /** #1411 FR8 — the host was away before the start: the race changed hands. */
 export async function recordHost(db: D1Database, raceId: string, hostId: string): Promise<void> {
   await db.prepare('UPDATE races SET host_user_id = ? WHERE id = ?').bind(hostId, raceId).run();
+}
+
+/** #1430 FR2 — the scheduled time came with too few crews ready: the host starts it now. */
+export async function recordScheduleMissed(db: D1Database, raceId: string): Promise<void> {
+  await db.prepare('UPDATE races SET scheduled_at_ms = NULL WHERE id = ?').bind(raceId).run();
 }
 
 export async function recordGoAt(db: D1Database, raceId: string, goAtMs: number | null): Promise<void> {

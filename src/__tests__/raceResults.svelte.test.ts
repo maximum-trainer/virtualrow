@@ -26,6 +26,7 @@ const api = (r: Race): RaceApiClient => ({
   create: vi.fn(() => Effect.succeed(r)),
   get: vi.fn(() => Effect.succeed(r)),
   join: vi.fn(() => Effect.succeed(r)),
+  listOpen: vi.fn(() => Effect.succeed([])),
 });
 
 describe('raceResultRows (#1403 FR2)', () => {

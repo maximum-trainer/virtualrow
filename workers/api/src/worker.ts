@@ -13,7 +13,7 @@ import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
 export { RaceRoom } from './race/raceRoom';
 import { refuseSocket } from './race/raceRoom';
-import { RACE_ID, createRace, getRace, joinRace } from './race/races';
+import { RACE_ID, createRace, getRace, joinRace, listOpenRaces } from './race/races';
 import { deleteMembership, getMembership, getTable, putMembership, submitEntry } from './rankings';
 
 export interface Env {
@@ -86,6 +86,19 @@ async function handleHealth(env: Env): Promise<Response> {
 const PROFILE_ROUTE = /^\/api\/profile\/([a-z]+)$/;
 const TOKENS_ROUTE = /^\/api\/tokens\/([a-z0-9]+)$/;
 const RACE_ROUTE = /^\/api\/races(?:\/([0-9a-f-]{36}))?(\/entries|\/ws)?$/;
+
+/** #1430 (RR-15a) FR2 — tell a scheduled race's room about it, so its alarm is set before anyone connects. */
+async function pokeScheduledRoom(rooms: DurableObjectNamespace, created: Response): Promise<void> {
+  const race = (await created.clone().json()) as { id?: unknown; scheduledAtMs?: unknown };
+  if (typeof race.id !== 'string' || typeof race.scheduledAtMs !== 'number') return;
+  const poke = new URL('https://race-room.internal/entries');
+  poke.searchParams.set('raceId', race.id);
+  try {
+    await rooms.get(rooms.idFromName(race.id)).fetch(poke.toString(), { method: 'POST' });
+  } catch {
+    // The race stands; the room arms itself when the first crew joins or connects.
+  }
+}
 
 /** Browsers can't set Authorization on a WebSocket: the bearer rides in Sec-WebSocket-Protocol. */
 function bearerFromProtocols(request: Request): { headers: Headers; entry: string | undefined } {
@@ -182,7 +195,16 @@ export function createHandler(deps: HandlerDeps) {
       if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
       const now = deps.now();
       const userId = await upsertUser(env.DB, athlete, now);
-      if (!raceId && !sub && request.method === 'POST') return createRace(env.DB, userId, request, now);
+      // #1430 FR1 — the open public races.
+      if (!raceId && !sub && request.method === 'GET') {
+        return url.searchParams.get('state') === 'open' ? listOpenRaces(env.DB, now) : Response.json({ error: 'invalid-state' }, { status: 400 });
+      }
+      if (!raceId && !sub && request.method === 'POST') {
+        const res = await createRace(env.DB, userId, request, now);
+        // #1430 FR2 — a scheduled race: the room sets its alarm now, before anyone connects.
+        if (res.status === 201 && env.RACE_ROOM) await pokeScheduledRoom(env.RACE_ROOM, res);
+        return res;
+      }
       if (raceId && !sub && request.method === 'GET') return getRace(env.DB, userId, raceId, now);
       if (raceId && sub === '/entries' && request.method === 'POST') {
         const res = await joinRace(env.DB, userId, athlete.name, raceId, request, now);

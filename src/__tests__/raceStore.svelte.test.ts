@@ -19,6 +19,7 @@ const api = (r: Race = race()): RaceApiClient => ({
   create: vi.fn(() => Effect.succeed(r)),
   get: vi.fn(() => Effect.succeed(r)),
   join: vi.fn(() => Effect.succeed(r)),
+  listOpen: vi.fn(() => Effect.succeed([])),
 });
 
 const conn = () => {
@@ -596,3 +597,36 @@ describe('RaceStore (#1143)', () => {
   });
 });
 
+
+describe('#1430 (RR-15a) scheduled start and open races', () => {
+  it('FR2 — the start time comes from the room first, the API second, and goes once started', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(race({ scheduledAtMs: 50_000 })), connect: () => c, now: () => 0 });
+    await store.load('r1');
+    expect(store.scheduledAtMs).toBe(50_000);
+    store.connect();
+    c.setServer(20_000);
+    c.push({ scheduledAtMs: 60_000 });
+    store.tick();
+    expect(store.scheduledAtMs).toBe(60_000);
+    expect(store.scheduledInSeconds).toBe(40);
+    c.push({ scheduledAtMs: null, attentionAtMs: 70_000 });
+    expect(store.scheduledAtMs).toBeNull();
+  });
+
+  it('FR2 — the room telling of a missed schedule is a notice', async () => {
+    const c = conn();
+    const store = new RaceStore({ api: api(), connect: () => c });
+    await store.load('r1');
+    store.connect();
+    c.emit({ kind: 'schedule-missed', readyCrews: 1 });
+    expect(store.notice).toEqual({ kind: 'schedule-missed', readyCrews: 1 });
+  });
+
+  it('FR3 — loads the open races', async () => {
+    const open = { id: 'o1', kind: 'regatta' as const, routeId: 'y', routeName: 'Y', distanceM: 1000, handicaps: false, entries: 1, maxCrews: 6, scheduledAtMs: null };
+    const store = new RaceStore({ api: { ...api(), listOpen: vi.fn(() => Effect.succeed([open])) }, connect: null });
+    await store.loadOpenRaces();
+    expect(store.openRaces).toEqual([open]);
+  });
+});

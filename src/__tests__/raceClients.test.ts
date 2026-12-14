@@ -1,7 +1,7 @@
 // #1143 — the races API client and the live race connection.
 import { Effect, Exit } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
-import { createRaceApiClient } from '../lib/adapters/raceApiClient';
+import { createRaceApiClient, parseOpenRaces } from '../lib/adapters/raceApiClient';
 import { CLOCK_PROBES_ON_CONNECT, connectRaceRoom, isRefusal } from '../lib/adapters/raceRoomClient';
 
 const race = { id: 'r1', kind: 'regatta', routeId: 'x', routeName: 'X', distanceM: 2000, hostId: 'h', handicaps: false, handicapVersion: null, state: 'open', goAtMs: null, entries: [], you: 'h' };
@@ -231,3 +231,20 @@ describe('raceRoomClient reconnects (#1399 RR-02)', () => {
   });
 });
 
+
+describe('#1430 (RR-15a) FR1 the open races', () => {
+  it('asks for the open public races and keeps only well-formed rows', async () => {
+    const good = { id: 'o1', kind: 'head', routeId: 'y', routeName: 'Y', distanceM: 5000, handicaps: true, entries: 3, maxCrews: 20, scheduledAtMs: 9 };
+    const body = { races: [good, { ...good, id: 7 }, { ...good, kind: 'sprint' }, 'junk', { ...good, id: 'o2', scheduledAtMs: 'soon' }] };
+    const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
+    const client = createRaceApiClient({ baseUrl: 'https://api.test', getToken: () => 't', fetch });
+    const out = await Effect.runPromise(client.listOpen());
+    expect(out).toEqual([good, { ...good, id: 'o2', scheduledAtMs: null }]);
+    expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('https://api.test/api/races?state=open');
+  });
+
+  it('reads a body with no list as no races', () => {
+    expect(parseOpenRaces({})).toEqual([]);
+    expect(parseOpenRaces(null)).toEqual([]);
+  });
+});
