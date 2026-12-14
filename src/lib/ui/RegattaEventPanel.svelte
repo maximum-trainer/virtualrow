@@ -1,0 +1,170 @@
+<!--
+  RegattaEventPanel (#1431, RR-15b). A regatta event of up to 24 single
+  sculls: crews enter (with an optional 2,000 m time for the seeding), the
+  host draws the heats, each heat is an ordinary race with its lanes drawn,
+  and the host advances the round once its races are over: the first three
+  of each heat (two with three heats) go on, then semi-finals, then a
+  six-lane final. Six crews or fewer race a straight final.
+-->
+<script lang="ts">
+  import { MAX_EVENT_ENTRIES } from '../domain/regatta';
+  import { RACE_DEFAULT_METRES } from '../domain/race';
+  import { roundLabel } from '../adapters/regattaEventClient';
+  import { parseSeedTime, type RegattaEventStore } from './regattaEventStore.svelte';
+
+  interface Props {
+    store: RegattaEventStore;
+    signedIn: boolean;
+    eventId: string | null;
+    route: { id: string; name: string; lengthM?: number } | null;
+    defaultName: string;
+    linkFor: (eventId: string) => string;
+    onOpenRace: (raceId: string) => void;
+    onCreated: (eventId: string) => void;
+    onPickRoute: () => void;
+  }
+
+  let { store, signedIn, eventId, route, defaultName, linkFor, onOpenRace, onCreated, onPickRoute }: Props = $props();
+
+  let distanceM = $state(RACE_DEFAULT_METRES);
+  let name = $state('');
+  let displayName = $state('');
+  let seedText = $state('');
+  let copied = $state(false);
+  const seed = $derived(parseSeedTime(seedText));
+  const routeMax = $derived(route?.lengthM !== undefined ? Math.floor(route.lengthM) : null);
+  const tooLong = $derived(routeMax !== null && distanceM > routeMax);
+
+  $effect(() => {
+    if (eventId && store.event?.id !== eventId) void store.load(eventId);
+  });
+
+  const create = () => {
+    if (!route) return;
+    const length = routeMax !== null ? { routeLengthM: routeMax } : {};
+    const named = name.trim() ? { name: name.trim() } : {};
+    void store.create({ routeId: route.id, routeName: route.name, distanceM, ...length, ...named }).then((ev) => {
+      if (ev) onCreated(ev.id);
+    });
+  };
+
+  const enter = () => {
+    if (seed === null) return;
+    const given = displayName.trim() || defaultName;
+    void store.enter({ displayName: given, ...(seed !== undefined ? { seedSeconds: seed } : {}) });
+  };
+
+  const copyLink = () => {
+    const ev = store.event;
+    if (!ev) return;
+    void navigator.clipboard?.writeText(linkFor(ev.id)).then(() => (copied = true));
+  };
+
+  const clock = (s: number): string => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+  const roundName = { heat: 'Heats', semi: 'Semi-finals', final: 'Final' } as const;
+</script>
+
+<section class="regatta-event" data-testid="event-panel">
+  <h1>Regatta event</h1>
+  {#if !signedIn}
+    <p class="regatta-note" data-testid="event-sign-in">Sign in with intervals.icu to run or enter a regatta event.</p>
+  {:else if !store.event && !eventId}
+    <form class="regatta-form" data-testid="event-create" onsubmit={(e) => (e.preventDefault(), create())}>
+      <p class="regatta-note">Up to {MAX_EVENT_ENTRIES} crews. More than six race heats, then semi-finals with four heats, then a six-lane final.</p>
+      <p>
+        Course:
+        {#if route}<strong data-testid="event-route">{route.name}</strong>{:else}<button type="button" class="regatta-link" onclick={onPickRoute}>pick a route first</button>{/if}
+      </p>
+      <label>Name (optional) <input type="text" maxlength="60" bind:value={name} placeholder="{distanceM} m single sculls" data-testid="event-name" /></label>
+      <label>Distance (m) <input type="number" min="100" max={routeMax ?? 42195} step="100" bind:value={distanceM} data-testid="event-distance" /></label>
+      {#if tooLong && routeMax !== null}<p class="regatta-note" role="alert">The route is only {routeMax.toLocaleString('en-GB')} m long.</p>{/if}
+      <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong} data-testid="event-create-submit">Create event</button>
+    </form>
+  {:else if store.event}
+    {@const ev = store.event}
+    <h2 data-testid="event-title">{ev.name} · {ev.distanceM.toLocaleString('en-GB')} m · {ev.routeName}</h2>
+    <p>
+      <button type="button" onclick={copyLink} data-testid="event-copy-link">Copy event link</button>
+      {#if copied}<span role="status">Copied</span>{/if}
+    </p>
+
+    {#if ev.round === 'entries'}
+      <p class="regatta-note" data-testid="event-count">{ev.entries.length} of {MAX_EVENT_ENTRIES} crews entered</p>
+      <ol class="regatta-entries" data-testid="event-entries">
+        {#each ev.entries as e (e.id)}
+          <li data-testid="event-entry">{e.name}{e.id === ev.you ? ' (you)' : ''}{e.seedSeconds !== null ? ` · 2k ${clock(e.seedSeconds)}` : ''}</li>
+        {/each}
+      </ol>
+      {#if !store.entered}
+        <form class="regatta-form" data-testid="event-enter" onsubmit={(e) => (e.preventDefault(), enter())}>
+          <label>Your name <input type="text" maxlength="40" bind:value={displayName} placeholder={defaultName} data-testid="event-display-name" /></label>
+          <label>2,000 m time for the seeding (optional) <input type="text" inputmode="decimal" placeholder="7:30.0" bind:value={seedText} data-testid="event-seed" /></label>
+          {#if seed === null}<p class="regatta-note" role="alert" data-testid="event-seed-bad">Write it as minutes:seconds, such as 7:30.0.</p>{/if}
+          <button type="submit" class="btn-primary" disabled={store.busy || seed === null || ev.entries.length >= MAX_EVENT_ENTRIES} data-testid="event-enter-submit">Enter</button>
+        </form>
+      {/if}
+      {#if store.isHost}
+        <button type="button" class="btn-primary" disabled={store.busy || ev.entries.length < 2} onclick={() => void store.draw()} data-testid="event-draw">
+          {ev.entries.length > 6 ? 'Close entries and draw the heats' : 'Close entries and draw the final'}
+        </button>
+      {:else}
+        <p class="regatta-note" data-testid="event-waiting">The host draws the heats when entries close.</p>
+      {/if}
+    {/if}
+
+    {#each ev.rounds as round (round.kind)}
+      <section class="regatta-round" data-testid="event-round" data-round={round.kind}>
+        <h3>{roundName[round.kind]}</h3>
+        {#each round.races as race (race.id)}
+          <div class="regatta-race" data-testid="event-race" data-state={race.state}>
+            <h4>
+              {roundLabel(round.kind, race.index, round.races.length)}
+              <span class="regatta-note">· {race.state === 'finished' ? 'finished' : race.state === 'abandoned' ? 'called off' : race.state === 'racing' ? 'racing' : 'not started'}</span>
+              {#if race.state === 'open' || race.state === 'racing'}
+                <button type="button" class="regatta-link" onclick={() => onOpenRace(race.id)} data-testid="event-race-open">
+                  {race.crews.some((c) => c.id === ev.you) || store.isHost ? 'Go to this race' : 'Watch'}
+                </button>
+              {/if}
+            </h4>
+            <table class="regatta-table">
+              <thead><tr><th>{race.state === 'finished' ? 'Place' : 'Lane'}</th><th>Crew</th><th>Time</th></tr></thead>
+              <tbody>
+                {#each race.crews as c (c.id)}
+                  <tr data-testid="event-crew" class:regatta-you={c.id === ev.you}>
+                    <td>{race.state === 'finished' ? (c.place ?? (c.status ?? '').toUpperCase()) : (c.lane ?? '')}</td>
+                    <td>{c.name}</td>
+                    <td>{c.finishSeconds !== null ? clock(c.finishSeconds) : ''}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/each}
+      </section>
+    {/each}
+
+    {#if store.isHost && ev.round !== 'entries' && ev.round !== 'done'}
+      <button type="button" class="btn-primary" disabled={store.busy || store.unfinished > 0} onclick={() => void store.advance()} data-testid="event-advance">
+        {ev.round === 'final' ? 'Confirm the results' : 'Draw the next round'}
+      </button>
+      {#if store.unfinished > 0}<p class="regatta-note" data-testid="event-unfinished">{store.unfinished} {store.unfinished === 1 ? 'race' : 'races'} of this round still to finish.</p>{/if}
+    {/if}
+    {#if ev.round === 'done'}<p class="regatta-note" data-testid="event-done">The final is over: the event is complete.</p>{/if}
+  {/if}
+  {#if store.error}<p class="regatta-error" role="alert" data-testid="event-error">{store.error}</p>{/if}
+</section>
+
+<style>
+  .regatta-event { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .regatta-form { display: flex; flex-direction: column; gap: 0.6rem; }
+  .regatta-form input { margin-left: 0.4rem; min-height: 32px; }
+  .regatta-note { opacity: 0.85; font-size: 0.9rem; margin: 0; }
+  .regatta-error { color: #f87171; margin: 0; }
+  .regatta-entries { margin: 0; padding-left: 1.4rem; }
+  .regatta-round h3 { font-size: 1.05rem; margin: 0.6rem 0 0.3rem; }
+  .regatta-race h4 { font-size: 0.95rem; margin: 0.4rem 0; display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+  .regatta-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .regatta-table th, .regatta-table td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border-color, #2a2f36); }
+  .regatta-you { font-weight: 600; }
+  .regatta-link { background: none; border: none; color: var(--color-primary, #60a5fa); text-decoration: underline; cursor: pointer; padding: 0; }
+</style>
