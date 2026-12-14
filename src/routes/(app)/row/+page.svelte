@@ -374,13 +374,14 @@
   // #1411 (RR-14) FR1 — on the water before the start: ready once the monitor
   // is on and the start area has loaded (the store sends it while unmarked).
   $effect(() => {
-    if (!raceLinked || race.state !== 'open') return;
+    // #1433 (RR-15d) FR2 — and in a one-at-a-time trial, after the start, to start my own row.
+    if (!raceLinked || (race.state !== 'open' && !race.awaitingMyStart)) return;
     const ready = crewReady({
       monitorConnected: session.selectedRowerConnected,
       startAreaLoaded: loadReports.has('scenery-near'),
       rendererUnavailable: canvasBackend === 'unavailable',
     });
-    if (ready && race.mine?.ready !== true) race.ready();
+    if (ready && (race.mine?.ready !== true || race.awaitingMyStart)) race.ready();
   });
   // #1411 FR5 — the demo rower sits still until "Go", so it does not false-start.
   let demoHeld = false;

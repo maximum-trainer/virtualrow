@@ -13,7 +13,10 @@ export class RaceUnreachable extends Data.TaggedError('RaceUnreachable')<{ reado
 export class RaceRejected extends Data.TaggedError('RaceRejected')<{ readonly status: number; readonly code: string }> {}
 export type RaceApiError = RaceAuthRequired | RaceUnreachable | RaceRejected;
 
-export type RaceKind = 'regatta' | 'head';
+export type RaceKind = 'regatta' | 'head' | 'trial';
+
+/** #1433 (RR-15d) — the format as a rower reads it. */
+export const raceKindLabel = (kind: RaceKind): string => (kind === 'regatta' ? 'Regatta' : kind === 'head' ? 'Head race' : 'Time trial');
 export type RaceState = 'open' | 'racing' | 'finished' | 'abandoned';
 
 export interface RaceEntry {
@@ -57,6 +60,8 @@ export interface Race {
   readonly public?: boolean;
   /** #1430 FR2 — when the room starts the race itself, null for a host's start. */
   readonly scheduledAtMs?: number | null;
+  /** #1433 (RR-15d) FR2 — a one-at-a-time time trial takes no new start after this; null otherwise. */
+  readonly closesAtMs?: number | null;
   /** #1431 (RR-15b) — the regatta event round this race belongs to. */
   readonly event?: { readonly id: string; readonly round: 'heat' | 'semi' | 'final'; readonly index: number } | null;
   readonly you: string;
@@ -84,7 +89,7 @@ export const parseOpenRaces = (body: unknown): OpenRace[] => {
   for (const r of rows) {
     if (!isRecord(r)) continue;
     const { id, kind, routeId, routeName, distanceM, handicaps, entries, maxCrews, scheduledAtMs } = r;
-    if (typeof id !== 'string' || (kind !== 'regatta' && kind !== 'head') || typeof routeId !== 'string' || typeof routeName !== 'string') continue;
+    if (typeof id !== 'string' || (kind !== 'regatta' && kind !== 'head' && kind !== 'trial') || typeof routeId !== 'string' || typeof routeName !== 'string') continue;
     if (typeof distanceM !== 'number' || typeof entries !== 'number' || typeof maxCrews !== 'number') continue;
     out.push({
       id,
@@ -117,6 +122,8 @@ export interface CreateRaceInput {
   readonly public?: boolean;
   /** #1430 FR2 — the room starts it itself at this server time. */
   readonly scheduledAtMs?: number;
+  /** #1433 FR2 — a time trial rowed one at a time, open for new starts until this time. */
+  readonly closesAtMs?: number;
 }
 
 export interface JoinRaceInput {

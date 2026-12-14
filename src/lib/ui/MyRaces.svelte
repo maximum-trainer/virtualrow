@@ -7,6 +7,7 @@
   import { Effect, Either } from 'effect';
   import { toTenths } from '../domain/race';
   import type { MyRace, MyRacesClient } from '../adapters/myRacesClient';
+  import { raceKindLabel } from '../adapters/raceApiClient';
   import { raceErrorMessage } from './raceStore.svelte';
 
   interface Props {
@@ -75,7 +76,7 @@
             <td>{dateOf(r.atMs)}</td>
             <td>
               <button type="button" class="my-races-link" onclick={() => onOpenRace(r.id)} data-testid="my-race-open">
-                {r.kind === 'regatta' ? 'Regatta' : 'Head race'} · {r.distanceM.toLocaleString('en-GB')} m · {r.routeName}
+                {raceKindLabel(r.kind)} · {r.distanceM.toLocaleString('en-GB')} m · {r.routeName}
               </button>
             </td>
             <td data-testid="my-race-place">{outcome(r)}{r.underReview ? ' (unverified)' : ''}</td>

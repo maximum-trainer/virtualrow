@@ -402,3 +402,28 @@ describe('#1143 RaceRoom', () => {
     });
   });
 });
+
+describe('#1433 (RR-15d) RaceRoom — a time trial rowed one at a time', () => {
+  it('a crew entered after the start joins, says ready, and gets its own start; the trial is a head row with trial = 1', async () => {
+    raw.exec(`UPDATE races SET kind = 'head', trial = 1, closes_at_ms = ${now + 3_600_000} WHERE id = '${RACE}'`);
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    const ada = await join(r, state, 'a');
+    await say(r, ada, { kind: 'ready' });
+    await say(r, host, { kind: 'start' });
+    const first = ada.frames('state').at(-1)!;
+    expect(first['closesAtMs']).toBe(now + 3_600_000);
+    // x enters after the start (the API lets a one-at-a-time trial take crews till it closes).
+    now += 60_000;
+    raw.exec(`INSERT INTO race_entries (race_id, user_id, display_name, joined_at) VALUES ('${RACE}', 'x', 'Xan', ${now})`);
+    await r.entriesChanged(RACE);
+    const xan = await join(r, state, 'x');
+    const waiting = (xan.frames('state').at(-1)!['crews'] as { id: string; awaitingStart: boolean }[]).find((c) => c.id === 'x')!;
+    expect(waiting.awaitingStart).toBe(true);
+    await say(r, xan, { kind: 'ready' });
+    const own = (xan.frames('state').at(-1)!['crews'] as { id: string; awaitingStart: boolean; startOffsetMs: number }[]).find((c) => c.id === 'x')!;
+    expect(own.awaitingStart).toBe(false);
+    // Its own "Go": 10 s to the start, then the room's 3 s to "Go", measured from the trial's "Go".
+    expect(own.startOffsetMs).toBe(now + GO_TO_START_MS + 3000 - (first['attentionAtMs'] as number) - 3000);
+  });
+});

@@ -12,7 +12,10 @@ import {
 } from '../../../../src/lib/domain/mastersHandicap';
 import { parseAppearance, type PresenceAppearance } from '../presence/wireFormat';
 
+/** As stored: a time trial is a 'head' row with trial = 1 (#1433). */
 export type RaceKind = 'regatta' | 'head';
+/** As the API and the room read it (#1433 RR-15d). */
+export type RaceFormat = RaceKind | 'trial';
 export type RaceState = 'open' | 'racing' | 'finished' | 'abandoned';
 
 const MAX_BODY_BYTES = 4 * 1024;
@@ -43,7 +46,18 @@ export interface RaceRow {
   event_id?: string | null;
   round?: 'heat' | 'semi' | 'final' | null;
   round_index?: number | null;
+  /** #1433 (RR-15d) — 1 for a time trial (stored with kind 'head'). */
+  trial?: number;
+  /** #1433 FR2 — a one-at-a-time trial takes new starts until this server time. */
+  closes_at_ms?: number | null;
 }
+
+/** #1433 — the format a row stands for. */
+export const formatOf = (race: Pick<RaceRow, 'kind' | 'trial'>): RaceFormat => (race.trial === 1 ? 'trial' : race.kind);
+
+/** #1433 FR2 — a one-at-a-time trial still taking new crews and starts at `now`. */
+export const trialTakesStarts = (race: Pick<RaceRow, 'trial' | 'closes_at_ms' | 'state'>, now: number): boolean =>
+  race.trial === 1 && typeof race.closes_at_ms === 'number' && race.closes_at_ms > now && (race.state === 'open' || race.state === 'racing');
 
 export interface EntryRow {
   race_id: string;
@@ -68,7 +82,7 @@ export interface EntryRow {
 
 export interface RaceView {
   id: string;
-  kind: RaceKind;
+  kind: RaceFormat;
   routeId: string;
   routeName: string;
   distanceM: number;
@@ -90,6 +104,8 @@ export interface RaceView {
   scheduledAtMs: number | null;
   /** #1431 FR4 — the event, round and race in the round this race is, null for a race of its own. */
   event: { id: string; round: 'heat' | 'semi' | 'final'; index: number } | null;
+  /** #1433 FR2 — a one-at-a-time trial's closing time, null otherwise. */
+  closesAtMs: number | null;
   /** The caller's own crew id, so the client can find itself. */
   you: string;
 }
@@ -177,7 +193,7 @@ export async function loadRace(db: D1Database, raceId: string): Promise<{ race: 
 
 const view = (race: RaceRow, entries: EntryRow[], you: string, now: number): RaceView => ({
   id: race.id,
-  kind: race.kind,
+  kind: formatOf(race),
   routeId: race.route_id,
   routeName: race.route_name,
   distanceM: race.distance_m,
@@ -198,13 +214,14 @@ const view = (race: RaceRow, entries: EntryRow[], you: string, now: number): Rac
   public: race.public === 1,
   scheduledAtMs: race.state === 'open' ? race.scheduled_at_ms ?? null : null,
   event: race.event_id && race.round ? { id: race.event_id, round: race.round, index: race.round_index ?? 0 } : null,
+  closesAtMs: race.trial === 1 ? race.closes_at_ms ?? null : null,
   you,
 });
 
 /** #1430 FR1 — one open public race in the list. "Go" is never in it. */
 export interface OpenRaceView {
   id: string;
-  kind: RaceKind;
+  kind: RaceFormat;
   routeId: string;
   routeName: string;
   distanceM: number;
@@ -239,7 +256,7 @@ export async function listOpenRaces(db: D1Database, now: number): Promise<Respon
     .all<RaceRow & { entry_count: number }>();
   const races = results.map((r): OpenRaceView => ({
     id: r.id,
-    kind: r.kind,
+    kind: formatOf(r),
     routeId: r.route_id,
     routeName: r.route_name,
     distanceM: r.distance_m,
@@ -256,8 +273,10 @@ export async function listOpenRaces(db: D1Database, now: number): Promise<Respon
 export async function createRace(db: D1Database, userId: string, request: Request, now: number): Promise<Response> {
   const body = await readBody(request);
   if (!body) return Response.json({ error: 'invalid-body' }, { status: 400 });
-  const kind = body['kind'] ?? 'regatta';
-  if (kind !== 'regatta' && kind !== 'head') return Response.json({ error: 'invalid-kind' }, { status: 400 });
+  const format = body['kind'] ?? 'regatta';
+  if (format !== 'regatta' && format !== 'head' && format !== 'trial') return Response.json({ error: 'invalid-kind' }, { status: 400 });
+  // #1433 — a trial is stored as a head row (the column's CHECK predates it).
+  const kind: RaceKind = format === 'trial' ? 'head' : format;
   const routeId = body['routeId'];
   if (typeof routeId !== 'string' || !ROUTE_ID.test(routeId)) return Response.json({ error: 'invalid-route' }, { status: 400 });
   const distance = body['distanceM'] ?? RACE_DEFAULT_METRES;
@@ -292,12 +311,20 @@ export async function createRace(db: D1Database, userId: string, request: Reques
   ) {
     return Response.json({ error: 'invalid-schedule' }, { status: 400 });
   }
+  // #1433 FR2 — a trial rowed one at a time closes at a time after its start, within a month.
+  const closesAt = format === 'trial' ? (body['closesAtMs'] ?? null) : null;
+  if (
+    closesAt !== null &&
+    (typeof closesAt !== 'number' || !Number.isInteger(closesAt) || closesAt <= Math.max(now, typeof scheduledAt === 'number' ? scheduledAt : 0) || closesAt > now + MAX_SCHEDULE_AHEAD_MS)
+  ) {
+    return Response.json({ error: 'invalid-close' }, { status: 400 });
+  }
   const id = crypto.randomUUID();
   await db
     .prepare(
-      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews, route_length_m, pursuit, public, scheduled_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, handicaps, handicap_version, created_at, max_crews, route_length_m, pursuit, public, scheduled_at_ms, trial, closes_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
-    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews, routeLength, pursuit ? 1 : 0, listed ? 1 : 0, scheduledAt)
+    .bind(id, kind, routeId, cleanName(body['routeName'], routeId), distance, userId, handicaps ? 1 : 0, handicaps ? HANDICAP_TABLE_VERSION : null, now, maxCrews, routeLength, pursuit ? 1 : 0, listed ? 1 : 0, scheduledAt, format === 'trial' ? 1 : 0, closesAt)
     .run();
   const loaded = await loadRace(db, id);
   return Response.json(view(loaded!.race, loaded!.entries, userId, now), { status: 201 });
@@ -318,7 +345,8 @@ export async function getRace(db: D1Database, userId: string, raceId: string, no
 export async function joinRace(db: D1Database, userId: string, fallbackName: string, raceId: string, request: Request, now: number): Promise<Response> {
   const loaded = await loadRace(db, raceId);
   if (!loaded) return Response.json({ error: 'unknown-race' }, { status: 404 });
-  if (loaded.race.state !== 'open') return Response.json({ error: 'race-closed' }, { status: 409 });
+  // #1433 FR2 — a one-at-a-time trial takes new crews until it closes.
+  if (loaded.race.state !== 'open' && !trialTakesStarts(loaded.race, now)) return Response.json({ error: 'race-closed' }, { status: 409 });
   // #1431 FR1 — a round of an event is rowed by the crews the round drew, no one else.
   if (loaded.race.event_id && !loaded.entries.some((e) => e.user_id === userId)) {
     return Response.json({ error: 'event-race' }, { status: 403 });
@@ -412,7 +440,7 @@ export async function recordState(db: D1Database, raceId: string, state: RaceSta
 /** #1432 (RR-15c) FR1 — one past race of the signed-in rower. */
 export interface MyRaceView {
   id: string;
-  kind: RaceKind;
+  kind: RaceFormat;
   routeId: string;
   routeName: string;
   distanceM: number;
@@ -444,7 +472,7 @@ export async function listMyRaces(db: D1Database, userId: string, pageParam: str
   const decided = (t: string) => `(CASE WHEN r.handicaps = 1 AND ${t}.adjusted_s IS NOT NULL THEN ${t}.adjusted_s ELSE ${t}.finish_s END)`;
   const { results } = await db
     .prepare(
-      `SELECT r.id, r.kind, r.route_id, r.route_name, r.distance_m, r.handicaps, r.state, COALESCE(r.go_at_ms, r.created_at) AS at_ms,
+      `SELECT r.id, r.kind, r.trial, r.route_id, r.route_name, r.distance_m, r.handicaps, r.state, COALESCE(r.go_at_ms, r.created_at) AS at_ms,
               e.finish_s, e.adjusted_s, e.status, e.under_review,
               (SELECT COUNT(*) FROM race_entries o WHERE o.race_id = r.id) AS crews,
               (SELECT COUNT(*) FROM race_entries o WHERE o.race_id = r.id AND o.status = 'finished' AND ${decided('o')} < ${decided('e')}) AS ahead
@@ -454,14 +482,14 @@ export async function listMyRaces(db: D1Database, userId: string, pageParam: str
     )
     .bind(userId, MY_RACES_PAGE + 1, (page - 1) * MY_RACES_PAGE)
     .all<{
-      id: string; kind: RaceKind; route_id: string; route_name: string; distance_m: number; handicaps: number; state: RaceState; at_ms: number;
+      id: string; kind: RaceKind; trial: number; route_id: string; route_name: string; distance_m: number; handicaps: number; state: RaceState; at_ms: number;
       finish_s: number | null; adjusted_s: number | null; status: string | null; under_review: number | null; crews: number; ahead: number;
     }>();
   const races = results.slice(0, MY_RACES_PAGE).map((r): MyRaceView => {
     const status = isEntryStatus(r.status) ? r.status : null;
     return {
       id: r.id,
-      kind: r.kind,
+      kind: formatOf(r),
       routeId: r.route_id,
       routeName: r.route_name,
       distanceM: r.distance_m,

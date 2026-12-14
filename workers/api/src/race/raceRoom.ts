@@ -8,9 +8,9 @@
 
 /// <reference types="@cloudflare/workers-types" />
 
-import { loadRace, recordCrew, recordGoAt, recordHost, recordScheduleMissed, recordStart, recordState } from './races';
+import { formatOf, loadRace, recordCrew, recordGoAt, recordHost, recordScheduleMissed, recordStart, recordState } from './races';
 import { goIntervalMs } from '../../../../src/lib/domain/race';
-import { newSession, nextDeadlineMs, upgradeSession, roomStep, snapshot, type CrewState, type RaceEvent, type RaceSession, type RoomInput } from './raceSession';
+import { addLateCrews, isSoloTrial, newSession, nextDeadlineMs, upgradeSession, roomStep, snapshot, type CrewState, type RaceEvent, type RaceSession, type RoomInput } from './raceSession';
 import { appearanceOf, type EntryStatus } from './races';
 
 export interface RaceRoomEnv {
@@ -200,7 +200,9 @@ export class RaceRoom {
     const session = await this.#loadSession(att.raceId);
     if (!session) return;
     // #1411 FR3 — the room draws the "Attention" to "Go" interval, 2–4 s.
-    const input: RoomInput = message.kind === 'start' ? { kind: 'start', intervalMs: goIntervalMs(this.#random()) } : message;
+    // #1433 (RR-15d) FR2 — and for a trial crew's own start, which "ready" asks for after the start.
+    const input: RoomInput =
+      message.kind === 'start' || message.kind === 'ready' ? { kind: message.kind, intervalMs: goIntervalMs(this.#random()) } : message;
     await this.#apply(session, att.userId, input, now, ws);
   }
 
@@ -294,30 +296,38 @@ export class RaceRoom {
   async #loadSession(raceId: string): Promise<RaceSession | null> {
     const raw = await this.#state.storage.get<RaceSession>(SESSION_KEY);
     const stored = raw ? upgradeSession(raw) : undefined;
-    // Before the start, re-read the entries so late joiners are in the draw.
-    if (stored && stored.goAtMs !== null) return stored;
+    // Before the start, re-read the entries so late joiners are in the draw;
+    // #1433 FR2 — a one-at-a-time trial takes new crews until it closes.
+    if (stored && stored.goAtMs !== null && !(isSoloTrial(stored) && this.#env.DB)) return stored;
     if (!this.#env.DB) return stored ?? null;
     const loaded = await loadRace(this.#env.DB, raceId);
     if (!loaded) return null;
+    const entries = loaded.entries.map((e) => ({
+      id: e.user_id,
+      name: e.display_name,
+      scullClass: e.scull_class,
+      category: e.category,
+      appearance: appearanceOf(e),
+      // #1431 (RR-15b) FR2 — a round of an event rows in the lanes the previous round earned.
+      ...(loaded.race.event_id ? { presetLane: e.lane } : {}),
+    }));
+    if (stored && stored.goAtMs !== null) {
+      const grown = addLateCrews(stored, entries);
+      if (grown !== stored) await this.#save(grown);
+      return grown;
+    }
     const fresh = newSession(
       {
         raceId,
-        kind: loaded.race.kind,
+        kind: formatOf(loaded.race),
+        closesAtMs: loaded.race.closes_at_ms ?? null,
         distanceM: loaded.race.distance_m,
         handicaps: loaded.race.handicaps === 1,
         hostId: loaded.race.host_user_id,
         pursuit: loaded.race.pursuit === 1,
         scheduledAtMs: loaded.race.state === 'open' ? loaded.race.scheduled_at_ms ?? null : null,
       },
-      loaded.entries.map((e) => ({
-        id: e.user_id,
-        name: e.display_name,
-        scullClass: e.scull_class,
-        category: e.category,
-        appearance: appearanceOf(e),
-        // #1431 (RR-15b) FR2 — a round of an event rows in the lanes the previous round earned.
-        ...(loaded.race.event_id ? { presetLane: e.lane } : {}),
-      })),
+      entries,
     );
     // #1398 FR6 — an open race the host called off stays off.
     const reloaded = loaded.race.state === 'abandoned' ? { ...fresh, abandoned: true } : fresh;

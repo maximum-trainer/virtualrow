@@ -291,3 +291,21 @@ enter with an optional 2,000 m time; the host closes entries and draws.
 Rules: `src/lib/domain/regatta.ts`. API: `workers/api/src/race/events.ts`
 (`POST /api/events`, `GET /api/events/:id`, `POST …/entries`, `…/draw`,
 `…/advance`). Migration `0017_regatta_events.sql`.
+
+## Time trials (#1433, RR-15d)
+
+A third format, against the clock alone: no other boat is drawn on anyone's
+water, no lanes, no start order, and the fastest time from each crew's own
+start wins (handicaps applied when on). One ready crew is enough to start.
+
+- **All at once** (no closing time): every ready crew starts on the same
+  "Go"; not-ready crews are DNS, as in a regatta. No false-start check.
+- **One at a time** (`closesAtMs`): the host's start sends the ready crews
+  off; every other crew starts when it reports ready, with its own "Go to
+  the start", "Attention" and "Go" (`ownGoAtMs`, told to clients as
+  `startOffsetMs` after the trial's "Go"). Crews may still enter after the
+  start; the room adds them (`addLateCrews`). A crew that has not started
+  by the closing time is DNS; the race closes once every started crew is
+  done, at the latest the closing time plus the time limit.
+- Stored as a `head` row with `trial = 1` (migration 0018; the `kind`
+  column's CHECK predates trials); the API and the room read it as `trial`.

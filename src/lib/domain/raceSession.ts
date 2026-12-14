@@ -45,6 +45,12 @@ export const HOST_AWAY_MS = 30_000;
 /** #1430 (RR-15a) FR2 — a scheduled race starts itself only with this many ready crews. */
 export const MIN_SCHEDULED_CREWS = 2;
 
+/** #1433 (RR-15d) — the formats: side by side, 10 s apart, or against the clock alone. */
+export type SessionKind = 'regatta' | 'head' | 'trial';
+
+/** #1433 FR3 — the fewest ready crews a start needs: one for a time trial. */
+export const minStartCrews = (kind: SessionKind): number => (kind === 'trial' ? 1 : MIN_SCHEDULED_CREWS);
+
 export interface CrewEntry {
   readonly id: string;
   readonly name: string;
@@ -58,6 +64,10 @@ export interface CrewEntry {
   /** #1431 (RR-15b) FR2 — a round of an event: the lane the previous round earned. */
   readonly presetLane?: number | null;
 }
+
+/** #1433 (RR-15d) FR2 — a time trial rowed one at a time: the trial closes at `closesAtMs`. */
+export const isSoloTrial = (s: { readonly kind: SessionKind; readonly closesAtMs?: number | null }): boolean =>
+  s.kind === 'trial' && typeof s.closesAtMs === 'number';
 
 /** #1407 FR1 — the stroke a crew last reported, at server time `atMs`. */
 export interface CrewStroke {
@@ -97,11 +107,13 @@ export interface CrewState extends CrewEntry {
   sampleAtMs: number | null;
   /** #1411 FR1 — socket open, monitor connected and course loaded, as the crew reported. */
   ready: boolean;
+  /** #1433 FR2 — a one-at-a-time trial: this crew's own "Go", null until it is ready. */
+  ownGoAtMs?: number | null;
 }
 
 export interface RaceSession {
   readonly raceId: string;
-  readonly kind: 'regatta' | 'head';
+  readonly kind: SessionKind;
   readonly distanceM: number;
   readonly handicaps: boolean;
   /** #1413 (RR-16) FR3 — a handicapped regatta started in pursuit: largest allowance first. */
@@ -124,6 +136,8 @@ export interface RaceSession {
   nextRaceId: string | null;
   /** #1430 (RR-15a) FR2 — server time the room starts the race itself; null for a host's start. */
   scheduledAtMs: number | null;
+  /** #1433 FR2 — a one-at-a-time time trial takes no new start after this; null otherwise. */
+  closesAtMs?: number | null;
 }
 
 export type RaceEvent =
@@ -148,18 +162,20 @@ export type RaceEvent =
 export const newSession = (
   race: {
     raceId: string;
-    kind: 'regatta' | 'head';
+    kind: SessionKind;
     distanceM: number;
     handicaps: boolean;
     hostId: string;
     pursuit?: boolean;
     scheduledAtMs?: number | null;
+    closesAtMs?: number | null;
   },
   entries: readonly CrewEntry[],
 ): RaceSession => ({
   ...race,
   pursuit: race.pursuit === true && race.handicaps && race.kind === 'regatta',
   scheduledAtMs: race.scheduledAtMs ?? null,
+  closesAtMs: race.kind === 'trial' ? (race.closesAtMs ?? null) : null,
   goAtMs: null,
   attentionAtMs: null,
   goIntervalMs: ATTENTION_LEAD_MS,
@@ -187,6 +203,7 @@ export const newSession = (
     speedMps: 0,
     sampleAtMs: null,
     ready: false,
+    ownGoAtMs: null,
   })),
 });
 
@@ -200,6 +217,7 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
   nextRaceId: s.nextRaceId ?? null,
   pursuit: s.pursuit ?? false,
   scheduledAtMs: s.scheduledAtMs ?? null,
+  closesAtMs: s.closesAtMs ?? null,
   // #1411 — a race started before RR-14 had "Attention" 3 s before "Go".
   attentionAtMs: s.attentionAtMs ?? (s.goAtMs === null ? null : s.goAtMs - ATTENTION_LEAD_MS),
   goIntervalMs: s.goIntervalMs ?? ATTENTION_LEAD_MS,
@@ -215,6 +233,7 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
     speedMps: c.speedMps ?? 0,
     sampleAtMs: c.sampleAtMs ?? null,
     ready: c.ready ?? false,
+    ownGoAtMs: c.ownGoAtMs ?? null,
   })),
 });
 
@@ -227,6 +246,8 @@ export const crewAllowanceSeconds = (s: RaceSession, c: CrewEntry): number =>
  * apart; #1413 FR3 — a pursuit regatta by allowance, the largest first.
  */
 export const crewStartOffsetMs = (s: RaceSession, c: CrewState): number => {
+  // #1433 FR2 — a one-at-a-time crew starts at its own "Go".
+  if (isSoloTrial(s)) return s.goAtMs !== null && typeof c.ownGoAtMs === 'number' ? c.ownGoAtMs - s.goAtMs : 0;
   if (s.kind === 'head') return headStartOffsetSeconds(c.startOrder ?? 0) * 1000;
   if (!s.pursuit) return 0;
   const racing = s.crews.filter((x) => x.lane !== null);
@@ -236,8 +257,15 @@ export const crewStartOffsetMs = (s: RaceSession, c: CrewState): number => {
 };
 
 /** When this crew's own race clock starts. */
-export const crewStartMs = (s: RaceSession, c: CrewState): number | null =>
-  s.goAtMs === null ? null : s.goAtMs + crewStartOffsetMs(s, c);
+export const crewStartMs = (s: RaceSession, c: CrewState): number | null => {
+  if (s.goAtMs === null) return null;
+  if (isSoloTrial(s)) return typeof c.ownGoAtMs === 'number' ? c.ownGoAtMs : null;
+  return s.goAtMs + crewStartOffsetMs(s, c);
+};
+
+/** #1433 FR2 — a one-at-a-time crew that has not had its own start yet. */
+export const awaitingOwnStart = (s: RaceSession, c: CrewState): boolean =>
+  isSoloTrial(s) && typeof c.ownGoAtMs !== 'number' && !c.excluded && c.finishSeconds === null && c.outcome === null;
 
 /** #1411 FR1, FR2 — ready as reported, with a socket open (when the room knows). */
 export const isReady = (c: CrewState, connected?: ReadonlySet<string>): boolean =>
@@ -262,6 +290,19 @@ export const startRace = (
   const anyReady = s.crews.some((c) => isReady(c, connected));
   const racing = (c: CrewState): boolean => !anyReady || isReady(c, connected);
   const field = s.crews.filter(racing);
+  const interval = clampGoInterval(intervalMs);
+  const attentionAtMs = nowMs + GO_TO_START_MS;
+  const goAtMs = attentionAtMs + interval;
+  if (s.kind === 'trial') {
+    // #1433 FR1 — no lanes, no order: every crew rows against the clock alone.
+    // FR2 — one at a time: the ready crews go now, the rest when they are ready.
+    const solo = isSoloTrial(s);
+    const crews = s.crews.map((c): CrewState => {
+      if (racing(c)) return { ...c, lane: null, startOrder: null, ...(solo ? { ownGoAtMs: goAtMs } : {}) };
+      return solo ? { ...c, lane: null, startOrder: null } : { ...c, lane: null, startOrder: null, outcome: 'dns' };
+    });
+    return { ...s, crews, attentionAtMs, goAtMs, goIntervalMs: interval, hostAwaySinceMs: null };
+  }
   // #1431 (RR-15b) FR2 — a round of an event comes with its lanes drawn by the previous round.
   const preset = s.kind === 'regatta' && field.length > 0 && field.every((c) => typeof c.presetLane === 'number');
   const draw = preset
@@ -276,9 +317,35 @@ export const startRace = (
     const n = draw.get(c.id) ?? null;
     return s.kind === 'regatta' ? { ...c, lane: n } : { ...c, startOrder: n === null ? null : n - 1 };
   });
-  const interval = clampGoInterval(intervalMs);
-  const attentionAtMs = nowMs + GO_TO_START_MS;
-  return { ...s, crews, attentionAtMs, goAtMs: attentionAtMs + interval, goIntervalMs: interval, hostAwaySinceMs: null };
+  return { ...s, crews, attentionAtMs, goAtMs, goIntervalMs: interval, hostAwaySinceMs: null };
+};
+
+/**
+ * #1433 FR2 — crews that entered a one-at-a-time trial after its start join
+ * the session, waiting for their own start; the crews already in keep
+ * everything the room knows about them.
+ */
+export const addLateCrews = (s: RaceSession, entries: readonly CrewEntry[]): RaceSession => {
+  if (!isSoloTrial(s)) return s;
+  const late = entries.filter((e) => !s.crews.some((c) => c.id === e.id));
+  if (late.length === 0) return s;
+  return { ...s, crews: [...s.crews, ...newSession(s, late).crews] };
+};
+
+/**
+ * #1433 FR2 — a crew in a one-at-a-time trial reports ready after the host's
+ * start: it gets its own "Go to the start", "Attention" and "Go", unless the
+ * trial has closed.
+ */
+export const startOwnTrial = (s: RaceSession, crewId: string, nowMs: number, intervalMs: number = ATTENTION_LEAD_MS): RaceSession => {
+  if (!isSoloTrial(s) || s.goAtMs === null || s.finished || s.abandoned) return s;
+  if (s.closesAtMs !== null && s.closesAtMs !== undefined && nowMs >= s.closesAtMs) return s;
+  const idx = s.crews.findIndex((c) => c.id === crewId);
+  const crew = s.crews[idx];
+  if (!crew || !awaitingOwnStart(s, crew)) return s;
+  const crews = [...s.crews];
+  crews[idx] = { ...crew, ready: true, baseline: null, ownGoAtMs: nowMs + GO_TO_START_MS + clampGoInterval(intervalMs) };
+  return { ...s, crews };
 };
 
 /**
@@ -347,7 +414,10 @@ const lastStartMs = (s: RaceSession): number | null => {
 /** #1398 FR3 — when the race closes, whoever is still out. */
 export const raceClosesAtMs = (s: RaceSession): number | null => {
   const last = lastStartMs(s);
-  return last === null ? null : last + raceTimeLimitMs(s.distanceM);
+  const limit = last === null ? null : last + raceTimeLimitMs(s.distanceM);
+  // #1433 FR2 — a one-at-a-time trial runs at least until the host's closing time.
+  if (isSoloTrial(s) && s.goAtMs !== null && typeof s.closesAtMs === 'number') return Math.max(s.closesAtMs, limit ?? 0);
+  return limit;
 };
 
 /**
@@ -363,6 +433,11 @@ export const checkDeadlines = (s: RaceSession, nowMs: number): { session: RaceSe
   const crews = s.crews.map((c): CrewState => {
     if (crewDone(c)) return c;
     const start = crewStartMs(s, c);
+    // #1433 FR2 — a one-at-a-time crew that never started by the closing time is DNS.
+    if (start === null && awaitingOwnStart(s, c) && typeof s.closesAtMs === 'number' && nowMs >= s.closesAtMs) {
+      events.push({ kind: 'dns', crewId: c.id });
+      return { ...c, outcome: 'dns' };
+    }
     if (start === null) return c;
     if (c.lastAcceptedMs === null && nowMs >= start + DNS_AFTER_MS) {
       events.push({ kind: 'dns', crewId: c.id });
@@ -393,8 +468,10 @@ export const nextDeadlineMs = (s: RaceSession, nowMs?: number): number | null =>
     return due.length === 0 ? null : Math.min(...due);
   }
   let next = raceClosesAtMs(s);
+  // #1433 FR2 — the closing time judges the crews that never started.
+  if (typeof s.closesAtMs === 'number' && s.crews.some((c) => awaitingOwnStart(s, c)) && (next === null || s.closesAtMs < next)) next = s.closesAtMs;
   // #1411 FR3 — wake for "Attention" and "Go", so every client hears "Go" as it is set.
-  for (const t of [s.attentionAtMs, s.goAtMs]) {
+  for (const t of [s.attentionAtMs, s.goAtMs, ...s.crews.map((c) => c.ownGoAtMs ?? null)]) {
     if (t !== null && nowMs !== undefined && t > nowMs && (next === null || t < next)) next = t;
   }
   for (const c of s.crews) {
@@ -544,6 +621,8 @@ export interface CrewSnapshot {
   startOffsetMs: number;
   /** #1413 FR6 — the crew's handicap allowance over the race, seconds (0 without handicaps). */
   allowanceSeconds: number;
+  /** #1433 FR2 — a one-at-a-time crew still to start: it starts when it reports ready. */
+  awaitingStart: boolean;
 }
 
 export interface RaceSnapshot {
@@ -562,6 +641,8 @@ export interface RaceSnapshot {
   nextRaceId: string | null;
   /** #1430 FR2 — when the room starts the race itself, null for a host's start. */
   scheduledAtMs: number | null;
+  /** #1433 FR2 — a one-at-a-time trial's closing time, null otherwise. */
+  closesAtMs: number | null;
   crews: CrewSnapshot[];
   standings: Standing[];
 }
@@ -596,6 +677,7 @@ export const snapshot = (
     ready: isReady(c, connected),
     startOffsetMs: crewStartOffsetMs(s, c),
     allowanceSeconds: crewAllowanceSeconds(s, c),
+    awaitingStart: awaitingOwnStart(s, c),
     ...(options.appearance && c.appearance !== undefined && c.appearance !== null ? { appearance: c.appearance } : {}),
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;
@@ -609,6 +691,7 @@ export const snapshot = (
     abandoned: s.abandoned,
     nextRaceId: s.nextRaceId,
     scheduledAtMs: s.goAtMs === null ? s.scheduledAtMs : null,
+    closesAtMs: isSoloTrial(s) ? (s.closesAtMs ?? null) : null,
     crews,
     standings: standings(
       s.crews.map((c) => {
@@ -626,7 +709,7 @@ export const snapshot = (
       }),
       elapsed,
       // #1413 FR2 — a pursuit start already gives the allowance on the water.
-      { head: s.kind === 'head', distanceM: s.distanceM, handicapped: s.handicaps && !s.pursuit },
+      { head: s.kind !== 'regatta', distanceM: s.distanceM, handicapped: s.handicaps && !s.pursuit },
     ),
   };
 };
@@ -664,8 +747,8 @@ export const RACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export type RoomInput =
   /** #1411 FR3 — the room (never the client) chooses the "Attention" to "Go" interval. */
   | { readonly kind: 'start'; readonly intervalMs?: number }
-  /** #1411 FR1 — the crew's socket, monitor and course are ready. */
-  | { readonly kind: 'ready' }
+  /** #1411 FR1 — the crew's socket, monitor and course are ready (#1433: the room's interval for its own start). */
+  | { readonly kind: 'ready'; readonly intervalMs?: number }
   /** #1411 FR7 — the host calls the crews back before "Go". */
   | { readonly kind: 'recall' }
   /** #1398 FR4 — the room's alarm: judge the clocks (#1430: and a scheduled start, with the room's interval). */
@@ -704,7 +787,7 @@ export const scheduledStart = (
   const due = s.scheduledAtMs !== null && nowMs >= s.scheduledAtMs && s.goAtMs === null && !s.finished && !s.abandoned;
   if (!due || connected === undefined) return { session: s, events: [], started: false };
   const readyCrews = s.crews.filter((c) => isReady(c, connected)).length;
-  if (readyCrews < MIN_SCHEDULED_CREWS) {
+  if (readyCrews < minStartCrews(s.kind)) {
     return { session: { ...s, scheduledAtMs: null }, events: [{ kind: 'schedule-missed', readyCrews }], started: false };
   }
   const drawn = startRace(s, nowMs, intervalMs, connected);
@@ -774,9 +857,14 @@ export const roomStep = (
     return result({ ...s, nextRaceId: input.raceId }, [{ kind: 'next-race', raceId: input.raceId, by: userId }]);
   }
   if (input.kind === 'ready') {
+    // #1433 FR2 — after a one-at-a-time trial's start, ready means "start me now".
+    if (s.goAtMs !== null) {
+      const own = startOwnTrial(s, userId, nowMs, input.intervalMs);
+      return result(own, []);
+    }
     const idx = s.crews.findIndex((c) => c.id === userId);
     const crew = s.crews[idx];
-    if (!crew || crew.ready || s.goAtMs !== null || s.finished || s.abandoned) return result(s, []);
+    if (!crew || crew.ready || s.finished || s.abandoned) return result(s, []);
     const crews = [...s.crews];
     crews[idx] = { ...crew, ready: true };
     return result({ ...s, crews }, []);

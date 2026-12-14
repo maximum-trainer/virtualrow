@@ -11,7 +11,7 @@
 <script lang="ts">
   import { MASTERS_CATEGORIES, categoryForBirthYear, categoryLabel, mixesClasses, type MastersCategory, type ScullClass } from '../domain/mastersHandicap';
   import { RACE_DEFAULT_METRES, MAX_LANES } from '../domain/race';
-  import type { RaceKind } from '../adapters/raceApiClient';
+  import { raceKindLabel, type RaceKind } from '../adapters/raceApiClient';
   import type { PresenceAppearance } from '../adapters/presenceService';
   import type { RaceStore } from './raceStore.svelte';
   import RaceResults from './RaceResults.svelte';
@@ -63,6 +63,13 @@
   let startAt = $state('');
   const scheduledAt = $derived(startAt ? new Date(startAt).getTime() : null);
   const startInPast = $derived(scheduledAt !== null && (!Number.isFinite(scheduledAt) || scheduledAt <= now()));
+  // #1433 (RR-15d) FR2 — a time trial rowed one at a time, open for starts until the host's closing time.
+  let solo = $state(false);
+  let closesAt = $state('');
+  const closesAtMs = $derived(kind === 'trial' && solo && closesAt ? new Date(closesAt).getTime() : null);
+  const closeBad = $derived(
+    kind === 'trial' && solo && (closesAtMs === null || !Number.isFinite(closesAtMs) || closesAtMs <= Math.max(now(), scheduledAt ?? 0)),
+  );
   // #1413 FR5 — suggest the category from the profile's birth year (age reached this year), once.
   let suggested = false;
   $effect(() => {
@@ -115,13 +122,14 @@
   const tooLong = $derived(routeMax !== null && distanceM > routeMax);
   const create = async () => {
     if (!route) return;
-    if (tooLong || startInPast) return;
+    if (tooLong || startInPast || closeBad) return;
     const capped = kind === 'regatta' && lanes < MAX_LANES ? { maxCrews: lanes } : {};
     const length = route.lengthM !== undefined && route.lengthM >= 100 ? { routeLengthM: Math.floor(route.lengthM) } : {};
     // #1413 FR3 — pursuit only for a handicapped regatta.
     const chase = handicaps && kind === 'regatta' && pursuit ? { pursuit: true } : {};
     const timing = scheduledAt !== null ? { scheduledAtMs: scheduledAt } : {};
-    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...(listed ? { public: true } : {}), ...capped, ...length, ...chase, ...timing });
+    const closing = closesAtMs !== null ? { closesAtMs } : {};
+    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...(listed ? { public: true } : {}), ...capped, ...length, ...chase, ...timing, ...closing });
   };
 
   const join = async () => {
@@ -158,7 +166,7 @@
         <ul>
           {#each store.openRaces as open (open.id)}
             <li data-testid="race-open">
-              <span>{open.kind === 'regatta' ? 'Regatta' : 'Head race'} · {open.distanceM.toLocaleString('en-GB')} m · {open.routeName}</span>
+              <span>{raceKindLabel(open.kind)} · {open.distanceM.toLocaleString('en-GB')} m · {open.routeName}</span>
               <span class="race-lobby-note">{open.entries} of {open.maxCrews}{open.handicaps ? ' · handicaps' : ''}{open.scheduledAtMs !== null ? ` · starts ${timeOf(open.scheduledAtMs)}` : ''}</span>
               <button type="button" onclick={() => onOpenRace?.(open.id)} disabled={open.entries >= open.maxCrews} data-testid="race-open-join">Join</button>
             </li>
@@ -180,7 +188,16 @@
         <legend>Format</legend>
         <label><input type="radio" bind:group={kind} value="regatta" data-testid="race-kind-regatta" /> Regatta: up to {MAX_LANES} lanes, side by side</label>
         <label><input type="radio" bind:group={kind} value="head" data-testid="race-kind-head" /> Head race: crews start 10 s apart, fastest time wins</label>
+        <label><input type="radio" bind:group={kind} value="trial" data-testid="race-kind-trial" /> Time trial: against the clock alone, no other boats on your water</label>
       </fieldset>
+      {#if kind === 'trial'}
+        <!-- #1433 FR1, FR2 — all at once, or one at a time until a closing time. -->
+        <label><input type="checkbox" bind:checked={solo} data-testid="race-trial-solo" /> One at a time: each crew starts when it is ready, until the closing time</label>
+        {#if solo}
+          <label>Closes at <input type="datetime-local" bind:value={closesAt} data-testid="race-closes-at" /></label>
+          {#if closeBad}<p class="race-lobby-note" role="alert" data-testid="race-closes-bad">Pick a closing time in the future{scheduledAt !== null ? ', after the start' : ''}.</p>{/if}
+        {/if}
+      {/if}
       <label>Distance (m) <input type="number" min="100" max={routeMax ?? 42195} step="100" bind:value={distanceM} data-testid="race-distance" /></label>
       {#if tooLong && routeMax !== null}
         <p class="race-lobby-note" role="alert" data-testid="race-too-long">
@@ -202,7 +219,7 @@
       {:else if scheduledAt !== null}
         <p class="race-lobby-note" data-testid="race-start-note">The race starts by itself at that time for the crews that are ready (at least two). Until then you can still start it by hand.</p>
       {/if}
-      <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong || startInPast} data-testid="race-create-submit">Create race</button>
+      <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong || startInPast || closeBad} data-testid="race-create-submit">Create race</button>
     </form>
     {#if onOpenEvent}
       <!-- #1431 (RR-15b) — more than six crews race heats to a six-lane final. -->
@@ -214,7 +231,7 @@
   {:else}
     {@const race = store.race}
     <div class="race-lobby-race" data-testid="race-details">
-      <h2>{race.kind === 'regatta' ? 'Regatta' : 'Head race'} · {race.distanceM.toLocaleString()} m · {race.routeName}</h2>
+      <h2>{raceKindLabel(race.kind)} · {race.distanceM.toLocaleString()} m · {race.routeName}</h2>
       {#if race.event}
         <!-- #1431 — a round of a regatta event: lanes were drawn with the round. -->
         {@const ev = race.event}
@@ -292,10 +309,17 @@
           This race has men's and women's singles. Each sculler's allowance is against category A of their own class: no allowance is applied between the classes.
         </p>
       {/if}
+      {#if race.kind === 'trial'}
+        <!-- #1433 (RR-15d) FR1, FR2 — against the clock alone. -->
+        <p class="race-lobby-note" data-testid="race-trial-note">
+          Time trial: no other boat is drawn on your water and the fastest time from your own start wins.
+          {#if store.closesAtMs !== null}One at a time: each crew starts when it is ready, until {timeOf(store.closesAtMs)}.{/if}
+        </p>
+      {/if}
       {#if race.handicaps && race.pursuit}
         <p class="race-lobby-note" data-testid="race-pursuit-note">Pursuit start: the largest allowance starts first and the others follow by the difference, so the first boat across the line wins.</p>
       {/if}
-      {#if store.state === 'open' && store.entered && store.mine?.ready !== true}
+      {#if (store.state === 'open' && store.entered && store.mine?.ready !== true) || store.awaitingMyStart}
         <!-- #1411 FR1 — a crew is ready once it is on the water with its monitor on and the course loaded. -->
         <button type="button" class="btn-primary" onclick={onRide} data-testid="race-go-to-start">Go to the start</button>
         <p class="race-lobby-note">Your crew shows as ready once your monitor is connected and the course has loaded on the water.</p>
@@ -308,7 +332,11 @@
           <!-- #1411 FR2 — the host sees who is not ready; they do not start (DNS). -->
           <p class="race-lobby-note" role="status" data-testid="race-not-ready">
             Not ready: {store.notReadyCrews.map((c) => (c.mine ? `${c.name} (you)` : c.name)).join(', ')}.
-            {store.canStart ? 'Start now and they do not start (DNS).' : 'Two crews must be ready to start.'}
+            {#if store.closesAtMs !== null}
+              They start on their own once they are ready, until the closing time.
+            {:else}
+              {store.canStart ? 'Start now and they do not start (DNS).' : race.kind === 'trial' ? 'One crew must be ready to start.' : 'Two crews must be ready to start.'}
+            {/if}
           </p>
         {/if}
         <p class="race-lobby-note">Ten seconds to go to the start, then "Attention", then "Go" two to four seconds later on the server's clock. Rowing before "Go" is a false start: two and you are out.</p>

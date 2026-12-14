@@ -42,7 +42,7 @@ export const parseMyRaces = (body: unknown): MyRacesPage => {
     if (!isRecord(r)) continue;
     const { id, kind, routeName, distanceM, atMs, crews } = r;
     const state = STATES.find((s) => s === r['state']);
-    if (typeof id !== 'string' || (kind !== 'regatta' && kind !== 'head') || typeof routeName !== 'string' || !state) continue;
+    if (typeof id !== 'string' || (kind !== 'regatta' && kind !== 'head' && kind !== 'trial') || typeof routeName !== 'string' || !state) continue;
     if (typeof distanceM !== 'number' || typeof atMs !== 'number' || typeof crews !== 'number') continue;
     races.push({
       id,
