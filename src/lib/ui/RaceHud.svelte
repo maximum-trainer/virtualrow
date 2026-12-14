@@ -30,7 +30,8 @@
     if (!live) return [];
     return live.standings.map((st) => {
       const crew = live.crews.find((c) => c.id === st.id);
-      return { ...st, crew, mine: st.id === store.race?.you };
+      // #1409 (RR-12) FR4 — the crew's race colour, the same as its hull.
+      return { ...st, crew, mine: st.id === store.race?.you, colour: store.colourOf(st.id) };
     });
   });
   const goShownUntil = $derived((store.myGoAtMs ?? 0) + 1500);
@@ -71,7 +72,8 @@
       {#each rows as row (row.id)}
         <li class:race-standings-mine={row.mine} data-testid="race-standing">
           <span class="race-standings-pos">{row.position ?? '–'}</span>
-          <span class="race-standings-name">{row.crew?.name ?? row.id}{row.crew?.lane ? ` · L${row.crew.lane}` : ''}</span>
+          <span class="race-standings-name"
+            >{#if row.colour}<span class="race-swatch" style="background: {row.colour};" data-testid="race-swatch" data-colour={row.colour} aria-hidden="true"></span>{/if}{row.crew?.name ?? row.id}{row.crew?.lane ? ` · L${row.crew.lane}` : ''}</span>
           <span class="race-standings-gap">
             {#if row.crew?.excluded}
               excl.
@@ -157,6 +159,7 @@
   .race-standings ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
   .race-standings li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; }
   .race-standings-mine { color: #fde68a; font-weight: 600; }
+  .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, 0.6); vertical-align: -0.05em; }
   .race-standings-gap { font-variant-numeric: tabular-nums; }
   .race-standings-raw { margin-left: 4px; opacity: 0.7; font-size: 11px; }
   .race-standings-note { margin: 4px 0 0; font-size: 11px; opacity: 0.8; }

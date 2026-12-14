@@ -87,7 +87,7 @@ describe('createGhostOverlays', () => {
 
 // #438 FR5 (Dan 12-13: chips like the ghost labels).
 describe('remote rower name chips', () => {
-  const remoteScene = (sources: { playerId: string; displayName: string; distanceM: number; alpha: number; z: number }[]) => {
+  const remoteScene = (sources: { playerId: string; displayName: string; distanceM: number; alpha: number; z: number; colour?: string }[]) => {
     const telemetry = createTelemetry(() => undefined);
     const boat = createPlacement();
     const onRemoteLabels = vi.fn();
@@ -98,7 +98,7 @@ describe('remote rower name chips', () => {
       ghostPlacement: createPlacement(),
       extraGhostPlacements: [],
       remoteLabels: () =>
-        sources.map((s) => ({ ...s, world: new Float32Array([6, 0, s.z]) })),
+        sources.map((s) => ({ ...s, colour: s.colour ?? '', world: new Float32Array([6, 0, s.z]) })),
     });
     return { overlays, onRemoteLabels };
   };
@@ -114,6 +114,17 @@ describe('remote rower name chips', () => {
     expect(onRemoteLabels).toHaveBeenCalledTimes(1);
     const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; text: string; opacity: number }[];
     expect(labels.map((l) => [l.id, l.text, l.opacity])).toEqual([['a', 'Ada', 1], ['b', 'Guest', 1]]);
+    releaseTelemetry();
+  });
+
+  it('#1409 (RR-12) FR4 — a race crew\'s chip carries its race colour for the border', () => {
+    const { overlays, onRemoteLabels } = remoteScene([
+      { playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40, colour: '#D55E00' },
+      { playerId: 'b', displayName: 'Bo', distanceM: 60, alpha: 1, z: -60 },
+    ]);
+    overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
+    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; colour?: string }[];
+    expect(labels.map((l) => [l.id, l.colour])).toEqual([['a', '#D55E00'], ['b', undefined]]);
     releaseTelemetry();
   });
 });

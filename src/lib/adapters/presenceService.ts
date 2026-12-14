@@ -61,6 +61,8 @@ export interface RemoteRower {
    * Unset for live presence rowers, which the engine staggers by slot.
    */
   readonly laneOffsetM?: number;
+  /** #1409 (RR-12) — a race crew's colour (`#RRGGBB`): its hull and the key in the standings. */
+  readonly raceColour?: string;
   /** Monotonic client clock at publish (ms). */
   readonly tClient: number;
   /** Local clock when this update was received (ms). */

@@ -60,4 +60,10 @@ describe('remoteRowerLabel (#438 FR5)', () => {
       }),
     );
   });
+
+  it('#1409 (RR-12) FR4 — carries a race colour for the border, and ignores anything else', () => {
+    expect(remoteRowerLabel({ ...base, colour: '#D55E00' })!.colour).toBe('#D55E00');
+    expect(remoteRowerLabel({ ...base, colour: 'red; background:url(x)' })!.colour).toBeUndefined();
+    expect(remoteRowerLabel(base)!.colour).toBeUndefined();
+  });
 });

@@ -135,7 +135,7 @@
         <ol class="race-lobby-entries" data-testid="race-entries">
           {#each store.crews as entry (entry.id)}
             <li data-testid="race-entry">
-              {entry.name}{entry.mine ? ' (you)' : ''}
+              {#if store.colourOf(entry.id)}<span class="race-swatch" style="background: {store.colourOf(entry.id)};" data-testid="race-swatch" data-colour={store.colourOf(entry.id)} aria-hidden="true"></span>{/if}{entry.name}{entry.mine ? ' (you)' : ''}
               {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}</span>{/if}
               {#if entry.connected !== null}
                 <span class="race-lobby-status" class:race-lobby-status--on={entry.connected} data-testid="race-entry-connected">
@@ -200,6 +200,7 @@
   .race-lobby-error { color: #f87171; margin: 0; }
   .race-lobby-entries { margin: 0; padding-left: 1.4rem; }
   .race-lobby-cat { margin-left: 0.4rem; font-size: 0.8rem; opacity: 0.8; }
+  .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; border-radius: 2px; border: 1px solid rgba(0, 0, 0, 0.3); vertical-align: -0.05em; }
   .race-lobby-status { margin-left: 0.4rem; font-size: 0.75rem; opacity: 0.6; }
   .race-lobby-status--on { color: #4ade80; opacity: 0.9; }
   .race-lobby-link { background: none; border: none; color: var(--color-primary, #60a5fa); text-decoration: underline; cursor: pointer; padding: 0; }

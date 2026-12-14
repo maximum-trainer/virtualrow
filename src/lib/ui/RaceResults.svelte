@@ -59,7 +59,7 @@
         {#each rows as row (row.id)}
           <tr class:race-results-mine={row.mine} data-testid="race-result">
             <td>{row.place ?? '–'}</td>
-            <td>{row.name}{row.mine ? ' (you)' : ''}</td>
+            <td>{#if store.colourOf(row.id)}<span class="race-swatch" style="background: {store.colourOf(row.id)};" data-testid="race-swatch" data-colour={store.colourOf(row.id)} aria-hidden="true"></span>{/if}{row.name}{row.mine ? ' (you)' : ''}</td>
             <td>{row.lane ?? row.startPosition ?? '–'}</td>
             <td>{row.boat ?? '–'}</td>
             <td>
@@ -87,6 +87,7 @@
 {/if}
 
 <style>
+  .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; border-radius: 2px; border: 1px solid rgba(0, 0, 0, 0.3); vertical-align: -0.05em; }
   .race-results { display: flex; flex-direction: column; gap: 0.5rem; }
   .race-results h2 { margin: 0; font-size: 1.1rem; }
   .race-results table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }

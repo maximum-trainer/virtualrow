@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import type { RemoteRower } from '../../lib/adapters/presenceService';
-import { EVICT_AFTER_MS } from '../../lib/renderer/plan/remoteBoats';
+import { EVICT_AFTER_MS, remoteBoatTint } from '../../lib/renderer/plan/remoteBoats';
 import {
   DEFAULT_DRIVE_RATIO,
   MIN_ANIMATION_STROKE_RATE_SPM,
@@ -56,6 +56,16 @@ describe('planRemoteBoatFleet', () => {
     const done = { playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 2000, speedMps: 0, tClient: 0, tReceived: 0, finished: true };
     expect(planRemoteBoatFleet([done], 0, 0).slots[0]!.easy).toBe(true);
     expect(planRemoteBoatFleet([{ ...done, finished: false }], 0, 0).slots[0]!.easy).toBe(false);
+  });
+
+  it('#1409 (RR-12) FR1 — a race crew\'s hull is its race colour; a live rower keeps the hashed hue', () => {
+    const r = { playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 10, speedMps: 5, tClient: 0, tReceived: 0 };
+    const racing = planRemoteBoatFleet([{ ...r, raceColour: '#FFFFFF' }], 0, 0).slots[0]!;
+    expect(racing.tintRGBA).toEqual([1, 1, 1, 1]);
+    expect(racing.raceColour).toBe('#FFFFFF');
+    const live = planRemoteBoatFleet([r], 0, 0).slots[0]!;
+    expect(live.tintRGBA).toEqual(remoteBoatTint('a'));
+    expect(live.raceColour).toBeUndefined();
   });
 
   it('never exceeds REMOTE_FLEET_CAPACITY', () => {

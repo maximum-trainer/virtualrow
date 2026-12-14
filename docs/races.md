@@ -131,6 +131,14 @@ of that moment, and extrapolates past the newest one for at most 1.5 s. It
 corrects drift gently (a large error over 500 ms, a small one at no more than
 0.15 m/s). A boat never moves backwards and never jumps more than 0.3 m in a frame.
 
+## Race colours (#1409, RR-12)
+
+Each crew's hull is painted in its race colour: by lane in a regatta (six
+colour-blind-safe colours), by start order in a head race (twenty). My own hull
+takes my colour too, and a crew that sent its own blades keeps them. The
+standings, the lobby (once lanes are drawn), the results table and the name chip
+over each boat show the same colour. See [art-direction.md](art-direction.md#race-colours-1409).
+
 ## After the finish (#1403, RR-06)
 
 - The lobby sends a crew to the water only while the race is on and that crew has not finished, been excluded or been judged DNS / DNF. Opening the link of a finished race shows its result instead.
