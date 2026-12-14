@@ -19,6 +19,8 @@ import { srgbToLinear } from './crewPalette';
 
 export const STALE_AFTER_MS = 10_000;
 export const EVICT_AFTER_MS = 30_000;
+/** #1400 (RR-03) FR5 — a crew whose socket is closed is drawn at this alpha. */
+export const DISCONNECTED_ALPHA = 0.5;
 
 export type RemoteBoatVisibility = 'fresh' | 'stale' | 'gone';
 
@@ -56,12 +58,18 @@ export const smoothRemoteRower = (
   nowMs: number,
 ): SmoothedRemoteRower => {
   const rawAge = nowMs - rower.tReceived;
-  const ageMs = rawAge < 0 ? 0 : rawAge;
+  const sampleAgeMs = rawAge < 0 ? 0 : rawAge;
+  // #1400 FR1 — freshness from the last listing when the room gives one.
+  const rawListedAge = rower.tListed === undefined ? sampleAgeMs : nowMs - rower.tListed;
+  const ageMs = rawListedAge < 0 ? 0 : rawListedAge;
   // Dead-reckoning: project forward by last known speed. A negative speed
   // (which would have the boat row backwards) is clamped to zero so the
   // monotonicity law holds against adversarial inputs from fast-check.
   const speedMps = rower.speedMps < 0 ? 0 : rower.speedMps;
-  const distanceM = rower.distanceM + (speedMps * ageMs) / 1000;
+  // #1400 FR3 — capped, so a crew that stopped is not drawn gliding on.
+  const cap = rower.maxExtrapolationMs;
+  const reckonMs = cap !== undefined && cap >= 0 && sampleAgeMs > cap ? cap : sampleAgeMs;
+  const distanceM = rower.distanceM + (speedMps * reckonMs) / 1000;
   let visibility: RemoteBoatVisibility;
   let alpha: number;
   if (ageMs >= EVICT_AFTER_MS) {
@@ -75,6 +83,7 @@ export const smoothRemoteRower = (
     visibility = 'fresh';
     alpha = 1;
   }
+  if (rower.disconnected === true && alpha > DISCONNECTED_ALPHA) alpha = DISCONNECTED_ALPHA;
   return {
     playerId: rower.playerId,
     displayName: rower.displayName,

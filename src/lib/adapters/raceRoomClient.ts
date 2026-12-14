@@ -41,6 +41,8 @@ export interface RaceCrewSnapshot {
   readonly excluded: boolean;
   /** #1398 (RR-01) — did not start / did not finish. */
   readonly outcome?: 'dns' | 'dnf' | null;
+  /** #1400 (RR-03) FR5 — the crew has a socket open to the room. */
+  readonly connected?: boolean;
 }
 
 export interface RaceRoomState {

@@ -36,9 +36,15 @@ export interface RaceStoreDeps {
 
 interface CrewTrack {
   readonly metres: number;
+  /** Local time the metres last changed. */
   readonly atMs: number;
   readonly speedMps: number;
 }
+
+/** #1400 (RR-03) FR2 — metres unchanged this long means the crew has stopped. */
+export const STOPPED_AFTER_MS = 1500;
+/** #1400 FR3 — the most a race opponent is dead-reckoned past its last sample. */
+export const RACE_MAX_EXTRAPOLATION_MS = 1500;
 
 export const raceErrorMessage = (e: RaceApiError): string => {
   switch (e._tag) {
@@ -71,6 +77,8 @@ export class RaceStore {
   #deps = $state.raw<RaceStoreDeps>({ api: null, connect: null });
   #conn: RaceRoomConnection | null = null;
   #tracks = new Map<string, CrewTrack>();
+  /** #1400 FR1 — local time of the last room state (every listed crew is fresh as of then). */
+  #listedAtMs = 0;
   #unsubs: (() => void)[] = [];
 
   race = $state<Race | null>(null);
@@ -197,14 +205,23 @@ export class RaceStore {
     return this.#deps.now?.() ?? Date.now();
   }
 
-  /** Keep each crew's speed from successive states, so the engine can glide between them. */
+  /**
+   * Keep each crew's speed from successive states, so the engine can glide
+   * between them. #1400 FR2 — a crew whose metres have not changed for
+   * STOPPED_AFTER_MS has stopped: its speed decays to 0.
+   */
   #onState(s: RaceRoomState): void {
     const at = this.#now();
+    this.#listedAtMs = at;
     for (const c of s.crews) {
       const prev = this.#tracks.get(c.id);
-      const dt = prev ? (at - prev.atMs) / 1000 : 0;
-      const speed = prev && dt > 0.2 ? Math.max(0, (c.metres - prev.metres) / dt) : (prev?.speedMps ?? 0);
-      if (!prev || prev.metres !== c.metres) this.#tracks.set(c.id, { metres: c.metres, atMs: at, speedMps: c.finishSeconds !== null ? 0 : speed });
+      if (!prev || prev.metres !== c.metres) {
+        const dt = prev ? (at - prev.atMs) / 1000 : 0;
+        const speed = prev && dt > 0.2 ? Math.max(0, (c.metres - prev.metres) / dt) : (prev?.speedMps ?? 0);
+        this.#tracks.set(c.id, { metres: c.metres, atMs: at, speedMps: c.finishSeconds !== null ? 0 : speed });
+      } else if (prev.speedMps !== 0 && at - prev.atMs >= STOPPED_AFTER_MS) {
+        this.#tracks.set(c.id, { ...prev, speedMps: 0 });
+      }
     }
     this.live = s;
   }
@@ -294,19 +311,28 @@ export class RaceStore {
     const lanes = race.kind === 'regatta' ? laneOffsets(Math.max(1, live.crews.length), waterWidthM) : [];
     const me = live.crews.find((c) => c.id === race.you);
     const myOffset = me?.lane ? (lanes[me.lane - 1] ?? 0) : 0;
+    const go = this.goAtMs;
+    const serverNow = Math.max(this.serverNowMs, this.#conn?.serverNow() ?? 0);
     return live.crews
       .filter((c) => c.id !== race.you && !c.excluded && (c.outcome ?? null) === null)
       .map((c, i): RemoteRower => {
         const track = this.#tracks.get(c.id);
+        // #1400 FR4 — a crew held at the start sits on the line, still.
+        const crewGo = go === null ? null : go + (race.kind === 'head' ? (c.startOrder ?? 0) * 10_000 : 0);
+        const held = crewGo === null || serverNow < crewGo;
         return {
           playerId: c.id,
           displayName: c.name,
           routeId: race.routeId,
-          distanceM: Math.min(race.distanceM, track?.metres ?? c.metres),
-          speedMps: track?.speedMps ?? 0,
+          distanceM: held ? 0 : Math.min(race.distanceM, track?.metres ?? c.metres),
+          speedMps: held ? 0 : (track?.speedMps ?? 0),
           laneOffsetM: race.kind === 'regatta' && c.lane ? (lanes[c.lane - 1] ?? 0) - myOffset : (i % 2 === 0 ? 1 : -1) * 4,
           tClient: track?.atMs ?? this.#now(),
           tReceived: track?.atMs ?? this.#now(),
+          // #1400 FR1, FR3, FR5.
+          tListed: this.#listedAtMs,
+          maxExtrapolationMs: RACE_MAX_EXTRAPOLATION_MS,
+          ...(c.connected === false ? { disconnected: true } : {}),
         };
       });
   }

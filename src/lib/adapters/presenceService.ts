@@ -65,6 +65,16 @@ export interface RemoteRower {
   readonly tClient: number;
   /** Local clock when this update was received (ms). */
   readonly tReceived: number;
+  /**
+   * #1400 (RR-03) FR1 — a race opponent: local clock of the last room state
+   * that listed it. Freshness (fade, eviction) runs from here, so a crew the
+   * room still lists never fades however long it sits still.
+   */
+  readonly tListed?: number;
+  /** #1400 FR3 — the most dead reckoning may add past `tReceived`, ms (race opponents: 1.5 s). */
+  readonly maxExtrapolationMs?: number;
+  /** #1400 FR5 — the room reports this crew's socket closed: drawn at half alpha, in place. */
+  readonly disconnected?: boolean;
 }
 
 /** What the local rower publishes. The server derives `playerId` from the auth. */
