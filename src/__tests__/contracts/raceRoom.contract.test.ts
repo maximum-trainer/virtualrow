@@ -1,13 +1,28 @@
 // #1414 (RR-17) — contract: the browser's local race simulator and the
 // Worker's RaceRoom Durable Object produce the same snapshots for the same
 // scripted readings, so a race played offline obeys the server's rules.
+//
+// The RaceRoom is imported by a computed path: the app's tsconfig has no
+// Cloudflare Workers types, and the Worker's CI installs no app packages, so
+// this file lives in the app suite and type-checks against the narrow shape
+// below instead of the Durable Object's own declarations.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Effect } from 'effect';
-import { RaceRoom } from '../src/race/raceRoom';
-import { createLocalRaceWorld } from '../../../src/lib/adapters/localRaceRoom';
-import type { RaceRoomState } from '../../../src/lib/adapters/raceRoomClient';
-import { START_LEAD_MS } from '../src/race/raceSession';
-import { migratedDb } from './helpers/sqliteD1';
+import { createLocalRaceWorld } from '../../lib/adapters/localRaceRoom';
+import type { RaceRoomState } from '../../lib/adapters/raceRoomClient';
+import { newSession, START_LEAD_MS, type CrewEntry } from '../../lib/domain/raceSession';
+
+interface RaceRoomLike {
+  handleUpgrade(userId: string, raceId: string): Promise<unknown>;
+  webSocketMessage(ws: unknown, msg: string): Promise<void>;
+}
+type RaceRoomCtor = new (state: unknown, env: Record<string, never>, now: () => number) => RaceRoomLike;
+
+const ROOM_MODULE = '../../../workers/api/src/race/raceRoom';
+const loadRaceRoom = async (): Promise<RaceRoomCtor> => {
+  const mod: { RaceRoom: RaceRoomCtor } = await import(/* @vite-ignore */ ROOM_MODULE);
+  return mod.RaceRoom;
+};
 
 class FakeSocket {
   sent: string[] = [];
@@ -31,10 +46,12 @@ class FakeSocket {
 }
 
 class FakeState {
-  #data = new Map<string, unknown>();
+  readonly data = new Map<string, unknown>();
   readonly storage = {
-    get: async <T>(k: string): Promise<T | undefined> => structuredClone(this.#data.get(k)) as T | undefined,
-    put: async (k: string, v: unknown): Promise<void> => void this.#data.set(k, structuredClone(v)),
+    get: async <T>(k: string): Promise<T | undefined> => structuredClone(this.data.get(k)) as T | undefined,
+    put: async (k: string, v: unknown): Promise<void> => void this.data.set(k, structuredClone(v)),
+    setAlarm: async (): Promise<void> => undefined,
+    deleteAlarm: async (): Promise<void> => undefined,
   };
   #sockets: FakeSocket[] = [];
   acceptWebSocket(ws: FakeSocket): void {
@@ -49,8 +66,7 @@ let now = 5_000_000;
 
 beforeEach(() => {
   now = 5_000_000;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (globalThis as any).WebSocketPair = class {
+  (globalThis as unknown as { WebSocketPair: unknown }).WebSocketPair = class {
     0 = new FakeSocket();
     1 = new FakeSocket();
   };
@@ -76,24 +92,25 @@ const SCRIPT: Script = [
   [24_000, 'h', 120, 120],
 ];
 
+const RACE = '00000000-0000-4000-8000-000000000001';
+const ENTRIES: CrewEntry[] = [
+  { id: 'bot:1', name: 'Ada', scullClass: null, category: null },
+  { id: 'bot:2', name: 'Bo', scullClass: null, category: null },
+  { id: 'h', name: 'Host', scullClass: null, category: null },
+];
+
 const runWorker = async (kind: 'regatta' | 'head'): Promise<Record<string, unknown>[]> => {
-  const { raw, d1 } = migratedDb();
-  const RACE = '00000000-0000-4000-8000-000000000001';
-  raw.exec(`
-    INSERT INTO users (id, intervals_icu_id, created_at, updated_at) VALUES ('h', '1', 0, 0), ('bot:1', '2', 0, 0), ('bot:2', '3', 0, 0);
-    INSERT INTO races (id, kind, route_id, route_name, distance_m, host_user_id, created_at) VALUES ('${RACE}', '${kind}', 'r', 'River', 100, 'h', 0);
-    INSERT INTO race_entries (race_id, user_id, display_name, joined_at) VALUES
-      ('${RACE}', 'bot:1', 'Ada', 0), ('${RACE}', 'bot:2', 'Bo', 1), ('${RACE}', 'h', 'Host', 2);
-  `);
+  const RaceRoom = await loadRaceRoom();
   const state = new FakeState();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const room = new RaceRoom(state as any, { DB: d1 }, () => now);
+  // No D1: the room plays the session it holds in storage.
+  state.data.set('session', newSession({ raceId: RACE, kind, distanceM: 100, handicaps: false, hostId: 'h' }, ENTRIES));
+  const room = new RaceRoom(state, {}, () => now);
   const sockets = new Map<string, FakeSocket>();
-  for (const id of ['bot:1', 'bot:2', 'h']) {
-    await room.handleUpgrade(id, RACE);
-    sockets.set(id, state.getWebSockets().at(-1)!);
+  for (const e of ENTRIES) {
+    await room.handleUpgrade(e.id, RACE);
+    sockets.set(e.id, state.getWebSockets().at(-1)!);
   }
-  const say = (id: string, msg: unknown) => room.webSocketMessage(sockets.get(id)! as unknown as WebSocket, JSON.stringify(msg));
+  const say = (id: string, msg: unknown) => room.webSocketMessage(sockets.get(id)!, JSON.stringify(msg));
   await say('h', { kind: 'start' });
   const go = now + START_LEAD_MS;
   for (const [dt, id, metres, pace] of SCRIPT) {
@@ -112,9 +129,9 @@ const runLocal = (kind: 'regatta' | 'head'): Record<string, unknown>[] => {
     youId: 'h',
     now: () => now,
     // No bot ticks: the script is the only source of readings.
-    setInterval: () => 0 as unknown as ReturnType<typeof setInterval>,
+    setInterval: () => setTimeout(() => undefined, 0),
     clearInterval: () => undefined,
-    setTimeout: () => 0 as unknown as ReturnType<typeof setTimeout>,
+    setTimeout: () => setTimeout(() => undefined, 0),
   });
   const race = Effect.runSync(world.api.create({ kind, routeId: 'r', routeName: 'River', distanceM: 100, handicaps: false }));
   Effect.runSync(world.api.join(race.id, { displayName: 'Host' }));
