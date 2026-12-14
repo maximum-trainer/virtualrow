@@ -66,6 +66,8 @@ export interface RemoteLabelSource {
   displayName: string;
   distanceM: number;
   alpha: number;
+  /** #1409 (RR-12) FR4 — the race colour for the chip's border, '' outside a race. */
+  colour: string;
   readonly world: Float32Array;
 }
 import {
@@ -482,6 +484,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     displayName: '',
     distanceM: 0,
     alpha: 0,
+    colour: '',
     world: remoteFleetWorlds[i]!,
   }));
   let remoteLabelCount = 0;
@@ -1352,6 +1355,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         src.displayName = slot.displayName;
         src.distanceM = slot.distanceM;
         src.alpha = slot.alpha;
+        src.colour = slot.raceColour ?? '';
         remoteLabelCount = i + 1;
       }
     }

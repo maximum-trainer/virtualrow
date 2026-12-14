@@ -2,6 +2,7 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
+import { REGATTA_COLOURS } from '../lib/scene/raceColours';
 import RaceHud from '../lib/ui/RaceHud.svelte';
 import { RaceStore } from '../lib/ui/raceStore.svelte';
 import type { Race } from '../lib/adapters/raceApiClient';
@@ -45,6 +46,22 @@ describe('RaceHud.svelte (#1143)', () => {
     const rows = render(RaceHud, { store: s }).getAllByTestId('race-standing');
     expect(rows[0]!.textContent).toContain('500 m');
     expect(rows[1]!.textContent).toContain('+4.0 s · 20 m');
+  });
+
+  it('#1409 (RR-12) FR4 — each standings row shows its crew\'s colour, the same as its boat', async () => {
+    const s = await storeWith(
+      {
+        crews: [crew('me', { metres: 480 }), crew('b', { metres: 500, lane: 2 })],
+        standings: [
+          { id: 'b', position: 1, gapMetres: 0, gapSeconds: 0 },
+          { id: 'me', position: 2, gapMetres: 20, gapSeconds: 4.04 },
+        ],
+      },
+      110_000,
+    );
+    const swatches = render(RaceHud, { store: s }).getAllByTestId('race-swatch');
+    expect(swatches.map((e) => e.getAttribute('data-colour'))).toEqual([REGATTA_COLOURS[1], REGATTA_COLOURS[0]]);
+    expect(s.colourOf('b')).toBe(REGATTA_COLOURS[1]);
   });
 
   it('shows handicapped finish times and cites the table (FR4)', async () => {

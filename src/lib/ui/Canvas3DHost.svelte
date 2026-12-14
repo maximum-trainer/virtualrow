@@ -434,7 +434,8 @@
     <div
       class="remote-rower-label"
       data-testid="remote-rower-label"
-      style="left: {label.x}px; top: {label.y}px; opacity: {label.opacity};"
+      style="left: {label.x}px; top: {label.y}px; opacity: {label.opacity};{label.colour ? ` border: 2px solid ${label.colour};` : ''}"
+      data-colour={label.colour ?? null}
       aria-hidden="true"
     >
       {label.text}

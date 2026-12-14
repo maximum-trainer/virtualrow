@@ -14,6 +14,7 @@ import {
   hexToRgba,
   isCrewNodeVisible,
   paletteFromPreference,
+  withRaceHull,
   tintPrimitiveColors,
   type CrewPalette,
 } from '../crewPalette';
@@ -218,5 +219,15 @@ describe('club blades over presence (#1142)', () => {
     const older = { ...sent };
     delete older.boat;
     expect(crewPaletteFromPresence(older).bladePaint).toBeUndefined();
+  });
+});
+
+describe('withRaceHull (#1409 RR-12 FR5)', () => {
+  it('paints my hull my lane colour in a race and leaves the rest of the kit', () => {
+    const p = paletteFromPreference(DEFAULT_ROWER_APPEARANCE);
+    const raced = withRaceHull(p, '#FFFFFF');
+    expect(raced.hull).toEqual([1, 1, 1, 1]);
+    expect(raced.top).toEqual(p.top);
+    expect(withRaceHull(p, null)).toBe(p);
   });
 });

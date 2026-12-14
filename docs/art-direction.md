@@ -131,6 +131,18 @@ The sky-dome shader (`src/lib/renderer/passes/sky.wgsl`) is already a
 smooth two-stop gradient per condition preset (sun disc, halo, model-lit
 cloud). Its gradient stays that way. No patterning layer is added on top.
 
+## Race colours (#1409)
+
+Race hulls are a key, not decoration, so they sit outside the grounded-natural
+palette on purpose. A regatta paints each lane from six colours: the Okabe–Ito
+vermillion `#D55E00`, yellow `#F0E442`, sky blue `#56B4E9`, bluish green
+`#009E73`, blue `#0072B2`, and a carbon charcoal `#222222`. Every pair stays at
+least 20 ΔE76 apart with normal vision and with deuteranopia and protanopia
+simulated. A head race extends the set to twenty by start order
+(`src/lib/scene/raceColours.ts`; `raceColours.test.ts` checks both). In a race
+the local boat takes its own lane colour, a crew's own blades stay, and the
+standings, lobby and results rows and the name chip over each boat show the same colour.
+
 ## Conformance lint
 
 `src/__tests__/paletteConformance.test.ts` reads every GLB under

@@ -16,6 +16,7 @@
 
 import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
 import { remoteBoatTint, smoothRemoteRower, type SmoothedRemoteRower } from './remoteBoats';
+import { boatHexToRgba } from './crewPalette';
 
 export const REMOTE_FLEET_CAPACITY = 20;
 
@@ -32,6 +33,9 @@ export const REMOTE_ROWER_BILLBOARD_M = 60;
 
 /** #1083 D4 — default drive fraction when the publisher didn't send one. */
 export const DEFAULT_DRIVE_RATIO = 0.4;
+
+/** #1409 — a race colour as a linear hull tint. */
+const raceTint = (hex: string): readonly [number, number, number, number] => boatHexToRgba(hex);
 
 /** #1083 D4 — minimum stroke rate (spm) used for the free-run animation. */
 export const MIN_ANIMATION_STROKE_RATE_SPM = 14;
@@ -79,6 +83,8 @@ export interface RemoteBoatSlot {
   readonly laneOffsetM?: number;
   /** #1407 (RR-10) FR6 — a race crew over the line sits easy: blades flat, no stroke cycle. */
   readonly easy: boolean;
+  /** #1409 (RR-12) — the crew's race colour (`#RRGGBB`): the hull is painted in it. */
+  readonly raceColour?: string;
 }
 
 export interface RemoteFleetPlan {
@@ -137,7 +143,8 @@ export const planRemoteBoatFleet = (
       displayName: smoothed.displayName,
       distanceM: smoothed.distanceM,
       alpha: smoothed.alpha,
-      tintRGBA: remoteBoatTint(smoothed.playerId),
+      // #1409 FR1–FR3 — in a race the hull is the crew's lane / start colour.
+      tintRGBA: smoothed.raceColour === undefined ? remoteBoatTint(smoothed.playerId) : raceTint(smoothed.raceColour),
       strokePhase,
       strokeRateSpm,
       driveRatio,
@@ -149,6 +156,7 @@ export const planRemoteBoatFleet = (
       appearanceKey: hashPlayerIdU32(smoothed.playerId),
       ...(smoothed.appearance === undefined ? {} : { appearance: smoothed.appearance }),
       ...(smoothed.laneOffsetM === undefined ? {} : { laneOffsetM: smoothed.laneOffsetM }),
+      ...(smoothed.raceColour === undefined ? {} : { raceColour: smoothed.raceColour }),
     });
   }
   return { slots, droppedPlayerIds: dropped };
