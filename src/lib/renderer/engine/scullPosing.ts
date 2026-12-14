@@ -97,7 +97,7 @@ import {
 import { updateOarDrips, updateOarSplash, type OarDripTips, type OarSplashState } from './oarSplashParticles';
 import { pickRemoteRowersSource } from './pickRemoteRowersSource';
 import { updatePuddleDecals, type PuddleDecalState } from './puddleDecals';
-import { makeRemoteFleetBones, makeRemoteFleetPlacements, writeRemoteFleet } from './remoteFleetWriter';
+import { createPresenceLanes, makeRemoteFleetBones, makeRemoteFleetPlacements, writeRemoteFleet } from './remoteFleetWriter';
 import type { RideFrame } from './rideFrame';
 import { frozenStrokeCycle, type SceneFreeze } from './sceneFreeze';
 import { createStrokeClock, resetStrokeClock, stepStrokeClock } from './strokeClock';
@@ -378,6 +378,9 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
   // so the pack of synthetic boats keeps rendering when nobody else is
   // on the route. Never written when `remoteRowersSource` is omitted.
   const remoteFleetPlacements = makeRemoteFleetPlacements();
+  // #1406 (RR-09) — each live rower's lane, held while it stays in the roster.
+  const presenceLanes = createPresenceLanes();
+  const ghostLaneOffsets: number[] = [];
   const remoteFleetBones = makeRemoteFleetBones();
   for (const bone of remoteFleetBones) mat4Identity(bone);
   // Full PlacementState scratch to run the real `placeBoat` through; the
@@ -641,6 +644,9 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       ghostPlacementOpts,
     );
     const ghostMarkerOnly = !!ghostLane0?.markerOnly;
+    // #1406 (RR-09) FR4 — the lanes the ghosts row in, kept clear of live rowers.
+    ghostLaneOffsets.length = 0;
+    if (ghostInfo) ghostLaneOffsets.push(ghostLane0?.offset ?? -GHOST_LANE_OFFSET_M);
     let extraGhostsActive = 0;
     // #986 — reset every slot's active flag; the loop below re-asserts the
     // ones it drew. Keeps value in place for a one-frame debug read.
@@ -677,6 +683,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         }
       }
       extraGhostStateScratch[i]!.markerOnly = !!laneSlot?.markerOnly;
+      if (info) ghostLaneOffsets.push(lane);
     }
 
     // #1167 — stroke-phase integration + per-stroke motion deltas moved
@@ -1274,6 +1281,13 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       const roster = rowersSource();
       if (roster.length > 0) {
         remoteFleetPlanThisFrame = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
+        // #1406 FR1–FR4 — lanes by player id, off the player's line, inside the
+        // banks, clear of the ghosts and (while others are free) the placeholder fleet.
+        const lanes = presenceLanes.assign(
+          remoteFleetPlanThisFrame.slots.filter((s) => s.laneOffsetM === undefined).map((s) => s.playerId),
+          fleetWater,
+          { hard: ghostLaneOffsets, soft: fleetState.current?.members.map((m) => m.laneOffsetMeters) ?? [] },
+        );
         // #1083 — the writer calls the placer once per slot in order, so a
         // per-frame counter captures the world + heading for each slot.
         let captureIndex = 0;
@@ -1284,6 +1298,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           bones: remoteFleetBones,
           plan: remoteFleetPlanThisFrame,
           elapsedSeconds: frame.time,
+          laneFor: (id) => lanes.get(id),
           placeBoat: (placement, distanceMeters, elapsedSeconds, lane) => {
             remoteFleetSyntheticFrame.distanceMeters = distanceMeters;
             remoteFleetSyntheticFrame.elapsedSeconds = elapsedSeconds;
