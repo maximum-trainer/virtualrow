@@ -54,6 +54,31 @@ describe('RaceLobby.svelte (#1143)', () => {
     expect(a.create).toHaveBeenCalledWith({ kind: 'head', routeId: 'x', routeName: 'River X', distanceM: 2000, handicaps: true });
   });
 
+  it('#1404 (RR-07) Scenario: narrow river — the host is told it takes 3 lanes, and the race is capped there', async () => {
+    const a = api(race());
+    const lanesFor = vi.fn((d: number) => (d > 1000 ? 3 : 6));
+    const v = render(RaceLobby, props(new RaceStore({ api: a, connect: null }), { lanesFor }));
+    expect(v.getByTestId('race-lanes-note').textContent).toBe('This river takes 3 lanes over 2,000 m.');
+    // A shorter course on the wide reach takes all six; a head race is not capped by lanes.
+    await fireEvent.input(v.getByTestId('race-distance'), { target: { value: '1000' } });
+    expect(v.queryByTestId('race-lanes-note')).toBeNull();
+    await fireEvent.input(v.getByTestId('race-distance'), { target: { value: '2000' } });
+    await fireEvent.click(v.getByTestId('race-kind-head'));
+    expect(v.queryByTestId('race-lanes-note')).toBeNull();
+    await fireEvent.click(v.getByTestId('race-kind-regatta'));
+    await fireEvent.submit(v.getByTestId('race-create'));
+    expect(a.create).toHaveBeenCalledWith({ kind: 'regatta', routeId: 'x', routeName: 'River X', distanceM: 2000, handicaps: false, maxCrews: 3 });
+  });
+
+  it('#1404 FR4 — the lobby counts lanes against the race’s own cap', async () => {
+    const store = new RaceStore({ api: api(race({ maxCrews: 3, entries: [] })), connect: null });
+    await store.load('r1');
+    const crew = { id: 'a', name: 'Ada', lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false };
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [crew], standings: [] };
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    expect(v.getByTestId('race-count').textContent).toBe('1 of 3 lanes');
+  });
+
   it('asks for boat and masters category when handicaps are on', async () => {
     const a = api(race({ handicaps: true, handicapVersion: 'WR 2026' }));
     const store = new RaceStore({ api: a, connect: null });

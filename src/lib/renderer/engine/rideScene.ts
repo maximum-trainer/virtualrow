@@ -182,6 +182,7 @@ const copyRideFrame = (dst: RideFrame, src: RideFrame): RideFrame => {
   dst.view = src.view;
   dst.loop = src.loop;
   dst.restYawRad = src.restYawRad; // #1139 FR3
+  dst.laneOffsetM = src.laneOffsetM; // #1404 FR1
   return dst;
 };
 
@@ -1054,7 +1055,7 @@ export const createRideScene = async (
       smoothedFrame,
       totalDistanceMeters,
       curveLength,
-      0,
+      smoothedFrame?.laneOffsetM ?? 0, // #1404 FR1 — a regatta boat rows in its own lane
       { reversible: !!opts.reversible, motion: playerMotion, basinTurn },
     );
     // #1146 — the birds, the coach launch and the people on the bank.

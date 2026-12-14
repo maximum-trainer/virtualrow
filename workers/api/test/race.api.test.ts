@@ -75,6 +75,24 @@ describe('#1143 races API', () => {
     expect((await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: {} })).status).toBe(409);
   });
 
+  it('#1404 (RR-07) FR4 — a regatta on a narrow river takes only the lanes that fit', async () => {
+    const { res, race } = await create({ routeId: 'r', maxCrews: 3 });
+    expect(res.status).toBe(201);
+    expect((race as unknown as { maxCrews: number | null }).maxCrews).toBe(3);
+    for (let i = 0; i < 3; i++) {
+      TOKENS[`n${i}`] = { id: `20${i}`, name: `N${i}`, email: `n${i}@example.test` };
+      expect((await call(`/api/races/${race.id}/entries`, { method: 'POST', token: `n${i}`, body: {} })).status).toBe(201);
+    }
+    const full = await call(`/api/races/${race.id}/entries`, { method: 'POST', token: 'a', body: {} });
+    expect(full.status).toBe(409);
+    expect(await full.json()).toEqual({ error: 'race-full' });
+    // Out-of-range caps are refused; none means the format's own limit.
+    expect((await create({ routeId: 'r', maxCrews: 0 })).res.status).toBe(400);
+    expect((await create({ routeId: 'r', maxCrews: 7 })).res.status).toBe(400);
+    expect((await create({ routeId: 'r', maxCrews: 2.5 })).res.status).toBe(400);
+    expect(((await create({ routeId: 'r' })).race as unknown as { maxCrews: number | null }).maxCrews).toBeNull();
+  });
+
   it('404s an unknown race', async () => {
     expect((await call('/api/races/00000000-0000-0000-0000-000000000000', { token: 'a' })).status).toBe(404);
   });

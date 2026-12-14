@@ -27,11 +27,16 @@
     defaultName: string;
     onRide: () => void;
     onPickRoute: () => void;
+    /**
+     * #1404 (RR-07) FR4 — how many regatta lanes fit the picked route over a
+     * course of this length (the narrow water); absent: six.
+     */
+    lanesFor?: ((distanceM: number) => number) | undefined;
     /** #1403 FR6 — open another race (the one "Row it again" made, or the one announced). */
     onOpenRace?: ((raceId: string) => void) | undefined;
   }
 
-  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, onOpenRace }: Props = $props();
+  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace }: Props = $props();
 
   let kind = $state<RaceKind>('regatta');
   let distanceM = $state(RACE_DEFAULT_METRES);
@@ -55,9 +60,12 @@
     store.state === 'finished' || store.state === 'abandoned' || (store.state === 'racing' && (!store.entered || store.myCrewDone)),
   );
 
+  // #1404 FR4 — a narrow river takes fewer regatta lanes; the race is capped there.
+  const lanes = $derived(Math.min(MAX_LANES, lanesFor?.(distanceM) ?? MAX_LANES));
   const create = async () => {
     if (!route) return;
-    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps });
+    const capped = kind === 'regatta' && lanes < MAX_LANES ? { maxCrews: lanes } : {};
+    await store.create({ kind, routeId: route.id, routeName: route.name, distanceM, handicaps, ...capped });
   };
 
   const join = async () => {
@@ -100,6 +108,9 @@
         <label><input type="radio" bind:group={kind} value="head" data-testid="race-kind-head" /> Head race: crews start 10 s apart, fastest time wins</label>
       </fieldset>
       <label>Distance (m) <input type="number" min="100" max="42195" step="100" bind:value={distanceM} data-testid="race-distance" /></label>
+      {#if kind === 'regatta' && lanes < MAX_LANES}
+        <p class="race-lobby-note" data-testid="race-lanes-note">This river takes {lanes} {lanes === 1 ? 'lane' : 'lanes'} over {distanceM.toLocaleString('en-GB')} m.</p>
+      {/if}
       <label><input type="checkbox" bind:checked={handicaps} data-testid="race-handicaps" /> World Rowing masters handicaps</label>
       <button type="submit" class="btn-primary" disabled={!route || store.busy} data-testid="race-create-submit">Create race</button>
     </form>

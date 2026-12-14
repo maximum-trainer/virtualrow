@@ -660,17 +660,21 @@ describe('RideSessionStore', () => {
     const stop = $effect.root(() => {
       pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
       flushSync();
-      ride.raceLink = { holdBoat: true, boatMetres: (m) => Math.max(0, m - 250) };
+      ride.raceLink = { holdBoat: true, boatMetres: (m) => Math.max(0, m - 250), laneOffsetM: -8 };
       let f = ride.frame();
       expect(f.holdBoat).toBe(true);
       expect(f.distanceMeters).toBe(50);
       expect(f.ghost).toBeNull();
       expect(f.extraGhosts).toEqual([]);
-      ride.raceLink = { holdBoat: false, boatMetres: (m) => m - 250 };
+      // #1404 (RR-07) FR1 — the boat rows in its drawn lane.
+      expect(f.laneOffsetM).toBe(-8);
+      ride.raceLink = { holdBoat: false, boatMetres: (m) => m - 250, laneOffsetM: 0 };
       f = ride.frame();
       expect(f.holdBoat).toBe(false);
       ride.raceLink = null;
       expect(ride.frame().distanceMeters).toBe(300);
+      // FR6 — a solo ride stays on the course line.
+      expect(ride.frame().laneOffsetM ?? 0).toBe(0);
     });
     stop();
     teardown();
@@ -728,7 +732,7 @@ describe('RideSessionStore', () => {
       session.sessionActive = true;
       session.sessionState = 'active';
       const stop = $effect.root(() => {
-        ride.raceLink = { holdBoat: false, boatMetres: (m) => m };
+        ride.raceLink = { holdBoat: false, boatMetres: (m) => m, laneOffsetM: 0 };
         pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
         flushSync();
         const f = ride.frame();
