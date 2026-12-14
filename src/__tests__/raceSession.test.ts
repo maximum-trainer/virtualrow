@@ -575,3 +575,23 @@ describe('#1430 (RR-15a) FR2 — a scheduled start', () => {
     expect(upgradeSession(old as RaceSession).scheduledAtMs).toBeNull();
   });
 });
+
+describe('#1431 (RR-15b) lanes from the previous round, and no crew cut from a draw', () => {
+  it('FR2 — a round of an event starts in the lanes it was given', () => {
+    const field = [
+      { id: 'a', name: 'A', scullClass: null, category: null, presetLane: 4 },
+      { id: 'b', name: 'B', scullClass: null, category: null, presetLane: 3 },
+    ];
+    const s = startRace(newSession({ raceId: 'race-1', kind: 'regatta', distanceM: 2000, handicaps: false, hostId: 'h' }, field), 0);
+    expect(s.crews.map((c) => [c.id, c.lane])).toEqual([['a', 4], ['b', 3]]);
+  });
+
+  it('FR3 — a regatta of seven is not started (no crew dropped by the draw); a head race of twenty draws every start', () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, name: `C${i}`, scullClass: null, category: null }));
+    const seven = newSession({ raceId: 'race-1', kind: 'regatta', distanceM: 2000, handicaps: false, hostId: 'h' }, many.slice(0, 7));
+    expect(startRace(seven, 0)).toBe(seven);
+    expect(roomStep(seven, 'h', { kind: 'start' }, 0, new Set(['h'])).started).toBe(false);
+    const head = startRace(newSession({ raceId: 'race-1', kind: 'head', distanceM: 2000, handicaps: false, hostId: 'h' }, many), 0);
+    expect(head.crews.map((c) => c.startOrder).sort((x, y) => x! - y!)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+  });
+});

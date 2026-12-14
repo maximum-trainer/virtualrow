@@ -19,6 +19,7 @@ import {
   checkReading,
   raceTimeLimitMs,
   drawLanes,
+  drawOrder,
   estimateClockOffset,
   headStartOffsetSeconds,
   interpolatedFinish,
@@ -46,19 +47,30 @@ import {
 describe('#1143 FR1 lane draw', () => {
   it('gives each of up to six entrants a distinct lane 1..n, reproducibly', () => {
     fc.assert(
-      fc.property(fc.uniqueArray(fc.string({ minLength: 1 }), { maxLength: 10 }), fc.string(), (ids, raceId) => {
-        const a = drawLanes(ids, raceId);
-        const b = drawLanes([...ids].reverse(), raceId);
+      fc.property(fc.uniqueArray(fc.string({ minLength: 1 }), { maxLength: MAX_LANES }), fc.string(), (ids, raceId) => {
+        const a = drawLanes(ids, raceId)!;
+        const b = drawLanes([...ids].reverse(), raceId)!;
         expect([...a.entries()].sort()).toEqual([...b.entries()].sort());
         const lanes = [...a.values()].sort((x, y) => x - y);
-        expect(lanes).toEqual(Array.from({ length: Math.min(ids.length, MAX_LANES) }, (_, i) => i + 1));
+        expect(lanes).toEqual(Array.from({ length: ids.length }, (_, i) => i + 1));
+      }),
+    );
+  });
+
+  it('#1431 (RR-15b) FR3 — refuses more than six entrants instead of dropping one', () => {
+    fc.assert(
+      fc.property(fc.uniqueArray(fc.string({ minLength: 1 }), { minLength: MAX_LANES + 1, maxLength: 30 }), fc.string(), (ids, raceId) => {
+        expect(drawLanes(ids, raceId)).toBeNull();
+        // A head race's start order takes everyone, 1..n.
+        const order = [...drawOrder(ids, raceId).values()].sort((x, y) => x - y);
+        expect(order).toEqual(Array.from({ length: ids.length }, (_, i) => i + 1));
       }),
     );
   });
 
   it('draws differently for different races', () => {
     const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-    const draws = new Set(['r1', 'r2', 'r3', 'r4', 'r5'].map((r) => [...drawLanes(ids, r).entries()].join()));
+    const draws = new Set(['r1', 'r2', 'r3', 'r4', 'r5'].map((r) => [...drawLanes(ids, r)!.entries()].join()));
     expect(draws.size).toBeGreaterThan(1);
   });
 });
