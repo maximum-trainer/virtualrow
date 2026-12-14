@@ -19,6 +19,14 @@ Dan's decisions (12-12):
 - **Head race** (FR3): crews start 10 s apart in the drawn order. Results go by
   elapsed time from each crew's own start.
 
+## The lobby (#1402, RR-05)
+
+A join pokes the race's room (`POST /entries` on the Durable Object), which
+re-reads the entries and broadcasts a snapshot, so the host's list updates at
+once. The lobby lists crews from the live room when connected, with
+"connected" / "not connected" per crew and the count against the cap ("4 of 6
+lanes"), and follows the live state (open, racing, finished, abandoned).
+
 ## The start (FR1)
 
 The host presses **Start the race**. The server sets "Go" 5 s ahead on its own

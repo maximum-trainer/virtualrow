@@ -184,7 +184,21 @@ export function createHandler(deps: HandlerDeps) {
       const userId = await upsertUser(env.DB, athlete, now);
       if (!raceId && !sub && request.method === 'POST') return createRace(env.DB, userId, request, now);
       if (raceId && !sub && request.method === 'GET') return getRace(env.DB, userId, raceId);
-      if (raceId && sub === '/entries' && request.method === 'POST') return joinRace(env.DB, userId, athlete.name, raceId, request, now);
+      if (raceId && sub === '/entries' && request.method === 'POST') {
+        const res = await joinRace(env.DB, userId, athlete.name, raceId, request, now);
+        // #1402 (RR-05) FR1 — tell the room, so the lobby lists the new crew at once.
+        if (res.ok && env.RACE_ROOM) {
+          const stub = env.RACE_ROOM.get(env.RACE_ROOM.idFromName(raceId));
+          const poke = new URL('https://race-room.internal/entries');
+          poke.searchParams.set('raceId', raceId);
+          try {
+            await stub.fetch(poke.toString(), { method: 'POST' });
+          } catch {
+            // The join stands; the lobby catches up on the room's next snapshot.
+          }
+        }
+        return res;
+      }
       return new Response('Method Not Allowed', { status: 405 });
     }
 

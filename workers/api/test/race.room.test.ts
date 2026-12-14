@@ -240,5 +240,13 @@ describe('#1143 RaceRoom', () => {
     await r.webSocketClose(ada as unknown as WebSocket, 1006, '');
     expect(crewOf(host)).toMatchObject({ id: 'a', connected: false });
   });
+
+  it('#1402 FR1 — a join reloads the entries and broadcasts them before the start', async () => {
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    raw.exec(`INSERT INTO race_entries (race_id, user_id, display_name, joined_at) VALUES ('${RACE}', 'x', 'Xan', 1)`);
+    await r.entriesChanged(RACE);
+    expect((host.frames('state').at(-1)!['crews'] as { id: string }[]).map((c) => c.id)).toEqual(['a', 'x']);
+  });
 });
 

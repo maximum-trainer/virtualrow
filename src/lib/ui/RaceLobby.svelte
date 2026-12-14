@@ -103,19 +103,25 @@
         <button type="button" onclick={() => void copyLink()} data-testid="race-copy-link">Copy race link</button>
         {#if copied}<span role="status">Copied</span>{/if}
       </p>
-      {#if race.entries.length > 0}
+      {#if store.crews.length > 0}
+        <p class="race-lobby-note" data-testid="race-count">{store.crews.length} of {store.capacity} {race.kind === 'regatta' ? 'lanes' : 'places'}</p>
         <ol class="race-lobby-entries" data-testid="race-entries">
-          {#each race.entries as entry (entry.id)}
-            <li>
-              {entry.name}{entry.id === race.you ? ' (you)' : ''}
+          {#each store.crews as entry (entry.id)}
+            <li data-testid="race-entry">
+              {entry.name}{entry.mine ? ' (you)' : ''}
               {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}</span>{/if}
+              {#if entry.connected !== null}
+                <span class="race-lobby-status" class:race-lobby-status--on={entry.connected} data-testid="race-entry-connected">
+                  {entry.connected ? 'connected' : 'not connected'}
+                </span>
+              {/if}
             </li>
           {/each}
         </ol>
       {:else}
         <p class="race-lobby-note" data-testid="race-no-entries">No crews yet.</p>
       {/if}
-      {#if race.state === 'open' && !store.entered}
+      {#if store.state === 'open' && !store.entered}
         <form class="race-lobby-form" data-testid="race-join" onsubmit={(e) => (e.preventDefault(), void join())}>
           <label>Name <input type="text" maxlength="40" placeholder={defaultName} bind:value={displayName} data-testid="race-name" /></label>
           {#if race.handicaps}
@@ -136,15 +142,15 @@
           <button type="submit" class="btn-primary" disabled={store.busy} data-testid="race-join-submit">Join race</button>
         </form>
       {/if}
-      {#if store.isHost && race.state === 'open'}
-        <button type="button" class="btn-primary" disabled={race.entries.length === 0} onclick={() => store.start()} data-testid="race-start">
+      {#if store.isHost && store.state === 'open'}
+        <button type="button" class="btn-primary" disabled={store.crews.length === 0} onclick={() => store.start()} data-testid="race-start">
           Start the race
         </button>
         <p class="race-lobby-note">Everyone goes to the start; "Attention" is called, then "Go" on the server's clock. Rowing before "Go" is a false start: two and you are out.</p>
-      {:else if race.state === 'open'}
+      {:else if store.state === 'open'}
         <p class="race-lobby-note" data-testid="race-waiting">Waiting for the host to start the race.</p>
       {/if}
-      {#if store.isHost && (race.state === 'open' || race.state === 'racing') && !store.live?.abandoned && !store.live?.finished}
+      {#if store.isHost && (store.state === 'open' || store.state === 'racing')}
         <button type="button" class="race-lobby-link" onclick={() => store.abandon()} data-testid="race-abandon">Call the race off</button>
       {/if}
       {#if store.live?.abandoned}
@@ -164,5 +170,7 @@
   .race-lobby-error { color: #f87171; margin: 0; }
   .race-lobby-entries { margin: 0; padding-left: 1.4rem; }
   .race-lobby-cat { margin-left: 0.4rem; font-size: 0.8rem; opacity: 0.8; }
+  .race-lobby-status { margin-left: 0.4rem; font-size: 0.75rem; opacity: 0.6; }
+  .race-lobby-status--on { color: #4ade80; opacity: 0.9; }
   .race-lobby-link { background: none; border: none; color: var(--color-primary, #60a5fa); text-decoration: underline; cursor: pointer; padding: 0; }
 </style>

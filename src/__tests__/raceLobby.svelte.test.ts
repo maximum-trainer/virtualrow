@@ -2,6 +2,7 @@
 // category when handicaps are on, host starts, everyone goes to the water.
 import { fireEvent, render } from '@testing-library/svelte';
 import { Effect } from 'effect';
+import { tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import RaceLobby from '../lib/ui/RaceLobby.svelte';
 import { RaceStore } from '../lib/ui/raceStore.svelte';
@@ -90,6 +91,32 @@ describe('RaceLobby.svelte (#1143)', () => {
     await guest.load('r1');
     const g = render(RaceLobby, props(guest, { raceId: 'r1' }));
     expect(g.queryByTestId('race-abandon')).toBeNull();
+  });
+
+  it('#1402 Scenario: a crew joins while the host waits — listed from the live room without a reload, Start enabled', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    expect(v.getByTestId('race-no-entries')).toBeTruthy();
+    expect((v.getByTestId('race-start') as HTMLButtonElement).disabled).toBe(true);
+    const crew = { id: 'a', name: 'Ada', lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, connected: true };
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [crew], standings: [] };
+    await tick();
+    expect(v.getAllByTestId('race-entry').map((e) => e.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Ada connected']);
+    expect(v.getByTestId('race-count').textContent).toBe('1 of 6 lanes');
+    expect((v.getByTestId('race-start') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('#1402 FR4 — the lobby follows the live state: no join form or Start once racing', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await store.load('r1');
+    store.live = { serverMs: 1, goAtMs: 500, finished: false, crews: [], standings: [] };
+    expect(store.state).toBe('racing');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    expect(v.queryByTestId('race-start')).toBeNull();
+    expect(v.queryByTestId('race-join')).toBeNull();
+    store.live = { ...store.live, abandoned: true };
+    expect(store.state).toBe('abandoned');
   });
 });
 
