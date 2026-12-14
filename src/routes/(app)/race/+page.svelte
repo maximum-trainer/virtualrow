@@ -71,6 +71,7 @@
   onPickRoute={() => void goto(`${base}/search`)}
   lanesFor={(d) => raceLanesFor(routes.selectedRoute, routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] : null, d)}
   onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
+  onOpenEvent={(id) => void goto(id ? `${base}/race/event?id=${encodeURIComponent(id)}` : `${base}/race/event`)}
   {appearance}
   {birthYear}
 />

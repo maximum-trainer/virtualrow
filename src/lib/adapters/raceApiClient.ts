@@ -57,6 +57,8 @@ export interface Race {
   readonly public?: boolean;
   /** #1430 FR2 — when the room starts the race itself, null for a host's start. */
   readonly scheduledAtMs?: number | null;
+  /** #1431 (RR-15b) — the regatta event round this race belongs to. */
+  readonly event?: { readonly id: string; readonly round: 'heat' | 'semi' | 'final'; readonly index: number } | null;
   readonly you: string;
 }
 
@@ -139,7 +141,8 @@ export interface RaceApiClientOptions {
   readonly fetch?: typeof fetch;
 }
 
-export const createRaceApiClient = (options: RaceApiClientOptions): RaceApiClient => {
+/** #1431 — one signed-in JSON request to the Worker, shared by the races and regatta-event clients. */
+export const raceRequest = (options: RaceApiClientOptions) => {
   const base = options.baseUrl.replace(/\/+$/, '');
   const doFetch = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
 
@@ -167,6 +170,11 @@ export const createRaceApiClient = (options: RaceApiClientOptions): RaceApiClien
       }
       return body;
     });
+  return request;
+};
+
+export const createRaceApiClient = (options: RaceApiClientOptions): RaceApiClient => {
+  const request = raceRequest(options);
   const call = (path: string, init: RequestInit): Effect.Effect<Race, RaceApiError> =>
     request(path, init).pipe(Effect.map((body) => body as Race));
 

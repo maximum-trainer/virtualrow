@@ -269,3 +269,25 @@ still carries it. `playwright/tests/race-simulator.spec.ts` plays a six-crew
 - A joiner needs the route in their own list (every bundled course is). If they
   don't have it, the lobby asks them to add it on the Routes screen.
 - Results stay in D1. There is no results history page yet.
+
+## Regatta events: heats and finals (#1431, RR-15b)
+
+An event takes up to 24 single sculls on one route (`/race/event`). Rowers
+enter with an optional 2,000 m time; the host closes entries and draws.
+
+- Six crews or fewer race a straight final.
+- 7–18 crews: heats of at most six (`ceil(n / 6)`), first three of each
+  heat to the final (first two with three heats).
+- 19–24 crews: four heats, first three of each to two semi-finals, first
+  three of each semi to the final.
+- Seeding: crews with a 2k time are dealt across the heats fastest first,
+  snake order; the rest are shuffled by the event id. Lanes go 3, 4, 2, 5,
+  1, 6 by seed.
+- Each heat is an ordinary race (`races.event_id`, `round`, `round_index`)
+  with its lanes preset; only its drawn crews may join (403 `event-race`).
+- The host advances once every race of the round has finished or been
+  called off: places come first, times break ties across races.
+
+Rules: `src/lib/domain/regatta.ts`. API: `workers/api/src/race/events.ts`
+(`POST /api/events`, `GET /api/events/:id`, `POST …/entries`, `…/draw`,
+`…/advance`). Migration `0017_regatta_events.sql`.
