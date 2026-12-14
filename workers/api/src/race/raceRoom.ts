@@ -259,6 +259,7 @@ export class RaceRoom {
         finishSeconds: crew.finishSeconds,
         adjustedSeconds: crew.adjustedSeconds,
         status: entryStatus(crew),
+        underReview: crew.underReview,
       });
     }
   }

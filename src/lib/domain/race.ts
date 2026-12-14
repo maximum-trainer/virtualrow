@@ -28,11 +28,77 @@ export const LANE_BANK_MARGIN_M = 3;
 export const MIN_LANE_SPACING_M = 3.5;
 
 /**
- * FR5 — the fastest pace a reading may show: the 2,000 m indoor world record
- * (5:35.8, Dunkley-Smith 2018) plus 5 %.
+ * #1401 (RR-04) FR1 — the fastest instantaneous pace a reading may show:
+ * 9.0 m/s, a 0:55.6 split. The PM5 pace is per stroke, so it peaks well above
+ * any race average; this sits above every recorded erg sprint (the 100 m
+ * record, 0:12.7, averages 7.9 m/s from a standing start). Only this check
+ * and `backwards` drop a reading.
  */
+export const PEAK_SPEED_MPS = 9.0;
+
+/**
+ * #1401 FR2 — Concept2 RowErg world bests (men, heavyweight, open), seconds,
+ * by standard distance. Sources (checked 14 Dec 2026): 100 m 0:12.7 (Keith
+ * Dauson, 2020) and 5,000 m 15:58.2 (Eskil Borgh, 2020) from Concept2's
+ * world-record list; 500 m 1:09.8 (Phil Clapp; Concept2 blog "500 Meter
+ * RowErg Record Broken"); 1,000 m 2:39.3 and 6,000 m 18:08.7 as tabled by
+ * Ray Fair's age-graded RowErg records (fairmodel.econ.yale.edu); 2,000 m
+ * 5:33.4 (Simon van Dorp, 2026; previously 5:35.8, Dunkley-Smith 2018). The
+ * 10,000 m figure is not to hand: it is taken at the 30-minute record's pace
+ * (9,577 m, Oliver Zeidler 2020), which a 10 km best cannot beat by much,
+ * and the 5 % margin covers the rest.
+ */
+export const ERG_RECORD_SECONDS: Readonly<Record<number, number>> = {
+  100: 12.7,
+  500: 69.8,
+  1000: 159.3,
+  2000: 333.4,
+  5000: 958.2,
+  6000: 1088.7,
+  10000: (10000 / 9577) * 1800,
+};
+
+/** Kept for #1143 callers: the 2,000 m best (as originally cited, 5:35.8). */
 export const ERG_WORLD_RECORD_2K_S = 335.8;
-export const MAX_PLAUSIBLE_SPEED_MPS = (2000 / ERG_WORLD_RECORD_2K_S) * 1.05;
+/** #1401 FR2 — record pace plus this margin is the sustained limit. */
+export const SUSTAINED_MARGIN = 1.05;
+/** #1401 FR2 — the sustained limit is judged on the average over this window. */
+export const SUSTAINED_WINDOW_S = 30;
+/** Under this much history the average is too noisy to judge. */
+export const SUSTAINED_MIN_SPAN_S = 10;
+
+/** #1401 FR2 — record pace + 5 % at the standard distance nearest `distanceM`, m/s. */
+export const sustainedLimitMps = (distanceM: number): number => {
+  let best = 2000;
+  for (const d of Object.keys(ERG_RECORD_SECONDS).map(Number)) {
+    if (Math.abs(d - distanceM) < Math.abs(best - distanceM)) best = d;
+  }
+  return (best / (ERG_RECORD_SECONDS[best] ?? ERG_WORLD_RECORD_2K_S)) * SUSTAINED_MARGIN;
+};
+
+/** The 2,000 m sustained limit (about 6.3 m/s); the #1143 name for it. */
+export const MAX_PLAUSIBLE_SPEED_MPS = sustainedLimitMps(2000);
+
+/**
+ * #1401 FR2 — the crew's average speed over the last SUSTAINED_WINDOW_S of
+ * accepted readings is faster than record pace + 5 % for the race distance.
+ * `history` is oldest first and ends with the newest reading.
+ */
+export const failsSustained = (history: readonly RaceSample[], distanceM: number): boolean => {
+  const newest = history[history.length - 1];
+  if (!newest) return false;
+  let oldest: RaceSample | null = null;
+  for (const h of history) {
+    if (newest.t - h.t <= SUSTAINED_WINDOW_S) {
+      oldest = h;
+      break;
+    }
+  }
+  if (!oldest) return false;
+  const span = newest.t - oldest.t;
+  if (span < SUSTAINED_MIN_SPAN_S) return false;
+  return (newest.metres - oldest.metres) / span > sustainedLimitMps(distanceM);
+};
 
 // ---------------------------------------------------------------- lanes
 
@@ -267,20 +333,22 @@ export const headStartOffsetSeconds = (order: number): number => Math.max(0, Mat
 export type PaceCheck = { readonly ok: true } | { readonly ok: false; readonly reason: 'pace' | 'distance' | 'backwards' };
 
 /**
- * FR5 — reject a reading that shows an impossible pace (faster than the erg
- * world record + 5 %), either on the monitor's own pace or in the metres it
- * covered since the last accepted reading. `previous` is null for the first.
+ * #1401 (RR-04) FR1 — drop a reading that shows an impossible instantaneous
+ * pace (faster than PEAK_SPEED_MPS), either on the monitor's own pace or in
+ * the metres it covered since the last accepted reading, or that goes
+ * backwards. The sustained check (`failsSustained`) only flags a crew.
+ * `previous` is null for the first.
  */
 export const checkReading = (
   previous: RaceSample | null,
   next: RaceSample,
   paceSPer500: number | null,
 ): PaceCheck => {
-  if (paceSPer500 !== null && paceSPer500 > 0 && 500 / paceSPer500 > MAX_PLAUSIBLE_SPEED_MPS) return { ok: false, reason: 'pace' };
-  if (!previous) return next.metres <= MAX_PLAUSIBLE_SPEED_MPS * Math.max(next.t, 1) ? { ok: true } : { ok: false, reason: 'distance' };
+  if (paceSPer500 !== null && paceSPer500 > 0 && 500 / paceSPer500 > PEAK_SPEED_MPS) return { ok: false, reason: 'pace' };
+  if (!previous) return next.metres <= PEAK_SPEED_MPS * Math.max(next.t, 1) ? { ok: true } : { ok: false, reason: 'distance' };
   if (next.metres < previous.metres) return { ok: false, reason: 'backwards' };
   const dt = next.t - previous.t;
   // Readings arrive about once a second; allow one second of slack for jitter.
-  if (next.metres - previous.metres > MAX_PLAUSIBLE_SPEED_MPS * (Math.max(dt, 0) + 1)) return { ok: false, reason: 'distance' };
+  if (next.metres - previous.metres > PEAK_SPEED_MPS * (Math.max(dt, 0) + 1)) return { ok: false, reason: 'distance' };
   return { ok: true };
 };

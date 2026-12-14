@@ -9,6 +9,8 @@ import {
   FALSE_START_INITIAL,
   checkReading,
   drawLanes,
+  failsSustained,
+  SUSTAINED_WINDOW_S,
   headStartOffsetSeconds,
   interpolatedFinish,
   observeStart,
@@ -50,6 +52,10 @@ export interface CrewState extends CrewEntry {
   lastAcceptedMs: number | null;
   /** #1398 — DNS or DNF, once judged. */
   outcome: CrewOutcome | null;
+  /** #1401 (RR-04) FR2 — accepted samples of the last ~30 s, oldest first. */
+  recent: RaceSample[];
+  /** #1401 FR3 — faster than record pace + 5 % on average: result unverified. */
+  underReview: boolean;
 }
 
 export interface RaceSession {
@@ -72,7 +78,8 @@ export type RaceEvent =
   | { kind: 'race-finished' }
   | { kind: 'dns'; crewId: string }
   | { kind: 'dnf'; crewId: string }
-  | { kind: 'race-abandoned' };
+  | { kind: 'race-abandoned' }
+  | { kind: 'under-review'; crewId: string };
 
 export const newSession = (
   race: { raceId: string; kind: 'regatta' | 'head'; distanceM: number; handicaps: boolean; hostId: string },
@@ -95,6 +102,8 @@ export const newSession = (
     rejected: 0,
     lastAcceptedMs: null,
     outcome: null,
+    recent: [],
+    underReview: false,
   })),
 });
 
@@ -105,7 +114,13 @@ export const newSession = (
 export const upgradeSession = (s: RaceSession): RaceSession => ({
   ...s,
   abandoned: s.abandoned ?? false,
-  crews: s.crews.map((c) => ({ ...c, lastAcceptedMs: c.lastAcceptedMs ?? null, outcome: c.outcome ?? null })),
+  crews: s.crews.map((c) => ({
+    ...c,
+    lastAcceptedMs: c.lastAcceptedMs ?? null,
+    outcome: c.outcome ?? null,
+    recent: c.recent ?? [],
+    underReview: c.underReview ?? false,
+  })),
 });
 
 /** When this crew's own race clock starts (head races start 10 s apart). */
@@ -250,7 +265,18 @@ export const applyReading = (
   // #1398 FR2 — only a reading that moves the boat resets the DNF clock, so a
   // crew that stops rowing with its monitor still talking is DNF too.
   const moved = crew.last === null || sample.metres > crew.last.metres;
-  let next: CrewState = { ...crew, baseline, last: sample, lastAcceptedMs: moved ? nowMs : crew.lastAcceptedMs };
+  // #1401 FR2, FR3 — the sustained check flags the crew; the reading still counts.
+  const recent = [...crew.recent.filter((r) => sample.t - r.t <= SUSTAINED_WINDOW_S + 1), sample];
+  const flagged = !crew.underReview && failsSustained(recent, s.distanceM);
+  if (flagged) events.push({ kind: 'under-review', crewId });
+  let next: CrewState = {
+    ...crew,
+    baseline,
+    last: sample,
+    lastAcceptedMs: moved ? nowMs : crew.lastAcceptedMs,
+    recent,
+    underReview: crew.underReview || flagged,
+  };
   if (sample.metres >= s.distanceM) {
     const finish = interpolatedFinish(crew.last ? [crew.last, sample] : [sample], s.distanceM) ?? sample.t;
     const adjusted = s.handicaps && isScullClass(crew.scullClass) && isMastersCategory(crew.category)
@@ -279,6 +305,8 @@ export interface CrewSnapshot {
   outcome: CrewOutcome | null;
   /** #1400 (RR-03) FR5 — the crew has a socket open to the room. */
   connected: boolean;
+  /** #1401 (RR-04) FR3 — result unverified: faster than record pace on average. */
+  underReview: boolean;
 }
 
 export interface RaceSnapshot {
@@ -309,6 +337,7 @@ export const snapshot = (s: RaceSession, nowMs: number, connected?: ReadonlySet<
     excluded: c.excluded,
     outcome: c.outcome,
     connected: connected === undefined || connected.has(c.id),
+    underReview: c.underReview,
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;
   return {
