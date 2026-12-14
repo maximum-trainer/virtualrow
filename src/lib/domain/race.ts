@@ -270,6 +270,23 @@ export const observeStart = (
 
 // ---------------------------------------------------------------- finishes and standings
 
+/** #1408 (RR-11) FR1 — the time constant of a crew's average speed, seconds. */
+export const SPEED_AVERAGE_S = 3;
+
+/**
+ * #1408 FR1 — fold a new accepted sample into a crew's average speed
+ * (exponential, about `SPEED_AVERAGE_S`). The first pair seeds it; a sample
+ * at or before the last one leaves it alone. Never negative.
+ */
+export const averageSpeed = (prevSpeed: number, last: RaceSample | null, sample: RaceSample): number => {
+  if (last === null) return 0;
+  const dt = sample.t - last.t;
+  if (!(dt > 0)) return prevSpeed;
+  const inst = Math.max(0, (sample.metres - last.metres) / dt);
+  if (prevSpeed === 0) return inst;
+  return prevSpeed + (1 - Math.exp(-dt / SPEED_AVERAGE_S)) * (inst - prevSpeed);
+};
+
 export interface RaceSample {
   /** Seconds since this crew's start. */
   readonly t: number;

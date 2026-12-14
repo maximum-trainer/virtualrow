@@ -47,6 +47,10 @@ export interface RaceCrewSnapshot {
   readonly underReview?: boolean;
   /** #1407 (RR-10) FR1 — the crew's last reported stroke, at server time `atMs`. */
   readonly stroke?: (RaceStrokeInput & { readonly atMs: number }) | null;
+  /** #1408 (RR-11) FR1 — the room's ~3 s average speed for the crew. */
+  readonly speedMps?: number;
+  /** #1408 FR1 — server time of the sample `metres` came from. */
+  readonly sampleAtMs?: number | null;
   /** #1407 FR2 — the crew's kit, on the snapshots that carry kits; read it with `asAppearance`. */
   readonly appearance?: unknown;
 }

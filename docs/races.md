@@ -119,6 +119,18 @@ keeps a rower at every distance (no empty hulls past 60 m). The scull has no
 far-LOD rig, so it is the full rig throughout. A crew that has finished sits
 easy: oars rest midway and the stroke cycle stops.
 
+## Smooth boats between updates (#1408, RR-11)
+
+The room keeps each crew's speed as an average over about 3 s of accepted
+samples (`averageSpeed` in `race.ts`) and sends it, with the server time of
+the crew's last sample, in every snapshot. The client puts that time on its
+own clock with the offset the race connection measured, so two clients draw
+the same gap. The engine (`remoteTrack.ts`, for race crews and live rowers
+alike) draws each boat 300 ms in the past, between the two samples either side
+of that moment, and extrapolates past the newest one for at most 1.5 s. It
+corrects drift gently (a large error over 500 ms, a small one at no more than
+0.15 m/s). A boat never moves backwards and never jumps more than 0.3 m in a frame.
+
 ## After the finish (#1403, RR-06)
 
 - The lobby sends a crew to the water only while the race is on and that crew has not finished, been excluded or been judged DNS / DNF. Opening the link of a finished race shows its result instead.

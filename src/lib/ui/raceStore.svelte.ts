@@ -354,9 +354,16 @@ export class RaceStore {
   #onState(s: RaceRoomState): void {
     const at = this.#now();
     this.#listedAtMs = at;
+    // #1408 (RR-11) FR4 — server times onto this clock, with the offset the connection measured.
+    const offset = this.#conn ? this.#conn.serverNow() - at : 0;
     for (const c of s.crews) {
       const prev = this.#tracks.get(c.id);
-      if (!prev || prev.metres !== c.metres) {
+      if (typeof c.sampleAtMs === 'number' && typeof c.speedMps === 'number') {
+        // #1408 FR1 — the room's own speed and sample time.
+        if (!prev || prev.metres !== c.metres || prev.speedMps !== c.speedMps) {
+          this.#tracks.set(c.id, { metres: c.metres, atMs: c.sampleAtMs - offset, speedMps: Math.max(0, c.speedMps) });
+        }
+      } else if (!prev || prev.metres !== c.metres) {
         const dt = prev ? (at - prev.atMs) / 1000 : 0;
         const speed = prev && dt > 0.2 ? Math.max(0, (c.metres - prev.metres) / dt) : (prev?.speedMps ?? 0);
         this.#tracks.set(c.id, { metres: c.metres, atMs: at, speedMps: c.finishSeconds !== null ? 0 : speed });
