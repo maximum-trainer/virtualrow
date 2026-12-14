@@ -282,6 +282,10 @@ export const createLocalRaceWorld = (options: LocalRaceOptions): LocalRaceWorld 
       },
       serverNow: () => now(),
       clockErrorMs: () => 0,
+      // A tab-local room never drops: open until closed.
+      status: () => (open ? 'open' : 'closed'),
+      onStatus: () => () => undefined,
+      refusal: () => null,
       sendReading(metres, paceSPer500) {
         const t = now();
         if (!open || t - lastReadingAt < READING_INTERVAL_MS) return;
