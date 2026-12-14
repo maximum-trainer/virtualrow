@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "writtenAt": "2026-12-14T11:29:54.789Z",
+ "writtenAt": "2026-12-14T12:04:50.230Z",
  "catalogue": 166,
  "courses": {
   "1": {
@@ -754,10 +754,10 @@
    "elevation": true
   },
   "142": {
-   "bakedAt": "2026-12-12T15:11:55.485Z",
+   "bakedAt": "2026-12-14T12:04:00.288Z",
    "sourceSha": "bc0675d682d7357a",
-   "bytes": 2270731,
-   "gzBytes": 367569,
+   "bytes": 2784644,
+   "gzBytes": 527738,
    "waterway": true,
    "landscape": true,
    "elevation": true
@@ -1579,10 +1579,10 @@
   }
  },
  "missing": {
-  "150": "RownativeGeometryUnavailableError: Thyro Oefenbaantje (150) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.",
-  "175": "RownativeGeometryUnavailableError: Stonehaven Return (175) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.",
-  "176": "RownativeGeometryUnavailableError: Catterline Return (176) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.",
-  "181": "RownativeGeometryUnavailableError: CCRC - Stonehaven Return (181) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it.",
-  "182": "RownativeGeometryUnavailableError: CCRC - Catterline Return (182) starts and finishes in the same place, so its gates describe no path at all — importing it would row a few metres and stop. Attach a track (GPX, KML or GeoJSON) of the course to import it. It will also import once rownative adds a traced path for it."
+  "150": "not baked yet",
+  "175": "not baked yet",
+  "176": "not baked yet",
+  "181": "not baked yet",
+  "182": "not baked yet"
  }
 }

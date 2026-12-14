@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 0 authored, 3 typed, 7 generic, 48 missing.
+Totals: 3 authored, 13 typed, 33 generic, 49 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
@@ -93,7 +93,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 126 | Head of the Pond - Rev A | no bundle or no coverage yet | | | |
 | 140 | Alphen aan den Rijn - Aarkanaal | no bundle or no coverage yet | | | |
 | 141 | House of Wines | no bundle or no coverage yet | | | |
-| 142 | Charles River - DeWolfe to Soldiers Field Rev F | no bundle or no coverage yet | | | |
+| 142 | Charles River - DeWolfe to Soldiers Field Rev F | 3 | 10 | 26 | 1 |
 | 143 | Hudson Champlain Head Race | no bundle or no coverage yet | | | |
 | 146 | Thyro | no bundle or no coverage yet | | | |
 | 147 | Thyro Andersom | no bundle or no coverage yet | | | |
@@ -257,6 +257,51 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 2403 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 142 Charles River - DeWolfe to Soldiers Field Rev F
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
+| 0 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
+| 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
+| 37 | worship | Marsh Chapel | typed | d-osm-church-small |  |
+| 40 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
+| 40 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
+| 204 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
+| 239 | bridge | Boston University Bridge | generic | c02-bridge-road-concrete |  |
+| 514 | historic | Christopher Weigl | generic | d-osm-residential-large | 0 |
+| 613 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
+| 750 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
+| 1161 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 1173 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 1275 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 1444 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 1479 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
+| 1508 | historic | Ghost Bike Memorial - Marcia Diehl | typed | d-osm-apartments-small |  |
+| 1530 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
+| 1534 | bridge | way/759650246 | typed | c06-bridge-foot-suspension |  |
+| 1881 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 1932 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
+| 2089 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
+| 2143 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
+| 2157 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
+| 2230 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
+| 2341 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
+| 2357 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
+| 2377 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
+| 2722 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
+| 2807 | bridge | John F. Kennedy Street | generic | c02-bridge-road-concrete |  |
+| 2995 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
+| 3210 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
+| 3503 | historic | Longfellow Park | generic | d-osm-residential-small |  |
+| 3530 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
+| 4002 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 4038 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 4053 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 4085 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 4257 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 4927 | historic | Cambridge Cemetery | missing |  |  |
 
 ## 229 Seekonk R - TOTS II Course
 
