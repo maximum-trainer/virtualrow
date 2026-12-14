@@ -172,13 +172,14 @@ export const createGhostOverlays = (deps: GhostOverlaysDeps) => {
           world: [src.world[0]!, src.world[1]!, src.world[2]!],
           gapMeters: boatPlacement.distanceMeters - src.distanceM,
           alpha: src.alpha,
+          ...(src.colour ? { colour: src.colour } : {}),
           viewProj,
           width,
           height,
         });
         if (lbl) out.push(lbl);
       }
-      const rKey = out.map((l) => `${l.id}:${Math.round(l.x)},${Math.round(l.y)}:${Math.round(l.opacity * 20)}:${l.text}`).join('|');
+      const rKey = out.map((l) => `${l.id}:${Math.round(l.x)},${Math.round(l.y)}:${Math.round(l.opacity * 20)}:${l.text}:${l.colour ?? ''}`).join('|');
       if (rKey !== remoteLabelsKey) {
         remoteLabelsKey = rKey;
         opts.onRemoteLabels(out);

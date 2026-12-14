@@ -8,6 +8,7 @@
  */
 import { Effect, Either } from 'effect';
 import { MAX_HEAD_ENTRIES, MAX_LANES, laneOffsets, startPhase, type StartPhase } from '../domain/race';
+import { hexToSrgb01, raceColour } from '../scene/raceColours';
 import type { PresenceAppearance, RemoteRower } from '../adapters/presenceService';
 import { asAppearance } from '../adapters/wsPresenceService';
 import { cadenceForPace } from '../domain/concept2';
@@ -476,6 +477,26 @@ export class RaceStore {
     return laneOffsets(Math.max(1, live.crews.length), this.waterWidthM)[lane - 1] ?? 0;
   }
 
+  /**
+   * #1409 (RR-12) — a crew's race colour (`#RRGGBB`): by lane in a regatta, by
+   * start order in a head race; null before the draw.
+   */
+  colourOf(crewId: string): string | null {
+    const race = this.race;
+    if (!race) return null;
+    const live = this.live?.crews.find((c) => c.id === crewId);
+    const entry = race.entries.find((e) => e.id === crewId);
+    const lane = live?.lane ?? entry?.lane ?? null;
+    const startOrder = live?.startOrder ?? entry?.startOrder ?? null;
+    return raceColour(race.kind, { lane, startOrder });
+  }
+
+  /** #1409 FR5 — my own boat's race colour, while I am linked to the race. */
+  get myColour(): string | null {
+    const race = this.race;
+    return race && this.live && this.entered ? this.colourOf(race.you) : null;
+  }
+
   get holdBoat(): boolean {
     const go = this.myGoAtMs;
     return go === null || this.serverNowMs < go || this.mine?.excluded === true || (this.mine?.outcome ?? null) !== null;
@@ -501,7 +522,10 @@ export class RaceStore {
         const crewGo = go === null ? null : go + (race.kind === 'head' ? (c.startOrder ?? 0) * 10_000 : 0);
         const held = crewGo === null || serverNow < crewGo;
         const speedMps = held ? 0 : (track?.speedMps ?? 0);
-        const kit = this.#kits.get(c.id);
+        const colour = this.colourOf(c.id);
+        // #1409 FR3 — their own blades stay; the hull is the race colour, so the key holds.
+        const ownKit = this.#kits.get(c.id);
+        const kit = ownKit?.boat && colour ? { ...ownKit, boat: { ...ownKit.boat, hull: hexToSrgb01(colour) } } : ownKit;
         // #1407 FR1, FR4 — the crew's own rate and phase (carried to the listing),
         // else the rate its speed implies.
         const stroke = c.stroke ?? null;
@@ -524,6 +548,7 @@ export class RaceStore {
           ...(kit ? { appearance: kit } : {}),
           // #1407 FR5, FR6.
           alwaysRower: true,
+          ...(colour ? { raceColour: colour } : {}),
           ...(c.finishSeconds !== null ? { finished: true } : {}),
           laneOffsetM: race.kind === 'regatta' && c.lane ? (lanes[c.lane - 1] ?? 0) : (i % 2 === 0 ? 1 : -1) * 4,
           tClient: track?.atMs ?? this.#now(),

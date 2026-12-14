@@ -261,6 +261,8 @@ export interface RideRemoteLabel {
   readonly y: number;
   readonly text: string;
   readonly opacity: number;
+  /** #1409 (RR-12) FR4 — the crew's race colour, painted as the chip's border. */
+  readonly colour?: string;
 }
 
 /** A running renderer. The host calls {@link dispose} when the ride unmounts. */

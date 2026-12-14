@@ -24,6 +24,8 @@ export interface RemoteRowerLabel {
   readonly text: string;
   /** 0..1. */
   readonly opacity: number;
+  /** #1409 (RR-12) FR4 — the crew's race colour, the chip's border. */
+  readonly colour?: string;
 }
 
 export const remoteRowerLabel = (input: {
@@ -34,6 +36,8 @@ export const remoteRowerLabel = (input: {
   gapMeters: number;
   /** The hull's stale-fade alpha, 0..1. */
   alpha: number;
+  /** #1409 FR4 — the crew's race colour (`#RRGGBB`), if racing. */
+  colour?: string;
   viewProj: Mat4;
   width: number;
   height: number;
@@ -59,5 +63,6 @@ export const remoteRowerLabel = (input: {
     y: ((1 - ny) / 2) * height,
     text: name.length > 0 ? name : 'Guest',
     opacity,
+    ...(input.colour !== undefined && /^#[0-9a-fA-F]{6}$/.test(input.colour) ? { colour: input.colour } : {}),
   };
 };

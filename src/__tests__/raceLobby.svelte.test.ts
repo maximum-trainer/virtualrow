@@ -4,6 +4,7 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { Effect } from 'effect';
 import { tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
+import { REGATTA_COLOURS } from '../lib/scene/raceColours';
 import RaceLobby from '../lib/ui/RaceLobby.svelte';
 import { RaceStore } from '../lib/ui/raceStore.svelte';
 import type { Race, RaceApiClient } from '../lib/adapters/raceApiClient';
@@ -99,6 +100,14 @@ describe('RaceLobby.svelte (#1143)', () => {
     const { getByTestId } = render(RaceLobby, props(store, { appearance }));
     await fireEvent.submit(getByTestId('race-join'));
     expect(a.join).toHaveBeenCalledWith('r1', { displayName: 'Dan', appearance });
+  });
+
+  it('#1409 (RR-12) FR4 — once lanes are drawn each lobby row shows its crew\'s colour', async () => {
+    const entry = (id: string, lane: number | null) => ({ id, name: id, scullClass: null, category: null, lane, startOrder: null, falseStarts: 0, excluded: false, finishSeconds: null, adjustedSeconds: null });
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', 2), entry('b', null)] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    expect(v.getAllByTestId('race-swatch').map((e) => e.getAttribute('data-colour'))).toEqual([REGATTA_COLOURS[1]]);
   });
 
   it('lets the host start once a crew has joined, and goes to the water on Go', async () => {
