@@ -3,6 +3,7 @@ import {
   distanceTicks,
   drawRouteMap,
   fitLabels,
+  liveRowerDots,
   niceScaleMetres,
   polylineLength,
   ROUTE_MAP_COLOURS,
@@ -221,5 +222,39 @@ describe('label fitting (#1144: dense journey labels stay readable)', () => {
     expect(named.length).toBeLessThan(12);
     const dots = r.calls.filter((c) => c.op === 'arc').length;
     expect(dots).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe('live rowers on the map (#1420 RR-22 FR4)', () => {
+  it('turns rows into dots along the course, clamped to it', () => {
+    const dots = liveRowerDots(
+      [
+        { playerId: 'a', routeM: 1750, stale: false },
+        { playerId: 'b', routeM: 9000, stale: true },
+      ],
+      new Map([['a', '#ff0000']]),
+      3500,
+    );
+    expect(dots[0]).toMatchObject({ fraction: 0.5, colour: '#ff0000', stale: false });
+    expect(dots[1]!.fraction).toBe(1);
+    expect(dots[1]!.stale).toBe(true);
+    expect(liveRowerDots([{ playerId: 'a', routeM: 1, stale: false }], new Map(), 0)).toEqual([]);
+  });
+
+  it('draws each other rower in their colour, faded when stale', () => {
+    const r = recorder();
+    drawRouteMap(r.ctx, {
+      points: COURSE,
+      bounds: boundsOf(COURSE),
+      width: 400,
+      height: 300,
+      others: [
+        { fraction: 0.2, colour: '#123456', stale: false },
+        { fraction: 0.8, colour: '#abcdef', stale: true },
+      ],
+    });
+    const fills = r.calls.filter((c) => c.op === 'fill').map((c) => c.fillStyle);
+    expect(fills).toContain('#123456');
+    expect(fills).toContain('#abcdef');
   });
 });
