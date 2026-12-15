@@ -28,6 +28,8 @@
   import ForceCurvePanel from './ForceCurvePanel.svelte';
   import { forceCurvePanelVisible } from '../adapters/forceCurvePanelPreferenceStore';
   import type { PresenceMark } from './presenceMark';
+  import LiveRowersPanel from './LiveRowersPanel.svelte';
+  import type { LiveRowerRow } from '../domain/liveRowerRows';
   import './RowHud.css';
 
   interface Props {
@@ -89,6 +91,12 @@
     onWaterShare?: number | null;
     /** #1422 (RR-24) FR1 — whether other rowers can see me; null with the setting off. */
     presence?: PresenceMark | null;
+    /** #1420 (RR-22) FR1 — who else is on the route, nearest first; empty hides the tile. */
+    liveRowers?: readonly LiveRowerRow[];
+    /** #1420 FR1 — each rower's boat colour, by player id. */
+    liveRowerColours?: ReadonlyMap<string, string>;
+    /** #1420 FR5 — a join or leave note. */
+    liveRowerNote?: string | null;
   }
 
   let {
@@ -114,6 +122,9 @@
     forceCurveOnPhones = false,
     onWaterShare = null,
     presence = null,
+    liveRowers = [],
+    liveRowerColours = new Map(),
+    liveRowerNote = null,
   }: Props = $props();
 
   // The page's PM5 frame may or may not repeat the curve between strokes;
@@ -287,6 +298,9 @@
       {presence.text}
     </p>
   {/if}
+
+  <!-- #1420 (RR-22) — who else is on the route; FR7: inside the HUD, so it keeps its layout and insets. -->
+  <LiveRowersPanel rows={liveRowers} colours={liveRowerColours} note={liveRowerNote} />
 
   {#if ghost && ghost.gapMeters !== null}
     <!-- The lead is in the sign as well as in the colour (#344): a rower who

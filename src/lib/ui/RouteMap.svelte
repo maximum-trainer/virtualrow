@@ -19,7 +19,7 @@
 -->
 <script lang="ts">
   import { latLngToMeters } from '../utils/geoUtils';
-  import { drawRouteMap } from './routeMapDraw';
+  import { drawRouteMap, type RouteMapDot } from './routeMapDraw';
   import type { WaterRoute } from '../types/index';
   import type { NamedPlace } from '../scenery/namedPlaces';
   import './RouteMap.css';
@@ -31,9 +31,11 @@
     progressPercent?: number;
     /** #1146 FR6 — named bridges and rowing clubs to label. */
     places?: readonly NamedPlace[];
+    /** #1420 (RR-22) FR4 — a dot per live rower. */
+    others?: readonly RouteMapDot[];
   }
 
-  let { route, highlightMode, progressPercent, places = [] }: Props = $props();
+  let { route, highlightMode, progressPercent, places = [], others = [] }: Props = $props();
 
   let canvas = $state<HTMLCanvasElement | undefined>(undefined);
   // Rendered canvas size, kept in state so the draw effect re-runs on resize.
@@ -95,6 +97,7 @@
     void canvasSize;
     const progress = progressPercent;
     const highlight = highlightMode;
+    const dots = others;
 
     if (!el || points.length < 2) return;
 
@@ -119,6 +122,7 @@
       highlightMode: highlight,
       landLegs,
       places: placePoints,
+      others: dots,
     });
   });
 

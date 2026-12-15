@@ -242,4 +242,17 @@ describe('RowHud on-water chip (#1145)', () => {
     expect(mark?.textContent?.trim()).toBe('Live · 3 on route');
     expect(mark?.getAttribute('data-tone')).toBe('live');
   });
+
+  // #1420 (RR-22) — the "On this route" tile sits in the HUD.
+  it('shows the on-route tile and a join note when other rowers are here', () => {
+    const row = { playerId: 'p1', name: 'Sam W', routeM: 10, aheadM: 35, opposite: false, splitSPer500: 120, strokeRate: 24, closing: null, stale: false };
+    const { getByTestId } = render(RowHud, props({ liveRowers: [row], liveRowerNote: 'Sam W joined, 35 m ahead' }));
+    expect(getByTestId('live-rowers-tile').textContent).toContain('On this route: 1');
+    expect(getByTestId('live-rowers-note').textContent).toContain('Sam W joined');
+  });
+
+  it('shows no on-route tile without other rowers', () => {
+    const { queryByTestId } = render(RowHud, props());
+    expect(queryByTestId('live-rowers-tile')).toBeNull();
+  });
 });
