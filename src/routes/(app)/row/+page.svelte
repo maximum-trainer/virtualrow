@@ -18,6 +18,7 @@
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
   import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
   import { TierProbe } from '$lib/ui/tierProbe.svelte';
@@ -90,6 +91,14 @@
   const session = getSessionStore();
   const ride = getRideSession();
   const routes = getRoutesStore();
+  // #1425 (RR-27) FR5 — a "row with" link (`/row?route=<id>&with=<playerId>`)
+  // opens that route's dialog with the rower chosen.
+  $effect(() => {
+    const linkRoute = page.url.searchParams.get('route');
+    const linkWith = page.url.searchParams.get('with');
+    if (!linkRoute || !linkWith) return;
+    void goto(`${base}/search?route=${encodeURIComponent(linkRoute)}&with=${encodeURIComponent(linkWith)}`, { replaceState: true });
+  });
   const auth = getAuth();
   const crewPreference = new CrewPreferenceStore();
   // #578 FR2 — read the stored rower appearance so the engine renders the
@@ -699,6 +708,8 @@
             liveRowers={raceLinked || presenceStatus === 'off' ? [] : liveRowersView.rows}
             liveRowerColours={liveRowersView.colours}
             liveRowerNote={raceLinked || presenceStatus === 'off' ? null : liveRowersView.note}
+            pinnedRowerId={ride.pinnedPlayerId}
+            onPinRower={(id) => ride.pinRower(id)}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(

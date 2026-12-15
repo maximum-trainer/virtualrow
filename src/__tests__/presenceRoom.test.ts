@@ -12,6 +12,7 @@ import {
   PRESENCE_IDLE_MS,
   presenceRoomStep,
   roomCount,
+  roomRoster,
   type RoomEvent,
   type RoomPeer,
 } from '../lib/domain/presenceRoom';
@@ -245,5 +246,41 @@ describe('presenceRoomStep (#1424 FR1)', () => {
 
   it('keeps the wire parser the Worker uses', () => {
     expect(parsePublish({ kind: 'publish', distanceM: 1, speedMps: 2, hueDeg: 3 })).not.toBeNull();
+  });
+});
+
+// #1425 (RR-27) FR1 — the read-only roster the route dialog lists.
+describe('roomRoster (#1425 RR-27)', () => {
+  const peer = (playerId: string, over: Partial<RoomPeer> = {}): RoomPeer => ({
+    socketId: `s-${playerId}`,
+    playerId,
+    routeId: 'r',
+    distanceM: 100,
+    speedMps: 4,
+    hueDeg: 0,
+    tMs: 1_000,
+    published: true,
+    ...over,
+  });
+
+  it('lists fresh, rowing rowers once each, without the asker', () => {
+    const rows = roomRoster(
+      [
+        peer('a', { routeM: 2_300, dir: -1, state: 'rowing' }),
+        peer('a', { socketId: 's-a-old', tMs: 500, routeM: 10 }),
+        peer('me'),
+        peer('silent', { published: false }),
+        peer('stale', { tMs: 1_000 - PRESENCE_IDLE_MS }),
+        peer('waiting', { state: 'waiting' }),
+        peer('done', { state: 'finished' }),
+        peer('paused', { state: 'paused' }),
+      ],
+      1_000,
+      'me',
+    );
+    expect(rows.map((r) => [r.playerId, r.routeM, r.dir])).toEqual([
+      ['a', 2_300, -1],
+      ['paused', 100, 1],
+    ]);
   });
 });

@@ -7,6 +7,7 @@
 // summaries, keyed by user; it is rebuilt from history when missing, so a
 // browser that rowed before #1144 gets its PBs on the first Progress visit.
 
+import { countsForRecords } from '../domain/startAlongside';
 import type { WorkoutSession, WorkoutSummary } from '../types';
 import { bestEffortsOf, mergePersonalBests, type PersonalBest, type PieceId } from '../domain/bestEfforts';
 import { unlocksBetween, type Journey, type JourneyStage } from '../domain/journeys';
@@ -92,12 +93,16 @@ const fold = (
  */
 export function recordCompletedRow(
   userId: string,
-  session: Pick<WorkoutSession, 'id' | 'startTime' | 'samples' | 'distance'>,
+  session: Pick<WorkoutSession, 'id' | 'startTime' | 'samples' | 'distance' | 'startOffsetM'>,
   history: readonly Pick<WorkoutSummary, 'id' | 'distance'>[],
   journey: Journey,
 ): RowProgress {
   const current = loadProgress(userId) ?? empty();
-  const { record, improved } = fold(current, session.id, startMs(session), session.samples);
+  // #1425 (RR-27) FR3 — a row begun part-way sets no PB (and so no ranking);
+  // its metres still count toward the journey.
+  const { record, improved } = countsForRecords(session)
+    ? fold(current, session.id, startMs(session), session.samples)
+    : { record: current, improved: [] };
   saveProgress(userId, record);
   const after = lifetimeMetres(history.some((s) => s.id === session.id) ? history : [...history, session]);
   const before = after - (Number.isFinite(session.distance) ? session.distance : 0);
@@ -115,7 +120,7 @@ export async function rebuildProgress(
 ): Promise<ProgressRecord> {
   let record = empty();
   for (const s of [...summaries].sort((a, b) => startMs(a) - startMs(b))) {
-    if (s.isActive) continue;
+    if (s.isActive || !countsForRecords(s)) continue;
     const samples = (await loadSamples(s.id)) ?? [];
     record = fold(record, s.id, startMs(s), samples).record;
   }

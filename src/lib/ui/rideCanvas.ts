@@ -78,6 +78,10 @@ export interface RideFrame {
    * one yet.
    */
   readonly startDirection?: 1 | -1;
+  /** #1425 (RR-27) FR2 — traversal metres already covered at the first stroke. */
+  readonly startOffsetM?: number;
+  /** #1425 (RR-27) FR4 — the live rower pinned with "Row with". */
+  readonly pinnedPlayerId?: string;
   /**
    * #1128 — PM5 stroke-data timings (seconds), when present. The engine
    * uses their ratio to warp the stroke phase for a more natural drive /
@@ -281,6 +285,8 @@ export interface RideRemoteLabel {
   readonly opacity: number;
   /** #1409 (RR-12) FR4 / #1419 FR5 — the boat's hull (or race) colour, painted as the chip's border. */
   readonly colour?: string;
+  /** #1425 (RR-27) FR4 — the pinned rower's chip. */
+  readonly pinned?: true;
 }
 
 /** A running renderer. The host calls {@link dispose} when the ride unmounts. */

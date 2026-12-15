@@ -36,6 +36,8 @@
     formatRouteTimeEstimate,
     routeTimeEstimate,
   } from '../domain/routeTimeEstimate';
+  import type { RouteRosterRow } from '../adapters/presenceRosterService';
+  import { formatPace } from '../utils/formatters';
 
   interface Props {
     route: WaterRoute | null;
@@ -83,6 +85,13 @@
      * fall back to the 2:00–2:30 default range on the time estimate badge.
      */
     personalPaceSPer500?: number | null;
+    /**
+     * #1425 (RR-27) FR1 — the rowers on this route now (signed in, setting
+     * on). Empty hides the list.
+     */
+    liveRowers?: readonly RouteRosterRow[];
+    /** #1425 FR5 — a rower chosen by a `?with=` link: "Row this route" starts alongside them. */
+    alongsideWith?: string | null;
     /** Commit all choices and start the row. */
     onCommit: (route: WaterRoute) => void;
     /** Cancel / close without mutating the ride session. */
@@ -118,6 +127,8 @@
     onSoundVolume,
     showBackdrop = true,
     personalPaceSPer500 = null,
+    liveRowers = [],
+    alongsideWith = null,
     onCommit,
     onClose,
   }: Props = $props();
@@ -206,7 +217,23 @@
     }
   }
 
-  function commit() {
+  /** #1425 FR5 — the linked rower, while they are still on the route. */
+  const chosenRower = $derived(alongsideWith === null ? null : (liveRowers.find((r) => r.playerId === alongsideWith) ?? null));
+  // A challenge is scored on the whole course (FR3), so no part-way start then.
+  const canStartAlongside = $derived(!ride.challengeInProgress);
+
+  const rowerPlace = (r: RouteRosterRow): string =>
+    `${(r.routeM / 1000).toFixed(1)} km along${r.dir === -1 ? ', heading back' : ''}`;
+  const rowerPace = (r: RouteRosterRow): string =>
+    `${r.speedMps > 0.2 ? formatPace(500 / r.speedMps) : '—'}${r.strokeRate === null ? '' : ` · ${Math.round(r.strokeRate)} spm`}`;
+
+  /** #1425 FR2 — begin the row 30 m behind `rower`, facing their way. */
+  function startAlongside(rower: RouteRosterRow) {
+    if (!route) return;
+    commit(rower);
+  }
+
+  function commit(alongside: RouteRosterRow | null = chosenRower) {
     if (!route) return;
     persistDirection(route.id, direction);
     // Slot 0 is `ghostChoice`; we persist a flat list of the active slots.
@@ -220,6 +247,8 @@
     }
     persistGhostSlots(slots);
     ride.setDirection(direction);
+    // #1425 FR2 — after the direction, which resets the start to the course start.
+    if (alongside && canStartAlongside) ride.startAlongside(alongside, route.distance * 1000);
     ride.setGhostSlots(slots);
     onCommit(route);
   }
@@ -297,6 +326,37 @@
       <section class="route-config-dialog__section">
         <LoopConfigPanel {ride} />
       </section>
+
+      {#if liveRowers.length > 0 && canStartAlongside}
+        <!-- #1425 (RR-27) FR1 / FR2 — who is rowing here now, and joining them. -->
+        <section class="route-config-dialog__section" data-testid="route-config-live-rowers">
+          <h3 class="route-config-dialog__subhead">Rowing here now</h3>
+          <ul class="route-config-dialog__live">
+            {#each liveRowers as rower (rower.playerId)}
+              <li
+                class="route-config-dialog__live-row"
+                data-testid="route-config-live-rower"
+                data-chosen={chosenRower?.playerId === rower.playerId ? 'true' : null}
+              >
+                <span class="route-config-dialog__live-name">{rower.name}</span>
+                <span class="route-config-dialog__note">{rowerPlace(rower)} · {rowerPace(rower)}</span>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  data-testid="route-config-start-alongside"
+                  onclick={() => startAlongside(rower)}
+                >
+                  Start alongside
+                </button>
+              </li>
+            {/each}
+          </ul>
+          <p class="route-config-dialog__note">
+            You start 30 m behind them, facing their way. A row begun part-way is saved and uploaded as usual,
+            but does not count for route records, ghosts, challenges or rankings.
+          </p>
+        </section>
+      {/if}
 
       <section class="route-config-dialog__section" data-testid="route-config-direction">
         <fieldset class="route-config-dialog__fieldset">
@@ -433,9 +493,9 @@
           type="button"
           class="btn btn-start-workout"
           data-testid="route-config-dialog-start"
-          onclick={commit}
+          onclick={() => commit()}
         >
-          ▶ Row this route
+          {chosenRower && canStartAlongside ? `▶ Start alongside ${chosenRower.name}` : '▶ Row this route'}
         </button>
       </footer>
     </div>
@@ -572,6 +632,41 @@
   .route-config-dialog__counter span {
     min-width: 1.5rem;
     text-align: center;
+    font-weight: 600;
+  }
+
+  .route-config-dialog__subhead {
+    margin: 0 0 0.4rem;
+    font-size: 0.95rem;
+  }
+
+  .route-config-dialog__live {
+    list-style: none;
+    margin: 0 0 0.4rem;
+    padding: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .route-config-dialog__live-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.1rem 0.6rem;
+    align-items: center;
+  }
+
+  .route-config-dialog__live-row[data-chosen='true'] {
+    outline: 2px solid var(--color-accent, #38bdf8);
+    border-radius: 0.4rem;
+    padding: 0.2rem;
+  }
+
+  .route-config-dialog__live-row .btn {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+
+  .route-config-dialog__live-name {
     font-weight: 600;
   }
 

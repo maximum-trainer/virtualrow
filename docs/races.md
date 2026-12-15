@@ -400,3 +400,13 @@ Each chip reads the name and the gap by route position, in the local boat's dire
 ### Who else is on the route (#1420, RR-22)
 
 A HUD tile reads "On this route: N" when other live rowers share the route. It is hidden at 0 and when "Row with others" is off. A tap opens the list, nearest first: name, gap ahead or behind, ⇄ for a rower heading the other way, split and rate, and the closing rate ("catching, 2:10 to reach" or "pulling away"; nothing when the gap changes by less than 0.1 m/s). The swatch is the boat's hull colour, picked the same way the scene picks it. `liveRowerRows()` in `src/lib/domain/liveRowerRows.ts` builds the rows from the roster the scene draws, once a second (`LiveRowersView`). A rower silent for 10 s is greyed and one silent for 30 s is removed. The route map draws a dot per rower in the same colour. A short note says when someone joins or leaves ("Sam W joined, 1.2 km ahead"), at most one every 10 s and none during a structured interval. Rowers already on the route when the list starts are not announced.
+
+### Starting alongside another rower (#1425, RR-27)
+
+The route dialog lists who is rowing the route now, under "Rowing here now": name, how far along, and split and rate. The list comes from `GET /api/presence/roster/<routeId>`, which the route's room answers read-only (`roomRoster` in `src/lib/domain/presenceRoom.ts`). Only a signed-in rower with "Row with others" on sees it, and the asker is left out. A rower who is waiting at the start or has finished is not listed.
+
+"Start alongside" begins the row 30 m behind that rower, facing the way they row (`startAlongside` in `src/lib/domain/startAlongside.ts`). Metres rowed still start at 0. The boat, the GPS trace and the finish line all read the start offset, kept as metres along the row's own direction (`startOffsetM` on the ride frame and on the session). A row begun part-way finishes at the end of the course.
+
+A row begun part-way did not cover the course, so it never counts for route records, ghosts, challenges or rankings (`countsForRecords`): no route best on the summary, no PB (so no ranking entry), and it is never offered as the best ghost. It is saved and uploaded as an ordinary row, and the summary says "Started part-way along the route: not a route record". There is no part-way start during a challenge.
+
+"Row with" in the on-route list pins one rower: their gap, split and rate stay on the HUD, and their chip shows at any distance. Starting alongside someone pins them too. A link `/row?route=<id>&with=<playerId>` opens that route's dialog with the rower chosen, while they are still on the route. There is no chat, no invite to rowers who are not on the route, and no pacing aid.

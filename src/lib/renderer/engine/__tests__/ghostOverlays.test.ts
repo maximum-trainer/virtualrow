@@ -119,6 +119,18 @@ describe('remote rower name chips', () => {
     releaseTelemetry();
   });
 
+  it('#1425 (RR-27) FR4 — the rower pinned with "Row with" keeps a chip past 200 m', () => {
+    const { overlays, onRemoteLabels } = remoteScene([
+      { playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40 },
+      { playerId: 'c', displayName: 'Far', distanceM: 260, alpha: 1, z: -260 },
+    ]);
+    const frame = { paceSPer500: 0, distanceMeters: 0, cadence: 0, isPlaying: true, holdBoat: false, finished: false, intensityFactor: 1, elapsedSeconds: 0, ghost: null, pinnedPlayerId: 'c' };
+    overlays.update(frame, null, false, 0, viewProj(), W, H, NO_INSETS);
+    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; pinned?: true }[];
+    expect(labels.map((l) => [l.id, l.pinned])).toEqual([['c', true], ['a', undefined]]);
+    releaseTelemetry();
+  });
+
   it('#1409 (RR-12) FR4 — a race crew\'s chip carries its race colour for the border', () => {
     const { overlays, onRemoteLabels } = remoteScene([
       { playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40, colour: '#D55E00' },

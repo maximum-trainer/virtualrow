@@ -142,6 +142,7 @@ function setup(
       setLoopActive: vi.fn(),
       setReversibleActive: vi.fn(),
       setStartDirection: vi.fn(),
+      setStartOffset: vi.fn(),
       setRace: vi.fn(),
       updateWorkoutProgress: vi.fn(),
     },
@@ -505,6 +506,37 @@ describe('RideSessionStore', () => {
     expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(-1);
     ride.setDirection('forward');
     expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(1);
+  });
+
+  // #1425 (RR-27) FR2 / FR4 — "Start alongside" a live rower.
+  it('startAlongside starts 30 m behind the rower, their way, pinned; an ordinary start clears it', () => {
+    const { ride, deps } = setup({ route: route(5) });
+    expect(ride.startAlongside({ playerId: 'sam', routeM: 2_300, dir: -1 }, 5_000)).toBe(true);
+    expect(ride.direction).toBe('reverse');
+    expect(ride.startOffsetM).toBe(2_670);
+    expect(ride.pinnedPlayerId).toBe('sam');
+    expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(-1);
+    expect(deps.workoutService.setStartOffset).toHaveBeenLastCalledWith(2_670);
+    expect(ride.frame().startOffsetM).toBe(2_670);
+    ride.setDirection('forward');
+    expect(ride.startOffsetM).toBe(0);
+    expect(deps.workoutService.setStartOffset).toHaveBeenLastCalledWith(0);
+    expect(ride.frame().startOffsetM).toBeUndefined();
+  });
+
+  it('startAlongside is refused during a challenge, which is scored on the whole course (#1425 FR3)', () => {
+    const { ride } = setup({ route: route(5) });
+    ride.challengeInProgress = { challengeName: 'C', courseDistanceMeters: 5000, results: [] };
+    expect(ride.startAlongside({ playerId: 'sam', routeM: 2_300, dir: 1 }, 5_000)).toBe(false);
+    expect(ride.startOffsetM).toBe(0);
+  });
+
+  it('pinRower pins and unpins a live rower (#1425 FR4)', () => {
+    const { ride } = setup({ route: route(5) });
+    ride.pinRower('sam');
+    expect(ride.pinnedPlayerId).toBe('sam');
+    ride.pinRower(null);
+    expect(ride.pinnedPlayerId).toBeNull();
   });
 
   it('completedLaps reports whole laps on the row the summary shows (#647 D7)', () => {
@@ -1142,6 +1174,19 @@ describe('RideSessionStore', () => {
         expect(demo.ride.completedSessionBest).toBeUndefined();
       });
       stopDemo();
+    });
+
+    it('offers no route-record comparison for a row begun part-way (#1425 FR3)', () => {
+      const completed = { id: 's1', isGuest: false, distance: 1000, startOffsetM: 2_270 } as unknown as WorkoutSession;
+      const { ride, deps } = setup({ auth: athlete, session: completed });
+      ride.endWorkout();
+      const stop = $effect.root(() => {
+        flushSync();
+        expect(ride.completedSessionBest).toBeUndefined();
+      });
+      stop();
+      // The next row starts from the course start again.
+      expect(deps.workoutService.setStartOffset).toHaveBeenLastCalledWith(0);
     });
   });
 
