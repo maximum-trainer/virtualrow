@@ -83,6 +83,7 @@
     "default:browser-back-forward.spec.ts": 20,
     "default:landscape-bundles.spec.ts": 90,
     "default:race-lobby-journey.spec.ts": 180,
-    "default:race-simulator.spec.ts": 90
+    "default:race-simulator.spec.ts": 90,
+    "default:presence-two-rowers.spec.ts": 60
   }
 }

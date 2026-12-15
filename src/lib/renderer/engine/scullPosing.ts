@@ -1252,22 +1252,18 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     const testRemoteRowers = (globalThis as unknown as {
       window?: {
         __PLAYWRIGHT_TESTING?: boolean;
-        __DEBUG_REMOTE_ROWERS_ENABLED?: boolean;
         __TEST_REMOTE_ROWERS?: readonly TestRemoteRowerSeed[];
       };
     }).window;
-    // The same roster is also the vehicle for the Debug panel's Multiplayer
-    // simulator: a dev-only `__DEBUG_REMOTE_ROWERS_ENABLED` flag admits it too,
-    // so Dan can seed live rowers without the WS + auth stack, signed in or not.
-    const rosterGateOpen =
-      DEBUG_TOOLS &&
-      (testSeamsEnabled(testRemoteRowers) || testRemoteRowers?.__DEBUG_REMOTE_ROWERS_ENABLED === true);
+    // #1424 (RR-26) FR7 — marketing shots only: the Debug panel's bots go
+    // through the real presence path, so the seam opens with test seams alone.
+    const rosterGateOpen = DEBUG_TOOLS && testSeamsEnabled(testRemoteRowers);
     const testRosterSource: (() => readonly RemoteRower[]) | undefined =
-      rosterGateOpen && Array.isArray(testRemoteRowers?.__TEST_REMOTE_ROWERS)
+      rosterGateOpen && (testRemoteRowers?.__TEST_REMOTE_ROWERS?.length ?? 0) > 0
         ? () => {
             const t = remoteRoster.clock();
             const local = boatPlacement.distanceMeters;
-            return (testRemoteRowers.__TEST_REMOTE_ROWERS ?? []).map((seed) => ({
+            return (testRemoteRowers?.__TEST_REMOTE_ROWERS ?? []).map((seed) => ({
               playerId: seed.playerId,
               displayName: seed.displayName,
               routeId: seed.routeId,
@@ -1281,15 +1277,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
             }));
           }
         : undefined;
-    // #1083 regression fix: Debug-panel seed wins over the real presence
-    // source when `__DEBUG_REMOTE_ROWERS_ENABLED` is flipped, so Dan can see
-    // the fake rowers he just seeded even though `remoteRowersSource` is
-    // always wired and returns `[]` while the WS session is null.
-    const rowersSource = pickRemoteRowersSource(
-      opts.remoteRowersSource,
-      testRemoteRowers,
-      testRosterSource,
-    );
+    // A marketing shot's canned roster wins over the always-wired real one.
+    const rowersSource = pickRemoteRowersSource(opts.remoteRowersSource, testRosterSource);
     let remoteFleetSlotCount = 0;
     remoteLabelCount = 0;
     let remoteFleetPlanThisFrame: RemoteFleetPlan | null = null;

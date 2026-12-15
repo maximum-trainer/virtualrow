@@ -5,7 +5,16 @@ import { describe, expect, it } from 'vitest';
 import { presenceService as stub } from '../lib/adapters/presenceService';
 import { PresenceCountsService } from '../lib/adapters/presenceCountsService';
 import { WsPresenceService } from '../lib/adapters/wsPresenceService';
-import { pickPresenceCountsPort, pickPresencePort, presenceOptInSyncFor } from '../lib/ui/sharedPresence';
+import {
+  LOCAL_PRESENCE_KEY,
+  localPresencePort,
+  localPresenceRoomOn,
+  pickPresenceCountsPort,
+  pickPresencePort,
+  presenceOptInSyncFor,
+} from '../lib/ui/sharedPresence';
+import { LocalRouteRoom } from '../lib/adapters/localRouteRoom';
+import { Effect } from 'effect';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -33,5 +42,25 @@ describe('sharedPresence', () => {
     expect(page).toMatch(/getServices\(\)\.presenceService/);
     expect(page).toMatch(/liveRowers\.bind\(presencePort\.remoteRowers\$\(session\)\)/);
     expect(page).toMatch(/raceLinked \? race\.opponents\(\) : liveRowers\.rowers/);
+  });
+
+  it('#1424 FR6: the local room is on only by the Debug switch or the test seam', () => {
+    const storage = (v: string | null) => ({ getItem: (k: string) => (k === LOCAL_PRESENCE_KEY ? v : null) });
+    expect(localPresenceRoomOn({}, storage(null))).toBe(false);
+    expect(localPresenceRoomOn({}, storage('1'))).toBe(true);
+    expect(localPresenceRoomOn({ __TEST_LOCAL_PRESENCE: true }, storage(null))).toBe(false);
+    expect(localPresenceRoomOn({ __PLAYWRIGHT_TESTING: true, __TEST_LOCAL_PRESENCE: true }, storage(null))).toBe(true);
+    expect(localPresenceRoomOn({ __PLAYWRIGHT_TESTING: true, __TEST_LOCAL_PRESENCE: 'yes' }, null)).toBe(false);
+  });
+
+  it('#1424 FR2: with the local room the port joins without a Worker or a token', () => {
+    const room = new LocalRouteRoom({ bus: null, defer: (fn) => fn() });
+    const port = pickPresencePort('https://api.example', room);
+    expect(port).not.toBeInstanceOf(WsPresenceService);
+    const session = Effect.runSync(
+      localPresencePort(room).connect('r1', { getAccessToken: () => null, getDisplayName: () => null }),
+    );
+    expect(session.routeId).toBe('r1');
+    expect(room.count('r1')).toBe(1);
   });
 });
