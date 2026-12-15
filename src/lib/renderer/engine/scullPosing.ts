@@ -55,7 +55,7 @@ import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
 import { REMOTE_FLEET_CAPACITY, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
-import { assignFallbackHulls, type LinearRgb } from '../plan/remoteHullTints';
+import { assignFallbackHulls, linearRgbToHex, type LinearRgb } from '../plan/remoteHullTints';
 import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
@@ -67,7 +67,7 @@ export interface RemoteLabelSource {
   displayName: string;
   distanceM: number;
   alpha: number;
-  /** #1409 (RR-12) FR4 — the race colour for the chip's border, '' outside a race. */
+  /** #1409 (RR-12) FR4 / #1419 (RR-21) FR5 — the hull colour (`#RRGGBB`) for the chip's border. */
   colour: string;
   readonly world: Float32Array;
 }
@@ -1363,23 +1363,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     // distance). The pass pushes scull-primitive instances into the
     // same arrays the local scull uses; `scullLoaded` is still required
     // because the arrays live on each scull primitive.
-    // #438 FR5 — name + place of each remote hull written this frame.
     if (remoteFleetPlanThisFrame) {
-      const slots = remoteFleetPlanThisFrame.slots;
-      for (let i = 0; i < remoteFleetSlotCount && i < remoteLabelSources.length; i += 1) {
-        const slot = slots[i];
-        const src = remoteLabelSources[i];
-        if (!slot || !src) continue;
-        src.playerId = slot.playerId;
-        src.displayName = slot.displayName;
-        src.distanceM = slot.distanceM;
-        src.alpha = slot.alpha;
-        src.colour = slot.raceColour ?? '';
-        remoteLabelCount = i + 1;
-      }
-    }
-    if (scullLoaded && remoteFleetPlanThisFrame && remoteFleetSlotCount > 0) {
-      const nowMsRemote = remoteFleetClockMs;
       const slots = remoteFleetPlanThisFrame.slots;
       // #1421 (RR-23) FR4 — a hull they sent (or a race colour) wins; the
       // rest get one clear of every other boat in view, mine included.
@@ -1396,6 +1380,27 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         remoteHullView.push(entry);
       }
       assignFallbackHulls(remoteHullView, currentAppearance.hull, remoteHulls);
+    }
+    // #438 FR5 — name + place of each remote hull written this frame.
+    if (remoteFleetPlanThisFrame) {
+      const slots = remoteFleetPlanThisFrame.slots;
+      for (let i = 0; i < remoteFleetSlotCount && i < remoteLabelSources.length; i += 1) {
+        const slot = slots[i];
+        const src = remoteLabelSources[i];
+        if (!slot || !src) continue;
+        src.playerId = slot.playerId;
+        src.displayName = slot.displayName;
+        src.distanceM = slot.distanceM;
+        src.alpha = slot.alpha;
+        // #1419 (RR-21) FR5 — the chip's border is the boat's hull colour.
+        const hull = remoteHulls[i];
+        src.colour = slot.raceColour ?? (hull ? linearRgbToHex(hull) : '');
+        remoteLabelCount = i + 1;
+      }
+    }
+    if (scullLoaded && remoteFleetPlanThisFrame && remoteFleetSlotCount > 0) {
+      const nowMsRemote = remoteFleetClockMs;
+      const slots = remoteFleetPlanThisFrame.slots;
       for (let i = 0; i < remoteFleetSlotCount; i += 1) {
         const slot = slots[i]!;
         // #1421 (RR-23) FR1 — every live rower keeps its rower at every

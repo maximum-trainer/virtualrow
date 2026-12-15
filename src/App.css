@@ -1436,6 +1436,14 @@ body {
   z-index: 5;
 }
 
+/* #1419 (RR-21) FR3 — the gap after the name, a little apart and lighter. */
+.rower3d-canvas-container .remote-rower-label-gap {
+  margin-left: 0.6em;
+  font-weight: 500;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
 /* #1006 item 5 — .activity-route-summary (the top-left route panel on the
    ride view) retired; the name + location moved to the floating overlay
    on the Row home screen's map. The landscape attribution now sits with

@@ -390,3 +390,9 @@ Peers draw the boat at `routeM`, reckoned along `dir` and held on the route: a b
 ### How free rowers are drawn (#1421, RR-23)
 
 Live rowers follow the race-opponent rules. Every boat keeps its rower at every distance, as RR-10 FR5 does for race crews: there is no lower-detail rig. A rower whose updates stop is reckoned on for 1.5 s at most, then held while its speed falls to 0 over the next 1.5 s. A rower slower than 0.3 m/s sits easy, blades flat and still. A moving rower who sent no rate, or one under 14 spm, rows at the rate its speed implies (`cadenceForPace`). A rower who sent no hull colour gets one of RR-12's twenty race colours, chosen at least 20 ΔE76 from the local hull and from every other boat in view (`remoteHullTints.ts`). A hull the rower sent, or a race colour, always wins.
+
+### Names and gaps on the chips (#1419, RR-21)
+
+The rower picks the name others see in Settings, under "Row with others". The default is a name they type: 3 to 20 letters, digits, spaces, `-` or `_`. Until one is typed they show as **Guest**. They can also pick their profile's first name and initial ("Daniel W"), or Anonymous (Guest). The client sends it once per connection as `{kind: 'hello', name}`. The room strips control characters, closes up spaces, trims it, caps it at 24 characters and relays it in roster rows. A name that comes out empty is shown as Guest and never closes the socket. The athlete id still never leaves the server.
+
+Each chip reads the name and the gap by route position, in the local boat's direction: "Sam W  +35 m" ahead, "-120 m" behind. The six nearest boats get a chip. Taken nearest first, each later chip moves up by its own height until it clears the ones already placed (`layoutChips`). The chip's border is the boat's hull colour.

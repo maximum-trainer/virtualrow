@@ -99,3 +99,15 @@ export const assignFallbackHulls = (
   }
   return out;
 };
+
+/** #1419 (RR-21) FR5 — a linear hull as `#RRGGBB` (the chip's border). */
+export const linearRgbToHex = (l: LinearRgb): string => {
+  const enc = (c: number): string => {
+    const v = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+    return Math.round(Math.max(0, Math.min(1, v)) * 255)
+      .toString(16)
+      .padStart(2, '0')
+      .toUpperCase();
+  };
+  return `#${enc(l[0])}${enc(l[1])}${enc(l[2])}`;
+};

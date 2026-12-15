@@ -93,6 +93,28 @@ describe('presenceRoomStep (#1424 FR1)', () => {
     expect(presenceRoomStep(peers, publish('a', 10, { state: 'asleep' }), 1).out).toEqual([]);
   });
 
+  describe('#1419 (RR-21) FR2 / FR6', () => {
+    const hello = (socketId: string, name: unknown): RoomEvent => ({ kind: 'message', socketId, data: JSON.stringify({ kind: 'hello', name }) });
+    const rowsTo = (step: ReturnType<typeof presenceRoomStep>, socketId: string) => {
+      const o = step.out.find((x) => x.socketId === socketId);
+      return o?.kind === 'send' && o.frame.kind === 'roster' ? o.frame.rowers : [];
+    };
+    it('relays the cleaned name in roster rows; the id is still the only key', () => {
+      const { peers } = run([connect('a'), connect('b'), hello('a', '  Sam\u0000 W ')]);
+      expect(rowsTo(presenceRoomStep(peers, publish('a', 10), 2), 'b')[0]).toMatchObject({ playerId: 'a', name: 'Sam W' });
+    });
+    it('a hello after publishing tells the others at once', () => {
+      const { peers } = run([connect('a'), connect('b'), publish('a', 10)]);
+      expect(rowsTo(presenceRoomStep(peers, hello('a', 'Sam W'), 3), 'b')[0]).toMatchObject({ name: 'Sam W' });
+    });
+    it('an unusable name is Guest (no name), and never counts against the socket', () => {
+      let { peers } = run([connect('a'), connect('b')]);
+      for (let i = 0; i < 10; i += 1) peers = presenceRoomStep(peers, hello('a', '\u0007'), i).peers;
+      expect(peers.map((p) => p.socketId)).toEqual(['a', 'b']);
+      expect(rowsTo(presenceRoomStep(peers, publish('a', 10), 20), 'b')[0]).not.toHaveProperty('name');
+    });
+  });
+
   describe('#1418 (RR-20) FR2', () => {
     const rowOf = (step: ReturnType<typeof presenceRoomStep>) => {
       const o = step.out[0];
