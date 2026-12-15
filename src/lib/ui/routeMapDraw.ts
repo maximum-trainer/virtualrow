@@ -14,6 +14,7 @@
  */
 
 import { createRouteMapTransform, type RouteMetreBounds } from '../utils/routeMapProjection';
+import { directedFraction, type Direction } from '../domain/directedRoute';
 
 export interface MetrePoint {
   x: number;
@@ -49,10 +50,12 @@ export const liveRowerDots = (
   rows: readonly { readonly playerId: string; readonly routeM: number; readonly stale: boolean }[],
   colours: ReadonlyMap<string, string>,
   routeLengthM: number,
+  /** #1476 FR5 — the map is drawn in my rowing order; route positions are canonical. */
+  direction: Direction = 'forward',
 ): RouteMapDot[] =>
   routeLengthM > 0
     ? rows.map((r) => ({
-        fraction: Math.max(0, Math.min(1, r.routeM / routeLengthM)),
+        fraction: directedFraction(Math.max(0, Math.min(1, r.routeM / routeLengthM)), direction),
         colour: colours.get(r.playerId) ?? '#94a3b8',
         stale: r.stale,
       }))

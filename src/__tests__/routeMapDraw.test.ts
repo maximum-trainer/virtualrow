@@ -241,6 +241,11 @@ describe('live rowers on the map (#1420 RR-22 FR4)', () => {
     expect(liveRowerDots([{ playerId: 'a', routeM: 1, stale: false }], new Map(), 0)).toEqual([]);
   });
 
+  it('#1476 FR5 — on a reverse row the dots are placed from the reverse start', () => {
+    const dots = liveRowerDots([{ playerId: 'a', routeM: 1000, stale: false }], new Map(), 4000, 'reverse');
+    expect(dots[0]!.fraction).toBe(0.75);
+  });
+
   it('draws each other rower in their colour, faded when stale', () => {
     const r = recorder();
     drawRouteMap(r.ctx, {
