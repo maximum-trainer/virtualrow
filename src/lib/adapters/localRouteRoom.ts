@@ -20,8 +20,6 @@ export const BOT_TICK_MS = 500;
 export const ROOM_TICK_MS = 5_000;
 
 export const LOCAL_PRESENCE_CHANNEL = 'virtualrow-presence-local';
-/** A refused socket closes with this code (the Worker answers 503). */
-export const LOCAL_ROOM_FULL_CODE = 1013;
 
 /** The part of BroadcastChannel the room uses, so tests can hand in a bus. */
 export interface PresenceBus {
@@ -251,12 +249,9 @@ export class LocalRouteRoom {
     const socket = this.#sockets.get(out.socketId);
     if (!socket) return;
     if (out.kind === 'send') socket.receive(JSON.stringify(out.frame));
-    else if (out.kind === 'close') {
+    else {
       this.#sockets.delete(out.socketId);
       socket.closedBy(out.code, out.reason);
-    } else {
-      this.#sockets.delete(out.socketId);
-      socket.closedBy(LOCAL_ROOM_FULL_CODE, 'full');
     }
   }
 

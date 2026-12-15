@@ -2,9 +2,9 @@
 // room, driven by the real WsPresenceService, with no Worker.
 import { describe, expect, it } from 'vitest';
 import { Effect } from 'effect';
-import { LocalRouteRoom, LOCAL_ROOM_FULL_CODE, type PresenceBus } from '../lib/adapters/localRouteRoom';
+import { LocalRouteRoom, type PresenceBus } from '../lib/adapters/localRouteRoom';
 import { WsPresenceService } from '../lib/adapters/wsPresenceService';
-import { MAX_ROUTE_ROOM_SIZE } from '../lib/domain/presenceRoom';
+import { CLOSE_FULL, MAX_ROUTE_ROOM_SIZE } from '../lib/domain/presenceRoom';
 
 /** BroadcastChannel stand-in: a post reaches every other member, not the sender. */
 const busNetwork = () => {
@@ -90,7 +90,7 @@ describe('LocalRouteRoom (#1424 FR2)', () => {
     late.addEventListener('close', (ev) => void codes.push(ev.code));
     expect(codes).toEqual([]);
     await Promise.resolve();
-    expect(codes).toEqual([LOCAL_ROOM_FULL_CODE]);
+    expect(codes).toEqual([CLOSE_FULL]);
     expect(late.readyState).toBe(3);
     expect(room.count('r1')).toBe(MAX_ROUTE_ROOM_SIZE);
   });

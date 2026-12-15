@@ -72,9 +72,6 @@ export class RouteRoom {
     if (!playerId || !routeId) return new Response('Bad Request', { status: 400 });
 
     const client = await this.handleUpgrade(playerId, routeId);
-    if (client === 'full') {
-      return new Response('Room Full', { status: 503, headers: { 'Retry-After': '30' } });
-    }
     const headers = new Headers();
     const protocol = request.headers.get('Sec-WebSocket-Protocol');
     if (protocol) headers.set('Sec-WebSocket-Protocol', protocol);
@@ -83,18 +80,18 @@ export class RouteRoom {
   }
 
   /** Test seam: the pure DO-side work of accepting a connection. */
-  async handleUpgrade(playerId: string, routeId: string): Promise<WebSocket | 'full'> {
+  async handleUpgrade(playerId: string, routeId: string): Promise<WebSocket> {
     const socketId = nextSocketId();
     const { peers, sockets } = this.#room();
     const step = presenceRoomStep(peers, { kind: 'connect', socketId, playerId, routeId }, this.#now());
-    if (step.out.some((o) => o.kind === 'refuse')) return 'full';
+    // A full room (#1422 FR5) accepts the socket and closes it with 4005.
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     server.serializeAttachment(step.peers.find((p) => p.socketId === socketId) ?? null);
     this.#state.acceptWebSocket(server, [playerId]);
     sockets.set(socketId, server);
     // #1417 (RR-19) — the newcomer's roster (FR4), and the close of a socket
-    // the player's new one replaces (FR6).
+    // the player's new one replaces (FR6); or #1422 (RR-24) FR5's 4005 `full`.
     for (const out of step.out) this.#carryOut(out, sockets);
     // #1423 (RR-25) FR1 — the room remembers its route, so an empty room can
     // still write its zero.
@@ -197,7 +194,7 @@ export class RouteRoom {
     if (!ws) return;
     if (out.kind === 'send') {
       this.#safeSend(ws, out.frame);
-    } else if (out.kind === 'close') {
+    } else {
       ws.serializeAttachment(null);
       try {
         ws.close(out.code, out.reason);

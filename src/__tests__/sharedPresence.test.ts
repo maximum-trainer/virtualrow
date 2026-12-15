@@ -41,7 +41,8 @@ describe('sharedPresence', () => {
     const page = readFileSync(resolve(__dirname, '../routes/(app)/row/+page.svelte'), 'utf8');
     expect(page).toMatch(/getServices\(\)\.presenceService/);
     expect(page).toMatch(/liveRowers\.bind\(presencePort\.remoteRowers\$\(session\)\)/);
-    expect(page).toMatch(/raceLinked \? race\.opponents\(\) : liveRowers\.rowers/);
+    expect(page).toMatch(/raceLinked \? race\.opponents\(\) : drawnLiveRowers/);
+    expect(page).toMatch(/liveRowers\.rowers\.filter\(\(r\) => r\.state !== 'waiting'\)/);
   });
 
   it('#1424 FR6: the local room is on only by the Debug switch or the test seam', () => {

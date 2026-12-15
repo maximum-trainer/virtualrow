@@ -284,3 +284,75 @@ describe('WsPresenceService time base (#1417 RR-19)', () => {
     expect(FakeSocket.instances).toHaveLength(3);
   });
 });
+
+describe('WsPresenceService status and bounds (#1422 RR-24)', () => {
+  const open = async () => {
+    const svc = new WsPresenceService({
+      baseUrl: 'https://api.test',
+      WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+      now: () => 1_000,
+    });
+    const session = await Effect.runPromise(svc.connect('demo', auth));
+    return { svc, session, sock: () => FakeSocket.instances[FakeSocket.instances.length - 1]! };
+  };
+
+  it('FR1: connecting, live, reconnecting, live again', async () => {
+    const { session, sock } = await open();
+    const seen: string[] = [];
+    session.subscribeStatus?.((s) => seen.push(s));
+    expect(session.status?.()).toBe('connecting');
+    sock().simulateOpen();
+    sock().simulateClose(1006);
+    vi.advanceTimersByTime(WS_INITIAL_BACKOFF_MS + 1);
+    sock().simulateOpen();
+    expect(seen).toEqual(['live', 'reconnecting', 'live']);
+  });
+
+  it('FR1: replaced and signed-out end the session', async () => {
+    const a = await open();
+    a.sock().simulateOpen();
+    a.sock().simulateClose(4003);
+    expect(a.session.status?.()).toBe('replaced');
+    const b = await open();
+    b.sock().simulateClose(1008);
+    expect(b.session.status?.()).toBe('signed-out');
+  });
+
+  it('FR2: clamps what it sends to the wire bounds', async () => {
+    const { svc, session, sock } = await open();
+    sock().simulateOpen();
+    Effect.runSync(
+      svc.publish(session, { routeId: 'demo', distanceM: -5, speedMps: 21, strokeRate: 75, strokePhase: 1, driveRatio: 0.9, state: 'rowing' }),
+    );
+    expect(JSON.parse(sock().sent[0]!)).toMatchObject({ distanceM: 0, speedMps: 20, strokeRate: 60, strokePhase: 0, driveRatio: 0.6, state: 'rowing' });
+  });
+
+  it('FR3: reconnects with backoff after 4004 (bad frames)', async () => {
+    const { sock } = await open();
+    sock().simulateOpen();
+    sock().simulateClose(4004);
+    vi.advanceTimersByTime(WS_INITIAL_BACKOFF_MS + 1);
+    expect(FakeSocket.instances).toHaveLength(2);
+  });
+
+  it('FR5: a full route shows full, draws no one, and is tried again after 60 s', async () => {
+    const { session, sock } = await open();
+    sock().simulateOpen();
+    sock().simulateMessage(JSON.stringify({ kind: 'roster', tMs: 1_000, rowers: [{ playerId: 'p', tMs: 1_000, distanceM: 1, speedMps: 1, hueDeg: 0 }] }));
+    expect(session.getSnapshot()).toHaveLength(1);
+    sock().simulateClose(4005);
+    expect(session.status?.()).toBe('full');
+    expect(session.getSnapshot()).toHaveLength(0);
+    vi.advanceTimersByTime(59_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+    vi.advanceTimersByTime(1_001);
+    expect(FakeSocket.instances).toHaveLength(2);
+  });
+
+  it('FR6: a roster row carries the rower\'s state', async () => {
+    const { session, sock } = await open();
+    sock().simulateOpen();
+    sock().simulateMessage(JSON.stringify({ kind: 'roster', tMs: 1_000, rowers: [{ playerId: 'p', tMs: 1_000, distanceM: 1, speedMps: 0, hueDeg: 0, state: 'waiting' }] }));
+    expect(session.getSnapshot()[0]?.state).toBe('waiting');
+  });
+});

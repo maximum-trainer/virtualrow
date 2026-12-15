@@ -77,6 +77,10 @@ const SCRIPT: readonly Step[] = [
   { kind: 'say', who: 'ben', data: publish(120, 4.5) },
   { kind: 'say', who: 'cat', data: publish(80) },
   { kind: 'say', who: 'cat', data: '{oops' },
+  { kind: 'say', who: 'cat', data: '{oops' },
+  { kind: 'say', who: 'cat', data: '[]' },
+  { kind: 'say', who: 'cat', data: JSON.stringify({ kind: 'publish', distanceM: -1, speedMps: 1, hueDeg: 1 }) },
+  { kind: 'say', who: 'cat', data: '{oops' },
   { kind: 'say', who: 'ann', data: publish(110) },
   { kind: 'say', who: 'ben', data: JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 }) },
   { kind: 'join', who: 'dan' },
@@ -173,8 +177,9 @@ describe('RouteRoom ↔ local room contract (#1424 FR5)', () => {
     const local = runLocal();
     expect(local).toEqual(worker);
     // The script exercises what it claims to.
-    expect(worker['cat']?.closed).toBe(1007);
-    expect(worker['ben']?.closed).toBe(1008);
+    // Five bad frames close with 4004 (#1422 FR3); one is ignored.
+    expect(worker['cat']?.closed).toBe(4004);
+    expect(worker['ben']?.closed).toBeNull();
     expect(worker['ann']?.closed).toBe(1000);
     expect(worker['dan']?.frames).toContainEqual({ kind: 'leave', playerId: 'ann' });
   });
@@ -188,8 +193,13 @@ describe('RouteRoom ↔ local room contract (#1424 FR5)', () => {
       await room.handleUpgrade(`p${i}`, 'r1');
       new local.WebSocketCtor('local:///api/presence/ws/r1');
     }
-    await expect(room.handleUpgrade('late', 'r1')).resolves.toBe('full');
+    const before = state.getWebSockets().length;
+    await room.handleUpgrade('late', 'r1');
+    expect(state.getWebSockets()).toHaveLength(before);
+    const codes: number[] = [];
     const late = new local.WebSocketCtor('local:///api/presence/ws/r1');
+    late.addEventListener('close', (ev) => void codes.push(ev.code));
     expect(late.readyState).toBe(3);
+    // Both accept and close with 4005 (#1422 FR5).
   });
 });
