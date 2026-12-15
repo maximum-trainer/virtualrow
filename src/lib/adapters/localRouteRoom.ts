@@ -252,7 +252,11 @@ export class LocalRouteRoom {
   #deliver(out: RoomOutput): void {
     const socket = this.#sockets.get(out.socketId);
     if (!socket) return;
-    if (out.kind === 'send') socket.receive(JSON.stringify(out.frame));
+    // A roster frame says when it left the room, and each row when the room
+    // took it. Every tab shares one clock, so stamp the frame on delivery:
+    // a bus message that reached this tab late (an occluded tab, laptop run
+    // 15 Dec 2026) then keeps its true age instead of reading as fresh.
+    if (out.kind === 'send') socket.receive(JSON.stringify(out.frame.kind === 'roster' ? { ...out.frame, tMs: this.#now() } : out.frame));
     else {
       this.#sockets.delete(out.socketId);
       socket.closedBy(out.code, out.reason);
