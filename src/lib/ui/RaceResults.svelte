@@ -93,7 +93,7 @@
   .race-results table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
   .race-results th, .race-results td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border-color, #2a2f36); }
   .race-results th { font-weight: 600; opacity: 0.8; font-size: 0.8rem; }
-  .race-results-mine { color: #fde68a; font-weight: 600; }
+  .race-results-mine { font-weight: 700; background: rgba(245, 158, 11, 0.18); }
   .race-results-flag { margin-left: 0.3rem; font-size: 0.75rem; opacity: 0.7; }
   .race-results-note { margin: 0; font-size: 0.85rem; opacity: 0.85; }
   .race-results-actions { margin: 0.4rem 0 0; }

@@ -130,3 +130,17 @@ describe('RaceResults.svelte (#1403)', () => {
     expect(onOpen).toHaveBeenCalledWith('r3');
   });
 });
+
+// Laptop run 4 (15 Dec 2026): our own row was pale yellow text on the light
+// results card and hard to read. It is marked by weight and a tint behind
+// it, and keeps the table's text colour.
+describe('our own row stays readable on any card', () => {
+  it('does not set its own text colour', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/lib/ui/RaceResults.svelte', 'utf8');
+    const rule = /\.race-results-mine\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).not.toBe('');
+    expect(rule).not.toMatch(/(^|[;\s])color\s*:/);
+    expect(rule).toMatch(/background/);
+  });
+});

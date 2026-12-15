@@ -83,8 +83,20 @@ export interface MarketingRace {
   readonly midMetres?: number;
 }
 
-/** The race HUD stays visible: lanes, standings and the start call are the point of the shot. */
-export const RACE_HIDDEN_OVERLAYS = ['.row-hud-actions', '.ghost-picker', '.route-info-overlay'] as const;
+/**
+ * The race HUD (standings, the start call and lights) stays: it is the point
+ * of the shot. The rowing tiles, the demo badge, the workout bar and the
+ * recall button (it sits over the start lights) go (laptop run 4, 15 Dec).
+ */
+export const RACE_HIDDEN_OVERLAYS = [
+  '.row-hud-strip',
+  '.row-hud-actions',
+  '.ghost-picker',
+  '.route-info-overlay',
+  '.activity-demo-badge',
+  '.workout-block-panel',
+  '.race-start-button',
+] as const;
 
 /**
  * The gallery panels the hero hides so the scene is centre-stage. Mirrors the
@@ -197,7 +209,9 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     viewport: { width: 1600, height: 900 },
     settleMs: 3_000,
     hiddenOverlays: RACE_HIDDEN_OVERLAYS,
-    race: { kind: 'regatta', crews: 6, distanceM: 1000, pause: 'mid', midMetres: 120 },
+    // Early, while the field is still within a few metres and abeam
+    // (at 140 m the crews had spread out of frame, laptop run 4).
+    race: { kind: 'regatta', crews: 6, distanceM: 1000, pause: 'mid', midMetres: 50 },
   },
   {
     // #1444 FR3.2 — the start: crews held on the line at the stake-boats,
@@ -206,7 +220,9 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     label: 'race · regatta start, crews on the line · high',
     tier: 'high',
     lighting: 'midday',
-    view: 'chase',
+    // From above and behind the stake-boats every lane is in frame; the
+    // chase view showed our lane and the next one only (laptop run 4).
+    view: 'high',
     viewport: { width: 1600, height: 900 },
     settleMs: 1_000,
     hiddenOverlays: RACE_HIDDEN_OVERLAYS,
@@ -222,7 +238,8 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     viewport: { width: 1440, height: 900 },
     settleMs: 1_000,
     hiddenOverlays: [],
-    race: { kind: 'regatta', crews: 6, distanceM: 250, pause: 'results' },
+    // The simulator's distance steps in 100 m: 250 m was refused by the form.
+    race: { kind: 'regatta', crews: 6, distanceM: 200, pause: 'results' },
   },
   {
     file: 'screenshot-route-selection.png',
