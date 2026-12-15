@@ -158,13 +158,15 @@ export class LocalRouteRoom {
     return Array.from(routes);
   }
 
-  /** This tab's rower's last published route position, m. */
+  /** This tab's rower's last published route position, m; undefined until it has published. */
   rowerPosition(routeId: string): number | undefined {
     const own = new Set<string>();
     for (const sock of this.#sockets.values()) {
       if (sock.routeId === routeId && !this.#botSockets.has(sock.socketId)) own.add(sock.socketId);
     }
-    const peer = this.peers(routeId).find((p) => own.has(p.socketId));
+    // A socket that has connected but not yet published sits at 0 m in the
+    // room: that is not where the rower is.
+    const peer = this.peers(routeId).find((p) => own.has(p.socketId) && p.published === true);
     return peer === undefined ? undefined : (peer.routeM ?? peer.distanceM);
   }
 
