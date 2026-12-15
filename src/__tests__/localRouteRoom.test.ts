@@ -109,6 +109,34 @@ describe('LocalRouteRoom (#1424 FR2)', () => {
     expect(sa.getSnapshot().map((r) => r.distanceM)).toEqual([10]);
   });
 
+  // Laptop run 4 (15 Dec 2026): a tab drew the other tab's boat 3-14 m short
+  // for the first second after it appeared. The late tab's room was told
+  // about the other rower by a replay of its last publish, stamped with the
+  // replay's time, so a position seconds old (a background tab publishes only
+  // its 5 s keep-alive) read as fresh and was never reckoned forward.
+  it('a late tab learns the other rower with the true age of its last publish', async () => {
+    let clock = 10_000;
+    const join = busNetwork();
+    const clocked = (bus: PresenceBus) => {
+      // Deliveries after the caller listens, as a real socket's are.
+      const room = new LocalRouteRoom({ defer: (fn) => queueMicrotask(fn), now: () => clock, bus });
+      return { room, service: new WsPresenceService({ baseUrl: 'local://', WebSocketCtor: room.WebSocketCtor, now: () => clock }) };
+    };
+    const settle = async () => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    };
+    const a = clocked(join());
+    const sa = await Effect.runPromise(a.service.connect('r1', auth('tok-a')));
+    await settle();
+    Effect.runSync(a.service.publish(sa, { routeId: 'r1', distanceM: 250, speedMps: 4 }));
+    clock = 14_000;
+    const b = clocked(join());
+    const sb = await Effect.runPromise(b.service.connect('r1', auth('tok-b')));
+    await settle();
+    const seen = sb.getSnapshot().find((r) => r.distanceM === 250);
+    expect(seen?.tReceived).toBe(10_000);
+  });
+
   it('other routes stay apart', () => {
     const join = busNetwork();
     const a = tab(join());
