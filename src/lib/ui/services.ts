@@ -30,6 +30,8 @@ import { crashReportsPreferenceStore } from '../adapters/crashReportsPreferenceS
 import { demoWorkoutService } from '../adapters/demoWorkoutService';
 import { challengesService } from '../adapters/challengesService';
 import { testSeamsEnabled } from '../deployEnv';
+import { readApiBaseUrl } from '../adapters/apiBaseUrl';
+import { pickPresenceCountsPort, pickPresencePort } from './sharedPresence';
 
 /**
  * Pick the {@link RowerTargetPort} implementation for a given rower source
@@ -42,6 +44,9 @@ export function pickRowerTargets(source: 'simulator' | 'ftms' | 'pm5'): RowerTar
   if (source === 'pm5') return pm5RowerTargetService;
   return simulatorRowerTargetService;
 }
+
+const apiBaseUrl = readApiBaseUrl();
+const presenceCounts = pickPresenceCountsPort(apiBaseUrl);
 
 /** Production-adapter bundle wired from the existing service singletons. */
 export const defaultServices: Services = {
@@ -64,4 +69,7 @@ export const defaultServices: Services = {
   crashReportsPreferenceStore,
   demoWorkoutService,
   challengesService,
+  // #1416 (RR-18) FR1 — live presence over the Worker when there is one.
+  presenceService: pickPresencePort(apiBaseUrl),
+  ...(presenceCounts ? { presenceCountsService: presenceCounts } : {}),
 };

@@ -7,6 +7,7 @@ import {
   CrashReportsPreferenceStore,
   CRASH_REPORTS_ENABLED_KEY,
 } from '../lib/adapters/crashReportsPreferenceStore';
+import { PresenceOptInStore, PRESENCE_OPT_IN_KEY } from '../lib/adapters/presenceOptInStore';
 
 /**
  * SettingsPanel renders the Diagnostics opt-out (#473, FR8 / AC8 / AC9).
@@ -192,5 +193,48 @@ describe('SettingsPanel force-curve recording (#1109 D5)', () => {
     expect(toggle.checked).toBe(true);
     await fireEvent.click(toggle);
     expect(localStorage.getItem('virtualrow:forceCurveCapture')).toBe('false');
+  });
+});
+
+describe('#1416 (RR-18) FR3 — show me to other rowers', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('is off by default for a signed-in rower, and says what is shared', () => {
+    render(SettingsPanel, { isOpen: true, onClose: () => {}, intervalsIcuAthleteId: 'i123' });
+    const toggle = screen.getByLabelText(/show me to other rowers on my route/i) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(false);
+    expect(screen.getByText(/position, speed, stroke rate, kit and display name/i)).toBeTruthy();
+  });
+
+  it('turns the setting on and off', async () => {
+    const store = new PresenceOptInStore();
+    render(SettingsPanel, { isOpen: true, onClose: () => {}, intervalsIcuAthleteId: 'i123', presenceOptInStore: store });
+    const toggle = screen.getByLabelText(/show me to other rowers on my route/i) as HTMLInputElement;
+    await fireEvent.click(toggle);
+    expect(store.isEnabled()).toBe(true);
+    expect(localStorage.getItem(PRESENCE_OPT_IN_KEY)).toBe('true');
+    await fireEvent.click(toggle);
+    expect(store.isEnabled()).toBe(false);
+  });
+
+  it('is disabled for a guest, with "Sign in to row with others"', () => {
+    const store = new PresenceOptInStore();
+    store.setEnabled(true);
+    render(SettingsPanel, { isOpen: true, onClose: () => {}, intervalsIcuAthleteId: null, presenceOptInStore: store });
+    const toggle = screen.getByLabelText(/show me to other rowers on my route/i) as HTMLInputElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.checked).toBe(false);
+    expect(screen.getByTestId('settings-presence-signed-out').textContent).toMatch(/Sign in to row with others/);
+  });
+
+  it('follows a flip made elsewhere (a profile sync)', () => {
+    const store = new PresenceOptInStore();
+    render(SettingsPanel, { isOpen: true, onClose: () => {}, intervalsIcuAthleteId: 'i123', presenceOptInStore: store });
+    store.setEnabled(true);
+    flushSync();
+    expect((screen.getByLabelText(/show me to other rowers on my route/i) as HTMLInputElement).checked).toBe(true);
   });
 });
