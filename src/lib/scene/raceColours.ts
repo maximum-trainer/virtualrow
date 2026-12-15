@@ -3,14 +3,16 @@
  * slot in a head race, so the colour on the water is a key to the standings.
  *
  * The six regatta colours come from the Okabe–Ito set (vermillion, yellow,
- * sky blue, bluish green, blue) plus a carbon charcoal. Every pair stays at
- * least 20 ΔE76 apart in CIELAB as seen with normal vision and with
- * deuteranopia and protanopia simulated (Machado et al. 2009, severity 1);
- * `raceColours.test.ts` checks it. The head-race set extends those six to
+ * bluish green, blue) plus an off-white and a carbon charcoal. Every pair
+ * stays at least 20 ΔE76 apart in CIELAB as seen with normal vision and with
+ * deuteranopia and protanopia simulated (Machado et al. 2009, severity 1),
+ * also as lit hulls through the scene's tone map, and no two chromatic lanes
+ * are within 30° of hue (#1460: sky blue and blue read as one on the water,
+ * so lane 3 is off-white); `raceColours.test.ts` checks it. The head-race set extends those six to
  * twenty, every pair at least 20 ΔE76 apart with normal vision.
  */
 
-export const REGATTA_COLOURS = ['#D55E00', '#F0E442', '#56B4E9', '#009E73', '#0072B2', '#222222'] as const;
+export const REGATTA_COLOURS = ['#D55E00', '#F0E442', '#F5F5F5', '#009E73', '#0072B2', '#222222'] as const;
 
 export const HEAD_RACE_COLOURS = [
   ...REGATTA_COLOURS,
