@@ -433,16 +433,18 @@
     </div>
   {/each}
 
-  <!-- #438 FR5 — a name chip per remote rower within ~200 m, fading with distance. -->
+  <!-- #438 FR5 — a name chip per remote rower within ~200 m, fading with distance; #1419 FR4: nearest six, none overlapping. -->
   {#each remoteLabels as label (label.id)}
     <div
       class="remote-rower-label"
       data-testid="remote-rower-label"
       style="left: {label.x}px; top: {label.y}px; opacity: {label.opacity};{label.colour ? ` border: 2px solid ${label.colour};` : ''}"
       data-colour={label.colour ?? null}
+      data-text={label.text}
       aria-hidden="true"
     >
-      {label.text}
+      <!-- #1419 (RR-21) FR3 — the name, then the gap. -->
+      <span class="remote-rower-label-name">{label.name}</span><span class="remote-rower-label-gap">{label.gap}</span>
     </div>
   {/each}
 

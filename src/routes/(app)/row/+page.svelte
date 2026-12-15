@@ -57,6 +57,8 @@
   import { getServices } from '$lib/ui/servicesContext';
   import { RemoteRowersStore } from '$lib/ui/remoteRowersStore.svelte';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
+  import { presenceNameStore } from '$lib/adapters/presenceNameStore';
+  import { presenceDisplayName } from '$lib/domain/presenceName';
   import type { RideLocalPresenceUpdate } from '$lib/ui/rideCanvas';
   import { FullscreenStore } from '$lib/ui/fullscreen.svelte';
   import { CameraViewStore } from '$lib/ui/cameraView.svelte';
@@ -320,7 +322,8 @@
       service: presencePort,
       auth: {
         getAccessToken: () => auth.accessToken ?? null,
-        getDisplayName: () => auth.user?.name ?? null,
+        // #1419 (RR-21) FR1 — the name the rower chose; null shows as Guest.
+        getDisplayName: () => presenceDisplayName(presenceNameStore.get(), auth.user?.name ?? null),
       },
       optInGate: () => presenceOptInStore.isEnabled(),
       minIntervalMs: 500,

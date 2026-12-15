@@ -274,9 +274,12 @@ export interface RideRemoteLabel {
   readonly id: string;
   readonly x: number;
   readonly y: number;
+  /** #1419 (RR-21) FR3 — "Sam W  +35 m". */
   readonly text: string;
+  readonly name: string;
+  readonly gap: string;
   readonly opacity: number;
-  /** #1409 (RR-12) FR4 — the crew's race colour, painted as the chip's border. */
+  /** #1409 (RR-12) FR4 / #1419 FR5 — the boat's hull (or race) colour, painted as the chip's border. */
   readonly colour?: string;
 }
 
