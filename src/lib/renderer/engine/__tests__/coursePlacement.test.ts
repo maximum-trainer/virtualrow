@@ -50,6 +50,23 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('RR-14 — a regatta keeps the moored umpire launch off its start lanes; a free row keeps it', () => {
+    const launch = () => [{ id: 'a08-umpire-launch' as never, progress: 40 / 2000, side: 'left' as const, kind: 'furniture' as const }];
+    const water = () => ({ left: 30, right: 30 });
+    const free = placeCourse(input({ extraFurniture: launch, waterEdgesForProgress: water }));
+    expect(free.sceneryInstanceMats.get('a08-umpire-launch')?.length ?? 0).toBe(1);
+    releaseTelemetry();
+    const raced = placeCourse(
+      input({
+        extraFurniture: launch,
+        waterEdgesForProgress: water,
+        opts: { route: undefined, routeId: 'test-route', raceCourse: { distanceM: 500, kind: 'regatta', laneCentresM: [-8, 0, 8] } },
+      }),
+    );
+    expect(raced.sceneryInstanceMats.get('a08-umpire-launch')?.length ?? 0).toBe(0);
+    releaseTelemetry();
+  });
+
   it('registers every course model, and places the finish tower on a plain course', () => {
     const course = placeCourse(input());
     for (const id of COURSE_FURNITURE_MODELS) expect(course.sceneryInstanceMats.has(id)).toBe(true);
