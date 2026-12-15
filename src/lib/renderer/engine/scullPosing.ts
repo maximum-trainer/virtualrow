@@ -55,6 +55,7 @@ import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
 import { REMOTE_FLEET_CAPACITY, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
+import { assignFallbackHulls, type LinearRgb } from '../plan/remoteHullTints';
 import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
@@ -497,6 +498,14 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
   const remoteFleetScullTrs: Mat4[] = Array.from({ length: REMOTE_FLEET_CAPACITY }, () => mat4());
   // #1083 — scratch hull-tint buffer the primitive-tint lookup reads from.
   const remoteFleetTintScratch = new Float32Array(3);
+  // #1421 (RR-23) FR4 — the per-frame hull assignment, reused across frames.
+  const remoteKits: CrewPalette[] = [];
+  const remoteHullSlots: Array<{ playerId: string; fixedHull: LinearRgb | undefined }> = Array.from(
+    { length: REMOTE_FLEET_CAPACITY },
+    () => ({ playerId: '', fixedHull: undefined }),
+  );
+  const remoteHullView: Array<{ playerId: string; fixedHull: LinearRgb | undefined }> = [];
+  const remoteHulls: LinearRgb[] = [];
   /** #736 — per-frame matrices and vectors, reused rather than allocated each frame. */
   const frameScratch = {
     boatTrs: mat4(),
@@ -1350,8 +1359,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       remoteFleetPlanThisFrame ? remoteFleetSlotCount : 0,
       fleetWater,
     );
-    // #1083 — now place a rower on each remote hull that isn't LOD-dropped
-    // to a billboard. The pass pushes scull-primitive instances into the
+    // #1083 — now place a rower on each remote hull (#1421 FR1: at every
+    // distance). The pass pushes scull-primitive instances into the
     // same arrays the local scull uses; `scullLoaded` is still required
     // because the arrays live on each scull primitive.
     // #438 FR5 — name + place of each remote hull written this frame.
@@ -1372,13 +1381,25 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     if (scullLoaded && remoteFleetPlanThisFrame && remoteFleetSlotCount > 0) {
       const nowMsRemote = remoteFleetClockMs;
       const slots = remoteFleetPlanThisFrame.slots;
+      // #1421 (RR-23) FR4 — a hull they sent (or a race colour) wins; the
+      // rest get one clear of every other boat in view, mine included.
+      remoteHullView.length = 0;
       for (let i = 0; i < remoteFleetSlotCount; i += 1) {
         const slot = slots[i]!;
-        // #1083 D3 — beyond REMOTE_ROWER_BILLBOARD_M drop to hull-only. A
-        // full billboard sprite is a later step; for now `useBillboard`
-        // means "no rower mesh", which keeps the per-frame cost flat at
-        // the 20-rower cap.
-        if (slot.useBillboard) continue;
+        const kit = slot.appearance
+          ? crewPaletteFromPresence(slot.appearance)
+          : fleetKitFor(slot.appearanceKey, currentAppearance.top);
+        remoteKits[i] = kit;
+        const entry = remoteHullSlots[i]!;
+        entry.playerId = slot.playerId;
+        entry.fixedHull = slot.appearance?.boat ? kit.hull : slot.raceColour !== undefined ? slot.tintRGBA : undefined;
+        remoteHullView.push(entry);
+      }
+      assignFallbackHulls(remoteHullView, currentAppearance.hull, remoteHulls);
+      for (let i = 0; i < remoteFleetSlotCount; i += 1) {
+        const slot = slots[i]!;
+        // #1421 (RR-23) FR1 — every live rower keeps its rower at every
+        // distance: the RR-10 FR5 rule for race crews (no lower-detail rig).
         // #1083 D5 — the publisher's own appearance when it arrived, or the
         // deterministic hash (#1083 D2) fallback for guests and for frames
         // that haven't carried one yet.
@@ -1387,9 +1408,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         const ownCrew = crew === playerCrew || boatScullAltPrimitives.length === 0;
         const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
         const primCrew: 'male' | 'female' = ownCrew ? playerCrew : crew;
-        const kit = slot.appearance
-          ? crewPaletteFromPresence(slot.appearance)
-          : fleetKitFor(slot.appearanceKey, currentAppearance.top);
+        const kit = remoteKits[i]!;
         const world = remoteFleetWorlds[i]!;
         const heading = remoteFleetHeadings[i]!;
         const trs = scullBoatTrs(remoteFleetScullTrs[i]!, world, heading);
@@ -1402,12 +1421,11 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         pose.sweep = sweep;
         pose.stroke = crewStrokePose(primCrew, sweep);
         const tintScratch = remoteFleetTintScratch;
-        // #1142 FR4 — a rower who sent their hull colour rows in it; the
-        // hashed hue (#1083 D2) is the fallback.
-        const ownHull = slot.appearance?.boat ? kit.hull : undefined;
-        tintScratch[0] = ownHull ? ownHull[0] : slot.tintRGBA[0];
-        tintScratch[1] = ownHull ? ownHull[1] : slot.tintRGBA[1];
-        tintScratch[2] = ownHull ? ownHull[2] : slot.tintRGBA[2];
+        // #1142 FR4 / #1421 FR4 — their own hull, a race colour, or a clear fallback.
+        const hull = remoteHulls[i]!;
+        tintScratch[0] = hull[0];
+        tintScratch[1] = hull[1];
+        tintScratch[2] = hull[2];
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
           if (prim.surface === 'monitor') continue;

@@ -87,8 +87,6 @@ export interface RemoteRower {
   readonly disconnected?: boolean;
   /** #1407 (RR-10) FR6 — a race crew over the line: it sits easy, no stroke cycle. */
   readonly finished?: boolean;
-  /** #1407 FR5 — a race opponent keeps its rower at every distance (no hull-only boats). */
-  readonly alwaysRower?: boolean;
   /** #1422 (RR-24) FR6 — a live rower's own state; `waiting` is not drawn. */
   readonly state?: PresenceRowState;
 }

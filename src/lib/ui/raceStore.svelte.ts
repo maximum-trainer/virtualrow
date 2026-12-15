@@ -746,8 +746,7 @@ export class RaceStore {
           speedMps,
           ...strokeFields,
           ...(kit ? { appearance: kit } : {}),
-          // #1407 FR5, FR6.
-          alwaysRower: true,
+          // #1407 FR6 (FR5: every boat keeps its rower, #1421).
           ...(colour ? { raceColour: colour } : {}),
           ...(c.finishSeconds !== null ? { finished: true } : {}),
           laneOffsetM: race.kind === 'regatta' && c.lane ? (lanes[c.lane - 1] ?? 0) : (i % 2 === 0 ? 1 : -1) * 4,

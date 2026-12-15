@@ -591,7 +591,6 @@ describe('RaceStore (#1143)', () => {
     c.push({ goAtMs: 0, crews: [crew('me', 1), crew('b', 2, 110), { ...crew('c', 3, 2000), finishSeconds: 380 }] });
     const [b, done] = store.opponents(null);
     expect(b!.appearance).toEqual(kit);
-    expect(b!.alwaysRower).toBe(true);
     expect(b!.finished ?? false).toBe(false);
     expect(done!.finished).toBe(true);
   });
