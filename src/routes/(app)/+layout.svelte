@@ -15,6 +15,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { sharedPresenceOptInSync } from '$lib/ui/sharedPresence';
   import { page } from '$app/state';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
@@ -270,6 +271,11 @@
 
   // Resolve the default route and the opening selection once routes are loaded,
   // following a later sign-in or sign-out (App.tsx's preselect effect).
+  // #1416 (RR-18) FR4 — the "show me to other rowers" setting follows the
+  // signed-in rower across devices.
+  $effect(() => {
+    if (auth.user?.id) void sharedPresenceOptInSync()?.sync();
+  });
   $effect(() => {
     routes.syncDefaults(auth.user?.id ?? null, auth.isLoading);
   });

@@ -22,7 +22,13 @@ import type {
 } from './presenceService';
 
 export interface PresencePublisherOptions {
-  readonly service: PresenceService;
+  /** The presence port (#1416 RR-18 FR1: the socket adapter or the stub). */
+  readonly service: Pick<PresenceService, 'connect' | 'publish'>;
+  /**
+   * #1416 (RR-18) FR2 — told when a session opens (so the page can bind its
+   * roster to the scene) and when it closes (route change, opt-out, leave).
+   */
+  readonly onSession?: (session: PresenceSession | null) => void;
   readonly auth: PresenceAuth;
   /** #438 FR9 — the opt-in gate. When `false`, the publisher is a no-op. */
   readonly optInGate: () => boolean;
@@ -66,6 +72,7 @@ export const createPresencePublisher = (
   let seenFailureClasses = new Set<string>();
 
   const closeSession = (): void => {
+    const had = session !== null;
     if (session) {
       try {
         session.close();
@@ -74,6 +81,7 @@ export const createPresencePublisher = (
       }
     }
     session = null;
+    if (had) options.onSession?.(null);
     sessionRouteId = null;
     seenFailureClasses = new Set();
   };
@@ -87,8 +95,9 @@ export const createPresencePublisher = (
         connecting = false;
         if (Either.isRight(result)) {
           // The route may have changed while the connect was in flight.
-          if (sessionRouteId === routeId) {
+          if (sessionRouteId === routeId && options.optInGate()) {
             session = result.right;
+            options.onSession?.(session);
           } else {
             try {
               result.right.close();

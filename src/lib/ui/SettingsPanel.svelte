@@ -14,6 +14,7 @@
   import { spokenCuesService } from '../adapters/spokenCuesService';
   import { forceCurvePanelPreferenceStore } from '../adapters/forceCurvePanelPreferenceStore';
   import { forceCurveCapturePreferenceStore } from '../adapters/forceCurveCapturePreferenceStore';
+  import { presenceOptInStore as defaultPresenceOptIn, type PresenceOptInStore } from '../adapters/presenceOptInStore';
   import HudTilePicker from './HudTilePicker.svelte';
   import { WIDE_HUD_MIN_PX } from './rowHudPlan';
   import './SettingsPanel.css';
@@ -29,6 +30,8 @@
      * their athlete id is attached (D2=b), without the panel knowing auth.
      */
     intervalsIcuAthleteId: string | null;
+    /** #1416 (RR-18) FR3 — the "show me to other rowers" setting; defaults to the app's store. */
+    presenceOptInStore?: Pick<PresenceOptInStore, 'isEnabled' | 'setEnabled' | 'subscribe'>;
   }
 
   let {
@@ -36,6 +39,7 @@
     onClose,
     crashReportsPreferenceStore = defaultStore,
     intervalsIcuAthleteId,
+    presenceOptInStore = defaultPresenceOptIn,
   }: Props = $props();
 
   const DIAGNOSTICS_LIST_ID = 'settings-diagnostics-explain';
@@ -55,6 +59,18 @@
   function handleToggle(next: boolean) {
     enabled = next;
     crashReportsPreferenceStore.setEnabled(next);
+  }
+
+  // #1416 (RR-18) FR3 — show me to other rowers on my route (default off).
+  // A guest has no one to be shown as, so the switch waits for a sign-in.
+  // svelte-ignore state_referenced_locally
+  let presenceEnabled = $state(presenceOptInStore.isEnabled());
+  $effect(() => presenceOptInStore.subscribe((next) => (presenceEnabled = next)));
+  const signedIn = $derived(intervalsIcuAthleteId !== null);
+
+  function handlePresenceToggle(next: boolean) {
+    presenceEnabled = next;
+    presenceOptInStore.setEnabled(next);
   }
 
   // #1138 — spoken-cue toggle. Default off (FR4). The service is silent until
@@ -186,6 +202,29 @@
               report leaves your browser.
             </li>
           </ul>
+        {/if}
+      </section>
+
+      <!-- #1416 (RR-18) FR3 — live presence on a free row (default off). -->
+      <section class="settings-section" aria-labelledby="settings-presence-title">
+        <h3 id="settings-presence-title">Row with others</h3>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            data-testid="settings-presence"
+            checked={signedIn && presenceEnabled}
+            disabled={!signedIn}
+            onchange={(e) => handlePresenceToggle(e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label">Show me to other rowers on my route</span>
+        </label>
+        {#if signedIn}
+          <p class="settings-helper">
+            While you row, rowers on the same route see your position, speed,
+            stroke rate, kit and display name.
+          </p>
+        {:else}
+          <p class="settings-helper" data-testid="settings-presence-signed-out">Sign in to row with others.</p>
         {/if}
       </section>
 

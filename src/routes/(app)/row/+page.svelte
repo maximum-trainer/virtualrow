@@ -51,7 +51,9 @@
   import { spokenCompliancePrompt, spokenInterval } from '$lib/domain/spokenCueWorkout';
   import { paletteFromPreference, presenceAppearanceFromPreference, withRaceHull } from '$lib/renderer/plan/crewPalette';
   import { createPresencePublisher } from '$lib/adapters/presencePublisher';
-  import { presenceService, type RemoteRower } from '$lib/adapters/presenceService';
+  import { presenceService as stubPresenceService } from '$lib/adapters/presenceService';
+  import { getServices } from '$lib/ui/servicesContext';
+  import { RemoteRowersStore } from '$lib/ui/remoteRowersStore.svelte';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
   import type { RideLocalPresenceUpdate } from '$lib/ui/rideCanvas';
   import { FullscreenStore } from '$lib/ui/fullscreen.svelte';
@@ -300,20 +302,27 @@
   // session when the ride starts, swaps on route change, and closes on
   // teardown. The opt-in gate (presenceOptInStore) is off by default so
   // nothing fires until the rower turns it on in Settings.
-  const presenceSession = $state<{ snapshot: () => readonly RemoteRower[]; close(): void } | null>(null);
-  // Placeholder: the real WS adapter lands behind the `__VR_PRESENCE__`
-  // flag; today this falls through to the stub, which is a no-op. Keep
-  // the wire-up here so turning the flag on is a one-file change.
+  // #1416 (RR-18) FR1/FR2 — the presence port comes from the services bundle
+  // (the socket adapter with a Worker URL, else the stub), and an open
+  // session's roster is bound to the scene through `RemoteRowersStore`.
+  // Route change, opt-out and leaving the page close the session, which
+  // releases the roster (FR6: with the setting off nothing connects).
+  const presencePort = getServices().presenceService ?? stubPresenceService;
+  const liveRowers = new RemoteRowersStore();
   const presencePublisher = $derived.by(() => {
     if (typeof window === 'undefined') return null;
     return createPresencePublisher({
-      service: presenceService,
+      service: presencePort,
       auth: {
         getAccessToken: () => auth.accessToken ?? null,
         getDisplayName: () => auth.user?.name ?? null,
       },
       optInGate: () => presenceOptInStore.isEnabled(),
       minIntervalMs: 500,
+      onSession: (session) => {
+        if (session) liveRowers.bind(presencePort.remoteRowers$(session));
+        else liveRowers.release();
+      },
     });
   });
   const publishLocalPresence = $derived((update: RideLocalPresenceUpdate) => {
@@ -336,10 +345,11 @@
   });
   $effect(() => {
     const p = presencePublisher;
-    return () => p?.close();
+    return () => {
+      p?.close();
+      liveRowers.release();
+    };
   });
-  // Roster source: the stub snapshot. Replaced by the WS session's snapshot
-  // when `__VR_PRESENCE__` is turned on.
   // #1143 — a live race: its opponents ride in their drawn lanes instead of
   // the presence roster, it holds the boat until "Go" on server time, and
   // every monitor reading goes to the race room.
@@ -411,7 +421,7 @@
     if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
   };
   const remoteRowersSource = $derived(() =>
-    raceLinked ? race.opponents() : (presenceSession?.snapshot() ?? []),
+    raceLinked ? race.opponents() : liveRowers.rowers,
   );
 
   // #1138 — HUD layout + target + spoken cues.

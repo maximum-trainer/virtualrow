@@ -47,7 +47,6 @@
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
   import RoutePresenceCount from '$lib/ui/RoutePresenceCount.svelte';
   import { PresenceCountsStore } from '$lib/ui/presenceCountsStore.svelte';
-  import { presenceCountsService } from '$lib/adapters/presenceCountsService';
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
@@ -81,10 +80,10 @@
   const speedModeStore = sharedSpeedModeStore();
 
   // #438 FR6 — live rower counts per route, polled every 15 s while this
-  // screen is open and stopped when it leaves. Built with the presence flag
-  // (NFR6) or when a port is injected (tests); otherwise no request is made.
-  const presenceOn = typeof __VR_PRESENCE__ !== 'undefined' && __VR_PRESENCE__;
-  const countsPort = services.presenceCountsService ?? (presenceOn ? presenceCountsService : null);
+  // screen is open and stopped when it leaves. The services bundle carries a
+  // counts port only with a Worker URL (#1416 RR-18 FR5); otherwise no
+  // request is made.
+  const countsPort = services.presenceCountsService ?? null;
   const presenceCounts = countsPort ? new PresenceCountsStore({ port: countsPort }) : null;
   $effect(() => presenceCounts?.bind());
 

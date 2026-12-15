@@ -3,8 +3,8 @@
  *
  * Shape of the real adapter that Phase 3 will wire to the `RouteRoom` Durable
  * Object; today this file emits a canned feed so the ports, rune store, and
- * UI plumbing can land green (NFR6: tree-shaken when `__VR_PRESENCE__` is
- * off). Every failure is a tagged Effect error in line with #892.
+ * UI plumbing can land green. Since #1416 (RR-18) it is the port in a build
+ * with no Worker URL. Every failure is a tagged Effect error in line with #892.
  */
 import { Data, Effect } from 'effect';
 
