@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { Effect, Either } from 'effect';
 import {
+  PresenceAuthFailed,
   PresenceOffline,
   PresenceService,
   type PresenceAuth,
@@ -251,5 +252,88 @@ describe('#1416 (RR-18) FR2 — the publisher tells the page about its session',
     expect(publishSpy.mock.calls[1]?.[1]).toMatchObject({ routeId: 'r1', distanceM: 100 });
     publisher.close();
     expect(cleared).toHaveLength(1);
+  });
+
+  describe('#1422 (RR-24)', () => {
+    const timers = () => {
+      const pending: Array<{ fn: () => void; ms: number }> = [];
+      return {
+        pending,
+        setTimeout: (fn: () => void, ms: number) => {
+          pending.push({ fn, ms });
+          return setTimeout(() => undefined, 0);
+        },
+        clearTimeout: () => void pending.splice(0),
+        setInterval: () => setTimeout(() => undefined, 0),
+        clearInterval: () => undefined,
+      };
+    };
+
+    it('FR4: retries a failed connect, and connects as soon as the rower signs in (FR1 signed-out first)', async () => {
+      let token: string | null = null;
+      const t = timers();
+      const statuses: string[] = [];
+      const service = new PresenceService();
+      service.connect = (routeId, a) =>
+        a.getAccessToken() ? PresenceService.prototype.connect.call(service, routeId, a) : Effect.fail(new PresenceAuthFailed({ message: 'no token' }));
+      const publisher = createPresencePublisher({
+        service,
+        auth: { getAccessToken: () => token, getDisplayName: () => 'Ada' },
+        optInGate: () => true,
+        runEither: runEitherSync,
+        onStatus: (s) => statuses.push(s),
+        ...t,
+      });
+      publisher.tick(update('r1'));
+      await flush();
+      expect(publisher.status).toBe('signed-out');
+      expect(t.pending).toHaveLength(1); // a retry is queued
+      token = 'tok-late';
+      publisher.tick(update('r1'));
+      await flush();
+      expect(publisher.status).toBe('live');
+      expect(publisher.playerId).not.toBeNull();
+      expect(statuses).toEqual(['connecting', 'signed-out', 'live']);
+    });
+
+    it('FR4: a route change while a connect is in flight ends with a session for the new route', async () => {
+      const resolvers: Array<() => void> = [];
+      const service = new PresenceService();
+      const real = service.connect.bind(service);
+      const routes: string[] = [];
+      service.connect = (routeId, a) => {
+        routes.push(routeId);
+        return Effect.promise(() => new Promise<void>((r) => resolvers.push(r))).pipe(Effect.flatMap(() => real(routeId, a)));
+      };
+      const sessions: Array<string | null> = [];
+      const publisher = createPresencePublisher({
+        service,
+        auth,
+        optInGate: () => true,
+        onSession: (s) => sessions.push(s?.routeId ?? null),
+        ...timers(),
+      });
+      publisher.tick(update('r1'));
+      publisher.tick(update('r2')); // r1 still connecting
+      resolvers.shift()?.();
+      await flush();
+      await flush();
+      resolvers.shift()?.();
+      await flush();
+      await flush();
+      expect(routes).toEqual(['r1', 'r2']);
+      expect(sessions).toEqual(['r2']);
+    });
+
+    it('FR1: off with the setting off', async () => {
+      let on = true;
+      const publisher = createPresencePublisher({ service: new PresenceService(), auth, optInGate: () => on, runEither: runEitherSync, ...timers() });
+      publisher.tick(update('r1'));
+      await flush();
+      expect(publisher.status).toBe('live');
+      on = false;
+      publisher.tick(update('r1'));
+      expect(publisher.status).toBe('off');
+    });
   });
 });

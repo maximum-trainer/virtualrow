@@ -18,8 +18,20 @@ import type {
   PresenceError,
   PresenceService,
   PresenceSession,
+  PresenceSessionStatus,
   PresenceUpdate,
 } from './presenceService';
+
+/**
+ * #1422 (RR-24) FR1 — what the HUD shows: `off` with the setting off (no
+ * mark), `signed-out` when there is no token to connect with, else the
+ * session's own state (`connecting` until one opens).
+ */
+export type PresenceStatus = 'off' | PresenceSessionStatus;
+
+/** #1422 FR4 — first retry of a failed connect, doubling to the cap. */
+export const CONNECT_RETRY_INITIAL_MS = 1_000;
+export const CONNECT_RETRY_MAX_MS = 30_000;
 
 export interface PresencePublisherOptions {
   /** The presence port (#1416 RR-18 FR1: the socket adapter or the stub). */
@@ -44,6 +56,10 @@ export interface PresencePublisherOptions {
   readonly keepAliveMs?: number;
   readonly setInterval?: (fn: () => void, ms: number) => ReturnType<typeof setInterval>;
   readonly clearInterval?: (h: ReturnType<typeof setInterval>) => void;
+  readonly setTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  readonly clearTimeout?: (h: ReturnType<typeof setTimeout>) => void;
+  /** #1422 (RR-24) FR1 — told each time `status` changes. */
+  readonly onStatus?: (status: PresenceStatus) => void;
   /**
    * Runs an Effect. Defaults to `Effect.runPromise(Effect.either(...))`
    * so a failure resolves instead of rejecting. Injected for the tests.
@@ -63,6 +79,8 @@ export interface PresencePublisher {
   close(): void;
   /** Test introspection: the open session's player id, or `null` if closed. */
   readonly playerId: string | null;
+  /** #1422 (RR-24) FR1 */
+  readonly status: PresenceStatus;
 }
 
 export const createPresencePublisher = (
@@ -83,6 +101,34 @@ export const createPresencePublisher = (
   const stopInterval = options.clearInterval ?? ((h) => clearInterval(h));
   let lastUpdate: PresenceUpdate | null = null;
   let keepAlive: ReturnType<typeof setInterval> | null = null;
+  const startTimeout = options.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
+  const stopTimeout = options.clearTimeout ?? ((h) => clearTimeout(h));
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let retryDelayMs = CONNECT_RETRY_INITIAL_MS;
+  let status: PresenceStatus = 'off';
+  let unsubscribeStatus: (() => void) | null = null;
+
+  const setStatus = (next: PresenceStatus): void => {
+    if (next === status) return;
+    status = next;
+    options.onStatus?.(next);
+  };
+
+  const cancelRetry = (): void => {
+    if (retry !== null) stopTimeout(retry);
+    retry = null;
+  };
+
+  /** #1422 FR4 — a failed connect is tried again, backing off, while the row is open. */
+  const scheduleRetry = (routeId: string): void => {
+    cancelRetry();
+    const delay = retryDelayMs;
+    retryDelayMs = Math.min(retryDelayMs * 2, CONNECT_RETRY_MAX_MS);
+    retry = startTimeout(() => {
+      retry = null;
+      if (sessionRouteId === routeId && !session) openSession(routeId);
+    }, delay);
+  };
 
   const send = (open: PresenceSession, update: PresenceUpdate): void => {
     lastPublishMs = now();
@@ -110,6 +156,10 @@ export const createPresencePublisher = (
       }
     }
     session = null;
+    unsubscribeStatus?.();
+    unsubscribeStatus = null;
+    cancelRetry();
+    retryDelayMs = CONNECT_RETRY_INITIAL_MS;
     if (keepAlive !== null) {
       stopInterval(keepAlive);
       keepAlive = null;
@@ -123,29 +173,39 @@ export const createPresencePublisher = (
     if (connecting) return;
     if (!options.optInGate()) return;
     connecting = true;
+    if (status !== 'signed-out' && status !== 'reconnecting') setStatus('connecting');
     void runEither(options.service.connect(routeId, options.auth)).then(
       (result) => {
         connecting = false;
         if (Either.isRight(result)) {
           // The route may have changed while the connect was in flight.
           if (sessionRouteId === routeId && options.optInGate()) {
-            session = result.right;
+            const opened = result.right;
+            session = opened;
+            retryDelayMs = CONNECT_RETRY_INITIAL_MS;
+            setStatus(opened.status?.() ?? 'live');
+            unsubscribeStatus = opened.subscribeStatus?.((next) => setStatus(next)) ?? null;
             startKeepAlive();
-            options.onSession?.(session);
+            options.onSession?.(opened);
           } else {
             try {
               result.right.close();
             } catch {
               // ignore
             }
+            // #1422 FR4 — the rower moved on mid-connect: open for where they are now.
+            if (sessionRouteId !== null && options.optInGate()) openSession(sessionRouteId);
           }
         } else {
           logFailure(result.left);
+          setStatus(result.left._tag === 'PresenceAuthFailed' ? 'signed-out' : 'reconnecting');
+          if (sessionRouteId !== null && options.optInGate()) scheduleRetry(sessionRouteId);
         }
       },
       (defect) => {
         connecting = false;
         console.warn('[PresencePublisher] connect threw:', defect);
+        if (sessionRouteId !== null && options.optInGate()) scheduleRetry(sessionRouteId);
       },
     );
   };
@@ -160,7 +220,8 @@ export const createPresencePublisher = (
   return {
     tick(update) {
       if (!options.optInGate()) {
-        if (session || connecting) closeSession();
+        if (session || connecting || retry !== null) closeSession();
+        setStatus('off');
         return;
       }
       // Route change: close the old session and open a new one.
@@ -171,8 +232,12 @@ export const createPresencePublisher = (
         return;
       }
       if (!session) {
-        // Still connecting, or connect failed and we gave up. The next
-        // route change will trigger another attempt.
+        // Still connecting, or waiting to retry (#1422 FR4). A rower who has
+        // just signed in connects on the next frame, not the next retry.
+        if (!connecting && status === 'signed-out' && options.auth.getAccessToken()) {
+          cancelRetry();
+          openSession(update.routeId);
+        }
         return;
       }
       lastUpdate = update;
@@ -181,9 +246,13 @@ export const createPresencePublisher = (
     },
     close() {
       closeSession();
+      setStatus('off');
     },
     get playerId() {
       return session?.playerId ?? null;
+    },
+    get status() {
+      return status;
     },
   };
 };

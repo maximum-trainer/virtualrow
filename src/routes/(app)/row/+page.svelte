@@ -50,7 +50,9 @@
   } from '$lib/domain/spokenCues';
   import { spokenCompliancePrompt, spokenInterval } from '$lib/domain/spokenCueWorkout';
   import { paletteFromPreference, presenceAppearanceFromPreference, withRaceHull } from '$lib/renderer/plan/crewPalette';
-  import { createPresencePublisher } from '$lib/adapters/presencePublisher';
+  import { createPresencePublisher, type PresenceStatus } from '$lib/adapters/presencePublisher';
+  import { presenceRowState } from '$lib/domain/presenceWire';
+  import { presenceMark } from '$lib/ui/presenceMark';
   import { presenceService as stubPresenceService } from '$lib/adapters/presenceService';
   import { getServices } from '$lib/ui/servicesContext';
   import { RemoteRowersStore } from '$lib/ui/remoteRowersStore.svelte';
@@ -309,6 +311,9 @@
   // releases the roster (FR6: with the setting off nothing connects).
   const presencePort = getServices().presenceService ?? stubPresenceService;
   const liveRowers = new RemoteRowersStore();
+  let presenceStatus = $state<PresenceStatus>('off');
+  // #1422 (RR-24) FR6 — a rower held at the start is listed, not drawn.
+  const drawnLiveRowers = $derived(liveRowers.rowers.filter((r) => r.state !== 'waiting'));
   const presencePublisher = $derived.by(() => {
     if (typeof window === 'undefined') return null;
     return createPresencePublisher({
@@ -319,6 +324,10 @@
       },
       optInGate: () => presenceOptInStore.isEnabled(),
       minIntervalMs: 500,
+      // #1422 (RR-24) FR1 — the HUD's presence mark.
+      onStatus: (status) => {
+        presenceStatus = status;
+      },
       onSession: (session) => {
         if (session) liveRowers.bind(presencePort.remoteRowers$(session));
         else liveRowers.release();
@@ -336,6 +345,12 @@
     p.tick({
       routeId,
       ...update,
+      // #1422 (RR-24) FR6 — where I am in my row.
+      state: presenceRowState({
+        finished: ride.finish !== null,
+        paused: session.sessionState === 'paused',
+        held: ride.startSequence.holdBoat,
+      }),
       // #1142 FR3 / FR4 — the boat (hull, club blades) rides along.
       appearance: presenceAppearanceFromPreference(
         rowerAppearance.appearance,
@@ -421,7 +436,7 @@
     if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
   };
   const remoteRowersSource = $derived(() =>
-    raceLinked ? race.opponents() : liveRowers.rowers,
+    raceLinked ? race.opponents() : drawnLiveRowers,
   );
 
   // #1138 — HUD layout + target + spoken cues.
@@ -666,6 +681,7 @@
             forceCurve={ride.pm5Data?.forceCurve ?? null}
             {forceCurveOnPhones}
             onWaterShare={ride.onWaterShare}
+            presence={raceLinked ? null : presenceMark(presenceStatus, drawnLiveRowers.length)}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(

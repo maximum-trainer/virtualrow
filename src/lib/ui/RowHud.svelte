@@ -27,6 +27,7 @@
   import type { CameraView } from './cameraView.svelte';
   import ForceCurvePanel from './ForceCurvePanel.svelte';
   import { forceCurvePanelVisible } from '../adapters/forceCurvePanelPreferenceStore';
+  import type { PresenceMark } from './presenceMark';
   import './RowHud.css';
 
   interface Props {
@@ -86,6 +87,8 @@
     forceCurveOnPhones?: boolean;
     /** #1145 — the on-water share of erg speed, or null in Erg mode (no chip). */
     onWaterShare?: number | null;
+    /** #1422 (RR-24) FR1 — whether other rowers can see me; null with the setting off. */
+    presence?: PresenceMark | null;
   }
 
   let {
@@ -110,6 +113,7 @@
     forceCurve = null,
     forceCurveOnPhones = false,
     onWaterShare = null,
+    presence = null,
   }: Props = $props();
 
   // The page's PM5 frame may or may not repeat the curve between strokes;
@@ -274,6 +278,13 @@
     <p class="row-hud-lap" data-testid="row-hud-lap">
       <span class="row-hud-lap-value">Lap {lap.currentLap}</span>{' '}
       <span class="row-hud-lap-label">({lap.completed} completed)</span>
+    </p>
+  {/if}
+
+  {#if presence}
+    <!-- #1422 (RR-24) FR1 — can the others on this route see me? -->
+    <p class="row-hud-presence" data-testid="row-hud-presence" data-tone={presence.tone} role="status">
+      {presence.text}
     </p>
   {/if}
 
