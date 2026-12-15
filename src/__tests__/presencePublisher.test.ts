@@ -166,3 +166,53 @@ describe('createPresencePublisher', () => {
 
 // Keep the RemoteRower import live (asserts the file compiles without unused-only imports).
 void ({} as RemoteRower);
+
+describe('#1416 (RR-18) FR2 — the publisher tells the page about its session', () => {
+  it('hands over each session it opens, and null when it closes one', async () => {
+    const seen: (string | null)[] = [];
+    const publisher = createPresencePublisher({
+      service: new PresenceService(),
+      auth,
+      optInGate: () => true,
+      runEither: runEitherSync,
+      onSession: (s) => seen.push(s ? s.routeId : null),
+    });
+    publisher.tick(update('r1'));
+    await flush();
+    publisher.tick(update('r2')); // route change closes r1, opens r2
+    await flush();
+    publisher.close();
+    expect(seen).toEqual(['r1', null, 'r2', null]);
+  });
+
+  it('closes the session (null) on opt-out mid-row, and opens again on opt-in, without a reload', async () => {
+    let on = true;
+    const seen: (string | null)[] = [];
+    const publisher = createPresencePublisher({
+      service: new PresenceService(),
+      auth,
+      optInGate: () => on,
+      runEither: runEitherSync,
+      onSession: (s) => seen.push(s ? s.routeId : null),
+    });
+    publisher.tick(update('r1'));
+    await flush();
+    on = false;
+    publisher.tick(update('r1'));
+    on = true;
+    publisher.tick(update('r1'));
+    await flush();
+    expect(seen).toEqual(['r1', null, 'r1']);
+  });
+
+  it('never connects with the setting off (FR6)', async () => {
+    const service = new PresenceService();
+    const connect = vi.spyOn(service, 'connect');
+    const onSession = vi.fn();
+    const publisher = createPresencePublisher({ service, auth, optInGate: () => false, runEither: runEitherSync, onSession });
+    for (let i = 0; i < 5; i += 1) publisher.tick(update('r1', i * 10));
+    await flush();
+    expect(connect).not.toHaveBeenCalled();
+    expect(onSession).not.toHaveBeenCalled();
+  });
+});
