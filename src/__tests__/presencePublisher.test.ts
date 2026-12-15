@@ -215,4 +215,41 @@ describe('#1416 (RR-18) FR2 — the publisher tells the page about its session',
     expect(connect).not.toHaveBeenCalled();
     expect(onSession).not.toHaveBeenCalled();
   });
+
+  it('#1417 (RR-19) FR7: re-sends the last update every 5 s when no frame publishes', async () => {
+    let t = 0;
+    const ticks: Array<() => void> = [];
+    const cleared: unknown[] = [];
+    const service = new PresenceService();
+    const publishSpy = vi.spyOn(service, 'publish');
+    const publisher = createPresencePublisher({
+      service,
+      auth,
+      optInGate: () => true,
+      now: () => t,
+      runEither: runEitherSync,
+      setInterval: (fn) => {
+        ticks.push(fn);
+        return setTimeout(() => undefined, 0);
+      },
+      clearInterval: (h) => void cleared.push(h),
+    });
+    publisher.tick(update('r1', 100, 0));
+    await flush();
+    expect(ticks).toHaveLength(1);
+    t = 100;
+    publisher.tick(update('r1', 100, 0)); // sitting easy, still sent
+    await flush();
+    expect(publishSpy).toHaveBeenCalledTimes(1);
+    t = 2_000;
+    ticks[0]!(); // under 5 s since the last send: nothing
+    expect(publishSpy).toHaveBeenCalledTimes(1);
+    t = 5_100;
+    ticks[0]!(); // the tab stopped drawing: the last update again
+    await flush();
+    expect(publishSpy).toHaveBeenCalledTimes(2);
+    expect(publishSpy.mock.calls[1]?.[1]).toMatchObject({ routeId: 'r1', distanceM: 100 });
+    publisher.close();
+    expect(cleared).toHaveLength(1);
+  });
 });

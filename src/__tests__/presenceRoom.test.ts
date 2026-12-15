@@ -3,7 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
+  CLOSE_IDLE,
+  CLOSE_REPLACED,
   MAX_ROUTE_ROOM_SIZE,
+  PRESENCE_IDLE_MS,
   presenceRoomStep,
   roomCount,
   type RoomEvent,
@@ -35,7 +38,7 @@ const run = (events: readonly RoomEvent[], nowMs = 1_000) =>
 describe('presenceRoomStep (#1424 FR1)', () => {
   it('admits up to the cap and refuses the next socket', () => {
     const joined = run(Array.from({ length: MAX_ROUTE_ROOM_SIZE }, (_, i) => connect(`s${i}`)));
-    expect(roomCount(joined.peers)).toBe(MAX_ROUTE_ROOM_SIZE);
+    expect(joined.peers).toHaveLength(MAX_ROUTE_ROOM_SIZE);
     const next = presenceRoomStep(joined.peers, connect('late'), 2_000);
     expect(next.out).toEqual([{ kind: 'refuse', socketId: 'late', reason: 'full' }]);
     expect(next.peers).toBe(joined.peers);
@@ -45,6 +48,7 @@ describe('presenceRoomStep (#1424 FR1)', () => {
     const { peers } = run([connect('a'), connect('b'), connect('c')]);
     const step = presenceRoomStep(peers, publish('a', 120, { strokeRate: 28 }), 5_000);
     expect(step.out.map((o) => o.socketId)).toEqual(['b', 'c']);
+    expect(roomCount(step.peers)).toBe(1);
     for (const o of step.out) {
       if (o.kind !== 'send' || o.frame.kind !== 'roster') throw new Error('expected a roster');
       expect(o.frame.tMs).toBe(5_000);
@@ -59,7 +63,7 @@ describe('presenceRoomStep (#1424 FR1)', () => {
     ['bad JSON', '{not json', 1007],
     ['an invalid publish', JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 }), 1008],
   ])('closes a socket that sends %s and tells the others it left', (_label, data, code) => {
-    const { peers } = run([connect('a'), connect('b')]);
+    const { peers } = run([connect('a'), connect('b'), publish('a', 10)]);
     const step = presenceRoomStep(peers, { kind: 'message', socketId: 'a', data }, 2_000);
     expect(step.peers.map((p) => p.socketId)).toEqual(['b']);
     expect(step.out[0]).toMatchObject({ kind: 'close', socketId: 'a', code });
@@ -67,7 +71,7 @@ describe('presenceRoomStep (#1424 FR1)', () => {
   });
 
   it('a close removes the rower and sends a leave to the rest', () => {
-    const { peers } = run([connect('a'), connect('b'), connect('c')]);
+    const { peers } = run([connect('a'), connect('b'), connect('c'), publish('b', 10)]);
     const step = presenceRoomStep(peers, { kind: 'close', socketId: 'b' }, 2_000);
     expect(step.peers.map((p) => p.socketId)).toEqual(['a', 'c']);
     expect(step.out).toEqual([
@@ -105,6 +109,69 @@ describe('presenceRoomStep (#1424 FR1)', () => {
         }
       }),
     );
+  });
+
+  describe('#1417 (RR-19)', () => {
+    const rosterTo = (out: readonly unknown[], socketId: string) =>
+      out.find((o): o is { kind: 'send'; socketId: string; frame: { kind: 'roster'; tMs: number; rowers: { playerId: string; tMs: number }[] } } =>
+        typeof o === 'object' && o !== null && 'socketId' in o && o.socketId === socketId && 'frame' in o,
+      )?.frame;
+
+    it('FR1: rows carry their own publish time; the roster its send time', () => {
+      let peers = run([connect('a'), connect('b'), connect('c')]).peers;
+      peers = presenceRoomStep(peers, publish('a', 500), 1_000).peers;
+      const step = presenceRoomStep(peers, publish('b', 100), 9_000);
+      const frame = rosterTo(step.out, 'c');
+      expect(frame?.tMs).toBe(9_000);
+      expect(frame?.rowers.map((r) => [r.playerId, r.tMs])).toEqual([['a', 1_000], ['b', 9_000]]);
+    });
+
+    it('FR3: a socket that never published is in no roster and no count', () => {
+      const { peers } = run([connect('a'), connect('b')]);
+      expect(roomCount(peers)).toBe(0);
+      const step = presenceRoomStep(peers, publish('a', 10), 1);
+      expect(rosterTo(step.out, 'b')?.rowers.map((r) => r.playerId)).toEqual(['a']);
+    });
+
+    it('FR4: a newcomer is sent the roster at once', () => {
+      const { peers } = run([connect('a'), publish('a', 250)]);
+      const step = presenceRoomStep(peers, connect('d'), 7_000);
+      expect(step.out).toEqual([
+        { kind: 'send', socketId: 'd', frame: { kind: 'roster', tMs: 7_000, rowers: [expect.objectContaining({ playerId: 'a', distanceM: 250 })] } },
+      ]);
+    });
+
+    it('FR5: a tick closes sockets silent for 30 s with 4002, and the rest hear them leave', () => {
+      let peers = run([connect('a'), connect('b')], 0).peers;
+      peers = presenceRoomStep(peers, publish('a', 1), 1_000).peers;
+      peers = presenceRoomStep(peers, publish('b', 1), 20_000).peers;
+      expect(presenceRoomStep(peers, { kind: 'tick' }, 1_000 + PRESENCE_IDLE_MS - 1).out).toEqual([]);
+      const step = presenceRoomStep(peers, { kind: 'tick' }, 1_000 + PRESENCE_IDLE_MS);
+      expect(step.peers.map((p) => p.socketId)).toEqual(['b']);
+      expect(step.out).toEqual([
+        { kind: 'close', socketId: 'a', code: CLOSE_IDLE, reason: 'idle' },
+        { kind: 'send', socketId: 'b', frame: { kind: 'leave', playerId: 'a' } },
+      ]);
+    });
+
+    it('FR6: a second socket replaces the first with 4003, keeps its place, and no leave goes out', () => {
+      let peers = run([connect('a1', 'A'), connect('c')]).peers;
+      peers = presenceRoomStep(peers, publish('a1', 300), 1_000).peers;
+      const step = presenceRoomStep(peers, connect('a2', 'A'), 2_000);
+      expect(step.out[0]).toEqual({ kind: 'close', socketId: 'a1', code: CLOSE_REPLACED, reason: 'replaced' });
+      expect(step.out.some((o) => o.kind === 'send' && o.frame.kind === 'leave')).toBe(false);
+      expect(step.peers.map((p) => p.socketId)).toEqual(['c', 'a2']);
+      expect(step.peers.find((p) => p.socketId === 'a2')).toMatchObject({ distanceM: 300, published: true, tMs: 1_000 });
+      // The replaced socket's own close event finds nothing to do.
+      expect(presenceRoomStep(step.peers, { kind: 'close', socketId: 'a1' }, 2_001).out).toEqual([]);
+    });
+
+    it('FR6: a replacement is not refused by a full room', () => {
+      const joined = run(Array.from({ length: MAX_ROUTE_ROOM_SIZE }, (_, i) => connect(`s${i}`)));
+      const step = presenceRoomStep(joined.peers, connect('s0-again', 's0'), 1);
+      expect(step.peers).toHaveLength(MAX_ROUTE_ROOM_SIZE);
+      expect(step.out[0]).toMatchObject({ kind: 'close', socketId: 's0', code: CLOSE_REPLACED });
+    });
   });
 
   it('keeps the wire parser the Worker uses', () => {

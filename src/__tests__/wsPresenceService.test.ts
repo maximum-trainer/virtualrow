@@ -228,3 +228,59 @@ describe('WsPresenceService', () => {
     expect(session.getSnapshot()).toEqual([]);
   });
 });
+
+describe('WsPresenceService time base (#1417 RR-19)', () => {
+  const row = (playerId: string, tMs: number, distanceM: number) => ({ playerId, tMs, distanceM, speedMps: 4, hueDeg: 0 });
+
+  const open = async (now: () => number) => {
+    const svc = new WsPresenceService({
+      baseUrl: 'https://api.test',
+      WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+      now,
+    });
+    const session = await Effect.runPromise(svc.connect('demo', auth));
+    const sock = FakeSocket.instances[FakeSocket.instances.length - 1]!;
+    sock.simulateOpen();
+    return { session, sock };
+  };
+
+  it('FR2: a row is as old as its own publish, not the roster', async () => {
+    const { session, sock } = await open(() => 50_000);
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 40_000, rowers: [row('A', 1_000, 500), row('B', 40_000, 100)] }));
+    const byId = Object.fromEntries(session.getSnapshot().map((r) => [r.playerId, r]));
+    expect(byId['A']?.tReceived).toBe(50_000 - 39_000);
+    expect(byId['B']?.tReceived).toBe(50_000);
+  });
+
+  it('FR2: another rower\'s update does not re-stamp a silent rower', async () => {
+    let now = 10_000;
+    const { session, sock } = await open(() => now);
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 10_000, rowers: [row('A', 10_000, 500), row('B', 10_000, 100)] }));
+    const before = session.getSnapshot().find((r) => r.playerId === 'A');
+    now = 20_000;
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 20_000, rowers: [row('A', 10_000, 500), row('B', 20_000, 140)] }));
+    const after = session.getSnapshot().find((r) => r.playerId === 'A');
+    expect(after).toBe(before);
+    expect(after?.tReceived).toBe(10_000);
+  });
+
+  it('FR2: an older row never replaces a newer sample', async () => {
+    let now = 10_000;
+    const { session, sock } = await open(() => now);
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 10_000, rowers: [row('A', 9_500, 480)] }));
+    now = 10_100;
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 10_050, rowers: [row('A', 9_000, 470)] }));
+    expect(session.getSnapshot()[0]?.distanceM).toBe(480);
+  });
+
+  it('FR6: after 4003 (replaced) it does not reconnect; after 4002 (idle) it does', async () => {
+    const { sock } = await open(() => 1_000);
+    sock.simulateClose(4003);
+    vi.advanceTimersByTime(120_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+    const second = await open(() => 1_000);
+    second.sock.simulateClose(4002);
+    vi.advanceTimersByTime(WS_INITIAL_BACKOFF_MS + 10);
+    expect(FakeSocket.instances).toHaveLength(3);
+  });
+});
