@@ -3,13 +3,16 @@ import { Decoder, Stream } from '@garmin/fitsdk';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { encodeSession } from '../lib/adapters/fitEncoderService';
+import { activityName } from '../lib/adapters/intervalsIcuActivityService';
 import {
   buildGateChainSession,
   buildLoopRouteSession,
+  buildRaceSession,
   buildRealisticSession,
   buildReversibleRouteSession,
   GATE_CHAIN_ROUTE,
   LOOP_ROUTE,
+  RACE_ROW_TITLE,
   REVERSIBLE_ROUTE,
 } from './__helpers__/fitFixture';
 import { cumulativeLengths } from '../lib/utils/polylineGeometry';
@@ -32,6 +35,8 @@ import { cumulativeLengths } from '../lib/utils/polylineGeometry';
 const FIXTURE_PATH = resolve(__dirname, '__fixtures__/sample-session.fit');
 const LOOP_FIXTURE_PATH = resolve(__dirname, '__fixtures__/loop-route.fit');
 const GATE_CHAIN_FIXTURE_PATH = resolve(__dirname, '__fixtures__/gate-chain.fit');
+const RACE_FIXTURE_PATH = resolve(__dirname, '__fixtures__/race-row.fit');
+const RACE_EXPECT_PATH = resolve(__dirname, '__fixtures__/race-row.json');
 
 const UPDATE = process.env['UPDATE_FIT_FIXTURE'] === '1';
 
@@ -306,6 +311,52 @@ describe('gate-chain FIT fixture (issue #466, AC10 / FR6)', () => {
       const fixture = readFileSync(GATE_CHAIN_FIXTURE_PATH);
       expect(fixture.length).toBe(bytes.length);
       expect(Buffer.from(bytes).equals(fixture)).toBe(true);
+    });
+  }
+});
+
+/**
+ * #1410 (RR-13) FR5 — a race row: named after the race, and the race is its
+ * own lap. `race-row.fit` and `race-row.json` are what the live upload check
+ * (`scripts/run-fit-upload-contract-check.mjs`, nightly on a GitHub runner)
+ * POSTs to intervals.icu and reads back, so the real account shows the row
+ * under the race's name with the race lap intact.
+ */
+describe('race row (#1410 RR-13 FR5)', () => {
+  const raceSession = buildRaceSession();
+  const bytes = encodeSession(raceSession);
+  const decodedRace = decode(bytes);
+  const expected = {
+    name: activityName(raceSession),
+    laps: [
+      { distance: 500, elapsedSeconds: 125 },
+      { distance: 2000, elapsedSeconds: 500 },
+      { distance: 2500, elapsedSeconds: 625 },
+    ],
+    raceLap: 1,
+  };
+  const expectedJson = `${JSON.stringify(expected, null, 2)}\n`;
+
+  it('names the activity after the race', () => {
+    expect(expected.name).toBe(RACE_ROW_TITLE);
+  });
+
+  it('writes the paddle up, the race and the row after as three laps', () => {
+    expect(decodedRace.laps.map((l) => Math.round(l.totalDistance ?? 0))).toEqual(expected.laps.map((l) => l.distance));
+    expect(decodedRace.laps.map((l) => Math.round(l.totalElapsedTime ?? 0))).toEqual(expected.laps.map((l) => l.elapsedSeconds));
+    expect(decodedRace.sessions[0]!.numLaps).toBe(3);
+  });
+
+  if (UPDATE) {
+    it('regenerates the race-row fixture', () => {
+      writeFileSync(RACE_FIXTURE_PATH, bytes);
+      writeFileSync(RACE_EXPECT_PATH, expectedJson);
+    });
+  } else {
+    it('matches the checked-in race-row fixture and its expectations', () => {
+      expect(existsSync(RACE_FIXTURE_PATH)).toBe(true);
+      expect(Buffer.from(bytes).equals(readFileSync(RACE_FIXTURE_PATH))).toBe(true);
+      expect(readFileSync(RACE_EXPECT_PATH, 'utf8')).toBe(expectedJson);
     });
   }
 });
