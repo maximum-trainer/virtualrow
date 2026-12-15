@@ -240,7 +240,7 @@
   .race-standings ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
   .race-standings li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; }
   .race-standings-mine { color: #fde68a; font-weight: 600; }
-  .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, 0.6); vertical-align: -0.05em; }
+  .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, 0.25); vertical-align: -0.05em; } /* #1460: a 0.6 white border made the charcoal lane read white */
   .race-standings-gap { font-variant-numeric: tabular-nums; }
   .race-standings-raw { margin-left: 4px; opacity: 0.7; font-size: 11px; }
   .race-standings-adjusted { text-transform: none; letter-spacing: 0; font-weight: 400; }
