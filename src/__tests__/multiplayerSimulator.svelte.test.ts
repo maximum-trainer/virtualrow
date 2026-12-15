@@ -67,6 +67,29 @@ describe('MultiplayerSimulator — free-row bots (#1424 RR-26 FR3)', () => {
     expect(room.count('r1')).toBe(1);
     expect(session.getSnapshot()).toHaveLength(0);
   });
+
+  // Laptop run 15 Dec 2026: closing the Debug panel unmounts this control,
+  // and the bots went with it (the RR-20 reverse-bot spec closes the panel
+  // straight after starting its bot). The bots outlive the panel; reopening
+  // it shows them and can stop them.
+  it('bots keep rowing when the panel closes, and a reopened panel stops them', async () => {
+    const room = syncRoom();
+    const service = new WsPresenceService({ baseUrl: 'local://', WebSocketCtor: room.WebSocketCtor });
+    const session = Effect.runSync(service.connect('r1', { getAccessToken: () => 't', getDisplayName: () => 'Me' }));
+    Effect.runSync(service.publish(session, { routeId: 'r1', distanceM: 200, speedMps: 4 }));
+    const first = render(MultiplayerSimulator, { room, storage: memoryStorage(), reload: vi.fn() });
+    await open();
+    await fireEvent.input(screen.getByTestId('presence-sim-count'), { target: { value: '2' } });
+    await fireEvent.click(screen.getByTestId('presence-sim-start'));
+    expect(room.count('r1')).toBe(3);
+    first.unmount();
+    expect(room.count('r1')).toBe(3);
+    render(MultiplayerSimulator, { room, storage: memoryStorage(), reload: vi.fn() });
+    expect(screen.getByText('2 LIVE')).toBeTruthy();
+    await open();
+    await fireEvent.click(screen.getByTestId('presence-sim-stop-bots'));
+    expect(room.count('r1')).toBe(1);
+  });
 });
 
 describe('MultiplayerSimulator — Simulate a race (#1414 RR-17 FR2)', () => {

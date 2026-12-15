@@ -9,12 +9,12 @@
   `PM5Simulator.css` keeps styling it.
 -->
 <script lang="ts">
-  import { onDestroy } from 'svelte';
   import './PM5Simulator.css';
   import type { SimulatedRaceSettings } from '../adapters/localRaceRoom';
   import type { LocalRouteRoom } from '../adapters/localRouteRoom';
   import { defaultBots, type BotDirection, type BotScript } from '../domain/presenceBots';
   import { LOCAL_PRESENCE_KEY, localPresenceRoomOn, sharedLocalRouteRoom } from './sharedPresence';
+  import { presenceBotRun } from './presenceBotRun.svelte';
 
   interface Props {
     /** The tab's local room, or null while the Debug switch is off. Overridable for tests. */
@@ -81,7 +81,8 @@
   let silentForS = $state(10);
   let leaveOn = $state(false);
   let leaveAtS = $state(30);
-  let running = $state<{ stop: () => void; bots: number } | null>(null);
+  // The run lives outside this control: closing the Debug panel unmounts it.
+  const running = $derived(presenceBotRun.current);
   let notice = $state('');
 
   function setLocalRoom(on: boolean) {
@@ -110,16 +111,13 @@
       return;
     }
     const bots = scriptBots(room.rowerPosition(routeId) ?? 0);
-    running = { stop: room.startBots(routeId, bots), bots: bots.length };
+    presenceBotRun.start({ stop: room.startBots(routeId, bots), bots: bots.length });
     notice = '';
   }
 
   function stopBots() {
-    running?.stop();
-    running = null;
+    presenceBotRun.stop();
   }
-
-  onDestroy(() => running?.stop());
 </script>
 
 <div class="pm5-simulator-container multiplayer-simulator-container">
