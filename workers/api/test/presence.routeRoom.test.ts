@@ -174,6 +174,9 @@ describe('RouteRoom', () => {
       strokeRate: 28,
       strokePhase: 0.33,
       driveRatio: 0.4,
+      // #1418 (RR-20) FR2 — a publish without them reads as a forward row.
+      routeM: 200,
+      dir: 1,
     });
   });
 

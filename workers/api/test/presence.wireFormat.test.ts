@@ -9,6 +9,23 @@ describe('parsePublish', () => {
     expect(parsePublish(base)).toEqual(base);
   });
 
+  // #1418 (RR-20) FR1 / FR2 — route position and direction.
+  it('accepts a routeM and a dir', () => {
+    expect(parsePublish({ ...base, routeM: 4_700, dir: -1 })).toEqual({ ...base, routeM: 4_700, dir: -1 });
+    expect(parsePublish({ ...base, routeM: 0, dir: 1 })).toEqual({ ...base, routeM: 0, dir: 1 });
+  });
+
+  it.each([
+    ['negative routeM', { ...base, routeM: -1 }],
+    ['absurd routeM', { ...base, routeM: 100_001 }],
+    ['NaN routeM', { ...base, routeM: Number.NaN }],
+    ['dir 0', { ...base, dir: 0 }],
+    ['dir 2', { ...base, dir: 2 }],
+    ['dir as text', { ...base, dir: '-1' }],
+  ])('rejects %s (#1418)', (_label, payload) => {
+    expect(parsePublish(payload)).toBeNull();
+  });
+
   it('accepts an optional strokeRate', () => {
     expect(parsePublish({ ...base, strokeRate: 28 })).toEqual({ ...base, strokeRate: 28 });
   });

@@ -39,6 +39,33 @@ describe('smoothRemoteRower (NFR2 property laws)', () => {
     );
   });
 
+  it('#1418 (RR-20) FR7: moves only along its dir, and FR3: stays on the route', () => {
+    fc.assert(
+      fc.property(
+        arbRower,
+        fc.constantFrom<1 | -1>(1, -1),
+        fc.integer({ min: 0, max: 60_000 }),
+        fc.double({ min: 1, max: 20_000, noNaN: true }),
+        (rower, dir, delta, lengthM) => {
+          const r = { ...rower, dir };
+          const a = smoothRemoteRower(r, rower.tReceived, lengthM);
+          const b = smoothRemoteRower(r, rower.tReceived + delta, lengthM);
+          expect(b.dir).toBe(dir);
+          expect((b.distanceM - a.distanceM) * dir).toBeGreaterThanOrEqual(0);
+          expect(b.distanceM).toBeGreaterThanOrEqual(0);
+          expect(b.distanceM).toBeLessThanOrEqual(lengthM);
+        },
+      ),
+      { seed: SEED, numRuns: NUM_RUNS },
+    );
+  });
+
+  it('#1418 FR3: a boat coming down the route is reckoned toward its start', () => {
+    const r: RemoteRower = { playerId: 'a', displayName: 'a', routeId: 'r', distanceM: 4_700, speedMps: 4, dir: -1, tClient: 0, tReceived: 0 };
+    expect(smoothRemoteRower(r, 2_000, 5_000).distanceM).toBeCloseTo(4_692, 9);
+    expect(smoothRemoteRower({ ...r, distanceM: 2 }, 2_000, 5_000).distanceM).toBe(0);
+  });
+
   it('is idempotent: equal inputs → structurally equal outputs', () => {
     fc.assert(
       fc.property(arbRower, fc.integer({ min: 0, max: 60_000 }), (rower, age) => {

@@ -117,3 +117,34 @@ test('#1424 (RR-26) two tabs on one route each see the other rower, and a closed
     await stop();
   }
 });
+
+// #1418 (RR-20) — a bot rowing down the route (the 🐛 free-row bots, direction
+// "Down the route") is drawn coming toward the rower: its route position falls
+// while the rower's rises, and the boats pass each other.
+test('#1418 (RR-20) a reverse bot is drawn coming down the route', async ({ page }) => {
+  test.setTimeout(150_000);
+  await prepare(page);
+  await startDemoRide(page);
+  test.skip((await waitForRideOutcome(page, 60_000)) !== 'ready', 'needs a hardware WebGPU adapter (laptop GPU check)');
+  const stop = pump([page]);
+  try {
+    // Publish once so the room knows where the rower is; the bot starts there.
+    await expect.poll(async () => (await look(page)).own ?? 0, { timeout: 20_000 }).toBeGreaterThan(5);
+    await page.evaluate(() => (document.querySelector('.btn-debug-toggle') as HTMLElement | null)?.click());
+    await page.locator('.multiplayer-simulator-container .simulator-header').click();
+    await page.getByTestId('presence-sim-count').fill('1');
+    await page.getByTestId('presence-sim-spread').fill('0');
+    await page.getByTestId('presence-sim-speed').fill('4');
+    await page.getByTestId('presence-sim-direction').selectOption('down');
+    await page.getByTestId('presence-sim-start').click();
+    await page.evaluate(() => (document.querySelector('.debug-close-btn') as HTMLElement | null)?.click());
+    await expect.poll(async () => (await look(page)).remote.length, { timeout: 5_000 }).toBe(1);
+    const first = await look(page);
+    await page.waitForTimeout(3_000);
+    const later = await look(page);
+    expect(later.remote[0]!, `bot drawn at ${first.remote[0]} then ${later.remote[0]} m`).toBeLessThan(first.remote[0]!);
+    expect(later.own!).toBeGreaterThanOrEqual(first.own!);
+  } finally {
+    await stop();
+  }
+});

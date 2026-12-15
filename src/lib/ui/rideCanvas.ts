@@ -218,6 +218,9 @@ export interface RideRaceCourse {
 export interface RideLocalPresenceUpdate {
   readonly distanceM: number;
   readonly speedMps: number;
+  /** #1418 (RR-20) FR1 — position along the route (0 to its length) and the way the boat moves. */
+  readonly routeM?: number;
+  readonly dir?: 1 | -1;
   /** Smoothed cadence in spm, or `undefined` when no stroke has registered. */
   readonly strokeRate?: number;
   /** Stroke-cycle fraction at this frame, [0, 1), 0 = catch. */
@@ -236,6 +239,8 @@ export interface RideRemoteRowerSnapshot {
   readonly routeId: string;
   readonly distanceM: number;
   readonly speedMps: number;
+  /** #1418 (RR-20) FR3 — the way the boat moves along the route; unset = toward its end. */
+  readonly dir?: 1 | -1;
   readonly strokeRate?: number;
   readonly strokePhase?: number;
   readonly driveRatio?: number;
