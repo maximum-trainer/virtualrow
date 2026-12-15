@@ -43,6 +43,8 @@
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import LoadTodaysWorkoutButton from '$lib/ui/LoadTodaysWorkoutButton.svelte';
   import { decideAutoSeedAction } from '$lib/ui/demoWorkoutAutoSeed.svelte';
+  import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
+  import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
 
   const auth = getAuth();
   const services = getServices();
@@ -58,6 +60,11 @@
   // with a "start now with simple scenery" escape. A change of route drops
   // a held start.
   const startGate = new StartGate();
+  // Route status: how much of the selected course's scenery is real-world.
+  $effect(() => {
+    void sceneryStatusStore.load();
+  });
+
   $effect(() => {
     startGate.update(routes.selectedRouteEnrichmentLoading);
   });
@@ -164,6 +171,7 @@
     {@const route = routes.selectedRoute}
     {@const badge = geometryProvenanceBadge(routeGeometrySource(route))}
     {@const extNote = externalDistanceNote(route)}
+    {@const scenery = sceneryStatusStore.forRoute(route)}
     <div class="view-container view-container--routes">
       <div class="map-container">
         <RouteMap {route} />
@@ -244,6 +252,11 @@
               </span>
             {/if}
           </div>
+          {#if scenery}
+            <div class="route-scenery-status">
+              <SceneryStatusBadge status={scenery} detailed />
+            </div>
+          {/if}
           {#if geometryWarningNote(route)}
             <!-- #747 FR3: say which real line was refused, and why. -->
             <p class="route-geometry-warning" data-testid="route-geometry-warning">
