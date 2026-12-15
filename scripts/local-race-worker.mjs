@@ -19,6 +19,7 @@
 // No dev or production Worker or database is touched. docs/races.md has more.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -43,6 +44,13 @@ export function parseArgs(argv) {
 
 export const apiBase = (port) => `http://127.0.0.1:${port}`;
 export const appUrl = (port) => `http://localhost:${port}/virtualrow/app/`;
+
+/**
+ * #1461 — workers/api installs its own dependencies (its node_modules is not
+ * in git). True when wrangler is not there yet, so the runner installs first.
+ */
+export const workerDepsMissing = (workerDir, exists) =>
+  !exists(path.join(workerDir, 'node_modules', 'wrangler', 'package.json'));
 
 /** Local-only migrations: the top-level (non-env) config, `--local`. */
 export const migrateArgs = () => ['wrangler', 'd1', 'migrations', 'apply', 'virtualrow-dev', '--local'];
@@ -125,6 +133,11 @@ async function main() {
     process.exit(130);
   });
   try {
+    if (workerDepsMissing(WORKER_DIR, existsSync)) {
+      console.log('── 0/3 npm ci in workers/api (its dependencies are not installed yet)');
+      const r = spawnSync('npm', ['ci'], { cwd: WORKER_DIR, stdio: 'inherit', shell: IS_WINDOWS });
+      if (r.status !== 0) throw new Error(`npm ci in workers/api exited ${r.status}`);
+    }
     console.log('── 1/3 local D1 migrations (workers/api/.wrangler, --local)');
     run(migrateArgs(), { cwd: WORKER_DIR });
 

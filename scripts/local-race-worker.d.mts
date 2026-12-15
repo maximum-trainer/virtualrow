@@ -18,3 +18,4 @@ export function wranglerDevArgs(port: number, presenceKey: string): string[];
 export function appBuildEnv(workerPort: number, env?: Record<string, string | undefined>): Record<string, string | undefined>;
 export function specEnv(opts: RaceLocalOptions, outDir: string, env?: Record<string, string | undefined>): Record<string, string | undefined>;
 export function defaultOutDir(now?: Date): string;
+export function workerDepsMissing(workerDir: string, exists: (p: string) => boolean): boolean;
