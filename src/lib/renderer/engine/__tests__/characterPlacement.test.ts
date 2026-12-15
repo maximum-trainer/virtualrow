@@ -161,6 +161,25 @@ describe('characterPlacement', () => {
     expect(out.progress).toBeCloseTo(0.5, 5);
   });
 
+  // #1425 (RR-27) FR2 — a row begun part-way is placed that far on, the
+  // countdown included, in either direction.
+  describe('part-way starts (#1425)', () => {
+    it('holds the countdown at the offset and rows on from it', () => {
+      const curve = straightCurve();
+      const held = placeBoat(createPlacement(), curve, makeFrame({ holdBoat: true, distanceMeters: 0, startOffsetM: 270 }), 1000, 200);
+      expect(held.progress).toBeCloseTo(0.27, 5);
+      const rowed = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: 100, startOffsetM: 270 }), 1000, 200);
+      expect(rowed.progress).toBeCloseTo(0.37, 5);
+    });
+
+    it('a reverse part-way start sits that far back from the route end', () => {
+      const curve = straightCurve();
+      const out = placeBoat(createPlacement(), curve, makeFrame({ holdBoat: true, distanceMeters: 0, startDirection: -1, startOffsetM: 300 }), 1000, 200);
+      expect(out.progress).toBeCloseTo(0.7, 5);
+      expect(out.direction).toBe(-1);
+    });
+  });
+
   // Route-combination check (thread 12-13): reverse rows and finished
   // out-and-back rows placed the boat somewhere it never rowed.
   describe('reverse starts and finishes', () => {

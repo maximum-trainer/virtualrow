@@ -255,4 +255,15 @@ describe('RowHud on-water chip (#1145)', () => {
     const { queryByTestId } = render(RowHud, props());
     expect(queryByTestId('live-rowers-tile')).toBeNull();
   });
+
+  // #1425 (RR-27) FR4 — the pinned rower stays on the HUD.
+  it('shows the pinned rower and passes the pin control through', async () => {
+    const row = { playerId: 'p1', name: 'Sam W', routeM: 10, aheadM: 35, opposite: false, splitSPer500: 120, strokeRate: 24, closing: null, stale: false };
+    const onPinRower = vi.fn();
+    const { getByTestId } = render(RowHud, props({ liveRowers: [row], pinnedRowerId: 'p1', onPinRower }));
+    expect(getByTestId('live-rowers-pinned').textContent).toContain('Sam W');
+    await fireEvent.click(getByTestId('live-rowers-tile'));
+    await fireEvent.click(getByTestId('live-rowers-pin'));
+    expect(onPinRower).toHaveBeenCalledWith(null);
+  });
 });

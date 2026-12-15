@@ -248,3 +248,14 @@ describe('RowBreakdown force analysis (#1109)', () => {
     expect(screen.queryByTestId('technique-breakdown')).toBeNull();
   });
 });
+
+// #1425 (RR-27) FR3 — a row begun part-way says it is not a route record.
+describe('RowBreakdown part-way row (#1425)', () => {
+  it('says a part-way row is not a route record, and an ordinary row says nothing', () => {
+    const { unmount } = render(RowBreakdown, { session: session({ startOffsetM: 2_270 }) });
+    expect(screen.getByTestId('row-partway').textContent).toContain('not a route record');
+    unmount();
+    render(RowBreakdown, { session: session() });
+    expect(screen.queryByTestId('row-partway')).toBeNull();
+  });
+});

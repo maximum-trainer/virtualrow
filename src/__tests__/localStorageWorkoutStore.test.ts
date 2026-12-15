@@ -211,6 +211,16 @@ describe('localStorageWorkoutStore', () => {
     expect(best?.samples).toHaveLength(100);
   });
 
+  // #1425 (RR-27) FR3 — a row begun part-way is kept, but is no ghost.
+  it('keeps a part-way row but never offers it as the best ghost', async () => {
+    const samples: ActivitySample[] = Array.from({ length: 10 }, (_, i) => ({ t: i, distance: i * 3 }));
+    saveCompletedSession(USER, makeSession({ id: 'slow', averagePace: 150, samples }), { isDemo: false });
+    saveCompletedSession(USER, makeSession({ id: 'partway', averagePace: 100, samples, startOffsetM: 2_270 }), { isDemo: false });
+    await flushMicrotasks();
+    expect(loadSummaries(USER).find((s) => s.id === 'partway')?.startOffsetM).toBe(2_270);
+    expect((await loadBestSessionOnRoute(USER, 'r1'))?.id).toBe('slow');
+  });
+
   it('migrates 5 legacy sessions into summaries + stream records and removes the old key (AC3)', async () => {
     const legacy = Array.from({ length: 5 }, (_, i) =>
       makeSession({

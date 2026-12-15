@@ -70,6 +70,7 @@ import {
 } from './rideLoop';
 import type { RouteDirection } from './routeDirectionStore';
 import { testSeamsEnabled } from '../deployEnv';
+import { countsForRecords, remainingCourseM, startAlongside as alongsideStart } from '../domain/startAlongside';
 
 export type { RideFrame };
 
@@ -142,7 +143,7 @@ export interface RideSessionDeps {
     | 'setReversibleActive'
     | 'updateWorkoutProgress'
   > &
-    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection' | 'setRace'>>;
+    Partial<Pick<typeof workoutService, 'setEnrichmentSource' | 'setStartDirection' | 'setStartOffset' | 'setRace'>>;
   bluetoothService: RowerEventSource;
   /**
    * #1147 FR1 — the FTMS rower also takes Control Point commands: pause,
@@ -268,6 +269,15 @@ export class RideSessionStore {
    * length; direction only sets which way the boat first sets off.
    */
   direction = $state<RouteDirection>('forward');
+
+  /**
+   * #1425 (RR-27) FR2 — a row begun part-way ("Start alongside"): traversal
+   * metres already behind the boat at the first stroke. 0 = from the start.
+   */
+  startOffsetM = $state(0);
+
+  /** #1425 FR4 — the live rower pinned with "Row with" (or chosen to start alongside). */
+  pinnedPlayerId = $state<string | null>(null);
 
   /**
    * #955 D3 — the full ghost line-up committed by the route config dialog.
@@ -548,6 +558,8 @@ export class RideSessionStore {
   readonly completedSessionBest = $derived.by(() => {
     const completed = this.completedSession;
     if (!completed || !this.#auth.user || this.completedSessionWasDemo) return undefined;
+    // #1425 (RR-27) FR3 — a row begun part-way is not set against the route record.
+    if (!countsForRecords(completed)) return undefined;
     return bestPaceOnRoute(loadSessions(this.#auth.user.id), completed);
   });
 
@@ -742,6 +754,32 @@ export class RideSessionStore {
     this.direction = direction;
     // The recorded GPS trace starts where the boat does.
     this.#deps.workoutService.setStartDirection?.(direction === 'reverse' ? -1 : 1);
+    // An ordinary start is from the start of the course (#1425).
+    this.#setStartOffset(0);
+  }
+
+  /**
+   * #1425 (RR-27) FR2 — begin the next row 30 m behind a live rower, facing
+   * their way, and pin them (FR4). Refused during a challenge, which is
+   * scored on the whole course (FR3). Returns whether it took.
+   */
+  startAlongside(rower: { readonly playerId: string; readonly routeM: number; readonly dir?: 1 | -1 | undefined }, routeLengthM: number): boolean {
+    if (this.challengeInProgress !== null) return false;
+    const start = alongsideStart(rower, routeLengthM);
+    this.setDirection(start.direction === -1 ? 'reverse' : 'forward');
+    this.#setStartOffset(start.offsetM);
+    this.pinnedPlayerId = rower.playerId;
+    return true;
+  }
+
+  /** #1425 FR4 — pin a live rower ("Row with"), or unpin with null. */
+  pinRower(playerId: string | null): void {
+    this.pinnedPlayerId = playerId;
+  }
+
+  #setStartOffset(offsetM: number): void {
+    this.startOffsetM = offsetM > 0 ? offsetM : 0;
+    this.#deps.workoutService.setStartOffset?.(this.startOffsetM);
   }
 
   /** #955 D3 — commit the ghost slots from the config dialog. */
@@ -804,6 +842,9 @@ export class RideSessionStore {
     this.#strokeSeen = false;
     this.strokeAt = null;
     const completed = this.#deps.workoutService.endSession();
+    // #1425 — the next row starts from the start unless the dialog says otherwise.
+    this.#setStartOffset(0);
+    this.pinnedPlayerId = null;
     this.#ftmsControl((ftms) => ftms.stopRow?.());
     this.#session.currentWorkout.stop();
     const wasDemo = this.#session.isDemoMode;
@@ -964,6 +1005,10 @@ export class RideSessionStore {
       loop: this.effectiveLoop.enabled && !this.turnAround,
       // #955 FR4 — the route-config dialog's direction choice.
       startDirection: this.direction === 'reverse' ? -1 : 1,
+      // #1425 (RR-27) FR2 — a row begun part-way.
+      ...(this.startOffsetM > 0 ? { startOffsetM: this.startOffsetM } : {}),
+      // #1425 FR4 — "Row with": the engine shows this rower's chip at any distance.
+      ...(this.pinnedPlayerId !== null ? { pinnedPlayerId: this.pinnedPlayerId } : {}),
       // #1128 — pass PM5 stroke-data timings through to the engine so the
       // oar warp uses the rower's own drive/recovery ratio when available.
       // Absent on FTMS; the engine falls back to a rate curve then.
@@ -1062,7 +1107,8 @@ export class RideSessionStore {
     const routeDistanceMeters = route.distance * 1000;
     const loop = this.effectiveLoop;
 
-    const targetMeters = finishDistanceMeters(loop, routeDistanceMeters);
+    // #1425 (RR-27) — a row begun part-way finishes at the end of the course.
+    const targetMeters = finishDistanceMeters(loop, remainingCourseM(routeDistanceMeters, this.startOffsetM));
     const targetSeconds = finishTimeSeconds(loop);
     const distanceMeters = latest.d as number;
     const elapsedSeconds = (latest.t as number) ?? (latestSession?.duration ?? 0);

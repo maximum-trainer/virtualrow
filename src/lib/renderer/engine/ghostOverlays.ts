@@ -174,6 +174,8 @@ export const createGhostOverlays = (deps: GhostOverlaysDeps) => {
           aheadMeters: (src.distanceM - boatPlacement.progress * telemetry.route.totalDistance) * boatPlacement.direction,
           alpha: src.alpha,
           ...(src.colour ? { colour: src.colour } : {}),
+          // #1425 (RR-27) FR4 — "Row with" shows this rower's chip at any distance.
+          pinned: rideFrame?.pinnedPlayerId === src.playerId,
           viewProj,
           width,
           height,

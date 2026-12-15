@@ -15,14 +15,31 @@
     colours?: ReadonlyMap<string, string>;
     /** FR5 — "Sam W joined, 1.2 km ahead", or null. */
     note?: string | null;
+    /** #1425 (RR-27) FR4 — the rower pinned with "Row with". */
+    pinnedId?: string | null;
+    /** #1425 FR4 — pin a rower, or unpin with null. Omitted hides "Row with". */
+    onPin?: ((playerId: string | null) => void) | undefined;
   }
 
-  let { rows, colours = new Map(), note = null }: Props = $props();
+  let { rows, colours = new Map(), note = null, pinnedId = null, onPin }: Props = $props();
   let open = $state(false);
+  const pinned = $derived(pinnedId === null ? null : (rows.find((r) => r.playerId === pinnedId) ?? null));
 </script>
 
 {#if rows.length > 0}
   <div class="live-rowers" data-testid="live-rowers">
+    {#if pinned}
+      <!-- #1425 (RR-27) FR4 — the pinned rower's gap, split and rate stay on the HUD. -->
+      <p class="live-rowers-pinned" data-testid="live-rowers-pinned">
+        <span
+          class="live-rowers-swatch"
+          style:background={colours.get(pinned.playerId) ?? '#94a3b8'}
+          aria-hidden="true"
+        ></span>
+        <strong>{pinned.name}</strong>
+        {gapText(pinned.aheadM)} · {splitText(pinned.splitSPer500)}{pinned.strokeRate === null ? '' : ` · ${Math.round(pinned.strokeRate)} spm`}
+      </p>
+    {/if}
     <button
       type="button"
       class="live-rowers-tile"
@@ -51,6 +68,17 @@
             </span>
             {#if row.closing}
               <span class="live-rowers-closing" data-testid="live-rowers-closing">{closingText(row.closing)}</span>
+            {/if}
+            {#if onPin}
+              <button
+                type="button"
+                class="live-rowers-pin"
+                data-testid="live-rowers-pin"
+                aria-pressed={pinnedId === row.playerId}
+                onclick={() => onPin(pinnedId === row.playerId ? null : row.playerId)}
+              >
+                {pinnedId === row.playerId ? 'Unpin' : 'Row with'}
+              </button>
             {/if}
           </li>
         {/each}
@@ -123,6 +151,31 @@
     grid-column: 2 / 4;
     opacity: 0.85;
     font-variant-numeric: tabular-nums;
+  }
+  .live-rowers-pinned {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 0.25rem;
+    padding: 0.15rem 0.7rem;
+    width: fit-content;
+    border-radius: 999px;
+    background: rgb(10 14 20 / 78%);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .live-rowers-pin {
+    grid-column: 3;
+    justify-self: end;
+    padding: 0.05rem 0.5rem;
+    border: 1px solid rgb(255 255 255 / 35%);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.72rem;
+    cursor: pointer;
   }
   .live-rowers-note {
     margin: 0 auto 0.3rem;
