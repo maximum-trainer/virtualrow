@@ -146,6 +146,44 @@ jobs:
             echo "::error::Healthcheck did not return ok:true"
             exit 1
           }
+      - name: Curl /api/presence/counts (#438 AC15)
+        run: |
+          # Live rowers: the public counts must answer 200 with a JSON body.
+          url="${{ steps.url.outputs.url }}/api/presence/counts"
+          echo "GET $url"
+          code=$(curl -sS -o /tmp/counts.json -w "%{http_code}" --retry 3 --retry-delay 5 "$url")
+          echo "HTTP $code: $(head -c 300 /tmp/counts.json)"
+          if [ "$code" != "200" ]; then
+            echo "::error::/api/presence/counts returned HTTP $code"
+            exit 1
+          fi
+          node -e 'JSON.parse(require("fs").readFileSync("/tmp/counts.json","utf8"))' || {
+            echo "::error::/api/presence/counts did not return JSON"
+            exit 1
+          }
+      - name: Check the presence key is set (#438 AC15)
+        run: |
+          # A socket upgrade with no token: 401 means PRESENCE_ID_KEY is set
+          # (the Worker got as far as sign-in); 503 presence-disabled means
+          # the Worker secret is missing. Like a missing CLOUDFLARE_API_TOKEN,
+          # that is reported as skipped, not failed.
+          url="${{ steps.url.outputs.url }}/api/presence/ws/health-check"
+          code=$(curl -sS -o /tmp/ws.json -w "%{http_code}" -H "Upgrade: websocket" "$url")
+          echo "HTTP $code: $(head -c 300 /tmp/ws.json)"
+          if [ "$code" = "401" ]; then
+            echo "✅ Live rowers enabled (PRESENCE_ID_KEY set)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$code" = "503" ] && grep -q 'presence-disabled' /tmp/ws.json; then
+            {
+              echo "## ⏭️ Live rowers skipped"
+              echo ""
+              echo "\`PRESENCE_ID_KEY\` is not set on this Worker, so live rowers are off."
+              echo "Set it with \`npx wrangler secret put PRESENCE_ID_KEY --env ${{ steps.env.outputs.wrangler_env }}\` (docs/d1.md)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::PRESENCE_ID_KEY not set: live rowers skipped"
+          else
+            echo "::error::Unexpected answer from the presence socket: HTTP $code"
+            exit 1
+          fi
 
   scheduled-healthcheck:
     needs: check-secrets
