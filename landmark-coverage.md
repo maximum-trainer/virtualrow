@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 42 authored, 422 typed, 458 generic, 857 missing.
+Totals: 49 authored, 544 typed, 651 generic, 1122 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
@@ -49,22 +49,22 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 43 | Wien Regattastrecke Neue Donau 1km | 0 | 0 | 0 | 34 |
 | 44 | Carnegie Lake 1k | 0 | 0 | 0 | 0 |
 | 47 | Potomac R - Scullers Head | 0 | 2 | 5 | 3 |
-| 48 | Potomac R - Key to 14th St | no bundle or no coverage yet | | | |
+| 48 | Potomac R - Key to 14th St | 0 | 0 | 2 | 3 |
 | 49 | Potomac R - 14th St to Key | 0 | 2 | 6 | 5 |
 | 50 | Prygl 6k | 0 | 0 | 1 | 0 |
 | 51 | Uherské Hradiště | 0 | 1 | 7 | 9 |
 | 53 | Kalfje - Hoop | 0 | 3 | 2 | 48 |
 | 56 | WRMR - NBP | 0 | 0 | 0 | 0 |
 | 57 | Head of Prague | 1 | 129 | 29 | 46 |
-| 58 | Hodonin 1k | no bundle or no coverage yet | | | |
+| 58 | Hodonin 1k | 0 | 1 | 1 | 0 |
 | 61 | HOCR Rev C - HOCR with gates | 3 | 9 | 25 | 2 |
 | 66 | Charles River GPS Speed Order - DeWolfe to Soldiers Field | 3 | 12 | 25 | 1 |
 | 67 | Lake Quinsigamond - South Cove to DRC Docks | 1 | 0 | 4 | 0 |
 | 69 | DRC to Regatta Point Sprint - DRC to Regatta Pt Sprint | 1 | 0 | 2 | 0 |
 | 71 | NBP 1K Sprint - Rev B - NBP 1K Sprint | 0 | 1 | 0 | 0 |
-| 72 | NBP 2K Sprint | no bundle or no coverage yet | | | |
+| 72 | NBP 2K Sprint | 0 | 0 | 0 | 0 |
 | 73 | Battle of the Bridges | 0 | 3 | 6 | 2 |
-| 78 | Griggs Reservoir - Bridge to Bridge | no bundle or no coverage yet | | | |
+| 78 | Griggs Reservoir - Bridge to Bridge | 0 | 0 | 3 | 3 |
 | 79 | Griggs Reservoir - Timmy to SBC 7k | 0 | 0 | 1 | 0 |
 | 80 | Griggs Reservoir - Speakmon Regatta | 0 | 0 | 1 | 0 |
 | 84 | Foster City Lagoon - Head of the Lagoon | 0 | 1 | 4 | 0 |
@@ -83,13 +83,13 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 106 | HOTS Stake Race A - HOTS Stake Race | 0 | 0 | 1 | 0 |
 | 107 | Schuylkill River Sprint | 1 | 2 | 5 | 16 |
 | 109 | HOTS Stake Race Rev B | 0 | 0 | 1 | 0 |
-| 114 | Head of the Cuyahoga | no bundle or no coverage yet | | | |
+| 114 | Head of the Cuyahoga | 0 | 11 | 10 | 1 |
 | 115 | LOL! - Lake Quinsigamond - Lap of the Lake | 1 | 1 | 5 | 0 |
 | 116 | 2K - Lake Quinsigamond - 2K Classic | 3 | 0 | 2 | 0 |
 | 117 | 500M - Lake Quinsigmond - 500M | 1 | 0 | 0 | 0 |
 | 123 | Hamburg - Fari 4200 Rev A | 1 | 22 | 22 | 130 |
 | 124 | Hamburg - Fari 7500 Rev A | 1 | 4 | 9 | 187 |
-| 125 | Cambridge - Head of the Q | no bundle or no coverage yet | | | |
+| 125 | Cambridge - Head of the Q | 0 | 1 | 10 | 1 |
 | 126 | Head of the Pond - Rev A | 0 | 0 | 0 | 0 |
 | 140 | Alphen aan den Rijn - Aarkanaal | 0 | 3 | 0 | 6 |
 | 141 | House of Wines | 0 | 6 | 20 | 3 |
@@ -99,7 +99,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 147 | Thyro Andersom | 0 | 1 | 1 | 2 |
 | 149 | Thyro - Titanenbokaal | 1 | 0 | 0 | 0 |
 | 150 | Thyro Oefenbaantje | no bundle or no coverage yet | | | |
-| 153 | CharlesSkiff - Rev 4 | no bundle or no coverage yet | | | |
+| 153 | CharlesSkiff - Rev 4 | 3 | 10 | 21 | 2 |
 | 154 | Head of the Red | 0 | 0 | 1 | 0 |
 | 156 | Mini-HOTR | 0 | 0 | 1 | 0 |
 | 163 | Kief-Race | 0 | 0 | 0 | 1 |
@@ -127,7 +127,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 194 | Tyne LDS/SBH | 0 | 4 | 5 | 4 |
 | 195 | Wansbeck LDS and SBH 2024 | 0 | 0 | 2 | 0 |
 | 196 | Wansbeck LDS/SBH 2024 - Wansbeck LDS and SBH 2024 | 0 | 0 | 2 | 0 |
-| 197 | Head of the Schuylkill | no bundle or no coverage yet | | | |
+| 197 | Head of the Schuylkill | 1 | 8 | 7 | 21 |
 | 198 | Head of the Schuylkill | 1 | 8 | 8 | 14 |
 | 199 | Head of the Schuylkill | 1 | 7 | 9 | 11 |
 | 202 | DDS Trial 4k | 0 | 3 | 4 | 13 |
@@ -145,42 +145,42 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 218 | Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
 | 219 | Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
 | 227 | Seekonk R TOTS TT - TOTS TT | 0 | 0 | 0 | 0 |
-| 228 | Seekonk R - TOTS II Course | no bundle or no coverage yet | | | |
+| 228 | Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
 | 229 | Seekonk R - TOTS II Course | 0 | 0 | 1 | 0 |
-| 230 | Seekonk R - TOTS TT | no bundle or no coverage yet | | | |
-| 231 | Seekonk R - TOTS TT | no bundle or no coverage yet | | | |
-| 232 | HOTS Red Bridge to 18 to Red Bridge - Untitled project | no bundle or no coverage yet | | | |
-| 233 | HOTS Stake race Aug 9 - Untitled project | no bundle or no coverage yet | | | |
+| 230 | Seekonk R - TOTS TT | 0 | 0 | 1 | 0 |
+| 231 | Seekonk R - TOTS TT | 0 | 0 | 1 | 0 |
+| 232 | HOTS Red Bridge to 18 to Red Bridge - Untitled project | 0 | 0 | 1 | 0 |
+| 233 | HOTS Stake race Aug 9 - Untitled project | 0 | 0 | 1 | 0 |
 | 234 | HOTS Stake Race 8 2025 - Untitled project | 0 | 0 | 1 | 0 |
-| 236 | Tiber Upstream - Head of the Charles | no bundle or no coverage yet | | | |
-| 237 | Tiber Upstream - Head of the Lake | no bundle or no coverage yet | | | |
-| 238 | Tiber Upstream - Tail of the Lake | no bundle or no coverage yet | | | |
-| 243 | River Tiber above the dam - Tiber Upstream Practice | no bundle or no coverage yet | | | |
-| 245 | Seekonk NBC-RR-Pawtucket-NBC - Seekonk | no bundle or no coverage yet | | | |
-| 246 | Gingerbread HOTS Duplicate | no bundle or no coverage yet | | | |
-| 247 | Gingerbread HOTS Duplicate | no bundle or no coverage yet | | | |
-| 248 | Seekonk R - Gingerbread HOTS | no bundle or no coverage yet | | | |
-| 252 | Muskoka Fall Classic | no bundle or no coverage yet | | | |
-| 254 | Turin Silver Skiff Modded | no bundle or no coverage yet | | | |
-| 256 | Seekonk R - TOTS | no bundle or no coverage yet | | | |
-| 257 | LaSalle Rowing Club course | no bundle or no coverage yet | | | |
-| 258 | Rijnland 10km Challenge | no bundle or no coverage yet | | | |
-| 259 | Oakland Estuary - Head of the Estuary | no bundle or no coverage yet | | | |
-| 260 | Nottingham Head | no bundle or no coverage yet | | | |
-| 261 | Isle of Ely Head | no bundle or no coverage yet | | | |
-| 262 | Rijnland Vliethead 6km | no bundle or no coverage yet | | | |
-| 263 | Nieuwjaarswedstrijd - Rijnland Nieuwjaarswedstrijd 5km | no bundle or no coverage yet | | | |
-| 264 | Kerstwedstrijd - Rijnland Kerstwedstrijd 4km | no bundle or no coverage yet | | | |
-| 265 | Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km | no bundle or no coverage yet | | | |
-| 266 | Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7 | no bundle or no coverage yet | | | |
-| 267 | Winter01 - Winter | no bundle or no coverage yet | | | |
-| 268 | Winter_02 - Winter | no bundle or no coverage yet | | | |
-| 269 | D'Inverno sul Po - Winter | no bundle or no coverage yet | | | |
-| 270 | D'Inverno sul Po EXT - Winter | no bundle or no coverage yet | | | |
-| 271 | TWW 4K korte start - Twentsche Winter Wedstrijden (4 km) - Courses | no bundle or no coverage yet | | | |
-| 272 | Thyro 2k - Voorbij Zwaaikom tot Lonnekerspoorbrug - Thyro 2k - Zwaaikom - Lonnekerspoorbrug | no bundle or no coverage yet | | | |
-| 273 | Twentekanaal 1km | no bundle or no coverage yet | | | |
-| 276 | 2026 RCRC Gold Skiff V2 | no bundle or no coverage yet | | | |
+| 236 | Tiber Upstream - Head of the Charles | 3 | 10 | 26 | 1 |
+| 237 | Tiber Upstream - Head of the Lake | 0 | 6 | 16 | 2 |
+| 238 | Tiber Upstream - Tail of the Lake | 0 | 0 | 5 | 0 |
+| 243 | River Tiber above the dam - Tiber Upstream Practice | 0 | 0 | 0 | 0 |
+| 245 | Seekonk NBC-RR-Pawtucket-NBC - Seekonk | 0 | 0 | 1 | 0 |
+| 246 | Gingerbread HOTS Duplicate | 0 | 0 | 2 | 0 |
+| 247 | Gingerbread HOTS Duplicate | 0 | 0 | 2 | 0 |
+| 248 | Seekonk R - Gingerbread HOTS | 0 | 0 | 2 | 0 |
+| 252 | Muskoka Fall Classic | 0 | 0 | 1 | 0 |
+| 254 | Turin Silver Skiff Modded | 0 | 14 | 10 | 11 |
+| 256 | Seekonk R - TOTS | 0 | 0 | 1 | 0 |
+| 257 | LaSalle Rowing Club course | 0 | 0 | 0 | 0 |
+| 258 | Rijnland 10km Challenge | 0 | 0 | 1 | 6 |
+| 259 | Oakland Estuary - Head of the Estuary | 0 | 2 | 20 | 25 |
+| 260 | Nottingham Head | 0 | 4 | 10 | 24 |
+| 261 | Isle of Ely Head | 0 | 1 | 1 | 0 |
+| 262 | Rijnland Vliethead 6km | 0 | 0 | 1 | 8 |
+| 263 | Nieuwjaarswedstrijd - Rijnland Nieuwjaarswedstrijd 5km | 0 | 0 | 1 | 6 |
+| 264 | Kerstwedstrijd - Rijnland Kerstwedstrijd 4km | 0 | 0 | 1 | 3 |
+| 265 | Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km | 0 | 0 | 1 | 3 |
+| 266 | Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7 | 0 | 0 | 1 | 3 |
+| 267 | Winter01 - Winter | 0 | 17 | 10 | 25 |
+| 268 | Winter_02 - Winter | 0 | 7 | 0 | 51 |
+| 269 | D'Inverno sul Po - Winter | 0 | 8 | 7 | 34 |
+| 270 | D'Inverno sul Po EXT - Winter | 0 | 16 | 10 | 29 |
+| 271 | TWW 4K korte start - Twentsche Winter Wedstrijden (4 km) - Courses | 0 | 4 | 3 | 1 |
+| 272 | Thyro 2k - Voorbij Zwaaikom tot Lonnekerspoorbrug - Thyro 2k - Zwaaikom - Lonnekerspoorbrug | 0 | 1 | 1 | 2 |
+| 273 | Twentekanaal 1km | 0 | 1 | 0 | 0 |
+| 276 | 2026 RCRC Gold Skiff V2 | 0 | 0 | 0 | 0 |
 
 ## 1 Quinsig South to North
 
@@ -824,6 +824,16 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 5115 | tall-building | John F. Kennedy Center for the Performing Arts | typed | d-osm-residential-large | 0 |
 | 5448 | bridge | Theodore Roosevelt Memorial Bridge | generic | c10-bridge-cable-stayed |  |
 
+## 48 Potomac R - Key to 14th St
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 69 | bridge | Theodore Roosevelt Memorial Bridge | generic | c10-bridge-cable-stayed |  |
+| 731 | historic | Arlington Memorial Bridge | missing |  |  |
+| 738 | bridge | Arlington Memorial Bridge | generic | c10-bridge-cable-stayed |  |
+| 1706 | historic | Lyndon B. Johnson Memorial | missing |  |  |
+| 2134 | historic | Navy – Merchant Marine Memorial | missing |  |  |
+
 ## 49 Potomac R - 14th St to Key
 
 | m along | kind | name | quality | model | height error m |
@@ -1138,6 +1148,13 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4919 | bridge | Železniční most | typed | c03-bridge-truss-steel |  |
 | 5007 | historic | node/13471012324 | missing |  |  |
 
+## 58 Hodonin 1k
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 998 | historic | node/8518526620 | typed | d-osm-residential-small | 0.3 |
+| 998 | rowing-club | Veslařský klub Hodonín | generic | d-osm-residential-small |  |
+
 ## 61 HOCR Rev C - HOCR with gates
 
 | m along | kind | name | quality | model | height error m |
@@ -1267,6 +1284,17 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 4992 | attraction | Venice Theatre/Orage Blossom Garage | generic | d-osm-residential-small |  |
 | 4998 | bridge | Tamiami Trail | generic | c02-bridge-road-concrete |  |
 | 5006 | tower | way/974781775 | generic | d-osm-residential-small |  |
+
+## 78 Griggs Reservoir - Bridge to Bridge
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 42 | bridge | Hayden Run Road | generic | c02-bridge-road-concrete |  |
+| 379 | tower | node/1835556290 | missing |  |  |
+| 436 | tower | node/12532201175 | missing |  |  |
+| 443 | tower | node/12532201174 | missing |  |  |
+| 1523 | worship | 58 Partners Foundation Church | generic | d-osm-residential-small |  |
+| 4418 | bridge | Fishinger Road | generic | c02-bridge-road-concrete |  |
 
 ## 79 Griggs Reservoir - Timmy to SBC 7k
 
@@ -1454,6 +1482,33 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 2412 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 114 Head of the Cuyahoga
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | bridge | Willow Industrial Track | typed | c05-bridge-bascule |  |
+| 58 | bridge | Newburgh and South Shore Railroad | generic | c02-bridge-road-concrete |  |
+| 1737 | bridge | West 3rd Street | generic | c02-bridge-road-concrete |  |
+| 2115 | worship | way/258582226 | generic | d-osm-residential-small |  |
+| 2221 | bridge | Innerbelt | generic | c10-bridge-cable-stayed |  |
+| 2262 | bridge | Innerbelt | generic | c02-bridge-road-concrete |  |
+| 2602 | bridge | NYC Clark Branch | generic | c02-bridge-road-concrete |  |
+| 2689 | bridge | way/1022131218 | typed | c06-bridge-foot-suspension |  |
+| 2748 | bridge | Hope Memorial Bridge | generic | c09-bridge-suspension-road |  |
+| 3364 | tall-building | Jack South Garage | typed | d-osm-residential-large | 0 |
+| 3490 | tall-building | relation/5410740 | typed | d-osm-commercial-large | 0 |
+| 3756 | tall-building | Carl B. Stokes Federal Courthouse | generic | d-osm-residential-large | 52 |
+| 3884 | bridge | New York Central Vertical Lift Bridge 2 | typed | c07-bridge-dutch-lift |  |
+| 3909 | historic | Flats Interlocking Tower | typed | d-osm-residential-small | 0 |
+| 4044 | historic | node/11943201631 | missing |  |  |
+| 4083 | bridge | Cleveland Union Terminal Viaduct | generic | c09-bridge-suspension-road |  |
+| 4163 | bridge | Red Line | typed | c04-bridge-rail-girder |  |
+| 4172 | bridge | Flats Industrial Railroad Bridge | typed | c04-bridge-rail-girder |  |
+| 4682 | bridge | Columbus Road | typed | c07-bridge-dutch-lift |  |
+| 4753 | bridge | Cleveland Union Terminal Viaduct | typed | c03-bridge-truss-steel |  |
+| 4913 | tall-building | Riverview Tower | typed | d-osm-apartments-large | 0 |
+| 4921 | rowing-club | Cleveland Rowing Foundation | generic | d-osm-residential-small |  |
 
 ## 115 LOL! - Lake Quinsigamond - Lap of the Lake
 
@@ -1869,6 +1924,23 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 8213 | rowing-club | Ruder-Club Favorite Hammonia | missing |  |  |
 | 8213 | rowing-club | Der Hamburger und Germania Ruder Club | missing |  |  |
 
+## 125 Cambridge - Head of the Q
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 0 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 16 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 37 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 166 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 876 | historic | Cambridge Cemetery | missing |  |  |
+| 1272 | boathouse | way/29923942 | generic | d-osm-residential-small |  |
+| 1314 | rowing-club | Henderson Boathouse | generic | d-osm-residential-small |  |
+| 2093 | bridge | way/850101036 | typed | c06-bridge-foot-suspension |  |
+| 2244 | tower | node/11902540513 | generic | d-osm-residential-small |  |
+| 3303 | bridge | North Beacon Street | generic | c02-bridge-road-concrete |  |
+| 3303 | worship | way/29857386 | generic | d-osm-residential-small |  |
+
 ## 140 Alphen aan den Rijn - Aarkanaal
 
 | m along | kind | name | quality | model | height error m |
@@ -1991,6 +2063,47 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 27 | rowing-club | E.R.V. Thyro | authored | r-146-thyro-boathouse |  |
+
+## 153 CharlesSkiff - Rev 4
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 540 | rowing-club | Henderson Boathouse | generic | d-osm-residential-small |  |
+| 587 | boathouse | way/29923942 | generic | d-osm-residential-small |  |
+| 1630 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 2802 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
+| 3017 | bridge | way/1199337395 | typed | c06-bridge-foot-suspension |  |
+| 3493 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
+| 3600 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
+| 3632 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
+| 3797 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
+| 3880 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 4222 | bridge | River Street | generic | c02-bridge-road-concrete |  |
+| 4306 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 4872 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
+| 5055 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 5204 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 5267 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 5500 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
+| 5530 | historic | Ghost Bike Memorial - Marcia Diehl | typed | d-osm-apartments-small |  |
+| 5551 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
+| 5554 | bridge | way/759650246 | typed | c06-bridge-foot-suspension |  |
+| 5899 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 6082 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
+| 6378 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
+| 6382 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
+| 6392 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
+| 6719 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
+| 6792 | bridge | John F. Kennedy Street | generic | c02-bridge-road-concrete |  |
+| 7046 | historic | node/13652125619 | missing |  |  |
+| 7169 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
+| 7488 | historic | Longfellow Park | generic | d-osm-residential-small |  |
+| 7538 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
+| 7971 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 7975 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 8025 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 8041 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 8874 | historic | Cambridge Cemetery | missing |  |  |
 
 ## 154 Head of the Red
 
@@ -2239,6 +2352,48 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 1293 | bridge | West Ford Road | generic | c02-bridge-road-concrete |  |
 | 1567 | rowing-club | Rowing Club | generic | d-osm-residential-small |  |
+
+## 197 Head of the Schuylkill
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Robert Cornelius Memorial | missing |  |  |
+| 0 | historic | Elisha Kent Kane Memorial | missing |  |  |
+| 0 | historic | Gen. George G. Meade Memorial | missing |  |  |
+| 0 | historic | John Francis Marion Memorial | missing |  |  |
+| 0 | historic | Alexander I. Zelenetskii Memorial | missing |  |  |
+| 0 | historic | Henry Charles Lea Memorial | missing |  |  |
+| 0 | historic | Harry Kalas Memorial | missing |  |  |
+| 0 | historic | Laurel Hill Cemetery | missing |  |  |
+| 33 | historic | node/6254065799 | missing |  |  |
+| 111 | historic | Berwind Memorial | missing |  |  |
+| 124 | historic | Widener Family Memorial | missing |  |  |
+| 127 | historic | Gen. Robert Patterson Memorial | missing |  |  |
+| 185 | historic | node/4860593797 | generic | d-osm-residential-small |  |
+| 198 | historic | Charles Brockden Brown Monument | generic | d-osm-residential-small |  |
+| 295 | historic | William J. Mullen Memorial | missing |  |  |
+| 350 | historic | Charles E. Vansant Memorial | missing |  |  |
+| 426 | historic | Gen. John Clifford Pemberton Memorial | missing |  |  |
+| 436 | historic | Helena Schaaff Saunders Memorial | missing |  |  |
+| 786 | bridge | Greenland Drive | authored | r-107-strawberry-mansion-bridge |  |
+| 1188 | historic | Laurel Hill Mansion | generic | d-osm-residential-small |  |
+| 1637 | historic | Ormiston Mansion | generic | d-osm-residential-small |  |
+| 1777 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
+| 1914 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
+| 2003 | historic | John B. Kelly | missing |  |  |
+| 2177 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
+| 2569 | historic | George and Meta Conor-Wood Memorial | missing |  |  |
+| 2829 | historic | Cedar Grove | typed | d-osm-residential-medium | 0 |
+| 3147 | historic | Sweetbriar Mansion | typed | d-osm-residential-medium | 0 |
+| 3476 | historic | The Cliffs | typed | d-osm-house-small |  |
+| 3496 | historic | Letitia Street House | typed | d-osm-residential-medium | 0 |
+| 3668 | bridge | Northeast Corridor | typed | c04-bridge-rail-girder |  |
+| 3672 | attraction | Pennsylvania Railroad, Connecting Railway Bridge | missing |  |  |
+| 3805 | bridge | West Girard Avenue | typed | c04-bridge-rail-girder |  |
+| 3895 | attraction | WildWorks Ropes Course | generic | d-osm-residential-small |  |
+| 4036 | historic | Sedgley Porter House | generic | d-osm-residential-small |  |
+| 4038 | historic | James A. Garfield Monument | missing |  |  |
+| 4091 | historic | Ellen Phillips Samuel Memorial | missing |  |  |
 
 ## 198 Head of the Schuylkill
 
@@ -2489,15 +2644,637 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 4435 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
 
+## 228 Seekonk R - TOTS II Course
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4317 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
 ## 229 Seekonk R - TOTS II Course
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 4472 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
 
+## 230 Seekonk R - TOTS TT
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4317 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 231 Seekonk R - TOTS TT
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4317 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 232 HOTS Red Bridge to 18 to Red Bridge - Untitled project
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 3459 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 233 HOTS Stake race Aug 9 - Untitled project
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4784 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
 ## 234 HOTS Stake Race 8 2025 - Untitled project
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 4791 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 236 Tiber Upstream - Head of the Charles
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Free at Last | generic | d-osm-residential-small | 0.3 |
+| 0 | rowing-club | DeWolfe Boathouse | generic | d-osm-residential-medium | 0 |
+| 0 | tall-building | Education School Tower | generic | d-osm-residential-large | 0 |
+| 0 | tall-building | way/485223503 | generic | d-osm-residential-large | 0 |
+| 0 | worship | Marsh Chapel | typed | d-osm-church-small |  |
+| 14 | historic | Ghost Bike Memorial - John H. Corcoran | generic | d-osm-residential-medium | 0 |
+| 185 | boathouse | Boston University Sailing Pavilion | generic | d-osm-residential-small | 0.3 |
+| 220 | bridge | Boston University Bridge | generic | c02-bridge-road-concrete |  |
+| 495 | historic | Christopher Weigl | generic | d-osm-residential-large | 0 |
+| 594 | tall-building | Boston University Student Village | generic | d-osm-residential-large | 0 |
+| 731 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
+| 997 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 1165 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 1236 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 1405 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 1440 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
+| 1469 | historic | Ghost Bike Memorial - Marcia Diehl | typed | d-osm-apartments-small |  |
+| 1491 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
+| 1495 | bridge | way/759650246 | typed | c06-bridge-foot-suspension |  |
+| 1842 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 1893 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
+| 2049 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
+| 2103 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
+| 2118 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
+| 2190 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
+| 2302 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
+| 2318 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
+| 2337 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
+| 2682 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
+| 2767 | bridge | John F. Kennedy Street | generic | c02-bridge-road-concrete |  |
+| 2956 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
+| 3170 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
+| 3463 | historic | Longfellow Park | generic | d-osm-residential-small |  |
+| 3490 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
+| 3963 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 3966 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 4002 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 4022 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 4151 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 4806 | historic | Cambridge Cemetery | missing |  |  |
+
+## 237 Tiber Upstream - Head of the Lake
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 71 | rowing-club | College Club Seattle | generic | d-osm-residential-small |  |
+| 341 | historic | MV Skansonia | generic | d-osm-residential-small |  |
+| 386 | bridge | Ship Canal Bridge | generic | c09-bridge-suspension-road |  |
+| 523 | bridge | Ship Canal Bridge | typed | c03-bridge-truss-steel |  |
+| 585 | rowing-club | George Pocock Memorial Rowing Center | generic | d-osm-residential-small |  |
+| 591 | boathouse | George Pocock Memorial Rowing Center | generic | d-osm-residential-medium | 0 |
+| 621 | tower | way/1306030748 | generic | d-osm-residential-small |  |
+| 644 | bridge | University Bridge | generic | c02-bridge-road-concrete |  |
+| 688 | boathouse | way/615156114 | generic | d-osm-residential-small | 0.3 |
+| 710 | boathouse | way/615156118 | generic | d-osm-residential-small | 0.3 |
+| 723 | boathouse | way/615156117 | generic | d-osm-residential-small | 0.3 |
+| 755 | boathouse | way/615156112 | generic | d-osm-residential-small |  |
+| 794 | boathouse | way/1019086555 | generic | d-osm-residential-small | 0.3 |
+| 801 | boathouse | way/615156110 | generic | d-osm-residential-small | 0.3 |
+| 831 | boathouse | way/1019086553 | generic | d-osm-residential-small | 0.3 |
+| 1187 | boathouse | way/615156126 | generic | d-osm-residential-small |  |
+| 1670 | historic | node/12066217925 | typed | d-osm-residential-medium | 0 |
+| 1765 | historic | way/1302852423 | missing |  |  |
+| 1948 | historic | Montlake Cut | missing |  |  |
+| 1958 | historic | way/1302852422 | typed | d-osm-house-small |  |
+| 2006 | tower | way/1042661239 | typed | d-osm-residential-medium | 0 |
+| 2015 | bridge | Montlake Bridge | typed | c05-bridge-bascule |  |
+| 2025 | tower | way/696555500 | typed | d-osm-residential-medium | 0 |
+| 2356 | historic | Canoe House | generic | d-osm-residential-small |  |
+
+## 238 Tiber Upstream - Tail of the Lake
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | boathouse | way/194311350 | generic | d-osm-residential-small |  |
+| 204 | rowing-club | Lake Union Crew | generic | d-osm-residential-small |  |
+| 754 | tower | way/425465783 | generic | d-osm-residential-small |  |
+| 754 | tower | way/449626310 | generic | d-osm-residential-small |  |
+| 754 | tower | way/449626314 | generic | d-osm-residential-small |  |
+
+## 245 Seekonk NBC-RR-Pawtucket-NBC - Seekonk
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 344 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 246 Gingerbread HOTS Duplicate
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 194 | bridge | way/1416654984 | generic | c02-bridge-road-concrete |  |
+| 999 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 247 Gingerbread HOTS Duplicate
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 194 | bridge | way/1416654984 | generic | c02-bridge-road-concrete |  |
+| 999 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 248 Seekonk R - Gingerbread HOTS
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 194 | bridge | way/1416654984 | generic | c02-bridge-road-concrete |  |
+| 999 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 252 Muskoka Fall Classic
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 959 | bridge | Highway 11 | generic | c02-bridge-road-concrete |  |
+
+## 254 Turin Silver Skiff Modded
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Umberto Cagni | generic | d-osm-residential-small | 0.3 |
+| 0 | rowing-club | Canottieri Armida | generic | d-osm-residential-small |  |
+| 230 | worship | Cappella di Santa Chiara | typed | d-osm-church-small |  |
+| 443 | worship | way/1536011943 | typed | d-osm-church-small |  |
+| 1023 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
+| 1123 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
+| 1200 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
+| 1210 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
+| 1630 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 1820 | worship | Chiesa di San Giovanni Battista | typed | d-osm-church-small |  |
+| 2139 | historic | All'Esercito Polacco | missing |  |  |
+| 2222 | historic | node/10142667877 | missing |  |  |
+| 2318 | historic | node/11029492150 | typed | d-osm-church-small |  |
+| 2770 | historic | Autiere d'Italia | missing |  |  |
+| 2923 | tall-building | way/660934943 | typed | d-osm-residential-large | 0 |
+| 2969 | tall-building | way/660934944 | typed | d-osm-residential-large | 0 |
+| 3101 | historic | Colonna del Centenario | missing |  |  |
+| 3451 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
+| 6121 | worship | Parrocchia Fioccardo | typed | d-osm-church-small |  |
+| 8955 | historic | Lastra commemorativa ai caduti del Pilonetto | generic | d-osm-residential-small |  |
+| 9374 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
+| 9556 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
+| 9763 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
+| 9770 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
+| 9829 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
+| 9867 | attraction | Panchina degli innamorati | missing |  |  |
+| 9881 | historic | node/3374713718 | generic | d-osm-residential-small |  |
+| 9967 | historic | Al 3° Alpini | missing |  |  |
+| 9988 | historic | Cesare Battisti | missing |  |  |
+| 10266 | historic | Guglielmo Marconi | missing |  |  |
+| 10266 | historic | node/9122466419 | missing |  |  |
+| 10266 | historic | node/13283078251 | missing |  |  |
+| 10266 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
+| 10266 | historic | Società Promotrice delle Belle Arti | generic | d-osm-residential-small |  |
+| 10266 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
+
+## 256 Seekonk R - TOTS
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 4524 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+
+## 258 Rijnland 10km Challenge
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1434 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
+| 2188 | tower | node/9760011205 | missing |  |  |
+| 4173 | tower | node/599545917 | missing |  |  |
+| 5000 | tower | node/599632949 | missing |  |  |
+| 5000 | tall-building | De Rietsangh | missing |  |  |
+| 5008 | historic | De Salamander | missing |  |  |
+| 5013 | historic | Anker monument | missing |  |  |
+
+## 259 Oakland Estuary - Head of the Estuary
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 103 | historic | way/934451222 | missing |  |  |
+| 123 | historic | way/934451225 | missing |  |  |
+| 141 | historic | way/934451223 | missing |  |  |
+| 147 | historic | way/934451220 | missing |  |  |
+| 148 | historic | way/934451219 | missing |  |  |
+| 173 | historic | way/934451218 | missing |  |  |
+| 224 | historic | way/934451215 | missing |  |  |
+| 252 | historic | way/934451217 | missing |  |  |
+| 257 | historic | way/934451216 | missing |  |  |
+| 301 | historic | way/934451214 | missing |  |  |
+| 312 | tower | node/8064824367 | generic | d-osm-residential-small |  |
+| 335 | historic | way/934451213 | missing |  |  |
+| 456 | historic | way/1219328060 | missing |  |  |
+| 462 | historic | way/934451208 | missing |  |  |
+| 468 | historic | way/934451207 | missing |  |  |
+| 485 | historic | node/8068742882 | missing |  |  |
+| 516 | historic | way/934451206 | missing |  |  |
+| 550 | historic | way/1387444507 | missing |  |  |
+| 604 | historic | way/934451205 | missing |  |  |
+| 610 | historic | way/1219328061 | missing |  |  |
+| 726 | historic | way/934451209 | missing |  |  |
+| 736 | historic | way/934451203 | missing |  |  |
+| 1058 | historic | Coast Guard Working Dogs Memorial | missing |  |  |
+| 1431 | bridge | Dennison Street | generic | c02-bridge-road-concrete |  |
+| 1697 | historic | Coast Guard Exchange | generic | d-osm-residential-small |  |
+| 1719 | historic | Building 29 | generic | d-osm-residential-small |  |
+| 1748 | historic | node/8068417163 | generic | d-osm-residential-small |  |
+| 1771 | historic | Emlen Tunnell Gym | generic | d-osm-residential-small |  |
+| 1797 | historic | Naval Engineering | typed | d-osm-industrial-small |  |
+| 1802 | historic | Building 12 | generic | d-osm-residential-small |  |
+| 1822 | historic | node/8064824339 | generic | d-osm-residential-small |  |
+| 1822 | historic | Coast Guard Isand Historic Distric | typed | d-osm-industrial-small |  |
+| 1823 | historic | U.S. Coast Guard Base Alameda | generic | d-osm-residential-small |  |
+| 1829 | historic | node/8068521076 | generic | d-osm-residential-small |  |
+| 1842 | historic | node/8068251317 | missing |  |  |
+| 1850 | historic | Coast Guard Auxiliary Memorial | missing |  |  |
+| 1860 | historic | Building 14 | generic | d-osm-residential-small |  |
+| 1884 | historic | Coast Guard Training Team | generic | d-osm-residential-small |  |
+| 2077 | historic | Auto Hobby Shop | generic | d-osm-residential-small |  |
+| 2089 | historic | Building 27 | generic | d-osm-residential-small |  |
+| 2091 | historic | Building 20 | generic | d-osm-residential-small |  |
+| 2279 | historic | node/8068742881 | generic | d-osm-residential-small |  |
+| 2381 | historic | way/934467516 | missing |  |  |
+| 3845 | rowing-club | East Bay Rowing Club | generic | d-osm-residential-small |  |
+| 3850 | rowing-club | Artemis Rowing | generic | d-osm-residential-small |  |
+| 3851 | rowing-club | Jack London Aquatic Center | generic | d-osm-residential-small |  |
+| 4195 | historic | way/929795196 | generic | d-osm-residential-small |  |
+
+## 260 Nottingham Head
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 494 | worship | South Nottingham Christadelphians | missing |  |  |
+| 590 | bridge | Clifton Bridge | generic | c02-bridge-road-concrete |  |
+| 1757 | historic | way/253674406 | missing |  |  |
+| 1759 | historic | way/1451717376 | missing |  |  |
+| 1830 | worship | St Wilfrid's Church | generic | d-osm-residential-small |  |
+| 2356 | bridge | NET Line 2 | typed | c04-bridge-rail-girder |  |
+| 2387 | historic | Sir Robert Juckes Clifton | generic | d-osm-residential-small |  |
+| 3767 | bridge | Wilford Suspension Bridge | typed | c09-bridge-suspension-road |  |
+| 3794 | historic | Nottingham and Nottinghamshire Victoria Cross Memorial | missing |  |  |
+| 3795 | historic | Holocaust Memorial | missing |  |  |
+| 3808 | historic | Nottinghamshire WWI Centenary Memorial | missing |  |  |
+| 3889 | historic | node/2950707860 | missing |  |  |
+| 3890 | historic | node/2950707859 | missing |  |  |
+| 3893 | historic | Marshall Foch's Tribute to the Sherwood Foresters | missing |  |  |
+| 3893 | historic | Memorial Arch | missing |  |  |
+| 3895 | historic | Queen Victoria | missing |  |  |
+| 3895 | historic | Sherwood Foresters | missing |  |  |
+| 3896 | historic | Charles Vickers | missing |  |  |
+| 3898 | historic | Samuel Harvey | missing |  |  |
+| 3899 | historic | node/2950707857 | missing |  |  |
+| 3899 | historic | William Hackett | missing |  |  |
+| 3900 | historic | Albert Ball | missing |  |  |
+| 3901 | historic | node/2950707858 | missing |  |  |
+| 3901 | historic | node/12688085469 | missing |  |  |
+| 4311 | tower | node/8235775775 | missing |  |  |
+| 4345 | tower | node/8235775774 | missing |  |  |
+| 4372 | historic | The Rowing Clubs' Great War Memorial | generic | d-osm-residential-small |  |
+| 4374 | historic | Edgar Purnell Hooley | missing |  |  |
+| 4377 | bridge | Trent Bridge | generic | c02-bridge-road-concrete |  |
+| 4480 | rowing-club | Nottingham & Union Rowing Club | generic | d-osm-residential-small |  |
+| 4505 | rowing-club | Nottingham Boat Club | missing |  |  |
+| 4520 | rowing-club | Nottingham & Union Rowing Club Training Centre | missing |  |  |
+| 4528 | historic | Peter Eric West | generic | d-osm-residential-small |  |
+| 4530 | historic | WWII Memorial to members of Nottingham Britannia Rowing Club | generic | d-osm-residential-small |  |
+| 4535 | rowing-club | Nottingham Britannia Rowing Club | generic | d-osm-residential-small |  |
+| 4970 | bridge | Lady Bay Bridge | generic | c02-bridge-road-concrete |  |
+| 5401 | bridge | Waterside Bridge | typed | c06-bridge-foot-suspension |  |
+| 5589 | historic | node/4589966120 | typed | d-osm-house-small |  |
+
+## 261 Isle of Ely Head
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 12 | bridge | Sandhills Bridge | generic | c02-bridge-road-concrete |  |
+| 5108 | bridge | Ely to Norwich Line | typed | c04-bridge-rail-girder |  |
+
+## 262 Rijnland Vliethead 6km
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Anker monument | missing |  |  |
+| 0 | historic | De Salamander | missing |  |  |
+| 12 | tower | node/599632949 | missing |  |  |
+| 12 | tall-building | De Rietsangh | missing |  |  |
+| 826 | tower | node/599545917 | missing |  |  |
+| 2812 | tower | node/9760011205 | missing |  |  |
+| 3566 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
+| 5874 | tower | node/599513157 | missing |  |  |
+| 5998 | rowing-club | Roeivereniging Rijnland | missing |  |  |
+
+## 263 Nieuwjaarswedstrijd - Rijnland Nieuwjaarswedstrijd 5km
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | historic | Anker monument | missing |  |  |
+| 0 | historic | De Salamander | missing |  |  |
+| 12 | tower | node/599632949 | missing |  |  |
+| 12 | tall-building | De Rietsangh | missing |  |  |
+| 826 | tower | node/599545917 | missing |  |  |
+| 2812 | tower | node/9760011205 | missing |  |  |
+| 3566 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
+
+## 264 Kerstwedstrijd - Rijnland Kerstwedstrijd 4km
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 822 | tower | node/9760011205 | missing |  |  |
+| 1576 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
+| 3884 | tower | node/599513157 | missing |  |  |
+| 4007 | rowing-club | Roeivereniging Rijnland | missing |  |  |
+
+## 265 Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 822 | tower | node/9760011205 | missing |  |  |
+| 1576 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
+| 3884 | tower | node/599513157 | missing |  |  |
+| 4007 | rowing-club | Roeivereniging Rijnland | missing |  |  |
+
+## 266 Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1795 | tower | node/9760011205 | missing |  |  |
+| 2549 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
+| 4857 | tower | node/599513157 | missing |  |  |
+| 4992 | rowing-club | Roeivereniging Rijnland | missing |  |  |
+
+## 267 Winter01 - Winter
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
+| 5 | bridge | Ponte Umberto I | typed | c06-bridge-foot-suspension |  |
+| 96 | worship | Sant'Agnese Vergine e Martire | generic | d-osm-residential-small |  |
+| 806 | worship | Cappella di Santa Chiara | typed | d-osm-church-small |  |
+| 1019 | worship | way/1536011943 | missing |  |  |
+| 1548 | bridge | way/1447752298 | typed | c06-bridge-foot-suspension |  |
+| 1985 | historic | Lastra commemorativa ai caduti del Pilonetto | generic | d-osm-residential-small |  |
+| 2212 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 4016 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
+| 5085 | historic | Colonna del Centenario | missing |  |  |
+| 5218 | tall-building | way/660934944 | missing |  |  |
+| 5263 | tall-building | way/660934943 | missing |  |  |
+| 5414 | historic | Autiere d'Italia | missing |  |  |
+| 5867 | historic | node/11029492150 | typed | d-osm-church-small |  |
+| 5963 | historic | node/10142667877 | missing |  |  |
+| 6046 | historic | All'Esercito Polacco | missing |  |  |
+| 6367 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 6557 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 6988 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
+| 6997 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
+| 7074 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
+| 7171 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
+| 7226 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
+| 7377 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
+| 7589 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
+| 7601 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
+| 7658 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
+| 7685 | attraction | Panchina degli innamorati | missing |  |  |
+| 7713 | historic | node/3374713718 | generic | d-osm-residential-small |  |
+| 7785 | historic | Al 3° Alpini | missing |  |  |
+| 7803 | historic | Cesare Battisti | missing |  |  |
+| 8081 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 8115 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
+| 8212 | historic | Castello del Valentino | missing |  |  |
+| 8284 | historic | node/9122466419 | missing |  |  |
+| 8325 | rowing-club | Canottieri Armida | generic | d-osm-residential-small |  |
+| 8395 | historic | Umberto Cagni | generic | d-osm-residential-small | 0.3 |
+| 8489 | historic | Paolo Camillo Thaon di Revel | missing |  |  |
+| 8712 | historic | Targa in memoria di Jolanda Conti e Angelo Dragone | missing |  |  |
+| 8735 | historic | Carlo Montù | missing |  |  |
+| 8737 | historic | Viale Umberto Cagni | typed | d-osm-residential-medium | 0 |
+| 8759 | historic | Arco monumentale all'Arma di Artiglieria | typed | d-osm-residential-medium | 0 |
+| 8765 | historic | Nino Costa | missing |  |  |
+| 8767 | historic | Massimo D'Azeglio | missing |  |  |
+| 8778 | bridge | Ponte Umberto I | typed | c01-bridge-arch-masonry |  |
+| 9058 | historic | way/1272910784 | missing |  |  |
+| 9174 | tall-building | way/320708086 | typed | d-osm-apartments-large | 0 |
+| 9193 | tall-building | way/320708095 | typed | d-osm-apartments-large | 0 |
+| 9333 | historic | node/10899396460 | missing |  |  |
+| 9333 | historic | node/10899396461 | missing |  |  |
+| 9333 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 9333 | historic | Vittorio Emanuele I | missing |  |  |
+
+## 268 Winter_02 - Winter
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 0 | rowing-club | Società Canottieri Caprera 1883 | missing |  |  |
+| 5 | bridge | Ponte Umberto I | typed | c06-bridge-foot-suspension |  |
+| 96 | worship | Sant'Agnese Vergine e Martire | missing |  |  |
+| 806 | worship | Cappella di Santa Chiara | missing |  |  |
+| 1019 | worship | way/1536011943 | missing |  |  |
+| 1548 | bridge | way/1447752298 | typed | c06-bridge-foot-suspension |  |
+| 1985 | historic | Lastra commemorativa ai caduti del Pilonetto | missing |  |  |
+| 2212 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 2794 | historic | node/10142667877 | missing |  |  |
+| 2891 | historic | node/11029492150 | missing |  |  |
+| 4016 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
+| 5109 | tall-building | way/660934947 | missing |  |  |
+| 5114 | historic | Colonna del Centenario | missing |  |  |
+| 5139 | tall-building | way/660934946 | missing |  |  |
+| 5183 | tall-building | way/660934945 | missing |  |  |
+| 5198 | tall-building | way/660934944 | missing |  |  |
+| 5217 | tall-building | way/660934943 | missing |  |  |
+| 5312 | tall-building | way/660699437 | missing |  |  |
+| 5320 | tall-building | way/660699438 | missing |  |  |
+| 5417 | historic | Autiere d'Italia | missing |  |  |
+| 6188 | historic | All'Esercito Polacco | missing |  |  |
+| 6479 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 6668 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 7077 | tall-building | way/768843268 | missing |  |  |
+| 7092 | tall-building | way/768843267 | missing |  |  |
+| 7169 | tall-building | way/863158794 | missing |  |  |
+| 7302 | historic | Sottomarino del Valentino | missing |  |  |
+| 7347 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
+| 7533 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
+| 7737 | historic | Castello del Borgo Medioevale | missing |  |  |
+| 7743 | attraction | Fontana del melograno | missing |  |  |
+| 7803 | attraction | Borgo Medioevale del Valentino | missing |  |  |
+| 7843 | attraction | Panchina degli innamorati | missing |  |  |
+| 7853 | historic | node/3374713718 | missing |  |  |
+| 7931 | historic | Al 3° Alpini | missing |  |  |
+| 7951 | historic | Cesare Battisti | missing |  |  |
+| 8225 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 8242 | rowing-club | Reale Società Canottieri Cerea | missing |  |  |
+| 8301 | historic | node/13283078251 | missing |  |  |
+| 8329 | historic | Castello del Valentino | missing |  |  |
+| 8353 | historic | Guglielmo Marconi | missing |  |  |
+| 8399 | historic | node/9122466419 | missing |  |  |
+| 8453 | rowing-club | Canottieri Armida | missing |  |  |
+| 8521 | historic | Umberto Cagni | missing |  |  |
+| 8590 | historic | Paolo Camillo Thaon di Revel | missing |  |  |
+| 8777 | historic | Targa in memoria di Jolanda Conti e Angelo Dragone | missing |  |  |
+| 8912 | historic | Viale Umberto Cagni | missing |  |  |
+| 8913 | historic | Carlo Montù | missing |  |  |
+| 8917 | historic | Nino Costa | missing |  |  |
+| 8917 | historic | Arco monumentale all'Arma di Artiglieria | missing |  |  |
+| 8918 | bridge | Ponte Umberto I | typed | c01-bridge-arch-masonry |  |
+| 9209 | historic | way/1272910784 | missing |  |  |
+| 9313 | tall-building | way/320708086 | missing |  |  |
+| 9332 | tall-building | way/320708095 | missing |  |  |
+| 9480 | historic | node/10899396460 | missing |  |  |
+| 9480 | historic | node/10899396461 | missing |  |  |
+| 9480 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 9480 | historic | Vittorio Emanuele I | missing |  |  |
+
+## 269 D'Inverno sul Po - Winter
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
+| 347 | historic | Colonna del Centenario | missing |  |  |
+| 480 | tall-building | way/660934944 | missing |  |  |
+| 526 | tall-building | way/660934943 | missing |  |  |
+| 677 | historic | Autiere d'Italia | missing |  |  |
+| 1130 | historic | node/11029492150 | missing |  |  |
+| 1226 | historic | node/10142667877 | missing |  |  |
+| 1308 | historic | All'Esercito Polacco | missing |  |  |
+| 1629 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 1820 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 2074 | historic | Lastra commemorativa ai caduti del Pilonetto | missing |  |  |
+| 2250 | tall-building | way/768843268 | missing |  |  |
+| 2259 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
+| 2336 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
+| 2433 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
+| 2489 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
+| 2639 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
+| 2852 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
+| 2864 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
+| 2920 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
+| 2948 | attraction | Panchina degli innamorati | missing |  |  |
+| 2975 | historic | node/3374713718 | generic | d-osm-residential-small |  |
+| 3011 | worship | way/1536011943 | missing |  |  |
+| 3048 | historic | Al 3° Alpini | missing |  |  |
+| 3066 | historic | Cesare Battisti | missing |  |  |
+| 3224 | worship | Cappella di Santa Chiara | missing |  |  |
+| 3344 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 3378 | rowing-club | Reale Società Canottieri Cerea | missing |  |  |
+| 3474 | historic | Castello del Valentino | missing |  |  |
+| 3546 | historic | node/9122466419 | missing |  |  |
+| 3588 | rowing-club | Canottieri Armida | missing |  |  |
+| 3657 | historic | Umberto Cagni | generic | d-osm-residential-small |  |
+| 3751 | historic | Paolo Camillo Thaon di Revel | missing |  |  |
+| 3934 | worship | Sant'Agnese Vergine e Martire | missing |  |  |
+| 3974 | historic | Targa in memoria di Jolanda Conti e Angelo Dragone | missing |  |  |
+| 3997 | historic | Carlo Montù | missing |  |  |
+| 4000 | historic | Viale Umberto Cagni | typed | d-osm-residential-medium | 0 |
+| 4022 | historic | Arco monumentale all'Arma di Artiglieria | typed | d-osm-residential-medium | 0 |
+| 4028 | historic | Nino Costa | missing |  |  |
+| 4030 | historic | Massimo D'Azeglio | missing |  |  |
+| 4041 | bridge | Ponte Umberto I | typed | c01-bridge-arch-masonry |  |
+| 4126 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
+| 4320 | historic | way/1272910784 | missing |  |  |
+| 4437 | tall-building | way/320708086 | missing |  |  |
+| 4456 | tall-building | way/320708095 | missing |  |  |
+| 4596 | historic | node/10899396460 | missing |  |  |
+| 4596 | historic | node/10899396461 | missing |  |  |
+| 4596 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 4596 | historic | Vittorio Emanuele I | missing |  |  |
+
+## 270 D'Inverno sul Po EXT - Winter
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 91 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
+| 479 | historic | Colonna del Centenario | missing |  |  |
+| 479 | tall-building | way/660934947 | missing |  |  |
+| 486 | tall-building | way/660934946 | missing |  |  |
+| 533 | tall-building | way/660934945 | typed | d-osm-residential-large | 0 |
+| 565 | tall-building | way/660934944 | typed | d-osm-residential-large | 0 |
+| 581 | tall-building | way/660934943 | typed | d-osm-residential-large | 0 |
+| 642 | tall-building | way/660699437 | missing |  |  |
+| 646 | tall-building | way/660699438 | missing |  |  |
+| 763 | historic | Autiere d'Italia | missing |  |  |
+| 1515 | historic | node/10142667877 | missing |  |  |
+| 1560 | historic | All'Esercito Polacco | missing |  |  |
+| 1831 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 2036 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 2339 | historic | Lastra commemorativa ai caduti del Pilonetto | missing |  |  |
+| 2450 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
+| 2464 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
+| 2541 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
+| 2726 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
+| 2747 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
+| 2939 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
+| 3145 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
+| 3150 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
+| 3210 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
+| 3229 | worship | way/1536011943 | missing |  |  |
+| 3250 | attraction | Panchina degli innamorati | missing |  |  |
+| 3258 | historic | node/3374713718 | generic | d-osm-residential-small |  |
+| 3331 | historic | Al 3° Alpini | missing |  |  |
+| 3351 | historic | Cesare Battisti | missing |  |  |
+| 3476 | worship | Cappella di Santa Chiara | missing |  |  |
+| 3632 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 3656 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
+| 3746 | historic | node/13283078251 | missing |  |  |
+| 3759 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
+| 3803 | historic | Guglielmo Marconi | missing |  |  |
+| 3810 | historic | node/9122466419 | missing |  |  |
+| 3844 | rowing-club | Canottieri Armida | generic | d-osm-residential-small |  |
+| 3909 | historic | Umberto Cagni | generic | d-osm-residential-small | 0.3 |
+| 3988 | historic | Paolo Camillo Thaon di Revel | missing |  |  |
+| 4236 | worship | Sant'Agnese Vergine e Martire | generic | d-osm-residential-small |  |
+| 4295 | bridge | Ponte Umberto I | typed | c06-bridge-foot-suspension |  |
+| 4320 | historic | Viale Umberto Cagni | typed | d-osm-residential-medium | 0 |
+| 4321 | historic | Carlo Montù | missing |  |  |
+| 4323 | historic | Arco monumentale all'Arma di Artiglieria | typed | d-osm-residential-medium | 0 |
+| 4324 | historic | Nino Costa | missing |  |  |
+| 4344 | bridge | Ponte Umberto I | typed | c01-bridge-arch-masonry |  |
+| 4418 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
+| 4616 | historic | way/1272910784 | missing |  |  |
+| 4731 | tall-building | way/320708086 | typed | d-osm-apartments-large | 0 |
+| 4741 | historic | node/10899396465 | missing |  |  |
+| 4750 | tall-building | way/320708095 | typed | d-osm-apartments-large | 0 |
+| 4903 | historic | node/10899396460 | missing |  |  |
+| 4903 | historic | node/10899396461 | missing |  |  |
+| 4903 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 4903 | historic | Vittorio Emanuele I | missing |  |  |
+
+## 271 TWW 4K korte start - Twentsche Winter Wedstrijden (4 km) - Courses
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 455 | historic | Markegrens | typed | d-osm-house-small |  |
+| 475 | historic | node/1625731820 | typed | d-osm-house-small |  |
+| 1218 | bridge | Vossenbrinkbrug | generic | c02-bridge-road-concrete |  |
+| 1339 | historic | Populierpaal | typed | d-osm-house-small |  |
+| 2532 | historic | node/12864373695 | missing |  |  |
+| 3518 | bridge | Loofriet | generic | c02-bridge-road-concrete |  |
+| 3873 | tower | node/599553623 | typed | d-osm-industrial-small |  |
+| 4008 | rowing-club | TRV Tubantia | generic | d-osm-residential-small |  |
+
+## 272 Thyro 2k - Voorbij Zwaaikom tot Lonnekerspoorbrug - Thyro 2k - Zwaaikom - Lonnekerspoorbrug
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 27 | tower | node/1503357053 | missing |  |  |
+| 556 | tower | node/1503357050 | missing |  |  |
+| 727 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
+| 2033 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+
+## 273 Twentekanaal 1km
+
+| m along | kind | name | quality | model | height error m |
+|---|---|---|---|---|---|
+| 1045 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
 
