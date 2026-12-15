@@ -9,6 +9,7 @@
  * sits in the rower's forward view for a boat they cannot see.
  */
 import type { Mat4 } from '../math/mat4';
+import { formatPresenceGap, GUEST_NAME } from '../../domain/presenceName';
 
 export const REMOTE_LABEL_MAX_GAP_M = 200;
 export const REMOTE_LABEL_FADE_FROM_M = 120;
@@ -21,10 +22,16 @@ export interface RemoteRowerLabel {
   readonly id: string;
   readonly x: number;
   readonly y: number;
+  /** #1419 (RR-21) FR3 — "Sam W  +35 m": the name, then the gap. */
   readonly text: string;
+  readonly name: string;
+  /** #1419 FR3 — "+35 m" ahead, "-120 m" behind, by route position. */
+  readonly gap: string;
+  /** How far the boat is from the local one along the route, m (chips go nearest first). */
+  readonly distanceM: number;
   /** 0..1. */
   readonly opacity: number;
-  /** #1409 (RR-12) FR4 — the crew's race colour, the chip's border. */
+  /** #1409 (RR-12) FR4 / #1419 FR5 — the boat's hull (or race) colour, the chip's border. */
   readonly colour?: string;
 }
 
@@ -32,8 +39,11 @@ export const remoteRowerLabel = (input: {
   playerId: string;
   displayName: string;
   world: readonly [number, number, number];
-  /** Local − remote metres along the route. */
-  gapMeters: number;
+  /**
+   * #1419 (RR-21) FR3 — how far the boat is ahead of the local one, m, by
+   * route position and in the local boat's direction (negative: behind).
+   */
+  aheadMeters: number;
   /** The hull's stale-fade alpha, 0..1. */
   alpha: number;
   /** #1409 FR4 — the crew's race colour (`#RRGGBB`), if racing. */
@@ -42,8 +52,8 @@ export const remoteRowerLabel = (input: {
   width: number;
   height: number;
 }): RemoteRowerLabel | null => {
-  const { playerId, displayName, world, gapMeters, alpha, viewProj: m, width, height } = input;
-  const gap = Math.abs(gapMeters);
+  const { playerId, displayName, world, aheadMeters, alpha, viewProj: m, width, height } = input;
+  const gap = Math.abs(aheadMeters);
   if (!(gap <= REMOTE_LABEL_MAX_GAP_M)) return null;
   const fade = gap <= REMOTE_LABEL_FADE_FROM_M ? 1 : 1 - (gap - REMOTE_LABEL_FADE_FROM_M) / (REMOTE_LABEL_MAX_GAP_M - REMOTE_LABEL_FADE_FROM_M);
   const opacity = Math.max(0, Math.min(1, fade)) * Math.max(0, Math.min(1, Number.isFinite(alpha) ? alpha : 0));
@@ -56,13 +66,48 @@ export const remoteRowerLabel = (input: {
   const nx = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w;
   const ny = (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w;
   if (Math.abs(nx) > 1 || Math.abs(ny) > 1) return null;
-  const name = displayName.trim();
+  const trimmed = displayName.trim();
+  const name = trimmed.length > 0 ? trimmed : GUEST_NAME;
+  const gapText = formatPresenceGap(aheadMeters);
   return {
     id: playerId,
     x: ((nx + 1) / 2) * width,
     y: ((1 - ny) / 2) * height,
-    text: name.length > 0 ? name : 'Guest',
+    text: `${name}  ${gapText}`,
+    name,
+    gap: gapText,
+    distanceM: gap,
     opacity,
     ...(input.colour !== undefined && /^#[0-9a-fA-F]{6}$/.test(input.colour) ? { colour: input.colour } : {}),
   };
+};
+
+/** #1419 (RR-21) FR4 — at most this many chips, nearest first. */
+export const REMOTE_CHIP_MAX = 6;
+/** A chip's height on screen, CSS px (the `.remote-rower-label` box). */
+export const REMOTE_CHIP_HEIGHT_PX = 26;
+/** A chip's width estimate, CSS px: padding and border plus a 7 px average glyph (12 px type). */
+export const remoteChipWidthPx = (text: string): number => 20 + 7 * text.length;
+
+const overlaps = (a: { x: number; y: number; w: number }, b: { x: number; y: number; w: number }): boolean =>
+  Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) < REMOTE_CHIP_HEIGHT_PX;
+
+/**
+ * #1419 (RR-21) FR4 — chips that never overlap: the nearest `REMOTE_CHIP_MAX`
+ * boats, taken nearest first, each later chip moved up by its own height
+ * until it is clear of every chip already placed. Chips are centred on `x`.
+ */
+export const layoutChips = <T extends { readonly x: number; readonly y: number; readonly text: string; readonly distanceM: number; readonly id: string }>(
+  labels: readonly T[],
+): T[] => {
+  const nearest = [...labels]
+    .sort((a, b) => a.distanceM - b.distanceM || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, REMOTE_CHIP_MAX);
+  const placed: Array<{ x: number; y: number; w: number }> = [];
+  return nearest.map((label) => {
+    const box = { x: label.x, y: label.y, w: remoteChipWidthPx(label.text) };
+    while (placed.some((p) => overlaps(p, box))) box.y -= REMOTE_CHIP_HEIGHT_PX;
+    placed.push(box);
+    return box.y === label.y ? label : { ...label, y: box.y };
+  });
 };

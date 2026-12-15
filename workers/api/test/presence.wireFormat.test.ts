@@ -1,6 +1,6 @@
 // #438 Phase 3b — client publish-frame parser.
 import { describe, it, expect } from 'vitest';
-import { parsePublish } from '../src/presence/wireFormat';
+import { parseHello, parsePublish } from '../src/presence/wireFormat';
 
 const base = { kind: 'publish', distanceM: 100, speedMps: 4, hueDeg: 123 };
 
@@ -122,3 +122,20 @@ describe('parsePublish', () => {
     expect(parsePublish({ ...base, appearance: { ...appearance, boat: bad } })).toBeNull();
   });
 });
+
+// #1419 (RR-21) FR2 / FR6 — the hello frame names the rower; a bad name is Guest, not an error.
+describe('parseHello', () => {
+  it('cleans the name', () => {
+    expect(parseHello({ kind: 'hello', name: '  Sam\u0000 W ' })).toEqual({ kind: 'hello', name: 'Sam W' });
+    expect(parseHello({ kind: 'hello', name: 'x'.repeat(30) })).toEqual({ kind: 'hello', name: 'x'.repeat(24) });
+  });
+  it('an unusable name is null (Guest), still a hello', () => {
+    expect(parseHello({ kind: 'hello', name: 7 })).toEqual({ kind: 'hello', name: null });
+    expect(parseHello({ kind: 'hello' })).toEqual({ kind: 'hello', name: null });
+  });
+  it('anything else is not a hello', () => {
+    expect(parseHello({ kind: 'publish', name: 'Sam' })).toBeNull();
+    expect(parseHello(null)).toBeNull();
+  });
+});
+

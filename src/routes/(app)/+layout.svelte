@@ -386,6 +386,7 @@
     onClose={() => (settingsOpen = false)}
     {crashReportsPreferenceStore}
     intervalsIcuAthleteId={auth.user?.id ?? null}
+    profileName={auth.user?.name ?? null}
   />
 
   <CrashReportedBanner onOpenSettings={() => (settingsOpen = true)} />

@@ -9,6 +9,8 @@
 // can't nudge the DO into a bad state; `parsePublish` rejects anything
 // outside the shape and the DO drops the connection on repeated bad frames.
 
+import { sanitizePresenceName } from './presenceName';
+
 export interface ClientPublish {
   readonly kind: 'publish';
   readonly distanceM: number;
@@ -97,11 +99,30 @@ export interface ServerRoster {
     readonly driveRatio?: number;
     readonly appearance?: PresenceAppearance;
     readonly state?: PresenceRowState;
+    /** #1419 (RR-21) FR2 — the rower's chosen name, cleaned; absent = "Guest". */
+    readonly name?: string;
     /** #1418 (RR-20) FR2 — always set: an older client's row reads as `distanceM`, 1. */
     readonly routeM: number;
     readonly dir: PresenceDirection;
   }>;
 }
+
+/**
+ * #1419 (RR-21) FR2 — sent once after connecting: the name others see. The
+ * server cleans it (`sanitizePresenceName`); a name that comes out empty is
+ * shown as "Guest" and never closes the connection (FR6).
+ */
+export interface ClientHello {
+  readonly kind: 'hello';
+  readonly name: string | null;
+}
+
+/** #1419 FR2 / FR6 — a hello frame, its name cleaned (null when unusable); null if not a hello. */
+export const parseHello = (raw: unknown): ClientHello | null => {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const v: Readonly<Record<string, unknown>> = { ...raw };
+  return v['kind'] === 'hello' ? { kind: 'hello', name: sanitizePresenceName(v['name']) } : null;
+};
 
 export interface ServerLeave {
   readonly kind: 'leave';

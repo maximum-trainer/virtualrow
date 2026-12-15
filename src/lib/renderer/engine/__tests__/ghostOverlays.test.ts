@@ -112,8 +112,10 @@ describe('remote rower name chips', () => {
     overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
     overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
     expect(onRemoteLabels).toHaveBeenCalledTimes(1);
-    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; text: string; opacity: number }[];
-    expect(labels.map((l) => [l.id, l.text, l.opacity])).toEqual([['a', 'Ada', 1], ['b', 'Guest', 1]]);
+    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; name: string; text: string; opacity: number }[];
+    expect(labels.map((l) => [l.id, l.name, l.opacity])).toEqual([['a', 'Ada', 1], ['b', 'Guest', 1]]);
+    // #1419 (RR-21) FR3 — name and gap by route position.
+    expect(labels.map((l) => l.text)).toEqual(['Ada  +40 m', 'Guest  +80 m']);
     releaseTelemetry();
   });
 

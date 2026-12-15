@@ -174,8 +174,10 @@ describe('WsPresenceService', () => {
     await Effect.runPromise(
       svc.publish(session, { routeId: 'demo', distanceM: 123, speedMps: 4, strokeRate: 28 }),
     );
-    expect(FakeSocket.instances[0]!.sent).toHaveLength(1);
-    const payload = JSON.parse(FakeSocket.instances[0]!.sent[0]!) as Record<string, unknown>;
+    // #1419 (RR-21) FR2 — the hello goes first, then the publish.
+    expect(FakeSocket.instances[0]!.sent).toHaveLength(2);
+    expect(JSON.parse(FakeSocket.instances[0]!.sent[0]!)).toEqual({ kind: 'hello', name: 'Ada' });
+    const payload = JSON.parse(FakeSocket.instances[0]!.sent[1]!) as Record<string, unknown>;
     expect(payload['kind']).toBe('publish');
     expect(payload['distanceM']).toBe(123);
     expect(payload['speedMps']).toBe(4);
@@ -324,7 +326,7 @@ describe('WsPresenceService status and bounds (#1422 RR-24)', () => {
     Effect.runSync(
       svc.publish(session, { routeId: 'demo', distanceM: -5, speedMps: 21, strokeRate: 75, strokePhase: 1, driveRatio: 0.9, state: 'rowing' }),
     );
-    expect(JSON.parse(sock().sent[0]!)).toMatchObject({ distanceM: 0, speedMps: 20, strokeRate: 60, strokePhase: 0, driveRatio: 0.6, state: 'rowing' });
+    expect(JSON.parse(sock().sent[1]!)).toMatchObject({ distanceM: 0, speedMps: 20, strokeRate: 60, strokePhase: 0, driveRatio: 0.6, state: 'rowing' });
   });
 
   it('FR3: reconnects with backoff after 4004 (bad frames)', async () => {
@@ -375,8 +377,8 @@ describe('WsPresenceService route position (#1418 RR-20)', () => {
     sock().simulateOpen();
     Effect.runSync(svc.publish(session, { routeId: 'demo', distanceM: 300, speedMps: 4, routeM: 4_700, dir: -1 }));
     Effect.runSync(svc.publish(session, { routeId: 'demo', distanceM: 300, speedMps: 4, routeM: 200_000, dir: 1 }));
-    expect(JSON.parse(sock().sent[0]!)).toMatchObject({ distanceM: 300, routeM: 4_700, dir: -1 });
-    expect(JSON.parse(sock().sent[1]!)).toMatchObject({ routeM: 100_000, dir: 1 });
+    expect(JSON.parse(sock().sent[1]!)).toMatchObject({ distanceM: 300, routeM: 4_700, dir: -1 });
+    expect(JSON.parse(sock().sent[2]!)).toMatchObject({ routeM: 100_000, dir: 1 });
   });
 
   it('FR3: a rower is drawn at its route position, moving its way', async () => {
@@ -393,3 +395,43 @@ describe('WsPresenceService route position (#1418 RR-20)', () => {
     expect(session.getSnapshot()[0]).toMatchObject({ distanceM: 300, dir: 1 });
   });
 });
+
+describe('WsPresenceService names (#1419 RR-21)', () => {
+  const open = async (name: string | null) => {
+    const svc = new WsPresenceService({
+      baseUrl: 'https://api.test',
+      WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+      now: () => 1_000,
+    });
+    const session = await Effect.runPromise(svc.connect('demo', { getAccessToken: () => 'tok', getDisplayName: () => name }));
+    return { session, sock: () => FakeSocket.instances[FakeSocket.instances.length - 1]! };
+  };
+  const roster = (row: Record<string, unknown>) =>
+    JSON.stringify({ kind: 'roster', tMs: 1_000, rowers: [{ playerId: 'AAAAAAAAAAAAAAAAAAAAAA', tMs: 1_000, distanceM: 1, speedMps: 4, hueDeg: 0, ...row }] });
+
+  it('FR2: says hello with the chosen name on every open; a Guest sends none', async () => {
+    const named = await open('Sam W');
+    named.sock().simulateOpen();
+    expect(named.sock().sent.map((f) => JSON.parse(f))).toEqual([{ kind: 'hello', name: 'Sam W' }]);
+    const guest = await open(null);
+    guest.sock().simulateOpen();
+    expect(guest.sock().sent).toEqual([]);
+  });
+
+  it('FR2: a rower reads by their name; never by a slice of their id', async () => {
+    const { session, sock } = await open('Me');
+    sock().simulateOpen();
+    sock().simulateMessage(roster({ name: 'Sam W' }));
+    expect(session.getSnapshot()[0]!.displayName).toBe('Sam W');
+    sock().simulateMessage(JSON.stringify({ kind: 'roster', tMs: 2_000, rowers: [{ playerId: 'B', tMs: 2_000, distanceM: 1, speedMps: 4, hueDeg: 0 }] }));
+    expect(session.getSnapshot()[0]!.displayName).toBe('Guest');
+  });
+
+  it('FR6: an unusable name shows as Guest', async () => {
+    const { session, sock } = await open('Me');
+    sock().simulateOpen();
+    sock().simulateMessage(roster({ name: '\u0007\u0007  ' }));
+    expect(session.getSnapshot()[0]!.displayName).toBe('Guest');
+  });
+});
+

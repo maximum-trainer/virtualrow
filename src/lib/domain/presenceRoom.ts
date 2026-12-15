@@ -4,6 +4,7 @@
 // Durable Object and the browser's local room (`localRouteRoom.ts`) both run
 // it, so a room played with no server keeps the server's rules.
 import {
+  parseHello,
   parsePublish,
   type PresenceAppearance,
   type PresenceDirection,
@@ -44,6 +45,8 @@ export interface RoomPeer {
   readonly published?: boolean;
   /** #1422 FR6 — the rower's own state, as last published. */
   readonly state?: PresenceRowState;
+  /** #1419 (RR-21) FR2 — the name the rower's hello gave, cleaned. */
+  readonly name?: string;
   /** #1418 (RR-20) FR1 — route position and direction, as last published. */
   readonly routeM?: number;
   readonly dir?: PresenceDirection;
@@ -81,6 +84,7 @@ const rosterRow = (p: RoomPeer): ServerRoster['rowers'][number] => ({
   ...(p.driveRatio === undefined ? {} : { driveRatio: p.driveRatio }),
   ...(p.appearance === undefined ? {} : { appearance: p.appearance }),
   ...(p.state === undefined ? {} : { state: p.state }),
+  ...(p.name === undefined ? {} : { name: p.name }),
   // #1418 (RR-20) FR2 — an older client's publish reads as a forward row.
   routeM: p.routeM ?? p.distanceM,
   dir: p.dir ?? 1,
@@ -115,6 +119,14 @@ const leaveFor = (rest: readonly RoomPeer[], gone: RoomPeer): RoomOutput[] =>
 const closeAndLeave = (peers: readonly RoomPeer[], peer: RoomPeer, code: number, reason: string): RoomStep => {
   const rest = peers.filter((p) => p.socketId !== peer.socketId);
   return { peers: rest, out: [{ kind: 'close', socketId: peer.socketId, code, reason }, ...leaveFor(rest, peer)] };
+};
+
+/** #1419 — the peer with its name set, or with none (Guest). */
+const withName = (peer: RoomPeer, name: string | null): RoomPeer => {
+  const named: { -readonly [K in keyof RoomPeer]: RoomPeer[K] } = { ...peer };
+  if (name === null) delete named.name;
+  else named.name = name;
+  return named;
 };
 
 const parseJson = (data: string): unknown => {
@@ -189,7 +201,16 @@ export const presenceRoomStep = (peers: readonly RoomPeer[], event: RoomEvent, n
     const rest = peers.filter((p) => p.socketId !== peer.socketId);
     return { peers: rest, out: leaveFor(rest, peer) };
   }
-  const publish = event.data === null ? null : parsePublish(parseJson(event.data));
+  const json = event.data === null ? undefined : parseJson(event.data);
+  // #1419 (RR-21) FR2 / FR6 — a hello names the rower; an unusable name is
+  // dropped (Guest), never counted against the socket.
+  const hello = parseHello(json);
+  if (hello) {
+    const named: RoomPeer = withName(peer, hello.name);
+    const nextPeers = peers.map((p) => (p.socketId === peer.socketId ? named : p));
+    return { peers: nextPeers, out: named.published === true ? fanOutRoster(nextPeers, named.playerId, nowMs) : [] };
+  }
+  const publish = event.data === null ? null : parsePublish(json);
   if (!publish) return badFrame(peers, peer, nowMs);
   const next: RoomPeer = {
     socketId: peer.socketId,
@@ -207,6 +228,7 @@ export const presenceRoomStep = (peers: readonly RoomPeer[], event: RoomEvent, n
     ...(publish.state === undefined ? {} : { state: publish.state }),
     ...(publish.routeM === undefined ? {} : { routeM: publish.routeM }),
     ...(publish.dir === undefined ? {} : { dir: publish.dir }),
+    ...(peer.name === undefined ? {} : { name: peer.name }),
     ...(peer.badFramesMs === undefined ? {} : { badFramesMs: peer.badFramesMs }),
   };
   const nextPeers = peers.map((p) => (p.socketId === peer.socketId ? next : p));

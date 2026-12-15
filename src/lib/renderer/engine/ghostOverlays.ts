@@ -13,7 +13,7 @@ import { clearRect, projectedBounds, type ViewportInsets } from '../math/project
 import { ghostLabel, ghostMarker, type GhostLabel, type GhostMarker } from '../plan/ghostStyle';
 import { ghostLabelColorForSlot } from '../plan/ghostStylePerSlot';
 import { gapMeters } from '../../scene/ghost';
-import { remoteRowerLabel, type RemoteRowerLabel } from '../plan/remoteRowerLabel';
+import { layoutChips, remoteRowerLabel, type RemoteRowerLabel } from '../plan/remoteRowerLabel';
 import type { RemoteLabelSource } from './scullPosing';
 import type { PlacementState } from './characterPlacement';
 import type { RideFrame } from './rideFrame';
@@ -170,7 +170,8 @@ export const createGhostOverlays = (deps: GhostOverlaysDeps) => {
           playerId: src.playerId,
           displayName: src.displayName,
           world: [src.world[0]!, src.world[1]!, src.world[2]!],
-          gapMeters: boatPlacement.distanceMeters - src.distanceM,
+          // #1419 (RR-21) FR3 — by route position, in my direction of travel.
+          aheadMeters: (src.distanceM - boatPlacement.progress * telemetry.route.totalDistance) * boatPlacement.direction,
           alpha: src.alpha,
           ...(src.colour ? { colour: src.colour } : {}),
           viewProj,
@@ -179,10 +180,12 @@ export const createGhostOverlays = (deps: GhostOverlaysDeps) => {
         });
         if (lbl) out.push(lbl);
       }
-      const rKey = out.map((l) => `${l.id}:${Math.round(l.x)},${Math.round(l.y)}:${Math.round(l.opacity * 20)}:${l.text}:${l.colour ?? ''}`).join('|');
+      // #1419 FR4 — the nearest six, none overlapping.
+      const chips = layoutChips(out);
+      const rKey = chips.map((l) => `${l.id}:${Math.round(l.x)},${Math.round(l.y)}:${Math.round(l.opacity * 20)}:${l.text}:${l.colour ?? ''}`).join('|');
       if (rKey !== remoteLabelsKey) {
         remoteLabelsKey = rKey;
-        opts.onRemoteLabels(out);
+        opts.onRemoteLabels(chips);
       }
     }
   };

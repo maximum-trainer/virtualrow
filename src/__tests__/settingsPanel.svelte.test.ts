@@ -8,6 +8,7 @@ import {
   CRASH_REPORTS_ENABLED_KEY,
 } from '../lib/adapters/crashReportsPreferenceStore';
 import { PresenceOptInStore, PRESENCE_OPT_IN_KEY } from '../lib/adapters/presenceOptInStore';
+import { PresenceNameStore } from '../lib/adapters/presenceNameStore';
 
 /**
  * SettingsPanel renders the Diagnostics opt-out (#473, FR8 / AC8 / AC9).
@@ -238,3 +239,44 @@ describe('#1416 (RR-18) FR3 — show me to other rowers', () => {
     expect((screen.getByLabelText(/show me to other rowers on my route/i) as HTMLInputElement).checked).toBe(true);
   });
 });
+
+describe('SettingsPanel name others see (#1419 RR-21 FR1)', () => {
+  beforeEach(() => localStorage.clear());
+  const open = (profileName: string | null = 'Daniel Wood') => {
+    const store = new PresenceNameStore(localStorage);
+    render(SettingsPanel, { isOpen: true, onClose: () => {}, intervalsIcuAthleteId: 'i123', presenceNameStore: store, profileName });
+    return store;
+  };
+
+  it('defaults to a typed name, showing as Guest until one is typed', async () => {
+    const store = open();
+    expect((screen.getByTestId('settings-presence-name-handle') as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByTestId('settings-presence-shown-as').textContent).toMatch(/Others see you as Guest/);
+    await fireEvent.input(screen.getByTestId('settings-presence-handle'), { target: { value: 'Sam W' } });
+    expect(store.get()).toEqual({ mode: 'handle', handle: 'Sam W' });
+    expect(screen.getByTestId('settings-presence-shown-as').textContent).toMatch(/Others see you as Sam W/);
+  });
+
+  it('says why a bad handle shows as Guest', async () => {
+    open();
+    await fireEvent.input(screen.getByTestId('settings-presence-handle'), { target: { value: 'S!' } });
+    expect(screen.getByTestId('settings-presence-handle-invalid')).toBeTruthy();
+    expect(screen.getByTestId('settings-presence-shown-as').textContent).toMatch(/Guest/);
+  });
+
+  it('offers the profile\'s first name and initial, and Anonymous', async () => {
+    const store = open();
+    await fireEvent.click(screen.getByTestId('settings-presence-name-profile'));
+    expect(store.get().mode).toBe('profile');
+    expect(screen.getByTestId('settings-presence-shown-as').textContent).toMatch(/Daniel W/);
+    await fireEvent.click(screen.getByTestId('settings-presence-name-anonymous'));
+    expect(store.get().mode).toBe('anonymous');
+    expect(screen.getByTestId('settings-presence-shown-as').textContent).toMatch(/Guest/);
+  });
+
+  it('hides the profile choice with no profile name', () => {
+    open(null);
+    expect(screen.queryByTestId('settings-presence-name-profile')).toBeNull();
+  });
+});
+

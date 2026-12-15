@@ -30,6 +30,7 @@ import {
   type PresenceDirection,
   type PresenceRowState,
 } from '../domain/presenceWire';
+import { GUEST_NAME, sanitizePresenceName } from '../domain/presenceName';
 
 export const WS_INITIAL_BACKOFF_MS = 1_000;
 export const WS_MAX_BACKOFF_MS = 30_000;
@@ -80,6 +81,7 @@ interface RosterFrame {
     readonly driveRatio?: number;
     readonly appearance?: PresenceAppearance;
     readonly state?: PresenceRowState;
+    readonly name?: string;
     /** #1418 (RR-20) FR2 — route position and direction (an older row: `distanceM`, 1). */
     readonly routeM: number;
     readonly dir: PresenceDirection;
@@ -97,6 +99,8 @@ type Listener = (rowers: readonly RemoteRower[]) => void;
 
 interface WsSession extends PresenceSession {
   socket: WebSocketLike | null;
+  /** #1419 (RR-21) FR2 — the name sent in the hello on each open; null sends none (Guest). */
+  readonly helloName: string | null;
   readonly listeners: Set<Listener>;
   readonly rowers: Map<string, RemoteRower>;
   reconnectHandle: ReturnType<typeof setTimeout> | null;
@@ -126,8 +130,8 @@ export class WsPresenceService {
     return Effect.suspend(() => {
       const token = auth.getAccessToken();
       if (!token) return Effect.fail(new PresenceAuthFailed({ message: 'No access token.' }));
-      const displayName = auth.getDisplayName() ?? 'Guest';
-      const session = this.#makeSession(routeId, token, displayName);
+      const name = auth.getDisplayName();
+      const session = this.#makeSession(routeId, token, name);
       this.#open(session, token);
       return Effect.succeed(session);
     });
@@ -189,7 +193,7 @@ export class WsPresenceService {
     };
   }
 
-  #makeSession(routeId: string, token: string, displayName: string): WsSession {
+  #makeSession(routeId: string, token: string, name: string | null): WsSession {
     const playerId = `pending:${routeId}:${token.slice(0, 8)}`;
     const listeners = new Set<Listener>();
     const rowers = new Map<string, RemoteRower>();
@@ -207,7 +211,8 @@ export class WsPresenceService {
     const s: WsSession = {
       playerId,
       routeId,
-      displayName,
+      displayName: name ?? GUEST_NAME,
+      helloName: name,
       socket: null,
       listeners,
       rowers,
@@ -276,6 +281,14 @@ export class WsPresenceService {
     session.socket = socket;
     socket.addEventListener('open', () => {
       session.backoff = WS_INITIAL_BACKOFF_MS;
+      // #1419 (RR-21) FR2 — the name others see, once per connection.
+      if (session.helloName !== null) {
+        try {
+          socket.send(JSON.stringify({ kind: 'hello', name: session.helloName }));
+        } catch (err) {
+          console.warn('[WsPresenceService] Hello failed:', err);
+        }
+      }
       this.#setStatus(session, 'live');
     });
     socket.addEventListener('message', (ev) => this.#onMessage(session, ev.data));
@@ -334,7 +347,8 @@ export class WsPresenceService {
       if (existing && existing.tClient >= r.tMs) continue;
       const remote: RemoteRower = {
         playerId: r.playerId,
-        displayName: existing?.displayName ?? r.playerId.slice(0, 6),
+        // #1419 (RR-21) FR2 — the name they chose; the id is never shown.
+        displayName: r.name ?? GUEST_NAME,
         routeId: session.routeId,
         // #1418 (RR-20) FR3 — the boat is drawn where it is on the route.
         distanceM: r.routeM,
@@ -405,6 +419,7 @@ function asFrame(raw: unknown): ServerFrame | null {
       if (typeof row['distanceM'] !== 'number' || !Number.isFinite(row['distanceM'])) continue;
       if (typeof row['speedMps'] !== 'number' || !Number.isFinite(row['speedMps'])) continue;
       if (typeof row['hueDeg'] !== 'number' || !Number.isFinite(row['hueDeg'])) continue;
+      const name = sanitizePresenceName(row['name']);
       const base = {
         playerId: row['playerId'],
         // A row without its own time (an older Worker) reads as published now.
@@ -412,6 +427,8 @@ function asFrame(raw: unknown): ServerFrame | null {
         distanceM: row['distanceM'],
         speedMps: row['speedMps'],
         hueDeg: row['hueDeg'],
+        // #1419 (RR-21) FR2 / FR6 — a name, cleaned again here; unusable = Guest.
+        ...(name === null ? {} : { name }),
         // #1418 (RR-20) FR2 — a row without them is a forward row at `distanceM`.
         routeM:
           typeof row['routeM'] === 'number' && Number.isFinite(row['routeM']) ? row['routeM'] : row['distanceM'],
