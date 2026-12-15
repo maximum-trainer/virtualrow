@@ -6,6 +6,8 @@
 <script lang="ts">
   import type { ChooserMember } from '../utils/routeChooserMembers';
   import { formatRouteDistanceKm, formatSnapshotDistance } from '../utils/geometryProvenance';
+  import SceneryStatusBadge from './SceneryStatusBadge.svelte';
+  import { sceneryStatusStore } from './sceneryStatusStore.svelte';
 
   interface Props {
     members: readonly ChooserMember[];
@@ -40,6 +42,9 @@
     m.kind === 'route'
       ? formatRouteDistanceKm(m.route.distance)
       : formatSnapshotDistance(m.preview.distanceMeters);
+
+  const memberScenery = (m: ChooserMember) =>
+    m.kind === 'route' ? sceneryStatusStore.forRoute(m.route) : sceneryStatusStore.forCourse(m.preview.id);
 
   const items = () => Array.from(popupEl?.querySelectorAll<HTMLButtonElement>('[data-testid="route-chooser-item"]') ?? []);
 
@@ -84,6 +89,7 @@
   <p class="route-chooser__title">{members.length} routes start here</p>
   <ul class="route-chooser__list">
     {#each members as member (itemKey(member))}
+      {@const scenery = memberScenery(member)}
       <li>
         <button
           type="button"
@@ -102,6 +108,7 @@
             {:else}
               <span class="badge badge-source">rownative.icu</span>
             {/if}
+            {#if scenery}<SceneryStatusBadge status={scenery} />{/if}
           </span>
         </button>
       </li>
