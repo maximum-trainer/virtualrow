@@ -6,6 +6,7 @@ import {
   createRemoteSmoother,
   createRemoteTrack,
   INTERP_DELAY_MS,
+  MAX_EXTRAPOLATION_MS,
   MAX_STEP_M,
   stepTrack,
   targetAt,
@@ -99,7 +100,7 @@ describe('remoteTrack (#1408 RR-11)', () => {
       fc.property(
         fc.array(
           fc.record({
-            gapMs: fc.integer({ min: 1, max: 2500 }),
+            gapMs: fc.integer({ min: 1, max: MAX_EXTRAPOLATION_MS }),
             metres: fc.double({ min: -50, max: 3000, noNaN: true }),
             speed: fc.double({ min: -5, max: 10, noNaN: true }),
           }),
@@ -120,6 +121,67 @@ describe('remoteTrack (#1408 RR-11)', () => {
             const d = stepTrack(track, t);
             if (!d) continue;
             if (last !== null && (d.distanceM < last || d.distanceM - last > MAX_STEP_M + 1e-9)) return false;
+            last = d.distanceM;
+          }
+          return true;
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  // Laptop run 6, 15 Dec 2026 (#1424): a tab that joined while the other
+  // drew no frames held the other boat on a 2.4 s old sample, then chased the
+  // fresh one at the per-frame cap: 11 m behind, ~4 s to catch up.
+  it('a boat silent past the reckoning cap is re-placed by its next sample, not chased', () => {
+    const track = createRemoteTrack();
+    addSample(track, { atMs: 0, metres: 18.7, speedMps: 4 });
+    let drawn = 0;
+    for (let t = 2400; t < 3900; t += 100) drawn = stepTrack(track, t)!.distanceM;
+    expect(drawn).toBeLessThan(26); // held: 18.7 + 4 m/s x 1.5 s
+    addSample(track, { atMs: 3900, metres: 34.3, speedMps: 4 });
+    const t = 4000;
+    const at = stepTrack(track, t)!.distanceM;
+    // The render time sits inside the silence: drawn where the two samples put it.
+    const want = 18.7 + ((34.3 - 18.7) * (t - INTERP_DELAY_MS)) / 3900;
+    expect(Math.abs(at - want)).toBeLessThan(0.01);
+    // and from there it tracks normally, within 1 m of the truth.
+    addSample(track, { atMs: 4400, metres: 36.3, speedMps: 4 });
+    for (let u = 4100; u <= 5000; u += 100) {
+      const d = stepTrack(track, u)!.distanceM;
+      expect(Math.abs(d - (34.3 + (4 * (u - INTERP_DELAY_MS - 3900)) / 1000))).toBeLessThan(1);
+    }
+  });
+
+  it('after any silence it still moves only forward, and is bounded per frame while samples keep coming', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ gapMs: fc.integer({ min: 1, max: 6000 }), speed: fc.double({ min: 0, max: 7, noNaN: true }) }), {
+          minLength: 2,
+          maxLength: 20,
+        }),
+        fc.integer({ min: 5, max: 40 }),
+        (gaps, frameMs) => {
+          const track = createRemoteTrack();
+          let at = 0;
+          let metres = 0;
+          let last: number | null = null;
+          let i = 0;
+          for (let t = 0; t < 60_000; t += frameMs) {
+            let silent = false;
+            while (i < gaps.length && at + gaps[i]!.gapMs <= t) {
+              const g = gaps[i]!;
+              at += g.gapMs;
+              metres += (g.speed * g.gapMs) / 1000;
+              silent ||= g.gapMs > MAX_EXTRAPOLATION_MS;
+              addSample(track, { atMs: at, metres, speedMps: g.speed });
+              i += 1;
+            }
+            const d = stepTrack(track, t);
+            if (!d) continue;
+            if (last !== null && d.distanceM < last - 1e-9) return false;
+            // A jump only on the frame that takes a sample ending a silence.
+            if (last !== null && !silent && d.distanceM - last > MAX_STEP_M + 1e-6) return false;
             last = d.distanceM;
           }
           return true;
@@ -178,7 +240,7 @@ describe('remoteTrack (#1408 RR-11)', () => {
         fc.property(
           fc.array(
             fc.record({
-              gapMs: fc.integer({ min: 1, max: 2500 }),
+              gapMs: fc.integer({ min: 1, max: MAX_EXTRAPOLATION_MS }),
               metres: fc.double({ min: -50, max: 3000, noNaN: true }),
               speed: fc.double({ min: -5, max: 10, noNaN: true }),
               dir: fc.constantFrom<1 | -1>(1, -1),

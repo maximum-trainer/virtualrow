@@ -61,16 +61,25 @@ export interface RemoteTrack {
   drawnM: number | null;
   drawnAtMs: number;
   drawnSpeedMps: number;
+  /**
+   * How long the boat had been silent when its newest sample came, ms, until
+   * a frame has used it: past the reckoning cap the boat was held still, so
+   * that sample re-places it (`stepTrack`).
+   */
+  silenceMs: number;
 }
 
-export const createRemoteTrack = (): RemoteTrack => ({ samples: [], drawnM: null, drawnAtMs: 0, drawnSpeedMps: 0 });
+export const createRemoteTrack = (): RemoteTrack => ({ samples: [], drawnM: null, drawnAtMs: 0, drawnSpeedMps: 0, silenceMs: 0 });
 
 /** Add a sample; a repeat or an older one is ignored. Keeps the last few. */
 export const addSample = (track: RemoteTrack, sample: TrackSample): void => {
   const last = track.samples[track.samples.length - 1];
   if (last && (sample.atMs < last.atMs || (sample.atMs === last.atMs && sample.metres === last.metres))) return;
   if (last && sample.atMs === last.atMs) track.samples[track.samples.length - 1] = sample;
-  else track.samples.push(sample);
+  else {
+    if (last) track.silenceMs = Math.max(track.silenceMs, sample.atMs - last.atMs);
+    track.samples.push(sample);
+  }
   if (track.samples.length > HISTORY) track.samples.splice(0, track.samples.length - HISTORY);
 };
 
@@ -156,7 +165,14 @@ export const stepTrack = (
   const dir = track.samples[track.samples.length - 1]?.dir ?? 1;
   const prev = track.drawnM === null ? null : onRoute(track.drawnM, routeLengthM);
   const dtMs = nowMs - track.drawnAtMs;
-  if (prev === null || dtMs > FRAME_GAP_MS) {
+  // A boat silent for longer than it may be reckoned was held still, and its
+  // next sample says where it really is: go there, as after a long frame gap,
+  // instead of chasing it at the per-frame cap. A tab that joined while the
+  // other drew no frames started from a sample seconds old and took ~4 s to
+  // catch up (laptop run 6, 15 Dec 2026: drawn 11 m behind).
+  const resync = maxExtrapolationMs > 0 && track.silenceMs > maxExtrapolationMs;
+  if (prev === null || dtMs > FRAME_GAP_MS || resync) {
+    track.silenceMs = 0;
     const next = prev === null ? target.metres : alongDir(prev, target.metres, dir, Number.POSITIVE_INFINITY);
     track.drawnM = next;
     track.drawnAtMs = nowMs;
