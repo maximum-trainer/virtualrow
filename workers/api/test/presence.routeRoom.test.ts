@@ -420,3 +420,27 @@ describe('RouteRoom roster (#1425 RR-27)', () => {
     expect(body.rowers.map((x) => [x.playerId, x.routeM, x.dir])).toEqual([['p1', 2_300, 1]]);
   });
 });
+
+// #438 AC13 (NFR3) — a roster carries only the presence fields. Whatever a
+// client puts in its publish, no account or location field reaches the
+// other rowers.
+describe('#438 AC13 — roster payload fields', () => {
+  it('passes on no email, token, athlete id or coordinates, even when a client sends them', async () => {
+    const { r, state } = room();
+    const a = await connect(r, state, 'p1');
+    const b = await connect(r, state, 'p2');
+    await r.webSocketMessage(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      a as any,
+      JSON.stringify({
+        kind: 'publish', distanceM: 50, speedMps: 4, hueDeg: 10,
+        email: 'a@b.c', access_token: 'tok', athleteId: 'i123', lat: 51.5, lng: -0.1,
+      }),
+    );
+    const frames = b.sent.join('\n');
+    for (const field of ['email', 'access_token', 'athleteId', 'lat', 'lng']) expect(frames).not.toContain(`"${field}"`);
+    expect(frames).not.toContain('a@b.c');
+    expect(frames).not.toContain('i123');
+    expect(roster(b).some((p) => p.playerId === 'p1' && p.distanceM === 50)).toBe(true);
+  });
+});
