@@ -23,6 +23,11 @@ export function preflight(origin: string | null): Response {
 
 export function withCors(response: Response, origin: string | null): Response {
   if (!origin) return response;
+  // A WebSocket upgrade (101, the socket attached to the response) passes as
+  // it is: rebuilding it drops the socket and workerd answers 500. Browsers
+  // always send Origin, so every race-room and presence socket from the app
+  // failed (laptop run, 15 Dec 2026). CORS does not apply to WebSockets.
+  if (response.status === 101) return response;
   const headers = new Headers(response.headers);
   headers.set('Access-Control-Allow-Origin', origin);
   headers.append('Vary', 'Origin');
