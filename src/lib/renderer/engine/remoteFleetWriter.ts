@@ -59,7 +59,26 @@ export type RemotePlaceBoat = (
   distanceMeters: number,
   elapsedSeconds: number,
   laneOffsetMeters: number,
+  /** #1418 (RR-20) — the way the boat moves along the route. */
+  dir: 1 | -1,
 ) => void;
+
+/**
+ * #1418 (RR-20) FR3 / FR6 — the ride a remote boat at `routeM` moving `dir`
+ * is placed as. Coming down the route it is a reverse row (#955) that has
+ * rowed `routeLengthM - routeM`: `placeBoat` then yaws the hull for it and
+ * mirrors its lane, so it passes on the far side of the centreline.
+ */
+export const remotePlacementRow = (
+  routeM: number,
+  dir: 1 | -1,
+  routeLengthM: number,
+): { readonly distanceMeters: number; readonly startDirection: 1 | -1 } => {
+  const at = routeLengthM > 0 ? Math.max(0, Math.min(routeLengthM, routeM)) : Math.max(0, routeM);
+  return dir === -1 && routeLengthM > 0
+    ? { distanceMeters: routeLengthM - at, startDirection: -1 }
+    : { distanceMeters: at, startDirection: 1 };
+};
 
 /** Freshly-allocated per-slot state. Engine holds this for the scene's lifetime. */
 export const makeRemoteFleetPlacements = (): RemoteFleetPlacement[] =>
@@ -178,7 +197,7 @@ export const writeRemoteFleet = (opts: {
     // #1143 — a race opponent sits in its drawn lane; a live rower in the lane
     // it holds (#1406), else the slot fallback, never the player's own line.
     placement.laneOffsetMeters = slot.laneOffsetM ?? laneFor?.(slot.playerId) ?? laneOffsetForRemoteSlot(i);
-    placeBoat(placement, slot.distanceM, elapsedSeconds, placement.laneOffsetMeters);
+    placeBoat(placement, slot.distanceM, elapsedSeconds, placement.laneOffsetMeters, slot.dir);
     tint[0] = slot.tintRGBA[0];
     tint[1] = slot.tintRGBA[1];
     tint[2] = slot.tintRGBA[2];

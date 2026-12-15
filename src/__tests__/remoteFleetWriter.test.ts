@@ -40,6 +40,7 @@ const slot = (
   playerId,
   displayName: playerId,
   distanceM,
+  dir: 1 as const,
   alpha,
   tintRGBA: tint,
   strokePhase: 0,
@@ -177,9 +178,24 @@ describe('writeRemoteFleet', () => {
       elapsedSeconds: 7,
       placeBoat: placer,
     });
-    expect(placer).toHaveBeenNthCalledWith(1, expect.anything(), 100, 7, laneOffsetForRemoteSlot(0));
-    expect(placer).toHaveBeenNthCalledWith(2, expect.anything(), 200, 7, laneOffsetForRemoteSlot(1));
-    expect(placer).toHaveBeenNthCalledWith(3, expect.anything(), 300, 7, laneOffsetForRemoteSlot(2));
+    expect(placer).toHaveBeenNthCalledWith(1, expect.anything(), 100, 7, laneOffsetForRemoteSlot(0), 1);
+    expect(placer).toHaveBeenNthCalledWith(2, expect.anything(), 200, 7, laneOffsetForRemoteSlot(1), 1);
+    expect(placer).toHaveBeenNthCalledWith(3, expect.anything(), 300, 7, laneOffsetForRemoteSlot(2), 1);
+  });
+
+  it('#1418 (RR-20) hands the placer each slot\'s direction', () => {
+    const boatPass = fakeTarget();
+    const placer = vi.fn(identityPlacer);
+    writeRemoteFleet({
+      device,
+      boatPass,
+      placements: makeRemoteFleetPlacements(),
+      bones: makeRemoteFleetBones(),
+      plan: { slots: [slot('up', 100), { ...slot('down', 200), dir: -1 }], droppedPlayerIds: [] },
+      elapsedSeconds: 7,
+      placeBoat: placer,
+    });
+    expect(placer.mock.calls.map((c) => c[4])).toEqual([1, -1]);
   });
 });
 

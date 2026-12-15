@@ -23,7 +23,13 @@ import {
   type PresenceUpdate,
   type RemoteRower,
 } from './presenceService';
-import { PRESENCE_ROW_STATES, WIRE_BOUNDS, type PresenceRowState } from '../domain/presenceWire';
+import {
+  PRESENCE_ROW_STATES,
+  WIRE_BOUNDS,
+  readDirection,
+  type PresenceDirection,
+  type PresenceRowState,
+} from '../domain/presenceWire';
 
 export const WS_INITIAL_BACKOFF_MS = 1_000;
 export const WS_MAX_BACKOFF_MS = 30_000;
@@ -74,6 +80,9 @@ interface RosterFrame {
     readonly driveRatio?: number;
     readonly appearance?: PresenceAppearance;
     readonly state?: PresenceRowState;
+    /** #1418 (RR-20) FR2 — route position and direction (an older row: `distanceM`, 1). */
+    readonly routeM: number;
+    readonly dir: PresenceDirection;
   }>;
 }
 
@@ -155,6 +164,11 @@ export class WsPresenceService {
           : { driveRatio: clamp(update.driveRatio, WIRE_BOUNDS.driveRatio) }),
         ...(update.appearance === undefined ? {} : { appearance: update.appearance }),
         ...(update.state === undefined ? {} : { state: update.state }),
+        // #1418 (RR-20) FR1 — where on the route, and which way.
+        ...(update.routeM === undefined || !Number.isFinite(update.routeM)
+          ? {}
+          : { routeM: clamp(update.routeM, WIRE_BOUNDS.routeM) }),
+        ...(update.dir === undefined ? {} : { dir: update.dir }),
       };
       try {
         s.socket.send(JSON.stringify(payload));
@@ -322,8 +336,10 @@ export class WsPresenceService {
         playerId: r.playerId,
         displayName: existing?.displayName ?? r.playerId.slice(0, 6),
         routeId: session.routeId,
-        distanceM: r.distanceM,
+        // #1418 (RR-20) FR3 — the boat is drawn where it is on the route.
+        distanceM: r.routeM,
         speedMps: r.speedMps,
+        dir: r.dir,
         tClient: r.tMs,
         tReceived: now - Math.max(0, frame.tMs - r.tMs),
         ...(r.strokeRate === undefined ? {} : { strokeRate: r.strokeRate }),
@@ -396,6 +412,10 @@ function asFrame(raw: unknown): ServerFrame | null {
         distanceM: row['distanceM'],
         speedMps: row['speedMps'],
         hueDeg: row['hueDeg'],
+        // #1418 (RR-20) FR2 — a row without them is a forward row at `distanceM`.
+        routeM:
+          typeof row['routeM'] === 'number' && Number.isFinite(row['routeM']) ? row['routeM'] : row['distanceM'],
+        dir: readDirection(row['dir']) ?? 1,
       };
       const strokeRate = row['strokeRate'];
       const strokePhase = row['strokePhase'];

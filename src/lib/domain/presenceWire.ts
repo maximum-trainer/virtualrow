@@ -27,7 +27,18 @@ export interface ClientPublish {
   readonly appearance?: PresenceAppearance;
   /** #1422 (RR-24) FR6 — where the rower is in their row. */
   readonly state?: PresenceRowState;
+  /**
+   * #1418 (RR-20) FR1 — position along the route's own direction, 0 to the
+   * route length (`distanceM` stays metres rowed: a reverse row, a return
+   * leg or a lap differ from it).
+   */
+  readonly routeM?: number;
+  /** #1418 FR1 — 1 when moving toward the route's end, -1 toward its start. */
+  readonly dir?: PresenceDirection;
 }
+
+/** #1418 (RR-20) — the way a boat moves along the route. */
+export type PresenceDirection = 1 | -1;
 
 /** #1422 (RR-24) FR6 — held before the start, rowing, paused, or over the line. */
 export type PresenceRowState = 'waiting' | 'rowing' | 'paused' | 'finished';
@@ -36,6 +47,7 @@ export const PRESENCE_ROW_STATES: readonly PresenceRowState[] = ['waiting', 'row
 /** #1422 (RR-24) FR2 — the bounds `parsePublish` holds a publish to. */
 export const WIRE_BOUNDS = {
   distanceM: { min: 0, max: 100_000 },
+  routeM: { min: 0, max: 100_000 },
   speedMps: { min: -20, max: 20 },
   strokeRate: { min: 0, max: 60 },
   driveRatio: { min: 0.2, max: 0.6 },
@@ -85,6 +97,9 @@ export interface ServerRoster {
     readonly driveRatio?: number;
     readonly appearance?: PresenceAppearance;
     readonly state?: PresenceRowState;
+    /** #1418 (RR-20) FR2 — always set: an older client's row reads as `distanceM`, 1. */
+    readonly routeM: number;
+    readonly dir: PresenceDirection;
   }>;
 }
 
@@ -131,8 +146,22 @@ export function parsePublish(raw: unknown): ClientPublish | null {
     if (parsed === null) return null;
     out = { ...out, state: parsed };
   }
+  const routeM = v['routeM'];
+  if (routeM !== undefined) {
+    if (!isFiniteNumber(routeM) || routeM < WIRE_BOUNDS.routeM.min || routeM > WIRE_BOUNDS.routeM.max) return null;
+    out = { ...out, routeM };
+  }
+  const dir = v['dir'];
+  if (dir !== undefined) {
+    const parsed = readDirection(dir);
+    if (parsed === null) return null;
+    out = { ...out, dir: parsed };
+  }
   return out;
 }
+
+/** #1418 (RR-20) FR2 — 1 or -1, nothing else. */
+export const readDirection = (v: unknown): PresenceDirection | null => (v === 1 ? 1 : v === -1 ? -1 : null);
 
 const MAX_ID_LENGTH = 32;
 /** #1407 (RR-10) — also validates the kit a crew joins a race with. */

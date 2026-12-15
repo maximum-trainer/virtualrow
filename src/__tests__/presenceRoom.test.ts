@@ -93,6 +93,30 @@ describe('presenceRoomStep (#1424 FR1)', () => {
     expect(presenceRoomStep(peers, publish('a', 10, { state: 'asleep' }), 1).out).toEqual([]);
   });
 
+  describe('#1418 (RR-20) FR2', () => {
+    const rowOf = (step: ReturnType<typeof presenceRoomStep>) => {
+      const o = step.out[0];
+      return o?.kind === 'send' && o.frame.kind === 'roster' ? o.frame.rowers[0] : undefined;
+    };
+    it('relays a route position and direction', () => {
+      const { peers } = run([connect('a'), connect('b')]);
+      expect(rowOf(presenceRoomStep(peers, publish('a', 300, { routeM: 4_700, dir: -1 }), 1))).toMatchObject({
+        distanceM: 300,
+        routeM: 4_700,
+        dir: -1,
+      });
+    });
+    it('reads a publish without them as a forward row at its metres rowed', () => {
+      const { peers } = run([connect('a'), connect('b')]);
+      expect(rowOf(presenceRoomStep(peers, publish('a', 300), 1))).toMatchObject({ distanceM: 300, routeM: 300, dir: 1 });
+    });
+    it('refuses a dir other than 1 or -1, and a routeM off the wire bounds', () => {
+      const { peers } = run([connect('a'), connect('b')]);
+      expect(presenceRoomStep(peers, publish('a', 300, { dir: 0 }), 1).out).toEqual([]);
+      expect(presenceRoomStep(peers, publish('a', 300, { routeM: -5 }), 1).out).toEqual([]);
+    });
+  });
+
   it('a close removes the rower and sends a leave to the rest', () => {
     const { peers } = run([connect('a'), connect('b'), connect('c'), publish('b', 10)]);
     const step = presenceRoomStep(peers, { kind: 'close', socketId: 'b' }, 2_000);
