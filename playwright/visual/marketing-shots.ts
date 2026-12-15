@@ -96,6 +96,8 @@ export const RACE_HIDDEN_OVERLAYS = [
   '.activity-demo-badge',
   '.workout-block-panel',
   '.race-start-button',
+  // The 🐛 toggle is a dev-build control, not part of the app (laptop run 5).
+  '.btn-debug-toggle',
 ] as const;
 
 /**
@@ -205,7 +207,10 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     label: 'race · six-lane regatta mid-race · extra-high',
     tier: 'extra-high',
     lighting: 'golden',
-    view: 'high',
+    // From the side the hulls lie along their lanes. From high above, the
+    // lanes run to one vanishing point while the oars stay level across the
+    // frame, so every hull read as turned 20-30 degrees (laptop run 6).
+    view: 'side',
     viewport: { width: 1600, height: 900 },
     settleMs: 3_000,
     hiddenOverlays: RACE_HIDDEN_OVERLAYS,
@@ -217,12 +222,13 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     // #1444 FR3.2 — the start: crews held on the line at the stake-boats,
     // "Attention" called and the start lights red (RR-14).
     file: 'screenshot-race-start.png',
-    label: 'race · regatta start, crews on the line · high',
+    label: 'race · regatta start, crews on the line · high tier, side view',
     tier: 'high',
     lighting: 'midday',
-    // From above and behind the stake-boats every lane is in frame; the
-    // chase view showed our lane and the next one only (laptop run 4).
-    view: 'high',
+    // The chase view showed our lane and the next one only (laptop run 4);
+    // the high view showed two boats and read their hulls as turned (laptop
+    // runs 5 and 6). The side view looks across every lane.
+    view: 'side',
     viewport: { width: 1600, height: 900 },
     settleMs: 1_000,
     hiddenOverlays: RACE_HIDDEN_OVERLAYS,
