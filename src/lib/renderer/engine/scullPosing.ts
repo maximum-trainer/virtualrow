@@ -54,7 +54,7 @@ import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
-import { REMOTE_FLEET_CAPACITY, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
+import { REMOTE_FLEET_CAPACITY, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
 import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
@@ -104,6 +104,7 @@ import {
   createPresenceLanes,
   makeRemoteFleetBones,
   makeRemoteFleetPlacements,
+  publishRemoteFleetTelemetry,
   remoteSlotSweep,
   writeRemoteFleet,
 } from './remoteFleetWriter';
@@ -123,6 +124,9 @@ import { boatTintFromAthlete } from './boatPaint';
  * `extraGhostMeters` scratch in `telemetry.ts`.
  */
 export const MAX_EXTRA_GHOSTS = 4;
+
+/** #1414 (RR-17) — the slots a frame with no remote rowers publishes. */
+const NO_REMOTE_SLOTS: readonly RemoteBoatSlot[] = [];
 
 /** #736 — a styled scull instance rewritten in place each frame. */
 export interface ScullInstance {
@@ -1344,6 +1348,14 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     } else {
       boatPass.remoteFleetVisibleCount.value = 0;
     }
+    // #1414 (RR-17) FR5 — where each remote boat went, for the laptop race spec.
+    publishRemoteFleetTelemetry(
+      telemetry.remoteFleet,
+      remoteFleetPlanThisFrame?.slots ?? NO_REMOTE_SLOTS,
+      remoteFleetPlacements,
+      remoteFleetPlanThisFrame ? remoteFleetSlotCount : 0,
+      fleetWater,
+    );
     // #1083 — now place a rower on each remote hull that isn't LOD-dropped
     // to a billboard. The pass pushes scull-primitive instances into the
     // same arrays the local scull uses; `scullLoaded` is still required
