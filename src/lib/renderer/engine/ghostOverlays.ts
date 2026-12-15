@@ -184,7 +184,7 @@ export const createGhostOverlays = (deps: GhostOverlaysDeps) => {
       }
       // #1419 FR4 — the nearest six, none overlapping.
       const chips = layoutChips(out);
-      const rKey = chips.map((l) => `${l.id}:${Math.round(l.x)},${Math.round(l.y)}:${Math.round(l.opacity * 20)}:${l.text}:${l.colour ?? ''}`).join('|');
+      const rKey = chips.map((l) => `${l.id}:${Math.round(l.x)},${Math.round(l.y)}:${Math.round(l.opacity * 20)}:${l.text}:${l.colour ?? ''}:${l.pinned ? 1 : 0}`).join('|');
       if (rKey !== remoteLabelsKey) {
         remoteLabelsKey = rKey;
         opts.onRemoteLabels(chips);
