@@ -23,6 +23,7 @@ import { oarSweep } from '../plan/crewStroke';
 import type { Crew } from '../../scene/crewModel';
 import { GHOST_LANE_OFFSET_M } from '../../scene/ghost';
 import { LANE_BANK_CLEARANCE_M } from './fleet';
+import type { Rower3DRemoteFleet } from './telemetry';
 
 /** The subset of `BoatPass` the writer touches. */
 export interface RemoteFleetTarget {
@@ -192,4 +193,32 @@ export const writeRemoteFleet = (opts: {
   }
   boatPass.remoteFleetVisibleCount.value = opts.scullLoaded === true ? 0 : count;
   return count;
+};
+
+/**
+ * #1414 (RR-17) FR5 — publish where each remote boat was placed this frame,
+ * with the water its lane was fitted to, so a laptop spec can check every
+ * race boat sits inside the water. Reuses the member records: no per-frame
+ * allocation once the roster has been seen.
+ */
+export const publishRemoteFleetTelemetry = (
+  out: Rower3DRemoteFleet,
+  slots: readonly RemoteBoatSlot[],
+  placements: readonly RemoteFleetPlacement[],
+  count: number,
+  water: { readonly left: number; readonly right: number },
+): void => {
+  out.water.left = water.left;
+  out.water.right = water.right;
+  const n = Math.min(count, slots.length, placements.length);
+  for (let i = 0; i < n; i += 1) {
+    const slot = slots[i]!;
+    const placement = placements[i]!;
+    const row = out.members[i] ?? (out.members[i] = { id: '', colour: '', laneMeters: 0, distanceMeters: 0 });
+    row.id = slot.playerId;
+    row.colour = slot.raceColour ?? '';
+    row.laneMeters = placement.laneOffsetMeters;
+    row.distanceMeters = placement.distanceMeters;
+  }
+  out.members.length = n;
 };

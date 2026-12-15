@@ -338,6 +338,18 @@ folder is ignored by git; `RR_OUT` overrides it. They don't go under
 On a hardware GPU, set `PW_LOCAL_CHROME` to Chrome's path. The spec is skipped
 unless `RACE_LOCAL_WORKER=1`, which only the runner sets, so CI never runs it.
 
+**Offline six-boat race (#1414, RR-17).** With no Worker at all,
+`playwright/tests/visual/rr17-six-boat-race.spec.ts` starts a six-crew 500 m
+regatta from the 🐛 panel's "Simulate a race" and rows it to the results. It
+checks the start call, that the five opponents in `__ROWER3D_REMOTE_FLEET` sit
+inside the water in five distinct lanes and colours (none in ours), that the
+standings move, the finish banner and the six-row results table. It needs a
+hardware GPU and skips without one:
+
+```bash
+PW_LOCAL_CHROME=<path to chrome.exe> VISUAL_HEADFUL=1 npx playwright test --config=playwright/playwright.config.visual.ts rr17-six-boat-race
+```
+
 **Test sign-ins.** The opponents and the spec's host sign in with
 `local-test.<id>.<name>` bearers in place of an intervals.icu token
 (`localTestAthlete` in `workers/api/src/auth.ts`). The Worker accepts them only
