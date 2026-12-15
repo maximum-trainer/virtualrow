@@ -176,5 +176,10 @@ export const presenceRoomStep = (peers: readonly RoomPeer[], event: RoomEvent, n
   return { peers: nextPeers, out: fanOutRoster(nextPeers, next.playerId, nowMs) };
 };
 
-/** #1417 FR3 — the count a route card shows: rowers who have published. */
-export const roomCount = (peers: readonly RoomPeer[]): number => peers.filter((p) => p.published === true).length;
+/**
+ * The count a route card shows: distinct rowers who have published in the
+ * last `PRESENCE_IDLE_MS` (#1417 FR3, #1423 FR2). A second tab of one rower,
+ * a socket that never published and a silent one do not count.
+ */
+export const roomCount = (peers: readonly RoomPeer[], nowMs: number): number =>
+  new Set(peers.filter((p) => p.published === true && nowMs - p.tMs < PRESENCE_IDLE_MS).map((p) => p.playerId)).size;
