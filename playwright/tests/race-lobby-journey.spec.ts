@@ -1,0 +1,111 @@
+import { test, expect, type Page } from '../fixtures/crash-watch';
+import { loadTestRoute } from './helpers/loadTestRoute';
+
+/**
+ * The signed-in regatta journey through the lobby (Dan, 15 Dec 2026), on two
+ * routes that are not the demo course: sign in, pick the route, open Race
+ * from the nav, create a regatta, join it, call the start, go to the water
+ * and race. The races API and room are the browser-side ones the 🐛 race
+ * simulator uses (`sharedRaceStore.testRaceDeps`), so no Worker is needed;
+ * the lobby, the forms and the race path are the real ones.
+ */
+
+const TOKEN_PROXY_URL = '**/proxy/api/oauth/token**';
+const ATHLETE = { id: 'i424242', name: 'Lobby Sculler', email: 'lobby@virtualrow.test' } as const;
+const CREWS = 6;
+
+const ROUTES = [
+  {
+    name: 'Regatta Lake Course',
+    // A straight 2 km course west to east.
+    lngLat: [
+      [-0.1, 51.4],
+      [-0.085, 51.4],
+      [-0.071, 51.4],
+    ],
+  },
+  {
+    name: 'Regatta River Reach',
+    // A gently bending 2.2 km reach.
+    lngLat: [
+      [-1.26, 51.75],
+      [-1.252, 51.7515],
+      [-1.244, 51.7522],
+      [-1.236, 51.7518],
+      [-1.229, 51.7508],
+    ],
+  },
+] as const;
+
+async function signIn(page: Page): Promise<void> {
+  await page.addInitScript(
+    ({ user, crews }) => {
+      sessionStorage.setItem('vr_auth_user', JSON.stringify(user));
+      sessionStorage.setItem('vr_auth_refresh_token', 'lobby-refresh-token');
+      const w = window as unknown as Record<string, unknown>;
+      w.__PLAYWRIGHT_TESTING = true;
+      w.__TEST_LOCAL_RACE_CREWS = crews;
+    },
+    { user: ATHLETE, crews: CREWS },
+  );
+  await page.route(TOKEN_PROXY_URL, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: 'lobby-access-token',
+        refresh_token: 'lobby-refresh-token',
+        expires_in: 3600,
+        token_type: 'Bearer',
+        athlete_id: 424242,
+      }),
+    }),
+  );
+}
+
+for (const route of ROUTES) {
+  test(`a signed-in rower creates, joins and rows a regatta on ${route.name}`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await signIn(page);
+    await page.goto('./');
+    await loadTestRoute(page, route.name, route.lngLat.map((p) => [...p]));
+
+    // The lobby, from the nav, signed in, on the picked route.
+    await page.locator('.nav-tab', { hasText: /^\s*Race\s*$/ }).click();
+    await expect(page.getByTestId('race-lobby')).toBeVisible();
+    await expect(page.getByTestId('race-sign-in')).toHaveCount(0);
+    await expect(page.getByTestId('race-route')).toContainText(route.name);
+
+    // Create a 1,000 m regatta: the bots enter as it is made.
+    await page.getByTestId('race-kind-regatta').check();
+    await page.getByTestId('race-distance').fill('1000');
+    await page.getByTestId('race-create-submit').click();
+    const entries = page.getByTestId('race-entries').locator('li');
+    await expect(entries.first()).toBeVisible({ timeout: 15_000 });
+    const bots = await entries.count();
+    expect(bots).toBeGreaterThanOrEqual(1);
+    expect(bots).toBeLessThanOrEqual(CREWS - 1);
+
+    // Join under my own name: one more crew, me among them.
+    await page.getByTestId('race-name').fill('Lobby Sculler');
+    await page.getByTestId('race-join-submit').click();
+    await expect(entries).toHaveCount(bots + 1);
+    await expect(page.getByTestId('race-entries')).toContainText('Lobby Sculler');
+
+    // The host calls the start; "Go" sends everyone to the water.
+    await expect(page.getByTestId('race-start')).toBeEnabled({ timeout: 15_000 });
+    await page.getByTestId('race-start').click();
+    await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
+    await expect(page.locator('.route-map-info-overlay h2')).toContainText(route.name);
+    await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLElement | null)?.click());
+    await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
+
+    // The race runs on this route: every crew on the board, the start called, the leader moving.
+    const standings = page.getByTestId('race-standing');
+    await expect(standings).toHaveCount(bots + 1, { timeout: 15_000 });
+    await expect(page.getByTestId('race-call')).toContainText(/Go|Attention|start/, { timeout: 10_000 });
+    const leaderMetres = async () =>
+      Number((await standings.first().locator('.race-standings-gap').textContent())?.match(/(\d+) m/)?.[1] ?? 0);
+    await expect.poll(leaderMetres, { timeout: 25_000, intervals: [500, 1000] }).toBeGreaterThan(10);
+  });
+}
