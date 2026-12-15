@@ -9,6 +9,7 @@ import {
   migrateArgs,
   parseArgs,
   specEnv,
+  workerDepsMissing,
   wranglerDevArgs,
 } from '../../scripts/local-race-worker.mjs';
 import { BOTS, botReading, localTestToken, needsReadyAgain, parseBotArgs } from '../../scripts/race-bots.mjs';
@@ -39,6 +40,15 @@ describe('local-race-worker runner', () => {
     const env = specEnv(parseArgs([]), '/x/out', {});
     expect(env).toMatchObject({ RACE_LOCAL_WORKER: '1', BASE_URL: appUrl(5173), RR_API: apiBase(8787), RR_OUT: '/x/out' });
     expect(defaultOutDir(new Date('2026-12-15T07:30:00Z'))).toMatch(/tmp[\\/]rr-shots[\\/]2026-12-15T07-30-00$/);
+  });
+});
+
+describe('#1461 workers/api dependencies', () => {
+  it('installs them when wrangler is missing, and not when it is there', () => {
+    const seen: string[] = [];
+    expect(workerDepsMissing('/repo/workers/api', (p) => (seen.push(p.replace(/\\/g, '/')), false))).toBe(true);
+    expect(seen).toEqual(['/repo/workers/api/node_modules/wrangler/package.json']);
+    expect(workerDepsMissing('/repo/workers/api', () => true)).toBe(false);
   });
 });
 

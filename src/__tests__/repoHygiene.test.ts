@@ -27,6 +27,9 @@ const CRUFT_PATTERNS: readonly RegExp[] = [
   /\.(orig|rej)$/,
   /\.zip$/,
   /\.patch$/,
+  // Installed dependencies, a directory or a symlink to one (#1461: a symlink
+  // committed under workers/api broke `npm ci` there on Windows).
+  /(^|\/)node_modules(\/|$)/,
   // Generator previews: re-created on every scenery run (#1363 D1-a).
   /^assets-src\/scenery\/renders\//,
   // Retired with the pre-#542 scene: its skills, the unbuilt physics crate and
@@ -56,8 +59,10 @@ describe('#1363 repository hygiene', () => {
         'assets-src/scenery/renders/a01.png',
         'crates/x/Cargo.toml',
         'public/models/scull.glb',
+        'workers/api/node_modules',
+        'node_modules/vite/package.json',
       ]),
-    ).toHaveLength(10);
+    ).toHaveLength(12);
     expect(
       cruftIn([
         'src/lib/renderer/engine/rideScene.ts',

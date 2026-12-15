@@ -314,7 +314,8 @@ start wins (handicaps applied when on). One ready crew is enough to start.
 
 `npm run race:local` runs the real Worker on the laptop: `wrangler dev --local`
 for `workers/api`, with local D1 and Durable Objects, after applying the D1
-migrations to the local SQLite file. It then builds the app against that Worker
+migrations to the local SQLite file (it runs `npm ci` in `workers/api` first
+when that folder's dependencies are missing, #1461). It then builds the app against that Worker
 and serves it at `http://localhost:5173/virtualrow/app/`. It never touches the
 dev or production Worker or database.
 
