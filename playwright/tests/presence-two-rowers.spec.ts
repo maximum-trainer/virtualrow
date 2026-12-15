@@ -110,6 +110,11 @@ test('#1424 (RR-26) two tabs on one route each see the other rower, and a closed
       await a.waitForTimeout(1_000);
     }
 
+    // #1420 (RR-22) FR1 — the HUD counts the other rower, and the list names them.
+    await expect(b.getByTestId('live-rowers-tile')).toHaveText(/On this route: 1/, { timeout: 3_000 });
+    await b.getByTestId('live-rowers-tile').click();
+    await expect(b.getByTestId('live-rowers-row')).toHaveCount(1);
+
     // Close one tab: its boat leaves the other within 2 s.
     await a.close({ runBeforeUnload: true });
     await expect.poll(async () => (await look(b)).remote.length, { timeout: 2_000, intervals: [100, 250] }).toBe(0);

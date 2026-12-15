@@ -59,6 +59,8 @@
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
   import { presenceNameStore } from '$lib/adapters/presenceNameStore';
   import { presenceDisplayName } from '$lib/domain/presenceName';
+  import { LiveRowersView } from '$lib/ui/liveRowersView.svelte';
+  import { liveRowerDots } from '$lib/ui/routeMapDraw';
   import type { RideLocalPresenceUpdate } from '$lib/ui/rideCanvas';
   import { FullscreenStore } from '$lib/ui/fullscreen.svelte';
   import { CameraViewStore } from '$lib/ui/cameraView.svelte';
@@ -316,6 +318,13 @@
   let presenceStatus = $state<PresenceStatus>('off');
   // #1422 (RR-24) FR6 — a rower held at the start is listed, not drawn.
   const drawnLiveRowers = $derived(liveRowers.rowers.filter((r) => r.state !== 'waiting'));
+  // #1420 (RR-22) — who else is on the route, sampled once a second.
+  const liveRowersView = new LiveRowersView({
+    rowers: () => drawnLiveRowers,
+    inInterval: () => session.currentWorkout.isRunning === true,
+    localHull: () => presenceAppearanceFromPreference(rowerAppearance.appearance, 'male').boat?.hull,
+  });
+  $effect(() => liveRowersView.start());
   const presencePublisher = $derived.by(() => {
     if (typeof window === 'undefined') return null;
     return createPresencePublisher({
@@ -342,6 +351,7 @@
     if (racing) race.noteStroke(update);
     const routeId = routes.selectedRoute?.id;
     const p = presencePublisher;
+    liveRowersView.noteLocal(update);
     if (!routeId || !p) return;
     // #1083 D5 — attach the local rower's appearance so peers render the
     // real kit and crew instead of the deterministic hash fallback.
@@ -640,6 +650,7 @@
                 highlightMode={true}
                 progressPercent={ride.activityProgressPercent}
                 places={namedPlaces}
+                others={raceLinked || presenceStatus === 'off' ? [] : liveRowerDots(liveRowersView.rows, liveRowersView.colours, routes.selectedRoute.distance * 1000)}
               />
             {/if}
           </div>
@@ -685,6 +696,9 @@
             {forceCurveOnPhones}
             onWaterShare={ride.onWaterShare}
             presence={raceLinked ? null : presenceMark(presenceStatus, drawnLiveRowers.length)}
+            liveRowers={raceLinked || presenceStatus === 'off' ? [] : liveRowersView.rows}
+            liveRowerColours={liveRowersView.colours}
+            liveRowerNote={raceLinked || presenceStatus === 'off' ? null : liveRowersView.note}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(
