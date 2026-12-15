@@ -8,6 +8,7 @@ import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 import type { FrameUniforms } from '../frameGraph';
 import { FLEET_INSTANCE_CAPACITY } from '../../passes/boat';
+import { REMOTE_FLEET_CAPACITY } from '../../plan/remoteBoatFleet';
 import {
   SHADOW_NEUTRAL_MODEL_IDS,
   createSceneryStreaming,
@@ -58,9 +59,9 @@ const streaming = (models: Record<string, [number, number][]>, failing: Readonly
 const hooks = { isDisposed: () => false, firstFrameDrawn: () => false };
 
 describe('scull instances', () => {
-  it('hold the player, slot 0, the extra ghosts, and the fleet only where it rows', () => {
-    expect(scullInstanceCount(0)).toBe(2 + MAX_EXTRA_GHOSTS);
-    expect(scullInstanceCount(3)).toBe(2 + MAX_EXTRA_GHOSTS + FLEET_INSTANCE_CAPACITY);
+  it('hold the player, slot 0, the extra ghosts, the fleet only where it rows, and a full room of remote rowers', () => {
+    expect(scullInstanceCount(0)).toBe(2 + MAX_EXTRA_GHOSTS + REMOTE_FLEET_CAPACITY);
+    expect(scullInstanceCount(3)).toBe(2 + MAX_EXTRA_GHOSTS + FLEET_INSTANCE_CAPACITY + REMOTE_FLEET_CAPACITY);
   });
 
   it('small course props cast no shadow (#688)', () => {
