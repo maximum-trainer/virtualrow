@@ -11,6 +11,7 @@
  */
 import { KNOWN_TIERS } from '../renderer/engine/shadowConfig';
 import { DEMO_ROUTE_NAME, DEMO_ROUTE_RN_DISTANCE_M } from '../../data/demoRouteCoordinates';
+import { HEAD_START_INTERVAL_S, MAX_HEAD_ENTRIES, MAX_LANES } from '../domain/race';
 
 /** Where the site is published: the Pages root, one level above the app. */
 export const SITE_ROOT = '/virtualrow/';
@@ -26,6 +27,10 @@ export interface SiteFacts {
   readonly demoRouteKm: string;
   readonly courseCount: number;
   readonly courseCountries: number;
+  /** #1444 FR2 — the racing numbers the copy quotes, from race.ts. */
+  readonly maxLanes: number;
+  readonly maxHeadEntries: number;
+  readonly headGapS: number;
 }
 
 /** Read the facts the copy quotes from the code and the rownative index. */
@@ -40,6 +45,9 @@ export function siteFacts(catalogue: readonly CatalogueEntry[]): SiteFacts {
     demoRouteKm: (DEMO_ROUTE_RN_DISTANCE_M / 1000).toFixed(1),
     courseCount: catalogue.length,
     courseCountries: countries.size,
+    maxLanes: MAX_LANES,
+    maxHeadEntries: MAX_HEAD_ENTRIES,
+    headGapS: HEAD_START_INTERVAL_S,
   };
 }
 
@@ -52,6 +60,9 @@ export function placeholderValues(facts: SiteFacts): Readonly<Record<string, str
     courseCountries: String(facts.courseCountries),
     tierCount: String(facts.tiers.length),
     tierList: facts.tiers.join(', '),
+    maxLanes: String(facts.maxLanes),
+    maxHeadEntries: String(facts.maxHeadEntries),
+    headGapS: String(facts.headGapS),
   };
 }
 
@@ -108,6 +119,13 @@ export interface Link {
   readonly href: string;
   readonly label: string;
 }
+/**
+ * #1444 FR7 — the code a racing claim describes, as `path#text`: the file
+ * (from the repository root) must exist and contain the text, or the content
+ * test fails. The page never renders it.
+ */
+export type BackedBy = readonly string[];
+
 export interface Shot {
   readonly file: string;
   readonly alt: string;
@@ -141,9 +159,16 @@ export interface SiteContent {
     readonly label: string;
     readonly title: string;
     readonly intro: string;
-    readonly cards: readonly { icon: string; title: string; body: string; tag?: string }[];
+    readonly cards: readonly { icon: string; title: string; body: string; tag?: string; backedBy?: BackedBy }[];
   };
   readonly how: { readonly label: string; readonly title: string; readonly steps: readonly { title: string; body: string }[] };
+  /** #1444 FR2 — how a race works, in steps. */
+  readonly race: {
+    readonly label: string;
+    readonly title: string;
+    readonly intro: string;
+    readonly steps: readonly { title: string; body: string; backedBy: BackedBy }[];
+  };
   readonly routes: {
     readonly label: string;
     readonly title: string;
@@ -156,7 +181,7 @@ export interface SiteContent {
     readonly label: string;
     readonly title: string;
     readonly requirements: { readonly title: string; readonly items: readonly { title: string; body: string }[] };
-    readonly items: readonly { q: string; a: string }[];
+    readonly items: readonly { q: string; a: string; backedBy?: BackedBy }[];
   };
   readonly cta: { readonly title: string; readonly body: string; readonly primary: Link; readonly secondary: Link };
   readonly footer: { readonly links: readonly Link[] };

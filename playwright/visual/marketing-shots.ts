@@ -60,7 +60,31 @@ export interface MarketingShot {
     readonly distanceOffsetM: number;
     readonly speedMps: number;
   }[];
+  /**
+   * #1444 FR3 — a race played on the local race simulator (RR-17, the 🐛
+   * panel's "Simulate a race"), so no server and no sign-in are needed. The
+   * spec starts the simulated race, rows the demo into it and takes the shot
+   * at `pause`: `start` once the crews are held on the line and "Attention"
+   * is called, `mid` once the leader is `midMetres` down the course,
+   * `results` on the results table after the finish (a DOM shot: no canvas).
+   * Mutually exclusive with `ghostPaces` / `remoteFleet`.
+   */
+  readonly race?: MarketingRace;
 }
+
+export interface MarketingRace {
+  readonly kind: 'regatta' | 'head';
+  /** Crews in the race, ours included (2–6 for a regatta). */
+  readonly crews: number;
+  /** Race distance in metres. */
+  readonly distanceM: number;
+  readonly pause: 'start' | 'mid' | 'results';
+  /** For `pause: 'mid'`: the leader's distance at the shutter. */
+  readonly midMetres?: number;
+}
+
+/** The race HUD stays visible: lanes, standings and the start call are the point of the shot. */
+export const RACE_HIDDEN_OVERLAYS = ['.row-hud-actions', '.ghost-picker', '.route-info-overlay'] as const;
 
 /**
  * The gallery panels the hero hides so the scene is centre-stage. Mirrors the
@@ -162,6 +186,43 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
       { playerId: 'demo-b', displayName: 'Blair', distanceOffsetM: 4, speedMps: 4.1 },
       { playerId: 'demo-c', displayName: 'Cam', distanceOffsetM: -12, speedMps: 3.9 },
     ],
+  },
+  {
+    // #1444 FR3.1 — a six-lane regatta mid-race, crews abeam on the water.
+    file: 'screenshot-race-regatta.png',
+    label: 'race · six-lane regatta mid-race · extra-high',
+    tier: 'extra-high',
+    lighting: 'golden',
+    view: 'high',
+    viewport: { width: 1600, height: 900 },
+    settleMs: 3_000,
+    hiddenOverlays: RACE_HIDDEN_OVERLAYS,
+    race: { kind: 'regatta', crews: 6, distanceM: 1000, pause: 'mid', midMetres: 120 },
+  },
+  {
+    // #1444 FR3.2 — the start: crews held on the line at the stake-boats,
+    // "Attention" called and the start lights red (RR-14).
+    file: 'screenshot-race-start.png',
+    label: 'race · regatta start, crews on the line · high',
+    tier: 'high',
+    lighting: 'midday',
+    view: 'chase',
+    viewport: { width: 1600, height: 900 },
+    settleMs: 1_000,
+    hiddenOverlays: RACE_HIDDEN_OVERLAYS,
+    race: { kind: 'regatta', crews: 6, distanceM: 1000, pause: 'start' },
+  },
+  {
+    // #1444 FR3.3 — the results table after a short regatta (DOM only).
+    file: 'screenshot-race-results.png',
+    label: 'race · results table · medium',
+    tier: 'medium',
+    lighting: 'midday',
+    view: 'chase',
+    viewport: { width: 1440, height: 900 },
+    settleMs: 1_000,
+    hiddenOverlays: [],
+    race: { kind: 'regatta', crews: 6, distanceM: 250, pause: 'results' },
   },
   {
     file: 'screenshot-route-selection.png',
