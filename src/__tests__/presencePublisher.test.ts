@@ -254,6 +254,48 @@ describe('#1416 (RR-18) FR2 — the publisher tells the page about its session',
     expect(cleared).toHaveLength(1);
   });
 
+  // Laptop run 4 (15 Dec 2026): a tab that drew no frames sent its last
+  // position again every 5 s as if it were current, so the other tab drew
+  // that boat up to 14 m short. The keep-alive says where the boat has got
+  // to at its last speed, and a boat that is not rowing stays put.
+  it('the keep-alive reckons a rowing boat forward from its last frame, and leaves a still one', async () => {
+    let t = 0;
+    const ticks: Array<() => void> = [];
+    const service = new PresenceService();
+    const publishSpy = vi.spyOn(service, 'publish');
+    const publisher = createPresencePublisher({
+      service,
+      auth,
+      optInGate: () => true,
+      now: () => t,
+      runEither: runEitherSync,
+      setInterval: (fn) => (ticks.push(fn), setTimeout(() => undefined, 0)),
+      clearInterval: () => undefined,
+    });
+    publisher.tick(update('r1', 100, 4, { routeM: 900, dir: -1, state: 'rowing' }));
+    await flush();
+    t = 10;
+    publisher.tick(update('r1', 100, 4, { routeM: 900, dir: -1, state: 'rowing' }));
+    await flush();
+    t = 5_010;
+    ticks[0]!();
+    await flush();
+    t = 10_010;
+    ticks[0]!();
+    await flush();
+    const sent = publishSpy.mock.calls.map((c) => c[1]);
+    expect(sent[sent.length - 2]).toMatchObject({ distanceM: 120, routeM: 880 });
+    expect(sent[sent.length - 1]).toMatchObject({ distanceM: 140, routeM: 860 });
+
+    publisher.tick(update('r1', 200, 4, { routeM: 700, dir: 1, state: 'paused' }));
+    await flush();
+    t = 20_000;
+    ticks[0]!();
+    await flush();
+    expect(publishSpy.mock.calls.at(-1)?.[1]).toMatchObject({ distanceM: 200, routeM: 700 });
+    publisher.close();
+  });
+
   describe('#1422 (RR-24)', () => {
     const timers = () => {
       const pending: Array<{ fn: () => void; ms: number }> = [];
@@ -335,5 +377,27 @@ describe('#1416 (RR-18) FR2 — the publisher tells the page about its session',
       publisher.tick(update('r1'));
       expect(publisher.status).toBe('off');
     });
+  });
+});
+
+describe('reckonForward (law: a rowing boat only moves its own way, by speed x time)', () => {
+  it('moves distance forward and routeM along dir by speed x time; a still boat stays put', async () => {
+    const fc = (await import('fast-check')).default;
+    const { reckonForward } = await import('../lib/adapters/presencePublisher');
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: 10, noNaN: true }),
+        fc.integer({ min: 0, max: 30_000 }),
+        fc.constantFrom<1 | -1>(1, -1),
+        fc.constantFrom(undefined, 'rowing' as const, 'paused' as const, 'waiting' as const, 'finished' as const),
+        (speed, ahead, dir, state) => {
+          const u: PresenceUpdate = { routeId: 'r', distanceM: 50, speedMps: speed, routeM: 1_000, dir, ...(state ? { state } : {}) };
+          const r = reckonForward(u, ahead);
+          const moved = state === undefined || state === 'rowing' ? (speed * ahead) / 1000 : 0;
+          expect(r.distanceM).toBeCloseTo(50 + moved, 6);
+          expect(r.routeM).toBeCloseTo(Math.max(0, 1_000 + dir * moved), 6);
+        },
+      ),
+    );
   });
 });
