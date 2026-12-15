@@ -68,6 +68,50 @@ describe('MultiplayerSimulator — free-row bots (#1424 RR-26 FR3)', () => {
     expect(session.getSnapshot()).toHaveLength(0);
   });
 
+  // Laptop run 7, 15 Dec 2026 (RR-20 reverse-bot spec): a rower whose socket
+  // had connected but not yet published read as 0 m, so a bot sent "down the
+  // route" started at the start line and sat there. The bots wait for the
+  // rower's first position instead.
+  it('waits for the rower\'s first published position before placing the bots', async () => {
+    vi.useFakeTimers();
+    try {
+      const room = syncRoom();
+      const service = new WsPresenceService({ baseUrl: 'local://', WebSocketCtor: room.WebSocketCtor });
+      const session = Effect.runSync(service.connect('r1', { getAccessToken: () => 't', getDisplayName: () => 'Me' }));
+      render(MultiplayerSimulator, { room, storage: memoryStorage(), reload: vi.fn() });
+      await open();
+      await fireEvent.input(screen.getByTestId('presence-sim-count'), { target: { value: '1' } });
+      await fireEvent.input(screen.getByTestId('presence-sim-spread'), { target: { value: '0' } });
+      await fireEvent.click(screen.getByTestId('presence-sim-start'));
+      expect(room.count('r1')).toBe(1);
+      expect(screen.getByTestId('presence-sim-notice').textContent).toMatch(/Waiting for your position/);
+      Effect.runSync(service.publish(session, { routeId: 'r1', distanceM: 120, speedMps: 4 }));
+      await vi.advanceTimersByTimeAsync(300);
+      expect(room.count('r1')).toBe(2);
+      expect(session.getSnapshot().map((r) => r.distanceM)).toEqual([120]);
+      await fireEvent.click(screen.getByTestId('presence-sim-stop-bots'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up waiting after a few seconds with no position, and says so', async () => {
+    vi.useFakeTimers();
+    try {
+      const room = syncRoom();
+      const service = new WsPresenceService({ baseUrl: 'local://', WebSocketCtor: room.WebSocketCtor });
+      Effect.runSync(service.connect('r1', { getAccessToken: () => 't', getDisplayName: () => 'Me' }));
+      render(MultiplayerSimulator, { room, storage: memoryStorage(), reload: vi.fn() });
+      await open();
+      await fireEvent.click(screen.getByTestId('presence-sim-start'));
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(room.count('r1')).toBe(1);
+      expect(screen.getByTestId('presence-sim-notice').textContent).toMatch(/No position from your row yet/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // Laptop run 15 Dec 2026: closing the Debug panel unmounts this control,
   // and the bots went with it (the RR-20 reverse-bot spec closes the panel
   // straight after starting its bot). The bots outlive the panel; reopening
