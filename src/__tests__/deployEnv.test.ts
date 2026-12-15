@@ -92,6 +92,14 @@ describe('#1047 production bundle check', () => {
     ]);
   });
 
+  it('flags the local presence room and its seam (#1424 RR-26 FR6)', () => {
+    const text = 'new BroadcastChannel("virtualrow-presence-local");w.__TEST_LOCAL_PRESENCE';
+    expect(findDebugMarkers([{ path: 'd.js', text }]).map((h: { marker: string }) => h.marker)).toEqual([
+      '__TEST_LOCAL_PRESENCE',
+      'virtualrow-presence-local',
+    ]);
+  });
+
   it('passes a clean bundle', () => {
     expect(findDebugMarkers([{ path: 'index.html', text: '<div id="app"></div>' }])).toEqual([]);
   });

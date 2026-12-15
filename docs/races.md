@@ -361,3 +361,16 @@ when both of these hold:
 
 Otherwise the token goes to the real lookup and is refused
 (`workers/api/test/localTestAuth.test.ts`).
+
+## Free rows with others, offline (#1424, RR-26)
+
+Free-row presence (rowers on the same route, not a race) has the same split as races: the room's rules are a pure step, `src/lib/domain/presenceRoom.ts`, which the Worker's `RouteRoom` Durable Object and the browser's local room (`src/lib/adapters/localRouteRoom.ts`) both run. `src/__tests__/contracts/routeRoom.contract.test.ts` plays one script through both and compares every frame and close.
+
+The local room is a WebSocket stand-in for the real `WsPresenceService`, so the publisher, port, socket and roster all run as they do against the Worker. Tabs of one browser share it over a `BroadcastChannel`.
+
+- **Switch it on:** 🐛 Debug panel → **Multiplayer Simulator** → **Local room** (the page reloads; it wins over the Worker URL while on). A spec sets `window.__TEST_LOCAL_PRESENCE = true` instead. Neither exists in a production bundle (`scripts/check-prod-bundle.mjs`).
+- **Row with yourself:** open the same route in two tabs with "Show me to other rowers on my route" on, and row in both.
+- **Bots:** start a row, then **Add bots**. Each bot is a socket of the room that publishes its script every 500 ms: start round your position, speed, rate, direction, and scripted events (Bot 1 stops at a mark, Bot 2 goes silent at 10 s, Bot 3 leaves, turn at the end).
+- **Laptop check:** `playwright/tests/presence-two-rowers.spec.ts` rows two tabs and checks each draws the other within 3 m, and that a closed tab's boat goes within 2 s. It skips without a hardware WebGPU adapter.
+
+The engine's canned roster (`__TEST_REMOTE_ROWERS`) is for the marketing shots only.
