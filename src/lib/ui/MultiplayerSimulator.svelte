@@ -103,6 +103,11 @@
     }));
   }
 
+  /** How long the bots wait for the rower's first position, and how often they look. */
+  const WAIT_FOR_ROWER_MS = 5_000;
+  const WAIT_STEP_MS = 250;
+  let waiting: ReturnType<typeof setTimeout> | null = null;
+
   function startBots() {
     if (!room) return;
     const routeId = room.rowerRoutes()[0];
@@ -110,9 +115,27 @@
       notice = 'Start a row (with "Show me to other rowers" on) first: the bots join your route.';
       return;
     }
-    const bots = scriptBots(room.rowerPosition(routeId) ?? 0);
-    presenceBotRun.start({ stop: room.startBots(routeId, bots), bots: bots.length });
-    notice = '';
+    if (waiting !== null) clearTimeout(waiting);
+    // The bots start where the rower is, so they wait for its first position
+    // (a socket that has not published yet reads as no position, not 0 m).
+    const place = (waitedMs: number): void => {
+      waiting = null;
+      if (!room) return;
+      const at = room.rowerPosition(routeId);
+      if (at === undefined) {
+        if (waitedMs >= WAIT_FOR_ROWER_MS) {
+          notice = 'No position from your row yet: row a few strokes, then add the bots again.';
+          return;
+        }
+        notice = 'Waiting for your position…';
+        waiting = setTimeout(() => place(waitedMs + WAIT_STEP_MS), WAIT_STEP_MS);
+        return;
+      }
+      const bots = scriptBots(at);
+      presenceBotRun.start({ stop: room.startBots(routeId, bots), bots: bots.length });
+      notice = '';
+    };
+    place(0);
   }
 
   function stopBots() {
