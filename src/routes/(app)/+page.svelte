@@ -45,6 +45,7 @@
   import { decideAutoSeedAction } from '$lib/ui/demoWorkoutAutoSeed.svelte';
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
+  import { readPersistedDirection } from '$lib/ui/routeDirectionStore';
 
   const auth = getAuth();
   const services = getServices();
@@ -174,7 +175,8 @@
     {@const scenery = sceneryStatusStore.forRoute(route)}
     <div class="view-container view-container--routes">
       <div class="map-container">
-        <RouteMap {route} />
+        <!-- #1476 FR2 — once reverse is chosen, the preview shows it. -->
+        <RouteMap {route} direction={readPersistedDirection(route.id) ?? 'forward'} />
         <!-- #1006 item 5 — route name/location floats over the top-left of
              the map here, moved from the game screen's route summary. -->
         <div class="route-map-info-overlay" data-testid="route-map-info-overlay">

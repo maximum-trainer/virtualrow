@@ -77,6 +77,7 @@
   import { raceCourseWidthM } from '$lib/ui/raceWater';
   import PlaceCaption from '$lib/ui/PlaceCaption.svelte';
   import { captionAt, namedPlacesForRoute } from '$lib/scenery/namedPlaces';
+  import { directedPlaces } from '$lib/domain/directedRoute';
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
   import { raceFinishText } from '$lib/domain/race';
@@ -213,7 +214,7 @@
   );
   const placeCaption = $derived(
     routes.selectedRoute
-      ? captionAt(namedPlaces, (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
+      ? captionAt(directedPlaces(namedPlaces, ride.direction), (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
       : null,
   );
   // #1181 FR4 — the row screen tells the rower when the live map pipeline
@@ -659,7 +660,9 @@
                 highlightMode={true}
                 progressPercent={ride.activityProgressPercent}
                 places={namedPlaces}
-                others={raceLinked || presenceStatus === 'off' ? [] : liveRowerDots(liveRowersView.rows, liveRowersView.colours, routes.selectedRoute.distance * 1000)}
+                others={raceLinked || presenceStatus === 'off' ? [] : liveRowerDots(liveRowersView.rows, liveRowersView.colours, routes.selectedRoute.distance * 1000, ride.direction)}
+                direction={ride.direction}
+                headingUp={true}
               />
             {/if}
           </div>

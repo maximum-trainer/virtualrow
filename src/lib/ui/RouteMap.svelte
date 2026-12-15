@@ -22,6 +22,8 @@
   import { drawRouteMap, type RouteMapDot } from './routeMapDraw';
   import type { WaterRoute } from '../types/index';
   import type { NamedPlace } from '../scenery/namedPlaces';
+  import { directedRoute, type Direction } from '../domain/directedRoute';
+  import { headingUpView } from './routeHeadingUp';
   import './RouteMap.css';
 
   interface Props {
@@ -33,9 +35,13 @@
     places?: readonly NamedPlace[];
     /** #1420 (RR-22) FR4 — a dot per live rower. */
     others?: readonly RouteMapDot[];
+    /** #1476 FR2 — the way the route is rowed: reverse swaps Start/Finish and grows progress from the reverse start. */
+    direction?: Direction;
+    /** #1476 D1 (Dan: heading-up) — turn the map so the way of travel points up. */
+    headingUp?: boolean;
   }
 
-  let { route, highlightMode, progressPercent, places = [], others = [] }: Props = $props();
+  let { route, highlightMode, progressPercent, places = [], others = [], direction = 'forward', headingUp = false }: Props = $props();
 
   let canvas = $state<HTMLCanvasElement | undefined>(undefined);
   // Rendered canvas size, kept in state so the draw effect re-runs on resize.
@@ -54,10 +60,12 @@
       };
     }
 
-    const originLat = route.coordinates[0].lat;
-    const originLng = route.coordinates[0].lng;
+    // #1476 FR1 — the route in rowing order.
+    const rowed = directedRoute({ coordinates: route.coordinates, landCrossings: route.landCrossings }, direction);
+    const originLat = rowed.coordinates[0]!.lat;
+    const originLng = rowed.coordinates[0]!.lng;
 
-    const meterPoints = route.coordinates.map((c) => {
+    const meterPoints = rowed.coordinates.map((c) => {
       const p = latLngToMeters(c.lat, c.lng, originLat, originLng);
       return { x: p.x, y: p.y };
     });
@@ -79,7 +87,7 @@
 
     // #752 FR2: legs over land, in the same metre frame as the route.
     const toMetres = (c: { lat: number; lng: number }) => latLngToMeters(c.lat, c.lng, originLat, originLng);
-    const landLegs = (route.landCrossings ?? []).map((crossing) => ({
+    const landLegs = (rowed.landCrossings ?? []).map((crossing) => ({
       from: toMetres(crossing.from),
       to: toMetres(crossing.to),
     }));
@@ -89,10 +97,24 @@
     return { points: meterPoints, bounds: { minX, maxX, minY, maxY, width, height }, landLegs, placePoints };
   });
 
+  // #1476 D1 — heading-up: everything turns about the route's centre so the
+  // way of travel at the rower points up, on a square that fits any angle.
+  const view = $derived.by(() => {
+    const p = projection;
+    if (!headingUp || p.points.length < 2) return p;
+    const turn = headingUpView(p.points, (progressPercent ?? 0) / 100);
+    return {
+      points: p.points.map(turn.rotate),
+      bounds: turn.bounds,
+      landLegs: p.landLegs.map((l) => ({ from: turn.rotate(l.from), to: turn.rotate(l.to) })),
+      placePoints: p.placePoints.map((q) => ({ ...turn.rotate(q), name: q.name })),
+    };
+  });
+
   // Draw the route on canvas.
   $effect(() => {
     const el = canvas;
-    const { points, bounds, landLegs, placePoints } = projection;
+    const { points, bounds, landLegs, placePoints } = view;
     // Track these so the draw re-runs when they change.
     void canvasSize;
     const progress = progressPercent;
@@ -155,7 +177,7 @@
 </script>
 
 <div class={`route-map-container ${highlightMode ? 'highlight-mode' : ''}`}>
-  <div class="route-map" data-labels={drawnLabels.join('|')}>
+  <div class="route-map" data-labels={drawnLabels.join('|')} data-direction={direction} data-heading-up={headingUp ? 'true' : null}>
     <canvas bind:this={canvas} style="width: 100%; height: 100%;"></canvas>
   </div>
 </div>
