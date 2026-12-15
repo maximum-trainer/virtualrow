@@ -46,6 +46,44 @@ describe('LocalRouteRoom (#1424 FR2)', () => {
     expect(b.room.count('r1')).toBe(2);
   });
 
+  // Laptop run 15 Dec 2026: the occluded tab got the other tab's updates
+  // seconds late and drew its boat 6-18 m behind: a late bus message was
+  // stamped as fresh. All tabs share one clock, so a sample is as old as the
+  // time since the sender's room took it.
+  it('a bus message that arrives late keeps its age', () => {
+    let clock = 10_000;
+    const held: Array<() => void> = [];
+    let hold = false;
+    const members: Array<{ deliver: (data: unknown) => void }> = [];
+    const join = (): PresenceBus => {
+      const listeners: Array<(ev: { data: unknown }) => void> = [];
+      const me = { deliver: (data: unknown) => listeners.forEach((l) => l({ data: structuredClone(data) })) };
+      members.push(me);
+      return {
+        postMessage: (m) =>
+          members.filter((x) => x !== me).forEach((x) => (hold ? held.push(() => x.deliver(m)) : x.deliver(m))),
+        addEventListener: (_t, l) => void listeners.push(l),
+        close: () => void members.splice(members.indexOf(me), 1),
+      };
+    };
+    const clocked = (bus: PresenceBus) => {
+      const room = new LocalRouteRoom({ defer: (fn) => fn(), now: () => clock, bus });
+      return { room, service: new WsPresenceService({ baseUrl: 'local://', WebSocketCtor: room.WebSocketCtor, now: () => clock }) };
+    };
+    const a = clocked(join());
+    const b = clocked(join());
+    const sa = Effect.runSync(a.service.connect('r1', auth('tok-a')));
+    const sb = Effect.runSync(b.service.connect('r1', auth('tok-b')));
+    Effect.runSync(b.service.publish(sb, { routeId: 'r1', distanceM: 0, speedMps: 4 }));
+    hold = true;
+    Effect.runSync(a.service.publish(sa, { routeId: 'r1', distanceM: 100, speedMps: 4 }));
+    clock = 14_000;
+    hold = false;
+    held.splice(0).forEach((deliver) => deliver());
+    const seen = sb.getSnapshot().find((r) => r.distanceM === 100);
+    expect(seen?.tReceived).toBe(10_000);
+  });
+
   it('a closed tab leaves the other tab’s roster', () => {
     const join = busNetwork();
     const a = tab(join());

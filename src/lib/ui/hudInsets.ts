@@ -11,10 +11,14 @@
 import { bottomStackHeight, hudInsetsFromRects, type HudInsets, type HudRect } from './rowHudPlan';
 
 /** The panels that sit over the 3D view. Existing class names (FR5). */
-export const HUD_OCCLUDER_SELECTOR = '.row-hud-strip, .workout-block-panel, .row-hud-gap, .row-hud-lap';
+export const HUD_OCCLUDER_SELECTOR = '.row-hud-strip, .workout-block-panel, .row-hud-gap, .row-hud-lap, .row-hud-presence-row';
 
-/** The panels the workout block stacks on (#1251 FR3): the strip and its chips. */
-export const HUD_BOTTOM_STACK_SELECTOR = '.row-hud-strip, .row-hud-gap, .row-hud-lap';
+/**
+ * The panels the workout block stacks on (#1251 FR3): the strip and its chips,
+ * and the presence row (Live mark, "On this route" tile, pinned rower), which
+ * otherwise sat on top of the block (laptop run, 15 Dec 2026).
+ */
+export const HUD_BOTTOM_STACK_SELECTOR = '.row-hud-strip, .row-hud-gap, .row-hud-lap, .row-hud-presence-row';
 
 /** The stage's size and how far up it the bottom stack reaches, in CSS px. */
 export interface HudStageMetrics {
