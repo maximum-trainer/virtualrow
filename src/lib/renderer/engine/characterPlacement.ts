@@ -171,7 +171,10 @@ export const placeBoat = (
   const startDir: 1 | -1 = frame.startDirection === -1 ? -1 : 1;
   const lapRow = !!frame.loop;
   const reversible = options.reversible === true && !lapRow;
-  const rowedM = frame.holdBoat ? 0 : frame.distanceMeters;
+  // #1425 (RR-27) FR2 — a row begun part-way is placed that far on, the
+  // countdown included.
+  const offsetM = frame.startOffsetM !== undefined && frame.startOffsetM > 0 ? frame.startOffsetM : 0;
+  const rowedM = (frame.holdBoat ? 0 : frame.distanceMeters) + offsetM;
   const traversal: BasinTraversal | null = !lapRow && (reversible || startDir === -1)
     ? basinTraversalAt(
       // A plain reverse row ends on the route start: a smoothed distance a

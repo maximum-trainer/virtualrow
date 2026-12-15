@@ -1,3 +1,4 @@
+import { countsForRecords } from '../domain/startAlongside';
 import type { ActivitySample, WorkoutSession } from '../types/index';
 import { formatCourseMetres, formatPace, formatTime } from './formatters';
 
@@ -99,7 +100,8 @@ export const formatPbDelta = (delta: number): string => {
  */
 export const bestPaceOnRoute = (history: WorkoutSession[], current: WorkoutSession): number | null => {
   const paces = history
-    .filter((s) => s.routeId === current.routeId && s.id !== current.id && !s.isGuest)
+    // #1425 (RR-27) FR3 — a row begun part-way sets no route record.
+    .filter((s) => s.routeId === current.routeId && s.id !== current.id && !s.isGuest && countsForRecords(s))
     .map((s) => s.averagePace)
     .filter((p) => Number.isFinite(p) && p > 0);
   return paces.length > 0 ? Math.min(...paces) : null;

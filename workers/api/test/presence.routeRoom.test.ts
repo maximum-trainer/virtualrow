@@ -401,3 +401,22 @@ describe('RouteRoom', () => {
     });
   });
 });
+
+// #1425 (RR-27) FR1 — the read-only roster the route dialog lists.
+describe('RouteRoom roster (#1425 RR-27)', () => {
+  it('lists published rowers with their route position, leaving out the asker', async () => {
+    const { r, state } = room();
+    const a = await connect(r, state, 'p1');
+    const b = await connect(r, state, 'p2');
+    await connect(r, state, 'p3'); // never publishes: not listed
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketMessage(a as any, JSON.stringify({ kind: 'publish', distanceM: 2_300, routeM: 2_300, dir: 1, speedMps: 4, hueDeg: 10 }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketMessage(b as any, JSON.stringify({ kind: 'publish', distanceM: 50, speedMps: 3, hueDeg: 20 }));
+    const res = await r.fetch(new Request('https://route-room.internal/roster?exclude=p2'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { serverNowMs: number; rowers: Array<{ playerId: string; routeM: number; dir: number }> };
+    expect(body.serverNowMs).toBe(1_000);
+    expect(body.rowers.map((x) => [x.playerId, x.routeM, x.dir])).toEqual([['p1', 2_300, 1]]);
+  });
+});

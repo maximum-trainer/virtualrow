@@ -97,6 +97,9 @@
     liveRowerColours?: ReadonlyMap<string, string>;
     /** #1420 FR5 — a join or leave note. */
     liveRowerNote?: string | null;
+    /** #1425 (RR-27) FR4 — the rower pinned with "Row with", and the pin control. */
+    pinnedRowerId?: string | null;
+    onPinRower?: ((playerId: string | null) => void) | undefined;
   }
 
   let {
@@ -125,6 +128,8 @@
     liveRowers = [],
     liveRowerColours = new Map(),
     liveRowerNote = null,
+    pinnedRowerId = null,
+    onPinRower,
   }: Props = $props();
 
   // The page's PM5 frame may or may not repeat the curve between strokes;
@@ -300,7 +305,7 @@
   {/if}
 
   <!-- #1420 (RR-22) — who else is on the route; FR7: inside the HUD, so it keeps its layout and insets. -->
-  <LiveRowersPanel rows={liveRowers} colours={liveRowerColours} note={liveRowerNote} />
+  <LiveRowersPanel rows={liveRowers} colours={liveRowerColours} note={liveRowerNote} pinnedId={pinnedRowerId} onPin={onPinRower} />
 
   {#if ghost && ghost.gapMeters !== null}
     <!-- The lead is in the sign as well as in the colour (#344): a rower who

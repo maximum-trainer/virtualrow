@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LiveRowerRow } from '../lib/domain/liveRowerRows';
 import LiveRowersPanel from '../lib/ui/LiveRowersPanel.svelte';
 
@@ -42,5 +42,32 @@ describe('LiveRowersPanel (#1420 RR-22)', () => {
   it('shows a join/leave note', () => {
     const { getByTestId } = render(LiveRowersPanel, { rows: [], note: 'Sam W joined, 1.2 km ahead' });
     expect(getByTestId('live-rowers-note').textContent).toBe('Sam W joined, 1.2 km ahead');
+  });
+});
+
+// #1425 (RR-27) FR4 — "Row with" pins one rower on the HUD.
+describe('LiveRowersPanel "Row with" (#1425 RR-27)', () => {
+  it('pins a rower from the list, and keeps their gap, split and rate on the HUD', async () => {
+    const onPin = vi.fn();
+    const rows = [row('Sam W', 35), row('Ana', -120)];
+    const { getByTestId, getAllByTestId, queryByTestId, rerender } = render(LiveRowersPanel, { rows, onPin });
+    expect(queryByTestId('live-rowers-pinned')).toBeNull();
+    await fireEvent.click(getByTestId('live-rowers-tile'));
+    await fireEvent.click(getAllByTestId('live-rowers-pin')[1]!);
+    expect(onPin).toHaveBeenCalledWith('Ana');
+    await rerender({ rows, onPin, pinnedId: 'Ana' });
+    const pinned = getByTestId('live-rowers-pinned');
+    expect(pinned.textContent).toContain('Ana');
+    expect(pinned.textContent).toContain('2:00');
+    expect(pinned.textContent).toContain('24 spm');
+    expect(getAllByTestId('live-rowers-pin')[1]!.textContent).toContain('Unpin');
+    await fireEvent.click(getAllByTestId('live-rowers-pin')[1]!);
+    expect(onPin).toHaveBeenLastCalledWith(null);
+  });
+
+  it('offers no pin without a pin control', async () => {
+    const { getByTestId, queryByTestId } = render(LiveRowersPanel, { rows: [row('Sam W', 35)] });
+    await fireEvent.click(getByTestId('live-rowers-tile'));
+    expect(queryByTestId('live-rowers-pin')).toBeNull();
   });
 });

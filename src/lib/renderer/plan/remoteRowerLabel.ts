@@ -33,6 +33,8 @@ export interface RemoteRowerLabel {
   readonly opacity: number;
   /** #1409 (RR-12) FR4 / #1419 FR5 — the boat's hull (or race) colour, the chip's border. */
   readonly colour?: string;
+  /** #1425 (RR-27) FR4 — the rower pinned with "Row with": shown at any distance, first. */
+  readonly pinned?: true;
 }
 
 export const remoteRowerLabel = (input: {
@@ -48,14 +50,17 @@ export const remoteRowerLabel = (input: {
   alpha: number;
   /** #1409 FR4 — the crew's race colour (`#RRGGBB`), if racing. */
   colour?: string;
+  /** #1425 (RR-27) FR4 — pinned with "Row with": no distance limit or fade. */
+  pinned?: boolean;
   viewProj: Mat4;
   width: number;
   height: number;
 }): RemoteRowerLabel | null => {
   const { playerId, displayName, world, aheadMeters, alpha, viewProj: m, width, height } = input;
   const gap = Math.abs(aheadMeters);
-  if (!(gap <= REMOTE_LABEL_MAX_GAP_M)) return null;
-  const fade = gap <= REMOTE_LABEL_FADE_FROM_M ? 1 : 1 - (gap - REMOTE_LABEL_FADE_FROM_M) / (REMOTE_LABEL_MAX_GAP_M - REMOTE_LABEL_FADE_FROM_M);
+  const pinned = input.pinned === true;
+  if (!pinned && !(gap <= REMOTE_LABEL_MAX_GAP_M)) return null;
+  const fade = pinned || gap <= REMOTE_LABEL_FADE_FROM_M ? 1 : 1 - (gap - REMOTE_LABEL_FADE_FROM_M) / (REMOTE_LABEL_MAX_GAP_M - REMOTE_LABEL_FADE_FROM_M);
   const opacity = Math.max(0, Math.min(1, fade)) * Math.max(0, Math.min(1, Number.isFinite(alpha) ? alpha : 0));
   if (opacity < MIN_OPACITY) return null;
   const x = world[0];
@@ -79,6 +84,7 @@ export const remoteRowerLabel = (input: {
     distanceM: gap,
     opacity,
     ...(input.colour !== undefined && /^#[0-9a-fA-F]{6}$/.test(input.colour) ? { colour: input.colour } : {}),
+    ...(pinned ? { pinned: true as const } : {}),
   };
 };
 
@@ -97,11 +103,12 @@ const overlaps = (a: { x: number; y: number; w: number }, b: { x: number; y: num
  * boats, taken nearest first, each later chip moved up by its own height
  * until it is clear of every chip already placed. Chips are centred on `x`.
  */
-export const layoutChips = <T extends { readonly x: number; readonly y: number; readonly text: string; readonly distanceM: number; readonly id: string }>(
+export const layoutChips = <T extends { readonly x: number; readonly y: number; readonly text: string; readonly distanceM: number; readonly id: string; readonly pinned?: true }>(
   labels: readonly T[],
 ): T[] => {
+  // #1425 (RR-27) FR4 — a pinned rower's chip always makes the six, placed first.
   const nearest = [...labels]
-    .sort((a, b) => a.distanceM - b.distanceM || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .sort((a, b) => (a.pinned ? 0 : 1) - (b.pinned ? 0 : 1) || a.distanceM - b.distanceM || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .slice(0, REMOTE_CHIP_MAX);
   const placed: Array<{ x: number; y: number; w: number }> = [];
   return nearest.map((label) => {

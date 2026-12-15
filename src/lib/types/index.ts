@@ -248,6 +248,13 @@ export interface WorkoutSession {
   /** #1410 (RR-13) FR5 — a race rowed in this session: its lap and the row's name. */
   race?: RaceSegment;
   /**
+   * #1425 (RR-27) FR2 — a row begun part-way ("Start alongside"): metres of
+   * the route already behind the boat at the first stroke, along its
+   * direction of travel. Unset for a row from the start. FR3: such a row
+   * never counts for route records, ghosts, challenges or rankings.
+   */
+  startOffsetM?: number;
+  /**
    * #1137 FR4/FR5 — one entry per PM5 stroke whose 0x003D force curve
    * arrived while the row was running. Absent on FTMS rows and on PM5 rows
    * whose monitor never sent a curve. Kept with the row's streams in
@@ -302,6 +309,8 @@ export interface WorkoutSummary {
   uploadedActivityId?: string;
   dragFactor?: number;
   enrichmentSource?: WorkoutSession['enrichmentSource'];
+  /** #1425 (RR-27) — see `WorkoutSession.startOffsetM`. */
+  startOffsetM?: number;
   /** Number of 1 Hz activity samples kept in the stream record. */
   sampleCount: number;
   /** Number of split records. */

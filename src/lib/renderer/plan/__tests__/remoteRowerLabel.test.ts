@@ -93,6 +93,14 @@ describe('layoutChips (#1419 RR-21 FR4)', () => {
     expect(new Set(out.map((c) => c.y)).size).toBe(3);
   });
 
+  // #1425 (RR-27) FR4 — a pinned rower's chip always makes the six.
+  it('keeps a pinned chip first, however far', () => {
+    const far = { ...chip('far', 5_000, 100, 900), pinned: true as const };
+    const out = layoutChips([...Array.from({ length: 8 }, (_, i) => chip(`p${i}`, i * 300, 100, 10 + i)), far]);
+    expect(out).toHaveLength(REMOTE_CHIP_MAX);
+    expect(out[0]!.id).toBe('far');
+  });
+
   it('keeps the nearest six', () => {
     const out = layoutChips(Array.from({ length: 9 }, (_, i) => chip(`p${i}`, i * 300, 100, 90 - i * 10)));
     expect(out).toHaveLength(REMOTE_CHIP_MAX);
@@ -131,3 +139,15 @@ describe('layoutChips (#1419 RR-21 FR4)', () => {
   });
 });
 
+
+describe('pinned chip (#1425 RR-27 FR4)', () => {
+  it('shows a pinned rower at any distance, at full strength', () => {
+    expect(remoteRowerLabel({ ...base, aheadMeters: 1_200 })).toBeNull();
+    const l = remoteRowerLabel({ ...base, aheadMeters: 1_200, pinned: true });
+    expect(l).not.toBeNull();
+    expect(l!.opacity).toBe(1);
+    expect(l!.pinned).toBe(true);
+    expect(l!.gap).toBe('+1200 m');
+    expect(remoteRowerLabel(base)!.pinned).toBeUndefined();
+  });
+});

@@ -236,6 +236,23 @@ export const presenceRoomStep = (peers: readonly RoomPeer[], event: RoomEvent, n
 };
 
 /**
+ * #1425 (RR-27) FR1 — the read-only roster the route dialog lists: rowers who
+ * have published in the last `PRESENCE_IDLE_MS` and are rowing or paused
+ * (not waiting at the start, not finished), one row per player (their
+ * latest), without `exclude` (the asker).
+ */
+export const roomRoster = (peers: readonly RoomPeer[], nowMs: number, exclude?: string): ServerRoster['rowers'] => {
+  const latest = new Map<string, RoomPeer>();
+  for (const p of peers) {
+    if (p.published !== true || nowMs - p.tMs >= PRESENCE_IDLE_MS || p.playerId === exclude) continue;
+    if (p.state === 'waiting' || p.state === 'finished') continue;
+    const had = latest.get(p.playerId);
+    if (!had || p.tMs > had.tMs) latest.set(p.playerId, p);
+  }
+  return [...latest.values()].map(rosterRow);
+};
+
+/**
  * The count a route card shows: distinct rowers who have published in the
  * last `PRESENCE_IDLE_MS` (#1417 FR3, #1423 FR2). A second tab of one rower,
  * a socket that never published and a silent one do not count.
