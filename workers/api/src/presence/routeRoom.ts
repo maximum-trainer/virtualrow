@@ -15,33 +15,37 @@
 
 /// <reference types="@cloudflare/workers-types" />
 
-import type { PresenceAppearance, ServerLeave, ServerRoster } from './wireFormat';
-import { parsePublish } from './wireFormat';
+import {
+  MAX_ROUTE_ROOM_SIZE,
+  presenceRoomStep,
+  type RoomEvent,
+  type RoomOutput,
+  type RoomFrame,
+  type RoomPeer,
+} from '../../../../src/lib/domain/presenceRoom';
+
+export { MAX_ROUTE_ROOM_SIZE };
 
 export const SNAPSHOT_INTERVAL_MS = 15_000;
-/** FR10 cap: refuse the 21st socket to protect the DO. */
-export const MAX_ROUTE_ROOM_SIZE = 20;
 
 export interface RouteRoomEnv {
   DB?: D1Database;
   /** Optional so unit tests can skip D1 writes. */
 }
 
-interface PeerAttachment {
-  readonly playerId: string;
-  readonly routeId: string;
-  distanceM: number;
-  speedMps: number;
-  hueDeg: number;
-  strokeRate?: number;
-  /** #1083 D1 — stroke-cycle fraction at the last publish (0 = catch). */
-  strokePhase?: number;
-  /** #1083 D1 — drive fraction of the stroke cycle. */
-  driveRatio?: number;
-  /** #1083 D5 — rower appearance so peers render the right kit + crew. */
-  appearance?: PresenceAppearance;
-  tMs: number;
-}
+/**
+ * #1424 (RR-26) — each socket's attachment is its `RoomPeer`, and the rules
+ * live in the pure `presenceRoomStep` the browser's local room also runs.
+ * A socket the room has closed carries a null attachment, so a late
+ * `webSocketClose` for it changes nothing.
+ */
+const peerOf = (ws: WebSocket): RoomPeer | null => {
+  const att: unknown = ws.deserializeAttachment();
+  return att && typeof att === 'object' && 'socketId' in att ? (att as RoomPeer) : null;
+};
+
+let socketSeq = 0;
+const nextSocketId = (): string => `s${Date.now().toString(36)}-${(socketSeq += 1).toString(36)}`;
 
 export class RouteRoom {
   readonly #state: DurableObjectState;
@@ -76,85 +80,52 @@ export class RouteRoom {
 
   /** Test seam: the pure DO-side work of accepting a connection. */
   async handleUpgrade(playerId: string, routeId: string): Promise<WebSocket | 'full'> {
-    if (this.#state.getWebSockets().length >= MAX_ROUTE_ROOM_SIZE) return 'full';
+    const socketId = nextSocketId();
+    const { peers } = this.#room();
+    const step = presenceRoomStep(peers, { kind: 'connect', socketId, playerId, routeId }, this.#now());
+    if (step.out.some((o) => o.kind === 'refuse')) return 'full';
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
-    const attachment: PeerAttachment = {
-      playerId,
-      routeId,
-      distanceM: 0,
-      speedMps: 0,
-      hueDeg: 0,
-      tMs: this.#now(),
-    };
-    server.serializeAttachment(attachment);
+    server.serializeAttachment(step.peers.find((p) => p.socketId === socketId) ?? null);
     this.#state.acceptWebSocket(server, [playerId]);
     await this.#ensureAlarm();
     return client;
   }
 
   async webSocketMessage(ws: WebSocket, msg: string | ArrayBuffer): Promise<void> {
-    if (typeof msg !== 'string') {
-      ws.close(1003, 'binary-unsupported');
-      return;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(msg);
-    } catch {
-      ws.close(1007, 'invalid-json');
-      return;
-    }
-    const publish = parsePublish(parsed);
-    if (!publish) {
-      ws.close(1008, 'invalid-publish');
-      return;
-    }
-    const current = ws.deserializeAttachment() as PeerAttachment | null;
-    if (!current) {
+    const peer = peerOf(ws);
+    if (!peer) {
       ws.close(1011, 'no-attachment');
       return;
     }
-    const next: PeerAttachment = {
-      ...current,
-      distanceM: publish.distanceM,
-      speedMps: publish.speedMps,
-      hueDeg: publish.hueDeg,
-      tMs: this.#now(),
-      ...(publish.strokeRate === undefined ? {} : { strokeRate: publish.strokeRate }),
-      ...(publish.strokePhase === undefined ? {} : { strokePhase: publish.strokePhase }),
-      ...(publish.driveRatio === undefined ? {} : { driveRatio: publish.driveRatio }),
-      ...(publish.appearance === undefined ? {} : { appearance: publish.appearance }),
-    };
-    ws.serializeAttachment(next);
-    this.#fanOutRoster(next.playerId);
+    this.#apply(ws, peer, { kind: 'message', socketId: peer.socketId, data: typeof msg === 'string' ? msg : null });
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean): Promise<void> {
-    const att = ws.deserializeAttachment() as PeerAttachment | null;
     // Best-effort — closing twice is fine, the runtime dedupes.
     try {
       ws.close(code, reason);
     } catch {
       // already closed
     }
-    if (att) this.#broadcastLeave(att.playerId);
+    const peer = peerOf(ws);
+    if (peer) this.#apply(ws, peer, { kind: 'close', socketId: peer.socketId });
     void wasClean;
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
-    const att = ws.deserializeAttachment() as PeerAttachment | null;
     try {
       ws.close(1011, 'error');
     } catch {
       // already closed
     }
-    if (att) this.#broadcastLeave(att.playerId);
+    const peer = peerOf(ws);
+    if (peer) this.#apply(ws, peer, { kind: 'close', socketId: peer.socketId });
   }
 
   /** Alarm: write the counts snapshot, then re-arm while the room is occupied. */
   async alarm(): Promise<void> {
-    const peers = this.#peers();
+    const { peers } = this.#room();
     const routeId = peers[0]?.routeId;
     if (routeId && this.#env.DB) {
       await this.#env.DB
@@ -168,50 +139,50 @@ export class RouteRoom {
     if (peers.length > 0) await this.#state.storage.setAlarm(this.#now() + SNAPSHOT_INTERVAL_MS);
   }
 
-  #peers(): PeerAttachment[] {
-    const out: PeerAttachment[] = [];
+  /** The room as the pure step sees it: open sockets with a peer. */
+  #room(): { peers: RoomPeer[]; sockets: Map<string, WebSocket> } {
+    const peers: RoomPeer[] = [];
+    const sockets = new Map<string, WebSocket>();
     for (const ws of this.#state.getWebSockets()) {
-      const att = ws.deserializeAttachment() as PeerAttachment | null;
-      if (att) out.push(att);
+      const peer = peerOf(ws);
+      if (!peer) continue;
+      peers.push(peer);
+      sockets.set(peer.socketId, ws);
     }
-    return out;
+    return { peers, sockets };
   }
 
-  #fanOutRoster(excludePlayerId: string): void {
-    const tMs = this.#now();
-    const peers = this.#peers();
-    const rowers = peers.map((p) => ({
-      playerId: p.playerId,
-      distanceM: p.distanceM,
-      speedMps: p.speedMps,
-      hueDeg: p.hueDeg,
-      ...(p.strokeRate === undefined ? {} : { strokeRate: p.strokeRate }),
-      ...(p.strokePhase === undefined ? {} : { strokePhase: p.strokePhase }),
-      ...(p.driveRatio === undefined ? {} : { driveRatio: p.driveRatio }),
-      ...(p.appearance === undefined ? {} : { appearance: p.appearance }),
-    }));
-    for (const ws of this.#state.getWebSockets()) {
-      const att = ws.deserializeAttachment() as PeerAttachment | null;
-      if (!att || att.playerId === excludePlayerId) continue;
-      const msg: ServerRoster = {
-        kind: 'roster',
-        tMs,
-        rowers: rowers.filter((r) => r.playerId !== att.playerId),
-      };
-      this.#safeSend(ws, msg);
+  /** Run one event through the pure room and carry out what it says. */
+  #apply(ws: WebSocket, peer: RoomPeer, event: RoomEvent): void {
+    const { peers, sockets } = this.#room();
+    // A socket the runtime already dropped is no longer listed; it still
+    // takes part in its own close.
+    if (!sockets.has(peer.socketId)) {
+      peers.push(peer);
+      sockets.set(peer.socketId, ws);
+    }
+    const step = presenceRoomStep(peers, event, this.#now());
+    const after = step.peers.find((p) => p.socketId === peer.socketId) ?? null;
+    ws.serializeAttachment(after);
+    for (const out of step.out) this.#carryOut(out, sockets);
+  }
+
+  #carryOut(out: RoomOutput, sockets: ReadonlyMap<string, WebSocket>): void {
+    const ws = sockets.get(out.socketId);
+    if (!ws) return;
+    if (out.kind === 'send') {
+      this.#safeSend(ws, out.frame);
+    } else if (out.kind === 'close') {
+      ws.serializeAttachment(null);
+      try {
+        ws.close(out.code, out.reason);
+      } catch {
+        // already closed
+      }
     }
   }
 
-  #broadcastLeave(playerId: string): void {
-    const msg: ServerLeave = { kind: 'leave', playerId };
-    for (const ws of this.#state.getWebSockets()) {
-      const att = ws.deserializeAttachment() as PeerAttachment | null;
-      if (!att || att.playerId === playerId) continue;
-      this.#safeSend(ws, msg);
-    }
-  }
-
-  #safeSend(ws: WebSocket, msg: ServerRoster | ServerLeave): void {
+  #safeSend(ws: WebSocket, msg: RoomFrame): void {
     try {
       ws.send(JSON.stringify(msg));
     } catch {
