@@ -217,7 +217,7 @@ describe('landing page (#1258 FR1 / AC1)', () => {
     it('says racing needs a sign-in, what a race shares and that live rowers are opt-in', () => {
       const race = [...body.querySelectorAll('#faq details')].find((d) => /race/.test(d.querySelector('summary')?.textContent ?? ''));
       const a = text(race);
-      expect(a).toMatch(/Racing needs an intervals\.icu sign-in/);
+      expect(a).toMatch(/Racing and live rowers need an intervals\.icu sign-in/);
       expect(a).toMatch(/name, boat colours and kit, your position on the course and your result/);
       expect(a).toMatch(/Live rowers are opt-in/);
       expect(a).toMatch(/VirtualRow's own server/);
