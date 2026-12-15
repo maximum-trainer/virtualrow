@@ -1,0 +1,18 @@
+{
+  "name": "Race: Charles River 2,000 m, 2 of 6",
+  "laps": [
+    {
+      "distance": 500,
+      "elapsedSeconds": 125
+    },
+    {
+      "distance": 2000,
+      "elapsedSeconds": 500
+    },
+    {
+      "distance": 2500,
+      "elapsedSeconds": 625
+    }
+  ],
+  "raceLap": 1
+}
