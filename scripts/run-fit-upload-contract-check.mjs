@@ -18,6 +18,11 @@
 // the original file intervals.icu kept and checks the standard's application
 // id is still in it, so the curves survive the upload.
 //
+// #1410 (RR-13) FR5 — a fourth leg uploads `race-row.fit`, a row with a
+// 2,000 m race inside it, under the name the app gives it, then reads the
+// activity back: its name, its lap count, and the laps in the original file
+// intervals.icu kept must match `race-row.json`.
+//
 // Opt-in: does nothing unless `INTERVALS_ICU_CONTRACT_CHECK=1`. Missing env
 // vars past that point are a hard error, not a silent skip: the operator
 // asked for a live check.
@@ -28,12 +33,15 @@ import { gunzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runRv20WorkoutContract } from './intervals-workout-contract.mjs';
+import { raceRowProblems } from './race-row-contract.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/sample-session.fit');
 const CURVE_FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/pm5-force-curve.fit');
 /** The RITA rowing standard's application id, uuid5(NAMESPACE_DNS, "rowingdata"). */
 const RITA_APPLICATION_ID = Buffer.from('89e861586d475c989d467d29437f27b9', 'hex');
+const RACE_FIXTURE = resolve(HERE, '..', 'src/__tests__/__fixtures__/race-row.fit');
+const RACE_EXPECT = resolve(HERE, '..', 'src/__tests__/__fixtures__/race-row.json');
 const WORKOUT_FIXTURE = resolve(HERE, '..', 'src/__tests__/fixtures/intervals-icu/rv20-rate-cap-4x500.event.json');
 const BASE_URL = 'https://intervals.icu';
 
@@ -49,10 +57,10 @@ function basicAuthHeader(apiKey) {
   return `Basic ${Buffer.from(`API_KEY:${apiKey}`).toString('base64')}`;
 }
 
-async function uploadFixture(athleteId, apiKey, externalId, fixture = FIXTURE) {
+async function uploadFixture(athleteId, apiKey, externalId, fixture = FIXTURE, name = 'VirtualRow contract check') {
   const bytes = readFileSync(fixture);
   const params = new URLSearchParams({
-    name: 'VirtualRow contract check',
+    name,
     description: 'Automated FIT upload contract check — safe to delete.',
     external_id: externalId,
   });
@@ -128,6 +136,58 @@ async function forceCurveLeg(athleteId, apiKey) {
   }
 }
 
+/** GET a JSON resource under /api/v1/activity/{id}; null when it is not there. */
+async function getActivityJson(apiKey, activityId, suffix = '') {
+  const url = `${BASE_URL}/api/v1/activity/${encodeURIComponent(activityId)}${suffix}`;
+  const response = await fetch(url, { headers: { Authorization: basicAuthHeader(apiKey) } });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`GET activity${suffix} failed: ${response.status} ${response.statusText}`);
+  return response.json();
+}
+
+/** The laps (distance m, elapsed s) in a FIT file, read with Garmin's decoder. */
+async function fitLaps(bytes) {
+  const { Decoder, Stream } = await import('@garmin/fitsdk');
+  const decoder = new Decoder(Stream.fromByteArray(Array.from(bytes)));
+  const { messages } = decoder.read();
+  return (messages.lapMesgs ?? []).map((lap) => ({
+    distance: Math.round(lap.totalDistance ?? 0),
+    elapsedSeconds: Math.round(lap.totalElapsedTime ?? 0),
+  }));
+}
+
+/** Upload the race row under the app's name for it, read it back, delete it. */
+async function raceRowLeg(athleteId, apiKey) {
+  const expected = JSON.parse(readFileSync(RACE_EXPECT, 'utf8'));
+  let activityId = null;
+  try {
+    activityId = await uploadFixture(athleteId, apiKey, `virtualrow-contract-race-${Date.now()}`, RACE_FIXTURE, expected.name);
+    console.log(`race-row upload ok: activity id ${activityId}`);
+    const activity = await getActivityJson(apiKey, activityId);
+    const original = await downloadOriginal(apiKey, activityId);
+    const storedLaps = original ? await fitLaps(original) : null;
+    if (!storedLaps) console.warn('race-row check: original file download not available, laps not read back');
+    const problems = raceRowProblems(expected, activity, storedLaps);
+    if (problems.length > 0) {
+      throw new Error(`race row does not read back as rowed:\n- ${problems.join('\n- ')}`);
+    }
+    const race = expected.laps[expected.raceLap];
+    console.log(
+      `race-row check ok: "${activity.name}", ${activity.icu_lap_count ?? 'n/a'} laps on the account, ` +
+        `race lap ${race.distance} m in ${race.elapsedSeconds} s kept in the stored file`,
+    );
+  } finally {
+    if (activityId) {
+      try {
+        await deleteActivity(apiKey, activityId);
+        console.log(`delete ok: activity id ${activityId}`);
+      } catch (err) {
+        console.warn(`cleanup: could not delete activity ${activityId}: ${safeErrorMessage(err)}`);
+      }
+    }
+  }
+}
+
 /** An authenticated JSON call under /api/v1/athlete/{id}, for the workout leg. */
 function athleteRequest(athleteId, apiKey) {
   return async (method, path, body) => {
@@ -180,6 +240,9 @@ async function main() {
 
   // #1137 — force curves in the FIT survive the upload.
   await forceCurveLeg(athleteId, apiKey);
+
+  // #1410 (RR-13) FR5 — a race row keeps its name and its race lap.
+  await raceRowLeg(athleteId, apiKey);
 
   // #1139 FR6 — the predefined test workout round trip.
   const workout = JSON.parse(readFileSync(WORKOUT_FIXTURE, 'utf8'));
