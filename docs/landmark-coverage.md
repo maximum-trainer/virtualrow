@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 49 authored, 543 typed, 647 generic, 1127 missing.
+Totals: 49 authored, 554 typed, 654 generic, 1120 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
@@ -103,13 +103,13 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 154 | Head of the Red | 0 | 0 | 1 | 0 |
 | 156 | Mini-HOTR | 0 | 0 | 1 | 0 |
 | 163 | Kief-Race | 0 | 0 | 0 | 1 |
-| 164 | Kraftwerk 6k | 0 | 0 | 0 | 2 |
+| 164 | Kraftwerk 6k | 0 | 0 | 2 | 2 |
 | 166 | HOCR Rev C - HOCR start finish | 0 | 4 | 11 | 1 |
 | 168 | Fish Creek - Head of the Fish | 0 | 0 | 3 | 0 |
 | 170 | Thyro Bocht | 1 | 0 | 1 | 0 |
 | 171 | Cambridge Cam courses - Head of the Cam | 1 | 2 | 3 | 0 |
 | 172 | Cambridge Cam courses - Cantabs Winter Head | 1 | 1 | 4 | 0 |
-| 173 | Cambridge Cam courses - H2H 1 | 1 | 1 | 2 | 0 |
+| 173 | Cambridge Cam courses - H2H 1 | 1 | 0 | 1 | 0 |
 | 174 | Cambridge Cam courses - H2H 2 | 1 | 1 | 2 | 0 |
 | 175 | Stonehaven Return | no bundle or no coverage yet | | | |
 | 176 | Catterline Return | no bundle or no coverage yet | | | |
@@ -129,7 +129,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 196 | Wansbeck LDS/SBH 2024 - Wansbeck LDS and SBH 2024 | 0 | 0 | 2 | 0 |
 | 197 | Head of the Schuylkill | 1 | 8 | 7 | 21 |
 | 198 | Head of the Schuylkill | 1 | 8 | 8 | 14 |
-| 199 | Head of the Schuylkill | 1 | 7 | 9 | 11 |
+| 199 | Head of the Schuylkill | 1 | 8 | 9 | 14 |
 | 202 | DDS Trial 4k | 0 | 3 | 4 | 13 |
 | 204 | Twentsche Winter Wedstrijden (4 km) - Courses | 0 | 5 | 3 | 1 |
 | 205 | Thyro 4.000m | 0 | 1 | 1 | 3 |
@@ -172,10 +172,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 263 | Nieuwjaarswedstrijd - Rijnland Nieuwjaarswedstrijd 5km | 0 | 0 | 1 | 6 |
 | 264 | Kerstwedstrijd - Rijnland Kerstwedstrijd 4km | 0 | 0 | 1 | 3 |
 | 265 | Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km | 0 | 0 | 1 | 3 |
-| 266 | Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7 | 0 | 0 | 1 | 3 |
+| 266 | Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7 | 0 | 1 | 1 | 3 |
 | 267 | Winter01 - Winter | 0 | 17 | 10 | 25 |
-| 268 | Winter_02 - Winter | 0 | 7 | 0 | 51 |
-| 269 | D'Inverno sul Po - Winter | 0 | 8 | 7 | 34 |
+| 268 | Winter_02 - Winter | 0 | 9 | 2 | 47 |
+| 269 | D'Inverno sul Po - Winter | 0 | 16 | 11 | 28 |
 | 270 | D'Inverno sul Po EXT - Winter | 0 | 16 | 10 | 29 |
 | 271 | TWW 4K korte start - Twentsche Winter Wedstrijden (4 km) - Courses | 0 | 4 | 3 | 1 |
 | 272 | Thyro 2k - Voorbij Zwaaikom tot Lonnekerspoorbrug - Thyro 2k - Zwaaikom - Lonnekerspoorbrug | 0 | 1 | 1 | 2 |
@@ -2068,42 +2068,42 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 540 | rowing-club | Henderson Boathouse | generic | d-osm-residential-small |  |
-| 587 | boathouse | way/29923942 | generic | d-osm-residential-small |  |
-| 1630 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
-| 2802 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
-| 3017 | bridge | way/1199337395 | typed | c06-bridge-foot-suspension |  |
-| 3493 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
-| 3600 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
-| 3632 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
-| 3797 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
-| 3880 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
-| 4222 | bridge | River Street | generic | c02-bridge-road-concrete |  |
-| 4306 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
-| 4872 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
-| 5055 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
-| 5204 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
-| 5267 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
-| 5500 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
-| 5530 | historic | Ghost Bike Memorial - Marcia Diehl | typed | d-osm-apartments-small |  |
-| 5551 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
-| 5554 | bridge | way/759650246 | typed | c06-bridge-foot-suspension |  |
-| 5899 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
-| 6082 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
-| 6378 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
-| 6382 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
-| 6392 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
-| 6719 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
-| 6792 | bridge | John F. Kennedy Street | generic | c02-bridge-road-concrete |  |
-| 7046 | historic | node/13652125619 | missing |  |  |
-| 7169 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
-| 7488 | historic | Longfellow Park | generic | d-osm-residential-small |  |
-| 7538 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
-| 7971 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
-| 7975 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
-| 8025 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
-| 8041 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
-| 8874 | historic | Cambridge Cemetery | missing |  |  |
+| 582 | rowing-club | Henderson Boathouse | generic | d-osm-residential-small |  |
+| 624 | boathouse | way/29923942 | generic | d-osm-residential-small |  |
+| 1849 | bridge | Eliot Bridge | generic | c02-bridge-road-concrete |  |
+| 2926 | rowing-club | Newell Boat House | authored | r-153-newell-boathouse |  |
+| 3544 | bridge | Weeks Footbridge | authored | r-142-weeks-footbridge |  |
+| 3989 | tall-building | One Western Avenue | typed | d-osm-apartments-large | 0 |
+| 4035 | bridge | way/758823980 | typed | c06-bridge-foot-suspension |  |
+| 4371 | bridge | way/759650243 | typed | c06-bridge-foot-suspension |  |
+| 4436 | tall-building | DoubleTree | typed | d-osm-apartments-large | 0 |
+| 5065 | tall-building | Student Village Phase Two | typed | d-osm-apartments-large | 0 |
+| 5131 | historic | 1933 Shell "Spectacular" Sign | typed | d-osm-commercial-small | 0.3 |
+| 5485 | rowing-club | Riverside Boat Club | generic | d-osm-residential-small | 0 |
+| 5557 | tall-building | way/29827224 | generic | d-osm-residential-large | 0 |
+| 5765 | tall-building | way/29931853 | typed | d-osm-apartments-large | 0 |
+| 5793 | historic | Ghost Bike Memorial - Marcia Diehl | typed | d-osm-apartments-small |  |
+| 5815 | tall-building | way/29922123 | typed | d-osm-apartments-large | 0 |
+| 5839 | bridge | River Street | generic | c02-bridge-road-concrete |  |
+| 6165 | bridge | Western Avenue | generic | c02-bridge-road-concrete |  |
+| 6375 | tall-building | way/898209214 | generic | d-osm-residential-large | 0 |
+| 6429 | tall-building | way/29940386 | generic | d-osm-residential-large | 0 |
+| 6445 | tall-building | way/29794383 | generic | d-osm-residential-large | 0 |
+| 6520 | tall-building | Mather House Tower | generic | d-osm-residential-large | 0 |
+| 6636 | tall-building | Leverett G Tower | authored | r-142-dunster-house-tower |  |
+| 6652 | tall-building | Leverett F Tower | generic | d-osm-residential-large | 0 |
+| 7028 | rowing-club | Weld Boathouse | generic | d-osm-residential-small | 0 |
+| 7106 | bridge | John F. Kennedy Street | generic | c02-bridge-road-concrete |  |
+| 7417 | historic | node/13652125619 | missing |  |  |
+| 7502 | worship | Society of St. John the Evangelist | typed | d-osm-church-small |  |
+| 7796 | worship | The Church of Jesus Christ of Latter-day Saints | generic | d-osm-residential-small |  |
+| 7803 | historic | Longfellow Park | generic | d-osm-residential-small |  |
+| 7831 | worship | Friends Meeting House | generic | d-osm-residential-small |  |
+| 8334 | boathouse | way/29684670 | generic | d-osm-residential-small |  |
+| 8338 | rowing-club | Cambridge Boat Club | generic | d-osm-residential-small |  |
+| 8378 | boathouse | way/29725744 | generic | d-osm-residential-small |  |
+| 8529 | rowing-club | Belmont Hill - Windsor Boathouse | generic | d-osm-residential-small |  |
+| 9223 | historic | Cambridge Cemetery | missing |  |  |
 
 ## 154 Head of the Red
 
@@ -2127,8 +2127,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 0 | historic | Großherzogin Stephanie | missing |  |  |
-| 3925 | historic | node/13834012053 | missing |  |  |
+| 76 | historic | Großherzogin Stephanie | missing |  |  |
+| 1620 | historic | Pegeluhr | generic | d-osm-residential-large | 0 |
+| 1643 | historic | Kammerschleuse | generic | d-osm-residential-large | 0 |
+| 4472 | historic | node/13834012053 | missing |  |  |
 
 ## 166 HOCR Rev C - HOCR start finish
 
@@ -2192,10 +2194,8 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 18 | bridge | Abbey-Chesterton Bridge | authored | r-174-chesterton-railway-bridge |  |
-| 791 | historic | node/2217004266 | generic | d-osm-residential-small |  |
-| 800 | worship | St Mary the Virgin | typed | d-osm-church-small |  |
-| 2011 | bridge | way/4276075 | generic | c02-bridge-road-concrete |  |
+| 0 | bridge | way/4276075 | generic | c02-bridge-road-concrete |  |
+| 1026 | tower | Chesterton Fen radio mast | authored | r-172-ditton-pollard-willows |  |
 
 ## 174 Cambridge Cam courses - H2H 2
 
@@ -2401,8 +2401,8 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 0 | historic | Charles Brockden Brown Monument | generic | d-osm-residential-small |  |
 | 0 | historic | Gen. Robert Patterson Memorial | missing |  |  |
-| 0 | historic | Widener Family Memorial | missing |  |  |
 | 0 | historic | node/4860593797 | generic | d-osm-residential-small |  |
+| 0 | historic | Widener Family Memorial | missing |  |  |
 | 0 | historic | Berwind Memorial | missing |  |  |
 | 0 | historic | node/6254065799 | missing |  |  |
 | 0 | historic | Laurel Hill Cemetery | missing |  |  |
@@ -2437,32 +2437,36 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 |---|---|---|---|---|---|
 | 0 | historic | Charles Brockden Brown Monument | generic | d-osm-residential-small |  |
 | 0 | historic | Gen. Robert Patterson Memorial | missing |  |  |
-| 0 | historic | node/4860593797 | generic | d-osm-residential-small |  |
 | 0 | historic | Widener Family Memorial | missing |  |  |
+| 0 | historic | node/4860593797 | generic | d-osm-residential-small |  |
+| 0 | historic | Berwind Memorial | missing |  |  |
 | 0 | historic | node/6254065799 | missing |  |  |
 | 0 | historic | Laurel Hill Cemetery | missing |  |  |
-| 60 | historic | William J. Mullen Memorial | missing |  |  |
-| 188 | historic | Gen. John Clifford Pemberton Memorial | missing |  |  |
-| 202 | historic | Helena Schaaff Saunders Memorial | missing |  |  |
-| 554 | bridge | Greenland Drive | authored | r-107-strawberry-mansion-bridge |  |
-| 948 | historic | Laurel Hill Mansion | generic | d-osm-residential-small |  |
-| 1259 | historic | Ormiston Mansion | generic | d-osm-residential-small |  |
-| 1552 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
-| 1668 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
-| 1767 | historic | John B. Kelly | missing |  |  |
-| 1901 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
-| 2311 | historic | Mount Pleasant | generic | d-osm-residential-small |  |
-| 2790 | historic | Sweetbriar Mansion | typed | d-osm-residential-medium | 0 |
-| 3120 | historic | The Cliffs | typed | d-osm-house-small |  |
-| 3166 | historic | Letitia Street House | typed | d-osm-residential-medium | 0 |
-| 3301 | bridge | Northeast Corridor | typed | c04-bridge-rail-girder |  |
-| 3351 | attraction | Pennsylvania Railroad, Connecting Railway Bridge | missing |  |  |
-| 3445 | bridge | West Girard Avenue | typed | c04-bridge-rail-girder |  |
-| 3538 | attraction | WildWorks Ropes Course | generic | d-osm-residential-small |  |
-| 3686 | historic | James A. Garfield Monument | missing |  |  |
-| 3742 | historic | Ellen Phillips Samuel Memorial | missing |  |  |
-| 3827 | tower | Turtle Rock Light | generic | d-osm-residential-small |  |
-| 3827 | rowing-club | Sedgeley Club | generic | d-osm-residential-small |  |
+| 84 | historic | William J. Mullen Memorial | missing |  |  |
+| 140 | historic | Charles E. Vansant Memorial | missing |  |  |
+| 216 | historic | Gen. John Clifford Pemberton Memorial | missing |  |  |
+| 225 | historic | Helena Schaaff Saunders Memorial | missing |  |  |
+| 576 | bridge | Greenland Drive | authored | r-107-strawberry-mansion-bridge |  |
+| 978 | historic | Laurel Hill Mansion | generic | d-osm-residential-small |  |
+| 1427 | historic | Ormiston Mansion | generic | d-osm-residential-small |  |
+| 1567 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
+| 1704 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
+| 1793 | historic | John B. Kelly | missing |  |  |
+| 1967 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
+| 2359 | historic | George and Meta Conor-Wood Memorial | missing |  |  |
+| 2619 | historic | Cedar Grove | typed | d-osm-residential-medium | 0 |
+| 2937 | historic | Sweetbriar Mansion | typed | d-osm-residential-medium | 0 |
+| 3266 | historic | The Cliffs | typed | d-osm-house-small |  |
+| 3286 | historic | Letitia Street House | typed | d-osm-residential-medium | 0 |
+| 3458 | bridge | Northeast Corridor | typed | c04-bridge-rail-girder |  |
+| 3462 | attraction | Pennsylvania Railroad, Connecting Railway Bridge | missing |  |  |
+| 3595 | bridge | West Girard Avenue | typed | c04-bridge-rail-girder |  |
+| 3685 | attraction | WildWorks Ropes Course | generic | d-osm-residential-small |  |
+| 3826 | historic | Sedgley Porter House | generic | d-osm-residential-small |  |
+| 3828 | historic | James A. Garfield Monument | missing |  |  |
+| 3880 | historic | Ellen Phillips Samuel Memorial | missing |  |  |
+| 3978 | tower | Turtle Rock Light | generic | d-osm-residential-small |  |
+| 3978 | rowing-club | Sedgeley Club | generic | d-osm-residential-small |  |
 
 ## 202 DDS Trial 4k
 
@@ -2508,10 +2512,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
 | 0 | attraction | Venture River | missing |  |  |
-| 488 | tower | node/1503357053 | missing |  |  |
-| 1028 | tower | node/1503357050 | missing |  |  |
+| 497 | tower | node/1503357053 | missing |  |  |
+| 1026 | tower | node/1503357050 | missing |  |  |
 | 1197 | bridge | Broeierdpad | typed | c06-bridge-foot-suspension |  |
-| 5615 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
+| 2509 | bridge | Lonnekerbrug | generic | c02-bridge-road-concrete |  |
 
 ## 209 Skiffhead
 
@@ -2585,10 +2589,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 2007 | historic | Jose Rizal: 1861–1896 | missing |  |  |
-| 2007 | historic | Jose P. Rizal Monument | missing |  |  |
-| 2007 | historic | Bataan Death March Memorial | missing |  |  |
-| 2007 | historic | Victims of Terrorism Memorial | missing |  |  |
+| 2016 | historic | Jose Rizal: 1861–1896 | missing |  |  |
+| 2020 | historic | Jose P. Rizal Monument | missing |  |  |
+| 2022 | historic | Bataan Death March Memorial | missing |  |  |
+| 2037 | historic | Victims of Terrorism Memorial | missing |  |  |
 
 ## 212 Cooper River - Cooper
 
@@ -2618,7 +2622,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 1038 | historic | Tankkering | missing |  |  |
+| 1062 | historic | Tankkering | missing |  |  |
 
 ## 216 Zwolsche Vecht - Zwolsche 3km rev M
 
@@ -3011,10 +3015,11 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 1795 | tower | node/9760011205 | missing |  |  |
-| 2549 | bridge | Overhaalbrug | generic | c02-bridge-road-concrete |  |
-| 4857 | tower | node/599513157 | missing |  |  |
-| 4992 | rowing-club | Roeivereniging Rijnland | missing |  |  |
+| 1268 | bridge | way/1571391805 | typed | c06-bridge-foot-suspension |  |
+| 1475 | bridge | way/1575559621 | generic | c02-bridge-road-concrete |  |
+| 1779 | tower | node/9760011205 | missing |  |  |
+| 4768 | tower | node/599513157 | missing |  |  |
+| 4910 | rowing-club | Roeivereniging Rijnland | missing |  |  |
 
 ## 267 Winter01 - Winter
 
@@ -3103,24 +3108,24 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 7077 | tall-building | way/768843268 | missing |  |  |
 | 7092 | tall-building | way/768843267 | missing |  |  |
 | 7169 | tall-building | way/863158794 | missing |  |  |
-| 7302 | historic | Sottomarino del Valentino | missing |  |  |
+| 7302 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
 | 7347 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
 | 7533 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
 | 7737 | historic | Castello del Borgo Medioevale | missing |  |  |
-| 7743 | attraction | Fontana del melograno | missing |  |  |
+| 7743 | attraction | Fontana del melograno | typed | d-osm-commercial-small |  |
 | 7803 | attraction | Borgo Medioevale del Valentino | missing |  |  |
 | 7843 | attraction | Panchina degli innamorati | missing |  |  |
 | 7853 | historic | node/3374713718 | missing |  |  |
 | 7931 | historic | Al 3° Alpini | missing |  |  |
 | 7951 | historic | Cesare Battisti | missing |  |  |
 | 8225 | historic | Società Promotrice delle Belle Arti | missing |  |  |
-| 8242 | rowing-club | Reale Società Canottieri Cerea | missing |  |  |
+| 8242 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
 | 8301 | historic | node/13283078251 | missing |  |  |
 | 8329 | historic | Castello del Valentino | missing |  |  |
 | 8353 | historic | Guglielmo Marconi | missing |  |  |
 | 8399 | historic | node/9122466419 | missing |  |  |
 | 8453 | rowing-club | Canottieri Armida | missing |  |  |
-| 8521 | historic | Umberto Cagni | missing |  |  |
+| 8521 | historic | Umberto Cagni | generic | d-osm-residential-small |  |
 | 8590 | historic | Paolo Camillo Thaon di Revel | missing |  |  |
 | 8777 | historic | Targa in memoria di Jolanda Conti e Angelo Dragone | missing |  |  |
 | 8912 | historic | Viale Umberto Cagni | missing |  |  |
@@ -3140,55 +3145,61 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 1 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
-| 347 | historic | Colonna del Centenario | missing |  |  |
-| 480 | tall-building | way/660934944 | missing |  |  |
-| 526 | tall-building | way/660934943 | missing |  |  |
-| 677 | historic | Autiere d'Italia | missing |  |  |
-| 1130 | historic | node/11029492150 | missing |  |  |
-| 1226 | historic | node/10142667877 | missing |  |  |
-| 1308 | historic | All'Esercito Polacco | missing |  |  |
-| 1629 | worship | Chiesa di San Giovanni Battista | missing |  |  |
-| 1820 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
-| 2074 | historic | Lastra commemorativa ai caduti del Pilonetto | missing |  |  |
-| 2250 | tall-building | way/768843268 | missing |  |  |
-| 2259 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
-| 2336 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
-| 2433 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
-| 2489 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
-| 2639 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
-| 2852 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
-| 2864 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
-| 2920 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
-| 2948 | attraction | Panchina degli innamorati | missing |  |  |
-| 2975 | historic | node/3374713718 | generic | d-osm-residential-small |  |
-| 3011 | worship | way/1536011943 | missing |  |  |
-| 3048 | historic | Al 3° Alpini | missing |  |  |
-| 3066 | historic | Cesare Battisti | missing |  |  |
-| 3224 | worship | Cappella di Santa Chiara | missing |  |  |
-| 3344 | historic | Società Promotrice delle Belle Arti | missing |  |  |
-| 3378 | rowing-club | Reale Società Canottieri Cerea | missing |  |  |
-| 3474 | historic | Castello del Valentino | missing |  |  |
-| 3546 | historic | node/9122466419 | missing |  |  |
-| 3588 | rowing-club | Canottieri Armida | missing |  |  |
-| 3657 | historic | Umberto Cagni | generic | d-osm-residential-small |  |
-| 3751 | historic | Paolo Camillo Thaon di Revel | missing |  |  |
-| 3934 | worship | Sant'Agnese Vergine e Martire | missing |  |  |
-| 3974 | historic | Targa in memoria di Jolanda Conti e Angelo Dragone | missing |  |  |
-| 3997 | historic | Carlo Montù | missing |  |  |
-| 4000 | historic | Viale Umberto Cagni | typed | d-osm-residential-medium | 0 |
-| 4022 | historic | Arco monumentale all'Arma di Artiglieria | typed | d-osm-residential-medium | 0 |
-| 4028 | historic | Nino Costa | missing |  |  |
-| 4030 | historic | Massimo D'Azeglio | missing |  |  |
-| 4041 | bridge | Ponte Umberto I | typed | c01-bridge-arch-masonry |  |
-| 4126 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
-| 4320 | historic | way/1272910784 | missing |  |  |
-| 4437 | tall-building | way/320708086 | missing |  |  |
-| 4456 | tall-building | way/320708095 | missing |  |  |
-| 4596 | historic | node/10899396460 | missing |  |  |
-| 4596 | historic | node/10899396461 | missing |  |  |
-| 4596 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
-| 4596 | historic | Vittorio Emanuele I | missing |  |  |
+| 0 | bridge | Passerella Turin Marathon | typed | c06-bridge-foot-suspension |  |
+| 386 | historic | Colonna del Centenario | missing |  |  |
+| 387 | tall-building | way/660934947 | missing |  |  |
+| 394 | tall-building | way/660934946 | missing |  |  |
+| 441 | tall-building | way/660934945 | typed | d-osm-residential-large | 0 |
+| 472 | tall-building | way/660934944 | typed | d-osm-residential-large | 0 |
+| 489 | tall-building | way/660934943 | typed | d-osm-residential-large | 0 |
+| 549 | tall-building | way/660699437 | missing |  |  |
+| 554 | tall-building | way/660699438 | missing |  |  |
+| 671 | historic | Autiere d'Italia | missing |  |  |
+| 1423 | historic | node/10142667877 | missing |  |  |
+| 1468 | historic | All'Esercito Polacco | missing |  |  |
+| 1739 | worship | Chiesa di San Giovanni Battista | missing |  |  |
+| 1943 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
+| 2247 | historic | Lastra commemorativa ai caduti del Pilonetto | generic | d-osm-residential-small |  |
+| 2358 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
+| 2371 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
+| 2449 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
+| 2634 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
+| 2654 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
+| 2847 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
+| 3053 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
+| 3058 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
+| 3118 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
+| 3137 | worship | way/1536011943 | missing |  |  |
+| 3158 | attraction | Panchina degli innamorati | missing |  |  |
+| 3166 | historic | node/3374713718 | generic | d-osm-residential-small |  |
+| 3239 | historic | Al 3° Alpini | missing |  |  |
+| 3258 | historic | Cesare Battisti | missing |  |  |
+| 3384 | worship | Cappella di Santa Chiara | missing |  |  |
+| 3540 | historic | Società Promotrice delle Belle Arti | missing |  |  |
+| 3564 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
+| 3654 | historic | node/13283078251 | missing |  |  |
+| 3667 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
+| 3711 | historic | Guglielmo Marconi | missing |  |  |
+| 3717 | historic | node/9122466419 | missing |  |  |
+| 3751 | rowing-club | Canottieri Armida | generic | d-osm-residential-small |  |
+| 3816 | historic | Umberto Cagni | generic | d-osm-residential-small | 0.3 |
+| 3896 | historic | Paolo Camillo Thaon di Revel | missing |  |  |
+| 4143 | worship | Sant'Agnese Vergine e Martire | generic | d-osm-residential-small |  |
+| 4203 | bridge | Ponte Umberto I | typed | c06-bridge-foot-suspension |  |
+| 4227 | historic | Viale Umberto Cagni | typed | d-osm-residential-medium | 0 |
+| 4229 | historic | Carlo Montù | missing |  |  |
+| 4231 | historic | Arco monumentale all'Arma di Artiglieria | typed | d-osm-residential-medium | 0 |
+| 4232 | historic | Nino Costa | missing |  |  |
+| 4252 | bridge | Ponte Umberto I | typed | c01-bridge-arch-masonry |  |
+| 4326 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
+| 4524 | historic | way/1272910784 | missing |  |  |
+| 4638 | tall-building | way/320708086 | typed | d-osm-apartments-large | 0 |
+| 4649 | historic | node/10899396465 | missing |  |  |
+| 4657 | tall-building | way/320708095 | typed | d-osm-apartments-large | 0 |
+| 4810 | historic | node/10899396460 | missing |  |  |
+| 4810 | historic | node/10899396461 | missing |  |  |
+| 4810 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
+| 4810 | historic | Vittorio Emanuele I | missing |  |  |
 
 ## 270 D'Inverno sul Po EXT - Winter
 
