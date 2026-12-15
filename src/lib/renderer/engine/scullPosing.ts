@@ -54,8 +54,8 @@ import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
-import { REMOTE_FLEET_CAPACITY, planRemoteBoatFleet } from '../plan/remoteBoatFleet';
-import { createRemoteSmoother } from '../plan/remoteTrack';
+import { REMOTE_FLEET_CAPACITY, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
+import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
 import type { RemoteRower } from '../../adapters/presenceService';
@@ -334,6 +334,7 @@ export interface ScullPosingDeps {
   puddleState: PuddleDecalState;
   freeze: SceneFreeze | null;
   emptyRideFrame: () => RideFrame;
+  /** The frame clock. Remote rowers are on their own (wall) clock: `remoteRoster.ts`. */
   now: () => number;
 }
 
@@ -362,7 +363,6 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     puddleState,
     freeze,
     emptyRideFrame,
-    now,
   } = deps;
   const ghostPlacement = createPlacement();
   const extraGhostPlacements = Array.from({ length: MAX_EXTRA_GHOSTS }, () => createPlacement());
@@ -386,7 +386,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
   // #438 FR4 — remote-fleet state. Separate from the placeholder fleet
   // so the pack of synthetic boats keeps rendering when nobody else is
   // on the route. Never written when `remoteRowersSource` is omitted.
-  const remoteSmoother = createRemoteSmoother();
+  // RR-07/09 — rower times are on the wall clock, not the frame clock.
+  const remoteRoster = createRemoteRoster();
   const remoteFleetPlacements = makeRemoteFleetPlacements();
   // #1406 (RR-09) — each live rower's lane, held while it stays in the roster.
   const presenceLanes = createPresenceLanes();
@@ -1260,7 +1261,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     const testRosterSource: (() => readonly RemoteRower[]) | undefined =
       rosterGateOpen && Array.isArray(testRemoteRowers?.__TEST_REMOTE_ROWERS)
         ? () => {
-            const t = now();
+            const t = remoteRoster.clock();
             const local = boatPlacement.distanceMeters;
             return (testRemoteRowers.__TEST_REMOTE_ROWERS ?? []).map((seed) => ({
               playerId: seed.playerId,
@@ -1287,12 +1288,14 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     );
     let remoteFleetSlotCount = 0;
     remoteLabelCount = 0;
-    let remoteFleetPlanThisFrame: ReturnType<typeof planRemoteBoatFleet> | null = null;
+    let remoteFleetPlanThisFrame: RemoteFleetPlan | null = null;
+    let remoteFleetClockMs = 0;
     if (rowersSource) {
       // #1408 (RR-11) — every remote rower glides between its samples.
-      const roster = remoteSmoother.step(rowersSource(), now());
-      if (roster.length > 0) {
-        remoteFleetPlanThisFrame = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
+      const rosterStep = remoteRoster.step(rowersSource(), boatPlacement.distanceMeters);
+      if (rosterStep) {
+        remoteFleetPlanThisFrame = rosterStep.plan;
+        remoteFleetClockMs = rosterStep.nowMs;
         // #1406 FR1–FR4 — lanes by player id, off the player's line, inside the
         // banks, clear of the ghosts and (while others are free) the placeholder fleet.
         const lanes = presenceLanes.assign(
@@ -1360,7 +1363,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       }
     }
     if (scullLoaded && remoteFleetPlanThisFrame && remoteFleetSlotCount > 0) {
-      const nowMsRemote = now();
+      const nowMsRemote = remoteFleetClockMs;
       const slots = remoteFleetPlanThisFrame.slots;
       for (let i = 0; i < remoteFleetSlotCount; i += 1) {
         const slot = slots[i]!;
