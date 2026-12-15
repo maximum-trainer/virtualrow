@@ -251,6 +251,15 @@ describe('RowHud on-water chip (#1145)', () => {
     expect(getByTestId('live-rowers-note').textContent).toContain('Sam W joined');
   });
 
+  // Laptop run 15 Dec 2026: the mark and the tile overlapped on the workout bar.
+  it('puts the presence mark and the on-route tile in one row', () => {
+    const row = { playerId: 'p1', name: 'Sam W', routeM: 10, aheadM: 35, opposite: false, splitSPer500: 120, strokeRate: 24, closing: null, stale: false };
+    const { getByTestId } = render(RowHud, props({ presence: { tone: 'live', text: 'Live · 1 on route' }, liveRowers: [row] }));
+    const shared = getByTestId('row-hud-presence-row');
+    expect(shared.contains(getByTestId('row-hud-presence'))).toBe(true);
+    expect(shared.contains(getByTestId('live-rowers-tile'))).toBe(true);
+  });
+
   it('shows no on-route tile without other rowers', () => {
     const { queryByTestId } = render(RowHud, props());
     expect(queryByTestId('live-rowers-tile')).toBeNull();

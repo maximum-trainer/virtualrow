@@ -436,8 +436,28 @@
  * Over the stage like everything else here, and legible over water: the same
  * backdrop the metric tiles earned after #344 measured their contrast.
  */
+/* The "Live" mark and the live-rowers tile, side by side. Empty when
+   neither shows. */
+.row-hud-presence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.3rem 0.5rem;
+  pointer-events: none;
+}
+
+.row-hud-presence-row > * {
+  pointer-events: auto;
+}
+
+.row-hud-presence-row:empty {
+  display: none;
+}
+
 .row-hud-presence {
-  margin: 0 auto 0.3rem;
+  color: #e2e8f0;
+  margin: 0 0 0.3rem;
   padding: 0.15rem 0.7rem;
   width: fit-content;
   border-radius: 999px;

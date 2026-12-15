@@ -297,15 +297,19 @@
     </p>
   {/if}
 
-  {#if presence}
-    <!-- #1422 (RR-24) FR1 — can the others on this route see me? -->
-    <p class="row-hud-presence" data-testid="row-hud-presence" data-tone={presence.tone} role="status">
-      {presence.text}
-    </p>
-  {/if}
+  <!-- The "Live" mark and the "On this route" tile share one row, so they
+       never stack over each other or the workout bar (laptop run, 15 Dec 2026). -->
+  <div class="row-hud-presence-row" data-testid="row-hud-presence-row">
+    {#if presence}
+      <!-- #1422 (RR-24) FR1 — can the others on this route see me? -->
+      <p class="row-hud-presence" data-testid="row-hud-presence" data-tone={presence.tone} role="status">
+        {presence.text}
+      </p>
+    {/if}
 
-  <!-- #1420 (RR-22) — who else is on the route; FR7: inside the HUD, so it keeps its layout and insets. -->
-  <LiveRowersPanel rows={liveRowers} colours={liveRowerColours} note={liveRowerNote} pinnedId={pinnedRowerId} onPin={onPinRower} />
+    <!-- #1420 (RR-22) — who else is on the route; FR7: inside the HUD, so it keeps its layout and insets. -->
+    <LiveRowersPanel rows={liveRowers} colours={liveRowerColours} note={liveRowerNote} pinnedId={pinnedRowerId} onPin={onPinRower} />
+  </div>
 
   {#if ghost && ghost.gapMeters !== null}
     <!-- The lead is in the sign as well as in the colour (#344): a rower who

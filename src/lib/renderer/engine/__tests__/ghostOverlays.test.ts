@@ -131,6 +131,19 @@ describe('remote rower name chips', () => {
     releaseTelemetry();
   });
 
+  // Laptop run 15 Dec 2026: pinning a rower whose chip was already on screen
+  // and still left the chip unpinned — the change key had no `pinned`.
+  it('#1425 (RR-27) FR4 — pinning a chip already shown re-sends it pinned', () => {
+    const { overlays, onRemoteLabels } = remoteScene([{ playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40 }]);
+    const frame = { paceSPer500: 0, distanceMeters: 0, cadence: 0, isPlaying: true, holdBoat: false, finished: false, intensityFactor: 1, elapsedSeconds: 0, ghost: null };
+    overlays.update(frame, null, false, 0, viewProj(), W, H, NO_INSETS);
+    overlays.update({ ...frame, pinnedPlayerId: 'a' }, null, false, 0, viewProj(), W, H, NO_INSETS);
+    expect(onRemoteLabels).toHaveBeenCalledTimes(2);
+    const labels = onRemoteLabels.mock.calls[1]![0] as { id: string; pinned?: true }[];
+    expect(labels.map((l) => [l.id, l.pinned])).toEqual([['a', true]]);
+    releaseTelemetry();
+  });
+
   it('#1409 (RR-12) FR4 — a race crew\'s chip carries its race colour for the border', () => {
     const { overlays, onRemoteLabels } = remoteScene([
       { playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40, colour: '#D55E00' },

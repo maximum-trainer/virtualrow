@@ -91,7 +91,11 @@
 {/if}
 
 <style>
+  /* Light text set here, not inherited: the HUD's own colour read dark on
+     these dark pills (laptop run, 15 Dec 2026). */
   .live-rowers {
+    position: relative;
+    color: #e2e8f0;
     margin: 0 auto 0.3rem;
     width: fit-content;
     max-width: min(26rem, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 1rem));
@@ -109,14 +113,24 @@
     cursor: pointer;
     pointer-events: auto;
   }
+  /* The list opens upward over the scene, out of the HUD's flow, so the
+     tile stays where it was instead of jumping up the screen. */
   .live-rowers-list {
+    position: absolute;
+    bottom: calc(100% + 0.3rem);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+    width: max-content;
+    min-width: 14rem;
+    max-width: min(26rem, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 1rem));
     list-style: none;
-    margin: 0.3rem 0 0;
+    margin: 0;
     padding: 0.4rem 0.6rem;
     border-radius: 0.5rem;
     background: rgb(10 14 20 / 82%);
     font-size: 0.78rem;
-    max-height: 40vh;
+    max-height: 30vh;
     overflow-y: auto;
     pointer-events: auto;
   }
@@ -178,6 +192,7 @@
     cursor: pointer;
   }
   .live-rowers-note {
+    color: #e2e8f0;
     margin: 0 auto 0.3rem;
     padding: 0.15rem 0.7rem;
     width: fit-content;
