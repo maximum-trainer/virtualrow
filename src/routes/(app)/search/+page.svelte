@@ -49,6 +49,8 @@
   import { PresenceCountsStore } from '$lib/ui/presenceCountsStore.svelte';
   import { presenceCountsService } from '$lib/adapters/presenceCountsService';
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
+  import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
+  import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import type { RownativePreviewInput } from '$lib/utils/routePinClusters';
   import { routesInView, type MapView } from '$lib/utils/routesInView';
   import {
@@ -108,6 +110,11 @@
   function routeTimeText(distanceKm: number): string {
     return formatRouteTimeEstimate(routeTimeEstimate(distanceKm * 1000, personalPace));
   }
+
+  // Route status: how much of each course's scenery is real-world (#1181 bundles).
+  $effect(() => {
+    void sceneryStatusStore.load();
+  });
 
   // #822 phase 1 — rownative previews on the world map.
   let rownativePreviews = $state<readonly RownativeBundledCourse[]>([]);
@@ -316,6 +323,7 @@
             {@const rownativeStatus = extractRouteStatus(route.tags)}
             {@const badge = geometryProvenanceBadge(routeGeometrySource(route))}
             {@const extNote = externalDistanceNote(route)}
+            {@const scenery = sceneryStatusStore.forRoute(route)}
             <div
               class="route-item {routes.selectedRoute?.id === route.id ? 'active' : ''}"
             >
@@ -348,6 +356,9 @@
                     <span class="badge badge-{badge.modifier}" title={badge.title}>
                       {badge.label}
                     </span>
+                  {/if}
+                  {#if scenery}
+                    <SceneryStatusBadge status={scenery} />
                   {/if}
                 </div>
               </div>
@@ -407,6 +418,7 @@
           {#if areaList}
             {#each areaList.previews as preview (preview.id)}
               {@const dist = formatSnapshotDistance(preview.distanceMeters)}
+              {@const previewScenery = sceneryStatusStore.forCourse(preview.id)}
               <div
                 class="route-item route-item--rownative"
                 data-testid="route-item-rownative"
@@ -425,6 +437,9 @@
                   <h4>{preview.name}</h4>
                   <div class="route-item-badges">
                     <span class="badge badge-source">rownative.icu</span>
+                    {#if previewScenery}
+                      <SceneryStatusBadge status={previewScenery} />
+                    {/if}
                   </div>
                 </div>
                 {#if preview.country && preview.country !== 'Unknown'}
