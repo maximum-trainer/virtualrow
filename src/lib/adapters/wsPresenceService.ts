@@ -51,6 +51,8 @@ interface RosterFrame {
   readonly tMs: number;
   readonly rowers: ReadonlyArray<{
     readonly playerId: string;
+    /** #1417 (RR-19) FR1 — server time of this rower's last publish. */
+    readonly tMs: number;
     readonly distanceM: number;
     readonly speedMps: number;
     readonly hueDeg: number;
@@ -229,7 +231,10 @@ export class WsPresenceService {
       session.socket = null;
       if (session.closedByUs) return;
       // 4401-like: don't hammer on auth failure.
-      if (ev.code === 1008 || ev.code === 4001) {
+      // #1417 (RR-19) FR6 — 4003: this player's newer socket (another tab or
+      // device) took over; reconnecting would just take it back. 4002 (idle)
+      // reconnects like any drop.
+      if (ev.code === 1008 || ev.code === 4001 || ev.code === 4003) {
         session.closedByUs = true;
         return;
       }
@@ -259,14 +264,18 @@ export class WsPresenceService {
     for (const r of frame.rowers) {
       seen.add(r.playerId);
       const existing = session.rowers.get(r.playerId);
+      // #1417 (RR-19) FR2 — a row is as old as its own publish, not the
+      // roster: a silent rower ages (and fades), and another rower's update
+      // never re-stamps it. Only a newer sample replaces the stored one.
+      if (existing && existing.tClient >= r.tMs) continue;
       const remote: RemoteRower = {
         playerId: r.playerId,
         displayName: existing?.displayName ?? r.playerId.slice(0, 6),
         routeId: session.routeId,
         distanceM: r.distanceM,
         speedMps: r.speedMps,
-        tClient: frame.tMs,
-        tReceived: now,
+        tClient: r.tMs,
+        tReceived: now - Math.max(0, frame.tMs - r.tMs),
         ...(r.strokeRate === undefined ? {} : { strokeRate: r.strokeRate }),
         ...(r.strokePhase === undefined ? {} : { strokePhase: r.strokePhase }),
         ...(r.driveRatio === undefined ? {} : { driveRatio: r.driveRatio }),
@@ -325,6 +334,8 @@ function asFrame(raw: unknown): ServerFrame | null {
       if (typeof row['hueDeg'] !== 'number' || !Number.isFinite(row['hueDeg'])) continue;
       const base = {
         playerId: row['playerId'],
+        // A row without its own time (an older Worker) reads as published now.
+        tMs: typeof row['tMs'] === 'number' && Number.isFinite(row['tMs']) ? row['tMs'] : v['tMs'],
         distanceM: row['distanceM'],
         speedMps: row['speedMps'],
         hueDeg: row['hueDeg'],

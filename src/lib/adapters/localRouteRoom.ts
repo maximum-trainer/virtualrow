@@ -16,6 +16,8 @@ import type { WebSocketLike } from './wsPresenceService';
 
 /** How often a simulator bot publishes, ms (a rower's publisher sends every 500 ms). */
 export const BOT_TICK_MS = 500;
+/** #1417 (RR-19) FR5 — how often the local room looks for silent sockets, ms. */
+export const ROOM_TICK_MS = 5_000;
 
 export const LOCAL_PRESENCE_CHANNEL = 'virtualrow-presence-local';
 /** A refused socket closes with this code (the Worker answers 503). */
@@ -36,6 +38,7 @@ const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> => typeof 
 
 const readRoomEvent = (v: unknown): RoomEvent | null => {
   if (!isRecord(v)) return null;
+  if (v['kind'] === 'tick') return { kind: 'tick' };
   const socketId = v['socketId'];
   if (typeof socketId !== 'string') return null;
   if (v['kind'] === 'close') return { kind: 'close', socketId };
@@ -106,6 +109,14 @@ export class LocalRouteRoom {
     this.#clearInterval = options.clearInterval ?? ((h) => clearInterval(h));
     this.#bus?.addEventListener('message', (ev) => this.#onBus(ev.data));
     this.#bus?.postMessage({ type: 'sync?' });
+    this.#roomTick = this.#setInterval(() => this.tick(), ROOM_TICK_MS);
+  }
+
+  readonly #roomTick: ReturnType<typeof setInterval>;
+
+  /** #1417 FR5 — the room's clock, as the Worker's alarm: silent sockets go. */
+  tick(): void {
+    for (const routeId of Array.from(this.#rooms.keys())) this.#emit(routeId, { kind: 'tick' });
   }
 
   /** A `WebSocket` constructor for `WsPresenceService({ WebSocketCtor })`. */
@@ -202,6 +213,7 @@ export class LocalRouteRoom {
   /** Close every socket this tab holds (page hide). */
   dispose(): void {
     for (const s of Array.from(this.#sockets.values())) s.close(1001, 'going-away');
+    this.#clearInterval(this.#roomTick);
     this.#bus?.close();
   }
 
@@ -215,8 +227,10 @@ export class LocalRouteRoom {
       this.#emit(routeId, { kind: 'close', socketId });
     });
     this.#sockets.set(socketId, socket);
+    // Open before the room answers, so the newcomer's roster (#1417 FR4)
+    // reaches it; a refusal then closes it.
+    socket.opened();
     this.#emit(routeId, { kind: 'connect', socketId, playerId: `local:${socketId}`, routeId });
-    if (socket.readyState === 0) socket.opened();
     return socket;
   }
 

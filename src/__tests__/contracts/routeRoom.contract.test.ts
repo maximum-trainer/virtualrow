@@ -114,7 +114,13 @@ const runWorker = async (): Promise<Heard> => {
 };
 
 const runLocal = (): Heard => {
-  const room = new LocalRouteRoom({ bus: null, now: () => NOW, defer: (fn) => fn() });
+  // Deliveries queue as a real socket's would, and run after each step, once
+  // the listeners are attached.
+  const queue: Array<() => void> = [];
+  const flush = () => {
+    while (queue.length > 0) queue.shift()?.();
+  };
+  const room = new LocalRouteRoom({ bus: null, now: () => NOW, defer: (fn) => void queue.push(fn) });
   const sockets = new Map<string, InstanceType<typeof room.WebSocketCtor>>();
   const heard: Heard = {};
   const names = new Map<string, string>();
@@ -137,6 +143,7 @@ const runLocal = (): Heard => {
       if (step.kind === 'say') ws?.send(step.data);
       else ws?.close(1000);
     }
+    flush();
   }
   for (const entry of Object.values(heard)) {
     entry.frames = entry.frames.map((f) => (typeof f === 'string' ? normalise(f, names) : f));

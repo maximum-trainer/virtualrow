@@ -37,6 +37,14 @@ export interface PresencePublisherOptions {
   /** Minimum ms between `publish` calls. Default 500 (2 Hz). */
   readonly minIntervalMs?: number;
   /**
+   * #1417 (RR-19) FR7 — with a session open, the last update is sent again
+   * when nothing has gone out for this long (a hidden tab draws no frames),
+   * so a rower sitting easy is told apart from a dead socket. Default 5000.
+   */
+  readonly keepAliveMs?: number;
+  readonly setInterval?: (fn: () => void, ms: number) => ReturnType<typeof setInterval>;
+  readonly clearInterval?: (h: ReturnType<typeof setInterval>) => void;
+  /**
    * Runs an Effect. Defaults to `Effect.runPromise(Effect.either(...))`
    * so a failure resolves instead of rejecting. Injected for the tests.
    */
@@ -70,6 +78,27 @@ export const createPresencePublisher = (
   let connecting = false;
   let lastPublishMs = Number.NEGATIVE_INFINITY;
   let seenFailureClasses = new Set<string>();
+  const keepAliveMs = options.keepAliveMs ?? 5_000;
+  const startInterval = options.setInterval ?? ((fn, ms) => setInterval(fn, ms));
+  const stopInterval = options.clearInterval ?? ((h) => clearInterval(h));
+  let lastUpdate: PresenceUpdate | null = null;
+  let keepAlive: ReturnType<typeof setInterval> | null = null;
+
+  const send = (open: PresenceSession, update: PresenceUpdate): void => {
+    lastPublishMs = now();
+    lastUpdate = update;
+    void runEither(options.service.publish(open, update)).then((result) => {
+      if (Either.isLeft(result)) logFailure(result.left);
+    });
+  };
+
+  const startKeepAlive = (): void => {
+    if (keepAlive !== null) return;
+    keepAlive = startInterval(() => {
+      if (!session || !lastUpdate || lastUpdate.routeId !== sessionRouteId) return;
+      if (now() - lastPublishMs >= keepAliveMs) send(session, lastUpdate);
+    }, keepAliveMs);
+  };
 
   const closeSession = (): void => {
     const had = session !== null;
@@ -81,6 +110,10 @@ export const createPresencePublisher = (
       }
     }
     session = null;
+    if (keepAlive !== null) {
+      stopInterval(keepAlive);
+      keepAlive = null;
+    }
     if (had) options.onSession?.(null);
     sessionRouteId = null;
     seenFailureClasses = new Set();
@@ -97,6 +130,7 @@ export const createPresencePublisher = (
           // The route may have changed while the connect was in flight.
           if (sessionRouteId === routeId && options.optInGate()) {
             session = result.right;
+            startKeepAlive();
             options.onSession?.(session);
           } else {
             try {
@@ -141,14 +175,9 @@ export const createPresencePublisher = (
         // route change will trigger another attempt.
         return;
       }
-      const t = now();
-      if (t - lastPublishMs < minIntervalMs) return;
-      lastPublishMs = t;
-      void runEither(options.service.publish(session, update)).then(
-        (result) => {
-          if (Either.isLeft(result)) logFailure(result.left);
-        },
-      );
+      lastUpdate = update;
+      if (now() - lastPublishMs < minIntervalMs) return;
+      send(session, update);
     },
     close() {
       closeSession();

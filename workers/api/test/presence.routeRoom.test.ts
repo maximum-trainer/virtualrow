@@ -122,7 +122,9 @@ describe('RouteRoom', () => {
     const c = await connect(r, state, 'p3');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await r.webSocketMessage(a as any, JSON.stringify({ kind: 'publish', distanceM: 123, speedMps: 4, hueDeg: 10 }));
-    expect(a.sent).toEqual([]); // no echo
+    expect(a.sent.map((m) => JSON.parse(m) as { kind: string; rowers: unknown[] })).toEqual([
+      { kind: 'roster', tMs: 1_000, rowers: [] },
+    ]); // the newcomer's roster (#1417 FR4), and no echo
     expect(roster(b).some((p) => p.playerId === 'p1' && p.distanceM === 123)).toBe(true);
     expect(roster(c).some((p) => p.playerId === 'p1' && p.distanceM === 123)).toBe(true);
   });
@@ -149,6 +151,7 @@ describe('RouteRoom', () => {
     const p1 = last?.rowers?.find((row) => row['playerId'] === 'p1');
     expect(p1).toEqual({
       playerId: 'p1',
+      tMs: 1_000,
       distanceM: 200,
       speedMps: 4,
       hueDeg: 10,
@@ -178,6 +181,8 @@ describe('RouteRoom', () => {
     const { r, state } = room();
     const a = await connect(r, state, 'p1');
     const b = await connect(r, state, 'p2');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketMessage(a as any, JSON.stringify({ kind: 'publish', distanceM: 5, speedMps: 4, hueDeg: 10 }));
     state.drop(a);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await r.webSocketClose(a as any, 1000, 'bye', true);
@@ -190,8 +195,14 @@ describe('RouteRoom', () => {
     const { d1, raw } = migratedDb();
     let t = 1_000;
     const { r, state } = room(() => t, d1);
-    await connect(r, state, 'p1', 'willowbrook');
-    await connect(r, state, 'p2', 'willowbrook');
+    const a = await connect(r, state, 'p1', 'willowbrook');
+    const b = await connect(r, state, 'p2', 'willowbrook');
+    await connect(r, state, 'p3', 'willowbrook'); // never publishes: not counted (#1417 FR3)
+    const pub = JSON.stringify({ kind: 'publish', distanceM: 5, speedMps: 4, hueDeg: 10 });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketMessage(a as any, pub);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await r.webSocketMessage(b as any, pub);
     t = 5_000;
     await r.alarm();
     const row = raw.prepare('SELECT * FROM route_presence_counts WHERE route_id = ?').get('willowbrook') as {
@@ -208,5 +219,90 @@ describe('RouteRoom', () => {
     const spy = vi.spyOn(state.storage, 'setAlarm');
     await r.alarm();
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  describe('#1417 (RR-19) time base and newcomers', () => {
+    const pub = (d: number) => JSON.stringify({ kind: 'publish', distanceM: d, speedMps: 4, hueDeg: 10 });
+    const frames = (ws: FakeSocket) => ws.sent.map((m) => JSON.parse(m) as Record<string, unknown>);
+
+    it('each roster row carries the time of that rower\'s own last publish (FR1)', async () => {
+      let t = 1_000;
+      const { r, state } = room(() => t);
+      const a = await connect(r, state, 'A');
+      const b = await connect(r, state, 'B');
+      const c = await connect(r, state, 'C');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a as any, pub(500));
+      t = 9_000;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(b as any, pub(100));
+      const last = frames(c).filter((f) => f['kind'] === 'roster').pop() as { tMs: number; rowers: { playerId: string; tMs: number }[] };
+      expect(last.tMs).toBe(9_000);
+      expect(Object.fromEntries(last.rowers.map((row) => [row.playerId, row.tMs]))).toEqual({ A: 1_000, B: 9_000 });
+    });
+
+    it('leaves a rower who has not published out of rosters (FR3)', async () => {
+      const { r, state } = room();
+      const a = await connect(r, state, 'A');
+      await connect(r, state, 'B');
+      const c = await connect(r, state, 'C');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a as any, pub(10));
+      expect(roster(c).map((row) => row.playerId)).toEqual(['A']);
+    });
+
+    it('sends a newcomer the current roster on connect (FR4)', async () => {
+      const { r, state } = room();
+      const a = await connect(r, state, 'A');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a as any, pub(250));
+      const d = await connect(r, state, 'D');
+      expect(roster(d)).toEqual([{ playerId: 'A', distanceM: 250 }]);
+    });
+
+    it('the alarm closes a socket silent for 30 s with 4002 and tells the others (FR5)', async () => {
+      let t = 1_000;
+      const { r, state } = room(() => t);
+      const a = await connect(r, state, 'A');
+      const b = await connect(r, state, 'B');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a as any, pub(500));
+      t = 20_000;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(b as any, pub(100));
+      t = 31_000;
+      const closes: number[] = [];
+      a.close = (code?: number) => {
+        closes.push(code ?? 0);
+        a.readyState = 3;
+      };
+      await r.alarm();
+      expect(closes).toEqual([4002]);
+      expect(frames(b).pop()).toEqual({ kind: 'leave', playerId: 'A' });
+      expect(state.getWebSockets()).toEqual([b]);
+    });
+
+    it('a second socket for the player replaces the first with 4003, and no leave is sent (FR6)', async () => {
+      const { r, state } = room();
+      const a1 = await connect(r, state, 'A');
+      const c = await connect(r, state, 'C');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a1 as any, pub(300));
+      const closes: number[] = [];
+      a1.close = (code?: number) => {
+        closes.push(code ?? 0);
+        a1.readyState = 3;
+      };
+      await r.handleUpgrade('A', 'willowbrook');
+      const a2 = state.getWebSockets().find((ws) => ws !== c)!;
+      expect(state.getWebSockets()).toHaveLength(2);
+      expect(closes).toEqual([4003]);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketClose(a1 as any, 4003, 'replaced', true);
+      expect(frames(c).some((f) => f['kind'] === 'leave')).toBe(false);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a2 as any, pub(310));
+      expect(roster(c)).toEqual([{ playerId: 'A', distanceM: 310 }]);
+    });
   });
 });

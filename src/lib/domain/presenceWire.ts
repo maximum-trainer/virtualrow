@@ -54,9 +54,12 @@ export interface PresenceBoat {
 
 export interface ServerRoster {
   readonly kind: 'roster';
+  /** Server time the roster was sent, ms. */
   readonly tMs: number;
   readonly rowers: ReadonlyArray<{
     readonly playerId: string;
+    /** #1417 (RR-19) FR1 — server time of this rower's last publish, ms. */
+    readonly tMs: number;
     readonly distanceM: number;
     readonly speedMps: number;
     readonly hueDeg: number;
