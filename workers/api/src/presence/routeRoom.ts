@@ -18,6 +18,7 @@
 import {
   MAX_ROUTE_ROOM_SIZE,
   presenceRoomStep,
+  roomCount,
   type RoomEvent,
   type RoomOutput,
   type RoomFrame,
@@ -81,13 +82,17 @@ export class RouteRoom {
   /** Test seam: the pure DO-side work of accepting a connection. */
   async handleUpgrade(playerId: string, routeId: string): Promise<WebSocket | 'full'> {
     const socketId = nextSocketId();
-    const { peers } = this.#room();
+    const { peers, sockets } = this.#room();
     const step = presenceRoomStep(peers, { kind: 'connect', socketId, playerId, routeId }, this.#now());
     if (step.out.some((o) => o.kind === 'refuse')) return 'full';
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     server.serializeAttachment(step.peers.find((p) => p.socketId === socketId) ?? null);
     this.#state.acceptWebSocket(server, [playerId]);
+    sockets.set(socketId, server);
+    // #1417 (RR-19) — the newcomer's roster (FR4), and the close of a socket
+    // the player's new one replaces (FR6).
+    for (const out of step.out) this.#carryOut(out, sockets);
     await this.#ensureAlarm();
     return client;
   }
@@ -125,6 +130,10 @@ export class RouteRoom {
 
   /** Alarm: write the counts snapshot, then re-arm while the room is occupied. */
   async alarm(): Promise<void> {
+    // #1417 (RR-19) FR5 — close sockets silent for 30 s, and tell the others.
+    const before = this.#room();
+    const tick = presenceRoomStep(before.peers, { kind: 'tick' }, this.#now());
+    for (const out of tick.out) this.#carryOut(out, before.sockets);
     const { peers } = this.#room();
     const routeId = peers[0]?.routeId;
     if (routeId && this.#env.DB) {
@@ -133,7 +142,7 @@ export class RouteRoom {
           'INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES (?, ?, ?) ' +
             'ON CONFLICT(route_id) DO UPDATE SET count = excluded.count, updated_at = excluded.updated_at',
         )
-        .bind(routeId, peers.length, this.#now())
+        .bind(routeId, roomCount(peers), this.#now())
         .run();
     }
     if (peers.length > 0) await this.#state.storage.setAlarm(this.#now() + SNAPSHOT_INTERVAL_MS);
