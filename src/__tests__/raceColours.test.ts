@@ -32,6 +32,29 @@ describe('race colours (#1409 RR-12)', () => {
     expect(minPair(REGATTA_COLOURS, (l) => apply(PROTAN, l))).toBeGreaterThanOrEqual(20);
   });
 
+  // #1460 — on the laptop, sky blue (lane 3) and blue (lane 5) were 34 ΔE
+  // apart yet read as one hue on lit hulls. Every pair of chromatic lanes
+  // (chroma ≥ 20) is now at least 30° apart in CIELAB hue, and the six stay
+  // 20 ΔE apart as lit hulls: shaded, flat and bright light through the
+  // scene's ACES tone map, with normal vision and both colour-blind views.
+  it('#1460 — no two lanes share a hue, and they stay apart on lit hulls', () => {
+    const hues = REGATTA_COLOURS.map((c) => lab(linear(c)))
+      .filter((l) => Math.hypot(l[1]!, l[2]!) >= 20)
+      .map((l) => (Math.atan2(l[2]!, l[1]!) * 180) / Math.PI);
+    for (let i = 0; i < hues.length; i += 1)
+      for (let j = i + 1; j < hues.length; j += 1) {
+        const d = Math.abs(hues[i]! - hues[j]!) % 360;
+        expect(Math.min(d, 360 - d)).toBeGreaterThanOrEqual(30);
+      }
+    const aces = (x: number) => Math.min(1, Math.max(0, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)));
+    for (const light of [0.4, 1, 1.6]) {
+      const lit = (l: number[]) => l.map((c) => aces(c * light));
+      expect(minPair(REGATTA_COLOURS, lit)).toBeGreaterThanOrEqual(20);
+      expect(minPair(REGATTA_COLOURS, (l) => apply(DEUTAN, lit(l)))).toBeGreaterThanOrEqual(20);
+      expect(minPair(REGATTA_COLOURS, (l) => apply(PROTAN, lit(l)))).toBeGreaterThanOrEqual(20);
+    }
+  });
+
   it('FR2 — the head-race set extends the same six to twenty, all 20 ΔE apart', () => {
     expect(HEAD_RACE_COLOURS).toHaveLength(20);
     expect(HEAD_RACE_COLOURS.slice(0, 6)).toEqual([...REGATTA_COLOURS]);

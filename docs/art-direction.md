@@ -135,10 +135,12 @@ cloud). Its gradient stays that way. No patterning layer is added on top.
 
 Race hulls are a key, not decoration, so they sit outside the grounded-natural
 palette on purpose. A regatta paints each lane from six colours: the Okabe–Ito
-vermillion `#D55E00`, yellow `#F0E442`, sky blue `#56B4E9`, bluish green
+vermillion `#D55E00`, yellow `#F0E442`, an off-white `#F5F5F5`, bluish green
 `#009E73`, blue `#0072B2`, and a carbon charcoal `#222222`. Every pair stays at
 least 20 ΔE76 apart with normal vision and with deuteranopia and protanopia
-simulated. A head race extends the set to twenty by start order
+simulated, also as lit hulls through the tone map, and no two coloured lanes
+are within 30° of hue. Lane 3 was sky blue `#56B4E9` until #1460: on the water
+it read as the same blue as lane 5. A head race extends the set to twenty by start order
 (`src/lib/scene/raceColours.ts`; `raceColours.test.ts` checks both). In a race
 the local boat takes its own lane colour, a crew's own blades stay, and the
 standings, lobby and results rows and the name chip over each boat show the same colour.
