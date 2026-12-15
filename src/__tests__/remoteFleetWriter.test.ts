@@ -6,6 +6,7 @@ import {
   laneOffsetForRemoteSlot,
   makeRemoteFleetBones,
   makeRemoteFleetPlacements,
+  publishRemoteFleetTelemetry,
   remoteSlotSweep,
   writeRemoteFleet,
   type RemoteFleetTarget,
@@ -352,5 +353,41 @@ describe('remoteSlotSweep (#1407 RR-10 FR6)', () => {
     const restB = remoteSlotSweep('male', easy, 1500);
     expect(restA).toBeCloseTo(restB, 9);
     expect(restA).toBeCloseTo((atCatch + atFinish) / 2, 9);
+  });
+});
+
+describe('#1414 (RR-17) FR5 — publishRemoteFleetTelemetry', () => {
+  const water = { left: 30, right: 22 };
+
+  it('publishes each placed boat’s lane, metres and race colour with the water it was fitted to', () => {
+    const placements = makeRemoteFleetPlacements();
+    placements[0]!.laneOffsetMeters = 8;
+    placements[0]!.distanceMeters = 120;
+    placements[1]!.laneOffsetMeters = -16;
+    placements[1]!.distanceMeters = 118;
+    const slots = [
+      { ...slot('a', 120), raceColour: '#D55E00' },
+      { ...slot('b', 118) },
+    ];
+    const out = { water: { left: 0, right: 0 }, members: [] as { id: string; colour: string; laneMeters: number; distanceMeters: number }[] };
+    publishRemoteFleetTelemetry(out, slots, placements, 2, water);
+    expect(out.water).toEqual(water);
+    expect(out.members).toEqual([
+      { id: 'a', colour: '#D55E00', laneMeters: 8, distanceMeters: 120 },
+      { id: 'b', colour: '', laneMeters: -16, distanceMeters: 118 },
+    ]);
+  });
+
+  it('reuses its member records and drops the boats no longer drawn', () => {
+    const placements = makeRemoteFleetPlacements();
+    const out = { water: { left: 0, right: 0 }, members: [] as { id: string; colour: string; laneMeters: number; distanceMeters: number }[] };
+    publishRemoteFleetTelemetry(out, [slot('a', 1), slot('b', 2)], placements, 2, water);
+    const first = out.members[0];
+    publishRemoteFleetTelemetry(out, [slot('c', 3)], placements, 1, water);
+    expect(out.members).toHaveLength(1);
+    expect(out.members[0]).toBe(first);
+    expect(out.members[0]!.id).toBe('c');
+    publishRemoteFleetTelemetry(out, [], placements, 0, water);
+    expect(out.members).toHaveLength(0);
   });
 });
