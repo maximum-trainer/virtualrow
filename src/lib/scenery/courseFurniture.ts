@@ -376,6 +376,29 @@ export const raceCourseFurniture = (routeMeters: number, race: RaceCourse): Furn
 };
 
 /**
+ * RR-14 laptop check (15 Dec 2026) — how far down a regatta course the start
+ * water is kept clear of moored craft, metres: the stake-boats and the six
+ * crews held on them take the whole width there.
+ */
+export const RACE_START_CLEAR_METRES = 60;
+/** Moored craft that sit on the water by the start venue's landing stage. */
+const MOORED_ON_START_WATER: ReadonlySet<SceneryModelId> = new Set<SceneryModelId>(['a08-umpire-launch']);
+
+/**
+ * In a regatta, leave out the moored craft (the start venue's umpire launch)
+ * that would sit on the lanes over the first `RACE_START_CLEAR_METRES`. A
+ * head race and a free row keep them.
+ */
+export const clearRaceStartWater = (
+  items: readonly Furniture[],
+  race: RaceCourse | undefined,
+  routeMeters: number,
+): Furniture[] => {
+  if (race?.kind !== 'regatta' || !(routeMeters > 0)) return [...items];
+  return items.filter((f) => !(MOORED_ON_START_WATER.has(f.id) && f.progress * routeMeters < RACE_START_CLEAR_METRES));
+};
+
+/**
  * A placed furniture item in world space, ready for the engine's instanced-
  * mesh registry (lands with the engine-side pass). Position comes from the
  * route curve at `progress`, offset laterally by the side's buoy-lane width

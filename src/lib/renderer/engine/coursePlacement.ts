@@ -18,6 +18,7 @@ import { GLB_WATER_MARGIN_METRES, type WaterFootprint } from '../plan/waterFootp
 import {
   placeFurniture,
   raceCourseFurniture,
+  clearRaceStartWater,
   routeExtras,
   type Furniture,
   type FurniturePlacement,
@@ -205,7 +206,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       return side === 'left' ? edges.left : edges.right;
     },
     routeId: opts.routeId ?? null,
-    extras: [...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])],
+    // RR-14 — no moored launch on a regatta's start lanes.
+    extras: clearRaceStartWater([...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])], opts.raceCourse, totalDistanceMeters),
     ...(opts.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, opts.raceCourse) } : {}),
   });
   const byModel = new Map<SceneryModelId, Mat4[]>();
