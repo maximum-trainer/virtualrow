@@ -1,8 +1,8 @@
 {
-  "$comment": "Source of truth for the marketing site (#1258 FR4, D1-b). The prerendered SvelteKit routes under src/routes/(site)/ render it at build time; the Pages deploy publishes them at /virtualrow/ (index.html, developers.html). docs/evolution/milestones.json drives evolution.html (#1257). Placeholders in {braces} are filled from the code: {demoRouteName}, {demoRouteKm}, {courseCount}, {courseCountries}, {tierCount}, {tierList}. Links are absolute (/virtualrow/...) because the pages are built under the app's base path and published at the site root.",
+  "$comment": "Source of truth for the marketing site (#1258 FR4, D1-b). The prerendered SvelteKit routes under src/routes/(site)/ render it at build time; the Pages deploy publishes them at /virtualrow/ (index.html, developers.html). docs/evolution/milestones.json drives evolution.html (#1257). Placeholders in {braces} are filled from the code: {demoRouteName}, {demoRouteKm}, {courseCount}, {courseCountries}, {tierCount}, {tierList}, and from src/lib/domain/race.ts {maxLanes}, {maxHeadEntries}, {headGapS}. A racing claim lists the code that backs it in `backedBy` (\"path#text the file must contain\"); the content test fails when that text is gone (#1444 FR7). Links are absolute (/virtualrow/...) because the pages are built under the app's base path and published at the site root.",
   "site": {
     "title": "VirtualRow: row real water routes in 3D, in your browser",
-    "description": "Row real water courses in 3D in your browser. Pair a Concept2 PM5 or an FTMS rower, follow your intervals.icu workout, race your ghost and upload the result. Free with an intervals.icu account.",
+    "description": "Row real water courses in 3D in your browser. Pair a Concept2 PM5 or an FTMS rower, follow your intervals.icu workout, race other rowers or your ghost, and upload the result. Free with an intervals.icu account.",
     "socialImage": "/virtualrow/screenshot-rower-3d-golden-canvas.png",
     "socialImageAlt": "A single scull at golden hour in VirtualRow, with the live rowing HUD",
     "canonical": "https://maximum-trainer.github.io/virtualrow/",
@@ -16,6 +16,10 @@
     {
       "href": "#how-it-works",
       "label": "How it works"
+    },
+    {
+      "href": "#racing",
+      "label": "Racing"
     },
     {
       "href": "#your-routes",
@@ -37,7 +41,7 @@
   "hero": {
     "badge": "Free · Open source · Runs in Chrome and Edge",
     "headline": "Row real water,<br/>from your living room",
-    "sub": "VirtualRow puts your indoor rower on real courses in 3D. Pair a Concept2 PM5 or any FTMS rower, follow today's intervals.icu workout and keep every stroke. Start with the {demoRouteName} demo ({demoRouteKm} km).",
+    "sub": "VirtualRow puts your indoor rower on real courses in 3D. Pair a Concept2 PM5 or any FTMS rower, follow today's intervals.icu workout, race other rowers side by side and keep every stroke. Start with the {demoRouteName} demo ({demoRouteKm} km).",
     "primary": {
       "href": "/virtualrow/app/",
       "label": "Row the Charles demo"
@@ -77,14 +81,22 @@
       },
       {
         "icon": "flag",
-        "title": "Race your ghost",
-        "body": "Chase a pace boat or your best time on the course, then read your splits, stroke chart and best-on-route in the post-row summary."
+        "title": "Race other rowers",
+        "body": "Set up a regatta of up to {maxLanes} lanes side by side or a head race of up to {maxHeadEntries} crews, share the link and start together on \"Attention… Go\". Results the moment you cross the line. Rowing alone? Race your ghost.",
+        "backedBy": [
+          "src/lib/domain/race.ts#export const MAX_LANES",
+          "src/lib/domain/race.ts#export const MAX_HEAD_ENTRIES",
+          "src/lib/ui/RaceLobby.svelte#Copy race link",
+          "src/lib/ui/RaceHud.svelte#Attention…",
+          "src/lib/ui/RaceResults.svelte#Results",
+          "src/lib/ui/GhostPicker.svelte#ghost"
+        ]
       },
       {
         "icon": "users",
         "title": "Live rowers",
-        "tag": "Preview · opt-in",
-        "body": "See other VirtualRow rowers on the same course, in real time. Off until you choose to be seen."
+        "tag": "Opt-in",
+        "body": "See other VirtualRow rowers on the same course, in real time, with their name over the boat. Off until you choose to be seen."
       }
     ]
   },
@@ -107,6 +119,46 @@
       {
         "title": "Row, then keep it",
         "body": "Row it out against your ghost or today's workout. Your row uploads to intervals.icu, and to Concept2 Logbook if you link it."
+      }
+    ]
+  },
+  "race": {
+    "label": "Racing",
+    "title": "Race on the same water",
+    "intro": "Racing is built in: no club account, no extra app. Everyone rows their own erg at home, and VirtualRow puts the crews on one course.",
+    "steps": [
+      {
+        "title": "Pick a route",
+        "body": "Choose any course, then open the <strong>Race</strong> tab.",
+        "backedBy": [
+          "src/routes/(app)/race/+page.svelte#RaceLobby"
+        ]
+      },
+      {
+        "title": "Create a race",
+        "body": "A regatta puts up to {maxLanes} crews side by side in lanes fitted to the water. A head race sends up to {maxHeadEntries} crews off {headGapS} s apart, fastest time wins. Masters can row with World Rowing handicaps.",
+        "backedBy": [
+          "src/lib/ui/RaceLobby.svelte#race-kind-regatta",
+          "src/lib/ui/RaceLobby.svelte#race-kind-head",
+          "src/lib/domain/race.ts#export const HEAD_START_INTERVAL_S",
+          "src/lib/domain/mastersHandicap.ts#World Rowing Masters Handicaps"
+        ]
+      },
+      {
+        "title": "Share the link",
+        "body": "Send the race link to your crew. Everyone signs in, joins the lobby and says when they are ready.",
+        "backedBy": [
+          "src/lib/ui/RaceLobby.svelte#Copy race link"
+        ]
+      },
+      {
+        "title": "Attention… Go",
+        "body": "Crews are held on the start line, the lights go green and you race to the finish line at the race distance. Places and times come up as you cross it.",
+        "backedBy": [
+          "src/lib/ui/RaceHud.svelte#the start lights",
+          "src/lib/ui/RaceHud.svelte#Attention…",
+          "src/lib/ui/RaceResults.svelte#Results"
+        ]
       }
     ]
   },
@@ -200,6 +252,14 @@
       {
         "q": "Which accounts do I need, and why?",
         "a": "An intervals.icu account is required (it's free): VirtualRow uses it to sign you in, import rownative.icu courses, row your planned workout and upload your rows. Concept2 Logbook is optional, link it only if you want rows pushed there. You can open the {demoRouteName} demo before you sign up."
+      },
+      {
+        "q": "What do I need to race, and what does a race share?",
+        "a": "Racing needs an intervals.icu sign-in: create or join a race from the Race tab once you are signed in. A race shares your name, boat colours and kit, your position on the course and your result with the other crews. Live rowers are opt-in: nobody sees you until you switch it on, and then only your name, boat colours and position. Both run on VirtualRow's own server, not a third-party service.",
+        "backedBy": [
+          "src/lib/ui/RaceLobby.svelte#Sign in with intervals.icu to create or join a race",
+          "src/lib/domain/raceSession.ts#kit"
+        ]
       },
       {
         "q": "What happens to my data?",
