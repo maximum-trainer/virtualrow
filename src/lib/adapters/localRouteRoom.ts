@@ -223,7 +223,10 @@ export class LocalRouteRoom {
     const routeId = decodeURIComponent(url.split('/').pop() ?? '');
     this.#seq += 1;
     const socketId = `${this.#tab}-${this.#seq}`;
-    const socket = new LocalSocket(socketId, routeId, this.#defer, (data) => this.#emit(routeId, { kind: 'message', socketId, data }), () => {
+    const socket = new LocalSocket(socketId, routeId, this.#defer, (data) => {
+      socket.lastSentAtMs = this.#now();
+      this.#emit(routeId, { kind: 'message', socketId, data });
+    }, () => {
       this.#sockets.delete(socketId);
       this.#botSockets.delete(socketId);
       this.#emit(routeId, { kind: 'close', socketId });
@@ -276,8 +279,12 @@ export class LocalRouteRoom {
       const connect: RoomEvent = { kind: 'connect', socketId: s.socketId, playerId: `local:${s.socketId}`, routeId: s.routeId };
       this.#bus?.postMessage({ type: 'event', routeId: s.routeId, event: connect, nowMs: this.#now() });
       if (s.lastSent !== null) {
+        // At the time it was sent, not now: a position seconds old (a
+        // background tab sends only its 5 s keep-alive) must not read as
+        // fresh, or the late tab never reckons it forward (laptop run 4,
+        // 15 Dec 2026: drawn 3-14 m short for the first second).
         const message: RoomEvent = { kind: 'message', socketId: s.socketId, data: s.lastSent };
-        this.#bus?.postMessage({ type: 'event', routeId: s.routeId, event: message, nowMs: this.#now() });
+        this.#bus?.postMessage({ type: 'event', routeId: s.routeId, event: message, nowMs: s.lastSentAtMs });
       }
     }
   }
@@ -318,6 +325,8 @@ class LocalSocket {
   }
 
   lastSent: string | null = null;
+  /** The room's clock when `lastSent` went out. */
+  lastSentAtMs = 0;
 
   send(data: string): void {
     if (this.readyState !== 1) return;

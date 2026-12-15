@@ -83,6 +83,25 @@ export interface PresencePublisher {
   readonly status: PresenceStatus;
 }
 
+/**
+ * Where a rowing boat has got to `aheadMs` after its last frame, at that
+ * frame's speed: a tab that draws no frames (hidden, or a test that draws on
+ * demand) still says where its rower is on the keep-alive, instead of
+ * sending a position seconds old as if it were now (laptop run 4, 15 Dec
+ * 2026: drawn up to 14 m short). The erg keeps counting while the tab is
+ * hidden. A boat waiting at the start, paused or finished stays put.
+ */
+export const reckonForward = (update: PresenceUpdate, aheadMs: number): PresenceUpdate => {
+  const rowing = update.state === undefined || update.state === 'rowing';
+  const metres = rowing && update.speedMps > 0 && aheadMs > 0 ? (update.speedMps * aheadMs) / 1000 : 0;
+  if (metres === 0) return update;
+  return {
+    ...update,
+    distanceM: update.distanceM + metres,
+    ...(update.routeM === undefined ? {} : { routeM: Math.max(0, update.routeM + (update.dir ?? 1) * metres) }),
+  };
+};
+
 export const createPresencePublisher = (
   options: PresencePublisherOptions,
 ): PresencePublisher => {
@@ -100,6 +119,8 @@ export const createPresencePublisher = (
   const startInterval = options.setInterval ?? ((fn, ms) => setInterval(fn, ms));
   const stopInterval = options.clearInterval ?? ((h) => clearInterval(h));
   let lastUpdate: PresenceUpdate | null = null;
+  /** When the page last handed over `lastUpdate` (its last frame). */
+  let lastUpdateAtMs = 0;
   let keepAlive: ReturnType<typeof setInterval> | null = null;
   const startTimeout = options.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
   const stopTimeout = options.clearTimeout ?? ((h) => clearTimeout(h));
@@ -132,7 +153,6 @@ export const createPresencePublisher = (
 
   const send = (open: PresenceSession, update: PresenceUpdate): void => {
     lastPublishMs = now();
-    lastUpdate = update;
     void runEither(options.service.publish(open, update)).then((result) => {
       if (Either.isLeft(result)) logFailure(result.left);
     });
@@ -142,7 +162,7 @@ export const createPresencePublisher = (
     if (keepAlive !== null) return;
     keepAlive = startInterval(() => {
       if (!session || !lastUpdate || lastUpdate.routeId !== sessionRouteId) return;
-      if (now() - lastPublishMs >= keepAliveMs) send(session, lastUpdate);
+      if (now() - lastPublishMs >= keepAliveMs) send(session, reckonForward(lastUpdate, now() - lastUpdateAtMs));
     }, keepAliveMs);
   };
 
@@ -241,6 +261,7 @@ export const createPresencePublisher = (
         return;
       }
       lastUpdate = update;
+      lastUpdateAtMs = now();
       if (now() - lastPublishMs < minIntervalMs) return;
       send(session, update);
     },
