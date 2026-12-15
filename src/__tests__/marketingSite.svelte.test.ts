@@ -208,6 +208,9 @@ describe('landing page (#1258 FR1 / AC1)', () => {
         expect(s.ghostPaces ?? [], s.file).toEqual([]);
         expect(s.remoteFleet ?? [], s.file).toEqual([]);
         expect(s.race?.crews, s.file).toBeLessThanOrEqual(MAX_LANES);
+        // The simulator form takes whole 100 m steps from 100 m (laptop run 4: 250 m was refused).
+        expect((s.race?.distanceM ?? 0) % 100, s.file).toBe(0);
+        expect(s.race?.distanceM ?? 0, s.file).toBeGreaterThanOrEqual(100);
       }
       expect(races.find((s) => s.race?.pause === 'mid')?.tier).toBe('extra-high');
       expect(races.find((s) => s.race?.pause === 'start')?.tier).toBe('high');
