@@ -90,6 +90,20 @@ describe('writeRemoteFleet', () => {
     expect(first['ghost']).toBe(false);
   });
 
+  it('RR-07 laptop check — draws no placeholder hull under an opponent once the scull kit is loaded', () => {
+    const boatPass = fakeTarget();
+    const plan: RemoteFleetPlan = { slots: [slot('a', 10), slot('b', 20)], droppedPlayerIds: [] };
+    const placements = makeRemoteFleetPlacements();
+    const n = writeRemoteFleet({
+      device, boatPass, placements, bones: makeRemoteFleetBones(), plan, elapsedSeconds: 0, placeBoat: identityPlacer, scullLoaded: true,
+    });
+    // The slots are still placed (the scull instances and name chips read them) …
+    expect(n).toBe(2);
+    expect(boatPass.writes).toHaveLength(2);
+    // … but the pass draws none of its own hulls on top of the kit scull.
+    expect(boatPass.remoteFleetVisibleCount.value).toBe(0);
+  });
+
   it('passes the slot alpha through as the W channel of tintRGBA', () => {
     const boatPass = fakeTarget();
     const plan: RemoteFleetPlan = {
