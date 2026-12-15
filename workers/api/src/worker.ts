@@ -1,6 +1,6 @@
 // Cloudflare Worker entry point for virtualrow's server-side persistence.
 // See issues #670 (foundation) and #37 (auth + profile API).
-import { createAthleteVerifier, fetchIntervalsAthlete, type FetchAthlete } from './auth';
+import { createAthleteVerifier, fetchIntervalsAthlete, localTestAthlete, type Athlete, type FetchAthlete } from './auth';
 import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
@@ -60,6 +60,12 @@ export interface Env {
    * it, `GET /api/telemetry/stats` returns 503.
    */
   TELEMETRY_READ_KEY?: string;
+  /**
+   * '1' only under `npm run race:local` (`wrangler dev --local --var`): accept
+   * `local-test.*` sign-ins on localhost (auth.ts `localTestAthlete`). No
+   * wrangler.toml environment sets it.
+   */
+  LOCAL_TEST_AUTH?: string;
 }
 
 export interface HealthResponse {
@@ -116,10 +122,13 @@ function bearerFromProtocols(request: Request): { headers: Headers; entry: strin
 }
 
 export function createHandler(deps: HandlerDeps) {
-  const verify = createAthleteVerifier(deps.fetchAthlete, deps.now);
+  const verifyIntervals = createAthleteVerifier(deps.fetchAthlete, deps.now);
   const allowIngest = createRateLimiter(deps.now);
 
   async function route(request: Request, env: Env): Promise<Response> {
+    // A local test sign-in (npm run race:local) first; it is null on any deployed Worker.
+    const verify = async (r: Request): Promise<Athlete | null> =>
+      localTestAthlete(r, env.LOCAL_TEST_AUTH) ?? verifyIntervals(r);
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health/db') return handleHealth(env);
 
