@@ -215,8 +215,9 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     settleMs: 3_000,
     hiddenOverlays: RACE_HIDDEN_OVERLAYS,
     // Early, while the field is still within a few metres and abeam
-    // (at 140 m the crews had spread out of frame, laptop run 4).
-    race: { kind: 'regatta', crews: 6, distanceM: 1000, pause: 'mid', midMetres: 50 },
+    // (at 140 m the crews had spread out of frame, laptop run 4; at 50 m the
+    // side view held our scull alone, laptop run 7).
+    race: { kind: 'regatta', crews: 6, distanceM: 1000, pause: 'mid', midMetres: 15 },
   },
   {
     // #1444 FR3.2 — the start: crews held on the line at the stake-boats,
@@ -243,7 +244,8 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
     view: 'chase',
     viewport: { width: 1440, height: 900 },
     settleMs: 1_000,
-    hiddenOverlays: [],
+    // The dev-build 🐛 toggle sits in the corner of the page (laptop run 7).
+    hiddenOverlays: ['.btn-debug-toggle'],
     // The simulator's distance steps in 100 m: 250 m was refused by the form.
     race: { kind: 'regatta', crews: 6, distanceM: 200, pause: 'results' },
   },
