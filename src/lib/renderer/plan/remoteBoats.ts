@@ -16,6 +16,7 @@
 
 import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
 import { srgbToLinear } from './crewPalette';
+import { glideAfter, MAX_EXTRAPOLATION_MS } from './remoteTrack';
 
 export const STALE_AFTER_MS = 10_000;
 export const EVICT_AFTER_MS = 30_000;
@@ -42,8 +43,6 @@ export interface SmoothedRemoteRower {
   readonly finished?: boolean;
   /** #1409 (RR-12) — the crew's race colour. */
   readonly raceColour?: string;
-  /** #1407 FR5 — draw the rower at every distance. */
-  readonly alwaysRower?: boolean;
   readonly ageMs: number;
   readonly visibility: RemoteBoatVisibility;
   /** [0, 1]; 1 at age 0, fades linearly from `STALE_AFTER_MS` to `EVICT_AFTER_MS`. */
@@ -78,12 +77,14 @@ export const smoothRemoteRower = (
   // (which would have the boat row backwards) is clamped to zero so the
   // monotonicity law holds against adversarial inputs from fast-check.
   const speedMps = rower.speedMps < 0 ? 0 : rower.speedMps;
-  // #1400 FR3 — capped, so a crew that stopped is not drawn gliding on.
-  const cap = rower.maxExtrapolationMs;
-  const reckonMs = cap !== undefined && cap >= 0 && sampleAgeMs > cap ? cap : sampleAgeMs;
+  // #1400 FR3 / #1421 (RR-23) FR2 — capped (1.5 s unless the rower says
+  // otherwise), then held while its speed falls to 0, so a rower whose
+  // updates stop is not drawn gliding on until eviction.
+  const cap = rower.maxExtrapolationMs ?? MAX_EXTRAPOLATION_MS;
   // #1418 FR3 — reckoned along its `dir`, held on the route.
   const dir = rower.dir ?? 1;
-  const reckoned = rower.distanceM + (dir * speedMps * reckonMs) / 1000;
+  const glide = glideAfter(speedMps, sampleAgeMs, cap);
+  const reckoned = rower.distanceM + dir * glide.metres;
   const distanceM = routeLengthM !== undefined && routeLengthM > 0 ? clamp(reckoned, 0, routeLengthM) : reckoned;
   let visibility: RemoteBoatVisibility;
   let alpha: number;
@@ -103,7 +104,8 @@ export const smoothRemoteRower = (
     playerId: rower.playerId,
     displayName: rower.displayName,
     distanceM,
-    speedMps,
+    // #1421 FR3 — a silent rower slows to a stop, and then sits easy.
+    speedMps: glide.speedMps,
     dir,
     ...(rower.strokeRate === undefined ? {} : { strokeRate: rower.strokeRate }),
     ...(rower.strokePhase === undefined ? {} : { strokePhase: rower.strokePhase }),
@@ -112,7 +114,6 @@ export const smoothRemoteRower = (
     ...(rower.laneOffsetM === undefined ? {} : { laneOffsetM: rower.laneOffsetM }),
     ...(rower.finished === true ? { finished: true } : {}),
     ...(rower.raceColour === undefined ? {} : { raceColour: rower.raceColour }),
-    ...(rower.alwaysRower === true ? { alwaysRower: true } : {}),
     ageMs,
     visibility,
     alpha,
