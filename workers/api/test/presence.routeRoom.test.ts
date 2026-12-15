@@ -29,6 +29,13 @@ class FakeSocket {
 
 class FakeStorage {
   #alarm: number | null = null;
+  readonly data = new Map<string, unknown>();
+  async get<T>(k: string): Promise<T | undefined> {
+    return this.data.get(k) as T | undefined;
+  }
+  async put(k: string, v: unknown): Promise<void> {
+    this.data.set(k, v);
+  }
   async getAlarm(): Promise<number | null> {
     return this.#alarm;
   }
@@ -303,6 +310,65 @@ describe('RouteRoom', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await r.webSocketMessage(a2 as any, pub(310));
       expect(roster(c)).toEqual([{ playerId: 'A', distanceM: 310 }]);
+    });
+  });
+
+  describe('#1423 (RR-25) counts', () => {
+    const pub = (d: number) => JSON.stringify({ kind: 'publish', distanceM: d, speedMps: 4, hueDeg: 10 });
+    const countOf = (raw: ReturnType<typeof migratedDb>['raw'], routeId: string) =>
+      raw.prepare('SELECT count, updated_at FROM route_presence_counts WHERE route_id = ?').get(routeId) as
+        | { count: number; updated_at: number }
+        | undefined;
+
+    it('the last rower out writes a zero at once, from the route kept in storage (FR1)', async () => {
+      const { d1, raw } = migratedDb();
+      let t = 1_000;
+      const { r, state } = room(() => t, d1);
+      const a = await connect(r, state, 'A', 'loch-ness');
+      expect(state.storage.data.get('routeId')).toBe('loch-ness');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a as any, pub(10));
+      t = 2_000;
+      await r.alarm();
+      expect(countOf(raw, 'loch-ness')).toEqual({ count: 1, updated_at: 2_000 });
+      t = 3_000;
+      state.drop(a);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketClose(a as any, 1000, 'bye', true);
+      expect(countOf(raw, 'loch-ness')).toEqual({ count: 0, updated_at: 3_000 });
+    });
+
+    it('an alarm in an empty room still writes its zero (FR1)', async () => {
+      const { d1, raw } = migratedDb();
+      let t = 1_000;
+      const { r, state } = room(() => t, d1);
+      const a = await connect(r, state, 'A', 'loch-ness');
+      state.drop(a);
+      t = 20_000;
+      await r.alarm();
+      expect(countOf(raw, 'loch-ness')).toEqual({ count: 0, updated_at: 20_000 });
+    });
+
+    it('counts distinct rowers who published in the last 30 s (FR2)', async () => {
+      const { d1, raw } = migratedDb();
+      let t = 1_000;
+      const { r, state } = room(() => t, d1);
+      const a1 = await connect(r, state, 'A');
+      const b = await connect(r, state, 'B');
+      await connect(r, state, 'C'); // never publishes
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a1 as any, pub(10));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(b as any, pub(10));
+      t = 25_000;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(b as any, pub(20));
+      t = 29_000;
+      await r.alarm();
+      expect(countOf(raw, 'willowbrook')?.count).toBe(2);
+      t = 31_500; // A silent 30.5 s: closed by the tick and not counted
+      await r.alarm();
+      expect(countOf(raw, 'willowbrook')?.count).toBe(1);
     });
   });
 });
