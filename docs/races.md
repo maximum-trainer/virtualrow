@@ -374,3 +374,9 @@ The local room is a WebSocket stand-in for the real `WsPresenceService`, so the 
 - **Laptop check:** `playwright/tests/presence-two-rowers.spec.ts` rows two tabs and checks each draws the other within 3 m, and that a closed tab's boat goes within 2 s. It skips without a hardware WebGPU adapter.
 
 The engine's canned roster (`__TEST_REMOTE_ROWERS`) is for the marketing shots only.
+
+### Free-row connection states (#1422, RR-24)
+
+The row HUD shows a small mark while "Show me to other rowers on my route" is on: **Live** (with how many are on the route), **Connecting...**, **Reconnecting...**, **Route full (20 rowing)** (tried again every 60 s), **Rowing on another device** (a newer tab or device took over, #1417), or **Sign in to row with others**. Nothing shows with the setting off.
+
+The room's close codes: 4002 idle 30 s, 4003 replaced by the rower's newer socket, 4004 five bad frames in 10 s (a single bad frame is ignored), 4005 route full, 1008 auth. The client reconnects after 4002 and 4004, waits 60 s after 4005, and stops after 4003 and 1008. It clamps what it publishes to the wire bounds, so its own data cannot get it closed, and each publish carries the rower's state (`waiting`, `rowing`, `paused`, `finished`); a rower held at the start is not drawn.

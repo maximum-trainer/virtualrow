@@ -232,4 +232,14 @@ describe('RowHud on-water chip (#1145)', () => {
     const { container } = render(RowHud, props());
     expect(container.querySelector('[data-testid="on-water-chip"]')).toBeNull();
   });
+
+  it('#1422 (RR-24) FR1: shows the presence mark, and nothing with the setting off', () => {
+    const off = render(RowHud, props());
+    expect(off.container.querySelector('[data-testid="row-hud-presence"]')).toBeNull();
+    off.unmount();
+    const live = render(RowHud, props({ presence: { tone: 'live', text: 'Live · 3 on route' } }));
+    const mark = live.container.querySelector('[data-testid="row-hud-presence"]');
+    expect(mark?.textContent?.trim()).toBe('Live · 3 on route');
+    expect(mark?.getAttribute('data-tone')).toBe('live');
+  });
 });

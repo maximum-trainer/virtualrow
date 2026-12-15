@@ -436,6 +436,30 @@
  * Over the stage like everything else here, and legible over water: the same
  * backdrop the metric tiles earned after #344 measured their contrast.
  */
+.row-hud-presence {
+  margin: 0 auto 0.3rem;
+  padding: 0.15rem 0.7rem;
+  width: fit-content;
+  border-radius: 999px;
+  background: rgba(10, 14, 20, 0.7);
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.row-hud-presence[data-tone='live']::before {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.row-hud-presence[data-tone='blocked'] {
+  color: #fca5a5;
+}
+
 .row-hud-gap {
   margin: 0 auto 0.4rem;
   padding: 0.3rem 0.9rem;

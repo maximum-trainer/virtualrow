@@ -3,7 +3,13 @@
 // the room's next peers and what it sends or closes. The Worker's RouteRoom
 // Durable Object and the browser's local room (`localRouteRoom.ts`) both run
 // it, so a room played with no server keeps the server's rules.
-import { parsePublish, type PresenceAppearance, type ServerLeave, type ServerRoster } from './presenceWire';
+import {
+  parsePublish,
+  type PresenceAppearance,
+  type PresenceRowState,
+  type ServerLeave,
+  type ServerRoster,
+} from './presenceWire';
 
 /** FR10 (#438) cap: the 21st socket on a route is refused. */
 export const MAX_ROUTE_ROOM_SIZE = 20;
@@ -12,6 +18,12 @@ export const PRESENCE_IDLE_MS = 30_000;
 /** #1417 FR5 / FR6 close codes. */
 export const CLOSE_IDLE = 4002;
 export const CLOSE_REPLACED = 4003;
+/** #1422 (RR-24) FR3 — too many bad frames: `BAD_FRAME_LIMIT` in `BAD_FRAME_WINDOW_MS`. */
+export const CLOSE_BAD_FRAMES = 4004;
+/** #1422 FR5 — the route's room is full; the socket is accepted, then closed with this. */
+export const CLOSE_FULL = 4005;
+export const BAD_FRAME_LIMIT = 5;
+export const BAD_FRAME_WINDOW_MS = 10_000;
 
 /** One socket in the room and the rower's last publish. */
 export interface RoomPeer {
@@ -29,6 +41,10 @@ export interface RoomPeer {
   readonly tMs: number;
   /** #1417 FR3 — has published at least once; until then it is in no roster or count. */
   readonly published?: boolean;
+  /** #1422 FR6 — the rower's own state, as last published. */
+  readonly state?: PresenceRowState;
+  /** #1422 FR3 — times of recent bad frames, ms (only the last `BAD_FRAME_WINDOW_MS`). */
+  readonly badFramesMs?: readonly number[];
 }
 
 export type RoomEvent =
@@ -43,8 +59,7 @@ export type RoomFrame = ServerRoster | ServerLeave;
 
 export type RoomOutput =
   | { readonly kind: 'send'; readonly socketId: string; readonly frame: RoomFrame }
-  | { readonly kind: 'close'; readonly socketId: string; readonly code: number; readonly reason: string }
-  | { readonly kind: 'refuse'; readonly socketId: string; readonly reason: 'full' };
+  | { readonly kind: 'close'; readonly socketId: string; readonly code: number; readonly reason: string };
 
 export interface RoomStep {
   readonly peers: readonly RoomPeer[];
@@ -61,6 +76,7 @@ const rosterRow = (p: RoomPeer): ServerRoster['rowers'][number] => ({
   ...(p.strokePhase === undefined ? {} : { strokePhase: p.strokePhase }),
   ...(p.driveRatio === undefined ? {} : { driveRatio: p.driveRatio }),
   ...(p.appearance === undefined ? {} : { appearance: p.appearance }),
+  ...(p.state === undefined ? {} : { state: p.state }),
 });
 
 /** #1417 FR3 — the rows a roster lists: rowers who have published. */
@@ -94,13 +110,25 @@ const closeAndLeave = (peers: readonly RoomPeer[], peer: RoomPeer, code: number,
   return { peers: rest, out: [{ kind: 'close', socketId: peer.socketId, code, reason }, ...leaveFor(rest, peer)] };
 };
 
-const parseJson = (data: string): { readonly ok: true; readonly value: unknown } | { readonly ok: false } => {
+const parseJson = (data: string): unknown => {
   try {
     const value: unknown = JSON.parse(data);
-    return { ok: true, value };
+    return value;
   } catch {
-    return { ok: false };
+    return undefined;
   }
+};
+
+/**
+ * #1422 (RR-24) FR3 — a bad frame (binary, not JSON, outside the publish
+ * shape) is ignored; the socket is closed (4004) only at the
+ * `BAD_FRAME_LIMIT`th inside `BAD_FRAME_WINDOW_MS`.
+ */
+const badFrame = (peers: readonly RoomPeer[], peer: RoomPeer, nowMs: number): RoomStep => {
+  const recent = [...(peer.badFramesMs ?? []).filter((t) => nowMs - t < BAD_FRAME_WINDOW_MS), nowMs];
+  if (recent.length >= BAD_FRAME_LIMIT) return closeAndLeave(peers, peer, CLOSE_BAD_FRAMES, 'bad-frames');
+  const next: RoomPeer = { ...peer, badFramesMs: recent };
+  return { peers: peers.map((p) => (p.socketId === peer.socketId ? next : p)), out: [] };
 };
 
 /** The room's response to one event at server time `nowMs`. */
@@ -124,7 +152,8 @@ export const presenceRoomStep = (peers: readonly RoomPeer[], event: RoomEvent, n
     const replaced = peers.filter((p) => p.playerId === event.playerId);
     const kept = peers.filter((p) => p.playerId !== event.playerId);
     if (kept.length >= MAX_ROUTE_ROOM_SIZE) {
-      return { peers, out: [{ kind: 'refuse', socketId: event.socketId, reason: 'full' }] };
+      // #1422 FR5 — accepted, then closed with a code the client can read.
+      return { peers, out: [{ kind: 'close', socketId: event.socketId, code: CLOSE_FULL, reason: 'full' }] };
     }
     const previous = replaced[replaced.length - 1];
     const peer: RoomPeer = {
@@ -153,11 +182,8 @@ export const presenceRoomStep = (peers: readonly RoomPeer[], event: RoomEvent, n
     const rest = peers.filter((p) => p.socketId !== peer.socketId);
     return { peers: rest, out: leaveFor(rest, peer) };
   }
-  if (event.data === null) return closeAndLeave(peers, peer, 1003, 'binary-unsupported');
-  const json = parseJson(event.data);
-  if (!json.ok) return closeAndLeave(peers, peer, 1007, 'invalid-json');
-  const publish = parsePublish(json.value);
-  if (!publish) return closeAndLeave(peers, peer, 1008, 'invalid-publish');
+  const publish = event.data === null ? null : parsePublish(parseJson(event.data));
+  if (!publish) return badFrame(peers, peer, nowMs);
   const next: RoomPeer = {
     socketId: peer.socketId,
     playerId: peer.playerId,
@@ -171,6 +197,8 @@ export const presenceRoomStep = (peers: readonly RoomPeer[], event: RoomEvent, n
     ...(publish.strokePhase === undefined ? {} : { strokePhase: publish.strokePhase }),
     ...(publish.driveRatio === undefined ? {} : { driveRatio: publish.driveRatio }),
     ...(publish.appearance === undefined ? {} : { appearance: publish.appearance }),
+    ...(publish.state === undefined ? {} : { state: publish.state }),
+    ...(peer.badFramesMs === undefined ? {} : { badFramesMs: peer.badFramesMs }),
   };
   const nextPeers = peers.map((p) => (p.socketId === peer.socketId ? next : p));
   return { peers: nextPeers, out: fanOutRoster(nextPeers, next.playerId, nowMs) };

@@ -115,11 +115,21 @@ describe('RouteRoom', () => {
     expect(res.status).toBe(426);
   });
 
-  it('refuses the 21st socket (FR10 cap)', async () => {
+  it('accepts the 21st socket and closes it with 4005 full (FR10 cap, #1422 FR5)', async () => {
     const { r, state } = room();
     for (let i = 0; i < 20; i += 1) await connect(r, state, `p${i}`);
-    const result = await r.handleUpgrade('p21', 'willowbrook');
-    expect(result).toBe('full');
+    const closes: number[] = [];
+    const origAccept = state.acceptWebSocket.bind(state);
+    state.acceptWebSocket = (ws: FakeSocket, tags: string[]) => {
+      ws.close = (code?: number) => {
+        closes.push(code ?? 0);
+        ws.readyState = 3;
+      };
+      origAccept(ws, tags);
+    };
+    await r.handleUpgrade('p21', 'willowbrook');
+    expect(closes).toEqual([4005]);
+    expect(state.getWebSockets()).toHaveLength(20);
   });
 
   it('fans out a publish to other peers, excluding the sender', async () => {
@@ -168,20 +178,37 @@ describe('RouteRoom', () => {
     });
   });
 
-  it('closes on a malformed publish', async () => {
-    const { r, state } = room();
+  it('ignores a bad frame, and closes with 4004 at the fifth in 10 s (#1422 FR3)', async () => {
+    let t = 1_000;
+    const { r, state } = room(() => t);
     const a = await connect(r, state, 'p1');
+    const closes: number[] = [];
+    a.close = (code?: number) => {
+      closes.push(code ?? 0);
+      a.readyState = 3;
+    };
+    const bad = ['{not json', JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 })];
+    for (let i = 0; i < 4; i += 1) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a as any, bad[i % 2]!);
+      t += 1_000;
+    }
+    expect(a.readyState).toBe(1);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await r.webSocketMessage(a as any, '{not json');
-    expect(a.readyState).toBe(3);
+    await r.webSocketMessage(a as any, new ArrayBuffer(2));
+    expect(closes).toEqual([4004]);
   });
 
-  it('closes on a publish with out-of-range speed', async () => {
-    const { r, state } = room();
+  it('forgets bad frames older than 10 s (#1422 FR3)', async () => {
+    let t = 1_000;
+    const { r, state } = room(() => t);
     const a = await connect(r, state, 'p1');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await r.webSocketMessage(a as any, JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 }));
-    expect(a.readyState).toBe(3);
+    for (let i = 0; i < 8; i += 1) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await r.webSocketMessage(a as any, '{not json');
+      t += 3_000;
+    }
+    expect(a.readyState).toBe(1);
   });
 
   it('broadcasts a leave frame when a peer closes', async () => {

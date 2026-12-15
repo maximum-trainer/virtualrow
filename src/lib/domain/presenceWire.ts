@@ -25,7 +25,24 @@ export interface ClientPublish {
   readonly driveRatio?: number;
   /** #1083 D5 — rower appearance so peers render the right kit + crew. */
   readonly appearance?: PresenceAppearance;
+  /** #1422 (RR-24) FR6 — where the rower is in their row. */
+  readonly state?: PresenceRowState;
 }
+
+/** #1422 (RR-24) FR6 — held before the start, rowing, paused, or over the line. */
+export type PresenceRowState = 'waiting' | 'rowing' | 'paused' | 'finished';
+export const PRESENCE_ROW_STATES: readonly PresenceRowState[] = ['waiting', 'rowing', 'paused', 'finished'];
+
+/** #1422 (RR-24) FR2 — the bounds `parsePublish` holds a publish to. */
+export const WIRE_BOUNDS = {
+  distanceM: { min: 0, max: 100_000 },
+  speedMps: { min: -20, max: 20 },
+  strokeRate: { min: 0, max: 60 },
+  driveRatio: { min: 0.2, max: 0.6 },
+} as const;
+
+const readRowState = (v: unknown): PresenceRowState | null =>
+  PRESENCE_ROW_STATES.find((s) => s === v) ?? null;
 
 /**
  * #1083 D5 — minimum appearance the remote renderer needs. A strict subset
@@ -67,6 +84,7 @@ export interface ServerRoster {
     readonly strokePhase?: number;
     readonly driveRatio?: number;
     readonly appearance?: PresenceAppearance;
+    readonly state?: PresenceRowState;
   }>;
 }
 
@@ -82,13 +100,13 @@ export function parsePublish(raw: unknown): ClientPublish | null {
   const distanceM = v['distanceM'];
   const speedMps = v['speedMps'];
   const hueDeg = v['hueDeg'];
-  if (!isFiniteNumber(distanceM) || distanceM < 0 || distanceM > 100_000) return null;
-  if (!isFiniteNumber(speedMps) || speedMps < -20 || speedMps > 20) return null;
+  if (!isFiniteNumber(distanceM) || distanceM < WIRE_BOUNDS.distanceM.min || distanceM > WIRE_BOUNDS.distanceM.max) return null;
+  if (!isFiniteNumber(speedMps) || speedMps < WIRE_BOUNDS.speedMps.min || speedMps > WIRE_BOUNDS.speedMps.max) return null;
   if (!isFiniteNumber(hueDeg) || hueDeg < 0 || hueDeg >= 360) return null;
   const strokeRate = v['strokeRate'];
   let out: ClientPublish = { kind: 'publish', distanceM, speedMps, hueDeg };
   if (strokeRate !== undefined) {
-    if (!isFiniteNumber(strokeRate) || strokeRate < 0 || strokeRate > 60) return null;
+    if (!isFiniteNumber(strokeRate) || strokeRate < WIRE_BOUNDS.strokeRate.min || strokeRate > WIRE_BOUNDS.strokeRate.max) return null;
     out = { ...out, strokeRate };
   }
   const strokePhase = v['strokePhase'];
@@ -98,7 +116,7 @@ export function parsePublish(raw: unknown): ClientPublish | null {
   }
   const driveRatio = v['driveRatio'];
   if (driveRatio !== undefined) {
-    if (!isFiniteNumber(driveRatio) || driveRatio < 0.2 || driveRatio > 0.6) return null;
+    if (!isFiniteNumber(driveRatio) || driveRatio < WIRE_BOUNDS.driveRatio.min || driveRatio > WIRE_BOUNDS.driveRatio.max) return null;
     out = { ...out, driveRatio };
   }
   const appearance = v['appearance'];
@@ -106,6 +124,12 @@ export function parsePublish(raw: unknown): ClientPublish | null {
     const parsed = parseAppearance(appearance);
     if (parsed === null) return null;
     out = { ...out, appearance: parsed };
+  }
+  const state = v['state'];
+  if (state !== undefined) {
+    const parsed = readRowState(state);
+    if (parsed === null) return null;
+    out = { ...out, state: parsed };
   }
   return out;
 }
@@ -168,3 +192,7 @@ const isUnitChannel = (v: unknown): v is number =>
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
+
+/** #1422 (RR-24) FR6 — the state a rower publishes, from where their row is. */
+export const presenceRowState = (row: { readonly finished: boolean; readonly paused: boolean; readonly held: boolean }): PresenceRowState =>
+  row.finished ? 'finished' : row.paused ? 'paused' : row.held ? 'waiting' : 'rowing';

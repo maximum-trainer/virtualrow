@@ -3,6 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
+  BAD_FRAME_LIMIT,
+  CLOSE_BAD_FRAMES,
+  CLOSE_FULL,
   CLOSE_IDLE,
   CLOSE_REPLACED,
   MAX_ROUTE_ROOM_SIZE,
@@ -40,7 +43,7 @@ describe('presenceRoomStep (#1424 FR1)', () => {
     const joined = run(Array.from({ length: MAX_ROUTE_ROOM_SIZE }, (_, i) => connect(`s${i}`)));
     expect(joined.peers).toHaveLength(MAX_ROUTE_ROOM_SIZE);
     const next = presenceRoomStep(joined.peers, connect('late'), 2_000);
-    expect(next.out).toEqual([{ kind: 'refuse', socketId: 'late', reason: 'full' }]);
+    expect(next.out).toEqual([{ kind: 'close', socketId: 'late', code: CLOSE_FULL, reason: 'full' }]);
     expect(next.peers).toBe(joined.peers);
   });
 
@@ -59,15 +62,35 @@ describe('presenceRoomStep (#1424 FR1)', () => {
   });
 
   it.each([
-    ['binary', null, 1003],
-    ['bad JSON', '{not json', 1007],
-    ['an invalid publish', JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 }), 1008],
-  ])('closes a socket that sends %s and tells the others it left', (_label, data, code) => {
-    const { peers } = run([connect('a'), connect('b'), publish('a', 10)]);
-    const step = presenceRoomStep(peers, { kind: 'message', socketId: 'a', data }, 2_000);
+    ['binary', null],
+    ['bad JSON', '{not json'],
+    ['an invalid publish', JSON.stringify({ kind: 'publish', distanceM: 1, speedMps: 999, hueDeg: 1 })],
+  ])('#1422 FR3: ignores %s, and closes with 4004 at the fifth in 10 s, telling the others', (_label, data) => {
+    let { peers } = run([connect('a'), connect('b'), publish('a', 10)]);
+    for (let i = 0; i < BAD_FRAME_LIMIT - 1; i += 1) {
+      const step = presenceRoomStep(peers, { kind: 'message', socketId: 'a', data }, 2_000 + i * 1_000);
+      expect(step.out).toEqual([]);
+      peers = step.peers;
+    }
+    expect(peers.map((p) => p.socketId)).toEqual(['a', 'b']);
+    const step = presenceRoomStep(peers, { kind: 'message', socketId: 'a', data }, 6_500);
     expect(step.peers.map((p) => p.socketId)).toEqual(['b']);
-    expect(step.out[0]).toMatchObject({ kind: 'close', socketId: 'a', code });
+    expect(step.out[0]).toMatchObject({ kind: 'close', socketId: 'a', code: CLOSE_BAD_FRAMES });
     expect(step.out.slice(1)).toEqual([{ kind: 'send', socketId: 'b', frame: { kind: 'leave', playerId: 'a' } }]);
+  });
+
+  it('#1422 FR3: bad frames older than 10 s are forgotten', () => {
+    let { peers } = run([connect('a')]);
+    for (let i = 0; i < 10; i += 1) peers = presenceRoomStep(peers, { kind: 'message', socketId: 'a', data: 'x' }, i * 3_000).peers;
+    expect(peers).toHaveLength(1);
+  });
+
+  it('#1422 FR6: relays the rower\'s state', () => {
+    const { peers } = run([connect('a'), connect('b')]);
+    const step = presenceRoomStep(peers, publish('a', 10, { state: 'paused' }), 1);
+    const o = step.out[0];
+    expect(o?.kind === 'send' && o.frame.kind === 'roster' ? o.frame.rowers[0]?.state : null).toBe('paused');
+    expect(presenceRoomStep(peers, publish('a', 10, { state: 'asleep' }), 1).out).toEqual([]);
   });
 
   it('a close removes the rower and sends a leave to the rest', () => {
