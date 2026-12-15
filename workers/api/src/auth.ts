@@ -39,3 +39,35 @@ export function createAthleteVerifier(fetchAthlete: FetchAthlete, now: () => num
     return athlete;
   };
 }
+
+/**
+ * Local test sign-ins for `npm run race:local` (scripts/local-race-worker.mjs):
+ * a `local-test.<id>.<url-encoded name>` bearer stands in for the
+ * intervals.icu lookup, so a regatta can be rowed on a laptop against
+ * `wrangler dev --local` with the host and its opponents signed in as
+ * different athletes.
+ *
+ * It can never apply to a deployed Worker. It needs LOCAL_TEST_AUTH=1, a var
+ * only the local script passes (`wrangler dev --var`); no wrangler.toml
+ * environment sets it. It also needs a request addressed to localhost
+ * or 127.0.0.1. Anything else falls through to the real lookup, which
+ * rejects the token.
+ */
+export const LOCAL_TEST_TOKEN = /^local-test\.([A-Za-z0-9_-]{1,40})\.(\S{1,160})$/;
+const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export function localTestAthlete(request: Request, localTestAuth: string | undefined): Athlete | null {
+  if (localTestAuth !== '1') return null;
+  if (!LOCAL_HOSTS.has(new URL(request.url).hostname)) return null;
+  const header = request.headers.get('Authorization') ?? '';
+  const match = /^Bearer\s+(\S+)$/.exec(header);
+  const token = match?.[1] ? LOCAL_TEST_TOKEN.exec(match[1]) : null;
+  if (!token?.[1] || !token[2]) return null;
+  let name: string;
+  try {
+    name = decodeURIComponent(token[2]);
+  } catch {
+    return null;
+  }
+  return { id: `local-test-${token[1]}`, name, email: `${token[1]}@local.test` };
+}

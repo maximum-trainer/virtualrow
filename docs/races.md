@@ -309,3 +309,42 @@ start wins (handicaps applied when on). One ready crew is enough to start.
   done, at the latest the closing time plus the time limit.
 - Stored as a `head` row with `trial = 1` (migration 0018; the `kind`
   column's CHECK predates trials); the API and the room read it as `trial`.
+
+## Verify a regatta on the laptop
+
+`npm run race:local` runs the real Worker on the laptop: `wrangler dev --local`
+for `workers/api`, with local D1 and Durable Objects, after applying the D1
+migrations to the local SQLite file. It then builds the app against that Worker
+and serves it at `http://localhost:5173/virtualrow/app/`. It never touches the
+dev or production Worker or database.
+
+```bash
+npm run race:local -- --spec      # Worker + app, then the regatta spec, then stop
+npm run race:local                # Worker + app only; Ctrl+C stops both
+npm run race:local -- --bots 5 --race <id>   # five opponents into a race on a running Worker
+npm run race:local -- --spec --no-build      # reuse the last dist/
+```
+
+`--spec` runs `playwright/tests/visual/rr-regatta-routes.spec.ts` on two
+rownative courses: Lake Quinsigamond (1) and Hamburg Alster (124). For each, it
+signs in, imports the course in Routes and creates a 500 m regatta in the Race
+lobby. Five opponents from `scripts/race-bots.mjs` join, connect and report
+ready. The host then goes to the start, rows the demo, starts the race from the
+on-water panel and rows to the finish. Screenshots, with a JSON of the call, the
+start light and the race board for each, go to `tmp/rr-shots/<time>/`. That
+folder is ignored by git; `RR_OUT` overrides it. They don't go under
+`test-results/`, which Playwright empties at the start of every run.
+
+On a hardware GPU, set `PW_LOCAL_CHROME` to Chrome's path. The spec is skipped
+unless `RACE_LOCAL_WORKER=1`, which only the runner sets, so CI never runs it.
+
+**Test sign-ins.** The opponents and the spec's host sign in with
+`local-test.<id>.<name>` bearers in place of an intervals.icu token
+(`localTestAthlete` in `workers/api/src/auth.ts`). The Worker accepts them only
+when both of these hold:
+- `LOCAL_TEST_AUTH=1`, which only the runner passes, through `wrangler dev --var`.
+  No `wrangler.toml` environment sets it.
+- The request is addressed to `localhost` or `127.0.0.1`.
+
+Otherwise the token goes to the real lookup and is refused
+(`workers/api/test/localTestAuth.test.ts`).
