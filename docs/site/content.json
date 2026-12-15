@@ -255,10 +255,11 @@
       },
       {
         "q": "What do I need to race, and what does a race share?",
-        "a": "Racing needs an intervals.icu sign-in: create or join a race from the Race tab once you are signed in. A race shares your name, boat colours and kit, your position on the course and your result with the other crews. Live rowers are opt-in: nobody sees you until you switch it on, and then only your name, boat colours and position. Both run on VirtualRow's own server, not a third-party service.",
+        "a": "Racing and live rowers need an intervals.icu sign-in: create or join a race from the Race tab once you are signed in. A race shares your name, boat colours and kit, your position on the course and your result with the other crews. Live rowers are opt-in: nobody sees you until you switch it on, and then only your name, boat colours and position. Both run on VirtualRow's own server, not a third-party service.",
         "backedBy": [
           "src/lib/ui/RaceLobby.svelte#Sign in with intervals.icu to create or join a race",
-          "src/lib/domain/raceSession.ts#kit"
+          "src/lib/domain/raceSession.ts#kit",
+          "workers/api/src/worker.ts#if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });"
         ]
       },
       {
