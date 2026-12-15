@@ -1314,6 +1314,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           plan: remoteFleetPlanThisFrame,
           elapsedSeconds: frame.time,
           laneFor: (id) => lanes.get(id),
+          scullLoaded,
           placeBoat: (placement, distanceMeters, elapsedSeconds, lane) => {
             remoteFleetSyntheticFrame.distanceMeters = distanceMeters;
             remoteFleetSyntheticFrame.elapsedSeconds = elapsedSeconds;

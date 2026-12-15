@@ -160,6 +160,13 @@ export const writeRemoteFleet = (opts: {
   placeBoat: RemotePlaceBoat;
   /** #1406 FR3 — each live rower's own lane (`createPresenceLanes`), by player id. */
   laneFor?: ((playerId: string) => number | undefined) | undefined;
+  /**
+   * The kit scull is drawn for each slot (`scullPosing`): the pass's own
+   * placeholder hull then stays hidden, as it does for the player, the ghost
+   * and the fleet. Drawn on top, it showed as a second boat turned off the
+   * course under every opponent (laptop check, 15 Dec 2026).
+   */
+  scullLoaded?: boolean;
 }): number => {
   const { device, boatPass, placements, bones, plan, elapsedSeconds, placeBoat, laneFor } = opts;
   const count = Math.min(plan.slots.length, boatPass.remoteFleet.length, placements.length);
@@ -183,6 +190,6 @@ export const writeRemoteFleet = (opts: {
       visible: true,
     });
   }
-  boatPass.remoteFleetVisibleCount.value = count;
+  boatPass.remoteFleetVisibleCount.value = opts.scullLoaded === true ? 0 : count;
   return count;
 };
