@@ -81,6 +81,7 @@ import { anchorsForCourse, landmarkCoverage, type CoverageReport } from '../src/
 import { bakeError, pushBakeError } from './landscapeBakeLog.mjs';
 import { LocalOsmError, LocalOsmSource } from './osmLocal/localOsmSource';
 import { REFRESH_FRESH_DAYS, refreshPlan, type PublishedBundle } from './landscapeCatalogue.mjs';
+import { fetchElevationBatch } from './elevationRetry';
 
 const ROOT = process.cwd();
 const COURSE_BASE_URL = 'https://raw.githubusercontent.com/rownative/courses/main/courses';
@@ -277,15 +278,11 @@ const fetchElevations = async (coordinates: Coordinate[]): Promise<Array<number 
   for (const batch of splitCoordinatesIntoElevationBatches(coordinates)) {
     const latitude = batch.map((c) => c.lat).join(',');
     const longitude = batch.map((c) => c.lng).join(',');
-    let values: Array<number | null> | null = null;
-    for (let attempt = 1; attempt <= 3 && !values; attempt += 1) {
-      const response = await namedFetch(`${ELEVATION_API_URL}?latitude=${latitude}&longitude=${longitude}`);
-      if (response.ok) values = ((await response.json()) as { elevation?: Array<number | null> }).elevation ?? [];
-      else {
-        console.warn(`    Open-Meteo HTTP ${response.status} (attempt ${attempt})`);
-        await pause(attempt * 5_000);
-      }
-    }
+    const values = await fetchElevationBatch(`${ELEVATION_API_URL}?latitude=${latitude}&longitude=${longitude}`, {
+      fetch: (url) => namedFetch(url),
+      pause,
+      warn: (message) => console.warn(message),
+    });
     if (!values || values.length !== batch.length) throw new Error('Open-Meteo elevation batch failed');
     out.push(...values);
     await pause(1_000);
