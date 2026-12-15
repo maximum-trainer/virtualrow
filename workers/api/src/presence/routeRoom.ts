@@ -10,8 +10,9 @@
 // a few hundred live sockets) is well above FR10's 20 per route.
 //
 // The 15 s `route_presence_counts` snapshot (FR6) is written via a
-// DO alarm so a quiet room still emits a zero row within the TTL, and
-// a busy room never writes more often than once every 15 s.
+// DO alarm, so a busy room never writes more often than once every 15 s;
+// the last socket out writes the zero at once (#1423, RR-25), from the
+// route id kept in DO storage.
 
 /// <reference types="@cloudflare/workers-types" />
 
@@ -28,6 +29,8 @@ import {
 export { MAX_ROUTE_ROOM_SIZE };
 
 export const SNAPSHOT_INTERVAL_MS = 15_000;
+/** #1423 (RR-25) FR1 — Durable Object storage key for the room's route id. */
+export const ROUTE_ID_KEY = 'routeId';
 
 export interface RouteRoomEnv {
   DB?: D1Database;
@@ -93,6 +96,9 @@ export class RouteRoom {
     // #1417 (RR-19) — the newcomer's roster (FR4), and the close of a socket
     // the player's new one replaces (FR6).
     for (const out of step.out) this.#carryOut(out, sockets);
+    // #1423 (RR-25) FR1 — the room remembers its route, so an empty room can
+    // still write its zero.
+    await this.#state.storage.put(ROUTE_ID_KEY, routeId);
     await this.#ensureAlarm();
     return client;
   }
@@ -116,6 +122,8 @@ export class RouteRoom {
     const peer = peerOf(ws);
     if (peer) this.#apply(ws, peer, { kind: 'close', socketId: peer.socketId });
     void wasClean;
+    // #1423 FR1 — the last rower out writes the zero at once.
+    if (peer && this.#room().peers.length === 0) await this.#writeCount([]);
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -126,6 +134,7 @@ export class RouteRoom {
     }
     const peer = peerOf(ws);
     if (peer) this.#apply(ws, peer, { kind: 'close', socketId: peer.socketId });
+    if (peer && this.#room().peers.length === 0) await this.#writeCount([]);
   }
 
   /** Alarm: write the counts snapshot, then re-arm while the room is occupied. */
@@ -135,17 +144,24 @@ export class RouteRoom {
     const tick = presenceRoomStep(before.peers, { kind: 'tick' }, this.#now());
     for (const out of tick.out) this.#carryOut(out, before.sockets);
     const { peers } = this.#room();
-    const routeId = peers[0]?.routeId;
-    if (routeId && this.#env.DB) {
-      await this.#env.DB
-        .prepare(
-          'INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES (?, ?, ?) ' +
-            'ON CONFLICT(route_id) DO UPDATE SET count = excluded.count, updated_at = excluded.updated_at',
-        )
-        .bind(routeId, roomCount(peers), this.#now())
-        .run();
-    }
+    await this.#writeCount(peers);
     if (peers.length > 0) await this.#state.storage.setAlarm(this.#now() + SNAPSHOT_INTERVAL_MS);
+  }
+
+  /** #1423 FR1 / FR2 — upsert this route's count, zero included. */
+  async #writeCount(peers: readonly RoomPeer[]): Promise<void> {
+    if (!this.#env.DB) return;
+    const stored = await this.#state.storage.get<string>(ROUTE_ID_KEY);
+    const routeId = stored ?? peers[0]?.routeId;
+    if (!routeId) return;
+    const now = this.#now();
+    await this.#env.DB
+      .prepare(
+        'INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES (?, ?, ?) ' +
+          'ON CONFLICT(route_id) DO UPDATE SET count = excluded.count, updated_at = excluded.updated_at',
+      )
+      .bind(routeId, roomCount(peers, now), now)
+      .run();
   }
 
   /** The room as the pure step sees it: open sockets with a peer. */

@@ -41,7 +41,10 @@ describe('presenceCountView (#438 FR6)', () => {
 
 describe('RoutePresenceCount (#438 AC5 / AC6)', () => {
   const store = (result: Effect.Effect<readonly { routeId: string; count: number; updatedAtMs: number }[], PresenceCountsUnreachable>) =>
-    new PresenceCountsStore({ port: { fetchCounts: () => result }, now: () => Date.now() });
+    new PresenceCountsStore({
+      port: { fetchCounts: () => result.pipe(Effect.map((rows) => ({ serverNowMs: null, rows }))) },
+      now: () => Date.now(),
+    });
 
   it('renders each card\'s live count from the store', async () => {
     const s = store(Effect.succeed([{ routeId: 'routeA', count: 3, updatedAtMs: Date.now() }]));

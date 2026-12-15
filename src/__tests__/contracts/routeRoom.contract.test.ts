@@ -43,7 +43,12 @@ class FakeSocket {
 }
 
 class FakeState {
-  readonly storage = { getAlarm: async () => 1, setAlarm: async () => undefined };
+  readonly storage = {
+    getAlarm: async () => 1,
+    setAlarm: async () => undefined,
+    get: async () => undefined,
+    put: async () => undefined,
+  };
   #sockets: FakeSocket[] = [];
   acceptWebSocket(ws: FakeSocket): void {
     this.#sockets.push(ws);
