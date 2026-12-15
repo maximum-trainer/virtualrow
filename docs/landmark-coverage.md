@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 49 authored, 554 typed, 654 generic, 1120 missing.
+Totals: 49 authored, 561 typed, 662 generic, 1106 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
@@ -71,7 +71,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 85 | Hoover Reservoir 1K - Hoover Resevoir 1K | 0 | 0 | 1 | 0 |
 | 86 | Hoover Reservoir 2K | 0 | 0 | 1 | 0 |
 | 88 | Mission Bay GPS Speed Order | 0 | 0 | 3 | 0 |
-| 90 | HOTS - June GPS Speed Order - Rev B - HOTS | 0 | 0 | 5 | 11 |
+| 90 | HOTS - June GPS Speed Order - Rev B - HOTS | 0 | 1 | 5 | 11 |
 | 93 | Fish Creek 2K | 0 | 0 | 1 | 0 |
 | 94 | Fish Creek 1K | 0 | 0 | 1 | 0 |
 | 95 | Lake Nockamixon Stake Race | 0 | 0 | 0 | 0 |
@@ -174,7 +174,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 265 | Kerstwedstrijd goed - Rijnland Kerstwedstrijd 4km | 0 | 0 | 1 | 3 |
 | 266 | Rijnland Nieuwjaarswedstrijd 18.7 - Nieuwjaarswedstrijd 18.7 | 0 | 1 | 1 | 3 |
 | 267 | Winter01 - Winter | 0 | 17 | 10 | 25 |
-| 268 | Winter_02 - Winter | 0 | 9 | 2 | 47 |
+| 268 | Winter_02 - Winter | 0 | 15 | 10 | 33 |
 | 269 | D'Inverno sul Po - Winter | 0 | 16 | 11 | 28 |
 | 270 | D'Inverno sul Po EXT - Winter | 0 | 16 | 10 | 29 |
 | 271 | TWW 4K korte start - Twentsche Winter Wedstrijden (4 km) - Courses | 0 | 4 | 3 | 1 |
@@ -858,7 +858,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 3238 | rowing-club | TJ Lodní sporty Brno | generic | d-osm-residential-small |  |
+| 2493 | historic | Brněnská přehrada - památník Františka Šikuly | generic | d-osm-residential-small |  |
 
 ## 51 Uherské Hradiště
 
@@ -1342,22 +1342,23 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 14 | historic | way/1304349258 | missing |  |  |
-| 79 | historic | way/1304349257 | missing |  |  |
-| 98 | historic | way/1304349262 | missing |  |  |
-| 113 | historic | way/1304349263 | missing |  |  |
-| 144 | historic | way/1304349261 | missing |  |  |
-| 298 | historic | way/1304349260 | missing |  |  |
-| 320 | historic | way/609952965 | missing |  |  |
-| 325 | historic | way/1304349259 | missing |  |  |
-| 345 | historic | way/1304349256 | missing |  |  |
-| 389 | historic | way/1304349264 | missing |  |  |
-| 411 | historic | way/1304349265 | missing |  |  |
-| 904 | rowing-club | Marston Boat House | generic | d-osm-residential-medium | 0 |
-| 981 | bridge | Iway | generic | c02-bridge-road-concrete |  |
-| 1029 | bridge | way/49075201 | generic | c10-bridge-cable-stayed |  |
-| 1585 | bridge | way/1416654984 | generic | c02-bridge-road-concrete |  |
-| 2399 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
+| 0 | historic | way/1304349258 | missing |  |  |
+| 73 | historic | way/1304349257 | missing |  |  |
+| 85 | historic | way/1304349262 | missing |  |  |
+| 222 | historic | way/1304349261 | missing |  |  |
+| 228 | historic | way/1304349263 | missing |  |  |
+| 232 | historic | way/1304349260 | missing |  |  |
+| 233 | historic | way/1304349259 | missing |  |  |
+| 333 | historic | way/609952965 | missing |  |  |
+| 370 | historic | way/1304349256 | missing |  |  |
+| 458 | historic | way/1304349264 | missing |  |  |
+| 600 | historic | way/1304349265 | missing |  |  |
+| 1038 | rowing-club | Marston Boat House | generic | d-osm-residential-medium | 0 |
+| 1127 | bridge | East Providence Expressway | generic | c02-bridge-road-concrete |  |
+| 1154 | bridge | way/49075201 | generic | c10-bridge-cable-stayed |  |
+| 1712 | bridge | way/1416654984 | generic | c02-bridge-road-concrete |  |
+| 2510 | bridge | way/1291137850 | typed | c06-bridge-foot-suspension |  |
+| 2583 | bridge | Henderson Parkway | generic | c10-bridge-cable-stayed |  |
 
 ## 93 Fish Creek 2K
 
@@ -3082,9 +3083,9 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 0 | rowing-club | Società Canottieri Caprera 1883 | missing |  |  |
+| 0 | rowing-club | Società Canottieri Caprera 1883 | generic | d-osm-residential-small |  |
 | 5 | bridge | Ponte Umberto I | typed | c06-bridge-foot-suspension |  |
-| 96 | worship | Sant'Agnese Vergine e Martire | missing |  |  |
+| 96 | worship | Sant'Agnese Vergine e Martire | generic | d-osm-residential-small |  |
 | 806 | worship | Cappella di Santa Chiara | missing |  |  |
 | 1019 | worship | way/1536011943 | missing |  |  |
 | 1548 | bridge | way/1447752298 | typed | c06-bridge-foot-suspension |  |
@@ -3105,37 +3106,37 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 6188 | historic | All'Esercito Polacco | missing |  |  |
 | 6479 | worship | Chiesa di San Giovanni Battista | missing |  |  |
 | 6668 | bridge | Ponte Franco Balbis | typed | c01-bridge-arch-masonry |  |
-| 7077 | tall-building | way/768843268 | missing |  |  |
-| 7092 | tall-building | way/768843267 | missing |  |  |
-| 7169 | tall-building | way/863158794 | missing |  |  |
+| 7077 | tall-building | way/768843268 | typed | d-osm-residential-large | 0 |
+| 7092 | tall-building | way/768843267 | typed | d-osm-residential-large | 0 |
+| 7169 | tall-building | way/863158794 | typed | d-osm-residential-large | 0 |
 | 7302 | historic | Sottomarino del Valentino | generic | d-osm-residential-small |  |
 | 7347 | bridge | Ponte Principessa Isabella di Savoia | typed | c01-bridge-arch-masonry |  |
 | 7533 | historic | Fontana Monumentale dei Dodici Mesi | missing |  |  |
-| 7737 | historic | Castello del Borgo Medioevale | missing |  |  |
-| 7743 | attraction | Fontana del melograno | typed | d-osm-commercial-small |  |
-| 7803 | attraction | Borgo Medioevale del Valentino | missing |  |  |
+| 7737 | historic | Castello del Borgo Medioevale | generic | d-osm-residential-small |  |
+| 7743 | attraction | Fontana del melograno | generic | d-osm-residential-small |  |
+| 7803 | attraction | Borgo Medioevale del Valentino | generic | d-osm-residential-small |  |
 | 7843 | attraction | Panchina degli innamorati | missing |  |  |
-| 7853 | historic | node/3374713718 | missing |  |  |
+| 7853 | historic | node/3374713718 | generic | d-osm-residential-small |  |
 | 7931 | historic | Al 3° Alpini | missing |  |  |
 | 7951 | historic | Cesare Battisti | missing |  |  |
 | 8225 | historic | Società Promotrice delle Belle Arti | missing |  |  |
 | 8242 | rowing-club | Reale Società Canottieri Cerea | typed | d-osm-residential-small | 0 |
 | 8301 | historic | node/13283078251 | missing |  |  |
-| 8329 | historic | Castello del Valentino | missing |  |  |
+| 8329 | historic | Castello del Valentino | generic | d-osm-residential-small |  |
 | 8353 | historic | Guglielmo Marconi | missing |  |  |
 | 8399 | historic | node/9122466419 | missing |  |  |
-| 8453 | rowing-club | Canottieri Armida | missing |  |  |
-| 8521 | historic | Umberto Cagni | generic | d-osm-residential-small |  |
+| 8453 | rowing-club | Canottieri Armida | generic | d-osm-residential-small |  |
+| 8521 | historic | Umberto Cagni | generic | d-osm-residential-small | 0.3 |
 | 8590 | historic | Paolo Camillo Thaon di Revel | missing |  |  |
 | 8777 | historic | Targa in memoria di Jolanda Conti e Angelo Dragone | missing |  |  |
-| 8912 | historic | Viale Umberto Cagni | missing |  |  |
+| 8912 | historic | Viale Umberto Cagni | typed | d-osm-residential-medium | 0 |
 | 8913 | historic | Carlo Montù | missing |  |  |
 | 8917 | historic | Nino Costa | missing |  |  |
-| 8917 | historic | Arco monumentale all'Arma di Artiglieria | missing |  |  |
+| 8917 | historic | Arco monumentale all'Arma di Artiglieria | typed | d-osm-residential-medium | 0 |
 | 8918 | bridge | Ponte Umberto I | typed | c01-bridge-arch-masonry |  |
 | 9209 | historic | way/1272910784 | missing |  |  |
-| 9313 | tall-building | way/320708086 | missing |  |  |
-| 9332 | tall-building | way/320708095 | missing |  |  |
+| 9313 | tall-building | way/320708086 | typed | d-osm-apartments-large | 0 |
+| 9332 | tall-building | way/320708095 | typed | d-osm-apartments-large | 0 |
 | 9480 | historic | node/10899396460 | missing |  |  |
 | 9480 | historic | node/10899396461 | missing |  |  |
 | 9480 | worship | Chiesa della Gran Madre di Dio | missing |  |  |
