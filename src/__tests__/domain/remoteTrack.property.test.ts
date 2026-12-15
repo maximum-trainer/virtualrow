@@ -66,6 +66,20 @@ describe('remoteTrack (#1408 RR-11)', () => {
     );
   });
 
+  // Laptop run 15 Dec 2026: two tabs drawing ~8 frames a second each drew the
+  // other boat 4-13 m behind. A fixed 0.3 m cap per frame is 2.4 m/s at 8 fps,
+  // slower than a rower: the cap is a speed once frames are long.
+  it('keeps up at 4.5 m/s when frames come only every 125 ms', () => {
+    const track = createRemoteTrack();
+    let worst = 0;
+    for (let t = 0; t <= 30_000; t += 125) {
+      if (t % 500 === 0) addSample(track, { atMs: t, metres: (4.5 * t) / 1000, speedMps: 4.5 });
+      const d = stepTrack(track, t);
+      if (d && t > 5_000) worst = Math.max(worst, Math.abs(d.distanceM - (4.5 * (t - INTERP_DELAY_MS)) / 1000));
+    }
+    expect(worst).toBeLessThanOrEqual(1);
+  });
+
   it('bounded error when the sample stamps themselves wobble ±75 ms (the room\'s 3 s speed average)', () => {
     fc.assert(
       fc.property(
