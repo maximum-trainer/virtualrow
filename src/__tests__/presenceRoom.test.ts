@@ -48,7 +48,7 @@ describe('presenceRoomStep (#1424 FR1)', () => {
     const { peers } = run([connect('a'), connect('b'), connect('c')]);
     const step = presenceRoomStep(peers, publish('a', 120, { strokeRate: 28 }), 5_000);
     expect(step.out.map((o) => o.socketId)).toEqual(['b', 'c']);
-    expect(roomCount(step.peers)).toBe(1);
+    expect(roomCount(step.peers, 5_000)).toBe(1);
     for (const o of step.out) {
       if (o.kind !== 'send' || o.frame.kind !== 'roster') throw new Error('expected a roster');
       expect(o.frame.tMs).toBe(5_000);
@@ -128,7 +128,7 @@ describe('presenceRoomStep (#1424 FR1)', () => {
 
     it('FR3: a socket that never published is in no roster and no count', () => {
       const { peers } = run([connect('a'), connect('b')]);
-      expect(roomCount(peers)).toBe(0);
+      expect(roomCount(peers, 1_000)).toBe(0);
       const step = presenceRoomStep(peers, publish('a', 10), 1);
       expect(rosterTo(step.out, 'b')?.rowers.map((r) => r.playerId)).toEqual(['a']);
     });

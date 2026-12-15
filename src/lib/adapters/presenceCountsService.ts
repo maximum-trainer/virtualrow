@@ -31,6 +31,16 @@ export class PresenceCountsMalformed extends Data.TaggedError('PresenceCountsMal
 
 export type PresenceCountsError = PresenceCountsUnreachable | PresenceCountsMalformed;
 
+/**
+ * #1423 (RR-25) FR3 — the rows and the server's clock when it sent them, so
+ * a row's age is judged on the server's time. `serverNowMs` is null from a
+ * Worker that still answers with the bare array (accepted for one release).
+ */
+export interface PresenceCountsSnapshot {
+  readonly serverNowMs: number | null;
+  readonly rows: readonly PresenceCountRow[];
+}
+
 export const PRESENCE_COUNTS_PATH = '/api/presence/counts';
 
 export interface PresenceCountsServiceOptions {
@@ -50,6 +60,17 @@ const asRow = (value: unknown): PresenceCountRow | null => {
   return { routeId, count, updatedAtMs };
 };
 
+/** The new `{ serverNowMs, rows }` body, or the old bare array. */
+const readSnapshotBody = (body: unknown): { serverNowMs: number | null; rows: readonly unknown[] } | null => {
+  if (Array.isArray(body)) return { serverNowMs: null, rows: body };
+  if (!body || typeof body !== 'object') return null;
+  const v: Readonly<Record<string, unknown>> = { ...body };
+  const rows = v['rows'];
+  const serverNowMs = v['serverNowMs'];
+  if (!Array.isArray(rows) || typeof serverNowMs !== 'number' || !Number.isFinite(serverNowMs)) return null;
+  return { serverNowMs, rows };
+};
+
 export class PresenceCountsService {
   private readonly baseUrl: string;
   private readonly doFetch: typeof fetch;
@@ -61,7 +82,7 @@ export class PresenceCountsService {
   }
 
   /** The whole roster. Resolves on 2xx; tagged failure otherwise. */
-  fetchCounts(): Effect.Effect<readonly PresenceCountRow[], PresenceCountsError> {
+  fetchCounts(): Effect.Effect<PresenceCountsSnapshot, PresenceCountsError> {
     const url = `${this.baseUrl}${PRESENCE_COUNTS_PATH}`;
     const fetchStep: Effect.Effect<Response, PresenceCountsError> = Effect.tryPromise({
       try: () => this.doFetch(url),
@@ -81,19 +102,20 @@ export class PresenceCountsService {
             }),
         });
       }),
-      Effect.flatMap((body): Effect.Effect<readonly PresenceCountRow[], PresenceCountsError> => {
-        if (!Array.isArray(body)) {
-          return Effect.fail(new PresenceCountsMalformed({ message: 'expected array' }));
+      Effect.flatMap((body): Effect.Effect<PresenceCountsSnapshot, PresenceCountsError> => {
+        const shaped = readSnapshotBody(body);
+        if (!shaped) {
+          return Effect.fail(new PresenceCountsMalformed({ message: 'expected { serverNowMs, rows } or an array' }));
         }
         const rows: PresenceCountRow[] = [];
-        for (const raw of body) {
+        for (const raw of shaped.rows) {
           const row = asRow(raw);
           if (!row) {
             return Effect.fail(new PresenceCountsMalformed({ message: 'invalid row' }));
           }
           rows.push(row);
         }
-        return Effect.succeed(rows as readonly PresenceCountRow[]);
+        return Effect.succeed({ serverNowMs: shaped.serverNowMs, rows });
       }),
     );
   }

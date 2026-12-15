@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import type { FetchAthlete } from '../src/auth';
 import { createHandler, type Env } from '../src/worker';
 import { migratedDb } from './helpers/sqliteD1';
+import { COUNT_ROW_TTL_MS, resetCountPrune } from '../src/presence/counts';
 import type { DatabaseSync } from 'node:sqlite';
 
 const ORIGIN = 'https://maximum-trainer.github.io';
@@ -111,21 +112,39 @@ describe('profile fields', () => {
   });
 
   // #438 FR6 — public per-route presence counts.
-  it('returns an empty array when no rooms have snapshots yet', async () => {
+  it('returns no rows, and the server clock, when no rooms have snapshots yet (#1423 FR3)', async () => {
+    resetCountPrune();
+    const before = Date.now();
     const res = await call('/api/presence/counts');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([]);
+    const body = (await res.json()) as { serverNowMs: number; rows: unknown[] };
+    expect(body.rows).toEqual([]);
+    expect(body.serverNowMs).toBeGreaterThanOrEqual(before);
   });
 
   it('returns rows written by the RouteRoom snapshot writer', async () => {
-    raw.exec("INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('r1', 3, 1500)");
-    raw.exec("INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('r2', 0, 1600)");
+    resetCountPrune();
+    const t = Date.now();
+    raw.exec(`INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('r1', 3, ${t - 500})`);
+    raw.exec(`INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('r2', 0, ${t - 400})`);
     const res = await call('/api/presence/counts');
     expect(res.status).toBe(200);
-    const body = (await res.json()) as Array<{ routeId: string; count: number; updatedAtMs: number }>;
-    expect(body.map((r) => r.routeId).sort()).toEqual(['r1', 'r2']);
-    const r1 = body.find((r) => r.routeId === 'r1');
-    expect(r1).toEqual({ routeId: 'r1', count: 3, updatedAtMs: 1500 });
+    const body = (await res.json()) as { rows: Array<{ routeId: string; count: number; updatedAtMs: number }> };
+    expect(body.rows.map((r) => r.routeId).sort()).toEqual(['r1', 'r2']);
+    expect(body.rows.find((r) => r.routeId === 'r1')).toEqual({ routeId: 'r1', count: 3, updatedAtMs: t - 500 });
+  });
+
+  it('deletes rows untouched for 24 h, at most once an hour (#1423 FR4)', async () => {
+    resetCountPrune();
+    const t = Date.now();
+    raw.exec(`INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('old', 1, ${t - COUNT_ROW_TTL_MS - 1000})`);
+    raw.exec(`INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('new', 2, ${t})`);
+    const first = (await (await call('/api/presence/counts')).json()) as { rows: Array<{ routeId: string }> };
+    expect(first.rows.map((r) => r.routeId)).toEqual(['new']);
+    // Inside the hour, a newly stale row is left until the next prune.
+    raw.exec(`INSERT INTO route_presence_counts (route_id, count, updated_at) VALUES ('old2', 1, ${t - COUNT_ROW_TTL_MS - 1000})`);
+    const second = (await (await call('/api/presence/counts')).json()) as { rows: Array<{ routeId: string }> };
+    expect(second.rows.map((r) => r.routeId).sort()).toEqual(['new', 'old2']);
   });
 
   it('refuses non-GET on the counts endpoint', async () => {
