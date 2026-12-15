@@ -9,7 +9,7 @@ Each catalogue course lists the OSM features within 300 m of its line that a row
 - **generic**: drawn by a fallback;
 - **missing**: nothing in the scene stands for it.
 
-Totals: 49 authored, 544 typed, 651 generic, 1122 missing.
+Totals: 49 authored, 543 typed, 647 generic, 1127 missing.
 
 Top-20 check (FR4): skipped until the weekly usage file has data.
 
@@ -33,7 +33,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 19 | Munich 1k | 0 | 0 | 3 | 1 |
 | 21 | Naarden - 500m | 0 | 0 | 0 | 1 |
 | 22 | Vets HORR - Mortlake to Putney | 0 | 4 | 5 | 53 |
-| 23 | The Boat Race - Championship Course | 0 | 2 | 1 | 59 |
+| 23 | The Boat Race - Championship Course | 0 | 4 | 6 | 52 |
 | 24 | Textile River Regatta Course | 0 | 0 | 1 | 0 |
 | 25 | Merrimack Chase | 0 | 0 | 2 | 1 |
 | 26 | Quinsigmond Snake Regatta | 1 | 1 | 4 | 0 |
@@ -48,11 +48,11 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 42 | Potomac R - Roos Is Northbound | 0 | 9 | 2 | 5 |
 | 43 | Wien Regattastrecke Neue Donau 1km | 0 | 0 | 0 | 34 |
 | 44 | Carnegie Lake 1k | 0 | 0 | 0 | 0 |
-| 47 | Potomac R - Scullers Head | 0 | 2 | 5 | 3 |
+| 47 | Potomac R - Scullers Head | 0 | 0 | 2 | 10 |
 | 48 | Potomac R - Key to 14th St | 0 | 0 | 2 | 3 |
 | 49 | Potomac R - 14th St to Key | 0 | 2 | 6 | 5 |
 | 50 | Prygl 6k | 0 | 0 | 1 | 0 |
-| 51 | Uherské Hradiště | 0 | 1 | 7 | 9 |
+| 51 | Uherské Hradiště | 0 | 0 | 1 | 14 |
 | 53 | Kalfje - Hoop | 0 | 3 | 2 | 48 |
 | 56 | WRMR - NBP | 0 | 0 | 0 | 0 |
 | 57 | Head of Prague | 1 | 129 | 29 | 46 |
@@ -528,10 +528,10 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 0 | historic | University Boat Race Stone | missing |  |  |
 | 0 | historic | node/6681870409 | missing |  |  |
 | 0 | historic | Fred Russell | missing |  |  |
-| 0 | worship | St Mary the Virgin Putney | missing |  |  |
-| 0 | historic | All Saints Fulham war memorial | missing |  |  |
 | 0 | worship | All Saints Church | missing |  |  |
+| 0 | worship | St Mary the Virgin Putney | missing |  |  |
 | 0 | historic | way/901397235 | missing |  |  |
+| 0 | historic | All Saints Fulham war memorial | missing |  |  |
 | 54 | historic | J. R. Ackerley | missing |  |  |
 | 197 | rowing-club | Putney High School Boat Club | missing |  |  |
 | 241 | worship | Fulham Palace Chapel | missing |  |  |
@@ -562,7 +562,7 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 3045 | rowing-club | Boat House | missing |  |  |
 | 3138 | boathouse | Latymer Boathouse | missing |  |  |
 | 3162 | historic | Eric Ravilious | missing |  |  |
-| 3204 | tower | Race Box | missing |  |  |
+| 3204 | tower | Race Box | generic | d-osm-residential-small |  |
 | 3225 | rowing-club | Sons of the Thames Rowing Club | missing |  |  |
 | 3280 | historic | John Colet statue | missing |  |  |
 | 3377 | worship | Parish church of St Peter | missing |  |  |
@@ -572,12 +572,12 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 | 3956 | historic | Alexander Pope | missing |  |  |
 | 4112 | worship | Chiswick Parish Church | missing |  |  |
 | 5088 | historic | King's House Sports Ground | missing |  |  |
-| 5439 | rowing-club | Cygnet Rowing Club | missing |  |  |
-| 5439 | boathouse | way/506064617 | missing |  |  |
-| 5440 | rowing-club | Barnes Bridge Ladies Rowing Club | missing |  |  |
-| 5455 | rowing-club | Emanuel School Boat Club | missing |  |  |
-| 5497 | historic | Gustav Holst | missing |  |  |
-| 5524 | historic | Ninette de Valois | missing |  |  |
+| 5439 | rowing-club | Cygnet Rowing Club | generic | d-osm-residential-small | 0 |
+| 5439 | boathouse | way/506064617 | generic | d-osm-residential-small | 0 |
+| 5440 | rowing-club | Barnes Bridge Ladies Rowing Club | generic | d-osm-residential-small | 0 |
+| 5455 | rowing-club | Emanuel School Boat Club | generic | d-osm-residential-small | 0 |
+| 5497 | historic | Gustav Holst | typed | d-osm-house-small | 0.3 |
+| 5524 | historic | Ninette de Valois | typed | d-osm-house-small | 0 |
 | 5555 | bridge | Barnes Bridge | typed | c04-bridge-rail-girder |  |
 | 5646 | worship | St Michael And All Angels | missing |  |  |
 | 6135 | historic | Burton Mausoleum | missing |  |  |
@@ -813,16 +813,18 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 2565 | historic | Bay-Eva Castle | missing |  |  |
-| 2842 | historic | North Highlands Pet Memorial | missing |  |  |
-| 3594 | rowing-club | Potomac Boat Club | generic | d-osm-residential-small |  |
-| 3679 | bridge | Francis Scott Key Bridge | generic | c02-bridge-road-concrete |  |
-| 4362 | tower | node/14081309292 | generic | d-osm-residential-small |  |
-| 4734 | boathouse | Thompson Boat Center | generic | d-osm-residential-small | 0 |
-| 4744 | attraction | Lock 0 | missing |  |  |
-| 4798 | tall-building | Watergate West | typed | d-osm-apartments-large | 0 |
-| 5115 | tall-building | John F. Kennedy Center for the Performing Arts | typed | d-osm-residential-large | 0 |
-| 5448 | bridge | Theodore Roosevelt Memorial Bridge | generic | c10-bridge-cable-stayed |  |
+| 2206 | historic | Bay-Eva Castle | missing |  |  |
+| 2369 | historic | North Highlands Pet Memorial | missing |  |  |
+| 3147 | bridge | Francis Scott Key Bridge | generic | c02-bridge-road-concrete |  |
+| 3737 | historic | Nature | missing |  |  |
+| 3754 | historic | Manhood | missing |  |  |
+| 3770 | historic | Theodore Roosevelt Memorial | missing |  |  |
+| 3792 | historic | Youth | missing |  |  |
+| 3806 | historic | The State | missing |  |  |
+| 4046 | boathouse | Thompson Boat Center | missing |  |  |
+| 4056 | attraction | Lock 0 | missing |  |  |
+| 4470 | tall-building | John F. Kennedy Center for the Performing Arts | missing |  |  |
+| 4722 | bridge | Theodore Roosevelt Memorial Bridge | generic | c10-bridge-cable-stayed |  |
 
 ## 48 Potomac R - Key to 14th St
 
@@ -856,29 +858,27 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 2493 | historic | Brněnská přehrada - památník Františka Šikuly | generic | d-osm-residential-small |  |
+| 3238 | rowing-club | TJ Lodní sporty Brno | generic | d-osm-residential-small |  |
 
 ## 51 Uherské Hradiště
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
-| 2715 | bridge | way/1364252755 | generic | c02-bridge-road-concrete |  |
-| 4562 | bridge | way/1364252759 | generic | c02-bridge-road-concrete |  |
-| 4963 | tower | node/5985953166 | generic | d-osm-residential-small |  |
-| 5745 | bridge | way/1364252762 | generic | c02-bridge-road-concrete |  |
-| 5984 | historic | Josef Horák | missing |  |  |
-| 5984 | historic | node/13470620532 | missing |  |  |
-| 5984 | historic | node/13470627383 | missing |  |  |
-| 5984 | historic | node/13470627434 | missing |  |  |
-| 5984 | historic | node/13470922298 | generic | d-osm-residential-small | 0.3 |
-| 5984 | historic | node/13470989626 | generic | d-osm-residential-small | 0.3 |
-| 5984 | historic | node/13471011958 | missing |  |  |
-| 5984 | historic | node/13471012443 | missing |  |  |
-| 5984 | historic | Antonín Pachl | typed | d-osm-house-small | 0.3 |
-| 5984 | historic | node/14050687578 | missing |  |  |
-| 5984 | rowing-club | Veslařský klub MORÁVIA | missing |  |  |
-| 5984 | worship | way/40621731 | generic | d-osm-residential-small | 0.3 |
-| 5984 | worship | Zvěstování Panny Marie | missing |  |  |
+| 4187 | bridge | way/1364252759 | generic | c02-bridge-road-concrete |  |
+| 4532 | tower | node/5985953166 | missing |  |  |
+| 5540 | historic | Rodiště Jana Antonína Baťy | missing |  |  |
+| 5540 | historic | Josef Horák | missing |  |  |
+| 5540 | historic | node/13470620532 | missing |  |  |
+| 5540 | historic | node/13470627383 | missing |  |  |
+| 5540 | historic | node/13470627434 | missing |  |  |
+| 5540 | historic | node/13470922298 | missing |  |  |
+| 5540 | historic | node/13470989626 | missing |  |  |
+| 5540 | historic | node/13471011958 | missing |  |  |
+| 5540 | historic | node/13471012443 | missing |  |  |
+| 5540 | historic | Antonín Pachl | missing |  |  |
+| 5540 | worship | way/40621731 | missing |  |  |
+| 5540 | rowing-club | Veslařský klub MORÁVIA | missing |  |  |
+| 5540 | worship | Zvěstování Panny Marie | missing |  |  |
 
 ## 53 Kalfje - Hoop
 
@@ -1452,30 +1452,30 @@ Top-20 check (FR4): skipped until the weekly usage file has data.
 
 | m along | kind | name | quality | model | height error m |
 |---|---|---|---|---|---|
+| 0 | historic | Robert Cornelius Memorial | missing |  |  |
+| 0 | historic | Gen. George G. Meade Memorial | missing |  |  |
+| 0 | historic | Gen. Robert Patterson Memorial | missing |  |  |
+| 0 | historic | Widener Family Memorial | missing |  |  |
 | 0 | historic | John Francis Marion Memorial | missing |  |  |
 | 0 | historic | Alexander I. Zelenetskii Memorial | missing |  |  |
 | 0 | historic | Henry Charles Lea Memorial | missing |  |  |
 | 0 | historic | Harry Kalas Memorial | missing |  |  |
-| 0 | historic | Robert Cornelius Memorial | missing |  |  |
-| 0 | historic | Gen. George G. Meade Memorial | missing |  |  |
+| 0 | historic | Berwind Memorial | missing |  |  |
 | 0 | historic | node/6254065799 | missing |  |  |
 | 0 | historic | Laurel Hill Cemetery | missing |  |  |
-| 20 | historic | Berwind Memorial | missing |  |  |
-| 42 | historic | Widener Family Memorial | missing |  |  |
-| 54 | historic | Gen. Robert Patterson Memorial | missing |  |  |
-| 110 | historic | Charles Brockden Brown Monument | generic | d-osm-residential-small |  |
-| 110 | historic | node/4860593797 | generic | d-osm-residential-small |  |
-| 230 | historic | William J. Mullen Memorial | missing |  |  |
-| 280 | historic | Charles E. Vansant Memorial | missing |  |  |
-| 360 | historic | Gen. John Clifford Pemberton Memorial | missing |  |  |
-| 372 | historic | Helena Schaaff Saunders Memorial | missing |  |  |
-| 718 | bridge | Greenland Drive | authored | r-107-strawberry-mansion-bridge |  |
-| 1120 | historic | Laurel Hill Mansion | generic | d-osm-residential-small |  |
-| 1433 | historic | Ormiston Mansion | generic | d-osm-residential-small |  |
-| 1714 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
-| 1849 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
-| 1943 | historic | John B. Kelly | missing |  |  |
-| 2044 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
+| 139 | historic | node/4860593797 | generic | d-osm-residential-small |  |
+| 152 | historic | Charles Brockden Brown Monument | generic | d-osm-residential-small |  |
+| 249 | historic | William J. Mullen Memorial | missing |  |  |
+| 304 | historic | Charles E. Vansant Memorial | missing |  |  |
+| 380 | historic | Gen. John Clifford Pemberton Memorial | missing |  |  |
+| 390 | historic | Helena Schaaff Saunders Memorial | missing |  |  |
+| 740 | bridge | Greenland Drive | authored | r-107-strawberry-mansion-bridge |  |
+| 1064 | historic | Laurel Hill Mansion | generic | d-osm-residential-small |  |
+| 1607 | historic | Ormiston Mansion | generic | d-osm-residential-small |  |
+| 1778 | historic | Boelson Cottage | typed | d-osm-residential-small | 0 |
+| 1915 | historic | Rockland Mansion | generic | d-osm-residential-small |  |
+| 2004 | historic | John B. Kelly | missing |  |  |
+| 2131 | bridge | Philadelphia Subdivision | typed | c04-bridge-rail-girder |  |
 
 ## 109 HOTS Stake Race Rev B
 
