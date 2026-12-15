@@ -5,6 +5,7 @@
 // lane buoys every 250 m (#689) are gone.
 
 import { describe, expect, it } from 'vitest';
+import { WATER_SURFACE_Y } from '../../renderer/plan/waterStrip';
 import {
   STAKEBOAT_STERN_METRES,
   courseFurniture,
@@ -413,6 +414,24 @@ describe('#1411 (RR-14) FR6 — a stake-boat at every regatta lane\'s stern', ()
     expect(xs[2]).toBeCloseTo(6, 6);
     // The route runs to -z: behind the start is +z.
     for (const p of placed) expect(p.position[2]).toBeCloseTo(STAKEBOAT_STERN_METRES, 6);
+  });
+
+  // #1458 — the kit platform is centred on its deck (deck 0.1 m thick,
+  // floats hanging 0.4 m below it). At y = 0 the deck stood 5 cm over the
+  // water (WATER_SURFACE_Y = -0.1) and the float tops were coplanar with
+  // it, so the water notched the platform at a distance. Lifted, the floats
+  // ride in the water and the whole deck stands clear of it.
+  it('floats the platform: the deck clear of the water, the floats through its surface (#1458)', () => {
+    const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -2000)], false);
+    const course = raceCourseFurniture(2000, { distanceM: 1000, kind: 'regatta', laneCentresM: [-6, 0, 6] });
+    const placed = placeFurniture({ curve, routeMeters: 2000, course }).filter((p) => p.id === 'a05-stakeboat-platform');
+    expect(placed.length).toBeGreaterThanOrEqual(3);
+    for (const p of placed) {
+      const y = p.position[1];
+      expect(y - 0.05 - WATER_SURFACE_Y, 'deck underside above the water').toBeGreaterThanOrEqual(0.15);
+      expect(y - 0.4, 'float bottoms under the water').toBeLessThan(WATER_SURFACE_Y - 0.05);
+      expect(y - 0.1, 'float tops above the water').toBeGreaterThan(WATER_SURFACE_Y + 0.05);
+    }
   });
 
   it('a head race has no lane stake-boats', () => {

@@ -1,7 +1,7 @@
 // #1182 — waterside / afloat / bank-edge placement classes.
 
 import { describe, expect, it } from 'vitest';
-import { placeFurniture } from '../courseFurniture';
+import { AFLOAT_ORIGIN_LIFT_METRES, placeFurniture } from '../courseFurniture';
 import { defaultPlacementClass, WATERSIDE_OVERLAP_METRES } from '../placementClass';
 import { WATER_SURFACE_Y } from '../../renderer/plan/waterStrip';
 import { keepClearHalfWidth } from '../laneClearance';
@@ -99,7 +99,7 @@ describe('#1182 FR1/FR2 — waterside placement (a03-pontoon)', () => {
 });
 
 describe('#1182 FR1/FR2 — afloat placement (a05-stakeboat)', () => {
-  it('places a stakeboat on the water, outside the racing corridor, at WATER_SURFACE_Y', () => {
+  it('places a stakeboat on the water, outside the racing corridor, at its waterline (#1458)', () => {
     const halfWidth = 20;
     const out = placeFurniture({
       curve: straightCurve,
@@ -112,7 +112,8 @@ describe('#1182 FR1/FR2 — afloat placement (a05-stakeboat)', () => {
     const sb = out.find((p) => p.id === 'a05-stakeboat-platform');
     expect(sb).toBeDefined();
     expect(sb!.placement).toBe('afloat');
-    expect(sb!.position[1]).toBe(WATER_SURFACE_Y);
+    // #1458: the model's origin is its deck, which floats clear of the water.
+    expect(sb!.position[1]).toBeCloseTo(WATER_SURFACE_Y + AFLOAT_ORIGIN_LIFT_METRES['a05-stakeboat-platform']!, 9);
     // Right side → +X; centre must be outside the corridor with room for
     // the stakeboat's 1.75 m radius footprint.
     expect(Math.abs(sb!.position[0])).toBeGreaterThan(keepClearHalfWidth() + 1.75);
