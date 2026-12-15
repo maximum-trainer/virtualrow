@@ -1,6 +1,6 @@
 <!--
   #1258: the marketing landing page. Copy: docs/site/content.json. Section
-  order (AC1): hero → features → how it works → your routes → gallery →
+  order (AC1): hero → features → how it works → racing (#1444) → your routes → gallery →
   requirements & FAQ → CTA.
 -->
 <script lang="ts">
@@ -80,7 +80,22 @@
     </div>
   </section>
 
-  <section id="your-routes" aria-labelledby="routes-heading">
+  <section id="racing" aria-labelledby="racing-heading">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">{c.race.label}</span>
+        <h2 id="racing-heading">{c.race.title}</h2>
+        <p class="intro">{@html inlineHtml(c.race.intro)}</p>
+      </div>
+      <ol class="steps">
+        {#each c.race.steps as s (s.title)}
+          <li><h3>{s.title}</h3><p>{@html inlineHtml(s.body)}</p></li>
+        {/each}
+      </ol>
+    </div>
+  </section>
+
+  <section id="your-routes" class="alt" aria-labelledby="routes-heading">
     <div class="wrap">
       <div class="head">
         <span class="label">{c.routes.label}</span>
@@ -103,7 +118,7 @@
     </div>
   </section>
 
-  <section id="gallery" class="alt" aria-labelledby="gallery-heading">
+  <section id="gallery" aria-labelledby="gallery-heading">
     <div class="wrap">
       <div class="head">
         <span class="label">{c.gallery.label}</span>
@@ -130,7 +145,7 @@
     </div>
   </section>
 
-  <section id="faq" aria-labelledby="faq-heading">
+  <section id="faq" class="alt" aria-labelledby="faq-heading">
     <div class="wrap">
       <div class="head"><span class="label">{c.faq.label}</span><h2 id="faq-heading">{c.faq.title}</h2></div>
       <h3 class="reqs-title">{c.faq.requirements.title}</h3>
@@ -147,7 +162,7 @@
     </div>
   </section>
 
-  <section id="cta" class="cta alt" aria-labelledby="cta-heading">
+  <section id="cta" class="cta" aria-labelledby="cta-heading">
     <div class="wrap">
       <h2 id="cta-heading">{c.cta.title}</h2>
       <p class="intro cta-intro">{@html inlineHtml(c.cta.body)}</p>

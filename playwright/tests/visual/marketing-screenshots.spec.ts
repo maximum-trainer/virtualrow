@@ -16,6 +16,7 @@ import {
   type MarketingShot,
   type MarketingShotReport,
 } from '../../visual/marketing-shots';
+import { rowToPause, startSimulatedRaceRide } from '../helpers/marketingRace';
 
 /**
  * #648 — the marketing screenshots the Pages deploy publishes under `docs/`.
@@ -88,10 +89,12 @@ test.use({
     // for WebGPU, no ANGLE involvement), so `--use-angle=vulkan` is
     // dropped as noise. `--no-sandbox` + `--disable-dev-shm-usage` are the
     // ordinary container-stability pair.
+    // Vulkan only on Linux (Dan, 10 Dec): Windows has no Vulkan ICD and the
+    // flag leaves the laptop with no WebGPU adapter (#1444 D2-a records the
+    // first race shots there).
     args: [
       '--enable-unsafe-webgpu',
-      '--enable-features=Vulkan',
-      '--use-angle=vulkan',
+      ...(process.platform === 'linux' ? ['--enable-features=Vulkan', '--use-angle=vulkan'] : []),
       '--no-sandbox',
       '--disable-dev-shm-usage',
     ],
@@ -216,7 +219,7 @@ async function nonZeroPixelRatio(pngBytes: Buffer): Promise<number> {
 
 for (const shot of MARKETING_SHOTS) {
   test(`marketing: ${shot.label}`, async ({ page, browserName }, testInfo) => {
-    testInfo.setTimeout(90_000);
+    testInfo.setTimeout(shot.race ? 360_000 : 90_000);
 
     await page.setViewportSize(shot.viewport);
 
@@ -249,7 +252,8 @@ for (const shot of MARKETING_SHOTS) {
     let reported = false;
 
     try {
-      await startDemoRide(page);
+      if (shot.race) await startSimulatedRaceRide(page, shot.race);
+      else await startDemoRide(page);
       if (shot.ghostPaces && shot.ghostPaces.length > 0) {
         await installShotGhosts(page, shot.ghostPaces);
       }
@@ -294,6 +298,32 @@ for (const shot of MARKETING_SHOTS) {
       const canvas = page.locator('.rower3d-canvas-container canvas').first();
       await expect(canvas).toBeVisible({ timeout: 20_000 });
       await expect(canvas).toHaveAttribute('data-backend', 'webgpu');
+
+      // #1444 FR3 — row the simulated race to the shot's pause point. The
+      // results shot is of the results table: DOM only, no canvas to check.
+      if (shot.race) {
+        await rowToPause(page, shot.race);
+        if (shot.race.pause === 'results') {
+          await hideOverlays(page, shot.hiddenOverlays);
+          const bytes = await page.screenshot({ fullPage: false });
+          fs.writeFileSync(outPath, bytes);
+          appendReport({
+            file: shot.file,
+            label: shot.label,
+            tier: shot.tier,
+            lighting: shot.lighting,
+            view: shot.view,
+            viewport: shot.viewport,
+            outcome: 'ready',
+            bytes: bytes.length,
+            nonZeroPixelRatio: await nonZeroPixelRatio(bytes),
+            consoleLines: consoleLines.slice(0, 80),
+            pageErrors: pageErrors.slice(0, 20),
+          });
+          reported = true;
+          return;
+        }
+      }
 
       // Settle the scene — GLBs, textures and post-FX arrive after the first
       // frame, and the activity HUD needs a few sim frames before the tiles
