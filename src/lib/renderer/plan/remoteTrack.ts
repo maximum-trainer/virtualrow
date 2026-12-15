@@ -16,7 +16,7 @@
  * one (under `SMALL_ERROR_M`) at no more than `SMALL_CORRECTION_MPS`, so
  * timing noise does not show as speed noise. The drawn boat moves only the
  * way its newest sample says it is going (#1418 RR-20 FR7: `dir` 1 up the
- * route, -1 down it), never jumps more than `MAX_STEP_M` in a frame, and
+ * route, -1 down it), never jumps more than `maxStepM` in a frame, and
  * stays on the route when its length is known (FR3, FR4: a boat turning in a
  * basin waits at the route's end until its `dir` flips). After a long gap
  * between frames (a hidden tab) it goes straight to the target.
@@ -32,6 +32,13 @@ export const INTERP_DELAY_MS = 300;
 export const MAX_EXTRAPOLATION_MS = 1500;
 export const BLEND_MS = 500;
 export const MAX_STEP_M = 0.3;
+/**
+ * Past 40 ms frames the per-frame cap is a speed instead: a fixed 0.3 m is
+ * 2.4 m/s at 8 fps, slower than a rower, and the boat fell metres behind
+ * (laptop two-tab run, 15 Dec 2026). 7.5 m/s x 40 ms = `MAX_STEP_M`.
+ */
+export const MAX_STEP_MPS = 7.5;
+export const maxStepM = (dtMs: number): number => Math.max(MAX_STEP_M, (MAX_STEP_MPS * dtMs) / 1000);
 export const SMALL_ERROR_M = 1;
 export const SMALL_CORRECTION_MPS = 0.15;
 /** A gap between frames longer than this is not a frame: go straight to the target. */
@@ -163,7 +170,7 @@ export const stepTrack = (
   const big = Math.abs(err) > SMALL_ERROR_M;
   const rate = big ? err / (BLEND_MS / 1000) : Math.sign(err) * Math.min(Math.abs(err) / (BLEND_MS / 1000), SMALL_CORRECTION_MPS);
   const wanted = predicted + rate * dt;
-  const next = onRoute(alongDir(prev, wanted, dir, MAX_STEP_M), routeLengthM);
+  const next = onRoute(alongDir(prev, wanted, dir, maxStepM(dtMs)), routeLengthM);
   track.drawnM = next;
   track.drawnAtMs = nowMs;
   // Held in place (a silent rower past the cap), it reports the samples'
