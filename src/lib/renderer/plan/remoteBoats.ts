@@ -27,8 +27,11 @@ export type RemoteBoatVisibility = 'fresh' | 'stale' | 'gone';
 export interface SmoothedRemoteRower {
   readonly playerId: string;
   readonly displayName: string;
+  /** Route position, m. */
   readonly distanceM: number;
   readonly speedMps: number;
+  /** #1418 (RR-20) — the way the boat moves along the route. */
+  readonly dir: 1 | -1;
   readonly strokeRate?: number;
   readonly strokePhase?: number;
   readonly driveRatio?: number;
@@ -54,7 +57,9 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
  * Dead-reckon the rower from its last-known distance and speed.
  *
  * Laws (NFR2 property tests):
- *   - Monotone in time: for the same rower, distance never decreases as `nowMs` grows.
+ *   - Moves along `dir` (#1418 FR7): for the same rower, the route position
+ *     never moves against its `dir` as `nowMs` grows.
+ *   - On the route (#1418 FR3): with `routeLengthM`, within [0, routeLengthM].
  *   - Idempotent: `smooth(r, t) === smooth(r, t)` byte-for-byte.
  *   - TTL: `ageMs > EVICT_AFTER_MS ⇒ visibility === 'gone'`.
  *   - Alpha: `fresh ⇒ alpha === 1`; `gone ⇒ alpha === 0`.
@@ -62,6 +67,7 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
 export const smoothRemoteRower = (
   rower: RemoteRower,
   nowMs: number,
+  routeLengthM?: number,
 ): SmoothedRemoteRower => {
   const rawAge = nowMs - rower.tReceived;
   const sampleAgeMs = rawAge < 0 ? 0 : rawAge;
@@ -75,7 +81,10 @@ export const smoothRemoteRower = (
   // #1400 FR3 — capped, so a crew that stopped is not drawn gliding on.
   const cap = rower.maxExtrapolationMs;
   const reckonMs = cap !== undefined && cap >= 0 && sampleAgeMs > cap ? cap : sampleAgeMs;
-  const distanceM = rower.distanceM + (speedMps * reckonMs) / 1000;
+  // #1418 FR3 — reckoned along its `dir`, held on the route.
+  const dir = rower.dir ?? 1;
+  const reckoned = rower.distanceM + (dir * speedMps * reckonMs) / 1000;
+  const distanceM = routeLengthM !== undefined && routeLengthM > 0 ? clamp(reckoned, 0, routeLengthM) : reckoned;
   let visibility: RemoteBoatVisibility;
   let alpha: number;
   if (ageMs >= EVICT_AFTER_MS) {
@@ -95,6 +104,7 @@ export const smoothRemoteRower = (
     displayName: rower.displayName,
     distanceM,
     speedMps,
+    dir,
     ...(rower.strokeRate === undefined ? {} : { strokeRate: rower.strokeRate }),
     ...(rower.strokePhase === undefined ? {} : { strokePhase: rower.strokePhase }),
     ...(rower.driveRatio === undefined ? {} : { driveRatio: rower.driveRatio }),

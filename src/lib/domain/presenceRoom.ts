@@ -6,6 +6,7 @@
 import {
   parsePublish,
   type PresenceAppearance,
+  type PresenceDirection,
   type PresenceRowState,
   type ServerLeave,
   type ServerRoster,
@@ -43,6 +44,9 @@ export interface RoomPeer {
   readonly published?: boolean;
   /** #1422 FR6 — the rower's own state, as last published. */
   readonly state?: PresenceRowState;
+  /** #1418 (RR-20) FR1 — route position and direction, as last published. */
+  readonly routeM?: number;
+  readonly dir?: PresenceDirection;
   /** #1422 FR3 — times of recent bad frames, ms (only the last `BAD_FRAME_WINDOW_MS`). */
   readonly badFramesMs?: readonly number[];
 }
@@ -77,6 +81,9 @@ const rosterRow = (p: RoomPeer): ServerRoster['rowers'][number] => ({
   ...(p.driveRatio === undefined ? {} : { driveRatio: p.driveRatio }),
   ...(p.appearance === undefined ? {} : { appearance: p.appearance }),
   ...(p.state === undefined ? {} : { state: p.state }),
+  // #1418 (RR-20) FR2 — an older client's publish reads as a forward row.
+  routeM: p.routeM ?? p.distanceM,
+  dir: p.dir ?? 1,
 });
 
 /** #1417 FR3 — the rows a roster lists: rowers who have published. */
@@ -198,6 +205,8 @@ export const presenceRoomStep = (peers: readonly RoomPeer[], event: RoomEvent, n
     ...(publish.driveRatio === undefined ? {} : { driveRatio: publish.driveRatio }),
     ...(publish.appearance === undefined ? {} : { appearance: publish.appearance }),
     ...(publish.state === undefined ? {} : { state: publish.state }),
+    ...(publish.routeM === undefined ? {} : { routeM: publish.routeM }),
+    ...(publish.dir === undefined ? {} : { dir: publish.dir }),
     ...(peer.badFramesMs === undefined ? {} : { badFramesMs: peer.badFramesMs }),
   };
   const nextPeers = peers.map((p) => (p.socketId === peer.socketId ? next : p));

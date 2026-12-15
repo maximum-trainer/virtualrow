@@ -107,6 +107,7 @@ import {
   publishRemoteFleetTelemetry,
   remoteSlotSweep,
   writeRemoteFleet,
+  remotePlacementRow,
 } from './remoteFleetWriter';
 import type { RideFrame } from './rideFrame';
 import { frozenStrokeCycle, type SceneFreeze } from './sceneFreeze';
@@ -1285,7 +1286,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     let remoteFleetClockMs = 0;
     if (rowersSource) {
       // #1408 (RR-11) — every remote rower glides between its samples.
-      const rosterStep = remoteRoster.step(rowersSource(), boatPlacement.distanceMeters);
+      // #1418 (RR-20) FR5 — gaps by route position, every boat held on the route.
+      const rosterStep = remoteRoster.step(rowersSource(), boatPlacement.progress * totalDistanceMeters, totalDistanceMeters);
       if (rosterStep) {
         remoteFleetPlanThisFrame = rosterStep.plan;
         remoteFleetClockMs = rosterStep.nowMs;
@@ -1308,8 +1310,11 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           elapsedSeconds: frame.time,
           laneFor: (id) => lanes.get(id),
           scullLoaded,
-          placeBoat: (placement, distanceMeters, elapsedSeconds, lane) => {
-            remoteFleetSyntheticFrame.distanceMeters = distanceMeters;
+          placeBoat: (placement, routeM, elapsedSeconds, lane, dir) => {
+            // #1418 FR3 / FR6 — a boat coming down the route is placed as a reverse row.
+            const row = remotePlacementRow(routeM, dir, totalDistanceMeters);
+            remoteFleetSyntheticFrame.distanceMeters = row.distanceMeters;
+            remoteFleetSyntheticFrame.startDirection = row.startDirection;
             remoteFleetSyntheticFrame.elapsedSeconds = elapsedSeconds;
             placeBoat(
               remoteFleetPlaceScratch,
@@ -1320,7 +1325,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
               lane,
             );
             placement.modelMatrix.set(remoteFleetPlaceScratch.modelMatrix);
-            placement.distanceMeters = remoteFleetPlaceScratch.distanceMeters;
+            placement.distanceMeters = routeM;
             if (captureIndex < remoteFleetWorlds.length) {
               const w = remoteFleetWorlds[captureIndex]!;
               w[0] = remoteFleetPlaceScratch.world[0]!;

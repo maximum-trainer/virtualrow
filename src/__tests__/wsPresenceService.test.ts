@@ -356,3 +356,40 @@ describe('WsPresenceService status and bounds (#1422 RR-24)', () => {
     expect(session.getSnapshot()[0]?.state).toBe('waiting');
   });
 });
+
+describe('WsPresenceService route position (#1418 RR-20)', () => {
+  const open = async () => {
+    const svc = new WsPresenceService({
+      baseUrl: 'https://api.test',
+      WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+      now: () => 1_000,
+    });
+    const session = await Effect.runPromise(svc.connect('demo', auth));
+    return { svc, session, sock: () => FakeSocket.instances[FakeSocket.instances.length - 1]! };
+  };
+  const roster = (row: Record<string, unknown>) =>
+    JSON.stringify({ kind: 'roster', tMs: 1_000, rowers: [{ playerId: 'p', tMs: 1_000, speedMps: 4, hueDeg: 0, ...row }] });
+
+  it('FR1: publishes the route position (held to the wire bounds) and the direction', async () => {
+    const { svc, session, sock } = await open();
+    sock().simulateOpen();
+    Effect.runSync(svc.publish(session, { routeId: 'demo', distanceM: 300, speedMps: 4, routeM: 4_700, dir: -1 }));
+    Effect.runSync(svc.publish(session, { routeId: 'demo', distanceM: 300, speedMps: 4, routeM: 200_000, dir: 1 }));
+    expect(JSON.parse(sock().sent[0]!)).toMatchObject({ distanceM: 300, routeM: 4_700, dir: -1 });
+    expect(JSON.parse(sock().sent[1]!)).toMatchObject({ routeM: 100_000, dir: 1 });
+  });
+
+  it('FR3: a rower is drawn at its route position, moving its way', async () => {
+    const { session, sock } = await open();
+    sock().simulateOpen();
+    sock().simulateMessage(roster({ distanceM: 300, routeM: 4_700, dir: -1 }));
+    expect(session.getSnapshot()[0]).toMatchObject({ distanceM: 4_700, dir: -1 });
+  });
+
+  it('FR2: a row from an older Worker is a forward row at its metres rowed', async () => {
+    const { session, sock } = await open();
+    sock().simulateOpen();
+    sock().simulateMessage(roster({ distanceM: 300, dir: 'up' }));
+    expect(session.getSnapshot()[0]).toMatchObject({ distanceM: 300, dir: 1 });
+  });
+});

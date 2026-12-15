@@ -130,4 +130,29 @@ describe('LocalRouteRoom bots (#1424 FR3)', () => {
     stop();
     expect(session.getSnapshot()).toHaveLength(0);
   });
+
+  it('#1418 (RR-20) a bot rowing down the route publishes its route position and dir -1', () => {
+    const join = busNetwork();
+    let t = 10_000;
+    const ticks: Array<() => void> = [];
+    const clock = {
+      defer: (fn: () => void) => fn(),
+      now: () => t,
+      setInterval: (fn: () => void) => {
+        ticks.push(fn);
+        return setTimeout(() => undefined, 0);
+      },
+      clearInterval: () => void ticks.splice(0),
+    };
+    const botTab = new LocalRouteRoom({ ...clock, bus: join() });
+    const rowerTab = new LocalRouteRoom({ ...clock, bus: join() });
+    const service = new WsPresenceService({ baseUrl: 'local://', WebSocketCtor: rowerTab.WebSocketCtor, now: clock.now });
+    const session = Effect.runSync(service.connect('r1', auth('tok')));
+    const stop = botTab.startBots('r1', [{ name: 'Bot 1', startM: 500, speedMps: 4, strokeRate: 24, direction: 'down' }]);
+    expect(session.getSnapshot()[0]).toMatchObject({ distanceM: 500, dir: -1 });
+    t += 2_000;
+    ticks.forEach((f) => f());
+    expect(session.getSnapshot()[0]).toMatchObject({ distanceM: 492, dir: -1 });
+    stop();
+  });
 });

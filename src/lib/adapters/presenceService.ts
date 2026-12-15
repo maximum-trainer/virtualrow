@@ -7,8 +7,8 @@
  * with no Worker URL. Every failure is a tagged Effect error in line with #892.
  */
 import { Data, Effect } from 'effect';
-import type { PresenceRowState } from '../domain/presenceWire';
-export type { PresenceRowState };
+import type { PresenceDirection, PresenceRowState } from '../domain/presenceWire';
+export type { PresenceDirection, PresenceRowState };
 
 /**
  * #1083 D5 — a rower's appearance over the wire. A strict subset of
@@ -46,8 +46,14 @@ export interface RemoteRower {
   readonly playerId: string;
   readonly displayName: string;
   readonly routeId: string;
+  /**
+   * Where the boat is along the route, m (#1418 RR-20 FR3: a live rower's
+   * route position, not the metres it has rowed).
+   */
   readonly distanceM: number;
   readonly speedMps: number;
+  /** #1418 FR3 — the way it moves along the route; unset = toward the end. */
+  readonly dir?: PresenceDirection;
   readonly strokeRate?: number;
   /**
    * #1083 D1 — stroke-cycle fraction at the publisher's clock `tClient`,
@@ -98,6 +104,9 @@ export interface PresenceUpdate {
   readonly appearance?: PresenceAppearance;
   /** #1422 (RR-24) FR6 — held before the start, rowing, paused or finished. */
   readonly state?: PresenceRowState;
+  /** #1418 (RR-20) FR1 — route position and the way the boat moves along it. */
+  readonly routeM?: number;
+  readonly dir?: PresenceDirection;
 }
 
 /**

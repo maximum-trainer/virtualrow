@@ -43,8 +43,14 @@ export const MIN_ANIMATION_STROKE_RATE_SPM = 14;
 export interface RemoteBoatSlot {
   readonly playerId: string;
   readonly displayName: string;
-  /** Dead-reckoned metres along the route. The engine samples the curve at this. */
+  /** Dead-reckoned route position, m. The engine samples the curve at this. */
   readonly distanceM: number;
+  /**
+   * #1418 (RR-20) FR3 / FR6 — the way the boat moves along the route: the
+   * engine yaws the hull for it and mirrors its lane, so a boat coming the
+   * other way passes on the far side of the centreline.
+   */
+  readonly dir: 1 | -1;
   /** [0, 1]; drives the hull alpha for the stale fade (FR3). */
   readonly alpha: number;
   readonly tintRGBA: readonly [number, number, number, number];
@@ -96,7 +102,10 @@ export interface RemoteFleetPlan {
 /**
  * Compute the per-frame fleet plan.
  *
- * Deterministic in `(rowers, localDistanceM, nowMs)`:
+ * Deterministic in `(rowers, localDistanceM, nowMs, routeLengthM)`:
+ *   - `localDistanceM` is the local boat's route position, not its metres
+ *     rowed (#1418 RR-20 FR5), so a reverse row or a return leg sorts and
+ *     billboards by the real gap on the water.
  *   - Evicted ('gone') rowers are left out and reported as dropped.
  *   - The remaining rowers are sorted by proximity to `localDistanceM`
  *     (closest first) so the local rower's neighbours are drawn even
@@ -109,11 +118,12 @@ export const planRemoteBoatFleet = (
   rowers: readonly RemoteRower[],
   localDistanceM: number,
   nowMs: number,
+  routeLengthM?: number,
 ): RemoteFleetPlan => {
   const dropped: string[] = [];
   const visible: Array<{ smoothed: SmoothedRemoteRower; dist: number }> = [];
   for (const rower of rowers) {
-    const smoothed = smoothRemoteRower(rower, nowMs);
+    const smoothed = smoothRemoteRower(rower, nowMs, routeLengthM);
     if (smoothed.visibility === 'gone') {
       dropped.push(rower.playerId);
       continue;
@@ -142,6 +152,7 @@ export const planRemoteBoatFleet = (
       playerId: smoothed.playerId,
       displayName: smoothed.displayName,
       distanceM: smoothed.distanceM,
+      dir: smoothed.dir,
       alpha: smoothed.alpha,
       // #1409 FR1–FR3 — in a race the hull is the crew's lane / start colour.
       tintRGBA: smoothed.raceColour === undefined ? remoteBoatTint(smoothed.playerId) : raceTint(smoothed.raceColour),

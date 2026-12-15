@@ -27,12 +27,16 @@ export const createRemoteRoster = (clock: () => number = remoteRowerClock) => {
   const smoother = createRemoteSmoother();
   return {
     clock,
-    /** Smooth this frame's roster and plan its slots; null when nobody is out. */
-    step(rowers: readonly RemoteRower[], localDistanceM: number): RemoteRosterStep | null {
+    /**
+     * Smooth this frame's roster and plan its slots; null when nobody is out.
+     * `localRouteM` is the local boat's route position and `routeLengthM` the
+     * route's length, which every remote boat stays within (#1418 RR-20).
+     */
+    step(rowers: readonly RemoteRower[], localRouteM: number, routeLengthM?: number): RemoteRosterStep | null {
       const nowMs = clock();
-      const roster = smoother.step(rowers, nowMs);
+      const roster = smoother.step(rowers, nowMs, routeLengthM);
       if (roster.length === 0) return null;
-      return { plan: planRemoteBoatFleet(roster, localDistanceM, nowMs), nowMs };
+      return { plan: planRemoteBoatFleet(roster, localRouteM, nowMs, routeLengthM), nowMs };
     },
   };
 };

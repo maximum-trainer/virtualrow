@@ -11,7 +11,7 @@ export interface BotScript {
   readonly startM: number;
   readonly speedMps: number;
   readonly strokeRate: number;
-  /** `down` rows toward 0 m. Shown on the wire once RR-20 (#1418) adds it. */
+  /** `down` rows toward 0 m: published as `dir: -1` (#1418 RR-20). */
   readonly direction: BotDirection;
   /** Stops (speed 0) on reaching this route position. */
   readonly stopAtM?: number;

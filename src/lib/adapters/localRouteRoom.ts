@@ -164,7 +164,8 @@ export class LocalRouteRoom {
     for (const sock of this.#sockets.values()) {
       if (sock.routeId === routeId && !this.#botSockets.has(sock.socketId)) own.add(sock.socketId);
     }
-    return this.peers(routeId).find((p) => own.has(p.socketId))?.distanceM;
+    const peer = this.peers(routeId).find((p) => own.has(p.socketId));
+    return peer === undefined ? undefined : (peer.routeM ?? peer.distanceM);
   }
 
   /**
@@ -190,6 +191,9 @@ export class LocalRouteRoom {
             kind: 'publish',
             distanceM: state.distanceM,
             speedMps: state.speedMps,
+            // #1418 (RR-20) — a bot rowing down the route says so.
+            routeM: state.distanceM,
+            dir: state.direction === 'up' ? 1 : -1,
             hueDeg: hueFor(bot.name),
             strokeRate: state.strokeRate,
             strokePhase: ((tS * state.strokeRate) / 60) % 1,

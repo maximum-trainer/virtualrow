@@ -114,6 +114,34 @@ describe('planRemoteBoatFleet', () => {
     expect(plan.slots.map((s) => s.playerId)).toEqual(['near', 'mid', 'far']);
   });
 
+  it('#1418 (RR-20) FR3 / FR5: slots carry the dir; proximity and billboarding use route position', () => {
+    // Scenario: Reverse rower — I am 4,650 m into a 5,000 m route; they are 300 m into a reverse row.
+    const rowers: RemoteRower[] = [
+      { playerId: 'rev', displayName: 'Rev', routeId: 'route', distanceM: 4_700, dir: -1, speedMps: 0, tClient: 0, tReceived: 0 },
+      { playerId: 'fwd', displayName: 'Fwd', routeId: 'route', distanceM: 300, speedMps: 0, tClient: 0, tReceived: 0 },
+    ];
+    const plan = planRemoteBoatFleet(rowers, 4_650, 0, 5_000);
+    expect(plan.slots.map((s) => [s.playerId, s.dir, s.distanceM, s.useBillboard])).toEqual([
+      ['rev', -1, 4_700, false],
+      ['fwd', 1, 300, true],
+    ]);
+  });
+
+  it('#1418 FR3: law — every slot is on the route', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ r: arbRower, dir: fc.constantFrom<1 | -1>(1, -1) }), { maxLength: 30 }),
+        fc.double({ min: 1, max: 20_000, noNaN: true }),
+        fc.integer({ min: 0, max: 1_000_000 }),
+        (rows, lengthM, now) => {
+          const plan = planRemoteBoatFleet(rows.map(({ r, dir }) => ({ ...r, dir })), 0, now, lengthM);
+          return plan.slots.every((s) => s.distanceM >= 0 && s.distanceM <= lengthM);
+        },
+      ),
+      { seed: SEED, numRuns: 80 },
+    );
+  });
+
   it('breaks ties lexicographically on playerId (stable across frames)', () => {
     const base = { displayName: '', routeId: 'route', distanceM: 100, speedMps: 0, tClient: 0, tReceived: 0 };
     const rowers: RemoteRower[] = [

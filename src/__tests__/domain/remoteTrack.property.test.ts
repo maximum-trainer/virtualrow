@@ -157,4 +157,88 @@ describe('remoteTrack (#1408 RR-11)', () => {
     // A rower seen again starts fresh at its target.
     expect(smoother.step([rower('a', 100, 2000)], 2000)[0]!.distanceM).toBe(100);
   });
+
+  describe('#1418 (RR-20) route position and direction', () => {
+    it('FR7: moves only the way its newest sample says, bounded per frame, and stays on the route', () => {
+      fc.assert(
+        fc.property(
+          fc.array(
+            fc.record({
+              gapMs: fc.integer({ min: 1, max: 2500 }),
+              metres: fc.double({ min: -50, max: 3000, noNaN: true }),
+              speed: fc.double({ min: -5, max: 10, noNaN: true }),
+              dir: fc.constantFrom<1 | -1>(1, -1),
+            }),
+            { minLength: 1, maxLength: 20 },
+          ),
+          fc.integer({ min: 5, max: 40 }),
+          fc.double({ min: 100, max: 3000, noNaN: true }),
+          (samples, frameMs, lengthM) => {
+            const track = createRemoteTrack();
+            let at = 0;
+            let last: number | null = null;
+            let i = 0;
+            for (let t = 0; t < 30_000; t += frameMs) {
+              while (i < samples.length && at + samples[i]!.gapMs <= t) {
+                at += samples[i]!.gapMs;
+                const s = samples[i]!;
+                addSample(track, { atMs: at, metres: s.metres, speedMps: s.speed, dir: s.dir });
+                i += 1;
+              }
+              const d = stepTrack(track, t, undefined, lengthM);
+              if (!d) continue;
+              if (d.distanceM < 0 || d.distanceM > lengthM) return false;
+              if (d.speedMps < 0) return false;
+              if (last !== null) {
+                const moved = (d.distanceM - last) * d.dir;
+                if (moved < -1e-9 || Math.abs(d.distanceM - last) > MAX_STEP_M + 1e-9) return false;
+              }
+              last = d.distanceM;
+            }
+            return true;
+          },
+        ),
+        { numRuns: 100 },
+      );
+    });
+
+    it('a boat coming down the route is reckoned toward its start', () => {
+      const s: TrackSample[] = [
+        { atMs: 0, metres: 4_704, speedMps: 4, dir: -1 },
+        { atMs: 1000, metres: 4_700, speedMps: 4, dir: -1 },
+      ];
+      expect(targetAt(s, 2000)!.metres).toBeCloseTo(4_696, 9);
+      expect(targetAt(s, 2000)!.speedMps).toBeCloseTo(-4, 9);
+    });
+
+    it('FR4: a boat turning in a basin waits at the route end until its dir flips', () => {
+      const track = createRemoteTrack();
+      addSample(track, { atMs: 0, metres: 4_990, speedMps: 4, dir: 1 });
+      addSample(track, { atMs: 1000, metres: 4_994, speedMps: 4, dir: 1 });
+      // Past the end the boat would be reckoned on to 5,000.4 m; it is held at 5,000.
+      expect(stepTrack(track, 3_000, undefined, 5_000)).toMatchObject({ distanceM: 5_000, speedMps: 0, dir: 1 });
+      addSample(track, { atMs: 20_000, metres: 4_996, speedMps: 4, dir: -1 });
+      const later = stepTrack(track, 30_000, undefined, 5_000)!;
+      expect(later.dir).toBe(-1);
+      expect(later.distanceM).toBeLessThan(5_000);
+    });
+
+    it('the smoother keeps each rower on the route and its direction', () => {
+      const smoother = createRemoteSmoother();
+      const r: RemoteRower = {
+        playerId: 'a',
+        displayName: 'a',
+        routeId: 'r',
+        distanceM: 10,
+        speedMps: 5,
+        dir: -1,
+        tClient: 0,
+        tReceived: 0,
+      };
+      const out = smoother.step([r], 10_000, 5_000);
+      expect(out[0]).toMatchObject({ distanceM: 2.5, dir: -1 });
+      expect(smoother.step([r], 20_000, 5_000)[0]!.distanceM).toBeGreaterThanOrEqual(0);
+    });
+  });
 });
+

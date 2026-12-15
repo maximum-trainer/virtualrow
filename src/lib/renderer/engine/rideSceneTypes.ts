@@ -287,6 +287,9 @@ export interface RideSceneOpts {
   publishLocalPresence?: (update: {
     distanceM: number;
     speedMps: number;
+    /** #1418 (RR-20) FR1 — route position (progress x route length) and direction. */
+    routeM?: number;
+    dir?: 1 | -1;
     strokeRate?: number;
     strokePhase?: number;
     driveRatio?: number;

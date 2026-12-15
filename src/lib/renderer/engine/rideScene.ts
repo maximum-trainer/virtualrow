@@ -1164,7 +1164,7 @@ export const createRideScene = async (
       const spm = posing.strokeClock.smoothedCadenceSpm;
       opts.publishLocalPresence({
         distanceM: boatPlacement.distanceMeters,
-        speedMps,
+        speedMps, routeM: boatPlacement.progress * totalDistanceMeters, dir: boatPlacement.direction, // #1418 FR1
         ...(spm > 0 ? { strokeRate: spm } : {}),
         strokePhase: phase,
         driveRatio: 0.4,

@@ -13,12 +13,16 @@
  * The drawn boat follows that target at the samples' speed and corrects any
  * position error (FR3): a large one is blended out over `BLEND_MS`, a small
  * one (under `SMALL_ERROR_M`) at no more than `SMALL_CORRECTION_MPS`, so
- * timing noise does not show as speed noise. The drawn boat never moves
- * backwards and never jumps more than `MAX_STEP_M` in a frame; after a long
- * gap between frames (a hidden tab) it goes straight to the target.
+ * timing noise does not show as speed noise. The drawn boat moves only the
+ * way its newest sample says it is going (#1418 RR-20 FR7: `dir` 1 up the
+ * route, -1 down it), never jumps more than `MAX_STEP_M` in a frame, and
+ * stays on the route when its length is known (FR3, FR4: a boat turning in a
+ * basin waits at the route's end until its `dir` flips). After a long gap
+ * between frames (a hidden tab) it goes straight to the target.
  *
- * Laws (property tests in `remoteTrack.property.test.ts`): monotone, bounded
- * per-frame step, bounded error under jittered sample times.
+ * Laws (property tests in `remoteTrack.property.test.ts`): moves only along
+ * `dir`, bounded per-frame step, bounded error under jittered sample times,
+ * stays within the route.
  */
 
 import type { RemoteRower } from '../../adapters/presenceService';
@@ -36,8 +40,12 @@ const HISTORY = 8;
 export interface TrackSample {
   /** Local-clock time the sample describes, ms. */
   readonly atMs: number;
+  /** Route position, m. */
   readonly metres: number;
+  /** Speed, m/s (a negative one reads as 0). */
   readonly speedMps: number;
+  /** #1418 (RR-20) — the way the boat moves along the route; unset = 1. */
+  readonly dir?: 1 | -1;
 }
 
 export interface RemoteTrack {
@@ -59,17 +67,25 @@ export const addSample = (track: RemoteTrack, sample: TrackSample): void => {
 };
 
 const nonNegative = (v: number): number => (v > 0 ? v : 0);
+/** #1418 — a sample's velocity along the route: its speed, signed by its `dir`. */
+const velocityOf = (s: TrackSample): number => nonNegative(s.speedMps) * (s.dir ?? 1);
+const onRoute = (m: number, lengthM: number | undefined): number =>
+  lengthM === undefined || !(lengthM > 0) ? m : m < 0 ? 0 : m > lengthM ? lengthM : m;
 
-/** Where the samples put the boat at `renderMs`, and how fast it was going there. */
+/**
+ * Where the samples put the boat at `renderMs`, and its velocity there
+ * (signed: negative while it moves down the route).
+ */
 export const targetAt = (
   samples: readonly TrackSample[],
   renderMs: number,
   maxExtrapolationMs: number = MAX_EXTRAPOLATION_MS,
+  routeLengthM?: number,
 ): { metres: number; speedMps: number } | null => {
   const first = samples[0];
   if (!first) return null;
   // Before the first sample the boat waits on it.
-  if (renderMs <= first.atMs) return { metres: first.metres, speedMps: 0 };
+  if (renderMs <= first.atMs) return { metres: onRoute(first.metres, routeLengthM), speedMps: 0 };
   for (let i = 1; i < samples.length; i += 1) {
     const b = samples[i]!;
     if (renderMs > b.atMs) continue;
@@ -77,45 +93,58 @@ export const targetAt = (
     const span = b.atMs - a.atMs;
     const f = span > 0 ? (renderMs - a.atMs) / span : 1;
     return {
-      metres: a.metres + (b.metres - a.metres) * f,
-      speedMps: nonNegative(a.speedMps + (b.speedMps - a.speedMps) * f),
+      metres: onRoute(a.metres + (b.metres - a.metres) * f, routeLengthM),
+      speedMps: velocityOf(a) + (velocityOf(b) - velocityOf(a)) * f,
     };
   }
   const last = samples[samples.length - 1]!;
-  const speed = nonNegative(last.speedMps);
+  const velocity = velocityOf(last);
   const ahead = Math.min(renderMs - last.atMs, Math.max(0, maxExtrapolationMs));
-  return { metres: last.metres + (speed * ahead) / 1000, speedMps: ahead < renderMs - last.atMs ? 0 : speed };
+  const metres = last.metres + (velocity * ahead) / 1000;
+  const held = onRoute(metres, routeLengthM);
+  // Past the cap, or held at the route's end (a basin turn, FR4), it is still.
+  return { metres: held, speedMps: ahead < renderMs - last.atMs || held !== metres ? 0 : velocity };
 };
 
-/** Advance the drawn boat to `nowMs`. Returns its drawn metres and speed. */
+/** #1418 FR7 — hold `wanted` to moves along `dir` from `prev`, at most `maxStep`. */
+const alongDir = (prev: number, wanted: number, dir: 1 | -1, maxStep: number): number =>
+  dir === 1 ? Math.min(prev + maxStep, Math.max(prev, wanted)) : Math.max(prev - maxStep, Math.min(prev, wanted));
+
+/**
+ * Advance the drawn boat to `nowMs`. Returns its drawn route position, its
+ * speed (never negative) and the way it is moving.
+ */
 export const stepTrack = (
   track: RemoteTrack,
   nowMs: number,
   maxExtrapolationMs: number = MAX_EXTRAPOLATION_MS,
-): { distanceM: number; speedMps: number } | null => {
-  const target = targetAt(track.samples, nowMs - INTERP_DELAY_MS, maxExtrapolationMs);
+  routeLengthM?: number,
+): { distanceM: number; speedMps: number; dir: 1 | -1 } | null => {
+  const target = targetAt(track.samples, nowMs - INTERP_DELAY_MS, maxExtrapolationMs, routeLengthM);
   if (!target) return null;
-  const prev = track.drawnM;
+  // #1418 FR7 — the newest sample says which way the boat may move.
+  const dir = track.samples[track.samples.length - 1]?.dir ?? 1;
+  const prev = track.drawnM === null ? null : onRoute(track.drawnM, routeLengthM);
   const dtMs = nowMs - track.drawnAtMs;
   if (prev === null || dtMs > FRAME_GAP_MS) {
-    const next = prev === null ? target.metres : Math.max(prev, target.metres);
+    const next = prev === null ? target.metres : alongDir(prev, target.metres, dir, Number.POSITIVE_INFINITY);
     track.drawnM = next;
     track.drawnAtMs = nowMs;
-    track.drawnSpeedMps = target.speedMps;
-    return { distanceM: next, speedMps: target.speedMps };
+    track.drawnSpeedMps = Math.abs(target.speedMps);
+    return { distanceM: next, speedMps: track.drawnSpeedMps, dir };
   }
-  if (dtMs <= 0) return { distanceM: prev, speedMps: track.drawnSpeedMps };
+  if (dtMs <= 0) return { distanceM: prev, speedMps: track.drawnSpeedMps, dir };
   const dt = dtMs / 1000;
   const predicted = prev + target.speedMps * dt;
   const err = target.metres - predicted;
   const big = Math.abs(err) > SMALL_ERROR_M;
   const rate = big ? err / (BLEND_MS / 1000) : Math.sign(err) * Math.min(Math.abs(err) / (BLEND_MS / 1000), SMALL_CORRECTION_MPS);
   const wanted = predicted + rate * dt;
-  const next = Math.min(prev + MAX_STEP_M, Math.max(prev, wanted));
+  const next = onRoute(alongDir(prev, wanted, dir, MAX_STEP_M), routeLengthM);
   track.drawnM = next;
   track.drawnAtMs = nowMs;
-  track.drawnSpeedMps = (next - prev) / dt;
-  return { distanceM: next, speedMps: track.drawnSpeedMps };
+  track.drawnSpeedMps = Math.abs(next - prev) / dt;
+  return { distanceM: next, speedMps: track.drawnSpeedMps, dir };
 };
 
 /**
@@ -126,7 +155,8 @@ export const stepTrack = (
 export const createRemoteSmoother = () => {
   const tracks = new Map<string, RemoteTrack>();
   return {
-    step(roster: readonly RemoteRower[], nowMs: number): RemoteRower[] {
+    /** `routeLengthM` keeps every boat on the route (#1418 FR3); omitted, no clamp. */
+    step(roster: readonly RemoteRower[], nowMs: number, routeLengthM?: number): RemoteRower[] {
       const seen = new Set<string>();
       const out = roster.map((r): RemoteRower => {
         seen.add(r.playerId);
@@ -135,8 +165,13 @@ export const createRemoteSmoother = () => {
           track = createRemoteTrack();
           tracks.set(r.playerId, track);
         }
-        addSample(track, { atMs: r.tReceived, metres: r.distanceM, speedMps: r.speedMps });
-        const drawn = stepTrack(track, nowMs, r.maxExtrapolationMs ?? MAX_EXTRAPOLATION_MS);
+        addSample(track, {
+          atMs: r.tReceived,
+          metres: r.distanceM,
+          speedMps: r.speedMps,
+          ...(r.dir === undefined ? {} : { dir: r.dir }),
+        });
+        const drawn = stepTrack(track, nowMs, r.maxExtrapolationMs ?? MAX_EXTRAPOLATION_MS, routeLengthM);
         if (!drawn) return r;
         // The drawn boat is already where it should be: no further reckoning.
         return { ...r, distanceM: drawn.distanceM, speedMps: drawn.speedMps, maxExtrapolationMs: 0 };
