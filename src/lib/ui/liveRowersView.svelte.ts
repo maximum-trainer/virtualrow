@@ -3,6 +3,7 @@
  * (FR2) from the roster the scene draws (FR6): the rows, each boat's colour
  * (the scene's own choice, RR-23 FR4) and a join/leave note (FR5).
  */
+import { untrack } from 'svelte';
 import type { RemoteRower } from '../adapters/presenceService';
 import { liveRowerRows, nextJoinLeaveNote, type LiveRowerRow, type LocalRower } from '../domain/liveRowerRows';
 import { srgbToLinear } from '../renderer/plan/crewPalette';
@@ -83,11 +84,17 @@ export class LiveRowersView {
     this.rows = next;
   }
 
-  /** Sample every second until the returned stop is called. */
+  /**
+   * Sample every second until the returned stop is called. The first sample
+   * runs untracked: the row page starts the view from an `$effect`, and a
+   * tracked tick would read the roster and this view's own `rows` and write
+   * them back, re-running that effect into itself on every roster change
+   * (`effect_update_depth_exceeded`, laptop run 15 Dec 2026).
+   */
   start(): () => void {
     const set = this.#opts.setInterval ?? ((fn, ms) => setInterval(fn, ms));
     const clear = this.#opts.clearInterval ?? ((h) => clearInterval(h));
-    this.tick();
+    untrack(() => this.tick());
     const handle = set(() => this.tick(), LIVE_ROWERS_TICK_MS);
     return () => clear(handle);
   }
