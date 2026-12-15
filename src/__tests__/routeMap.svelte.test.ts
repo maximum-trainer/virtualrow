@@ -115,6 +115,33 @@ describe('RouteMap.svelte', () => {
       expect(document.querySelector('.route-map')?.getAttribute('data-labels')).toBe('Start|Finish|Weeks Footbridge');
     });
 
+    // #1476 FR2 — a reverse start puts Start where the rower sets off.
+    const labelAt = (text: string) => {
+      const call = (ctx.fillText as unknown as { mock: { calls: unknown[][] } }).mock.calls.find((c) => c[0] === text);
+      return { x: Number(call?.[1]), y: Number(call?.[2]) };
+    };
+    it('#1476 FR2 — reverse swaps Start and Finish ends', () => {
+      const fwd = render(RouteMap, { route: route(LINE) });
+      const fStart = labelAt('Start');
+      const fFinish = labelAt('Finish');
+      fwd.unmount();
+      (ctx.fillText as unknown as { mockClear: () => void }).mockClear();
+      render(RouteMap, { route: route(LINE), direction: 'reverse' });
+      // Within a pixel: the projection's origin moves to the other end.
+      expect(Math.abs(labelAt('Start').x - fFinish.x)).toBeLessThan(1);
+      expect(Math.abs(labelAt('Start').y - fFinish.y)).toBeLessThan(1);
+      expect(Math.abs(labelAt('Finish').x - fStart.x)).toBeLessThan(1);
+      expect(document.querySelector('.route-map')?.getAttribute('data-direction')).toBe('reverse');
+    });
+
+    // #1476 D1 (Dan: heading-up) — LINE runs north-east; turned heading-up,
+    // Finish sits straight above Start.
+    it('#1476 D1 — heading-up turns the way of travel to point up', () => {
+      render(RouteMap, { route: route(LINE), highlightMode: true, progressPercent: 50, headingUp: true });
+      expect(labelAt('Finish').x).toBeCloseTo(labelAt('Start').x, 3);
+      expect(labelAt('Finish').y).toBeLessThan(labelAt('Start').y);
+    });
+
     it('draws the route line and start/end markers', () => {
       render(RouteMap, { route: route(LINE) });
       expect(ctx.clearRect).toHaveBeenCalled();
