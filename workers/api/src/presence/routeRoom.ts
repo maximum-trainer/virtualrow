@@ -20,6 +20,7 @@ import {
   MAX_ROUTE_ROOM_SIZE,
   presenceRoomStep,
   roomCount,
+  roomRoster,
   type RoomEvent,
   type RoomOutput,
   type RoomFrame,
@@ -64,6 +65,11 @@ export class RouteRoom {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    // #1425 (RR-27) FR1 — the read-only roster the route dialog lists.
+    if (request.method === 'GET' && url.pathname === '/roster') {
+      const nowMs = this.#now();
+      return Response.json({ serverNowMs: nowMs, rowers: roomRoster(this.#room().peers, nowMs, url.searchParams.get('exclude') ?? undefined) });
+    }
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Upgrade Required', { status: 426, headers: { Upgrade: 'websocket' } });
     }

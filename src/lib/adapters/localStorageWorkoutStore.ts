@@ -22,6 +22,7 @@
  * to IndexedDB, and the legacy key is removed (#1131 FR3). Idempotent: the
  * second call is a no-op.
  */
+import { countsForRecords } from '../domain/startAlongside';
 import { clearProgress } from './progressStore';
 import { Effect, Either } from 'effect';
 import type {
@@ -128,6 +129,7 @@ export function summaryOf(session: WorkoutSession): WorkoutSummary {
   }
   if (session.dragFactor !== undefined) summary.dragFactor = session.dragFactor;
   if (session.enrichmentSource !== undefined) summary.enrichmentSource = session.enrichmentSource;
+  if (session.startOffsetM !== undefined) summary.startOffsetM = session.startOffsetM;
   return summary;
 }
 
@@ -176,6 +178,7 @@ function sessionFromSummary(summary: WorkoutSummary): WorkoutSession {
   }
   if (summary.dragFactor !== undefined) session.dragFactor = summary.dragFactor;
   if (summary.enrichmentSource !== undefined) session.enrichmentSource = summary.enrichmentSource;
+  if (summary.startOffsetM !== undefined) session.startOffsetM = summary.startOffsetM;
   return session;
 }
 
@@ -225,6 +228,7 @@ function storableSummary(s: WorkoutSummary): WorkoutSummary {
   if (s.uploadedActivityId !== undefined) out.uploadedActivityId = s.uploadedActivityId;
   if (s.dragFactor !== undefined) out.dragFactor = s.dragFactor;
   if (s.enrichmentSource !== undefined) out.enrichmentSource = s.enrichmentSource;
+  if (typeof s.startOffsetM === 'number' && Number.isFinite(s.startOffsetM)) out.startOffsetM = s.startOffsetM;
   return out;
 }
 
@@ -266,6 +270,8 @@ export async function loadBestSessionOnRoute(
     (s) =>
       s.routeId === routeId &&
       s.id !== options.excludeId &&
+      // #1425 (RR-27) FR3 — a row begun part-way is no ghost for the course.
+      countsForRecords(s) &&
       !s.isActive &&
       !s.isGuest &&
       Number.isFinite(s.averagePace) &&

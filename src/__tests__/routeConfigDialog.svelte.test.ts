@@ -258,3 +258,54 @@ describe('RouteConfigDialog (#955)', () => {
     expect(queryByTestId('route-config-speed-mode')).toBeNull();
   });
 });
+
+// #1425 (RR-27) — who is rowing here now, and "Start alongside".
+describe('RouteConfigDialog live rowers (#1425 RR-27)', () => {
+  beforeEach(() => window.localStorage.clear());
+  const sam = { playerId: 'sam', name: 'Sam W', routeM: 2_300, dir: 1 as const, speedMps: 4, strokeRate: 24 };
+  const rideWith = (over: Record<string, unknown> = {}) =>
+    ({ ...stubRide(), startAlongside: vi.fn(() => true), challengeInProgress: null, ...over }) as unknown as RideSessionStore;
+
+  it('lists nobody and keeps the ordinary start without live rowers', () => {
+    const { queryByTestId, getByTestId } = render(RouteConfigDialog, defaultProps());
+    expect(queryByTestId('route-config-live-rowers')).toBeNull();
+    expect(getByTestId('route-config-dialog-start').textContent).toContain('Row this route');
+  });
+
+  it('lists each rower with position and pace, and starts alongside on a tap', async () => {
+    const ride = rideWith();
+    const onCommit = vi.fn();
+    const { getAllByTestId, getByTestId } = render(RouteConfigDialog, defaultProps({ ride, onCommit, liveRowers: [sam] }));
+    const row = getAllByTestId('route-config-live-rower')[0]!;
+    expect(row.textContent).toContain('Sam W');
+    expect(row.textContent).toContain('2.3 km along');
+    expect(row.textContent).toContain('2:05');
+    expect(getByTestId('route-config-live-rowers').textContent).toContain('does not count for route records');
+    await fireEvent.click(getByTestId('route-config-start-alongside'));
+    expect(ride.setDirection).toHaveBeenCalled();
+    expect(ride.startAlongside).toHaveBeenCalledWith(sam, 5_000);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a ?with= link chooses the rower, and the start button starts alongside them (FR5)', async () => {
+    const ride = rideWith();
+    const { getByTestId, getAllByTestId } = render(RouteConfigDialog, defaultProps({ ride, liveRowers: [sam], alongsideWith: 'sam' }));
+    expect(getAllByTestId('route-config-live-rower')[0]!.getAttribute('data-chosen')).toBe('true');
+    expect(getByTestId('route-config-dialog-start').textContent).toContain('Start alongside Sam W');
+    await fireEvent.click(getByTestId('route-config-dialog-start'));
+    expect(ride.startAlongside).toHaveBeenCalledWith(sam, 5_000);
+  });
+
+  it('a linked rower who has left starts an ordinary row', async () => {
+    const ride = rideWith();
+    const { getByTestId } = render(RouteConfigDialog, defaultProps({ ride, liveRowers: [sam], alongsideWith: 'gone' }));
+    await fireEvent.click(getByTestId('route-config-dialog-start'));
+    expect(ride.startAlongside).not.toHaveBeenCalled();
+  });
+
+  it('hides the list during a challenge (FR3)', () => {
+    const ride = rideWith({ challengeInProgress: { challengeName: 'C', courseDistanceMeters: 5000, results: [] } });
+    const { queryByTestId } = render(RouteConfigDialog, defaultProps({ ride, liveRowers: [sam] }));
+    expect(queryByTestId('route-config-live-rowers')).toBeNull();
+  });
+});

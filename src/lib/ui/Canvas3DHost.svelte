@@ -441,6 +441,7 @@
       style="left: {label.x}px; top: {label.y}px; opacity: {label.opacity};{label.colour ? ` border: 2px solid ${label.colour};` : ''}"
       data-colour={label.colour ?? null}
       data-text={label.text}
+      data-pinned={label.pinned ? 'true' : null}
       aria-hidden="true"
     >
       <!-- #1419 (RR-21) FR3 — the name, then the gap. -->

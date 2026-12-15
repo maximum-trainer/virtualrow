@@ -18,7 +18,7 @@ export interface ProgressOnFinishDeps {
 
 export async function progressForFinishedRow(
   userId: string,
-  session: Pick<WorkoutSession, 'id' | 'startTime' | 'samples' | 'distance'>,
+  session: Pick<WorkoutSession, 'id' | 'startTime' | 'samples' | 'distance' | 'startOffsetM'>,
   deps: ProgressOnFinishDeps,
 ): Promise<RowProgress> {
   const history = deps.loadSummaries(userId);

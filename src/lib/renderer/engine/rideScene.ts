@@ -96,7 +96,7 @@ import {
   placeBoat,
 } from './characterPlacement';
 import { createDistanceSmoother } from './distanceSmoother';
-import type { RideFrame } from './rideFrame';
+import { copyRideFrame, type RideFrame } from './rideFrame';
 import { RouteCurve } from '../math/curve';
 import {
   fleetWaterHalfWidth,
@@ -167,24 +167,6 @@ const emptyRideFrame = (): RideFrame => ({
   elapsedSeconds: 0,
   ghost: null,
 });
-
-/** #736 — copy every RideFrame field into `dst`, so a scratch frame can stand in for a spread. */
-const copyRideFrame = (dst: RideFrame, src: RideFrame): RideFrame => {
-  dst.paceSPer500 = src.paceSPer500;
-  dst.distanceMeters = src.distanceMeters;
-  dst.cadence = src.cadence;
-  dst.isPlaying = src.isPlaying;
-  dst.holdBoat = src.holdBoat;
-  dst.finished = src.finished;
-  dst.intensityFactor = src.intensityFactor;
-  dst.elapsedSeconds = src.elapsedSeconds;
-  dst.ghost = src.ghost;
-  dst.view = src.view;
-  dst.loop = src.loop;
-  dst.restYawRad = src.restYawRad; // #1139 FR3
-  dst.laneOffsetM = src.laneOffsetM; // #1404 FR1
-  return dst;
-};
 
 /**
  * Build the per-device scene on `device` and configure `canvas` to render

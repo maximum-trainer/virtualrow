@@ -17,6 +17,11 @@
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { authService } from '$lib/adapters/authService';
+  import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
+  import { PresenceRosterService } from '$lib/adapters/presenceRosterService';
+  import { RouteRosterStore } from '$lib/ui/routeRosterStore.svelte';
   import type { WaterRoute } from '$lib/types/index';
   import {
     externalDistanceNote,
@@ -89,6 +94,30 @@
 
   // The route whose config dialog is open (null when the dialog is closed).
   let dialogRoute = $state<WaterRoute | null>(null);
+  // #1425 (RR-27) FR1 — who is rowing the open route now, for "Start alongside".
+  // Signed in with "Row with others" on; read once as the dialog opens.
+  const rosterPort = new PresenceRosterService({ getAccessToken: () => authService.getAccessToken() });
+  const routeRoster = new RouteRosterStore({
+    port: rosterPort,
+    allowed: () => auth.user !== null && presenceOptInStore.isEnabled(),
+  });
+  $effect(() => {
+    void routeRoster.load(dialogRoute?.id ?? null);
+  });
+  // #1425 FR5 — `?route=<id>&with=<playerId>` opens that route's dialog with the rower chosen.
+  let dialogWith = $state<string | null>(null);
+  let linkOpened = false;
+  $effect(() => {
+    if (linkOpened) return;
+    const routeId = page.url.searchParams.get('route');
+    const withId = page.url.searchParams.get('with');
+    if (!routeId) return;
+    const linked = routes.listableRoutes.find((r) => r.id === routeId);
+    if (!linked) return;
+    linkOpened = true;
+    openConfigDialog(linked);
+    dialogWith = withId;
+  });
   let dialogDirection = $state<RouteDirection>('forward');
   let dialogSlotCount = $state<number>(1);
   // #1185 FR5 — the season the dialog shows under `Auto`, against this route.
@@ -160,11 +189,13 @@
 
   function closeDialog() {
     dialogRoute = null;
+    dialogWith = null;
   }
 
   function commitAndStart(route: WaterRoute) {
     routes.selectRoute(route);
     dialogRoute = null;
+    dialogWith = null;
     void goto(`${base}/`);
   }
 
@@ -277,6 +308,8 @@
         onSoundVolume={(volume) => session.setSoundVolume(volume)}
         showBackdrop={showAuthFeatures}
         personalPaceSPer500={personalPace}
+        liveRowers={routeRoster.rows}
+        alongsideWith={dialogWith}
         onCommit={commitAndStart}
         onClose={closeDialog}
       />

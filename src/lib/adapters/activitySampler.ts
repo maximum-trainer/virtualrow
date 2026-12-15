@@ -52,6 +52,7 @@ export class ActivitySampler {
    * route's last point and walks it backwards, so its GPS trace does too.
    */
   private startDirection: 1 | -1 = 1;
+  private startOffsetM = 0;
 
   /** Begin a new series. A route of fewer than two points yields samples with no position. */
   start(routeCoordinates: Coordinate[] = []): void {
@@ -79,6 +80,14 @@ export class ActivitySampler {
    */
   setReversibleActive(active: boolean): void {
     this.reversibleActive = active;
+  }
+
+  /**
+   * #1425 (RR-27) FR2 — a row begun part-way: the traversal metres already
+   * covered at its first stroke. Each sample's position is read that far on.
+   */
+  setStartOffset(offsetM: number): void {
+    this.startOffsetM = Number.isFinite(offsetM) && offsetM > 0 ? offsetM : 0;
   }
 
   /** Set the row's starting direction (#955): −1 walks the route from its end. */
@@ -114,7 +123,7 @@ export class ActivitySampler {
       averageDriveForce: raw.averageDriveForce,
       workPerStroke: raw.workPerStroke,
       strokeCount: reading.strokes,
-      ...this.positionAt(distance),
+      ...this.positionAt(distance + this.startOffsetM),
     });
   }
 

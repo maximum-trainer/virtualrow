@@ -191,3 +191,40 @@ describe('profile fields', () => {
     expect(res.status).toBe(413);
   });
 });
+
+// #1425 (RR-27) FR1 — GET /api/presence/roster/<routeId>: signed in only.
+describe('GET /api/presence/roster/<routeId> (#1425)', () => {
+  const withRoom = () => {
+    const asked: string[] = [];
+    const stub = { fetch: vi.fn(async (u: string) => { asked.push(u); return Response.json({ serverNowMs: 5, rowers: [] }); }) };
+    env = {
+      ...env,
+      PRESENCE_ID_KEY: btoa('k'.repeat(32)),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ROUTE_ROOM: { idFromName: (n: string) => n, get: () => stub } as any,
+    };
+    return asked;
+  };
+
+  it('refuses a rower who is not signed in', async () => {
+    withRoom();
+    const res = await call('/api/presence/roster/willowbrook');
+    expect(res.status).toBe(401);
+  });
+
+  it("asks the route's room, leaving the asker out", async () => {
+    const asked = withRoom();
+    const res = await call('/api/presence/roster/willowbrook', { token: 'tok-a' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ serverNowMs: 5, rowers: [] });
+    expect(asked).toHaveLength(1);
+    expect(new URL(asked[0]!).pathname).toBe('/roster');
+    expect(new URL(asked[0]!).searchParams.get('exclude')).toMatch(/.+/);
+  });
+
+  it('is off without presence configured, and refuses a bad route id', async () => {
+    expect((await call('/api/presence/roster/willowbrook', { token: 'tok-a' })).status).toBe(503);
+    withRoom();
+    expect((await call('/api/presence/roster/Bad_Id', { token: 'tok-a' })).status).toBe(404);
+  });
+});
