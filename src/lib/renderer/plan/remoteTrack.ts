@@ -8,7 +8,8 @@
  * offset, so two clients draw the same gap — FR4). The boat is drawn
  * `INTERP_DELAY_MS` in the past, between the two samples either side of that
  * time (FR2); past the newest sample it is extrapolated at the sample's speed
- * for at most `maxExtrapolationMs` (1.5 s, RR-03).
+ * for at most `maxExtrapolationMs` (1.5 s, RR-03), then held while its speed
+ * falls to 0 over the same again (#1421 RR-23 FR2, `glideAfter`).
  *
  * The drawn boat follows that target at the samples' speed and corrects any
  * position error (FR3): a large one is blended out over `BLEND_MS`, a small
@@ -99,11 +100,33 @@ export const targetAt = (
   }
   const last = samples[samples.length - 1]!;
   const velocity = velocityOf(last);
-  const ahead = Math.min(renderMs - last.atMs, Math.max(0, maxExtrapolationMs));
-  const metres = last.metres + (velocity * ahead) / 1000;
-  const held = onRoute(metres, routeLengthM);
-  // Past the cap, or held at the route's end (a basin turn, FR4), it is still.
-  return { metres: held, speedMps: ahead < renderMs - last.atMs || held !== metres ? 0 : velocity };
+  const glide = glideAfter(velocity, renderMs - last.atMs, maxExtrapolationMs);
+  const held = onRoute(last.metres + glide.metres, routeLengthM);
+  // Held at the route's end (a basin turn, #1418 FR4), it is still.
+  const atEnd =
+    routeLengthM !== undefined && routeLengthM > 0 && ((velocity > 0 && held >= routeLengthM) || (velocity < 0 && held <= 0));
+  return { metres: held, speedMps: atEnd ? 0 : glide.speedMps };
+};
+
+/**
+ * #1421 (RR-23) FR2 / #1400 (RR-03) FR3 — where a boat is reckoned `aheadMs`
+ * past its last sample at `velocity`: moving at that speed for `capMs`, then
+ * held there while its speed falls evenly to 0 over the next `capMs` (so its
+ * rower stops rowing a moment after the boat stops, not with a jolt). It is
+ * never drawn more than velocity × cap past its last word, however long the
+ * rower is silent. A cap of 0 means no reckoning: the boat stays put at the
+ * speed it was given.
+ */
+export const glideAfter = (
+  velocity: number,
+  aheadMs: number,
+  capMs: number = MAX_EXTRAPOLATION_MS,
+): { metres: number; speedMps: number } => {
+  const cap = Math.max(0, capMs);
+  const ahead = Math.max(0, aheadMs);
+  if (cap === 0) return { metres: 0, speedMps: velocity };
+  if (ahead <= cap) return { metres: (velocity * ahead) / 1000, speedMps: velocity };
+  return { metres: (velocity * cap) / 1000, speedMps: velocity * Math.max(0, 1 - (ahead - cap) / cap) };
 };
 
 /** #1418 FR7 — hold `wanted` to moves along `dir` from `prev`, at most `maxStep`. */
@@ -143,7 +166,9 @@ export const stepTrack = (
   const next = onRoute(alongDir(prev, wanted, dir, MAX_STEP_M), routeLengthM);
   track.drawnM = next;
   track.drawnAtMs = nowMs;
-  track.drawnSpeedMps = Math.abs(next - prev) / dt;
+  // Held in place (a silent rower past the cap), it reports the samples'
+  // slowing speed, so its rower eases off before it sits easy (#1421 FR2).
+  track.drawnSpeedMps = next === prev ? Math.abs(target.speedMps) : Math.abs(next - prev) / dt;
   return { distanceM: next, speedMps: track.drawnSpeedMps, dir };
 };
 

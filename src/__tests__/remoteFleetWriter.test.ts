@@ -48,7 +48,6 @@ const slot = (
   driveRatio: 0.4,
   tAnchorMs: 0,
   hasPhaseData: false,
-  useBillboard: false,
   appearanceKey: 0,
   easy: false,
 });

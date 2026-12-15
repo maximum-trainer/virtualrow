@@ -17,19 +17,9 @@
 import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
 import { remoteBoatTint, smoothRemoteRower, type SmoothedRemoteRower } from './remoteBoats';
 import { boatHexToRgba } from './crewPalette';
+import { cadenceForPace } from '../../domain/concept2';
 
 export const REMOTE_FLEET_CAPACITY = 20;
-
-/**
- * #1083 D3 — distance (metres along the route) past which a remote rower
- * drops from the full HD rig to a billboard sprite. The engine still
- * renders the hull everywhere; this threshold is only about the rower
- * mesh and its per-player stroke animation. Tuned to keep 20 rigs within
- * the medium-tier p95 budget and to match the ~60 m hero cone used for
- * HQ LOD elsewhere (#973); the local boat has its own LOD path and is
- * never affected by this.
- */
-export const REMOTE_ROWER_BILLBOARD_M = 60;
 
 /** #1083 D4 — default drive fraction when the publisher didn't send one. */
 export const DEFAULT_DRIVE_RATIO = 0.4;
@@ -39,6 +29,19 @@ const raceTint = (hex: string): readonly [number, number, number, number] => boa
 
 /** #1083 D4 — minimum stroke rate (spm) used for the free-run animation. */
 export const MIN_ANIMATION_STROKE_RATE_SPM = 14;
+
+/** #1421 (RR-23) FR3 — slower than this a rower sits easy: blades flat, no stroke. */
+export const SIT_EASY_BELOW_MPS = 0.3;
+
+/**
+ * #1421 FR3 — the rate a rower is drawn at: their own when they sent one of
+ * 14 spm or more, else the rate their speed implies (`cadenceForPace`).
+ */
+export const animationStrokeRate = (strokeRate: number | undefined, speedMps: number): number => {
+  if (strokeRate !== undefined && strokeRate >= MIN_ANIMATION_STROKE_RATE_SPM) return strokeRate;
+  const implied = speedMps > 0 ? cadenceForPace(500 / speedMps) : 0;
+  return implied >= MIN_ANIMATION_STROKE_RATE_SPM ? implied : MIN_ANIMATION_STROKE_RATE_SPM;
+};
 
 export interface RemoteBoatSlot {
   readonly playerId: string;
@@ -72,8 +75,6 @@ export interface RemoteBoatSlot {
   readonly tAnchorMs: number;
   /** #1083 D1 — true when the publisher sent phase data; false when running free. */
   readonly hasPhaseData: boolean;
-  /** #1083 D3 — true when the engine should draw a billboard instead of the HD rig. */
-  readonly useBillboard: boolean;
   /**
    * #1083 D2 — deterministic hash of `playerId`, 32-bit unsigned. The engine
    * uses this to pick a male/female/auto fallback kit when the publisher's
@@ -87,7 +88,12 @@ export interface RemoteBoatSlot {
   readonly appearance?: PresenceAppearance;
   /** #1143 / #1404 — race lane, sideways metres from the course line; unset = the live rower's own lane. */
   readonly laneOffsetM?: number;
-  /** #1407 (RR-10) FR6 — a race crew over the line sits easy: blades flat, no stroke cycle. */
+  /**
+   * Sits easy: blades flat on the water, no stroke cycle. A race crew over
+   * the line (#1407 RR-10 FR6), or any rower slower than `SIT_EASY_BELOW_MPS`
+   * (#1421 RR-23 FR3). Every slot is drawn with its rower, at every distance
+   * (#1421 FR1, the RR-10 FR5 rule).
+   */
   readonly easy: boolean;
   /** #1409 (RR-12) — the crew's race colour (`#RRGGBB`): the hull is painted in it. */
   readonly raceColour?: string;
@@ -104,8 +110,8 @@ export interface RemoteFleetPlan {
  *
  * Deterministic in `(rowers, localDistanceM, nowMs, routeLengthM)`:
  *   - `localDistanceM` is the local boat's route position, not its metres
- *     rowed (#1418 RR-20 FR5), so a reverse row or a return leg sorts and
- *     billboards by the real gap on the water.
+ *     rowed (#1418 RR-20 FR5), so a reverse row or a return leg sorts
+ *     by the real gap on the water.
  *   - Evicted ('gone') rowers are left out and reported as dropped.
  *   - The remaining rowers are sorted by proximity to `localDistanceM`
  *     (closest first) so the local rower's neighbours are drawn even
@@ -142,10 +148,7 @@ export const planRemoteBoatFleet = (
       continue;
     }
     const hasPhaseData = smoothed.strokePhase !== undefined;
-    const strokeRateSpm =
-      smoothed.strokeRate !== undefined && smoothed.strokeRate >= MIN_ANIMATION_STROKE_RATE_SPM
-        ? smoothed.strokeRate
-        : MIN_ANIMATION_STROKE_RATE_SPM;
+    const strokeRateSpm = animationStrokeRate(smoothed.strokeRate, smoothed.speedMps);
     const driveRatio = smoothed.driveRatio ?? DEFAULT_DRIVE_RATIO;
     const strokePhase = hasPhaseData ? smoothed.strokePhase! : deterministicPhaseSeed(smoothed.playerId);
     slots.push({
@@ -161,9 +164,7 @@ export const planRemoteBoatFleet = (
       driveRatio,
       tAnchorMs: nowMs - smoothed.ageMs,
       hasPhaseData,
-      // #1407 FR5 — a race opponent keeps its rower at every distance.
-      useBillboard: smoothed.alwaysRower !== true && visible[i]!.dist > REMOTE_ROWER_BILLBOARD_M,
-      easy: smoothed.finished === true,
+      easy: smoothed.finished === true || smoothed.speedMps < SIT_EASY_BELOW_MPS,
       appearanceKey: hashPlayerIdU32(smoothed.playerId),
       ...(smoothed.appearance === undefined ? {} : { appearance: smoothed.appearance }),
       ...(smoothed.laneOffsetM === undefined ? {} : { laneOffsetM: smoothed.laneOffsetM }),

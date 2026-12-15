@@ -62,8 +62,8 @@ describe('smoothRemoteRower (NFR2 property laws)', () => {
 
   it('#1418 FR3: a boat coming down the route is reckoned toward its start', () => {
     const r: RemoteRower = { playerId: 'a', displayName: 'a', routeId: 'r', distanceM: 4_700, speedMps: 4, dir: -1, tClient: 0, tReceived: 0 };
-    expect(smoothRemoteRower(r, 2_000, 5_000).distanceM).toBeCloseTo(4_692, 9);
-    expect(smoothRemoteRower({ ...r, distanceM: 2 }, 2_000, 5_000).distanceM).toBe(0);
+    expect(smoothRemoteRower(r, 1_000, 5_000).distanceM).toBeCloseTo(4_696, 9);
+    expect(smoothRemoteRower({ ...r, distanceM: 2 }, 1_000, 5_000).distanceM).toBe(0);
   });
 
   it('is idempotent: equal inputs → structurally equal outputs', () => {
@@ -151,6 +151,18 @@ describe('smoothRemoteRower (NFR2 property laws)', () => {
 });
 
 describe('#1400 (RR-03) race opponents', () => {
+  it('#1421 (RR-23) FR2 law: with no cap given, a live rower is never drawn more than speed × 1.5 s on, and slows to a stop by 3 s', () => {
+    fc.assert(
+      fc.property(arbRower, fc.integer({ min: 0, max: 600_000 }), (r, dt) => {
+        const out = smoothRemoteRower(r, r.tReceived + dt);
+        expect(out.distanceM - r.distanceM).toBeLessThanOrEqual(r.speedMps * 1.5 + 1e-9);
+        if (dt >= 3_000) expect(out.speedMps).toBe(0);
+        if (dt <= 1_500) expect(out.speedMps).toBe(r.speedMps);
+      }),
+      { seed: SEED, numRuns: NUM_RUNS },
+    );
+  });
+
   it('law: with a cap, extrapolation never adds more than speed × cap', () => {
     fc.assert(
       fc.property(arbRower, fc.integer({ min: 0, max: 5000 }), fc.integer({ min: 0, max: 600_000 }), (r, cap, dt) => {
