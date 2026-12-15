@@ -87,8 +87,7 @@ async function connect(
   routeId = 'willowbrook',
 ): Promise<FakeSocket> {
   const before = state.getWebSockets().length;
-  const result = await r.handleUpgrade(playerId, routeId);
-  if (result === 'full') throw new Error('unexpected: room full');
+  await r.handleUpgrade(playerId, routeId);
   const after = state.getWebSockets();
   expect(after.length).toBe(before + 1);
   return after[after.length - 1]!;
