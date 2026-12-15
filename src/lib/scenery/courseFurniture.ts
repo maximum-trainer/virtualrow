@@ -193,6 +193,15 @@ const GANTRY_LEG: SceneryModelId = 'a13-finish-gantry-leg';
  * depth (1.4 m, `sceneryFootprints`), so the stern rests against it.
  */
 export const STAKEBOAT_STERN_METRES = 4.1 + 0.7;
+/**
+ * #1458 — how far a floating kit model's origin sits above the water. The
+ * stake-boat GLB is centred on its 0.1 m deck with its floats hanging 0.4 m
+ * below it, so at the water line the deck was awash and the float tops were
+ * coplanar with the water: the platform read notched. Lifted 0.25 m, the
+ * floats ride through the surface and the deck stands 0.2 m clear.
+ */
+export const AFLOAT_ORIGIN_LIFT_METRES: Partial<Record<SceneryModelId, number>> = { [STAKEBOAT]: 0.25 };
+const afloatY = (id: SceneryModelId): number => WATER_SURFACE_Y + (AFLOAT_ORIGIN_LIFT_METRES[id] ?? 0);
 const GANTRY_BEAM: SceneryModelId = 'a14-finish-gantry-beam';
 
 /**
@@ -549,7 +558,8 @@ export const placeFurniture = ({
         id: f.id,
         position: [
           sample.position[0]! + px * sideSign * offset + sample.tangent[0]! * along,
-          0,
+          // #1458 — a floating model rides at its own waterline; buoys keep 0.
+          f.id in AFLOAT_ORIGIN_LIFT_METRES ? afloatY(f.id) : 0,
           sample.position[2]! + pz * sideSign * offset + sample.tangent[2]! * along,
         ],
         rotationY: tangentAngle,
@@ -667,7 +677,7 @@ export const placeFurniture = ({
       } else {
         centreOffset = (minCentre + maxCentre) / 2;
       }
-      posY = WATER_SURFACE_Y;
+      posY = afloatY(f.id);
       rotationY = tangentAngle + (f.rotationY ?? 0);
       // Inner face = centreOffset - radius, well inside the water.
       distanceToWaterlineMeters = centreOffset - radius - halfWidth;
