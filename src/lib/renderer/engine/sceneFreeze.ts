@@ -83,3 +83,14 @@ export const frozenStrokeCycle = (freeze: SceneFreeze | null, liveCycle: number)
  */
 export const frozenVelocity = (freeze: SceneFreeze | null, liveVelocity: number): number =>
   freeze ? 0 : liveVelocity;
+
+/**
+ * #438 AC3 — whether the camera snaps to this frame's target.
+ *
+ * A frozen clock gives the camera rig a time step of 0, so anything it eases
+ * (the view blend, the stage-aspect blend that sets the field of view) stays
+ * where the first frame left it: a view switch never arrives, and a first
+ * frame laid out before the HUD photographs the boat through a ~5x telephoto.
+ * A frozen scene therefore snaps every frame, as a seek does.
+ */
+export const cameraSnaps = (freeze: SceneFreeze | null, seeking: boolean): boolean => freeze !== null || seeking;
