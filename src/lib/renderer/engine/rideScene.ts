@@ -17,7 +17,7 @@
 
 /// <reference types="@webgpu/types" />
 
-import { frozenClock, frozenProgress, frozenVelocity, readSceneFreeze } from './sceneFreeze';
+import { cameraSnaps, frozenClock, frozenProgress, frozenVelocity, readSceneFreeze } from './sceneFreeze';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
 import {
   mat4LookAt,
@@ -1194,7 +1194,7 @@ export const createRideScene = async (
       // sculler's slide; other views ignore the field.
       strokePhase: phase,
       // A spec's seek teleports the boat; the camera goes with it.
-      snap: seekMeters !== null,
+      snap: cameraSnaps(freeze, seekMeters !== null),
     });
     const eye = cameraRig.applied.position;
     const target = cameraRig.applied.lookAt;
