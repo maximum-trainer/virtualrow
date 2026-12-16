@@ -9,6 +9,7 @@ import {
   LOCAL_PRESENCE_KEY,
   localPresencePort,
   localPresenceRoomOn,
+  testPresenceBaseUrl,
   pickPresenceCountsPort,
   pickPresencePort,
   presenceOptInSyncFor,
@@ -52,6 +53,13 @@ describe('sharedPresence', () => {
     expect(localPresenceRoomOn({ __TEST_LOCAL_PRESENCE: true }, storage(null))).toBe(false);
     expect(localPresenceRoomOn({ __PLAYWRIGHT_TESTING: true, __TEST_LOCAL_PRESENCE: true }, storage(null))).toBe(true);
     expect(localPresenceRoomOn({ __PLAYWRIGHT_TESTING: true, __TEST_LOCAL_PRESENCE: 'yes' }, null)).toBe(false);
+  });
+
+  it('#438 AC7: a spec can point presence at a Worker URL of its own, only under the test seams', () => {
+    expect(testPresenceBaseUrl({ __TEST_PRESENCE_BASE_URL: 'https://x.invalid' })).toBeNull();
+    expect(testPresenceBaseUrl({ __PLAYWRIGHT_TESTING: true })).toBeNull();
+    expect(testPresenceBaseUrl({ __PLAYWRIGHT_TESTING: true, __TEST_PRESENCE_BASE_URL: 7 })).toBeNull();
+    expect(testPresenceBaseUrl({ __PLAYWRIGHT_TESTING: true, __TEST_PRESENCE_BASE_URL: 'https://x.invalid' })).toBe('https://x.invalid');
   });
 
   it('#1424 FR2: with the local room the port joins without a Worker or a token', () => {

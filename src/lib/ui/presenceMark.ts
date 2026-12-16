@@ -6,6 +6,8 @@ import { MAX_ROUTE_ROOM_SIZE } from '../domain/presenceRoom';
 export interface PresenceMark {
   readonly tone: 'live' | 'pending' | 'blocked';
   readonly text: string;
+  /** #438 AC7 — the offline mark: the rower may put it away while it lasts. */
+  readonly dismissible?: boolean;
 }
 
 /** `others`: the live rowers this rower can see on the route. */
@@ -18,7 +20,9 @@ export const presenceMark = (status: PresenceStatus, others: number): PresenceMa
     case 'connecting':
       return { tone: 'pending', text: 'Connecting...' };
     case 'reconnecting':
-      return { tone: 'pending', text: 'Reconnecting...' };
+      // #438 AC7 — the Worker is out of reach: the row goes on, and this is
+      // the one sign of it.
+      return { tone: 'pending', text: 'Reconnecting...', dismissible: true };
     case 'full':
       return { tone: 'blocked', text: `Route full (${MAX_ROUTE_ROOM_SIZE} rowing)` };
     case 'replaced':
