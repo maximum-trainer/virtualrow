@@ -134,7 +134,10 @@ test('#1418 (RR-20) a reverse bot is drawn coming down the route', async ({ page
   const stop = pump([page]);
   try {
     // Publish once so the room knows where the rower is; the bot starts there.
-    await expect.poll(async () => (await look(page)).own ?? 0, { timeout: 20_000 }).toBeGreaterThan(5);
+    // Far enough out that a bot rowing down at 4 m/s is still short of the
+    // start line when the second look comes: from 8.7 m it reached 0 m in
+    // ~2 s and read "drawn at 0 then 0 m" (laptop run 8, 15 Dec 2026).
+    await expect.poll(async () => (await look(page)).own ?? 0, { timeout: 40_000 }).toBeGreaterThan(30);
     await page.evaluate(() => (document.querySelector('.btn-debug-toggle') as HTMLElement | null)?.click());
     await page.locator('.multiplayer-simulator-container .simulator-header').click();
     await page.getByTestId('presence-sim-count').fill('1');
