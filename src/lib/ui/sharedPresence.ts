@@ -44,6 +44,18 @@ export const localPresenceRoomOn = (
   return storage?.getItem(LOCAL_PRESENCE_KEY) === '1';
 };
 
+/**
+ * #438 AC7 — a spec's own Worker URL for the presence socket
+ * (`window.__TEST_PRESENCE_BASE_URL`), so it can block that Worker at the
+ * network and row on. Never in a production bundle.
+ */
+export const testPresenceBaseUrl = (win: unknown = globalThis.window): string | null => {
+  if (!DEBUG_TOOLS || !testSeamsEnabled(win) || typeof win !== 'object' || win === null) return null;
+  if (!('__TEST_PRESENCE_BASE_URL' in win)) return null;
+  const url = win.__TEST_PRESENCE_BASE_URL;
+  return typeof url === 'string' && url.length > 0 ? url : null;
+};
+
 let localRoom: LocalRouteRoom | undefined;
 
 /** The tab's one local room, made on first use; closed when the page goes. */
