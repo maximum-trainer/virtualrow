@@ -35,6 +35,16 @@ describe('#438 AC15 — d1.yml checks presence after the deploy', () => {
     expect(step).toMatch(/exit 1/);
   });
 
+  it('sends a full WebSocket handshake over HTTP/1.1, or the edge drops Upgrade and the Worker answers 426', () => {
+    const at = wf.indexOf('- name: Check the presence key is set');
+    const step = wf.slice(at, wf.indexOf('scheduled-healthcheck:'));
+    expect(step).toMatch(/--http1\.1/);
+    expect(step).toMatch(/-H "Connection: Upgrade"/);
+    expect(step).toMatch(/-H "Upgrade: websocket"/);
+    expect(step).toMatch(/-H "Sec-WebSocket-Version: 13"/);
+    expect(step).toMatch(/-H "Sec-WebSocket-Key: /);
+  });
+
   it('matches what the Worker answers: 503 presence-disabled without the key, before any sign-in', () => {
     const worker = readFileSync(join(process.cwd(), 'workers/api/src/worker.ts'), 'utf8');
     const ws = worker.slice(worker.indexOf("url.pathname.startsWith('/api/presence/ws/')"));
