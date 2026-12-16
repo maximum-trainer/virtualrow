@@ -59,7 +59,7 @@
   import { RemoteRowersStore } from '$lib/ui/remoteRowersStore.svelte';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
   import { presenceNameStore } from '$lib/adapters/presenceNameStore';
-  import { presenceDisplayName } from '$lib/domain/presenceName';
+  import { rowPresenceAuth } from '$lib/ui/rowPresenceAuth';
   import { LiveRowersView } from '$lib/ui/liveRowersView.svelte';
   import { liveRowerDots } from '$lib/ui/routeMapDraw';
   import type { RideLocalPresenceUpdate } from '$lib/ui/rideCanvas';
@@ -339,11 +339,12 @@
     if (typeof window === 'undefined') return null;
     return createPresencePublisher({
       service: presencePort,
-      auth: {
-        getAccessToken: () => auth.accessToken ?? null,
-        // #1419 (RR-21) FR1 — the name the rower chose; null shows as Guest.
-        getDisplayName: () => presenceDisplayName(presenceNameStore.get(), auth.user?.name ?? null),
-      },
+      // #438 AC7 — the token comes from the auth service, which refreshes it.
+      auth: rowPresenceAuth({
+        tokens: getServices().authService,
+        nameChoice: () => presenceNameStore.get(),
+        profileName: () => auth.user?.name,
+      }),
       optInGate: () => presenceOptInStore.isEnabled(),
       minIntervalMs: 500,
       // #1422 (RR-24) FR1 — the HUD's presence mark.
