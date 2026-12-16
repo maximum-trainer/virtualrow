@@ -214,6 +214,21 @@
         "caption": "Live rowers"
       },
       {
+        "file": "screenshot-race-regatta-canvas.png",
+        "alt": "A six-lane regatta 15 m in: five sculls in coloured lanes across the river, with the race standings, extra-high graphics",
+        "caption": "Regatta"
+      },
+      {
+        "file": "screenshot-race-start.png",
+        "alt": "Crews held on the start line at the stake-boats, red light and \"Attention\" called, high graphics",
+        "caption": "On the start"
+      },
+      {
+        "file": "screenshot-race-results.png",
+        "alt": "Results table of a 200 m regatta: place, crew, lane, time and gap, with your own row highlighted",
+        "caption": "Results"
+      },
+      {
         "file": "screenshot-activity.png",
         "alt": "Rowing screen with the live HUD: split, rate, power, heart rate and distance, high graphics",
         "caption": "Your numbers, live"
