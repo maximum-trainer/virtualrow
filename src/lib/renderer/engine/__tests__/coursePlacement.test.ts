@@ -67,6 +67,49 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  // #1459 — Hamburg: reed clumps and moored dinghies 15-18 m out near the
+  // finish of a 500 m regatta stood where lanes 1 and 6 (±15.1 m) row and
+  // their blades reach. A regatta keeps its lanes' water clear of them; the
+  // far bank, the water past the finish and a free row keep theirs.
+  it('#1459 — a regatta takes route GLBs off the water its lanes and blades use; a free row keeps them', () => {
+    const lanes = [-15.075, -9.045, -3.015, 3.015, 9.045, 15.075];
+    const glbs = [
+      {
+        id: 'e11-reed-bed-clump',
+        instances: [
+          { position: [-17.2, 0, -550], rotationY: 0, scale: 0.001 },
+          { position: [-18.3, 0, -10], rotationY: 0, scale: 0.001 },
+          { position: [-24, 0, -300], rotationY: 0, scale: 0.001 },
+          { position: [-17.2, 0, -900], rotationY: 0, scale: 0.001 },
+        ],
+      },
+      { id: 'f31-moored-dinghy', instances: [{ position: [15, 0.15, -489], rotationY: 0, scale: 0.001 }] },
+    ];
+    const opts = (raceCourse?: { distanceM: number; kind: 'regatta' | 'head'; laneCentresM?: number[] }) => ({
+      route: sceneryRoute({ sceneryGlbs: glbs }),
+      routeId: 'test-route',
+      ...(raceCourse ? { raceCourse } : {}),
+    });
+    const count = (c: ReturnType<typeof placeCourse>, id: string) => c.sceneryInstanceMats.get(id)?.length ?? 0;
+    const zs = (c: ReturnType<typeof placeCourse>, id: string) => (c.sceneryInstanceMats.get(id) ?? []).map((m) => m[14]);
+
+    const free = placeCourse(input({ opts: opts() }));
+    expect(count(free, 'e11-reed-bed-clump')).toBe(4);
+    expect(count(free, 'f31-moored-dinghy')).toBe(1);
+    releaseTelemetry();
+
+    const raced = placeCourse(input({ opts: opts({ distanceM: 500, kind: 'regatta', laneCentresM: lanes }) }));
+    // Kept: the far bank at 24 m, and the bank 400 m past the finish.
+    expect(zs(raced, 'e11-reed-bed-clump').sort((a, b) => a! - b!)).toEqual([-900, -300]);
+    expect(count(raced, 'f31-moored-dinghy')).toBe(0);
+    releaseTelemetry();
+
+    // A head race has no lanes side by side: nothing is taken out.
+    const head = placeCourse(input({ opts: opts({ distanceM: 500, kind: 'head' }) }));
+    expect(count(head, 'e11-reed-bed-clump')).toBe(4);
+    releaseTelemetry();
+  });
+
   it('registers every course model, and places the finish tower on a plain course', () => {
     const course = placeCourse(input());
     for (const id of COURSE_FURNITURE_MODELS) expect(course.sceneryInstanceMats.has(id)).toBe(true);

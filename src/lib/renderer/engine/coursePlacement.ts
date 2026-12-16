@@ -30,6 +30,7 @@ import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements'
 import type { Crossing } from '../../utils/bridgeCrossings';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
+import { raceLaneWater } from '../../scenery/raceLaneWater';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
@@ -321,6 +322,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     courseFurnitureInstanceMats.set(id, [...(courseFurnitureInstanceMats.get(id) ?? []), ...mats]);
   }
   const routeGlbInstanceMats = new Map<string, Mat4[]>();
+  // #1459 — a regatta's lanes and their blades row clear of route scenery.
+  const onRaceLanes = raceLaneWater(routeCurve, opts.raceCourse, totalDistanceMeters);
   for (const group of sceneryGlbList) {
     const mats: Mat4[] = [];
     // #742 FR3 — bridges and buoys belong on the water; any other model
@@ -337,6 +340,10 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
         * Math.max(inst.scaleXZ?.[0] ?? inst.scale, inst.scaleXZ?.[1] ?? inst.scale) / ASSET_SCALE;
       if (!onWaterByDesign && onRamps(inst.position[0], inst.position[2], rampMargin)) {
         rejectedOnRamps += 1;
+        continue;
+      }
+      if (!onWaterByDesign && onRaceLanes?.(inst.position[0], inst.position[2], rampMargin)) {
+        rejectedOnWater += 1;
         continue;
       }
       const trs = mat4();
