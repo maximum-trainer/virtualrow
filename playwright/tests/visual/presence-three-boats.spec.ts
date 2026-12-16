@@ -43,9 +43,18 @@ const HUD_SELECTORS = [
   '.place-caption',
   '.workout-block-panel',
   '.workout-block-card',
+  // The name-and-gap tags over the boats: DOM text, not the canvas.
+  '.ghost-label',
+  '.remote-rower-label',
 ] as const;
 /** Bots further along or behind than this would fall out of the high view. */
 const NEAR_METRES = 12;
+/**
+ * The high view's reach either side of the course line at these distances:
+ * the lane -24 m boat sits at the frame's edge on the laptop (16 Dec), so a
+ * lane further out would fall out of the shot.
+ */
+const MAX_LANE_METRES = 24;
 const SETTLE_MS = 8_000;
 
 interface Fleet {
@@ -103,6 +112,7 @@ test('#438 AC3 one local and two remote boats on the ride canvas', async ({ page
   expect(members).toHaveLength(2);
   for (const m of members) expect(Math.abs(m.distanceMeters - (own ?? 0)), `${m.id} beside the rower`).toBeLessThan(NEAR_METRES);
   for (const m of members) expect(Math.abs(m.laneMeters), `${m.id} lane`).toBeGreaterThan(2);
+  for (const m of members) expect(Math.abs(m.laneMeters), `${m.id} lane inside the high view`).toBeLessThanOrEqual(MAX_LANE_METRES);
   expect(members[0]!.laneMeters).not.toBe(members[1]!.laneMeters);
 
   await page.evaluate((selectors) => {
