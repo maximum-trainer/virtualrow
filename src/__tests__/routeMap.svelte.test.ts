@@ -134,6 +134,21 @@ describe('RouteMap.svelte', () => {
       expect(document.querySelector('.route-map')?.getAttribute('data-direction')).toBe('reverse');
     });
 
+    it('#1476 FR6 — exposes the rowed start and the marker, from the reverse start in reverse', () => {
+      render(RouteMap, { route: route(LINE), direction: 'reverse', progressPercent: 40 });
+      const el = document.querySelector('.route-map');
+      expect(el?.getAttribute('data-start')).toBe('51.52000,-0.08000');
+      // 40 % of 3 points = index 1, counted from the reverse start.
+      expect(el?.getAttribute('data-marker')).toBe('51.51000,-0.09000');
+    });
+
+    it('#1476 FR6 — no marker before the row starts', () => {
+      render(RouteMap, { route: route(LINE) });
+      const el = document.querySelector('.route-map');
+      expect(el?.getAttribute('data-start')).toBe('51.50000,-0.10000');
+      expect(el?.hasAttribute('data-marker')).toBe(false);
+    });
+
     // #1476 D1 (Dan: heading-up) — LINE runs north-east; turned heading-up,
     // Finish sits straight above Start.
     it('#1476 D1 — heading-up turns the way of travel to point up', () => {
