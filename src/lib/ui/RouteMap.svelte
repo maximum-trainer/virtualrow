@@ -19,7 +19,7 @@
 -->
 <script lang="ts">
   import { latLngToMeters } from '../utils/geoUtils';
-  import { drawRouteMap, type RouteMapDot } from './routeMapDraw';
+  import { drawRouteMap, progressIndex, type RouteMapDot } from './routeMapDraw';
   import type { WaterRoute } from '../types/index';
   import type { NamedPlace } from '../scenery/namedPlaces';
   import { directedRoute, type Direction } from '../domain/directedRoute';
@@ -95,6 +95,17 @@
     const placePoints = places.map((p) => ({ ...toMetres(p), name: p.name }));
 
     return { points: meterPoints, bounds: { minX, maxX, minY, maxY, width, height }, landLegs, placePoints };
+  });
+
+  // #1476 FR6 — the rowed start and the rower's marker as lat,lng, so a
+  // spec can check both sit at the reverse start without reading pixels.
+  const latLng = (c: { lat: number; lng: number } | undefined) => (c ? `${c.lat.toFixed(5)},${c.lng.toFixed(5)}` : null);
+  const ends = $derived.by(() => {
+    const coords = route?.coordinates ?? [];
+    if (coords.length < 2) return { start: null, marker: null };
+    const rowed = directedRoute({ coordinates: coords, landCrossings: route.landCrossings }, direction).coordinates;
+    const at = progressIndex(progressPercent, rowed.length);
+    return { start: latLng(rowed[0]), marker: at > 0 ? latLng(rowed[at]) : null };
   });
 
   // #1476 D1 — heading-up: everything turns about the route's centre so the
@@ -177,7 +188,7 @@
 </script>
 
 <div class={`route-map-container ${highlightMode ? 'highlight-mode' : ''}`}>
-  <div class="route-map" data-labels={drawnLabels.join('|')} data-direction={direction} data-heading-up={headingUp ? 'true' : null}>
+  <div class="route-map" data-labels={drawnLabels.join('|')} data-direction={direction} data-heading-up={headingUp ? 'true' : null} data-start={ends.start} data-marker={ends.marker}>
     <canvas bind:this={canvas} style="width: 100%; height: 100%;"></canvas>
   </div>
 </div>

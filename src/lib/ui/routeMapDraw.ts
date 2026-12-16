@@ -224,6 +224,13 @@ const marker = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
 };
 
 /**
+ * Index of the rower's marker for `progress` (0-100) on a route of `count`
+ * points; 0 means no marker. #1476 FR6: `RouteMap` exposes the same point.
+ */
+export const progressIndex = (progress: number | undefined, count: number): number =>
+  progress !== undefined && progress > 0 && count > 1 ? Math.min(Math.floor((progress / 100) * count), count - 1) : 0;
+
+/**
  * Draw the whole map. Returns the text labels drawn (start/finish), so the
  * component can expose them to tests; a route with < 2 points draws nothing.
  */
@@ -253,10 +260,7 @@ export const drawRouteMap = (ctx: CanvasRenderingContext2D, input: RouteMapDrawI
   strokeLine(ctx, ROUTE_MAP_COLOURS.water, water);
 
   // Route line, split at the rower's progress when there is any.
-  const splitIndex =
-    progress !== undefined && progress > 0
-      ? Math.min(Math.floor((progress / 100) * points.length), last)
-      : 0;
+  const splitIndex = progressIndex(progress, points.length);
   if (splitIndex > 0) {
     tracePath(ctx, px, 0, splitIndex);
     strokeLine(ctx, ROUTE_MAP_COLOURS.completed, 4);
