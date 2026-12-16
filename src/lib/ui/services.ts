@@ -31,7 +31,7 @@ import { demoWorkoutService } from '../adapters/demoWorkoutService';
 import { challengesService } from '../adapters/challengesService';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../deployEnv';
 import { readApiBaseUrl } from '../adapters/apiBaseUrl';
-import { localPresenceRoomOn, pickPresenceCountsPort, pickPresencePort, sharedLocalRouteRoom } from './sharedPresence';
+import { localPresenceRoomOn, pickPresenceCountsPort, pickPresencePort, sharedLocalRouteRoom, testPresenceBaseUrl } from './sharedPresence';
 
 /**
  * Pick the {@link RowerTargetPort} implementation for a given rower source
@@ -70,6 +70,6 @@ export const defaultServices: Services = {
   demoWorkoutService,
   challengesService,
   // #1416 (RR-18) FR1 — live presence over the Worker when there is one.
-  presenceService: pickPresencePort(apiBaseUrl, DEBUG_TOOLS && localPresenceRoomOn() ? sharedLocalRouteRoom() : null),
+  presenceService: pickPresencePort(apiBaseUrl ?? testPresenceBaseUrl(), DEBUG_TOOLS && localPresenceRoomOn() ? sharedLocalRouteRoom() : null),
   ...(presenceCounts ? { presenceCountsService: presenceCounts } : {}),
 };

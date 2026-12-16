@@ -18,6 +18,15 @@ describe('presenceMark (#1422 FR1)', () => {
   });
 });
 
+describe('presenceMark — #438 AC7 offline indicator', () => {
+  it('lets the rower dismiss the offline (reconnecting) mark, and only that one', () => {
+    expect(presenceMark('reconnecting', 0)?.dismissible).toBe(true);
+    for (const s of ['live', 'connecting', 'full', 'replaced', 'signed-out'] as const) {
+      expect(presenceMark(s, 0)?.dismissible ?? false).toBe(false);
+    }
+  });
+});
+
 describe('presenceRowState (#1422 FR6)', () => {
   it('finished wins, then paused, then held at the start', () => {
     expect(presenceRowState({ finished: true, paused: true, held: true })).toBe('finished');

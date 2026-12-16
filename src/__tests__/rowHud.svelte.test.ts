@@ -243,6 +243,26 @@ describe('RowHud on-water chip (#1145)', () => {
     expect(mark?.getAttribute('data-tone')).toBe('live');
   });
 
+  // #438 AC7 — with the Worker unreachable the row goes on; one offline mark
+  // says so, and the rower can put it away.
+  it('#438 AC7: one dismissible offline mark that stays away while still offline, and comes back after', async () => {
+    const offline = { tone: 'pending' as const, text: 'Reconnecting...', dismissible: true };
+    const hud = render(RowHud, props({ presence: offline }));
+    expect(hud.container.querySelectorAll('[data-testid="row-hud-presence"]')).toHaveLength(1);
+    const dismiss = hud.getByTestId('row-hud-presence-dismiss');
+    await fireEvent.click(dismiss);
+    expect(hud.queryByTestId('row-hud-presence')).toBeNull();
+    // Still offline on the next update: stays dismissed.
+    await hud.rerender(props({ presence: { ...offline } }));
+    expect(hud.queryByTestId('row-hud-presence')).toBeNull();
+    // Back online, then offline again: a new mark.
+    await hud.rerender(props({ presence: { tone: 'live', text: 'Live' } }));
+    expect(hud.getByTestId('row-hud-presence').textContent?.trim()).toBe('Live');
+    expect(hud.queryByTestId('row-hud-presence-dismiss')).toBeNull();
+    await hud.rerender(props({ presence: offline }));
+    expect(hud.getByTestId('row-hud-presence')).toBeTruthy();
+  });
+
   // #1420 (RR-22) — the "On this route" tile sits in the HUD.
   it('shows the on-route tile and a join note when other rowers are here', () => {
     const row = { playerId: 'p1', name: 'Sam W', routeM: 10, aheadM: 35, opposite: false, splitSPer500: 120, strokeRate: 24, closing: null, stale: false };
