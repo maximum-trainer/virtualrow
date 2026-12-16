@@ -1,5 +1,5 @@
 // #438 AC3 (FR4) — a ride-canvas baseline with one local and two remote
-// boats: the remote boats are drawn distinct from the local one and lie
+// boats, seen from the high camera: the remote boats are drawn distinct from the local one and lie
 // along the route, as the boat beside them does.
 //
 // Free-row presence through the browser's local room (`__TEST_LOCAL_PRESENCE`,
@@ -39,7 +39,13 @@ const HUD_SELECTORS = [
   '.race-callout',
   '.btn-debug-toggle',
   '.activity-demo-badge',
+  '.activity-map-overlay',
+  '.place-caption',
+  '.workout-block-panel',
+  '.workout-block-card',
 ] as const;
+/** Bots further along or behind than this would fall out of the high view. */
+const NEAR_METRES = 12;
 const SETTLE_MS = 8_000;
 
 interface Fleet {
@@ -65,7 +71,8 @@ test('#438 AC3 one local and two remote boats on the ride canvas', async ({ page
     w.__ROWER3D_FREEZE = freeze;
     w.__TEST_LOCAL_PRESENCE = true;
     localStorage.setItem('virtualrow:presence-opt-in', 'true');
-    localStorage.setItem('virtualrow:camera-view', 'chase');
+    // The high camera frames the lanes either side; chase sees only our own boat.
+    localStorage.setItem('virtualrow:camera-view', 'high');
   }, { progress: FREEZE.progress, time: FREEZE.time });
 
   await startDemoRide(page);
@@ -91,8 +98,10 @@ test('#438 AC3 one local and two remote boats on the ride canvas', async ({ page
     await page.waitForTimeout(250);
   }
   // Each remote boat has a lane of its own, off the local boat's (lane 0).
-  const { members } = await fleet(page);
+  const { own, members } = await fleet(page);
+  test.info().annotations.push({ type: 'fleet', description: JSON.stringify({ own, members }) });
   expect(members).toHaveLength(2);
+  for (const m of members) expect(Math.abs(m.distanceMeters - (own ?? 0)), `${m.id} beside the rower`).toBeLessThan(NEAR_METRES);
   for (const m of members) expect(Math.abs(m.laneMeters), `${m.id} lane`).toBeGreaterThan(2);
   expect(members[0]!.laneMeters).not.toBe(members[1]!.laneMeters);
 
