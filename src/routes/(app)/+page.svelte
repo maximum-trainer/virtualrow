@@ -47,6 +47,9 @@
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import { readPersistedDirection } from '$lib/ui/routeDirectionStore';
   import { startButtonState } from '$lib/ui/startButtonState';
+  import RaceInHandBanner from '$lib/ui/RaceInHandBanner.svelte';
+  import { raceInHand } from '$lib/ui/raceInHand';
+  import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
 
   const auth = getAuth();
   const services = getServices();
@@ -76,12 +79,28 @@
   });
   const session = getSessionStore();
   const deepLink = getDeepLink();
+  // #1510 UX-02 — a race the rower is entered in shows here, and Start takes
+  // the rower to its start line.
+  const race = sharedRaceStore();
+  const raceId = $derived(race.race?.id ?? null);
+  const inRace = $derived(
+    raceInHand({
+      race: race.race,
+      state: race.state,
+      entered: race.entered,
+      myCrewDone: race.myCrewDone,
+      started: race.started,
+      countdownSeconds: race.countdownSeconds,
+      onWater: false,
+    }) !== null,
+  );
   // #1509 UX-01 — heart rate is optional; only the rowing machine gates Start.
   const startButton = $derived(
     startButtonState({
       rowerConnected: session.selectedRowerConnected,
       hrConnected: session.hrConnected,
       rowerLabel: session.activeRowerLabel,
+      inRace,
     }),
   );
 
@@ -214,6 +233,9 @@
         </div>
       </div>
       <div class="route-details-panel">
+        {#if raceId}
+          <RaceInHandBanner store={race} lobbyHref={`${base}/race?id=${encodeURIComponent(raceId)}`} />
+        {/if}
         {#if deepLink.status.kind !== 'idle' && deepLink.status.kind !== 'loaded'}
           <div
             class="rownative-handoff-banner rownative-handoff-banner--{deepLink.status.kind}"

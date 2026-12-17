@@ -92,11 +92,22 @@ for (const route of ROUTES) {
     await expect(entries).toHaveCount(bots + 1);
     await expect(page.getByTestId('race-entries')).toContainText('Lobby Sculler');
 
+    // #1510 UX-02 — on the Row screen the race shows, and the way back.
+    await page.locator('.nav-tab', { hasText: /^\s*Row\s*$/ }).click();
+    await expect(page.getByTestId('race-in-hand')).toContainText('Regatta · 1,000 m');
+    await expect(page.getByTestId('race-in-hand-status')).toHaveText('Waiting for the host');
+    await expect(page.locator('.btn-start-workout')).toHaveText(/Connect PM5 First/);
+    await page.getByTestId('race-in-hand-lobby').click();
+    await expect(page.getByTestId('race-lobby')).toBeVisible();
+
     // The host calls the start; "Go" sends everyone to the water.
     await expect(page.getByTestId('race-start')).toBeEnabled({ timeout: 15_000 });
     await page.getByTestId('race-start').click();
     await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
     await expect(page.locator('.route-map-info-overlay h2')).toContainText(route.name);
+    // #1510 FR4 — the call to the start is not run unseen.
+    await expect(page.getByTestId('race-in-hand-status')).toHaveText(/Go to the start: \d+ s|Racing/);
+    await expect(page.getByTestId('race-in-hand-hint')).toHaveText('Start your row now to make the start.');
     await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLElement | null)?.click());
     await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
 
