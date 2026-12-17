@@ -35,7 +35,9 @@ const DOMAIN = 'src/lib/domain';
  * (and add the new names to mutation.yml; mutationShards.test.ts checks).
  */
 const GROUPS = {
-  'plan-a-b': { dir: PLAN, first: /^[a-b]/, parts: 7 }, // ~240 min
+  // bankStrip.ts alone ran past the hour (17 Dec): it has shards of its own,
+  // by line range (SPLIT_BY_LINES).
+  'plan-a-b': { dir: PLAN, first: /^[a-b]/, parts: 6 }, // ~240 min
   'plan-c-f': { dir: PLAN, first: /^[c-f]/, parts: 3 }, // ~75 min
   'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 2 }, // ~62 min
   'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 2 }, // 45 min
@@ -74,6 +76,15 @@ const cut = (files, parts) => {
   return out;
 };
 
+/** Files too slow for one shard: mutated in line ranges (`path:from-to`). */
+const SPLIT_BY_LINES = { [`${PLAN}/bankStrip.ts`]: 3 };
+
+const byLines = (file, parts) => {
+  const lines = linesOf(file);
+  const step = Math.ceil(lines / parts);
+  return Array.from({ length: parts }, (_, i) => `${file}:${i * step + 1}-${Math.min(lines, (i + 1) * step)}`);
+};
+
 /** Physics-adjacent helper, FIT encoder, Effect adapter (#588, #892). */
 const HELPERS = [
   'src/lib/renderer/engine/distanceSmoother.ts',
@@ -88,10 +99,16 @@ export const MUTATION_SHARDS = (() => {
   for (const [name, g] of Object.entries(GROUPS)) {
     // Top-level files by first letter; files in sub-folders go to the group
     // that owns the folder's first letter.
-    const files = sourcesUnder(g.dir).filter((f) => g.first.test(f.slice(g.dir.length + 1)));
+    const files = sourcesUnder(g.dir).filter((f) => g.first.test(f.slice(g.dir.length + 1)) && !(f in SPLIT_BY_LINES));
     const pieces = cut(files, g.parts);
     pieces.forEach((piece, i) => {
       shards[g.parts === 1 ? name : `${name}-${i + 1}`] = piece;
+    });
+  }
+  for (const [file, parts] of Object.entries(SPLIT_BY_LINES)) {
+    const stem = file.split('/').pop().replace(/\.ts$/, '').toLowerCase();
+    byLines(file, parts).forEach((range, i) => {
+      shards[`${stem}-${i + 1}`] = [range];
     });
   }
   return shards;
@@ -104,12 +121,15 @@ const mutateScope = (shard) => {
   return files;
 };
 
+/** The whole scope's breaking score (#588 AC4), also read by scripts/mutation-score.mjs. */
+export const MUTATION_BREAK = 60;
+
 const shardSuffix = process.env.STRYKER_SHARD ? `-${process.env.STRYKER_SHARD}` : '';
 
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   packageManager: 'npm',
-  reporters: ['html', 'clear-text', 'progress'],
+  reporters: ['html', 'json', 'clear-text', 'progress'],
   testRunner: 'vitest',
   // The vitest runner picks up `vitest.config.ts` on its own; nothing to
   // forward here.
@@ -137,7 +157,13 @@ export default {
   thresholds: {
     high: 90,
     low: 70,
-    break: 60,
+    // A shard is a slice, not the scope: the 60% gate is on the whole scope's
+    // score, summed from every shard's JSON report by the `score` job in
+    // mutation.yml (scripts/mutation-score.mjs). One run (unset) gates itself.
+    break: shardSuffix ? null : MUTATION_BREAK,
+  },
+  jsonReporter: {
+    fileName: `reports/mutation/mutation${shardSuffix}.json`,
   },
   htmlReporter: {
     fileName: `reports/mutation/mutation${shardSuffix}.html`,
