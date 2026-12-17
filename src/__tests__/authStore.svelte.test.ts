@@ -120,3 +120,41 @@ describe('AuthStore', () => {
     expect(store.authErrorClass).toBeNull();
   });
 });
+
+// #1515 (UX-07) FR2 — signing in from a page returns to that page, query included.
+describe('AuthStore — the return path (#1515 UX-07 FR2)', () => {
+  afterEach(() => {
+    setUrl('');
+    sessionStorage.clear();
+  });
+
+  it('remembers the page, query string included, and hands it back after the callback', async () => {
+    window.history.replaceState({}, '', '/virtualrow/app/race?id=abc-123');
+    const service = stubAuth({ handleCallback: vi.fn(async () => USER) });
+    const store = new AuthStore(service);
+    await store.login();
+    expect(service.startLogin).toHaveBeenCalledOnce();
+    // intervals.icu sends the rower back to the app root with the code.
+    window.history.replaceState({}, '', '/virtualrow/app/?code=abc&state=xyz');
+    const back = new AuthStore(service);
+    back.init();
+    await vi.waitFor(() => expect(back.isLoading).toBe(false));
+    expect(back.returnTo).toBe('/virtualrow/app/race?id=abc-123');
+  });
+
+  it('gives nothing back when the sign-in failed, or for an unsafe path', async () => {
+    sessionStorage.setItem('vr_auth_return_to', '/virtualrow/app/race?id=1');
+    setUrl('?code=abc&state=xyz');
+    const failed = new AuthStore(stubAuth({ handleCallback: vi.fn(async () => null) }));
+    failed.init();
+    await vi.waitFor(() => expect(failed.isLoading).toBe(false));
+    expect(failed.returnTo).toBeNull();
+
+    sessionStorage.setItem('vr_auth_return_to', '//evil.example/x');
+    setUrl('?code=abc&state=xyz');
+    const store = new AuthStore(stubAuth({ handleCallback: vi.fn(async () => USER) }));
+    store.init();
+    await vi.waitFor(() => expect(store.isLoading).toBe(false));
+    expect(store.returnTo).toBeNull();
+  });
+});

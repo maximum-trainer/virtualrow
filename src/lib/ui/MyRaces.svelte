@@ -4,6 +4,7 @@
   links to its results table (#1403). 50 a page, with "Show more".
 -->
 <script lang="ts">
+  import SignInPrompt from './SignInPrompt.svelte';
   import { Effect, Either } from 'effect';
   import { toTenths } from '../domain/race';
   import type { MyRace, MyRacesClient } from '../adapters/myRacesClient';
@@ -11,6 +12,8 @@
   import { raceErrorMessage } from './raceStore.svelte';
 
   interface Props {
+    /** #1515 (UX-07) FR1 — the header's sign-in, from the page. */
+    onSignIn?: (() => void) | undefined;
     client: MyRacesClient | null;
     signedIn: boolean;
     onOpenRace: (raceId: string) => void;
@@ -18,7 +21,7 @@
     raceHref?: string | undefined;
   }
 
-  let { client, signedIn, onOpenRace, raceHref }: Props = $props();
+  let { onSignIn, client, signedIn, onOpenRace, raceHref }: Props = $props();
 
   let races = $state<MyRace[]>([]);
   let nextPage = $state<number | null>(null);
@@ -65,7 +68,13 @@
   {#if !client}
     <p class="my-races-note" data-testid="my-races-unavailable">Racing needs the VirtualRow server, which this build does not have.</p>
   {:else if !signedIn}
-    <p class="my-races-note" data-testid="my-races-sign-in">Sign in with intervals.icu to see your races.</p>
+    <!-- #1515 (UX-07) FR1 -->
+    <SignInPrompt
+      title="Your races"
+      lines={['Every race you row is listed here once it is over: place, time and the full results.', 'Sign in with intervals.icu to see your races.']}
+      testid="my-races-sign-in"
+      onSignIn={() => onSignIn?.()}
+    />
   {:else if loaded && races.length === 0 && !error}
     <p class="my-races-note" data-testid="my-races-empty">No races yet. Races you row appear here once they are over.</p>
   {:else if races.length > 0}
