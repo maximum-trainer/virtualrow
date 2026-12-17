@@ -8,6 +8,7 @@
   Playwright selectors keep resolving.
 -->
 <script lang="ts">
+  import { isOutlineFailure, overviewBasemap } from './overviewBasemap';
   import type { WaterRoute, Coordinate } from '../types/index';
   import { routeCentroid } from '../utils/routeCentroid';
   import {
@@ -65,8 +66,14 @@
     offlineBasemap = false,
   }: Props = $props();
 
+  // #1519 (UX-11) FR3 — outlines that cannot load hand over to the online tiles.
+  let outlinesFailed = $state(false);
   const bundledBasemap = $derived(
-    offlineBasemap || (typeof navigator !== 'undefined' && navigator.onLine === false),
+    overviewBasemap({
+      preferOutlines: offlineBasemap,
+      online: typeof navigator === 'undefined' || navigator.onLine !== false,
+      outlinesFailed,
+    }) === 'outlines',
   );
 
   let chooser = $state<{ members: ChooserMember[]; lat: number; lng: number } | null>(null);
@@ -154,7 +161,14 @@
 
     (async () => {
       try {
-        const maplibre = (await import('maplibre-gl')) as unknown as {
+        // #1519 (UX-11) FR2 — MapLibre 6 finds its worker next to its own
+        // module, which the bundle moves; point it at the emitted worker file.
+        const [maplibreModule, workerModule] = await Promise.all([
+          import('maplibre-gl'),
+          import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
+        ]);
+        const maplibre = maplibreModule as unknown as {
+          setWorkerUrl: (url: string) => void;
           Map: new (opts: Record<string, unknown>) => {
             remove: () => void;
             project: (lnglat: [number, number]) => { x: number; y: number };
@@ -164,7 +178,7 @@
             ) => void;
             flyTo: (opts: { center: [number, number]; zoom: number; animate?: boolean }) => void;
             jumpTo: (opts: { center: [number, number]; zoom: number }) => void;
-            on: (ev: string, cb: () => void) => void;
+            on: (ev: string, cb: (event: unknown) => void) => void;
             off: (ev: string, cb: () => void) => void;
             getZoom: () => number;
             getBounds: () => {
@@ -175,6 +189,8 @@
             };
           };
         };
+
+        maplibre.setWorkerUrl(workerModule.default);
 
         const style = useBundled
           ? {
@@ -217,6 +233,11 @@
         if (cancelled) {
           map.remove();
           return;
+        }
+        if (useBundled) {
+          map.on('error', (event) => {
+            if (isOutlineFailure(event, 'world') && navigator.onLine !== false) outlinesFailed = true;
+          });
         }
         mapInstance = map;
         mapInstanceRef = map;
