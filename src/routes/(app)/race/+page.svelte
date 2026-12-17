@@ -81,6 +81,7 @@
 </script>
 
 <RaceLobby
+  onSignIn={() => void auth.login()}
   {store}
   signedIn={auth.isAuthenticated || store.simulated}
   route={routes.selectedRoute ? { id: routes.selectedRoute.id, name: routes.selectedRoute.name, lengthM: routes.selectedRoute.distance * 1000 } : null}

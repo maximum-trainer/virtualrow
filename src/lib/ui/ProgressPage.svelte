@@ -29,6 +29,7 @@
   import RankingsPanel from './RankingsPanel.svelte';
   import { RankingsService } from '../adapters/rankingsService';
   import type { WorkoutSummary } from '../types';
+  import SignInPrompt from './SignInPrompt.svelte';
   import './ProgressPage.css';
 
   interface Props {
@@ -122,9 +123,16 @@
   </header>
 
   {#if !userId}
-    <p class="progress-page__signed-out" data-testid="progress-signed-out">
-      Sign in with intervals.icu to keep your rows, personal bests and Thames journey.
-    </p>
+    <!-- #1515 (UX-07) FR1 — what Progress is, and the sign-in in the page. -->
+    <SignInPrompt
+      title="Your progress"
+      lines={[
+        'Your personal bests over the standard pieces, your intervals.icu training calendar and your journey down the Thames.',
+        'Sign in with intervals.icu to keep your rows, personal bests and Thames journey.',
+      ]}
+      testid="progress-signed-out"
+      onSignIn={() => void auth.login()}
+    />
   {:else}
     <section class="progress-section" aria-labelledby="progress-pbs">
       <h2 id="progress-pbs">Personal bests</h2>
