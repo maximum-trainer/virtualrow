@@ -316,3 +316,12 @@ describe('SettingsPanel layout (#1523 UX-15)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe('SettingsPanel map credits (#1524 UX-16 FR4)', () => {
+  it('lists the full credits the minimap shortens', () => {
+    render(SettingsPanel, { isOpen: true, onClose: vi.fn(), crashReportsPreferenceStore: new CrashReportsPreferenceStore(), intervalsIcuAthleteId: null });
+    const credits = screen.getByTestId('settings-map-credits').textContent ?? '';
+    expect(credits).toContain('© OpenStreetMap contributors');
+    expect(credits).toContain('Copernicus DEM GLO-90');
+  });
+});

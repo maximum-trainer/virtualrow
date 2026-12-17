@@ -27,6 +27,8 @@
     RideViewportInsets,
   } from './rideCanvas';
   import { CROSSFADE_MS } from './rideCanvas';
+  import { labelExclusionsFor } from './hudInsets';
+  import { keepLabelsClear } from '../renderer/plan/remoteRowerLabel';
   import { crashReporterService } from '../adapters/crashReporterService';
 
   export type CanvasBackend = 'stub' | 'live' | 'unavailable';
@@ -191,6 +193,13 @@
   });
 
   let container = $state<HTMLDivElement | undefined>(undefined);
+
+  // #1524 (UX-16) FR1 — boat labels keep out of the caption, the demo
+  // notice, the race standings and the minimap.
+  function clearOfHud<T extends { readonly x: number; readonly y: number; readonly text: string }>(ls: readonly T[]): readonly T[] {
+    if (!container || ls.length === 0) return ls;
+    return keepLabelsClear(ls, labelExclusionsFor(container), container.clientHeight);
+  }
   // #741 VP-21 FR5 — a scene rebuilt for late route data is attached to a
   // second canvas laid over the first and faded in over CROSSFADE_MS, while
   // the old scene keeps drawing; then the old one goes. Outside that half
@@ -268,10 +277,10 @@
             if (mine === generation) ghostMarker = m;
           },
           onGhostLabels: (ls: readonly RideGhostLabel[]) => {
-            if (mine === generation) ghostLabels = ls;
+            if (mine === generation) ghostLabels = clearOfHud(ls);
           },
           onRemoteLabels: (ls: readonly RideRemoteLabel[]) => {
-            if (mine === generation) remoteLabels = ls;
+            if (mine === generation) remoteLabels = clearOfHud(ls);
           },
           onLoadPhase: (phase: string, status: 'done' | 'failed' | 'streaming') => {
             if (mine === generation) onLoadPhase?.(phase, status);
