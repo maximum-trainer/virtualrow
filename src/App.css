@@ -43,6 +43,15 @@ body {
 }
 
 /* ============================================================================
+   LAYERS — #1511 UX-03: every modal backdrop sits above the header (1200), so
+   a dialog's title and close button are never drawn underneath it.
+   ============================================================================ */
+:root {
+  --layer-header: 1200;
+  --layer-modal: 1300;
+}
+
+/* ============================================================================
    HEADER — rownative's brand bar
    ============================================================================ */
 .app-header {
@@ -50,7 +59,7 @@ body {
   color: var(--color-brand-contrast);
   padding: var(--space-md) var(--space-lg);
   position: relative;
-  z-index: 1200;
+  z-index: var(--layer-header);
   flex-shrink: 0;
 }
 

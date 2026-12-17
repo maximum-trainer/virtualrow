@@ -247,7 +247,17 @@
   }
 </script>
 
-<div class="session-summary-backdrop" role="dialog" aria-modal="true" aria-labelledby="session-summary-title">
+<!-- #1511 UX-03 FR3 — Escape and a click on the backdrop close it, as Done does. -->
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape') onDone(); }} />
+<div
+  class="session-summary-backdrop"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="session-summary-title"
+  tabindex="-1"
+  onclick={(e) => { if (e.target === e.currentTarget) onDone(); }}
+  onkeydown={() => undefined}
+>
   <div class="session-summary-modal">
     <div class="session-summary-header">
       {#if isDemo}<span class="session-summary-badge">Demo Row</span>{/if}
