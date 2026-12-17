@@ -1070,6 +1070,67 @@ describe('RideSessionStore', () => {
       );
     });
 
+    describe('#1514 (UX-06) — a race row ends like any row and keeps its result', () => {
+      const race = { raceId: 'race-7', kind: 'regatta' as const, distanceM: 500, place: 3, of: 6, finishSeconds: 101.3, gapSeconds: 4.2 };
+
+      it('FR2 ends through the normal end path: saved, summary open, with the race', () => {
+        const completed = { id: 's1', isGuest: false, distance: 2000 } as unknown as WorkoutSession;
+        const { ride, deps } = setup({ auth: athlete, session: completed });
+        ride.endRaceRow(race);
+        expect(deps.workoutService.endSession).toHaveBeenCalled();
+        expect(localStore.saveCompletedSession).toHaveBeenCalledWith('u1', expect.objectContaining({ id: 's1' }), { isDemo: false });
+        expect(ride.completedSession?.id).toBe('s1');
+        expect(ride.completedRace).toEqual(race);
+      });
+
+      it('FR5 Discard ends the row without saving it or opening a summary', () => {
+        const completed = { id: 's1', isGuest: false, distance: 2000 } as unknown as WorkoutSession;
+        const { ride, deps } = setup({ auth: athlete, session: completed });
+        localStore.saveCompletedSession.mockClear();
+        ride.discardWorkout();
+        expect(deps.workoutService.endSession).toHaveBeenCalled();
+        expect(localStore.saveCompletedSession).not.toHaveBeenCalled();
+        expect(ride.completedSession).toBeNull();
+        expect(ride.guestCompletedSession).toBeNull();
+      });
+
+      it('a free row has no race', () => {
+        const completed = { id: 's1', isGuest: false, distance: 2000 } as unknown as WorkoutSession;
+        const { ride } = setup({ auth: athlete, session: completed });
+        ride.endWorkout();
+        expect(ride.completedRace).toBeNull();
+      });
+
+      it('FR4 reopens the summary of the race row from the results, without saving it again', () => {
+        const completed = { id: 's1', isGuest: false, distance: 2000 } as unknown as WorkoutSession;
+        const { ride } = setup({ auth: athlete, session: completed });
+        ride.endRaceRow(race);
+        ride.sessionDone();
+        expect(ride.completedSession).toBeNull();
+        expect(ride.completedRace).toBeNull();
+        expect(ride.hasRaceRow('race-7')).toBe(true);
+        expect(ride.hasRaceRow('other')).toBe(false);
+        localStore.saveCompletedSession.mockClear();
+        ride.reopenRaceRow('race-7');
+        expect(ride.completedSession?.id).toBe('s1');
+        expect(ride.completedRace).toEqual(race);
+        expect(localStore.saveCompletedSession).not.toHaveBeenCalled();
+      });
+
+      it('a guest race row goes to the guest summary, and reopens there', () => {
+        const completed = { id: 'g1', isGuest: true, distance: 1500 } as unknown as WorkoutSession;
+        const { ride } = setup({ auth: athlete, session: completed });
+        ride.endRaceRow(race);
+        expect(ride.guestCompletedSession?.id).toBe('g1');
+        expect(ride.completedRace).toEqual(race);
+        ride.guestDone();
+        expect(ride.completedRace).toBeNull();
+        ride.reopenRaceRow('race-7');
+        expect(ride.guestCompletedSession?.id).toBe('g1');
+        expect(ride.completedSession).toBeNull();
+      });
+    });
+
     it('keeps a signed-in row for the summary and stores it locally (AC6.1)', () => {
       const completed = { id: 's1', isGuest: false, distance: 2000 } as unknown as WorkoutSession;
       const { ride } = setup({ auth: athlete, session: completed });
