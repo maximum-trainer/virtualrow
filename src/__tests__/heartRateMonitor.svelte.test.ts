@@ -48,6 +48,30 @@ describe('HeartRateMonitor.svelte', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it('#1522 (UX-14) FR2 — beats with no monitor read "Simulated", then "Disconnected" once they stop', async () => {
+    vi.useFakeTimers();
+    try {
+      const { getByTestId } = render(HeartRateMonitor);
+      fake.emit('heartRate', { bpm: 131 });
+      await tick();
+      expect(getByTestId('hr-device-status').textContent?.trim()).toBe('Simulated');
+      vi.advanceTimersByTime(6000);
+      await tick();
+      expect(getByTestId('hr-device-status').textContent?.trim()).toBe('Disconnected');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('#1522 (UX-14) FR2 — a connected monitor reads "Connected" with its beats', async () => {
+    const { getByTestId } = render(HeartRateMonitor);
+    fake.emit('connected');
+    await tick();
+    fake.emit('heartRate', { bpm: 140 });
+    await tick();
+    expect(getByTestId('hr-device-status').textContent?.trim()).toBe('Connected');
+  });
+
   it('renders the disconnected panel with placeholder metrics', () => {
     const { container } = render(HeartRateMonitor);
     expect(container.querySelector('.device-name')?.textContent).toBe('Heart Rate Monitor');

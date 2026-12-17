@@ -87,6 +87,8 @@ interface RowerEventSource {
 export interface RideSessionSession {
   activeRowerType: RowerType;
   isDemoMode: boolean;
+  /** #1522 (UX-14) FR1 — put the device panel back as the real devices are. */
+  endDemo(): void;
   sessionActive: boolean;
   sessionState: SessionState;
   selectedRowerConnected: boolean;
@@ -852,6 +854,7 @@ export class RideSessionStore {
     if (wasDemo) {
       this.#deps.pm5Simulator.stop();
       this.#deps.heartRateSimulator.stop();
+      this.#session.endDemo();
     }
 
     if (!completed) return;
