@@ -46,7 +46,7 @@
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import { readPersistedDirection } from '$lib/ui/routeDirectionStore';
-  import { startButtonState } from '$lib/ui/startButtonState';
+  import { deviceStatus, startButtonState, startChecklist } from '$lib/ui/startButtonState';
   import RaceInHandBanner from '$lib/ui/RaceInHandBanner.svelte';
   import { raceInHand } from '$lib/ui/raceInHand';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
@@ -104,6 +104,13 @@
     }),
   );
 
+  const rowerStatus = $derived(
+    deviceStatus({ connected: session.selectedRowerConnected, simulated: session.rowerSimulated }),
+  );
+  const checklist = $derived(
+    startChecklist({ rowerConnected: session.selectedRowerConnected, hrConnected: session.hrConnected }),
+  );
+
   // #472 FR3 + FR6: a guest on the demo route gets the bundled placeholder
   // workout seeded; a sign-in while the placeholder is active clears it. The
   // decision is in a pure function so every negative case is tested without a
@@ -142,10 +149,9 @@
     <div class="device-panel device-panel--selection">
       <div class="device-panel-heading">
         <h3 class="panel-title">Rower Device</h3>
-        <span
-          class="device-panel-status {session.selectedRowerConnected ? 'connected' : 'disconnected'}"
-        >
-          {session.selectedRowerConnected ? 'Connected' : 'Not connected'}
+        <!-- #1522 (UX-14) FR1/FR2 — a demo's stand-in machine reads "Simulated". -->
+        <span class="device-panel-status {rowerStatus.tone}" data-testid="rower-device-status">
+          {rowerStatus.label}
         </span>
       </div>
       <div class="device-selector-tabs" role="tablist" aria-label="Rower type">
@@ -230,6 +236,12 @@
           >
             {startButton.label}
           </button>
+          <!-- #1522 (UX-14) FR3 — every step to a row, before the first press. -->
+          <ol class="start-checklist" data-testid="start-checklist">
+            {#each checklist as line (line.step)}
+              <li data-done={line.done}>{line.step} {line.text}</li>
+            {/each}
+          </ol>
         </div>
       </div>
       <div class="route-details-panel">

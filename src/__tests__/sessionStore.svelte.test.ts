@@ -197,6 +197,44 @@ describe('SessionStore', () => {
     expect(deps.pm5Simulator.updateSettings).toHaveBeenLastCalledWith({ isRowing: true });
   });
 
+  it('#1522 (UX-14) FR1 — ending a demo puts the devices back as they really are', () => {
+    const stop = $effect.root(() => {
+      store.init();
+      store.startDemo(route(), true, true);
+      expect(store.pm5Connected).toBe(true);
+      expect(store.rowerSimulated).toBe(true);
+      store.endDemo();
+      flushSync();
+      expect(store.isDemoMode).toBe(false);
+      expect(store.rowerSimulated).toBe(false);
+      expect(store.pm5Connected).toBe(false);
+      expect(store.selectedRowerConnected).toBe(false);
+      expect(store.hrConnected).toBe(false);
+    });
+    stop();
+  });
+
+  it('#1522 (UX-14) FR1 — a real machine connected before the demo stays connected after it', () => {
+    const stop = $effect.root(() => {
+      store.init();
+      deps.bluetoothService.emit('connected');
+      deps.heartRateBluetoothService.emit('connected');
+      store.startDemo(route(), true, true);
+      expect(store.rowerSimulated).toBe(false);
+      store.endDemo();
+      flushSync();
+      expect(store.pm5Connected).toBe(true);
+      expect(store.hrConnected).toBe(true);
+    });
+    stop();
+  });
+
+  it('#1522 (UX-14) — endDemo outside a demo changes nothing', () => {
+    store.pm5Connected = true;
+    store.endDemo();
+    expect(store.pm5Connected).toBe(true);
+  });
+
   it('starts a demo only when allowed, bringing the simulators up', () => {
     store.startDemo(route(), true, false);
     expect(deps.workoutService.startSession).not.toHaveBeenCalled();

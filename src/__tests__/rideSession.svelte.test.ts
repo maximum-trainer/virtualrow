@@ -34,6 +34,9 @@ import type { RowerType, SessionState } from '../lib/ui/sessionStore.svelte';
 class SessionStub implements RideSessionSession {
   activeRowerType = $state<RowerType>('pm5');
   isDemoMode = $state(false);
+  endDemo = vi.fn(() => {
+    this.isDemoMode = false;
+  });
   sessionActive = $state(false);
   sessionState = $state<SessionState>('idle');
   pm5Connected = $state(true);
@@ -656,6 +659,20 @@ describe('RideSessionStore', () => {
     expect(session.currentWorkout.stop).toHaveBeenCalled();
     expect(deps.pm5Simulator.stop).toHaveBeenCalled();
     expect(deps.heartRateSimulator.stop).toHaveBeenCalled();
+  });
+
+  it('#1522 (UX-14) FR1 — ending a demo row puts the devices back (session.endDemo)', () => {
+    const { ride, session } = setup();
+    session.isDemoMode = true;
+    ride.endWorkout();
+    expect(session.endDemo).toHaveBeenCalledTimes(1);
+    expect(ride.completedSessionWasDemo).toBe(true);
+  });
+
+  it('#1522 (UX-14) — a real row does not touch the device panel', () => {
+    const { ride, session } = setup();
+    ride.endWorkout();
+    expect(session.endDemo).not.toHaveBeenCalled();
   });
 
   it('setActive(false) clears the row\'s transient state', () => {

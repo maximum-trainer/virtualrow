@@ -28,3 +28,29 @@ export function startButtonState({ rowerConnected, hrConnected, rowerLabel, inRa
     hrNote: hrConnected ? null : NO_HR_NOTE,
   };
 }
+
+/** #1522 (UX-14) FR1/FR2 — one word for a device, so a badge and its line agree. */
+export interface DeviceStatus {
+  readonly label: 'Connected' | 'Simulated' | 'Not connected';
+  readonly tone: 'connected' | 'disconnected';
+}
+
+export function deviceStatus({ connected, simulated }: { connected: boolean; simulated: boolean }): DeviceStatus {
+  if (simulated) return { label: 'Simulated', tone: 'connected' };
+  return connected ? { label: 'Connected', tone: 'connected' } : { label: 'Not connected', tone: 'disconnected' };
+}
+
+/** #1522 (UX-14) FR3 — every step to a row at once, not one failed press at a time. */
+export interface ChecklistLine {
+  readonly step: number;
+  readonly text: string;
+  readonly done: boolean;
+}
+
+export function startChecklist({ rowerConnected, hrConnected }: { rowerConnected: boolean; hrConnected: boolean }): ChecklistLine[] {
+  const state = (on: boolean) => (on ? 'connected' : 'not connected');
+  return [
+    { step: 1, text: `Rowing machine: ${state(rowerConnected)}`, done: rowerConnected },
+    { step: 2, text: `Heart rate (optional): ${state(hrConnected)}`, done: hrConnected },
+  ];
+}
