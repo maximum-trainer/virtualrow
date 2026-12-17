@@ -22,9 +22,11 @@
     onOpenRace: (raceId: string) => void;
     onCreated: (eventId: string) => void;
     onPickRoute: () => void;
+    /** #1520 (UX-12) FR3 — "← Race" back to the race lobby. */
+    raceHref?: string | undefined;
   }
 
-  let { store, signedIn, eventId, route, defaultName, linkFor, onOpenRace, onCreated, onPickRoute }: Props = $props();
+  let { store, signedIn, eventId, route, defaultName, linkFor, onOpenRace, onCreated, onPickRoute, raceHref }: Props = $props();
 
   let distanceM = $state(RACE_DEFAULT_METRES);
   let name = $state('');
@@ -64,7 +66,8 @@
   const roundName = { heat: 'Heats', semi: 'Semi-finals', final: 'Final' } as const;
 </script>
 
-<section class="regatta-event" data-testid="event-panel">
+<main class="regatta-event" data-testid="event-panel">
+  {#if raceHref}<a href={raceHref} data-testid="back-to-race">← Race</a>{/if}
   <h1>Regatta event</h1>
   {#if !signedIn}
     <p class="regatta-note" data-testid="event-sign-in">Sign in with intervals.icu to run or enter a regatta event.</p>
@@ -152,7 +155,7 @@
     {#if ev.round === 'done'}<p class="regatta-note" data-testid="event-done">The final is over: the event is complete.</p>{/if}
   {/if}
   {#if store.error}<p class="regatta-error" role="alert" data-testid="event-error">{store.error}</p>{/if}
-</section>
+</main>
 
 <style>
   .regatta-event { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }

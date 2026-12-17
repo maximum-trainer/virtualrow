@@ -185,3 +185,12 @@ describe('RegattaEventPanel.svelte (#1431)', () => {
     expect(v.getByTestId('event-sign-in')).toBeTruthy();
   });
 });
+
+describe('RegattaEventPanel.svelte — navigation (#1520 UX-12 FR3/FR5)', () => {
+  it('has "← Race" at the top, one main and one h1', () => {
+    const v = render(RegattaEventPanel, props(new RegattaEventStore(fake(event())), { raceHref: '/virtualrow/app/race' }));
+    expect(v.getByTestId('back-to-race').textContent).toBe('← Race');
+    expect(v.container.querySelectorAll('main')).toHaveLength(1);
+    expect(v.container.querySelectorAll('h1')).toHaveLength(1);
+  });
+});

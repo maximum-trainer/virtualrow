@@ -151,7 +151,9 @@
   };
 </script>
 
-<section class="race-lobby" data-testid="race-lobby">
+<main class="race-lobby" data-testid="race-lobby">
+  <!-- #1520 (UX-12) FR3 — a race in a regatta event leads back to its event. -->
+  {#if store.race?.event && onOpenEvent}<button type="button" class="race-lobby-link" onclick={() => store.race?.event && onOpenEvent?.(store.race.event.id)} data-testid="back-to-event">← Event</button>{/if}
   <h1>Race</h1>
   {#if myRacesHref && signedIn}<a class="race-lobby-link" href={myRacesHref} data-testid="race-my-races">My races</a>{/if}
   {#if !store.available}
@@ -359,7 +361,7 @@
     </div>
   {/if}
   {#if store.error}<p class="race-lobby-error" role="alert" data-testid="race-error">{store.error}</p>{/if}
-</section>
+</main>
 
 <style>
   .race-lobby { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }

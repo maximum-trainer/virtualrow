@@ -233,12 +233,10 @@
 
 </script>
 
-<svelte:head>
-  <title>VirtualRow — Routes</title>
-</svelte:head>
-
 <aside class="app-sidebar"></aside>
 <main class="app-main">
+  <!-- #1520 (UX-12) FR5 — the page's one h1; FR3 — a top-level tab, so no back link. -->
+  <h1 class="sr-only">Routes</h1>
   <div class="view-container view-container--search">
     <div
       class="route-search-screen route-search-screen--map-primary"
@@ -255,9 +253,6 @@
           onclick={() => (routes.routesDrawerOpen = !routes.routesDrawerOpen)}
         >
           {routes.routesDrawerOpen ? 'Hide list' : 'Show list'}
-        </button>
-        <button type="button" class="btn-back-to-row" onclick={() => goto(`${base}/`)}>
-          ← Back to Row
         </button>
       </div>
 

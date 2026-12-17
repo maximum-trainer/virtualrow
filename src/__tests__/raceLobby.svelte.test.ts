@@ -377,3 +377,25 @@ describe('RaceLobby.svelte — time trials (#1433, RR-15d)', () => {
     expect(v.getByTestId('race-trial-note').textContent).toContain('One at a time');
   });
 });
+
+describe('RaceLobby.svelte — navigation (#1520 UX-12)', () => {
+  it('FR3 a race in a regatta event has "← Event" at the top', async () => {
+    const store = new RaceStore({ api: api(race({ event: { id: 'e1', round: 'heat', index: 1 } })), connect: null });
+    await store.load('r1');
+    const onOpenEvent = vi.fn();
+    const v = render(RaceLobby, props(store, { onOpenEvent }));
+    const back = v.getByTestId('back-to-event');
+    expect(back.textContent).toBe('← Event');
+    await fireEvent.click(back);
+    expect(onOpenEvent).toHaveBeenCalledWith('e1');
+  });
+
+  it('FR3/FR5 a race on its own has no back link; the page is one main with one h1', async () => {
+    const store = new RaceStore({ api: api(race()), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { onOpenEvent: vi.fn() }));
+    expect(v.queryByTestId('back-to-event')).toBeNull();
+    expect(v.container.querySelectorAll('main')).toHaveLength(1);
+    expect(v.container.querySelectorAll('h1')).toHaveLength(1);
+  });
+});
