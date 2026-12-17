@@ -152,6 +152,19 @@ describe('SessionSummary (issue #221, R4)', () => {
     expect(totals.getByText('149')).toBeTruthy();
   });
 
+  it('#1509 UX-01 FR3 — a row without heart rate shows no bpm, and no 0', () => {
+    renderSummary({
+      session: makeSession({
+        heartRateAvg: undefined,
+        heartRateMax: undefined,
+        samples: makeSamples(30).map(({ heartRate: _hr, ...rest }) => rest),
+      }),
+    });
+    const stats = document.querySelector('.session-summary-stats') as HTMLElement;
+    expect(stats.textContent).not.toMatch(/bpm/);
+    expect(within(stats).queryByText('0')).toBeNull();
+  });
+
   it('offers Save to intervals.icu when signed in with samples (AC4.2)', () => {
     renderSummary();
     const save = screen.getByRole('button', { name: /save to intervals\.icu/i }) as HTMLButtonElement;

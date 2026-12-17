@@ -42,7 +42,8 @@ export function pm5MessageToData(
   if (data.elapsedTime != null) parsed.elapsedTime = Number(data.elapsedTime);
   if (data.distance != null) parsed.distance = Number(data.distance);
   if (data.strokeRate != null) parsed.cadence = Number(data.strokeRate);
-  if (data.heartRate != null) parsed.heartRate = Number(data.heartRate);
+  // #1509 UX-01 — 255 is the PM5's "no belt" value and 0 its "no lock yet".
+  if (data.heartRate != null && isHeartRate(Number(data.heartRate))) parsed.heartRate = Number(data.heartRate);
   // #1178: `power` is stroke power only; the stale-power fallback needs a
   // clock, so `Concept2BluetoothService` owns it on top of this mapping.
   if (data.strokePower != null) parsed.power = Number(data.strokePower);
@@ -63,4 +64,8 @@ export function pm5MessageToData(
     parsed.resting = Number(data.workoutState) === PM5_WORKOUT_STATE_INTERVAL_REST;
   }
   return parsed;
+}
+
+function isHeartRate(bpm: number): boolean {
+  return bpm > 0 && bpm < 255;
 }
