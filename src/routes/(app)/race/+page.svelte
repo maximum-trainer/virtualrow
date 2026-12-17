@@ -18,6 +18,9 @@
   import { presenceAppearanceFromPreference } from '$lib/renderer/plan/crewPalette';
   import { Effect, Either } from 'effect';
   import { authService } from '$lib/adapters/authService';
+  import { readApiBaseUrl } from '$lib/adapters/apiBaseUrl';
+  import { createRegattaEventClient } from '$lib/adapters/regattaEventClient';
+  import { RegattaEventStore } from '$lib/ui/regattaEventStore.svelte';
   import { RankingsService } from '$lib/adapters/rankingsService';
   import { endSimulatedRace, startPracticeRace } from '$lib/entry/raceSimulator';
   import { loadSummaries } from '$lib/adapters/localStorageWorkoutStore';
@@ -26,6 +29,12 @@
   const auth = getAuth();
   const routes = getRoutesStore();
   const store = sharedRaceStore();
+  // #1526 (UX-18) FR1 — public regatta events taking entries, listed with the open races.
+  const apiBase = readApiBaseUrl();
+  const events = new RegattaEventStore(apiBase ? createRegattaEventClient({ baseUrl: apiBase, getToken: () => authService.getAccessToken() }) : null);
+  $effect(() => {
+    if (auth.isAuthenticated && !raceId) void events.loadOpen();
+  });
   const raceId = $derived(page.url.searchParams.get('id'));
   // #1514 (UX-06) FR4 — "My row": this race's row, when it was rowed on this device.
   const rideSession = getRideSession();
@@ -101,6 +110,7 @@
   {mySplits}
   onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
   myRacesHref={`${base}/race/mine`}
+  openEvents={events.openEvents}
   onOpenEvent={(id) => void goto(id ? `${base}/race/event?id=${encodeURIComponent(id)}` : `${base}/race/event`)}
   {appearance}
   {birthYear}

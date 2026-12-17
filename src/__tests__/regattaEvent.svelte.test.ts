@@ -20,7 +20,7 @@ const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i === 
 
 const event = (over: Partial<RegattaEvent> = {}): RegattaEvent => ({
   id: 'e1', name: '2000 m single sculls', regattaName: '2000 m single sculls', hostId: 'me', routeId: 'x', routeName: 'River X',
-  distanceM: 2000, round: 'entries', entries: entries(10), rounds: [], you: 'me', ...over,
+  distanceM: 2000, round: 'entries', entries: entries(10), rounds: [], you: 'me', public: false, entriesCloseAtMs: null, ...over,
 });
 
 const heats = (state: 'open' | 'finished'): RegattaEvent['rounds'] => [
@@ -42,6 +42,8 @@ const fake = (ev: RegattaEvent, over: Partial<RegattaEventClient> = {}): Regatta
   enter: vi.fn(() => Effect.succeed(ev)),
   draw: vi.fn(() => Effect.succeed(ev)),
   advance: vi.fn(() => Effect.succeed(ev)),
+  listOpen: vi.fn(() => Effect.succeed([])),
+  mine: vi.fn(() => Effect.succeed([])),
   ...over,
 });
 
@@ -192,5 +194,90 @@ describe('RegattaEventPanel.svelte — navigation (#1520 UX-12 FR3/FR5)', () => 
     expect(v.getByTestId('back-to-race').textContent).toBe('← Race');
     expect(v.container.querySelectorAll('main')).toHaveLength(1);
     expect(v.container.querySelectorAll('h1')).toHaveLength(1);
+  });
+});
+
+describe('RegattaEventPanel.svelte — finding and following an event (#1526 UX-18)', () => {
+  it('FR2: the create form lists it publicly and closes the entries at a time', async () => {
+    const c = fake(event());
+    const v = render(RegattaEventPanel, props(new RegattaEventStore(c)));
+    await fireEvent.click(v.getByTestId('event-public'));
+    await fireEvent.input(v.getByTestId('event-closes'), { target: { value: '2026-12-20T18:00' } });
+    await fireEvent.submit(v.getByTestId('event-create'));
+    expect(c.create).toHaveBeenCalledWith(
+      expect.objectContaining({ public: true, entriesCloseAtMs: new Date('2026-12-20T18:00').getTime() }),
+    );
+  });
+
+  it('FR2: left blank, no close time is sent', async () => {
+    const c = fake(event());
+    const v = render(RegattaEventPanel, props(new RegattaEventStore(c)));
+    await fireEvent.submit(v.getByTestId('event-create'));
+    expect(c.create).toHaveBeenCalledWith({ routeId: 'x', routeName: 'River X', distanceM: 2000, routeLengthM: 3000 });
+  });
+
+  it('FR4: the status line, and "Go to this race" from it', async () => {
+    const c = fake(event({ round: 'heat', rounds: heats('open') }));
+    const p = props(new RegattaEventStore(c), { eventId: 'e1' });
+    const v = render(RegattaEventPanel, p);
+    await vi.waitFor(() => expect(v.getByTestId('event-status').textContent).toContain('You are in Heat 1, lane 1'));
+    await fireEvent.click(v.getByTestId('event-status-go'));
+    expect(p.onOpenRace).toHaveBeenCalledWith('h0');
+  });
+
+  it('FR4: entries open, with the close time', async () => {
+    const c = fake(event({ hostId: 'h', entries: entries(7).slice(1), entriesCloseAtMs: Date.UTC(2026, 11, 20, 18) }));
+    const v = render(RegattaEventPanel, props(new RegattaEventStore(c), { eventId: 'e1' }));
+    await vi.waitFor(() => expect(v.getByTestId('event-status').textContent).toContain('Entries open: 6 of 24'));
+    expect(v.getByTestId('event-closes-at').textContent).toContain('Entries close');
+  });
+
+  it('FR5: the seeding time is offered from my 2,000 m personal best, and can be changed', async () => {
+    const c = fake(event({ hostId: 'h', entries: entries(3).slice(1) }));
+    const v = render(RegattaEventPanel, props(new RegattaEventStore(c), { eventId: 'e1', seedSuggestionSeconds: 437.25 }));
+    await vi.waitFor(() => expect((v.getByTestId('event-seed') as HTMLInputElement).value).toBe('7:17.3'));
+    expect(v.getByTestId('event-seed-from-pb')).toBeTruthy();
+    await fireEvent.input(v.getByTestId('event-seed'), { target: { value: '7:20.0' } });
+    await fireEvent.submit(v.getByTestId('event-enter'));
+    expect(c.enter).toHaveBeenCalledWith('e1', { displayName: 'Dan', seedSeconds: 440 });
+  });
+});
+
+describe('regattaEventClient — lists (#1526 UX-18)', () => {
+  it('FR1/FR3 reads the open list and my events, leaving bad rows out', async () => {
+    const fetch = vi.fn(async (url: RequestInfo | URL) =>
+      new Response(
+        JSON.stringify(
+          String(url).endsWith('/mine')
+            ? { events: [{ id: 'e1', name: 'E', routeName: 'R', distanceM: 2000, round: 'heat', raceId: 'h1', raceRound: 'heat', raceIndex: 1, lane: 3 }, { id: 2 }] }
+            : { events: [{ id: 'e1', name: 'E', routeName: 'R', distanceM: 2000, entries: 7, maxEntries: 24, entriesCloseAtMs: null }, null] },
+        ),
+        { status: 200 },
+      ),
+    );
+    const c = createRegattaEventClient({ baseUrl: 'https://api.test', getToken: () => 't', fetch });
+    expect(await Effect.runPromise(c.listOpen())).toEqual([{ id: 'e1', name: 'E', routeName: 'R', distanceM: 2000, entries: 7, maxEntries: 24, entriesCloseAtMs: null }]);
+    expect(await Effect.runPromise(c.mine())).toEqual([{ id: 'e1', name: 'E', routeName: 'R', distanceM: 2000, round: 'heat', raceId: 'h1', raceRound: 'heat', raceIndex: 1, lane: 3 }]);
+  });
+});
+
+describe('RegattaEventStore — lists (#1526 UX-18)', () => {
+  const open = { id: 'e1', name: 'E', routeName: 'R', distanceM: 2000, entries: 7, maxEntries: 24, entriesCloseAtMs: null };
+  const mineRow = { id: 'e1', name: 'E', routeName: 'R', distanceM: 2000, round: 'heat' as const, raceId: 'h1', raceRound: 'heat' as const, raceIndex: 1, lane: 3 };
+
+  it('loads the open events and mine; a failure leaves the list empty', async () => {
+    const store = new RegattaEventStore(fake(event(), { listOpen: vi.fn(() => Effect.succeed([open])), mine: vi.fn(() => Effect.succeed([mineRow])) }));
+    await store.loadOpen();
+    await store.loadMine();
+    expect(store.openEvents).toEqual([open]);
+    expect(store.myEvents).toEqual([mineRow]);
+    const failing = new RegattaEventStore(fake(event(), { listOpen: vi.fn(() => Effect.fail(new RaceRejected({ status: 500, code: 'x' }))) }));
+    await failing.loadOpen();
+    expect(failing.openEvents).toEqual([]);
+    expect(failing.error).toBeNull();
+  });
+
+  it('says when entries have closed', () => {
+    expect(eventErrorMessage(new RaceRejected({ status: 409, code: 'entries-closed' }))).toBe('Entries for this event have closed.');
   });
 });

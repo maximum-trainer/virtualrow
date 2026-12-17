@@ -9,6 +9,7 @@
   import { averageSplitSeconds, toTenths } from '../domain/race';
   import type { MyRace, MyRacesClient } from '../adapters/myRacesClient';
   import { raceKindLabel } from '../adapters/raceApiClient';
+  import { roundLabel, type MyEvent } from '../adapters/regattaEventClient';
   import { raceErrorMessage } from './raceStore.svelte';
 
   interface Props {
@@ -19,9 +20,17 @@
     onOpenRace: (raceId: string) => void;
     /** #1520 (UX-12) FR3 — "← Race" back to the race lobby. */
     raceHref?: string | undefined;
+    /** #1526 (UX-18) FR3 — the regatta events I entered, and opening one. */
+    myEvents?: readonly MyEvent[] | undefined;
+    onOpenEvent?: ((eventId: string) => void) | undefined;
   }
 
-  let { onSignIn, client, signedIn, onOpenRace, raceHref }: Props = $props();
+  let { onSignIn, client, signedIn, onOpenRace, raceHref, myEvents = [], onOpenEvent }: Props = $props();
+  const ROUND_NOW: Record<MyEvent['round'], string> = { entries: 'Entries open', heat: 'Heats', semi: 'Semi-finals', final: 'Final', done: 'Over' };
+  const whereIAm = (e: MyEvent): string =>
+    e.raceRound !== null && e.raceIndex !== null && e.round !== 'done'
+      ? `${roundLabel(e.raceRound, e.raceIndex, e.raceRound === 'final' ? 1 : 2)}${e.lane !== null ? `, lane ${e.lane}` : ''}`
+      : e.round === 'entries' ? 'Entered: waiting for the draw' : '–';
 
   let races = $state<MyRace[]>([]);
   let nextPage = $state<number | null>(null);
@@ -103,6 +112,28 @@
     {#if nextPage !== null}
       <button type="button" class="btn btn-secondary" onclick={() => load(nextPage ?? 1)} disabled={busy} data-testid="my-races-more">Show more</button>
     {/if}
+  {/if}
+  {#if signedIn && myEvents.length > 0}
+    <!-- #1526 (UX-18) FR3 — regatta events I entered, with my round and lane once drawn. -->
+    <section aria-labelledby="my-events-title" data-testid="my-events">
+      <h2 id="my-events-title" class="page-card__title">Regatta events</h2>
+      <table class="my-races-table">
+        <thead><tr><th>Event</th><th>Now</th><th>You</th></tr></thead>
+        <tbody>
+          {#each myEvents as e (e.id)}
+            <tr data-testid="my-event">
+              <td>
+                <button type="button" class="my-races-link" onclick={() => onOpenEvent?.(e.id)} data-testid="my-event-open">
+                  {e.name} · {e.distanceM.toLocaleString('en-GB')} m · {e.routeName}
+                </button>
+              </td>
+              <td>{ROUND_NOW[e.round]}</td>
+              <td data-testid="my-event-where">{whereIAm(e)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </section>
   {/if}
   {#if error}<p class="my-races-error" role="alert" data-testid="my-races-error">{error}</p>{/if}
 </main>
