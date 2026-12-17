@@ -126,4 +126,16 @@ describe('GuestSessionSummary — the row itself (#337)', () => {
     render(GuestSessionSummary, { session: makeSession({ samples }), onRowAgain: vi.fn(), onExit: vi.fn() });
     expect(screen.queryByTestId('row-pb')).toBeNull();
   });
+
+  // #1511 UX-03 FR3 — Escape and a click on the backdrop leave the summary.
+  it('leaves on Escape and on a backdrop click, not on a click inside', async () => {
+    const onExit = vi.fn();
+    render(GuestSessionSummary, { session: makeSession(), onRowAgain: vi.fn(), onExit });
+    await fireEvent.click(document.querySelector('.guest-summary-modal') as HTMLElement);
+    expect(onExit).not.toHaveBeenCalled();
+    await fireEvent.click(document.querySelector('.guest-summary-backdrop') as HTMLElement);
+    expect(onExit).toHaveBeenCalledTimes(1);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onExit).toHaveBeenCalledTimes(2);
+  });
 });

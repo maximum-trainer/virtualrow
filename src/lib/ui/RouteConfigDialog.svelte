@@ -167,12 +167,14 @@
     };
   });
 
+  // #1511 UX-03 FR3 — Escape closes wherever focus is, not only inside the dialog.
+  function handleWindowKey(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !route) return;
+    event.preventDefault();
+    onClose();
+  }
+
   function handleKey(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
-    }
     if (event.key !== 'Tab' || !dialogEl) return;
     const focusable = dialogEl.querySelectorAll<HTMLElement>(
       'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
@@ -258,6 +260,8 @@
   }
 </script>
 
+<svelte:window onkeydown={handleWindowKey} />
+
 {#if route}
   <!-- Backdrop: a click outside the dialog closes it (FR6). -->
   <div
@@ -293,6 +297,8 @@
           ×
         </button>
       </header>
+      <!-- #1511 UX-03 FR2 — only the body scrolls: the title row and the footer stay in view. -->
+      <div class="route-config-dialog__body" data-testid="route-config-dialog-body">
 
       <div class="route-config-dialog__meta">
         <span class="meta-badge">📏 {formatRouteDistanceKm(route.distance)}</span>
@@ -480,6 +486,8 @@
         />
       </section>
 
+      </div>
+
       <footer class="route-config-dialog__footer">
         <button
           type="button"
@@ -510,7 +518,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 100;
+    z-index: var(--layer-modal);
     padding: 1rem;
   }
 
@@ -521,9 +529,18 @@
     border-radius: var(--radius-control, 8px);
     max-width: 640px;
     width: 100%;
-    max-height: calc(100vh - 2rem);
-    overflow-y: auto;
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
     padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .route-config-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -674,6 +691,11 @@
     margin: 0;
     font-size: 0.85rem;
     color: var(--color-text-secondary, #a7adb3);
+  }
+
+  .route-config-dialog__header,
+  .route-config-dialog__footer {
+    flex-shrink: 0;
   }
 
   .route-config-dialog__footer {
