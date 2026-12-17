@@ -12,8 +12,11 @@
   import { roundLabel } from '../adapters/regattaEventClient';
   import { parseSeedTime, type RegattaEventStore } from './regattaEventStore.svelte';
   import { shareLink } from './racePages';
+  import SignInPrompt from './SignInPrompt.svelte';
 
   interface Props {
+    /** #1515 (UX-07) FR1 — the header's sign-in, from the page. */
+    onSignIn?: (() => void) | undefined;
     store: RegattaEventStore;
     signedIn: boolean;
     eventId: string | null;
@@ -27,7 +30,7 @@
     raceHref?: string | undefined;
   }
 
-  let { store, signedIn, eventId, route, defaultName, linkFor, onOpenRace, onCreated, onPickRoute, raceHref }: Props = $props();
+  let { onSignIn, store, signedIn, eventId, route, defaultName, linkFor, onOpenRace, onCreated, onPickRoute, raceHref }: Props = $props();
 
   let distanceM = $state(RACE_DEFAULT_METRES);
   let name = $state('');
@@ -82,7 +85,16 @@
   {#if raceHref}<a href={raceHref} data-testid="back-to-race">← Race</a>{/if}
   <h1>Regatta event</h1>
   {#if !signedIn}
-    <p class="regatta-note" data-testid="event-sign-in">Sign in with intervals.icu to run or enter a regatta event.</p>
+    <!-- #1515 (UX-07) FR1 -->
+    <SignInPrompt
+      title="Regatta events"
+      lines={[
+        'More than six crews race heats, then the fastest go through to a six-lane final.',
+        'Sign in with intervals.icu to run or enter a regatta event.',
+      ]}
+      testid="event-sign-in"
+      onSignIn={() => onSignIn?.()}
+    />
   {:else if !store.event && !eventId}
     <form class="regatta-form" data-testid="event-create" onsubmit={(e) => (e.preventDefault(), create())}>
       <p class="regatta-note">Up to {MAX_EVENT_ENTRIES} crews. More than six race heats, then semi-finals with four heats, then a six-lane final.</p>

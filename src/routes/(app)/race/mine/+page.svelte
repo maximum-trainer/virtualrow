@@ -16,4 +16,4 @@
   const client = apiBase ? createMyRacesClient({ baseUrl: apiBase, getToken: () => authService.getAccessToken() }) : null;
 </script>
 
-<MyRaces raceHref={`${base}/race`} {client} signedIn={auth.isAuthenticated} onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)} />
+<MyRaces onSignIn={() => void auth.login()} raceHref={`${base}/race`} {client} signedIn={auth.isAuthenticated} onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)} />

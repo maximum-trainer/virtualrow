@@ -177,6 +177,14 @@
   const sound = new SoundSubscriptions();
   const deepLink = setDeepLink(new RownativeDeepLinkRunner());
 
+  // #1515 (UX-07) FR2 — back to the page the rower signed in from.
+  $effect(() => {
+    const back = auth.returnTo;
+    if (!back || !auth.user) return;
+    auth.returnTo = null;
+    void goto(back, { replaceState: true });
+  });
+
   onMount(() => {
     // Complete an OAuth callback (?code=&state=) or restore a session.
     auth.init();
