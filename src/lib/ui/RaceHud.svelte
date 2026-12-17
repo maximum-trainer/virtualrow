@@ -14,9 +14,40 @@
     store: RaceStore;
     /** #1403 (RR-06) FR3 — open the results table (once my crew is done). */
     onResults?: (() => void) | undefined;
+    /** #1513 UX-05 FR5 — end the row (saved as any row) and show the results. */
+    onEndAndResults?: (() => void) | undefined;
+    /** #1513 FR5 — true once the after-finish panel has replaced the finish banner. */
+    afterFinishShown?: boolean;
+    now?: () => number;
   }
 
-  let { store, onResults }: Props = $props();
+  let { store, onResults, onEndAndResults, afterFinishShown = $bindable(false), now = () => Date.now() }: Props = $props();
+
+  // #1513 FR5 — the finish banner stays 6 s, then the panel offers the way out.
+  const AFTER_FINISH_MS = 6000;
+  let doneAtMs = $state<number | null>(null);
+  let clockMs = $state(0);
+  let keptPaddling = $state(false);
+  $effect(() => {
+    if (!store.myCrewDone) {
+      doneAtMs = null;
+      keptPaddling = false;
+    } else if (doneAtMs === null) {
+      doneAtMs = now();
+      clockMs = doneAtMs;
+    }
+  });
+  $effect(() => {
+    if (doneAtMs === null || keptPaddling || !onEndAndResults) return;
+    const timer = setInterval(() => (clockMs = now()), 500);
+    return () => clearInterval(timer);
+  });
+  const showAfterFinish = $derived(
+    onEndAndResults !== undefined && doneAtMs !== null && !keptPaddling && clockMs - doneAtMs >= AFTER_FINISH_MS,
+  );
+  $effect(() => {
+    afterFinishShown = showAfterFinish;
+  });
 
   const formatTime = (s: number): string => {
     const t = toTenths(s);
@@ -145,7 +176,13 @@
         </li>
       {/each}
     </ol>
-    {#if onResults && store.myCrewDone}
+    {#if showAfterFinish && onEndAndResults}
+      <div class="race-after-finish" data-testid="race-after-finish" role="status">
+        <p>Race over. Paddle on to cool down, or finish here.</p>
+        <button type="button" class="race-standings-results" onclick={onEndAndResults}>End row and see results</button>
+        <button type="button" class="race-standings-results" onclick={() => (keptPaddling = true)}>Keep paddling</button>
+      </div>
+    {:else if onResults && store.myCrewDone}
       <button type="button" class="race-standings-results" onclick={onResults} data-testid="race-results-open">Results</button>
     {/if}
     {#if store.live.finished && store.race.handicaps}
@@ -246,4 +283,7 @@
   .race-standings-adjusted { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .race-standings-note { margin: 4px 0 0; font-size: 11px; opacity: 0.8; }
   .race-standings-results { margin-top: 6px; min-height: 32px; padding: 4px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer; }
+  /* #1513 FR5 — layout only; the buttons are the standings box's own. */
+  .race-after-finish { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .race-after-finish p { margin: 6px 0 0; width: 100%; }
 </style>

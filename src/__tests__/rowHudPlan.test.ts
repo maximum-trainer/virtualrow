@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 
-import { metricTiles, HUD_METRIC_LABEL, WIDE_HUD_MIN_PX } from '../lib/ui/rowHudPlan';
+import { metricTiles, HUD_METRIC_LABEL, WIDE_HUD_MIN_PX, ALL_HUD_METRICS, raceTiles, hudTileLabel } from '../lib/ui/rowHudPlan';
 
 // #542 P1 workout view: which HUD tiles show is a function of the viewport,
 // ported verbatim from rowHudPlan.ts.
@@ -162,5 +162,36 @@ describe('phone labels (#1251 FR4)', () => {
       // Short enough to sit on one line of a half-width tile on a 320 px phone.
       expect(hudMetricLabel(metric, 320).length).toBeLessThanOrEqual(13);
     }
+  });
+});
+
+// #1513 UX-05 FR2 — in a race "To the line" takes the place of "Meters
+// remaining", and shows even when the rower's tiles leave it out.
+describe('raceTiles (#1513 FR2)', () => {
+  it('replaces Meters remaining with To the line', () => {
+    expect(raceTiles(['split', 'distanceRemaining', 'time'])).toEqual(['split', 'toTheLine', 'time']);
+  });
+
+  it('takes the Meters tile when the rower has no Meters remaining', () => {
+    expect(raceTiles(['split', 'spm', 'distance', 'time'])).toEqual(['split', 'spm', 'toTheLine', 'time']);
+  });
+
+  it('takes the last tile when there is neither', () => {
+    expect(raceTiles(['split', 'spm', 'hr', 'power'])).toEqual(['split', 'spm', 'hr', 'toTheLine']);
+  });
+
+  it('always shows exactly one To the line, never more tiles than before', () => {
+    fc.assert(
+      fc.property(fc.uniqueArray(fc.constantFrom(...ALL_HUD_METRICS), { minLength: 1, maxLength: 6 }), (tiles) => {
+        const out = raceTiles(tiles);
+        return out.length === tiles.length && out.filter((t) => t === 'toTheLine').length === 1;
+      }),
+    );
+  });
+
+  it('labels it "To the line"', () => {
+    expect(hudTileLabel('toTheLine', 1200)).toBe('To the line');
+    expect(hudTileLabel('toTheLine', 400)).toBe('To the line');
+    expect(hudTileLabel('split', 1200)).toBe(HUD_METRIC_LABEL.split);
   });
 });
