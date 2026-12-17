@@ -564,6 +564,13 @@ export const ordinal = (n: number): string => {
 };
 
 /** A race time in tenths: 7:41.3. */
+/**
+ * #1525 (UX-17) FR1 — a crew's average split: seconds per 500 m from its race
+ * time and the distance. Null without a finish or a distance.
+ */
+export const averageSplitSeconds = (finishSeconds: number | null, distanceM: number): number | null =>
+  finishSeconds !== null && distanceM > 0 ? (finishSeconds * 500) / distanceM : null;
+
 export const formatRaceTime = (seconds: number): string => {
   const t = toTenths(seconds);
   const m = Math.floor(t / 60);

@@ -21,6 +21,7 @@ import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession, RaceSegment } from '../types/index';
 import type { RaceRowRecord } from './raceRowSummary';
+import { splitsFrom, type Split } from '../utils/sessionSummary';
 import type { RowReading } from '../domain/rowReading';
 import { restYawRad, restYawRecoveryRad } from '../domain/restBoatSpeed';
 import { bluetoothService } from '../adapters/bluetoothService';
@@ -953,6 +954,12 @@ export class RideSessionStore {
   /** #1514 FR4 — is this race's row the one finished on this device? */
   hasRaceRow(raceId: string): boolean {
     return this.#lastRaceRow?.race.raceId === raceId;
+  }
+
+  /** #1525 (UX-17) FR3 — that race row's 500 m splits, when it was rowed on this device. */
+  raceRowSplits(raceId: string): Split[] | null {
+    const last = this.#lastRaceRow;
+    return last && last.race.raceId === raceId ? splitsFrom(last.session.samples) : null;
   }
 
   /** #1514 FR4 — open that row's summary again. It was saved when it ended, so nothing is saved twice. */

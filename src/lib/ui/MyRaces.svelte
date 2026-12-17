@@ -6,7 +6,7 @@
 <script lang="ts">
   import SignInPrompt from './SignInPrompt.svelte';
   import { Effect, Either } from 'effect';
-  import { toTenths } from '../domain/race';
+  import { averageSplitSeconds, toTenths } from '../domain/race';
   import type { MyRace, MyRacesClient } from '../adapters/myRacesClient';
   import { raceKindLabel } from '../adapters/raceApiClient';
   import { raceErrorMessage } from './raceStore.svelte';
@@ -80,7 +80,7 @@
   {:else if races.length > 0}
     <table class="my-races-table">
       <thead>
-        <tr><th>Date</th><th>Race</th><th>Place</th><th>Time</th><th>Adjusted</th></tr>
+        <tr><th>Date</th><th>Race</th><th>Place</th><th>Time</th><th>Avg /500m</th><th>Adjusted</th></tr>
       </thead>
       <tbody>
         {#each races as r (r.id)}
@@ -93,6 +93,8 @@
             </td>
             <td data-testid="my-race-place">{outcome(r)}{r.underReview ? ' (unverified)' : ''}</td>
             <td>{r.finishSeconds !== null ? formatTime(r.finishSeconds) : '–'}</td>
+            <!-- #1525 (UX-17) FR4 — the average split, from the time and the distance. -->
+            <td data-testid="my-race-split">{r.finishSeconds !== null ? formatTime(averageSplitSeconds(r.finishSeconds, r.distanceM) ?? 0) : '–'}</td>
             <td>{r.handicaps && r.adjustedSeconds !== null ? formatTime(r.adjustedSeconds) : '–'}</td>
           </tr>
         {/each}
