@@ -32,9 +32,12 @@ test('#1516 (UX-08) a guest rows a practice regatta over 500 m against five bots
   await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
   await expect(page.getByTestId('race-standings')).toBeVisible({ timeout: 15_000 });
 
-  // The race runs to the end: my crew is done, and the results say it was practice.
-  await expect(page.getByTestId('race-results-open')).toBeVisible({ timeout: 240_000 });
-  await click(page, '[data-testid="race-results-open"]');
+  // The race runs to the end: my crew is done, the row ends like any row
+  // (#1514 UX-06), and the full results say it was practice.
+  await expect(page.getByTestId('race-after-finish')).toBeVisible({ timeout: 240_000 });
+  await page.getByRole('button', { name: 'End row and see results' }).evaluate((b) => (b as HTMLButtonElement).click());
+  await expect(page.getByTestId('session-summary-race')).toBeVisible({ timeout: 15_000 });
+  await click(page, '[data-testid="session-summary-full-results"]');
   await expect(page.getByTestId('race-results')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('race-results-practice')).toHaveText('Practice race');
 });
