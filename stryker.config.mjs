@@ -77,7 +77,9 @@ const cut = (files, parts) => {
 };
 
 /** Files too slow for one shard: mutated in line ranges (`path:from-to`). */
-const SPLIT_BY_LINES = { [`${PLAN}/bankStrip.ts`]: 5 }; // the middle third took 57 min
+// bankStrip: its middle third took 57 min (17 Dec). gpuGovernor: its shard
+// (with grass, ground plane, instance cells) ran past the hour on main.
+const SPLIT_BY_LINES = { [`${PLAN}/bankStrip.ts`]: 5, [`${PLAN}/gpuGovernor.ts`]: 2 };
 
 const byLines = (file, parts) => {
   const lines = linesOf(file);
