@@ -23,10 +23,18 @@ concurrency:
 
 jobs:
   mutation:
-    name: Mutation testing (#588 FR4)
+    # Dec 2026: the scope reached ~14,000 mutants and no single run fitted
+    # the hour, so every scheduled run failed. Dan chose (17 Dec) to split it
+    # into parallel shards; `MUTATION_SHARDS` in stryker.config.mjs lists them.
+    name: Mutation testing (#588 FR4, ${{ matrix.shard }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [plan-a-b, plan-c-f, plan-g-m, plan-n-r, plan-s, plan-t-z, domain-a-l, domain-m-p, domain-race, domain-q-r, domain-s-z]
     env:
       CI: true
+      STRYKER_SHARD: ${{ matrix.shard }}
     # One hour (Dan, 2026-11-23). The last PR runs were cancelled at the old
     # 40-minute cap unfinished.
     timeout-minutes: 60
@@ -47,6 +55,6 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: mutation-report
+          name: mutation-report-${{ matrix.shard }}
           path: reports/mutation
           retention-days: 14
