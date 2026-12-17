@@ -360,25 +360,28 @@ test.describe('device and connectivity guards', () => {
     await expect(tabs.nth(1)).toHaveText('FTMS');
   });
 
-  test('HR monitor must be connected before a workout can start', async ({ page }) => {
-    // Connect PM5 only — start button should remain disabled
+  test('#1509 UX-01 — a row can start without a heart-rate monitor', async ({ page }) => {
+    const startBtn = page.locator('.btn-start-workout');
+    await expect(startBtn).toHaveText(/Connect PM5 First/);
+    await expect(startBtn).toBeDisabled();
+
+    // PM5 only — no strap. The button is ready and says the row skips HR.
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
+    await expect(startBtn).toBeEnabled({ timeout: 5000 });
+    await expect(startBtn).toHaveText(/Start Workout/);
+    await expect(page.getByTestId('hr-optional-note')).toHaveText(
+      'No heart-rate monitor: this row is recorded without heart rate.',
+    );
 
-    const startBtn = page.locator('.btn-start-workout');
-    await expect(startBtn).toBeDisabled({ timeout: 5000 });
-
-    // Connect HR Monitor — start button should become enabled.
-    // Use evaluate to avoid Playwright retry-click hitting the "Disconnect" button
-    // that renders at the same coordinates after the instant mock connection completes.
+    // Connecting a strap removes the note.
     await page.evaluate(() => {
       const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
       const hrContainer = containers.find((c) => c.querySelector('.device-name')?.textContent?.includes('Heart Rate Monitor'));
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
-
-    await expect(startBtn).toBeEnabled({ timeout: 5000 });
+    await expect(page.getByTestId('hr-optional-note')).toHaveCount(0);
   });
 
   test('session persists rowerType and hrConnectedAtStart when activity ends', async ({ page }) => {

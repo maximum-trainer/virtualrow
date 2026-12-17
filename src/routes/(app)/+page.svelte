@@ -46,6 +46,7 @@
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import { readPersistedDirection } from '$lib/ui/routeDirectionStore';
+  import { startButtonState } from '$lib/ui/startButtonState';
 
   const auth = getAuth();
   const services = getServices();
@@ -75,6 +76,14 @@
   });
   const session = getSessionStore();
   const deepLink = getDeepLink();
+  // #1509 UX-01 — heart rate is optional; only the rowing machine gates Start.
+  const startButton = $derived(
+    startButtonState({
+      rowerConnected: session.selectedRowerConnected,
+      hrConnected: session.hrConnected,
+      rowerLabel: session.activeRowerLabel,
+    }),
+  );
 
   // #472 FR3 + FR6: a guest on the demo route gets the bundled placeholder
   // workout seeded; a sign-in while the placeholder is active clears it. The
@@ -147,6 +156,9 @@
         onConnected={() => session.setHrConnected(true)}
         onDisconnected={() => session.setHrConnected(false)}
       />
+      {#if startButton.hrNote}
+        <p class="device-note" data-testid="hr-optional-note">{startButton.hrNote}</p>
+      {/if}
     </div>
   </div>
 </aside>
@@ -193,15 +205,9 @@
               startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
                 session.startWorkout(routes.selectedRoute, isGuestSession),
               )}
-            disabled={!session.selectedRowerConnected || !session.hrConnected}
+            disabled={startButton.disabled}
           >
-            {#if session.selectedRowerConnected && session.hrConnected}
-              ▶ Start Workout
-            {:else if !session.selectedRowerConnected}
-              ⚠ Connect {session.activeRowerLabel} First
-            {:else}
-              ⚠ Connect HR Monitor First
-            {/if}
+            {startButton.label}
           </button>
         </div>
       </div>

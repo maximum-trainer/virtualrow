@@ -239,6 +239,24 @@ describe('SessionStore', () => {
     expect(() => new SessionStore()).not.toThrow();
   });
 
+  it('#1509 UX-01 — starts a row with no heart-rate monitor connected', () => {
+    store.pm5Connected = true;
+    store.hrConnected = false;
+    store.startWorkout(route(), false);
+    expect(deps.workoutService.startSession).toHaveBeenCalledTimes(1);
+    // hrConnectedAtStart is recorded as false, so the summary and FIT leave HR empty.
+    const args: unknown[] = deps.workoutService.startSession.mock.calls[0] ?? [];
+    expect(args[4]).toBe(false);
+    expect(store.sessionState).toBe('active');
+  });
+
+  it('#1509 UX-01 — still needs the rowing machine', () => {
+    store.pm5Connected = false;
+    store.hrConnected = true;
+    store.startWorkout(route(), false);
+    expect(deps.workoutService.startSession).not.toHaveBeenCalled();
+  });
+
   it('does not start without a route even when devices are connected', () => {
     store.pm5Connected = true;
     store.hrConnected = true;
