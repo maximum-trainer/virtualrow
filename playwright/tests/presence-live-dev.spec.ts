@@ -94,7 +94,12 @@ test('#1495 AC4 a signed-in row on /dev/ goes live through the dev Worker', asyn
 
     console.log(`Signed in as: ${await signIn(page)}`);
 
-    await startDemoRide(page);
+    // A signed-in account has no route preselected (the Row tab shows "Pick a
+    // route"), so open the Head of the Charles course (rownative 142) first,
+    // then start the simulated row from it.
+    await page.goto('./?rownativeCourseId=142');
+    await page.waitForSelector('.route-map-info-overlay h2', { timeout: 60_000 });
+    await startDemoRide(page, { inApp: true });
     test.skip((await waitForRideOutcome(page, 60_000)) !== 'ready', 'needs a hardware WebGPU adapter (laptop GPU check)');
 
     // Keep drawing so the row publishes its position.
