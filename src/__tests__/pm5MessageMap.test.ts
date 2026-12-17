@@ -32,4 +32,14 @@ describe('pm5MessageToData', () => {
       ),
     );
   });
+
+  // #1509 UX-01 FR3 — with no belt paired the PM5 reports 255 on every
+  // additional-status frame (the real capture in fixtures/pm5 holds nothing
+  // else), and 0 before a belt locks. Neither is a heart rate: a strapless row
+  // must summarise and export with heart rate empty.
+  it('drops the PM5 "no heart rate" values 255 and 0', () => {
+    expect(pm5MessageToData({ heartRate: 255, strokeRate: 24 }, 'additional-status')).toEqual({ cadence: 24 });
+    expect(pm5MessageToData({ heartRate: 0 }, 'additional-status')).toEqual({});
+    expect(pm5MessageToData({ heartRate: 142 }, 'additional-status')).toEqual({ heartRate: 142 });
+  });
 });

@@ -226,7 +226,8 @@ export class SessionStore {
     if (this.#starting || this.sessionActive || this.#deps.workoutService.getCurrentSession()) return;
     this.#starting = true;
     try {
-      if (!route || !this.selectedRowerConnected || !this.hrConnected) return;
+      // #1509 UX-01 — heart rate is optional; only the rowing machine is needed.
+      if (!route || !this.selectedRowerConnected) return;
       // #1147 FR1 — an FTMS rower with a control point is reset and started
       // so the new row reads from 0 m. Fire-and-forget: the normaliser
       // rebases on the reset frame, and a rower without control rows as
