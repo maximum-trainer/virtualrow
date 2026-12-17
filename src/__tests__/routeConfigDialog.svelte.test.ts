@@ -90,6 +90,15 @@ describe('RouteConfigDialog (#955)', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  // #1511 UX-03 FR3 — focus left on the page behind (the route card that
+  // opened it) must not stop Escape from closing the dialog.
+  it('closes on Escape when focus is outside the dialog', async () => {
+    const onClose = vi.fn();
+    render(RouteConfigDialog, defaultProps({ onClose }));
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('a click inside the dialog does not close it', async () => {
     const onClose = vi.fn();
     const { getByTestId } = render(RouteConfigDialog, defaultProps({ onClose }));
