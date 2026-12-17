@@ -56,3 +56,20 @@ export function persistGhostSlots(slots: readonly GhostChoice[]): void {
     // ignore
   }
 }
+
+/**
+ * #1517 (UX-09) FR3 — what the setup dialog opens with on a route. The last
+ * line-up carries over, except a "race my best" on a route with no best yet;
+ * with nothing to carry, ghosts are off on a first visit ("Row alone") and
+ * race the rower's best once there is one.
+ */
+export function initialGhostSetup(
+  persisted: readonly GhostChoice[] | null,
+  hasBest: boolean,
+): { count: number; choice: GhostChoice } {
+  const first = persisted?.[0];
+  if (first && first.kind !== 'none' && (first.kind !== 'best' || hasBest)) {
+    return { count: clampSlotCount(persisted.length), choice: first };
+  }
+  return hasBest ? { count: 1, choice: { kind: 'best' } } : { count: 0, choice: { kind: 'none' } };
+}

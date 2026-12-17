@@ -751,7 +751,8 @@ body {
 }
 
 .route-enrichment-status,
-.route-item-status {
+.route-item-status,
+.route-setup-summary {
   margin: var(--space-sm) 0 0;
   font-size: 0.8rem;
   color: var(--color-text-muted);

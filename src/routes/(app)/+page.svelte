@@ -46,6 +46,14 @@
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import { readPersistedDirection } from '$lib/ui/routeDirectionStore';
+  import { onMount } from 'svelte';
+  import { getRideSession } from '$lib/ui/rideSessionContext';
+  import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
+  import { sharedSeasonChoiceStore, resolveSeason } from '$lib/ui/seasonChoiceStore.svelte';
+  import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
+  import { sharedSpeedModeStore } from '$lib/ui/speedModeStore.svelte';
+  import { routeSetupSummary } from '$lib/ui/routeSetupSummary';
+  import { takeStartOnArrival } from '$lib/ui/startOnArrival';
 
   const auth = getAuth();
   const services = getServices();
@@ -75,6 +83,41 @@
   });
   const session = getSessionStore();
   const deepLink = getDeepLink();
+  const ride = getRideSession();
+
+  // #1517 (UX-09) FR2 — the choices made in the route setup dialog, in one line.
+  const conditions = sharedConditionsStore();
+  const seasonStore = sharedSeasonChoiceStore();
+  const waterStateStore = sharedWaterStateStore();
+  const speedModeStore = sharedSpeedModeStore();
+  const setupLine = $derived(
+    routes.selectedRoute
+      ? routeSetupSummary({
+          direction: readPersistedDirection(routes.selectedRoute.id) ?? 'forward',
+          loop: ride.loop,
+          loopLocked: ride.loopLocked,
+          ghosts: ride.ghostSlots,
+          conditions: conditions.conditions,
+          season: resolveSeason(seasonStore.choice, routes.selectedRoute.coordinates),
+          water: waterStateStore.choice,
+          speedMode: speedModeStore.mode,
+          sound: session.soundEnabled,
+        })
+      : '',
+  );
+  const startReady = $derived(session.selectedRowerConnected && session.hrConnected);
+
+  function startWorkout() {
+    startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
+      session.startWorkout(routes.selectedRoute, isGuestSession),
+    );
+  }
+
+  // #1517 (UX-09) FR1 — "▶ Start row" in the setup dialog: press Start here,
+  // through the same gates as the button (machine, map data).
+  onMount(() => {
+    if (takeStartOnArrival() && startReady && routes.selectedRoute) startWorkout();
+  });
 
   // #472 FR3 + FR6: a guest on the demo route gets the bundled placeholder
   // workout seeded; a sign-in while the placeholder is active clears it. The
@@ -189,11 +232,8 @@
           <button
             class="btn btn-start-workout"
             use:prewarmGpuOnIntent
-            onclick={() =>
-              startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
-                session.startWorkout(routes.selectedRoute, isGuestSession),
-              )}
-            disabled={!session.selectedRowerConnected || !session.hrConnected}
+            onclick={startWorkout}
+            disabled={!startReady}
           >
             {#if session.selectedRowerConnected && session.hrConnected}
               ▶ Start Workout
@@ -254,6 +294,11 @@
               </span>
             {/if}
           </div>
+          <!-- #1517 (UX-09) FR2 — the setup, and the way back to change it. -->
+          <p class="route-setup-summary" data-testid="route-setup-summary">
+            <span data-testid="route-setup-line">{setupLine}</span>
+            <a href="{base}/search?route={encodeURIComponent(route.id)}" data-testid="route-setup-change">Change</a>
+          </p>
           {#if scenery}
             <div class="route-scenery-status">
               <SceneryStatusBadge status={scenery} detailed />
