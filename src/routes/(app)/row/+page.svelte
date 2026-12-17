@@ -81,6 +81,7 @@
   import { directedPlaces } from '$lib/domain/directedRoute';
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
+  import PresenceAskBanner from '$lib/ui/PresenceAskBanner.svelte';
   import { raceFinishText } from '$lib/domain/race';
   import RowHud from '$lib/ui/RowHud.svelte';
   import TierDropToast from '$lib/ui/TierDropToast.svelte';
@@ -571,6 +572,11 @@
 <main class="app-main">
   <!-- #1520 (UX-12) FR5 — the page's one h1. -->
   <h1 class="sr-only">Rowing</h1>
+  <!-- #1523 (UX-15) FR5 — ask once, the first signed-in row (not the demo). -->
+  <PresenceAskBanner
+    store={presenceOptInStore}
+    rowingSignedIn={auth.user !== null && session.sessionActive && workout.current.id !== DEMO_WORKOUT_ID}
+  />
   {#if session.sessionActive && ride.currentSession}
     <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}">
       <div class="activity-screen">
