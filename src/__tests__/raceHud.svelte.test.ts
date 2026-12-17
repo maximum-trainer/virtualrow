@@ -141,6 +141,30 @@ describe('RaceHud.svelte (#1143)', () => {
     expect(onResults).toHaveBeenCalledOnce();
   });
 
+  // #1513 UX-05 FR5 — after the line: the banner, then the way out.
+  it('#1513 FR5 — 6 s after my finish, offers End row and see results, or Keep paddling', async () => {
+    vi.useFakeTimers();
+    try {
+      let t = 100_000;
+      const onEndAndResults = vi.fn();
+      const s = await storeWith({ crews: [crew('me', { metres: 1000, finishSeconds: 200 }), crew('b', { lane: 2 })] }, 60_000);
+      const v = render(RaceHud, { store: s, onResults: vi.fn(), onEndAndResults, now: () => t });
+      expect(v.queryByTestId('race-after-finish')).toBeNull();
+      t += 6_500;
+      await vi.advanceTimersByTimeAsync(1_000);
+      const panel = v.getByTestId('race-after-finish');
+      expect(panel.textContent).toContain('Race over. Paddle on to cool down, or finish here.');
+      await fireEvent.click(v.getByRole('button', { name: 'End row and see results' }));
+      expect(onEndAndResults).toHaveBeenCalledOnce();
+      await fireEvent.click(v.getByRole('button', { name: 'Keep paddling' }));
+      expect(v.queryByTestId('race-after-finish')).toBeNull();
+      // The results stay one press away.
+      expect(v.getByTestId('race-results-open')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('#1405 (RR-08) FR3 — head-race gaps say "on time" and the mark', async () => {
     const s = await storeWith(
       {

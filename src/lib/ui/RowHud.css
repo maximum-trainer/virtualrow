@@ -613,3 +613,12 @@
     left: var(--space-sm);
   }
 }
+
+/* #1513 FR4 — the "Leave the race?" question in place of the controls. Layout only. */
+.row-hud .activity-end-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+}

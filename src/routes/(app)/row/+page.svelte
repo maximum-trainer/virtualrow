@@ -72,6 +72,7 @@
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
+  import { raceRowPlan } from '$lib/ui/raceRowPlan';
   import { crewReady, demoHeldForRace, startCallStage, startCallWords, type StartCallStage } from '$lib/ui/raceStartCalls';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { raceCourseWidthM } from '$lib/ui/raceWater';
@@ -459,6 +460,27 @@
     const id = race.race?.id;
     if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
   };
+  // #1513 UX-05 — while I am in a race it owns the screen (see raceRowPlan).
+  const racePlan = $derived(
+    raceRowPlan({
+      linked: raceLinked,
+      entered: race.entered,
+      myCrewDone: race.myCrewDone,
+      state: race.state,
+      phase: race.phase,
+      distanceM: race.race?.distanceM ?? 0,
+      boatMetres: race.boatMetres(ride.currentSession?.distance ?? 0),
+      myGoAtMs: race.myGoAtMs,
+      serverNowMs: race.serverNowMs,
+    }),
+  );
+  // #1513 FR5 — after the finish banner: end the row as any row and show the results.
+  let raceAfterFinish = $state(false);
+  const endRowAndSeeResults = () => {
+    const id = race.race?.id;
+    ride.endWorkout();
+    if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+  };
   const remoteRowersSource = $derived(() =>
     raceLinked ? race.opponents() : drawnLiveRowers,
   );
@@ -536,9 +558,10 @@
       nowMs: Date.now(),
       distanceMetres: ride.currentSession?.distance ?? 0,
       splitSecondsPer500: split,
-      compliancePrompt: workout.isRunning ? spokenCompliancePrompt(workoutProgress) : null,
+      // #1513 FR1 — in a race the training workout's cues are silent.
+      compliancePrompt: workout.isRunning && !racePlan.hideWorkout ? spokenCompliancePrompt(workoutProgress) : null,
       startPhase: phaseLabel,
-      interval: spokenInterval(workoutProgress, workout.segments, split),
+      interval: racePlan.hideWorkout ? null : spokenInterval(workoutProgress, workout.segments, split),
     });
     spokenCueState = next.state;
     for (const text of next.utterances) spokenCuesService.speak(text);
@@ -625,7 +648,7 @@
             raceCourse={race.course ?? undefined}
           />
 
-          {#if workout.current && workout.progress}
+          {#if workout.current && workout.progress && !racePlan.hideWorkout}
             <WorkoutBlockPanel
               workout={workout.current}
               segments={workout.segments}
@@ -670,13 +693,13 @@
 
           {#if ride.finish}
             <FinishBanner distanceMeters={ride.finish.distanceMeters} elapsedMs={ride.finish.elapsedMs} />
-          {:else if race.myResult}
+          {:else if race.myResult && !raceAfterFinish}
             <!-- #1410 (RR-13) FR4 — over the race line: the room's time and place. -->
             <FinishBanner distanceMeters={race.race?.distanceM ?? 0} elapsedMs={race.myResult.finishSeconds * 1000} raceResult={raceFinishText(race.myResult)} />
           {:else if !raceLinked}
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}
-          <RaceHud store={race} onResults={openResults} />
+          <RaceHud store={race} onResults={openResults} onEndAndResults={endRowAndSeeResults} bind:afterFinishShown={raceAfterFinish} />
           <PlaceCaption place={placeCaption} />
 
           <TierDropToast />
@@ -699,6 +722,9 @@
             onResume={() => ride.resumeWorkout()}
             onReset={() => ride.resetWorkout()}
             onEnd={() => ride.endWorkout()}
+            race={racePlan.hud}
+            controlsLocked={racePlan.controlsLocked}
+            endConfirm={racePlan.endConfirm}
             {fullscreen}
             camera={cameraView}
             ghost={ride.ghostGap}

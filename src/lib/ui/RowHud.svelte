@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import OnWaterChip from './OnWaterChip.svelte';
-  import { metricTiles, hudMetricLabel, type HudLayout, type HudMetric } from './rowHudPlan';
+  import { metricTiles, hudTileLabel, raceTiles, type HudLayout, type HudMetric, type HudTile } from './rowHudPlan';
   import { formatSplit, formatTime } from '../utils/formatters';
   import {
     averageSplitSecondsPer500,
@@ -100,6 +100,15 @@
     /** #1425 (RR-27) FR4 — the rower pinned with "Row with", and the pin control. */
     pinnedRowerId?: string | null;
     onPinRower?: ((playerId: string | null) => void) | undefined;
+    /**
+     * #1513 UX-05 FR2, FR3 — in a race: metres left to the line, and race
+     * time from my own "Go" (null before it).
+     */
+    race?: { readonly toTheLineMetres: number; readonly raceElapsedMs: number | null } | null;
+    /** #1513 FR4 — Pause and Reset are hidden from "Attention" until my crew is done. */
+    controlsLocked?: boolean;
+    /** #1513 FR4 — End Workout asks this first (leaving a race marks the crew DNF). */
+    endConfirm?: string | null;
   }
 
   let {
@@ -130,7 +139,16 @@
     liveRowerNote = null,
     pinnedRowerId = null,
     onPinRower,
+    race = null,
+    controlsLocked = false,
+    endConfirm = null,
   }: Props = $props();
+
+  let confirmingEnd = $state(false);
+  const requestEnd = () => {
+    if (endConfirm) confirmingEnd = true;
+    else onEnd();
+  };
 
   // The page's PM5 frame may or may not repeat the curve between strokes;
   // the panel keeps the last one either way, so it never blinks out.
@@ -196,7 +214,13 @@
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const valueFor = (metric: HudMetric): string => {
+  const valueFor = (tile: HudTile): string => {
+    if (tile === 'toTheLine') return `${Math.max(0, Math.round(race?.toTheLineMetres ?? 0))}`;
+    if (tile === 'time' && race) return formatTime(race.raceElapsedMs ?? 0);
+    return metricValue(tile);
+  };
+
+  const metricValue = (metric: HudMetric): string => {
     // The number, and only the number. Its unit is in the label above it
     // (#344): at 32px `187 W` does not fit a tile on a 320px phone, and a
     // truncated reading is worse than a small one.
@@ -243,7 +267,8 @@
     }
   };
 
-  const tiles = $derived(metricTiles(width, layout ?? { wide: null, narrow: null }));
+  const ownTiles = $derived(metricTiles(width, layout ?? { wide: null, narrow: null }));
+  const tiles = $derived<readonly HudTile[]>(race ? raceTiles(ownTiles) : ownTiles);
 
   const showForceCurve = $derived(forceCurvePanelVisible(latestCurve !== null, width, forceCurveOnPhones));
 
@@ -352,34 +377,45 @@
     <div class="activity-stats-grid" data-count={tiles.length}>
       {#each tiles as metric (metric)}
         <div class="activity-stat-card" data-metric={metric}>
-          <span class="activity-stat-label">{hudMetricLabel(metric, width)}</span>
+          <span class="activity-stat-label">{hudTileLabel(metric, width)}</span>
           <span class="activity-stat-value">{valueFor(metric)}</span>
         </div>
       {/each}
     </div>
 
     <div class="activity-controls">
-      <button
-        class="btn btn-activity-control"
-        onclick={paused ? onResume : onPause}
-        type="button"
-      >
-        {paused ? '▶ Resume' : '⏸ Pause'}
-      </button>
-      <button
-        class="btn btn-activity-control btn-activity-control--subtle"
-        onclick={onReset}
-        type="button"
-      >
-        ↺ Reset
-      </button>
-      <button
-        class="btn btn-activity-control btn-activity-control--danger btn-end-workout"
-        onclick={onEnd}
-        type="button"
-      >
-        ⏹ End Workout
-      </button>
+      {#if confirmingEnd && endConfirm}
+        <!-- #1513 FR4 — leaving a race early marks the crew DNF: ask first. -->
+        <div class="activity-end-confirm" role="alertdialog" aria-label={endConfirm} data-testid="row-hud-end-confirm">
+          <span>{endConfirm}</span>
+          <button class="btn btn-activity-control btn-activity-control--danger" type="button" onclick={() => { confirmingEnd = false; onEnd(); }}>Leave the race</button>
+          <button class="btn btn-activity-control" type="button" onclick={() => (confirmingEnd = false)}>Keep racing</button>
+        </div>
+      {:else}
+        {#if !controlsLocked}
+          <button
+            class="btn btn-activity-control"
+            onclick={paused ? onResume : onPause}
+            type="button"
+          >
+            {paused ? '▶ Resume' : '⏸ Pause'}
+          </button>
+          <button
+            class="btn btn-activity-control btn-activity-control--subtle"
+            onclick={onReset}
+            type="button"
+          >
+            ↺ Reset
+          </button>
+        {/if}
+        <button
+          class="btn btn-activity-control btn-activity-control--danger btn-end-workout"
+          onclick={requestEnd}
+          type="button"
+        >
+          ⏹ End Workout
+        </button>
+      {/if}
     </div>
   </div>
 </div>
