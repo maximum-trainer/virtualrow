@@ -44,6 +44,8 @@
 {#if race}
   <section class="race-results page-card" data-testid="race-results">
     <h2 class="page-card__title">{over ? 'Results' : 'Live order'}</h2>
+    <!-- #1516 (UX-08) FR3 — a race against bots on this device: practice, kept nowhere. -->
+    {#if store.simulated}<p class="race-results-note" data-testid="race-results-practice">Practice race</p>{/if}
     {#if store.state === 'abandoned'}<p class="race-results-note">The host called this race off: the order is where crews stopped.</p>{/if}
     <table>
       <thead>
