@@ -113,6 +113,9 @@ const pump = (pages: readonly Page[]) => {
   };
 };
 
+// A retry would only open fresh windows and wait on a sign-in again.
+test.describe.configure({ retries: 0 });
+
 test('#1495 AC4 two signed-in test accounts in two browsers see each other on /dev/', async () => {
   test.skip(!LIVE, 'opt-in live check: set PRESENCE_LIVE_CHECK=1 (laptop, see the header)');
   test.skip(!/\/virtualrow\/dev\/$/.test(BASE_URL), 'BASE_URL must be the dev site, …/virtualrow/dev/');
