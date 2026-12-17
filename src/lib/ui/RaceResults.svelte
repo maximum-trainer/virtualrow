@@ -14,9 +14,11 @@
     store: RaceStore;
     /** Open a race by id (the new one, or the one another crew announced). */
     onOpen: (raceId: string) => void;
+    /** #1514 (UX-06) FR4 — back to my row's summary, when that row was rowed on this device. */
+    onMyRow?: (() => void) | null | undefined;
   }
 
-  let { store, onOpen }: Props = $props();
+  let { store, onOpen, onMyRow = null }: Props = $props();
 
   const formatTime = (s: number): string => {
     const t = toTenths(s);
@@ -74,6 +76,11 @@
       </tbody>
     </table>
     {#if race.handicaps && over}<p class="race-results-note">Handicapped: {handicapLabel(race.distanceM)}</p>{/if}
+    {#if onMyRow}
+      <p class="race-results-actions">
+        <button type="button" class="btn-secondary" onclick={() => onMyRow?.()} data-testid="race-my-row">My row</button>
+      </p>
+    {/if}
     {#if over}
       <p class="race-results-actions">
         {#if store.nextRaceId}

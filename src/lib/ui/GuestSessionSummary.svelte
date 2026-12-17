@@ -9,6 +9,8 @@
   import type { WorkoutSession } from '../types/index';
   import { formatSplitTenths } from '../utils/formatters';
   import RowBreakdown from './RowBreakdown.svelte';
+  import RaceSummaryBlock from './RaceSummaryBlock.svelte';
+  import type { RaceRowRecord } from './raceRowSummary';
   import './GuestSessionSummary.css';
 
   interface Props {
@@ -19,9 +21,13 @@
     onSignIn?: () => void;
     /** True when the session ran on simulated devices, so it is never read as a real row. */
     isDemo?: boolean;
+    /** #1514 UX-06 FR3 — the race this row was; its Race block opens the summary. */
+    race?: RaceRowRecord | null;
+    /** #1514 UX-06 FR3 — "Full results": open the race's results table. */
+    onFullResults?: ((raceId: string) => void) | undefined;
   }
 
-  let { session, onRowAgain, onExit, onSignIn, isDemo }: Props = $props();
+  let { session, onRowAgain, onExit, onSignIn, isDemo, race = null, onFullResults }: Props = $props();
 
   function formatDuration(seconds: number): string {
     const h = Math.floor(seconds / 3600);
@@ -74,6 +80,10 @@
         Signing in with intervals.icu would have kept your {preservedList} for this row.
       </p>
     </div>
+
+    {#if race}
+      <RaceSummaryBlock {race} {onFullResults} variant="guest" />
+    {/if}
 
     <div class="guest-summary-stats">
       <div class="guest-stat">
