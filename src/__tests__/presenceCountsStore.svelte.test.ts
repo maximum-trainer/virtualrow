@@ -15,7 +15,7 @@ import type { PresenceCountsPort } from '../lib/ports';
 
 function portEmitting(rows: Array<{ routeId: string; count: number; updatedAtMs: number }>): PresenceCountsPort {
   return {
-    fetchCounts: () => Effect.succeed(rows),
+    fetchCounts: () => Effect.succeed({ serverNowMs: null, rows }),
   };
 }
 
@@ -63,6 +63,30 @@ describe('PresenceCountsStore', () => {
     expect(entry?.status).toBe('stale');
   });
 
+  it('#1423 (RR-25) FR3: judges a row\'s age on the server clock, not the browser\'s', async () => {
+    const rows = [{ routeId: 'demo', count: 2, updatedAtMs: 1_000 }];
+    // The browser runs 5 minutes fast: on its own clock the row would be stale.
+    const fast = new PresenceCountsStore({
+      port: { fetchCounts: () => Effect.succeed({ serverNowMs: 6_000, rows }) },
+      now: () => 6_000 + 300_000,
+    });
+    fast.bind();
+    await vi.runOnlyPendingTimersAsync();
+    flushSync();
+    expect(fast.countFor('demo')?.status).toBe('fresh');
+    fast.release();
+    // And a row truly old on the server's clock is stale, whatever the browser says.
+    const slow = new PresenceCountsStore({
+      port: { fetchCounts: () => Effect.succeed({ serverNowMs: 1_000 + STALE_THRESHOLD_MS + 1, rows }) },
+      now: () => 1_000,
+    });
+    slow.bind();
+    await vi.runOnlyPendingTimersAsync();
+    flushSync();
+    expect(slow.countFor('demo')?.status).toBe('stale');
+    slow.release();
+  });
+
   it('a legitimate zero on a fresh row stays fresh (not "no data")', async () => {
     const port = portEmitting([{ routeId: 'quinsig', count: 0, updatedAtMs: 1000 }]);
     const store = new PresenceCountsStore({ port, now: () => 1000 });
@@ -73,7 +97,7 @@ describe('PresenceCountsStore', () => {
   });
 
   it('polls again every POLL_INTERVAL_MS', async () => {
-    const fetchSpy = vi.fn(() => Effect.succeed([]));
+    const fetchSpy = vi.fn(() => Effect.succeed({ serverNowMs: null, rows: [] }));
     const port: PresenceCountsPort = { fetchCounts: fetchSpy };
     const store = new PresenceCountsStore({ port });
     store.bind();
@@ -104,7 +128,7 @@ describe('PresenceCountsStore', () => {
       fetchCounts: () =>
         shouldFail
           ? Effect.fail<PresenceCountsError>(new PresenceCountsUnreachable({ message: 'x' }))
-          : Effect.succeed([{ routeId: 'r', count: 1, updatedAtMs: 1000 }]),
+          : Effect.succeed({ serverNowMs: null, rows: [{ routeId: 'r', count: 1, updatedAtMs: 1000 }] }),
     };
     const store = new PresenceCountsStore({ port, now: () => 1000 });
     store.bind();
@@ -120,7 +144,7 @@ describe('PresenceCountsStore', () => {
   });
 
   it('release stops polling and clears status', async () => {
-    const fetchSpy = vi.fn(() => Effect.succeed([]));
+    const fetchSpy = vi.fn(() => Effect.succeed({ serverNowMs: null, rows: [] }));
     const port: PresenceCountsPort = { fetchCounts: fetchSpy };
     const store = new PresenceCountsStore({ port });
     const teardown = store.bind();
@@ -132,7 +156,7 @@ describe('PresenceCountsStore', () => {
   });
 
   it('bind is idempotent while already bound', async () => {
-    const fetchSpy = vi.fn(() => Effect.succeed([]));
+    const fetchSpy = vi.fn(() => Effect.succeed({ serverNowMs: null, rows: [] }));
     const port: PresenceCountsPort = { fetchCounts: fetchSpy };
     const store = new PresenceCountsStore({ port });
     store.bind();

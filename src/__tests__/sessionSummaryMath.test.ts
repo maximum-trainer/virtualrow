@@ -145,6 +145,11 @@ describe('bestPaceOnRoute', () => {
   it('is null on a route rowed for the first time', () => {
     expect(bestPaceOnRoute(history, session({ routeId: 'new' }))).toBeNull();
   });
+
+  // #1425 (RR-27) FR3 — a row begun part-way is no route record.
+  it('leaves out a row begun part-way', () => {
+    expect(bestPaceOnRoute([...history, session({ id: 'e', averagePace: 90, startOffsetM: 2_270 })], session())).toBe(121);
+  });
 });
 
 describe('chartSeries', () => {

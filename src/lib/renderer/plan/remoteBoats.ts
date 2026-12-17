@@ -16,23 +16,33 @@
 
 import type { PresenceAppearance, RemoteRower } from '../../adapters/presenceService';
 import { srgbToLinear } from './crewPalette';
+import { glideAfter, MAX_EXTRAPOLATION_MS } from './remoteTrack';
 
 export const STALE_AFTER_MS = 10_000;
 export const EVICT_AFTER_MS = 30_000;
+/** #1400 (RR-03) FR5 — a crew whose socket is closed is drawn at this alpha. */
+export const DISCONNECTED_ALPHA = 0.5;
 
 export type RemoteBoatVisibility = 'fresh' | 'stale' | 'gone';
 
 export interface SmoothedRemoteRower {
   readonly playerId: string;
   readonly displayName: string;
+  /** Route position, m. */
   readonly distanceM: number;
   readonly speedMps: number;
+  /** #1418 (RR-20) — the way the boat moves along the route. */
+  readonly dir: 1 | -1;
   readonly strokeRate?: number;
   readonly strokePhase?: number;
   readonly driveRatio?: number;
   readonly appearance?: PresenceAppearance;
   /** #1143 — race lane, sideways metres from the local boat. */
   readonly laneOffsetM?: number;
+  /** #1407 (RR-10) FR6 — a race crew over the line. */
+  readonly finished?: boolean;
+  /** #1409 (RR-12) — the crew's race colour. */
+  readonly raceColour?: string;
   readonly ageMs: number;
   readonly visibility: RemoteBoatVisibility;
   /** [0, 1]; 1 at age 0, fades linearly from `STALE_AFTER_MS` to `EVICT_AFTER_MS`. */
@@ -46,7 +56,9 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
  * Dead-reckon the rower from its last-known distance and speed.
  *
  * Laws (NFR2 property tests):
- *   - Monotone in time: for the same rower, distance never decreases as `nowMs` grows.
+ *   - Moves along `dir` (#1418 FR7): for the same rower, the route position
+ *     never moves against its `dir` as `nowMs` grows.
+ *   - On the route (#1418 FR3): with `routeLengthM`, within [0, routeLengthM].
  *   - Idempotent: `smooth(r, t) === smooth(r, t)` byte-for-byte.
  *   - TTL: `ageMs > EVICT_AFTER_MS ⇒ visibility === 'gone'`.
  *   - Alpha: `fresh ⇒ alpha === 1`; `gone ⇒ alpha === 0`.
@@ -54,14 +66,26 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
 export const smoothRemoteRower = (
   rower: RemoteRower,
   nowMs: number,
+  routeLengthM?: number,
 ): SmoothedRemoteRower => {
   const rawAge = nowMs - rower.tReceived;
-  const ageMs = rawAge < 0 ? 0 : rawAge;
+  const sampleAgeMs = rawAge < 0 ? 0 : rawAge;
+  // #1400 FR1 — freshness from the last listing when the room gives one.
+  const rawListedAge = rower.tListed === undefined ? sampleAgeMs : nowMs - rower.tListed;
+  const ageMs = rawListedAge < 0 ? 0 : rawListedAge;
   // Dead-reckoning: project forward by last known speed. A negative speed
   // (which would have the boat row backwards) is clamped to zero so the
   // monotonicity law holds against adversarial inputs from fast-check.
   const speedMps = rower.speedMps < 0 ? 0 : rower.speedMps;
-  const distanceM = rower.distanceM + (speedMps * ageMs) / 1000;
+  // #1400 FR3 / #1421 (RR-23) FR2 — capped (1.5 s unless the rower says
+  // otherwise), then held while its speed falls to 0, so a rower whose
+  // updates stop is not drawn gliding on until eviction.
+  const cap = rower.maxExtrapolationMs ?? MAX_EXTRAPOLATION_MS;
+  // #1418 FR3 — reckoned along its `dir`, held on the route.
+  const dir = rower.dir ?? 1;
+  const glide = glideAfter(speedMps, sampleAgeMs, cap);
+  const reckoned = rower.distanceM + dir * glide.metres;
+  const distanceM = routeLengthM !== undefined && routeLengthM > 0 ? clamp(reckoned, 0, routeLengthM) : reckoned;
   let visibility: RemoteBoatVisibility;
   let alpha: number;
   if (ageMs >= EVICT_AFTER_MS) {
@@ -75,16 +99,21 @@ export const smoothRemoteRower = (
     visibility = 'fresh';
     alpha = 1;
   }
+  if (rower.disconnected === true && alpha > DISCONNECTED_ALPHA) alpha = DISCONNECTED_ALPHA;
   return {
     playerId: rower.playerId,
     displayName: rower.displayName,
     distanceM,
-    speedMps,
+    // #1421 FR3 — a silent rower slows to a stop, and then sits easy.
+    speedMps: glide.speedMps,
+    dir,
     ...(rower.strokeRate === undefined ? {} : { strokeRate: rower.strokeRate }),
     ...(rower.strokePhase === undefined ? {} : { strokePhase: rower.strokePhase }),
     ...(rower.driveRatio === undefined ? {} : { driveRatio: rower.driveRatio }),
     ...(rower.appearance === undefined ? {} : { appearance: rower.appearance }),
     ...(rower.laneOffsetM === undefined ? {} : { laneOffsetM: rower.laneOffsetM }),
+    ...(rower.finished === true ? { finished: true } : {}),
+    ...(rower.raceColour === undefined ? {} : { raceColour: rower.raceColour }),
     ageMs,
     visibility,
     alpha,

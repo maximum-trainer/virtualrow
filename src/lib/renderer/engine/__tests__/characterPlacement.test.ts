@@ -38,6 +38,18 @@ describe('characterPlacement', () => {
     expect(out.world[0]).toBe(0);
   });
 
+  it('#1404 (RR-07) FR1 — a lane offset moves the boat across the course, not along it', () => {
+    const curve = straightCurve();
+    const onLine = placeBoat(createPlacement(), curve, makeFrame(), 200, 200, 0);
+    const inLane = placeBoat(createPlacement(), curve, makeFrame(), 200, 200, -8);
+    expect(Math.abs(inLane.world[0]! - onLine.world[0]!)).toBeCloseTo(8, 6);
+    expect(inLane.world[2]).toBeCloseTo(onLine.world[2]!, 6);
+    expect(inLane.distanceMeters).toBe(onLine.distanceMeters);
+    // The same signed offset puts a remote boat on the same side (#1404 FR2).
+    const remote = placeBoat(createPlacement(), curve, makeFrame(), 200, 200, -8);
+    expect(remote.world[0]).toBeCloseTo(inLane.world[0]!, 6);
+  });
+
   it('pins progress to 0 while holdBoat is true', () => {
     const curve = straightCurve();
     const out = createPlacement();
@@ -147,6 +159,25 @@ describe('characterPlacement', () => {
     // jumping to the route's last point under the finish banner.
     placeBoat(out, curve, makeFrame({ distanceMeters: 2500, loop: true, finished: true }), 1000, 200);
     expect(out.progress).toBeCloseTo(0.5, 5);
+  });
+
+  // #1425 (RR-27) FR2 — a row begun part-way is placed that far on, the
+  // countdown included, in either direction.
+  describe('part-way starts (#1425)', () => {
+    it('holds the countdown at the offset and rows on from it', () => {
+      const curve = straightCurve();
+      const held = placeBoat(createPlacement(), curve, makeFrame({ holdBoat: true, distanceMeters: 0, startOffsetM: 270 }), 1000, 200);
+      expect(held.progress).toBeCloseTo(0.27, 5);
+      const rowed = placeBoat(createPlacement(), curve, makeFrame({ distanceMeters: 100, startOffsetM: 270 }), 1000, 200);
+      expect(rowed.progress).toBeCloseTo(0.37, 5);
+    });
+
+    it('a reverse part-way start sits that far back from the route end', () => {
+      const curve = straightCurve();
+      const out = placeBoat(createPlacement(), curve, makeFrame({ holdBoat: true, distanceMeters: 0, startDirection: -1, startOffsetM: 300 }), 1000, 200);
+      expect(out.progress).toBeCloseTo(0.7, 5);
+      expect(out.direction).toBe(-1);
+    });
   });
 
   // Route-combination check (thread 12-13): reverse rows and finished

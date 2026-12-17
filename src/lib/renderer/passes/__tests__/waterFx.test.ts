@@ -68,4 +68,10 @@ describe('finish-line band (#1183 FR4, D2)', () => {
     expect(line.dirX).toBeGreaterThan(0);
     expect(finishLineFor(null)).toBeNull();
   });
+
+  it('#1410 (RR-13) — a race\'s finish band sits at its distance along the route', () => {
+    const line = finishLineFor(new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -6000)], false), 2000 / 6000)!;
+    expect(line.z).toBeCloseTo(-2000, 3);
+    expect(finishLineFor(new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -100)], false), 7)!.z).toBeCloseTo(-100, 3);
+  });
 });

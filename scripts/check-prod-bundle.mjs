@@ -13,6 +13,13 @@ export const DEBUG_MARKERS = [
   '__TEST_SET_GHOST_CHOICE',
   '__VIRTUALROW_SIMULATE_BOUNDARY__',
   '__TEST_REMOTE_ROWERS',
+  // The signed-in race lobby journey's local races (sharedRaceStore.testRaceDeps).
+  '__TEST_LOCAL_RACE_CREWS',
+  // #1414 (RR-17): the local race simulator's own crew id.
+  'local:you',
+  // #1424 (RR-26) FR6: the local presence room and its seam.
+  '__TEST_LOCAL_PRESENCE',
+  'virtualrow-presence-local',
 ];
 
 /** @param {{ path: string, text: string }[]} files */

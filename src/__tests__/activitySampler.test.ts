@@ -307,6 +307,44 @@ describe('activity sampler (issue #221, R1)', () => {
   // Route-combination check (12-13): a reverse row (#955) recorded its GPS
   // trace from the route START, walking forward, so the uploaded activity
   // showed the wrong end of the water.
+  // #1425 (RR-27) FR2 — a row begun part-way records its GPS trace from
+  // where it started, and the session carries the offset.
+  describe('part-way start', () => {
+    const cumulative = cumulativeLengths(ROUTE);
+    const L = cumulative[cumulative.length - 1]!;
+    const rowAt = (svc: WorkoutService, distances: number[]) => {
+      distances.forEach((distance, t) => svc.updateSessionWithPM5Data({ distance, elapsedTime: t, pace: 125, power: 180, cadence: 24 }));
+      return svc.getCurrentSession()!.samples;
+    };
+
+    it('starts the trace at the offset, metres rowed from 0', () => {
+      const svc = new WorkoutService();
+      svc.setStartOffset(0.25 * L);
+      const session = svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+      expect(session.startOffsetM).toBeCloseTo(0.25 * L, 6);
+      const samples = rowAt(svc, [0, 0.25 * L]);
+      expect(samples[0]!.distance).toBe(0);
+      expect(samples[0]!.lng).toBeCloseTo(interpolateAlong(ROUTE, 0.25 * L, cumulative).lng, 6);
+      expect(samples[1]!.lng).toBeCloseTo(interpolateAlong(ROUTE, 0.5 * L, cumulative).lng, 6);
+    });
+
+    it('a reverse part-way start walks back from that far short of the end', () => {
+      const svc = new WorkoutService();
+      svc.setStartDirection(-1);
+      svc.setStartOffset(0.25 * L);
+      svc.startSession('r1', 'Route 1', undefined, 'pm5', true, false, ROUTE);
+      const samples = rowAt(svc, [0]);
+      expect(samples[0]!.lng).toBeCloseTo(interpolateAlong(ROUTE, 0.75 * L, cumulative).lng, 6);
+    });
+
+    it('a start from the start again records no offset', () => {
+      const svc = new WorkoutService();
+      svc.setStartOffset(300);
+      svc.setStartOffset(0);
+      expect(svc.startSession('r1', 'Route 1').startOffsetM).toBeUndefined();
+    });
+  });
+
   describe('reverse starting direction', () => {
     const rowAt = (svc: WorkoutService, distances: number[]) => {
       distances.forEach((distance, t) => svc.updateSessionWithPM5Data({ distance, elapsedTime: t, pace: 125, power: 180, cadence: 24 }));

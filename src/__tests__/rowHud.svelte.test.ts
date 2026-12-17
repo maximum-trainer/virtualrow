@@ -232,4 +232,67 @@ describe('RowHud on-water chip (#1145)', () => {
     const { container } = render(RowHud, props());
     expect(container.querySelector('[data-testid="on-water-chip"]')).toBeNull();
   });
+
+  it('#1422 (RR-24) FR1: shows the presence mark, and nothing with the setting off', () => {
+    const off = render(RowHud, props());
+    expect(off.container.querySelector('[data-testid="row-hud-presence"]')).toBeNull();
+    off.unmount();
+    const live = render(RowHud, props({ presence: { tone: 'live', text: 'Live · 3 on route' } }));
+    const mark = live.container.querySelector('[data-testid="row-hud-presence"]');
+    expect(mark?.textContent?.trim()).toBe('Live · 3 on route');
+    expect(mark?.getAttribute('data-tone')).toBe('live');
+  });
+
+  // #438 AC7 — with the Worker unreachable the row goes on; one offline mark
+  // says so, and the rower can put it away.
+  it('#438 AC7: one dismissible offline mark that stays away while still offline, and comes back after', async () => {
+    const offline = { tone: 'pending' as const, text: 'Reconnecting...', dismissible: true };
+    const hud = render(RowHud, props({ presence: offline }));
+    expect(hud.container.querySelectorAll('[data-testid="row-hud-presence"]')).toHaveLength(1);
+    const dismiss = hud.getByTestId('row-hud-presence-dismiss');
+    await fireEvent.click(dismiss);
+    expect(hud.queryByTestId('row-hud-presence')).toBeNull();
+    // Still offline on the next update: stays dismissed.
+    await hud.rerender(props({ presence: { ...offline } }));
+    expect(hud.queryByTestId('row-hud-presence')).toBeNull();
+    // Back online, then offline again: a new mark.
+    await hud.rerender(props({ presence: { tone: 'live', text: 'Live' } }));
+    expect(hud.getByTestId('row-hud-presence').textContent?.trim()).toBe('Live');
+    expect(hud.queryByTestId('row-hud-presence-dismiss')).toBeNull();
+    await hud.rerender(props({ presence: offline }));
+    expect(hud.getByTestId('row-hud-presence')).toBeTruthy();
+  });
+
+  // #1420 (RR-22) — the "On this route" tile sits in the HUD.
+  it('shows the on-route tile and a join note when other rowers are here', () => {
+    const row = { playerId: 'p1', name: 'Sam W', routeM: 10, aheadM: 35, opposite: false, splitSPer500: 120, strokeRate: 24, closing: null, stale: false };
+    const { getByTestId } = render(RowHud, props({ liveRowers: [row], liveRowerNote: 'Sam W joined, 35 m ahead' }));
+    expect(getByTestId('live-rowers-tile').textContent).toContain('On this route: 1');
+    expect(getByTestId('live-rowers-note').textContent).toContain('Sam W joined');
+  });
+
+  // Laptop run 15 Dec 2026: the mark and the tile overlapped on the workout bar.
+  it('puts the presence mark and the on-route tile in one row', () => {
+    const row = { playerId: 'p1', name: 'Sam W', routeM: 10, aheadM: 35, opposite: false, splitSPer500: 120, strokeRate: 24, closing: null, stale: false };
+    const { getByTestId } = render(RowHud, props({ presence: { tone: 'live', text: 'Live · 1 on route' }, liveRowers: [row] }));
+    const shared = getByTestId('row-hud-presence-row');
+    expect(shared.contains(getByTestId('row-hud-presence'))).toBe(true);
+    expect(shared.contains(getByTestId('live-rowers-tile'))).toBe(true);
+  });
+
+  it('shows no on-route tile without other rowers', () => {
+    const { queryByTestId } = render(RowHud, props());
+    expect(queryByTestId('live-rowers-tile')).toBeNull();
+  });
+
+  // #1425 (RR-27) FR4 — the pinned rower stays on the HUD.
+  it('shows the pinned rower and passes the pin control through', async () => {
+    const row = { playerId: 'p1', name: 'Sam W', routeM: 10, aheadM: 35, opposite: false, splitSPer500: 120, strokeRate: 24, closing: null, stale: false };
+    const onPinRower = vi.fn();
+    const { getByTestId } = render(RowHud, props({ liveRowers: [row], pinnedRowerId: 'p1', onPinRower }));
+    expect(getByTestId('live-rowers-pinned').textContent).toContain('Sam W');
+    await fireEvent.click(getByTestId('live-rowers-tile'));
+    await fireEvent.click(getByTestId('live-rowers-pin'));
+    expect(onPinRower).toHaveBeenCalledWith(null);
+  });
 });

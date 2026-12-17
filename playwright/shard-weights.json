@@ -57,6 +57,8 @@
     "default:signed-out-test-drive.spec.ts": 96,
     "default:signed-out-workout-image.spec.ts": 60,
     "default:sound-toggle.spec.ts": 30,
+    "default:reverse-route-map.spec.ts": 30,
+    "default:reverse-row-map.spec.ts": 60,
     "default:sim-ports.spec.ts": 6,
     "default:virtualrow.spec.ts": 81,
     "default:world-scale.spec.ts": 37,
@@ -81,6 +83,10 @@
     "default:webgpu-water-shadow.spec.ts": 60,
     "default:webgpu-scenery-kit-budgets.spec.ts": 20,
     "default:browser-back-forward.spec.ts": 20,
-    "default:landscape-bundles.spec.ts": 90
+    "default:landscape-bundles.spec.ts": 90,
+    "default:race-lobby-journey.spec.ts": 180,
+    "default:race-simulator.spec.ts": 90,
+    "default:presence-two-rowers.spec.ts": 60,
+    "default:presence-offline.spec.ts": 60
   }
 }

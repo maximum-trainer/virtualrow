@@ -78,7 +78,10 @@ describe.each(COURSES)('density floor on $name (#725 AC-R1)', (course) => {
         expect(shortBank, `${side} windows short of bank objects`).toEqual([]);
       }
     }
-  });
+    // The first tier of a course lays its scene out (Loch Ness at extra-high is
+    // the costliest layout in the suite): 5 s timed out under a full pre-push
+    // run on the laptop (15 Dec 2026), as sceneryTriangleBudget did (f1dae570).
+  }, 15_000);
 
   it('stays inside the kit budget at extra-high: instance data well under the 80 MB resident ceiling', () => {
     const scene = sceneOf(route, 'extra-high')!;

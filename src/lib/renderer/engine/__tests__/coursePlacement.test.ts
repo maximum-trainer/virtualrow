@@ -6,7 +6,7 @@ import fc from 'fast-check';
 import { RouteCurve } from '../../math/curve';
 import { vec3 } from '../../math/vec3';
 import type { RoutePlacementsRegistry } from '../../../scenery/routePlacements';
-import { COURSE_FURNITURE_MODELS, placeCourse, type CoursePlacementInput } from '../coursePlacement';
+import { COURSE_FURNITURE_MODELS, placeCourse, raceFinishProgress, type CoursePlacementInput } from '../coursePlacement';
 import { createTelemetry, releaseTelemetry } from '../telemetry';
 
 const EMPTY_REGISTRY: RoutePlacementsRegistry = { $schemaVersion: 2, placements: {} };
@@ -50,11 +50,96 @@ describe('placeCourse', () => {
     releaseTelemetry();
   });
 
+  it('RR-14 — a regatta keeps the moored umpire launch off its start lanes; a free row keeps it', () => {
+    const launch = () => [{ id: 'a08-umpire-launch' as never, progress: 40 / 2000, side: 'left' as const, kind: 'furniture' as const }];
+    const water = () => ({ left: 30, right: 30 });
+    const free = placeCourse(input({ extraFurniture: launch, waterEdgesForProgress: water }));
+    expect(free.sceneryInstanceMats.get('a08-umpire-launch')?.length ?? 0).toBe(1);
+    releaseTelemetry();
+    const raced = placeCourse(
+      input({
+        extraFurniture: launch,
+        waterEdgesForProgress: water,
+        opts: { route: undefined, routeId: 'test-route', raceCourse: { distanceM: 500, kind: 'regatta', laneCentresM: [-8, 0, 8] } },
+      }),
+    );
+    expect(raced.sceneryInstanceMats.get('a08-umpire-launch')?.length ?? 0).toBe(0);
+    releaseTelemetry();
+  });
+
+  // #1459 — Hamburg: reed clumps and moored dinghies 15-18 m out near the
+  // finish of a 500 m regatta stood where lanes 1 and 6 (±15.1 m) row and
+  // their blades reach. A regatta keeps its lanes' water clear of them; the
+  // far bank, the water past the finish and a free row keep theirs.
+  it('#1459 — a regatta takes route GLBs off the water its lanes and blades use; a free row keeps them', () => {
+    const lanes = [-15.075, -9.045, -3.015, 3.015, 9.045, 15.075];
+    const glbs = [
+      {
+        id: 'e11-reed-bed-clump',
+        instances: [
+          { position: [-17.2, 0, -550], rotationY: 0, scale: 0.001 },
+          { position: [-18.3, 0, -10], rotationY: 0, scale: 0.001 },
+          { position: [-24, 0, -300], rotationY: 0, scale: 0.001 },
+          { position: [-17.2, 0, -900], rotationY: 0, scale: 0.001 },
+        ],
+      },
+      { id: 'f31-moored-dinghy', instances: [{ position: [15, 0.15, -489], rotationY: 0, scale: 0.001 }] },
+    ];
+    const opts = (raceCourse?: { distanceM: number; kind: 'regatta' | 'head'; laneCentresM?: number[] }) => ({
+      route: sceneryRoute({ sceneryGlbs: glbs }),
+      routeId: 'test-route',
+      ...(raceCourse ? { raceCourse } : {}),
+    });
+    const count = (c: ReturnType<typeof placeCourse>, id: string) => c.sceneryInstanceMats.get(id)?.length ?? 0;
+    const zs = (c: ReturnType<typeof placeCourse>, id: string) => (c.sceneryInstanceMats.get(id) ?? []).map((m) => m[14]);
+
+    const free = placeCourse(input({ opts: opts() }));
+    expect(count(free, 'e11-reed-bed-clump')).toBe(4);
+    expect(count(free, 'f31-moored-dinghy')).toBe(1);
+    releaseTelemetry();
+
+    const raced = placeCourse(input({ opts: opts({ distanceM: 500, kind: 'regatta', laneCentresM: lanes }) }));
+    // Kept: the far bank at 24 m, and the bank 400 m past the finish.
+    expect(zs(raced, 'e11-reed-bed-clump').sort((a, b) => a! - b!)).toEqual([-900, -300]);
+    expect(count(raced, 'f31-moored-dinghy')).toBe(0);
+    releaseTelemetry();
+
+    // A head race has no lanes side by side: nothing is taken out.
+    const head = placeCourse(input({ opts: opts({ distanceM: 500, kind: 'head' }) }));
+    expect(count(head, 'e11-reed-bed-clump')).toBe(4);
+    releaseTelemetry();
+  });
+
   it('registers every course model, and places the finish tower on a plain course', () => {
     const course = placeCourse(input());
     for (const id of COURSE_FURNITURE_MODELS) expect(course.sceneryInstanceMats.has(id)).toBe(true);
     expect(course.sceneryInstanceMats.get('a06-finish-tower')!.length).toBeGreaterThan(0);
     releaseTelemetry();
+  });
+
+  it('#1410 (RR-13) — a race marks its own finish at the race distance and buoys its lanes', () => {
+    const towersZ = (c: ReturnType<typeof placeCourse>) =>
+      c.sceneryInstanceMats.get('a06-finish-tower')!.map((m) => m[14]!);
+    const plain = placeCourse(input({ routeCurve: straight(6000), totalDistanceMeters: 6000 }));
+    expect(towersZ(plain).every((z) => z < -5000)).toBe(true);
+    releaseTelemetry();
+    const raced = placeCourse(
+      input({
+        routeCurve: straight(6000),
+        totalDistanceMeters: 6000,
+        opts: { route: undefined, routeId: 'test-route', raceCourse: { distanceM: 2000, kind: 'regatta', laneCentresM: [-8, 0, 8] } },
+      }),
+    );
+    expect(towersZ(raced).every((z) => z > -2100 && z < -1900)).toBe(true);
+    expect(raced.sceneryInstanceMats.get('a01-buoy-lane-sphere')!.length).toBeGreaterThan(plain.sceneryInstanceMats.get('a01-buoy-lane-sphere')!.length + 300);
+    releaseTelemetry();
+  });
+
+  it('#1410 (RR-13) — the water paints its finish band at the race distance, never past the route end', () => {
+    expect(raceFinishProgress(undefined, 6000)).toBe(1);
+    expect(raceFinishProgress({ distanceM: 2000, kind: 'regatta', laneCentresM: [0] }, 6000)).toBeCloseTo(1 / 3);
+    expect(raceFinishProgress({ distanceM: 8000, kind: 'head', laneCentresM: [] }, 6000)).toBe(1);
+    expect(raceFinishProgress({ distanceM: 2000, kind: 'head', laneCentresM: [] }, 0)).toBe(1);
   });
 
   it('adds a turn buoy at each stake and in each basin, at the asset scale', () => {

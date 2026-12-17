@@ -178,6 +178,19 @@ export interface IntervalBoundaryEvent extends IntervalBoundary {
   segmentIndex: number;
 }
 
+/**
+ * #1410 (RR-13) FR5 — the race inside a row: where it started and finished on
+ * the row's own clock and monitor metres, and the name the row takes.
+ */
+export interface RaceSegment {
+  /** "Race: <route> <distance> m, <place> of <n>". */
+  readonly title: string;
+  readonly startSeconds: number;
+  readonly startDistance: number;
+  readonly endSeconds: number;
+  readonly endDistance: number;
+}
+
 export interface WorkoutSession {
   id: string;
   routeId: string;
@@ -232,6 +245,15 @@ export interface WorkoutSession {
    * `fallback` (the generic scenery). The last value seen during the row.
    */
   enrichmentSource?: 'osm' | 'osm-no-elevation' | 'fallback' | 'bundle';
+  /** #1410 (RR-13) FR5 — a race rowed in this session: its lap and the row's name. */
+  race?: RaceSegment;
+  /**
+   * #1425 (RR-27) FR2 — a row begun part-way ("Start alongside"): metres of
+   * the route already behind the boat at the first stroke, along its
+   * direction of travel. Unset for a row from the start. FR3: such a row
+   * never counts for route records, ghosts, challenges or rankings.
+   */
+  startOffsetM?: number;
   /**
    * #1137 FR4/FR5 — one entry per PM5 stroke whose 0x003D force curve
    * arrived while the row was running. Absent on FTMS rows and on PM5 rows
@@ -287,6 +309,8 @@ export interface WorkoutSummary {
   uploadedActivityId?: string;
   dragFactor?: number;
   enrichmentSource?: WorkoutSession['enrichmentSource'];
+  /** #1425 (RR-27) — see `WorkoutSession.startOffsetM`. */
+  startOffsetM?: number;
   /** Number of 1 Hz activity samples kept in the stream record. */
   sampleCount: number;
   /** Number of split records. */

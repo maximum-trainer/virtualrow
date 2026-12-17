@@ -87,7 +87,7 @@ describe('createGhostOverlays', () => {
 
 // #438 FR5 (Dan 12-13: chips like the ghost labels).
 describe('remote rower name chips', () => {
-  const remoteScene = (sources: { playerId: string; displayName: string; distanceM: number; alpha: number; z: number }[]) => {
+  const remoteScene = (sources: { playerId: string; displayName: string; distanceM: number; alpha: number; z: number; colour?: string }[]) => {
     const telemetry = createTelemetry(() => undefined);
     const boat = createPlacement();
     const onRemoteLabels = vi.fn();
@@ -98,7 +98,7 @@ describe('remote rower name chips', () => {
       ghostPlacement: createPlacement(),
       extraGhostPlacements: [],
       remoteLabels: () =>
-        sources.map((s) => ({ ...s, world: new Float32Array([6, 0, s.z]) })),
+        sources.map((s) => ({ ...s, colour: s.colour ?? '', world: new Float32Array([6, 0, s.z]) })),
     });
     return { overlays, onRemoteLabels };
   };
@@ -112,8 +112,46 @@ describe('remote rower name chips', () => {
     overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
     overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
     expect(onRemoteLabels).toHaveBeenCalledTimes(1);
-    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; text: string; opacity: number }[];
-    expect(labels.map((l) => [l.id, l.text, l.opacity])).toEqual([['a', 'Ada', 1], ['b', 'Guest', 1]]);
+    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; name: string; text: string; opacity: number }[];
+    expect(labels.map((l) => [l.id, l.name, l.opacity])).toEqual([['a', 'Ada', 1], ['b', 'Guest', 1]]);
+    // #1419 (RR-21) FR3 — name and gap by route position.
+    expect(labels.map((l) => l.text)).toEqual(['Ada  +40 m', 'Guest  +80 m']);
+    releaseTelemetry();
+  });
+
+  it('#1425 (RR-27) FR4 — the rower pinned with "Row with" keeps a chip past 200 m', () => {
+    const { overlays, onRemoteLabels } = remoteScene([
+      { playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40 },
+      { playerId: 'c', displayName: 'Far', distanceM: 260, alpha: 1, z: -260 },
+    ]);
+    const frame = { paceSPer500: 0, distanceMeters: 0, cadence: 0, isPlaying: true, holdBoat: false, finished: false, intensityFactor: 1, elapsedSeconds: 0, ghost: null, pinnedPlayerId: 'c' };
+    overlays.update(frame, null, false, 0, viewProj(), W, H, NO_INSETS);
+    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; pinned?: true }[];
+    expect(labels.map((l) => [l.id, l.pinned])).toEqual([['c', true], ['a', undefined]]);
+    releaseTelemetry();
+  });
+
+  // Laptop run 15 Dec 2026: pinning a rower whose chip was already on screen
+  // and still left the chip unpinned — the change key had no `pinned`.
+  it('#1425 (RR-27) FR4 — pinning a chip already shown re-sends it pinned', () => {
+    const { overlays, onRemoteLabels } = remoteScene([{ playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40 }]);
+    const frame = { paceSPer500: 0, distanceMeters: 0, cadence: 0, isPlaying: true, holdBoat: false, finished: false, intensityFactor: 1, elapsedSeconds: 0, ghost: null };
+    overlays.update(frame, null, false, 0, viewProj(), W, H, NO_INSETS);
+    overlays.update({ ...frame, pinnedPlayerId: 'a' }, null, false, 0, viewProj(), W, H, NO_INSETS);
+    expect(onRemoteLabels).toHaveBeenCalledTimes(2);
+    const labels = onRemoteLabels.mock.calls[1]![0] as { id: string; pinned?: true }[];
+    expect(labels.map((l) => [l.id, l.pinned])).toEqual([['a', true]]);
+    releaseTelemetry();
+  });
+
+  it('#1409 (RR-12) FR4 — a race crew\'s chip carries its race colour for the border', () => {
+    const { overlays, onRemoteLabels } = remoteScene([
+      { playerId: 'a', displayName: 'Ada', distanceM: 40, alpha: 1, z: -40, colour: '#D55E00' },
+      { playerId: 'b', displayName: 'Bo', distanceM: 60, alpha: 1, z: -60 },
+    ]);
+    overlays.update(null, null, false, 0, viewProj(), W, H, NO_INSETS);
+    const labels = onRemoteLabels.mock.calls[0]![0] as { id: string; colour?: string }[];
+    expect(labels.map((l) => [l.id, l.colour])).toEqual([['a', '#D55E00'], ['b', undefined]]);
     releaseTelemetry();
   });
 });

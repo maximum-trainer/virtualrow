@@ -23,10 +23,51 @@ concurrency:
 
 jobs:
   mutation:
-    name: Mutation testing (#588 FR4)
+    # Dec 2026: the scope reached ~14,000 mutants and no single run fitted
+    # the hour, so every scheduled run failed. Dan chose (17 Dec) to split it
+    # into parallel shards; `MUTATION_SHARDS` in stryker.config.mjs lists them.
+    name: Mutation testing (#588 FR4, ${{ matrix.shard }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - helpers
+          - plan-a-b-1
+          - plan-a-b-2
+          - plan-a-b-3
+          - plan-a-b-4
+          - plan-a-b-5
+          - plan-a-b-6
+          - plan-c-f-1
+          - plan-c-f-2
+          - plan-c-f-3
+          - plan-g-m-1
+          - plan-g-m-2
+          - plan-g-m-3
+          - plan-n-r-1
+          - plan-n-r-2
+          - plan-s-1
+          - plan-s-2
+          - plan-s-3
+          - plan-s-4
+          - plan-s-5
+          - plan-t-z-1
+          - plan-t-z-2
+          - domain-a-l-1
+          - domain-a-l-2
+          - domain-m-p
+          - domain-race
+          - domain-q-r
+          - domain-s-z
+          - bankstrip-1
+          - bankstrip-2
+          - bankstrip-3
+          - bankstrip-4
+          - bankstrip-5
     env:
       CI: true
+      STRYKER_SHARD: ${{ matrix.shard }}
     # One hour (Dan, 2026-11-23). The last PR runs were cancelled at the old
     # 40-minute cap unfinished.
     timeout-minutes: 60
@@ -47,6 +88,29 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: mutation-report
+          name: mutation-report-${{ matrix.shard }}
           path: reports/mutation
           retention-days: 14
+
+  score:
+    # The 60% gate is on the whole scope (#588 AC4), as one unsharded run had
+    # it: a shard is only a slice, so its own score does not fail the build.
+    # This sums every shard's JSON report; a missing report (a shard that
+    # failed or ran out of time) fails it too.
+    name: Mutation score (whole scope)
+    needs: mutation
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Download shard reports
+        uses: actions/download-artifact@v8
+        with:
+          pattern: mutation-report-*
+          path: shard-reports
+      - name: Whole-scope score
+        run: node scripts/mutation-score.mjs shard-reports

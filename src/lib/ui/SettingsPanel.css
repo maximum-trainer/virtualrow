@@ -127,3 +127,21 @@
   border-color: rgba(255, 255, 255, 0.42);
   outline: none;
 }
+
+/* #1419 (RR-21) FR1 — the name others see on a free row. */
+.settings-presence-name {
+  border: 0;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.settings-presence-name legend {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.settings-presence-handle {
+  margin: 0.25rem 0 0.5rem 1.75rem;
+  padding: 0.35rem 0.5rem;
+  max-width: 16rem;
+}

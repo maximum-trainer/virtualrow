@@ -132,6 +132,12 @@
 </script>
 
 <div class="row-breakdown">
+  {#if session.startOffsetM !== undefined && session.startOffsetM > 0}
+    <!-- #1425 (RR-27) FR3 — begun part-way: saved and uploaded, but no record. -->
+    <p class="row-breakdown-pb" data-testid="row-partway">
+      Started part-way along the route: not a route record
+    </p>
+  {/if}
   {#if personalBest !== undefined}
     <p class="row-breakdown-pb" data-testid="row-pb" data-trend={trend}>
       {#if personalBest === null || delta == null}

@@ -558,6 +558,23 @@ export interface Rower3DFleet {
 }
 
 /**
+ * #1414 (RR-17) FR5 — `__ROWER3D_REMOTE_FLEET`: where each live or race
+ * crew's boat is drawn this frame, and the water the lanes must fit (the
+ * route's narrow-water half-widths, metres, the same ones the lanes are
+ * fitted to). Lane offsets are signed: positive is right of the course line.
+ */
+export interface Rower3DRemoteFleet {
+  water: { left: number; right: number };
+  members: {
+    id: string;
+    /** The crew's race colour (`#RRGGBB`), or '' outside a race. */
+    colour: string;
+    laneMeters: number;
+    distanceMeters: number;
+  }[];
+}
+
+/**
  * Boat speed (#570 — world-scale spec reads `__ROWER3D_SPEED_MPS`). The
  * engine computes this from the per-frame `distanceMeters` delta divided by
  * frame dt; zero when the boat is holding (`holdBoat`) or paused.
@@ -661,6 +678,8 @@ export interface TelemetryHandles {
    */
   extraGhostMeters: Rower3DGhostMetersHandle[];
   fleet: Rower3DFleet;
+  /** #1414 (RR-17) FR5 — `__ROWER3D_REMOTE_FLEET`. */
+  remoteFleet: Rower3DRemoteFleet;
   speed: Rower3DSpeedHandle;
   banner: Rower3DBanner;
   conditions: Rower3DConditions;
@@ -803,6 +822,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
      // array just matches it so we can write without allocating.
     extraGhostMeters: Array.from({ length: 4 }, () => ({ value: 0, active: false })),
     fleet: { model: 'none', members: [] },
+    remoteFleet: { water: { left: 0, right: 0 }, members: [] },
     speed: { value: 0 },
     banner: { visible: false, message: '', variant: '' },
     coachLaunch: { visible: false, s: 0, lateral: 0, gapM: 0, kitFailed: false, coach: { drawn: false, facingErrorDeg: 0 } },
@@ -850,6 +870,7 @@ export const createTelemetry = (forceRender: () => void): TelemetryHandles => {
     // read a per-ghost slope without probing the renderer directly.
     w['__ROWER3D_EXTRA_GHOST_METERS'] = handles.extraGhostMeters;
     w['__ROWER3D_FLEET'] = handles.fleet;
+    w['__ROWER3D_REMOTE_FLEET'] = handles.remoteFleet;
     // Speed is published as a scalar so the legacy world-scale spec can
     // read it with a simple compare; the engine re-assigns the global each
     // frame via `publishSpeedMps` below.
@@ -948,6 +969,7 @@ export const releaseTelemetry = (handles?: TelemetryHandles): void => {
     '__ROWER3D_GHOST_METERS',
     '__ROWER3D_EXTRA_GHOST_METERS',
     '__ROWER3D_FLEET',
+    '__ROWER3D_REMOTE_FLEET',
     '__ROWER3D_SPEED_MPS',
     '__ROWER3D_BANNER',
     '__ROWER3D_CONDITIONS',

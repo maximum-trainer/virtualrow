@@ -174,4 +174,13 @@ describe('telemetry', () => {
     publishSpeedMps(handles, 0);
     expect(w.__ROWER3D_SPEED_MPS).toBe(0);
   });
+
+  it('#1414 (RR-17) publishes __ROWER3D_REMOTE_FLEET empty, and clears it on release', () => {
+    const handles = createTelemetry(() => undefined);
+    const w = window as unknown as Record<string, unknown>;
+    expect(w['__ROWER3D_REMOTE_FLEET']).toBe(handles.remoteFleet);
+    expect(handles.remoteFleet).toEqual({ water: { left: 0, right: 0 }, members: [] });
+    releaseTelemetry(handles);
+    expect(w['__ROWER3D_REMOTE_FLEET']).toBeUndefined();
+  });
 });

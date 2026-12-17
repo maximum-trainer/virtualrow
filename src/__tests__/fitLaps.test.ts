@@ -145,3 +145,23 @@ describe('FIT laps (#1125)', () => {
     expect(intensityOf(laps[2]!)).toMatch(/active|^0$/);
   });
 });
+
+describe('#1410 (RR-13) FR5 — a race rowed in the session is its own lap', () => {
+  it('splits the row into the paddle before, the race, and the row after', () => {
+    const svc = new WorkoutService();
+    svc.startSession('r', 'Charles');
+    for (let d = 0; d <= 2600; d += 10) svc.updateSessionWithPM5Data({ distance: d, elapsedTime: d / 4 });
+    svc.setRace({ title: 'Race: Charles 2,000 m, 2 of 6', startSeconds: 50, startDistance: 200, endSeconds: 550, endDistance: 2200 });
+    const ended = svc.endSession()!;
+    expect(ended.race?.title).toBe('Race: Charles 2,000 m, 2 of 6');
+    const { laps } = decode(fitBytes(ended));
+    expect(laps.map((l) => Math.round(Number(l['totalDistance'])))).toEqual([200, 2000, 400]);
+    expect(Number(laps[1]!['totalElapsedTime'])).toBeCloseTo(500, 0);
+  });
+
+  it('records nothing without a row in progress', () => {
+    const svc = new WorkoutService();
+    svc.setRace({ title: 'x', startSeconds: 0, startDistance: 0, endSeconds: 1, endDistance: 1 });
+    expect(svc.getCurrentSession()).toBeNull();
+  });
+});

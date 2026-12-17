@@ -660,3 +660,17 @@ describe('the fallback horizon (#1181 FR6)', () => {
     expect(farIds(toEngineRoute(route, enrichment, 'medium')).some((id) => id.startsWith('m-'))).toBe(true);
   });
 });
+
+describe('#1404 (RR-07) FR3 routeWaterEdgesMetres — the water the lanes fit, without the scenery', () => {
+  it('matches the engine route’s own water edges', async () => {
+    const { routeWaterEdgesMetres } = await import('../lib/ui/sceneryRoute');
+    for (const route of [makeRoute(), makeRoute({ tags: ['coastal'] })]) {
+      const engine = toEngineRoute(route)!;
+      const edges = routeWaterEdgesMetres(route, null);
+      for (const p of [0, 0.25, 0.5, 1]) {
+        expect(edges(p).left).toBeCloseTo(engine.waterEdgesForProgress!(p).left, 6);
+        expect(edges(p).right).toBeCloseTo(engine.waterEdgesForProgress!(p).right, 6);
+      }
+    }
+  });
+});

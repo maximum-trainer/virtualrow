@@ -1,6 +1,6 @@
 // Cloudflare Worker entry point for virtualrow's server-side persistence.
 // See issues #670 (foundation) and #37 (auth + profile API).
-import { createAthleteVerifier, fetchIntervalsAthlete, type FetchAthlete } from './auth';
+import { createAthleteVerifier, fetchIntervalsAthlete, localTestAthlete, type Athlete, type FetchAthlete } from './auth';
 import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
 import { createRateLimiter, ingestProblemReport, ingestTelemetry, runRetention } from './telemetry';
@@ -12,7 +12,9 @@ import { getPresenceCounts } from './presence/counts';
 import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
 export { RaceRoom } from './race/raceRoom';
-import { RACE_ID, createRace, getRace, joinRace } from './race/races';
+import { refuseSocket } from './race/raceRoom';
+import { RACE_ID, createRace, getRace, joinRace, listMyRaces, listOpenRaces } from './race/races';
+import { advanceEvent, createEvent, drawEvent, enterEvent, getEvent } from './race/events';
 import { deleteMembership, getMembership, getTable, putMembership, submitEntry } from './rankings';
 
 export interface Env {
@@ -58,6 +60,12 @@ export interface Env {
    * it, `GET /api/telemetry/stats` returns 503.
    */
   TELEMETRY_READ_KEY?: string;
+  /**
+   * '1' only under `npm run race:local` (`wrangler dev --local --var`): accept
+   * `local-test.*` sign-ins on localhost (auth.ts `localTestAthlete`). No
+   * wrangler.toml environment sets it.
+   */
+  LOCAL_TEST_AUTH?: string;
 }
 
 export interface HealthResponse {
@@ -85,6 +93,21 @@ async function handleHealth(env: Env): Promise<Response> {
 const PROFILE_ROUTE = /^\/api\/profile\/([a-z]+)$/;
 const TOKENS_ROUTE = /^\/api\/tokens\/([a-z0-9]+)$/;
 const RACE_ROUTE = /^\/api\/races(?:\/([0-9a-f-]{36}))?(\/entries|\/ws)?$/;
+// #1431 (RR-15b) — regatta events: heats, semi-finals and finals.
+const EVENT_ROUTE = /^\/api\/events(?:\/([0-9a-f-]{36}))?(\/entries|\/draw|\/advance)?$/;
+
+/** #1430 (RR-15a) FR2 — tell a scheduled race's room about it, so its alarm is set before anyone connects. */
+async function pokeScheduledRoom(rooms: DurableObjectNamespace, created: Response): Promise<void> {
+  const race = (await created.clone().json()) as { id?: unknown; scheduledAtMs?: unknown };
+  if (typeof race.id !== 'string' || typeof race.scheduledAtMs !== 'number') return;
+  const poke = new URL('https://race-room.internal/entries');
+  poke.searchParams.set('raceId', race.id);
+  try {
+    await rooms.get(rooms.idFromName(race.id)).fetch(poke.toString(), { method: 'POST' });
+  } catch {
+    // The race stands; the room arms itself when the first crew joins or connects.
+  }
+}
 
 /** Browsers can't set Authorization on a WebSocket: the bearer rides in Sec-WebSocket-Protocol. */
 function bearerFromProtocols(request: Request): { headers: Headers; entry: string | undefined } {
@@ -99,10 +122,13 @@ function bearerFromProtocols(request: Request): { headers: Headers; entry: strin
 }
 
 export function createHandler(deps: HandlerDeps) {
-  const verify = createAthleteVerifier(deps.fetchAthlete, deps.now);
+  const verifyIntervals = createAthleteVerifier(deps.fetchAthlete, deps.now);
   const allowIngest = createRateLimiter(deps.now);
 
   async function route(request: Request, env: Env): Promise<Response> {
+    // A local test sign-in (npm run race:local) first; it is null on any deployed Worker.
+    const verify = async (r: Request): Promise<Athlete | null> =>
+      localTestAthlete(r, env.LOCAL_TEST_AUTH) ?? verifyIntervals(r);
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health/db') return handleHealth(env);
 
@@ -113,6 +139,28 @@ export function createHandler(deps: HandlerDeps) {
         return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, OPTIONS' } });
       }
       return getPresenceCounts(env.DB);
+    }
+
+    // #1425 (RR-27) FR1 — who is on a route now, for the route dialog's
+    // "Start alongside". Signed-in rowers only; the asker is left out.
+    if (url.pathname.startsWith('/api/presence/roster/')) {
+      if (request.method !== 'GET') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, OPTIONS' } });
+      }
+      if (!env.PRESENCE_ID_KEY || !env.ROUTE_ROOM) {
+        return Response.json({ error: 'presence-disabled' }, { status: 503 });
+      }
+      const routeId = url.pathname.slice('/api/presence/roster/'.length);
+      if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(routeId)) {
+        return Response.json({ error: 'unknown-route' }, { status: 404 });
+      }
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const playerId = await derivePlayerId(athlete.id, env.PRESENCE_ID_KEY);
+      const stub = env.ROUTE_ROOM.get(env.ROUTE_ROOM.idFromName(routeId));
+      const rosterUrl = new URL('https://route-room.internal/roster');
+      rosterUrl.searchParams.set('exclude', playerId);
+      return stub.fetch(rosterUrl.toString());
     }
 
     // #438 FR3 — authenticated WebSocket upgrade into a per-route room.
@@ -154,6 +202,14 @@ export function createHandler(deps: HandlerDeps) {
       return stub.fetch(roomUrl.toString(), { headers: forwardHeaders });
     }
 
+    // #1432 (RR-15c) FR1 — the signed-in rower's past races.
+    if (url.pathname === '/api/races/mine' && request.method === 'GET') {
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const userId = await upsertUser(env.DB, athlete, deps.now());
+      return listMyRaces(env.DB, userId, url.searchParams.get('page'));
+    }
+
     // #1143 — races: signed-in rowers only (Dan 12-12).
     const raceMatch = RACE_ROUTE.exec(url.pathname);
     if (raceMatch) {
@@ -166,7 +222,8 @@ export function createHandler(deps: HandlerDeps) {
         if (!env.RACE_ROOM || !raceId || !RACE_ID.test(raceId)) return Response.json({ error: 'races-disabled' }, { status: 503 });
         const { headers, entry } = bearerFromProtocols(request);
         const athlete = await verify(new Request(request.url, { headers }));
-        if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+        // #1399 FR2 — a close code the client reads as "stop retrying, sign in again".
+        if (!athlete) return refuseSocket(4401, 'unauthorized', entry ?? null);
         const userId = await upsertUser(env.DB, athlete, deps.now());
         const stub = env.RACE_ROOM.get(env.RACE_ROOM.idFromName(raceId));
         const roomUrl = new URL('https://race-room.internal/connect');
@@ -180,9 +237,49 @@ export function createHandler(deps: HandlerDeps) {
       if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
       const now = deps.now();
       const userId = await upsertUser(env.DB, athlete, now);
-      if (!raceId && !sub && request.method === 'POST') return createRace(env.DB, userId, request, now);
-      if (raceId && !sub && request.method === 'GET') return getRace(env.DB, userId, raceId);
-      if (raceId && sub === '/entries' && request.method === 'POST') return joinRace(env.DB, userId, athlete.name, raceId, request, now);
+      // #1430 FR1 — the open public races.
+      if (!raceId && !sub && request.method === 'GET') {
+        return url.searchParams.get('state') === 'open' ? listOpenRaces(env.DB, now) : Response.json({ error: 'invalid-state' }, { status: 400 });
+      }
+      if (!raceId && !sub && request.method === 'POST') {
+        const res = await createRace(env.DB, userId, request, now);
+        // #1430 FR2 — a scheduled race: the room sets its alarm now, before anyone connects.
+        if (res.status === 201 && env.RACE_ROOM) await pokeScheduledRoom(env.RACE_ROOM, res);
+        return res;
+      }
+      if (raceId && !sub && request.method === 'GET') return getRace(env.DB, userId, raceId, now);
+      if (raceId && sub === '/entries' && request.method === 'POST') {
+        const res = await joinRace(env.DB, userId, athlete.name, raceId, request, now);
+        // #1402 (RR-05) FR1 — tell the room, so the lobby lists the new crew at once.
+        if (res.ok && env.RACE_ROOM) {
+          const stub = env.RACE_ROOM.get(env.RACE_ROOM.idFromName(raceId));
+          const poke = new URL('https://race-room.internal/entries');
+          poke.searchParams.set('raceId', raceId);
+          try {
+            await stub.fetch(poke.toString(), { method: 'POST' });
+          } catch {
+            // The join stands; the lobby catches up on the room's next snapshot.
+          }
+        }
+        return res;
+      }
+      return new Response('Method Not Allowed', { status: 405 });
+    }
+
+    // #1431 (RR-15b) — regatta events: signed-in rowers only, like races.
+    const eventMatch = EVENT_ROUTE.exec(url.pathname);
+    if (eventMatch) {
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const now = deps.now();
+      const userId = await upsertUser(env.DB, athlete, now);
+      const eventId = eventMatch[1];
+      const sub = eventMatch[2];
+      if (!eventId && !sub && request.method === 'POST') return createEvent(env.DB, userId, request, now);
+      if (eventId && !sub && request.method === 'GET') return getEvent(env.DB, userId, eventId);
+      if (eventId && sub === '/entries' && request.method === 'POST') return enterEvent(env.DB, userId, athlete.name, eventId, request, now);
+      if (eventId && sub === '/draw' && request.method === 'POST') return drawEvent(env.DB, userId, eventId, now);
+      if (eventId && sub === '/advance' && request.method === 'POST') return advanceEvent(env.DB, userId, eventId, now);
       return new Response('Method Not Allowed', { status: 405 });
     }
 

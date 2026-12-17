@@ -29,6 +29,7 @@
   import HeartRateSimulator from './HeartRateSimulator.svelte';
   import FTMSSimulator from './FTMSSimulator.svelte';
   import MultiplayerSimulator from './MultiplayerSimulator.svelte';
+  import type { SimulatedRaceSettings } from '../adapters/localRaceRoom';
   import './DebugPanel.css';
 
   interface Props {
@@ -38,6 +39,10 @@
     graphics: GraphicsQualityStore;
     /** A simulated PM5 frame is fed to the same ride intake the demo uses. */
     onPm5Data?: (data: PM5Data) => void;
+    /** #1414 (RR-17) — play a race on the local simulator. */
+    onSimulateRace?: ((settings: SimulatedRaceSettings) => void) | undefined;
+    onEndRace?: (() => void) | undefined;
+    raceSimulated?: boolean;
     // Live read-outs, from the shell's stores.
     pm5Data: PM5Data | null;
     pm5Connected: boolean;
@@ -52,6 +57,9 @@
     onClose,
     graphics,
     onPm5Data,
+    onSimulateRace,
+    onEndRace,
+    raceSimulated = false,
     pm5Data,
     pm5Connected,
     heartRateSamples,
@@ -185,7 +193,7 @@
 
     <div class="debug-section debug-simulator-section">
       <h5>Multiplayer Simulator</h5>
-      <MultiplayerSimulator />
+      <MultiplayerSimulator {onSimulateRace} {onEndRace} {raceSimulated} />
     </div>
 
     <div class="debug-section">

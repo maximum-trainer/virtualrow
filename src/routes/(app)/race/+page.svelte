@@ -10,11 +10,39 @@
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
+  import { raceLanesFor } from '$lib/ui/raceWater';
+  import { CrewPreferenceStore } from '$lib/ui/useCrewPreference.svelte';
+  import { RowerAppearanceStore } from '$lib/ui/useRowerAppearance.svelte';
+  import { resolveCrew } from '$lib/scene/crewModel';
+  import { presenceAppearanceFromPreference } from '$lib/renderer/plan/crewPalette';
+  import { Effect, Either } from 'effect';
+  import { authService } from '$lib/adapters/authService';
+  import { RankingsService } from '$lib/adapters/rankingsService';
 
   const auth = getAuth();
   const routes = getRoutesStore();
   const store = sharedRaceStore();
   const raceId = $derived(page.url.searchParams.get('id'));
+  // #1407 (RR-10) FR5 — the others see my kit, crew and boat, as on the row screen.
+  const crewPreference = new CrewPreferenceStore();
+  const rowerAppearance = new RowerAppearanceStore();
+  const appearance = $derived(
+    presenceAppearanceFromPreference(
+      rowerAppearance.appearance,
+      resolveCrew(auth.user?.gender ?? null, crewPreference.preference) === 'female' ? 'female' : 'male',
+    ),
+  );
+
+  // #1413 (RR-16) FR5 — the birth year on the rankings profile, if the rower
+  // opted in there, suggests the masters category.
+  let birthYear = $state<number | null>(null);
+  $effect(() => {
+    if (!auth.isAuthenticated) return;
+    const rankings = new RankingsService({ getAccessToken: () => authService.getAccessToken() });
+    void Effect.runPromise(Effect.either(rankings.membership())).then((out) => {
+      if (Either.isRight(out) && out.right) birthYear = out.right.birthYear;
+    });
+  });
 
   const ride = () => {
     const race = store.race;
@@ -34,11 +62,17 @@
 
 <RaceLobby
   {store}
-  signedIn={auth.isAuthenticated}
-  route={routes.selectedRoute ? { id: routes.selectedRoute.id, name: routes.selectedRoute.name } : null}
+  signedIn={auth.isAuthenticated || store.simulated}
+  route={routes.selectedRoute ? { id: routes.selectedRoute.id, name: routes.selectedRoute.name, lengthM: routes.selectedRoute.distance * 1000 } : null}
   {raceId}
   linkFor={(id) => `${page.url.origin}${base}/race?id=${encodeURIComponent(id)}`}
   defaultName={auth.user?.name ?? 'Sculler'}
   onRide={ride}
   onPickRoute={() => void goto(`${base}/search`)}
+  lanesFor={(d) => raceLanesFor(routes.selectedRoute, routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] : null, d)}
+  onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
+  myRacesHref={`${base}/race/mine`}
+  onOpenEvent={(id) => void goto(id ? `${base}/race/event?id=${encodeURIComponent(id)}` : `${base}/race/event`)}
+  {appearance}
+  {birthYear}
 />

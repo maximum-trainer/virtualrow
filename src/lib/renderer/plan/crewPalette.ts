@@ -216,6 +216,10 @@ export const boatHexToRgba = (hex: string): [number, number, number, number] => 
   return [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b), 1];
 };
 
+/** #1409 (RR-12) FR5 — during a race my hull takes my lane colour; the rest of my kit stays. */
+export const withRaceHull = (palette: CrewPalette, raceColour: string | null): CrewPalette =>
+  raceColour ? { ...palette, hull: boatHexToRgba(raceColour) } : palette;
+
 /** The colour `palette` paints `slot`, or undefined to keep the authored colour. */
 export const paintFor = (
   palette: CrewPalette,

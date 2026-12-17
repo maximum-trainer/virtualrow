@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import type { RemoteRower } from '../../lib/adapters/presenceService';
 import {
+  DISCONNECTED_ALPHA,
   EVICT_AFTER_MS,
   STALE_AFTER_MS,
   remoteBoatTint,
@@ -36,6 +37,33 @@ describe('smoothRemoteRower (NFR2 property laws)', () => {
       }),
       { seed: SEED, numRuns: NUM_RUNS },
     );
+  });
+
+  it('#1418 (RR-20) FR7: moves only along its dir, and FR3: stays on the route', () => {
+    fc.assert(
+      fc.property(
+        arbRower,
+        fc.constantFrom<1 | -1>(1, -1),
+        fc.integer({ min: 0, max: 60_000 }),
+        fc.double({ min: 1, max: 20_000, noNaN: true }),
+        (rower, dir, delta, lengthM) => {
+          const r = { ...rower, dir };
+          const a = smoothRemoteRower(r, rower.tReceived, lengthM);
+          const b = smoothRemoteRower(r, rower.tReceived + delta, lengthM);
+          expect(b.dir).toBe(dir);
+          expect((b.distanceM - a.distanceM) * dir).toBeGreaterThanOrEqual(0);
+          expect(b.distanceM).toBeGreaterThanOrEqual(0);
+          expect(b.distanceM).toBeLessThanOrEqual(lengthM);
+        },
+      ),
+      { seed: SEED, numRuns: NUM_RUNS },
+    );
+  });
+
+  it('#1418 FR3: a boat coming down the route is reckoned toward its start', () => {
+    const r: RemoteRower = { playerId: 'a', displayName: 'a', routeId: 'r', distanceM: 4_700, speedMps: 4, dir: -1, tClient: 0, tReceived: 0 };
+    expect(smoothRemoteRower(r, 1_000, 5_000).distanceM).toBeCloseTo(4_696, 9);
+    expect(smoothRemoteRower({ ...r, distanceM: 2 }, 1_000, 5_000).distanceM).toBe(0);
   });
 
   it('is idempotent: equal inputs → structurally equal outputs', () => {
@@ -119,6 +147,68 @@ describe('smoothRemoteRower (NFR2 property laws)', () => {
     expect(smoothed.ageMs).toBe(0);
     expect(smoothed.distanceM).toBe(100);
     expect(smoothed.visibility).toBe('fresh');
+  });
+});
+
+describe('#1400 (RR-03) race opponents', () => {
+  it('#1421 (RR-23) FR2 law: with no cap given, a live rower is never drawn more than speed × 1.5 s on, and slows to a stop by 3 s', () => {
+    fc.assert(
+      fc.property(arbRower, fc.integer({ min: 0, max: 600_000 }), (r, dt) => {
+        const out = smoothRemoteRower(r, r.tReceived + dt);
+        expect(out.distanceM - r.distanceM).toBeLessThanOrEqual(r.speedMps * 1.5 + 1e-9);
+        if (dt >= 3_000) expect(out.speedMps).toBe(0);
+        if (dt <= 1_500) expect(out.speedMps).toBe(r.speedMps);
+      }),
+      { seed: SEED, numRuns: NUM_RUNS },
+    );
+  });
+
+  it('law: with a cap, extrapolation never adds more than speed × cap', () => {
+    fc.assert(
+      fc.property(arbRower, fc.integer({ min: 0, max: 5000 }), fc.integer({ min: 0, max: 600_000 }), (r, cap, dt) => {
+        const out = smoothRemoteRower({ ...r, maxExtrapolationMs: cap }, r.tReceived + dt);
+        expect(out.distanceM - r.distanceM).toBeLessThanOrEqual((r.speedMps * cap) / 1000 + 1e-9);
+        expect(out.distanceM).toBeGreaterThanOrEqual(r.distanceM);
+      }),
+      { seed: SEED, numRuns: NUM_RUNS },
+    );
+  });
+
+  it('law: a crew the room still lists never fades, however old its last metres', () => {
+    fc.assert(
+      fc.property(arbRower, fc.integer({ min: 0, max: 9_999 }), fc.integer({ min: 0, max: 600_000 }), (r, listedAgo, dt) => {
+        const now = r.tReceived + dt;
+        const out = smoothRemoteRower({ ...r, tListed: now - listedAgo }, now);
+        expect(out.visibility).toBe('fresh');
+        expect(out.alpha).toBe(1);
+      }),
+      { seed: SEED, numRuns: NUM_RUNS },
+    );
+  });
+
+  it('Scenario: opponent stops at 105 m — 8 s later it is drawn within 2 m of 105 m', () => {
+    const out = smoothRemoteRower(
+      { playerId: 'b', displayName: 'B', routeId: 'r', distanceM: 105, speedMps: 5, tClient: 0, tReceived: 0, tListed: 7900, maxExtrapolationMs: 1500 },
+      8000,
+    );
+    // The store decays the speed to 0 after 1.5 s; the cap alone holds it to +7.5 m.
+    expect(out.distanceM).toBeLessThanOrEqual(105 + 7.5);
+    const decayed = smoothRemoteRower(
+      { playerId: 'b', displayName: 'B', routeId: 'r', distanceM: 105, speedMps: 0, tClient: 0, tReceived: 0, tListed: 7900, maxExtrapolationMs: 1500 },
+      8000,
+    );
+    expect(Math.abs(decayed.distanceM - 105)).toBeLessThanOrEqual(2);
+    expect(decayed.alpha).toBe(1);
+  });
+
+  it('a disconnected crew is drawn at half alpha, in place', () => {
+    const out = smoothRemoteRower(
+      { playerId: 'b', displayName: 'B', routeId: 'r', distanceM: 300, speedMps: 0, tClient: 0, tReceived: 0, tListed: 100, disconnected: true },
+      200,
+    );
+    expect(out.alpha).toBe(DISCONNECTED_ALPHA);
+    expect(out.visibility).toBe('fresh');
+    expect(out.distanceM).toBe(300);
   });
 });
 

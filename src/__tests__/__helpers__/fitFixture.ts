@@ -347,3 +347,18 @@ export function buildGateChainSession(): WorkoutSession {
     samples,
   };
 }
+
+/**
+ * #1410 (RR-13) FR5 — the realistic 5 km row with a 2,000 m race inside it,
+ * from 500 m to 2,500 m. The encoder writes three laps (paddle up, race, row
+ * after) and the upload names the activity after the race. Checked in as
+ * `__fixtures__/race-row.fit` for the live upload check.
+ */
+export const RACE_ROW_TITLE = 'Race: Charles River 2,000 m, 2 of 6';
+
+export function buildRaceSession(): WorkoutSession {
+  return {
+    ...buildRealisticSession(),
+    race: { title: RACE_ROW_TITLE, startSeconds: 125, startDistance: 500, endSeconds: 625, endDistance: 2500 },
+  };
+}

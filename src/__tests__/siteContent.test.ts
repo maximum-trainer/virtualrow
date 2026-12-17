@@ -16,6 +16,9 @@ import {
 import { loadSiteData, sized } from '../lib/site/siteData.server';
 import { FAVICON_HREF, ICONS, LEGACY_ANCHORS_JS, MODAL_JS } from '../lib/site/siteStatic';
 import { KNOWN_TIERS } from '../lib/renderer/engine/shadowConfig';
+import { HEAD_START_INTERVAL_S, MAX_HEAD_ENTRIES, MAX_LANES } from '../lib/domain/race';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 describe('fill (law: text without placeholders is untouched)', () => {
   it('returns brace-free text unchanged', () => {
@@ -108,5 +111,45 @@ describe('siteStatic', () => {
     expect(FAVICON_HREF.startsWith('data:image/svg+xml,')).toBe(true);
     expect(MODAL_JS).toContain('[data-full-image]');
     expect(LEGACY_ANCHORS_JS).toContain('#tech');
+  });
+});
+
+describe('racing claims are tied to the code they describe (#1444 FR7 / AC6)', () => {
+  const raw = JSON.parse(readFileSync(join(process.cwd(), 'docs/site/content.json'), 'utf8')) as ReturnType<typeof loadSiteData>['content'];
+  const RACING = /\b(race|racing|regatta|head race|crews?)\b/i;
+
+  /** Every part of the copy that can carry a racing claim, with its anchors. */
+  const claims: { where: string; text: string; backedBy: readonly string[] | undefined }[] = [
+    ...raw.features.cards.map((c) => ({ where: `card "${c.title}"`, text: `${c.title} ${c.body}`, backedBy: c.backedBy })),
+    ...raw.race.steps.map((s) => ({ where: `racing step "${s.title}"`, text: `${s.title} ${s.body}`, backedBy: s.backedBy })),
+    ...raw.faq.items.map((f) => ({ where: `FAQ "${f.q}"`, text: `${f.q} ${f.a}`, backedBy: f.backedBy })),
+  ];
+
+  it('every card, racing step and FAQ answer that talks about racing names the code behind it', () => {
+    const racing = claims.filter((c) => RACING.test(c.text));
+    expect(racing.length).toBeGreaterThanOrEqual(6);
+    for (const c of racing) expect(c.backedBy?.length ?? 0, c.where).toBeGreaterThan(0);
+  });
+
+  it('every anchor still exists: the file is there and still says what the copy claims', () => {
+    for (const c of claims) {
+      for (const anchor of c.backedBy ?? []) {
+        const [file, needle] = anchor.split('#', 2) as [string, string | undefined];
+        const path = join(process.cwd(), file);
+        expect(existsSync(path), `${c.where}: ${file}`).toBe(true);
+        expect(needle, `${c.where}: ${anchor} names the text it relies on`).toBeTruthy();
+        expect(readFileSync(path, 'utf8'), `${c.where}: ${anchor}`).toContain(needle);
+      }
+    }
+  });
+
+  it('quotes lane, entry and gap numbers from race.ts', () => {
+    const values = placeholderValues(siteFacts([]));
+    expect(values['maxLanes']).toBe(String(MAX_LANES));
+    expect(values['maxHeadEntries']).toBe(String(MAX_HEAD_ENTRIES));
+    expect(values['headGapS']).toBe(String(HEAD_START_INTERVAL_S));
+    // No hand-typed copy of those numbers next to the words they count.
+    const copy = JSON.stringify(raw);
+    expect(copy).not.toMatch(new RegExp(`\\b${MAX_LANES} lanes|\\b${MAX_HEAD_ENTRIES} crews|\\b${HEAD_START_INTERVAL_S} s apart`));
   });
 });

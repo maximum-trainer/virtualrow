@@ -126,3 +126,16 @@ describe('ghost placement follows a reverse start', () => {
     expect(source.match(/ghostPlacementOpts,\n\s*\);/g)?.length).toBe(2);
   });
 });
+
+// #1414 (RR-17) FR5 — the laptop race spec reads where each remote boat went.
+// The draw loop needs a GPU, so the wiring is pinned at source: the telemetry
+// is published from the placements the writer filled, with the fitted water.
+describe('remote fleet telemetry wiring', () => {
+  const source = readFileSync(path.join(__dirname, '..', 'scullPosing.ts'), 'utf8');
+  it('publishes the remote placements and the fleet water every frame', () => {
+    const call = /publishRemoteFleetTelemetry\(([\s\S]*?)\);/.exec(source)?.[1] ?? '';
+    expect(call).toMatch(/telemetry\.remoteFleet/);
+    expect(call).toMatch(/remoteFleetPlacements/);
+    expect(call).toMatch(/fleetWater/);
+  });
+});

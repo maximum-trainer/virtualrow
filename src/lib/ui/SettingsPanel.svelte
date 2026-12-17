@@ -14,6 +14,9 @@
   import { spokenCuesService } from '../adapters/spokenCuesService';
   import { forceCurvePanelPreferenceStore } from '../adapters/forceCurvePanelPreferenceStore';
   import { forceCurveCapturePreferenceStore } from '../adapters/forceCurveCapturePreferenceStore';
+  import { presenceOptInStore as defaultPresenceOptIn, type PresenceOptInStore } from '../adapters/presenceOptInStore';
+  import { presenceNameStore as defaultPresenceName, type PresenceNameStore } from '../adapters/presenceNameStore';
+  import { GUEST_NAME, isValidHandle, presenceDisplayName, profileShortName, type PresenceNameMode } from '../domain/presenceName';
   import HudTilePicker from './HudTilePicker.svelte';
   import { WIDE_HUD_MIN_PX } from './rowHudPlan';
   import './SettingsPanel.css';
@@ -29,6 +32,12 @@
      * their athlete id is attached (D2=b), without the panel knowing auth.
      */
     intervalsIcuAthleteId: string | null;
+    /** #1416 (RR-18) FR3 — the "show me to other rowers" setting; defaults to the app's store. */
+    presenceOptInStore?: Pick<PresenceOptInStore, 'isEnabled' | 'setEnabled' | 'subscribe'>;
+    /** #1419 (RR-21) FR1 — the name others see on a free row; defaults to the app's store. */
+    presenceNameStore?: Pick<PresenceNameStore, 'get' | 'set' | 'subscribe'>;
+    /** #1419 FR1 — the signed-in profile's name, for the "first name and initial" choice. */
+    profileName?: string | null;
   }
 
   let {
@@ -36,6 +45,9 @@
     onClose,
     crashReportsPreferenceStore = defaultStore,
     intervalsIcuAthleteId,
+    presenceOptInStore = defaultPresenceOptIn,
+    presenceNameStore = defaultPresenceName,
+    profileName = null,
   }: Props = $props();
 
   const DIAGNOSTICS_LIST_ID = 'settings-diagnostics-explain';
@@ -55,6 +67,40 @@
   function handleToggle(next: boolean) {
     enabled = next;
     crashReportsPreferenceStore.setEnabled(next);
+  }
+
+  // #1416 (RR-18) FR3 — show me to other rowers on my route (default off).
+  // A guest has no one to be shown as, so the switch waits for a sign-in.
+  // svelte-ignore state_referenced_locally
+  let presenceEnabled = $state(presenceOptInStore.isEnabled());
+  $effect(() => presenceOptInStore.subscribe((next) => (presenceEnabled = next)));
+  const signedIn = $derived(intervalsIcuAthleteId !== null);
+
+  function handlePresenceToggle(next: boolean) {
+    presenceEnabled = next;
+    presenceOptInStore.setEnabled(next);
+  }
+
+  // #1419 (RR-21) FR1 — the name others see: a typed handle by default
+  // (Dan 12-15), "Guest" until one is typed; or the profile's first name and
+  // initial; or Guest.
+  // svelte-ignore state_referenced_locally
+  let presenceName = $state(presenceNameStore.get());
+  $effect(() => presenceNameStore.subscribe((next) => (presenceName = next)));
+  const profileShort = $derived(profileShortName(profileName));
+  const shownName = $derived(presenceDisplayName(presenceName, profileName) ?? GUEST_NAME);
+  const handleInvalid = $derived(
+    presenceName.mode === 'handle' && presenceName.handle.trim().length > 0 && !isValidHandle(presenceName.handle),
+  );
+
+  function setPresenceNameMode(mode: PresenceNameMode) {
+    presenceName = { ...presenceName, mode };
+    presenceNameStore.set(presenceName);
+  }
+
+  function setPresenceHandle(handle: string) {
+    presenceName = { ...presenceName, handle };
+    presenceNameStore.set(presenceName);
   }
 
   // #1138 — spoken-cue toggle. Default off (FR4). The service is silent until
@@ -186,6 +232,85 @@
               report leaves your browser.
             </li>
           </ul>
+        {/if}
+      </section>
+
+      <!-- #1416 (RR-18) FR3 — live presence on a free row (default off). -->
+      <section class="settings-section" aria-labelledby="settings-presence-title">
+        <h3 id="settings-presence-title">Row with others</h3>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            data-testid="settings-presence"
+            checked={signedIn && presenceEnabled}
+            disabled={!signedIn}
+            onchange={(e) => handlePresenceToggle(e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label">Show me to other rowers on my route</span>
+        </label>
+        {#if signedIn}
+          <p class="settings-helper">
+            While you row, rowers on the same route see your position, speed,
+            stroke rate, kit and display name.
+          </p>
+          <fieldset class="settings-presence-name" data-testid="settings-presence-name">
+            <legend>Name others see</legend>
+            <label class="settings-toggle-row">
+              <input
+                type="radio"
+                name="presence-name-mode"
+                value="handle"
+                data-testid="settings-presence-name-handle"
+                checked={presenceName.mode === 'handle'}
+                onchange={() => setPresenceNameMode('handle')}
+              />
+              <span class="settings-toggle-label">A name I type</span>
+            </label>
+            {#if presenceName.mode === 'handle'}
+              <input
+                type="text"
+                class="settings-presence-handle"
+                data-testid="settings-presence-handle"
+                aria-label="Your name on the water"
+                placeholder="3 to 20 letters, digits, spaces, - or _"
+                maxlength="20"
+                value={presenceName.handle}
+                oninput={(e) => setPresenceHandle(e.currentTarget.value)}
+              />
+              {#if handleInvalid}
+                <p class="settings-helper" data-testid="settings-presence-handle-invalid">
+                  Use 3 to 20 letters, digits, spaces, - or _. Until then you show as Guest.
+                </p>
+              {/if}
+            {/if}
+            {#if profileShort}
+              <label class="settings-toggle-row">
+                <input
+                  type="radio"
+                  name="presence-name-mode"
+                  value="profile"
+                  data-testid="settings-presence-name-profile"
+                  checked={presenceName.mode === 'profile'}
+                  onchange={() => setPresenceNameMode('profile')}
+                />
+                <span class="settings-toggle-label">My profile name ({profileShort})</span>
+              </label>
+            {/if}
+            <label class="settings-toggle-row">
+              <input
+                type="radio"
+                name="presence-name-mode"
+                value="anonymous"
+                data-testid="settings-presence-name-anonymous"
+                checked={presenceName.mode === 'anonymous'}
+                onchange={() => setPresenceNameMode('anonymous')}
+              />
+              <span class="settings-toggle-label">Anonymous (Guest)</span>
+            </label>
+            <p class="settings-helper" data-testid="settings-presence-shown-as">Others see you as {shownName}.</p>
+          </fieldset>
+        {:else}
+          <p class="settings-helper" data-testid="settings-presence-signed-out">Sign in to row with others.</p>
         {/if}
       </section>
 

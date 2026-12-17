@@ -421,6 +421,28 @@ export const turnBuoysInScene = (
 
 export const DEFAULT_SCENERY_TIER: PerformanceMode = 'medium';
 
+/**
+ * #1404 (RR-07) FR3 — the route's water edges per progress, in metres from
+ * the course line, as the engine lays the water out (map data, else the
+ * width the water type implies, a coastal tag's open sea), without building
+ * the scenery: the race lobby and the row page fit regatta lanes to it.
+ */
+export const routeWaterEdgesMetres = (
+  route: WaterRoute,
+  enrichment: RouteEnrichmentData | null | undefined,
+): ((progress: number) => WaterEdges) => {
+  const resolved = resolveWaterType(route, enrichment);
+  const layout = enrichment ?? (resolved.waterType === 'unknown' ? null : waterOnlyEnrichment(route.id, resolved.waterType));
+  const fallbackWidthMeters = layout?.waterWidthMeters ?? DEFAULT_WATER_WIDTH_METERS / SCENE_SCALE;
+  const seaSide = !enrichment && route.tags?.includes(COASTAL_TAG) ? (COASTAL_LAND_SIDE === 'left' ? 'right' : 'left') : null;
+  return (progress) => {
+    const e = getWaterEdgesSceneUnitsForProgress(layout?.segmentProfiles, fallbackWidthMeters, progress);
+    const left = (seaSide === 'left' ? COASTAL_SEA_HALF_WIDTH_METERS * SCENE_SCALE : e.left) / SCENE_SCALE;
+    const right = (seaSide === 'right' ? COASTAL_SEA_HALF_WIDTH_METERS * SCENE_SCALE : e.right) / SCENE_SCALE;
+    return { left, right };
+  };
+};
+
 export const toEngineRoute = (
   route: WaterRoute | null | undefined,
   enrichment?: RouteEnrichmentData | null,

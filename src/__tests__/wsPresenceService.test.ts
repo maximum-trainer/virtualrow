@@ -174,8 +174,10 @@ describe('WsPresenceService', () => {
     await Effect.runPromise(
       svc.publish(session, { routeId: 'demo', distanceM: 123, speedMps: 4, strokeRate: 28 }),
     );
-    expect(FakeSocket.instances[0]!.sent).toHaveLength(1);
-    const payload = JSON.parse(FakeSocket.instances[0]!.sent[0]!) as Record<string, unknown>;
+    // #1419 (RR-21) FR2 — the hello goes first, then the publish.
+    expect(FakeSocket.instances[0]!.sent).toHaveLength(2);
+    expect(JSON.parse(FakeSocket.instances[0]!.sent[0]!)).toEqual({ kind: 'hello', name: 'Ada' });
+    const payload = JSON.parse(FakeSocket.instances[0]!.sent[1]!) as Record<string, unknown>;
     expect(payload['kind']).toBe('publish');
     expect(payload['distanceM']).toBe(123);
     expect(payload['speedMps']).toBe(4);
@@ -228,3 +230,208 @@ describe('WsPresenceService', () => {
     expect(session.getSnapshot()).toEqual([]);
   });
 });
+
+describe('WsPresenceService time base (#1417 RR-19)', () => {
+  const row = (playerId: string, tMs: number, distanceM: number) => ({ playerId, tMs, distanceM, speedMps: 4, hueDeg: 0 });
+
+  const open = async (now: () => number) => {
+    const svc = new WsPresenceService({
+      baseUrl: 'https://api.test',
+      WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+      now,
+    });
+    const session = await Effect.runPromise(svc.connect('demo', auth));
+    const sock = FakeSocket.instances[FakeSocket.instances.length - 1]!;
+    sock.simulateOpen();
+    return { session, sock };
+  };
+
+  it('FR2: a row is as old as its own publish, not the roster', async () => {
+    const { session, sock } = await open(() => 50_000);
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 40_000, rowers: [row('A', 1_000, 500), row('B', 40_000, 100)] }));
+    const byId = Object.fromEntries(session.getSnapshot().map((r) => [r.playerId, r]));
+    expect(byId['A']?.tReceived).toBe(50_000 - 39_000);
+    expect(byId['B']?.tReceived).toBe(50_000);
+  });
+
+  it('FR2: another rower\'s update does not re-stamp a silent rower', async () => {
+    let now = 10_000;
+    const { session, sock } = await open(() => now);
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 10_000, rowers: [row('A', 10_000, 500), row('B', 10_000, 100)] }));
+    const before = session.getSnapshot().find((r) => r.playerId === 'A');
+    now = 20_000;
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 20_000, rowers: [row('A', 10_000, 500), row('B', 20_000, 140)] }));
+    const after = session.getSnapshot().find((r) => r.playerId === 'A');
+    expect(after).toBe(before);
+    expect(after?.tReceived).toBe(10_000);
+  });
+
+  it('FR2: an older row never replaces a newer sample', async () => {
+    let now = 10_000;
+    const { session, sock } = await open(() => now);
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 10_000, rowers: [row('A', 9_500, 480)] }));
+    now = 10_100;
+    sock.simulateMessage(JSON.stringify({ kind: 'roster', tMs: 10_050, rowers: [row('A', 9_000, 470)] }));
+    expect(session.getSnapshot()[0]?.distanceM).toBe(480);
+  });
+
+  it('FR6: after 4003 (replaced) it does not reconnect; after 4002 (idle) it does', async () => {
+    const { sock } = await open(() => 1_000);
+    sock.simulateClose(4003);
+    vi.advanceTimersByTime(120_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+    const second = await open(() => 1_000);
+    second.sock.simulateClose(4002);
+    vi.advanceTimersByTime(WS_INITIAL_BACKOFF_MS + 10);
+    expect(FakeSocket.instances).toHaveLength(3);
+  });
+});
+
+describe('WsPresenceService status and bounds (#1422 RR-24)', () => {
+  const open = async () => {
+    const svc = new WsPresenceService({
+      baseUrl: 'https://api.test',
+      WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+      now: () => 1_000,
+    });
+    const session = await Effect.runPromise(svc.connect('demo', auth));
+    return { svc, session, sock: () => FakeSocket.instances[FakeSocket.instances.length - 1]! };
+  };
+
+  it('FR1: connecting, live, reconnecting, live again', async () => {
+    const { session, sock } = await open();
+    const seen: string[] = [];
+    session.subscribeStatus?.((s) => seen.push(s));
+    expect(session.status?.()).toBe('connecting');
+    sock().simulateOpen();
+    sock().simulateClose(1006);
+    vi.advanceTimersByTime(WS_INITIAL_BACKOFF_MS + 1);
+    sock().simulateOpen();
+    expect(seen).toEqual(['live', 'reconnecting', 'live']);
+  });
+
+  it('FR1: replaced and signed-out end the session', async () => {
+    const a = await open();
+    a.sock().simulateOpen();
+    a.sock().simulateClose(4003);
+    expect(a.session.status?.()).toBe('replaced');
+    const b = await open();
+    b.sock().simulateClose(1008);
+    expect(b.session.status?.()).toBe('signed-out');
+  });
+
+  it('FR2: clamps what it sends to the wire bounds', async () => {
+    const { svc, session, sock } = await open();
+    sock().simulateOpen();
+    Effect.runSync(
+      svc.publish(session, { routeId: 'demo', distanceM: -5, speedMps: 21, strokeRate: 75, strokePhase: 1, driveRatio: 0.9, state: 'rowing' }),
+    );
+    expect(JSON.parse(sock().sent[1]!)).toMatchObject({ distanceM: 0, speedMps: 20, strokeRate: 60, strokePhase: 0, driveRatio: 0.6, state: 'rowing' });
+  });
+
+  it('FR3: reconnects with backoff after 4004 (bad frames)', async () => {
+    const { sock } = await open();
+    sock().simulateOpen();
+    sock().simulateClose(4004);
+    vi.advanceTimersByTime(WS_INITIAL_BACKOFF_MS + 1);
+    expect(FakeSocket.instances).toHaveLength(2);
+  });
+
+  it('FR5: a full route shows full, draws no one, and is tried again after 60 s', async () => {
+    const { session, sock } = await open();
+    sock().simulateOpen();
+    sock().simulateMessage(JSON.stringify({ kind: 'roster', tMs: 1_000, rowers: [{ playerId: 'p', tMs: 1_000, distanceM: 1, speedMps: 1, hueDeg: 0 }] }));
+    expect(session.getSnapshot()).toHaveLength(1);
+    sock().simulateClose(4005);
+    expect(session.status?.()).toBe('full');
+    expect(session.getSnapshot()).toHaveLength(0);
+    vi.advanceTimersByTime(59_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+    vi.advanceTimersByTime(1_001);
+    expect(FakeSocket.instances).toHaveLength(2);
+  });
+
+  it('FR6: a roster row carries the rower\'s state', async () => {
+    const { session, sock } = await open();
+    sock().simulateOpen();
+    sock().simulateMessage(JSON.stringify({ kind: 'roster', tMs: 1_000, rowers: [{ playerId: 'p', tMs: 1_000, distanceM: 1, speedMps: 0, hueDeg: 0, state: 'waiting' }] }));
+    expect(session.getSnapshot()[0]?.state).toBe('waiting');
+  });
+});
+
+describe('WsPresenceService route position (#1418 RR-20)', () => {
+  const open = async () => {
+    const svc = new WsPresenceService({
+      baseUrl: 'https://api.test',
+      WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+      now: () => 1_000,
+    });
+    const session = await Effect.runPromise(svc.connect('demo', auth));
+    return { svc, session, sock: () => FakeSocket.instances[FakeSocket.instances.length - 1]! };
+  };
+  const roster = (row: Record<string, unknown>) =>
+    JSON.stringify({ kind: 'roster', tMs: 1_000, rowers: [{ playerId: 'p', tMs: 1_000, speedMps: 4, hueDeg: 0, ...row }] });
+
+  it('FR1: publishes the route position (held to the wire bounds) and the direction', async () => {
+    const { svc, session, sock } = await open();
+    sock().simulateOpen();
+    Effect.runSync(svc.publish(session, { routeId: 'demo', distanceM: 300, speedMps: 4, routeM: 4_700, dir: -1 }));
+    Effect.runSync(svc.publish(session, { routeId: 'demo', distanceM: 300, speedMps: 4, routeM: 200_000, dir: 1 }));
+    expect(JSON.parse(sock().sent[1]!)).toMatchObject({ distanceM: 300, routeM: 4_700, dir: -1 });
+    expect(JSON.parse(sock().sent[2]!)).toMatchObject({ routeM: 100_000, dir: 1 });
+  });
+
+  it('FR3: a rower is drawn at its route position, moving its way', async () => {
+    const { session, sock } = await open();
+    sock().simulateOpen();
+    sock().simulateMessage(roster({ distanceM: 300, routeM: 4_700, dir: -1 }));
+    expect(session.getSnapshot()[0]).toMatchObject({ distanceM: 4_700, dir: -1 });
+  });
+
+  it('FR2: a row from an older Worker is a forward row at its metres rowed', async () => {
+    const { session, sock } = await open();
+    sock().simulateOpen();
+    sock().simulateMessage(roster({ distanceM: 300, dir: 'up' }));
+    expect(session.getSnapshot()[0]).toMatchObject({ distanceM: 300, dir: 1 });
+  });
+});
+
+describe('WsPresenceService names (#1419 RR-21)', () => {
+  const open = async (name: string | null) => {
+    const svc = new WsPresenceService({
+      baseUrl: 'https://api.test',
+      WebSocketCtor: FakeSocket as unknown as new (u: string, p?: string | string[]) => WebSocketLike,
+      now: () => 1_000,
+    });
+    const session = await Effect.runPromise(svc.connect('demo', { getAccessToken: () => 'tok', getDisplayName: () => name }));
+    return { session, sock: () => FakeSocket.instances[FakeSocket.instances.length - 1]! };
+  };
+  const roster = (row: Record<string, unknown>) =>
+    JSON.stringify({ kind: 'roster', tMs: 1_000, rowers: [{ playerId: 'AAAAAAAAAAAAAAAAAAAAAA', tMs: 1_000, distanceM: 1, speedMps: 4, hueDeg: 0, ...row }] });
+
+  it('FR2: says hello with the chosen name on every open; a Guest sends none', async () => {
+    const named = await open('Sam W');
+    named.sock().simulateOpen();
+    expect(named.sock().sent.map((f) => JSON.parse(f))).toEqual([{ kind: 'hello', name: 'Sam W' }]);
+    const guest = await open(null);
+    guest.sock().simulateOpen();
+    expect(guest.sock().sent).toEqual([]);
+  });
+
+  it('FR2: a rower reads by their name; never by a slice of their id', async () => {
+    const { session, sock } = await open('Me');
+    sock().simulateOpen();
+    sock().simulateMessage(roster({ name: 'Sam W' }));
+    expect(session.getSnapshot()[0]!.displayName).toBe('Sam W');
+    sock().simulateMessage(JSON.stringify({ kind: 'roster', tMs: 2_000, rowers: [{ playerId: 'B', tMs: 2_000, distanceM: 1, speedMps: 4, hueDeg: 0 }] }));
+    expect(session.getSnapshot()[0]!.displayName).toBe('Guest');
+  });
+
+  it('FR6: an unusable name shows as Guest', async () => {
+    const { session, sock } = await open('Me');
+    sock().simulateOpen();
+    sock().simulateMessage(roster({ name: '\u0007\u0007  ' }));
+    expect(session.getSnapshot()[0]!.displayName).toBe('Guest');
+  });
+});
+

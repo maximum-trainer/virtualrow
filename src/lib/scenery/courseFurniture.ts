@@ -99,6 +99,16 @@ export interface Furniture {
    */
   lateralOffsetMeters?: number;
   /**
+   * #1410 (RR-13) FR3 — a race's lane buoy only: its distance from the
+   * course line on its side (a lane boundary). Not taken from route data.
+   */
+  laneBuoyOffsetMeters?: number;
+  /**
+   * #1411 (RR-14) FR6 — a lane's stake-boat only: metres along the course
+   * from `progress` (negative is behind the start line, at the stern).
+   */
+  alongMeters?: number;
+  /**
    * #909 — bank-furniture only: extra yaw (radians) added to the
    * bank-facing orientation. Ignored for buoys (which track the tangent)
    * and spans (which are fitted across the river).
@@ -177,6 +187,21 @@ const TOWER: SceneryModelId = 'a06-finish-tower';
 const FLAG: SceneryModelId = 'a12-regatta-flagpole';
 const STAKEBOAT: SceneryModelId = 'a05-stakeboat-platform';
 const GANTRY_LEG: SceneryModelId = 'a13-finish-gantry-leg';
+/**
+ * #1411 FR6 — how far behind the start line a lane's stake-boat sits: half
+ * a single scull (8.2 m, centred on the line) plus half the platform's
+ * depth (1.4 m, `sceneryFootprints`), so the stern rests against it.
+ */
+export const STAKEBOAT_STERN_METRES = 4.1 + 0.7;
+/**
+ * #1458 — how far a floating kit model's origin sits above the water. The
+ * stake-boat GLB is centred on its 0.1 m deck with its floats hanging 0.4 m
+ * below it, so at the water line the deck was awash and the float tops were
+ * coplanar with the water: the platform read notched. Lifted 0.25 m, the
+ * floats ride through the surface and the deck stands 0.2 m clear.
+ */
+export const AFLOAT_ORIGIN_LIFT_METRES: Partial<Record<SceneryModelId, number>> = { [STAKEBOAT]: 0.25 };
+const afloatY = (id: SceneryModelId): number => WATER_SURFACE_Y + (AFLOAT_ORIGIN_LIFT_METRES[id] ?? 0);
 const GANTRY_BEAM: SceneryModelId = 'a14-finish-gantry-beam';
 
 /**
@@ -271,6 +296,117 @@ export const courseFurniture = (
   ];
 };
 
+/** #1410 (RR-13) — the race a course is marked for. */
+export interface RaceCourse {
+  readonly distanceM: number;
+  readonly kind: 'regatta' | 'head';
+  /**
+   * Regatta only: each lane's centre, signed metres from the course line
+   * (`laneOffsets`, the same convention the boats use). Buoys run between
+   * neighbouring lanes.
+   */
+  readonly laneCentresM?: readonly number[];
+}
+
+/** #1410 FR2 — distance boards every 500 m of the race, 250 m for 1,000 m or less. */
+export const raceBoardIntervalM = (distanceM: number): number => (distanceM <= 1000 ? 250 : 500);
+/** #1410 FR3 — the lane buoys' spacing along the course, metres. */
+export const LANE_BUOY_SPACING_METRES = 12.5;
+/** #1410 FR3 — the most buoys in one lane line: a long course spaces them out. */
+export const MAX_LANE_BUOYS_PER_LINE = 200;
+/** #1410 FR3 — the red stretch at each end of the course, metres. */
+export const LANE_BUOY_RED_METRES = 250;
+export const LANE_BUOY_RED: BuoyColour = linear(0xd8282b);
+export const LANE_BUOY_WHITE: BuoyColour = linear(0xf2f2f0);
+
+/**
+ * #1410 (RR-13) FR2, FR3, FR6 — the marks of a race course on its route: the
+ * start at 0 m, the finish set (buoy line, gantry, towers, flagpoles) at the
+ * race distance, a distance board and white buoy pair every 500 m (250 m
+ * for a short race), and in a regatta a line of small buoys between
+ * neighbouring lanes every 12.5 m: red over the first and last 250 m, white
+ * between. A head race has no lanes. Progress is the fraction of the route.
+ */
+export const raceCourseFurniture = (routeMeters: number, race: RaceCourse): Furniture[] => {
+  if (!Number.isFinite(routeMeters) || routeMeters <= 0 || !(race.distanceM > 0)) return [];
+  const distance = Math.min(race.distanceM, routeMeters);
+  const at = (metres: number): number => metres / routeMeters;
+  const interval = raceBoardIntervalM(distance);
+  const boards: Furniture[] = [];
+  for (let m = interval; m < distance - 1; m += interval) {
+    boards.push({ id: POST, progress: at(m), side: 'left', kind: 'furniture' });
+    boards.push(...buoyPair(at(m), DISTANCE_BUOY_COLOURS));
+  }
+  const lanes: Furniture[] = [];
+  const centres = race.kind === 'regatta' ? [...(race.laneCentresM ?? [])].sort((a, b) => a - b) : [];
+  const spacing = Math.max(LANE_BUOY_SPACING_METRES, distance / MAX_LANE_BUOYS_PER_LINE);
+  for (let i = 1; i < centres.length; i += 1) {
+    const edge = (centres[i - 1]! + centres[i]!) / 2;
+    const side: 'left' | 'right' = edge < 0 ? 'left' : 'right';
+    for (let m = 0; m <= distance + 1e-6; m += spacing) {
+      const red = m < LANE_BUOY_RED_METRES || m > distance - LANE_BUOY_RED_METRES;
+      lanes.push({
+        id: BUOY,
+        progress: at(m),
+        side,
+        kind: 'buoy',
+        laneBuoyOffsetMeters: Math.abs(edge),
+        colours: [red ? LANE_BUOY_RED : LANE_BUOY_WHITE],
+      });
+    }
+  }
+  // #1411 (RR-14) FR6 — a stake-boat behind every lane's start, at the stern
+  // of the boat held there (the boat sits centred on the line).
+  const stakeboats: Furniture[] = centres.map((c) => ({
+    id: STAKEBOAT,
+    progress: 0,
+    side: c < 0 ? 'left' : 'right',
+    kind: 'buoy',
+    laneBuoyOffsetMeters: Math.abs(c),
+    alongMeters: -STAKEBOAT_STERN_METRES,
+  }));
+  const finish = at(distance);
+  return [
+    ...flagLine(0),
+    ...buoyLine(0, START_BUOY_COLOURS),
+    { id: STAKEBOAT, progress: 0, side: 'left', kind: 'furniture' },
+    { id: STAKEBOAT, progress: 0, side: 'right', kind: 'furniture' },
+    ...stakeboats,
+    ...boards,
+    ...lanes,
+    ...buoyLine(finish, FINISH_BUOY_COLOURS),
+    { id: GANTRY_LEG, progress: finish, side: 'left', kind: 'furniture' },
+    { id: GANTRY_LEG, progress: finish, side: 'right', kind: 'furniture' },
+    { id: GANTRY_BEAM, progress: finish, side: 'left', kind: 'overhead' },
+    { id: TOWER, progress: finish, side: 'left', kind: 'furniture', beyond: GANTRY_LEG },
+    { id: TOWER, progress: finish, side: 'right', kind: 'furniture', beyond: GANTRY_LEG },
+    ...flagLine(finish),
+  ];
+};
+
+/**
+ * RR-14 laptop check (15 Dec 2026) — how far down a regatta course the start
+ * water is kept clear of moored craft, metres: the stake-boats and the six
+ * crews held on them take the whole width there.
+ */
+export const RACE_START_CLEAR_METRES = 60;
+/** Moored craft that sit on the water by the start venue's landing stage. */
+const MOORED_ON_START_WATER: ReadonlySet<SceneryModelId> = new Set<SceneryModelId>(['a08-umpire-launch']);
+
+/**
+ * In a regatta, leave out the moored craft (the start venue's umpire launch)
+ * that would sit on the lanes over the first `RACE_START_CLEAR_METRES`. A
+ * head race and a free row keep them.
+ */
+export const clearRaceStartWater = (
+  items: readonly Furniture[],
+  race: RaceCourse | undefined,
+  routeMeters: number,
+): Furniture[] => {
+  if (race?.kind !== 'regatta' || !(routeMeters > 0)) return [...items];
+  return items.filter((f) => !(MOORED_ON_START_WATER.has(f.id) && f.progress * routeMeters < RACE_START_CLEAR_METRES));
+};
+
 /**
  * A placed furniture item in world space, ready for the engine's instanced-
  * mesh registry (lands with the engine-side pass). Position comes from the
@@ -338,6 +474,8 @@ export interface PlaceFurnitureInput {
   /** #723 FR3 — per-model XZ footprint radius lookup. When null, a per-tier
    *  fallback keeps the keep-clear maths safe. */
   footprintLookup?: FootprintLookup | null;
+  /** #1410 (RR-13) FR2 — a race's course marks in place of the route's own (`raceCourseFurniture`). */
+  course?: readonly Furniture[] | undefined;
 }
 
 export const placeFurniture = ({
@@ -346,13 +484,14 @@ export const placeFurniture = ({
   shoreHalfWidth,
   routeId,
   extras,
+  course,
   footprintLookup = BUILT_IN_FOOTPRINT_LOOKUP,
 }: PlaceFurnitureInput): FurniturePlacement[] => {
   const defaults = (_t: number, _side: 'left' | 'right'): number => 10;
   const shore = shoreHalfWidth ?? defaults;
   const corridor = keepClearHalfWidth();
   const items: Furniture[] = [
-    ...courseFurniture(routeMeters, routeId),
+    ...(course ?? courseFurniture(routeMeters, routeId)),
     ...(extras ?? []),
   ];
   const out: FurniturePlacement[] = [];
@@ -413,13 +552,15 @@ export const placeFurniture = ({
     const bankFacing = tangentAngle + sideSign * (Math.PI / 2);
 
     // Buoys live on the lane, tangent-aligned, the same as before.
+    const along = f.alongMeters ?? 0;
     const buoyAt = (offset: number, colour: BuoyColour | undefined): void => {
       out.push({
         id: f.id,
         position: [
-          sample.position[0]! + px * sideSign * offset,
-          0,
-          sample.position[2]! + pz * sideSign * offset,
+          sample.position[0]! + px * sideSign * offset + sample.tangent[0]! * along,
+          // #1458 — a floating model rides at its own waterline; buoys keep 0.
+          f.id in AFLOAT_ORIGIN_LIFT_METRES ? afloatY(f.id) : 0,
+          sample.position[2]! + pz * sideSign * offset + sample.tangent[2]! * along,
         ],
         rotationY: tangentAngle,
         progress: f.progress,
@@ -431,7 +572,7 @@ export const placeFurniture = ({
       });
     };
     if (f.kind === 'buoy') {
-      buoyAt(BUOY_LANE_HALF_WIDTH_METRES, f.colours?.[0]);
+      buoyAt(f.laneBuoyOffsetMeters ?? BUOY_LANE_HALF_WIDTH_METRES, f.colours?.[0]);
       continue;
     }
     // #1183 D3 — a start or finish line: buoys from the lane edge out to
@@ -536,7 +677,7 @@ export const placeFurniture = ({
       } else {
         centreOffset = (minCentre + maxCentre) / 2;
       }
-      posY = WATER_SURFACE_Y;
+      posY = afloatY(f.id);
       rotationY = tangentAngle + (f.rotationY ?? 0);
       // Inner face = centreOffset - radius, well inside the water.
       distanceToWaterlineMeters = centreOffset - radius - halfWidth;
