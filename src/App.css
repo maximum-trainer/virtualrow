@@ -1499,6 +1499,18 @@ body {
   pointer-events: none;
 }
 
+/* A phone on its side has no room above the tiles: the chip goes under the
+   top-left corner buttons there, as #1251 FR2 placed it, still clear of the
+   top centre (#1524 UX-16 FR3), and stops at 40vw so it never meets the
+   minimap's credits. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .activity-demo-badge {
+    top: calc(var(--space-sm) + 44px + var(--space-xs));
+    bottom: auto;
+    max-width: 40vw;
+  }
+}
+
 /* The guest notice is a line of header on the landing page; on a phone mid-row
    it is ~44px of a stage that has none to spare, and the demo chip on the
    stage says the same thing (#1251 FR1). */
