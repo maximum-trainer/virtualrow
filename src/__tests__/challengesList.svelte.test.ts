@@ -68,6 +68,25 @@ describe('ChallengesList.svelte', () => {
     expect(screen.getByTestId('challenges-empty').textContent).toContain('No challenges here yet');
   });
 
+  // #1512 UX-04 FR1/FR2 — a refused request is not an empty list.
+  it('says Challenges are unavailable, with Try again, when the request fails', async () => {
+    const listChallenges = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce([]);
+    render(ChallengesListHarness, { overrides: stubServices(listChallenges) });
+
+    const unavailable = await screen.findByTestId('challenges-unavailable');
+    expect(unavailable.textContent).toContain('Challenges are unavailable right now.');
+    expect(screen.queryByText(/No challenges here yet/)).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(listChallenges).toHaveBeenCalledTimes(2));
+    expect(listChallenges).toHaveBeenLastCalledWith('active');
+    expect(await screen.findByTestId('challenges-empty')).toBeTruthy();
+    expect(screen.queryByTestId('challenges-unavailable')).toBeNull();
+  });
+
   it('renders a card per challenge with name, course, distance, window, results (AC2.2)', async () => {
     const list = [
       challenge({ id: 'a', name: 'Enschede', hasHandicap: true, resultsCount: 12 }),
