@@ -41,6 +41,14 @@ describe('/api/challenges', () => {
     expect(String(upstream.mock.calls[0]![0])).toBe('https://rownative.icu/api/challenges?status=active');
   });
 
+  it('names itself to rownative: a fetch with no User-Agent is refused (403 on dev d1)', async () => {
+    await call('/api/challenges?status=active');
+    const init = upstream.mock.calls[0]![1] as RequestInit;
+    const headers = new Headers(init.headers);
+    expect(headers.get('User-Agent')).toMatch(/^virtualrow-api \(/);
+    expect(headers.get('Accept')).toBe('application/json');
+  });
+
   it('forwards one challenge\'s results', async () => {
     upstream.mockResolvedValueOnce(new Response(JSON.stringify({ results: [] }), { status: 200 }));
     const res = await call('/api/challenges/so-123/results');

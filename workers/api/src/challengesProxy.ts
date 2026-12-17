@@ -13,6 +13,8 @@ const UPSTREAM = 'https://rownative.icu/api/challenges';
 const STATUSES = new Set(['active', 'upcoming', 'past']);
 const RESULTS_PATH = /^\/api\/challenges\/([A-Za-z0-9_-]{1,64})\/results$/;
 const TTL_SECONDS = 300;
+/** rownative refuses a fetch that does not say who it is (403 on the dev deploy, 17 Dec 2026). */
+const USER_AGENT = 'virtualrow-api (+https://github.com/maximum-trainer/virtualrow)';
 
 function upstreamUrl(url: URL): string | Response {
   if (url.pathname === '/api/challenges') {
@@ -34,13 +36,17 @@ export async function handleChallengesProxy(request: Request, url: URL): Promise
   let upstream: Response;
   try {
     upstream = await fetch(target, {
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
       cf: { cacheTtl: TTL_SECONDS, cacheEverything: true },
     });
   } catch {
     return Response.json({ error: 'upstream-unreachable' }, { status: 502 });
   }
-  if (!upstream.ok) return Response.json({ error: 'upstream-error', status: upstream.status }, { status: 502 });
+  if (!upstream.ok) {
+    // Seen in `wrangler tail`: what the upstream said, so a refusal can be told from an outage.
+    console.warn(`[challenges] upstream ${upstream.status} for ${target}`);
+    return Response.json({ error: 'upstream-error', status: upstream.status }, { status: 502 });
+  }
   return new Response(upstream.body, {
     status: 200,
     headers: {
