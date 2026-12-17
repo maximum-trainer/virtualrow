@@ -80,6 +80,11 @@ export class SessionStore {
   pm5Connected = $state(false);
   ftmsConnected = $state(false);
   hrConnected = $state(false);
+  // #1522 (UX-14) FR1 — what the real devices say, kept apart from the demo's
+  // stand-ins so ending a demo puts the panel back as it really is.
+  #realPm5 = false;
+  #realFtms = false;
+  #realHr = false;
 
   /**
    * #1126 — which rower is currently trying to auto-reconnect, or `null` if
@@ -119,6 +124,8 @@ export class SessionStore {
   readonly selectedRowerConnected = $derived(
     this.activeRowerType === 'pm5' ? this.pm5Connected : this.ftmsConnected,
   );
+  /** #1522 (UX-14) FR1 — the rower on the panel is the demo's, not a real machine. */
+  rowerSimulated = $state(false);
 
   constructor(deps: Partial<SessionStoreDeps> = {}) {
     this.#deps = { ...defaultDeps(), ...deps };
@@ -132,19 +139,34 @@ export class SessionStore {
    */
   init(): () => void {
     const onPm5Connected = () => {
+      this.#realPm5 = true;
+      this.rowerSimulated = false;
       this.pm5Connected = true;
       this.rowerReconnecting = null;
       this.rowerReconnectGaveUp = null;
     };
-    const onPm5Disconnected = () => (this.pm5Connected = false);
+    const onPm5Disconnected = () => {
+      this.#realPm5 = false;
+      if (!this.rowerSimulated) this.pm5Connected = false;
+    };
     const onFtmsConnected = () => {
+      this.#realFtms = true;
       this.ftmsConnected = true;
       this.rowerReconnecting = null;
       this.rowerReconnectGaveUp = null;
     };
-    const onFtmsDisconnected = () => (this.ftmsConnected = false);
-    const onHrConnected = () => (this.hrConnected = true);
-    const onHrDisconnected = () => (this.hrConnected = false);
+    const onFtmsDisconnected = () => {
+      this.#realFtms = false;
+      this.ftmsConnected = false;
+    };
+    const onHrConnected = () => {
+      this.#realHr = true;
+      this.hrConnected = true;
+    };
+    const onHrDisconnected = () => {
+      this.#realHr = false;
+      this.hrConnected = false;
+    };
     const onPm5Reconnecting = (payload: unknown) => {
       const p = payload as { attempt?: number; nextAttemptAt?: number | null } | null;
       this.rowerReconnecting = {
@@ -203,6 +225,7 @@ export class SessionStore {
 
   /** HeartRateMonitor's own callbacks also report connectivity (App.tsx). */
   setHrConnected(connected: boolean): void {
+    this.#realHr = connected;
     this.hrConnected = connected;
   }
 
@@ -301,6 +324,7 @@ export class SessionStore {
       });
       this.#deps.pm5Simulator.start();
       if (!this.#deps.heartRateSimulator.isRunning()) this.#deps.heartRateSimulator.start(130);
+      this.rowerSimulated = !this.#realPm5;
       this.pm5Connected = true;
       this.activeRowerType = 'pm5';
       this.#deps.workoutService.startSession(
@@ -321,6 +345,20 @@ export class SessionStore {
     } finally {
       this.#starting = false;
     }
+  }
+
+  /**
+   * #1522 (UX-14) FR1 — the demo row is over: the panel shows the real
+   * devices again, so a rower with no machine reads "Not connected" and the
+   * start button asks for the machine.
+   */
+  endDemo(): void {
+    if (!this.isDemoMode) return;
+    this.isDemoMode = false;
+    this.rowerSimulated = false;
+    this.pm5Connected = this.#realPm5;
+    this.ftmsConnected = this.#realFtms;
+    this.hrConnected = this.#realHr;
   }
 
   /**
