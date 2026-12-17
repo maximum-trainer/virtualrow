@@ -210,8 +210,12 @@ test.describe('rownative Speed Orders — browse, race, hand off to Row', () => 
     await expect(page.locator('.view-container--search')).toBeVisible();
 
     // And the Challenges view itself says so rather than silently
-    // showing nothing.
+    // showing nothing — #1512 UX-04: unavailable with Try again, never
+    // "No challenges here yet".
     await page.getByRole('button', { name: 'Challenges', exact: true }).click();
-    await expect(page.getByTestId('challenges-empty')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('challenges-unavailable')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('challenges-unavailable')).toContainText('Challenges are unavailable right now.');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByTestId('challenges-empty')).toHaveCount(0);
   });
 });

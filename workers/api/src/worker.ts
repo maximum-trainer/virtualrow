@@ -1,5 +1,6 @@
 // Cloudflare Worker entry point for virtualrow's server-side persistence.
 // See issues #670 (foundation) and #37 (auth + profile API).
+import { handleChallengesProxy } from './challengesProxy';
 import { createAthleteVerifier, fetchIntervalsAthlete, localTestAthlete, type Athlete, type FetchAthlete } from './auth';
 import { allowedOrigin, preflight, withCors } from './cors';
 import { getField, isProfileField, putField, upsertUser } from './profile';
@@ -332,6 +333,11 @@ export function createHandler(deps: HandlerDeps) {
         return Response.json({ error: 'rate-limited' }, { status: 429, headers: { 'Retry-After': '60' } });
       }
       return ingestGameSession(env.DB, request, deps.now());
+    }
+
+    // #1512 UX-04 — rownative's Speed Orders, read through the Worker (CORS).
+    if (url.pathname === '/api/challenges' || url.pathname.startsWith('/api/challenges/')) {
+      return handleChallengesProxy(request, url);
     }
 
     if (url.pathname === '/api/routes/top') {

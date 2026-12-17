@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 
 import {
   ChallengesService,
+  ChallengesUnavailable,
+  challengesApiBase,
   isRaceable,
   paceOf,
   type ChallengeResult,
@@ -12,7 +14,8 @@ import type { ChallengesPort } from '../lib/ports';
  * #415 Phase 1 — read-only client for rownative's Speed Orders API.
  *
  * Covers FR1 (AC1.1 parse, AC1.2 results, AC1.3 read-only port surface,
- * AC1.4 per-status cache, AC1.5 fault tolerance → `[]`, AC1.6 hard-coded
+ * AC1.4 per-status cache, AC1.5 fault tolerance (a failed list rejects since
+ * #1512; a failed leaderboard is `[]`), AC1.6 hard-coded
  * fetch origin) and the two pure helpers (`isRaceable`, `paceOf`) that
  * Phase 3 will use to drive the ghost at a leaderboard pace.
  *
@@ -93,7 +96,7 @@ describe('ChallengesService.listChallenges', () => {
   });
 
   it('separates the cache per status', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(okJson({ challenges: [] }));
+    const fetchImpl = vi.fn().mockImplementation(async () => okJson({ challenges: [] }));
     const service = new ChallengesService(fetchImpl);
 
     await service.listChallenges('active');
@@ -103,21 +106,28 @@ describe('ChallengesService.listChallenges', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
-  it('resolves to [] on HTTP 500 (AC1.5)', async () => {
-    const fetchImpl = vi.fn().mockResolvedValueOnce(new Response('nope', { status: 500 }));
+  // #1512 UX-04 FR1 — a failed list is a failure, not "no challenges": the
+  // page then says the feature is unavailable and offers Try again.
+  it('rejects on HTTP 500, and does not cache the failure', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('nope', { status: 500 }))
+      .mockResolvedValueOnce(okJson({ challenges: [] }));
     const service = new ChallengesService(fetchImpl);
 
+    await expect(service.listChallenges('active')).rejects.toThrow(ChallengesUnavailable);
     await expect(service.listChallenges('active')).resolves.toEqual([]);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it('resolves to [] on a thrown fetch (AC1.5)', async () => {
-    const fetchImpl = vi.fn().mockRejectedValueOnce(new Error('ETIMEDOUT'));
+  it('rejects on a thrown fetch (a CORS refusal looks like this)', async () => {
+    const fetchImpl = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const service = new ChallengesService(fetchImpl);
 
-    await expect(service.listChallenges('active')).resolves.toEqual([]);
+    await expect(service.listChallenges('active')).rejects.toThrow(ChallengesUnavailable);
   });
 
-  it('resolves to [] when the body is an HTML error page (AC1.5)', async () => {
+  it('rejects when the body is an HTML error page', async () => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(
       new Response('<!doctype html><html><body>oops</body></html>', {
         status: 200,
@@ -126,7 +136,26 @@ describe('ChallengesService.listChallenges', () => {
     );
     const service = new ChallengesService(fetchImpl);
 
-    await expect(service.listChallenges('active')).resolves.toEqual([]);
+    await expect(service.listChallenges('active')).rejects.toThrow(ChallengesUnavailable);
+  });
+
+  it('rejects a 200 whose body has no challenges array', async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(okJson({ error: 'x' }));
+    const service = new ChallengesService(fetchImpl);
+
+    await expect(service.listChallenges('active')).rejects.toThrow(ChallengesUnavailable);
+  });
+
+  // #1512 UX-04 D1 — the deployed site reads through its own Worker.
+  it('reads through the API Worker when one is configured', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () => okJson({ challenges: [] }));
+    const service = new ChallengesService(fetchImpl, challengesApiBase('https://api.example.dev'));
+
+    await service.listChallenges('past');
+
+    expect(fetchImpl.mock.calls[0]![0]).toBe('https://api.example.dev/api/challenges?status=past');
+    expect(challengesApiBase(null)).toBe('https://rownative.icu/api');
+    expect(challengesApiBase('https://api.example.dev/')).toBe('https://api.example.dev/api');
   });
 
   it('drops rows whose structural fields are missing', async () => {
