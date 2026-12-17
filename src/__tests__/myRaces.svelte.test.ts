@@ -94,3 +94,13 @@ describe('MyRaces.svelte — navigation (#1520 UX-12 FR3/FR5)', () => {
     expect(v.container.querySelectorAll('h1')).toHaveLength(1);
   });
 });
+
+describe('MyRaces.svelte — average split (#1525 UX-17 FR4)', () => {
+  it('shows place, time and average split per race', async () => {
+    const client = fake([{ races: [mine({ finishSeconds: 480 }), mine({ id: 'r2', status: 'dnf', place: null, finishSeconds: null })], page: 1, nextPage: null }]);
+    const v = render(MyRaces, { client, signedIn: true, onOpenRace: vi.fn() });
+    await vi.waitFor(() => expect(v.getAllByTestId('my-race')).toHaveLength(2));
+    expect([...v.container.querySelectorAll('th')].map((th) => th.textContent)).toContain('Avg /500m');
+    expect(v.getAllByTestId('my-race-split').map((e) => e.textContent)).toEqual(['2:00.0', '–']);
+  });
+});

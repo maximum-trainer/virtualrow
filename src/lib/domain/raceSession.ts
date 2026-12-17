@@ -24,6 +24,7 @@ import {
   startPhase,
   startVerdict,
   raceTimeLimitMs,
+  averageSplitSeconds,
   type CrewOutcome,
   type FalseStartState,
   type RaceSample,
@@ -109,6 +110,11 @@ export interface CrewState extends CrewEntry {
   ready: boolean;
   /** #1433 FR2 — a one-at-a-time trial: this crew's own "Go", null until it is ready. */
   ownGoAtMs?: number | null;
+  /** #1525 (UX-17) FR1 — the stroke rates of the accepted readings after "Go", summed and counted. */
+  rateSum: number;
+  rateCount: number;
+  /** #1525 FR1 — the mean of those rates at the finish (one decimal), null without one. */
+  avgRate: number | null;
 }
 
 export interface RaceSession {
@@ -204,6 +210,9 @@ export const newSession = (
     sampleAtMs: null,
     ready: false,
     ownGoAtMs: null,
+    rateSum: 0,
+    rateCount: 0,
+    avgRate: null,
   })),
 });
 
@@ -234,6 +243,9 @@ export const upgradeSession = (s: RaceSession): RaceSession => ({
     sampleAtMs: c.sampleAtMs ?? null,
     ready: c.ready ?? false,
     ownGoAtMs: c.ownGoAtMs ?? null,
+    rateSum: c.rateSum ?? 0,
+    rateCount: c.rateCount ?? 0,
+    avgRate: c.avgRate ?? null,
   })),
 });
 
@@ -576,13 +588,17 @@ export const applyReading = (
     stroke: stroke ? { ...stroke, atMs: nowMs } : crew.stroke,
     speedMps: averageSpeed(crew.speedMps, crew.last, sample),
     sampleAtMs: nowMs,
+    // #1525 (UX-17) FR1 — the rate each accepted reading reported.
+    rateSum: crew.rateSum + (stroke && stroke.spm > 0 ? stroke.spm : 0),
+    rateCount: crew.rateCount + (stroke && stroke.spm > 0 ? 1 : 0),
   };
   if (sample.metres >= s.distanceM) {
     const finish = interpolatedFinish(crew.last ? [crew.last, sample] : [sample], s.distanceM) ?? sample.t;
     // #1413 — with handicaps on every crew gets an adjusted time (off scratch
     // without a category), so the order never mixes adjusted and raw times.
     const adjusted = s.handicaps ? finish - crewAllowanceSeconds(s, crew) : null;
-    next = { ...next, finishSeconds: finish, adjustedSeconds: adjusted };
+    const avgRate = next.rateCount > 0 ? Math.round((next.rateSum / next.rateCount) * 10) / 10 : null;
+    next = { ...next, finishSeconds: finish, adjustedSeconds: adjusted, avgRate };
     events.push({ kind: 'finish', crewId, finishSeconds: finish, adjustedSeconds: adjusted });
   }
   crews[idx] = next;
@@ -623,6 +639,9 @@ export interface CrewSnapshot {
   allowanceSeconds: number;
   /** #1433 FR2 — a one-at-a-time crew still to start: it starts when it reports ready. */
   awaitingStart: boolean;
+  /** #1525 (UX-17) FR1 — at the finish: seconds per 500 m, and the mean stroke rate. */
+  avgSplitSeconds: number | null;
+  avgRate: number | null;
 }
 
 export interface RaceSnapshot {
@@ -678,6 +697,8 @@ export const snapshot = (
     startOffsetMs: crewStartOffsetMs(s, c),
     allowanceSeconds: crewAllowanceSeconds(s, c),
     awaitingStart: awaitingOwnStart(s, c),
+    avgSplitSeconds: averageSplitSeconds(c.finishSeconds, s.distanceM),
+    avgRate: c.finishSeconds !== null ? c.avgRate : null,
     ...(options.appearance && c.appearance !== undefined && c.appearance !== null ? { appearance: c.appearance } : {}),
   }));
   const elapsed = s.goAtMs !== null && nowMs > s.goAtMs ? (nowMs - s.goAtMs) / 1000 : null;
