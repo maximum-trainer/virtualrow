@@ -55,6 +55,7 @@
   import { DEBUG_TOOLS, testSeamsEnabled } from '$lib/deployEnv';
   import { GraphicsQualityStore } from '$lib/ui/graphicsQuality.svelte';
   import { provideGraphicsStore } from '$lib/ui/graphicsContext';
+  import { provideOpenSettings } from '$lib/ui/settingsContext';
   import { crashReportsPreferenceStore } from '$lib/adapters/crashReportsPreferenceStore';
 
   let { children } = $props();
@@ -327,6 +328,8 @@
   // provided via context so /row can pull them without a prop-drill.
   const graphics = new GraphicsQualityStore();
   provideGraphicsStore(graphics);
+  // #1523 (UX-15) FR7 — Preferences opens this panel.
+  provideOpenSettings(() => (settingsOpen = true));
 </script>
 
 <svelte:head>
@@ -381,6 +384,8 @@
     {crashReportsPreferenceStore}
     intervalsIcuAthleteId={auth.user?.id ?? null}
     profileName={auth.user?.name ?? null}
+    {graphics}
+    preferencesHref={`${base}/profile`}
   />
 
   <CrashReportedBanner onOpenSettings={() => (settingsOpen = true)} />

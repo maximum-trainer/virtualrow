@@ -92,6 +92,11 @@
     liveRowers?: readonly RouteRosterRow[];
     /** #1425 FR5 — a rower chosen by a `?with=` link: "Row this route" starts alongside them. */
     alongsideWith?: string | null;
+    /**
+     * #1523 (UX-15) FR3 — set while "Row with others" is off: the dialog says
+     * so where "Rowing here now" would be, with a way to turn it on (or sign in).
+     */
+    presenceOff?: { signedIn: boolean; onTurnOn: () => void; onSignIn: () => void } | null;
     /** Commit all choices and start the row. */
     onCommit: (route: WaterRoute) => void;
     /** Cancel / close without mutating the ride session. */
@@ -129,6 +134,7 @@
     personalPaceSPer500 = null,
     liveRowers = [],
     alongsideWith = null,
+    presenceOff = null,
     onCommit,
     onClose,
   }: Props = $props();
@@ -355,6 +361,23 @@
             You start 30 m behind them, facing their way. A row begun part-way is saved and uploaded as usual,
             but does not count for route records, ghosts, challenges or rankings.
           </p>
+        </section>
+      {/if}
+
+      {#if presenceOff && canStartAlongside}
+        <!-- #1523 (UX-15) FR3 — the setting is off: say so, and offer it here. -->
+        <section class="route-config-dialog__section" data-testid="route-config-presence-off">
+          <p class="route-config-dialog__note">
+            Row with others is off. Turn it on to see and be seen by rowers on this route.
+          </p>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-testid="route-config-presence-turn-on"
+            onclick={presenceOff.signedIn ? presenceOff.onTurnOn : presenceOff.onSignIn}
+          >
+            {presenceOff.signedIn ? 'Turn on' : 'Sign in to row with others'}
+          </button>
         </section>
       {/if}
 

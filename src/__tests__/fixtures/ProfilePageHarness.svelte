@@ -19,6 +19,7 @@
     rowerAppearance?: RowerAppearanceStore;
     c2Service?: C2AuthService;
     c2Pref?: C2PushPreferenceStore;
+    onOpenSettings?: () => void;
   } = $props();
   // svelte-ignore state_referenced_locally
   setAuth(props.store);
@@ -30,4 +31,5 @@
   rowerAppearance={props.rowerAppearance}
   c2Service={props.c2Service}
   c2Pref={props.c2Pref}
+  onOpenSettings={props.onOpenSettings}
 />
