@@ -234,7 +234,7 @@ async function selectRoute(page: Page, name: string, timeout = 10_000): Promise<
 
   const card = page.locator(`.route-item:has-text("${name}")`);
   if ((await card.count()) === 0) {
-    await page.getByRole('button', { name: /back to row/i }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Row', exact: true }).click();
     await waitForRowScreen(page, timeout);
     return false;
   }
