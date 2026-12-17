@@ -73,6 +73,12 @@ describe('ProfilePage.svelte', () => {
     expect(container.querySelectorAll('.profile-page__back')).toHaveLength(1);
   });
 
+  it('#1520 (UX-12) FR4/FR5 is headed "Preferences", like the header button, in one main', () => {
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), backHref: '/virtualrow/app/' });
+    expect(container.querySelector('h1')?.textContent).toBe('Preferences');
+    expect(container.querySelectorAll('main')).toHaveLength(1);
+  });
+
   it('defaults the back link to the site root', () => {
     const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
     expect(container.querySelector('.profile-page__back')?.getAttribute('href')).toBe('/');

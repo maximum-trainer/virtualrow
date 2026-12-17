@@ -123,7 +123,7 @@
   }
 </script>
 
-<section class="challenges" data-testid="challenges-list">
+<main class="challenges" data-testid="challenges-list">
   <header class="challenges__header">
     <h1>Challenges</h1>
     <p class="challenges__subtitle">
@@ -323,7 +323,7 @@
       {/each}
     </ul>
   {/if}
-</section>
+</main>
 
 <style>
   .challenges {

@@ -82,8 +82,4 @@
   }
 </script>
 
-<svelte:head>
-  <title>Challenges · VirtualRow</title>
-</svelte:head>
-
 <ChallengesList onRowChallenge={rowChallenge} onRaceResult={raceResult} />

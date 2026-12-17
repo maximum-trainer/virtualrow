@@ -14,9 +14,11 @@
     client: MyRacesClient | null;
     signedIn: boolean;
     onOpenRace: (raceId: string) => void;
+    /** #1520 (UX-12) FR3 — "← Race" back to the race lobby. */
+    raceHref?: string | undefined;
   }
 
-  let { client, signedIn, onOpenRace }: Props = $props();
+  let { client, signedIn, onOpenRace, raceHref }: Props = $props();
 
   let races = $state<MyRace[]>([]);
   let nextPage = $state<number | null>(null);
@@ -57,7 +59,8 @@
   };
 </script>
 
-<section class="my-races" data-testid="my-races">
+<main class="my-races" data-testid="my-races">
+  {#if raceHref}<a href={raceHref} data-testid="back-to-race">← Race</a>{/if}
   <h1>My races</h1>
   {#if !client}
     <p class="my-races-note" data-testid="my-races-unavailable">Racing needs the VirtualRow server, which this build does not have.</p>
@@ -91,7 +94,7 @@
     {/if}
   {/if}
   {#if error}<p class="my-races-error" role="alert" data-testid="my-races-error">{error}</p>{/if}
-</section>
+</main>
 
 <style>
   .my-races { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
