@@ -87,7 +87,7 @@
     "default:navigation-consistency.spec.ts": 40,
     "default:landscape-bundles.spec.ts": 90,
     "default:race-lobby-journey.spec.ts": 230,
-    "default:race-simulator.spec.ts": 240,
+    "default:race-simulator.spec.ts": 330,
     "default:presence-two-rowers.spec.ts": 60,
     "default:presence-offline.spec.ts": 60
   }
