@@ -22,6 +22,7 @@
 </script>
 
 <RegattaEventPanel
+  onSignIn={() => void auth.login()}
   {store}
   signedIn={auth.isAuthenticated}
   {eventId}

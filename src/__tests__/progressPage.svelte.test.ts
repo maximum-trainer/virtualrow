@@ -52,6 +52,14 @@ describe('ProgressPage', () => {
     expect(screen.getByTestId('progress-signed-out')).toBeTruthy();
   });
 
+  it('#1515 (UX-07) FR1: the signed-out page signs in from its own button, back to Progress', async () => {
+    const auth = stubAuth(null);
+    render(ProgressPageHarness, { store: new AuthStore(auth), loadJourney: async () => J, now: NOW });
+    expect(screen.getByTestId('progress-signed-out').querySelector('h2')?.textContent).toBe('Your progress');
+    screen.getByTestId('progress-signed-out-button').click();
+    await waitFor(() => expect(auth.startLogin).toHaveBeenCalled());
+  });
+
   it('shows PBs, the intervals.icu week totals, the journey and badged history', async () => {
     const rows = [
       { id: 'icu-1', startTime: new Date(2026, 11, 14, 7).getTime(), distance: 6000, duration: 1500, source: 'intervals' as const },

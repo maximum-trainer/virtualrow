@@ -15,12 +15,15 @@
   import type { PresenceAppearance } from '../adapters/presenceService';
   import type { RaceStore } from './raceStore.svelte';
   import RaceResults from './RaceResults.svelte';
+  import SignInPrompt from './SignInPrompt.svelte';
   import { roundLabel } from '../adapters/regattaEventClient';
   import { crewLabel, distancePresets, raceNextStep, shareLink } from './racePages';
   import { PRACTICE_LEVEL_LABELS, practicePaceS500, type PracticeInput, type PracticeLevel } from './practiceRace';
   import { formatRaceTime } from '../domain/race';
 
   interface Props {
+    /** #1515 (UX-07) FR1 — the header's sign-in, from the page. */
+    onSignIn?: (() => void) | undefined;
     store: RaceStore;
     signedIn: boolean;
     /** The route the rower has picked on the Routes screen, if any. */
@@ -58,7 +61,7 @@
     myPaceS500?: number | null | undefined;
   }
 
-  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now(), onPractice, myPaceS500 = null }: Props =
+  let { onSignIn, store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now(), onPractice, myPaceS500 = null }: Props =
     $props();
 
   let kind = $state<RaceKind>('regatta');
@@ -198,7 +201,21 @@
   {#if !store.available}
     <p class="race-lobby-note" data-testid="race-unavailable">Racing needs the VirtualRow server, which this build does not have.</p>
   {:else if !signedIn}
-    <p class="race-lobby-note" data-testid="race-sign-in">Sign in with intervals.icu to create or join a race.</p>
+    <!-- #1515 (UX-07) FR1/FR3/FR4 — what racing is, the invitation, sign in, or practise alone. -->
+    <SignInPrompt
+      title={raceId ? 'You have been invited to a race' : 'Race other rowers'}
+      lines={[
+        'Row a regatta side by side or a head race against the clock with other rowers, each on their own machine.',
+        'Sign in with intervals.icu to create or join a race; your row is saved there with your splits.',
+      ]}
+      testid="race-sign-in"
+      onSignIn={() => onSignIn?.()}
+    >
+      {#if raceId}<p class="race-lobby-note" data-testid="race-invited">Sign in to see the race and join it; you come straight back here.</p>{/if}
+      {#snippet after()}
+        {#if onPractice}<p><a class="race-lobby-link" href="#race-practice" data-testid="race-try-practice">Try a practice race</a> against bots first, no sign-in needed.</p>{/if}
+      {/snippet}
+    </SignInPrompt>
   {:else if !store.race}
     {#if store.openRaces.length > 0}
       <!-- #1430 FR3 — races other hosts have listed, with a Join button. -->
@@ -426,7 +443,7 @@
   {/if}
   {#if !store.race && onPractice}
     <!-- #1516 (UX-08) FR1 — against bots, for anyone: learn the start and the race screen alone. -->
-    <form class="race-lobby-form page-card" data-testid="race-practice" onsubmit={(e) => (e.preventDefault(), route && onPractice({ kind: practiceKind, distanceM: Math.min(practiceDistanceM, routeMax ?? practiceDistanceM), level: practiceLevel, myPaceS500 }))}>
+    <form id="race-practice" class="race-lobby-form page-card" data-testid="race-practice" onsubmit={(e) => (e.preventDefault(), route && onPractice({ kind: practiceKind, distanceM: Math.min(practiceDistanceM, routeMax ?? practiceDistanceM), level: practiceLevel, myPaceS500 }))}>
       <h2 class="page-card__title">Practice race</h2>
       <p class="race-lobby-note">Race five bot crews on your own, to learn the start, the race screen and the finish. Nothing is listed or kept.</p>
       {#if !route}
