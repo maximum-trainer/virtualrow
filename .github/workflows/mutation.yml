@@ -39,7 +39,6 @@ jobs:
           - plan-a-b-4
           - plan-a-b-5
           - plan-a-b-6
-          - plan-a-b-7
           - plan-c-f-1
           - plan-c-f-2
           - plan-c-f-3
@@ -59,6 +58,9 @@ jobs:
           - domain-race
           - domain-q-r
           - domain-s-z
+          - bankstrip-1
+          - bankstrip-2
+          - bankstrip-3
     env:
       CI: true
       STRYKER_SHARD: ${{ matrix.shard }}
@@ -85,3 +87,26 @@ jobs:
           name: mutation-report-${{ matrix.shard }}
           path: reports/mutation
           retention-days: 14
+
+  score:
+    # The 60% gate is on the whole scope (#588 AC4), as one unsharded run had
+    # it: a shard is only a slice, so its own score does not fail the build.
+    # This sums every shard's JSON report; a missing report (a shard that
+    # failed or ran out of time) fails it too.
+    name: Mutation score (whole scope)
+    needs: mutation
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Download shard reports
+        uses: actions/download-artifact@v8
+        with:
+          pattern: mutation-report-*
+          path: shard-reports
+      - name: Whole-scope score
+        run: node scripts/mutation-score.mjs shard-reports
