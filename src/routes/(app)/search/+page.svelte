@@ -18,6 +18,7 @@
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { routePickTarget } from '$lib/ui/racePages';
   import { authService } from '$lib/adapters/authService';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
   import { PresenceRosterService } from '$lib/adapters/presenceRosterService';
@@ -176,8 +177,17 @@
 
   const DIFFICULTIES = ['all', 'easy', 'moderate', 'hard'] as const;
 
+  // #1521 (UX-13) FR2 — opened from a race form to pick its course: choosing a
+  // route returns there with it, and the row setup dialog never opens.
+  const pickTarget = $derived(routePickTarget(page.url.searchParams.get('pick'), base));
+
   /** Open the dialog for a route (title click, Enter/Space on title, map pin). */
   function openConfigDialog(route: WaterRoute) {
+    if (pickTarget) {
+      routes.selectRoute(route);
+      void goto(pickTarget);
+      return;
+    }
     dialogRoute = route;
     dialogDirection = readPersistedDirection(route.id) ?? 'forward';
     const persistedSlots = readPersistedGhostSlots();
@@ -210,7 +220,7 @@
 
   function importRoute(route: WaterRoute) {
     routes.routeImported(route);
-    void goto(`${base}/`);
+    void goto(pickTarget ?? `${base}/`);
   }
 
   async function rownativeImport(preview: RownativePreviewInput) {

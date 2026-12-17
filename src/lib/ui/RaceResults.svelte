@@ -8,6 +8,7 @@
   import { toTenths } from '../domain/race';
   import { handicapLabel } from '../domain/mastersHandicap';
   import { raceResultRows, type ResultStatus } from './raceResults';
+  import { crewLabel, showBoatColumn } from './racePages';
   import type { RaceStore } from './raceStore.svelte';
 
   interface Props {
@@ -27,6 +28,8 @@
 
   const race = $derived(store.race);
   const rows = $derived(race ? raceResultRows(race, store.live) : []);
+  // #1521 (UX-13) FR4 — the Boat column only when some crew has a boat class.
+  const boatColumn = $derived(showBoatColumn(rows));
   const over = $derived(store.state === 'finished' || store.state === 'abandoned');
   let again = $state(false);
 
@@ -39,8 +42,8 @@
 </script>
 
 {#if race}
-  <section class="race-results" data-testid="race-results">
-    <h2>{over ? 'Results' : 'Live order'}</h2>
+  <section class="race-results page-card" data-testid="race-results">
+    <h2 class="page-card__title">{over ? 'Results' : 'Live order'}</h2>
     {#if store.state === 'abandoned'}<p class="race-results-note">The host called this race off: the order is where crews stopped.</p>{/if}
     <table>
       <thead>
@@ -48,7 +51,7 @@
           <th scope="col">Place</th>
           <th scope="col">Crew</th>
           <th scope="col">{race.kind === 'regatta' ? 'Lane' : 'Start'}</th>
-          <th scope="col">Boat</th>
+          {#if boatColumn}<th scope="col">Boat</th>{/if}
           <th scope="col">Time</th>
           {#if race.handicaps}<th scope="col">Allowance</th><th scope="col">Adjusted</th>{/if}
           <th scope="col">Gap</th>
@@ -59,9 +62,9 @@
         {#each rows as row (row.id)}
           <tr class:race-results-mine={row.mine} data-testid="race-result">
             <td>{row.place ?? '–'}</td>
-            <td>{#if store.colourOf(row.id)}<span class="race-swatch" style="background: {store.colourOf(row.id)};" data-testid="race-swatch" data-colour={store.colourOf(row.id)} aria-hidden="true"></span>{/if}{row.name}{row.mine ? ' (you)' : ''}</td>
+            <td>{#if store.colourOf(row.id)}<span class="race-swatch" style="background: {store.colourOf(row.id)};" data-testid="race-swatch" data-colour={store.colourOf(row.id)} aria-hidden="true"></span>{/if}{crewLabel(row.name, row.mine)}</td>
             <td>{row.lane ?? row.startPosition ?? '–'}</td>
-            <td>{row.boat ?? '–'}</td>
+            {#if boatColumn}<td>{row.boat ?? '–'}</td>{/if}
             <td>
               {#if row.rawSeconds !== null}{formatTime(row.rawSeconds)}{:else if row.status === 'racing'}{Math.round(row.metres)} m{:else}–{/if}
               {#if row.unverified}<span class="race-results-flag" title="Faster than the world record pace on average: under review">unverified</span>{/if}
@@ -77,9 +80,9 @@
     {#if over}
       <p class="race-results-actions">
         {#if store.nextRaceId}
-          <button type="button" class="btn-primary" onclick={() => store.nextRaceId && onOpen(store.nextRaceId)} data-testid="race-next">Join the next race</button>
+          <button type="button" class="btn btn-primary" onclick={() => store.nextRaceId && onOpen(store.nextRaceId)} data-testid="race-next">Join the next race</button>
         {:else if store.available}
-          <button type="button" class="btn-primary" disabled={again || store.busy} onclick={() => void rowAgain()} data-testid="race-again">Row it again</button>
+          <button type="button" class="btn btn-primary" disabled={again || store.busy} onclick={() => void rowAgain()} data-testid="race-again">Row it again</button>
         {/if}
       </p>
     {/if}
@@ -89,7 +92,6 @@
 <style>
   .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; border-radius: 2px; border: 1px solid rgba(0, 0, 0, 0.3); vertical-align: -0.05em; }
   .race-results { display: flex; flex-direction: column; gap: 0.5rem; }
-  .race-results h2 { margin: 0; font-size: 1.1rem; }
   .race-results table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
   .race-results th, .race-results td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border-color, #2a2f36); }
   .race-results th { font-weight: 600; opacity: 0.8; font-size: 0.8rem; }

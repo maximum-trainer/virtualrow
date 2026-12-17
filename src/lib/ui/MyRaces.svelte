@@ -59,7 +59,7 @@
   };
 </script>
 
-<main class="my-races" data-testid="my-races">
+<main class="my-races page-card" data-testid="my-races">
   {#if raceHref}<a href={raceHref} data-testid="back-to-race">← Race</a>{/if}
   <h1>My races</h1>
   {#if !client}
@@ -90,14 +90,14 @@
       </tbody>
     </table>
     {#if nextPage !== null}
-      <button type="button" onclick={() => load(nextPage ?? 1)} disabled={busy} data-testid="my-races-more">Show more</button>
+      <button type="button" class="btn btn-secondary" onclick={() => load(nextPage ?? 1)} disabled={busy} data-testid="my-races-more">Show more</button>
     {/if}
   {/if}
   {#if error}<p class="my-races-error" role="alert" data-testid="my-races-error">{error}</p>{/if}
 </main>
 
 <style>
-  .my-races { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .my-races { max-width: 48rem; margin: 1rem auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
   .my-races-note { opacity: 0.85; font-size: 0.9rem; margin: 0; }
   .my-races-error { color: #f87171; margin: 0; }
   .my-races-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

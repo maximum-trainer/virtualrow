@@ -16,6 +16,7 @@
   import type { RaceStore } from './raceStore.svelte';
   import RaceResults from './RaceResults.svelte';
   import { roundLabel } from '../adapters/regattaEventClient';
+  import { crewLabel, distancePresets, raceNextStep, shareLink } from './racePages';
 
   interface Props {
     store: RaceStore;
@@ -82,7 +83,11 @@
     store.race?.handicaps === true &&
       mixesClasses([...store.crews.map((c) => c.scullClass), ...(store.entered ? [] : [scullClass])]),
   );
+  // #1521 (UX-13) FR6 — "Link copied" for 3 s after a copy.
   let copied = $state(false);
+  let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+  // #1521 FR1 — calling the race off asks first.
+  let confirmAbandon = $state(false);
 
   $effect(() => {
     if (raceId && signedIn && store.race?.id !== raceId) void store.load(raceId);
@@ -120,6 +125,21 @@
   // #1410 (RR-13) FR1 — the course must fit the route: offer the route's length instead.
   const routeMax = $derived(route?.lengthM !== undefined && route.lengthM >= 100 ? Math.floor(route.lengthM / 100) * 100 : null);
   const tooLong = $derived(routeMax !== null && distanceM > routeMax);
+  // #1521 FR3 — standard distances and the whole course, beside the number box.
+  const presets = $derived(distancePresets(routeMax));
+  // #1521 FR7 — the rower's next step, in one line at the top.
+  const nextStep = $derived(
+    store.race
+      ? raceNextStep({
+          state: store.state ?? 'open',
+          isHost: store.isHost,
+          entered: store.entered,
+          myReady: store.mine?.ready === true,
+          crews: store.crews.length,
+          canStart: store.canStart,
+        })
+      : null,
+  );
   const create = async () => {
     if (!route) return;
     if (tooLong || startInPast || closeBad) return;
@@ -140,14 +160,19 @@
     });
   };
 
-  const copyLink = async () => {
+  // #1521 FR6 — the phone's share sheet where there is one, else copy the link.
+  const share = () => {
     if (!store.race) return;
-    try {
-      await navigator.clipboard.writeText(linkFor(store.race.id));
+    const nav = typeof navigator === 'undefined' ? null : navigator;
+    void shareLink(linkFor(store.race.id), {
+      share: nav && typeof nav.share === 'function' ? (data) => nav.share(data) : undefined,
+      clipboard: nav?.clipboard,
+    }).then((outcome) => {
+      if (outcome !== 'copied') return;
       copied = true;
-    } catch {
-      copied = false;
-    }
+      if (copiedTimer) clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => (copied = false), 3000);
+    });
   };
 </script>
 
@@ -163,25 +188,28 @@
   {:else if !store.race}
     {#if store.openRaces.length > 0}
       <!-- #1430 FR3 — races other hosts have listed, with a Join button. -->
-      <section class="race-lobby-open" data-testid="race-open-list">
-        <h2>Open races</h2>
+      <section class="race-lobby-open page-card" data-testid="race-open-list">
+        <h2 class="page-card__title">Open races</h2>
         <ul>
           {#each store.openRaces as open (open.id)}
             <li data-testid="race-open">
               <span>{raceKindLabel(open.kind)} · {open.distanceM.toLocaleString('en-GB')} m · {open.routeName}</span>
               <span class="race-lobby-note">{open.entries} of {open.maxCrews}{open.handicaps ? ' · handicaps' : ''}{open.scheduledAtMs !== null ? ` · starts ${timeOf(open.scheduledAtMs)}` : ''}</span>
-              <button type="button" onclick={() => onOpenRace?.(open.id)} disabled={open.entries >= open.maxCrews} data-testid="race-open-join">Join</button>
+              <button type="button" class="btn btn-secondary" onclick={() => onOpenRace?.(open.id)} disabled={open.entries >= open.maxCrews} data-testid="race-open-join">Join</button>
             </li>
           {/each}
         </ul>
       </section>
     {/if}
-    <form class="race-lobby-form" data-testid="race-create" onsubmit={(e) => (e.preventDefault(), void create())}>
+    <form class="race-lobby-form page-card" data-testid="race-create" onsubmit={(e) => (e.preventDefault(), void create())}>
+      <h2 class="page-card__title">New race</h2>
       <p>
         Course:
         {#if route}
           <strong data-testid="race-route">{route.name}</strong>
           {#if routeMax !== null}<span class="race-lobby-note" data-testid="race-route-length">({routeMax.toLocaleString('en-GB')} m long)</span>{/if}
+          <!-- #1521 FR2 — change the course: Routes in pick mode, then back here. -->
+          · <button type="button" class="race-lobby-link" onclick={onPickRoute} data-testid="race-change-route">Change</button>
         {:else}
           <button type="button" class="race-lobby-link" onclick={onPickRoute}>pick a route first</button>
         {/if}
@@ -200,6 +228,18 @@
           {#if closeBad}<p class="race-lobby-note" role="alert" data-testid="race-closes-bad">Pick a closing time in the future{scheduledAt !== null ? ', after the start' : ''}.</p>{/if}
         {/if}
       {/if}
+      <div class="race-lobby-presets" role="group" aria-label="Distance">
+        {#each presets as preset (preset.label)}
+          <button
+            type="button"
+            class="btn btn-secondary"
+            aria-pressed={preset.metres !== null && distanceM === preset.metres}
+            disabled={preset.disabled || preset.metres === null}
+            onclick={() => preset.metres !== null && (distanceM = preset.metres)}
+            data-testid="race-distance-preset"
+          >{preset.label}</button>
+        {/each}
+      </div>
       <label>Distance (m) <input type="number" min="100" max={routeMax ?? 42195} step="100" bind:value={distanceM} data-testid="race-distance" /></label>
       {#if tooLong && routeMax !== null}
         <p class="race-lobby-note" role="alert" data-testid="race-too-long">
@@ -221,7 +261,7 @@
       {:else if scheduledAt !== null}
         <p class="race-lobby-note" data-testid="race-start-note">The race starts by itself at that time for the crews that are ready (at least two). Until then you can still start it by hand.</p>
       {/if}
-      <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong || startInPast || closeBad} data-testid="race-create-submit">Create race</button>
+      <button type="submit" class="btn btn-primary" disabled={!route || store.busy || tooLong || startInPast || closeBad} data-testid="race-create-submit">Create race</button>
     </form>
     {#if onOpenEvent}
       <!-- #1431 (RR-15b) — more than six crews race heats to a six-lane final. -->
@@ -232,8 +272,9 @@
     {/if}
   {:else}
     {@const race = store.race}
-    <div class="race-lobby-race" data-testid="race-details">
-      <h2>{raceKindLabel(race.kind)} · {race.distanceM.toLocaleString()} m · {race.routeName}</h2>
+    <div class="race-lobby-race page-card" data-testid="race-details">
+      {#if nextStep}<p class="race-lobby-next" data-testid="race-next-step"><strong>{nextStep}</strong></p>{/if}
+      <h2 class="page-card__title">{raceKindLabel(race.kind)} · {race.distanceM.toLocaleString('en-GB')} m · {race.routeName}</h2>
       {#if race.event}
         <!-- #1431 — a round of a regatta event: lanes were drawn with the round. -->
         {@const ev = race.event}
@@ -255,9 +296,9 @@
           {store.isHost ? 'Start it yourself once two crews are ready.' : 'The host can start it once two crews are ready.'}
         </p>
       {/if}
-      <p>
-        <button type="button" onclick={() => void copyLink()} data-testid="race-copy-link">Copy race link</button>
-        {#if copied}<span role="status">Copied</span>{/if}
+      <p class="race-lobby-row">
+        <button type="button" class="btn btn-secondary" onclick={share} data-testid="race-copy-link">Share</button>
+        {#if copied}<span class="race-lobby-note" role="status" data-testid="race-link-copied">Link copied</span>{/if}
       </p>
       {#if showResults}
         <!-- #1403 — the results table below lists the crews. -->
@@ -266,16 +307,16 @@
         <ol class="race-lobby-entries" data-testid="race-entries">
           {#each store.crews as entry (entry.id)}
             <li data-testid="race-entry">
-              {#if store.colourOf(entry.id)}<span class="race-swatch" style="background: {store.colourOf(entry.id)};" data-testid="race-swatch" data-colour={store.colourOf(entry.id)} aria-hidden="true"></span>{/if}{entry.name}{entry.mine ? ' (you)' : ''}
+              {#if store.colourOf(entry.id)}<span class="race-swatch" style="background: {store.colourOf(entry.id)};" data-testid="race-swatch" data-colour={store.colourOf(entry.id)} aria-hidden="true"></span>{/if}{crewLabel(entry.name, entry.mine)}
               {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}{store.allowanceOf(entry.id) ? ` · ${store.allowanceOf(entry.id)!.toFixed(1)} s` : ''}</span>{/if}
               {#if entry.connected !== null}
-                <span class="race-lobby-status" class:race-lobby-status--on={entry.connected} data-testid="race-entry-connected">
+                <span class="badge race-lobby-chip {entry.connected ? 'badge-status--established' : 'badge-status--provisional'}" data-testid="race-entry-connected">
                   {entry.connected ? 'connected' : 'not connected'}
                 </span>
               {/if}
               {#if entry.ready !== null && store.state === 'open'}
                 <!-- #1411 (RR-14) FR1 — monitor connected and course loaded on the water. -->
-                <span class="race-lobby-status" class:race-lobby-status--on={entry.ready} data-testid="race-entry-ready">
+                <span class="badge race-lobby-chip {entry.ready ? 'badge-status--established' : 'badge-status--provisional'}" data-testid="race-entry-ready">
                   {entry.ready ? 'ready' : 'not ready'}
                 </span>
               {/if}
@@ -303,7 +344,7 @@
               </select>
             </label>
           {/if}
-          <button type="submit" class="btn-primary" disabled={store.busy} data-testid="race-join-submit">Join race</button>
+          <button type="submit" class="btn btn-primary" disabled={store.busy} data-testid="race-join-submit">Join race</button>
         </form>
       {/if}
       {#if mixedClasses}
@@ -323,11 +364,11 @@
       {/if}
       {#if (store.state === 'open' && store.entered && store.mine?.ready !== true) || store.awaitingMyStart}
         <!-- #1411 FR1 — a crew is ready once it is on the water with its monitor on and the course loaded. -->
-        <button type="button" class="btn-primary" onclick={onRide} data-testid="race-go-to-start">Go to the start</button>
+        <button type="button" class="btn btn-primary" onclick={onRide} data-testid="race-go-to-start">Go to the start</button>
         <p class="race-lobby-note">Your crew shows as ready once your monitor is connected and the course has loaded on the water.</p>
       {/if}
       {#if store.isHost && store.state === 'open'}
-        <button type="button" class="btn-primary" disabled={!store.canStart} onclick={() => store.start()} data-testid="race-start">
+        <button type="button" class="btn btn-primary" disabled={!store.canStart} onclick={() => store.start()} data-testid="race-start">
           Start the race
         </button>
         {#if store.notReadyCrews.length > 0}
@@ -350,7 +391,16 @@
         <button type="button" class="race-lobby-link" onclick={() => store.recall()} data-testid="race-recall">Call the crews back</button>
       {/if}
       {#if store.isHost && (store.state === 'open' || store.state === 'racing')}
-        <button type="button" class="race-lobby-link" onclick={() => store.abandon()} data-testid="race-abandon">Call the race off</button>
+        <!-- #1521 FR1 — a secondary button that asks first. -->
+        {#if confirmAbandon}
+          <p class="race-lobby-row" role="alertdialog" aria-label="Call the race off?" data-testid="race-abandon-ask">
+            <span>Call the race off? Every crew stops where it is.</span>
+            <button type="button" class="btn btn-activity-control--danger" onclick={() => ((confirmAbandon = false), store.abandon())} data-testid="race-abandon-confirm">Call it off</button>
+            <button type="button" class="btn btn-secondary" onclick={() => (confirmAbandon = false)}>Keep the race</button>
+          </p>
+        {:else}
+          <button type="button" class="btn btn-secondary" onclick={() => (confirmAbandon = true)} data-testid="race-abandon">Call the race off</button>
+        {/if}
       {/if}
       {#if store.state === 'abandoned'}
         <p class="race-lobby-note" data-testid="race-abandoned">The host called this race off.</p>
@@ -373,8 +423,10 @@
   .race-lobby-entries { margin: 0; padding-left: 1.4rem; }
   .race-lobby-cat { margin-left: 0.4rem; font-size: 0.8rem; opacity: 0.8; }
   .race-swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; border-radius: 2px; border: 1px solid rgba(0, 0, 0, 0.3); vertical-align: -0.05em; }
-  .race-lobby-status { margin-left: 0.4rem; font-size: 0.75rem; opacity: 0.6; }
-  .race-lobby-status--on { color: #4ade80; opacity: 0.9; }
+  .race-lobby-chip { margin-left: 0.4rem; }
+  .race-lobby-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .race-lobby-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; }
+  .race-lobby-next { margin: 0; }
   .race-lobby-open ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
   .race-lobby-open li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   .race-lobby-open h2 { font-size: 1rem; margin: 0 0 0.4rem; }

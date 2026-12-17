@@ -120,3 +120,29 @@ for (const route of ROUTES) {
     await expect.poll(leaderMetres, { timeout: 25_000, intervals: [500, 1000] }).toBeGreaterThan(10);
   });
 }
+
+// #1521 (UX-13) — the race form changes its course through Routes in pick mode,
+// takes a standard distance, and a race without handicaps has no Boat column.
+test('#1521 (UX-13) changing the course returns to the race form; standard distances', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.goto('./');
+  const [a, b] = ROUTES;
+  await loadTestRoute(page, a.name, a.lngLat.map((p) => [...p]));
+  await loadTestRoute(page, b.name, b.lngLat.map((p) => [...p]));
+
+  await page.locator('.nav-tab', { hasText: /^\s*Race\s*$/ }).click();
+  await expect(page.getByTestId('race-route')).toContainText(b.name);
+  // FR2 — "Change" opens Routes to pick; choosing returns with that course and no setup dialog.
+  await page.getByTestId('race-change-route').click();
+  await expect(page).toHaveURL(/\/search\?pick=race/);
+  const title = page.getByTestId('route-item-title').filter({ hasText: a.name }).first();
+  await title.evaluate((el) => (el as HTMLElement).click());
+  await expect(page).toHaveURL(/\/race\/?$/);
+  await expect(page.getByTestId('race-route')).toContainText(a.name);
+  await expect(page.locator('.route-config-dialog')).toHaveCount(0);
+
+  // FR3 — "2,000 m" sets the distance.
+  await page.getByTestId('race-distance-preset').filter({ hasText: '2,000 m' }).click();
+  await expect(page.getByTestId('race-distance')).toHaveValue('2000');
+});

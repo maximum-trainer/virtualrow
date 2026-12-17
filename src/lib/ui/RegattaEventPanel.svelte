@@ -11,6 +11,7 @@
   import { RACE_DEFAULT_METRES } from '../domain/race';
   import { roundLabel } from '../adapters/regattaEventClient';
   import { parseSeedTime, type RegattaEventStore } from './regattaEventStore.svelte';
+  import { shareLink } from './racePages';
 
   interface Props {
     store: RegattaEventStore;
@@ -56,17 +57,28 @@
     void store.enter({ displayName: given, ...(seed !== undefined ? { seedSeconds: seed } : {}) });
   };
 
+  // #1521 (UX-13) FR6 — the share sheet where there is one, else copy; "Link copied" for 3 s.
+  let copiedTimer: ReturnType<typeof setTimeout> | null = null;
   const copyLink = () => {
     const ev = store.event;
     if (!ev) return;
-    void navigator.clipboard?.writeText(linkFor(ev.id)).then(() => (copied = true));
+    const nav = typeof navigator === 'undefined' ? null : navigator;
+    void shareLink(linkFor(ev.id), {
+      share: nav && typeof nav.share === 'function' ? (data) => nav.share(data) : undefined,
+      clipboard: nav?.clipboard,
+    }).then((outcome) => {
+      if (outcome !== 'copied') return;
+      copied = true;
+      if (copiedTimer) clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => (copied = false), 3000);
+    });
   };
 
   const clock = (s: number): string => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
   const roundName = { heat: 'Heats', semi: 'Semi-finals', final: 'Final' } as const;
 </script>
 
-<main class="regatta-event" data-testid="event-panel">
+<main class="regatta-event page-card" data-testid="event-panel">
   {#if raceHref}<a href={raceHref} data-testid="back-to-race">← Race</a>{/if}
   <h1>Regatta event</h1>
   {#if !signedIn}
@@ -81,14 +93,14 @@
       <label>Name (optional) <input type="text" maxlength="60" bind:value={name} placeholder="{distanceM} m single sculls" data-testid="event-name" /></label>
       <label>Distance (m) <input type="number" min="100" max={routeMax ?? 42195} step="100" bind:value={distanceM} data-testid="event-distance" /></label>
       {#if tooLong && routeMax !== null}<p class="regatta-note" role="alert">The route is only {routeMax.toLocaleString('en-GB')} m long.</p>{/if}
-      <button type="submit" class="btn-primary" disabled={!route || store.busy || tooLong} data-testid="event-create-submit">Create event</button>
+      <button type="submit" class="btn btn-primary" disabled={!route || store.busy || tooLong} data-testid="event-create-submit">Create event</button>
     </form>
   {:else if store.event}
     {@const ev = store.event}
-    <h2 data-testid="event-title">{ev.name} · {ev.distanceM.toLocaleString('en-GB')} m · {ev.routeName}</h2>
+    <h2 class="page-card__title" data-testid="event-title">{ev.name} · {ev.distanceM.toLocaleString('en-GB')} m · {ev.routeName}</h2>
     <p>
-      <button type="button" onclick={copyLink} data-testid="event-copy-link">Copy event link</button>
-      {#if copied}<span role="status">Copied</span>{/if}
+      <button type="button" class="btn btn-secondary" onclick={copyLink} data-testid="event-copy-link">Share</button>
+      {#if copied}<span role="status" data-testid="event-link-copied">Link copied</span>{/if}
     </p>
 
     {#if ev.round === 'entries'}
@@ -103,11 +115,11 @@
           <label>Your name <input type="text" maxlength="40" bind:value={displayName} placeholder={defaultName} data-testid="event-display-name" /></label>
           <label>2,000 m time for the seeding (optional) <input type="text" inputmode="decimal" placeholder="7:30.0" bind:value={seedText} data-testid="event-seed" /></label>
           {#if seed === null}<p class="regatta-note" role="alert" data-testid="event-seed-bad">Write it as minutes:seconds, such as 7:30.0.</p>{/if}
-          <button type="submit" class="btn-primary" disabled={store.busy || seed === null || ev.entries.length >= MAX_EVENT_ENTRIES} data-testid="event-enter-submit">Enter</button>
+          <button type="submit" class="btn btn-primary" disabled={store.busy || seed === null || ev.entries.length >= MAX_EVENT_ENTRIES} data-testid="event-enter-submit">Enter</button>
         </form>
       {/if}
       {#if store.isHost}
-        <button type="button" class="btn-primary" disabled={store.busy || ev.entries.length < 2} onclick={() => void store.draw()} data-testid="event-draw">
+        <button type="button" class="btn btn-primary" disabled={store.busy || ev.entries.length < 2} onclick={() => void store.draw()} data-testid="event-draw">
           {ev.entries.length > 6 ? 'Close entries and draw the heats' : 'Close entries and draw the final'}
         </button>
       {:else}
@@ -147,7 +159,7 @@
     {/each}
 
     {#if store.isHost && ev.round !== 'entries' && ev.round !== 'done'}
-      <button type="button" class="btn-primary" disabled={store.busy || store.unfinished > 0} onclick={() => void store.advance()} data-testid="event-advance">
+      <button type="button" class="btn btn-primary" disabled={store.busy || store.unfinished > 0} onclick={() => void store.advance()} data-testid="event-advance">
         {ev.round === 'final' ? 'Confirm the results' : 'Draw the next round'}
       </button>
       {#if store.unfinished > 0}<p class="regatta-note" data-testid="event-unfinished">{store.unfinished} {store.unfinished === 1 ? 'race' : 'races'} of this round still to finish.</p>{/if}
@@ -158,7 +170,7 @@
 </main>
 
 <style>
-  .regatta-event { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .regatta-event { max-width: 40rem; margin: 1rem auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
   .regatta-form { display: flex; flex-direction: column; gap: 0.6rem; }
   .regatta-form input { margin-left: 0.4rem; min-height: 32px; }
   .regatta-note { opacity: 0.85; font-size: 0.9rem; margin: 0; }
