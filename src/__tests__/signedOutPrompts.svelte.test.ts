@@ -42,6 +42,8 @@ const noEvents: RegattaEventClient = {
   enter: vi.fn(() => Effect.never),
   draw: vi.fn(() => Effect.never),
   advance: vi.fn(() => Effect.never),
+  listOpen: vi.fn(() => Effect.never),
+  mine: vi.fn(() => Effect.never),
 };
 
 describe('signed-out pages (#1515 UX-07)', () => {

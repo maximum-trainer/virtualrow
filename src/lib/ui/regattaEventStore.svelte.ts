@@ -5,7 +5,7 @@
  */
 import { Effect, Either } from 'effect';
 import type { RaceApiError } from '../adapters/raceApiClient';
-import type { CreateEventInput, EnterEventInput, RegattaEvent, RegattaEventClient } from '../adapters/regattaEventClient';
+import type { CreateEventInput, EnterEventInput, MyEvent, OpenEvent, RegattaEvent, RegattaEventClient } from '../adapters/regattaEventClient';
 import { raceErrorMessage } from './raceStore.svelte';
 
 export const eventErrorMessage = (e: RaceApiError): string =>
@@ -19,6 +19,8 @@ export const eventErrorMessage = (e: RaceApiError): string =>
         'round-not-finished': 'Every race of this round must finish first.',
         'invalid-seed': 'Give a 2,000 m time between 4:00 and 20:00, or leave it blank.',
         'event-race': 'This race is part of a regatta event: only its drawn crews row it.',
+        'entries-closed': 'Entries for this event have closed.',
+        'invalid-entries-close': 'Pick a closing time in the future, within 60 days.',
       }[e.code] ?? raceErrorMessage(e))
     : raceErrorMessage(e);
 
@@ -33,6 +35,10 @@ export const parseSeedTime = (text: string): number | undefined | null => {
 
 export class RegattaEventStore {
   event = $state<RegattaEvent | null>(null);
+  /** #1526 (UX-18) FR1 — public events open for entries (the Race page). */
+  openEvents = $state<readonly OpenEvent[]>([]);
+  /** #1526 FR3 — the events I entered (My races). */
+  myEvents = $state<readonly MyEvent[]>([]);
   busy = $state(false);
   error = $state<string | null>(null);
 
@@ -73,6 +79,24 @@ export class RegattaEventStore {
       }
       this.event = out.right;
       return out.right;
+    });
+  }
+
+  /** #1526 FR1 — a list that fails stays empty: the Race page carries on without it. */
+  loadOpen(): Promise<void> {
+    const client = this.client;
+    if (!client) return Promise.resolve();
+    return Effect.runPromise(Effect.either(client.listOpen())).then((out) => {
+      if (Either.isRight(out)) this.openEvents = out.right;
+    });
+  }
+
+  /** #1526 FR3 — likewise for My races. */
+  loadMine(): Promise<void> {
+    const client = this.client;
+    if (!client) return Promise.resolve();
+    return Effect.runPromise(Effect.either(client.mine())).then((out) => {
+      if (Either.isRight(out)) this.myEvents = out.right;
     });
   }
 

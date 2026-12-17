@@ -104,3 +104,28 @@ describe('MyRaces.svelte — average split (#1525 UX-17 FR4)', () => {
     expect(v.getAllByTestId('my-race-split').map((e) => e.textContent)).toEqual(['2:00.0', '–']);
   });
 });
+
+describe('MyRaces.svelte — regatta events (#1526 UX-18 FR3)', () => {
+  const ev = (over: Record<string, unknown> = {}) => ({ id: 'e1', name: "Men's single", routeName: 'Charles', distanceM: 2000, round: 'heat', raceId: 'h1', raceRound: 'heat', raceIndex: 1, lane: 3, ...over });
+
+  it('lists the events I entered, with my round and lane once drawn', async () => {
+    const onOpenEvent = vi.fn();
+    const v = render(MyRaces, {
+      props: {
+        client: fake([{ races: [], page: 1, nextPage: null }]),
+        signedIn: true,
+        onOpenRace: vi.fn(),
+        onOpenEvent,
+        myEvents: [ev(), ev({ id: 'e2', round: 'entries', raceId: null, raceRound: null, raceIndex: null, lane: null })],
+      },
+    });
+    expect(v.getAllByTestId('my-event-where').map((e) => e.textContent)).toEqual(['Heat 2, lane 3', 'Entered: waiting for the draw']);
+    await fireEvent.click(v.getAllByTestId('my-event-open')[0]!);
+    expect(onOpenEvent).toHaveBeenCalledWith('e1');
+  });
+
+  it('shows no events section without any', () => {
+    const v = render(MyRaces, { client: fake([{ races: [], page: 1, nextPage: null }]), signedIn: true, onOpenRace: vi.fn() });
+    expect(v.queryByTestId('my-events')).toBeNull();
+  });
+});

@@ -508,3 +508,24 @@ describe('RaceLobby.svelte — practice race (#1516 UX-08)', () => {
     expect(v.queryByTestId('race-practice')).toBeNull();
   });
 });
+
+describe('#1526 (UX-18) FR1 — open regatta events on the Race page', () => {
+  const openEvent = { id: 'e1', name: "Women's single", routeName: 'Charles', distanceM: 2000, entries: 7, maxEntries: 24, entriesCloseAtMs: null };
+
+  it('Scenario: a host listed an event publicly — it is listed under Open races with an Enter button', async () => {
+    const onOpenEvent = vi.fn();
+    const { getByTestId, getAllByTestId } = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { openEvents: [openEvent, { ...openEvent, id: 'e2', entries: 24 }], onOpenEvent }));
+    await tick();
+    expect(getByTestId('race-open-list').querySelector('h2')?.textContent).toBe('Open races');
+    const rows = getAllByTestId('event-open');
+    expect(rows[0]!.textContent).toContain("Women's single");
+    expect(rows[0]!.textContent).toContain('2,000 m');
+    expect(rows[0]!.textContent).toContain('Charles');
+    expect(rows[0]!.textContent).toContain('7 of 24 entered');
+    const enters = getAllByTestId('event-open-enter') as HTMLButtonElement[];
+    expect(enters[0]!.textContent?.trim()).toBe('Enter');
+    expect(enters[1]!.disabled).toBe(true);
+    await fireEvent.click(enters[0]!);
+    expect(onOpenEvent).toHaveBeenCalledWith('e1');
+  });
+});

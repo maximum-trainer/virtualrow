@@ -16,7 +16,7 @@
   import type { RaceStore } from './raceStore.svelte';
   import RaceResults from './RaceResults.svelte';
   import SignInPrompt from './SignInPrompt.svelte';
-  import { roundLabel } from '../adapters/regattaEventClient';
+  import { roundLabel, type OpenEvent } from '../adapters/regattaEventClient';
   import { crewLabel, distancePresets, raceNextStep, shareLink } from './racePages';
   import { PRACTICE_LEVEL_LABELS, practicePaceS500, type PracticeInput, type PracticeLevel } from './practiceRace';
   import { formatRaceTime } from '../domain/race';
@@ -46,6 +46,8 @@
     onMyRow?: (() => void) | null | undefined;
     /** #1525 (UX-17) FR3 — my 500 m splits for this race, when it was rowed here. */
     mySplits?: readonly { readonly meters: number; readonly paceSPer500: number }[] | null | undefined;
+    /** #1526 (UX-18) FR1 — public regatta events open for entries, listed with the open races. */
+    openEvents?: readonly OpenEvent[] | undefined;
     /** #1431 (RR-15b) — open a regatta event (null: the event list page, to create one). */
     onOpenEvent?: ((eventId: string | null) => void) | undefined;
     /** #1432 (RR-15c) — where My races lives. */
@@ -65,7 +67,7 @@
     myPaceS500?: number | null | undefined;
   }
 
-  let { onSignIn, store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onMyRow = null, mySplits = null, onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now(), onPractice, myPaceS500 = null }: Props =
+  let { onSignIn, store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onMyRow = null, mySplits = null, openEvents = [], onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now(), onPractice, myPaceS500 = null }: Props =
     $props();
 
   let kind = $state<RaceKind>('regatta');
@@ -221,11 +223,19 @@
       {/snippet}
     </SignInPrompt>
   {:else if !store.race}
-    {#if store.openRaces.length > 0}
+    {#if store.openRaces.length > 0 || openEvents.length > 0}
       <!-- #1430 FR3 — races other hosts have listed, with a Join button. -->
       <section class="race-lobby-open page-card" data-testid="race-open-list">
         <h2 class="page-card__title">Open races</h2>
         <ul>
+          {#each openEvents as ev (ev.id)}
+            <!-- #1526 (UX-18) FR1 — a regatta event taking entries. -->
+            <li data-testid="event-open">
+              <span>Regatta event: {ev.name} · {ev.distanceM.toLocaleString('en-GB')} m · {ev.routeName}</span>
+              <span class="race-lobby-note">{ev.entries} of {ev.maxEntries} entered{ev.entriesCloseAtMs !== null ? ` · entries close ${timeOf(ev.entriesCloseAtMs)}` : ''}</span>
+              <button type="button" class="btn btn-secondary" onclick={() => onOpenEvent?.(ev.id)} disabled={ev.entries >= ev.maxEntries} data-testid="event-open-enter">Enter</button>
+            </li>
+          {/each}
           {#each store.openRaces as open (open.id)}
             <li data-testid="race-open">
               <span>{raceKindLabel(open.kind)} · {open.distanceM.toLocaleString('en-GB')} m · {open.routeName}</span>

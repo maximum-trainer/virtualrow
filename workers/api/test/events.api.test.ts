@@ -137,3 +137,41 @@ describe('#1431 (RR-15b) regatta events', () => {
     expect((await call('/api/events', { method: 'POST', body: { routeId: 'r' } })).status).toBe(401);
   });
 });
+
+describe('#1526 (UX-18) finding and following an event', () => {
+  const make = (body: Record<string, unknown>) =>
+    call('/api/events', { method: 'POST', token: 'host', body: { name: "Women's single", routeId: 'rownative-142', routeName: 'Charles', distanceM: 2000, ...body } });
+
+  it('FR1/FR2: a public event is listed while entries are open; a private one is not', async () => {
+    const listed = await make({ public: true, entriesCloseAtMs: 9_000 });
+    expect(listed.status).toBe(201);
+    expect(listed.body).toMatchObject({ public: true, entriesCloseAtMs: 9_000 });
+    await make({});
+    await call(`/api/events/${String(listed.body['id'])}/entries`, { method: 'POST', token: 'c1', body: {} });
+    const open = await call('/api/events', { token: 'c2' });
+    expect(open.status).toBe(200);
+    const events = open.body['events'] as Record<string, unknown>[];
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ id: listed.body['id'], name: "Women's single", routeName: 'Charles', distanceM: 2000, entries: 1, maxEntries: 24, entriesCloseAtMs: 9_000 });
+  });
+
+  it('FR2: a close time must be in the future; after it, entries are closed and the event leaves the list', async () => {
+    expect((await make({ entriesCloseAtMs: 4_000 })).body).toEqual({ error: 'invalid-entries-close' });
+    const ev = await make({ public: true, entriesCloseAtMs: 6_000 });
+    const id = String(ev.body['id']);
+    handler = createHandler({ fetchAthlete: vi.fn(async (t: string) => TOKENS[t] ?? null), now: () => 7_000 });
+    expect((await call(`/api/events/${id}/entries`, { method: 'POST', token: 'c1', body: {} })).body).toEqual({ error: 'entries-closed' });
+    expect((await call('/api/events', { token: 'c2' })).body['events']).toEqual([]);
+  });
+
+  it('FR3: My events lists the events I entered, with my round and lane once drawn', async () => {
+    const id = await makeEvent(8);
+    const before = await call('/api/events/mine', { token: 'c1' });
+    expect(before.body['events']).toEqual([expect.objectContaining({ id, name: "Men's single", round: 'entries', raceId: null, raceRound: null, lane: null })]);
+    await call(`/api/events/${id}/draw`, { method: 'POST', token: 'host' });
+    const after = (await call('/api/events/mine', { token: 'c1' })).body['events'] as Record<string, unknown>[];
+    expect(after[0]).toMatchObject({ id, round: 'heat', raceRound: 'heat', lane: 3 });
+    expect(typeof after[0]!['raceId']).toBe('string');
+    expect((await call('/api/events/mine', { token: 'c12' })).body['events']).toEqual([]);
+  });
+});

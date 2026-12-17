@@ -15,7 +15,7 @@ export { RouteRoom } from './presence/routeRoom';
 export { RaceRoom } from './race/raceRoom';
 import { refuseSocket } from './race/raceRoom';
 import { RACE_ID, createRace, getRace, joinRace, listMyRaces, listOpenRaces } from './race/races';
-import { advanceEvent, createEvent, drawEvent, enterEvent, getEvent } from './race/events';
+import { advanceEvent, createEvent, drawEvent, enterEvent, getEvent, listMyEvents, listOpenEvents } from './race/events';
 import { deleteMembership, getMembership, getTable, putMembership, submitEntry } from './rankings';
 
 export interface Env {
@@ -95,7 +95,7 @@ const PROFILE_ROUTE = /^\/api\/profile\/([a-z]+)$/;
 const TOKENS_ROUTE = /^\/api\/tokens\/([a-z0-9]+)$/;
 const RACE_ROUTE = /^\/api\/races(?:\/([0-9a-f-]{36}))?(\/entries|\/ws)?$/;
 // #1431 (RR-15b) — regatta events: heats, semi-finals and finals.
-const EVENT_ROUTE = /^\/api\/events(?:\/([0-9a-f-]{36}))?(\/entries|\/draw|\/advance)?$/;
+const EVENT_ROUTE = /^\/api\/events(?:\/([0-9a-f-]{36}|mine))?(\/entries|\/draw|\/advance)?$/;
 
 /** #1430 (RR-15a) FR2 — tell a scheduled race's room about it, so its alarm is set before anyone connects. */
 async function pokeScheduledRoom(rooms: DurableObjectNamespace, created: Response): Promise<void> {
@@ -276,6 +276,9 @@ export function createHandler(deps: HandlerDeps) {
       const userId = await upsertUser(env.DB, athlete, now);
       const eventId = eventMatch[1];
       const sub = eventMatch[2];
+      // #1526 (UX-18) FR1 / FR3 — the open public events, and the ones I entered.
+      if (eventId === 'mine') return !sub && request.method === 'GET' ? listMyEvents(env.DB, userId) : new Response('Method Not Allowed', { status: 405 });
+      if (!eventId && !sub && request.method === 'GET') return listOpenEvents(env.DB, now);
       if (!eventId && !sub && request.method === 'POST') return createEvent(env.DB, userId, request, now);
       if (eventId && !sub && request.method === 'GET') return getEvent(env.DB, userId, eventId);
       if (eventId && sub === '/entries' && request.method === 'POST') return enterEvent(env.DB, userId, athlete.name, eventId, request, now);
