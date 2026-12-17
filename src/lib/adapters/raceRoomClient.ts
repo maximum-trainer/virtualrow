@@ -53,6 +53,9 @@ export interface RaceCrewSnapshot {
   readonly connected?: boolean;
   /** #1401 (RR-04) FR3 — faster than record pace on average: result unverified. */
   readonly underReview?: boolean;
+  /** #1525 (UX-17) FR1 — at the finish: seconds per 500 m and mean stroke rate. */
+  readonly avgSplitSeconds?: number | null;
+  readonly avgRate?: number | null;
   /** #1407 (RR-10) FR1 — the crew's last reported stroke, at server time `atMs`. */
   readonly stroke?: (RaceStrokeInput & { readonly atMs: number }) | null;
   /** #1408 (RR-11) FR1 — the room's ~3 s average speed for the crew. */

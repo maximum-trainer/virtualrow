@@ -9,7 +9,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { formatOf, loadRace, recordCrew, recordGoAt, recordHost, recordScheduleMissed, recordStart, recordState } from './races';
-import { goIntervalMs } from '../../../../src/lib/domain/race';
+import { averageSplitSeconds, goIntervalMs } from '../../../../src/lib/domain/race';
 import { addLateCrews, isSoloTrial, newSession, nextDeadlineMs, upgradeSession, roomStep, snapshot, type CrewState, type RaceEvent, type RaceSession, type RoomInput } from './raceSession';
 import { appearanceOf, type EntryStatus } from './races';
 
@@ -377,6 +377,8 @@ export class RaceRoom {
         adjustedSeconds: crew.adjustedSeconds,
         status: entryStatus(crew),
         underReview: crew.underReview,
+        avgSplitSeconds: averageSplitSeconds(crew.finishSeconds, session.distanceM),
+        avgRate: crew.avgRate,
       });
     }
   }
