@@ -31,7 +31,34 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [plan-a-b, plan-c-f, plan-g-m, plan-n-r, plan-s, plan-t-z, domain-a-l, domain-m-p, domain-race, domain-q-r, domain-s-z]
+        shard:
+          - helpers
+          - plan-a-b-1
+          - plan-a-b-2
+          - plan-a-b-3
+          - plan-a-b-4
+          - plan-a-b-5
+          - plan-a-b-6
+          - plan-a-b-7
+          - plan-c-f-1
+          - plan-c-f-2
+          - plan-c-f-3
+          - plan-g-m-1
+          - plan-g-m-2
+          - plan-n-r-1
+          - plan-n-r-2
+          - plan-s-1
+          - plan-s-2
+          - plan-s-3
+          - plan-s-4
+          - plan-t-z-1
+          - plan-t-z-2
+          - domain-a-l-1
+          - domain-a-l-2
+          - domain-m-p
+          - domain-race
+          - domain-q-r
+          - domain-s-z
     env:
       CI: true
       STRYKER_SHARD: ${{ matrix.shard }}

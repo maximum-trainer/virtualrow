@@ -11,9 +11,11 @@
 // CI workflow calls — it adds a wall-clock cap (NFR3) and tightens the
 // non-zero-exit codes.
 
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 const PLAN = 'src/lib/renderer/plan';
 const DOMAIN = 'src/lib/domain';
-const NOT_TESTS = [`!${PLAN}/**/__tests__/**`, `!${PLAN}/**/*.test.ts`, `!${DOMAIN}/**/__tests__/**`, `!${DOMAIN}/**/*.test.ts`];
 
 /**
  * D3-a: engine plan layer + physics-adjacent helpers + FIT encoder, and
@@ -21,37 +23,85 @@ const NOT_TESTS = [`!${PLAN}/**/__tests__/**`, `!${PLAN}/**/*.test.ts`, `!${DOMA
  * migrated to Effect. Nothing else is mutated.
  *
  * By December 2026 that is ~14,000 mutants, far past one 60-minute job, so
- * the scheduled run splits it into shards of ~1,500 source lines each (a heavy ~3,300-mutant shard took ~45 min locally)
- * (`STRYKER_SHARD`, one matrix job per shard in mutation.yml). Unset runs the
- * whole scope (`npm run test:mutation` locally). A new file lands in a shard
- * by its first letter; rebalance when one shard nears the cap.
+ * the scheduled run splits it into shards (`STRYKER_SHARD`, one matrix job
+ * per shard in mutation.yml; Dan, 17 Dec). Unset runs the whole scope
+ * (`npm run test:mutation` locally).
+ *
+ * Each group is cut into `parts` shards of about equal source lines, file by
+ * file in name order. `parts` comes from the first sharded run on 17 Dec
+ * (run 49999788035): minutes each group took or would have taken on a
+ * 4-core runner, over a ~35-minute target per shard. A new file joins its
+ * group by first letter; when a shard nears the hour, raise its `parts`
+ * (and add the new names to mutation.yml; mutationShards.test.ts checks).
  */
-export const MUTATION_SHARDS = {
-  'plan-a-b': [`${PLAN}/[a-b]*.ts`],
-  'plan-c-f': [`${PLAN}/[c-f]*.ts`],
-  'plan-g-m': [`${PLAN}/[g-m]*.ts`],
-  'plan-n-r': [`${PLAN}/[n-r]*.ts`],
-  'plan-s': [`${PLAN}/s*.ts`],
-  'plan-t-z': [`${PLAN}/[t-z]*.ts`, `${PLAN}/*/**/*.ts`],
-  'domain-a-l': [
-    `${DOMAIN}/[a-l]*.ts`,
-    'src/lib/renderer/engine/distanceSmoother.ts',
-    'src/lib/adapters/fitEncoderService.ts',
-    'src/lib/utils/coordinateUtils.ts',
-    'src/lib/adapters/intervalsIcuActivityService.ts',
-  ],
-  'domain-m-p': [`${DOMAIN}/[m-p]*.ts`],
-  // race.ts + raceSession.ts: the heaviest tests in the scope.
-  'domain-race': [`${DOMAIN}/race*.ts`],
-  'domain-q-r': [`${DOMAIN}/q*.ts`, `${DOMAIN}/r[e-z]*.ts`],
-  'domain-s-z': [`${DOMAIN}/[s-z]*.ts`, `${DOMAIN}/*/**/*.ts`],
+const GROUPS = {
+  'plan-a-b': { dir: PLAN, first: /^[a-b]/, parts: 7 }, // ~240 min
+  'plan-c-f': { dir: PLAN, first: /^[c-f]/, parts: 3 }, // ~75 min
+  'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 2 }, // ~62 min
+  'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 2 }, // 45 min
+  'plan-s': { dir: PLAN, first: /^s/, parts: 4 }, // ~115 min
+  'plan-t-z': { dir: PLAN, first: /^[t-z]/, parts: 2 }, // ~62 min
+  'domain-a-l': { dir: DOMAIN, first: /^[a-l]/, parts: 2 }, // ~60 min with the helpers
+  'domain-m-p': { dir: DOMAIN, first: /^[m-p]/, parts: 1 }, // 9 min
+  'domain-race': { dir: DOMAIN, first: /^race/, parts: 1 }, // 13 min
+  'domain-q-r': { dir: DOMAIN, first: /^(q|r[e-z])/, parts: 1 }, // 25 min
+  'domain-s-z': { dir: DOMAIN, first: /^[s-z]/, parts: 1 }, // 7 min
 };
 
+const isSource = (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.endsWith('.d.ts');
+
+/** Source files under `dir` (any depth, tests excluded), by path. */
+const sourcesUnder = (dir) =>
+  readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && isSource(e.name))
+    .map((e) => join(e.parentPath, e.name).split('\\').join('/'))
+    .filter((f) => !f.includes('/__tests__/'))
+    .sort();
+
+const linesOf = (file) => readFileSync(file, 'utf8').split('\n').length;
+
+/** Cut `files` (in order) into `parts` runs of about equal line count. */
+const cut = (files, parts) => {
+  const total = files.reduce((n, f) => n + linesOf(f), 0);
+  const out = Array.from({ length: parts }, () => []);
+  let acc = 0;
+  for (const f of files) {
+    const lines = linesOf(f);
+    const at = Math.min(parts - 1, Math.floor(((acc + lines / 2) / total) * parts));
+    out[at].push(f);
+    acc += lines;
+  }
+  return out;
+};
+
+/** Physics-adjacent helper, FIT encoder, Effect adapter (#588, #892). */
+const HELPERS = [
+  'src/lib/renderer/engine/distanceSmoother.ts',
+  'src/lib/adapters/fitEncoderService.ts',
+  'src/lib/utils/coordinateUtils.ts',
+  'src/lib/adapters/intervalsIcuActivityService.ts',
+];
+
+/** Shard name -> the files it mutates. */
+export const MUTATION_SHARDS = (() => {
+  const shards = { helpers: HELPERS };
+  for (const [name, g] of Object.entries(GROUPS)) {
+    // Top-level files by first letter; files in sub-folders go to the group
+    // that owns the folder's first letter.
+    const files = sourcesUnder(g.dir).filter((f) => g.first.test(f.slice(g.dir.length + 1)));
+    const pieces = cut(files, g.parts);
+    pieces.forEach((piece, i) => {
+      shards[g.parts === 1 ? name : `${name}-${i + 1}`] = piece;
+    });
+  }
+  return shards;
+})();
+
 const mutateScope = (shard) => {
-  if (shard === undefined || shard === '') return [...Object.values(MUTATION_SHARDS).flat(), ...NOT_TESTS];
+  if (shard === undefined || shard === '') return Object.values(MUTATION_SHARDS).flat();
   const files = MUTATION_SHARDS[shard];
   if (!files) throw new Error(`Unknown STRYKER_SHARD '${shard}': one of ${Object.keys(MUTATION_SHARDS).join(', ')}`);
-  return [...files, ...NOT_TESTS];
+  return files;
 };
 
 const shardSuffix = process.env.STRYKER_SHARD ? `-${process.env.STRYKER_SHARD}` : '';
