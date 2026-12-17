@@ -79,3 +79,44 @@ test('#1403 (RR-06) a race called off shows its results, and "Row it again" open
   await expect(page.getByTestId('race-start')).toBeEnabled();
 });
 
+
+test('#1513 (UX-05) the race owns the screen, then offers the way out after the line', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('./');
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 15_000 });
+
+  await click(page, '.btn-debug-toggle');
+  await expect(page.locator('.debug-info-panel')).toBeVisible();
+  await page.locator('.multiplayer-simulator-container .simulator-header').click();
+  await page.getByTestId('race-sim-crews').fill('3');
+  await page.getByTestId('race-sim-distance').fill('200');
+  await page.getByTestId('race-sim-start').click();
+
+  await page.waitForURL(/\/race\?id=/, { timeout: 15_000 });
+  await click(page, '.debug-close-btn');
+  await expect(page.getByTestId('race-start')).toBeEnabled();
+  await page.getByTestId('race-start').click();
+  await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
+  await click(page, '.btn-try-demo');
+  await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
+
+  // FR1 — the guest's demo workout is loaded, but its bar is not shown in a race.
+  await expect(page.getByTestId('race-standings')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.workout-block-panel')).toHaveCount(0);
+  // FR2 — "To the line" counts down from the race distance.
+  const toTheLine = page.locator('.activity-stat-card', { has: page.locator('.activity-stat-label', { hasText: 'To the line' }) });
+  await expect(toTheLine).toBeVisible();
+  const left = async () => Number(await toTheLine.locator('.activity-stat-value').textContent());
+  await expect.poll(left, { timeout: 30_000 }).toBeLessThan(200);
+  // FR4 — no Pause or Reset once the start is called.
+  await expect(page.getByRole('button', { name: /Pause/ })).toHaveCount(0);
+
+  // FR5 — after the line, within 7 s of the finish banner, the way out.
+  await expect(page.getByTestId('race-after-finish')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('button', { name: 'Keep paddling' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Pause/ })).toBeVisible();
+  // A DOM click: SwiftShader keeps the main thread busy past the action timeout.
+  await page.getByRole('button', { name: 'End row and see results' }).evaluate((b) => (b as HTMLButtonElement).click());
+  await expect(page).toHaveURL(/\/race\?id=/);
+  await expect(page.getByTestId('race-results')).toBeVisible({ timeout: 15_000 });
+});

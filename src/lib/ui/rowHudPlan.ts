@@ -179,6 +179,25 @@ export const hudMetricLabel = (metric: HudMetric, viewportWidth: number): string
   viewportWidth < WIDE_HUD_MIN_PX ? HUD_METRIC_SHORT_LABEL[metric] : HUD_METRIC_LABEL[metric];
 
 /** A DOM rectangle, in CSS px, as `getBoundingClientRect` reports it. */
+/**
+ * #1513 UX-05 FR2 — a tile the strip can show in a race: the rower's own
+ * metrics, plus "To the line" (metres left in the race).
+ */
+export type HudTile = HudMetric | 'toTheLine';
+
+/**
+ * In a race "To the line" takes the place of "Meters remaining"; failing
+ * that of "Meters"; failing that of the last tile. Always exactly one, and
+ * the strip keeps its length.
+ */
+export const raceTiles = (tiles: readonly HudMetric[]): readonly HudTile[] => {
+  const at = [tiles.indexOf('distanceRemaining'), tiles.indexOf('distance'), tiles.length - 1].find((i) => i >= 0) ?? -1;
+  return tiles.map((t, i): HudTile => (i === at ? 'toTheLine' : t));
+};
+
+export const hudTileLabel = (tile: HudTile, viewportWidth: number): string =>
+  tile === 'toTheLine' ? 'To the line' : hudMetricLabel(tile, viewportWidth);
+
 export interface HudRect {
   readonly left: number;
   readonly top: number;
