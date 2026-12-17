@@ -88,6 +88,6 @@
     "default:race-simulator.spec.ts": 90,
     "default:presence-two-rowers.spec.ts": 60,
     "default:presence-offline.spec.ts": 60,
-    "default:presence-two-accounts.spec.ts": 5
+    "default:presence-live-dev.spec.ts": 5
   }
 }

@@ -1,0 +1,139 @@
+// #1495 AC4 — live rowers against the real dev Worker with a signed-in
+// intervals.icu account: a row on /virtualrow/dev/ opens the Worker's
+// presence socket with the account's bearer, the Worker's RouteRoom answers
+// with a roster, and the HUD shows "Live" with no "unavailable", connecting
+// or reconnecting state.
+//
+// One account, by Dan's choice (17 Dec 2026): there is no second test
+// account, and the Worker keys a rower by account (a second socket for the
+// same account replaces the first), so two windows on one account cannot see
+// each other. "Two rowers see each other" is covered by
+// presence-two-rowers.spec.ts (two tabs, the same room rules run locally).
+//
+// Opt-in and laptop-only (the presence publisher runs in the engine's frame
+// loop, which needs a hardware WebGPU adapter; signing in needs a person the
+// first time):
+//
+//   PRESENCE_LIVE_CHECK=1 BASE_URL=https://maximum-trainer.github.io/virtualrow/dev/ \
+//     npx playwright test --config=playwright/playwright.config.ts --project=default presence-live-dev
+//
+// The browser keeps its profile under ~/.virtualrow-e2e/presence-a (override
+// the root with PRESENCE_PROFILE_DIR), so the intervals.icu session survives
+// between runs. On the first run the window waits up to 5 minutes on the
+// sign-in. PRESENCE_BROWSER picks another Playwright channel (default chrome).
+//
+// No token or password is stored by the spec or read from the environment.
+import os from 'node:os';
+import path from 'node:path';
+import { chromium, test, expect, type Page, type WebSocket } from '../fixtures/crash-watch';
+import { forceRender, installRideHarness, pinGpuGovernor, pinTier, startDemoRide, waitForRideOutcome } from './helpers/engineRide';
+
+const BASE_URL = process.env['BASE_URL'] ?? '';
+const LIVE = process.env['PRESENCE_LIVE_CHECK'] === '1';
+const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
+const PROFILE_ROOT = process.env['PRESENCE_PROFILE_DIR'] ?? path.join(os.homedir(), '.virtualrow-e2e');
+const PRESENCE_SOCKET = '/api/presence/ws/';
+
+interface SocketLog {
+  readonly url: string;
+  readonly frames: string[];
+  closed: boolean;
+  error: string | null;
+}
+
+// A retry would only open a fresh window and wait on a sign-in again.
+test.describe.configure({ retries: 0 });
+
+/** Sign in for real, waiting on a person at intervals.icu the first time. */
+const signIn = async (page: Page): Promise<string> => {
+  await page.goto('./');
+  const signedIn = page.locator('.auth-user-menu');
+  const signInButton = page.locator('.auth-button--signin');
+  await expect(signedIn.or(signInButton)).toBeVisible({ timeout: 30_000 });
+  if (!(await signedIn.isVisible())) {
+    console.log('Sign in with the test account in the window (up to 5 min).');
+    await signInButton.click();
+    await page.waitForURL((url) => url.href.startsWith(BASE_URL), { timeout: SIGN_IN_TIMEOUT_MS });
+  }
+  await expect(signedIn).toBeVisible({ timeout: 30_000 });
+  return ((await page.locator('.auth-user-trigger').getAttribute('aria-label')) ?? '').replace(/^Account menu for /, '');
+};
+
+test('#1495 AC4 a signed-in row on /dev/ goes live through the dev Worker', async () => {
+  test.skip(!LIVE, 'opt-in live check: set PRESENCE_LIVE_CHECK=1 (laptop, see the header)');
+  test.skip(!/\/virtualrow\/dev\/$/.test(BASE_URL), 'BASE_URL must be the dev site, …/virtualrow/dev/');
+  test.setTimeout(SIGN_IN_TIMEOUT_MS + 180_000);
+
+  const context = await chromium.launchPersistentContext(path.join(PROFILE_ROOT, 'presence-a'), {
+    channel: process.env['PRESENCE_BROWSER'] ?? 'chrome',
+    headless: false,
+    baseURL: BASE_URL,
+    viewport: { width: 1280, height: 720 },
+    args: ['--enable-unsafe-webgpu'],
+  });
+  try {
+    const page = context.pages()[0] ?? (await context.newPage());
+    const sockets: SocketLog[] = [];
+    page.on('websocket', (ws: WebSocket) => {
+      const log: SocketLog = { url: ws.url(), frames: [], closed: false, error: null };
+      sockets.push(log);
+      ws.on('framereceived', (f) => {
+        if (typeof f.payload === 'string') log.frames.push(f.payload);
+      });
+      ws.on('socketerror', (e) => {
+        log.error = e;
+      });
+      ws.on('close', () => {
+        log.closed = true;
+      });
+    });
+    await installRideHarness(page);
+    await pinGpuGovernor(page);
+    await pinTier(page, 'medium');
+    await page.addInitScript(() => localStorage.setItem('virtualrow:presence-opt-in', 'true'));
+
+    console.log(`Signed in as: ${await signIn(page)}`);
+
+    await startDemoRide(page);
+    test.skip((await waitForRideOutcome(page, 60_000)) !== 'ready', 'needs a hardware WebGPU adapter (laptop GPU check)');
+
+    // Keep drawing so the row publishes its position.
+    let on = true;
+    const pumping = (async () => {
+      while (on) {
+        await forceRender(page).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    })();
+    try {
+      // The socket goes to the dev Worker (not a local room).
+      const presence = () => sockets.find((s) => s.url.includes(PRESENCE_SOCKET));
+      await expect.poll(() => presence()?.url ?? '', { timeout: 30_000 }).toContain(PRESENCE_SOCKET);
+      const socket = presence();
+      if (!socket) throw new Error('no presence socket');
+      expect(new URL(socket.url).host, 'presence socket goes to the Worker, not the Pages host').not.toBe(new URL(BASE_URL).host);
+      console.log(`Presence socket: ${socket.url}`);
+
+      // The Worker's room answers: a roster frame arrives on that socket.
+      await expect.poll(() => socket.frames.some((f) => f.includes('"roster"')), { timeout: 30_000, intervals: [500] }).toBe(true);
+
+      // The HUD says "Live": no connecting, reconnecting or unavailable state.
+      const mark = page.getByTestId('row-hud-presence');
+      await expect(mark).toHaveAttribute('data-tone', 'live', { timeout: 15_000 });
+      await expect(mark).toHaveText(/^Live/);
+      await expect(page.getByText(/live rowers unavailable|Sign in to row with others/i)).toHaveCount(0);
+
+      // It stays live: ten seconds on, the socket has neither errored nor closed.
+      await page.waitForTimeout(10_000);
+      await expect(mark).toHaveAttribute('data-tone', 'live');
+      expect(socket.error, 'presence socket error').toBeNull();
+      expect(socket.closed, 'presence socket closed').toBe(false);
+      console.log(`HUD mark: ${await mark.innerText()}; frames received: ${socket.frames.length}`);
+    } finally {
+      on = false;
+      await pumping;
+    }
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+});
