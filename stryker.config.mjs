@@ -39,9 +39,9 @@ const GROUPS = {
   // by line range (SPLIT_BY_LINES).
   'plan-a-b': { dir: PLAN, first: /^[a-b]/, parts: 6 }, // ~240 min
   'plan-c-f': { dir: PLAN, first: /^[c-f]/, parts: 3 }, // ~75 min
-  'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 2 }, // ~62 min
+  'plan-g-m': { dir: PLAN, first: /^[g-m]/, parts: 3 }, // ~62 min (one half took 54 min)
   'plan-n-r': { dir: PLAN, first: /^[n-r]/, parts: 2 }, // 45 min
-  'plan-s': { dir: PLAN, first: /^s/, parts: 4 }, // ~115 min
+  'plan-s': { dir: PLAN, first: /^s/, parts: 5 }, // ~115 min (one quarter took 56 min)
   'plan-t-z': { dir: PLAN, first: /^[t-z]/, parts: 2 }, // ~62 min
   'domain-a-l': { dir: DOMAIN, first: /^[a-l]/, parts: 2 }, // ~60 min with the helpers
   'domain-m-p': { dir: DOMAIN, first: /^[m-p]/, parts: 1 }, // 9 min
@@ -77,7 +77,7 @@ const cut = (files, parts) => {
 };
 
 /** Files too slow for one shard: mutated in line ranges (`path:from-to`). */
-const SPLIT_BY_LINES = { [`${PLAN}/bankStrip.ts`]: 3 };
+const SPLIT_BY_LINES = { [`${PLAN}/bankStrip.ts`]: 5 }; // the middle third took 57 min
 
 const byLines = (file, parts) => {
   const lines = linesOf(file);

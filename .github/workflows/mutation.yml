@@ -44,12 +44,14 @@ jobs:
           - plan-c-f-3
           - plan-g-m-1
           - plan-g-m-2
+          - plan-g-m-3
           - plan-n-r-1
           - plan-n-r-2
           - plan-s-1
           - plan-s-2
           - plan-s-3
           - plan-s-4
+          - plan-s-5
           - plan-t-z-1
           - plan-t-z-2
           - domain-a-l-1
@@ -61,6 +63,8 @@ jobs:
           - bankstrip-1
           - bankstrip-2
           - bankstrip-3
+          - bankstrip-4
+          - bankstrip-5
     env:
       CI: true
       STRYKER_SHARD: ${{ matrix.shard }}
