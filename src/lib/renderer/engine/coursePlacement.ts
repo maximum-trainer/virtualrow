@@ -17,16 +17,20 @@ import type { SceneryInstance } from '../passes/sceneryMesh';
 import { GLB_WATER_MARGIN_METRES, type WaterFootprint } from '../plan/waterFootprint';
 import {
   placeFurniture,
+  raceCourseFurniture,
+  clearRaceStartWater,
   routeExtras,
   type Furniture,
   type FurniturePlacement,
   type SceneryModelId,
+  type RaceCourse,
 } from '../../scenery/courseFurniture';
 import { composePlacementsForRoute } from '../../scenery/placementsForRoute';
 import { synthesisePlacementsForRoute } from '../../scenery/syntheticPlacements';
 import type { Crossing } from '../../utils/bridgeCrossings';
 import type { RoutePlacementsRegistry } from '../../scenery/routePlacements';
 import { mergeSceneryInstances } from '../../scenery/mergeSceneryInstances';
+import { raceLaneWater } from '../../scenery/raceLaneWater';
 import { spanCeilingAt, type SpanCeilingSource } from '../../scenery/bridgeSpan';
 import { BRIDGE_SPANS } from '../../scenery/bridgeSpans.generated';
 import { SCENERY_FOOTPRINTS } from '../../scenery/sceneryFootprints.generated';
@@ -73,8 +77,13 @@ export const COURSE_FURNITURE_MODELS: readonly SceneryModelId[] = [
   'c08-bridge-cantilever',
 ];
 
+/** #1410 (RR-13) FR2 — how far along the route a race's finish line sits (1 = the route's end). */
+export const raceFinishProgress = (raceCourse: RaceCourse | undefined, totalDistanceMeters: number): number =>
+  raceCourse && totalDistanceMeters > 0 ? Math.min(1, raceCourse.distanceM / totalDistanceMeters) : 1;
+
 export interface CoursePlacementInput {
-  opts: { route?: unknown; routeId?: string | undefined };
+  /** `raceCourse` (#1410, RR-13 FR2, FR3): a race's own start, boards, lane buoys and finish replace the route's marks. */
+  opts: { route?: unknown; routeId?: string | undefined; raceCourse?: RaceCourse | undefined };
   routeCurve: RouteCurve;
   totalDistanceMeters: number;
   waterEdgesForProgress: ((progress: number) => { left: number; right: number }) | undefined;
@@ -198,7 +207,9 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
       return side === 'left' ? edges.left : edges.right;
     },
     routeId: opts.routeId ?? null,
-    extras: [...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])],
+    // RR-14 — no moored launch on a regatta's start lanes.
+    extras: clearRaceStartWater([...composedFurniture, ...(input.extraFurniture?.(composed) ?? [])], opts.raceCourse, totalDistanceMeters),
+    ...(opts.raceCourse ? { course: raceCourseFurniture(totalDistanceMeters, opts.raceCourse) } : {}),
   });
   const byModel = new Map<SceneryModelId, Mat4[]>();
   for (const model of COURSE_FURNITURE_MODELS) byModel.set(model, []);
@@ -311,6 +322,8 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
     courseFurnitureInstanceMats.set(id, [...(courseFurnitureInstanceMats.get(id) ?? []), ...mats]);
   }
   const routeGlbInstanceMats = new Map<string, Mat4[]>();
+  // #1459 — a regatta's lanes and their blades row clear of route scenery.
+  const onRaceLanes = raceLaneWater(routeCurve, opts.raceCourse, totalDistanceMeters);
   for (const group of sceneryGlbList) {
     const mats: Mat4[] = [];
     // #742 FR3 — bridges and buoys belong on the water; any other model
@@ -327,6 +340,10 @@ export const placeCourse = (input: CoursePlacementInput): CoursePlacement => {
         * Math.max(inst.scaleXZ?.[0] ?? inst.scale, inst.scaleXZ?.[1] ?? inst.scale) / ASSET_SCALE;
       if (!onWaterByDesign && onRamps(inst.position[0], inst.position[2], rampMargin)) {
         rejectedOnRamps += 1;
+        continue;
+      }
+      if (!onWaterByDesign && onRaceLanes?.(inst.position[0], inst.position[2], rampMargin)) {
+        rejectedOnWater += 1;
         continue;
       }
       const trs = mat4();

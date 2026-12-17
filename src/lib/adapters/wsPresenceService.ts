@@ -19,12 +19,32 @@ import {
   type PresenceAuth,
   type PresenceError,
   type PresenceSession,
+  type PresenceSessionStatus,
   type PresenceUpdate,
   type RemoteRower,
 } from './presenceService';
+import {
+  PRESENCE_ROW_STATES,
+  WIRE_BOUNDS,
+  readDirection,
+  type PresenceDirection,
+  type PresenceRowState,
+} from '../domain/presenceWire';
+import { GUEST_NAME, sanitizePresenceName } from '../domain/presenceName';
 
 export const WS_INITIAL_BACKOFF_MS = 1_000;
 export const WS_MAX_BACKOFF_MS = 30_000;
+/** #1422 (RR-24) FR5 — a full route is tried again this often. */
+export const WS_FULL_RETRY_MS = 60_000;
+
+/** #1422 (RR-24) close codes the room sends (see `presenceRoom.ts`). */
+const CLOSE_AUTH = 1008;
+const CLOSE_AUTH_LEGACY = 4001;
+const CLOSE_REPLACED = 4003;
+const CLOSE_FULL = 4005;
+
+const clamp = (v: number, b: { readonly min: number; readonly max: number }): number =>
+  v < b.min ? b.min : v > b.max ? b.max : v;
 
 type WsCtor = new (url: string, protocols?: string | string[]) => WebSocketLike;
 
@@ -51,6 +71,8 @@ interface RosterFrame {
   readonly tMs: number;
   readonly rowers: ReadonlyArray<{
     readonly playerId: string;
+    /** #1417 (RR-19) FR1 — server time of this rower's last publish. */
+    readonly tMs: number;
     readonly distanceM: number;
     readonly speedMps: number;
     readonly hueDeg: number;
@@ -58,6 +80,11 @@ interface RosterFrame {
     readonly strokePhase?: number;
     readonly driveRatio?: number;
     readonly appearance?: PresenceAppearance;
+    readonly state?: PresenceRowState;
+    readonly name?: string;
+    /** #1418 (RR-20) FR2 — route position and direction (an older row: `distanceM`, 1). */
+    readonly routeM: number;
+    readonly dir: PresenceDirection;
   }>;
 }
 
@@ -72,11 +99,16 @@ type Listener = (rowers: readonly RemoteRower[]) => void;
 
 interface WsSession extends PresenceSession {
   socket: WebSocketLike | null;
+  /** #1419 (RR-21) FR2 — the name sent in the hello on each open; null sends none (Guest). */
+  readonly helloName: string | null;
   readonly listeners: Set<Listener>;
   readonly rowers: Map<string, RemoteRower>;
   reconnectHandle: ReturnType<typeof setTimeout> | null;
   backoff: number;
   closedByUs: boolean;
+  /** #1422 FR1 */
+  current: PresenceSessionStatus;
+  readonly statusListeners: Set<(status: PresenceSessionStatus) => void>;
 }
 
 export class WsPresenceService {
@@ -98,8 +130,8 @@ export class WsPresenceService {
     return Effect.suspend(() => {
       const token = auth.getAccessToken();
       if (!token) return Effect.fail(new PresenceAuthFailed({ message: 'No access token.' }));
-      const displayName = auth.getDisplayName() ?? 'Guest';
-      const session = this.#makeSession(routeId, token, displayName);
+      const name = auth.getDisplayName();
+      const session = this.#makeSession(routeId, token, name);
       this.#open(session, token);
       return Effect.succeed(session);
     });
@@ -117,15 +149,30 @@ export class WsPresenceService {
         // the next publish will send the fresh state.
         return Effect.void;
       }
+      // #1422 (RR-24) FR2 — held inside the wire bounds, so the rower's own
+      // data (a sprint read as 21 m/s, a glitched rate) never gets them closed.
+      const strokePhase = update.strokePhase;
       const payload = {
         kind: 'publish' as const,
-        distanceM: update.distanceM,
-        speedMps: update.speedMps,
+        distanceM: clamp(Number.isFinite(update.distanceM) ? update.distanceM : 0, WIRE_BOUNDS.distanceM),
+        speedMps: clamp(Number.isFinite(update.speedMps) ? update.speedMps : 0, WIRE_BOUNDS.speedMps),
         hueDeg: hashHue(s.playerId),
-        ...(update.strokeRate === undefined ? {} : { strokeRate: update.strokeRate }),
-        ...(update.strokePhase === undefined ? {} : { strokePhase: update.strokePhase }),
-        ...(update.driveRatio === undefined ? {} : { driveRatio: update.driveRatio }),
+        ...(update.strokeRate === undefined || !Number.isFinite(update.strokeRate)
+          ? {}
+          : { strokeRate: clamp(update.strokeRate, WIRE_BOUNDS.strokeRate) }),
+        ...(strokePhase === undefined || !Number.isFinite(strokePhase)
+          ? {}
+          : { strokePhase: ((strokePhase % 1) + 1) % 1 }),
+        ...(update.driveRatio === undefined || !Number.isFinite(update.driveRatio)
+          ? {}
+          : { driveRatio: clamp(update.driveRatio, WIRE_BOUNDS.driveRatio) }),
         ...(update.appearance === undefined ? {} : { appearance: update.appearance }),
+        ...(update.state === undefined ? {} : { state: update.state }),
+        // #1418 (RR-20) FR1 — where on the route, and which way.
+        ...(update.routeM === undefined || !Number.isFinite(update.routeM)
+          ? {}
+          : { routeM: clamp(update.routeM, WIRE_BOUNDS.routeM) }),
+        ...(update.dir === undefined ? {} : { dir: update.dir }),
       };
       try {
         s.socket.send(JSON.stringify(payload));
@@ -146,7 +193,7 @@ export class WsPresenceService {
     };
   }
 
-  #makeSession(routeId: string, token: string, displayName: string): WsSession {
+  #makeSession(routeId: string, token: string, name: string | null): WsSession {
     const playerId = `pending:${routeId}:${token.slice(0, 8)}`;
     const listeners = new Set<Listener>();
     const rowers = new Map<string, RemoteRower>();
@@ -164,13 +211,23 @@ export class WsPresenceService {
     const s: WsSession = {
       playerId,
       routeId,
-      displayName,
+      displayName: name ?? GUEST_NAME,
+      helloName: name,
       socket: null,
       listeners,
       rowers,
       reconnectHandle: null,
       backoff: WS_INITIAL_BACKOFF_MS,
       closedByUs: false,
+      current: 'connecting',
+      statusListeners: new Set(),
+      status: () => s.current,
+      subscribeStatus: (listener) => {
+        s.statusListeners.add(listener);
+        return () => {
+          s.statusListeners.delete(listener);
+        };
+      },
       getSnapshot: snapshot,
       subscribe: (listener) => {
         listeners.add(listener);
@@ -194,6 +251,7 @@ export class WsPresenceService {
         }
         listeners.clear();
         rowers.clear();
+        s.statusListeners.clear();
       },
       _simulate: (rower) => {
         if (s.closedByUs) return;
@@ -223,16 +281,40 @@ export class WsPresenceService {
     session.socket = socket;
     socket.addEventListener('open', () => {
       session.backoff = WS_INITIAL_BACKOFF_MS;
+      // #1419 (RR-21) FR2 — the name others see, once per connection.
+      if (session.helloName !== null) {
+        try {
+          socket.send(JSON.stringify({ kind: 'hello', name: session.helloName }));
+        } catch (err) {
+          console.warn('[WsPresenceService] Hello failed:', err);
+        }
+      }
+      this.#setStatus(session, 'live');
     });
     socket.addEventListener('message', (ev) => this.#onMessage(session, ev.data));
     socket.addEventListener('close', (ev) => {
       session.socket = null;
       if (session.closedByUs) return;
-      // 4401-like: don't hammer on auth failure.
-      if (ev.code === 1008 || ev.code === 4001) {
+      // Auth refused: don't hammer. #1417 (RR-19) FR6 — 4003: this rower's
+      // newer socket (another tab or device) took over; reconnecting would
+      // just take it back. Every other close (4002 idle, 4004 bad frames,
+      // a drop) reconnects with backoff.
+      if (ev.code === CLOSE_AUTH || ev.code === CLOSE_AUTH_LEGACY || ev.code === CLOSE_REPLACED) {
         session.closedByUs = true;
+        this.#setStatus(session, ev.code === CLOSE_REPLACED ? 'replaced' : 'signed-out');
         return;
       }
+      if (ev.code === CLOSE_FULL) {
+        // #1422 FR5 — 20 rowing: draw no one and try again in a minute.
+        if (session.rowers.size > 0) {
+          session.rowers.clear();
+          this.#notify(session);
+        }
+        this.#setStatus(session, 'full');
+        this.#scheduleReconnect(session, token, WS_FULL_RETRY_MS);
+        return;
+      }
+      this.#setStatus(session, 'reconnecting');
       this.#scheduleReconnect(session, token);
     });
     socket.addEventListener('error', () => {
@@ -259,18 +341,26 @@ export class WsPresenceService {
     for (const r of frame.rowers) {
       seen.add(r.playerId);
       const existing = session.rowers.get(r.playerId);
+      // #1417 (RR-19) FR2 — a row is as old as its own publish, not the
+      // roster: a silent rower ages (and fades), and another rower's update
+      // never re-stamps it. Only a newer sample replaces the stored one.
+      if (existing && existing.tClient >= r.tMs) continue;
       const remote: RemoteRower = {
         playerId: r.playerId,
-        displayName: existing?.displayName ?? r.playerId.slice(0, 6),
+        // #1419 (RR-21) FR2 — the name they chose; the id is never shown.
+        displayName: r.name ?? GUEST_NAME,
         routeId: session.routeId,
-        distanceM: r.distanceM,
+        // #1418 (RR-20) FR3 — the boat is drawn where it is on the route.
+        distanceM: r.routeM,
         speedMps: r.speedMps,
-        tClient: frame.tMs,
-        tReceived: now,
+        dir: r.dir,
+        tClient: r.tMs,
+        tReceived: now - Math.max(0, frame.tMs - r.tMs),
         ...(r.strokeRate === undefined ? {} : { strokeRate: r.strokeRate }),
         ...(r.strokePhase === undefined ? {} : { strokePhase: r.strokePhase }),
         ...(r.driveRatio === undefined ? {} : { driveRatio: r.driveRatio }),
         ...(r.appearance === undefined ? {} : { appearance: r.appearance }),
+        ...(r.state === undefined ? {} : { state: r.state }),
       };
       session.rowers.set(r.playerId, remote);
     }
@@ -292,14 +382,20 @@ export class WsPresenceService {
     }
   }
 
-  #scheduleReconnect(session: WsSession, token: string): void {
+  #setStatus(session: WsSession, status: PresenceSessionStatus): void {
+    if (session.current === status) return;
+    session.current = status;
+    for (const l of session.statusListeners) l(status);
+  }
+
+  #scheduleReconnect(session: WsSession, token: string, fixedDelayMs?: number): void {
     if (session.reconnectHandle) this.#clearTimeout(session.reconnectHandle);
-    const delay = Math.min(session.backoff, WS_MAX_BACKOFF_MS);
+    const delay = fixedDelayMs ?? Math.min(session.backoff, WS_MAX_BACKOFF_MS);
     session.reconnectHandle = this.#setTimeout(() => {
       session.reconnectHandle = null;
       this.#open(session, token);
     }, delay);
-    session.backoff = Math.min(session.backoff * 2, WS_MAX_BACKOFF_MS);
+    if (fixedDelayMs === undefined) session.backoff = Math.min(session.backoff * 2, WS_MAX_BACKOFF_MS);
   }
 }
 
@@ -323,11 +419,20 @@ function asFrame(raw: unknown): ServerFrame | null {
       if (typeof row['distanceM'] !== 'number' || !Number.isFinite(row['distanceM'])) continue;
       if (typeof row['speedMps'] !== 'number' || !Number.isFinite(row['speedMps'])) continue;
       if (typeof row['hueDeg'] !== 'number' || !Number.isFinite(row['hueDeg'])) continue;
+      const name = sanitizePresenceName(row['name']);
       const base = {
         playerId: row['playerId'],
+        // A row without its own time (an older Worker) reads as published now.
+        tMs: typeof row['tMs'] === 'number' && Number.isFinite(row['tMs']) ? row['tMs'] : v['tMs'],
         distanceM: row['distanceM'],
         speedMps: row['speedMps'],
         hueDeg: row['hueDeg'],
+        // #1419 (RR-21) FR2 / FR6 — a name, cleaned again here; unusable = Guest.
+        ...(name === null ? {} : { name }),
+        // #1418 (RR-20) FR2 — a row without them is a forward row at `distanceM`.
+        routeM:
+          typeof row['routeM'] === 'number' && Number.isFinite(row['routeM']) ? row['routeM'] : row['distanceM'],
+        dir: readDirection(row['dir']) ?? 1,
       };
       const strokeRate = row['strokeRate'];
       const strokePhase = row['strokePhase'];
@@ -354,6 +459,8 @@ function asFrame(raw: unknown): ServerFrame | null {
       }
       const appearance = asAppearance(row['appearance']);
       if (appearance) entry = { ...entry, appearance };
+      const state = PRESENCE_ROW_STATES.find((st) => st === row['state']);
+      if (state) entry = { ...entry, state };
       rowers.push(entry);
     }
     return { kind: 'roster', tMs: v['tMs'], rowers };
@@ -371,7 +478,8 @@ const asRgb = (v: unknown): readonly [number, number, number] | null => {
   return [r, g, b];
 };
 
-const asAppearance = (raw: unknown): PresenceAppearance | null => {
+/** #1407 (RR-10) — also reads the kits a race snapshot carries. */
+export const asAppearance = (raw: unknown): PresenceAppearance | null => {
   if (typeof raw !== 'object' || raw === null) return null;
   const v = raw as Record<string, unknown>;
   if (v['crew'] !== 'male' && v['crew'] !== 'female') return null;

@@ -127,6 +127,8 @@
     publishLocalPresence?: RideRendererOptions['publishLocalPresence'];
     /** #1083 Phase 4 — remote rowers pulled once per frame, if provided. */
     remoteRowersSource?: RideRendererOptions['remoteRowersSource'];
+    /** #1410 (RR-13) — the race being rowed, read when the scene is built. */
+    raceCourse?: RideRendererOptions['raceCourse'];
   }
 
   let {
@@ -154,6 +156,7 @@
     reversible = false,
     publishLocalPresence,
     remoteRowersSource,
+    raceCourse,
   }: Props = $props();
 
   let liveHandle = $state<RideRenderer | null>(null);
@@ -286,6 +289,7 @@
             : {}),
           ...(publishLocalPresence ? { publishLocalPresence } : {}),
           ...(remoteRowersSource ? { remoteRowersSource } : {}),
+          ...(raceCourse ? { raceCourse } : {}),
         }),
       )
       .then((r) => {
@@ -429,15 +433,19 @@
     </div>
   {/each}
 
-  <!-- #438 FR5 — a name chip per remote rower within ~200 m, fading with distance. -->
+  <!-- #438 FR5 — a name chip per remote rower within ~200 m, fading with distance; #1419 FR4: nearest six, none overlapping. -->
   {#each remoteLabels as label (label.id)}
     <div
       class="remote-rower-label"
       data-testid="remote-rower-label"
-      style="left: {label.x}px; top: {label.y}px; opacity: {label.opacity};"
+      style="left: {label.x}px; top: {label.y}px; opacity: {label.opacity};{label.colour ? ` border: 2px solid ${label.colour};` : ''}"
+      data-colour={label.colour ?? null}
+      data-text={label.text}
+      data-pinned={label.pinned ? 'true' : null}
       aria-hidden="true"
     >
-      {label.text}
+      <!-- #1419 (RR-21) FR3 — the name, then the gap. -->
+      <span class="remote-rower-label-name">{label.name}</span><span class="remote-rower-label-gap">{label.gap}</span>
     </div>
   {/each}
 

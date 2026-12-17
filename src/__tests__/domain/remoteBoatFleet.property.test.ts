@@ -2,15 +2,18 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import type { RemoteRower } from '../../lib/adapters/presenceService';
-import { EVICT_AFTER_MS } from '../../lib/renderer/plan/remoteBoats';
+import { EVICT_AFTER_MS, remoteBoatTint } from '../../lib/renderer/plan/remoteBoats';
 import {
   DEFAULT_DRIVE_RATIO,
   MIN_ANIMATION_STROKE_RATE_SPM,
   REMOTE_FLEET_CAPACITY,
-  REMOTE_ROWER_BILLBOARD_M,
+  SIT_EASY_BELOW_MPS,
+  animationStrokeRate,
   planRemoteBoatFleet,
   strokePhaseAt,
 } from '../../lib/renderer/plan/remoteBoatFleet';
+import { cadenceForPace } from '../../lib/domain/concept2';
+import { remoteSlotSweep } from '../../lib/renderer/engine/remoteFleetWriter';
 
 const SEED = 0x43800042;
 
@@ -32,6 +35,75 @@ describe('planRemoteBoatFleet', () => {
       0,
     );
     expect(plan.slots[0]!.laneOffsetM).toBe(8);
+  });
+
+  it('#1407 (RR-10) Scenario: opponent rating 34 — one stroke cycle takes 1.76 s', () => {
+    const plan = planRemoteBoatFleet(
+      [{ playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 10, speedMps: 5, tClient: 0, tReceived: 0, strokeRate: 34, strokePhase: 0, driveRatio: 0.4 }],
+      0,
+      0,
+    );
+    const slot = plan.slots[0]!;
+    const cycleMs = 60_000 / slot.strokeRateSpm;
+    expect(cycleMs / 1000).toBeCloseTo(1.76, 1);
+    expect(strokePhaseAt(slot, cycleMs * 0.999)).toBeGreaterThan(0.99);
+  });
+
+  describe('#1421 (RR-23)', () => {
+    const live = (patch: Partial<RemoteRower> = {}): RemoteRower => ({
+      playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 150, speedMps: 4, tClient: 0, tReceived: 0, ...patch,
+    });
+
+    it('Scenario: Rower 150 m ahead — their boat has a rower in it, rowing at their rate', () => {
+      const [slot] = planRemoteBoatFleet([live({ strokeRate: 26 })], 0, 0).slots;
+      expect(slot).not.toHaveProperty('useBillboard');
+      expect(slot!.easy).toBe(false);
+      expect(slot!.strokeRateSpm).toBe(26);
+    });
+
+    it('Scenario: Rower sitting still — blades rest on the water and do not move', () => {
+      const [slot] = planRemoteBoatFleet([live({ speedMps: 0, strokeRate: 24 })], 0, 0).slots;
+      expect(slot!.easy).toBe(true);
+      expect(remoteSlotSweep('male', slot!, 0)).toBe(remoteSlotSweep('male', slot!, 1_234));
+    });
+
+    it('FR3: under 0.3 m/s sits easy; at 0.3 m/s rows', () => {
+      expect(planRemoteBoatFleet([live({ speedMps: 0.29 })], 0, 0).slots[0]!.easy).toBe(true);
+      expect(planRemoteBoatFleet([live({ speedMps: SIT_EASY_BELOW_MPS })], 0, 0).slots[0]!.easy).toBe(false);
+    });
+
+    it('FR3: a moving rower with no rate, or under 14 spm, rows at the rate its speed implies', () => {
+      // 4 m/s is 2:05 /500 m.
+      expect(animationStrokeRate(undefined, 4)).toBe(cadenceForPace(125));
+      expect(animationStrokeRate(9, 4)).toBe(cadenceForPace(125));
+      expect(animationStrokeRate(30, 4)).toBe(30);
+      expect(animationStrokeRate(undefined, 0)).toBe(MIN_ANIMATION_STROKE_RATE_SPM);
+    });
+
+    it('FR2: a silent rower is drawn no more than 1.5 s × speed past its last word, and eases off', () => {
+      const at = (nowMs: number) => planRemoteBoatFleet([live({ distanceM: 1_000, speedMps: 4 })], 0, nowMs).slots[0]!;
+      expect(at(25_000).distanceM).toBeCloseTo(1_006, 6);
+      expect(at(2_250).distanceM).toBeCloseTo(1_006, 6);
+      expect(at(2_250).easy).toBe(false);
+      expect(at(3_000).easy).toBe(true);
+      expect(at(25_000).easy).toBe(true);
+    });
+  });
+
+  it('#1407 FR6 — a finished race crew sits easy', () => {
+    const done = { playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 2000, speedMps: 4, tClient: 0, tReceived: 0, finished: true };
+    expect(planRemoteBoatFleet([done], 0, 0).slots[0]!.easy).toBe(true);
+    expect(planRemoteBoatFleet([{ ...done, finished: false }], 0, 0).slots[0]!.easy).toBe(false);
+  });
+
+  it('#1409 (RR-12) FR1 — a race crew\'s hull is its race colour; a live rower keeps the hashed hue', () => {
+    const r = { playerId: 'a', displayName: 'A', routeId: 'route', distanceM: 10, speedMps: 5, tClient: 0, tReceived: 0 };
+    const racing = planRemoteBoatFleet([{ ...r, raceColour: '#FFFFFF' }], 0, 0).slots[0]!;
+    expect(racing.tintRGBA).toEqual([1, 1, 1, 1]);
+    expect(racing.raceColour).toBe('#FFFFFF');
+    const live = planRemoteBoatFleet([r], 0, 0).slots[0]!;
+    expect(live.tintRGBA).toEqual(remoteBoatTint('a'));
+    expect(live.raceColour).toBeUndefined();
   });
 
   it('never exceeds REMOTE_FLEET_CAPACITY', () => {
@@ -78,6 +150,34 @@ describe('planRemoteBoatFleet', () => {
     ];
     const plan = planRemoteBoatFleet(rowers, 100, 0);
     expect(plan.slots.map((s) => s.playerId)).toEqual(['near', 'mid', 'far']);
+  });
+
+  it('#1418 (RR-20) FR3 / FR5: slots carry the dir; proximity and order use route position', () => {
+    // Scenario: Reverse rower — I am 4,650 m into a 5,000 m route; they are 300 m into a reverse row.
+    const rowers: RemoteRower[] = [
+      { playerId: 'rev', displayName: 'Rev', routeId: 'route', distanceM: 4_700, dir: -1, speedMps: 0, tClient: 0, tReceived: 0 },
+      { playerId: 'fwd', displayName: 'Fwd', routeId: 'route', distanceM: 300, speedMps: 0, tClient: 0, tReceived: 0 },
+    ];
+    const plan = planRemoteBoatFleet(rowers, 4_650, 0, 5_000);
+    expect(plan.slots.map((s) => [s.playerId, s.dir, s.distanceM])).toEqual([
+      ['rev', -1, 4_700],
+      ['fwd', 1, 300],
+    ]);
+  });
+
+  it('#1418 FR3: law — every slot is on the route', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ r: arbRower, dir: fc.constantFrom<1 | -1>(1, -1) }), { maxLength: 30 }),
+        fc.double({ min: 1, max: 20_000, noNaN: true }),
+        fc.integer({ min: 0, max: 1_000_000 }),
+        (rows, lengthM, now) => {
+          const plan = planRemoteBoatFleet(rows.map(({ r, dir }) => ({ ...r, dir })), 0, now, lengthM);
+          return plan.slots.every((s) => s.distanceM >= 0 && s.distanceM <= lengthM);
+        },
+      ),
+      { seed: SEED, numRuns: 80 },
+    );
   });
 
   it('breaks ties lexicographically on playerId (stable across frames)', () => {
@@ -174,25 +274,16 @@ describe('planRemoteBoatFleet', () => {
       expect(unique.size).toBe(seeds.length);
     });
 
-    it('floors a tiny or missing spm at the minimum animation rate', () => {
+    it('a tiny spm gives way to the rate the speed implies (#1421 FR3), never under the floor', () => {
       const r: RemoteRower = { ...base, playerId: 'crawl', strokeRate: 5 };
       const [slot] = planRemoteBoatFleet([r], 0, 0).slots;
-      expect(slot?.strokeRateSpm).toBe(MIN_ANIMATION_STROKE_RATE_SPM);
+      expect(slot?.strokeRateSpm).toBe(Math.max(MIN_ANIMATION_STROKE_RATE_SPM, cadenceForPace(500 / 3)));
     });
 
     it('defaults the drive ratio when none was published', () => {
       const r: RemoteRower = { ...base, playerId: 'no-dr' };
       const [slot] = planRemoteBoatFleet([r], 0, 0).slots;
       expect(slot?.driveRatio).toBe(DEFAULT_DRIVE_RATIO);
-    });
-
-    it('flips useBillboard above REMOTE_ROWER_BILLBOARD_M, keeps it off inside', () => {
-      const near: RemoteRower = { ...base, playerId: 'near', distanceM: 10 };
-      const far: RemoteRower = { ...base, playerId: 'far', distanceM: 10 + REMOTE_ROWER_BILLBOARD_M + 5 };
-      const plan = planRemoteBoatFleet([near, far], 10, 0);
-      const byId = new Map(plan.slots.map((s) => [s.playerId, s]));
-      expect(byId.get('near')?.useBillboard).toBe(false);
-      expect(byId.get('far')?.useBillboard).toBe(true);
     });
 
     it('strokePhaseAt wraps back into [0, 1) across a cycle', () => {

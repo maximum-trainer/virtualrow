@@ -10,13 +10,11 @@
  *
  * Age verdict (AC6): a row older than `STALE_THRESHOLD_MS` (60 s) is
  * reported as `'stale'` so the screen can show "no data" rather than
- * "0 rowers". A legitimate zero on a fresh row stays `'fresh'`.
+ * "0 rowers". A legitimate zero on a fresh row stays `'fresh'`. Age is
+ * judged against the server's clock in the response (#1423, RR-25).
  */
 import { Effect, Either } from 'effect';
-import type {
-  PresenceCountRow,
-  PresenceCountsError,
-} from '../adapters/presenceCountsService';
+import type { PresenceCountsError, PresenceCountsSnapshot } from '../adapters/presenceCountsService';
 import type { PresenceCountsPort } from '../ports';
 
 export const POLL_INTERVAL_MS = 15_000;
@@ -134,10 +132,12 @@ export class PresenceCountsStore {
     });
   }
 
-  #commit(rows: readonly PresenceCountRow[]): void {
-    const now = this.#now();
+  #commit(snapshot: PresenceCountsSnapshot): void {
+    // #1423 (RR-25) FR3 — age on the server's clock; a browser clock that
+    // runs fast or slow no longer turns every route to "no data".
+    const now = snapshot.serverNowMs ?? this.#now();
     const map = new Map<string, RouteCountEntry>();
-    for (const row of rows) {
+    for (const row of snapshot.rows) {
       map.set(row.routeId, {
         routeId: row.routeId,
         count: row.count,

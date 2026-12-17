@@ -1,0 +1,103 @@
+<!--
+  MyRaces (#1432, RR-15c). The signed-in rower's past races, newest first:
+  date, route, distance, format, place, raw and adjusted time, status. Each
+  links to its results table (#1403). 50 a page, with "Show more".
+-->
+<script lang="ts">
+  import { Effect, Either } from 'effect';
+  import { toTenths } from '../domain/race';
+  import type { MyRace, MyRacesClient } from '../adapters/myRacesClient';
+  import { raceKindLabel } from '../adapters/raceApiClient';
+  import { raceErrorMessage } from './raceStore.svelte';
+
+  interface Props {
+    client: MyRacesClient | null;
+    signedIn: boolean;
+    onOpenRace: (raceId: string) => void;
+  }
+
+  let { client, signedIn, onOpenRace }: Props = $props();
+
+  let races = $state<MyRace[]>([]);
+  let nextPage = $state<number | null>(null);
+  let loaded = $state(false);
+  let busy = $state(false);
+  let error = $state<string | null>(null);
+
+  const load = (page: number) => {
+    if (!client) return;
+    busy = true;
+    void Effect.runPromise(Effect.either(client.list(page))).then((out) => {
+      busy = false;
+      loaded = true;
+      if (Either.isLeft(out)) {
+        error = raceErrorMessage(out.left);
+        return;
+      }
+      error = null;
+      races = page === 1 ? [...out.right.races] : [...races, ...out.right.races];
+      nextPage = out.right.nextPage;
+    });
+  };
+
+  $effect(() => {
+    if (signedIn && client && !loaded && !busy) load(1);
+  });
+
+  const formatTime = (s: number): string => {
+    const t = toTenths(s);
+    const m = Math.floor(t / 60);
+    return `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`;
+  };
+  const dateOf = (ms: number): string => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const outcome = (r: MyRace): string => {
+    if (r.state === 'abandoned') return 'Called off';
+    if (r.status === 'finished' && r.place !== null) return `${r.place} of ${r.crews}`;
+    return r.status ? r.status.toUpperCase() : '–';
+  };
+</script>
+
+<section class="my-races" data-testid="my-races">
+  <h1>My races</h1>
+  {#if !client}
+    <p class="my-races-note" data-testid="my-races-unavailable">Racing needs the VirtualRow server, which this build does not have.</p>
+  {:else if !signedIn}
+    <p class="my-races-note" data-testid="my-races-sign-in">Sign in with intervals.icu to see your races.</p>
+  {:else if loaded && races.length === 0 && !error}
+    <p class="my-races-note" data-testid="my-races-empty">No races yet. Races you row appear here once they are over.</p>
+  {:else if races.length > 0}
+    <table class="my-races-table">
+      <thead>
+        <tr><th>Date</th><th>Race</th><th>Place</th><th>Time</th><th>Adjusted</th></tr>
+      </thead>
+      <tbody>
+        {#each races as r (r.id)}
+          <tr data-testid="my-race" data-status={r.status ?? r.state}>
+            <td>{dateOf(r.atMs)}</td>
+            <td>
+              <button type="button" class="my-races-link" onclick={() => onOpenRace(r.id)} data-testid="my-race-open">
+                {raceKindLabel(r.kind)} · {r.distanceM.toLocaleString('en-GB')} m · {r.routeName}
+              </button>
+            </td>
+            <td data-testid="my-race-place">{outcome(r)}{r.underReview ? ' (unverified)' : ''}</td>
+            <td>{r.finishSeconds !== null ? formatTime(r.finishSeconds) : '–'}</td>
+            <td>{r.handicaps && r.adjustedSeconds !== null ? formatTime(r.adjustedSeconds) : '–'}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if nextPage !== null}
+      <button type="button" onclick={() => load(nextPage ?? 1)} disabled={busy} data-testid="my-races-more">Show more</button>
+    {/if}
+  {/if}
+  {#if error}<p class="my-races-error" role="alert" data-testid="my-races-error">{error}</p>{/if}
+</section>
+
+<style>
+  .my-races { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .my-races-note { opacity: 0.85; font-size: 0.9rem; margin: 0; }
+  .my-races-error { color: #f87171; margin: 0; }
+  .my-races-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .my-races-table th, .my-races-table td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border-color, #2a2f36); }
+  .my-races-link { background: none; border: none; color: var(--color-primary, #60a5fa); text-decoration: underline; cursor: pointer; padding: 0; text-align: left; }
+</style>

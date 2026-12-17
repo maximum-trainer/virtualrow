@@ -17,6 +17,11 @@
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { authService } from '$lib/adapters/authService';
+  import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
+  import { PresenceRosterService } from '$lib/adapters/presenceRosterService';
+  import { RouteRosterStore } from '$lib/ui/routeRosterStore.svelte';
   import type { WaterRoute } from '$lib/types/index';
   import {
     externalDistanceNote,
@@ -47,8 +52,9 @@
   import RouteThumbnail from '$lib/ui/RouteThumbnail.svelte';
   import RoutePresenceCount from '$lib/ui/RoutePresenceCount.svelte';
   import { PresenceCountsStore } from '$lib/ui/presenceCountsStore.svelte';
-  import { presenceCountsService } from '$lib/adapters/presenceCountsService';
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
+  import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
+  import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import type { RownativePreviewInput } from '$lib/utils/routePinClusters';
   import { routesInView, type MapView } from '$lib/utils/routesInView';
   import {
@@ -79,15 +85,39 @@
   const speedModeStore = sharedSpeedModeStore();
 
   // #438 FR6 — live rower counts per route, polled every 15 s while this
-  // screen is open and stopped when it leaves. Built with the presence flag
-  // (NFR6) or when a port is injected (tests); otherwise no request is made.
-  const presenceOn = typeof __VR_PRESENCE__ !== 'undefined' && __VR_PRESENCE__;
-  const countsPort = services.presenceCountsService ?? (presenceOn ? presenceCountsService : null);
+  // screen is open and stopped when it leaves. The services bundle carries a
+  // counts port only with a Worker URL (#1416 RR-18 FR5); otherwise no
+  // request is made.
+  const countsPort = services.presenceCountsService ?? null;
   const presenceCounts = countsPort ? new PresenceCountsStore({ port: countsPort }) : null;
   $effect(() => presenceCounts?.bind());
 
   // The route whose config dialog is open (null when the dialog is closed).
   let dialogRoute = $state<WaterRoute | null>(null);
+  // #1425 (RR-27) FR1 — who is rowing the open route now, for "Start alongside".
+  // Signed in with "Row with others" on; read once as the dialog opens.
+  const rosterPort = new PresenceRosterService({ getAccessToken: () => authService.getAccessToken() });
+  const routeRoster = new RouteRosterStore({
+    port: rosterPort,
+    allowed: () => auth.user !== null && presenceOptInStore.isEnabled(),
+  });
+  $effect(() => {
+    void routeRoster.load(dialogRoute?.id ?? null);
+  });
+  // #1425 FR5 — `?route=<id>&with=<playerId>` opens that route's dialog with the rower chosen.
+  let dialogWith = $state<string | null>(null);
+  let linkOpened = false;
+  $effect(() => {
+    if (linkOpened) return;
+    const routeId = page.url.searchParams.get('route');
+    const withId = page.url.searchParams.get('with');
+    if (!routeId) return;
+    const linked = routes.listableRoutes.find((r) => r.id === routeId);
+    if (!linked) return;
+    linkOpened = true;
+    openConfigDialog(linked);
+    dialogWith = withId;
+  });
   let dialogDirection = $state<RouteDirection>('forward');
   let dialogSlotCount = $state<number>(1);
   // #1185 FR5 — the season the dialog shows under `Auto`, against this route.
@@ -108,6 +138,11 @@
   function routeTimeText(distanceKm: number): string {
     return formatRouteTimeEstimate(routeTimeEstimate(distanceKm * 1000, personalPace));
   }
+
+  // Route status: how much of each course's scenery is real-world (#1181 bundles).
+  $effect(() => {
+    void sceneryStatusStore.load();
+  });
 
   // #822 phase 1 — rownative previews on the world map.
   let rownativePreviews = $state<readonly RownativeBundledCourse[]>([]);
@@ -154,11 +189,13 @@
 
   function closeDialog() {
     dialogRoute = null;
+    dialogWith = null;
   }
 
   function commitAndStart(route: WaterRoute) {
     routes.selectRoute(route);
     dialogRoute = null;
+    dialogWith = null;
     void goto(`${base}/`);
   }
 
@@ -271,6 +308,8 @@
         onSoundVolume={(volume) => session.setSoundVolume(volume)}
         showBackdrop={showAuthFeatures}
         personalPaceSPer500={personalPace}
+        liveRowers={routeRoster.rows}
+        alongsideWith={dialogWith}
         onCommit={commitAndStart}
         onClose={closeDialog}
       />
@@ -316,6 +355,7 @@
             {@const rownativeStatus = extractRouteStatus(route.tags)}
             {@const badge = geometryProvenanceBadge(routeGeometrySource(route))}
             {@const extNote = externalDistanceNote(route)}
+            {@const scenery = sceneryStatusStore.forRoute(route)}
             <div
               class="route-item {routes.selectedRoute?.id === route.id ? 'active' : ''}"
             >
@@ -348,6 +388,9 @@
                     <span class="badge badge-{badge.modifier}" title={badge.title}>
                       {badge.label}
                     </span>
+                  {/if}
+                  {#if scenery}
+                    <SceneryStatusBadge status={scenery} />
                   {/if}
                 </div>
               </div>
@@ -407,6 +450,7 @@
           {#if areaList}
             {#each areaList.previews as preview (preview.id)}
               {@const dist = formatSnapshotDistance(preview.distanceMeters)}
+              {@const previewScenery = sceneryStatusStore.forCourse(preview.id)}
               <div
                 class="route-item route-item--rownative"
                 data-testid="route-item-rownative"
@@ -425,6 +469,9 @@
                   <h4>{preview.name}</h4>
                   <div class="route-item-badges">
                     <span class="badge badge-source">rownative.icu</span>
+                    {#if previewScenery}
+                      <SceneryStatusBadge status={previewScenery} />
+                    {/if}
                   </div>
                 </div>
                 {#if preview.country && preview.country !== 'Unknown'}

@@ -54,6 +54,14 @@ export interface RideFrame {
    */
   startDirection?: 1 | -1;
   /**
+   * #1425 (RR-27) FR2 — a row begun part-way ("Start alongside"): traversal
+   * metres already covered at the first stroke, along `startDirection`.
+   * Added to `distanceMeters` for placement only; metres rowed start at 0.
+   */
+  startOffsetM?: number;
+  /** #1425 (RR-27) FR4 — the live rower pinned with "Row with": their chip shows at any distance. */
+  pinnedPlayerId?: string;
+  /**
    * #1128 — per-stroke drive and recovery times from the PM5 (0x0035, in
    * seconds). The engine uses their ratio to warp the stroke phase so the
    * drive is short and the recovery long, matching real sculling. Absent on
@@ -72,6 +80,8 @@ export interface RideFrame {
   ghostElapsedSeconds?: number;
   /** #1139 FR3 — yaw the hull swings off line during a structured rest. */
   restYawRad?: number | undefined;
+  /** #1404 (RR-07) FR1 — the player boat's lane offset from the course line, metres. */
+  laneOffsetM?: number | undefined;
   /**
    * #1191 FR6 — one short label per ghost slot (index 0 is the HUD
    * ghost, 1..N are extras), shown floating above the hull when the
@@ -80,3 +90,29 @@ export interface RideFrame {
    */
   ghostLabels?: readonly (string | null | undefined)[];
 }
+
+/**
+ * #736 — copy every RideFrame field the placement reads into `dst`, so a
+ * scratch frame can stand in for a spread. #1425 (RR-27) also carries the
+ * start direction and a part-way start's offset.
+ */
+export const copyRideFrame = (dst: RideFrame, src: RideFrame): RideFrame => {
+  dst.paceSPer500 = src.paceSPer500;
+  dst.distanceMeters = src.distanceMeters;
+  dst.cadence = src.cadence;
+  dst.isPlaying = src.isPlaying;
+  dst.holdBoat = src.holdBoat;
+  dst.finished = src.finished;
+  dst.intensityFactor = src.intensityFactor;
+  dst.elapsedSeconds = src.elapsedSeconds;
+  dst.ghost = src.ghost;
+  dst.view = src.view;
+  dst.loop = src.loop;
+  dst.restYawRad = src.restYawRad; // #1139 FR3
+  dst.laneOffsetM = src.laneOffsetM; // #1404 FR1
+  if (src.startDirection === undefined) delete dst.startDirection;
+  else dst.startDirection = src.startDirection;
+  if (src.startOffsetM === undefined) delete dst.startOffsetM;
+  else dst.startOffsetM = src.startOffsetM;
+  return dst;
+};

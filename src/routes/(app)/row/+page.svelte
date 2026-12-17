@@ -17,6 +17,8 @@
   import { onDestroy } from 'svelte';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
   import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
   import { TierProbe } from '$lib/ui/tierProbe.svelte';
@@ -48,10 +50,18 @@
     type SpokenCueState,
   } from '$lib/domain/spokenCues';
   import { spokenCompliancePrompt, spokenInterval } from '$lib/domain/spokenCueWorkout';
-  import { paletteFromPreference, presenceAppearanceFromPreference } from '$lib/renderer/plan/crewPalette';
-  import { createPresencePublisher } from '$lib/adapters/presencePublisher';
-  import { presenceService, type RemoteRower } from '$lib/adapters/presenceService';
+  import { paletteFromPreference, presenceAppearanceFromPreference, withRaceHull } from '$lib/renderer/plan/crewPalette';
+  import { createPresencePublisher, type PresenceStatus } from '$lib/adapters/presencePublisher';
+  import { presenceRowState } from '$lib/domain/presenceWire';
+  import { presenceMark } from '$lib/ui/presenceMark';
+  import { presenceService as stubPresenceService } from '$lib/adapters/presenceService';
+  import { getServices } from '$lib/ui/servicesContext';
+  import { RemoteRowersStore } from '$lib/ui/remoteRowersStore.svelte';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
+  import { presenceNameStore } from '$lib/adapters/presenceNameStore';
+  import { rowPresenceAuth } from '$lib/ui/rowPresenceAuth';
+  import { LiveRowersView } from '$lib/ui/liveRowersView.svelte';
+  import { liveRowerDots } from '$lib/ui/routeMapDraw';
   import type { RideLocalPresenceUpdate } from '$lib/ui/rideCanvas';
   import { FullscreenStore } from '$lib/ui/fullscreen.svelte';
   import { CameraViewStore } from '$lib/ui/cameraView.svelte';
@@ -62,12 +72,15 @@
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
+  import { crewReady, demoHeldForRace, startCallStage, startCallWords, type StartCallStage } from '$lib/ui/raceStartCalls';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
-  import { DEFAULT_WATER_HALF_WIDTH_M } from '$lib/renderer/plan/waterStrip';
+  import { raceCourseWidthM } from '$lib/ui/raceWater';
   import PlaceCaption from '$lib/ui/PlaceCaption.svelte';
   import { captionAt, namedPlacesForRoute } from '$lib/scenery/namedPlaces';
+  import { directedPlaces } from '$lib/domain/directedRoute';
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
+  import { raceFinishText } from '$lib/domain/race';
   import RowHud from '$lib/ui/RowHud.svelte';
   import TierDropToast from '$lib/ui/TierDropToast.svelte';
   import WebGpuUnsupported from '$lib/ui/WebGpuUnsupported.svelte';
@@ -79,6 +92,14 @@
   const session = getSessionStore();
   const ride = getRideSession();
   const routes = getRoutesStore();
+  // #1425 (RR-27) FR5 — a "row with" link (`/row?route=<id>&with=<playerId>`)
+  // opens that route's dialog with the rower chosen.
+  $effect(() => {
+    const linkRoute = page.url.searchParams.get('route');
+    const linkWith = page.url.searchParams.get('with');
+    if (!linkRoute || !linkWith) return;
+    void goto(`${base}/search?route=${encodeURIComponent(linkRoute)}&with=${encodeURIComponent(linkWith)}`, { replaceState: true });
+  });
   const auth = getAuth();
   const crewPreference = new CrewPreferenceStore();
   // #578 FR2 — read the stored rower appearance so the engine renders the
@@ -89,8 +110,9 @@
   // $derived wraps the current palette in a new object so Canvas3DHost's
   // $effect fires on each edit even when the palette object identity
   // would otherwise be reused.
+  // #1409 (RR-12) FR5 — in a race my hull is my lane colour.
   const appearancePatch = $derived({
-    palette: paletteFromPreference(rowerAppearance.appearance),
+    palette: withRaceHull(paletteFromPreference(rowerAppearance.appearance), sharedRaceStore().myColour),
   });
 
   // #730 VP-12 — the rower's Dawn / Midday / Golden hour / Overcast / Dusk
@@ -192,7 +214,7 @@
   );
   const placeCaption = $derived(
     routes.selectedRoute
-      ? captionAt(namedPlaces, (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
+      ? captionAt(directedPlaces(namedPlaces, ride.direction), (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
       : null,
   );
   // #1181 FR4 — the row screen tells the rower when the live map pipeline
@@ -296,31 +318,63 @@
   // session when the ride starts, swaps on route change, and closes on
   // teardown. The opt-in gate (presenceOptInStore) is off by default so
   // nothing fires until the rower turns it on in Settings.
-  const presenceSession = $state<{ snapshot: () => readonly RemoteRower[]; close(): void } | null>(null);
-  // Placeholder: the real WS adapter lands behind the `__VR_PRESENCE__`
-  // flag; today this falls through to the stub, which is a no-op. Keep
-  // the wire-up here so turning the flag on is a one-file change.
+  // #1416 (RR-18) FR1/FR2 — the presence port comes from the services bundle
+  // (the socket adapter with a Worker URL, else the stub), and an open
+  // session's roster is bound to the scene through `RemoteRowersStore`.
+  // Route change, opt-out and leaving the page close the session, which
+  // releases the roster (FR6: with the setting off nothing connects).
+  const presencePort = getServices().presenceService ?? stubPresenceService;
+  const liveRowers = new RemoteRowersStore();
+  let presenceStatus = $state<PresenceStatus>('off');
+  // #1422 (RR-24) FR6 — a rower held at the start is listed, not drawn.
+  const drawnLiveRowers = $derived(liveRowers.rowers.filter((r) => r.state !== 'waiting'));
+  // #1420 (RR-22) — who else is on the route, sampled once a second.
+  const liveRowersView = new LiveRowersView({
+    rowers: () => drawnLiveRowers,
+    inInterval: () => session.currentWorkout.isRunning === true,
+    localHull: () => presenceAppearanceFromPreference(rowerAppearance.appearance, 'male').boat?.hull,
+  });
+  $effect(() => liveRowersView.start());
   const presencePublisher = $derived.by(() => {
     if (typeof window === 'undefined') return null;
     return createPresencePublisher({
-      service: presenceService,
-      auth: {
-        getAccessToken: () => auth.accessToken ?? null,
-        getDisplayName: () => auth.user?.name ?? null,
-      },
+      service: presencePort,
+      // #438 AC7 — the token comes from the auth service, which refreshes it.
+      auth: rowPresenceAuth({
+        tokens: getServices().authService,
+        nameChoice: () => presenceNameStore.get(),
+        profileName: () => auth.user?.name,
+      }),
       optInGate: () => presenceOptInStore.isEnabled(),
       minIntervalMs: 500,
+      // #1422 (RR-24) FR1 — the HUD's presence mark.
+      onStatus: (status) => {
+        presenceStatus = status;
+      },
+      onSession: (session) => {
+        if (session) liveRowers.bind(presencePort.remoteRowers$(session));
+        else liveRowers.release();
+      },
     });
   });
   const publishLocalPresence = $derived((update: RideLocalPresenceUpdate) => {
+    // #1407 (RR-10) FR1 — the race room hears my stroke with each reading.
+    if (racing) race.noteStroke(update);
     const routeId = routes.selectedRoute?.id;
     const p = presencePublisher;
+    liveRowersView.noteLocal(update);
     if (!routeId || !p) return;
     // #1083 D5 — attach the local rower's appearance so peers render the
     // real kit and crew instead of the deterministic hash fallback.
     p.tick({
       routeId,
       ...update,
+      // #1422 (RR-24) FR6 — where I am in my row.
+      state: presenceRowState({
+        finished: ride.finish !== null,
+        paused: session.sessionState === 'paused',
+        held: ride.startSequence.holdBoat,
+      }),
       // #1142 FR3 / FR4 — the boat (hull, club blades) rides along.
       appearance: presenceAppearanceFromPreference(
         rowerAppearance.appearance,
@@ -330,17 +384,29 @@
   });
   $effect(() => {
     const p = presencePublisher;
-    return () => p?.close();
+    return () => {
+      p?.close();
+      liveRowers.release();
+    };
   });
-  // Roster source: the stub snapshot. Replaced by the WS session's snapshot
-  // when `__VR_PRESENCE__` is turned on.
   // #1143 — a live race: its opponents ride in their drawn lanes instead of
   // the presence roster, it holds the boat until "Go" on server time, and
   // every monitor reading goes to the race room.
   const race = sharedRaceStore();
-  const racing = $derived(race.live !== null);
+  // #1403 (RR-06) FR4 — `racing` (readings to the room, the race's start
+  // call) holds only from the start to my own finish; the race stays linked
+  // (boat metres, opponents, HUD) until the store leaves the room, so the
+  // boat does not jump at the line.
+  const racing = $derived(race.inRace);
+  const raceLinked = $derived(race.live !== null && race.entered);
+  // #1404 (RR-07) FR3 — the regatta's lanes fit the water over its course.
   $effect(() => {
-    ride.raceLink = racing ? race : null;
+    const r = race.race;
+    const route = routes.selectedRoute;
+    race.waterWidthM = r && route && route.id === r.routeId ? raceCourseWidthM(route, selectedEnrichment, r.distanceM) : null;
+  });
+  $effect(() => {
+    ride.raceLink = raceLinked ? race : null;
     return () => {
       ride.raceLink = null;
     };
@@ -350,12 +416,51 @@
     if (racing && d) race.reading(ride.currentSession.distance, d.pace ?? null);
   });
   $effect(() => {
-    if (!racing) return;
+    if (!raceLinked) return;
     const timer = setInterval(() => race.tick(), 100);
     return () => clearInterval(timer);
   });
+  // #1411 (RR-14) FR1 — on the water before the start: ready once the monitor
+  // is on and the start area has loaded (the store sends it while unmarked).
+  $effect(() => {
+    // #1433 (RR-15d) FR2 — and in a one-at-a-time trial, after the start, to start my own row.
+    if (!raceLinked || (race.state !== 'open' && !race.awaitingMyStart)) return;
+    const ready = crewReady({
+      monitorConnected: session.selectedRowerConnected,
+      startAreaLoaded: loadReports.has('scenery-near'),
+      rendererUnavailable: canvasBackend === 'unavailable',
+    });
+    if (ready && (race.mine?.ready !== true || race.awaitingMyStart)) race.ready();
+  });
+  // #1411 FR5 — the demo rower sits still until "Go", so it does not false-start.
+  let demoHeld = false;
+  $effect(() => {
+    const held = session.isDemoMode && demoHeldForRace({ linked: raceLinked, done: race.myCrewDone, phase: race.phase });
+    if (held === demoHeld) return;
+    demoHeld = held;
+    session.holdDemo(held);
+  });
+  // #1411 FR4 — the starter's call, spoken as well as shown.
+  let startCall: StartCallStage = 'none';
+  $effect(() => {
+    const next = raceLinked ? startCallStage(race.started, race.phase) : 'none';
+    const words = startCallWords(startCall, next);
+    startCall = next;
+    if (words) spokenCuesService.speak(words);
+  });
+  // #1403 FR4 — ending the workout leaves the race, so the next row is solo.
+  let wasActive = false;
+  $effect(() => {
+    const active = session.sessionActive;
+    if (wasActive && !active) race.leave();
+    wasActive = active;
+  });
+  const openResults = () => {
+    const id = race.race?.id;
+    if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+  };
   const remoteRowersSource = $derived(() =>
-    racing ? race.opponents(DEFAULT_WATER_HALF_WIDTH_M * 2) : (presenceSession?.snapshot() ?? []),
+    raceLinked ? race.opponents() : drawnLiveRowers,
   );
 
   // #1138 — HUD layout + target + spoken cues.
@@ -517,6 +622,7 @@
             loadingOverlayShown={() => stageEl?.querySelector('.route-loading-bar') != null}
             {publishLocalPresence}
             {remoteRowersSource}
+            raceCourse={race.course ?? undefined}
           />
 
           {#if workout.current && workout.progress}
@@ -555,16 +661,22 @@
                 highlightMode={true}
                 progressPercent={ride.activityProgressPercent}
                 places={namedPlaces}
+                others={raceLinked || presenceStatus === 'off' ? [] : liveRowerDots(liveRowersView.rows, liveRowersView.colours, routes.selectedRoute.distance * 1000, ride.direction)}
+                direction={ride.direction}
+                headingUp={true}
               />
             {/if}
           </div>
 
           {#if ride.finish}
             <FinishBanner distanceMeters={ride.finish.distanceMeters} elapsedMs={ride.finish.elapsedMs} />
-          {:else if !racing}
+          {:else if race.myResult}
+            <!-- #1410 (RR-13) FR4 — over the race line: the room's time and place. -->
+            <FinishBanner distanceMeters={race.race?.distanceM ?? 0} elapsedMs={race.myResult.finishSeconds * 1000} raceResult={raceFinishText(race.myResult)} />
+          {:else if !raceLinked}
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}
-          <RaceHud store={race} />
+          <RaceHud store={race} onResults={openResults} />
           <PlaceCaption place={placeCaption} />
 
           <TierDropToast />
@@ -596,6 +708,12 @@
             forceCurve={ride.pm5Data?.forceCurve ?? null}
             {forceCurveOnPhones}
             onWaterShare={ride.onWaterShare}
+            presence={raceLinked ? null : presenceMark(presenceStatus, drawnLiveRowers.length)}
+            liveRowers={raceLinked || presenceStatus === 'off' ? [] : liveRowersView.rows}
+            liveRowerColours={liveRowersView.colours}
+            liveRowerNote={raceLinked || presenceStatus === 'off' ? null : liveRowersView.note}
+            pinnedRowerId={ride.pinnedPlayerId}
+            onPinRower={(id) => ride.pinRower(id)}
             lap={ride.effectiveLoop.enabled && routes.selectedRoute
               ? {
                   currentLap: currentLap(

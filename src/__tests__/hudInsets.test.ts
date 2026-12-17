@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { HUD_OCCLUDER_SELECTOR, observeHudInsets } from '../lib/ui/hudInsets';
+import { HUD_BOTTOM_STACK_SELECTOR, HUD_OCCLUDER_SELECTOR, observeHudInsets } from '../lib/ui/hudInsets';
 
 // #733 VP-15 FR1 — the ride view watches the HUD panels over the stage and
 // tells the engine which part of the canvas they cover.
@@ -65,6 +65,14 @@ describe('observeHudInsets', () => {
     expect(onChange.mock.calls[1]![1]).toMatchObject({ width: 1920, height: 1080, bottomStack: 180 });
     stop();
     stage.remove();
+  });
+
+  // Laptop run 15 Dec 2026: the "Live" mark, the "On this route" tile and the
+  // pinned line sat on top of the workout block, hiding its text. They are
+  // part of the bottom stack the block sits on, and of the scene's insets.
+  it('stacks the workout block on the presence row (#1420, #1422)', () => {
+    expect(HUD_BOTTOM_STACK_SELECTOR).toContain('.row-hud-presence-row');
+    expect(HUD_OCCLUDER_SELECTOR).toContain('.row-hud-presence-row');
   });
 
   it('watches the panels the issue names', () => {

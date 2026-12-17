@@ -87,9 +87,12 @@ function activityUrl(activityId: string): string {
   return `${ACTIVITY_BASE_URL}/${activityId}`;
 }
 
+/** #1410 (RR-13) FR5 — a race names the activity; otherwise the route does. */
+export const activityName = (session: WorkoutSession): string => session.race?.title ?? session.routeName;
+
 function uploadUrl(session: WorkoutSession): string {
   const params = new URLSearchParams({
-    name: session.routeName,
+    name: activityName(session),
     description: `Rowed in VirtualRow on ${session.routeName}.`,
     external_id: externalId(session),
   });

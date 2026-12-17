@@ -78,6 +78,10 @@ export interface RideFrame {
    * one yet.
    */
   readonly startDirection?: 1 | -1;
+  /** #1425 (RR-27) FR2 — traversal metres already covered at the first stroke. */
+  readonly startOffsetM?: number;
+  /** #1425 (RR-27) FR4 — the live rower pinned with "Row with". */
+  readonly pinnedPlayerId?: string;
   /**
    * #1128 — PM5 stroke-data timings (seconds), when present. The engine
    * uses their ratio to warp the stroke phase for a more natural drive /
@@ -103,6 +107,8 @@ export interface RideFrame {
    * structured rest (and while it straightens after). Absent or 0 when rowing.
    */
   readonly restYawRad?: number;
+  /** #1404 (RR-07) FR1 — the boat's lane offset from the course line, metres (0 solo). */
+  readonly laneOffsetM?: number;
 }
 
 /** Options the shell passes the engine when it starts a ride. */
@@ -200,12 +206,25 @@ export interface RideRendererOptions {
    * wires the real `presenceService` session here.
    */
   readonly remoteRowersSource?: () => readonly RideRemoteRowerSnapshot[];
+  /** #1410 (RR-13) — the race being rowed: its start, boards, lane buoys and finish. */
+  readonly raceCourse?: RideRaceCourse | undefined;
+}
+
+/** #1410 (RR-13) — a race's course on its route (the engine's `RaceCourse`). */
+export interface RideRaceCourse {
+  readonly distanceM: number;
+  readonly kind: 'regatta' | 'head';
+  /** Regatta: each lane's centre, signed metres from the course line. */
+  readonly laneCentresM?: readonly number[];
 }
 
 /** #1083 — per-frame presence payload the engine hands the publisher. */
 export interface RideLocalPresenceUpdate {
   readonly distanceM: number;
   readonly speedMps: number;
+  /** #1418 (RR-20) FR1 — position along the route (0 to its length) and the way the boat moves. */
+  readonly routeM?: number;
+  readonly dir?: 1 | -1;
   /** Smoothed cadence in spm, or `undefined` when no stroke has registered. */
   readonly strokeRate?: number;
   /** Stroke-cycle fraction at this frame, [0, 1), 0 = catch. */
@@ -224,6 +243,8 @@ export interface RideRemoteRowerSnapshot {
   readonly routeId: string;
   readonly distanceM: number;
   readonly speedMps: number;
+  /** #1418 (RR-20) FR3 — the way the boat moves along the route; unset = toward its end. */
+  readonly dir?: 1 | -1;
   readonly strokeRate?: number;
   readonly strokePhase?: number;
   readonly driveRatio?: number;
@@ -257,8 +278,15 @@ export interface RideRemoteLabel {
   readonly id: string;
   readonly x: number;
   readonly y: number;
+  /** #1419 (RR-21) FR3 — "Sam W  +35 m". */
   readonly text: string;
+  readonly name: string;
+  readonly gap: string;
   readonly opacity: number;
+  /** #1409 (RR-12) FR4 / #1419 FR5 — the boat's hull (or race) colour, painted as the chip's border. */
+  readonly colour?: string;
+  /** #1425 (RR-27) FR4 — the pinned rower's chip. */
+  readonly pinned?: true;
 }
 
 /** A running renderer. The host calls {@link dispose} when the ride unmounts. */

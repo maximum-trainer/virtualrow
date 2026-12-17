@@ -48,6 +48,13 @@ describe('progressStore', () => {
     expect(loadProgress(USER)).toBeNull();
   });
 
+  // #1425 (RR-27) FR3 — a row begun part-way sets no PB (so no ranking).
+  it('a part-way row sets no PB', () => {
+    const out = recordCompletedRow(USER, { id: 'p', startTime: new Date(2026, 11, 1), samples: steady(2000, 110), distance: 2000, startOffsetM: 1_000 }, [summary('p', 1, 2000)], THAMES);
+    expect(out.improved).toEqual([]);
+    expect(loadProgress(USER)?.pbsBySession['p']).toBeUndefined();
+  });
+
   it('a first 2k sets PBs, a slower one does not, a faster one beats it and keeps the badge history', () => {
     const first = recordCompletedRow(USER, { id: 'a', startTime: new Date(2026, 11, 1), samples: steady(2000, 110), distance: 2000 }, [summary('a', 1, 2000)], THAMES);
     expect(first.improved.map((b) => b.pieceId)).toEqual(['100m', '500m', '1k', '2k']);

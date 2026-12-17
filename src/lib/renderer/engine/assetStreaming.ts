@@ -17,6 +17,7 @@ import { BRIDGE_MATERIAL } from '../../scenery/buildingMaterials';
 import { mat4, mat4Identity, type Mat4 } from '../math/mat4';
 import type { RouteCurve } from '../math/curve';
 import { FLEET_INSTANCE_CAPACITY } from '../passes/boat';
+import { REMOTE_FLEET_CAPACITY } from '../plan/remoteBoatFleet';
 import type { SceneryInstance, SceneryMeshPass } from '../passes/sceneryMesh';
 import { revealAlpha, computeRevealVisibility } from '../passes/sceneryReveal';
 import {
@@ -130,9 +131,15 @@ export const defaultSceneryDecoderOptions = (): GlbDecoderPoolOptions => {
   };
 };
 
-/** How many instances a scull mesh holds: player, slot-0 ghost, extra ghosts, and the fleet where drawn. */
+/**
+ * How many instances a scull mesh holds: player, slot-0 ghost, extra ghosts,
+ * the fleet where drawn, and every remote rower (#1421 RR-23 FR1: a rower at
+ * every distance, at every tier). Remote boats are pushed last, so a cap
+ * without them dropped their hulls past the 14th boat (6th at basic) of a
+ * full room (laptop run 6, 15 Dec 2026).
+ */
 export const scullInstanceCount = (fleetCount: number): number =>
-  2 + MAX_EXTRA_GHOSTS + (fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0);
+  2 + MAX_EXTRA_GHOSTS + (fleetCount > 0 ? FLEET_INSTANCE_CAPACITY : 0) + REMOTE_FLEET_CAPACITY;
 
 export type DecodedScenery = Awaited<ReturnType<GlbDecoderPool['decode']>>;
 export type DecodedSceneryLods = DecodedScenery & { lod1?: DecodedScenery; lod0_hq?: DecodedScenery; far?: DecodedScenery };

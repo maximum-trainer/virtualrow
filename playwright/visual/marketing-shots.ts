@@ -60,7 +60,45 @@ export interface MarketingShot {
     readonly distanceOffsetM: number;
     readonly speedMps: number;
   }[];
+  /**
+   * #1444 FR3 — a race played on the local race simulator (RR-17, the 🐛
+   * panel's "Simulate a race"), so no server and no sign-in are needed. The
+   * spec starts the simulated race, rows the demo into it and takes the shot
+   * at `pause`: `start` once the crews are held on the line and "Attention"
+   * is called, `mid` once the leader is `midMetres` down the course,
+   * `results` on the results table after the finish (a DOM shot: no canvas).
+   * Mutually exclusive with `ghostPaces` / `remoteFleet`.
+   */
+  readonly race?: MarketingRace;
 }
+
+export interface MarketingRace {
+  readonly kind: 'regatta' | 'head';
+  /** Crews in the race, ours included (2–6 for a regatta). */
+  readonly crews: number;
+  /** Race distance in metres. */
+  readonly distanceM: number;
+  readonly pause: 'start' | 'mid' | 'results';
+  /** For `pause: 'mid'`: the leader's distance at the shutter. */
+  readonly midMetres?: number;
+}
+
+/**
+ * The race HUD (standings, the start call and lights) stays: it is the point
+ * of the shot. The rowing tiles, the demo badge, the workout bar and the
+ * recall button (it sits over the start lights) go (laptop run 4, 15 Dec).
+ */
+export const RACE_HIDDEN_OVERLAYS = [
+  '.row-hud-strip',
+  '.row-hud-actions',
+  '.ghost-picker',
+  '.route-info-overlay',
+  '.activity-demo-badge',
+  '.workout-block-panel',
+  '.race-start-button',
+  // The 🐛 toggle is a dev-build control, not part of the app (laptop run 5).
+  '.btn-debug-toggle',
+] as const;
 
 /**
  * The gallery panels the hero hides so the scene is centre-stage. Mirrors the
@@ -162,6 +200,54 @@ export const MARKETING_SHOTS: readonly MarketingShot[] = [
       { playerId: 'demo-b', displayName: 'Blair', distanceOffsetM: 4, speedMps: 4.1 },
       { playerId: 'demo-c', displayName: 'Cam', distanceOffsetM: -12, speedMps: 3.9 },
     ],
+  },
+  {
+    // #1444 FR3.1 — a six-lane regatta mid-race, crews abeam on the water.
+    file: 'screenshot-race-regatta.png',
+    label: 'race · six-lane regatta mid-race · extra-high',
+    tier: 'extra-high',
+    lighting: 'golden',
+    // From the side the hulls lie along their lanes. From high above, the
+    // lanes run to one vanishing point while the oars stay level across the
+    // frame, so every hull read as turned 20-30 degrees (laptop run 6).
+    view: 'side',
+    viewport: { width: 1600, height: 900 },
+    settleMs: 3_000,
+    hiddenOverlays: RACE_HIDDEN_OVERLAYS,
+    // Early, while the field is still within a few metres and abeam
+    // (at 140 m the crews had spread out of frame, laptop run 4; at 50 m the
+    // side view held our scull alone, laptop run 7).
+    race: { kind: 'regatta', crews: 6, distanceM: 1000, pause: 'mid', midMetres: 15 },
+  },
+  {
+    // #1444 FR3.2 — the start: crews held on the line at the stake-boats,
+    // "Attention" called and the start lights red (RR-14).
+    file: 'screenshot-race-start.png',
+    label: 'race · regatta start, crews on the line · high tier, side view',
+    tier: 'high',
+    lighting: 'midday',
+    // The chase view showed our lane and the next one only (laptop run 4);
+    // the high view showed two boats and read their hulls as turned (laptop
+    // runs 5 and 6). The side view looks across every lane.
+    view: 'side',
+    viewport: { width: 1600, height: 900 },
+    settleMs: 1_000,
+    hiddenOverlays: RACE_HIDDEN_OVERLAYS,
+    race: { kind: 'regatta', crews: 6, distanceM: 1000, pause: 'start' },
+  },
+  {
+    // #1444 FR3.3 — the results table after a short regatta (DOM only).
+    file: 'screenshot-race-results.png',
+    label: 'race · results table · medium',
+    tier: 'medium',
+    lighting: 'midday',
+    view: 'chase',
+    viewport: { width: 1440, height: 900 },
+    settleMs: 1_000,
+    // The dev-build 🐛 toggle sits in the corner of the page (laptop run 7).
+    hiddenOverlays: ['.btn-debug-toggle'],
+    // The simulator's distance steps in 100 m: 250 m was refused by the form.
+    race: { kind: 'regatta', crews: 6, distanceM: 200, pause: 'results' },
   },
   {
     file: 'screenshot-route-selection.png',

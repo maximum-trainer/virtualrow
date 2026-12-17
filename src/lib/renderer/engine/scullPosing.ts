@@ -54,7 +54,9 @@ import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
-import { REMOTE_FLEET_CAPACITY, planRemoteBoatFleet, strokePhaseAt } from '../plan/remoteBoatFleet';
+import { REMOTE_FLEET_CAPACITY, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
+import { assignFallbackHulls, linearRgbToHex, type LinearRgb } from '../plan/remoteHullTints';
+import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
 import { DEBUG_TOOLS, testSeamsEnabled } from '../../deployEnv';
 import type { RemoteRower } from '../../adapters/presenceService';
@@ -65,6 +67,8 @@ export interface RemoteLabelSource {
   displayName: string;
   distanceM: number;
   alpha: number;
+  /** #1409 (RR-12) FR4 / #1419 (RR-21) FR5 — the hull colour (`#RRGGBB`) for the chip's border. */
+  colour: string;
   readonly world: Float32Array;
 }
 import {
@@ -97,7 +101,15 @@ import {
 import { updateOarDrips, updateOarSplash, type OarDripTips, type OarSplashState } from './oarSplashParticles';
 import { pickRemoteRowersSource } from './pickRemoteRowersSource';
 import { updatePuddleDecals, type PuddleDecalState } from './puddleDecals';
-import { makeRemoteFleetBones, makeRemoteFleetPlacements, writeRemoteFleet } from './remoteFleetWriter';
+import {
+  createPresenceLanes,
+  makeRemoteFleetBones,
+  makeRemoteFleetPlacements,
+  publishRemoteFleetTelemetry,
+  remoteSlotSweep,
+  writeRemoteFleet,
+  remotePlacementRow,
+} from './remoteFleetWriter';
 import type { RideFrame } from './rideFrame';
 import { frozenStrokeCycle, type SceneFreeze } from './sceneFreeze';
 import { createStrokeClock, resetStrokeClock, stepStrokeClock } from './strokeClock';
@@ -114,6 +126,9 @@ import { boatTintFromAthlete } from './boatPaint';
  * `extraGhostMeters` scratch in `telemetry.ts`.
  */
 export const MAX_EXTRA_GHOSTS = 4;
+
+/** #1414 (RR-17) — the slots a frame with no remote rowers publishes. */
+const NO_REMOTE_SLOTS: readonly RemoteBoatSlot[] = [];
 
 /** #736 — a styled scull instance rewritten in place each frame. */
 export interface ScullInstance {
@@ -325,6 +340,7 @@ export interface ScullPosingDeps {
   puddleState: PuddleDecalState;
   freeze: SceneFreeze | null;
   emptyRideFrame: () => RideFrame;
+  /** The frame clock. Remote rowers are on their own (wall) clock: `remoteRoster.ts`. */
   now: () => number;
 }
 
@@ -353,7 +369,6 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     puddleState,
     freeze,
     emptyRideFrame,
-    now,
   } = deps;
   const ghostPlacement = createPlacement();
   const extraGhostPlacements = Array.from({ length: MAX_EXTRA_GHOSTS }, () => createPlacement());
@@ -377,7 +392,12 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
   // #438 FR4 — remote-fleet state. Separate from the placeholder fleet
   // so the pack of synthetic boats keeps rendering when nobody else is
   // on the route. Never written when `remoteRowersSource` is omitted.
+  // RR-07/09 — rower times are on the wall clock, not the frame clock.
+  const remoteRoster = createRemoteRoster();
   const remoteFleetPlacements = makeRemoteFleetPlacements();
+  // #1406 (RR-09) — each live rower's lane, held while it stays in the roster.
+  const presenceLanes = createPresenceLanes();
+  const ghostLaneOffsets: number[] = [];
   const remoteFleetBones = makeRemoteFleetBones();
   for (const bone of remoteFleetBones) mat4Identity(bone);
   // Full PlacementState scratch to run the real `placeBoat` through; the
@@ -471,12 +491,21 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     displayName: '',
     distanceM: 0,
     alpha: 0,
+    colour: '',
     world: remoteFleetWorlds[i]!,
   }));
   let remoteLabelCount = 0;
   const remoteFleetScullTrs: Mat4[] = Array.from({ length: REMOTE_FLEET_CAPACITY }, () => mat4());
   // #1083 — scratch hull-tint buffer the primitive-tint lookup reads from.
   const remoteFleetTintScratch = new Float32Array(3);
+  // #1421 (RR-23) FR4 — the per-frame hull assignment, reused across frames.
+  const remoteKits: CrewPalette[] = [];
+  const remoteHullSlots: Array<{ playerId: string; fixedHull: LinearRgb | undefined }> = Array.from(
+    { length: REMOTE_FLEET_CAPACITY },
+    () => ({ playerId: '', fixedHull: undefined }),
+  );
+  const remoteHullView: Array<{ playerId: string; fixedHull: LinearRgb | undefined }> = [];
+  const remoteHulls: LinearRgb[] = [];
   /** #736 — per-frame matrices and vectors, reused rather than allocated each frame. */
   const frameScratch = {
     boatTrs: mat4(),
@@ -641,6 +670,9 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
       ghostPlacementOpts,
     );
     const ghostMarkerOnly = !!ghostLane0?.markerOnly;
+    // #1406 (RR-09) FR4 — the lanes the ghosts row in, kept clear of live rowers.
+    ghostLaneOffsets.length = 0;
+    if (ghostInfo) ghostLaneOffsets.push(ghostLane0?.offset ?? -GHOST_LANE_OFFSET_M);
     let extraGhostsActive = 0;
     // #986 — reset every slot's active flag; the loop below re-asserts the
     // ones it drew. Keeps value in place for a one-frame debug read.
@@ -677,6 +709,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         }
       }
       extraGhostStateScratch[i]!.markerOnly = !!laneSlot?.markerOnly;
+      if (info) ghostLaneOffsets.push(lane);
     }
 
     // #1167 — stroke-phase integration + per-stroke motion deltas moved
@@ -1229,22 +1262,18 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     const testRemoteRowers = (globalThis as unknown as {
       window?: {
         __PLAYWRIGHT_TESTING?: boolean;
-        __DEBUG_REMOTE_ROWERS_ENABLED?: boolean;
         __TEST_REMOTE_ROWERS?: readonly TestRemoteRowerSeed[];
       };
     }).window;
-    // The same roster is also the vehicle for the Debug panel's Multiplayer
-    // simulator: a dev-only `__DEBUG_REMOTE_ROWERS_ENABLED` flag admits it too,
-    // so Dan can seed live rowers without the WS + auth stack, signed in or not.
-    const rosterGateOpen =
-      DEBUG_TOOLS &&
-      (testSeamsEnabled(testRemoteRowers) || testRemoteRowers?.__DEBUG_REMOTE_ROWERS_ENABLED === true);
+    // #1424 (RR-26) FR7 — marketing shots only: the Debug panel's bots go
+    // through the real presence path, so the seam opens with test seams alone.
+    const rosterGateOpen = DEBUG_TOOLS && testSeamsEnabled(testRemoteRowers);
     const testRosterSource: (() => readonly RemoteRower[]) | undefined =
-      rosterGateOpen && Array.isArray(testRemoteRowers?.__TEST_REMOTE_ROWERS)
+      rosterGateOpen && (testRemoteRowers?.__TEST_REMOTE_ROWERS?.length ?? 0) > 0
         ? () => {
-            const t = now();
+            const t = remoteRoster.clock();
             const local = boatPlacement.distanceMeters;
-            return (testRemoteRowers.__TEST_REMOTE_ROWERS ?? []).map((seed) => ({
+            return (testRemoteRowers?.__TEST_REMOTE_ROWERS ?? []).map((seed) => ({
               playerId: seed.playerId,
               displayName: seed.displayName,
               routeId: seed.routeId,
@@ -1258,22 +1287,26 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
             }));
           }
         : undefined;
-    // #1083 regression fix: Debug-panel seed wins over the real presence
-    // source when `__DEBUG_REMOTE_ROWERS_ENABLED` is flipped, so Dan can see
-    // the fake rowers he just seeded even though `remoteRowersSource` is
-    // always wired and returns `[]` while the WS session is null.
-    const rowersSource = pickRemoteRowersSource(
-      opts.remoteRowersSource,
-      testRemoteRowers,
-      testRosterSource,
-    );
+    // A marketing shot's canned roster wins over the always-wired real one.
+    const rowersSource = pickRemoteRowersSource(opts.remoteRowersSource, testRosterSource);
     let remoteFleetSlotCount = 0;
     remoteLabelCount = 0;
-    let remoteFleetPlanThisFrame: ReturnType<typeof planRemoteBoatFleet> | null = null;
+    let remoteFleetPlanThisFrame: RemoteFleetPlan | null = null;
+    let remoteFleetClockMs = 0;
     if (rowersSource) {
-      const roster = rowersSource();
-      if (roster.length > 0) {
-        remoteFleetPlanThisFrame = planRemoteBoatFleet(roster, boatPlacement.distanceMeters, now());
+      // #1408 (RR-11) — every remote rower glides between its samples.
+      // #1418 (RR-20) FR5 — gaps by route position, every boat held on the route.
+      const rosterStep = remoteRoster.step(rowersSource(), boatPlacement.progress * totalDistanceMeters, totalDistanceMeters);
+      if (rosterStep) {
+        remoteFleetPlanThisFrame = rosterStep.plan;
+        remoteFleetClockMs = rosterStep.nowMs;
+        // #1406 FR1–FR4 — lanes by player id, off the player's line, inside the
+        // banks, clear of the ghosts and (while others are free) the placeholder fleet.
+        const lanes = presenceLanes.assign(
+          remoteFleetPlanThisFrame.slots.filter((s) => s.laneOffsetM === undefined).map((s) => s.playerId),
+          fleetWater,
+          { hard: ghostLaneOffsets, soft: fleetState.current?.members.map((m) => m.laneOffsetMeters) ?? [] },
+        );
         // #1083 — the writer calls the placer once per slot in order, so a
         // per-frame counter captures the world + heading for each slot.
         let captureIndex = 0;
@@ -1284,8 +1317,13 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
           bones: remoteFleetBones,
           plan: remoteFleetPlanThisFrame,
           elapsedSeconds: frame.time,
-          placeBoat: (placement, distanceMeters, elapsedSeconds, lane) => {
-            remoteFleetSyntheticFrame.distanceMeters = distanceMeters;
+          laneFor: (id) => lanes.get(id),
+          scullLoaded,
+          placeBoat: (placement, routeM, elapsedSeconds, lane, dir) => {
+            // #1418 FR3 / FR6 — a boat coming down the route is placed as a reverse row.
+            const row = remotePlacementRow(routeM, dir, totalDistanceMeters);
+            remoteFleetSyntheticFrame.distanceMeters = row.distanceMeters;
+            remoteFleetSyntheticFrame.startDirection = row.startDirection;
             remoteFleetSyntheticFrame.elapsedSeconds = elapsedSeconds;
             placeBoat(
               remoteFleetPlaceScratch,
@@ -1296,7 +1334,7 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
               lane,
             );
             placement.modelMatrix.set(remoteFleetPlaceScratch.modelMatrix);
-            placement.distanceMeters = remoteFleetPlaceScratch.distanceMeters;
+            placement.distanceMeters = routeM;
             if (captureIndex < remoteFleetWorlds.length) {
               const w = remoteFleetWorlds[captureIndex]!;
               w[0] = remoteFleetPlaceScratch.world[0]!;
@@ -1313,10 +1351,36 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
     } else {
       boatPass.remoteFleetVisibleCount.value = 0;
     }
-    // #1083 — now place a rower on each remote hull that isn't LOD-dropped
-    // to a billboard. The pass pushes scull-primitive instances into the
+    // #1414 (RR-17) FR5 — where each remote boat went, for the laptop race spec.
+    publishRemoteFleetTelemetry(
+      telemetry.remoteFleet,
+      remoteFleetPlanThisFrame?.slots ?? NO_REMOTE_SLOTS,
+      remoteFleetPlacements,
+      remoteFleetPlanThisFrame ? remoteFleetSlotCount : 0,
+      fleetWater,
+    );
+    // #1083 — now place a rower on each remote hull (#1421 FR1: at every
+    // distance). The pass pushes scull-primitive instances into the
     // same arrays the local scull uses; `scullLoaded` is still required
     // because the arrays live on each scull primitive.
+    if (remoteFleetPlanThisFrame) {
+      const slots = remoteFleetPlanThisFrame.slots;
+      // #1421 (RR-23) FR4 — a hull they sent (or a race colour) wins; the
+      // rest get one clear of every other boat in view, mine included.
+      remoteHullView.length = 0;
+      for (let i = 0; i < remoteFleetSlotCount; i += 1) {
+        const slot = slots[i]!;
+        const kit = slot.appearance
+          ? crewPaletteFromPresence(slot.appearance)
+          : fleetKitFor(slot.appearanceKey, currentAppearance.top);
+        remoteKits[i] = kit;
+        const entry = remoteHullSlots[i]!;
+        entry.playerId = slot.playerId;
+        entry.fixedHull = slot.appearance?.boat ? kit.hull : slot.raceColour !== undefined ? slot.tintRGBA : undefined;
+        remoteHullView.push(entry);
+      }
+      assignFallbackHulls(remoteHullView, currentAppearance.hull, remoteHulls);
+    }
     // #438 FR5 — name + place of each remote hull written this frame.
     if (remoteFleetPlanThisFrame) {
       const slots = remoteFleetPlanThisFrame.slots;
@@ -1328,19 +1392,19 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         src.displayName = slot.displayName;
         src.distanceM = slot.distanceM;
         src.alpha = slot.alpha;
+        // #1419 (RR-21) FR5 — the chip's border is the boat's hull colour.
+        const hull = remoteHulls[i];
+        src.colour = slot.raceColour ?? (hull ? linearRgbToHex(hull) : '');
         remoteLabelCount = i + 1;
       }
     }
     if (scullLoaded && remoteFleetPlanThisFrame && remoteFleetSlotCount > 0) {
-      const nowMsRemote = now();
+      const nowMsRemote = remoteFleetClockMs;
       const slots = remoteFleetPlanThisFrame.slots;
       for (let i = 0; i < remoteFleetSlotCount; i += 1) {
         const slot = slots[i]!;
-        // #1083 D3 — beyond REMOTE_ROWER_BILLBOARD_M drop to hull-only. A
-        // full billboard sprite is a later step; for now `useBillboard`
-        // means "no rower mesh", which keeps the per-frame cost flat at
-        // the 20-rower cap.
-        if (slot.useBillboard) continue;
+        // #1421 (RR-23) FR1 — every live rower keeps its rower at every
+        // distance: the RR-10 FR5 rule for race crews (no lower-detail rig).
         // #1083 D5 — the publisher's own appearance when it arrived, or the
         // deterministic hash (#1083 D2) fallback for guests and for frames
         // that haven't carried one yet.
@@ -1349,27 +1413,24 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         const ownCrew = crew === playerCrew || boatScullAltPrimitives.length === 0;
         const prims = ownCrew ? boatScullPrimitives : boatScullAltPrimitives;
         const primCrew: 'male' | 'female' = ownCrew ? playerCrew : crew;
-        const kit = slot.appearance
-          ? crewPaletteFromPresence(slot.appearance)
-          : fleetKitFor(slot.appearanceKey, currentAppearance.top);
+        const kit = remoteKits[i]!;
         const world = remoteFleetWorlds[i]!;
         const heading = remoteFleetHeadings[i]!;
         const trs = scullBoatTrs(remoteFleetScullTrs[i]!, world, heading);
         // #1083 D4 — advance each slot's phase at frame time so two rowers
         // at different rates visibly stroke out of unison.
-        const phase = strokePhaseAt(slot, nowMsRemote);
-        const sweep = oarSweep(primCrew, phase, 1);
+        // #1407 (RR-10) FR6 — a crew over the line sits easy.
+        const sweep = remoteSlotSweep(primCrew, slot, nowMsRemote);
         const pose = scullPoseScratch.remoteFleet;
         pose.boatTrs = trs;
         pose.sweep = sweep;
         pose.stroke = crewStrokePose(primCrew, sweep);
         const tintScratch = remoteFleetTintScratch;
-        // #1142 FR4 — a rower who sent their hull colour rows in it; the
-        // hashed hue (#1083 D2) is the fallback.
-        const ownHull = slot.appearance?.boat ? kit.hull : undefined;
-        tintScratch[0] = ownHull ? ownHull[0] : slot.tintRGBA[0];
-        tintScratch[1] = ownHull ? ownHull[1] : slot.tintRGBA[1];
-        tintScratch[2] = ownHull ? ownHull[2] : slot.tintRGBA[2];
+        // #1142 FR4 / #1421 FR4 — their own hull, a race colour, or a clear fallback.
+        const hull = remoteHulls[i]!;
+        tintScratch[0] = hull[0];
+        tintScratch[1] = hull[1];
+        tintScratch[2] = hull[2];
         for (const prim of prims) {
           if (!isCrewNodeVisible(prim.nodeName ?? prim.group, kit)) continue;
           if (prim.surface === 'monitor') continue;

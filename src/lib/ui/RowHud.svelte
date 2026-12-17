@@ -27,6 +27,9 @@
   import type { CameraView } from './cameraView.svelte';
   import ForceCurvePanel from './ForceCurvePanel.svelte';
   import { forceCurvePanelVisible } from '../adapters/forceCurvePanelPreferenceStore';
+  import type { PresenceMark } from './presenceMark';
+  import LiveRowersPanel from './LiveRowersPanel.svelte';
+  import type { LiveRowerRow } from '../domain/liveRowerRows';
   import './RowHud.css';
 
   interface Props {
@@ -86,6 +89,17 @@
     forceCurveOnPhones?: boolean;
     /** #1145 — the on-water share of erg speed, or null in Erg mode (no chip). */
     onWaterShare?: number | null;
+    /** #1422 (RR-24) FR1 — whether other rowers can see me; null with the setting off. */
+    presence?: PresenceMark | null;
+    /** #1420 (RR-22) FR1 — who else is on the route, nearest first; empty hides the tile. */
+    liveRowers?: readonly LiveRowerRow[];
+    /** #1420 FR1 — each rower's boat colour, by player id. */
+    liveRowerColours?: ReadonlyMap<string, string>;
+    /** #1420 FR5 — a join or leave note. */
+    liveRowerNote?: string | null;
+    /** #1425 (RR-27) FR4 — the rower pinned with "Row with", and the pin control. */
+    pinnedRowerId?: string | null;
+    onPinRower?: ((playerId: string | null) => void) | undefined;
   }
 
   let {
@@ -110,6 +124,12 @@
     forceCurve = null,
     forceCurveOnPhones = false,
     onWaterShare = null,
+    presence = null,
+    liveRowers = [],
+    liveRowerColours = new Map(),
+    liveRowerNote = null,
+    pinnedRowerId = null,
+    onPinRower,
   }: Props = $props();
 
   // The page's PM5 frame may or may not repeat the curve between strokes;
@@ -229,6 +249,14 @@
 
   const gapLead = (gapMeters: number): 'level' | 'ahead' | 'behind' =>
     Math.abs(gapMeters) < 1 ? 'level' : gapMeters > 0 ? 'ahead' : 'behind';
+
+  // #438 AC7 — the offline mark can be put away; it stays away while the
+  // Worker is still out of reach and comes back once the rower was online.
+  let presenceDismissed = $state(false);
+  $effect(() => {
+    if (!presence?.dismissible) presenceDismissed = false;
+  });
+  const shownPresence = $derived(presence && !(presence.dismissible && presenceDismissed) ? presence : null);
 </script>
 
 <div class="row-hud">
@@ -276,6 +304,29 @@
       <span class="row-hud-lap-label">({lap.completed} completed)</span>
     </p>
   {/if}
+
+  <!-- The "Live" mark and the "On this route" tile share one row, so they
+       never stack over each other or the workout bar (laptop run, 15 Dec 2026). -->
+  <div class="row-hud-presence-row" data-testid="row-hud-presence-row">
+    {#if shownPresence}
+      <!-- #1422 (RR-24) FR1 — can the others on this route see me? -->
+      <p class="row-hud-presence" data-testid="row-hud-presence" data-tone={shownPresence.tone} role="status">
+        {shownPresence.text}
+        {#if shownPresence.dismissible}
+          <button
+            type="button"
+            class="row-hud-presence-dismiss"
+            data-testid="row-hud-presence-dismiss"
+            aria-label="Dismiss"
+            onclick={() => (presenceDismissed = true)}
+          >×</button>
+        {/if}
+      </p>
+    {/if}
+
+    <!-- #1420 (RR-22) — who else is on the route; FR7: inside the HUD, so it keeps its layout and insets. -->
+    <LiveRowersPanel rows={liveRowers} colours={liveRowerColours} note={liveRowerNote} pinnedId={pinnedRowerId} onPin={onPinRower} />
+  </div>
 
   {#if ghost && ghost.gapMeters !== null}
     <!-- The lead is in the sign as well as in the colour (#344): a rower who

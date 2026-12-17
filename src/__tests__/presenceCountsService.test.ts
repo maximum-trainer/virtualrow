@@ -31,7 +31,14 @@ describe('PresenceCountsService', () => {
     vi.restoreAllMocks();
   });
 
-  it('returns the parsed rows on a 200', async () => {
+  it('#1423 (RR-25) FR3: reads { serverNowMs, rows }', async () => {
+    fetchMock.mockResolvedValue(jsonRes({ serverNowMs: 9_000, rows: [{ routeId: 'demo', count: 1, updatedAtMs: 8_000 }] }));
+    const svc = new PresenceCountsService({ baseUrl: BASE, fetch: fetchMock });
+    const outcome = await run(svc.fetchCounts());
+    expect(outcome).toEqual(Either.right({ serverNowMs: 9_000, rows: [{ routeId: 'demo', count: 1, updatedAtMs: 8_000 }] }));
+  });
+
+  it('still reads the old bare array for one release (serverNowMs null)', async () => {
     fetchMock.mockResolvedValue(
       jsonRes([
         { routeId: 'demo', count: 3, updatedAtMs: 1000 },
@@ -42,10 +49,13 @@ describe('PresenceCountsService', () => {
     const outcome = await run(svc.fetchCounts());
     expect(Either.isRight(outcome)).toBe(true);
     if (Either.isRight(outcome)) {
-      expect(outcome.right).toEqual([
-        { routeId: 'demo', count: 3, updatedAtMs: 1000 },
-        { routeId: 'quinsig', count: 0, updatedAtMs: 1500 },
-      ]);
+      expect(outcome.right).toEqual({
+        serverNowMs: null,
+        rows: [
+          { routeId: 'demo', count: 3, updatedAtMs: 1000 },
+          { routeId: 'quinsig', count: 0, updatedAtMs: 1500 },
+        ],
+      });
     }
     expect(fetchMock).toHaveBeenCalledWith(`${BASE}${PRESENCE_COUNTS_PATH}`);
   });
@@ -54,7 +64,7 @@ describe('PresenceCountsService', () => {
     fetchMock.mockResolvedValue(jsonRes([]));
     const svc = new PresenceCountsService({ baseUrl: BASE, fetch: fetchMock });
     const outcome = await run(svc.fetchCounts());
-    expect(outcome).toEqual(Either.right([]));
+    expect(outcome).toEqual(Either.right({ serverNowMs: null, rows: [] }));
   });
 
   it('surfaces a non-2xx response as PresenceCountsUnreachable', async () => {
@@ -73,7 +83,7 @@ describe('PresenceCountsService', () => {
     if (Either.isLeft(outcome)) expect(outcome.left._tag).toBe('PresenceCountsUnreachable');
   });
 
-  it('rejects a non-array body as PresenceCountsMalformed', async () => {
+  it('rejects a body that is neither shape as PresenceCountsMalformed', async () => {
     fetchMock.mockResolvedValue(jsonRes({ not: 'an array' }));
     const svc = new PresenceCountsService({ baseUrl: BASE, fetch: fetchMock });
     const outcome = await run(svc.fetchCounts());

@@ -15,6 +15,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { sharedPresenceOptInSync } from '$lib/ui/sharedPresence';
   import { page } from '$app/state';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
@@ -47,6 +48,9 @@
   import SettingsPanel from '$lib/ui/SettingsPanel.svelte';
   import CrashReportedBanner from '$lib/ui/CrashReportedBanner.svelte';
   import DebugPanel from '$lib/ui/DebugPanel.svelte';
+  import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
+  import { startSimulatedRace, endSimulatedRace } from '$lib/entry/raceSimulator';
+  import type { SimulatedRaceSettings } from '$lib/adapters/localRaceRoom';
   import { DEBUG_TOOLS, testSeamsEnabled } from '$lib/deployEnv';
   import { GraphicsQualityStore } from '$lib/ui/graphicsQuality.svelte';
   import { provideGraphicsStore } from '$lib/ui/graphicsContext';
@@ -85,6 +89,17 @@
   // The route catalogue is cross-screen state: the Routes screen selects a
   // route and the Row screen rows it, so it is provided once here.
   const routes = setRoutesStore();
+
+  // #1414 (RR-17) — the 🐛 panel's "Simulate a race": a race on the local
+  // simulator over the picked route (or the first bundled one), then the lobby.
+  const raceStore = sharedRaceStore();
+  const simulateRace = (settings: SimulatedRaceSettings) => {
+    const route = routes.selectedRoute ?? routes.routes[0];
+    if (!route) return;
+    void startSimulatedRace(raceStore, settings, { id: route.id, name: route.name }).then((id) => {
+      if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+    });
+  };
   // Device connection, the loaded workout and the session lifecycle outlive
   // every view switch, so the session store is provided here too — App kept its
   // BLE subscriptions alive outside the view for the same reason.
@@ -249,12 +264,18 @@
       intensity: ride.strokeIntensity,
       startPhase: ride.startSequence.phase,
       countdown: ride.startSequence.countdown,
-      finished: ride.finish !== null,
+      // #1410 (RR-13) FR4 — my crew over the race line sounds the horn once, too.
+      finished: ride.finish !== null || raceStore.myResult !== null,
     });
   });
 
   // Resolve the default route and the opening selection once routes are loaded,
   // following a later sign-in or sign-out (App.tsx's preselect effect).
+  // #1416 (RR-18) FR4 — the "show me to other rowers" setting follows the
+  // signed-in rower across devices.
+  $effect(() => {
+    if (auth.user?.id) void sharedPresenceOptInSync()?.sync();
+  });
   $effect(() => {
     routes.syncDefaults(auth.user?.id ?? null, auth.isLoading);
   });
@@ -365,6 +386,7 @@
     onClose={() => (settingsOpen = false)}
     {crashReportsPreferenceStore}
     intervalsIcuAthleteId={auth.user?.id ?? null}
+    profileName={auth.user?.name ?? null}
   />
 
   <CrashReportedBanner onOpenSettings={() => (settingsOpen = true)} />
@@ -388,6 +410,9 @@
     onClose={() => (debugMode = false)}
     {graphics}
     onPm5Data={(d) => ride.onSimulatedData(d)}
+    onSimulateRace={simulateRace}
+    onEndRace={() => endSimulatedRace(raceStore)}
+    raceSimulated={raceStore.simulated}
     pm5Data={ride.pm5Data}
     pm5Connected={session.selectedRowerConnected}
     heartRateSamples={ride.heartRateSamples}

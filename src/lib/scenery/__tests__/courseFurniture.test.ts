@@ -5,7 +5,9 @@
 // lane buoys every 250 m (#689) are gone.
 
 import { describe, expect, it } from 'vitest';
+import { WATER_SURFACE_Y } from '../../renderer/plan/waterStrip';
 import {
+  STAKEBOAT_STERN_METRES,
   courseFurniture,
   DISTANCE_BUOY_COLOURS,
   DISTANCE_POST_INTERVAL_METERS,
@@ -16,6 +18,12 @@ import {
   routeExtras,
   START_BUOY_COLOURS,
   BUOY_LANE_HALF_WIDTH_METRES,
+  LANE_BUOY_RED,
+  LANE_BUOY_SPACING_METRES,
+  LANE_BUOY_WHITE,
+  MAX_LANE_BUOYS_PER_LINE,
+  raceBoardIntervalM,
+  raceCourseFurniture,
 } from '../courseFurniture';
 import { keepClearHalfWidth } from '../laneClearance';
 import { RouteCurve } from '../../renderer/math/curve';
@@ -333,5 +341,101 @@ describe('#909 — placeFurniture honours authored offset, orientation and scale
     expect(Math.abs(buoy!.position[0])).toBeLessThan(10);
     expect(buoy!.rotationY).toBeCloseTo(Math.PI, 6);
     expect(buoy!.scale).toBeUndefined();
+  });
+});
+
+describe('#1410 (RR-13) raceCourseFurniture — the race distance is marked, not the route end', () => {
+  const sixK = (): RouteCurve => new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -6000)], false);
+
+  it('Scenario: 2000 m regatta on a 6 km route — the finish gantry, towers and line sit at 2000 m', () => {
+    const items = raceCourseFurniture(6000, { distanceM: 2000, kind: 'regatta', laneCentresM: [-8, 0, 8] });
+    const at = (id: string) => items.filter((f) => f.id === id).map((f) => f.progress);
+    expect(at('a13-finish-gantry-leg')).toEqual([2000 / 6000, 2000 / 6000]);
+    expect(at('a06-finish-tower')).toEqual([2000 / 6000, 2000 / 6000]);
+    expect(items.filter((f) => f.kind === 'buoy-line' && f.colours === FINISH_BUOY_COLOURS).map((f) => f.progress)).toEqual([2000 / 6000, 2000 / 6000]);
+    // Two afloat beside the start, and (#1411 FR6) one behind each lane.
+    expect(at('a05-stakeboat-platform')).toEqual([0, 0, 0, 0, 0]);
+    // Boards every 500 m of the race, none on the finish line.
+    expect(at('a07-distance-marker-post').map((p) => Math.round(p * 6000))).toEqual([500, 1000, 1500]);
+    const placed = placeFurniture({ curve: sixK(), routeMeters: 6000, shoreHalfWidth: () => 30, course: items });
+    const gantry = placed.filter((p) => p.id === 'a13-finish-gantry-leg');
+    expect(gantry.every((p) => Math.abs(p.position[2] + 2000) < 1e-6)).toBe(true);
+  });
+
+  it('FR2 — a race of 1,000 m or less has a board every 250 m', () => {
+    expect(raceBoardIntervalM(1000)).toBe(250);
+    expect(raceBoardIntervalM(1001)).toBe(500);
+    const posts = raceCourseFurniture(6000, { distanceM: 1000, kind: 'head' }).filter((f) => f.id === 'a07-distance-marker-post');
+    expect(posts.map((f) => Math.round(f.progress * 6000))).toEqual([250, 500, 750]);
+  });
+
+  it('FR3 — buoys between neighbouring lanes every 12.5 m, red over the first and last 250 m, white between', () => {
+    const items = raceCourseFurniture(6000, { distanceM: 2000, kind: 'regatta', laneCentresM: [8, -8, 0] });
+    const lane = items.filter((f) => f.kind === 'buoy' && f.laneBuoyOffsetMeters === 4);
+    expect(lane).toHaveLength(2 * (2000 / LANE_BUOY_SPACING_METRES + 1));
+    expect(new Set(lane.map((f) => f.side))).toEqual(new Set(['left', 'right']));
+    const colourAt = (m: number) => lane.find((f) => f.side === 'left' && Math.abs(f.progress * 6000 - m) < 1e-6)!.colours![0];
+    expect(colourAt(0)).toBe(LANE_BUOY_RED);
+    expect(colourAt(237.5)).toBe(LANE_BUOY_RED);
+    expect(colourAt(250)).toBe(LANE_BUOY_WHITE);
+    expect(colourAt(1750)).toBe(LANE_BUOY_WHITE);
+    expect(colourAt(1762.5)).toBe(LANE_BUOY_RED);
+    // Placed on the water between the lanes, on the side the edge lies.
+    const placed = placeFurniture({ curve: sixK(), routeMeters: 6000, shoreHalfWidth: () => 30, course: lane });
+    expect(new Set(placed.map((p) => Math.round(Math.abs(p.position[0]) * 1000) / 1000))).toEqual(new Set([4]));
+  });
+
+  it('FR3 — a long regatta spaces its lane buoys out, never more than 200 a line', () => {
+    const items = raceCourseFurniture(42_195, { distanceM: 42_195, kind: 'regatta', laneCentresM: [-4, 4] });
+    expect(items.filter((f) => f.kind === 'buoy' && f.laneBuoyOffsetMeters === 0).length).toBeLessThanOrEqual(MAX_LANE_BUOYS_PER_LINE + 1);
+  });
+
+  it('FR6 — a head race has no lane buoys, only start, finish and boards', () => {
+    const items = raceCourseFurniture(6000, { distanceM: 2000, kind: 'head', laneCentresM: [-8, 8] });
+    expect(items.filter((f) => f.kind === 'buoy' && f.colours?.[0] === LANE_BUOY_RED)).toEqual([]);
+    expect(items.some((f) => f.id === 'a13-finish-gantry-leg')).toBe(true);
+  });
+
+  it('caps the course at the route and marks nothing for a broken input', () => {
+    expect(raceCourseFurniture(0, { distanceM: 2000, kind: 'head' })).toEqual([]);
+    expect(raceCourseFurniture(1500, { distanceM: 2000, kind: 'head' }).find((f) => f.id === 'a13-finish-gantry-leg')!.progress).toBe(1);
+  });
+});
+
+describe('#1411 (RR-14) FR6 — a stake-boat at every regatta lane\'s stern', () => {
+  it('sits on each lane centre, STAKEBOAT_STERN_METRES behind the start line, facing down the course', () => {
+    const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -2000)], false);
+    const course = raceCourseFurniture(2000, { distanceM: 1000, kind: 'regatta', laneCentresM: [-6, 0, 6] });
+    const placed = placeFurniture({ curve, routeMeters: 2000, course }).filter((p) => p.id === 'a05-stakeboat-platform' && p.kind === 'buoy');
+    expect(placed).toHaveLength(3);
+    const xs = placed.map((p) => Math.abs(p.position[0])).sort((a, b) => a - b);
+    expect(xs[0]).toBeCloseTo(0, 6);
+    expect(xs[1]).toBeCloseTo(6, 6);
+    expect(xs[2]).toBeCloseTo(6, 6);
+    // The route runs to -z: behind the start is +z.
+    for (const p of placed) expect(p.position[2]).toBeCloseTo(STAKEBOAT_STERN_METRES, 6);
+  });
+
+  // #1458 — the kit platform is centred on its deck (deck 0.1 m thick,
+  // floats hanging 0.4 m below it). At y = 0 the deck stood 5 cm over the
+  // water (WATER_SURFACE_Y = -0.1) and the float tops were coplanar with
+  // it, so the water notched the platform at a distance. Lifted, the floats
+  // ride in the water and the whole deck stands clear of it.
+  it('floats the platform: the deck clear of the water, the floats through its surface (#1458)', () => {
+    const curve = new RouteCurve([vec3(0, 0, 0), vec3(0, 0, -2000)], false);
+    const course = raceCourseFurniture(2000, { distanceM: 1000, kind: 'regatta', laneCentresM: [-6, 0, 6] });
+    const placed = placeFurniture({ curve, routeMeters: 2000, course }).filter((p) => p.id === 'a05-stakeboat-platform');
+    expect(placed.length).toBeGreaterThanOrEqual(3);
+    for (const p of placed) {
+      const y = p.position[1];
+      expect(y - 0.05 - WATER_SURFACE_Y, 'deck underside above the water').toBeGreaterThanOrEqual(0.15);
+      expect(y - 0.4, 'float bottoms under the water').toBeLessThan(WATER_SURFACE_Y - 0.05);
+      expect(y - 0.1, 'float tops above the water').toBeGreaterThan(WATER_SURFACE_Y + 0.05);
+    }
+  });
+
+  it('a head race has no lane stake-boats', () => {
+    const course = raceCourseFurniture(2000, { distanceM: 1000, kind: 'head' });
+    expect(course.filter((f) => f.id === 'a05-stakeboat-platform' && f.kind === 'buoy')).toEqual([]);
   });
 });

@@ -17,6 +17,7 @@ import { fill, pngSize, siteFacts, DERIVATIVE_WIDTHS } from '../lib/site/siteCon
 import { KNOWN_TIERS } from '../lib/renderer/engine/shadowConfig';
 import { DEMO_ROUTE_NAME, DEMO_ROUTE_RN_DISTANCE_M } from '../data/demoRouteCoordinates';
 import { MARKETING_SHOTS } from '../../playwright/visual/marketing-shots';
+import { HEAD_START_INTERVAL_S, MAX_HEAD_ENTRIES, MAX_LANES } from '../lib/domain/race';
 
 const root = process.cwd();
 const read = (rel: string): string => readFileSync(join(root, rel), 'utf8');
@@ -70,8 +71,8 @@ describe('landing page (#1258 FR1 / AC1)', () => {
   const { body, head } = page(Landing, data);
   const html = body.innerHTML;
 
-  it('runs hero → features → how it works → your routes → gallery → requirements/FAQ → CTA', () => {
-    expect(sectionIds(body)).toEqual(['home', 'features', 'how-it-works', 'your-routes', 'gallery', 'faq', 'cta']);
+  it('runs hero → features → how it works → racing → your routes → gallery → requirements/FAQ → CTA', () => {
+    expect(sectionIds(body)).toEqual(['home', 'features', 'how-it-works', 'racing', 'your-routes', 'gallery', 'faq', 'cta']);
   });
 
   it('leads with the demo and the add-a-route call to action', () => {
@@ -87,7 +88,9 @@ describe('landing page (#1258 FR1 / AC1)', () => {
     const cards = body.querySelectorAll('.card');
     expect(cards.length).toBeGreaterThan(0);
     expect(cards.length).toBeLessThanOrEqual(6);
-    expect(body.querySelector('.card .tag')?.textContent).toMatch(/Preview/);
+    // #1444 D3-a: live rowers lost "Preview" and keep "opt-in".
+    expect(body.querySelector('.card .tag')?.textContent).toMatch(/opt-in/i);
+    expect(html).not.toMatch(/Preview/);
   });
 
   it('carries no engineering sections (FR2)', () => {
@@ -171,6 +174,56 @@ describe('landing page (#1258 FR1 / AC1)', () => {
       ]) {
         expect(hrefs).toContain(href);
       }
+    });
+  });
+
+  describe('racing (#1444 FR1 / FR2 / FR5 / AC1 / AC4)', () => {
+    const racing = body.querySelector('#racing');
+    const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('has a racing feature card and a Racing link in the nav', () => {
+      const card = [...body.querySelectorAll('.card')].find((c) => /Race other rowers/.test(c.textContent ?? ''));
+      expect(card).toBeTruthy();
+      expect(text(card)).toContain(`${MAX_LANES} lanes`);
+      expect(text(card)).toContain(`${MAX_HEAD_ENTRIES} crews`);
+      expect(text(card)).toMatch(/ghost/);
+      expect(data.content.nav.map((l) => l.href)).toContain('#racing');
+      expect(text(body.querySelector('#home .sub'))).toMatch(/race other rowers/);
+    });
+
+    it('explains a race in three or four steps, with its numbers from race.ts', () => {
+      const steps = racing?.querySelectorAll('.steps > li') ?? [];
+      expect(steps.length).toBeGreaterThanOrEqual(3);
+      expect(steps.length).toBeLessThanOrEqual(4);
+      expect(text(racing)).toContain(`up to ${MAX_LANES} crews`);
+      expect(text(racing)).toContain(`up to ${MAX_HEAD_ENTRIES} crews off ${HEAD_START_INTERVAL_S} s apart`);
+      expect(text(racing)).toMatch(/link/);
+      expect(text(racing)).toMatch(/Attention… Go/);
+    });
+
+    it('catalogues race shots on the local simulator: regatta on the water, the start and the results (FR3)', () => {
+      const races = MARKETING_SHOTS.filter((s) => s.race);
+      expect(races.map((s) => s.race?.pause).sort()).toEqual(['mid', 'results', 'start']);
+      for (const s of races) {
+        expect(s.ghostPaces ?? [], s.file).toEqual([]);
+        expect(s.remoteFleet ?? [], s.file).toEqual([]);
+        expect(s.race?.crews, s.file).toBeLessThanOrEqual(MAX_LANES);
+        // The simulator form takes whole 100 m steps from 100 m (laptop run 4: 250 m was refused).
+        expect((s.race?.distanceM ?? 0) % 100, s.file).toBe(0);
+        expect(s.race?.distanceM ?? 0, s.file).toBeGreaterThanOrEqual(100);
+      }
+      expect(races.find((s) => s.race?.pause === 'mid')?.tier).toBe('extra-high');
+      expect(races.find((s) => s.race?.pause === 'start')?.tier).toBe('high');
+      expect(races.find((s) => s.race?.pause === 'results')?.tier).toBe('medium');
+    });
+
+    it('says racing needs a sign-in, what a race shares and that live rowers are opt-in', () => {
+      const race = [...body.querySelectorAll('#faq details')].find((d) => /race/.test(d.querySelector('summary')?.textContent ?? ''));
+      const a = text(race);
+      expect(a).toMatch(/Racing and live rowers need an intervals\.icu sign-in/);
+      expect(a).toMatch(/name, boat colours and kit, your position on the course and your result/);
+      expect(a).toMatch(/Live rowers are opt-in/);
+      expect(a).toMatch(/VirtualRow's own server/);
     });
   });
 

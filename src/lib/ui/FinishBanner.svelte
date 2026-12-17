@@ -11,13 +11,19 @@
   interface Props {
     distanceMeters: number;
     elapsedMs: number;
+    /** #1410 (RR-13) FR4 — a race result from the room: "2nd, 7:41.3, +4.2 s". */
+    raceResult?: string | undefined;
   }
 
-  let { distanceMeters, elapsedMs }: Props = $props();
+  let { distanceMeters, elapsedMs, raceResult }: Props = $props();
 </script>
 
 <div class="race-callout race-callout--finish" role="status" data-testid="finish-banner">
   <span class="race-callout-prompt">
-    Finished — {formatCourseMetres(distanceMeters)} m in {formatTime(elapsedMs)}
+    {#if raceResult}
+      Finished — {raceResult}
+    {:else}
+      Finished — {formatCourseMetres(distanceMeters)} m in {formatTime(elapsedMs)}
+    {/if}
   </span>
 </div>

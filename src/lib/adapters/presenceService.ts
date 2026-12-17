@@ -3,10 +3,12 @@
  *
  * Shape of the real adapter that Phase 3 will wire to the `RouteRoom` Durable
  * Object; today this file emits a canned feed so the ports, rune store, and
- * UI plumbing can land green (NFR6: tree-shaken when `__VR_PRESENCE__` is
- * off). Every failure is a tagged Effect error in line with #892.
+ * UI plumbing can land green. Since #1416 (RR-18) it is the port in a build
+ * with no Worker URL. Every failure is a tagged Effect error in line with #892.
  */
 import { Data, Effect } from 'effect';
+import type { PresenceDirection, PresenceRowState } from '../domain/presenceWire';
+export type { PresenceDirection, PresenceRowState };
 
 /**
  * #1083 D5 — a rower's appearance over the wire. A strict subset of
@@ -44,8 +46,14 @@ export interface RemoteRower {
   readonly playerId: string;
   readonly displayName: string;
   readonly routeId: string;
+  /**
+   * Where the boat is along the route, m (#1418 RR-20 FR3: a live rower's
+   * route position, not the metres it has rowed).
+   */
   readonly distanceM: number;
   readonly speedMps: number;
+  /** #1418 FR3 — the way it moves along the route; unset = toward the end. */
+  readonly dir?: PresenceDirection;
   readonly strokeRate?: number;
   /**
    * #1083 D1 — stroke-cycle fraction at the publisher's clock `tClient`,
@@ -61,10 +69,26 @@ export interface RemoteRower {
    * Unset for live presence rowers, which the engine staggers by slot.
    */
   readonly laneOffsetM?: number;
+  /** #1409 (RR-12) — a race crew's colour (`#RRGGBB`): its hull and the key in the standings. */
+  readonly raceColour?: string;
   /** Monotonic client clock at publish (ms). */
   readonly tClient: number;
   /** Local clock when this update was received (ms). */
   readonly tReceived: number;
+  /**
+   * #1400 (RR-03) FR1 — a race opponent: local clock of the last room state
+   * that listed it. Freshness (fade, eviction) runs from here, so a crew the
+   * room still lists never fades however long it sits still.
+   */
+  readonly tListed?: number;
+  /** #1400 FR3 — the most dead reckoning may add past `tReceived`, ms (race opponents: 1.5 s). */
+  readonly maxExtrapolationMs?: number;
+  /** #1400 FR5 — the room reports this crew's socket closed: drawn at half alpha, in place. */
+  readonly disconnected?: boolean;
+  /** #1407 (RR-10) FR6 — a race crew over the line: it sits easy, no stroke cycle. */
+  readonly finished?: boolean;
+  /** #1422 (RR-24) FR6 — a live rower's own state; `waiting` is not drawn. */
+  readonly state?: PresenceRowState;
 }
 
 /** What the local rower publishes. The server derives `playerId` from the auth. */
@@ -76,6 +100,11 @@ export interface PresenceUpdate {
   readonly strokePhase?: number;
   readonly driveRatio?: number;
   readonly appearance?: PresenceAppearance;
+  /** #1422 (RR-24) FR6 — held before the start, rowing, paused or finished. */
+  readonly state?: PresenceRowState;
+  /** #1418 (RR-20) FR1 — route position and the way the boat moves along it. */
+  readonly routeM?: number;
+  readonly dir?: PresenceDirection;
 }
 
 /**
@@ -115,7 +144,17 @@ type Listener = (rowers: readonly RemoteRower[]) => void;
  * Svelte rune store reads; `remoteRowers$()` on the service hands this out
  * so the port can stay a `Pick` rather than a class with private state.
  */
+/**
+ * #1422 (RR-24) FR1 — where a session's socket is. `full`: the route's room
+ * has 20 rowing (retried every 60 s); `replaced`: this rower's newer socket
+ * (another tab or device) took over; `signed-out`: the room refused the auth.
+ */
+export type PresenceSessionStatus = 'connecting' | 'live' | 'reconnecting' | 'full' | 'replaced' | 'signed-out';
+
 export interface PresenceSession {
+  /** #1422 FR1 — the socket's state; absent on sessions with no socket (the stub). */
+  status?(): PresenceSessionStatus;
+  subscribeStatus?(listener: (status: PresenceSessionStatus) => void): () => void;
   readonly playerId: string;
   readonly routeId: string;
   readonly displayName: string;

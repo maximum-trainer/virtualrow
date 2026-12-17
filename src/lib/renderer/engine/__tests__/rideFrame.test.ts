@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RideFrame } from '../rideFrame';
+import { copyRideFrame, type RideFrame } from '../rideFrame';
 
 /**
  * #1191 — RideFrame is a structural interface, not a class. The tests
@@ -41,5 +41,33 @@ describe('RideFrame shape', () => {
     };
     expect(f.ghostElapsedSeconds).toBe(12);
     expect(f.ghostLabels).toEqual(['2:00', '1:45', null]);
+  });
+});
+
+// #1425 (RR-27) — the scratch copy the engine places from keeps the start
+// direction and a part-way start's offset.
+describe('copyRideFrame', () => {
+  const frame = (over: Partial<RideFrame> = {}): RideFrame => ({
+    paceSPer500: 120,
+    distanceMeters: 50,
+    cadence: 24,
+    isPlaying: true,
+    holdBoat: false,
+    finished: false,
+    intensityFactor: 1,
+    elapsedSeconds: 10,
+    ghost: null,
+    ...over,
+  });
+
+  it('copies the start direction and offset, and clears them when the source has none', () => {
+    const dst = frame();
+    copyRideFrame(dst, frame({ startDirection: -1, startOffsetM: 270, laneOffsetM: 4 }));
+    expect(dst.startDirection).toBe(-1);
+    expect(dst.startOffsetM).toBe(270);
+    expect(dst.laneOffsetM).toBe(4);
+    copyRideFrame(dst, frame());
+    expect(dst.startDirection).toBeUndefined();
+    expect(dst.startOffsetM).toBeUndefined();
   });
 });

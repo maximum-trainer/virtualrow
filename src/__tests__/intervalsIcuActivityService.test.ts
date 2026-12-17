@@ -119,6 +119,14 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
     expect(file.name).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.fit');
   });
 
+  it('#1410 (RR-13) FR5 — a row with a race in it is named after the race', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: 'i1' }));
+    const race = { title: 'Race: Charles 2,000 m, 2 of 6', startSeconds: 50, startDistance: 200, endSeconds: 550, endDistance: 2200 };
+    await upload(new IntervalsIcuActivityService(), { ...makeSession(), race }, makeAuth());
+    const requested = new URL(fetchMock.mock.calls[0]![0] as string);
+    expect(requested.searchParams.get('name')).toBe('Race: Charles 2,000 m, 2 of 6');
+  });
+
   it('never sets Content-Type itself, so the multipart boundary survives', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ id: 'i1' }));
     await upload(new IntervalsIcuActivityService(), makeSession(), makeAuth());

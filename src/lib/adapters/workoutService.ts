@@ -7,6 +7,7 @@ import type {
   Split,
   WorkoutProgress,
   WorkoutSession,
+  RaceSegment,
 } from '../types/index';
 import { ActivitySampler } from './activitySampler';
 import { ReadingNormaliser, type RowReading } from '../domain/rowReading';
@@ -76,6 +77,7 @@ export class WorkoutService {
   private currentSession: WorkoutSession | null = null;
   private isPaused = false;
   private sampler = new ActivitySampler();
+  private startOffsetM = 0;
   /** #1137 — one entry per PM5 stroke curve, on `session.forceCurves`. */
   private forceCurves = new ForceCurveRecorder();
   /**
@@ -127,12 +129,31 @@ export class WorkoutService {
   }
 
   /**
+   * #1425 (RR-27) FR2 — begin the next row part-way ("Start alongside"), or
+   * at the start again with 0. The offset is recorded with the session, so
+   * FR3 can keep the row out of records, ghosts, challenges and rankings.
+   */
+  setStartOffset(offsetM: number): void {
+    this.startOffsetM = Number.isFinite(offsetM) && offsetM > 0 ? offsetM : 0;
+    this.sampler.setStartOffset(this.startOffsetM);
+    if (this.currentSession?.isActive) {
+      if (this.startOffsetM > 0) this.currentSession.startOffsetM = this.startOffsetM;
+      else delete this.currentSession.startOffsetM;
+    }
+  }
+
+  /**
    * #1181 FR4 — record what the row's scenery is built from, so the summary
    * says whether the rower saw the course's real map. The last call wins: a
    * Retry or a late answer during the row replaces the earlier source.
    */
   setEnrichmentSource(source: NonNullable<WorkoutSession['enrichmentSource']>): void {
     if (this.currentSession?.isActive) this.currentSession.enrichmentSource = source;
+  }
+
+  /** #1410 (RR-13) FR5 — the race rowed in this session names the row and becomes a lap. */
+  setRace(segment: RaceSegment): void {
+    if (this.currentSession?.isActive) this.currentSession.race = segment;
   }
 
   /**
@@ -169,6 +190,7 @@ export class WorkoutService {
       hrConnectedAtStart,
       isGuest,
     };
+    if (this.startOffsetM > 0) session.startOffsetM = this.startOffsetM;
 
     this.currentSession = session;
     this.normaliser.reset();

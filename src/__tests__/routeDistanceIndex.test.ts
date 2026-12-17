@@ -11,6 +11,13 @@ import { createRouteDistanceIndex } from '../lib/domain/routeDistanceIndex';
 
 type C = { lat: number; lng: number };
 
+/**
+ * Under Stryker the module is instrumented (it defines `__stryker__`), and
+ * this hot loop runs ~200x slower: 150 runs took 37 s and timed the
+ * scheduled mutation run out. Twenty runs still kill the mutants.
+ */
+const PROPERTY_RUNS = '__stryker__' in globalThis ? 20 : 150;
+
 const metres = (a: C, b: C) =>
   Math.hypot((a.lat - b.lat) * 110_574, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
 const brute = (route: C[], vertices: C[]) => {
@@ -40,7 +47,7 @@ describe('createRouteDistanceIndex (#1149 boot trim)', () => {
       fc.property(scene, ([route, vertices]) => {
         expect(createRouteDistanceIndex(route).distanceTo(vertices)).toBeCloseTo(brute(route, vertices), 6);
       }),
-      { numRuns: 150 },
+      { numRuns: PROPERTY_RUNS },
     );
     // Coverage instrumentation on CI makes this several times slower than locally.
   }, 30_000);

@@ -17,7 +17,7 @@
 
 /// <reference types="@webgpu/types" />
 
-import { frozenClock, frozenProgress, frozenVelocity, readSceneFreeze } from './sceneFreeze';
+import { cameraSnaps, frozenClock, frozenProgress, frozenVelocity, readSceneFreeze } from './sceneFreeze';
 import { CAMERA_FAR_M, CAMERA_NEAR_M } from './cameraRange';
 import {
   mat4LookAt,
@@ -96,7 +96,7 @@ import {
   placeBoat,
 } from './characterPlacement';
 import { createDistanceSmoother } from './distanceSmoother';
-import type { RideFrame } from './rideFrame';
+import { copyRideFrame, type RideFrame } from './rideFrame';
 import { RouteCurve } from '../math/curve';
 import {
   fleetWaterHalfWidth,
@@ -133,7 +133,7 @@ import {
 } from '../plan/conditionsLighting';
 import { createScullPosing } from './scullPosing';
 import { createSceneryLoader, createSceneryStreaming, BOAT_SCULL_ALT_PREFIX, BOAT_SCULL_PREFIX } from './assetStreaming';
-import { placeCourse } from './coursePlacement';
+import { placeCourse, raceFinishProgress } from './coursePlacement';
 import { planCourseRamps } from './courseRamps';
 import { createFrameUniforms } from './frameUniforms';
 import { createRenderTargets } from './renderTargets';
@@ -167,23 +167,6 @@ const emptyRideFrame = (): RideFrame => ({
   elapsedSeconds: 0,
   ghost: null,
 });
-
-/** #736 — copy every RideFrame field into `dst`, so a scratch frame can stand in for a spread. */
-const copyRideFrame = (dst: RideFrame, src: RideFrame): RideFrame => {
-  dst.paceSPer500 = src.paceSPer500;
-  dst.distanceMeters = src.distanceMeters;
-  dst.cadence = src.cadence;
-  dst.isPlaying = src.isPlaying;
-  dst.holdBoat = src.holdBoat;
-  dst.finished = src.finished;
-  dst.intensityFactor = src.intensityFactor;
-  dst.elapsedSeconds = src.elapsedSeconds;
-  dst.ghost = src.ghost;
-  dst.view = src.view;
-  dst.loop = src.loop;
-  dst.restYawRad = src.restYawRad; // #1139 FR3
-  return dst;
-};
 
 /**
  * Build the per-device scene on `device` and configure `canvas` to render
@@ -838,7 +821,7 @@ export const createRideScene = async (
   telemetry.route.selfParallel = parallelLegs.selfParallel;
 
   // #1183 FR4 — the finish line the water paints its red/white band before.
-  const finishLineFx = finishLineFor(routeCurve);
+  const finishLineFx = finishLineFor(routeCurve, raceFinishProgress(opts.raceCourse, totalDistanceMeters));
   // #1141 FR1 — the furniture, buoys and route GLBs, placed (`coursePlacement.ts`).
   const course = placeCourse({
     opts,
@@ -1054,7 +1037,7 @@ export const createRideScene = async (
       smoothedFrame,
       totalDistanceMeters,
       curveLength,
-      0,
+      smoothedFrame?.laneOffsetM ?? 0, // #1404 FR1 — a regatta boat rows in its own lane
       { reversible: !!opts.reversible, motion: playerMotion, basinTurn },
     );
     // #1146 — the birds, the coach launch and the people on the bank.
@@ -1163,7 +1146,7 @@ export const createRideScene = async (
       const spm = posing.strokeClock.smoothedCadenceSpm;
       opts.publishLocalPresence({
         distanceM: boatPlacement.distanceMeters,
-        speedMps,
+        speedMps, routeM: boatPlacement.progress * totalDistanceMeters, dir: boatPlacement.direction, // #1418 FR1
         ...(spm > 0 ? { strokeRate: spm } : {}),
         strokePhase: phase,
         driveRatio: 0.4,
@@ -1211,7 +1194,7 @@ export const createRideScene = async (
       // sculler's slide; other views ignore the field.
       strokePhase: phase,
       // A spec's seek teleports the boat; the camera goes with it.
-      snap: seekMeters !== null,
+      snap: cameraSnaps(freeze, seekMeters !== null),
     });
     const eye = cameraRig.applied.position;
     const target = cameraRig.applied.lookAt;

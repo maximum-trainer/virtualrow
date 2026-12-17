@@ -81,6 +81,8 @@ To redeploy by hand: Actions → **Deploy GitHub Pages** → Run workflow → br
 
 If `VITE_API_BASE_URL_DEV` is unset the dev tree builds with no Worker, so it stays local-only instead of writing to production data.
 
+The Worker URL is also the only switch for live rowers on a free row (#1416): a build with one offers "Show me to other rowers on my route" in Settings (off by default) and polls the Routes-screen counts. There is no separate presence build flag.
+
 ### OAuth redirect URIs
 
 Sign-in redirects to `<origin><base>/auth/callback/`. For sign-in to work on the dev site, `https://maximum-trainer.github.io/virtualrow/dev/auth/callback/` must be an allowed redirect URI on the intervals.icu OAuth client and on the Concept2 Logbook app, next to the production one.

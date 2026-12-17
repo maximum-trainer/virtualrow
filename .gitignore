@@ -1,5 +1,5 @@
-# Dependencies
-node_modules/
+# Dependencies (no trailing slash: a node_modules symlink is ignored too, #1461)
+node_modules
 /.pnp
 .pnp.js
 

@@ -142,6 +142,8 @@ function setup(
       setLoopActive: vi.fn(),
       setReversibleActive: vi.fn(),
       setStartDirection: vi.fn(),
+      setStartOffset: vi.fn(),
+      setRace: vi.fn(),
       updateWorkoutProgress: vi.fn(),
     },
     bluetoothService: pm5,
@@ -506,6 +508,37 @@ describe('RideSessionStore', () => {
     expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(1);
   });
 
+  // #1425 (RR-27) FR2 / FR4 — "Start alongside" a live rower.
+  it('startAlongside starts 30 m behind the rower, their way, pinned; an ordinary start clears it', () => {
+    const { ride, deps } = setup({ route: route(5) });
+    expect(ride.startAlongside({ playerId: 'sam', routeM: 2_300, dir: -1 }, 5_000)).toBe(true);
+    expect(ride.direction).toBe('reverse');
+    expect(ride.startOffsetM).toBe(2_670);
+    expect(ride.pinnedPlayerId).toBe('sam');
+    expect(deps.workoutService.setStartDirection).toHaveBeenLastCalledWith(-1);
+    expect(deps.workoutService.setStartOffset).toHaveBeenLastCalledWith(2_670);
+    expect(ride.frame().startOffsetM).toBe(2_670);
+    ride.setDirection('forward');
+    expect(ride.startOffsetM).toBe(0);
+    expect(deps.workoutService.setStartOffset).toHaveBeenLastCalledWith(0);
+    expect(ride.frame().startOffsetM).toBeUndefined();
+  });
+
+  it('startAlongside is refused during a challenge, which is scored on the whole course (#1425 FR3)', () => {
+    const { ride } = setup({ route: route(5) });
+    ride.challengeInProgress = { challengeName: 'C', courseDistanceMeters: 5000, results: [] };
+    expect(ride.startAlongside({ playerId: 'sam', routeM: 2_300, dir: 1 }, 5_000)).toBe(false);
+    expect(ride.startOffsetM).toBe(0);
+  });
+
+  it('pinRower pins and unpins a live rower (#1425 FR4)', () => {
+    const { ride } = setup({ route: route(5) });
+    ride.pinRower('sam');
+    expect(ride.pinnedPlayerId).toBe('sam');
+    ride.pinRower(null);
+    expect(ride.pinnedPlayerId).toBeNull();
+  });
+
   it('completedLaps reports whole laps on the row the summary shows (#647 D7)', () => {
     const { ride } = setup({ route: route(2) }); // 2 km route
     ride.completedSession = { distance: 5500, duration: 1800 } as unknown as WorkoutSession;
@@ -660,17 +693,42 @@ describe('RideSessionStore', () => {
     const stop = $effect.root(() => {
       pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
       flushSync();
-      ride.raceLink = { holdBoat: true, boatMetres: (m) => Math.max(0, m - 250) };
+      ride.raceLink = { holdBoat: true, boatMetres: (m) => Math.max(0, m - 250), laneOffsetM: -8 };
       let f = ride.frame();
       expect(f.holdBoat).toBe(true);
       expect(f.distanceMeters).toBe(50);
       expect(f.ghost).toBeNull();
       expect(f.extraGhosts).toEqual([]);
-      ride.raceLink = { holdBoat: false, boatMetres: (m) => m - 250 };
+      // #1404 (RR-07) FR1 — the boat rows in its drawn lane.
+      expect(f.laneOffsetM).toBe(-8);
+      ride.raceLink = { holdBoat: false, boatMetres: (m) => m - 250, laneOffsetM: 0 };
       f = ride.frame();
       expect(f.holdBoat).toBe(false);
       ride.raceLink = null;
       expect(ride.frame().distanceMeters).toBe(300);
+      // FR6 — a solo ride stays on the course line.
+      expect(ride.frame().laneOffsetM ?? 0).toBe(0);
+    });
+    stop();
+    teardown();
+  });
+
+  it('#1410 (RR-13) FR5 — once the race times me over the line, the row records the race', () => {
+    const { ride, session, pm5, deps } = setup({ route: route(3) });
+    const teardown = ride.init();
+    session.sessionActive = true;
+    session.sessionState = 'active';
+    const segment = { title: 'Race: R 2,000 m, 1 of 2', startSeconds: 10, startDistance: 50, endSeconds: 450, endDistance: 2050 };
+    const raceSegment = vi.fn((t: number) => (t >= 460 ? segment : null));
+    const stop = $effect.root(() => {
+      ride.raceLink = { holdBoat: false, boatMetres: (m) => m, laneOffsetM: 0, raceSegment };
+      pm5.emit('data', packet({ distance: 1000, pace: 118, cadence: 26, elapsedTime: 240 }));
+      flushSync();
+      expect(deps.workoutService!.setRace).not.toHaveBeenCalled();
+      pm5.emit('data', packet({ distance: 2060, pace: 118, cadence: 26, elapsedTime: 460 }));
+      flushSync();
+      expect(raceSegment).toHaveBeenLastCalledWith(460);
+      expect(deps.workoutService!.setRace).toHaveBeenCalledWith(segment);
     });
     stop();
     teardown();
@@ -728,7 +786,7 @@ describe('RideSessionStore', () => {
       session.sessionActive = true;
       session.sessionState = 'active';
       const stop = $effect.root(() => {
-        ride.raceLink = { holdBoat: false, boatMetres: (m) => m };
+        ride.raceLink = { holdBoat: false, boatMetres: (m) => m, laneOffsetM: 0 };
         pm5.emit('data', packet({ distance: 300, pace: 118, cadence: 26, elapsedTime: 70 }));
         flushSync();
         const f = ride.frame();
@@ -1116,6 +1174,19 @@ describe('RideSessionStore', () => {
         expect(demo.ride.completedSessionBest).toBeUndefined();
       });
       stopDemo();
+    });
+
+    it('offers no route-record comparison for a row begun part-way (#1425 FR3)', () => {
+      const completed = { id: 's1', isGuest: false, distance: 1000, startOffsetM: 2_270 } as unknown as WorkoutSession;
+      const { ride, deps } = setup({ auth: athlete, session: completed });
+      ride.endWorkout();
+      const stop = $effect.root(() => {
+        flushSync();
+        expect(ride.completedSessionBest).toBeUndefined();
+      });
+      stop();
+      // The next row starts from the course start again.
+      expect(deps.workoutService.setStartOffset).toHaveBeenLastCalledWith(0);
     });
   });
 
