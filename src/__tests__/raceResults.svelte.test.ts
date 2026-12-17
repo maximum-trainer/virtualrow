@@ -144,3 +144,21 @@ describe('our own row stays readable on any card', () => {
     expect(rule).toMatch(/background/);
   });
 });
+
+describe('RaceResults — "My row" (#1514 UX-06 FR4)', () => {
+  it('leads back to my row\'s summary when it was rowed on this device', async () => {
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null });
+    await store.load('r1');
+    const onMyRow = vi.fn();
+    const v = render(RaceResults, { store, onOpen: vi.fn(), onMyRow });
+    await fireEvent.click(v.getByRole('button', { name: 'My row' }));
+    expect(onMyRow).toHaveBeenCalledOnce();
+  });
+
+  it('offers no "My row" when the row is not on this device', async () => {
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceResults, { store, onOpen: vi.fn(), onMyRow: null });
+    expect(v.queryByRole('button', { name: 'My row' })).toBeNull();
+  });
+});

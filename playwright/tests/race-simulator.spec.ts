@@ -117,6 +117,44 @@ test('#1513 (UX-05) the race owns the screen, then offers the way out after the 
   await expect(page.getByRole('button', { name: /Pause/ })).toBeVisible();
   // A DOM click: SwiftShader keeps the main thread busy past the action timeout.
   await page.getByRole('button', { name: 'End row and see results' }).evaluate((b) => (b as HTMLButtonElement).click());
+
+  // #1514 (UX-06) FR2/FR3 — the row ends like any row: its summary opens with the Race block.
+  const raceBlock = page.getByTestId('session-summary-race');
+  await expect(raceBlock).toBeVisible({ timeout: 15_000 });
+  await expect(raceBlock).toContainText('Regatta · 200 m');
+  await expect(page.getByTestId('session-summary-race-place')).toContainText(/\d(st|nd|rd|th) of 3/);
+  await expect(page.getByTestId('session-summary-race-time')).toContainText(/\d:\d\d\.\d/);
+  // "Full results" opens the results table.
+  await click(page, '[data-testid="session-summary-full-results"]');
   await expect(page).toHaveURL(/\/race\?id=/);
   await expect(page.getByTestId('race-results')).toBeVisible({ timeout: 15_000 });
+  await expect(raceBlock).toHaveCount(0);
+  // FR4 — "My row" leads back to that summary.
+  await click(page, '[data-testid="race-my-row"]');
+  await expect(raceBlock).toBeVisible({ timeout: 15_000 });
+});
+
+test('#1514 (UX-06) FR5 leaving the row screen by a link mid-row asks "End your row?"', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('./');
+  await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
+  await click(page, '.btn-try-demo');
+  await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
+  await expect(page.locator('.btn-end-workout')).toBeVisible({ timeout: 30_000 });
+
+  // Any in-app link: the browser's own back goes through the same guard.
+  await page.evaluate(() => history.back());
+  const ask = page.getByTestId('row-hud-leave-confirm');
+  await expect(ask).toBeVisible({ timeout: 10_000 });
+  await expect(ask).toContainText('End your row?');
+  await expect(page).toHaveURL(/\/row(\/)?$/);
+  await click(page, '[data-testid="row-hud-leave-confirm"] .btn-activity-control--subtle');
+  await expect(ask).toHaveCount(0);
+  await expect(page).toHaveURL(/\/row(\/)?$/);
+
+  // Save ends the row the normal way: its summary opens.
+  await page.evaluate(() => history.back());
+  await expect(ask).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Save' }).evaluate((b) => (b as HTMLButtonElement).click());
+  await expect(page.locator('.session-summary-modal, .guest-summary-modal')).toBeVisible({ timeout: 15_000 });
 });

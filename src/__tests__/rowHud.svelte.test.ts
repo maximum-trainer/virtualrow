@@ -333,3 +333,20 @@ describe('RowHud.svelte in a race (#1513)', () => {
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('RowHud — leaving the row screen mid-row (#1514 UX-06 FR5)', () => {
+  it('asks "End your row?" with Save, Discard and Keep rowing', async () => {
+    const onSave = vi.fn();
+    const onDiscard = vi.fn();
+    const onStay = vi.fn();
+    const { getByRole, getByTestId, container } = render(RowHud, props({ leaveConfirm: { onSave, onDiscard, onStay } }));
+    expect(getByTestId('row-hud-leave-confirm').textContent).toContain('End your row?');
+    expect(container.querySelector('.btn-end-workout')).toBeNull();
+    await fireEvent.click(getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledOnce();
+    await fireEvent.click(getByRole('button', { name: 'Discard' }));
+    expect(onDiscard).toHaveBeenCalledOnce();
+    await fireEvent.click(getByRole('button', { name: 'Keep rowing' }));
+    expect(onStay).toHaveBeenCalledOnce();
+  });
+});
