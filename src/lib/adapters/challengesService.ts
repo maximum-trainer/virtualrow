@@ -17,18 +17,26 @@
  * and `challengesService.test.ts` asserts the exported key set so adding a
  * `submit` is a deliberate change with a failing test attached.
  *
- * ## Why failures resolve to `[]` (AC1.5)
+ * ## Failures (#1512 UX-04)
  *
- * Challenges are a feature of the app, not a precondition for rowing: if
- * `rownative.icu` is unreachable or returns garbage, the route panel still
- * works. Errors are swallowed into empty results rather than propagated, and
- * the caller renders "No challenges here yet" / "No results yet" the same
- * way it would for a genuinely empty list.
+ * A failed list rejects with `ChallengesUnavailable` and is not cached, so
+ * the page says "Challenges are unavailable right now." with Try again
+ * instead of reading a refusal as "there are none". (Before #1512 failures
+ * resolved to `[]`, and the live site's CORS refusal looked like an empty
+ * list.) A failed leaderboard still resolves to `[]`, uncached.
+ *
+ * ## Where it reads from (#1512 D1)
+ *
+ * rownative only grants CORS to its own origin, so with an API Worker
+ * configured (`VITE_API_BASE_URL`) the service reads through the Worker's
+ * read-only `/api/challenges` proxy; without one it calls rownative directly.
  *
  * The upstream call is lazy — nothing fetches until the Challenges view
  * mounts (AC6.2). Per-status in-memory caching (AC1.4) means switching tabs
  * three times makes one request.
  */
+
+import { readApiBaseUrl } from './apiBaseUrl';
 
 /** The three leaderboard windows rownative serves (`status` query param). */
 export type ChallengeStatus = 'active' | 'upcoming' | 'past';
@@ -92,7 +100,20 @@ export const paceOf = (
  * reaches `fetch` from this service. (The pasted-link allow-list in
  * `rownativeService` gates user URLs, which this doesn't take.)
  */
-const CHALLENGES_API_BASE = 'https://rownative.icu/api';
+const ROWNATIVE_API_BASE = 'https://rownative.icu/api';
+
+/** #1512 D1 — the Worker's proxy when one is configured, else rownative. */
+export function challengesApiBase(workerBaseUrl: string | null): string {
+  return workerBaseUrl ? `${workerBaseUrl.replace(/\/+$/, '')}/api` : ROWNATIVE_API_BASE;
+}
+
+/** #1512 UX-04 — the list could not be read; it is not the same as "none". */
+export class ChallengesUnavailable extends Error {
+  constructor(reason: string) {
+    super(`Challenges unavailable: ${reason}`);
+    this.name = 'ChallengesUnavailable';
+  }
+}
 
 /** The wire shape, kept narrow to only what the service reads. */
 interface RawChallenge {
@@ -186,20 +207,28 @@ export class ChallengesService {
   private readonly listCache = new Map<ChallengeStatus, Promise<Challenge[]>>();
   private readonly resultsCache = new Map<string, Promise<ChallengeResult[]>>();
 
+  private readonly apiBase: string;
+
   constructor(
     // Same bound-arrow trick as RownativeService: a bare `fetch` reference
     // invoked with the service as its receiver throws "Illegal invocation"
     // in a browser.
     fetchImpl: typeof fetch = (input, init) => globalThis.fetch(input, init),
+    apiBase: string = ROWNATIVE_API_BASE,
   ) {
     this.fetchImpl = fetchImpl;
+    this.apiBase = apiBase;
   }
 
   /** AC1.1 + AC1.4 — one in-flight promise per status, memoised for the session. */
   listChallenges(status: ChallengeStatus): Promise<Challenge[]> {
     const cached = this.listCache.get(status);
     if (cached) return cached;
-    const promise = this.fetchChallenges(status).catch(() => [] as Challenge[]);
+    const promise = this.fetchChallenges(status).catch((err: unknown) => {
+      // A failure is reported, and the next call tries again.
+      this.listCache.delete(status);
+      throw err instanceof ChallengesUnavailable ? err : new ChallengesUnavailable(String(err));
+    });
     this.listCache.set(status, promise);
     return promise;
   }
@@ -208,16 +237,20 @@ export class ChallengesService {
   challengeResults(id: string): Promise<ChallengeResult[]> {
     const cached = this.resultsCache.get(id);
     if (cached) return cached;
-    const promise = this.fetchResults(id).catch(() => [] as ChallengeResult[]);
+    const promise = this.fetchResults(id).catch(() => {
+      this.resultsCache.delete(id);
+      return [] as ChallengeResult[];
+    });
     this.resultsCache.set(id, promise);
     return promise;
   }
 
   private async fetchChallenges(status: ChallengeStatus): Promise<Challenge[]> {
-    const response = await this.fetchImpl(`${CHALLENGES_API_BASE}/challenges?status=${status}`);
-    if (!response.ok) return [];
+    const response = await this.fetchImpl(`${this.apiBase}/challenges?status=${status}`);
+    if (!response.ok) throw new ChallengesUnavailable(`HTTP ${response.status}`);
     const payload = (await response.json()) as { challenges?: unknown };
-    const raws = Array.isArray(payload?.challenges) ? (payload.challenges as RawChallenge[]) : [];
+    if (!Array.isArray(payload?.challenges)) throw new ChallengesUnavailable('no challenges array');
+    const raws = payload.challenges as RawChallenge[];
     return raws
       .map(parseChallenge)
       .filter((c): c is Challenge => c !== null);
@@ -229,7 +262,7 @@ export class ChallengesService {
     // needed, but doing it anyway keeps a future caller from pasting a
     // course name here by accident.
     const response = await this.fetchImpl(
-      `${CHALLENGES_API_BASE}/challenges/${encodeURIComponent(id)}/results`,
+      `${this.apiBase}/challenges/${encodeURIComponent(id)}/results`,
     );
     if (!response.ok) return [];
     const payload = (await response.json()) as { results?: unknown };
@@ -241,4 +274,4 @@ export class ChallengesService {
   }
 }
 
-export const challengesService = new ChallengesService();
+export const challengesService = new ChallengesService(undefined, challengesApiBase(readApiBaseUrl()));
