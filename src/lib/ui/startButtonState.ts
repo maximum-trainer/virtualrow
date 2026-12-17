@@ -9,6 +9,8 @@ export interface StartButtonInput {
   readonly rowerConnected: boolean;
   readonly hrConnected: boolean;
   readonly rowerLabel: string;
+  /** #1510 UX-02 — entered in an open or racing race. */
+  readonly inRace?: boolean | undefined;
 }
 
 export interface StartButtonState {
@@ -18,9 +20,10 @@ export interface StartButtonState {
   readonly hrNote: string | null;
 }
 
-export function startButtonState({ rowerConnected, hrConnected, rowerLabel }: StartButtonInput): StartButtonState {
+export function startButtonState({ rowerConnected, hrConnected, rowerLabel, inRace = false }: StartButtonInput): StartButtonState {
+  const ready = inRace ? '▶ Go to the start line' : '▶ Start Workout';
   return {
-    label: rowerConnected ? '▶ Start Workout' : `⚠ Connect ${rowerLabel} First`,
+    label: rowerConnected ? ready : `⚠ Connect ${rowerLabel} First`,
     disabled: !rowerConnected,
     hrNote: hrConnected ? null : NO_HR_NOTE,
   };

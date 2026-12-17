@@ -18,9 +18,13 @@
   import { Effect, Either } from 'effect';
   import { authService } from '$lib/adapters/authService';
   import { RankingsService } from '$lib/adapters/rankingsService';
+  import { getSessionStore } from '$lib/ui/sessionContext';
+  import { testSeamsEnabled } from '$lib/deployEnv';
+  import { raceRideTarget } from '$lib/ui/raceRideTarget';
 
   const auth = getAuth();
   const routes = getRoutesStore();
+  const session = getSessionStore();
   const store = sharedRaceStore();
   const raceId = $derived(page.url.searchParams.get('id'));
   // #1407 (RR-10) FR5 — the others see my kit, crew and boat, as on the row screen.
@@ -55,6 +59,13 @@
         return;
       }
       routes.selectRoute(known);
+    }
+    // #1510 UX-02 FR3 — with the machine connected, straight onto the water;
+    // otherwise the Row screen, whose banner says what to do next.
+    if (raceRideTarget({ rowerConnected: session.selectedRowerConnected, sessionActive: session.sessionActive }) === 'row') {
+      if (session.sessionActive) void goto(`${base}/row`);
+      else session.startWorkout(routes.selectedRoute, !auth.isAuthenticated && !testSeamsEnabled());
+      return;
     }
     void goto(`${base}/`);
   };
