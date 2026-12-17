@@ -31,6 +31,8 @@
     c2Pref?: C2PushPreferenceStore;
     /** Test seam — tests pass a fresh store so localStorage doesn't bleed. */
     gameTelemetryPref?: GameTelemetryPreferenceStore;
+    /** #1523 (UX-15) FR7 — opens the gear panel's row-screen settings. */
+    onOpenSettings?: (() => void) | undefined;
   }
 
   let {
@@ -40,6 +42,7 @@
     c2Service = getC2AuthService(() => authService.getAccessToken()),
     c2Pref = c2PushPreferenceStore,
     gameTelemetryPref = gameTelemetryPreferenceStore,
+    onOpenSettings = undefined,
   }: Props = $props();
 
   const auth = getAuth();
@@ -196,13 +199,6 @@
           <p class="linked-account__error" role="alert">{c2Error}</p>
         {/if}
       </li>
-      <li class="linked-account linked-account--placeholder" data-testid="linked-account-strava">
-        <div class="linked-account__info">
-          <span class="linked-account__name">Strava</span>
-          <span class="linked-account__status">Coming soon.</span>
-        </div>
-        <button type="button" class="linked-account__action" disabled>Connect Strava</button>
-      </li>
     </ul>
   </section>
 
@@ -263,8 +259,11 @@
         </span>
       </span>
     </label>
-    <p class="profile-section__hint">
-      Units, default route and other preferences will land here.
-    </p>
+    {#if onOpenSettings}
+      <!-- #1523 FR7 — tiles, spoken cues, graphics and the rest live in the gear panel. -->
+      <button type="button" class="linked-account__action" data-testid="profile-row-screen-settings" onclick={onOpenSettings}>
+        Row screen settings
+      </button>
+    {/if}
   </section>
 </main>

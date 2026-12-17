@@ -54,6 +54,17 @@
   margin-top: 16px;
 }
 
+.settings-subsection + .settings-subsection {
+  margin-top: 12px;
+}
+
+/* #1523 (UX-15) FR2 — the Row screen group's parts, one step under an h3. */
+.settings-subsection h4 {
+  margin: 0 0 6px 0;
+  font-size: 0.9rem;
+  color: var(--panel-fg-dim, #a9a9b4);
+}
+
 .settings-section h3 {
   margin: 0 0 8px 0;
   font-size: 1rem;

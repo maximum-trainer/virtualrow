@@ -318,3 +318,36 @@ describe('RouteConfigDialog live rowers (#1425 RR-27)', () => {
     expect(queryByTestId('route-config-live-rowers')).toBeNull();
   });
 });
+
+describe('RouteConfigDialog "Row with others" is off (#1523 UX-15 FR3)', () => {
+  const OFF_LINE = 'Row with others is off. Turn it on to see and be seen by rowers on this route.';
+
+  it('signed in: says it is off and turns it on there', async () => {
+    const onTurnOn = vi.fn();
+    const { getByTestId, queryByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ presenceOff: { signedIn: true, onTurnOn, onSignIn: vi.fn() } }),
+    );
+    expect(getByTestId('route-config-presence-off').textContent).toContain(OFF_LINE);
+    expect(queryByTestId('route-config-live-rowers')).toBeNull();
+    await fireEvent.click(getByTestId('route-config-presence-turn-on'));
+    expect(onTurnOn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a guest is asked to sign in instead', async () => {
+    const onSignIn = vi.fn();
+    const { getByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ presenceOff: { signedIn: false, onTurnOn: vi.fn(), onSignIn } }),
+    );
+    const button = getByTestId('route-config-presence-turn-on');
+    expect(button.textContent?.trim()).toBe('Sign in to row with others');
+    await fireEvent.click(button);
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing is said when the setting is on', () => {
+    const { queryByTestId } = render(RouteConfigDialog, defaultProps());
+    expect(queryByTestId('route-config-presence-off')).toBeNull();
+  });
+});

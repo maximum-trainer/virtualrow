@@ -18,6 +18,8 @@
   import { presenceNameStore as defaultPresenceName, type PresenceNameStore } from '../adapters/presenceNameStore';
   import { GUEST_NAME, isValidHandle, presenceDisplayName, profileShortName, type PresenceNameMode } from '../domain/presenceName';
   import HudTilePicker from './HudTilePicker.svelte';
+  import GraphicsQualityPicker from './GraphicsQualityPicker.svelte';
+  import type { GraphicsQuality } from './graphicsQuality.svelte';
   import { WIDE_HUD_MIN_PX } from './rowHudPlan';
   import './SettingsPanel.css';
 
@@ -38,6 +40,10 @@
     presenceNameStore?: Pick<PresenceNameStore, 'get' | 'set' | 'subscribe'>;
     /** #1419 FR1 — the signed-in profile's name, for the "first name and initial" choice. */
     profileName?: string | null;
+    /** #1523 (UX-15) FR1 — the graphics choice, so a rower on the live site can lower it. */
+    graphics?: { quality: GraphicsQuality; setQuality: (quality: GraphicsQuality) => void } | undefined;
+    /** #1523 FR7 — where Preferences (rower, boat and accounts) lives. */
+    preferencesHref?: string | undefined;
   }
 
   let {
@@ -48,6 +54,8 @@
     presenceOptInStore = defaultPresenceOptIn,
     presenceNameStore = defaultPresenceName,
     profileName = null,
+    graphics = undefined,
+    preferencesHref = undefined,
   }: Props = $props();
 
   const DIAGNOSTICS_LIST_ID = 'settings-diagnostics-explain';
@@ -189,52 +197,6 @@
         </button>
       </header>
 
-      <section class="settings-section" aria-labelledby="settings-diagnostics-title">
-        <h3 id="settings-diagnostics-title">Diagnostics</h3>
-        <label class="settings-toggle-row">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onchange={(e) => handleToggle(e.currentTarget.checked)}
-          />
-          <span class="settings-toggle-label">Send crash reports to help us fix bugs</span>
-        </label>
-        <p class="settings-helper">
-          When VirtualRow crashes, a one-time anonymous report is sent to the
-          maintainers so the bug can be found and fixed.
-        </p>
-        <button
-          type="button"
-          class="settings-explain-toggle"
-          aria-expanded={whatsInExpanded}
-          aria-controls={DIAGNOSTICS_LIST_ID}
-          onclick={() => (whatsInExpanded = !whatsInExpanded)}
-        >
-          {whatsInExpanded ? 'Hide' : "What's in a report?"}
-        </button>
-        {#if whatsInExpanded}
-          <ul id={DIAGNOSTICS_LIST_ID} class="settings-explain-list">
-            <li>An opaque browser-profile id (not your name, not your email).</li>
-            <li>The deploy's build SHA so we can map the crash to code.</li>
-            <li>Your browser, viewport size and graphics tier.</li>
-            <li>A short error summary (message + first stack frame).</li>
-            <li>The last few minutes of scene telemetry (frames, context events).</li>
-            {#if intervalsIcuAthleteId}
-              <li>
-                Your intervals.icu athlete id ({intervalsIcuAthleteId}) — a number only,
-                no name, no token.
-              </li>
-            {:else}
-              <li>No account identifier (you are not signed in).</li>
-            {/if}
-            <li>
-              Tokens, email addresses and coordinates are stripped before the
-              report leaves your browser.
-            </li>
-          </ul>
-        {/if}
-      </section>
-
       <!-- #1416 (RR-18) FR3 — live presence on a free row (default off). -->
       <section class="settings-section" aria-labelledby="settings-presence-title">
         <h3 id="settings-presence-title">Row with others</h3>
@@ -314,93 +276,159 @@
         {/if}
       </section>
 
-      <!-- #1251 D1 — the rower picks the phone tiles (#1138's narrow layout). -->
-      <section class="settings-section" aria-labelledby="settings-phone-tiles-title">
-        <h3 id="settings-phone-tiles-title">Phone tiles</h3>
-        <HudTilePicker />
-      </section>
+      <!-- #1523 (UX-15) FR2 — what the row screen shows and says. -->
+      <section class="settings-section" aria-labelledby="settings-row-screen-title">
+        <h3 id="settings-row-screen-title">Row screen</h3>
+        <!-- #1251 D1 — the rower picks the phone tiles (#1138's narrow layout). -->
+        <section class="settings-subsection" aria-labelledby="settings-phone-tiles-title">
+          <h4 id="settings-phone-tiles-title">Phone tiles</h4>
+          <HudTilePicker />
+        </section>
 
-      <!-- #1138 FR2 — the rower picks the laptop tiles (the wide layout). -->
-      <section class="settings-section" aria-labelledby="settings-laptop-tiles-title">
-        <h3 id="settings-laptop-tiles-title">Laptop tiles</h3>
-        {#if laptopTilesOpen}
-          <HudTilePicker size="wide" />
-        {:else}
-          <button
-            type="button"
-            class="settings-explain-toggle"
-            aria-expanded="false"
-            onclick={() => (laptopTilesOpen = true)}
-          >
-            Choose the laptop tiles
-          </button>
-        {/if}
-      </section>
-
-      <!-- #1138 — spoken cues (default off). -->
-      <section class="settings-section" aria-labelledby="settings-cues-title">
-        <h3 id="settings-cues-title">Spoken cues</h3>
-        <label class="settings-toggle-row">
-          <input
-            type="checkbox"
-            checked={spokenCuesEnabled}
-            onchange={(e) => handleSpokenCuesToggle(e.currentTarget.checked)}
-          />
-          <span class="settings-toggle-label">Call out splits and intervals</span>
-        </label>
-        <p class="settings-helper">
-          Your browser reads out each 500 m split, interval starts and ends,
-          and a start call.
-        </p>
-        {#if spokenCuesEnabled && voices.length > 0}
-          <label class="settings-helper" for="settings-cues-voice">
-            Voice
-            <select
-              id="settings-cues-voice"
-              value={spokenCuesVoice ?? ''}
-              onchange={(e) => handleVoiceChange(e.currentTarget.value)}
+        <!-- #1138 FR2 — the rower picks the laptop tiles (the wide layout). -->
+        <section class="settings-subsection" aria-labelledby="settings-laptop-tiles-title">
+          <h4 id="settings-laptop-tiles-title">Laptop tiles</h4>
+          {#if laptopTilesOpen}
+            <HudTilePicker size="wide" />
+          {:else}
+            <button
+              type="button"
+              class="settings-explain-toggle"
+              aria-expanded="false"
+              onclick={() => (laptopTilesOpen = true)}
             >
-              <option value="">Browser default</option>
-              {#each voices as voice (voice.uri)}
-                <option value={voice.uri}>{voice.name} ({voice.lang})</option>
-              {/each}
-            </select>
+              Choose the laptop tiles
+            </button>
+          {/if}
+        </section>
+
+        <!-- #1138 — spoken cues (default off). -->
+        <section class="settings-subsection" aria-labelledby="settings-cues-title">
+          <h4 id="settings-cues-title">Spoken cues</h4>
+          <label class="settings-toggle-row">
+            <input
+              type="checkbox"
+              checked={spokenCuesEnabled}
+              onchange={(e) => handleSpokenCuesToggle(e.currentTarget.checked)}
+            />
+            <span class="settings-toggle-label">Call out splits and intervals</span>
           </label>
+          <p class="settings-helper">
+            Your browser reads out each 500 m split, interval starts and ends,
+            and a start call.
+          </p>
+          {#if spokenCuesEnabled && voices.length > 0}
+            <label class="settings-helper" for="settings-cues-voice">
+              Voice
+              <select
+                id="settings-cues-voice"
+                value={spokenCuesVoice ?? ''}
+                onchange={(e) => handleVoiceChange(e.currentTarget.value)}
+              >
+                <option value="">Browser default</option>
+                {#each voices as voice (voice.uri)}
+                  <option value={voice.uri}>{voice.name} ({voice.lang})</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+        </section>
+
+        <!-- #1137 FR2 — live PM5 force curve on a phone (opt-in). -->
+        <section class="settings-subsection" aria-labelledby="settings-force-curve-title">
+          <h4 id="settings-force-curve-title">Force curve</h4>
+          <label class="settings-toggle-row">
+            <input
+              type="checkbox"
+              data-testid="settings-force-curve-phones"
+              checked={forceCurveOnPhones}
+              onchange={(e) => handleForceCurveToggle(e.currentTarget.checked)}
+            />
+            <span class="settings-toggle-label">Show the force curve on a phone</span>
+          </label>
+          <p class="settings-helper">
+            A Concept2 PM5 sends the shape of every stroke. On a laptop the curve
+            shows during the row; on a phone it takes the room the tiles need, so
+            it is off until you turn it on.
+          </p>
+          <label class="settings-toggle-row">
+            <input
+              type="checkbox"
+              data-testid="settings-force-curve-capture"
+              checked={forceCurveCapture}
+              onchange={(e) => handleForceCurveCaptureToggle(e.currentTarget.checked)}
+            />
+            <span class="settings-toggle-label">Record force curves</span>
+          </label>
+          <p class="settings-helper">
+            Keeps every stroke's curve with the row for the Force analysis in the
+            summary and in the FIT file (a few kilobytes per row). Off, nothing is
+            kept and the PM5 is not asked for curves.
+          </p>
+        </section>
+      </section>
+
+      {#if graphics}
+        <!-- #1523 (UX-15) FR1 — the quality picker, also in the production build. -->
+        <section class="settings-section" aria-labelledby="settings-graphics-title" data-testid="settings-graphics">
+          <h3 id="settings-graphics-title">Graphics</h3>
+          <GraphicsQualityPicker quality={graphics.quality} onChange={graphics.setQuality} />
+          <p class="settings-helper">Auto picks for this device. Choose a lower level if rows stutter.</p>
+        </section>
+      {/if}
+
+      <section class="settings-section" aria-labelledby="settings-diagnostics-title">
+        <h3 id="settings-diagnostics-title">Diagnostics</h3>
+        <label class="settings-toggle-row">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onchange={(e) => handleToggle(e.currentTarget.checked)}
+          />
+          <span class="settings-toggle-label">Send crash reports to help us fix bugs</span>
+        </label>
+        <p class="settings-helper">
+          When VirtualRow crashes, a one-time anonymous report is sent to the
+          maintainers so the bug can be found and fixed.
+        </p>
+        <button
+          type="button"
+          class="settings-explain-toggle"
+          aria-expanded={whatsInExpanded}
+          aria-controls={DIAGNOSTICS_LIST_ID}
+          onclick={() => (whatsInExpanded = !whatsInExpanded)}
+        >
+          {whatsInExpanded ? 'Hide' : "What's in a report?"}
+        </button>
+        {#if whatsInExpanded}
+          <ul id={DIAGNOSTICS_LIST_ID} class="settings-explain-list">
+            <li>An opaque browser-profile id (not your name, not your email).</li>
+            <li>The deploy's build SHA so we can map the crash to code.</li>
+            <li>Your browser, viewport size and graphics tier.</li>
+            <li>A short error summary (message + first stack frame).</li>
+            <li>The last few minutes of scene telemetry (frames, context events).</li>
+            {#if intervalsIcuAthleteId}
+              <li>
+                Your intervals.icu athlete id ({intervalsIcuAthleteId}) — a number only,
+                no name, no token.
+              </li>
+            {:else}
+              <li>No account identifier (you are not signed in).</li>
+            {/if}
+            <li>
+              Tokens, email addresses and coordinates are stripped before the
+              report leaves your browser.
+            </li>
+          </ul>
         {/if}
       </section>
 
-      <!-- #1137 FR2 — live PM5 force curve on a phone (opt-in). -->
-      <section class="settings-section" aria-labelledby="settings-force-curve-title">
-        <h3 id="settings-force-curve-title">Force curve</h3>
-        <label class="settings-toggle-row">
-          <input
-            type="checkbox"
-            data-testid="settings-force-curve-phones"
-            checked={forceCurveOnPhones}
-            onchange={(e) => handleForceCurveToggle(e.currentTarget.checked)}
-          />
-          <span class="settings-toggle-label">Show the force curve on a phone</span>
-        </label>
+      {#if preferencesHref}
+        <!-- #1523 FR7 — the rest of the per-rower choices. -->
         <p class="settings-helper">
-          A Concept2 PM5 sends the shape of every stroke. On a laptop the curve
-          shows during the row; on a phone it takes the room the tiles need, so
-          it is off until you turn it on.
+          <a href={preferencesHref} data-testid="settings-preferences-link" onclick={onClose}>Rower, boat and accounts</a>
         </p>
-        <label class="settings-toggle-row">
-          <input
-            type="checkbox"
-            data-testid="settings-force-curve-capture"
-            checked={forceCurveCapture}
-            onchange={(e) => handleForceCurveCaptureToggle(e.currentTarget.checked)}
-          />
-          <span class="settings-toggle-label">Record force curves</span>
-        </label>
-        <p class="settings-helper">
-          Keeps every stroke's curve with the row for the Force analysis in the
-          summary and in the FIT file (a few kilobytes per row). Off, nothing is
-          kept and the PM5 is not asked for curves.
-        </p>
-      </section>
+      {/if}
     </aside>
   </div>
 {/if}

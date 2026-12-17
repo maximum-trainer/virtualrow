@@ -1,4 +1,4 @@
-import { render, fireEvent } from '@testing-library/svelte';
+import { render, fireEvent, screen } from '@testing-library/svelte';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import ProfilePageHarness from './fixtures/ProfilePageHarness.svelte';
@@ -243,11 +243,17 @@ describe('ProfilePage.svelte', () => {
     expect(row.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 
-  it('shows Strava as a disabled placeholder', () => {
+  it('#1523 FR6: no Strava placeholder and no "will land here" line', () => {
     const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
-    const row = container.querySelector('[data-testid="linked-account-strava"]')!;
-    expect(row.textContent).toContain('Coming soon');
-    expect(row.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+    expect(container.querySelector('[data-testid="linked-account-strava"]')).toBeNull();
+    expect(container.textContent).not.toContain('will land here');
+  });
+
+  it('#1523 FR7: "Row screen settings" opens the gear panel', async () => {
+    const onOpenSettings = vi.fn();
+    render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), onOpenSettings });
+    await fireEvent.click(screen.getByRole('button', { name: 'Row screen settings' }));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 });
 

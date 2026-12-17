@@ -280,3 +280,39 @@ describe('SettingsPanel name others see (#1419 RR-21 FR1)', () => {
   });
 });
 
+
+describe('SettingsPanel layout (#1523 UX-15)', () => {
+  beforeEach(() => localStorage.clear());
+
+  const base = () => ({
+    isOpen: true,
+    onClose: vi.fn(),
+    crashReportsPreferenceStore: new CrashReportsPreferenceStore(),
+    intervalsIcuAthleteId: 'i1',
+  });
+
+  it('FR1: a Graphics section with the quality picker sets the quality', async () => {
+    const graphics = { quality: 'auto' as const, setQuality: vi.fn() };
+    render(SettingsPanel, { ...base(), graphics });
+    expect(screen.getByRole('heading', { name: 'Graphics' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Low' }));
+    expect(graphics.setQuality).toHaveBeenCalledWith('low');
+  });
+
+  it('FR2: sections in order of use: Row with others, Row screen, Graphics, Diagnostics', () => {
+    render(SettingsPanel, { ...base(), graphics: { quality: 'auto' as const, setQuality: vi.fn() } });
+    const titles = Array.from(document.querySelectorAll('.settings-panel h3')).map((h) => h.textContent?.trim());
+    expect(titles).toEqual(['Row with others', 'Row screen', 'Graphics', 'Diagnostics']);
+    // The row-screen settings sit under "Row screen".
+    expect(screen.getByRole('heading', { name: 'Laptop tiles' }).tagName).toBe('H4');
+  });
+
+  it('FR7: links to Preferences for rower, boat and accounts', async () => {
+    const onClose = vi.fn();
+    render(SettingsPanel, { ...base(), onClose, preferencesHref: '/virtualrow/app/profile' });
+    const link = screen.getByRole('link', { name: 'Rower, boat and accounts' });
+    expect(link.getAttribute('href')).toBe('/virtualrow/app/profile');
+    await fireEvent.click(link);
+    expect(onClose).toHaveBeenCalled();
+  });
+});

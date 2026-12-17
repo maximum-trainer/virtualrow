@@ -105,6 +105,14 @@
   $effect(() => {
     void routeRoster.load(dialogRoute?.id ?? null);
   });
+  // #1523 (UX-15) FR3 / FR4 — "Row with others" as this rower has it now.
+  let presenceOn = $state(presenceOptInStore.isEnabled());
+  $effect(() => presenceOptInStore.subscribe((next) => (presenceOn = next)));
+  const rowingWithOthers = $derived(auth.user !== null && presenceOn);
+  function turnOnPresence(): void {
+    presenceOptInStore.setEnabled(true);
+    void routeRoster.load(dialogRoute?.id ?? null);
+  }
   // #1425 FR5 — `?route=<id>&with=<playerId>` opens that route's dialog with the rower chosen.
   let dialogWith = $state<string | null>(null);
   let linkOpened = false;
@@ -315,6 +323,9 @@
         personalPaceSPer500={personalPace}
         liveRowers={routeRoster.rows}
         alongsideWith={dialogWith}
+        presenceOff={rowingWithOthers
+          ? null
+          : { signedIn: auth.user !== null, onTurnOn: turnOnPresence, onSignIn: () => void auth.login() }}
         onCommit={commitAndStart}
         onClose={closeDialog}
       />
@@ -404,7 +415,8 @@
                 <span>{formatRouteDistanceKm(route.distance)}</span>
                 <span>•</span>
                 <span>{routeTimeText(route.distance)}</span>
-                {#if presenceCounts}
+                {#if presenceCounts && rowingWithOthers}
+                  <!-- #1523 FR4 — no "0 rowing" for someone who has not turned it on. -->
                   <span>•</span>
                   <RoutePresenceCount store={presenceCounts} routeId={route.id} />
                 {/if}
