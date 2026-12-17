@@ -55,7 +55,7 @@ npm run test:mutation    # StrykerJS mutation testing scoped to the engine's pla
                          #   encoder (#588 FR4 / D3-a). Config in stryker.config.mjs; HTML
                          #   report at reports/mutation/mutation.html. CI runs this four times
                          #   a day on main via `mutation.yml` (not on PRs, 2026-11-23), split into
-                         #   33 parallel shards (`STRYKER_SHARD`, `MUTATION_SHARDS` in the
+                         #   35 parallel shards (`STRYKER_SHARD`, `MUTATION_SHARDS` in the
                          #   config, Dec 2026), uploads a report per shard, and gates on the whole scope's
                          #   score in a final job (`scripts/mutation-score.mjs`).
                          #   Baseline survived-mutant count (first full run, 2026-11-01):
