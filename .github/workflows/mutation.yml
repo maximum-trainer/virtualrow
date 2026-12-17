@@ -65,6 +65,8 @@ jobs:
           - bankstrip-3
           - bankstrip-4
           - bankstrip-5
+          - gpugovernor-1
+          - gpugovernor-2
     env:
       CI: true
       STRYKER_SHARD: ${{ matrix.shard }}
