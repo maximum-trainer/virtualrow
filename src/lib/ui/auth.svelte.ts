@@ -12,6 +12,7 @@
 import type { AuthUser } from '../types/index';
 import { authService, type AuthErrorClass } from '../adapters/authService';
 import type { AuthPort } from '../ports';
+import { RETURN_KEY, isSafeReturnPath, returnPathOf } from './authReturn';
 
 export class AuthStore {
   user = $state<AuthUser | null>(null);
@@ -26,6 +27,8 @@ export class AuthStore {
    * the caller retries it.
    */
   pendingAction = $state<string | null>(null);
+  /** #1515 (UX-07) FR2 — the page the rower signed in from; the shell goes back there. */
+  returnTo = $state<string | null>(null);
 
   readonly #service: AuthPort;
 
@@ -68,6 +71,8 @@ export class AuthStore {
           this.authErrorClass = this.#service.getLastErrorClass() ?? null;
         }
         this.user = authUser;
+        const back = this.#takeReturnPath();
+        this.returnTo = authUser ? back : null;
         this.isLoading = false;
         this.#clearCallbackParams();
       })
@@ -88,6 +93,12 @@ export class AuthStore {
   async login(): Promise<void> {
     this.authError = null;
     this.authErrorClass = null;
+    // #1515 FR2 — come back to this page, query string included.
+    if (typeof window !== 'undefined') {
+      const back = returnPathOf(window.location);
+      if (back) sessionStorage.setItem(RETURN_KEY, back);
+      else sessionStorage.removeItem(RETURN_KEY);
+    }
     await this.#service.startLogin();
   }
 
@@ -106,6 +117,12 @@ export class AuthStore {
 
   setPendingAction(action: string | null): void {
     this.pendingAction = action;
+  }
+
+  #takeReturnPath(): string | null {
+    const back = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return back !== null && isSafeReturnPath(back) ? back : null;
   }
 
   #clearCallbackParams(): void {
