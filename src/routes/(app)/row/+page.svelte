@@ -576,7 +576,7 @@
   <!-- #1523 (UX-15) FR5 — ask once, the first signed-in row (not the demo). -->
   <PresenceAskBanner
     store={presenceOptInStore}
-    rowingSignedIn={auth.user !== null && session.sessionActive && workout.current.id !== DEMO_WORKOUT_ID}
+    rowingSignedIn={auth.user !== null && session.sessionActive && (workout.current?.id ?? DEMO_WORKOUT_ID) !== DEMO_WORKOUT_ID}
   />
   {#if session.sessionActive && ride.currentSession}
     <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}">
