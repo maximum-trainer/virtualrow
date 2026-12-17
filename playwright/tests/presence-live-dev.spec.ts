@@ -59,6 +59,27 @@ const signIn = async (page: Page): Promise<string> => {
   return ((await page.locator('.auth-user-trigger').getAttribute('aria-label')) ?? '').replace(/^Account menu for /, '');
 };
 
+/**
+ * Pick a route on the Routes screen: the first one in the account's library,
+ * or else the first rownative course in view (imported by the click). Returns
+ * its title and leaves the page on the Row screen with the route selected.
+ */
+const pickRoute = async (page: Page): Promise<string> => {
+  await page.goto('./search');
+  const own = page.getByTestId('route-item-title');
+  const rownative = page.getByTestId('route-item-rownative');
+  await expect(own.or(rownative).first()).toBeVisible({ timeout: 60_000 });
+  if ((await own.count()) === 0) {
+    await rownative.first().click();
+    await expect(own.first()).toBeVisible({ timeout: 60_000 });
+  }
+  const title = (await own.first().innerText()).trim();
+  await own.first().click();
+  await page.getByTestId('route-config-dialog-start').click();
+  await page.waitForSelector('.route-map-info-overlay h2', { timeout: 60_000 });
+  return title;
+};
+
 test('#1495 AC4 a signed-in row on /dev/ goes live through the dev Worker', async () => {
   test.skip(!LIVE, 'opt-in live check: set PRESENCE_LIVE_CHECK=1 (laptop, see the header)');
   test.skip(!/\/virtualrow\/dev\/$/.test(BASE_URL), 'BASE_URL must be the dev site, …/virtualrow/dev/');
@@ -95,10 +116,10 @@ test('#1495 AC4 a signed-in row on /dev/ goes live through the dev Worker', asyn
     console.log(`Signed in as: ${await signIn(page)}`);
 
     // A signed-in account has no route preselected (the Row tab shows "Pick a
-    // route"), so open the Head of the Charles course (rownative 142) first,
-    // then start the simulated row from it.
-    await page.goto('./?rownativeCourseId=142');
-    await page.waitForSelector('.route-map-info-overlay h2', { timeout: 60_000 });
+    // route", and a ?rownativeCourseId= link did not select one on /dev/,
+    // laptop run 17 Dec 2026), so pick one on the Routes screen as a rower
+    // would, then start the simulated row from it.
+    console.log(`Route: ${await pickRoute(page)}`);
     await startDemoRide(page, { inApp: true });
     test.skip((await waitForRideOutcome(page, 60_000)) !== 'ready', 'needs a hardware WebGPU adapter (laptop GPU check)');
 
