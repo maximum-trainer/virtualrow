@@ -21,6 +21,9 @@
   import { getSessionStore } from '$lib/ui/sessionContext';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { raceRideTarget } from '$lib/ui/raceRideTarget';
+  import { endSimulatedRace, startPracticeRace } from '$lib/entry/raceSimulator';
+  import { loadSummaries } from '$lib/adapters/localStorageWorkoutStore';
+  import { myRecentPace, type PracticeInput } from '$lib/ui/practiceRace';
 
   const auth = getAuth();
   const routes = getRoutesStore();
@@ -46,6 +49,23 @@
     void Effect.runPromise(Effect.either(rankings.membership())).then((out) => {
       if (Either.isRight(out) && out.right) birthYear = out.right.birthYear;
     });
+  });
+
+  // #1516 (UX-08) — a practice race against bots on the picked route, for anyone.
+  const myPaceS500 = $derived(auth.user ? myRecentPace(loadSummaries(auth.user.id)) : null);
+  let practiceStarting = $state(false);
+  const practice = (input: PracticeInput) => {
+    const route = routes.selectedRoute;
+    if (!route) return;
+    practiceStarting = true;
+    void startPracticeRace(store, input, { id: route.id, name: route.name }).then((id) => {
+      practiceStarting = false;
+      if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+    });
+  };
+  // Back on the lobby with no race: a finished practice hands the store back to the server.
+  $effect(() => {
+    if (store.simulated && !store.race && !raceId && !practiceStarting) endSimulatedRace(store);
   });
 
   const ride = () => {
@@ -86,4 +106,6 @@
   onOpenEvent={(id) => void goto(id ? `${base}/race/event?id=${encodeURIComponent(id)}` : `${base}/race/event`)}
   {appearance}
   {birthYear}
+  onPractice={practice}
+  {myPaceS500}
 />

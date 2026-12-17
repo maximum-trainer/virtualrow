@@ -52,3 +52,32 @@ describe('startSimulatedRace / endSimulatedRace (#1414)', () => {
     expect(store.live).toBeNull();
   });
 });
+
+describe('startPracticeRace (#1516 UX-08)', () => {
+  it('FR2 makes a practice regatta with five bots that the rower hosts, even where debug tools are off', async () => {
+    vi.resetModules();
+    vi.doMock('../lib/deployEnv', async (orig) => ({ ...(await orig<typeof import('../lib/deployEnv')>()), DEBUG_TOOLS: false }));
+    try {
+      vi.useFakeTimers();
+      const { RaceStore } = await import('../lib/ui/raceStore.svelte');
+      const { serverRaceDeps } = await import('../lib/ui/sharedRaceStore');
+      const { startPracticeRace, startSimulatedRace, endSimulatedRace } = await import('../lib/entry/raceSimulator');
+      const store = new RaceStore(serverRaceDeps());
+      // The 🐛 simulator stays debug-only…
+      expect(await startSimulatedRace(store, settings, { id: 'r1', name: 'River' })).toBeNull();
+      // …the practice race does not.
+      const id = await startPracticeRace(store, { kind: 'regatta', distanceM: 500, level: 'even', myPaceS500: null }, { id: 'r1', name: 'River' });
+      expect(id).not.toBeNull();
+      expect(store.simulated).toBe(true);
+      expect(store.isHost).toBe(true);
+      expect(store.race?.entries.filter((e) => e.id.startsWith('bot:'))).toHaveLength(5);
+      // FR3 — never listed.
+      expect(store.race?.public ?? false).toBe(false);
+      endSimulatedRace(store);
+      expect(store.simulated).toBe(false);
+    } finally {
+      vi.doUnmock('../lib/deployEnv');
+      vi.resetModules();
+    }
+  });
+});

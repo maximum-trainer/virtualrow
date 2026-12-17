@@ -84,6 +84,7 @@
     "default:webgpu-water-shadow.spec.ts": 60,
     "default:webgpu-scenery-kit-budgets.spec.ts": 20,
     "default:browser-back-forward.spec.ts": 20,
+    "default:practice-race.spec.ts": 200,
     "default:navigation-consistency.spec.ts": 40,
     "default:landscape-bundles.spec.ts": 90,
     "default:race-lobby-journey.spec.ts": 230,
