@@ -84,7 +84,7 @@
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
   import PresenceAskBanner from '$lib/ui/PresenceAskBanner.svelte';
-  import { raceFinishText } from '$lib/domain/race';
+  import { raceFinishText, startIsQuiet } from '$lib/domain/race';
   import RowHud from '$lib/ui/RowHud.svelte';
   import TierDropToast from '$lib/ui/TierDropToast.svelte';
   import WebGpuUnsupported from '$lib/ui/WebGpuUnsupported.svelte';
@@ -217,7 +217,8 @@
       : [],
   );
   const placeCaption = $derived(
-    routes.selectedRoute
+    // #1524 (UX-16) FR2 — not over "Attention" and the first 10 s of a race.
+    routes.selectedRoute && !(raceLinked && startIsQuiet(race.phase, race.myGoAtMs, race.serverNowMs))
       ? captionAt(directedPlaces(namedPlaces, ride.direction), (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
       : null,
   );
@@ -621,6 +622,7 @@
             ? ' activity-route-stage--condensed-workout'
             : ''}"
           style:--row-hud-stack-height={bottomStack > 0 ? `${bottomStack}px` : undefined}
+          style:--row-hud-bottom-inset={hudInsets && hudInsets.bottom > 0 ? `${hudInsets.bottom}px` : undefined}
           bind:this={stageEl}
         >
           <!-- #542 AC11: when the engine declines (no WebGPU, software adapter,
