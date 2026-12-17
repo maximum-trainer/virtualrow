@@ -2305,3 +2305,30 @@ body {
   line-height: 1.35;
   color: var(--color-warning-text, #92400e);
 }
+
+/* The standard page card: Preferences' sections, and the race pages (#1521 UX-13). */
+.profile-section,
+.page-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.profile-section__title,
+.page-card__title {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--color-text-primary);
+}
+
+.profile-section__hint,
+.page-card__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}

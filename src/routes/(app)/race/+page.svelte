@@ -79,7 +79,7 @@
   linkFor={(id) => `${page.url.origin}${base}/race?id=${encodeURIComponent(id)}`}
   defaultName={auth.user?.name ?? 'Sculler'}
   onRide={ride}
-  onPickRoute={() => void goto(`${base}/search`)}
+  onPickRoute={() => void goto(`${base}/search?pick=race`)}
   lanesFor={(d) => raceLanesFor(routes.selectedRoute, routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] : null, d)}
   onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
   myRacesHref={`${base}/race/mine`}
