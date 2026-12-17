@@ -69,10 +69,6 @@ async function waitForPM5Connected(page: Page, timeout = 10_000): Promise<void> 
   }, undefined, { timeout });
 }
 
-async function waitForRowScreen(page: Page, timeout = 10_000): Promise<void> {
-  await page.waitForSelector('.route-map-info-overlay h2', { timeout });
-}
-
 async function waitForHRConnected(page: Page, timeout = 10_000): Promise<void> {
   await page.waitForFunction(() => {
     const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
@@ -129,8 +125,6 @@ async function startRow(page: Page): Promise<void> {
   const anyTitle = page.getByTestId('route-item-title').first();
   await anyTitle.click({ force: true });
   await expect(page.getByTestId('loop-config-toggle')).toBeChecked();
-  await page.getByTestId('route-config-dialog-start').click();
-  await waitForRowScreen(page);
 
   // Keep the harness from short-circuiting the finish test (same gate the
   // base finish spec uses).
@@ -138,9 +132,11 @@ async function startRow(page: Page): Promise<void> {
     window.__VIRTUALROW_AUTO_FINISH = true;
   });
 
-  await page.evaluate(() => {
-    (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click();
-  });
+  // #1517 (UX-09) FR1 — with the machine connected the dialog's "▶ Start row"
+  // commits the route and starts the row.
+  const commit = page.getByTestId('route-config-dialog-start');
+  await expect(commit).toHaveText('▶ Start row');
+  await commit.click();
   await expect(page.locator('.activity-view')).toBeVisible({ timeout: 15_000 });
 }
 

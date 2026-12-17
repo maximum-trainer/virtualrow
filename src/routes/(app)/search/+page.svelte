@@ -64,9 +64,11 @@
   } from '$lib/ui/routeDirectionStore';
   import {
     clampSlotCount,
+    initialGhostSetup,
     MAX_GHOST_SLOTS,
     readPersistedGhostSlots,
   } from '$lib/ui/ghostSlotsStore';
+  import { requestStartOnArrival } from '$lib/ui/startOnArrival';
 
   const auth = getAuth();
   const routes = getRoutesStore();
@@ -180,11 +182,10 @@
   function openConfigDialog(route: WaterRoute) {
     dialogRoute = route;
     dialogDirection = readPersistedDirection(route.id) ?? 'forward';
-    const persistedSlots = readPersistedGhostSlots();
-    dialogSlotCount = clampSlotCount(persistedSlots?.slots.length ?? 1);
-    if (persistedSlots?.slots.length && persistedSlots.slots[0]) {
-      session.ghostChoice = persistedSlots.slots[0];
-    }
+    // #1517 (UX-09) FR3 — a first visit opens with ghosts off ("Row alone").
+    const ghosts = initialGhostSetup(readPersistedGhostSlots()?.slots ?? null, bestRowHere !== null);
+    dialogSlotCount = ghosts.count;
+    session.ghostChoice = ghosts.choice;
   }
 
   function closeDialog() {
@@ -192,8 +193,10 @@
     dialogWith = null;
   }
 
-  function commitAndStart(route: WaterRoute) {
+  function commitAndStart(route: WaterRoute, start: boolean) {
     routes.selectRoute(route);
+    // #1517 (UX-09) FR1 — "▶ Start row": the Row screen starts it as it opens.
+    if (start) requestStartOnArrival();
     dialogRoute = null;
     dialogWith = null;
     void goto(`${base}/`);
@@ -305,6 +308,7 @@
         personalPaceSPer500={personalPace}
         liveRowers={routeRoster.rows}
         alongsideWith={dialogWith}
+        machineConnected={session.selectedRowerConnected}
         onCommit={commitAndStart}
         onClose={closeDialog}
       />
