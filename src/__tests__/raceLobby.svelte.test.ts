@@ -144,6 +144,9 @@ describe('RaceLobby.svelte (#1143)', () => {
     const abandon = vi.spyOn(hosted, 'abandon').mockImplementation(() => undefined);
     const v = render(RaceLobby, props(hosted, { raceId: 'r1' }));
     await fireEvent.click(v.getByTestId('race-abandon'));
+    // #1521 (UX-13) FR1 — it asks first.
+    expect(abandon).not.toHaveBeenCalled();
+    await fireEvent.click(v.getByTestId('race-abandon-confirm'));
     expect(abandon).toHaveBeenCalledOnce();
     v.unmount();
     const guest = new RaceStore({ api: api(race()), connect: null });
@@ -397,5 +400,76 @@ describe('RaceLobby.svelte — navigation (#1520 UX-12)', () => {
     expect(v.queryByTestId('back-to-event')).toBeNull();
     expect(v.container.querySelectorAll('main')).toHaveLength(1);
     expect(v.container.querySelectorAll('h1')).toHaveLength(1);
+  });
+});
+
+describe('RaceLobby.svelte — matches the app (#1521 UX-13)', () => {
+  const crew = (id: string, name: string, ready: boolean, connected = true) => ({ id, name, lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, connected, ready });
+
+  it('FR1 the form and the race sit in the standard card', async () => {
+    const v = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null })));
+    expect(v.getByTestId('race-create').classList.contains('page-card')).toBe(true);
+    expect(v.getByTestId('race-create-submit').className).toBe('btn btn-primary');
+  });
+
+  it('FR2 "Course: <name> · Change" opens Routes to pick another', async () => {
+    const onPickRoute = vi.fn();
+    const v = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { onPickRoute }));
+    await fireEvent.click(v.getByTestId('race-change-route'));
+    expect(onPickRoute).toHaveBeenCalledOnce();
+  });
+
+  it('FR3 standard distance presets set the distance; longer than the route are disabled', async () => {
+    const v = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { route: { id: 'x', name: 'River X', lengthM: 1850 } }));
+    const presets = v.getAllByTestId('race-distance-preset');
+    expect(presets.map((b) => b.textContent)).toEqual(['500 m', '1,000 m', '2,000 m', '5,000 m', 'Whole course']);
+    expect(presets.map((b) => (b as HTMLButtonElement).disabled)).toEqual([false, false, true, true, false]);
+    await fireEvent.click(presets[1]!);
+    expect((v.getByTestId('race-distance') as HTMLInputElement).value).toBe('1000');
+    expect(presets[1]!.getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(presets[4]!);
+    expect((v.getByTestId('race-distance') as HTMLInputElement).value).toBe('1800');
+  });
+
+  it('FR5 each crew has its swatch and "connected" / "ready" chips in the badge style; FR4 the rower is named once', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [{ ...crew('me', 'You', false), lane: 1 }, crew('b', 'Bo', true, false)], standings: [] };
+    await tick();
+    const chips = v.getAllByTestId('race-entry-connected');
+    expect(chips.map((c) => c.classList.contains('badge'))).toEqual([true, true]);
+    expect(chips[1]!.classList.contains('badge-status--provisional')).toBe(true);
+    expect(v.getAllByTestId('race-entry')[0]!.textContent).not.toContain('(you)');
+  });
+
+  it('FR7 states the next step at the top', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    expect(v.getByTestId('race-next-step').textContent).toBe('Share the link');
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [crew('a', 'Ada', true), crew('b', 'Bo', false)], standings: [] };
+    await tick();
+    expect(v.getByTestId('race-next-step').textContent).toBe('Start when two crews are ready');
+  });
+
+  it('FR6 Share uses the share sheet where there is one, else copies with "Link copied" for 3 s', async () => {
+    vi.useFakeTimers();
+    try {
+      const writeText = vi.fn(() => Promise.resolve());
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+      await store.load('r1');
+      const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+      await fireEvent.click(v.getByTestId('race-copy-link'));
+      await vi.waitFor(() => expect(v.getByTestId('race-link-copied').textContent).toBe('Link copied'));
+      expect(writeText).toHaveBeenCalledWith('https://app/race?id=r1');
+      vi.advanceTimersByTime(3000);
+      await tick();
+      expect(v.queryByTestId('race-link-copied')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });

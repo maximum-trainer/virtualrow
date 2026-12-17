@@ -65,6 +65,7 @@ test('#1403 (RR-06) a race called off shows its results, and "Row it again" open
   const firstUrl = page.url();
   await expect(page.getByTestId('race-entries').locator('li')).toHaveCount(6);
   await page.getByTestId('race-abandon').click();
+  await page.getByTestId('race-abandon-confirm').click(); // #1521 (UX-13) FR1 — it asks first.
 
   // A race that is over shows the results table and does not send the rower to the water.
   const results = page.getByTestId('race-results');

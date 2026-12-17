@@ -95,9 +95,10 @@ describe('RaceResults.svelte (#1403)', () => {
     expect(v.getByTestId('race-results').querySelector('h2')?.textContent).toBe('Results');
     const rows = v.getAllByTestId('race-result').map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent?.trim()));
     expect(rows).toEqual([
-      ['1', 'ME (you)', '1', '–', '6:40.0', '', 'Finished'],
-      ['2', 'A', '2', '–', '6:52.3', '+12.3 s', 'Finished'],
-      ['–', 'C', '3', '–', '–', '', 'DNF'],
+      // #1521 (UX-13) FR4 — no boat classes, so no Boat column.
+      ['1', 'ME (you)', '1', '6:40.0', '', 'Finished'],
+      ['2', 'A', '2', '6:52.3', '+12.3 s', 'Finished'],
+      ['–', 'C', '3', '–', '', 'DNF'],
     ]);
   });
 
@@ -142,5 +143,27 @@ describe('our own row stays readable on any card', () => {
     expect(rule).not.toBe('');
     expect(rule).not.toMatch(/(^|[;\s])color\s*:/);
     expect(rule).toMatch(/background/);
+  });
+});
+
+describe('RaceResults.svelte — matches the app (#1521 UX-13)', () => {
+  it('FR4 no Boat column without boat classes; with one it shows', async () => {
+    const plain = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null });
+    await plain.load('r1');
+    const v = render(RaceResults, { store: plain, onOpen: vi.fn() });
+    expect([...v.container.querySelectorAll('th')].map((th) => th.textContent)).not.toContain('Boat');
+    expect(v.getByTestId('race-results').classList.contains('page-card')).toBe(true);
+    v.unmount();
+    const classed = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400, scullClass: 'M1x', category: 'B' })] })), connect: null });
+    await classed.load('r1');
+    const w = render(RaceResults, { store: classed, onOpen: vi.fn() });
+    expect([...w.container.querySelectorAll('th')].map((th) => th.textContent)).toContain('Boat');
+  });
+
+  it('FR4 the rower named "You" is named once', async () => {
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', { name: 'You', finishSeconds: 400 })] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceResults, { store, onOpen: vi.fn() });
+    expect(v.getAllByTestId('race-result')[0]!.querySelector('td:nth-child(2)')?.textContent?.trim()).toBe('You');
   });
 });
