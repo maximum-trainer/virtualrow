@@ -17,6 +17,8 @@
   import RaceResults from './RaceResults.svelte';
   import { roundLabel } from '../adapters/regattaEventClient';
   import { crewLabel, distancePresets, raceNextStep, shareLink } from './racePages';
+  import { PRACTICE_LEVEL_LABELS, practicePaceS500, type PracticeInput, type PracticeLevel } from './practiceRace';
+  import { formatRaceTime } from '../domain/race';
 
   interface Props {
     store: RaceStore;
@@ -47,9 +49,16 @@
     birthYear?: number | null | undefined;
     /** Clock for the category suggestion (the year-of-birth rule). */
     now?: (() => number) | undefined;
+    /**
+     * #1516 (UX-08) FR1 — start a practice race against bots on the picked
+     * route, for guests and signed-in rowers. Left out, no practice form.
+     */
+    onPractice?: ((input: PracticeInput) => void) | undefined;
+    /** #1516 FR1 — my pace in seconds per 500 m, where my rows give one. */
+    myPaceS500?: number | null | undefined;
   }
 
-  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now() }: Props =
+  let { store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now(), onPractice, myPaceS500 = null }: Props =
     $props();
 
   let kind = $state<RaceKind>('regatta');
@@ -86,6 +95,11 @@
   // #1521 (UX-13) FR6 — "Link copied" for 3 s after a copy.
   let copied = $state(false);
   let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+  // #1516 (UX-08) FR1 — the practice race's own choices.
+  let practiceKind = $state<'regatta' | 'head'>('regatta');
+  let practiceDistanceM = $state(500);
+  let practiceLevel = $state<PracticeLevel>('even');
+  const PRACTICE_LEVELS: readonly PracticeLevel[] = ['slower', 'even', 'faster'];
   // #1521 FR1 — calling the race off asks first.
   let confirmAbandon = $state(false);
 
@@ -307,7 +321,7 @@
         <ol class="race-lobby-entries" data-testid="race-entries">
           {#each store.crews as entry (entry.id)}
             <li data-testid="race-entry">
-              {#if store.colourOf(entry.id)}<span class="race-swatch" style="background: {store.colourOf(entry.id)};" data-testid="race-swatch" data-colour={store.colourOf(entry.id)} aria-hidden="true"></span>{/if}{crewLabel(entry.name, entry.mine)}
+              {#if store.colourOf(entry.id)}<span class="race-swatch" style="background: {store.colourOf(entry.id)};" data-testid="race-swatch" data-colour={store.colourOf(entry.id)} aria-hidden="true"></span>{/if}{crewLabel(entry.name, entry.mine)}{#if entry.id.startsWith('bot:')}<span class="badge race-lobby-chip badge-status--provisional" data-testid="race-entry-bot">bot</span>{/if}
               {#if entry.category}<span class="race-lobby-cat">{entry.scullClass} {entry.category}{store.allowanceOf(entry.id) ? ` · ${store.allowanceOf(entry.id)!.toFixed(1)} s` : ''}</span>{/if}
               {#if entry.connected !== null}
                 <span class="badge race-lobby-chip {entry.connected ? 'badge-status--established' : 'badge-status--provisional'}" data-testid="race-entry-connected">
@@ -409,6 +423,40 @@
         <RaceResults {store} onOpen={(id) => onOpenRace?.(id)} />
       {/if}
     </div>
+  {/if}
+  {#if !store.race && onPractice}
+    <!-- #1516 (UX-08) FR1 — against bots, for anyone: learn the start and the race screen alone. -->
+    <form class="race-lobby-form page-card" data-testid="race-practice" onsubmit={(e) => (e.preventDefault(), route && onPractice({ kind: practiceKind, distanceM: Math.min(practiceDistanceM, routeMax ?? practiceDistanceM), level: practiceLevel, myPaceS500 }))}>
+      <h2 class="page-card__title">Practice race</h2>
+      <p class="race-lobby-note">Race five bot crews on your own, to learn the start, the race screen and the finish. Nothing is listed or kept.</p>
+      {#if !route}
+        <p><button type="button" class="race-lobby-link" onclick={onPickRoute}>pick a route first</button></p>
+      {/if}
+      <fieldset>
+        <legend>Format</legend>
+        <label><input type="radio" bind:group={practiceKind} value="regatta" data-testid="practice-kind-regatta" /> Regatta</label>
+        <label><input type="radio" bind:group={practiceKind} value="head" data-testid="practice-kind-head" /> Head race</label>
+      </fieldset>
+      <div class="race-lobby-presets" role="group" aria-label="Practice distance">
+        {#each presets as preset (preset.label)}
+          <button
+            type="button"
+            class="btn btn-secondary"
+            aria-pressed={preset.metres !== null && practiceDistanceM === preset.metres}
+            disabled={preset.disabled || preset.metres === null}
+            onclick={() => preset.metres !== null && (practiceDistanceM = preset.metres)}
+            data-testid="practice-distance"
+          >{preset.label}</button>
+        {/each}
+      </div>
+      <fieldset>
+        <legend>Opposition</legend>
+        {#each PRACTICE_LEVELS as level (level)}
+          <label><input type="radio" bind:group={practiceLevel} value={level} data-testid="practice-level-{level}" /> {PRACTICE_LEVEL_LABELS[level]} ({formatRaceTime(practicePaceS500(level, myPaceS500)).replace(/\.0$/, '')}/500 m)</label>
+        {/each}
+      </fieldset>
+      <button type="submit" class="btn btn-primary" disabled={!route || store.busy} data-testid="practice-start">Start practice race</button>
+    </form>
   {/if}
   {#if store.error}<p class="race-lobby-error" role="alert" data-testid="race-error">{store.error}</p>{/if}
 </main>

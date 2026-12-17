@@ -15,8 +15,7 @@ export const DEBUG_MARKERS = [
   '__TEST_REMOTE_ROWERS',
   // The signed-in race lobby journey's local races (sharedRaceStore.testRaceDeps).
   '__TEST_LOCAL_RACE_CREWS',
-  // #1414 (RR-17): the local race simulator's own crew id.
-  'local:you',
+  // ('local:you', the local race room's crew id, ships since #1516 UX-08 D1: Practice race.)
   // #1424 (RR-26) FR6: the local presence room and its seam.
   '__TEST_LOCAL_PRESENCE',
   'virtualrow-presence-local',

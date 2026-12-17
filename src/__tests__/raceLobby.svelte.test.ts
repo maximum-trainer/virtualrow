@@ -473,3 +473,38 @@ describe('RaceLobby.svelte — matches the app (#1521 UX-13)', () => {
     }
   });
 });
+
+describe('RaceLobby.svelte — practice race (#1516 UX-08)', () => {
+  it('FR1 offers a practice race to a guest: format, distance and opposition from my pace', async () => {
+    const onPractice = vi.fn();
+    const v = render(RaceLobby, props(new RaceStore({ api: null, connect: null }), { signedIn: false, onPractice, myPaceS500: 125, route: { id: 'x', name: 'River X', lengthM: 2100 } }));
+    expect(v.getByTestId('race-practice')).toBeTruthy();
+    expect(v.getByTestId('practice-level-even').closest('label')?.textContent).toContain('About my pace (2:05/500 m)');
+    expect(v.getByTestId('practice-level-slower').closest('label')?.textContent).toContain('Slower (2:13/500 m)');
+    await fireEvent.click(v.getAllByTestId('practice-distance').find((b) => b.textContent === '1,000 m')!);
+    await fireEvent.click(v.getByTestId('practice-kind-head'));
+    await fireEvent.click(v.getByTestId('practice-level-faster'));
+    await fireEvent.submit(v.getByTestId('race-practice'));
+    expect(onPractice).toHaveBeenCalledWith({ kind: 'head', distanceM: 1000, level: 'faster', myPaceS500: 125 });
+  });
+
+  it('FR1 with no pace of mine the opposition is 2:15, 2:00, 1:50', () => {
+    const v = render(RaceLobby, props(new RaceStore({ api: null, connect: null }), { onPractice: vi.fn() }));
+    expect(['slower', 'even', 'faster'].map((l) => v.getByTestId(`practice-level-${l}`).closest('label')?.textContent?.match(/\((.*)\)/)?.[1])).toEqual([
+      '2:15/500 m',
+      '2:00/500 m',
+      '1:50/500 m',
+    ]);
+  });
+
+  it('FR2 bots are marked "bot" in the lobby', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me', entries: [] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    const crew = (id: string, name: string) => ({ id, name, lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, connected: true, ready: true });
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [crew('bot:1', 'Bot 1'), crew('me', 'You')], standings: [] };
+    await tick();
+    expect(v.getAllByTestId('race-entry-bot')).toHaveLength(1);
+    expect(v.queryByTestId('race-practice')).toBeNull();
+  });
+});

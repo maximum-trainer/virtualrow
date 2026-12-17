@@ -167,3 +167,16 @@ describe('RaceResults.svelte — matches the app (#1521 UX-13)', () => {
     expect(v.getAllByTestId('race-result')[0]!.querySelector('td:nth-child(2)')?.textContent?.trim()).toBe('You');
   });
 });
+
+describe('RaceResults.svelte — practice (#1516 UX-08 FR3)', () => {
+  it('says "Practice race" for a race on the local room, and nothing for a real one', async () => {
+    const practice = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null, simulated: true });
+    await practice.load('r1');
+    const v = render(RaceResults, { store: practice, onOpen: vi.fn() });
+    expect(v.getByTestId('race-results-practice').textContent).toBe('Practice race');
+    v.unmount();
+    const real = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null });
+    await real.load('r1');
+    expect(render(RaceResults, { store: real, onOpen: vi.fn() }).queryByTestId('race-results-practice')).toBeNull();
+  });
+});
