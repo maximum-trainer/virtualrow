@@ -18,6 +18,7 @@
   import { presenceNameStore as defaultPresenceName, type PresenceNameStore } from '../adapters/presenceNameStore';
   import { GUEST_NAME, isValidHandle, presenceDisplayName, profileShortName, type PresenceNameMode } from '../domain/presenceName';
   import HudTilePicker from './HudTilePicker.svelte';
+  import { LANDSCAPE_CREDITS_FULL } from '../adapters/landscapeService';
   import GraphicsQualityPicker from './GraphicsQualityPicker.svelte';
   import type { GraphicsQuality } from './graphicsQuality.svelte';
   import { WIDE_HUD_MIN_PX } from './rowHudPlan';
@@ -422,6 +423,11 @@
           </ul>
         {/if}
       </section>
+
+      <!-- #1524 (UX-16) FR4 — the minimap shows "© OSM · Copernicus"; the full credits are here. -->
+      <p class="settings-helper" data-testid="settings-map-credits">
+        Map credits: {LANDSCAPE_CREDITS_FULL.join(' · ')}.
+      </p>
 
       {#if preferencesHref}
         <!-- #1523 FR7 — the rest of the per-rower choices. -->

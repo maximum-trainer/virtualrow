@@ -1050,3 +1050,19 @@ export const landscapeAttribution = (landscape: Landscape | null | undefined): s
   }
   return credits;
 };
+
+/** #1524 (UX-16) FR4 — the full credits, as the gear panel lists them. */
+export const LANDSCAPE_CREDITS_FULL: readonly string[] = [
+  '© OpenStreetMap contributors',
+  'Elevation: Copernicus DEM GLO-90 © ESA / EU, via Open-Meteo',
+];
+
+/**
+ * #1524 (UX-16) FR4 — the one-line credit under the minimap: "© OSM ·
+ * Copernicus" for the layers in use; the full text goes in its title.
+ */
+export const landscapeAttributionShort = (landscape: Landscape | null | undefined): string => {
+  const full = landscapeAttribution(landscape);
+  const parts = full.map((c) => (c.startsWith('©') ? 'OSM' : 'Copernicus'));
+  return parts.length > 0 ? `© ${parts.join(' · ')}` : '';
+};
