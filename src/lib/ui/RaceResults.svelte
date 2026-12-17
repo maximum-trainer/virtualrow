@@ -17,9 +17,13 @@
     onOpen: (raceId: string) => void;
     /** #1514 (UX-06) FR4 — back to my row's summary, when that row was rowed on this device. */
     onMyRow?: (() => void) | null | undefined;
+    /** #1525 (UX-17) FR3 — my 500 m splits for this race, when the row was rowed on this device. */
+    mySplits?: readonly { readonly meters: number; readonly paceSPer500: number }[] | null | undefined;
   }
 
-  let { store, onOpen, onMyRow = null }: Props = $props();
+  let { store, onOpen, onMyRow = null, mySplits = null }: Props = $props();
+  let splitsOpen = $state(false);
+  const rateText = (r: number | null): string => (r === null ? '–' : r.toFixed(1));
 
   const formatTime = (s: number): string => {
     const t = toTenths(s);
@@ -57,6 +61,9 @@
           <th scope="col">{race.kind === 'regatta' ? 'Lane' : 'Start'}</th>
           {#if boatColumn}<th scope="col">Boat</th>{/if}
           <th scope="col">Time</th>
+          <!-- #1525 (UX-17) FR2 — what rowers compare: average split and rate. -->
+          <th scope="col" class="race-results-wide">Avg /500m</th>
+          <th scope="col" class="race-results-wide">Rate</th>
           {#if race.handicaps}<th scope="col">Allowance</th><th scope="col">Adjusted</th>{/if}
           <th scope="col">Gap</th>
           <th scope="col">Status</th>
@@ -66,17 +73,40 @@
         {#each rows as row (row.id)}
           <tr class:race-results-mine={row.mine} data-testid="race-result">
             <td>{row.place ?? '–'}</td>
-            <td>{#if store.colourOf(row.id)}<span class="race-swatch" style="background: {store.colourOf(row.id)};" data-testid="race-swatch" data-colour={store.colourOf(row.id)} aria-hidden="true"></span>{/if}{crewLabel(row.name, row.mine)}</td>
+            <td>
+              {#if store.colourOf(row.id)}<span class="race-swatch" style="background: {store.colourOf(row.id)};" data-testid="race-swatch" data-colour={store.colourOf(row.id)} aria-hidden="true"></span>{/if}<span class="race-results-name">{crewLabel(row.name, row.mine)}</span>
+              {#if row.avgSplitSeconds !== null}
+                <!-- #1525 FR2 — on a phone the averages sit under the name. -->
+                <span class="race-results-under-name" data-testid="race-result-under-name">{formatTime(row.avgSplitSeconds)} /500m{row.avgRate !== null ? ` · ${rateText(row.avgRate)} spm` : ''}</span>
+              {/if}
+              {#if row.mine && mySplits && mySplits.length > 0}
+                <button type="button" class="race-results-splits-toggle" aria-expanded={splitsOpen} onclick={() => (splitsOpen = !splitsOpen)}>My splits</button>
+              {/if}
+            </td>
             <td>{row.lane ?? row.startPosition ?? '–'}</td>
             {#if boatColumn}<td>{row.boat ?? '–'}</td>{/if}
             <td>
               {#if row.rawSeconds !== null}{formatTime(row.rawSeconds)}{:else if row.status === 'racing'}{Math.round(row.metres)} m{:else}–{/if}
               {#if row.unverified}<span class="race-results-flag" title="Faster than the world record pace on average: under review">unverified</span>{/if}
             </td>
+            <td class="race-results-wide" data-testid="race-result-split">{row.avgSplitSeconds !== null ? formatTime(row.avgSplitSeconds) : '–'}</td>
+            <td class="race-results-wide" data-testid="race-result-rate">{rateText(row.avgRate)}</td>
             {#if race.handicaps}<td data-testid="race-result-allowance">{row.allowanceSeconds !== null ? `${row.allowanceSeconds.toFixed(1)} s` : '–'}</td><td>{row.adjustedSeconds !== null ? formatTime(row.adjustedSeconds) : '–'}</td>{/if}
             <td>{row.gapSeconds !== null && row.gapSeconds > 0 ? `+${toTenths(row.gapSeconds).toFixed(1)} s` : ''}</td>
             <td>{STATUS_LABEL[row.status]}</td>
           </tr>
+          {#if row.mine && splitsOpen && mySplits && mySplits.length > 0}
+            <!-- #1525 FR3 — my 500 m splits, from the row on this device. -->
+            <tr class="race-results-mine" data-testid="race-my-splits">
+              <td colspan="20">
+                <ul class="race-results-splits">
+                  {#each mySplits as split (split.meters)}
+                    <li>{split.meters.toLocaleString('en-GB')} m <strong>{formatTime(split.paceSPer500)}</strong></li>
+                  {/each}
+                </ul>
+              </td>
+            </tr>
+          {/if}
         {/each}
       </tbody>
     </table>
@@ -108,4 +138,12 @@
   .race-results-flag { margin-left: 0.3rem; font-size: 0.75rem; opacity: 0.7; }
   .race-results-note { margin: 0; font-size: 0.85rem; opacity: 0.85; }
   .race-results-actions { margin: 0.4rem 0 0; }
+  /* #1525 (UX-17) FR2 — the averages: their own columns on a wide screen, under the name on a phone. */
+  .race-results-under-name { display: none; font-size: 0.8rem; font-weight: 400; opacity: 0.85; }
+  .race-results-splits-toggle { margin-left: 0.4rem; padding: 0; border: none; background: none; color: inherit; font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
+  .race-results-splits { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0; padding: 0; list-style: none; font-weight: 400; }
+  @media (max-width: 599px) {
+    .race-results-wide { display: none; }
+    .race-results-under-name { display: block; }
+  }
 </style>

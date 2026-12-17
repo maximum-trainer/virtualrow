@@ -78,6 +78,9 @@ export interface EntryRow {
   under_review?: number;
   /** #1407 (RR-10) FR2 — the crew's kit as JSON, NULL for none. */
   appearance?: string | null;
+  /** #1525 (UX-17) FR1 — at the finish: seconds per 500 m and mean stroke rate. */
+  avg_split_s?: number | null;
+  avg_rate?: number | null;
 }
 
 export interface RaceView {
@@ -127,6 +130,9 @@ export interface EntryView {
   status: EntryStatus | null;
   /** #1401 FR3 — the result is unverified. */
   underReview: boolean;
+  /** #1525 (UX-17) FR1 — at the finish: seconds per 500 m and mean stroke rate (null before). */
+  avgSplitSeconds: number | null;
+  avgRate: number | null;
 }
 
 export type EntryStatus = 'finished' | 'dns' | 'dnf' | 'excluded';
@@ -164,6 +170,8 @@ export const entryView = (e: EntryRow): EntryView => ({
   adjustedSeconds: e.adjusted_s,
   status: isEntryStatus(e.status) ? e.status : null,
   underReview: e.under_review === 1,
+  avgSplitSeconds: e.avg_split_s ?? null,
+  avgRate: e.avg_rate ?? null,
   ...entryAppearance(e),
 });
 
@@ -408,13 +416,16 @@ export async function recordCrew(
     adjustedSeconds: number | null;
     status: EntryStatus | null;
     underReview: boolean;
+    /** #1525 (UX-17) FR1. */
+    avgSplitSeconds: number | null;
+    avgRate: number | null;
   },
 ): Promise<void> {
   await db
     .prepare(
-      'UPDATE race_entries SET false_starts = ?, excluded = ?, finish_s = ?, adjusted_s = ?, status = ?, under_review = ? WHERE race_id = ? AND user_id = ?',
+      'UPDATE race_entries SET false_starts = ?, excluded = ?, finish_s = ?, adjusted_s = ?, status = ?, under_review = ?, avg_split_s = ?, avg_rate = ? WHERE race_id = ? AND user_id = ?',
     )
-    .bind(outcome.falseStarts, outcome.excluded ? 1 : 0, outcome.finishSeconds, outcome.adjustedSeconds, outcome.status, outcome.underReview ? 1 : 0, raceId, userId)
+    .bind(outcome.falseStarts, outcome.excluded ? 1 : 0, outcome.finishSeconds, outcome.adjustedSeconds, outcome.status, outcome.underReview ? 1 : 0, outcome.avgSplitSeconds, outcome.avgRate, raceId, userId)
     .run();
 }
 

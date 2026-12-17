@@ -1117,6 +1117,18 @@ describe('RideSessionStore', () => {
         expect(localStore.saveCompletedSession).not.toHaveBeenCalled();
       });
 
+      it('#1525 (UX-17) FR3 the race row\'s 500 m splits, only for that race', () => {
+        const samples = [0, 60, 120, 180, 240].map((t) => ({ t, distance: (t / 240) * 1000, cadence: 30 }));
+        const completed = { id: 's1', isGuest: false, distance: 1000, samples } as unknown as WorkoutSession;
+        const { ride } = setup({ auth: athlete, session: completed });
+        expect(ride.raceRowSplits('race-7')).toBeNull();
+        ride.endRaceRow(race);
+        const splits = ride.raceRowSplits('race-7')!;
+        expect(splits.map((sp) => sp.meters)).toEqual([500, 1000]);
+        expect(splits[0]!.paceSPer500).toBeCloseTo(120, 6);
+        expect(ride.raceRowSplits('other')).toBeNull();
+      });
+
       it('a guest race row goes to the guest summary, and reopens there', () => {
         const completed = { id: 'g1', isGuest: true, distance: 1500 } as unknown as WorkoutSession;
         const { ride } = setup({ auth: athlete, session: completed });

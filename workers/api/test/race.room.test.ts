@@ -140,6 +140,28 @@ describe('#1143 RaceRoom', () => {
     expect((raw.prepare('SELECT state FROM races').get() as { state: string }).state).toBe('finished');
   });
 
+  it('#1525 (UX-17) FR1: stores each crew\'s average split and rate at its finish', async () => {
+    const { r, state } = room();
+    const host = await join(r, state, 'h');
+    const ada = await join(r, state, 'a');
+    await say(r, host, { kind: 'start' });
+    const go = now + START_LEAD_MS;
+    now = go - 100;
+    await say(r, ada, { kind: 'reading', metres: 0, paceSPer500: null });
+    for (let t = 1; t <= 98; t++) {
+      now = go + t * 1000;
+      await say(r, ada, { kind: 'reading', metres: t * 5 - 2, paceSPer500: 100, spm: t % 2 === 0 ? 30 : 32, strokePhase: 0, driveRatio: 0.4 });
+    }
+    now = go + 99_000;
+    await say(r, ada, { kind: 'reading', metres: 495, paceSPer500: 100, spm: 30, strokePhase: 0, driveRatio: 0.4 });
+    now = go + 100_000;
+    await say(r, ada, { kind: 'reading', metres: 505, paceSPer500: 100, spm: 32, strokePhase: 0, driveRatio: 0.4 });
+    const entry = raw.prepare('SELECT finish_s, avg_split_s, avg_rate FROM race_entries').get() as { finish_s: number; avg_split_s: number; avg_rate: number };
+    // 500 m in 99.5 s: 1:39.5 /500m; rates alternate 30 / 32.
+    expect(entry.avg_split_s).toBeCloseTo(entry.finish_s, 6);
+    expect(entry.avg_rate).toBe(31);
+  });
+
   it('parses only well-formed client messages', () => {
     expect(parseClientMessage({ kind: 'reading', metres: -1 })).toBeNull();
     expect(parseClientMessage({ kind: 'reading', metres: 3, paceSPer500: 'x' })).toEqual({ kind: 'reading', metres: 3, paceSPer500: null });

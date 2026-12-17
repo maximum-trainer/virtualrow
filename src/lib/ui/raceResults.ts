@@ -6,6 +6,7 @@
 import type { Race, RaceEntry } from '../adapters/raceApiClient';
 import type { RaceCrewSnapshot, RaceRoomState } from '../adapters/raceRoomClient';
 import { crewAllowance } from '../domain/mastersHandicap';
+import { averageSplitSeconds } from '../domain/race';
 
 export type ResultStatus = 'finished' | 'racing' | 'dnf' | 'dns' | 'excluded';
 
@@ -28,6 +29,9 @@ export interface ResultRow {
   readonly metres: number;
   readonly status: ResultStatus;
   readonly unverified: boolean;
+  /** #1525 (UX-17) FR2 — seconds per 500 m over the race, and the mean stroke rate; null before a finish. */
+  readonly avgSplitSeconds: number | null;
+  readonly avgRate: number | null;
 }
 
 const STATUS_ORDER: Record<ResultStatus, number> = { finished: 0, racing: 1, dnf: 2, dns: 3, excluded: 4 };
@@ -63,6 +67,8 @@ export const raceResultRows = (race: Race, live: RaceRoomState | null): ResultRo
       metres: raw !== null ? race.distanceM : (c?.metres ?? 0),
       status: statusOf(e, c),
       unverified: (c?.underReview ?? e?.underReview ?? false) === true,
+      avgSplitSeconds: averageSplitSeconds(raw, race.distanceM),
+      avgRate: raw !== null ? (c?.avgRate ?? e?.avgRate ?? null) : null,
     };
   });
   const decided = (r: (typeof rows)[number]): number | null => (race.handicaps && r.adjustedSeconds !== null ? r.adjustedSeconds : r.rawSeconds);
