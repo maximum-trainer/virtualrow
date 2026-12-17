@@ -118,3 +118,62 @@ export const layoutChips = <T extends { readonly x: number; readonly y: number; 
     return box.y === label.y ? label : { ...label, y: box.y };
   });
 };
+
+/** A box on the canvas, CSS px, relative to the canvas container's top-left. */
+export interface LabelExclusion {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+const GAP_PX = 2;
+
+const chipBox = (x: number, y: number, w: number): LabelExclusion => ({
+  left: x - w / 2,
+  right: x + w / 2,
+  top: y - REMOTE_CHIP_HEIGHT_PX,
+  bottom: y,
+});
+
+const intersects = (a: LabelExclusion, b: LabelExclusion): boolean =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/**
+ * #1524 (UX-16) FR1 — boat labels keep out of the HUD's own boxes (the place
+ * caption, the demo notice, the race standings, the minimap) and out of each
+ * other. A label (centred on `x`, bottom at `y`, as the chips draw) that
+ * meets a box moves just below it, or just above it when below would leave
+ * the canvas; one that meets a label already placed moves down a chip's
+ * height. Order is kept: earlier labels (nearest first) win their place.
+ */
+export const keepLabelsClear = <T extends { readonly x: number; readonly y: number; readonly text: string }>(
+  labels: readonly T[],
+  exclusions: readonly LabelExclusion[],
+  canvasHeight: number,
+): T[] => {
+  if (exclusions.length === 0) return labels.slice();
+  const placed: LabelExclusion[] = [];
+  return labels.map((label) => {
+    const w = remoteChipWidthPx(label.text);
+    let y = label.y;
+    // Each step clears one obstacle; a handful is enough for the HUD's few boxes.
+    for (let step = 0; step < 12; step += 1) {
+      const box = chipBox(label.x, y, w);
+      const hud = exclusions.find((e) => intersects(e, box));
+      if (hud) {
+        const below = hud.bottom + REMOTE_CHIP_HEIGHT_PX + GAP_PX;
+        y = below <= canvasHeight ? below : hud.top - GAP_PX;
+        continue;
+      }
+      const chip = placed.find((p) => intersects(p, box));
+      if (chip) {
+        y = chip.bottom + REMOTE_CHIP_HEIGHT_PX;
+        continue;
+      }
+      break;
+    }
+    placed.push(chipBox(label.x, y, w));
+    return y === label.y ? label : { ...label, y };
+  });
+};

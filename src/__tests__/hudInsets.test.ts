@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { HUD_BOTTOM_STACK_SELECTOR, HUD_OCCLUDER_SELECTOR, observeHudInsets } from '../lib/ui/hudInsets';
+import { HUD_BOTTOM_STACK_SELECTOR, HUD_OCCLUDER_SELECTOR, LABEL_EXCLUSION_SELECTOR, labelExclusionsFor, observeHudInsets } from '../lib/ui/hudInsets';
 
 // #733 VP-15 FR1 — the ride view watches the HUD panels over the stage and
 // tells the engine which part of the canvas they cover.
@@ -79,5 +79,33 @@ describe('observeHudInsets', () => {
     for (const cls of ['.row-hud-strip', '.workout-block-panel', '.row-hud-gap', '.row-hud-lap']) {
       expect(HUD_OCCLUDER_SELECTOR).toContain(cls);
     }
+  });
+});
+
+// #1524 (UX-16) FR1 — the HUD boxes the boat labels keep out of.
+describe('labelExclusionsFor', () => {
+  const rect = (left: number, top: number, w: number, h: number) =>
+    ({ left, top, right: left + w, bottom: top + h, width: w, height: h, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  it('names the caption, demo notice, standings and minimap', () => {
+    for (const cls of ['place-caption', 'activity-demo-badge', 'race-standings', 'activity-map-overlay'])
+      expect(LABEL_EXCLUSION_SELECTOR).toContain(`.${cls}`);
+  });
+
+  it('measures them relative to the label container, skipping hidden ones', () => {
+    const stage = document.createElement('div');
+    stage.className = 'activity-route-stage';
+    const container = document.createElement('div');
+    const caption = document.createElement('div');
+    caption.className = 'place-caption';
+    const hidden = document.createElement('p');
+    hidden.className = 'activity-demo-badge';
+    stage.append(container, caption, hidden);
+    document.body.append(stage);
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(rect(10, 20, 1000, 700));
+    vi.spyOn(caption, 'getBoundingClientRect').mockReturnValue(rect(410, 84, 200, 48));
+    vi.spyOn(hidden, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 0, 0));
+    expect(labelExclusionsFor(container)).toEqual([{ left: 400, top: 64, right: 600, bottom: 112 }]);
+    stage.remove();
   });
 });
