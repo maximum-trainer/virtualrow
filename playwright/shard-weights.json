@@ -88,6 +88,7 @@
     "default:race-lobby-journey.spec.ts": 180,
     "default:race-simulator.spec.ts": 240,
     "default:presence-two-rowers.spec.ts": 60,
-    "default:presence-offline.spec.ts": 60
+    "default:presence-offline.spec.ts": 60,
+    "default:dialog-visibility.spec.ts": 60
   }
 }

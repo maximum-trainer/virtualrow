@@ -165,6 +165,18 @@ describe('SessionSummary (issue #221, R4)', () => {
     expect(within(stats).queryByText('0')).toBeNull();
   });
 
+  // #1511 UX-03 FR3 — Escape and a click on the backdrop close it, as Done does.
+  it('closes on Escape and on a backdrop click, not on a click inside', async () => {
+    const onDone = vi.fn();
+    renderSummary({ onDone });
+    await fireEvent.click(document.querySelector('.session-summary-modal') as HTMLElement);
+    expect(onDone).not.toHaveBeenCalled();
+    await fireEvent.click(document.querySelector('.session-summary-backdrop') as HTMLElement);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onDone).toHaveBeenCalledTimes(2);
+  });
+
   it('offers Save to intervals.icu when signed in with samples (AC4.2)', () => {
     renderSummary();
     const save = screen.getByRole('button', { name: /save to intervals\.icu/i }) as HTMLButtonElement;

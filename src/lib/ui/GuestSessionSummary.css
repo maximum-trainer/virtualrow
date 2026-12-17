@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--layer-modal);
   padding: var(--space-lg);
 }
 
@@ -13,12 +13,13 @@
   background: var(--surface-primary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-panel);
-  padding: var(--space-xl);
+  --modal-pad: var(--space-xl);
+  padding: var(--modal-pad);
   max-width: 480px;
   width: 100%;
   /* Scroll rather than pushing its own actions off a short screen — on a
      landscape phone Row Again sat at y=425 in a 375px viewport (issue #195). */
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
   box-shadow: var(--shadow-modal);
   display: flex;
@@ -29,7 +30,7 @@
 /* Reclaim vertical space on short viewports before resorting to scrolling. */
 @media (max-height: 560px) {
   .guest-summary-modal {
-    padding: var(--space-md);
+    --modal-pad: var(--space-md);
     gap: var(--space-md);
   }
 
@@ -178,4 +179,26 @@
     background: var(--color-bg-secondary);
     border-color: var(--color-brand-hover);
   }
+}
+
+/* #1511 UX-03 FR2 — the title row and the actions stay in view while the
+   summary scrolls inside a short window. The negative offsets pull each one
+   over the modal's own padding so nothing scrolls past behind it. */
+.guest-summary-header {
+  position: sticky;
+  top: calc(-1 * var(--modal-pad));
+  margin-top: calc(-1 * var(--modal-pad));
+  padding-top: var(--modal-pad);
+  background: var(--surface-primary);
+  z-index: 1;
+}
+
+.guest-summary-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--modal-pad));
+  margin-bottom: calc(-1 * var(--modal-pad));
+  padding-bottom: var(--modal-pad);
+  padding-top: var(--space-sm);
+  background: var(--surface-primary);
+  z-index: 1;
 }
