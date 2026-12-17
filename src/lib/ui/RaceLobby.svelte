@@ -42,6 +42,8 @@
     lanesFor?: ((distanceM: number) => number) | undefined;
     /** #1403 FR6 — open another race (the one "Row it again" made, or the one announced). */
     onOpenRace?: ((raceId: string) => void) | undefined;
+    /** #1514 (UX-06) FR4 — back to my row's summary from the results, when it was rowed here. */
+    onMyRow?: (() => void) | null | undefined;
     /** #1431 (RR-15b) — open a regatta event (null: the event list page, to create one). */
     onOpenEvent?: ((eventId: string | null) => void) | undefined;
     /** #1432 (RR-15c) — where My races lives. */
@@ -61,7 +63,7 @@
     myPaceS500?: number | null | undefined;
   }
 
-  let { onSignIn, store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now(), onPractice, myPaceS500 = null }: Props =
+  let { onSignIn, store, signedIn, route, raceId, linkFor, defaultName, onRide, onPickRoute, lanesFor, onOpenRace, onMyRow = null, onOpenEvent, myRacesHref, appearance, birthYear = null, now = () => Date.now(), onPractice, myPaceS500 = null }: Props =
     $props();
 
   let kind = $state<RaceKind>('regatta');
@@ -437,7 +439,7 @@
         <p class="race-lobby-note" data-testid="race-abandoned">The host called this race off.</p>
       {/if}
       {#if showResults}
-        <RaceResults {store} onOpen={(id) => onOpenRace?.(id)} />
+        <RaceResults {store} onOpen={(id) => onOpenRace?.(id)} {onMyRow} />
       {/if}
     </div>
   {/if}

@@ -95,11 +95,13 @@
   // #1414 (RR-17) — the 🐛 panel's "Simulate a race": a race on the local
   // simulator over the picked route (or the first bundled one), then the lobby.
   const raceStore = sharedRaceStore();
+  /** #1514 (UX-06) FR3 — the summary's "Full results": the race's results table. */
+  const openRaceResults = (id: string) => void goto(`${base}/race?id=${encodeURIComponent(id)}`);
   const simulateRace = (settings: SimulatedRaceSettings) => {
     const route = routes.selectedRoute ?? routes.routes[0];
     if (!route) return;
     void startSimulatedRace(raceStore, settings, { id: route.id, name: route.name }).then((id) => {
-      if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+      if (id) openRaceResults(id);
     });
   };
   // Device connection, the loaded workout and the session lifecycle outlive
@@ -356,6 +358,11 @@
       onExit={() => ride.guestDone()}
       onSignIn={() => void auth.login()}
       isDemo={ride.completedSessionWasDemo}
+      race={ride.completedRace}
+      onFullResults={(id) => {
+        ride.guestDone();
+        openRaceResults(id);
+      }}
     />
   {/if}
 
@@ -381,6 +388,11 @@
       routeGeometrySource={routes.selectedRoute?.geometrySource}
       challengeStandingLine={standing ? formatChallengeStandingLine(standing) : null}
       laps={ride.completedLaps}
+      race={ride.completedRace}
+      onFullResults={(id) => {
+        ride.sessionDone();
+        openRaceResults(id);
+      }}
     />
   {/if}
 

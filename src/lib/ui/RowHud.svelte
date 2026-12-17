@@ -30,6 +30,7 @@
   import type { PresenceMark } from './presenceMark';
   import LiveRowersPanel from './LiveRowersPanel.svelte';
   import type { LiveRowerRow } from '../domain/liveRowerRows';
+  import { END_ROW_QUESTION } from './rowLeaveGuard';
   import './RowHud.css';
 
   interface Props {
@@ -109,6 +110,11 @@
     controlsLocked?: boolean;
     /** #1513 FR4 — End Workout asks this first (leaving a race marks the crew DNF). */
     endConfirm?: string | null;
+    /**
+     * #1514 (UX-06) FR5 — a link would leave the row screen mid-row: ask
+     * "End your row?" with Save, Discard and Keep rowing. Null, not asked.
+     */
+    leaveConfirm?: { onSave: () => void; onDiscard: () => void; onStay: () => void } | null;
   }
 
   let {
@@ -142,6 +148,7 @@
     race = null,
     controlsLocked = false,
     endConfirm = null,
+    leaveConfirm = null,
   }: Props = $props();
 
   let confirmingEnd = $state(false);
@@ -384,7 +391,14 @@
     </div>
 
     <div class="activity-controls">
-      {#if confirmingEnd && endConfirm}
+      {#if leaveConfirm}
+        <div class="activity-end-confirm" role="alertdialog" aria-label={END_ROW_QUESTION} data-testid="row-hud-leave-confirm">
+          <span>{END_ROW_QUESTION}</span>
+          <button class="btn btn-activity-control" type="button" onclick={leaveConfirm.onSave}>Save</button>
+          <button class="btn btn-activity-control btn-activity-control--danger" type="button" onclick={leaveConfirm.onDiscard}>Discard</button>
+          <button class="btn btn-activity-control btn-activity-control--subtle" type="button" onclick={leaveConfirm.onStay}>Keep rowing</button>
+        </div>
+      {:else if confirmingEnd && endConfirm}
         <!-- #1513 FR4 — leaving a race early marks the crew DNF: ask first. -->
         <div class="activity-end-confirm" role="alertdialog" aria-label={endConfirm} data-testid="row-hud-end-confirm">
           <span>{endConfirm}</span>

@@ -17,7 +17,7 @@
   import { onDestroy } from 'svelte';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
-  import { goto } from '$app/navigation';
+  import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
   import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
@@ -73,6 +73,8 @@
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
   import { raceRowPlan } from '$lib/ui/raceRowPlan';
+  import { raceRowRecord } from '$lib/ui/raceRowSummary';
+  import { shouldAskBeforeLeavingRow } from '$lib/ui/rowLeaveGuard';
   import { crewReady, demoHeldForRace, startCallStage, startCallWords, type StartCallStage } from '$lib/ui/raceStartCalls';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { raceCourseWidthM } from '$lib/ui/raceWater';
@@ -475,13 +477,47 @@
       serverNowMs: race.serverNowMs,
     }),
   );
-  // #1513 FR5 — after the finish banner: end the row as any row and show the results.
-  let raceAfterFinish = $state(false);
-  const endRowAndSeeResults = () => {
-    const id = race.race?.id;
-    ride.endWorkout();
-    if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+  // #1514 (UX-06) FR2 — a raced row ends through the normal end path (saved
+  // and offered for upload like a free row), carrying its result to the summary.
+  const raceRecord = $derived(raceLinked ? raceRowRecord(race.race, race.myResult) : null);
+  const endRow = () => {
+    if (raceRecord) ride.endRaceRow(raceRecord);
+    else ride.endWorkout();
   };
+  // #1513 FR5 — after the finish banner: end the row; the summary leads on to the results (#1514 FR3).
+  let raceAfterFinish = $state(false);
+  const endRowAndSeeResults = endRow;
+  // #1514 FR5 — any link away from /row mid-row asks "End your row?" first.
+  let leavingTo = $state<string | null>(null);
+  let leaveAllowed = false;
+  beforeNavigate((nav) => {
+    if (leaveAllowed || nav.type === 'leave' || !nav.to) return;
+    const ask = shouldAskBeforeLeavingRow({
+      sessionActive: session.sessionActive,
+      fromPath: page.url.pathname,
+      toPath: nav.to.url.pathname,
+      base,
+    });
+    if (!ask) return;
+    nav.cancel();
+    leavingTo = `${nav.to.url.pathname}${nav.to.url.search}${nav.to.url.hash}`;
+  });
+  const leaveRow = (end: () => void) => {
+    const target = leavingTo;
+    leavingTo = null;
+    leaveAllowed = true;
+    end();
+    if (target) void goto(target);
+  };
+  const leaveConfirm = $derived(
+    leavingTo
+      ? {
+          onSave: () => leaveRow(endRow),
+          onDiscard: () => leaveRow(() => ride.discardWorkout()),
+          onStay: () => (leavingTo = null),
+        }
+      : null,
+  );
   const remoteRowersSource = $derived(() =>
     raceLinked ? race.opponents() : drawnLiveRowers,
   );
@@ -725,7 +761,8 @@
             onPause={() => ride.pauseWorkout()}
             onResume={() => ride.resumeWorkout()}
             onReset={() => ride.resetWorkout()}
-            onEnd={() => ride.endWorkout()}
+            onEnd={endRow}
+            {leaveConfirm}
             race={racePlan.hud}
             controlsLocked={racePlan.controlsLocked}
             endConfirm={racePlan.endConfirm}

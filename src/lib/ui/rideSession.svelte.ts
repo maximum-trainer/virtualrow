@@ -20,6 +20,7 @@
 import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession, RaceSegment } from '../types/index';
+import type { RaceRowRecord } from './raceRowSummary';
 import type { RowReading } from '../domain/rowReading';
 import { restYawRad, restYawRecoveryRad } from '../domain/restBoatSpeed';
 import { bluetoothService } from '../adapters/bluetoothService';
@@ -235,6 +236,12 @@ export class RideSessionStore {
   completedSession = $state<WorkoutSession | null>(null);
   guestCompletedSession = $state<WorkoutSession | null>(null);
   completedSessionWasDemo = $state(false);
+  /** #1514 UX-06 FR3 — the race the finished row was, for the summary's Race block; null for a free row. */
+  completedRace = $state<RaceRowRecord | null>(null);
+  /** #1514 FR4 — the last race row finished on this device, so the results table can reopen its summary. */
+  #lastRaceRow = $state<{ readonly race: RaceRowRecord; readonly session: WorkoutSession; readonly wasDemo: boolean } | null>(null);
+  #endingRace: RaceRowRecord | null = null;
+  #discarding = false;
   /** #1145 — On-water mode: the scene's metres and the ghost race, never the log. */
   readonly #onWater = new OnWaterRide();
   /** #1145 FR2 — the HUD's "on-water estimate" label: the share of erg speed, or null in Erg mode. */
@@ -838,6 +845,9 @@ export class RideSessionStore {
    * mode in force when it started.
    */
   endWorkout(): void {
+    const race = this.#endingRace;
+    this.#endingRace = null;
+    this.completedRace = null;
     this.#clearFinishTimer();
     this.#finishing = false;
     this.finish = null;
@@ -857,7 +867,13 @@ export class RideSessionStore {
       this.#session.endDemo();
     }
 
-    if (!completed) return;
+    const discard = this.#discarding;
+    this.#discarding = false;
+    if (!completed || discard) return;
+    if (race) {
+      this.completedRace = race;
+      this.#lastRaceRow = { race, session: completed, wasDemo };
+    }
 
     // #1086 — fire-and-forget session-level telemetry; no-op when opted out
     // or when no API base URL is configured (guests and signed-in alike).
@@ -922,6 +938,36 @@ export class RideSessionStore {
     this.completedSession = completed;
   }
 
+  /**
+   * #1514 (UX-06) FR2 — end a race row through the normal end path (saved and
+   * offered for upload as a free row is), keeping its result for the summary.
+   */
+  endRaceRow(race: RaceRowRecord): void {
+    this.#endingRace = race;
+    this.endWorkout();
+  }
+
+  /** #1514 (UX-06) FR5 — "Discard": end the row, keep nothing and show no summary. */
+  discardWorkout(): void {
+    this.#discarding = true;
+    this.endWorkout();
+  }
+
+  /** #1514 FR4 — is this race's row the one finished on this device? */
+  hasRaceRow(raceId: string): boolean {
+    return this.#lastRaceRow?.race.raceId === raceId;
+  }
+
+  /** #1514 FR4 — open that row's summary again. It was saved when it ended, so nothing is saved twice. */
+  reopenRaceRow(raceId: string): void {
+    const last = this.#lastRaceRow;
+    if (!last || last.race.raceId !== raceId || this.#session.sessionActive) return;
+    this.completedRace = last.race;
+    this.completedSessionWasDemo = last.wasDemo;
+    if (last.session.isGuest) this.guestCompletedSession = last.session;
+    else this.completedSession = last.session;
+  }
+
   /** Record that the signed-in row reached intervals.icu (App `handleSessionSaved`, AC6.2). */
   sessionSaved(activityId: string): void {
     const completed = this.completedSession;
@@ -933,6 +979,7 @@ export class RideSessionStore {
   /** Dismiss the signed-in summary (App `handleSessionDone`); the shell is already on Routes. */
   sessionDone(): void {
     this.completedSession = null;
+    this.completedRace = null;
     this.completedProgress = null;
     this.challengeInProgress = null;
   }
@@ -940,6 +987,7 @@ export class RideSessionStore {
   /** Dismiss the guest summary (App `handleGuestRowAgain` / `handleGuestExit`). */
   guestDone(): void {
     this.guestCompletedSession = null;
+    this.completedRace = null;
   }
 
   /** #1145 — the boat's on-water metres for the ghost gap (the frame keeps the odometer current). */

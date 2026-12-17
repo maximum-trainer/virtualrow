@@ -10,6 +10,7 @@
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
+  import { getRideSession } from '$lib/ui/rideSessionContext';
   import { raceLanesFor } from '$lib/ui/raceWater';
   import { CrewPreferenceStore } from '$lib/ui/useCrewPreference.svelte';
   import { RowerAppearanceStore } from '$lib/ui/useRowerAppearance.svelte';
@@ -30,6 +31,9 @@
   const session = getSessionStore();
   const store = sharedRaceStore();
   const raceId = $derived(page.url.searchParams.get('id'));
+  // #1514 (UX-06) FR4 — "My row": this race's row, when it was rowed on this device.
+  const rideSession = getRideSession();
+  const myRow = $derived(raceId && rideSession.hasRaceRow(raceId) ? () => rideSession.reopenRaceRow(raceId) : null);
   // #1407 (RR-10) FR5 — the others see my kit, crew and boat, as on the row screen.
   const crewPreference = new CrewPreferenceStore();
   const rowerAppearance = new RowerAppearanceStore();
@@ -102,6 +106,7 @@
   onRide={ride}
   onPickRoute={() => void goto(`${base}/search?pick=race`)}
   lanesFor={(d) => raceLanesFor(routes.selectedRoute, routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] : null, d)}
+  onMyRow={myRow}
   onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
   myRacesHref={`${base}/race/mine`}
   onOpenEvent={(id) => void goto(id ? `${base}/race/event?id=${encodeURIComponent(id)}` : `${base}/race/event`)}

@@ -139,3 +139,21 @@ describe('GuestSessionSummary — the row itself (#337)', () => {
     expect(onExit).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('GuestSessionSummary — a race row (#1514 UX-06 FR3)', () => {
+  it('opens with the Race block in the guest summary\'s own tiles, and "Full results"', async () => {
+    const onFullResults = vi.fn();
+    render(GuestSessionSummary, {
+      session: makeSession(),
+      onRowAgain: vi.fn(),
+      onExit: vi.fn(),
+      race: { raceId: 'race-7', kind: 'regatta', distanceM: 500, place: 3, of: 6, finishSeconds: 101.34, gapSeconds: 4.21 },
+      onFullResults,
+    });
+    const block = screen.getByTestId('session-summary-race');
+    expect(within(block).getByTestId('session-summary-race-place').className).toBe('guest-stat');
+    expect(within(block).getByText('3rd of 6')).toBeTruthy();
+    await fireEvent.click(within(block).getByRole('button', { name: 'Full results' }));
+    expect(onFullResults).toHaveBeenCalledWith('race-7');
+  });
+});
