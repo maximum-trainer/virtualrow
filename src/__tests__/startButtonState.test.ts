@@ -30,4 +30,14 @@ describe('startButtonState', () => {
       }
     }
   });
+
+  // #1510 UX-02 FR2 — entered in a race, the button takes the rower to the start.
+  it('reads "Go to the start line" in a race once the machine is connected', () => {
+    const s = startButtonState({ rowerConnected: true, hrConnected: true, rowerLabel: 'PM5', inRace: true });
+    expect(s.label).toBe('▶ Go to the start line');
+    expect(s.disabled).toBe(false);
+    const off = startButtonState({ rowerConnected: false, hrConnected: true, rowerLabel: 'PM5', inRace: true });
+    expect(off.label).toBe('⚠ Connect PM5 First');
+    expect(off.disabled).toBe(true);
+  });
 });
