@@ -624,7 +624,13 @@
                etc.) still find it, while the overlay carries the user-facing
                message and the back link. -->
           {#if canvasBackend === 'unavailable'}
-            <div class="activity-webgpu-unsupported-overlay">
+            <!-- #1514 FR5: the "WebGPU required" screen's own way out leaves without asking. -->
+            <div
+              class="activity-webgpu-unsupported-overlay"
+              onclickcapture={(e) => {
+                if (e.target instanceof Element && e.target.closest('a')) leaveAllowed = true;
+              }}
+            >
               <WebGpuUnsupported backHref={base + '/'} />
             </div>
           {/if}
