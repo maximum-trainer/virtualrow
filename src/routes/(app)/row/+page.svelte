@@ -568,11 +568,9 @@
   });
 </script>
 
-<svelte:head>
-  <title>VirtualRow — Row</title>
-</svelte:head>
-
 <main class="app-main">
+  <!-- #1520 (UX-12) FR5 — the page's one h1. -->
+  <h1 class="sr-only">Rowing</h1>
   {#if session.sessionActive && ride.currentSession}
     <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}">
       <div class="activity-screen">

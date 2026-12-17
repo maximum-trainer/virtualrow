@@ -32,7 +32,6 @@
   import './ProgressPage.css';
 
   interface Props {
-    backHref: string;
     /** Test seams; the defaults are the real stores and services. */
     loadSummaries?: (userId: string) => WorkoutSummary[];
     fetchCalendar?: (athleteId: string, oldest: Date, newest: Date) => Effect.Effect<CalendarRange, CalendarFetchError>;
@@ -45,7 +44,6 @@
   const rankings = new RankingsService({ getAccessToken: () => authService.getAccessToken() });
 
   let {
-    backHref,
     loadSummaries = defaultLoadSummaries,
     fetchCalendar = (athleteId, oldest, newest) => intervalsIcuCalendarService.fetchRange(calendarAuth, athleteId, oldest, newest),
     loadJourney = loadThamesJourney,
@@ -118,9 +116,8 @@
   });
 </script>
 
-<section class="progress-page" data-testid="progress-page" aria-labelledby="progress-heading">
+<main class="progress-page" data-testid="progress-page" aria-labelledby="progress-heading">
   <header class="progress-page__header">
-    <a class="progress-page__back" href={backHref}>← Back</a>
     <h1 id="progress-heading">Progress</h1>
   </header>
 
@@ -246,4 +243,4 @@
       {/if}
     </section>
   {/if}
-</section>
+</main>

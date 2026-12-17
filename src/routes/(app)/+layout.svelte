@@ -19,6 +19,7 @@
   import { page } from '$app/state';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
+  import { appViewFor, pageTitleFor } from '$lib/ui/appView';
   import '../../index.css';
   import '../../App.css';
   import { startTelemetry } from '$lib/utils/telemetryBoot';
@@ -310,16 +311,8 @@
     { view: 'race', label: 'Race', href: `${base}/race` },
   ] as const;
 
-  const view = $derived.by(() => {
-    const path = page.url.pathname;
-    if (path === `${base}/row` || path === `${base}/row/`) return 'workout';
-    if (path === `${base}/search` || path === `${base}/search/`) return 'route-search';
-    if (path === `${base}/challenges` || path === `${base}/challenges/`) return 'challenges';
-    if (path === `${base}/profile` || path === `${base}/profile/`) return 'profile';
-    if (path === `${base}/progress` || path === `${base}/progress/`) return 'progress';
-    if (path === `${base}/race` || path === `${base}/race/`) return 'race';
-    return 'routes';
-  });
+  // #1520 (UX-12) FR2 — any path under /race lights Race (see appView.ts).
+  const view = $derived(appViewFor(page.url.pathname, base));
 
   const isWorkoutActive = $derived(view === 'workout');
 
@@ -337,7 +330,8 @@
 </script>
 
 <svelte:head>
-  <title>VirtualRow</title>
+  <!-- #1520 (UX-12) FR1 — every page: "<Page> · VirtualRow". -->
+  <title>{pageTitleFor(page.url.pathname, base)}</title>
 </svelte:head>
 
 <div class="app-container">
@@ -424,7 +418,8 @@
 
   <header class="app-header{isWorkoutActive ? ' app-header--rowing' : ''}">
     <div class="header-content">
-      <h1 class="app-title">VirtualRow</h1>
+      <!-- #1520 FR5 — the brand is not a heading: each page has its own h1. -->
+      <p class="app-title">VirtualRow</p>
 
       <!-- The nav stands down during a workout, as the device bar does
            (issue #219, AC8.4). -->

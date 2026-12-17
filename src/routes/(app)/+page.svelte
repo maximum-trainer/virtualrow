@@ -164,6 +164,8 @@
 </aside>
 
 <main class="app-main">
+  <!-- #1520 (UX-12) FR5 — the page's one h1. -->
+  <h1 class="sr-only">Row</h1>
   {#if !routes.selectedRoute}
     <!-- #955 FR11 — signed-in athletes land with no route pre-selected; the
          "Pick a route" CTA routes to `/search`. -->

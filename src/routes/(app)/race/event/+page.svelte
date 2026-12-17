@@ -31,4 +31,5 @@
   onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
   onCreated={(id) => void goto(`${base}/race/event?id=${encodeURIComponent(id)}`, { replaceState: true })}
   onPickRoute={() => void goto(`${base}/search`)}
+  raceHref={`${base}/race`}
 />

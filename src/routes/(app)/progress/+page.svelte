@@ -3,8 +3,8 @@
   Thames journey and the saved-row history. Thin shell over ProgressPage.
 -->
 <script lang="ts">
-  import { base } from '$app/paths';
   import ProgressPage from '$lib/ui/ProgressPage.svelte';
 </script>
 
-<ProgressPage backHref={`${base}/`} />
+<!-- #1520 (UX-12) FR3 — a top-level tab: no back link. -->
+<ProgressPage />

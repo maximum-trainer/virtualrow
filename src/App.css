@@ -1115,24 +1115,6 @@ body {
   margin: 0;
 }
 
-.btn-back-to-row {
-  min-height: 44px;
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  border-radius: var(--radius-control);
-  padding: var(--space-sm) var(--space-md);
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .btn-back-to-row:hover {
-    background: var(--color-bg-secondary);
-    border-color: var(--color-border-hover);
-  }
-}
-
 .route-search-section {
   background: var(--color-bg-card);
   border: 1px solid var(--color-border);

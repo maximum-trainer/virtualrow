@@ -106,10 +106,10 @@
   }
 </script>
 
-<section class="profile-page" data-testid="profile-page" aria-labelledby="profile-heading">
+<main class="profile-page" data-testid="profile-page" aria-labelledby="profile-heading">
   <header class="profile-page__header">
     <a class="profile-page__back" href={backHref}>← Back to Row</a>
-    <h1 id="profile-heading" class="profile-page__title">Profile</h1>
+    <h1 id="profile-heading" class="profile-page__title">Preferences</h1>
     <!-- #1144: PBs, calendar and the Thames journey live on their own page. -->
     <a class="profile-page__progress" data-testid="profile-progress-link" href={`${backHref.replace(/\/$/, '')}/progress`}>Your progress →</a>
   </header>
@@ -267,4 +267,4 @@
       Units, default route and other preferences will land here.
     </p>
   </section>
-</section>
+</main>

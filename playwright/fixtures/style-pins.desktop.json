@@ -184,20 +184,6 @@
       "letterSpacing": "normal",
       "textTransform": "none"
     },
-    ".btn-back-to-row": {
-      "backgroundColor": "rgb(255, 255, 255)",
-      "backgroundImage": "none",
-      "color": "rgb(51, 51, 51)",
-      "borderRadius": "4px",
-      "borderColor": "rgb(221, 221, 221)",
-      "borderWidth": "1px",
-      "boxShadow": "none",
-      "fontFamily": "-apple-system, system-ui, segoe ui, roboto, sans-serif",
-      "fontSize": "14.4px",
-      "fontWeight": "500",
-      "letterSpacing": "normal",
-      "textTransform": "none"
-    },
     ".routes-list": {
       "backgroundColor": "rgb(255, 255, 255)",
       "backgroundImage": "none",

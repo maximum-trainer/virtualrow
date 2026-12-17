@@ -83,3 +83,14 @@ describe('MyRaces.svelte (#1432)', () => {
     await vi.waitFor(() => expect(refused.getByTestId('my-races-error').textContent).toBe('Sign in with intervals.icu to race.'));
   });
 });
+
+describe('MyRaces.svelte — navigation (#1520 UX-12 FR3/FR5)', () => {
+  it('has "← Race" at the top, one main and one h1', () => {
+    const v = render(MyRaces, { client: null, signedIn: true, onOpenRace: vi.fn(), raceHref: '/virtualrow/app/race' });
+    const back = v.getByTestId('back-to-race');
+    expect(back.textContent).toBe('← Race');
+    expect(back.getAttribute('href')).toBe('/virtualrow/app/race');
+    expect(v.container.querySelectorAll('main')).toHaveLength(1);
+    expect(v.container.querySelectorAll('h1')).toHaveLength(1);
+  });
+});
