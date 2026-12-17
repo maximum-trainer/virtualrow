@@ -61,17 +61,22 @@ const signIn = async (page: Page): Promise<string> => {
 
 /**
  * Pick a route on the Routes screen: the first one in the account's library,
- * or else the first rownative course in view (imported by the click). Returns
- * its title and leaves the page on the Row screen with the route selected.
+ * or else import rownative course 142 (Head of the Charles) by its ID, as a
+ * rower would with "Add a rownative course" (the import stays in the dev
+ * library, so later runs skip it). Returns its title and leaves the page on
+ * the Row screen with the route selected.
  */
 const pickRoute = async (page: Page): Promise<string> => {
   await page.goto('./search');
   const own = page.getByTestId('route-item-title');
-  const rownative = page.getByTestId('route-item-rownative');
-  await expect(own.or(rownative).first()).toBeVisible({ timeout: 60_000 });
+  const importBox = page.getByLabel('Rownative course ID or link');
+  await expect(own.or(importBox).first()).toBeVisible({ timeout: 60_000 });
+  // The library loads after the screen: give it a moment before importing.
+  await own.first().waitFor({ timeout: 5_000 }).catch(() => undefined);
   if ((await own.count()) === 0) {
-    await rownative.first().click();
-    await expect(own.first()).toBeVisible({ timeout: 60_000 });
+    await importBox.fill('142');
+    await importBox.press('Enter');
+    await expect(own.first()).toBeVisible({ timeout: 120_000 });
   }
   const title = (await own.first().innerText()).trim();
   await own.first().click();
