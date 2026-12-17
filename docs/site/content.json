@@ -86,7 +86,7 @@
         "backedBy": [
           "src/lib/domain/race.ts#export const MAX_LANES",
           "src/lib/domain/race.ts#export const MAX_HEAD_ENTRIES",
-          "src/lib/ui/RaceLobby.svelte#Copy race link",
+          "src/lib/ui/RaceLobby.svelte#race-copy-link",
           "src/lib/ui/RaceHud.svelte#Attention…",
           "src/lib/ui/RaceResults.svelte#Results",
           "src/lib/ui/GhostPicker.svelte#ghost"
@@ -148,7 +148,7 @@
         "title": "Share the link",
         "body": "Send the race link to your crew. Everyone signs in, joins the lobby and says when they are ready.",
         "backedBy": [
-          "src/lib/ui/RaceLobby.svelte#Copy race link"
+          "src/lib/ui/RaceLobby.svelte#race-copy-link"
         ]
       },
       {
