@@ -88,7 +88,8 @@ const signIn = async (page: Page): Promise<string> => {
  * or else import a rownative course (61) by its ID, as a rower would with
  * "Add a rownative course" (the import stays in the dev
  * library, so later runs skip it). Returns its title and leaves the page on
- * the Row screen with the route selected.
+ * the Row screen with the route selected (no reload after an import: the
+ * library is in memory only).
  */
 const pickRoute = async (page: Page): Promise<string> => {
   await page.goto('./search');
@@ -102,11 +103,13 @@ const pickRoute = async (page: Page): Promise<string> => {
     // picker hides and deselects (#955 FR10/FR11; laptop runs 17-18 Dec).
     await importBox.fill(IMPORT_COURSE_ID);
     await importBox.press('Enter');
-    // A finished import selects the course and jumps to the Row screen; come
-    // back and pick it from the library like any other route.
+    // A finished import selects the course and jumps to the Row screen. The
+    // library lives in memory only (routeService), so a reload would lose it:
+    // stay in the app and take the selection the import made.
     await page.waitForURL((url) => !url.pathname.endsWith('/search') && !url.pathname.endsWith('/search/'), { timeout: 120_000 });
-    await page.goto('./search');
-    await expect(own.first()).toBeVisible({ timeout: 60_000 });
+    const heading = page.locator('.route-map-info-overlay h2');
+    await expect(heading).toBeVisible({ timeout: 60_000 });
+    return (await heading.innerText()).trim();
   }
   const title = (await own.first().innerText()).trim();
   await own.first().click();
