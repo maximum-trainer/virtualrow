@@ -19,6 +19,7 @@ import type { SceneryProfile } from '../../adapters/routeEnrichmentService';
 import type { ShoreBiome } from '../../scenery/biomeMap';
 import type { WaterDetectionSummary } from './waterDetectionSummary';
 import type { Season } from '../../scenery/vegetationPalette';
+import type { GrabbedFrame } from './frameGrab';
 import type { WaterState } from '../../domain/waterState';
 import type { CrewPalette } from '../plan/crewPalette';
 import type { RideFrame } from './rideFrame';
@@ -335,6 +336,10 @@ export interface RideSceneHandle {
   setWaterState(state: unknown): void;
   /** #733 VP-15 — the HUD's covered area changed; reframe on the next frame. */
   setViewportInsets(insets: unknown): void;
+  /** #1578 — draw a frame now and copy it out for the row's screenshot. */
+  captureFrame(): Promise<GrabbedFrame | null>;
+  /** #1578 — settles once a grab in flight has been read, so dispose can wait for it; null when none is. */
+  captureSettled(): Promise<void> | null;
   /**
    * #737 VP-19 FR6 — the page is visible again after being hidden. The next
    * frame restarts the simulation clocks (stroke, wake, fleet, distance

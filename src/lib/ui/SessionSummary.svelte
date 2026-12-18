@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import type { ActivitySample, GeometrySource, WorkoutSession } from '../types/index';
-  import { Either } from 'effect';
+  import { Effect, Either } from 'effect';
   import { runEither } from '../entry/runEffect';
   import { getAuth } from './authContext';
   import { getServices } from './servicesContext';
@@ -41,9 +41,10 @@
   import { crashReporterService } from '../adapters/crashReporterService';
   import { onDestroy, onMount } from 'svelte';
   import { stravaPushPreferenceStore, type StravaPushPreferenceStore } from '../adapters/stravaPushPreferenceStore';
-  import type { StravaPushAuth, StravaPushed, StravaPushError } from '../adapters/stravaPushService';
-  import type { Effect } from 'effect';
-  import { sharedStravaAuth, sharedStravaPush, sharedStravaPushSync } from './sharedStrava';
+  import type { StravaPushAuth, StravaPushed, StravaPushError, StravaPushOptions } from '../adapters/stravaPushService';
+  import { stravaDescription, type SessionMediaClient } from '../adapters/sessionMediaClient';
+  import { rowScreenshotFor } from './rowScreenshot';
+  import { sharedSessionMedia, sharedStravaAuth, sharedStravaPush, sharedStravaPushSync } from './sharedStrava';
   import './SessionSummary.css';
 
   interface Props {
@@ -102,8 +103,17 @@
     stravaAuth?: StravaPushAuth;
     /** #417 — the upload itself. Tests pass a stub. */
     stravaPush?: {
-      push: (session: WorkoutSession, bytes: Uint8Array, auth: StravaPushAuth) => Effect.Effect<StravaPushed, StravaPushError>;
+      push: (
+        session: WorkoutSession,
+        bytes: Uint8Array,
+        auth: StravaPushAuth,
+        options?: StravaPushOptions,
+      ) => Effect.Effect<StravaPushed, StravaPushError>;
     };
+    /** #1578 — the end-of-row screenshot for this row, if one was grabbed. */
+    screenshotFor?: (sessionId: string) => Promise<Blob | null>;
+    /** #1578 — keeps the screenshot and answers its public link. */
+    sessionMedia?: SessionMediaClient;
     /**
      * #1170 FR1 — subscribe to persistence failures emitted by the local
      * workout store. Defaults to the module singleton; tests swap in a
@@ -142,6 +152,8 @@
     syncStravaPreference = () => sharedStravaPushSync()?.sync() ?? Promise.resolve(),
     stravaAuth = sharedStravaAuth(),
     stravaPush = sharedStravaPush(),
+    screenshotFor = rowScreenshotFor,
+    sessionMedia = sharedSessionMedia(),
     subscribeSaveFailures = defaultOnSaveFailure,
     retrySave = defaultSaveCompletedSession,
     reportCrash = (input) => {
@@ -259,7 +271,11 @@
   async function pushToStrava(): Promise<void> {
     stravaStatus = { phase: 'pushing' };
     const bytes = await encode(session);
-    const outcome = await runEither(stravaPush.push(session, bytes, stravaAuth));
+    // #1578 — Strava's API takes no photos, so the finish screenshot goes
+    // up to VirtualRow and the description links it. No screenshot, no link.
+    const shot = await screenshotFor(session.id).catch(() => null);
+    const shotUrl = shot ? await Effect.runPromise(sessionMedia.upload(session.id, shot)) : null;
+    const outcome = await runEither(stravaPush.push(session, bytes, stravaAuth, { description: stravaDescription(shotUrl) }));
     if (Either.isRight(outcome)) {
       stravaStatus = { phase: 'pushed', url: outcome.right.activityUrl, result: outcome.right.status };
     } else if (outcome.left._tag === 'StravaNotLinked') {

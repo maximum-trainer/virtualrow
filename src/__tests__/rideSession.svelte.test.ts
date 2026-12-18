@@ -17,6 +17,8 @@ const progress = vi.hoisted(() => ({
   progressForFinishedRow: vi.fn(async () => ({ improved: [] as unknown[], unlocked: [] as unknown[] })),
 }));
 vi.mock('../lib/ui/progressOnFinish', () => progress);
+const screenshot = vi.hoisted(() => ({ captureRowScreenshot: vi.fn() }));
+vi.mock('../lib/ui/rowScreenshot', () => screenshot);
 
 import { RideSessionStore, FINISH_BANNER_MS } from '../lib/ui/rideSession.svelte';
 import type {
@@ -667,6 +669,20 @@ describe('RideSessionStore', () => {
     ride.endWorkout();
     expect(session.endDemo).toHaveBeenCalledTimes(1);
     expect(ride.completedSessionWasDemo).toBe(true);
+  });
+
+  it('#1578 — a real row grabs its finish screenshot as it ends; a demo row does not', () => {
+    screenshot.captureRowScreenshot.mockClear();
+    const real = setup();
+    real.ride.endWorkout();
+    expect(screenshot.captureRowScreenshot).toHaveBeenCalledTimes(1);
+    expect(screenshot.captureRowScreenshot.mock.calls[0]?.[0]).toBe(real.ride.completedSession?.id);
+
+    screenshot.captureRowScreenshot.mockClear();
+    const demo = setup();
+    demo.session.isDemoMode = true;
+    demo.ride.endWorkout();
+    expect(screenshot.captureRowScreenshot).not.toHaveBeenCalled();
   });
 
   it('#1522 (UX-14) — a real row does not touch the device panel', () => {

@@ -18,7 +18,8 @@
   import type { C2PushPreferenceStore } from '../../lib/adapters/c2PushPreferenceStore';
   import type { C2AuthService } from '../../lib/adapters/c2AuthService';
   import type { C2PushResult } from '../../lib/adapters/c2PushService';
-  import type { StravaPushAuth, StravaPushed, StravaPushError } from '../../lib/adapters/stravaPushService';
+  import type { StravaPushAuth, StravaPushed, StravaPushError, StravaPushOptions } from '../../lib/adapters/stravaPushService';
+  import type { SessionMediaClient } from '../../lib/adapters/sessionMediaClient';
   import type {
     WorkoutStoreSaveFailure,
     onSaveFailure,
@@ -51,8 +52,15 @@
     syncStravaPreference?: () => Promise<void>;
     stravaAuth?: StravaPushAuth;
     stravaPush?: {
-      push: (session: WorkoutSession, bytes: Uint8Array, auth: StravaPushAuth) => Effect.Effect<StravaPushed, StravaPushError>;
+      push: (
+        session: WorkoutSession,
+        bytes: Uint8Array,
+        auth: StravaPushAuth,
+        options?: StravaPushOptions,
+      ) => Effect.Effect<StravaPushed, StravaPushError>;
     };
+    screenshotFor?: (sessionId: string) => Promise<Blob | null>;
+    sessionMedia?: SessionMediaClient;
     /** #1170 — storage-save-failure wiring. */
     subscribeSaveFailures?: typeof onSaveFailure;
     retrySave?: typeof saveCompletedSession;
@@ -80,6 +88,8 @@
     syncStravaPreference = () => Promise.resolve(),
     stravaAuth,
     stravaPush,
+    screenshotFor = () => Promise.resolve(null),
+    sessionMedia,
     subscribeSaveFailures,
     retrySave,
     reportCrash,
@@ -120,6 +130,8 @@
   {syncStravaPreference}
   {stravaAuth}
   {stravaPush}
+  {screenshotFor}
+  {sessionMedia}
   subscribeSaveFailures={subscribeSaveFailures}
   retrySave={retrySave}
   reportCrash={reportCrash}

@@ -10,6 +10,7 @@ import { getTopRoutes } from './topRoutes';
 import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
 import { handleC2Proxy } from './c2Proxy';
 import { handleStravaProxy } from './stravaProxy';
+import { MEDIA_GET_ROUTE, MEDIA_UPLOAD_ROUTE, getMedia, putSessionMedia, runMediaRetention } from './media';
 import { getPresenceCounts } from './presence/counts';
 import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
@@ -324,6 +325,25 @@ export function createHandler(deps: HandlerDeps) {
       });
     }
 
+    // #1578 — end-of-row screenshots: the athlete uploads one per row, and
+    // the public link goes in the Strava activity's description.
+    const mediaGet = MEDIA_GET_ROUTE.exec(url.pathname);
+    if (mediaGet?.[1]) {
+      if (request.method !== 'GET') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET' } });
+      return getMedia(env.DB, mediaGet[1]);
+    }
+    const mediaPut = MEDIA_UPLOAD_ROUTE.exec(url.pathname);
+    if (mediaPut?.[1]) {
+      if (request.method !== 'PUT') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'PUT, OPTIONS' } });
+      }
+      const athlete = await verify(request);
+      if (!athlete) return Response.json({ error: 'unauthorized' }, { status: 401 });
+      const now = deps.now();
+      const userId = await upsertUser(env.DB, athlete, now);
+      return putSessionMedia(env.DB, userId, mediaPut[1], request, url.origin, now);
+    }
+
     // #417 — Strava OAuth + upload proxy, same pattern as /proxy/c2/*: the
     // secret is injected here; uploads carry the athlete's Strava bearer.
     if (url.pathname.startsWith('/proxy/strava/')) {
@@ -420,6 +440,7 @@ export function createHandler(deps: HandlerDeps) {
     async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
       await runRetention(env.DB, deps.now());
       await runGameSessionsRetention(env.DB, deps.now());
+      await runMediaRetention(env.DB, deps.now());
     },
   } satisfies ExportedHandler<Env>;
 }

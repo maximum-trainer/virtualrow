@@ -10,6 +10,7 @@ import { createProfileApiClient } from '../adapters/profileApiClient';
 import { awaitAccessToken } from '../adapters/profileSync';
 import { getStravaAuthService, type StravaAuthService } from '../adapters/stravaAuthService';
 import { StravaPushService } from '../adapters/stravaPushService';
+import { createSessionMediaClient, type SessionMediaClient } from '../adapters/sessionMediaClient';
 import { STRAVA_PUSH_ENABLED_KEY, stravaPushPreferenceStore } from '../adapters/stravaPushPreferenceStore';
 
 const browserStorage = (): Pick<Storage, 'getItem' | 'setItem'> | null => {
@@ -45,4 +46,14 @@ export const sharedStravaPushSync = (): PresenceOptInSync | null => {
       : null;
   }
   return pushSync;
+};
+
+let mediaClient: SessionMediaClient | null = null;
+
+/** #1578 — uploads the row's screenshot so the Strava description can link it. */
+export const sharedSessionMedia = (): SessionMediaClient => {
+  if (!mediaClient) {
+    mediaClient = createSessionMediaClient({ baseUrl: readApiBaseUrl(), getToken: () => awaitAccessToken(authService) });
+  }
+  return mediaClient;
 };
