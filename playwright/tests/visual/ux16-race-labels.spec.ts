@@ -5,7 +5,8 @@
 // notice, the race standings and the minimap card, and asserts:
 //   FR1 no label box intersects any of those boxes,
 //   FR2 no place caption while the start is called ("Attention").
-// Shots of the frames with a caption showing go to UX16_OUT
+// The spec drives a frame per animation frame (test mode does not free-run
+// the engine), so the boats really move. Shots of the frames with a caption showing go to UX16_OUT
 // (default tmp/ux16-shots/, ignored by git).
 //
 // It needs a hardware WebGPU adapter and skips without one. Run it with
@@ -78,7 +79,7 @@ const overlaps = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.rig
 
 for (const camera of ['chase', 'side'] as const) {
   test(`#1524 (UX-16) boat labels stay clear of the HUD in a race (${camera} camera, 1024 x 768)`, async ({ page }) => {
-    test.setTimeout(420_000);
+    test.setTimeout(720_000);
     const out = path.join(OUT, camera);
     fs.mkdirSync(out, { recursive: true });
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -104,13 +105,24 @@ for (const camera of ['chase', 'side'] as const) {
     await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
     const outcome = await waitForRideOutcome(page, 90_000);
     test.skip(outcome !== 'ready', 'needs a hardware WebGPU adapter (laptop GPU check)');
+    // Test mode does not free-run the render loop: draw a frame on every
+    // animation frame (as webgpu-frame-pacing.spec does), so the boats, our
+    // own included, move and the labels follow them as they do for a rower.
+    await page.evaluate(() => {
+      const w = window as unknown as { __ROWER3D_FORCE_RENDER?: () => void };
+      const tick = () => {
+        w.__ROWER3D_FORCE_RENDER?.();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
 
     const samples: Sample[] = [];
     const clashes: string[] = [];
     let captionShots = 0;
     const started = Date.now();
-    // Sample once a second for up to 4 minutes or until the finish banner shows.
-    while (Date.now() - started < 240_000) {
+    // Sample once a second until the finish banner shows (a 2 km race, ~8 minutes at most).
+    while (Date.now() - started < 600_000) {
       const s = await sample(page, Math.round((Date.now() - started) / 1000));
       samples.push(s);
       for (const l of s.labels) for (const h of s.hud) if (overlaps(l, h)) clashes.push(`t=${s.t}s ${l.kind} "${l.text}" over ${h.kind} "${h.text}"`);
@@ -120,7 +132,7 @@ for (const camera of ['chase', 'side'] as const) {
         captionShots += 1;
         await page.screenshot({ path: path.join(out, `caption-${String(s.t).padStart(3, '0')}s.jpg`), type: 'jpeg', quality: 72 });
       }
-      if (s.t % 20 === 0) await page.screenshot({ path: path.join(out, `t-${String(s.t).padStart(3, '0')}s.jpg`), type: 'jpeg', quality: 72 });
+      if (s.t % 30 === 0) await page.screenshot({ path: path.join(out, `t-${String(s.t).padStart(3, '0')}s.jpg`), type: 'jpeg', quality: 72 });
       if (await page.getByTestId('finish-banner').isVisible()) break;
       await page.waitForTimeout(1000);
     }
@@ -129,6 +141,9 @@ for (const camera of ['chase', 'side'] as const) {
     const withCaption = samples.filter((s) => s.hud.some((h) => h.kind === 'place-caption')).length;
     console.log(`[ux16 ${camera}] samples=${samples.length} withLabels=${withLabels} withCaption=${withCaption} clashes=${clashes.length}`);
     expect(withLabels, 'boat labels were drawn during the race').toBeGreaterThan(0);
+    // The labels follow moving boats: their gaps change over the race.
+    const gaps = new Set(samples.flatMap((s) => s.labels.map((l) => l.text)));
+    expect(gaps.size, `label texts seen: ${[...gaps].slice(0, 8).join(', ')}`).toBeGreaterThan(5);
     expect(clashes, clashes.slice(0, 10).join('\n')).toEqual([]);
   });
 }
