@@ -16,15 +16,18 @@ const landscape = (elevation: LandscapeSource, landCover: LandscapeSource, built
 describe('LandscapeAttribution', () => {
   it('credits OSM and the elevation source while their layers are in use', () => {
     render(LandscapeAttribution, { landscape: landscape('network', 'cache', 'unavailable') });
-    const text = screen.getByTestId('landscape-attribution').textContent ?? '';
-    expect(text).toContain('© OpenStreetMap contributors');
-    expect(text).toContain('Copernicus DEM');
+    const el = screen.getByTestId('landscape-attribution');
+    // #1524 (UX-16) FR4 — one short line, the full credits in its title.
+    expect(el.textContent).toBe('© OSM · Copernicus');
+    expect(el.getAttribute('title')).toContain('© OpenStreetMap contributors');
+    expect(el.getAttribute('title')).toContain('Copernicus DEM');
   });
 
   it('credits only OSM when the terrain is unavailable', () => {
     render(LandscapeAttribution, { landscape: landscape('unavailable', 'unavailable', 'network') });
-    const text = screen.getByTestId('landscape-attribution').textContent ?? '';
-    expect(text).toBe('© OpenStreetMap contributors');
+    const el = screen.getByTestId('landscape-attribution');
+    expect(el.textContent).toBe('© OSM');
+    expect(el.getAttribute('title')).toBe('© OpenStreetMap contributors');
   });
 
   it('shows nothing while every layer is unavailable, or before any landscape', () => {

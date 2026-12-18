@@ -32,11 +32,12 @@ test('browser back and forward step through the top-level routes', async ({ page
   await expect(page).toHaveURL(/\/virtualrow\/app\/challenges\/?$/);
 });
 
-test('the "Back to Row" button on /search pushes history so forward returns', async ({ page }) => {
+// #1520 (UX-12) FR3 — Routes is a top-level tab with no back link: the Row tab leads home.
+test('the Row tab on /search pushes history so forward returns', async ({ page }) => {
   await page.goto('./search');
   await expect(page).toHaveURL(/\/virtualrow\/app\/search\/?$/);
 
-  await page.locator('.btn-back-to-row').click();
+  await page.locator('nav.app-nav').locator('.nav-tab', { hasText: /^Row$/ }).click();
   await expect(page).toHaveURL(/\/virtualrow\/app\/?$/);
 
   await page.goBack();

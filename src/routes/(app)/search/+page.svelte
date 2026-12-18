@@ -18,6 +18,7 @@
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { routePickTarget } from '$lib/ui/racePages';
   import { authService } from '$lib/adapters/authService';
   import { presenceOptInStore } from '$lib/adapters/presenceOptInStore';
   import { PresenceRosterService } from '$lib/adapters/presenceRosterService';
@@ -64,9 +65,19 @@
   } from '$lib/ui/routeDirectionStore';
   import {
     clampSlotCount,
+    initialGhostSetup,
     MAX_GHOST_SLOTS,
     readPersistedGhostSlots,
   } from '$lib/ui/ghostSlotsStore';
+  import { requestStartOnArrival } from '$lib/ui/startOnArrival';
+  import {
+    areaSortedBy,
+    emptyMyRoutesText,
+    newFirst,
+    routesListTab,
+    type AreaSort,
+    type RoutesListTabState,
+  } from '$lib/ui/routesList';
 
   const auth = getAuth();
   const routes = getRoutesStore();
@@ -104,6 +115,14 @@
   $effect(() => {
     void routeRoster.load(dialogRoute?.id ?? null);
   });
+  // #1523 (UX-15) FR3 / FR4 — "Row with others" as this rower has it now.
+  let presenceOn = $state(presenceOptInStore.isEnabled());
+  $effect(() => presenceOptInStore.subscribe((next) => (presenceOn = next)));
+  const rowingWithOthers = $derived(auth.user !== null && presenceOn);
+  function turnOnPresence(): void {
+    presenceOptInStore.setEnabled(true);
+    void routeRoster.load(dialogRoute?.id ?? null);
+  }
   // #1425 FR5 — `?route=<id>&with=<playerId>` opens that route's dialog with the rower chosen.
   let dialogWith = $state<string | null>(null);
   let linkOpened = false;
@@ -168,7 +187,34 @@
       previews: filter === 'all' ? inView.previews : [],
     };
   });
-  const listedRoutes = $derived(areaList ? areaList.routes : routes.filteredRoutes);
+  // #1518 (UX-10) FR4 — "My routes" and "In this area" are tabs. The first
+  // zoom-in picks the area tab once; after that the rower's pick stands.
+  let listTab = $state<RoutesListTabState>({ tab: 'mine', autoPicked: false });
+  $effect(() => {
+    const next = routesListTab(listTab, { areaAvailable: areaList !== null });
+    if (next.tab !== listTab.tab || next.autoPicked !== listTab.autoPicked) listTab = next;
+  });
+  // FR5 — the area list sorts by name or by length.
+  let areaSort = $state<AreaSort>('name');
+  // FR6 — courses imported on this visit: first in "My routes", marked New.
+  let freshIds = $state<ReadonlySet<string>>(new Set());
+  const markFresh = (id: string) => (freshIds = new Set([...freshIds, id]));
+  const showingArea = $derived(listTab.tab === 'area' && areaList !== null);
+  const areaCount = $derived(areaList ? areaList.routes.length + areaList.previews.length : 0);
+  const listedRoutes = $derived(
+    showingArea && areaList
+      ? areaSortedBy(areaList.routes, areaSort, (r) => r.name, (r) => r.distance * 1000)
+      : newFirst(routes.filteredRoutes, freshIds),
+  );
+  const areaPreviews = $derived(
+    showingArea && areaList ? areaSortedBy(areaList.previews, areaSort, (p) => p.name, (p) => p.distanceMeters) : [],
+  );
+  /** FR1 — the whole saved-route card opens the setup dialog; its own buttons do not. */
+  function onCardKey(e: KeyboardEvent, route: WaterRoute) {
+    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    openConfigDialog(route);
+  }
 
   const showAuthFeatures = $derived(
     auth.isAuthenticated || testSeamsEnabled(),
@@ -176,15 +222,23 @@
 
   const DIFFICULTIES = ['all', 'easy', 'moderate', 'hard'] as const;
 
+  // #1521 (UX-13) FR2 — opened from a race form to pick its course: choosing a
+  // route returns there with it, and the row setup dialog never opens.
+  const pickTarget = $derived(routePickTarget(page.url.searchParams.get('pick'), base));
+
   /** Open the dialog for a route (title click, Enter/Space on title, map pin). */
   function openConfigDialog(route: WaterRoute) {
+    if (pickTarget) {
+      routes.selectRoute(route);
+      void goto(pickTarget);
+      return;
+    }
     dialogRoute = route;
     dialogDirection = readPersistedDirection(route.id) ?? 'forward';
-    const persistedSlots = readPersistedGhostSlots();
-    dialogSlotCount = clampSlotCount(persistedSlots?.slots.length ?? 1);
-    if (persistedSlots?.slots.length && persistedSlots.slots[0]) {
-      session.ghostChoice = persistedSlots.slots[0];
-    }
+    // #1517 (UX-09) FR3 — a first visit opens with ghosts off ("Row alone").
+    const ghosts = initialGhostSetup(readPersistedGhostSlots()?.slots ?? null, bestRowHere !== null);
+    dialogSlotCount = ghosts.count;
+    session.ghostChoice = ghosts.choice;
   }
 
   function closeDialog() {
@@ -192,8 +246,10 @@
     dialogWith = null;
   }
 
-  function commitAndStart(route: WaterRoute) {
+  function commitAndStart(route: WaterRoute, start: boolean) {
     routes.selectRoute(route);
+    // #1517 (UX-09) FR1 — "▶ Start row": the Row screen starts it as it opens.
+    if (start) requestStartOnArrival();
     dialogRoute = null;
     dialogWith = null;
     void goto(`${base}/`);
@@ -209,8 +265,9 @@
   }
 
   function importRoute(route: WaterRoute) {
+    markFresh(route.id);
     routes.routeImported(route);
-    void goto(`${base}/`);
+    void goto(pickTarget ?? `${base}/`);
   }
 
   async function rownativeImport(preview: RownativePreviewInput) {
@@ -223,6 +280,7 @@
     try {
       const route = await services.rownativeService.importCourseById(preview.id);
       routes.routeImported(route);
+      markFresh(route.id);
       openConfigDialog(route);
     } catch (err) {
       routes.importError = err instanceof Error ? err.message : 'Import failed.';
@@ -233,12 +291,10 @@
 
 </script>
 
-<svelte:head>
-  <title>VirtualRow — Routes</title>
-</svelte:head>
-
 <aside class="app-sidebar"></aside>
 <main class="app-main">
+  <!-- #1520 (UX-12) FR5 — the page's one h1; FR3 — a top-level tab, so no back link. -->
+  <h1 class="sr-only">Routes</h1>
   <div class="view-container view-container--search">
     <div
       class="route-search-screen route-search-screen--map-primary"
@@ -255,9 +311,6 @@
           onclick={() => (routes.routesDrawerOpen = !routes.routesDrawerOpen)}
         >
           {routes.routesDrawerOpen ? 'Hide list' : 'Show list'}
-        </button>
-        <button type="button" class="btn-back-to-row" onclick={() => goto(`${base}/`)}>
-          ← Back to Row
         </button>
       </div>
 
@@ -310,6 +363,10 @@
         personalPaceSPer500={personalPace}
         liveRowers={routeRoster.rows}
         alongsideWith={dialogWith}
+        presenceOff={rowingWithOthers
+          ? null
+          : { signedIn: auth.user !== null, onTurnOn: turnOnPresence, onSignIn: () => void auth.login() }}
+        machineConnected={session.selectedRowerConnected}
         onCommit={commitAndStart}
         onClose={closeDialog}
       />
@@ -333,10 +390,56 @@
         <section class="route-search-section routes-list">
           <div class="routes-list-header">
             <h3 data-testid="routes-list-title">
-              {areaList
-                ? `Routes in this area (${areaList.routes.length + areaList.previews.length})`
-                : 'My routes'}
+              {showingArea ? `Routes in this area (${areaCount})` : 'My routes'}
             </h3>
+            <!-- #1518 (UX-10) FR4 — two tabs in the filter-button style. -->
+            <div class="filter-group" role="tablist" aria-label="Route list">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!showingArea}
+                class="filter-btn{showingArea ? '' : ' filter-btn--active'}"
+                data-testid="routes-tab-mine"
+                onclick={() => (listTab = { ...listTab, tab: 'mine' })}
+              >
+                My routes ({routes.filteredRoutes.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={showingArea}
+                class="filter-btn{showingArea ? ' filter-btn--active' : ''}"
+                data-testid="routes-tab-area"
+                disabled={areaList === null}
+                title={areaList === null ? 'Zoom in on the map to list the routes there' : undefined}
+                onclick={() => (listTab = { tab: 'area', autoPicked: true })}
+              >
+                In this area ({areaCount})
+              </button>
+            </div>
+            {#if showingArea}
+              <!-- FR5 -->
+              <div class="filter-group" role="group" aria-label="Sort by">
+                <button
+                  type="button"
+                  class="filter-btn{areaSort === 'name' ? ' filter-btn--active' : ''}"
+                  aria-pressed={areaSort === 'name'}
+                  data-testid="routes-sort-name"
+                  onclick={() => (areaSort = 'name')}
+                >
+                  Name
+                </button>
+                <button
+                  type="button"
+                  class="filter-btn{areaSort === 'length' ? ' filter-btn--active' : ''}"
+                  aria-pressed={areaSort === 'length'}
+                  data-testid="routes-sort-length"
+                  onclick={() => (areaSort = 'length')}
+                >
+                  Length
+                </button>
+              </div>
+            {/if}
             <div class="route-filters">
               <div class="filter-group">
                 {#each DIFFICULTIES as d (d)}
@@ -356,25 +459,22 @@
             {@const badge = geometryProvenanceBadge(routeGeometrySource(route))}
             {@const extNote = externalDistanceNote(route)}
             {@const scenery = sceneryStatusStore.forRoute(route)}
+            <!-- #1518 (UX-10) FR1 — the whole card opens the setup dialog. -->
             <div
               class="route-item {routes.selectedRoute?.id === route.id ? 'active' : ''}"
+              data-testid="route-item"
+              role="button"
+              tabindex="0"
+              aria-label="Set up {route.name}"
+              onclick={() => openConfigDialog(route)}
+              onkeydown={(e) => onCardKey(e, route)}
             >
               <div class="route-item-header">
-                <h4
-                  class="route-item-title"
-                  data-testid="route-item-title"
-                  data-route-id={route.id}
-                  role="button"
-                  tabindex="0"
-                  onclick={() => openConfigDialog(route)}
-                  onkeydown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openConfigDialog(route);
-                    }
-                  }}
-                >{route.name}</h4>
+                <h4 class="route-item-title" data-testid="route-item-title" data-route-id={route.id}>{route.name}</h4>
                 <div class="route-item-badges">
+                  {#if freshIds.has(route.id)}
+                    <span class="badge badge-source" data-testid="route-item-new">New</span>
+                  {/if}
                   <span class="badge badge-{route.difficulty}">{route.difficulty}</span>
                   {#if route.source === 'rownative'}
                     <span class="badge badge-source">rownative.icu</span>
@@ -399,7 +499,8 @@
                 <span>{formatRouteDistanceKm(route.distance)}</span>
                 <span>•</span>
                 <span>{routeTimeText(route.distance)}</span>
-                {#if presenceCounts}
+                {#if presenceCounts && rowingWithOthers}
+                  <!-- #1523 FR4 — no "0 rowing" for someone who has not turned it on. -->
                   <span>•</span>
                   <RoutePresenceCount store={presenceCounts} routeId={route.id} />
                 {/if}
@@ -430,7 +531,7 @@
                   <button
                     type="button"
                     class="btn-refresh-geometry"
-                    onclick={() => void routes.refreshGeometry(route)}
+                    onclick={(e) => (e.stopPropagation(), void routes.refreshGeometry(route))}
                   >
                     Refresh geometry
                   </button>
@@ -438,7 +539,7 @@
                     <button
                       type="button"
                       class="btn-refresh-geometry btn-refresh-geometry--dismiss"
-                      onclick={() => routes.dismissRefreshOffer(route)}
+                      onclick={(e) => (e.stopPropagation(), routes.dismissRefreshOffer(route))}
                     >
                       Not now
                     </button>
@@ -447,8 +548,12 @@
               {/if}
             </div>
           {/each}
-          {#if areaList}
-            {#each areaList.previews as preview (preview.id)}
+          {#if !showingArea && routes.filteredRoutes.length === 0 && routes.difficultyFilter === 'all'}
+            <!-- FR2 -->
+            <p class="route-search-hint" data-testid="routes-mine-empty">{emptyMyRoutesText(auth.isAuthenticated)}</p>
+          {/if}
+          {#if showingArea && areaList}
+            {#each areaPreviews as preview (preview.id)}
               {@const dist = formatSnapshotDistance(preview.distanceMeters)}
               {@const previewScenery = sceneryStatusStore.forCourse(preview.id)}
               <div
@@ -469,6 +574,10 @@
                   <h4>{preview.name}</h4>
                   <div class="route-item-badges">
                     <span class="badge badge-source">rownative.icu</span>
+                    {#if showAuthFeatures}
+                      <!-- FR3 — a click here adds the course. -->
+                      <span class="badge" data-testid="route-item-add">Add</span>
+                    {/if}
                     {#if previewScenery}
                       <SceneryStatusBadge status={previewScenery} />
                     {/if}
@@ -479,6 +588,10 @@
                 {/if}
                 <div class="route-item-meta">
                   {#if dist}<span>{dist}</span>{/if}
+                  {#if preview.distanceMeters > 0}
+                    <span>•</span>
+                    <span data-testid="route-item-time">{routeTimeText(preview.distanceMeters / 1000)}</span>
+                  {/if}
                   {#if rownativeImporting === preview.id}
                     {#if dist}<span>•</span>{/if}
                     <span class="route-item-status">Importing…</span>
@@ -489,7 +602,7 @@
                 </div>
               </div>
             {/each}
-            {#if areaList.routes.length + areaList.previews.length === 0}
+            {#if areaCount === 0}
               <p class="route-search-hint" data-testid="routes-in-view-empty">
                 No routes in this area. Zoom out to see more.
               </p>
@@ -504,8 +617,8 @@
 
 <style>
   .route-item {
-    /* The card is inert except for the title and its own affordances (#955 D2). */
-    cursor: default;
+    /* #1518 (UX-10) FR1 — the whole card opens the setup dialog. */
+    cursor: pointer;
   }
   .route-item-title {
     cursor: pointer;
@@ -513,9 +626,8 @@
     text-decoration-color: transparent;
     transition: text-decoration-color 120ms ease;
   }
-  .route-item-title:hover,
-  .route-item-title:focus-visible {
+  .route-item:hover .route-item-title,
+  .route-item:focus-visible .route-item-title {
     text-decoration-color: currentColor;
-    outline: none;
   }
 </style>

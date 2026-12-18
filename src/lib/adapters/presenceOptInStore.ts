@@ -47,6 +47,14 @@ export class PresenceOptInStore {
     return stored ?? PRESENCE_OPT_IN_DEFAULT;
   }
 
+  /**
+   * #1523 (UX-15) FR5 — the rower has answered once (on or off), so the
+   * first-row question is not asked again.
+   */
+  hasChosen(): boolean {
+    return readRaw() !== null;
+  }
+
   setEnabled(value: boolean): void {
     writeRaw(value);
     for (const listener of this.listeners) {

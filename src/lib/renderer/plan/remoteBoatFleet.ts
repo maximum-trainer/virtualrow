@@ -97,6 +97,8 @@ export interface RemoteBoatSlot {
   readonly easy: boolean;
   /** #1409 (RR-12) — the crew's race colour (`#RRGGBB`): the hull is painted in it. */
   readonly raceColour?: string;
+  /** #1513 UX-05 FR6 — a race crew over the line: the boat stays, its label goes. */
+  readonly finished?: true;
 }
 
 export interface RemoteFleetPlan {
@@ -169,10 +171,14 @@ export const planRemoteBoatFleet = (
       ...(smoothed.appearance === undefined ? {} : { appearance: smoothed.appearance }),
       ...(smoothed.laneOffsetM === undefined ? {} : { laneOffsetM: smoothed.laneOffsetM }),
       ...(smoothed.raceColour === undefined ? {} : { raceColour: smoothed.raceColour }),
+      ...(smoothed.finished === true ? { finished: true as const } : {}),
     });
   }
   return { slots, droppedPlayerIds: dropped };
 };
+
+/** #1513 UX-05 FR6 — a finished crew's name chip is not drawn. */
+export const remoteLabelAlpha = (slot: RemoteBoatSlot): number => (slot.finished ? 0 : slot.alpha);
 
 /**
  * Advance a slot's stroke phase to `frameNowMs`. Pure so the engine's

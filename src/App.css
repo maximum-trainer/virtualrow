@@ -43,6 +43,15 @@ body {
 }
 
 /* ============================================================================
+   LAYERS — #1511 UX-03: every modal backdrop sits above the header (1200), so
+   a dialog's title and close button are never drawn underneath it.
+   ============================================================================ */
+:root {
+  --layer-header: 1200;
+  --layer-modal: 1300;
+}
+
+/* ============================================================================
    HEADER — rownative's brand bar
    ============================================================================ */
 .app-header {
@@ -50,7 +59,7 @@ body {
   color: var(--color-brand-contrast);
   padding: var(--space-md) var(--space-lg);
   position: relative;
-  z-index: 1200;
+  z-index: var(--layer-header);
   flex-shrink: 0;
 }
 
@@ -703,6 +712,18 @@ body {
   max-width: calc(100% - 2 * var(--space-sm));
 }
 
+/* #1522 (UX-14) FR3 — the start steps under the button, in the overlay's card look. */
+.route-map-start-overlay .start-checklist {
+  list-style: none;
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) var(--space-sm);
+  background: color-mix(in srgb, var(--color-bg-card) 85%, transparent);
+  border: 1px solid var(--color-border-card);
+  border-radius: var(--radius-control);
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
 /* ============================================================================
    ROUTE HERO
    ============================================================================ */
@@ -742,7 +763,8 @@ body {
 }
 
 .route-enrichment-status,
-.route-item-status {
+.route-item-status,
+.route-setup-summary {
   margin: var(--space-sm) 0 0;
   font-size: 0.8rem;
   color: var(--color-text-muted);
@@ -1115,24 +1137,6 @@ body {
   margin: 0;
 }
 
-.btn-back-to-row {
-  min-height: 44px;
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  border-radius: var(--radius-control);
-  padding: var(--space-sm) var(--space-md);
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .btn-back-to-row:hover {
-    background: var(--color-bg-secondary);
-    border-color: var(--color-border-hover);
-  }
-}
-
 .route-search-section {
   background: var(--color-bg-card);
   border: 1px solid var(--color-border);
@@ -1476,14 +1480,15 @@ body {
   overflow: hidden;
 }
 
-/* #1006 item 5 — the demo-row badge now floats at the top of the stage
-   on its own (the route-summary panel that contained it is retired). */
+/* #1524 (UX-16) FR3 — the demo-row badge sits bottom-left, above the tiles
+   (and the workout block and the camera button over them), out of the top
+   centre where the place caption and the boat labels are. */
 .activity-demo-badge {
   position: absolute;
-  top: var(--space-md);
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: calc(var(--row-hud-bottom-inset, var(--row-hud-stack-height, 9.5rem)) + var(--space-sm) + 44px + var(--space-xs));
+  left: var(--space-sm);
   z-index: 20;
+  max-width: calc(100% - clamp(120px, 22%, 280px) - 3 * var(--space-sm));
   margin: 0;
   padding: 0.1rem var(--space-sm);
   border-radius: var(--radius-control);
@@ -1494,22 +1499,14 @@ body {
   pointer-events: none;
 }
 
-/* #1251 FR2 — on a phone, either way up, the centred chip sat under the
-   corner buttons. It moves under them, in the left column, and stops short of
-   the minimap card on the right. */
-@media (max-width: 599px), (max-height: 560px) and (orientation: landscape) {
-  .activity-demo-badge {
-    top: calc(var(--space-sm) + 44px + var(--space-xs));
-    left: var(--space-sm);
-    transform: none;
-    max-width: calc(100% - clamp(120px, 22%, 280px) - 3 * var(--space-sm));
-  }
-}
-
-/* On its side the minimap's credits sit left of the map (RowHud.css); the chip
-   stops at 40vw so the two never meet (#1251, iPhone 14 landscape). */
+/* A phone on its side has no room above the tiles: the chip goes under the
+   top-left corner buttons there, as #1251 FR2 placed it, still clear of the
+   top centre (#1524 UX-16 FR3), and stops at 40vw so it never meets the
+   minimap's credits. */
 @media (max-height: 560px) and (orientation: landscape) {
   .activity-demo-badge {
+    top: calc(var(--space-sm) + 44px + var(--space-xs));
+    bottom: auto;
     max-width: 40vw;
   }
 }
@@ -2313,4 +2310,31 @@ body {
   font-size: 0.8rem;
   line-height: 1.35;
   color: var(--color-warning-text, #92400e);
+}
+
+/* The standard page card: Preferences' sections, and the race pages (#1521 UX-13). */
+.profile-section,
+.page-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.profile-section__title,
+.page-card__title {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--color-text-primary);
+}
+
+.profile-section__hint,
+.page-card__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
 }

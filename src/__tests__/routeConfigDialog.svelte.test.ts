@@ -43,7 +43,7 @@ function stubRide(): RideSessionStore {
 const defaultProps = (over: Record<string, unknown> = {}) => ({
   route: route(),
   ride: stubRide(),
-  ghostChoice: { kind: 'none' as const },
+  ghostChoice: { kind: 'pace' as const, paceSPer500: 120 },
   onGhostChange: vi.fn(),
   hasBest: false,
   bestPace: null,
@@ -88,6 +88,15 @@ describe('RouteConfigDialog (#955)', () => {
     await fireEvent.keyDown(getByTestId('route-config-dialog'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  // #1511 UX-03 FR3 — focus left on the page behind (the route card that
+  // opened it) must not stop Escape from closing the dialog.
+  it('closes on Escape when focus is outside the dialog', async () => {
+    const onClose = vi.fn();
+    render(RouteConfigDialog, defaultProps({ onClose }));
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('a click inside the dialog does not close it', async () => {
@@ -203,7 +212,7 @@ describe('RouteConfigDialog (#955)', () => {
     const slots = call![0] as Array<{ kind: string }>;
     expect(slots).toHaveLength(2);
     expect(slots[0]).toEqual({ kind: 'best' });
-    expect(onCommit).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }));
+    expect(onCommit).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }), false);
   });
 
   it('FR12 — no crew/boat-type control is offered (single sculls only)', () => {
@@ -260,6 +269,79 @@ describe('RouteConfigDialog (#955)', () => {
 });
 
 // #1425 (RR-27) — who is rowing here now, and "Start alongside".
+describe('RouteConfigDialog setup (#1517 UX-09)', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('FR1: without a machine the button only picks the route', async () => {
+    const onCommit = vi.fn();
+    const { getByTestId } = render(RouteConfigDialog, defaultProps({ onCommit }));
+    const button = getByTestId('route-config-dialog-start');
+    expect(button.textContent?.trim()).toBe('Use this route');
+    await fireEvent.click(button);
+    expect(onCommit).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }), false);
+  });
+
+  it('FR1: with a machine connected the button starts the row', async () => {
+    const onCommit = vi.fn();
+    const { getByTestId } = render(RouteConfigDialog, defaultProps({ onCommit, machineConnected: true }));
+    const button = getByTestId('route-config-dialog-start');
+    expect(button.textContent?.trim()).toBe('▶ Start row');
+    await fireEvent.click(button);
+    expect(onCommit).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }), true);
+  });
+
+  it('FR3: "Row alone" never shows beside a ticked "Race ghost rowers"', () => {
+    const { getByTestId, queryByTestId } = render(RouteConfigDialog, defaultProps({ ghostChoice: { kind: 'none' }, slotCount: 1 }));
+    expect((getByTestId('route-config-ghosts-toggle') as HTMLInputElement).checked).toBe(false);
+    expect(queryByTestId('route-config-ghosts-count')).toBeNull();
+    expect(getByTestId('route-config-ghosts').textContent).toContain('Row alone');
+  });
+
+  it('FR3: ticking "Race ghost rowers" selects the pace boat', async () => {
+    const onGhostChange = vi.fn();
+    const onSlotCountChange = vi.fn();
+    const { getByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ ghostChoice: { kind: 'none' }, slotCount: 0, onGhostChange, onSlotCountChange }),
+    );
+    await fireEvent.click(getByTestId('route-config-ghosts-toggle'));
+    expect(onGhostChange).toHaveBeenCalledWith({ kind: 'pace', paceSPer500: 120 });
+    expect(onSlotCountChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it('FR3: picking "Row alone" turns the ghosts off', async () => {
+    const onSlotCountChange = vi.fn();
+    const onGhostChange = vi.fn();
+    const { getByLabelText } = render(RouteConfigDialog, defaultProps({ onSlotCountChange, onGhostChange }));
+    await fireEvent.click(getByLabelText('Row alone'));
+    expect(onSlotCountChange).toHaveBeenLastCalledWith(0);
+    expect(onGhostChange).not.toHaveBeenCalled();
+  });
+
+  it('FR4: Target, Direction and Ghosts come first; the rest folds into "Scenery and sound"', () => {
+    const { getByTestId } = render(RouteConfigDialog, defaultProps({ speedMode: 'erg' }));
+    const body = getByTestId('route-config-dialog-body');
+    const order = ['loop-config', 'route-config-direction', 'route-config-ghosts', 'route-config-scenery'].map((id) =>
+      Array.prototype.indexOf.call(body.querySelectorAll('[data-testid]'), getByTestId(id)),
+    );
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const group = getByTestId('route-config-scenery') as HTMLDetailsElement;
+    expect(group.tagName).toBe('DETAILS');
+    expect(group.open).toBe(false);
+    expect(group.className).toContain('rower-appearance');
+    expect(group.querySelector('summary')?.textContent).toContain('Scenery and sound');
+    expect(getByTestId('route-config-scenery-line').textContent).toBe('Midday, summer, flat water · Erg speed · Sound off');
+    for (const id of ['route-config-season']) expect(group.contains(getByTestId(id))).toBe(true);
+    expect(group.textContent).toContain('Conditions');
+    expect(group.textContent).toContain('Water');
+  });
+
+  it('FR5: the footer sits outside the scrolling body', () => {
+    const { getByTestId } = render(RouteConfigDialog, defaultProps());
+    expect(getByTestId('route-config-dialog-body').contains(getByTestId('route-config-dialog-start'))).toBe(false);
+  });
+});
+
 describe('RouteConfigDialog live rowers (#1425 RR-27)', () => {
   beforeEach(() => window.localStorage.clear());
   const sam = { playerId: 'sam', name: 'Sam W', routeM: 2_300, dir: 1 as const, speedMps: 4, strokeRate: 24 };
@@ -269,7 +351,7 @@ describe('RouteConfigDialog live rowers (#1425 RR-27)', () => {
   it('lists nobody and keeps the ordinary start without live rowers', () => {
     const { queryByTestId, getByTestId } = render(RouteConfigDialog, defaultProps());
     expect(queryByTestId('route-config-live-rowers')).toBeNull();
-    expect(getByTestId('route-config-dialog-start').textContent).toContain('Row this route');
+    expect(getByTestId('route-config-dialog-start').textContent).toContain('Use this route');
   });
 
   it('lists each rower with position and pace, and starts alongside on a tap', async () => {
@@ -289,9 +371,9 @@ describe('RouteConfigDialog live rowers (#1425 RR-27)', () => {
 
   it('a ?with= link chooses the rower, and the start button starts alongside them (FR5)', async () => {
     const ride = rideWith();
-    const { getByTestId, getAllByTestId } = render(RouteConfigDialog, defaultProps({ ride, liveRowers: [sam], alongsideWith: 'sam' }));
+    const { getByTestId, getAllByTestId } = render(RouteConfigDialog, defaultProps({ ride, liveRowers: [sam], alongsideWith: 'sam', machineConnected: true }));
     expect(getAllByTestId('route-config-live-rower')[0]!.getAttribute('data-chosen')).toBe('true');
-    expect(getByTestId('route-config-dialog-start').textContent).toContain('Start alongside Sam W');
+    expect(getByTestId('route-config-dialog-start').textContent).toContain('▶ Start alongside Sam W');
     await fireEvent.click(getByTestId('route-config-dialog-start'));
     expect(ride.startAlongside).toHaveBeenCalledWith(sam, 5_000);
   });
@@ -307,5 +389,38 @@ describe('RouteConfigDialog live rowers (#1425 RR-27)', () => {
     const ride = rideWith({ challengeInProgress: { challengeName: 'C', courseDistanceMeters: 5000, results: [] } });
     const { queryByTestId } = render(RouteConfigDialog, defaultProps({ ride, liveRowers: [sam] }));
     expect(queryByTestId('route-config-live-rowers')).toBeNull();
+  });
+});
+
+describe('RouteConfigDialog "Row with others" is off (#1523 UX-15 FR3)', () => {
+  const OFF_LINE = 'Row with others is off. Turn it on to see and be seen by rowers on this route.';
+
+  it('signed in: says it is off and turns it on there', async () => {
+    const onTurnOn = vi.fn();
+    const { getByTestId, queryByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ presenceOff: { signedIn: true, onTurnOn, onSignIn: vi.fn() } }),
+    );
+    expect(getByTestId('route-config-presence-off').textContent).toContain(OFF_LINE);
+    expect(queryByTestId('route-config-live-rowers')).toBeNull();
+    await fireEvent.click(getByTestId('route-config-presence-turn-on'));
+    expect(onTurnOn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a guest is asked to sign in instead', async () => {
+    const onSignIn = vi.fn();
+    const { getByTestId } = render(
+      RouteConfigDialog,
+      defaultProps({ presenceOff: { signedIn: false, onTurnOn: vi.fn(), onSignIn } }),
+    );
+    const button = getByTestId('route-config-presence-turn-on');
+    expect(button.textContent?.trim()).toBe('Sign in to row with others');
+    await fireEvent.click(button);
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing is said when the setting is on', () => {
+    const { queryByTestId } = render(RouteConfigDialog, defaultProps());
+    expect(queryByTestId('route-config-presence-off')).toBeNull();
   });
 });

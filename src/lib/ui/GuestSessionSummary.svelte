@@ -9,6 +9,8 @@
   import type { WorkoutSession } from '../types/index';
   import { formatSplitTenths } from '../utils/formatters';
   import RowBreakdown from './RowBreakdown.svelte';
+  import RaceSummaryBlock from './RaceSummaryBlock.svelte';
+  import type { RaceRowRecord } from './raceRowSummary';
   import './GuestSessionSummary.css';
 
   interface Props {
@@ -19,9 +21,13 @@
     onSignIn?: () => void;
     /** True when the session ran on simulated devices, so it is never read as a real row. */
     isDemo?: boolean;
+    /** #1514 UX-06 FR3 — the race this row was; its Race block opens the summary. */
+    race?: RaceRowRecord | null;
+    /** #1514 UX-06 FR3 — "Full results": open the race's results table. */
+    onFullResults?: ((raceId: string) => void) | undefined;
   }
 
-  let { session, onRowAgain, onExit, onSignIn, isDemo }: Props = $props();
+  let { session, onRowAgain, onExit, onSignIn, isDemo, race = null, onFullResults }: Props = $props();
 
   function formatDuration(seconds: number): string {
     const h = Math.floor(seconds / 3600);
@@ -61,7 +67,17 @@
   });
 </script>
 
-<div class="guest-summary-backdrop" role="dialog" aria-modal="true" aria-labelledby="guest-summary-title">
+<!-- #1511 UX-03 FR3 — Escape and a click on the backdrop leave it, as Exit does. -->
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape') onExit(); }} />
+<div
+  class="guest-summary-backdrop"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="guest-summary-title"
+  tabindex="-1"
+  onclick={(e) => { if (e.target === e.currentTarget) onExit(); }}
+  onkeydown={() => undefined}
+>
   <div class="guest-summary-modal">
     <div class="guest-summary-header">
       <span class="guest-badge">{isDemo ? 'Demo Row' : 'Guest Session'}</span>
@@ -74,6 +90,10 @@
         Signing in with intervals.icu would have kept your {preservedList} for this row.
       </p>
     </div>
+
+    {#if race}
+      <RaceSummaryBlock {race} {onFullResults} variant="guest" />
+    {/if}
 
     <div class="guest-summary-stats">
       <div class="guest-stat">

@@ -100,6 +100,8 @@ function renderSummary(
     ghost: { seconds: number | null; label: string } | null;
     routeGeometrySource: GeometrySource;
     challengeStandingLine: string | null;
+    race: import('../lib/ui/raceRowSummary').RaceRowRecord | null;
+    onFullResults: (raceId: string) => void;
     authUser: AuthUser | null;
   }> = {},
   options: {
@@ -150,6 +152,31 @@ describe('SessionSummary (issue #221, R4)', () => {
     expect(totals.getByText('132')).toBeTruthy();
     expect(totals.getByText('147')).toBeTruthy();
     expect(totals.getByText('149')).toBeTruthy();
+  });
+
+  it('#1509 UX-01 FR3 — a row without heart rate shows no bpm, and no 0', () => {
+    renderSummary({
+      session: makeSession({
+        heartRateAvg: undefined,
+        heartRateMax: undefined,
+        samples: makeSamples(30).map(({ heartRate: _hr, ...rest }) => rest),
+      }),
+    });
+    const stats = document.querySelector('.session-summary-stats') as HTMLElement;
+    expect(stats.textContent).not.toMatch(/bpm/);
+    expect(within(stats).queryByText('0')).toBeNull();
+  });
+
+  // #1511 UX-03 FR3 — Escape and a click on the backdrop close it, as Done does.
+  it('closes on Escape and on a backdrop click, not on a click inside', async () => {
+    const onDone = vi.fn();
+    renderSummary({ onDone });
+    await fireEvent.click(document.querySelector('.session-summary-modal') as HTMLElement);
+    expect(onDone).not.toHaveBeenCalled();
+    await fireEvent.click(document.querySelector('.session-summary-backdrop') as HTMLElement);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onDone).toHaveBeenCalledTimes(2);
   });
 
   it('offers Save to intervals.icu when signed in with samples (AC4.2)', () => {
@@ -563,5 +590,33 @@ describe('SessionSummary — #1139 FR4 work averages exclude rest', () => {
       },
     });
     expect(screen.getByTestId('pb-toast-2k').textContent).toContain('7:10.0');
+  });
+});
+
+describe('SessionSummary — a race row (#1514 UX-06 FR3)', () => {
+  const race = { raceId: 'race-7', kind: 'regatta' as const, distanceM: 500, place: 3, of: 6, finishSeconds: 101.34, gapSeconds: 4.21 };
+
+  it('opens with the Race block: format, distance, place of N, race time and gap', () => {
+    renderSummary({ race });
+    const block = screen.getByTestId('session-summary-race');
+    expect(within(block).getByText('Regatta · 500 m')).toBeTruthy();
+    expect(within(block).getByTestId('session-summary-race-place').textContent).toContain('3rd of 6');
+    expect(within(block).getByTestId('session-summary-race-time').textContent).toContain('1:41.3');
+    expect(within(block).getByTestId('session-summary-race-gap').textContent).toContain('+4.2 s');
+    // At the top: before the row's own stats.
+    const stats = document.querySelector('.session-summary-stats');
+    expect(stats && block.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('"Full results" opens the race results', async () => {
+    const onFullResults = vi.fn();
+    renderSummary({ race, onFullResults });
+    await fireEvent.click(screen.getByRole('button', { name: 'Full results' }));
+    expect(onFullResults).toHaveBeenCalledWith('race-7');
+  });
+
+  it('shows no Race block for a free row', () => {
+    renderSummary();
+    expect(screen.queryByTestId('session-summary-race')).toBeNull();
   });
 });

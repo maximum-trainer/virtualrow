@@ -46,6 +46,18 @@
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import { readPersistedDirection } from '$lib/ui/routeDirectionStore';
+  import { deviceStatus, startButtonState, startChecklist } from '$lib/ui/startButtonState';
+  import RaceInHandBanner from '$lib/ui/RaceInHandBanner.svelte';
+  import { raceInHand } from '$lib/ui/raceInHand';
+  import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
+  import { onMount } from 'svelte';
+  import { getRideSession } from '$lib/ui/rideSessionContext';
+  import { sharedConditionsStore } from '$lib/ui/useConditions.svelte';
+  import { sharedSeasonChoiceStore, resolveSeason } from '$lib/ui/seasonChoiceStore.svelte';
+  import { sharedWaterStateStore } from '$lib/ui/waterStateStore.svelte';
+  import { sharedSpeedModeStore } from '$lib/ui/speedModeStore.svelte';
+  import { routeSetupSummary } from '$lib/ui/routeSetupSummary';
+  import { takeStartOnArrival } from '$lib/ui/startOnArrival';
 
   const auth = getAuth();
   const services = getServices();
@@ -75,6 +87,72 @@
   });
   const session = getSessionStore();
   const deepLink = getDeepLink();
+  // #1510 UX-02 — a race the rower is entered in shows here, and Start takes
+  // the rower to its start line.
+  const race = sharedRaceStore();
+  const raceId = $derived(race.race?.id ?? null);
+  const inRace = $derived(
+    raceInHand({
+      race: race.race,
+      state: race.state,
+      entered: race.entered,
+      myCrewDone: race.myCrewDone,
+      started: race.started,
+      countdownSeconds: race.countdownSeconds,
+      onWater: false,
+    }) !== null,
+  );
+  // #1509 UX-01 — heart rate is optional; only the rowing machine gates Start.
+  const startButton = $derived(
+    startButtonState({
+      rowerConnected: session.selectedRowerConnected,
+      hrConnected: session.hrConnected,
+      rowerLabel: session.activeRowerLabel,
+      inRace,
+    }),
+  );
+  const ride = getRideSession();
+
+  // #1517 (UX-09) FR2 — the choices made in the route setup dialog, in one line.
+  const conditions = sharedConditionsStore();
+  const seasonStore = sharedSeasonChoiceStore();
+  const waterStateStore = sharedWaterStateStore();
+  const speedModeStore = sharedSpeedModeStore();
+  const setupLine = $derived(
+    routes.selectedRoute
+      ? routeSetupSummary({
+          direction: readPersistedDirection(routes.selectedRoute.id) ?? 'forward',
+          loop: ride.loop,
+          loopLocked: ride.loopLocked,
+          ghosts: ride.ghostSlots,
+          conditions: conditions.conditions,
+          season: resolveSeason(seasonStore.choice, routes.selectedRoute.coordinates),
+          water: waterStateStore.choice,
+          speedMode: speedModeStore.mode,
+          sound: session.soundEnabled,
+        })
+      : '',
+  );
+  const startReady = $derived(!startButton.disabled);
+
+  function startWorkout() {
+    startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
+      session.startWorkout(routes.selectedRoute, isGuestSession),
+    );
+  }
+
+  // #1517 (UX-09) FR1 — "▶ Start row" in the setup dialog: press Start here,
+  // through the same gates as the button (machine, map data).
+  onMount(() => {
+    if (takeStartOnArrival() && startReady && routes.selectedRoute) startWorkout();
+  });
+
+  const rowerStatus = $derived(
+    deviceStatus({ connected: session.selectedRowerConnected, simulated: session.rowerSimulated }),
+  );
+  const checklist = $derived(
+    startChecklist({ rowerConnected: session.selectedRowerConnected, hrConnected: session.hrConnected }),
+  );
 
   // #472 FR3 + FR6: a guest on the demo route gets the bundled placeholder
   // workout seeded; a sign-in while the placeholder is active clears it. The
@@ -114,10 +192,9 @@
     <div class="device-panel device-panel--selection">
       <div class="device-panel-heading">
         <h3 class="panel-title">Rower Device</h3>
-        <span
-          class="device-panel-status {session.selectedRowerConnected ? 'connected' : 'disconnected'}"
-        >
-          {session.selectedRowerConnected ? 'Connected' : 'Not connected'}
+        <!-- #1522 (UX-14) FR1/FR2 — a demo's stand-in machine reads "Simulated". -->
+        <span class="device-panel-status {rowerStatus.tone}" data-testid="rower-device-status">
+          {rowerStatus.label}
         </span>
       </div>
       <div class="device-selector-tabs" role="tablist" aria-label="Rower type">
@@ -147,11 +224,16 @@
         onConnected={() => session.setHrConnected(true)}
         onDisconnected={() => session.setHrConnected(false)}
       />
+      {#if startButton.hrNote}
+        <p class="device-note" data-testid="hr-optional-note">{startButton.hrNote}</p>
+      {/if}
     </div>
   </div>
 </aside>
 
 <main class="app-main">
+  <!-- #1520 (UX-12) FR5 — the page's one h1. -->
+  <h1 class="sr-only">Row</h1>
   {#if !routes.selectedRoute}
     <!-- #955 FR11 — signed-in athletes land with no route pre-selected; the
          "Pick a route" CTA routes to `/search`. -->
@@ -189,23 +271,23 @@
           <button
             class="btn btn-start-workout"
             use:prewarmGpuOnIntent
-            onclick={() =>
-              startGate.request('workout', routes.selectedRouteEnrichmentLoading, () =>
-                session.startWorkout(routes.selectedRoute, isGuestSession),
-              )}
-            disabled={!session.selectedRowerConnected || !session.hrConnected}
+            onclick={startWorkout}
+            disabled={startButton.disabled}
           >
-            {#if session.selectedRowerConnected && session.hrConnected}
-              ▶ Start Workout
-            {:else if !session.selectedRowerConnected}
-              ⚠ Connect {session.activeRowerLabel} First
-            {:else}
-              ⚠ Connect HR Monitor First
-            {/if}
+            {startButton.label}
           </button>
+          <!-- #1522 (UX-14) FR3 — every step to a row, before the first press. -->
+          <ol class="start-checklist" data-testid="start-checklist">
+            {#each checklist as line (line.step)}
+              <li data-done={line.done}>{line.step} {line.text}</li>
+            {/each}
+          </ol>
         </div>
       </div>
       <div class="route-details-panel">
+        {#if raceId}
+          <RaceInHandBanner store={race} lobbyHref={`${base}/race?id=${encodeURIComponent(raceId)}`} />
+        {/if}
         {#if deepLink.status.kind !== 'idle' && deepLink.status.kind !== 'loaded'}
           <div
             class="rownative-handoff-banner rownative-handoff-banner--{deepLink.status.kind}"
@@ -254,6 +336,11 @@
               </span>
             {/if}
           </div>
+          <!-- #1517 (UX-09) FR2 — the setup, and the way back to change it. -->
+          <p class="route-setup-summary" data-testid="route-setup-summary">
+            <span data-testid="route-setup-line">{setupLine}</span>
+            <a href="{base}/search?route={encodeURIComponent(route.id)}" data-testid="route-setup-change">Change</a>
+          </p>
           {#if scenery}
             <div class="route-scenery-status">
               <SceneryStatusBadge status={scenery} detailed />

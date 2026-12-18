@@ -38,6 +38,9 @@
   } from '../domain/routeTimeEstimate';
   import type { RouteRosterRow } from '../adapters/presenceRosterService';
   import { formatPace } from '../utils/formatters';
+  import { DEFAULT_TARGET_PACE } from '../utils/paceInput';
+  import { primaryActionLabel, sceneryAndSoundLine } from './routeSetupSummary';
+  import './RowerAppearancePicker.css';
 
   interface Props {
     route: WaterRoute | null;
@@ -92,8 +95,19 @@
     liveRowers?: readonly RouteRosterRow[];
     /** #1425 FR5 — a rower chosen by a `?with=` link: "Row this route" starts alongside them. */
     alongsideWith?: string | null;
-    /** Commit all choices and start the row. */
-    onCommit: (route: WaterRoute) => void;
+    /**
+     * #1523 (UX-15) FR3 — set while "Row with others" is off: the dialog says
+     * so where "Rowing here now" would be, with a way to turn it on (or sign in).
+     */
+    presenceOff?: { signedIn: boolean; onTurnOn: () => void; onSignIn: () => void } | null;
+    /**
+     * #1517 (UX-09) FR1 — a rowing machine is connected, so the primary
+     * button starts the row ("▶ Start row") rather than only picking the
+     * route ("Use this route").
+     */
+    machineConnected?: boolean;
+    /** Commit all choices; `start` asks the Row screen to start the row (FR1). */
+    onCommit: (route: WaterRoute, start: boolean) => void;
     /** Cancel / close without mutating the ride session. */
     onClose: () => void;
   }
@@ -129,6 +143,8 @@
     personalPaceSPer500 = null,
     liveRowers = [],
     alongsideWith = null,
+    presenceOff = null,
+    machineConnected = false,
     onCommit,
     onClose,
   }: Props = $props();
@@ -167,12 +183,14 @@
     };
   });
 
+  // #1511 UX-03 FR3 — Escape closes wherever focus is, not only inside the dialog.
+  function handleWindowKey(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !route) return;
+    event.preventDefault();
+    onClose();
+  }
+
   function handleKey(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
-    }
     if (event.key !== 'Tab' || !dialogEl) return;
     const focusable = dialogEl.querySelectorAll<HTMLElement>(
       'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
@@ -196,26 +214,56 @@
   // (off when 0, on when ≥1) so an existing picker value isn't dropped.
   // The initial-value warning here is intentional — the effect below
   // keeps the toggle in sync with later prop changes.
+  // #1517 (UX-09) FR3 — "Row alone" and a ticked "Race ghost rowers" never
+  // show together: a ghost that rows nothing is no ghost.
+  const ghostsOn = (count: number, choice: GhostChoice): boolean => count > 0 && choice.kind !== 'none';
   // svelte-ignore state_referenced_locally
-  let ghostsEnabled = $state(slotCount > 0);
+  let ghostsEnabled = $state(ghostsOn(slotCount, ghostChoice));
   $effect(() => {
     // Keep the toggle in sync with an external slotCount change (e.g. the
     // dialog re-opening on a different route). Reading `slotCount` re-runs
     // this effect; the write is gated on a real divergence so the user's
     // tick isn't flipped back the next frame.
-    if (slotCount > 0 && !ghostsEnabled) ghostsEnabled = true;
-    if (slotCount === 0 && ghostsEnabled) ghostsEnabled = false;
+    const on = ghostsOn(slotCount, ghostChoice);
+    if (on && !ghostsEnabled) ghostsEnabled = true;
+    if (!on && ghostsEnabled) ghostsEnabled = false;
   });
 
   function onGhostsToggle(next: boolean) {
     ghostsEnabled = next;
     if (!next) {
       onSlotCountChange(0);
-    } else if (slotCount === 0) {
-      // Restore to one ghost when the user turns the row on from off.
-      onSlotCountChange(1);
+      return;
     }
+    // FR3 — ticking "Race ghost rowers" picks the pace boat, so the row has
+    // something to race (the rower's best, when there is one, stays a pick away).
+    if (ghostChoice.kind === 'none') onGhostChange({ kind: 'pace', paceSPer500: bestPace ?? DEFAULT_TARGET_PACE });
+    // Restore to one ghost when the user turns the row on from off.
+    if (slotCount === 0) onSlotCountChange(1);
   }
+
+  /** FR3 — "Row alone" in the picker turns the ghosts off. */
+  function onPickGhost(choice: GhostChoice) {
+    if (choice.kind === 'none') {
+      onGhostsToggle(false);
+      return;
+    }
+    onGhostChange(choice);
+  }
+
+  // #1517 (UX-09) FR4 — the closed "Scenery and sound" line.
+  const sceneryLine = $derived(
+    sceneryAndSoundLine({
+      conditions: conditionsResolved,
+      season: seasonResolved,
+      water: waterStateChoice,
+      sound: soundEnabled,
+      speedMode,
+    }),
+  );
+  const primaryLabel = $derived(
+    primaryActionLabel({ machineConnected, alongside: chosenRower && canStartAlongside ? chosenRower.name : null }),
+  );
 
   /** #1425 FR5 — the linked rower, while they are still on the route. */
   const chosenRower = $derived(alongsideWith === null ? null : (liveRowers.find((r) => r.playerId === alongsideWith) ?? null));
@@ -250,13 +298,15 @@
     // #1425 FR2 — after the direction, which resets the start to the course start.
     if (alongside && canStartAlongside) ride.startAlongside(alongside, route.distance * 1000);
     ride.setGhostSlots(slots);
-    onCommit(route);
+    onCommit(route, machineConnected);
   }
 
   function stepCount(delta: number) {
     onSlotCountChange(clampSlotCount(slotCount + delta));
   }
 </script>
+
+<svelte:window onkeydown={handleWindowKey} />
 
 {#if route}
   <!-- Backdrop: a click outside the dialog closes it (FR6). -->
@@ -293,6 +343,8 @@
           ×
         </button>
       </header>
+      <!-- #1511 UX-03 FR2 — only the body scrolls: the title row and the footer stay in view. -->
+      <div class="route-config-dialog__body" data-testid="route-config-dialog-body">
 
       <div class="route-config-dialog__meta">
         <span class="meta-badge">📏 {formatRouteDistanceKm(route.distance)}</span>
@@ -327,36 +379,7 @@
         <LoopConfigPanel {ride} />
       </section>
 
-      {#if liveRowers.length > 0 && canStartAlongside}
-        <!-- #1425 (RR-27) FR1 / FR2 — who is rowing here now, and joining them. -->
-        <section class="route-config-dialog__section" data-testid="route-config-live-rowers">
-          <h3 class="route-config-dialog__subhead">Rowing here now</h3>
-          <ul class="route-config-dialog__live">
-            {#each liveRowers as rower (rower.playerId)}
-              <li
-                class="route-config-dialog__live-row"
-                data-testid="route-config-live-rower"
-                data-chosen={chosenRower?.playerId === rower.playerId ? 'true' : null}
-              >
-                <span class="route-config-dialog__live-name">{rower.name}</span>
-                <span class="route-config-dialog__note">{rowerPlace(rower)} · {rowerPace(rower)}</span>
-                <button
-                  type="button"
-                  class="btn btn-secondary"
-                  data-testid="route-config-start-alongside"
-                  onclick={() => startAlongside(rower)}
-                >
-                  Start alongside
-                </button>
-              </li>
-            {/each}
-          </ul>
-          <p class="route-config-dialog__note">
-            You start 30 m behind them, facing their way. A row begun part-way is saved and uploaded as usual,
-            but does not count for route records, ghosts, challenges or rankings.
-          </p>
-        </section>
-      {/if}
+
 
       <section class="route-config-dialog__section" data-testid="route-config-direction">
         <fieldset class="route-config-dialog__fieldset">
@@ -422,7 +445,7 @@
             </div>
             <GhostPicker
               value={ghostChoice}
-              onChange={onGhostChange}
+              onChange={onPickGhost}
               {hasBest}
               {bestPace}
             />
@@ -445,40 +468,100 @@
         </fieldset>
       </section>
 
-      <section class="route-config-dialog__section">
-        <ConditionsPicker
-          choice={conditionsChoice}
-          resolved={conditionsResolved}
-          onChange={onConditionsChange}
-        />
-      </section>
-
-      <section class="route-config-dialog__section">
-        <SeasonPicker
-          choice={seasonChoice}
-          resolved={seasonResolved}
-          onChange={onSeasonChange}
-        />
-      </section>
-
-      <section class="route-config-dialog__section">
-        <WaterStatePicker choice={waterStateChoice} onChange={onWaterStateChange} />
-      </section>
-
-      {#if speedMode}
-        <section class="route-config-dialog__section">
-          <SpeedModePicker mode={speedMode} {classFactor} onModeChange={onSpeedModeChange} onFactorChange={onClassFactorChange} />
+      {#if presenceOff && canStartAlongside}
+        <!-- #1523 (UX-15) FR3 — the setting is off: say so, and offer it here. -->
+        <section class="route-config-dialog__section" data-testid="route-config-presence-off">
+          <p class="route-config-dialog__note">
+            Row with others is off. Turn it on to see and be seen by rowers on this route.
+          </p>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-testid="route-config-presence-turn-on"
+            onclick={presenceOff.signedIn ? presenceOff.onTurnOn : presenceOff.onSignIn}
+          >
+            {presenceOff.signedIn ? 'Turn on' : 'Sign in to row with others'}
+          </button>
         </section>
       {/if}
 
-      <section class="route-config-dialog__section">
-        <SoundPicker
-          enabled={soundEnabled}
-          volume={soundVolume}
-          onToggle={onSoundToggle}
-          onVolume={onSoundVolume}
-        />
-      </section>
+      {#if liveRowers.length > 0 && canStartAlongside}
+        <!-- #1425 (RR-27) FR1 / FR2 — who is rowing here now, and joining them. -->
+        <section class="route-config-dialog__section" data-testid="route-config-live-rowers">
+          <h3 class="route-config-dialog__subhead">Rowing here now</h3>
+          <ul class="route-config-dialog__live">
+            {#each liveRowers as rower (rower.playerId)}
+              <li
+                class="route-config-dialog__live-row"
+                data-testid="route-config-live-rower"
+                data-chosen={chosenRower?.playerId === rower.playerId ? 'true' : null}
+              >
+                <span class="route-config-dialog__live-name">{rower.name}</span>
+                <span class="route-config-dialog__note">{rowerPlace(rower)} · {rowerPace(rower)}</span>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  data-testid="route-config-start-alongside"
+                  onclick={() => startAlongside(rower)}
+                >
+                  Start alongside
+                </button>
+              </li>
+            {/each}
+          </ul>
+          <p class="route-config-dialog__note">
+            You start 30 m behind them, facing their way. A row begun part-way is saved and uploaded as usual,
+            but does not count for route records, ghosts, challenges or rankings.
+          </p>
+        </section>
+      {/if}
+
+      <!-- #1517 (UX-09) FR4 — the look and sound of the row, folded away with what is chosen showing. -->
+      <details class="rower-appearance route-config-dialog__more" data-testid="route-config-scenery">
+        <summary class="rower-appearance-summary">
+          Scenery and sound
+          <span class="route-config-dialog__note" data-testid="route-config-scenery-line">{sceneryLine}</span>
+        </summary>
+        <div class="rower-appearance-rows">
+        <section class="route-config-dialog__section">
+          <ConditionsPicker
+            choice={conditionsChoice}
+            resolved={conditionsResolved}
+            onChange={onConditionsChange}
+          />
+        </section>
+
+        <section class="route-config-dialog__section">
+          <SeasonPicker
+            choice={seasonChoice}
+            resolved={seasonResolved}
+            onChange={onSeasonChange}
+          />
+        </section>
+
+        <section class="route-config-dialog__section">
+          <WaterStatePicker choice={waterStateChoice} onChange={onWaterStateChange} />
+        </section>
+
+        {#if speedMode}
+          <section class="route-config-dialog__section">
+            <SpeedModePicker mode={speedMode} {classFactor} onModeChange={onSpeedModeChange} onFactorChange={onClassFactorChange} />
+          </section>
+        {/if}
+
+        <section class="route-config-dialog__section">
+          <SoundPicker
+            enabled={soundEnabled}
+            volume={soundVolume}
+            onToggle={onSoundToggle}
+            onVolume={onSoundVolume}
+          />
+        </section>
+        </div>
+      </details>
+
+
+      </div>
 
       <footer class="route-config-dialog__footer">
         <button
@@ -495,7 +578,7 @@
           data-testid="route-config-dialog-start"
           onclick={() => commit()}
         >
-          {chosenRower && canStartAlongside ? `▶ Start alongside ${chosenRower.name}` : '▶ Row this route'}
+          {primaryLabel}
         </button>
       </footer>
     </div>
@@ -510,7 +593,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 100;
+    z-index: var(--layer-modal);
     padding: 1rem;
   }
 
@@ -521,9 +604,18 @@
     border-radius: var(--radius-control, 8px);
     max-width: 640px;
     width: 100%;
-    max-height: calc(100vh - 2rem);
-    overflow-y: auto;
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
     padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .route-config-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -674,6 +766,18 @@
     margin: 0;
     font-size: 0.85rem;
     color: var(--color-text-secondary, #a7adb3);
+  }
+
+  /* #1517 (UX-09) FR4 — the closed group's line of current choices, under its title. */
+  .route-config-dialog__more .route-config-dialog__note {
+    display: block;
+    margin: 0.15rem 0 0 1.2rem;
+    font-weight: 400;
+  }
+
+  .route-config-dialog__header,
+  .route-config-dialog__footer {
+    flex-shrink: 0;
   }
 
   .route-config-dialog__footer {

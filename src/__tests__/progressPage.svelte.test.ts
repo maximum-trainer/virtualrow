@@ -48,8 +48,16 @@ beforeEach(() => {
 
 describe('ProgressPage', () => {
   it('asks a signed-out visitor to sign in', () => {
-    render(ProgressPageHarness, { store: new AuthStore(stubAuth(null)), backHref: '/', loadJourney: async () => J, now: NOW });
+    render(ProgressPageHarness, { store: new AuthStore(stubAuth(null)), loadJourney: async () => J, now: NOW });
     expect(screen.getByTestId('progress-signed-out')).toBeTruthy();
+  });
+
+  it('#1515 (UX-07) FR1: the signed-out page signs in from its own button, back to Progress', async () => {
+    const auth = stubAuth(null);
+    render(ProgressPageHarness, { store: new AuthStore(auth), loadJourney: async () => J, now: NOW });
+    expect(screen.getByTestId('progress-signed-out').querySelector('h2')?.textContent).toBe('Your progress');
+    screen.getByTestId('progress-signed-out-button').click();
+    await waitFor(() => expect(auth.startLogin).toHaveBeenCalled());
   });
 
   it('shows PBs, the intervals.icu week totals, the journey and badged history', async () => {
@@ -61,7 +69,7 @@ describe('ProgressPage', () => {
     const fetchCalendar = vi.fn(() => Effect.succeed({ rows, externalIds: new Set<string>() }));
     render(ProgressPageHarness, {
       store: new AuthStore(stubAuth(USER)),
-      backHref: '/',
+     
       now: NOW,
       loadJourney: async () => J,
       fetchCalendar,
@@ -82,7 +90,7 @@ describe('ProgressPage', () => {
   it('falls back to this device\'s rows when intervals.icu is unreachable', async () => {
     render(ProgressPageHarness, {
       store: new AuthStore(stubAuth(USER)),
-      backHref: '/',
+     
       now: NOW,
       loadJourney: async () => J,
       fetchCalendar: () => Effect.fail(new CalendarUnreachable({ message: 'down' })),

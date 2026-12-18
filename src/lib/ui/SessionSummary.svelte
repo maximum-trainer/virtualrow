@@ -25,6 +25,8 @@
   import type { RowProgress } from '../adapters/progressStore';
   import { computeWorkAverages } from '../domain/workoutWorkAverages';
   import RowBreakdown from './RowBreakdown.svelte';
+  import RaceSummaryBlock from './RaceSummaryBlock.svelte';
+  import type { RaceRowRecord } from './raceRowSummary';
   import GhostVerdict from './GhostVerdict.svelte';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
   import { C2PushService, type C2PushResult } from '../adapters/c2PushService';
@@ -78,6 +80,10 @@
      * non-looped row where the stat tile is hidden.
      */
     laps?: number | null;
+    /** #1514 UX-06 FR3 — the race this row was; its Race block opens the summary. */
+    race?: RaceRowRecord | null;
+    /** #1514 UX-06 FR3 — "Full results": open the race's results table. */
+    onFullResults?: ((raceId: string) => void) | undefined;
     /** Injected in tests to stub the Concept2 preference. */
     c2Preference?: C2PushPreferenceStore;
     /** Injected in tests to stub the Concept2 auth service. */
@@ -113,6 +119,8 @@
     routeGeometrySource,
     challengeStandingLine,
     laps = null,
+    race = null,
+    onFullResults,
     c2Preference = c2PushPreferenceStore,
     c2Auth = getC2AuthService(() => defaultAuthService.getAccessToken()),
     c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
@@ -247,7 +255,17 @@
   }
 </script>
 
-<div class="session-summary-backdrop" role="dialog" aria-modal="true" aria-labelledby="session-summary-title">
+<!-- #1511 UX-03 FR3 — Escape and a click on the backdrop close it, as Done does. -->
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape') onDone(); }} />
+<div
+  class="session-summary-backdrop"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="session-summary-title"
+  tabindex="-1"
+  onclick={(e) => { if (e.target === e.currentTarget) onDone(); }}
+  onkeydown={() => undefined}
+>
   <div class="session-summary-modal">
     <div class="session-summary-header">
       {#if isDemo}<span class="session-summary-badge">Demo Row</span>{/if}
@@ -259,6 +277,10 @@
         </p>
       {/if}
     </div>
+
+    {#if race}
+      <RaceSummaryBlock {race} {onFullResults} />
+    {/if}
 
     <div class="session-summary-stats">
       <div class="session-stat">

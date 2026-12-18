@@ -224,15 +224,17 @@ async function dismissSessionSummary(page: Page): Promise<void> {
  * Row screen with it selected.
  *
  * Returns false when the catalogue has no such route, leaving the caller on
- * the Row screen either way.
+ * the Row screen either way. #1517 (UX-09) FR1: with a rowing machine
+ * connected the dialog's button is "▶ Start row" and starts the row, so the
+ * helper then returns 'started' (the row is on) rather than 'picked'.
  */
-async function selectRoute(page: Page, name: string, timeout = 10_000): Promise<boolean> {
+async function selectRoute(page: Page, name: string, timeout = 10_000): Promise<false | 'picked' | 'started'> {
   await page.getByRole('button', { name: 'Routes', exact: true }).click();
   await page.waitForSelector('.route-item', { timeout });
 
   const card = page.locator(`.route-item:has-text("${name}")`);
   if ((await card.count()) === 0) {
-    await page.getByRole('button', { name: /back to row/i }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Row', exact: true }).click();
     await waitForRowScreen(page, timeout);
     return false;
   }
@@ -241,9 +243,15 @@ async function selectRoute(page: Page, name: string, timeout = 10_000): Promise<
   // "Row this route" button inside the dialog commits and navigates to the
   // Row screen.
   await card.first().getByTestId('route-item-title').click({ force: true });
-  await page.getByTestId('route-config-dialog-start').click();
+  const commit = page.getByTestId('route-config-dialog-start');
+  const starts = /Start row/.test((await commit.textContent()) ?? '');
+  await commit.click();
+  if (starts) {
+    await page.waitForSelector('.activity-view', { timeout: Math.max(timeout, 15_000) });
+    return 'started';
+  }
   await waitForRowScreen(page, timeout);
-  return true;
+  return 'picked';
 }
 
 async function waitForPM5Connected(page: Page, timeout = 10_000): Promise<void> {
@@ -360,25 +368,28 @@ test.describe('device and connectivity guards', () => {
     await expect(tabs.nth(1)).toHaveText('FTMS');
   });
 
-  test('HR monitor must be connected before a workout can start', async ({ page }) => {
-    // Connect PM5 only — start button should remain disabled
+  test('#1509 UX-01 — a row can start without a heart-rate monitor', async ({ page }) => {
+    const startBtn = page.locator('.btn-start-workout');
+    await expect(startBtn).toHaveText(/Connect PM5 First/);
+    await expect(startBtn).toBeDisabled();
+
+    // PM5 only — no strap. The button is ready and says the row skips HR.
     await page.click('button:has-text("Connect PM5")');
     await waitForPM5Connected(page);
+    await expect(startBtn).toBeEnabled({ timeout: 5000 });
+    await expect(startBtn).toHaveText(/Start Workout/);
+    await expect(page.getByTestId('hr-optional-note')).toHaveText(
+      'No heart-rate monitor: this row is recorded without heart rate.',
+    );
 
-    const startBtn = page.locator('.btn-start-workout');
-    await expect(startBtn).toBeDisabled({ timeout: 5000 });
-
-    // Connect HR Monitor — start button should become enabled.
-    // Use evaluate to avoid Playwright retry-click hitting the "Disconnect" button
-    // that renders at the same coordinates after the instant mock connection completes.
+    // Connecting a strap removes the note.
     await page.evaluate(() => {
       const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
       const hrContainer = containers.find((c) => c.querySelector('.device-name')?.textContent?.includes('Heart Rate Monitor'));
       (hrContainer?.querySelector('button.btn-connect') as HTMLButtonElement)?.click();
     });
     await waitForHRConnected(page);
-
-    await expect(startBtn).toBeEnabled({ timeout: 5000 });
+    await expect(page.getByTestId('hr-optional-note')).toHaveCount(0);
   });
 
   test('session persists rowerType and hrConnectedAtStart when activity ends', async ({ page }) => {
@@ -876,12 +887,14 @@ test.describe('Simulated e2e route playback', () => {
     await captureTestEvidence(page, testInfo, '02-multi-route-devices-connecting');
 
     // Select first route and start
-    if (pm5Connected && await selectRoute(page, 'Lake Tahoe Circuit')) {
+    const picked1 = pm5Connected ? await selectRoute(page, 'Lake Tahoe Circuit') : false;
+    if (picked1 === 'picked') {
       await annotateElement(page, '.route-map-info-overlay h2', 'First Route', 'right');
       await captureTestEvidence(page, testInfo, '03-selecting-first-route');
       await clearAnnotations(page);
     }
-    if (pm5Connected) {
+    // #1517 FR1 — "▶ Start row" in the dialog has already started it.
+    if (pm5Connected && picked1 !== 'started') {
       await page.waitForSelector('.btn-start-workout');
       try {
         await page.waitForFunction(
@@ -983,12 +996,15 @@ test.describe('Simulated e2e route playback', () => {
     await dismissSessionSummary(page);
 
     // Select second route and start
-    if (pm5Connected && await selectRoute(page, 'Venice Grand Canal')) {
+    const picked2 = pm5Connected ? await selectRoute(page, 'Venice Grand Canal') : false;
+    if (picked2 === 'picked') {
       await annotateElement(page, '.route-map-info-overlay h2', 'Second Route', 'right');
       await captureTestEvidence(page, testInfo, '06-selecting-second-route');
       await clearAnnotations(page);
     }
-    if (pm5Connected) {
+    if (picked2 === 'started') {
+      // #1517 FR1 — "▶ Start row" in the dialog has already started it.
+    } else if (pm5Connected) {
       const startBtn2 = page.locator('.btn-start-workout');
       try {
         await expect(startBtn2).toBeEnabled({ timeout: 5000 });
@@ -1096,8 +1112,7 @@ test.describe('Simulated e2e route playback', () => {
     await waitForHRConnected(page, 10_000).catch(() => console.warn('HR Monitor connect timeout'));
 
     // Select route and start
-    if (pm5Connected) {
-      await selectRoute(page, 'Charles River - DeWolfe to Soldiers Field Rev F', 7000);
+    if (pm5Connected && (await selectRoute(page, 'Charles River - DeWolfe to Soldiers Field Rev F', 7000)) !== 'started') {
       try {
         await page.waitForFunction(
           () => {
@@ -1234,21 +1249,25 @@ test.describe('docs screenshots — other route heroes', () => {
 
     for (const route of otherRoutes) {
       // The Routes screen is where a different course is picked (issue #219, R3).
-      if (!(await selectRoute(page, route.name))) {
+      const picked = await selectRoute(page, route.name);
+      if (!picked) {
         console.warn(`[docs-screenshots] route "${route.name}" not found — skipping`);
         continue;
       }
 
-      await page.waitForFunction(
-        () => {
-          const btn = document.querySelector('.btn-start-workout') as HTMLButtonElement | null;
-          return !!(btn && !btn.disabled);
-        },
-        undefined, { timeout: 10_000 },
-      );
-      await page.evaluate(() => {
-        (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click();
-      });
+      // #1517 FR1 — with the machine connected the dialog starts the row itself.
+      if (picked === 'picked') {
+        await page.waitForFunction(
+          () => {
+            const btn = document.querySelector('.btn-start-workout') as HTMLButtonElement | null;
+            return !!(btn && !btn.disabled);
+          },
+          undefined, { timeout: 10_000 },
+        );
+        await page.evaluate(() => {
+          (document.querySelector('.btn-start-workout') as HTMLButtonElement)?.click();
+        });
+      }
 
       await page.waitForFunction(
         () => !!window.__workoutService?.getCurrentSession?.(),

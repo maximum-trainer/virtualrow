@@ -58,6 +58,18 @@ describe('fitEncoderService (issue #221, R2)', () => {
     expect(sessionMesg!.sport).toBe('rowing');
   });
 
+  it('#1509 UX-01 FR3 — leaves heart rate empty, not 0, on a strapless row', () => {
+    const session = makeSession({
+      heartRateAvg: undefined,
+      heartRateMax: undefined,
+      samples: Array.from({ length: 10 }, (_, t) => makeSample(t, { heartRate: undefined })),
+    });
+    const decoded = decode(encodeSession(session));
+    expect(decoded.sessions[0]!.avgHeartRate).toBeUndefined();
+    expect(decoded.sessions[0]!.maxHeartRate).toBeUndefined();
+    expect(decoded.records.every((r) => r.heartRate === undefined)).toBe(true);
+  });
+
   it('honours the FIT scale=100 on every distance (AC2.2)', () => {
     // Carried over from the deleted JSON projection's units contract (AC2.9):
     // an encoder that forgets scale=100 under-reports distance by 100×, and a

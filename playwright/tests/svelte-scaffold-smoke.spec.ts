@@ -7,7 +7,7 @@ import { test, expect } from '../fixtures/crash-watch';
 // path the production deploy uses, with the class names the specs rely on.
 test('the SvelteKit shell serves the brand chrome at the base path', async ({ page }) => {
   await page.goto('./');
-  await expect(page).toHaveTitle('VirtualRow');
+  await expect(page).toHaveTitle('Row · VirtualRow'); // #1520 (UX-12) FR1
   expect(page.url()).toContain('/virtualrow/app/');
 
   await expect(page.locator('.app-container')).toBeVisible();
