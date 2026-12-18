@@ -8,8 +8,7 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { base } from '$app/paths';
-  import { getC2AuthService } from '$lib/adapters/c2AuthService';
-  import { authService } from '$lib/adapters/authService';
+  import { sharedC2Auth } from '$lib/ui/sharedC2';
 
   let status: 'processing' | 'ok' | 'failed' = $state('processing');
   let message = $state<string | null>(null);
@@ -31,7 +30,9 @@
       return;
     }
 
-    const service = getC2AuthService(() => authService.getAccessToken());
+    // The shared link waits for the intervals.icu bearer this full-page
+    // return restores, so the refresh token reaches D1.
+    const service = sharedC2Auth();
     const user = await service.handleCallback(code, state);
     if (!user) {
       status = 'failed';

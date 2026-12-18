@@ -119,10 +119,32 @@ describe('StravaAuthService (#417)', () => {
     expect(sessionStorage.getItem('vr_strava_refresh_token')).toBeNull();
   });
 
-  it('is disabled without a client id', () => {
-    const svc = new StravaAuthService({ tokensClient: null, apiBaseUrl: API, clientId: undefined });
+  it('without a client id in the build, links through the Worker, which holds it', () => {
+    // The dev site is built by main's workflow copy, so a build can lack
+    // VITE_STRAVA_CLIENT_ID; the Worker's authorize route fills it in.
+    const redirect = vi.fn();
+    const svc = new StravaAuthService({
+      tokensClient: null,
+      apiBaseUrl: `${API}/`,
+      clientId: undefined,
+      redirect,
+      generateState: () => 'state-1',
+      getRedirectUri: () => 'https://maximum-trainer.github.io/virtualrow/dev/auth/strava/callback/',
+    });
+    expect(svc.isEnabled).toBe(true);
+    svc.startLogin();
+    const url = new URL(redirect.mock.calls[0]?.[0] as string);
+    expect(url.origin + url.pathname).toBe(`${API}/proxy/strava/oauth/authorize`);
+    expect(url.searchParams.get('redirect_uri')).toBe('https://maximum-trainer.github.io/virtualrow/dev/auth/strava/callback/');
+    expect(url.searchParams.get('state')).toBe('state-1');
+    expect(url.searchParams.has('client_id')).toBe(false);
+    expect(sessionStorage.getItem('vr_strava_oauth_state')).toBe('state-1');
+  });
+
+  it('is disabled without a Worker', () => {
+    const svc = new StravaAuthService({ tokensClient: null, apiBaseUrl: null, clientId: '12345' });
     expect(svc.isEnabled).toBe(false);
-    expect(() => svc.startLogin()).toThrow(/VITE_STRAVA_CLIENT_ID/);
+    expect(() => svc.startLogin()).toThrow(/Worker/);
   });
 
   it('names the athlete sensibly', () => {
