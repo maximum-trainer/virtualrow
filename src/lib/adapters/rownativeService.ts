@@ -96,6 +96,17 @@ export type RownativeGeometryEvent =
 export type GeometryUpdate = Pick<RownativeRouteImportData, 'coordinates' | 'geometrySource' | 'geometryWarnings'>
   & Pick<WaterRoute, 'landCrossings'>;
 
+export interface RownativeImportOptions {
+  /**
+   * #1574 — a guest's import: the waterway line is read from the course's
+   * pre-baked bundle only, never walked live against Overpass.
+   */
+  readonly bundleOnly?: boolean;
+}
+
+/** #1574 — the walk a guest gets: nothing live, so only a bundle's line can land. */
+const NO_LIVE_WATERWAY: WaterwayPathProvider = { findPath: async () => null };
+
 export interface RownativeServiceOptions {
   /** Swap a route's line in place (#750 FR2). Defaults to the route catalogue. */
   replaceGeometry?: (routeId: string, update: GeometryUpdate) => WaterRoute | undefined;
@@ -492,10 +503,10 @@ export class RownativeService {
    * pattern-validated, encoded path segment, so no user-controlled hostname can
    * ever reach `fetch`.
    */
-  async importCourseById(rawId: string): Promise<WaterRoute> {
+  async importCourseById(rawId: string, options: RownativeImportOptions = {}): Promise<WaterRoute> {
     const id = this.resolveCourseId(rawId);
     const detail = await this.fetchCourseDetail(id);
-    return this.importCourseDetail(detail, { id });
+    return this.importCourseDetail(detail, { id }, options);
   }
 
   /**
@@ -553,6 +564,7 @@ export class RownativeService {
   private async importCourseDetail(
     detail: RownativeCourseFile,
     fallback: { id: string; name?: string; country?: string; distanceMeters?: number; status?: string | undefined },
+    options: RownativeImportOptions = {},
   ): Promise<WaterRoute> {
     const courseId = detail.id || fallback.id;
     const name = detail.name || fallback.name || `Course ${fallback.id}`;
@@ -581,7 +593,9 @@ export class RownativeService {
       stakeTurns: geometry.stakeTurns,
     });
 
-    const provider = this.providerFor(name);
+    const walker = this.providerFor(name);
+    // #1574 — a guest's course takes its line from its bundle or keeps the gate chain.
+    const provider = walker && options.bundleOnly ? NO_LIVE_WATERWAY : walker;
     if (provider && geometry.source === 'gate-chain') this.traceInBackground(route.id, course, provider);
     return route;
   }

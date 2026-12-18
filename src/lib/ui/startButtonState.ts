@@ -54,3 +54,10 @@ export function startChecklist({ rowerConnected, hrConnected }: { rowerConnected
     { step: 2, text: `Heart rate (optional): ${state(hrConnected)}`, done: hrConnected },
   ];
 }
+
+/** #1574 FR5 — what a guest is told before Start: the row is kept only as a download. */
+export const GUEST_START_NOTE = "This row won't be saved. Download the FIT file before you leave.";
+
+export function guestStartNote(isGuest: boolean): string | null {
+  return isGuest ? GUEST_START_NOTE : null;
+}
