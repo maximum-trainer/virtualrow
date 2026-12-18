@@ -98,7 +98,11 @@ const pickRoute = async (page: Page): Promise<string> => {
   if ((await own.count()) === 0) {
     await importBox.fill('142');
     await importBox.press('Enter');
-    await expect(own.first()).toBeVisible({ timeout: 120_000 });
+    // A finished import selects the course and jumps to the Row screen; come
+    // back and pick it from the library like any other route.
+    await page.waitForURL((url) => !url.pathname.endsWith('/search') && !url.pathname.endsWith('/search/'), { timeout: 120_000 });
+    await page.goto('./search');
+    await expect(own.first()).toBeVisible({ timeout: 60_000 });
   }
   const title = (await own.first().innerText()).trim();
   await own.first().click();
