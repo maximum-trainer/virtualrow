@@ -13,6 +13,8 @@ const UPSTREAM = 'https://rownative.icu/api/challenges';
 const STATUSES = new Set(['active', 'upcoming', 'past']);
 const RESULTS_PATH = /^\/api\/challenges\/([A-Za-z0-9_-]{1,64})\/results$/;
 const TTL_SECONDS = 300;
+/** How much of a refusing upstream's body the 502 repeats. */
+const SNIPPET_CHARS = 160;
 /** rownative refuses a fetch that does not say who it is (403 on the dev deploy, 17 Dec 2026). */
 const USER_AGENT = 'virtualrow-api (+https://github.com/maximum-trainer/virtualrow)';
 
@@ -37,15 +39,30 @@ export async function handleChallengesProxy(request: Request, url: URL): Promise
   try {
     upstream = await fetch(target, {
       headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
-      cf: { cacheTtl: TTL_SECONDS, cacheEverything: true },
+      // Only a good answer is kept at the edge: a refusal is not cached for five minutes.
+      cf: { cacheTtlByStatus: { '200-299': TTL_SECONDS, '300-599': 0 }, cacheEverything: true },
     });
   } catch {
     return Response.json({ error: 'upstream-unreachable' }, { status: 502 });
   }
   if (!upstream.ok) {
     // Seen in `wrangler tail`: what the upstream said, so a refusal can be told from an outage.
-    console.warn(`[challenges] upstream ${upstream.status} for ${target}`);
-    return Response.json({ error: 'upstream-error', status: upstream.status }, { status: 502 });
+    // The 502 carries who answered and the start of what they said, so the dev
+    // healthcheck log shows a bot wall (Server: cloudflare, cf-mitigated) apart
+    // from the API's own refusal.
+    let snippet = '';
+    try {
+      snippet = (await upstream.text()).slice(0, SNIPPET_CHARS);
+    } catch {
+      snippet = '';
+    }
+    const server = upstream.headers.get('Server') ?? '';
+    const mitigated = upstream.headers.get('cf-mitigated') ?? '';
+    console.warn(`[challenges] upstream ${upstream.status} (${server}${mitigated ? `, ${mitigated}` : ''}) for ${target}: ${snippet}`);
+    return Response.json(
+      { error: 'upstream-error', status: upstream.status, server, mitigated, snippet },
+      { status: 502 },
+    );
   }
   return new Response(upstream.body, {
     status: 200,

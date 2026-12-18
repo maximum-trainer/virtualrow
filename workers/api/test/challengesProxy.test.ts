@@ -74,6 +74,23 @@ describe('/api/challenges', () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
+  it('says what a refusing upstream answered, so the dev healthcheck shows who refused (403 on dev d1)', async () => {
+    upstream.mockResolvedValueOnce(
+      new Response('<html>error code: 1010 '.padEnd(400, 'x'), {
+        status: 403,
+        headers: { Server: 'cloudflare', 'cf-mitigated': 'challenge' },
+      }),
+    );
+    const res = await call('/api/challenges?status=active');
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { status: number; server: string; mitigated: string; snippet: string };
+    expect(body.status).toBe(403);
+    expect(body.server).toBe('cloudflare');
+    expect(body.mitigated).toBe('challenge');
+    expect(body.snippet.startsWith('<html>error code: 1010')).toBe(true);
+    expect(body.snippet.length).toBeLessThanOrEqual(160);
+  });
+
   it('passes an upstream failure on as 502, never as an empty list', async () => {
     upstream.mockResolvedValueOnce(new Response('down', { status: 503 }));
     expect((await call('/api/challenges?status=past')).status).toBe(502);
