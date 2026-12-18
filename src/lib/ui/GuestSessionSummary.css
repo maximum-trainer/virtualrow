@@ -202,3 +202,41 @@
   background: var(--surface-primary);
   z-index: 1;
 }
+
+/* #1574 FR4/FR5 — the only way a guest keeps the row. */
+.guest-summary-download {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.guest-summary-download-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.btn-guest-download {
+  /* 44px touch floor (issue #195, Phase 4). */
+  min-height: 44px;
+  background: var(--color-brand);
+  color: var(--color-brand-contrast);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  padding: var(--space-md) var(--space-xl);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-guest-download:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.guest-summary-download-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-danger, #c62828);
+}
