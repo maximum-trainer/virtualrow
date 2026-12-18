@@ -92,7 +92,11 @@ const signIn = async (page: Page): Promise<string> => {
  * library is in memory only).
  */
 const pickRoute = async (page: Page): Promise<string> => {
-  await page.goto('./search');
+  // In-app, not page.goto: the access token lives in memory, and a reload on
+  // /dev/ came back signed in but tokenless ("Sign in to row with others",
+  // laptop run 9, 18 Dec 2026).
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Routes' }).click();
+  await page.waitForURL(/\/search\/?$/, { timeout: 30_000 });
   const own = page.getByTestId('route-item-title');
   const importBox = page.getByLabel('Rownative course ID or link');
   await expect(own.or(importBox).first()).toBeVisible({ timeout: 60_000 });
@@ -145,6 +149,10 @@ test('#1495 AC4 a signed-in row on /dev/ goes live through the dev Worker', asyn
       ws.on('close', () => {
         log.closed = true;
       });
+    });
+    // Auth warnings (a failed silent refresh) explain a tokenless session.
+    page.on('console', (msg) => {
+      if (msg.text().includes('[AuthService]')) console.log(`app: ${msg.text()}`);
     });
     await installRideHarness(page);
     await pinGpuGovernor(page);
