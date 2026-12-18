@@ -35,6 +35,8 @@ const PROFILE_ROOT = process.env['PRESENCE_PROFILE_DIR'] ?? path.join(os.homedir
 const PRESENCE_SOCKET = '/api/presence/ws/';
 /** VirtualRow's intervals.icu OAuth client (authService.ts). */
 const INTERVALS_CLIENT_ID = '463';
+/** A real rownative course (not the demo) to import into an empty library. */
+const IMPORT_COURSE_ID = process.env['PRESENCE_COURSE_ID'] ?? '61';
 
 interface SocketLog {
   readonly url: string;
@@ -83,8 +85,8 @@ const signIn = async (page: Page): Promise<string> => {
 
 /**
  * Pick a route on the Routes screen: the first one in the account's library,
- * or else import rownative course 142 (Head of the Charles) by its ID, as a
- * rower would with "Add a rownative course" (the import stays in the dev
+ * or else import a rownative course (61) by its ID, as a rower would with
+ * "Add a rownative course" (the import stays in the dev
  * library, so later runs skip it). Returns its title and leaves the page on
  * the Row screen with the route selected.
  */
@@ -96,7 +98,9 @@ const pickRoute = async (page: Page): Promise<string> => {
   // The library loads after the screen: give it a moment before importing.
   await own.first().waitFor({ timeout: 5_000 }).catch(() => undefined);
   if ((await own.count()) === 0) {
-    await importBox.fill('142');
+    // Not 142: that is the bundled Charles demo, which a signed-in athlete's
+    // picker hides and deselects (#955 FR10/FR11; laptop runs 17-18 Dec).
+    await importBox.fill(IMPORT_COURSE_ID);
     await importBox.press('Enter');
     // A finished import selects the course and jumps to the Row screen; come
     // back and pick it from the library like any other route.
