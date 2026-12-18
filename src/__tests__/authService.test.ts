@@ -565,6 +565,72 @@ describe('AuthService', () => {
       expect(cookie?.user.gender).toBe('female');
     });
 
+    describe('page reload keeps the access token (#1571)', () => {
+      // intervals.icu issues no refresh token, so before this fix a reload
+      // restored the user from the snapshot but left getAccessToken() null:
+      // the header said signed in while every authed call (presence socket,
+      // uploads) failed. The token now survives a reload, encrypted.
+      const noRefresh = { ...mockTokenResponse, refresh_token: undefined };
+
+      async function signIn(tokenResponse: Record<string, unknown>): Promise<void> {
+        vi.stubGlobal('fetch', vi.fn()
+          .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(tokenResponse) })
+          .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(mockUser) })
+          .mockResolvedValue({ ok: false, status: 404, json: () => Promise.resolve({}) }),
+        );
+        await service.handleCallback('auth-code', 'valid-state');
+      }
+
+      it('restores the access token after a reload when no refresh token was issued', async () => {
+        await signIn(noRefresh);
+        expect(service.getAccessToken()).toBe('access-abc');
+
+        const reloaded = new AuthService();
+        expect(reloaded.getUser()?.id).toBe('i123');
+        await vi.waitFor(() => {
+          expect(reloaded.getAccessToken()).toBe('access-abc');
+        });
+      });
+
+      it('never writes the access token to sessionStorage in clear text', async () => {
+        await signIn(noRefresh);
+        for (let i = 0; i < sessionStorage.length; i += 1) {
+          const key = sessionStorage.key(i)!;
+          expect(sessionStorage.getItem(key) ?? '').not.toContain('access-abc');
+        }
+        expect(document.cookie).not.toContain('access-abc');
+      });
+
+      it('does not restore an access token that has expired', async () => {
+        await signIn({ ...noRefresh, expires_in: 60 });
+        const realNow = Date.now();
+        vi.spyOn(Date, 'now').mockReturnValue(realNow + 61_000);
+
+        const reloaded = new AuthService();
+        // Give the async restore a chance to run, then check it declined.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(reloaded.getAccessToken()).toBeNull();
+      });
+
+      it('restores a token whose response carried no expires_in', async () => {
+        await signIn({ ...noRefresh, expires_in: undefined });
+        const reloaded = new AuthService();
+        await vi.waitFor(() => {
+          expect(reloaded.getAccessToken()).toBe('access-abc');
+        });
+      });
+
+      it('logout drops the stored access token so a reload stays signed out', async () => {
+        await signIn(noRefresh);
+        service.logout();
+
+        const reloaded = new AuthService();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(reloaded.getAccessToken()).toBeNull();
+        expect(reloaded.getUser()).toBeNull();
+      });
+    });
+
     it('returns null when token exchange fails', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: false, status: 400 }));
       const result = await service.handleCallback('bad-code', 'valid-state');
