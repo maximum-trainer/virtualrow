@@ -25,6 +25,7 @@ import { publishFallback, type WebGPUFallbackReason } from './health';
 import type { RideFrame } from './rideFrame';
 import { createRideScene } from './rideScene';
 import { isSceneryRoute, type RideSceneHandle, type SceneryRoute } from './rideSceneTypes';
+import type { GrabbedFrame } from './frameGrab';
 import { isLightingConditions } from '../plan/conditionsLighting';
 import { isWaterState } from '../../domain/waterState';
 import {
@@ -71,6 +72,11 @@ export interface RideRenderer {
    * the next frame; survives a device-lost rebuild.
    */
   setViewportInsets?(insets: unknown): void;
+  /**
+   * #1578 — draw a frame now and copy it out of the GPU (the row's
+   * end-of-row screenshot). Null when no scene is live or the copy fails.
+   */
+  captureFrame?(): Promise<GrabbedFrame | null>;
 }
 
 export { isSceneryRoute, type SceneryRoute };
@@ -436,13 +442,25 @@ export const attach: RideAttach = async (canvas, opts = {}) => {
       // or when a caller handed us a non-CrewPalette-shaped object.
       scene?.setAppearance(palette as never);
     },
+    captureFrame() {
+      return scene ? scene.captureFrame() : Promise.resolve(null);
+    },
     dispose() {
       if (outerDisposed) return;
       outerDisposed = true;
       doc?.removeEventListener('visibilitychange', onVisibilityChange);
       cancelLoop();
-      scene?.dispose();
+      // #1578 — a screenshot grabbed as the row ended is still being read
+      // back: let it finish (it never takes long) before the device goes.
+      const ending = scene;
       scene = null;
+      const reading = ending?.captureSettled() ?? null;
+      if (ending && reading) {
+        const timeout = new Promise<void>((resolve) => setTimeout(resolve, 2000));
+        void Promise.race([reading, timeout]).finally(() => ending.dispose());
+      } else {
+        ending?.dispose();
+      }
       removeForceLostSeam();
       releaseTelemetry(telemetry);
       canvas.removeAttribute('data-backend');

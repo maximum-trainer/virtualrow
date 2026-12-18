@@ -17,6 +17,7 @@
  * (defaulting to the production singletons) so a test drives the pipeline with
  * stubs and a synchronous scheduler, mirroring the other shell stores.
  */
+import { captureRowScreenshot } from './rowScreenshot';
 import { RingBuffer, HR_CHART_WINDOW } from '../domain/ringBuffer';
 import type { FTMSBluetoothService } from '../adapters/ftmsBluetoothService';
 import type { PM5Data, HeartRateSample, WaterRoute, WorkoutProgress, WorkoutSession, RaceSegment } from '../types/index';
@@ -871,6 +872,9 @@ export class RideSessionStore {
     const discard = this.#discarding;
     this.#discarding = false;
     if (!completed || discard) return;
+    // #1578 — grab the scene as the row ends, before the row screen goes,
+    // for the Strava post. Signed-in, non-demo rows only (the ones posted).
+    if (!wasDemo && !completed.isGuest) captureRowScreenshot(completed.id);
     if (race) {
       this.completedRace = race;
       this.#lastRaceRow = { race, session: completed, wasDemo };
