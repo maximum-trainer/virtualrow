@@ -52,4 +52,39 @@ describe('keepLabelsClear', () => {
       ),
     );
   });
+
+  describe('#1582', () => {
+    // The side camera at the start: boats nose-to-tail, their chips stacked
+    // under the caption and into the race call below it.
+    const call: LabelExclusion = { left: 330, top: 250, right: 694, bottom: 330 };
+    const button: LabelExclusion = { left: 420, top: 336, right: 604, bottom: 372 };
+
+    it('FR1 a stack under the caption clears the race call and its button too', () => {
+      const labels = [0, 1, 2].map((i) => ({ x: 512, y: 270 + i * 26, text: `Bot ${i + 1}  0 m` }));
+      const out = keepLabelsClear(labels, [caption, call, button], 768);
+      for (const l of out) for (const e of [caption, call, button]) expect(meets(boxOf(l), e)).toBe(false);
+    });
+
+    it('FR2 a label is never placed partly above the top of the view', () => {
+      const [moved] = keepLabelsClear([{ x: 512, y: 6, text: 'Bot 3  0 m' }], [], 768);
+      expect(boxOf(moved!).top).toBeGreaterThanOrEqual(0);
+    });
+
+    it('FR2 a label with no clear place inside the view is left out, never clipped at the top', () => {
+      const tall: LabelExclusion = { left: 400, top: 10, right: 624, bottom: 760 };
+      expect(keepLabelsClear([{ x: 512, y: 300, text: 'Bot 1  0 m' }], [tall], 768)).toEqual([]);
+    });
+
+    it('property: no chip ever extends above the view', () => {
+      fc.assert(
+        fc.property(
+          fc.array(fc.record({ x: fc.integer({ min: 0, max: 1000 }), y: fc.integer({ min: -40, max: 700 }) }), { maxLength: 6 }),
+          (pts) =>
+            keepLabelsClear(pts.map((p, i) => ({ ...p, text: `Bot ${i}  +1 m` })), [caption, call, button, standings, minimap], 768).every(
+              (l) => boxOf(l).top >= 0,
+            ),
+        ),
+      );
+    });
+  });
 });

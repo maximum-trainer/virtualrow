@@ -99,7 +99,10 @@ export const observeHudInsets = (
  * caption, the demo notice, the race standings and the minimap (with its
  * credits). Existing class names.
  */
-export const LABEL_EXCLUSION_SELECTOR = '.place-caption, .activity-demo-badge, .race-standings, .activity-map-overlay';
+// #1582 FR1 — and the race call, the start lights, the start panel ("Call
+// the crews back") and race notices, which sit in the top centre too.
+export const LABEL_EXCLUSION_SELECTOR =
+  '.place-caption, .activity-demo-badge, .race-standings, .activity-map-overlay, .race-call, .race-light, .race-start-panel, .race-notice';
 
 /**
  * Those boxes, in CSS px relative to `container`'s top-left (where the
