@@ -106,12 +106,12 @@ test.describe('signed-out test drive', () => {
     await expect(summary.locator('.guest-summary-unsaved')).toContainText(/distance, time, average pace, calories/i);
     await expect(summary.getByRole('button', { name: /row again/i })).toBeVisible();
 
-    // #1574 FR4/FR5/D4-b — the row is kept only as a FIT file, named as simulated for a demo.
+    // #1574 FR4/FR5 — the row is kept only as a FIT file, named by route and start time.
     await expect(summary.getByTestId('guest-summary-download-note')).toContainText(/won't be saved/i);
     const download = summary.getByTestId('guest-summary-download');
     await expect(download).toBeEnabled();
     const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
-    expect(file.suggestedFilename()).toMatch(/-simulated-demo\.fit$/);
+    expect(file.suggestedFilename()).toMatch(/^charles-river-.*-\d{4}-\d{2}-\d{2}-\d{4}\.fit$/);
     await expect(download).toContainText(/downloaded/i);
 
     expect(errors).toEqual([]);

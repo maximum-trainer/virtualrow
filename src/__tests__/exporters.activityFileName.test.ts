@@ -17,11 +17,14 @@ const session = {
 } satisfies WorkoutSession;
 
 describe('activityFileName (#1574)', () => {
-  it('names a real row by route and date', () => {
-    expect(activityFileName(session)).toBe('charles-river-2026-12-18.fit');
+  it('names a row by route and start time, to the minute', () => {
+    expect(activityFileName(session)).toBe('charles-river-2026-12-18-1000.fit');
+    expect(activityFileName({ ...session, startTime: new Date('2026-12-18T17:50:42Z') })).toBe(
+      'charles-river-2026-12-18-1750.fit',
+    );
   });
 
-  it('marks a demo row as simulated (D4-b)', () => {
-    expect(activityFileName(session, 'fit', { simulated: true })).toBe('charles-river-2026-12-18-simulated-demo.fit');
+  it('keeps the same name for other exports of the row', () => {
+    expect(activityFileName(session, 'png')).toBe('charles-river-2026-12-18-1000.png');
   });
 });
