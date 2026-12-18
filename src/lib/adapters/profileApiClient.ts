@@ -6,7 +6,7 @@
  * resolves to `null` so callers fall back to their local copy: the server is
  * a sync target, never a hard dependency.
  */
-export type ProfileField = 'appearance' | 'colours' | 'presence';
+export type ProfileField = 'appearance' | 'colours' | 'presence' | 'strava';
 
 export interface StoredProfileValue<T = unknown> {
   value: T | null;
