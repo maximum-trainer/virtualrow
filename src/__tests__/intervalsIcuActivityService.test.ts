@@ -116,7 +116,7 @@ describe('IntervalsIcuActivityService (issue #221, R3)', () => {
     const body = (init as RequestInit).body as FormData;
     expect(body).toBeInstanceOf(FormData);
     const file = body.get('file') as File;
-    expect(file.name).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.fit');
+    expect(file.name).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14-0800.fit');
   });
 
   it('#1410 (RR-13) FR5 — a row with a race in it is named after the race', async () => {
