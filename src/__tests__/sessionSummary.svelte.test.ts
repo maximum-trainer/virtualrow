@@ -23,6 +23,7 @@ vi.mock('chart.js', () => {
 
 import * as exporters from '../lib/utils/exporters';
 import Harness from './fixtures/SessionSummaryHarness.svelte';
+import { StravaNotLinked, StravaUploadRejected } from '../lib/adapters/stravaPushService';
 import { Effect } from 'effect';
 import {
   UploadAuthExpired,
@@ -618,5 +619,94 @@ describe('SessionSummary — a race row (#1514 UX-06 FR3)', () => {
   it('shows no Race block for a free row', () => {
     renderSummary();
     expect(screen.queryByTestId('session-summary-race')).toBeNull();
+  });
+});
+
+// #417 — Strava is a yes/no profile setting: a finished signed-in row goes up
+// on its own when the summary shows, with no button and no intervals.icu save.
+describe('SessionSummary — automatic Strava push (#417)', () => {
+  const stravaAuth = { getFreshAccessToken: () => Effect.succeed<string | null>('strava-access') };
+
+  function renderStrava(
+    enabled: boolean,
+    push: ReturnType<typeof vi.fn>,
+    props: Partial<{ isDemo: boolean; authUser: AuthUser | null; session: WorkoutSession }> = {},
+  ) {
+    const sync = vi.fn(async () => undefined);
+    render(Harness, {
+      session: makeSession(),
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      stravaPreference: { isEnabled: () => enabled },
+      syncStravaPreference: sync,
+      stravaAuth,
+      stravaPush: { push },
+      ...props,
+    });
+    return { sync };
+  }
+
+  it('posts the row without a click when the setting is on, and links the activity', async () => {
+    const push = vi.fn(() =>
+      Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/99' }),
+    );
+    const { sync } = renderStrava(true, push);
+    const pushed = await screen.findByTestId('session-summary-strava-pushed');
+    expect(pushed.textContent).toContain('Posted to Strava');
+    expect(within(pushed).getByRole('link', { name: /view on strava/i }).getAttribute('href')).toBe(
+      'https://www.strava.com/activities/99',
+    );
+    expect(sync).toHaveBeenCalledOnce();
+    expect(push).toHaveBeenCalledOnce();
+    const [, bytes, auth] = push.mock.calls[0] as unknown as [WorkoutSession, Uint8Array, unknown];
+    expect(bytes.byteLength).toBeGreaterThan(0);
+    expect(auth).toBe(stravaAuth);
+  });
+
+  it('posts nothing when the setting is off', async () => {
+    const push = vi.fn();
+    const { sync } = renderStrava(false, push);
+    await waitFor(() => expect(sync).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('session-summary-strava-pushing')).toBeNull();
+  });
+
+  it('never posts a demo row or a signed-out row', async () => {
+    const push = vi.fn();
+    renderStrava(true, push, { isDemo: true });
+    renderStrava(true, push, { authUser: null });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('says so when the row is already on Strava', async () => {
+    const push = vi.fn(() =>
+      Effect.succeed({ status: 'already-uploaded' as const, activityUrl: 'https://www.strava.com/activities/7' }),
+    );
+    renderStrava(true, push);
+    expect((await screen.findByTestId('session-summary-strava-pushed')).textContent).toContain('already on Strava');
+  });
+
+  it('stays quiet when the setting is on but nothing is linked', async () => {
+    const push = vi.fn(() => Effect.fail(new StravaNotLinked({ message: 'not linked' })));
+    renderStrava(true, push);
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByTestId('session-summary-strava-error')).toBeNull();
+  });
+
+  it('shows a failure with a retry that posts again', async () => {
+    const push = vi
+      .fn()
+      .mockReturnValueOnce(Effect.fail(new StravaUploadRejected({ httpStatus: 400, message: 'Bad file.' })))
+      .mockReturnValueOnce(Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/5' }));
+    renderStrava(true, push);
+    const err = await screen.findByTestId('session-summary-strava-error');
+    expect(err.textContent).toContain('Bad file.');
+    await fireEvent.click(screen.getByTestId('session-summary-strava-retry'));
+    await screen.findByTestId('session-summary-strava-pushed');
+    expect(push).toHaveBeenCalledTimes(2);
   });
 });

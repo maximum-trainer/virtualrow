@@ -18,6 +18,14 @@
     gameTelemetryPreferenceStore,
     type GameTelemetryPreferenceStore,
   } from '../adapters/gameSessionTelemetryPreferenceStore';
+  import { Either } from 'effect';
+  import { runEither } from '../entry/runEffect';
+  import type { StravaAuthService, StravaUser } from '../adapters/stravaAuthService';
+  import {
+    stravaPushPreferenceStore,
+    type StravaPushPreferenceStore,
+  } from '../adapters/stravaPushPreferenceStore';
+  import { sharedStravaAuth, sharedStravaPushSync } from './sharedStrava';
   import './ProfilePage.css';
 
   interface Props {
@@ -31,6 +39,11 @@
     c2Pref?: C2PushPreferenceStore;
     /** Test seam — tests pass a fresh store so localStorage doesn't bleed. */
     gameTelemetryPref?: GameTelemetryPreferenceStore;
+    /** #417 test seams — a stub link and a fresh setting store. */
+    stravaService?: StravaAuthService;
+    stravaPref?: StravaPushPreferenceStore;
+    /** #417 — pull the setting from the athlete's other devices. Tests pass a no-op. */
+    syncStravaPref?: () => Promise<void>;
     /** #1523 (UX-15) FR7 — opens the gear panel's row-screen settings. */
     onOpenSettings?: (() => void) | undefined;
   }
@@ -42,6 +55,9 @@
     c2Service = getC2AuthService(() => authService.getAccessToken()),
     c2Pref = c2PushPreferenceStore,
     gameTelemetryPref = gameTelemetryPreferenceStore,
+    stravaService = sharedStravaAuth(),
+    stravaPref = stravaPushPreferenceStore,
+    syncStravaPref = () => sharedStravaPushSync()?.sync() ?? Promise.resolve(),
     onOpenSettings = undefined,
   }: Props = $props();
 
@@ -53,6 +69,28 @@
   let c2Busy = $state(false);
   // svelte-ignore state_referenced_locally
   let c2PushEnabled = $state(c2Pref.isEnabled());
+
+  // svelte-ignore state_referenced_locally
+  let stravaUser = $state<StravaUser | null>(stravaService.getUser());
+  let stravaError = $state<string | null>(null);
+  let stravaBusy = $state(false);
+  // svelte-ignore state_referenced_locally
+  let stravaPushEnabled = $state(stravaPref.isEnabled());
+
+  onMount(() => {
+    // #417 — a Strava link made on another device comes back from D1, and
+    // so does the yes/no push setting.
+    if (!stravaUser && stravaService.isEnabled) {
+      void runEither(stravaService.hydrateFromStore()).then((outcome) => {
+        if (Either.isRight(outcome) && outcome.right) stravaUser = outcome.right;
+      });
+    }
+    const unsubscribe = stravaPref.subscribe((next) => {
+      stravaPushEnabled = next;
+    });
+    syncStravaPref().catch(() => { /* soft-fail: the local copy stands */ });
+    return unsubscribe;
+  });
 
   onMount(() => {
     // #999 FR5 / AC4 — recover a Logbook link from D1 so a fresh browser
@@ -97,6 +135,31 @@
     const checked = (event.currentTarget as HTMLInputElement).checked;
     c2Pref.setEnabled(checked);
     c2PushEnabled = checked;
+  }
+
+  function connectStrava() {
+    stravaError = null;
+    try {
+      stravaService.startLogin();
+    } catch (err) {
+      stravaError = err instanceof Error ? err.message : 'Could not start the Strava link';
+    }
+  }
+
+  async function disconnectStrava() {
+    stravaBusy = true;
+    try {
+      await runEither(stravaService.disconnect());
+      stravaUser = null;
+    } finally {
+      stravaBusy = false;
+    }
+  }
+
+  function toggleStravaPush(event: Event) {
+    const checked = (event.currentTarget as HTMLInputElement).checked;
+    stravaPref.setEnabled(checked);
+    stravaPushEnabled = checked;
   }
 
   // svelte-ignore state_referenced_locally
@@ -199,6 +262,41 @@
           <p class="linked-account__error" role="alert">{c2Error}</p>
         {/if}
       </li>
+      <li class="linked-account" data-testid="linked-account-strava">
+        <div class="linked-account__info">
+          <span class="linked-account__name">Strava</span>
+          {#if stravaUser}
+            <span class="linked-account__status linked-account__status--connected">
+              Connected as {stravaUser.name}
+            </span>
+          {:else if !stravaService.isEnabled}
+            <span class="linked-account__status">Strava linking is unavailable in this build.</span>
+          {:else if !auth.isAuthenticated}
+            <span class="linked-account__status">Sign in with intervals.icu first, then link Strava.</span>
+          {:else}
+            <span class="linked-account__status">
+              Link your Strava account to post your rows there automatically.
+            </span>
+          {/if}
+        </div>
+        {#if stravaUser}
+          <button type="button" class="linked-account__action" disabled={stravaBusy} onclick={disconnectStrava}>
+            Disconnect
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="linked-account__action linked-account__action--primary"
+            disabled={!stravaService.isEnabled || !auth.isAuthenticated}
+            onclick={connectStrava}
+          >
+            Connect Strava
+          </button>
+        {/if}
+        {#if stravaError}
+          <p class="linked-account__error" role="alert">{stravaError}</p>
+        {/if}
+      </li>
     </ul>
   </section>
 
@@ -239,6 +337,17 @@
           <span class="profile-preference__hint">
             Link your Concept2 account above to enable this.
           </span>
+        {/if}
+      </span>
+    </label>
+    <label class="profile-preference" data-testid="profile-preference-strava-push">
+      <input type="checkbox" checked={stravaPushEnabled} disabled={!stravaUser} onchange={toggleStravaPush} />
+      <span>
+        Post every finished row to Strava automatically.
+        {#if !stravaUser}
+          <span class="profile-preference__hint">Link your Strava account above to enable this.</span>
+        {:else}
+          <span class="profile-preference__hint">Applies on every device you sign in on. Demo and guest rows are never posted.</span>
         {/if}
       </span>
     </label>
