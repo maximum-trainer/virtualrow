@@ -11,8 +11,8 @@
   import { CrewPreferenceStore } from './useCrewPreference.svelte';
   import { RowerAppearanceStore } from './useRowerAppearance.svelte';
   import RowerAppearancePicker from './RowerAppearancePicker.svelte';
-  import { getC2AuthService, type C2AuthService, type C2User } from '../adapters/c2AuthService';
-  import { authService } from '../adapters/authService';
+  import type { C2AuthService, C2User } from '../adapters/c2AuthService';
+  import { sharedC2Auth } from './sharedC2';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
   import {
     gameTelemetryPreferenceStore,
@@ -52,7 +52,7 @@
     backHref = '/',
     crew = new CrewPreferenceStore(),
     rowerAppearance = new RowerAppearanceStore(),
-    c2Service = getC2AuthService(() => authService.getAccessToken()),
+    c2Service = sharedC2Auth(),
     c2Pref = c2PushPreferenceStore,
     gameTelemetryPref = gameTelemetryPreferenceStore,
     stravaService = sharedStravaAuth(),

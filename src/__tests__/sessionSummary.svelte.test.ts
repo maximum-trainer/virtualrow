@@ -108,13 +108,13 @@ function renderSummary(
   options: {
     uploadActivity?: ReturnType<typeof uploadMock>;
     c2Preference?: { isEnabled: () => boolean; setEnabled: (v: boolean) => void; subscribe: (fn: (v: boolean) => void) => () => void };
-    c2Auth?: { isLinked: boolean; getAccessToken: () => string | null };
+    c2Auth?: { isLinked: boolean; getAccessToken: () => string | null; hydrateFromStore?: () => Promise<unknown> };
     c2Push?: { push: ReturnType<typeof vi.fn> };
   } = {},
 ) {
   const uploadActivity = options.uploadActivity ?? uploadMock();
   const c2Preference = options.c2Preference ?? { isEnabled: () => false, setEnabled: () => {}, subscribe: () => () => {} };
-  const c2Auth = options.c2Auth ?? { isLinked: false, getAccessToken: () => null };
+  const c2Auth = options.c2Auth ?? { isLinked: false, getAccessToken: () => null, hydrateFromStore: async () => null };
   const c2Push = options.c2Push ?? { push: vi.fn(async () => ({ status: 'not-linked' as const })) };
   render(Harness, {
     session: makeSession(),
@@ -508,12 +508,35 @@ describe('SessionSummary — Concept2 Logbook push (#999 Phase 5)', () => {
     const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 1, resultUrl: 'u' }));
     renderSummary({}, {
       c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
-      c2Auth: { isLinked: false, getAccessToken: () => null },
+      c2Auth: { isLinked: false, getAccessToken: () => null, hydrateFromStore: async () => null },
       c2Push: { push },
     });
     await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
     await screen.findByRole('link', { name: /view on intervals\.icu/i });
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('recovers a link made in an earlier session from D1 before pushing (Dan 12-18)', async () => {
+    // A new tab starts with no Logbook link in sessionStorage; without the
+    // recovery the push was skipped unless the profile page was opened first.
+    const push = vi.fn(async () => ({ status: 'ok' as const, resultId: 7, resultUrl: 'https://log.concept2.com/profile/me/log/7' }));
+    const c2Auth = {
+      isLinked: false,
+      getAccessToken: () => (c2Auth.isLinked ? 'c2-access' : null),
+      hydrateFromStore: vi.fn(async () => {
+        c2Auth.isLinked = true;
+        return { id: '1', username: 'dan' };
+      }),
+    };
+    renderSummary({}, {
+      c2Preference: { isEnabled: () => true, setEnabled: () => {}, subscribe: () => () => {} },
+      c2Auth,
+      c2Push: { push },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /save to intervals\.icu/i }));
+    await screen.findByTestId('session-summary-c2-pushed');
+    expect(c2Auth.hydrateFromStore).toHaveBeenCalledOnce();
+    expect(push).toHaveBeenCalledWith(expect.anything(), 'c2-access');
   });
 
   it('pushes to the Logbook and shows the link when preference is on and the account is linked', async () => {

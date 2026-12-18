@@ -5,6 +5,13 @@
  * sees it (Strava has no PKCE for public clients). Same shape as the Concept2
  * Logbook proxy in `c2Proxy.ts`:
  *
+ *   GET /proxy/strava/oauth/authorize?redirect_uri=…&state=…
+ *     A top-level navigation, not a fetch. 302 to Strava's consent page with
+ *     the Worker's `client_id` and the fixed scopes, so a build without
+ *     `VITE_STRAVA_CLIENT_ID` can still link (the dev site is built by main's
+ *     workflow copy). `redirect_uri` must be https (or http on localhost);
+ *     Strava itself checks it against the app's callback domain.
+ *
  *   POST /proxy/strava/oauth/token
  *     Form body. The client sends `grant_type` plus `code` (authorization_code)
  *     or `refresh_token` (refresh_token). The Worker adds `client_id` and
@@ -32,6 +39,10 @@
  * `{ error: "strava-oauth-disabled" }`.
  */
 
+const STRAVA_AUTHORIZE_URL = 'https://www.strava.com/oauth/authorize';
+/** Must match `STRAVA_SCOPES` in the SPA's stravaAuthService. */
+const STRAVA_SCOPES = 'read,activity:write';
+const STATE_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const STRAVA_TOKEN_URL = 'https://www.strava.com/oauth/token';
 const STRAVA_DEAUTHORIZE_URL = 'https://www.strava.com/oauth/deauthorize';
 const STRAVA_ATHLETE_URL = 'https://www.strava.com/api/v3/athlete';
@@ -71,6 +82,10 @@ export async function handleStravaProxy(
   const doFetch = deps.fetchUpstream ?? fetch;
   const path = url.pathname.slice('/proxy/strava'.length);
 
+  if (path === '/oauth/authorize') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    return authorizeRedirect(url, config.clientId);
+  }
   if (path === '/oauth/token') {
     if (request.method !== 'POST') return methodNotAllowed('POST');
     return exchangeToken(request, config.clientId, config.clientSecret, doFetch);
@@ -93,6 +108,36 @@ export async function handleStravaProxy(
     return passThroughBearer(request, `${STRAVA_UPLOADS_URL}/${status[1]}`, 'GET', doFetch);
   }
   return Response.json({ error: 'not-found' }, { status: 404 });
+}
+
+function isCallbackUri(value: string | null): value is string {
+  if (!value) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol === 'https:') return true;
+  return parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+}
+
+function authorizeRedirect(url: URL, clientId: string): Response {
+  const redirectUri = url.searchParams.get('redirect_uri');
+  const state = url.searchParams.get('state');
+  if (!isCallbackUri(redirectUri) || !state || !STATE_PATTERN.test(state)) {
+    return Response.json({ error: 'expected redirect_uri (https) and state' }, { status: 400 });
+  }
+  const target = new URL(STRAVA_AUTHORIZE_URL);
+  target.search = new URLSearchParams({
+    client_id: clientId,
+    response_type: 'code',
+    redirect_uri: redirectUri,
+    approval_prompt: 'auto',
+    scope: STRAVA_SCOPES,
+    state,
+  }).toString();
+  return new Response(null, { status: 302, headers: { Location: target.toString(), 'Cache-Control': 'no-store' } });
 }
 
 function bearerOf(request: Request): string | null {

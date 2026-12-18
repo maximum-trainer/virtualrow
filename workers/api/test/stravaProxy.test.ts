@@ -133,3 +133,57 @@ describe('Strava in the token store and profile (#417)', () => {
     expect(JSON.parse(row.strava)).toEqual({ enabled: true });
   });
 });
+
+describe('/proxy/strava/oauth/authorize', () => {
+  // The dev site is built by main's workflow, so a build can lack
+  // VITE_STRAVA_CLIENT_ID; the Worker holds the id, so Connect goes via here.
+  function navigate(query: string) {
+    return handler.fetch(new Request(`https://api.test/proxy/strava/oauth/authorize?${query}`), env);
+  }
+
+  it('redirects to Strava consent with the Worker-held client id', async () => {
+    const res = await navigate(new URLSearchParams({
+      redirect_uri: 'https://maximum-trainer.github.io/virtualrow/dev/auth/strava/callback/',
+      state: 'abc123',
+    }).toString());
+    expect(res.status).toBe(302);
+    const location = new URL(res.headers.get('Location') ?? '');
+    expect(location.origin + location.pathname).toBe('https://www.strava.com/oauth/authorize');
+    expect(location.searchParams.get('client_id')).toBe('strava-id');
+    expect(location.searchParams.get('response_type')).toBe('code');
+    expect(location.searchParams.get('redirect_uri')).toBe('https://maximum-trainer.github.io/virtualrow/dev/auth/strava/callback/');
+    expect(location.searchParams.get('state')).toBe('abc123');
+    expect(location.searchParams.get('scope')).toBe('read,activity:write');
+    expect(location.searchParams.get('approval_prompt')).toBe('auto');
+    expect(location.searchParams.has('client_secret')).toBe(false);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('accepts a localhost callback over http', async () => {
+    const res = await navigate('redirect_uri=http%3A%2F%2Flocalhost%3A5173%2Fauth%2Fstrava%2Fcallback%2F&state=s');
+    expect(res.status).toBe(302);
+  });
+
+  it.each([
+    ['no redirect_uri', 'state=s'],
+    ['a plain-http remote callback', 'redirect_uri=http%3A%2F%2Fevil.example%2F&state=s'],
+    ['a non-URL callback', 'redirect_uri=javascript%3Aalert(1)&state=s'],
+    ['no state', 'redirect_uri=https%3A%2F%2Fmaximum-trainer.github.io%2F'],
+    ['a malformed state', 'redirect_uri=https%3A%2F%2Fmaximum-trainer.github.io%2F&state=%3Cx%3E'],
+  ])('rejects %s', async (_label, query) => {
+    const res = await navigate(query);
+    expect(res.status).toBe(400);
+    expect(res.headers.get('Location')).toBeNull();
+  });
+
+  it('is GET only', async () => {
+    const res = await call('/proxy/strava/oauth/authorize?redirect_uri=https%3A%2F%2Fa.b%2F&state=s', { method: 'POST' });
+    expect(res.status).toBe(405);
+  });
+
+  it('is 503 when the Worker has no Strava app', async () => {
+    env.STRAVA_CLIENT_ID = undefined;
+    const res = await navigate('redirect_uri=https%3A%2F%2Fa.b%2F&state=s');
+    expect(res.status).toBe(503);
+  });
+});
