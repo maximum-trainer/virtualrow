@@ -142,7 +142,7 @@ describe('RowBreakdown', () => {
       expect(blob).toBeInstanceOf(Blob);
       expect((blob as Blob).type).toBe('image/png');
       expect(type).toBe('image/png');
-      expect(name).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.png');
+      expect(name).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14-0800.png');
     });
   });
 });

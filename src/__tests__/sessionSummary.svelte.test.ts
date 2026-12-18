@@ -238,7 +238,7 @@ describe('SessionSummary (issue #221, R4)', () => {
 
     await waitFor(() => expect(click).toHaveBeenCalled());
     const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement;
-    expect(anchor.download).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14.fit');
+    expect(anchor.download).toBe('charles-river-dewolfe-to-soldiers-field-rev-f-2026-03-14-0800.fit');
   });
 
   it('dismisses with Done whether or not the row was saved (AC4.5)', async () => {
@@ -389,12 +389,12 @@ describe('SessionSummary — guest and demo rows are never uploaded (issue #221,
     expect(screen.getByText('5.00 km')).toBeTruthy();
   });
 
-  it('names a signed-in demo row\'s FIT file as simulated (#1574 D4-b)', async () => {
+  it('names a signed-in demo row\'s FIT file like any row (#1574)', async () => {
     const trigger = vi.spyOn(exporters, 'triggerBlobDownload').mockImplementation(() => {});
     renderSummary({ isDemo: true });
     await fireEvent.click(screen.getByRole('button', { name: /download \.fit/i }));
     await waitFor(() => expect(trigger).toHaveBeenCalledTimes(1));
-    expect(trigger.mock.calls[0]![2]).toMatch(/-simulated-demo\.fit$/);
+    expect(trigger.mock.calls[0]![2]).toMatch(/-\d{4}-\d{2}-\d{2}-\d{4}\.fit$/);
     trigger.mockRestore();
   });
 
