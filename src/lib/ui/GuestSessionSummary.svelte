@@ -4,7 +4,7 @@
   what signing in would have kept. No upload — a guest has nothing to save to.
   #1574 FR4–FR6: the row is only kept by downloading it, so the summary offers
   Download FIT, says so, and asks before the page is left un-downloaded. A demo
-  row's file and activity name say it is simulated (D4-b).
+  row's FIT activity name says it is simulated (D4-b).
   DOM, class names and copy kept verbatim vs the pre-#542 component so the
   Playwright guest-summary selectors keep resolving.
 -->
@@ -70,7 +70,7 @@
       // D4-b — the activity name inside the file says it is simulated too.
       const named = isDemo ? { ...session, routeName: `Simulated demo - ${session.routeName}` } : session;
       const bytes = await encode(named);
-      download(bytes, activityFileName(session, 'fit', { simulated: isDemo === true }));
+      download(bytes, activityFileName(session));
       downloaded = true;
     } catch (err) {
       downloadError = err instanceof Error ? err.message : 'The FIT file could not be made.';
@@ -195,7 +195,7 @@
         disabled={!hasSamples || downloading}
         type="button"
       >
-        {downloaded ? '✓ FIT downloaded' : isDemo ? '⤓ Download FIT (simulated)' : '⤓ Download FIT'}
+        {downloaded ? '✓ FIT downloaded' : isDemo ? '⤓ Download FIT (simulated demo)' : '⤓ Download FIT'}
       </button>
       {#if downloadError}
         <p class="guest-summary-download-error" role="alert">{downloadError}</p>

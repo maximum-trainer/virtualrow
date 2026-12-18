@@ -79,7 +79,7 @@ describe('GuestSessionSummary — FIT download (#1574)', () => {
     await fireEvent.click(screen.getByTestId('guest-summary-download'));
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
     expect(encode.mock.calls[0]![0].routeName).toBe('Henley Reach');
-    expect(download).toHaveBeenCalledWith(BYTES, 'henley-reach-2026-12-18.fit');
+    expect(download).toHaveBeenCalledWith(BYTES, 'henley-reach-2026-12-18-1000.fit');
     expect(screen.getByTestId('guest-summary-download').textContent).toMatch(/downloaded/i);
   });
 
@@ -91,13 +91,13 @@ describe('GuestSessionSummary — FIT download (#1574)', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('D4-b: a demo row downloads a file named and titled as simulated', async () => {
+  it('D4-b: a demo row downloads under the usual name, titled as simulated inside', async () => {
     const { encode, download } = setup({ isDemo: true });
     const button = screen.getByTestId('guest-summary-download');
     expect(button.textContent).toMatch(/simulated/i);
     await fireEvent.click(button);
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
-    expect(download).toHaveBeenCalledWith(BYTES, 'henley-reach-2026-12-18-simulated-demo.fit');
+    expect(download).toHaveBeenCalledWith(BYTES, 'henley-reach-2026-12-18-1000.fit');
     expect(encode.mock.calls[0]![0].routeName).toMatch(/^Simulated demo/);
   });
 
