@@ -305,10 +305,14 @@
   // the course and show the Row screen (App.tsx's deep-link effect, held until
   // auth is ready so a shared link survives a sign-in round trip).
   $effect(() => {
-    deepLink.run(!auth.isLoading, (route) => {
-      routes.routeImported(route);
-      void goto(`${base}/`);
-    });
+    deepLink.run(
+      !auth.isLoading,
+      (route) => {
+        routes.routeImported(route);
+        void goto(`${base}/`);
+      },
+      { guest: !auth.user },
+    );
   });
 
   // The three screens, as App.tsx's ViewMode. Derived from the route so the

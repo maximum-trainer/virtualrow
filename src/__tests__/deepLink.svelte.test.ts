@@ -11,7 +11,7 @@ const route = (id = 'r1') => ({ id, name: `Route ${id}` }) as unknown as WaterRo
 
 function services(over: {
   findRouteByRownativeId?: (id: string) => WaterRoute | undefined;
-  importCourseById?: (id: string) => Promise<WaterRoute>;
+  importCourseById?: (id: string, options?: { bundleOnly?: boolean }) => Promise<WaterRoute>;
 } = {}): Services {
   return {
     routeService: { findRouteByRownativeId: over.findRouteByRownativeId ?? (() => undefined) },
@@ -117,5 +117,24 @@ describe('RownativeDeepLinkRunner', () => {
       courseId: '13',
       message: 'Could not load rownative course 13.',
     });
+  });
+
+  // #1574 — a guest's deep-linked course never walks the waterway live.
+  it('imports a guest\'s linked course bundle-only', async () => {
+    setUrl('?rownativeCourseId=11');
+    const importCourseById = vi.fn(async () => route('guest'));
+    const runner = new RownativeDeepLinkRunner(services({ importCourseById }));
+    runner.run(true, vi.fn(), { guest: true });
+    await vi.waitFor(() => expect(runner.status.kind).toBe('loaded'));
+    expect(importCourseById).toHaveBeenCalledWith('11', { bundleOnly: true });
+  });
+
+  it('imports a signed-in athlete\'s linked course as before', async () => {
+    setUrl('?rownativeCourseId=12');
+    const importCourseById = vi.fn(async () => route('athlete'));
+    const runner = new RownativeDeepLinkRunner(services({ importCourseById }));
+    runner.run(true, vi.fn());
+    await vi.waitFor(() => expect(runner.status.kind).toBe('loaded'));
+    expect(importCourseById).toHaveBeenCalledWith('12');
   });
 });
