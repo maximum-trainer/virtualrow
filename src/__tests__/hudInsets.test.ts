@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { HUD_BOTTOM_STACK_SELECTOR, HUD_OCCLUDER_SELECTOR, LABEL_EXCLUSION_SELECTOR, labelExclusionsFor, observeHudInsets } from '../lib/ui/hudInsets';
+import { HUD_BOTTOM_STACK_SELECTOR, HUD_OCCLUDER_SELECTOR, LABEL_EXCLUSION_SELECTOR, labelExclusionsFor, observeHudInsets, observeLabelExclusions } from '../lib/ui/hudInsets';
 
 // #733 VP-15 FR1 — the ride view watches the HUD panels over the stage and
 // tells the engine which part of the canvas they cover.
@@ -114,3 +114,34 @@ describe('labelExclusionsFor', () => {
     stage.remove();
   });
 });
+
+// #1582 — a caption that appears while the boats hold still (side camera)
+// must move the labels at once, not when the boats next move.
+describe('observeLabelExclusions', () => {
+  it('calls back when a HUD box mounts or leaves, and not for other changes', async () => {
+    const stage = document.createElement('div');
+    stage.className = 'activity-route-stage';
+    const container = document.createElement('div');
+    stage.append(container);
+    document.body.append(stage);
+    let calls = 0;
+    const stop = observeLabelExclusions(container, () => (calls += 1));
+    const caption = document.createElement('div');
+    caption.className = 'place-caption';
+    stage.append(caption);
+    await flush();
+    expect(calls).toBe(1);
+    stage.append(document.createElement('span'));
+    await flush();
+    expect(calls).toBe(1);
+    caption.remove();
+    await flush();
+    expect(calls).toBe(2);
+    stop();
+    stage.append(caption);
+    await flush();
+    expect(calls).toBe(2);
+    stage.remove();
+  });
+});
+

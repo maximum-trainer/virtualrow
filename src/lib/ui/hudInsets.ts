@@ -117,3 +117,23 @@ export const labelExclusionsFor = (container: Element): HudRect[] => {
     .filter((r) => r.right > r.left && r.bottom > r.top)
     .map((r) => ({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }));
 };
+
+/**
+ * #1582 — calls `onChange` when a box the labels keep out of mounts or
+ * leaves (a place caption appearing, the race call changing). The labels are
+ * otherwise re-laid only when the boats move on screen, so with the boats
+ * holding still a new caption would sit over them until they next moved.
+ */
+export const observeLabelExclusions = (container: Element, onChange: () => void): (() => void) => {
+  const root = container.closest('.activity-route-stage') ?? container.parentElement;
+  if (!root || typeof MutationObserver === 'undefined') return () => undefined;
+  let last: Element[] = Array.from(root.querySelectorAll(LABEL_EXCLUSION_SELECTOR));
+  const observer = new MutationObserver(() => {
+    const now = Array.from(root.querySelectorAll(LABEL_EXCLUSION_SELECTOR));
+    if (now.length === last.length && now.every((el, i) => el === last[i])) return;
+    last = now;
+    onChange();
+  });
+  observer.observe(root, { childList: true, subtree: true });
+  return () => observer.disconnect();
+};
