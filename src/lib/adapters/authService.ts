@@ -64,6 +64,13 @@ const SK_STATE = 'vr_auth_state';
 const SK_REFRESH_TOKEN = 'vr_auth_refresh_token';
 const SK_SESSION_KEY = 'vr_auth_session_key';
 const SK_USER = 'vr_auth_user';
+/**
+ * The access token, AES-GCM encrypted with the per-tab session key (#1571).
+ * intervals.icu issues no refresh token, so without it a reload kept the user
+ * but lost the token: the header said signed in while every authed call failed.
+ * Never stored in clear text (CodeQL js/clear-text-storage-of-sensitive-data).
+ */
+const SK_ACCESS_TOKEN = 'vr_auth_access_token';
 const CK_SESSION = 'vr_auth_session';
 const AUTH_COOKIE_TTL_SECONDS = 2 * 60 * 60;
 const AUTH_COOKIE_TTL_MS = AUTH_COOKIE_TTL_SECONDS * 1000;
@@ -72,6 +79,20 @@ interface AuthCookiePayload {
   user: AuthUser;
   athleteId: string;
   expiresAt: number;
+}
+
+/** Decrypted form of SK_ACCESS_TOKEN. `expiresAt` null = no expiry was given. */
+interface StoredAccessToken {
+  token: string;
+  expiresAt: number | null;
+}
+
+function isStoredAccessToken(value: unknown): value is StoredAccessToken {
+  if (typeof value !== 'object' || value === null) return false;
+  const token: unknown = Reflect.get(value, 'token');
+  const expiresAt: unknown = Reflect.get(value, 'expiresAt');
+  return typeof token === 'string' && token.length > 0
+    && (expiresAt === null || (typeof expiresAt === 'number' && Number.isFinite(expiresAt)));
 }
 
 function getClientId(): string {
@@ -145,7 +166,7 @@ export function genderFromSex(sex?: string | null): 'male' | 'female' | undefine
 }
 
 export class AuthService {
-  /** Access token held in memory only — never written to any storage. */
+  /** Access token. Kept in memory; only an AES-GCM encrypted copy is stored (SK_ACCESS_TOKEN, #1571). */
   private accessToken: string | null = null;
   /** Cached user object (also persisted to sessionStorage as JSON). */
   private currentUser: AuthUser | null = null;
@@ -348,6 +369,7 @@ export class AuthService {
     sessionStorage.removeItem(SK_REFRESH_TOKEN);
     sessionStorage.removeItem(SK_USER);
     sessionStorage.removeItem(SK_SESSION_KEY);
+    sessionStorage.removeItem(SK_ACCESS_TOKEN);
     this.clearAuthCookie();
     // Clear the Worker-backed copy too, so the stored refresh token can't
     // silently re-authenticate after a logout (issue #999 FR5).
@@ -535,6 +557,7 @@ export class AuthService {
       accessToken: raw.access_token,
       refreshToken: raw.refresh_token,
       expiresIn: raw.expires_in,
+      // intervals.icu may omit expires_in: NaN marks "no expiry" (#1571).
       expiresAt: Date.now() + raw.expires_in * 1000,
       tokenType: raw.token_type ?? 'Bearer',
       athleteId,
@@ -561,8 +584,39 @@ export class AuthService {
     }
     sessionStorage.setItem(SK_USER, JSON.stringify(sessionSnapshot(user)));
     await this.persistCookieSession(user);
+    await this.persistAccessToken(tokens.accessToken, tokens.expiresAt);
 
     this.scheduleRefresh(tokens.expiresAt);
+  }
+
+  /** Store the access token encrypted, so a reload in this tab keeps it (#1571). */
+  private async persistAccessToken(token: string, expiresAt: number): Promise<void> {
+    const sessionKey = this.getOrCreateSessionKey();
+    if (!sessionKey) return;
+    const stored: StoredAccessToken = { token, expiresAt: Number.isFinite(expiresAt) ? expiresAt : null };
+    const encrypted = await this.encryptJson(stored, sessionKey);
+    if (encrypted) sessionStorage.setItem(SK_ACCESS_TOKEN, encrypted);
+  }
+
+  /**
+   * Put back the access token a reload dropped (#1571). Returns true when an
+   * unexpired token was restored for the restored user.
+   */
+  private async restoreAccessToken(): Promise<boolean> {
+    const encrypted = sessionStorage.getItem(SK_ACCESS_TOKEN);
+    if (!encrypted) return false;
+    const sessionKey = sessionStorage.getItem(SK_SESSION_KEY);
+    const stored = sessionKey ? await this.decryptJson(encrypted, sessionKey) : null;
+    const usable = isStoredAccessToken(stored)
+      && (stored.expiresAt === null || stored.expiresAt > Date.now());
+    if (!usable || !this.currentUser) {
+      sessionStorage.removeItem(SK_ACCESS_TOKEN);
+      return false;
+    }
+    // A sign-in that finished meanwhile wins over the stored copy.
+    if (this.accessToken === null) this.accessToken = stored.token;
+    if (stored.expiresAt !== null) this.scheduleRefresh(stored.expiresAt);
+    return true;
   }
 
   /**
@@ -571,6 +625,8 @@ export class AuthService {
    */
   scheduleRefresh(expiresAt: number): void {
     this.cancelRefreshTimer();
+    // No expiry given (#1571): nothing to refresh ahead of.
+    if (!Number.isFinite(expiresAt)) return;
     const msUntilExpiry = expiresAt - Date.now();
     const delay = Math.max(10_000, msUntilExpiry - 60_000);
     this.refreshTimer = setTimeout(() => {
@@ -603,25 +659,26 @@ export class AuthService {
     const payload = await this.readCookieSession();
     if (!payload) {
       // No valid cookie; if a user was restored synchronously from sessionStorage,
-      // attempt a token refresh so the access token is available immediately.
-      if (this.currentUser) {
-        this.refreshAccessToken().catch(console.error);
-      }
+      // get the access token back: the stored copy first, else a refresh.
+      if (this.currentUser) await this.restoreOrRefreshAccessToken();
       return;
     }
 
     if (payload.expiresAt <= Date.now()) {
       this.clearAuthCookie();
-      if (this.currentUser) {
-        this.refreshAccessToken().catch(console.error);
-      }
+      if (this.currentUser) await this.restoreOrRefreshAccessToken();
       return;
     }
 
     this.currentUser = payload.user;
     sessionStorage.setItem(SK_USER, JSON.stringify(sessionSnapshot(payload.user)));
     await this.persistCookieSession(payload.user, payload.athleteId);
-    // Access token is not persisted; silently refresh to get a new one.
+    await this.restoreOrRefreshAccessToken();
+  }
+
+  /** The stored access token if it is still good (#1571), else a silent refresh. */
+  private async restoreOrRefreshAccessToken(): Promise<void> {
+    if (await this.restoreAccessToken()) return;
     this.refreshAccessToken().catch(console.error);
   }
 
@@ -668,6 +725,10 @@ export class AuthService {
   }
 
   private async encryptCookiePayload(payload: AuthCookiePayload, keyMaterial: string): Promise<string | null> {
+    return this.encryptJson(payload, keyMaterial);
+  }
+
+  private async encryptJson(payload: unknown, keyMaterial: string): Promise<string | null> {
     if (typeof crypto === 'undefined' || !crypto.subtle) return null;
 
     try {
@@ -682,6 +743,24 @@ export class AuthService {
       );
       const encryptedBytes = new Uint8Array(ciphertext);
       return `${this.bytesToBase64Url(iv)}.${this.bytesToBase64Url(encryptedBytes)}`;
+    } catch {
+      return null;
+    }
+  }
+
+  private async decryptJson(encrypted: string, keyMaterial: string): Promise<unknown> {
+    if (typeof crypto === 'undefined' || !crypto.subtle) return null;
+    const [encodedIv, encodedCiphertext] = encrypted.split('.');
+    if (!encodedIv || !encodedCiphertext) return null;
+    try {
+      const key = await this.deriveEncryptionKey(keyMaterial);
+      const plaintext = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: new Uint8Array(this.base64UrlToBytes(encodedIv)) },
+        key,
+        new Uint8Array(this.base64UrlToBytes(encodedCiphertext)),
+      );
+      const decoded: unknown = JSON.parse(new TextDecoder().decode(plaintext));
+      return decoded;
     } catch {
       return null;
     }
