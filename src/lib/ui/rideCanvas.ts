@@ -313,6 +313,22 @@ export interface RideRenderer {
    * reattach. Optional so a test fake can skip it.
    */
   setViewportInsets?(insets: RideViewportInsets): void;
+  /**
+   * #1578 — draw a frame now and copy it out of the GPU, for the row's
+   * end-of-row screenshot. Null when nothing is drawn or the copy fails.
+   * Optional so a test fake can skip it.
+   */
+  captureFrame?(): Promise<RideFrameGrab | null>;
+}
+
+/** #1578 — one frame's raw texels: 4 bytes each, rows padded to `bytesPerRow`. */
+export interface RideFrameGrab {
+  readonly width: number;
+  readonly height: number;
+  readonly bytesPerRow: number;
+  /** True when blue comes first (`bgra8unorm`). */
+  readonly bgra: boolean;
+  readonly bytes: Uint8Array;
 }
 
 /** CSS px the HUD covers along each edge of the canvas (#733 VP-15). */

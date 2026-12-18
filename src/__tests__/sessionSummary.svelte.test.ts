@@ -673,6 +673,37 @@ describe('SessionSummary — automatic Strava push (#417)', () => {
     expect(auth).toBe(stravaAuth);
   });
 
+  it('#1578 uploads the finish screenshot and links it in the description', async () => {
+    const push = vi.fn(() => Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/1' }));
+    const shot = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+    const upload = vi.fn(() => Effect.succeed<string | null>('https://api.test/media/abc.jpg'));
+    const session = makeSession();
+    render(Harness, {
+      session,
+      onDone: vi.fn(),
+      authUser: ATHLETE,
+      uploadActivity: uploadMock(),
+      stravaPreference: { isEnabled: () => true },
+      syncStravaPreference: async () => undefined,
+      stravaAuth,
+      stravaPush: { push },
+      screenshotFor: async (id: string) => (id === session.id ? shot : null),
+      sessionMedia: { upload },
+    });
+    await screen.findByTestId('session-summary-strava-pushed');
+    expect(upload).toHaveBeenCalledWith(session.id, shot);
+    const options = (push.mock.calls[0] as unknown as [unknown, unknown, unknown, { description: string }])[3];
+    expect(options.description).toBe('Rowed on VirtualRow.\nScreenshot of the finish: https://api.test/media/abc.jpg');
+  });
+
+  it('#1578 still posts, without a link, when there is no screenshot', async () => {
+    const push = vi.fn(() => Effect.succeed({ status: 'uploaded' as const, activityUrl: 'https://www.strava.com/activities/1' }));
+    renderStrava(true, push);
+    await screen.findByTestId('session-summary-strava-pushed');
+    const options = (push.mock.calls[0] as unknown as [unknown, unknown, unknown, { description: string }])[3];
+    expect(options.description).toBe('Rowed on VirtualRow.');
+  });
+
   it('posts nothing when the setting is off', async () => {
     const push = vi.fn();
     const { sync } = renderStrava(false, push);

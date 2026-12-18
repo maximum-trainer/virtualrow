@@ -108,6 +108,7 @@ import { assetUrl } from '../../utils/assetUrl';
 import { createSceneryPass } from './sceneryPass';
 import { recordClearance } from './clearance';
 import { createPixelProbe } from './pixelProbe';
+import { createFrameGrab } from './frameGrab';
 import { clearRenderStats } from '../renderStats';
 
 import { FOLIAGE_SHAPES, FOLIAGE_VARIANT_COUNT } from '../../scenery/foliageTexture';
@@ -195,15 +196,16 @@ export const createRideScene = async (
 
   const outputFormat: GPUTextureFormat =
     (navigator as unknown as { gpu?: GPU }).gpu?.getPreferredCanvasFormat?.() ?? 'bgra8unorm';
-  // #807 — in test mode the presented frame can be copied out, so specs read
-  // pixels from the GPU rather than through a 2-D canvas copy.
+  // #807 / #1578 — the presented frame can be copied out: specs read pixels
+  // from the GPU, and the row's end-of-row screenshot is grabbed the same way.
   context.configure({
     device,
     format: outputFormat,
     alphaMode: 'opaque',
-    ...(opts.testMode ? { usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC } : {}),
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
   });
   const pixelProbe = opts.testMode ? createPixelProbe(device) : null;
+  const frameGrab = createFrameGrab(device);
   // #573 P8 — the lit passes render into an HDR offscreen target; PostFxPass
   // composites to the real swap-chain. The `format` prop every lit pass takes
   // is this HDR format; `outputFormat` is only used by the composite + DOF
@@ -1215,6 +1217,7 @@ export const createRideScene = async (
     const depthView = targets.depthTarget.createView();
     graph.run(device, sceneView, depthView, targets.pixelWidth, targets.pixelHeight, frame, outputView);
     if (pixelProbe?.pending) pixelProbe.capture(outputTexture);
+    if (frameGrab.pending) frameGrab.capture(outputTexture);
 
     stats.record(realDtMs, resuming, cpuStart);
     telemetry.foliage.biome = profileForProgressAtBoat?.(boatPlacement.progress, 'left') ?? null;
@@ -1442,6 +1445,13 @@ export const createRideScene = async (
     setConditions,
     setWaterState,
     setViewportInsets,
+    captureFrame() {
+      if (disposed) return Promise.resolve(null);
+      const grabbed = frameGrab.request();
+      frameOnce(true);
+      return grabbed;
+    },
+    captureSettled: () => frameGrab.settled(),
     dispose() {
       if (disposed) return;
       disposed = true;

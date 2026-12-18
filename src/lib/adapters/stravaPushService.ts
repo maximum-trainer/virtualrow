@@ -57,6 +57,14 @@ export interface RawUpload {
   activity_id?: number | null;
 }
 
+/** #1578 — what the caller may add to the activity. */
+export interface StravaPushOptions {
+  /** Plain text; Strava links a bare https URL in it. */
+  readonly description?: string;
+}
+
+const DEFAULT_DESCRIPTION = 'Rowed on VirtualRow.';
+
 const MY_ACTIVITIES_URL = 'https://www.strava.com/athlete/training';
 
 export function stravaExternalId(session: Pick<WorkoutSession, 'id'>): string {
@@ -113,7 +121,12 @@ export class StravaPushService {
     this.#deps = deps;
   }
 
-  push(session: WorkoutSession, fileBytes: Uint8Array, auth: StravaPushAuth): Effect.Effect<StravaPushed, StravaPushError> {
+  push(
+    session: WorkoutSession,
+    fileBytes: Uint8Array,
+    auth: StravaPushAuth,
+    options: StravaPushOptions = {},
+  ): Effect.Effect<StravaPushed, StravaPushError> {
     return Effect.suspend(() => {
       const known = this.#pushed.get(session.id);
       if (known) return Effect.succeed<StravaPushed>({ ...known, status: 'already-uploaded' });
@@ -123,7 +136,7 @@ export class StravaPushService {
       return auth.getFreshAccessToken().pipe(
         Effect.flatMap((token) =>
           token
-            ? this.#upload(session, fileBytes, token)
+            ? this.#upload(session, fileBytes, token, options.description ?? DEFAULT_DESCRIPTION)
             : Effect.fail(new StravaNotLinked({ message: 'Link your Strava account on your profile to push rows.' })),
         ),
         Effect.tap((pushed) => {
@@ -141,7 +154,12 @@ export class StravaPushService {
     return this.#deps.fetch ?? ((input, init) => fetch(input, init));
   }
 
-  #upload(session: WorkoutSession, fileBytes: Uint8Array, token: string): Effect.Effect<StravaPushed, StravaPushError> {
+  #upload(
+    session: WorkoutSession,
+    fileBytes: Uint8Array,
+    token: string,
+    description: string,
+  ): Effect.Effect<StravaPushed, StravaPushError> {
     const doFetch = this.#fetch();
     return Effect.tryPromise({
       try: () => {
@@ -150,7 +168,7 @@ export class StravaPushService {
         form.append('data_type', 'fit');
         form.append('external_id', stravaExternalId(session));
         form.append('name', stravaActivityName(session));
-        form.append('description', 'Rowed on VirtualRow.');
+        form.append('description', description);
         // An indoor row: Strava files it under trainer activities.
         form.append('trainer', '1');
         // No Content-Type: the browser sets the multipart boundary.

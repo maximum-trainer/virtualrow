@@ -30,6 +30,7 @@
   import { labelExclusionsFor } from './hudInsets';
   import { keepLabelsClear } from '../renderer/plan/remoteRowerLabel';
   import { crashReporterService } from '../adapters/crashReporterService';
+  import { setRowFrameSource } from './rowScreenshot';
 
   export type CanvasBackend = 'stub' | 'live' | 'unavailable';
 
@@ -162,6 +163,13 @@
   }: Props = $props();
 
   let liveHandle = $state<RideRenderer | null>(null);
+  // #1578 — the row's end-of-row screenshot is grabbed from this scene.
+  $effect(() => {
+    const handle = liveHandle;
+    const grab = handle?.captureFrame;
+    if (!handle || !grab) return;
+    return setRowFrameSource(() => grab.call(handle));
+  });
   // #578 FR5 — forward palette changes from the Svelte picker. $effect runs
   // on initial attach and on every `appearancePatch` change; the handle
   // getter is a no-op before the engine has returned.

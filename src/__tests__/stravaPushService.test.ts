@@ -47,6 +47,18 @@ describe('StravaPushService (#417)', () => {
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(`${API}/proxy/strava/uploads/11`);
   });
 
+  it('#1578 carries the caller\'s description, defaulting to a plain line', async () => {
+    const fetchImpl = vi.fn(async () => json({ id: 1, activity_id: 9 }));
+    await Effect.runPromise(
+      service(fetchImpl).push(session, bytes, auth(), { description: 'Rowed on VirtualRow.\nScreenshot of the finish: https://x/m.jpg' }),
+    );
+    const form = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData;
+    expect(form.get('description')).toContain('https://x/m.jpg');
+    const plain = vi.fn(async () => json({ id: 1, activity_id: 9 }));
+    await Effect.runPromise(service(plain).push({ ...session, id: 'other' } as WorkoutSession, bytes, auth()));
+    expect(((plain.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData).get('description')).toBe('Rowed on VirtualRow.');
+  });
+
   it('reports a duplicate as already uploaded, linking the existing activity', async () => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(
       json({ id: 12, error: "sess.fit duplicate of <a href='/activities/4242' target='_blank'>activity</a>" }, 201),
