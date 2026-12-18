@@ -1616,6 +1616,15 @@ const createSegmentProfilesFromFeatures = (
 
 export { mapOsmTagsToSceneryProfile };
 
+export interface EnrichRouteOptions {
+  /**
+   * #1574 — a guest's row: read the demo's or the course's pre-baked bundle
+   * and never ask Overpass or Open-Meteo. No bundle for this line gives the
+   * synthetic fallback; a bundle without elevations leaves relief out.
+   */
+  readonly bundleOnly?: boolean;
+}
+
 export class RouteEnrichmentService {
   private readonly fetchImpl: typeof fetch;
   private readonly storage: Storage | null;
@@ -1810,7 +1819,9 @@ export class RouteEnrichmentService {
   async enrichRoute(
     route: WaterRoute,
     onPhase?: (phase: EnrichmentPhase) => void,
+    options: EnrichRouteOptions = {},
   ): Promise<RouteEnrichmentData> {
+    const bundleOnly = options.bundleOnly === true;
     const cached = this.readCached(route.id);
     if (cached.data && !cached.stale) {
       return cached.data;
@@ -1823,7 +1834,7 @@ export class RouteEnrichmentService {
 
     // #1181 — keyed by the line too: a course whose gate chain is replaced
     // by its traced line mid-request must not be handed the old line's answer.
-    const inflightKey = `${route.id}|${coordinatesKey(route.coordinates)}`;
+    const inflightKey = `${route.id}|${coordinatesKey(route.coordinates)}${bundleOnly ? '|bundle-only' : ''}`;
     const inflightRequest = this.inflight.get(inflightKey);
     if (inflightRequest) {
       return inflightRequest;
@@ -1864,6 +1875,8 @@ export class RouteEnrichmentService {
       // Only a bundle baked from this exact line is used; anything else
       // (missing, stale, another line) goes live as before.
       const bundleInputs = isDemo ? null : await this.bundleInputsFor(route);
+      // #1574 — a guest's course is drawn from its bundle or not at all.
+      if (bundleOnly && !isDemo && !bundleInputs) return getFallback();
       const bundledElevations =
         bundleInputs && bundleInputs.elevation.length === route.coordinates.length
           ? bundleInputs.elevation
@@ -1878,10 +1891,12 @@ export class RouteEnrichmentService {
               ok: true,
               values: normalizeElevations(bundledElevations, route.coordinates.length),
             })
-          : this.fetchElevations(route.coordinates).then(
-            (values) => ({ ok: true, values }),
-            () => ({ ok: false, values: normalizeElevations([], route.coordinates.length) }),
-          );
+          : bundleOnly
+            ? Promise.resolve({ ok: false, values: normalizeElevations([], route.coordinates.length) })
+            : this.fetchElevations(route.coordinates).then(
+                (values) => ({ ok: true, values }),
+                () => ({ ok: false, values: normalizeElevations([], route.coordinates.length) }),
+              );
       try {
         // #1203 — the bundled demo route reads OSM water and scenery from
         // same-origin JSON baked by `.github/workflows/osm-fixtures.yml`, so a

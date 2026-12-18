@@ -46,6 +46,15 @@ export class SceneryStatusStore {
     return sceneryStatusOf(this.#entries.get(courseId));
   }
 
+  /**
+   * #1574 D1-a — whether a guest may row this course: the index lists a
+   * bundle with at least one baked layer. False until the index has loaded.
+   */
+  isPreBaked(courseId: string | undefined): boolean {
+    const status = this.forCourse(courseId);
+    return status !== null && status.kind !== 'generic';
+  }
+
   /** The status of a route, or null for routes no bundle can cover (own imports). */
   forRoute(route: SceneryStatusSubject): SceneryStatus | null {
     return route.source === 'rownative' ? this.forCourse(route.externalId) : null;

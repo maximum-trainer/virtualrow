@@ -40,3 +40,27 @@ describe('SceneryStatusStore', () => {
     expect(failed.forCourse('142')).toBeNull();
   });
 });
+
+// #1574 D1-a — a guest may row any course with a pre-baked bundle.
+describe('SceneryStatusStore.isPreBaked (#1574)', () => {
+  it('is true for a course the index lists with any baked layer', async () => {
+    const store = new SceneryStatusStore({
+      load: () =>
+        Effect.succeed(
+          new Map([
+            ['142', { waterway: true, landscape: true, elevation: true }],
+            ['204', { waterway: true, landscape: true, elevation: false }],
+            ['999', { waterway: false, landscape: false, elevation: false }],
+          ]),
+        ),
+      enabled: () => true,
+    });
+    expect(store.isPreBaked('142')).toBe(false);
+    await store.load();
+    expect(store.isPreBaked('142')).toBe(true);
+    expect(store.isPreBaked('204')).toBe(true);
+    expect(store.isPreBaked('999')).toBe(false);
+    expect(store.isPreBaked('150')).toBe(false);
+    expect(store.isPreBaked(undefined)).toBe(false);
+  });
+});
