@@ -92,6 +92,11 @@ describe('labelExclusionsFor', () => {
       expect(LABEL_EXCLUSION_SELECTOR).toContain(`.${cls}`);
   });
 
+  it('#1582 FR1 also names the race call, the start lights, the start panel (Call the crews back) and race notices', () => {
+    for (const cls of ['race-call', 'race-light', 'race-start-panel', 'race-notice'])
+      expect(LABEL_EXCLUSION_SELECTOR).toContain(`.${cls}`);
+  });
+
   it('measures them relative to the label container, skipping hidden ones', () => {
     const stage = document.createElement('div');
     stage.className = 'activity-route-stage';
