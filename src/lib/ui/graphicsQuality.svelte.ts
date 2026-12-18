@@ -64,13 +64,51 @@ export const migrateLegacyQuality = (stored: unknown): GraphicsQuality => {
   return 'auto';
 };
 
-const readStored = (key: string): GraphicsQuality => {
+/**
+ * #1548: marks storage whose values are already five-tier. Without it a
+ * five-tier `low`/`high` was re-read as the legacy three-tier value on every
+ * load (Low came back Basic, High came back Extra High). Storage without the
+ * marker is migrated once, written back, and marked.
+ */
+export const GRAPHICS_SCHEME_KEY = 'virtualrow:graphics-scheme';
+const FIVE_TIER_SCHEME = '5';
+
+const readRaw = (key: string): GraphicsQuality | null => {
+  const stored = localStorage.getItem(key);
+  return isGraphicsQuality(stored) ? stored : null;
+};
+
+/** Both axes as stored, with any pre-#455 value migrated exactly once. */
+const readStoredAxes = (): { quality: GraphicsQuality; distance: GraphicsQuality } => {
   try {
-    const stored = localStorage.getItem(key);
-    return migrateLegacyQuality(stored);
+    if (localStorage.getItem(GRAPHICS_SCHEME_KEY) === FIVE_TIER_SCHEME) {
+      return {
+        quality: readRaw(GRAPHICS_QUALITY_KEY) ?? 'auto',
+        distance: readRaw(GRAPHICS_DISTANCE_KEY) ?? 'auto',
+      };
+    }
+    const quality = migrateLegacyQuality(localStorage.getItem(GRAPHICS_QUALITY_KEY));
+    const distance = migrateLegacyQuality(localStorage.getItem(GRAPHICS_DISTANCE_KEY));
+    for (const [key, value] of [
+      [GRAPHICS_QUALITY_KEY, quality],
+      [GRAPHICS_DISTANCE_KEY, distance],
+    ] as const) {
+      if (localStorage.getItem(key) !== null) localStorage.setItem(key, value);
+    }
+    localStorage.setItem(GRAPHICS_SCHEME_KEY, FIVE_TIER_SCHEME);
+    return { quality, distance };
   } catch {
     // Private browsing, or storage disabled. The default is no worse for it.
-    return 'auto';
+    return { quality: 'auto', distance: 'auto' };
+  }
+};
+
+const persist = (key: string, value: GraphicsQuality): void => {
+  try {
+    localStorage.setItem(key, value);
+    localStorage.setItem(GRAPHICS_SCHEME_KEY, FIVE_TIER_SCHEME);
+  } catch {
+    // Nothing to do; the choice still applies for this session.
   }
 };
 
@@ -82,8 +120,9 @@ const readStored = (key: string): GraphicsQuality => {
  * first construction so the UX is unchanged until they move either slider.
  */
 export class GraphicsQualityStore {
-  quality = $state<GraphicsQuality>(readStored(GRAPHICS_QUALITY_KEY));
-  distance = $state<GraphicsQuality>(readStored(GRAPHICS_DISTANCE_KEY));
+  #stored = readStoredAxes();
+  quality = $state<GraphicsQuality>(this.#stored.quality);
+  distance = $state<GraphicsQuality>(this.#stored.distance);
 
   /**
    * What to hand the engine's TIER (quality axis). `auto` becomes
@@ -105,20 +144,12 @@ export class GraphicsQualityStore {
   setQuality = (next: GraphicsQuality): void => {
     if (!isGraphicsQuality(next)) return;
     this.quality = next;
-    try {
-      localStorage.setItem(GRAPHICS_QUALITY_KEY, next);
-    } catch {
-      // Nothing to do; the choice still applies for this session.
-    }
+    persist(GRAPHICS_QUALITY_KEY, next);
   };
 
   setDistance = (next: GraphicsQuality): void => {
     if (!isGraphicsQuality(next)) return;
     this.distance = next;
-    try {
-      localStorage.setItem(GRAPHICS_DISTANCE_KEY, next);
-    } catch {
-      // Nothing to do; the choice still applies for this session.
-    }
+    persist(GRAPHICS_DISTANCE_KEY, next);
   };
 }
