@@ -114,4 +114,37 @@ describe('GraphicsQualityStore (#542 port of useGraphicsQuality)', () => {
     store.setDistance('extra-high');
     expect(store.quality).toBe('low');
   });
+
+  describe('#1548 a five-tier choice survives a reload', () => {
+    it('FR1 Low and High come back as Low and High from the same storage', () => {
+      const store = new GraphicsQualityStore();
+      store.setQuality('low');
+      store.setDistance('high');
+      const reloaded = new GraphicsQualityStore();
+      expect(reloaded.quality).toBe('low');
+      expect(reloaded.distance).toBe('high');
+    });
+
+    it('FR1 survives any number of reloads', () => {
+      new GraphicsQualityStore().setQuality('high');
+      new GraphicsQualityStore();
+      new GraphicsQualityStore();
+      expect(new GraphicsQualityStore().quality).toBe('high');
+    });
+
+    it('FR2 a pre-#455 three-tier value is migrated once, then kept', () => {
+      localStorage.setItem(GRAPHICS_QUALITY_STORAGE_KEY, 'low');
+      expect(new GraphicsQualityStore().quality).toBe('basic');
+      expect(localStorage.getItem(GRAPHICS_QUALITY_STORAGE_KEY)).toBe('basic');
+      expect(new GraphicsQualityStore().quality).toBe('basic');
+    });
+
+    it('FR2 a migrated user who then picks Low keeps Low', () => {
+      localStorage.setItem(GRAPHICS_QUALITY_STORAGE_KEY, 'high');
+      const store = new GraphicsQualityStore();
+      expect(store.quality).toBe('extra-high');
+      store.setQuality('low');
+      expect(new GraphicsQualityStore().quality).toBe('low');
+    });
+  });
 });
