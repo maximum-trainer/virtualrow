@@ -31,6 +31,7 @@
     { href: `${SITE_ROOT}changelog.html`, label: 'Change log' },
   ]}
   footerLinks={c.footer.links}
+  support={{ href: c.site.supportUrl, label: c.site.supportLabel }}
   modal
 >
   <section class="hero" aria-labelledby="evo-heading">
