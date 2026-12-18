@@ -9,6 +9,7 @@ import { getStats, ingestGameSession, runGameSessionsRetention } from './gameTel
 import { getTopRoutes } from './topRoutes';
 import { deleteToken, getToken, isTokenProvider, putToken } from './tokens';
 import { handleC2Proxy } from './c2Proxy';
+import { handleStravaProxy } from './stravaProxy';
 import { getPresenceCounts } from './presence/counts';
 import { derivePlayerId } from './presence/playerId';
 export { RouteRoom } from './presence/routeRoom';
@@ -55,6 +56,14 @@ export interface Env {
    */
   C2_CLIENT_ID?: string;
   C2_CLIENT_SECRET?: string;
+  /**
+   * #417 — Strava OAuth client. The Worker injects `STRAVA_CLIENT_SECRET`
+   * when exchanging codes and refresh tokens. Set both via `wrangler secret
+   * put STRAVA_CLIENT_ID --env <env>` and `... STRAVA_CLIENT_SECRET`.
+   * Without both, `/proxy/strava/*` returns 503 and Connect stays disabled.
+   */
+  STRAVA_CLIENT_ID?: string;
+  STRAVA_CLIENT_SECRET?: string;
   /**
    * #1086 — bearer token for the read-only game-telemetry stats endpoint.
    * Set via `wrangler secret put TELEMETRY_READ_KEY --env <env>`. Without
@@ -312,6 +321,15 @@ export function createHandler(deps: HandlerDeps) {
       return handleC2Proxy(request, url, {
         clientId: env.C2_CLIENT_ID,
         clientSecret: env.C2_CLIENT_SECRET,
+      });
+    }
+
+    // #417 — Strava OAuth + upload proxy, same pattern as /proxy/c2/*: the
+    // secret is injected here; uploads carry the athlete's Strava bearer.
+    if (url.pathname.startsWith('/proxy/strava/')) {
+      return handleStravaProxy(request, url, {
+        clientId: env.STRAVA_CLIENT_ID,
+        clientSecret: env.STRAVA_CLIENT_SECRET,
       });
     }
 

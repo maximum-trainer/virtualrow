@@ -10,6 +10,8 @@
   import type { RowerAppearanceStore } from '../../lib/ui/useRowerAppearance.svelte';
   import type { C2AuthService } from '../../lib/adapters/c2AuthService';
   import type { C2PushPreferenceStore } from '../../lib/adapters/c2PushPreferenceStore';
+  import type { StravaAuthService } from '../../lib/adapters/stravaAuthService';
+  import type { StravaPushPreferenceStore } from '../../lib/adapters/stravaPushPreferenceStore';
   import ProfilePage from '../../lib/ui/ProfilePage.svelte';
 
   const props: {
@@ -19,6 +21,9 @@
     rowerAppearance?: RowerAppearanceStore;
     c2Service?: C2AuthService;
     c2Pref?: C2PushPreferenceStore;
+    stravaService?: StravaAuthService;
+    stravaPref?: StravaPushPreferenceStore;
+    syncStravaPref?: () => Promise<void>;
     onOpenSettings?: () => void;
   } = $props();
   // svelte-ignore state_referenced_locally
@@ -31,5 +36,8 @@
   rowerAppearance={props.rowerAppearance}
   c2Service={props.c2Service}
   c2Pref={props.c2Pref}
+  stravaService={props.stravaService}
+  stravaPref={props.stravaPref}
+  syncStravaPref={props.syncStravaPref ?? (() => Promise.resolve())}
   onOpenSettings={props.onOpenSettings}
 />

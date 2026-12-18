@@ -11,6 +11,21 @@ import type { AuthPort } from '../lib/ports';
 import type { AuthUser } from '../lib/types/index';
 import type { C2AuthService, C2User } from '../lib/adapters/c2AuthService';
 import { C2PushPreferenceStore, C2_PUSH_ENABLED_KEY } from '../lib/adapters/c2PushPreferenceStore';
+import { Effect } from 'effect';
+import type { StravaAuthService, StravaUser } from '../lib/adapters/stravaAuthService';
+import { StravaPushPreferenceStore, STRAVA_PUSH_ENABLED_KEY } from '../lib/adapters/stravaPushPreferenceStore';
+
+function stubStrava(user: StravaUser | null = null, overrides: Partial<StravaAuthService> = {}): StravaAuthService {
+  return {
+    isEnabled: true,
+    isLinked: user !== null,
+    getUser: vi.fn(() => user),
+    startLogin: vi.fn(),
+    disconnect: vi.fn(() => Effect.void),
+    hydrateFromStore: vi.fn(() => Effect.succeed(null)),
+    ...overrides,
+  } as unknown as StravaAuthService;
+}
 
 function stubC2(user: C2User | null = null, overrides: Partial<C2AuthService> = {}): C2AuthService {
   return {
@@ -46,6 +61,7 @@ beforeEach(() => {
   localStorage.removeItem(CREW_PREFERENCE_STORAGE_KEY);
   localStorage.removeItem(ROWER_APPEARANCE_STORAGE_KEY);
   localStorage.removeItem(C2_PUSH_ENABLED_KEY);
+  localStorage.removeItem(STRAVA_PUSH_ENABLED_KEY);
 });
 
 // #777: the profile page hosts linked accounts, the moved appearance picker and
@@ -243,10 +259,65 @@ describe('ProfilePage.svelte', () => {
     expect(row.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 
-  it('#1523 FR6: no Strava placeholder and no "will land here" line', () => {
-    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
-    expect(container.querySelector('[data-testid="linked-account-strava"]')).toBeNull();
+  it('#1523 FR6: no "will land here" placeholder line', () => {
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), stravaService: stubStrava() });
     expect(container.textContent).not.toContain('will land here');
+  });
+
+  // #417 — link Strava on the profile, and one yes/no setting.
+  it('asks a guest to sign in before linking Strava', () => {
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), stravaService: stubStrava() });
+    const row = container.querySelector('[data-testid="linked-account-strava"]')!;
+    expect(row.textContent).toContain('Sign in with intervals.icu first');
+    expect(row.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+  });
+
+  it('starts the Strava link for a signed-in athlete', async () => {
+    const strava = stubStrava();
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(USER)), stravaService: strava });
+    const row = container.querySelector('[data-testid="linked-account-strava"]')!;
+    const connect = row.querySelector<HTMLButtonElement>('.linked-account__action--primary')!;
+    expect(connect.textContent).toContain('Connect Strava');
+    await fireEvent.click(connect);
+    expect(strava.startLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('recovers a link made on another device and pulls the setting', async () => {
+    const strava = stubStrava(null, { hydrateFromStore: vi.fn(() => Effect.succeed({ id: '9', name: 'Ada Row' })) });
+    const sync = vi.fn(async () => undefined);
+    const { container, findByText } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(USER)),
+      stravaService: strava,
+      syncStravaPref: sync,
+    });
+    await findByText('Connected as Ada Row');
+    expect(container.querySelector('[data-testid="linked-account-strava"]')!.textContent).toContain('Ada Row');
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns the Strava push on for a linked account, and disconnects', async () => {
+    const pref = new StravaPushPreferenceStore();
+    const strava = stubStrava({ id: '9', name: 'Ada Row' });
+    const { container } = render(ProfilePageHarness, {
+      store: new AuthStore(stubAuth(USER)),
+      stravaService: strava,
+      stravaPref: pref,
+    });
+    const toggle = container.querySelector<HTMLInputElement>('[data-testid="profile-preference-strava-push"] input')!;
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.checked).toBe(false);
+    await fireEvent.click(toggle);
+    expect(pref.isEnabled()).toBe(true);
+
+    const row = container.querySelector('[data-testid="linked-account-strava"]')!;
+    await fireEvent.click(row.querySelector<HTMLButtonElement>('.linked-account__action')!);
+    expect(strava.disconnect).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(row.textContent).toContain('Link your Strava account'));
+  });
+
+  it('keeps the Strava push setting disabled while nothing is linked', () => {
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(USER)), stravaService: stubStrava() });
+    expect(container.querySelector<HTMLInputElement>('[data-testid="profile-preference-strava-push"] input')!.disabled).toBe(true);
   });
 
   it('#1523 FR7: "Row screen settings" opens the gear panel', async () => {
