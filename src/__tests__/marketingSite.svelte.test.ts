@@ -334,3 +334,56 @@ describe('"How VirtualRow grew" (#1257)', () => {
     );
   });
 });
+
+describe('"Buy me a coffee" support link (#1395)', () => {
+  const content = JSON.parse(read('docs/site/content.json')) as { site: { supportUrl: string; supportLabel: string } };
+  const url = content.site.supportUrl;
+  const supportLinks = (el: HTMLElement, scope: string): HTMLAnchorElement[] =>
+    [...el.querySelectorAll<HTMLAnchorElement>(`${scope} a`)].filter((a) => a.getAttribute('href') === url);
+
+  it("keeps Dan's Buy Me a Coffee page in one place, site.supportUrl (FR3, D1)", () => {
+    expect(url).toBe('https://buymeacoffee.com/sandeater');
+    expect(content.site.supportLabel).toBe('Buy me a coffee');
+    // The URL is written once in content.json and nowhere in the components.
+    expect(read('docs/site/content.json').split(url)).toHaveLength(2);
+    for (const file of ['src/lib/site/SiteShell.svelte', 'src/routes/(site)/site/+page.svelte']) {
+      expect(read(file)).not.toContain('buymeacoffee');
+    }
+  });
+
+  const pages: [string, HTMLElement][] = [
+    ['landing', page(Landing, loadLanding()).body],
+    ['developers', page(Developers, loadDevelopers()).body],
+    ['evolution', page(Evolution, loadEvolution()).body],
+  ];
+
+  for (const [name, body] of pages) {
+    it(`renders it in the ${name} footer, opening a new tab with rel="noopener" (FR1, AC1, AC2)`, () => {
+      const links = supportLinks(body, 'footer');
+      expect(links).toHaveLength(1);
+      expect(links[0]?.textContent?.trim()).toBe('Buy me a coffee');
+      expect(links[0]?.getAttribute('target')).toBe('_blank');
+      expect(links[0]?.getAttribute('rel')?.split(' ')).toContain('noopener');
+    });
+  }
+
+  it('shows a site-styled button in the closing CTA (FR2, D2-a)', () => {
+    const body = pages[0]![1];
+    const links = supportLinks(body, '#cta .ctas');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.classList.contains('btn')).toBe(true);
+    expect(links[0]?.classList.contains('btn-coffee')).toBe(true);
+    expect(links[0]?.getAttribute('target')).toBe('_blank');
+    expect(links[0]?.getAttribute('rel')?.split(' ')).toContain('noopener');
+    expect(read('src/lib/site/site.css')).toMatch(/\.btn-coffee\{/);
+  });
+
+  it('is a plain link: no third-party script, iframe or pixel (FR4)', () => {
+    for (const [, body] of pages) {
+      expect(body.innerHTML).not.toMatch(/<script\b[^>]*src=|<iframe\b|buymeacoffee\.com\/1\.0\.0|cdnjs\.buymeacoffee/);
+      expect([...body.querySelectorAll('img')].map((i) => i.getAttribute('src') ?? '')).not.toContainEqual(
+        expect.stringContaining('buymeacoffee'),
+      );
+    }
+  });
+});
