@@ -1174,6 +1174,33 @@ describe('RideSessionStore', () => {
       expect(progress.progressForFinishedRow).not.toHaveBeenCalled();
     });
 
+    // #1574 D3-a — a guest's row counts toward the weekly top 20 (#1194),
+    // which ranks the anonymous session telemetry by route id.
+    it('ships a guest row\'s route to the session telemetry and still stores nothing', () => {
+      const completed = {
+        id: 'g7',
+        isGuest: true,
+        distance: 2000,
+        duration: 600,
+        rowerType: 'ftms',
+        routeId: 'rownative-48',
+        routeName: 'Henley Reach',
+        startTime: new Date(1_000),
+        endTime: new Date(601_000),
+      } as unknown as WorkoutSession;
+      const ship = vi.fn(() => true);
+      const { ride } = setup({
+        session: completed,
+        deps: { shipGameSession: ship, rowPerformance: { begin: vi.fn(), read: () => null } },
+      });
+      ride.endWorkout();
+      expect(ship).toHaveBeenCalledWith(
+        expect.objectContaining({ routeId: 'rownative-48', deviceKind: 'ftms-ble', playerCount: 1 }),
+      );
+      expect(ride.guestCompletedSession?.id).toBe('g7');
+      expect(localStore.saveCompletedSession).not.toHaveBeenCalled();
+    });
+
     it('sends a guest row to the guest summary and never stores it (AC5.1)', () => {
       const completed = { id: 'g1', isGuest: true, distance: 1500 } as unknown as WorkoutSession;
       const { ride } = setup({ auth: athlete, session: completed });
