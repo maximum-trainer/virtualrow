@@ -127,3 +127,45 @@ describe('route enrichment from a landscape bundle (#1181)', () => {
     expect(enrichmentSourceOf(data)).toBe('osm-no-elevation');
   }, 60_000);
 });
+
+/**
+ * #1574 D1-a — a guest rows any pre-baked course, and a guest never asks
+ * Overpass or Open-Meteo (Dan, 23 Nov: guests need no external map data).
+ */
+describe('bundle-only enrichment for a guest (#1574)', () => {
+  it('builds the course from its bundle and makes no live request', async () => {
+    const fetchImpl = vi.fn(offline);
+    const bundles = serving({ bundle, status: 'bundle' });
+    const service = new RouteEnrichmentService(fetchImpl, null, runDetectionInline, undefined, bundles);
+
+    const data = await service.enrichRoute(route(), undefined, { bundleOnly: true });
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(data.source).toBe('bundle');
+  }, 60_000);
+
+  it('leaves elevation out rather than asking Open-Meteo when the bundle has none', async () => {
+    const fetchImpl = vi.fn(offline);
+    const bundles = serving({ bundle: { ...bundle, elevation: [] }, status: 'bundle' });
+    const service = new RouteEnrichmentService(fetchImpl, null, runDetectionInline, undefined, bundles);
+
+    const data = await service.enrichRoute(route(), undefined, { bundleOnly: true });
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(data.source).toBe('bundle');
+    expect(data.elevationSource).toBe('unavailable');
+  }, 60_000);
+
+  it('falls back without the network when there is no bundle for this line', async () => {
+    const fetchImpl = vi.fn(offline);
+    const bundles = serving({ bundle: { ...bundle, coordinatesKey: '2:deadbeef' }, status: 'bundle' });
+    const onPhase = vi.fn();
+    const service = new RouteEnrichmentService(fetchImpl, null, runDetectionInline, undefined, bundles);
+
+    const data = await service.enrichRoute(route(), onPhase, { bundleOnly: true });
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(onPhase).not.toHaveBeenCalled();
+    expect(data.source).toBe('fallback');
+  });
+});

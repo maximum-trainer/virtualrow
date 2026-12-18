@@ -87,7 +87,7 @@ export class RownativeDeepLinkRunner {
    * resolving is imported the first time `ready` turns true (RS-5). Safe to call
    * from a rune-tracked effect.
    */
-  run(ready: boolean, onRouteLoaded: (route: WaterRoute) => void): void {
+  run(ready: boolean, onRouteLoaded: (route: WaterRoute) => void, options: { readonly guest?: boolean } = {}): void {
     const courseId = this.#pendingCourseId;
     if (!courseId || !ready || this.#hasRun) return;
     this.#hasRun = true;
@@ -96,7 +96,10 @@ export class RownativeDeepLinkRunner {
     const existing = this.#routeService.findRouteByRownativeId(courseId);
     const load = existing
       ? Promise.resolve(existing)
-      : this.#rownativeService.importCourseById(courseId);
+      : options.guest
+        ? // #1574 — a guest's linked course reads its line from its bundle only.
+          this.#rownativeService.importCourseById(courseId, { bundleOnly: true })
+        : this.#rownativeService.importCourseById(courseId);
 
     void load
       .then((route) => {

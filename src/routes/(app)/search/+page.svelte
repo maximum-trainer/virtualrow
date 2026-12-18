@@ -56,6 +56,7 @@
   import type { RownativeBundledCourse } from '$lib/adapters/rownativeService';
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
+  import { courseClickFor } from '$lib/ui/guestCourses';
   import type { RownativePreviewInput } from '$lib/utils/routePinClusters';
   import { routesInView, type MapView } from '$lib/utils/routesInView';
   import {
@@ -270,15 +271,23 @@
     void goto(pickTarget ?? `${base}/`);
   }
 
+  /** #1574 D1-a / D2-a — a guest rows any pre-baked course from this map. */
+  const clickFor = (courseId: string) =>
+    courseClickFor({ signedIn: showAuthFeatures, preBaked: sceneryStatusStore.isPreBaked(courseId) });
+
   async function rownativeImport(preview: RownativePreviewInput) {
-    if (!showAuthFeatures) {
+    const click = clickFor(preview.id);
+    if (click === 'sign-in') {
       routes.routesDrawerOpen = true;
       return;
     }
     if (rownativeImporting) return;
     rownativeImporting = preview.id;
     try {
-      const route = await services.rownativeService.importCourseById(preview.id);
+      const route =
+        click === 'import-bundle-only'
+          ? await services.rownativeService.importCourseById(preview.id, { bundleOnly: true })
+          : await services.rownativeService.importCourseById(preview.id);
       routes.routeImported(route);
       markFresh(route.id);
       openConfigDialog(route);
@@ -595,9 +604,12 @@
                   {#if rownativeImporting === preview.id}
                     {#if dist}<span>•</span>{/if}
                     <span class="route-item-status">Importing…</span>
-                  {:else if !showAuthFeatures}
+                  {:else if clickFor(preview.id) === 'sign-in'}
                     {#if dist}<span>•</span>{/if}
                     <span>Sign in to row this course</span>
+                  {:else if !showAuthFeatures}
+                    {#if dist}<span>•</span>{/if}
+                    <span data-testid="route-item-guest-rowable">Row as a guest</span>
                   {/if}
                 </div>
               </div>

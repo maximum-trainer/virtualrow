@@ -106,7 +106,20 @@ test.describe('signed-out test drive', () => {
     await expect(summary.locator('.guest-summary-unsaved')).toContainText(/distance, time, average pace, calories/i);
     await expect(summary.getByRole('button', { name: /row again/i })).toBeVisible();
 
+    // #1574 FR4/FR5/D4-b — the row is kept only as a FIT file, named as simulated for a demo.
+    await expect(summary.getByTestId('guest-summary-download-note')).toContainText(/won't be saved/i);
+    const download = summary.getByTestId('guest-summary-download');
+    await expect(download).toBeEnabled();
+    const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
+    expect(file.suggestedFilename()).toMatch(/-simulated-demo\.fit$/);
+    await expect(download).toContainText(/downloaded/i);
+
     expect(errors).toEqual([]);
+  });
+
+  test('#1574 FR5: the Row screen tells a guest the row is kept only as a FIT file', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByTestId('start-guest-note')).toContainText(/download the fit file/i);
   });
 
   test('TD-1: Row Again returns to the routes view with nothing recorded', async ({ page }) => {
