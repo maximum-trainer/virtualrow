@@ -172,6 +172,14 @@ jobs:
           code=$(curl -sS -D /tmp/ch.headers -o /tmp/ch.json -w "%{http_code}" --retry 3 --retry-delay 5 \
             -H "Origin: $origin" "$url")
           echo "HTTP $code: $(head -c 300 /tmp/ch.json)"
+          # Until rownative lets the Worker past its Cloudflare bot wall
+          # (403 cf-mitigated: challenge, Dec 2026), that one refusal is a
+          # warning, not a failed deploy (Dan, 18 Dec 2026). Any other
+          # failure still fails.
+          if [ "$code" = "502" ] && grep -q '"mitigated":"challenge"' /tmp/ch.json; then
+            echo "::warning::/api/challenges: rownative's bot wall challenged the Worker (Challenges unavailable until rownative allows it)"
+            exit 0
+          fi
           if [ "$code" != "200" ]; then
             echo "::error::/api/challenges returned HTTP $code"
             exit 1
