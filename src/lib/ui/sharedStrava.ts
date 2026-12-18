@@ -21,7 +21,7 @@ const browserStorage = (): Pick<Storage, 'getItem' | 'setItem'> | null => {
   }
 };
 
-export const sharedStravaAuth = (): StravaAuthService => getStravaAuthService(() => authService.getAccessToken());
+export const sharedStravaAuth = (): StravaAuthService => getStravaAuthService(() => awaitAccessToken(authService));
 
 let pushService: StravaPushService | null = null;
 export const sharedStravaPush = (): StravaPushService => {

@@ -137,9 +137,13 @@ export class StravaAuthService {
     this.#restore();
   }
 
-  /** True when this build has a Worker and a Strava client id. */
+  /**
+   * True when this build has a Worker. The client id comes from the build
+   * when it has one, else from the Worker's authorize route (the dev site is
+   * built by main's workflow copy, which may not pass `VITE_STRAVA_CLIENT_ID`).
+   */
   get isEnabled(): boolean {
-    return this.#deps.apiBaseUrl !== null && Boolean(this.#clientId());
+    return this.#deps.apiBaseUrl !== null;
   }
 
   get isLinked(): boolean {
@@ -150,12 +154,19 @@ export class StravaAuthService {
     return this.#user;
   }
 
-  /** Send the athlete to Strava's consent page. Throws only when the build has no client id. */
+  /** Send the athlete to Strava's consent page. Throws only when the build has no Worker. */
   startLogin(): void {
-    const clientId = this.#clientId();
-    if (!clientId) throw new Error('VITE_STRAVA_CLIENT_ID is not set');
+    if (this.#deps.apiBaseUrl === null) throw new Error('Strava linking needs the VirtualRow Worker (VITE_API_BASE_URL)');
     const state = (this.#deps.generateState ?? generateDefaultState)();
     writeSession(SK_STATE, state);
+    const go = this.#deps.redirect ?? ((u: string) => { window.location.href = u; });
+    const clientId = this.#clientId();
+    if (!clientId) {
+      // The Worker holds the client id and 302s on to the same consent page.
+      const viaWorker = new URLSearchParams({ redirect_uri: this.#redirectUri(), state });
+      go(`${this.#base()}/proxy/strava/oauth/authorize?${viaWorker.toString()}`);
+      return;
+    }
     const params = new URLSearchParams({
       client_id: clientId,
       response_type: 'code',
@@ -164,7 +175,6 @@ export class StravaAuthService {
       scope: STRAVA_SCOPES.join(','),
       state,
     });
-    const go = this.#deps.redirect ?? ((u: string) => { window.location.href = u; });
     go(`${STRAVA_AUTHORIZE_URL}?${params.toString()}`);
   }
 
@@ -387,7 +397,7 @@ function generateDefaultState(): string {
 let singleton: StravaAuthService | null = null;
 
 /** The app's one Strava link. The token mirror authenticates with the intervals.icu bearer. */
-export function getStravaAuthService(getIntervalsBearer: () => string | null): StravaAuthService {
+export function getStravaAuthService(getIntervalsBearer: () => string | null | Promise<string | null>): StravaAuthService {
   if (singleton) return singleton;
   const apiBaseUrl = readApiBaseUrl();
   singleton = new StravaAuthService({

@@ -30,9 +30,9 @@
   import GhostVerdict from './GhostVerdict.svelte';
   import { c2PushPreferenceStore, type C2PushPreferenceStore } from '../adapters/c2PushPreferenceStore';
   import { C2PushService, type C2PushResult } from '../adapters/c2PushService';
-  import { getC2AuthService, type C2AuthService } from '../adapters/c2AuthService';
+  import type { C2AuthService } from '../adapters/c2AuthService';
+  import { sharedC2Auth } from './sharedC2';
   import { readApiBaseUrl } from '../adapters/apiBaseUrl';
-  import { authService as defaultAuthService } from '../adapters/authService';
   import {
     onSaveFailure as defaultOnSaveFailure,
     saveCompletedSession as defaultSaveCompletedSession,
@@ -146,7 +146,7 @@
     race = null,
     onFullResults,
     c2Preference = c2PushPreferenceStore,
-    c2Auth = getC2AuthService(() => defaultAuthService.getAccessToken()),
+    c2Auth = sharedC2Auth(),
     c2Push = new C2PushService({ apiBaseUrl: readApiBaseUrl() }),
     stravaPreference = stravaPushPreferenceStore,
     syncStravaPreference = () => sharedStravaPushSync()?.sync() ?? Promise.resolve(),
@@ -238,7 +238,8 @@
     // Phase 5 — chain the Logbook push onto a successful save when the
     // athlete has opted in and the Concept2 account is linked (#999 D5(a)).
     // Guest and demo rows are already ruled out by `canUpload` above.
-    if (c2Preference.isEnabled() && c2Auth.isLinked) {
+    // A new tab has no link in sessionStorage yet: recover it from D1 first.
+    if (c2Preference.isEnabled() && (c2Auth.isLinked || (await c2Auth.hydrateFromStore().catch(() => null)) !== null)) {
       await pushToC2();
     }
   }

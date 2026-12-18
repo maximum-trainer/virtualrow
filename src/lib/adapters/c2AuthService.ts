@@ -40,7 +40,7 @@ export interface C2AuthServiceDeps {
   /** `null` → feature is disabled. */
   tokensClient: TokensApiClient | null;
   /** Access token for the token-store calls (the athlete's intervals.icu bearer). */
-  getIntervalsBearer: () => string | null;
+  getIntervalsBearer: () => string | null | Promise<string | null>;
   /** Base URL of the virtualrow-api Worker, from `readApiBaseUrl`. */
   apiBaseUrl: string | null;
   fetch?: typeof fetch;
@@ -278,7 +278,7 @@ function generateDefaultState(): string {
 /** Lazily-constructed singleton used by the Svelte shell. */
 let singleton: C2AuthService | null = null;
 
-export function getC2AuthService(getIntervalsBearer: () => string | null): C2AuthService {
+export function getC2AuthService(getIntervalsBearer: () => string | null | Promise<string | null>): C2AuthService {
   if (singleton) return singleton;
   const apiBaseUrl = readApiBaseUrl();
   const tokensClient = apiBaseUrl
