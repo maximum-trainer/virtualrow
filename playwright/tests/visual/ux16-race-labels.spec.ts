@@ -4,7 +4,9 @@
 // label (remote rower and ghost chips) and of the place caption, the demo
 // notice, the race standings and the minimap card, and asserts:
 //   FR1 no label box intersects any of those boxes,
-//   FR2 no place caption while the start is called ("Attention").
+//   FR2 no place caption while the start is called ("Attention"),
+//   #1582 no label box meets the race call, start lights or start panel, and
+//   none sticks out above the 3D view.
 // The spec drives a frame per animation frame (test mode does not free-run
 // the engine), so the boats really move. Shots of the frames with a caption showing go to UX16_OUT
 // (default tmp/ux16-shots/, ignored by git).
@@ -49,6 +51,7 @@ interface Sample {
   call: string;
   labels: Box[];
   hud: Box[];
+  viewTop: number;
 }
 
 const click = (page: Page, selector: string) =>
@@ -71,7 +74,8 @@ const sample = (page: Page, t: number): Promise<Sample> =>
       t,
       call: (document.querySelector('[data-testid="race-call"]')?.textContent ?? '').trim(),
       labels: boxes('.remote-rower-label, .ghost-label'),
-      hud: boxes('.place-caption, .activity-demo-badge, .race-standings, .activity-map-overlay'),
+      viewTop: document.querySelector('.rower3d-canvas-container')?.getBoundingClientRect().top ?? 0,
+      hud: boxes('.place-caption, .activity-demo-badge, .race-standings, .activity-map-overlay, .race-call, .race-light, .race-start-panel, .race-notice'),
     };
   }, t);
 
@@ -126,6 +130,7 @@ for (const camera of ['chase', 'side'] as const) {
       const s = await sample(page, Math.round((Date.now() - started) / 1000));
       samples.push(s);
       for (const l of s.labels) for (const h of s.hud) if (overlaps(l, h)) clashes.push(`t=${s.t}s ${l.kind} "${l.text}" over ${h.kind} "${h.text}"`);
+      for (const l of s.labels) if (l.top < s.viewTop - 0.5) clashes.push(`t=${s.t}s ${l.kind} "${l.text}" above the view (${Math.round(l.top)} < ${Math.round(s.viewTop)})`);
       const caption = s.hud.some((h) => h.kind === 'place-caption');
       if (caption && /Attention/i.test(s.call)) clashes.push(`t=${s.t}s place caption shown during "${s.call}"`);
       if (caption && captionShots < 6) {
