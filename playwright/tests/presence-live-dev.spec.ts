@@ -33,6 +33,8 @@ const LIVE = process.env['PRESENCE_LIVE_CHECK'] === '1';
 const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
 const PROFILE_ROOT = process.env['PRESENCE_PROFILE_DIR'] ?? path.join(os.homedir(), '.virtualrow-e2e');
 const PRESENCE_SOCKET = '/api/presence/ws/';
+/** VirtualRow's intervals.icu OAuth client (authService.ts). */
+const INTERVALS_CLIENT_ID = '463';
 
 interface SocketLog {
   readonly url: string;
@@ -51,9 +53,29 @@ const signIn = async (page: Page): Promise<string> => {
   const signInButton = page.locator('.auth-button--signin');
   await expect(signedIn.or(signInButton)).toBeVisible({ timeout: 30_000 });
   if (!(await signedIn.isVisible())) {
-    console.log('Sign in with the test account in the window (up to 5 min).');
+    console.log('Sign in with the test account in the window if asked (up to 5 min).');
     await signInButton.click();
-    await page.waitForURL((url) => url.href.startsWith(BASE_URL), { timeout: SIGN_IN_TIMEOUT_MS });
+    // intervals.icu asks "Connect with VirtualRow?" on most runs even for an
+    // account that already approved it. Press its OK (Dan, 18 Dec 2026), but
+    // only on intervals.icu's own authorize page for VirtualRow's client.
+    // Logging in, if intervals.icu asks for that, stays with the person.
+    const deadline = Date.now() + SIGN_IN_TIMEOUT_MS;
+    while (!page.url().startsWith(BASE_URL)) {
+      if (Date.now() > deadline) throw new Error(`sign-in did not return to ${BASE_URL} within 5 min (at ${page.url()})`);
+      const url = new URL(page.url());
+      const consent = page.getByRole('button', { name: /^ok$/i });
+      if (
+        url.host === 'intervals.icu' &&
+        url.pathname === '/oauth/authorize' &&
+        url.searchParams.get('client_id') === INTERVALS_CLIENT_ID &&
+        (await consent.isVisible().catch(() => false))
+      ) {
+        console.log('Pressing OK on the intervals.icu consent page.');
+        await consent.click();
+      }
+      await page.waitForTimeout(1_000);
+    }
+    await page.waitForLoadState('load');
   }
   await expect(signedIn).toBeVisible({ timeout: 30_000 });
   return ((await page.locator('.auth-user-trigger').getAttribute('aria-label')) ?? '').replace(/^Account menu for /, '');
