@@ -279,8 +279,14 @@
   });
 
   async function handleDownload() {
-    const bytes = await encode(session);
-    triggerBlobDownload(bytes as BlobPart, 'application/octet-stream', activityFileName(session));
+    // #1574 D4-b — a demo row's file and activity name say it is simulated.
+    const named = isDemo ? { ...session, routeName: `Simulated demo - ${session.routeName}` } : session;
+    const bytes = await encode(named);
+    triggerBlobDownload(
+      bytes as BlobPart,
+      'application/octet-stream',
+      activityFileName(session, 'fit', { simulated: isDemo === true }),
+    );
   }
 
   // #1170 FR1/FR4: watch for storage failures for this session and light the

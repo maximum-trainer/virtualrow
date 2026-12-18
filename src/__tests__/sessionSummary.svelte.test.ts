@@ -389,6 +389,15 @@ describe('SessionSummary — guest and demo rows are never uploaded (issue #221,
     expect(screen.getByText('5.00 km')).toBeTruthy();
   });
 
+  it('names a signed-in demo row\'s FIT file as simulated (#1574 D4-b)', async () => {
+    const trigger = vi.spyOn(exporters, 'triggerBlobDownload').mockImplementation(() => {});
+    renderSummary({ isDemo: true });
+    await fireEvent.click(screen.getByRole('button', { name: /download \.fit/i }));
+    await waitFor(() => expect(trigger).toHaveBeenCalledTimes(1));
+    expect(trigger.mock.calls[0]![2]).toMatch(/-simulated-demo\.fit$/);
+    trigger.mockRestore();
+  });
+
   it('never calls uploadActivity for a guest or a demo row (AC5.4)', async () => {
     const uploadActivity = uploadMock();
 

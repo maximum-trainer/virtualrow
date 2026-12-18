@@ -87,9 +87,15 @@ export function slugify(text: string): string {
  * Shared by the download button and the upload service so the athlete's disk
  * and their training log agree on what the row is called.
  */
-export function activityFileName(session: WorkoutSession, extension = 'fit'): string {
+export function activityFileName(
+  session: WorkoutSession,
+  extension = 'fit',
+  options: { readonly simulated?: boolean } = {},
+): string {
   const date = new Date(session.startTime).toISOString().slice(0, 10);
-  return `${slugify(session.routeName)}-${date}.${extension}`;
+  // #1574 D4-b — a demo row's file says it is simulated, so it is never read as a real row.
+  const marker = options.simulated ? '-simulated-demo' : '';
+  return `${slugify(session.routeName)}-${date}${marker}.${extension}`;
 }
 
 /**
