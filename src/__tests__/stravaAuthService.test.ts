@@ -1,0 +1,133 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Effect, Either } from 'effect';
+import { StravaAuthService, toStravaUser } from '../lib/adapters/stravaAuthService';
+import type { TokensApiClient } from '../lib/adapters/tokensApiClient';
+
+// #417 — the Strava link: consent redirect, code exchange through the Worker,
+// rotating refresh tokens mirrored into the encrypted D1 store.
+
+const API = 'https://api.test';
+const NOW = 1_800_000_000_000;
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+function tokensClient(stored: string | null = null) {
+  return {
+    get: vi.fn(async () => (stored ? { refreshToken: stored, expiresAt: null, updatedAt: 1 } : null)),
+    put: vi.fn(async () => null),
+    delete: vi.fn(async () => true),
+  } satisfies TokensApiClient;
+}
+
+function make(fetchImpl = vi.fn(), client: TokensApiClient | null = tokensClient(), redirect = vi.fn()) {
+  return new StravaAuthService({
+    tokensClient: client,
+    apiBaseUrl: API,
+    clientId: '12345',
+    fetch: fetchImpl as unknown as typeof fetch,
+    redirect,
+    generateState: () => 'state-1',
+    getRedirectUri: () => 'https://maximum-trainer.github.io/virtualrow/app/auth/strava/callback/',
+    now: () => NOW,
+  });
+}
+
+const exchange = {
+  access_token: 'acc-1',
+  refresh_token: 'ref-1',
+  expires_at: NOW / 1000 + 6 * 3600,
+  athlete: { id: 99, firstname: 'Ada', lastname: 'Row', profile_medium: 'https://x/a.jpg' },
+};
+const callback = (over: Record<string, string> = {}) =>
+  new URLSearchParams({ code: 'the-code', state: 'state-1', scope: 'read,activity:write', ...over });
+
+beforeEach(() => sessionStorage.clear());
+
+describe('StravaAuthService (#417)', () => {
+  it('sends the athlete to Strava with the scopes and the callback', () => {
+    const redirect = vi.fn();
+    make(vi.fn(), tokensClient(), redirect).startLogin();
+    const url = new URL(redirect.mock.calls[0]?.[0] as string);
+    expect(url.origin + url.pathname).toBe('https://www.strava.com/oauth/authorize');
+    expect(url.searchParams.get('client_id')).toBe('12345');
+    expect(url.searchParams.get('scope')).toBe('read,activity:write');
+    expect(url.searchParams.get('redirect_uri')).toBe('https://maximum-trainer.github.io/virtualrow/app/auth/strava/callback/');
+    expect(url.searchParams.get('state')).toBe('state-1');
+  });
+
+  it('links on a good callback and mirrors the refresh token into D1', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json(exchange));
+    const client = tokensClient();
+    const svc = make(fetchImpl, client);
+    svc.startLogin();
+    const user = await Effect.runPromise(svc.handleCallback(callback()));
+    expect(user).toEqual({ id: '99', name: 'Ada Row', avatarUrl: 'https://x/a.jpg' });
+    expect(svc.isLinked).toBe(true);
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${API}/proxy/strava/oauth/token`);
+    const body = new URLSearchParams(String(init.body));
+    expect(body.get('grant_type')).toBe('authorization_code');
+    expect(body.get('code')).toBe('the-code');
+    expect(body.has('client_secret')).toBe(false);
+    expect(client.put).toHaveBeenCalledWith('strava', 'ref-1', exchange.expires_at * 1000);
+    expect(await Effect.runPromise(svc.getFreshAccessToken())).toBe('acc-1');
+  });
+
+  it('refuses a callback without upload permission, a bad state, or a cancel', async () => {
+    for (const params of [callback({ scope: 'read' }), callback({ state: 'other' }), new URLSearchParams({ error: 'access_denied' })]) {
+      const fetchImpl = vi.fn();
+      const svc = make(fetchImpl);
+      svc.startLogin();
+      const out = await Effect.runPromise(Effect.either(svc.handleCallback(params)));
+      expect(Either.isLeft(out)).toBe(true);
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect(svc.isLinked).toBe(false);
+    }
+  });
+
+  it('refreshes an expired token from the D1 copy and stores the rotated one', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ access_token: 'acc-2', refresh_token: 'ref-2', expires_at: NOW / 1000 + 3600 }))
+      .mockResolvedValueOnce(json({ id: 99, firstname: 'Ada' }));
+    const client = tokensClient('ref-old');
+    const svc = make(fetchImpl, client);
+    const user = await Effect.runPromise(svc.hydrateFromStore());
+    expect(user?.id).toBe('99');
+    const body = new URLSearchParams(String((fetchImpl.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(body.get('grant_type')).toBe('refresh_token');
+    expect(body.get('refresh_token')).toBe('ref-old');
+    expect(client.put).toHaveBeenCalledWith('strava', 'ref-2', NOW + 3600 * 1000);
+  });
+
+  it('has no token and no link when nothing is stored', async () => {
+    const svc = make(vi.fn(), tokensClient(null));
+    expect(await Effect.runPromise(svc.getFreshAccessToken())).toBeNull();
+    expect(await Effect.runPromise(svc.hydrateFromStore())).toBeNull();
+  });
+
+  it('disconnect revokes on Strava and deletes the D1 row', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json(exchange));
+    const client = tokensClient();
+    const svc = make(fetchImpl, client);
+    svc.startLogin();
+    await Effect.runPromise(svc.handleCallback(callback()));
+    await Effect.runPromise(svc.disconnect());
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(`${API}/proxy/strava/oauth/deauthorize`);
+    expect(client.delete).toHaveBeenCalledWith('strava');
+    expect(svc.isLinked).toBe(false);
+    expect(sessionStorage.getItem('vr_strava_refresh_token')).toBeNull();
+  });
+
+  it('is disabled without a client id', () => {
+    const svc = new StravaAuthService({ tokensClient: null, apiBaseUrl: API, clientId: undefined });
+    expect(svc.isEnabled).toBe(false);
+    expect(() => svc.startLogin()).toThrow(/VITE_STRAVA_CLIENT_ID/);
+  });
+
+  it('names the athlete sensibly', () => {
+    expect(toStravaUser({ id: 1, username: 'ada' })?.name).toBe('ada');
+    expect(toStravaUser({ id: 1, profile_medium: 'avatar/athlete/large.png' })).toEqual({ id: '1', name: 'Athlete 1' });
+    expect(toStravaUser({})).toBeNull();
+  });
+});

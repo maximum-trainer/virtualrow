@@ -16,6 +16,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { sharedPresenceOptInSync } from '$lib/ui/sharedPresence';
+  import { sharedStravaPushSync } from '$lib/ui/sharedStrava';
   import { page } from '$app/state';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
@@ -287,6 +288,10 @@
   // signed-in rower across devices.
   $effect(() => {
     if (auth.user?.id) void sharedPresenceOptInSync()?.sync();
+  });
+  // #417 — so is the "post my rows to Strava" setting.
+  $effect(() => {
+    if (auth.user?.id) void sharedStravaPushSync()?.sync();
   });
   $effect(() => {
     routes.syncDefaults(auth.user?.id ?? null, auth.isLoading);

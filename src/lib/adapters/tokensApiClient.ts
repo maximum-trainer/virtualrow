@@ -8,7 +8,7 @@
  * fall back to sessionStorage — guests have no D1 row, and a signed-in client
  * that briefly can't reach the Worker still rows.
  */
-export type TokenProvider = 'intervals' | 'c2';
+export type TokenProvider = 'intervals' | 'c2' | 'strava';
 
 export interface StoredToken {
   refreshToken: string;

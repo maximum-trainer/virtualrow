@@ -205,6 +205,7 @@ jobs:
           # it's a *variable* (not a secret); the matching secret stays on
           # the Worker only. Unset keeps the Logbook link button disabled.
           VITE_C2_CLIENT_ID: ${{ vars.VITE_C2_CLIENT_ID }}
+          VITE_STRAVA_CLIENT_ID: ${{ vars.VITE_STRAVA_CLIENT_ID }}
 
       - name: Check the production bundle has no debug surfaces (#1047 AC6)
         run: node scripts/check-prod-bundle.mjs build
@@ -262,6 +263,7 @@ jobs:
           # the dev tree local-only rather than writing to production data.
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL_DEV }}
           VITE_C2_CLIENT_ID: ${{ vars.VITE_C2_CLIENT_ID }}
+          VITE_STRAVA_CLIENT_ID: ${{ vars.VITE_STRAVA_CLIENT_ID }}
         run: |
           set -euo pipefail
           npm ci --include=dev
