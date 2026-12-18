@@ -39,3 +39,21 @@ test('#1523 FR3/FR4: a guest is told "Row with others" is off in the route setup
   await expect(off).toContainText('Row with others is off.');
   await expect(off.getByTestId('route-config-presence-turn-on')).toHaveText('Sign in to row with others');
 });
+
+test('#1548 FR1: Low and High survive a reload', async ({ page }) => {
+  for (const name of ['Low', 'High']) {
+    await page.goto('./');
+    await expect(page.locator('.btn-try-demo')).toBeVisible({ timeout: 30_000 });
+    await page.locator('.settings-gear-btn').click();
+    let dialog = page.getByRole('dialog', { name: 'Settings' });
+    await dialog.getByTestId('settings-graphics').getByRole('radio', { name, exact: true }).click();
+    await page.reload();
+    await expect(page.locator('.btn-try-demo')).toBeVisible({ timeout: 30_000 });
+    await page.locator('.settings-gear-btn').click();
+    dialog = page.getByRole('dialog', { name: 'Settings' });
+    await expect(dialog.getByTestId('settings-graphics').getByRole('radio', { name, exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  }
+});
