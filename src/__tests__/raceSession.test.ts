@@ -698,3 +698,37 @@ describe('#1433 (RR-15d) time trials', () => {
     expect(minStartCrews('regatta')).toBe(2);
   });
 });
+
+describe('#1525 (UX-17) FR1 — each crew\'s average split and rate at its finish', () => {
+  it('keeps the mean stroke rate of the accepted readings, and the split from time and distance', () => {
+    let s = roomStep(base(), 'h', { kind: 'start' }, 0).session;
+    const go = s.goAtMs!;
+    s = roomStep(s, 'a', { kind: 'reading', metres: 0, paceSPer500: null }, go - 100).session;
+    // 2,000 m in 480 s, a reading every 10 s at rates 30, 32, 34 in turn (mean 32).
+    const rates = [30, 32, 34];
+    for (let i = 1; i <= 48; i += 1) {
+      s = roomStep(s, 'a', { kind: 'reading', metres: (2000 * i) / 48, paceSPer500: 120, stroke: { spm: rates[i % 3]!, strokePhase: 0, driveRatio: 0.4 } }, go + i * 10_000).session;
+    }
+    const crew = s.crews.find((c) => c.id === 'a')!;
+    expect(crew.finishSeconds).toBeCloseTo(480, 1);
+    expect(crew.avgRate).toBe(32);
+    const snap = snapshot(s, go + 481_000).crews.find((c) => c.id === 'a')!;
+    expect(snap.avgRate).toBe(32);
+    expect(snap.avgSplitSeconds).toBeCloseTo(120, 1);
+  });
+
+  it('a crew that sent no stroke rate has none; a crew still out has neither', () => {
+    let s = startRace(base(), 0);
+    const go = s.goAtMs!;
+    s = applyReading(s, 'a', go - 100, 0, null).session;
+    s = applyReading(s, 'a', go + 240_000, 1000, 120).session;
+    expect(snapshot(s, go + 241_000).crews.find((c) => c.id === 'a')).toMatchObject({ avgRate: null, avgSplitSeconds: null });
+    s = applyReading(s, 'a', go + 480_000, 2000, 120).session;
+    expect(s.crews.find((c) => c.id === 'a')!.avgRate).toBeNull();
+  });
+
+  it('a session stored before UX-17 upgrades with no rate kept', () => {
+    const old = { ...base(), crews: base().crews.map(({ rateSum: _a, rateCount: _b, avgRate: _c, ...c }) => c) } as unknown as RaceSession;
+    expect(upgradeSession(old).crews[0]).toMatchObject({ rateSum: 0, rateCount: 0, avgRate: null });
+  });
+});

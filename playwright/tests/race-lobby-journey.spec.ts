@@ -92,11 +92,22 @@ for (const route of ROUTES) {
     await expect(entries).toHaveCount(bots + 1);
     await expect(page.getByTestId('race-entries')).toContainText('Lobby Sculler');
 
+    // #1510 UX-02 — on the Row screen the race shows, and the way back.
+    await page.locator('.nav-tab', { hasText: /^\s*Row\s*$/ }).click();
+    await expect(page.getByTestId('race-in-hand')).toContainText('Regatta · 1,000 m');
+    await expect(page.getByTestId('race-in-hand-status')).toHaveText('Waiting for the host');
+    await expect(page.locator('.btn-start-workout')).toHaveText(/Connect PM5 First/);
+    await page.getByTestId('race-in-hand-lobby').click();
+    await expect(page.getByTestId('race-lobby')).toBeVisible();
+
     // The host calls the start; "Go" sends everyone to the water.
     await expect(page.getByTestId('race-start')).toBeEnabled({ timeout: 15_000 });
     await page.getByTestId('race-start').click();
     await page.waitForSelector('.btn-try-demo', { timeout: 15_000 });
     await expect(page.locator('.route-map-info-overlay h2')).toContainText(route.name);
+    // #1510 FR4 — the call to the start is not run unseen.
+    await expect(page.getByTestId('race-in-hand-status')).toHaveText(/Go to the start: \d+ s|Racing/);
+    await expect(page.getByTestId('race-in-hand-hint')).toHaveText('Start your row now to make the start.');
     await page.evaluate(() => (document.querySelector('.btn-try-demo') as HTMLElement | null)?.click());
     await page.waitForURL(/\/row(\/)?$/, { timeout: 15_000 });
 
@@ -109,3 +120,29 @@ for (const route of ROUTES) {
     await expect.poll(leaderMetres, { timeout: 25_000, intervals: [500, 1000] }).toBeGreaterThan(10);
   });
 }
+
+// #1521 (UX-13) — the race form changes its course through Routes in pick mode,
+// takes a standard distance, and a race without handicaps has no Boat column.
+test('#1521 (UX-13) changing the course returns to the race form; standard distances', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.goto('./');
+  const [a, b] = ROUTES;
+  await loadTestRoute(page, a.name, a.lngLat.map((p) => [...p]));
+  await loadTestRoute(page, b.name, b.lngLat.map((p) => [...p]));
+
+  await page.locator('.nav-tab', { hasText: /^\s*Race\s*$/ }).click();
+  await expect(page.getByTestId('race-route')).toContainText(b.name);
+  // FR2 — "Change" opens Routes to pick; choosing returns with that course and no setup dialog.
+  await page.getByTestId('race-change-route').click();
+  await expect(page).toHaveURL(/\/search\?pick=race/);
+  const title = page.getByTestId('route-item-title').filter({ hasText: a.name }).first();
+  await title.evaluate((el) => (el as HTMLElement).click());
+  await expect(page).toHaveURL(/\/race\/?$/);
+  await expect(page.getByTestId('race-route')).toContainText(a.name);
+  await expect(page.locator('.route-config-dialog')).toHaveCount(0);
+
+  // FR3 — "2,000 m" sets the distance.
+  await page.getByTestId('race-distance-preset').filter({ hasText: '2,000 m' }).click();
+  await expect(page.getByTestId('race-distance')).toHaveValue('2000');
+});

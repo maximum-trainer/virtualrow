@@ -80,8 +80,7 @@
     try {
       challenges = await services.challengesService.listChallenges(next);
     } catch {
-      // AC1.5 means listChallenges never rejects, but guard anyway: if the
-      // port is ever swapped for one that does, the view still renders.
+      // #1512 UX-04 — a failed request is reported, never shown as "none".
       fetchError = true;
       challenges = [];
     }
@@ -123,7 +122,7 @@
   }
 </script>
 
-<section class="challenges" data-testid="challenges-list">
+<main class="challenges" data-testid="challenges-list">
   <header class="challenges__header">
     <h1>Challenges</h1>
     <p class="challenges__subtitle">
@@ -148,14 +147,13 @@
 
   {#if challenges === null}
     <p class="challenges__state" data-testid="challenges-loading">Loading challenges…</p>
+  {:else if fetchError}
+    <div class="challenges__state" data-testid="challenges-unavailable" role="alert">
+      <p>Challenges are unavailable right now.</p>
+      <button type="button" class="btn btn-secondary" onclick={() => void load(status)}>Try again</button>
+    </div>
   {:else if challenges.length === 0}
-    <p class="challenges__state" data-testid="challenges-empty">
-      {#if fetchError}
-        Challenges are unavailable right now. Try again in a moment.
-      {:else}
-        No challenges here yet.
-      {/if}
-    </p>
+    <p class="challenges__state" data-testid="challenges-empty">No challenges here yet.</p>
   {:else}
     <ul class="challenges__cards" data-testid="challenges-cards">
       {#each challenges as challenge (challenge.id)}
@@ -323,7 +321,7 @@
       {/each}
     </ul>
   {/if}
-</section>
+</main>
 
 <style>
   .challenges {

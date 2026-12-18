@@ -19,6 +19,7 @@
   import { page } from '$app/state';
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
+  import { appViewFor, pageTitleFor } from '$lib/ui/appView';
   import '../../index.css';
   import '../../App.css';
   import { startTelemetry } from '$lib/utils/telemetryBoot';
@@ -54,6 +55,7 @@
   import { DEBUG_TOOLS, testSeamsEnabled } from '$lib/deployEnv';
   import { GraphicsQualityStore } from '$lib/ui/graphicsQuality.svelte';
   import { provideGraphicsStore } from '$lib/ui/graphicsContext';
+  import { provideOpenSettings } from '$lib/ui/settingsContext';
   import { crashReportsPreferenceStore } from '$lib/adapters/crashReportsPreferenceStore';
 
   let { children } = $props();
@@ -93,11 +95,13 @@
   // #1414 (RR-17) — the 🐛 panel's "Simulate a race": a race on the local
   // simulator over the picked route (or the first bundled one), then the lobby.
   const raceStore = sharedRaceStore();
+  /** #1514 (UX-06) FR3 — the summary's "Full results": the race's results table. */
+  const openRaceResults = (id: string) => void goto(`${base}/race?id=${encodeURIComponent(id)}`);
   const simulateRace = (settings: SimulatedRaceSettings) => {
     const route = routes.selectedRoute ?? routes.routes[0];
     if (!route) return;
     void startSimulatedRace(raceStore, settings, { id: route.id, name: route.name }).then((id) => {
-      if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+      if (id) openRaceResults(id);
     });
   };
   // Device connection, the loaded workout and the session lifecycle outlive
@@ -175,6 +179,14 @@
   // feeds it the live inputs.
   const sound = new SoundSubscriptions();
   const deepLink = setDeepLink(new RownativeDeepLinkRunner());
+
+  // #1515 (UX-07) FR2 — back to the page the rower signed in from.
+  $effect(() => {
+    const back = auth.returnTo;
+    if (!back || !auth.user) return;
+    auth.returnTo = null;
+    void goto(back, { replaceState: true });
+  });
 
   onMount(() => {
     // Complete an OAuth callback (?code=&state=) or restore a session.
@@ -310,16 +322,8 @@
     { view: 'race', label: 'Race', href: `${base}/race` },
   ] as const;
 
-  const view = $derived.by(() => {
-    const path = page.url.pathname;
-    if (path === `${base}/row` || path === `${base}/row/`) return 'workout';
-    if (path === `${base}/search` || path === `${base}/search/`) return 'route-search';
-    if (path === `${base}/challenges` || path === `${base}/challenges/`) return 'challenges';
-    if (path === `${base}/profile` || path === `${base}/profile/`) return 'profile';
-    if (path === `${base}/progress` || path === `${base}/progress/`) return 'progress';
-    if (path === `${base}/race` || path === `${base}/race/`) return 'race';
-    return 'routes';
-  });
+  // #1520 (UX-12) FR2 — any path under /race lights Race (see appView.ts).
+  const view = $derived(appViewFor(page.url.pathname, base));
 
   const isWorkoutActive = $derived(view === 'workout');
 
@@ -334,10 +338,13 @@
   // provided via context so /row can pull them without a prop-drill.
   const graphics = new GraphicsQualityStore();
   provideGraphicsStore(graphics);
+  // #1523 (UX-15) FR7 — Preferences opens this panel.
+  provideOpenSettings(() => (settingsOpen = true));
 </script>
 
 <svelte:head>
-  <title>VirtualRow</title>
+  <!-- #1520 (UX-12) FR1 — every page: "<Page> · VirtualRow". -->
+  <title>{pageTitleFor(page.url.pathname, base)}</title>
 </svelte:head>
 
 <div class="app-container">
@@ -351,6 +358,11 @@
       onExit={() => ride.guestDone()}
       onSignIn={() => void auth.login()}
       isDemo={ride.completedSessionWasDemo}
+      race={ride.completedRace}
+      onFullResults={(id) => {
+        ride.guestDone();
+        openRaceResults(id);
+      }}
     />
   {/if}
 
@@ -376,6 +388,11 @@
       routeGeometrySource={routes.selectedRoute?.geometrySource}
       challengeStandingLine={standing ? formatChallengeStandingLine(standing) : null}
       laps={ride.completedLaps}
+      race={ride.completedRace}
+      onFullResults={(id) => {
+        ride.sessionDone();
+        openRaceResults(id);
+      }}
     />
   {/if}
 
@@ -387,6 +404,8 @@
     {crashReportsPreferenceStore}
     intervalsIcuAthleteId={auth.user?.id ?? null}
     profileName={auth.user?.name ?? null}
+    {graphics}
+    preferencesHref={`${base}/profile`}
   />
 
   <CrashReportedBanner onOpenSettings={() => (settingsOpen = true)} />
@@ -424,7 +443,8 @@
 
   <header class="app-header{isWorkoutActive ? ' app-header--rowing' : ''}">
     <div class="header-content">
-      <h1 class="app-title">VirtualRow</h1>
+      <!-- #1520 FR5 — the brand is not a heading: each page has its own h1. -->
+      <p class="app-title">VirtualRow</p>
 
       <!-- The nav stands down during a workout, as the device bar does
            (issue #219, AC8.4). -->

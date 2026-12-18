@@ -29,10 +29,10 @@
   import RankingsPanel from './RankingsPanel.svelte';
   import { RankingsService } from '../adapters/rankingsService';
   import type { WorkoutSummary } from '../types';
+  import SignInPrompt from './SignInPrompt.svelte';
   import './ProgressPage.css';
 
   interface Props {
-    backHref: string;
     /** Test seams; the defaults are the real stores and services. */
     loadSummaries?: (userId: string) => WorkoutSummary[];
     fetchCalendar?: (athleteId: string, oldest: Date, newest: Date) => Effect.Effect<CalendarRange, CalendarFetchError>;
@@ -45,7 +45,6 @@
   const rankings = new RankingsService({ getAccessToken: () => authService.getAccessToken() });
 
   let {
-    backHref,
     loadSummaries = defaultLoadSummaries,
     fetchCalendar = (athleteId, oldest, newest) => intervalsIcuCalendarService.fetchRange(calendarAuth, athleteId, oldest, newest),
     loadJourney = loadThamesJourney,
@@ -118,16 +117,22 @@
   });
 </script>
 
-<section class="progress-page" data-testid="progress-page" aria-labelledby="progress-heading">
+<main class="progress-page" data-testid="progress-page" aria-labelledby="progress-heading">
   <header class="progress-page__header">
-    <a class="progress-page__back" href={backHref}>← Back</a>
     <h1 id="progress-heading">Progress</h1>
   </header>
 
   {#if !userId}
-    <p class="progress-page__signed-out" data-testid="progress-signed-out">
-      Sign in with intervals.icu to keep your rows, personal bests and Thames journey.
-    </p>
+    <!-- #1515 (UX-07) FR1 — what Progress is, and the sign-in in the page. -->
+    <SignInPrompt
+      title="Your progress"
+      lines={[
+        'Your personal bests over the standard pieces, your intervals.icu training calendar and your journey down the Thames.',
+        'Sign in with intervals.icu to keep your rows, personal bests and Thames journey.',
+      ]}
+      testid="progress-signed-out"
+      onSignIn={() => void auth.login()}
+    />
   {:else}
     <section class="progress-section" aria-labelledby="progress-pbs">
       <h2 id="progress-pbs">Personal bests</h2>
@@ -246,4 +251,4 @@
       {/if}
     </section>
   {/if}
-</section>
+</main>

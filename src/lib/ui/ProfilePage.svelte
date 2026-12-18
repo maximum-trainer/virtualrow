@@ -31,6 +31,8 @@
     c2Pref?: C2PushPreferenceStore;
     /** Test seam — tests pass a fresh store so localStorage doesn't bleed. */
     gameTelemetryPref?: GameTelemetryPreferenceStore;
+    /** #1523 (UX-15) FR7 — opens the gear panel's row-screen settings. */
+    onOpenSettings?: (() => void) | undefined;
   }
 
   let {
@@ -40,6 +42,7 @@
     c2Service = getC2AuthService(() => authService.getAccessToken()),
     c2Pref = c2PushPreferenceStore,
     gameTelemetryPref = gameTelemetryPreferenceStore,
+    onOpenSettings = undefined,
   }: Props = $props();
 
   const auth = getAuth();
@@ -106,10 +109,10 @@
   }
 </script>
 
-<section class="profile-page" data-testid="profile-page" aria-labelledby="profile-heading">
+<main class="profile-page" data-testid="profile-page" aria-labelledby="profile-heading">
   <header class="profile-page__header">
     <a class="profile-page__back" href={backHref}>← Back to Row</a>
-    <h1 id="profile-heading" class="profile-page__title">Profile</h1>
+    <h1 id="profile-heading" class="profile-page__title">Preferences</h1>
     <!-- #1144: PBs, calendar and the Thames journey live on their own page. -->
     <a class="profile-page__progress" data-testid="profile-progress-link" href={`${backHref.replace(/\/$/, '')}/progress`}>Your progress →</a>
   </header>
@@ -196,13 +199,6 @@
           <p class="linked-account__error" role="alert">{c2Error}</p>
         {/if}
       </li>
-      <li class="linked-account linked-account--placeholder" data-testid="linked-account-strava">
-        <div class="linked-account__info">
-          <span class="linked-account__name">Strava</span>
-          <span class="linked-account__status">Coming soon.</span>
-        </div>
-        <button type="button" class="linked-account__action" disabled>Connect Strava</button>
-      </li>
     </ul>
   </section>
 
@@ -263,8 +259,11 @@
         </span>
       </span>
     </label>
-    <p class="profile-section__hint">
-      Units, default route and other preferences will land here.
-    </p>
+    {#if onOpenSettings}
+      <!-- #1523 FR7 — tiles, spoken cues, graphics and the rest live in the gear panel. -->
+      <button type="button" class="linked-account__action" data-testid="profile-row-screen-settings" onclick={onOpenSettings}>
+        Row screen settings
+      </button>
+    {/if}
   </section>
-</section>
+</main>

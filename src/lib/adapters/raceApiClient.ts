@@ -36,6 +36,9 @@ export interface RaceEntry {
   readonly underReview?: boolean;
   /** #1407 (RR-10) FR2 — the kit the crew joined with. */
   readonly appearance?: PresenceAppearance;
+  /** #1525 (UX-17) FR1 — the room's figures at the finish: seconds per 500 m and mean stroke rate. */
+  readonly avgSplitSeconds?: number | null;
+  readonly avgRate?: number | null;
 }
 
 export interface Race {

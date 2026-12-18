@@ -17,6 +17,14 @@ describe('PresenceOptInStore', () => {
     expect(store.isEnabled()).toBe(false);
   });
 
+  it('#1523 (UX-15) FR5 — knows whether the rower has ever answered', () => {
+    const store = new PresenceOptInStore();
+    expect(store.hasChosen()).toBe(false);
+    store.setEnabled(false);
+    expect(store.hasChosen()).toBe(true);
+    expect(new PresenceOptInStore().hasChosen()).toBe(true);
+  });
+
   it('round-trips through localStorage', () => {
     const store = new PresenceOptInStore();
     store.setEnabled(true);

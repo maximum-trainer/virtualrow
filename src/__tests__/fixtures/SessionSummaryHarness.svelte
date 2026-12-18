@@ -34,6 +34,9 @@
     ghost?: { seconds: number | null; label: string } | null;
     routeGeometrySource?: GeometrySource;
     challengeStandingLine?: string | null;
+    /** #1514 UX-06 — the race this row was, and its "Full results" button. */
+    race?: import('../../lib/ui/raceRowSummary').RaceRowRecord | null;
+    onFullResults?: (raceId: string) => void;
     /** The signed-in athlete, or null for a signed-out tree. */
     authUser?: AuthUser | null;
     /** Stubbed uploadActivity the summary's Save button funnels through. */
@@ -58,6 +61,8 @@
     ghost,
     routeGeometrySource,
     challengeStandingLine,
+    race = null,
+    onFullResults,
     authUser = { id: 'i123', name: 'Alex', email: 'alex@example.com' },
     uploadActivity,
     c2Preference,
@@ -94,6 +99,8 @@
   {ghost}
   {routeGeometrySource}
   {challengeStandingLine}
+  {race}
+  {onFullResults}
   c2Preference={c2Preference}
   c2Auth={c2Auth}
   c2Push={c2Push}

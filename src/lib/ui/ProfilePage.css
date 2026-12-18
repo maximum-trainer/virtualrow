@@ -40,28 +40,7 @@
   color: var(--color-text-primary);
 }
 
-.profile-section {
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  padding: var(--space-card);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  min-width: 0;
-}
-
-.profile-section__title {
-  margin: 0;
-  font-size: 1.1rem;
-  color: var(--color-text-primary);
-}
-
-.profile-section__hint {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-}
+/* .profile-section, __title, __hint live in App.css as the shared page card (#1521). */
 
 .linked-accounts {
   list-style: none;

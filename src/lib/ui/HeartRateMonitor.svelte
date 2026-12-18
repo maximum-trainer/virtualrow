@@ -9,6 +9,7 @@
   renders off the WS/CDP notification stack.
 -->
 <script lang="ts">
+  import { deviceStatus } from './startButtonState';
   import { heartRateBluetoothService } from '../adapters/heartRateBluetoothService';
   import './BluetoothDevice.css';
 
@@ -26,6 +27,12 @@
   let avg = $state<number | null>(null);
   let max = $state<number | null>(null);
   let error = $state<string | null>(null);
+  // #1522 (UX-14) FR2 — beats with no monitor connected come from the
+  // simulator: say so, rather than "Disconnected" over live numbers.
+  let simulated = $state(false);
+  let simulatedTimer: ReturnType<typeof setTimeout> | null = null;
+  const SIMULATED_QUIET_MS = 5000;
+  const status = $derived(deviceStatus({ connected, simulated: simulated && !connected }));
 
   // RAF-based throttle for HR metric display — avoids renders from inside the WS/CDP stack.
   let latestBpm: number | null = null;
@@ -35,6 +42,11 @@
     const handleHR = (sample: { bpm: number }) => {
       // Notify the parent synchronously so the session store updates immediately.
       onSample?.(sample.bpm);
+      if (!connected) {
+        simulated = true;
+        if (simulatedTimer) clearTimeout(simulatedTimer);
+        simulatedTimer = setTimeout(() => (simulated = false), SIMULATED_QUIET_MS);
+      }
       // Defer UI state updates to RAF: a clean stack, not inside the
       // WS→characteristic notification chain that causes stack overflows.
       latestBpm = sample.bpm;
@@ -81,6 +93,7 @@
       heartRateBluetoothService.off('connected', handleConnected);
       heartRateBluetoothService.off('disconnected', handleDisconnected);
       heartRateBluetoothService.off('error', handleError);
+      if (simulatedTimer) clearTimeout(simulatedTimer);
     };
   });
 
@@ -119,8 +132,8 @@
     </div>
     <div class="device-info">
       <h3 class="device-name">Heart Rate Monitor</h3>
-      <p class="device-status {connected ? 'connected' : 'disconnected'}">
-        {connected ? 'Connected' : 'Disconnected'}
+      <p class="device-status {status.tone}" data-testid="hr-device-status">
+        {status.label === 'Not connected' ? 'Disconnected' : status.label}
       </p>
     </div>
   </div>

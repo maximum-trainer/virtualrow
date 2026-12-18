@@ -161,6 +161,37 @@ jobs:
             echo "::error::/api/presence/counts did not return JSON"
             exit 1
           }
+      - name: Challenges answer the site's origin (#1512 UX-04 FR4)
+        run: |
+          # rownative only grants CORS to its own origin, so the site reads
+          # Speed Orders through this Worker. From the site's origin the list
+          # must answer 200, JSON, with a CORS grant.
+          url="${{ steps.url.outputs.url }}/api/challenges?status=active"
+          origin="https://maximum-trainer.github.io"
+          echo "GET $url (Origin: $origin)"
+          code=$(curl -sS -D /tmp/ch.headers -o /tmp/ch.json -w "%{http_code}" --retry 3 --retry-delay 5 \
+            -H "Origin: $origin" "$url")
+          echo "HTTP $code: $(head -c 300 /tmp/ch.json)"
+          # Until rownative lets the Worker past its Cloudflare bot wall
+          # (403 cf-mitigated: challenge, Dec 2026), that one refusal is a
+          # warning, not a failed deploy (Dan, 18 Dec 2026). Any other
+          # failure still fails.
+          if [ "$code" = "502" ] && grep -q '"mitigated":"challenge"' /tmp/ch.json; then
+            echo "::warning::/api/challenges: rownative's bot wall challenged the Worker (Challenges unavailable until rownative allows it)"
+            exit 0
+          fi
+          if [ "$code" != "200" ]; then
+            echo "::error::/api/challenges returned HTTP $code"
+            exit 1
+          fi
+          grep -qi "^access-control-allow-origin: $origin" /tmp/ch.headers || {
+            echo "::error::/api/challenges gave no CORS grant to $origin"
+            exit 1
+          }
+          node -e 'const b=JSON.parse(require("fs").readFileSync("/tmp/ch.json","utf8")); if(!Array.isArray(b.challenges)) process.exit(1)' || {
+            echo "::error::/api/challenges did not return a challenges array"
+            exit 1
+          }
       - name: Check the presence key is set (#438 AC15)
         run: |
           # A socket upgrade with no token: 401 means PRESENCE_ID_KEY is set

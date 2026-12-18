@@ -144,6 +144,9 @@ describe('RaceLobby.svelte (#1143)', () => {
     const abandon = vi.spyOn(hosted, 'abandon').mockImplementation(() => undefined);
     const v = render(RaceLobby, props(hosted, { raceId: 'r1' }));
     await fireEvent.click(v.getByTestId('race-abandon'));
+    // #1521 (UX-13) FR1 — it asks first.
+    expect(abandon).not.toHaveBeenCalled();
+    await fireEvent.click(v.getByTestId('race-abandon-confirm'));
     expect(abandon).toHaveBeenCalledOnce();
     v.unmount();
     const guest = new RaceStore({ api: api(race()), connect: null });
@@ -375,5 +378,154 @@ describe('RaceLobby.svelte — time trials (#1433, RR-15d)', () => {
     const v = render(RaceLobby, props(store));
     expect(v.getByText(/Time trial · 2,000 m · River X/)).toBeTruthy();
     expect(v.getByTestId('race-trial-note').textContent).toContain('One at a time');
+  });
+});
+
+describe('RaceLobby.svelte — navigation (#1520 UX-12)', () => {
+  it('FR3 a race in a regatta event has "← Event" at the top', async () => {
+    const store = new RaceStore({ api: api(race({ event: { id: 'e1', round: 'heat', index: 1 } })), connect: null });
+    await store.load('r1');
+    const onOpenEvent = vi.fn();
+    const v = render(RaceLobby, props(store, { onOpenEvent }));
+    const back = v.getByTestId('back-to-event');
+    expect(back.textContent).toBe('← Event');
+    await fireEvent.click(back);
+    expect(onOpenEvent).toHaveBeenCalledWith('e1');
+  });
+
+  it('FR3/FR5 a race on its own has no back link; the page is one main with one h1', async () => {
+    const store = new RaceStore({ api: api(race()), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { onOpenEvent: vi.fn() }));
+    expect(v.queryByTestId('back-to-event')).toBeNull();
+    expect(v.container.querySelectorAll('main')).toHaveLength(1);
+    expect(v.container.querySelectorAll('h1')).toHaveLength(1);
+  });
+});
+
+describe('RaceLobby.svelte — matches the app (#1521 UX-13)', () => {
+  const crew = (id: string, name: string, ready: boolean, connected = true) => ({ id, name, lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, connected, ready });
+
+  it('FR1 the form and the race sit in the standard card', async () => {
+    const v = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null })));
+    expect(v.getByTestId('race-create').classList.contains('page-card')).toBe(true);
+    expect(v.getByTestId('race-create-submit').className).toBe('btn btn-primary');
+  });
+
+  it('FR2 "Course: <name> · Change" opens Routes to pick another', async () => {
+    const onPickRoute = vi.fn();
+    const v = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { onPickRoute }));
+    await fireEvent.click(v.getByTestId('race-change-route'));
+    expect(onPickRoute).toHaveBeenCalledOnce();
+  });
+
+  it('FR3 standard distance presets set the distance; longer than the route are disabled', async () => {
+    const v = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { route: { id: 'x', name: 'River X', lengthM: 1850 } }));
+    const presets = v.getAllByTestId('race-distance-preset');
+    expect(presets.map((b) => b.textContent)).toEqual(['500 m', '1,000 m', '2,000 m', '5,000 m', 'Whole course']);
+    expect(presets.map((b) => (b as HTMLButtonElement).disabled)).toEqual([false, false, true, true, false]);
+    await fireEvent.click(presets[1]!);
+    expect((v.getByTestId('race-distance') as HTMLInputElement).value).toBe('1000');
+    expect(presets[1]!.getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(presets[4]!);
+    expect((v.getByTestId('race-distance') as HTMLInputElement).value).toBe('1800');
+  });
+
+  it('FR5 each crew has its swatch and "connected" / "ready" chips in the badge style; FR4 the rower is named once', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [{ ...crew('me', 'You', false), lane: 1 }, crew('b', 'Bo', true, false)], standings: [] };
+    await tick();
+    const chips = v.getAllByTestId('race-entry-connected');
+    expect(chips.map((c) => c.classList.contains('badge'))).toEqual([true, true]);
+    expect(chips[1]!.classList.contains('badge-status--provisional')).toBe(true);
+    expect(v.getAllByTestId('race-entry')[0]!.textContent).not.toContain('(you)');
+  });
+
+  it('FR7 states the next step at the top', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    expect(v.getByTestId('race-next-step').textContent).toBe('Share the link');
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [crew('a', 'Ada', true), crew('b', 'Bo', false)], standings: [] };
+    await tick();
+    expect(v.getByTestId('race-next-step').textContent).toBe('Start when two crews are ready');
+  });
+
+  it('FR6 Share uses the share sheet where there is one, else copies with "Link copied" for 3 s', async () => {
+    vi.useFakeTimers();
+    try {
+      const writeText = vi.fn(() => Promise.resolve());
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      const store = new RaceStore({ api: api(race({ hostId: 'me' })), connect: null });
+      await store.load('r1');
+      const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+      await fireEvent.click(v.getByTestId('race-copy-link'));
+      await vi.waitFor(() => expect(v.getByTestId('race-link-copied').textContent).toBe('Link copied'));
+      expect(writeText).toHaveBeenCalledWith('https://app/race?id=r1');
+      vi.advanceTimersByTime(3000);
+      await tick();
+      expect(v.queryByTestId('race-link-copied')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('RaceLobby.svelte — practice race (#1516 UX-08)', () => {
+  it('FR1 offers a practice race to a guest: format, distance and opposition from my pace', async () => {
+    const onPractice = vi.fn();
+    const v = render(RaceLobby, props(new RaceStore({ api: null, connect: null }), { signedIn: false, onPractice, myPaceS500: 125, route: { id: 'x', name: 'River X', lengthM: 2100 } }));
+    expect(v.getByTestId('race-practice')).toBeTruthy();
+    expect(v.getByTestId('practice-level-even').closest('label')?.textContent).toContain('About my pace (2:05/500 m)');
+    expect(v.getByTestId('practice-level-slower').closest('label')?.textContent).toContain('Slower (2:13/500 m)');
+    await fireEvent.click(v.getAllByTestId('practice-distance').find((b) => b.textContent === '1,000 m')!);
+    await fireEvent.click(v.getByTestId('practice-kind-head'));
+    await fireEvent.click(v.getByTestId('practice-level-faster'));
+    await fireEvent.submit(v.getByTestId('race-practice'));
+    expect(onPractice).toHaveBeenCalledWith({ kind: 'head', distanceM: 1000, level: 'faster', myPaceS500: 125 });
+  });
+
+  it('FR1 with no pace of mine the opposition is 2:15, 2:00, 1:50', () => {
+    const v = render(RaceLobby, props(new RaceStore({ api: null, connect: null }), { onPractice: vi.fn() }));
+    expect(['slower', 'even', 'faster'].map((l) => v.getByTestId(`practice-level-${l}`).closest('label')?.textContent?.match(/\((.*)\)/)?.[1])).toEqual([
+      '2:15/500 m',
+      '2:00/500 m',
+      '1:50/500 m',
+    ]);
+  });
+
+  it('FR2 bots are marked "bot" in the lobby', async () => {
+    const store = new RaceStore({ api: api(race({ hostId: 'me', entries: [] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceLobby, props(store, { raceId: 'r1' }));
+    const crew = (id: string, name: string) => ({ id, name, lane: null, startOrder: null, metres: 0, finishSeconds: null, adjustedSeconds: null, falseStarts: 0, excluded: false, connected: true, ready: true });
+    store.live = { serverMs: 1, goAtMs: null, finished: false, crews: [crew('bot:1', 'Bot 1'), crew('me', 'You')], standings: [] };
+    await tick();
+    expect(v.getAllByTestId('race-entry-bot')).toHaveLength(1);
+    expect(v.queryByTestId('race-practice')).toBeNull();
+  });
+});
+
+describe('#1526 (UX-18) FR1 — open regatta events on the Race page', () => {
+  const openEvent = { id: 'e1', name: "Women's single", routeName: 'Charles', distanceM: 2000, entries: 7, maxEntries: 24, entriesCloseAtMs: null };
+
+  it('Scenario: a host listed an event publicly — it is listed under Open races with an Enter button', async () => {
+    const onOpenEvent = vi.fn();
+    const { getByTestId, getAllByTestId } = render(RaceLobby, props(new RaceStore({ api: api(race()), connect: null }), { openEvents: [openEvent, { ...openEvent, id: 'e2', entries: 24 }], onOpenEvent }));
+    await tick();
+    expect(getByTestId('race-open-list').querySelector('h2')?.textContent).toBe('Open races');
+    const rows = getAllByTestId('event-open');
+    expect(rows[0]!.textContent).toContain("Women's single");
+    expect(rows[0]!.textContent).toContain('2,000 m');
+    expect(rows[0]!.textContent).toContain('Charles');
+    expect(rows[0]!.textContent).toContain('7 of 24 entered');
+    const enters = getAllByTestId('event-open-enter') as HTMLButtonElement[];
+    expect(enters[0]!.textContent?.trim()).toBe('Enter');
+    expect(enters[1]!.disabled).toBe(true);
+    await fireEvent.click(enters[0]!);
+    expect(onOpenEvent).toHaveBeenCalledWith('e1');
   });
 });

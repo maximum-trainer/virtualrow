@@ -93,3 +93,24 @@ export const observeHudInsets = (
     document.removeEventListener('fullscreenchange', measure);
   };
 };
+
+/**
+ * #1524 (UX-16) FR1 — the HUD boxes boat labels keep out of: the place
+ * caption, the demo notice, the race standings and the minimap (with its
+ * credits). Existing class names.
+ */
+export const LABEL_EXCLUSION_SELECTOR = '.place-caption, .activity-demo-badge, .race-standings, .activity-map-overlay';
+
+/**
+ * Those boxes, in CSS px relative to `container`'s top-left (where the
+ * label chips are positioned). Looked up within the stage that holds both.
+ */
+export const labelExclusionsFor = (container: Element): HudRect[] => {
+  const root = container.closest('.activity-route-stage') ?? container.parentElement;
+  if (!root) return [];
+  const origin = container.getBoundingClientRect();
+  return Array.from(root.querySelectorAll(LABEL_EXCLUSION_SELECTOR))
+    .map(toRect)
+    .filter((r) => r.right > r.left && r.bottom > r.top)
+    .map((r) => ({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }));
+};

@@ -10,6 +10,7 @@
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { getAuth } from '$lib/ui/authContext';
   import { getRoutesStore } from '$lib/ui/routesContext';
+  import { getRideSession } from '$lib/ui/rideSessionContext';
   import { raceLanesFor } from '$lib/ui/raceWater';
   import { CrewPreferenceStore } from '$lib/ui/useCrewPreference.svelte';
   import { RowerAppearanceStore } from '$lib/ui/useRowerAppearance.svelte';
@@ -17,12 +18,33 @@
   import { presenceAppearanceFromPreference } from '$lib/renderer/plan/crewPalette';
   import { Effect, Either } from 'effect';
   import { authService } from '$lib/adapters/authService';
+  import { readApiBaseUrl } from '$lib/adapters/apiBaseUrl';
+  import { createRegattaEventClient } from '$lib/adapters/regattaEventClient';
+  import { RegattaEventStore } from '$lib/ui/regattaEventStore.svelte';
   import { RankingsService } from '$lib/adapters/rankingsService';
+  import { getSessionStore } from '$lib/ui/sessionContext';
+  import { testSeamsEnabled } from '$lib/deployEnv';
+  import { raceRideTarget } from '$lib/ui/raceRideTarget';
+  import { endSimulatedRace, startPracticeRace } from '$lib/entry/raceSimulator';
+  import { loadSummaries } from '$lib/adapters/localStorageWorkoutStore';
+  import { myRecentPace, type PracticeInput } from '$lib/ui/practiceRace';
 
   const auth = getAuth();
   const routes = getRoutesStore();
+  const session = getSessionStore();
   const store = sharedRaceStore();
+  // #1526 (UX-18) FR1 — public regatta events taking entries, listed with the open races.
+  const apiBase = readApiBaseUrl();
+  const events = new RegattaEventStore(apiBase ? createRegattaEventClient({ baseUrl: apiBase, getToken: () => authService.getAccessToken() }) : null);
+  $effect(() => {
+    if (auth.isAuthenticated && !raceId) void events.loadOpen();
+  });
   const raceId = $derived(page.url.searchParams.get('id'));
+  // #1514 (UX-06) FR4 — "My row": this race's row, when it was rowed on this device.
+  const rideSession = getRideSession();
+  const myRow = $derived(raceId && rideSession.hasRaceRow(raceId) ? () => rideSession.reopenRaceRow(raceId) : null);
+  // #1525 (UX-17) FR3 — and its 500 m splits.
+  const mySplits = $derived(raceId ? rideSession.raceRowSplits(raceId) : null);
   // #1407 (RR-10) FR5 — the others see my kit, crew and boat, as on the row screen.
   const crewPreference = new CrewPreferenceStore();
   const rowerAppearance = new RowerAppearanceStore();
@@ -44,6 +66,23 @@
     });
   });
 
+  // #1516 (UX-08) — a practice race against bots on the picked route, for anyone.
+  const myPaceS500 = $derived(auth.user ? myRecentPace(loadSummaries(auth.user.id)) : null);
+  let practiceStarting = $state(false);
+  const practice = (input: PracticeInput) => {
+    const route = routes.selectedRoute;
+    if (!route) return;
+    practiceStarting = true;
+    void startPracticeRace(store, input, { id: route.id, name: route.name }).then((id) => {
+      practiceStarting = false;
+      if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
+    });
+  };
+  // Back on the lobby with no race: a finished practice hands the store back to the server.
+  $effect(() => {
+    if (store.simulated && !store.race && !raceId && !practiceStarting) endSimulatedRace(store);
+  });
+
   const ride = () => {
     const race = store.race;
     if (!race) return;
@@ -56,11 +95,19 @@
       }
       routes.selectRoute(known);
     }
+    // #1510 UX-02 FR3 — with the machine connected, straight onto the water;
+    // otherwise the Row screen, whose banner says what to do next.
+    if (raceRideTarget({ rowerConnected: session.selectedRowerConnected, sessionActive: session.sessionActive }) === 'row') {
+      if (session.sessionActive) void goto(`${base}/row`);
+      else session.startWorkout(routes.selectedRoute, !auth.isAuthenticated && !testSeamsEnabled());
+      return;
+    }
     void goto(`${base}/`);
   };
 </script>
 
 <RaceLobby
+  onSignIn={() => void auth.login()}
   {store}
   signedIn={auth.isAuthenticated || store.simulated}
   route={routes.selectedRoute ? { id: routes.selectedRoute.id, name: routes.selectedRoute.name, lengthM: routes.selectedRoute.distance * 1000 } : null}
@@ -68,11 +115,16 @@
   linkFor={(id) => `${page.url.origin}${base}/race?id=${encodeURIComponent(id)}`}
   defaultName={auth.user?.name ?? 'Sculler'}
   onRide={ride}
-  onPickRoute={() => void goto(`${base}/search`)}
+  onPickRoute={() => void goto(`${base}/search?pick=race`)}
   lanesFor={(d) => raceLanesFor(routes.selectedRoute, routes.selectedRoute ? routes.routeEnrichments[routes.selectedRoute.id] : null, d)}
+  onMyRow={myRow}
+  {mySplits}
   onOpenRace={(id) => void goto(`${base}/race?id=${encodeURIComponent(id)}`)}
   myRacesHref={`${base}/race/mine`}
+  openEvents={events.openEvents}
   onOpenEvent={(id) => void goto(id ? `${base}/race/event?id=${encodeURIComponent(id)}` : `${base}/race/event`)}
   {appearance}
   {birthYear}
+  onPractice={practice}
+  {myPaceS500}
 />

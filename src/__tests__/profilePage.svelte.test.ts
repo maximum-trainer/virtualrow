@@ -1,4 +1,4 @@
-import { render, fireEvent } from '@testing-library/svelte';
+import { render, fireEvent, screen } from '@testing-library/svelte';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import ProfilePageHarness from './fixtures/ProfilePageHarness.svelte';
@@ -71,6 +71,12 @@ describe('ProfilePage.svelte', () => {
     expect(container.querySelector('[data-testid="profile-progress-link"]')?.getAttribute('href')).toBe('/virtualrow/app/progress');
     // The profile-page spec clicks the one back link; the progress link is not one.
     expect(container.querySelectorAll('.profile-page__back')).toHaveLength(1);
+  });
+
+  it('#1520 (UX-12) FR4/FR5 is headed "Preferences", like the header button, in one main', () => {
+    const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), backHref: '/virtualrow/app/' });
+    expect(container.querySelector('h1')?.textContent).toBe('Preferences');
+    expect(container.querySelectorAll('main')).toHaveLength(1);
   });
 
   it('defaults the back link to the site root', () => {
@@ -237,11 +243,17 @@ describe('ProfilePage.svelte', () => {
     expect(row.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 
-  it('shows Strava as a disabled placeholder', () => {
+  it('#1523 FR6: no Strava placeholder and no "will land here" line', () => {
     const { container } = render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)) });
-    const row = container.querySelector('[data-testid="linked-account-strava"]')!;
-    expect(row.textContent).toContain('Coming soon');
-    expect(row.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+    expect(container.querySelector('[data-testid="linked-account-strava"]')).toBeNull();
+    expect(container.textContent).not.toContain('will land here');
+  });
+
+  it('#1523 FR7: "Row screen settings" opens the gear panel', async () => {
+    const onOpenSettings = vi.fn();
+    render(ProfilePageHarness, { store: new AuthStore(stubAuth(null)), onOpenSettings });
+    await fireEvent.click(screen.getByRole('button', { name: 'Row screen settings' }));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 });
 

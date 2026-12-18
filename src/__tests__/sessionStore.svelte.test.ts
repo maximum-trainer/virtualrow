@@ -197,6 +197,44 @@ describe('SessionStore', () => {
     expect(deps.pm5Simulator.updateSettings).toHaveBeenLastCalledWith({ isRowing: true });
   });
 
+  it('#1522 (UX-14) FR1 — ending a demo puts the devices back as they really are', () => {
+    const stop = $effect.root(() => {
+      store.init();
+      store.startDemo(route(), true, true);
+      expect(store.pm5Connected).toBe(true);
+      expect(store.rowerSimulated).toBe(true);
+      store.endDemo();
+      flushSync();
+      expect(store.isDemoMode).toBe(false);
+      expect(store.rowerSimulated).toBe(false);
+      expect(store.pm5Connected).toBe(false);
+      expect(store.selectedRowerConnected).toBe(false);
+      expect(store.hrConnected).toBe(false);
+    });
+    stop();
+  });
+
+  it('#1522 (UX-14) FR1 — a real machine connected before the demo stays connected after it', () => {
+    const stop = $effect.root(() => {
+      store.init();
+      deps.bluetoothService.emit('connected');
+      deps.heartRateBluetoothService.emit('connected');
+      store.startDemo(route(), true, true);
+      expect(store.rowerSimulated).toBe(false);
+      store.endDemo();
+      flushSync();
+      expect(store.pm5Connected).toBe(true);
+      expect(store.hrConnected).toBe(true);
+    });
+    stop();
+  });
+
+  it('#1522 (UX-14) — endDemo outside a demo changes nothing', () => {
+    store.pm5Connected = true;
+    store.endDemo();
+    expect(store.pm5Connected).toBe(true);
+  });
+
   it('starts a demo only when allowed, bringing the simulators up', () => {
     store.startDemo(route(), true, false);
     expect(deps.workoutService.startSession).not.toHaveBeenCalled();
@@ -237,6 +275,24 @@ describe('SessionStore', () => {
 
   it('constructs against the production singletons by default', () => {
     expect(() => new SessionStore()).not.toThrow();
+  });
+
+  it('#1509 UX-01 — starts a row with no heart-rate monitor connected', () => {
+    store.pm5Connected = true;
+    store.hrConnected = false;
+    store.startWorkout(route(), false);
+    expect(deps.workoutService.startSession).toHaveBeenCalledTimes(1);
+    // hrConnectedAtStart is recorded as false, so the summary and FIT leave HR empty.
+    const args: unknown[] = deps.workoutService.startSession.mock.calls[0] ?? [];
+    expect(args[4]).toBe(false);
+    expect(store.sessionState).toBe('active');
+  });
+
+  it('#1509 UX-01 — still needs the rowing machine', () => {
+    store.pm5Connected = false;
+    store.hrConnected = true;
+    store.startWorkout(route(), false);
+    expect(deps.workoutService.startSession).not.toHaveBeenCalled();
   });
 
   it('does not start without a route even when devices are connected', () => {

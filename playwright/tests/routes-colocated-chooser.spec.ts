@@ -1,4 +1,9 @@
-import { test, expect } from '../fixtures/crash-watch';
+import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'url';
+import { test, expect, type Page } from '../fixtures/crash-watch';
+
+const mockBluetoothPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../mock-bluetooth.js');
 
 /**
  * #822 phase 2 — routes that start within 1 km of each other open an in-map
@@ -42,4 +47,68 @@ test('a co-located pair opens the chooser; Escape closes it; a guest loads no OS
   await expect(chooser).toHaveCount(0);
 
   expect(tileRequests).toEqual([]);
+});
+
+/**
+ * #1517 (UX-09) — the route setup dialog says what its button does, opens
+ * with ghosts off on a first visit, and the Row screen shows the setup.
+ */
+async function openCharlesSetup(page: Page) {
+  const title = page.getByTestId('route-item-title').filter({ hasText: /Charles/i }).first();
+  await expect(title).toBeAttached({ timeout: 15_000 });
+  await title.evaluate((el) => (el as HTMLElement).click());
+  await expect(page.getByTestId('route-config-dialog')).toBeVisible();
+}
+
+test.describe('route setup (#1517 UX-09)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __PLAYWRIGHT_TESTING?: boolean }).__PLAYWRIGHT_TESTING = true;
+    });
+  });
+
+  test('without a machine: "Use this route", ghosts off, and the Row screen shows the setup with Change', async ({ page }) => {
+    await page.goto('/virtualrow/app/search');
+    await openCharlesSetup(page);
+
+    // First visit to a route: "Race ghost rowers" is off.
+    await expect(page.getByTestId('route-config-ghosts-toggle')).not.toBeChecked();
+    await expect(page.getByTestId('route-config-ghosts')).toContainText('Row alone');
+    // FR4: the scenery and sound choices are folded away, with the choices showing.
+    const group = page.getByTestId('route-config-scenery');
+    await expect(group).not.toHaveAttribute('open', '');
+    await expect(page.getByTestId('route-config-scenery-line')).toContainText(/Sound (on|off)/);
+
+    const commit = page.getByTestId('route-config-dialog-start');
+    await expect(commit).toHaveText('Use this route');
+    await commit.evaluate((el) => (el as HTMLElement).click());
+    await page.waitForURL(/\/app\/?$/);
+
+    const line = page.getByTestId('route-setup-line');
+    await expect(line).toHaveText(/^Forward · To the finish · No ghosts · .+ · Sound (on|off)$/);
+    await page.getByTestId('route-setup-change').evaluate((el) => (el as HTMLElement).click());
+    await expect(page.getByTestId('route-config-dialog')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('route-config-dialog')).toContainText('Charles');
+  });
+
+  test('with a machine connected: "▶ Start row" starts the row', async ({ page }) => {
+    await page.addInitScript({ content: fs.readFileSync(mockBluetoothPath, 'utf8') });
+    await page.goto('/virtualrow/app/');
+    await page.click('button:has-text("Connect PM5")');
+    await expect(page.locator('.device-panel-status.connected').first()).toBeVisible({ timeout: 10_000 });
+    await page.evaluate(() => {
+      const containers = Array.from(document.querySelectorAll('.bluetooth-device-container'));
+      const hr = containers.find((c) => c.querySelector('.device-name')?.textContent?.includes('Heart Rate Monitor'));
+      (hr?.querySelector('button.btn-connect') as HTMLButtonElement | null)?.click();
+    });
+    await expect(page.locator('.btn-start-workout')).toBeEnabled({ timeout: 10_000 });
+
+    // In-app navigation keeps the machine connected.
+    await page.getByRole('button', { name: 'Routes', exact: true }).click();
+    await openCharlesSetup(page);
+    const commit = page.getByTestId('route-config-dialog-start');
+    await expect(commit).toHaveText('▶ Start row');
+    await commit.evaluate((el) => (el as HTMLElement).click());
+    await expect(page.locator('.activity-view')).toBeVisible({ timeout: 20_000 });
+  });
 });

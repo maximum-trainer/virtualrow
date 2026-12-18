@@ -54,7 +54,7 @@ import { ghostLaneLayout, type GhostLaneLayout } from '../plan/ghostLanes';
 import { GHOST_SCULL_STYLE } from '../plan/ghostStyle';
 import { ghostStyleForSlot } from '../plan/ghostStylePerSlot';
 import { bladeHeightAngleRad, featherAngleRad } from '../plan/oarBlade';
-import { REMOTE_FLEET_CAPACITY, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
+import { REMOTE_FLEET_CAPACITY, remoteLabelAlpha, type RemoteBoatSlot, type RemoteFleetPlan } from '../plan/remoteBoatFleet';
 import { assignFallbackHulls, linearRgbToHex, type LinearRgb } from '../plan/remoteHullTints';
 import { createRemoteRoster } from './remoteRoster';
 import { isFleetTintable, scullBoatTrs, scullPrimitiveTransform } from '../plan/scullInstances';
@@ -1391,7 +1391,8 @@ export const createScullPosing = (deps: ScullPosingDeps) => {
         src.playerId = slot.playerId;
         src.displayName = slot.displayName;
         src.distanceM = slot.distanceM;
-        src.alpha = slot.alpha;
+        // #1513 FR6 — a crew over the line keeps its boat, not its label.
+        src.alpha = remoteLabelAlpha(slot);
         // #1419 (RR-21) FR5 — the chip's border is the boat's hull colour.
         const hull = remoteHulls[i];
         src.colour = slot.raceColour ?? (hull ? linearRgbToHex(hull) : '');

@@ -32,7 +32,7 @@ test.describe('profile page', () => {
     await expect(page.locator('[data-testid="profile-page"]')).toBeVisible();
     await expect(page.locator('[data-testid="profile-section-linked-accounts"]')).toBeVisible();
     await expect(page.locator('[data-testid="profile-section-preferences"]')).toBeVisible();
-    await expect(page.locator('[data-testid="linked-account-strava"] button')).toBeDisabled();
+    await expect(page.locator('[data-testid="linked-account-strava"]')).toHaveCount(0);
 
     const picker = page.locator(
       '[data-testid="profile-section-rower-appearance"] [data-testid="rower-appearance"]',

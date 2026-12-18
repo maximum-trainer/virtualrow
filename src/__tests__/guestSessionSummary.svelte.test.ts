@@ -126,4 +126,34 @@ describe('GuestSessionSummary — the row itself (#337)', () => {
     render(GuestSessionSummary, { session: makeSession({ samples }), onRowAgain: vi.fn(), onExit: vi.fn() });
     expect(screen.queryByTestId('row-pb')).toBeNull();
   });
+
+  // #1511 UX-03 FR3 — Escape and a click on the backdrop leave the summary.
+  it('leaves on Escape and on a backdrop click, not on a click inside', async () => {
+    const onExit = vi.fn();
+    render(GuestSessionSummary, { session: makeSession(), onRowAgain: vi.fn(), onExit });
+    await fireEvent.click(document.querySelector('.guest-summary-modal') as HTMLElement);
+    expect(onExit).not.toHaveBeenCalled();
+    await fireEvent.click(document.querySelector('.guest-summary-backdrop') as HTMLElement);
+    expect(onExit).toHaveBeenCalledTimes(1);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onExit).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('GuestSessionSummary — a race row (#1514 UX-06 FR3)', () => {
+  it('opens with the Race block in the guest summary\'s own tiles, and "Full results"', async () => {
+    const onFullResults = vi.fn();
+    render(GuestSessionSummary, {
+      session: makeSession(),
+      onRowAgain: vi.fn(),
+      onExit: vi.fn(),
+      race: { raceId: 'race-7', kind: 'regatta', distanceM: 500, place: 3, of: 6, finishSeconds: 101.34, gapSeconds: 4.21 },
+      onFullResults,
+    });
+    const block = screen.getByTestId('session-summary-race');
+    expect(within(block).getByTestId('session-summary-race-place').className).toBe('guest-stat');
+    expect(within(block).getByText('3rd of 6')).toBeTruthy();
+    await fireEvent.click(within(block).getByRole('button', { name: 'Full results' }));
+    expect(onFullResults).toHaveBeenCalledWith('race-7');
+  });
 });

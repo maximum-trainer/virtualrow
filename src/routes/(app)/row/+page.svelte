@@ -17,7 +17,7 @@
   import { onDestroy } from 'svelte';
   import { testSeamsEnabled } from '$lib/deployEnv';
   import { base } from '$app/paths';
-  import { goto } from '$app/navigation';
+  import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { attach } from '$lib/renderer/engine/attach';
   import { resolvePerformanceMode, shouldProbeTiers } from '../../../lib/scene/constants';
@@ -72,6 +72,9 @@
   import { DEMO_WORKOUT_ID } from '$lib/data/demoWorkout';
   import RouteMap from '$lib/ui/RouteMap.svelte';
   import RaceHud from '$lib/ui/RaceHud.svelte';
+  import { raceRowPlan } from '$lib/ui/raceRowPlan';
+  import { raceRowRecord } from '$lib/ui/raceRowSummary';
+  import { shouldAskBeforeLeavingRow } from '$lib/ui/rowLeaveGuard';
   import { crewReady, demoHeldForRace, startCallStage, startCallWords, type StartCallStage } from '$lib/ui/raceStartCalls';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
   import { raceCourseWidthM } from '$lib/ui/raceWater';
@@ -80,7 +83,8 @@
   import { directedPlaces } from '$lib/domain/directedRoute';
   import StartCallout from '$lib/ui/StartCallout.svelte';
   import FinishBanner from '$lib/ui/FinishBanner.svelte';
-  import { raceFinishText } from '$lib/domain/race';
+  import PresenceAskBanner from '$lib/ui/PresenceAskBanner.svelte';
+  import { raceFinishText, startIsQuiet } from '$lib/domain/race';
   import RowHud from '$lib/ui/RowHud.svelte';
   import TierDropToast from '$lib/ui/TierDropToast.svelte';
   import WebGpuUnsupported from '$lib/ui/WebGpuUnsupported.svelte';
@@ -213,7 +217,8 @@
       : [],
   );
   const placeCaption = $derived(
-    routes.selectedRoute
+    // #1524 (UX-16) FR2 — not over "Attention" and the first 10 s of a race.
+    routes.selectedRoute && !(raceLinked && startIsQuiet(race.phase, race.myGoAtMs, race.serverNowMs))
       ? captionAt(directedPlaces(namedPlaces, ride.direction), (ride.activityProgressPercent ?? 0) / 100, routes.selectedRoute.distance * 1000)
       : null,
   );
@@ -459,6 +464,61 @@
     const id = race.race?.id;
     if (id) void goto(`${base}/race?id=${encodeURIComponent(id)}`);
   };
+  // #1513 UX-05 — while I am in a race it owns the screen (see raceRowPlan).
+  const racePlan = $derived(
+    raceRowPlan({
+      linked: raceLinked,
+      entered: race.entered,
+      myCrewDone: race.myCrewDone,
+      state: race.state,
+      phase: race.phase,
+      distanceM: race.race?.distanceM ?? 0,
+      boatMetres: race.boatMetres(ride.currentSession?.distance ?? 0),
+      myGoAtMs: race.myGoAtMs,
+      serverNowMs: race.serverNowMs,
+    }),
+  );
+  // #1514 (UX-06) FR2 — a raced row ends through the normal end path (saved
+  // and offered for upload like a free row), carrying its result to the summary.
+  const raceRecord = $derived(raceLinked ? raceRowRecord(race.race, race.myResult) : null);
+  const endRow = () => {
+    if (raceRecord) ride.endRaceRow(raceRecord);
+    else ride.endWorkout();
+  };
+  // #1513 FR5 — after the finish banner: end the row; the summary leads on to the results (#1514 FR3).
+  let raceAfterFinish = $state(false);
+  const endRowAndSeeResults = endRow;
+  // #1514 FR5 — any link away from /row mid-row asks "End your row?" first.
+  let leavingTo = $state<string | null>(null);
+  let leaveAllowed = false;
+  beforeNavigate((nav) => {
+    if (leaveAllowed || nav.type === 'leave' || !nav.to) return;
+    const ask = shouldAskBeforeLeavingRow({
+      sessionActive: session.sessionActive,
+      fromPath: page.url.pathname,
+      toPath: nav.to.url.pathname,
+      base,
+    });
+    if (!ask) return;
+    nav.cancel();
+    leavingTo = `${nav.to.url.pathname}${nav.to.url.search}${nav.to.url.hash}`;
+  });
+  const leaveRow = (end: () => void) => {
+    const target = leavingTo;
+    leavingTo = null;
+    leaveAllowed = true;
+    end();
+    if (target) void goto(target);
+  };
+  const leaveConfirm = $derived(
+    leavingTo
+      ? {
+          onSave: () => leaveRow(endRow),
+          onDiscard: () => leaveRow(() => ride.discardWorkout()),
+          onStay: () => (leavingTo = null),
+        }
+      : null,
+  );
   const remoteRowersSource = $derived(() =>
     raceLinked ? race.opponents() : drawnLiveRowers,
   );
@@ -536,20 +596,24 @@
       nowMs: Date.now(),
       distanceMetres: ride.currentSession?.distance ?? 0,
       splitSecondsPer500: split,
-      compliancePrompt: workout.isRunning ? spokenCompliancePrompt(workoutProgress) : null,
+      // #1513 FR1 — in a race the training workout's cues are silent.
+      compliancePrompt: workout.isRunning && !racePlan.hideWorkout ? spokenCompliancePrompt(workoutProgress) : null,
       startPhase: phaseLabel,
-      interval: spokenInterval(workoutProgress, workout.segments, split),
+      interval: racePlan.hideWorkout ? null : spokenInterval(workoutProgress, workout.segments, split),
     });
     spokenCueState = next.state;
     for (const text of next.utterances) spokenCuesService.speak(text);
   });
 </script>
 
-<svelte:head>
-  <title>VirtualRow — Row</title>
-</svelte:head>
-
 <main class="app-main">
+  <!-- #1520 (UX-12) FR5 — the page's one h1. -->
+  <h1 class="sr-only">Rowing</h1>
+  <!-- #1523 (UX-15) FR5 — ask once, the first signed-in row (not the demo). -->
+  <PresenceAskBanner
+    store={presenceOptInStore}
+    rowingSignedIn={auth.user !== null && session.sessionActive && (workout.current?.id ?? DEMO_WORKOUT_ID) !== DEMO_WORKOUT_ID}
+  />
   {#if session.sessionActive && ride.currentSession}
     <div class="view-container activity-view{fullscreen.active && !fullscreen.supported ? ' activity-view--fullscreen' : ''}">
       <div class="activity-screen">
@@ -558,6 +622,7 @@
             ? ' activity-route-stage--condensed-workout'
             : ''}"
           style:--row-hud-stack-height={bottomStack > 0 ? `${bottomStack}px` : undefined}
+          style:--row-hud-bottom-inset={hudInsets && hudInsets.bottom > 0 ? `${hudInsets.bottom}px` : undefined}
           bind:this={stageEl}
         >
           <!-- #542 AC11: when the engine declines (no WebGPU, software adapter,
@@ -567,7 +632,13 @@
                etc.) still find it, while the overlay carries the user-facing
                message and the back link. -->
           {#if canvasBackend === 'unavailable'}
-            <div class="activity-webgpu-unsupported-overlay">
+            <!-- #1514 FR5: the "WebGPU required" screen's own way out leaves without asking. -->
+            <div
+              class="activity-webgpu-unsupported-overlay"
+              onclickcapture={(e) => {
+                if (e.target instanceof Element && e.target.closest('a')) leaveAllowed = true;
+              }}
+            >
               <WebGpuUnsupported backHref={base + '/'} />
             </div>
           {/if}
@@ -625,7 +696,7 @@
             raceCourse={race.course ?? undefined}
           />
 
-          {#if workout.current && workout.progress}
+          {#if workout.current && workout.progress && !racePlan.hideWorkout}
             <WorkoutBlockPanel
               workout={workout.current}
               segments={workout.segments}
@@ -670,13 +741,13 @@
 
           {#if ride.finish}
             <FinishBanner distanceMeters={ride.finish.distanceMeters} elapsedMs={ride.finish.elapsedMs} />
-          {:else if race.myResult}
+          {:else if race.myResult && !raceAfterFinish}
             <!-- #1410 (RR-13) FR4 — over the race line: the room's time and place. -->
             <FinishBanner distanceMeters={race.race?.distanceM ?? 0} elapsedMs={race.myResult.finishSeconds * 1000} raceResult={raceFinishText(race.myResult)} />
           {:else if !raceLinked}
             <StartCallout phase={ride.startSequence.phase} countdown={ride.startSequence.countdown} />
           {/if}
-          <RaceHud store={race} onResults={openResults} />
+          <RaceHud store={race} onResults={openResults} onEndAndResults={endRowAndSeeResults} bind:afterFinishShown={raceAfterFinish} />
           <PlaceCaption place={placeCaption} />
 
           <TierDropToast />
@@ -698,7 +769,11 @@
             onPause={() => ride.pauseWorkout()}
             onResume={() => ride.resumeWorkout()}
             onReset={() => ride.resetWorkout()}
-            onEnd={() => ride.endWorkout()}
+            onEnd={endRow}
+            {leaveConfirm}
+            race={racePlan.hud}
+            controlsLocked={racePlan.controlsLocked}
+            endConfirm={racePlan.endConfirm}
             {fullscreen}
             camera={cameraView}
             ghost={ride.ghostGap}

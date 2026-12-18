@@ -93,11 +93,12 @@ describe('RaceResults.svelte (#1403)', () => {
     await store.load('r1');
     const v = render(RaceResults, { store, onOpen: vi.fn() });
     expect(v.getByTestId('race-results').querySelector('h2')?.textContent).toBe('Results');
-    const rows = v.getAllByTestId('race-result').map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent?.trim()));
+    const rows = v.getAllByTestId('race-result').map((r) => [...r.querySelectorAll('td')].map((td) => (td.querySelector('.race-results-name') ?? td).textContent?.trim()));
     expect(rows).toEqual([
-      ['1', 'ME (you)', '1', '–', '6:40.0', '', 'Finished'],
-      ['2', 'A', '2', '–', '6:52.3', '+12.3 s', 'Finished'],
-      ['–', 'C', '3', '–', '–', '', 'DNF'],
+      // #1521 (UX-13) FR4 — no boat classes, so no Boat column. #1525 (UX-17) FR2 — average split and rate.
+      ['1', 'ME (you)', '1', '6:40.0', '1:40.0', '–', '', 'Finished'],
+      ['2', 'A', '2', '6:52.3', '1:43.1', '–', '+12.3 s', 'Finished'],
+      ['–', 'C', '3', '–', '–', '–', '', 'DNF'],
     ]);
   });
 
@@ -142,5 +143,110 @@ describe('our own row stays readable on any card', () => {
     expect(rule).not.toBe('');
     expect(rule).not.toMatch(/(^|[;\s])color\s*:/);
     expect(rule).toMatch(/background/);
+  });
+});
+
+describe('RaceResults.svelte — matches the app (#1521 UX-13)', () => {
+  it('FR4 no Boat column without boat classes; with one it shows', async () => {
+    const plain = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null });
+    await plain.load('r1');
+    const v = render(RaceResults, { store: plain, onOpen: vi.fn() });
+    expect([...v.container.querySelectorAll('th')].map((th) => th.textContent)).not.toContain('Boat');
+    expect(v.getByTestId('race-results').classList.contains('page-card')).toBe(true);
+    v.unmount();
+    const classed = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400, scullClass: 'M1x', category: 'B' })] })), connect: null });
+    await classed.load('r1');
+    const w = render(RaceResults, { store: classed, onOpen: vi.fn() });
+    expect([...w.container.querySelectorAll('th')].map((th) => th.textContent)).toContain('Boat');
+  });
+
+  it('FR4 the rower named "You" is named once', async () => {
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', { name: 'You', finishSeconds: 400 })] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceResults, { store, onOpen: vi.fn() });
+    expect(v.getAllByTestId('race-result')[0]!.querySelector('td:nth-child(2) .race-results-name')?.textContent?.trim()).toBe('You');
+  });
+});
+
+describe('RaceResults.svelte — practice (#1516 UX-08 FR3)', () => {
+  it('says "Practice race" for a race on the local room, and nothing for a real one', async () => {
+    const practice = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null, simulated: true });
+    await practice.load('r1');
+    const v = render(RaceResults, { store: practice, onOpen: vi.fn() });
+    expect(v.getByTestId('race-results-practice').textContent).toBe('Practice race');
+    v.unmount();
+    const real = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null });
+    await real.load('r1');
+    expect(render(RaceResults, { store: real, onOpen: vi.fn() }).queryByTestId('race-results-practice')).toBeNull();
+  });
+});
+
+describe('RaceResults — "My row" (#1514 UX-06 FR4)', () => {
+  it('leads back to my row\'s summary when it was rowed on this device', async () => {
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null });
+    await store.load('r1');
+    const onMyRow = vi.fn();
+    const v = render(RaceResults, { store, onOpen: vi.fn(), onMyRow });
+    await fireEvent.click(v.getByRole('button', { name: 'My row' }));
+    expect(onMyRow).toHaveBeenCalledOnce();
+  });
+
+  it('offers no "My row" when the row is not on this device', async () => {
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 400 })] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceResults, { store, onOpen: vi.fn(), onMyRow: null });
+    expect(v.queryByRole('button', { name: 'My row' })).toBeNull();
+  });
+});
+
+describe('RaceResults — average split and rate (#1525 UX-17)', () => {
+  it('FR2: each finished crew shows a time, an average split and an average rate; 8:00.0 is 2:00.0 /500m', async () => {
+    const store = new RaceStore({
+      api: api(race({ entries: [entry('me', { finishSeconds: 480, status: 'finished', avgRate: 31.5 }), entry('b', { finishSeconds: 492, status: 'finished' })] })),
+      connect: null,
+    });
+    await store.load('r1');
+    const v = render(RaceResults, { store, onOpen: vi.fn() });
+    const heads = [...v.container.querySelectorAll('th')].map((th) => th.textContent);
+    expect(heads).toContain('Avg /500m');
+    expect(heads).toContain('Rate');
+    const [mine, other] = v.getAllByTestId('race-result');
+    expect(mine!.querySelector('[data-testid="race-result-split"]')?.textContent).toBe('2:00.0');
+    expect(mine!.querySelector('[data-testid="race-result-rate"]')?.textContent).toBe('31.5');
+    expect(other!.querySelector('[data-testid="race-result-split"]')?.textContent).toBe('2:03.0');
+    expect(other!.querySelector('[data-testid="race-result-rate"]')?.textContent).toBe('–');
+    // FR2 — on a phone the two numbers sit under the crew name.
+    expect(mine!.querySelector('[data-testid="race-result-under-name"]')?.textContent).toContain('2:00.0 /500m · 31.5 spm');
+  });
+
+  it('FR2: the live room\'s rate refines the entry', () => {
+    const rows = raceResultRows(race({ entries: [entry('me', { finishSeconds: 480 })] }), {
+      crews: [crew('me', 2000, { finishSeconds: 480, avgRate: 29 })],
+    } as never);
+    expect(rows[0]).toMatchObject({ avgSplitSeconds: 120, avgRate: 29 });
+  });
+
+  it('FR3: my own row opens to my 500 m splits when the row is on this device', async () => {
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 480, status: 'finished' }), entry('b', { finishSeconds: 492, status: 'finished' })] })), connect: null });
+    await store.load('r1');
+    const mySplits = [
+      { meters: 500, paceSPer500: 118.2 },
+      { meters: 1000, paceSPer500: 121.0 },
+    ];
+    const v = render(RaceResults, { store, onOpen: vi.fn(), mySplits });
+    expect(v.queryByTestId('race-my-splits')).toBeNull();
+    await fireEvent.click(v.getByRole('button', { name: 'My splits' }));
+    const splits = v.getByTestId('race-my-splits').textContent ?? '';
+    expect(splits).toContain('500 m');
+    expect(splits).toContain('1:58.2');
+    expect(splits).toContain('2:01.0');
+    expect(v.getAllByRole('button', { name: /My splits/ })).toHaveLength(1);
+  });
+
+  it('FR3: no splits button when the row is not on this device', async () => {
+    const store = new RaceStore({ api: api(race({ entries: [entry('me', { finishSeconds: 480, status: 'finished' })] })), connect: null });
+    await store.load('r1');
+    const v = render(RaceResults, { store, onOpen: vi.fn() });
+    expect(v.queryByRole('button', { name: 'My splits' })).toBeNull();
   });
 });

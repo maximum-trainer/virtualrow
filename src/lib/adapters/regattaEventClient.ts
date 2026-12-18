@@ -40,6 +40,34 @@ export interface RegattaEvent {
   readonly entries: readonly { readonly id: string; readonly name: string; readonly seedSeconds: number | null }[];
   readonly rounds: readonly { readonly kind: RoundKind; readonly races: readonly EventRace[] }[];
   readonly you: string;
+  /** #1526 (UX-18) FR1 — listed on the Race page while entries are open. */
+  readonly public: boolean;
+  /** #1526 FR2 — entries close at this time, ms; null: when the host draws. */
+  readonly entriesCloseAtMs: number | null;
+}
+
+/** #1526 (UX-18) FR1 — an event open for entries, as the Race page lists it. */
+export interface OpenEvent {
+  readonly id: string;
+  readonly name: string;
+  readonly routeName: string;
+  readonly distanceM: number;
+  readonly entries: number;
+  readonly maxEntries: number;
+  readonly entriesCloseAtMs: number | null;
+}
+
+/** #1526 FR3 — an event I entered, and where I am in it. */
+export interface MyEvent {
+  readonly id: string;
+  readonly name: string;
+  readonly routeName: string;
+  readonly distanceM: number;
+  readonly round: EventRound;
+  readonly raceId: string | null;
+  readonly raceRound: RoundKind | null;
+  readonly raceIndex: number | null;
+  readonly lane: number | null;
 }
 
 export interface CreateEventInput {
@@ -48,6 +76,9 @@ export interface CreateEventInput {
   readonly distanceM: number;
   readonly routeLengthM?: number;
   readonly name?: string;
+  /** #1526 (UX-18) FR2 — list it publicly; close the entries at a time. */
+  readonly public?: boolean;
+  readonly entriesCloseAtMs?: number;
 }
 
 export interface EnterEventInput {
@@ -61,6 +92,10 @@ export interface RegattaEventClient {
   enter(eventId: string, input: EnterEventInput): Effect.Effect<RegattaEvent, RaceApiError>;
   draw(eventId: string): Effect.Effect<RegattaEvent, RaceApiError>;
   advance(eventId: string): Effect.Effect<RegattaEvent, RaceApiError>;
+  /** #1526 (UX-18) FR1 — the public events open for entries. */
+  listOpen(): Effect.Effect<readonly OpenEvent[], RaceApiError>;
+  /** #1526 FR3 — the events I entered. */
+  mine(): Effect.Effect<readonly MyEvent[], RaceApiError>;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -119,8 +154,42 @@ export const parseRegattaEvent = (body: unknown): RegattaEvent | null => {
     entries,
     rounds,
     you,
+    public: body['public'] === true,
+    entriesCloseAtMs: numOrNull(body['entriesCloseAtMs']),
   };
 };
+
+const eventsOf = (body: unknown): readonly unknown[] => (isRecord(body) && Array.isArray(body['events']) ? body['events'] : []);
+
+/** #1526 (UX-18) FR1 — the open list, a malformed row left out. */
+export const parseOpenEvents = (body: unknown): OpenEvent[] =>
+  eventsOf(body).flatMap((v) => {
+    if (!isRecord(v)) return [];
+    const { id, name, routeName, distanceM, entries, maxEntries } = v;
+    if (typeof id !== 'string' || typeof name !== 'string' || typeof routeName !== 'string') return [];
+    if (typeof distanceM !== 'number' || typeof entries !== 'number' || typeof maxEntries !== 'number') return [];
+    return [{ id, name, routeName, distanceM, entries, maxEntries, entriesCloseAtMs: numOrNull(v['entriesCloseAtMs']) }];
+  });
+
+/** #1526 FR3 — my events, a malformed row left out. */
+export const parseMyEvents = (body: unknown): MyEvent[] =>
+  eventsOf(body).flatMap((v) => {
+    if (!isRecord(v)) return [];
+    const { id, name, routeName, distanceM } = v;
+    const round = pick(ROUNDS, v['round']);
+    if (typeof id !== 'string' || typeof name !== 'string' || typeof routeName !== 'string' || typeof distanceM !== 'number' || !round) return [];
+    return [{
+      id,
+      name,
+      routeName,
+      distanceM,
+      round,
+      raceId: typeof v['raceId'] === 'string' ? v['raceId'] : null,
+      raceRound: pick(KINDS, v['raceRound']),
+      raceIndex: numOrNull(v['raceIndex']),
+      lane: numOrNull(v['lane']),
+    }];
+  });
 
 export const createRegattaEventClient = (options: RaceApiClientOptions): RegattaEventClient => {
   const request = raceRequest(options);
@@ -138,6 +207,8 @@ export const createRegattaEventClient = (options: RaceApiClientOptions): Regatta
     enter: (id, input) => call(at(id, '/entries'), { method: 'POST', body: JSON.stringify(input) }),
     draw: (id) => call(at(id, '/draw'), { method: 'POST', body: '{}' }),
     advance: (id) => call(at(id, '/advance'), { method: 'POST', body: '{}' }),
+    listOpen: () => request('/api/events', { method: 'GET' }).pipe(Effect.map(parseOpenEvents)),
+    mine: () => request('/api/events/mine', { method: 'GET' }).pipe(Effect.map(parseMyEvents)),
   };
 };
 

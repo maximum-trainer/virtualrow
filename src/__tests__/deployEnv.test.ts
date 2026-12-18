@@ -86,10 +86,8 @@ describe('#1047 production bundle check', () => {
     ]);
   });
 
-  it('flags the local race simulator (#1414 RR-17 FR4)', () => {
-    expect(findDebugMarkers([{ path: '_app/immutable/chunks/c.js', text: 'const y="local:you"' }])).toEqual([
-      { path: '_app/immutable/chunks/c.js', marker: 'local:you' },
-    ]);
+  it('lets the local race room ship: it is the Practice race (#1516 UX-08 D1)', () => {
+    expect(findDebugMarkers([{ path: '_app/immutable/chunks/c.js', text: 'const y="local:you"' }])).toEqual([]);
   });
 
   it('flags the local presence room and its seam (#1424 RR-26 FR6)', () => {

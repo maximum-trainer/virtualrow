@@ -252,6 +252,20 @@ export const startPhase = (goAtServerMs: number | null, serverNowMs: number, att
   return serverNowMs >= attention ? 'attention' : 'waiting';
 };
 
+/** #1524 (UX-16) FR2 — how long after "Go" the place caption stays away. */
+export const CAPTION_QUIET_AFTER_GO_MS = 10_000;
+
+/**
+ * #1524 (UX-16) FR2 — the start is no time for a bridge's name: the place
+ * caption keeps away during "Attention" and the first 10 s after "Go".
+ */
+export const startIsQuiet = (phase: StartPhase, goAtServerMs: number | null, serverNowMs: number): boolean => {
+  if (phase === 'attention') return true;
+  if (phase !== 'go' || goAtServerMs === null) return false;
+  const since = serverNowMs - goAtServerMs;
+  return since >= 0 && since < CAPTION_QUIET_AFTER_GO_MS;
+};
+
 /**
  * #1411 FR3 — the interval from "Attention" to "Go" for a uniform random
  * `u` in [0, 1): GO_INTERVAL_MIN_MS to GO_INTERVAL_MAX_MS, so "Go" cannot
@@ -564,6 +578,13 @@ export const ordinal = (n: number): string => {
 };
 
 /** A race time in tenths: 7:41.3. */
+/**
+ * #1525 (UX-17) FR1 — a crew's average split: seconds per 500 m from its race
+ * time and the distance. Null without a finish or a distance.
+ */
+export const averageSplitSeconds = (finishSeconds: number | null, distanceM: number): number | null =>
+  finishSeconds !== null && distanceM > 0 ? (finishSeconds * 500) / distanceM : null;
+
 export const formatRaceTime = (seconds: number): string => {
   const t = toTenths(seconds);
   const m = Math.floor(t / 60);

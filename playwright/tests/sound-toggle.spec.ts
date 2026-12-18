@@ -122,6 +122,8 @@ test('a demo row with the Sound switch on produces a live audio graph', async ({
   const dialog = page.getByTestId('route-config-dialog');
   await expect(dialog).toBeVisible({ timeout: 15_000 });
 
+  // #1517 (UX-09) FR4 — Sound sits in the folded "Scenery and sound" group.
+  await dialog.getByTestId('route-config-scenery').locator('summary').click();
   const soundSwitch = dialog.getByRole('switch', { name: 'Sound' });
   await expect(soundSwitch).toBeVisible({ timeout: 15_000 });
   await soundSwitch.check();

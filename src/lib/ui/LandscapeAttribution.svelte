@@ -4,14 +4,16 @@
   every layer is unavailable.
 -->
 <script lang="ts">
-  import { landscapeAttribution, type Landscape } from '../adapters/landscapeService';
+  import { landscapeAttribution, landscapeAttributionShort, type Landscape } from '../adapters/landscapeService';
 
   let { landscape }: { landscape: Landscape | null | undefined } = $props();
   const credits = $derived(landscapeAttribution(landscape));
+  // #1524 (UX-16) FR4 — one line; the full credits in the title (and the gear panel).
+  const short = $derived(landscapeAttributionShort(landscape));
 </script>
 
 {#if credits.length > 0}
-  <p class="landscape-attribution" data-testid="landscape-attribution">{credits.join(' · ')}</p>
+  <p class="landscape-attribution" data-testid="landscape-attribution" title={credits.join(' · ')}>{short}</p>
 {/if}
 
 <style>
@@ -25,5 +27,8 @@
     font-size: 0.75rem;
     line-height: 1.25;
     color: rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

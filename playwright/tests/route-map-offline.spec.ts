@@ -66,3 +66,68 @@ test('the ride minimap draws the same water and labels (#738 FR3)', async ({ pag
     .poll(() => waterShare(page, '.activity-map-overlay .route-map canvas'), { timeout: 15_000 })
     .toBeGreaterThan(0.005);
 });
+
+/**
+ * #1519 (UX-11) FR4 — a guest's Routes map draws land from the bundled
+ * outlines (Natural Earth, `world-low.geojson`), not plain sea. Three land
+ * points and three sea points are put at the map's centre in turn and the
+ * pixel there is read from a screenshot (the WebGL canvas keeps no drawing
+ * buffer to read back).
+ */
+const LAND = [0xee, 0xf0, 0xe6];
+const SEA = [0xa9, 0xcf, 0xe0];
+const LAND_POINTS: Array<[string, number, number]> = [
+  ['Madrid', -3.7, 40.4],
+  ['Kansas', -98.5, 38.5],
+  ['central Australia', 134, -25],
+];
+const SEA_POINTS: Array<[string, number, number]> = [
+  ['mid Atlantic', -40, 30],
+  ['south Pacific', -130, -30],
+  ['Indian Ocean', 80, -20],
+];
+
+async function centrePixel(page: Page): Promise<number[]> {
+  const box = await page.getByTestId('route-overview-map').boundingBox();
+  if (!box) return [];
+  const png = await page.screenshot({
+    clip: { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2), width: 1, height: 1 },
+  });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = 1;
+    c.height = 1;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  }, png.toString('base64'));
+}
+
+const near = (px: number[], rgb: number[]) => px.length === 3 && px.every((v, i) => Math.abs(v - rgb[i]!) <= 12);
+
+test('a guest Routes map draws land and sea from the bundled outlines (#1519 FR2/FR4)', async ({ page }) => {
+  const workerErrors: string[] = [];
+  page.on('console', (m) => {
+    if (/Worker failed to load/i.test(m.text())) workerErrors.push(m.text());
+  });
+  page.on('pageerror', (e) => {
+    if (/Worker failed to load/i.test(e.message)) workerErrors.push(e.message);
+  });
+  await blockTiles(page);
+  await page.goto('/virtualrow/app/search', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('route-overview-credit')).toBeVisible();
+  await page.waitForFunction(() => typeof window.__ROUTE_OVERVIEW_JUMP === 'function');
+
+  for (const [name, lng, lat] of LAND_POINTS) {
+    await page.evaluate(({ lng, lat }) => window.__ROUTE_OVERVIEW_JUMP?.(lng, lat, 4), { lng, lat });
+    await expect.poll(async () => near(await centrePixel(page), LAND), { message: `land at ${name}`, timeout: 15_000 }).toBe(true);
+  }
+  for (const [name, lng, lat] of SEA_POINTS) {
+    await page.evaluate(({ lng, lat }) => window.__ROUTE_OVERVIEW_JUMP?.(lng, lat, 4), { lng, lat });
+    await expect.poll(async () => near(await centrePixel(page), SEA), { message: `sea at ${name}`, timeout: 15_000 }).toBe(true);
+  }
+  expect(workerErrors).toEqual([]);
+});
