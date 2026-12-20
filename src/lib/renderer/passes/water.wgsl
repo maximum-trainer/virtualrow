@@ -108,6 +108,26 @@ fn glitterHash(c: vec2<f32>) -> f32 {
   return fract(sin(dot(c, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
+// `water-detail` — smooth value noise in [0, 1] (bilinear over hashed cells).
+fn waterNoise(p: vec2<f32>) -> f32 {
+  let c = floor(p);
+  let f = p - c;
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = glitterHash(c);
+  let b = glitterHash(c + vec2<f32>(1.0, 0.0));
+  let d = glitterHash(c + vec2<f32>(0.0, 1.0));
+  let e = glitterHash(c + vec2<f32>(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+
+// `water-detail` — gust patches (metres across, and how fast they drift
+// downwind, m/s), how far crests bend (metres of warp), and how calm the
+// calmest patch is against the roughest.
+const WATER_GUST_SIZE_M = 34.0;
+const WATER_GUST_DRIFT = vec2<f32>(1.3, 0.55);
+const WATER_WARP_M = 2.2;
+const WATER_GUST_CALM = 0.35;
+
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) worldXZ: vec2<f32>,
@@ -147,7 +167,24 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let toCam = frame.camPos - in.worldPos;
   let camDist = length(toCam.xz);
   let v = normalize(toCam);
-  var g = waterSlope(in.worldXZ, frame.time, camDist, frame.waveScale, frame.chopScale);
+  // `water-detail` — a sum of twelve sines still reads as regular bands
+  // where it is seen edge-on. Real water is patchy: wind gusts ruffle it
+  // in drifting patches (cat's paws) between calm ones, and crests bend.
+  // The same wave table, fed a position warped by a slow noise and wave /
+  // chop scales that gust: the bands break into patches for a few hashes.
+  var waveAt = in.worldXZ;
+  var waveScale = frame.waveScale;
+  var chopScale = frame.chopScale;
+  if (WATER_DETAIL) {
+    let q = in.worldXZ / WATER_GUST_SIZE_M;
+    let drift = WATER_GUST_DRIFT * frame.time / WATER_GUST_SIZE_M;
+    let warp = vec2<f32>(waterNoise(q * 0.7 + vec2<f32>(3.1, 7.7)), waterNoise(q * 0.7 + vec2<f32>(11.3, 1.9))) - 0.5;
+    waveAt = in.worldXZ + warp * 2.0 * WATER_WARP_M;
+    let gustNoise = waterNoise(q - drift) * 0.65 + waterNoise(q * 2.3 - drift * 1.7 + vec2<f32>(5.0, 2.0)) * 0.35;
+    chopScale = chopScale * mix(WATER_GUST_CALM, 1.45, smoothstep(0.25, 0.75, gustNoise));
+    waveScale = waveScale * mix(0.8, 1.15, gustNoise);
+  }
+  var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
   if (fx.flags.x > 0.5 && camDist < 120.0) {
     let e = 0.15;

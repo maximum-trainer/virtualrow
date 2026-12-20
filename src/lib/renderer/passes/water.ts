@@ -24,7 +24,8 @@ import { WATER_SSR_WGSL } from '../plan/waterSsr';
 
 /** The WGSL constants the graphics-overhaul flags compile to in `water.wgsl`. */
 export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
-  `const WATER_SHORELINE: bool = ${graphics?.['water-shoreline'] === true};\n`;
+  `const WATER_SHORELINE: bool = ${graphics?.['water-shoreline'] === true};\n` +
+  `const WATER_DETAIL: bool = ${graphics?.['water-detail'] === true};\n`;
 
 /** What both water passes (strip and #493 lake polygons) are fed besides geometry. */
 export interface WaterSurfaceOptions {
