@@ -56,6 +56,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'foliage-cards',
   'kit-facades',
   'kit-ridges',
+  'low-sun-lift',
   'bank-grass',
   'terrain-heightmap',
   'terrain-splat',
@@ -131,6 +132,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 5,
     status: 'experimental',
     summary: 'The backdrop hills two kilometres off are ridgelines with a broken crest, not smooth ellipsoid domes',
+  },
+  'low-sun-lift': {
+    minTier: 'basic',
+    phase: 1,
+    status: 'experimental',
+    summary: 'A low sun (dawn, golden hour, dusk) is exposed a third of a stop brighter on the tiers without auto-exposure, so a phone looking down at the river is not near black',
   },
   'kit-facades': {
     minTier: 'low',
@@ -265,6 +272,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'foliage-cards': partial['foliage-cards'] === true,
   'kit-facades': partial['kit-facades'] === true,
   'kit-ridges': partial['kit-ridges'] === true,
+  'low-sun-lift': partial['low-sun-lift'] === true,
   'bank-grass': partial['bank-grass'] === true,
   'terrain-heightmap': partial['terrain-heightmap'] === true,
   'terrain-splat': partial['terrain-splat'] === true,
