@@ -59,7 +59,8 @@ the `v_error_groups_7d` view.
 ## Session telemetry (#1086, #1612)
 
 One anonymous row per rowing session at `POST /api/telemetry/session`, from
-guests and signed-in rowers alike (opt-out on the Profile page). The payload
+guests and signed-in rowers alike (signed-in rowers can opt out on the Profile
+page; guests cannot, by design: usage understanding only, no personal data). The payload
 carries `account: 'guest' | 'signed-in'` (#1612; older clients send none) and
 `outcome`. A row that ends normally is `completed`; a row discarded, or left
 mid-row by closing the tab or navigating away (`pagehide`), is `abandoned`.
