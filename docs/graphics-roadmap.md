@@ -481,6 +481,14 @@ went muddy. Getting the look back means more gain and a punchy look
 (saturation, contrast) on top, which amounts to re-tuning AgX into the
 ACES look. The flag stays planned.
 
+Checked, not a rendering defect: in the side view a pale, stair-stepped
+shape stands behind the rower's back. It is there with only
+`camera-framing` on (reports/gfx/halo4), with bloom off and with SSAO off
+(halo2-3), and it stays white when every screen-space reflection miss is
+painted red (halo5), so it is not the water. It is a solid part of the
+boat or crew model behind the back: a question for the crew/boat GLBs, not
+for the passes.
+
 `sky-world` now also puts its cloud deck in the water: the deck moved into
 a shared snippet (`WORLD_CLOUDS_WGSL`, `worldCloudsToward(ray, origin,
 wind, time)`) that the clouds pass looks up from the camera and the water
