@@ -200,6 +200,7 @@ distance are too noisy (blocky), and the SSR does that job now.
 | Flag | What |
 |---|---|
 | `kit-textured` | Textured PBR variants beside the CAD kit (boathouses, bridges, quays, landmarks) |
+| `kit-facades` | OSM buildings glazed on every wall a rower sees (added to the plan) |
 
 - An **ingest tool** that normalises external GLBs into the kit: scale,
   upright, decimate, LODs, KTX2, baked AO, and a licence record per file.
@@ -207,6 +208,25 @@ distance are too noisy (blocky), and the SSR does that job now.
   and open image-to-3D models (Hunyuan3D, TRELLIS) for one-off landmarks.
 - **Decision needed (team):** exempt textured variants from the ≤24-swatch
   palette gate, which was written for flat colours.
+
+`kit-facades` (added to the plan, **experimental**, from `low`): the
+`tier-d-osm` recipes glaze the street front only, and the river usually
+sees a side or the back, so most riverside buildings were blank boxes. With
+`SCENERY_FACADES=1`, `build_scenery.py` adds windows to the back and sides
+(`facade_windows` in `scenery_kit/tier_d_osm.py`; the default build stays
+byte-identical) and glazes the large church's nave and aisle walls, whose
+lancets sat inside the aisle. The panes stand 20 cm proud of the wall: with
+the 0.1 m near plane the depth buffer resolves about 5 cm at 300 m, and a
+pane closer to its wall broke up into it. The set ships in
+`public/assets/buildings/facades/` (LOD0 + HQ, compressed, AO-baked,
+palette-snapped; 2.2 MB, kit colours only), outside the kit like the tree
+cards, and loads while the flag is on. Apartments-large has no LOD1 that
+meets the simplifier's bounds, so it reuses the kit's. GPU +0.02–0.03 ms on
+three shots, +0.10 ms (4 %) on bow-crew-midday, which has the most buildings
+in view (reports/gfx/facades3). Rebuild: run `build_scenery.py` for the
+`d-osm-*` ids with `SCENERY_FACADES=1`, `--lod lod0` and `--lod hq`, then
+compress, AO-bake and palette-snap them in a scratch copy of the kit
+(the asset scripts walk `public/assets/scenery/` as a whole).
 
 `water-detail` (added to the plan, **experimental**, from `low`): the twelve-
 sine water read as regular horizontal bands edge-on, over most of every

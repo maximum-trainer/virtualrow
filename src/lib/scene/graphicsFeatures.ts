@@ -54,6 +54,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'taa',
   'foliage-wind',
   'foliage-cards',
+  'kit-facades',
   'bank-grass',
   'terrain-heightmap',
   'terrain-splat',
@@ -116,6 +117,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 2,
     status: 'experimental',
     summary: 'Textured alpha-tested leaf-cluster trees (tier-e2 kit) in place of solid crowns',
+  },
+  'kit-facades': {
+    minTier: 'low',
+    phase: 2,
+    status: 'experimental',
+    summary: 'OSM buildings glazed on every wall a rower sees, not only the street front',
   },
   'bank-grass': {
     minTier: 'high',
@@ -200,6 +207,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   taa: partial['taa'] === true,
   'foliage-wind': partial['foliage-wind'] === true,
   'foliage-cards': partial['foliage-cards'] === true,
+  'kit-facades': partial['kit-facades'] === true,
   'bank-grass': partial['bank-grass'] === true,
   'terrain-heightmap': partial['terrain-heightmap'] === true,
   'terrain-splat': partial['terrain-splat'] === true,

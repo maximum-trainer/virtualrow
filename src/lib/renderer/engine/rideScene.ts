@@ -502,6 +502,7 @@ export const createRideScene = async (
     sceneryMeshPass,
     tierCaps,
     distanceTier: opts.distanceTier, foliageCards: opts.graphicsFeatures?.['foliage-cards'] === true,
+    facades: opts.graphicsFeatures?.['kit-facades'] === true,
     glbDecoderPool: opts.glbDecoderPool,
     appearance: () => currentAppearance,
     onBuildingMaterials: (kind) => { telemetry.buildings.materials = kind; },

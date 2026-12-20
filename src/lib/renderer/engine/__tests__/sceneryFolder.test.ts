@@ -1,3 +1,6 @@
+import { readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { sceneryAssetDirFor, sceneryFolderFor } from '../sceneryFolder';
 
@@ -36,5 +39,29 @@ describe('sceneryAssetDirFor (foliage-cards)', () => {
     expect(sceneryAssetDirFor('e01-london-plane', false, cards)).toBe('scenery/tier-e');
     expect(sceneryAssetDirFor('e11-reed-bed-clump', true, cards)).toBe('scenery/tier-e');
     expect(sceneryAssetDirFor('d-osm-house', true, cards)).toBe('scenery/tier-d-osm');
+  });
+});
+
+describe('sceneryAssetDirFor (kit-facades)', () => {
+  const none = new Set<string>();
+
+  it('loads an OSM building from its facade build while the flag is on', () => {
+    expect(sceneryAssetDirFor('d-osm-house-large', false, none, true)).toBe('buildings/facades');
+    expect(sceneryAssetDirFor('d-osm-apartments-small', false, none, true)).toBe('buildings/facades');
+  });
+
+  it('keeps the kit building with the flag off, and every other model', () => {
+    expect(sceneryAssetDirFor('d-osm-house-large', false, none, false)).toBe('scenery/tier-d-osm');
+    expect(sceneryAssetDirFor('d-osm-house-large', false, none)).toBe('scenery/tier-d-osm');
+    expect(sceneryAssetDirFor('d-gb-01-terrace-brick', false, none, true)).toBe('scenery/tier-d');
+    expect(sceneryAssetDirFor('e01-london-plane', true, new Set(['e01-london-plane']), true)).toBe('flora/tree-cards');
+  });
+
+  it('ships every rung of every OSM building in the facade build', () => {
+    const assets = join(dirname(fileURLToPath(import.meta.url)), '../../../../../public/assets');
+    const kit = readdirSync(join(assets, 'scenery/tier-d-osm')).filter((f) => f.endsWith('.glb'));
+    const facades = new Set(readdirSync(join(assets, 'buildings/facades')));
+    expect(kit.length).toBeGreaterThan(0);
+    expect(kit.filter((f) => !facades.has(f))).toEqual([]);
   });
 });
