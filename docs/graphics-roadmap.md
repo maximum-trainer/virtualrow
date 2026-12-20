@@ -329,6 +329,11 @@ sits level instead of tilted with a triangle; the waves stay in the
 shading. What goes is the slow tilting of the whole river that the chase
 camera saw as a roll: an art call, so it stays off. GPU unchanged on every
 default shot (flat2).
+A second case for it, from the stern survey (reports/gfx/surv14, stern1):
+`boat-waterline` tilts the boat with the triangle under it, and from the
+stern camera the near end of the hull dips under the water in three of
+ten frames. With `water-flat-strip` the hull stays above it the whole
+length.
 
 `water-swell-mesh` assessed, not built: the strip's layout (two vertices a
 station, `uint16` indices) is shared by `routeWaterFootprint`,
