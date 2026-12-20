@@ -110,8 +110,6 @@ DECK="#E8E4D8"; UNDER="#1E2A33"; COCK="#2A2A28"
 SEAT="#3E4348"; RAIL="#C8CCD0"; GATE="#1A1A1A"
 OAR_BLADE="#C8102E"
 GRIP="#2E6B4A"; SHOE="#22262A"; BOWBALL="#F2F2F0"
-# #1142 FR5 — stroke coach housing and its reflective LCD.
-MONITOR="#1C1E21"; LCD="#C9D1C4"
 HQ = LOD == "hq"
 
 # Pivot offset from hull centre (right side; mirror X for left). The gate sits
@@ -214,18 +212,8 @@ def scull_hull():
     for side, sx in (("L", -1), ("R", 1)):
         a.add(strut((sx * 0.125, 0.10, 0.90), (sx * 0.125, 0.27, 1.06), 0.008),
               name=f"Stretcher_Bar_{side}", color=col(RAIL))
-    # #1142 FR5 — the stroke coach, a SpeedCoach-sized monitor on a stem from
-    # the top of the foot plate, its screen turned up toward the rower's eye.
-    # `Monitor_Screen` is its own node so the engine can give it a live
-    # texture (uv computed at load, `strokeMonitor.ts`).
-    mon_c = (0.0, 0.40, 0.95)
-    monitor_tilt = 35
-    a.add(strut((0, 0.28, 1.05), (mon_c[0], mon_c[1] - 0.03, mon_c[2] + 0.02), 0.008), name="Monitor_Stem", color=col(GATE))
-    a.add(box(0.13, 0.08, 0.028, mon_c).rotate(mon_c, (mon_c[0] + 1, mon_c[1], mon_c[2]), monitor_tilt),
-          name="Monitor_Body", color=col(MONITOR))
-    screen_c = (mon_c[0], mon_c[1], mon_c[2] - 0.0145)
-    a.add(box(0.10, 0.058, 0.002, screen_c).rotate(mon_c, (mon_c[0] + 1, mon_c[1], mon_c[2]), monitor_tilt),
-          name="Monitor_Screen", color=col(LCD))
+    # #1142 FR5 put a stroke-coach box on a stem here. Dan removed it on
+    # 2026-12-20: it sat in the hands' path and got in the way of the stroke.
     # sliding seat
     seat = cq.Assembly(name="Seat")
     seat.add(box(0.28, 0.03, 0.30, (0, 0.18, 0.0)), name="Seat_Pan", color=col(SEAT))

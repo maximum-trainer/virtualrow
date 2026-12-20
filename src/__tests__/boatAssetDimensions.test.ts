@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readGlbWorldBounds, readGlbNodeBounds, parseGlbJson, glbTriangleCount } from '../lib/utils/glbBounds';
+import { decodeModelGlb } from '../lib/scenery/glbDecodeWorker';
 
 /**
  * The boat is the one model a rower looks at for the whole session, so it is
@@ -181,12 +182,42 @@ describe('the triangle budget (#1142 FR2)', () => {
   // Dan, 2026-12-20: the stroke-coach box on its stem over the foot plate sat
   // in the hands' path and got in the way of the rower's stroke. No scull
   // carries it any more.
-  it.each(ALL)('%s carries no stroke-coach box over the foot plate', (file) => {
+  it.each([...ALL, ...ALL.map((file) => file.replace('.glb', '.lod0_hq.glb'))])(
+    '%s carries no stroke-coach box over the foot plate',
+    (file) => {
     const names = (parseGlbJson(boat(file)).nodes ?? [])
       .map((node) => (node as { name?: string }).name)
       .filter((name): name is string => typeof name === 'string');
     expect(names.filter((name) => name.startsWith('Monitor'))).toEqual([]);
-  });
+    },
+  );
+
+  // The HQ rung joins parts that share a material, so the coach's stem could
+  // hide inside the foot plate's mesh under another name: look for geometry,
+  // not names. The coach stood on a stem from the top of the foot plate, over
+  // the centreline, 0.28-0.44 m up and 0.94-1.05 m toward the stern.
+  it.each([...ALL, ...ALL.map((file) => file.replace('.glb', '.lod0_hq.glb'))])(
+    '%s has nothing standing over the foot plate between the hands',
+    async (file) => {
+      const { primitives } = await decodeModelGlb(new Uint8Array(boat(file)), true);
+      const inside: string[] = [];
+      for (const p of primitives) {
+        const m = p.nodeWorldMatrix!;
+        for (let i = 0; i < p.positions.length; i += 3) {
+          const [x, y, z] = [p.positions[i]!, p.positions[i + 1]!, p.positions[i + 2]!];
+          const wx = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+          const wy = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+          const wz = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
+          // The shipped scull faces the stern: rig +Z is world -Z.
+          if (Math.abs(wx) < 0.08 && wy > 0.28 && wy < 0.46 && -wz > 0.9 && -wz < 1.08) {
+            inside.push(p.nodeName ?? '?');
+            break;
+          }
+        }
+      }
+      expect(inside).toEqual([]);
+    },
+  );
 });
 
 describe('the models are whole', () => {

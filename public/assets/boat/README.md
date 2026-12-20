@@ -27,7 +27,6 @@ following named nodes for animation binding:
 | `Seat` | Sliding seat (Z-axis travel) |
 | `Track_L` / `Track_R` | Slide tracks under the seat (#1142 FR2) |
 | `FootStretcher` | Angled foot plate, on `Stretcher_Bar_L` / `_R` (#1142 FR2) |
-| `Monitor_Body` / `Monitor_Screen` / `Monitor_Stem` | Stroke coach on the stretcher; the engine gives `Monitor_Screen` a live split/rate texture (#1142 FR5) |
 
 The oars carry `<Side>Oar_Shaft` (carbon loom, woven in the shader) and
 `<Side>Oar_Blade` (a 48 × 23 cm hatchet spoon whose club colours, pattern and
