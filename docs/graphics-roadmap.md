@@ -630,6 +630,14 @@ own scale range (the oak's lower, its model a quarter taller). The far row
 now reads as broad, varied crowns rather than a planted avenue of birches.
 No added cost (the run came out 0.08–0.11 ms lower, which is noise).
 
+Fixed after a route survey (reports/gfx/surv11-12): far hedge trees hung
+as flat green saucers above the embankment. The plants were placed by the
+bridge end's cross-section all along the wedge, but the wedge falls to the
+ground at its foot and its toe closes in to the crest (each batter of `c26`
+is one plane), so down the ramp they stood metres above the slope. They now
+sit on it: across from the local toe, at `up × (1 − down)` of the height.
+Same plants, same cost; up to 2.6 % of pixels change on the survey.
+
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
 taken along its own direction, nears Nyquist), against the high-contrast

@@ -301,13 +301,22 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
     }
   });
 
-  /** The slope's height at `across` from the embankment's axis. */
-  const slopeHeight = (piece: (typeof embankments)[number], across: number) => {
+  /** How far along the wedge, 0 at the bridge end (its top) to 1 at its foot (the ground). */
+  const downRamp = (piece: (typeof embankments)[number], along: number) => along / (10 * piece.scaleX) + 0.5;
+  /** The batter's toe at `along`: it closes in to the crest at the foot, where the wedge ends in a point. */
+  const toeAt = (piece: (typeof embankments)[number], along: number) =>
+    14 * piece.scaleZ - downRamp(piece, along) * 9 * piece.scaleZ;
+  /**
+   * The wedge's height at (`along`, `across`): each batter is one plane through the
+   * crest at the bridge end, the toe at the bridge end and the foot (`c26` in
+   * `scripts/scenery_kit/tier_c_ramps.py`), so the height falls along as well as across.
+   */
+  const slopeHeight = (piece: (typeof embankments)[number], along: number, across: number) => {
     const top = piece.position[1];
     const ground = top - 6 * piece.scaleY;
-    const toe = 14 * piece.scaleZ;
     const crest = 5 * piece.scaleZ;
-    const t = Math.min(1, Math.max(0, (toe - Math.abs(across)) / (toe - crest)));
+    const toe = 14 * piece.scaleZ;
+    const t = Math.min(1, Math.max(0, 1 - downRamp(piece, along) - (Math.abs(across) - crest) / (toe - crest)));
     return ground + t * (top - ground);
   };
 
@@ -315,12 +324,14 @@ describe('embankment-hedges: a hedgerow along the foot of each embankment', () =
     for (const h of hedges) {
       expect([HEDGE_MODEL, ...HEDGE_TREE_MODELS]).toContain(h.id);
       const piece = embankments.find((q) => Math.abs(local(q, h.position[0], h.position[2]).along) <= 5 * q.scaleX + 1e-6)!;
-      const toe = 14 * piece.scaleZ;
+      const { along, across: signed } = local(piece, h.position[0], h.position[2]);
+      const toe = toeAt(piece, along);
       const crest = 5 * piece.scaleZ;
-      const across = Math.abs(local(piece, h.position[0], h.position[2]).across);
-      expect(across).toBeGreaterThan(crest + (toe - crest) * 0.25);
+      const across = Math.abs(signed);
+      expect(across).toBeGreaterThanOrEqual(crest + (toe - crest) * 0.25 - 1e-6);
       expect(across).toBeLessThan(toe + 2);
-      expect(h.position[1]).toBeCloseTo(slopeHeight(piece, across), 6);
+      // On the slope, not hung above it: down the ramp the wedge is lower.
+      expect(h.position[1]).toBeCloseTo(slopeHeight(piece, along, across), 6);
       // The oak's model is a quarter taller than the birch's, so its scale runs lower.
       expect(h.scale).toBeGreaterThan(0.35);
       expect(h.scale).toBeLessThan(1.2);
