@@ -554,8 +554,14 @@ Next on that list, `kit-facades` (+0.06 ms on phone low): each glazed pane
 is a closed CadQuery box, 12 triangles, whose back face lies inside the
 wall and whose 20 cm sides are slivers; apartments-large goes from 1,728 to
 4,428 triangles. A pane as one outward quad would draw the same window for
-2. Open: it needs the CadQuery toolchain (`scripts/build_scenery.py
-SCENERY_FACADES=1`), not installed on the machine this was measured on.
+2. Done without CadQuery: `scripts/strip-facade-panes.mjs` rewrites the
+built set in `public/assets/buildings/facades/`, keeping the outward face of
+each pane box (recognised by shape: a closed 12-triangle box 240 mm deep)
+and leaving every other part, the 80 mm street-front panes included. Glaze
+triangles 26,568 → 16,258 over the set, 4,104 → 1,854 on the large
+apartment block; idempotent, so run it again after any
+`SCENERY_FACADES=1` rebuild. −0.04 ms on phone low, up to −0.05 ms on the
+desktop shots (reports/gfx/paneA vs paneB); the windows look the same.
 
 TAA now **replaces** the tier's MSAA and FXAA (`antialiasWithTaa`): no 4×
 targets, no FXAA. Against MSAA (reports/gfx/taa2, Radeon VII): GPU −3.3 % over
