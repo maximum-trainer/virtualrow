@@ -447,6 +447,13 @@ fading out from 15 to 40 m. A finite-difference prototype cost +0.03 to
 The high camera gains dappled light, the phone chase soft patches near
 the boat.
 
+Checked and kept: in the phone low shot (golden hour) the bridge turns
+from grey to terracotta with `sky-ibl` (bisect, reports/gfx/brg1). The
+piers face the low sun behind the camera and take its colour; off, the
+kit ignored the time of day. Taking the shade's hue from the sky instead
+of the preset's ambient colour changed almost nothing (brg2), so it was
+dropped.
+
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
 taken along its own direction, nears Nyquist), against the high-contrast
