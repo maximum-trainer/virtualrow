@@ -150,6 +150,21 @@ fn vs_main(in: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
   return out;
 }
 
+// The reveal and far-rung fades' screen door: interleaved gradient noise on
+// the pixel. Fixed, it is a checkerboard that TAA cannot soften (seen on the
+// far hills' edges, reports/gfx/surv12). `taa` shifts it every frame by the
+// projection's sub-pixel jitter (8 Halton phases, `engine/taa.ts`), so the
+// history averages it into a fade. Without TAA the jitter is 0 and the
+// pattern stays still: no flicker. Both passes see the same projection, so
+// the pre-pass and the lit pass cut the same pixels.
+fn ditherNoise(clip: vec2<f32>) -> f32 {
+  var px = floor(clip);
+  if (TEMPORAL_DITHER) {
+    px = px + floor(fract(frame.proj[2].xy * 4096.0) * 64.0);
+  }
+  return fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
+}
+
 // `foliage-cards` — every fragment the lit pass throws away outside
 // alpha-to-coverage: a winter twig gap, a card's cut-out, the reveal and
 // far-rung dithers. The pre-pass (`fs_cutout`) lays down depth by it,
@@ -176,8 +191,7 @@ fn cutAway(in: VsOut, alpha: f32, uvDx: vec2<f32>, uvDy: vec2<f32>) -> bool {
   let fadeIn = meshParams.motion.yz;
   let fadeInA = select(1.0, clamp((in.worldDist - fadeIn.x) / max(fadeIn.y - fadeIn.x, 1e-3), 0.0, 1.0), fadeIn.y > 0.0);
   if (revealA < 1.0 || fadeInA < 1.0) {
-    let px = floor(in.clip.xy);
-    let noise = fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
+    let noise = ditherNoise(in.clip.xy);
     if (noise >= revealA || (1.0 - noise) > fadeInA) {
       return true;
     }
@@ -313,8 +327,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let fadeIn = meshParams.motion.yz;
   let fadeInA = select(1.0, clamp((in.worldDist - fadeIn.x) / max(fadeIn.y - fadeIn.x, 1e-3), 0.0, 1.0), fadeIn.y > 0.0);
   if (revealA < 1.0 || fadeInA < 1.0) {
-    let px = floor(in.clip.xy);
-    let noise = fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
+    let noise = ditherNoise(in.clip.xy);
     if (noise >= revealA || (1.0 - noise) > fadeInA) {
       discard;
     }

@@ -680,6 +680,14 @@ neighbourhood is now a five-tap cross, about 18 reads, and the centre is
 read once. -0.03 to -0.07 ms per shot (reports/gfx/taaA vs taaB); edges a
 touch sharper, the clip box tighter.
 
+`taa` also moves the scenery's fade dither (the reveal, distance and
+far-rung screen door) every frame, by the projection's sub-pixel jitter
+(`ditherNoise` in `sceneryMesh.wgsl`). Fixed, the pattern was a
+checkerboard on the far hills' edges that TAA could not soften
+(reports/gfx/surv12); moving, the history averages it into a fade
+(dith1). Without TAA the jitter is 0 and nothing flickers. GPU unchanged,
+under 1 % of pixels change on the default shots (dith2).
+
 Next on that list, `kit-facades` (+0.06 ms on phone low): each glazed pane
 is a closed CadQuery box, 12 triangles, whose back face lies inside the
 wall and whose 20 cm sides are slivers; apartments-large goes from 1,728 to
