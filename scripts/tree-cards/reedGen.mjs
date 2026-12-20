@@ -57,26 +57,35 @@ export const quadMesh = (quads) => {
 };
 
 /**
- * A clump `height` m tall over a footprint of `radius` m: `count` blade cards
- * and a plume card over every other one. Returns `{ blades, plumes }` quads.
+ * A clump up to `height` m tall (each card `minShare`..1 of it) over a
+ * footprint of `radius` m, or over the box `extent` (`{ x: [min, max], z:
+ * [min, max] }`, metres): `count` blade cards, every `tanEvery`-th one tan
+ * (`tan: true`; 0 for none), and a plume card over every other one.
+ * Returns `{ blades, plumes }` quads.
  */
-export const reedClump = ({ height, radius, count }, seed) => {
+export const reedClump = ({ height, radius = 0.5, extent, count, minShare = 0.72, tanEvery = 0 }, seed) => {
   const r = rng(seed);
   const { v0, th } = tileUv();
   const vPlume = v0 + th * REED_PLUME_SHARE;
   const blades = [];
   const plumes = [];
   for (let k = 0; k < count; k += 1) {
-    const a = r() * Math.PI * 2;
-    const d = radius * Math.sqrt(r());
-    const base = [Math.cos(a) * d, 0, Math.sin(a) * d];
+    let base;
+    if (extent) {
+      base = [extent.x[0] + (extent.x[1] - extent.x[0]) * r(), 0, extent.z[0] + (extent.z[1] - extent.z[0]) * r()];
+    } else {
+      const a = r() * Math.PI * 2;
+      const d = radius * Math.sqrt(r());
+      base = [Math.cos(a) * d, 0, Math.sin(a) * d];
+    }
     // Crossed: each card turned well away from the last.
     const yaw = (k * 2.399963) % Math.PI + (r() - 0.5) * 0.4;
-    const tall = height * (0.72 + 0.28 * r());
-    const width = height * (0.32 + 0.12 * r());
-    const lean = [(r() - 0.5) * 0.25, (r() - 0.5) * 0.25];
+    const tall = height * (minShare + (1 - minShare) * r());
+    const width = tall * (0.32 + 0.12 * r());
+    const lean = [(r() - 0.5) * 0.1 * tall, (r() - 0.5) * 0.1 * tall];
     const flip = r() < 0.5;
-    blades.push({ base, yaw, width, bottom: 0, top: tall * 0.82, lean, vTop: vPlume, vBottom: v0 + th, flip });
+    const tan = tanEvery > 0 && k % tanEvery === 0;
+    blades.push({ base, yaw, width, bottom: 0, top: tall * 0.82, lean, vTop: vPlume, vBottom: v0 + th, flip, tan });
     if (k % 2 === 0) {
       plumes.push({
         base: [base[0] + lean[0], 0, base[2] + lean[1]],

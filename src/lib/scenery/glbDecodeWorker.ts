@@ -122,7 +122,7 @@ export const decodeSceneryGlb = async (
     look === 'vegetation'
       ? vegetationLook(merged.colors, merged.uvs, EVERGREEN_KIT_IDS.includes(kitBaseId(id)), merged.leafRoles)
       : look === 'tier-f'
-        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles)
+        ? tierFLook(merged.colors, merged.uvs, merged.leafRoles, EVERGREEN_KIT_IDS.includes(kitBaseId(id)))
         : { colors: merged.colors, uvs: merged.uvs };
   const colors = toned.colors;
   const baseColor = (model.primitives[0]?.baseColor ?? [1, 1, 1, 1]) as [
