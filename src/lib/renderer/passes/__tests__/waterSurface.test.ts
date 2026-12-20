@@ -297,7 +297,16 @@ describe('short ripples near the camera (water-capillary)', () => {
   it('adds them to the slope at the warped position, fading by their size on screen', () => {
     const at = water.indexOf('if (WATER_CAPILLARY) {');
     expect(at).toBeGreaterThan(water.indexOf('var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);'));
-    expect(water).toContain('g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale);');
+    expect(water).toContain('g = g + waterCapillary(waveAt, frame.time, camDist, length(fwidth(in.worldXZ)), chopScale * paws);');
+  });
+
+  it('shows them in drifting cat\'s paws a few metres across, not evenly over the near water', () => {
+    // One 34 m gust patch covers the whole 16 m capillary zone, so the three
+    // trains drew an even crosshatch there (reports/gfx/survey5 vs survey6).
+    const size = Number(/const CAPILLARY_PAW_M = ([\d.]+);/.exec(water)?.[1]);
+    expect(size).toBeGreaterThanOrEqual(2);
+    expect(size).toBeLessThanOrEqual(6);
+    expect(water).toContain('let paws = smoothstep(CAPILLARY_PAW_EDGE.x, CAPILLARY_PAW_EDGE.y, waterNoise(in.worldXZ / CAPILLARY_PAW_M - WATER_GUST_DRIFT * frame.time / CAPILLARY_PAW_M));');
   });
 });
 
