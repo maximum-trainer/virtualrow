@@ -11,7 +11,7 @@ import {
   waitForRideOutcome,
 } from '../helpers/engineRide';
 import { assertCanvasNotBlank } from '../helpers/assertCanvasNotBlank';
-import { parseVariants, selectShots, surveyShots, type GfxShot, type GfxVariant } from '../../gfx/shots';
+import { GFX_DEFAULT_SEASON, parseVariants, selectShots, surveyShots, type GfxShot, type GfxVariant } from '../../gfx/shots';
 
 /**
  * Graphics-quality lab capture (docs/graphics-quality-lab.md).
@@ -73,7 +73,7 @@ test.beforeAll(() => {
 
 async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<void> {
   await page.addInitScript(
-    ({ lighting, view, freeze, spec }) => {
+    ({ lighting, view, freeze, spec, season }) => {
       try {
         localStorage.setItem('virtualrow:conditions', lighting);
         localStorage.setItem('virtualrow:camera-view', view);
@@ -84,8 +84,17 @@ async function pinShot(page: Page, shot: GfxShot, variant: GfxVariant): Promise<
         // Private mode would leave the defaults; the JSON records what applied.
       }
       (window as unknown as { __ROWER3D_FREEZE?: unknown }).__ROWER3D_FREEZE = freeze;
+      // The season follows today's date otherwise, so the same run would
+      // look different in December and in June.
+      (window as unknown as { __ROWER3D_SEASON?: string }).__ROWER3D_SEASON = season;
     },
-    { lighting: shot.lighting, view: shot.view, freeze: { progress: shot.progress, time: shot.time }, spec: variant.spec },
+    {
+      lighting: shot.lighting,
+      view: shot.view,
+      freeze: { progress: shot.progress, time: shot.time },
+      spec: variant.spec,
+      season: shot.season ?? GFX_DEFAULT_SEASON,
+    },
   );
 }
 

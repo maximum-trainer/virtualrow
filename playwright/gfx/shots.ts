@@ -26,7 +26,13 @@ export interface GfxShot {
   /** `__ROWER3D_FREEZE.time`: the scene clock (waves, stroke pose). */
   readonly time: number;
   readonly viewport: { readonly width: number; readonly height: number };
+  /** `__ROWER3D_SEASON`; {@link GFX_DEFAULT_SEASON} when absent. */
+  readonly season?: GfxSeason;
 }
+
+export type GfxSeason = 'spring' | 'summer' | 'autumn' | 'winter';
+/** Captures are pinned to a season so a run does not depend on the date. */
+export const GFX_DEFAULT_SEASON: GfxSeason = 'summer';
 
 const DESKTOP = { width: 1280, height: 720 } as const;
 /** A common Android phone in portrait, the main target (roadmap phase 6). */
