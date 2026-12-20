@@ -144,6 +144,19 @@ describe('taa resolve (taa.wgsl)', () => {
     expect(wgsl).toContain('if (expected > histNearest * (1.0 + TAA_DEPTH_TOLERANCE) + 1e-5) {');
     expect(wgsl.indexOf('var histNearest')).toBeLessThan(wgsl.indexOf('let clipped'));
   });
+
+  it('reads a five-tap cross, not a 3×3 block, for each neighbourhood: a phone pays per texel', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const wgsl = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'passes', 'taa.wgsl'), 'utf8');
+    expect(wgsl).toContain('const TAA_CROSS = array<vec2<i32>, 5>(');
+    expect(wgsl).not.toMatch(/for \(var dy = -1;/);
+    expect(wgsl).not.toMatch(/for \(var hy = -1;/);
+    expect(wgsl).toContain('let mean = m1 / 5.0;');
+    // The centre is read once and reused for the statistics.
+    expect(wgsl.match(/textureLoad\(sceneTex, px, 0\)/g)?.length).toBe(1);
+  });
 });
 
 describe('taa replaces MSAA and FXAA', () => {
