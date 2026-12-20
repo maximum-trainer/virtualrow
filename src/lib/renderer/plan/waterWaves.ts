@@ -146,6 +146,32 @@ ${trainWgsl(WATER_DETAIL_OCTAVE, 'detail')}
 `;
 
 /**
+ * `water-caustics` — the surface's curvature (the Laplacian of its height)
+ * from the twelve trains, without the detail octave (whose one direction
+ * would draw stripes). Where it is negative a crest bends sunlight together
+ * and the water under it is brighter. The height of a train is
+ * (slope / k) sin(theta), so its Laplacian is -slope k sin(theta).
+ */
+export const waterLaplacian = (x: number, z: number, t: number, waveScale = 1, chopScale = 1): number =>
+  WATER_WAVE_TRAINS.reduce((acc, w, i) => {
+    const k = (2 * Math.PI) / w.wavelength;
+    const theta = k * (Math.cos(w.angle) * x + Math.sin(w.angle) * z) - angularFrequency(w.wavelength) * t + w.phase;
+    return acc - Math.sin(theta) * w.slope * k * trainWeight(i, waveScale, chopScale);
+  }, 0);
+
+/** WGSL for `waterLaplacian(p, t, wave, chop) -> f32`, unrolled like `waterSlopeWgsl`. */
+export const waterLaplacianWgsl = (): string => `
+fn waterLaplacian(p: vec2<f32>, t: f32, wave: f32, chop: f32) -> f32 {
+  var l = 0.0;
+${WATER_WAVE_TRAINS.map((w, i) => {
+  const k = (2 * Math.PI) / w.wavelength;
+  return `  l = l - sin(${f(k)} * (${f(Math.cos(w.angle))} * p.x + ${f(Math.sin(w.angle))} * p.y) - ${f(angularFrequency(w.wavelength))} * t + ${f(w.phase)}) * ${f(w.slope * k)} * wave * (1.0 + (chop - 1.0) * ${f(i / (WATER_WAVE_TRAINS.length - 1))});`;
+}).join('\n')}
+  return l;
+}
+`;
+
+/**
  * Light scattered up out of the water, before the sky reflection and sun
  * lobe are added. Chosen so a calm surface seen from the chase camera is as
  * bright on average as the old ripple palette, whose mean was

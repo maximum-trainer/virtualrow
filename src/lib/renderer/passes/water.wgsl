@@ -83,6 +83,15 @@ const SSR_RIPPLE = 0.12;
 // folded each cloud's edge into rings of cloud tint and blue sky (an oil
 // slick). The ripples still show in the sky gradient and the Fresnel.
 const CLOUD_RIPPLE = 0.25;
+// `water-caustics` — seen from above, water is mostly its body, and a
+// uniform body read as a flat sheet. Ripple crests focus sunlight into the
+// water: the body is lifted where the surface curves down (`waterLaplacian`)
+// and a little darker under the troughs, fading out between NEAR and FAR m.
+const CAUSTIC_GAIN = 2.5;
+const CAUSTIC_STRENGTH = 0.45;
+const CAUSTIC_DARK = 0.25;
+const CAUSTIC_NEAR_M = 15.0;
+const CAUSTIC_FAR_M = 40.0;
 const FINISH_RED = vec3<f32>(0.807, 0.06, 0.024);
 const FINISH_WHITE = vec3<f32>(0.888, 0.888, 0.871);
 const FINISH_MAX_ACROSS_M = 150.0;
@@ -233,7 +242,14 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // the pixel, and the bright pool cyan drowned the 2-5 % of sky that
   // shows the ripples.
   let bodyBase = select(WATER_BODY, RIVER_BODY, WATER_BODY_NATURAL);
-  let body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
+  var body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
+  if (WATER_CAUSTICS && camDist < CAUSTIC_FAR_M) {
+    let lap = waterLaplacian(waveAt, frame.time, waveScale, chopScale);
+    let f = -lap * CAUSTIC_GAIN;
+    let focus = clamp(f, 0.0, 1.5) - CAUSTIC_DARK * clamp(-f, 0.0, 1.0);
+    let near = 1.0 - smoothstep(CAUSTIC_NEAR_M, CAUSTIC_FAR_M, camDist);
+    body = body * (1.0 + CAUSTIC_STRENGTH * focus * lit * near);
+  }
   let nv = clamp(dot(n, v), 0.0, 1.0);
   let r = reflect(-v, n);
   let skyDir = vec3<f32>(r.x, max(r.y, 0.0), r.z);

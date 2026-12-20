@@ -62,6 +62,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'water-shoreline',
   'water-contact',
   'water-body',
+  'water-caustics',
   'wake-natural',
   'boat-waterline',
   'water-detail',
@@ -171,6 +172,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'A dark, olive-teal river body instead of the bright pool cyan, so the reflected sky shows the ripples seen from above',
   },
+  'water-caustics': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'Sunlight focused by the ripple crests dapples the water body near the camera, so water seen from above is not a flat sheet',
+  },
   'wake-natural': {
     minTier: 'low',
     phase: 4,
@@ -250,6 +257,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'water-shoreline': partial['water-shoreline'] === true,
   'water-contact': partial['water-contact'] === true,
   'water-body': partial['water-body'] === true,
+  'water-caustics': partial['water-caustics'] === true,
   'wake-natural': partial['wake-natural'] === true,
   'boat-waterline': partial['boat-waterline'] === true,
   'water-detail': partial['water-detail'] === true,
