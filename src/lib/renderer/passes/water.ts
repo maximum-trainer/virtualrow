@@ -27,7 +27,8 @@ import { WATER_SWELL_WGSL } from '../plan/waterSwell';
 export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
   `const WATER_SHORELINE: bool = ${graphics?.['water-shoreline'] === true};\n` +
   `const WATER_DETAIL: bool = ${graphics?.['water-detail'] === true};\n` +
-  `const WATER_CONTACT: bool = ${graphics?.['water-contact'] === true};\n`;
+  `const WATER_CONTACT: bool = ${graphics?.['water-contact'] === true};\n` +
+  `const WATER_BODY_NATURAL: bool = ${graphics?.['water-body'] === true};\n`;
 
 /** What both water passes (strip and #493 lake polygons) are fed besides geometry. */
 export interface WaterSurfaceOptions {

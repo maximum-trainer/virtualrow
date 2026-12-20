@@ -60,6 +60,7 @@ export const GRAPHICS_FEATURE_IDS = [
   'terrain-splat',
   'water-shoreline',
   'water-contact',
+  'water-body',
   'boat-waterline',
   'water-detail',
   'bank-detail',
@@ -156,6 +157,12 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     status: 'experimental',
     summary: 'Water darkens where a hull, blade, buoy or pier meets it (screen-space, from the reflection capture)',
   },
+  'water-body': {
+    minTier: 'low',
+    phase: 4,
+    status: 'experimental',
+    summary: 'A dark, olive-teal river body instead of the bright pool cyan, so the reflected sky shows the ripples seen from above',
+  },
   'boat-waterline': {
     minTier: 'low',
     phase: 4,
@@ -227,6 +234,7 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'terrain-splat': partial['terrain-splat'] === true,
   'water-shoreline': partial['water-shoreline'] === true,
   'water-contact': partial['water-contact'] === true,
+  'water-body': partial['water-body'] === true,
   'boat-waterline': partial['boat-waterline'] === true,
   'water-detail': partial['water-detail'] === true,
   'bank-detail': partial['bank-detail'] === true,

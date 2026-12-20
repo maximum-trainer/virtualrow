@@ -135,6 +135,8 @@ const WATER_GUST_DRIFT = vec2<f32>(1.3, 0.55);
 const WATER_WARP_M = 5.0;
 // A calm patch keeps most of its ripple: from above (high-water-dawn) one
 // patch fills the frame, and 0.35 / 0.45 left the water glassy.
+// `water-body` — the river body (linear), olive-teal: sRGB about (62, 89, 87).
+const RIVER_BODY: vec3<f32> = vec3<f32>(0.048, 0.100, 0.095);
 const WATER_GUST_CALM = 0.65;
 const WATER_SWELL_CALM = 0.7;
 
@@ -222,7 +224,11 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   // it reflects. #1134 FR4 — the per-type tint (`fx.tint.rgb`) nudges the
   // base body for each WaterBodyType (river keeps multiplier 1 so the
   // river baseline is unchanged).
-  let body = WATER_BODY * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
+  // `water-body` — a river's body is dark: seen from above it is most of
+  // the pixel, and the bright pool cyan drowned the 2-5 % of sky that
+  // shows the ripples.
+  let bodyBase = select(WATER_BODY, RIVER_BODY, WATER_BODY_NATURAL);
+  let body = bodyBase * lighting.waterTint.rgb * fx.tint.rgb * (0.7 + 0.3 * lit);
   let nv = clamp(dot(n, v), 0.0, 1.0);
   let r = reflect(-v, n);
   let sky = skyColourToward(vec3<f32>(r.x, max(r.y, 0.0), r.z));

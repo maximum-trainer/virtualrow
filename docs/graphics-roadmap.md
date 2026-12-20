@@ -353,6 +353,15 @@ as the lit shader through `cutAway`) and are then lit with depth `equal`,
 once per pixel. A/B back to back, twice (reports/gfx/off1-2, on1-2): −0.07
 to −0.17 ms per frame, the same image.
 
+`water-body` (**experimental**, from `low`): the water's body colour was a
+bright pool cyan (linear 0.13, 0.35, 0.45). Seen from above, Fresnel gives
+the body 95-98 % of the pixel, so it drowned the reflected sky that shows the
+ripples, and the phone chase views were half flat turquoise. The flag swaps
+it for a dark olive-teal river body (linear 0.048, 0.100, 0.095), keeping the
+per-water-type tint. reports/gfx/body1, against the full stack: detail +36 %,
+contrast +72 %, flat area −13 %, colourfulness −43 % (the cyan was most of
+it), GPU unchanged. Reads as a river at every time of day in the lab shots.
+
 `taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
 eight frames, a resolve that reprojects the history through the nearest
 depth in 3×3 (camera motion only, one matrix: previous view-projection ×
