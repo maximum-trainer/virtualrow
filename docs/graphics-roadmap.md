@@ -487,6 +487,11 @@ The stripes are resolved waves seen at a grazing angle, where only the
 slope along the view matters. Breaking them up means a different
 spectrum (a wind direction with spread and a steeper fall-off for short
 trains), which changes every water view: a larger water item, not a fix.
+Prototyped and dropped (reports/gfx/wind1, full stack): the twelve trains
+spread ±70° around one wind direction, slope falling as the wavelength's
+0.3 power (0.055 at 16 m, about 0.027 at 1.6 m). The water changes
+character (longer diagonal swells, more texture in the bow view), but the
+fine even stripes stay and no view is clearly better. Not worth a flag.
 
 Tried and dropped, `tonemap-agx` (reports/gfx/agx1): the minimal AgX
 fit (inset matrix, log2 over −12.47…+4.03 EV, sixth-order sigmoid, outset,
