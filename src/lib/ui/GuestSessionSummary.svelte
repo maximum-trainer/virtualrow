@@ -2,6 +2,9 @@
   GuestSessionSummary (issue #221, ported to Svelte for #542 P1). The
   end-of-session summary for a guest (or a signed-out demo): the copy is about
   what signing in would have kept. No upload — a guest has nothing to save to.
+  #1574 FR4–FR6: the row is only kept by downloading it, so the summary offers
+  Download FIT, says so, and asks before the page is left un-downloaded. A demo
+  row's FIT activity name says it is simulated (D4-b).
   DOM, class names and copy kept verbatim vs the pre-#542 component so the
   Playwright guest-summary selectors keep resolving.
 -->
@@ -11,6 +14,7 @@
   import RowBreakdown from './RowBreakdown.svelte';
   import RaceSummaryBlock from './RaceSummaryBlock.svelte';
   import type { RaceRowRecord } from './raceRowSummary';
+  import { activityFileName, triggerBlobDownload } from '../utils/exporters';
   import './GuestSessionSummary.css';
 
   interface Props {
@@ -25,9 +29,62 @@
     race?: RaceRowRecord | null;
     /** #1514 UX-06 FR3 — "Full results": open the race's results table. */
     onFullResults?: ((raceId: string) => void) | undefined;
+    /** The FIT bytes for a row. Defaults to the lazy-loaded encoder; tests pass a stub. */
+    encode?: ((session: WorkoutSession) => Promise<Uint8Array>) | undefined;
+    /** Saves the bytes as a file. Defaults to a browser download; tests pass a spy. */
+    download?: ((bytes: Uint8Array, filename: string) => void) | undefined;
   }
 
-  let { session, onRowAgain, onExit, onSignIn, isDemo, race = null, onFullResults }: Props = $props();
+  /** The encoder is dynamically imported so it stays out of the main chunk. */
+  async function encodeFit(s: WorkoutSession): Promise<Uint8Array> {
+    const { encodeSession } = await import('../adapters/fitEncoderService');
+    return encodeSession(s);
+  }
+
+  function saveFile(bytes: Uint8Array, filename: string): void {
+    triggerBlobDownload(bytes as BlobPart, 'application/octet-stream', filename);
+  }
+
+  let {
+    session,
+    onRowAgain,
+    onExit,
+    onSignIn,
+    isDemo,
+    race = null,
+    onFullResults,
+    encode = encodeFit,
+    download = saveFile,
+  }: Props = $props();
+
+  const hasSamples = $derived(session.samples.length > 0);
+  let downloaded = $state(false);
+  let downloading = $state(false);
+  let downloadError = $state<string | null>(null);
+
+  async function handleDownload(): Promise<void> {
+    if (!hasSamples || downloading) return;
+    downloading = true;
+    downloadError = null;
+    try {
+      // D4-b — the activity name inside the file says it is simulated too.
+      const named = isDemo ? { ...session, routeName: `Simulated demo - ${session.routeName}` } : session;
+      const bytes = await encode(named);
+      download(bytes, activityFileName(session));
+      downloaded = true;
+    } catch (err) {
+      downloadError = err instanceof Error ? err.message : 'The FIT file could not be made.';
+    } finally {
+      downloading = false;
+    }
+  }
+
+  /** FR6 — the row cannot be recovered once the page goes, so ask first. */
+  function onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (downloaded || !hasSamples) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
 
   function formatDuration(seconds: number): string {
     const h = Math.floor(seconds / 3600);
@@ -68,7 +125,7 @@
 </script>
 
 <!-- #1511 UX-03 FR3 — Escape and a click on the backdrop leave it, as Exit does. -->
-<svelte:window onkeydown={(e) => { if (e.key === 'Escape') onExit(); }} />
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape') onExit(); }} onbeforeunload={onBeforeUnload} />
 <div
   class="guest-summary-backdrop"
   role="dialog"
@@ -123,6 +180,25 @@
           <span class="guest-stat-label">Max HR</span>
           <span class="guest-stat-value">{maxHR} <span class="guest-stat-unit">bpm</span></span>
         </div>
+      {/if}
+    </div>
+
+    <!-- #1574 FR4/FR5 — above the breakdown, so a phone shows it without scrolling. -->
+    <div class="guest-summary-download">
+      <p class="guest-summary-download-note" data-testid="guest-summary-download-note">
+        This row won't be saved. Download the FIT file before you leave.
+      </p>
+      <button
+        class="btn btn-guest-download"
+        data-testid="guest-summary-download"
+        onclick={() => void handleDownload()}
+        disabled={!hasSamples || downloading}
+        type="button"
+      >
+        {downloaded ? '✓ FIT downloaded' : isDemo ? '⤓ Download FIT (simulated demo)' : '⤓ Download FIT'}
+      </button>
+      {#if downloadError}
+        <p class="guest-summary-download-error" role="alert">{downloadError}</p>
       {/if}
     </div>
 

@@ -32,7 +32,9 @@ test.describe('profile page', () => {
     await expect(page.locator('[data-testid="profile-page"]')).toBeVisible();
     await expect(page.locator('[data-testid="profile-section-linked-accounts"]')).toBeVisible();
     await expect(page.locator('[data-testid="profile-section-preferences"]')).toBeVisible();
-    await expect(page.locator('[data-testid="linked-account-strava"]')).toHaveCount(0);
+    // #1523 FR6: no placeholder rows. #417: Strava is a real linked account
+    // now; a guest is told to sign in first, not that it "will land here".
+    await expect(page.locator('[data-testid="profile-section-linked-accounts"]')).not.toContainText('will land here');
 
     const picker = page.locator(
       '[data-testid="profile-section-rower-appearance"] [data-testid="rower-appearance"]',

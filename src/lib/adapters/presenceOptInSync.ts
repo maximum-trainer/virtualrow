@@ -10,7 +10,7 @@ import {
   PRESENCE_OPT_IN_KEY,
   type PresenceOptInStore,
 } from './presenceOptInStore';
-import type { ProfileApiClient } from './profileApiClient';
+import type { ProfileApiClient, ProfileField } from './profileApiClient';
 
 export const PRESENCE_OPT_IN_UPDATED_AT_KEY = `${PRESENCE_OPT_IN_KEY}:updatedAt`;
 
@@ -27,6 +27,12 @@ export interface PresenceOptInSyncOptions {
   readonly client: Pick<ProfileApiClient, 'get' | 'put'>;
   readonly now?: () => number;
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /**
+   * #417 — the same last-write-wins sync serves any `{ enabled }` setting.
+   * Defaults are the presence opt-in's field and localStorage key.
+   */
+  readonly field?: ProfileField;
+  readonly localKey?: string;
 }
 
 export interface PresenceOptInSync {
@@ -50,23 +56,26 @@ export function createPresenceOptInSync(
   const { store, client } = options;
   const now = options.now ?? Date.now;
   const storage = options.storage ?? null;
+  const field = options.field ?? 'presence';
+  const localKey = options.localKey ?? PRESENCE_OPT_IN_KEY;
+  const updatedAtKey = `${localKey}:updatedAt`;
   let applying = false;
 
   const localUpdatedAt = (): number | null => {
-    const stamped = Number(storage?.getItem(PRESENCE_OPT_IN_UPDATED_AT_KEY));
+    const stamped = Number(storage?.getItem(updatedAtKey));
     if (Number.isFinite(stamped) && stamped > 0) return stamped;
-    return storage?.getItem(PRESENCE_OPT_IN_KEY) ? 0 : null;
+    return storage?.getItem(localKey) ? 0 : null;
   };
   const stamp = (at: number): void => {
     try {
-      storage?.setItem(PRESENCE_OPT_IN_UPDATED_AT_KEY, String(at));
+      storage?.setItem(updatedAtKey, String(at));
     } catch {
       // An unstamped flip just loses the next tie-break.
     }
   };
   const push = (enabled: boolean, at: number): void => {
     const value: PresenceProfileValue = { enabled };
-    void client.put('presence', value, at).catch(() => null);
+    void client.put(field, value, at).catch(() => null);
   };
 
   const unsubscribe = store.subscribe((enabled) => {
@@ -79,7 +88,7 @@ export function createPresenceOptInSync(
   return {
     sync: () =>
       client
-        .get<unknown>('presence')
+        .get<unknown>(field)
         .catch(() => null)
         .then((server) => {
           if (!server) return;

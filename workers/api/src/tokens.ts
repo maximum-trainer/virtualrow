@@ -10,7 +10,7 @@
  * Shape of the stored row is defined in `db/migrations/0004_oauth_tokens.sql`.
  */
 
-const PROVIDERS = ['intervals', 'c2'] as const;
+const PROVIDERS = ['intervals', 'c2', 'strava'] as const;
 export type TokenProvider = (typeof PROVIDERS)[number];
 
 export function isTokenProvider(name: string): name is TokenProvider {

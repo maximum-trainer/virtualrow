@@ -46,7 +46,7 @@
   import SceneryStatusBadge from '$lib/ui/SceneryStatusBadge.svelte';
   import { sceneryStatusStore } from '$lib/ui/sceneryStatusStore.svelte';
   import { readPersistedDirection } from '$lib/ui/routeDirectionStore';
-  import { deviceStatus, startButtonState, startChecklist } from '$lib/ui/startButtonState';
+  import { deviceStatus, guestStartNote, startButtonState, startChecklist } from '$lib/ui/startButtonState';
   import RaceInHandBanner from '$lib/ui/RaceInHandBanner.svelte';
   import { raceInHand } from '$lib/ui/raceInHand';
   import { sharedRaceStore } from '$lib/ui/sharedRaceStore';
@@ -178,6 +178,7 @@
   const testMode = testSeamsEnabled();
   // Guests are not recorded as a real workout (App.tsx line 138).
   const isGuestSession = $derived(!auth.isAuthenticated && !testMode);
+  const guestNote = $derived(guestStartNote(!auth.isAuthenticated));
 
   // The demo CTA is for guests (#219 AC7.2) and for Playwright; signed-in
   // athletes only see it via the debug-panel override (#453 FR1/FR3).
@@ -282,6 +283,10 @@
               <li data-done={line.done}>{line.step} {line.text}</li>
             {/each}
           </ol>
+          <!-- #1574 FR5 — a guest's row is kept only as a FIT download. -->
+          {#if guestNote}
+            <p class="start-guest-note" data-testid="start-guest-note">{guestNote}</p>
+          {/if}
         </div>
       </div>
       <div class="route-details-panel">

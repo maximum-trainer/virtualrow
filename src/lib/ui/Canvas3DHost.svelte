@@ -27,9 +27,10 @@
     RideViewportInsets,
   } from './rideCanvas';
   import { CROSSFADE_MS } from './rideCanvas';
-  import { labelExclusionsFor } from './hudInsets';
+  import { labelExclusionsFor, observeLabelExclusions } from './hudInsets';
   import { keepLabelsClear } from '../renderer/plan/remoteRowerLabel';
   import { crashReporterService } from '../adapters/crashReporterService';
+  import { setRowFrameSource } from './rowScreenshot';
 
   export type CanvasBackend = 'stub' | 'live' | 'unavailable';
 
@@ -162,6 +163,13 @@
   }: Props = $props();
 
   let liveHandle = $state<RideRenderer | null>(null);
+  // #1578 — the row's end-of-row screenshot is grabbed from this scene.
+  $effect(() => {
+    const handle = liveHandle;
+    const grab = handle?.captureFrame;
+    if (!handle || !grab) return;
+    return setRowFrameSource(() => grab.call(handle));
+  });
   // #578 FR5 — forward palette changes from the Svelte picker. $effect runs
   // on initial attach and on every `appearancePatch` change; the handle
   // getter is a no-op before the engine has returned.
@@ -217,6 +225,17 @@
   // small chips over the canvas.
   let ghostLabels = $state<readonly RideGhostLabel[]>([]);
   let remoteLabels = $state<readonly RideRemoteLabel[]>([]);
+  // #1582 — the engine's labels before they were moved clear of the HUD, so
+  // a HUD box that mounts while the boats hold still moves them at once.
+  let rawGhostLabels: readonly RideGhostLabel[] = [];
+  let rawRemoteLabels: readonly RideRemoteLabel[] = [];
+  $effect(() => {
+    if (!container) return;
+    return observeLabelExclusions(container, () => {
+      ghostLabels = clearOfHud(rawGhostLabels);
+      remoteLabels = clearOfHud(rawRemoteLabels);
+    });
+  });
 
   const setBackend = (next: CanvasBackend, reason?: string): void => {
     const changed = backend !== next;
@@ -277,10 +296,14 @@
             if (mine === generation) ghostMarker = m;
           },
           onGhostLabels: (ls: readonly RideGhostLabel[]) => {
-            if (mine === generation) ghostLabels = clearOfHud(ls);
+            if (mine !== generation) return;
+            rawGhostLabels = ls;
+            ghostLabels = clearOfHud(ls);
           },
           onRemoteLabels: (ls: readonly RideRemoteLabel[]) => {
-            if (mine === generation) remoteLabels = clearOfHud(ls);
+            if (mine !== generation) return;
+            rawRemoteLabels = ls;
+            remoteLabels = clearOfHud(ls);
           },
           onLoadPhase: (phase: string, status: 'done' | 'failed' | 'streaming') => {
             if (mine === generation) onLoadPhase?.(phase, status);
@@ -321,6 +344,8 @@
     ghostMarker = null;
     ghostLabels = [];
     remoteLabels = [];
+    rawGhostLabels = [];
+    rawRemoteLabels = [];
     currentHandle?.dispose();
     currentHandle = null;
     liveHandle = null;

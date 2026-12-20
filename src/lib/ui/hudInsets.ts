@@ -99,7 +99,10 @@ export const observeHudInsets = (
  * caption, the demo notice, the race standings and the minimap (with its
  * credits). Existing class names.
  */
-export const LABEL_EXCLUSION_SELECTOR = '.place-caption, .activity-demo-badge, .race-standings, .activity-map-overlay';
+// #1582 FR1 — and the race call, the start lights, the start panel ("Call
+// the crews back") and race notices, which sit in the top centre too.
+export const LABEL_EXCLUSION_SELECTOR =
+  '.place-caption, .activity-demo-badge, .race-standings, .activity-map-overlay, .race-call, .race-light, .race-start-panel, .race-notice';
 
 /**
  * Those boxes, in CSS px relative to `container`'s top-left (where the
@@ -113,4 +116,24 @@ export const labelExclusionsFor = (container: Element): HudRect[] => {
     .map(toRect)
     .filter((r) => r.right > r.left && r.bottom > r.top)
     .map((r) => ({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }));
+};
+
+/**
+ * #1582 — calls `onChange` when a box the labels keep out of mounts or
+ * leaves (a place caption appearing, the race call changing). The labels are
+ * otherwise re-laid only when the boats move on screen, so with the boats
+ * holding still a new caption would sit over them until they next moved.
+ */
+export const observeLabelExclusions = (container: Element, onChange: () => void): (() => void) => {
+  const root = container.closest('.activity-route-stage') ?? container.parentElement;
+  if (!root || typeof MutationObserver === 'undefined') return () => undefined;
+  let last: Element[] = Array.from(root.querySelectorAll(LABEL_EXCLUSION_SELECTOR));
+  const observer = new MutationObserver(() => {
+    const now = Array.from(root.querySelectorAll(LABEL_EXCLUSION_SELECTOR));
+    if (now.length === last.length && now.every((el, i) => el === last[i])) return;
+    last = now;
+    onChange();
+  });
+  observer.observe(root, { childList: true, subtree: true });
+  return () => observer.disconnect();
 };

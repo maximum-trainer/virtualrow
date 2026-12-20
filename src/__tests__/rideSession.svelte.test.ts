@@ -17,6 +17,8 @@ const progress = vi.hoisted(() => ({
   progressForFinishedRow: vi.fn(async () => ({ improved: [] as unknown[], unlocked: [] as unknown[] })),
 }));
 vi.mock('../lib/ui/progressOnFinish', () => progress);
+const screenshot = vi.hoisted(() => ({ captureRowScreenshot: vi.fn() }));
+vi.mock('../lib/ui/rowScreenshot', () => screenshot);
 
 import { RideSessionStore, FINISH_BANNER_MS } from '../lib/ui/rideSession.svelte';
 import type {
@@ -669,6 +671,20 @@ describe('RideSessionStore', () => {
     expect(ride.completedSessionWasDemo).toBe(true);
   });
 
+  it('#1578 — a real row grabs its finish screenshot as it ends; a demo row does not', () => {
+    screenshot.captureRowScreenshot.mockClear();
+    const real = setup();
+    real.ride.endWorkout();
+    expect(screenshot.captureRowScreenshot).toHaveBeenCalledTimes(1);
+    expect(screenshot.captureRowScreenshot.mock.calls[0]?.[0]).toBe(real.ride.completedSession?.id);
+
+    screenshot.captureRowScreenshot.mockClear();
+    const demo = setup();
+    demo.session.isDemoMode = true;
+    demo.ride.endWorkout();
+    expect(screenshot.captureRowScreenshot).not.toHaveBeenCalled();
+  });
+
   it('#1522 (UX-14) — a real row does not touch the device panel', () => {
     const { ride, session } = setup();
     ride.endWorkout();
@@ -1172,6 +1188,33 @@ describe('RideSessionStore', () => {
       session.isDemoMode = true;
       ride.endWorkout();
       expect(progress.progressForFinishedRow).not.toHaveBeenCalled();
+    });
+
+    // #1574 D3-a — a guest's row counts toward the weekly top 20 (#1194),
+    // which ranks the anonymous session telemetry by route id.
+    it('ships a guest row\'s route to the session telemetry and still stores nothing', () => {
+      const completed = {
+        id: 'g7',
+        isGuest: true,
+        distance: 2000,
+        duration: 600,
+        rowerType: 'ftms',
+        routeId: 'rownative-48',
+        routeName: 'Henley Reach',
+        startTime: new Date(1_000),
+        endTime: new Date(601_000),
+      } as unknown as WorkoutSession;
+      const ship = vi.fn(() => true);
+      const { ride } = setup({
+        session: completed,
+        deps: { shipGameSession: ship, rowPerformance: { begin: vi.fn(), read: () => null } },
+      });
+      ride.endWorkout();
+      expect(ship).toHaveBeenCalledWith(
+        expect.objectContaining({ routeId: 'rownative-48', deviceKind: 'ftms-ble', playerCount: 1 }),
+      );
+      expect(ride.guestCompletedSession?.id).toBe('g7');
+      expect(localStore.saveCompletedSession).not.toHaveBeenCalled();
     });
 
     it('sends a guest row to the guest summary and never stores it (AC5.1)', () => {

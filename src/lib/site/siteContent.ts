@@ -143,6 +143,13 @@ export interface SiteContent {
     readonly socialImageAlt: string;
     readonly canonical: string;
     readonly repoUrl: string;
+    /**
+     * #1395 FR3 — the one place the "Buy me a coffee" page is named. The footer
+     * (every page) and the landing CTA render it as a plain link, new tab, no
+     * third-party script (FR4).
+     */
+    readonly supportUrl: string;
+    readonly supportLabel: string;
   };
   readonly nav: readonly Link[];
   readonly hero: {

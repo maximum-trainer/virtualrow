@@ -21,6 +21,7 @@
   socialImageAlt={c.site.socialImageAlt}
   nav={c.nav}
   footerLinks={c.footer.links}
+  support={{ href: c.site.supportUrl, label: c.site.supportLabel }}
   modal
   extraScript={LEGACY_ANCHORS_JS}
 >
@@ -169,6 +170,7 @@
       <div class="ctas">
         <a class="btn btn-primary" href={c.cta.primary.href}>{c.cta.primary.label}</a>
         <a class="btn btn-ghost" href={c.cta.secondary.href}>{c.cta.secondary.label}</a>
+        <a class="btn btn-coffee" href={c.site.supportUrl} target="_blank" rel="noopener">{c.site.supportLabel}</a>
       </div>
     </div>
   </section>

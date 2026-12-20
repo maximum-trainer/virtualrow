@@ -20,7 +20,7 @@
  */
 import type { Services } from '../ports';
 import type { WaterRoute } from '../types/index';
-import type { RouteEnrichmentData } from '../adapters/routeEnrichmentService';
+import type { EnrichmentPhase, RouteEnrichmentData } from '../adapters/routeEnrichmentService';
 import type { Landscape } from '../adapters/landscapeService';
 import type { RownativeGeometryEvent } from '../adapters/rownativeService';
 import { OUTLINE_ONLY_TAG } from '../adapters/routeService';
@@ -105,6 +105,9 @@ export const scheduleIdle: IdleSchedule = (cb) => {
   const id = setTimeout(cb, 500);
   return () => clearTimeout(id);
 };
+
+/** #1574 — a rownative catalogue course, which may have a pre-baked bundle. */
+const isCatalogueCourse = (route: WaterRoute): boolean => route.source === 'rownative' && !!route.externalId;
 
 export class RoutesStore {
   #routeService: Services['routeService'];
@@ -322,16 +325,22 @@ export class RoutesStore {
     // baked from this line; layers the bundle lacks are asked for live.
     const bundles = this.#bundles;
     const courseId = route.source === 'rownative' ? route.externalId : undefined;
+    // #1574 — a guest's landscape is the bundle's alone: missing layers stay out.
+    // #1574 — a guest's landscape is the bundle's alone: missing layers stay out.
+    const load = (options?: Parameters<typeof port.load>[1]) => {
+      if (!this.#signedIn) return port.load(coordinates, { ...options, offline: true });
+      return options ? port.load(coordinates, options) : port.load(coordinates);
+    };
     const loading =
       route.id === DEMO_ROUTE_ID
         ? loadDemoLandscapeRecord().then((record) => port.load(coordinates, { offline: true, record }))
         : bundles && courseId
           ? bundles.load(courseId).then(({ bundle }) =>
               bundle?.landscape && bundle.coordinatesKey === coordinatesKey(coordinates)
-                ? port.load(coordinates, { record: deserializeLandscapeRecord(bundle.landscape), bundled: true })
-                : port.load(coordinates),
+                ? load({ record: deserializeLandscapeRecord(bundle.landscape), bundled: true })
+                : load(),
             )
-          : port.load(coordinates);
+          : load();
     void loading.then((landscape) => {
       this.routeLandscapes = { ...this.routeLandscapes, [route.id]: landscape };
     });
@@ -349,7 +358,16 @@ export class RoutesStore {
    */
   #needsMapData(route: WaterRoute): boolean {
     if (route.id === DEMO_ROUTE_ID) return true;
-    return this.#signedIn;
+    // #1574 D1-a — a guest rows any catalogue course from its pre-baked
+    // bundle; `#enrichOptions` keeps that read off the network.
+    return this.#signedIn || isCatalogueCourse(route);
+  }
+
+  /** #1574 — a guest's map data comes from bundles only, never Overpass or Open-Meteo. */
+  #enrichRoute(route: WaterRoute, onPhase?: (phase: EnrichmentPhase) => void): Promise<RouteEnrichmentData> {
+    return this.#signedIn
+      ? this.#enrichment.enrichRoute(route, onPhase)
+      : this.#enrichment.enrichRoute(route, onPhase, { bundleOnly: true });
   }
 
   /** An explicit choice from the catalogue; navigation to the Row screen is the caller's job. */
@@ -445,7 +463,7 @@ export class RoutesStore {
         if (!bundle) return;
         await bundles.loadAllChunks?.(bundle);
         if (this.#lineChanged(route)) return;
-        const full = await this.#enrichment.enrichRoute(route);
+        const full = await this.#enrichRoute(route);
         if (this.#lineChanged(route)) return;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: full };
       })
@@ -495,10 +513,9 @@ export class RoutesStore {
       return;
     }
     this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: true };
-    void this.#enrichment
-      .enrichRoute(route, (phase) => {
-        this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
-      })
+    void this.#enrichRoute(route, (phase) => {
+      this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
+    })
       .then((enrichment) => {
         if (this.#lineChanged(route)) return;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
@@ -525,10 +542,9 @@ export class RoutesStore {
     this.#landscapeRequested.delete(`${route.id}:${route.coordinates?.length ?? 0}`);
     this.#loadLandscape(route);
     this.routeEnrichmentLoading = { ...this.routeEnrichmentLoading, [route.id]: true };
-    void this.#enrichment
-      .enrichRoute(route, (phase) => {
-        this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
-      })
+    void this.#enrichRoute(route, (phase) => {
+      this.routeEnrichmentPhase = { ...this.routeEnrichmentPhase, [route.id]: phase };
+    })
       .then((enrichment) => {
         if (this.#lineChanged(route)) return;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
@@ -563,7 +579,7 @@ export class RoutesStore {
       const cached = this.#enrichment.readCached(route.id);
       if (cached.data && !cached.stale) continue;
       try {
-        const enrichment = await this.#enrichment.enrichRoute(route);
+        const enrichment = await this.#enrichRoute(route);
         if (!alive()) return;
         if (this.#lineChanged(route)) continue;
         this.routeEnrichments = { ...this.routeEnrichments, [route.id]: enrichment };
