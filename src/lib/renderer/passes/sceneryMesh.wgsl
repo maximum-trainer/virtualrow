@@ -59,6 +59,13 @@ struct MeshParams {
 // `scenery-pbr` — a window pane: the room behind it (dark, faintly cool),
 // and the least share of the sky it reflects seen square-on.
 const GLASS_TINT = vec3<f32>(0.035, 0.042, 0.05);
+// `scenery-pbr` — gelcoat: a clear-coat's roughness, the dark river it
+// mirrors below the horizon, and how much of the sky it shows (at least a
+// sheen face-on, never all of it).
+const GLOSS_ROUGHNESS = 0.18;
+const GLOSS_WATER = vec3<f32>(0.05, 0.09, 0.09);
+const GLOSS_REFLECT_MIN = 0.06;
+const GLOSS_REFLECT_MAX = 0.8;
 // The kit's sentinel glass, `OSM_COM_GLAZE` #2048A8, reaches the shader as
 // its linear value (0.014, 0.065, 0.392): the loader passes baseColorFactor
 // through. The sRGB-valued test this replaced (b > 0.5) matched nothing, so
@@ -369,6 +376,16 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   // glow is added over it.
   let v = normalize(in.toCamera);
   let nDotV = max(dot(n, v), 1e-3);
+  // `scenery-pbr` — a scull hull's gelcoat (uv.z -1): it mirrors the sky,
+  // or the water below the horizon, by Schlick Fresnel, so the white shell
+  // takes the day's colours along its flanks instead of reading as paper.
+  let gloss = in.uv.z < -0.5;
+  if (SCENERY_PBR && gloss) {
+    let r = reflect(-v, n);
+    let env = select(skyColourToward(r), GLOSS_WATER, r.y < 0.0) * lighting.ambient.rgb;
+    let fresnel = 0.04 + 0.96 * pow(1.0 - nDotV, 5.0);
+    lit = mix(lit, env, clamp(GLOSS_REFLECT_MIN + fresnel, 0.0, GLOSS_REFLECT_MAX));
+  }
   if (SCENERY_PBR && isWindow) {
     let r = reflect(-v, n);
     let env = select(skyColourToward(r) * lighting.ambient.rgb, vec3<f32>(0.16, 0.18, 0.17) * lighting.ambient.rgb, r.y < 0.0);
@@ -413,7 +430,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let nDotL = max(dot(n, sun), 0.0);
     if (nDotL > 0.0) {
       let h = normalize(sun + v);
-      let rough = select(0.7, 0.08, isWindow);
+      let rough = select(select(0.7, 0.08, isWindow), GLOSS_ROUGHNESS, gloss);
       let a2 = rough * rough * rough * rough;
       let nh = max(dot(n, h), 0.0);
       let dd = nh * nh * (a2 - 1.0) + 1.0;

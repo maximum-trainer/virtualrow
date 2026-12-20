@@ -43,7 +43,7 @@ import {
   treeDistancesFor,
 } from '../plan/sceneryDrawDistance';
 import { mergeNodeGeometry } from '../plan/scullNodeMerge';
-import { bladeUvs, carbonUvs, screenUvs } from '../plan/scullSurfaceUvs';
+import { scullPartUvs } from '../plan/scullSurfaceUvs';
 import {
   createStrokeMonitor,
   MONITOR_HEIGHT,
@@ -274,16 +274,15 @@ export const createSceneryLoader = (deps: SceneryLoaderDeps) => {
           : undefined;
         const surface: BoatScullPrimitive['surface'] =
           slot === 'oarBlade' ? 'blade' : slotKey === STROKE_MONITOR_NODE ? 'monitor' : undefined;
-        const nodeMatrix = prim.nodeWorldMatrix;
-        const surfaceUvs = !nodeMatrix
-          ? undefined
-          : surface === 'blade' && pivotPoint
-            ? bladeUvs(merged.positions, nodeMatrix, pivotPoint)
-            : slot === 'oarShaft' && pivotPoint
-              ? carbonUvs(merged.positions, nodeMatrix, pivotPoint)
-              : surface === 'monitor'
-                ? screenUvs(merged.positions, merged.normals, nodeMatrix)
-                : undefined;
+        // `scenery-pbr` — and the hull's glossy gelcoat.
+        const surfaceUvs = scullPartUvs({
+          slot,
+          monitor: surface === 'monitor',
+          positions: merged.positions,
+          normals: merged.normals,
+          nodeWorld: prim.nodeWorldMatrix,
+          pivot: pivotPoint,
+        });
         // GLB primitives today ship one scalar baseColor per primitive; the
         // engine fans each out over its own vertices in one per-vertex buffer
         // so a palette change can rewrite the same bytes. Cached so a reset

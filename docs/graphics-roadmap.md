@@ -312,6 +312,16 @@ and ground-dark take the bank's three noise scales and saturation,
 projected on the face's nearest plane so batters get them too. A/B twice
 (grassoff/grasson 1-2): GPU within noise (+0.00 to +0.01 ms).
 
+`scenery-pbr` now gives the scull hull a gelcoat. Every kit material
+exports with glTF's default metallic 1 / roughness 1, and the shader used
+roughness 0.7 for everything but glass, so the white shell read as paper.
+The hull and its underside take `UV_GLOSS` (uv.z −1, which every other code
+test reads as flat colour) at load. They get roughness 0.18 for the sun
+highlight and a Schlick-Fresnel mirror of the sky, or of the dark river
+below the horizon: the flanks now shade into the day's colours and the
+shell reads as round. Subtle at the lab's distances; GPU within noise
+(glossoff1/glosson1).
+
 `sky-world` (added to the plan, phase 1, **experimental**, from `low`): the
 sky dome was a screen-space gradient (bottom of the screen to the top, at
 any camera pitch) and the clouds were noise over the screen, so they slid
