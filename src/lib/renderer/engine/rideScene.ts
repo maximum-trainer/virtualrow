@@ -56,6 +56,7 @@ import { createWaterPass, finishLineFor, type WaterPass } from '../passes/water'
 import { createWaterSsrCapturePass } from '../passes/waterSsrCapture';
 import { createSkyPass } from '../passes/sky';
 import { createWaterPolygonPass } from '../passes/waterPolygon';
+import { polygonRefineTriangleBudget } from '../plan/waterPolygon';
 import { simplifyPolygons } from '../plan/polygonSimplify';
 import { bridgeParallelLegs, islandLand } from '../plan/parallelLegs';
 import { buildRiverGuides } from '../plan/waterDebugLines';
@@ -605,8 +606,10 @@ export const createRideScene = async (
         format,
         frameUniforms,
         lightingUniforms,
+        fxUniforms: waterFxUniforms,
         shadow: shadowResources,
         polygons: polygonLakes,
+        refineMaxTriangles: polygonRefineTriangleBudget(tierCaps.polygonWaterMaxVertices),
       })
     : Promise.resolve(null);
   // #493 AC6 follow-up — publish the polygon-water render telemetry so a
@@ -745,9 +748,10 @@ export const createRideScene = async (
   const msaaResolvePass = await targets.createResolvePass();
   targets.connect(postFx);
 
-  // #894 FR4 — at extra-high the river water reflects what is drawn before
-  // it (bank, buildings, sprite flora): a capture of the frame so far runs
-  // just ahead of it. Lake polygons keep the sky reflection.
+  // #894 FR4 / #1134 — from medium up (`drawWaterSsr`) the water reflects
+  // what is drawn before it (bank, sprite flora): a capture of the frame so
+  // far runs just ahead of it. Since #1599 the lake polygons share the
+  // strip's program and reflect the same way.
   const reflectingWater = 'setReflectionInputs' in waterPass ? (waterPass as WaterPass) : null;
   const waterSsrCapture =
     tierCaps.drawWaterSsr && reflectingWater
