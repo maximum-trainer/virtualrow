@@ -440,3 +440,23 @@ describe('RowHud — a tap on a faded button (#1605 FR4)', () => {
     vi.useRealTimers();
   });
 });
+
+describe('RowHud — the split tile\'s gap to the pace target (#1606)', () => {
+  beforeEach(() => setViewport(1280));
+
+  it('shows the gap under the split, in words, with the full sentence for a screen reader', () => {
+    const { container } = render(RowHud, props({ paceGap: { kind: 'faster', seconds: 4, text: '4.0 s faster', label: '4.0 seconds faster than the target pace' } }));
+    const split = container.querySelector('[data-metric="split"]')!;
+    const gap = split.querySelector('[data-testid="split-target-gap"]')!;
+    expect(gap.getAttribute('data-gap')).toBe('faster');
+    expect(gap.textContent).toContain('4.0 s faster');
+    expect(gap.querySelector('.sr-only')!.textContent).toBe('4.0 seconds faster than the target pace');
+    // Only the split carries it.
+    expect(container.querySelectorAll('[data-testid="split-target-gap"]')).toHaveLength(1);
+  });
+
+  it('FR3: no target, no line', () => {
+    const { container } = render(RowHud, props());
+    expect(container.querySelector('[data-testid="split-target-gap"]')).toBeNull();
+  });
+});

@@ -438,6 +438,56 @@
   box-shadow: none;
 }
 
+/* #1606 — the gap to the pace band, under the split. Pale green inside the
+   band and pale amber outside: pale enough to clear 4.5:1 on the Immersive
+   scrim over the brightest water (5.5:1 and 5.0:1), and the words say it
+   for anyone who cannot tell the two apart. 13px, over the #1251 floor. */
+.row-hud .activity-stat-target {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.row-hud .activity-stat-target[data-gap='on'] {
+  color: #bbf7d0;
+}
+
+.row-hud .activity-stat-target[data-gap='faster'],
+.row-hud .activity-stat-target[data-gap='slower'] {
+  color: #fde68a;
+}
+
+.row-hud--immersive .activity-stat-target {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+/* FR4 — a tile under ~90px (the smallest phones, four across) has no room
+   for "15 s faster" at the 12px floor: the line becomes a coloured edge
+   along the tile's foot, and the words stay for a screen reader. Measured
+   on the tile, not the window: a 390px phone shows two tiles a row, ~185px
+   each, which hold the words (laptop check 12-20). The grid's columns are
+   all fr tracks, so the tile's width never depends on its content. */
+.row-hud .activity-stat-card[data-metric='split'] {
+  container: stat-tile / inline-size;
+}
+
+@container stat-tile (max-width: 89px) {
+  .row-hud .activity-stat-target {
+    height: 3px;
+    margin-top: 2px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+
+  .row-hud .activity-stat-target > [aria-hidden='true'] {
+    display: none;
+  }
+}
+
 /* #1605 — the Immersive row view. The stage fills the window (the page's
    `activity-view--immersive`, and App.css hides the header and the guest
    line); here the tiles stand bare over the scene.
