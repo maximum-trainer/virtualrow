@@ -29,7 +29,6 @@ import { WATER_SWELL_WGSL } from '../plan/waterSwell';
 export const waterFeatureWgsl = (graphics: GraphicsFeatureFlags | undefined): string =>
   `const WATER_SHORELINE: bool = ${graphics?.['water-shoreline'] === true};\n` +
   `const WATER_DETAIL: bool = ${graphics?.['water-detail'] === true};\n` +
-  `const WATER_CONTACT: bool = ${graphics?.['water-contact'] === true};\n` +
   `const WATER_BODY_NATURAL: bool = ${graphics?.['water-body'] === true};\n` +
   `const WATER_CAUSTICS: bool = ${graphics?.['water-caustics'] === true};\n` +
   `const WATER_HULL_CONTACT: bool = ${graphics?.['hull-contact'] === true};\n` +

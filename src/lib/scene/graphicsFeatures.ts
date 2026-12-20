@@ -60,7 +60,6 @@ export const GRAPHICS_FEATURE_IDS = [
   'terrain-heightmap',
   'terrain-splat',
   'water-shoreline',
-  'water-contact',
   'water-body',
   'water-caustics',
   'embankment-hedges',
@@ -162,12 +161,6 @@ export const GRAPHICS_FEATURES: Readonly<Record<GraphicsFeature, GraphicsFeature
     phase: 4,
     status: 'experimental',
     summary: 'Depth-faded shoreline colour, foam line and refraction at the banks',
-  },
-  'water-contact': {
-    minTier: 'medium',
-    phase: 4,
-    status: 'experimental',
-    summary: 'Water darkens where a hull, blade, buoy or pier meets it (screen-space, from the reflection capture)',
   },
   'water-body': {
     minTier: 'low',
@@ -276,7 +269,6 @@ const withEveryFeature = (partial: Readonly<Record<string, boolean>>): GraphicsF
   'terrain-heightmap': partial['terrain-heightmap'] === true,
   'terrain-splat': partial['terrain-splat'] === true,
   'water-shoreline': partial['water-shoreline'] === true,
-  'water-contact': partial['water-contact'] === true,
   'water-body': partial['water-body'] === true,
   'water-caustics': partial['water-caustics'] === true,
   'embankment-hedges': partial['embankment-hedges'] === true,
