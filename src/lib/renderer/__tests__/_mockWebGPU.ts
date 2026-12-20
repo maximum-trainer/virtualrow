@@ -68,6 +68,8 @@ export interface MockGPULog {
   shaderModules: { label: string; code: string }[];
   /** #731 — render passes that resolve a colour attachment, by label. */
   resolvingPasses: string[];
+  /** `taa` — texture-to-texture copies encoded. */
+  textureCopies: number;
 }
 
 export interface MockDevice extends GPUDevice {
@@ -90,6 +92,7 @@ export const makeMockDevice = (): MockDevice => {
     pipelineSampleCounts: [],
     shaderModules: [],
     resolvingPasses: [],
+    textureCopies: 0,
   };
 
   let resolveLost: (reason: GPUDeviceLostInfo) => void = () => undefined;
@@ -167,6 +170,9 @@ export const makeMockDevice = (): MockDevice => {
     beginComputePass: (desc?: GPUComputePassDescriptor) =>
       makeComputePassEncoder((desc?.label ?? 'compute') as string),
     copyBufferToBuffer: () => undefined,
+    copyTextureToTexture: () => {
+      log.textureCopies += 1;
+    },
     finish: () => ({} as GPUCommandBuffer),
     label: '',
   } as unknown as GPUCommandEncoder;

@@ -257,6 +257,20 @@ GPU p50 1.71 → 2.03 ms (+19 %), most of it the card trees at high:
 
 Next: confirm on a real phone, then graduate flags to `ready` by `minTier`.
 
+`taa` (**experimental**, from `medium`): Halton (2, 3) sub-pixel jitter over
+eight frames, a resolve that reprojects the history through the nearest
+depth in 3×3 (camera motion only, one matrix: previous view-projection ×
+inverse of the current one), variance-clips it in YCoCg to the frame's 3×3
+neighbourhood, and blends a tenth of the new frame in, weighted by inverse
+luminance. Runs ahead of post-FX in the same pass and copies the result
+into the scene target, so nothing else changes. In frozen lab frames it
+converges: the lattice moiré and stair-stepped reeds smooth out, textures
+soften slightly. GPU +7 % on desktop high, phone-chase-medium 1.25 → 1.34 ms.
+**Not yet checked in motion**: without per-object motion vectors an oar or
+the crew relies on the clip to avoid ghosting, so watch them on a device
+before this graduates. Worth trying after that: TAA in place of 4× MSAA at
+medium, which would save the MSAA bandwidth on a phone.
+
 Note on `dynamic-resolution` (phase 6): the render-scale governor
 (#1187 FR5, `renderBudget.ts`) already holds the frame budget by resolution
 on integrated GPUs. What is left is tuning it on a phone.

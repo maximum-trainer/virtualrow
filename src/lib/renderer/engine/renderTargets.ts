@@ -63,7 +63,7 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
     label: 'scene-hdr',
     size: { width: pixelWidth, height: pixelHeight },
     format,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
 
   // Depth is `depth32float` from P8 so SSAO + DOF can sample it (#573 FR9).
@@ -200,7 +200,7 @@ export const createRenderTargets = (deps: RenderTargetsDeps) => {
       label: 'scene-hdr',
       size: { width: w, height: h },
       format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
     postFx?.setInputs({
       sceneView: sceneTexture.createView(),
