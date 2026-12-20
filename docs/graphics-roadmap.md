@@ -405,6 +405,16 @@ With `water-body` the phone chase view gains drifting cloud-lit patches.
 A/B twice (reports/gfx/cloff1-2, clon1-2): +0.03 ms on the phone shots,
 +0.05-0.08 ms on desktop high.
 
+`wake-natural` (**experimental**, from `low`): the lab's frozen frames never
+showed the wake, but in motion (`GFX_MOTION=1`, reports/gfx/motion1) the
+phone chase view was dominated by a broad white foam trail running all the
+way to the camera, like a launch's, not a racing shell's. Each foam patch
+lived 3 s at alpha 0.35, and their overlap saturated to white. The flag
+gives the patches a 1.0 s life (the foam ends a few metres behind the stern)
+at 45 % of the alpha: a faint turbulent patch off the stern, the oar puddles
+and wake rings unchanged (reports/gfx/wake1-2). Fewer live patches, so it
+can only cost less.
+
 Tried and dropped (2026-12-20): band-limiting each wave train to the pixel
 (`water-filter`: fade a train as its phase step across the pixel footprint,
 taken along its own direction, nears Nyquist), against the high-contrast

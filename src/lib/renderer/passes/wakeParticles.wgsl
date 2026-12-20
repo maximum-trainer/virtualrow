@@ -32,6 +32,9 @@ const FOAM_Y: f32 = -0.08;            // mirror: WAKE_FOAM_Y
 const START_RADIUS: f32 = 0.22;       // mirror: WAKE_START_RADIUS_METRES
 const END_RADIUS: f32 = 0.85;         // mirror: WAKE_END_RADIUS_METRES
 const PEAK_ALPHA: f32 = 0.35;         // mirror: WAKE_PEAK_ALPHA
+// `wake-natural` — each patch at this share of PEAK_ALPHA: a shell's wake is
+// a faint turbulent line, not a launch's white trail.
+const WAKE_NATURAL_ALPHA: f32 = 0.45;
 const NEAR_FADE_START: f32 = 1.5;     // mirror: PARTICLE_NEAR_FADE_START_METRES
 const NEAR_FADE_END: f32 = 3.0;       // mirror: PARTICLE_NEAR_FADE_END_METRES
 const FOAM_R: f32 = 0.8;              // mirror: foamColour
@@ -134,7 +137,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
   let fadeIn = smoothstep(0.0, 0.15, in.lifeFrac);
   let fadeOut = 1.0 - smoothstep(0.4, 1.0, in.lifeFrac);
   let near = smoothstep(NEAR_FADE_START, NEAR_FADE_END, distance(in.world, frame.camPos));
-  let alpha = radial * breakUp * fadeIn * fadeOut * near * PEAK_ALPHA * in.strength;
+  let alpha = radial * breakUp * fadeIn * fadeOut * near * PEAK_ALPHA * in.strength * select(1.0, WAKE_NATURAL_ALPHA, WAKE_NATURAL);
   let sunWarm = max(normalize(frame.sunDir).y, 0.0) * FOAM_SUN_WARM;
   let col = vec3<f32>(FOAM_R + sunWarm, FOAM_G, FOAM_B);
   return vec4<f32>(col * alpha, alpha);
