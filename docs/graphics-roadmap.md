@@ -479,6 +479,15 @@ phone low golden mean 86 → 104, lower frame 52 → 68, sky 138 → 157, no
 clipped pixels; the other six shots are identical, and the cost is zero.
 Left off until art direction agrees with the brighter low sun.
 
+Checked, not aliasing: the evenly spaced bright crests across the
+golden-hour chase view's mid-distance water. Fading each of the twelve
+wave trains by the pixel footprint (gone once a pixel covers a quarter of
+its wavelength) leaves the frame almost unchanged (reports/gfx/alias1).
+The stripes are resolved waves seen at a grazing angle, where only the
+slope along the view matters. Breaking them up means a different
+spectrum (a wind direction with spread and a steeper fall-off for short
+trains), which changes every water view: a larger water item, not a fix.
+
 Tried and dropped, `tonemap-agx` (reports/gfx/agx1): the minimal AgX
 fit (inset matrix, log2 over −12.47…+4.03 EV, sixth-order sigmoid, outset,
 then `pow 2.2` since the swapchain is `bgra8unorm` and the ACES fit's
