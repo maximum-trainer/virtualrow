@@ -222,6 +222,12 @@ export interface RigInput {
    * Keeps the side camera over the water.
    */
   waterEdges?: { left: number; right: number } | undefined;
+  /**
+   * `camera-framing` (docs/graphics-roadmap.md): aim the chase camera at the
+   * horizon (`aimForHorizon`) so more of the world is in view. Off = the
+   * #937 framing, boat at the centre.
+   */
+  framing?: boolean | undefined;
 }
 
 /** How far under a bridge deck the camera keeps (#724 FR4). */
@@ -381,6 +387,7 @@ export const cameraTarget = (
     chaseFovV,
     chaseLagMetres = 0,
     waterEdges,
+    framing,
   }: RigInput,
   out: RigTarget,
 ): RigTarget => {
@@ -456,6 +463,42 @@ export const cameraTarget = (
     boat[1]! + (offset.lookUp ?? 0),
     boat[2]! + tangent[2]! * offset.ahead,
   );
+  if (framing === true && view === 'chase') {
+    aimForHorizon(out, FRAMED_HORIZON_NDC, FRAMED_WATERLINE_MIN_NDC);
+  }
+  return out;
+};
+
+/**
+ * `camera-framing` — the chase camera aims for the horizon, not the boat: the
+ * water's horizon at `FRAMED_HORIZON_NDC` in the stage (NDC; 0.3 is ~35% from
+ * the top), below the mini-map and place caption. At the #937 aim (boat at
+ * the centre) a phone showed the world only as a strip under them.
+ *
+ * Two bounds: never aim lower than #937 (a 4:3 stage already has its horizon
+ * there), and never put the boat's waterline below `FRAMED_WATERLINE_MIN_NDC`,
+ * which keeps the stern and blades inside the stage on the close portrait
+ * chase (`cameraFraming.test.ts`).
+ */
+export const FRAMED_HORIZON_NDC = 0.3;
+export const FRAMED_WATERLINE_MIN_NDC = -0.25;
+
+/**
+ * Re-aim `out`, keeping its position and heading: only the look-at's height
+ * moves. The pitch puts the horizon at `horizonNdc`, clamped between the
+ * current aim and the pitch that would put the look-at at `waterlineMinNdc`.
+ */
+export const aimForHorizon = (out: RigTarget, horizonNdc: number, waterlineMinNdc: number): RigTarget => {
+  const dx = out.lookAt[0]! - out.position[0]!;
+  const dz = out.lookAt[2]! - out.position[2]!;
+  const d = Math.hypot(dx, dz);
+  if (!(d > 1e-6)) return out;
+  const halfTan = Math.tan((clamp(out.fov, 1, 170) * DEG) / 2);
+  const current = Math.atan2(out.position[1]! - out.lookAt[1]!, d);
+  const forHorizon = Math.atan(horizonNdc * halfTan);
+  const lowest = current - Math.atan(-waterlineMinNdc * halfTan);
+  const pitch = clamp(forHorizon, Math.min(lowest, current), current);
+  if (pitch !== current) out.lookAt[1] = out.position[1]! - d * Math.tan(pitch);
   return out;
 };
 

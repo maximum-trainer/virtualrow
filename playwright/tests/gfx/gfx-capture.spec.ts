@@ -136,14 +136,16 @@ for (const variant of VARIANTS) {
       // Everything but the canvas goes: HUD, mini-map, place captions, badges.
       // `visibility` (not `display`) so no layout moves and the canvas, which
       // re-asserts `visible`, still shows inside its hidden ancestors.
-      await page.addStyleTag({
+      // GFX_KEEP_HUD=1 keeps the HUD, to judge framing as a rower sees it.
+      if (process.env.GFX_KEEP_HUD !== '1') await page.addStyleTag({
         content:
           'body * { visibility: hidden !important; } ' +
           '.rower3d-canvas-container, .rower3d-canvas-container canvas { visibility: visible !important; }',
       });
       await forceRender(page);
       await page.waitForTimeout(300);
-      await canvas.screenshot({ path: path.join(dir, `${shot.id}.png`), animations: 'disabled', timeout: 30_000 });
+      const shutter = process.env.GFX_KEEP_HUD === '1' ? page : canvas;
+      await shutter.screenshot({ path: path.join(dir, `${shot.id}.png`), animations: 'disabled', timeout: 30_000 });
 
       // Release the governor pin and sample what this frame costs. The image
       // is already taken, so a render-scale step from here on cannot touch it.

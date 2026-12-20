@@ -849,6 +849,8 @@ export const createRideScene = async (
   let cameraBendSign = 0;
   const cameraWater = { left: 0, right: 0 };
   const bendAhead = { position: vec3(), tangent: vec3(0, 0, -1), angle: 0 };
+  // Graphics-overhaul flags (docs/graphics-roadmap.md); omitted = all off.
+  const cameraFraming = opts.graphicsFeatures?.['camera-framing'] === true;
   const reducedMotionQuery =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -1195,6 +1197,7 @@ export const createRideScene = async (
       // #1136 FR3 — the cockpit view couples a small head bob to the
       // sculler's slide; other views ignore the field.
       strokePhase: phase,
+      framing: cameraFraming,
       // A spec's seek teleports the boat; the camera goes with it.
       snap: cameraSnaps(freeze, seekMeters !== null),
     });
@@ -1395,6 +1398,7 @@ export const createRideScene = async (
         ceilingAt,
         aspect,
         stageAspect,
+        framing: cameraFraming,
       },
       createRigTarget(),
     );
