@@ -125,7 +125,7 @@ fn waterNoise(p: vec2<f32>) -> f32 {
 // calmest patch is against the roughest.
 const WATER_GUST_SIZE_M = 34.0;
 const WATER_GUST_DRIFT = vec2<f32>(1.3, 0.55);
-const WATER_WARP_M = 2.2;
+const WATER_WARP_M = 5.0;
 const WATER_GUST_CALM = 0.35;
 
 struct VSOut {
@@ -182,7 +182,7 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
     waveAt = in.worldXZ + warp * 2.0 * WATER_WARP_M;
     let gustNoise = waterNoise(q - drift) * 0.65 + waterNoise(q * 2.3 - drift * 1.7 + vec2<f32>(5.0, 2.0)) * 0.35;
     chopScale = chopScale * mix(WATER_GUST_CALM, 1.45, smoothstep(0.25, 0.75, gustNoise));
-    waveScale = waveScale * mix(0.8, 1.15, gustNoise);
+    waveScale = waveScale * mix(0.45, 1.3, smoothstep(0.2, 0.8, gustNoise));
   }
   var g = waterSlope(waveAt, frame.time, camDist, waveScale, chopScale);
   // #894 FR1 — the boat's wake rings tilt the surface (medium and up).
