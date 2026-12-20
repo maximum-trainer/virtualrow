@@ -487,6 +487,14 @@ kit ignored the time of day. Taking the shade's hue from the sky instead
 of the preset's ambient colour changed almost nothing (brg2), so it was
 dropped.
 
+Checked, open for art direction: the golden chase's sky is a flat pale grey
+with `sky-world` (reports/gfx/brg1 all vs noworld). Thinning the cloud
+deck toward the horizon changed nothing (haze1): the grey is the golden
+preset's own sky gradient in the lowest ~15° a rower sees; the blue-grey
+band without the flag was the old screen-space cloud layer. A warmer
+low golden sky is a change to the preset (`conditions.ts`), so it is left
+for the art-direction owner (docs/art-direction.md).
+
 `embankment-hedges` (**experimental**, from `low`): a bridge approach's
 embankment is one kit wedge stretched over up to 300 m, and from the water
 it read as a plain green slab (the bow shot's whole left bank). The kit
