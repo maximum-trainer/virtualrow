@@ -281,6 +281,13 @@ water instead of on it, most clearly from the high and phone cameras.
 GPU unchanged (reports/gfx/hull1-2). `water-contact` stays a candidate to
 drop.
 
+`water-reflections` retuned: the kit mirror was switched off on water
+within 8 m of the camera (fading in by 20 m), for the chase camera's view
+of its own boat from above. The side camera stands 5-12 m out, so the
+crew was never mirrored there. At 2 m the side view shows the rower and
+hull in the water and the chase view no smear (reports/gfx/near0-1);
+GPU unchanged (nearA/B).
+
 ### Phase 5: Textured kit, ongoing
 
 | Flag | What |

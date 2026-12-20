@@ -72,8 +72,10 @@ const SHORE_MIRROR_M = 3.5;
 const SHORE_MIRROR_STRENGTH = 0.8;
 const SHORE_BANK_TONE = vec3<f32>(0.075, 0.095, 0.05);
 // `water-reflections` — no kit reflection on water nearer the camera than
-// this (the player's boat from above), full from 2.5× it.
-const KIT_SSR_NEAR_M = 8.0;
+// this (the player's boat from above), full from 2.5× it. Was 8 m, which
+// left the side view (camera 5-12 m out) with no mirrored crew at all; at
+// 2 m the chase view shows no smear (reports/gfx/near0-1).
+const KIT_SSR_NEAR_M = 2.0;
 // `water-contact` — how close (metres, in depth and around) a surface in the
 // capture must be to darken the water, and by how much at most.
 const CONTACT_M = 0.45;
